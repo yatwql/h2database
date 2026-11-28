@@ -137,6 +137,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：四份文档侧配置 + 派生 `style.json`；`--lang`、`--title`、`--from-manuscript` |
+| `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`
 
@@ -157,6 +158,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |
 | `case_studies.py` | 案例研究章节大纲 |
 | `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码）。校验规则与 `audit/content_depth.py` 一致 |
+| `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
 | `snapshot.py` | 历史稿只读快照：`import <zip 或目录> <label> --date`（目录来源无需重新打包）、`list`、`verify <label>`、`adopt <label>`（给旧快照补身份并归位）、`diff <a> <b> [--cross]`。快照落在 `data/snapshots/<书 slug>/<日期>-<标签>/`，`manifest.json` 自带身份段与逐文件 bytes/lines/hash，体积下限由 `content_volume.py --from-snapshot` 直接读它 |
 
 ## 8. 质量门禁 `src/python/audit/`
@@ -190,6 +192,11 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `script_contract.py` | 每个脚本的 docstring / `main()` / 退出码 / `--json` 契约 | ● |
 | `llm_policy.py` | LLM 只在允许的层与场景使用；密钥文件不入库 | ● |
 | `traces.py` | 过程/历史痕迹：`--kind docs`（文档）、`--kind code`（代码注释）、`--kind all`（默认） | ● |
+| `claims.py` | 强断言是否带依据（`--json`、`--list`、`--update-baseline`） | ● |
+| `evidence.py` | 每章坐标/符号密度与段落依据率（`--json`） | ● |
+| `editorial.py` | 编辑风格要素（要点/目标/误区/表密度）逐章计数（`--json`、`--update-baseline`） | ● |
+| `requirement_trace.py` | 每条需求是否有判据载体（`--json`） | ● |
+| `test_health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |
 | `doc_drift.py` | 文档提到的路径/脚本/章节是否仍存在 | ● |
 | `file_length.py` | 文件行数预算 | ● |
 | `gate_trace.py` | 质量计划登记与 `make.py` 步骤双向可追溯 | ● |
