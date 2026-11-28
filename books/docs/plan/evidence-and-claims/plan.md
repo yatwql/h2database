@@ -1,6 +1,7 @@
 # 依据化：实施计划
 
-> **状态：未开工**——本文是计划文本；判据与分析器均未改动。
+> **状态：阶段 1 已落地**——claims 判据在门禁里运行，本书基数为 35 条；阶段 2 尚未开工，
+> 它的前置「已有事实块先上正文」只在一章试点。
 >
 > 软件：bookwright — 源码分析成书工具 v0.2
 > 版本：v0.2
@@ -22,6 +23,20 @@
 
 **通过条件**：判据能红（构造一句无依据的断言即失败），本书报告条数可复现。
 
+### 阶段 2 之前：已有事实块先上正文
+
+`packages` / `types` / `coords` 三个块的生成器早于本计划落地，却一块也没进正文。先用它们把
+「块进正文」这条通路走通，新块沿用同一通路，不另设机制：
+
+1. `chapters.py --insert-markers --block packages --only <章> --apply` 从清单生成表并落盘；
+2. `--refresh-facts` 必须字节不变；清单变化只动块内，正文一字不动；
+3. 表落在该章讨论这些包的小节。
+
+**已做**：第7章（`[chapters.packages]` 里映射最多的章，四个包）落了四行包表；两次生成字节相同，
+清单变化只动块内三行。**未做**：其余可渲染的七章仍未上块（ch6-2/ch6-3 不占章号，插块通路走不到），
+以及「正文有一句点名这张表」。骨架把该块归在 §N.1「模块版图」，本书各章没有这一节，插入点
+因此落在各章第一个小节上方；要让表落到讨论该包的小节，需先有对应的节名或另立按内容选锚的规则。
+
 ### 阶段 2：failure 与 invariants 事实块
 
 1. 各语言适配器新增抽取：错误类型与抛出点、断言与 must/never 注释；`chapters.py` 插块，正文可引用。
@@ -42,6 +57,7 @@
 books/.venv/bin/python books/src/python/make.py check --only claims
 books/.venv/bin/python books/src/python/ingest/digest.py
 books/.venv/bin/python books/src/python/ingest/chapters.py --refresh-facts
+books/.venv/bin/python books/src/python/ingest/chapters.py --insert-markers --block <块名> --apply
 ```
 
 ## 4. 回退

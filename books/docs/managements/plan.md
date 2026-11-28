@@ -70,9 +70,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 #### `plan-15` 依据化（claims 判据与三类事实块）
 
-**现状**：`claims` 判据（强断言须带依据）与三类事实块的生成器（`ingest/factblocks.py`）均已落地并在门禁里运行；但正文里目前只有 `generated:contents` 一块，包表/类型表/坐标表尚未以事实块形式写进章节。验收要求「两块新事实块能在正文被引用」，因此仍未完成。
-**动作**：按 `docs/plan/evidence-and-claims/plan.md` 分阶段推进（claims 判据 → `failure`/`invariants`
-块 → `paths` 块）；句式词表进语言包，抽取按语言适配器实现。
+**现状**：`claims` 判据（强断言须带依据）与三类事实块的生成器（`ingest/factblocks.py`）均已落地并在门禁里运行；正文里原先只有 `generated:contents` 一块。第一张包表已由生成器写进第7章——`[chapters.packages]` 里映射最多（四个包）的章：`chapters.py --insert-markers --block packages` 从清单生成四行包表落在 §7.1 之上，`--refresh-facts` 二次运行字节不变、清单变化只动块内。为这条通路补了三处口径：`--block` 只写指定块（原先一次写全部规划块）、块体首行留空行（表格贴着标记会被 `Markdown Tables` 判红）、插块与正文之间只留一个空行且不再吞掉文件末尾换行。**未完成**：其余可渲染的七章仍未上块（ch6-2/ch6-3 不占章号，插块通路走不到）；正文还没有一句点名这张表；`failure`/`invariants`/`paths` 三类新块尚未抽取。另有一处结构限制：骨架把 `packages` 归在 §N.1「模块版图」，本书各章没有这一节，插入点因此落在各章第一个小节上方——要让表落在真正讨论该包的小节，需先有对应的节名或另立按内容选锚的规则。
+**动作**：把其余章的包表按同一路径上块，并给每张表在正文补一句引用；随后按 `docs/plan/evidence-and-claims/plan.md` 的 `failure`/`invariants` → `paths` 推进抽取，句式词表进语言包。
 **验收**：claims 判据能红且本书基线可复现；两块新事实块能在正文被引用；路径首尾坐标可解析，断链处显式标注。
 
 **事实位**：设计与计划在 `docs/plan/evidence-and-claims/design.md` 与 `docs/plan/evidence-and-claims/plan.md`；

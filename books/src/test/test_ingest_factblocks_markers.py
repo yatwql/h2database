@@ -162,6 +162,23 @@ class InsertTest(unittest.TestCase):
         self.assertEqual([item["name"] for item in plan["plan"]], ["packages", "deps"])
         self.assertEqual(plan["plan"][0]["line"], 7)
 
+    def test_the_block_keeps_one_blank_line_on_each_side(self):
+        updated = self.blocks.insert_block(PROSE, 7, "packages", ["| 包 | 文件数 |"])
+        self.assertIn("手写的正文，一个字都不该被改动。\n\n<!-- generated:packages -->", updated)
+        self.assertIn("<!-- /generated -->\n\n## 1.2 包与模块", updated)
+        self.assertNotIn("\n\n\n", updated)
+
+    def test_appending_at_the_end_leaves_one_trailing_newline(self):
+        updated = self.blocks.insert_block(PROSE + "\n", 0, "deps", ["| 依赖 | 次数 |"])
+        self.assertTrue(updated.endswith("<!-- /generated -->\n"), repr(updated[-60:]))
+        self.assertIn("手写的依赖说明。\n\n<!-- generated:deps -->", updated)
+        self.assertNotIn("\n\n\n", updated)
+
+    def test_the_selector_names_blocks_and_ignores_blank_entries(self):
+        self.assertEqual(self.blocks.selected_names("packages, deps"), ["packages", "deps"])
+        self.assertEqual(self.blocks.selected_names(""), [])
+        self.assertEqual(self.blocks.selected_names(None), [])
+
 
 class MarkerModeTest(unittest.TestCase):
     """The CLI path: report first, write only with --apply."""
@@ -177,9 +194,11 @@ class MarkerModeTest(unittest.TestCase):
             handle.write(PROSE)
         self.outline = {"chapters": [{"file": self.name, "packages": {}, "source_lines": 10}]}
 
-    def args(self, *, insert: bool = False, apply: bool = False) -> argparse.Namespace:
+    def args(self, *, insert: bool = False, apply: bool = False,
+             block: str | None = None) -> argparse.Namespace:
         return argparse.Namespace(
-            only=None, check_markers=not insert, insert_markers=insert, apply=apply
+            only=None, check_markers=not insert, insert_markers=insert, apply=apply,
+            block=block,
         )
 
     def run_mode(self, **kwargs) -> str:
@@ -245,6 +264,24 @@ class MarkerModeTest(unittest.TestCase):
         for line in PROSE.splitlines():
             if line.strip():
                 self.assertIn(line, after)
+
+    def test_a_selector_writes_only_the_block_it_names(self):
+        self.run_mode(insert=True, apply=True, block="packages")
+        after = open(self.path, encoding="utf-8").read()
+        self.assertIn("generated:packages", after)
+        self.assertNotIn("generated:deps", after)
+
+    def test_a_selector_names_no_block_the_chapter_does_not_have(self):
+        before = open(self.path, encoding="utf-8").read()
+        out = self.run_mode(insert=True, apply=True, block="nosuchblock")
+        self.assertIn("未知块：nosuchblock", out)
+        self.assertEqual(open(self.path, encoding="utf-8").read(), before)
+
+    def test_the_selector_reaches_the_cli(self):
+        namespace = self.chapters._parser().parse_args(
+            ["--insert-markers", "--apply", "--block", "packages,deps"]
+        )
+        self.assertEqual(namespace.block, "packages,deps")
 
 
 if __name__ == "__main__":

@@ -742,6 +742,9 @@ def _parser() -> argparse.ArgumentParser:
                              'without --apply it only prints the plan')
     parser.add_argument('--apply', action='store_true',
                         help='with --insert-markers: write the files (backup first)')
+    parser.add_argument('--block',
+                        help='with --check-markers/--insert-markers: only these generated '
+                             'blocks (comma-separated); the rest stay reported as missing')
     parser.add_argument('--plan', action='store_true',
                         help='只报告 --llm 会写哪些章、大约花多少调用，不写文件')
     parser.add_argument('--llm', action='store_true',

@@ -15,6 +15,16 @@
 
 ---
 
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.expression.function` | 51 | 9,524 | （无包注释，按主类型归纳） |
+| `org.h2.command.ddl` | 64 | 7,273 | （无包注释，按主类型归纳） |
+| `org.h2.expression` | 36 | 5,843 | （无包注释，按主类型归纳） |
+| `org.h2.command.dml` | 25 | 5,760 | （无包注释，按主类型归纳） |
+<!-- /generated -->
+
 ## 7.1 JDBC 层入口
 
 H2 的 JDBC 驱动实现了标准 `java.sql` 接口，所有 SQL 语句的入口分为两类：`Statement` 与 `PreparedStatement`。

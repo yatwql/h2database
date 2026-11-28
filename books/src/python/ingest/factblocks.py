@@ -195,21 +195,37 @@ def plan_insertions(text: str, blocks: dict[str, list[str]],
 
 
 def insert_block(text: str, lineno: int, name: str, lines: list[str]) -> str:
-    """Insert one marked block before 1-based `lineno` (0 or past the end = append)."""
-    body = text.splitlines()
+    """Insert one marked block before 1-based `lineno` (0 or past the end = append).
+
+    The block keeps exactly one blank line against the prose on either side, and the
+    file keeps a single trailing newline: an insertion changes the block and nothing else.
+    """
+    body = text.split('\n')
     block = mark_block(name, lines)
-    index = max(0, min(len(body), lineno - 1)) if lineno > 0 else len(body)
-    if index > 0 and body[index - 1].strip():
-        block = ['', *block]
+    if block and not block[-1].strip():
+        block = block[:-1]   # the separator below is added once, not twice
+    if lineno > 0:
+        index = max(0, min(len(body), lineno - 1))
+    else:
+        # past the end: the phantom last entry is the file's own newline, not a line
+        index = len(body) - 1 if body and not body[-1] else len(body)
     head, tail = body[:index], body[index:]
+    if head and head[-1].strip():
+        block = ['', *block]
     if tail and tail[0].strip():
         block = [*block, '']
-    return '\n'.join([*head, *block, *tail]).rstrip('\n') + '\n'
+    merged = '\n'.join([*head, *block, *tail])
+    return merged if merged.endswith('\n') else merged + '\n'
 
 
 def mark_block(name: str, lines: list[str]) -> list[str]:
-    """One marked block: open marker, body, close marker, blank separator."""
-    return [GENERATED_OPEN.format(name), *lines, GENERATED_CLOSE, '']
+    """One marked block: open marker, body, close marker, blank separator.
+
+    The body starts on its own line. A table written directly under the marker is
+    glued to it, and the manuscript gate asks every table to start after a blank line.
+    """
+    body = ['', *lines] if lines and lines[0].strip() else list(lines)
+    return [GENERATED_OPEN.format(name), *body, GENERATED_CLOSE, '']
 
 
 def generated_blocks(text: str) -> dict[str, list[str]]:
@@ -305,6 +321,39 @@ def insert_planned(text: str, plan: MarkerPlan, blocks: dict[str, list[str]]) ->
     return updated
 
 
+def selected_names(selector: str | None) -> list[str]:
+    """The block names a `--block` selector names; empty means "every missing block"."""
+    return [name.strip() for name in (selector or '').split(',') if name.strip()]
+
+
+def restrict_plan(plan: MarkerPlan, blocks: dict[str, list[str]],
+                  wanted: list[str]) -> list[str]:
+    """Keep only the named blocks, and report the names the skeleton does not offer.
+
+    The missing list stays whole: the caller still reports every block the chapter
+    lacks, so a partial insertion cannot look like a complete one.
+    """
+    unknown = [block for block in wanted if block not in blocks]
+    if wanted:
+        plan['plan'] = [item for item in plan['plan'] if item['name'] in wanted]
+    return unknown
+
+
+def report_plan(name: str, plan: MarkerPlan, blocks: dict[str, list[str]],
+                unknown: list[str]) -> None:
+    """One chapter's marker report: what it carries, what is missing, where it goes."""
+    missing = plan['missing']
+    print(f"{name}: 标记 {len(plan['present'])}/{len(blocks)}"
+          + (f"｜缺 {', '.join(missing)}" if missing else '｜齐备'))
+    for warning in ('unclosed', 'duplicated'):
+        if plan[warning]:
+            print(f"  ! {warning}: {', '.join(plan[warning])}")
+    if unknown:
+        print(f"  ! 未知块：{', '.join(unknown)}")
+    for item in plan['plan']:
+        print(f"  + {item['name']} → 第 {item['line'] or '末尾'} 行（{item['anchor']}）")
+
+
 def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> int:
     """Report (and with `--apply` perform) marker insertion for every chapter.
 
@@ -322,14 +371,8 @@ def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> i
         path = path_of(name)
         text = _fsutil.read_text(path) if os.path.isfile(path) else ''
         plan = plan_insertions(text, blocks, headings)
-        missing = plan['missing']
-        print(f"{name}: 标记 {len(plan['present'])}/{len(blocks)}"
-              + (f"｜缺 {', '.join(missing)}" if missing else '｜齐备'))
-        for warning in ('unclosed', 'duplicated'):
-            if plan[warning]:
-                print(f"  ! {warning}: {', '.join(plan[warning])}")
-        for item in plan['plan']:
-            print(f"  + {item['name']} → 第 {item['line'] or '末尾'} 行（{item['anchor']}）")
+        unknown = restrict_plan(plan, blocks, selected_names(getattr(args, 'block', None)))
+        report_plan(name, plan, blocks, unknown)
         if not args.insert_markers or not plan['plan'] or not args.apply:
             continue
         _fsutil.ensure_dir(os.path.dirname(path))

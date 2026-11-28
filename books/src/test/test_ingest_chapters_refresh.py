@@ -399,5 +399,97 @@ class SourceChangeLineTest(unittest.TestCase):
         self.assertIn("已变化", self.chapters._source_change_line())
 
 
+class InsertThenRefreshTest(unittest.TestCase):
+    """One chapter gains a facts block through the plan path, then the inventory moves.
+
+    This is the shape the package table has to hold in the manuscript: the block
+    arrives from the generator rather than from a keyboard, a second run changes
+    nothing at all, and a changed inventory may move that block and only it.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.chapters = _fixture.load_module(self.root, "chapters")
+        self.args = argparse.Namespace(
+            only=None, dry_run=False, force=False, refresh_facts=False, llm=False
+        )
+        self.name = next(iter(self.chapters.CHAPTER_SPEC))
+        self.chapter = {
+            "file": self.name,
+            "source_lines": 120,
+            "packages": {"org.example": package(120)},
+        }
+
+    def path(self) -> str:
+        return os.path.join(self.root, "data", "manuscript", self.name)
+
+    def text(self) -> str:
+        with open(self.path(), encoding="utf-8") as fh:
+            return fh.read()
+
+    def insert(self, block: str = "packages") -> str:
+        args = argparse.Namespace(
+            only=self.name, check_markers=False, insert_markers=True, apply=True, block=block
+        )
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.chapters._marker_mode({"chapters": [self.chapter]}, args)
+        return buffer.getvalue()
+
+    def refresh(self) -> str:
+        self.args.refresh_facts = True
+        with redirect_stdout(io.StringIO()):
+            return self.chapters._emit_chapter(self.chapter, self.args, "STAMP")
+
+    def prose_outside_blocks(self, text: str) -> str:
+        """The chapter with every marked block cut out: what a run may never touch."""
+        kept: list[str] = []
+        inside = False
+        for line in text.splitlines():
+            marker = line.strip()
+            if marker.startswith("<!-- generated:"):
+                inside = True
+                continue
+            if marker == "<!-- /generated -->":
+                inside = False
+                continue
+            if not inside:
+                kept.append(line)
+        return "\n".join(kept)
+
+    def test_the_plan_puts_only_the_block_it_was_asked_for_into_written_prose(self):
+        self.insert()
+        text = self.text()
+        self.assertIn("<!-- generated:packages -->", text)
+        self.assertIn("| `org.example` | 3 | 120 |", text)
+        self.assertNotIn("<!-- generated:api -->", text)
+        for line in _fixture.CHAPTER_1.splitlines():
+            if line.strip():
+                self.assertIn(line, text)
+
+    def test_a_second_generation_leaves_the_file_byte_identical(self):
+        self.insert()
+        before = _fixture.digest(self.path())
+        self.assertEqual(self.refresh(), "unchanged")
+        self.assertEqual(_fixture.digest(self.path()), before)
+        self.assertEqual(self.refresh(), "unchanged")
+        self.assertEqual(_fixture.digest(self.path()), before)
+        self.insert()   # the marker is present, so the plan has nothing left to add
+        self.assertEqual(_fixture.digest(self.path()), before)
+
+    def test_a_changed_inventory_moves_the_block_and_nothing_else(self):
+        self.insert()
+        before = self.text()
+        self.chapter["source_lines"] = 480
+        self.chapter["packages"] = {"org.example": package(480)}
+        self.assertEqual(self.refresh(), "refresh")
+        after = self.text()
+        self.assertIn("| `org.example` | 3 | 480 |", after)
+        self.assertNotIn("| `org.example` | 3 | 120 |", after)
+        self.assertEqual(self.prose_outside_blocks(after), self.prose_outside_blocks(before))
+
+
 if __name__ == "__main__":
     unittest.main()
