@@ -59,19 +59,36 @@ def target_path(name: str) -> str:
     return path
 
 
-def section_span(lines: list[str], section: str) -> tuple[int, int]:
-    """(start, end) line indices of a section body, excluding its own heading."""
-    wanted = section.strip()
-    for index, (line, level, title) in enumerate(_mdutil.heading_lines(lines)):
-        if wanted and wanted not in title:
-            continue
-        end = len(lines)
-        for later, later_level, _title in _mdutil.heading_lines(lines)[index + 1:]:
-            if later_level <= level:
-                end = later
-                break
-        return line + 1, end
-    raise SystemExit(f'error: section {section!r} not found')
+def paragraph_span(lines: list[str], section: str) -> tuple[int, int]:
+    """(start, end) of the first paragraph inside a section: what a draft replaces.
+
+    A draft is one paragraph, so exactly one paragraph is swapped: the section keeps its
+    subsections, its listings and its neighbours. Replacing a whole section body would
+    let a one-sentence proposal delete structure, which the re-measurement then catches —
+    better to not offer that reach in the first place.
+    """
+    headings = _mdutil.heading_lines(lines)
+    wanted = (section or '').strip()
+    heading = next((row for row in headings if not wanted or wanted in row[2]), None)
+    if heading is None:
+        raise SystemExit(f'error: section {section!r} not found')
+    line, level, _title = heading
+    end_of_section = len(lines)
+    for later, later_level, _later_title in headings[headings.index(heading) + 1:]:
+        if later_level <= level:
+            end_of_section = later
+            break
+    mask = _mdutil.fence_mask(lines)
+    start = line + 1
+    while start < end_of_section and (mask[start] or not lines[start].strip()
+                                      or lines[start].lstrip().startswith(('#', '|'))):
+        start += 1
+    if start >= end_of_section:
+        return line + 1, line + 1          # an empty section: the draft becomes its first text
+    end = start
+    while end < end_of_section and lines[end].strip() and not mask[end]:
+        end += 1
+    return start, end
 
 
 def fact_anchor(text: str) -> str:
@@ -85,7 +102,7 @@ def fact_anchor(text: str) -> str:
 
 def chapter_rates(lines: list[str], section: str) -> dict:
     """Reader-side rates of the chapter that owns `section`."""
-    start, _end = section_span(lines, section)
+    start, _end = paragraph_span(lines, section)
     for title, block in reader.chapter_blocks(lines):
         if start >= 0 and title and block and lines[start - 1] in block:
             return reader.measure_chapter(title, block, reader.settings())
@@ -122,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     proposal = load(args.proposal)
     path = target_path(proposal['file'])
     lines = _fsutil.read_lines(path)
-    start, end = section_span(lines, proposal.get('section') or '')
+    start, end = paragraph_span(lines, proposal.get('section') or '')
 
     problems = check(proposal, path)
     updated = lines[:start] + [proposal['text'].strip(), ''] + lines[end:]

@@ -61,7 +61,21 @@ def _first_sentence(text: str) -> str:
 
 
 def _is_summary(sentence: str, config: dict) -> bool:
-    if not sentence or len(sentence) > int(config['summary_sentence_chars']):
+    """A short opening sentence that is not a lead-in.
+
+    Citations do not count towards the length: a `file:line` or a `Class.method(` is the
+    anchor a good lead carries, and charging it against the "is it short enough" rule would
+    penalise exactly the sentences a reader can verify.
+    """
+    if not sentence:
+        return False
+    try:
+        suffixes = tuple(_config.source_suffixes())
+    except Exception:      # a book without [sources] has no coordinates to strip
+        suffixes = ()
+    prose = _mdutil.source_ref_re(suffixes).sub('', sentence) if suffixes else sentence
+    prose = _mdutil.SYMBOL_RE.sub('', prose)
+    if len(prose.strip()) > int(config['summary_sentence_chars']):
         return False
     return not any(sentence.startswith(marker) for marker in config['empty_lead_markers'])
 

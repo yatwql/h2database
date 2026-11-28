@@ -369,7 +369,8 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
 | 读者 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用/术语首现/段落单一主题/前置知识），只报数 |
 | 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量 |
-| 落稿 | `core/apply_proposal.py` | LLM 起草的提案经三道闸（契约、事实位、读者侧复测）后才写手稿 |
+| 起草 | `core/draft_paragraph.py` | 按读者侧读数挑章，把事实交给模型，回稿过契约后写成提案（不写手稿） |
+| 落稿 | `core/apply_proposal.py` | LLM 起草的提案经三道闸（契约、事实位、读者侧复测）后才写手稿；替换粒度是**一段**，不整节 |
 | 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；六维评分与文风度量作为整改视图；失败日志收敛 |
 
 `audit/style.py` 保持单文件：13 个检测器共用一份 `chapter_stats` 与 `warn()`；拆开要把状态对象

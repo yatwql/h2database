@@ -239,6 +239,7 @@
     "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。",
     "first_sentence_rate": 17,
     "excerpt_explained_rate": 89,
-    "figure_referenced_rate": 99
+    "figure_referenced_rate": 99,
+    "summary_sentence_chars": 70
   }
 }

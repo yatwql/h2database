@@ -375,6 +375,13 @@ def report(extra: list[str] | None = None) -> int:
     return proc.returncode
 
 
+def _run_tool(script: str, extra: list[str] | None = None) -> int:
+    """Run one tool with the caller's arguments; its exit code is the answer."""
+    proc = subprocess.run([PY, os.path.join(TOOLS_DIR, script), *(extra or [])],
+                          cwd=os.path.dirname(book_root()), check=False)
+    return proc.returncode
+
+
 def compare(extra: list[str] | None = None) -> int:
     """Quality comparison against a snapshot: print it, then save markdown + JSON.
 
@@ -594,8 +601,8 @@ def _parser() -> argparse.ArgumentParser:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command',
                         choices=['check', 'build', 'verify', 'test', 'cover',
-                                 'report', 'compare', 'deliver', 'print', 'doctor',
-                                 'mutation'])
+                                 'report', 'compare', 'draft', 'deliver', 'print',
+                                 'doctor', 'mutation'])
     parser.add_argument('--only', help='comma-separated step names')
     parser.add_argument('--skip', help='comma-separated step names to skip')
     parser.add_argument('--timings', action='store_true', help='print per-step wall time')
@@ -724,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     # `report` forwards its own flags, so it is parsed leniently
     forward: list[str] = []
-    if argv and argv[0] in ('report', 'compare'):
+    if argv and argv[0] in ('report', 'compare', 'draft'):
         args, forward = parser.parse_known_args(argv)
     else:
         args = parser.parse_args(argv)
@@ -744,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
         return report(forward)
     if args.command == 'compare':
         return compare(forward)
+    if args.command == 'draft':
+        return _run_tool('core/draft_paragraph.py', forward)
     return _run_steps(args)
 
 

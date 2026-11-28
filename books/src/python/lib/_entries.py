@@ -26,6 +26,7 @@ STANDALONE = frozenset(
         "render/pdf_metrics.py",          # typography measurement and calibration
         # drafting and review
         "core/apply_proposal.py",         # the valve for a drafted paragraph
+        "core/draft_paragraph.py",        # asks the model for one paragraph, as a proposal
         # measurement and diagnosis
         "audit/compare.py",               # two states of the book; `make.py compare` writes
         "audit/pdf_invariants.py",        # PDF invariants against no reference build

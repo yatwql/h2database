@@ -58,6 +58,8 @@
 
 - **全量自查清债（rf-92）**：`SYMBOL_RE`、`CLASS_RE`、`CJK_RE` 三种形状原在 `claims`/`evidence`/`source_refs`/`check_architecture`/`metrics` 各写一份（中文范围还两样），统一到 `lib/_mdutil`；删除 20 个声明后再无引用的模块级常量。门禁仍全绿，`lib/metrics` 与 `audit/compare` 的度量口径不受影响。
 
+- **LLM 起草闭环接通（plan-24 阶段 2）**：`core/draft_paragraph.py` 按读者侧读数挑最弱的一章，把实测事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案；`core/apply_proposal.py` 再过三闸（契约、事实位、读者侧复测）才落稿。两端都不写手稿的是前者、写手稿的必须过后者。试点中修掉三处口径：坐标行号不再算「凭空数字」、提案改为**只替换一段**（整节替换会删掉子标题）、起句长度不计引用字数；起草时把「首句上限」写进提示语，让模型去满足判据而不是让判据迁就模型。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

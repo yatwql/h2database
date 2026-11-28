@@ -135,12 +135,16 @@
 
 #### `plan-24` LLM 起草器（隔离提案 + 事实位校验）
 
-**现状**：闸门已落地（阶段 1）：`core/apply_proposal.py` 校验三件事——`[llm_tasks]` 契约、至少一处事实位、
+**现状**：起草端与闸门都已落地（阶段 1、2）：`core/draft_paragraph.py --weakest` 按读者侧读数挑章、把事实交给模型、
+回稿过契约后写成提案（`data/tmp/llm/<章>/<任务>.json`，不碰手稿）；`core/apply_proposal.py` 校验三件事——`[llm_tasks]` 契约、至少一处事实位、
 目标章的读者侧读数不降——全过才写手稿，失败保留提案并说明原因；`--dry-run` 只打印替换。
 顺带修正契约里的一处误判：坐标里的行号（`Page.java:382`）原被当成「凭空数字」而拒稿，现在作为事实位放行。
 **动作**：新增提案通道：LLM 只对判红元素起草，产物写 `data/tmp/llm/<章>/<段>.patch`；`core/apply_proposal.py`
 在落稿前校验三件事——`[llm_tasks]` 契约（字数/单段/数字白名单）、至少一处事实位（坐标或符号）、脚本复测指标不降。
 **验收**：一份候选补丁通过全部门禁且 `make.py compare` 的密度不降；事实位缺失的提案被拒并给出原因。
+阶段 2 的试点已跑通：`--weakest` 选中附录 B，模型起草的段落带出处、首句 ≤ 起句上限，闸门 `--dry-run` 放行；
+期间暴露并修掉三处设计问题——坐标行号被契约误判为凭空数字、按「整节替换」会删掉子标题（改为**只替换一段**）、
+起句长度把引用算进字数（改为引用不计入）。
 
 **事实位**：设计与计划在 `docs/plan/llm-drafter/design.md` 与 `docs/plan/llm-drafter/plan.md`；
 场景路由 `llm_provider.json routing.scenario`，契约 `_llm_contract.py`，账本 `data/state/llm-ledger.jsonl`。

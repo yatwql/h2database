@@ -183,7 +183,8 @@
    "evidence.min_paragraph_coverage_pct": "audit/style_schema.py",
    "comprehension.first_sentence_rate": "audit/comprehension.py",
    "comprehension.excerpt_explained_rate": "audit/comprehension.py",
-   "comprehension.figure_referenced_rate": "audit/comprehension.py"
+   "comprehension.figure_referenced_rate": "audit/comprehension.py",
+   "comprehension.summary_sentence_chars": "audit/comprehension.py"
   },
   "llm_settings.json": {
    "daily_cost_limit": "lib/_llm.py",

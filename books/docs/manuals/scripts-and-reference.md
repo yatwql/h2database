@@ -137,7 +137,8 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：四份文档侧配置 + 派生 `style.json`；`--lang`、`--title`、`--from-manuscript` |
-| `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿，并备份到 `data/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
+| `core/draft_paragraph.py --weakest \| --chapter <文件> [--section <标题>] [--task lead\|summary]` | 按读者侧读数挑最弱的一章（或指定章/小节），把事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案，不碰手稿；下一步用 `apply_proposal.py` 过闸 |
+| `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿（只替换一段），并备份到 `data/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
 | `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`
@@ -243,6 +244,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | 日常提交前 | `books/scripts/check-fast.sh` |
 | 合入前 | `books/scripts/check-full.sh` |
 | 想看看质量分数 | `books/scripts/eval-score.sh` |
+| 想让模型起草一节 | `bookctl make draft --weakest --task lead`，再用 `apply_proposal.py --dry-run` 过闸 |
 | 想比对两个状态的质量 | `bookctl make compare`（缺省与最新快照比，报告写到 `[reports].dir`） |
 | 发布前 | `books/scripts/check-release.sh` |
 | 改了源码树 | `bookctl analyze`（确定性）或 `bookctl analyze-llm`（导读/小结用 LLM） |
