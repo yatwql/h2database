@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P2 2 项（**plan-14**、**plan-20**）、P3 4 项（**plan-6**、**plan-12**、**plan-15**、**plan-25**）、P4 1 项（**plan-4**）。
+在办 7 项：P2 2 项（**plan-14**、**plan-20**）、P3 3 项（**plan-12**、**plan-15**、**plan-25**）、P4 2 项（**plan-6**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -59,17 +59,6 @@
 
 ### P3 — 预期实施，有空时安排
 
-#### `plan-6` 图示升级（ASCII → 结构化图）
-
-**现状**：未开始。当前 599 张图全是手绘 ASCII，`audit/diagrams.py`/`readability.py` 只做检查；`plan-23` 已补上确定性生成（依赖图、调用链），剩余是把复杂流程从 ASCII 换成分层结构化表达。
-**动作**：按 `docs/plan/diagram-upgrade/plan.md` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），
-先挑 2 张最拥挤的流程图改为 SVG，验证三个出口与既有门禁后再决定是否铺开。
-**验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
-每条新判据都有能红的用例；图号引用不变；`make.py check` 与 `deliver` 全绿。
-**事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
-图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、
-图注词表与长度由 `audit/captions.py` 判定。
-
 #### `plan-12` C 语言源码解析（源码树 → 书）
 
 **现状**：阶段 1–4 已落地：`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用。**未做**阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py` 并与 `cloc` 对照。
@@ -108,8 +97,6 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 入选标准：接入前有硬性先决条件，门槛未过不排期。
 
-### P4 — 先决门槛未过，暂缓
-
 #### `plan-4` 语言包扩展（第二语种）
 
 **现状**：先决门槛未过：第二语种的手稿尚不存在，换掉语言包后没有真实语种的正文可验证「双语等价性」；`data/language/` 目前只有 `zh.json`。
@@ -120,6 +107,17 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 不出现语种字面量，缺字段回退可见且有断言。
 **事实位**：设计与计划在 `docs/plan/language-pack/design.md` 与 `docs/plan/language-pack/plan.md`；
 语言资源在 `data/language/`；读取入口见 `technical.md` §3.3。
+
+#### `plan-6` 图示升级（ASCII → 结构化图）
+
+**现状**：未开始，且前置是一个产品决策——把复杂流程从 ASCII 换成分层结构化表达，要先决定载体（SVG / 位图 / 布局引擎自绘）与随之而来的验证方式（`verify_pdf` 目前只认文字层与字体），这两条不定，写再多生成器也只是换一种 ASCII。已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**动作**：按 `docs/plan/diagram-upgrade/plan.md` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），
+先挑 2 张最拥挤的流程图改为 SVG，验证三个出口与既有门禁后再决定是否铺开。
+**验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
+每条新判据都有能红的用例；图号引用不变；`make.py check` 与 `deliver` 全绿。
+**事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
+图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、
+图注词表与长度由 `audit/captions.py` 判定。
 
 ## 待归档（已完成，等版本发布时移入 `docs/archive/`）
 
