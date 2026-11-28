@@ -222,6 +222,10 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 `toolchain` 段里另有页面几何（`pdf_page_width`/`pdf_page_height`/`pdf_page_tolerance`），
 `verify_pdf.py` 按它判定 A4；换纸张尺寸改这里，不改代码。
 
+## 键的登记与判据
+
+配置键的**存在性**不靠读代码确认：`lib/_defaults/config-schema.json` 为每个键登记「文件 → 键 → 读者」，`audit/config_schema.py` 判三种问题——配了没人认识的键、登记行没有读者、同一键在 `book.toml` 与 `base.json` 各写一遍。开放表清单在登记表的 `open_tables` 里；新增一个键时，代码与登记行放在同一个 diff 里。
+
 ## 3. 风格配置（style.json）
 
 ```json

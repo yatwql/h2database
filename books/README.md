@@ -18,7 +18,7 @@ bookwright（源码分析成书工具）是一套本地工具链：把它指向�
 | --- | --- |
 | 源码 → 手稿 | 抽取包/模块版图、核心类型、公开 API、依赖方向，按 `book.toml` 的章节映射生成手稿骨架 |
 | 手稿 → 交付 | 合并 Markdown、单页 HTML（侧边栏目录 + 印刷目录）、PDF（大纲 + 页内目录 + 印刷版）、EPUB |
-| 质量门禁 | 结构完整性、源码坐标可核验、链接与锚点、图注与图簇、术语与索引、文风评分、交付校验（33 道门禁，见 `testplan.md`） |
+| 质量门禁 | 结构完整性、源码坐标可核验、链接与锚点、图注与图簇、术语与索引、文风评分、交付校验（门禁清单见 `testplan.md`） |
 | 判定与生成分离 | 脚本判定可枚举的部分，模型只做语义与措辞；模型产出必须再过一遍脚本 |
 | 三个入口一套动作 | CLI、TUI、Web 控制台共用同一份动作与状态，结果一致 |
 | 换书只换配置 | 书的身份、章节、包归属在 `data/book/book.toml`，分析口径与预算在 `data/config/`，代码不动 |
@@ -66,6 +66,7 @@ python books/src/python/make.py deliver   # 交付：PDF + EPUB + 校验
 | 要求 | [content-standard.md](docs/managements/content-standard.md) | 内容标准（跨项目复用）：信息阶梯、事实要求、章节骨架、图示与练习 |
 | 判定 | [testplan.md](docs/managements/testplan.md) | 判据与级别：每道门禁判什么、几级、怎么跑（验证的唯一权威） |
 | 判定 | [content-quality-policy.md](docs/managements/content-quality-policy.md) | 内容质量方针：谁判、什么时候判、基线怎么记、代价多少 |
+| 判定 | [configuration.md](docs/managements/configuration.md) | 配置登记表：每个键属于哪个文件、谁读它、三条判据 |
 | 做法 | [technical.md](docs/managements/technical.md) | 技术设计：分层、依赖矩阵、配置合并、关键决策、扩展点 |
 | 做法 | [folder.md](docs/managements/folder.md) | 目录与文件归属（结构只有这一处权威） |
 | 做法 | [DESIGN.md](docs/managements/DESIGN.md) · [DESIGN-TUI.md](docs/managements/DESIGN-TUI.md) · [DESIGN-WEB.md](docs/managements/DESIGN-WEB.md) | 三个界面的呈现契约与键位 |

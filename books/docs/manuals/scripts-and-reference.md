@@ -182,6 +182,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `style.py` | 写作风格：句长、重复、表格规模 | ● |
 | `style_rules.py` | `style.json [style_rules]`：术语、空格、标题、列表标点 | ● |
 | `style_schema.py` | `style.json` 结构合法性（文档/配置分离） | ● |
+| `config_schema.py` | 配置键登记（未登记键、无读者行、同键两文件） | ● |
 | `content_depth.py` | 前向引用、术语覆盖、摘录新鲜度、练习指向 | ● |
 | `source_refs.py` | 源码坐标与符号是否仍然有效（`--suggest`、`--update-baseline`、`--baseline`） | ● |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | ● |

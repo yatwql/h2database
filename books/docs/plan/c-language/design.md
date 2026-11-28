@@ -49,8 +49,8 @@ depends_on, classes: [{name, file, lines, public, kind, summary, public_methods,
 C 缺的只是"怎样从一棵树填出这个形状"的判断，形状本身不用动。
 
 **配置里已有后缀表**：`data/config/base.json [sources]` 有 `languages` 与
-`suffixes`（java/python/rust/kotlin/go），`file_suffix` 是回退值。`sources.suffixes` 缺失的
-语言 `_config.source_suffixes()` 会退化到 `file_suffix`，所以先加 `"c": ".c"` 一项。
+`suffixes`（java/python/rust/kotlin/go），`suffixes` 是方的唯一来源（`file_suffix` 已删除，
+只有代码里 `.java` 这个兜底）。所以先加 `"c": ".c"` 一项。
 
 **判据里还有写死的 Java 后缀**：`audit/source_refs.py` 已按配置取值，但
 `manuscript/cover.py`（统计源码引用）、`audit/balance.py`（引用密度）、

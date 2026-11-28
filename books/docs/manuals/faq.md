@@ -28,6 +28,12 @@
 不用。书名、章节清单、标题、H1 编号、章节→包映射都在 `data/book/book.toml`；
 见 `how-to-config.md`。
 
+**Q：我改了配置，但好像没生效？**
+先看键有没有被认领：`python books/src/python/audit/config_schema.py`。它报三类问题——
+键拼错或没人读（`UNREGISTERED`）、登记表有行但没写读者（`READERLESS`）、同一个键在
+`book.toml` 与 `base.json` 各写了一遍（`DUPLICATE`，合并顺序决定谁赢）。登记表本体是
+`books/src/python/lib/_defaults/config-schema.json`。
+
 **Q：阈值/预算/词表在哪改？**
 `data/config/style.json`（风格与质量阈值）与 `data/config/base.json`
 （源码树、预算、日志）。改完跑 `make.py check`。
