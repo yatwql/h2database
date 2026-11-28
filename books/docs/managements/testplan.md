@@ -103,7 +103,8 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
 | 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`data/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
 | 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
-| 内容深度 | 前向引用须点名主责章节；高频类型须入术语表；练习题须指向本章类型或 §锚点 | `content_depth.py` | P1 |
+| 内容深度 | 前向引用须点名主责章节；高频类型须入术语表；练习题须指向本章类型或 §锚点 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用）与逐章棘轮 | 只量「读者能否跟上」，不判内容对错 |
+| `content_depth.py` | P1 |
 | ASCII 图质量 | 图宽不超过配置的列数上限（CJK 记 2 列）；无行尾空格/制表符；单图不混用框线与 ASCII 边框；已知项走基线 | `diagrams.py`、`books/data/baselines/diagrams.json` | P1 |
 | LLM 边界 | LLM 只用于散文生成/评审场景；门禁与事实链路不得调用；密钥文件不入库 | `llm_policy.py` | P1 |
 | 发布评分 | 六维评分（功能/稳定/交互/代码/文档风格/文档质量）作为整改视图；测试与结构健康视图给出覆盖率读数、低于基线的文件、半分支 Top-N、松散断言数与超长函数清单 | `make.py report`、`make.py report health` | 报告类（不计级别） |
@@ -114,6 +115,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 基线清单 | `data/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
 | 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
+| 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
 | 编辑要素 | 学习目标、要点回顾、常见误区、表格密度按风格档判定：必选元素低于下限、或必选元素的计数低于记录基线即失败；未启用的元素只报告 | `audit/editorial.py` | P2 |
 | 类型检查 | pyright 可用时检查工具链类型（缺失则跳过） | `typecheck.py` | P1 |
 | 门禁追溯 | make.py 的每个门禁都在 testplan 登记，反之亦然 | `gate_trace.py` | P0 |

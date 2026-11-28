@@ -37,6 +37,7 @@ KNOWN_TOP = {
     "prose",
     "style_rules",
     "content_depth",
+    "comprehension",
     "generation",
     "limits",
     "thresholds",

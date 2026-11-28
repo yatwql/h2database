@@ -27,7 +27,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
+
+BASELINE_NAME = 'comprehension'
 
 DEFAULTS = {
     'summary_sentence_chars': 40,   # a longer first sentence is not a summary
@@ -210,6 +212,65 @@ def _first_paragraph_with(lines: list[str], term: str) -> str | None:
     return joined if term in joined else None
 
 
+GATED = ('first_sentence_rate', 'excerpt_explained_rate', 'figure_referenced_rate')
+
+
+def floors() -> dict[str, float]:
+    """Book-level floors in percent; 0 means "report only" for that metric."""
+    configured = _config.STYLE_POLICY.get('comprehension') or {}
+    return {key: float(configured.get(key) or 0) for key in GATED}
+
+
+def summarise(rows: list[dict]) -> dict[str, float]:
+    """Book-level rates, weighted by the thing each rate is a share of."""
+    def share(ok_key: str, total_key: str) -> float:
+        total = sum(int(row.get(total_key) or 0) for row in rows)
+        ok = sum(round(row[ok_key] / 100 * int(row.get(total_key) or 0)) for row in rows)
+        return _rate(ok, total)
+
+    return {
+        'first_sentence_rate': share('first_sentence_rate', 'sections'),
+        'excerpt_explained_rate': share('excerpt_explained_rate', 'excerpts'),
+        'figure_referenced_rate': share('figure_referenced_rate', 'figures'),
+        'term_defined_rate': share('term_defined_rate', 'terms'),
+        'single_topic_rate': share('single_topic_rate', 'paragraphs'),
+        'prerequisite_rate': share('prerequisite_rate', 'sections'),
+    }
+
+
+def baseline_path() -> str:
+    """Where the recorded per-chapter rates live (resolved per call, per edition)."""
+    return _baseline.path_for(BASELINE_NAME)
+
+
+def recorded() -> dict[str, dict[str, float]]:
+    payload = _baseline.load_raw(BASELINE_NAME)
+    return {str(name): dict(rates) for name, rates in (payload.get('chapters') or {}).items()}
+
+
+def problems(rows: list[dict], limits: dict[str, float] | None = None) -> list[str]:
+    """Book-level floors and the per-chapter ratchet: what got worse, and where."""
+    limits = floors() if limits is None else limits
+    book = summarise(rows)
+    out: list[str] = []
+    for key, label in METRICS:
+        floor = limits.get(key, 0)
+        if not floor:
+            continue
+        if book[key] < floor:
+            out.append(f'全书{label} {book[key]:.1f}% < 下限 {floor:.1f}%')
+    known = recorded()
+    for row in rows:
+        previous = known.get(row['chapter']) or {}
+        for key, label in METRICS:
+            if key not in previous:
+                continue
+            if row[key] + 0.05 < float(previous[key]):
+                out.append(f'{row["chapter"]}：{label} {row[key]:.1f}% '
+                           f'< 记录值 {float(previous[key]):.1f}%')
+    return out
+
+
 def obstacles(metrics: dict) -> list[tuple[str, float]]:
     """The three weakest rates of one chapter, weakest first."""
     return sorted(((label, metrics[key]) for key, label in METRICS), key=lambda item: item[1])[:3]
@@ -218,6 +279,10 @@ def obstacles(metrics: dict) -> list[tuple[str, float]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--check', action='store_true',
+                        help='judge the book-level floors and the per-chapter ratchet')
+    parser.add_argument('--update-baseline', action='store_true',
+                        help='record the current per-chapter rates (the ratchet)')
     parser.add_argument('--target', metavar='GLOB', help='restrict to matching manuscript files')
     args = parser.parse_args(argv)
 
@@ -238,6 +303,37 @@ def main(argv: list[str] | None = None) -> int:
             row = measure_chapter(title, block, config)
             row['file'] = os.path.basename(path)
             rows.append(row)
+
+    if args.update_baseline:
+        _baseline.save_at(
+            baseline_path(),
+            {'chapters': {row['chapter']: {key: row[key] for key, _label in METRICS}
+                          for row in rows}},
+            note='Recorded reader-side rates. The ratchet only rises.',
+            gate=BASELINE_NAME, kind='records', keyed_by='chapter',
+        )
+        print(f'已记录 {len(rows)} 章的读者侧读数 → {os.path.relpath(baseline_path(), _config.BOOK_ROOT)}')
+        return 0
+
+    if args.check:
+        found = problems(rows)
+        if args.json:
+            print(json.dumps({'count': len(found), 'problems': found,
+                              'book': summarise(rows), 'floors': floors()},
+                             ensure_ascii=False, indent=2))
+            return 1 if found else 0
+        book = summarise(rows)
+        for key, label in METRICS:
+            floor = floors().get(key, 0)
+            marker = f'（下限 {floor:.1f}%）' if floor else '（只报数）'
+            print(f'  {label:<10} {book[key]:>6.1f}% {marker}')
+        if found:
+            print(f'\n读者侧问题 {len(found)} 处：')
+            for problem in found:
+                print(f'  - {problem}')
+            return 1
+        print('\n✅ 读者侧读数不低于下限与记录值')
+        return 0
 
     if args.json:
         print(json.dumps({'chapters': rows}, ensure_ascii=False, indent=2))

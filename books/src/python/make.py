@@ -204,6 +204,7 @@ STEPS: list[Step] = [
     ('balance_check', 'audit/balance.py', (), 'verify'),
     ('claims', 'audit/claims.py', (), 'verify'),
     ('evidence', 'audit/evidence.py', (), 'verify'),
+    ('comprehension', 'audit/comprehension.py', ('--check',), 'verify'),
     ('baselines', 'manuscript/baselines.py', (), 'report'),
     ('editorial', 'audit/editorial.py', (), 'verify'),
     ('source_refs', 'audit/source_refs.py', (), 'verify'),

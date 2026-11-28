@@ -26,7 +26,6 @@ STANDALONE = frozenset(
         "render/pdf_metrics.py",          # typography measurement and calibration
         # measurement and diagnosis
         "audit/compare.py",               # two states of the book; `make.py compare` writes
-        "audit/comprehension.py",         # reader-side metrics, report only
         "audit/pdf_invariants.py",        # PDF invariants against no reference build
         "audit/epub_diff.py",             # EPUB comparison and self-check
         "audit/font_coverage.py",         # does a candidate font cover this book?
@@ -43,7 +42,7 @@ STANDALONE = frozenset(
 
 # The measurement half: documents may name these without a gate behind them.
 REPORT_MARKERS = (
-    "compare.py", "comprehension.py", "scorecard.py", "test_health.py",
+    "compare.py", "scorecard.py", "test_health.py",
     "book_quality.py", "prose_quality.py", "pdf_metrics.py", "epub_diff.py",
     "pdf_invariants.py", "font_coverage.py", "review_packet.py", "failure_extract.py",
 )

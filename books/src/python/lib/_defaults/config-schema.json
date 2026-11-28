@@ -180,7 +180,10 @@
    "limits.manuscript.warn": "audit/file_length.py",
    "evidence.min_coords_per_1000_lines": "audit/style_schema.py",
    "evidence.min_symbols_per_1000_lines": "audit/style_schema.py",
-   "evidence.min_paragraph_coverage_pct": "audit/style_schema.py"
+   "evidence.min_paragraph_coverage_pct": "audit/style_schema.py",
+   "comprehension.first_sentence_rate": "audit/comprehension.py",
+   "comprehension.excerpt_explained_rate": "audit/comprehension.py",
+   "comprehension.figure_referenced_rate": "audit/comprehension.py"
   },
   "llm_settings.json": {
    "daily_cost_limit": "lib/_llm.py",

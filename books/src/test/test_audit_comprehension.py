@@ -122,5 +122,61 @@ class ComprehensionTest(unittest.TestCase):
             self.assertTrue(keys <= set(row), row)
 
 
+class ComprehensionGateTest(unittest.TestCase):
+    """The floors and the per-chapter ratchet: a rate may rise, never fall."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "comprehension")
+
+    def style(self) -> dict:
+        with open(os.path.join(self.root, "data", "config", "style.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def write_style(self, payload: dict) -> None:
+        with open(os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(list(args))
+        return code, buffer.getvalue()
+
+    def test_no_floor_means_report_only(self):
+        code, out = self.run_main("--check")
+        self.assertEqual(code, 0, out[-300:])
+        self.assertIn("只报数", out)
+
+    def test_a_floor_above_the_reading_fails_and_names_the_metric(self):
+        payload = self.style()
+        payload["comprehension"] = {"first_sentence_rate": 99}
+        self.write_style(payload)
+        module = _fixture.load_module(self.root, "comprehension")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = module.main(["--check"])
+        self.assertEqual(code, 1)
+        self.assertIn("首句结论率", buffer.getvalue())
+
+    def test_the_ratchet_records_and_then_refuses_a_drop(self):
+        self.assertEqual(self.run_main("--update-baseline")[0], 0)
+        path = os.path.join(self.root, "data", "baselines", "comprehension.json")
+        self.assertTrue(os.path.isfile(path), path)
+        # a chapter rewritten with a worse lead sentence must fail after recording
+        chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(chapter, "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 测试章节\n\n下面我们来看这一章的内容。\n\n## 1.1 小节\n\n下面介绍实现。\n")
+        self.assertEqual(self.run_main("--check")[0], 1)
+
+    def test_a_clean_book_passes_the_check(self):
+        self.run_main("--update-baseline")
+        code, out = self.run_main("--check")
+        self.assertEqual(code, 0, out[-300:])
+        self.assertIn("不低于下限与记录值", out)
+
+
 if __name__ == "__main__":
     unittest.main()

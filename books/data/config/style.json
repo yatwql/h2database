@@ -234,5 +234,11 @@
     "min_coords_per_1000_lines": 0.4,
     "min_symbols_per_1000_lines": 8,
     "min_paragraph_coverage_pct": 0
+  },
+  "comprehension": {
+    "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。",
+    "first_sentence_rate": 17,
+    "excerpt_explained_rate": 89,
+    "figure_referenced_rate": 99
   }
 }
