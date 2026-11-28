@@ -109,6 +109,26 @@ class FenceMaskTest(unittest.TestCase):
         self.assertEqual(self.mdutil.fence_mask(['   ```', 'x']), [True, True])
 
 
+class SectionSpanTest(unittest.TestCase):
+    """The span a section keeps: it ends at the next heading of the same or a higher level."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module('lib._mdutil')
+
+    def test_a_section_does_not_bleed_into_the_next_chapter(self):
+        lines = ['# 第1章 前章', '', '## 1.1 小节', '', '正文一段。', '',
+                 '# 第2章 后章', '', '## 2.1 小节', '', '正文两段。']
+        self.assertEqual(self.mdutil.section_span(lines, '1.1 小节'), (3, 6))
+        self.assertEqual(self.mdutil.section_span(lines, '2.1 小节'), (9, 11))
+
+    def test_a_heading_without_a_body_is_an_empty_span(self):
+        lines = ['## 1.1 小节', '## 1.2 下一节', '', '正文。']
+        self.assertEqual(self.mdutil.section_span(lines, '1.1 小节'), (1, 1))
+
+    def test_no_match_is_none(self):
+        self.assertIsNone(self.mdutil.section_span(['# 第1章 前章', '', '正文。'], '9.9 不存在'))
+
+
 class UnclosedFenceTest(unittest.TestCase):
     def setUp(self):
         self.mdutil = importlib.import_module('lib._mdutil')

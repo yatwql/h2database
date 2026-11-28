@@ -27,6 +27,25 @@ CHAPTER = """# 第1章 测试章节
 小结一句话，见 `MVStore.java:10`。
 """
 
+# Two chapters in one file, and only the first refers to its figure: measuring the wrong
+# chapter is visible in the rate, which is what the MEASURE gate compares.
+MULTI_CHAPTER = """# 第1章 前章
+
+## 1.1 小节
+
+小结。见图 1-1。
+
+**图 1-1: 展示组件的连接方式**
+
+# 第2章 后章
+
+## 2.1 小节
+
+正文一段。
+
+**图 2-1: 展示组件的调用方向**
+"""
+
 
 class ApplyProposalTest(unittest.TestCase):
     def setUp(self):
@@ -89,11 +108,28 @@ class ApplyProposalTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not a manuscript file", out)
 
-    def test_an_unknown_section_is_refused(self):
+    def test_an_unknown_section_is_a_usage_error(self):
         code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
                                         self.proposal(section="9.9 不存在"))
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 2)
         self.assertIn("not found", out)
+
+    def test_a_missing_proposal_is_a_usage_error(self):
+        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
+                                        os.path.join(self.root, "data", "tmp", "nope.json"))
+        self.assertEqual(code, 2)
+        self.assertIn("no proposal at", out)
+
+    def test_the_measured_chapter_is_the_one_that_owns_the_section(self):
+        lines = MULTI_CHAPTER.splitlines()
+        rates = self.mod.chapter_rates(lines, "2.1 小节")
+        self.assertEqual(rates["chapter"], "第2章 后章")
+        self.assertEqual(rates["figure_referenced_rate"], 0.0)
+
+    def test_a_file_without_a_chapter_heading_is_measured_whole(self):
+        rates = self.mod.chapter_rates(["## 1.1 小节", "", "正文一段。"], "1.1 小节")
+        self.assertEqual(rates["chapter"], "")
+        self.assertEqual(rates["sections"], 1)
 
 
 if __name__ == "__main__":

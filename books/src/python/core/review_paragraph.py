@@ -19,7 +19,8 @@ Usage:
   python core/review_paragraph.py --chapter ch6-3-query-algorithms.md --section '6.15 延展阅读'
 
 Exit codes: 0 the review ran (findings are advisory, an empty result is a valid answer),
-1 the model output could not be used, 2 usage error.
+1 the model output could not be used, 2 usage error (no target, both targets, no such
+manuscript, no such section).
 """
 
 from __future__ import annotations
@@ -45,20 +46,24 @@ def target_text(path: str, lines: list[str], chapter: str, section: str | None,
                 limit: int = TEXT_LIMIT) -> dict:
     """What gets reviewed: the named section, else the chapter body.
 
-    `text` is cut at `limit` characters so one review stays one prompt; `truncated` says so
-    in the prompt rather than letting the model believe it saw the end of the section. The
-    verbatim check runs against the whole file, so a quote from the cut part still counts.
+    A named section is looked up across the whole file and brings its own chapter — the H1
+    above it — because a file may hold several chapters and the section is the authority on
+    which one is being reviewed. `text` is cut at `limit` characters so one review stays one
+    prompt; `truncated` says so in the prompt rather than letting the model believe it saw
+    the end of the section. The verbatim check runs against the whole chapter, so a quote
+    from the cut part still counts.
     """
     name = os.path.basename(path)
+    if section:
+        found = reader.section_target(lines, section)
+        if found is None:
+            raise _errors.ToolError(f'error: section {section!r} not found in {name}', 2)
+        chapter, _title, start, end = found
+        body = '\n'.join(lines[start:end]).strip()
+        return _bounded(name, chapter, section, body, limit)
     start, end = _chapter_bounds(lines, chapter)
     block = lines[start:end]
-    if not section:
-        return _bounded(name, chapter, chapter, '\n'.join(block).strip(), limit)
-    span = _mdutil.section_span(block, section)
-    if span is None:
-        raise _errors.ToolError(f'error: section {section!r} not found in {name}', 2)
-    body = '\n'.join(block[span[0]:span[1]]).strip()
-    return _bounded(name, chapter, section, body, limit)
+    return _bounded(name, chapter, chapter, '\n'.join(block).strip(), limit)
 
 
 def _chapter_bounds(lines: list[str], chapter: str) -> tuple[int, int]:
@@ -131,12 +136,20 @@ def parse_findings(reply: str) -> list[dict] | None:
 
 
 def _finding_objects(payload: object) -> list[dict] | None:
-    """The finding objects in a decoded reply, or None when it is not that shape."""
+    """The finding objects in a decoded reply, or None when it is not that shape.
+
+    An empty array is an answer — the model found nothing to report. A non-empty array
+    holding no object is not: counting it as "no findings" would leave the run accepted
+    while the reply never carried a finding, so it is rejected like any other wrong shape.
+    """
     if isinstance(payload, dict):
         payload = payload.get('findings')
     if not isinstance(payload, list):
         return None
-    return [item for item in payload if isinstance(item, dict)]
+    found = [item for item in payload if isinstance(item, dict)]
+    if payload and not found:
+        return None
+    return found
 
 
 def _flat(text: object) -> str:
@@ -218,10 +231,12 @@ def main(argv: list[str] | None = None) -> int:
         return _unusable(args.json, f'模型调用失败：{exc}')
     raw = parse_findings(reply)
     if raw is None:
-        _llm_contract.record(TASK, prompt, reply, 'provider', ['reply is not a findings array'])
-        return _unusable(args.json, '模型回稿不是 findings 数组，本次评审未产出（已记账）')
+        _llm_contract.record(TASK, prompt, reply, 'provider',
+                             ['reply is not an array of finding objects'])
+        return _unusable(args.json,
+                         '模型回稿不是 findings 数组（或数组里没有 finding 对象），本次评审未产出（已记账）')
 
-    kept, dropped = verify(raw, '\n'.join(lines))
+    kept, dropped = verify(raw, '\n'.join(reader.chapter_block(lines, target['chapter'])))
     # a dropped finding is a run that did not honour its contract: the ledger says so,
     # otherwise "accepted" would claim the model proved something it did not
     problems = [f'{dropped} finding(s) quoted text that is not in the chapter'] if dropped else []

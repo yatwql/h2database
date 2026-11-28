@@ -12,6 +12,9 @@ manuscript:
 A proposal that fails any of them is left where it was, with the reason printed. Nothing
 is applied silently, and `--dry-run` shows the replacement without touching the file.
 
+A section named in the proposal may sit anywhere in the file: the MEASURE gate re-measures
+the chapter that owns it, not the file's first chapter.
+
 Proposal shape:
 
   {"task": "lead", "file": "ch1-2-architecture.md", "section": "1.5 常见误区",
@@ -20,6 +23,9 @@ Proposal shape:
 Usage:
   python core/apply_proposal.py data/tmp/llm/ch1/lead.json --dry-run
   python core/apply_proposal.py data/tmp/llm/ch1/lead.json
+
+Exit codes: 0 the proposal was applied (or shown by `--dry-run`), 1 a check refused it,
+2 usage error (no such proposal, a missing field, a section that does not exist).
 """
 
 from __future__ import annotations
@@ -36,16 +42,16 @@ from lib import _config, _errors, _fsutil, _llm_contract, _mdutil, reader
 
 
 def load(path: str) -> dict:
-    """The proposal file, or a clean exit naming what is wrong with it."""
+    """The proposal file, or a clean exit naming what is wrong with it (a usage error)."""
     if not os.path.isfile(path):
-        raise _errors.ToolError(f'error: no proposal at {path}')
+        raise _errors.ToolError(f'error: no proposal at {path}', 2)
     try:
         payload = json.loads(_fsutil.read_text(path))
     except ValueError as exc:
-        raise _errors.ToolError(f'error: {path} is not valid JSON: {exc}') from exc
+        raise _errors.ToolError(f'error: {path} is not valid JSON: {exc}', 2) from exc
     for field in ('task', 'file', 'text'):
         if not payload.get(field):
-            raise _errors.ToolError(f'error: {path} is missing "{field}"')
+            raise _errors.ToolError(f'error: {path} is missing "{field}"', 2)
     return payload
 
 
@@ -61,7 +67,7 @@ def paragraph_span(lines: list[str], section: str) -> tuple[int, int]:
     title = next((row[2] for row in _mdutil.heading_lines(lines)
                   if not wanted or wanted in row[2]), None)
     if title is None:
-        raise _errors.ToolError(f'error: section {section!r} not found')
+        raise _errors.ToolError(f'error: section {section!r} not found', 2)
     body_start, body_end = _mdutil.section_span(lines, title) or (len(lines), len(lines))
     mask = _mdutil.fence_mask(lines)
     start = body_start
@@ -86,12 +92,14 @@ def fact_anchor(text: str) -> str:
 
 
 def chapter_rates(lines: list[str], section: str) -> dict:
-    """Reader-side rates of the chapter that owns `section`."""
+    """Reader-side rates of the chapter that owns `section`.
+
+    The owning chapter is chosen by span: the line before a paragraph is usually blank, and
+    a blank line is in every chapter block, so a text test would measure the second and
+    later chapters of a file against its first one — leaving the gate blind to them.
+    """
     start, _end = paragraph_span(lines, section)
-    for title, block in reader.chapter_blocks(lines):
-        if start >= 0 and title and block and lines[start - 1] in block:
-            return reader.measure_chapter(title, block, reader.settings())
-    title, block = reader.chapter_blocks(lines)[0]
+    title, block = reader.chapter_at(lines, start)
     return reader.measure_chapter(title, block, reader.settings())
 
 

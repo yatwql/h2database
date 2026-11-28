@@ -205,6 +205,26 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--chapter", out)
 
+    def test_a_chapter_and_a_weakest_chapter_together_are_refused(self):
+        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
+                                        "--chapter", "ch1-test.md", "--weakest")
+        self.assertEqual(code, 2)
+        self.assertIn("not both", out)
+
+    def test_an_array_without_a_finding_object_is_an_unusable_reply(self):
+        code, _out = self.review("--chapter", "ch1-test.md", reply="[1, 2, 3]")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.reviews(), [])
+        last = self.ledger()[-1]
+        self.assertFalse(last["accepted"], last)
+        self.assertIn("finding objects", " ".join(last["problems"]))
+
+    def test_an_empty_array_is_a_valid_review_with_no_findings(self):
+        code, out = self.review("--chapter", "ch1-test.md", reply="[]")
+        self.assertEqual(code, 0, out[-300:])
+        self.assertEqual(self.written()["findings"], [])
+        self.assertTrue(self.ledger()[-1]["accepted"])
+
 
 class WeakestChapterTest(unittest.TestCase):
     """`--weakest` names a chapter, not merely the file that happens to hold it."""
@@ -231,6 +251,33 @@ class WeakestChapterTest(unittest.TestCase):
         self.assertEqual(payload["chapter"], "第2章 弱章节")
         self.assertEqual(payload["section"], "第2章 弱章节")
         self.assertEqual(payload["findings"], [finding])
+
+    def test_a_section_of_the_second_chapter_is_reachable_by_name(self):
+        finding = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod._llm, "complete",
+                               return_value=json.dumps([finding], ensure_ascii=False)), \
+                redirect_stdout(buffer):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "2.2 小节",
+                                  "--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(payload["chapter"], "第2章 弱章节")
+        self.assertEqual(payload["findings"], [finding])
+
+    def test_a_quote_from_a_sibling_chapter_is_dropped(self):
+        sibling = {**FINDING, "section": "1.1 小节", "quote": "结论藏在第三个段落里。"}
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod._llm, "complete",
+                               return_value=json.dumps([sibling], ensure_ascii=False)), \
+                redirect_stdout(buffer):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "1.1 小节",
+                                  "--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(payload["chapter"], "第1章 强章节")
+        self.assertEqual(payload["findings"], [])
+        self.assertEqual(payload["dropped"], 1)
 
 
 class LongChapterTest(unittest.TestCase):

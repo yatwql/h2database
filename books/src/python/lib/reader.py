@@ -9,9 +9,10 @@ never refers to.
 The measurement lives here rather than in the gate because several callers need it: the
 gate (`audit/comprehension.py`) judges the floors, the proposal valve
 (`core/apply_proposal.py`) re-measures before it accepts a rewritten paragraph, and the
-two LLM tools pick the chapter they work on here (`chapter_target`), so "weakest chapter"
-means the same thing to all of them. Shapes come from `_mdutil`, thresholds from
-`style.json [comprehension]`, so another book measures its own manuscript with the same code.
+two LLM tools pick the chapter they work on here (`chapter_target`, `section_target`), so
+"weakest chapter" and "the chapter a section belongs to" mean the same thing to all of
+them. Shapes come from `_mdutil`, thresholds from `style.json [comprehension]`, so another
+book measures its own manuscript with the same code.
 """
 
 from __future__ import annotations
@@ -109,6 +110,8 @@ def chapter_target(name: str | None, weakest: bool) -> tuple[str, str]:
     split across files, an appendix): the score belongs to one chapter, so a caller that
     kept only the path would work on the file's first chapter instead of the measured one.
     """
+    if name and weakest:
+        raise _errors.ToolError('error: pass either --chapter or --weakest, not both', 2)
     if name:
         path = manuscript_path(name)
         titles = [title for title, _block in chapter_blocks(_fsutil.read_lines(path))]
@@ -129,14 +132,72 @@ def chapter_target(name: str | None, weakest: bool) -> tuple[str, str]:
     return worst[1], worst[2]
 
 
-def chapter_blocks(lines: list[str]) -> list[tuple[str, list[str]]]:
-    """(chapter title, its lines) split on level-1 headings, in reading order."""
+def chapter_span(lines: list[str]) -> list[tuple[str, int, int]]:
+    """(chapter title, start, end) for every level-1 heading, in reading order.
+
+    A range rather than the block itself, because a caller that knows where a paragraph
+    starts has to say which chapter owns that line: the line before a paragraph is usually
+    blank, and a blank line is in every chapter of the file, so comparing text cannot tell
+    two chapters apart.
+    """
     headings = [row for row in _mdutil.heading_lines(lines) if row[1] == 1]
-    blocks: list[tuple[str, list[str]]] = []
+    spans: list[tuple[str, int, int]] = []
     for order, (start, _level, title) in enumerate(headings):
         end = headings[order + 1][0] if order + 1 < len(headings) else len(lines)
-        blocks.append((title, lines[start:end]))
-    return blocks
+        spans.append((title, start, end))
+    return spans
+
+
+def chapter_blocks(lines: list[str]) -> list[tuple[str, list[str]]]:
+    """(chapter title, its lines) split on level-1 headings, in reading order."""
+    return [(title, lines[start:end]) for title, start, end in chapter_span(lines)]
+
+
+def chapter_at(lines: list[str], line: int) -> tuple[str, list[str]]:
+    """(title, lines) of the chapter a line belongs to; the whole file when it has no H1.
+
+    A line past the last chapter (a section heading that ends the file) belongs to that
+    last chapter, and front matter before the first H1 to the first; a file with no H1 is
+    one chapter, so a caller measuring it keeps working instead of indexing an empty list.
+    """
+    chosen = ('', lines)
+    for title, start, end in chapter_span(lines):
+        chosen = (title, lines[start:end])
+        if line < end:
+            break
+    return chosen
+
+
+def chapter_block(lines: list[str], title: str) -> list[str]:
+    """The lines of the chapter titled `title`; the whole file when no H1 matches.
+
+    `chapter_target` hands out the title and the caller then holds the same file again:
+    measuring and quoting have to land on the chapter that title names, not on the file.
+    """
+    for candidate, block in chapter_blocks(lines):
+        if candidate == title:
+            return block
+    return lines
+
+
+def section_target(lines: list[str], section: str) -> tuple[str, str, int, int] | None:
+    """(owning chapter, heading title, start, end) of the section `section` names.
+
+    The lookup is file-wide, and the owning chapter is the H1 above the heading: a file may
+    hold several chapters, so a caller naming a section still needs the facts and the rates
+    of one chapter. `None` when no heading matches — only the caller knows whether that is
+    a usage error or an empty target.
+    """
+    wanted = (section or '').strip()
+    if not wanted:
+        return None
+    for line, _level, title in _mdutil.heading_lines(lines):
+        if wanted not in title:
+            continue
+        start, end = _mdutil.section_span(lines, title) or (len(lines), len(lines))
+        chapter, _block = chapter_at(lines, line)
+        return chapter, title, start, end
+    return None
 
 
 def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
