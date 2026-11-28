@@ -76,15 +76,15 @@
     },
     {
       "file": "ch7-sql-execution.md",
-      "lines": 3704,
+      "lines": 3718,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 2,
       "code_listings": 13,
       "term_pairs": 8,
       "callouts": 4,
-      "tables": 1,
-      "table_density": 0.27
+      "tables": 2,
+      "table_density": 0.54
     },
     {
       "file": "ch8-query-optimizer.md",

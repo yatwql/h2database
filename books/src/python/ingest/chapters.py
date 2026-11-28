@@ -138,6 +138,9 @@ def tpl(key: str, fallback: str, **facts) -> str:
     except (KeyError, IndexError):
         return fallback.format(**facts)
 MAX_TABLE_ROWS = int(_generation().get('max_api_rows', 20))
+# A missing doc comment renders as a dash: writing "no package comment" into the
+# table asserts something about the source that this pipeline has not checked.
+UNKNOWN_CELL = '—'
 
 
 def _table(headers: list[str], rows: list[list[str]]) -> list[str]:
@@ -211,7 +214,7 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
     keep = int(_generation().get('max_packages_per_table', 12))
     map_lines = _table(['包', '文件数', '行数', '职责'],
                        [[f'`{p}`', f"{i['files']}", f"{i['lines']:,}",
-                         i['summary'] or '（无包注释，按主类型归纳）']
+                         i['summary'] or UNKNOWN_CELL]
                         for p, i in pkgs_sorted[:keep]])
     if len(pkgs_sorted) > keep:
         rest = ', '.join(f'`{p}`' for p, _ in pkgs_sorted[keep:])
@@ -229,7 +232,7 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
         L += _gen(f'types-{idx}', _table(
             ['类型', '行数', '公开方法', '职责'],
             [[f"`{c['name']}`", f"{c['lines']:,}", f"{c['public_methods']}",
-              c['summary'] or '（无类注释，按方法名归纳）']
+              c['summary'] or UNKNOWN_CELL]
              for c in info['key_classes'][:int(_generation().get('max_classes_per_package', 4))]]))
     return L
 

@@ -15,17 +15,21 @@
 
 ---
 
+## 7.1 JDBC 层入口
+
+本章的代码落在四个包里，它们从 JDBC 入口一路覆盖到 SQL 语句与表达式求值，规模按行数降序如下：
+
 <!-- generated:packages -->
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.expression.function` | 51 | 9,524 | （无包注释，按主类型归纳） |
-| `org.h2.command.ddl` | 64 | 7,273 | （无包注释，按主类型归纳） |
-| `org.h2.expression` | 36 | 5,843 | （无包注释，按主类型归纳） |
-| `org.h2.command.dml` | 25 | 5,760 | （无包注释，按主类型归纳） |
+| `org.h2.expression.function` | 51 | 9,524 | Functions. |
+| `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
+| `org.h2.expression` | 36 | 5,843 | Expressions include mathematical operations, simple values, and others. |
+| `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
 <!-- /generated -->
 
-## 7.1 JDBC 层入口
+四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开，`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
 
 H2 的 JDBC 驱动实现了标准 `java.sql` 接口，所有 SQL 语句的入口分为两类：`Statement` 与 `PreparedStatement`。
 

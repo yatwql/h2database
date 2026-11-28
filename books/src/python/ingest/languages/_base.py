@@ -79,6 +79,11 @@ class Analyzer:
 
     name = 'base'
     suffixes: tuple[str, ...] = ()
+    # The file whose doc comment speaks for the whole package or module, when the
+    # language has one (Java's `package-info.java`). Naming it keeps a class doc from
+    # standing in for its package: the package then says whatever that file says,
+    # including nothing.
+    module_doc_file = ''
 
     def package_of(self, root: str, path: str) -> str:
         """Package/module name for a file (default: its directory path)."""
@@ -97,7 +102,11 @@ class Analyzer:
             # the package/module name is resolved against the analyzed root
             key = self.package_of(root, path) or fragment.package
             target = modules.setdefault(key, Module(package=key, path=fragment.path))
-            target.summary = target.summary or fragment.summary
+            speaks_for_module = (
+                not self.module_doc_file or os.path.basename(path) == self.module_doc_file
+            )
+            if speaks_for_module:
+                target.summary = target.summary or fragment.summary
             target.files += 1
             target.lines += fragment.lines
             target.units.extend(fragment.units)

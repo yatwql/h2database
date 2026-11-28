@@ -13,13 +13,13 @@
         "org.h2": {
           "lines": 216,
           "files": 2,
-          "summary": "",
+          "summary": "Implementation of the JDBC driver.",
           "depends_on": {},
           "key_classes": [
             {
               "name": "Driver",
               "lines": 205,
-              "summary": "",
+              "summary": "The database driver.",
               "public_methods": 11,
               "rel": "h2/src/main/org/h2/Driver.java",
               "api": [
@@ -54,7 +54,7 @@
         "org.h2.engine": {
           "lines": 11880,
           "files": 29,
-          "summary": "",
+          "summary": "Contains high level classes of the database and classes that don't fit in another sub-package.",
           "depends_on": {
             "org.h2": 213,
             "org.h2.command": 7,
@@ -69,7 +69,7 @@
             {
               "name": "Database",
               "lines": 2566,
-              "summary": "",
+              "summary": "There is one database object per open database.",
               "public_methods": 152,
               "rel": "h2/src/main/org/h2/engine/Database.java",
               "api": [
@@ -128,7 +128,7 @@
             {
               "name": "SessionLocal",
               "lines": 2185,
-              "summary": "",
+              "summary": "A session represents an embedded database connection.",
               "public_methods": 137,
               "rel": "h2/src/main/org/h2/engine/SessionLocal.java",
               "api": [
@@ -187,7 +187,7 @@
             {
               "name": "SessionRemote",
               "lines": 1068,
-              "summary": "",
+              "summary": "The client side part of a session when using the server mode.",
               "public_methods": 53,
               "rel": "h2/src/main/org/h2/engine/SessionRemote.java",
               "api": [
@@ -246,7 +246,7 @@
             {
               "name": "Mode",
               "lines": 776,
-              "summary": "",
+              "summary": "The compatibility modes.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/engine/Mode.java",
               "api": [
@@ -267,7 +267,7 @@
             {
               "name": "ConnectionInfo",
               "lines": 766,
-              "summary": "",
+              "summary": "Encapsulates the connection settings, including user name and password.",
               "public_methods": 25,
               "rel": "h2/src/main/org/h2/engine/ConnectionInfo.java",
               "api": [
@@ -326,7 +326,7 @@
             {
               "name": "Constants",
               "lines": 520,
-              "summary": "",
+              "summary": "Constants are fixed values that are used in the whole database code.",
               "public_methods": 0,
               "rel": "h2/src/main/org/h2/engine/Constants.java",
               "api": [],
@@ -344,7 +344,7 @@
         "org.h2.api": {
           "lines": 4162,
           "files": 13,
-          "summary": "",
+          "summary": "Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions.",
           "depends_on": {
             "org.h2": 6,
             "org.h2.security": 5,
@@ -355,7 +355,7 @@
             {
               "name": "ErrorCode",
               "lines": 2367,
-              "summary": "",
+              "summary": "This class defines the error codes used for SQL exceptions.",
               "public_methods": 2,
               "rel": "h2/src/main/org/h2/api/ErrorCode.java",
               "api": [
@@ -370,7 +370,7 @@
             {
               "name": "Interval",
               "lines": 636,
-              "summary": "",
+              "summary": "INTERVAL representation for result sets.",
               "public_methods": 33,
               "rel": "h2/src/main/org/h2/api/Interval.java",
               "api": [
@@ -429,7 +429,7 @@
             {
               "name": "IntervalQualifier",
               "lines": 353,
-              "summary": "",
+              "summary": "Interval qualifier.",
               "public_methods": 13,
               "rel": "h2/src/main/org/h2/api/IntervalQualifier.java",
               "api": [
@@ -464,7 +464,7 @@
             {
               "name": "H2Type",
               "lines": 322,
-              "summary": "",
+              "summary": "Data types of H2.",
               "public_methods": 6,
               "rel": "h2/src/main/org/h2/api/H2Type.java",
               "api": [
@@ -487,7 +487,7 @@
             {
               "name": "DatabaseEventListener",
               "lines": 113,
-              "summary": "",
+              "summary": "A class that implements this interface can get notified about exceptions and other events.",
               "public_methods": 0,
               "rel": "h2/src/main/org/h2/api/DatabaseEventListener.java",
               "api": [],
@@ -496,7 +496,7 @@
             {
               "name": "Trigger",
               "lines": 105,
-              "summary": "",
+              "summary": "A class that implements this interface can be used as a trigger.",
               "public_methods": 0,
               "rel": "h2/src/main/org/h2/api/Trigger.java",
               "api": [],
@@ -507,7 +507,7 @@
         "org.h2.schema": {
           "lines": 3225,
           "files": 12,
-          "summary": "",
+          "summary": "Schema implementation and objects that are stored in a schema (for example, sequences and constants).",
           "depends_on": {
             "org.h2": 109,
             "org.h2.command": 3
@@ -516,7 +516,7 @@
             {
               "name": "Schema",
               "lines": 848,
-              "summary": "",
+              "summary": "A schema as created by the SQL statement CREATE SCHEMA",
               "public_methods": 51,
               "rel": "h2/src/main/org/h2/schema/Schema.java",
               "api": [
@@ -575,7 +575,7 @@
             {
               "name": "Sequence",
               "lines": 586,
-              "summary": "",
+              "summary": "A sequence is created using the statement CREATE SEQUENCE",
               "public_methods": 25,
               "rel": "h2/src/main/org/h2/schema/Sequence.java",
               "api": [
@@ -634,7 +634,7 @@
             {
               "name": "FunctionAlias",
               "lines": 562,
-              "summary": "",
+              "summary": "Represents a user-defined function, or alias.",
               "public_methods": 22,
               "rel": "h2/src/main/org/h2/schema/FunctionAlias.java",
               "api": [
@@ -689,7 +689,7 @@
             {
               "name": "TriggerObject",
               "lines": 543,
-              "summary": "",
+              "summary": "A trigger is created using the statement CREATE TRIGGER",
               "public_methods": 28,
               "rel": "h2/src/main/org/h2/schema/TriggerObject.java",
               "api": [
@@ -748,7 +748,7 @@
             {
               "name": "Domain",
               "lines": 241,
-              "summary": "",
+              "summary": "Represents a domain.",
               "public_methods": 22,
               "rel": "h2/src/main/org/h2/schema/Domain.java",
               "api": [
@@ -803,7 +803,7 @@
             {
               "name": "UserAggregate",
               "lines": 120,
-              "summary": "",
+              "summary": "Represents a user-defined aggregate function.",
               "public_methods": 9,
               "rel": "h2/src/main/org/h2/schema/UserAggregate.java",
               "api": [
@@ -841,7 +841,7 @@
         "org.h2.command": {
           "lines": 15026,
           "files": 12,
-          "summary": "",
+          "summary": "This package contains the parser and the base classes for prepared SQL statements.",
           "depends_on": {
             "org.h2": 205,
             "org.h2.util": 194,
@@ -855,7 +855,7 @@
             {
               "name": "Parser",
               "lines": 9470,
-              "summary": "",
+              "summary": "The parser is used to convert a SQL statement string to an command object.",
               "public_methods": 9,
               "rel": "h2/src/main/org/h2/command/Parser.java",
               "api": [
@@ -884,7 +884,7 @@
             {
               "name": "Tokenizer",
               "lines": 1522,
-              "summary": "",
+              "summary": "Tokenizer.",
               "public_methods": 0,
               "rel": "h2/src/main/org/h2/command/Tokenizer.java",
               "api": [],
@@ -893,7 +893,7 @@
             {
               "name": "ParserBase",
               "lines": 771,
-              "summary": "",
+              "summary": "The base class for the parser.",
               "public_methods": 8,
               "rel": "h2/src/main/org/h2/command/ParserBase.java",
               "api": [
@@ -920,7 +920,7 @@
             {
               "name": "Token",
               "lines": 758,
-              "summary": "",
+              "summary": "Token.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/command/Token.java",
               "api": [
@@ -933,7 +933,7 @@
             {
               "name": "CommandInterface",
               "lines": 654,
-              "summary": "",
+              "summary": "Represents a SQL statement.",
               "public_methods": 0,
               "rel": "h2/src/main/org/h2/command/CommandInterface.java",
               "api": [],
@@ -942,7 +942,7 @@
             {
               "name": "Prepared",
               "lines": 503,
-              "summary": "",
+              "summary": "A prepared statement.",
               "public_methods": 33,
               "rel": "h2/src/main/org/h2/command/Prepared.java",
               "api": [
@@ -1010,7 +1010,7 @@
         "org.h2.value": {
           "lines": 15512,
           "files": 56,
-          "summary": "",
+          "summary": "Data type and value implementations.",
           "depends_on": {
             "org.h2": 227,
             "org.h2.util": 29,
@@ -1022,7 +1022,7 @@
             {
               "name": "Value",
               "lines": 2873,
-              "summary": "",
+              "summary": "This is the base class for all value classes.",
               "public_methods": 67,
               "rel": "h2/src/main/org/h2/value/Value.java",
               "api": [
@@ -1081,7 +1081,7 @@
             {
               "name": "TypeInfo",
               "lines": 1539,
-              "summary": "",
+              "summary": "Data type with parameters.",
               "public_methods": 23,
               "rel": "h2/src/main/org/h2/value/TypeInfo.java",
               "api": [
@@ -1134,7 +1134,7 @@
             {
               "name": "Transfer",
               "lines": 1368,
-              "summary": "",
+              "summary": "The transfer class is used to send and receive Value objects.",
               "public_methods": 31,
               "rel": "h2/src/main/org/h2/value/Transfer.java",
               "api": [
@@ -1193,7 +1193,7 @@
             {
               "name": "DataType",
               "lines": 828,
-              "summary": "",
+              "summary": "This class contains meta data information about data types, and can convert between Java objects and Values.",
               "public_methods": 25,
               "rel": "h2/src/main/org/h2/value/DataType.java",
               "api": [
@@ -1250,7 +1250,7 @@
             {
               "name": "ValueToObjectConverter",
               "lines": 642,
-              "summary": "",
+              "summary": "Data type conversion methods between values and Java objects.",
               "public_methods": 6,
               "rel": "h2/src/main/org/h2/value/ValueToObjectConverter.java",
               "api": [
@@ -1273,7 +1273,7 @@
             {
               "name": "ValueToObjectConverter2",
               "lines": 433,
-              "summary": "",
+              "summary": "Data type conversion methods between values and Java objects to use on the server side on H2 only.",
               "public_methods": 2,
               "rel": "h2/src/main/org/h2/value/ValueToObjectConverter2.java",
               "api": [
@@ -1290,7 +1290,7 @@
         "org.h2.result": {
           "lines": 3688,
           "files": 22,
-          "summary": "",
+          "summary": "Implementation of row and internal result sets.",
           "depends_on": {
             "org.h2": 95,
             "org.h2.mvstore": 2,
@@ -1300,7 +1300,7 @@
             {
               "name": "LocalResult",
               "lines": 710,
-              "summary": "",
+              "summary": "A local result set contains all row data of a result set.",
               "public_methods": 42,
               "rel": "h2/src/main/org/h2/result/LocalResult.java",
               "api": [
@@ -1359,7 +1359,7 @@
             {
               "name": "UpdatableRow",
               "lines": 341,
-              "summary": "",
+              "summary": "This class is used for updatable result sets.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/result/UpdatableRow.java",
               "api": [
@@ -1380,7 +1380,7 @@
             {
               "name": "SortOrder",
               "lines": 334,
-              "summary": "",
+              "summary": "A sort order represents an ORDER BY clause in a query.",
               "public_methods": 15,
               "rel": "h2/src/main/org/h2/result/SortOrder.java",
               "api": [
@@ -1417,7 +1417,7 @@
             {
               "name": "SimpleResult",
               "lines": 303,
-              "summary": "",
+              "summary": "Simple in-memory result.",
               "public_methods": 31,
               "rel": "h2/src/main/org/h2/result/SimpleResult.java",
               "api": [
@@ -1476,7 +1476,7 @@
             {
               "name": "ResultRemote",
               "lines": 287,
-              "summary": "",
+              "summary": "The client side part of a result set that is kept on the server.",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/result/ResultRemote.java",
               "api": [
@@ -1521,7 +1521,7 @@
             {
               "name": "RowFactory",
               "lines": 201,
-              "summary": "",
+              "summary": "Creates rows.",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/result/RowFactory.java",
               "api": [
@@ -1557,7 +1557,7 @@
         "org.h2.mvstore": {
           "lines": 14516,
           "files": 21,
-          "summary": "",
+          "summary": "A persistent storage for tree maps.",
           "depends_on": {
             "org.h2": 22,
             "org.h2.store": 5,
@@ -1568,7 +1568,7 @@
             {
               "name": "FileStore",
               "lines": 2386,
-              "summary": "",
+              "summary": "Class FileStore is a base class to allow for different store implementations.",
               "public_methods": 64,
               "rel": "h2/src/main/org/h2/mvstore/FileStore.java",
               "api": [
@@ -1627,7 +1627,7 @@
             {
               "name": "MVStore",
               "lines": 2215,
-              "summary": "",
+              "summary": "A persistent storage for maps.",
               "public_methods": 85,
               "rel": "h2/src/main/org/h2/mvstore/MVStore.java",
               "api": [
@@ -1686,7 +1686,7 @@
             {
               "name": "MVMap",
               "lines": 2181,
-              "summary": "",
+              "summary": "A stored map.",
               "public_methods": 102,
               "rel": "h2/src/main/org/h2/mvstore/MVMap.java",
               "api": [
@@ -1745,7 +1745,7 @@
             {
               "name": "Page",
               "lines": 1779,
-              "summary": "",
+              "summary": "A page (a node or a leaf).",
               "public_methods": 77,
               "rel": "h2/src/main/org/h2/mvstore/Page.java",
               "api": [
@@ -1804,7 +1804,7 @@
             {
               "name": "DataUtils",
               "lines": 1185,
-              "summary": "",
+              "summary": "Utility methods",
               "public_methods": 45,
               "rel": "h2/src/main/org/h2/mvstore/DataUtils.java",
               "api": [
@@ -1863,7 +1863,7 @@
             {
               "name": "RandomAccessStore",
               "lines": 851,
-              "summary": "",
+              "summary": "Class RandomAccessStore.",
               "public_methods": 10,
               "rel": "h2/src/main/org/h2/mvstore/RandomAccessStore.java",
               "api": [
@@ -1903,7 +1903,7 @@
         "org.h2.index": {
           "lines": 4105,
           "files": 24,
-          "summary": "",
+          "summary": "Various table index implementations, as well as cursors to navigate in an index.",
           "depends_on": {
             "org.h2": 175,
             "org.h2.command": 13,
@@ -1914,7 +1914,7 @@
             {
               "name": "Index",
               "lines": 834,
-              "summary": "",
+              "summary": "An index.",
               "public_methods": 37,
               "rel": "h2/src/main/org/h2/index/Index.java",
               "api": [
@@ -1973,7 +1973,7 @@
             {
               "name": "IndexCondition",
               "lines": 675,
-              "summary": "",
+              "summary": "An index condition object is made for each condition that can potentially use an index.",
               "public_methods": 24,
               "rel": "h2/src/main/org/h2/index/IndexCondition.java",
               "api": [
@@ -2032,7 +2032,7 @@
             {
               "name": "IndexCursor",
               "lines": 494,
-              "summary": "",
+              "summary": "The filter used to walk through an index.",
               "public_methods": 13,
               "rel": "h2/src/main/org/h2/index/IndexCursor.java",
               "api": [
@@ -2069,7 +2069,7 @@
             {
               "name": "LinkedIndex",
               "lines": 298,
-              "summary": "",
+              "summary": "A linked index is a index for a linked (remote) table.",
               "public_methods": 13,
               "rel": "h2/src/main/org/h2/index/LinkedIndex.java",
               "api": [
@@ -2104,7 +2104,7 @@
             {
               "name": "RegularQueryExpressionIndex",
               "lines": 223,
-              "summary": "",
+              "summary": "A regular query expression index.",
               "public_methods": 4,
               "rel": "h2/src/main/org/h2/index/RegularQueryExpressionIndex.java",
               "api": [
@@ -2123,7 +2123,7 @@
             {
               "name": "IndexType",
               "lines": 222,
-              "summary": "",
+              "summary": "Represents information about the properties of an index",
               "public_methods": 16,
               "rel": "h2/src/main/org/h2/index/IndexType.java",
               "api": [
@@ -2173,7 +2173,7 @@
         "org.h2.expression": {
           "lines": 5843,
           "files": 36,
-          "summary": "",
+          "summary": "Expressions include mathematical operations, simple values, and others.",
           "depends_on": {
             "org.h2": 254,
             "org.h2.util": 13,
@@ -2184,7 +2184,7 @@
             {
               "name": "ExpressionColumn",
               "lines": 553,
-              "summary": "",
+              "summary": "A column reference expression that represents a column of a table or view.",
               "public_methods": 23,
               "rel": "h2/src/main/org/h2/expression/ExpressionColumn.java",
               "api": [
@@ -2241,7 +2241,7 @@
             {
               "name": "Expression",
               "lines": 551,
-              "summary": "",
+              "summary": "An expression is a operation, a value, or a function in a query.",
               "public_methods": 41,
               "rel": "h2/src/main/org/h2/expression/Expression.java",
               "api": [
@@ -2300,7 +2300,7 @@
             {
               "name": "BinaryOperation",
               "lines": 455,
-              "summary": "",
+              "summary": "A mathematical expression, or string concatenation.",
               "public_methods": 6,
               "rel": "h2/src/main/org/h2/expression/BinaryOperation.java",
               "api": [
@@ -2323,7 +2323,7 @@
             {
               "name": "ExpressionVisitor",
               "lines": 417,
-              "summary": "",
+              "summary": "The visitor pattern is used to iterate through all expressions of a query to optimize a statement.",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/expression/ExpressionVisitor.java",
               "api": [
@@ -2366,7 +2366,7 @@
             {
               "name": "IntervalOperation",
               "lines": 381,
-              "summary": "",
+              "summary": "A mathematical operation with intervals.",
               "public_methods": 4,
               "rel": "h2/src/main/org/h2/expression/IntervalOperation.java",
               "api": [
@@ -2385,7 +2385,7 @@
             {
               "name": "SimpleCase",
               "lines": 289,
-              "summary": "",
+              "summary": "A simple case.",
               "public_methods": 12,
               "rel": "h2/src/main/org/h2/expression/SimpleCase.java",
               "api": [
@@ -2422,7 +2422,7 @@
         "org.h2.expression.function": {
           "lines": 9524,
           "files": 51,
-          "summary": "",
+          "summary": "Functions.",
           "depends_on": {
             "org.h2": 484,
             "org.h2.util": 11,
@@ -2436,7 +2436,7 @@
             {
               "name": "ToCharFunction",
               "lines": 1156,
-              "summary": "",
+              "summary": "Emulates Oracle's TO_CHAR function.",
               "public_methods": 8,
               "rel": "h2/src/main/org/h2/expression/function/ToCharFunction.java",
               "api": [
@@ -2463,7 +2463,7 @@
             {
               "name": "DateTimeFunction",
               "lines": 1081,
-              "summary": "",
+              "summary": "A date-time function.",
               "public_methods": 7,
               "rel": "h2/src/main/org/h2/expression/function/DateTimeFunction.java",
               "api": [
@@ -2488,7 +2488,7 @@
             {
               "name": "BitFunction",
               "lines": 730,
-              "summary": "",
+              "summary": "A bitwise function.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/expression/function/BitFunction.java",
               "api": [
@@ -2509,7 +2509,7 @@
             {
               "name": "MathFunction",
               "lines": 405,
-              "summary": "",
+              "summary": "A math function.",
               "public_methods": 3,
               "rel": "h2/src/main/org/h2/expression/function/MathFunction.java",
               "api": [
@@ -2526,7 +2526,7 @@
             {
               "name": "DateTimeFormatFunction",
               "lines": 339,
-              "summary": "",
+              "summary": "A date-time format function.",
               "public_methods": 7,
               "rel": "h2/src/main/org/h2/expression/function/DateTimeFormatFunction.java",
               "api": [
@@ -2551,7 +2551,7 @@
             {
               "name": "StringFunction1",
               "lines": 284,
-              "summary": "",
+              "summary": "A string function with one argument.",
               "public_methods": 3,
               "rel": "h2/src/main/org/h2/expression/function/StringFunction1.java",
               "api": [
@@ -2570,7 +2570,7 @@
         "org.h2.command.dml": {
           "lines": 5760,
           "files": 25,
-          "summary": "",
+          "summary": "Contains DML (data manipulation language) and related SQL statements.",
           "depends_on": {
             "org.h2": 310,
             "org.h2.table": 7,
@@ -2585,7 +2585,7 @@
             {
               "name": "ScriptCommand",
               "lines": 858,
-              "summary": "",
+              "summary": "This class represents the statement SCRIPT",
               "public_methods": 23,
               "rel": "h2/src/main/org/h2/command/dml/ScriptCommand.java",
               "api": [
@@ -2636,7 +2636,7 @@
             {
               "name": "Set",
               "lines": 652,
-              "summary": "",
+              "summary": "This class represents the statement SET",
               "public_methods": 9,
               "rel": "h2/src/main/org/h2/command/dml/Set.java",
               "api": [
@@ -2665,7 +2665,7 @@
             {
               "name": "MergeUsing",
               "lines": 598,
-              "summary": "",
+              "summary": "This class represents the statement syntax MERGE INTO table alias USING...",
               "public_methods": 20,
               "rel": "h2/src/main/org/h2/command/dml/MergeUsing.java",
               "api": [
@@ -2710,7 +2710,7 @@
             {
               "name": "SetClauseList",
               "lines": 507,
-              "summary": "",
+              "summary": "Set clause list.",
               "public_methods": 3,
               "rel": "h2/src/main/org/h2/command/dml/SetClauseList.java",
               "api": [
@@ -2727,7 +2727,7 @@
             {
               "name": "Insert",
               "lines": 456,
-              "summary": "",
+              "summary": "This class represents the statement INSERT",
               "public_methods": 19,
               "rel": "h2/src/main/org/h2/command/dml/Insert.java",
               "api": [
@@ -2776,7 +2776,7 @@
             {
               "name": "Merge",
               "lines": 367,
-              "summary": "",
+              "summary": "This class represents the statement MERGE or the MySQL compatibility statement REPLACE",
               "public_methods": 11,
               "rel": "h2/src/main/org/h2/command/dml/Merge.java",
               "api": [
@@ -2811,7 +2811,7 @@
         "org.h2.command.ddl": {
           "lines": 7273,
           "files": 64,
-          "summary": "",
+          "summary": "Contains DDL (data definition language) and related SQL statements.",
           "depends_on": {
             "org.h2": 551,
             "org.h2.constraint": 4,
@@ -2821,7 +2821,7 @@
             {
               "name": "AlterTableAlterColumn",
               "lines": 734,
-              "summary": "",
+              "summary": "This class represents the statements ALTER TABLE ADD, ALTER TABLE ADD IF NOT EXISTS, ALTER TABLE ALTER COLUMN, ALTER TABLE ALTER COLUMN SELECTIVITY, ALTER TABLE ALTER COLUMN SET DEFAULT, ALTER TABLE ALTER COLUMN DROP DEF",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/command/ddl/AlterTableAlterColumn.java",
               "api": [
@@ -2866,7 +2866,7 @@
             {
               "name": "AlterTableAddConstraint",
               "lines": 520,
-              "summary": "",
+              "summary": "This class represents the statement ALTER TABLE ADD CONSTRAINT",
               "public_methods": 18,
               "rel": "h2/src/main/org/h2/command/ddl/AlterTableAddConstraint.java",
               "api": [
@@ -2913,7 +2913,7 @@
             {
               "name": "SequenceOptions",
               "lines": 363,
-              "summary": "",
+              "summary": "Sequence options.",
               "public_methods": 18,
               "rel": "h2/src/main/org/h2/command/ddl/SequenceOptions.java",
               "api": [
@@ -2958,7 +2958,7 @@
             {
               "name": "CreateTable",
               "lines": 275,
-              "summary": "",
+              "summary": "This class represents the statement CREATE TABLE",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/command/ddl/CreateTable.java",
               "api": [
@@ -3003,7 +3003,7 @@
             {
               "name": "Analyze",
               "lines": 258,
-              "summary": "",
+              "summary": "This class represents the statements ANALYZE and ANALYZE TABLE",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/command/ddl/Analyze.java",
               "api": [
@@ -3024,7 +3024,7 @@
             {
               "name": "GrantRevoke",
               "lines": 230,
-              "summary": "",
+              "summary": "This class represents the statements GRANT RIGHT, GRANT ROLE, REVOKE RIGHT, REVOKE ROLE",
               "public_methods": 9,
               "rel": "h2/src/main/org/h2/command/ddl/GrantRevoke.java",
               "api": [
@@ -3062,7 +3062,7 @@
         "org.h2.table": {
           "lines": 13407,
           "files": 32,
-          "summary": "",
+          "summary": "Classes related to a table and table meta data.",
           "depends_on": {
             "org.h2": 352,
             "org.h2.command": 19,
@@ -3077,7 +3077,7 @@
             {
               "name": "InformationSchemaTable",
               "lines": 3299,
-              "summary": "",
+              "summary": "This class is responsible to build the INFORMATION_SCHEMA tables.",
               "public_methods": 6,
               "rel": "h2/src/main/org/h2/table/InformationSchemaTable.java",
               "api": [
@@ -3100,7 +3100,7 @@
             {
               "name": "InformationSchemaTableLegacy",
               "lines": 2324,
-              "summary": "",
+              "summary": "This class is responsible to build the legacy variant of INFORMATION_SCHEMA tables.",
               "public_methods": 2,
               "rel": "h2/src/main/org/h2/table/InformationSchemaTableLegacy.java",
               "api": [
@@ -3115,7 +3115,7 @@
             {
               "name": "Table",
               "lines": 1446,
-              "summary": "",
+              "summary": "This is the base class for most tables.",
               "public_methods": 98,
               "rel": "h2/src/main/org/h2/table/Table.java",
               "api": [
@@ -3174,7 +3174,7 @@
             {
               "name": "TableFilter",
               "lines": 1310,
-              "summary": "",
+              "summary": "A table filter represents a table that is used in a query.",
               "public_methods": 66,
               "rel": "h2/src/main/org/h2/table/TableFilter.java",
               "api": [
@@ -3233,7 +3233,7 @@
             {
               "name": "Column",
               "lines": 867,
-              "summary": "",
+              "summary": "This class represents a column in a table.",
               "public_methods": 58,
               "rel": "h2/src/main/org/h2/table/Column.java",
               "api": [
@@ -3292,7 +3292,7 @@
             {
               "name": "TableLink",
               "lines": 718,
-              "summary": "",
+              "summary": "A linked table contains connection information for a table accessible by JDBC.",
               "public_methods": 35,
               "rel": "h2/src/main/org/h2/table/TableLink.java",
               "api": [
@@ -3353,7 +3353,7 @@
         "org.h2.expression.analysis": {
           "lines": 2878,
           "files": 11,
-          "summary": "",
+          "summary": "Base classes for data analysis operations and implementations of window functions.",
           "depends_on": {
             "org.h2": 45,
             "org.h2.command": 7,
@@ -3363,7 +3363,7 @@
             {
               "name": "WindowFrame",
               "lines": 878,
-              "summary": "",
+              "summary": "Window frame clause.",
               "public_methods": 19,
               "rel": "h2/src/main/org/h2/expression/analysis/WindowFrame.java",
               "api": [
@@ -3398,7 +3398,7 @@
             {
               "name": "DataAnalysisOperation",
               "lines": 546,
-              "summary": "",
+              "summary": "A base class for data analysis operations such as aggregates and window functions.",
               "public_methods": 9,
               "rel": "h2/src/main/org/h2/expression/analysis/DataAnalysisOperation.java",
               "api": [
@@ -3427,7 +3427,7 @@
             {
               "name": "WindowFunction",
               "lines": 545,
-              "summary": "",
+              "summary": "A window function.",
               "public_methods": 12,
               "rel": "h2/src/main/org/h2/expression/analysis/WindowFunction.java",
               "api": [
@@ -3462,7 +3462,7 @@
             {
               "name": "Window",
               "lines": 339,
-              "summary": "",
+              "summary": "Window clause.",
               "public_methods": 11,
               "rel": "h2/src/main/org/h2/expression/analysis/Window.java",
               "api": [
@@ -3495,7 +3495,7 @@
             {
               "name": "WindowFrameBound",
               "lines": 165,
-              "summary": "",
+              "summary": "Window frame bound.",
               "public_methods": 6,
               "rel": "h2/src/main/org/h2/expression/analysis/WindowFrameBound.java",
               "api": [
@@ -3518,7 +3518,7 @@
             {
               "name": "WindowFunctionType",
               "lines": 142,
-              "summary": "",
+              "summary": "A type of a window function.",
               "public_methods": 3,
               "rel": "h2/src/main/org/h2/expression/analysis/WindowFunctionType.java",
               "api": [
@@ -3544,7 +3544,7 @@
         "org.h2.store": {
           "lines": 2723,
           "files": 18,
-          "summary": "",
+          "summary": "Storage abstractions and helper classes.",
           "depends_on": {
             "org.h2": 59,
             "org.h2.util": 1,
@@ -3554,7 +3554,7 @@
             {
               "name": "FileLock",
               "lines": 514,
-              "summary": "",
+              "summary": "The file lock is used to lock a database so that only one process can write to it.",
               "public_methods": 8,
               "rel": "h2/src/main/org/h2/store/FileLock.java",
               "api": [
@@ -3581,7 +3581,7 @@
             {
               "name": "FileStore",
               "lines": 513,
-              "summary": "",
+              "summary": "This class is an abstraction of a random access file.",
               "public_methods": 22,
               "rel": "h2/src/main/org/h2/store/FileStore.java",
               "api": [
@@ -3632,7 +3632,7 @@
             {
               "name": "Data",
               "lines": 220,
-              "summary": "",
+              "summary": "This class represents a byte buffer that contains persistent data of a page.",
               "public_methods": 13,
               "rel": "h2/src/main/org/h2/store/Data.java",
               "api": [
@@ -3669,7 +3669,7 @@
             {
               "name": "RecoverTester",
               "lines": 176,
-              "summary": "",
+              "summary": "A tool that simulates a crash while writing to the database, and then verifies the database doesn't get corrupt.",
               "public_methods": 3,
               "rel": "h2/src/main/org/h2/store/RecoverTester.java",
               "api": [
@@ -3686,7 +3686,7 @@
             {
               "name": "FileStoreInputStream",
               "lines": 155,
-              "summary": "",
+              "summary": "An input stream that is backed by a file store.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/store/FileStoreInputStream.java",
               "api": [
@@ -3703,7 +3703,7 @@
             {
               "name": "DataReader",
               "lines": 133,
-              "summary": "",
+              "summary": "This class is backed by an input stream and supports reading values and variable size data.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/store/DataReader.java",
               "api": [
@@ -3726,7 +3726,7 @@
         "org.h2.store.fs": {
           "lines": 1345,
           "files": 8,
-          "summary": "",
+          "summary": "A file system abstraction.",
           "depends_on": {
             "org.h2": 2
           },
@@ -3734,7 +3734,7 @@
             {
               "name": "FileUtils",
               "lines": 477,
-              "summary": "",
+              "summary": "This utility class contains utility functions that use the file system abstraction.",
               "public_methods": 29,
               "rel": "h2/src/main/org/h2/store/fs/FileUtils.java",
               "api": [
@@ -3793,7 +3793,7 @@
             {
               "name": "FilePath",
               "lines": 353,
-              "summary": "",
+              "summary": "A path to a file.",
               "public_methods": 28,
               "rel": "h2/src/main/org/h2/store/fs/FilePath.java",
               "api": [
@@ -3852,7 +3852,7 @@
             {
               "name": "FilePathWrapper",
               "lines": 171,
-              "summary": "",
+              "summary": "The base class for wrapping / delegating file systems such as the split file system.",
               "public_methods": 22,
               "rel": "h2/src/main/org/h2/store/fs/FilePathWrapper.java",
               "api": [
@@ -3907,7 +3907,7 @@
             {
               "name": "FakeFileChannel",
               "lines": 112,
-              "summary": "",
+              "summary": "Fake file channel to use by in-memory and ZIP file systems.",
               "public_methods": 16,
               "rel": "h2/src/main/org/h2/store/fs/FakeFileChannel.java",
               "api": [
@@ -3940,7 +3940,7 @@
             {
               "name": "FileBase",
               "lines": 92,
-              "summary": "",
+              "summary": "The base class for file implementations.",
               "public_methods": 10,
               "rel": "h2/src/main/org/h2/store/fs/FileBase.java",
               "api": [
@@ -3967,7 +3967,7 @@
             {
               "name": "FileBaseDefault",
               "lines": 69,
-              "summary": "",
+              "summary": "Default implementation of the slow operations that need synchronization because they involve the file position.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/store/fs/FileBaseDefault.java",
               "api": [
@@ -3988,7 +3988,7 @@
         "org.h2.util": {
           "lines": 14471,
           "files": 49,
-          "summary": "",
+          "summary": "Internal utility classes.",
           "depends_on": {
             "org.h2": 89,
             "org.h2.util.DateTimeTemplate": 16,
@@ -4000,7 +4000,7 @@
             {
               "name": "StringUtils",
               "lines": 1415,
-              "summary": "",
+              "summary": "A few String-related utility functions.",
               "public_methods": 55,
               "rel": "h2/src/main/org/h2/util/StringUtils.java",
               "api": [
@@ -4059,7 +4059,7 @@
             {
               "name": "DateTimeUtils",
               "lines": 1171,
-              "summary": "",
+              "summary": "This utility class contains time conversion functions.",
               "public_methods": 42,
               "rel": "h2/src/main/org/h2/util/DateTimeUtils.java",
               "api": [
@@ -4118,7 +4118,7 @@
             {
               "name": "DateTimeTemplate",
               "lines": 859,
-              "summary": "",
+              "summary": "Date-time template.",
               "public_methods": 5,
               "rel": "h2/src/main/org/h2/util/DateTimeTemplate.java",
               "api": [
@@ -4135,7 +4135,7 @@
             {
               "name": "IntervalUtils",
               "lines": 857,
-              "summary": "",
+              "summary": "This utility class contains interval conversion functions.",
               "public_methods": 12,
               "rel": "h2/src/main/org/h2/util/IntervalUtils.java",
               "api": [
@@ -4170,7 +4170,7 @@
             {
               "name": "Utils",
               "lines": 832,
-              "summary": "",
+              "summary": "This utility class contains miscellaneous functions.",
               "public_methods": 34,
               "rel": "h2/src/main/org/h2/util/Utils.java",
               "api": [
@@ -4229,7 +4229,7 @@
             {
               "name": "JdbcUtils",
               "lines": 785,
-              "summary": "",
+              "summary": "This is a utility class with JDBC helper functions.",
               "public_methods": 17,
               "rel": "h2/src/main/org/h2/util/JdbcUtils.java",
               "api": [
@@ -4277,7 +4277,7 @@
         "org.h2.tools": {
           "lines": 10883,
           "files": 24,
-          "summary": "",
+          "summary": "Various tools.",
           "depends_on": {
             "org.h2": 130,
             "org.h2.store": 10,
@@ -4292,7 +4292,7 @@
             {
               "name": "SimpleResultSet",
               "lines": 2480,
-              "summary": "",
+              "summary": "This class is a simple result set and meta data implementation.",
               "public_methods": 228,
               "rel": "h2/src/main/org/h2/tools/SimpleResultSet.java",
               "api": [
@@ -4351,7 +4351,7 @@
             {
               "name": "Csv",
               "lines": 986,
-              "summary": "",
+              "summary": "A facility to read from and write to CSV (comma separated values) files.",
               "public_methods": 33,
               "rel": "h2/src/main/org/h2/tools/Csv.java",
               "api": [
@@ -4410,7 +4410,7 @@
             {
               "name": "Recover",
               "lines": 922,
-              "summary": "",
+              "summary": "Helps recovering a corrupted database.",
               "public_methods": 18,
               "rel": "h2/src/main/org/h2/tools/Recover.java",
               "api": [
@@ -4457,7 +4457,7 @@
             {
               "name": "Server",
               "lines": 823,
-              "summary": "",
+              "summary": "Starts the H2 Console (web-) server, TCP, and PG server.",
               "public_methods": 19,
               "rel": "h2/src/main/org/h2/tools/Server.java",
               "api": [
@@ -4504,7 +4504,7 @@
             {
               "name": "DirectRecover",
               "lines": 767,
-              "summary": "",
+              "summary": "Enhanced database recovery tool with streaming and compression support.",
               "public_methods": 11,
               "rel": "h2/src/main/org/h2/tools/DirectRecover.java",
               "api": [
@@ -4535,7 +4535,7 @@
             {
               "name": "Shell",
               "lines": 639,
-              "summary": "",
+              "summary": "Interactive command line tool to access a database using JDBC.",
               "public_methods": 7,
               "rel": "h2/src/main/org/h2/tools/Shell.java",
               "api": [
@@ -4560,7 +4560,7 @@
         "org.h2.jdbc": {
           "lines": 17330,
           "files": 28,
-          "summary": "",
+          "summary": "Implementation of the JDBC API (package {@code java.sql}).",
           "depends_on": {
             "org.h2": 169,
             "org.h2.engine": 1
@@ -4569,7 +4569,7 @@
             {
               "name": "JdbcResultSet",
               "lines": 4291,
-              "summary": "",
+              "summary": "Represents a result set.",
               "public_methods": 199,
               "rel": "h2/src/main/org/h2/jdbc/JdbcResultSet.java",
               "api": [
@@ -4628,7 +4628,7 @@
             {
               "name": "JdbcDatabaseMetaData",
               "lines": 2756,
-              "summary": "",
+              "summary": "Represents the meta data for a database.",
               "public_methods": 177,
               "rel": "h2/src/main/org/h2/jdbc/JdbcDatabaseMetaData.java",
               "api": [
@@ -4687,7 +4687,7 @@
             {
               "name": "JdbcConnection",
               "lines": 1930,
-              "summary": "",
+              "summary": "Represents a connection (session) to a database.",
               "public_methods": 62,
               "rel": "h2/src/main/org/h2/jdbc/JdbcConnection.java",
               "api": [
@@ -4746,7 +4746,7 @@
             {
               "name": "JdbcCallableStatement",
               "lines": 1863,
-              "summary": "",
+              "summary": "Represents a callable statement.",
               "public_methods": 117,
               "rel": "h2/src/main/org/h2/jdbc/JdbcCallableStatement.java",
               "api": [
@@ -4805,7 +4805,7 @@
             {
               "name": "JdbcPreparedStatement",
               "lines": 1629,
-              "summary": "",
+              "summary": "Represents a prepared statement.",
               "public_methods": 65,
               "rel": "h2/src/main/org/h2/jdbc/JdbcPreparedStatement.java",
               "api": [
@@ -4864,7 +4864,7 @@
             {
               "name": "JdbcStatement",
               "lines": 1502,
-              "summary": "",
+              "summary": "Represents a statement.",
               "public_methods": 56,
               "rel": "h2/src/main/org/h2/jdbc/JdbcStatement.java",
               "api": [

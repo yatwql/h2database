@@ -146,6 +146,8 @@ def _inline_html(stripped: str) -> str:
     return f'<p>{md_to_html(stripped)}</p>\n'
 
 
+# A line the generator owns: an HTML comment and nothing else.
+_COMMENT_ONLY_RE = re.compile(r'^\s*<!--.*-->\s*$')
 TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
 
@@ -208,6 +210,12 @@ def render_body(body_lines):
     while index < len(lines):
         line = lines[index]
         stripped = line.rstrip('\n')
+
+        if _COMMENT_ONLY_RE.match(stripped) and not in_pre:
+            # `<!-- generated:… -->` marks a block for the generator, not for the reader:
+            # as prose it renders an empty paragraph above every generated table
+            index += 1
+            continue
 
         if _table_start([row.rstrip('\n') for row in lines], index):
             end = index

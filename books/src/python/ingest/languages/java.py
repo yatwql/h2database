@@ -16,7 +16,10 @@ ANY_TYPE_RE = re.compile(r'^\s*(?:public\s+)?(?:final\s+|abstract\s+)*'
                          r'(?:class|interface|enum|record)\s+(\w+)', re.MULTILINE)
 METHOD_RE = re.compile(r'^\s*public\s+(?:static\s+|final\s+|synchronized\s+|native\s+|'
                        r'default\s+|abstract\s+)*[\w<>\[\],.?\s]+\s+(\w+)\s*\(', re.MULTILINE)
-DOC_RE = re.compile(r'/\*\*([\s\S]*?)\*/\s*$')
+# The first Javadoc in the file: for a type file it is the type's own doc, for
+# `package-info.java` the package's. Not anchored to the end of the file — the
+# declaration the comment belongs to always follows it.
+DOC_RE = re.compile(r'/\*\*([\s\S]*?)\*/')
 TAG_RE = re.compile(r'<[^>]+>')
 
 
@@ -25,6 +28,7 @@ class JavaAnalyzer(Analyzer):
 
     name = 'java'
     suffixes = ('.java',)
+    module_doc_file = 'package-info.java'
 
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
