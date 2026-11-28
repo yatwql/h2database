@@ -44,6 +44,8 @@
 
 - **正文表格真正渲染（rf-83）**：正文的 700 多行表格此前在 HTML/PDF/EPUB 里都是字面的 `| a | b |` 文本（只有封面表有渲染器）。`render_body` 现在输出 `table/thead/tbody`，按分隔行取对齐，单元格保留内联标记；HTML 表格 1 → 85 个，PDF 顺带由 935 页收到 883 页。13 处「表头与正文粘在一行或缺空行」的写法改正，`structure.py` 新增 p1 判据「Markdown Tables」防止回潮。
 
+- **字体策略写成显式规则（rf-84、rf-85）**：字体来源分三层——内置缺省 → 生成机实际扫描 → `[toolchain] font_stack_*` 覆盖；屏幕与 EPUB 用完整候选，印刷侧只命名单面 TrueType 族（`fonts.print_stack()`），由 `html_shell` 在 `@media print` 里绑定。起因是「给中文标题真粗体」的 `@font-face` 尝试：Chromium 只嵌入 TrueType，CFF/`.ttc` 会描成 Type3，交付判据直接拦下（473 → 3,999 → 10,051 个 Type3），路线已撤销，规则留下来。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

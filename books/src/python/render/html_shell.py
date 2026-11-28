@@ -316,6 +316,10 @@ li { margin: 0.3em 0; }
      would push its dot leaders past the sheet edge */
   #toc-page { max-width: 760px; }
   #toc-page > div { margin-left: 0 !important; }
+  /* the PDF embeds fonts, and Chromium embeds only TrueType: the print role names
+     the embeddable subset of the same list (lib/fonts.py print_stack) */
+  body { font-family: var(--font-print-sans); }
+  pre, code { font-family: var(--font-print-mono); }
   pre, table { page-break-inside: avoid; }
   h1, h2, h3, h4 { page-break-after: avoid; }
   pre { font-size: 10px; }
@@ -348,6 +352,20 @@ def mono_stack() -> str:
     return fonts.mono_stack(_configured_families('font_stack_mono'))
 
 
+@functools.lru_cache(maxsize=1)
+def print_sans_stack() -> str:
+    """The sans stack the PDF may name: only faces Chromium can embed."""
+    return fonts.print_stack(
+        tuple(_configured_families('font_stack_sans') or fonts.DEFAULT_SANS), 'sans-serif')
+
+
+@functools.lru_cache(maxsize=1)
+def print_mono_stack() -> str:
+    """The mono stack the PDF may name: only faces Chromium can embed."""
+    return fonts.print_stack(
+        tuple(_configured_families('font_stack_mono') or fonts.DEFAULT_MONO), 'monospace')
+
+
 def apply_font_stacks(css: str) -> str:
     """Bind the two font roles to the stacks resolved for this machine.
 
@@ -356,9 +374,13 @@ def apply_font_stacks(css: str) -> str:
     Windows-only list and silently lost the cross-platform fallback; a role can only
     be bound in one place.
     """
-    root = f':root {{ --font-sans: {sans_stack()}; --font-mono: {mono_stack()}; }}'
+    # A screen stack may name anything the reader's device has; the printed page can
+    # only carry TrueType outlines, so it gets its own pair of names (lib/fonts.py).
+    roles = (f'--font-sans: {sans_stack()}; --font-mono: {mono_stack()}; '
+             f'--font-print-sans: {print_sans_stack()}; --font-print-mono: {print_mono_stack()};')
+    root = f':root {{ {roles} }}'
     return root + '\n' + css if ':root' not in css else css.replace(
-        ':root {', f':root {{ --font-sans: {sans_stack()}; --font-mono: {mono_stack()};', 1)
+        ':root {', f':root {{ {roles}', 1)
 
 
 

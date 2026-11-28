@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 84`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-83，
+> **编号源**：`rf-next = 86`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-85，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -25,6 +25,9 @@
 | rf-82 | 前言的章节/附录表是手写的（「共 12 章 + 5 附录」+ 17 行），而 `[chapters.numbering]` 从第 6 章起整体偏移：ch6-2/ch6-3 声明 [7]/[8] 却没有任何 H1，ch7..ch11-12 依次声明成 [9]..[13,14]；`[chapters.titles]` 里两个附录的标题也与正文 H1 不同。两处都无判据，且 numbering 是 `ingest/` 与 `renumber.py` 的输入 | **已解决**：表改由 `_facts.contents_block()` 从章节 H1 + `book.toml [chapters.blurbs]` 生成，前言只留 `<!-- generated:contents -->` 块；numbering 按 H1 校正（ch6-2/ch6-3 不再声明章节号），附录标题改成 H1 原文；`version_consistency` 新增「块与 H1 一致」「numbering 与 H1 一致」两条判据 |
 
 | rf-83 | `render/to_html.py` 没有正文表格渲染器：正文里 700 多行表格在 HTML/PDF/EPUB 里全部作为 `| a | b |` 字面文本出现（只有封面那张表有渲染器），比较类论述读起来是一堆竖线；另外 13 处表头与正文粘在同一行或缺少空行，即使有渲染器也不会被识别 | **已解决**：`render_body` 增加表格块渲染（thead/tbody、按分隔行取对齐、单元格走内联标记），HTML 表格从 1 个变 85 个；13 处表头按「独占一行 + 前有空行」改正；`structure.py` 新增 p1 判据「Markdown Tables」，同类写法以后直接判红 |
+
+| rf-84 | 为了给中文标题真粗体，把 `.ttc` 里的 SC 面抽成子集用 `@font-face` 注入；Chromium 只嵌入 TrueType 轮廓，CFF/`.otf` 一律描成 Type3——`verify_pdf` 报 473（电子）/ 3,999（打印）/ 10,051 个 Type3，交付直接失败 | **已解决**：撤销注入路线，把规则写成显式的字体策略——印刷栈 `print_stack()` 只命名单面 TrueType 族，屏幕与 EPUB 保留完整候选；中文粗体不作为目标（本机没有单面 TrueType 的粗体中文字体） |
+| rf-85 | `@media print` 里的 `font-family: var(--font-print-*)` 一度在 `:root` 里没有定义（注入点没匹配上），未定义变量让 Chromium 退回无法嵌入的默认字体，Type3 反而从 473 涨到 3,999 | **已解决**：`apply_font_stacks()` 一次写入四个角色变量，并有测试断言生成物里四个变量齐全 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

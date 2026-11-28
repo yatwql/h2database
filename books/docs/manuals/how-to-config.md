@@ -188,7 +188,7 @@ python books/src/python/audit/editorial.py --update-baseline   # 审过之后记
 | `layout_print_lead_target` / `layout_print_code_lead_target` | 纸面正文与代码清单的行距增量（`1 + target`）；正文默认 0.4，代码默认跟随正文。两者分开是因为清单占页面大部分，`DENSITY` 与 `CODE_LEAD` 分别判它们 |
 | `layout_epub_code_em` / `layout_epub_line_height` | 重排版面的相对字号与行高（`em`，读者可缩放） |
 | `layout_spacing_scale` + `layout_*_gap_em` | 段距/标题距/表距等，全部相对行高，由一个倍数统一缩放 |
-| `font_stack_sans` / `font_stack_mono` | 候选字体族（逗号分隔或数组）；按本机可用性排序，缺字体时逐级回退 |
+| `font_stack_sans` / `font_stack_mono` | 候选字体族（逗号分隔或数组）。字体来源三层：内置缺省 → 生成机实际扫描 → 这里的书级覆盖；覆盖里的族必须生成机真的装了，否则自动跳过。屏幕侧按候选顺序全开；**印刷侧只接受能嵌入的族**（Chromium 只能嵌入单面 TrueType，CFF/`.ttc` 会被描成 Type3），同一份列表自动过滤，不需要另配一份 |
 
 `pdf_split_by_chapter`、`pdf_bytes_per_page`、`pdf_type3_max`、`pdf_leading_ratio_min/max`
 控制 PDF 侧判据：按章分页渲染、体积预算随页数增长、Type3 字体上限、行距松紧区间。

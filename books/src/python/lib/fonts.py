@@ -263,6 +263,42 @@ def _fontconfig_names() -> set[str]:
     return {name for name in names if name}
 
 
+def is_print_embeddable(family: str) -> bool:
+    """Whether Chromium can embed this family in a PDF.
+
+    Only TrueType outlines are embedded: a CFF (`.otf`) or collection (`.ttc`) face is
+    answered with Type3 glyph procedures, which are neither searchable nor subset —
+    473 of them once reached a delivery. The rule is a property of the renderer, not of
+    a book, so it is stated here and filtered, never worked around per book.
+    """
+    for entry in index().get(family) or []:
+        if entry['collection']:
+            continue
+        if entry['path'].lower().endswith(('.ttf', '.ttc')):
+            return True
+        face = _open_face(entry)
+        if face is not None and 'glyf' in getattr(face, 'keys', dict)():
+            return True
+    return False
+
+
+def print_stack(candidates: tuple[str, ...] | None = None, generic: str = 'sans-serif') -> str:
+    """The stack the printed page may name: the same order, minus what cannot embed.
+
+    Screen and print want different things. A reader's browser benefits from the nicest
+    face it has, while the PDF can only carry TrueType outlines — so print filters the
+    list instead of carrying a second one, and a family added to the configuration is
+    judged by the same rule as the defaults.
+    """
+    ordered = list(candidates or DEFAULT_SANS)
+    embeddable = [name for name in ordered if is_print_embeddable(name)]
+    if embeddable:
+        return resolve(tuple(embeddable), generic)
+    # nothing installed can be embedded: name the resolved stack anyway, so the PDF
+    # gate reports Type3 instead of the book silently losing its CJK face
+    return resolve(tuple(ordered), generic)
+
+
 @functools.cache
 def resolve(candidates: tuple[str, ...], generic: str) -> str:
     """CSS stack: usable, existing and unknown families, in that order."""
