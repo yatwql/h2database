@@ -80,7 +80,8 @@ books/scripts/bookctl make cover --full                       # 覆盖率含慢�
 books/scripts/bookctl make report                             # 六维评分（整改视图，不算门禁）
 ```
 
-`--only` 接受 `make.py check --list` 里的步骤名；它适合改一处看一处，提交前仍要跑全量。
+`--only` 接受 `make.py check` 运行时逐行打印的步骤名（`.. <名字>`），它与 `testplan.md`
+登记的门禁同名；适合改一处看一处，提交前仍要跑全量。
 
 ## 基线与 `--update-baseline`
 

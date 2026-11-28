@@ -152,7 +152,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | 脚本 | 作用 |
 | --- | --- |
 | `cover.py` | 更新 `cover.md` 的版本、更新日期、行数、图数、引用数 |
-| `glossary.py` | 术语表：`--check` 覆盖率、`--validate` 章节引用、`--update` 补录 |
+| `glossary.py` | 术语表：默认按章文件生成草稿、`--coverage` 覆盖率、`--validate` 章节引用 |
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |
 | `case_studies.py` | 案例研究章节大纲 |
@@ -172,7 +172,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `diagrams.py` | ```text 围栏内 ASCII 图的宽度与闭合 | ● |
 | `readability.py` | 可读性：围栏、宽度、图块闭合 | ● |
 | `smart.py` | 图表覆盖与子章节密度 | ● |
-| `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--fix`） | ● |
+| `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
 | `figures.py` | 图号格式与正文引用（`--strict`） | ● |
 | `figure_clusters.py` | 图簇与桥接句（`--min`/`--window` 默认取 `style.json [clusters]`） | ● |
 | `balance.py` | 章间体量分布（行数/图数/坐标数） | ● |
@@ -251,7 +251,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `manuscript/snapshot.py import-artifacts <目录> <标签> --date YYYY-MM-DD` | 手稿已丢失时冻结**成品**（HTML/Markdown/EPUB/PDF）；只按哈希校验，不解码二进制 |
 | `manuscript/renumber.py --write/--apply` | 声明了 `[editions]` 且章号有变化时，算映射并改写 `详见第X章《…》` 一类引用 |
 | `audit/doc_archive.py`、`audit/plan_coverage.py` | 归档布局与计划覆盖的门禁，已包含在 `make.py check` 里，可单独运行排查 |
-| `audit/pdf_invariants.py --pdf <文件> --merged <合并稿>` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等（`--json`） |
+| `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
 | `audit/font_coverage.py` | 候选字体是否覆盖本书字符（缺哪些字），换字体前先问它 |
 

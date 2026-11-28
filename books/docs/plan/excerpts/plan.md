@@ -48,7 +48,7 @@
 ## 3. 命令
 
 ```bash
-books/.venv/bin/python books/src/python/audit/content_depth.py --list
+books/.venv/bin/python books/src/python/audit/content_depth.py
 books/.venv/bin/python books/src/python/manuscript/excerpt.py --file org/h2/mvstore/Page.java --lines 382-401
 ```
 

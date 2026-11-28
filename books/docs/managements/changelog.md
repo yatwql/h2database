@@ -32,6 +32,8 @@
 - **强断言必须有依据（plan-15 阶段 1）**：新增判据 `audit/claims.py`——正文里的强断言（总是/绝不/唯一/保证了…）若句内没有 `文件:行号`、`Class.method(` 或反引号类名，按章计入「未带依据」；先量后治：本书记下 35 条作基线，计数只许降不许升。图注导语、表格与代码块不算正文。断言词表在 `style.json [claims].markers`，书可覆盖。
 - **坐标密度立项（plan-19）**：本书每千行仅 5 处坐标、25 处符号引用、84% 的实质段落无可回溯依据；按章设置密度下限的迭代已立项，先只读量化、再补依据、最后开判。
 
+- **文档按实测校对（四处命令与两处事实）**：`scripts-and-reference.md` 里 `glossary.py` 的 `--check`/`--update`、`captions.py` 的 `--fix`、`pdf_invariants.py --pdf` 都不存在，改为实际参数；`how-to-use-cli.md` 说 `--only` 取 `make.py check --list` 的步骤名，而 `--list` 没有实现，改为运行输出里的 `.. <名字>`；`excerpts` 计划里的 `content_depth.py --list` 同样不存在。`technical.md` 补 `lib/_volume` 一行（测量归它、门禁只判定），并把「围栏判定」写进「形状只定义一次」，同时把图注形状的「六个 audit 模块」纠正为七个加 `manuscript/cover.py`。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

@@ -227,6 +227,7 @@
 | `_version` | 工具链语义化版本（唯一定义处） | 与书籍版本（`book.toml`）、被分析源码版本三向分离 |
 | `_llm` | LLM 客户端：provider 路由、密钥只读环境变量 | 只有 `app` 与 ingest 散文场景可导入 |
 | `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`） | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明 |
+| `_volume` | 手稿离体积下限有多远：书序文件清单、当前行数、`headroom()` | 测量归这里，判定归 `audit/content_volume.py`；按书序去重的手稿清单只有这一份，门禁只做委托 |
 | `_snapshot` | 快照目录、manifest 与体积累计的唯一读取方 | 平铺旧目录与按书分层两种布局都认 |
 | `_source_state` | 被分析树的两次清单比对：新增/移除的包、包/文件/行增减、上次分析日期 | 路径由调用方传入，模块自己不绑定配置（否则换书后读到上一本的状态） |
 | `_browser` | 渲染用的无头浏览器启动点 | core 上限归零、`TMPDIR` 指到书内临时目录；Playwright 不接受 `cwd`/`preexec_fn`，只能用这两条 |
@@ -366,8 +367,9 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 穿透每个调用点，风险大于收益。
 
 图注与图号的形状只定义一次：`lib/_mdutil.py` 的 `FIGURE_*` 形状与
-`figure_caption()` 助手，六个 audit 模块只引用不重写；章节范围由
-`book.toml [chapters.coverage]` 推导。
+`figure_caption()` 助手，七个 audit 模块与 `manuscript/cover.py` 只引用不重写；章节范围由
+`book.toml [chapters.coverage]` 推导。「这一行是代码还是正文」同样只定义一次：
+`fence_mask()` 给出逐行掩码，需要逐行扫描的门禁取掩码，只保留自己的散文逻辑。
 
 **基线机制**：可枚举的存量问题允许登记（`data/baselines/*.json`），登记项不判失败，
 但同类别的新问题必须失败；登记项消失时报告 `stale`，提示收缩。基线键按内容而非
