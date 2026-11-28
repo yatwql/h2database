@@ -22,34 +22,39 @@ import re
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
-BASELINE_NAME = 'comprehension'
+BASELINE_NAME = "comprehension"
 
 DEFAULTS = {
-    'summary_sentence_chars': 40,   # a longer first sentence is not a summary
-    'explain_window': 3,            # lines after a fence where the explanation must sit
-    'empty_lead_markers': ('下面', '本节将', '我们来看', '首先', '接下来', '本章将', '让我们'),
-    'definition_markers': ('是指', '指的是', '即', '：', ':'),
-    'vague_openers': ('其', '该', '此', '这'),
-    'prerequisite_marker': '前置知识',
+    "summary_sentence_chars": 40,  # a longer first sentence is not a summary
+    "explain_window": 3,  # lines after a fence where the explanation must sit
+    "empty_lead_markers": ("下面", "本节将", "我们来看", "首先", "接下来", "本章将", "让我们"),
+    "definition_markers": ("是指", "指的是", "即", "：", ":"),
+    "vague_openers": ("其", "该", "此", "这"),
+    "prerequisite_marker": "前置知识",
 }
 
 METRICS = (
-    ('first_sentence_rate', '首句结论率'),
-    ('excerpt_explained_rate', '摘录解释率'),
-    ('figure_referenced_rate', '图示引用率'),
-    ('term_defined_rate', '术语首现定义率'),
-    ('single_topic_rate', '段落单一主题率'),
-    ('prerequisite_rate', '前置知识点名率'),
+    ("first_sentence_rate", "首句结论率"),
+    ("excerpt_explained_rate", "摘录解释率"),
+    ("figure_referenced_rate", "图示引用率"),
+    ("term_defined_rate", "术语首现定义率"),
+    ("single_topic_rate", "段落单一主题率"),
+    ("prerequisite_rate", "前置知识点名率"),
 )
 
-GLOSSARY_ENTRY_RE = re.compile(r'^- \*\*([^*]+)\*\*', re.MULTILINE)
+GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
 
 
 def settings() -> dict:
     """This book's overrides on top of the built-in defaults (0 floors = report only)."""
     merged = dict(DEFAULTS)
-    merged.update({key: value for key, value in (_config.STYLE_POLICY.get('comprehension') or {}).items()
-                   if value not in (None, '')})
+    merged.update(
+        {
+            key: value
+            for key, value in (_config.STYLE_POLICY.get("comprehension") or {}).items()
+            if value not in (None, "")
+        }
+    )
     return merged
 
 
@@ -59,7 +64,7 @@ def _rate(ok: int, total: int) -> float:
 
 def _first_sentence(text: str) -> str:
     parts = [part for part in _mdutil.SENTENCE_RE.split(text) if part.strip()]
-    return parts[0].strip() if parts else ''
+    return parts[0].strip() if parts else ""
 
 
 def _is_summary(sentence: str, config: dict) -> bool:
@@ -73,18 +78,18 @@ def _is_summary(sentence: str, config: dict) -> bool:
         return False
     try:
         suffixes = tuple(_config.source_suffixes())
-    except Exception:      # a book without [sources] has no coordinates to strip
+    except Exception:  # a book without [sources] has no coordinates to strip
         suffixes = ()
-    prose = _mdutil.source_ref_re(suffixes).sub('', sentence) if suffixes else sentence
-    prose = _mdutil.SYMBOL_RE.sub('', prose)
-    if len(prose.strip()) > int(config['summary_sentence_chars']):
+    prose = _mdutil.source_ref_re(suffixes).sub("", sentence) if suffixes else sentence
+    prose = _mdutil.SYMBOL_RE.sub("", prose)
+    if len(prose.strip()) > int(config["summary_sentence_chars"]):
         return False
-    return not any(sentence.startswith(marker) for marker in config['empty_lead_markers'])
+    return not any(sentence.startswith(marker) for marker in config["empty_lead_markers"])
 
 
 def _prose_line(raw: str) -> bool:
     stripped = raw.strip()
-    return bool(stripped) and not stripped.startswith(('#', '|', '---'))
+    return bool(stripped) and not stripped.startswith(("#", "|", "---"))
 
 
 def manuscript_path(name: str) -> str:
@@ -97,9 +102,9 @@ def manuscript_path(name: str) -> str:
     root = os.path.normpath(_config.MANUSCRIPT_DIR)
     path = os.path.normpath(os.path.join(root, name))
     if not path.startswith(root + os.sep):
-        raise _errors.ToolError(f'error: {name} is not a manuscript file', 2)
+        raise _errors.ToolError(f"error: {name} is not a manuscript file", 2)
     if not os.path.isfile(path):
-        raise _errors.ToolError(f'error: no manuscript file {name}', 2)
+        raise _errors.ToolError(f"error: no manuscript file {name}", 2)
     return path
 
 
@@ -111,13 +116,13 @@ def chapter_target(name: str | None, weakest: bool) -> tuple[str, str]:
     kept only the path would work on the file's first chapter instead of the measured one.
     """
     if name and weakest:
-        raise _errors.ToolError('error: pass either --chapter or --weakest, not both', 2)
+        raise _errors.ToolError("error: pass either --chapter or --weakest, not both", 2)
     if name:
         path = manuscript_path(name)
         titles = [title for title, _block in chapter_blocks(_fsutil.read_lines(path))]
-        return path, (titles[0] if titles else '')
+        return path, (titles[0] if titles else "")
     if not weakest:
-        raise _errors.ToolError('error: pass --chapter <file> or --weakest', 2)
+        raise _errors.ToolError("error: pass --chapter <file> or --weakest", 2)
     config = settings()
     worst: tuple[float, str, str] | None = None
     for path in _config.chapter_files(include_cover=False):
@@ -128,7 +133,7 @@ def chapter_target(name: str | None, weakest: bool) -> tuple[str, str]:
             if worst is None or score < worst[0]:
                 worst = (score, path, title)
     if worst is None:
-        raise _errors.ToolError('error: no chapters to measure', 2)
+        raise _errors.ToolError("error: no chapters to measure", 2)
     return worst[1], worst[2]
 
 
@@ -160,7 +165,7 @@ def chapter_at(lines: list[str], line: int) -> tuple[str, list[str]]:
     last chapter, and front matter before the first H1 to the first; a file with no H1 is
     one chapter, so a caller measuring it keeps working instead of indexing an empty list.
     """
-    chosen = ('', lines)
+    chosen = ("", lines)
     for title, start, end in chapter_span(lines):
         chosen = (title, lines[start:end])
         if line < end:
@@ -188,7 +193,7 @@ def section_target(lines: list[str], section: str) -> tuple[str, str, int, int] 
     of one chapter. `None` when no heading matches — only the caller knows whether that is
     a usage error or an empty target.
     """
-    wanted = (section or '').strip()
+    wanted = (section or "").strip()
     if not wanted:
         return None
     for line, _level, title in _mdutil.heading_lines(lines):
@@ -208,8 +213,11 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
     sections = summaries = 0
     for order, (start, _level, _title) in enumerate(headings):
         end = headings[order + 1][0] if order + 1 < len(headings) else len(lines)
-        text = ' '.join(raw.strip() for index, raw in enumerate(lines[start + 1:end], start + 1)
-                        if not mask[index] and _prose_line(raw))
+        text = " ".join(
+            raw.strip()
+            for index, raw in enumerate(lines[start + 1 : end], start + 1)
+            if not mask[index] and _prose_line(raw)
+        )
         if not text:
             continue
         sections += 1
@@ -225,7 +233,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             continue
         # an excerpt announces itself either above the fence (prose line with a
         # coordinate) or as the fence's first line (`// File.java:1-2`)
-        above = any(ref_re.search(raw) for raw in lines[max(0, index - 4):index])
+        above = any(ref_re.search(raw) for raw in lines[max(0, index - 4) : index])
         inside = index + 1 < len(lines) and bool(ref_re.search(lines[index + 1]))
         header = above or inside
         cursor = index + 1
@@ -233,15 +241,15 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             cursor += 1
         if header:
             excerpts += 1
-            window = lines[cursor:cursor + int(config['explain_window'])]
-            if any(_prose_line(raw) and not raw.lstrip().startswith('**图') for raw in window):
+            window = lines[cursor : cursor + int(config["explain_window"])]
+            if any(_prose_line(raw) and not raw.lstrip().startswith("**图") for raw in window):
                 explained += 1
         index = max(cursor, index + 1)
 
     # 3. every figure is referred to by the prose
     figures = referenced = 0
     for raw in lines:
-        caption = _mdutil.FIGURE_CAPTION_RE.match(raw)   # one caption per line, not a document scan
+        caption = _mdutil.FIGURE_CAPTION_RE.match(raw)  # one caption per line, not a document scan
         if not caption:
             continue
         figures += 1
@@ -255,49 +263,48 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
         if paragraph is None:
             continue
         seen += 1
-        defined += 1 if any(marker in paragraph for marker in config['definition_markers']) else 0
+        defined += 1 if any(marker in paragraph for marker in config["definition_markers"]) else 0
 
     # 5. paragraphs carry one topic: they rarely open with a bare pronoun
     paragraphs: list[str] = []
     buffer: list[str] = []
     for cursor, raw in enumerate(lines):
         stripped = raw.strip()
-        if mask[cursor] or not stripped or stripped.startswith(('#', '|', '---')):
+        if mask[cursor] or not stripped or stripped.startswith(("#", "|", "---")):
             if buffer:
-                paragraphs.append(''.join(buffer))
+                paragraphs.append("".join(buffer))
                 buffer = []
             continue
         buffer.append(stripped)
     if buffer:
-        paragraphs.append(''.join(buffer))
-    openers = tuple(config['vague_openers'])
+        paragraphs.append("".join(buffer))
+    openers = tuple(config["vague_openers"])
     focused = sum(1 for paragraph in paragraphs if not paragraph.lstrip().startswith(openers))
 
     # 6. the chapter lead names what a reader must already know
-    lead = ' '.join(lines[:12])
-    prerequisite = 1 if str(config['prerequisite_marker']) in lead else 0
+    lead = " ".join(lines[:12])
+    prerequisite = 1 if str(config["prerequisite_marker"]) in lead else 0
 
     return {
-        'chapter': title,
-        'sections': sections,
-        'first_sentence_rate': _rate(summaries, sections),
-        'excerpts': excerpts,
-        'excerpt_explained_rate': _rate(explained, excerpts),
-        'figures': figures,
-        'figure_referenced_rate': _rate(referenced, figures),
-        'terms': seen,
-        'term_defined_rate': _rate(defined, seen),
-        'paragraphs': len(paragraphs),
-        'single_topic_rate': _rate(focused, len(paragraphs)),
-        'prerequisite_rate': _rate(prerequisite, 1),
+        "chapter": title,
+        "sections": sections,
+        "first_sentence_rate": _rate(summaries, sections),
+        "excerpts": excerpts,
+        "excerpt_explained_rate": _rate(explained, excerpts),
+        "figures": figures,
+        "figure_referenced_rate": _rate(referenced, figures),
+        "terms": seen,
+        "term_defined_rate": _rate(defined, seen),
+        "paragraphs": len(paragraphs),
+        "single_topic_rate": _rate(focused, len(paragraphs)),
+        "prerequisite_rate": _rate(prerequisite, 1),
     }
 
 
 def _figure_referenced(figure_id: str, lines: list[str]) -> bool:
     """Whether the prose says `图 X-Y` anywhere (the caption itself does not count)."""
-    needle = f'{_mdutil.FIGURE_LABEL} {figure_id}'
-    return any(needle in raw for raw in lines
-               if not _mdutil.FIGURE_CAPTION_RE.match(raw))
+    needle = f"{_mdutil.FIGURE_LABEL} {figure_id}"
+    return any(needle in raw for raw in lines if not _mdutil.FIGURE_CAPTION_RE.match(raw))
 
 
 def _glossary_terms() -> list[str]:
@@ -312,39 +319,40 @@ def _first_paragraph_with(lines: list[str], term: str) -> str | None:
     paragraph: list[str] = []
     for cursor, raw in enumerate(lines):
         stripped = raw.strip()
-        if mask[cursor] or not stripped or stripped.startswith(('#', '|', '---')):
-            if term in ''.join(paragraph):
-                return ''.join(paragraph)
+        if mask[cursor] or not stripped or stripped.startswith(("#", "|", "---")):
+            if term in "".join(paragraph):
+                return "".join(paragraph)
             paragraph = []
             continue
         paragraph.append(stripped)
-    joined = ''.join(paragraph)
+    joined = "".join(paragraph)
     return joined if term in joined else None
 
 
-GATED = ('first_sentence_rate', 'excerpt_explained_rate', 'figure_referenced_rate')
+GATED = ("first_sentence_rate", "excerpt_explained_rate", "figure_referenced_rate")
 
 
 def floors() -> dict[str, float]:
     """Book-level floors in percent; 0 means "report only" for that metric."""
-    configured = _config.STYLE_POLICY.get('comprehension') or {}
+    configured = _config.STYLE_POLICY.get("comprehension") or {}
     return {key: float(configured.get(key) or 0) for key in GATED}
 
 
 def summarise(rows: list[dict]) -> dict[str, float]:
     """Book-level rates, weighted by the thing each rate is a share of."""
+
     def share(ok_key: str, total_key: str) -> float:
         total = sum(int(row.get(total_key) or 0) for row in rows)
         ok = sum(round(row[ok_key] / 100 * int(row.get(total_key) or 0)) for row in rows)
         return _rate(ok, total)
 
     return {
-        'first_sentence_rate': share('first_sentence_rate', 'sections'),
-        'excerpt_explained_rate': share('excerpt_explained_rate', 'excerpts'),
-        'figure_referenced_rate': share('figure_referenced_rate', 'figures'),
-        'term_defined_rate': share('term_defined_rate', 'terms'),
-        'single_topic_rate': share('single_topic_rate', 'paragraphs'),
-        'prerequisite_rate': share('prerequisite_rate', 'sections'),
+        "first_sentence_rate": share("first_sentence_rate", "sections"),
+        "excerpt_explained_rate": share("excerpt_explained_rate", "excerpts"),
+        "figure_referenced_rate": share("figure_referenced_rate", "figures"),
+        "term_defined_rate": share("term_defined_rate", "terms"),
+        "single_topic_rate": share("single_topic_rate", "paragraphs"),
+        "prerequisite_rate": share("prerequisite_rate", "sections"),
     }
 
 
@@ -357,16 +365,17 @@ def save_baseline(rows: list[dict]) -> str:
     """Record the per-chapter rates (the ratchet); returns the file written."""
     return _baseline.save_at(
         baseline_path(),
-        {'chapters': {row['chapter']: {key: row[key] for key, _label in METRICS}
-                      for row in rows}},
-        note='Recorded reader-side rates. The ratchet only rises.',
-        gate=BASELINE_NAME, kind='records', keyed_by='chapter',
+        {"chapters": {row["chapter"]: {key: row[key] for key, _label in METRICS} for row in rows}},
+        note="Recorded reader-side rates. The ratchet only rises.",
+        gate=BASELINE_NAME,
+        kind="records",
+        keyed_by="chapter",
     )
 
 
 def recorded() -> dict[str, dict[str, float]]:
     payload = _baseline.load_raw(BASELINE_NAME)
-    return {str(name): dict(rates) for name, rates in (payload.get('chapters') or {}).items()}
+    return {str(name): dict(rates) for name, rates in (payload.get("chapters") or {}).items()}
 
 
 def problems(rows: list[dict], limits: dict[str, float] | None = None) -> list[str]:
@@ -379,21 +388,21 @@ def problems(rows: list[dict], limits: dict[str, float] | None = None) -> list[s
         if not floor:
             continue
         if book[key] < floor:
-            out.append(f'全书{label} {book[key]:.1f}% < 下限 {floor:.1f}%')
+            out.append(f"全书{label} {book[key]:.1f}% < 下限 {floor:.1f}%")
     known = recorded()
     for row in rows:
-        previous = known.get(row['chapter']) or {}
+        previous = known.get(row["chapter"]) or {}
         for key, label in METRICS:
             if key not in previous:
                 continue
             if row[key] + 0.05 < float(previous[key]):
-                out.append(f'{row["chapter"]}：{label} {row[key]:.1f}% '
-                           f'< 记录值 {float(previous[key]):.1f}%')
+                out.append(
+                    f"{row['chapter']}：{label} {row[key]:.1f}% "
+                    f"< 记录值 {float(previous[key]):.1f}%"
+                )
     return out
 
 
 def obstacles(metrics: dict) -> list[tuple[str, float]]:
     """The three weakest rates of one chapter, weakest first."""
     return sorted(((label, metrics[key]) for key, label in METRICS), key=lambda item: item[1])[:3]
-
-

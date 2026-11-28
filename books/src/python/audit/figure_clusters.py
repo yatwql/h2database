@@ -46,17 +46,33 @@ FIG_RE = _mdutil.FIGURE_CAPTION_RE
 # a bridge that's already there); false positives would let real clusters
 # slip through.
 BRIDGE_HINTS = (
-    '以下三张图', '以下三张', '以下 三',
-    '下面三张图', '下面三张',
-    '以下四张图', '下面四张图',
-    '三张图共同', '四张图共同',
-    '三张图分别', '四张图分别',
-    '这组图', '这组示意图', '这三张',
-    '下列三', '下列四', '下列 N',
-    '共同呈现', '共同刻画', '共同展示',
-    '从三个视角', '从四个视角', '三个视角',
-    '将这', '本组图',
+    "以下三张图",
+    "以下三张",
+    "以下 三",
+    "下面三张图",
+    "下面三张",
+    "以下四张图",
+    "下面四张图",
+    "三张图共同",
+    "四张图共同",
+    "三张图分别",
+    "四张图分别",
+    "这组图",
+    "这组示意图",
+    "这三张",
+    "下列三",
+    "下列四",
+    "下列 N",
+    "共同呈现",
+    "共同刻画",
+    "共同展示",
+    "从三个视角",
+    "从四个视角",
+    "三个视角",
+    "将这",
+    "本组图",
 )
+
 
 def _has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
     """Inspect the prose preceding the cluster's first figure for a bridge.
@@ -70,7 +86,7 @@ def _has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
         raw = lines[i]
         stripped = raw.strip()
         # Skip blanks and code-fence boundaries
-        if not stripped or stripped.startswith(('```', '**图')):
+        if not stripped or stripped.startswith(("```", "**图")):
             i -= 1
             continue
         for hint in BRIDGE_HINTS:
@@ -78,11 +94,12 @@ def _has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
                 return True, hint
         # Only the most recent prose paragraph is treated as candidate bridge;
         # a heading (### / ## / #) ends the lookback.
-        if stripped.startswith('#'):
-            return False, ''
+        if stripped.startswith("#"):
+            return False, ""
         looked += 1
         i -= 1
-    return False, ''
+    return False, ""
+
 
 def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     """Detect clusters in one file.
@@ -97,7 +114,7 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     for idx, raw in enumerate(lines):
         if in_fence[idx]:
             continue
-        m = FIG_RE.match(raw.rstrip('\n'))
+        m = FIG_RE.match(raw.rstrip("\n"))
         if m:
             fig_lines.append((idx + 1, m.group(1)))
 
@@ -120,36 +137,49 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     for c in clusters:
         first_line0 = c[0][0] - 1
         bridged, hint = _has_bridge(lines, first_line0)
-        out.append({
-            'first_line': c[0][0],
-            'last_line': c[-1][0],
-            'span': c[-1][0] - c[0][0],
-            'count': len(c),
-            'fig_ids': [fid for _, fid in c],
-            'bridged': bridged,
-            'bridge_hint': hint,
-        })
+        out.append(
+            {
+                "first_line": c[0][0],
+                "last_line": c[-1][0],
+                "span": c[-1][0] - c[0][0],
+                "count": len(c),
+                "fig_ids": [fid for _, fid in c],
+                "bridged": bridged,
+                "bridge_hint": hint,
+            }
+        )
     return out
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    clusters = _config.STYLE_POLICY.get('clusters') or {}
-    parser.add_argument('--min', type=int, default=int(clusters.get('min_figures', 3)),
-                        help='minimum figure count to qualify as cluster (default from [clusters])')
-    parser.add_argument('--window', type=int, default=int(clusters.get('window_lines', 40)),
-                        help='max line distance between consecutive figures (default from [clusters])')
-    parser.add_argument('--json', action='store_true')
-    parser.add_argument('--has-bridge', action='store_true',
-                        help='only print clusters that already have a bridge')
-    parser.add_argument('--needs-bridge', action='store_true',
-                        help='only print clusters lacking a bridge')
+    clusters = _config.STYLE_POLICY.get("clusters") or {}
+    parser.add_argument(
+        "--min",
+        type=int,
+        default=int(clusters.get("min_figures", 3)),
+        help="minimum figure count to qualify as cluster (default from [clusters])",
+    )
+    parser.add_argument(
+        "--window",
+        type=int,
+        default=int(clusters.get("window_lines", 40)),
+        help="max line distance between consecutive figures (default from [clusters])",
+    )
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--has-bridge", action="store_true", help="only print clusters that already have a bridge"
+    )
+    parser.add_argument(
+        "--needs-bridge", action="store_true", help="only print clusters lacking a bridge"
+    )
     return parser
 
 
 def _scan(min_figs: int, window: int) -> dict[str, list[dict]]:
     """Clusters per file, for the chapters and appendices this book declares."""
-    paths = sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, 'ch*.md')))
-    paths.extend(sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, 'appendix-*.md'))))
+    paths = sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, "ch*.md")))
+    paths.extend(sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, "appendix-*.md"))))
     by_file: dict[str, list[dict]] = {}
     for path in paths:
         found = find_clusters(path, min_figs, window)
@@ -160,45 +190,50 @@ def _scan(min_figs: int, window: int) -> dict[str, list[dict]]:
 
 def _totals(by_file: dict[str, list[dict]]) -> tuple[int, int]:
     total = sum(len(clusters) for clusters in by_file.values())
-    bridged = sum(1 for clusters in by_file.values()
-                  for cluster in clusters if cluster['bridged'])
+    bridged = sum(1 for clusters in by_file.values() for cluster in clusters if cluster["bridged"])
     return total, bridged
 
 
 def _json_report(args, by_file: dict[str, list[dict]], total: int, bridged: int) -> int:
     payload = {
-        'min_figs': args.min,
-        'window_lines': args.window,
-        'total_clusters': total,
-        'bridged': bridged,
-        'unbridged': total - bridged,
-        'files': {os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, '/'): clusters
-                  for path, clusters in by_file.items()},
+        "min_figs": args.min,
+        "window_lines": args.window,
+        "total_clusters": total,
+        "bridged": bridged,
+        "unbridged": total - bridged,
+        "files": {
+            os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/"): clusters
+            for path, clusters in by_file.items()
+        },
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
 
 
 def _print_clusters(args, by_file: dict[str, list[dict]], total: int, bridged: int) -> None:
-    print('=' * 72)
-    print(f'图簇检测  min={args.min}  window={args.window}  '
-          f'总数={total}  已桥接={bridged}  待桥接={total - bridged}')
-    print('=' * 72)
+    print("=" * 72)
+    print(
+        f"图簇检测  min={args.min}  window={args.window}  "
+        f"总数={total}  已桥接={bridged}  待桥接={total - bridged}"
+    )
+    print("=" * 72)
     for path, clusters in sorted(by_file.items()):
-        rel = os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, '/')
+        rel = os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/")
         items = clusters
         if args.has_bridge:
-            items = [c for c in clusters if c['bridged']]
+            items = [c for c in clusters if c["bridged"]]
         if args.needs_bridge:
-            items = [c for c in clusters if not c['bridged']]
+            items = [c for c in clusters if not c["bridged"]]
         if not items:
             continue
-        print(f'\n## {rel}  ({len(items)} 处)')
+        print(f"\n## {rel}  ({len(items)} 处)")
         for cluster in items:
-            tag = '✓ 已桥接' if cluster['bridged'] else '○ 待桥接'
-            hint = f"  hint=「{cluster['bridge_hint']}」" if cluster['bridged'] else ''
-            print(f"  L{cluster['first_line']:>5}-L{cluster['last_line']:<5} "
-                  f"{cluster['count']} 张  span={cluster['span']:>3}行  {tag}{hint}")
+            tag = "✓ 已桥接" if cluster["bridged"] else "○ 待桥接"
+            hint = f"  hint=「{cluster['bridge_hint']}」" if cluster["bridged"] else ""
+            print(
+                f"  L{cluster['first_line']:>5}-L{cluster['last_line']:<5} "
+                f"{cluster['count']} 张  span={cluster['span']:>3}行  {tag}{hint}"
+            )
             print(f"           figs: {', '.join(cluster['fig_ids'])}")
 
 
@@ -212,5 +247,5 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

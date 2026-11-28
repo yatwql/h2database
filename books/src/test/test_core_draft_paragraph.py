@@ -65,8 +65,10 @@ class DraftParagraphTest(unittest.TestCase):
 
     def draft(self, *args: str, reply: str = REPLY) -> tuple[int, str]:
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete", return_value=reply), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=reply),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(list(args))
         return code, buffer.getvalue()
 
@@ -97,8 +99,9 @@ class DraftParagraphTest(unittest.TestCase):
             self.assertEqual(fh.read(), before)
 
     def test_an_invented_number_produces_no_proposal(self):
-        code, out = self.draft("--chapter", "ch1-test.md",
-                               reply="本章覆盖 9999 个包，见 `MVStore.java:10`。")
+        code, out = self.draft(
+            "--chapter", "ch1-test.md", reply="本章覆盖 9999 个包，见 `MVStore.java:10`。"
+        )
         self.assertEqual(code, 1)
         self.assertIn("未通过契约", out)
         self.assertEqual(self.proposals(), [])
@@ -120,16 +123,21 @@ class MultiChapterDraftTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name, extra={
-            "data/manuscript/ch1-test.md": STRONG_CHAPTER + "\n" + WEAK_CHAPTER,
-            "data/manuscript/ch2-test.md": STEADY_CHAPTER,
-        })
+        self.root = _fixture.build_book(
+            self.tmp.name,
+            extra={
+                "data/manuscript/ch1-test.md": STRONG_CHAPTER + "\n" + WEAK_CHAPTER,
+                "data/manuscript/ch2-test.md": STEADY_CHAPTER,
+            },
+        )
         self.mod = _fixture.load_module(self.root, "draft_paragraph")
 
     def draft(self, *args: str, reply: str = REPLY) -> dict:
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete", return_value=reply), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=reply),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main([*args, "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         with open(json.loads(buffer.getvalue())["proposal"], encoding="utf-8") as fh:
@@ -148,20 +156,23 @@ class MultiChapterDraftTest(unittest.TestCase):
         self.assertEqual(proposal["facts"]["title"], "第2章 弱章节")
 
     def test_a_missing_manuscript_is_a_usage_error(self):
-        code, out = _fixture.run_inproc(self.root, "core/draft_paragraph.py",
-                                        "--chapter", "ch9-missing.md")
+        code, out = _fixture.run_inproc(
+            self.root, "core/draft_paragraph.py", "--chapter", "ch9-missing.md"
+        )
         self.assertEqual(code, 2)
         self.assertIn("no manuscript file", out)
 
     def test_a_chapter_outside_the_manuscript_is_refused(self):
-        code, out = _fixture.run_inproc(self.root, "core/draft_paragraph.py",
-                                        "--chapter", "../config/base.json")
+        code, out = _fixture.run_inproc(
+            self.root, "core/draft_paragraph.py", "--chapter", "../config/base.json"
+        )
         self.assertEqual(code, 2)
         self.assertIn("not a manuscript file", out)
 
     def test_a_chapter_and_a_weakest_chapter_together_are_refused(self):
-        code, out = _fixture.run_inproc(self.root, "core/draft_paragraph.py",
-                                        "--chapter", "ch1-test.md", "--weakest")
+        code, out = _fixture.run_inproc(
+            self.root, "core/draft_paragraph.py", "--chapter", "ch1-test.md", "--weakest"
+        )
         self.assertEqual(code, 2)
         self.assertIn("not both", out)
 

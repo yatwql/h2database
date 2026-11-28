@@ -30,7 +30,9 @@ class ConfigSchemaTest(unittest.TestCase):
             return json.load(fh)
 
     def write_style(self, payload: dict) -> None:
-        with open(os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8"
+        ) as fh:
             json.dump(payload, fh)
 
     def kinds(self, findings: list[dict]) -> list[str]:
@@ -56,7 +58,7 @@ class ConfigSchemaTest(unittest.TestCase):
         # is exactly the ambiguity the rule is about
         path = os.path.join(self.root, "data", "book", "book.toml")
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write('\n[thresholds]\nindex_main_min = 2\n')
+            fh.write("\n[thresholds]\nindex_main_min = 2\n")
         findings = self.registry.findings()
         self.assertIn("DUPLICATE", self.kinds(findings))
 

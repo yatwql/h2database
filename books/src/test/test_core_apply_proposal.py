@@ -52,14 +52,20 @@ class ApplyProposalTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        with open(os.path.join(self.root, "data", "manuscript", "ch1-test.md"),
-                  "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.root, "data", "manuscript", "ch1-test.md"), "w", encoding="utf-8"
+        ) as fh:
             fh.write(CHAPTER)
         self.mod = _fixture.load_module(self.root, "apply_proposal")
 
     def proposal(self, **fields) -> str:
-        payload = {"task": "lead", "file": "ch1-test.md", "section": "1.9 本章小结",
-                   "text": "小结改成一句，见 `MVStore.java:10`。", "facts": {"pkgs": 1}}
+        payload = {
+            "task": "lead",
+            "file": "ch1-test.md",
+            "section": "1.9 本章小结",
+            "text": "小结改成一句，见 `MVStore.java:10`。",
+            "facts": {"pkgs": 1},
+        }
         payload.update(fields)
         path = os.path.join(self.root, "data", "tmp", "proposal.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -74,16 +80,18 @@ class ApplyProposalTest(unittest.TestCase):
         return code, buffer.getvalue()
 
     def manuscript(self) -> str:
-        with open(os.path.join(self.root, "data", "manuscript", "ch1-test.md"),
-                  encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.root, "data", "manuscript", "ch1-test.md"), encoding="utf-8"
+        ) as fh:
             return fh.read()
 
     def test_a_proposal_with_an_anchor_is_applied(self):
         code, out = self.run_main(self.proposal())
         self.assertEqual(code, 0, out[-300:])
         self.assertIn("小结改成一句", self.manuscript())
-        self.assertTrue(os.path.isfile(os.path.join(self.root, "data", "tmp",
-                                                    "proposal-backup", "ch1-test.md")))
+        self.assertTrue(
+            os.path.isfile(os.path.join(self.root, "data", "tmp", "proposal-backup", "ch1-test.md"))
+        )
 
     def test_a_dry_run_changes_nothing(self):
         code, out = self.run_main(self.proposal(), "--dry-run")
@@ -103,20 +111,23 @@ class ApplyProposalTest(unittest.TestCase):
         self.assertIn("shorter", out)
 
     def test_a_proposal_outside_the_manuscript_is_refused(self):
-        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
-                                        self.proposal(file="../config/base.json"))
+        code, out = _fixture.run_inproc(
+            self.root, "core/apply_proposal.py", self.proposal(file="../config/base.json")
+        )
         self.assertEqual(code, 2)
         self.assertIn("not a manuscript file", out)
 
     def test_an_unknown_section_is_a_usage_error(self):
-        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
-                                        self.proposal(section="9.9 不存在"))
+        code, out = _fixture.run_inproc(
+            self.root, "core/apply_proposal.py", self.proposal(section="9.9 不存在")
+        )
         self.assertEqual(code, 2)
         self.assertIn("not found", out)
 
     def test_a_missing_proposal_is_a_usage_error(self):
-        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
-                                        os.path.join(self.root, "data", "tmp", "nope.json"))
+        code, out = _fixture.run_inproc(
+            self.root, "core/apply_proposal.py", os.path.join(self.root, "data", "tmp", "nope.json")
+        )
         self.assertEqual(code, 2)
         self.assertIn("no proposal at", out)
 

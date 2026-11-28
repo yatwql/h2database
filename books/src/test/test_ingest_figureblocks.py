@@ -25,10 +25,15 @@ class FigureBlockTest(unittest.TestCase):
         state = os.path.join(self.root, "data", "state")
         os.makedirs(state, exist_ok=True)
         with open(os.path.join(state, "source-inventory.json"), "w", encoding="utf-8") as fh:
-            json.dump({"packages": {
-                "org.example": {"files": 2, "depends_on": {"org.example.core": 4}},
-                "org.example.core": {"files": 3, "depends_on": {}},
-            }}, fh)
+            json.dump(
+                {
+                    "packages": {
+                        "org.example": {"files": 2, "depends_on": {"org.example.core": 4}},
+                        "org.example.core": {"files": 3, "depends_on": {}},
+                    }
+                },
+                fh,
+            )
         self.mod = _fixture.load_module(self.root, "figureblocks")
 
     def chapter(self, text: str) -> str:
@@ -42,9 +47,12 @@ class FigureBlockTest(unittest.TestCase):
             return fh.read()
 
     def test_the_block_lands_inside_the_declared_section(self):
-        path = self.chapter("# 第1章 测试章节\n\n## 1.1 模块版图\n\n说明一句。\n\n## 1.2 其它\n\n正文。\n")
-        code, out = _fixture.run_inproc(self.root, "ingest/figureblocks.py",
-                                        "--chapter", "ch1-test.md", "--write")
+        path = self.chapter(
+            "# 第1章 测试章节\n\n## 1.1 模块版图\n\n说明一句。\n\n## 1.2 其它\n\n正文。\n"
+        )
+        code, out = _fixture.run_inproc(
+            self.root, "ingest/figureblocks.py", "--chapter", "ch1-test.md", "--write"
+        )
         self.assertEqual(code, 0, out[-300:])
         text = self.read(path)
         self.assertIn("<!-- generated:figure:deps -->", text)
@@ -55,11 +63,13 @@ class FigureBlockTest(unittest.TestCase):
     def test_a_second_write_is_byte_identical(self):
         path = self.chapter("# 第1章 测试章节\n\n## 1.1 模块版图\n\n说明一句。\n")
         for _ in range(2):
-            _fixture.run_inproc(self.root, "ingest/figureblocks.py",
-                                "--chapter", "ch1-test.md", "--write")
+            _fixture.run_inproc(
+                self.root, "ingest/figureblocks.py", "--chapter", "ch1-test.md", "--write"
+            )
         first = self.read(path)
-        _fixture.run_inproc(self.root, "ingest/figureblocks.py",
-                            "--chapter", "ch1-test.md", "--write")
+        _fixture.run_inproc(
+            self.root, "ingest/figureblocks.py", "--chapter", "ch1-test.md", "--write"
+        )
         self.assertEqual(first, self.read(path))
 
     def test_without_write_the_chapter_is_untouched(self):

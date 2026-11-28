@@ -10,34 +10,38 @@ Two consumers need the same answer: the HTML renderer, which must not print the
 cover twice, and the outline check, which must not expect cover headings in the
 navigation. Sharing the rule is what keeps them from drifting apart.
 """
+
 from __future__ import annotations
 
 import re
 
 from lib import _mdutil
 
-CHAPTER_LINE = re.compile(r'^# 第[\d一二三四五六七八九十百]+章')
-HEADING_LINE = re.compile(r'^(#{1,6}) \S')
+CHAPTER_LINE = re.compile(r"^# 第[\d一二三四五六七八九十百]+章")
+HEADING_LINE = re.compile(r"^(#{1,6}) \S")
 
 
 def split(lines: list[str], titles: list[str] | None = None) -> tuple[str, list[str]]:
     """Return (cover text, body lines) for a merged manuscript."""
-    wanted = {f'# {title}'.strip() for title in (titles or []) if title}
-    chapter_start = next((i for i, line in enumerate(lines) if CHAPTER_LINE.match(line)),
-                         len(lines))
+    wanted = {f"# {title}".strip() for title in (titles or []) if title}
+    chapter_start = next(
+        (i for i, line in enumerate(lines) if CHAPTER_LINE.match(line)), len(lines)
+    )
     if chapter_start == len(lines):
         # no chapter heading at all: there is no cover boundary to find, so the
         # whole document is body and nothing is silently dropped
-        return '', lines
-    cover_start = next((i for i, line in enumerate(lines[:chapter_start])
-                        if not wanted or line.strip() in wanted), None)
+        return "", lines
+    cover_start = next(
+        (i for i, line in enumerate(lines[:chapter_start]) if not wanted or line.strip() in wanted),
+        None,
+    )
     if cover_start is None:
         # nothing identifies the title, so everything before chapter one is cover
-        return ''.join(lines[:chapter_start]), lines[chapter_start:]
-    body_start = next((i for i, line in enumerate(lines[:cover_start])
-                       if line.startswith('# ')), cover_start)
-    return (''.join(lines[:chapter_start]),
-            lines[body_start:cover_start] + lines[chapter_start:])
+        return "".join(lines[:chapter_start]), lines[chapter_start:]
+    body_start = next(
+        (i for i, line in enumerate(lines[:cover_start]) if line.startswith("# ")), cover_start
+    )
+    return ("".join(lines[:chapter_start]), lines[body_start:cover_start] + lines[chapter_start:])
 
 
 def count_headings(lines: list[str], depth: int) -> int:

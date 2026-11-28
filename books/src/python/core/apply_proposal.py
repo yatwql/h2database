@@ -44,12 +44,12 @@ from lib import _config, _errors, _fsutil, _llm_contract, _mdutil, reader
 def load(path: str) -> dict:
     """The proposal file, or a clean exit naming what is wrong with it (a usage error)."""
     if not os.path.isfile(path):
-        raise _errors.ToolError(f'error: no proposal at {path}', 2)
+        raise _errors.ToolError(f"error: no proposal at {path}", 2)
     try:
         payload = json.loads(_fsutil.read_text(path))
     except ValueError as exc:
-        raise _errors.ToolError(f'error: {path} is not valid JSON: {exc}', 2) from exc
-    for field in ('task', 'file', 'text'):
+        raise _errors.ToolError(f"error: {path} is not valid JSON: {exc}", 2) from exc
+    for field in ("task", "file", "text"):
         if not payload.get(field):
             raise _errors.ToolError(f'error: {path} is missing "{field}"', 2)
     return payload
@@ -63,19 +63,21 @@ def paragraph_span(lines: list[str], section: str) -> tuple[int, int]:
     let a one-sentence proposal delete structure, which the re-measurement then catches —
     better to not offer that reach in the first place.
     """
-    wanted = (section or '').strip()
-    title = next((row[2] for row in _mdutil.heading_lines(lines)
-                  if not wanted or wanted in row[2]), None)
+    wanted = (section or "").strip()
+    title = next(
+        (row[2] for row in _mdutil.heading_lines(lines) if not wanted or wanted in row[2]), None
+    )
     if title is None:
-        raise _errors.ToolError(f'error: section {section!r} not found', 2)
+        raise _errors.ToolError(f"error: section {section!r} not found", 2)
     body_start, body_end = _mdutil.section_span(lines, title) or (len(lines), len(lines))
     mask = _mdutil.fence_mask(lines)
     start = body_start
-    while start < body_end and (mask[start] or not lines[start].strip()
-                               or lines[start].lstrip().startswith(('#', '|'))):
+    while start < body_end and (
+        mask[start] or not lines[start].strip() or lines[start].lstrip().startswith(("#", "|"))
+    ):
         start += 1
     if start >= body_end:
-        return body_start, body_start      # an empty section: the draft becomes its first text
+        return body_start, body_start  # an empty section: the draft becomes its first text
     end = start
     while end < body_end and lines[end].strip() and not mask[end]:
         end += 1
@@ -88,7 +90,7 @@ def fact_anchor(text: str) -> str:
     if ref:
         return ref.group(0)
     symbol = _mdutil.SYMBOL_RE.search(text)
-    return symbol.group(0) if symbol else ''
+    return symbol.group(0) if symbol else ""
 
 
 def chapter_rates(lines: list[str], section: str) -> dict:
@@ -105,10 +107,11 @@ def chapter_rates(lines: list[str], section: str) -> dict:
 
 def check(proposal: dict, path: str) -> list[str]:
     """Every reason this proposal may not be applied; empty means it may."""
-    problems = list(_llm_contract.check(proposal['task'], proposal['text'],
-                                        proposal.get('facts') or {}))
-    if not fact_anchor(proposal['text']):
-        problems.append('no fact anchor: the text cites neither `file:line` nor `Class.method(`')
+    problems = list(
+        _llm_contract.check(proposal["task"], proposal["text"], proposal.get("facts") or {})
+    )
+    if not fact_anchor(proposal["text"]):
+        problems.append("no fact anchor: the text cites neither `file:line` nor `Class.method(`")
     return problems
 
 
@@ -118,52 +121,58 @@ def measure_drop(before: dict, after: dict) -> list[str]:
     for key in reader.GATED:
         label = dict(reader.METRICS)[key]
         if after[key] + 0.05 < before[key]:
-            dropped.append(f'{label} {before[key]:.1f}% → {after[key]:.1f}%')
+            dropped.append(f"{label} {before[key]:.1f}% → {after[key]:.1f}%")
     return dropped
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
-    parser.add_argument('proposal')
-    parser.add_argument('--dry-run', action='store_true', help='show the replacement only')
-    parser.add_argument('--json', action='store_true')
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("proposal")
+    parser.add_argument("--dry-run", action="store_true", help="show the replacement only")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     proposal = load(args.proposal)
-    path = reader.manuscript_path(proposal['file'])
+    path = reader.manuscript_path(proposal["file"])
     lines = _fsutil.read_lines(path)
-    start, end = paragraph_span(lines, proposal.get('section') or '')
+    start, end = paragraph_span(lines, proposal.get("section") or "")
 
     problems = check(proposal, path)
-    updated = lines[:start] + [proposal['text'].strip(), ''] + lines[end:]
+    updated = lines[:start] + [proposal["text"].strip(), ""] + lines[end:]
     if not problems:
-        before = chapter_rates(lines, proposal.get('section') or '')
-        after = chapter_rates(updated, proposal.get('section') or '')
+        before = chapter_rates(lines, proposal.get("section") or "")
+        after = chapter_rates(updated, proposal.get("section") or "")
         problems += measure_drop(before, after)
 
-    diff = ''.join(difflib.unified_diff(lines, updated, fromfile=proposal['file'],
-                                        tofile=proposal['file'], n=1))
+    diff = "".join(
+        difflib.unified_diff(
+            lines, updated, fromfile=proposal["file"], tofile=proposal["file"], n=1
+        )
+    )
     if args.json:
-        print(json.dumps({'applied': False, 'problems': problems, 'diff': diff},
-                         ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"applied": False, "problems": problems, "diff": diff}, ensure_ascii=False, indent=2
+            )
+        )
         return 1 if problems else 0
 
     if problems:
-        print(f'提案未采用（{len(problems)} 项未通过）：')
+        print(f"提案未采用（{len(problems)} 项未通过）：")
         for problem in problems:
-            print(f'  - {problem}')
+            print(f"  - {problem}")
         return 1
     if args.dry_run:
         print(diff)
         return 0
 
-    backup = os.path.join(_config.tmp_dir(), 'proposal-backup', os.path.basename(path))
+    backup = os.path.join(_config.tmp_dir(), "proposal-backup", os.path.basename(path))
     _fsutil.ensure_dir(backup)
-    _fsutil.write_text(backup, '\n'.join(lines))
-    _fsutil.write_text(path, '\n'.join(updated))
-    print(f'已采用提案：{proposal["file"]}（备份 {os.path.relpath(backup, _config.BOOK_ROOT)}）')
+    _fsutil.write_text(backup, "\n".join(lines))
+    _fsutil.write_text(path, "\n".join(updated))
+    print(f"已采用提案：{proposal['file']}（备份 {os.path.relpath(backup, _config.BOOK_ROOT)}）")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

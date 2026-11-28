@@ -23,13 +23,13 @@ import os
 
 from lib import _config, _fsutil
 
-SCHEMA_NAME = 'config-schema.json'
+SCHEMA_NAME = "config-schema.json"
 # Files whose keys are part of a book's identity rather than the toolchain's policy.
-CONFIG_FILES = ('book.toml', 'base.json', 'style.json', 'llm_settings.json', 'llm_provider.json')
+CONFIG_FILES = ("book.toml", "base.json", "style.json", "llm_settings.json", "llm_provider.json")
 
 
 def schema_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), '_defaults', SCHEMA_NAME)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "_defaults", SCHEMA_NAME)
 
 
 def schema() -> dict:
@@ -38,25 +38,24 @@ def schema() -> dict:
 
 def load(name: str) -> dict:
     """One configuration file of the active book, or {} when it is absent."""
-    path = (_config.CONFIG_PATH if name == 'book.toml'
-            else _config.config_path(name))
+    path = _config.CONFIG_PATH if name == "book.toml" else _config.config_path(name)
     if not os.path.isfile(path):
         return {}
     text = _fsutil.read_text(path)
-    if name.endswith('.toml'):
+    if name.endswith(".toml"):
         import tomllib  # noqa: PLC0415 - only needed for the one TOML file
 
         return tomllib.loads(text)
     return json.loads(text)
 
 
-def leaves(data: dict, prefix: str = '') -> list[tuple[str, str]]:
+def leaves(data: dict, prefix: str = "") -> list[tuple[str, str]]:
     """(dotted path, leaf name) for every scalar in a configuration mapping."""
     out: list[tuple[str, str]] = []
     for key, value in data.items():
-        path = f'{prefix}{key}'
+        path = f"{prefix}{key}"
         if isinstance(value, dict):
-            out.extend(leaves(value, path + '.'))
+            out.extend(leaves(value, path + "."))
         elif isinstance(value, list) and value and isinstance(value[0], dict):
             # a list of objects is data, not a knob: `sources.roots[]` carries per-tree
             # labels that no schema can enumerate
@@ -67,16 +66,20 @@ def leaves(data: dict, prefix: str = '') -> list[tuple[str, str]]:
 
 
 def _is_open(path: str, leaf: str, rules: list[str]) -> bool:
-    return any(fnmatch.fnmatch(path, rule) or fnmatch.fnmatch(path, rule + '.*')
-               or fnmatch.fnmatch(leaf, rule) for rule in rules)
+    return any(
+        fnmatch.fnmatch(path, rule)
+        or fnmatch.fnmatch(path, rule + ".*")
+        or fnmatch.fnmatch(leaf, rule)
+        for rule in rules
+    )
 
 
 def findings() -> list[dict]:
     """Every registry problem in the active book, in a stable order."""
     registry = schema()
-    open_tables = registry.get('open_tables') or {}
-    ignored = set(registry.get('ignored') or [])
-    entries = registry.get('entries') or {}
+    open_tables = registry.get("open_tables") or {}
+    ignored = set(registry.get("ignored") or [])
+    entries = registry.get("entries") or {}
     out: list[dict] = []
     declared: dict[str, list[str]] = {}
 
@@ -91,16 +94,34 @@ def findings() -> list[dict]:
                 continue
             declared.setdefault(path, []).append(name)
             if path not in known:
-                out.append({'kind': 'UNREGISTERED', 'file': name, 'key': path,
-                            'detail': 'no registry row: register it (with its reader) or remove it'})
+                out.append(
+                    {
+                        "kind": "UNREGISTERED",
+                        "file": name,
+                        "key": path,
+                        "detail": "no registry row: register it (with its reader) or remove it",
+                    }
+                )
         for path, reader in known.items():
             if not reader:
-                out.append({'kind': 'READERLESS', 'file': name, 'key': path,
-                            'detail': 'the registry names no reader for this key'})
+                out.append(
+                    {
+                        "kind": "READERLESS",
+                        "file": name,
+                        "key": path,
+                        "detail": "the registry names no reader for this key",
+                    }
+                )
 
     for path, files in declared.items():
         places = sorted(set(files))
         if len(places) > 1:
-            out.append({'kind': 'DUPLICATE', 'file': ','.join(places), 'key': path,
-                        'detail': 'declared in more than one config file; the merge order decides'})
+            out.append(
+                {
+                    "kind": "DUPLICATE",
+                    "file": ",".join(places),
+                    "key": path,
+                    "detail": "declared in more than one config file; the merge order decides",
+                }
+            )
     return out

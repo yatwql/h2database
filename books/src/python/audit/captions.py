@@ -301,9 +301,7 @@ def main(argv: list[str]) -> int:
         return _diff_report(args, violations)
 
     new, stale = _baseline.split("captions", keys)
-    violations = [
-        v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}" in new
-    ]
+    violations = [v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}" in new]
     total = render_report(violations, threshold)
     if stale:
         print(f"  基线中有 {len(stale)} 项已不再出现（可用 --update-baseline 收缩）")

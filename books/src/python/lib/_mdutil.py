@@ -99,7 +99,8 @@ def excerpt_span_matches(body: list[str], source: list[str]) -> bool:
             cursor += 1
         return True
     return len(body) == len(source) and all(
-        excerpt_line_matches(shown, real) for shown, real in zip(body, source, strict=False))
+        excerpt_line_matches(shown, real) for shown, real in zip(body, source, strict=False)
+    )
 
 
 def coord_count(text: str) -> int:
@@ -211,7 +212,7 @@ def section_span(lines: list[str], title: str) -> tuple[int, int] | None:
         if title not in text:
             continue
         end = len(lines)
-        for later, later_level, _later_title in headings[order + 1:]:
+        for later, later_level, _later_title in headings[order + 1 :]:
             if later_level <= level:
                 end = later
                 break

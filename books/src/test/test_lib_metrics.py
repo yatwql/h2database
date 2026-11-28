@@ -94,8 +94,10 @@ class ArtifactMetricsTest(unittest.TestCase):
     def test_html_counts_tables_and_anchors(self):
         path = os.path.join(self.tmp.name, "book.html")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write('<h1 id="a">标题</h1><h2 id="b">小节</h2><table><tr><td>1</td></tr></table>'
-                     '<a href="#a">目录</a>')
+            fh.write(
+                '<h1 id="a">标题</h1><h2 id="b">小节</h2><table><tr><td>1</td></tr></table>'
+                '<a href="#a">目录</a>'
+            )
         row = self.metrics.artifact(path)
         self.assertEqual(row["tables"], 1)
         self.assertEqual(row["anchors"], 2)
@@ -104,8 +106,10 @@ class ArtifactMetricsTest(unittest.TestCase):
     def test_epub_is_read_from_its_archive(self):
         path = os.path.join(self.tmp.name, "book.epub")
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("content.opf", '<package><spine><itemref idref="a"/></spine></package>')
-            archive.writestr("a.xhtml", '<html><body><h1>标题</h1><p>正文</p></body></html>')
+            archive.writestr(
+                "content.opf", '<package><spine><itemref idref="a"/></spine></package>'
+            )
+            archive.writestr("a.xhtml", "<html><body><h1>标题</h1><p>正文</p></body></html>")
         row = self.metrics.artifact(path)
         self.assertEqual(row["xhtml"], 1)
         self.assertEqual(row["spine"], 1)

@@ -44,8 +44,11 @@ settings = reader.settings
 
 
 def _rows(target: str | None) -> list[dict]:
-    paths = (sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, target))) if target
-             else _config.chapter_files(include_cover=False))
+    paths = (
+        sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, target)))
+        if target
+        else _config.chapter_files(include_cover=False)
+    )
     rows: list[dict] = []
     config = settings()
     for path in paths:
@@ -54,66 +57,86 @@ def _rows(target: str | None) -> list[dict]:
         lines = _fsutil.read_lines(path)
         for title, block in chapter_blocks(lines):
             row = measure_chapter(title, block, config)
-            row['file'] = os.path.basename(path)
+            row["file"] = os.path.basename(path)
             rows.append(row)
     return rows
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
-    parser.add_argument('--json', action='store_true')
-    parser.add_argument('--check', action='store_true',
-                        help='judge the book-level floors and the per-chapter ratchet')
-    parser.add_argument('--update-baseline', action='store_true',
-                        help='record the current per-chapter rates (the ratchet)')
-    parser.add_argument('--target', metavar='GLOB', help='restrict to matching manuscript files')
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="judge the book-level floors and the per-chapter ratchet",
+    )
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="record the current per-chapter rates (the ratchet)",
+    )
+    parser.add_argument("--target", metavar="GLOB", help="restrict to matching manuscript files")
     args = parser.parse_args(argv)
 
     rows = _rows(args.target)
 
     if args.update_baseline:
         save_baseline(rows)
-        print(f'已记录 {len(rows)} 章的读者侧读数 → '
-              f'{os.path.relpath(reader.baseline_path(), _config.BOOK_ROOT)}')
+        print(
+            f"已记录 {len(rows)} 章的读者侧读数 → "
+            f"{os.path.relpath(reader.baseline_path(), _config.BOOK_ROOT)}"
+        )
         return 0
 
     if args.check:
         found = problems(rows)
         if args.json:
-            print(json.dumps({'count': len(found), 'problems': found,
-                              'book': summarise(rows), 'floors': floors()},
-                             ensure_ascii=False, indent=2))
+            print(
+                json.dumps(
+                    {
+                        "count": len(found),
+                        "problems": found,
+                        "book": summarise(rows),
+                        "floors": floors(),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
             return 1 if found else 0
         book = summarise(rows)
         for key, label in METRICS:
             floor = floors().get(key, 0)
-            marker = f'（下限 {floor:.1f}%）' if floor else '（只报数）'
-            print(f'  {label:<10} {book[key]:>6.1f}% {marker}')
+            marker = f"（下限 {floor:.1f}%）" if floor else "（只报数）"
+            print(f"  {label:<10} {book[key]:>6.1f}% {marker}")
         if found:
-            print(f'\n读者侧问题 {len(found)} 处：')
+            print(f"\n读者侧问题 {len(found)} 处：")
             for problem in found:
-                print(f'  - {problem}')
+                print(f"  - {problem}")
             return 1
-        print('\n✅ 读者侧读数不低于下限与记录值')
+        print("\n✅ 读者侧读数不低于下限与记录值")
         return 0
 
     if args.json:
-        print(json.dumps({'chapters': rows}, ensure_ascii=False, indent=2))
+        print(json.dumps({"chapters": rows}, ensure_ascii=False, indent=2))
         return 0
     if not rows:
-        print('  没有可度量的章节')
+        print("  没有可度量的章节")
         return 0
-    print(f'读者侧度量：{len(rows)} 章（阈值默认 0 = 只报数）\n')
-    print('  ' + f'{"章":<18}' + '  '.join(f'{label:>8}' for _key, label in METRICS))
+    print(f"读者侧度量：{len(rows)} 章（阈值默认 0 = 只报数）\n")
+    print("  " + f"{'章':<18}" + "  ".join(f"{label:>8}" for _key, label in METRICS))
     for row in rows:
-        print('  ' + f'{row["chapter"][:16]:<18}'
-              + '  '.join(f'{row[key]:>8.1f}' for key, _label in METRICS))
-    print('\n每章最弱三项（修改入口）：')
+        print(
+            "  "
+            + f"{row['chapter'][:16]:<18}"
+            + "  ".join(f"{row[key]:>8.1f}" for key, _label in METRICS)
+        )
+    print("\n每章最弱三项（修改入口）：")
     for row in rows:
-        weak = '、'.join(f'{label} {value:.0f}%' for label, value in obstacles(row))
-        print(f'  {row["chapter"][:16]:<18} {weak}')
+        weak = "、".join(f"{label} {value:.0f}%" for label, value in obstacles(row))
+        print(f"  {row['chapter'][:16]:<18} {weak}")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

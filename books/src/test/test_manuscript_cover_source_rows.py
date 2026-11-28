@@ -53,7 +53,9 @@ class SourceInfoRowsTest(Base):
         # exists and a second header would be invalid TOML, so the tree is declared
         # inside it.
         self.append_book_toml(
-            "[cover]\n" + "\n".join(f'{key} = "{value}"' for key, value in ROW_LABELS.items()) + "\n"
+            "[cover]\n"
+            + "\n".join(f'{key} = "{value}"' for key, value in ROW_LABELS.items())
+            + "\n"
         )
         path = self.path("data/book/book.toml")
         with open(path, encoding="utf-8") as fh:
@@ -62,10 +64,15 @@ class SourceInfoRowsTest(Base):
             fh.write(text.replace("[sources]\n", '[sources]\ntest_root = "tools/test-tree"\n', 1))
         self.write("tools/test-tree/A.java", "class A {\n}\n")
         self.write("tools/test-tree/BTest.java", "class BTest {\n}\n")
-        self.write("data/state/source-inventory.json", json.dumps({
-            "source_version": "9.9.9-SNAPSHOT",
-            "totals": {"files": 7, "lines": 700},
-        }))
+        self.write(
+            "data/state/source-inventory.json",
+            json.dumps(
+                {
+                    "source_version": "9.9.9-SNAPSHOT",
+                    "totals": {"files": 7, "lines": 700},
+                }
+            ),
+        )
 
     def path(self, *parts: str) -> str:
         return os.path.join(self.root, *parts)
@@ -92,7 +99,9 @@ class SourceInfoRowsTest(Base):
         self.assertIn("| 编程语言 | 纯 Java |", self.cover())
 
     def test_a_cover_without_the_table_is_not_given_one(self):
-        self.write("data/manuscript/cover.md", "# 测试之书\n\n> 版本 v0.1 · 2026-01-01 · 1,000 行\n")
+        self.write(
+            "data/manuscript/cover.md", "# 测试之书\n\n> 版本 v0.1 · 2026-01-01 · 1,000 行\n"
+        )
         code, out = self.run_script("manuscript/cover.py")
         self.assertEqual(code, 0, out)
         self.assertNotIn("源代码信息", self.cover())

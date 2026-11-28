@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _mdutil, reader
 
-PACKAGE_RE = re.compile(r'\b(?:[a-z][a-z0-9_]*\.)+([A-Za-z][\w]*)')
+PACKAGE_RE = re.compile(r"\b(?:[a-z][a-z0-9_]*\.)+([A-Za-z][\w]*)")
 
 
 def chapter_facts(lines: list[str], title: str) -> dict:
@@ -42,17 +42,17 @@ def chapter_facts(lines: list[str], title: str) -> dict:
     count taken over the file would let a draft quote a number from a chapter it is not
     about.
     """
-    text = '\n'.join(lines)
+    text = "\n".join(lines)
     packages = PACKAGE_RE.findall(text)
     counts: dict[str, int] = {}
     for name in packages:
         counts[name] = counts.get(name, 0) + 1
-    top = max(counts, key=lambda name: counts[name]) if counts else ''
+    top = max(counts, key=lambda name: counts[name]) if counts else ""
     return {
-        'pkgs': len(counts),
-        'lines': len(lines),
-        'title': title,
-        'top': top,
+        "pkgs": len(counts),
+        "lines": len(lines),
+        "title": title,
+        "top": top,
     }
 
 
@@ -78,19 +78,20 @@ def _default_section(lines: list[str], task: str) -> str:
     over a whole chapter, which the valve would refuse on the re-measurement anyway.
     """
     headings = _mdutil.heading_lines(lines)
-    if task == 'summary':
-        wanted = str((_config.language().get('sections') or {}).get('summary') or '')
+    if task == "summary":
+        wanted = str((_config.language().get("sections") or {}).get("summary") or "")
         for _line, _level, title in headings:
             if wanted and wanted in title:
                 return title
     for _line, level, title in headings:
         if level >= 2:
             return title
-    return ''
+    return ""
 
 
-def section_lines(lines: list[str], name: str, chapter: str, section: str | None,
-                  task: str = 'lead') -> tuple[str, str, str]:
+def section_lines(
+    lines: list[str], name: str, chapter: str, section: str | None, task: str = "lead"
+) -> tuple[str, str, str]:
     """(owning chapter, section title, its current text): the named one, or the default.
 
     A named section is resolved across the whole file and brings its own chapter — the H1
@@ -101,82 +102,91 @@ def section_lines(lines: list[str], name: str, chapter: str, section: str | None
     if section:
         found = reader.section_target(lines, section)
         if found is None:
-            raise _errors.ToolError(f'error: section {section!r} not found in {name}', 2)
+            raise _errors.ToolError(f"error: section {section!r} not found in {name}", 2)
         owner, title, start, end = found
-        return owner, title, '\n'.join(lines[start:end]).strip()
+        return owner, title, "\n".join(lines[start:end]).strip()
     bounds = _mdutil.section_span(lines, chapter) if chapter else None
-    block = lines[bounds[0]:bounds[1]] if bounds else lines
+    block = lines[bounds[0] : bounds[1]] if bounds else lines
     wanted = _default_section(block, task).strip()
     for _line, _level, title in _mdutil.heading_lines(block):
         if not wanted or wanted not in title:
             continue
         span = _mdutil.section_span(block, title) or (len(block), len(block))
-        return chapter, title, '\n'.join(block[span[0]:span[1]]).strip()
-    raise _errors.ToolError(f'error: no section to draft for in {name}', 2)
+        return chapter, title, "\n".join(block[span[0] : span[1]]).strip()
+    raise _errors.ToolError(f"error: no section to draft for in {name}", 2)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
-    parser.add_argument('--chapter', help='manuscript file name to draft for')
-    parser.add_argument('--weakest', action='store_true', help='draft for the weakest chapter')
-    parser.add_argument('--section', help='section title to replace (default: the chapter '
-                                          'summary for --task summary, else the first '
-                                          'section of the chapter)')
-    parser.add_argument('--task', default='lead', choices=('lead', 'summary'))
-    parser.add_argument('--json', action='store_true')
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--chapter", help="manuscript file name to draft for")
+    parser.add_argument("--weakest", action="store_true", help="draft for the weakest chapter")
+    parser.add_argument(
+        "--section",
+        help="section title to replace (default: the chapter "
+        "summary for --task summary, else the first "
+        "section of the chapter)",
+    )
+    parser.add_argument("--task", default="lead", choices=("lead", "summary"))
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     path, chapter = reader.chapter_target(args.chapter, args.weakest)
     lines = _fsutil.read_lines(path)
-    chapter, title, current = section_lines(lines, os.path.basename(path), chapter,
-                                            args.section, args.task)
+    chapter, title, current = section_lines(
+        lines, os.path.basename(path), chapter, args.section, args.task
+    )
     block = reader.chapter_block(lines, chapter)
     facts = chapter_facts(block, chapter)
 
     prompt = _llm_prompts.render(args.task, facts)
     cited = anchors(block)
     # the gate judges the first sentence's length; say so instead of letting a draft fail
-    limit = int(reader.settings()['summary_sentence_chars'])
-    instruction = (f'\n\n第一句不超过 {limit} 字（引用出处不计入长度），并且先给结论，'
-                   '不要用「下面」「本节将」开头。')
+    limit = int(reader.settings()["summary_sentence_chars"])
+    instruction = (
+        f"\n\n第一句不超过 {limit} 字（引用出处不计入长度），并且先给结论，"
+        "不要用「下面」「本节将」开头。"
+    )
     if cited:
-        instruction += ('\n\n必须引用下面其中一处出处（原样照抄，二选一即可）：'
-                        + '、'.join(f'`{value}`' for value in cited))
+        instruction += "\n\n必须引用下面其中一处出处（原样照抄，二选一即可）：" + "、".join(
+            f"`{value}`" for value in cited
+        )
     if current:
-        instruction += f'\n\n现有文字（要替换的就是它，只输出替换文字）：\n{current[:1200]}\n'
+        instruction += f"\n\n现有文字（要替换的就是它，只输出替换文字）：\n{current[:1200]}\n"
     else:
-        instruction += '\n' 
-    reply = _llm.complete(prompt + instruction, scenario='chapter-draft')
+        instruction += "\n"
+    reply = _llm.complete(prompt + instruction, scenario="chapter-draft")
     accepted = _llm_contract.enforce(args.task, prompt, reply, facts)
     if not accepted:
-        message = '模型回稿未通过契约，未生成提案'
+        message = "模型回稿未通过契约，未生成提案"
         if args.json:
-            print(json.dumps({'proposal': None, 'reason': message}, ensure_ascii=False))
+            print(json.dumps({"proposal": None, "reason": message}, ensure_ascii=False))
         else:
             print(message)
         return 1
 
     proposal = {
-        'task': args.task,
-        'file': os.path.basename(path),
-        'section': title,
-        'text': accepted.strip(),
-        'facts': facts,
+        "task": args.task,
+        "file": os.path.basename(path),
+        "section": title,
+        "text": accepted.strip(),
+        "facts": facts,
     }
-    folder = os.path.join(_config.tmp_dir(), 'llm', os.path.splitext(os.path.basename(path))[0])
-    _fsutil.ensure_dir(os.path.join(folder, 'proposal.json'))
-    target = os.path.join(folder, f'{args.task}.json')
+    folder = os.path.join(_config.tmp_dir(), "llm", os.path.splitext(os.path.basename(path))[0])
+    _fsutil.ensure_dir(os.path.join(folder, "proposal.json"))
+    target = os.path.join(folder, f"{args.task}.json")
     _fsutil.dump_json(target, proposal)
 
     if args.json:
-        print(json.dumps({'proposal': target, 'facts': facts}, ensure_ascii=False))
+        print(json.dumps({"proposal": target, "facts": facts}, ensure_ascii=False))
         return 0
-    print(f'提案已生成：{os.path.relpath(target, _config.BOOK_ROOT)}')
-    print(f'  章节 {proposal["file"]} · 小节 {title} · 事实 {facts}')
-    print(f'  下一步：python books/src/python/core/apply_proposal.py '
-          f'{os.path.relpath(target, _config.BOOK_ROOT)} --dry-run')
+    print(f"提案已生成：{os.path.relpath(target, _config.BOOK_ROOT)}")
+    print(f"  章节 {proposal['file']} · 小节 {title} · 事实 {facts}")
+    print(
+        f"  下一步：python books/src/python/core/apply_proposal.py "
+        f"{os.path.relpath(target, _config.BOOK_ROOT)} --dry-run"
+    )
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

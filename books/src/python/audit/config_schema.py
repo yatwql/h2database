@@ -28,24 +28,25 @@ from lib import _errors
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
-    parser.add_argument('--json', action='store_true')
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     problems = registry.findings()
     if args.json:
-        print(json.dumps({'count': len(problems), 'findings': problems},
-                         ensure_ascii=False, indent=2))
+        print(
+            json.dumps({"count": len(problems), "findings": problems}, ensure_ascii=False, indent=2)
+        )
         return 1 if problems else 0
 
     if not problems:
-        print('  配置登记表与配置文件一致')
+        print("  配置登记表与配置文件一致")
         return 0
-    print(f'配置问题 {len(problems)} 处：')
+    print(f"配置问题 {len(problems)} 处：")
     for item in problems:
-        print(f'  - {item["file"]} [{item["kind"]}] {item["key"]}: {item["detail"]}')
+        print(f"  - {item['file']} [{item['kind']}] {item['key']}: {item['detail']}")
     return 1
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
