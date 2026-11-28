@@ -60,7 +60,7 @@
 
 - **LLM 起草闭环接通（plan-24 阶段 2）**：`core/draft_paragraph.py` 按读者侧读数挑最弱的一章，把实测事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案；`core/apply_proposal.py` 再过三闸（契约、事实位、读者侧复测）才落稿。两端都不写手稿的是前者、写手稿的必须过后者。试点中修掉三处口径：坐标行号不再算「凭空数字」、提案改为**只替换一段**（整节替换会删掉子标题）、起句长度不计引用字数；起草时把「首句上限」写进提示语，让模型去满足判据而不是让判据迁就模型。
 
-- **依赖图由脚本生成（plan-23 阶段 1）**：`lib/figurekit.py` 从源码清单的 `depends_on` 与 `[chapters.packages]` 归属画图，`ingest/figureblocks.py` 把它写进 `<!-- generated:figure:deps -->` 块；排序固定、宽度取 `ascii_max_cols`，重复运行字节一致。图注与桥接句仍在正文里由人写——生成块只负责边与计数。`display_width` 同时上提到 `lib/_mdutil`，检查侧与生成侧共用一把尺。
+- **依赖图由脚本生成（plan-23 阶段 1）**：`lib/figurekit.py` 从源码清单的 `depends_on` 与 `[chapters.packages]` 归属画图，`ingest/figureblocks.py` 把它写进 `<!-- generated:figure:deps -->` 块；排序固定、宽度取 `ascii_max_cols`，重复运行字节一致。图注与桥接句仍在正文里由人写——生成块只负责边与计数。`display_width` 同时上提到 `lib/_mdutil`，检查侧与生成侧共用一把尺。阶段 2 补上调用链：`--kind chain` 从带出处的摘录里抽取本项目的 `Class.method(`，无出处或非本项目的调用不入链。
 
 ## 版本口径
 

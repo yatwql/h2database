@@ -61,5 +61,55 @@ class DependencyGraphTest(unittest.TestCase):
         self.assertEqual(lines[-1], '<!-- /generated -->')
 
 
+EXCERPT = [
+    '## 4.2 提交路径', '',
+    '```java',
+    '// SessionLocal.java:686',
+    'public void commit(Transaction t) {',
+    '  TransactionStore.commit(t);',
+    '  Arrays.fill(buffer, 0);',
+    '  Utils.newSmallArrayList();',
+    '}',
+    '```', '',
+    '```json',
+    '{"a": 1}',
+    'MVMap.operate(key);',
+    '```', '',
+]
+
+
+class ExcerptChainTest(unittest.TestCase):
+    def setUp(self):
+        self.kit = importlib.import_module("lib.figurekit")
+
+    def test_only_anchored_calls_are_steps(self):
+        steps = self.kit.excerpt_chain(EXCERPT)
+        self.assertTrue(steps)
+        self.assertTrue(all(anchor for _call, anchor in steps))
+
+    def test_a_call_from_an_unrelated_library_is_not_a_step(self):
+        steps = self.kit.excerpt_chain(EXCERPT, keep={'TransactionStore', 'Utils'})
+        calls = [call for call, _anchor in steps]
+        self.assertIn('TransactionStore.commit(…', calls)
+        self.assertNotIn('Arrays.fill(…', calls)
+
+    def test_keep_restricts_steps_to_the_projects_own_classes(self):
+        steps = self.kit.excerpt_chain(EXCERPT, keep={'TransactionStore'})
+        self.assertEqual([call for call, _a in steps], ['TransactionStore.commit(…'])
+
+    def test_a_fence_without_a_citation_contributes_nothing(self):
+        steps = self.kit.excerpt_chain(EXCERPT, keep={'MVMap'})
+        self.assertEqual(steps, [])
+
+    def test_a_section_restriction_scopes_the_scan(self):
+        self.assertEqual(self.kit.excerpt_chain(EXCERPT, section='9.9 不存在', keep={'MVMap'}), [])
+        self.assertTrue(self.kit.excerpt_chain(EXCERPT, section='4.2 提交路径', keep={'TransactionStore'}))
+
+    def test_the_chain_renders_with_width(self):
+        steps = self.kit.excerpt_chain(EXCERPT, keep={'TransactionStore'})
+        for line in self.kit.call_chain(steps, width=40):
+            self.assertLessEqual(self.kit._mdutil.display_width(line), 40)
+
+
 if __name__ == "__main__":
     unittest.main()

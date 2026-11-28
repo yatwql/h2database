@@ -28,8 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _fsutil, _mdutil, _source_state, figurekit
 
 BLOCK = 'deps'
-OPEN = f'<!-- generated:figure:{BLOCK} -->'
 CLOSE = '<!-- /generated -->'
+KINDS = ('deps', 'chain')
 SECTION = '模块版图'
 
 
@@ -43,20 +43,30 @@ def owned_packages(chapter: str) -> list[str]:
     return sorted((_config.chapter_packages() or {}).get(chapter) or [])
 
 
-def render(chapter: str) -> list[str]:
-    """The block lines for one chapter: fence, edges, markers."""
+def _open(kind: str) -> str:
+    return f'<!-- generated:figure:{kind} -->'
+
+
+def render(chapter: str, kind: str = 'deps', section: str | None = None) -> list[str]:
+    """The block lines for one chapter: `deps` edges, or the calls inside its excerpts."""
+    width = int(_config.THRESHOLDS.get('ascii_max_cols', 100))
+    if kind == 'chain':
+        text = _fsutil.read_lines(os.path.join(_config.MANUSCRIPT_DIR, chapter))
+        known = figurekit.project_classes(inventory().get('packages') or {})
+        steps = figurekit.excerpt_chain(text, section=section, keep=known)
+        return figurekit.block('chain', figurekit.fence(figurekit.call_chain(steps, width=width)))
     packages = inventory().get('packages') or {}
     owned = owned_packages(chapter)
-    width = int(_config.THRESHOLDS.get('ascii_max_cols', 100))
     edges = figurekit.dependency_graph(packages, only=owned, width=width)
-    return figurekit.block(BLOCK, figurekit.fence(edges))
+    return figurekit.block('deps', figurekit.fence(edges))
 
 
-def place(text: str, lines: list[str]) -> str:
+def place(text: str, lines: list[str], kind: str = 'deps') -> str:
     """Replace the block if present, else insert it after the section heading."""
     rows = text.split('\n')
-    if OPEN in rows:
-        start = rows.index(OPEN)
+    opener = lines[0]
+    if opener in rows:
+        start = rows.index(opener)
         end = rows.index(CLOSE, start) if CLOSE in rows[start:] else len(rows) - 1
         return '\n'.join(rows[:start] + lines + rows[end + 1:])
     headings = _mdutil.heading_lines(rows)
@@ -72,6 +82,8 @@ def place(text: str, lines: list[str]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
     parser.add_argument('--chapter', required=True, help='manuscript file name')
+    parser.add_argument('--kind', default='deps', choices=KINDS, help='which figure to draw')
+    parser.add_argument('--section', help='chain only: restrict to one section title')
     parser.add_argument('--write', action='store_true', help='place the block in the chapter')
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
@@ -79,13 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     path = os.path.join(_config.MANUSCRIPT_DIR, args.chapter)
     if not os.path.isfile(path):
         raise SystemExit(f'error: no manuscript file {args.chapter}')
-    lines = render(args.chapter)
+    lines = render(args.chapter, args.kind, args.section)
     if args.write:
-        text = place(_fsutil.read_text(path), lines)
+        text = place(_fsutil.read_text(path), lines, args.kind)
         _fsutil.write_text(path, text)
 
     if args.json:
-        print(json.dumps({'chapter': args.chapter, 'owned': owned_packages(args.chapter),
+        print(json.dumps({'chapter': args.chapter, 'kind': args.kind,
+                          'owned': owned_packages(args.chapter),
                           'lines': len(lines), 'written': args.write,
                           'block': '\n'.join(lines)}, ensure_ascii=False, indent=2))
         return 0
