@@ -120,7 +120,8 @@ class EditorialCountingTest(FixtureCase):
                  "table_density": {"enabled": False, "min_per_1000_lines": 1.0}}
         metrics = {"profile": "tutorial", "rules": rules, "problems": [],
                    "files": [{"file": "ch1-test.md", "lines": 10, "learning_goals": 1,
-                              "key_points": 5, "pitfalls": 1, "tables": 1,
+                              "key_points": 5, "pitfalls": 1, "code_listings": 1,
+                              "term_pairs": 2, "callouts": 1, "tables": 1,
                               "table_density": 1.0}]}
         baseline = os.path.join(self.tmp.name, "editorial.json")
         with (
@@ -218,7 +219,8 @@ class EditorialCountingTest(FixtureCase):
                  "table_density": {"enabled": False}}
         short = {"profile": "tutorial", "rules": rules, "problems": [],
                  "files": [{"file": "a.md", "lines": 10, "learning_goals": 1,
-                            "key_points": 2, "pitfalls": 2, "tables": 1,
+                            "key_points": 2, "pitfalls": 2, "code_listings": 1,
+                            "term_pairs": 3, "callouts": 1, "tables": 1,
                             "table_density": 1.0}]}
         grown = dict(short, files=[dict(short["files"][0], learning_goals=2)])
         baseline = os.path.join(self.tmp.name, "ed.json")
@@ -254,6 +256,173 @@ class EditorialCountingTest(FixtureCase):
             payload = json.loads(buffer.getvalue())
         self.assertFalse(payload["has_baseline"])
         self.assertEqual(len(payload["shortfalls"]), 1)
+
+class EditorialElementShapesTest(FixtureCase):
+    """The three elements that are counted from shapes: listings, terms, callouts.
+
+    Each case pins the shape the audit accepts, because the whole judgement rests on it:
+    a listing is source, not any fence; a term pair is a translation, not any parenthesis.
+    """
+
+    def test_code_listings_count_source_fences_and_cited_excerpts(self):
+        editorial = self.module("editorial")
+        text = (
+            "```java\nclass A {}\n```\n\n"
+            "```text\n┌──┐\n└──┘\n```\n\n"
+            "```text\n// Widget.java:12\nint x = 1;\n```\n\n"
+            "```sql\nSELECT 1;\n```\n"
+        )
+        # the java fence and the excerpt that cites its source; the diagram and the
+        # untagged SQL snippet are not listings
+        self.assertEqual(editorial.listing_blocks(text, ("java",), (".java",)), 2)
+
+    def test_a_term_pair_is_a_parenthesised_name_or_a_glossary_alias(self):
+        editorial = self.module("editorial")
+        text = (
+            "写时复制（Copy-on-Write）是一个术语，写放大（Write Amplification）也是。\n\n"
+            "写放大两处出现仍算一个对照；死锁只写了中文。\n\n"
+            "```text\n枚举（Enum）写在代码块里，不算定义。\n```\n"
+        )
+        aliases = {"写放大": "Write Amplification", "死锁": "Deadlock"}
+        # 写时复制 (inline), 写放大 (inline and glossary: the same term), 死锁 (English
+        # absent), 枚举 (fenced: prose only) -> two
+        self.assertEqual(editorial.term_pairs(text, aliases), 2)
+
+    def test_a_callout_is_a_quoted_or_bold_labelled_block(self):
+        editorial = self.module("editorial")
+        text = (
+            "> 提示：先读第十章。\n> 同一块的第二行不算新的一块。\n\n"
+            "**警告**：不要在生产库上试。\n\n"
+            "注意：这一句是正文，不是提示块。\n\n"
+            "```text\n> 提示：代码块里的引用不算。\n```\n"
+        )
+        self.assertEqual(editorial.callout_blocks(text, ("注意", "提示", "警告")), 2)
+        # the markers come from the profile: with 警告 left out, the bold block is prose
+        self.assertEqual(editorial.callout_blocks(text, ("注意", "提示")), 1)
+
+    def test_the_fixture_glossary_supplies_the_aliases(self):
+        editorial = self.module("editorial")
+        self.assertEqual(editorial.load_aliases(), {"写放大": "Write Amplification"})
+
+    def test_measure_files_counts_a_chapter_that_carries_the_elements(self):
+        """Inputs, not ambient state: the aliases are passed, not read from the book."""
+        editorial = self.module("editorial")
+        preset = self.module("_editorial").PRESETS["tutorial"]
+        rules = {name: dict(rule) for name, rule in preset.items()}
+        rules["learning_goals"]["heading"] = "章节要点"
+        rules["key_points"]["heading"] = "本章小结"
+        rules["pitfalls"]["heading"] = "常见误区"
+        path = self.write(
+            "data/manuscript/ch3-probe.md",
+            "# 第3章 探针\n\n"
+            "> **章节要点**:\n> - 一\n> - 二\n\n"
+            "## 3.1 小节\n\n"
+            "写时复制（Copy-on-Write）与写放大（Write Amplification）是本节的术语。\n\n"
+            "> **注意**：引用块里的提示。\n\n"
+            "**警告**：加粗标签起行的提示。\n\n"
+            "```java\nclass Probe {}\n```\n\n"
+            "```text\n┌───┐\n└───┘\n```\n\n"
+            "## 3.9 本章小结\n\n- 甲\n",
+        )
+        row = editorial.measure_files([path], rules, aliases={"写放大": "Write Amplification"})[0]
+        self.assertEqual(row["file"], "ch3-probe.md")
+        self.assertEqual(row["code_listings"], 1)
+        self.assertEqual(row["term_pairs"], 2)
+        self.assertEqual(row["callouts"], 2)
+        self.assertEqual(row["key_points"], 1)
+
+
+class EditorialFloorTest(FixtureCase):
+    """Every element answers the same three questions: floor, ratchet, and report-only."""
+
+    NEW = ("code_listings", "term_pairs", "callouts")
+
+    def rules(self, **overrides) -> dict:
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 1},
+            "key_points": {"enabled": True, "min_items": 1},
+            "pitfalls": {"enabled": True, "min_items": 1},
+            "code_listings": {"enabled": True, "min_items": 3},
+            "term_pairs": {"enabled": True, "min_items": 5},
+            "callouts": {"enabled": True, "min_items": 2},
+            "table_density": {"enabled": False},
+        }
+        for name, value in overrides.items():
+            rules[name] = value
+        return rules
+
+    ROW = {"file": "a.md", "learning_goals": 3, "key_points": 4, "pitfalls": 1,
+           "code_listings": 2, "term_pairs": 9, "callouts": 2, "tables": 1,
+           "table_density": 0.5}
+
+    def test_a_count_below_its_floor_fails_and_at_its_floor_passes(self):
+        editorial = self.module("editorial")
+        problems = editorial.shortfalls({"rules": self.rules(), "files": [self.ROW]})
+        self.assertEqual(problems, ["a.md: code_listings has 2 of 3"])
+        meeting = dict(self.ROW, code_listings=3)
+        self.assertEqual(editorial.shortfalls({"rules": self.rules(), "files": [meeting]}), [])
+
+    def test_a_disabled_element_reports_the_count_without_failing(self):
+        editorial = self.module("editorial")
+        # the counts of every other element meet their floor, so only the element under
+        # test can produce a problem
+        base = self.rules(code_listings={"enabled": True, "min_items": 2})
+        self.assertEqual(editorial.shortfalls({"rules": base, "files": [self.ROW]}), [])
+        for name in self.NEW:
+            rules = self.rules(**{name: {"enabled": False, "min_items": 99}})
+            rules["code_listings"] = {"enabled": True, "min_items": 2}
+            self.assertEqual(editorial.shortfalls({"rules": rules, "files": [self.ROW]}), [])
+
+    def test_the_ratchet_watches_each_count_and_tolerates_a_partial_baseline(self):
+        editorial = self.module("editorial")
+        for name in self.NEW:
+            rules = self.rules(**{name: {"enabled": True, "min_items": 1}})
+            now = dict(self.ROW, **{name: 2})
+            was = dict(now, **{name: 4})
+            self.assertEqual(
+                editorial.regressions({"rules": rules, "files": [now]}, {"files": [was]}),
+                [f"a.md: {name} fell from 4 to 2"],
+            )
+            # a baseline recorded before the element existed carries no field: no ratchet
+            old = {key: value for key, value in now.items() if key != name}
+            self.assertEqual(
+                editorial.regressions({"rules": rules, "files": [now]}, {"files": [old]}), []
+            )
+            # and a disabled element is never ratcheted, however far it falls
+            off = self.rules(**{name: {"enabled": False}})
+            self.assertEqual(
+                editorial.regressions({"rules": off, "files": [now]}, {"files": [was]}), []
+            )
+
+    def test_a_recorded_baseline_carries_every_element(self):
+        editorial = self.module("editorial")
+        metrics = {"profile": "tutorial", "rules": {}, "problems": [],
+                   "files": [dict(self.ROW, lines=10)]}
+        path = os.path.join(self.tmp.name, "ed.json")
+        with mock.patch.object(editorial, "baseline_path", return_value=path):
+            editorial.save_baseline(metrics)
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        for name in self.NEW:
+            self.assertEqual(payload["files"][0][name], self.ROW[name])
+        self.assertEqual(payload["files"][0]["table_density"], 0.5)
+
+    def test_the_report_names_every_element_and_every_count(self):
+        editorial = self.module("editorial")
+        text = editorial.render({"profile": "tutorial", "rules": self.rules(),
+                                 "files": [dict(self.ROW, lines=10)]})
+        for label in ("代码清单", "术语对照", "提示区块", "表格密度"):
+            self.assertIn(label, text)
+        self.assertIn("| `a.md` | 10 |", text)
+
+    def test_every_preset_carries_every_element(self):
+        """A preset that forgot an element would silently drop it from the profile."""
+        editorial = self.module("editorial")
+        names = {spec["name"] for spec in editorial.ELEMENTS}
+        presets = self.module("_editorial").PRESETS
+        for preset, rules in presets.items():
+            self.assertEqual(set(rules), names, preset)
+
 
 if __name__ == "__main__":
     unittest.main()

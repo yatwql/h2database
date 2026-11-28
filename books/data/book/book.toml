@@ -179,6 +179,18 @@ enabled = true
 [editing.elements.table_density]
 enabled = false
 
+[editing.elements.code_listings]
+# 代码清单：围栏语言就是本书分析的语言，或围栏里带源码坐标（摘录）。
+enabled = false
+
+[editing.elements.term_pairs]
+# 术语首次出现给英文原名，或与术语表别名对齐。
+enabled = false
+
+[editing.elements.callouts]
+# 注意 / 提示 / 警告 一类区块（引用块或以粗体标签起行的段落）。
+enabled = false
+
 # LLM 起草契约：每个任务允许写多长，以及是否允许出现事实之外的数字。
 # 不写的任务按默认值（20–220 字、单段、不得出现事实外的数字）；这里的值是上限，不是目标。
 

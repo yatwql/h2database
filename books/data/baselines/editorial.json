@@ -4,37 +4,49 @@
   "files": [
     {
       "file": "ch1-2-architecture.md",
-      "lines": 2234,
+      "lines": 2236,
       "learning_goals": 8,
       "key_points": 13,
       "pitfalls": 4,
+      "code_listings": 1,
+      "term_pairs": 17,
+      "callouts": 9,
       "tables": 1,
       "table_density": 0.45
     },
     {
       "file": "ch3-packages.md",
-      "lines": 2309,
+      "lines": 2313,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 1,
+      "code_listings": 1,
+      "term_pairs": 20,
+      "callouts": 4,
       "tables": 22,
-      "table_density": 9.53
+      "table_density": 9.51
     },
     {
       "file": "ch4-5-modules-processes.md",
-      "lines": 4000,
+      "lines": 4008,
       "learning_goals": 8,
       "key_points": 10,
       "pitfalls": 2,
+      "code_listings": 37,
+      "term_pairs": 10,
+      "callouts": 8,
       "tables": 8,
       "table_density": 2.0
     },
     {
       "file": "ch6-1-data-structures.md",
-      "lines": 2887,
+      "lines": 2890,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 3,
+      "code_listings": 7,
+      "term_pairs": 9,
+      "callouts": 4,
       "tables": 5,
       "table_density": 1.73
     },
@@ -44,6 +56,9 @@
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 3,
+      "code_listings": 13,
+      "term_pairs": 11,
+      "callouts": 4,
       "tables": 8,
       "table_density": 1.71
     },
@@ -53,6 +68,9 @@
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 2,
+      "code_listings": 10,
+      "term_pairs": 13,
+      "callouts": 4,
       "tables": 5,
       "table_density": 1.38
     },
@@ -62,6 +80,9 @@
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 2,
+      "code_listings": 14,
+      "term_pairs": 8,
+      "callouts": 4,
       "tables": 1,
       "table_density": 0.27
     },
@@ -71,6 +92,9 @@
       "learning_goals": 4,
       "key_points": 6,
       "pitfalls": 2,
+      "code_listings": 16,
+      "term_pairs": 5,
+      "callouts": 4,
       "tables": 3,
       "table_density": 0.67
     },
@@ -80,15 +104,21 @@
       "learning_goals": 9,
       "key_points": 14,
       "pitfalls": 4,
+      "code_listings": 31,
+      "term_pairs": 23,
+      "callouts": 8,
       "tables": 5,
       "table_density": 0.75
     },
     {
       "file": "ch11-12-guide-summary.md",
-      "lines": 2478,
+      "lines": 2480,
       "learning_goals": 8,
       "key_points": 7,
       "pitfalls": 2,
+      "code_listings": 2,
+      "term_pairs": 31,
+      "callouts": 8,
       "tables": 14,
       "table_density": 5.65
     }

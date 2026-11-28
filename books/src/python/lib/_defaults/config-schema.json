@@ -76,6 +76,9 @@
    "editing.elements.learning_goals.heading": "lib/_editorial.py",
    "editing.elements.learning_goals.enabled": "lib/_editorial.py",
    "editing.elements.pitfalls.enabled": "lib/_editorial.py",
+   "editing.elements.code_listings.enabled": "lib/_editorial.py",
+   "editing.elements.term_pairs.enabled": "lib/_editorial.py",
+   "editing.elements.callouts.enabled": "lib/_editorial.py",
    "editing.elements.table_density.enabled": "lib/_editorial.py"
   },
   "base.json": {
