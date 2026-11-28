@@ -82,7 +82,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 #### `plan-25` LLM 交叉评审（与门禁取交集）
 
-**现状**：阶段 1、2 已落地：`core/review_paragraph.py` 按 `--chapter`/`--weakest`/`--section` 选章与节，findings 必须以逐字引文为硬规则、引文按章校验，结果写 `data/tmp/llm/review/` 并进账本；两轮交叉评审修掉 22 处问题（rf-93、rf-94）。阶段 3 已落地：`core/review_merge.py` 以子进程读 `claims.py` 与 `content_depth.py` 的 `--json`，把判红项的行号映射到小节，与评审 findings 按小节分成交集与差集，写 `<文件>.merged.json`；一个文件可能有多个 H1，合并以评审声明的章为准，同文件别章的脚本项只计数不合并；`audit/scorecard.py` 增「语义评审」一项（已合并章数与交集/差集计数，只印不计分）。**未做**：交集项汇入 `review_packet.py` 的整改清单；同一章重复评审的幂等复核与不稳定降权。
+**现状**：阶段 1、2 已落地：`core/review_paragraph.py` 按 `--chapter`/`--weakest`/`--section` 选章与节，findings 必须以逐字引文为硬规则、引文按章校验，结果写 `data/tmp/llm/review/` 并进账本；两轮交叉评审修掉 22 处问题（rf-93、rf-94）。阶段 3 已落地：`core/review_merge.py` 以子进程读 `claims.py` 与 `content_depth.py` 的 `--json`，把判红项的行号映射到小节，与评审 findings 按小节分成交集与差集，写 `<文件>.merged.json`；一个文件可能有多个 H1，合并以评审声明的章为准，同文件别章的脚本项只计数不合并；`audit/scorecard.py` 增「语义评审」一项（已合并章数与交集/差集计数，只印不计分）。阶段 3 已落地：`core/review_merge.py` 把脚本判红项（`claims`/`content_depth` 的 `--json`，子进程读取）按行号映射到小节，与模型 findings 分成交集 / 仅模型 / 仅脚本，差集以 `advisory` 维度进 `scorecard`（只印不计分）；合并采用评审声明的章，声明了不存在的章直接 `ToolError(…, 2)`。**已知边界**：报告按文件名存放，多章文件的两章会互相覆盖；`--weakest` 与评审声明章不一致时以评审为准但不出提示。
 **quote 逐字校验**是这一层唯一的硬规则：引用在章正文里找不到即丢弃（只归一空白，改写一律不认），因为打卡在原文上的 finding 才可核查；每条 finding 的 `evidence` 字段仅作待读文本，不当判据。
 手稿只读，不碰任何门禁阈值、基线与退出码。
 **动作**：新增只读评审场景：LLM 对已完成段落产出 findings（断言无据、跳跃、术语裸奔、例子不达意），与脚本门禁
