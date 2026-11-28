@@ -13,6 +13,7 @@
 
 ### 变更
 
+- **手稿文件清单只留一份实现（rf-77）**：`manuscript_files()` 原在 `audit/content_volume.py` 与 `lib/_volume.py` 各写一遍，现审计侧只做委托，测量归 `lib/_volume`。此前不敢合，是因为整套跑时变红：试验台本只丢 `lib._config`，`lib/_volume` 仍握着导入期那份旧配置，换书后依旧指向旧根；现在 `_fixture.refresh_config()` 把 `lib._volume` 与裸名 `_volume` 一并丢弃，并清掉 `lib._volume` 模块属性。
 - **摘录比对规则收成一份（技术债）**：`audit/content_depth.py` 与 `manuscript/excerpt.py` 各自实现过「摘录行是否等于源码行」，且已经分叉（一边把空行当差异，一边不当）。现统一到 `lib/_mdutil` 的四个函数，两处调用方只做委托，随之删掉两个变成死代码的包装。手册与文本同步：章末必备段落从四段改为五段（含常见误区）。
 - **第 6 章小节号跨文件连续（rf-76）**：三个手稿文件此前各自从 6.x 起编，`ch6-1` 的 6.4–6.7 与 `ch6-2` 重号、6.8–6.11 与 `ch6-3` 重号，`§6.4` 之类的引用有歧义。现统一为 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 与区间引用一并改写；`content-standard.md` 同时补上「小节号全书唯一、多文件章节跨文件连续」这条规则。
 - **「常见误区」进入必备段落与模板（plan-14 阶段 2 收尾）**：`book.toml [sections] per_chapter` 增该项，`structure.py` 从此要求每个章末都有它；`chapters.py` 的骨架改为条目化「误区 + 为什么」（原来是一段散文，生成的书会低于自己的下限）；`scaffold.py` 的章节模板补上该节。多文件章节的小节同号问题记入 `content-standard.md` 作为已知债。

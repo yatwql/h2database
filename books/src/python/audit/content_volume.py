@@ -35,7 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _log, _snapshot
+from lib import _config, _errors, _fsutil, _log, _snapshot, _volume
 
 LOG = _log.get_logger('content_volume')
 # Ratios come from data/config/base.json [toolchain]: policy is configuration,
@@ -65,19 +65,11 @@ PROFILE = str(_config.THRESHOLDS.get('content_profile', 'baseline'))
 
 
 def manuscript_files() -> list[str]:
-    """Chapter and matter files in reading order (the baseline key order)."""
-    files: list[str] = []
-    files += _config.front_matter()
-    files += [os.path.join(_config.MANUSCRIPT_DIR, name)
-              for name in _config.chapter_files(include_cover=True)]
-    files += _config.back_matter()
-    seen: set[str] = set()
-    ordered: list[str] = []
-    for path in files:
-        if os.path.exists(path) and path not in seen:
-            seen.add(path)
-            ordered.append(path)
-    return ordered
+    """Chapter and matter files in reading order (the baseline key order).
+
+    The measurement lives in ``lib/_volume.py``; the gate only judges the result.
+    """
+    return _volume.manuscript_files()
 
 
 def measure(path: str) -> dict[str, int]:

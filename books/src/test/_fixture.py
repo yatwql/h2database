@@ -443,6 +443,8 @@ def refresh_config(root: str) -> None:
         "_config",
         "lib._config",
         "lib._baseline",
+        "lib._volume",
+        "_volume",
         "lib._browser",
         "lib._source_state",
         "lib._errors",
@@ -463,7 +465,7 @@ def refresh_config(root: str) -> None:
         sys.modules.pop(key, None)
     lib = sys.modules.get("lib")
     if lib is not None:
-        for attribute in ("_config", "_log"):
+        for attribute in ("_config", "_log", "_volume"):
             if hasattr(lib, attribute):
                 delattr(lib, attribute)
 

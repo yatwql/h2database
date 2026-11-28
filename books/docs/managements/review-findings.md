@@ -14,9 +14,9 @@
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
 | rf-76 | 第 6 章跨三个文件出现同号小节 | **已解决**：三个文件改为跨文件连续编号 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 引用与区间引用同步改写；校验脚本确认无重号、所有引用都指向存在的小节 |
-| rf-77 | `manuscript_files()` 在 `audit/content_volume.py` 与 `lib/_volume.py` 各有一份几乎相同的实现；把审计侧改为委托后，用例在整套运行时变红——`lib/_volume` 持有导入期的 `_config`，被前一用例换过书后仍指向旧根 | 让夹具在 `load_module` 时一并重载 `lib._volume`（或在 `_volume` 内改为按调用取配置，并同步改两处 patch 的写法），然后合并实现 |
+| rf-77 | `manuscript_files()` 在 `audit/content_volume.py` 与 `lib/_volume.py` 各有一份几乎相同的实现；把审计侧改为委托后，用例在整套运行时变红——`lib/_volume` 持有导入期的 `_config`，被前一用例换过书后仍指向旧根 | **已解决**：审计侧只留一行委托，测量归 `lib/_volume`；根因是夹具只丢 `lib._config`、不丢 `lib._volume`（以及裸名 `_volume`），旧模块仍绑着旧 `_config`，现于 `_fixture.refresh_config()` 一并丢弃并清掉 `lib._volume` 属性 |
 
-当前无在办条目：最近三条（rf-72、rf-73、rf-74）已解决，记录在下面的分档表里。
+当前无在办条目：已解决的条目留在上表并标注**已解决**。
 
 ## 分档口径
 
