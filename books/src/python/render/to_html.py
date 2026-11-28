@@ -146,8 +146,8 @@ def _inline_html(stripped: str) -> str:
     return f'<p>{md_to_html(stripped)}</p>\n'
 
 
-TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
-TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
+TABLE_SEP_RE = _mdutil.TABLE_SEP_RE
 
 
 def _table_cells(row: str) -> list[str]:
@@ -190,11 +190,7 @@ def _table_html(rows: list[str]) -> str:
 
 def _table_start(lines: list[str], index: int) -> bool:
     """A header row followed by its separator: a table, not a paragraph of pipes."""
-    return (
-        index + 1 < len(lines)
-        and bool(TABLE_ROW_RE.match(lines[index]))
-        and bool(TABLE_SEP_RE.match(lines[index + 1]))
-    )
+    return _mdutil.table_start(lines, index)
 
 
 def render_body(body_lines):

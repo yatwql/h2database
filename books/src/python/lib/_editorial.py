@@ -22,36 +22,37 @@ from lib import _config
 CALLOUT_MARKERS: tuple[str, ...] = ('注意', '提示', '警告')
 
 # The three shapes. A book picks one by name and overrides only what it disagrees with.
-# `heading` is the section the element lives in, in this book's language; a book in
-# another language sets its own through the override table. The same goes for `markers`:
-# the presets carry the wording, the book may replace it.
+# A preset carries the section *key* (`goals` / `summary` / `pitfalls`), never the wording:
+# the manuscript language names its own sections (`data/language/*.json [sections]`) and a
+# book that keeps an element somewhere else overrides `heading`. The same goes for
+# `markers`: the preset carries the default list, the book may replace it.
 PRESETS: dict[str, dict[str, dict]] = {
-    "manual": {
-        "learning_goals": {"enabled": False, "heading": "学习目标", "min_items": 3},
-        "key_points": {"enabled": True, "heading": "本章小结", "min_items": 3},
-        "pitfalls": {"enabled": False, "heading": "常见误区", "min_items": 1},
-        "code_listings": {"enabled": False, "min_items": 3},
-        "term_pairs": {"enabled": False, "min_items": 8},
-        "callouts": {"enabled": False, "min_items": 1, "markers": list(CALLOUT_MARKERS)},
-        "table_density": {"enabled": False, "min_per_1000_lines": 1.0},
+    'manual': {
+        'learning_goals': {'enabled': False, 'section': 'goals', 'min_items': 3},
+        'key_points': {'enabled': True, 'section': 'summary', 'min_items': 3},
+        'pitfalls': {'enabled': False, 'section': 'pitfalls', 'min_items': 1},
+        'code_listings': {'enabled': False, 'min_items': 3},
+        'term_pairs': {'enabled': False, 'min_items': 8},
+        'callouts': {'enabled': False, 'min_items': 1, 'markers': list(CALLOUT_MARKERS)},
+        'table_density': {'enabled': False, 'min_per_1000_lines': 1.0},
     },
-    "tutorial": {
-        "learning_goals": {"enabled": True, "heading": "学习目标", "min_items": 3},
-        "key_points": {"enabled": True, "heading": "本章小结", "min_items": 4},
-        "pitfalls": {"enabled": True, "heading": "常见误区", "min_items": 1},
-        "code_listings": {"enabled": True, "min_items": 5},
-        "term_pairs": {"enabled": True, "min_items": 10},
-        "callouts": {"enabled": True, "min_items": 2, "markers": list(CALLOUT_MARKERS)},
-        "table_density": {"enabled": True, "min_per_1000_lines": 1.5},
+    'tutorial': {
+        'learning_goals': {'enabled': True, 'section': 'goals', 'min_items': 3},
+        'key_points': {'enabled': True, 'section': 'summary', 'min_items': 4},
+        'pitfalls': {'enabled': True, 'section': 'pitfalls', 'min_items': 1},
+        'code_listings': {'enabled': True, 'min_items': 5},
+        'term_pairs': {'enabled': True, 'min_items': 10},
+        'callouts': {'enabled': True, 'min_items': 2, 'markers': list(CALLOUT_MARKERS)},
+        'table_density': {'enabled': True, 'min_per_1000_lines': 1.5},
     },
-    "hands-on": {
-        "learning_goals": {"enabled": True, "heading": "学习目标", "min_items": 2},
-        "key_points": {"enabled": False, "heading": "本章小结", "min_items": 3},
-        "pitfalls": {"enabled": True, "heading": "常见误区", "min_items": 2},
-        "code_listings": {"enabled": True, "min_items": 8},
-        "term_pairs": {"enabled": True, "min_items": 8},
-        "callouts": {"enabled": True, "min_items": 3, "markers": list(CALLOUT_MARKERS)},
-        "table_density": {"enabled": True, "min_per_1000_lines": 2.0},
+    'hands-on': {
+        'learning_goals': {'enabled': True, 'section': 'goals', 'min_items': 2},
+        'key_points': {'enabled': False, 'section': 'summary', 'min_items': 3},
+        'pitfalls': {'enabled': True, 'section': 'pitfalls', 'min_items': 2},
+        'code_listings': {'enabled': True, 'min_items': 8},
+        'term_pairs': {'enabled': True, 'min_items': 8},
+        'callouts': {'enabled': True, 'min_items': 3, 'markers': list(CALLOUT_MARKERS)},
+        'table_density': {'enabled': True, 'min_per_1000_lines': 2.0},
     },
 }
 

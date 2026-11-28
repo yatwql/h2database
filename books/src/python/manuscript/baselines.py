@@ -41,7 +41,10 @@ KNOWN = {
     ),
     "content-volume.json": ("audit/content_volume.py", "篇幅与交付体积下限，以及经批准的下调记录"),
     "coverage.json": ("make.py cover", "每文件覆盖率下限（百分比）"),
-    "editorial.json": ("audit/editorial.py", "编辑要素计数：学习目标、要点回顾、误区、表格张数"),
+    "editorial.json": (
+        "audit/editorial.py",
+        "编辑要素计数：学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度",
+    ),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),

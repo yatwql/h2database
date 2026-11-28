@@ -74,6 +74,21 @@ def excerpt_code(line: str) -> str:
     return line.split("//", 1)[0].rstrip()
 
 
+# A figure draws with box-drawing characters, arrows, or the two block glyphs a hand-drawn
+# tree uses; source needs none of them. The shape lives here so that a counter which must
+# not mistake a diagram for code has one place to ask.
+DRAWING_RE = re.compile(r'[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]')
+
+
+def draws_figure(body: list[str]) -> bool:
+    """Whether a fenced body draws a figure instead of showing source.
+
+    The comment tail is dropped first (`excerpt_code`): a code comment may point at a
+    value with an arrow, and the line is still code.
+    """
+    return any(DRAWING_RE.search(excerpt_code(line)) for line in body)
+
+
 def excerpt_line_matches(shown: str, source: str) -> bool:
     """Equal as code; a blank line matches a blank line; an elision matches anything.
 
@@ -106,6 +121,22 @@ def excerpt_span_matches(body: list[str], source: list[str]) -> bool:
 def coord_count(text: str) -> int:
     """Source coordinates in the text, for the suffixes this book declares."""
     return len(source_ref_re(tuple(_config.source_suffixes())).findall(text))
+
+
+# A Markdown table is a header row followed by a separator row. The renderer decides what
+# a table is by exactly this shape, so the audit that counts tables reads the same two
+# lines instead of a looser rule of its own.
+TABLE_ROW_RE = re.compile(r'^\s*\|.*\|\s*$')
+TABLE_SEP_RE = re.compile(r'^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$')
+
+
+def table_start(lines: list[str], index: int) -> bool:
+    """Whether `lines[index]` opens a table: a header row followed by its separator."""
+    return (
+        0 <= index < len(lines) - 1
+        and bool(TABLE_ROW_RE.match(lines[index]))
+        and bool(TABLE_SEP_RE.match(lines[index + 1]))
+    )
 
 
 def table(headers: list[str], rows: list[list[str]], cap: int = 20) -> list[str]:

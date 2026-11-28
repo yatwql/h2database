@@ -197,7 +197,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `traces.py` | 过程/历史痕迹：`--kind docs`（文档）、`--kind code`（代码注释）、`--kind all`（默认） | ● |
 | `claims.py` | 强断言是否带依据（`--json`、`--list`、`--update-baseline`） | ● |
 | `evidence.py` | 每章坐标/符号密度与段落依据率（`--json`） | ● |
-| `editorial.py` | 编辑风格要素（要点/目标/误区/表密度）逐章计数（`--json`、`--update-baseline`） | ● |
+| `editorial.py` | 七个编辑要素（学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度）逐章计数（`--json`、`--update-baseline`、`--accept-shrink`） | ● |
 | `requirement_trace.py` | 每条需求是否有判据载体（`--json`） | ● |
 | `test_health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |
 | `doc_drift.py` | 文档提到的路径/脚本/章节是否仍存在 | ● |

@@ -12,14 +12,17 @@ Seven elements are measurable without judging the prose, so each one is measured
 
 The shapes, and what a shape cannot see:
 
-    code_listings  a fenced block whose info string names one of `[sources].languages`,
-                   or whose body carries a `file:line` coordinate — an excerpt quotes its
-                   source even when it is fenced as `text`, and the coordinate is the only
-                   evidence of that. A diagram fenced as `text` with no coordinate is not
-                   a listing; a snippet in a language the book does not analyse (a SQL
-                   statement shown to explain a query) counts only when it cites one.
-                   Numbering and cross-references are not judged here: a listing is
-                   numbered by the renderer, so a profile can only floor the count.
+    code_listings  a fenced block that shows source: a body fenced in one of
+                   `[sources].languages`, or a body that cites a `file:line` coordinate —
+                   an excerpt quotes its source even when it is fenced as `text`, and the
+                   coordinate is the only evidence of that. A body that draws is a figure
+                   whatever its fence calls it (`_mdutil.draws_figure`), and a figure is
+                   not a listing: a diagram tagged `java` and a coordinate index drawn
+                   with tree connectors are both figures. A snippet in a language the book
+                   does not analyse (a SQL statement shown to explain a query) counts only
+                   when it cites one. Numbering and cross-references are not judged here:
+                   a listing is numbered by the renderer, so a profile can only floor the
+                   count.
     term_pairs     a term is 2-10 Chinese characters followed by a parenthesised Latin
                    name, or a `glossary.toml [aliases]` entry whose Chinese key and English
                    value both appear in the chapter. The count is of distinct English
@@ -48,7 +51,9 @@ element comes from `lib/_editorial.PRESETS`. Two verdicts are possible:
 Because a book that has just adopted a profile is short everywhere, the shortfall is
 recorded once in `data/baselines/editorial.json` and the gate then fails only when a count
 *drops* — the same ratchet the other per-file baselines use. Raising the profile is a
-configuration change, and the baseline is re-recorded deliberately when the content lands.
+configuration change, and the baseline is re-recorded deliberately when the content lands;
+re-recording refuses to lower a count that is on record, unless `--accept-shrink` says the
+drop is intended and `--reason` says why (the same two flags the volume gate uses).
 
 Exit codes:
     0  every enabled element meets its minimum, or nothing fell below the recorded baseline
@@ -56,10 +61,8 @@ Exit codes:
 """
 
 import json
-import os
 import os as _os
 import re
-import sys
 import sys as _sys
 import tomllib
 
@@ -72,9 +75,7 @@ from lib import _baseline, _config, _editorial, _errors, _fsutil, _mdutil
 _fsutil.pin_stdout_utf8()
 
 BASELINE_KEY = 'editorial'
-LIST_ITEM_RE = re.compile(r'(?m)^\s*(?:[-*+]|\d+\.)\s+\S')
-TABLE_ROW_RE = re.compile(r'(?m)^\s*\|.*\|\s*$')
-HEADING_RE = re.compile(r'(?m)^(#{2,4})\s+(.+?)\s*$')
+LIST_ITEM_RE = re.compile(r'^\s*(?:[-*+]|\d+\.)\s+\S')
 # A fence line carries its info string (`java`, `text`), which `_mdutil.fence_mask`
 # cannot report: the mask answers "code or prose", not "code in which language".
 FENCE_RE = re.compile(r'^\s*```(\w*)')
@@ -121,16 +122,19 @@ def section_items(text: str, heading: str) -> int:
 
     The label is searched inside the heading rather than compared to it: a real heading
     carries its number ("## 7.7 本章小结"), and the number is the chapter's business. A
-    file may hold several chapters, so every matching section adds up.
+    file may hold several chapters, so every matching section adds up, and a section ends
+    at the next heading of any level — a subsection's items belong to the subsection. The
+    heading positions come from `_mdutil.heading_lines`, so a heading inside a fenced
+    block is not a heading and a `#`-led line of shell in a listing is not a section.
     """
+    lines = text.splitlines()
+    headings = _mdutil.heading_lines(lines)
     total = 0
-    for match in HEADING_RE.finditer(text):
-        if heading not in match.group(2):
+    for order, (line, _level, title) in enumerate(headings):
+        if heading not in title:
             continue
-        rest = text[match.end() :]
-        following = HEADING_RE.search(rest)
-        # a following heading opens its own section, not this one
-        total += len(LIST_ITEM_RE.findall(rest[: following.start()] if following else rest))
+        end = headings[order + 1][0] if order + 1 < len(headings) else len(lines)
+        total += sum(1 for row in lines[line + 1 : end] if LIST_ITEM_RE.match(row))
     return total
 
 
@@ -158,13 +162,9 @@ def blockquote_items(text: str, marker: str) -> int:
 
 
 def table_count(text: str) -> int:
-    """Markdown tables: a header row followed by a separator row."""
+    """Markdown tables, counted by the shape the renderer reads (`_mdutil.table_start`)."""
     lines = text.splitlines()
-    tables = 0
-    for index, line in enumerate(lines[:-1]):
-        if '|' in line and re.match(r'^\s*\|?[\s:|-]+\|[\s:|-]*$', lines[index + 1]):
-            tables += 1
-    return tables
+    return sum(1 for index in range(len(lines)) if _mdutil.table_start(lines, index))
 
 
 def table_density(text: str) -> float:
@@ -179,38 +179,44 @@ def table_density(text: str) -> float:
 def fenced_blocks(text: str) -> list[tuple[str, list[str]]]:
     """(info string, body lines) for every fenced block, in document order.
 
-    The fence rule is the shared one (`_mdutil.fence_mask`): a line starting with three
-    backticks opens and closes. The info string is read here because the mask answers
-    only "code or prose".
+    The fence rule is the shared one (`_mdutil.fence_mask`); the info string is read here
+    because the mask answers only "code or prose", not "code in which language".
     """
+    lines = text.splitlines()
     blocks: list[tuple[str, list[str]]] = []
-    language, body, inside = '', [], False
-    for line in text.splitlines():
+    language: str | None = None
+    body: list[str] = []
+    for line, fenced in zip(lines, _mdutil.fence_mask(lines), strict=True):
         match = FENCE_RE.match(line)
-        if match:
-            if inside:
+        if fenced and match:
+            if language is None:  # an opening fence
+                language, body = match.group(1).lower(), []
+            else:  # the closing one
                 blocks.append((language, body))
-                language, body, inside = '', [], False
-            else:
-                language, body, inside = match.group(1).lower(), [], True
+                language = None
             continue
-        if inside:
+        if language is not None:
             body.append(line)
     return blocks
 
 
 def listing_blocks(text: str, languages: tuple[str, ...], suffixes: tuple[str, ...]) -> int:
-    """Fenced blocks that show source: a source-language tag, or a cited coordinate.
+    """Fenced blocks that show source: a source language, or a cited coordinate.
 
     `languages` is `[sources].languages`; `suffixes` builds the coordinate shape, so an
-    excerpt fenced as plain text still counts — it names its file and line.
+    excerpt fenced as plain text still counts — it names its file and line. A body that
+    draws is a figure (`_mdutil.draws_figure`) and a figure is not source, whatever its
+    fence calls it: the diagram a chapter tagged `java` and the coordinate index it drew
+    with tree connectors are both figures.
     """
     reference = _mdutil.source_ref_re(suffixes)
-    return sum(
-        1
-        for language, body in fenced_blocks(text)
-        if language in languages or any(reference.search(line) for line in body)
-    )
+    total = 0
+    for language, body in fenced_blocks(text):
+        if _mdutil.draws_figure(body):
+            continue
+        if language in languages or any(reference.search(line) for line in body):
+            total += 1
+    return total
 
 
 def prose_lines(text: str) -> list[str]:
@@ -226,14 +232,18 @@ def term_pairs(text: str, aliases: dict[str, str]) -> int:
     Keyed on the English side, because that is the side with a definition: the Chinese
     run before a parenthesis may carry a conjunction (`与写放大（Write Amplification）`),
     and two terms a book files under one original then count once — the element counts
-    originals, not translations.
+    originals, not translations. The key is case-folded on both sides, because the
+    glossary states the original the manuscript may spell differently (`Copy-on-Write`
+    there, `Copy-On-Write` in the prose is one original, not two), and the alias is only
+    looked for in prose, never in a code block.
     """
     prose = '\n'.join(prose_lines(text))
-    terms = {match.group(2) for match in TERM_PAIR_RE.finditer(prose)}
+    folded = prose.casefold()
+    terms = {match.group(2).casefold() for match in TERM_PAIR_RE.finditer(prose)}
     terms |= {
-        english
+        english.casefold()
         for chinese, english in aliases.items()
-        if chinese in prose and english in prose
+        if chinese in prose and english.casefold() in folded
     }
     return len(terms)
 
@@ -316,7 +326,7 @@ def measure_files(
         text = _fsutil.read_text(path)
         rows.append(
             {
-                'file': os.path.basename(path),
+                'file': _os.path.basename(path),
                 'lines': len(text.splitlines()),
                 'learning_goals': blockquote_items(
                     text, _editorial.label(rules['learning_goals'])
@@ -343,25 +353,32 @@ def measure() -> dict:
     rules = cast(dict[str, dict[str, Any]], profile['rules'])
     coverage = _config.chapter_coverage()
     paths = [path for path in _config.chapter_files(include_cover=False)
-             if coverage.get(os.path.basename(path))]
+             if coverage.get(_os.path.basename(path))]
     return {'profile': profile['profile'], 'rules': rules,
             'files': measure_files(paths, rules),
             'problems': list(cast(list[str], profile['problems']))}
 
 
-def shortfalls(metrics: dict) -> list[str]:
+def shortfalls(metrics: dict, baseline: dict | None = None) -> list[str]:
     """Enabled elements whose counts are below the configured minimum.
 
     A rule the profile does not carry is not judged: every preset carries all of
-    `ELEMENTS` (a case asserts it), so only a hand-built rule table can be partial.
+    `ELEMENTS` (a case asserts it), so only a hand-built rule table can be partial. An
+    element a recorded row has no count for is not judged either: the baseline predates
+    it, so there is no ratchet yet, and the floor would be the only thing judging a count
+    the book never agreed to (`unratcheted` says so in the report).
     """
+    recorded = {row['file']: row for row in (baseline or {}).get('files', [])}
     rules = metrics['rules']
     problems: list[str] = []
     for row in metrics['files']:
+        before = recorded.get(row['file'])
         for spec in ELEMENTS:
             rule = cast(dict[str, Any], rules.get(spec['name']) or {})
             if not rule.get('enabled'):
                 continue
+            if before is not None and before.get(spec['field']) is None:
+                continue  # recorded before the element was measured: no floor yet
             measured = row.get(element_field(spec), 0)
             floor = rule.get(spec['floor'], 0)
             if measured < floor:
@@ -374,6 +391,30 @@ def shortfalls(metrics: dict) -> list[str]:
                         f"{row['file']}: {spec['name']} has {int(measured)} of {int(floor)}"
                     )
     return problems
+
+
+def unratcheted(metrics: dict, baseline: dict) -> list[str]:
+    """Enabled elements that some recorded row has no count for: no floor, no ratchet yet.
+
+    The other half of the partial-baseline guard: `shortfalls` and `regressions` both skip
+    what the baseline never recorded, so the report is the only place that says why an
+    enabled element is not being judged.
+    """
+    recorded = {row['file']: row for row in baseline.get('files', [])}
+    rules = metrics.get('rules') or {}
+    out: list[str] = []
+    for spec in ELEMENTS:
+        rule = cast(dict[str, Any], rules.get(spec['name']) or {})
+        if not rule.get('enabled'):
+            continue
+        missing = any(
+            before.get(spec['field']) is None
+            for before in (recorded.get(row['file']) for row in metrics['files'])
+            if before is not None
+        )
+        if missing:
+            out.append(spec['name'])
+    return out
 
 
 def regressions(metrics: dict, baseline: dict) -> list[str]:
@@ -399,7 +440,18 @@ def regressions(metrics: dict, baseline: dict) -> list[str]:
     return problems
 
 
-def render(metrics: dict) -> str:
+def shrink(metrics: dict, baseline: dict) -> list[str]:
+    """Counts that would fall if the current state replaced the recorded baseline.
+
+    Re-recording is how a deliberate content change becomes the new floor, so it has to
+    refuse to ratchet down on its own: `--accept-shrink` says the drop is intended and
+    `--reason` says why, the same two flags the volume gate takes. What counts as a fall
+    is `regressions`' rule, so a recording and a failing run cannot disagree about it.
+    """
+    return regressions(metrics, baseline)
+
+
+def render(metrics: dict, baseline: dict | None = None) -> str:
     rules = metrics['rules']
     lines = [f"# 编辑要素度量（风格档：{metrics['profile']}）", '']
     lines.append('| 元素 | 状态 | 下限 |')
@@ -413,15 +465,18 @@ def render(metrics: dict) -> str:
             floor = f"{rule.get(spec['floor'], 1)} 条"
         lines.append(f"| {spec['label']} | {state} | {floor} |")
     lines.append('')
-    columns = (('learning_goals', '学习目标'), ('key_points', '要点回顾'),
-               ('pitfalls', '常见误区'), ('code_listings', '代码清单'),
-               ('term_pairs', '术语对照'), ('callouts', '提示区块'),
-               ('table_density', '表格密度'))
+    columns = [(element_field(spec), spec['label']) for spec in ELEMENTS]
     lines.append('| 文件 | 行数 | ' + ' | '.join(label for _field, label in columns) + ' |')
-    lines.append('| --- | --- | ' + ' | '.join('---' for _field in columns) + ' |')
+    lines.append('| --- | --- | ' + ' | '.join('---' for _field, _label in columns) + ' |')
     for row in metrics['files']:
         cells = ' | '.join(str(row.get(field, 0)) for field, _label in columns)
         lines.append(f"| `{row['file']}` | {row['lines']} | {cells} |")
+    labels = {spec['name']: spec['label'] for spec in ELEMENTS}
+    pending = unratcheted(metrics, baseline or {})
+    if pending:
+        lines.append('')
+        lines.append('> 基线还没有读数的必选元素：' + '、'.join(labels[name] for name in pending)
+                     + '——重记基线之前不判下限，也不判回落。')
     return '\n'.join(lines) + '\n'
 
 
@@ -435,9 +490,10 @@ def recorded_fields() -> tuple[str, ...]:
     return tuple(fields)
 
 
-def save_baseline(metrics: dict) -> None:
+def save_baseline(metrics: dict, drops: list[str] | None = None, reason: str = '') -> None:
+    """Write the baseline, keeping a record of any drop a reviewer accepted."""
     fields = recorded_fields()
-    payload = {
+    payload: dict[str, Any] = {
         'note': (
             'Recorded editorial element counts. A required element may rise, never fall; '
             'an element the profile does not require is reported only.'
@@ -445,6 +501,10 @@ def save_baseline(metrics: dict) -> None:
         'profile': metrics['profile'],
         'files': [{key: row[key] for key in fields} for row in metrics['files']],
     }
+    if drops:
+        payload['accepted_shrinks'] = [
+            {'reason': reason or '(no reason given)', 'drops': list(drops)}
+        ]
     _fsutil.ensure_dir(baseline_path())
     try:
         with open(baseline_path(), 'w', encoding='utf-8') as fh:
@@ -462,29 +522,45 @@ def load_baseline() -> dict:
         return {}
 
 
+def option(args: list[str], name: str) -> str:
+    """The value written after `name` on the command line, or '' when it is absent."""
+    if name not in args:
+        return ''
+    at = args.index(name)
+    return args[at + 1] if at + 1 < len(args) else ''
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
+    args = list(_sys.argv[1:] if argv is None else argv)
     metrics = measure()
+    baseline = load_baseline()
+    short = shortfalls(metrics, baseline)
+    regress = regressions(metrics, baseline)
     if '--json' in args:
         # the machine-readable view mirrors the human one: same verdict, same exit code
-        baseline = load_baseline()
-        short = shortfalls(metrics)
-        regress = regressions(metrics, baseline)
         print(json.dumps({'profile': metrics['profile'], 'files': metrics['files'],
                           'problems': metrics['problems'], 'shortfalls': short,
-                          'regressions': regress, 'has_baseline': bool(baseline)},
+                          'unratcheted': unratcheted(metrics, baseline),
+                          'regressions': regress,
+                          'has_baseline': bool(baseline)},
                          ensure_ascii=False, indent=2))
         return 1 if regress or (not baseline and short) else 0
-    print(render(metrics))
+    print(render(metrics, baseline))
     for problem in metrics['problems']:
         print(f'  configuration: {problem}')
     if '--update-baseline' in args:
-        save_baseline(metrics)
-        print(f'baseline written: {baseline_path()}')
+        drops = shrink(metrics, baseline)
+        if drops and '--accept-shrink' not in args:
+            print(f'  REFUSE {len(drops)} 处低于已记录的计数，基线未改写：')
+            for item in drops:
+                print(f'    - {item}')
+            print('    确认是有意收缩后加 --accept-shrink --reason "<理由>"；'
+                  '要保留下限，就修回内容再重记。')
+            return 1
+        save_baseline(metrics, drops, option(args, '--reason'))
+        print(f'baseline written: {baseline_path()}'
+              + (f'（接受 {len(drops)} 项收缩）' if drops else ''))
         return 0
-    baseline = load_baseline()
-    regress = regressions(metrics, baseline)
-    short = shortfalls(metrics)
     if not baseline:
         for problem in short:
             print(f'  FAIL {problem}')
@@ -501,4 +577,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(_errors.run(main, sys.argv[1:]))
+    _sys.exit(_errors.run(main, _sys.argv[1:]))

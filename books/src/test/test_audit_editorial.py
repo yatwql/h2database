@@ -51,6 +51,16 @@ class EditorialProfileTest(FixtureCase):
         self.assertEqual(editorial.label({"section": "goals"}), "goals")
         self.assertEqual(editorial.label({}), "")
 
+    def test_a_preset_names_a_section_key_instead_of_the_wording(self):
+        """A preset that spelled the heading would be a second copy of the language pack."""
+        presets = self.module("_editorial").PRESETS
+        for name, rules in presets.items():
+            for element, rule in rules.items():
+                self.assertNotIn("heading", rule, f"{name}.{element}")
+            self.assertEqual(rules["learning_goals"]["section"], "goals", name)
+            self.assertEqual(rules["key_points"]["section"], "summary", name)
+            self.assertEqual(rules["pitfalls"]["section"], "pitfalls", name)
+
     def test_an_invalid_book_is_reported_when_the_table_is_read(self):
         """A broken `[editing]` table is a broken book: the config layer names the file."""
         self.append_book_toml("[editing.profile\nbroken\n")
@@ -276,6 +286,27 @@ class EditorialElementShapesTest(FixtureCase):
         # untagged SQL snippet are not listings
         self.assertEqual(editorial.listing_blocks(text, ("java",), (".java",)), 2)
 
+    def test_a_figure_is_not_a_listing_however_its_fence_is_named(self):
+        """The body decides, not the info string: a diagram tagged `java` is a figure."""
+        editorial = self.module("editorial")
+        text = (
+            "```java\n"
+            "          [Root: 10]\n"
+            "         /          \\\n"
+            "      [N1: 5]   ← N1 提升为根\n"
+            "```\n\n"
+            "```text\n"
+            "  如图 6-5 所示，Page.copy() 的实现 (Page.java:380-385):\n"
+            "  置 │ 树\n"
+            "```\n"
+        )
+        # the tree is a diagram and the cited block is a figure with a coordinate:
+        # neither shows source, so the chapter has no listing at all here
+        self.assertEqual(editorial.listing_blocks(text, ("java",), (".java",)), 0)
+        # a comment may point at a value with an arrow, and the line is still code
+        code = "```java\nfoo();  // 结果 → 值\n```\n"
+        self.assertEqual(editorial.listing_blocks(code, ("java",), (".java",)), 1)
+
     def test_a_term_pair_is_a_parenthesised_name_or_a_glossary_alias(self):
         editorial = self.module("editorial")
         text = (
@@ -299,6 +330,19 @@ class EditorialElementShapesTest(FixtureCase):
         self.assertEqual(editorial.callout_blocks(text, ("注意", "提示", "警告")), 2)
         # the markers come from the profile: with 警告 left out, the bold block is prose
         self.assertEqual(editorial.callout_blocks(text, ("注意", "提示")), 1)
+
+    def test_a_glossary_alias_is_read_whatever_the_prose_spelling(self):
+        """The glossary states the original; the prose may spell it differently."""
+        editorial = self.module("editorial")
+        aliases = {"写时复制": "Copy-on-Write"}
+        # the parenthesised name differs from the glossary's only in case: one original
+        self.assertEqual(editorial.term_pairs("写时复制（Copy-On-Write）是本节的主角。\n", aliases), 1)
+        # the prose names the English side only in the glossary's spelling: still one
+        self.assertEqual(
+            editorial.term_pairs("写时复制的做法在这里出现，后文只说 copy-on-write。\n", aliases), 1
+        )
+        # the Chinese alone is not a pair
+        self.assertEqual(editorial.term_pairs("写时复制很常见。\n", aliases), 0)
 
     def test_the_fixture_glossary_supplies_the_aliases(self):
         editorial = self.module("editorial")
@@ -411,9 +455,53 @@ class EditorialFloorTest(FixtureCase):
         editorial = self.module("editorial")
         text = editorial.render({"profile": "tutorial", "rules": self.rules(),
                                  "files": [dict(self.ROW, lines=10)]})
-        for label in ("代码清单", "术语对照", "提示区块", "表格密度"):
-            self.assertIn(label, text)
+        for spec in editorial.ELEMENTS:
+            self.assertIn(spec["label"], text)
         self.assertIn("| `a.md` | 10 |", text)
+
+    def test_an_element_the_baseline_never_recorded_has_no_floor_yet(self):
+        """A new element must not be judged by a floor and a record of zero at once."""
+        editorial = self.module("editorial")
+        rules = self.rules()
+        row = dict(self.ROW, code_listings=1, lines=10)
+        old = {key: value for key, value in row.items() if key != "code_listings"}
+        metrics = {"profile": "tutorial", "rules": rules, "files": [row]}
+        self.assertEqual(editorial.shortfalls(metrics), ["a.md: code_listings has 1 of 3"])
+        self.assertEqual(editorial.shortfalls(metrics, {"files": [old]}), [])
+        self.assertEqual(editorial.regressions(metrics, {"files": [old]}), [])
+        self.assertEqual(editorial.unratcheted(metrics, {"files": [old]}), ["code_listings"])
+        text = editorial.render(metrics, {"files": [old]})
+        self.assertIn("基线还没有读数", text)
+        self.assertIn("代码清单", text)
+
+    def test_a_re_recording_that_lowers_a_count_is_refused(self):
+        """Re-recording is how a change becomes the floor; it may not ratchet down."""
+        editorial = self.module("editorial")
+        path = os.path.join(self.tmp.name, "ed.json")
+        recorded = {"profile": "tutorial", "rules": self.rules(), "problems": [],
+                    "files": [dict(self.ROW, lines=10)]}
+        dropped = dict(recorded, files=[dict(recorded["files"][0], code_listings=1)])
+        with mock.patch.object(editorial, "baseline_path", return_value=path):
+            with mock.patch.object(editorial, "measure", return_value=recorded):
+                self.assertEqual(editorial.main(["--update-baseline"]), 0)
+            with mock.patch.object(editorial, "measure", return_value=dropped):
+                self.assertEqual(
+                    editorial.shrink(dropped, editorial.load_baseline()),
+                    ["a.md: code_listings fell from 2 to 1"],
+                )
+                self.assertEqual(editorial.main(["--update-baseline"]), 1)
+                with open(path, encoding="utf-8") as fh:
+                    self.assertEqual(json.load(fh)["files"][0]["code_listings"], 2)
+                self.assertEqual(
+                    editorial.main(
+                        ["--update-baseline", "--accept-shrink", "--reason", "围栏定义收紧"]
+                    ),
+                    0,
+                )
+                with open(path, encoding="utf-8") as fh:
+                    payload = json.load(fh)
+        self.assertEqual(payload["files"][0]["code_listings"], 1)
+        self.assertEqual(payload["accepted_shrinks"][0]["reason"], "围栏定义收紧")
 
     def test_every_preset_carries_every_element(self):
         """A preset that forgot an element would silently drop it from the profile."""

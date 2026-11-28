@@ -180,7 +180,8 @@ enabled = true
 enabled = false
 
 [editing.elements.code_listings]
-# 代码清单：围栏语言就是本书分析的语言，或围栏里带源码坐标（摘录）。
+# 代码清单：围栏语言就是本书分析的语言且正文是源码，或围栏里带源码坐标的摘录；
+# 画出来的图（框线、箭头、树线）不算清单，标签写什么都不算。
 enabled = false
 
 [editing.elements.term_pairs]

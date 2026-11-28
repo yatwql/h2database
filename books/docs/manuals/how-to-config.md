@@ -155,8 +155,8 @@ display = "删节版"
 | `learning_goals` | 每章开头「章节要点」块的条目数 | `enabled`、`heading`（本书用 `章节要点`）、`min_items` |
 | `key_points` | 每处「本章小结」小节的条目数 | `enabled`、`heading`、`min_items` |
 | `pitfalls` | 每个手稿文件的「常见误区」条目合计（多章文件累加） | `enabled`、`heading`、`min_items` |
-| `code_listings` | 代码清单数：围栏语言是 `[sources].languages` 之一，或围栏里带 `文件:行号` 坐标（摘录按坐标算） | `enabled`、`min_items` |
-| `term_pairs` | 术语英文原名数：`中文（English）` 的形态，以及术语表 `[aliases]` 里中英两侧都出现过的条目（按英文原名去重） | `enabled`、`min_items` |
+| `code_listings` | 代码清单数：围栏语言是 `[sources].languages` 之一且正文是源码，或围栏里带 `文件:行号` 坐标的摘录；画出来的图（框线、箭头、树线）不算 | `enabled`、`min_items` |
+| `term_pairs` | 术语英文原名数：`中文（English）` 的形态，以及术语表 `[aliases]` 里中英两侧都出现过的条目（按英文原名去重，两侧大小写归一） | `enabled`、`min_items` |
 | `callouts` | 提示区块数：引用块、或以粗体标签起行，且标签以某个标记词开头 | `enabled`、`min_items`、`markers`（默认 `注意` / `提示` / `警告`） |
 | `table_density` | 每千行表格张数 | `enabled`、`min_per_1000_lines` |
 
@@ -168,6 +168,11 @@ python books/src/python/audit/editorial.py --update-baseline   # 审过之后记
 ```
 
 判据是双向的：必选元素低于下限、或**必选元素**的计数低于 `data/baselines/editorial.json` 记的数，都会失败；未启用的元素只报数，不判红。
+
+`--update-baseline` 不许把**已记录的必选元素**计数记低：降了就退 1 并列出哪几项往低走。
+确认是有意的（例如判据的定义收紧了）之后，再加 `--accept-shrink --reason "<理由>"` 重记，
+理由会写进基线文件的 `accepted_shrinks`。新增元素在没有读数时同样不判：基线里没有它的计数，
+报告会写一行「基线还没有读数」，重记之后才开始判下限与回落。
 
 每个元素都是同一个形态：`enabled` 决定判不判，下限是**每章**的数（`min_items` 条，或 `table_density` 的每千行张数）；缺省的那张表表示「本档不要求」，现有手稿不用改就能过。计数取的是形态，不是好坏：清单数不判编号与引用，术语数不判译名对不对，提示块数不判内容有没有用——那三件事仍需人看。
 
