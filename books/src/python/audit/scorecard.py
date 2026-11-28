@@ -165,6 +165,32 @@ def content_score() -> tuple[int, list[str]]:
     return _pct(score), problems[:3]
 
 
+def semantic_review() -> dict:
+    """What the merge reports say the gates and the review each named, chapter by chapter.
+
+    Advisory, and not a dimension: a section both sides flagged is a must-fix, and a
+    section only one side flagged is a judgement about how to read a paragraph. Folding
+    that into the total would let a report about one chapter move a release score, so the
+    counts are summed here and printed beside the scorecard instead.
+
+    A merge report is scratch output and may not exist yet, so no file is normal: absence
+    reads as zero chapters rather than as a failing dimension.
+    """
+    keys = ('intersection', 'model_only', 'script_only')
+    chapters: list[dict] = []
+    for path in sorted(glob.glob(os.path.join(_config.tmp_dir(), 'llm', 'review',
+                                              '*.merged.json'))):
+        try:
+            payload = json.loads(_fsutil.read_text(path))
+        except (OSError, json.JSONDecodeError):
+            continue
+        counts = payload.get('counts') or {}
+        chapters.append({'chapter': str(payload.get('file') or os.path.basename(path)),
+                         **{key: int(counts.get(key) or 0) for key in keys}})
+    return {'chapters': chapters,
+            'counts': {key: sum(row[key] for row in chapters) for key in keys}}
+
+
 DIMENSIONS = (
     ('功能', feature_score),
     ('稳定', stability_score),
@@ -189,8 +215,10 @@ def main(argv: list[str] | None = None) -> int:
         total += score
 
     total = _pct(total / len(rows))
+    advisory = semantic_review()
     if args.json:
-        print(json.dumps({'total': total, 'dimensions': rows},
+        print(json.dumps({'total': total, 'dimensions': rows,
+                          'advisory': {'semantic_review': advisory}},
                          ensure_ascii=False, indent=2))
         return 0
 
@@ -202,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {row['dimension']:<8} {row['score']:>3}  {bar}")
         for note in row['notes']:
             print(f'           - {note}')
+    counts = advisory['counts']
+    print(f"  语义评审（非门禁）{len(advisory['chapters'])} 章已合并："
+          f"交集 {counts['intersection']} · 仅评审 {counts['model_only']} · "
+          f"仅脚本 {counts['script_only']}（不计分，不改变退出码）")
     return 0
 
 

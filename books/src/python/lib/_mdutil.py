@@ -139,6 +139,16 @@ def plain_text(fragment: str) -> str:
     return _TAG_RE.sub("", fragment).replace("\u200b", "").strip()
 
 
+def flat_quote(text: object) -> str:
+    """Text with every whitespace character dropped, for quote matching.
+
+    A quoted sentence that re-wraps a line is the same sentence, so whitespace is the
+    whole of the forgiveness: nothing else is normalized, because a paraphrase is a claim
+    about a sentence the book does not contain.
+    """
+    return "".join(str(text).split())
+
+
 def html_headings(html: str) -> list[dict]:
     """Every ``<hN id="...">`` in document order as {index, level, id, text}.
 

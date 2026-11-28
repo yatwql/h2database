@@ -28,6 +28,7 @@ STANDALONE = frozenset(
         "core/apply_proposal.py",  # the valve for a drafted paragraph
         "core/draft_paragraph.py",  # asks the model for one paragraph, as a proposal
         "core/review_paragraph.py",  # asks the model what a reader cannot follow
+        "core/review_merge.py",  # puts that review beside the gates' findings
         # generating manuscript blocks
         "ingest/figureblocks.py",  # draws a dependency figure into a chapter
         # measurement and diagnosis

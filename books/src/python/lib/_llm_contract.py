@@ -13,6 +13,9 @@ mechanisms keep that honest:
 
 Both are configuration-driven: a book with no `[llm_tasks]` table gets the defaults below,
 which are the toolchain's idea of a safe draft, not any particular book's style.
+
+A review is the other half of the same contract: its findings are kept or dropped by where
+`verify_quotes` finds their quote, never by how convincing their reason reads.
 """
 
 import hashlib
@@ -32,6 +35,9 @@ DEFAULT_TASK = {
 
 DIGITS_RE = re.compile(r"\d+")
 LEDGER_NAME = "llm-ledger.jsonl"
+# What a review finding must carry to be usable: the section it names, the quoted sentence
+# that proves it, and the two free-text fields a reader reads.
+REVIEW_FIELDS = ('section', 'quote', 'reason', 'evidence')
 
 
 def task_table() -> dict:
@@ -112,6 +118,27 @@ def enforce(task: str, prompt: str, cleaned: str, facts: dict) -> str:
 def digest(value: str) -> str:
     """Stable short digest, used for both sides of a call."""
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def verify_quotes(findings: list[dict], text: str) -> tuple[list[dict], int]:
+    """Keep the findings whose quote is in `text` verbatim, and count the rest.
+
+    This is the whole of the review's contract, and the only hard rule in it: a finding
+    about a sentence nobody wrote cannot be checked, so a quote that does not appear is
+    dropped rather than reported. Whitespace is ignored on both sides so a re-wrapped
+    quote still matches; a paraphrase does not, because that is a claim about different
+    words. The returned count is what the caller reports as dropped.
+    """
+    body = _mdutil.flat_quote(text)
+    kept: list[dict] = []
+    dropped = 0
+    for item in findings:
+        quote = _mdutil.flat_quote(item.get('quote') or '')
+        if not quote or quote not in body:
+            dropped += 1
+            continue
+        kept.append({key: str(item.get(key) or '') for key in REVIEW_FIELDS})
+    return kept, dropped
 
 
 def record(task: str, prompt: str, response: str, model: str, problems: list[str]) -> None:

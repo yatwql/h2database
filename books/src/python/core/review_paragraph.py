@@ -37,7 +37,7 @@ from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _m
 TASK = 'review'
 # One review is one prompt: a chapter is cut here rather than sent whole.
 TEXT_LIMIT = 6000
-FIELDS = ('section', 'quote', 'reason', 'evidence')
+FIELDS = _llm_contract.REVIEW_FIELDS
 
 _fsutil.pin_stdout_utf8()
 
@@ -152,28 +152,13 @@ def _finding_objects(payload: object) -> list[dict] | None:
     return found
 
 
-def _flat(text: object) -> str:
-    """Text with every whitespace character dropped, for quote matching."""
-    return ''.join(str(text).split())
-
-
 def verify(findings: list[dict], text: str) -> tuple[list[dict], int]:
     """Keep the findings whose quote is in the text verbatim; count the rest.
 
-    Whitespace is dropped on both sides, so a quote that re-wraps a line still matches;
-    nothing else is forgiven, because a paraphrase is a claim about a sentence the
-    manuscript does not contain.
+    The rule itself lives in `_llm_contract`, beside the rest of what a model's output
+    must satisfy; the merge step applies the same one to a review read back from disk.
     """
-    body = _flat(text)
-    kept: list[dict] = []
-    dropped = 0
-    for item in findings:
-        quote = _flat(item.get('quote') or '')
-        if not quote or quote not in body:
-            dropped += 1
-            continue
-        kept.append({key: str(item.get(key) or '') for key in FIELDS})
-    return kept, dropped
+    return _llm_contract.verify_quotes(findings, text)
 
 
 def output_path(path: str) -> str:

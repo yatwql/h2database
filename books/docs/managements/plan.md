@@ -82,16 +82,15 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 #### `plan-25` LLM 交叉评审（与门禁取交集）
 
-**现状**：阶段 1、2 已落地：`core/review_paragraph.py` 按 `--chapter`/`--weakest`/`--section` 选章与节，findings 必须以逐字引文为硬规则、引文按章校验，结果写 `data/tmp/llm/review/` 并进账本；两轮交叉评审修掉 22 处问题（rf-93、rf-94）。**未做**：与脚本判红项取交集、把差集汇入 `scorecard` 整改视图。
+**现状**：阶段 1、2 已落地：`core/review_paragraph.py` 按 `--chapter`/`--weakest`/`--section` 选章与节，findings 必须以逐字引文为硬规则、引文按章校验，结果写 `data/tmp/llm/review/` 并进账本；两轮交叉评审修掉 22 处问题（rf-93、rf-94）。阶段 3 已落地：`core/review_merge.py` 以子进程读 `claims.py` 与 `content_depth.py` 的 `--json`，把判红项的行号映射到小节，与评审 findings 按小节分成交集与差集，写 `<文件>.merged.json`；`audit/scorecard.py` 增「语义评审」一项（已合并章数与交集/差集计数，只印不计分）。**未做**：交集项汇入 `review_packet.py` 的整改清单；同一章重复评审的幂等复核与不稳定降权。
 **quote 逐字校验**是这一层唯一的硬规则：引用在章正文里找不到即丢弃（只归一空白，改写一律不认），因为打卡在原文上的 finding 才可核查；每条 finding 的 `evidence` 字段仅作待读文本，不当判据。
 手稿只读，不碰任何门禁阈值、基线与退出码。
-尚未做：与脚本判红项取交集、把差集汇入 `scorecard` 整改视图（阶段 3）。
 **动作**：新增只读评审场景：LLM 对已完成段落产出 findings（断言无据、跳跃、术语裸奔、例子不达意），与脚本门禁
 取交集（两边都判 → 必修）与差集（只有 LLM 判 → 进 `scorecard` 整改视图，不阻断）。
 **验收**：交集为空或每条有解释；评审不改变任何门禁结果。
 
 **事实位**：设计与计划在 `docs/plan/llm-review/design.md` 与 `docs/plan/llm-review/plan.md`；
-场景 `routing.scenario.review` 已存在，视图在 `audit/scorecard.py`。
+场景 `routing.scenario.review` 已存在，合并视图在 `core/review_merge.py`，视图在 `audit/scorecard.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
