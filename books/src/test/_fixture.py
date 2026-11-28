@@ -98,19 +98,6 @@ back_glob = "back/*.md"
 "ch1-test.md" = ["org.example"]
 "ch2-test.md" = ["org.example.core"]
 
-[thresholds]
-caption_min_chars = 6
-caption_max_chars = 40
-caption_fail_at = 0
-index_main_min = 2
-index_sub_min = 1
-index_see_also_min = 1
-exercises_min = 2
-max_style_warnings = 99
-ascii_max_cols = 100
-pdf_max_mb = 12
-epub_max_mb = 10
-
 [sections]
 per_chapter = ["本章小结", "延伸思考"]
 
@@ -257,7 +244,7 @@ STYLE_JSON = {
     },
     "diagrams": {"markers": ["┌", "└", "├", "│", "▼", "▲", "→"]},
     "thresholds": {
-        "exercises_min_per_chapter": 1,
+        "exercises_min_per_chapter": 0,
         "exercises_min_total": 2,
         "index_main_min": 2,
         "index_sub_min": 1,
@@ -274,7 +261,6 @@ STYLE_JSON = {
         "max_chapter_lines": 5000,
         "max_table_rows": 200,
         "min_terms_per_chapter": 0,
-        "min_exercises_per_chapter": 0,
     },
     "generation": {
         "max_packages_per_table": 12,

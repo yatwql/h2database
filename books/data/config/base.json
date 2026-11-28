@@ -4,9 +4,7 @@
     "snapshots": "data/snapshots"
   },
   "sources": {
-    "file_suffix": ".java",
     "package_prefix": "org.h2",
-    "language": "java",
     "languages": [
       "java"
     ],

@@ -167,10 +167,13 @@ def failures(report: dict) -> list[str]:
             min(v["terms"] for v in per_file.values()) >= q.get("min_terms_per_chapter", 5),
             f"min {min(v['terms'] for v in per_file.values())}",
         )
+        # the floor lives in `[thresholds]` and `exercises.py` judges the same number;
+        # a second copy under [quality] let a chapter pass one gate and fail the other
+        floor = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
         check(
             "exercises",
-            min(v["exercises"] for v in per_file.values()) >= q.get("min_exercises_per_chapter", 4),
-            f"min {min(v['exercises'] for v in per_file.values())}",
+            min(v["exercises"] for v in per_file.values()) >= floor,
+            f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
         )
     return problems
 

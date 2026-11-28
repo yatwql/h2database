@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stdout
 
 import _fixture
+from _cases import FixtureCase
 
 TAGS = ("layer:audit", "tier:fast")
 
@@ -99,6 +100,20 @@ class BookQualityTest(unittest.TestCase):
         code, output = _fixture.run_inproc(self.root, "book_quality.py")
         self.assertEqual(code, 1, output[-300:])
         self.assertIn("未达标", output)
+
+
+class ExerciseFloorTest(FixtureCase):
+    """One floor: the exercise count is judged by [thresholds], not a second copy."""
+
+    def test_the_floor_comes_from_the_thresholds_table(self):
+        module = self.module("book_quality")
+        floor = int(module._config.THRESHOLDS.get("exercises_min_per_chapter", 3))
+        # the fixture declares 0, and its chapters carry no exercises
+        self.assertEqual(floor, 0)
+
+    def test_a_second_floor_under_quality_is_not_consulted(self):
+        module = self.module("book_quality")
+        self.assertNotIn("min_exercises_per_chapter", module._config.POLICY.get("quality") or {})
 
 
 if __name__ == "__main__":

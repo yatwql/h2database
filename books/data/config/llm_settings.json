@@ -5,7 +5,6 @@
     "temperature": 0.3,
     "max_tokens": 2048,
     "timeout_s": 60,
-    "retries": 1,
     "thinking": "low"
   },
   "scenarios": {
@@ -35,18 +34,6 @@
       "chapter-polish",
       "summary",
       "review"
-    ],
-    "deterministic": [
-      "structure",
-      "coordinates",
-      "crossrefs",
-      "links",
-      "duplicates",
-      "prose-metrics",
-      "captions",
-      "index",
-      "glossary",
-      "tables"
     ]
   }
 }

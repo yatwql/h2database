@@ -235,7 +235,11 @@ class Config(BookVersions):
         self.policy = _merge_policy(self.base_policy, self.style_policy, self.policy_path)
         self._change_stamps: dict[str, str] = {}
         # book.toml values (fixtures) are only a fallback when no policy exists.
-        self.thresholds = dict(self.policy.get("thresholds") or self.cfg.get("thresholds", {}))
+        # One home: `base.json [toolchain]` merged with `style.json [thresholds]`
+        # (see `_merge_policy`). `book.toml` is the book's identity, not its policy,
+        # so a `[thresholds]` table there is never read — the gate rejects it instead
+        # of letting it look like a switch.
+        self.thresholds = dict(self.policy.get("thresholds") or {})
         self.sections = dict(self.cfg.get("sections", {}))
         # shared analysis defaults from base.json, with this book's own trees on top:
         # which source a book digests is part of the book, not of the toolchain

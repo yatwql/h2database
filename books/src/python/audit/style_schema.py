@@ -131,6 +131,15 @@ def _check_quality(style: dict) -> list[str]:
     ratio = quality.get("max_duplicate_ratio")
     if not isinstance(ratio, (int, float)) or not 0 <= ratio <= 100:
         problems.append("[quality].max_duplicate_ratio must be within 0-100")
+    # One floor for exercises: the skeleton generator must not promise fewer than the
+    # gates judge, and the gates must not each carry their own copy of the number.
+    made = (style.get("generation") or {}).get("exercises_per_chapter")
+    floor = (style.get("thresholds") or {}).get("exercises_min_per_chapter")
+    if isinstance(made, int) and isinstance(floor, int) and made < floor:
+        problems.append(
+            f"[generation].exercises_per_chapter ({made}) is below "
+            f"[thresholds].exercises_min_per_chapter ({floor})"
+        )
 
     return problems
 

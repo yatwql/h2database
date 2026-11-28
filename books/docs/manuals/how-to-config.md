@@ -136,7 +136,7 @@ display = "删节版"
     "src_main": "../src/main",        // 源码树根（示例）
     "pom_root": "../pom.xml",         // 版本来源（可缺省，示例）
     "languages": ["java"],            // 支持 java / python / rust / kotlin / go / c，可多选
-    "file_suffix": ".java",
+    "suffixes": {"java": ".java"},    // 语言 → 后缀，唯一来源
     "package_prefix": "<包前缀>"
   },
   "baselines": {"ascii": "data/baselines/diagrams.json"},
@@ -213,6 +213,8 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 | `layout_spacing_scale` + `layout_*_gap_em` | 段距/标题距/表距等，全部相对行高，由一个倍数统一缩放 |
 | `font_stack_sans` / `font_stack_mono` | 候选字体族（逗号分隔或数组）。字体来源三层：内置缺省 → 生成机实际扫描 → 这里的书级覆盖；覆盖里的族必须生成机真的装了，否则自动跳过。屏幕侧按候选顺序全开；**印刷侧只接受能嵌入的族**（Chromium 只能嵌入单面 TrueType，CFF/`.ttc` 会被描成 Type3），同一份列表自动过滤，不需要另配一份 |
 
+阈值只住在两处：`base.json [toolchain]` 与 `style.json` 的各表（合并顺序是后者覆盖前者，逐键）；**`book.toml` 里不写阈值**——那里放书的身份与章节结构，写了也不会被读取。
+
 `pdf_split_by_chapter`、`pdf_bytes_per_page`、`pdf_type3_max`、`pdf_leading_ratio_min/max`
 控制 PDF 侧判据：按章分页渲染、体积预算随页数增长、Type3 字体上限、行距松紧区间。
 
@@ -247,9 +249,9 @@ base.json 的 `[toolchain]` 段另有两类键：`balance_max_min_ratio`（正�
 | ---- | ---- | ------ |
 | `captions` | `leading_verbs`、`vague_trailing`、`presets` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`） |
 | `clusters` | `min_figures`、`window_lines` | 图簇的张数下限与判定行距（`figure_clusters.py` 与 `structure.py` 共用） |
-| `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_exercises_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs` | 质量门禁阈值；最后一项是耗时读数保留的窗口次数 |
+| `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs` | 质量门禁阈值；最后一项是耗时读数保留的窗口次数 |
 | `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items` | 生成器的容量上限（文案见 `templates.toml`） |
-| `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限；`index_*` 是索引各层条目数下限（`manuscript/index.py` 与 `structure.py` 读同一组键），`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限（`audit/crossrefs.py`）；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降，`ledger_growth` 是文件长度台账允许增长的行数 |
+| `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限（练习题量的唯一下限：`exercises.py` 与 `book_quality.py` 读同一个键，生成器的 `generation.exercises_per_chapter` 不得低于它，`style_schema.py` 判）；`index_*` 是索引各层条目数下限（`manuscript/index.py` 与 `structure.py` 读同一组键），`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限（`audit/crossrefs.py`）；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降，`ledger_growth` 是文件长度台账允许增长的行数 |
 | `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`tone`、`audience`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、语气与读者定位、分节覆盖（`sections.body`/`caption`/`exercise`） |
 | `evidence` | `min_coords_per_1000_lines`、`min_symbols_per_1000_lines`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限；`0` 表示只报数（当前状态），正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
@@ -350,7 +352,7 @@ provider 不可用时自动回退到确定性文本并在 stderr 打一行警告
 **优先级与回退**：`providers.<名>.priority` 数值小者靠前。一次调用先走路由
 指定的 provider，失败（无密钥、端点报错、响应不可解析）则按 priority 依次回退，
 全部失败才抛出聚合错误。`pacing.min_interval` 是端点级节流：请求前按上一笔时间
-自动等待，避免超出订阅节奏；`pacing.max_concurrency` 用于说明在途上限。
+自动等待，避免超出订阅节奏。
 
 **强度（thinking level）**：路由项可写成对象，按场景指定思考强度：
 
