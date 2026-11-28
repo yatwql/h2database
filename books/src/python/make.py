@@ -19,6 +19,7 @@ Options:
 from __future__ import annotations
 
 import argparse
+import datetime
 import importlib.util
 import json
 import os
@@ -30,7 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _baseline, _config, _errors, _fsutil, _log, fonts
+from lib import _baseline, _config, _errors, _fsutil, _log, fonts, metrics
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 def coverage_baseline_path() -> str:
@@ -373,6 +374,53 @@ def report(extra: list[str] | None = None) -> int:
     return proc.returncode
 
 
+def compare(extra: list[str] | None = None) -> int:
+    """Quality comparison against a snapshot: print it, then save markdown + JSON.
+
+    The measurement lives in `audit/compare.py` (a reader: it prints and decides
+    nothing); saving the report is this layer's job, into `[reports].dir`.
+    """
+    import importlib.util
+
+    path = os.path.join(TOOLS_DIR, 'audit', 'compare.py')
+    spec = importlib.util.spec_from_file_location('_compare', path)
+    if spec is None or spec.loader is None:  # pragma: no cover - readable file
+        print(f'cannot load {path}')
+        return 1
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--manuscript', metavar='SNAPSHOT')
+    parser.add_argument('--artifacts', metavar='SNAPSHOT')
+    args = parser.parse_args(extra or [])
+
+    old_manuscript = (module.snapshot_root(args.manuscript, 'manuscript')
+                      if args.manuscript else module._newest('manuscript'))
+    old_artifacts = (module.snapshot_root(args.artifacts, 'artifacts')
+                     if args.artifacts else module._newest('artifacts'))
+    old = module.measure_side(old_manuscript, old_artifacts)
+    new = module.measure_side(_config.MANUSCRIPT_DIR, _config.DIST_DIR)
+    label = args.manuscript or os.path.basename(os.path.dirname(old_manuscript))
+    text = module.report(old, new, {'old': label})
+    print(text)
+
+    folder = os.path.join(_config.BOOK_ROOT,
+                          (_config.BASE_POLICY.get('reports') or {}).get('dir', 'test-reports'))
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError as exc:
+        print(f'\n报告未保存：{exc}', file=sys.stderr)
+        return 1
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M')
+    target = os.path.join(folder, f'compare-{label}-{stamp}.md')
+    _fsutil.write_text(target, text)
+    metrics.dump({'labels': {'old': label}, 'old': old, 'new': new},
+                 os.path.splitext(target)[0] + '.json')
+    print(f'\n报告已保存：{os.path.relpath(target, _config.BOOK_ROOT)}')
+    return 0
+
+
 def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     """Run the test suite under coverage and enforce the ratchet.
 
@@ -545,7 +593,8 @@ def _parser() -> argparse.ArgumentParser:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command',
                         choices=['check', 'build', 'verify', 'test', 'cover',
-                                 'report', 'deliver', 'print', 'doctor', 'mutation'])
+                                 'report', 'compare', 'deliver', 'print', 'doctor',
+                                 'mutation'])
     parser.add_argument('--only', help='comma-separated step names')
     parser.add_argument('--skip', help='comma-separated step names to skip')
     parser.add_argument('--timings', action='store_true', help='print per-step wall time')
@@ -673,9 +722,9 @@ def main(argv: list[str] | None = None) -> int:
         reconfigure(line_buffering=True)
     parser = _parser()
     # `report` forwards its own flags, so it is parsed leniently
-    report_extras: list[str] = []
-    if argv and argv[0] == 'report':
-        args, report_extras = parser.parse_known_args(argv)
+    forward: list[str] = []
+    if argv and argv[0] in ('report', 'compare'):
+        args, forward = parser.parse_known_args(argv)
     else:
         args = parser.parse_args(argv)
 
@@ -691,7 +740,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'mutation':
         return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
     if args.command == 'report':
-        return report(report_extras)
+        return report(forward)
+    if args.command == 'compare':
+        return compare(forward)
     return _run_steps(args)
 
 

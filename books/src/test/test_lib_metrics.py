@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Measurements that a quality comparison quotes: one manuscript, one artifact."""
+
+from __future__ import annotations
+
+import importlib
+import os
+import tempfile
+import unittest
+import zipfile
+
+import _fixture
+
+TAGS = ("layer:lib", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+SAMPLE = """# 第1章 示例
+
+> **本章导读**：一段正文，见 `Widget.java:12` 与 `Widget.build(`。
+
+## 1.1 小节
+
+| 项目 | 值 |
+| --- | --- |
+| A | 1 |
+
+```java
+class A { int x = 1; }
+```
+
+**图 1-1: 展示结构**
+
+- 一条列表
+- 又一条
+
+> 很短的说明。
+"""
+
+
+class ManuscriptMetricsTest(unittest.TestCase):
+    def setUp(self):
+        self.metrics = importlib.import_module("lib.metrics")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def write(self, name: str, text: str) -> str:
+        path = os.path.join(self.tmp.name, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True) if os.path.dirname(path) else None
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def test_one_file_counts_its_structure(self):
+        row = self.metrics.manuscript(self.write("ch1.md", SAMPLE))
+        self.assertEqual(row["fences"], 1)
+        self.assertEqual(row["code_lines"], 1)
+        self.assertEqual(row["table_rows"], 3)
+        self.assertEqual(row["list_items"], 2)
+        self.assertEqual(row["figures"], 1)
+        self.assertGreaterEqual(row["coords"], 1)
+        self.assertGreaterEqual(row["symbols"], 1)
+        self.assertEqual(row["cjk"] > 0, True)
+
+    def test_chapters_are_measured_from_the_h1s(self):
+        self.write("ch.md", SAMPLE.replace("# 第1章", "# 第7章"))
+        tree = self.metrics.manuscript_tree(self.tmp.name)
+        self.assertIn(7, tree["chapters"])
+        self.assertGreater(tree["chapters"][7]["lines"], 0)
+
+    def test_a_tree_sums_its_files(self):
+        self.write("a/ch1.md", SAMPLE)
+        self.write("b/ch2.md", SAMPLE.replace("# 第1章", "# 第2章"))
+        tree = self.metrics.manuscript_tree(self.tmp.name)
+        self.assertEqual(len(tree["files"]), 2)
+        self.assertEqual(tree["totals"]["figures"], 2)
+        self.assertEqual(sorted(tree["chapters"]), [1, 2])
+
+
+class ArtifactMetricsTest(unittest.TestCase):
+    def setUp(self):
+        self.metrics = importlib.import_module("lib.metrics")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_markdown_is_measured_like_a_manuscript(self):
+        path = os.path.join(self.tmp.name, "book.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(SAMPLE)
+        row = self.metrics.artifact(path)
+        self.assertEqual(row["kind"], "md")
+        self.assertEqual(row["figures"], 1)
+
+    def test_html_counts_tables_and_anchors(self):
+        path = os.path.join(self.tmp.name, "book.html")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('<h1 id="a">标题</h1><h2 id="b">小节</h2><table><tr><td>1</td></tr></table>'
+                     '<a href="#a">目录</a>')
+        row = self.metrics.artifact(path)
+        self.assertEqual(row["tables"], 1)
+        self.assertEqual(row["anchors"], 2)
+        self.assertEqual(row["toc_links"], 1)
+
+    def test_epub_is_read_from_its_archive(self):
+        path = os.path.join(self.tmp.name, "book.epub")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("content.opf", '<package><spine><itemref idref="a"/></spine></package>')
+            archive.writestr("a.xhtml", '<html><body><h1>标题</h1><p>正文</p></body></html>')
+        row = self.metrics.artifact(path)
+        self.assertEqual(row["xhtml"], 1)
+        self.assertEqual(row["spine"], 1)
+
+    def test_pdf_reports_pages_and_fonts(self):
+        from pypdf import PdfWriter
+
+        path = os.path.join(self.tmp.name, "book.pdf")
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(path, "wb") as fh:
+            writer.write(fh)
+        row = self.metrics.artifact(path)
+        self.assertEqual(row["pages"], 1)
+        self.assertEqual(row["type3"], 0)
+
+    def test_an_unknown_extension_is_refused(self):
+        path = os.path.join(self.tmp.name, "book.txt")
+        open(path, "w", encoding="utf-8").close()
+        with self.assertRaises(ValueError):
+            self.metrics.artifact(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

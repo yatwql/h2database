@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 91`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-90，
+> **编号源**：`rf-next = 92`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-91，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -36,6 +36,8 @@
 | rf-89 | 配置键没有登记表：`style_schema.py` 只验 `style.json` 的顶层键，`base.json`／`book.toml` 的键既无白名单也无读者声明，于是六个死键（`sources.language`、`file_suffix`、`defaults.retries`、`policy.deterministic`、`pacing.max_concurrency`、`headers.*.figure_*`）与一处「同一旋钮两个值」能长期存在，只靠人工审计才发现 | **已解决**：新增登记表 `lib/_defaults/config-schema.json`（167 行：文件 → 键 → 读者）与门禁 `audit/config_schema.py`，判 `UNREGISTERED`（配了没人认识的键）、`READERLESS`（登记了没写读者）、`DUPLICATE`（同键两文件）；开放表（章节键、provider、style_rules 等）显式声明；规则写在 `docs/managements/configuration.md` |
 
 | rf-90 | 章末必备段落名在 `book.toml [sections].per_chapter` 里写成中文名字面量，语言包里另有一份同样的名字：换语言或改名时两边各自漂移，而 `structure.py` 只认 `per_chapter` 里的字面名 | **已解决**：`per_chapter` 改写成语言包的**键**（`guide`/`summary`/`pitfalls`/`exercises`/`further`），`_config.required_sections()` 解析成显示名，键未知即报配置错误并列出可用键；`how-to-config`、`how-to-write` §7、`technical.md` 同步说明「书决定欠哪几段、语言包决定叫什么」 |
+
+| rf-91 | 质量比对每次都要现写一次性脚本：手稿侧与产物侧的计数口径散在临时脚本里，换一本书或换一个快照就得重写，报告也无法留存比对 | **已解决**：新增 `lib/metrics.py`（手稿结构/引用/密度/逐章 + PDF/EPUB/HTML/MD 产物度量，形状取自 `_mdutil` 与 `[sources].suffixes`，不含书名）与 `audit/compare.py`（按快照名比对两个状态，`--write` 把 Markdown + JSON 写进 `[reports].dir`）；登记为报告类工具，不进 `make.py check` |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

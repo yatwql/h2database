@@ -723,5 +723,35 @@ class StaleBuildBeforeDeliveryTest(unittest.TestCase):
         self.assertEqual(self.mod._with_stale_build(steps, 'check', False), steps)
 
 
+class CompareCommandTest(unittest.TestCase):
+    """`make.py compare` measures a snapshot and saves the report; the audit script only prints."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        snapshot = os.path.join(self.root, "data", "snapshots", "test-book", "2026-01-01")
+        os.makedirs(os.path.join(snapshot, "manuscript"), exist_ok=True)
+        os.makedirs(os.path.join(snapshot, "artifacts"), exist_ok=True)
+        with open(os.path.join(snapshot, "manuscript", "ch1-test.md"), "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 样例\n\n正文一段，见 `A.java:1`。\n")
+        self.mod = _fixture.load_module(self.root, "make")
+
+    def reports(self) -> list[str]:
+        folder = os.path.join(self.root, "test-reports")
+        if not os.path.isdir(folder):
+            return []
+        return sorted(os.listdir(folder))
+
+    def test_it_saves_markdown_and_json(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.compare([])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        names = self.reports()
+        self.assertTrue(any(name.endswith(".md") for name in names), names)
+        self.assertTrue(any(name.endswith(".json") for name in names), names)
+
+
 if __name__ == "__main__":
     unittest.main()

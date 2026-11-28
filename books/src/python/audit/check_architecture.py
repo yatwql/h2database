@@ -72,6 +72,7 @@ STANDALONE_ENTRY = frozenset(
         "audit/font_coverage.py",  # ad-hoc: does a candidate font cover this book?
         "audit/epub_diff.py",  # ad-hoc: compare two EPUB builds, or one against the manuscript
         "audit/pdf_invariants.py",  # ad-hoc: check one built PDF against layout invariants
+        "audit/compare.py",  # measures two states; `make.py compare` saves the report
         "audit/book_quality.py",  # metric consumed by the scorecard
         "audit/prose_quality.py",  # metric consumed by the scorecard
         "audit/failure_extract.py",  # diagnostic: pull failures out of a log

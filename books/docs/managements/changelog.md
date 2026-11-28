@@ -54,6 +54,8 @@
 
 - **必备段落改成「书写键、包给名」（rf-90）**：`book.toml [sections].per_chapter` 不再写中文名，改写语言包 `sections` 的键；`_config.required_sections()` 解析成显示名，未知键直接报配置错误（以前是两边各写一份名字，改名就漂移）。`how-to-config`、`how-to-write` §7、`technical.md` 同步。
 
+- **质量比对成为通用工具（rf-91）**：新增 `lib/metrics.py`——手稿侧（规模/结构/坐标/密度/逐章）与产物侧（页数、体积、字符、字符/页、字符/cm²、大纲、字体、Type3、表格、竖线残留）各一套计数，形状全部取自共享件与`[sources].suffixes`，不含任何书名；新增 `audit/compare.py --manuscript <快照> [--artifacts <快照>] [--write]`输出六段报告（规模、可核验性、密度、逐章、产物、读法），`--write` 把 Markdown 与 JSON 写进 `[reports].dir`。报告类工具，不进门禁。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与
