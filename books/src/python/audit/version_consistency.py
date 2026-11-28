@@ -329,9 +329,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
 
-    versions = _config.versions()
     problems: list[str] = []
     warnings: list[str] = []
+    try:
+        versions = _config.versions()
+    except _config.ConfigError as exc:
+        # a brand-new book has no source tree yet: that is one actionable finding, not a
+        # traceback in the middle of a gate run
+        problems.append(f'[sources] is not configured: {exc}')
+        versions = {'tool': _config.tool_version(), 'doc': _config.VERSION, 'source': ''}
 
     for name in ('tool', 'doc'):
         if not versions.get(name) or versions[name] == 'unknown':

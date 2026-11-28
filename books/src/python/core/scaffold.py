@@ -65,6 +65,20 @@ back_glob = "back/*.md"
 
 [chapters.packages]
 "ch1-overview.md" = []
+
+[chapters.blurbs]
+# 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
+"1" = "本书第一章的说明"
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
+version_row = "源码版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"
 '''
 
 COVER_MD = '''# {title}
@@ -73,6 +87,18 @@ COVER_MD = '''# {title}
 
 **作者：**
 **联系邮箱：**
+
+## 源代码信息
+
+| 项目 | 数据 |
+|------|------|
+| 源码版本 | 配置 `[sources]` 后由 cover_stats 写入 |
+| 源文件数 | — |
+| 源码行数 | — |
+| 测试文件数 | — |
+| 测试行数 | — |
+| 代码总规模 | — |
+| 源码变更 | — |
 '''
 
 CHAPTER_MD = '''# 第1章 {title} Overview
@@ -128,7 +154,7 @@ def _base_config() -> dict:
     current['sources'] = {'src_main': '', 'languages': ['java'],
                           'suffixes': {'java': '.java', 'python': '.py', 'rust': '.rs',
                                        'kotlin': '.kt', 'go': '.go', 'c': '.c'},
-                          'file_suffix': '.java', 'package_prefix': ''}
+                          'package_prefix': ''}
     current.setdefault('logging', {'level': 'INFO', 'dir': 'logs', 'retention_days': 14})
     return current
 

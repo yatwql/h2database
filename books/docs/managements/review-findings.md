@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 87`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-86，
+> **编号源**：`rf-next = 89`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-88，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -30,6 +30,8 @@
 | rf-85 | `@media print` 里的 `font-family: var(--font-print-*)` 一度在 `:root` 里没有定义（注入点没匹配上），未定义变量让 Chromium 退回无法嵌入的默认字体，Type3 反而从 473 涨到 3,999 | **已解决**：`apply_font_stacks()` 一次写入四个角色变量，并有测试断言生成物里四个变量齐全 |
 
 | rf-86 | 字体配置只写了键名（`font_stack_sans` / `font_stack_mono`），没写它住在哪个文件；操作者要改字体时得翻代码才知道是 `data/config/base.json [toolchain]`，而 `make.py doctor` 也不显示生效的栈 | **已解决**：`how-to-config.md` 补文件位置、JSON 示例、生效顺序与三条确认命令；`doctor` 增 `font/screen`、`font/print`、`font/code` 三行；`technical.md` 的字体策略段落点明配置文件 |
+
+| rf-88 | 新书脚手架与「脚本写事实」脱节：`COVER_MD` 没有「源代码信息」表（`cover_stats` 对新书是空操作），模板里也没有 `[cover]` 行名与 `[chapters.blurbs]` 样例；`cover.py` 在没有 `[sources]` 的新书上会抛 `ConfigError` 崩溃；`version_consistency` 同样崩而不是给出一条可执行提示；`_base_config` 还在写已删除的 `file_suffix` | **已解决**：模板补表、`[cover]` 行名与 blurb 样例；`cover.py` 在源未配置时保留占位行；`version_consistency` 把 `[sources]` 缺失报成一条判据；`_base_config` 只留 `suffixes`；`how-to-new-book.md` 增「新书默认带什么」（封面表、内容概要、提示语、字体） |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

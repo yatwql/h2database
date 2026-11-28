@@ -39,12 +39,26 @@ books/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复制
 ## 脚手架之后
 
 1. 改 `data/config/base.json`：`sources.src_main` 指向新源码树，`languages` 选 `java|python|rust|kotlin|go|c`。
+   在此之前 `version_consistency` 会报一条 `[sources] is not configured`（干净的可执行提示，不是崩溃）。
 2. `bookctl analyze` 生成版图与章节；`bookctl check` 跑全部门禁。
 3. 手写正文仍是人最值钱的部分：`data/manuscript/ch*.md`。
 4. 可选的书级文件按需添加：`data/book/glossary.toml`（术语别名）、`case-studies.toml`（案例流水线）；
    编辑风格档与 LLM 起草契约是 `book.toml` 里的 `[editing]` / `[llm_tasks]` 表，缺表即按默认档。
 5. 第一次 `bookctl check` 若报 `editorial` 或体量/基线类问题，按[使用手册](how-to-use.md) §6.1 判断
    「先改内容还是先记账」。
+
+## 新书默认带什么
+
+- **封面**：`data/manuscript/cover.md` 自带 `## 源代码信息` 表，行名由 `book.toml [cover]` 声明；
+  表里先写「配置 `[sources]` 后由 cover_stats 写入」的占位值，配好源树后每次构建由 `cover.py`
+  从源清单与源码/测试两棵树写回版本、文件数、行数、测试规模。**不要手抄这些数字**。
+- **内容概要**：前言里的章节表由 `cover.py` 生成（章节 H1 + `book.toml [chapters.blurbs]`），
+  新书自带一条 `"1" = "…"` 示例，按章补齐要点即可。
+- **LLM 提示语**：模板**不写** `[llm.prompts]`，所以开箱即用语言包里的缺省提示（中文书走
+  `data/language/zh.json → prompts`，其它语言走内置英文兜底）。要改措辞再加 `[llm.prompts]`，
+  解析顺序是 书 → 语言包 → 内置英文。
+- **字体**：不写任何字体配置就能跑——候选顺序是「内置缺省 → 生成机实际扫描 → `[toolchain] font_stack_*` 覆盖」，
+  印刷侧只命名单面 TrueType 族（`make.py doctor` 会打印实际生效的三个栈）。
 
 ## 如果要做翻译版
 

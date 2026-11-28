@@ -149,5 +149,52 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(target, "data", "book", "book.toml")))
 
 
+class NewBookDefaultsTest(unittest.TestCase):
+    """A scaffolded book starts with a cover table and the language pack's prompts."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "scaffold")
+        self.book, _created = self.mod.create_book(
+            "示例新书", base_dir=os.path.join(self.tmp.name, "library"))
+
+    def read(self, *parts: str) -> str:
+        with open(os.path.join(self.book, *parts), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_the_cover_carries_the_source_info_table(self):
+        cover = self.read("data", "manuscript", "cover.md")
+        self.assertIn("## 源代码信息", cover)
+        self.assertIn("| 源码版本 |", cover)
+
+    def test_the_book_names_the_rows_cover_stats_writes(self):
+        book = self.read("data", "book", "book.toml")
+        self.assertIn("[cover]", book)
+        self.assertIn('version_row = "源码版本"', book)
+        self.assertIn("[chapters.blurbs]", book)
+
+    def test_no_source_is_recorded_yet_but_the_cover_still_builds(self):
+        self.assertNotIn("[sources]", self.read("data", "book", "book.toml"))
+        code, out = _fixture.run_inproc(self.book, "manuscript/cover.py")
+        self.assertEqual(code, 0, out[-300:])
+        # nothing measured yet: the placeholder must survive instead of a zero
+        self.assertIn("配置 `[sources]` 后由 cover_stats 写入", self.read("data", "manuscript", "cover.md"))
+
+    def test_the_llm_prompts_come_from_the_language_pack(self):
+        book = self.read("data", "book", "book.toml")
+        self.assertNotIn("[llm.prompts]", book)  # unset means "use the pack", by design
+        import importlib
+        prompt = importlib.import_module("lib._llm_prompts")
+        previous = importlib.import_module("lib._config").current()
+        try:
+            _fixture.refresh_config(self.book)
+            text = prompt.render("lead", {"pkgs": 1, "lines": 2, "title": "t"})
+            self.assertIn("本章导读", text)
+        finally:
+            importlib.import_module("lib._config").reset(previous)
+
+
 if __name__ == "__main__":
     unittest.main()

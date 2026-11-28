@@ -134,7 +134,12 @@ def update_source_info(text: str) -> tuple[str, int]:
     if totals.get('files'):
         main_files, main_lines = int(totals['files']), int(totals.get('lines') or 0)
     else:
-        main_files, main_lines = _tree_size(_config.source_tree('src_main'))
+        try:
+            main_files, main_lines = _tree_size(_config.source_tree('src_main'))
+        except _config.ConfigError:
+            # a brand-new book has no source configured yet: the template keeps its
+            # placeholder rows, which is honest where zeros would read as measured
+            main_files = main_lines = 0
     test_files = test_lines = 0
     test_root = str(_config.SOURCES.get('test_root') or '')
     if test_root:

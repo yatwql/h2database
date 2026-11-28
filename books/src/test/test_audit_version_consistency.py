@@ -262,5 +262,28 @@ class ContentsBlockGateTest(unittest.TestCase):
         self.assertTrue(any('numbering' in problem for problem in problems), problems)
 
 
+class NewBookWithoutSourcesTest(unittest.TestCase):
+    """A scaffolded book has no [sources] yet: one finding, not a traceback."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        path = os.path.join(self.root, 'data', 'config', 'base.json')
+        with open(path, encoding='utf-8') as fh:
+            payload = json.load(fh)
+        payload.get('sources', {}).pop('src_main', None)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump(payload, fh)
+        self.mod = _fixture.load_module(self.root, 'version_consistency')
+
+    def test_the_gate_reports_the_missing_source_tree(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main([])
+        self.assertEqual(code, 1)
+        self.assertIn('[sources] is not configured', buffer.getvalue())
+
+
 if __name__ == '__main__':
     unittest.main()

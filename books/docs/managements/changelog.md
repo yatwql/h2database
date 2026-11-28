@@ -48,6 +48,8 @@
 
 - **字体配置写在哪讲清楚了（rf-86）**：`font_stack_sans` / `font_stack_mono` 属于本书的 `data/config/base.json [toolchain]`（不是 `book.toml`）；`how-to-config.md` 给出 JSON 示例、生效顺序与三条确认命令，`make.py doctor` 增加 `font/screen`、`font/print`、`font/code` 三行显示实际生效的栈。
 
+- **新书脚手架带上默认事实（rf-88）**：`cover.md` 模板增「源代码信息」表，`book.toml` 模板增 `[cover]` 行名与 `[chapters.blurbs]` 样例；源树未配置时 `cover.py` 保留占位行、`version_consistency` 报一条可执行提示而不是崩溃；`_base_config` 不再写已删除的 `file_suffix`。`how-to-new-book.md` 增「新书默认带什么」：封面表、内容概要、提示语缺省（语言包 → 内置英文）、字体三层来源。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与
