@@ -15,7 +15,7 @@ import os
 import re
 import time as _time
 
-from lib import _config, _fsutil, _mdutil, _source_state
+from lib import _config, _facts, _fsutil, _mdutil, _source_state
 
 _fsutil.pin_stdout_utf8()
 
@@ -180,5 +180,15 @@ cover, source_rows = update_source_info(cover)
 
 _fsutil.write_text(cover_path, cover)
 
+# The preface's contents table is generated too: labels and titles come from the
+# manuscript's H1s, the description column from `book.toml [chapters.blurbs]`.
+contents = 0
+for page in front_files:
+    text = _fsutil.read_text(page)
+    filled = _facts.replace_contents(text)
+    if filled != text:
+        _fsutil.write_text(page, filled)
+        contents += 1
+
 print(f"✅ cover.md 更新完成: {total_lines:,} 行, {total_figs} 图, {total_refs} 引用"
-      f"，源代码信息 {source_rows} 行重写")
+      f"，源代码信息 {source_rows} 行重写，内容概要 {contents} 页重写")

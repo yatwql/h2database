@@ -222,5 +222,45 @@ class IdentityPageTokensTest(unittest.TestCase):
         self.assertEqual(self.mod.token_problems(), [])
 
 
+class ContentsBlockGateTest(unittest.TestCase):
+    """The generated contents block stays in step with the manuscript."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, 'version_consistency')
+        self.preface = os.path.join(self.root, 'data', 'manuscript', 'front', 'preface.md')
+
+    def write(self, text: str) -> None:
+        os.makedirs(os.path.dirname(self.preface), exist_ok=True)
+        with open(self.preface, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+
+    def test_a_fresh_block_passes(self):
+        self.write('# 前言\n\n' + self.mod._facts.contents_block() + '\n')
+        self.assertEqual(self.mod.contents_problems(), [])
+
+    def test_a_missing_block_fails(self):
+        self.write('# 前言\n\n本书共 2 章。\n')
+        problems = self.mod.contents_problems()
+        self.assertTrue(any('generated:contents' in problem for problem in problems), problems)
+
+    def test_a_stale_block_fails(self):
+        block = self.mod._facts.contents_block().replace('第1章', '第9章')
+        self.write('# 前言\n\n' + block + '\n')
+        problems = self.mod.contents_problems()
+        self.assertTrue(any('重生成' in problem for problem in problems), problems)
+
+    def test_a_numbering_table_that_disagrees_with_the_h1s_fails(self):
+        path = os.path.join(self.root, 'data', 'book', 'book.toml')
+        with open(path, encoding='utf-8') as fh:
+            text = fh.read()
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text.replace('"ch2-test.md" = [2]', '"ch2-test.md" = [3]'))
+        problems = self.mod.contents_problems()
+        self.assertTrue(any('numbering' in problem for problem in problems), problems)
+
+
 if __name__ == '__main__':
     unittest.main()

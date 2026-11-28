@@ -92,6 +92,19 @@ changed_row = "源码变更"           # 默认写「清单刷新日期」；cha
 | `{{book_date}}` | 手稿最后更新日期（git 日期，否则 mtime） |
 | `{{source_version}}` | 被分析树的版本（源清单优先，其次 `[sources].version` / 清单文件） |
 
+前言里的「内容概要」表同样是生成的（`cover_stats` 写、`version_consistency` 判）：
+
+```toml
+[chapters.blurbs]
+# 一行一章；键是章号（"1".."12"）或附录字母（"A".."E"）
+"1" = "发展历史、核心特性、与其他嵌入式数据库的对比"
+"A" = "一条 SELECT 全链路、一次事务 COMMIT、一次崩溃恢复"
+```
+
+表放在 `<!-- generated:contents -->` … `<!-- /generated -->` 之间：章节/附录标签与标题取自手稿 H1，
+第三列取 `blurbs`，所以「共 N 章 + M 附录」与行集不可能与书本身不符。`[chapters.numbering]`
+必须与章节 H1 的编号一致——它同时是 `ingest/` 与 `renumber.py` 的输入，门禁会比对。
+
 `repo` 声明后，`core/fetch_source.py` 把仓库克隆到 `books/data/srcref/<owner>__<name>/`
 （目录不入库），分析读那份副本；还未克隆时 `source_tree()` 直接报错并给出要执行的命令。
 `--update` 会 fetch + checkout 到 `ref`，已存在的目录不会被覆盖。

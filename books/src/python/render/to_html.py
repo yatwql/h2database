@@ -146,6 +146,57 @@ def _inline_html(stripped: str) -> str:
     return f'<p>{md_to_html(stripped)}</p>\n'
 
 
+TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
+TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+
+
+def _table_cells(row: str) -> list[str]:
+    inner = row.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|"):
+        inner = inner[:-1]
+    return [cell.strip() for cell in inner.split("|")]
+
+
+def _table_html(rows: list[str]) -> str:
+    """A markdown table: header from the first row, alignment from the separator.
+
+    Body tables used to reach the page as literal `| a | b |` text — only the cover
+    table had a renderer — so every comparison table in the book read as pipes.
+    """
+    header = _table_cells(rows[0])
+    aligns: list[str] = []
+    for cell in _table_cells(rows[1]):
+        left, right = cell.startswith(":"), cell.endswith(":")
+        aligns.append("center" if left and right else "right" if right else "left" if left else "")
+
+    def render_cell(tag: str, text: str, index: int) -> str:
+        style = f' style="text-align:{aligns[index]}"' if index < len(aligns) and aligns[index] else ""
+        return f"<{tag}{style}>{md_to_html(text)}</{tag}>"
+
+    out = ["<table>\n<thead><tr>"]
+    out += [render_cell("th", text, index) for index, text in enumerate(header)]
+    out.append("</tr></thead>\n<tbody>\n")
+    for row in rows[2:]:
+        cells = _table_cells(row)
+        cells += [""] * (len(header) - len(cells))
+        out.append(
+            "<tr>" + "".join(render_cell("td", text, index) for index, text in enumerate(cells)) + "</tr>\n"
+        )
+    out.append("</tbody>\n</table>\n")
+    return "".join(out)
+
+
+def _table_start(lines: list[str], index: int) -> bool:
+    """A header row followed by its separator: a table, not a paragraph of pipes."""
+    return (
+        index + 1 < len(lines)
+        and bool(TABLE_ROW_RE.match(lines[index]))
+        and bool(TABLE_SEP_RE.match(lines[index + 1]))
+    )
+
+
 def render_body(body_lines):
     """Render body markdown to HTML; returns (html, fence count, unclosed-pre).
 
@@ -157,8 +208,20 @@ def render_body(body_lines):
     pre_lang = ''
     auto_exited = False
     fence_lines_found = 0
-    for line in body_lines:
+    lines = list(body_lines)
+    index = 0
+    while index < len(lines):
+        line = lines[index]
         stripped = line.rstrip('\n')
+
+        if _table_start([row.rstrip('\n') for row in lines], index):
+            end = index
+            while end < len(lines) and TABLE_ROW_RE.match(lines[end].rstrip('\n')):
+                end += 1
+            content_parts.append(_table_html([row.rstrip('\n') for row in lines[index:end]]))
+            index = end
+            continue
+        index += 1
 
         if stripped.startswith('```'):
             fence_lines_found += 1

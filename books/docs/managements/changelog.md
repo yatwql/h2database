@@ -40,6 +40,8 @@
 
 - **版本号在产物里生成，不在手稿里手抄（rf-81）**：封面表修好后剩下的 `front/copyright.md`、`front/preface.md`、附录 B 仍写着 v5.6 · 2026-06-15 / 2.4.249-SNAPSHOT。现手稿只写令牌 `{{source_version}}` / `{{book_version}}` / `{{book_date}}`，合并时由 `lib/_facts.py` 回填；`version_consistency` 增加「前置页不得手写版本号」「合并稿不得残留未回填令牌」两条判据。分析期间的历史窗口（v2.4.240 → v2.4.249）从前言移进附录 B，历史只出现在变更说明里。
 
+- **内容概要表生成化，章节编号按 H1 校正（rf-82）**：前言那张「共 12 章 + 5 附录」的表原先是手写的；`[chapters.numbering]` 从第 6 章起整体偏移两号（ch6-2/ch6-3 声明了并不存在的章节号，ch7 之后依次错位），`[chapters.titles]` 的两个附录标题也与正文 H1 不符。现在表格由 `_facts.contents_block()` 从章节/附录 H1 与 `book.toml [chapters.blurbs]` 生成，`cover_stats` 写回，`version_consistency` 判「块与 H1 一致」与「numbering 与 H1 一致」。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

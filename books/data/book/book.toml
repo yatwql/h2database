@@ -81,8 +81,30 @@ per_chapter = ["本章导读", "本章小结", "常见误区", "延伸思考", "
 "ch8-query-optimizer.md" = ["查询优化器"]
 "ch9-10-persistence-locking.md" = ["持久化", "并发控制"]
 "ch11-12-guide-summary.md" = ["二次开发指南", "全书总结"]
-"appendix-a-case-studies.md" = ["源码坐标索引"]
-"appendix-b-version-changes.md" = ["版本变更对照"]
+"appendix-a-case-studies.md" = ["端到端案例研究"]
+"appendix-b-version-changes.md" = ["源码版本变更说明"]
+
+[chapters.blurbs]
+# One line per chapter (or appendix) for the preface's contents table. The table
+# itself is generated: labels and titles come from the manuscript H1s, this cell
+# from here — a hand-written row is what used to drift.
+"1" = "发展历史、核心特性、与其他嵌入式数据库的对比"
+"2" = "八层架构详解（JDBC/Server/Engine/Command/Expression/Table-Index/MVStore/FileSystem）"
+"3" = "`org.h2` 主要包的类职责和依赖关系"
+"4" = "Command/Expression/Table-Index 模块详解"
+"5" = "9 大核心流程：连接、查询、事务、检查点等"
+"6" = "B-Tree、Copy-on-Write、MVCC、Chunk、LIRS、Optimizer、R-Tree、递归下降解析等 10 个算法"
+"7" = "SELECT/INSERT/UPDATE/DELETE 的执行链路"
+"8" = "基于代价的优化、Join 顺序选择、表达式的索引优化"
+"9" = "MVStore 的 Architecture、Chunk/Page 文件格式、检查点机制"
+"10" = "表级锁、MVCC 实现、事务隔离级别"
+"11" = "源码阅读路线、调试环境搭建、测试框架"
+"12" = "H2 设计哲学、适用场景、与其他数据库的深度对比"
+"A" = "一条 SELECT 全链路、一次事务 COMMIT、一次崩溃恢复"
+"B" = "分析期间源码变更中影响本书叙述的实现差异点"
+"C" = "术语的中英文对照、详细定义、章节索引与相关术语"
+"D" = "关键概念、API 类名与算法名的层级化章节位置索引"
+"E" = "官方文档、学术论文、技术资料分类清单"
 
 [chapters.numbering]
 # H1 numbering: each file owns unique chapter numbers (no duplicates).
@@ -90,12 +112,11 @@ per_chapter = ["本章导读", "本章小结", "常见误区", "延伸思考", "
 "ch3-packages.md" = [3]
 "ch4-5-modules-processes.md" = [4, 5]
 "ch6-1-data-structures.md" = [6]
-"ch6-2-storage-algorithms.md" = [7]
-"ch6-3-query-algorithms.md" = [8]
-"ch7-sql-execution.md" = [9]
-"ch8-query-optimizer.md" = [10]
-"ch9-10-persistence-locking.md" = [11, 12]
-"ch11-12-guide-summary.md" = [13, 14]
+# ch6-2 / ch6-3 continue chapter six: they own no H1 of their own (coverage says so)
+"ch7-sql-execution.md" = [7]
+"ch8-query-optimizer.md" = [8]
+"ch9-10-persistence-locking.md" = [9, 10]
+"ch11-12-guide-summary.md" = [11, 12]
 "appendix-a-case-studies.md" = [15]
 "appendix-b-version-changes.md" = [16]
 

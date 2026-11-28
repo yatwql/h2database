@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import unittest
 from unittest import mock
 
@@ -44,6 +45,47 @@ class FactsTest(unittest.TestCase):
         self.assertEqual(facts["book_version"], "9.9")
         self.assertEqual(facts["book_date"], "2026-01-01")
         self.assertEqual(facts["source_version"], "1.2.3-SNAPSHOT")
+
+
+class ContentsBlockTest(unittest.TestCase):
+    """The preface table: labels and titles from the H1s, descriptions from config."""
+
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.facts = _fixture.load_module(self.root, '_facts')
+        path = os.path.join(self.root, 'data', 'book', 'book.toml')
+        with open(path, 'a', encoding='utf-8') as fh:
+            fh.write('\n[chapters.blurbs]\n"1" = "第一章的说明"\n"2" = "第二章的说明"\n')
+
+    def test_rows_follow_the_manuscript_headings(self):
+        rows = self.facts.contents_rows()
+        self.assertEqual([row[1] for row in rows], ['第1章', '第2章'])
+        self.assertEqual([row[0] for row in rows], ['1', '2'])
+
+    def test_the_block_counts_and_tabulates(self):
+        block = self.facts.contents_block()
+        self.assertIn('本书共 2 章 + 0 附录', block)
+        self.assertIn('| 第1章 | 测试章节 | 第一章的说明 |', block)
+        self.assertTrue(block.startswith(self.facts.CONTENTS_BEGIN))
+
+    def test_a_missing_description_leaves_the_cell_empty(self):
+        block = self.facts.contents_block()
+        self.assertIn('| 第2章 | 测试章节 | 第二章的说明 |', block)
+
+    def test_the_block_is_replaced_in_place(self):
+        text = f'前言\n{self.facts.CONTENTS_BEGIN}\nold\n{self.facts.CONTENTS_END}\n后记\n'
+        out = self.facts.replace_contents(text)
+        self.assertNotIn('old', out)
+        self.assertIn('本书共 2 章', out)
+        self.assertTrue(out.startswith('前言\n'))
+        self.assertTrue(out.endswith('\n后记\n'))
+
+    def test_text_without_markers_is_untouched(self):
+        self.assertEqual(self.facts.replace_contents('无块'), '无块')
 
 
 if __name__ == "__main__":

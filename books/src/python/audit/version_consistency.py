@@ -230,6 +230,40 @@ def token_problems() -> list[str]:
     return [f"dist/{os.path.basename(path)}: 未回填的令牌 {', '.join(left)}"]
 
 
+def contents_problems() -> list[str]:
+    """The preface's contents table is generated, and the numbering matches the H1s.
+
+    Labels and titles come from the manuscript, so a regenerated block differs only
+    when the book changed without the block being refreshed. The numbering table is
+    the input of `ingest/` and `renumber.py`, and it drifted from the H1s for six
+    files before either check existed.
+    """
+    problems: list[str] = []
+    preface = os.path.join(_config.MANUSCRIPT_DIR, "front", "preface.md")
+    if os.path.isfile(preface):
+        label = os.path.relpath(preface, _config.BOOK_ROOT)
+        text = _fsutil.read_text(preface)
+        if _facts.CONTENTS_BEGIN not in text:
+            problems.append(f"{label}: 缺少 {_facts.CONTENTS_BEGIN} 块（内容概要是生成的）")
+        elif _facts.replace_contents(text) != text:
+            problems.append(f"{label}: 内容概要与章节 H1 不符，跑 cover_stats 重生成")
+    declared = sorted(
+        {
+            int(number)
+            for name, numbers in _config.chapter_numbering().items()
+            if name.startswith("ch")
+            for number in numbers
+        }
+    )
+    found = sorted({int(row[0]) for row in _facts.contents_rows() if row[0].isdigit()})
+    if declared and declared != found:
+        problems.append(
+            "book.toml [chapters.numbering] 与章节 H1 不一致："
+            f"配置 {declared}，手稿 {found}"
+        )
+    return problems
+
+
 def artifact_text(path: str) -> str | None:
     """Readable text of a delivered artifact, or None when it cannot be read.
 
@@ -309,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     problems += software_problems()
     problems += cover_problems()
     problems += identity_page_problems()
+    problems += contents_problems()
     problems += token_problems()
     problems += book_name_problems()
 
