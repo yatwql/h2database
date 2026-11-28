@@ -26,7 +26,6 @@ HEADING_RE = re.compile(r'^(#{1,6})\s+(\S.*)$')
 LIST_RE = re.compile(r'^\s*(?:[-*+]|\d+\.)\s+')
 SECTION_REF_RE = re.compile(r'§\d+(?:\.\d+)*')
 CHAPTER_REF_RE = re.compile(r'第\s*\d+\s*章')
-SENTENCE_RE = re.compile(r'[。！？!?]')
 BOX_RE = re.compile(r'[┌┐└┘├┤┬┴┼]')
 
 
@@ -83,7 +82,7 @@ def manuscript(path: str) -> dict:
 
     prose_text = '\n'.join(lines[i] for i in prose)
     out['prose_chars'] = len(prose_text.replace(' ', ''))
-    sentences = [part for part in SENTENCE_RE.split(prose_text) if len(part.strip()) > 1]
+    sentences = [part for part in _mdutil.SENTENCE_RE.split(prose_text) if len(part.strip()) > 1]
     out['sentences'] = len(sentences)
 
     paragraphs: list[str] = []

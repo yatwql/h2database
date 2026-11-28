@@ -260,6 +260,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `manuscript/snapshot.py import-artifacts <目录> <标签> --date YYYY-MM-DD` | 手稿已丢失时冻结**成品**（HTML/Markdown/EPUB/PDF）；只按哈希校验，不解码二进制 |
 | `manuscript/renumber.py --write/--apply` | 声明了 `[editions]` 且章号有变化时，算映射并改写 `详见第X章《…》` 一类引用 |
 | `audit/doc_archive.py`、`audit/plan_coverage.py` | 归档布局与计划覆盖的门禁，已包含在 `make.py check` 里，可单独运行排查 |
+| `audit/comprehension.py [--json] [--target <glob>]` | 读者侧度量（报告类，不判红）：每章六项代理指标——首句结论率、摘录解释率、图示引用率、术语首现定义率、段落单一主题率、前置知识点名率，并列出最弱三项 |
 | `make.py compare [--manuscript <快照>] [--artifacts <快照>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章）与产物侧（页数/体积/字符/密度/大纲/字体/Type3/表格）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件 |
 | `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |

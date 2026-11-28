@@ -54,6 +54,8 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 # Three shapes that several modules used to spell out on their own: a `Class.method(`
 # call, a backticked `ClassName`, and the CJK range. One definition each, so a gate and
 # the metrics a report quotes cannot drift apart — the fence rule moved here the same way.
+# Sentence boundaries for prose measurement and for the reader-side metrics.
+SENTENCE_RE = re.compile(r"[。！？!?]")
 SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
 CJK_RE = re.compile(r"[\u3400-\u9fff]")
@@ -168,6 +170,23 @@ def fence_mask(lines: list[str]) -> list[bool]:
         else:
             mask[index] = inside
     return mask
+
+
+def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(0-based line, level, title) for every heading outside fenced blocks.
+
+    `iter_headings` answers "which headings", this answers "where": a caller that
+    splits a file into chapters needs the line, and both read the same shape.
+    """
+    mask = fence_mask(lines)
+    out: list[tuple[int, int, str]] = []
+    for index, raw in enumerate(lines):
+        if mask[index]:
+            continue
+        match = _HEADING_RE.match(raw.rstrip("\n"))
+        if match:
+            out.append((index, len(match.group(1)), match.group(2).strip()))
+    return out
 
 
 def iter_headings(lines: list[str]) -> list[tuple[int, str, str]]:

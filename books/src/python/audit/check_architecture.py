@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _entries, _errors, _fsutil, _mdutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("core", "ingest", "manuscript", "audit", "render", "app")
@@ -63,30 +63,7 @@ WRITE_MODES = "wax+"
 # Entry points that are deliberately not a make.py step, with the reason they
 # stand on their own: ad-hoc tools take their own arguments, a few are driven by
 # the runner or by another module instead of the step table.
-STANDALONE_ENTRY = frozenset(
-    {
-        "manuscript/excerpt.py",  # authoring aid: print/check/repair source excerpts
-        "render/print_pdf.py",  # ad-hoc: render a different document
-        "render/pdf_from_html.py",  # ad-hoc: HTML -> PDF without the book pipeline
-        "render/pdf_metrics.py",  # ad-hoc: compare the layout of two built PDFs
-        "audit/font_coverage.py",  # ad-hoc: does a candidate font cover this book?
-        "audit/epub_diff.py",  # ad-hoc: compare two EPUB builds, or one against the manuscript
-        "audit/pdf_invariants.py",  # ad-hoc: check one built PDF against layout invariants
-        "audit/compare.py",  # measures two states; `make.py compare` saves the report
-        "audit/book_quality.py",  # metric consumed by the scorecard
-        "audit/prose_quality.py",  # metric consumed by the scorecard
-        "audit/failure_extract.py",  # diagnostic: pull failures out of a log
-        "test_report.py",  # ad-hoc: run the suite with a saved report
-        "audit/review_packet.py",  # produces the failure packet, decides nothing
-        "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
-        "audit/scorecard.py",  # dispatched by `make.py report`
-        "audit/test_health.py",  # dispatched by `make.py report health`
-        "manuscript/terms.py",  # annotates chapter lead-ins on demand
-        "manuscript/case_studies.py",  # builds the appendix A outline on demand
-        "manuscript/snapshot.py",  # imports and verifies read-only snapshots
-        "manuscript/renumber.py",  # per-edition chapter renumbering on demand
-    }
-)
+STANDALONE_ENTRY = _entries.STANDALONE
 WIRED_LAYERS = ("render", "audit", "ingest", "manuscript")
 # Commands that dispatch to a dedicated function in make.py instead of walking a
 # step list, so their GROUPS entry is a routing label, not a step selection.

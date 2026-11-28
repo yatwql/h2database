@@ -176,8 +176,9 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 
 报告类（不是门禁，不进 `make.py check`，因此不写入上表）：六维计分卡（`make.py
 report` / `eval-score.sh`）、`balance` 的计量输出（`--json`），以及计分卡使用的
-文档风格度量（prose_quality，句长/列表/坐标密度），它出分不拦截；以及 `make.py
-compare`（两个状态的手稿与产物全维度比对，报告写到 `[reports].dir`）。
+文档风格度量（prose_quality，句长/列表/坐标密度），它出分不拦截；`make.py
+compare`（两个状态的手稿与产物全维度比对，报告写到 `[reports].dir`），以及读者侧度量
+（`audit/comprehension.py`：首句、摘录解释、图示引用等六项代理指标，先只报数）。
 
 ### 2.4 需求判据对照
 

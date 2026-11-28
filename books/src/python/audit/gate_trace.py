@@ -20,7 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _entries, _errors, _fsutil
 
 TESTPLAN = os.path.join(_config.DOCS_DIR, 'managements', 'testplan.md')
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
             continue  # the runner names itself; it is not a gate
         if base not in present:
             problems.append(f'testplan.md names a missing script: {script}')
+        elif script in _entries.REPORT_TOOLS:
+            continue        # a measurement tool: documented where it lives, no gate to trace
         elif base not in gate_basenames:
             problems.append(f'testplan.md names {script} but make.py does not run it')
 

@@ -4,14 +4,14 @@
 > 版本：v0.2
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 21`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-20，
+> **编号源**：`plan-next = 26`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-25，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 10 项：P2 6 项（**plan-13**、**plan-14**、**plan-16**、**plan-18**、**plan-19**、**plan-20**）、P3 3 项（**plan-6**、**plan-12**、**plan-15**）、P4 1 项（**plan-4**）。
+在办 15 项：P1 1 项（**plan-21**）、P2 8 项（**plan-13**、**plan-14**、**plan-16**、**plan-18**、**plan-19**、**plan-20**、**plan-22**、**plan-24**）、P3 5 项（**plan-6**、**plan-12**、**plan-15**、**plan-23**、**plan-25**）、P4 1 项（**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -29,7 +29,20 @@
 
 ### P1 — 当前待办（立即执行）
 
-入选标准：不做就让门禁或文档事实失去意义。当前无待办项。
+入选标准：不做就让门禁或文档事实失去意义。
+
+#### `plan-21` 读者障碍清单（先量后治）
+
+**现状**：证据与结构的判据都有了（坐标 6.95/千行、断言带据、摘录新鲜度），但「读者读不下去」这一类问题没有度量：
+首句是不是结论、摘录后有没有解释、图有没有被正文引用、术语首现有没有定义，全靠人读。本书 599 图、745 行表、198 个单薄小节，
+没有任何一项判据指向「理解成本」。
+**动作**：新增 `audit/comprehension.py`（只读度量）：按章算六项代理指标——首句结论率、摘录解释率、图示引用率、
+术语首现定义率、段落单一主题率、前置知识点名率；输出每章 top-3 障碍（JSON + 文本），先只报数不进 `make.py check`。
+阶段 2 再定基线、开判据（`plan-22`）。
+**验收**：报告能点名每章最弱两项，且与 `evidence`/`content_depth`/`figure_clusters` 的判红项一致；单章运行 < 2 秒。
+
+**事实位**：设计与计划在 `docs/plan/reader-obstacles/design.md` 与 `docs/plan/reader-obstacles/plan.md`；
+度量实现 `src/python/audit/comprehension.py`，形状取自 `lib/_mdutil`，阈值将落在 `style.json [comprehension]`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -108,6 +121,27 @@
 **事实位**：设计与计划在 `docs/plan/excerpts/design.md` 与 `docs/plan/excerpts/plan.md`；
 判据 `src/python/audit/content_depth.py`，源码定位 `[sources].src_main`，存量基线 `data/baselines/content-depth.json`。
 
+#### `plan-22` 表达层判据（首句 / 摘录解释 / 图示引用）
+
+**现状**：`plan-21` 量出六项代理指标后，它们仍只是报告；读者侧的「难读」不会被门禁拦住。
+**动作**：为三项最容易判定的指标建基线：首句结论率、摘录解释率、图示引用率；写进 `style.json [comprehension]` 的
+下限，判红前先记一次当前值（棘轮只许升）。三项各配一条可解释的失败信息（哪一节、缺哪一项）。
+**验收**：本书基线记录后判据稳定；故意删掉某节的解释句 / 图注引用，门禁点名到节。
+
+**事实位**：设计与计划在 `docs/plan/expression-checks/design.md` 与 `docs/plan/expression-checks/plan.md`；
+判据在 `src/python/audit/comprehension.py`，阈值 `style.json [comprehension]`，基线落在 `data/baselines/`（plan-22 建立）。
+
+#### `plan-24` LLM 起草器（隔离提案 + 事实位校验）
+
+**现状**：LLM 目前只出现在 `ingest` 的导读/小结（`[llm].ingest_prose = false`，本书未启用）；它能改正文，却没有
+「提案—复核—落稿」的通道，因此不能用于修 `plan-22` 判红的段落。
+**动作**：新增提案通道：LLM 只对判红元素起草，产物写 `data/tmp/llm/<章>/<段>.patch`；`core/apply_proposal.py`
+在落稿前校验三件事——`[llm_tasks]` 契约（字数/单段/数字白名单）、至少一处事实位（坐标或符号）、脚本复测指标不降。
+**验收**：一份候选补丁通过全部门禁且 `make.py compare` 的密度不降；事实位缺失的提案被拒并给出原因。
+
+**事实位**：设计与计划在 `docs/plan/llm-drafter/design.md` 与 `docs/plan/llm-drafter/plan.md`；
+场景路由 `llm_provider.json routing.scenario`，契约 `_llm_contract.py`，账本 `data/state/llm-ledger.jsonl`。
+
 ### P3 — 预期实施，有空时安排
 
 入选标准：收益明确，但需要等时机或积累。
@@ -145,6 +179,27 @@ API/依赖/坐标，失败路径、不变量、调用链没有产出。
 
 **事实位**：设计与计划在 `docs/plan/evidence-and-claims/design.md` 与 `docs/plan/evidence-and-claims/plan.md`；
 事实块机制在 `src/python/ingest/factblocks.py`，坐标解析在 `src/python/audit/source_refs.py`。
+
+#### `plan-23` 图例生成器（确定性出图，LLM 只写图注）
+
+**现状**：图是本书的主体（599 张，几乎全是 ASCII），但来源是手绘；`ingest` 只会生成包表、类型表与坐标块，
+不会「为这段论述选一种图」。图注与桥接句的判据已存在（`captions`、`figure_clusters`），生成侧是空的。
+**动作**：新增确定性图生成：结构图（包/模块依赖）、调用链（沿 `Class.method` 精度）、对比表（同维度取值）三类，
+数据来自源码清单与摘录；LLM 只负责「这段该用哪一种」与图注/桥接句文本，不画图。
+**验收**：新增图 100% 被正文引用且有桥接句；同一源码两次生成字节一致。
+
+**事实位**：设计与计划在 `docs/plan/figure-generator/design.md` 与 `docs/plan/figure-generator/plan.md`；
+生成侧 `ingest/factblocks.py`、`manuscript/case_studies.py` 已有能力，判据 `audit/captions.py`、`audit/figure_clusters.py`。
+
+#### `plan-25` LLM 交叉评审（与门禁取交集）
+
+**现状**：脚本判「有没有、够不够」，判不了「说得对不对、读者跟不跟得上」；`plan-21` 的指标也只能指向形态。
+**动作**：新增只读评审场景：LLM 对已完成段落产出 findings（断言无据、跳跃、术语裸奔、例子不达意），与脚本门禁
+取交集（两边都判 → 必修）与差集（只有 LLM 判 → 进 `scorecard` 整改视图，不阻断）。
+**验收**：交集为空或每条有解释；评审不改变任何门禁结果。
+
+**事实位**：设计与计划在 `docs/plan/llm-review/design.md` 与 `docs/plan/llm-review/plan.md`；
+场景 `routing.scenario.review` 已存在，视图在 `audit/scorecard.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
