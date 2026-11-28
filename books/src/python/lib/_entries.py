@@ -27,6 +27,7 @@ STANDALONE = frozenset(
         # drafting and review
         "core/apply_proposal.py",         # the valve for a drafted paragraph
         "core/draft_paragraph.py",        # asks the model for one paragraph, as a proposal
+        "core/review_paragraph.py",       # asks the model what a reader cannot follow
         # generating manuscript blocks
         "ingest/figureblocks.py",         # draws a dependency figure into a chapter
         # measurement and diagnosis
@@ -50,6 +51,7 @@ REPORT_MARKERS = (
     "compare.py", "scorecard.py", "test_health.py",
     "book_quality.py", "prose_quality.py", "pdf_metrics.py", "epub_diff.py",
     "pdf_invariants.py", "font_coverage.py", "review_packet.py", "failure_extract.py",
+    "review_paragraph.py",
 )
 REPORT_TOOLS = frozenset(path for path in STANDALONE
                          if any(marker in path for marker in REPORT_MARKERS))

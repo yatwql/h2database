@@ -180,7 +180,9 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 report` / `eval-score.sh`）、`balance` 的计量输出（`--json`），以及计分卡使用的
 文档风格度量（prose_quality，句长/列表/坐标密度），它出分不拦截；`make.py
 compare`（两个状态的手稿与产物全维度比对，报告写到 `[reports].dir`），以及读者侧度量
-（`audit/comprehension.py`：首句、摘录解释、图示引用等六项代理指标，先只报数）。
+（`audit/comprehension.py`：首句、摘录解释、图示引用等六项代理指标，先只报数），
+以及只读交叉评审（`core/review_paragraph.py`：模型对已完成小节产出语义 findings，
+每条引用必须逐字落在正文里否则丢弃，结论写临时目录，不改手稿、不改任何门禁的退出码）。
 
 ### 2.4 需求判据对照
 

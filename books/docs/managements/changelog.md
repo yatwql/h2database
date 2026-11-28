@@ -13,6 +13,8 @@
 
 ### 变更
 
+- **语义评审接上模型（plan-25 阶段 2）**：新增 `core/review_paragraph.py`，只读评审一个已完成小节——按 `--chapter` / `--weakest` 选章（后者同起草端，按 `lib/reader.py` 三项开判率之和取最弱），把目标正文与该章三项开判率、低于下限的项一并交给模型，只收脚本测不到的语义问题（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），脚本已在管的字数/图号/坐标一类明说不要报。**quote 逐字校验**是唯一的硬规则：引用在章正文里找不到即丢弃，只归一空白、不认改写；每次调用（含读不成 findings 数组的那次）都写进 `data/state/llm-ledger.jsonl`，findings 落 `data/tmp/llm/review/<章>.json`，退出码 0/1/2 分别为「跑完/回稿不可用/用法错误」。手稿只读，门禁阈值、基线与退出码都没动。与脚本判红项取交集、汇入 `scorecard` 不在这一阶段。
+
 - **围栏判定归一（rf-78）**：「这一行是代码还是正文」原先在二十余处各写一遍状态机，同一个问题在 `captions` / `figure_clusters` / `exercises` 里甚至整函数重写。现统一到 `lib/_mdutil.fence_mask()`，十一个模块的逐行扫描只取掩码，`claims` / `evidence` 里重复定义的 `FENCE_RE` 一并删除。用 `--json` 逐个比对重构前后十一个审计的输出，逐字节相同（含 `structure` / `figures`）。文件膨胀登记表三行按实测重写（`file_length.py --update-ledger`），`ingest/chapters.py` 886 行、`audit/style.py` 609 行、`lib/_config.py` 838 行。
 - **手稿文件清单只留一份实现（rf-77）**：`manuscript_files()` 原在 `audit/content_volume.py` 与 `lib/_volume.py` 各写一遍，现审计侧只做委托，测量归 `lib/_volume`。此前不敢合，是因为整套跑时变红：试验台本只丢 `lib._config`，`lib/_volume` 仍握着导入期那份旧配置，换书后依旧指向旧根；现在 `_fixture.refresh_config()` 把 `lib._volume` 与裸名 `_volume` 一并丢弃，并清掉 `lib._volume` 模块属性。
 - **摘录比对规则收成一份（技术债）**：`audit/content_depth.py` 与 `manuscript/excerpt.py` 各自实现过「摘录行是否等于源码行」，且已经分叉（一边把空行当差异，一边不当）。现统一到 `lib/_mdutil` 的四个函数，两处调用方只做委托，随之删掉两个变成死代码的包装。手册与文本同步：章末必备段落从四段改为五段（含常见误区）。
