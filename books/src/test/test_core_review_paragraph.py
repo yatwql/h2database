@@ -21,6 +21,47 @@ QUOTE = "正文一段。"
 FINDING = {"section": "1.1 小节", "quote": QUOTE,
            "reason": "断言没有解释", "evidence": "正文引用 `MVStore.java:10`"}
 
+# One file, two chapters, the second measurably weaker: no opening sentence carries a
+# conclusion and neither figure is referred to by the prose.
+STRONG_CHAPTER = """# 第1章 强章节
+
+## 1.1 小节
+
+小结。见图 1-1。
+
+**图 1-1: 展示组件的连接方式**
+
+## 1.2 小节
+
+小结。见图 1-2。
+
+**图 1-2: 展示组件的调用方向**
+"""
+
+WEAK_CHAPTER = """# 第2章 弱章节
+
+## 2.1 小节
+
+这一节从背景与动机缓缓讲起，读者读到第一句时还不知道这一节究竟要说明哪一件事，必须读到中段才明白。
+
+**图 2-1: 展示组件的差异**
+
+## 2.2 小节
+
+这一节同样从一段冗长的背景开始铺陈，没有在第一句把结论交给读者，结论藏在第三个段落里。
+
+**图 2-2: 展示组件的取舍**
+"""
+
+STEADY_CHAPTER = """# 第3章 稳定章节
+
+## 3.1 小节
+
+小结。见图 3-1。
+
+**图 3-1: 展示组件的边界**
+"""
+
 
 class ReviewParagraphTest(unittest.TestCase):
     def setUp(self):
@@ -53,6 +94,11 @@ class ReviewParagraphTest(unittest.TestCase):
         with open(files[0], encoding="utf-8") as fh:
             return json.load(fh)
 
+    def ledger(self) -> list[dict]:
+        path = os.path.join(self.root, "data", "state", "llm-ledger.jsonl")
+        with open(path, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
     def test_a_quoted_finding_is_kept_and_written(self):
         code, out = self.review("--chapter", "ch1-test.md")
         self.assertEqual(code, 0, out[-300:])
@@ -70,12 +116,43 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertEqual(payload["findings"], [FINDING])
         self.assertEqual(payload["dropped"], 1)
 
+    def test_a_quote_with_extra_whitespace_still_matches(self):
+        spaced = {**FINDING, "quote": "正文一段。 详见第2章"}
+        code, out = self.review("--chapter", "ch1-test.md", findings=[spaced])
+        self.assertEqual(code, 0, out[-300:])
+        self.assertEqual(self.written()["findings"], [spaced])
+
+    def test_the_ledger_accepts_a_run_only_when_every_finding_verified(self):
+        self.review("--chapter", "ch1-test.md")
+        self.assertTrue(self.ledger()[-1]["accepted"])
+        invented = {**FINDING, "quote": "这句话正文里没有。"}
+        self.review("--chapter", "ch1-test.md", findings=[FINDING, invented])
+        last = self.ledger()[-1]
+        self.assertFalse(last["accepted"], last)
+        self.assertIn("not in the chapter", " ".join(last["problems"]))
+
     def test_the_weakest_chapter_is_reviewed_when_asked(self):
         code, out = self.review("--weakest")
         self.assertEqual(code, 0, out[-300:])
         payload = self.written()
         self.assertIn(payload["file"], ("ch1-test.md", "ch2-test.md"))
         self.assertEqual([item["quote"] for item in payload["findings"]], [QUOTE])
+
+    def test_a_named_section_is_reviewed_alone(self):
+        finding = {**FINDING, "section": "1.9 本章小结", "quote": "小结。"}
+        code, out = self.review("--chapter", "ch1-test.md", "--section", "1.9 本章小结",
+                                findings=[finding])
+        self.assertEqual(code, 0, out[-300:])
+        payload = self.written()
+        self.assertEqual(payload["section"], "1.9 本章小结")
+        self.assertEqual(payload["chapter"], "第1章 测试章节")
+        self.assertEqual(payload["findings"], [finding])
+
+    def test_an_object_reply_is_read_through_its_findings_key(self):
+        reply = json.dumps({"findings": [FINDING]}, ensure_ascii=False)
+        code, out = self.review("--chapter", "ch1-test.md", reply=reply)
+        self.assertEqual(code, 0, out[-300:])
+        self.assertEqual(self.written()["findings"], [FINDING])
 
     def test_json_output_carries_the_findings_and_the_file(self):
         buffer = io.StringIO()
@@ -90,9 +167,20 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertEqual(payload["dropped"], 0)
         self.assertTrue(os.path.isfile(payload["output"]))
 
+    def test_json_output_stays_a_json_object_when_the_reply_is_unusable(self):
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod._llm, "complete", return_value="我说不准。"), \
+                redirect_stdout(buffer):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
+        self.assertEqual(code, 1)
+        payload = json.loads(buffer.getvalue())
+        self.assertIsNone(payload["findings"])
+        self.assertIn("findings", payload["reason"])
+
     def test_the_manuscript_is_byte_identical_afterwards(self):
         before = _fixture.digest(self.manuscript)
-        self.review("--chapter", "ch1-test.md")
+        code, out = self.review("--chapter", "ch1-test.md")
+        self.assertEqual(code, 0, out[-300:])
         self.assertEqual(_fixture.digest(self.manuscript), before)
 
     def test_an_unreadable_reply_exits_one_and_writes_nothing(self):
@@ -100,10 +188,76 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(self.reviews(), [])
 
+    def test_a_missing_chapter_is_a_usage_error(self):
+        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
+                                        "--chapter", "ch9-missing.md")
+        self.assertEqual(code, 2)
+        self.assertIn("no manuscript file", out)
+
+    def test_a_chapter_outside_the_manuscript_is_refused(self):
+        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
+                                        "--chapter", "../config/base.json")
+        self.assertEqual(code, 2)
+        self.assertIn("not a manuscript file", out)
+
     def test_no_target_is_a_usage_error(self):
         code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py")
         self.assertEqual(code, 2)
         self.assertIn("--chapter", out)
+
+
+class WeakestChapterTest(unittest.TestCase):
+    """`--weakest` names a chapter, not merely the file that happens to hold it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name, extra={
+            "data/manuscript/ch1-test.md": STRONG_CHAPTER + "\n" + WEAK_CHAPTER,
+            "data/manuscript/ch2-test.md": STEADY_CHAPTER,
+        })
+        self.mod = _fixture.load_module(self.root, "review_paragraph")
+
+    def test_the_review_lands_on_the_weak_chapter_of_the_picked_file(self):
+        finding = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod._llm, "complete",
+                               return_value=json.dumps([finding], ensure_ascii=False)), \
+                redirect_stdout(buffer):
+            code = self.mod.main(["--weakest", "--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(payload["file"], "ch1-test.md")
+        self.assertEqual(payload["chapter"], "第2章 弱章节")
+        self.assertEqual(payload["section"], "第2章 弱章节")
+        self.assertEqual(payload["findings"], [finding])
+
+
+class LongChapterTest(unittest.TestCase):
+    """A chapter longer than one prompt is cut, and a quote past the cut still verifies."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        body = "".join(f"第 {index} 段正文，用来把一节撑过单次评审的字数预算。\n\n"
+                       for index in range(400))
+        self.root = _fixture.build_book(self.tmp.name, extra={
+            "data/manuscript/ch1-test.md": "# 第1章 长章节\n\n## 1.1 小节\n\n" + body,
+        })
+        self.mod = _fixture.load_module(self.root, "review_paragraph")
+
+    def test_the_text_is_cut_and_a_quote_past_the_cut_is_still_kept(self):
+        finding = {**FINDING, "quote": "第 399 段正文，用来把一节撑过单次评审的字数预算。"}
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod._llm, "complete",
+                               return_value=json.dumps([finding], ensure_ascii=False)), \
+                redirect_stdout(buffer):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(payload["findings"], [finding])
+        with open(payload["output"], encoding="utf-8") as fh:
+            self.assertTrue(json.load(fh)["truncated"])
 
 
 if __name__ == "__main__":

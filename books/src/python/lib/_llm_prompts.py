@@ -15,6 +15,25 @@ FALLBACKS = {
     "summary": ("Write two sentences as the chapter summary: the chapter covers {pkgs} packages "
                 "and {lines} lines; the largest package is {top}. Output prose only — no lists, "
                 "headings or code."),
+    "review": (
+        "You cross-review one section of a book as its reader: the scripts judge whether "
+        "something is there and how big it is, you judge whether it holds together. Read "
+        "only — do not rewrite, do not offer replacement text.\n\n"
+        "The section is \"{section}\" of chapter \"{chapter}\".\n\n"
+        "Reader-side rates (measured by the scripts; lower is worse):\n{measured}\n"
+        "Below their floors: {below}\n\n"
+        "Text:\n<<<\n{text}\n>>>\n\n"
+        "Report only what a script cannot measure: an argument that jumps to its conclusion, "
+        "a claim that never says how it is known, an example that does not land, a term used "
+        "before it is defined, a paragraph with nothing tying it to the one before it. "
+        "Script-checked properties are not your business; reporting them does not count.\n\n"
+        "One JSON object per finding, these fields exactly:\n"
+        "[{{\"section\": \"section title\", \"quote\": \"text copied verbatim from the "
+        "manuscript\", \"reason\": \"where a reader gets stuck\", \"evidence\": \"the clue in "
+        "the text you judged from, with a coordinate when you have one\"}}]\n\n"
+        "Output the JSON array only, with no prose before or after; output [] when nothing is "
+        "wrong. {cut}\n"
+    ),
 }
 
 

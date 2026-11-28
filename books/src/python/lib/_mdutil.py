@@ -199,6 +199,26 @@ def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:
     return out
 
 
+def section_span(lines: list[str], title: str) -> tuple[int, int] | None:
+    """(start, end) of the body under the first heading whose text contains `title`.
+
+    `start` is the line after the heading, `end` the line of the next heading at the same
+    or a higher level, so a section keeps its subsections. `None` when no heading matches:
+    only the caller knows whether that is a usage error or an empty target.
+    """
+    headings = heading_lines(lines)
+    for order, (line, level, text) in enumerate(headings):
+        if title not in text:
+            continue
+        end = len(lines)
+        for later, later_level, _later_title in headings[order + 1:]:
+            if later_level <= level:
+                end = later
+                break
+        return line + 1, end
+    return None
+
+
 def iter_headings(lines: list[str]) -> list[tuple[int, str, str]]:
     """Return (level, title, slug) for every heading outside fenced blocks."""
     out: list[tuple[int, str, str]] = []

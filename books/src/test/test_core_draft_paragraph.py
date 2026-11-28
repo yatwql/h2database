@@ -70,9 +70,9 @@ class DraftParagraphTest(unittest.TestCase):
         self.assertEqual(code, 0, out[-300:])
         self.assertTrue(self.proposals())
 
-    def test_no_target_is_a_clean_refusal(self):
+    def test_no_target_is_a_usage_error(self):
         code, out = _fixture.run_inproc(self.root, "core/draft_paragraph.py")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 2)
         self.assertIn("--chapter", out)
 
 

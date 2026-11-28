@@ -13,6 +13,8 @@
 
 ### 变更
 
+- **语义评审收口（rf-93）**：`--weakest` 原按 H1 打分却只交回文件路径，接着评审的是该文件**第一个** H1——同一文件装多章时评审错章。现「挑最弱章」下沉到 `lib/reader.chapter_target()`（返回文件与**章标题**），「取小节范围」下沉到 `_mdutil.section_span()`，评审、起草、落稿三个工具共用；顺手修掉同一缺陷的四件事：`draft_paragraph.py` 的小节范围也限定在选中的章、其报错不再打印文件首行、`--chapter` 与提案里的文件名不再能越出手稿目录（统一 `ToolError(msg, 2)`）、`--json` 失败也输出 `{"findings": null, "reason": …}`。评审提示语移进语言包 `prompts.review`（另加英文兜底）并不再复述门禁清单；台账在 findings 因引文对不上被丢弃时记 `problems`，`accepted` 不再为真；`parse_findings` 先试整体 JSON，再按位置找数组，对象回稿 `{"findings": […]}` 也读得出；引文比对只忽略空白。手册里该工具只留按需表一行，`design.md` 的接受规则改为与实现一致：逐字引用是唯一硬规则，`evidence` 只作线索。
+
 - **语义评审接上模型（plan-25 阶段 2）**：新增 `core/review_paragraph.py`，只读评审一个已完成小节——按 `--chapter` / `--weakest` 选章（后者同起草端，按 `lib/reader.py` 三项开判率之和取最弱），把目标正文与该章三项开判率、低于下限的项一并交给模型，只收脚本测不到的语义问题（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），脚本已在管的字数/图号/坐标一类明说不要报。**quote 逐字校验**是唯一的硬规则：引用在章正文里找不到即丢弃，只归一空白、不认改写；每次调用（含读不成 findings 数组的那次）都写进 `data/state/llm-ledger.jsonl`，findings 落 `data/tmp/llm/review/<章>.json`，退出码 0/1/2 分别为「跑完/回稿不可用/用法错误」。手稿只读，门禁阈值、基线与退出码都没动。与脚本判红项取交集、汇入 `scorecard` 不在这一阶段。
 
 - **围栏判定归一（rf-78）**：「这一行是代码还是正文」原先在二十余处各写一遍状态机，同一个问题在 `captions` / `figure_clusters` / `exercises` 里甚至整函数重写。现统一到 `lib/_mdutil.fence_mask()`，十一个模块的逐行扫描只取掩码，`claims` / `evidence` 里重复定义的 `FENCE_RE` 一并删除。用 `--json` 逐个比对重构前后十一个审计的输出，逐字节相同（含 `structure` / `figures`）。文件膨胀登记表三行按实测重写（`file_length.py --update-ledger`），`ingest/chapters.py` 886 行、`audit/style.py` 609 行、`lib/_config.py` 838 行。

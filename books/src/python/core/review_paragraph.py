@@ -31,7 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _llm, _llm_contract, _mdutil, reader
+from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _mdutil, reader
 
 TASK = 'review'
 # One review is one prompt: a chapter is cut here rather than sent whole.
@@ -41,54 +41,31 @@ FIELDS = ('section', 'quote', 'reason', 'evidence')
 _fsutil.pin_stdout_utf8()
 
 
-def pick_chapter(name: str | None, weakest: bool) -> str:
-    """The manuscript file to review, resolved from `--chapter` or the reader rates."""
-    if name:
-        path = os.path.join(_config.MANUSCRIPT_DIR, name)
-        if not os.path.isfile(path):
-            raise _errors.ToolError(f'error: no manuscript file {name}', 2)
-        return path
-    if not weakest:
-        raise _errors.ToolError('error: pass --chapter <file> or --weakest', 2)
-    worst: tuple[float, str] | None = None
-    for path in _config.chapter_files(include_cover=False):
-        lines = _fsutil.read_lines(path)
-        for title, block in reader.chapter_blocks(lines):
-            row = reader.measure_chapter(title, block, reader.settings())
-            score = sum(row[key] for key in reader.GATED)
-            if worst is None or score < worst[0]:
-                worst = (score, path)
-    if worst is None:
-        raise _errors.ToolError('error: no chapters to measure', 2)
-    return worst[1]
-
-
-def target_text(path: str, lines: list[str], section: str | None,
+def target_text(path: str, lines: list[str], chapter: str, section: str | None,
                 limit: int = TEXT_LIMIT) -> dict:
-    """What gets reviewed: the named section, else the whole chapter body.
+    """What gets reviewed: the named section, else the chapter body.
 
     `text` is cut at `limit` characters so one review stays one prompt; `truncated` says so
     in the prompt rather than letting the model believe it saw the end of the section. The
-    verbatim check runs against the whole chapter, so a quote from the cut part still counts.
+    verbatim check runs against the whole file, so a quote from the cut part still counts.
     """
-    headings = _mdutil.heading_lines(lines)
-    chapter = next((title for _line, level, title in headings if level == 1), '')
-    if section:
-        for index, (line, level, title) in enumerate(headings):
-            if section not in title:
-                continue
-            end = len(lines)
-            for later, later_level, _later_title in headings[index + 1:]:
-                if later_level <= level:
-                    end = later
-                    break
-            body = '\n'.join(lines[line + 1:end]).strip()
-            return _bounded(os.path.basename(path), chapter, title, body, limit)
-        raise _errors.ToolError(
-            f'error: section {section!r} not found in {os.path.basename(path)}', 2)
-    start = headings[0][0] + 1 if headings and headings[0][1] == 1 else 0
-    body = '\n'.join(lines[start:]).strip()
-    return _bounded(os.path.basename(path), chapter, chapter, body, limit)
+    name = os.path.basename(path)
+    start, end = _chapter_bounds(lines, chapter)
+    block = lines[start:end]
+    if not section:
+        return _bounded(name, chapter, chapter, '\n'.join(block).strip(), limit)
+    span = _mdutil.section_span(block, section)
+    if span is None:
+        raise _errors.ToolError(f'error: section {section!r} not found in {name}', 2)
+    body = '\n'.join(block[span[0]:span[1]]).strip()
+    return _bounded(name, chapter, section, body, limit)
+
+
+def _chapter_bounds(lines: list[str], chapter: str) -> tuple[int, int]:
+    """(start, end) of the chapter's body; the whole file when it has no H1."""
+    if not chapter:
+        return 0, len(lines)
+    return _mdutil.section_span(lines, chapter) or (0, len(lines))
 
 
 def _bounded(name: str, chapter: str, section: str, body: str, limit: int) -> dict:
@@ -112,58 +89,49 @@ def reader_context(lines: list[str]) -> dict:
     return {'rows': rows, 'floors': floors, 'labels': labels, 'below': below}
 
 
-def build_prompt(target: dict, context: dict) -> str:
-    """The whole prompt: what to review, what was measured, and what not to report."""
+def prompt_facts(target: dict, context: dict) -> dict:
+    """The facts the review prompt is filled with: what was measured, and what to read."""
     labels = context['labels']
     measured = '\n'.join(
         f'  · {row["chapter"]}：' + '，'.join(f'{labels[key]} {row[key]:.1f}%'
                                              for key in reader.GATED)
         for row in context['rows'])
-    cut = (f'\n（正文过长，只截取了前 {len(target["text"])} 字。）' if target['truncated'] else '')
-    return f"""你在替一本书做读者视角的交叉评审：脚本判「有没有、够不够」，你判「说不说得通」。
-
-要评审的是《{target['chapter']}》的「{target['section']}」一节，只读，不要改写，也不要给替代文字。
-
-读者侧读数（脚本已测得，越低越差）：
-{measured}
-低于下限的项：{'；'.join(context['below']) or '无'}
-
-正文：
-<<<
-{target['text']}
->>>
-
-只报脚本测不到的问题：
-- 论证跳跃：一句直接引出结论，中间那一步没写；
-- 没有解释的断言：说「这是关键」「因此更快」，却不说是怎么知道的；
-- 落不到实处的例子：给了代码或例子，却没说明它说明了什么；
-- 先用后定义的术语：术语在解释之前就被当作已知；
-- 衔接断裂：段落之间没有承接，读者不知道为何转到这里。
-
-脚本已经在管的（字数、句长、图号、图注句式、坐标能否解析、坐标密度、术语覆盖率、图表数量）
-不要报，报了也不算。
-
-每条一个 JSON 对象，字段固定：
-{{"section": "小节标题", "quote": "正文原文，逐字照抄，不得改写", "reason": "读者会卡在哪里", \
-"evidence": "你据以判断的正文线索，能带坐标就带"}}
-
-只输出 JSON 数组，不要前言后语；没有问题就输出 []。{cut}
-"""
+    cut = (f'（正文过长，只截取了前 {len(target["text"])} 字。）' if target['truncated'] else '')
+    return {'chapter': target['chapter'], 'section': target['section'],
+            'measured': measured, 'below': '；'.join(context['below']) or '无',
+            'text': target['text'], 'cut': cut}
 
 
 def parse_findings(reply: str) -> list[dict] | None:
     """The findings a reply carries, or None when it cannot be read as findings at all.
 
-    The array is located rather than trusting the whole reply: models wrap JSON in fences
-    and in one line of prose often enough that requiring a bare array would waste calls.
+    A bare array is tried first; otherwise the reply is scanned for arrays, because models
+    wrap JSON in fences and in a line of prose often enough that requiring a bare array
+    would waste calls. An object reply is read through its `findings` key.
     """
-    start, end = reply.find('['), reply.rfind(']')
-    if start < 0 or end <= start:
-        return None
     try:
-        payload = json.loads(reply[start:end + 1])
+        whole = _finding_objects(json.loads(reply))
     except json.JSONDecodeError:
-        return None
+        whole = None
+    if whole is not None:
+        return whole
+    decoder = json.JSONDecoder()
+    position = reply.find('[')
+    while position >= 0:
+        try:
+            payload, _end = decoder.raw_decode(reply, position)
+        except json.JSONDecodeError:
+            position = reply.find('[', position + 1)
+            continue
+        found = _finding_objects(payload)
+        if found is not None:
+            return found
+        position = reply.find('[', position + 1)
+    return None
+
+
+def _finding_objects(payload: object) -> list[dict] | None:
+    """The finding objects in a decoded reply, or None when it is not that shape."""
     if isinstance(payload, dict):
         payload = payload.get('findings')
     if not isinstance(payload, list):
@@ -172,16 +140,16 @@ def parse_findings(reply: str) -> list[dict] | None:
 
 
 def _flat(text: object) -> str:
-    """Text with every run of whitespace flattened to one space, for quote matching."""
-    return ' '.join(str(text).split())
+    """Text with every whitespace character dropped, for quote matching."""
+    return ''.join(str(text).split())
 
 
 def verify(findings: list[dict], text: str) -> tuple[list[dict], int]:
     """Keep the findings whose quote is in the text verbatim; count the rest.
 
-    Whitespace is flattened on both sides so a quote that crosses a line break still
-    matches; nothing else is forgiven, because a paraphrase is a claim about a sentence
-    the manuscript does not contain.
+    Whitespace is dropped on both sides, so a quote that re-wraps a line still matches;
+    nothing else is forgiven, because a paraphrase is a claim about a sentence the
+    manuscript does not contain.
     """
     body = _flat(text)
     kept: list[dict] = []
@@ -199,6 +167,15 @@ def output_path(path: str) -> str:
     """Where the findings land: scratch space, never the manuscript."""
     stem = os.path.splitext(os.path.basename(path))[0]
     return os.path.join(_config.tmp_dir(), 'llm', 'review', f'{stem}.json')
+
+
+def _unusable(machine: bool, message: str) -> int:
+    """Report a review that produced nothing: one JSON object for `--json`, else stderr."""
+    if machine:
+        print(json.dumps({'findings': None, 'reason': message}, ensure_ascii=False))
+    else:
+        print(message, file=sys.stderr)
+    return 1
 
 
 def write_review(target: dict, kept: list[dict], dropped: int, context: dict,
@@ -226,11 +203,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
 
-    path = pick_chapter(args.chapter, args.weakest)
+    path, chapter = reader.chapter_target(args.chapter, args.weakest)
     lines = _fsutil.read_lines(path)
-    target = target_text(path, lines, args.section)
+    target = target_text(path, lines, chapter, args.section)
     context = reader_context(lines)
-    prompt = build_prompt(target, context)
+    prompt = _llm_prompts.render(TASK, prompt_facts(target, context))
 
     try:
         reply = _llm.complete(prompt, scenario=TASK)
@@ -238,16 +215,17 @@ def main(argv: list[str] | None = None) -> int:
         # the ledger keeps digests, not provider payloads: the cause goes to stderr, the
         # fact that this prompt was attempted and failed goes to the ledger
         _llm_contract.record(TASK, prompt, '', 'provider', ['model call failed'])
-        print(f'模型调用失败：{exc}', file=sys.stderr)
-        return 1
+        return _unusable(args.json, f'模型调用失败：{exc}')
     raw = parse_findings(reply)
     if raw is None:
         _llm_contract.record(TASK, prompt, reply, 'provider', ['reply is not a findings array'])
-        print('模型回稿不是 findings 数组，本次评审未产出（已记账）', file=sys.stderr)
-        return 1
+        return _unusable(args.json, '模型回稿不是 findings 数组，本次评审未产出（已记账）')
 
     kept, dropped = verify(raw, '\n'.join(lines))
-    _llm_contract.record(TASK, prompt, reply, 'provider', [])
+    # a dropped finding is a run that did not honour its contract: the ledger says so,
+    # otherwise "accepted" would claim the model proved something it did not
+    problems = [f'{dropped} finding(s) quoted text that is not in the chapter'] if dropped else []
+    _llm_contract.record(TASK, prompt, reply, 'provider', problems)
     written = write_review(target, kept, dropped, context, prompt)
 
     if args.json:

@@ -86,7 +86,7 @@ class ApplyProposalTest(unittest.TestCase):
     def test_a_proposal_outside_the_manuscript_is_refused(self):
         code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
                                         self.proposal(file="../config/base.json"))
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 2)
         self.assertIn("not a manuscript file", out)
 
     def test_an_unknown_section_is_refused(self):

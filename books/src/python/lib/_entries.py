@@ -51,7 +51,6 @@ REPORT_MARKERS = (
     "compare.py", "scorecard.py", "test_health.py",
     "book_quality.py", "prose_quality.py", "pdf_metrics.py", "epub_diff.py",
     "pdf_invariants.py", "font_coverage.py", "review_packet.py", "failure_extract.py",
-    "review_paragraph.py",
 )
 REPORT_TOOLS = frozenset(path for path in STANDALONE
                          if any(marker in path for marker in REPORT_MARKERS))

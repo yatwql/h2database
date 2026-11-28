@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 93`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-92，
+> **编号源**：`rf-next = 94`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-93，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -40,6 +40,8 @@
 | rf-91 | 质量比对每次都要现写一次性脚本：手稿侧与产物侧的计数口径散在临时脚本里，换一本书或换一个快照就得重写，报告也无法留存比对 | **已解决**：新增 `lib/metrics.py`（手稿结构/引用/密度/逐章 + PDF/EPUB/HTML/MD 产物度量，形状取自 `_mdutil` 与 `[sources].suffixes`，不含书名）与 `audit/compare.py`（按快照名比对两个状态，`--write` 把 Markdown + JSON 写进 `[reports].dir`）；登记为报告类工具，不进 `make.py check` |
 
 | rf-92 | 全量自查发现两类债：①「符号/类名/中文范围」三种形状在 `claims`/`evidence`/`source_refs`/`check_architecture` 与新的 `lib/metrics` 里各写一遍（`CJK_RE` 两处范围还不同）；② 20 个模块级常量声明后再无人引用 （`index_xrefs` 的五个 `*_ENTRY_RE`、`readability` 的三个角标集合、`fonts` 的 `DEFAULT_CJK`/`COLLECTION_SUFFIXES` 等） | **已解决**：三个形状统一到 `lib/_mdutil`（与图注、坐标、围栏同一处），五个调用方改为引用；20 个死常量删除，测试里引用 `DEFAULT_CJK` 的那条随之调整 |
+
+| rf-93 | 交叉评审 `core/review_paragraph.py` 一轮，共十二处：①`--weakest` 按 H1 打分却只返回文件路径，接着评审的是该文件的**第一个** H1（同一文件装多章时评审错章），`draft_paragraph.py` 同一缺陷；②「挑最弱章」与「取小节范围」在三个工具里各写一遍；③`draft_paragraph.py` 的报错打印首行（`os.path.basename(lines[0])`）而非文件名；④`--chapter` 可指到手稿目录之外；⑤findings 因引文对不上被丢弃时，台账仍记 `accepted`；⑥`parse_findings` 的 dict 分支不可达、被围栏包住的数组读不出；⑦引文比对不容忍空白差异；⑧评审提示语写死在代码里；⑨`_entries.REPORT_MARKERS` 有一条永远不生效的登记；⑩手册里该工具两行且说法不一；⑪`--json` 在失败路径上只打印中文句子；⑫`--section`、缺文件、对象回稿、截断、弱章判别都没有用例 | **已解决**：选章下沉到 `lib/reader.chapter_target()`（返回文件**与章标题**，按 H1 取最弱章），小节范围下沉到 `_mdutil.section_span()`，三个工具共用；用法错误统一 `ToolError(msg, 2)`，`apply_proposal` 落稿闸门的旧路径也改走同一守卫；提示语进语言包 `prompts.review`（另加英文兜底），并删去提示语里重复的门禁清单；台账在丢弃引文时记 `problems`，`accepted` 不再为真；`--json` 失败也输出 `{"findings": null, "reason": …}`；手册只留按需表一行，`design.md` 接受规则与已实现的取舍一致 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

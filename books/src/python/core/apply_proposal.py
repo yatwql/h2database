@@ -38,25 +38,15 @@ from lib import _config, _errors, _fsutil, _llm_contract, _mdutil, reader
 def load(path: str) -> dict:
     """The proposal file, or a clean exit naming what is wrong with it."""
     if not os.path.isfile(path):
-        raise SystemExit(f'error: no proposal at {path}')
+        raise _errors.ToolError(f'error: no proposal at {path}')
     try:
         payload = json.loads(_fsutil.read_text(path))
     except ValueError as exc:
-        raise SystemExit(f'error: {path} is not valid JSON: {exc}') from exc
+        raise _errors.ToolError(f'error: {path} is not valid JSON: {exc}') from exc
     for field in ('task', 'file', 'text'):
         if not payload.get(field):
-            raise SystemExit(f'error: {path} is missing "{field}"')
+            raise _errors.ToolError(f'error: {path} is missing "{field}"')
     return payload
-
-
-def target_path(name: str) -> str:
-    path = os.path.normpath(os.path.join(_config.MANUSCRIPT_DIR, name))
-    root = os.path.normpath(_config.MANUSCRIPT_DIR)
-    if not path.startswith(root + os.sep):
-        raise SystemExit(f'error: {name} is not a manuscript file')
-    if not os.path.isfile(path):
-        raise SystemExit(f'error: no manuscript file {name}')
-    return path
 
 
 def paragraph_span(lines: list[str], section: str) -> tuple[int, int]:
@@ -67,26 +57,21 @@ def paragraph_span(lines: list[str], section: str) -> tuple[int, int]:
     let a one-sentence proposal delete structure, which the re-measurement then catches —
     better to not offer that reach in the first place.
     """
-    headings = _mdutil.heading_lines(lines)
     wanted = (section or '').strip()
-    heading = next((row for row in headings if not wanted or wanted in row[2]), None)
-    if heading is None:
-        raise SystemExit(f'error: section {section!r} not found')
-    line, level, _title = heading
-    end_of_section = len(lines)
-    for later, later_level, _later_title in headings[headings.index(heading) + 1:]:
-        if later_level <= level:
-            end_of_section = later
-            break
+    title = next((row[2] for row in _mdutil.heading_lines(lines)
+                  if not wanted or wanted in row[2]), None)
+    if title is None:
+        raise _errors.ToolError(f'error: section {section!r} not found')
+    body_start, body_end = _mdutil.section_span(lines, title) or (len(lines), len(lines))
     mask = _mdutil.fence_mask(lines)
-    start = line + 1
-    while start < end_of_section and (mask[start] or not lines[start].strip()
-                                      or lines[start].lstrip().startswith(('#', '|'))):
+    start = body_start
+    while start < body_end and (mask[start] or not lines[start].strip()
+                               or lines[start].lstrip().startswith(('#', '|'))):
         start += 1
-    if start >= end_of_section:
-        return line + 1, line + 1          # an empty section: the draft becomes its first text
+    if start >= body_end:
+        return body_start, body_start      # an empty section: the draft becomes its first text
     end = start
-    while end < end_of_section and lines[end].strip() and not mask[end]:
+    while end < body_end and lines[end].strip() and not mask[end]:
         end += 1
     return start, end
 
@@ -137,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     proposal = load(args.proposal)
-    path = target_path(proposal['file'])
+    path = reader.manuscript_path(proposal['file'])
     lines = _fsutil.read_lines(path)
     start, end = paragraph_span(lines, proposal.get('section') or '')
 

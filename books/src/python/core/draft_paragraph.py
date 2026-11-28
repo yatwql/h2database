@@ -48,28 +48,6 @@ def chapter_facts(lines: list[str], title: str) -> dict:
     }
 
 
-def pick_chapter(name: str | None, weakest: bool) -> str:
-    """The manuscript file to draft for, resolved from `--chapter` or the metrics."""
-    if name:
-        path = os.path.join(_config.MANUSCRIPT_DIR, name)
-        if not os.path.isfile(path):
-            raise SystemExit(f'error: no manuscript file {name}')
-        return path
-    if not weakest:
-        raise SystemExit('error: pass --chapter <file> or --weakest')
-    worst: tuple[float, str] | None = None
-    for path in _config.chapter_files(include_cover=False):
-        lines = _fsutil.read_lines(path)
-        for title, block in reader.chapter_blocks(lines):
-            row = reader.measure_chapter(title, block, reader.settings())
-            score = sum(row[key] for key in reader.GATED)
-            if worst is None or score < worst[0]:
-                worst = (score, path)
-    if worst is None:
-        raise SystemExit('error: no chapters to measure')
-    return worst[1]
-
-
 def anchors(lines: list[str], limit: int = 3) -> list[str]:
     """Existing `file:line` references in the chapter — what a draft may cite."""
     ref_re = _mdutil.source_ref_re(tuple(_config.source_suffixes()))
@@ -103,23 +81,24 @@ def _default_section(lines: list[str], task: str) -> str:
     return ''
 
 
-def section_lines(lines: list[str], section: str | None, task: str = 'lead') -> tuple[str, str]:
-    """(section title, its current text): the named one, or the default for the task."""
-    headings = _mdutil.heading_lines(lines)
-    wanted = (section or _default_section(lines, task)).strip()
+def section_lines(lines: list[str], name: str, section: str | None, task: str = 'lead',
+                  chapter: str = '') -> tuple[str, str]:
+    """(section title, its current text): the named one, or the default for the task.
+
+    The search stays inside `chapter`: a file may hold more than one H1, and the section
+    a draft replaces must belong to the chapter it was measured against.
+    """
+    bounds = _mdutil.section_span(lines, chapter) if chapter else None
+    block = lines[bounds[0]:bounds[1]] if bounds else lines
+    wanted = (section or _default_section(block, task)).strip()
     if not wanted:
-        raise SystemExit(f'error: no section to draft for in {os.path.basename(lines[0])}')
-    for index, (line, level, title) in enumerate(headings):
-        if wanted and wanted not in title:
+        raise _errors.ToolError(f'error: no section to draft for in {name}', 2)
+    for _line, _level, title in _mdutil.heading_lines(block):
+        if wanted not in title:
             continue
-        end = len(lines)
-        for later, later_level, _title in headings[index + 1:]:
-            if later_level <= level:
-                end = later
-                break
-        body = '\n'.join(lines[line + 1:end]).strip()
-        return title, body
-    raise SystemExit(f'error: section {section!r} not found in {os.path.basename(lines[0])}')
+        span = _mdutil.section_span(block, title) or (len(block), len(block))
+        return title, '\n'.join(block[span[0]:span[1]]).strip()
+    raise _errors.ToolError(f'error: section {section!r} not found in {name}', 2)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -131,9 +110,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
 
-    path = pick_chapter(args.chapter, args.weakest)
+    path, chapter = reader.chapter_target(args.chapter, args.weakest)
     lines = _fsutil.read_lines(path)
-    title, current = section_lines(lines, args.section, args.task)
+    title, current = section_lines(lines, os.path.basename(path), args.section, args.task,
+                                   chapter)
     facts = chapter_facts(lines, title)
 
     prompt = _llm_prompts.render(args.task, facts)

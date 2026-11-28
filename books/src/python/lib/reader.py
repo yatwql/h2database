@@ -6,11 +6,12 @@ answer "can a reader follow it": a section may clear every density floor and sti
 with a sentence that says nothing, show code nobody explains, or place a figure the text
 never refers to.
 
-The measurement lives here rather than in the gate because two callers need it: the gate
-(`audit/comprehension.py`) judges the floors, and the proposal valve
-(`core/apply_proposal.py`) re-measures before it accepts a rewritten paragraph. Shapes
-come from `_mdutil`, thresholds from `style.json [comprehension]`, so another book
-measures its own manuscript with the same code.
+The measurement lives here rather than in the gate because several callers need it: the
+gate (`audit/comprehension.py`) judges the floors, the proposal valve
+(`core/apply_proposal.py`) re-measures before it accepts a rewritten paragraph, and the
+two LLM tools pick the chapter they work on here (`chapter_target`), so "weakest chapter"
+means the same thing to all of them. Shapes come from `_mdutil`, thresholds from
+`style.json [comprehension]`, so another book measures its own manuscript with the same code.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from __future__ import annotations
 import os
 import re
 
-from lib import _baseline, _config, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 BASELINE_NAME = 'comprehension'
 
@@ -83,6 +84,49 @@ def _is_summary(sentence: str, config: dict) -> bool:
 def _prose_line(raw: str) -> bool:
     stripped = raw.strip()
     return bool(stripped) and not stripped.startswith(('#', '|', '---'))
+
+
+def manuscript_path(name: str) -> str:
+    """The manuscript file `name` points at, refusing anything outside manuscript/.
+
+    A name is resolved before it is trusted: `../config/base.json` does exist, so an
+    existence check alone would let a caller read a file the manuscript does not own and
+    key its scratch output on that name.
+    """
+    root = os.path.normpath(_config.MANUSCRIPT_DIR)
+    path = os.path.normpath(os.path.join(root, name))
+    if not path.startswith(root + os.sep):
+        raise _errors.ToolError(f'error: {name} is not a manuscript file', 2)
+    if not os.path.isfile(path):
+        raise _errors.ToolError(f'error: no manuscript file {name}', 2)
+    return path
+
+
+def chapter_target(name: str | None, weakest: bool) -> tuple[str, str]:
+    """(manuscript file, chapter title in it): the named file, else the weakest chapter.
+
+    The title travels with the path because one file may hold more than one H1 (a chapter
+    split across files, an appendix): the score belongs to one chapter, so a caller that
+    kept only the path would work on the file's first chapter instead of the measured one.
+    """
+    if name:
+        path = manuscript_path(name)
+        titles = [title for title, _block in chapter_blocks(_fsutil.read_lines(path))]
+        return path, (titles[0] if titles else '')
+    if not weakest:
+        raise _errors.ToolError('error: pass --chapter <file> or --weakest', 2)
+    config = settings()
+    worst: tuple[float, str, str] | None = None
+    for path in _config.chapter_files(include_cover=False):
+        lines = _fsutil.read_lines(path)
+        for title, block in chapter_blocks(lines):
+            row = measure_chapter(title, block, config)
+            score = sum(row[key] for key in GATED)
+            if worst is None or score < worst[0]:
+                worst = (score, path, title)
+    if worst is None:
+        raise _errors.ToolError('error: no chapters to measure', 2)
+    return worst[1], worst[2]
 
 
 def chapter_blocks(lines: list[str]) -> list[tuple[str, list[str]]]:
