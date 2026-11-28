@@ -1,14 +1,8 @@
 {
-  "schema": 1,
-  "gate": "content_volume",
-  "kind": "records",
-  "keyed_by": "manuscript-path",
-  "updated": "2026-11-26",
-  "note": "",
   "manuscript": {
     "files": {
       "front/copyright.md": {
-        "bytes": 789,
+        "bytes": 809,
         "lines": 19
       },
       "front/how-to-read.md": {
@@ -16,60 +10,60 @@
         "lines": 177
       },
       "front/preface.md": {
-        "bytes": 10112,
+        "bytes": 9575,
         "lines": 104
       },
       "cover.md": {
-        "bytes": 1004,
+        "bytes": 976,
         "lines": 28
       },
       "ch1-2-architecture.md": {
-        "bytes": 172542,
-        "lines": 2212
+        "bytes": 174860,
+        "lines": 2234
       },
       "ch3-packages.md": {
-        "bytes": 147945,
-        "lines": 2303
+        "bytes": 148337,
+        "lines": 2309
       },
       "ch4-5-modules-processes.md": {
-        "bytes": 227839,
-        "lines": 3975
+        "bytes": 229463,
+        "lines": 4001
       },
       "ch6-1-data-structures.md": {
-        "bytes": 145488,
-        "lines": 2867
+        "bytes": 147350,
+        "lines": 2887
       },
       "ch6-2-storage-algorithms.md": {
-        "bytes": 229484,
-        "lines": 4649
+        "bytes": 232019,
+        "lines": 4690
       },
       "ch6-3-query-algorithms.md": {
-        "bytes": 181061,
-        "lines": 3531
+        "bytes": 184821,
+        "lines": 3627
       },
       "ch7-sql-execution.md": {
-        "bytes": 243665,
-        "lines": 3688
+        "bytes": 244560,
+        "lines": 3704
       },
       "ch8-query-optimizer.md": {
-        "bytes": 264726,
-        "lines": 4499
+        "bytes": 265696,
+        "lines": 4510
       },
       "ch9-10-persistence-locking.md": {
-        "bytes": 463622,
-        "lines": 6621
+        "bytes": 465998,
+        "lines": 6653
       },
       "ch11-12-guide-summary.md": {
-        "bytes": 181965,
-        "lines": 2444
+        "bytes": 182836,
+        "lines": 2478
       },
       "appendix-a-case-studies.md": {
-        "bytes": 104199,
-        "lines": 1445
+        "bytes": 105603,
+        "lines": 1462
       },
       "appendix-b-version-changes.md": {
-        "bytes": 6797,
-        "lines": 68
+        "bytes": 7304,
+        "lines": 71
       },
       "back/glossary.md": {
         "bytes": 38194,
@@ -85,14 +79,14 @@
       }
     },
     "total": {
-      "bytes": 2451468,
-      "lines": 40043
+      "bytes": 2470437,
+      "lines": 40367
     }
   },
   "delivered": {
-    "pdf_pages": 920,
-    "pdf_bytes": 7853706,
-    "epub_bytes": 659830
+    "pdf_pages": 935,
+    "pdf_bytes": 7951710,
+    "epub_bytes": 672189
   },
   "thresholds": {
     "floor_ratio": 0.95,
@@ -101,16 +95,17 @@
   },
   "accepted_shrinks": [
     {
-      "reason": "ch7-8 拆成 ch7/ch8：内容总量不变，只是文件改名，旧键随之消失",
+      "reason": "分析期间的历史版本窗口从前言移进附录 B（rf-81）：同类文字换了位置，全书总量未减",
       "drops": [
-        "ch7-8-sql-optimizer.md: gone (was 8085 lines)"
+        "front/preface.md: bytes 10112 -> 9575",
+        "cover.md: bytes 1004 -> 976"
       ]
     }
   ],
-  "review": {
+  "reviewed": {
     "by": "Stallman WANG",
-    "at": "2026-11-26T22:47:49+08:00",
-    "commit": "946ea8577",
-    "reason": "ch7-8 拆成 ch7/ch8：内容总量不变，只是文件改名，旧键随之消失"
+    "at": "2026-11-28T13:17:00+08:00",
+    "commit": "a1ea18c73",
+    "reason": "分析期间的历史版本窗口从前言移进附录 B（rf-81）：同类文字换了位置，全书总量未减"
   }
 }
