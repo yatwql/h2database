@@ -1488,7 +1488,7 @@
           "lines": 179,
           "public": true,
           "kind": "type",
-          "summary": "Add a column to this table.",
+          "summary": "",
           "public_methods": 3,
           "api": [
             "addColumn",
@@ -5344,7 +5344,7 @@
           "lines": 37,
           "public": true,
           "kind": "type",
-          "summary": "Build the database user starting from authentication informations.",
+          "summary": "",
           "public_methods": 1,
           "api": [
             "buildUser"
@@ -11941,7 +11941,7 @@
           "lines": 715,
           "public": true,
           "kind": "type",
-          "summary": "Emulates Oracle's TO_DATE function.",
+          "summary": "The format tokens.",
           "public_methods": 5,
           "api": [
             "parse"
@@ -17263,7 +17263,7 @@
           "lines": 30,
           "public": true,
           "kind": "type",
-          "summary": "This locking method means no locking is used at all.",
+          "summary": "",
           "public_methods": 0,
           "api": [],
           "api_lines": {}
@@ -20615,7 +20615,7 @@
           "lines": 695,
           "public": true,
           "kind": "type",
-          "summary": "A keyword.",
+          "summary": "",
           "public_methods": 4,
           "api": [
             "getTokenType",

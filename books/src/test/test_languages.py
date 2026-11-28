@@ -316,11 +316,31 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
 
     def test_the_javadoc_becomes_the_unit_summary(self):
         path = self.write(
-            "Widget.java", "public class Widget { }\n/**\n * A widget that holds state.\n */\n"
+            "Widget.java", "/**\n * A widget that holds state.\n */\npublic class Widget { }\n"
         )
         module = self.analyzer.parse(path)
         self.assertEqual(module.units[0].summary, "A widget that holds state.")
         self.assertEqual(module.summary, "A widget that holds state.")
+
+    def test_a_member_doc_does_not_speak_for_a_type_without_one(self):
+        # a field or constant often carries the first Javadoc in the file; taking that
+        # one would attribute a member's comment to the type
+        path = self.write(
+            "Widget.java",
+            "public class Widget {\n"
+            "    /** A keyword. */\n"
+            "    static final String KEYWORD = \"x\";\n"
+            "}\n",
+        )
+        module = self.analyzer.parse(path)
+        self.assertEqual(module.units[0].summary, "")
+
+    def test_a_package_info_doc_speaks_for_its_package(self):
+        path = self.write(
+            "package-info.java",
+            "/**\n * Contains example types.\n */\npackage org.example;\n",
+        )
+        self.assertEqual(self.analyzer.parse(path).summary, "Contains example types.")
 
     def test_an_import_becomes_its_package_dependency(self):
         path = self.write(

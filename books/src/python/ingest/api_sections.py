@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+# A missing doc comment renders as a dash: naming a fallback rule would claim a
+# provenance the extraction does not have.
+UNKNOWN_CELL = '—'
+
 
 def _api_rows(pkgs_sorted: list) -> list[list[str]]:
     """Entry -> source coordinates, the rows of the §3 table."""
@@ -92,7 +96,7 @@ def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
                    f'{cls["public_methods"]} 个公开方法。'
                    f'它占该包实现的 {share}%，包内排名第 {n}。'),
                   '',
-                  (f'职责一句话：{cls["summary"] or "按方法名与调用点归纳"}。'
+                  (f'职责一句话：{cls["summary"] or UNKNOWN_CELL}。'
                    f'读它之前先看包级依赖（{dep_count(info)} 个），'
                    '再决定是否顺带读同包的相邻类型。'),
                   '',

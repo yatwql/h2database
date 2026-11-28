@@ -494,7 +494,7 @@ def knowledge_block(cn: int, pkgs_sorted: list[tuple[str, dict]]) -> list[str]:
         for cls in (info.get('key_classes') or [])[:2]:
             rows.append([f'`{cls["name"]}`', f'`{pkg}`', f'{cls["lines"]:,}',
                          f'{cls["public_methods"]}',
-                         cls['summary'] or '按方法名归纳'])
+                         cls['summary'] or UNKNOWN_CELL])
     if not rows:
         return []
     out = [f'## {cn}.9 知识点清单', '']
