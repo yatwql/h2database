@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""The configuration registry: which key belongs to which file, and who reads it.
+
+Three questions every configuration surface has to answer, and none of them were
+asked before this module existed (six dead keys and one contradictory pair were found
+by hand):
+
+  UNREGISTERED  a key in a config file that the registry does not know — either a typo
+                or a key no code reads; both are found here instead of months later
+  READERLESS    a registry row with no reader: the registry must not invent policy
+  DUPLICATE     the same key declared in `book.toml` and `base.json`; the merge order
+                decides which one wins, and that is not something a reader can see
+
+The registry itself is data (`_defaults/config-schema.json`), so a new key is one
+line, reviewed in the same diff as the code that reads it.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+
+from lib import _config, _fsutil
+
+SCHEMA_NAME = 'config-schema.json'
+# Files whose keys are part of a book's identity rather than the toolchain's policy.
+CONFIG_FILES = ('book.toml', 'base.json', 'style.json', 'llm_settings.json', 'llm_provider.json')
+
+
+def schema_path() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), '_defaults', SCHEMA_NAME)
+
+
+def schema() -> dict:
+    return json.loads(_fsutil.read_text(schema_path()))
+
+
+def load(name: str) -> dict:
+    """One configuration file of the active book, or {} when it is absent."""
+    path = (_config.CONFIG_PATH if name == 'book.toml'
+            else _config.config_path(name))
+    if not os.path.isfile(path):
+        return {}
+    text = _fsutil.read_text(path)
+    if name.endswith('.toml'):
+        import tomllib  # noqa: PLC0415 - only needed for the one TOML file
+
+        return tomllib.loads(text)
+    return json.loads(text)
+
+
+def leaves(data: dict, prefix: str = '') -> list[tuple[str, str]]:
+    """(dotted path, leaf name) for every scalar in a configuration mapping."""
+    out: list[tuple[str, str]] = []
+    for key, value in data.items():
+        path = f'{prefix}{key}'
+        if isinstance(value, dict):
+            out.extend(leaves(value, path + '.'))
+        elif isinstance(value, list) and value and isinstance(value[0], dict):
+            # a list of objects is data, not a knob: `sources.roots[]` carries per-tree
+            # labels that no schema can enumerate
+            continue
+        else:
+            out.append((path, key))
+    return out
+
+
+def _is_open(path: str, leaf: str, rules: list[str]) -> bool:
+    return any(fnmatch.fnmatch(path, rule) or fnmatch.fnmatch(path, rule + '.*')
+               or fnmatch.fnmatch(leaf, rule) for rule in rules)
+
+
+def findings() -> list[dict]:
+    """Every registry problem in the active book, in a stable order."""
+    registry = schema()
+    open_tables = registry.get('open_tables') or {}
+    ignored = set(registry.get('ignored') or [])
+    entries = registry.get('entries') or {}
+    out: list[dict] = []
+    declared: dict[str, list[str]] = {}
+
+    for name in CONFIG_FILES:
+        data = load(name)
+        if not data:
+            continue
+        rules = open_tables.get(name) or []
+        known = entries.get(name) or {}
+        for path, leaf in leaves(data):
+            if leaf in ignored or _is_open(path, leaf, rules):
+                continue
+            declared.setdefault(path, []).append(name)
+            if path not in known:
+                out.append({'kind': 'UNREGISTERED', 'file': name, 'key': path,
+                            'detail': 'no registry row: register it (with its reader) or remove it'})
+        for path, reader in known.items():
+            if not reader:
+                out.append({'kind': 'READERLESS', 'file': name, 'key': path,
+                            'detail': 'the registry names no reader for this key'})
+
+    for path, files in declared.items():
+        places = sorted(set(files))
+        if len(places) > 1:
+            out.append({'kind': 'DUPLICATE', 'file': ','.join(places), 'key': path,
+                        'detail': 'declared in more than one config file; the merge order decides'})
+    return out

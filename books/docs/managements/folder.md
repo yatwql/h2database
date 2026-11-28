@@ -80,6 +80,7 @@ books/docs/managements/        # 管理文档；总索引在 books/README.md「�
   testplan.md                # 质量门禁与验证命令（验证的唯一权威；门禁级别只在 §2.1/§2.2 声明）
   content-quality-policy.md  # 内容质量方针（判定分工、三种起点、基线生命周期、成本）
   changelog.md               # 版本历史
+  configuration.md           # 配置键登记表与三条判据（哪个键属于哪个文件、谁读它）
   folder.md                  # 本文件：目录结构
   technical.md               # 工具链架构约束（可机检部分由 check_architecture 守卫）
   content-standard.md        # 内容标准（跨项目复用）

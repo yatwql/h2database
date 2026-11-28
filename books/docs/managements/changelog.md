@@ -50,6 +50,8 @@
 
 - **新书脚手架带上默认事实（rf-88）**：`cover.md` 模板增「源代码信息」表，`book.toml` 模板增 `[cover]` 行名与 `[chapters.blurbs]` 样例；源树未配置时 `cover.py` 保留占位行、`version_consistency` 报一条可执行提示而不是崩溃；`_base_config` 不再写已删除的 `file_suffix`。`how-to-new-book.md` 增「新书默认带什么」：封面表、内容概要、提示语缺省（语言包 → 内置英文）、字体三层来源。
 
+- **配置键有了登记表与门禁（rf-89）**：新增 `lib/_defaults/config-schema.json`（文件 → 键 → 读者）与 `audit/config_schema.py`，判三种问题——配置里出现未登记的键、登记行没有读者、同一键在 `book.toml` 与 `base.json` 各写一遍；开放表（`chapters.*`、`providers`、`style_rules` 等）显式声明，不逐键登记。规则与执行方式写在新增的 `docs/managements/configuration.md`。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

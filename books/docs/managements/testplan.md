@@ -85,7 +85,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | HTML 目录与渲染钩子 | TOC 与内容标题 1:1、零断链；标题锚点与侧边栏/印刷目录齐备；样式与锚点钩子齐备（清单见 `technical.md` §4.4） | `structure.py`（HTML TOC / style hooks）、`render/to_html.py` | P0 |
 | 编码 | 合并稿与 HTML 均为有效 UTF-8 | `structure.py`（UTF-8 encoding） | P0 |
 | 链接与锚点 | 所有相对链接指向存在的文件；`#anchor` 命中真实标题；代码围栏内不检查 | `links.py` | P0 |
-| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理 | `doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
+| 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明 | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
 | 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/book.yml` | P0 |
 | 索引完整性 | 索引条目总数、每章条数、主条目/子条目/see-also 各自有下限（取值见配置）；条目与 see-also 全部可解析；子条目章节 ∈ 1-12 | `structure.py`、`index_xrefs.py` | P1 |
 | 术语完整性 | 术语条数达下限（取值见配置）；每条有对应章节引用；引用章节号 ∈ 1-12 | `structure.py`（glossary content） | P1 |
@@ -154,6 +154,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `style.py` | 写作硬规则（重复句、超长段、表格规模） | 只管结构化的文字规则 |
 | `style_rules.py` | `style.json [style_rules]` 的词表与排版规则 | 配置驱动，改词表不动代码 |
 | `style_schema.py` | `style.json` 结构是否合法、文档/配置是否混放 | 只验配置形状 |
+| `config_schema.py` | 每个配置键都有登记与读者；同一键不得在两个配置文件里各写一遍 | 只管登记，不评判取值 |
 | `content_depth.py` | 内容深度（前向引用、术语覆盖、摘录新鲜度、练习指向） | 只管"读者能不能跟上" |
 | `source_refs.py` | 源码坐标与符号是否仍然有效 | 只验坐标，不验内容 |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | 只管版本号 |
