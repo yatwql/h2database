@@ -38,6 +38,24 @@ def load(path: str) -> dict[str, Any]:
         return {}
 
 
+def source_version() -> str:
+    """The analyzed tree's version, as the digest recorded it.
+
+    The inventory is the digest's own record of the tree it walked, so it wins over
+    the configured value, which a person can edit without re-digesting. An empty
+    string means "not known" — callers leave the field alone rather than print
+    ``unknown`` on a cover.
+    """
+    recorded = str(load(inventory_path()).get('source_version') or '')
+    if recorded:
+        return recorded
+    try:
+        resolved = _config.versions().get('source')
+    except _config.ConfigError:
+        return ''
+    return resolved if isinstance(resolved, str) and resolved != 'unknown' else ''
+
+
 def diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """What changed between two inventories: packages, files, lines."""
     old_packages = set(old.get("packages") or {})

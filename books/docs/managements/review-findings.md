@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 79`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-78，
+> **编号源**：`rf-next = 81`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-80，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -16,6 +16,9 @@
 | rf-76 | 第 6 章跨三个文件出现同号小节 | **已解决**：三个文件改为跨文件连续编号 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 引用与区间引用同步改写；校验脚本确认无重号、所有引用都指向存在的小节 |
 | rf-77 | `manuscript_files()` 在 `audit/content_volume.py` 与 `lib/_volume.py` 各有一份几乎相同的实现；把审计侧改为委托后，用例在整套运行时变红——`lib/_volume` 持有导入期的 `_config`，被前一用例换过书后仍指向旧根 | **已解决**：审计侧只留一行委托，测量归 `lib/_volume`；根因是夹具只丢 `lib._config`、不丢 `lib._volume`（以及裸名 `_volume`），旧模块仍绑着旧 `_config`，现于 `_fixture.refresh_config()` 一并丢弃并清掉 `lib._volume` 属性 |
 | rf-78 | 「这一行是代码还是正文」在二十余处各写一遍状态机：`captions` / `figure_clusters` / `exercises` 三处整函数重复，`claims` / `evidence` 各自重定义 `FENCE_RE`，`style.py` 一家十三遍 | **已解决**：`lib/_mdutil.fence_mask()` 给出唯一定义，十一个模块的逐行扫描改取掩码，三处重复函数与两处 `FENCE_RE` 删除；重构前后十个审计的 `--json` 输出逐字节相同 |
+
+| rf-79 | 封面「源代码信息」表是手写的：源树已换到 2.5.259-SNAPSHOT，首页仍写 2.4.249-SNAPSHOT、229,575 行、测试 344 个/99,396 行；`cover_stats` 只刷新「版本 v6.6 · 日期 · 行数」那行，`version_consistency` 的 COVER 也只比对那行，于是 PDF/HTML/EPUB 首页一直展示错的源码版本 | **已解决**：`cover.py` 从源清单（`source-inventory.json`）与两棵树测量后写回这几行，行名由 `book.toml [cover]` 声明、测试树由 `[sources].test_root` 声明；版本解析与门禁共用 `lib/_source_state.source_version()`；COVER 增加「表里的版本/文件数/行数必须等于清单」的判据 |
+| rf-80 | 试验台丢模块只丢 `sys.modules`，不删 `lib` 包上的同名属性，于是 `from lib import _source_state` 拿到绑定旧书的副本；rf-77 的 `lib._volume` 是同一根因的第一个受害者，这次在 `_source_state` 上再犯一次 | **已解决**：`_fixture.refresh_config()` 按丢掉的模块名统一清理 `lib` 上的属性，不再逐个列举；新增 `_source_state` 也自动生效 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

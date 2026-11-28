@@ -65,6 +65,21 @@ version = "2.5.259-SNAPSHOT"       # 可选：逐一解析不到时用
 # roots = [{ label = "main", path = "../src/main" }]     # 多根时用这个，label 必填且唯一
 repo = "https://github.com/owner/project"   # 可选：源码在 git 仓库里时，克隆到 data/srcref/
 ref = "main"                               # 可选：分支/标签/提交
+test_root = "../src/test"          # 可选：测试树，只为封面「测试文件数/行数」测量
+```
+
+封面的「源代码信息」表由 `cover.py` 写回：数值来自源清单（`data/state/source-inventory.json`）
+与上面两棵树，行名由 `[cover]` 声明——换一本书只改行名，不改脚本。
+
+```toml
+[cover]
+version_row = "H2 版本"            # 「| H2 版本 | 2.5.259-SNAPSHOT |」这一行
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"           # 默认写「清单刷新日期」；changed_note 可覆盖
 ```
 
 `repo` 声明后，`core/fetch_source.py` 把仓库克隆到 `books/data/srcref/<owner>__<name>/`

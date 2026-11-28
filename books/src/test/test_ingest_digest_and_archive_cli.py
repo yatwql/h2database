@@ -80,6 +80,9 @@ class MergeRootsTest(unittest.TestCase):
 
         book = unittest.mock.MagicMock()
         book.source_roots.return_value = fake_roots()
+        # the stand-in book answers for the roots; the state paths still have to be
+        # real, because the digest reports what moved since the previous inventory
+        book.state_path.side_effect = lambda name: os.path.join(self.root, 'data', 'state', name)
 
         buffer = io.StringIO()
         with unittest.mock.patch.object(self.digest, 'digest', side_effect=fake_digest), \

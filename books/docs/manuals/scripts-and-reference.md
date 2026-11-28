@@ -151,7 +151,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 
 | 脚本 | 作用 |
 | --- | --- |
-| `cover.py` | 更新 `cover.md` 的版本、更新日期、行数、图数、引用数 |
+| `cover.py` | 更新 `cover.md` 的版本、更新日期、行数、图数、引用数，以及「源代码信息」表（版本、源文件/行数、测试规模由源清单与两棵树测量；行名见 `book.toml [cover]`） |
 | `glossary.py` | 术语表：默认按章文件生成草稿、`--coverage` 覆盖率、`--validate` 章节引用 |
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |

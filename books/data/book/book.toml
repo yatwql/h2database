@@ -119,7 +119,19 @@ ingest_prose = false
 [sources]
 src_main = "../h2/src/main"
 pom_root = "../h2/pom.xml"
+test_root = "../h2/src/test"
 version = "2.5.259-SNAPSHOT"
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后
+# 写回，行名由书决定，所以换一本书只需改这几行。
+version_row = "H2 版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"
 
 # 编辑风格档：这本书按哪一档「优秀技术书要素」来写，以及逐项覆盖。
 # 档位三选一：manual（手册型）、tutorial（教程型）、hands-on（实战型）。

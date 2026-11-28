@@ -436,19 +436,35 @@ def resolve_script(script: str) -> str:
     raise FileNotFoundError(f"script not found: {script}")
 
 
+# The lib modules that hold a `_config` (or a `_log`) they read at import time: dropping
+# them from `sys.modules` is not enough, because `from lib import _config` answers with the
+# package attribute, and that copy still points at the book in force when it was imported.
+# `lib._volume` and `lib._source_state` have both shipped that bug (rf-77, rf-80).
+BOOK_STATE_MODULES = (
+    "_config",
+    "_log",
+    "_volume",
+    "_source_state",
+    "_baseline",
+    "_browser",
+    "_editorial",
+)
+
+
 def refresh_config(root: str) -> None:
     """Point lib._config at ``root`` and drop every cached config module."""
     os.environ["BOOK_ROOT"] = root
-    for key in (
+    stale = (
         "_config",
         "lib._config",
         "lib._baseline",
+        "lib._fsutil",
+        "_fsutil",
         "lib._volume",
         "_volume",
         "lib._browser",
         "lib._source_state",
         "lib._errors",
-        "lib._fsutil",
         "lib._log",
         "_log",
         "app",
@@ -461,11 +477,15 @@ def refresh_config(root: str) -> None:
         "core.settings",
         "html_cache",
         "factblocks",
-    ):
+    )
+    for key in stale:
         sys.modules.pop(key, None)
+    # `from lib import _config` returns the *attribute*, not the module found in
+    # sys.modules: dropping the cache without dropping the attribute hands the next
+    # module the copy bound to the previous book (rf-77 and rf-80 both came from this).
     lib = sys.modules.get("lib")
     if lib is not None:
-        for attribute in ("_config", "_log", "_volume"):
+        for attribute in BOOK_STATE_MODULES:
             if hasattr(lib, attribute):
                 delattr(lib, attribute)
 

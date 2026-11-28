@@ -109,5 +109,71 @@ class VersionConsistencyTest(unittest.TestCase):
         for key in ('versions', 'problems', 'warnings'):
             self.assertIn(key, payload)
 
+class CoverSourceInfoTest(unittest.TestCase):
+    """The cover's source-info table repeats what the digest measured."""
+
+    ROWS = {
+        'version_row': 'H2 版本',
+        'files_row': '源文件数',
+        'lines_row': '源码行数',
+    }
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, 'version_consistency')
+        # `[cover]` declares the row labels; `[sources]` already exists in the
+        # fixture book, so nothing else is appended.
+        path = os.path.join(self.root, 'data', 'book', 'book.toml')
+        with open(path, 'a', encoding='utf-8') as fh:
+            fh.write('\n[cover]\n' + ''.join(
+                f'{key} = "{value}"\n' for key, value in self.ROWS.items()))
+        self.version = self.mod._config.versions()['doc']
+        self.inventory = os.path.join(self.root, 'data', 'state', 'source-inventory.json')
+        os.makedirs(os.path.dirname(self.inventory), exist_ok=True)
+        with open(self.inventory, 'w', encoding='utf-8') as fh:
+            json.dump({'source_version': '2.5.259-SNAPSHOT',
+                       'totals': {'files': 843, 'lines': 232284}}, fh)
+
+    def cover(self, version='2.5.259-SNAPSHOT', files='843 个 Java 文件', lines='232,284 行'):
+        text = (f'# 测试之书\n\n> 版本 v{self.version} · 2026-01-01 · 1,000 行\n\n'
+                '| 项目 | 数据 |\n|------|------|\n'
+                f'| H2 版本 | {version} |\n| 源文件数 | {files} |\n| 源码行数 | {lines} |\n')
+        path = os.path.join(self.root, 'data', 'manuscript', 'cover.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+
+    def run_main(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main([])
+        return code, buffer.getvalue()
+
+    def test_a_cover_that_agrees_with_the_inventory_passes(self):
+        self.cover()
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_a_stale_source_version_fails(self):
+        self.cover(version='2.4.249-SNAPSHOT')
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn('源代码信息', out)
+
+    def test_a_stale_line_count_fails(self):
+        self.cover(lines='229,575 行')
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn('232,284', out)
+
+    def test_a_cover_without_the_table_is_not_judged(self):
+        path = os.path.join(self.root, 'data', 'manuscript', 'cover.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(f'# 测试之书\n\n> 版本 v{self.version} · 2026-01-01 · 1,000 行\n')
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+
 if __name__ == '__main__':
     unittest.main()

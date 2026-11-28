@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -647,6 +648,66 @@ class MakeEnvironmentTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"BOOK_ALLOW_SYSTEM_PYTHON": "1"}):
             code, out = _fixture.run_inproc(self.root, "make.py", "--help")
         self.assertEqual(code, 0, out[-300:])
+
+
+class StaleBuildBeforeDeliveryTest(unittest.TestCase):
+    """`deliver` renders from `dist/`: a manuscript edit must not be delivered stale."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, 'make')
+
+    def dist(self, name: str) -> str:
+        path = os.path.join(self.root, 'dist', name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    def stamp_dist(self, stamp: float) -> None:
+        for name in ('test-book.md', 'test-book.html'):
+            path = self.dist(name)
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write('x')
+            os.utime(path, (stamp, stamp))
+
+    def stamp_cover(self, stamp: float) -> None:
+        cover = os.path.join(self.root, 'data', 'manuscript', 'cover.md')
+        os.utime(cover, (stamp, stamp))
+
+    def test_a_newer_manuscript_asks_for_the_build_steps(self):
+        now = time.time()
+        self.stamp_dist(now - 60)
+        self.stamp_cover(now)
+        self.assertEqual(self.mod.stale_build_steps(),
+                         ('cover_stats', 'rebuild_merged', 'to_html'))
+
+    def test_a_built_manuscript_needs_no_build(self):
+        # every manuscript file carries the fixture's own mtime, so the build has to
+        # sit after them; a fixed past timestamp would be stale by construction
+        now = time.time()
+        self.stamp_cover(now - 60)
+        self.stamp_dist(now)
+        self.assertEqual(self.mod.stale_build_steps(), ())
+
+    def test_missing_artifacts_always_ask_for_the_build(self):
+        self.assertEqual(self.mod.stale_build_steps(),
+                         ('cover_stats', 'rebuild_merged', 'to_html'))
+
+    def test_an_explicit_only_list_is_left_alone(self):
+        steps = [('to_pdf', 'render/to_pdf.py', (), 'deliver')]
+        self.assertEqual(self.mod._with_stale_build(steps, 'deliver', True), steps)
+
+    def test_a_delivery_run_gains_the_build_it_depends_on(self):
+        steps = [('to_pdf', 'render/to_pdf.py', (), 'deliver')]
+        out = self.mod._with_stale_build(steps, 'deliver', False)
+        self.assertEqual([step[0] for step in out][:3],
+                         ['cover_stats', 'rebuild_merged', 'to_html'])
+        self.assertEqual(out[-1][0], 'to_pdf')
+
+    def test_a_check_run_is_not_prepended(self):
+        steps = [('structure', 'audit/structure.py', (), 'verify')]
+        self.assertEqual(self.mod._with_stale_build(steps, 'check', False), steps)
 
 
 if __name__ == "__main__":

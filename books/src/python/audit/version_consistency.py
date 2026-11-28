@@ -36,7 +36,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _source_state
 
 DOC_HEAD_RE = re.compile(r'^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)', re.MULTILINE)
 MANIFEST_RE = re.compile(r'<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->')
@@ -129,6 +129,51 @@ def title_problems() -> list[str]:
 COVER_VERSION_RE = re.compile(r'版本\s+v([\d.]+(?:-dev)?)')
 
 
+def _table_row(text: str, label: str) -> str:
+    """The value cell of one `| label | value |` row, or '' when the row is absent."""
+    if not label:
+        return ''
+    match = re.search(rf'^\|\s*{re.escape(label)}\s*\|\s*(.*?)\s*\|$', text, flags=re.MULTILINE)
+    return match.group(1) if match else ''
+
+
+def _row_count(cell: str) -> int:
+    digits = re.sub(r'[^\d]', '', cell)
+    return int(digits) if digits else 0
+
+
+def source_info_problems(text: str, label: str) -> list[str]:
+    """The cover's source-info table repeats what the digest measured, not what it once saw.
+
+    `cover.py` writes those rows from the inventory and the source trees, so a row that
+    disagrees with the inventory means the cover was edited by hand — and the first page
+    of every artifact would then state the wrong version for the analyzed tree.
+    """
+    rows = _config.book_section('cover')
+    if not rows:
+        return []
+    problems: list[str] = []
+    version = _source_state.source_version()
+    version_row = str(rows.get('version_row') or '')
+    shown = _table_row(text, version_row)
+    if shown and version and shown != version:
+        problems.append(f'{label}: 源代码信息「{version_row}」= {shown}，源树为 {version}')
+    inventory_path = _config.state_path('source-inventory.json')
+    if not os.path.isfile(inventory_path):
+        return problems
+    try:
+        totals = (json.loads(_fsutil.read_text(inventory_path)) or {}).get('totals') or {}
+    except (OSError, ValueError):
+        return problems
+    for key, field in (('files_row', 'files'), ('lines_row', 'lines')):
+        row = str(rows.get(key) or '')
+        shown = _table_row(text, row)
+        measured = int(totals.get(field) or 0)
+        if shown and measured and _row_count(shown) != measured:
+            problems.append(f'{label}: 源代码信息「{row}」= {shown}，清单为 {measured:,}')
+    return problems
+
+
 def cover_problems() -> list[str]:
     """The cover is a display surface: its version is the configured one."""
     path = _config.manuscript('cover.md')
@@ -143,7 +188,7 @@ def cover_problems() -> list[str]:
         return [f'{label}: no "版本 vX" line']
     if match.group(1) != _config.VERSION:
         return [f'{label}: shows v{match.group(1)}, config says v{_config.VERSION}']
-    return []
+    return source_info_problems(text, label)
 
 
 def artifact_text(path: str) -> str | None:

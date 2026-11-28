@@ -269,7 +269,8 @@
 
 ### 4.3 `manuscript/` 手稿维护层
 
-- `cover.py`：统计章节数、图数、行数并回写封面，是"统计数字唯一来源"。
+- `cover.py`：统计章节数、图数、行数并回写封面，是"统计数字唯一来源"；封面
+  「源代码信息」表的版本、源文件/行数、测试规模也由它从源清单与两棵树写回。
 - `glossary.py`、`index.py`、`terms.py`：术语表、索引与术语标注的生成与校验。
 - `case_studies.py`：附录 A 的案例骨架，按 `data/book/case-studies.toml` 展开。
 - `snapshot.py`：把历史稿导入只读快照（见第 7 节）。

@@ -586,11 +586,47 @@ def _selection_errors(args) -> int:
     return 0
 
 
+DELIVERY_GROUPS = ('deliver', 'print')
+STALE_BUILD = ('cover_stats', 'rebuild_merged', 'to_html')
+
+
+def stale_build_steps() -> tuple[str, ...]:
+    """The build a delivery run repeats because the manuscript moved since `dist/` was written.
+
+    `deliver` renders from `dist/`, and the manuscript is what it renders — the cover is
+    manuscript text. An edit made after the last build would otherwise be delivered as the
+    previous text, so the build steps run first. The declared groups keep their names: the
+    manuals quote them, and this only prepends what the delivery depends on.
+    """
+    merged, html = _config.merged_md(), _config.merged_html()
+    if not os.path.exists(merged) or not os.path.exists(html):
+        return STALE_BUILD
+    built = min(os.path.getmtime(merged), os.path.getmtime(html))
+    for path in _config.all_manuscript_files():
+        if os.path.exists(path) and os.path.getmtime(path) > built:
+            return STALE_BUILD
+    return ()
+
+
+def _with_stale_build(steps: list[Step], command: str, only: bool) -> list[Step]:
+    """Prepend the stale build steps to a delivery run (never to an explicit --only)."""
+    if command not in DELIVERY_GROUPS or only:
+        return steps
+    stale = set(stale_build_steps())
+    if not stale:
+        return steps
+    chosen = {step[0] for step in steps}
+    prefix = [step for step in STEPS if step[0] in stale and step[0] not in chosen]
+    if prefix:
+        print('前一步没跑：手稿比 dist/ 新，先重建合并稿与 HTML')
+    return prefix + steps
+
+
 def _run_steps(args) -> int:
     """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
         os.environ['BOOK_SLOW'] = '1'
-    steps = _select(args)
+    steps = _with_stale_build(_select(args), args.command, bool(args.only))
     if not steps:
         print('nothing to do')
         return 0

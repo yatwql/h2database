@@ -34,6 +34,10 @@
 
 - **文档按实测校对（四处命令与两处事实）**：`scripts-and-reference.md` 里 `glossary.py` 的 `--check`/`--update`、`captions.py` 的 `--fix`、`pdf_invariants.py --pdf` 都不存在，改为实际参数；`how-to-use-cli.md` 说 `--only` 取 `make.py check --list` 的步骤名，而 `--list` 没有实现，改为运行输出里的 `.. <名字>`；`excerpts` 计划里的 `content_depth.py --list` 同样不存在。`technical.md` 补 `lib/_volume` 一行（测量归它、门禁只判定），并把「围栏判定」写进「形状只定义一次」，同时把图注形状的「六个 audit 模块」纠正为七个加 `manuscript/cover.py`。
 
+- **封面源代码信息由脚本写回（rf-79）**：这几行原先是手写的，源树换到 2.5.259-SNAPSHOT 后首页仍写 2.4.249-SNAPSHOT、229,575 行、测试 344 个/99,396 行，`cover_stats` 与 COVER 判据都只看「版本 vX」那行。现由 `cover.py` 从 `data/state/source-inventory.json` 与源码/测试两棵树测量写回，行名归 `book.toml [cover]`、测试树归 `[sources].test_root`；`version_consistency` 增加「表里的版本、文件数、行数必须等于清单」的判据。试验台同时修掉丢模块不删 `lib` 属性导致的旧副本（rf-80）。
+
+- **交付前补上重建（流程）**：`make.py deliver` / `print` 只跑渲染那几步，手稿（含封面）改了之后直接交付会把旧合并稿与旧 HTML 渲染成新产物——这次封面修完仍出了旧数字就是这个原因。现在交付前比较手稿与 `dist/` 的时间，手稿更新就先跑 `cover_stats → rebuild_merged → to_html`（`--only` 时不动）；组名与手册里引用的步骤列表不变。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与
