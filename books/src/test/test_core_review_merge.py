@@ -45,13 +45,61 @@ SYNTHETIC = {'section': '1.2 小节', 'quote': '这一段的论述从背景直�
 STALE = {'section': '1.2 小节', 'quote': '这句话正文里早就没有了。',
          'reason': '过期的引用', 'evidence': ''}
 
+# One file, two H1 chapters: `--chapter <file>` names the first of them, and the gates
+# report lines against the whole file.
+TWO_CHAPTERS = """# 第1章 测试章节
 
-class ReviewMergeTest(unittest.TestCase):
+## 1.1 小节
+
+第一节的正文，只说第一个 H1 里的事。
+
+## 1.9 本章小结
+
+第一节的小结。
+
+# 第2章 测试章节
+
+## 2.1 小节
+
+第二节的正文，只说第二个 H1 里的事。
+
+## 2.9 本章小结
+
+第二节的小结。
+"""
+
+
+def claims_json(*lines: int) -> dict:
+    """A `claims.py --json` payload, in the shape the gate actually prints."""
+    return {'counts': {'files': {'ch1-test.md': len(lines)}, 'total': len(lines)},
+            'regressions': [],
+            'findings': {'ch1-test.md': [{'line': line, 'text': f'第 {line} 行的强断言'}
+                                         for line in lines]}}
+
+
+def depth_json(*lines: int) -> dict:
+    """A `content_depth.py --json` payload, in the shape the gate actually prints."""
+    return {'count': len(lines), 'by_kind': {'EXCERPT': len(lines)}, 'new': 0,
+            'stale': [],
+            'findings': [{'file': 'ch1-test.md', 'line': line, 'kind': 'EXCERPT',
+                          'detail': f'第 {line} 行的摘录漂移'} for line in lines]}
+
+
+class MergeCase(unittest.TestCase):
+    """One fixture book whose `ch1-test.md` holds `TEXT`, and a gate pair to mock.
+
+    A file may hold more than one H1, so `TEXT` is what a case varies: the chapter the
+    merge measures is the property under test, not a detail of the fixture.
+    """
+
+    TEXT = CHAPTER
+    TITLE = '第1章 测试章节'
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name, extra={
-            'data/manuscript/ch1-test.md': CHAPTER,
+            'data/manuscript/ch1-test.md': self.TEXT,
         })
         self.mod = _fixture.load_module(self.root, 'review_merge')
         self.manuscript = os.path.join(self.root, 'data', 'manuscript', 'ch1-test.md')
@@ -60,27 +108,16 @@ class ReviewMergeTest(unittest.TestCase):
     # -- helpers ---------------------------------------------------------
     def line_of(self, needle: str) -> int:
         """1-based line of the first line of the chapter that contains `needle`."""
-        for number, line in enumerate(CHAPTER.splitlines(), 1):
+        for number, line in enumerate(self.TEXT.splitlines(), 1):
             if needle in line:
                 return number
         raise AssertionError(needle)
 
-    def claims(self, *lines: int) -> dict:
-        return {'counts': {'files': {'ch1-test.md': len(lines)}}, 'regressions': [],
-                'findings': {'ch1-test.md': [{'line': line, 'text': f'第 {line} 行的强断言'}
-                                             for line in lines]}}
-
-    def depth(self, *lines: int) -> dict:
-        return {'count': len(lines), 'by_kind': {'EXCERPT': len(lines)}, 'new': 0,
-                'stale': [],
-                'findings': [{'file': 'ch1-test.md', 'line': line, 'kind': 'EXCERPT',
-                              'detail': f'第 {line} 行的摘录漂移'} for line in lines]}
-
     def write_review(self, findings: list[dict], *, name: str = 'ch1-test.json',
-                     file: str = 'ch1-test.md') -> str:
+                     file: str = 'ch1-test.md', chapter: str | None = None) -> str:
         path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review', name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        payload = {'file': file, 'chapter': '第1章 测试章节', 'section': '第1章 测试章节',
+        payload = {'file': file, 'chapter': chapter or self.TITLE, 'section': chapter or self.TITLE,
                    'findings': findings}
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump(payload, fh, ensure_ascii=False)
@@ -88,8 +125,8 @@ class ReviewMergeTest(unittest.TestCase):
 
     def merge(self, *args: str, claims: dict | None = None,
               depth: dict | None = None) -> tuple[int, str]:
-        payloads = {'claims.py': claims if claims is not None else self.claims(),
-                    'content_depth.py': depth if depth is not None else self.depth()}
+        payloads = {'claims.py': claims if claims is not None else claims_json(),
+                    'content_depth.py': depth if depth is not None else depth_json()}
 
         def fake_run(command, **_kwargs):
             self.commands.append(list(command))
@@ -115,11 +152,15 @@ class ReviewMergeTest(unittest.TestCase):
                 return item['status']
         raise AssertionError(f'{section} is not in {report["sections"]}')
 
+
+class ReviewMergeTest(MergeCase):
+    """One H1 chapter: the caller names the file, the review names the chapter."""
+
     # -- classification --------------------------------------------------
     def test_a_section_flagged_by_both_sides_is_the_intersection(self):
         self.write_review([IN_LEAD])
         code, out = self.merge('--chapter', 'ch1-test.md',
-                               claims=self.claims(self.line_of('正文引用')))
+                               claims=claims_json(self.line_of('正文引用')))
         self.assertEqual(code, 0, out[-300:])
         report = self.merged()
         self.assertEqual(report['counts']['intersection'], 1)
@@ -140,24 +181,34 @@ class ReviewMergeTest(unittest.TestCase):
     def test_a_section_only_the_gates_name_is_advisory(self):
         self.write_review([])
         code, out = self.merge('--chapter', 'ch1-test.md',
-                               depth=self.depth(self.line_of('小结。')))
+                               depth=depth_json(self.line_of('小结。')))
         self.assertEqual(code, 0, out[-300:])
         report = self.merged()
         self.assertEqual(report['counts']['script_only'], 1)
         self.assertEqual(self.status_of(report, '1.9 本章小结'), 'script_only')
         self.assertEqual(report['sections'][0]['script'][0]['kind'], 'EXCERPT')
 
+    def test_a_section_named_in_prose_still_joins_the_gates(self):
+        """The fuzzy match alone decides must-fix: a paraphrased title must still join."""
+        self.write_review([{**IN_LEAD, 'section': '1.1 小节里的阈值'}])
+        code, out = self.merge('--chapter', 'ch1-test.md',
+                               claims=claims_json(self.line_of('正文引用')))
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual([row['section'] for row in report['sections']], ['1.1 小节'])
+        self.assertEqual(report['sections'][0]['status'], 'intersection')
+
     def test_a_gate_line_is_mapped_to_the_section_above_it(self):
         self.write_review([])
         code, out = self.merge('--chapter', 'ch1-test.md',
-                               claims=self.claims(self.line_of('这一段的论述')))
+                               claims=claims_json(self.line_of('这一段的论述')))
         self.assertEqual(code, 0, out[-300:])
         self.assertEqual(self.status_of(self.merged(), '1.2 小节'), 'script_only')
 
     def test_the_report_lists_the_intersection_first(self):
         self.write_review([SYNTHETIC, IN_LEAD])
         code, out = self.merge('--chapter', 'ch1-test.md',
-                               claims=self.claims(self.line_of('正文引用')))
+                               claims=claims_json(self.line_of('正文引用')))
         self.assertEqual(code, 0, out[-300:])
         statuses = [row['status'] for row in self.merged()['sections']]
         self.assertEqual(statuses, ['intersection', 'model_only'])
@@ -184,7 +235,7 @@ class ReviewMergeTest(unittest.TestCase):
         def silent_run(command, **_kwargs):
             if command[1].endswith('claims.py'):
                 return mock.Mock(stdout='Traceback (most recent call last)')
-            body = json.dumps(self.depth(self.line_of('小结。')), ensure_ascii=False)
+            body = json.dumps(depth_json(self.line_of('小结。')), ensure_ascii=False)
             return mock.Mock(stdout=body)
 
         buffer = io.StringIO()
@@ -195,6 +246,34 @@ class ReviewMergeTest(unittest.TestCase):
         report = self.merged()
         self.assertEqual(report['unavailable'], ['claims'])
         self.assertIn('claims', buffer.getvalue())
+
+    def test_the_real_gates_json_is_what_the_merge_reads(self):
+        """The seam is the gates' own output, so run them instead of restating their shapes."""
+        gates = ('claims', 'content_depth')
+        for gate in gates:
+            try:
+                _fixture.resolve_script(f'{gate}.py')
+            except FileNotFoundError:
+                self.skipTest(f'{gate}.py is not installed')
+        self.write_review([IN_LEAD])
+        code, out = _fixture.run_inproc(self.root, 'core/review_merge.py',
+                                        '--chapter', 'ch1-test.md')
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual(report['unavailable'], [])
+        rows = [row for section in report['sections'] for row in section['script']]
+        self.assertTrue(rows, 'the fixture trips neither gate, so the seam is untested')
+        self.assertTrue(all(section['section'] for section in report['sections']),
+                        report['sections'])
+        self.assertEqual(len(rows), sum(self.printed_findings(gate) for gate in gates))
+
+    def printed_findings(self, gate: str) -> int:
+        """How many findings `gate --json` really prints for the fixture chapter."""
+        payload = json.loads(_fixture.run(self.root, f'{gate}.py', '--json').stdout)
+        found = payload['findings']
+        if isinstance(found, dict):
+            return len(found.get('ch1-test.md') or [])
+        return len([row for row in found if row['file'] == 'ch1-test.md'])
 
     # -- files and safety ------------------------------------------------
     def test_the_manuscript_is_byte_identical_afterwards(self):
@@ -227,7 +306,7 @@ class ReviewMergeTest(unittest.TestCase):
     def test_json_output_carries_the_counts_and_the_written_path(self):
         self.write_review([IN_LEAD])
         code, out = self.merge('--chapter', 'ch1-test.md', '--json',
-                               claims=self.claims(self.line_of('正文引用')))
+                               claims=claims_json(self.line_of('正文引用')))
         self.assertEqual(code, 0, out[-300:])
         payload = json.loads(out)
         self.assertEqual(payload['counts']['intersection'], 1)
@@ -289,6 +368,37 @@ class ReviewMergeTest(unittest.TestCase):
         self.assertIn('没有可读的输入', payload['reason'])
         path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review', 'ch1-test.merged.json')
         self.assertFalse(os.path.isfile(path))
+
+
+class SiblingChapterMergeTest(MergeCase):
+    """Two H1 chapters in one file: the review says which one was read."""
+
+    TEXT = TWO_CHAPTERS
+
+    def test_the_merge_measures_the_chapter_the_review_names(self):
+        first = {'section': '1.1 小节', 'quote': '第一节的正文',
+                 'reason': '只说第一个 H1 里的事', 'evidence': ''}
+        second = {'section': '2.1 小节', 'quote': '第二节的正文',
+                  'reason': '只说第二个 H1 里的事', 'evidence': ''}
+        self.write_review([first, second], chapter='第2章 测试章节')
+        code, out = self.merge('--chapter', 'ch1-test.md')
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual(report['chapter'], '第2章 测试章节')
+        self.assertEqual([row['section'] for row in report['sections']], ['2.1 小节'])
+        self.assertEqual(report['dropped'], 1)
+        self.assertIn('第2章 测试章节', out)
+
+    def test_a_gate_finding_in_the_sibling_chapter_is_elsewhere(self):
+        self.write_review([], chapter='第2章 测试章节')
+        code, out = self.merge('--chapter', 'ch1-test.md',
+                               claims=claims_json(self.line_of('第一节的正文'),
+                                                  self.line_of('第二节的正文')))
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual(report['elsewhere'], 1)
+        self.assertEqual([row['section'] for row in report['sections']], ['2.1 小节'])
+        self.assertIn('别章', out)
 
 
 class SemanticReviewAdvisoryTest(unittest.TestCase):

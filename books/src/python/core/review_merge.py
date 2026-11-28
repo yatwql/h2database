@@ -11,8 +11,12 @@ It is read-only toward everything it reads. The line-anchored gates run as child
 processes (the audit layer is downstream of this one, and its `--json` output is the
 seam, not an import); each of their findings has its line turned into the section that
 line sits under; the review's findings are re-verified against the chapter, because a
-review may be older than the text it reviewed. The result is written to
-`data/tmp/llm/review/<chapter>.merged.json` — no manuscript, no baseline, no gate verdict:
+review may be older than the text it reviewed. `content_depth --json` cuts its `findings`
+at 120 rows while `count` keeps the untruncated total, so a short list there is a cut
+list, not an empty one.
+
+The result is written to `data/tmp/llm/review/<chapter>.merged.json` — no manuscript, no
+baseline, no gate verdict:
 
   intersection  a gate and the review name the same section — must fix
   model_only    only the review named it — a semantic judgement, advisory
@@ -91,6 +95,19 @@ def gate_findings(gate: str, payload: dict, name: str) -> list[dict]:
     return [{'gate': gate, 'line': int(item.get('line') or 0),
              'kind': str(item.get('kind') or ''), 'detail': str(item.get(detail) or '')}
             for item in items if item.get('file') == name]
+
+
+def reviewed_chapter(lines: list[str], chapter: str, review: dict) -> str:
+    """The chapter to merge against: the review's own when it names an H1 of this file.
+
+    `--chapter` names a file and a file may hold more than one H1, so the caller and the
+    review can disagree about which chapter is being merged. The review is the narrower
+    statement — it says what was actually read — so its `chapter` wins when the file has
+    an H1 by that name; a name no H1 answers leaves the caller's choice alone.
+    """
+    named = str(review.get('chapter') or '')
+    titles = [title for title, _start, _end in reader.chapter_span(lines)]
+    return named if named in titles else chapter
 
 
 def chapter_bounds(lines: list[str], chapter: str) -> tuple[int, int]:
@@ -203,7 +220,9 @@ def load_review(path: str, name: str) -> dict:
     """The review file, refusing what is not a review of this manuscript.
 
     A review of another chapter would merge against the wrong text, so the file's own
-    `file` field is checked when it carries one. Both refusals are usage errors: the
+    `file` field is checked here when it carries one. Its `chapter` field names a chapter
+    rather than a file, and which H1s the file holds is only known once the text is read,
+    so `merge` adopts it there (`reviewed_chapter`). Every refusal is a usage error: the
     input is named by the caller, and naming the wrong input is a call to fix.
     """
     if not os.path.isfile(path):
@@ -222,9 +241,14 @@ def load_review(path: str, name: str) -> dict:
 
 def merge(path: str, chapter: str, review: dict, payloads: dict[str, dict | None],
           review_path: str) -> dict:
-    """The merged view: this chapter's gate findings beside the review's, by section."""
+    """The merged view: the merged chapter's gate findings beside the review's, by section.
+
+    The chapter is the review's own when it names one (`reviewed_chapter`): the caller
+    only names a file, and a file may hold several chapters.
+    """
     lines = _fsutil.read_lines(path)
     name = os.path.basename(path)
+    chapter = reviewed_chapter(lines, chapter, review)
     start, end = chapter_bounds(lines, chapter)
     headings = section_titles(lines, chapter)
     script_rows: list[dict] = []
