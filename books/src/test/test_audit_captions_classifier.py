@@ -42,12 +42,6 @@ class TestCaptionClassifier(unittest.TestCase):
     def test_qualified_suffix_passes(self):
         self.assertIsNone(self.classify("展示 MVStore 四层架构与写入路径对比"))
 
-    def test_fence_detection(self):
-        lines = ["正文", "```text", "**图 1-1: 代码块内不算**:", "```", "结尾"]
-        flags = _audit_captions._strip_fences(lines)
-        self.assertEqual(len(flags), len(lines))
-        self.assertTrue(flags[2], "caption inside a fence must be skipped")
-        self.assertFalse(flags[0])
 
 
 if __name__ == "__main__":

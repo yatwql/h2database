@@ -30,7 +30,7 @@ import re
 from collections import Counter, defaultdict
 from typing import TypedDict
 
-from lib import _config, _fsutil
+from lib import _config, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -80,7 +80,7 @@ def warn(fname, line, msg, level="WARN"):
 
 def _paragraph_line_groups(lines) -> list[list[int]]:
     """Line indices grouped into prose paragraphs, skipping fences, headings and tables."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     paragraphs: list[list[int]] = []
     current: list[int] = []
 
@@ -91,17 +91,14 @@ def _paragraph_line_groups(lines) -> list[list[int]]:
 
     for i, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            if not in_fence:
-                flush()
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i]:
+            if i == 0 or not in_fence[i - 1]:
+                flush()  # a paragraph never runs into a fenced block
             continue
         if re.match(r"^#{1,4}\s", stripped) or not stripped or stripped == "---":
             flush()
             continue
-        if re.match(r"^\|.*\|$", stripped) or stripped.startswith((">", "```")):
+        if re.match(r"^\|.*\|$", stripped) or stripped.startswith(">"):
             continue
         current.append(i)
     flush()
@@ -185,14 +182,11 @@ def detect_sentence_monotony(lines, fname):
 def detect_repeated_connectors(lines, fname):
     """Detect repeated use of same connector within adjacent sentences."""
     connector_words = ["同时", "另外", "此外", "而且", "并且", "因此", "然而", "但是", "不过"]
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
 
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i - 1]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -225,15 +219,12 @@ def detect_repeated_connectors(lines, fname):
 
 def detect_weak_verb_xing(lines, fname):
     """Detect '进行' + verb constructions ('进行分析', '进行讨论')."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     pattern = re.compile(r"(?<!正在)进行[的]?[一-鿿]{2,4}")
 
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i - 1]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -259,13 +250,10 @@ def detect_forbidden_phrases(lines, fname):
     """Flag phrases banned by style.json [prose].forbid_phrases."""
     if not FORBID_PHRASES:
         return
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped or stripped.startswith((">", "#", "|")):
+        if in_fence[i - 1] or not stripped or stripped.startswith((">", "#", "|")):
             continue
         for phrase in FORBID_PHRASES:
             if phrase in stripped:
@@ -274,14 +262,11 @@ def detect_forbidden_phrases(lines, fname):
 
 def detect_excessive_de(lines, fname):
     """Detect excessive '的' in a single line as a marker of nested modification."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
 
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i - 1]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -310,7 +295,7 @@ def detect_excessive_de(lines, fname):
 
 def detect_vague_qi(lines, fname):
     """Detect potentially ambiguous '其' reference."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     # '其' is ambiguous when it could refer to one of multiple
     # candidate subjects in the preceding text.
     # Simple heuristic: flag '其' + verb constructions when the
@@ -318,10 +303,7 @@ def detect_vague_qi(lines, fname):
 
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i - 1]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -357,14 +339,11 @@ def detect_vague_qi(lines, fname):
 
 def detect_passive_abuse(lines, fname):
     """Detect overuse of passive voice marker '被'."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
 
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[i - 1]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -381,17 +360,14 @@ def detect_passive_abuse(lines, fname):
 
 def calculate_readability_metrics(lines, fname):
     """Calculate per-chapter readability metrics (non-WARN, stats only)."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     total_chars = 0
     sentence_count = 0
     cn_char_count = 0
 
-    for line in lines:
+    for index, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[index]:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -425,13 +401,10 @@ def detect_colloquial(lines, fname):
         (r"众所周知", '学术写作应避免"众所周知"，直接陈述事实'),
         (r"总的来说", '口语化总结，建议使用"综上所述"'),
     ]
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped:
+        if in_fence[i - 1] or not stripped:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -452,13 +425,10 @@ def detect_redundant_adverbs(lines, fname):
         (r"本质上", '冗余副词"本质上"，建议直接陈述'),
         (r"其实\b", '冗余副词"其实"，建议直接陈述或删除'),
     ]
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped:
+        if in_fence[i - 1] or not stripped:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -479,13 +449,10 @@ def detect_vague_modifiers(lines, fname):
         (r"极其[一-鿿]", '空泛修饰"极其X"，建议使用更具体的描述'),
         (r"相当[一-鿿]{1,2}[的\w]", '空泛修饰"相当X"，建议使用更具体的描述'),
     ]
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped:
+        if in_fence[i - 1] or not stripped:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -500,13 +467,10 @@ def detect_vague_modifiers(lines, fname):
 
 def detect_long_sentences(lines, fname):
     """Detect overly long sentences (>60 Chinese chars without punctuation)."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped:
+        if in_fence[i - 1] or not stripped:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue
@@ -525,13 +489,10 @@ def detect_long_sentences(lines, fname):
 
 def detect_mixed_code(lines, fname):
     """Detect inline code spans containing mixed Chinese and English."""
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
-        if stripped.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence or not stripped:
+        if in_fence[i - 1] or not stripped:
             continue
         if re.match(r"^#{1,4}\s", stripped):
             continue

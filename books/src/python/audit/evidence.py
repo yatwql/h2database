@@ -33,7 +33,6 @@ from lib import _config, _errors, _fsutil, _mdutil
 
 SYMBOL_RE = re.compile(r"\b[A-Z]\w{2,}\.\w{2,}\s*\(")
 CLASS_RE = re.compile(r"`[A-Z]\w{2,}`")
-FENCE_RE = re.compile(r"^\s*```")
 HEADING_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_RE = re.compile(r"^\s*\|")
 PARAGRAPH_MIN = 80
@@ -53,13 +52,13 @@ def paragraphs(text: str) -> list[str]:
     """Substantive paragraphs: prose only, no fences, tables or headings."""
     out: list[str] = []
     buffer: list[str] = []
-    in_fence = False
-    for line in text.splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
+    lines = text.splitlines()
+    in_fence = _mdutil.fence_mask(lines)
+    for index, line in enumerate(lines):
+        if in_fence[index]:
             buffer = []
             continue
-        if in_fence or HEADING_RE.match(line) or TABLE_RE.match(line):
+        if HEADING_RE.match(line) or TABLE_RE.match(line):
             continue
         if line.strip():
             buffer.append(line.strip())

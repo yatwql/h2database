@@ -58,18 +58,6 @@ BRIDGE_HINTS = (
     '将这', '本组图',
 )
 
-def _strip_fences(lines: list[str]) -> list[bool]:
-    inside = [False] * len(lines)
-    fence_open = False
-    for i, raw in enumerate(lines):
-        stripped = raw.strip()
-        if stripped.startswith('```'):
-            fence_open = not fence_open
-            inside[i] = True
-            continue
-        inside[i] = fence_open
-    return inside
-
 def _has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
     """Inspect the prose preceding the cluster's first figure for a bridge.
 
@@ -103,7 +91,7 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     each consecutive pair sits within `window` lines of each other.
     """
     lines = _fsutil.read_lines(path)
-    in_fence = _strip_fences(lines)
+    in_fence = _mdutil.fence_mask(lines)
 
     fig_lines: list[tuple[int, str]] = []  # (1-indexed line, fig id)
     for idx, raw in enumerate(lines):

@@ -145,15 +145,30 @@ def html_headings(html: str) -> list[dict]:
     ]
 
 
+def fence_mask(lines: list[str]) -> list[bool]:
+    """True for every line that belongs to a fenced block, fence lines included.
+
+    Every gate that scans a chapter line by line needs the same answer — "is this
+    line code, not prose?" — and each wrote its own state machine for it. The
+    answer is here, so a change to the fence rule lands in one place.
+    """
+    mask = [False] * len(lines)
+    inside = False
+    for index, raw in enumerate(lines):
+        if _FENCE_RE.match(raw):
+            inside = not inside
+            mask[index] = True
+        else:
+            mask[index] = inside
+    return mask
+
+
 def iter_headings(lines: list[str]) -> list[tuple[int, str, str]]:
     """Return (level, title, slug) for every heading outside fenced blocks."""
     out: list[tuple[int, str, str]] = []
-    in_fence = False
-    for raw in lines:
-        if _FENCE_RE.match(raw):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+    mask = fence_mask(lines)
+    for index, raw in enumerate(lines):
+        if mask[index]:
             continue
         m = _HEADING_RE.match(raw.rstrip("\n"))
         if m:

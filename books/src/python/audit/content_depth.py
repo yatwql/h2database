@@ -75,12 +75,9 @@ def check_prerequisites(path: str, chapter_no: int, owners: dict[str, list[int]]
     out = []
     text = chapter_text(path)
     lines = text.split('\n')
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for index, line in enumerate(lines, 1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence or line.lstrip().startswith('#'):
+        if in_fence[index - 1] or line.lstrip().startswith('#'):
             continue
         spans = set(re.findall(r'`([A-Za-z_][A-Za-z0-9_.]*)`', line))
         for name, chapter_nos in owners.items():

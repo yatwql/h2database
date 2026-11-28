@@ -35,10 +35,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 BASELINE_KEY = "claims"
-FENCE_RE = re.compile(r"^\s*```")
 HEADING_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_RE = re.compile(r"^\s*\|")
 QUOTE_RE = re.compile(r"^\s*>")
@@ -95,14 +94,14 @@ def prose_sentences(text: str) -> list[tuple[int, str]]:
     """
     endings = _config.sentence_endings()
     out: list[tuple[int, str]] = []
-    in_fence = False
+    lines = text.splitlines()
+    in_fence = _mdutil.fence_mask(lines)
     buffer, started = "", 0
-    for number, line in enumerate(text.splitlines(), start=1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
+    for number, line in enumerate(lines, start=1):
+        if in_fence[number - 1]:
             buffer = ""
             continue
-        if in_fence or HEADING_RE.match(line) or TABLE_RE.match(line):
+        if HEADING_RE.match(line) or TABLE_RE.match(line):
             continue
         stripped = QUOTE_RE.sub("", line).strip() if not line.startswith("#") else line
         if not stripped:

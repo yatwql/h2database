@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 78`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-77，
+> **编号源**：`rf-next = 79`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-78，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -15,6 +15,7 @@
 | --- | --- | --- |
 | rf-76 | 第 6 章跨三个文件出现同号小节 | **已解决**：三个文件改为跨文件连续编号 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 引用与区间引用同步改写；校验脚本确认无重号、所有引用都指向存在的小节 |
 | rf-77 | `manuscript_files()` 在 `audit/content_volume.py` 与 `lib/_volume.py` 各有一份几乎相同的实现；把审计侧改为委托后，用例在整套运行时变红——`lib/_volume` 持有导入期的 `_config`，被前一用例换过书后仍指向旧根 | **已解决**：审计侧只留一行委托，测量归 `lib/_volume`；根因是夹具只丢 `lib._config`、不丢 `lib._volume`（以及裸名 `_volume`），旧模块仍绑着旧 `_config`，现于 `_fixture.refresh_config()` 一并丢弃并清掉 `lib._volume` 属性 |
+| rf-78 | 「这一行是代码还是正文」在二十余处各写一遍状态机：`captions` / `figure_clusters` / `exercises` 三处整函数重复，`claims` / `evidence` 各自重定义 `FENCE_RE`，`style.py` 一家十三遍 | **已解决**：`lib/_mdutil.fence_mask()` 给出唯一定义，十一个模块的逐行扫描改取掩码，三处重复函数与两处 `FENCE_RE` 删除；重构前后十个审计的 `--json` 输出逐字节相同 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 
@@ -65,9 +66,9 @@
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/ingest/chapters.py` 892 行 | 占比 97%，章节正文已按小节组拆成模块版图 / 接口坐标 / 阅读路径 / 设计权衡 / 深读要点 / 术语 / 小结 / 视角 / 检查清单九个助手（每章事实只在 `_chapter_context` 算一次），剩余方向是骨架生成与语言适配调用两段（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
-| `src/python/audit/style.py` 648 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），剩余方向是共享解析（行扫描、句切分）上提到 `lib/_mdutil` |
-| `src/python/lib/_config.py` 828 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
+| `src/python/ingest/chapters.py` 886 行 | 占比 97%，章节正文已按小节组拆成模块版图 / 接口坐标 / 阅读路径 / 设计权衡 / 深读要点 / 术语 / 小结 / 视角 / 检查清单九个助手（每章事实只在 `_chapter_context` 算一次），剩余方向是骨架生成与语言适配调用两段（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
+| `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
+| `src/python/lib/_config.py` 838 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1（2026-11-26 发布）

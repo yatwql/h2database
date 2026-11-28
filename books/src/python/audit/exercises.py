@@ -41,7 +41,7 @@ import re
 import sys
 from glob import glob
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -86,19 +86,6 @@ EXERCISE_LEAD = re.compile(r"^\*\*(\d+)\.\s*([🟢🔵🟠])(★+)\s*(.+?)\*\*\s
 ANCHOR_RE = re.compile(r"§\d+(?:\.\d+)*[a-z]?|第\d+章")
 
 
-def _scan_fences(lines: list[str]) -> list[bool]:
-    """Mark each line as inside-fence so we don't pattern-match diagram art."""
-    inside = [False] * len(lines)
-    fence_open = False
-    for i, raw in enumerate(lines):
-        if raw.lstrip().startswith("```"):
-            fence_open = not fence_open
-            inside[i] = True
-            continue
-        inside[i] = fence_open
-    return inside
-
-
 def _empty_slot(chapter: int | None = None) -> dict:
     return {"chapter": chapter, "summary_line": None, "exercises_line": None, "further_line": None}
 
@@ -141,7 +128,7 @@ def parse_chapter_slots(lines: list[str]) -> list[dict]:
     slots: list[dict] = []
     current = _empty_slot()
 
-    for kind, chapter, line_number in _heading_events(lines, _scan_fences(lines)):
+    for kind, chapter, line_number in _heading_events(lines, _mdutil.fence_mask(lines)):
         if kind == "chapter":
             # Only a chapter that already reached its summary becomes a slot.
             if current["chapter"] is not None and current["summary_line"]:
@@ -173,7 +160,7 @@ def parse_exercises(lines: list[str], start_line: int, end_line: int) -> list[di
     the 1-indexed line of the next H2 (exclusive). Exercises are emitted
     in document order.
     """
-    fence = _scan_fences(lines)
+    fence = _mdutil.fence_mask(lines)
     out: list[dict] = []
     i = start_line  # skip the heading itself (start_line is 1-indexed)
     cur: dict | None = None
@@ -220,7 +207,7 @@ def find_section_end(lines: list[str], start_line: int) -> int:
 
     Falls back to len(lines)+1 if there is no following H2.
     """
-    fence = _scan_fences(lines)
+    fence = _mdutil.fence_mask(lines)
     for i in range(start_line, len(lines)):  # start_line is 1-indexed
         if fence[i]:
             continue

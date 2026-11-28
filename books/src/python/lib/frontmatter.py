@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from lib import _mdutil
+
 CHAPTER_LINE = re.compile(r'^# 第[\d一二三四五六七八九十百]+章')
 HEADING_LINE = re.compile(r'^(#{1,6}) \S')
 
@@ -46,13 +48,9 @@ def count_headings(lines: list[str], depth: int) -> int:
     number wrong.
     """
     total = 0
-    in_fence = False
-    for line in lines:
-        stripped = line.lstrip()
-        if stripped.startswith('```'):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+    in_fence = _mdutil.fence_mask(lines)
+    for index, line in enumerate(lines):
+        if in_fence[index]:
             continue
         match = HEADING_LINE.match(line)
         if match and len(match.group(1)) <= depth:

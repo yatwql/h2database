@@ -92,6 +92,23 @@ class ShapingSamplesTest(unittest.TestCase):
                                  (f'{chapter}-{index}', f'展示第{index}张图'))
 
 
+class FenceMaskTest(unittest.TestCase):
+    """One answer to "is this line code?", shared by every line-scanning gate."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module('lib._mdutil')
+
+    def test_the_fence_lines_and_their_body_are_marked(self):
+        lines = ['正文', '```text', '**图 1-1: 代码块内不算**:', '```', '结尾']
+        self.assertEqual(self.mdutil.fence_mask(lines), [False, True, True, True, False])
+
+    def test_a_fence_left_open_marks_the_rest_of_the_file(self):
+        self.assertEqual(self.mdutil.fence_mask(['a', '```', 'b']), [False, True, True])
+
+    def test_an_indented_fence_still_counts(self):
+        self.assertEqual(self.mdutil.fence_mask(['   ```', 'x']), [True, True])
+
+
 class UnclosedFenceTest(unittest.TestCase):
     def setUp(self):
         self.mdutil = importlib.import_module('lib._mdutil')

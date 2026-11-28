@@ -13,6 +13,7 @@
 
 ### 变更
 
+- **围栏判定归一（rf-78）**：「这一行是代码还是正文」原先在二十余处各写一遍状态机，同一个问题在 `captions` / `figure_clusters` / `exercises` 里甚至整函数重写。现统一到 `lib/_mdutil.fence_mask()`，十一个模块的逐行扫描只取掩码，`claims` / `evidence` 里重复定义的 `FENCE_RE` 一并删除。用 `--json` 逐个比对重构前后十一个审计的输出，逐字节相同（含 `structure` / `figures`）。文件膨胀登记表三行按实测重写（`file_length.py --update-ledger`），`ingest/chapters.py` 886 行、`audit/style.py` 609 行、`lib/_config.py` 838 行。
 - **手稿文件清单只留一份实现（rf-77）**：`manuscript_files()` 原在 `audit/content_volume.py` 与 `lib/_volume.py` 各写一遍，现审计侧只做委托，测量归 `lib/_volume`。此前不敢合，是因为整套跑时变红：试验台本只丢 `lib._config`，`lib/_volume` 仍握着导入期那份旧配置，换书后依旧指向旧根；现在 `_fixture.refresh_config()` 把 `lib._volume` 与裸名 `_volume` 一并丢弃，并清掉 `lib._volume` 模块属性。
 - **摘录比对规则收成一份（技术债）**：`audit/content_depth.py` 与 `manuscript/excerpt.py` 各自实现过「摘录行是否等于源码行」，且已经分叉（一边把空行当差异，一边不当）。现统一到 `lib/_mdutil` 的四个函数，两处调用方只做委托，随之删掉两个变成死代码的包装。手册与文本同步：章末必备段落从四段改为五段（含常见误区）。
 - **第 6 章小节号跨文件连续（rf-76）**：三个手稿文件此前各自从 6.x 起编，`ch6-1` 的 6.4–6.7 与 `ch6-2` 重号、6.8–6.11 与 `ch6-3` 重号，`§6.4` 之类的引用有歧义。现统一为 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 与区间引用一并改写；`content-standard.md` 同时补上「小节号全书唯一、多文件章节跨文件连续」这条规则。

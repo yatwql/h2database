@@ -24,10 +24,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
-FENCE_RE = re.compile(r"^\s*```")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 CJK = r"\u4e00-\u9fff"
@@ -90,7 +89,7 @@ def check_file(path: str) -> list[dict]:
     findings: list[dict] = []
     name = os.path.basename(path)
     lines = _fsutil.read_lines(path)
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     list_blocks: list[list[bool]] = []
     list_endings: list[bool] = []
 
@@ -103,10 +102,7 @@ def check_file(path: str) -> list[dict]:
 
     for lineno, raw in enumerate(lines, 1):
         stripped = raw.rstrip("\n")
-        if FENCE_RE.match(stripped):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if in_fence[lineno - 1]:
             continue
 
         heading = HEADING_RE.match(stripped)

@@ -103,20 +103,6 @@ class Violation:
         return d
 
 
-def _strip_fences(lines: list[str]) -> list[bool]:
-    """Return parallel array marking which lines are inside a fenced block."""
-    inside = [False] * len(lines)
-    fence_open = False
-    for i, raw in enumerate(lines):
-        stripped = raw.strip()
-        if stripped.startswith("```"):
-            fence_open = not fence_open
-            inside[i] = True  # the fence itself counts as inside
-            continue
-        inside[i] = fence_open
-    return inside
-
-
 def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
     """Return (kind, suggestion) for a single title.
 
@@ -167,7 +153,7 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
         except OSError as exc:
             print(f"warning: cannot read {path}: {exc}", file=sys.stderr)
             continue
-        in_fence = _strip_fences(lines)
+        in_fence = _mdutil.fence_mask(lines)
         for idx, raw in enumerate(lines):
             if in_fence[idx]:
                 continue

@@ -187,17 +187,10 @@ def extract_references(chapter_files: list[str] | None = None, docs_dir: str | N
             continue
         lines = _fsutil.read_lines(ch_path)
 
-        in_fence = False
+        in_fence = _mdutil.fence_mask(lines)
         for i, line in enumerate(lines, 1):
-            stripped = line.strip()
-
-            # Toggle fence on backtick-fence lines
-            if stripped.startswith("```"):
-                in_fence = not in_fence
-                continue
-
-            # Skip content inside fences
-            if in_fence:
+            # Content inside a fence is code, not a reference the reader can follow
+            if in_fence[i - 1]:
                 continue
 
             # Extract all references on this line
@@ -239,12 +232,9 @@ def extract_symbol_claims(
         if not os.path.exists(ch_path):
             continue
         lines = _fsutil.read_lines(ch_path)
-        in_fence = False
+        in_fence = _mdutil.fence_mask(lines)
         for i, line in enumerate(lines, 1):
-            if line.strip().startswith("```"):
-                in_fence = not in_fence
-                continue
-            if in_fence:
+            if in_fence[i - 1]:
                 continue
             for m in SYMBOL_RE.finditer(line):
                 claims.append(SymbolClaim(ch_name, i, m.group(1), m.group(2)))
