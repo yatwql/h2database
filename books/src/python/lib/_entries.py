@@ -27,6 +27,8 @@ STANDALONE = frozenset(
         # drafting and review
         "core/apply_proposal.py",         # the valve for a drafted paragraph
         "core/draft_paragraph.py",        # asks the model for one paragraph, as a proposal
+        # generating manuscript blocks
+        "ingest/figureblocks.py",         # draws a dependency figure into a chapter
         # measurement and diagnosis
         "audit/compare.py",               # two states of the book; `make.py compare` writes
         "audit/pdf_invariants.py",        # PDF invariants against no reference build

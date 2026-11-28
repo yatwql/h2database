@@ -227,6 +227,7 @@
 | `_version` | 工具链语义化版本（唯一定义处） | 与书籍版本（`book.toml`）、被分析源码版本三向分离 |
 | `_llm` | LLM 客户端：provider 路由、密钥只读环境变量 | 只有 `app` 与 ingest 散文场景可导入 |
 | `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`） | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明 |
+| `figurekit` | 图形排版：依赖图（`depends_on` 边 + 计数）、调用链（带出处）、块封装 | 纯函数、排序固定 → 字节一致；宽度用 `_mdutil.display_width`，与检查侧同一把尺 |
 | `metrics` | 度量：手稿结构/引用/密度与产物（PDF/EPUB/HTML/MD）的页数、字符、字体、表格 | 两侧同一套计数，形状取自 `_mdutil` 与 `[sources].suffixes`，不含任何书名；`audit/compare.py` 只差值与排版 |
 | `_config_schema` | 配置键登记表：文件 → 键 → 读者；开放表与忽略键 | `docs/managements/configuration.md` 是规则，`_defaults/config-schema.json` 是登记本体；`audit/config_schema.py` 判未登记/无读者/重复 |
 | `_facts` | 身份事实：书籍版本、更新日期、被分析树的版本；内容概要表（章节/附录行）；`fill()` 回填 `{{token}}` | 手稿只写引用（封面与前置页），合并稿与产物才有值；概要用章节 H1 + `[chapters.blurbs]` 生成，行名与标题不再手抄 |

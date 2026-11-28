@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import re
+import unicodedata
 
 from lib import _config
 
@@ -170,6 +171,15 @@ def fence_mask(lines: list[str]) -> list[bool]:
         else:
             mask[index] = inside
     return mask
+
+
+def display_width(text: str) -> int:
+    """Print width in columns: East-Asian wide/fullwidth characters take two.
+
+    The diagram budget (`ascii_max_cols`) and the generated figures both count columns,
+    so the rule lives here rather than in whichever module drew first.
+    """
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
 
 
 def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:

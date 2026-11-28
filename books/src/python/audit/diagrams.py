@@ -40,9 +40,8 @@ import json
 import os
 import re
 import sys
-import unicodedata
 
-from lib import _baseline, _config, _errors, _fsutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 _ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
 _ASCII_EDGE_RE = re.compile(r"^\s*\|.*\|\s*$")
@@ -51,9 +50,7 @@ _BOX_EDGE_RE = re.compile(r"^\s*[┌└├│┏┗┣╔╚╠].*[┐┘┤│�
 Violation = tuple[str, int, str, str]  # file, line, kind, detail
 
 
-def display_width(text: str) -> int:
-    """Print width in columns: East-Asian wide/fullwidth characters take two."""
-    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+display_width = _mdutil.display_width   # the rule lives in lib/_mdutil now
 
 
 def text_blocks(lines: list[str]) -> list[tuple[int, list[str]]]:

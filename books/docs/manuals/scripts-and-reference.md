@@ -149,6 +149,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `ingest/outline.py` | 清单 → 章节大纲 `data/state/outline.json`（`--json`） |
 | `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结交给 LLM）、`--force`（覆盖已有正文；默认跳过） |
 | `ingest/languages/{java,python,rust}.py` | 语言分析器（库），由 digest 按 `[sources]` 选择 |
+| `figureblocks.py --chapter <文件> [--write] [--json]` | 由源码清单的 `depends_on` 与 `[chapters.packages]` 归属画出依赖图，写进 `<!-- generated:figure:deps -->` 块；`--write` 才落盘，重复运行字节一致 |
 
 ## 7. 手稿维护 `src/python/manuscript/`
 
