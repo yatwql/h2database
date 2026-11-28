@@ -46,6 +46,8 @@
 
 - **字体策略写成显式规则（rf-84、rf-85）**：字体来源分三层——内置缺省 → 生成机实际扫描 → `[toolchain] font_stack_*` 覆盖；屏幕与 EPUB 用完整候选，印刷侧只命名单面 TrueType 族（`fonts.print_stack()`），由 `html_shell` 在 `@media print` 里绑定。起因是「给中文标题真粗体」的 `@font-face` 尝试：Chromium 只嵌入 TrueType，CFF/`.ttc` 会描成 Type3，交付判据直接拦下（473 → 3,999 → 10,051 个 Type3），路线已撤销，规则留下来。
 
+- **字体配置写在哪讲清楚了（rf-86）**：`font_stack_sans` / `font_stack_mono` 属于本书的 `data/config/base.json [toolchain]`（不是 `book.toml`）；`how-to-config.md` 给出 JSON 示例、生效顺序与三条确认命令，`make.py doctor` 增加 `font/screen`、`font/print`、`font/code` 三行显示实际生效的栈。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

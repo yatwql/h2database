@@ -30,7 +30,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _baseline, _config, _errors, _fsutil, _log
+from lib import _baseline, _config, _errors, _fsutil, _log, fonts
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 def coverage_baseline_path() -> str:
@@ -347,6 +347,11 @@ def doctor() -> int:
         if not found:
             problems += 1
         print(f'  {module:<11} : {status:<7} (needed by {users})')
+    # The font roles are resolved from the host plus this book's configuration, so the
+    # effective stacks are part of "what will the next build look like".
+    print(f'  font/screen : {fonts.sans_stack()}')
+    print(f'  font/print  : {fonts.print_stack()}')
+    print(f'  font/code   : {fonts.print_stack(tuple(fonts.DEFAULT_MONO), "monospace")}')
     print(f'  manuscript  : {_config.MANUSCRIPT_DIR}')
     print(f'  artifacts   : {_config.DIST_DIR}')
     missing = _config.missing_files()

@@ -268,7 +268,7 @@
 `chapters.py` 只负责章节骨架；附录的坐标表与练习由 `ingest/appendix.py` 渲染，
 表格排版共用 `lib/_mdutil.table()`。
 
-字体有三层来源，判定都在 `lib/fonts.py`，与书和源码仓库无关：内置缺省列表（`DEFAULT_SANS` / `DEFAULT_MONO`）→ 生成机的字体索引（fontconfig / 字体目录扫描）→ 书配置 `[toolchain] font_stack_*` 的覆盖。解析时先排**单面文件**的族，集合字体（`.ttc`）与未安装的族靠后。印刷再收紧一档：Chromium 只能嵌入 TrueType 轮廓，CFF/`.otf` 与集合字体在 PDF 里会变成 Type3（不可检索、不可子集），所以 `print_stack()` 只命名单面 TrueType 族，`html_shell` 用 `--font-print-sans` / `--font-print-mono` 在 `@media print` 里绑定；屏幕与 EPUB 用完整候选列表。
+字体有三层来源，判定都在 `lib/fonts.py`，候选写在 `data/config/base.json [toolchain] font_stack_*`，与具体书和源码仓库无关：内置缺省列表（`DEFAULT_SANS` / `DEFAULT_MONO`）→ 生成机的字体索引（fontconfig / 字体目录扫描）→ 书配置 `[toolchain] font_stack_*` 的覆盖。解析时先排**单面文件**的族，集合字体（`.ttc`）与未安装的族靠后。印刷再收紧一档：Chromium 只能嵌入 TrueType 轮廓，CFF/`.otf` 与集合字体在 PDF 里会变成 Type3（不可检索、不可子集），所以 `print_stack()` 只命名单面 TrueType 族，`html_shell` 用 `--font-print-sans` / `--font-print-mono` 在 `@media print` 里绑定；屏幕与 EPUB 用完整候选列表。
 
 ### 4.3 `manuscript/` 手稿维护层
 

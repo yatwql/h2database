@@ -103,6 +103,19 @@ class MakeDriverTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("MISSING", buffer.getvalue())
 
+    def test_doctor_names_the_font_roles_it_will_use(self):
+        """A font is configured in the book's base.json; doctor must show what won."""
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.make.doctor()
+        out = buffer.getvalue()
+        for role in ("font/screen", "font/print", "font/code"):
+            self.assertIn(role, out)
+        # the print stack never names a collection-only family: Chromium would emit Type3
+        print_line = next(line for line in out.splitlines() if "font/print" in line)
+        if self.make.fonts.index().get("Noto Sans CJK SC"):
+            self.assertNotIn("Noto Sans CJK SC", print_line)
+
     def test_doctor_passes_when_everything_is_present(self):
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),

@@ -168,6 +168,29 @@ python books/src/python/audit/editorial.py --update-baseline   # 审过之后记
 
 ### 版式与字体（`toolchain.layout_*`、`font_stack_*`）
 
+这些键都写在**这本书的** `data/config/base.json` 的 `[toolchain]` 表里（不是 `book.toml`：
+版式与字体是排版策略，换一本书可以完全不同）。暗色示例——只写想指定的族，没写的键用内置缺省：
+
+```json
+{
+  "toolchain": {
+    "font_stack_sans": ["Noto Sans CJK SC", "DejaVu Sans", "Droid Sans Fallback"],
+    "font_stack_mono": ["JetBrains Mono", "DejaVu Sans Mono", "Droid Sans Fallback"]
+  }
+}
+```
+
+生效顺序：**书里写的候选** → 生成机上真的装了才保留 → 内置缺省补位；未安装的族静默跳过，
+不会让构建失败。印刷时再过滤一次：CFF/`.ttc` 族在这里被剔除（见下表最后一行）。
+
+确认实际用了什么：
+
+```bash
+python books/src/python/make.py doctor        # font/screen、font/print、font/code 三行就是生效的栈
+python books/src/python/audit/font_coverage.py   # 指定字体是否覆盖本书的全部字符（缺哪些字）
+python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否全部嵌入、Type3 是否超限
+```
+
 密度只在一处配置，PDF、HTML、EPUB 共用同一套解析：
 
 | 键 | 作用 |
@@ -248,7 +271,7 @@ base.json 的 `[toolchain]` 段另有两类键：`balance_max_min_ratio`（正�
 | 术语中英别名与「不算术语」词表 | `data/book/glossary.toml`（按书可选） | 文档 |
 | 案例流水线、附录标题/开篇、思考题 | `data/book/case-studies.toml`（按书可选，`[headers.<scenario>]` 可只给部分键） | 文档 |
 | 编辑风格档（哪些要素必选、下限多少） | `book.toml [editing]`（可缺省；`[editing.profile].name` 三选一：`manual`/`tutorial`/`hands-on`，`[editing.elements.<名>]` 逐项覆盖） | 文档 |
-| LLM 提示语 | `book.toml [llm.prompts]`（`lead`／`summary`，占位符 `{pkgs}` `{lines}` `{title}` `{top}`）；不写则用语言包的 `prompts`，语言包也没有时用内置英文兜底 |
+| LLM 提示语 | `book.toml [llm.prompts]`（`lead`／`summary`，占位符 `{pkgs}` `{lines}` `{title}` `{top}`）；不写则用语言包的 `prompts`，语言包也没有时用内置英文兜底 | 文档 |
 | LLM 起草契约 | `book.toml [llm_tasks]`（可缺省；`[llm_tasks.default]` 与 `[llm_tasks.tasks.<名>]` 给 `min_chars`/`max_chars`/`single_paragraph`/`allow_unknown_digits`，判据在 `lib/_llm_contract.py`） | 文档 |
 | 书籍身份与展示文案（书名、作者、页眉、产物名） | `data/book/book.toml [book]/[project]` | 文档 |
 

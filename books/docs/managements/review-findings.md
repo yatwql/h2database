@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 86`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-85，
+> **编号源**：`rf-next = 87`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-86，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -28,6 +28,8 @@
 
 | rf-84 | 为了给中文标题真粗体，把 `.ttc` 里的 SC 面抽成子集用 `@font-face` 注入；Chromium 只嵌入 TrueType 轮廓，CFF/`.otf` 一律描成 Type3——`verify_pdf` 报 473（电子）/ 3,999（打印）/ 10,051 个 Type3，交付直接失败 | **已解决**：撤销注入路线，把规则写成显式的字体策略——印刷栈 `print_stack()` 只命名单面 TrueType 族，屏幕与 EPUB 保留完整候选；中文粗体不作为目标（本机没有单面 TrueType 的粗体中文字体） |
 | rf-85 | `@media print` 里的 `font-family: var(--font-print-*)` 一度在 `:root` 里没有定义（注入点没匹配上），未定义变量让 Chromium 退回无法嵌入的默认字体，Type3 反而从 473 涨到 3,999 | **已解决**：`apply_font_stacks()` 一次写入四个角色变量，并有测试断言生成物里四个变量齐全 |
+
+| rf-86 | 字体配置只写了键名（`font_stack_sans` / `font_stack_mono`），没写它住在哪个文件；操作者要改字体时得翻代码才知道是 `data/config/base.json [toolchain]`，而 `make.py doctor` 也不显示生效的栈 | **已解决**：`how-to-config.md` 补文件位置、JSON 示例、生效顺序与三条确认命令；`doctor` 增 `font/screen`、`font/print`、`font/code` 三行；`technical.md` 的字体策略段落点明配置文件 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 
