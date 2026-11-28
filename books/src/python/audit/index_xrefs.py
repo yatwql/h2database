@@ -40,14 +40,8 @@ def index_path() -> str:
 
 # ---- Patterns ----
 
-MAIN_ENTRY_RE = re.compile(r"^- (.+?)(?:\s+——?\s+|\s+—\s+)(§|第|附录)(.*)$")
-MAIN_ENTRY_HEAD_RE = re.compile(r"^- (.+?)\s*(?:——?|—)\s*(.*)$")
-MAIN_ENTRY_NO_REF_RE = re.compile(r"^- (.+?)\s*$")
-SUB_ENTRY_RE = re.compile(r"^  - (.+?)\s*(?:——?|—)\s*(.*)$")
-SUB_ENTRY_NO_REF_RE = re.compile(r"^  - (.+?)\s*$")
 SEE_ALSO_RE = re.compile(r"^  see also:\s*(.+)$")
 SECTION_REF_RE = re.compile(r"§(\d+)(?:\.\d+)*")
-APPENDIX_REF_RE = re.compile(r"附录\s*[A-Z]")
 HEADING_RE = re.compile(r"^## (.+)$")
 
 # Common Chinese category suffixes that act as descriptive labels rather than

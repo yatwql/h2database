@@ -42,7 +42,6 @@ LEDGER_DOCS = ("changelog.md", "review-findings.md")
 # repeated, and a repeated level drifts from the one that is checked
 LEVEL_SECTIONS = ("2.1", "2.2")
 CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage")
-MANAGEMENTS = os.path.join("docs", "managements")
 
 
 PLAN_ROOT = ("docs", "plan")
@@ -206,7 +205,6 @@ LOCUS_WINDOW = 15
 MANAGEMENTS_REF_RE = re.compile(r"(?:\.\./managements/|managements/)[\w-]+\.md")
 # a management document is registered either as an index-table row or as a line in
 # the directory tree that folder.md owns; both surfaces must name the same set
-INDEX_ROW_RE = re.compile(r"^\|\s*`([\w-]+\.md)`\s*\|")
 TREE_ROW_RE = re.compile(r"^\s{2,}([\w-]+\.md)\s+#")
 # the two ledgers number their entries and publish the next free number
 NEXT_RE = re.compile(r"\b(plan|rf)-next\s*=\s*(\d+)")

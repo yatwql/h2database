@@ -50,9 +50,6 @@ CHAPTER_SPEC: dict[str, list[tuple[int, str]]] = _spec_table()
 ASPECTS = ('性能与规模', '并发与一致性', '扩展与兼容', '演化与版本')
 
 
-PUBLIC_METHOD_LINE = re.compile(
-    r'^\s*public\s+(?:static\s+|final\s+|synchronized\s+|native\s+|default\s+|abstract\s+)*'
-    r'[\w<>\[\],.?\s]+\s+(\w+)\s*\(')
 
 
 def _outline_path() -> str:
@@ -79,7 +76,6 @@ def _templates() -> dict:
 # Facts, coordinates, tables and exercises never are - they come from the inventory.
 _USE_LLM = False
 PROSE_LIMIT = 220
-PROSE_MIN_CHARS = 20
 
 
 def prose_enabled() -> bool:

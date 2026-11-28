@@ -51,6 +51,13 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(r"\b(\w+)(?:" + "|".join(re.escape(x) for x in suffixes) + r"):(\d+)")
 
 
+# Three shapes that several modules used to spell out on their own: a `Class.method(`
+# call, a backticked `ClassName`, and the CJK range. One definition each, so a gate and
+# the metrics a report quotes cannot drift apart — the fence rule moved here the same way.
+SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
+CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
+CJK_RE = re.compile(r"[\u3400-\u9fff]")
+
 EXCERPT_ELISION_RE = re.compile(r"^(?://|#|--)?\s*(\.\.\.|…)$")
 
 

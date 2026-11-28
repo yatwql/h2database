@@ -35,7 +35,6 @@ from lib import _baseline, _config, _errors, _mdutil
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[3]
 DOCS_DIR = Path(_config.BOOK_ROOT)
-MS_DIR = Path(_config.MANUSCRIPT_DIR)
 DIST_DIR = Path(_config.DIST_DIR)
 
 DOCS = [Path(p) for p in _config.chapter_files(include_cover=False)]
@@ -43,8 +42,6 @@ CAPTION_RE = _mdutil.FIGURE_PREFIX_RE
 CAPTION_FULL_RE = _mdutil.FIGURE_CAPTION_RE
 DIAGRAM_MARKERS = set("┌┐└┘├┤│┬┴┼")
 # Box-drawing corner pairs for closure checking
-OPENING_CORNERS = {"┌": "┐", "└": "┘", "├": "┤", "┬": "┴"}
-CLOSING_CORNERS = {"┐": "┌", "┘": "└", "┤": "├", "┴": "┬"}
 
 BOX_CLOSURE = "box-drawing closure"
 BOX_BASELINE = "readability_box"  # base.json [baselines].readability_box

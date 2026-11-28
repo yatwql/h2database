@@ -53,7 +53,7 @@ class PolicyDefaultsTest(unittest.TestCase):
 
     def test_the_defaults_are_book_agnostic(self):
         # no book name, no repository name: the built-in list is a typographic opinion
-        for name in self.fonts.DEFAULT_SANS + self.fonts.DEFAULT_MONO + self.fonts.DEFAULT_CJK:
+        for name in self.fonts.DEFAULT_SANS + self.fonts.DEFAULT_MONO:
             self.assertNotIn("h2", name.lower())
 
     def test_a_portable_stack_is_declared_not_resolved(self):

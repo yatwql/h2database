@@ -42,8 +42,6 @@ HEADING_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_RE = re.compile(r"^\s*\|")
 QUOTE_RE = re.compile(r"^\s*>")
 COORDINATE_RE = re.compile(r"[\w/.-]+\.(?:java|py|rs|kt|go|c):\d+")
-SYMBOL_RE = re.compile(r"\b[A-Z]\w{2,}\.\w{2,}\s*\(")
-CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
 # Defaults; a book may replace them through `style.json [claims]`.
 DEFAULT_MARKERS = (
     "总是",
@@ -123,7 +121,7 @@ def prose_sentences(text: str) -> list[tuple[int, str]]:
 def has_evidence(sentence: str) -> bool:
     """Whether a sentence points at something the reader can look up."""
     return bool(
-        COORDINATE_RE.search(sentence) or SYMBOL_RE.search(sentence) or CLASS_RE.search(sentence)
+        COORDINATE_RE.search(sentence) or _mdutil.SYMBOL_RE.search(sentence) or _mdutil.CLASS_RE.search(sentence)
     )
 
 

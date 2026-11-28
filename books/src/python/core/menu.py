@@ -120,7 +120,6 @@ def groups_for(screen: str) -> list[tuple[str, tuple[str, ...]]]:
 
 
 # screens whose rows come from live data instead of SCREENS
-DYNAMIC_SCREENS = (SETTINGS_SCREEN, PROVIDERS_SCREEN, BOOKS_SCREEN)
 
 PARENT: dict[str, str] = dict.fromkeys(("quality", "config", "library"), "main")
 PARENT.update({SETTINGS_SCREEN: "config", PROVIDERS_SCREEN: "config", BOOKS_SCREEN: "library"})

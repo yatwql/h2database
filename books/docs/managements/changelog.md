@@ -56,6 +56,8 @@
 
 - **质量比对成为通用工具（rf-91）**：新增 `lib/metrics.py`——手稿侧（规模/结构/坐标/密度/逐章）与产物侧（页数、体积、字符、字符/页、字符/cm²、大纲、字体、Type3、表格、竖线残留）各一套计数，形状全部取自共享件与`[sources].suffixes`，不含任何书名；新增 `audit/compare.py --manuscript <快照> [--artifacts <快照>] [--write]`输出六段报告（规模、可核验性、密度、逐章、产物、读法），`--write` 把 Markdown 与 JSON 写进 `[reports].dir`。报告类工具，不进门禁。
 
+- **全量自查清债（rf-92）**：`SYMBOL_RE`、`CLASS_RE`、`CJK_RE` 三种形状原在 `claims`/`evidence`/`source_refs`/`check_architecture`/`metrics` 各写一份（中文范围还两样），统一到 `lib/_mdutil`；删除 20 个声明后再无引用的模块级常量。门禁仍全绿，`lib/metrics` 与 `audit/compare` 的度量口径不受影响。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

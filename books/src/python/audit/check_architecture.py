@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("core", "ingest", "manuscript", "audit", "render", "app")
@@ -222,7 +222,6 @@ def book_vocabulary() -> tuple[str, ...]:
     return tuple(str(item) for item in (_config.THRESHOLDS.get('book_vocabulary') or ()))
 
 
-CJK_RE = re.compile(r'[\u3400-\u9fff]')
 
 
 def vocabulary_pattern(word: str) -> re.Pattern[str]:
@@ -233,7 +232,7 @@ def vocabulary_pattern(word: str) -> re.Pattern[str]:
     matched literally, Latin identifiers keep their boundaries so `Store` does not hit
     `StoreHouse`.
     """
-    if CJK_RE.search(word):
+    if _mdutil.CJK_RE.search(word):
         return re.compile(re.escape(word))
     return re.compile(rf'(?<![\w]){re.escape(word)}(?![\w])')
 

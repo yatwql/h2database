@@ -36,8 +36,6 @@ DEFAULT_MONO = ['DejaVu Sans Mono', 'Droid Sans Fallback', 'Consolas',
                 'Noto Sans Mono CJK SC', 'Courier New', 'Menlo']
 # Families that only carry CJK glyphs are appended after the Latin ones: the
 # cascade then picks per character, which is what a mixed-script book needs.
-DEFAULT_CJK = ['Droid Sans Fallback', 'Source Han Sans SC', 'Noto Sans CJK SC',
-               'Microsoft YaHei', 'PingFang SC', 'WenQuanYi Micro Hei']
 
 # Viewer-side roles (HTML and EPUB) are *declared*, never embedded: the device that
 # renders them is not the machine that built them, so a stack resolved from this
@@ -52,7 +50,6 @@ PORTABLE_SANS = ['Source Han Sans', 'Noto Sans CJK SC', 'PingFang SC',
 PORTABLE_MONO = ['Consolas', 'DejaVu Sans Mono', 'Menlo', 'Source Han Mono',
                  'Noto Sans Mono CJK SC']
 
-COLLECTION_SUFFIXES = ('.ttc', '.otc')
 FONT_SUFFIXES = ('.ttf', '.otf', '.ttc', '.otc')
 
 # Name table ids that carry the family name a stylesheet would use.

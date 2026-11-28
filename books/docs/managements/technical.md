@@ -374,7 +374,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 穿透每个调用点，风险大于收益。
 
 图注与图号的形状只定义一次：`lib/_mdutil.py` 的 `FIGURE_*` 形状与
-`figure_caption()` 助手，七个 audit 模块与 `manuscript/cover.py` 只引用不重写；章节范围由
+`figure_caption()` 助手，七个 audit 模块与 `manuscript/cover.py` 只引用不重写；`SYMBOL_RE`（`Class.method(`）、`CLASS_RE`（反引号类名）与 `CJK_RE`（中文范围）同样只有 `_mdutil` 一份，`claims`/`evidence`/`source_refs`/`check_architecture`/`lib/metrics` 都读它；章节范围由
 `book.toml [chapters.coverage]` 推导。「这一行是代码还是正文」同样只定义一次：
 `fence_mask()` 给出逐行掩码，需要逐行扫描的门禁取掩码，只保留自己的散文逻辑。
 

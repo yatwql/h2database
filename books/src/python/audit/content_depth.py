@@ -31,7 +31,6 @@ from lib import _baseline, _config, _errors, _fsutil, _mdutil
 SETTINGS = dict(_config.STYLE_POLICY.get('content_depth') or {})
 MIN_USES = int(SETTINGS.get('glossary_min_uses', 3))
 IGNORE = set(SETTINGS.get('glossary_ignore') or [])
-EXCERPT_LINES = int(SETTINGS.get('excerpt_lines', 6))
 FENCE_RE = re.compile(r'^\s*```(\w*)\s*$')
 EXCERPT_HEAD_RE = re.compile(
     r'^\s*(?://|#|--)\s*([\w.]+?\.(?:java|py|rs|c|kt|go)):(\d+)(?:-(\d+))?\s*$')

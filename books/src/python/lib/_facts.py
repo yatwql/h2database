@@ -16,7 +16,6 @@ from lib import _config, _fsutil, _source_state
 
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
 
-FACTS = ("book_version", "book_date", "source_version")
 
 
 def version_facts() -> dict[str, str]:

@@ -31,8 +31,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-SYMBOL_RE = re.compile(r"\b[A-Z]\w{2,}\.\w{2,}\s*\(")
-CLASS_RE = re.compile(r"`[A-Z]\w{2,}`")
 HEADING_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_RE = re.compile(r"^\s*\|")
 PARAGRAPH_MIN = 80
@@ -83,14 +81,14 @@ def measured(path: str) -> dict:
     text = _fsutil.read_text(target)
     lines = max(len(text.splitlines()), 1)
     coords = len(_mdutil.source_ref_re(tuple(_config.source_suffixes())).findall(text))
-    symbols = len(SYMBOL_RE.findall(text))
+    symbols = len(_mdutil.SYMBOL_RE.findall(text))
     bodies = paragraphs(text)
     backed = [
         body
         for body in bodies
         if _mdutil.source_ref_re(tuple(_config.source_suffixes())).search(body)
-        or SYMBOL_RE.search(body)
-        or CLASS_RE.search(body)
+        or _mdutil.SYMBOL_RE.search(body)
+        or _mdutil.CLASS_RE.search(body)
     ]
     coverage = round(len(backed) * 100 / len(bodies)) if bodies else 0
     return {

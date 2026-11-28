@@ -44,8 +44,6 @@ import unicodedata
 
 from lib import _baseline, _config, _errors, _fsutil
 
-BOX_CHARS = set("─│┌┐└┘├┤┬┴┼━┃┏┓┗┛┣┫┳┻╋═║╔╗╚╝╠╣╦╩╬")
-
 _ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
 _ASCII_EDGE_RE = re.compile(r"^\s*\|.*\|\s*$")
 _BOX_EDGE_RE = re.compile(r"^\s*[┌└├│┏┗┣╔╚╠].*[┐┘┤│┓┛┫╗╝╣]\s*$")

@@ -207,7 +207,6 @@ def extract_references(chapter_files: list[str] | None = None, docs_dir: str | N
 
 
 # Pattern: ClassName.method( — a symbol-level claim about the source tree.
-SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 
 
 class SymbolClaim(NamedTuple):
@@ -236,7 +235,7 @@ def extract_symbol_claims(
         for i, line in enumerate(lines, 1):
             if in_fence[i - 1]:
                 continue
-            for m in SYMBOL_RE.finditer(line):
+            for m in _mdutil.SYMBOL_RE.finditer(line):
                 claims.append(SymbolClaim(ch_name, i, m.group(1), m.group(2)))
     return claims
 

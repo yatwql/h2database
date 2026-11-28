@@ -21,12 +21,9 @@ import zipfile
 
 from lib import _config, _fsutil, _mdutil
 
-CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 FENCE_RE = re.compile(r'^\s*`{3}(\w*)')
 HEADING_RE = re.compile(r'^(#{1,6})\s+(\S.*)$')
 LIST_RE = re.compile(r'^\s*(?:[-*+]|\d+\.)\s+')
-SYMBOL_RE = re.compile(r'\b[A-Z]\w{2,}\.\w{2,}\s*\(')
-CLASS_RE = re.compile(r'`[A-Z]\w{2,}`')
 SECTION_REF_RE = re.compile(r'§\d+(?:\.\d+)*')
 CHAPTER_REF_RE = re.compile(r'第\s*\d+\s*章')
 SENTENCE_RE = re.compile(r'[。！？!?]')
@@ -78,11 +75,11 @@ def manuscript(path: str) -> dict:
     out['figures'] = len(_mdutil.FIGURE_LINE_RE.findall(text))
     out['figures'] += len(_mdutil.FIGURE_LINE_UNBOLD_RE.findall(text))
     out['coords'] = len(ref_re.findall(text))
-    out['symbols'] = len(SYMBOL_RE.findall(text))
-    out['classes'] = len(CLASS_RE.findall(text))
+    out['symbols'] = len(_mdutil.SYMBOL_RE.findall(text))
+    out['classes'] = len(_mdutil.CLASS_RE.findall(text))
     out['refs_section'] = len(SECTION_REF_RE.findall(text))
     out['refs_chapter'] = len(CHAPTER_REF_RE.findall(text))
-    out['cjk'] = len(CJK_RE.findall(text))
+    out['cjk'] = len(_mdutil.CJK_RE.findall(text))
 
     prose_text = '\n'.join(lines[i] for i in prose)
     out['prose_chars'] = len(prose_text.replace(' ', ''))
@@ -163,9 +160,9 @@ def _chapter_rows(lines: list[str], mask: list[bool], ref_re) -> list[dict]:
             continue
         current['lines'] += 1
         current['coords'] += len(ref_re.findall(raw))
-        current['symbols'] += len(SYMBOL_RE.findall(raw))
+        current['symbols'] += len(_mdutil.SYMBOL_RE.findall(raw))
         current['figures'] += len(_mdutil.FIGURE_LINE_RE.findall(raw))
-        current['cjk'] += len(CJK_RE.findall(raw))
+        current['cjk'] += len(_mdutil.CJK_RE.findall(raw))
         if raw.strip() and not raw.lstrip().startswith(('#', '|')):
             current['prose'] += 1
     return rows
@@ -252,7 +249,7 @@ def pdf(path: str) -> dict:
             total += outline_count(item) if isinstance(item, list) else 1
         return total
     area_cm2 = (width / 72 * 2.54) * (height / 72 * 2.54)
-    cjk = len(CJK_RE.findall(joined))
+    cjk = len(_mdutil.CJK_RE.findall(joined))
     return {
         'pages': pages,
         'bytes': os.path.getsize(path),
@@ -290,7 +287,7 @@ def epub(path: str) -> dict:
         'images': sum(1 for name in names if name.lower().endswith(('.png', '.jpg', '.svg'))),
         'tables': len(re.findall(r'<table\b', text)),
         'chars': len(plain.replace(' ', '').replace('\n', '')),
-        'cjk': len(CJK_RE.findall(plain)),
+        'cjk': len(_mdutil.CJK_RE.findall(plain)),
     }
 
 
@@ -309,7 +306,7 @@ def html(path: str) -> dict:
         'css_bytes': sum(len(block) for block in re.findall(r'<style\b.*?</style>', raw, flags=re.S)),
         'inline_styles': len(re.findall(r'style="', raw)),
         'chars': len(plain.replace(' ', '')),
-        'cjk': len(CJK_RE.findall(plain)),
+        'cjk': len(_mdutil.CJK_RE.findall(plain)),
     }
 
 
@@ -329,10 +326,10 @@ def markdown(path: str) -> dict:
         'table_rows': sum(1 for i, raw in enumerate(lines) if not mask[i] and raw.strip().startswith('|')),
         'figures': len(_mdutil.FIGURE_LINE_RE.findall(text)),
         'coords': len(ref_re.findall(text)),
-        'symbols': len(SYMBOL_RE.findall(text)),
+        'symbols': len(_mdutil.SYMBOL_RE.findall(text)),
         'code_lines': code,
         'prose_lines': prose,
-        'cjk': len(CJK_RE.findall(text)),
+        'cjk': len(_mdutil.CJK_RE.findall(text)),
     }
 
 
