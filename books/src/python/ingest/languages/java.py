@@ -44,11 +44,15 @@ class JavaAnalyzer(Analyzer):
         the declaration: taking the first block would attribute a constant's comment
         ("A keyword.") to a class that has no doc of its own — a claim about the source
         that the extraction never made.
+
+        The declaration searched for is the first one of *any* visibility: a file whose
+        top-level type is package-private must not let a public nested type's doc stand
+        for it.
         """
         if os.path.basename(path) == self.module_doc_file:
             first = DOC_RE.search(text)
             return first.group(1) if first else ''
-        declared = TYPE_RE.search(text) or ANY_TYPE_RE.search(text)
+        declared = ANY_TYPE_RE.search(text)
         limit = declared.start() if declared else len(text)
         found = ''
         for match in DOC_RE.finditer(text, 0, limit):

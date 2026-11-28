@@ -335,6 +335,18 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         module = self.analyzer.parse(path)
         self.assertEqual(module.units[0].summary, "")
 
+    def test_a_nested_type_doc_does_not_speak_for_a_package_private_type(self):
+        # the top-level type is package-private and undocumented; its first *public*
+        # declaration is the nested enum, whose doc must not become the file's summary
+        path = self.write(
+            "Widget.java",
+            "final class Widget {\n"
+            "    /** The tokens. */\n"
+            "    public enum Token { A, B }\n"
+            "}\n",
+        )
+        self.assertEqual(self.analyzer.parse(path).summary, "")
+
     def test_a_package_info_doc_speaks_for_its_package(self):
         path = self.write(
             "package-info.java",

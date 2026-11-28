@@ -19,6 +19,7 @@ from __future__ import annotations
 import difflib
 import os
 import sys
+import time as _time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -361,6 +362,7 @@ def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> i
     the insertion are one subject, and the generator only supplies the skeleton.
     """
     written = 0
+    stamp = _time.strftime('%Y%m%d-%H%M%S')
     for chapter in chapters:
         name = chapter['file']
         if (args.only and name != args.only) or name not in spec:
@@ -375,6 +377,8 @@ def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> i
         report_plan(name, plan, blocks, unknown)
         if not args.insert_markers or not plan['plan'] or not args.apply:
             continue
+        # the preview promises a backup, and a chapter is the reader's text: copy it aside
+        backup_existing(path, stamp)
         _fsutil.ensure_dir(os.path.dirname(path))
         _fsutil.write_text(path, insert_planned(text, plan, blocks))
         written += 1

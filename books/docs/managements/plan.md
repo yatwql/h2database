@@ -71,7 +71,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 #### `plan-15` 依据化（claims 判据与三类事实块）
 
 **现状**：`claims` 判据（强断言须带依据）在门禁里运行；`ingest/factblocks.py` 能生成 `packages`/`types`/`coords` 三类块，但正文里目前只有一块——第 7 章 §7.1 的包表（`[chapters.packages]` 映射最多的一章），由生成器写入，前后各有一句正文引导与结论，二次刷新字节一致。上块时修掉两处上游缺陷：Java 包注释抽取曾把 Javadoc 锚在文件末尾（`DOC_RE` 的 `\s*$`），于是一个都不命中，生成器又把「没抽到」写成「无包注释」这一关于源码的断言——现在包注释取自 `package-info.java`，抽不到就渲染成 `—`。第 7 章没有「模块版图」小节，块开在 §7.1 首。
-**动作**：把其余章的包表按同一路径上块（`--insert-markers --block packages --only <章> --apply`；不加 `--apply` 只预览），并给每张表在正文补一句引用；随后按 `docs/plan/evidence-and-claims/plan.md` 的 `failure`/`invariants` → `paths` 推进抽取，句式词表进语言包。
+**动作**：把其余章的包表按同一路径上块（`--insert-markers --block packages --only <章> --apply`；不加 `--apply` 只预览，加 `--apply` 写入前先备份到 `data/tmp/`），并给每张表在正文补一句引用；随后按 `docs/plan/evidence-and-claims/plan.md` 的 `failure`/`invariants` → `paths` 推进抽取，句式词表进语言包。
 **验收**：claims 判据能红且本书基线可复现；两块新事实块能在正文被引用；路径首尾坐标可解析，断链处显式标注。
 
 **事实位**：设计与计划在 `docs/plan/evidence-and-claims/design.md` 与 `docs/plan/evidence-and-claims/plan.md`；

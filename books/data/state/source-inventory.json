@@ -11941,7 +11941,7 @@
           "lines": 715,
           "public": true,
           "kind": "type",
-          "summary": "The format tokens.",
+          "summary": "Emulates Oracle's TO_DATE function.",
           "public_methods": 5,
           "api": [
             "parse"

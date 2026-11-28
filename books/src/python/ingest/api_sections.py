@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-# A missing doc comment renders as a dash: naming a fallback rule would claim a
-# provenance the extraction does not have.
-UNKNOWN_CELL = '—'
+from lib import _mdutil
+
+UNKNOWN_CELL = _mdutil.UNKNOWN_CELL   # one definition, in the shared shapes module
 
 
 def _api_rows(pkgs_sorted: list) -> list[list[str]]:

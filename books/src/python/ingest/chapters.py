@@ -138,9 +138,7 @@ def tpl(key: str, fallback: str, **facts) -> str:
     except (KeyError, IndexError):
         return fallback.format(**facts)
 MAX_TABLE_ROWS = int(_generation().get('max_api_rows', 20))
-# A missing doc comment renders as a dash: writing "no package comment" into the
-# table asserts something about the source that this pipeline has not checked.
-UNKNOWN_CELL = '—'
+UNKNOWN_CELL = _mdutil.UNKNOWN_CELL   # a missing summary is a dash, not a claim
 
 
 def _table(headers: list[str], rows: list[list[str]]) -> list[str]:

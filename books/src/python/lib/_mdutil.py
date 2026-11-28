@@ -56,6 +56,9 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 # call, a backticked `ClassName`, and the CJK range. One definition each, so a gate and
 # the metrics a report quotes cannot drift apart — the fence rule moved here the same way.
 # Sentence boundaries for prose measurement and for the reader-side metrics.
+# A cell whose value the source does not state. A dash says "not extracted"; naming a
+# fallback rule would claim a provenance the extraction never had.
+UNKNOWN_CELL = '—'
 SENTENCE_RE = re.compile(r"[。！？!?]")
 SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
