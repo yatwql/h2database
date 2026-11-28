@@ -103,11 +103,18 @@ def reviewed_chapter(lines: list[str], chapter: str, review: dict) -> str:
     `--chapter` names a file and a file may hold more than one H1, so the caller and the
     review can disagree about which chapter is being merged. The review is the narrower
     statement — it says what was actually read — so its `chapter` wins when the file has
-    an H1 by that name; a name no H1 answers leaves the caller's choice alone.
+    an H1 by that name; a name no H1 answers is a call to fix, because falling back would
+    merge the review against a chapter it never read.
     """
     named = str(review.get('chapter') or '')
     titles = [title for title, _start, _end in reader.chapter_span(lines)]
-    return named if named in titles else chapter
+    if not named:
+        return chapter
+    if named not in titles:
+        raise _errors.ToolError(
+            f'error: the review names {named!r}, which is not a chapter of this file', 2
+        )
+    return named
 
 
 def chapter_bounds(lines: list[str], chapter: str) -> tuple[int, int]:

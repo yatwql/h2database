@@ -389,6 +389,15 @@ class SiblingChapterMergeTest(MergeCase):
         self.assertEqual(report['dropped'], 1)
         self.assertIn('第2章 测试章节', out)
 
+    def test_a_review_naming_a_chapter_this_file_lacks_is_refused(self):
+        self.write_review([{'section': '2.1 小节', 'quote': '第二节的正文',
+                            'reason': 'x', 'evidence': ''}], chapter='第9章 不存在')
+        # the refusal is a usage error: the entry point turns ToolError into exit 2
+        with self.assertRaises(self.mod._errors.ToolError) as caught:
+            self.merge('--chapter', 'ch1-test.md')
+        self.assertEqual(caught.exception.exit_code, 2)
+        self.assertIn('not a chapter of this file', str(caught.exception))
+
     def test_a_gate_finding_in_the_sibling_chapter_is_elsewhere(self):
         self.write_review([], chapter='第2章 测试章节')
         code, out = self.merge('--chapter', 'ch1-test.md',

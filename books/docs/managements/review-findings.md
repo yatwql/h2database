@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 95`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-94，
+> **编号源**：`rf-next = 96`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-95，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -40,6 +40,7 @@
 | rf-92 | 全量自查发现两类债：①「符号/类名/中文范围」三种形状在 `claims`/`evidence`/`source_refs`/`check_architecture` 与新的 `lib/metrics` 里各写一遍（`CJK_RE` 两处范围还不同）；② 20 个模块级常量声明后再无人引用 （`index_xrefs` 的五个 `*_ENTRY_RE`、`readability` 的三个角标集合、`fonts` 的 `DEFAULT_CJK`/`COLLECTION_SUFFIXES` 等） | 三个形状统一到 `lib/_mdutil`（与图注、坐标、围栏同一处），五个调用方改为引用；20 个死常量删除，测试里引用 `DEFAULT_CJK` 的那条随之调整 |
 | rf-93 | 交叉评审 `core/review_paragraph.py` 一轮，共十二处：①`--weakest` 按 H1 打分却只返回文件路径，接着评审的是该文件的**第一个** H1（同一文件装多章时评审错章），`draft_paragraph.py` 同一缺陷；②「挑最弱章」与「取小节范围」在三个工具里各写一遍；③`draft_paragraph.py` 的报错打印首行（`os.path.basename(lines[0])`）而非文件名；④`--chapter` 可指到手稿目录之外；⑤findings 因引文对不上被丢弃时，台账仍记 `accepted`；⑥`parse_findings` 的 dict 分支不可达、被围栏包住的数组读不出；⑦引文比对不容忍空白差异；⑧评审提示语写死在代码里；⑨`_entries.REPORT_MARKERS` 有一条永远不生效的登记；⑩手册里该工具两行且说法不一；⑪`--json` 在失败路径上只打印中文句子；⑫`--section`、缺文件、对象回稿、截断、弱章判别都没有用例 | 选章下沉到 `lib/reader.chapter_target()`（返回文件**与章标题**，按 H1 取最弱章），小节范围下沉到 `_mdutil.section_span()`，三个工具共用；用法错误统一 `ToolError(msg, 2)`，`apply_proposal` 落稿闸门的旧路径也改走同一守卫；提示语进语言包 `prompts.review`（另加英文兜底），并删去提示语里重复的门禁清单；台账在丢弃引文时记 `problems`，`accepted` 不再为真；`--json` 失败也输出 `{"findings": null, "reason": …}`；手册只留按需表一行，`design.md` 接受规则与已实现的取舍一致 |
 | rf-94 | 交叉评审再走一轮 `core/review_paragraph.py` 与同批两个工具，共十处：①`apply_proposal.chapter_rates` 按 `lines[start-1]` 的文本判断归属章——段落前一行多半是空行，而每个章块都含空行，于是多 H1 文件的第二段起一律按**第一章**复测（MEASURE 闸门对 ch1-2、ch4-5、ch9-10、ch11-12 形同虚设），无 H1 文件还会 `IndexError`；②同一处收口让多 H1 文件的名字访问失效：`chapter_target` 只给第一个 H1 的标题，`--section` 又只在这一章里找，四个章再也点不到；③引文校验拿整个文件比对，兄弟章的一句话也算逐字命中；④回稿是 `[1,2,3]` 这类「非对象数组」时记成「零 findings 且接受」；⑤`_mdutil.section_span` 没有直接用例（多 H1 边界、无正文、无匹配）；⑥起草端「按章」的行为没有判别用例；⑦`apply_proposal` 的用法错误仍退 1，另两个工具同类退 2；⑧`--chapter X --weakest` 静默忽略 `--weakest`；⑨语言包 `prompts.review` 的占位符填充没有用例，花括号转义无人守；⑩起草端 facts/anchors 按整文件算、`facts.title` 写的是小节名，与提示语的「本章」不符；另有两处文档错位（`--section` 的默认值说明、`plan.md` 的 findings 字段表） | 章归属改按范围判断——`lib/reader.chapter_span()` 给出 (标题, start, end)，`chapter_at()` 按行号取所属章（越界取末章，无 H1 退整文件不崩），`apply_proposal` 与起草端改用它，`chapter_blocks()` 由同一份范围派生；`--section` 恢复全文件解析，由 `reader.section_target()` 带回所属章标题，三个工具共用，`--weakest` 语义不变；引文只对该章正文校验，截断后仍按整章比对；非空且无对象的数组按「回稿不可用」退 1 并记 provider problem，空数组仍是合法答案；`section_span` 补多 H1 边界、无正文、无匹配三例；起草端补两 H1 用例（提案小节归弱章、`facts.title` 是章名、`facts.lines` 是章行数）与缺文件/越界退 2 的用例；用法错误三个工具统一退 2，docstring 写明 1 的含义；`--chapter` 与 `--weakest` 同时给出即退 2（在 `chapter_target` 一处判）；`prompts.review` 增加渲染用例（六个事实填满、无残留占位符）；起草端 facts/anchors 改取选中章的块、`facts.title` 改章名；`--section` 帮助与 `plan.md` 字段表随实现改正 |
+| rf-95 | 交叉评审 `core/review_merge.py`（脚本判红项与模型 findings 的合并视图）两轮，共两类：①合并按调用者选定的章，而评审可能读的是同文件里的另一个 H1——多章文件上必修清单会静默清空；②修复后「评审声明的章不存在」仍静默回退，以及一份报告按文件名覆盖（多章互相覆盖）、`--weakest` 与评审声明章不一致时无提示 | **已解决**：合并改用评审自已声明的章（该章不存在即 `ToolError(…, 2)`，不再回退）；多章「elsewhere」、`resolve_section` 模糊匹配、真实门禁输出缝合、`content_depth` 截断说明都补了测试或文档；按文件覆盖与 `--weakest` 不一致两点留在 plan-25 现状里作为已知边界 |
 
 ## 分档口径
 
