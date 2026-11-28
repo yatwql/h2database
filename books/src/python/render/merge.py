@@ -10,7 +10,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import glob
 import os
 
-from lib import _config, _fsutil
+from lib import _config, _facts, _fsutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -84,6 +84,8 @@ _edition = _config.current().edition or 'main'
 _language = _config.current().language_code
 manifest = (f"<!-- versions: tool={versions['tool']} source={versions['source']} "
             f"doc={versions['doc']} edition={_edition} language={_language} -->\n\n")
-_fsutil.write_text(output, manifest + ''.join(parts))
+# `{{source_version}}` and friends are resolved here, not in the manuscript: the
+# source keeps the reference, the artifact carries the value (lib/_facts.py).
+_fsutil.write_text(output, manifest + _facts.fill(''.join(parts)))
 
 print(f'\nTotal: {total_lines} lines written to {output}')

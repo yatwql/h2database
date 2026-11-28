@@ -1,10 +1,13 @@
-# 附录 B：源码版本变更说明（v2.4.240 → v2.4.249-SNAPSHOT）
+# 附录 B：源码版本变更说明
 
-> 本书以 H2 v2.4.249-SNAPSHOT 为基础源码版本进行分析。撰写期间，
+> 本书以 H2 {{source_version}} 为基础源码版本进行分析。撰写期间，
 > 上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）累计 44 次提交，
 > 涉及 81 个文件。本附录摘录其中影响第 9-10 章（持久化与并发控制）叙述的关键变更，
 > 供读者在对照其他小版本源码时快速理解差异。
 >
+
+**分析期间的时间窗口**：v2.4.240（2026-04）→ v2.4.249-SNAPSHOT（2026-05），上游 44 次提交涉及 81 个文件。其中影响本书叙述的关键变更包括：MVStore 核心层的 `panicException AtomicReference` 引入、`closeStore` 序列重构、`commit` 防重入逻辑、`MVMap.operate` 简化、`tryLock` CPU 退避策略、FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改造、`CommitDecisionMaker` 引入、`VersionedBitSet` 重写、`VersionedValue` 序列化格式变更等。
+
 > 本附录不复述算法本体——算法描述以正文为准；本附录仅给出与正文叙述相关的"实现差异点"。
 > 对应源文件索引见正文 §9 与 §10 各节的源文件表格。
 >

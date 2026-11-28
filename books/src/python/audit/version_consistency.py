@@ -36,7 +36,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _source_state
+from lib import _config, _errors, _facts, _fsutil, _source_state
 
 DOC_HEAD_RE = re.compile(r'^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)', re.MULTILINE)
 MANIFEST_RE = re.compile(r'<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->')
@@ -191,6 +191,45 @@ def cover_problems() -> list[str]:
     return source_info_problems(text, label)
 
 
+# A version copied into the identity pages goes stale the moment the tree moves; the
+# manuscript writes `{{source_version}}` / `{{book_version}}` and the merge fills them.
+LITERAL_VERSION_RE = re.compile(r"\b\d+\.\d+\.\d+(?:-SNAPSHOT)?\b")
+# the label may be emphasised: `**本书版本**: v5.6` still counts
+LITERAL_BOOK_VERSION_RE = re.compile(r"版本\D{0,10}v\d+\.\d+")
+
+
+def identity_page_problems() -> list[str]:
+    """Cover and front matter name no version by hand: only the tokens do."""
+    # cover.md is the generated table's home (checked against the inventory below), so the
+    # hand-written rule belongs to the front matter, where the prose lives.
+    folder = os.path.join(_config.MANUSCRIPT_DIR, "front")
+    if not os.path.isdir(folder):
+        return []
+    pages = [os.path.join(folder, name) for name in sorted(glob.glob(os.path.join(folder, "*.md")))]
+    problems: list[str] = []
+    for path in pages:
+        if not os.path.isfile(path):
+            continue
+        label = os.path.relpath(path, _config.BOOK_ROOT)
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            if LITERAL_VERSION_RE.search(line) and '{{' not in line:
+                problems.append(f"{label}:{lineno}: 手写版本号，改用 {{{{source_version}}}}")
+            elif LITERAL_BOOK_VERSION_RE.search(line) and '{{' not in line:
+                problems.append(f"{label}:{lineno}: 手写书籍版本，改用 {{{{book_version}}}}")
+    return problems
+
+
+def token_problems() -> list[str]:
+    """The merged document carries no `{{...}}`: a name nothing resolves is a blank page."""
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return []
+    left = _facts.remaining(_fsutil.read_text(path))
+    if not left:
+        return []
+    return [f"dist/{os.path.basename(path)}: 未回填的令牌 {', '.join(left)}"]
+
+
 def artifact_text(path: str) -> str | None:
     """Readable text of a delivered artifact, or None when it cannot be read.
 
@@ -269,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
     problems += title_problems()
     problems += software_problems()
     problems += cover_problems()
+    problems += identity_page_problems()
+    problems += token_problems()
     problems += book_name_problems()
 
     for header in doc_versions():

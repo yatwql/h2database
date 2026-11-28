@@ -38,6 +38,8 @@
 
 - **交付前补上重建（流程）**：`make.py deliver` / `print` 只跑渲染那几步，手稿（含封面）改了之后直接交付会把旧合并稿与旧 HTML 渲染成新产物——这次封面修完仍出了旧数字就是这个原因。现在交付前比较手稿与 `dist/` 的时间，手稿更新就先跑 `cover_stats → rebuild_merged → to_html`（`--only` 时不动）；组名与手册里引用的步骤列表不变。
 
+- **版本号在产物里生成，不在手稿里手抄（rf-81）**：封面表修好后剩下的 `front/copyright.md`、`front/preface.md`、附录 B 仍写着 v5.6 · 2026-06-15 / 2.4.249-SNAPSHOT。现手稿只写令牌 `{{source_version}}` / `{{book_version}}` / `{{book_date}}`，合并时由 `lib/_facts.py` 回填；`version_consistency` 增加「前置页不得手写版本号」「合并稿不得残留未回填令牌」两条判据。分析期间的历史窗口（v2.4.240 → v2.4.249）从前言移进附录 B，历史只出现在变更说明里。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

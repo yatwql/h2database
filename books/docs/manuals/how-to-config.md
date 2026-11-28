@@ -82,6 +82,16 @@ total_row = "代码总规模"
 changed_row = "源码变更"           # 默认写「清单刷新日期」；changed_note 可覆盖
 ```
 
+封面与前置页（`data/manuscript/front/*.md`）里不要手抄版本号，写令牌，合并时由
+`lib/_facts.py` 回填——手稿留引用，产物才有值；`version_consistency` 判「前置页不得出现
+手写版本号」与「合并稿里不得残留未回填的令牌」。
+
+| 令牌 | 取值 |
+| --- | --- |
+| `{{book_version}}` | `book.toml [book].version` |
+| `{{book_date}}` | 手稿最后更新日期（git 日期，否则 mtime） |
+| `{{source_version}}` | 被分析树的版本（源清单优先，其次 `[sources].version` / 清单文件） |
+
 `repo` 声明后，`core/fetch_source.py` 把仓库克隆到 `books/data/srcref/<owner>__<name>/`
 （目录不入库），分析读那份副本；还未克隆时 `source_tree()` 直接报错并给出要执行的命令。
 `--update` 会 fetch + checkout 到 `ref`，已存在的目录不会被覆盖。

@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 81`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-80，
+> **编号源**：`rf-next = 82`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-81，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -19,6 +19,8 @@
 
 | rf-79 | 封面「源代码信息」表是手写的：源树已换到 2.5.259-SNAPSHOT，首页仍写 2.4.249-SNAPSHOT、229,575 行、测试 344 个/99,396 行；`cover_stats` 只刷新「版本 v6.6 · 日期 · 行数」那行，`version_consistency` 的 COVER 也只比对那行，于是 PDF/HTML/EPUB 首页一直展示错的源码版本 | **已解决**：`cover.py` 从源清单（`source-inventory.json`）与两棵树测量后写回这几行，行名由 `book.toml [cover]` 声明、测试树由 `[sources].test_root` 声明；版本解析与门禁共用 `lib/_source_state.source_version()`；COVER 增加「表里的版本/文件数/行数必须等于清单」的判据 |
 | rf-80 | 试验台丢模块只丢 `sys.modules`，不删 `lib` 包上的同名属性，于是 `from lib import _source_state` 拿到绑定旧书的副本；rf-77 的 `lib._volume` 是同一根因的第一个受害者，这次在 `_source_state` 上再犯一次 | **已解决**：`_fixture.refresh_config()` 按丢掉的模块名统一清理 `lib` 上的属性，不再逐个列举；新增 `_source_state` 也自动生效 |
+
+| rf-81 | 封面表修好后，前置页仍是手抄的版本：`front/copyright.md` 写 v5.6 · 2026-06-15 / 2.4.249-SNAPSHOT，`front/preface.md` 与附录 B 同；脚本与门禁都只管封面表那一处 | **已解决**：手稿改为令牌 `{{source_version}}` / `{{book_version}}` / `{{book_date}}`，合并时由 `lib/_facts.py` 回填；`version_consistency` 新增两条判据——前置页不得出现手写版本号、合并稿不得残留未回填令牌。分析期间的历史版本窗口从前言移进附录 B（历史归变更说明） |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 
