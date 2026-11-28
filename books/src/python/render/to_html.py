@@ -147,7 +147,6 @@ def _inline_html(stripped: str) -> str:
 
 
 TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
-TABLE_SEP_RE = _mdutil.TABLE_SEP_RE
 
 
 def _table_cells(row: str) -> list[str]:

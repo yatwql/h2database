@@ -122,5 +122,15 @@
       "tables": 14,
       "table_density": 5.65
     }
+  ],
+  "accepted_shrinks": [
+    {
+      "reason": "code_listings 规则收紧为「围栏里确实画源码」，图与坐标索引不再计入；记录值随实测下调，已在评审中确认",
+      "drops": [
+        "ch6-1 code_listings 7→1",
+        "ch6-2 code_listings 13→6",
+        "term_pairs 去重后下调的章"
+      ]
+    }
   ]
 }

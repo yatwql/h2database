@@ -162,9 +162,15 @@ def blockquote_items(text: str, marker: str) -> int:
 
 
 def table_count(text: str) -> int:
-    """Markdown tables, counted by the shape the renderer reads (`_mdutil.table_start`)."""
+    """Markdown tables in the prose, by the shape the renderer reads (`_mdutil.table_start`).
+
+    A pipe table inside a fenced block is code, not a table in the manuscript: the fence
+    mask comes from the shared helper, so the count and the renderer agree on what is code.
+    """
     lines = text.splitlines()
-    return sum(1 for index in range(len(lines)) if _mdutil.table_start(lines, index))
+    mask = _mdutil.fence_mask(lines)
+    return sum(1 for index in range(len(lines))
+               if not mask[index] and _mdutil.table_start(lines, index))
 
 
 def table_density(text: str) -> float:
@@ -501,10 +507,12 @@ def save_baseline(metrics: dict, drops: list[str] | None = None, reason: str = '
         'profile': metrics['profile'],
         'files': [{key: row[key] for key in fields} for row in metrics['files']],
     }
+    previous = list(load_baseline().get('accepted_shrinks') or [])
     if drops:
-        payload['accepted_shrinks'] = [
-            {'reason': reason or '(no reason given)', 'drops': list(drops)}
-        ]
+        previous.append({'reason': reason or '(no reason given)', 'drops': list(drops)})
+    if previous:
+        # the record of accepted drops outlives a later clean re-record
+        payload['accepted_shrinks'] = previous
     _fsutil.ensure_dir(baseline_path())
     try:
         with open(baseline_path(), 'w', encoding='utf-8') as fh:
@@ -515,10 +523,15 @@ def save_baseline(metrics: dict, drops: list[str] | None = None, reason: str = '
 
 
 def load_baseline() -> dict:
+    """The recorded counts, or {} when the file is absent or unreadable.
+
+    An unreadable baseline is "nothing recorded yet" for this gate; `manuscript/baselines.py
+    --check` is where a broken baseline file is reported as a problem.
+    """
     try:
         with open(baseline_path(), encoding='utf-8') as fh:
             return json.load(fh)
-    except FileNotFoundError:
+    except (OSError, ValueError):
         return {}
 
 

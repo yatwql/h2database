@@ -89,7 +89,14 @@
    "editing.elements.callouts.min_items": "audit/editorial.py",
    "editing.elements.callouts.markers": "audit/editorial.py",
    "editing.elements.table_density.enabled": "audit/editorial.py",
-   "editing.elements.table_density.min_per_1000_lines": "audit/editorial.py"
+   "editing.elements.table_density.min_per_1000_lines": "audit/editorial.py",
+   "editing.elements.learning_goals.section": "lib/_editorial.py",
+   "editing.elements.key_points.section": "lib/_editorial.py",
+   "editing.elements.pitfalls.section": "lib/_editorial.py",
+   "editing.elements.code_listings.section": "lib/_editorial.py",
+   "editing.elements.term_pairs.section": "lib/_editorial.py",
+   "editing.elements.callouts.section": "lib/_editorial.py",
+   "editing.elements.table_density.section": "lib/_editorial.py"
   },
   "base.json": {
    "paths.snapshots": "lib/_config.py",
