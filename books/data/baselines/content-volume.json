@@ -10,28 +10,28 @@
         "lines": 177
       },
       "front/preface.md": {
-        "bytes": 9575,
-        "lines": 104
+        "bytes": 9717,
+        "lines": 109
       },
       "cover.md": {
         "bytes": 976,
         "lines": 28
       },
       "ch1-2-architecture.md": {
-        "bytes": 174860,
-        "lines": 2234
+        "bytes": 174862,
+        "lines": 2236
       },
       "ch3-packages.md": {
-        "bytes": 148337,
-        "lines": 2309
+        "bytes": 148341,
+        "lines": 2313
       },
       "ch4-5-modules-processes.md": {
-        "bytes": 229463,
-        "lines": 4001
+        "bytes": 229470,
+        "lines": 4008
       },
       "ch6-1-data-structures.md": {
-        "bytes": 147350,
-        "lines": 2887
+        "bytes": 147353,
+        "lines": 2890
       },
       "ch6-2-storage-algorithms.md": {
         "bytes": 232019,
@@ -42,8 +42,8 @@
         "lines": 3627
       },
       "ch7-sql-execution.md": {
-        "bytes": 244560,
-        "lines": 3704
+        "bytes": 245354,
+        "lines": 3718
       },
       "ch8-query-optimizer.md": {
         "bytes": 265696,
@@ -54,8 +54,8 @@
         "lines": 6653
       },
       "ch11-12-guide-summary.md": {
-        "bytes": 182836,
-        "lines": 2478
+        "bytes": 182838,
+        "lines": 2480
       },
       "appendix-a-case-studies.md": {
         "bytes": 105603,
@@ -79,33 +79,24 @@
       }
     },
     "total": {
-      "bytes": 2470437,
-      "lines": 40367
+      "bytes": 2471391,
+      "lines": 40404
     }
   },
   "delivered": {
-    "pdf_pages": 935,
-    "pdf_bytes": 7951710,
-    "epub_bytes": 672189
+    "pdf_pages": 872,
+    "pdf_bytes": 7985442,
+    "epub_bytes": 672244
   },
   "thresholds": {
     "floor_ratio": 0.95,
     "page_ratio": 0.9,
     "size_ratio": 0.85
   },
-  "accepted_shrinks": [
-    {
-      "reason": "分析期间的历史版本窗口从前言移进附录 B（rf-81）：同类文字换了位置，全书总量未减",
-      "drops": [
-        "front/preface.md: bytes 10112 -> 9575",
-        "cover.md: bytes 1004 -> 976"
-      ]
-    }
-  ],
   "reviewed": {
     "by": "Stallman WANG",
-    "at": "2026-11-28T13:17:00+08:00",
-    "commit": "a1ea18c73",
-    "reason": "分析期间的历史版本窗口从前言移进附录 B（rf-81）：同类文字换了位置，全书总量未减"
+    "at": "2026-11-29T03:49:16+08:00",
+    "commit": "8d01546fc",
+    "reason": "(未填写理由)"
   }
 }
