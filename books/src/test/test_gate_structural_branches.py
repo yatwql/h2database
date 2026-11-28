@@ -42,7 +42,7 @@ class StructureBranchesTest(unittest.TestCase):
 
     def test_no_configured_required_sections_is_reported_as_such(self):
         root = self.book(**{'data/book/book.toml': _fixture.BOOK_TOML.replace(
-            'per_chapter = ["本章小结", "延伸思考"]', 'per_chapter = []')})
+            'per_chapter = ["summary", "exercises"]', 'per_chapter = []')})
         code, out = self.run_gate(root)
         self.assertIn(code, (0, 1), out[-400:])
         self.assertIn('no required sections configured', out)

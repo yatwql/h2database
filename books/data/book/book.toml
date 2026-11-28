@@ -52,7 +52,9 @@ back_glob = "back/*.md"
 
 [sections]
 # Headings every chapter body must contain (H2 level).
-per_chapter = ["本章导读", "本章小结", "常见误区", "延伸思考", "延展阅读"]
+# 键名来自语言包 `sections`（guide/summary/pitfalls/exercises/further）；
+# 哪一段该出现由书决定，叫什么由语言包决定。
+per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 
 
 [chapters.packages]

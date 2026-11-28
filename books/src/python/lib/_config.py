@@ -247,7 +247,6 @@ class Config(BookVersions):
         self.captions = dict(self.policy.get("captions", {}))
         self.diagrams = dict(self.policy.get("diagrams", {}))
         self.baselines = dict(self.policy.get("baselines", {}))
-        self.required_sections = list(self.sections.get("per_chapter", []))
         self.project_map = dict(self.cfg.get("project", {}))
         self.manuscript_dir = self._path("manuscript")
         self.dist_dir = self._path("dist")
@@ -476,6 +475,34 @@ class Config(BookVersions):
     def project(self, key: str, default: str = "") -> str:
         """Display copy for the renderers (title, author, running head, ...)."""
         return str(self.project_map.get(key) or default)
+
+    def required_sections(self) -> list[str]:
+        """Display names of the chapter-tail sections this book owes.
+
+        `book.toml [sections].per_chapter` names **keys** of the language pack's
+        `sections` table: the book decides which stages it owes, the pack decides what
+        they are called in this language. An unknown key is a configuration error with
+        the usable keys in the message — a check that silently finds nothing to verify
+        is worse than a failing one.
+        """
+        keys = [str(key) for key in self.sections.get("per_chapter", [])]
+        if not keys:
+            return []
+        pack = self.language().get("sections") or {}
+        names: list[str] = []
+        unknown: list[str] = []
+        for key in keys:
+            value = pack.get(key)
+            if value:
+                names.append(str(value))
+            elif key not in unknown:
+                unknown.append(key)
+        if unknown:
+            raise ConfigError(
+                f"book.toml [sections].per_chapter 里的键在语言包里没有名字：{unknown}；"
+                f"可用键：{sorted(pack)}"
+            )
+        return names
 
     def language(self) -> dict:
         """Language pack for the current manuscript language."""
@@ -822,7 +849,7 @@ _ALIASES = {
     "CAPTIONS": lambda c: c.captions,
     "DIAGRAMS": lambda c: c.diagrams,
     "BASELINES": lambda c: c.baselines,
-    "REQUIRED_SECTIONS": lambda c: c.required_sections,
+    "REQUIRED_SECTIONS": lambda c: c.required_sections(),
     "PROJECT": lambda c: c.project_map,
     "_CFG": lambda c: c.cfg,
 }

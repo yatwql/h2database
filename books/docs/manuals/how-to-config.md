@@ -308,6 +308,16 @@ base.json 的 `[toolchain]` 段另有两类键：`balance_max_min_ratio`（正�
 
 换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。
 
+`book.toml [sections].per_chapter` 写的是这里的**键**，不是名字：
+
+```toml
+[sections]
+per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
+```
+
+书决定「欠哪几段」，语言包决定「叫什么」。键不在包里时 `make.py check` 直接报错并列出可用键，
+不会出现「检查静默跳过」。
+
 ## 5. LLM 配置
 
 ### 源码 → 手稿是否用 LLM

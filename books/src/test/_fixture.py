@@ -99,7 +99,7 @@ back_glob = "back/*.md"
 "ch2-test.md" = ["org.example.core"]
 
 [sections]
-per_chapter = ["本章小结", "延伸思考"]
+per_chapter = ["summary", "exercises"]
 
 [llm]
 

@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 90`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-89，
+> **编号源**：`rf-next = 91`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-90，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -34,6 +34,8 @@
 | rf-88 | 新书脚手架与「脚本写事实」脱节：`COVER_MD` 没有「源代码信息」表（`cover_stats` 对新书是空操作），模板里也没有 `[cover]` 行名与 `[chapters.blurbs]` 样例；`cover.py` 在没有 `[sources]` 的新书上会抛 `ConfigError` 崩溃；`version_consistency` 同样崩而不是给出一条可执行提示；`_base_config` 还在写已删除的 `file_suffix` | **已解决**：模板补表、`[cover]` 行名与 blurb 样例；`cover.py` 在源未配置时保留占位行；`version_consistency` 把 `[sources]` 缺失报成一条判据；`_base_config` 只留 `suffixes`；`how-to-new-book.md` 增「新书默认带什么」（封面表、内容概要、提示语、字体） |
 
 | rf-89 | 配置键没有登记表：`style_schema.py` 只验 `style.json` 的顶层键，`base.json`／`book.toml` 的键既无白名单也无读者声明，于是六个死键（`sources.language`、`file_suffix`、`defaults.retries`、`policy.deterministic`、`pacing.max_concurrency`、`headers.*.figure_*`）与一处「同一旋钮两个值」能长期存在，只靠人工审计才发现 | **已解决**：新增登记表 `lib/_defaults/config-schema.json`（167 行：文件 → 键 → 读者）与门禁 `audit/config_schema.py`，判 `UNREGISTERED`（配了没人认识的键）、`READERLESS`（登记了没写读者）、`DUPLICATE`（同键两文件）；开放表（章节键、provider、style_rules 等）显式声明；规则写在 `docs/managements/configuration.md` |
+
+| rf-90 | 章末必备段落名在 `book.toml [sections].per_chapter` 里写成中文名字面量，语言包里另有一份同样的名字：换语言或改名时两边各自漂移，而 `structure.py` 只认 `per_chapter` 里的字面名 | **已解决**：`per_chapter` 改写成语言包的**键**（`guide`/`summary`/`pitfalls`/`exercises`/`further`），`_config.required_sections()` 解析成显示名，键未知即报配置错误并列出可用键；`how-to-config`、`how-to-write` §7、`technical.md` 同步说明「书决定欠哪几段、语言包决定叫什么」 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 
@@ -86,7 +88,7 @@
 | --- | --- |
 | `src/python/ingest/chapters.py` 886 行 | 占比 97%，章节正文已按小节组拆成模块版图 / 接口坐标 / 阅读路径 / 设计权衡 / 深读要点 / 术语 / 小结 / 视角 / 检查清单九个助手（每章事实只在 `_chapter_context` 算一次），剩余方向是骨架生成与语言适配调用两段（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
 | `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
-| `src/python/lib/_config.py` 838 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
+| `src/python/lib/_config.py` 869 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1（2026-11-26 发布）

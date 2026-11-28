@@ -52,6 +52,8 @@
 
 - **配置键有了登记表与门禁（rf-89）**：新增 `lib/_defaults/config-schema.json`（文件 → 键 → 读者）与 `audit/config_schema.py`，判三种问题——配置里出现未登记的键、登记行没有读者、同一键在 `book.toml` 与 `base.json` 各写一遍；开放表（`chapters.*`、`providers`、`style_rules` 等）显式声明，不逐键登记。规则与执行方式写在新增的 `docs/managements/configuration.md`。
 
+- **必备段落改成「书写键、包给名」（rf-90）**：`book.toml [sections].per_chapter` 不再写中文名，改写语言包 `sections` 的键；`_config.required_sections()` 解析成显示名，未知键直接报配置错误（以前是两边各写一份名字，改名就漂移）。`how-to-config`、`how-to-write` §7、`technical.md` 同步。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

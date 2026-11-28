@@ -4,7 +4,10 @@
 import importlib
 import os
 import sys
+import tempfile
 import unittest
+
+import _fixture
 
 TAGS = ('layer:infra', 'tier:fast')
 
@@ -100,6 +103,48 @@ class TestThresholds(unittest.TestCase):
     def test_required_sections_declared(self):
         self.assertIn('本章小结', _config.REQUIRED_SECTIONS)
         self.assertIn('延伸思考', _config.REQUIRED_SECTIONS)
+
+class RequiredSectionsTest(unittest.TestCase):
+    """`[sections].per_chapter` names keys; the language pack supplies the names."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def config(self):
+        return _fixture.load_module(self.root, "_config").current()
+
+    def rewrite_pack(self, sections: dict) -> None:
+        import json
+        path = os.path.join(self.root, "data", "language", "zh.json")
+        with open(path, encoding="utf-8") as fh:
+            pack = json.load(fh)
+        pack["sections"] = sections
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(pack, fh, ensure_ascii=False)
+
+    def test_keys_resolve_to_the_pack_names(self):
+        self.assertEqual(self.config().required_sections(), ["本章小结", "延伸思考"])
+
+    def test_renaming_in_the_pack_changes_what_the_gate_expects(self):
+        self.rewrite_pack({"summary": "本章回顾", "exercises": "拓展思考"})
+        self.assertEqual(self.config().required_sections(), ["本章回顾", "拓展思考"])
+
+    def test_an_unknown_key_is_a_configuration_error_naming_the_usable_ones(self):
+        path = os.path.join(self.root, "data", "book", "book.toml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        text = text.replace('per_chapter = ["summary", "exercises"]',
+                            'per_chapter = ["summary", "no_such_stage"]')
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        module = _fixture.load_module(self.root, "_config")
+        with self.assertRaises(module.ConfigError) as caught:
+            module.current().required_sections()
+        self.assertIn("no_such_stage", str(caught.exception))
+        self.assertIn("summary", str(caught.exception))
+
 
 if __name__ == '__main__':
     unittest.main()
