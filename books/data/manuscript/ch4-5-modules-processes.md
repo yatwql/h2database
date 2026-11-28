@@ -1588,6 +1588,7 @@ private final ArrayDeque<SessionLocal> waitingSessions;
 **图 4-45: 锁获取/释放流程**
 
 ### 4.6.2 锁升级规则
+
 | 当前锁状态 | 请求读锁 | 请求写锁 |
 |-----------|---------|---------|
 | 无锁       | 直接获得 | 直接获得 |
@@ -2004,6 +2005,7 @@ public void removeRow(SessionLocal session, Row row) {
 SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** — `Parser.prepareCommand()` 将 SQL 文本解析为 `Select` 对象，触发列绑定和类型推导；(2) **计划生成** — `preparePlan()` 调用 `Optimizer.optimize()`，基于代价模型选择最优索引和表连接顺序；(3) **计划执行** — `queryWithoutCache()` 根据查询类型（聚合/窗口/分组/普通）分派到不同的查询方法；(4) **行迭代** — `TableFilter.next()` 驱动索引游标逐行扫描，对每行评估 WHERE 条件并计算投影列；(5) **结果组装** — 满足条件的行写入 `LocalResult`，应用排序/去重/分页后返回客户端。整个流程中，步骤 (1)(2) 仅在首次执行时发生，后续复用缓存计划。
 
 ### 5.1.3 关键代码引用
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `Parser.java` | 485 | `prepareCommand()` |
@@ -2217,6 +2219,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 ```
 
 ### 5.2.3 关键代码引用
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `Insert.java` | 131 | `update()` |
@@ -2448,6 +2451,7 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 ```
 
 ### 5.3.3 关键代码引用
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `Update.java` | 34 | `class Update extends FilteredDataChangeStatement` |
@@ -2641,6 +2645,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 ```
 
 ### 5.4.3 关键代码引用
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `Delete.java` | 33 | `class Delete extends FilteredDataChangeStatement` |
@@ -3310,6 +3315,7 @@ int getFillRate() {
 **图 5-50: Chunk 填充率与 compact 选择**
 
 ### 5.7.3 关键代码引用
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `MVStore.java` | 1112 | `compact()` |
@@ -3667,6 +3673,7 @@ TransactionMap.get(key)
 数据读取流程从 TransactionMap.get(key) 入口，核心在于 MVCC 可见性判断与 B-Tree 索引查找的协同。流程分四步：快照获取 — useSnapshot() 通过自旋等待获得一致的 (RootReference, committingTransactions) 快照，保证读取时点的一致性；B-Tree 查找 — MVMap.get(root, key) 通过 Page.get() 在 B-Tree 中执行二分查找降序到叶子节点；可见性判断 — 对返回的 VersionedValue 检查 operationId，NO_OPERATION_ID 直接返回 currentValue（已提交），属于当前事务则返回 currentValue（自身修改可见），其他事务未提交则返回 committedValue（隐藏未提交变更）；结果返回 — 主索引直接返回行数据，二级索引需额外回表查询主索引。
 
 #### 5.9.2.1 可见性决策表
+
 | condition | 返回 | 含义 |
 |-----------|------|------|
 | data == null | null | 键不存在 |

@@ -1862,7 +1862,9 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 以下表格汇总了各层中最重要的接口、抽象类和关键类：
 
-如图 2-19 所示，| 层次 | 接口/抽象类 | 包路径 | 作用 |
+如图 2-19 所示，
+
+| 层次 | 接口/抽象类 | 包路径 | 作用 |
 |------|------------|--------|------|
 | JDBC | `java.sql.Connection/Statement/ResultSet` | `java.sql` | 标准 JDBC 接口 |
 | JDBC | `JdbcConnection` | `org.h2.jdbc` | 连接实现，包装 `SessionLocal` |

@@ -42,6 +42,8 @@
 
 - **内容概要表生成化，章节编号按 H1 校正（rf-82）**：前言那张「共 12 章 + 5 附录」的表原先是手写的；`[chapters.numbering]` 从第 6 章起整体偏移两号（ch6-2/ch6-3 声明了并不存在的章节号，ch7 之后依次错位），`[chapters.titles]` 的两个附录标题也与正文 H1 不符。现在表格由 `_facts.contents_block()` 从章节/附录 H1 与 `book.toml [chapters.blurbs]` 生成，`cover_stats` 写回，`version_consistency` 判「块与 H1 一致」与「numbering 与 H1 一致」。
 
+- **正文表格真正渲染（rf-83）**：正文的 700 多行表格此前在 HTML/PDF/EPUB 里都是字面的 `| a | b |` 文本（只有封面表有渲染器）。`render_body` 现在输出 `table/thead/tbody`，按分隔行取对齐，单元格保留内联标记；HTML 表格 1 → 85 个，PDF 顺带由 935 页收到 883 页。13 处「表头与正文粘在一行或缺空行」的写法改正，`structure.py` 新增 p1 判据「Markdown Tables」防止回潮。
+
 ## 版本口径
 
 本文件记录工具链的版本段，版本号取 `lib/_version.py`。书籍版本（`book.toml`）与

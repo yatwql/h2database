@@ -1870,7 +1870,9 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 ```
 > 如图 12-7 所示，以上评分基于各数据库在所列维度上的特性支持度评估，仅供参考，不代表数据库整体质量的综合排名。
 
-如图 12-8 所示，| 特性 | H2 | SQLite | Derby | HSQLDB |
+如图 12-8 所示，
+
+| 特性 | H2 | SQLite | Derby | HSQLDB |
 |------|-----|--------|-------|--------|
 | 存储引擎 | MVStore（COW B-Tree） | B-Tree（in-place） | B-Tree | B-Tree |
 | 并发模型 | MVCC + CAS 无锁读 | 粗粒度锁 | MVCC | MVCC |

@@ -4,7 +4,7 @@
 > 版本：v0.2
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 83`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-82，
+> **编号源**：`rf-next = 84`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-83，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
@@ -23,6 +23,8 @@
 | rf-81 | 封面表修好后，前置页仍是手抄的版本：`front/copyright.md` 写 v5.6 · 2026-06-15 / 2.4.249-SNAPSHOT，`front/preface.md` 与附录 B 同；脚本与门禁都只管封面表那一处 | **已解决**：手稿改为令牌 `{{source_version}}` / `{{book_version}}` / `{{book_date}}`，合并时由 `lib/_facts.py` 回填；`version_consistency` 新增两条判据——前置页不得出现手写版本号、合并稿不得残留未回填令牌。分析期间的历史版本窗口从前言移进附录 B（历史归变更说明） |
 
 | rf-82 | 前言的章节/附录表是手写的（「共 12 章 + 5 附录」+ 17 行），而 `[chapters.numbering]` 从第 6 章起整体偏移：ch6-2/ch6-3 声明 [7]/[8] 却没有任何 H1，ch7..ch11-12 依次声明成 [9]..[13,14]；`[chapters.titles]` 里两个附录的标题也与正文 H1 不同。两处都无判据，且 numbering 是 `ingest/` 与 `renumber.py` 的输入 | **已解决**：表改由 `_facts.contents_block()` 从章节 H1 + `book.toml [chapters.blurbs]` 生成，前言只留 `<!-- generated:contents -->` 块；numbering 按 H1 校正（ch6-2/ch6-3 不再声明章节号），附录标题改成 H1 原文；`version_consistency` 新增「块与 H1 一致」「numbering 与 H1 一致」两条判据 |
+
+| rf-83 | `render/to_html.py` 没有正文表格渲染器：正文里 700 多行表格在 HTML/PDF/EPUB 里全部作为 `| a | b |` 字面文本出现（只有封面那张表有渲染器），比较类论述读起来是一堆竖线；另外 13 处表头与正文粘在同一行或缺少空行，即使有渲染器也不会被识别 | **已解决**：`render_body` 增加表格块渲染（thead/tbody、按分隔行取对齐、单元格走内联标记），HTML 表格从 1 个变 85 个；13 处表头按「独占一行 + 前有空行」改正；`structure.py` 新增 p1 判据「Markdown Tables」，同类写法以后直接判红 |
 
 当前无在办条目：已解决的条目留在上表并标注**已解决**。
 

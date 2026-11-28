@@ -1602,7 +1602,9 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 
 **关键类**:
 
-如图 3-40 所示，| 类名 | 职责 |
+如图 3-40 所示，
+
+| 类名 | 职责 |
 |------|------|
 | `LocalResult.java` | 内存结果集，支持 LIMIT / OFFSET 和 DISTINCT 的懒惰求值 |
 | `Row.java` / `SearchRow.java` / `DefaultRow.java` | 行数据的不同表示：Row 完整行、SearchRow 索引搜索行 |
@@ -1731,7 +1733,9 @@ FilePathEncrypt 在每次 I/O 操作时
 
 **关键类**:
 
-如图 3-43 所示，| 类名 | 职责 |
+如图 3-43 所示，
+
+| 类名 | 职责 |
 |------|------|
 | `Server.java` | 统一服务器入口，启动 TcpServer/PgServer/WebServer |
 | `Shell.java` | 交互式 SQL Shell 客户端 |

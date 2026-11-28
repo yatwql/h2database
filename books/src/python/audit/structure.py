@@ -413,6 +413,34 @@ except FileNotFoundError:
     print("  [WARN]  CSS check skipped (to_html.py not found)")
 
 # 9. Check: glossary builder scripts exist
+# 10b. Markdown tables start their own line, after a blank line
+#     A header glued to the prose (`如图 2-19 所示，| 层次 | … |`) never renders as a
+#     table: the renderer sees a paragraph. Split the line, and keep the blank line
+#     the table needs to break out of the preceding paragraph.
+section("p1", "Markdown Tables")
+TABLE_SEPARATOR = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+table_problems: list[str] = []
+for rel in _config.chapter_names(include_cover=False) + [
+    os.path.basename(path) for path in _config.front_matter() + _config.back_matter()
+]:
+    path = _config.manuscript(rel)
+    if not os.path.isfile(path):
+        continue
+    rows = safe_lines(path)
+    for index in range(1, len(rows)):
+        if not TABLE_SEPARATOR.match(rows[index]):
+            continue
+        header, before = rows[index - 1], rows[index - 2] if index >= 2 else ""
+        if header.lstrip().startswith("|") and before.strip():
+            table_problems.append(f"{rel}:{index} 表格前缺空行")
+        elif not header.lstrip().startswith("|"):
+            table_problems.append(f"{rel}:{index} 表头没有独占一行：{header.strip()[:40]}")
+for problem in table_problems:
+    print(f"  FAIL: {problem}")
+check(not table_problems, f"Markdown tables: {len(table_problems) or 'all'} readable")
+if not table_problems:
+    print("  OK: every table starts its own line after a blank line")
+
 section("p1", "Glossary Builder Checks")
 broken, missing_scripts = builder_script_problems(
     {
