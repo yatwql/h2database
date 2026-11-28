@@ -137,6 +137,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：四份文档侧配置 + 派生 `style.json`；`--lang`、`--title`、`--from-manuscript` |
+| `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿，并备份到 `data/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
 | `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`

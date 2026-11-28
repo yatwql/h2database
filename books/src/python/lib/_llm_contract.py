@@ -21,7 +21,7 @@ import os
 import re
 import sys
 
-from lib import _config
+from lib import _config, _mdutil
 
 DEFAULT_TASK = {
     "min_chars": 20,
@@ -74,7 +74,15 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         known = set()
         for value in facts.values():
             known.update(DIGITS_RE.findall(str(value)))
-        invented = sorted(set(DIGITS_RE.findall(body)) - known)
+        # A digit inside a source coordinate is the anchor, not a claim: `Page.java:382`
+        # carries 382 the facts never listed, and the manuscript is the reader's pointer to
+        # the code. The anchor is checked where it belongs (the proposal valve).
+        try:
+            suffixes = tuple(_config.source_suffixes())
+        except Exception:      # a book without [sources] has no coordinates to strip
+            suffixes = ()
+        scanned = _mdutil.source_ref_re(suffixes).sub("", body) if suffixes else body
+        invented = sorted(set(DIGITS_RE.findall(scanned)) - known)
         if invented:
             problems.append("numbers absent from the facts: " + ", ".join(invented))
     return problems

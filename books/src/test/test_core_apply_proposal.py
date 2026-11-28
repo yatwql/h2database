@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""The proposal valve: contract, fact anchor and re-measurement decide what gets written."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+import _fixture
+
+TAGS = ("layer:core", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+CHAPTER = """# 第1章 测试章节
+
+## 1.1 小节
+
+正文一段。
+
+## 1.9 本章小结
+
+小结一句话，见 `MVStore.java:10`。
+"""
+
+
+class ApplyProposalTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        with open(os.path.join(self.root, "data", "manuscript", "ch1-test.md"),
+                  "w", encoding="utf-8") as fh:
+            fh.write(CHAPTER)
+        self.mod = _fixture.load_module(self.root, "apply_proposal")
+
+    def proposal(self, **fields) -> str:
+        payload = {"task": "lead", "file": "ch1-test.md", "section": "1.9 本章小结",
+                   "text": "小结改成一句，见 `MVStore.java:10`。", "facts": {"pkgs": 1}}
+        payload.update(fields)
+        path = os.path.join(self.root, "data", "tmp", "proposal.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+        return path
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(list(args))
+        return code, buffer.getvalue()
+
+    def manuscript(self) -> str:
+        with open(os.path.join(self.root, "data", "manuscript", "ch1-test.md"),
+                  encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_a_proposal_with_an_anchor_is_applied(self):
+        code, out = self.run_main(self.proposal())
+        self.assertEqual(code, 0, out[-300:])
+        self.assertIn("小结改成一句", self.manuscript())
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "data", "tmp",
+                                                    "proposal-backup", "ch1-test.md")))
+
+    def test_a_dry_run_changes_nothing(self):
+        code, out = self.run_main(self.proposal(), "--dry-run")
+        self.assertEqual(code, 0, out[-300:])
+        self.assertIn("MVStore.java:10", out)
+        self.assertNotIn("小结改成一句", self.manuscript())
+
+    def test_a_proposal_without_an_anchor_is_refused(self):
+        code, out = self.run_main(self.proposal(text="小结改成一句，没有出处。"))
+        self.assertEqual(code, 1)
+        self.assertIn("fact anchor", out)
+        self.assertNotIn("小结改成一句", self.manuscript())
+
+    def test_a_proposal_that_breaks_the_contract_is_refused(self):
+        code, out = self.run_main(self.proposal(text="短"))
+        self.assertEqual(code, 1)
+        self.assertIn("shorter", out)
+
+    def test_a_proposal_outside_the_manuscript_is_refused(self):
+        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
+                                        self.proposal(file="../config/base.json"))
+        self.assertEqual(code, 1)
+        self.assertIn("not a manuscript file", out)
+
+    def test_an_unknown_section_is_refused(self):
+        code, out = _fixture.run_inproc(self.root, "core/apply_proposal.py",
+                                        self.proposal(section="9.9 不存在"))
+        self.assertEqual(code, 1)
+        self.assertIn("not found", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -24,6 +24,8 @@ STANDALONE = frozenset(
         "render/print_pdf.py",            # render the print edition alone
         "render/pdf_from_html.py",        # HTML -> PDF without rebuilding the HTML
         "render/pdf_metrics.py",          # typography measurement and calibration
+        # drafting and review
+        "core/apply_proposal.py",         # the valve for a drafted paragraph
         # measurement and diagnosis
         "audit/compare.py",               # two states of the book; `make.py compare` writes
         "audit/pdf_invariants.py",        # PDF invariants against no reference build
