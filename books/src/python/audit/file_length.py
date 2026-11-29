@@ -14,7 +14,9 @@ Exit 1 when a hard budget is exceeded or the ledger disagrees with measurement.
 Usage:
   python file_length.py
   python file_length.py --json
-  python file_length.py --update-ledger   # write the measured lengths back
+
+Writing the ledger is not this script's job: a gate measures and judges, while editing
+a management document belongs to `core/ledger.py` (`make.py ledger`).
 """
 from __future__ import annotations
 
@@ -22,12 +24,11 @@ import argparse
 import glob
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _file_length, _fsutil
 
 DEFAULTS = {
     'sources': {'limit': 900, 'warn': 700},
@@ -36,70 +37,6 @@ DEFAULTS = {
     # narrative appendices legitimately grow beyond the doc budget
     'manuscript': {'limit': 2000, 'warn': 1500},
 }
-
-# the growth ledger in review-findings.md is a registration: every row names a file
-# and its measured length, so both fall out of date together unless compared
-LEDGER_REL = os.path.join('docs', 'managements', 'review-findings.md')
-LEDGER_ROW_RE = re.compile(r'^(\|\s*`)([^`]+)(`\s+)(\d+)(\s*行\s*\|)', re.MULTILINE)
-
-# The last measurement the ledger was written from. Keeping it here means the gate
-# compares growth against reality instead of against a number a person had to
-# transcribe by hand: a row that drifted by a line is not news, a file that grew
-# past the threshold without the ledger following is.
-STATE_NAME = 'file-length.json'
-GROWTH_DEFAULT = 10
-
-
-def growth_limit() -> int:
-    """Lines a registered file may grow before the ledger has to be updated."""
-    raw = (_config.STYLE_POLICY.get('thresholds') or {}).get('ledger_growth', GROWTH_DEFAULT)
-    try:
-        return max(1, int(raw))
-    except (TypeError, ValueError):
-        return GROWTH_DEFAULT
-
-
-def measured(book_root: str | None = None) -> dict[str, int]:
-    """Measured length of every file the ledger registers."""
-    root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, LEDGER_REL)
-    out: dict[str, int] = {}
-    if not os.path.isfile(path):
-        return out
-    for line in _fsutil.read_lines(path):
-        match = LEDGER_ROW_RE.match(line)
-        if match is None:
-            continue
-        target = os.path.join(root, match.group(2))
-        if os.path.isfile(target):
-            out[match.group(2)] = len(_fsutil.read_lines(target))
-    return out
-
-
-def read_state(path: str) -> dict[str, int]:
-    """The lengths the ledger was last written from; empty when unreadable."""
-    try:
-        payload = json.loads(_fsutil.read_text(path))
-    except (OSError, json.JSONDecodeError, _errors.ToolError):
-        return {}
-    files = payload.get('files') if isinstance(payload, dict) else None
-    return {str(k): int(v) for k, v in (files or {}).items()
-            if isinstance(v, (int, float))}
-
-
-def write_state(book_root: str | None, lengths: dict[str, int]) -> str:
-    """Record what the ledger now says; returns the path written."""
-    path = _state_path(book_root)
-    _fsutil.ensure_dir(path)
-    _fsutil.write_text(path, json.dumps({'files': dict(sorted(lengths.items()))},
-                                        ensure_ascii=False, indent=2) + '\n')
-    return path
-
-
-def _state_path(book_root: str | None = None) -> str:
-    if book_root:
-        return os.path.join(book_root, 'data', 'state', STATE_NAME)
-    return _config.state_path(STATE_NAME)
 
 
 def check_ledger(book_root: str | None = None) -> list[dict]:
@@ -112,56 +49,30 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
     manual transcription on every run.
     """
     root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, LEDGER_REL)
+    path = os.path.join(root, _file_length.LEDGER_REL)
     if not os.path.isfile(path):
         return []
-    limit = growth_limit()
-    state = read_state(_state_path(book_root))
+    limit = _file_length.growth_limit()
+    state = _file_length.read_state(_file_length.state_path(book_root))
     out: list[dict] = []
     for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
-        match = LEDGER_ROW_RE.match(line)
+        match = _file_length.LEDGER_ROW_RE.match(line)
         if match is None:
             continue
         name, stated = match.group(2), int(match.group(4))
         target = os.path.join(root, name)
         if not os.path.isfile(target):
-            out.append({'kind': 'LEDGER', 'file': LEDGER_REL, 'line': lineno,
+            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
                         'detail': f'{name} is registered but does not exist'})
             continue
         actual = len(_fsutil.read_lines(target))
         baseline = state.get(name, stated)
         if actual - baseline > limit:
-            out.append({'kind': 'LEDGER', 'file': LEDGER_REL, 'line': lineno,
+            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
                         'detail': f'{name} 较登记时增长 {actual - baseline} 行'
                                   f'（登记 {stated} / 实测 {actual}），'
-                                  '跑 --update-ledger 写回'})
+                                  '跑 make.py ledger 写回'})
     return out
-
-
-def update_ledger(book_root: str | None = None) -> int:
-    """Rewrite every registered length with the measurement; returns rows updated.
-
-    The ledger stays hand-written prose — only the numbers a person should not be
-    copying move, and the state file records what they were set from.
-    """
-    root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, LEDGER_REL)
-    if not os.path.isfile(path):
-        return 0
-    lengths = measured(book_root)
-    updated = 0
-
-    def rewrite(match: re.Match) -> str:
-        nonlocal updated
-        name = match.group(2)
-        if name not in lengths:
-            return match.group(0)
-        updated += 1
-        return f'{match.group(1)}{name}{match.group(3)}{lengths[name]}{match.group(5)}'
-
-    _fsutil.write_text(path, LEDGER_ROW_RE.sub(rewrite, _fsutil.read_text(path)))
-    write_state(book_root, lengths)
-    return updated
 
 
 def budgets() -> dict:
@@ -214,13 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--json', action='store_true')
-    parser.add_argument('--update-ledger', action='store_true',
-                        help='把台账里的行数写回为实测值（同时记下基线）')
     args = parser.parse_args(argv)
-
-    if args.update_ledger:
-        print(f'已更新台账 {update_ledger()} 行')
-        return 0
 
     over, warn = scan(budgets())
     ledger = check_ledger()

@@ -145,8 +145,10 @@ def save_baseline(reviewed_by: str = '', reason: str = '',
                             'runs': len(runs)},
                **_medians(runs)}
     path = baseline_path()
-    _fsutil.ensure_dir(path)
-    _fsutil.write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + '\n')
+    # the shared writer owns the envelope (gate/kind/keyed_by): hand-rolled JSON lost
+    # those three keys, and a baseline without them cannot be inventoried
+    _baseline.save_at(path, payload, note="Reviewed performance floor per step.",
+                      gate="perf", kind="records", keyed_by="step-name")
     return path
 
 

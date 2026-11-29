@@ -78,6 +78,8 @@ class FileLengthUnitTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(BOOK_ROOT, "file_length")
+        self.measure = _fixture.load_module(BOOK_ROOT, "_file_length")
+        self.ledger_mod = _fixture.load_module(BOOK_ROOT, "ledger")
 
     def test_budgets_cover_every_kind(self):
         table = self.mod.budgets()
@@ -152,21 +154,22 @@ class FileLengthUnitTest(unittest.TestCase):
             "| `src/python/a.py` 10 行 | 占比 1%，拆法 |\n", {"src/python/a.py": body}
         )
         self.write_state(root, {"src/python/a.py": 10})
-        self.assertEqual(self.mod.update_ledger(root), 1)
+        self.assertEqual(self.ledger_mod.update_ledger(root), 1)
         ledger = os.path.join(root, "docs", "managements", "review-findings.md")
         with open(ledger, encoding="utf-8") as handle:
             self.assertIn("`src/python/a.py` 30 行", handle.read())
         self.assertEqual(self.mod.check_ledger(root), [])
-        self.assertEqual(self.mod.read_state(self.mod._state_path(root)), {"src/python/a.py": 30})
+        self.assertEqual(self.measure.read_state(self.measure.state_path(root)), {"src/python/a.py": 30})
 
     def test_the_growth_threshold_comes_from_the_config(self):
-        with mock.patch.dict(self.mod._config.STYLE_POLICY, {"thresholds": {"ledger_growth": 3}}):
-            self.assertEqual(self.mod.growth_limit(), 3)
-        with mock.patch.dict(self.mod._config.STYLE_POLICY, {"thresholds": {}}):
-            self.assertEqual(self.mod.growth_limit(), self.mod.GROWTH_DEFAULT)
+        with mock.patch.dict(self.measure._config.STYLE_POLICY,
+                             {"thresholds": {"ledger_growth": 3}}):
+            self.assertEqual(self.measure.growth_limit(), 3)
+        with mock.patch.dict(self.measure._config.STYLE_POLICY, {"thresholds": {}}):
+            self.assertEqual(self.measure.growth_limit(), self.measure.GROWTH_DEFAULT)
 
     def write_state(self, root: str, files: dict[str, int]) -> None:
-        path = self.mod._state_path(root)
+        path = self.measure.state_path(root)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"files": files}, handle)
@@ -374,6 +377,8 @@ class FileLengthEdgeTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(BOOK_ROOT, "file_length")
+        self.measure = _fixture.load_module(BOOK_ROOT, "_file_length")
+        self.ledger_mod = _fixture.load_module(BOOK_ROOT, "ledger")
         self.root = os.path.join(self.tmp.name, "book")
         os.makedirs(self.root, exist_ok=True)
 
@@ -395,23 +400,23 @@ class FileLengthEdgeTest(unittest.TestCase):
         with mock.patch.dict(
             self.mod._config.STYLE_POLICY, {"thresholds": {"ledger_growth": "many"}}
         ):
-            self.assertEqual(self.mod.growth_limit(), self.mod.GROWTH_DEFAULT)
+            self.assertEqual(self.measure.growth_limit(), self.measure.GROWTH_DEFAULT)
 
     def test_measured_of_a_book_without_a_ledger_is_empty(self):
-        self.assertEqual(self.mod.measured(self.root), {})
+        self.assertEqual(self.measure.measured(self.root), {})
 
     def test_measured_skips_rows_it_cannot_parse(self):
         self.seed("src/python/a.py", "x = 1\n")
         self.ledger("这不是台账行\n| `src/python/a.py` 9 行 | 占比 1%，拆法 |\n")
-        self.assertEqual(self.mod.measured(self.root), {"src/python/a.py": 1})
+        self.assertEqual(self.measure.measured(self.root), {"src/python/a.py": 1})
 
     def test_update_ledger_without_a_ledger_updates_nothing(self):
-        self.assertEqual(self.mod.update_ledger(self.root), 0)
+        self.assertEqual(self.ledger_mod.update_ledger(self.root), 0)
 
     def test_update_ledger_leaves_a_row_for_a_missing_file_alone(self):
         body = "| `src/python/gone.py` 3 行 | 占比 1%，拆法 |\n"
         path = self.ledger(body)
-        self.assertEqual(self.mod.update_ledger(self.root), 0)
+        self.assertEqual(self.ledger_mod.update_ledger(self.root), 0)
         with open(path, encoding="utf-8") as handle:
             self.assertEqual(handle.read(), body)
 
@@ -430,10 +435,12 @@ class FileLengthEdgeTest(unittest.TestCase):
         self.assertEqual(over, [])
         self.assertEqual(len(warn), 1)
 
-    def test_main_updates_the_ledger(self):
+    def test_the_writer_reports_how_many_rows_it_touched(self):
+        # writing the ledger is `core/ledger.py`; the gate only reports that it is stale
         buffer = io.StringIO()
-        with mock.patch.object(self.mod, "update_ledger", return_value=3), redirect_stdout(buffer):
-            self.assertEqual(self.mod.main(["--update-ledger"]), 0)
+        with mock.patch.object(self.ledger_mod, "update_ledger", return_value=3), \
+                redirect_stdout(buffer):
+            self.assertEqual(self.ledger_mod.main([]), 0)
         self.assertIn("3", buffer.getvalue())
 
     def test_main_prints_over_budget_files_and_ledger_rows(self):

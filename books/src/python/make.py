@@ -602,7 +602,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument('command',
                         choices=['check', 'build', 'verify', 'test', 'cover',
                                  'report', 'compare', 'draft', 'deliver', 'print',
-                                 'doctor', 'mutation'])
+                                 'doctor', 'mutation', 'ledger'])
     parser.add_argument('--only', help='comma-separated step names')
     parser.add_argument('--skip', help='comma-separated step names to skip')
     parser.add_argument('--timings', action='store_true',
@@ -733,7 +733,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     # `report` forwards its own flags, so it is parsed leniently
     forward: list[str] = []
-    if argv and argv[0] in ('report', 'compare', 'draft'):
+    if argv and argv[0] in ('report', 'compare', 'draft', 'ledger'):
         args, forward = parser.parse_known_args(argv)
     else:
         args = parser.parse_args(argv)
@@ -755,6 +755,10 @@ def main(argv: list[str] | None = None) -> int:
         return compare(forward)
     if args.command == 'draft':
         return _run_tool('core/draft_paragraph.py', forward)
+    if args.command == 'ledger':
+        # writing a management document is an edit, not a gate step: it stays out of
+        # `check`, and it goes through core because audit may not write docs
+        return _run_tool('core/ledger.py', forward)
     return _run_steps(args)
 
 

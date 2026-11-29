@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **门禁不再改管理文档**：`audit/file_length.py --update-ledger` 原来直接改写 `review-findings.md`，违反「audit/lib 只测量、不写仓库文件」的架构约定。现在测量归 `lib/_file_length.py`、判定留在 audit、写完由新的 `core/ledger.py` 负责（`make.py ledger [--dry-run]`）；`perf_baseline` 的基线也改走 `_baseline.save_at`，重记时不会再丢掉 `gate`/`kind`/`keyed_by` 信封。
 - **手稿与源码树全面对齐**：逐条核对 `Class.method(` 与 `Class.member` 断言，改正 12 处已消失的成员——`MVStore.openInternal`/`openComplete` → `MVStore.open`、`MVStore.setLastChunk` → `FileStore.setLastChunk`、`Database.connectSession` → `createSession`、`TableFilter.findBestIndex` → `getBestPlanItem`、`Parser.parseCommand` → `prepare`、`MVMap.writeOrDeleteRow` → `operate`、`MVMap.rollbackTo` → `MVStore.rollbackTo`、`DataUtils.readStoreHeader` → `FileStore.readStoreHeader`、`MVTable.rowLock`（该字段不存在，改为表级锁三件套 + `TxDecisionMaker`）、`Constants.LOCK_TIMEOUT` → `INITIAL_LOCK_TIMEOUT`；`source-symbols` 基线从 9 条清零。
 - **判据补上不带括号的成员引用**：`source_refs.py` 原先只验 `Class.method(`，`Class.member` 形态（字段、常量）无人检查，正是这次漏掉的两处；现在一并核对类体内是否出现该标识符。另修三处基线信封：`source_symbol`、`editorial`、`content_volume` 的写入都走 `_baseline.save_at`，不再手写 JSON 丢掉 `gate`/`keyed_by`。
 - **源码版本只写一处**：ch9-10 末尾那张与附录 B 重复的版本变更清单删掉，改为指向附录 B 的 B.1/B.2 两张表，只保留四个机制的一句话定义；附录 B 把自己那段窗口标注为「早于封面所示的分析版本」，版本号只出现在封面「源代码信息」表与 `{{source_version}}` 占位符里。`version_consistency` 新增 SOURCE 判据：正文再手写分析版本号即失败。
