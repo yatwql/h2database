@@ -87,6 +87,22 @@ class TestVersionGate(VersionsCase):
         self.assertEqual(code, 1, out[-300:])
         self.assertIn('is not the software version', out)
 
+    def test_a_chapter_that_spells_out_the_source_version_is_flagged(self):
+        # the number lives on the cover table; a literal in a chapter cannot follow the
+        # tree when it moves, and the reader cannot tell which of the two is current.
+        # The version is passed in so the case does not depend on what the tree carries.
+        gate = self.gate()
+        path = os.path.join(self.root, 'data', 'manuscript', 'ch1-test.md')
+        with open(path, 'a', encoding='utf-8') as fh:
+            fh.write('\n本书记载的源码版本是 9.9.9。\n')
+        problems = gate.source_version_repeats('9.9.9-SNAPSHOT')
+        self.assertTrue(any('ch1-test.md' in problem for problem in problems), problems)
+
+    def test_the_cover_is_where_the_number_lives(self):
+        gate = self.gate()
+        problems = gate.source_version_repeats('9.9.9-SNAPSHOT')
+        self.assertEqual([p for p in problems if 'cover.md' in p], [])
+
     def test_gate_reports_tool_version(self):
         _code, out = self.run_gate()
         self.assertIn('tool', out)

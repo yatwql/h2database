@@ -16,6 +16,9 @@ Checks
   SOFTWARE  the toolchain name is the single source: every management and user
             document names it, and no program spells it out by hand
   COVER     the cover's "版本 vX" line repeats the configured document version
+  SOURCE    the analysed source version is stated once (on the cover, and as the
+            {{source_version}} token elsewhere): a chapter that repeats the literal
+            cannot be updated when the tree moves, and drifts silently
   BOOKNAME  the two names stay apart: the tool documents never name one book,
             and the book never names the tool
   MANIFEST  the merged Markdown manifest line matches the current trio
@@ -315,6 +318,31 @@ def book_name_problems() -> list[str]:
     return problems
 
 
+def source_version_repeats(version: str) -> list[str]:
+    """Files outside the cover that spell out the analysed version.
+
+    The version belongs to the cover's generated table and to the `{{source_version}}`
+    token; a literal in a chapter is a number nobody updates when the tree moves, and the
+    reader has no way to tell which of the two is current.
+    """
+    number = (version or '').split('-')[0]
+    if not number or number == 'unknown':
+        return []
+    problems: list[str] = []
+    for path in sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, '**', '*.md'),
+                                 recursive=True)):
+        if os.path.basename(path) == 'cover.md':
+            continue        # the generated table is where the number lives
+        text = _fsutil.read_text(path)
+        for index, line in enumerate(text.split('\n'), 1):
+            if number in line:
+                label = os.path.relpath(path, _config.BOOK_ROOT)
+                problems.append(
+                    f'{label}:{index}: restates the analysed source version {version!r}; '
+                    'put it on the cover table and use {{source_version}} elsewhere')
+    return problems
+
+
 def merged_manifest() -> tuple[str, str, str] | None:
     path = _config.merged_md()
     if not os.path.isfile(path):
@@ -351,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     problems += identity_page_problems()
     problems += contents_problems()
     problems += token_problems()
+    problems += source_version_repeats(str(versions.get('source') or ''))
     problems += book_name_problems()
 
     for header in doc_versions():

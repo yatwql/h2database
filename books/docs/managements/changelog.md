@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **源码版本只写一处**：ch9-10 末尾那张与附录 B 重复的版本变更清单删掉，改为指向附录 B 的 B.1/B.2 两张表，只保留四个机制的一句话定义；附录 B 把自己那段窗口标注为「早于封面所示的分析版本」，版本号只出现在封面「源代码信息」表与 `{{source_version}}` 占位符里。`version_consistency` 新增 SOURCE 判据：正文再手写分析版本号即失败。
 - **清掉只有测试在调用的五个函数**：`lib/_mdutil.figure_caption()`（图注形状只留 `FIGURE_CAPTION_RE` 一份）、`lib/layout.margins_mm()`（被 `print_margins_mm()` 取代的旧边距规则）、`lib/layout.printable_width_pt()`、`render/pdf_metrics.Calibration` 与 `calibrate()`（无调用方、无 CLI 入口的二分搜索）、`audit/scorecard._json_metric()`；对应用例改为直接测共享定义或删除，`make.py cover` 仍为 98%。
 - **渲染器不再认识某一本书**：`render/to_html.py` 里写死的 12 章导航表（含「第6章-h2-…」）改为从手稿的 H1 派生，侧栏折叠状态的 localStorage 键也按书名生成（`<书名>-sidebar-collapsed`）；`lib/_snapshot.py` 的示例路径去掉了书名。换一本书渲染时导航表跟着换，`getElementById` 的 id 与标题锚点由同一函数生成。
 - **一个产物只说一次「完成」**：TUI 把每步的 `ok` 直接翻成「产物：完成」，而 Markdown 等多步产物（Markdown = `cover_stats` + `rebuild_merged`、归档 = `archive` + `archive_release`）因此各报一行、耗时还不同。现在按产物的末步聚合，打印一次「`Markdown：完成（0.20s）`」，时长为各步之和。

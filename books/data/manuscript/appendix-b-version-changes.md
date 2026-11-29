@@ -1,12 +1,13 @@
 # 附录 B：源码版本变更说明
 
-> 本书以 H2 {{source_version}} 为基础源码版本进行分析。撰写期间，
-> 上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）累计 44 次提交，
-> 涉及 81 个文件。本附录摘录其中影响第 9-10 章（持久化与并发控制）叙述的关键变更，
-> 供读者在对照其他小版本源码时快速理解差异。
+> 本书以 H2 {{source_version}} 为基础源码版本进行分析（版本号只写在封面「源代码信息」表里）。
+> 本附录记录的是撰写期间的一段窗口——上游主干自 v2.4.240（2026-04）至 v2.4.249-SNAPSHOT（2026-05）
+> 的 44 次提交，涉及 81 个文件——它早于封面所示的分析版本。本附录摘录其中影响第 9-10 章
+> （持久化与并发控制）叙述的关键变更，供读者在对照其他小版本源码时快速理解差异；正文的实现描述
+> 以封面所示版本为准。
 >
 
-**分析期间的时间窗口**：v2.4.240（2026-04）→ v2.4.249-SNAPSHOT（2026-05），上游 44 次提交涉及 81 个文件。其中影响本书叙述的关键变更包括：MVStore 核心层的 `panicException AtomicReference` 引入、`closeStore` 序列重构、`commit` 防重入逻辑、`MVMap.operate` 简化、`tryLock` CPU 退避策略、FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改造、`CommitDecisionMaker` 引入、`VersionedBitSet` 重写、`VersionedValue` 序列化格式变更等。
+**分析期间的时间窗口**：上表那句「撰写期间」在版本轴上的位置，就是封面「源代码信息」表里的版本与它之前的小版本之间——两个表加起来是本章需要交代的全部差异。其中影响本书叙述的关键变更包括：MVStore 核心层的 `panicException AtomicReference` 引入、`closeStore` 序列重构、`commit` 防重入逻辑、`MVMap.operate` 简化、`tryLock` CPU 退避策略、FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改造、`CommitDecisionMaker` 引入、`VersionedBitSet` 重写、`VersionedValue` 序列化格式变更等。
 
 > 本附录不复述算法本体——算法描述以正文为准；本附录仅给出与正文叙述相关的"实现差异点"。
 > 对应源文件索引见正文 §9 与 §10 各节的源文件表格。
@@ -16,7 +17,7 @@
 
 ## B.1 MVStore 核心层
 
-| 变更点 | 之前 → 现在（v2.4.240 → v2.4.249） | 读者需要知道的影响 |
+| 变更点 | 之前 → 现在 | 读者需要知道的影响 |
 | --- | --- | --- |
 | `panicException` 承载方式 | `volatile` 字段 → `AtomicReference` + `compareAndSet`，新增 `panic(Throwable)` 作为标准入口 | 只捕获**首个** panic 异常；后台线程在 panic 状态下不再 `closeImmediately()`，改为 `handleException()` 记录 |
 | `closeStore()` 顺序 | `commit()` 移到 maps 关闭循环之后；守卫 `if (state == STATE_OPEN)` → `assert` + 无条件转换；新增 `closingThreadId` | 关闭期间的状态判定从「静默跳过」改为「断言失败」，并发关闭由 `closingThreadId` 识别 |
@@ -33,7 +34,7 @@
 
 ## B.2 事务子系统
 
-| 变更点 | 之前 → 现在（v2.4.240 → v2.4.249） | 读者需要知道的影响 |
+| 变更点 | 之前 → 现在 | 读者需要知道的影响 |
 | --- | --- | --- |
 | `TransactionStore` 状态 | `boolean init` → 显式状态常量 `OPEN→INITIALIZING→READY→CLOSING→CLOSED`（0→4）+ `AtomicInteger`，`init()`/`close()` 用 CAS | 并发初始化与关闭不再靠标志位竞态 |
 | 提交决策 | 逐条处理 undo log → 新增 `CommitDecisionMaker` 按页批量决策，`haveSeenEntry(int)` 去重，`VersionedValueCommitted.getInstance(value, entryId)` 标记已提交 | 提交以页为单位，同一条目只处理一次 |
@@ -43,7 +44,7 @@
 | `VersionedBitSet` | 继承 `java.util.BitSet` → 不可变 `long[]` 包装；`clone()` 全部移除，改由构造器 `VersionedBitSet(VersionedBitSet, int)` 翻转指定位 | 位集不可变，线程安全不再依赖外部约定 |
 | `BitSetHelper` | 新增：基于 `long[]` 的最小 BitSet（`get`/`flip`/`nextSetBit`/`nextClearBit`/`length`） | 不可变模式，替代继承式复用 |
 | `committingTransactions` 类型 | `BitSet` → `long[]`，波及 `TransactionMap`、`Snapshot`、`Transaction` 等 7 个文件；`Snapshot.hashCode()` 改用 `System.identityHashCode()` | 快照哈希不再按内容计算 |
-| `VersionedValue` 序列化 | 先写 `operationId` varLong → 先写 flags 字节，由 flags 决定后续字段 | **v2.4.249-SNAPSHOT 读不了 v2.4.240 的数据文件**：需数据迁移或 DDL 重新导入 |
+| `VersionedValue` 序列化 | 先写 `operationId` varLong → 先写 flags 字节，由 flags 决定后续字段 | **新版本读不了旧版本的数据文件**：需数据迁移或 DDL 重新导入 |
 | 事务恢复排序 | 非正常关闭后的残余事务按提交序列号（commitment order）注册 | 重放顺序与提交顺序一致 |
 | 死锁修复 | `saveChunkMetadataChanges()` 去忙等轮询；`acceptChunkOccupancyChanges()` 将未分配 chunk 的 `RemovedPageInfo` 压回队列；`waitForThisToEnd()` 增加 `STATUS_COMMITTED` 检查 | 关闭与回收阶段的死锁窗口收窄 |
 
