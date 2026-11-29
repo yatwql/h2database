@@ -64,7 +64,7 @@ def _stamp(anchor: str, pages: dict[str, int]) -> str:
     page = pages.get(_plain(match.group(2)))
     if page is None:
         return anchor
-    label = f'<span style="font-size:11px;color:#999;font-weight:normal;"> [{page}]</span>'
+    label = f'<span class="toc-page-num"> [{page}]</span>'
     # cut the four characters of `</a>`, not the set of characters in it
     head = anchor[:-len('</a>')] if anchor.endswith('</a>') else anchor
     return f'{head}{label}</a>'

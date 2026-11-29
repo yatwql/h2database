@@ -35,7 +35,7 @@ class InjectTest(unittest.TestCase):
         html = document('<a href="#a">第一章 构架</a>')
         updated, stamps = _toc.inject(html, KEYS, [4, None])
         self.assertEqual(stamps, 1)
-        self.assertIn('第一章 构架<span style="font-size:11px', updated)
+        self.assertIn('第一章 构架<span class="toc-page-num"', updated)
         self.assertIn("</a>", updated)
 
     def test_an_entry_ending_with_an_inline_element_keeps_it_intact(self):

@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 4 项：P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -36,13 +36,6 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-31` HTML 内联样式下沉
-
-**现状**：`inline_styles` 1236 → 1975（+60%），`css_bytes` 只涨 7%——样式越来越多写在元素上，结构与表现耦合。
-**动作**：按 `docs/plan/html-inline-styles/plan.md` 统计内联样式分布，按元素种类逐类下沉到 `html_shell` 样式表。
-**验收**：`inline_styles` 比现状减少 ≥80%、`css_bytes` 增长 <2 KB；页数、字号、栏宽、目录条目数不变；`make.py check` 与 `deliver` 全绿。
-**事实位**：设计与计划在 `docs/plan/html-inline-styles/`；实现 `render/to_html.py` 与 `render/html_shell.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -89,6 +82,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/html-inline-styles`（**plan-31**） | 印刷目录页的样式下沉到样式表：1975 处内联降到 **1** 处（TOC 条目、页码、标题、分隔线各一条类），`css_bytes` 13781→14658（+877 B，目标 +2 KB 内）；TOC 仍结束在第 28 页（版面无重排），PDF 与 EPUB 的交付校验、以及 `structure` 门禁全绿 |
 | `docs/plan/chapter-weak-spots`（**plan-30**） | 四章逐节补结论句、按需补可解析坐标：ch4-5 缺结论小节 36→0（100%）、ch6-3 17→6（71.0%）、ch8 31→18（67.3%）、ch11-12 10→7（81.1%），四章全部高于全书均值 63.6%；坐标密度 ch8 3.08→6.33、ch11-12 3.03→7.87、ch6-3 10.7、ch4-5 21.8（下限 6/千行）；`lib/reader.py` 不再把 ASCII 图算成摘录（图不需要解释它不含的代码），摘录解释率 86.8%→96.2%；基线按实测重记 |
 | `docs/plan/pdf-links-inline`（**plan-29**） | 链接步骤并入 `to_pdf`（同进程调用、打印自身耗时），交付 6 步→5 步、约 94s→89s；**目标重定**：≤5s 不可达——Chromium 打印出的 TOC 注解只有 `/Subtype /Link`，没有 `/Dest` 或 `/A`（实测三条注解全部如此），链接必须在 outline 生成后由 pypdf 写入，16s 是 839 页重写的成本而不是进程边界；要再降只能换渲染路径，已在设计里记录 |
 | `docs/plan/status-dedup`（**plan-28**） | 无需改：日志里那六次 `check p0（1 步）` 是套件在跑（`runner.run("p0", only="lint")` 的用例），不是面板触发——全仓无任何 app/core 代码启动 `check_runner`；日志隔离后这类行只出现在 `logs/gate/`，不会再与真实交付混在一起 |

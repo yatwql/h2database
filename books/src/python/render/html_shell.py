@@ -303,6 +303,19 @@ li { margin: 0.3em 0; }
 
 /* ===== TOC Page ===== */
 #toc-page { background: #fff; padding: 20px 0; }
+.toc-wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px; }
+.toc-title { text-align: center; border: none; color: #1565C0; margin-bottom: 30px; }
+.toc-rule { width: 60px; margin: 0 auto 30px; border-color: #1565C0; }
+#toc-page-nav .toc-entry { margin-bottom: 10px; font-weight: bold; }
+#toc-page-nav .toc-level-1 { margin-left: 0; font-size: 16px; color: #1565C0; }
+#toc-page-nav .toc-level-2 { margin-left: 20px; font-size: 15px; color: #333; }
+#toc-page-nav .toc-level-3 { margin-left: 40px; margin-bottom: 6px; font-size: 14px;
+  font-weight: normal; color: #555; }
+#toc-page-nav .toc-level-4 { margin-left: 60px; margin-bottom: 6px; font-size: 13px;
+  font-weight: normal; color: #777; }
+#toc-page-nav .toc-link { color: inherit; text-decoration: none; display: block;
+  padding: 2px 8px; border-radius: 3px; }
+.toc-page-num { font-size: 11px; color: #999; font-weight: normal; }
 #toc-page a:hover { background: #f0f4f8 !important; text-decoration: none; }
 @media (min-width: 769px) {
   #toc-page > div { margin-left: 280px !important; }

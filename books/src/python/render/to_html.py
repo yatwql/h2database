@@ -96,21 +96,17 @@ toc_page_entries = [e for e in toc_entries if e[0] <= 4]
 
 # Build TOC page HTML (full-width, placed between cover and content)
 toc_page_html = '<section id="toc-page">\n'
-toc_page_html += '  <div style="max-width:720px;margin:0 auto;padding:40px 20px;">\n'
-toc_page_html += '    <h1 style="text-align:center;border:none;color:#1565C0;margin-bottom:30px;">目录</h1>\n'
-toc_page_html += '    <hr style="width:60px;margin:0 auto 30px;border-color:#1565C0;">\n'
+toc_page_html += '  <div class="toc-wrap">\n'
+toc_page_html += '    <h1 class="toc-title">目录</h1>\n'
+toc_page_html += '    <hr class="toc-rule">\n'
 toc_page_html += '    <nav id="toc-page-nav">\n'
 for level, title, anchor, _ in toc_page_entries:
-    indent_px = 0 if level == 1 else (level - 1) * 20
-    font_size = 16 if level == 1 else (15 if level == 2 else (14 if level == 3 else 13))
-    font_weight = 'bold' if level <= 2 else 'normal'
-    color = '#1565C0' if level == 1 else ('#333' if level == 2 else ('#555' if level == 3 else '#777'))
-    margin_b = '10px' if level <= 2 else '6px'
-    toc_page_html += (
-        f'      <div style="margin-left:{indent_px}px;margin-bottom:{margin_b};'
-        f'font-size:{font_size}px;font-weight:{font_weight};color:{color};">\n'
-    )
-    toc_page_html += f'        <a href="#{anchor}" style="color:inherit;text-decoration:none;display:block;padding:2px 8px;border-radius:3px;">{md_to_html(title)}</a>\n'
+    # the printed TOC carries one class per level: its styles are in the stylesheet, so
+    # the HTML holds structure only (a page of 657 entries with inline styles weighed
+    # more than the content it lists)
+    depth = min(level, 4)
+    toc_page_html += f'      <div class="toc-entry toc-level-{depth}">\n'
+    toc_page_html += f'        <a class="toc-link" href="#{anchor}">{md_to_html(title)}</a>\n'
     toc_page_html += '      </div>\n'
 toc_page_html += '    </nav>\n'
 toc_page_html += '  </div>\n'
