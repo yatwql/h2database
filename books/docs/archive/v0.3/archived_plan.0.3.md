@@ -103,6 +103,3 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 其余已完成的迭代已随 `docs/archive/v0.1/` 归档。
 
-## 归档
-- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1（2026-11-26 发布）
-- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — v0.2（2026-11-27 发布）
