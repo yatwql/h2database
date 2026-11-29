@@ -71,13 +71,12 @@ import json
 import os as _os
 import re
 import sys as _sys
-import tomllib
 
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 from typing import Any, cast
 
-from lib import _baseline, _config, _editorial, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _editorial, _errors, _fsutil, _glossary, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -309,14 +308,11 @@ def load_aliases() -> dict[str, str]:
     under.
 
     A book whose terms do not take the `中文（English）` shape states the pairs here; the
-    glossary already carries them, so nothing is declared twice.
+    glossary already carries them, so nothing is declared twice. The reading lives in
+    `lib/_glossary.py` because the draft side writes from the same table this gate counts.
     """
-    try:
-        with open(_config.book_path('glossary.toml'), 'rb') as fh:
-            data = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
-    return {str(key): str(value) for key, value in (data.get('aliases') or {}).items()}
+    return _glossary.aliases(_config.book_path('glossary.toml'))
+
 
 
 def measure_files(

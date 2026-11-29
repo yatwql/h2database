@@ -17,7 +17,9 @@ import os
 
 from lib import _config, _fsutil
 
-LANG_BY_SUFFIX = {
+# What a fence is labelled when the book's `[sources].suffixes` map says nothing: the
+# languages this toolchain ships adapters for.
+BUILTIN_LANG = {
     '.java': 'java',
     '.py': 'python',
     '.rs': 'rust',
@@ -28,21 +30,42 @@ LANG_BY_SUFFIX = {
 DEFAULT_LINES = 12
 
 
-def locate(name: str) -> str:
-    """The source file for a citation: exact path first, then by basename."""
-    root = _config.source_tree('src_main')
-    direct = os.path.join(root, name)
+def locate(name: str, root: str | None = None) -> str:
+    """The source file for a citation: exact path first, then by basename.
+
+    `root` is passed by a caller that resolves the tree itself (`manuscript/excerpt.py` does,
+    so a test can point the tool at a directory); the default is this book's source tree.
+    """
+    base_dir: str = root or _config.source_tree('src_main')
+    direct = os.path.join(base_dir, name)
     if os.path.isfile(direct):
         return direct
     base = os.path.basename(name)
-    for folder, _dirs, files in os.walk(root):
+    for folder, _dirs, files in os.walk(base_dir):
         if base in files:
             return os.path.join(folder, base)
     raise FileNotFoundError(name)
 
 
-def lang_of(name: str) -> str:
-    return LANG_BY_SUFFIX.get(os.path.splitext(name)[1], '')
+def lang_of(name: str, declared: dict[str, str] | None = None) -> str:
+    """The fence language for a file, from the book's declared suffix map.
+
+    `[sources].suffixes` is the config's answer, so a book that analyses a language this
+    toolchain does not ship keeps working; the builtin map is only the fallback for a book
+    that declares nothing. `declared` is the injection seam: labelling a fence is a pure
+    decision, so it can be asked without a book on disk.
+    """
+    if declared is None:
+        try:
+            declared = dict(_config.SOURCES.get('suffixes') or {})
+        except (_config.ConfigError, OSError):
+            # labelling a fence is not a reason to fail: the builtin map answers it
+            declared = {}
+    suffix = os.path.splitext(name)[1]
+    for lang, own in declared.items():
+        if own == suffix:
+            return str(lang)
+    return BUILTIN_LANG.get(suffix, '')
 
 
 def build(path: str, start: int, end: int | None = None) -> str:

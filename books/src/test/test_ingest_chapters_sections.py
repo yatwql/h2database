@@ -333,7 +333,9 @@ class BackfeedShapesTest(SectionsCase):
 
     def test_a_term_with_a_glossary_alias_is_written_with_both_sides(self):
         packages = {"org.example": {**package(80), "summary": "ExamplePkg 的说明"}}
-        with mock.patch.object(self.chapters.lead_sections, "_ALIASES", {"示例包": "ExamplePkg"}):
+        stub = mock.Mock()
+        stub.aliases.return_value = {"示例包": "ExamplePkg"}
+        with mock.patch.object(self.chapters.lead_sections, "_glossary", stub):
             text = self.render(packages)
         self.assertIn("示例包（ExamplePkg）", text)
 

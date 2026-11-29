@@ -14,9 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from lib import _config, _excerpt
-
-_ALIASES: dict[str, str] | None = None
+from lib import _config, _excerpt, _glossary
 
 
 def section_label(key: str, fallback: str) -> str:
@@ -76,7 +74,7 @@ def source_fence(packages: dict) -> list[str]:
 
 
 
-def _blob(packages: dict) -> str:
+def blob(packages: dict) -> str:
     """Everything this chapter's inventory states, lowercased, for a term to be found in."""
     return ' '.join(
         [info['summary'] or '' for info in packages.values()]
@@ -89,26 +87,10 @@ def _blob(packages: dict) -> str:
 
 def alias_pairs_in(packages: dict) -> list[tuple[str, str]]:
     """`(中文, English)` for the glossary aliases this chapter's evidence carries."""
-    blob = _blob(packages)
-    return [(zh, en) for zh, en in _glossary_aliases().items() if en and en.lower() in blob]
+    text = blob(packages)
+    return [(zh, en) for zh, en in _glossary.aliases(_config.book_path('glossary.toml')).items()
+            if en and en.lower() in text]
 
-
-
-def _glossary_aliases() -> dict[str, str]:
-    """`中文 -> English` from this book's `glossary.toml [aliases]`, read once."""
-    global _ALIASES
-    if _ALIASES is not None:
-        return _ALIASES
-    import tomllib  # noqa: PLC0415 - only the back-feed needs it
-    aliases: dict[str, str] = {}
-    path = _config.book_path('glossary.toml')
-    try:
-        with open(path, 'rb') as fh:
-            aliases = {str(k): str(v) for k, v in (tomllib.load(fh).get('aliases') or {}).items()}
-    except (OSError, tomllib.TOMLDecodeError):
-        aliases = {}
-    _ALIASES = aliases
-    return aliases
 
 
 
@@ -120,7 +102,7 @@ def term_pair(term: str) -> str:
     a bare identifier into the pair a Chinese reader needs: the word they know and the
     spelling the source uses, in one line.
     """
-    aliases = _glossary_aliases()
+    aliases = _glossary.aliases(_config.book_path('glossary.toml'))
     if term in aliases:
         return f'{term}（{aliases[term]}）'
     for chinese, english in aliases.items():

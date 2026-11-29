@@ -7,6 +7,7 @@ that: printed output is re-checked, a changed line is drift, and a repair retarg
 citation with elisions instead of rewriting the code.
 """
 
+import importlib
 import io
 import os
 import unittest
@@ -195,6 +196,25 @@ class ExcerptEdgeTest(FixtureCase):
         with self.assertRaises(SystemExit):
             with redirect_stdout(io.StringIO()):
                 self.tool.main([])
+
+
+class SuffixLangTest(unittest.TestCase):
+    """The fence language follows the book's declared suffix map, not a builtin table."""
+
+    def setUp(self):
+        self.excerpt = importlib.import_module('lib._excerpt')
+
+    def test_a_declared_suffix_gets_its_declared_language(self):
+        self.assertEqual(self.excerpt.lang_of("org/demo/Thing.sc", {"c": ".sc"}), "c")
+
+    def test_an_undeclared_suffix_falls_back_to_the_builtin_table(self):
+        self.assertEqual(self.excerpt.lang_of("org/demo/Thing.kt", {"c": ".sc"}), "kotlin")
+
+    def test_a_book_declaring_nothing_falls_back_for_known_suffixes(self):
+        self.assertEqual(self.excerpt.lang_of("org/demo/Thing.java", {}), "java")
+
+    def test_an_unknown_suffix_gets_no_label_rather_than_a_wrong_one(self):
+        self.assertEqual(self.excerpt.lang_of("notes.xyz", {}), "")
 
 
 if __name__ == "__main__":

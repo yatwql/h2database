@@ -126,12 +126,16 @@ def prose(kind: str, fallback: str, enabled: bool | None = None, **facts) -> str
         stripped = line.strip(' #>*\t')
         if stripped:
             body.append(stripped)
-    if _llm_contract.contract(kind).get('single_paragraph', True):
-        cleaned = ' '.join(item.lstrip('- ').strip() for item in body).replace('`', '')[:PROSE_LIMIT]
+    rules = _llm_contract.contract(kind)
+    # the task's own budget, not a constant: a list task asks for more room than a
+    # one-paragraph lead-in, and cutting it at the paragraph limit truncates mid-item
+    limit = int(rules.get('max_chars') or PROSE_LIMIT)
+    if rules.get('single_paragraph', True):
+        cleaned = ' '.join(item.lstrip('- ').strip() for item in body).replace('`', '')[:limit]
     else:
         # a list task keeps one item per line: flattening it would delete the very shape
         # the editorial profile counts, and no gate could tell the difference afterwards
-        cleaned = '\n'.join(f'- {item.lstrip("- ").strip()}' for item in body)[:PROSE_LIMIT]
+        cleaned = '\n'.join(f'- {item.lstrip("- ").strip()}' for item in body)[:limit]
     return _llm_contract.enforce(kind, prompt, cleaned, facts) or fallback
 
 
@@ -528,15 +532,6 @@ def cross_index_block(cn: int, packages: list[str], nxt: int) -> list[str]:
     return out
 
 
-def rewrite_allowed(path: str, text: str, force: bool) -> bool:
-    """Whether a rendered skeleton may replace what is already on disk.
-
-    A skeleton is reproducible; written prose is not. So an existing file is only
-    rewritten when it already holds the same text, or when the caller forces it.
-    """
-    existing = _fsutil.read_text(path) if os.path.isfile(path) else ''
-    return force or not existing or existing == text
-
 
 def render_chapter(ch: dict) -> str:
     name = ch['file']
@@ -607,12 +602,8 @@ def _glossary_hits(packages: dict) -> list[str]:
     if _GLOSSARY is None:
         text = _fsutil.read_text(_config.glossary_path())
         _GLOSSARY = [t.strip() for t in re.findall(r'^- \*\*([^*]+)\*\*', text, re.MULTILINE)]
-    blob = ' '.join(
-        [info['summary'] or '' for info in packages.values()]
-        + [c['summary'] or '' for info in packages.values() for c in info['key_classes']]
-        + list(packages)
-    ).lower()
-    return [t for t in _GLOSSARY if t.lower() in blob]
+    text = lead_sections.blob(packages)
+    return [t for t in _GLOSSARY if t.lower() in text]
 
 
 

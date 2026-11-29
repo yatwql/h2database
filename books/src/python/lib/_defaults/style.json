@@ -219,5 +219,29 @@
       "TypeInfo",
       "Undo"
     ]
+  },
+  "claims": {
+    "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",
+    "markers": [
+      "总是",
+      "从不",
+      "绝不",
+      "必然",
+      "一定",
+      "唯一"
+    ]
+  },
+  "evidence": {
+    "_note": "Per-chapter evidence floors (a ratchet); 0 means report only.",
+    "min_coords_per_1000_lines": 0.0,
+    "min_symbols_per_1000_lines": 0.0,
+    "min_paragraph_coverage_pct": 0.0
+  },
+  "comprehension": {
+    "_note": "Reader-side floors in percent; 0 means report only.",
+    "first_sentence_rate": 0,
+    "excerpt_explained_rate": 0,
+    "figure_referenced_rate": 0,
+    "summary_sentence_chars": 40
   }
 }

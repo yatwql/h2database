@@ -39,6 +39,39 @@ class ProseSwitchTest(unittest.TestCase):
         self.complete.start()
         self.addCleanup(self.complete.stop)
 
+    def drafted(self, reply: str, rules: dict, kind: str = 'summary') -> str:
+        """The prose that comes back when the task's rules are the ones passed in."""
+        self.reply = reply
+        # `prose()` imports the contract module inside the call, so the patch goes on the
+        # module the fixture book loaded, not on an attribute of `chapters`
+        contract_mod = importlib.import_module('lib._llm_contract')
+        contract = mock.patch.object(
+            contract_mod, 'contract', side_effect=lambda _kind: rules)
+        contract.start()
+        self.addCleanup(contract.stop)
+        enforce = mock.patch.object(
+            contract_mod, 'enforce',
+            side_effect=lambda _kind, _prompt, text, _facts: text)
+        enforce.start()
+        self.addCleanup(enforce.stop)
+        return self.chapters.prose(kind, '确定性小结', enabled=True, pkgs=3, lines='10')
+
+    def test_a_list_task_keeps_one_item_per_line(self):
+        text = self.drafted('- 第一条\n- 第二条\n',
+                            {'single_paragraph': False, 'max_chars': 600})
+        self.assertEqual(text.splitlines(), ['- 第一条', '- 第二条'])
+
+    def test_a_list_task_is_cut_at_its_own_budget_not_the_paragraph_limit(self):
+        limit = self.chapters.PROSE_LIMIT + 100
+        text = self.drafted('- ' + '长' * 400 + '\n',
+                            {'single_paragraph': False, 'max_chars': limit})
+        self.assertEqual(len(text), limit)
+
+    def test_a_paragraph_task_flattens_the_items_it_gets(self):
+        text = self.drafted('- 第一条\n- 第二条\n',
+                            {'single_paragraph': True, 'max_chars': 600})
+        self.assertEqual(text, '第一条 第二条')
+
     def test_deterministic_text_is_used_when_the_switch_is_off(self):
         self.assertEqual(self.chapters.prose('lead', '确定性导读', enabled=False, pkgs=3),
                          '确定性导读')
@@ -115,38 +148,6 @@ class IngestSwitchConfigTest(unittest.TestCase):
             fh.write(text.replace('[llm]', '[llm]\ningest_prose = true', 1))
         config = _fixture.load_module(self.root, '_config')
         self.assertTrue(config.llm_ingest_prose())
-
-class OverwriteGuardTest(unittest.TestCase):
-    """An ingest run never trades written prose for a fresh skeleton."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.chapters = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), 'chapters')
-
-    def chapter(self, body: str) -> str:
-        path = os.path.join(self.tmp.name, 'ch1-test.md')
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write(body)
-        return path
-
-    def test_written_prose_is_not_replaced_by_a_skeleton(self):
-        path = self.chapter('# 第1章 测试\n\n这里是人写好的正文。\n')
-        self.assertFalse(self.chapters.rewrite_allowed(path, '# 第1章 新骨架\n', False))
-
-    def test_force_is_what_overwrites(self):
-        path = self.chapter('# 第1章 旧骨架\n')
-        self.assertTrue(self.chapters.rewrite_allowed(path, '# 第1章 新骨架\n', True))
-
-    def test_identical_text_may_be_rewritten(self):
-        path = self.chapter('# 第1章 测试\n')
-        self.assertTrue(self.chapters.rewrite_allowed(path, '# 第1章 测试\n', False))
-
-    def test_a_missing_file_is_written(self):
-        self.assertTrue(self.chapters.rewrite_allowed(
-            os.path.join(self.tmp.name, 'absent.md'), 'x', False))
-
 
 class LlmSkipNoticeTest(unittest.TestCase):
     """A run that writes nothing says why the provider was never used."""

@@ -32,28 +32,20 @@ from lib import _config, _errors, _excerpt, _fsutil, _mdutil
 
 HEAD_RE = re.compile(r"^(\s*)//\s*([\w.]+\.(?:java|py|rs|kt|go|c)):(\d+)(?:-(\d+))?\s*$")
 FENCE_RE = re.compile(r"^\s*```(\w*)\s*$")
-LANG_BY_SUFFIX = {
-    ".java": "java",
-    ".py": "python",
-    ".rs": "rust",
-    ".kt": "kotlin",
-    ".go": "go",
-    ".c": "c",
-}
 ELISION = "// ..."
 
 
 def locate(name: str) -> str:
-    """The source file for a citation: exact path first, then by basename."""
+    """The source file for a citation; a miss exits with the tree that was searched.
+
+    The search itself lives in `lib/_excerpt.py`, because a generated chapter starts from the
+    same resolution; only the failure mode differs, and it is the caller's.
+    """
     root = _config.source_tree("src_main")
-    direct = os.path.join(root, name)
-    if os.path.isfile(direct):
-        return direct
-    base = os.path.basename(name)
-    for folder, _dirs, files in os.walk(root):
-        if base in files:
-            return os.path.join(folder, base)
-    raise SystemExit(f"error: {name} not found under {root}")
+    try:
+        return _excerpt.locate(name, root)
+    except FileNotFoundError:
+        raise SystemExit(f"error: {name} not found under {root}") from None
 
 
 def code_of(line: str) -> str:

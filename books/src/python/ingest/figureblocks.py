@@ -43,10 +43,6 @@ def owned_packages(chapter: str) -> list[str]:
     return sorted((_config.chapter_packages() or {}).get(chapter) or [])
 
 
-def _open(kind: str) -> str:
-    return f'<!-- generated:figure:{kind} -->'
-
-
 def render(chapter: str, kind: str = 'deps', section: str | None = None) -> list[str]:
     """The block lines for one chapter: `deps` edges, or the calls inside its excerpts."""
     width = int(_config.THRESHOLDS.get('ascii_max_cols', 100))
