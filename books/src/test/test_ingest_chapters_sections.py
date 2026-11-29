@@ -48,6 +48,12 @@ class SectionsCase(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.chapters = _fixture.load_module(self.root, "chapters")
 
+    def terms(self, cn: int, packages: dict, cn_tradeoff: int):
+        """The term block lives in `ingest/lead_sections`; the two readers come from here."""
+        return self.chapters.lead_sections.term_sections(
+            cn, packages, cn_tradeoff, hits=self.chapters._glossary_hits,
+            cited=self.chapters.glossary_terms_for_chapter)
+
     def ctx(self, cn: int, packages: dict, invariant_words: tuple[str, ...] = ()) -> dict:
         ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
         total = sum(info["lines"] for info in packages.values()) or 1
@@ -82,13 +88,13 @@ class PackageMapTest(SectionsCase):
 class TermBlockTest(SectionsCase):
     def test_a_chapter_no_glossary_entry_cites_keeps_the_plain_summary_number(self):
         packages = {"org.example": package(50, summary="与术语无关的包")}
-        terms, cn_summary = self.chapters._term_sections(9, packages, self.ctx(9, packages), 2)
+        terms, cn_summary = self.terms(9, packages, 2)
         self.assertEqual(terms, [])
         self.assertEqual(cn_summary, 4)
 
     def test_a_cited_term_already_seen_in_the_prose_is_not_listed_twice(self):
         packages = {"org.example": package(50, summary="ACID 事务的载体")}
-        terms, cn_summary = self.chapters._term_sections(1, packages, self.ctx(1, packages), 2)
+        terms, cn_summary = self.terms(1, packages, 2)
         bullets = [line for line in terms if line.startswith("- **ACID**")]
         self.assertEqual(len(bullets), 1)
         self.assertEqual(cn_summary, 5)
@@ -281,6 +287,55 @@ class ProseCleanupTest(SectionsCase):
         with mock.patch("lib._llm.complete", return_value=reply):
             text = self.chapters.prose("lead", "备用句子", enabled=True)
         self.assertEqual(text, "本章先看目录结构，再看两条调用链之间的关系与边界。")
+
+
+class BackfeedShapesTest(SectionsCase):
+    """The three shapes plan-26 owes a generated chapter: goals, a listing, a term pair."""
+
+    def render(self, packages: dict | None = None) -> str:
+        return self.chapters.render_chapter({
+            "file": "ch1-test.md",
+            "source_lines": sum(info["lines"] for info in (packages or {}).values()),
+            "packages": packages or {"org.example": package(80)},
+        })
+
+    def test_the_lead_carries_a_goals_block_with_the_language_pack_label(self):
+        text = self.render({
+            "org.example": package(80),
+            "org.example.core": package(20),
+            "org.example.api": package(10),
+        })
+        self.assertIn("> **学习目标**:", text)
+        self.assertGreaterEqual(text.count("\n> - "), 3)
+
+    def test_one_package_falls_back_to_its_types_for_the_goals(self):
+        # a single package with one class is thin evidence: the block still appears, and it
+        # grows to the floor as soon as the chapter owns more types
+        thin = self.render({"org.example": package(80)})
+        self.assertIn("> **学习目标**:", thin)
+        self.assertEqual(thin.count("\n> - "), 2)
+        wider = self.render({"org.example": package(80, classes=3)})
+        self.assertGreaterEqual(wider.count("\n> - "), 3)
+
+    def test_a_chapter_with_no_package_gets_no_goals_block(self):
+        self.assertEqual(self.chapters.lead_sections.goals_block({}), [])
+
+    def test_the_listing_is_asked_for_from_the_inventory_not_invented(self):
+        # the fence is built by `lib/_excerpt` from the tree; here it is the call that matters
+        calls: list[tuple[str, int]] = []
+        stub = mock.Mock()
+        stub.first_span.side_effect = lambda rel, line: (calls.append((rel, line)) or (line, line + 2))
+        stub.block.side_effect = lambda rel, a, _b: f"```java\n// {rel}:{a}\n```"
+        with mock.patch.object(self.chapters.lead_sections, "_excerpt", stub):
+            text = self.render({"org.example": package(80)})
+        self.assertTrue(calls)
+        self.assertIn("```java", text)
+
+    def test_a_term_with_a_glossary_alias_is_written_with_both_sides(self):
+        packages = {"org.example": {**package(80), "summary": "ExamplePkg 的说明"}}
+        with mock.patch.object(self.chapters.lead_sections, "_ALIASES", {"示例包": "ExamplePkg"}):
+            text = self.render(packages)
+        self.assertIn("示例包（ExamplePkg）", text)
 
 
 if __name__ == "__main__":

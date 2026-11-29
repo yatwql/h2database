@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _excerpt, _fsutil, _mdutil
 
 HEAD_RE = re.compile(r"^(\s*)//\s*([\w.]+\.(?:java|py|rs|kt|go|c)):(\d+)(?:-(\d+))?\s*$")
 FENCE_RE = re.compile(r"^\s*```(\w*)\s*$")
@@ -66,15 +66,18 @@ def is_elision(line: str) -> bool:
 
 
 def block(name: str, start: int, end: int | None = None) -> str:
-    """A ready-to-paste excerpt block for one span."""
-    lines = _fsutil.read_lines(locate(name))
+    """A ready-to-paste excerpt block for one span.
+
+    The block itself is built by `lib/_excerpt.py`, because a generated chapter writes the
+    same shape; this wrapper only turns "no such file or span" into the exit code a person
+    running the command expects.
+    """
+    path = locate(name)          # reports the miss itself, with the tree it searched
+    total = len(_fsutil.read_lines(path))
     last = end or start
-    if last < start or last > len(lines):
-        raise SystemExit(f"error: {name} has {len(lines)} lines; cannot quote {start}-{last}")
-    language = LANG_BY_SUFFIX.get(os.path.splitext(name)[1], "")
-    body = [line.rstrip() for line in lines[start - 1 : last]]
-    head = f"// {os.path.basename(name)}:{start}-{last}"
-    return "\n".join([f"```{language}", head, *body, "```"])
+    if last < start or last > total:
+        raise SystemExit(f"error: {name} has {total} lines; cannot quote {start}-{last}")
+    return _excerpt.build(path, start, last)
 
 
 def bodies(lines: list[str], index: int) -> tuple[list[str], int]:

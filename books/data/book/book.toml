@@ -206,5 +206,6 @@ allow_unknown_digits = false
 max_chars = 200
 
 [llm_tasks.tasks.summary]
-# 小节小结：同上，允许略长一句。
-max_chars = 220
+# 小节小结：条目化，每条一句；`single_paragraph = false` 让起草端保留 `- ` 起行。
+max_chars = 600
+single_paragraph = false

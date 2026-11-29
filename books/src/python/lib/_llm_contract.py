@@ -32,6 +32,11 @@ DEFAULT_TASK = {
     "allow_unknown_digits": False,
     "single_paragraph": True,
 }
+# A task may ask for a list instead of a paragraph: a chapter summary written as items is a
+# shape the editorial profile counts (`key_points`), and flattening it into one paragraph
+# destroys exactly what the profile asks for. `single_paragraph = false` is how a book says
+# so; the guard against headings, fences and tables stays either way.
+ITEM_MARK = "- "
 
 DIGITS_RE = re.compile(r"\d+")
 LEDGER_NAME = "llm-ledger.jsonl"
@@ -76,6 +81,12 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         problems.append(f"longer than {rules['max_chars']} characters")
     if rules["single_paragraph"] and "\n\n" in body:
         problems.append("more than one paragraph")
+    if not rules["single_paragraph"]:
+        if any(line.lstrip().startswith("#") or line.lstrip().startswith("```")
+               for line in body.splitlines()):
+            problems.append("a drafted list may not carry headings or fences")
+        if not any(line.startswith(ITEM_MARK) for line in body.splitlines()):
+            problems.append(f"a list draft must start its lines with {ITEM_MARK!r}")
     if not rules["allow_unknown_digits"]:
         known = set()
         for value in facts.values():

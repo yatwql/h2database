@@ -34,7 +34,7 @@ from api_sections import api_section
 from appendix import APPENDIX_SPEC, TYPE_EMOJI, render_appendix
 from factblocks import backup_existing, line_delta, refresh_blocks
 from factblocks import mark_block as _gen
-from ingest import factblocks
+from ingest import factblocks, lead_sections
 from lib import _config, _errors, _fsutil, _log, _mdutil, _source_state
 from risk_sections import risk_sections
 
@@ -123,10 +123,15 @@ def prose(kind: str, fallback: str, enabled: bool | None = None, **facts) -> str
             continue
         if in_fence:
             continue
-        stripped = line.strip(' #>*-\t')
+        stripped = line.strip(' #>*\t')
         if stripped:
             body.append(stripped)
-    cleaned = ' '.join(body).replace('`', '')[:PROSE_LIMIT]
+    if _llm_contract.contract(kind).get('single_paragraph', True):
+        cleaned = ' '.join(item.lstrip('- ').strip() for item in body).replace('`', '')[:PROSE_LIMIT]
+    else:
+        # a list task keeps one item per line: flattening it would delete the very shape
+        # the editorial profile counts, and no gate could tell the difference afterwards
+        cleaned = '\n'.join(f'- {item.lstrip("- ").strip()}' for item in body)[:PROSE_LIMIT]
     return _llm_contract.enforce(kind, prompt, cleaned, facts) or fallback
 
 
@@ -180,7 +185,9 @@ def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str],
     out += reading
     out += _tradeoff_sections(cn, ctx, cn_tradeoff)
     out += _deep_dive_sections(cn, ctx, cn_tradeoff)
-    terms, cn_summary = _term_sections(cn, packages, ctx, cn_tradeoff)
+    terms, cn_summary = lead_sections.term_sections(cn, packages, cn_tradeoff,
+                                                  hits=_glossary_hits,
+                                                  cited=glossary_terms_for_chapter)
     out += terms
     out += _summary_sections(cn, packages, ctx, cn_summary)
     out += _aspect_sections(cn, ctx, cn_summary)
@@ -373,29 +380,6 @@ def _deep_dive_sections(cn: int, ctx: dict, cn_tradeoff: int) -> list[str]:
     return L
 
 
-def _term_sections(cn: int, packages: dict, ctx: dict,
-                   cn_tradeoff: int) -> tuple[list[str], int]:
-    """Terminology block; returns the number the summary heading uses.
-
-    Chapters without a term hit skip the block, which shifts every following
-    heading number by one, so the caller gets the number back.
-    """
-    L: list[str] = []
-    hit_terms = _glossary_hits(packages)
-    cited_terms = glossary_terms_for_chapter(cn)
-    for term in cited_terms:
-        if term not in hit_terms:
-            hit_terms.append(term)
-    if hit_terms:
-        L += [f'## {cn}.{cn_tradeoff + 2} 术语对照', '',
-              '本章出现的专业术语与书末术语表的对应关系：', '']
-        L += [f'- **{t}**：详见[术语表](back/glossary.md)对应条目。' for t in hit_terms[:8]] + ['']
-        cn_summary = cn_tradeoff + 3
-    else:
-        cn_summary = cn_tradeoff + 2
-    return L, cn_summary
-
-
 def _summary_sections(cn: int, packages: dict, ctx: dict, cn_summary: int) -> list[str]:
     """Knowledge block, chapter summary and exercise block."""
     top_pkg = ctx['top_pkg']
@@ -583,7 +567,9 @@ def render_chapter(ch: dict) -> str:
                 lead = f'> **本章导读**：{lead.lstrip("- ")}'
             out += [lead, '',
                     '> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。', '']
+            out += lead_sections.goals_block(subset)
 
+            out += lead_sections.source_fence(subset)
         out += _sections(num, title, subset, cross, ch.get('invariant_words') or ())
     return '\n'.join(out)
 
@@ -612,6 +598,9 @@ def glossary_terms_for_chapter(cn: int) -> list[str]:
     return hits
 
 
+_GLOSSARY: list[str] | None = None
+
+
 def _glossary_hits(packages: dict) -> list[str]:
     """Glossary terms that occur in this chapter's package/class summaries."""
     global _GLOSSARY
@@ -626,7 +615,6 @@ def _glossary_hits(packages: dict) -> list[str]:
     return [t for t in _GLOSSARY if t.lower() in blob]
 
 
-_GLOSSARY: list[str] | None = None
 
 
 LOG = _log.get_logger('ingest')
