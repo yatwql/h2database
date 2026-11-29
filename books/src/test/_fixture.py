@@ -615,6 +615,30 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
     return code, buffer.getvalue()
 
 
+def _active_config():
+    """The process config in force, or None when no book can be resolved yet."""
+    try:
+        return __import__('lib._config', fromlist=['current']).current()
+    except Exception:
+        return None
+
+
+def _restore_config(previous) -> None:
+    """Rebind the active book, best effort: restoring is not worth a test error.
+
+    The log directory follows: with the repository book active again, the next log line
+    would land in `books/logs/` and the suite's own isolation check reports that as a
+    write into production.
+    """
+    if previous is None:
+        return
+    try:
+        __import__('lib._config', fromlist=['reset']).reset(previous)
+        os.environ['BOOK_LOG_DIR'] = os.path.join(_ISOLATION_DIR or tempfile.mkdtemp(), 'logs')
+    except Exception:
+        pass
+
+
 def load_module(root: str, name: str):
     """Import (or re-import) a delivery module with BOOK_ROOT pointed at root."""
     ensure_tools_path()

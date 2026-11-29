@@ -16,6 +16,10 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        # a case that binds a fixture book leaves the process config there; hand it back
+        # at the end, or a later case resolves against a directory the cleaner removed
+        previous = _fixture._active_config()
+        self.addCleanup(_fixture._restore_config, previous)
         self.root = _fixture.build_book(self.tmp.name)
 
     def run_script(self, script: str, *args: str, env: dict | None = None):
