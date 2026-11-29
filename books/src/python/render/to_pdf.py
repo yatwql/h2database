@@ -382,6 +382,10 @@ except Exception as e:
 # that follows every write) a second optimisation. It runs here instead, so one process
 # produces one PDF and the link step's failure is reported as its own line, not mixed
 # into a render error.
+# Linking the outline to the headings happens here, in this process: Chromium's print
+# leaves the TOC annotations without destinations (Subtype /Link, no /Dest or /A), so the
+# links have to be written after the outline exists. Doing it here instead of in a second
+# step saves the process boundary and a second optimisation pass.
 try:
     import time as _time
 

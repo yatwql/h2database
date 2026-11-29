@@ -127,11 +127,14 @@ class DeliveryOrderCase(unittest.TestCase):
             self.assertEqual(unknown, [], f'group {group} names unknown steps')
 
     def test_the_pdf_render_carries_its_links_and_its_gate_follows(self):
-        """verify_pdf --require-toc-links needs the links written, and to_pdf writes them."""
+        """The renderer's print carries the TOC links; the gate follows and checks them."""
         order = self.group_names('deliver')
         self.assertLess(order.index('to_pdf'), order.index('verify_pdf'))
         source = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'to_pdf.py'),
                       encoding='utf-8').read()
+        # Chromium's print leaves the TOC annotations without destinations, so to_pdf
+        # writes the links itself (in-process, after the outline exists) and the gate
+        # then checks the result
         self.assertIn('pdf_toc_links', source)
 
     def test_each_gate_runs_after_its_producer(self):

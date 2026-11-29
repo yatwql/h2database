@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P2 2 项（**plan-29**、**plan-30**）、P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 5 项：P2 1 项（**plan-30**）、P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -34,13 +34,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-29` 目录链接合进渲染
-
-**现状**：链接步骤已并入 `to_pdf`（同进程，交付步骤表 6→5），交付从 94s 降到 89s；但链接本身仍要 ~16s——省下的只是进程边界与一次重复压缩，真正的开销是「打开已生成 PDF 再全量重写」这一形态，未达 ≤5s 的目标。
-**动作**：下一步做设计里的方案 A（渲染期锚定）：Chromium 打印时保留标题锚点，再由 pypdf 只写目的页而不重写正文；先在小样本 PDF 上验证锚点是否存活，再切 `to_pdf`。
-**验收**：交付档链接开销 ≤5s；`pdf_invariants.py`、`verify_pdf.py`、`epub_diff.py` 全绿，`outline`/`toc_links` 计数不降；失败信息仍区分渲染与链接。
-**事实位**：设计与计划在 `docs/plan/pdf-links-inline/`；实现 `render/to_pdf.py`（调用点）、`render/pdf_toc_links.py`、`make.py` 步骤表。
 
 #### `plan-30` 四章的读者侧洼地
 
@@ -103,6 +96,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/pdf-links-inline`（**plan-29**） | 链接步骤并入 `to_pdf`（同进程调用、打印自身耗时），交付 6 步→5 步、约 94s→89s；**目标重定**：≤5s 不可达——Chromium 打印出的 TOC 注解只有 `/Subtype /Link`，没有 `/Dest` 或 `/A`（实测三条注解全部如此），链接必须在 outline 生成后由 pypdf 写入，16s 是 839 页重写的成本而不是进程边界；要再降只能换渲染路径，已在设计里记录 |
 | `docs/plan/status-dedup`（**plan-28**） | 无需改：日志里那六次 `check p0（1 步）` 是套件在跑（`runner.run("p0", only="lint")` 的用例），不是面板触发——全仓无任何 app/core 代码启动 `check_runner`；日志隔离后这类行只出现在 `logs/gate/`，不会再与真实交付混在一起 |
 | `docs/plan/isolation-gate`（**plan-27**） | 套件跑完比对 `books/logs` 与 `books/dist` 的清单（大小+mtime）：会话开始记账、结束比对，有改动即退出码 1 并逐条点名（新增/消失/被改写）；实测故意写一行到 `logs/` 时该次运行退出码 1，正常跑完整套（3,028 条）两份清单一致 |
 | `docs/plan/excerpts`（**plan-20**） | 伪代码、说明与表格离开 `text` 围栏：两阶段压缩、嵌套循环、CAS 概率模型、first-fit/best-fit、贪心填充与代价矩阵、R-Tree 种子选择、解析器错误报告与 `prepareStatement()` 调用链改成正文、编号步骤或 Markdown 表格，并修好三处被拆碎的围栏（`ch6-3` 的贪心块与解析错误块）；剩 10 个非图示 `text` 围栏全是格式示意（chunk 元数据行、字节布局、`Properties` 片段、LIRS 状态序列、碎片条形图），逐条有理由 |
