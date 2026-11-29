@@ -547,12 +547,15 @@ def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, fl
     path = coverage_baseline_path()
     current = _percentages(_coverage_json())
     if update:
-        _fsutil.ensure_dir(path)
-        _fsutil.dump_json(path, {
-            'note': 'Per-file branch coverage of the fast tier. Only review raises '
-                    'these numbers; a drop fails `make.py cover`.',
-            'files': dict(sorted(current.items())),
-        })
+        # the shared writer owns the envelope: an inventory that cannot say which gate
+        # owns a file or when it was recorded is a file nobody can audit
+        _baseline.save_at(
+            path,
+            {'files': dict(sorted(current.items()))},
+            note='Per-file branch coverage of the fast tier. Only review raises these '
+                 'numbers; a drop fails `make.py cover`.',
+            gate='coverage', kind='counts', keyed_by='source-path',
+        )
         return [], path
     if not os.path.exists(path):
         return [], path

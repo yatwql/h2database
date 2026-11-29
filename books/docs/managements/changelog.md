@@ -12,6 +12,8 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **基线信封补齐**：`coverage.json` 的写入改走 `_baseline.save_at`（原来手写，缺 `updated`），`editorial.json` 与 `content-volume.json` 按门禁自己的命令重记（后者以「plan-30/31 内容整理」为由接受 6 项收缩），12 份基线现在都有 `schema/gate/kind/keyed_by/updated`；`core/ledger.py` 登记为独立入口点。
+- **两处宽泛异常收窄**：`render/html_shell.py` 与 `render/verify_pdf.py` 的可选导入只捕 `ImportError`。
 - **plan-31 收口**：印刷目录页的样式从 1975 处内联降到 1 处（`toc-wrap`/`toc-title`/`toc-rule`/`toc-entry toc-level-N`/`toc-link`/`toc-page-num` 进 `html_shell` 样式表），`css_bytes` 只增 877 B；TOC 仍结束在第 28 页，`verify_pdf`/`verify_epub`/`structure` 全绿。
 - **plan-30 收口**：四章逐节补结论句（ch4-5 36→0、ch6-3 17→6、ch8 31→18、ch11-12 10→7 个缺结论小节），四章首句结论率全部高于全书均值（100%/71.0%/67.3%/81.1% vs 63.6%）；ch8 与 ch11-12 补可解析坐标，密度 3.08→6.33、3.03→7.87（下限 6/千行）。顺带修正 `lib/reader.py`：ASCII 图不再被算作「源码摘录」，摘录解释率 86.8%→96.2%，并加一条能红用例；基线按实测重记。
 - **plan-29 收口（目标重定）**：链接步骤并入 `to_pdf`（同进程、打印自身耗时），交付 6 步→5 步、约 94s→89s；实测 Chromium 打印出的 TOC 注解只有 `/Subtype /Link`、没有 `/Dest` 或 `/A`，链接必须在 outline 后由 pypdf 写，16s 是 839 页重写的成本，`≤5s` 不可达——目标按实测重定并写进计划行。

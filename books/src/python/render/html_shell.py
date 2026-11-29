@@ -17,7 +17,7 @@ from lib import layout as _layout_lib
 
 try:
     from lib import _config
-except Exception:
+except ImportError:      # the stylesheet is importable on its own, without the book
     _config = None
 
 # The printed column: the sheet decides its width, and a code line wider than the
