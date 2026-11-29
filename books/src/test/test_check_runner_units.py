@@ -106,7 +106,9 @@ class RunnerUnitsTest(unittest.TestCase):
                                   return_value=(log_path, jsonl_path)), \
                 mock.patch('builtins.print'):
             self.runner.run('p0', only='lint')
-            self.runner.run('p0', only='lint')
+            # the re-run guard would reuse the first result on a clean tree; this case
+            # is about the journal, so the second run is forced
+            self.runner.run('p0', only='lint', force=True)
         for path in (log_path, jsonl_path):
             with open(path, encoding='utf-8') as handle:
                 text = handle.read()
