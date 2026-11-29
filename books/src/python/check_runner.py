@@ -511,13 +511,16 @@ def last_run(mode: str, when: datetime.datetime) -> dict:
     return {}
 
 
-def redundant_run(mode: str, when: datetime.datetime) -> dict:
+def redundant_run(mode: str, when: datetime.datetime, selection: dict | None = None) -> dict:
     """The earlier run that makes this one a repeat, or {} when it is worth running.
 
     Only a *passing* run of the same `HEAD` with a clean tree counts: a dirty tree can
     differ between two runs with the same revision, and a failing run is exactly what a
-    re-run is for.
+    re-run is for. A narrowed run (`--only`, `--skip`, `--marker`) is never a repeat of
+    the full tier: it answers a different question about the same tree.
     """
+    if any(value for value in (selection or {}).values()):
+        return {}
     previous = last_run(mode, when)
     if not previous or not previous.get('ok'):
         return {}
@@ -570,11 +573,11 @@ def _append_log(path: str, text: str) -> None:
         print(f'  [warn] cannot write the run log {path}: {exc}', file=sys.stderr)
 
 
-def _repeated_run(key: str, force: bool) -> dict:
+def _repeated_run(key: str, force: bool, selection: dict) -> dict:
     """The earlier run this one would repeat, with the line explaining the skip."""
     if force:
         return {}
-    previous = redundant_run(key, datetime.datetime.now())
+    previous = redundant_run(key, datetime.datetime.now(), selection)
     if not previous:
         return {}
     print(f'=== check {key}: skipped, the same tree passed '
@@ -593,7 +596,7 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
     key = resolve_mode(mode)
-    previous = _repeated_run(key, force)
+    previous = _repeated_run(key, force, {'only': only, 'skip': skip, 'marker': marker})
     if previous:
         return previous
     label, all_steps = MODES[key]

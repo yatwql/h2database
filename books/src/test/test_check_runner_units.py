@@ -209,7 +209,7 @@ class PruneAndPrintTests(unittest.TestCase):
             self.assertEqual(self.runner.last_run("p0", when), {})
 
     def test_a_journal_that_is_not_there_reads_as_no_run(self):
-        self.assertEqual(self.runner.last_run("p2", datetime.datetime(2026, 11, 30, 12, 0)), {})
+        self.assertEqual(self.runner.last_run("no-such-mode", datetime.datetime(2026, 11, 30, 12, 0)), {})
 
     def test_an_unreadable_timestamp_is_worth_running(self):
         now = datetime.datetime(2026, 11, 30, 12, 0)
@@ -230,7 +230,7 @@ class PruneAndPrintTests(unittest.TestCase):
 
     def test_force_skips_the_guard(self):
         with mock.patch.object(self.runner, "redundant_run") as redundant:
-            self.assertEqual(self.runner._repeated_run("p1", True), {})
+            self.assertEqual(self.runner._repeated_run("p1", True, {}), {})
         redundant.assert_not_called()
 
     def test_a_skipped_run_returns_the_previous_summary(self):
