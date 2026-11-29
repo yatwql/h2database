@@ -419,6 +419,20 @@ class TuiInteractionTest(unittest.TestCase):
             with self.subTest(line=raw):
                 self.assertEqual(self.tui._stage_text(raw), expected)
 
+    def test_an_artifact_built_by_two_steps_reports_completion_once(self):
+        # Markdown is cover_stats then rebuild_merged; two `完成` lines read as two files
+        done = self.tui._Completion()
+        self.assertIsNone(done.feed('  ok   cover_stats (0.13s)'))
+        self.assertEqual(done.feed('  ok   rebuild_merged (0.07s)'), 'Markdown：完成（0.20s）')
+
+    def test_a_single_step_artifact_still_reports_its_own_time(self):
+        done = self.tui._Completion()
+        self.assertEqual(done.feed('  ok   to_epub (2.51s)'), 'EPUB：完成（2.51s）')
+
+    def test_a_garbled_duration_does_not_break_the_run(self):
+        done = self.tui._Completion()
+        self.assertIsNone(done.feed('  ok   to_epub (n/a)'))
+
     def test_the_heartbeat_names_the_artifact_not_the_stage_it_entered(self):
         self.assertEqual(self.tui._alive_text('标准版 PDF：开始'), '标准版 PDF')
         self.assertEqual(self.tui._alive_text(''), '准备中')

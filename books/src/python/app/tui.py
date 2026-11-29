@@ -350,6 +350,44 @@ STEP_ARTIFACT = {
     'print_pdf': '印刷版 PDF', 'verify_print': '印刷版 PDF · 校验',
     'unittest': '测试', 'coverage': '覆盖率',
 }
+# An artifact can be built by more than one step (`Markdown` is cover_stats then
+# rebuild_merged; `归档` is archive then archive_release). A reader wants to know when
+# the *artifact* is finished, not when each of its steps stopped — two `完成` lines for
+# one file read as two different files finishing.
+ARTIFACT_STEPS: dict[str, tuple[str, ...]] = {}
+for _step, _artifact in STEP_ARTIFACT.items():
+    ARTIFACT_STEPS.setdefault(_artifact, ())
+    ARTIFACT_STEPS[_artifact] += (_step,)
+
+
+class _Completion:
+    """Collapse per-step timings into one completion line per artifact."""
+
+    def __init__(self) -> None:
+        self.remaining = {name: set(steps) for name, steps in ARTIFACT_STEPS.items()}
+        self.total = dict.fromkeys(ARTIFACT_STEPS, 0.0)
+
+    def feed(self, line: str) -> str | None:
+        """The line to show for this step result, or None while the artifact is unfinished."""
+        done = STEP_OK.match(line)
+        if done and done.group(1) in STEP_ARTIFACT:
+            try:
+                seconds = float(done.group(2))
+            except ValueError:      # a garbled duration is not worth failing the run over
+                return None
+            step = done.group(1)
+            artifact = STEP_ARTIFACT[step]
+            self.total[artifact] += seconds
+            self.remaining[artifact].discard(step)
+            if self.remaining[artifact]:
+                return None          # its start line already said this step began
+            return f'{artifact}：完成（{self.total[artifact]:.2f}s）'
+        failed = STEP_FAIL.match(line)
+        if failed and failed.group(1) in STEP_ARTIFACT:
+            return f'{STEP_ARTIFACT[failed.group(1)]}：失败（{failed.group(2)}）'
+        return None
+
+
 STEP_START = re.compile(r'^\s*\.\.\s+(\w+)\s*$')
 STEP_OK = re.compile(r'^\s*ok\s+(\w+)\s+\(([\d.]+)s\)\s*$')
 STEP_FAIL = re.compile(r'^\s*FAIL\s+(\w+)\s+\(([^)]*)\)\s*$')
@@ -409,8 +447,10 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     began = [time.perf_counter()]
     stop = threading.Event()
 
+    completion = _Completion()
+
     def show(line: str) -> None:
-        text = _stage_text(line)
+        text = completion.feed(line) or _stage_text(line)
         if not text or text == last[0] or text in seen:
             return
         seen.add(text)
