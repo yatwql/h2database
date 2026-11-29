@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P2 2 项（**plan-14**、**plan-20**）、P3 2 项（**plan-15**、**plan-25**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 6 项：P2 2 项（**plan-14**、**plan-20**）、P3 1 项（**plan-15**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -67,18 +67,6 @@
 **事实位**：设计与计划在 `docs/plan/evidence-and-claims/design.md` 与 `docs/plan/evidence-and-claims/plan.md`；
 事实块机制在 `src/python/ingest/factblocks.py`，坐标解析在 `src/python/audit/source_refs.py`。
 
-#### `plan-25` LLM 交叉评审（与门禁取交集）
-
-**现状**：阶段 1–3 已落地。`core/review_paragraph.py` 按 `--chapter`/`--weakest`/`--section` 选章与节，findings 必须以逐字引文为硬规则、引文按章校验，结果进账本；`core/review_merge.py` 以子进程读 `claims.py` 与 `content_depth.py` 的 `--json`，把判红项的行号映射到小节，与评审 findings 按小节分成交集 / 仅模型 / 仅脚本，`audit/scorecard.py` 把它们汇总成「语义评审」一项（只印不计分，不改变任何退出码）；对这两个工具自己的改动跑了两轮交叉评审，修掉 22 处问题（rf-93、rf-94）。**两条边界已收口**：评审文件与合并报告都按「文件 + 章」命名（`<文件>.<章>.json`、`<文件>.<章>.merged.json`，章名取标题的可读 slug），多章文件（ch1-2、ch4-5、ch9-10、ch11-12）里两章各留一份、不再互相覆盖；`audit/scorecard.py` 按 (文件, 章) 汇总，每章只计一次，且旧的无章名 `<文件>.merged.json` 仍读得到——它与同章的替换件同在时取较新的那一份。合并仍以评审声明的章为准（声明了不存在的章直接 `ToolError(…, 2)`），但选章时给出的章与之不同（例如 `--weakest` 挑的是另一章）时，摘要多打一行点明两者、报告里 `chapter_source` 写 `review`/`requested`、`requested` 记下选章给出的那一个，机器读报告也能分辨。**剩余一条**：本书还没有一次成功的真机评审——账本里三次 `review` 尝试都因 provider 只回思考文本、没有 findings 而未产出，`stop_reason` 是 `max_tokens`（`review` 场景只给 1200，思考把额度用完，正文一个字没出），所以「交集为空或每条有解释」在本书上还没被读过。收口办法是先改配置再重跑：把 `data/config/llm_settings.json` 里 `scenarios.review.max_tokens` 抬到够用（如 4096），再依次跑 `core/review_paragraph.py --weakest` 与 `core/review_merge.py --weakest`；判据是两条证据——至少一份评审文件的 findings 中其 quote 能对该章逐字校验通过，且合并报告的交集被逐条读过。代码侧没有待补的边界。
-**quote 逐字校验**是这一层唯一的硬规则：引用在章正文里找不到即丢弃（只归一空白，改写一律不认），因为打卡在原文上的 finding 才可核查；每条 finding 的 `evidence` 字段仅作待读文本，不当判据。
-手稿只读，不碰任何门禁阈值、基线与退出码。
-**动作**：新增只读评审场景：LLM 对已完成段落产出 findings（断言无据、跳跃、术语裸奔、例子不达意），与脚本门禁
-取交集（两边都判 → 必修）与差集（只有 LLM 判 → 进 `scorecard` 整改视图，不阻断）。
-**验收**：交集为空或每条有解释；评审不改变任何门禁结果。
-
-**事实位**：设计与计划在 `docs/plan/llm-review/design.md` 与 `docs/plan/llm-review/plan.md`；
-场景 `routing.scenario.review` 已存在，合并视图在 `core/review_merge.py`，视图在 `audit/scorecard.py`。
-
 ### P4 — 先决门槛未过，暂缓
 
 入选标准：接入前有硬性先决条件，门槛未过不排期。
@@ -124,6 +112,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/llm-review`（**plan-25**） | 只读评审 + 与脚本判红项取交集的合并视图；第 7 章真机评审 5 条 findings 全部逐字校验通过，合并视图交集为空、差集分列；评审不改门禁与基线 |
 | `docs/plan/tabular-comparisons`（**plan-13**） | 附录 A 三条路径对照与附录 B 版本差异表落地；「升级与回滚」无对应正文，不单独立表 |
 | `docs/plan/llm-contract-drafting`（**plan-16**） | `[llm_tasks]` 契约、ledger、违约回退到确定性文本；自评审由交叉评审一项承接 |
 | `docs/plan/snapshot-identity`（**plan-18**） | 快照 identity、按书分层目录、`adopt`、`diff --cross`、`list --book/--source` 全部落地 |
