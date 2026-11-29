@@ -27,8 +27,6 @@
 | 10 | SQL 解析 (Recursive Descent) | `ch6-3-query-algorithms.md` | 6.10 |
 ---
 
-
-
 ## 6.1 B-Tree 索引
 
 ### 6.1.1 核心描述
@@ -57,7 +55,6 @@ Page (抽象基类)
     ├── children: Page[]    // 子节点数组（长度 = keys + 1）
     └── getChildPage(int)   // 根据索引获取子页面
 ```
-```text
 
 **为什么 H2 选择 B+Tree 而非其他树结构：**
 
@@ -72,57 +69,106 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 每个 Page 内部的键数组是排序的，因此可以使用二分查找在 O(log keysPerPage) 时间内定位目标键。keysPerPage 默认值为 48（可配置），因此每个节点的二分查找仅需约 6 次比较（log₂48 ≈ 6）。对于 4 层深度的树，一次完整的查找需要约 24 次比较——远比全表扫描高效。
 
-**查找算法（二分查找 + 递归遍历）：**
+**查找算法（`Page.get()`：二分查找 + 循环下降）：**
 
-```
 ```java
-function get(root, key):
-    p = root
-    while true:
-        index = binarySearch(p.keys, key)
-        // binarySearch 返回：
-        //   >= 0  → 精确匹配的位置
-        //   < 0   → -insertionPoint - 1，即应插入的位置
-        if p.isLeaf():
-            return index >= 0 ? p.values[index] : null
-        if index < 0:
-            index = -index - 1  // 转为正索引
-        // 注意：对于 NonLeaf，children 数量总是 keys + 1
-        // index 可能等于 keys.length（所有键都小于目标）
-        p = p.children[index]
+// Page.java:237-247
+    static <K,V> V get(Page<K,V> p, K key) {
+        while (true) {
+            int index = p.binarySearch(key);
+            if (p.isLeaf()) {
+                return index >= 0 ? p.getValue(index) : null;
+            } else if (index++ < 0) {
+                index = -index;
+            }
+            p = p.getChildPage(index);
+        }
+    }
 ```
 
-**插入算法（COW 路径复制 + 中位数分裂）：**
+**插入算法（`MVMap.operate()`：COW 路径复制 + 失败重试）：**
 
-```text
-function put(key, value):
-    rootRef = flushAndGetRoot()
-    tip = traverseDown(rootRef.root, key)
-    decision = decisionMaker.decide(tip, key, value)
-    if decision == PUT:
-        p = decision.apply(tip)   // 复制叶子，插入/更新值
-        while p is too large:
-            at = keyCount >> 1         // 中位数分裂点
-            k = p.keys[at]             // 中位键提升至父节点
-            split = p.split(at)        // 创建右兄弟页面
-            if parent == null:
-                p = newRoot(k, p, split)  // 树高度 +1
-            else:
-                p = parent
-                p.insertNode(k, split)    // 将分裂结果插入父节点
-        CAS rootRef -> newRootRef
+```java
+// MVMap.java:1884-1932
+    public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
+        CursorPos<K,V> tip = null;
+        IntValueHolder unsavedMemoryHolder = new IntValueHolder();
+        for (int attempt = 0;; decisionMaker.reset()) {
+            RootReference<K,V> rootReference = flushAndGetRoot();
+            boolean locked = rootReference.isLockedByCurrentThread();
+            assert attempt > 0 || !locked : attempt + " " + rootReference;
+            if (!locked) {
+                if (attempt++ == 0) {
+                    beforeWrite();
+                }
+                if (attempt > 5 || rootReference.isLocked()) {
+                    rootReference = lockRoot(rootReference, attempt);
+                    locked = true;
+                }
+            }
+            Page<K,V> rootPage = rootReference.root;
+            long version = rootReference.version;
+            try {
+                tip = CursorPos.traverseDown(rootPage, key, tip);
+                if (!locked && rootReference != getRoot()) {
+                    continue;
+                }
+                CursorPos<K,V> cp = decisionMaker.decide(tip, key, value);
+                if (cp == null) {
+                    continue;
+                } else if (cp == tip) {
+                    if (!locked && rootReference != getRoot()) {
+                        continue;
+                    }
+                } else {
+                    unsavedMemoryHolder.value = cp.index;
+                    rootPage = replacePage(cp.parent, cp.page, unsavedMemoryHolder);
+                    if (!locked) {
+                        rootReference = rootReference.updateRootPage(rootPage, attempt);
+                        if (rootReference == null) {
+                            continue;
+                        }
+                    }
+                    if (isPersistent()) {
+                        registerUnsavedMemory(unsavedMemoryHolder.value + tip.processRemovalInfo(version));
+                    }
+                    decisionMaker.onPageReplaced();
+                }
+                Page<K,V> p = tip.page;
+                int index = tip.index;
+                V result = index < 0 ? null : p.getValue(index);
+                return result;
+            } finally {
 ```
 
-**删除算法（树深度折叠）：**
+**删除与树折叠（`MVMap.DecisionMaker.decide()` 的 REMOVE 分支）：**
 
-```text
-function remove(key):
-    // 遍历到叶子，删除条目
-    // 当 totalCount == 1 时触发树折叠：
-    while totalCount == 1 and parent != null:
-        // 用唯一的子节点替换当前根
-        root = root.children[0]
-        // 树高度 -1
+```java
+// MVMap.java:1748-1771
+                    if (p.getTotalCount() == 1 && pos != null) {
+                        int keyCount;
+                        do {
+                            p = pos.page;
+                            index = pos.index;
+                            pos = pos.parent;
+                            keyCount = p.getKeyCount();
+                            // condition below should always be false, but older
+                            // versions (up to 1.4.197) may create
+                            // single-childed (with no keys) internal nodes,
+                            // which we skip here
+                        } while (keyCount == 0 && pos != null);
+
+                        if (keyCount <= 1) {
+                            if (keyCount == 1) {
+                                assert index <= 1;
+                                p = p.getChildPage(1 - index);
+                            } else {
+                                // if root happens to be such single-childed
+                                // (with no keys) internal node, then just
+                                // replace it with empty leaf
+                                p = Page.createEmptyLeaf(map);
+                            }
+                            return new CursorPos<>(p, 0, pos);
 ```
 
 **B-Tree 变体对比概览：**
@@ -2830,7 +2876,6 @@ undo log vs. 多版本存储 (MVTO) 对比：
 ```
 
 ## 6.4 本章小结
-
 
 本章讲了三个基础算法，它们是后面存储与查询算法的共同前提：
 
