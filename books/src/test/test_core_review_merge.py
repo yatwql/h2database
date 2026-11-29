@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import glob
 import io
 import json
 import os
@@ -140,8 +141,20 @@ class MergeCase(unittest.TestCase):
             code = self.mod.main(list(args))
         return code, buffer.getvalue()
 
+    def reports(self) -> list[str]:
+        """Every merge report in the scratch folder, in name order."""
+        folder = os.path.join(self.root, 'data', 'tmp', 'llm', 'review')
+        return sorted(glob.glob(os.path.join(folder, '*.merged.json')))
+
     def merged(self) -> dict:
-        path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review', 'ch1-test.merged.json')
+        paths = self.reports()
+        self.assertEqual(len(paths), 1, paths)
+        with open(paths[0], encoding='utf-8') as fh:
+            return json.load(fh)
+
+    def report_at(self, name: str) -> dict:
+        """The report one run wrote, for a case that plants other reports too."""
+        path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review', name)
         self.assertTrue(os.path.isfile(path), path)
         with open(path, encoding='utf-8') as fh:
             return json.load(fh)
@@ -289,7 +302,8 @@ class ReviewMergeTest(MergeCase):
         before = sorted(os.listdir(folder))
         code, out = self.merge('--chapter', 'ch1-test.md')
         self.assertEqual(code, 0, out[-300:])
-        self.assertEqual(sorted(os.listdir(folder)), sorted([*before, 'ch1-test.merged.json']))
+        self.assertEqual(sorted(os.listdir(folder)),
+                         sorted([*before, 'ch1-test.第1章-测试章节.merged.json']))
 
     def test_the_newest_review_is_used_and_a_report_is_never_one(self):
         older = self.write_review([STALE], name='ch1-test-old.json')
@@ -299,7 +313,7 @@ class ReviewMergeTest(MergeCase):
         os.utime(newer, (2_000_000, 2_000_000))
         code, out = self.merge('--chapter', 'ch1-test.md')
         self.assertEqual(code, 0, out[-300:])
-        report = self.merged()
+        report = self.report_at('ch1-test.第1章-测试章节.merged.json')
         self.assertEqual(report['review'], os.path.relpath(newer, self.root))
         self.assertEqual(report['dropped'], 0)
 
@@ -366,28 +380,81 @@ class ReviewMergeTest(MergeCase):
         payload = json.loads(buffer.getvalue())
         self.assertIsNone(payload['sections'])
         self.assertIn('没有可读的输入', payload['reason'])
-        path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review', 'ch1-test.merged.json')
-        self.assertFalse(os.path.isfile(path))
+        self.assertEqual(self.reports(), [])
 
 
 class SiblingChapterMergeTest(MergeCase):
     """Two H1 chapters in one file: the review says which one was read."""
 
     TEXT = TWO_CHAPTERS
+    FIRST = '第1章 测试章节'
+    SECOND = '第2章 测试章节'
+
+    def first_finding(self) -> dict:
+        return {'section': '1.1 小节', 'quote': '第一节的正文',
+                'reason': '只说第一个 H1 里的事', 'evidence': ''}
+
+    def second_finding(self) -> dict:
+        return {'section': '2.1 小节', 'quote': '第二节的正文',
+                'reason': '只说第二个 H1 里的事', 'evidence': ''}
 
     def test_the_merge_measures_the_chapter_the_review_names(self):
-        first = {'section': '1.1 小节', 'quote': '第一节的正文',
-                 'reason': '只说第一个 H1 里的事', 'evidence': ''}
-        second = {'section': '2.1 小节', 'quote': '第二节的正文',
-                  'reason': '只说第二个 H1 里的事', 'evidence': ''}
-        self.write_review([first, second], chapter='第2章 测试章节')
+        self.write_review([self.first_finding(), self.second_finding()], chapter=self.SECOND)
         code, out = self.merge('--chapter', 'ch1-test.md')
         self.assertEqual(code, 0, out[-300:])
         report = self.merged()
-        self.assertEqual(report['chapter'], '第2章 测试章节')
+        self.assertEqual(report['chapter'], self.SECOND)
         self.assertEqual([row['section'] for row in report['sections']], ['2.1 小节'])
         self.assertEqual(report['dropped'], 1)
-        self.assertIn('第2章 测试章节', out)
+        self.assertIn(self.SECOND, out)
+
+    def test_each_chapter_of_one_file_gets_its_own_report(self):
+        """One report per chapter: keyed on the file alone, the second overwrote the first."""
+        first = self.write_review([self.first_finding()], name='ch1-test-first.json',
+                                  chapter=self.FIRST)
+        second = self.write_review([self.second_finding()], name='ch1-test-second.json',
+                                   chapter=self.SECOND)
+        for review in (first, second):
+            code, out = self.merge('--chapter', 'ch1-test.md', '--review', review)
+            self.assertEqual(code, 0, out[-300:])
+        names = [os.path.basename(path) for path in self.reports()]
+        self.assertEqual(names, ['ch1-test.第1章-测试章节.merged.json',
+                                 'ch1-test.第2章-测试章节.merged.json'])
+        chapters = []
+        for path in self.reports():
+            with open(path, encoding='utf-8') as fh:
+                chapters.append(json.load(fh)['chapter'])
+        self.assertEqual(chapters, [self.FIRST, self.SECOND])
+
+    def test_adopting_the_reviewed_chapter_says_so(self):
+        """`--chapter` and the review may disagree; the summary names both and who won."""
+        self.write_review([self.second_finding()], chapter=self.SECOND)
+        code, out = self.merge('--chapter', 'ch1-test.md')
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual(report['chapter'], self.SECOND)
+        self.assertEqual(report['requested'], self.FIRST)
+        self.assertEqual(report['chapter_source'], 'review')
+        self.assertIn(f'选章时给出的是《{self.FIRST}》', out)
+        self.assertIn(f'评审读的是《{self.SECOND}》', out)
+
+    def test_the_field_reaches_the_json_report_and_the_summary_stays_short(self):
+        self.write_review([self.second_finding()], chapter=self.SECOND)
+        code, out = self.merge('--chapter', 'ch1-test.md', '--json')
+        self.assertEqual(code, 0, out[-300:])
+        payload = json.loads(out)
+        self.assertEqual(payload['chapter_source'], 'review')
+        self.assertEqual(payload['requested'], self.FIRST)
+        self.assertNotIn('选章时给出的是', out)
+
+    def test_a_review_naming_the_picked_chapter_is_not_a_mismatch(self):
+        self.write_review([self.first_finding()], chapter=self.FIRST)
+        code, out = self.merge('--chapter', 'ch1-test.md')
+        self.assertEqual(code, 0, out[-300:])
+        report = self.merged()
+        self.assertEqual((report['chapter'], report['chapter_source']),
+                         (self.FIRST, 'requested'))
+        self.assertNotIn('按评审声明的章合并', out)
 
     def test_a_review_naming_a_chapter_this_file_lacks_is_refused(self):
         self.write_review([{'section': '2.1 小节', 'quote': '第二节的正文',
@@ -399,7 +466,7 @@ class SiblingChapterMergeTest(MergeCase):
         self.assertIn('not a chapter of this file', str(caught.exception))
 
     def test_a_gate_finding_in_the_sibling_chapter_is_elsewhere(self):
-        self.write_review([], chapter='第2章 测试章节')
+        self.write_review([], chapter=self.SECOND)
         code, out = self.merge('--chapter', 'ch1-test.md',
                                claims=claims_json(self.line_of('第一节的正文'),
                                                   self.line_of('第二节的正文')))
@@ -419,17 +486,24 @@ class SemanticReviewAdvisoryTest(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name,
                                         extra={'README.md': '# 测试之书\n'})
         self.card = _fixture.load_module(self.root, 'scorecard')
-        self.path = os.path.join(self.root, 'data', 'tmp', 'llm', 'review',
-                                 'ch1-test.merged.json')
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.folder = os.path.join(self.root, 'data', 'tmp', 'llm', 'review')
+        self.path = os.path.join(self.folder, 'ch1-test.merged.json')
+        os.makedirs(self.folder, exist_ok=True)
 
-    def write_merge(self, intersection: int, model_only: int, script_only: int) -> None:
-        payload = {'file': 'ch1-test.md', 'chapter': '第1章 测试章节',
+    def write_merge(self, intersection: int, model_only: int, script_only: int, *,
+                    name: str = 'ch1-test.merged.json', file: str = 'ch1-test.md',
+                    chapter: str = '第1章 测试章节', stamp: float | None = None) -> str:
+        """One merge report under `name`; `stamp` orders reports of one chapter."""
+        path = os.path.join(self.folder, name)
+        payload = {'file': file, 'chapter': chapter,
                    'counts': {'intersection': intersection, 'model_only': model_only,
                               'script_only': script_only},
                    'sections': [], 'dropped': 0, 'elsewhere': 0, 'unavailable': []}
-        with open(self.path, 'w', encoding='utf-8') as fh:
+        with open(path, 'w', encoding='utf-8') as fh:
             json.dump(payload, fh, ensure_ascii=False)
+        if stamp is not None:
+            os.utime(path, (stamp, stamp))
+        return path
 
     def run_card(self) -> tuple[int, dict]:
         buffer = io.StringIO()
@@ -448,9 +522,37 @@ class SemanticReviewAdvisoryTest(unittest.TestCase):
         advisory = after['advisory']['semantic_review']
         self.assertEqual(advisory['counts'], {'intersection': 2, 'model_only': 1,
                                               'script_only': 3})
-        self.assertEqual([row['chapter'] for row in advisory['chapters']], ['ch1-test.md'])
+        self.assertEqual([row['file'] for row in advisory['chapters']], ['ch1-test.md'])
+        self.assertEqual([row['chapter'] for row in advisory['chapters']], ['第1章 测试章节'])
         self.assertEqual(before['advisory']['semantic_review']['counts'],
                          {'intersection': 0, 'model_only': 0, 'script_only': 0})
+
+    def test_two_chapters_of_one_file_are_counted_separately(self):
+        self.write_merge(1, 0, 0, name='ch1-2.第1章-甲.merged.json', file='ch1-2.md',
+                         chapter='第1章 甲')
+        self.write_merge(0, 2, 3, name='ch1-2.第2章-乙.merged.json', file='ch1-2.md',
+                         chapter='第2章 乙')
+        advisory = self.card.semantic_review()
+        self.assertEqual(len(advisory['chapters']), 2)
+        self.assertEqual(advisory['counts'], {'intersection': 1, 'model_only': 2,
+                                              'script_only': 3})
+        self.assertEqual([row['chapter'] for row in advisory['chapters']],
+                         ['第1章 甲', '第2章 乙'])
+
+    def test_a_legacy_report_and_its_replacement_count_once(self):
+        """A report keyed on the file name alone sits beside its replacement."""
+        legacy = self.write_merge(5, 5, 5, stamp=1_000_000)
+        self.write_merge(1, 0, 0, name='ch1-test.第1章-测试章节.merged.json',
+                         stamp=2_000_000)
+        advisory = self.card.semantic_review()
+        self.assertEqual(len(advisory['chapters']), 1)
+        self.assertEqual(advisory['counts'], {'intersection': 1, 'model_only': 0,
+                                              'script_only': 0})
+        os.utime(legacy, (3_000_000, 3_000_000))
+        advisory = self.card.semantic_review()
+        self.assertEqual(len(advisory['chapters']), 1)
+        self.assertEqual(advisory['counts'], {'intersection': 5, 'model_only': 5,
+                                              'script_only': 5})
 
     def test_the_human_scorecard_prints_the_advisory_line(self):
         self.write_merge(1, 0, 0)

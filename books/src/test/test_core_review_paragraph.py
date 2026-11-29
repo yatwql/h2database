@@ -265,6 +265,22 @@ class WeakestChapterTest(unittest.TestCase):
         self.assertEqual(payload["chapter"], "第2章 弱章节")
         self.assertEqual(payload["findings"], [finding])
 
+    def test_each_chapter_of_one_file_keeps_its_own_review(self):
+        """Keyed on the file alone, the second chapter's review overwrote the first."""
+        weak = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
+        strong = {**FINDING, "section": "1.1 小节", "quote": "小结。见图 1-1。"}
+        for args, finding in ((["--weakest", "--json"], weak),
+                              (["--chapter", "ch1-test.md", "--json"], strong)):
+            buffer = io.StringIO()
+            with mock.patch.object(self.mod._llm, "complete",
+                                   return_value=json.dumps([finding], ensure_ascii=False)), \
+                    redirect_stdout(buffer):
+                code = self.mod.main(args)
+            self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        folder = os.path.join(self.root, "data", "tmp", "llm", "review")
+        self.assertEqual(sorted(os.listdir(folder)),
+                         ["ch1-test.第1章-强章节.json", "ch1-test.第2章-弱章节.json"])
+
     def test_a_quote_from_a_sibling_chapter_is_dropped(self):
         sibling = {**FINDING, "section": "1.1 小节", "quote": "结论藏在第三个段落里。"}
         buffer = io.StringIO()

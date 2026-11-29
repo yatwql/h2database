@@ -8,7 +8,8 @@ lands. This tool asks the model for exactly those findings — and for nothing t
 already count.
 
 It is read-only by construction: the manuscript is only read, findings go to
-`data/tmp/llm/review/<chapter>.json`, and no gate verdict or baseline is touched. A finding
+`data/tmp/llm/review/<file>.<chapter>.json` — one file per chapter, because one manuscript
+file may hold several H1 chapters — and no gate verdict or baseline is touched. A finding
 is kept only when its `quote` appears verbatim in the chapter text, so a claim about a
 sentence nobody wrote is dropped instead of reported; every call is recorded in the ledger
 `data/state/llm-ledger.jsonl`, accepted or not.
@@ -161,10 +162,18 @@ def verify(findings: list[dict], text: str) -> tuple[list[dict], int]:
     return _llm_contract.verify_quotes(findings, text)
 
 
-def output_path(path: str) -> str:
-    """Where the findings land: scratch space, never the manuscript."""
+def output_path(path: str, chapter: str) -> str:
+    """Where the findings land: scratch space, keyed by the file and the chapter.
+
+    A file may hold more than one H1 chapter, so the chapter is part of the name: keyed on
+    the file alone, reviewing the second chapter overwrote the first chapter's findings and
+    the merge that read them got the wrong chapter. A file without an H1 holds one chapter
+    and keeps the plain `<file>.json`.
+    """
     stem = os.path.splitext(os.path.basename(path))[0]
-    return os.path.join(_config.tmp_dir(), 'llm', 'review', f'{stem}.json')
+    slug = _mdutil.slugify(chapter)
+    return os.path.join(_config.tmp_dir(), 'llm', 'review',
+                        f'{stem}.{slug}.json' if slug else f'{stem}.json')
 
 
 def _unusable(machine: bool, message: str) -> int:
@@ -187,7 +196,7 @@ def write_review(target: dict, kept: list[dict], dropped: int, context: dict,
                'prompt': _llm_contract.digest(prompt),
                'rates': context['rows'], 'below': context['below'],
                'findings': kept, 'dropped': dropped}
-    path = output_path(target['file'])
+    path = output_path(target['file'], target['chapter'])
     _fsutil.ensure_dir(path)
     _fsutil.dump_json(path, payload)
     return path

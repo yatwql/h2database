@@ -175,18 +175,29 @@ def semantic_review() -> dict:
 
     A merge report is scratch output and may not exist yet, so no file is normal: absence
     reads as zero chapters rather than as a failing dimension.
+
+    One chapter of one file is the unit counted. A report written before the chapter was
+    part of its file name sits beside its replacement under the old name, so the rows are
+    keyed on (file, chapter) and the newest report of a chapter wins: keying on the file
+    name alone would count one chapter twice or drop its sibling.
     """
     keys = ('intersection', 'model_only', 'script_only')
-    chapters: list[dict] = []
-    for path in sorted(glob.glob(os.path.join(_config.tmp_dir(), 'llm', 'review',
-                                              '*.merged.json'))):
+    newest: dict[tuple[str, str], tuple[float, dict]] = {}
+    folder = os.path.join(_config.tmp_dir(), 'llm', 'review')
+    for path in glob.glob(os.path.join(folder, '*.merged.json')):
         try:
             payload = json.loads(_fsutil.read_text(path))
+            stamp = os.path.getmtime(path)
         except (OSError, json.JSONDecodeError):
             continue
         counts = payload.get('counts') or {}
-        chapters.append({'chapter': str(payload.get('file') or os.path.basename(path)),
-                         **{key: int(counts.get(key) or 0) for key in keys}})
+        chapter = str(payload.get('chapter') or '')
+        key = (str(payload.get('file') or os.path.basename(path)), chapter)
+        if key not in newest or stamp > newest[key][0]:
+            row = {'file': key[0], 'chapter': chapter,
+                   **{name: int(counts.get(name) or 0) for name in keys}}
+            newest[key] = (stamp, row)
+    chapters = [newest[key][1] for key in sorted(newest)]
     return {'chapters': chapters,
             'counts': {key: sum(row[key] for row in chapters) for key in keys}}
 

@@ -15,12 +15,18 @@ review may be older than the text it reviewed. `content_depth --json` cuts its `
 at 120 rows while `count` keeps the untruncated total, so a short list there is a cut
 list, not an empty one.
 
-The result is written to `data/tmp/llm/review/<chapter>.merged.json` — no manuscript, no
-baseline, no gate verdict:
+The result is written to `data/tmp/llm/review/<file>.<chapter>.merged.json` — no
+manuscript, no baseline, no gate verdict:
 
   intersection  a gate and the review name the same section — must fix
   model_only    only the review named it — a semantic judgement, advisory
   script_only   only the gates named it — a counted property, advisory
+
+One report per chapter, keyed on the file and the chapter: a file may hold several H1
+chapters, and keying on the file alone made the second merge overwrite the first
+chapter's report. When the chapter the review names is not the one the caller picked,
+the report says so (`chapter_source`, `requested`) and the summary prints one line: the
+review is the narrower statement, because it names what was actually read.
 
 Usage:
   python core/review_merge.py --weakest
@@ -97,24 +103,29 @@ def gate_findings(gate: str, payload: dict, name: str) -> list[dict]:
             for item in items if item.get('file') == name]
 
 
-def reviewed_chapter(lines: list[str], chapter: str, review: dict) -> str:
-    """The chapter to merge against: the review's own when it names an H1 of this file.
+def reviewed_chapter(lines: list[str], chapter: str, review: dict) -> tuple[str, str]:
+    """(chapter to merge against, who chose it): the review's own when it names an H1.
 
     `--chapter` names a file and a file may hold more than one H1, so the caller and the
     review can disagree about which chapter is being merged. The review is the narrower
     statement — it says what was actually read — so its `chapter` wins when the file has
     an H1 by that name; a name no H1 answers is a call to fix, because falling back would
     merge the review against a chapter it never read.
+
+    The second element is `'review'` only when that chapter overrode the requested one: a
+    caller that picked the weakest chapter of a file and got a sibling merged was otherwise
+    told nothing, and a machine consumer of the report could not tell which chapter the
+    counts belong to.
     """
     named = str(review.get('chapter') or '')
     titles = [title for title, _start, _end in reader.chapter_span(lines)]
     if not named:
-        return chapter
+        return chapter, 'requested'
     if named not in titles:
         raise _errors.ToolError(
             f'error: the review names {named!r}, which is not a chapter of this file', 2
         )
-    return named
+    return named, ('review' if named != chapter else 'requested')
 
 
 def chapter_bounds(lines: list[str], chapter: str) -> tuple[int, int]:
@@ -217,10 +228,19 @@ def default_review(path: str) -> str:
     return max(candidates, key=os.path.getmtime)
 
 
-def merged_path(path: str) -> str:
-    """Where the report goes: beside the review, keyed by the same manuscript name."""
+def merged_path(path: str, chapter: str) -> str:
+    """Where the report goes: beside the review, keyed by the file and the chapter.
+
+    A file may hold more than one H1 chapter, so the chapter is in the name: keyed on the
+    file alone, merging the second chapter overwrote the first chapter's report and the
+    scorecard's advisory counted one of them. A file without an H1 holds one chapter and
+    keeps the plain `<file>.merged.json`, which is also the name reports written before the
+    chapter was part of it carry — those stay readable.
+    """
     stem = os.path.splitext(os.path.basename(path))[0]
-    return os.path.join(review_dir(), f'{stem}.merged.json')
+    slug = _mdutil.slugify(chapter)
+    return os.path.join(review_dir(), f'{stem}.{slug}.merged.json' if slug
+                        else f'{stem}.merged.json')
 
 
 def load_review(path: str, name: str) -> dict:
@@ -251,11 +271,14 @@ def merge(path: str, chapter: str, review: dict, payloads: dict[str, dict | None
     """The merged view: the merged chapter's gate findings beside the review's, by section.
 
     The chapter is the review's own when it names one (`reviewed_chapter`): the caller
-    only names a file, and a file may hold several chapters.
+    only names a file, and a file may hold several chapters. Both names travel in the
+    report — the one that was adopted, the one that was requested, and which of the two
+    decided — so a disagreement between `--weakest` and the review is readable.
     """
     lines = _fsutil.read_lines(path)
     name = os.path.basename(path)
-    chapter = reviewed_chapter(lines, chapter, review)
+    requested = chapter
+    chapter, source = reviewed_chapter(lines, chapter, review)
     start, end = chapter_bounds(lines, chapter)
     headings = section_titles(lines, chapter)
     script_rows: list[dict] = []
@@ -272,7 +295,8 @@ def merge(path: str, chapter: str, review: dict, payloads: dict[str, dict | None
     sections = classify(script_rows, model_rows, titles)
     counts = {status: sum(1 for row in sections if row['status'] == status)
               for status in STATUSES}
-    return {'file': name, 'chapter': chapter, 'review': _rel(review_path),
+    return {'file': name, 'chapter': chapter, 'requested': requested,
+            'chapter_source': source, 'review': _rel(review_path),
             'counts': counts, 'sections': sections, 'dropped': dropped,
             'elsewhere': elsewhere,
             'unavailable': [gate for gate in GATES if payloads.get(gate) is None]}
@@ -284,6 +308,9 @@ def render(report: dict) -> list[str]:
               'model_only': '仅评审（语义判断，非门禁）',
               'script_only': '仅脚本（计数属性，非门禁）'}
     lines = [f'合并视图：{report["file"]} · 《{report["chapter"]}》 · 评审 {report["review"]}']
+    if report['chapter_source'] == 'review':
+        lines.append(f'  按评审声明的章合并：选章时给出的是《{report["requested"]}》，'
+                     f'评审读的是《{report["chapter"]}》，门禁行号按后者切')
     for status in STATUSES:
         rows = [row for row in report['sections'] if row['status'] == status]
         if not rows:
@@ -331,8 +358,9 @@ def main(argv: list[str] | None = None) -> int:
     review_path = args.review or default_review(path)
     review = load_review(review_path, name)
     payloads = {gate: gate_payload(gate) for gate in GATES}
-    written = merged_path(path)
-    report = {**merge(path, chapter, review, payloads, review_path), 'output': _rel(written)}
+    report = merge(path, chapter, review, payloads, review_path)
+    written = merged_path(path, report['chapter'])
+    report['output'] = _rel(written)
     if not report['sections'] and len(report['unavailable']) == len(GATES):
         return _unusable(args.json, '没有可读的输入：两个判据都没有输出 JSON，'
                                     '评审文件里也没有 finding')
