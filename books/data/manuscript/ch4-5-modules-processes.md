@@ -1889,7 +1889,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 ## 5.1 SELECT 查询流程
 
-第5章的每条流程都从 `org.h2.command` 里发起。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
+第5章的多数流程经由 `org.h2.command` 发起。三条例外各有起点：空间整理起于后台写线程（`FileStore.writeInBackground()` → `MVStore.compactFile()`），Chunk 整理起于 `RandomAccessStore.doHousekeeping()`，事务读取起于 `TransactionMap.get()`。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
 
 <!-- generated:packages -->
 

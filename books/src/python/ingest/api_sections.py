@@ -46,10 +46,15 @@ def _guide_entries(pkgs_sorted: list) -> list[tuple[str, dict]]:
             for cls in (info.get('key_classes') or [])[:take]]
 
 
-def _coord_rows(pkgs_sorted: list) -> list[list[str]]:
-    """Every entry that has a line number, for the coordinate appendix table."""
-    rows = []
-    for _pkg, info in pkgs_sorted:
+def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
+    """(package, entry, coordinate) for every entry that has a line number.
+
+    The package travels with the row so the block can say which packages its capped
+    table actually shows: the rows arrive in package order, so one package can fill the
+    cap and leave the chapter's other 主责包 without a single row.
+    """
+    rows: list[tuple[str, str, str]] = []
+    for pkg, info in pkgs_sorted:
         for cls in (info.get('key_classes') or [])[:6]:
             rel = cls.get('rel') or ''
             api_lines = cls.get('api_lines') or {}
@@ -58,13 +63,40 @@ def _coord_rows(pkgs_sorted: list) -> list[list[str]]:
             for api in cls.get('api', [])[:6]:
                 lineno = api_lines.get(api)
                 if lineno:
-                    rows.append([f'`{cls["name"]}.{api}()`', f'`{rel}:{lineno}`'])
+                    rows.append((pkg, f'`{cls["name"]}.{api}()`', f'`{rel}:{lineno}`'))
     return rows
 
 
+def _counted_packages(rows: list[tuple[str, str, str]]) -> str:
+    """Each package with its row count — `a.b`（20 条）、`c.d`（32 条）, in row order."""
+    counts: dict[str, int] = {}
+    for pkg, _entry, _coord in rows:
+        counts[pkg] = counts.get(pkg, 0) + 1
+    return '、'.join(f'`{pkg}`（{n} 条）' for pkg, n in counts.items())
+
+
+def _coord_intro(rows: list[tuple[str, str, str]], cap: int) -> str:
+    """What the coordinate block lists — and, when it is capped, what it leaves out.
+
+    A lead-in that only counts the entries promises rows the reader will not find, and
+    the packages after the cap vanish without a word. Naming both sides keeps the claim
+    true at whatever `[generation].max_api_rows` is.
+    """
+    if len(rows) <= cap:
+        return f'本章主责包中 {len(rows)} 个公开入口的坐标全部列出，按类聚簇，可直接跳转阅读。'
+    shown, hidden = rows[:cap], rows[cap:]
+    return (f'本章主责包中 {len(rows)} 个公开入口的坐标，按类聚簇；'
+            f'下表按 {cap} 行封顶，只列出 {_counted_packages(shown)}，'
+            f'其余 {len(hidden)} 条（{_counted_packages(hidden)}）不在表内。')
+
+
 def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
-                mark: Callable, dep_count: Callable) -> list[str]:
-    """§3 entries and coordinates: where to start reading, and in which file."""
+                mark: Callable, dep_count: Callable, max_rows: int) -> list[str]:
+    """§3 entries and coordinates: where to start reading, and in which file.
+
+    `max_rows` is the table cap the renderer applies (`[generation].max_api_rows`); the
+    coordinate block needs it to say how much of itself the cap kept.
+    """
     facts = ctx['facts']
     pkgs_sorted = ctx['pkgs_sorted']
     L: list[str] = []
@@ -73,7 +105,7 @@ def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
     L += mark('api', [
         tpl('api_intro',
             '下表把公开入口与源码位置对应起来，共 {rows} 条坐标。', **facts), '',
-        *table(['入口', '源码坐标'], rows[:20] or [['`—`', '`org/example/...`']])])
+        *table(['入口', '源码坐标'], rows[:max_rows] or [['`—`', '`org/example/...`']])])
 
     type_rows = _type_rows(pkgs_sorted)
     if type_rows:
@@ -106,7 +138,7 @@ def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
     if coord_rows:
         L += [f'## {cn}.3.2 源码坐标明细', '']
         L += mark('coords', [
-            (f'本章主责包中 {len(coord_rows)} 个公开入口的坐标，按类聚簇；'
-             '下表取前若干条，可直接跳转阅读。'), '',
-            *table(['入口', '源码坐标'], coord_rows)])
+            _coord_intro(coord_rows, max_rows), '',
+            *table(['入口', '源码坐标'],
+                   [[entry, coord] for _pkg, entry, coord in coord_rows[:max_rows]])])
     return L

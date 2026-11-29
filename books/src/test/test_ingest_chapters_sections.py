@@ -151,6 +151,27 @@ class ApiSectionTest(SectionsCase):
     def api_text(self, packages: dict) -> str:
         return "\n".join(self.chapters._api_sections(1, self.ctx(1, packages)))
 
+    def many_rows(self, per_package: int) -> dict:
+        """Two packages, each with `per_package` entries that all carry a line number."""
+        packages = {f"org.example.p{index}": package(100 - index) for index in range(2)}
+        for info in packages.values():
+            info["key_classes"] = [
+                {**info["key_classes"][0], "name": f"Widget{row}"} for row in range(per_package)
+            ]
+        return packages
+
+    def test_a_capped_coordinate_table_names_what_it_left_out(self):
+        with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", 2):
+            text = self.api_text(self.many_rows(3))
+        self.assertIn("2 行封顶", text)
+        self.assertIn("只列出 `org.example.p0`（2 条）", text)
+        self.assertIn("其余 4 条（`org.example.p0`（1 条）、`org.example.p1`（3 条））", text)
+
+    def test_a_coordinate_table_that_fits_promises_nothing_more(self):
+        text = self.api_text(self.many_rows(2))
+        self.assertIn("4 个公开入口的坐标全部列出", text)
+        self.assertNotIn("不在表内", text)
+
     def test_a_class_without_a_source_file_is_left_out_of_the_entry_table(self):
         packages = {"org.example": package(80)}
         packages["org.example"]["key_classes"][0]["rel"] = ""

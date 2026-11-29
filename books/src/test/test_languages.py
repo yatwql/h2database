@@ -212,6 +212,18 @@ class AnalyzerBaseTest(unittest.TestCase):
         with self.assertRaises(NotImplementedError):
             self.base.Analyzer().parse("/src/tree/x.py")
 
+    def test_a_unit_path_becomes_a_coordinate_relative_to_the_analyzed_root(self):
+        self.assertEqual(
+            self.base.coordinate_path("/work/src/main", "/work/src/main/a/b/Widget.java"),
+            "a/b/Widget.java",
+        )
+
+    def test_a_unit_path_outside_the_root_is_left_as_the_parser_gave_it(self):
+        self.assertEqual(
+            self.base.coordinate_path("/work/src", "/elsewhere/a/Widget.java"),
+            "/elsewhere/a/Widget.java",
+        )
+
 
 class CSourceTreeTest(unittest.TestCase):
     """Trees the mini-c fixture lacks: header-only APIs, lost includes, repeat tags."""

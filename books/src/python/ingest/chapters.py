@@ -237,7 +237,8 @@ def _map_sections(cn: int, packages: dict, ctx: dict) -> list[str]:
 
 def _api_sections(cn: int, ctx: dict) -> list[str]:
     """§3 entries and coordinates; the assembly lives in `ingest/api_sections`."""
-    return api_section(cn, ctx, tpl=tpl, table=_table, mark=_gen, dep_count=info_dep_count)
+    return api_section(cn, ctx, tpl=tpl, table=_table, mark=_gen, dep_count=info_dep_count,
+                       max_rows=MAX_TABLE_ROWS)
 
 
 def _reading_sections(cn: int, cross_num: str, cross_name: str,

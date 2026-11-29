@@ -74,6 +74,21 @@ class Module:
         }
 
 
+def coordinate_path(root: str, rel: str) -> str:
+    """A unit's path restated as a coordinate: relative to the analyzed root, `/`-separated.
+
+    A coordinate cell in the book is `包路径/文件名:行号` (`a/b/Widget.java:12`), the shape
+    FR-03 declares. The parsers hand back a path relative to the working directory, which
+    names the checkout layout (`<repo>/src/main/a/b/...`) instead of the package — a path
+    the reader cannot follow without knowing where the tree was mounted, and a fourth
+    convention next to the two the manuscript already writes.
+    """
+    inside = os.path.relpath(os.path.abspath(rel), os.path.abspath(root))
+    if inside.startswith(os.pardir):
+        return rel.replace(os.sep, '/')
+    return inside.replace(os.sep, '/')
+
+
 class Analyzer:
     """Base analyzer: subclasses implement the language-specific hooks."""
 
@@ -109,6 +124,10 @@ class Analyzer:
                 target.summary = target.summary or fragment.summary
             target.files += 1
             target.lines += fragment.lines
+            # every `rel` leaves here as a coordinate path: the fact blocks and the
+            # coordinate appendix print it verbatim as `文件:行号`
+            for unit in fragment.units:
+                unit.rel = coordinate_path(root, unit.rel)
             target.units.extend(fragment.units)
             for dep, count in fragment.depends_on.items():
                 if dep != key:

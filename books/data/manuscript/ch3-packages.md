@@ -23,7 +23,7 @@
 | `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
 
-`org.h2.api` 是对外扩展接口，`org.h2.schema` 是 schema 对象的实现；两个包里规模最大的类型列在下面，行数与公开方法数决定先读哪个。
+`org.h2.api` 是对外扩展接口，`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，行数与公开方法数决定先读哪个。
 
 <!-- generated:types-1 -->
 

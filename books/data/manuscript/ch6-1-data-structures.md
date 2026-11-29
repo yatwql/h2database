@@ -43,33 +43,33 @@
 
 <!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表取前若干条，可直接跳转阅读。
+本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条），其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
 
 | 入口 | 源码坐标 |
 | --- | --- |
-| `Value.add()` | `h2/src/main/org/h2/value/Value.java:929` |
-| `Value.castTo()` | `h2/src/main/org/h2/value/Value.java:1105` |
-| `Value.charLength()` | `h2/src/main/org/h2/value/Value.java:2832` |
-| `Value.clearCache()` | `h2/src/main/org/h2/value/Value.java:773` |
-| `Value.compareTo()` | `h2/src/main/org/h2/value/Value.java:2643` |
-| `Value.compareTypeSafe()` | `h2/src/main/org/h2/value/Value.java:2631` |
-| `TypeInfo.areSameTypes()` | `h2/src/main/org/h2/value/TypeInfo.java:738` |
-| `TypeInfo.checkComparable()` | `h2/src/main/org/h2/value/TypeInfo.java:764` |
-| `TypeInfo.equals()` | `h2/src/main/org/h2/value/TypeInfo.java:1397` |
-| `TypeInfo.getDecimalPrecision()` | `h2/src/main/org/h2/value/TypeInfo.java:1490` |
-| `TypeInfo.getDeclaredPrecision()` | `h2/src/main/org/h2/value/TypeInfo.java:1095` |
-| `TypeInfo.getDeclaredScale()` | `h2/src/main/org/h2/value/TypeInfo.java:1166` |
-| `Transfer.close()` | `h2/src/main/org/h2/value/Transfer.java:478` |
-| `Transfer.flush()` | `h2/src/main/org/h2/value/Transfer.java:216` |
-| `Transfer.getSocket()` | `h2/src/main/org/h2/value/Transfer.java:1289` |
-| `Transfer.getVersion()` | `h2/src/main/org/h2/value/Transfer.java:1330` |
-| `Transfer.init()` | `h2/src/main/org/h2/value/Transfer.java:196` |
-| `Transfer.isClosed()` | `h2/src/main/org/h2/value/Transfer.java:1334` |
-| `DataType.addPrecision()` | `h2/src/main/org/h2/value/DataType.java:791` |
-| `DataType.areStableComparable()` | `h2/src/main/org/h2/value/DataType.java:592` |
+| `Value.add()` | `org/h2/value/Value.java:929` |
+| `Value.castTo()` | `org/h2/value/Value.java:1105` |
+| `Value.charLength()` | `org/h2/value/Value.java:2832` |
+| `Value.clearCache()` | `org/h2/value/Value.java:773` |
+| `Value.compareTo()` | `org/h2/value/Value.java:2643` |
+| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
+| `TypeInfo.areSameTypes()` | `org/h2/value/TypeInfo.java:738` |
+| `TypeInfo.checkComparable()` | `org/h2/value/TypeInfo.java:764` |
+| `TypeInfo.equals()` | `org/h2/value/TypeInfo.java:1397` |
+| `TypeInfo.getDecimalPrecision()` | `org/h2/value/TypeInfo.java:1490` |
+| `TypeInfo.getDeclaredPrecision()` | `org/h2/value/TypeInfo.java:1095` |
+| `TypeInfo.getDeclaredScale()` | `org/h2/value/TypeInfo.java:1166` |
+| `Transfer.close()` | `org/h2/value/Transfer.java:478` |
+| `Transfer.flush()` | `org/h2/value/Transfer.java:216` |
+| `Transfer.getSocket()` | `org/h2/value/Transfer.java:1289` |
+| `Transfer.getVersion()` | `org/h2/value/Transfer.java:1330` |
+| `Transfer.init()` | `org/h2/value/Transfer.java:196` |
+| `Transfer.isClosed()` | `org/h2/value/Transfer.java:1334` |
+| `DataType.addPrecision()` | `org/h2/value/DataType.java:791` |
+| `DataType.areStableComparable()` | `org/h2/value/DataType.java:592` |
 <!-- /generated -->
 
-上面两张表只交代本篇主责的两个包，剩下的算法在 6.4 起的存储篇与查询篇里展开。
+上面两张表交代的是本篇两个主责包的规模，以及 `org.h2.value` 的公开入口行号；剩下的算法在 6.4 起的存储篇与查询篇里展开。
 
 ### 6.1.1 核心描述
 
