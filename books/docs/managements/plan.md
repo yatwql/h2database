@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 4 项：P2 1 项（**plan-20**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -34,16 +34,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-20` 源码摘录优先（可核验的实现论述）
-
-**现状**：判据与生成器已落地（摘录头行接受 `文件:起-止`，无省略逐行相等、`// ...` 按子序列校验；`excerpt.py --check/--repair` 可复核与重定位）。**验收目标已重定**：原口径「`text` 围栏降到 600 以下」在本书量错了对象——围栏里绝大多数是 ASCII 图（结构示意、时间线、区块布局），压到 600 等于删掉三百多张图；现在的目标改为「凡是把伪代码或说明文字塞进 `text` 围栏的，那个围栏必须消失」：要么变成可核验的源码摘录（`文件:行号` 头 + 真实行），要么拆成正文段落、编号步骤或 Markdown 表格；ASCII 图与格式示意（chunk 布局、hex 与 Properties 片段）保留。按这条口径已改完 17 处（清单内 14 处，另有 3 处同类顺带处理）：ch6-1 的吞吐量表转表格；ch6-2 的碎片根因图拆成「图 + 正文」、LIRS 算法流程与 `allocate`/`isFragmented` 换成 `CacheLongKeyLIRS.java`/`FreeSpaceBitSet.java` 摘录、合并场景转表格、递归与迭代的分裂对比转「摘录 + 表格」；ch6-3 的 `calculateBestPlan`、`getMaxBruteForceFilters`、`Plan.calculateCost`、遗传算法突变（`calculateGenetic`/`shuffleTwo`）、R-Tree 查找与插入、Tokenizer 与 Parser 设计；ch8 的外连接；ch9-10 的 XTS 段。实测：全书 40,468 → 40,498 行、围栏 1,040 → 1,046（`text` 925 → 915、`java` 109 → 125、`sql` 6）、坐标 285 → 327、摘录 29 → 44 条、图 599 张不变、表格行 751 → 777。**剩余 17 块**：把表格画在围栏里的 6 处（ch6-1 的写放大表 1 处、ch6-2 的条目类型/操作/影响范围 3 处、ch6-3 的复杂度与恢复策略表 2 处），伪代码带图的 11 处（ch4-5 的事务状态 2 处、ch6-1 的分裂策略与 CAS 概率模型、ch6-2 的 Phase 1 步骤与缓存分层、ch6-3 的策略-表数关系、贪心选择、二维矩形与 R-Tree 分裂、ch8 的嵌套循环）；LIRS 状态序列与 chunk/Properties 片段这类示意留作说明性围栏。
-
-**动作**：存量已清零（16 处按源码重新生成）；坐标下限随最弱章（ch11-12 的 0.4）从 0.3 抬到 0.4。剩余按同一口径逐块推进：先存量表（改成 Markdown 表格，行数可被 `structure.py` 的表格判据核验），再伪代码带图的 11 处（能摘则换成 `lib/_mdutil.draws_figure()` 不认的真源码，不能摘则拆成编号步骤并指向已有摘录）。
-**验收**：生成器产出直接过判据且可复现；改一行代码即红；把伪代码或说明塞进 `text` 围栏的写法不再出现（ASCII 图与格式示意除外），每处替换都由 `excerpt.py --check` 复核。
-
-**事实位**：设计与计划在 `docs/plan/excerpts/design.md` 与 `docs/plan/excerpts/plan.md`；
-判据 `src/python/audit/content_depth.py`，源码定位 `[sources].src_main`，存量基线 `data/baselines/content-depth.json`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -92,6 +82,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/excerpts`（**plan-20**） | 伪代码、说明与表格离开 `text` 围栏：两阶段压缩、嵌套循环、CAS 概率模型、first-fit/best-fit、贪心填充与代价矩阵、R-Tree 种子选择、解析器错误报告与 `prepareStatement()` 调用链改成正文、编号步骤或 Markdown 表格，并修好三处被拆碎的围栏（`ch6-3` 的贪心块与解析错误块）；剩 10 个非图示 `text` 围栏全是格式示意（chunk 元数据行、字节布局、`Properties` 片段、LIRS 状态序列、碎片条形图），逐条有理由 |
 | `docs/plan/editorial-backfeed`（**plan-26**） | 骨架为新课带出三种形态（语言包标签的「学习目标」条目块、由 `lib/_excerpt` 按清单坐标取行的源码围栏、术语表别名支撑的 `中文（English）` 对照），起草契约新增列表形态（`single_paragraph = false`，`prose()` 保留 `- ` 起行并拒绝标题与围栏） |
 | `docs/plan/evidence-and-claims`（**plan-15**） | `claims` 判据在门禁里；五类事实块（`packages`/`types`/`coords`/`failure`/`invariants`）与 `paths` 调用链都能由适配器抽取并进正文，共十处在正文被引用；`paths` 每条链的首尾坐标可解析，断链标为静态解析中断 |
 | `docs/plan/llm-review`（**plan-25**） | 只读评审 + 与脚本判红项取交集的合并视图；第 7 章真机评审 5 条 findings 全部逐字校验通过，合并视图交集为空、差集分列；评审不改门禁与基线 |

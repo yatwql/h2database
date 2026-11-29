@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **伪代码离开 `text` 围栏（plan-20 收口）**：两阶段压缩、嵌套循环连接、CAS 概率模型、first-fit/best-fit 对比、贪心填充与代价矩阵、R-Tree 种子选择、解析器错误报告、`prepareStatement()` 调用链改为正文、编号步骤或 Markdown 表格；顺带修好三处被拆碎的围栏（ch6-3 的贪心块与解析错误块）与一处失败锚点。手稿 40,836 行、`text` 围栏 949→936、坐标 442、表格行 1,086、图 599 不变；读者侧三项读数保持在记录值以上，`content_depth` 基线随存量收缩重记。
 - **基线清点认识两份新账本**：`manuscript/baselines.py` 的 `KNOWN` 登记 `claims.json` 与 `comprehension.json`，`records` 形态按 `chapters` 行数计（读者侧棘轮此前被报成「空账本」）。
 - **质量工具与书籍配置对齐**：术语别名表收敛到 `lib/_glossary.py`（起草侧与 `audit/editorial.py` 同读一份），章节证据 blob 与源码围栏各只留一处实现（`ingest/lead_sections.py`、`lib/_excerpt.py`，后者按 `[sources].suffixes` 取围栏语言）；`lib/_defaults/style.json` 补上 `claims`/`evidence`/`comprehension` 三节，`[baselines]` 登记 `claims` 与 `comprehension`；删掉无处调用的 `rewrite_allowed` 与 `figureblocks._open`。
 - **生成侧带回编辑要素（plan-26）**：新生成的章首现在自带「学习目标」条目块（标签取语言包，一条一个包，包不够时用类型补到 3 条）、一条由 `lib/_excerpt` 按清单坐标取真实行的源码围栏、以及术语表反查出的 `中文（English）` 对应；起草契约新增列表形态（`single_paragraph = false`，`prose()` 保留 `- ` 起行并拒绝标题与围栏），本书的 `summary` 任务已切到该形态。试验书目上量到 `learning_goals` 4、`code_listings` 1、`term_pairs` 1。

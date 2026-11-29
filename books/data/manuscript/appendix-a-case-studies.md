@@ -1364,21 +1364,21 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 最后，从可观测性视角整理一组本案例中可被外部观察到的事件序列，这对生产环境调试很有帮助：
 
-```text
-   t0   进程启动, JVM 加载                                    [外部可见]
-   t1   FileChannel.open(.mv.db, READ|WRITE)                [文件锁日志]
-   t2   readStoreHeader(): block 0 OK, block 1 OK            [trace log]
-   t3   pickHeader: chunk=3, version=3                       [trace log]
-   t4   setLastChunk(3): footer OK                           [trace log]
-   t5   next 链跳到 Chunk 4: footer Fletcher MISMATCH         [WARN log]
-   t6   accept Chunk 3 as lastChunk, drop Chunk 4 bytes      [INFO log]
-   t7   layoutMap loaded: N maps                             [trace log]
-   t8   metaMap scan: undoLog.* count = 0 (本异常分支)        [INFO log]
-   t9   FreeSpaceBitSet built: used=K blocks, free=M blocks  [INFO log]
-   t10  MVStore.openComplete(): state=OPEN                   [INFO log]
-   t11  BackgroundWriterThread started                        [INFO log]
-   t12  数据库就绪, 开始服务新连接                              [外部可见]
-```
+| 时刻 | 事件 | 从哪能看到 |
+| --- | --- | --- |
+| t0 | 进程启动，JVM 加载 | 外部可见 |
+| t1 | `FileChannel.open(.mv.db, READ\|WRITE)` | 文件锁日志 |
+| t2 | `readStoreHeader()`：block 0 OK、block 1 OK | trace log |
+| t3 | `pickHeader`：chunk=3，version=3 | trace log |
+| t4 | `setLastChunk(3)`：footer 校验通过 | trace log |
+| t5 | 沿 next 链跳到 Chunk 4：footer Fletcher 校验不符 | WARN log |
+| t6 | 接受 Chunk 3 为 lastChunk，Chunk 4 的字节作废 | INFO log |
+| t7 | `layoutMap` 加载完成：N 个 map | trace log |
+| t8 | `metaMap` 扫描：`undoLog.*` 计数为 0（本异常分支） | INFO log |
+| t9 | `FreeSpaceBitSet` 建成：已用 K 块、空闲 M 块 | INFO log |
+| t10 | `MVStore.openComplete()`：state=OPEN | INFO log |
+| t11 | `BackgroundWriterThread` 启动 | INFO log |
+| t12 | 数据库就绪，开始服务新连接 | 外部可见 |
 
 如果换成正常分支（Chunk 4 footer 完好但 commit() 中途崩溃），t8 行会变为"undoLog.* count = 1, suffix=`-`, redo commit"，t9 之后的 BitSet 中 Chunk 4 区间会变成 used 而非 free。两条路径的可观测差异恰好对应它们的语义差异，运维人员可据此精准定位崩溃发生的物理位置（详见 §9.7.4 阶段对照）。
 

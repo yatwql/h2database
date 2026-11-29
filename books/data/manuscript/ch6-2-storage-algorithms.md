@@ -59,31 +59,21 @@ Chunk 元数据（mvstore/Chunk.java:26-）:
 
 **两阶段压缩算法：**
 
-```text
-Phase 1 - compact(thresholdFillRate, maxWriteSize):
+压缩分两个相位，`MVStore.compact()` 先跑 Phase 1 再调 Phase 2，两者的阈值都来自配置：
 
-  1. 扫描所有 Chunk，收集填充率低于 thresholdFillRate 的 Chunk
-  2. 对每个选中的 Chunk：
-     a. 遍历其中的所有页面
-     b. 对每个存活页面（pageCountLive）：
-        - 将页面数据写入到新的 Chunk（同时更新映射关系）
-     c. 标记旧 Chunk 为 rewritable
-  3. 将新 Chunk 写入磁盘
-  4. 更新元数据映射
+**Phase 1：重写低填充率的 Chunk（回收内部碎片）**
 
-  阈值：thresholdFillRate = (int) (80 * 1024 / 1024) = 80%
-  即：填充率低于 80% 的 Chunk 进入整理范围
+1. 扫描所有 Chunk，收集填充率低于 `thresholdFillRate` 的那些。默认阈值 `thresholdFillRate = (int) (80 * 1024 / 1024) = 80%`，即填充率低于 80% 的 Chunk 进入整理范围。
+2. 对每个选中的 Chunk，遍历它的页面，把每个存活页面写入新的 Chunk，同时更新映射关系。
+3. 标记旧 Chunk 为 rewritable，写入新 Chunk，然后更新元数据映射。
 
-Phase 2 - compactMoveChunks(moveSize):
+**Phase 2：搬走文件前部的 Chunk（回收外部碎片）**
 
-  如图 6-24 所示，1. 收集文件前部需要移动的 Chunk
-  2. 根据 getMovePriority 排序（从高到低）
-  3. 对每个高优先级的 Chunk：
-     a. 将 Chunk 的存活页面重写到文件末尾（或空闲区域）
-     b. 更新元数据
-  4. 检查文件末尾是否形成连续空闲区域
-  5. 如果尾部空闲区域足够大 → truncate 文件
-```
+1. 收集文件前部需要移动的 Chunk，按 `getMovePriority` 从高到低排序。
+2. 对每个高优先级的 Chunk，把它的存活页面重写到文件末尾或空闲区域，并更新元数据。
+3. 检查文件末尾是否形成连续空闲区域；足够大时 `truncate` 文件。
+
+两个相位作用在同一张布局图上（图 6-24），分工可以从阈值看出来：Phase 1 只看单个 Chunk 的填充率，能合并零碎页却不改变 Chunk 的物理位置；Phase 2 只看位置，把挡在前面的 Chunk 搬到尾部，好让文件尾可以被截短。
 
 ### 6.4.2 Chunk 在文件中的布局（压缩前）
 
@@ -2676,31 +2666,16 @@ getMovePriority 的计算原理和示例：
 
 **first-fit vs. best-fit：** first-fit 分配更快（找到第一个合适的就返回），best-fit 需要全扫描但碎片更少。H2 选择 first-fit 并配合后台整理（compactMoveChunks）来减轻碎片问题。
 
-```text
-first-fit vs best-fit 对比:
+分配序列 `allocate(3)`、`free(0,2)`、`allocate(4)` 走两种策略的结果不同：
 
-  分配序列: allocate(3), free(0,2), allocate(4)
+| 步骤 | First-fit | Best-fit |
+| --- | --- | --- |
+| `allocate(3)` | 分配 block 0–2 | 分配 block 0–2 |
+| `free(0,2)` | block 0–1 变为空闲 | block 0–1 变为空闲 |
+| `allocate(4)` | 跳过 block 0–1（太小），分配 block 3–6 | 扫描所有空闲区域：block 0–1 只有 2 块、不够，block 10–20 有 11 块、略大，于是分配 block 10–13 |
+| 结果 | block 0–1 成为无法使用的小碎片 | 没有小碎片，但多扫了一遍空闲区域 |
 
-  First-fit:
-    步骤 1: allocate(3) → 分配 block 0-2
-    步骤 2: free(0,2)   → block 0-1 空闲
-    步骤 3: allocate(4) → 跳过 block 0-1 (太小), 分配 block 3-6
-    结果: block 0-1 成为无法使用的小碎片
-
-  Best-fit:
-    步骤 1: allocate(3) → 分配 block 0-2
-    步骤 2: free(0,2)   → block 0-1 空闲
-    步骤 3: allocate(4) → 扫描所有空闲区域, 找到最匹配的
-              block 0-1: 大小 2, 不够
-              block 10-20: 大小 11, 略大
-              → 分配 block 10-13
-    结果: 没有小碎片, 但扫描了更多区域
-
-  H2 选 first-fit:
-    因为 H2 有后台压缩 (compactMoveChunks)
-    压缩会合并碎片区域
-    不需要 best-fit 的额外扫描开销
-```
+H2 选 first-fit：后台压缩（`compactMoveChunks`）会合并碎片区域，不值得为 best-fit 的额外扫描付代价。
 
 如图 6-50 所示，---
 

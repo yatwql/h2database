@@ -283,6 +283,12 @@
   **章节**：第1章 §2.1、第3章 §3.2
   **相关**：[[JdbcConnection]]、[[Driver]]、[[Session]]
 
+- **JOIN**: 连接。把两以上的表按连接条件组合成结果集的操作。H2 只有嵌套循环连接一种算法，
+  因此性能几乎完全由表的访问顺序决定——顺序选择因此成了优化器的主要工作，见第6章 §6.16 与
+  第8章 §8.2 的三种策略。
+  **章节**：第6章 §6.16、第8章 §8.2
+  **相关**：[[Genetic Algorithm]]、[[PlanItem]]、[[TableFilter]]
+
 - **JdbcConnection**: H2 对 `java.sql.Connection` 的实现。每个 Connection 持有
   一个 SessionLocal 与若干 Command 对象。
   **章节**：第3章 §3.2

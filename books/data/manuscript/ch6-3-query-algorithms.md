@@ -465,95 +465,44 @@ Optimizer.calculateBestPlan() 决策树：
   贪心策略 = 永不回溯，局部最优累积为最终计划。
 ```
 
-Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
+贪心填充只做一件事：逐格取当前代价最低的表，不回溯。以 N=10、m=2 为例，前 2 个位置由暴力枚举固定，其余位置按这条规则填。
 
-```text
-  前 2 个位置已由暴力枚举固定：
-    plan = [t5, t2, ?, ?, ?, ?, ?, ?, ?, ?]
-            ↑---暴力枚举部分---↑
-                             ↑---贪心填充部分---↑
+第 3 位在 `plan = [t5, t2, ?, ...]` 上比较（未使用的表为 t1、t3、t4、t6、t7、t8、t9、t10）：
 
-  第 3 个位置（贪心选择）:
+| 第 3 位放 | 代价 |
+| --- | --- |
+| t3 | 120（选定） |
+| t8 | 140 |
+| t1 | 150 |
+| t7 | 160 |
+| t10 | 170 |
+| t6 | 180 |
+| t9 | 190 |
+| t4 | 200 |
 
-    未使用的 filters: [t1, t3, t4, t6, t7, t8, t9, t10]
+选定后 `plan = [t5, t2, t3, ?, ...]`，第 4 位再比一轮：t7 的代价 195 最低（t4 为 210、t6 为 230、t1 为 250）。逐位填到第 10 位，得到 `[t5, t2, t3, t7, t1, t4, t6, t8, t9, t10]`。
 
-    尝试每个 filter 在第 3 位:
-      [t5, t2, t1, ?, ...] → cost = 150
-      [t5, t2, t3, ?, ...] → cost = 120  ← 最优
-      [t5, t2, t4, ?, ...] → cost = 200
-      [t5, t2, t6, ?, ...] → cost = 180
-      [t5, t2, t7, ?, ...] → cost = 160
-      [t5, t2, t8, ?, ...] → cost = 140
-      [t5, t2, t9, ?, ...] → cost = 190
-      [t5, t2, t10, ?, ...] → cost = 170
-
-    选择 t3 → plan = [t5, t2, t3, ?, ?, ?, ?, ?, ?, ?]
-
-  第 4 个位置（贪心选择）:
-
-    未使用的 filters: [t1, t4, t6, t7, t8, t9, t10]
-
-    尝试每个 filter 在第 4 位:
-      [t5, t2, t3, t1, ...] → cost = 250
-      [t5, t2, t3, t4, ...] → cost = 210
-```
-      [t5, t2, t3, t6, ...] → cost = 230
-      [t5, t2, t3, t7, ...] → cost = 195  ← 最优
-      ...
-
-    选择 t7 → plan = [t5, t2, t3, t7, ?, ?, ?, ?, ?, ?]
-
-  ...重复直到所有位置填充完毕
-
-  最终 plan: [t5, t2, t3, t7, t1, t4, t6, t8, t9, t10]
-
-  贪心算法的局限性：
-    - 每一步选择局部最优，无法保证全局最优
-    - 但实践证明，贪心选择在前几步限制了搜索空间后，
-      通常能产生可接受的计划
-    - 遗传算法作为参照，可在贪心结果较差的场景提供更好的选择
+贪心与全局最优的路径对比如图 6-72b 所示：两者的差别只在起点与第三步。贪心的局限是每一步只取局部最优、无法回溯，因此不保证全局最优；但在前几位已被暴力枚举限定住搜索空间之后，它通常能给出可接受的计划，遗传算法用来补上贪心结果偏坏的场景。
 
 **贪心算法的局部最优陷阱示例：**
 
-```text
-贪心选择每一步取局部最优, 可能错过全局最优：
+贪心与全局最优的差距可以用一个 4 表 JOIN 说清。各表两两连接的代价矩阵：
 
-场景: 4 表 JOIN (t1, t2, t3, t4)
+| 从 \ 到 | t1 | t2 | t3 | t4 |
+| --- | --- | --- | --- | --- |
+| t1 | — | 10 | 100 | 1000 |
+| t2 | 10 | — | 5 | 100 |
+| t3 | 100 | 5 | — | 10 |
+| t4 | 1000 | 100 | 10 | — |
 
-真实成本矩阵 (从表 A JOIN 表 B 的 cost):
-         t1    t2    t3    t4
-  t1     -     10    100   1000
-  t2     10    -     5     100
-  t3     100   5     -     10
-  t4     1000  100   10    -
+贪心的走法（以行数最少的 t1 起手）：
 
-贪心过程:
-  步骤 1: 选择起始表 → 选择 rows 最少的表 t1 (rows=10)
-  步骤 2: t1 后选择 -> 找与 t1 JOIN cost 最低的 → t2 (cost=10)
-          plan = [t1, t2], cost = 1+1*10 = 11
-  步骤 3: t2 后选择 -> t3 (cost=5) 或 t4 (cost=100)
-          选 t3 (cost=5): plan = [t1, t2, t3]
-          cost = 11 + 11*5 = 66
-  步骤 4: 选 t4: plan = [t1, t2, t3, t4]
-          cost = 66 + 66*10 = 726
+1. 起手选行数最少的 t1（rows=10）。
+2. t1 之后代价最低的是 t2（cost=10），`plan = [t1, t2]`，累计代价 1 + 1×10 = 11。
+3. t2 之后更便宜的是 t3（cost=5）而不是 t4（cost=100），选 t3，累计 11 + 11×5 = 66。
+4. 最后接 t4（cost=10），累计 66 + 66×10 = 726，得到 `[t1, t2, t3, t4]`。
 
-  贪心结果: [t1, t2, t3, t4], cost = 726
-
-真正最优:
-  从 t3 开始: [t3, t2, t1, t4]
-    t3(5) → t2(5) → t1(10) → t4(1000)
-    cost = 1+5=6 → 6+6*5=36 → 36+36*10=396 → 396+396*1000=396396
-    等等, 这个成本更高...
-
-  检查其他排列:
-    [t3, t4, t2, t1]:
-      t3(5) → t4(10) → t2(100) → t1(1000)
-      cost = 6 → 6+6*10=66 → 66+66*100=6666 → 6666+6666*1000=6.6M
-
-  结论: 在简单的成本模型下, 贪心结果可能已经接近最优
-       对于复杂的选择性估算, 贪心可能错过更好计划
-       此时遗传算法通过随机搜索可能找到更好计划
-```
+换起手表并不会更好：从 t3 起手的 `[t3, t2, t1, t4]` 算出 396396，`[t3, t4, t2, t1]` 算出 6.6M，都远高于 726。在这个简单的代价模型下贪心结果已经接近最优；差距出现在选择性估算更复杂的查询上，那时遗传算法的随机搜索才可能找到更好的计划。
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
 
@@ -1692,92 +1641,45 @@ Linear Split 和 Quadratic Split 分组结果及 MBR 重叠对比:
     7 │         B B B B B B                 │
       └─────────────────────────────────────┘
 ```
-    重叠区域 ≈ 2 平方单位 (显著减少!)
+两种分裂策略的差别体现在代价表里：
 
-  Quantitative Comparison:
-    指标            Linear Split    Quadratic Split  提升
+| 指标 | Linear Split | Quadratic Split | 差距 |
+| --- | --- | --- | --- |
+| 种子选择 | O(N) | O(N²) | 慢 N 倍 |
+| 重叠面积 | ~8 | ~2 | 4 倍改善 |
+| 树深度 | 略深 | 略浅 | 5–10% |
+| 查询性能 | 中等 | 更好 | 15–25% |
+| 插入性能 | 快 | 稍慢 | 5–10% |
 
-```text
-    ─────────────────────────────────────────────────────────
-```
-    种子选择        O(N)            O(N²)            速度差 N 倍
-    重叠面积        ~8               ~2              4 倍改善
-    树深度          略深             略浅              5-10%
-    查询性能        中等             更好              15-25%
-    插入性能        快               稍慢              5-10%
+H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 Quadratic Split。
 
-    H2 默认使用 Linear Split (速度优先)
-    数据高度重叠时可切换为 Quadratic Split
-Linear Split 和 Quadratic Split 在种子选择阶段的差异可视化:
-
-  原始节点 (6 个空间对象):
-    ObjA(0,0)  ObjB(1,5)  ObjC(3,2)  ObjD(4,6)  ObjE(7,1)  ObjF(8,7)
-
-  二维空间分布:
-    y
+举个例子：六个空间对象散在平面上——A(0,0)、B(1,5)、C(3,2)、D(4,6)、E(7,1)、F(8,7)。
 
 ```text
-    │
-  7 ┤      D─ ─ ─F
-    │     ╱         ╲
-```
-  6 ┤    ╱      F· · ·D
-
-```text
-    │   ╱     ╱
-  5 ┤  B─ ─ ─B
-    │         ╲
-```
-  4 ┤          ╲
-
-```text
-    │
-```
-  3 ┤       C
-
-```text
-  2 ┤      C─ ─ ─E
-```
-  1 ┤    ╱         ╲
-
-```text
-    │   ╱           ╲
-  0 ┤  A─ ─ ─ ─ ─ ─ E
-    │
+  y
+  7 ┤                        F(8,7)
+  6 ┤        D(4,6)
+  5 ┤  B(1,5)
+  4 ┤
+  3 ┤      C(3,2)
+  2 ┤
+  1 ┤                        E(7,1)
+  0 ┤  A(0,0)
     └──┴──┴──┴──┴──┴──┴──┴──┴──▶ x
-```
-    0  1  2  3  4  5  6  7  8
-
-  Linear Split 种子选择 (O(N)):
-    逐维度扫描:
-
-```text
-      维度 X: min(X)=0(ObjA), max(X)=8(ObjF) → 间距=8
-      维度 Y: min(Y)=0(ObjA), max(Y)=7(ObjF) → 间距=7
-    选 X 维度 → 种子对: (ObjA, ObjF)
+     0  1  2  3  4  5  6  7  8
 ```
 
-  Quadratic Split 种子选择 (O(N²)):
-    计算所有 15 个对象对的 waste 值:
-      waste(a,b) = area(union(a,b)) - area(a) - area(b)
+**Linear Split 的种子选择（O(N)）**：逐维度取边界。X 上 min=0（A）、max=8（F），间距 8；Y 上 min=0（A）、max=7（D 或 F），间距 7。X 的间距更大，于是选 X 维度，种子对是 (A, F)。
 
-```text
-      对 (ObjA, ObjF): union=(0,0,8,7) → area=56
-                        area(A)=0, area(F)=1 → waste=55
+**Quadratic Split 的种子选择（O(N²)）**：对全部 15 个对象对算 `waste(a,b) = area(union(a,b)) - area(a) - area(b)`，取 waste 最大的一对。
 
-      对 (ObjB, ObjE): union=(1,1,7,5) → area=24
-                        area(B)=0, area(E)=0 → waste=24
+| 对象对 | 并集矩形 | 并集面积 | 各自面积 | waste |
+| --- | --- | --- | --- | --- |
+| (A, F) | (0,0)–(8,7) | 56 | 0 + 1 | 55 |
+| (B, E) | (1,1)–(7,5) | 24 | 0 + 0 | 24 |
+| (D, E) | (4,1)–(8,6) | 20 | 0 + 0 | 20 |
 
-      对 (ObjD, ObjE): union=(4,1,8,6) → area=20
-                        area(D)=0, area(E)=0 → waste=20
-
-    选 waste 最大对: (ObjA, ObjF) → waste=55
-```
-
-  如图 6-86 所示，种子选择结果对比:
-    两种算法选择了相同的种子对 (ObjA, ObjF)
-    但 Quadratic 通过 O(N²) 全量比较确认了这是最优选择
-    Linear 只检查了 N 次边界, 可能错过真正的"最远"对
+三对里 (A, F) 的 waste 最大，所以 Quadratic 选出的种子对与 Linear 相同，后续的空间查询遍历见图 6-86。差别在过程：Quadratic 用 O(N²) 的全量比较确认这是最优对，Linear 只扫了 N 次边界，可能错过真正的「最远」对。
 
 ### 6.9.4 空间查询遍历路径
 
@@ -3011,86 +2913,68 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 ```
 **图 6-98: 两遍解析错误报告的完整调用流程**
 **图 6-99: 解析错误类型与期望 Token 生成决策**
-解析错误的分类及相应的期望 Token 列表生成逻辑:
-
-  错误类型分类:
-
-                    解析错误
+解析错误分两类，各自的「期望 Token 列表」来源不同。
 
 ```text
-                        │
-            ┌───────────┴────────────┐
-            │                        │
+                解析错误
+                   │
+       ┌───────────┴────────────┐
+       │                        │
+  语法错误                 词法错误
+       │                        │
+  ┌────┴────────┐               │
+  │             │               │
+关键字错误   表达式错误     非法字符错误
+(FROM 写成   (缺少括号)     (出现 @#$ 等)
+ FORM)
 ```
-        语法错误                 词法错误
 
-```text
-            │                        │
-   ┌────────┴────────┐               │
-   │                 │               │
-```
-  关键字错误        表达式错误    非法字符错误
-   (FROM写成FORM)   (缺少括号)    (出现@#$等)
+关键字缺失时的期望 Token 由「上一步读完哪个上下文」决定：
 
-  关键字缺失的期望 Token 生成:
-    上下文                       期望 Token 列表
+| 上下文 | 期望 Token 列表 |
+| --- | --- |
+| `AFTER_SELECT` | `FROM` |
+| `AFTER_FROM` | `WHERE`、`JOIN`、`ON`、`GROUP` |
+| `AFTER_TABLE` | `AS`、`WHERE`、`JOIN`、`(`、`;` |
+| `AFTER_WHERE` | `AND`、`OR`、`ORDER`、`GROUP` |
+| `AFTER_GROUP_BY` | `HAVING`、`ORDER`、`LIMIT` |
+| `AFTER_ORDER_BY` | `ASC`、`DESC`、`LIMIT`、`;` |
+| `AFTER_INSERT_INTO` | `VALUES`、`SELECT`、`DEFAULT` |
+| `AFTER_UPDATE_SET` | 列名、`(` |
+| `AFTER_DELETE_FROM` | `WHERE`、`;` |
 
-```text
-    ────────────────────────────────────────────────────────
-```
-    AFTER_SELECT                FROM
-    AFTER_FROM                  WHERE, JOIN, ON, GROUP
-    AFTER_TABLE                 AS, WHERE, JOIN, (, ;
-    AFTER_WHERE                 AND, OR, ORDER, GROUP
-    AFTER_GROUP_BY              HAVING, ORDER, LIMIT
-    AFTER_ORDER_BY              ASC, DESC, LIMIT, ;
-    AFTER_INSERT_INTO           VALUES, SELECT, DEFAULT
-    AFTER_UPDATE_SET            column_name, (
-    AFTER_DELETE_FROM           WHERE, ;
+表达式错误则按表达式位置给出期望 Token：
 
-  表达式错误的期望 Token 生成:
-    上下文                       期望 Token 列表
+| 上下文 | 期望 Token 列表 |
+| --- | --- |
+| `AFTER_BINARY_OP` | identifier、number、string、`(` |
+| `AFTER_UNARY_OP` | identifier、number、`(` |
+| `INSIDE_PAREN` | expression、`)` |
+| `AFTER_COLUMN` | `,`、`)`、`=`、`>`、`<`、`IS`、`IN` |
+| `AFTER_FUNCTION` | `(`、`.` |
+| `INSIDE_AGGR` | expression、`)` |
 
-```text
-    ────────────────────────────────────────────────────────
-```
-    AFTER_BINARY_OP             identifier, number, string, (
-    AFTER_UNARY_OP              identifier, number, (
-    INSIDE_PAREN                expression, )
-    AFTER_COLUMN                ,, ), =, >, <, IS, IN
-    AFTER_FUNCTION              (, .
-    INSIDE_AGGR                 expression, )
+常见输入与它们得到的期望列表：
 
-  常见错误示例与期望 Token:
+| SQL 输入 | 实际错误 | 期望 Token |
+| --- | --- | --- |
+| `SELECT * FORM users` | `FORM` | `FROM` |
+| `SELECT id FROM` | （文件结束） | identifier |
+| `SELECT WHERE age > 1` | `WHERE` | identifier |
+| `INSERT INTO t VALUES(` | （缺 `)`） | expression |
+| `UPDATE t SET a =` | （文件结束） | expression |
+| `DELETE FROM t WHERE` | （文件结束） | expression |
+| `CREATE TABLE t (id` | （文件结束） | `int`、`varchar`、`)` |
+| `SELECT a.id FROM t ORDER BY` | （文件结束） | identifier |
 
-    SQL 输入                      实际错误        期望 Token
+错误发生在 Tokenizer 级别（非法字符等）时不触发两遍解析：Tokenizer 直接抛 `ParseException`，消息形如 `Unexpected character: '@' (position 10)`。四类错误的报告位置因此不同：
 
-```text
-    ──────────────────────────────────────────────────────
-```
-    SELECT * FORM users           FORM             FROM
-    SELECT id FROM                (EOF)            identifier
-    SELECT WHERE age > 1         WHERE            identifier
-    INSERT INTO t VALUES(        (无 )            expression
-    UPDATE t SET a =             (EOF)            expression
-    DELETE FROM t WHERE          (EOF)            expression
-    CREATE TABLE t (id           (EOF)            int, varchar, )
-    SELECT a.id FROM t ORDER BY  (EOF)            identifier
-
-  错误恢复的边界情况:
-    当错误发生在 Tokenizer 级别时 (非法字符等):
-      不触发两遍解析机制
-      Tokenizer 直接抛出 ParseException
-      错误消息: "Unexpected character: '@' (position 10)"
-
-  错误报告策略总结:
-
-```text
-    1. 语法错误 → 两遍解析 + 期望 Token 列表
-    2. 词法错误 → Tokenizer 直接报告
-    3. 语义错误 → 解析后检查 (如: 表不存在)
-    4. 权限错误 → 在执行阶段报告
-```
+| 错误类型 | 报告方式 |
+| --- | --- |
+| 语法错误 | 两遍解析 + 期望 Token 列表 |
+| 词法错误 | Tokenizer 直接报告 |
+| 语义错误 | 解析后检查（如表不存在） |
+| 权限错误 | 在执行阶段报告 |
 H2 解析器从 SQL 输入到错误报告的完整流程:
 
                     用户输入: "SELECT * FORM users"
@@ -3247,24 +3131,14 @@ Parser 类的整体结构、内部类及方法的分组:
   └─────────────────────────────────────────────────────────────┘
 ```
 
-  调用链完整示例:
-    Connection.prepareStatement("SELECT * FROM users")
+一次 `prepareStatement()` 的调用链是：
 
-```text
-      → Session.prepare(sql)
-        → Parser.parsePrepared()
-          → parseQuery()
-            → parseSelectExpressions()
-            → parseTableReference()
-            → ... → return Query object
-      → 返回 PreparedStatement
-```
+1. `Connection.prepareStatement("SELECT * FROM users")` 进入 `Session.prepare(sql)`。
+2. `Session.prepare()` 调 `Parser.parsePrepared()`。
+3. `parsePrepared()` 依次走 `parseQuery()`、`parseSelectExpressions()`、`parseTableReference()`，返回一个 Query 对象。
+4. 该对象包装成 `PreparedStatement` 交回调用方。
 
-  解析器与 Tokenizer 的生命周期:
-    每次 prepareStatement() 调用创建新的 Parser 实例
-    Parser 在构造函数中创建新的 Tokenizer
-    解析完成后 Parser 和 Tokenizer 可被 GC 回收
-    短生命周期设计适合嵌入式数据库的轻量特性
+解析器与 Tokenizer 都是短生命周期的：每次 `prepareStatement()` 新建一个 Parser 实例，Parser 在构造函数里新建 Tokenizer，解析结束两者即可被回收。嵌入式数据库的 `prepare` 调用频次高、单次工作量小，这样的设计省掉了复用池和并发保护。
 
 | 文件 | 类 | 行号 | 职责 |
 |------|-----|------|------|

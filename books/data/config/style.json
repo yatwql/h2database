@@ -195,8 +195,10 @@
     "glossary_ignore": [
       "BitSet",
       "Command",
+      "FROM",
       "File",
       "FilePathWrapper",
+      "HAVING",
       "Header",
       "Insert",
       "Interval",
@@ -204,12 +206,16 @@
       "Layer",
       "Phase",
       "Queue",
+      "SELECT",
       "String",
       "TRUE",
+      "Token",
       "Transfer",
       "Tree",
       "TypeInfo",
-      "Undo"
+      "Undo",
+      "VALUES",
+      "WHERE"
     ]
   },
   "claims": {
