@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P2 2 项（**plan-14**、**plan-20**）、P3 3 项（**plan-12**、**plan-15**、**plan-25**）、P4 2 项（**plan-6**、**plan-4**）。
+在办 7 项：P2 2 项（**plan-14**、**plan-20**）、P3 2 项（**plan-15**、**plan-25**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -56,17 +56,6 @@
 判据 `src/python/audit/content_depth.py`，源码定位 `[sources].src_main`，存量基线 `data/baselines/content-depth.json`。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-12` C 语言源码解析（源码树 → 书）
-
-**现状**：阶段 1–4 已落地：`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用。**未做**阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py` 并与 `cloc` 对照。
-**动作**：还剩阶段 5：按 `docs/plan/c-language/plan.md` 用一棵真实 C 树跑 `digest.py → outline.py →
-chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
-**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常
-且每包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
-**事实位**：设计与计划在 `docs/plan/c-language/design.md` 与 `docs/plan/c-language/plan.md`；
-分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
-后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 #### `plan-15` 依据化（claims 判据与三类事实块）
 
@@ -114,6 +103,17 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 **事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
 图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、
 图注词表与长度由 `audit/captions.py` 判定。
+
+#### `plan-12` C 语言源码解析（源码树 → 书）
+
+**现状**：阶段 1–4 已落地（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）。**未做**阶段 5，而阶段 5 的门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑；`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程，否则只能拿合成样例自证，那正是验收要防的。
+**动作**：还剩阶段 5：按 `docs/plan/c-language/plan.md` 用一棵真实 C 树跑 `digest.py → outline.py →
+chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常
+且每包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
+**事实位**：设计与计划在 `docs/plan/c-language/design.md` 与 `docs/plan/c-language/plan.md`；
+分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
+后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 ## 待归档（已完成，等版本发布时移入 `docs/archive/`）
 
