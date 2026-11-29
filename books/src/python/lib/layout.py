@@ -308,23 +308,9 @@ class Layout:
             try:
                 return _mm(parts[0]), _mm(parts[1])
             except ValueError:
-                pass
+                # a size the sheet cannot parse is not a size; the A4 default below wins
+                return PAGE_SIZES_MM['A4']
         return PAGE_SIZES_MM['A4']
-
-    def margins_mm(self) -> tuple[float, float]:
-        """Left and right margin, from the CSS shorthand in `page_margin`."""
-        tokens = [t for t in re.split(r'\s+', str(self.page_margin).strip()) if t]
-        try:
-            values = [_mm(t) for t in tokens] or [0.0]
-        except ValueError:
-            values = [0.0]
-        if len(values) == 1:
-            return values[0], values[0]
-        if len(values) == 3:
-            return values[1], values[1]
-        if len(values) >= 4:
-            return values[3], values[1]
-        return values[1], values[1]
 
     def printable_width_px(self) -> float:
         """What the sheet leaves for text, in CSS pixels.
@@ -360,10 +346,6 @@ class Layout:
         """The `@page` margin for paper, as a CSS shorthand."""
         vertical, horizontal = self.print_margins_mm()
         return f'{round(vertical, 2)}mm {horizontal}mm'
-
-    def printable_width_pt(self) -> float:
-        """The same width in points, which is what a built page is measured in."""
-        return round(self.printable_width_px() / PX_PER_MM * PT_PER_MM, 2)
 
     def column(self) -> int:
         """The column, in CSS pixels — the same rule on screen and on paper.

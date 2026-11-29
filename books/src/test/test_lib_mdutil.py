@@ -44,17 +44,22 @@ class FigureShapeTest(unittest.TestCase):
     def setUp(self):
         self.mdutil = importlib.import_module("lib._mdutil")
 
+    def caption(self, line: str) -> tuple[str, str] | None:
+        """What every audit reads: the shared caption regex, not a wrapper around it."""
+        match = self.mdutil.FIGURE_CAPTION_RE.match(line.strip())
+        return (match.group(1), match.group(2).strip()) if match else None
+
     def test_a_numeric_caption_parses(self):
-        self.assertEqual(self.mdutil.figure_caption("**图 7-1: 执行计划**"), ("7-1", "执行计划"))
+        self.assertEqual(self.caption("**图 7-1: 执行计划**"), ("7-1", "执行计划"))
 
     def test_an_appendix_caption_parses(self):
-        self.assertEqual(self.mdutil.figure_caption("**图 A-3a: 附录图**"), ("A-3a", "附录图"))
+        self.assertEqual(self.caption("**图 A-3a: 附录图**"), ("A-3a", "附录图"))
 
     def test_trailing_blanks_are_tolerated(self):
-        self.assertEqual(self.mdutil.figure_caption("**图 1-2: x**   "), ("1-2", "x"))
+        self.assertEqual(self.caption("**图 1-2: x**   "), ("1-2", "x"))
 
     def test_a_body_line_is_not_a_caption(self):
-        self.assertIsNone(self.mdutil.figure_caption("如图 7-1 所示，执行计划分三段。"))
+        self.assertIsNone(self.caption("如图 7-1 所示，执行计划分三段。"))
 
     def test_the_prefix_matcher_accepts_a_caption_only(self):
         self.assertTrue(self.mdutil.FIGURE_PREFIX_RE.match("**图 9-4: 锁等待**"))
@@ -87,8 +92,12 @@ class ShapingSamplesTest(unittest.TestCase):
         for chapter in range(1, 13):
             for index in range(1, 6):
                 line = f"**图 {chapter}-{index}: 展示第{index}张图**"
+                match = self.mdutil.FIGURE_CAPTION_RE.match(line)
+                self.assertIsNotNone(match)
+                assert match is not None
                 self.assertEqual(
-                    self.mdutil.figure_caption(line), (f"{chapter}-{index}", f"展示第{index}张图")
+                    (match.group(1), match.group(2).strip()),
+                    (f"{chapter}-{index}", f"展示第{index}张图"),
                 )
 
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Report the layout metrics of a built PDF, and compare two of them.
 
-Calibration used to be guesswork ("set a margin, count pages"), which cannot tell
-a book that is too dense from one with smaller type. These numbers can, and each
+Calibrating a layout used to be guesswork ("set a margin, count pages"), which cannot
+tell a book that is too dense from one with smaller type. These numbers can, and each
 is producer-independent:
 
   * font size — normalised by the text matrix, because Chromium writes a 0.1 base
@@ -174,52 +174,6 @@ def compare(reference: dict, built: dict) -> str:
     return '\n'.join(out)
 
 
-class Calibration:
-    """Bounded bisection on one density knob, aiming at a page count.
-
-    A calibration run costs a full render, so the search has to be explainable and
-    short: the knob moves monotonically with the page count, so each measurement
-    brackets the answer further. The class holds the arithmetic only — the caller
-    supplies the render — which keeps the search testable without building a book.
-    """
-
-    def __init__(self, target: int, low: float, high: float, tolerance: int = 4):
-        self.target = target
-        self.low = low
-        self.high = high
-        self.tolerance = tolerance
-        self.history: list[tuple[float, int]] = []
-
-    def record(self, scale: float, pages: int) -> None:
-        self.history.append((scale, pages))
-        # more spacing -> more pages, so a measurement on either side tightens a bound
-        if pages < self.target:
-            self.low = max(self.low, scale)
-        elif pages > self.target:
-            self.high = min(self.high, scale)
-
-    @property
-    def converged(self) -> bool:
-        if not self.history:
-            return False
-        return abs(self.history[-1][1] - self.target) <= self.tolerance
-
-    def suggest(self) -> float | None:
-        """The next knob value, or None when the search should stop."""
-        if self.converged or self.high - self.low <= 0.005:
-            return None
-        if not self.history:
-            return round((self.low + self.high) / 2, 4)
-        return round((self.low + self.high) / 2, 4)
-
-    def report(self) -> str:
-        lines = [f'  目标 {self.target} 页（容差 ±{self.tolerance}）']
-        for scale, pages in self.history:
-            lines.append(f'  scale={scale:.3f} → {pages} 页')
-        verdict = '已收敛' if self.converged else '未收敛'
-        return '\n'.join(lines) + f'\n  {verdict}：区间 [{self.low:.3f}, {self.high:.3f}]'
-
-
 def compare_targets(built: dict, targets: dict[str, float]) -> str:
     """Compare one measurement against numbers, for when there is no reference PDF."""
     out = []
@@ -243,30 +197,6 @@ def parse_targets(spec: str) -> dict[str, float]:
         key, _, value = part.partition('=')
         targets[key.strip()] = float(value)
     return targets
-
-
-def calibrate(render, target: int, low: float, high: float, tolerance: int = 4,
-              max_rounds: int = 4) -> tuple[Calibration, float | None]:
-    """Bisect one density knob until the page count lands near `target`.
-
-    Public API: the `--target` path reports a measurement, while calibration is the
-    loop a maintainer drives by hand (one render per round). Kept as an entry point
-    rather than wired into the CLI, because a calibration run rebuilds the book.
-
-    `render(scale) -> path` performs one build and returns the PDF it produced; the
-    caller owns that because a build is expensive and cannot be faked here. Returns
-    the search record and the scale that hit the target, if any.
-    """
-    search = Calibration(target=target, low=low, high=high, tolerance=tolerance)
-    for _ in range(max_rounds):
-        scale = search.suggest()
-        if scale is None:
-            break
-        produced = render(scale)
-        search.record(scale, measure(produced)['pages'])
-    if search.converged:
-        return search, search.history[-1][0]
-    return search, None
 
 
 def write_back(config_path: str, key: str, value: float) -> None:

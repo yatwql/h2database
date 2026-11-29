@@ -107,20 +107,7 @@ class ScorecardDimensionsTest(unittest.TestCase):
         self.assertIn('architecture/contract gates failing', notes)
 
     # -- 文档 ------------------------------------------------------------
-    def test_json_metric_reads_a_numeric_field(self):
-        with mock.patch.object(self.card, '_run',
-                               return_value=(0, json.dumps({'composite': 91.5}))):
-            self.assertEqual(self.card._json_metric('prose_quality.py', 'composite'), 91.5)
 
-    def test_json_metric_tolerates_bad_payloads(self):
-        for payload in ('not json', json.dumps({'composite': 'high'})):
-            with self.subTest(payload=payload), \
-                    mock.patch.object(self.card, '_run', return_value=(0, payload)):
-                self.assertEqual(self.card._json_metric('prose_quality.py', 'composite'), 0.0)
-
-    def test_json_metric_without_the_script(self):
-        with mock.patch.object(self.card.os.path, 'isfile', return_value=False):
-            self.assertEqual(self.card._json_metric('missing.py', 'x'), 0.0)
 
     def test_prose_score_uses_the_composite(self):
         with mock.patch.object(self.card, '_run',

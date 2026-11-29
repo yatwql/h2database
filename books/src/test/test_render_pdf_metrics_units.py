@@ -27,8 +27,6 @@ _metrics = __import__(
     fromlist=[
         "describe",
         "compare",
-        "Calibration",
-        "calibrate",
         "compare_targets",
         "parse_targets",
         "write_back",
@@ -153,69 +151,6 @@ class TargetsTest(unittest.TestCase):
         text = _metrics.compare_targets(measured(), {"pages": 900})
         self.assertNotIn("←", text)
 
-
-class CalibrationTest(unittest.TestCase):
-    def test_the_first_suggestion_is_the_midpoint(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5)
-        self.assertEqual(search.suggest(), 1.0)
-
-    def test_a_low_measurement_raises_the_lower_bound(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5)
-        search.record(0.8, 80)
-        self.assertEqual(search.low, 0.8)
-
-    def test_a_high_measurement_lowers_the_upper_bound(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5)
-        search.record(1.2, 130)
-        self.assertEqual(search.high, 1.2)
-
-    def test_landing_within_the_tolerance_converges_and_stops(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5, tolerance=4)
-        search.record(1.0, 102)
-        self.assertTrue(search.converged)
-        self.assertIsNone(search.suggest())
-
-    def test_a_measurement_exactly_on_target_moves_no_bound(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5)
-        search.record(1.0, 100)
-        self.assertEqual((search.low, search.high), (0.5, 1.5))
-        self.assertTrue(search.converged)
-
-    def test_a_collapsed_interval_stops_without_converging(self):
-        search = _metrics.Calibration(target=100, low=1.0, high=1.001)
-        self.assertFalse(search.converged)
-        self.assertIsNone(search.suggest())
-
-    def test_the_report_names_the_bounds_and_the_verdict(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5)
-        search.record(1.0, 130)
-        text = search.report()
-        self.assertIn("目标 100 页", text)
-        self.assertIn("未收敛", text)
-        self.assertIn("scale=1.000", text)
-
-
-class CalibrateTest(unittest.TestCase):
-    def test_a_render_that_lands_on_target_returns_its_scale(self):
-        pages = iter([80, 130, 99, 100])
-
-        def render(scale: float) -> str:
-            return f"/tmp/{scale}.pdf"
-
-        with mock.patch.object(
-            _metrics, "measure", side_effect=lambda path: {"pages": next(pages)}
-        ):
-            search, hit = _metrics.calibrate(render, target=100, low=0.5, high=1.5)
-        self.assertIsNotNone(hit)
-        self.assertTrue(search.converged)
-
-    def test_a_search_that_never_lands_returns_none(self):
-        with mock.patch.object(_metrics, "measure", return_value={"pages": 10}):
-            search, hit = _metrics.calibrate(
-                lambda scale: "/tmp/x.pdf", target=900, low=0.5, high=1.5, max_rounds=2
-            )
-        self.assertIsNone(hit)
-        self.assertEqual(len(search.history), 2)
 
 
 class WriteBackTest(unittest.TestCase):
@@ -356,21 +291,6 @@ class BoundaryTest(unittest.TestCase):
         reader = mock.Mock()
         reader.pages = list(range(_metrics.SAMPLE_PAGES + 10))
         self.assertEqual(len(_metrics._sample(reader)), _metrics.SAMPLE_PAGES)
-
-    def test_landing_exactly_at_the_tolerance_converges(self):
-        search = _metrics.Calibration(target=100, low=0.5, high=1.5, tolerance=4)
-        search.record(1.0, 104)
-        self.assertTrue(search.converged)
-
-    def test_an_interval_at_the_floor_stops(self):
-        search = _metrics.Calibration(target=100, low=1.000, high=1.005)
-        self.assertIsNone(search.suggest())
-
-
-
-
-class WriteBackCliTest(unittest.TestCase):
-    """`--write-back` persists the calibrated knob and reports it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

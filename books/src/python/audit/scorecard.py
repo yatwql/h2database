@@ -125,19 +125,6 @@ def code_score() -> tuple[int, list[str]]:
     return _pct(points), notes
 
 
-def _json_metric(script: str, key: str) -> float:
-    path = os.path.join(PY_ROOT, 'audit', script)
-    if not os.path.isfile(path):
-        return 0.0
-    _code, out = _run([sys.executable, path, '--json'])
-    try:
-        payload = json.loads(out)
-    except json.JSONDecodeError:
-        return 0.0
-    value = payload.get(key) or payload
-    return float(value) if isinstance(value, (int, float)) else 0.0
-
-
 def prose_score() -> tuple[int, list[str]]:
     _code, out = _run([sys.executable, os.path.join(PY_ROOT, 'audit', 'prose_quality.py'),
                       '--json'])

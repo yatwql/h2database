@@ -148,18 +148,6 @@ class PageGeometryTest(unittest.TestCase):
         layout = Layout.from_mapping({'layout_page_size': 'AxB'})[0]
         self.assertEqual(layout.page_size_mm(), (210.0, 297.0))
 
-    def test_three_margin_tokens_use_the_middle_value_on_both_sides(self):
-        layout = Layout.from_mapping({'layout_page_margin': '10mm 20mm 30mm'})[0]
-        self.assertEqual(layout.margins_mm(), (20.0, 20.0))
-
-    def test_four_margin_tokens_take_left_and_right(self):
-        layout = Layout.from_mapping({'layout_page_margin': '10mm 20mm 30mm 40mm'})[0]
-        self.assertEqual(layout.margins_mm(), (40.0, 20.0))
-
-    def test_two_margin_tokens_use_the_horizontal_value_on_both_sides(self):
-        layout = Layout.from_mapping({'layout_page_margin': '18mm 16mm'})[0]
-        self.assertEqual(layout.margins_mm(), (16.0, 16.0))
-
     def test_the_type_scale_describes_itself_for_the_build_log(self):
         text = Layout.from_mapping({})[0].typescale().describe()
         self.assertIn('type: body=', text)
@@ -194,7 +182,6 @@ class PrintColumnTest(unittest.TestCase):
         # 210mm - 42 x 16px / 96dpi = 210 - 177.8 = 32.2mm, so 16.1mm each side
         self.assertAlmostEqual(horizontal, 16.1, delta=0.1)
         self.assertAlmostEqual(layout.printable_width_px(), 672, delta=1)
-        self.assertAlmostEqual(layout.printable_width_pt(), 504, delta=1)
 
     def test_a_narrower_measure_widens_the_margins(self):
         layout = Layout.from_mapping({'layout_page_size': 'A4',
@@ -229,7 +216,6 @@ class PrintColumnTest(unittest.TestCase):
 
     def test_four_configured_margins_still_only_lend_the_vertical_one(self):
         layout = Layout.from_mapping({'layout_page_margin': '10mm 12mm 14mm 16mm'})[0]
-        self.assertEqual(layout.margins_mm(), (16.0, 12.0))
         self.assertEqual(layout.print_margins_mm()[0], 10.0)
 
     def test_a_named_size_or_an_explicit_one_both_resolve(self):
@@ -244,7 +230,7 @@ class PrintColumnTest(unittest.TestCase):
 
     def test_a_broken_margin_does_not_break_the_fit(self):
         layout = Layout.from_mapping({'layout_page_margin': 'wide'})[0]
-        self.assertEqual(layout.margins_mm(), (0.0, 0.0))
+        self.assertEqual(layout.print_margins_mm()[0], 0.0)
         self.assertGreater(layout.printable_width_px(), 0)
 
     def test_the_column_is_derived_unless_configured(self):
