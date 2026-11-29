@@ -59,6 +59,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-103 | 测试隔离：`_fixture.refresh_config()` 只重建 `lib._config`，在换书之前导入的模块（`_mdutil`、`html_cache`、`reader`、`_facts` 等）仍持有上一本书的副本；「先绑定夹具书的用例 → 再测仓库书的用例」时后者按已删除的临时目录解析（`p2` 的 `order` 步里 32 个用例 `normal=ok reverse=error`，日志出现 `source tree not found at /tmp/h2/src/main`）。与 0.3 发布内容无关，但把发布门禁判红 | 复现：`python books/src/python/audit/order_dependence.py`（约 166 秒）后看逆序名单。修复方向：换书入口在重建 `lib._config` 之后，把「模块对象持有旧 `_config`」的已导入模块一并丢弃（给 `_cases.Base` 与4 个不继承 `Base` 的受害类共用一个入口），归还时只 reset 配置、不动 `BOOK_*` 环境；在 `_fixture.load_module` 内归还是错的（会盖掉刚加载模块的夹具绑定，`test_audit_config_schema` 两条用例已验证） |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
