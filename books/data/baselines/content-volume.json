@@ -22,16 +22,16 @@
         "lines": 2236
       },
       "ch3-packages.md": {
-        "bytes": 148341,
-        "lines": 2313
+        "bytes": 149624,
+        "lines": 2337
       },
       "ch4-5-modules-processes.md": {
-        "bytes": 229470,
-        "lines": 4008
+        "bytes": 230224,
+        "lines": 4019
       },
       "ch6-1-data-structures.md": {
-        "bytes": 149947,
-        "lines": 2921
+        "bytes": 152235,
+        "lines": 2963
       },
       "ch6-2-storage-algorithms.md": {
         "bytes": 236833,
@@ -46,8 +46,8 @@
         "lines": 3718
       },
       "ch8-query-optimizer.md": {
-        "bytes": 266463,
-        "lines": 4515
+        "bytes": 267161,
+        "lines": 4527
       },
       "ch9-10-persistence-locking.md": {
         "bytes": 465986,
@@ -79,8 +79,8 @@
       }
     },
     "total": {
-      "bytes": 2486178,
-      "lines": 40481
+      "bytes": 2491201,
+      "lines": 40570
     }
   },
   "delivered": {
@@ -93,19 +93,10 @@
     "page_ratio": 0.9,
     "size_ratio": 0.85
   },
-  "accepted_shrinks": [
-    {
-      "reason": "围栏里的伪代码与说明换成摘录或正文，ch6-1 与 ch9-10 净减行（图与表未动）",
-      "drops": [
-        "ch9-10-persistence-locking.md: bytes 465998 -> 465986",
-        "ch9-10-persistence-locking.md: lines 6653 -> 6651"
-      ]
-    }
-  ],
   "reviewed": {
     "by": "Stallman WANG",
-    "at": "2026-11-29T10:41:45+08:00",
-    "commit": "47578d01a",
-    "reason": "围栏里的伪代码与说明换成摘录或正文，ch6-1 与 ch9-10 净减行（图与表未动）"
+    "at": "2026-11-29T11:55:24+08:00",
+    "commit": "ccae54f4b",
+    "reason": "事实块进正文后的实测重记：插块给 ch3/ch4-5/ch6-1/ch8 添了行，三处引导句与导语改正不增减行；基线此前停在插块之前"
   }
 }

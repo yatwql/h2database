@@ -16,63 +16,63 @@
     },
     {
       "file": "ch3-packages.md",
-      "lines": 2313,
+      "lines": 2337,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 1,
       "code_listings": 1,
       "term_pairs": 20,
       "callouts": 4,
-      "tables": 22,
-      "table_density": 9.51
+      "tables": 24,
+      "table_density": 10.27
     },
     {
       "file": "ch4-5-modules-processes.md",
-      "lines": 4008,
+      "lines": 4019,
       "learning_goals": 8,
       "key_points": 10,
       "pitfalls": 2,
       "code_listings": 23,
       "term_pairs": 10,
       "callouts": 8,
-      "tables": 8,
-      "table_density": 2.0
+      "tables": 9,
+      "table_density": 2.24
     },
     {
       "file": "ch6-1-data-structures.md",
-      "lines": 2890,
+      "lines": 2963,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 3,
-      "code_listings": 1,
+      "code_listings": 3,
       "term_pairs": 10,
       "callouts": 4,
-      "tables": 5,
-      "table_density": 1.73
+      "tables": 8,
+      "table_density": 2.7
     },
     {
       "file": "ch6-2-storage-algorithms.md",
-      "lines": 4690,
+      "lines": 4695,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 3,
-      "code_listings": 6,
+      "code_listings": 7,
       "term_pairs": 11,
       "callouts": 4,
-      "tables": 8,
-      "table_density": 1.71
+      "tables": 10,
+      "table_density": 2.13
     },
     {
       "file": "ch6-3-query-algorithms.md",
-      "lines": 3627,
+      "lines": 3665,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 2,
-      "code_listings": 5,
-      "term_pairs": 13,
+      "code_listings": 14,
+      "term_pairs": 12,
       "callouts": 4,
-      "tables": 5,
-      "table_density": 1.38
+      "tables": 6,
+      "table_density": 1.64
     },
     {
       "file": "ch7-sql-execution.md",
@@ -88,24 +88,24 @@
     },
     {
       "file": "ch8-query-optimizer.md",
-      "lines": 4510,
+      "lines": 4527,
       "learning_goals": 4,
       "key_points": 6,
       "pitfalls": 2,
       "code_listings": 16,
       "term_pairs": 5,
       "callouts": 4,
-      "tables": 3,
-      "table_density": 0.67
+      "tables": 4,
+      "table_density": 0.88
     },
     {
       "file": "ch9-10-persistence-locking.md",
-      "lines": 6653,
+      "lines": 6651,
       "learning_goals": 9,
       "key_points": 14,
       "pitfalls": 4,
       "code_listings": 31,
-      "term_pairs": 27,
+      "term_pairs": 28,
       "callouts": 8,
       "tables": 5,
       "table_density": 0.75
