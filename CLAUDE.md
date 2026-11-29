@@ -31,24 +31,20 @@
 
 | 改了什么 | 验证命令 | 实测 |
 | --- | --- | --- |
-| 一个模块/一个测试文件 | `books/.venv/bin/python src/python/check_runner.py --print-tests` 拿测试路径，再 `pytest <那些文件>` | 1–3 秒 |
+| 一个模块/一个测试文件 | `books/.venv/bin/python books/src/python/check_runner.py --print-tests` 拿测试路径，再 `pytest <那些文件>` | 1–3 秒 |
 | 手稿/文档 | `books/scripts/check-docs.sh` | <1 秒 |
-| 工具链源码 | `books/scripts/check-code.sh` | <1 秒 |
+| 工具链源码 | `books/scripts/check-code.sh` | 2.5–13 秒 |
 | 正改着、想看当前 diff 能坏什么 | `books/scripts/check-quick.sh` | ~3 秒 |
-| **提交前** | pre-commit 钩子（p0：lint + 快门禁 + 单测） | ~90 秒 |
-| **一个切片收尾** | `books/scripts/check-full.sh` | ~2 分钟 |
+| **提交前** | `books/scripts/check-fast.sh`，或让 pre-commit 钩子替你跑（p0：lint + 快门禁 + 单测） | ~80 秒 |
+| **一个切片收尾** | `books/scripts/check-full.sh`（= p1） | ~95 秒 |
 
-- **全量测试只在一个切片收尾跑一次。** 迭代中途跑 `make.py test` 不算谨慎，算慢：它一次
-  90–120 秒，而模块级用例通常 1–3 秒就能给出同一个结论。
-- **一轮回复就是一个时长预算。** 调用方给的超时（常见 900 秒）是这一整轮的上限，不是单条命令的：
-  同一轮里跑两次全量、或「全量 + pre-commit + pre-push」就已经超了。规则是：**一轮最多一个重活**，
-  提交与推送的钩子（p0 ~90 秒、p1 ~90–120 秒）本身就算两个；要跑就跑，同一轮不许再叠全量或
-  `make.py cover`。开工前先 `check_runner.py --estimate` 看实测时长（p0/p1/cover 各自的秒数），
-  把它加一遍再决定做什么；超预算就先报预计时间、拆到下一轮，不用 `timeout` 赌。
-- **红了一个用例就先重跑那一条**，不要重跑整套；`test_report.py last` 会给出只重跑失败模块的命令。
-- **同一时刻只跑一个重活。** 预计超过 2 分钟的先说预计时间、放后台、等退出信号，不 `sleep` 轮询；
-  被超时杀掉的任务会留下子进程，先 `ps` 清理孤儿再重来。**不给常规命令加自定义 `timeout`**：
-  工具自己有默认值，随手 `timeout 300/600` 只会把“哪里慢”藏起来。
+- **重活一轮只跑一个，且先算预算。** 调用方给的超时（常见 900 秒）是**整轮回复**的上限，不是单条命令的：
+  `books/.venv/bin/python books/src/python/check_runner.py --estimate` 给出各模式最近一次实测秒数
+  （`p0` ~80、`p1` ~95、`cover` ~95、`test` 2、`docs` 0），开工前把它加一遍。钩子（p0 + p1）自己就算两个重活，
+  所以同一轮里不得再叠全量或 `make.py cover`；全量（`check-full.sh`）只在一个切片收尾跑一次，迭代中途
+  跑模块级用例（1–3 秒）就能给出同一个结论。预计会超过预算就先说预计时间、拆到下一轮，不 `sleep` 轮询、
+  也不用 `timeout` 赌（工具自己有默认值）；被超时杀死的任务先 `ps` 清孤儿再重来。
+- **红了一个用例就先重跑那一条**，不要重跑整套；`test_report.py last` 会给出只重跑失败模块的 `rerun` 命令。
 - **格式 churn 先清，再动手。** 外部格式化器会改写工作区（双引号、多行展开）并把文件推过行数上限；
   见到就 `git checkout -- <路径>` 复原，不要把它带进提交，也不要为它重跑验证。
 - **委派切片要小。** 一个子代理一批不超过 3 条改动；每多一条就多一轮它自己的全套验证，
