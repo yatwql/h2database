@@ -239,7 +239,11 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
         cursor = index + 1
         while cursor < len(lines) and mask[cursor]:
             cursor += 1
-        if header:
+        body = lines[index + 1:cursor]
+        if header and not _mdutil.draws_figure(body):
+            # an ASCII diagram is not a code excerpt: it needs no explanation of the
+            # code it does not contain, and counting it as one made every figure near a
+            # coordinate look like an unexplained paste
             excerpts += 1
             window = lines[cursor : cursor + int(config["explain_window"])]
             if any(_prose_line(raw) and not raw.lstrip().startswith("**图") for raw in window):

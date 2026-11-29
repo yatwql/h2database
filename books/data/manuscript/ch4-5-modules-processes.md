@@ -11,11 +11,15 @@
 
 ## 4.1 数据库全局中枢
 
+`Database` 是整库唯一的全局对象：schema、用户、表引擎都挂在它下面。
+
 **核心文件**: `org/h2/engine/Database.java` (2520 行)
 
 Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `CastDataProvider` 接口。每个打开的数据库对应一个 Database 实例。
 
 ### 4.1.1 核心职责
+
+`Database` 的职责可归成三类：元数据登记、引擎生命周期、全局锁。
 - 管理 Schema、User、Role、Sequence、Constant、TableEngine 等元数据
 - 协调数据库的 open/close 生命周期
 - 控制 checkpoint、后台任务调度
@@ -118,6 +122,8 @@ private final Set<SessionLocal> userSessions;
 **图 4-4: 字段依赖关系**
 
 ### 4.1.3 架构图
+
+七张图按「数据流、调用链、加锁点」三组排，看图比读代码快。
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
@@ -229,6 +235,8 @@ private final Set<SessionLocal> userSessions;
 ```
 **图 4-7: 方法调用层次**
 ### 4.1.5 元数据锁 (Meta Lock)
+
+元数据变更是串行的：改 schema 前后都要过同一把 Meta Lock。
 如图 4-7 所示，Database 内部维护了一个用于元数据并发控制的锁机制，通过 `META_LOCK_DEBUGGING` ThreadLocal 调试跟踪。
 
 ```text
@@ -269,11 +277,15 @@ private final Set<SessionLocal> userSessions;
 
 ## 4.2 SessionLocal — 会话管理
 
+`SessionLocal` 是连接在引擎侧的身份：事务状态、临时表、锁都跟着它。
+
 **路径**: `org/h2/engine/SessionLocal.java` (2143 行)
 
 SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它位于服务端，与客户端的 SessionRemote 通信。
 
 ### 4.2.1 核心职责
+
+会话只做一件事：把一次连接的上下文收在一处。
 - 管理事务状态（自动提交、隔离级别）
 - 管理 LOB、临时表、锁
 - 包装 TransactionStore.Transaction
@@ -433,6 +445,8 @@ private SmallLRUCache<String, Command> queryCache;
 **图 4-14: SessionLocal 状态机详细**
 
 ### 4.2.4 关键方法
+
+`commit(boolean ddl)` 是会话的主入口：先刷 undo log，再交给事务层提交。
 如图 4-14 所示，**`commit(boolean ddl)`** (SessionLocal.java:686):
 
 ```java
@@ -507,11 +521,15 @@ public void rollback() {
 
 ## 4.3 MVStore — 存储引擎核心
 
+`MVStore` 是文件与内存之间唯一的中介：Chunk 的读写、布局与压缩都由它决定。
+
 **路径**: `org/h2/mvstore/MVStore.java` (2213 行)
 
 如图 4-16 所示，MVStore 是一个基于 Chunk 的持久化 key-value 存储引擎，使用 B-Tree 映射 (MVMap) 和 undo log。Chunk 的文件布局、检查点与崩溃恢复详见第9章《持久化引擎深度解析》。
 
 ### 4.3.1 核心设计
+
+MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-Tree 演进。
 - **Chunk 存储**: 数据文件按 Chunk 组织，每个 Chunk 包含连续的 page
 - **B-Tree 映射**: 每个 MVMap 是一棵 COW (Copy-on-Write) B-Tree
 - **后台线程**: 周期性执行写操作和 compact
@@ -635,6 +653,8 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 **图 4-20: 字段间数据流**
 
 ### 4.3.3 架构图
+
+五张图分三组：写入路径、读取路径、两者共用的结构。
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
@@ -790,11 +810,15 @@ MVStore          FileStore
 
 ## 4.4 MVMap — 并发 B-Tree 映射
 
+`MVMap` 是一棵可并发读写的 COW B-Tree：读不加锁，写只换根。
+
 **路径**: `org/h2/mvstore/MVMap.java` (2170 行)
 
 如图 4-25 所示，MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的并发 B-Tree。
 
 ### 4.4.1 核心设计
+
+两条设计撑起 MVMap：读走快照不加锁，写靠 CAS 换根。
 - **无锁读**: 读操作无需加锁，通过 `RootReference` 原子引用保证一致性
 - **COW 写**: 写操作复制被修改的 page，不阻塞读线程
 - **CAS 循环**: `operate()` 使用 CAS + 自旋的重试机制
@@ -936,6 +960,8 @@ private final AtomicReference<RootReference<K,V>> root;
 **图 4-29: RootReference 内存布局**
 
 ### 4.4.3 读写修改核心方法
+
+读写都从 `operate()` 进：它负责重试，判断交给 DecisionMaker。
 
 **源码位置**: `org/h2/mvstore/MVMap.java:1874-1928`
 
@@ -1132,6 +1158,8 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 
 ## 4.5 TransactionStore — 事务协调器
 
+`TransactionStore` 管两件事：事务的登记与 undo log 的落盘。
+
 **路径**: `org/h2/mvstore/tx/TransactionStore.java` (1065 行)
 
 TransactionStore 实现了 MVCC 读提交 (read-committed) 事务的支持。
@@ -1140,6 +1168,8 @@ TransactionStore 实现了 MVCC 读提交 (read-committed) 事务的支持。
 > 详细列出了 H2 支持的 5 种隔离级别及其对应的 SQL 语句。
 
 ### 4.5.1 核心数据结构
+
+事务状态集中在三张表：活跃事务、undo log 映射、提交位图。
 ```java
 // TransactionStore.java:87 — 打开事务 BitSet (COW 版本化)
 private final AtomicReference<VersionedBitSet> openTransactions;
@@ -1224,6 +1254,8 @@ private final AtomicReferenceArray<Transaction> transactions;
 **图 4-54: 事务生命周期与 BitSet 状态变化**
 
 ### 4.5.2 Undo Log 结构
+
+undo log 是事务的回滚依据：每条记录存旧值，按提交顺序落盘。
 
 ```text
 undoLog key:   opId = (transactionId << 40) | logId
@@ -1345,6 +1377,8 @@ oldValue = VersionedValue<Object>
 **图 4-38: TransactionStore 事务生命周期**
 
 ### 4.5.3 关键方法
+
+`commit` 与 `rollbackTo` 是这一层的两个动词：一个前推，一个倒带。
 **`commit(Transaction t, boolean recovery)`** (TransactionStore.java:579-633):
 
 ```java
@@ -1464,6 +1498,8 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 > 描述了 MVCC 模式下插入/更新操作只使用共享锁，仅 DDL 使用排他锁的行为。
 
 ### 4.5.4 VersionedBitSet
+
+`VersionedBitSet` 用不可变长数组追踪提交状态，换位图即换版本。
 `VersionedBitSet` (VersionedBitSet.java:14) 是不可变的 BitSet：
 - 每个更新操作创建新副本（COW）
 - `flipCommittingTransactionsBit()` 使用 CAS 原子更新
@@ -1518,6 +1554,8 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 ---
 
 ## 4.6 MVTable — 表与锁管理
+
+`MVTable` 是 SQL 表在 MVStore 上的实现：表级锁加行级 MVCC。
 
 **路径**: `org/h2/mvstore/db/MVTable.java` (1012 行)
 
@@ -1633,6 +1671,8 @@ private final ArrayDeque<SessionLocal> waitingSessions;
 **图 4-47: 锁兼容性矩阵**
 
 ### 4.6.3 死锁检测
+
+死锁检测靠一次 DFS：从等锁的会话出发找环路，找到就回滚一方。
 `checkDeadlock()` 使用 DFS 环路检测算法：
 
 会话 A 等待 表 T1 (被 B 锁住)
@@ -1745,6 +1785,8 @@ private final ArrayDeque<SessionLocal> waitingSessions;
 **图 4-50: MVTable 锁定与索引更新流程**
 
 ### 4.6.5 关键方法
+
+加锁只有一个入口 `lock()`：先试表锁，再按行版本判冲突。
 **`lock(SessionLocal session, int lockType)`** (MVTable.java:167):
 
 ```java
@@ -1820,6 +1862,8 @@ public void removeRow(SessionLocal session, Row row) {
 
 ## 4.7 本章小结
 
+六个模块各有主数据结构，串起来是一次会话从入口到落盘的完整路径。
+
 
 本章深入分析了六个核心模块，每个模块围绕一个核心数据结构展开，从顶层入口到底层存储构成完整链路：
 
@@ -1866,6 +1910,8 @@ public void removeRow(SessionLocal session, Row row) {
 > 回顾：§4.3 至 §4.6 的模块职责对照。
 
 ## 4.10 延展阅读
+
+想再往下读，官方文档给的是设计意图，源码给的是实现细节。
 
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html`) — MVStore 体系结构与 B-Tree 实现参考
 - H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#transaction_isolation`) — 事务隔离级别与 MVCC 行为说明
@@ -1991,6 +2037,8 @@ public void removeRow(SessionLocal session, Row row) {
 
 ### 5.1.2 核心逻辑阐述
 
+一条 SELECT 经过五个阶段：解析、优化、执行、取数、返回。
+
 ```text
 本节速览：5.1.2 核心逻辑阐述
 
@@ -2016,6 +2064,8 @@ public void removeRow(SessionLocal session, Row row) {
 SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** — `Parser.prepareCommand()` 将 SQL 文本解析为 `Select` 对象，触发列绑定和类型推导；(2) **计划生成** — `preparePlan()` 调用 `Optimizer.optimize()`，基于代价模型选择最优索引和表连接顺序；(3) **计划执行** — `queryWithoutCache()` 根据查询类型（聚合/窗口/分组/普通）分派到不同的查询方法；(4) **行迭代** — `TableFilter.next()` 驱动索引游标逐行扫描，对每行评估 WHERE 条件并计算投影列；(5) **结果组装** — 满足条件的行写入 `LocalResult`，应用排序/去重/分页后返回客户端。整个流程中，步骤 (1)(2) 仅在首次执行时发生，后续复用缓存计划。
 
 ### 5.1.3 关键代码引用
+
+四张图分别对应这条路径上的解析、优化、执行与结果集。
 
 | 文件 | 行号 | 方法 |
 |------|------|------|
@@ -2076,6 +2126,8 @@ SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** 
 **图 5-3: 优化器与执行计划**
 
 ### 5.1.4 查询调度流程
+
+`Select.queryWithoutCache()` 负责调度：先建计划，再按计划拉行。
 
 **源码位置**: `org/h2/command/query/Select.java:806`
 
@@ -2281,6 +2333,8 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 
 ### 5.2.4 行插入执行流程
 
+插入分两步：先定位目标页并复制，再提交新版本。
+
 **源码位置**: `org/h2/command/dml/Insert.java:142`
 
 ```java
@@ -2463,6 +2517,8 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 
 ### 5.3.3 关键代码引用
 
+四张图覆盖更新一行时的定位、复制、索引维护与可见性。
+
 | 文件 | 行号 | 方法 |
 |------|------|------|
 | `Update.java` | 34 | `class Update extends FilteredDataChangeStatement` |
@@ -2514,6 +2570,8 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 **图 5-13: UPDATE 前后行状态**
 
 ### 5.3.4 行更新执行流程
+
+更新不就地改行：它复制出新版本，再替换索引里的引用。
 
 **源码位置**: `org/h2/mvstore/db/MVTable.java:535`
 
@@ -2656,6 +2714,8 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 ```
 
 ### 5.4.3 关键代码引用
+
+五张图说明删除如何标记、如何遍历索引、以及空间何时真正回收。
 
 | 文件 | 行号 | 方法 |
 |------|------|------|
@@ -3119,6 +3179,8 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log 中逆序遍历变更记录，逐条恢复旧值。入口为 SessionLocal.rollback()，经 Transaction.rollback() 委派到 TransactionStore.rollbackTo()。关键操作分两步：状态标记 — 将事务状态设为 STATUS_ROLLED_BACK，阻止后续读取；数据恢复 — 从最新 logId 到最旧反向遍历 undo log，对每条记录判断：若 oldValue 为 null 说明是 INSERT，执行 REMOVE 删除此行；若 oldValue 非 null 说明是 UPDATE，执行 PUT 恢复旧值。这种逆序恢复的设计保证了依赖顺序的正确性——先恢复最新变更，避免中间状态的引用冲突。
 
 ### 5.6.3 关键代码引用
+
+三张图讲清回滚决策树的走向与 undo log 的遍历方向。
 #### 5.6.3.1 RollbackDecisionMaker 关键代码
 ```java
 // RollbackDecisionMaker.java:34-60
@@ -3189,6 +3251,8 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 ## 5.7 空间整理 (Compaction)
 
 ### 5.7.1 流程图
+
+七张图按「触发判断、执行整理、回收空间」三组排。
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │
@@ -3500,6 +3564,8 @@ Step 6: 截断文件
 
 ### 5.8.2 核心逻辑阐述
 
+Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chunk。
+
 ```text
 本节速览：5.8.2 核心逻辑阐述
 
@@ -3745,6 +3811,8 @@ TransactionMap.get(key)
 **图 5-40: 读已提交隔离级别示意图**
 
 ### 5.9.3 关键代码引用
+
+两张图分别给出 B-Tree 的搜索路径与页内结构。
 #### 5.9.3.1 MVMap.get() — B-Tree 读取路径
 ```text
 MVMap.get(key)
@@ -3960,6 +4028,8 @@ MVSecondaryIndex.find(session, searchRow)
 
 ## 5.10 本章小结
 
+九个流程用同一模板展开：先流程图，再逻辑，最后代码引用。
+
 
 本章追踪了九个核心流程，每个流程按「流程图 → 核心逻辑 → 关键代码引用」的模板展开：
 
@@ -4005,6 +4075,8 @@ MVSecondaryIndex.find(session, searchRow)
 > 回顾：§5.7 空间整理 (Compaction) + §5.8 Chunk 压缩整理流程 + §6.8 Chunk 压缩整理。
 
 ## 5.13 延展阅读
+
+进一步的材料集中在官方文档的事务与 MVCC 两节。
 
 - H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html`) — 事务隔离级别与 MVCC 行为详细说明
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#transactions`) — MVStore 事务机制

@@ -3,7 +3,7 @@
   "gate": "comprehension",
   "kind": "records",
   "keyed_by": "chapter",
-  "updated": "2026-11-28",
+  "updated": "2026-11-29",
   "note": "Recorded reader-side rates. The ratchet only rises.",
   "chapters": {
     "第1章 总体架构": {
@@ -16,41 +16,41 @@
     },
     "第2章 分层模块划分": {
       "first_sentence_rate": 73.3,
-      "excerpt_explained_rate": 25.0,
+      "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 68.6,
-      "single_topic_rate": 99.0,
-      "prerequisite_rate": 100.0
-    },
-    "第3章 核心包结构详解": {
-      "first_sentence_rate": 43.3,
-      "excerpt_explained_rate": 0.0,
-      "figure_referenced_rate": 100.0,
-      "term_defined_rate": 62.5,
       "single_topic_rate": 99.1,
       "prerequisite_rate": 100.0
     },
-    "第4章 核心模块深度解读": {
-      "first_sentence_rate": 37.8,
+    "第3章 核心包结构详解": {
+      "first_sentence_rate": 46.7,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 70.6,
+      "term_defined_rate": 66.7,
+      "single_topic_rate": 99.2,
+      "prerequisite_rate": 100.0
+    },
+    "第4章 核心模块深度解读": {
+      "first_sentence_rate": 100.0,
+      "excerpt_explained_rate": 100.0,
+      "figure_referenced_rate": 100.0,
+      "term_defined_rate": 82.4,
       "single_topic_rate": 100.0,
       "prerequisite_rate": 100.0
     },
     "第5章 核心流程解读": {
-      "first_sentence_rate": 58.1,
-      "excerpt_explained_rate": 92.3,
+      "first_sentence_rate": 100.0,
+      "excerpt_explained_rate": 0.0,
       "figure_referenced_rate": 98.0,
-      "term_defined_rate": 95.3,
-      "single_topic_rate": 98.8,
+      "term_defined_rate": 95.6,
+      "single_topic_rate": 99.0,
       "prerequisite_rate": 100.0
     },
     "第6章 H2 数据库核心算法分析": {
-      "first_sentence_rate": 58.1,
+      "first_sentence_rate": 62.5,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 70.0,
+      "term_defined_rate": 74.2,
       "single_topic_rate": 100.0,
       "prerequisite_rate": 100.0
     },
@@ -58,16 +58,16 @@
       "first_sentence_rate": 17.8,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 97.5,
-      "term_defined_rate": 62.2,
-      "single_topic_rate": 92.3,
+      "term_defined_rate": 63.8,
+      "single_topic_rate": 92.7,
       "prerequisite_rate": 100.0
     },
     "第8章 查询优化器深度解读": {
-      "first_sentence_rate": 36.5,
+      "first_sentence_rate": 67.3,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 73.1,
-      "single_topic_rate": 95.0,
+      "term_defined_rate": 80.6,
+      "single_topic_rate": 95.5,
       "prerequisite_rate": 100.0
     },
     "第9章 持久化引擎深度解析": {
@@ -79,18 +79,18 @@
       "prerequisite_rate": 100.0
     },
     "第10章 锁实现与并发控制": {
-      "first_sentence_rate": 48.4,
-      "excerpt_explained_rate": 84.6,
+      "first_sentence_rate": 50.0,
+      "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 73.7,
-      "single_topic_rate": 96.6,
+      "term_defined_rate": 83.3,
+      "single_topic_rate": 97.2,
       "prerequisite_rate": 100.0
     },
     "第11章 核心源代码导读指引": {
-      "first_sentence_rate": 79.2,
-      "excerpt_explained_rate": 0.0,
+      "first_sentence_rate": 91.7,
+      "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 22.0,
+      "term_defined_rate": 88.3,
       "single_topic_rate": 100.0,
       "prerequisite_rate": 100.0
     },
@@ -98,7 +98,7 @@
       "first_sentence_rate": 61.5,
       "excerpt_explained_rate": 0.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 92.7,
+      "term_defined_rate": 92.9,
       "single_topic_rate": 99.3,
       "prerequisite_rate": 100.0
     },

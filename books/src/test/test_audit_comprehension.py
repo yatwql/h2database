@@ -90,6 +90,15 @@ class ComprehensionTest(unittest.TestCase):
         self.assertEqual(self.measure(GOOD)['excerpt_explained_rate'], 100.0)
         self.assertEqual(self.measure(BAD)['excerpt_explained_rate'], 0.0)
 
+    def test_an_ascii_figure_near_a_coordinate_is_not_an_excerpt(self):
+        # a diagram needs no explanation of code it does not contain; counting it made
+        # every figure sitting under a coordinate look like an unexplained paste
+        text = (
+            '# 第1章 测试\n\n## 1.1 图\n\n读这段代码见 `Widget.java:8`。\n\n'
+            '```text\n┌────┐\n│ 图 │\n└────┘\n```\n\n### 1.1.1 下一节\n'
+        )
+        self.assertEqual(self.measure(text)['excerpts'], 0)
+
     def test_the_chapter_lead_names_its_prerequisites(self):
         self.assertEqual(self.measure(GOOD)['prerequisite_rate'], 100.0)
         self.assertEqual(self.measure(BAD)['prerequisite_rate'], 0.0)

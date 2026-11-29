@@ -876,6 +876,8 @@ Optimizer.calculateBestPlan() 决策树：
 
 ### 6.8.7 应用场景
 
+这套策略服务的场景很窄但很关键：多表连接、且选择性高的查询。
+
 - **所有 SELECT、UPDATE、DELETE 多表查询**
 - **子查询展开后的连接顺序优化**
 - **视图解析中的 JOIN 顺序**
@@ -995,6 +997,8 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 ```
 
 ### 6.8.8 优缺点
+
+混合策略的优点是自适应，代价是前期要枚举一批排列。
 
 **优势：**
 - 自适应策略，小查询快速，大查询不过度优化
@@ -1852,6 +1856,8 @@ MVStore 存储引擎中空间索引相关类的完整继承与协作关系:
 
 ### 6.9.6 应用场景
 
+R-Tree 只在空间查询上划算，二维以上的数据才用得上。
+
 - **地理空间查询**：`WHERE SHAPE && Polygon(...)` 空间相交
 - **用户自定义空间索引**：H2 的 `CREATE MEMORY TABLE ... AS SELECT * FROM spatial_data`
 - **GIS 系统**：地理坐标范围查询
@@ -2146,6 +2152,8 @@ R-Tree 性能随维度增加而衰减的详细分析:
 
 ### 6.9.8 设计权衡
 
+分裂策略的取舍是速度与重叠面积：Linear 快，Quadratic 紧。
+
 **Linear vs. Quadratic 分裂：**
 
 | 特性 | Linear Split | Quadratic Split |
@@ -2218,6 +2226,8 @@ R-Tree vs. Grid Index 对比:
 ## 6.18 SQL 解析 (Recursive Descent)
 
 ### 6.10.1 核心描述
+
+SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑一遍收集期望。
 
 语法分析的入口按当前 token 分派，`switch` 的每个分支对应一类语句：
 
@@ -2553,6 +2563,8 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
     关键字查找使用 HashMap<String, TokenType>, O(1) 时间
 
 ### 6.10.3 递归下降调用树——SELECT 解析
+
+SELECT 的解析是一条递归下降链：每个子句一个 `parseXxx`，谁也不会越界。
 
 **图 6-94: 递归下降调用树——SELECT 解析**
 

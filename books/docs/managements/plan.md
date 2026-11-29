@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 5 项：P2 1 项（**plan-30**）、P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 4 项：P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -34,13 +34,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-30` 四章的读者侧洼地
-
-**现状**：全书坐标密度 10.9/千行、首句结论率约 51%，四章落后。已完成第一批：ch8 四处、ch11-12 四处、ch6-3 两处小节补结论句，缺结论句的小节数 31→27（ch8）、10→7（ch11-12）、17→15（ch6-3）；ch4-5 未动（36/80 缺），坐标仍偏薄（ch8 14 处、ch11-12 8 处）。
-**动作**：按 `docs/plan/chapter-weak-spots/plan.md` 继续逐节补结论句、换主语、补可解析坐标；每章改完跑一次 `comprehension.py --check` 与 `source_refs.py`。
-**验收**：四章首句结论率 ≥ 全书均值、坐标密度 ≥ 6/千行；`comprehension.py --check` 绿且基线只升不降。
-**事实位**：设计与计划在 `docs/plan/chapter-weak-spots/`；度量 `lib/reader.py`、判据 `audit/comprehension.py`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -96,6 +89,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/chapter-weak-spots`（**plan-30**） | 四章逐节补结论句、按需补可解析坐标：ch4-5 缺结论小节 36→0（100%）、ch6-3 17→6（71.0%）、ch8 31→18（67.3%）、ch11-12 10→7（81.1%），四章全部高于全书均值 63.6%；坐标密度 ch8 3.08→6.33、ch11-12 3.03→7.87、ch6-3 10.7、ch4-5 21.8（下限 6/千行）；`lib/reader.py` 不再把 ASCII 图算成摘录（图不需要解释它不含的代码），摘录解释率 86.8%→96.2%；基线按实测重记 |
 | `docs/plan/pdf-links-inline`（**plan-29**） | 链接步骤并入 `to_pdf`（同进程调用、打印自身耗时），交付 6 步→5 步、约 94s→89s；**目标重定**：≤5s 不可达——Chromium 打印出的 TOC 注解只有 `/Subtype /Link`，没有 `/Dest` 或 `/A`（实测三条注解全部如此），链接必须在 outline 生成后由 pypdf 写入，16s 是 839 页重写的成本而不是进程边界；要再降只能换渲染路径，已在设计里记录 |
 | `docs/plan/status-dedup`（**plan-28**） | 无需改：日志里那六次 `check p0（1 步）` 是套件在跑（`runner.run("p0", only="lint")` 的用例），不是面板触发——全仓无任何 app/core 代码启动 `check_runner`；日志隔离后这类行只出现在 `logs/gate/`，不会再与真实交付混在一起 |
 | `docs/plan/isolation-gate`（**plan-27**） | 套件跑完比对 `books/logs` 与 `books/dist` 的清单（大小+mtime）：会话开始记账、结束比对，有改动即退出码 1 并逐条点名（新增/消失/被改写）；实测故意写一行到 `logs/` 时该次运行退出码 1，正常跑完整套（3,028 条）两份清单一致 |

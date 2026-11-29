@@ -137,7 +137,7 @@
 | 模式 | Mode.java | `engine/Mode.java` |
 | 隔离级别 | IsolationLevel.java | `engine/IsolationLevel.java` |
 
-如图 11-1 所示，**引擎核心层**是 H2 数据库的"操作系统"（详见第1章《总体架构》和第2章《分层模块划分》）。`Engine.java` 作为全局唯一的入口点，负责接收来自 JDBC 层的命令请求，创建或复用数据库实例（`Database.java`）。每个客户端连接对应一个 `SessionLocal` 对象，管理事务状态、锁资源和临时表。`DbSettings` 和 `Mode` 分别控制系统级参数和 SQL 兼容模式。这组文件构成了 H2 运行时环境的骨架——所有上层操作最终都通过这一层协调。
+如图 11-1 所示，**引擎核心层**是 H2 数据库的"操作系统"（详见第1章《总体架构》和第2章《分层模块划分》）。`Engine.java`（`Engine.java:193` 是会话建立处）作为全局唯一的入口点，负责接收来自 JDBC 层的命令请求，创建或复用数据库实例（`Database.java`）。每个客户端连接对应一个 `SessionLocal` 对象，管理事务状态、锁资源和临时表。`DbSettings` 和 `Mode` 分别控制系统级参数和 SQL 兼容模式。这组文件构成了 H2 运行时环境的骨架——所有上层操作最终都通过这一层协调。
 
 关键调用链：`Engine.createSession()` → `Database.getSession()` → `SessionLocal` 执行命令 → 返回结果。阅读时应关注 `SessionLocal` 如何维护事务上下文以及 `Database` 如何管理全局资源（锁、缓存、存储引擎）。
 
@@ -173,7 +173,7 @@
 | 命令容器 | CommandContainer.java | `command/CommandContainer.java` |
 | 预编译基类 | Prepared.java | `command/Prepared.java` |
 
-**命令层**将 SQL 文本转化为可执行的命令对象（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流，`Parser` 使用递归下降解析法构建抽象语法树并实例化对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
+**命令层**将 SQL 文本转化为可执行的命令对象（`Tokenizer.java:145`、`Parser.java:426`）（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流，`Parser` 使用递归下降解析法构建抽象语法树并实例化对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
 
 ### 11.1.4 DML
 
@@ -211,7 +211,7 @@
 | MERGE | Merge.java | `command/dml/Merge.java` |
 | 事务命令 | TransactionCommand.java | `command/dml/TransactionCommand.java` |
 
-**DML（数据操作语言）** 命令是数据库最核心的执行逻辑（详见第8章《查询优化器深度解读》）。`Select.java` 是最复杂的命令，它聚合了查询优化、表过滤、索引选择和表达式求值。`Insert`、`Update`、`Delete` 相对简单，但需要与事务系统深度交互以保证 ACID 特性。`Query.java` 是所有查询操作的基类，定义了查询的通用执行框架：准备 → 优化 → 执行 → 返回结果。`Optimizer.java` 实现基于代价的查询优化（CBO），评估不同执行计划的代价以选择最优索引。
+**DML（数据操作语言）** 命令是数据库最核心的执行逻辑（详见第8章《查询优化器深度解读》）。`Select.java`（`Select.java:80`）是最复杂的命令，它聚合了查询优化、表过滤、索引选择和表达式求值。`Insert`、`Update`、`Delete` 相对简单，但需要与事务系统深度交互以保证 ACID 特性。`Query.java` 是所有查询操作的基类，定义了查询的通用执行框架：准备 → 优化 → 执行 → 返回结果。`Optimizer.java` 实现基于代价的查询优化（CBO），评估不同执行计划的代价以选择最优索引。
 
 ### 11.1.5 DDL
 
@@ -308,7 +308,7 @@
 | 索引条件 | IndexCondition.java | `index/IndexCondition.java` |
 | 索引游标 | IndexCursor.java | `index/IndexCursor.java` |
 
-**表与索引层**是 SQL 层和存储引擎之间的桥梁。`Table` 定义了关系表的抽象接口，`MVTable`（在 mvstore/db 中）是 MVStore 引擎的具体实现。`TableFilter` 负责在查询执行时应用 WHERE 条件过滤行数据，`Plan` 封装了查询计划的执行策略。`Index` 是索引的抽象基类，`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别对应主键和二级索引。`IndexCursor` 提供遍历索引条目的游标机制。
+**表与索引层**是 SQL 层和存储引擎之间的桥梁。`Table`（`Table.java:52`）定义了关系表的抽象接口，`MVTable`（在 mvstore/db 中）是 MVStore 引擎的具体实现。`TableFilter` 负责在查询执行时应用 WHERE 条件过滤行数据，`Plan` 封装了查询计划的执行策略。`Index` 是索引的抽象基类，`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别对应主键和二级索引。`IndexCursor` 提供遍历索引条目的游标机制。
 
 如图 11-2 所示，以下流程图展示了 SELECT 查询从 SQL 字符串到返回结果集的完整生命周期：
 
@@ -438,7 +438,7 @@
 | LIRS 缓存 | CacheLongKeyLIRS.java | `mvstore/cache/CacheLongKeyLIRS.java` |
 | R-Tree 空间索引 | MVRTreeMap.java | `mvstore/rtree/MVRTreeMap.java` |
 
-如图 11-2 所示，**MVStore** 是 H2 2.x 的核心存储引擎，替代了 1.x 的 PageStore。其设计融合了 COW（Copy-on-Write）B-Tree 与 Log-Structured 存储的优点。`MVStore` 管理 Chunk 的分配和回收，`MVMap` 提供键值对映射接口，底层由 `Page` 构成 B-Tree。每次写入通过 CAS 更新 `RootReference` 实现无锁读。`FreeSpaceBitSet` 追踪可用存储空间，`CacheLongKeyLIRS` 使用 LIRS 算法缓存热点页。
+如图 11-2 所示，**MVStore**（`MVStore.java:132`）是 H2 2.x 的核心存储引擎，替代了 1.x 的 PageStore。其设计融合了 COW（Copy-on-Write）B-Tree 与 Log-Structured 存储的优点。`MVStore` 管理 Chunk 的分配和回收，`MVMap` 提供键值对映射接口，底层由 `Page` 构成 B-Tree。每次写入通过 CAS 更新 `RootReference` 实现无锁读。`FreeSpaceBitSet` 追踪可用存储空间，`CacheLongKeyLIRS` 使用 LIRS 算法缓存热点页。
 
 ### 11.1.9 MVStore 数据库集成
 
@@ -472,7 +472,7 @@
 | 二级索引 | MVSecondaryIndex.java | `mvstore/db/MVSecondaryIndex.java` |
 | 空间索引 | MVSpatialIndex.java | `mvstore/db/MVSpatialIndex.java` |
 
-**集成层** 是 MVStore 存储引擎与关系表模型之间的适配层。`Store.java` 将 MVStore 封装为数据库引擎可用的存储后端，管理所有系统表和用户表对应的 MVMap。`MVTable` 实现了 `Table` 接口，提供 MVCC 语义的表操作（快照读、行级锁）。`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别包装 MVMap 以提供主键和二级索引查找能力，同时维护索引间的数据一致性。
+**集成层** 是 MVStore 存储引擎与关系表模型之间的适配层。`Store.java`（`Store.java:41`）将 MVStore 封装为数据库引擎可用的存储后端，管理所有系统表和用户表对应的 MVMap。`MVTable` 实现了 `Table` 接口，提供 MVCC 语义的表操作（快照读、行级锁）。`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别包装 MVMap 以提供主键和二级索引查找能力，同时维护索引间的数据一致性。
 
 ### 11.1.10 事务管理
 
@@ -506,7 +506,7 @@
 | 版本值 | VersionedValue.java | `value/VersionedValue.java` |
 | 快照 | Snapshot.java | `mvstore/tx/Snapshot.java` |
 
-**事务子系统**在 MVMap 的纯存储能力之上增加了 ACID 语义。`TransactionStore` 管理所有活跃事务的日志和状态，`Transaction` 代表单个事务上下文。`TransactionMap` 是事务感知的 Map 视图——它在读取 MVMap 时附加版本可见性判断，实现 MVCC。`VersionedValue` 在 Value 中嵌入版本链（事务 ID 和操作类型），`Snapshot` 提供特定时刻的一致性视图。这种分层设计使事务语义与存储引擎解耦。
+**事务子系统**在 MVMap 的纯存储能力之上增加了 ACID 语义。`TransactionStore`（`TransactionStore.java:41`）管理所有活跃事务的日志和状态，`Transaction` 代表单个事务上下文。`TransactionMap` 是事务感知的 Map 视图——它在读取 MVMap 时附加版本可见性判断，实现 MVCC。`VersionedValue` 在 Value 中嵌入版本链（事务 ID 和操作类型），`Snapshot` 提供特定时刻的一致性视图。这种分层设计使事务语义与存储引擎解耦。
 
 ### 11.1.11 JDBC 层
 
@@ -539,7 +539,7 @@
 | JDBC 预编译 | JdbcPreparedStatement.java | `jdbc/JdbcPreparedStatement.java` |
 | JDBC 结果集 | JdbcResultSet.java | `jdbc/JdbcResultSet.java` |
 
-**JDBC 层** 实现标准 JDBC 4.x 接口，是 H2 对外服务的主要 API。`JdbcConnection` 封装了连接参数和会话状态，`JdbcStatement` / `JdbcPreparedStatement` 将 SQL 字符串传递给命令层执行。`JdbcResultSet` 封装查询结果，支持游标滚动、类型转换和可更新结果集。该层是调试的起点——设置断点在 `JdbcStatement.executeQuery()` 可以追踪完整执行路径。
+**JDBC 层** 实现标准 JDBC 4.x 接口，是 H2 对外服务的主要 API。`JdbcConnection`（`JdbcConnection.java:72`）封装了连接参数和会话状态，`JdbcStatement` / `JdbcPreparedStatement` 将 SQL 字符串传递给命令层执行。`JdbcResultSet` 封装查询结果，支持游标滚动、类型转换和可更新结果集。该层是调试的起点——设置断点在 `JdbcStatement.executeQuery()` 可以追踪完整执行路径。
 
 ### 11.1.12 文件系统
 
@@ -572,7 +572,7 @@
 | 内存文件 | FilePathMem.java | `store/fs/mem/FilePathMem.java` |
 | 加密文件 | FilePathEncrypt.java | `store/fs/encrypt/FilePathEncrypt.java` |
 
-**文件系统抽象层**采用 Strategy Pattern 提供统一的文件 I/O 接口。`FilePath` 是抽象基类，`FilePathDisk` 实现本地文件系统的读写，`FilePathMem` 将数据存储在内存中（支持 H2 的内存模式），`FilePathEncrypt` 在读写时透明地执行 AES/XTS 加解密。这种设计使得存储引擎无需关心底层存储介质的差异。
+**文件系统抽象层**采用 Strategy Pattern 提供统一的文件 I/O 接口。`FilePath`（`FilePath.java:24`）是抽象基类，`FilePathDisk` 实现本地文件系统的读写，`FilePathMem` 将数据存储在内存中（支持 H2 的内存模式），`FilePathEncrypt` 在读写时透明地执行 AES/XTS 加解密。这种设计使得存储引擎无需关心底层存储介质的差异。
 
 ### 11.1.13 服务器
 
@@ -604,7 +604,7 @@
 | PG 协议 | PgServer.java | `server/pg/PgServer.java` |
 | Web 控制台 | WebServer.java | `server/web/WebServer.java` |
 
-**服务器层**使 H2 可以作为网络数据库运行。`TcpServer` 实现 H2 自己的 JDBC 远程协议，`PgServer` 实现了 PostgreSQL Wire Protocol，允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
+**服务器层**使 H2 可以作为网络数据库运行。`TcpServer`（`TcpServer.java:41`）实现 H2 自己的 JDBC 远程协议，`PgServer` 实现了 PostgreSQL Wire Protocol，允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
 
 ### 11.1.14 工具与安全
 
@@ -753,7 +753,7 @@
 
 如图 11-4 所示，**第一阶段：宏观理解（~30 分钟）**
 
-1. 从 `Engine.java` 和 `Database.java` 理解全局生命周期
+1. 从 `Engine.java`（`Engine.java:193`）和 `Database.java` 理解全局生命周期
 2. 通过 `Constants.java` 和 `DbSettings.java` 掌握系统配置
 3. 借助 `Mode.java` 了解 SQL 兼容模式
 

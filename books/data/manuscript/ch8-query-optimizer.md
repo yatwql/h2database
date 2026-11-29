@@ -31,7 +31,7 @@
 
 ### 8.1.1 类定义
 
-优化器的全部状态都压在两张表上：待优化的 `TableFilter` 数组，和它要满足的 WHERE 条件。
+优化器的全部状态都压在两张表上：待优化的 `TableFilter` 数组，和它要满足的 WHERE 条件（构造见 `Optimizer.java:51`）。
 
 源码位置：`org/h2/command/query/Optimizer.java`
 
@@ -851,7 +851,7 @@ canStop(x) 决策树                     x = 迭代次数
 
 ## 8.2 三种连接顺序策略
 
-连接顺序（Join Order）是多表查询里各表的访问次序。`Optimizer` 按 `TableFilter` 数量在这三种策略之间切换，规则见 §8.1.4：表数不超过 7 时穷举排列，超过 7 时先用混合策略再用遗传算法。
+连接顺序（Join Order）是多表查询里各表的访问次序。`Optimizer` 按 `TableFilter` 数量在这三种策略之间切换（分派点 `Optimizer.java:78`），规则见 §8.1.4：表数不超过 7 时穷举排列，超过 7 时先用混合策略再用遗传算法。
 
 ### 8.2.1 暴力枚举 — `calculateBruteForceAll()`
 
@@ -867,7 +867,7 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 }
 ```
 
-如图 8-11 所示，暴力枚举（Brute Force）用 `Permutations` 生成所有排列，逐个评估代价。
+如图 8-11 所示，暴力枚举（Brute Force）用 `Permutations`（`Permutations.java:32`）生成所有排列，逐个评估代价。
 
 排列数量：
 
@@ -975,6 +975,8 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 **图 8-18: 排列生成迭代过程 — Permutations 内部状态变化**
 
 ### 8.2.2 混合策略 — `calculateBruteForceSome()`
+
+混合策略先穷举前几位、再用贪心补齐：表多时把搜索空间砍到可算。
 
 源码位置：`Optimizer.java:115`
 
@@ -1090,6 +1092,8 @@ calculateBruteForceSome() 执行流程 (以 10 表为例)
 
 ### 8.2.3 遗传算法 — `calculateGenetic()`
 
+遗传算法最贵也最会兜底：大表连接靠随机搜索跳出局部最优。
+
 如图 8-19 所示，源码位置：`Optimizer.java:153`
 
 ```java
@@ -1196,6 +1200,8 @@ private void calculateGenetic(boolean isSelectCommand) {
 ```
 
 ### 8.2.4 策略选择总图
+
+三种策略的分界只有一条线：表数是否超过 7。
 
 如图 8-21 所示，针对不同数量的表，`calculateBestPlan()` 会选择不同的搜索策略：
 
@@ -1307,7 +1313,7 @@ calculateBestPlan()
 该图以 4 表连接为例，展示了暴力枚举的实际运行过程。关键观察：
 
 1. **初始排列**是 SQL 中 FROM 子句的书写顺序。这通常是 DBA 或 ORM 框架指定的顺序，但不一定是最优的
-2. **排列生成**使用 `Permutations` 工具类，这是一个高效的排列迭代器，每次调用 `next()` 生成下一个排列。排列的顺序是字典序的
+2. **排列生成**使用 `Permutations` 工具类（`Permutations.java:162` 的 `next()`），这是一个高效的排列迭代器，每次调用生成下一个排列。排列的顺序是字典序的
 3. **代价分布**呈现非均匀特征：T3 作为头表的排列普遍代价较低（90-115），而 T4 作为头表的排列代价较高（205-250）。这表明 T3 是最佳驱动表
 4. **搜索效率**：24 种排列在微秒级别内可完成评估。随着表数增长，评估时间呈阶乘增长——7 表的 5040 种排列仍在合理范围（毫秒级），8 表的 40320 种排列开始显著变慢
 
@@ -1634,7 +1640,7 @@ calculateBestPlan()
 
 ## 8.3 代价模型
 
-代价模型（Cost Model）是指用相对开销给一条执行计划打分。`Plan.calculateCost()` 把它折成一个数，`Optimizer.testPlan()` 只留代价最低的那个计划。
+代价模型（Cost Model）是指用相对开销给一条执行计划打分。`Plan.calculateCost()`（`Plan.java:103`）把它折成一个数，`Optimizer.testPlan()`（`Optimizer.java:182`）只留代价最低的那个计划。
 
 ### 8.3.1 `Plan` 类
 
@@ -1649,7 +1655,7 @@ public class Plan {
 }
 ```
 
-如图 8-20 所示，`Plan` 表示一个候选执行计划，包含表的访问顺序和使用的索引。
+如图 8-20 所示，`Plan`（`Plan.java:22`）表示一个候选执行计划，包含表的访问顺序和使用的索引。
 
 ```text
 如图 8-30 所示，Plan 类在优化过程中的角色
@@ -1720,6 +1726,8 @@ public class Plan {
 
 ### 8.3.2 `calculateCost()` — 代价计算
 
+代价是复合乘法：每加一张表，就把当前代价乘上它的访问代价。
+
 源码位置：`Plan.java:103`
 
 ```java
@@ -1761,7 +1769,7 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 - T3 后: 66 + 66×2 = 198
 - 总代价 198
 
-**无效计划**：如果某个 join condition 引用了尚未出现在计划中的表（即条件不可求值），则该计划代价为 `Infinity`，不会被选中。
+**无效计划**：如果某个 join condition 引用了尚未出现在计划中的表（即条件不可求值），则该计划代价为 `Infinity`（`Plan.java:103` 的 `calculateCost()`），不会被选中。
 
 ```text
 如图 8-32 所示，calculateCost() 代价累加过程详解
@@ -1853,7 +1861,7 @@ public class PlanItem {
 }
 ```
 
-如图 8-32 所示，`PlanItem` 封装了一个表在特定连接顺序下的最佳索引选择和代价。
+如图 8-32 所示，`PlanItem`（`PlanItem.java:14`）封装了一个表在特定连接顺序下的最佳索引选择和代价。
 
 ```text
 如图 8-34 所示，PlanItem 与 Plan、TableFilter 的关系
@@ -1886,6 +1894,8 @@ public class PlanItem {
     └─────────────────────────────────────────────────────────────────┘
 ```
 **图 8-34: PlanItem 与 Plan、TableFilter 的关系**
+
+三个对象的引用关系可以一句话说完：计划持有表的顺序，表项持有选中的索引与子计划。
 
 ### 8.3.4 代价模型工作图
 
@@ -2056,7 +2066,7 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 
 如图 8-39 所示，PlanItem 的执行路径揭示了代价在嵌套连接中的递归分配过程。
 
-**图 8-38: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系**
+**图 8-38: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系**（字段与访问器见 `PlanItem.java:19-38`）
 
 ```text
 PlanItem 对象结构:
@@ -2285,6 +2295,8 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 ### 8.4.1 `TableFilter.getBestPlanItem()`
 
+选索引不看名字看代价：它遍历候选、比较成本、留最低的那个。
+
 源码位置：`org/h2/table/TableFilter.java:209`
 
 为当前表从所有候选索引中选出代价最低的一个：
@@ -2424,7 +2436,7 @@ IndexCondition 类型与掩码取值
 
 ### 8.4.3 条件提取过程
 
-如图 8-44 所示，在 `Select.preparePlan()` 阶段，`TableFilter.createIndexConditions()` 将 WHERE 条件拆解为与当前表相关的 `IndexCondition`：
+如图 8-44 所示，在 `Select.preparePlan()` 阶段，`TableFilter.createIndexConditions()`（`TableFilter.java:209` 一带）将 WHERE 条件拆解为与当前表相关的 `IndexCondition`：
 
 ```text
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
@@ -2622,6 +2634,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 **图 8-48: 索引选择决策流程**
 
 ### 8.4.6 索引覆盖扫描
+
+索引覆盖扫描的前提是索引里已经含有查询要的全部列。
 
 如图 8-49 所示，当索引包含了查询所需的所有列时，H2 可以使用索引覆盖扫描（Index-Only Scan），跳过表数据访问：
 
@@ -2978,9 +2992,9 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ### 8.5.1 `TableFilter.next()` — 行迭代
 
-源码位置：`org/h2/table/TableFilter.java:438`
+源码位置：`org/h2/table/TableFilter.java:439`
 
-`TableFilter.next()` 是整个查询执行的核心循环：
+`TableFilter.next()`（`TableFilter.java:439`）是整个查询执行的核心循环：
 
 ```java
 public boolean next() {
@@ -3010,7 +3024,7 @@ public boolean next() {
 }
 ```
 
-如图 8-46 所示，`TableFilter.next()` 状态机：
+如图 8-46 所示，`TableFilter.next()`（`TableFilter.java:439`）的状态机：
 
 ```text
 状态迁移:
@@ -3085,7 +3099,7 @@ TableFilter.next() 完整执行流程
 
 ### 8.5.2 JOIN 处理
 
-如图 8-56 所示，`TableFilter` 用 `join` 字段串成链表，外层驱动内层。内表扫完时外连接补一行 NULL，不外连接就结束这一层。
+如图 8-56 所示，`TableFilter` 用 `join` 字段串成链表（`TableFilter.java:492-499` 是外层是否补空值的判断），外层驱动内层。内表扫完时外连接补一行 NULL，不外连接就结束这一层。
 
 ```text
 TableFilter 链:
@@ -3153,6 +3167,8 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-57: TableFilter JOIN 链表结构与执行模型**
 
 ### 8.5.3 条件求值阶段
+
+条件分两类：能走索引的先去定位，剩下的逐行求值。
 
 如图 8-57 所示，条件分为两类：
 1. **Index Conditions** — 用于索引定位（start/end），在 `cursor.find()` 阶段使用
@@ -3287,7 +3303,7 @@ TableFilter JOIN 链表结构与执行模型
 ```
 **图 8-94: TableFilter 完整生命周期状态机**
 
-该图将 `TableFilter.next()` 方法的状态转移展开为完整的状态机模型。`BEFORE_FIRST` → `FOUND` → `AFTER_LAST` 是三个核心状态，对应游标的初始化、迭代和耗尽阶段。嵌套循环连接在 `FOUND` 状态下通过递归调用 `join.next()` 驱动内表迭代，而 `isOk(filterCondition)` 和 `isOk(joinCondition)` 在两个关键检查点执行条件过滤。
+该图将 `TableFilter.next()`（`TableFilter.java:439`）的状态转移展开为完整的状态机模型。`BEFORE_FIRST` → `FOUND` → `AFTER_LAST` 是三个核心状态，对应游标的初始化、迭代和耗尽阶段。嵌套循环连接在 `FOUND` 状态下通过递归调用 `join.next()` 驱动内表迭代，而 `isOk(filterCondition)` 和 `isOk(joinCondition)` 在两个关键检查点执行条件过滤。
 
 ```text
 如图 8-61 所示，状态转移场景示例
@@ -3346,6 +3362,8 @@ TableFilter JOIN 链表结构与执行模型
 如图 8-60 所示，这些场景展示了 TableFilter 在不同查询条件下的完整行为模式。
 
 ### 8.5.5 Nested Loop Join 执行模型
+
+三层嵌套循环是 H2 唯一的连接算法，代价靠索引驱动压下来。
 
 **图 8-61: 3 表嵌套循环连接的物理执行过程**
 
@@ -3469,6 +3487,8 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-62: Nested Loop Join 索引 vs 全表扫描代价对比**
 
 ### 8.5.6 内外连接处理对比
+
+内连接扫完就结束，外连接还要补一行空值再继续。
 
 **图 8-63: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异**
 
