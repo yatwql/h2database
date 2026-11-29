@@ -302,6 +302,21 @@ class EditorialCountingTest(FixtureCase):
         with open(baseline, encoding="utf-8") as fh:
             self.assertEqual(json.load(fh)["profile"], "tutorial")
 
+    def test_a_baseline_without_a_profile_is_compared_against_the_current_tier(self):
+        # a recording made before the field existed says nothing about which tier it
+        # measured, so it must not be refused — the alternative is every old book breaking
+        editorial = self.module("editorial")
+        metrics = {"profile": "tutorial", "rules": {}, "problems": [], "files": []}
+        baseline = os.path.join(self.tmp.name, "legacy.json")
+        with open(baseline, "w", encoding="utf-8") as fh:
+            json.dump({"files": []}, fh)
+        with (
+            mock.patch.object(editorial, "measure", return_value=metrics),
+            mock.patch.object(editorial, "baseline_path", return_value=baseline),
+            redirect_stdout(io_mod.StringIO()),
+        ):
+            self.assertEqual(editorial.main([]), 0)
+
     def test_json_mode_names_the_profile_the_baseline_belongs_to(self):
         editorial = self.module("editorial")
         metrics = {"profile": "tutorial", "rules": {}, "problems": [], "files": []}

@@ -172,6 +172,8 @@ python books/src/python/audit/editorial.py --update-baseline   # 审过之后记
 基线跟档位绑在一起：`data/baselines/editorial.json` 里记着它是在哪一档量的，改了 `[profile].name`
 之后先跑 `--update-baseline` 重记，否则判据直接退 1——一档的读数不能拿去比另一档的下限。
 
+缺 `profile` 字段的旧基线（记在这种记录方式之前）没有声明它量的是哪一档，按当前档比较，不当成冲突。
+
 `--update-baseline` 不许把**已记录的必选元素**计数记低：降了就退 1 并列出哪几项往低走。
 确认是有意的（例如判据的定义收紧了）之后，再加 `--accept-shrink --reason "<理由>"` 重记，
 理由会写进基线文件的 `accepted_shrinks`。新增元素在没有读数时同样不判：基线里没有它的计数，
