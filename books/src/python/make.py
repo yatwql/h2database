@@ -216,7 +216,6 @@ STEPS: list[Step] = [
     ('content_volume', 'audit/content_volume.py', (), 'verify'),
     # ---- deliver ----
     ('to_pdf', 'render/to_pdf.py', (), 'deliver'),
-    ('pdf_toc_links', 'render/pdf_toc_links.py', (), 'deliver'),
     ('verify_pdf', 'render/verify_pdf.py', ('--require-toc-links',), 'deliver'),
     ('to_epub', 'render/to_epub.py', (), 'deliver'),
     ('verify_epub', 'render/verify_epub.py', (), 'deliver'),
@@ -228,7 +227,7 @@ STEPS: list[Step] = [
 GROUPS = {
     'build': ('cover_stats', 'rebuild_merged', 'to_html', 'archive'),
     'verify': tuple(n for n, _s, _a, g in STEPS if g == 'verify'),
-    'deliver': ('to_pdf', 'pdf_toc_links', 'verify_pdf', 'to_epub', 'verify_epub',
+    'deliver': ('to_pdf', 'verify_pdf', 'to_epub', 'verify_epub',
                 'archive_release'),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by

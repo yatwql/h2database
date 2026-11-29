@@ -37,6 +37,11 @@ class LogSetupTest(unittest.TestCase):
             self.addCleanup(os.environ.__setitem__, 'BOOK_ROOT', previous_env)
         _fixture.refresh_config(self.root)
         self.mod = _fixture.load_module(self.root, '_log')
+        # the suite may run under a gate that exports its own log directory; these cases
+        # assert the fixture book's own path, so the override is cleared
+        patcher = mock.patch.dict(os.environ, {'BOOK_LOG_DIR': ''})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_the_log_directory_follows_the_configured_name(self):
         path = self.mod.log_dir()

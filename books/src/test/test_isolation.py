@@ -97,9 +97,12 @@ class IsolationTest(unittest.TestCase):
         self.assertEqual(iso.changes(before, iso.snapshot(root)), {})
 
     def test_a_fixture_book_logs_inside_its_own_root(self):
-        root = _fixture.build_book(tempfile.mkdtemp())
-        log = _fixture.load_module(root, '_log')
-        self.assertTrue(log.log_dir().startswith(root))
+        # the suite runs under a gate that exports its own log directory; a fixture book
+        # must still win, so the override is cleared the way a production process has none
+        with mock.patch.dict(os.environ, {'BOOK_LOG_DIR': ''}):
+            root = _fixture.build_book(tempfile.mkdtemp())
+            log = _fixture.load_module(root, '_log')
+            self.assertTrue(log.log_dir().startswith(root))
 
     def test_a_real_provider_cannot_reach_the_network(self):
         """The socket guard is the last line: a real provider attempt raises."""

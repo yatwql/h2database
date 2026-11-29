@@ -133,6 +133,11 @@ class TestIsolationTest(unittest.TestCase):
         self.log_module = _fixture.load_module(self.root, "_log")
 
     def test_a_test_process_never_writes_the_repository_log(self):
+        # a gate exports its own log directory; a test process must still
+        # resolve to the throwaway book or a session directory
+        patcher = mock.patch.dict(os.environ, {"BOOK_LOG_DIR": ""})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         with mock.patch.dict(os.environ, {"PYTEST_CURRENT_TEST": "test_x"}):
             path = self.log_module.log_dir()
         repo_logs = os.path.join(os.path.dirname(self.root), "logs")

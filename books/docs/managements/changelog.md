@@ -12,6 +12,8 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **交付步骤 6→5：链接并入渲染（plan-29 部分完成）**：`to_pdf` 在写出带大纲的 PDF 后，同进程调用 `pdf_toc_links.add_links()`（打印各自耗时），`pdf_toc_links` 不再是独立步骤；交付从约 94s 降到 89s（to_pdf 68.6+17.4 → 84.5）。链接本身仍约 16s，未达「≤5s」目标——省下的是进程边界与一次重复压缩，下一步按设计里的方案 A 在渲染期锚定。
+- **plan-28 关闭（无此问题）**：那六次 `check p0（1 步）` 来自套件里的 `runner.run("p0", only="lint")` 用例，不是状态面板触发；全仓无 app/core 代码启动 `check_runner`，日志隔离后这类行只落在 `logs/gate/`。
 - **门禁与测试都不再碰生产日志**：上一版只挡住了 pytest；真正的写入者是门禁运行器自己——`check_runner` 在导入时就给共享 logger 绑了生产日志（还留下一个空文件），子步骤（`make.py` 等）也继承不到隔离。现在：脚本入口在导入前就把日志目录定为 `books/logs/gate/`（进程级标记，模块被重新导入也不丢），子步骤同时拿到目录与标记；`_fixture.run_inproc` 在结束后还原所有 `BOOK_*` 变量，避免污染下一个用例。实测 `check-quick.sh` 与整套例运行期间 `books/logs/bookwright.log` **不被创建**。
 - **门禁运行不再写生产日志**：`check_runner` 的每次运行（pre-commit、check-quick、check-p0/p1）把自己的 logger 与所有子步骤重定向到 `books/logs/gate/`（新增 `_log.redirect()`），结束后恢复环境变量，进程内调用者不受影响；权限历史（`perf-history.jsonl`）随日志目录同去。实测 `check-quick.sh` 与整套例运行期间，`books/logs/bookwright.log` 字节与 mtime 均不变，门禁行落在 `logs/gate/bookwright.log`。
 - **测试写生产成为判据（plan-27）**：`src/test/conftest.py` 在会话开始时给 `books/logs` 与 `books/dist` 记清单（大小+mtime），结束时比对，有新增/消失/改写即把退出码改为 1 并逐条点名；比对函数在 `src/test/_isolation.py`，带两条用例（能红 + 对照）。实测故意写一行到 `logs/`，该次运行退出码 1；正常跑完整套 3,028 条，两份清单一致。

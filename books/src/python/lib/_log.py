@@ -117,10 +117,9 @@ def _test_target(settings: dict) -> str:
         root = ""
     fixture = root and os.path.abspath(root).startswith(tempfile.gettempdir())
     override = os.environ.get("BOOK_LOG_DIR")
-    gate = os.environ.get("BOOK_GATE_LOG_DIR")
-    if fixture and (not override or override == gate):
+    if fixture and not override:
         return os.path.join(root, settings["dir"])
-    if override and override != gate and not _inside_repo(override):
+    if override and not _inside_repo(override):
         return override            # an explicit directory wins, unless it is the gate's
     if fixture:
         return os.path.join(root, settings["dir"])
@@ -138,9 +137,6 @@ def log_dir() -> str:
     settings = _settings()
     if _is_test_process():
         return _usable(_test_target(settings))
-    gate = os.environ.get("BOOK_GATE_LOG_DIR")
-    if gate:
-        return _usable(gate)
     override = os.environ.get("BOOK_LOG_DIR")
     if override:
         return _usable(override)

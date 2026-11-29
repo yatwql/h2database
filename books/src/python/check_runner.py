@@ -58,9 +58,6 @@ def test_rel() -> str:
 # This script only ever runs verification, so its log directory is decided before the
 # logger is first built: otherwise the handler opens the production run log at import
 # and creates it (empty) even though every line goes to the gate directory afterwards.
-if __name__ == "__main__":
-    os.environ.setdefault("BOOK_GATE_LOG_DIR", os.path.join(book_root(), "logs", "gate"))
-
 LOG = _log.get_logger('check')
 
 # Fast tier: the structural gates that never depend on prose or artifacts.
@@ -343,12 +340,7 @@ def run_step(step: str, log_path: str, timeout: float = 1800.0,
         return {'step': step, 'code': 0, 'seconds': 0.0, 'argv': [],
                 'skipped': 'tool not available'}
     env = dict(os.environ)
-    gate = os.environ.get('BOOK_GATE_LOG_DIR')
-    if gate:
-        # both names: a child that re-imports `lib._log` uses the marker, and one that
-        # only reads `log_dir()` uses the directory
-        env['BOOK_LOG_DIR'] = gate
-        env['BOOK_GATE_LOG_DIR'] = gate
+    env['BOOK_LOG_DIR'] = _gate_log_dir()
     if step == 'slow':
         env['BOOK_SLOW'] = '1'
     try:
@@ -503,10 +495,7 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
-    gate_dir = _gate_log_dir()
-    previous_gate = os.environ.get('BOOK_GATE_LOG_DIR')
-    os.environ['BOOK_GATE_LOG_DIR'] = gate_dir
-    _log.redirect(gate_dir)
+    _log.redirect(_gate_log_dir())
     now = datetime.datetime.now()
     log_path, jsonl_path = report_paths(key, now)
     log_offset = _log_size(log_path) if archive else 0
@@ -525,10 +514,6 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
             break
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r['code'] != 0]
-    if previous_gate is None:
-        os.environ.pop('BOOK_GATE_LOG_DIR', None)
-    else:
-        os.environ['BOOK_GATE_LOG_DIR'] = previous_gate
     summary = {'mode': key, 'label': label, 'ok': not failed,
                'started_at': now.isoformat(timespec='seconds'),
                'seconds': elapsed, 'steps': results, 'marker': active_marker,

@@ -21,7 +21,7 @@ python books/src/python/make.py doctor     # 可选依赖检查（pandoc / playw
 最终交付 PDF / EPUB 时：
 
 ```bash
-python books/src/python/make.py deliver    # to_pdf + pdf_toc_links + verify_pdf + to_epub + verify_epub + archive_release
+python books/src/python/make.py deliver    # to_pdf（内含 TOC 链接）+ verify_pdf + to_epub + verify_epub + archive_release
 python books/src/python/make.py print      # print_pdf（渲染 + 写回目录链接目标）+ verify_print（同一套 PDF 判据）
 ```
 
@@ -97,7 +97,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致 | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
 | 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`books/data/baselines/source-symbols.json` | P1 |
-| PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射 | `render/to_pdf.py`、`render/pdf_toc_links.py` | P1 |
+| PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |
 | PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标 | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
 | EPUB 结构 | mimetype 首条且未压缩；container/OPF/manifest/spine/nav 全部可解析、导航链接全部命中；元数据齐备；每个正文文件恰好一个 `h1`（`CHAPTERS`，图注被当成标题时当场报警）；体积不超过配置的 EPUB 预算 | `render/verify_epub.py` | P1 |
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
@@ -261,7 +261,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 
 | 形态 | 验收项 | 载体 |
 | --- | --- | --- |
-| 标准 PDF | 判据同 §2.2「PDF 渲染与 TOC 链接注入」「PDF 交付」；重跑走同一套交付步骤，顺序由步骤表决定（压缩只发生在最后一个写入者身上一次） | `make.py deliver` 内的 `render/to_pdf.py`、`render/pdf_toc_links.py`、`render/verify_pdf.py` |
+| 标准 PDF | 判据同 §2.2「PDF 渲染与 TOC 链接注入」「PDF 交付」；重跑走同一套交付步骤，顺序由步骤表决定（压缩只发生在最后一个写入者身上一次） | `make.py deliver` 内的 `render/to_pdf.py`（含 TOC 链接）、`render/verify_pdf.py` |
 | 印刷版 PDF | 与标准版同一页框与栏宽，只多印刷 profile（章首横幅、点线目录）；`COLUMN`、`PAGE_SIZE`、`FONTS`、`OUTLINE`、`DENSITY` 与 `TOC_LINKS` 的判据与标准版相同。生成与判定都是步骤表里的两步：`make.py print`（`print_pdf` 渲染 → `verify_print` 用 `verify_pdf.py --print` 判定），印刷版目录的链接目标由 `print_pdf` 在渲染后写回（Chromium 分章拼接会把跨部分目录写成无目标矩形） | `render/print_pdf.py`、`render/verify_pdf.py` |
 | EPUB | 判据同 §2.2「EPUB 结构」；分卷与目录深度的取值见 `technical.md` §4.4 | `make.py deliver` 内的 `render/to_epub.py`、`render/verify_epub.py` |
 

@@ -22,7 +22,9 @@ TAGS = ('layer:infra', 'tier:fast')
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
-STEPS_REL = 'render/pdf_toc_links.py'
+# any script the wiring table carries, used to prove a dropped step is reported;
+# it must be a step, not a module that another step merely imports
+STEPS_REL = 'render/to_epub.py'
 
 
 _CACHE: dict = {}
@@ -124,12 +126,13 @@ class DeliveryOrderCase(unittest.TestCase):
             unknown = [member for member in members if member not in names]
             self.assertEqual(unknown, [], f'group {group} names unknown steps')
 
-    def test_toc_links_run_between_the_pdf_render_and_its_gate(self):
-        """verify_pdf --require-toc-links needs the link step to have run."""
+    def test_the_pdf_render_carries_its_links_and_its_gate_follows(self):
+        """verify_pdf --require-toc-links needs the links written, and to_pdf writes them."""
         order = self.group_names('deliver')
-        self.assertIn('pdf_toc_links', order)
-        self.assertLess(order.index('to_pdf'), order.index('pdf_toc_links'))
-        self.assertLess(order.index('pdf_toc_links'), order.index('verify_pdf'))
+        self.assertLess(order.index('to_pdf'), order.index('verify_pdf'))
+        source = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'to_pdf.py'),
+                      encoding='utf-8').read()
+        self.assertIn('pdf_toc_links', source)
 
     def test_each_gate_runs_after_its_producer(self):
         for group in self.make.GROUPS:
@@ -150,7 +153,7 @@ class WiringCase(unittest.TestCase):
         dropped = {name: script for name, script in steps.items() if script != STEPS_REL}
         problems = tool('check_architecture').check_wiring(dropped, groups)
         # the report names the step; the script path is what the wiring table holds
-        step = 'pdf_toc_links'
+        step = 'to_epub'
         self.assertTrue(any(step in problem for problem in problems),
                         f'orphan not reported: {problems}')
 

@@ -315,7 +315,7 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
-| `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；它是交付链的最后一个写入者，压缩在这里收尾 |
+| `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，压缩在这里收尾（不再单独成步） |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |
@@ -332,7 +332,7 @@
         │ to_pdf：pdf_split 按 H1 切章 → 逐章 1:1 渲染 → 合并 → 写大纲（不压缩）
         ▼
   dist/<book>.pdf ──toc_pages──► HTML 印刷目录补页码（自检不过则放弃）
-        │ pdf_toc_links：按 outline 位置补链接注释（一次全量重写）
+        │ （to_pdf 内）按 outline 位置补链接注释（一次全量重写）
         ▼
   dist/<book>.pdf ──gs 压缩一次──► verify_pdf（只读）
   印刷版：print_profile 注入 + 同一分章渲染 + 结尾同样一次压缩

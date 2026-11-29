@@ -368,9 +368,6 @@ try:
     # Overwrite the PDF with the outline-enhanced version
     writer.write(pdf_path)
     print("  Outlines written OK")
-    # No compression here: this step rewrites the PDF to add the outline, and every
-    # rewrite undoes the previous one. `pdf_toc_links` is the last writer in the
-    # delivery chain and compresses there (one pass, not three).
 
 except ImportError:
     raise _errors.ToolError(
@@ -378,6 +375,23 @@ except ImportError:
     ) from None
 except Exception as e:
     raise _errors.ToolError(f"  Outline generation FAILED: {e}") from e
+
+# ── TOC links, in this process ───────────────────────────────────────
+# Linking the outline to the headings was a separate step that re-opened the finished
+# PDF and rewrote it: a second full parse, a second write, and (with the compression
+# that follows every write) a second optimisation. It runs here instead, so one process
+# produces one PDF and the link step's failure is reported as its own line, not mixed
+# into a render error.
+try:
+    import time as _time
+
+    from render import pdf_toc_links  # noqa: PLC0415 - optional PDF layer
+
+    _link_started = _time.perf_counter()
+    pdf_toc_links.add_links()
+    print(f"TOC link stage: {_time.perf_counter() - _link_started:.2f}s")
+except Exception as exc:
+    raise _errors.ToolError(f"  TOC link step FAILED: {exc}") from exc
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")
