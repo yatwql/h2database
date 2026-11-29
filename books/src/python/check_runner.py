@@ -486,6 +486,76 @@ def _log_size(path: str) -> int:
         return 0
 
 
+# A gate costs minutes, and a turn has one budget: re-running the same tier twice in a
+# row buys nothing (the tree did not change, so neither will the answer). This is the
+# rule `CLAUDE.md` used to ask a reader to remember, moved into the runner.
+RERUN_WINDOW_MINUTES = 10
+
+
+def last_run(mode: str, when: datetime.datetime) -> dict:
+    """The newest recorded run of this mode today, or {} when there is none."""
+    _log, journal = report_paths(mode, when)
+    if not os.path.isfile(journal):
+        return {}
+    try:
+        rows = [line for line in _fsutil.read_text(journal).splitlines() if line.strip()]
+    except (OSError, ValueError):
+        return {}
+    for line in reversed(rows):
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return {}
+
+
+def redundant_run(mode: str, when: datetime.datetime) -> dict:
+    """The earlier run that makes this one a repeat, or {} when it is worth running.
+
+    Only a *passing* run of the same `HEAD` with a clean tree counts: a dirty tree can
+    differ between two runs with the same revision, and a failing run is exactly what a
+    re-run is for.
+    """
+    previous = last_run(mode, when)
+    if not previous or not previous.get('ok'):
+        return {}
+    recorded = previous.get('git') or {}
+    current = git_state(repo_root())
+    if recorded.get('dirty') or current.get('dirty'):
+        return {}
+    if not recorded.get('commit') or recorded.get('commit') != current.get('commit'):
+        return {}
+    try:
+        started = datetime.datetime.fromisoformat(str(previous.get('started_at')))
+    except (TypeError, ValueError):
+        return {}
+    if (when - started).total_seconds() > RERUN_WINDOW_MINUTES * 60:
+        return {}
+    return previous
+
+
+def churn_files() -> list[str]:
+    """Files whose whole diff is whitespace: a formatter ran, nobody decided it.
+
+    A formatter rewrites quotes and line breaks and pushes a file over its size budget;
+    reverting that by eye is the sort of job a script should do. `git diff -w` is the
+    definition: a path that disappears from the whitespace-blind diff had nothing else
+    to say.
+    """
+    def names(*extra: str) -> set[str]:
+        try:
+            proc = subprocess.run(['git', 'diff', '--name-only', *extra],
+                                  cwd=repo_root(), capture_output=True, text=True,
+                                  encoding='utf-8', check=False)
+        except OSError:  # pragma: no cover - no git binary
+            return set()
+        return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+
+    return sorted(names() - names('-w'))
+
+
 def _append_log(path: str, text: str) -> None:
     """Append to the run log; a missing directory is recreated, not fatal.
 
@@ -500,11 +570,32 @@ def _append_log(path: str, text: str) -> None:
         print(f'  [warn] cannot write the run log {path}: {exc}', file=sys.stderr)
 
 
+def _repeated_run(key: str, force: bool) -> dict:
+    """The earlier run this one would repeat, with the line explaining the skip."""
+    if force:
+        return {}
+    previous = redundant_run(key, datetime.datetime.now())
+    if not previous:
+        return {}
+    print(f'=== check {key}: skipped, the same tree passed '
+          f'{previous.get("seconds", 0):.0f}s ago '
+          f'({RERUN_WINDOW_MINUTES} min window; --force to run again) ===')
+    return previous
+
+
 def run(mode: str, *, archive: bool = True, as_json: bool = False,
         only: str = '', skip: str = '', timeout: float = 1800.0,
-        marker: str = '') -> dict:
-    """Run the steps of ``mode`` and return the summary (machine info included)."""
+        marker: str = '', force: bool = False) -> dict:
+    """Run the steps of ``mode`` and return the summary (machine info included).
+
+    A repeat of a run that already passed on the same clean `HEAD` inside the re-run
+    window returns that run instead of starting another: on a 900-second turn budget,
+    two `p1` tiers are the whole budget and the second one cannot answer differently.
+    """
     key = resolve_mode(mode)
+    previous = _repeated_run(key, force)
+    if previous:
+        return previous
     label, all_steps = MODES[key]
     if key == 'quick':
         timeout = min(timeout, 300.0)
@@ -588,7 +679,18 @@ def main(argv: list[str] | None = None) -> int:
                         help='print the test modules the current diff can reach, then stop')
     parser.add_argument('--estimate', action='store_true',
                         help='print the last measured duration of each mode, then stop')
+    parser.add_argument('--force', action='store_true',
+                        help='run even when the same tree passed inside the re-run window')
+    parser.add_argument('--churn', action='store_true',
+                        help='list the format-only changes in the working tree, then stop')
     args = parser.parse_args(argv)
+    if args.churn:
+        churn = churn_files()
+        for name in churn:
+            print(name)
+        if churn:
+            print('revert: git checkout -- ' + ' '.join(churn))
+        return 1 if churn else 0
     if args.estimate:
         # the wall-clock budget of a turn is the caller's to pick, and the history is the
         # only honest number to pick it from: a run of `p1` is minutes, a module's tests are one.
@@ -605,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     summary = run(args.mode, archive=not args.no_archive, as_json=args.json,
                   only=args.only, skip=args.skip, timeout=args.timeout,
-                  marker=args.marker)
+                  marker=args.marker, force=args.force)
     return 0 if summary['ok'] else 1
 
 
