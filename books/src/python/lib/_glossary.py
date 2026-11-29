@@ -5,6 +5,7 @@ Two sides read this table and must not disagree: the draft side writes `中文�
 a generated chapter, and the judge side (`audit/editorial.py`) counts the pairs it may see in
 the prose. One reader, so a book that renames a term cannot be judged against the old name.
 """
+
 from __future__ import annotations
 
 import tomllib
@@ -22,11 +23,11 @@ def aliases(path: str) -> dict[str, str]:
     if cached is not None:
         return cached
     try:
-        with open(path, 'rb') as fh:
+        with open(path, "rb") as fh:
             data = tomllib.load(fh)
     except (OSError, tomllib.TOMLDecodeError):
         _CACHE[path] = {}
         return {}
-    table = {str(key): str(value) for key, value in (data.get('aliases') or {}).items()}
+    table = {str(key): str(value) for key, value in (data.get("aliases") or {}).items()}
     _CACHE[path] = table
     return table

@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **基线清点认识两份新账本**：`manuscript/baselines.py` 的 `KNOWN` 登记 `claims.json` 与 `comprehension.json`，`records` 形态按 `chapters` 行数计（读者侧棘轮此前被报成「空账本」）。
 - **质量工具与书籍配置对齐**：术语别名表收敛到 `lib/_glossary.py`（起草侧与 `audit/editorial.py` 同读一份），章节证据 blob 与源码围栏各只留一处实现（`ingest/lead_sections.py`、`lib/_excerpt.py`，后者按 `[sources].suffixes` 取围栏语言）；`lib/_defaults/style.json` 补上 `claims`/`evidence`/`comprehension` 三节，`[baselines]` 登记 `claims` 与 `comprehension`；删掉无处调用的 `rewrite_allowed` 与 `figureblocks._open`。
 - **生成侧带回编辑要素（plan-26）**：新生成的章首现在自带「学习目标」条目块（标签取语言包，一条一个包，包不够时用类型补到 3 条）、一条由 `lib/_excerpt` 按清单坐标取真实行的源码围栏、以及术语表反查出的 `中文（English）` 对应；起草契约新增列表形态（`single_paragraph = false`，`prose()` 保留 `- ` 起行并拒绝标题与围栏），本书的 `summary` 任务已切到该形态。试验书目上量到 `learning_goals` 4、`code_listings` 1、`term_pairs` 1。
 - **调用链进正文，plan-15 收口**：适配器现在记录「公开方法体里对本仓其它类的调用」，整棵树读完后解析成入口 → 终点的链（最多三跳），走不通写「静态解析中断于 X」而不猜目标；第 7 章 §7.1 因此多了一块 `paths` 表（172 条可走通的链取 20 条，按跳数降序）。以异常工厂或纯工具类收尾的链、同一入口重复抵达同一终点的都不进表，导语写明这两条过滤。至此 plan-15 的三条验收全部满足——claims 判据在跑、五类事实块加调用链都在正文被引用、每条链的首尾坐标可解析——迭代移入待归档。

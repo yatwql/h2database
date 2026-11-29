@@ -35,6 +35,14 @@ from lib import _baseline, _config, _errors, _fsutil
 KNOWN = {
     "diagrams.json": ("audit/diagrams.py", "ASCII 图存量违规（超宽行等），键含内容哈希"),
     "captions.json": ("audit/captions.py", "图注质量存量：缺动词、过长、含糊尾词"),
+    "claims.json": (
+        "audit/claims.py",
+        "强断言存量：没有坐标、Class.method 或反引号类名作依据的句子",
+    ),
+    "comprehension.json": (
+        "audit/comprehension.py",
+        "读者侧每章读数：首句结论率、摘录解释率、图示引用率（棘轮，只许升）",
+    ),
     "content-depth.json": (
         "audit/content_depth.py",
         "内容深度存量：术语未入表、摘录漂移、前置知识无指路",
@@ -75,7 +83,13 @@ def _count(payload: dict, shape: str) -> int | None:
     if shape == "counts":
         return len(payload.get("files") or {})
     if shape == "records":
-        return len(payload.get("steps") or (payload.get("manuscript") or {}).get("files") or {})
+        # a measured series names its rows by what the gate measures: a timing series by
+        # step, a volume ledger by file, a reader-side ratchet by chapter
+        for section in (payload.get("steps"), (payload.get("manuscript") or {}).get("files"),
+                        payload.get("chapters")):
+            if section:
+                return len(section)
+        return 0
     return None
 
 

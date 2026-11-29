@@ -41,6 +41,21 @@ class BaselineInventoryTest(FixtureCase):
         self.assertEqual(rows["perf.json"]["count"], 1)
         self.assertEqual(rows["perf.json"]["updated"], "2026-01-02")
 
+    def test_a_reader_side_ratchet_is_counted_by_chapter(self):
+        self.put("comprehension.json", {"kind": "records", "chapters": {"第1章": {}, "第2章": {}}})
+        module = self.module("baselines")
+        rows = {row["file"]: row for row in module.rows()}
+        self.assertEqual(rows["comprehension.json"]["count"], 2)
+        self.assertEqual(rows["comprehension.json"]["shape"], "records")
+
+    def test_the_two_new_baselines_have_an_owner(self):
+        self.put("claims.json", {"accepted": []})
+        self.put("comprehension.json", {"kind": "records", "chapters": {"第1章": {}}})
+        module = self.module("baselines")
+        rows = {row["file"]: row for row in module.rows()}
+        self.assertEqual(rows["claims.json"]["owner"], "audit/claims.py")
+        self.assertEqual(rows["comprehension.json"]["owner"], "audit/comprehension.py")
+
     def test_an_unregistered_file_is_reported_not_hidden(self):
         self.put("mystery.json", {"accepted": ["x"]})
         module = self.module("baselines")
