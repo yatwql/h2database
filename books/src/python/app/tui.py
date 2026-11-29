@@ -388,6 +388,15 @@ def _stage_text(line: str) -> str:
     return text if DETAIL_LINE.match(text) else ''
 
 
+def _alive_text(where: str) -> str:
+    """The heartbeat's subject: the artifact a step is working on, not the stage it entered.
+
+    Repeating `标准版 PDF：开始` for two minutes reads as a stall; the reader wants to know
+    what is still running, and the stage name adds nothing until it changes.
+    """
+    return (where or '准备中').replace('：开始', '')
+
+
 def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
     """Run the action and print the child's own output as it happens.
 
@@ -411,10 +420,14 @@ def _run_with_progress(action: str, label: str, force: bool) -> menu.Outcome:
         sys.stdout.flush()
 
     def heartbeat() -> None:
-        """Say the run is alive every ten seconds — a step can legitimately take a minute."""
+        """Say the run is alive every ten seconds — a step can legitimately take a minute.
+
+        The line names the artifact, not the stage it entered: repeating `标准版 PDF：开始`
+        for two minutes reads as a stall, while `正在构建：标准版 PDF` says what is happening.
+        """
         while not stop.wait(TICK_SECONDS):
             stamp = _duration(time.perf_counter() - began[0])
-            where = last[0] or '准备中'
+            where = _alive_text(last[0])
             sys.stdout.write(
                 f'   [{stamp:>5}] {_c(f"仍在进行：{where}", PALETTE["hint"])}\n')
             sys.stdout.flush()

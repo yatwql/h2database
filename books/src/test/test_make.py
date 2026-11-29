@@ -548,7 +548,19 @@ class MakeEdgePathsTest(unittest.TestCase):
         self.assertEqual(drops, [])
         self.assertEqual(reported, path)
 
-    def test_timings_print_each_step(self):
+    def test_a_finished_step_is_reported_without_asking_for_timings(self):
+        # a step that starts and never reports finishing reads as a hang to whoever is
+        # watching, so the completion line is not a --timings extra
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
+            mock.patch.object(self.make, "run_step", return_value=("demo", 0, 1.5)),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.make._run_steps(self.args(timings=False)), 0)
+        self.assertIn("ok   demo (1.50s)", buffer.getvalue())
+
+    def test_timings_adds_the_total(self):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
@@ -556,7 +568,7 @@ class MakeEdgePathsTest(unittest.TestCase):
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make._run_steps(self.args(timings=True)), 0)
-        self.assertIn("ok   demo", buffer.getvalue())
+        self.assertIn("total 1.50s", buffer.getvalue())
 
     def test_main_dispatches_cover_and_mutation(self):
         with (

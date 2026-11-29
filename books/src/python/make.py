@@ -13,7 +13,7 @@ Replaces the "remember the order of 20 scripts" workflow:
 Options:
   --only NAME[,NAME]   run only the named steps
   --skip NAME[,NAME]   skip the named steps
-  --timings            print per-step wall time
+  --timings            print the total wall time (per-step lines always print)
   --keep-going         run all steps, report failures at the end
 """
 from __future__ import annotations
@@ -605,7 +605,8 @@ def _parser() -> argparse.ArgumentParser:
                                  'doctor', 'mutation'])
     parser.add_argument('--only', help='comma-separated step names')
     parser.add_argument('--skip', help='comma-separated step names to skip')
-    parser.add_argument('--timings', action='store_true', help='print per-step wall time')
+    parser.add_argument('--timings', action='store_true',
+                        help='print the total wall time; per-step lines always print')
     parser.add_argument('--keep-going', action='store_true',
                         help='run every step even after a failure')
     parser.add_argument('--full', action='store_true',
@@ -707,8 +708,9 @@ def _run_steps(args) -> int:
                 break
         else:
             LOG.info('step %s ok (%.2fs)', name, elapsed)
-            if args.timings:
-                print(f'  ok   {name} ({elapsed:.2f}s)')
+            # Always: a step that starts and never reports finishing reads as a hang.
+            # The caller (TUI, CI, a person) uses this line as the completion signal.
+            print(f'  ok   {name} ({elapsed:.2f}s)')
 
     if args.timings:
         print(f'  total {total:.2f}s')

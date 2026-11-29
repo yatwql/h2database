@@ -115,7 +115,7 @@ python books/src/python/manuscript/snapshot.py diff 2026-06-11 <新的快照标�
 ## 5. 提交之前
 
 ```bash
-books/scripts/check-fast.sh      # 约 16 秒：格式、结构门禁、全量快档测试
+books/scripts/check-fast.sh      # 约 100 秒：格式、结构门禁、全量单元套件
 ```
 
 这一步与提交钩子跑的是同一套内容；通过再提交，可以避免"提交被钩子打回"的往返。

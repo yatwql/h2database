@@ -234,6 +234,9 @@
 | `_volume` | 手稿离体积下限有多远：书序文件清单、当前行数、`headroom()` | 测量归这里，判定归 `audit/content_volume.py`；按书序去重的手稿清单只有这一份，门禁只做委托 |
 | `_snapshot` | 快照目录、manifest 与体积累计的唯一读取方 | 平铺旧目录与按书分层两种布局都认 |
 | `_source_state` | 被分析树的两次清单比对：新增/移除的包、包/文件/行增减、上次分析日期 | 路径由调用方传入，模块自己不绑定配置（否则换书后读到上一本的状态） |
+| `reader` | 读者侧度量：首句结论率、摘录解释率、图示引用率等六项，按章返回读数 | 度量归这里、判定归 `audit/comprehension.py`；提案阀门接受改写前用同一套函数复测 |
+| `_excerpt` | 源码摘录块的唯一构造：定位文件、按行取出内容、生成 `// 文件:起-止` 头行与围栏 | 围栏语言取自 `[sources].suffixes`，内置表只作回退；`manuscript/excerpt.py` 与 `ingest/lead_sections.py` 共用 |
+| `_glossary` | `glossary.toml [aliases]` 的唯一读法：中文 → 英文原名 | 起草侧写 `中文（English）` 与 `audit/editorial.py` 数这对括号，读的是同一张表 |
 | `_browser` | 渲染用的无头浏览器启动点 | core 上限归零、`TMPDIR` 指到书内临时目录；Playwright 不接受 `cwd`/`preexec_fn`，只能用这两条 |
 
 `lib` 只依赖标准库，保证任何一层都能在最小环境下运行。
@@ -270,6 +273,18 @@
 
 `chapters.py` 只负责章节骨架；附录的坐标表与练习由 `ingest/appendix.py` 渲染，
 表格排版共用 `lib/_mdutil.table()`。
+
+章节体的三组小节各有一个模块，骨架只调用它们：`ingest/api_sections.py`（§3 关键 API 与坐标）、
+`ingest/risk_sections.py`（§3.4 失败路径、§3.5 不变量、§3.6 调用路径）、`ingest/lead_sections.py`
+（章首三形态与术语对照）。拆开的理由与门禁一致：这些小节全是「按清单拼表」，不读正文。
+
+新生成的一章自带编辑要素档要求的三样东西，否则新书一开始就低于教程档下限：章首「学习目标」
+条目块（标签取语言包 `sections.goals`，一条一个包，包不够时用类型补到 3 条）、一条由
+`lib/_excerpt.py` 按清单坐标取真实行的源码围栏（取不到就不放，不手抄）、以及术语表别名支撑的
+`中文（English）` 对照。三者都只写清单里已有的事实，没有证据就不写。
+
+起草契约的形态也在这里收口：`[llm_tasks]` 的任务可以声明 `single_paragraph = false`，`prose()`
+据此保留 `- ` 起行（列表稿不许带标题与围栏），单段任务照旧压平——条目化的小结因此能落进手稿。
 
 字体有三层来源，判定都在 `lib/fonts.py`，候选写在 `data/config/base.json [toolchain] font_stack_*`，与具体书和源码仓库无关：内置缺省列表（`DEFAULT_SANS` / `DEFAULT_MONO`）→ 生成机的字体索引（fontconfig / 字体目录扫描）→ 书配置 `[toolchain] font_stack_*` 的覆盖。解析时先排**单面文件**的族，集合字体（`.ttc`）与未安装的族靠后。印刷再收紧一档：Chromium 只能嵌入 TrueType 轮廓，CFF/`.otf` 与集合字体在 PDF 里会变成 Type3（不可检索、不可子集），所以 `print_stack()` 只命名单面 TrueType 族，`html_shell` 用 `--font-print-sans` / `--font-print-mono` 在 `@media print` 里绑定；屏幕与 EPUB 用完整候选列表。
 
@@ -418,7 +433,7 @@ GROUPS = {build, verify, deliver, check, test, cover, report}
 - `check` = `verify` 全集；`build` 只产物化（`cover` → `merge` → `to_html` → `archive`）；
   `deliver` 顺序固定：渲染 → 补链接 → 校验 → EPUB → 校验 → `archive_release`。
   两个归档步骤共用 `manuscript/archive.py`，把当天的手稿与产物存进 `data/archive/<书>/<日期>/`。
-- 命令行支持 `--only`、`--skip`、`--keep-going`、`--timings`；失败时打印该步骤输出的末 30 行。
+- 命令行支持 `--only`、`--skip`、`--keep-going`、`--timings`；每一步结束都打印 `ok 名称（耗时s）`——调用方（TUI、CI、人）靠这一行知道步骤结束了，`--timings` 只是再加一行总计；失败时打印该步骤输出的末 30 行。
 - 入口先校验解释器：不是项目虚拟环境即拒绝执行（`BOOK_ALLOW_SYSTEM_PYTHON=1` 可临时放行，交付流程不使用）。
 
 `check_runner.py` 负责"什么时候跑什么"：

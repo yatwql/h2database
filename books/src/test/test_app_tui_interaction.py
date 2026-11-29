@@ -419,6 +419,10 @@ class TuiInteractionTest(unittest.TestCase):
             with self.subTest(line=raw):
                 self.assertEqual(self.tui._stage_text(raw), expected)
 
+    def test_the_heartbeat_names_the_artifact_not_the_stage_it_entered(self):
+        self.assertEqual(self.tui._alive_text('标准版 PDF：开始'), '标准版 PDF')
+        self.assertEqual(self.tui._alive_text(''), '准备中')
+
     def test_a_multi_artifact_run_states_the_order_first(self):
         buffer = io.StringIO()
         with (

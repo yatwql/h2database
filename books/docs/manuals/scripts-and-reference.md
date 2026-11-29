@@ -26,7 +26,7 @@
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 16 秒），每次提交跑 |
+| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 100 秒，3,0xx 条用例），每次提交跑 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
@@ -54,7 +54,7 @@
 `check.sh` 只是它的薄封装；本地与 CI 共用同一份编排。
 
 ```bash
-python books/src/python/check_runner.py --mode p0            # 提交门禁（约 16 秒）
+python books/src/python/check_runner.py --mode p0            # 提交门禁（约 100 秒）
 python books/src/python/check_runner.py --mode p1 --json     # 合入门禁，机读输出
 python books/src/python/check_runner.py --mode p2 --only gates,tests
 python books/src/python/check_runner.py --mode p0 --skip slow --timeout 600
@@ -96,7 +96,7 @@ python books/src/python/audit/failure_extract.py --json < log.txt
 books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 ```
 
-- `pre-commit` 跑 P0（约 16 秒），`pre-push` 跑 P1
+- `pre-commit` 跑 P0（约 100 秒），`pre-push` 跑 P1
 - 临时绕过：`git commit --no-verify` / `git push --no-verify`
 - 钩子里的档位与 `src/python/check_runner.py` 同源，由 `books/src/test/test_release_and_runner.py` 守住不漂移
 

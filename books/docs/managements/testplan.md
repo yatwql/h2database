@@ -16,7 +16,7 @@ python books/src/python/make.py test       # 工具链单元测试（books/src/t
 python books/src/python/make.py doctor     # 可选依赖检查（pandoc / playwright / pypdf）
 ```
 
-常用参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`。
+常用参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`（总计行）、`--keep-going`；每步结束都会打印 `ok 名称（耗时s）`。
 
 最终交付 PDF / EPUB 时：
 

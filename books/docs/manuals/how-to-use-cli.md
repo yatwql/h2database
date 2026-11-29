@@ -75,7 +75,7 @@ books/scripts/bookctl make build --book ../other-book # 透传给 make.py
 ```bash
 books/scripts/bookctl make check --only structure,doc_drift   # 只跑指定步骤
 books/scripts/bookctl make check --keep-going                 # 某步失败也继续，最后汇总
-books/scripts/bookctl make check --timings                    # 末尾给每步耗时
+books/scripts/bookctl make check --timings                    # 末尾再加一行总耗时
 books/scripts/bookctl make cover --full                       # 覆盖率含慢档（chromium/pandoc）
 books/scripts/bookctl make report                             # 六维评分（整改视图，不算门禁）
 ```
@@ -116,7 +116,8 @@ python books/src/python/audit/content_volume.py --update-baseline --reviewed-by 
 # 只看某一批门禁
 python books/src/python/make.py check --only audit_links,doc_drift
 
-# 构建并计时
+# 构建（每步都会打印 `ok 名称（耗时s）`；--timings 再加一行总计）
+python books/src/python/make.py build
 python books/src/python/make.py build --timings
 
 # 失败也继续跑完并汇总
