@@ -120,8 +120,8 @@ def _test_target(settings: dict) -> str:
     gate = os.environ.get("BOOK_GATE_LOG_DIR")
     if fixture and (not override or override == gate):
         return os.path.join(root, settings["dir"])
-    if override and not _inside_repo(override):
-        return override            # an explicit directory wins, unless it is the repo's
+    if override and override != gate and not _inside_repo(override):
+        return override            # an explicit directory wins, unless it is the gate's
     if fixture:
         return os.path.join(root, settings["dir"])
     return _test_log_dir()

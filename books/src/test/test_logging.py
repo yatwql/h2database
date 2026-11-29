@@ -170,7 +170,7 @@ class LogDirBranchTest(unittest.TestCase):
         self.addCleanup(self._clear_env)
         # these cases simulate a production process, and a production process has no
         # gate marker; the suite itself runs inside one, so it must be cleared here
-        patcher = mock.patch.dict(os.environ, {"BOOK_GATE_LOG_DIR": ""})
+        patcher = mock.patch.dict(os.environ, {"BOOK_GATE_LOG_DIR": "", "BOOK_LOG_DIR": ""})
         patcher.start()
         self.addCleanup(patcher.stop)
 
