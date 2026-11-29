@@ -430,11 +430,9 @@ Chunk 生命周期在 FreeSpaceBitSet 中的表示：
   └─────────────────────────────────────────────────────────────────┘
 ```
 
-**FreeSpaceBitSet 分配失败的碎片根因分析：**
+**首次适配（first-fit）分配留下的碎片：**
 
 ```text
-碎片产生的根本原因——first-fit 分配策略的副作用：
-
 insert 序列导致碎片:
 
   初始:   [░░░░░░░░░░░░░░░░░░░░]  (全部空闲)
@@ -445,26 +443,11 @@ insert 序列导致碎片:
   put D:  [░░░░████████████░░░░]
 
   最终碎片: 前部 4 个空闲块无法满足大分配
-
-碎片类型:
-  1. 外部碎片: 空闲块分散在各处，无法形成大块连续空间
-  2. 内部碎片: 已分配的块中未使用的空间（Chunk 内死亡页面）
-
-  外部碎片示例:
-    blocks: [free][used][free][used][free][used]...
-    每个空闲块都很小 (< 10 blocks)
-    无法分配 10+ 连续块
-
-  内部碎片示例:
-    Chunk 内容: [live][dead][live][dead][dead][live]
-    物理上已分配，但内部页面大部分已死亡
-    填充率只有 40%
-
-  如图 6-28 所示，碎片缓解:
-    Phase 1: 回收内部碎片 (重写低填充率 Chunk)
-    Phase 2: 消除外部碎片 (移动孤岛 Chunk)
-    truncate: 回收文件尾部空闲空间
 ```
+
+碎片分两类。外部碎片是空闲块分散在各处、凑不出大块连续空间：块序列若是 `[free][used][free][used][free][used]`，每段空闲都小于 10 块，任何 10 块以上的分配都要靠扩展文件满足。内部碎片是已分配空间里的死页面：一个 Chunk 的内容可能是 `[live][dead][live][dead][dead][live]`，物理上已分配，填充率却只有 40%。
+
+如图 6-28 所示，两类碎片各有一个消除相位：Phase 1 重写低填充率 Chunk 回收内部碎片，Phase 2 移动孤岛 Chunk 消除外部碎片，最后由 `truncate` 回收文件尾部的空闲空间。
 **图 6-28: 外部碎片 vs 内部碎片的消除方式对比**
 ```text
 两种碎片类型的产生原因与 Chunk 压缩的消除方式：
@@ -915,49 +898,94 @@ Stack S:    [LIR, LIR, LIR, HIR, LIR, LIR, HIR, ...]
 Queue Q:    [HIR, HIR, HIR, HIR(Non-Resident), HIR(Non-Resident)]
               ↑                                       ↑
             队首 (最早, 即将驱逐)                 队尾 (最新)
-```text
 
-**算法流程：**
+**算法流程——未命中路径（`CacheLongKeyLIRS.java:891-915`）：**
 
-```
 ```java
-LIRS 缓存操作算法:
+// CacheLongKeyLIRS.java:891-915
+        private void evict() {
+            do {
+                evictBlock();
+            } while (usedMemory > maxMemory);
+        }
 
-cacheMiss(key):
-    if cache is full:
-        // 从栈底驱逐非 LIR 条目
-        while stackBottom is LIR:
-            remove non-resident HIR from stack bottom
-        evict = stackBottom  // 必定是 Resident HIR
-        evict from cache
-        move evict to Queue as Non-Resident HIR
-    load new entry
-    add to Stack top as HIR
-    // 如果 Stack 中 LIR 过多，调整
-    adjustStack()
-
-cacheHit(key, entry):
-    if entry is in Stack (LIR or recently accessed HIR):
-        move to Stack top
-        if entry was HIR:
-            promote to LIR  // HIR → LIR 晋升
-            demote stack-bottom LIR to HIR
-            // 将降级的 LIR 移至 Queue 队尾
-    if entry is in Queue (Resident HIR):
-        // 非栈中 Resident HIR
-        if entry in Stack:  // 已在栈中
-            move to Stack top
-        else:
-            // CacheLongKeyLIRS 的实现简化：
-            // 如果命中 Queue 中的条目，提高其优先级
-            promoteToLir(entry)
-
-如图 6-30 所示，cacheHitNonResident(key):
-    // 非驻留 HIR 被命中 → 说明它其实很热
-    load from disk as LIR
-    demote stack-bottom LIR to HIR
-    // 更新 Queue
+        private void evictBlock() {
+            // ensure there are not too many hot entries: right shift of 5 is
+            // division by 32, that means if there are only 1/32 (3.125%) or
+            // less cold entries, a hot entry needs to become cold
+            while (queueSize <= ((mapSize - queue2Size) >>> 5) && stackSize > 0) {
+                convertOldestHotToCold();
+            }
+            // the oldest resident cold entries become non-resident
+            while (usedMemory > maxMemory && queueSize > 0) {
+                Entry<V> e = queue.queuePrev;
+                usedMemory -= e.memory;
+                removeFromQueue(e);
+                e.reference = new WeakReference<>(e.value);
+                e.value = null;
+                addToQueue(queue2, e);
+                // the size of the non-resident-cold entries needs to be limited
+                trimNonResidentQueue();
+            }
+        }
 ```
+
+未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留，只留一个弱引用，并用 `trimNonResidentQueue()` 限制非驻留队列长度。
+
+**算法流程——命中路径（`CacheLongKeyLIRS.java:741-786`）：**
+
+```java
+// CacheLongKeyLIRS.java:741-786
+        private void access(Entry<V> e) {
+            if (e.isHot()) {
+                if (e != stack.stackNext && e.stackNext != null) {
+                    if (stackMoveCounter - e.topMove > stackMoveDistance) {
+                        // move a hot entry to the top of the stack
+                        // unless it is already there
+                        boolean wasEnd = e == stack.stackPrev;
+                        removeFromStack(e);
+                        if (wasEnd) {
+                            // if moving the last entry, the last entry
+                            // could now be cold, which is not allowed
+                            pruneStack();
+                        }
+                        addToStack(e);
+                    }
+                }
+            } else {
+                V v = e.getValue();
+                if (v != null) {
+                    removeFromQueue(e);
+                    if (e.reference != null) {
+                        e.value = v;
+                        e.reference = null;
+                        usedMemory += e.memory;
+                    }
+                    if (e.stackNext != null) {
+                        // resident, or even non-resident (weak value reference),
+                        // cold entries become hot if they are on the stack
+                        removeFromStack(e);
+                        // which means a hot entry needs to become cold
+                        // (this entry is cold, that means there is at least one
+                        // more entry in the stack, which must be hot)
+                        convertOldestHotToCold();
+                    } else {
+                        // cold entries that are not on the stack
+                        // move to the front of the queue
+                        addToQueue(queue, e);
+                    }
+                    // in any case, the cold entry is moved to the top of the stack
+                    addToStack(e);
+                    // but if newly promoted cold/non-resident is the only entry on a stack now
+                    // that means last one is cold, need to prune
+                    pruneStack();
+                }
+            }
+        }
+```
+
+命中分两支走。热条目（`e.isHot()`）不每次都移动，只有距上次上移已经隔了 `stackMoveDistance` 次其他条目的移动时才移回栈顶；移走的是栈底条目时还要 `pruneStack()` 保证栈底不是热条目。冷条目先出队：若身上还挂着弱引用（非驻留），取出值并计入已用内存；若它还在栈上（驻留或非驻留的冷条目），就借 `convertOldestHotToCold()` 把栈底最老的热条目降为冷，维持热冷比例；不在栈上的冷条目则挪到队首。最后把该条目压到栈顶并再 `pruneStack()`——如图 6-30 所示，一次命中最多引起栈与队列上的四处改动。
+
 **图 6-30: LIRS 数据结构与状态流转**
 LIRS 两种数据结构 (Stack S + Queue Q) 的协同工作:
 
@@ -1699,58 +1727,56 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
     每个 long = 64 bits
     BitSet.nextClearBit(i) 和 nextSetBit(i) 由 JVM 内部优化
     使用 CPU 的位扫描指令（BSF/BSR/LZCNT）实现 O(1) 查找
-```text
 
-**allocate 算法（first-fit）：**
+**`FreeSpaceBitSet.allocate()`（first-fit，`FreeSpaceBitSet.java:140-169`）：**
 
-```
 ```java
-allocate(blocks):
-    // FreeSpaceBitSet.java:140-169 — first-fit 分配
-    int i = start;
-    while (true) {
-        int startBit = set.nextClearBit(i);       // 找首个空闲 bit
-        if (startBit < 0) { set.set(startBit, startBit + blocks); return startBit; }
-        int endBit = set.nextSetBit(startBit + 1); // 找之后的占用 bit
-        if (endBit < 0) { set.set(startBit, startBit + blocks); return startBit; }
-        int free = endBit - startBit;
-        if (free >= blocks) { set.set(startBit, startBit + blocks); return startBit; }
-        i = endBit;                                // 不够大，继续搜索
-        if (i >= fileLength) { set.set(startBit, startBit + blocks); return startBit; }
+// FreeSpaceBitSet.java:140-169
+    private int allocate(int blocks, int reservedLow, int reservedHigh, boolean allocate) {
+        int freeBlocksTotal = 0;
+        for (int i = 0;;) {
+            int start = set.nextClearBit(i);
+            int end = set.nextSetBit(start + 1);
+            int freeBlocks = end - start;
+            if (end < 0 || freeBlocks >= blocks) {
+                if ((reservedHigh < 0 || start < reservedHigh) && start + blocks > reservedLow) { // overlap detected
+                    if (reservedHigh >= 0) {
+                        freeBlocksTotal += freeBlocks;
+                        i = reservedHigh;
+                        continue;
+                    }
+                }
+                assert set.nextSetBit(start) == -1 || set.nextSetBit(start) >= start + blocks :
+                        "Double alloc: " + Integer.toHexString(start) + "/" + Integer.toHexString(blocks) + " " + this;
+                if (allocate) {
+                    set.set(start, start + blocks);
+                } else {
+                    failureFlags <<= 1;
+                    if (end < 0 && freeBlocksTotal > 4 * blocks) {
+                        failureFlags |= 1;
+                    }
+                }
+                return start;
+            }
+            freeBlocksTotal += freeBlocks;
+            i = end;
+        }
     }
 ```
-```text
 
-**碎片检测（isFragmented）：**
+扫描用 `BitSet.nextClearBit()` 找下一段空闲的起点、`nextSetBit()` 找它之后第一个占用位，两者之差就是这段的块数：够 `blocks` 就一直置位到 `start + blocks` 并返回起点，不够就跳到这个占用位继续找。`end < 0` 表示这一段之后已无占用位，它一直延续到文件末尾，可以就地分配、由调用方扩文件。`predictAllocation()`（`FreeSpaceBitSet.java:132`）用同样的扫描但传 `allocate=false`，只预测落点、不置位，`RandomAccessStore` 用它算下一个 Chunk 应该落在哪里（`RandomAccessStore.java:396`）。
 
-```
+**碎片检测（`FreeSpaceBitSet.isFragmented()`，`FreeSpaceBitSet.java:136-138`）：**
+
 ```java
-failureFlags: 4 位左移位寄存器
-
-每次 allocate 失败（找不到足够大的连续空闲区域）:
-  failureFlags = (failureFlags << 1) | 1
-
-每次 allocate 成功:
-  failureFlags <<= 1
-
-isFragmented = Integer.bitCount(failureFlags & 0x0F) > 1
-  // 最近 4 次 allocate 中有至少 2 次失败 → 碎片严重
-
-  示例:
-    操作           failureFlags    说明
-    初始            0000
-    成功分配         0000          左移, 末位=0
-    失败分配         0001          左移, 末位=1
-    失败分配         0011
-    成功分配         0110
-    失败分配         1101
-    失败分配         1011
-    检查: bitCount(1011 & 1111) = 3 > 1 → 碎片严重 ✓
-
-  如图 6-38 所示，碎片处理的流程:
-    isFragmented == true → 触发 Phase 2 压缩
-    压缩完成后重置 failureFlags = 0
+// FreeSpaceBitSet.java:136-138
+    boolean isFragmented() {
+        return Integer.bitCount(failureFlags & 0x0F) > 1;
+    }
 ```
+
+`failureFlags` 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数，超过 1 就判碎片严重，`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
+
 **图 6-38: BitSet 空间管理的层次结构**
 ```text
 FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
@@ -3630,15 +3656,17 @@ totalCount == 1 触发条件在不同数据量下的触发概率:
   └────────────┴────────────┴───────────────────┴─────────────────┘
 ```
 
-  100 万条记录的实际场景:
+100 万条记录的删除场景可以按删除比例读成一张表：
 
-```text
-    删除 50 万条 -> 剩余 50 万条 -> 永不触发合并
-    删除 90 万条 -> 剩余 10 万条 -> 永不触发合并
-    删除 99 万条 -> 剩余 1 万条 -> 几乎为 0 概率
-    删除 99.9 万条 -> 剩余 1000 条 -> 0.1% 概率
-    删除 99.99 万条 -> 剩余 100 条 -> 1% 概率
-```
+| 删除量 | 剩余 | 触发合并的概率 |
+| --- | --- | --- |
+| 50 万 | 50 万 | 不触发 |
+| 90 万 | 10 万 | 不触发 |
+| 99 万 | 1 万 | 几乎为 0 |
+| 99.9 万 | 1000 | 0.1% |
+| 99.99 万 | 100 | 1% |
+
+阈值来自上表最后一行：填充率降到 1/1000 以下才谈得上触发，所以删除一半记录不会引起任何合并动作。
 
   合并策略对比总结:
 
@@ -4534,41 +4562,16 @@ H2 使用 `keyCount >> 1`（中位数）分裂。这是最简单且最有效的�
   性质 3: 计算只需 1 个移位操作 → 极快
   性质 4: 与键内容无关 → 任何键类型都适用
 ```
-```text
 
-**为什么分裂传播向上而不是递归：**
+`MVMap` 的插入不递归。`while` 循环检查当前页是否太满，太满就分裂并把游标挪到父节点继续检查，直到根节点——分裂沿路径向上传播，而不是靠函数返回值把分裂结果一层层交回去。这样做有两个后果，都能从上面的摘录读出来：循环里没有栈帧，分裂次数只受树高限制而不受调用栈深度限制；父节点早已是 COW 副本（`p = p.copy()`），把分裂出的 `split` 挂回去就是就地写，不需要返回值传递。
 
-`while` 循环检查当前页是否太满，太满则分裂并继续向上检查父节点。这是迭代方式而非递归，避免了递归深度受限于树高度可能导致的栈溢出，同时 COW 路径复制自然完成了"向上传播"的工作。
+与传统 B-Tree 的写法对比，差别只在"谁来处理分裂结果"：
 
-```
-```java
-递归 vs 迭代分裂传播:
-
-  递归方式 (如传统 B-Tree):
-    insert(Node, key, value):
-        if Node.isFull():
-            left, splitKey, right = split(Node)
-            return (left, splitKey, right)  ← 返回给上一层
-        # 需要父节点处理返回的分裂结果
-        # 递归深度 = 树高度
-
-  迭代方式 (H2 的 MVStore):
-    while(page is full):  ← 迭代, 非递归
-        split = page.split(at)
-        if parent == null:
-            create new root   ← 树高度增加
-            break
-        else:
-            parent.insertNode(...)
-            page = parent     ← 向上移动
-    # 循环深度 = 直到根节点
-    # 不需要栈帧, 只需要 page 变量的引用
-
-  差异总结:
-    递归: 需要在返回时处理结果, 栈深度 = 树高度
-    迭代: 在当前帧中持续处理, 只用一个 page 变量向上遍历
-    H2 选择迭代因为: (1)避免栈溢出 (2)COW 路径复制已处理了父节点引用
-```
+| 维度 | 递归写法（传统 B-Tree） | 迭代写法（`MVMap`） |
+| --- | --- | --- |
+| 分裂结果的传递 | 返回值交回上一层 | 就地写入已复制的父节点 |
+| 栈深度 | 等于树高 | 不用栈帧，只用一个游标 |
+| 树高增长 | 由返回值一路带上去 | `pos == null` 时当场建新根 |
 
 **合并策略的保守性：**
 

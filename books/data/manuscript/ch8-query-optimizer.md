@@ -3047,7 +3047,7 @@ TableFilter.next() 完整执行流程
 
 ### 8.5.2 JOIN 处理
 
-如图 8-56 所示，`TableFilter` 通过 `join` 字段形成链表结构：
+如图 8-56 所示，`TableFilter` 用 `join` 字段串成链表，外层驱动内层。内表扫完时外连接补一行 NULL，不外连接就结束这一层。
 
 ```text
 TableFilter 链:
@@ -3060,17 +3060,22 @@ TableFilter 链:
      │
      └── 嵌套循环连接 (Nested Loop Join)
 ```
-```text
 
-**外连接处理**：
-```
+**外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
+
 ```java
-if (joinOuter && !foundOne) {
-    setNullRow();  // 返回 NULL 扩展行
-}
+// TableFilter.java:492-499
+            // if no more rows found, try the null row (for outer joins only)
+            if (state == AFTER_LAST) {
+                if (joinOuter && !foundOne) {
+                    setNullRow();
+                } else {
+                    break;
+                }
+            }
 ```
 
-当内表无匹配行时，填充 NULL 值并返回一行。
+内表扫到末尾（`state == AFTER_LAST`）时，外连接不结束，而是先补一行全空值的扩展行——`setNullRow()` 把各列置空，让上层照常读行；只有已经补过（`foundOne` 为真）或本来就不是外连接时才 `break` 结束这一层。`joinOuter` 由 `addJoin()` 在构造 JOIN 链时置位，所以 LEFT/RIGHT OUTER JOIN 的补空值动作全部落在执行器的这一处判断上，执行计划里不需要额外算子。
 
 ```text
 TableFilter JOIN 链表结构与执行模型

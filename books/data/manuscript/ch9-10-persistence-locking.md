@@ -2922,11 +2922,9 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 加密模式:     XTS (基于 AES)
 加密粒度:     页面级
 密钥来源:     char[] encryptionKey (使用后立即清除: Arrays.fill(encryptionKey, (char) 0))
-```text
 
 XTS 模式是存储加密的标准模式（IEEE 1619），它将数据划分为固定大小的块，每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
-```
 ```java
 // MVStore.java:288-303
 char[] encryptionKey = (char[]) config.remove("encryptionKey");

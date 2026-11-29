@@ -19,88 +19,82 @@
 
 给定 N 张表的 JOIN，需要找到最优的访问顺序（排列）。全枚举的复杂度是 N!——N=10 时已是 3,628,800 个计划，N=12 时接近 5 亿。显然，对于超过 7 张表的查询，暴力枚举不可行。
 
-**三层优化策略：**
+**三层优化策略（`Optimizer.calculateBestPlan()`，`Optimizer.java:78-92`）：**
 
-```text
-策略选择逻辑（Optimizer.calculateBestPlan()）:
-
-  输入: filters[] (TableFilter 数组，长度 = N)
-
-  1. 如果 N == 1:
-     直接计算 plan cost，返回
-
-  2. 如果 N <= MAX_BRUTE_FORCE_FILTERS (7):
-     使用暴力枚举 (Brute Force All)
-     - 生成 filters 的所有排列 (N! 个)
-     - 对每个排列计算 cost
-     - 选择 cost 最小的
-
-  3. 如果 N > 7:
-     使用混合策略 (Hybrid):
-       m = getMaxBruteForceFilters(N)  // 暴力枚举前 m 个表
-                                        // 约束: P(N,m) * C(N-m,2) < 2000
-       // 前 m 个位置用暴力枚举
-       // 剩余 N-m 个位置用贪心算法填充
-
-  4. 与遗传算法并行:
-     在 1-3 的同时运行遗传算法 (最多 500 代)
-     选择两个结果中 cost 较小的
-
-MAX_BRUTE_FORCE = 2000 // 保证优化时间可控
-```
-```text
-
-**getMaxBruteForceFilters 计算：**
-
-```
 ```java
-function getMaxBruteForceFilters(N):
-    m = 0
-    total = N
-    j = N
-    while true:
-        // P(N, m+1) * C(N-(m+1), 2) < MAX_BRUTE_FORCE ?
-        nextTotal = total * j
-        j--
-        if nextTotal * j * (j-1) / 2 < 2000:
-            total = nextTotal
-            m++
-        else:
-            break
-    return m
-
-  示例计算:
-    N=10:
-      m=0: total=10, j=9,  10*9*8/2=360 < 2000 → m=1
-      m=1: total=90, j=8,  90*8*7/2=2520 > 2000 → 停止
-      结果: m=1 (只暴力枚举第一个位置)
-
-    N=8:
-      m=0: total=8, j=7,  8*7*6/2=168 < 2000 → m=1
-      m=1: total=56, j=6,  56*6*5/2=840 < 2000 → m=2
-      m=2: total=336, j=5, 336*5*4/2=3360 > 2000 → 停止
-      结果: m=2 (暴力枚举前两个位置)
+// Optimizer.java:78-92
+    private void calculateBestPlan(boolean isSelectCommand) {
+        cost = -1;
+        if (filters.length == 1) {
+            testPlan(filters, isSelectCommand);
+        } else {
+            startNs = System.nanoTime();
+            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
+                calculateBruteForceAll(isSelectCommand);
+            } else {
+                calculateBruteForceSome(isSelectCommand);
+                random = new Random(0);
+                calculateGenetic(isSelectCommand);
+            }
+        }
+    }
 ```
 
-**成本计算（Plan.calculateCost）：**
+分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行，`random` 用固定种子 0，因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`，它限制的是循环次数的量级而不是表数。
 
-```text
-cost = 1
-for each filter in plan:
-    item = filter.getBestPlanItem(session, filters, filter)
-    cost += cost * item.cost   // 复合乘法累积
+**`getMaxBruteForceFilters()`（`Optimizer.java:68-75`）：**
 
-解释:
-  成本模型基于"行数估计"——每个 JOIN 步骤的输入行数乘以
-  当前已有行数，估算出中间结果的大小。
-
-  cost 初始为 1，每次迭代：
-    cost += cost * item.cost
-    → cost *= (1 + item.cost)
-
-  因此最终成本 ≈ ∏(1 + cost_i)，反映了多表 JOIN 的
-  复合增长效应
+```java
+// Optimizer.java:68-75
+    private static int getMaxBruteForceFilters(int filterCount) {
+        int i = 0, j = filterCount, total = filterCount;
+        while (j > 0 && total * (j * (j - 1) / 2) < MAX_BRUTE_FORCE) {
+            j--;
+            total *= j;
+            i++;
+        }
+        return i;
 ```
+
+循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`，乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数，只要它低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，再往下一步 90 × 8 × 7 / 2 = 2520 越界），N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
+
+**成本计算（`Plan.calculateCost()`，`Plan.java:103-141`）：**
+
+```java
+// Plan.java:103-141
+    public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSet, boolean isSelectCommand) {
+        Trace t = session.getTrace();
+    // ...
+        double cost = 1;
+        boolean invalidPlan = false;
+        for (int i = 0; i < allFilters.length; i++) {
+            TableFilter tableFilter = allFilters[i];
+    // ...
+            PlanItem item = tableFilter.getBestPlanItem(session, allFilters, i, allColumnsSet, isSelectCommand);
+            planItems.put(tableFilter, item);
+    // ...
+            cost += cost * item.cost;
+            setEvaluatable(tableFilter, true);
+            Expression on = tableFilter.getJoinCondition();
+            if (on != null) {
+                if (!on.isEverything(ExpressionVisitor.EVALUATABLE_VISITOR)) {
+                    invalidPlan = true;
+                    break;
+                }
+            }
+    // ...
+        }
+        if (t.isDebugEnabled()) {
+            session.getTrace().debug("Plan       : plan cost {0}", cost);
+        }
+        for (TableFilter f : allFilters) {
+            setEvaluatable(f, false);
+        }
+        return cost;
+    }
+```
+
+成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`，展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废，成本置为 `Double.POSITIVE_INFINITY`，优化器便会换下一个排列。
 
 **连接顺序优化的复杂度增长：**
 
@@ -673,37 +667,76 @@ Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
     理由：优化时间不应超过查询执行时间
 ```
 
-**遗传算法的突变探索效率分析：**
+**遗传算法的突变探索（`Optimizer.calculateGenetic()`，`Optimizer.java:153-178`）：**
 
-```text
-交换突变 (swapTwo) 的搜索空间覆盖:
-
-  对于一个 N=10 的排列:
-    总排列数: 10! = 3,628,800
-    遗传算法探索: 最多 500 代
-    覆盖比例: 500/3,628,800 = 0.014%
-
-  但随机搜索的效率远高于纯随机:
-    原因是利用了"相邻排列相似性":
-    一次交换突变产生的排列与父排列共享约 80% 的顺序
-    好的排列通过保留好顺序 + 微调逐步优化
-
-  完全重排 (shuffleAll) 的作用:
-    每 128 代触发一次
-    目的是跳出局部最优
-    新的随机起点可能位于更优的解空间区域
-
-  收敛速度分析:
-    初始: 贪心结果 (通常已在 top 20%)
-    前 50 代: 快速改进 (交换突变找到更好邻居)
-    50-200 代: 缓慢改进 (微调优化)
-    200-500 代: 基本收敛 (改进很小)
-
-  如图 6-74 所示，canStop() 提前终止:
-    如果优化时间已经超过 cost * 100μs
-    继续优化可能得不偿失
-    提前返回当前最优解
+```java
+// Optimizer.java:153-178
+    private void calculateGenetic(boolean isSelectCommand) {
+        TableFilter[] best = new TableFilter[filters.length];
+        TableFilter[] list = new TableFilter[filters.length];
+        for (int x = 0; x < MAX_GENETIC; x++) {
+            if (canStop(x)) {
+                break;
+            }
+            boolean generateRandom = (x & 127) == 0;
+            if (!generateRandom) {
+                System.arraycopy(best, 0, list, 0, filters.length);
+                if (!shuffleTwo(list)) {
+                    generateRandom = true;
+                }
+            }
+            if (generateRandom) {
+                switched = new BitSet();
+                System.arraycopy(filters, 0, best, 0, filters.length);
+                shuffleAll(best);
+                System.arraycopy(best, 0, list, 0, filters.length);
+            }
+            if (testPlan(list, isSelectCommand)) {
+                switched = new BitSet();
+                System.arraycopy(list, 0, best, 0, filters.length);
+            }
+        }
+    }
 ```
+
+每一代只做一件事：把当前最优排列复制成候选，用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、384 代各一次，其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`），加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
+
+**`shuffleTwo()` 的搜索空间（`Optimizer.java:202-229`）：**
+
+```java
+// Optimizer.java:202-229
+    private boolean shuffleTwo(TableFilter[] f) {
+        int a = 0, b = 0, i = 0;
+        for (; i < 20; i++) {
+            a = random.nextInt(f.length);
+            b = random.nextInt(f.length);
+            if (a == b) {
+                continue;
+            }
+            if (a < b) {
+                int temp = a;
+                a = b;
+                b = temp;
+            }
+            int s = a * f.length + b;
+            if (switched.get(s)) {
+                continue;
+            }
+            switched.set(s);
+            break;
+        }
+        if (i == 20) {
+            return false;
+        }
+        TableFilter temp = f[a];
+        f[a] = f[b];
+        f[b] = temp;
+        return true;
+    }
+```
+
+一次交换只动两个位置，其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承，搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，它在 20 次尝试内随机挑一对位置，用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-74 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
+
 **图 6-74: 遗传算法收敛过程**
 ```text
 遗传算法 500 代进化过程中成本变化的典型趋势：
@@ -1347,57 +1380,96 @@ Spatial (default: 2D rectangle)
   └────────┘ └────────┘
 ```
 
-**查找（findIntersectingKeys）：**
+**查找（`MVRTreeMap.findIntersectingKeys()`，`MVRTreeMap.java:57-59`）：**
 
-```text
-findIntersectingKeys(x):
-    // 深度优先遍历，带有 AABB 重叠测试
-    recurse(p, x):
-        for each key in p:
-            if overlap(p.key[i], x):   // AABB 重叠检测
-                if p.isLeaf():
-                    yield (key, value)
-                else:
-                    recurse(p.getChildPage(i), x)
-
-  剪枝效果:
-    如果根节点的 MBR 与查询区域不重叠，整棵树都不需要访问
-    如果某个内部节点的 MBR 不重叠，该子树完全跳过
-    平均每次查询只访问树中 20-40% 的节点
+```java
+// MVRTreeMap.java:57-59
+    public RTreeCursor<V> findIntersectingKeys(Spatial x) {
+        return new IntersectsRTreeCursor<>(getRootPage(), x, keyType);
+    }
 ```
 
-**插入（operate）：**
+入口只做一件事：把根页和查询矩形交给一个游标，遍历发生在游标的 `fetchNext()` 里。调用方拿到的不是结果列表，而是一个按需读取的迭代器——第一条命中就能返回，不必扫完整棵树。
 
-```text
-insert(key, value):
-    // 1. 从根开始，选择面积增量最小的子树
-    p = root.copy()          // COW 副本
-    while not p.isLeaf():
-        minIncrease = INF
-        bestChild = -1
-        for each child i:
-            increase = getAreaIncrease(p.key[i], key)
-            if increase < minIncrease:
-                minIncrease = increase
-                bestChild = i
-        p = p.getChildPage(bestChild)
-
-    // 2. 在叶子插入
-    p.insertLeaf(key, value)
-
-    // 3. 向上更新 MBR
-    while parent != null:
-        updateBounds(parent.key[index])
-
-    // 4. 如果节点太满 → 分裂
-    if p too large:
-        split(p)
-
-  如图 6-82 所示，最小面积增量选择:
-    直觉：选择面积增加最少的子树，使 MBR 增长最小
-    保持 MBR 紧凑 → 减少重叠 → 提高查询效率
-    如果有多个子节点面积增量相同，选择总面积更小的
+```java
+// MVRTreeMap.java:501-532
+        void fetchNext() {
+            while (pos != null) {
+                Page<Spatial,V> p = pos.page;
+                if (p.isLeaf()) {
+                    while (pos.index < p.getKeyCount()) {
+                        Spatial c = p.getKey(pos.index++);
+                        if (filter == null || check(true, c, filter)) {
+                            current = c;
+                            return;
+                        }
+                    }
+                } else {
+                    boolean found = false;
+                    while (pos.index < p.getKeyCount()) {
+                        int index = pos.index++;
+                        Spatial c = p.getKey(index);
+                        if (filter == null || check(false, c, filter)) {
+                            Page<Spatial,V> child = pos.page.getChildPage(index);
+                            pos = new CursorPos<>(child, 0, pos);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (found) {
+                        continue;
+                    }
+                }
+                // parent
+                pos = pos.parent;
+            }
+            current = null;
+        }
 ```
+
+`fetchNext()` 就是带剪枝的深度优先遍历：在叶子页里逐条比对，`check()` 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（`pos = new CursorPos<>(child, 0, pos)`），不重叠的子树直接跳过。矩形判定落在 `IntersectsRTreeCursor.check()`（`MVRTreeMap.java:553-556`），它调 `SpatialDataType.isOverlap()`。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问，某个内部节点的 MBR 不重叠时该子树完全跳过。
+
+**插入（`MVRTreeMap.operate()`，`MVRTreeMap.java:231-264`）：**
+
+```java
+// MVRTreeMap.java:231-264
+        if (index < 0) {
+            // a new entry, we don't know where to add yet
+            float min = Float.MAX_VALUE;
+            for (int i = 0; i < p.getKeyCount(); i++) {
+                Spatial k = p.getKey(i);
+                float areaIncrease = keyType.getAreaIncrease(k, key);
+                if (areaIncrease < min) {
+                    index = i;
+                    min = areaIncrease;
+                }
+            }
+        }
+        Page<Spatial,V> c = p.getChildPage(index);
+        if (removedPages != null) {
+            removedPages.add(c);
+        }
+        c = c.copy();
+        if (c.getKeyCount() > store.getKeysPerPage() || c.getMemory() > store.getMaxPageSize()
+                && c.getKeyCount() > 4) {
+            // split on the way down
+            Page<Spatial,V> split = split(c);
+            p.setKey(index, getBounds(c));
+            p.setChild(index, c);
+            p.insertNode(index, getBounds(split), split);
+            // now we are not sure where to add
+            result = operate(p, key, value, decisionMaker, removedPages);
+        } else {
+            result = operate(c, key, value, decisionMaker, removedPages);
+            Spatial bounds = p.getKey(index);
+            if (!keyType.contains(bounds, key)) {
+                bounds = keyType.createBoundingBox(bounds);
+                keyType.increaseBounds(bounds, key);
+                p.setKey(index, bounds);
+            }
+```
+
+插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`），这样 MBR 长得最慢、重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点，回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-82 所示，最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
 
 ### 6.9.2 2D R-Tree 空间结构
 
@@ -2293,104 +2365,70 @@ SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
       ├── FromClause: Table(users)
       └── WhereClause: Compare(=, Column(a.name), String(Alice))
 ```
-```text
 
-**Tokenizer 设计：**
+**Tokenizer 是字符级状态机（`Tokenizer.tokenize()`，`Tokenizer.java:162`）：**
 
-Tokenizer 是一个字符级的状态机，读取 SQL 字符串中的下一个 Token。
+它不提供"取下一个 Token"，而是一次把整条 SQL 切成 Token 列表：`loop: for (int i = 0; i <= end;)` 逐个字符 `switch`，每种字符有自己的读法，读完把下标推到下一个未处理字符。
 
-```
+| 首字符 | 处理方式 | 代码位置 |
+| --- | --- | --- |
+| `'` | `readCharacterString()` 读字符串字面量，支持 `U&`、`X`、`B` 前缀 | `Tokenizer.java:1093` |
+| `"` 与反引号 | `readQuotedIdentifier()` 读带引号的标识符 | `Tokenizer.java:1042` |
+| `$` | `$$` 包裹的字符串，或 `$n` 形式的参数下标（`parseParameterIndex()`） | `Tokenizer.java:1449` |
+| 字母、`_`、`#` | `readIdentifier()` 读整个词，再交 `readA()`…`readZ()` 按首字母判关键字 | `Tokenizer.java:554` |
+| `!` `&` 等双字符运算符 | 当场看下一个字符决定是 `!=`、`&` 还是语法错 | `Tokenizer.java:169` |
+
+Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起，后继常量逐一 `+1`，关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
+
 ```java
-Tokenizer.next():
-    skipWhitespace()
-    if endOfInput: return null
-    
-    c = currentChar()
-    
-    switch true:
-        case isIdentifierStart(c):
-            return scanIdentifierOrKeyword()
-        case isDigit(c):
-            return scanNumber()
-        case c == '\'':
-            return scanString()
-        case c == '"':
-            return scanQuotedIdentifier()
-        case c == '=':
-            return EQUAL (0x3C0)
-        case c == '<':
-            return LESS 或 BIGGER_EQUAL 或 NOT_EQUAL
-        case c == '>':
-            return BIGGER 或 BIGGER_EQUAL
-        case c == '(':
-            return OPEN_PAREN
-        case c == ')':
-            return CLOSE_PAREN
-        case c == ',':
-            return COMMA
-        case c == ';':
-            return SEMICOLON
-        // ... 约 30 个字符/运算符的分派
-
-  Token 编码:
-    Token.java 使用位掩码编码：
-      EQUAL       = 0x3C0
-      BIGGER      = 0x3E0
-      BIGGER_EQUAL = 0x3E1
-      LESS        = 0x360
-      LESS_EQUAL  = 0x361
-      NOT_EQUAL   = 0x362
-    这种编码允许使用位运算快速判断 Token 类别
+// ParserBase.java:109-111
+    static boolean isKeyword(int tokenType) {
+        return tokenType >= FIRST_KEYWORD && tokenType <= LAST_KEYWORD;
+    }
 ```
-```text
 
-**Parser 设计（Recursive Descent）：**
+关键字、标识符与字面量于是各有各的区间，`Parser` 里的分派可以只比一次大小就分流，不必逐串比对。
 
-Parser 是一个递归下降解析器，每个语法规则对应一个方法。
+**Parser 是递归下降解析器（`Parser.parsePrepared()`，`Parser.java:591`）：**
 
-```
+每个语法规则对应一个方法，方法之间靠"读掉当前 Token、再递归读子规则"推进。`parsePrepared()` 只看当前 Token 类型：`SELECT`、`VALUES`、`WITH` 和左括号交给 `parseQuery()`（`Parser.java:2580`），`INSERT`、`UPDATE`、`DELETE` 各交给自己的 `parseXxx()`；不带引号的标识符再按首字母分派（`readIf("ALTER")`、`readIf("ANALYZE")`——两级 `switch` 合起来覆盖上百条语句）。消费 Token 的两个原语在 `ParserBase`：
+
 ```java
-parsePrepared():                    // 顶级方法：根据 Token 类型分发
-    switch (currentTokenType):
-        SELECT|VALUES|WITH → parseQuery()
-        INSERT → parseInsert() | UPDATE → parseUpdate()
-        DELETE → parseDelete() | CREATE → parseCreate()
-        ALTER → parseAlter()   | DROP → parseDrop()
-        TRUNCATE → parseTruncate() | MERGE → parseMerge()
-        CALL → parseCall()     | EXPLAIN → parseExplain()
-        // ... 50+ 种语句
+// ParserBase.java:358-388
+    final void read(String expected) {
+        if (!testToken(expected, token)) {
+            addExpected(expected);
+            throw getSyntaxError();
+        }
+        read();
+    }
 
-parseQuery():                       // SELECT 查询
-    read("SELECT"); parseSelectExpressions(); read("FROM")
-    parseTableReference()
-    if readIf("WHERE"):  parseExpression()
-    if readIf("GROUP"):  read("BY"); parseExpressionList()
-    if readIf("HAVING"): parseExpression()
-    if readIf("ORDER"):  read("BY"); parseOrderList()
-    if readIf("LIMIT"):  parseLimit()
-    if readIf("OFFSET"): parseOffset()
-    return query
+    final void read(int tokenType) {
+        if (tokenType != currentTokenType) {
+            addExpected(tokenType);
+            throw getSyntaxError();
+        }
+        read();
+    }
 
-// 递归下降表达式解析（每层对应一个优先级）
-parseExpression(): parseAnd()                     // OR (最低优先级)
-    while readIf("OR"): ...
-parseAnd():      parseCondition()                 // AND
-    while readIf("AND"): ...
-parseCondition(): parseConcat()                   // 比较
-    if compareOperator(): return Compare(op, ...)
-parseConcat():  parseSum()                        // 连接 ||
-    while readIf("||"): ...
-parseSum():     parseTerm()                       // + - (左递归→循环)
-    while readIf("+"|"-"): ...
-parseTerm():    parseFactor()                     // * /
-    while readIf("*"|"/"): ...
-parseFactor():                                    // 原子表达式（最高优先级）
-    if "(":  expr = parseExpression(); read(")")
-    if NUMBER|STRING: return ValueExpression.get()
-        if token is IDENTIFIER:
-            return parseColumnOrFunction()
-        ...
+    final void readCompat(int tokenType) {
+        if (tokenType != currentTokenType) {
+            throw getSyntaxError();
+        }
+        read();
+    }
+
+    final boolean readIf(String tokenName) {
+        if (testToken(tokenName, token)) {
+            read();
+            return true;
+        }
+        addExpected(tokenName);
+        return false;
+    }
 ```
+
+`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"，条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，每层只做"循环吃掉同级运算符"这一件事，左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关，不跟运算符个数有关。
 
 **词法分析与语法分析的职责分工：**
 
