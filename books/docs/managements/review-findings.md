@@ -1,7 +1,7 @@
 # 自我审查问题记录
 
 > 软件：bookwright — 源码分析成书工具 v0.2
-> 版本：v0.2
+> 版本：v0.3
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
 > **编号源**：`rf-next = 103`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-102，
@@ -67,7 +67,6 @@
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
 
-
 ### H3 — 持续监控：兼容残留
 
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
@@ -100,5 +99,7 @@
 | `src/python/lib/_config.py` 869 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
 ## 归档
+
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1（2026-11-26 发布）
 - [`archived_review-findings.0.2.md`](../archive/v0.2/archived_review-findings.0.2.md) — v0.2（2026-11-27 发布）
+- [`archived_review-findings.0.3.md`](../archive/v0.3/archived_review-findings.0.3.md) — v0.3（2026-11-30 发布）

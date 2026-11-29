@@ -4,7 +4,7 @@
 > `learning_goals ≥ 3`、`code_listings ≥ 1`、`term_pairs ≥ 1`。
 >
 > 软件：bookwright — 源码分析成书工具 v0.2
-> 版本：v0.2
+> 版本：v0.3
 > 定位：**动作与验收**——先把形态写进骨架，再把同一套形态写进起草契约。设计看同目录 `design.md`。
 
 ---

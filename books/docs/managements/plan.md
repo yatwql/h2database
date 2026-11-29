@@ -1,7 +1,7 @@
 # 实施与维护计划
 
 > 软件：bookwright — 源码分析成书工具 v0.2
-> 版本：v0.2
+> 版本：v0.3
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
 > **编号源**：`plan-next = 32`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-26，
@@ -104,5 +104,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 其余已完成的迭代已随 `docs/archive/v0.1/` 归档。
 
 ## 归档
+
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1（2026-11-26 发布）
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — v0.2（2026-11-27 发布）
+- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — v0.3（2026-11-30 发布）
