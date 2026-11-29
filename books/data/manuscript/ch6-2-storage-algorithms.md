@@ -2795,42 +2795,44 @@ splitCondition = keyCount > store.getKeysPerPage()
     getMemory() 超过 maxPageSize，此时不需要分裂。
     只有键数量足够多时分裂才有意义。
     叶子节点需要 keyCount > 1，内部节点需要 keyCount > 2。
-```text
+**分裂算法（`MVMap.java:1783-1811`）：**
 
-**分裂算法（MVMap.java:1776-1801）：**
-
-```
 ```java
-// 在 DecisionMaker.decide() 的 PUT 分支中触发
-
-// 对当前路径上的每个页面检查是否太满
-while (page is full):        // 循环向上传播
-    at = keyCount >> 1       // 中位数分裂点（整数除法）
-    k = page.getKey(at)      // 中位键（将提升到父节点）
-    split = page.split(at)   // 创建右兄弟页面
-    
-    if parent == null:
-        // 根节点分裂 → 提升树高度
-        // 创建新的根节点，包含一个键和两个子节点
-        keys[0] = k           // 中位键成为新根的唯一键
-        children[0] = page    // 左子节点 = 原页面(左半部分)
-        children[1] = split   // 右子节点 = 新页面(右半部分)
-        root = new NonLeaf(keys, children, totalCount, ...)
-        return                // 结束，这是树高度增加的唯一时机
-    else:
-        // 非根节点：将分裂结果插入父节点
-        // 用 split 替换父节点中原来的子引用
-        parent.setChild(index, split)
-        // 在 index 位置插入中位键和原页面引用
-        parent.insertNode(index, k, page)
-        page = parent         // 继续检查父节点是否也满了
-        // (循环继续)
+// MVMap.java:1783-1811
+                        p.insertLeaf(-index - 1, key, value);
+                        int keyCount;
+                        MVStore store = map.store;
+                        while ((keyCount = p.getKeyCount()) > store.getKeysPerPage()
+                                || p.getMemory() > store.getMaxPageSize()
+                                && keyCount > (p.isLeaf() ? 1 : 2)) {
+                            long totalCount = p.getTotalCount();
+                            int at = keyCount >> 1;
+                            K k = p.getKey(at);
+                            Page<K,V> split = p.split(at);
+                            unsavedMemory += p.getMemory() + split.getMemory();
+                            // if root was split, create a new root with two children (increase tree height)
+                            if (pos == null) {
+                                K[] keys = p.createKeyStorage(1);
+                                keys[0] = k;
+                                Page.PageReference<K,V>[] children = Page.createRefStorage(2);
+                                children[0] = new Page.PageReference<>(p);
+                                children[1] = new Page.PageReference<>(split);
+                                p = Page.createNode(map, keys, children, totalCount, 0);
+                                return new CursorPos<>(p, unsavedMemory, pos);
+                            }
+                            Page<K,V> c = p;
+                            p = pos.page;
+                            index = pos.index;
+                            pos = pos.parent;
+                            p = p.copy();
+                            p.setChild(index, split);
+                            p.insertNode(index, k, c);
+                        }
 ```
-```text
+
 
 **合并（树深度折叠）：**
 
-```
 ```java
 // DecisionMaker.decide() 的 REMOVE 分支
 
