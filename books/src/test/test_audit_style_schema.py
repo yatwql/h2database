@@ -249,5 +249,18 @@ class StyleSchemaTemplateAndLimitTest(unittest.TestCase):
         )
 
 
+class ExerciseFloorCase(unittest.TestCase):
+    """The skeleton may not promise fewer exercises than the gates judge."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'style_schema')
+
+    def test_generation_below_the_exercise_floor_is_reported(self):
+        style = {'generation': {'exercises_per_chapter': 2},
+                 'thresholds': {'exercises_min_per_chapter': 4}}
+        problems = self.mod._check_quality(style)
+        self.assertTrue(any('exercises_per_chapter' in problem for problem in problems), problems)
+
+
 if __name__ == "__main__":
     unittest.main()

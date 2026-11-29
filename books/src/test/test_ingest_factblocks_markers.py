@@ -331,6 +331,20 @@ class MarkerModeTest(unittest.TestCase):
         self.assertNotIn("markers inserted", out)
         self.assertEqual(open(self.path, encoding="utf-8").read(), once)
 
+class EmptyBlockTest(unittest.TestCase):
+    """A block that renders to nothing does not touch the chapter."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.blocks = _fixture.load_module(_fixture.build_book(self.tmp.name), "factblocks")
+
+    def test_an_empty_block_leaves_the_text_alone(self):
+        with mock.patch.object(self.blocks, "mark_block", return_value=[]):
+            updated = self.blocks.insert_block(PROSE, 7, "packages", [])
+        self.assertNotIn("generated:", updated)
+        self.assertIn("手写的正文，一个字都不该被改动。", updated)
+
 
 if __name__ == "__main__":
     unittest.main()

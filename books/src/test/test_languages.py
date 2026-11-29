@@ -553,6 +553,67 @@ class CallPathTest(unittest.TestCase):
         self.assertEqual(rows[0]["broken_at"], "Elsewhere.go")
         self.assertEqual(rows[0]["hops"], 0)
 
+    def test_a_walk_of_zero_hops_reports_no_chain(self):
+        self.write("a/A.java", "package a;\npublic class A {\n"
+                               "    public void run() {\n        B.step();\n    }\n}\n")
+        module = languages.get("java").parse(os.path.join(self.root, "a", "A.java"))
+        base = importlib.import_module("ingest.languages._base")
+        self.assertEqual(base.resolve_paths({"a": module}, "a", hops=0), [])
+
+
+class JavaScannerEdgeTest(unittest.TestCase):
+    """The small scanners behind the assert and Javadoc cells: their stopping points."""
+
+    def setUp(self):
+        self.java = importlib.import_module("ingest.languages.java")
+
+    def test_a_backslash_escapes_the_quote_it_precedes(self):
+        self.assertEqual(self.java._skip_quoted('"a\\"b" x', 0), 6)
+
+    def test_a_literal_ends_at_the_line_break(self):
+        self.assertEqual(self.java._skip_quoted("'a\nb'", 0), 3)
+
+    def test_an_unterminated_literal_ends_at_the_end_of_the_text(self):
+        self.assertEqual(self.java._skip_quoted('"abc', 0), 4)
+
+    def test_a_method_declaration_without_a_body_is_not_a_body(self):
+        self.assertEqual(self.java._bodies("public void f()"), [])
+
+    def test_a_nested_body_ends_at_its_own_closing_brace(self):
+        bodies = self.java._bodies("public void f() {\n    if (a) { g(); }\n}\n")
+        self.assertEqual(len(bodies), 1)
+
+    def test_an_unclosed_body_runs_to_the_end(self):
+        bodies = self.java._bodies("public void f() {\n    g();\n")
+        self.assertEqual(len(bodies), 1)
+
+    def test_a_statement_still_open_at_the_end_is_reported(self):
+        self.assertEqual(self.java._logical_lines("f(\n  a"), [(1, "f( a")])
+
+    def test_a_comment_after_code_does_not_join_the_block_above_it(self):
+        text = "// first rule\nx(); // trailing\n// second rule\n"
+        blocks = self.java._comment_blocks(text, self.java._comment_spans(text))
+        self.assertEqual([block[1] for block in blocks], ["first rule", "second rule"])
+
+    def test_a_tag_without_a_named_member_keeps_its_body(self):
+        self.assertEqual(self.java._tag_line("@deprecated use g() instead"),
+                         "@deprecated: use g() instead")
+        self.assertEqual(self.java._tag_line("@deprecated"), "@deprecated")
+
+    def test_a_named_tag_keeps_the_member_it_documents(self):
+        self.assertEqual(self.java._tag_line("@param data the row in UTF-8"),
+                         "@param data: the row in UTF-8")
+
+    def test_a_colon_inside_a_literal_or_a_call_is_part_of_the_condition(self):
+        self.assertEqual(self.java._assert_parts('"a:b".equals(x) : "msg"'),
+                         ('"a:b".equals(x)', '"msg"'))
+        self.assertEqual(self.java._assert_parts('f(a ? b : c, d) : "msg"'),
+                         ('f(a ? b : c, d)', '"msg"'))
+
+    def test_a_ternary_colon_is_not_the_message_colon(self):
+        self.assertEqual(self.java._assert_parts('v > 0 ? a : b : "msg"'),
+                         ('v > 0 ? a : b', '"msg"'))
+
 
 if __name__ == "__main__":
     unittest.main()

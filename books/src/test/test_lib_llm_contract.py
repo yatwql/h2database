@@ -73,6 +73,27 @@ class ContractTest(FixtureCase):
             )
         )
 
+    def test_a_list_draft_may_not_carry_headings_and_must_use_items(self):
+        self.append_book_toml(
+            "[llm_tasks.tasks.points]\nsingle_paragraph = false\nmax_chars = 600\n"
+        )
+        contract = self.module("_llm_contract")
+        heading = contract.check("points", "## 标题\n一段要点文字，长度够称得上一条。", {})
+        self.assertTrue(any("headings or fences" in problem for problem in heading), heading)
+        plain = contract.check("points", "一段要点文字，长度够称得上一个条目。", {})
+        self.assertTrue(any("must start its lines with" in problem for problem in plain), plain)
+        listed = contract.check("points", "- 第一条要点，长度够称得上一个条目。\n- 第二条要点。", {})
+        self.assertEqual(listed, [])
+
+    def test_a_book_without_a_source_table_has_no_coordinates_to_strip(self):
+        contract = self.module("_llm_contract")
+        error = contract._config.ConfigError
+        with mock.patch.object(contract._config, "source_suffixes", side_effect=error("no sources")):
+            problems = contract.check(
+                "lead", "本章覆盖 12 个包、3 行实现，导读先给出整体规模。", {"pkgs": 12, "lines": 3}
+            )
+        self.assertEqual(problems, [])
+
 
 class LedgerTest(FixtureCase):
     def test_every_attempt_is_appended_with_stable_digests(self):

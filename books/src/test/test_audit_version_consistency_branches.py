@@ -191,5 +191,54 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
         self.assertTrue(any("test-book.html" in problem for problem in problems), problems)
 
 
+class SourceTableAndFrontMatterTest(unittest.TestCase):
+    """The cover table's inputs, and the front matter that has no pages."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "version_consistency")
+
+    def test_a_row_without_a_label_is_absent(self):
+        self.assertEqual(self.mod._table_row("| 源码版本 | 1.0 |", ""), "")
+
+    def test_a_missing_inventory_leaves_the_version_row_alone(self):
+        text = "| 源码版本 | 1.0 |\n"
+        with (
+            mock.patch.object(
+                self.mod._config, "book_section", return_value={"version_row": "源码版本"}
+            ),
+            mock.patch.object(
+                self.mod._config, "state_path", return_value=os.path.join(self.root, "absent.json")
+            ),
+            mock.patch.object(self.mod._source_state, "source_version", return_value=""),
+        ):
+            self.assertEqual(self.mod.source_info_problems(text, "cover.md"), [])
+
+    def test_an_unreadable_inventory_is_skipped(self):
+        path = os.path.join(self.root, "broken.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        with (
+            mock.patch.object(
+                self.mod._config, "book_section", return_value={"lines_row": "源码行数"}
+            ),
+            mock.patch.object(self.mod._config, "state_path", return_value=path),
+            mock.patch.object(self.mod._source_state, "source_version", return_value=""),
+        ):
+            self.assertEqual(self.mod.source_info_problems("| 源码行数 | 1 行 |", "cover.md"), [])
+
+    def test_without_a_front_matter_directory_there_is_nothing_to_check(self):
+        with mock.patch.object(
+            self.mod._config, "MANUSCRIPT_DIR", os.path.join(self.root, "nowhere")
+        ):
+            self.assertEqual(self.mod.identity_page_problems(), [])
+
+    def test_a_directory_named_like_a_page_is_skipped(self):
+        os.makedirs(os.path.join(self.root, "data", "manuscript", "front", "page.md"))
+        self.assertEqual(self.mod.identity_page_problems(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -371,10 +371,8 @@ class _Completion:
         """The line to show for this step result, or None while the artifact is unfinished."""
         done = STEP_OK.match(line)
         if done and done.group(1) in STEP_ARTIFACT:
-            try:
-                seconds = float(done.group(2))
-            except ValueError:      # a garbled duration is not worth failing the run over
-                return None
+            # the pattern only matches digits and a dot, so no parse guard is needed
+            seconds = float(done.group(2))
             step = done.group(1)
             artifact = STEP_ARTIFACT[step]
             self.total[artifact] += seconds

@@ -86,5 +86,24 @@ class TestHtmlCoverBranches(Base):
         self.assertNotIn('Traceback', out)
 
 
+class TableAndQuoteRenderingTest(Base):
+    """Tables and blockquotes in the manuscript become their HTML elements."""
+
+    CHAPTER = ('# 第1章 测试\n\n## 1.1 节\n\n> 提示：引用块。\n\n'
+               '| 列一 | 列二 |\n| --- | --- |\n| a | b |\n')
+    COVER = ('# 测试之书\n\n> 版本 v0.1 · 2026-01-01 · 100 行\n\n'
+             '## 图书信息\n\n| 项目 | 内容 |\n|------|------|\n| 作者 | 某人 |\n')
+
+    def test_a_markdown_table_becomes_a_table_element(self):
+        self.write('data/manuscript/ch1-test.md', self.CHAPTER)
+        self.write('data/manuscript/cover.md', self.COVER)
+        self.run_script('merge.py')
+        code, out = self.run_script('to_html.py')
+        self.assertEqual(code, 0, out[-300:])
+        with open(os.path.join(self.root, 'dist', 'test-book.html'), encoding='utf-8') as fh:
+            html = fh.read()
+        self.assertIn('<table', html)
+        self.assertIn('<td>a</td>', html)     # cells keep their borders and content
+
 if __name__ == '__main__':
     unittest.main()

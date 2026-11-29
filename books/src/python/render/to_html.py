@@ -149,11 +149,8 @@ TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
 
 def _table_cells(row: str) -> list[str]:
-    inner = row.strip()
-    if inner.startswith("|"):
-        inner = inner[1:]
-    if inner.endswith("|"):
-        inner = inner[:-1]
+    """The cells of one row; the caller only ever passes a row the table pattern matched."""
+    inner = row.strip().removeprefix("|").removesuffix("|")
     return [cell.strip() for cell in inner.split("|")]
 
 

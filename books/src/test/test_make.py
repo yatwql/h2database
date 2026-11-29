@@ -764,6 +764,75 @@ class CompareCommandTest(unittest.TestCase):
         self.assertTrue(any(name.endswith(".md") for name in names), names)
         self.assertTrue(any(name.endswith(".json") for name in names), names)
 
+class ForwardedCommandTest(unittest.TestCase):
+    """The commands that hand their flags to another entry point."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "make")
+
+    def test_a_tool_runs_in_a_child_process_and_its_code_is_the_answer(self):
+        with mock.patch.object(self.mod.subprocess, "run", return_value=completed(3)) as run:
+            self.assertEqual(self.mod._run_tool("core/ledger.py", ["--x"]), 3)
+        self.assertEqual(run.call_args.args[0][-1], "--x")
+
+    def test_the_draft_and_ledger_commands_run_their_tool(self):
+        for command, script in (("draft", "core/draft_paragraph.py"),
+                                ("ledger", "core/ledger.py")):
+            with mock.patch.object(self.mod, "_run_tool", return_value=0) as run:
+                self.assertEqual(self.mod.main([command, "--x"]), 0)
+            self.assertEqual(run.call_args.args[0], script)
+
+    def test_the_compare_command_forwards_its_flags(self):
+        with mock.patch.object(self.mod, "compare", return_value=0) as compare:
+            self.assertEqual(self.mod.main(["compare", "--manuscript", "old"]), 0)
+        self.assertEqual(compare.call_args.args[0], ["--manuscript", "old"])
+
+    def test_a_delivery_with_nothing_stale_keeps_its_steps(self):
+        steps = [("to_pdf",)]
+        with mock.patch.object(self.mod, "stale_build_steps", return_value=()):
+            self.assertIs(self.mod._with_stale_build(steps, "deliver", False), steps)
+
+    def test_a_report_folder_that_cannot_be_created_stops_the_run(self):
+        blocker = os.path.join(self.tmp.name, "blocker")
+        with open(blocker, "w", encoding="utf-8") as fh:
+            fh.write("not a directory\n")
+        spec = mock.Mock()
+        stub = mock.Mock()
+        stub.snapshot_root.return_value = "/nowhere/manuscript"
+        stub.measure_side.return_value = {}
+        stub.report.return_value = "报告"
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(self.mod.importlib.util, "spec_from_file_location", return_value=spec),
+            mock.patch.object(self.mod.importlib.util, "module_from_spec", return_value=stub),
+            mock.patch.object(
+                self.mod._config, "BASE_POLICY", {"reports": {"dir": "blocker/sub"}}
+            ),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(stderr),
+        ):
+            code = self.mod.compare(["--manuscript", "old"])
+        self.assertEqual(code, 1)
+        self.assertIn("报告未保存", stderr.getvalue())
+
+class StaleBuildPrefixTest(unittest.TestCase):
+    """The prefix is the stale steps the selected run does not already carry."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "make")
+
+    def test_stale_steps_already_selected_add_no_prefix(self):
+        steps = [("cover_stats",), ("to_html",)]
+        with mock.patch.object(self.mod, "stale_build_steps",
+                               return_value=("cover_stats", "to_html")):
+            self.assertEqual(self.mod._with_stale_build(steps, "deliver", False), steps)
+
 
 if __name__ == "__main__":
     unittest.main()

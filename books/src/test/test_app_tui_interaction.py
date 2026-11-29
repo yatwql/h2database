@@ -873,5 +873,34 @@ class HandleDispatchAndNewBookTest(unittest.TestCase):
         self.assertIn("denied", said)
 
 
+class StepFailureLineTest(unittest.TestCase):
+    """A failed step names the artifact and the reason, not the script."""
+
+    def test_a_failed_step_is_reported_with_its_reason(self):
+        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'tui')
+        done = tui._Completion()
+        self.assertEqual(done.feed('  FAIL to_epub (timeout)'), 'EPUB：失败（timeout）')
+
+    def test_the_stage_line_names_the_artifact_that_failed(self):
+        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'tui')
+        self.assertEqual(tui._stage_text('  FAIL verify_pdf (exit 1)'),
+                         '标准版 PDF · 校验：失败（exit 1）')
+
+
+class BookScreenRowTest(unittest.TestCase):
+    """The books screen lists neighbours, including the ones that cannot be read."""
+
+    def test_an_unreadable_neighbour_still_gets_a_row(self):
+        root = _fixture.build_book(tempfile.mkdtemp())
+        tui = _fixture.load_module(root, 'tui')
+        error = tui._config.ConfigError
+        with (
+            mock.patch.object(tui._config, 'candidate_books', return_value=['/elsewhere/broken']),
+            mock.patch.object(tui._config, 'Config', side_effect=error('bad')),
+        ):
+            rows = tui.screen_rows(tui.menu.BOOKS_SCREEN)
+        self.assertTrue(any('配置读不出' in label for _key, _action, label in rows), rows)
+
+
 if __name__ == "__main__":
     unittest.main()

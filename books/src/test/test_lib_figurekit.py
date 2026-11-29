@@ -110,6 +110,37 @@ class ExcerptChainTest(unittest.TestCase):
         for line in self.kit.call_chain(steps, width=40):
             self.assertLessEqual(self.kit._mdutil.display_width(line), 40)
 
+    def test_an_unreadable_edge_weight_is_not_an_edge(self):
+        lines = self.kit.dependency_graph({'org.a': {'depends_on': {'org.b': '许多'}}})
+        self.assertEqual(lines, ['（没有记录到跨包引用）'])
+
+    def test_the_edges_past_the_budget_are_counted_in_one_line(self):
+        lines = self.kit.dependency_graph(PACKAGES, max_edges=1)
+        self.assertTrue(any('其余 2 条引用' in line for line in lines), lines)
+
+    def test_a_chain_without_steps_says_so(self):
+        self.assertEqual(self.kit.call_chain([]), ['（没有可供串联的调用点）'])
+
+    def test_the_project_classes_come_from_named_entries_only(self):
+        names = self.kit.project_classes({
+            'org.a': {'classes': [{'name': 'A'}, 'not a mapping', {'name': ''}]},
+        })
+        self.assertEqual(names, {'A'})
+
+    def test_a_section_stops_at_the_next_heading(self):
+        lines = EXCERPT + ['## 4.3 收尾', '', '```java', '// Other.java:9',
+                          'MVMap.operate(key);', '```']
+        self.assertEqual(self.kit.excerpt_chain(lines, section='4.2 提交路径', keep={'MVMap'}), [])
+
+    def test_the_same_call_twice_in_a_fence_is_one_step(self):
+        lines = ['```java', '// A.java:1-3', 'TransactionStore.commit(t);',
+                 'TransactionStore.commit(t);', '```']
+        self.assertEqual(len(self.kit.excerpt_chain(lines, keep={'TransactionStore'})), 1)
+
+    def test_the_limit_stops_the_chain(self):
+        lines = ['```java', '// A.java:1-4', 'MVMap.get(k);', 'MVMap.put(k, v);', '```']
+        self.assertEqual(len(self.kit.excerpt_chain(lines, limit=1)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

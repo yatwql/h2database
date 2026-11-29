@@ -248,5 +248,42 @@ class SourceFreshnessErrorPaths(FixtureCase):
             self.assertEqual(sfc.main([]), 1)
 
 
+class MemberClaimCoverageTest(unittest.TestCase):
+    """The member half of the symbol check, and the classes it must not judge."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'source_refs')
+
+    def test_a_class_with_two_files_is_not_judged(self):
+        claim = self.mod.SymbolClaim('ch1.md', 1, 'Dup', 'run')
+        self.assertEqual(self.mod.verify_symbol_claims([claim], {'Dup': ['a/Dup.java', 'b/Dup.java']}), [])
+
+    def test_member_claims_are_read_from_prose_not_from_fences(self):
+        path = os.path.join(self.tmp.name, 'ch1.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('`Widget.limit` 是上限。\n\n```java\n`Widget.other`\n```\n')
+        names = [(c.class_name, c.member) for c in self.mod.extract_member_claims(['ch1.md'], docs_dir=self.tmp.name)]
+        self.assertEqual(names, [('Widget', 'limit')])
+
+    def test_an_unreadable_class_file_is_skipped(self):
+        claim = self.mod.MemberClaim('ch1.md', 1, 'Gone', 'limit')
+        missing = os.path.join(self.tmp.name, 'gone', 'Gone.java')
+        self.assertEqual(self.mod.verify_member_claims([claim], {'Gone': [missing]}), [])
+
+
+class MissingChapterClaimTest(unittest.TestCase):
+    """A chapter name that is not on disk contributes no member claims."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'source_refs')
+
+    def test_a_missing_chapter_is_skipped(self):
+        self.assertEqual(self.mod.extract_member_claims(['nope.md'], docs_dir=self.tmp.name), [])
+
+
 if __name__ == "__main__":
     unittest.main()

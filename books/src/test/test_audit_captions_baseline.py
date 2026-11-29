@@ -162,5 +162,24 @@ class CaptionMissingBranchesTest(unittest.TestCase):
         self.assertIn("图注基线已更新", buffer.getvalue())
 
 
+class StaleBaselineNoticeTest(unittest.TestCase):
+    """A recorded caption that no longer exists is reported, not silently kept."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def test_a_stale_entry_is_named_in_the_report(self):
+        path = os.path.join(self.root, 'data', 'baselines', 'captions.json')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 1, 'gate': 'captions', 'kind': 'accepted',
+                       'keyed_by': 'manuscript-path::figure-id', 'updated': '2026-01-01',
+                       'accepted': ['ch1-test.md:图 9-9']}, fh)
+        code, out = _fixture.run_inproc(self.root, 'captions.py')
+        self.assertIn('基线中有', out)
+
+
 if __name__ == "__main__":
     unittest.main()

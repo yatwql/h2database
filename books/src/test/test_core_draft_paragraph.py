@@ -176,6 +176,60 @@ class MultiChapterDraftTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not both", out)
 
+    def test_a_named_section_that_does_not_exist_is_a_usage_error(self):
+        code, out = _fixture.run_inproc(
+            self.root, "core/draft_paragraph.py", "--chapter", "ch1-test.md",
+            "--section", "9.9 不存在",
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("not found", out)
+
+    def test_a_chapter_without_sections_has_nothing_to_draft_for(self):
+        with self.assertRaises(self.mod._errors.ToolError):
+            self.mod.section_lines(["# 第1章 测试\n", "\n", "正文。\n"],
+                                   "ch1.md", "第1章 测试", None)
+
+    def test_a_section_without_its_own_text_is_drafted_from_scratch(self):
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 测试\n\n## 1.1 小节\n\n## 1.2 小节\n\n正文。\n")
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=REPLY) as complete,
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(["--chapter", "ch1-test.md"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        self.assertNotIn("现有文字", complete.call_args.args[0])
+
+    def test_a_rejected_reply_is_reported_as_json_when_asked(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value="没有出处的一句。"),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
+        self.assertEqual(code, 1)
+        payload = json.loads(buffer.getvalue().strip().splitlines()[-1])
+        self.assertIsNone(payload["proposal"])
+
+    def test_the_facts_count_a_package_once_per_mention(self):
+        facts = self.mod.chapter_facts(["a.b.C 与 a.b.C"], "第1章")
+        self.assertEqual((facts["pkgs"], facts["top"]), (1, "C"))
+
+    def test_anchors_stop_at_the_limit(self):
+        self.assertEqual(
+            self.mod.anchors(["见 `A.java:1` 与 `B.java:2`"], limit=1), ["A.java:1"]
+        )
+
+    def test_a_prose_only_chapter_has_no_default_section(self):
+        self.assertEqual(self.mod._default_section(["正文，没有标题。"], "lead"), "")
+
+    def test_a_summary_goes_to_the_section_the_language_pack_names(self):
+        wanted = str((self.mod._config.language().get("sections") or {}).get("summary") or "小结")
+        lines = ["# 第1章 测试", "", f"## 1.1 {wanted}", "", "正文。"]
+        self.assertEqual(self.mod._default_section(lines, "summary"), f"1.1 {wanted}")
+
 
 if __name__ == "__main__":
     unittest.main()

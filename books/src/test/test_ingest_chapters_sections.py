@@ -281,6 +281,45 @@ class RiskSectionTest(SectionsCase):
         self.assertIn("## 1.3.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
 
+    def test_a_chain_that_both_ends_are_in_the_tree_gets_its_own_block(self):
+        paths = [{"entry": "run", "entry_rel": "org/example/Widget0.java",
+                  "entry_line": 3, "sink": "Store.commit",
+                  "sink_rel": "org/example/Store.java", "sink_line": 9, "hops": 2}]
+        packages = {"org.example": {**self.with_rows(package(80)), "paths": paths}}
+        text = self.text(packages)
+        self.assertIn("## 1.3.6 调用路径", text)
+        self.assertIn("`org/example/Store.java:9`", text)
+
+    def test_a_broken_chain_names_where_resolution_stopped(self):
+        mod = _fixture.load_module(self.root, "risk_sections")
+        rows = mod.path_rows([("org.example", {"paths": [{
+            "entry": "run", "entry_rel": "org/example/Widget0.java", "entry_line": 3,
+            "sink": "Elsewhere.go", "sink_rel": "", "sink_line": 0,
+            "hops": 0, "broken_at": "Elsewhere.go"}]})])
+        self.assertIn("静态解析中断于 `Elsewhere.go`", rows[0][2])
+        self.assertEqual(rows[0][4], mod.UNKNOWN_CELL)
+
+    def test_an_exception_or_a_utility_sink_is_not_a_flow(self):
+        mod = _fixture.load_module(self.root, "risk_sections")
+
+        def chain(sink: str) -> dict:
+            return {"entry": "run", "entry_rel": "a/A.java", "entry_line": 1,
+                    "sink": sink, "sink_rel": "a/B.java", "sink_line": 2, "hops": 1}
+
+        rows = mod.path_rows([("a", {"paths": [chain("DbException.get"), chain("Utils.fill")]})])
+        self.assertEqual(rows, [])
+
+    def test_the_same_entry_to_sink_is_one_row(self):
+        mod = _fixture.load_module(self.root, "risk_sections")
+        one = {"entry": "run", "entry_rel": "a/A.java", "entry_line": 1,
+               "sink": "B.step", "sink_rel": "a/B.java", "sink_line": 2, "hops": 1}
+        self.assertEqual(len(mod.path_rows([("a", {"paths": [one, dict(one)]})])), 1)
+
+    def test_a_cell_that_is_not_a_number_sorts_last(self):
+        mod = _fixture.load_module(self.root, "risk_sections")
+        self.assertEqual(mod._as_int("not a number"), 0)
+        self.assertEqual(mod._as_int("7"), 7)
+
 
 class ProseCleanupTest(SectionsCase):
     def test_marker_only_lines_do_not_join_the_paragraph(self):

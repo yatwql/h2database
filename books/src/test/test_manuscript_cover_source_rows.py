@@ -111,6 +111,35 @@ class SourceInfoRowsTest(Base):
         self.run_script("manuscript/cover.py")
         self.assertNotIn("unknown", self.cover())
 
+    def test_an_unreadable_inventory_leaves_the_rows_alone(self):
+        self.write("data/state/source-inventory.json", "{not json")
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| 源码版本 | 0.0.0-old |", self.cover())
+
+    def test_a_preface_with_the_contents_markers_is_rewritten(self):
+        self.write(
+            "data/manuscript/front/preface.md",
+            "# 前言\n\n<!-- generated:contents -->\n| 旧表 |\n<!-- /generated -->\n",
+        )
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        with open(self.path("data", "manuscript", "front", "preface.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("本书共", text)
+        self.assertNotIn("旧表", text)
+        self.assertIn("内容概要 1 页重写", out)
+
+    def test_a_missing_test_tree_leaves_the_test_rows_alone(self):
+        path = self.path("data/book/book.toml")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace('test_root = "tools/test-tree"', 'test_root = "tools/absent"'))
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| 测试文件数 | 1 个 Java 测试文件 |", self.cover())
+
 
 if __name__ == "__main__":
     unittest.main()

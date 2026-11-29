@@ -175,6 +175,12 @@ class ToHtmlVariantTest(unittest.TestCase):
         self.assertEqual(code, 0, out[-400:])
         self.assertEqual(html.count("<th>"), 2)
 
+    def test_a_generated_marker_is_not_rendered_as_prose(self):
+        merged = MERGED + "\n<!-- generated:contents -->\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"
+        code, out, html = self.build(merged=merged)
+        self.assertEqual(code, 0, out[-400:])
+        self.assertNotIn("generated:contents", html)
+        self.assertIn("<td>1</td>", html)
 
 if __name__ == "__main__":
     unittest.main()

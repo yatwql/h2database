@@ -243,6 +243,27 @@ class WebScriptGuardTest(unittest.TestCase):
         self.assertIn("--port", out)
         self.assertIn("book root to serve", out)
 
+class UnreadableBookChoiceTest(unittest.TestCase):
+    """A neighbour directory that cannot be configured is still offered."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.web = _fixture.load_module(self.root, "web")
+
+    def test_a_candidate_without_a_readable_config_is_listed_empty(self):
+        error = self.web._config.ConfigError
+        with (
+            mock.patch.object(
+                self.web._config, "candidate_books", return_value=["/elsewhere/broken"]
+            ),
+            mock.patch.object(self.web._config, "Config", side_effect=error("bad")),
+        ):
+            payload = self.web.book_choices()
+        self.assertEqual([book["root"] for book in payload["books"]], ["/elsewhere/broken"])
+        self.assertEqual(payload["books"][0]["title"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

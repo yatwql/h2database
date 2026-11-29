@@ -10,8 +10,10 @@ citation with elisions instead of rewriting the code.
 import importlib
 import io
 import os
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from _cases import FixtureCase
 
@@ -215,6 +217,41 @@ class SuffixLangTest(unittest.TestCase):
 
     def test_an_unknown_suffix_gets_no_label_rather_than_a_wrong_one(self):
         self.assertEqual(self.excerpt.lang_of("notes.xyz", {}), "")
+
+    def test_an_unreadable_suffix_map_falls_back_to_the_builtin_table(self):
+        error = self.excerpt._config.ConfigError
+        sources = mock.Mock()
+        sources.get.side_effect = error("no book")
+        stub = mock.Mock(SOURCES=sources, ConfigError=error)
+        with mock.patch.object(self.excerpt, "_config", stub):
+            self.assertEqual(self.excerpt.lang_of("org/demo/Thing.java"), "java")
+
+
+class SpanResolutionTest(unittest.TestCase):
+    """A span outside the file is refused; inside it, the window is clamped."""
+
+    def setUp(self):
+        self.excerpt = importlib.import_module('lib._excerpt')
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = os.path.join(self.tmp.name, "Thing.java")
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write("one\ntwo\nthree\n")
+
+    def test_a_span_past_the_end_builds_nothing(self):
+        self.assertEqual(self.excerpt.build(self.path, 2, 9), "")
+
+    def test_a_file_that_is_not_there_builds_nothing(self):
+        with mock.patch.object(self.excerpt, "locate", side_effect=FileNotFoundError("x")):
+            self.assertEqual(self.excerpt.block("nope.java", 1), "")
+
+    def test_a_line_past_the_end_has_no_span(self):
+        with mock.patch.object(self.excerpt, "locate", return_value=self.path):
+            self.assertIsNone(self.excerpt.first_span("Thing.java", 9))
+
+    def test_a_span_is_clamped_to_the_file(self):
+        with mock.patch.object(self.excerpt, "locate", return_value=self.path):
+            self.assertEqual(self.excerpt.first_span("Thing.java", 3, span=2), (2, 3))
 
 
 if __name__ == "__main__":

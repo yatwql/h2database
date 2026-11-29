@@ -132,6 +132,58 @@ class ArtifactMetricsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.metrics.artifact(path)
 
+class ManuscriptEdgesTest(unittest.TestCase):
+    """The last paragraph, the excerpt and the diagram a chapter may end with."""
+
+    def setUp(self):
+        self.metrics = importlib.import_module("lib.metrics")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def measure(self, text: str) -> dict:
+        path = os.path.join(self.tmp.name, "ch1.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return self.metrics.manuscript(path)
+
+    def test_a_paragraph_at_the_end_of_the_file_is_counted(self):
+        row = self.measure("# 第1章 测试\n\n最后一段没有换行结尾。")
+        self.assertGreaterEqual(row["paragraphs"], 1)
+
+    def test_a_fence_with_a_citation_four_lines_above_is_an_excerpt(self):
+        row = self.measure("# 第1章 测试\n\n见 `Widget.java:12`\n\n```java\nclass A {}\n```\n")
+        self.assertEqual(row["excerpts"], 1)
+
+    def test_a_fence_that_draws_a_box_is_a_diagram(self):
+        row = self.measure("# 第1章 测试\n\n```text\n┌───┐\n│ a │\n└───┘\n```\n")
+        self.assertEqual(row["diagram_blocks"], 1)
+
+
+class ArtifactTreeTest(unittest.TestCase):
+    """The artifact directory may be absent, partial, or unwritable."""
+
+    def setUp(self):
+        self.metrics = importlib.import_module("lib.metrics")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_a_missing_directory_measures_nothing(self):
+        self.assertEqual(self.metrics.artifact_tree(os.path.join(self.tmp.name, "absent")), {})
+
+    def test_only_measurable_artifacts_are_read(self):
+        with open(os.path.join(self.tmp.name, "book.md"), "w", encoding="utf-8") as fh:
+            fh.write("# 标题\n\n正文。\n")
+        with open(os.path.join(self.tmp.name, "notes.txt"), "w", encoding="utf-8") as fh:
+            fh.write("nothing to measure\n")
+        tree = self.metrics.artifact_tree(self.tmp.name)
+        self.assertEqual(sorted(tree), ["book.md"])
+
+    def test_a_measurement_that_cannot_be_written_says_so(self):
+        blocker = os.path.join(self.tmp.name, "blocker")
+        with open(blocker, "w", encoding="utf-8") as fh:
+            fh.write("not a directory\n")
+        self.assertFalse(self.metrics.dump({}, os.path.join(blocker, "out.json")))
+
 
 if __name__ == "__main__":
     unittest.main()

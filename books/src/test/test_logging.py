@@ -340,5 +340,46 @@ class LogDirBranchTest(unittest.TestCase):
             )
 
 
+class LogDirectoryEdgesTest(unittest.TestCase):
+    """The paths nothing is left to try: no folder, no redirect, no book."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.log = _fixture.load_module(self.root, "_log")
+        patcher = mock.patch.dict(os.environ, {"BOOK_GATE_LOG_DIR": "", "BOOK_LOG_DIR": ""})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_path_is_not_inside_the_repo_without_a_book(self):
+        config = self.log._config
+        error = config.ConfigError
+
+        class _NoBook:
+            ConfigError = error
+
+            @property
+            def BOOK_ROOT(self):  # the module attribute's name, kept for the reader
+                raise error("no book")
+
+        with mock.patch.object(self.log, "_config", _NoBook()):
+            self.assertFalse(self.log._inside_repo("/tmp/elsewhere"))
+
+    def test_an_empty_directory_is_never_created(self):
+        self.assertEqual(self.log._usable(""), "")
+
+    def test_a_production_override_wins_over_the_book(self):
+        target = os.path.join(self.tmp.name, "override-logs")
+        with (
+            mock.patch.dict(os.environ, {"BOOK_LOG_DIR": target}),
+            mock.patch.object(self.log, "_is_test_process", return_value=False),
+        ):
+            self.assertEqual(self.log.log_dir(), target)
+
+    def test_a_redirect_to_nothing_leaves_the_handlers_alone(self):
+        self.assertEqual(self.log.redirect(""), "")
+
+
 if __name__ == "__main__":
     unittest.main()

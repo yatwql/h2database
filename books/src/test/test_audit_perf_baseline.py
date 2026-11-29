@@ -227,5 +227,33 @@ class WindowAndBaselineTest(unittest.TestCase):
         self.assertEqual(code, 0, out[-300:])
 
 
+class PerfPathAndFloorTest(unittest.TestCase):
+    """The floor's location and the step it cannot judge."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'perf_baseline')
+
+    def test_the_floor_is_resolved_through_the_baseline_table(self):
+        self.assertTrue(self.mod.baseline_path().endswith('perf.json'))
+
+    def test_a_step_without_a_recorded_floor_is_not_a_regression(self):
+        # `compare` needs a window: one earlier run plus the newest
+        history = [
+            {'mode': 'p0', 'seconds': 4.0, 'steps': [{'step': 'tests', 'seconds': 2.0},
+                                                     {'step': 'lint', 'seconds': 1.0}]},
+            {'mode': 'p0', 'seconds': 40.0, 'steps': [{'step': 'tests', 'seconds': 20.0},
+                                                      {'step': 'lint', 'seconds': 1.0}]},
+        ]
+        with mock.patch.object(self.mod, 'history', return_value=history), \
+                mock.patch.object(self.mod, 'load_baseline',
+                                  return_value={'steps': {'tests': 2.0, 'lint': 0.0}}):
+            result = self.mod.compare()
+        steps = [r['step'] for r in result['regressions']]
+        self.assertIn('tests', steps)          # over the floor by 10s
+        self.assertNotIn('lint', steps)        # its floor is 0: no judgement
+
+
 if __name__ == "__main__":
     unittest.main()

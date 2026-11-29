@@ -91,6 +91,25 @@ class FigureBlockTest(unittest.TestCase):
         self.assertIn("owned", payload)
         self.assertFalse(payload["written"])
 
+    def test_a_chain_block_is_drawn_from_the_chapters_excerpts(self):
+        self.chapter("# 第1章 测试章节\n\n## 1.1 模块版图\n\n```java\n// A.java:1\n"
+                     "Widget.run();\n```\n")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--kind", "chain", "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(buffer.getvalue())["kind"], "chain")
+
+    def test_a_block_without_its_section_is_inserted_after_the_title(self):
+        updated = self.mod.place("# 第1章 测试\n\n正文一句。\n",
+                                 ["<!-- generated:deps -->", "x", "<!-- /generated -->"])
+        self.assertIn("<!-- generated:deps -->", updated)
+        self.assertLess(updated.index("# 第1章"), updated.index("generated:deps"))
+
+    def test_a_missing_manuscript_is_a_usage_error(self):
+        with self.assertRaises(SystemExit):
+            self.mod.main(["--chapter", "ch9-missing.md"])
+
 
 if __name__ == "__main__":
     unittest.main()

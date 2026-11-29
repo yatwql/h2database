@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -107,6 +108,23 @@ class GateTraceTest(unittest.TestCase):
         code, out = _fixture.run_inproc(BOOK_ROOT, "gate_trace.py", "--json")
         self.assertEqual(code, 0, out[-300:])
         self.assertIn('"gates"', out)
+
+
+class ReportToolTraceTest(unittest.TestCase):
+    """A measurement tool may be documented without a gate behind it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'gate_trace')
+
+    def test_a_report_tool_is_not_reported_as_untraceable(self):
+        report = sorted(self.mod._entries.REPORT_TOOLS)[0]
+        with mock.patch.object(self.mod, 'gate_scripts', return_value={'demo': 'audit/demo.py'}), \
+                mock.patch.object(self.mod, 'testplan_scripts', return_value={report, 'audit/demo.py'}), \
+                mock.patch.object(self.mod, 'available', return_value={report, 'audit/demo.py'}), \
+                mock.patch('builtins.print'):
+            self.assertEqual(self.mod.main([]), 0)
 
 
 if __name__ == "__main__":

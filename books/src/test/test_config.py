@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -144,6 +145,27 @@ class RequiredSectionsTest(unittest.TestCase):
             module.current().required_sections()
         self.assertIn("no_such_stage", str(caught.exception))
         self.assertIn("summary", str(caught.exception))
+
+class FingerprintTest(unittest.TestCase):
+    """The fingerprint of the policy files in force."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def test_a_policy_file_that_cannot_be_read_is_hashed_as_missing(self):
+        config = _config.Config(self.root)
+        os.remove(config.config_path('base.json'))
+        self.assertEqual(len(config.fingerprint()), 12)
+
+    def test_a_repeated_unknown_section_key_is_named_once(self):
+        config = _config.Config(self.root)
+        with mock.patch.object(config, "sections", {"per_chapter": ["nope", "nope"]}), \
+                mock.patch.object(config, "language", return_value={"sections": {"summary": "本章小结"}}):
+            with self.assertRaises(_config.ConfigError) as caught:
+                config.required_sections()
+        self.assertIn("['nope']", str(caught.exception))
 
 
 if __name__ == '__main__':

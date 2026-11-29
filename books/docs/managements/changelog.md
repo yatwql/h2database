@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **快档覆盖率缺口清零**：`make.py cover` 原有 7 个低于记录值的文件（`tui`、`captions`、`gate_trace`、`perf_baseline`、`source_refs`、`structure`、`style_schema`）与 9 个不足绝对下限的模块全部补齐用例，分支覆盖一并算上后再修 11 个（`digest`/`factblocks`/`java`/`_config`/`make`/`cover`/`to_html` 回到 100%，`config_schema`/`figureblocks`/`_llm_contract`/`metrics` 越过 90%）；快档 98.1% → 99.0%（未覆盖语句 286 → 101、半分支 151 → 75），105 个记录文件全部回到记录值、无文件低于 90%。顺带删掉两处不可达的防御分支：`app/tui.py` 的耗时解析守卫（正则只匹配数字与点）、`render/to_html.py` 的表格行首尾管道守卫（调用方只传已匹配表格模式的行）。
 - **基线信封补齐**：`coverage.json` 的写入改走 `_baseline.save_at`（原来手写，缺 `updated`），`editorial.json` 与 `content-volume.json` 按门禁自己的命令重记（后者以「plan-30/31 内容整理」为由接受 6 项收缩），12 份基线现在都有 `schema/gate/kind/keyed_by/updated`；`core/ledger.py` 登记为独立入口点。
 - **两处宽泛异常收窄**：`render/html_shell.py` 与 `render/verify_pdf.py` 的可选导入只捕 `ImportError`。
 - **plan-31 收口**：印刷目录页的样式从 1975 处内联降到 1 处（`toc-wrap`/`toc-title`/`toc-rule`/`toc-entry toc-level-N`/`toc-link`/`toc-page-num` 进 `html_shell` 样式表），`css_bytes` 只增 877 B；TOC 仍结束在第 28 页，`verify_pdf`/`verify_epub`/`structure` 全绿。

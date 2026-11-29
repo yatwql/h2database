@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -77,6 +78,34 @@ class StylesheetRolesTest(unittest.TestCase):
         css = self.shell.style()
         self.assertIn("var(--font-print-sans)", css)
         self.assertIn("var(--font-print-mono)", css)
+
+class PrintFaceRuleTest(unittest.TestCase):
+    """The face, not the file suffix, decides whether a family can be embedded."""
+
+    def setUp(self):
+        self.fonts = importlib.import_module("lib.fonts")
+
+    def _with_entry(self, face):
+        entry = [{"collection": False, "path": "/fonts/custom.otf"}]
+        return (
+            mock.patch.object(self.fonts, "index", return_value={"Custom": entry}),
+            mock.patch.object(self.fonts, "_open_face", return_value=face),
+        )
+
+    def test_an_outline_face_is_embeddable_whatever_the_suffix(self):
+        index_patch, face_patch = self._with_entry({"glyf": object()})
+        with index_patch, face_patch:
+            self.assertTrue(self.fonts.is_print_embeddable("Custom"))
+
+    def test_a_face_without_true_type_outlines_is_not(self):
+        index_patch, face_patch = self._with_entry({"CFF ": object()})
+        with index_patch, face_patch:
+            self.assertFalse(self.fonts.is_print_embeddable("Custom"))
+
+    def test_a_stack_with_nothing_embeddable_still_names_the_candidates(self):
+        with mock.patch.object(self.fonts, "is_print_embeddable", return_value=False):
+            stack = self.fonts.print_stack(("Imaginary Sans",), "sans-serif")
+        self.assertIn("Imaginary Sans", stack)
 
 
 if __name__ == '__main__':

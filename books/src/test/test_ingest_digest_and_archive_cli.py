@@ -152,6 +152,14 @@ class DocsArchiveCliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('error:', buffer.getvalue())
 
+class WordUnionTest(unittest.TestCase):
+    """The union of several word lists, in order and without repeats."""
+
+    def test_a_word_repeated_across_lists_is_kept_once(self):
+        mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'digest')
+        self.assertEqual(mod._words((["always", "must"], ["must", "never"])),
+                         ["always", "must", "never"])
+
 
 if __name__ == '__main__':
     unittest.main()

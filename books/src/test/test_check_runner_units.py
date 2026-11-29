@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import datetime
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -112,6 +114,27 @@ class RunnerUnitsTest(unittest.TestCase):
                              else len(text.strip().splitlines()), 2)
         self.assertEqual(sorted(os.listdir(self.tmp.name)),
                          ['check-p0-2026-11-24.jsonl', 'check-p0-2026-11-24.log'])
+class PruneAndPrintTests(unittest.TestCase):
+    """Two exits with nothing to do: no log directory, and `--print-tests`."""
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def test_a_missing_log_directory_has_nothing_to_prune(self):
+        missing = os.path.join(tempfile.mkdtemp(), "absent")
+        with mock.patch.object(self.runner._log, "retention_days", return_value=14):
+            self.assertIsNone(self.runner._prune_logs(missing, datetime.datetime(2026, 1, 1)))
+
+    def test_print_tests_names_one_file_per_module(self):
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.runner, "changed_files", return_value=["a.py"]),
+            mock.patch.object(self.runner, "tests_for_change", return_value=["test_a"]),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(self.runner.main(["--print-tests"]), 0)
+        self.assertTrue(out.getvalue().strip().endswith(os.path.join("test", "test_a.py")))
+
 
 if __name__ == '__main__':
     unittest.main()

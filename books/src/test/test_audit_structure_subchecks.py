@@ -269,5 +269,39 @@ class GlossaryAndIndexContentTest(StructureGateCase):
         self.assertIn("Glossary builder scripts available", out)
 
 
+class GluedTableCase(unittest.TestCase):
+    """A table glued to the prose never renders as a table, so the gate names it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def test_a_table_without_a_preceding_blank_line_is_reported(self):
+        path = os.path.join(self.root, 'data/manuscript/ch1-test.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('# 第1章 测试\n\n## 1.1 节\n\n一句话。\n| a | b |\n| --- | --- |\n| 1 | 2 |\n')
+        code, out = _fixture.run_inproc(self.root, 'structure.py')
+        self.assertEqual(code, 1)
+        self.assertIn('表格前缺空行', out)
+
+
+class HeaderNotAloneCase(unittest.TestCase):
+    """A separator whose header is prose is not a table either."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def test_a_separator_under_prose_is_reported(self):
+        path = os.path.join(self.root, 'data/manuscript/ch1-test.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('# 第1章 测试\n\n## 1.1 节\n\n一句话。\n\n| --- | --- |\n| 1 | 2 |\n')
+        code, out = _fixture.run_inproc(self.root, 'structure.py')
+        self.assertEqual(code, 1)
+        self.assertIn('表头没有独占一行', out)
+
+
 if __name__ == "__main__":
     unittest.main()
