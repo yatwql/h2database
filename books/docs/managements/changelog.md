@@ -12,6 +12,8 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **门禁与测试都不再碰生产日志**：上一版只挡住了 pytest；真正的写入者是门禁运行器自己——`check_runner` 在导入时就给共享 logger 绑了生产日志（还留下一个空文件），子步骤（`make.py` 等）也继承不到隔离。现在：脚本入口在导入前就把日志目录定为 `books/logs/gate/`（进程级标记，模块被重新导入也不丢），子步骤同时拿到目录与标记；`_fixture.run_inproc` 在结束后还原所有 `BOOK_*` 变量，避免污染下一个用例。实测 `check-quick.sh` 与整套例运行期间 `books/logs/bookwright.log` **不被创建**。
+- **门禁运行不再写生产日志**：`check_runner` 的每次运行（pre-commit、check-quick、check-p0/p1）把自己的 logger 与所有子步骤重定向到 `books/logs/gate/`（新增 `_log.redirect()`），结束后恢复环境变量，进程内调用者不受影响；权限历史（`perf-history.jsonl`）随日志目录同去。实测 `check-quick.sh` 与整套例运行期间，`books/logs/bookwright.log` 字节与 mtime 均不变，门禁行落在 `logs/gate/bookwright.log`。
 - **测试写生产成为判据（plan-27）**：`src/test/conftest.py` 在会话开始时给 `books/logs` 与 `books/dist` 记清单（大小+mtime），结束时比对，有新增/消失/改写即把退出码改为 1 并逐条点名；比对函数在 `src/test/_isolation.py`，带两条用例（能红 + 对照）。实测故意写一行到 `logs/`，该次运行退出码 1；正常跑完整套 3,028 条，两份清单一致。
 - **五项任务立项**：plan-27 隔离判据（已收口）、plan-28 状态面板重复检查、plan-29 目录链接合进渲染、plan-30 四章读者侧洼地、plan-31 HTML 内联样式下沉，设计在 `docs/plan/<主题>/`。
 - **测试与生产彻底隔离（日志与产物）**：仓库日志里 919 条 `check p0` 与 6 次真实交付混在一起，根因有三处——`log_dir()` 允许测试进程沿用指向仓库的 `BOOK_LOG_DIR`、`perf_baseline` 硬编码 `BOOK_ROOT/logs/perf-history.jsonl`、写守卫只挡 `data/*` 不挡 `logs`/`dist`。现在：测试进程的 `log_dir()` 拒绝仓库目录（回落到会话临时目录或夹具书），性能历史走 `_perfhistory.path()`，`BOOK_TEST_GUARD` 增加 `logs` 与 `dist` 并覆盖 `ensure_dir`。跑完整套件后 `books/logs` 与 `books/dist` 字节与时间戳零变化。

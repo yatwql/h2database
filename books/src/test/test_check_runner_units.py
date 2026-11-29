@@ -88,8 +88,11 @@ class RunnerUnitsTest(unittest.TestCase):
         self.assertEqual(record['steps'][0]['argv'], ['ruff', 'check'])
         self.assertIn('git', record)
         # one writer per fact: the journal and the summary, nothing else
+        # a gate run also keeps its own log directory: its lines must not land in the
+        # shared run log, which is what a reader opens to see the last real build
         self.assertEqual(sorted(os.listdir(self.tmp.name)),
-                         ['check-p0-2026-11-24.jsonl', 'check-p0-2026-11-24.log'])
+                         ['check-p0-2026-11-24.jsonl', 'check-p0-2026-11-24.log', 'logs'])
+        self.assertTrue(os.path.isdir(os.path.join(self.tmp.name, 'logs', 'gate')))
 
     def test_two_runs_of_a_day_share_one_journal(self):
         """A day is the unit: the second run appends, it does not start a file."""

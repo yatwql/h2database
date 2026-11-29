@@ -556,6 +556,10 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
 
     ensure_tools_path()
 
+    # every `BOOK_*` variable an in-process run might set is restored afterwards: a
+    # script run as __main__ sets its own (a gate run names its log directory), and a
+    # variable that survives would redirect the next case's logging
+    previous_env = {k: v for k, v in os.environ.items() if k.startswith("BOOK_")}
     previous_root = os.environ.get("BOOK_ROOT")
     previous_log = os.environ.get("BOOK_LOG_DIR")
     # in-process runs share this process's log settings, so point them at the
@@ -577,6 +581,10 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
             buffer.write(exc.code + "\n")
         code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
     finally:
+        for key in [k for k in os.environ if k.startswith("BOOK_") and k not in previous_env]:
+            os.environ.pop(key, None)
+        for key, value in previous_env.items():
+            os.environ[key] = value
         sys.argv = previous_argv
         if previous_root is None:
             os.environ.pop("BOOK_ROOT", None)

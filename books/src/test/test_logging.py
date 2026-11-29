@@ -168,6 +168,11 @@ class LogDirBranchTest(unittest.TestCase):
         # only test the stub
         self.config = self.log._config.Config(self.root)
         self.addCleanup(self._clear_env)
+        # these cases simulate a production process, and a production process has no
+        # gate marker; the suite itself runs inside one, so it must be cleared here
+        patcher = mock.patch.dict(os.environ, {"BOOK_GATE_LOG_DIR": ""})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _clear_env(self):
         for name in ("BOOK_LOG_DIR", "BOOK_LOG_LEVEL", "PYTEST_VERSION"):

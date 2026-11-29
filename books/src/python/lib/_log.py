@@ -23,6 +23,7 @@ import tempfile
 from lib import _config
 
 _CONFIGURED = False
+_REDIRECT = ""
 DEFAULT_FORMAT = "%(asctime)s %(levelname)-7s %(name)-18s %(message)s"
 
 
@@ -70,7 +71,7 @@ def _test_log_dir() -> str:
 
 def log_file() -> str:
     """The rotating log file this process writes (empty when logging is off)."""
-    folder = log_dir()
+    folder = _REDIRECT or log_dir()
     return os.path.join(folder, f"{_config.app_name()}.log") if folder else ""
 
 
@@ -92,53 +93,77 @@ def _inside_repo(path: str) -> bool:
     return False
 
 
-def log_dir() -> str:
-    """Absolute path of the log directory (created on demand).
-
-    A test process never writes into the repository's log: the leak this rule closes
-    put 919 `check p0` lines from the suite next to six real deliveries, which is the
-    difference between a log a reader can use and one they cannot. A test that selected
-    a fixture book logs inside that book (it is already throwaway and the case can read
-    what was written); a test with no book logs in a per-session temporary directory.
-    """
-    settings = _settings()
-    override = os.environ.get("BOOK_LOG_DIR")
-    if _is_test_process():
-        try:
-            root = _config.current().root
-        except _config.ConfigError:
-            root = ""
-        fixture = root and os.path.abspath(root).startswith(tempfile.gettempdir())
-        if override and not _inside_repo(override):
-            path = override      # an explicit directory wins, unless it is the repo's
-        elif fixture:
-            path = os.path.join(root, settings["dir"])
-        else:
-            path = _test_log_dir()
-        try:
-            os.makedirs(path, exist_ok=True)
-        except OSError as exc:
-            sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
-            return ""
-        return path
-    if override:
-        path = override
-        try:
-            os.makedirs(path, exist_ok=True)
-        except OSError as exc:
-            sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
-            return ""
-        return path
-    try:
-        path = os.path.join(_config.current().root, settings["dir"])
-    except _config.ConfigError:
-        return ""  # console only until a book is selected
+def _usable(path: str, fallback_parent: bool = False) -> str:
+    """The directory if it can be created, else '' (or its parent) with a warning."""
+    if not path:
+        return ""
     try:
         os.makedirs(path, exist_ok=True)
     except OSError as exc:
         sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
-        return os.path.dirname(path)
+        return os.path.dirname(path) if fallback_parent else ""
     return path
+
+
+def _test_target(settings: dict) -> str:
+    """Where a test process may write: its own fixture book, or a session directory.
+
+    A test never reaches the repository's log. A case that selected a throwaway book
+    can read back what it wrote; a case with no book gets a per-session directory.
+    """
+    try:
+        root = _config.current().root
+    except _config.ConfigError:
+        root = ""
+    fixture = root and os.path.abspath(root).startswith(tempfile.gettempdir())
+    override = os.environ.get("BOOK_LOG_DIR")
+    gate = os.environ.get("BOOK_GATE_LOG_DIR")
+    if fixture and (not override or override == gate):
+        return os.path.join(root, settings["dir"])
+    if override and not _inside_repo(override):
+        return override            # an explicit directory wins, unless it is the repo's
+    if fixture:
+        return os.path.join(root, settings["dir"])
+    return _test_log_dir()
+
+
+def log_dir() -> str:
+    """Absolute path of the log directory (created on demand).
+
+    Production writes the run log under the book; a verification run keeps its own
+    directory (the marker survives a module reload, which is what let an in-process run
+    rebind the shared logger onto the production file mid-gate); a test process may only
+    use a throwaway book or a session directory.
+    """
+    settings = _settings()
+    if _is_test_process():
+        return _usable(_test_target(settings))
+    gate = os.environ.get("BOOK_GATE_LOG_DIR")
+    if gate:
+        return _usable(gate)
+    override = os.environ.get("BOOK_LOG_DIR")
+    if override:
+        return _usable(override)
+    try:
+        book_logs = os.path.join(_config.current().root, settings["dir"])
+    except _config.ConfigError:
+        return ""  # console only until a book is selected
+    return _usable(book_logs, fallback_parent=True)
+
+
+def redirect(folder: str) -> str:
+    """Point this process's file handler at another directory and rebuild it.
+
+    A gate run is verification, not a delivery: its lines belong beside its own reports,
+    not in the log the next reader opens to find out what the last real build did.
+    """
+    global _CONFIGURED, _REDIRECT
+    if not _usable(folder):
+        return ""
+    _REDIRECT = folder
+    _CONFIGURED = False
+    setup()
+    return folder
 
 
 def setup(level: str | None = None) -> logging.Logger:
