@@ -1889,6 +1889,17 @@ public void removeRow(SessionLocal session, Row row) {
 
 ## 5.1 SELECT 查询流程
 
+第5章的每条流程都从 `org.h2.command` 里发起。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.command` | 12 | 15,026 | This package contains the parser and the base classes for prepared SQL statements. |
+<!-- /generated -->
+
+包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
+
 ### 5.1.1 流程图
 ```text
 ┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐

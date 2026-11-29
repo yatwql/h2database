@@ -17,6 +17,18 @@
 
 ## 8.1 Optimizer 类架构
 
+本章的代码落在 `org.h2.table` 与 `org.h2.expression.analysis` 两个包里。本章正文以 `Optimizer` 为主线，没有专讲这两个包的小节，所以把它们的规模表开在首节。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.table` | 32 | 13,407 | Classes related to a table and table meta data. |
+| `org.h2.expression.analysis` | 11 | 2,878 | Base classes for data analysis operations and implementations of window functions. |
+<!-- /generated -->
+
+`org.h2.table` 的 `TableFilter` 与 `Table` 是 §8.3 代价模型和 §8.5 条件求值的输入，`org.h2.expression.analysis` 则给出窗口函数的基类。
+
 ### 8.1.1 类定义
 
 源码位置：`org/h2/command/query/Optimizer.java`

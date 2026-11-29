@@ -746,6 +746,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument('--block',
                         help='with --check-markers/--insert-markers: only these generated '
                              'blocks (comma-separated); the rest stay reported as missing')
+    parser.add_argument('--at',
+                        help='with --insert-markers: put every inserted block under this '
+                             'heading instead of the planned anchor (matched by prefix)')
     parser.add_argument('--plan', action='store_true',
                         help='只报告 --llm 会写哪些章、大约花多少调用，不写文件')
     parser.add_argument('--llm', action='store_true',

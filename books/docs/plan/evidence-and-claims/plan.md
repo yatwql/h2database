@@ -1,7 +1,7 @@
 # 依据化：实施计划
 
-> **状态：阶段 1 已落地**——claims 判据在门禁里运行，本书基数为 35 条；阶段 2 尚未开工，
-> 它的前置「已有事实块先上正文」只在一章试点。
+> **状态：阶段 1 与「阶段 2 之前」均已落地**——claims 判据在门禁里运行（本书基数为 35 条）；已有的三类事实块
+> 已进正文七处（`packages` 五章、`types` 一处、`coords` 一处），阶段 2 的 `failure`/`invariants` 与阶段 3 的 `paths` 尚未开工。
 >
 > 软件：bookwright — 源码分析成书工具 v0.2
 > 版本：v0.2
@@ -32,13 +32,21 @@
 2. `--refresh-facts` 必须字节不变；清单变化只动块内，正文一字不动；
 3. 表落在该章讨论这些包的小节；章里没有对应小节时开在该章首节，并在前后各写一句正文。
 
-**已做**：第7章（`[chapters.packages]` 里映射最多的章，四个包）落了四行包表，开在 §7.1 首——本章没有
-「模块版图」小节，按内容选锚会落到 §7.1，所以表开在该小节，前面一句引导交代这是本章的代码范围，
-后面一句把两类包分别指向 §7.4 与 §7.6，两句都在标记之外，`--refresh-facts` 不会动它们。两次生成
-字节相同；清单变化只动块内三行。同一轮修掉上游抽取：包注释取自 `package-info.java`，抽不到渲染 `—`。
+**已做**：三类块都上了正文，共七块。`packages` 五块：第7章（`[chapters.packages]` 里映射最多的
+章，四个包）开在 §7.1 首；ch3 §3.1、ch4-5 §5.1、ch6-1 §6.1、ch8 §8.1 四章按同一路径随后上块。
+`types` 一块在 ch3 §3.1（`org.h2.api` 的四个类型），`coords` 一块在 ch6-1 §6.1（`org.h2.value` 与
+`org.h2.result` 的公开入口行号）。每块前后各一句正文，都在标记之外，`--refresh-facts` 不会动它们；
+全书二次刷新字节相同，二次插块是 no-op。块落在哪一节由 `--at <标题前缀>` 指定——骨架标题由生成器写、
+小节标题由人写，自动锚按节号会落到别的小节（类型块会落到 §3.2.1「jdbc 包」），点名后块开在该小节
+标题之下、本节正文之前，块体仍由生成器产出。ch3、ch6-1、ch8 三章正文没有专讲本章主责包的小节，
+按第7章的先例开在首节并在引导句里说明。同一轮修掉上游抽取：包注释取自 `package-info.java`，
+抽不到渲染 `—`。
 
-**未做**：其余可渲染的七章仍未上块（ch6-2/ch6-3 不占章号，插块通路走不到），且除第 7 章外
-「正文有一句点名这张表」这件事还没有先例可循；`types`/`coords` 两块在正文里也还没有一处。
+**未做**：三处多章合一文件（ch1-2、ch9-10、ch11-12）没有包表——骨架对每个章号各出一块，插块通路
+取最后一块，块体只含第二个章号那半的余数（只有 `org.h2`、`org.h2.store.fs`、`org.h2.tools`），
+插进正文就是一句关于本章代码范围的假话；要么让骨架对这类文件只出一块，要么给块名带上章号，
+两条都改生成器的块布局。附录 A/B 不占包（骨架里是空表）、ch6-2/ch6-3 不占章号，同样跳过。
+`failure`/`invariants` 两块尚未抽取。
 
 ### 阶段 2：failure 与 invariants 事实块
 
@@ -61,6 +69,8 @@ books/.venv/bin/python books/src/python/make.py check --only claims
 books/.venv/bin/python books/src/python/ingest/digest.py
 books/.venv/bin/python books/src/python/ingest/chapters.py --refresh-facts
 books/.venv/bin/python books/src/python/ingest/chapters.py --insert-markers --block <块名> --apply
+books/.venv/bin/python books/src/python/ingest/chapters.py --insert-markers --block <块名> \
+    --only <章> --at <小节标题前缀> --apply
 ```
 
 ## 4. 回退

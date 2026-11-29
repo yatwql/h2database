@@ -13,6 +13,30 @@
 
 ## 3.1 包全景图
 
+本章主责两个包：`org.h2.api` 与 `org.h2.schema`。本章按八层架构组织，没有专讲这两个包的小节，所以把它们的规模表开在首节。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
+| `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
+<!-- /generated -->
+
+`org.h2.api` 是对外扩展接口，`org.h2.schema` 是 schema 对象的实现；两个包里规模最大的类型列在下面，行数与公开方法数决定先读哪个。
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
+| `Interval` | 636 | 33 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 353 | 13 | Interval qualifier. |
+| `H2Type` | 322 | 6 | Data types of H2. |
+<!-- /generated -->
+
+上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
+
 如图 3-1 所示，H2 Database 的源码根包为 `org.h2`，共包含约 843 个 Java 源文件，分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
 
 **图 3-1: org.h2 包分层依赖关系图**

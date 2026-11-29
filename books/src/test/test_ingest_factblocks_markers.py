@@ -135,6 +135,21 @@ class AnchorTest(unittest.TestCase):
         )
         self.assertEqual(self.blocks.suggest_anchor(self.lines(PROSE), ""), (0, "（章末）"))
 
+    def test_a_named_section_is_found_by_its_number(self):
+        self.assertEqual(
+            self.blocks.section_head(self.lines(PROSE), "1.2"), (8, "## 1.2 包与模块")
+        )
+
+    def test_a_named_section_accepts_the_full_title(self):
+        self.assertEqual(
+            self.blocks.section_head(self.lines(PROSE), "## 1.3 依赖方向"),
+            (12, "## 1.3 依赖方向"),
+        )
+
+    def test_a_named_section_that_matches_no_heading_is_none(self):
+        self.assertIsNone(self.blocks.section_head(self.lines(PROSE), "9.9"))
+        self.assertIsNone(self.blocks.section_head(self.lines(PROSE), "  "))
+
 
 class InsertTest(unittest.TestCase):
     def setUp(self):
@@ -195,10 +210,10 @@ class MarkerModeTest(unittest.TestCase):
         self.outline = {"chapters": [{"file": self.name, "packages": {}, "source_lines": 10}]}
 
     def args(self, *, insert: bool = False, apply: bool = False,
-             block: str | None = None) -> argparse.Namespace:
+             block: str | None = None, at: str | None = None) -> argparse.Namespace:
         return argparse.Namespace(
             only=None, check_markers=not insert, insert_markers=insert, apply=apply,
-            block=block,
+            block=block, at=at,
         )
 
     def run_mode(self, **kwargs) -> str:
@@ -282,6 +297,26 @@ class MarkerModeTest(unittest.TestCase):
             ["--insert-markers", "--apply", "--block", "packages,deps"]
         )
         self.assertEqual(namespace.block, "packages,deps")
+
+    def test_a_named_section_takes_the_block_below_its_heading(self):
+        self.run_mode(insert=True, apply=True, block="packages", at="1.3")
+        after = open(self.path, encoding="utf-8").read()
+        self.assertLess(after.index("## 1.3 依赖方向"), after.index("generated:packages"))
+        self.assertLess(after.index("generated:packages"), after.index("手写的依赖说明。"))
+
+    def test_a_named_section_that_matches_nothing_stops_the_run(self):
+        before = open(self.path, encoding="utf-8").read()
+        with self.assertRaises(SystemExit) as raised:
+            self.run_mode(insert=True, apply=True, block="packages", at="9.9")
+        self.assertEqual(getattr(raised.exception, "exit_code", None), 2)
+        self.assertIn("9.9", str(raised.exception))
+        self.assertEqual(open(self.path, encoding="utf-8").read(), before)
+
+    def test_the_section_selector_reaches_the_cli(self):
+        namespace = self.chapters._parser().parse_args(
+            ["--insert-markers", "--block", "packages", "--at", "7.1"]
+        )
+        self.assertEqual(namespace.at, "7.1")
 
 
 if __name__ == "__main__":

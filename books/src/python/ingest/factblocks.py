@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import re
 from typing import TypedDict
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _fsutil
 
 GENERATED_OPEN = '<!-- generated:{} -->'
 GENERATED_CLOSE = '<!-- /generated -->'
@@ -175,12 +175,38 @@ def suggest_anchor(lines: list[str], heading: str) -> tuple[int, str]:
     return index, line.strip()
 
 
+def section_head(lines: list[str], want: str) -> tuple[int, str] | None:
+    """Where a block opens the named section, and the heading it found there.
+
+    A skeleton heading is written by the generator and a chapter's own headings are
+    written by hand, so the automatic rules above can only guess when the two are
+    named differently. `--at` lets the caller name the section instead: the block
+    then opens it — right below the heading, above the section's own first line —
+    because a table standing between two sections belongs to neither. Matching is
+    by prefix, so `7.1` and `7.1 JDBC 层入口` both find `## 7.1 JDBC 层入口`.
+    """
+    needle = want.strip().lstrip('#').strip()
+    if not needle:
+        return None
+    for index, line in enumerate(lines, start=1):
+        if not HEADING_RE.match(line):
+            continue
+        title = _title(line)
+        if title == needle or title.startswith(f'{needle} '):
+            return index + 1, line.strip()
+    return None
+
+
 def plan_insertions(text: str, blocks: dict[str, list[str]],
-                    headings: dict[str, str] | None = None) -> MarkerPlan:
+                    headings: dict[str, str] | None = None,
+                    head: tuple[int, str] | None = None) -> MarkerPlan:
     """What a chapter is missing, and where each missing block would go.
 
     `blocks` and `headings` come from the rendered skeleton (`blocks_from_skeleton`,
-    `block_headings`); nothing is modified here — the caller prints the plan.
+    `block_headings`); nothing is modified here — the caller prints the plan. A
+    resolved `head` (`section_head`) overrules the per-block search for every block
+    in this run: the caller named that section, and a plan that quietly ignored it
+    would write the block somewhere the caller did not look.
     """
     state = marker_names(text)
     lines = text.splitlines()
@@ -188,7 +214,7 @@ def plan_insertions(text: str, blocks: dict[str, list[str]],
     missing = [name for name in blocks if name not in state['present']]
     plan: list[Insertion] = []
     for name in missing:
-        lineno, why = suggest_anchor(lines, headings.get(name, ''))
+        lineno, why = head or suggest_anchor(lines, headings.get(name, ''))
         plan.append({'name': name, 'line': lineno, 'anchor': why})
     return {'present': state['present'], 'missing': missing,
             'unclosed': state['unclosed'], 'duplicated': state['duplicated'],
@@ -372,7 +398,14 @@ def marker_mode(chapters: list[dict], args, *, spec, skeleton_for, path_of) -> i
         headings = block_headings(skeleton)
         path = path_of(name)
         text = _fsutil.read_text(path) if os.path.isfile(path) else ''
-        plan = plan_insertions(text, blocks, headings)
+        asked = getattr(args, 'at', None)
+        head = None
+        if asked:
+            head = section_head(text.splitlines(), asked)
+            if head is None:
+                raise _errors.ToolError(
+                    f'{name}: --at 找不到标题「{asked}」；先用 --check-markers 看规划', 2)
+        plan = plan_insertions(text, blocks, headings, head)
         unknown = restrict_plan(plan, blocks, selected_names(getattr(args, 'block', None)))
         report_plan(name, plan, blocks, unknown)
         if not args.insert_markers or not plan['plan'] or not args.apply:

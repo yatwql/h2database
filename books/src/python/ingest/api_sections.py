@@ -106,7 +106,7 @@ def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
     if coord_rows:
         L += [f'## {cn}.3.2 源码坐标明细', '']
         L += mark('coords', [
-            (f'本章主责包中 {len(coord_rows)} 个公开入口的行号，'
-             '按类聚簇，可直接跳转阅读。'), '',
+            (f'本章主责包中 {len(coord_rows)} 个公开入口的坐标，按类聚簇；'
+             '下表取前若干条，可直接跳转阅读。'), '',
             *table(['入口', '源码坐标'], coord_rows)])
     return L
