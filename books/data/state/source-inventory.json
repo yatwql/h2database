@@ -5,6 +5,14 @@
   "languages": [
     "java"
   ],
+  "invariant_words": [
+    "never",
+    "always",
+    "must",
+    "必须",
+    "绝不",
+    "只会"
+  ],
   "totals": {
     "packages": 58,
     "files": 843,
@@ -304,7 +312,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/api/Trigger.java",
-          "line": 55
+          "line": 54
         },
         {
           "type": "SQLException",
@@ -338,135 +346,123 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "The class must be public and must have a public non-argument constructor.",
+          "text": "A user-defined aggregate function needs to implement this interface. The class must be public…",
           "rel": "org/h2/api/Aggregate.java",
-          "line": 13
+          "line": 11
         },
         {
           "kind": "comment",
-          "text": "This method must return the H2 data type, org.h2.value.Value,",
+          "text": "This method must return the H2 data type, org.h2.value.Value, of the aggregate function, given…",
           "rel": "org/h2/api/Aggregate.java",
-          "line": 29
+          "line": 28
         },
         {
           "kind": "comment",
-          "text": "This method returns the computed aggregate value. This method must",
+          "text": "This method returns the computed aggregate value. This method must preserve previously added…",
           "rel": "org/h2/api/Aggregate.java",
-          "line": 51
+          "line": 50
         },
         {
           "kind": "comment",
-          "text": "preserve previously added values and must be able to reevaluate result if",
-          "rel": "org/h2/api/Aggregate.java",
-          "line": 52
-        },
-        {
-          "kind": "comment",
-          "text": "The class must be public and must have a public non-argument constructor.",
+          "text": "A user-defined aggregate function needs to implement this interface. The class must be public…",
           "rel": "org/h2/api/AggregateFunction.java",
-          "line": 13
+          "line": 11
         },
         {
           "kind": "comment",
-          "text": "This method must return the SQL type of the method, given the SQL type of",
+          "text": "This method must return the SQL type of the method, given the SQL type of the input data. The…",
           "rel": "org/h2/api/AggregateFunction.java",
-          "line": 34
+          "line": 33
         },
         {
           "kind": "comment",
-          "text": "This method returns the computed aggregate value. This method must",
+          "text": "This method returns the computed aggregate value. This method must preserve previously added…",
           "rel": "org/h2/api/AggregateFunction.java",
-          "line": 55
+          "line": 54
         },
         {
           "kind": "comment",
-          "text": "preserve previously added values and must be able to reevaluate result if",
-          "rel": "org/h2/api/AggregateFunction.java",
-          "line": 56
-        },
-        {
-          "kind": "comment",
-          "text": "the connection must be closed before the method returns.",
+          "text": "This method is called before the database is closed normally. It is safe to connect to the…",
           "rel": "org/h2/api/DatabaseEventListener.java",
-          "line": 107
+          "line": 104
         },
         {
           "kind": "comment",
-          "text": "should lock tables always in the same order, such as always lock table A",
+          "text": "The error with code <code>40001</code> is thrown when the database engine has detected a…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 341
+          "line": 331
         },
         {
           "kind": "comment",
-          "text": "Conversion from text to binary is supported, but the text must",
+          "text": "The error with code <code>90004</code> is thrown when trying to convert a text to binary, but…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 639
+          "line": 630
         },
         {
           "kind": "comment",
-          "text": "Column ID must be in the GROUP BY list.",
+          "text": "The error with code <code>90016</code> is thrown when a column was used in the expression list…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 756
+          "line": 747
         },
         {
           "kind": "comment",
-          "text": "the connection was opened, but never closed. In the finalizer of the",
+          "text": "The error with code <code>90018</code> is thrown when the connection was opened, but never…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 778
+          "line": 776
         },
         {
           "kind": "comment",
-          "text": "CREATE TABLE TEST(ID INT GENERATED ALWAYS AS IDENTITY, NAME VARCHAR);",
+          "text": "The error with code <code>90023</code> is thrown when trying to set a primary key on a…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 854
+          "line": 840
         },
         {
           "kind": "comment",
-          "text": "Order by expression ID must be in the result list in this case",
+          "text": "The error with code <code>90068</code> is thrown when the given expression that is used in the…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 1300
+          "line": 1290
         },
         {
           "kind": "comment",
-          "text": "the database. The collation of the database must be set when the",
+          "text": "The error with code <code>90089</code> is thrown when trying to change the collation while…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 1551
+          "line": 1548
         },
         {
           "kind": "comment",
-          "text": "never be thrown to the application, because such deleted should be",
+          "text": "The error with code <code>90112</code> is thrown when a row was deleted twice while locking…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 1769
+          "line": 1766
         },
         {
           "kind": "comment",
-          "text": "where the data is stored. The file name part of a database name must be",
+          "text": "The error with code <code>90138</code> is thrown when trying to open a persistent database…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 2071
+          "line": 2066
         },
         {
           "kind": "comment",
-          "text": "in the database. The serializer of the database must be set when the",
+          "text": "The error with code <code>90141</code> is thrown when trying to change the java object…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 2109
+          "line": 2106
         },
         {
           "kind": "comment",
-          "text": "CREATE TABLE TEST(A INT, B INT GENERATED ALWAYS AS (A + 1));",
+          "text": "The error with code <code>90154</code> is thrown when trying to assign a value to a generated…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 2239
+          "line": 2234
         },
         {
           "kind": "comment",
-          "text": "CREATE TABLE PARENT(ID INT PRIMARY KEY, K INT GENERATED ALWAYS AS (ID) UNIQUE);",
+          "text": "The error with code <code>90155</code> is thrown when trying to create a referential…",
           "rel": "org/h2/api/ErrorCode.java",
-          "line": 2250
+          "line": 2245
         },
         {
           "kind": "comment",
-          "text": "@throws SQLException if the operation must be undone",
+          "text": "This method is called for each triggered action. The method is called immediately when the…",
           "rel": "org/h2/api/Trigger.java",
-          "line": 79
+          "line": 59
         }
       ],
       "classes": [
@@ -825,21 +821,21 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "otherwise a referenced command can never match a complete",
+          "text": "Other rules, such as \"query\", may reference rules of commands. The statement terminator may…",
           "rel": "org/h2/bnf/Bnf.java",
-          "line": 107
+          "line": 104
         },
         {
           "kind": "comment",
-          "text": "can not always remove spaces here, because a repeat",
+          "text": "can not always remove spaces here, because a repeat rule for a-z would remove multiple words…",
           "rel": "org/h2/bnf/RuleFixed.java",
           "line": 224
         },
         {
           "kind": "comment",
-          "text": "is not #BLOCKED, it must be passed back to",
+          "text": "Enter a non-terminal rule during auto-completion. If the returned value is not #BLOCKED, it…",
           "rel": "org/h2/bnf/Sentence.java",
-          "line": 98
+          "line": 96
         }
       ],
       "classes": [
@@ -2371,9 +2367,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "@param scrollable if the result set must be scrollable (ignored)",
+          "text": "Execute a query and return the result. This method prepares everything and calls #query(long)…",
           "rel": "org/h2/command/Command.java",
-          "line": 181
+          "line": 175
         },
         {
           "kind": "comment",
@@ -2383,33 +2379,33 @@
         },
         {
           "kind": "comment",
-          "text": "@param scrollable if the result set must be scrollable",
+          "text": "Execute the query. @param maxRows: the maximum number of rows returned @param fetchSize: the…",
           "rel": "org/h2/command/CommandInterface.java",
-          "line": 592
+          "line": 587
         },
         {
           "kind": "comment",
-          "text": "Parse a query and prepare its expressions. Rights and literals must be",
+          "text": "Parse a query and prepare its expressions. Rights and literals must be already checked. @param…",
           "rel": "org/h2/command/Parser.java",
-          "line": 465
+          "line": 464
         },
         {
           "kind": "comment",
-          "text": "Unquoted identifier is never empty.",
+          "text": "Convert a-z to A-Z. This method is safe, because only A-Z characters are considered below.…",
           "rel": "org/h2/command/Parser.java",
-          "line": 628
+          "line": 624
         },
         {
           "kind": "comment",
-          "text": "column. The column must exist in exactly one filter of the chain;",
+          "text": "Find the table filter of a join chain that contains the specified column. The column must…",
           "rel": "org/h2/command/Parser.java",
-          "line": 2410
+          "line": 2408
         },
         {
           "kind": "comment",
-          "text": "Unquoted identifier is never empty.",
+          "text": "Convert a-z to A-Z. This method is safe, because only A-Z characters are considered below.…",
           "rel": "org/h2/command/Parser.java",
-          "line": 5346
+          "line": 5342
         },
         {
           "kind": "comment",
@@ -2425,15 +2421,15 @@
         },
         {
           "kind": "comment",
-          "text": "@return true if it must",
+          "text": "Check if the statement needs to be re-compiled. @return: true if it must",
           "rel": "org/h2/command/Prepared.java",
-          "line": 120
+          "line": 117
         },
         {
           "kind": "comment",
-          "text": "Set the prepare always flag.",
+          "text": "Set the prepare always flag. If set, the statement is re-compiled whenever it is executed.…",
           "rel": "org/h2/command/Prepared.java",
-          "line": 391
+          "line": 390
         }
       ],
       "classes": [
@@ -3328,14 +3324,14 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "FEATURE_NOT_SUPPORTED_1",
           "rel": "org/h2/command/ddl/CreateTable.java",
           "line": 145
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "TRIGGER_ALREADY_EXISTS_1",
           "rel": "org/h2/command/ddl/CreateTrigger.java",
           "line": 95
         },
@@ -3686,19 +3682,19 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "@param always whether value should be always generated, or null if \"set",
+          "text": "Set the column @param column: the column @param always: whether value should be always…",
           "rel": "org/h2/command/ddl/AlterSequence.java",
-          "line": 60
+          "line": 56
         },
         {
           "kind": "comment",
-          "text": "1.4.200 and older databases don't always have a unique constraint",
+          "text": "1.4.200 and older databases don't always have a unique constraint for each referential…",
           "rel": "org/h2/command/ddl/AlterTableAddConstraint.java",
-          "line": 108
+          "line": 107
         },
         {
           "kind": "comment",
-          "text": "if there is an index, it must match with the one declared",
+          "text": "if there is an index, it must match with the one declared we don't test ascending / descending",
           "rel": "org/h2/command/ddl/AlterTableAddConstraint.java",
           "line": 132
         },
@@ -3716,13 +3712,13 @@
         },
         {
           "kind": "comment",
-          "text": "and drop them - otherwise they will leak and never get cleaned up.",
+          "text": "TODO: if we added any table expressions that aren't used by this view, detect them and drop…",
           "rel": "org/h2/command/ddl/CreateView.java",
-          "line": 140
+          "line": 139
         },
         {
           "kind": "comment",
-          "text": "Domains may use sequences, constants and functions, so they must be",
+          "text": "Domains may use sequences, constants and functions, so they must be removed before them",
           "rel": "org/h2/command/ddl/DropDatabase.java",
           "line": 95
         }
@@ -6083,9 +6079,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "row and must be rejected as a duplicate match.",
+          "text": "Target rows as they were before this statement changed them with a WHEN MATCHED DELETE or…",
           "rel": "org/h2/command/dml/MergeUsing.java",
-          "line": 72
+          "line": 67
         },
         {
           "kind": "comment",
@@ -7078,65 +7074,59 @@
           "kind": "comment",
           "text": "Whether the result must only contain distinct rows.",
           "rel": "org/h2/command/query/Query.java",
-          "line": 127
+          "line": 126
         },
         {
           "kind": "comment",
-          "text": "union doesn't always know the parameter list of the left and",
+          "text": "union doesn't always know the parameter list of the left and right queries",
           "rel": "org/h2/command/query/Query.java",
           "line": 523
         },
         {
           "kind": "comment",
-          "text": "union doesn't always know the parameter list of the left and",
+          "text": "union doesn't always know the parameter list of the left and right queries",
           "rel": "org/h2/command/query/Query.java",
           "line": 577
         },
         {
           "kind": "comment",
-          "text": "@param mustBeInResult all order by expressions must be in the select list",
+          "text": "Initialize the order by list. This call may extend the expressions list. @param expressionSQL…",
           "rel": "org/h2/command/query/Query.java",
-          "line": 631
+          "line": 627
         },
         {
           "kind": "comment",
-          "text": "@param mustBeInResult all order by expressions must be in the select list",
+          "text": "Initialize the 'ORDER BY' or 'DISTINCT' expressions. @param expressionSQL: the select list SQL…",
           "rel": "org/h2/command/query/Query.java",
-          "line": 663
+          "line": 658
         },
         {
           "kind": "comment",
-          "text": "Check if this query will always return the same value and has no side",
+          "text": "Check if this query will always return the same value and has no side effects. @return: if…",
           "rel": "org/h2/command/query/Query.java",
-          "line": 1159
+          "line": 1158
         },
         {
           "kind": "comment",
-          "text": "@return if this query will always return the same value and has no side",
-          "rel": "org/h2/command/query/Query.java",
-          "line": 1162
-        },
-        {
-          "kind": "comment",
-          "text": "the index and the sort order must start",
+          "text": "the index and the sort order must start with the exact same columns",
           "rel": "org/h2/command/query/Select.java",
           "line": 654
         },
         {
           "kind": "assert",
-          "text": "lazy == (lazyResult != null) : lazy",
+          "text": "lazy == (lazyResult != null)",
           "rel": "org/h2/command/query/Select.java",
           "line": 888
         },
         {
           "kind": "comment",
-          "text": "outer joins: must not add index conditions such as",
+          "text": "outer joins: must not add index conditions such as \"c is null\" - example: create table…",
           "rel": "org/h2/command/query/Select.java",
           "line": 1261
         },
         {
           "kind": "comment",
-          "text": "this condition will always evaluate to true, but need to",
+          "text": "this condition will always evaluate to true, but need to add the parameter, so it can be set…",
           "rel": "org/h2/command/query/Select.java",
           "line": 1678
         },
@@ -7730,21 +7720,15 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "1.  Redistributions of source code must retain the above copyright notice,",
+          "text": "Copyright 2004-2026 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0…",
           "rel": "org/h2/compress/CompressLZF.java",
-          "line": 27
-        },
-        {
-          "kind": "comment",
-          "text": "2.  Redistributions in binary form must reproduce the above copyright",
-          "rel": "org/h2/compress/CompressLZF.java",
-          "line": 30
+          "line": 1
         },
         {
           "kind": "comment",
           "text": "Each data compression algorithm must implement this interface.",
           "rel": "org/h2/compress/Compressor.java",
-          "line": 10
+          "line": 9
         }
       ],
       "classes": [
@@ -7973,15 +7957,15 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "@return true if it must be checked before updating",
+          "text": "Check if this constraint needs to be checked before updating the data. @return: true if it…",
           "rel": "org/h2/constraint/Constraint.java",
-          "line": 158
+          "line": 155
         },
         {
           "kind": "comment",
           "text": "A unique constraint. This object always backed by a unique index.",
           "rel": "org/h2/constraint/ConstraintUnique.java",
-          "line": 21
+          "line": 20
         }
       ],
       "classes": [
@@ -8629,7 +8613,7 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "ERROR_SETTING_DATABASE_EVENT_LISTENER_2",
           "rel": "org/h2/engine/Database.java",
           "line": 1940
         },
@@ -8762,14 +8746,14 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CLUSTER_ERROR_DATABASE_RUNS_ALONE",
           "rel": "org/h2/engine/Engine.java",
           "line": 340
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CLUSTER_ERROR_DATABASE_RUNS_CLUSTERED_1",
           "rel": "org/h2/engine/Engine.java",
           "line": 343
         },
@@ -9078,27 +9062,21 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Returns the current timestamp with maximum resolution. The value must be",
+          "text": "Returns the current timestamp with maximum resolution. The value must be the same within a…",
           "rel": "org/h2/engine/CastDataProvider.java",
-          "line": 18
+          "line": 17
         },
         {
           "kind": "comment",
-          "text": "@param u the database URL (must start with jdbc:h2:)",
+          "text": "Create a connection info object. @param u: the database URL (must start with jdbc:h2:) @param…",
           "rel": "org/h2/engine/ConnectionInfo.java",
-          "line": 76
+          "line": 73
         },
         {
           "kind": "comment",
-          "text": "database must be within the directory",
+          "text": "database must be within the directory (with baseDir=/test, the database name must not be…",
           "rel": "org/h2/engine/ConnectionInfo.java",
           "line": 253
-        },
-        {
-          "kind": "comment",
-          "text": "(with baseDir=/test, the database name must not be",
-          "rel": "org/h2/engine/ConnectionInfo.java",
-          "line": 254
         },
         {
           "kind": "assert",
@@ -9108,7 +9086,7 @@
         },
         {
           "kind": "comment",
-          "text": "A remote client must not be able to have an arbitrary class",
+          "text": "A remote client must not be able to have an arbitrary class instantiated on the server while…",
           "rel": "org/h2/engine/Database.java",
           "line": 253
         },
@@ -9138,13 +9116,13 @@
         },
         {
           "kind": "comment",
-          "text": "never be successful",
+          "text": "this method can not be synchronized on the database object, as unlocking is also synchronized…",
           "rel": "org/h2/engine/Database.java",
-          "line": 788
+          "line": 785
         },
         {
           "kind": "comment",
-          "text": "must not keep the lock if it was not locked",
+          "text": "must not keep the lock if it was not locked otherwise updating sequences may cause a deadlock",
           "rel": "org/h2/engine/Database.java",
           "line": 868
         },
@@ -9180,31 +9158,31 @@
         },
         {
           "kind": "comment",
-          "text": "The default settings. Those must not be modified.",
+          "text": "INTERNAL. The default settings. Those must not be modified.",
           "rel": "org/h2/engine/DbSettings.java",
-          "line": 34
+          "line": 32
         },
         {
           "kind": "comment",
-          "text": "Always recompile prepared statements.",
+          "text": "Database setting <code>RECOMPILE_ALWAYS</code> (default: false). Always recompile prepared…",
           "rel": "org/h2/engine/DbSettings.java",
-          "line": 234
+          "line": 232
         },
         {
           "kind": "comment",
-          "text": "content is never overwritten. This setting has no effect if the database",
+          "text": "Database setting <code>REUSE_SPACE</code> (default: true). If disabled, all changes are…",
           "rel": "org/h2/engine/DbSettings.java",
-          "line": 241
+          "line": 238
         },
         {
           "kind": "comment",
-          "text": "method must only be called from one place, so it is not possible from the",
+          "text": "This method is called after validating username and password. If user name and password were…",
           "rel": "org/h2/engine/Engine.java",
-          "line": 380
+          "line": 370
         },
         {
           "kind": "comment",
-          "text": "the first correct password must be blocked,",
+          "text": "the first correct password must be blocked, otherwise parallel attacks are possible",
           "rel": "org/h2/engine/Engine.java",
           "line": 391
         },
@@ -9212,37 +9190,37 @@
           "kind": "comment",
           "text": "CHAR values are always right-padded with spaces.",
           "rel": "org/h2/engine/Mode.java",
-          "line": 88
+          "line": 87
         },
         {
           "kind": "comment",
           "text": "NULL values of columns are never distinct.",
           "rel": "org/h2/engine/NullsDistinct.java",
-          "line": 27
+          "line": 26
         },
         {
           "kind": "comment",
-          "text": "being prepared. The user must be an admin, and the statement must not be",
+          "text": "Check that a function reserved for admins may be used in the statement being prepared. The…",
           "rel": "org/h2/engine/SessionLocal.java",
-          "line": 318
+          "line": 316
         },
         {
           "kind": "comment",
-          "text": "Get the value of the specified user defined variable. This method always",
+          "text": "Get the value of the specified user defined variable. This method always returns a value; it…",
           "rel": "org/h2/engine/SessionLocal.java",
-          "line": 374
+          "line": 373
         },
         {
           "kind": "comment",
-          "text": "Parse a query and prepare its expressions. Rights and literals must be",
+          "text": "Parse a query and prepare its expressions. Rights and literals must be already checked. @param…",
           "rel": "org/h2/engine/SessionLocal.java",
-          "line": 629
+          "line": 628
         },
         {
           "kind": "comment",
-          "text": "Remember that the given LOB value must be removed at commit.",
+          "text": "Remember that the given LOB value must be removed at commit. @param v: the value",
           "rel": "org/h2/engine/SessionLocal.java",
-          "line": 1409
+          "line": 1408
         },
         {
           "kind": "comment",
@@ -9252,45 +9230,45 @@
         },
         {
           "kind": "comment",
-          "text": "must reset the cancel at here,",
+          "text": "must reset the cancel at here, otherwise it is still used",
           "rel": "org/h2/engine/SessionLocal.java",
           "line": 1615
         },
         {
           "kind": "comment",
-          "text": "Compare two values with the current comparison mode. The values must be",
+          "text": "Compare two values with the current comparison mode. The values must be of the same type.…",
           "rel": "org/h2/engine/SessionLocal.java",
-          "line": 2061
+          "line": 2060
         },
         {
           "kind": "comment",
-          "text": "OPEN_NEW must be removed now, otherwise",
+          "text": "OPEN_NEW must be removed now, otherwise opening a session with AUTO_SERVER fails if another…",
           "rel": "org/h2/engine/SessionRemote.java",
           "line": 358
         },
         {
           "kind": "comment",
-          "text": "must connect to this database in server mode",
+          "text": "opened an embedded connection now - must connect to this database in server mode unfortunately",
           "rel": "org/h2/engine/SessionRemote.java",
-          "line": 541
+          "line": 540
         },
         {
           "kind": "comment",
-          "text": "They can be set within the application, but this must be done before loading",
+          "text": "The constants defined in this class are initialized from system properties. Some system…",
           "rel": "org/h2/engine/SysProperties.java",
-          "line": 25
+          "line": 11
         },
         {
           "kind": "comment",
-          "text": "This value must be a power of 2.",
+          "text": "System property <code>h2.objectCacheSize</code> (default: 1024). The maximum number of objects…",
           "rel": "org/h2/engine/SysProperties.java",
-          "line": 261
+          "line": 258
         },
         {
           "kind": "comment",
-          "text": "column of type OTHER. It must be the same on client and server to work",
+          "text": "System property <code>h2.javaObjectSerializer</code> (default: null). The JavaObjectSerializer…",
           "rel": "org/h2/engine/SysProperties.java",
-          "line": 371
+          "line": 367
         }
       ],
       "classes": [
@@ -10588,81 +10566,69 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Scale must be max(leftScale, rightScale).",
+          "text": "Precision is implementation-defined. Scale must be max(leftScale, rightScale). Choose the…",
           "rel": "org/h2/expression/BinaryOperation.java",
-          "line": 184
+          "line": 183
         },
         {
           "kind": "comment",
-          "text": "Scale must be leftScale + rightScale.",
+          "text": "Precision is implementation-defined. Scale must be leftScale + rightScale. Use sum of…",
           "rel": "org/h2/expression/BinaryOperation.java",
-          "line": 199
+          "line": 198
         },
         {
           "kind": "comment",
-          "text": "Get the SQL statement of this expression. This may not always be the",
+          "text": "Get the SQL statement of this expression. This may not always be the original SQL statement…",
           "rel": "org/h2/expression/Expression.java",
-          "line": 176
+          "line": 175
         },
         {
           "kind": "comment",
-          "text": "Get the SQL statement of this expression. This may not always be the",
+          "text": "Get the SQL statement of this expression. This may not always be the original SQL statement…",
           "rel": "org/h2/expression/Expression.java",
-          "line": 190
+          "line": 189
         },
         {
           "kind": "comment",
-          "text": "Get the SQL statement of this expression. This may not always be the",
+          "text": "Get the SQL statement of this expression. This may not always be the original SQL statement…",
           "rel": "org/h2/expression/Expression.java",
-          "line": 218
-        },
-        {
-          "kind": "comment",
-          "text": "')' are always appended.",
-          "rel": "org/h2/expression/Expression.java",
-          "line": 220
-        },
-        {
-          "kind": "comment",
-          "text": "Get the SQL statement of this expression. This may not always be the",
-          "rel": "org/h2/expression/Expression.java",
-          "line": 233
-        },
-        {
-          "kind": "comment",
-          "text": "')' are never appended.",
-          "rel": "org/h2/expression/Expression.java",
-          "line": 235
-        },
-        {
-          "kind": "comment",
-          "text": "Check if this expression will always return the same value.",
-          "rel": "org/h2/expression/Expression.java",
-          "line": 300
-        },
-        {
-          "kind": "comment",
-          "text": "Check if this expression will always return the NULL value.",
-          "rel": "org/h2/expression/Expression.java",
-          "line": 309
-        },
-        {
-          "kind": "comment",
-          "text": "a plain condition), so the reference must be qualified to stay",
-          "rel": "org/h2/expression/ExpressionColumn.java",
-          "line": 146
-        },
-        {
-          "kind": "comment",
-          "text": "so this column must not participate in resolution to",
-          "rel": "org/h2/expression/ExpressionColumn.java",
           "line": 217
         },
         {
           "kind": "comment",
-          "text": "a sequence expression must not be used.",
+          "text": "Get the SQL statement of this expression. This may not always be the original SQL statement…",
+          "rel": "org/h2/expression/Expression.java",
+          "line": 232
+        },
+        {
+          "kind": "comment",
+          "text": "Check if this expression will always return the same value. @return: if the expression is…",
+          "rel": "org/h2/expression/Expression.java",
+          "line": 299
+        },
+        {
+          "kind": "comment",
+          "text": "Check if this expression will always return the NULL value. @return: if the expression is…",
+          "rel": "org/h2/expression/Expression.java",
+          "line": 308
+        },
+        {
+          "kind": "comment",
+          "text": "An unqualified reference to a common column of NATURAL JOIN or JOIN ... USING. The regenerated…",
+          "rel": "org/h2/expression/ExpressionColumn.java",
+          "line": 142
+        },
+        {
+          "kind": "comment",
+          "text": "A right-side operand column of NATURAL JOIN or JOIN ... USING. An unqualified name references…",
+          "rel": "org/h2/expression/ExpressionColumn.java",
+          "line": 213
+        },
+        {
+          "kind": "comment",
+          "text": "Can the expression be added to a condition of an outer query. Example: ROWNUM() can't be added…",
           "rel": "org/h2/expression/ExpressionVisitor.java",
-          "line": 126
+          "line": 122
         },
         {
           "kind": "assert",
@@ -10672,15 +10638,15 @@
         },
         {
           "kind": "comment",
-          "text": "This method must be called after all the parameters have been set. It",
+          "text": "This method must be called after all the parameters have been set. It checks if the parameter…",
           "rel": "org/h2/expression/ExpressionWithVariableParameters.java",
-          "line": 24
+          "line": 23
         },
         {
           "kind": "comment",
-          "text": "ValueNull.INSTANCE, but should never be accessed.",
+          "text": "This special expression represents the default value. It is used for UPDATE statements of the…",
           "rel": "org/h2/expression/ValueExpression.java",
-          "line": 30
+          "line": 27
         }
       ],
       "classes": [
@@ -13069,15 +13035,15 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "parameters are always evaluatable, but",
+          "text": "parameters are always evaluatable, but we need to check if the value is set (at prepare time)…",
           "rel": "org/h2/expression/condition/CompareLike.java",
           "line": 230
         },
         {
           "kind": "comment",
-          "text": "It means the comparison will always yield FALSE. Example: 1=0.",
+          "text": "This is a pseudo comparison type that is only used for index conditions. It means the…",
           "rel": "org/h2/expression/condition/Comparison.java",
-          "line": 93
+          "line": 91
         },
         {
           "kind": "comment",
@@ -13087,15 +13053,15 @@
         },
         {
           "kind": "comment",
-          "text": "must not compare constants. example: NOT(B=2 AND B=3)",
+          "text": "a=b AND a=c must not compare constants. example: NOT(B=2 AND B=3)",
           "rel": "org/h2/expression/condition/Comparison.java",
-          "line": 625
+          "line": 624
         },
         {
           "kind": "comment",
-          "text": "the value list (at least two elements); all values must be",
+          "text": "Create a new IN(..) condition. @param session: the session @param left: the expression before…",
           "rel": "org/h2/expression/condition/ConditionInConstantSet.java",
-          "line": 51
+          "line": 40
         }
       ],
       "classes": [
@@ -14691,14 +14657,14 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "INVALID_TO_CHAR_FORMAT",
           "rel": "org/h2/expression/function/ToCharFunction.java",
           "line": 311
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "INVALID_TO_CHAR_FORMAT",
           "rel": "org/h2/expression/function/ToCharFunction.java",
           "line": 351
         },
@@ -14712,7 +14678,7 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Unknown capitalization strategy:",
           "rel": "org/h2/expression/function/ToCharFunction.java",
           "line": 1101
         },
@@ -15979,9 +15945,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Whether the function always returns the same result for the same",
+          "text": "Whether the function always returns the same result for the same parameters. @return: true if…",
           "rel": "org/h2/expression/function/table/TableFunction.java",
-          "line": 78
+          "line": 77
         }
       ],
       "classes": [
@@ -16150,7 +16116,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 172
+          "line": 171
         },
         {
           "type": "SQLException",
@@ -16178,7 +16144,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 290
+          "line": 289
         },
         {
           "type": "DbException",
@@ -16192,7 +16158,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 322
+          "line": 321
         },
         {
           "type": "DbException",
@@ -16220,7 +16186,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 367
+          "line": 366
         },
         {
           "type": "DbException",
@@ -16262,14 +16228,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 575
+          "line": 574
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 605
+          "line": 604
         },
         {
           "type": "DbException",
@@ -16283,28 +16249,28 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 763
+          "line": 762
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 768
+          "line": 767
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 802
+          "line": 801
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 897
+          "line": 896
         },
         {
           "type": "SQLException",
@@ -16381,7 +16347,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 153
+          "line": 152
         },
         {
           "type": "SQLException",
@@ -16409,28 +16375,28 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 239
+          "line": 238
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 265
+          "line": 264
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 288
+          "line": 287
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 293
+          "line": 292
         },
         {
           "type": "SQLException",
@@ -16451,7 +16417,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 383
+          "line": 382
         },
         {
           "type": "SQLException",
@@ -16472,14 +16438,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 441
+          "line": 440
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 550
+          "line": 549
         },
         {
           "type": "SQLException",
@@ -16597,45 +16563,39 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "</li><li>SCORE (float) the relevance score. This value is always 1.0",
+          "text": "Searches from the full text index for this database. The returned result set has the following…",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 278
+          "line": 272
         },
         {
           "kind": "comment",
-          "text": "<li>SCORE (float) the relevance score. This value is always 1.0",
+          "text": "Searches from the full text index for this database. The result contains the primary key data…",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 309
+          "line": 298
         },
         {
           "kind": "comment",
-          "text": "common words that must not be indexed. The default ignore list is empty.",
+          "text": "Change the ignore list. The ignore list is a comma separated list of common words that must…",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 332
+          "line": 330
         },
         {
           "kind": "comment",
-          "text": "If indexes already exist at the time this list is changed, reindex must",
+          "text": "Change the whitespace characters. The whitespace characters are used to separate words. If…",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 333
+          "line": 357
         },
         {
           "kind": "comment",
-          "text": "changed, reindex must be called.",
+          "text": "Throw a SQLException with the given message. @param message: the message @return: never…",
           "rel": "org/h2/fulltext/FullText.java",
-          "line": 360
+          "line": 1156
         },
         {
           "kind": "comment",
-          "text": "@return never returns normally",
-          "rel": "org/h2/fulltext/FullText.java",
-          "line": 1160
-        },
-        {
-          "kind": "comment",
-          "text": "must be escaped to avoid conflicts",
+          "text": "column names that start with _ must be escaped to avoid conflicts with internal field names…",
           "rel": "org/h2/fulltext/FullTextLucene.java",
-          "line": 673
+          "line": 672
         }
       ],
       "classes": [
@@ -17095,45 +17055,45 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "next() must be called before accessing data.",
+          "text": "A cursor is a helper object to iterate through an index. For indexes are sorted (such as the b…",
           "rel": "org/h2/index/Cursor.java",
-          "line": 17
+          "line": 11
         },
         {
           "kind": "comment",
-          "text": "Count of unique columns. Unique columns, if any, are always first columns",
+          "text": "Count of unique columns. Unique columns, if any, are always first columns in the lists.",
           "rel": "org/h2/index/Index.java",
-          "line": 71
+          "line": 70
         },
         {
           "kind": "comment",
-          "text": "@param masks per-column comparison bit masks, null means 'always false',",
+          "text": "Estimate the cost to search for rows given the search mask. There is one element per column in…",
           "rel": "org/h2/index/Index.java",
-          "line": 261
+          "line": 255
         },
         {
           "kind": "comment",
-          "text": "@return a cursor (never null)",
+          "text": "Find the first (or last) value of this index. The cursor returned is positioned on the correct…",
           "rel": "org/h2/index/Index.java",
-          "line": 330
+          "line": 323
         },
         {
           "kind": "comment",
-          "text": "Returns count of unique columns. Unique columns, if any, are always first",
+          "text": "Returns count of unique columns. Unique columns, if any, are always first columns in the…",
           "rel": "org/h2/index/Index.java",
-          "line": 486
+          "line": 485
         },
         {
           "kind": "comment",
-          "text": "still need a real sort from that point on, so it must disqualify the discount",
+          "text": "Unlike running out of index columns, or a direction/null-ordering mismatch on an…",
           "rel": "org/h2/index/Index.java",
-          "line": 677
+          "line": 674
         },
         {
           "kind": "comment",
           "text": "A bit of a search mask meaning 'the condition is always false'.",
           "rel": "org/h2/index/IndexCondition.java",
-          "line": 66
+          "line": 65
         },
         {
           "kind": "assert",
@@ -17143,33 +17103,21 @@
         },
         {
           "kind": "comment",
-          "text": "Check if the result is always false.",
+          "text": "Check if the result is always false. @return: true if the result will always be false",
           "rel": "org/h2/index/IndexCondition.java",
-          "line": 403
+          "line": 402
         },
         {
           "kind": "comment",
-          "text": "@return true if the result will always be false",
-          "rel": "org/h2/index/IndexCondition.java",
-          "line": 405
-        },
-        {
-          "kind": "comment",
-          "text": "problem, as nulls never match anyway",
+          "text": "if the index column is sorted the other way, we swap end and start NULLS_FIRST / NULLS_LAST is…",
           "rel": "org/h2/index/IndexCursor.java",
-          "line": 148
+          "line": 146
         },
         {
           "kind": "comment",
-          "text": "elements in the same order. All column of the index must match the column in the columns array, ",
+          "text": "Return true if Index#getIndexColumns() and the columns parameter contains the same elements in…",
           "rel": "org/h2/index/IndexCursor.java",
-          "line": 314
-        },
-        {
-          "kind": "comment",
-          "text": "it must be a VIEW index (where the column is null).",
-          "rel": "org/h2/index/IndexCursor.java",
-          "line": 315
+          "line": 312
         },
         {
           "kind": "comment",
@@ -17181,25 +17129,25 @@
           "kind": "comment",
           "text": "Whether index must be iterated in reverse order.",
           "rel": "org/h2/index/IndexSort.java",
-          "line": 28
+          "line": 27
         },
         {
           "kind": "comment",
-          "text": "whether index must be iterated in reverse order",
+          "text": "Creates an index sorting information for complete index sort. @param index: the index @param…",
           "rel": "org/h2/index/IndexSort.java",
-          "line": 38
+          "line": 32
         },
         {
           "kind": "comment",
-          "text": "whether index must be iterated in reverse order",
+          "text": "Creates an index sorting information for index sort. @param index: the index @param…",
           "rel": "org/h2/index/IndexSort.java",
-          "line": 53
+          "line": 44
         },
         {
           "kind": "comment",
-          "text": "Returns whether index must be iterated in reverse order.",
+          "text": "Returns whether index must be iterated in reverse order. @return: true for reverse order…",
           "rel": "org/h2/index/IndexSort.java",
-          "line": 81
+          "line": 80
         },
         {
           "kind": "assert",
@@ -18016,7 +17964,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcArray.java",
-          "line": 238
+          "line": 237
         },
         {
           "type": "DbException",
@@ -18184,7 +18132,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 153
+          "line": 152
         },
         {
           "type": "SQLException",
@@ -18198,14 +18146,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 179
+          "line": 178
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 192
+          "line": 191
         },
         {
           "type": "SQLException",
@@ -18695,7 +18643,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1208
+          "line": 1207
         },
         {
           "type": "SQLException",
@@ -18723,7 +18671,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1272
+          "line": 1271
         },
         {
           "type": "SQLException",
@@ -18842,7 +18790,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1493
+          "line": 1492
         },
         {
           "type": "SQLException",
@@ -18856,21 +18804,21 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1522
+          "line": 1521
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1538
+          "line": 1537
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1554
+          "line": 1553
         },
         {
           "type": "SQLException",
@@ -18898,21 +18846,21 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1610
+          "line": 1609
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1625
+          "line": 1624
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1641
+          "line": 1640
         },
         {
           "type": "SQLException",
@@ -18933,7 +18881,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 1687
+          "line": 1686
         },
         {
           "type": "SQLException",
@@ -19213,7 +19161,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcConnection.java",
-          "line": 251
+          "line": 250
         },
         {
           "type": "SQLException",
@@ -19346,7 +19294,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcConnection.java",
-          "line": 677
+          "line": 676
         },
         {
           "type": "SQLException",
@@ -19416,7 +19364,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcConnection.java",
-          "line": 894
+          "line": 893
         },
         {
           "type": "SQLException",
@@ -19645,14 +19593,14 @@
         {
           "type": "SQLClientInfoException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Property name '",
           "rel": "org/h2/jdbc/JdbcConnection.java",
           "line": 1604
         },
         {
           "type": "SQLClientInfoException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Client info name '",
           "rel": "org/h2/jdbc/JdbcConnection.java",
           "line": 1618
         },
@@ -19773,7 +19721,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 205
+          "line": 204
         },
         {
           "type": "SQLException",
@@ -19843,14 +19791,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 471
+          "line": 470
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 529
+          "line": 528
         },
         {
           "type": "SQLException",
@@ -19920,14 +19868,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 883
+          "line": 882
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 920
+          "line": 919
         },
         {
           "type": "SQLException",
@@ -20060,7 +20008,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 2415
+          "line": 2414
         },
         {
           "type": "SQLException",
@@ -20116,7 +20064,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 2657
+          "line": 2656
         },
         {
           "type": "SQLException",
@@ -20130,7 +20078,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 2731
+          "line": 2730
         },
         {
           "type": "IOException",
@@ -20438,7 +20386,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jdbc/JdbcPreparedStatement.java",
-          "line": 549
+          "line": 548
         },
         {
           "type": "SQLException",
@@ -23083,381 +23031,267 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "This method always returns an Object[].",
+          "text": "Returns the value as a Java array. This method always returns an Object[]. @return: the Object…",
           "rel": "org/h2/jdbc/JdbcArray.java",
-          "line": 46
+          "line": 44
         },
         {
           "kind": "comment",
-          "text": "This method always returns an Object[].",
+          "text": "Returns the value as a Java array. This method always returns an Object[]. @param map: is…",
           "rel": "org/h2/jdbc/JdbcArray.java",
-          "line": 63
+          "line": 61
         },
         {
           "kind": "comment",
-          "text": "object count. This method always returns an Object[].",
+          "text": "Returns the value as a Java array. A subset of the array is returned, starting from the index…",
           "rel": "org/h2/jdbc/JdbcArray.java",
-          "line": 85
+          "line": 82
         },
         {
           "kind": "comment",
-          "text": "object count. This method always returns an Object[].",
+          "text": "Returns the value as a Java array. A subset of the array is returned, starting from the index…",
           "rel": "org/h2/jdbc/JdbcArray.java",
-          "line": 107
+          "line": 104
         },
         {
           "kind": "comment",
-          "text": "must be 1, meaning the whole Blob data is set.",
+          "text": "Fills the Blob. This is only supported for new, empty Blob objects that were created with…",
           "rel": "org/h2/jdbc/JdbcBlob.java",
+          "line": 98
+        },
+        {
+          "kind": "comment",
+          "text": "Get a writer to update the Blob. This is only supported for new, empty Blob objects that were…",
+          "rel": "org/h2/jdbc/JdbcBlob.java",
+          "line": 162
+        },
+        {
+          "kind": "comment",
+          "text": "Represents a callable statement. <p> Thread safety: the callable statement is not thread-safe.…",
+          "rel": "org/h2/jdbc/JdbcCallableStatement.java",
+          "line": 36
+        },
+        {
+          "kind": "comment",
+          "text": "Get a writer to update the Clob. This is only supported for new, empty Clob objects that were…",
+          "rel": "org/h2/jdbc/JdbcClob.java",
           "line": 101
         },
         {
           "kind": "comment",
-          "text": "OutputStream.close() is called. The position must be 1, meaning the whole",
-          "rel": "org/h2/jdbc/JdbcBlob.java",
-          "line": 166
-        },
-        {
-          "kind": "comment",
-          "text": "callable statement is used by multiple threads access to it must be",
-          "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 40
-        },
-        {
-          "kind": "comment",
-          "text": "synchronized. The single synchronized block must include assignment of",
-          "rel": "org/h2/jdbc/JdbcCallableStatement.java",
-          "line": 41
-        },
-        {
-          "kind": "comment",
-          "text": "is only updated when Writer.close() is called. The position must be 1,",
+          "text": "Fills the Clob. This is only supported for new, empty Clob objects that were created with…",
           "rel": "org/h2/jdbc/JdbcClob.java",
-          "line": 105
+          "line": 160
         },
         {
           "kind": "comment",
-          "text": "must be 1, meaning the whole Clob data is set.",
+          "text": "Fills the Clob. This is only supported for new, empty Clob objects that were created with…",
           "rel": "org/h2/jdbc/JdbcClob.java",
-          "line": 163
+          "line": 189
         },
         {
           "kind": "comment",
-          "text": "must be 1, meaning the whole Clob data is set.",
-          "rel": "org/h2/jdbc/JdbcClob.java",
-          "line": 192
-        },
-        {
-          "kind": "comment",
-          "text": "Set a client property. This method always throws a SQLClientInfoException",
+          "text": "Set a client property. This method always throws a SQLClientInfoException in standard mode. In…",
           "rel": "org/h2/jdbc/JdbcConnection.java",
-          "line": 1571
+          "line": 1570
         },
         {
           "kind": "comment",
-          "text": "method always throws a SQLClientInfoException in standard mode. In",
+          "text": "Set the client properties. This replaces all existing properties. This method always throws a…",
           "rel": "org/h2/jdbc/JdbcConnection.java",
-          "line": 1642
+          "line": 1640
         },
         {
           "kind": "comment",
-          "text": "This value must stay like that, see",
+          "text": "This value must stay like that, see https://hibernate.atlassian.net/browse/HHH-2682",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
           "line": 77
         },
         {
           "kind": "comment",
-          "text": "<li>TYPE_CAT (String) always null</li>",
+          "text": "Gets the list of tables in the database. The result set is sorted by TABLE_TYPE, TABLE_SCHEM…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 130
+          "line": 120
         },
         {
           "kind": "comment",
-          "text": "<li>TYPE_SCHEM (String) always null</li>",
+          "text": "Gets the list of columns. The result set is sorted by TABLE_SCHEM, TABLE_NAME, and…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 131
+          "line": 161
         },
         {
           "kind": "comment",
-          "text": "<li>TYPE_NAME (String) always null</li>",
+          "text": "Gets the list of indexes for this database. The primary key index (if there is one) is also…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 132
+          "line": 219
         },
         {
           "kind": "comment",
-          "text": "<li>SELF_REFERENCING_COL_NAME (String) always null</li>",
+          "text": "Gets the primary key columns for a table. The result set is sorted by TABLE_SCHEM, and…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 133
+          "line": 267
         },
         {
           "kind": "comment",
-          "text": "<li>REF_GENERATION (String) always null</li>",
+          "text": "Gets the list of procedure columns. The result set is sorted by PROCEDURE_SCHEM…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 134
+          "line": 485
         },
         {
           "kind": "comment",
-          "text": "<li>SCOPE_CATALOG (String) always null</li>",
+          "text": "Gets the list of columns that best identifier a row in a table. The list is ordered by SCOPE.…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 185
+          "line": 685
         },
         {
           "kind": "comment",
-          "text": "<li>SCOPE_SCHEMA (String) always null</li>",
+          "text": "Get the list of columns that are update when any value is updated. The result set is always…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 186
+          "line": 724
         },
         {
           "kind": "comment",
-          "text": "<li>SCOPE_TABLE (String) always null</li>",
+          "text": "Gets the list of primary key columns that are referenced by a table. The result set is sorted…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 187
+          "line": 758
         },
         {
           "kind": "comment",
-          "text": "<li>ASC_OR_DESC (String) ascending or descending (always 'A')</li>",
+          "text": "Gets the list of foreign key columns that reference a table. The result set is sorted by…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 237
+          "line": 801
         },
         {
           "kind": "comment",
-          "text": "<li>FILTER_CONDITION (String) filter condition (always empty)</li>",
+          "text": "Gets the list of foreign key columns that references a table, as well as the list of primary…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 241
+          "line": 844
         },
         {
           "kind": "comment",
-          "text": "@param table table name (must be specified)",
+          "text": "Returns the default escape character for DatabaseMetaData search patterns. @return: the…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 247
+          "line": 1087
         },
         {
           "kind": "comment",
-          "text": "@param table table name (must be specified)",
+          "text": "Returns whether database always returns generated keys if valid names or indexes of columns…",
           "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 283
+          "line": 2687
         },
         {
           "kind": "comment",
-          "text": "(always DatabaseMetaData.procedureColumnIn)</li>",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 497
-        },
-        {
-          "kind": "comment",
-          "text": "<li>COLUMN_DEF (String) always null</li>",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 508
-        },
-        {
-          "kind": "comment",
-          "text": "<li>IS_NULLABLE (String) always \"YES\"</li>",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 514
-        },
-        {
-          "kind": "comment",
-          "text": "<li>SCOPE (short) scope of result (always bestRowSession)</li>",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 690
-        },
-        {
-          "kind": "comment",
-          "text": "<li>PSEUDO_COLUMN (short) (always bestRowNotPseudo)</li>",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 698
-        },
-        {
-          "kind": "comment",
-          "text": "@param table table name (must be specified)",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 704
-        },
-        {
-          "kind": "comment",
-          "text": "The result set is always empty.",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 726
-        },
-        {
-          "kind": "comment",
-          "text": "@param table table name (must be specified)",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 742
-        },
-        {
-          "kind": "comment",
-          "text": "<li>DEFERRABILITY (short) deferrable or not (always",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 779
-        },
-        {
-          "kind": "comment",
-          "text": "<li>DEFERRABILITY (short) deferrable or not (always",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 822
-        },
-        {
-          "kind": "comment",
-          "text": "<li>DEFERRABILITY (short) deferrable or not (always",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 866
-        },
-        {
-          "kind": "comment",
-          "text": "@param primaryTable the name of the primary table (must be specified)",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 873
-        },
-        {
-          "kind": "comment",
-          "text": "@param foreignTable the name of the foreign table (must be specified)",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 877
-        },
-        {
-          "kind": "comment",
-          "text": "@return the default escape character (always '\\', independent on the",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 1091
-        },
-        {
-          "kind": "comment",
-          "text": "Returns whether database always returns generated keys if valid names or",
-          "rel": "org/h2/jdbc/JdbcDatabaseMetaData.java",
-          "line": 2688
-        },
-        {
-          "kind": "comment",
-          "text": "(the LOB must be set completely before read).",
+          "text": "Check the state of the LOB and throws the exception when check failed (the LOB must be set…",
           "rel": "org/h2/jdbc/JdbcLob.java",
-          "line": 119
+          "line": 117
         },
         {
           "kind": "comment",
-          "text": "Always returns parameterModeIn.",
+          "text": "Returns the parameter mode. Always returns parameterModeIn. @param param: the column index…",
           "rel": "org/h2/jdbc/JdbcParameterMetaData.java",
-          "line": 57
+          "line": 55
         },
         {
           "kind": "comment",
-          "text": "It always returns true.",
+          "text": "Checks if this parameter is signed. It always returns true. @param param: the column index…",
           "rel": "org/h2/jdbc/JdbcParameterMetaData.java",
-          "line": 149
+          "line": 147
         },
         {
           "kind": "comment",
-          "text": "prepared statement is used by multiple threads access to it must be",
+          "text": "Represents a prepared statement. <p> Thread safety: the prepared statement is not thread-safe.…",
           "rel": "org/h2/jdbc/JdbcPreparedStatement.java",
-          "line": 62
+          "line": 58
         },
         {
           "kind": "comment",
-          "text": "synchronized. The single synchronized block must include assignment of",
-          "rel": "org/h2/jdbc/JdbcPreparedStatement.java",
-          "line": 63
-        },
-        {
-          "kind": "comment",
-          "text": "Thread safety: the result set is not thread-safe and must not be used by",
+          "text": "Represents a result set. <p> Column labels are case-insensitive, quotes are not supported. The…",
           "rel": "org/h2/jdbc/JdbcResultSet.java",
-          "line": 66
+          "line": 59
         },
         {
           "kind": "comment",
-          "text": "Inserts the current row. The current position must be the insert row.",
+          "text": "Inserts the current row. The current position must be the insert row. @throws SQLException: if…",
           "rel": "org/h2/jdbc/JdbcResultSet.java",
-          "line": 3322
+          "line": 3321
         },
         {
           "kind": "comment",
-          "text": "It always returns true.",
+          "text": "Checks if this column is case sensitive. It always returns true. @param column: the column…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 190
+          "line": 188
         },
         {
           "kind": "comment",
-          "text": "It always returns true.",
+          "text": "Checks if this column is searchable. It always returns true. @param column: the column index…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 208
+          "line": 206
         },
         {
           "kind": "comment",
-          "text": "It always returns false.",
+          "text": "Checks if this is a currency column. It always returns false. @param column: the column index…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 226
+          "line": 224
         },
         {
           "kind": "comment",
-          "text": "It always returns false.",
+          "text": "Checks if this column is read only. It always returns false. @param column: the column index…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 281
+          "line": 279
         },
         {
           "kind": "comment",
-          "text": "It always returns true.",
+          "text": "Checks whether it is possible for a write on this column to succeed. It always returns true.…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 299
+          "line": 297
         },
         {
           "kind": "comment",
-          "text": "It always returns false.",
+          "text": "Checks whether a write on this column will definitely succeed. It always returns false. @param…",
           "rel": "org/h2/jdbc/JdbcResultSetMetaData.java",
-          "line": 317
+          "line": 315
         },
         {
           "kind": "comment",
-          "text": "used by multiple threads access to it must be synchronized. The single",
+          "text": "Represents a statement. <p> Thread safety: the statement is not thread-safe. If the same…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 31
+          "line": 27
         },
         {
           "kind": "comment",
-          "text": "synchronized block must include execution of the command and all operations",
+          "text": "Gets the first warning reported by calls on this object. This driver does not support…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 32
+          "line": 385
         },
         {
           "kind": "comment",
-          "text": "This driver does not support warnings, and will always return null.",
+          "text": "Gets the maximum number of bytes for a result set column. @return: always 0 for no limit…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 387
+          "line": 618
         },
         {
           "kind": "comment",
-          "text": "@return always 0 for no limit",
+          "text": "Cancels a currently running statement. This method must be called from within another thread…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 621
+          "line": 672
         },
         {
           "kind": "comment",
-          "text": "This method must be called from within another",
+          "text": "Gets the current query timeout in seconds. This method will return 0 if no query timeout is…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 674
+          "line": 710
         },
         {
           "kind": "comment",
-          "text": "way than calling setQueryTimeout, this method will always return",
+          "text": "Moves to the next result set - however there is always only one result set. This call also…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 716
+          "line": 930
         },
         {
           "kind": "comment",
-          "text": "Moves to the next result set - however there is always only one result",
+          "text": "Move to the next result set. This method always returns false. @param current…",
           "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 931
-        },
-        {
-          "kind": "comment",
-          "text": "Returns true if there is a next result set (that means - it always",
-          "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 933
-        },
-        {
-          "kind": "comment",
-          "text": "This method always returns false.",
-          "rel": "org/h2/jdbc/JdbcStatement.java",
-          "line": 953
+          "line": 951
         }
       ],
       "classes": [
@@ -24887,13 +24721,6 @@
       },
       "failures": [
         {
-          "type": "Exception",
-          "mode": "throws",
-          "reason": "",
-          "rel": "org/h2/jdbcx/JdbcConnectionPool.java",
-          "line": 49
-        },
-        {
           "type": "IllegalArgumentException",
           "mode": "throw",
           "reason": "Invalid maxConnections value:",
@@ -25184,15 +25011,15 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "it must close it in order to return it to the pool.",
+          "text": "Retrieves a connection from the connection pool. If <code>maxConnections</code> connections…",
           "rel": "org/h2/jdbcx/JdbcConnectionPool.java",
-          "line": 183
+          "line": 178
         },
         {
           "kind": "comment",
-          "text": "set, TMNOFLAGS must be used.",
+          "text": "Get the list of prepared transaction branches. This method is called by the transaction…",
           "rel": "org/h2/jdbcx/JdbcXAConnection.java",
-          "line": 184
+          "line": 179
         }
       ],
       "classes": [
@@ -25454,7 +25281,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/jmx/DatabaseInfo.java",
-          "line": 70
+          "line": 69
         },
         {
           "type": "Exception",
@@ -25590,15 +25417,15 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "If the SQL statement contains this text, then it is never added to the",
+          "text": "If the SQL statement contains this text, then it is never added to the SQL exception. Hiding…",
           "rel": "org/h2/message/DbException.java",
-          "line": 50
+          "line": 49
         },
         {
           "kind": "comment",
-          "text": "The backend of the trace system must implement this interface. Two",
+          "text": "The backend of the trace system must implement this interface. Two implementations are…",
           "rel": "org/h2/message/TraceWriter.java",
-          "line": 9
+          "line": 8
         }
       ],
       "classes": [
@@ -25971,35 +25798,35 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "%s: Internal Error. Unhandled case: %s",
           "rel": "org/h2/mode/ToDateTokenizer.java",
           "line": 234
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "%s: Internal Error. Unhandled case: %s",
           "rel": "org/h2/mode/ToDateTokenizer.java",
           "line": 294
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "%s: Internal Error. Unhandled case: %s",
           "rel": "org/h2/mode/ToDateTokenizer.java",
           "line": 343
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "%s: Internal Error. Unhandled case: %s",
           "rel": "org/h2/mode/ToDateTokenizer.java",
           "line": 438
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "%s: Internal Error. Unhandled case: %s",
           "rel": "org/h2/mode/ToDateTokenizer.java",
           "line": 459
         },
@@ -26023,13 +25850,13 @@
           "kind": "comment",
           "text": "If this function always returns the same value for the same parameters.",
           "rel": "org/h2/mode/FunctionInfo.java",
-          "line": 39
+          "line": 38
         },
         {
           "kind": "comment",
-          "text": "if this function always returns the same value for the same",
+          "text": "Creates new instance of built-in function information. @param name: the name of the function…",
           "rel": "org/h2/mode/FunctionInfo.java",
-          "line": 58
+          "line": 43
         }
       ],
       "classes": [
@@ -26595,7 +26422,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 1472
+          "line": 1471
         },
         {
           "type": "DataUtils",
@@ -27089,25 +26916,25 @@
         },
         {
           "kind": "assert",
-          "text": "57 <= headerLength && headerLength <= 94 : headerLength + \" \" + getHeader()",
+          "text": "57 <= headerLength && headerLength <= 94",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 250
         },
         {
           "kind": "assert",
-          "text": "maxLenLive <= maxLen : maxLenLive + \" > \" + maxLen",
+          "text": "maxLenLive <= maxLen",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 296
         },
         {
           "kind": "assert",
-          "text": "buffer != null || isAllocated() : this;  // chunk has been at least serialized",
+          "text": "buffer != null || isAllocated()",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 441
         },
         {
           "kind": "assert",
-          "text": "isAllocated() || buffer != null : this;  // chunk has been at least serialized",
+          "text": "isAllocated() || buffer != null",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 491
         },
@@ -27125,13 +26952,13 @@
         },
         {
           "kind": "assert",
-          "text": "pageNo >= 0 && pageNo < pageCount : pageNo + \" // \" +  pageCount",
+          "text": "pageNo >= 0 && pageNo < pageCount",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 562
         },
         {
           "kind": "assert",
-          "text": "!occupancy.get(pageNo) : pageNo + \" \" + this + \" \" + occupancy",
+          "text": "!occupancy.get(pageNo)",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 563
         },
@@ -27143,31 +26970,31 @@
         },
         {
           "kind": "assert",
-          "text": "pinCount >= 0 : this",
+          "text": "pinCount >= 0",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 579
         },
         {
           "kind": "assert",
-          "text": "pageCountLive >= 0 : this",
+          "text": "pageCountLive >= 0",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 580
         },
         {
           "kind": "assert",
-          "text": "pinCount <= pageCountLive : this",
+          "text": "pinCount <= pageCountLive",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 581
         },
         {
           "kind": "assert",
-          "text": "maxLenLive >= 0 : this",
+          "text": "maxLenLive >= 0",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 582
         },
         {
           "kind": "assert",
-          "text": "(pageCountLive == 0) == (maxLenLive == 0) : this",
+          "text": "(pageCountLive == 0) == (maxLenLive == 0)",
           "rel": "org/h2/mvstore/Chunk.java",
           "line": 583
         },
@@ -27197,9 +27024,9 @@
         },
         {
           "kind": "comment",
-          "text": "@param buff the target buffer (must be large enough)",
+          "text": "Write characters from a string (without the length). @param buff: the target buffer (must be…",
           "rel": "org/h2/mvstore/DataUtils.java",
-          "line": 307
+          "line": 304
         },
         {
           "kind": "assert",
@@ -27245,9 +27072,9 @@
         },
         {
           "kind": "comment",
-          "text": "according to various tests this does not always work as expected",
+          "text": "How long to retain old, persisted chunks, in milliseconds. A chunk that contains no live data…",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 412
+          "line": 401
         },
         {
           "kind": "assert",
@@ -27263,9 +27090,9 @@
         },
         {
           "kind": "comment",
-          "text": "since this deque is unbounded, offerFirst() always return true",
+          "text": "if chunk is not ready yet, put it back and exit since this deque is unbounded, offerFirst()…",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 709
+          "line": 708
         },
         {
           "kind": "assert",
@@ -27281,31 +27108,31 @@
         },
         {
           "kind": "assert",
-          "text": "!chunk.isLive() : chunk",
+          "text": "!chunk.isLive()",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 902
         },
         {
           "kind": "comment",
-          "text": "StackOverflowException is always looming here, and good solution is due.",
+          "text": "It is \"chicken and egg\" problem on store opening - in order to figure out existing chunks we…",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 1167
+          "line": 1165
         },
         {
           "kind": "comment",
-          "text": "Get a buffer for writing. This caller must synchronize on the store",
+          "text": "Get a buffer for writing. This caller must synchronize on the store before calling the method…",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 1280
+          "line": 1279
         },
         {
           "kind": "comment",
-          "text": "Release a buffer for writing. This caller must synchronize on the store",
+          "text": "Release a buffer for writing. This caller must synchronize on the store before calling the…",
           "rel": "org/h2/mvstore/FileStore.java",
-          "line": 1296
+          "line": 1295
         },
         {
           "kind": "assert",
-          "text": "lastChunk != null : lastChunkId + \" (\"+chunkId+\") \" + chunks",
+          "text": "lastChunk != null",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 1498
         },
@@ -27323,7 +27150,7 @@
         },
         {
           "kind": "assert",
-          "text": "layoutRootReference.version == version : layoutRootReference.version + \" != \" + version",
+          "text": "layoutRootReference.version == version",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 1576
         },
@@ -27341,19 +27168,19 @@
         },
         {
           "kind": "assert",
-          "text": "rpi != null;         // since nobody else retrieves from queue",
+          "text": "rpi != null",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 1655
         },
         {
           "kind": "assert",
-          "text": "rpi.version < version : rpi + \" < \" + version",
+          "text": "rpi.version < version",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 1656
         },
         {
           "kind": "assert",
-          "text": "!mvStore.isOpen() || chunk != null : chunkId",
+          "text": "!mvStore.isOpen() || chunk != null",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 1659
         },
@@ -27377,7 +27204,7 @@
         },
         {
           "kind": "assert",
-          "text": "toc.length == chunk.pageCount : toc.length + \" != \" + chunk.pageCount",
+          "text": "toc.length == chunk.pageCount",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 2162
         },
@@ -27389,13 +27216,13 @@
         },
         {
           "kind": "assert",
-          "text": "chunk == lastChunk || layout.containsKey(Chunk.getMetaKey(chunk.id)) : chunk",
+          "text": "chunk == lastChunk || layout.containsKey(Chunk.getMetaKey(chunk.id))",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 2190
         },
         {
           "kind": "assert",
-          "text": "chunk != null : \"Layout map contains metadata for non-existent chunk \" + chunkId +",
+          "text": "chunk != null — \"Layout map contains metadata for non-existent chunk \" + chunkId +",
           "rel": "org/h2/mvstore/FileStore.java",
           "line": 2197
         },
@@ -27413,19 +27240,19 @@
         },
         {
           "kind": "assert",
-          "text": "set.nextSetBit(start) == -1 || set.nextSetBit(start) >= start + blocks :",
+          "text": "set.nextSetBit(start) == -1 || set.nextSetBit(start) >= start + blocks",
           "rel": "org/h2/mvstore/FreeSpaceBitSet.java",
           "line": 154
         },
         {
           "kind": "assert",
-          "text": "set.nextClearBit(start) >= start + blocks :",
+          "text": "set.nextClearBit(start) >= start + blocks",
           "rel": "org/h2/mvstore/FreeSpaceBitSet.java",
           "line": 199
         },
         {
           "kind": "assert",
-          "text": "!res || areValuesEqual(valueType, oldValue, result) : oldValue + \" != \" + result",
+          "text": "!res || areValuesEqual(valueType, oldValue, result)",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 575
         },
@@ -27449,21 +27276,21 @@
         },
         {
           "kind": "assert",
-          "text": "!getRoot().isLockedByCurrentThread() : getRoot()",
+          "text": "!getRoot().isLockedByCurrentThread()",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 945
         },
         {
           "kind": "assert",
-          "text": "m.getVersion() <= version : m.getVersion() + \" <= \" + version",
+          "text": "m.getVersion() <= version",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1027
         },
         {
           "kind": "comment",
-          "text": "Get the map type. When opening an existing map, the map type must match.",
+          "text": "Get the map type. When opening an existing map, the map type must match. @return: the map type",
           "rel": "org/h2/mvstore/MVMap.java",
-          "line": 1083
+          "line": 1082
         },
         {
           "kind": "assert",
@@ -27473,13 +27300,13 @@
         },
         {
           "kind": "assert",
-          "text": "pos.index < 0 : pos.index",
+          "text": "pos.index < 0",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1235
         },
         {
           "kind": "assert",
-          "text": "index == pos.page.getKeyCount() : index + \" != \" + pos.page.getKeyCount()",
+          "text": "index == pos.page.getKeyCount()",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1237
         },
@@ -27509,7 +27336,7 @@
         },
         {
           "kind": "comment",
-          "text": "condition below should always be true, but older versions (up to 1.4.197)",
+          "text": "condition below should always be true, but older versions (up to 1.4.197) may create…",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1342
         },
@@ -27539,7 +27366,7 @@
         },
         {
           "kind": "comment",
-          "text": "condition below should always be false, but older",
+          "text": "condition below should always be false, but older versions (up to 1.4.197) may create…",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1755
         },
@@ -27551,39 +27378,39 @@
         },
         {
           "kind": "assert",
-          "text": "attempt > 0 || !locked : attempt + \" \" + rootReference",
+          "text": "attempt > 0 || !locked",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1890
         },
         {
           "kind": "assert",
-          "text": "!rootReference.isLockedByCurrentThread() : rootReference",
+          "text": "!rootReference.isLockedByCurrentThread()",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1964
         },
         {
           "kind": "assert",
-          "text": "updateAttemptCounter >= 0 : updateAttemptCounter",
+          "text": "updateAttemptCounter >= 0",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1991
         },
         {
           "kind": "assert",
-          "text": "updateCounter >= 0 : updateCounter",
+          "text": "updateCounter >= 0",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1993
         },
         {
           "kind": "assert",
-          "text": "updateAttemptCounter >= updateCounter : updateAttemptCounter + \" >= \" + updateCounter",
+          "text": "updateAttemptCounter >= updateCounter",
           "rel": "org/h2/mvstore/MVMap.java",
           "line": 1994
         },
         {
           "kind": "comment",
-          "text": "@return the new root reference (never null)",
+          "text": "Unlock the root page, the new root being null. @return: the new root reference (never null)",
           "rel": "org/h2/mvstore/MVMap.java",
-          "line": 2003
+          "line": 2000
         },
         {
           "kind": "assert",
@@ -27605,31 +27432,37 @@
         },
         {
           "kind": "comment",
-          "text": "New updates must not be initiated, unless they are part of a closing procedure itself.",
+          "text": "TODO: Documentation - rolling docs review: at \"Metadata Map\" - better document that writes are…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 142
+          "line": 43
         },
         {
           "kind": "comment",
-          "text": "encryption key, and it must be supplied.",
+          "text": "Store is about to close now, but is still operational. Outstanding store operation by…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 336
+          "line": 139
         },
         {
           "kind": "comment",
-          "text": "encryption key, and it must be supplied.",
+          "text": "Compact database file by copying only live pages. @param fileName: to compact @param compress…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 354
+          "line": 329
         },
         {
           "kind": "comment",
-          "text": "directory must already exist.",
+          "text": "Copy all live pages from the source store to the target store. @param sourceFileName: the name…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 536
+          "line": 345
+        },
+        {
+          "kind": "comment",
+          "text": "Open a store in exclusive mode. For a file-based store, the parent directory must already…",
+          "rel": "org/h2/mvstore/MVStore.java",
+          "line": 534
         },
         {
           "kind": "assert",
-          "text": "builder.getKeyType() == null || map.getKeyType().getClass().equals(builder.getKeyType().getClass",
+          "text": "builder.getKeyType() == null ||…",
           "rel": "org/h2/mvstore/MVStore.java",
           "line": 581
         },
@@ -27647,7 +27480,7 @@
         },
         {
           "kind": "assert",
-          "text": "state == STATE_OPEN : state",
+          "text": "state == STATE_OPEN",
           "rel": "org/h2/mvstore/MVStore.java",
           "line": 807
         },
@@ -27671,7 +27504,7 @@
         },
         {
           "kind": "assert",
-          "text": "rootReference.version <= version : rootReference.version + \" > \" + version",
+          "text": "rootReference.version <= version",
           "rel": "org/h2/mvstore/MVStore.java",
           "line": 1006
         },
@@ -27683,15 +27516,15 @@
         },
         {
           "kind": "comment",
-          "text": "according to various tests this does not always work as expected",
+          "text": "How long to retain old, persisted chunks, in milliseconds. A chunk that contains no live data…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 1266
+          "line": 1255
         },
         {
           "kind": "comment",
-          "text": "Now it's honored in all cases (although H2 always sets it to zero).",
+          "text": "Get the oldest version to retain. We keep at least number of previous versions specified by…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 1315
+          "line": 1310
         },
         {
           "kind": "comment",
@@ -27701,7 +27534,7 @@
         },
         {
           "kind": "assert",
-          "text": "version <= currentVersion : version + \" <= \" + currentVersion",
+          "text": "version <= currentVersion",
           "rel": "org/h2/mvstore/MVStore.java",
           "line": 1334
         },
@@ -27713,9 +27546,9 @@
         },
         {
           "kind": "comment",
-          "text": "because we should never seek storeLock while holding",
+          "text": "condition below is to prevent potential deadlock, because we should never seek storeLock while…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 1399
+          "line": 1398
         },
         {
           "kind": "assert",
@@ -27725,7 +27558,7 @@
         },
         {
           "kind": "assert",
-          "text": "txCounter != currentTxCounter : txCounter",
+          "text": "txCounter != currentTxCounter",
           "rel": "org/h2/mvstore/MVStore.java",
           "line": 1828
         },
@@ -27743,13 +27576,13 @@
         },
         {
           "kind": "comment",
-          "text": "automatically created. The parent directory already must exist.",
+          "text": "Use the following file name. If the file does not exist, it is automatically created. The…",
           "rel": "org/h2/mvstore/MVStore.java",
-          "line": 2027
+          "line": 2025
         },
         {
           "kind": "comment",
-          "text": "Chunks are not always contiguous (due to chunk compaction/move/drop and space re-use)",
+          "text": "Chunks are not always contiguous (due to chunk compaction/move/drop and space re-use) Blocks…",
           "rel": "org/h2/mvstore/MVStoreTool.java",
           "line": 157
         },
@@ -27773,9 +27606,9 @@
         },
         {
           "kind": "comment",
-          "text": "Search the key in this page using a binary search. Instead of always",
+          "text": "Search the key in this page using a binary search. Instead of always starting the search in…",
           "rel": "org/h2/mvstore/Page.java",
-          "line": 402
+          "line": 401
         },
         {
           "kind": "assert",
@@ -27785,13 +27618,13 @@
         },
         {
           "kind": "assert",
-          "text": "index <= keyCount : index + \" > \" + keyCount",
+          "text": "index <= keyCount",
           "rel": "org/h2/mvstore/Page.java",
           "line": 558
         },
         {
           "kind": "assert",
-          "text": "getTotalCount() > 0 : this",
+          "text": "getTotalCount() > 0",
           "rel": "org/h2/mvstore/Page.java",
           "line": 704
         },
@@ -27815,15 +27648,9 @@
         },
         {
           "kind": "comment",
-          "text": "Always stamped with the saved position (by #resetPos()) before",
+          "text": "The position, if known, or 0. <p> Always stamped with the saved position (by #resetPos())…",
           "rel": "org/h2/mvstore/Page.java",
-          "line": 1060
-        },
-        {
-          "kind": "comment",
-          "text": "#page is cleared, and never reset to 0 afterwards.",
-          "rel": "org/h2/mvstore/Page.java",
-          "line": 1061
+          "line": 1057
         },
         {
           "kind": "assert",
@@ -27839,7 +27666,7 @@
         },
         {
           "kind": "assert",
-          "text": "count == p.getTotalCount() : count + \" != \" + p.getTotalCount()",
+          "text": "count == p.getTotalCount()",
           "rel": "org/h2/mvstore/Page.java",
           "line": 1125
         },
@@ -27851,9 +27678,9 @@
         },
         {
           "kind": "comment",
-          "text": "an empty leaf that was never saved",
+          "text": "in recovery mode a page that cannot be read is replaced by an empty leaf that was never saved",
           "rel": "org/h2/mvstore/Page.java",
-          "line": 1205
+          "line": 1204
         },
         {
           "kind": "assert",
@@ -27875,7 +27702,7 @@
         },
         {
           "kind": "assert",
-          "text": "!isComplete() || totalCount == calculateTotalCount() :",
+          "text": "!isComplete() || totalCount == calculateTotalCount()",
           "rel": "org/h2/mvstore/Page.java",
           "line": 1265
         },
@@ -27911,9 +27738,9 @@
         },
         {
           "kind": "comment",
-          "text": "false - new chunk is always allocated at the end of file",
+          "text": "Allocation mode: false - new chunk is always allocated at the end of file true - new chunk is…",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
-          "line": 39
+          "line": 37
         },
         {
           "kind": "assert",
@@ -27923,7 +27750,7 @@
         },
         {
           "kind": "assert",
-          "text": "chunk != null && chunk.isAllocated() : chunk",
+          "text": "chunk != null && chunk.isAllocated()",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
           "line": 150
         },
@@ -27935,7 +27762,7 @@
         },
         {
           "kind": "assert",
-          "text": "!mvStore.isLockedByCurrentThread() || getFileLengthInUse() == measureFileLengthInUse() :",
+          "text": "!mvStore.isLockedByCurrentThread() || getFileLengthInUse() == measureFileLengthInUse()",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
           "line": 179
         },
@@ -27947,9 +27774,9 @@
         },
         {
           "kind": "comment",
-          "text": "never claim space which is actually occupied by real data.",
+          "text": "Build the free space list. Chunks which still hold live data are marked first, so that a stale…",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
-          "line": 350
+          "line": 348
         },
         {
           "kind": "assert",
@@ -27959,15 +27786,9 @@
         },
         {
           "kind": "comment",
-          "text": "shouldWriteStoreHeader() must see the previous chunk, but writeStoreHeader()",
+          "text": "shouldWriteStoreHeader() must see the previous chunk, but writeStoreHeader() must reference…",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
           "line": 412
-        },
-        {
-          "kind": "comment",
-          "text": "must reference the chunk just written; update lastChunk here, not after return",
-          "rel": "org/h2/mvstore/RandomAccessStore.java",
-          "line": 413
         },
         {
           "kind": "assert",
@@ -28007,13 +27828,13 @@
         },
         {
           "kind": "comment",
-          "text": "block should always move closer to the beginning of the file",
+          "text": "in the absence of a reserved area, block should always move closer to the beginning of the file",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
-          "line": 701
+          "line": 700
         },
         {
           "kind": "assert",
-          "text": "reservedAreaHigh > 0 || block <= chunk.block : block + \" \" + chunk",
+          "text": "reservedAreaHigh > 0 || block <= chunk.block",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
           "line": 702
         },
@@ -28031,7 +27852,7 @@
         },
         {
           "kind": "assert",
-          "text": "result == measureFileLengthInUse() : result + \" != \" + measureFileLengthInUse()",
+          "text": "result == measureFileLengthInUse()",
           "rel": "org/h2/mvstore/RandomAccessStore.java",
           "line": 735
         },
@@ -28043,13 +27864,13 @@
         },
         {
           "kind": "assert",
-          "text": "r.holdCount == 0 || r.ownerId == Thread.currentThread().getId() //",
+          "text": "r.holdCount == 0 || r.ownerId == Thread.currentThread().getId()",
           "rel": "org/h2/mvstore/RootReference.java",
           "line": 84
         },
         {
           "kind": "assert",
-          "text": "r.holdCount > 0 && r.ownerId == Thread.currentThread().getId() //",
+          "text": "r.holdCount > 0 && r.ownerId == Thread.currentThread().getId()",
           "rel": "org/h2/mvstore/RootReference.java",
           "line": 98
         },
@@ -28061,7 +27882,7 @@
         },
         {
           "kind": "assert",
-          "text": "(previous = rootRef.previous) == null || previous.getAppendCounter() == 0 //",
+          "text": "(previous = rootRef.previous) == null || previous.getAppendCounter() == 0",
           "rel": "org/h2/mvstore/RootReference.java",
           "line": 181
         },
@@ -28933,49 +28754,43 @@
           "kind": "comment",
           "text": "The map array. The size is always a power of 2.",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 542
+          "line": 541
         },
         {
           "kind": "comment",
-          "text": "There is always at least one entry: the head entry.",
+          "text": "The stack of recently referenced elements. This includes all hot entries, and the recently…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 586
+          "line": 580
         },
         {
           "kind": "comment",
-          "text": "There is always at least one entry: the head entry.",
+          "text": "The queue of resident cold entries. <p> There is always at least one entry: the head entry.",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 598
+          "line": 595
         },
         {
           "kind": "comment",
-          "text": "There is always at least one entry: the head entry.",
+          "text": "The queue of non-resident cold entries. <p> There is always at least one entry: the head entry.",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 605
+          "line": 602
         },
         {
           "kind": "comment",
-          "text": "@param len the number of hash table buckets (must be a power of 2)",
+          "text": "Create a new cache segment. @param maxMemory: the maximum memory to use @param…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 619
+          "line": 614
         },
         {
           "kind": "comment",
-          "text": "The caller must synchronize on the old segment, to avoid",
+          "text": "Create a new cache segment from an existing one. The caller must synchronize on the old…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 648
+          "line": 646
         },
         {
           "kind": "comment",
-          "text": "@param len the number of hash table buckets (must be a power of 2)",
+          "text": "which means a hot entry needs to become cold (this entry is cold, that means there is at least…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 652
-        },
-        {
-          "kind": "comment",
-          "text": "more entry in the stack, which must be hot)",
-          "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 772
+          "line": 770
         },
         {
           "kind": "comment",
@@ -28985,27 +28800,27 @@
         },
         {
           "kind": "comment",
-          "text": "never remove the stack head itself (this would mean the",
+          "text": "never remove the stack head itself (this would mean the internal structure of the cache is…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
           "line": 938
         },
         {
           "kind": "comment",
-          "text": "must stop at a hot entry or the stack head,",
+          "text": "must stop at a hot entry or the stack head, but the stack head itself is also hot, so we don't…",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
           "line": 956
         },
         {
           "kind": "comment",
-          "text": "Remove the entry from the stack. The head itself must not be removed.",
+          "text": "Remove the entry from the stack. The head itself must not be removed. @param e: the entry",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 1001
+          "line": 1000
         },
         {
           "kind": "comment",
           "text": "The number of cache segments (must be a power of 2).",
           "rel": "org/h2/mvstore/cache/CacheLongKeyLIRS.java",
-          "line": 1201
+          "line": 1200
         }
       ],
       "classes": [
@@ -29133,7 +28948,7 @@
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "",
+          "reason": "len > blobLength,",
           "rel": "org/h2/mvstore/db/LobStorageMap.java",
           "line": 179
         },
@@ -29154,14 +28969,14 @@
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "",
+          "reason": "len > blobLength,",
           "rel": "org/h2/mvstore/db/LobStorageMap.java",
           "line": 210
         },
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "",
+          "reason": "len > maxinplace,",
           "rel": "org/h2/mvstore/db/LobStorageMap.java",
           "line": 216
         },
@@ -29642,7 +29457,7 @@
         },
         {
           "kind": "assert",
-          "text": "key == newRow.getKey() : key + \" != \" + newRow.getKey()",
+          "text": "key == newRow.getKey()",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
           "line": 164
         },
@@ -29686,13 +29501,13 @@
           "kind": "comment",
           "text": "Count of rows. Used only in a root results, copies always have 0 value.",
           "rel": "org/h2/mvstore/db/MVTempResult.java",
-          "line": 111
+          "line": 110
         },
         {
           "kind": "comment",
-          "text": "any disk space and always returns SQL NULL value.",
+          "text": "Dummy data type used when no value is required. This data type doesn't use any disk space and…",
           "rel": "org/h2/mvstore/db/NullValueDataType.java",
-          "line": 18
+          "line": 16
         },
         {
           "kind": "assert",
@@ -29702,19 +29517,19 @@
         },
         {
           "kind": "assert",
-          "text": "len == b.getColumnCount() : len + \" != \" + b.getColumnCount()",
+          "text": "len == b.getColumnCount()",
           "rel": "org/h2/mvstore/db/RowDataType.java",
           "line": 79
         },
         {
           "kind": "comment",
-          "text": "always start without background thread first, and if necessary,",
+          "text": "always start without background thread first, and if necessary, it will be set up later, after…",
           "rel": "org/h2/mvstore/db/Store.java",
           "line": 130
         },
         {
           "kind": "assert",
-          "text": "len == b.getColumnCount() : len + \" != \" + b.getColumnCount()",
+          "text": "len == b.getColumnCount()",
           "rel": "org/h2/mvstore/db/ValueDataType.java",
           "line": 203
         },
@@ -30425,9 +30240,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "the number of dimensions must be < 32.",
+          "text": "Because of how we are storing the min-max-flag in the read/write method the number of…",
           "rel": "org/h2/mvstore/rtree/SpatialDataType.java",
-          "line": 27
+          "line": 25
         }
       ],
       "classes": [
@@ -30714,7 +30529,7 @@
         },
         {
           "kind": "comment",
-          "text": "condition below should always be false, but older",
+          "text": "condition below should always be false, but older versions (up to 1.4.197) may create…",
           "rel": "org/h2/mvstore/tx/CommitDecisionMaker.java",
           "line": 93
         },
@@ -30756,7 +30571,7 @@
         },
         {
           "kind": "comment",
-          "text": "normally existingValue will always be there except of db initialization",
+          "text": "normally existingValue will always be there except of db initialization where some undo log…",
           "rel": "org/h2/mvstore/tx/RollbackDecisionMaker.java",
           "line": 38
         },
@@ -30768,27 +30583,27 @@
         },
         {
           "kind": "comment",
-          "text": "the first rollback to savepoint and the waiter would never wait.",
+          "text": "A rollback flag in the state cannot be used here: it stays set after the first rollback to…",
           "rel": "org/h2/mvstore/tx/Transaction.java",
-          "line": 781
+          "line": 780
         },
         {
           "kind": "assert",
-          "text": "logId < LOG_ID_LIMIT : logId",
+          "text": "logId < LOG_ID_LIMIT",
           "rel": "org/h2/mvstore/tx/Transaction.java",
           "line": 841
         },
         {
           "kind": "assert",
-          "text": "(status & ~STATUS_MASK) == 0 : status",
+          "text": "(status & ~STATUS_MASK) == 0",
           "rel": "org/h2/mvstore/tx/Transaction.java",
           "line": 842
         },
         {
           "kind": "comment",
-          "text": "either from values stored in transaction (never loops in that case),",
+          "text": "getting coherent picture of the map, committing transactions, and undo logs either from values…",
           "rel": "org/h2/mvstore/tx/TransactionMap.java",
-          "line": 135
+          "line": 134
         },
         {
           "kind": "assert",
@@ -30804,7 +30619,7 @@
         },
         {
           "kind": "comment",
-          "text": "If map entry is not there, then we never counted",
+          "text": "If map entry is not there, then we never counted it, in the first place, so skip it. This is…",
           "rel": "org/h2/mvstore/tx/TransactionMap.java",
           "line": 191
         },
@@ -30918,13 +30733,13 @@
         },
         {
           "kind": "assert",
-          "text": "original.get(transactionId) != flag :",
+          "text": "original.get(transactionId) != flag",
           "rel": "org/h2/mvstore/tx/TransactionStore.java",
           "line": 650
         },
         {
           "kind": "assert",
-          "text": "map != null : \"map with id \" + mapId + \" is missing\" +",
+          "text": "map != null — \"map with id \" + mapId + \" is missing\" +",
           "rel": "org/h2/mvstore/tx/TransactionStore.java",
           "line": 709
         },
@@ -30948,9 +30763,9 @@
         },
         {
           "kind": "comment",
-          "text": "before, but map root has not changed (which must be the case if",
+          "text": "There is no transaction with that id, and we've tried it just before, but map root has not…",
           "rel": "org/h2/mvstore/tx/TxDecisionMaker.java",
-          "line": 100
+          "line": 99
         },
         {
           "kind": "comment",
@@ -30960,9 +30775,9 @@
         },
         {
           "kind": "comment",
-          "text": "This implementation always return the current value (ignores the parameter).",
+          "text": "Get the new value. This implementation always return the current value (ignores the…",
           "rel": "org/h2/mvstore/tx/TxDecisionMaker.java",
-          "line": 144
+          "line": 142
         },
         {
           "kind": "assert",
@@ -30972,9 +30787,9 @@
         },
         {
           "kind": "comment",
-          "text": "just before, but map root has not changed (which must be",
+          "text": "There is no transaction with that id, and we've tried it just before, but map root has not…",
           "rel": "org/h2/mvstore/tx/TxDecisionMaker.java",
-          "line": 316
+          "line": 315
         },
         {
           "kind": "assert",
@@ -31499,15 +31314,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "@param data1 the first byte array (must not be null)",
+          "text": "Compare the contents of two byte arrays. If the content or length of the first array is…",
           "rel": "org/h2/mvstore/type/ObjectDataType.java",
-          "line": 398
-        },
-        {
-          "kind": "comment",
-          "text": "@param data2 the second byte array (must not be null)",
-          "rel": "org/h2/mvstore/type/ObjectDataType.java",
-          "line": 399
+          "line": 390
         }
       ],
       "classes": [
@@ -31793,7 +31602,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/result/ResultRemote.java",
-          "line": 38
+          "line": 37
         },
         {
           "type": "DbException",
@@ -31919,13 +31728,6 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/result/UpdatableRow.java",
-          "line": 206
-        },
-        {
-          "type": "SQLException",
-          "mode": "throws",
-          "reason": "",
-          "rel": "org/h2/result/UpdatableRow.java",
           "line": 232
         },
         {
@@ -32017,9 +31819,9 @@
         },
         {
           "kind": "comment",
-          "text": "rows. The specified sort order must be the same as sort order if sort",
+          "text": "Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…",
           "rel": "org/h2/result/LocalResult.java",
-          "line": 614
+          "line": 612
         },
         {
           "kind": "assert",
@@ -32029,9 +31831,9 @@
         },
         {
           "kind": "comment",
-          "text": "data with values. This method must return false when values are",
+          "text": "Check whether this row and the specified row share the same underlying data with values. This…",
           "rel": "org/h2/result/Row.java",
-          "line": 63
+          "line": 61
         },
         {
           "kind": "assert",
@@ -32765,7 +32567,7 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "PUBLIC_STATIC_JAVA_METHOD_NOT_FOUND_1",
           "rel": "org/h2/schema/FunctionAlias.java",
           "line": 170
         },
@@ -33004,27 +32806,27 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Sort elements. Methods with a variable number of arguments must be at",
+          "text": "Sort elements. Methods with a variable number of arguments must be at the end. Reason: there…",
           "rel": "org/h2/schema/FunctionAlias.java",
           "line": 175
         },
         {
           "kind": "comment",
-          "text": "Each method must have a different number of parameters however.",
+          "text": "There may be multiple Java methods that match a function name. Each method must have a…",
           "rel": "org/h2/schema/FunctionAlias.java",
-          "line": 285
+          "line": 283
         },
         {
           "kind": "comment",
-          "text": "This method must not be called within CreateSchemaObject;",
+          "text": "Add an object to this schema. This method must not be called within CreateSchemaObject; use…",
           "rel": "org/h2/schema/Schema.java",
-          "line": 262
+          "line": 260
         },
         {
           "kind": "comment",
-          "text": "locked it) because it must be committed immediately, otherwise",
+          "text": "This session may not lock the sys table (except if it has already locked it) because it must…",
           "rel": "org/h2/schema/Sequence.java",
-          "line": 516
+          "line": 515
         }
       ],
       "classes": [
@@ -33504,7 +33306,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/security/CipherFactory.java",
-          "line": 113
+          "line": 112
         },
         {
           "type": "IOException",
@@ -33582,13 +33384,13 @@
           "kind": "comment",
           "text": "Blocks sizes are always multiples of this number.",
           "rel": "org/h2/security/BlockCipher.java",
-          "line": 14
+          "line": 13
         },
         {
           "kind": "comment",
-          "text": "after reading. Areas that were never written to (for example after calling",
+          "text": "A file store that encrypts all data before writing, and decrypts all data after reading. Areas…",
           "rel": "org/h2/security/SecureFileStore.java",
-          "line": 17
+          "line": 15
         }
       ],
       "classes": [
@@ -33827,7 +33629,7 @@
         {
           "type": "AuthConfigException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Failed to configure authentication from",
           "rel": "org/h2/security/auth/DefaultAuthenticator.java",
           "line": 227
         },
@@ -34521,7 +34323,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/server/TcpServer.java",
-          "line": 449
+          "line": 448
         },
         {
           "type": "DbException",
@@ -34639,9 +34441,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "This method must not block.",
+          "text": "Start the service. This usually means create the server socket. This method must not block.…",
           "rel": "org/h2/server/Service.java",
-          "line": 35
+          "line": 33
         },
         {
           "kind": "comment",
@@ -35316,13 +35118,6 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/server/web/WebServer.java",
-          "line": 138
-        },
-        {
-          "type": "IOException",
-          "mode": "throws",
-          "reason": "",
-          "rel": "org/h2/server/web/WebServer.java",
           "line": 197
         },
         {
@@ -35330,7 +35125,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/server/web/WebServer.java",
-          "line": 830
+          "line": 829
         },
         {
           "type": "SQLException",
@@ -35342,7 +35137,7 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Use result of…",
           "rel": "org/h2/server/web/WebServer.java",
           "line": 957
         },
@@ -35448,13 +35243,13 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "always read the english translation,",
+          "text": "always read the english translation, so that untranslated text appears at least in english",
           "rel": "org/h2/server/web/WebServer.java",
           "line": 266
         },
         {
           "kind": "comment",
-          "text": "This must be stored in the session rather than in the server.",
+          "text": "This must be stored in the session rather than in the server. Otherwise, one client could…",
           "rel": "org/h2/server/web/WebSession.java",
           "line": 68
         }
@@ -35818,21 +35613,21 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "getJdbcSQLException",
+          "reason": "CANNOT_CHANGE_SETTING_WHEN_OPEN_1",
           "rel": "org/h2/store/FileLister.java",
           "line": 47
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "getJdbcSQLException",
+          "reason": "CANNOT_CHANGE_SETTING_WHEN_OPEN_1",
           "rel": "org/h2/store/FileLister.java",
           "line": 56
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "getJdbcSQLException",
+          "reason": "CANNOT_CHANGE_SETTING_WHEN_OPEN_1",
           "rel": "org/h2/store/FileLister.java",
           "line": 64
         },
@@ -36044,7 +35839,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/LobStorageFrontend.java",
-          "line": 50
+          "line": 49
         },
         {
           "type": "IllegalStateException",
@@ -36260,21 +36055,21 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "must copy everything, because pos could be 0 and data may be",
+          "text": "must copy everything, because pos could be 0 and data may be still required",
           "rel": "org/h2/store/Data.java",
           "line": 179
         },
         {
           "kind": "comment",
-          "text": "@param mustExist whether the file must already exist",
+          "text": "Open a file at the given location. @param name: the file name @param mode: the mode @param…",
           "rel": "org/h2/store/DataHandler.java",
-          "line": 31
+          "line": 26
         },
         {
           "kind": "comment",
-          "text": "@param dir the directory (must be normalized)",
+          "text": "Get the list of database files. @param dir: the directory (must be normalized) @param db: the…",
           "rel": "org/h2/store/FileLister.java",
-          "line": 88
+          "line": 85
         },
         {
           "kind": "assert",
@@ -37217,7 +37012,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/FileUtils.java",
-          "line": 413
+          "line": 412
         },
         {
           "type": "IOException",
@@ -37251,9 +37046,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Create a directory (all required parent directories must already exist).",
+          "text": "Create a directory (all required parent directories must already exist). This method is…",
           "rel": "org/h2/store/fs/FileUtils.java",
-          "line": 78
+          "line": 77
         }
       ],
       "classes": [
@@ -37759,13 +37554,6 @@
           "line": 254
         },
         {
-          "type": "AccessDeniedException",
-          "mode": "throw",
-          "reason": "",
-          "rel": "org/h2/store/fs/disk/FilePathDisk.java",
-          "line": 316
-        },
-        {
           "type": "DbException",
           "mode": "throw",
           "reason": "FILE_CREATION_FAILED_1",
@@ -38041,14 +37829,14 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "doesn't start with",
           "rel": "org/h2/store/fs/encrypt/FilePathEncrypt.java",
           "line": 84
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "doesn't contain encryption algorithm and…",
           "rel": "org/h2/store/fs/encrypt/FilePathEncrypt.java",
           "line": 91
         }
@@ -38062,9 +37850,9 @@
         },
         {
           "kind": "comment",
-          "text": "not cleared after use (this must be done by the caller).",
+          "text": "Convert a char array to a byte array, in UTF-16 format. The char array is not cleared after…",
           "rel": "org/h2/store/fs/encrypt/FilePathEncrypt.java",
-          "line": 101
+          "line": 99
         }
       ],
       "classes": [
@@ -38228,7 +38016,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/mem/FileMem.java",
-          "line": 104
+          "line": 103
         },
         {
           "type": "ClosedChannelException",
@@ -38471,7 +38259,7 @@
         {
           "type": "IOException",
           "mode": "throw",
-          "reason": "",
+          "reason": "File over 2GB is not supported yet when using…",
           "rel": "org/h2/store/fs/niomapped/FileNioMapped.java",
           "line": 100
         },
@@ -38543,7 +38331,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/niomapped/FileNioMapped.java",
-          "line": 205
+          "line": 204
         },
         {
           "type": "IOException",
@@ -38687,7 +38475,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/niomem/FileNioMem.java",
-          "line": 98
+          "line": 97
         },
         {
           "type": "ClosedChannelException",
@@ -38727,7 +38515,7 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "doesn't start with",
           "rel": "org/h2/store/fs/niomem/FilePathNioMemLZF.java",
           "line": 21
         }
@@ -38968,7 +38756,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/rec/FileRec.java",
-          "line": 102
+          "line": 101
         }
       ],
       "invariants": [],
@@ -39173,7 +38961,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/retry/FileRetryOnInterrupt.java",
-          "line": 193
+          "line": 192
         },
         {
           "type": "IOException",
@@ -39274,7 +39062,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/split/FilePathSplit.java",
-          "line": 168
+          "line": 167
         },
         {
           "type": "IOException",
@@ -39351,7 +39139,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/split/FileSplit.java",
-          "line": 147
+          "line": 146
         }
       ],
       "invariants": [],
@@ -39568,7 +39356,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/store/fs/zip/FileZip.java",
-          "line": 121
+          "line": 120
         },
         {
           "type": "IOException",
@@ -39938,7 +39726,7 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "DUPLICATE_COLUMN_NAME_1",
           "rel": "org/h2/table/Table.java",
           "line": 498
         },
@@ -40219,51 +40007,45 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "Creates a new instance if any of the contained item must be converted.",
+          "text": "Converts the values in a ValueRow based on the passed column info. Creates a new instance if…",
           "rel": "org/h2/table/Column.java",
-          "line": 196
+          "line": 194
         },
         {
           "kind": "comment",
-          "text": "Returns whether this column is a generated column or always generated",
+          "text": "Returns whether this column is a generated column or always generated identity column.…",
           "rel": "org/h2/table/Column.java",
-          "line": 246
+          "line": 245
         },
         {
           "kind": "comment",
-          "text": "@return whether this column is a generated column or always generated",
+          "text": "Identity columns may not have a default expression and may not use an expression from domain.…",
           "rel": "org/h2/table/Column.java",
-          "line": 249
+          "line": 605
         },
         {
           "kind": "comment",
-          "text": "Generated columns always have an own expression.",
+          "text": "Set the identity options of this column. @param identityOptions: identity column options…",
           "rel": "org/h2/table/Column.java",
-          "line": 609
+          "line": 645
         },
         {
           "kind": "comment",
-          "text": "whether value should be always generated",
+          "text": "Set the sequence to generate the value. @param sequence: the sequence @param generatedAlways…",
           "rel": "org/h2/table/Column.java",
-          "line": 651
+          "line": 692
         },
         {
           "kind": "comment",
-          "text": "@param generatedAlways whether the value of the sequence is always used",
-          "rel": "org/h2/table/Column.java",
-          "line": 696
-        },
-        {
-          "kind": "comment",
-          "text": "the column name, must be a derived name if this column",
+          "text": "Get the column with the specified name. @param name: the column name, must be a derived name…",
           "rel": "org/h2/table/ColumnResolver.java",
-          "line": 39
+          "line": 35
         },
         {
           "kind": "comment",
-          "text": "@param schema the schema (always the main schema)",
+          "text": "Create a new range with the given start and end expressions. @param schema: the schema (always…",
           "rel": "org/h2/table/RangeTable.java",
-          "line": 43
+          "line": 40
         },
         {
           "kind": "assert",
@@ -40273,51 +40055,39 @@
         },
         {
           "kind": "comment",
-          "text": "must delete sequences later (in case there is a power failure",
+          "text": "must delete sequences later (in case there is a power failure before removing the table object)",
           "rel": "org/h2/table/Table.java",
           "line": 597
         },
         {
           "kind": "comment",
-          "text": "Here can be concurrently produced more than one row, but it must",
+          "text": "Here can be concurrently produced more than one row, but it must be ok.",
           "rel": "org/h2/table/Table.java",
           "line": 705
         },
         {
           "kind": "comment",
-          "text": "@param masks per-column comparison bit masks, null means 'always false',",
+          "text": "Get the best plan for the given search mask. @param session: the session @param masks…",
           "rel": "org/h2/table/Table.java",
-          "line": 836
+          "line": 832
         },
         {
           "kind": "comment",
-          "text": "@param checkExisting true if existing rows must be checked during this",
+          "text": "Enable or disable foreign key constraint checking for this table. @param session: the session…",
           "rel": "org/h2/table/Table.java",
-          "line": 1260
+          "line": 1255
         },
         {
           "kind": "comment",
-          "text": "@param needGetFirstOrLast if the returned index must be able",
+          "text": "Get the index that has the given column as the first element. This method returns null if no…",
           "rel": "org/h2/table/Table.java",
-          "line": 1286
+          "line": 1281
         },
         {
           "kind": "comment",
-          "text": "@param needFindNext if the returned index must be able to do",
+          "text": "Check if a deadlock occurred. This method is called recursively. There is a circle if the…",
           "rel": "org/h2/table/Table.java",
-          "line": 1288
-        },
-        {
-          "kind": "comment",
-          "text": "must return an empty object array. Once a deadlock has been detected, the",
-          "rel": "org/h2/table/Table.java",
-          "line": 1367
-        },
-        {
-          "kind": "comment",
-          "text": "methods must add the session to the list. If this session is not part of",
-          "rel": "org/h2/table/Table.java",
-          "line": 1368
+          "line": 1363
         },
         {
           "kind": "comment",
@@ -40333,15 +40103,15 @@
         },
         {
           "kind": "comment",
-          "text": "This method and methods on the statement must be",
+          "text": "Get the connection. This method and methods on the statement must be synchronized on this…",
           "rel": "org/h2/table/TableLinkConnection.java",
-          "line": 118
+          "line": 116
         },
         {
           "kind": "comment",
-          "text": "it, so the view's own owner must hold the rights on them. That is checked",
+          "text": "A user granted access to a view can read its underlying tables through it, so the view's own…",
           "rel": "org/h2/table/TableView.java",
-          "line": 163
+          "line": 161
         }
       ],
       "classes": [
@@ -41476,7 +41246,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Backup.java",
-          "line": 105
+          "line": 104
         },
         {
           "type": "DbException",
@@ -41490,7 +41260,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Backup.java",
-          "line": 114
+          "line": 113
         },
         {
           "type": "DbException",
@@ -41516,7 +41286,7 @@
         {
           "type": "SQLException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Encryption or decryption password not set, or…",
           "rel": "org/h2/tools/ChangeFileEncryption.java",
           "line": 106
         },
@@ -41595,26 +41365,26 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/ChangeFileEncryption.java",
-          "line": 240
+          "line": 239
         },
         {
           "type": "RuntimeException",
           "mode": "throw",
-          "reason": "BZip2 compression requires Apache Commons Compre",
+          "reason": "BZip2 compression requires Apache Commons…",
           "rel": "org/h2/tools/CompressTool.java",
           "line": 69
         },
         {
           "type": "RuntimeException",
           "mode": "throw",
-          "reason": "BZip2 compression requires Apache Commons Compre",
+          "reason": "BZip2 compression requires Apache Commons…",
           "rel": "org/h2/tools/CompressTool.java",
           "line": 87
         },
         {
           "type": "RuntimeException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Kanzi compression requires Kanzi library.",
           "rel": "org/h2/tools/CompressTool.java",
           "line": 137
         },
@@ -41628,7 +41398,7 @@
         {
           "type": "RuntimeException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Kanzi compression requires Kanzi library.",
           "rel": "org/h2/tools/CompressTool.java",
           "line": 177
         },
@@ -41742,14 +41512,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/ConvertTraceFile.java",
-          "line": 113
+          "line": 112
         },
         {
           "type": "Exception",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/ConvertTraceFile.java",
-          "line": 134
+          "line": 133
         },
         {
           "type": "SQLException",
@@ -41777,21 +41547,21 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/CreateCluster.java",
-          "line": 102
+          "line": 101
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/CreateCluster.java",
-          "line": 107
+          "line": 106
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/CreateCluster.java",
-          "line": 125
+          "line": 124
         },
         {
           "type": "SQLException",
@@ -41819,14 +41589,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/CreateCluster.java",
-          "line": 160
+          "line": 159
         },
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "Producing script from the source DB is failing.",
+          "reason": "SCRIPT",
           "rel": "org/h2/tools/CreateCluster.java",
-          "line": 177
+          "line": 165
         },
         {
           "type": "SQLException",
@@ -41861,14 +41631,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Csv.java",
-          "line": 186
+          "line": 185
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Csv.java",
-          "line": 213
+          "line": 212
         },
         {
           "type": "IOException",
@@ -42067,13 +41837,6 @@
           "line": 764
         },
         {
-          "type": "ThreadDeath",
-          "mode": "throw",
-          "reason": "",
-          "rel": "org/h2/tools/GUIConsole.java",
-          "line": 126
-        },
-        {
           "type": "IllegalArgumentException",
           "mode": "throw",
           "reason": "<",
@@ -42176,14 +41939,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Recover.java",
-          "line": 163
+          "line": 162
         },
         {
           "type": "DbException",
           "mode": "throw",
           "reason": "convert",
           "rel": "org/h2/tools/Recover.java",
-          "line": 186
+          "line": 171
         },
         {
           "type": "Exception",
@@ -42323,26 +42086,26 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/RunScript.java",
-          "line": 187
+          "line": 186
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/RunScript.java",
-          "line": 198
+          "line": 197
         },
         {
           "type": "IOException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/RunScript.java",
-          "line": 198
+          "line": 197
         },
         {
           "type": "SQLException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Unexpected output for:\\n",
           "rel": "org/h2/tools/RunScript.java",
           "line": 252
         },
@@ -42407,14 +42170,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Script.java",
-          "line": 120
+          "line": 119
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Script.java",
-          "line": 137
+          "line": 136
         },
         {
           "type": "SQLException",
@@ -42456,7 +42219,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/Server.java",
-          "line": 417
+          "line": 416
         },
         {
           "type": "SQLException",
@@ -42517,14 +42280,14 @@
         {
           "type": "Exception",
           "mode": "throw",
-          "reason": "",
+          "reason": "Browser detection failed, and java property…",
           "rel": "org/h2/tools/Server.java",
           "line": 762
         },
         {
           "type": "Exception",
           "mode": "throw",
-          "reason": "",
+          "reason": "Failed to start a browser to open the URL",
           "rel": "org/h2/tools/Server.java",
           "line": 768
         },
@@ -42650,14 +42413,14 @@
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Cannot add a column after adding rows",
           "rel": "org/h2/tools/SimpleResultSet.java",
           "line": 118
         },
         {
           "type": "IllegalStateException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Cannot add a row when using RowSource",
           "rel": "org/h2/tools/SimpleResultSet.java",
           "line": 135
         },
@@ -44108,7 +43871,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/SimpleResultSet.java",
-          "line": 2465
+          "line": 2464
         },
         {
           "type": "SQLException",
@@ -44129,7 +43892,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/TriggerAdapter.java",
-          "line": 72
+          "line": 70
         },
         {
           "type": "SQLException",
@@ -44150,7 +43913,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/tools/TriggerAdapter.java",
-          "line": 101
+          "line": 100
         },
         {
           "type": "Exception",
@@ -44317,147 +44080,129 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "This tool copies all database files. The database must be closed before using",
+          "text": "Creates a backup of a database. This tool copies all database files. The database must be…",
           "rel": "org/h2/tools/Backup.java",
-          "line": 27
+          "line": 24
         },
         {
           "kind": "comment",
-          "text": "The database must be closed before using this tool.",
+          "text": "Allows changing the database file encryption password or algorithm. This tool can not be used…",
           "rel": "org/h2/tools/ChangeFileEncryption.java",
-          "line": 30
+          "line": 26
         },
         {
           "kind": "comment",
-          "text": "Changes the password for a database. The passwords must be supplied as",
+          "text": "Changes the password for a database. The passwords must be supplied as char arrays and are…",
           "rel": "org/h2/tools/ChangeFileEncryption.java",
-          "line": 117
+          "line": 116
         },
         {
           "kind": "comment",
-          "text": "char arrays and are cleaned in this method. The database must be closed",
-          "rel": "org/h2/tools/ChangeFileEncryption.java",
-          "line": 118
-        },
-        {
-          "kind": "comment",
-          "text": "the bytes. To read such values back, the columns that contain them must be",
+          "text": "A facility to read from and write to CSV (comma separated values) files. When reading, the BOM…",
           "rel": "org/h2/tools/Csv.java",
-          "line": 43
+          "line": 36
         },
         {
           "kind": "comment",
-          "text": "@param rs the result set - the result set must be positioned before the",
+          "text": "Writes the result set to a file in the CSV format. The result set is read using the following…",
           "rel": "org/h2/tools/Csv.java",
-          "line": 157
+          "line": 146
         },
         {
           "kind": "comment",
-          "text": "If enabled, the case of all column names is always preserved.",
+          "text": "Override the case sensitive column names setting. The default is false. If enabled, the case…",
           "rel": "org/h2/tools/Csv.java",
-          "line": 674
+          "line": 672
         },
         {
           "kind": "comment",
-          "text": "Defines if the #setNullString(java.lang.String) null values must",
+          "text": "Defines if the #setNullString(java.lang.String) null values must be quoted. @param…",
           "rel": "org/h2/tools/Csv.java",
-          "line": 808
+          "line": 807
         },
         {
           "kind": "comment",
-          "text": "@param quotedNulls True if the null values must be quoted.",
+          "text": "Set the columns that contain binary values. Data of these columns is read as hexadecimal and…",
           "rel": "org/h2/tools/Csv.java",
-          "line": 811
+          "line": 881
         },
         {
           "kind": "comment",
-          "text": "so BINARY, VARBINARY, and BLOB columns are always written as",
-          "rel": "org/h2/tools/Csv.java",
-          "line": 886
-        },
-        {
-          "kind": "comment",
-          "text": "The database must be closed before calling this tool.",
+          "text": "Deletes all files belonging to a database. The database must be closed before calling this tool.",
           "rel": "org/h2/tools/DeleteDbFiles.java",
-          "line": 19
+          "line": 16
         },
         {
           "kind": "comment",
-          "text": "@param value the value (must be in the range min..max)",
+          "text": "Normalize a value so that it is between the minimum and maximum for the given number of…",
           "rel": "org/h2/tools/MultiDimension.java",
-          "line": 46
+          "line": 41
         },
         {
           "kind": "comment",
-          "text": "@param max the maximum value (must be larger than min)",
+          "text": "Get the maximum value for the given dimension count. For two dimensions, each value must…",
           "rel": "org/h2/tools/MultiDimension.java",
-          "line": 48
+          "line": 59
         },
         {
           "kind": "comment",
-          "text": "each value must contain at most 32 bit, for 3: 21 bit, 4: 16 bit, 5: 12",
+          "text": "Convert the multi-dimensional value into a one-dimensional (scalar) value. This is done by…",
           "rel": "org/h2/tools/MultiDimension.java",
-          "line": 61
+          "line": 79
         },
         {
           "kind": "comment",
-          "text": "must be between 0 (including) and the maximum value for the given number",
+          "text": "Convert the two-dimensional value into a one-dimensional (scalar) value. This is done by…",
           "rel": "org/h2/tools/MultiDimension.java",
-          "line": 82
+          "line": 106
         },
         {
           "kind": "comment",
-          "text": "Each values must be between 0 (including) and the maximum value",
-          "rel": "org/h2/tools/MultiDimension.java",
-          "line": 109
-        },
-        {
-          "kind": "comment",
-          "text": "that are null in the first row. An array or row type must cover the",
+          "text": "Sets the types of the columns with arrays or rows and of the columns that are null in the…",
           "rel": "org/h2/tools/Recover.java",
-          "line": 449
+          "line": 447
         },
         {
           "kind": "comment",
-          "text": "must occur before copying data,",
+          "text": "first, copy the lob storage (if there is any) must occur before copying data, otherwise the…",
           "rel": "org/h2/tools/Recover.java",
-          "line": 628
+          "line": 627
         },
         {
           "kind": "comment",
-          "text": "@param conn the database connection (the database must be open)",
+          "text": "Start a web server and a browser that uses the given connection. The current transaction is…",
           "rel": "org/h2/tools/Server.java",
-          "line": 780
+          "line": 774
         },
         {
           "kind": "comment",
-          "text": "@param conn the database connection (the database must be open)",
+          "text": "Start a web server and a browser that uses the given connection. The current transaction is…",
           "rel": "org/h2/tools/Server.java",
-          "line": 793
+          "line": 787
         },
         {
           "kind": "comment",
-          "text": "All columns must be added before adding rows.",
+          "text": "Adds a column to the result set. All columns must be added before adding rows. This method…",
           "rel": "org/h2/tools/SimpleResultSet.java",
-          "line": 92
+          "line": 90
         },
         {
           "kind": "comment",
-          "text": "All columns must be added before adding rows.",
+          "text": "Adds a column to the result set. All columns must be added before adding rows. @param name…",
           "rel": "org/h2/tools/SimpleResultSet.java",
-          "line": 107
+          "line": 105
         },
         {
           "kind": "comment",
-          "text": "Get the next row. Must return null if no more rows are available.",
+          "text": "Get the next row. Must return null if no more rows are available. @return: the row or null…",
           "rel": "org/h2/tools/SimpleRowSource.java",
-          "line": 17
+          "line": 16
         },
         {
           "kind": "comment",
-          "text": "@throws SQLException if the operation must be undone",
+          "text": "This method is called for each triggered action by the default fire(Connection conn, Object[]…",
           "rel": "org/h2/tools/TriggerAdapter.java",
-          "line": 98
+          "line": 85
         }
       ],
       "classes": [
@@ -45924,35 +45669,35 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "ACCESS_DENIED_TO_CLASS_1",
           "rel": "org/h2/util/JdbcUtils.java",
           "line": 177
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CLASS_NOT_FOUND_1",
           "rel": "org/h2/util/JdbcUtils.java",
           "line": 190
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CLASS_NOT_FOUND_1",
           "rel": "org/h2/util/JdbcUtils.java",
           "line": 204
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CLASS_NOT_FOUND_1",
           "rel": "org/h2/util/JdbcUtils.java",
           "line": 208
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "GENERAL_ERROR_1",
           "rel": "org/h2/util/JdbcUtils.java",
           "line": 212
         },
@@ -45961,14 +45706,14 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/JdbcUtils.java",
-          "line": 273
+          "line": 272
         },
         {
           "type": "SQLException",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/JdbcUtils.java",
-          "line": 290
+          "line": 289
         },
         {
           "type": "SQLException",
@@ -46101,7 +45846,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/NetUtils.java",
-          "line": 86
+          "line": 85
         },
         {
           "type": "IOException",
@@ -46171,7 +45916,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/OsgiDataSourceFactory.java",
-          "line": 86
+          "line": 85
         },
         {
           "type": "SQLException",
@@ -46225,7 +45970,7 @@
         {
           "type": "SQLFeatureNotSupportedException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Pooling properties are not supported by H2",
           "rel": "org/h2/util/OsgiDataSourceFactory.java",
           "line": 279
         },
@@ -46456,7 +46201,7 @@
         {
           "type": "RuntimeException",
           "mode": "throw",
-          "reason": "",
+          "reason": "Compile fail: no Groovy jar in the classpath",
           "rel": "org/h2/util/SourceCompiler.java",
           "line": 511
         },
@@ -46486,7 +46231,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/SourceCompiler.java",
-          "line": 601
+          "line": 600
         },
         {
           "type": "DbException",
@@ -46638,7 +46383,7 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "getJdbcSQLException",
+          "reason": "FEATURE_NOT_SUPPORTED_1",
           "rel": "org/h2/util/Tool.java",
           "line": 70
         },
@@ -46668,21 +46413,21 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/Utils.java",
-          "line": 447
+          "line": 446
         },
         {
           "type": "Exception",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/Utils.java",
-          "line": 468
+          "line": 465
         },
         {
           "type": "Exception",
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/util/Utils.java",
-          "line": 475
+          "line": 472
         },
         {
           "type": "NoSuchMethodException",
@@ -46737,51 +46482,45 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "moved to the LRU cache. Stream pages are never added to the LRU cache. It is",
+          "text": "An alternative cache implementation. This implementation uses two caches: an LRU cache and a…",
           "rel": "org/h2/util/CacheTQ.java",
-          "line": 14
+          "line": 10
         },
         {
           "kind": "comment",
-          "text": "The reference set. Must keep it, otherwise the references are garbage",
+          "text": "The reference set. Must keep it, otherwise the references are garbage collected first and thus…",
           "rel": "org/h2/util/CloseWatcher.java",
-          "line": 29
+          "line": 28
         },
         {
           "kind": "comment",
-          "text": "collected first and thus never enqueued.",
-          "rel": "org/h2/util/CloseWatcher.java",
-          "line": 30
-        },
-        {
-          "kind": "comment",
-          "text": "timestamp source, must be greater than or equal to",
+          "text": "Returns current timestamp using the specified instant for its value. @param timeZone: the time…",
           "rel": "org/h2/util/DateTimeUtils.java",
-          "line": 139
+          "line": 133
         },
         {
           "kind": "comment",
-          "text": "Get the SQL statement of this expression. This may not always be the",
+          "text": "Get the SQL statement of this expression. This may not always be the original SQL statement…",
           "rel": "org/h2/util/HasSQL.java",
-          "line": 54
+          "line": 53
         },
         {
           "kind": "comment",
-          "text": "Convert this list to an array. The target array must be big enough.",
+          "text": "Convert this list to an array. The target array must be big enough. @param array: the target…",
           "rel": "org/h2/util/IntArray.java",
-          "line": 136
+          "line": 135
         },
         {
           "kind": "comment",
-          "text": "Round the value up to the next block size. The block size must be a power",
+          "text": "Round the value up to the next block size. The block size must be a power of two. As an…",
           "rel": "org/h2/util/MathUtils.java",
-          "line": 37
+          "line": 36
         },
         {
           "kind": "comment",
-          "text": "Round the value up to the next block size. The block size must be a power",
+          "text": "Round the value up to the next block size. The block size must be a power of two. As an…",
           "rel": "org/h2/util/MathUtils.java",
-          "line": 51
+          "line": 50
         },
         {
           "kind": "comment",
@@ -46791,9 +46530,9 @@
         },
         {
           "kind": "comment",
-          "text": "@param properties must be null or empty list.",
+          "text": "Returns a driver. The H2 driver does not support any properties. @param properties: must be…",
           "rel": "org/h2/util/OsgiDataSourceFactory.java",
-          "line": 139
+          "line": 136
         },
         {
           "kind": "comment",
@@ -46809,45 +46548,39 @@
         },
         {
           "kind": "comment",
-          "text": "The elements from m to n are always kept ascending right to left.",
+          "text": "The elements from m to n are always kept ascending right to left. This keeps the dip in the…",
           "rel": "org/h2/util/Permutations.java",
           "line": 53
         },
         {
           "kind": "comment",
-          "text": "a private directory, other users must not be able to",
+          "text": "a private directory, other users must not be able to replace the source or class file during…",
           "rel": "org/h2/util/SourceCompiler.java",
           "line": 266
         },
         {
           "kind": "comment",
-          "text": "must have a space at the beginning and at the end,",
+          "text": "must have a space at the beginning and at the end, otherwise the data must not contain '-' as…",
           "rel": "org/h2/util/StringUtils.java",
           "line": 646
         },
         {
           "kind": "comment",
-          "text": "otherwise the data must not contain '-' as the first/last character",
-          "rel": "org/h2/util/StringUtils.java",
-          "line": 647
-        },
-        {
-          "kind": "comment",
-          "text": "@return this method never returns normally",
+          "text": "Throw a SQLException saying this command line option is not supported. @param option: the…",
           "rel": "org/h2/util/Tool.java",
-          "line": 52
+          "line": 48
         },
         {
           "kind": "comment",
-          "text": "@return this method never returns normally",
+          "text": "Throw a SQLException saying this command line option is not supported. @param option: the…",
           "rel": "org/h2/util/Tool.java",
-          "line": 65
+          "line": 61
         },
         {
           "kind": "comment",
-          "text": "Compare two byte arrays. This method will always loop over all bytes and",
+          "text": "Compare two byte arrays. This method will always loop over all bytes and doesn't use…",
           "rel": "org/h2/util/Utils.java",
-          "line": 110
+          "line": 109
         },
         {
           "kind": "comment",
@@ -46857,21 +46590,21 @@
         },
         {
           "kind": "comment",
-          "text": "@return time in nanoseconds, never equal to 0",
+          "text": "Returns the current value of the high-resolution time source. @return: time in nanoseconds…",
           "rel": "org/h2/util/Utils.java",
-          "line": 711
+          "line": 708
         },
         {
           "kind": "comment",
-          "text": "@return time in nanoseconds, never equal to 0",
+          "text": "Returns the current value of the high-resolution time source plus the specified offset. @param…",
           "rel": "org/h2/util/Utils.java",
-          "line": 728
+          "line": 722
         },
         {
           "kind": "comment",
-          "text": "@return time in nanoseconds, never equal to 0",
+          "text": "Returns the current value of the high-resolution time source plus the specified offset. @param…",
           "rel": "org/h2/util/Utils.java",
-          "line": 743
+          "line": 735
         }
       ],
       "classes": [
@@ -48815,9 +48548,9 @@
       "invariants": [
         {
           "kind": "comment",
-          "text": "EWKB formats, but always writes them in EWKB format. SRID support from EWKB",
+          "text": "EWKB format support for GEOMETRY data type. <p> This class provides limited support of EWKB.…",
           "rel": "org/h2/util/geometry/EWKBUtils.java",
-          "line": 41
+          "line": 34
         },
         {
           "kind": "comment",
@@ -49990,7 +49723,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/value/DataType.java",
-          "line": 393
+          "line": 392
         },
         {
           "type": "SQLException",
@@ -50009,7 +49742,7 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "UNKNOWN_DATA_TYPE_1",
           "rel": "org/h2/value/DataType.java",
           "line": 508
         },
@@ -50394,21 +50127,21 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 958
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 964
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 988
         },
@@ -50429,21 +50162,21 @@
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 1163
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 1181
         },
         {
           "type": "DbException",
           "mode": "throw",
-          "reason": "get",
+          "reason": "CONNECTION_BROKEN_1",
           "rel": "org/h2/value/Transfer.java",
           "line": 1188
         },
@@ -51374,14 +51107,14 @@
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "timeNanos out of range",
           "rel": "org/h2/value/ValueTimestampTimeZone.java",
           "line": 50
         },
         {
           "type": "IllegalArgumentException",
           "mode": "throw",
-          "reason": "",
+          "reason": "timeZoneOffsetSeconds out of range",
           "rel": "org/h2/value/ValueTimestampTimeZone.java",
           "line": 60
         },
@@ -51467,7 +51200,7 @@
           "mode": "throws",
           "reason": "",
           "rel": "org/h2/value/ValueToObjectConverter.java",
-          "line": 246
+          "line": 245
         },
         {
           "type": "DbException",
@@ -51562,9 +51295,9 @@
         },
         {
           "kind": "comment",
-          "text": "a value of the same data type as this value, must be neither",
+          "text": "Scans this and specified values until a first NULL occurrence and returns a value where NULL…",
           "rel": "org/h2/value/Value.java",
-          "line": 2740
+          "line": 2734
         },
         {
           "kind": "comment",
@@ -51574,9 +51307,9 @@
         },
         {
           "kind": "comment",
-          "text": "the count of characters, must be exactly the same as count of",
+          "text": "Creates a small CLOB value that can be stored in the row directly. @param data: the data in…",
           "rel": "org/h2/value/ValueClob.java",
-          "line": 56
+          "line": 50
         },
         {
           "kind": "comment",
@@ -51586,15 +51319,9 @@
         },
         {
           "kind": "comment",
-          "text": "the buffer size must be bigger than the inplace lob, otherwise we",
+          "text": "the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be…",
           "rel": "org/h2/value/ValueLob.java",
           "line": 142
-        },
-        {
-          "kind": "comment",
-          "text": "can't know if it must be stored in-place or not",
-          "rel": "org/h2/value/ValueLob.java",
-          "line": 143
         }
       ],
       "classes": [

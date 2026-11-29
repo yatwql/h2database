@@ -264,7 +264,7 @@ class MarkerModeTest(unittest.TestCase):
     def test_the_dispatch_reaches_the_marker_mode(self):
         buffer = io.StringIO()
         with (
-            mock.patch.object(self.chapters, "_load_state", return_value=({}, self.outline)),
+            mock.patch.object(self.chapters, "_load_state", return_value=self.outline),
             redirect_stdout(buffer),
         ):
             code = self.chapters.main(["--check-markers"])

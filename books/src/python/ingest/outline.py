@@ -6,6 +6,12 @@ Reads ``books/data/state/source-inventory.json`` (produced by
 ``books/data/book/book.toml`` and writes ``books/data/state/outline.json``:
 per chapter, the packages it must cover with their size and key classes.
 
+This module is the inventory's only reader downstream of the digest: the outline carries
+the failure and invariant rows themselves, not a count of them, because the blocks that
+print them have to say what the row cap hides. ``chapters.py`` therefore reads the outline
+and nothing else — parsing the 1.5 MB inventory there duplicated lists this file already
+copied, and bought nothing the chapter renders.
+
 Usage:
   python outline.py            # write the outline
   python outline.py --json     # print it
@@ -48,6 +54,7 @@ def build_outline() -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f'error: invalid inventory {inventory_path()}: {exc}') from exc
     packages = inventory['packages']
+    words = inventory.get('invariant_words') or []
     mapping = _config.chapter_packages()
     chapters = []
     for name in _config.chapter_names(include_cover=False):
@@ -81,6 +88,9 @@ def build_outline() -> dict:
             'packages': resolved,
             'missing_packages': missing,
             'source_lines': sum(p['lines'] for p in resolved.values()),
+            # the word list the invariant scan matched, so a block can say what it
+            # selected by instead of calling its rows every rule in the source
+            'invariant_words': words,
         })
     conflicts = ownership_conflicts(mapping)
     return {

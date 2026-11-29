@@ -31,17 +31,26 @@ THROWS_RE = re.compile(r'(?<![@\w])throws\s+((?:[a-z_\w]*\.)*[A-Z][\w]*'
 ERROR_CODE_RE = re.compile(r'ErrorCode\.([A-Z][A-Z0-9_]*)')
 FACTORY_RE = re.compile(r'\s*\.\s*(\w+)\s*\(')
 MESSAGE_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
-# An invariant is a rule the code states: an `assert`, or a comment line carrying one of
-# these words. The words live in the adapter and not in the book's language pack because
-# they are the *analysed* language's comment idioms — the book's own vocabulary
-# (style.json `claims.markers`) answers a different question about the manuscript.
+# An invariant is a rule the code states: an `assert`, or a comment carrying one of these
+# words. The words live in the adapter and not in the book's language pack because they are
+# the *analysed* language's comment idioms — the book's own vocabulary (style.json
+# `claims.markers`) answers a different question about the manuscript. A keyword filter is
+# all a scan can do, so the word list travels with the rows: the block that prints them says
+# which words matched.
 INVARIANT_WORDS = ('never', 'always', 'must', '必须', '绝不', '只会')
 INVARIANT_LIMIT = 96
 REASON_LIMIT = 48
-ASSERT_RE = re.compile(r'^\s*assert\b\s*(.*)$')
-COMMENT_PREFIXES = ('//', '/*', '*')
+ASSERT_RE = re.compile(r'^assert\b\s*(.*)$')
 # `{@code NULL}` reads as `NULL` in a table cell; the markup is javadoc's, not the rule's.
 JAVADOC_TAG_RE = re.compile(r'\{@[\w-]+\s+([^}]*)\}')
+# What a cut cell ends with. A cap that stops mid-token reads as a typo or as a different
+# identifier (`…getClass` for `…getClass()`); the ellipsis is what says the text goes on.
+ELISION = '…'
+# Block tags that name the member they document; the rest (`@return`, `@since`) do not.
+NAMED_TAGS = ('@param', '@throws', '@exception', '@see', '@serialField')
+# A letter, so a message made only of references (`: lazy`, `: this`) is not a reason.
+LETTER_RE = re.compile(r'[^\W\d_]')
+QUOTES = ('"', "'")
 
 
 class JavaAnalyzer(Analyzer):
@@ -50,6 +59,7 @@ class JavaAnalyzer(Analyzer):
     name = 'java'
     suffixes = ('.java',)
     module_doc_file = 'package-info.java'
+    invariant_words = INVARIANT_WORDS
 
     def package_of(self, root: str, path: str) -> str:
         text = _fsutil.read_text_raw(path)
@@ -93,6 +103,7 @@ class JavaAnalyzer(Analyzer):
             if match:
                 api_lines.setdefault(match.group(1), lineno)
         rel = os.path.relpath(path)
+        spans = _comment_spans(text)
         units = [Unit(name=name, file=os.path.basename(path), lines=lines,
                       public=bool(TYPE_RE.findall(text)), kind='type',
                       summary=summary, api=api, api_lines=api_lines, rel=rel)
@@ -103,49 +114,59 @@ class JavaAnalyzer(Analyzer):
             deps[parent] = deps.get(parent, 0) + 1
         return Module(package=package, path=os.path.dirname(os.path.relpath(path)).replace(os.sep, '/'),
                       summary=summary, lines=lines, depends_on=deps, units=units,
-                      failures=self.failures_in(text, rel),
-                      invariants=self.invariants_in(text, rel))
+                      failures=self.failures_in(text, spans, rel),
+                      invariants=self.invariants_in(text, spans, rel))
 
-    def failures_in(self, text: str, rel: str) -> list[dict]:
+    def failures_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
         """Every throw site and every declared `throws`, in source order.
 
         `reason` is what the source states about the trigger: the `ErrorCode` constant when
         the throw names one, else a message literal, else nothing — the block prints a dash
         rather than inventing a cause.
+
+        The scan reads the file with its comments blanked out: a commented-out `throw` is not
+        a failure site, and both throws and declarations are matched on the logical
+        statement, so a call whose arguments continue on the next line still carries the
+        `ErrorCode` those arguments name.
         """
         rows: list[dict] = []
-        for lineno, line in enumerate(text.split('\n'), start=1):
-            thrown = THROW_RE.search(line)
+        for lineno, statement in _logical_lines(_blank_comments(text, spans)):
+            thrown = THROW_RE.search(statement)
             if thrown:
                 rows.append({'type': self._simple(thrown.group(1)), 'mode': 'throw',
-                             'reason': self._reason(line, thrown), 'rel': rel, 'line': lineno})
-            declared = THROWS_RE.search(line)
+                             'reason': self._reason(statement, thrown), 'rel': rel,
+                             'line': lineno})
+            declared = THROWS_RE.search(statement)
             if declared:
                 for name in declared.group(1).split(','):
                     rows.append({'type': self._simple(name.strip()), 'mode': 'throws',
                                  'reason': '', 'rel': rel, 'line': lineno})
         return rows
 
-    def invariants_in(self, text: str, rel: str) -> list[dict]:
-        """Every `assert` statement and every rule-stating comment line, in source order.
+    def invariants_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
+        """Every `assert` statement and every rule-stating comment block, in source order.
 
-        Only a line that *begins* a comment counts: a trailing `// …` after code would need
+        Only a comment that *begins* a line counts: a trailing `// …` after code would need
         the scan to know whether the `//` sits inside a string literal, and guessing there
         trades a few rows for comments read out of string bodies.
+
+        A comment is one row per block, not per line: a rule is a sentence, and a sentence
+        wrapped over six `//` lines arrived as six rows of half a rule.
         """
         rows: list[dict] = []
-        for lineno, line in enumerate(text.split('\n'), start=1):
-            assertion = ASSERT_RE.match(line)
+        for lineno, statement in _logical_lines(_blank_comments(text, spans)):
+            assertion = ASSERT_RE.match(statement)
             if assertion:
-                rows.append({'kind': 'assert',
-                             'text': assertion.group(1).strip().rstrip(';')[:INVARIANT_LIMIT],
+                condition, message = _assert_parts(assertion.group(1))
+                reason = _assert_reason(message)
+                text_of_row = condition if not reason else f'{condition} — {reason}'
+                rows.append({'kind': 'assert', 'text': _clip(text_of_row, INVARIANT_LIMIT),
                              'rel': rel, 'line': lineno})
-                continue
-            comment = self._comment(line)
-            if comment and self._states_a_rule(comment):
-                rows.append({'kind': 'comment', 'text': comment[:INVARIANT_LIMIT],
+        for lineno, body in _comment_blocks(text, spans):
+            if self._states_a_rule(body):
+                rows.append({'kind': 'comment', 'text': _clip(body, INVARIANT_LIMIT),
                              'rel': rel, 'line': lineno})
-        return rows
+        return sorted(rows, key=lambda row: row['line'])
 
     @staticmethod
     def _simple(name: str) -> str:
@@ -153,31 +174,22 @@ class JavaAnalyzer(Analyzer):
         return name.rsplit('.', 1)[-1]
 
     @staticmethod
-    def _reason(line: str, thrown: re.Match) -> str:
-        """What the line states about the trigger, or '' when it states nothing.
+    def _reason(statement: str, thrown: re.Match) -> str:
+        """What the statement states about the trigger, or '' when it states nothing.
 
         An `ErrorCode` constant names the failure exactly; a factory call names the check
         that failed (`Store.getInvalidExpressionTypeException`); a message literal is what
         the reader ends up seeing. In that order, because the first two survive string
         concatenation and the message may not.
         """
-        code = ERROR_CODE_RE.search(line)
+        code = ERROR_CODE_RE.search(statement)
         if code:
             return code.group(1)
-        factory = FACTORY_RE.match(line, thrown.end())
+        factory = FACTORY_RE.match(statement, thrown.end())
         if factory:
             return factory.group(1)
-        message = MESSAGE_RE.search(line)
-        return ' '.join(message.group(1).split())[:REASON_LIMIT] if message else ''
-
-    @staticmethod
-    def _comment(line: str) -> str:
-        """The body of a line that begins a comment, else ''."""
-        stripped = line.strip()
-        if not stripped.startswith(COMMENT_PREFIXES):
-            return ''
-        body = stripped.lstrip('/*').strip().rstrip('*/').strip()
-        return JAVADOC_TAG_RE.sub(r'\1', body)
+        message = MESSAGE_RE.search(statement)
+        return _clip(' '.join(message.group(1).split()), REASON_LIMIT) if message else ''
 
     @staticmethod
     def _states_a_rule(text: str) -> bool:
@@ -185,3 +197,243 @@ class JavaAnalyzer(Analyzer):
         lowered = text.lower()
         return any(re.search(rf'\b{word}\b', lowered) if word.isascii() else word in text
                    for word in INVARIANT_WORDS)
+
+
+def _skip_quoted(text: str, start: int) -> int:
+    """Offset just past the string or char literal opening at `start`.
+
+    A Java file also carries text blocks, whose delimiters are three quotes: the loop stops
+    at the first quote of the closing run, and the caller meets the other two on its next
+    step, so a block ends where it ends.
+    """
+    quote = text[start]
+    i = start + 1
+    while i < len(text):
+        if text[i] == '\\':
+            i += 2
+        elif text[i] == quote:
+            return i + 1
+        elif text[i] == '\n':
+            return i + 1
+        else:
+            i += 1
+    return len(text)
+
+
+def _comment_spans(text: str) -> list[tuple[int, int]]:
+    """`(start, end)` of every comment in the file, in source order.
+
+    One state machine answers two questions: where the comments are (so the scans can read
+    code only) and what a comment block says (so a rule spanning several lines is one row).
+    A `//` inside a string literal is not a comment, and a quote inside a comment does not
+    open a string, so the two readers never disagree about what is text and what is code.
+    """
+    spans: list[tuple[int, int]] = []
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char in QUOTES:
+            i = _skip_quoted(text, i)
+            continue
+        if text.startswith('//', i):
+            end = text.find('\n', i)
+            end = len(text) if end < 0 else end
+            spans.append((i, end))
+            i = end
+            continue
+        if text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            end = len(text) if end < 0 else end + 2
+            spans.append((i, end))
+            i = end
+            continue
+        i += 1
+    return spans
+
+
+def _blank_comments(text: str, spans: list[tuple[int, int]]) -> str:
+    """The source with every comment replaced by spaces, lines and offsets kept.
+
+    Blanking rather than deleting is what keeps the row's line number the source's: a
+    `throw` on line 40 is on line 40 of the code the scan reads.
+    """
+    out = list(text)
+    for start, end in spans:
+        for pos in range(start, end):
+            if out[pos] != '\n':
+                out[pos] = ' '
+    return ''.join(out)
+
+
+def _paren_delta(line: str) -> int:
+    """Open minus closed parentheses in a line, ignoring the ones inside literals.
+
+    `throw new DbException("(unclosed")` carries an unbalanced parenthesis as text; counted,
+    it would swallow the lines after it into one statement and move their rows to its line
+    number.
+    """
+    delta = 0
+    i = 0
+    while i < len(line):
+        char = line[i]
+        if char in QUOTES:
+            i = _skip_quoted(line, i)
+            continue
+        if char == '(':
+            delta += 1
+        elif char == ')':
+            delta -= 1
+        i += 1
+    return delta
+
+
+def _logical_lines(code: str) -> list[tuple[int, str]]:
+    """`(first line, statement)` pairs, with a call's wrapped arguments joined.
+
+    `throw DbException.get(\n    ErrorCode.FEATURE_NOT_SUPPORTED_1, …)` states its
+    `ErrorCode` on the second line; matched line by line the statement stops at the open
+    parenthesis and the reason comes out as the factory name `get`. A line joins the next
+    while its parentheses are still open, and the pair keeps the first line's number.
+    """
+    out: list[tuple[int, str]] = []
+    parts: list[str] = []
+    depth = 0
+    start = 1
+    for lineno, line in enumerate(code.split('\n'), start=1):
+        if not parts:
+            start = lineno
+        parts.append(line.strip())
+        depth += _paren_delta(line)
+        if depth <= 0:
+            out.append((start, ' '.join(part for part in parts if part)))
+            parts, depth = [], 0
+    if parts:
+        out.append((start, ' '.join(part for part in parts if part)))
+    return out
+
+
+def _comment_blocks(text: str, spans: list[tuple[int, int]]) -> list[tuple[int, str]]:
+    """`(first line, text)` of every comment block that begins a line, in source order.
+
+    A block is every comment touching the previous one with nothing but whitespace in
+    between, so a blank line stays the paragraph break it is. `{@code …}` is reduced to its
+    body: the markup is javadoc's, not the rule's.
+    """
+    blocks: list[tuple[int, str]] = []
+    current: list[tuple[int, int]] = []
+    for span in spans:
+        line_start = text.rfind('\n', 0, span[0]) + 1
+        begins_line = not text[line_start:span[0]].strip()
+        gap = text[current[-1][1]:span[0]] if current else '\n\n'
+        if not begins_line or gap.strip() or gap.count('\n') > 1:
+            if current:
+                blocks.append(_block_text(text, current))
+            current = []
+        if begins_line:
+            current.append(span)
+    if current:
+        blocks.append(_block_text(text, current))
+    return blocks
+
+
+def _block_text(text: str, spans: list[tuple[int, int]]) -> tuple[int, str]:
+    """One comment block as `(first line, its words with the comment markers removed)`."""
+    raw = text[spans[0][0]:spans[-1][1]]
+    if raw.startswith('//'):
+        parts = [line.strip().lstrip('/').strip() for line in raw.split('\n')]
+    else:
+        body = raw[2:-2] if raw.endswith('*/') else raw[2:]
+        parts = [_tag_line(line.strip().lstrip('*').strip()) for line in body.split('\n')]
+    words = ' '.join(part for part in parts if part)
+    return text.count('\n', 0, spans[0][0]) + 1, JAVADOC_TAG_RE.sub(r'\1', words)
+
+
+def _tag_line(line: str) -> str:
+    """A Javadoc block tag as `@param data: what it says`, so it reads inside a sentence.
+
+    Verbatim, a tag breaks the cell in the middle (`… the row directly. @param data the data
+    in UTF-8 encoding`); dropped, a precondition written under `@param` — which is a rule
+    the code states — leaves the table without it. Naming the tag and the member it
+    documents keeps both, and leaves the description where the reader can follow it.
+    """
+    if not line.startswith('@'):
+        return line
+    tag, _, rest = line.partition(' ')
+    body = rest.strip()
+    if tag not in NAMED_TAGS:
+        return f'{tag}: {body}' if body else tag
+    name, _, description = body.partition(' ')
+    return f'{tag} {name}: {description}'.strip()
+
+
+def _assert_parts(body: str) -> tuple[str, str]:
+    """`(condition, message)` of an `assert`, from the text after the keyword.
+
+    Java's assert carries two things: the condition, and — after a colon — the expression
+    the runtime prints when it fails. Reading to the end of the statement put both in one
+    cell, so the condition arrived with a reason glued on and nothing said which was which.
+    """
+    text = body.rstrip(';').strip()
+    colon = _message_colon(text)
+    if colon < 0:
+        return text, ''
+    return text[:colon].strip(), text[colon + 1:].strip()
+
+
+def _message_colon(text: str) -> int:
+    """Index of the `:` that starts an assert's message, or -1 when there is none.
+
+    A `:` inside a string literal, inside brackets or belonging to a `?:` is part of the
+    condition; only a `:` at the top level, with no ternary waiting for it, separates the
+    condition from the message.
+    """
+    depth = 0
+    ternaries = 0
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char in QUOTES:
+            i = _skip_quoted(text, i)
+            continue
+        if char in '([':
+            depth += 1
+        elif char in ')]':
+            depth -= 1
+        elif depth == 0 and char == '?':
+            ternaries += 1
+        elif depth == 0 and char == ':':
+            if not ternaries:
+                return i
+            ternaries -= 1
+        i += 1
+    return -1
+
+
+def _assert_reason(message: str) -> str:
+    """The message expression when it states a reason, else ''.
+
+    `assert key == row.getKey() : key` prints the value the author was looking at — it adds
+    nothing the condition does not say. `assert map != null : "map with id " + id + " is
+    missing"` says why the check exists. What separates them is that a reason has prose in
+    it, which a string literal carrying letters is.
+    """
+    if any(LETTER_RE.search(literal) for literal in MESSAGE_RE.findall(message)):
+        return message
+    return ''
+
+
+def _clip(text: str, limit: int) -> str:
+    """`text` cut to `limit` characters at a word boundary, ending in `ELISION`.
+
+    A cell that stops mid-token (`…getClass` for `…getClass()`, `…must be`) reads as a
+    different identifier or a typo; the ellipsis says the text goes on, and the block's
+    lead-in says long cells are elided. Text without a space before the limit (CJK, or one
+    long token) is cut at the limit, since there is no boundary to find.
+    """
+    body = ' '.join(text.split())
+    if len(body) <= limit:
+        return body
+    head = body[:limit - 1]
+    cut = head.rsplit(' ', 1)[0] if ' ' in head else head
+    return cut.rstrip(' ,;:') + ELISION
+

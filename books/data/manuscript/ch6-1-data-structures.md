@@ -33,32 +33,31 @@
 
 <!-- generated:invariants -->
 
-本章主责包中 19 条不变量（`assert` 8 条、注释 11 条），全部列出。
+`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:1996` |
 | 注释 | `Scale is always 0` | `org/h2/value/Value.java:2063` |
-| 注释 | `a value of the same data type as this value, must be neither` | `org/h2/value/Value.java:2740` |
+| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL…` | `org/h2/value/Value.java:2734` |
 | 注释 | `there are only ever two instances, so the instance must match` | `org/h2/value/ValueBoolean.java:143` |
-| 注释 | `the count of characters, must be exactly the same as count of` | `org/h2/value/ValueClob.java:56` |
+| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in…` | `org/h2/value/ValueClob.java:50` |
 | 注释 | `must be a power of 2` | `org/h2/value/ValueInteger.java:39` |
-| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we` | `org/h2/value/ValueLob.java:142` |
-| 注释 | `can't know if it must be stored in-place or not` | `org/h2/value/ValueLob.java:143` |
+| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be…` | `org/h2/value/ValueLob.java:142` |
 | 注释 | `We always fetch rows one by one.` | `org/h2/result/LazyResult.java:156` |
 | `assert` | `distinctIndexes == null` | `org/h2/result/LocalResult.java:207` |
 | `assert` | `!distinct` | `org/h2/result/LocalResult.java:218` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:250` |
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
 | `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
-| 注释 | `rows. The specified sort order must be the same as sort order if sort` | `org/h2/result/LocalResult.java:614` |
+| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…` | `org/h2/result/LocalResult.java:612` |
 | `assert` | `sort == null || sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
-| 注释 | `data with values. This method must return false when values are` | `org/h2/result/Row.java:63` |
+| 注释 | `Check whether this row and the specified row share the same underlying data with values. This…` | `org/h2/result/Row.java:61` |
 | `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
 <!-- /generated -->
 
-表里的断言在 6.3 的 MVCC 读写路径上逐条兑现，注释则描述值的类型约束，读懂它们才能判断异常从哪里来。下面两个表给出这两个包的规模与公开入口。
+断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上，`LocalResult` 与 `SimpleResult` 当场停下，而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度，`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
 
 本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 

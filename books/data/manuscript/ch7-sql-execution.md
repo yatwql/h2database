@@ -17,37 +17,39 @@
 
 ## 7.1 JDBC 层入口
 
-本章主责的四个包在解析与校验处抛出异常，下表按 `throw` 语句与 `throws` 声明的位置列出：类型一列是语句点名的类——`DbException` 是异常本身，`Store` 这类是提供 `*Exception` 工厂的类型，声明行的类型则是方法签名里 `throws` 的异常。
+本章主责的四个包在解析与校验处抛出异常，下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身，`Store` 这类是提供 `*Exception` 工厂的类型，声明行的类型则是方法签名里 `throws` 的异常。
+
+清单开在这一节，是因为它按包横跨全章，不属于任何一个小节：`command.ddl` 与 `command.dml` 的语句实现要到 §7.4 才展开，`expression` 与 `expression.function` 的求值在 §7.6。读具体语句时回到这里对一行，比在六节里各找一遍省事。
 
 <!-- generated:failure -->
 
-本章主责包中 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）；下表按 20 行封顶，只列出 `org.h2.expression.function`（20 条），其余 383 条（`org.h2.expression.function`（105 条）、`org.h2.command.ddl`（125 条）、`org.h2.expression`（57 条）、`org.h2.command.dml`（96 条））不在表内。
+`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
+| `DbException` | `throw` | DOMAIN_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomain.java:104` |
+| `DbException` | `throw` | SUBQUERY_IS_NOT_SINGLE_COLUMN | `org/h2/expression/ArrayConstructorByQuery.java:75` |
+| `DbException` | `throw` | TABLE_OR_VIEW_NOT_FOUND_1 | `org/h2/command/dml/AlterTableSet.java:60` |
 | `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
+| `DbException` | `throw` | CONSTRAINT_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainAddConstraint.java:62` |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/ArrayElementReference.java:47` |
+| `DbException` | `throw` | getInternalError | `org/h2/command/dml/AlterTableSet.java:70` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
+| `DbException` | `throw` | CONSTRAINT_NOT_FOUND_1 | `org/h2/command/ddl/AlterDomainDropConstraint.java:41` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/ArrayElementReference.java:82` |
+| `DbException` | `throw` | DATABASE_IS_NOT_PERSISTENT | `org/h2/command/dml/BackupCommand.java:52` |
 | `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
+| `DbException` | `throw` | getInternalError | `org/h2/command/ddl/AlterDomainExpressions.java:49` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:92` |
+| `DbException` | `throw` | convertIOException | `org/h2/command/dml/BackupCommand.java:78` |
 | `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:173` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:211` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:354` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:436` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:530` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:561` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:573` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:673` |
-| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/BitFunction.java:721` |
-| `DbException` | `throw` | convert | `org/h2/expression/function/CSVWriteFunction.java:56` |
-| `DbException` | `throw` | INVALID_PARAMETER_COUNT_2 | `org/h2/expression/function/CSVWriteFunction.java:101` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/CardinalityExpression.java:50` |
-| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/CardinalityExpression.java:71` |
-| `DbException` | `throw` | getUnsupportedException | `org/h2/expression/function/CastSpecification.java:73` |
-| `DbException` | `throw` | getInternalError | `org/h2/expression/function/CoalesceFunction.java:76` |
+| `DbException` | `throw` | DOMAIN_ALREADY_EXISTS_1 | `org/h2/command/ddl/AlterDomainRename.java:36` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/BinaryOperation.java:125` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
 <!-- /generated -->
 
-抛出点散在 `command.ddl`、`command.dml` 与 `expression` 的语句实现里，读具体语句时按同一形状的坐标找；下面先看四个包的规模。
+表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行，抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
 
 本章的代码落在四个包里，它们从 JDBC 入口一路覆盖到 SQL 语句与表达式求值，规模按行数降序如下：
 

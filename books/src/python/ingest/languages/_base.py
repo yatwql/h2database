@@ -13,7 +13,9 @@ pipeline consumes:
 `failures` are what the package raises (a `throw` site or a declared `throws`) and
 `invariants` are the statements and comments that pin a rule down. Both are empty for a
 language that does not extract them: an empty list says "nothing recorded", and every
-consumer renders it as an empty block instead of failing.
+consumer renders it as an empty block instead of failing. `invariant_words` is the word
+list the comment scan matched — the rows are what a keyword filter found, and the block
+that prints them says so.
 
 Analyzers only read the tree; parsing is per language and never shared.
 """
@@ -114,6 +116,12 @@ class Analyzer:
 
     name = 'base'
     suffixes: tuple[str, ...] = ()
+    # The words a comment scan matches to decide it states a rule, when the language
+    # extracts comment invariants. The inventory carries them so the block that prints the
+    # rows can say what they were selected by: a keyword filter is not a complete list of
+    # the rules a source states, and a table that says "all" without saying "matched by
+    # these words" claims more than the scan did. Empty for a language that has none.
+    invariant_words: tuple[str, ...] = ()
     # The file whose doc comment speaks for the whole package or module, when the
     # language has one (Java's `package-info.java`). Naming it keeps a class doc from
     # standing in for its package: the package then says whatever that file says,
@@ -157,6 +165,7 @@ class Analyzer:
         return {
             'root': os.path.abspath(root),
             'language': self.name,
+            'invariant_words': list(self.invariant_words),
             'totals': {'packages': len(modules),
                        'files': sum(m.files for m in modules.values()),
                        'lines': sum(m.lines for m in modules.values())},

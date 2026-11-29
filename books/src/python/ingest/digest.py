@@ -29,6 +29,21 @@ from lib import _config, _errors, _fsutil, _log, _source_state
 LOG = _log.get_logger('ingest')
 
 
+def _words(lists: list[list[str]]) -> list[str]:
+    """The word lists in one ordered, duplicate-free list.
+
+    A book with one language gets that adapter's list, which is what the invariant block
+    quotes; with several, the block still has to say where its comment rows came from, so
+    the union is the honest answer.
+    """
+    seen: list[str] = []
+    for words in lists:
+        for word in words:
+            if word not in seen:
+                seen.append(word)
+    return seen
+
+
 def digest(root: str, selected: list[str] | None = None) -> dict:
     """Analyze ``root`` for every configured language and merge the result."""
     langs = selected or _config.source_languages()
@@ -37,6 +52,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         'source_version': _config.source_version(root),
         'tool_version': _config.tool_version(),
         'languages': langs,
+        'invariant_words': [],
         'totals': {'packages': 0, 'files': 0, 'lines': 0},
         'by_language': {},
         'packages': {},
@@ -46,6 +62,8 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         analyzer = languages.get(lang)
         inventory = analyzer.analyze(root)
         merged['by_language'][lang] = inventory['totals']
+        merged['invariant_words'] = _words([merged['invariant_words'],
+                                            inventory.get('invariant_words') or []])
         for name, package in inventory['packages'].items():
             key = f'{lang}:{name}' if multi else name
             package['language'] = lang
@@ -69,6 +87,8 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
         'roots': {},
         'languages': sorted({lang for _label, inv in per_root
                              for lang in (inv.get('languages') or [])}),
+        'invariant_words': _words([inv.get('invariant_words') or []
+                                   for _label, inv in per_root]),
         'totals': {'packages': 0, 'files': 0, 'lines': 0},
         'by_root': {},
         'packages': {},

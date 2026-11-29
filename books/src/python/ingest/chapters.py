@@ -5,6 +5,11 @@ Every chapter keeps its H1 title (so index, glossary and cross-references stay
 valid) and is rebuilt from facts: package sizes, class roles taken from
 javadoc, public API surface, and verified source coordinates.
 
+The state this module reads is `data/state/outline.json` and nothing else. The outline is
+the one projection of the inventory that a chapter renders from, so the rows behind the
+capped blocks travel in it; `outline.py` says how it is built and why the inventory has a
+single reader.
+
 Usage:
   python chapters.py                 # regenerate every mapped chapter
   python chapters.py --only ch3-packages.md
@@ -147,18 +152,23 @@ def _table(headers: list[str], rows: list[list[str]]) -> list[str]:
     return _mdutil.table(headers, rows, MAX_TABLE_ROWS)
 
 
-def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str]) -> list[str]:
+def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str],
+              invariant_words: tuple[str, ...] = ()) -> list[str]:
     """Render the body sections for one chapter number.
 
     The numbers every section quotes are computed once in `_chapter_context`;
     the body is then assembled section group by section group, so each helper
     reads the same facts the previous group printed instead of deriving them
     again.
+
+    `invariant_words` is the word list the adapter's comment scan matched; the
+    invariant block quotes it, and it is empty for a language that records no comment
+    invariants.
     """
     pkgs_sorted = sorted(packages.items(), key=lambda kv: -kv[1]['lines'])
     total_lines = sum(p['lines'] for p in packages.values()) or 1
     cross_num, cross_name = cross
-    ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines)
+    ctx = _chapter_context(cn, packages, pkgs_sorted, total_lines, invariant_words)
     ctx['cross'] = cross
     out = _map_sections(cn, packages, ctx)
     out += _api_sections(cn, ctx)
@@ -176,7 +186,7 @@ def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str]) -> li
 
 
 def _chapter_context(cn: int, packages: dict, pkgs_sorted: list[tuple[str, dict]],
-                     total_lines: int) -> dict:
+                     total_lines: int, invariant_words: tuple[str, ...] = ()) -> dict:
     """The facts every section of this chapter body quotes."""
     top_pkg, top_info = pkgs_sorted[0] if pkgs_sorted else (
         '—', {'lines': 0, 'files': 0, 'key_classes': [], 'depends_on': {}})
@@ -196,6 +206,7 @@ def _chapter_context(cn: int, packages: dict, pkgs_sorted: list[tuple[str, dict]
                    'sig': '、'.join(list(packages)[:3]) or '—',
                    'top': next(iter(packages), '—')}
     return {'cn': cn, 'pkgs_sorted': pkgs_sorted, 'total_lines': total_lines,
+            'invariant_words': list(invariant_words),
             'top_pkg': top_pkg, 'top_info': top_info,
             'second_pkg': second_pkg, 'second_info': second_info,
             'big': big, 'dep_head': dep_head,
@@ -570,12 +581,8 @@ def render_chapter(ch: dict) -> str:
             out += [lead, '',
                     '> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。', '']
 
-        out += _sections(num, title, subset, cross)
+        out += _sections(num, title, subset, cross, ch.get('invariant_words') or ())
     return '\n'.join(out)
-
-
-
-
 
 
 def _cross_title(spec: list, num: int) -> str:
@@ -617,9 +624,6 @@ def _glossary_hits(packages: dict) -> list[str]:
 
 
 _GLOSSARY: list[str] | None = None
-
-
-_INVENTORY: dict = {}
 
 
 LOG = _log.get_logger('ingest')
@@ -767,18 +771,19 @@ def _marker_mode(outline: dict, args) -> int:
         path_of=lambda name: os.path.join(_config.MANUSCRIPT_DIR, name))
 
 
-def _load_state():
-    """(inventory, outline) from the derived state, or None when unreadable."""
-    global _INVENTORY
+def _load_state() -> dict | None:
+    """The outline from the derived state, or None when it is unreadable.
+
+    The outline alone: `outline.py` is the inventory's only reader downstream of the
+    digest, and everything a chapter renders — including the failure and invariant rows
+    the capped blocks count — is already in this file. Parsing the 1.5 MB inventory here
+    as well bought nothing and doubled the wait.
+    """
     try:
-        inventory = json.loads(_fsutil.read_text(
-            _config.state_path('source-inventory.json')))
-        outline = json.loads(_fsutil.read_text(_outline_path()))
+        return json.loads(_fsutil.read_text(_outline_path()))
     except json.JSONDecodeError as exc:
-        print(f'error: state files are not valid JSON: {exc}', file=sys.stderr)
+        print(f'error: outline is not valid JSON: {exc}', file=sys.stderr)
         return None
-    _INVENTORY = inventory
-    return inventory, outline
 
 
 def _emit_all(outline: dict, args, stamp: str) -> dict[str, int]:
@@ -877,7 +882,7 @@ def main(argv: list[str] | None = None) -> int:
     state = _load_state()
     if state is None:
         return 2
-    _inventory, outline = state
+    outline = state
 
     if args.check_markers or args.insert_markers:
         return _marker_mode(outline, args)   # report or insert, never rewrite prose

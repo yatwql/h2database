@@ -256,6 +256,61 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         package = self.analyze('    // returns the widget name\n    String f() { return "x"; }\n')
         self.assertEqual(package["invariants"], [])
 
+    def test_a_commented_out_throw_is_not_a_failure_site(self):
+        package = self.analyze(
+            '    void f() {\n'
+            '        // throw new IllegalStateException("gone");\n'
+            '        /* throw new IllegalStateException("also gone"); */\n'
+            '    }\n')
+        self.assertEqual(package["failures"], [])
+
+    def test_a_throw_call_wrapped_over_lines_keeps_the_error_code(self):
+        package = self.analyze(
+            '    void f() {\n'
+            '        throw DbException.get(\n'
+            '                ErrorCode.FEATURE_NOT_SUPPORTED_1,\n'
+            '                "Table depends on another table");\n'
+            '    }\n')
+        self.assertEqual(len(package["failures"]), 1)
+        row = package["failures"][0]
+        self.assertEqual((row["type"], row["reason"], row["line"]),
+                         ("DbException", "FEATURE_NOT_SUPPORTED_1", 5))
+
+    def test_an_assert_message_is_split_off_and_kept_only_when_it_explains(self):
+        package = self.analyze(
+            '    void f(int key, int id) {\n'
+            '        assert key == id : "map with id " + id + " is missing";\n'
+            '        assert key == id : key;\n'
+            '    }\n')
+        self.assertEqual([row["text"] for row in package["invariants"]],
+                         ['key == id — "map with id " + id + " is missing"', "key == id"])
+
+    def test_a_rule_wrapped_over_several_comment_lines_is_one_row(self):
+        package = self.analyze(
+            '    // the index must match the columns array\n'
+            '    // it is a VIEW index when the column is null\n'
+            '    void f() {\n'
+            '    }\n')
+        self.assertEqual(package["invariants"], [{
+            "kind": "comment",
+            "text": "the index must match the columns array "
+                    "it is a VIEW index when the column is null",
+            "rel": "org/example/Fail.java", "line": 4,
+        }])
+
+    def test_a_cell_over_the_limit_is_cut_at_a_word_boundary_and_marked(self):
+        words = " ".join(["alpha"] * 30)
+        package = self.analyze(f'    // {words} must hold\n    void f() {{\n    }}\n')
+        text = package["invariants"][0]["text"]
+        self.assertTrue(text.endswith("…"), text)
+        self.assertLessEqual(len(text), 96)
+        self.assertIn(text[:-1].split(" ")[0], "alpha")
+
+    def test_a_file_with_nothing_to_extract_records_nothing(self):
+        package = self.analyze('    int f() {\n        return 1;\n    }\n')
+        self.assertEqual(package["failures"], [])
+        self.assertEqual(package["invariants"], [])
+
     def test_a_language_that_extracts_neither_records_empty_lists(self):
         inventory = languages.get("python").analyze(os.path.join(FIXTURES, "mini-python"))
         package = inventory["packages"]["pkg"]

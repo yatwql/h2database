@@ -175,7 +175,7 @@ class RiskBlockRefreshTest(unittest.TestCase):
     def test_a_moved_row_changes_the_block_and_nothing_else(self):
         old = self.chapters.render_chapter(self.chapter(2))
         prose = "作者写在这句话后面的是自己的判断：CRC 校验通过不代表内容正确。"
-        injected = old.replace("### 1.3.3 失败路径", prose + "\n\n### 1.3.3 失败路径", 1)
+        injected = old.replace("## 1.3.3 失败路径", prose + "\n\n## 1.3.3 失败路径", 1)
         refreshed, _removed, _added = self.factblocks.refresh_blocks(
             injected, self.chapters.render_chapter(self.chapter(3)))
         self.assertIn(prose, refreshed)

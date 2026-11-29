@@ -48,10 +48,10 @@ class SectionsCase(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.chapters = _fixture.load_module(self.root, "chapters")
 
-    def ctx(self, cn: int, packages: dict) -> dict:
+    def ctx(self, cn: int, packages: dict, invariant_words: tuple[str, ...] = ()) -> dict:
         ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
         total = sum(info["lines"] for info in packages.values()) or 1
-        return self.chapters._chapter_context(cn, packages, ordered, total)
+        return self.chapters._chapter_context(cn, packages, ordered, total, invariant_words)
 
 
 class PackageMapTest(SectionsCase):
@@ -201,8 +201,8 @@ class RiskSectionTest(SectionsCase):
                  "rel": "org/example/Widget0.java", "line": index + 1, **overrides}
                 for index in range(count)]
 
-    def text(self, packages: dict, cap: int = 20) -> str:
-        ctx = self.ctx(1, packages)
+    def text(self, packages: dict, cap: int = 20, words: tuple[str, ...] = ()) -> str:
+        ctx = self.ctx(1, packages, words)
         with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", cap):
             return "\n".join(self.chapters.risk_sections(
                 1, ctx, table=self.chapters._table, mark=self.chapters._gen, cap=cap))
@@ -236,8 +236,10 @@ class RiskSectionTest(SectionsCase):
         text = self.text(packages, cap=2)
         self.assertIn("5 条失败入口", text)
         self.assertIn("2 行封顶", text)
-        self.assertIn("只列出 `org.example.p0`（2 条）", text)
-        self.assertIn("其余 3 条（`org.example.p0`（1 条）、`org.example.p1`（2 条））", text)
+        # one row per package in turn, so the second package is in the table at all
+        self.assertIn("按包轮流取行", text)
+        self.assertIn("`org.example.p0`（1 条）、`org.example.p1`（1 条）", text)
+        self.assertIn("其余 3 条不在表内", text)
 
     def test_a_block_that_fits_promises_nothing_more(self):
         text = self.text({"org.example": self.with_rows(package(80), failures=self.rows(1))})
@@ -251,13 +253,25 @@ class RiskSectionTest(SectionsCase):
         self.assertIn("没有记录不变量", text)
         self.assertNotIn("| 源码坐标 |", text)
 
+    def test_the_invariant_lead_in_names_the_words_the_scan_matched(self):
+        invariants = [{"kind": "comment", "text": "must stay positive",
+                       "rel": "org/example/Widget0.java", "line": 9}]
+        text = self.text({"org.example": self.with_rows(package(80), invariants=invariants)},
+                         words=("never", "must"))
+        self.assertIn("由 never / must 这组词匹配而来", text)
+        self.assertIn("不是源码里全部的不变量", text)
+
+    def test_a_long_cell_says_that_it_was_cut(self):
+        text = self.text({"org.example": self.with_rows(package(80), failures=self.rows(1))})
+        self.assertIn("按词截断，以 `…` 结尾", text)
+
     def test_the_skeleton_marks_both_blocks_under_their_own_headings(self):
         packages = {"org.example": self.with_rows(package(80), failures=self.rows(1))}
         text = self.chapters.render_chapter(
             {"file": "ch1-test.md", "source_lines": 80, "packages": packages})
-        self.assertIn("### 1.3.3 失败路径", text)
+        self.assertIn("## 1.3.3 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("### 1.3.4 不变量", text)
+        self.assertIn("## 1.3.4 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
 
 
