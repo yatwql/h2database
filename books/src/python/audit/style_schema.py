@@ -24,7 +24,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil
 
-KNOWN_TEMPLATES = {"map_intro", "types_intro", "api_intro", "path_intro", "deep_dive"}
+KNOWN_TEMPLATES = {
+    "map_intro", "types_intro", "api_intro", "path_intro", "deep_dive",
+    # the shapes a generated chapter's lead carries: goals, the listing lead-in, terms
+    "goals_package", "goals_type", "fence_lead", "terms_intro", "term_line",
+}
 KNOWN_TOP = {
     "_note",
     "_schema",

@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **章首条目的文案离开代码**：学习目标条目、源码围栏导语、术语对照行改由 `data/templates/templates.toml` 提供（`goals_package`、`goals_type`、`fence_lead`、`terms_intro`、`term_line`），`ingest/lead_sections.py` 通过 `tpl` 渲染、取不到就用内置文案；`style_schema.py` 的模板白名单同步登记这五个键，翻译版改文案不必动代码。
 - **产物比对按类型配对**：`audit/compare.py` 原来按文件名配对产物，两个版本命名不同时（`20260615.pdf` 与 `h2-source-code-analysis.pdf`）整节静默为空；现在按「是什么」配对，并把印刷版 PDF 与标准版分开列。
 - **两处读者侧回退修回**：ch6-2 的 `FreeSpaceBitSet.free()` 摘录补回收尾大括号与一句解释（漂移判据曾经把它算作未解释），ch6-3 的四个小节补一句结论式开头（首句结论率 37.9% → 45.2%，超过 2026-06-11 快照）。
 - **每一步都会说「完成」**：`make.py` 的 `ok 名称（耗时s）` 原来只在 `--timings` 下打印，于是 TUI/CI 只能看到「开始」，十分钟的 PDF 构建读起来像卡死；现在每步结束都打印这一行，`--timings` 只负责末尾的总计。心跳行也从「仍在进行：标准版 PDF：开始」改成「仍在进行：标准版 PDF」。

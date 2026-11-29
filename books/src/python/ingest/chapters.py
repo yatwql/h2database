@@ -191,7 +191,8 @@ def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str],
     out += _deep_dive_sections(cn, ctx, cn_tradeoff)
     terms, cn_summary = lead_sections.term_sections(cn, packages, cn_tradeoff,
                                                   hits=_glossary_hits,
-                                                  cited=glossary_terms_for_chapter)
+                                                  cited=glossary_terms_for_chapter,
+                                                  tpl=tpl)
     out += terms
     out += _summary_sections(cn, packages, ctx, cn_summary)
     out += _aspect_sections(cn, ctx, cn_summary)
@@ -562,9 +563,9 @@ def render_chapter(ch: dict) -> str:
                 lead = f'> **本章导读**：{lead.lstrip("- ")}'
             out += [lead, '',
                     '> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。', '']
-            out += lead_sections.goals_block(subset)
+            out += lead_sections.goals_block(subset, tpl=tpl)
 
-            out += lead_sections.source_fence(subset)
+            out += lead_sections.source_fence(subset, tpl=tpl)
         out += _sections(num, title, subset, cross, ch.get('invariant_words') or ())
     return '\n'.join(out)
 

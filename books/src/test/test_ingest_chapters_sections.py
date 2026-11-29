@@ -8,6 +8,7 @@ fixture chapter reaches on its own.
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -330,6 +331,18 @@ class BackfeedShapesTest(SectionsCase):
             text = self.render({"org.example": package(80)})
         self.assertTrue(calls)
         self.assertIn("```java", text)
+
+    def test_a_book_can_rewrite_the_generated_goal_wording(self):
+        path = os.path.join(self.root, 'data/templates/templates.toml')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('goals_package = "读完应能讲清 `{pkg}`（{files} 个文件）"\n')
+        self.chapters = _fixture.load_module(self.root, "chapters")
+        text = self.render({"org.example": package(80)})
+        self.assertIn('读完应能讲清 `org.example`', text)
+
+    def test_a_book_without_the_key_keeps_the_builtin_wording(self):
+        text = self.render({"org.example": package(80)})
+        self.assertIn('的职责边界', text)
 
     def test_a_term_with_a_glossary_alias_is_written_with_both_sides(self):
         packages = {"org.example": {**package(80), "summary": "ExamplePkg 的说明"}}

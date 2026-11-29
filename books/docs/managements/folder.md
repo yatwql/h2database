@@ -24,7 +24,7 @@ books/
       llm_settings.json      # 配置·LLM：生成参数与每日费用上限
       llm_pricing.json       # 配置·LLM：各模型单价（未列出的模型费用记为未定价）
     templates/
-      templates.toml         # 文档·表述：四段引言与深读要点模板（占位符不可改）
+      templates.toml         # 文档·表述：章节文案模板（引言、深读要点、章首三形态、术语对照；占位符不可改）
     srcref/                    # 克隆的源码仓库（fetch_source.py 写入；内容不入库）
     language/
       zh.json                # 文档·名词：章节骨架名、练习提示语、术语行、LLM 提示语默认值

@@ -17,13 +17,22 @@ from collections.abc import Callable
 from lib import _config, _excerpt, _glossary
 
 
+# The wording lives in `data/templates/templates.toml`; a caller passes the book's
+# renderer (`tpl`) in. This default keeps the module usable without one.
+def _plain(_key: str, fallback: str, **facts: object) -> str:
+    try:
+        return fallback.format(**facts)
+    except (KeyError, IndexError):
+        return fallback
+
+
 def section_label(key: str, fallback: str) -> str:
     """The display name of a chapter section, from this book's language pack."""
     return str((_config.current().language().get('sections') or {}).get(key) or fallback)
 
 
 
-def goals_block(packages: dict) -> list[str]:
+def goals_block(packages: dict, tpl: Callable[..., str] | None = None) -> list[str]:
     """The chapter's goal items, one per package or entry, in the lead block.
 
     A goal is a thing the reader should be able to say after the chapter, and the only
@@ -31,15 +40,19 @@ def goals_block(packages: dict) -> list[str]:
     chapter owns and one entry each. Fewer than three packages is filled from their public
     methods, so the block is never thinner than the floor it is measured against.
     """
+    render = tpl or _plain
     goals: list[str] = []
     for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]['lines']):
-        goals.append(f'说清 `{pkg}` 的职责边界（{info["files"]} 个文件、{info["lines"]:,} 行）')
+        goals.append(render('goals_package', '说清 `{pkg}` 的职责边界（{files} 个文件、{lines} 行实现）',
+                            pkg=pkg, files=info['files'], lines=f'{info["lines"]:,}'))
         if len(goals) >= 5:
             break
     if len(goals) < 3:
         for pkg, info in sorted(packages.items(), key=lambda kv: -kv[1]['lines']):
             for cls in (info.get('key_classes') or [])[:2]:
-                goals.append(f'说清 `{cls["name"]}` 的入口与它在 `{pkg}` 里的位置')
+                goals.append(render('goals_type',
+                                    '说清 `{cls}` 的入口与它在 `{pkg}` 里的位置',
+                                    cls=cls['name'], pkg=pkg))
                 if len(goals) >= 3:
                     break
             if len(goals) >= 3:
@@ -51,7 +64,7 @@ def goals_block(packages: dict) -> list[str]:
 
 
 
-def source_fence(packages: dict) -> list[str]:
+def source_fence(packages: dict, tpl: Callable[..., str] | None = None) -> list[str]:
     """One verified source listing for the chapter, or [] when the tree cannot supply it.
 
     The lines come from the analysed tree through `lib/_excerpt.py`, so the block is the span
@@ -69,7 +82,8 @@ def source_fence(packages: dict) -> list[str]:
                 continue
             block = _excerpt.block(rel, span[0], span[1])
             if block:
-                return ['本章的核心类型从一个入口看起：', '', block, '']
+                lead = (tpl or _plain)('fence_lead', '本章的核心类型从一个入口看起：')
+                return [lead, '', block, '']
     return []
 
 
@@ -113,7 +127,8 @@ def term_pair(term: str) -> str:
 
 def term_sections(cn: int, packages: dict, cn_tradeoff: int, *,
                   hits: Callable[[dict], list[str]],
-                  cited: Callable[[int], list[str]]) -> tuple[list[str], int]:
+                  cited: Callable[[int], list[str]],
+                  tpl: Callable[..., str] | None = None) -> tuple[list[str], int]:
     """Terminology block; returns the number the summary heading uses.
 
     Chapters without a term hit skip the block, which shifts every following
@@ -130,9 +145,11 @@ def term_sections(cn: int, packages: dict, cn_tradeoff: int, *,
         if term not in hit_terms:
             hit_terms.append(term)
     if hit_terms:
+        render = tpl or _plain
         L += [f'## {cn}.{cn_tradeoff + 2} 术语对照', '',
-              '本章出现的专业术语与书末术语表的对应关系：', '']
-        L += [f'- **{term_pair(t)}**：详见[术语表](back/glossary.md)对应条目。'
+              render('terms_intro', '本章出现的专业术语与书末术语表的对应关系：'), '']
+        L += [render('term_line', '- **{term}**：详见[术语表](back/glossary.md)对应条目。',
+                     term=term_pair(t))
               for t in hit_terms[:8]] + ['']
         cn_summary = cn_tradeoff + 3
     else:
