@@ -387,9 +387,13 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 **多模式运行**
 
-- **Embedded 模式**：应用进程内直接嵌入 Database 实例，零网络开销，性能最高。适合单进程应用和单元测试
-- **Client-Server 模式**：通过 TcpServer 对外暴露 JDBC 连接，多进程共享同一数据库。适合 Web 应用和企业级部署
-- **In-Memory 模式**：数据全部驻留内存，URL 为 `jdbc:h2:mem:test`，适用于测试和临时计算。数据在 JVM 退出后即消失
+| 模式 | 运行方式 | 适用场景 |
+| --- | --- | --- |
+| Embedded | 应用进程内直接嵌入 Database 实例，零网络开销 | 单进程应用和单元测试 |
+| Client-Server | 通过 TcpServer 对外暴露 JDBC 连接，多进程共享同一数据库 | Web 应用和企业级部署 |
+| In-Memory | 数据全部驻留内存，URL 为 `jdbc:h2:mem:test`，JVM 退出后即消失 | 测试和临时计算 |
+
+三种模式的差别只在进程边界与数据落地点。
 
 **兼容模式**
 
@@ -803,6 +807,32 @@ Engine 层是 H2 的核心中枢，管理数据库生命周期、会话、权限
 ```
 
 `Engine` 是一个 `final class`，持有 `HashMap<String, DatabaseHolder>` 作为全局数据库注册表。当收到连接请求时，`Engine.openSession()` 负责创建或复用 `Database` 实例，然后分配 `SessionLocal`。`Engine` 类本身极为精简（约 411 行），其职责仅限于数据库实例的创建和查找。
+
+单例的写法就是这一个静态字段加一个静态初始块：
+
+```java
+// Engine.java:28-45
+/**
+ * The engine contains a map of all open databases.
+ * It is also responsible for opening and creating new databases.
+ * This is a singleton class.
+ */
+public final class Engine {
+
+    private static final Map<String, DatabaseHolder> DATABASES = new HashMap<>();
+
+    private static volatile long WRONG_PASSWORD_DELAY = SysProperties.DELAY_WRONG_PASSWORD_MIN;
+
+    private static boolean JMX;
+
+    static {
+        if (SysProperties.THREAD_DEADLOCK_DETECTOR) {
+            ThreadDeadlockDetector.init();
+        }
+    }
+```
+
+`DATABASES` 是唯一的全局状态，`private` 且 `final`，外部只能通过 `Engine` 的静态方法到达它。
 
 `Database` 是 H2 中体量最大的类（2520 行），职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、日志和恢复控制。`Database` 持有一个 `ConcurrentHashMap<String, Schema>` 用于快速查找 Schema 对象，同时维护系统表的集合（`ArrayList<Table>`）。
 
@@ -1711,13 +1741,17 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 依赖规则：
 
-- **JDBC 层**依赖 Engine 层获取 `SessionLocal`，依赖 Command 层的 `CommandInterface`
-- **Engine 层**依赖 Command、Expression、Table、Index、Store 等所有下层
-- **Command 层**依赖 Expression、Table、Index：DDL 操作表定义，DML 读写数据
-- **Expression 层**依赖 Table 层的 `ColumnResolver` 做列名解析
-- **Table/Index 层**依赖 MVStore 或 PageStore 做持久化
-- **MVStore 层**依赖 FileSystem 层做文件读写
-- **Server 层**依赖 Engine 层创建 Session，依赖 FileSystem 层访问数据库文件
+| 层 | 依赖的下层 |
+| --- | --- |
+| JDBC 层 | Engine 层取 `SessionLocal`，Command 层取 `CommandInterface` |
+| Engine 层 | Command、Expression、Table、Index、Store 等所有下层 |
+| Command 层 | Expression、Table、Index：DDL 操作表定义，DML 读写数据 |
+| Expression 层 | Table 层的 `ColumnResolver` 做列名解析 |
+| Table/Index 层 | MVStore 或 PageStore 做持久化 |
+| MVStore 层 | FileSystem 层做文件读写 |
+| Server 层 | Engine 层创建 Session，FileSystem 层访问数据库文件 |
+
+七条边都自上而下：Command 层的 DDL 与 DML 顺着它们落到 Table 与 Index，`Table` 与 `Index` 的抽象接口因此不依赖具体存储引擎。
 
 每一层内部的 `org.h2.*` 子包构成、以及各子包在层内承担的职责，详见第3章《核心包结构详解》；依赖图上这些包内的关键类（`Engine`、`SessionLocal`、`MVStore`、`MVTable`）的字段、方法与协作关系，详见第4章《核心模块深度解读》。
 
@@ -1889,6 +1923,38 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 | Server | `Service` | `org.h2.server` | 网络服务生命周期接口 |
 | Server | `TcpServer` / `PgServer` / `WebServer` | `org.h2.server` | 协议服务实现 |
 
+`Table` 与 `Index` 两个抽象基类就是这套映射的接缝：表只承诺“给我一个能遍历所有行的索引”，索引只承诺“给我一个游标”。
+
+```java
+// Table.java:277-283
+    /**
+     * Get the scan index to iterate through all rows.
+     *
+     * @param session the session
+     * @return the index
+     */
+    public abstract Index getScanIndex(SessionLocal session);
+```
+
+`getScanIndex()` 返回的是另一个抽象基类，两个接缝由此相连。索引端对应的承诺是 `find()`，实现者只需要交出一个可迭代的游标：
+
+```java
+// Index.java:243-253
+    /**
+     * Find a row or a list of rows and create a cursor to iterate over the
+     * result.
+     *
+     * @param session the session
+     * @param first the first row, or null for no limit
+     * @param last the last row, or null for no limit
+     * @param reverse if true, iterate in reverse (descending) order
+     * @return the cursor to iterate over the results
+     */
+    public abstract Cursor find(SessionLocal session, SearchRow first, SearchRow last, boolean reverse);
+```
+
+两个方法都不提存储引擎：行从哪来、索引怎么存，由子类回答。
+
 **图 2-19: 关键接口与实现类的映射关系**
 
 ```text
@@ -2023,12 +2089,32 @@ H2 从 v1.x 到 v2.x 最核心的架构升级是存储引擎从 **PageStore** �
 
 `Table` 和 `Index` 的抽象接口完全独立于具体存储引擎。v1.x 的 `PageStoreTable` 和 v2.x 的 `MVTable` 均继承自同一个 `TableBase`，对外暴露相同的行为。`Parser`、`Expression`、`Prepared` 等上层代码无须感知底层存储变化。
 
+`MVTable` 的类声明把这条承诺写在 `extends` 子句里：
+
+```java
+// MVTable.java:50-57
+/**
+ * A table stored in a MVStore.
+ */
+public class MVTable extends TableBase {
+    /**
+     * The table name this thread is waiting to lock.
+     */
+    public static final DebuggingThreadLocal<String> WAITING_FOR_LOCK;
+```
+
+它继承的是 `TableBase`（这个抽象基类位于 `org.h2.table`，完整的表类谱系见第 8 章），不是任何存储引擎的类——需要换引擎时，上层看到的类型关系完全不变。
+
 **MVStore 带来的核心改进**
 
-- **MVCC（多版本并发控制）**：`TransactionStore` 在 `MVMap` 之上实现了读写不互斥的事务隔离，读操作永远不会被写操作阻塞
-- **B-Tree + COW**：`MVMap` 的 Copy-on-Write B-Tree 使得读操作完全无锁，通过 `AtomicReference<RootReference>` 实现原子提交
-- **原子提交**：写入先追加到 Chunk（类似于写前日志），然后通过元数据 Map 的原子 CAS 操作完成提交，无需单独维护 WAL
-- **更好的并发性能**：细粒度锁代替了 PageStore 的表级锁，支持更高级别的并发访问
+| 改进 | 机制 |
+| --- | --- |
+| MVCC（多版本并发控制） | `TransactionStore` 在 `MVMap` 之上实现读写不互斥的事务隔离，读操作不被写操作阻塞 |
+| B-Tree + COW | `MVMap` 的 Copy-on-Write B-Tree 让读操作无锁，靠 `AtomicReference<RootReference>` 原子提交 |
+| 原子提交 | 写入先追加到 Chunk，再用元数据 Map 的原子 CAS 提交，无需单独维护 WAL |
+| 更好的并发性能 | 细粒度锁代替 PageStore 的表级锁，支持更高级别的并发访问 |
+
+四条改进指向同一件事：写入只追加到 Chunk，提交路径变短，读路径不再等锁。
 
 **模块化布局的证据**
 

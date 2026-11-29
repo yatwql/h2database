@@ -288,9 +288,12 @@ boolean isOpen() {
 ```
 
 生命周期中的关键转换点：
-- **OPEN → STOPPING**：在 `close()` 方法开始时，停止接受新的写入操作
-- **STOPPING → CLOSED**：在最后一个 store 操作和后台线程终止后
-- **CLOSED** 是不可逆的终止状态，一旦关闭必须创建新实例才能重新访问数据库
+
+| 转换 | 触发时机 |
+| --- | --- |
+| OPEN → STOPPING | 在 `close()` 方法开始时，停止接受新的写入操作 |
+| STOPPING → CLOSED | 在最后一个 store 操作和后台线程终止后 |
+| CLOSED | 不可逆的终止状态，一旦关闭必须创建新实例才能重新访问数据库 |
 
 ### 9.1.3 写入缓存 (Write Buffer) 管理
 
@@ -1444,11 +1447,13 @@ MVStore 的崩溃安全机制体现在以下方面：
                       └────────────┘
 ```
 
-如图 9-20 所示，MVStore 不需要传统 WAL 的原因是：
+如图 9-20 所示，MVStore 不需要传统 WAL，三条原因逐条对得上源码。
 
-- **B-Tree 的持久化单位是 Chunk 而不是单个页面**。一个 Chunk 要么完整写入，要么完全不写入（通过 footer 中的 fletcher 校验和判断）。
-- **根指针原子更新**：store header 记录最新 Chunk 的位置，只有在 Chunk 完全写入后才更新 header。
-- **undo log 用于事务回滚**，而不是用于崩溃恢复。崩溃时只需要找到最后一个完整写入的 Chunk，从那里重建 B-Tree 即可。
+| 原因 | 机制 |
+| --- | --- |
+| 持久化单位是 Chunk 而不是单个页面 | 一个 Chunk 要么完整写入，要么完全不写入（由 footer 中的 fletcher 校验和判断） |
+| 根指针原子更新 | store header 记录最新 Chunk 的位置，Chunk 完全写入后才更新 header |
+| undo log 只用于事务回滚 | 崩溃时找到最后一个完整写入的 Chunk，从那里重建 B-Tree 即可 |
 
 这种设计借鉴了 log-structured 存储的思想：**将随机小写入转换为顺序大写入**，同时天然支持 MVCC（多版本并发控制）。
 
@@ -1789,9 +1794,12 @@ private long store(boolean syncWrite) {
 ```
 
 关键点：
-- **版本号递增**：每次 store 操作都对应一个新的全局版本号，用于 MVCC 的版本管理
-- **dropUnusedChunks()**：在写入新数据前，先回收不再使用的旧 chunk 空间
-- **CAS 防重入**：`storeOperationInProgress` 确保不会同时执行两个 store 操作
+
+| 关键点 | 实现 |
+| --- | --- |
+| 版本号递增 | 每次 store 操作都对应一个新的全局版本号，用于 MVCC 的版本管理 |
+| `dropUnusedChunks()` | 写入新数据前先回收不再使用的旧 chunk 空间 |
+| CAS 防重入 | `storeOperationInProgress` 确保不会同时执行两个 store 操作 |
 
 `collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap，找出自上次 store 后有变化的 root page，将它们收集到一个列表中，然后一起序列化到新 chunk 中。
 
@@ -2252,9 +2260,12 @@ H:2,block:2,blockSize:1000,chunk:7,created:1441235ef73,format:1,version:7,fletch
 | fletcher | 3044e6cc | Fletcher-32 checksum |
 
 打开文件时，两个 header 都被读取并校验 checksum：
-- 如果两个 header 都有效，使用版本号更新的那个。
-- 最新 chunk 的定位：先尝试 file header 中记录的 block，再从文件末尾的 chunk footer 反向查找。
-- 如果 header 中的 chunk id/block/version 不可用，从文件最后一个 chunk 开始搜索。
+
+| 情形 | 取值来源 |
+| --- | --- |
+| 两个 header 都有效 | 版本号更新的那个 |
+| 定位最新 chunk | 先试 file header 里记录的 block，再从文件末尾的 chunk footer 反向查找 |
+| header 里的 chunk id / block / version 不可用 | 从文件最后一个 chunk 开始搜索 |
 
 ### 9.6.3 Chunk 格式
 
@@ -2370,11 +2381,14 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
 └─────────────────┴───────────────────┴────────────┴──────────┘
 ```
 
-- 26 bit chunk ID：最多支持 6710 万个 chunk
-- 32 bit 偏移：支持最大 chunk 大小为 4 GB
-- 5 bit 长度代码：0=32B, 1=48B, 2=64B, 3=96B, ..., 31=>1MB（读取 page 时只需一次 I/O，除超大 page 外）
-- 1 bit 类型：0=叶子, 1=内部节点
-- 不包含绝对文件位置，因此 chunk 可在文件内移动而不需修改 page pointer
+| 位段 | 宽度 | 支持的范围 |
+| --- | --- | --- |
+| Chunk ID | 26 bit | 最多 6710 万个 chunk |
+| Chunk 内偏移 | 32 bit | 最大 chunk 为 4 GB |
+| 长度代码 | 5 bit | 0=32B、1=48B、2=64B、3=96B … 31=>1MB，读 page 通常只需一次 I/O |
+| 类型 | 1 bit | 0=叶子，1=内部节点 |
+
+编码里不含绝对文件位置，chunk 因此可在文件内移动而不必改 page pointer。
 
 **Counted B-Tree：** 内部节点中的 `childCounts` 数组记录了每个子树的总条目数。这一设计使得：
 - 可以高效地通过索引访问条目（`getIndex(key)`）
@@ -2536,9 +2550,11 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
 
 `TransactionStore` 在 `open()` 时执行事务恢复。其核心是扫描 undo log maps：
 
-- 命名约定：`undoLog.<transactionId>`（后缀为 `.` 表示 OPEN，`-` 表示 COMMITTED）
-- 对于 OPEN 状态的 undo log：事务需要回滚（撤销所有未提交的修改）
-- 对于 COMMITTED 状态的 undo log：事务已提交但尚未清理，需要完成提交流程
+| undo log 的状态 | 恢复时要做的事 |
+| --- | --- |
+| 名字后缀为 `.`（OPEN） | 事务需要回滚，撤销所有未提交的修改 |
+| 名字后缀为 `-`（COMMITTED） | 事务已提交但尚未清理，完成提交流程 |
+| 命名约定 | `undoLog.<transactionId>`，后缀区分上面两种状态 |
 
 ```java
 // TransactionStore.java:589-643
@@ -5387,9 +5403,13 @@ private RootReference(RootReference<K,V> r, int attempt) {
 }
 ```
 
-- 读操作：不需要锁，直接读取 `root.get()`（无锁）
-- 写操作：需要获取写锁（CAS 尝试设置 `holdCount > 0`）
-- 可重入：同一个线程可以多次 lock，对应多次 unlock
+可重入的实现落在 `holdCount` 与 `ownerId` 两个字段上，三种操作的代价并不相同：
+
+| 操作 | 锁的代价 |
+| --- | --- |
+| 读 | 不需要锁，直接读 `root.get()` |
+| 写 | 需要获取写锁（CAS 尝试设置 `holdCount > 0`） |
+| 重入 | 同一个线程可以多次 lock，对应多次 unlock |
 
 ### 10.5.5 版本链
 

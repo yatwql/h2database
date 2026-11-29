@@ -4,27 +4,27 @@
   "files": [
     {
       "file": "ch1-2-architecture.md",
-      "lines": 2236,
+      "lines": 2322,
       "learning_goals": 8,
       "key_points": 13,
       "pitfalls": 4,
-      "code_listings": 1,
+      "code_listings": 5,
       "term_pairs": 17,
       "callouts": 9,
-      "tables": 1,
-      "table_density": 0.45
+      "tables": 4,
+      "table_density": 1.72
     },
     {
       "file": "ch3-packages.md",
-      "lines": 2337,
+      "lines": 2433,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 1,
-      "code_listings": 1,
+      "code_listings": 5,
       "term_pairs": 20,
       "callouts": 4,
       "tables": 24,
-      "table_density": 10.27
+      "table_density": 9.86
     },
     {
       "file": "ch4-5-modules-processes.md",
@@ -40,15 +40,15 @@
     },
     {
       "file": "ch6-1-data-structures.md",
-      "lines": 2963,
+      "lines": 3002,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 3,
-      "code_listings": 3,
+      "code_listings": 5,
       "term_pairs": 10,
       "callouts": 4,
       "tables": 8,
-      "table_density": 2.7
+      "table_density": 2.66
     },
     {
       "file": "ch6-2-storage-algorithms.md",
@@ -76,51 +76,51 @@
     },
     {
       "file": "ch7-sql-execution.md",
-      "lines": 3718,
+      "lines": 3733,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 2,
       "code_listings": 13,
-      "term_pairs": 8,
+      "term_pairs": 10,
       "callouts": 4,
-      "tables": 2,
-      "table_density": 0.54
+      "tables": 7,
+      "table_density": 1.88
     },
     {
       "file": "ch8-query-optimizer.md",
-      "lines": 4527,
+      "lines": 4550,
       "learning_goals": 4,
       "key_points": 6,
       "pitfalls": 2,
       "code_listings": 16,
-      "term_pairs": 5,
+      "term_pairs": 10,
       "callouts": 4,
-      "tables": 4,
-      "table_density": 0.88
+      "tables": 8,
+      "table_density": 1.76
     },
     {
       "file": "ch9-10-persistence-locking.md",
-      "lines": 6651,
+      "lines": 6671,
       "learning_goals": 9,
       "key_points": 14,
       "pitfalls": 4,
       "code_listings": 31,
       "term_pairs": 28,
       "callouts": 8,
-      "tables": 5,
-      "table_density": 0.75
+      "tables": 12,
+      "table_density": 1.8
     },
     {
       "file": "ch11-12-guide-summary.md",
-      "lines": 2480,
+      "lines": 2532,
       "learning_goals": 8,
       "key_points": 7,
       "pitfalls": 2,
-      "code_listings": 2,
+      "code_listings": 5,
       "term_pairs": 31,
       "callouts": 8,
       "tables": 14,
-      "table_density": 5.65
+      "table_density": 5.53
     }
   ],
   "accepted_shrinks": [

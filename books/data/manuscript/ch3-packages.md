@@ -258,6 +258,29 @@ conn.close()                    →  SessionLocal.close()
 
 如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑，它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`（一个通过网络与 `TcpServer` 通信的代理），而嵌入式模式下直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
 
+薄装封在代码里就是一个方法体：翻译方言、检查连接是否已关，然后 new 一个语句对象。
+
+```java
+// JdbcConnection.java:306-320
+    public PreparedStatement prepareStatement(String sql) throws SQLException {
+        try {
+            int id = getNextId(TraceObject.PREPARED_STATEMENT);
+            if (isDebugEnabled()) {
+                debugCodeAssign("PreparedStatement", TraceObject.PREPARED_STATEMENT, id,
+                        "prepareStatement(" + quote(sql) + ')');
+            }
+            checkClosed();
+            sql = translateSQL(sql);
+            return new JdbcPreparedStatement(this, sql, id, ResultSet.TYPE_FORWARD_ONLY,
+                    Constants.DEFAULT_RESULT_SET_CONCURRENCY, null);
+        } catch (Exception e) {
+            throw logAndConvert(e);
+        }
+    }
+```
+
+语句真正的编译不在这里：`JdbcPreparedStatement` 要等到执行时才把 SQL 交给 `SessionLocal.prepareCommand()`（它的方法体与断点位置见第 11 章）。
+
 
 
 ## 3.3 Engine 层
@@ -371,6 +394,23 @@ Engine (全局入口)
 
 SessionLocal 同时负责锁管理。在 MVCC 模式下，写操作会在行级别加锁，锁信息存储在 `MVTable.rowLock` 的 MVMap 中。当多个会话同时修改同一行时，`TxDecisionMaker` 负责检测写冲突，决定哪个事务可以继续、哪个需要回滚。
 
+编译入口把整段准备过程包在会话锁里，锁的粒度是会话而不是表：
+
+```java
+// SessionLocal.java:589-597
+    @Override
+    public CommandInterface prepareCommand(String sql) {
+        lock();
+        try {
+            return prepareLocal(sql);
+        } finally {
+            unlock();
+        }
+    }
+```
+
+`prepareLocal()` 才是真正的缓存查询、解析与优化；外面的 `lock()` / `unlock()` 保证同一会话不会并发编译两条语句。
+
 ---
 
 ## 3.4 Command 层
@@ -392,6 +432,42 @@ SessionLocal 同时负责锁管理。在 MVCC 模式下，写操作会在行级�
 
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
+
+两个模板方法的默认实现都是“用错了就报错”，实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+
+```java
+// Prepared.java:226-253
+    /**
+     * Prepare this statement.
+     */
+    public void prepare() {
+        // nothing to do
+    }
+
+    /**
+     * Execute the statement.
+     *
+     * @return the update count
+     * @throws DbException if it is a query
+     */
+    public long update() {
+        throw DbException.get(ErrorCode.METHOD_NOT_ALLOWED_FOR_QUERY);
+    }
+
+    /**
+     * Execute the query.
+     *
+     * @param maxrows the maximum number of rows to return
+     * @return the result set
+     * @throws DbException if it is not a query
+     */
+    @SuppressWarnings("unused")
+    public ResultInterface query(long maxrows) {
+        throw DbException.get(ErrorCode.METHOD_ONLY_ALLOWED_FOR_QUERY);
+    }
+```
+
+基类只给两个入口，语句类型靠覆盖其中一个来说明自己是查询还是写操作。
 
 **子包**:
 
@@ -820,6 +896,26 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `RootReference.java` | B-Tree 根节点的原子引用，是实现无锁读写的关键 |
 | `FreeSpaceBitSet.java` | 位图法管理 chunk 的可用空间 |
 | `DataUtils.java` | 内部工具方法：页类型标记、错误码、版本号编码 |
+
+关键类表第一行 `MVStore.java` 的入口是一个静态工厂，打开文件与打开内存库走同一条路：
+
+```java
+// MVStore.java:534-545
+    /**
+     * Open a store in exclusive mode. For a file-based store, the parent
+     * directory must already exist.
+     *
+     * @param fileName the file name (null for in-memory)
+     * @return the store
+     */
+    public static MVStore open(String fileName) {
+        HashMap<String, Object> config = new HashMap<>();
+        config.put("fileName", fileName);
+        return new MVStore(config);
+    }
+```
+
+`fileName` 传 `null` 就是内存库，其余配置一律默认；需要细调时用接受 `Map` 的构造器。
 
 **写流程**:
 以下四张图共同呈现同一条主线，按标号顺序阅读：图 3-20「MVMap 写入流程」、图 3-21「B-Tree 结构与页分裂」、图 3-22「Chunk 磁盘布局」、图 3-23「Checkpoint 与 Background Writer 流程」。三者连起来看，可以确认该主题从整体结构到具体实现的对应关系。

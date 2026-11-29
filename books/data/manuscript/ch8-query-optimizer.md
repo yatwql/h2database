@@ -48,10 +48,15 @@ class Optimizer {
 }
 ```
 
-如图 7-61 所示，核心常量：
-- `MAX_BRUTE_FORCE_FILTERS = 7` — 暴力枚举的最大表数
-- `MAX_BRUTE_FORCE = 2000` — 混合策略的枚举上限
-- `MAX_GENETIC = 500` — 遗传算法最大迭代次数
+如图 7-61 所示，三个常量划定了三条策略的适用区间：
+
+| 常量 | 取值 | 约束的是什么 |
+| --- | --- | --- |
+| `MAX_BRUTE_FORCE_FILTERS` | 7 | 暴力枚举的最大表数，超过它改用混合策略与遗传算法 |
+| `MAX_BRUTE_FORCE` | 2000 | 混合策略里 `P(n, m)` 与 `C(n-m, 2)` 乘积的上限 |
+| `MAX_GENETIC` | 500 | 遗传算法的最大迭代轮次 |
+
+8 表以上的查询用不到暴力枚举，它同时受后两个上限的约束。
 
 Optimizer 类的核心字段及其在优化过程中的作用：
 
@@ -838,6 +843,8 @@ canStop(x) 决策树                     x = 迭代次数
 
 ## 8.2 三种连接顺序策略
 
+连接顺序（Join Order）是多表查询里各表的访问次序。`Optimizer` 按 `TableFilter` 数量在这三种策略之间切换，规则见 §8.1.4：表数不超过 7 时穷举排列，超过 7 时先用混合策略再用遗传算法。
+
 ### 8.2.1 暴力枚举 — `calculateBruteForceAll()`
 
 源码位置：`Optimizer.java:107`
@@ -852,7 +859,7 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 }
 ```
 
-如图 8-11 所示，利用 `Permutations` 工具类生成所有排列，逐个评估代价。
+如图 8-11 所示，暴力枚举（Brute Force）用 `Permutations` 生成所有排列，逐个评估代价。
 
 排列数量：
 
@@ -997,7 +1004,7 @@ private void calculateBruteForceSome(boolean isSelectCommand) {
 }
 ```
 
-如图 8-17 所示，算法描述：
+如图 8-17 所示，混合策略（Hybrid Strategy）的算法分两步：
 1. 对前 `bruteForce` 个表暴力枚举所有排列
 2. 对剩余位置，依次尝试每个未使用的表，选择当前代价最低的（贪心）
 
@@ -1104,11 +1111,16 @@ private void calculateGenetic(boolean isSelectCommand) {
 }
 ```
 
-算法特点：
-- **迭代次数**: 最多 500 轮
-- **变异方式**: 每 128 轮触发一次完全洗牌，其余轮次交换两个随机位置
-- **保留最优**: 如果新计划优于当前最优，更新 `best` 数组
-- **去重机制**: `shuffleTwo()` 使用 `switched` BitSet 记录已尝试的交换对，避免重复评估
+遗传算法（Genetic Algorithm）的算法特点：
+
+| 特点 | 落在代码的哪里 |
+| --- | --- |
+| 迭代次数：最多 500 轮 | 循环上限 `MAX_GENETIC` |
+| 变异方式：每 128 轮完全洗牌一次，其余轮次交换两个随机位置 | `(x & 127) == 0` 决定走 `shuffleAll()` 还是 `shuffleTwo()` |
+| 保留最优：新计划更好时更新 `best` 数组 | `testPlan()` 返回 true 后 `arraycopy(list, best)` |
+| 去重机制：`switched` BitSet 记下已试过的交换对 | `shuffleTwo()` 返回 false 时转去洗牌 |
+
+四条合起来是一次带记忆的局部搜索：探索与利用交替，且同一个交换对不会被评估两次。
 
 ```text
 如图 8-20 所示，遗传算法 calculateGenetic() 决策流程
@@ -1613,6 +1625,8 @@ calculateBestPlan()
 ---
 
 ## 8.3 代价模型
+
+代价模型（Cost Model）是指用相对开销给一条执行计划打分。`Plan.calculateCost()` 把它折成一个数，`Optimizer.testPlan()` 只留代价最低的那个计划。
 
 ### 8.3.1 `Plan` 类
 
@@ -2455,9 +2469,13 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 如图 8-45 所示，`Index.getCost()` 基于统计信息返回大致行数：
 
-- **主键/唯一索引**: cost ≈ 1（等值匹配时）
-- **普通索引 (范围扫描)**: cost ≈ 估计匹配行数 × 索引深度
-- **全表扫描**: cost ≈ 表总行数
+| 索引类型 | 代价估算 |
+| --- | --- |
+| 主键 / 唯一索引 | ≈ 1 行（等值匹配时） |
+| 普通索引（范围扫描） | 估计匹配行数 × 索引深度 |
+| 无索引（全表扫描） | 表总行数 |
+
+三类取值跨了三个量级，优化器因此能用同一个数字比较“走索引”与“扫全表”的得失。
 
 ```text
 如图 8-46 所示，索引代价估算示例 (表 TEST, 10000 行)
@@ -3644,9 +3662,14 @@ WHERE c.country = 'CN'
 ```
 
 如图 8-59 所示，优化器选择逻辑：
-- `customers` (country='CN' 选择性高，过滤后行数少) 排在前
-- `orders` (status='PAID' 选择性中等) 排在中间
-- `order_items` (无过滤条件) 排在最后
+
+| 表 | 过滤条件 | 选择性 | 连接位置 |
+| --- | --- | --- | --- |
+| `customers` | `country='CN'` | 高，过滤后行数少 | 最前 |
+| `orders` | `status='PAID'` | 中等 | 中间 |
+| `order_items` | 无 | 最低 | 最后 |
+
+连接位置与选择性完全同向，这是代价模型比较驱动表行数之后的结果。
 
 ```text
 JOIN 顺序优化可视化

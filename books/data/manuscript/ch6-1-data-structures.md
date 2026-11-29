@@ -1570,7 +1570,7 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 
 ### 6.2.6 实现位置
 
-如图 6-12 所示，
+如图 6-12 所示。
 
 | 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
@@ -1669,6 +1669,25 @@ COW 写入从上层到底层的完整方法调用链：
     - MVMap 协调整个流程并执行 CAS
     - MVStore 在 commit() 时最终持久化到磁盘
 ```
+
+表里 `compareAndSetRoot()` 那一行就是 COW 的原子提交点，整个方法只有一句 `compareAndSet`：
+
+```java
+// MVMap.java:857-867
+    /**
+     * Compare and set the root reference.
+     *
+     * @param expectedRootReference the old (expected)
+     * @param updatedRootReference the new
+     * @return whether updating worked
+     */
+    final boolean compareAndSetRoot(RootReference<K,V> expectedRootReference,
+                                    RootReference<K,V> updatedRootReference) {
+        return root.compareAndSet(expectedRootReference, updatedRootReference);
+    }
+```
+
+新根发布成功的那一刻，这次写入才对其他读者可见；返回 false 说明根已被别的写者换掉，`operate()` 的循环会重读根引用再来一轮。
 
 ### 6.2.7 应用场景
 
@@ -2610,6 +2629,26 @@ t8    SELECT balance → 100
         └── 扩展 TxDecisionMaker
             └── addLockedPoint() → 快照值记录
 ```
+
+`VersionedValue` 就是图里的版本化值包装器。类注释把 MVCC 的约定写成三行：
+
+```java
+// VersionedValue.java:8-19
+/**
+ * A versioned value (possibly null).
+ * It contains current value and latest committed value if current one is uncommitted.
+ * Also for uncommitted values it contains operationId - a combination of
+ * transactionId and logId.
+ */
+public abstract class VersionedValue<T> {
+
+    public static final long NO_ENTRY_ID = -1L;
+    public static final long NO_OPERATION_ID = 0L;
+
+    protected VersionedValue() {}
+```
+
+两个哨兵常量代表“没有条目”与“没有操作”，子类要做的只有存值，并覆盖 `isCommitted()` 与 `getOperationId()` 两处判断。
 
 **MVCC 事务操作的核心调用链：**
 

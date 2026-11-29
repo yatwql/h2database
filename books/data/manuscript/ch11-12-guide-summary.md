@@ -1044,13 +1044,65 @@
 
 在 `JdbcStatement.executeQuery()` 设置断点后，执行一条简单查询并单步进入 `CommandContainer` → `Prepared.query()` → `Select.prepare()`。在 `Optimizer.optimize()` 中可以观察到优化器如何评估不同索引的代价，以及最终选择哪个执行计划。
 
+断点处看到的第一次跳转是 `prepareCommand()`：拿着锁把 SQL 交给引擎，再对返回的命令对象调 `executeQuery()`：
+
+```java
+// JdbcStatement.java:82-94
+    public ResultSet executeQuery(String sql) throws SQLException {
+        try {
+            int id = getNextId(TraceObject.RESULT_SET);
+            if (isDebugEnabled()) {
+                debugCodeAssign("ResultSet", TraceObject.RESULT_SET, id, "executeQuery(" + quote(sql) + ')');
+            }
+            final Session session = this.session;
+            session.lock();
+            try {
+                checkClosed();
+                closeOldResultSet();
+                sql = JdbcConnection.translateSQL(sql, escapeProcessing);
+                CommandInterface command = conn.prepareCommand(sql);
+```
+
+单步时把关注点放在 `command` 的具体类型上：它决定下一条断点落在 `Select` 还是 `Insert`。
+
 **2. 调试 MVCC 行为**
 
 在并发场景下，在 `TransactionMap.get()` 中设置断点，观察 `VersionedValue` 的版本链和可见性判断逻辑。关键变量是 `transaction.getStatus()` 和 `VersionedValue.operationId`，它们共同决定当前事务是否可以看到某个版本的数据。
 
+可见性判断的第一步是按隔离级别分支，最简单的一支直接返回当前值：
+
+```java
+// TransactionMap.java:466-475
+    public V getFromSnapshot(K key) {
+        switch (transaction.isolationLevel) {
+        case READ_UNCOMMITTED: {
+            Snapshot<K,VersionedValue<V>> snapshot = getStatementSnapshot();
+            VersionedValue<V> data = map.get(snapshot.root.root, key);
+            if (data != null) {
+                return data.getCurrentValue();
+            }
+            return null;
+        }
+```
+
+断在这里才能看到分支怎么选；把 `transaction.isolationLevel` 换成 `REPEATABLE_READ` 再跑一次，就能对比两支的区别。
+
 **3. 观察 COW B-Tree 写入**
 
 在 `MVMap.put()` 设置断点，单步执行可以看到：创建新叶子节点 → 向上传播 → 创建新内部节点 → 创建新根 → CAS 更新 `RootReference`。观察前后 `RootReference` 的变化可以直观理解写时复制的机制。
+
+`put()` 本身只有两行，真正的 COW 全在 `operate()` 里，所以断点要打在两处：
+
+```java
+// MVMap.java:146-150
+    @Override
+    public V put(K key, V value) {
+        DataUtils.checkArgument(value != null, "The value may not be null");
+        return operate(key, value, DecisionMaker.putDecision());
+    }
+```
+
+`DecisionMaker.putDecision()` 就是传进 `operate()` 的决策器，把它换成 `removeDecision()` 就得到 `remove()` 的路径。
 
 **4. 使用日志**
 

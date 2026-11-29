@@ -1003,10 +1003,13 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 如图 7-77 所示，该图揭示了递归下降解析的核心运作方式：`prepareCommand` 作为唯一的入口方法，首先调用 `tokenize` 将原始 SQL 文本切分为 token 流，然后分发到 `parseQuery` 方法。`parseQuery` 根据 SQL 类型（本例中为 SELECT）将控制权转交给 `parseSelect`。在 `parseSelect` 内部，解析过程按照 SQL 语法规则逐层深入：先解析 SELECT 列表中的列名和别名，再解析 FROM 子句中的表名和连接关系，接着解析 WHERE 子句中的条件表达式，最后处理 ORDER BY、GROUP BY 等排序和分组子句。
 
 这种设计模式的核心优点在于：
-- **代码与语法一一对应**：每个解析方法对应一个语法产生式，代码结构清晰易读
-- **错误报告精准**：在哪个方法中抛出异常，就对应到哪个语法位置
-- **支持任意前瞻**：方法可以在需要时超前读取多个 token，不受固定前瞻限制
-- **性能优越**：无解析器生成器的启动开销，路径针对数据库 SQL 高度优化
+
+| 优点 | 来源 |
+| --- | --- |
+| 代码与语法一一对应 | 每个解析方法对应一个语法产生式，代码结构清晰易读 |
+| 错误报告精准 | 在哪个方法中抛出异常，就对应到哪个语法位置 |
+| 支持任意前瞻 | 方法可以在需要时超前读取多个 token，不受固定前瞻限制 |
+| 性能优越 | 无解析器生成器的启动开销，路径针对数据库 SQL 高度优化 |
 
 缺点也很明显：Parser 的代码量较大（`Parser.java` 约 9300 行），维护成本高于使用 ANTLR 等生成器的方案。
 
@@ -1120,13 +1123,16 @@ nextToken() 循环:
 如图 7-78 所示，词法分析是 SQL 解析的第一阶段，其核心任务是将字符序列转换为有意义的 Token 序列。H2 的词法分析器嵌入在 `Parser.java` 中，没有独立的 Tokenizer 类，这种设计在减少对象创建开销的同时，也使得解析器的代码组织更紧凑。
 
 Token 的类型包括：
-- **关键字**：如 SELECT、FROM、WHERE、AND、OR、ORDER 等 SQL 保留字。H2 不区分大小写，关键字表使用小写存储，比较时统一转换
-- **标识符**：表名、列名、别名等用户定义名称。支持双引号引用的带特殊字符的标识符
-- **数值常量**：整数和浮点数字面值
-- **字符串常量**：单引号包围的字符串字面值
-- **运算符**：=、>、<、>=、<=、<> 等比较运算符，以及 +、-、*、/ 等算术运算符
-- **分隔符**：. (点号)、, (逗号)、( (左括号)、) (右括号)、; (分号)
-- **参数占位符**：? 表示参数化查询中的占位符
+
+| 类型 | 形态 |
+| --- | --- |
+| 关键字 | SELECT、FROM、WHERE、AND、OR、ORDER 等 SQL 保留字；H2 不区分大小写，关键字表按小写存储 |
+| 标识符 | 表名、列名、别名等用户定义名称，支持双引号引用的带特殊字符写法 |
+| 数值常量 | 整数和浮点数面值 |
+| 字符串常量 | 单引号包围的字符串字面值 |
+| 运算符 | `=`、`>`、`<`、`>=`、`<=`、`<>` 等比较运算符，以及 `+`、`-`、`*`、`/` 等算术运算符 |
+| 分隔符 | `.`（点号）、`,`（逗号）、`(`（左括号）、`)`（右括号）、`;`（分号） |
+| 参数占位符 | `?`，参数化查询中的占位符 |
 
 词法分析器使用一个位置指针遍历 SQL 字符数组，通过 `nextToken()` 方法逐个读取 Token。该方法不回溯（backtracking），保证了 O(n) 的时间复杂度。在识别标识符时，分析器会查关键字表以区分保留字和普通标识符——这一设计使得关键字可以作为列名使用（除非在特定语法位置有歧义）。
 
@@ -1238,11 +1244,16 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
 **第二阶段：prepare() 语义扩展**
 
 在 `Select.prepare()` 阶段，原始的 AST 经过语义分析得到扩展和充实：
-- `expandSelectList()` — 将 `SELECT *` 展开为具体的列引用列表
-- `mapColumns()` — 将每个 `ExpressionColumn` 中的列名解析为具体的 `TableFilter` + 列序号映射。此时会检查列名的歧义性（如果多个表有同名列，需要表名前缀消除歧义）
-- `init()` — 初始化子查询、聚合函数、窗口函数等复杂表达式，创建必要的中间数据结构
-- `preparePlan()` — 调用 `Optimizer` 生成最优连接顺序和索引选择方案
-- `createIndexConditions()` — 遍历 WHERE 条件树，提取可以与索引匹配的条件片段，为后续的索引选择做准备
+
+| 方法 | 作用 |
+| --- | --- |
+| `expandSelectList()` | 将 `SELECT *` 展开为具体的列引用列表 |
+| `mapColumns()` | 把每个 `ExpressionColumn` 中的列名解析为 `TableFilter` + 列序号；多个表有同名列时会检查歧义 |
+| `init()` | 初始化子查询、聚合函数、窗口函数等复杂表达式，创建必要的中间数据结构 |
+| `preparePlan()` | 调用 `Optimizer` 生成最优连接顺序和索引选择方案 |
+| `createIndexConditions()` | 遍历 WHERE 条件树，提取可以与索引匹配的条件片段 |
+
+`createIndexConditions()` 的产物落在 `TableFilter.indexConditions` 里：每个可匹配索引的谓词对应一个 `IndexCondition`，计划评估时逐个比较这些条件的代价。
 
 这种两阶段设计（解析 + 准备）将语法分析（Parsing）与语义分析（Semantic Analysis）分离。语法分析阶段只关心 SQL 文本的结构合法性，语义分析阶段才处理列存在性验证、类型检查和执行计划优化。这种关注点分离使代码结构更加清晰，也为查询缓存提供了便利——SQL 文本相同即可复用 AST，无需重复语义分析。
 
@@ -1596,10 +1607,12 @@ SmallLRUCache<String, Command> 内部结构:
 
 `SmallLRUCache` 是 H2 针对查询缓存场景专门优化的 LRU 实现，结合了哈希表的快速查找和双向链表的顺序维护能力：
 
-- 哈希表提供 O(1) 的随机访问能力。给定 SQL 文本，通过 `hashCode()` 计算哈希值后直接在桶中定位对应的缓存节点
-- 双向链表维护缓存项的访问顺序。每次缓存命中时，将对应节点移动到链表头部；缓存未命中时在头部插入新节点
-- 当缓存大小超过 `maxSize` 时，从链表尾部淘汰最久未使用的节点
-- H2 的默认缓存大小为 8，这在大多数 OLTP 场景下已足够——实际应用中重复执行的查询通常只有少数几条核心 SQL
+| 要素 | 承担的作用 |
+| --- | --- |
+| 哈希表 | O(1) 随机访问：给定 SQL 文本，用 `hashCode()` 算出桶位，直接定位缓存节点 |
+| 双向链表 | 维护访问顺序：命中时把节点移到头部，未命中时在头部插入新节点 |
+| 淘汰规则 | 缓存大小超过 `maxSize` 时，从链表尾部淘汰最久未使用的节点 |
+| 默认容量 | 8，在大多数 OLTP 场景下已足够——重复执行的查询通常只有少数几条核心 SQL |
 
 LRU 策略的有效性基于"访问局部性"原理：同一个 session 中，刚刚执行过的 SQL 往往会在短时间内再次执行。将最近使用的缓存项保留在链表头部，确保它们不会被过早淘汰。
 
@@ -2014,7 +2027,7 @@ update 与 query 的执行路径对比
 ```
 **图 7-36: update 与 query 执行路径对比**
 
-如图 7-36 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑，区别仅在于最终分发的 Preapred 子类方法和返回值处理方式。
+如图 7-36 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑，区别仅在于最终分发的 Prepared 子类方法和返回值处理方式。
 
 ```text
 ResultWithGeneratedKeys 内部结构
@@ -2251,11 +2264,13 @@ Prepared (抽象基类, command/Prepared.java)
 
 该图揭示了 H2 Command 框架的完整类型层次。设计上采用**组合优于继承**的原则：`CommandContainer` 通过组合方式持有一个 `Prepared` 对象，将"命令执行"与"查询计划"两个概念解耦：
 
-- **Command 接口**定义了命令执行器的通用协议，包括 `query()`（返回结果集）、`update()`（返回影响行数）、`canReuse()`（是否可复用）、`isCacheable()`（是否可缓存）
-- **CommandContainer** 是单语句的默认实现，内部委托给 `Prepared` 对象执行实际逻辑
-- **CommandList** 支持多条 SQL 的批量执行，内部持有 `Command` 数组，按顺序逐一执行
-- **Prepared 抽象基类**是所有 SQL 语句类型的共同祖先，定义了查询计划的生命周期方法。每个子类（Select、Insert、Update、Delete）对应一种 SQL 语句类型
-- **Select** 是最复杂的子类，拥有独立的 `preparePlan()` 和 `Optimizer` 调用
+| 类型 | 职责 |
+| --- | --- |
+| `Command` 接口 | 命令执行器的通用协议：`query()` 返回结果集、`update()` 返回影响行数、`canReuse()` 是否可复用、`isCacheable()` 是否可缓存 |
+| `CommandContainer` | 单语句的默认实现，内部委托给 `Prepared` 对象执行实际逻辑 |
+| `CommandList` | 多条 SQL 的批量执行，内部持有 `Command` 数组按顺序逐一执行 |
+| `Prepared` 抽象基类 | 所有 SQL 语句类型的共同祖先，定义查询计划的生命周期方法；子类 Select、Insert、Update、Delete 各对应一种语句 |
+| `Select` | 最复杂的子类，拥有独立的 `preparePlan()` 和 `Optimizer` 调用 |
 
 这种设计使得 JBDC 层只需要依赖 `Command` 接口，无需关心具体的 SQL 类型。`CommandContainer` 负责按需重新编译，`Prepared` 负责实际的查询执行，形成了职责分明的两层结构。
 
@@ -2845,7 +2860,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 ### 7.6.1 多态分发机制
 
-所有表达式继承自 `Expression`，核心方法：
+所有表达式继承自 `Expression`，求值入口由多态分发（Polymorphic Dispatch）落到具体子类：
 
 ```java
 public abstract Value getValue(SessionLocal session);
@@ -3112,7 +3127,7 @@ public Value getValue(SessionLocal session) {
 
 ### 7.6.4 `ConditionAndOr` — 短路求值
 
-`ConditionAndOr` 实现 AND/OR 的短路逻辑。对于 `AND`，左表达式为 false 时不再求右表达式；对于 `OR`，左表达式为 true 时不再求右表达式。
+`ConditionAndOr` 实现 AND/OR 的短路求值（Short-Circuit Evaluation）。对于 `AND`，左表达式为 false 时不再求右表达式；对于 `OR`，左表达式为 true 时不再求右表达式。
 
 ```java
 // ConditionAndOr 伪代码

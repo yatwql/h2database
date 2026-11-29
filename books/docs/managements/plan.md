@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P2 2 项（**plan-14**、**plan-20**）、P3 1 项（**plan-15**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 5 项：P2 1 项（**plan-20**）、P3 1 项（**plan-15**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -36,15 +36,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-14` 编辑风格档（元素集合与密度）
-
-**现状**：阶段 1–3 的判据部分已落地。`book.toml [editing]` 声明风格档与逐项覆盖，三档预设写在 `lib/_editorial.py`；`audit/editorial.py` 量出七个要素并按基线棘轮判定——学习目标、要点回顾、常见误区、代码清单、术语中英对照、提示类区块、表格密度。最后补上的三个要素各有一个可判形态：代码清单＝围栏里确实画源码（语言属于 `[sources].languages`，或带坐标的摘录，且不是图/坐标索引）；术语对照＝`中文（English）`，或术语表 `[aliases]` 里中英两侧同时出现（按英文原名去重）；提示区块＝引用块，或以粗体标签起行且标签以标记词开头。表格密度的每千行张数口径未动。本书十四个章末各有「常见误区」（25 条，带坐标或符号），`key_points`/`pitfalls` 已启用。**剩余**：三个新要素本书写 `enabled = false` 只报数——存量低于教程档下限（ch1-2、ch3 各 1 条代码清单，ch8 5 个术语对照），要开判得先补内容；代码清单的编号与正文引用仍未判，清单由渲染期编号，判据只数条数。
-**动作**：剩余是内容工作：把最薄的几章补到教程档下限（清单、术语英文原名、提示区块），逐项打开 `code_listings` / `term_pairs` / `callouts` 后重记基线；要判编号与引用，需另立「编号唯一连续 + 正文引用可达」判据。
-**验收**：每个元素都有能红的判据；本书三档判据全绿；换档只改配置即可通过。
-
-**事实位**：设计与计划在 `docs/plan/editorial-profile/design.md` 与 `docs/plan/editorial-profile/plan.md`；
-段落契约在 `data/book/book.toml [sections]`，标签词表在 `data/language/`，判据实现进 `src/python/audit/`。
 
 #### `plan-20` 源码摘录优先（可核验的实现论述）
 
@@ -113,6 +104,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | 迭代目录 | 结论出处 |
 | --- | --- |
 | `docs/plan/llm-review`（**plan-25**） | 只读评审 + 与脚本判红项取交集的合并视图；第 7 章真机评审 5 条 findings 全部逐字校验通过，合并视图交集为空、差集分列；评审不改门禁与基线 |
+| `docs/plan/editorial-profile`（**plan-14**） | 七个要素全部开判且逐章达标：提示区块、术语对照、表格密度、代码清单按「补内容 → 开判 → 重记基线」逐个打开，四章补到教程档下限（术语对照 ch7/ch8 8→10、5→10；表格密度 ch1-2/ch7/ch8/ch9-10 0.45/0.54/0.88/0.75 → 1.72/1.88/1.76/1.80 张每千行；代码清单 ch1-2/ch3/ch6-1/ch11-12 1/1/3/2 → 5/5/5/5，13 条摘录全由 `excerpt.py` 生成并过 `--check`）；清单的编号与正文引用仍归渲染期，判据只数条数 |
 | `docs/plan/tabular-comparisons`（**plan-13**） | 附录 A 三条路径对照与附录 B 版本差异表落地；「升级与回滚」无对应正文，不单独立表 |
 | `docs/plan/llm-contract-drafting`（**plan-16**） | `[llm_tasks]` 契约、ledger、违约回退到确定性文本；自评审由交叉评审一项承接 |
 | `docs/plan/snapshot-identity`（**plan-18**） | 快照 identity、按书分层目录、`adopt`、`diff --cross`、`list --book/--source` 全部落地 |
