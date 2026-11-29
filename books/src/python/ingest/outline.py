@@ -80,7 +80,9 @@ def build_outline() -> dict:
                      'public_methods': c['public_methods'],
                      'rel': c.get('rel', ''), 'api': c.get('api', []),
                      'api_lines': c.get('api_lines', {})}
-                    for c in entry['classes'][:6]
+                    # the per-class guide asks for up to 8 rows on a two-package
+                    # chapter; the cap here is that guide's maximum, not a taste
+                    for c in entry['classes'][:8]
                 ],
             }
         chapters.append({

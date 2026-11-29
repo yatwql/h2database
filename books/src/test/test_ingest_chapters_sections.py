@@ -269,9 +269,9 @@ class RiskSectionTest(SectionsCase):
         packages = {"org.example": self.with_rows(package(80), failures=self.rows(1))}
         text = self.chapters.render_chapter(
             {"file": "ch1-test.md", "source_lines": 80, "packages": packages})
-        self.assertIn("## 1.3.3 失败路径", text)
+        self.assertIn("## 1.3.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
-        self.assertIn("## 1.3.4 不变量", text)
+        self.assertIn("## 1.3.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
 
 

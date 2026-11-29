@@ -5,7 +5,10 @@ Every chapter keeps its H1 title (so index, glossary and cross-references stay
 valid) and is rebuilt from facts: package sizes, class roles taken from
 javadoc, public API surface, and verified source coordinates.
 
-The state this module reads is `data/state/outline.json` and nothing else. The outline is
+The state this module reads for a chapter's content is `data/state/outline.json`. The one
+exception is the one-line report `main()` prints about what moved in the source tree:
+that reads the two inventories (`_source_change_line`), because the outline is projected
+from them and does not carry the previous state. The outline is
 the one projection of the inventory that a chapter renders from, so the rows behind the
 capped blocks travel in it; `outline.py` says how it is built and why the inventory has a
 single reader.
@@ -774,7 +777,7 @@ def _marker_mode(outline: dict, args) -> int:
 def _load_state() -> dict | None:
     """The outline from the derived state, or None when it is unreadable.
 
-    The outline alone: `outline.py` is the inventory's only reader downstream of the
+    The outline alone for content: `outline.py` is the inventory's only reader downstream of the
     digest, and everything a chapter renders — including the failure and invariant rows
     the capped blocks count — is already in this file. Parsing the 1.5 MB inventory here
     as well bought nothing and doubled the wait.

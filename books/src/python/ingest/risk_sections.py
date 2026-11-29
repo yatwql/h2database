@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""§3.3 and §3.4 of a chapter body: what the packages raise, and what must hold.
+"""§3.4 and §3.5 of a chapter body: what the packages raise, and what must hold.
 
 Split out of `ingest/chapters.py` for the same reason `api_sections` is: these
 sections are pure table assembly over the package inventory and reach the
@@ -166,7 +166,7 @@ def _block(intro: str, headers: list[str], rows: list[list[str]], cap: int,
 
 def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable,
                   cap: int) -> list[str]:
-    """§3.3 failure sites and §3.4 invariants: the two blocks this stage adds.
+    """§3.4 failure sites and §3.5 invariants: the two blocks this stage adds.
 
     `cap` is the table cap the renderer applies (`[generation].max_api_rows`); both
     blocks need it to say how much of themselves the cap kept. `ctx['invariant_words']`
@@ -177,13 +177,13 @@ def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable,
     words = ctx.get('invariant_words') or []
     failures = failure_rows(pkgs_sorted)
     invariants = invariant_rows(pkgs_sorted)
-    L: list[str] = [f'## {cn}.3.3 失败路径', '']
+    L: list[str] = [f'## {cn}.3.4 失败路径', '']
     L += mark('failure', _block(
         failure_intro(failures, cap) if failures
         else '本章主责包没有记录失败入口：适配器未抽取该语言的异常，或源码里没有抛出点。',
         ['类型', '抛出方式', '触发点', '源码坐标'],
         [list(row[1:]) for row in _shown(failures, cap)], cap, table))
-    L += [f'## {cn}.3.4 不变量', '']
+    L += [f'## {cn}.3.5 不变量', '']
     L += mark('invariants', _block(
         invariant_intro(invariants, cap, words) if invariants
         else '本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。',

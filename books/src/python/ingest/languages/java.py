@@ -124,18 +124,24 @@ class JavaAnalyzer(Analyzer):
         the throw names one, else a message literal, else nothing — the block prints a dash
         rather than inventing a cause.
 
-        The scan reads the file with its comments blanked out: a commented-out `throw` is not
-        a failure site, and both throws and declarations are matched on the logical
-        statement, so a call whose arguments continue on the next line still carries the
-        `ErrorCode` those arguments name.
+        The scan reads the file with its comments and literals blanked out: a commented-out
+        `throw` is not a failure site, and neither is the word `throws` inside a generated
+        string. Both throws and declarations are matched on the logical statement, so a call
+        whose arguments continue on the next line still carries the `ErrorCode` those
+        arguments name.
         """
         rows: list[dict] = []
-        for lineno, statement in _logical_lines(_blank_comments(text, spans)):
+        # Detection reads code shape (no comments, no literals); the reason is read from the
+        # same statement with its literals intact, because a message *is* the cause the
+        # source states. Blanking preserves offsets and lines, so both walks align.
+        spoken = dict(_logical_lines(_blank_comments(text, spans)))
+        for lineno, statement in _logical_lines(_code_only(text)):
             thrown = THROW_RE.search(statement)
             if thrown:
+                said = spoken.get(lineno, statement)
+                reason = self._reason(said, THROW_RE.search(said) or thrown)
                 rows.append({'type': self._simple(thrown.group(1)), 'mode': 'throw',
-                             'reason': self._reason(statement, thrown), 'rel': rel,
-                             'line': lineno})
+                             'reason': reason, 'rel': rel, 'line': lineno})
             declared = THROWS_RE.search(statement)
             if declared:
                 for name in declared.group(1).split(','):
@@ -252,7 +258,38 @@ def _comment_spans(text: str) -> list[tuple[int, int]]:
 
 
 def _blank_comments(text: str, spans: list[tuple[int, int]]) -> str:
-    """The source with every comment replaced by spaces, lines and offsets kept.
+    """The source with every comment replaced by spaces, lines and offsets kept."""
+    return _blank(text, spans)
+
+
+def _string_spans(text: str) -> list[tuple[int, int]]:
+    """`(start, end)` of every string and char literal, in source order.
+
+    A `throw` or `throws` inside a literal is text a program prints, not something the code
+    does: `println("… throws Exception {")` in a code generator was recorded as a real
+    declaration. Comments are skipped here for the same reason in reverse — a quote inside a
+    comment opens nothing.
+    """
+    comments = _comment_spans(text)
+    spans: list[tuple[int, int]] = []
+    i = 0
+    cursor = 0
+    while i < len(text):
+        if cursor < len(comments) and i >= comments[cursor][0]:
+            i = comments[cursor][1]
+            cursor += 1
+            continue
+        if text[i] in QUOTES:
+            end = _skip_quoted(text, i)
+            spans.append((i, end))
+            i = end
+            continue
+        i += 1
+    return spans
+
+
+def _blank(text: str, spans: list[tuple[int, int]]) -> str:
+    """The source with every span replaced by spaces, lines and offsets kept.
 
     Blanking rather than deleting is what keeps the row's line number the source's: a
     `throw` on line 40 is on line 40 of the code the scan reads.
@@ -263,6 +300,16 @@ def _blank_comments(text: str, spans: list[tuple[int, int]]) -> str:
             if out[pos] != '\n':
                 out[pos] = ' '
     return ''.join(out)
+
+
+def _code_only(text: str) -> str:
+    """The file with every comment and every literal blanked: code shape only.
+
+    The scans ask "does the code throw here", so both the prose around it and the text it
+    produces have to go. Blanking keeps the offsets, so a row still points at its own line.
+    """
+    blanked = _blank(text, _comment_spans(text))
+    return _blank(blanked, _string_spans(text))
 
 
 def _paren_delta(line: str) -> int:

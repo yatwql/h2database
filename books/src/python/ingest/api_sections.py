@@ -140,7 +140,7 @@ def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,
 
     coord_rows = _coord_rows(pkgs_sorted)
     if coord_rows:
-        L += [f'## {cn}.3.2 源码坐标明细', '']
+        L += [f'## {cn}.3.3 源码坐标明细', '']
         L += mark('coords', [
             _coord_intro(coord_rows, max_rows), '',
             *table(['入口', '源码坐标'],
