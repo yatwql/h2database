@@ -10,14 +10,17 @@ from __future__ import annotations
 import json
 import os
 
-from lib import _config
+from lib import _log
 
 DEFAULT_NAME = 'perf-history.jsonl'
 
 
 def path() -> str:
     """Where the rolling window lives for the active book."""
-    return os.path.join(_config.BOOK_ROOT, 'logs', DEFAULT_NAME)
+    # the log directory, so a test run records its history in the throwaway book
+    # rather than next to the real deliveries
+    folder = _log.log_dir()
+    return os.path.join(folder, DEFAULT_NAME) if folder else os.devnull
 
 
 def history(window: int = 20, source: str | None = None) -> list[dict]:

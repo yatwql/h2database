@@ -29,7 +29,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _perfhistory
 
-HISTORY = os.path.join(_config.BOOK_ROOT, 'logs', 'perf-history.jsonl')
+# the path comes from `lib/_perfhistory`, so a test run records its history where
+# its logs go instead of beside the real deliveries
+HISTORY = _perfhistory.path()
 # The reviewed floor lives with the other baselines and is versioned; the rolling
 # window is scratch. One file for both let an append-only log double as the reference
 # it is measured against, so pruning the log moved the target.

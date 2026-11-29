@@ -11,6 +11,7 @@ One log file per run day under ``books/logs/`` (rotated at midnight, kept for
 DEBUG adds per-step detail (arguments, durations, counts); INFO records the
 run's key milestones; WARNING/ERROR stay quiet on stdout.
 """
+
 from __future__ import annotations
 
 import logging
@@ -22,20 +23,20 @@ import tempfile
 from lib import _config
 
 _CONFIGURED = False
-DEFAULT_FORMAT = '%(asctime)s %(levelname)-7s %(name)-18s %(message)s'
+DEFAULT_FORMAT = "%(asctime)s %(levelname)-7s %(name)-18s %(message)s"
 
 
 def _settings() -> dict:
     try:
-        policy = _config.BASE_POLICY.get('logging') or {}
+        policy = _config.BASE_POLICY.get("logging") or {}
     except _config.ConfigError:
         # no book resolved yet: an installed toolchain is imported before --book is
         # parsed, and logging must not be the thing that aborts the run
         policy = {}
     return {
-        'level': (os.environ.get('BOOK_LOG_LEVEL') or policy.get('level') or 'INFO').upper(),
-        'dir': policy.get('dir') or 'logs',
-        'retention_days': int(policy.get('retention_days') or 14),
+        "level": (os.environ.get("BOOK_LOG_LEVEL") or policy.get("level") or "INFO").upper(),
+        "dir": policy.get("dir") or "logs",
+        "retention_days": int(policy.get("retention_days") or 14),
     }
 
 
@@ -47,9 +48,9 @@ def _is_test_process() -> bool:
     lines went to the book's own log, which is how `unknown action 'nope'` from a
     negative-path case ended up in a production log 232 times.
     """
-    if os.environ.get('PYTEST_CURRENT_TEST') or os.environ.get('BOOK_TEST_MODE'):
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("BOOK_TEST_MODE"):
         return True
-    return bool(os.environ.get('PYTEST_VERSION')) or 'pytest' in sys.modules
+    return bool(os.environ.get("PYTEST_VERSION")) or "pytest" in sys.modules
 
 
 def _test_log_dir() -> str:
@@ -63,59 +64,79 @@ def _test_log_dir() -> str:
     try:
         name = _config.app_name()
     except _config.ConfigError:
-        name = 'tests'
-    return os.path.join(tempfile.gettempdir(), f'{name}-tests-{os.getpid()}', 'logs')
+        name = "tests"
+    return os.path.join(tempfile.gettempdir(), f"{name}-tests-{os.getpid()}", "logs")
 
 
 def log_file() -> str:
     """The rotating log file this process writes (empty when logging is off)."""
     folder = log_dir()
-    return os.path.join(folder, f'{_config.app_name()}.log') if folder else ''
+    return os.path.join(folder, f"{_config.app_name()}.log") if folder else ""
 
 
 def retention_days() -> int:
     """How long any log survives; one policy for the rotating file and the reports."""
-    return _settings()['retention_days']
+    return _settings()["retention_days"]
+
+
+def _inside_repo(path: str) -> bool:
+    """Whether a path resolves into this repository's own log or artifact directories."""
+    try:
+        book = os.path.abspath(_config.BOOK_ROOT)
+    except _config.ConfigError:
+        return False
+    target = os.path.abspath(path)
+    for name in ('logs', 'dist'):
+        if target == os.path.join(book, name) or target.startswith(os.path.join(book, name) + os.sep):
+            return True
+    return False
 
 
 def log_dir() -> str:
-    """Absolute path of the log directory (created on demand)."""
+    """Absolute path of the log directory (created on demand).
+
+    A test process never writes into the repository's log: the leak this rule closes
+    put 919 `check p0` lines from the suite next to six real deliveries, which is the
+    difference between a log a reader can use and one they cannot. A test that selected
+    a fixture book logs inside that book (it is already throwaway and the case can read
+    what was written); a test with no book logs in a per-session temporary directory.
+    """
     settings = _settings()
-    override = os.environ.get('BOOK_LOG_DIR')
-    if override:
-        path = override
-        try:
-            os.makedirs(path, exist_ok=True)
-        except OSError:
-            return ''  # console only
-        return path
+    override = os.environ.get("BOOK_LOG_DIR")
     if _is_test_process():
-        # a test pointed at a fixture book logs inside that book: it is already a
-        # throwaway directory, and the case can still assert what was written. A test
-        # that never selected a book must not touch the repository's log at all.
-        path = ''
         try:
             root = _config.current().root
         except _config.ConfigError:
-            root = ''
-        if root and os.path.abspath(root).startswith(tempfile.gettempdir()):
-            path = os.path.join(root, settings['dir'])
+            root = ""
+        fixture = root and os.path.abspath(root).startswith(tempfile.gettempdir())
+        if override and not _inside_repo(override):
+            path = override      # an explicit directory wins, unless it is the repo's
+        elif fixture:
+            path = os.path.join(root, settings["dir"])
         else:
             path = _test_log_dir()
         try:
             os.makedirs(path, exist_ok=True)
         except OSError as exc:
-            sys.stderr.write(f'warning: cannot create log directory {path}: {exc}\n')
-            return ''
+            sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
+            return ""
+        return path
+    if override:
+        path = override
+        try:
+            os.makedirs(path, exist_ok=True)
+        except OSError as exc:
+            sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
+            return ""
         return path
     try:
-        path = os.path.join(_config.current().root, settings['dir'])
+        path = os.path.join(_config.current().root, settings["dir"])
     except _config.ConfigError:
-        return ''  # console only until a book is selected
+        return ""  # console only until a book is selected
     try:
         os.makedirs(path, exist_ok=True)
     except OSError as exc:
-        sys.stderr.write(f'warning: cannot create log directory {path}: {exc}\n')
+        sys.stderr.write(f"warning: cannot create log directory {path}: {exc}\n")
         return os.path.dirname(path)
     return path
 
@@ -124,7 +145,7 @@ def setup(level: str | None = None) -> logging.Logger:
     """Configure the root logger once; returns the toolchain logger."""
     global _CONFIGURED
     settings = _settings()
-    numeric = getattr(logging, (level or settings['level']).upper(), logging.INFO)
+    numeric = getattr(logging, (level or settings["level"]).upper(), logging.INFO)
     root = logging.getLogger(_config.app_name())
     if _CONFIGURED:
         if level:  # only an explicit request changes the level after setup
@@ -140,37 +161,45 @@ def setup(level: str | None = None) -> logging.Logger:
     root.propagate = False
 
     folder = log_dir()
-    logfile = os.path.join(folder, f'{_config.app_name()}.log') if folder else ''
+    logfile = os.path.join(folder, f"{_config.app_name()}.log") if folder else ""
     if logfile:
         try:
             file_handler = logging.handlers.TimedRotatingFileHandler(
-                logfile, when='midnight', backupCount=settings['retention_days'],
-                encoding='utf-8')
+                logfile, when="midnight", backupCount=settings["retention_days"], encoding="utf-8"
+            )
         except OSError as exc:
-            sys.stderr.write(f'warning: file logging disabled ({logfile}: {exc})\n')
+            sys.stderr.write(f"warning: file logging disabled ({logfile}: {exc})\n")
         else:
             file_handler.setFormatter(logging.Formatter(DEFAULT_FORMAT))
             root.addHandler(file_handler)
 
     console = logging.StreamHandler(stream=sys.stderr)
-    console.setFormatter(logging.Formatter('%(levelname)s %(name)s: %(message)s'))
+    console.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
     console.setLevel(logging.WARNING)
     root.addHandler(console)
 
     _CONFIGURED = True
-    root.debug('logging configured: file=%s level=%s retention=%s days',
-               logfile, logging.getLevelName(numeric), settings['retention_days'])
+    root.debug(
+        "logging configured: file=%s level=%s retention=%s days",
+        logfile,
+        logging.getLevelName(numeric),
+        settings["retention_days"],
+    )
     return root
 
 
 def get_logger(name: str) -> logging.Logger:
     """Child logger; configuration happens on first call."""
     setup()
-    return logging.getLogger(f'{_config.app_name()}.{name}')
+    return logging.getLogger(f"{_config.app_name()}.{name}")
 
 
 def describe() -> dict:
     """Non-secret summary for CLIs and the web console."""
     settings = _settings()
-    return {'level': settings['level'], 'dir': log_dir(), 'file': log_file(),
-            'retention_days': settings['retention_days']}
+    return {
+        "level": settings["level"],
+        "dir": log_dir(),
+        "file": log_file(),
+        "retention_days": settings["retention_days"],
+    }

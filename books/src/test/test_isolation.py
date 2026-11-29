@@ -40,6 +40,20 @@ class IsolationTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.fsutil.write_text(target, 'x')
 
+    def test_writing_the_real_log_or_artifact_directory_is_refused(self):
+        # the suite used to feed 919 `check p0` lines into books/logs/bookwright.log
+        # next to six real deliveries, and could rebuild books/dist in place
+        for part in (('logs', 'bookwright.log'), ('dist', 'merged.md')):
+            with self.subTest(part=part[0]):
+                with self.assertRaises(RuntimeError):
+                    self.fsutil.write_text(os.path.join(BOOK_ROOT, *part), 'x')
+
+    def test_a_real_book_log_cannot_be_reached_from_a_test_process(self):
+        log = _fixture.load_module(BOOK_ROOT, '_log')
+        with mock.patch.dict(os.environ, {'BOOK_LOG_DIR': os.path.join(BOOK_ROOT, 'logs')}), \
+                mock.patch.object(log, '_CONFIGURED', False):
+            self.assertFalse(log.log_dir().startswith(os.path.join(BOOK_ROOT, 'logs')))
+
     def test_regenerable_artifacts_may_be_rebuilt(self):
         target = os.path.join(self.tmp.name, 'dist', 'merged.md')
         os.makedirs(os.path.dirname(target), exist_ok=True)
