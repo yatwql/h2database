@@ -30,28 +30,28 @@
         "lines": 4008
       },
       "ch6-1-data-structures.md": {
-        "bytes": 147353,
-        "lines": 2890
+        "bytes": 149947,
+        "lines": 2921
       },
       "ch6-2-storage-algorithms.md": {
-        "bytes": 232019,
-        "lines": 4690
+        "bytes": 236833,
+        "lines": 4695
       },
       "ch6-3-query-algorithms.md": {
-        "bytes": 184821,
-        "lines": 3627
+        "bytes": 191445,
+        "lines": 3665
       },
       "ch7-sql-execution.md": {
         "bytes": 245354,
         "lines": 3718
       },
       "ch8-query-optimizer.md": {
-        "bytes": 265696,
-        "lines": 4510
+        "bytes": 266463,
+        "lines": 4515
       },
       "ch9-10-persistence-locking.md": {
-        "bytes": 465998,
-        "lines": 6653
+        "bytes": 465986,
+        "lines": 6651
       },
       "ch11-12-guide-summary.md": {
         "bytes": 182838,
@@ -79,8 +79,8 @@
       }
     },
     "total": {
-      "bytes": 2471391,
-      "lines": 40404
+      "bytes": 2486178,
+      "lines": 40481
     }
   },
   "delivered": {
@@ -93,10 +93,19 @@
     "page_ratio": 0.9,
     "size_ratio": 0.85
   },
+  "accepted_shrinks": [
+    {
+      "reason": "围栏里的伪代码与说明换成摘录或正文，ch6-1 与 ch9-10 净减行（图与表未动）",
+      "drops": [
+        "ch9-10-persistence-locking.md: bytes 465998 -> 465986",
+        "ch9-10-persistence-locking.md: lines 6653 -> 6651"
+      ]
+    }
+  ],
   "reviewed": {
     "by": "Stallman WANG",
-    "at": "2026-11-29T03:49:16+08:00",
-    "commit": "8d01546fc",
-    "reason": "(未填写理由)"
+    "at": "2026-11-29T10:41:45+08:00",
+    "commit": "47578d01a",
+    "reason": "围栏里的伪代码与说明换成摘录或正文，ch6-1 与 ch9-10 净减行（图与表未动）"
   }
 }
