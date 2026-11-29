@@ -55,9 +55,16 @@ configuration change, and the baseline is re-recorded deliberately when the cont
 re-recording refuses to lower a count that is on record, unless `--accept-shrink` says the
 drop is intended and `--reason` says why (the same two flags the volume gate uses).
 
+The baseline records the profile it was measured under, because those numbers answer that
+tier's floors. A baseline from another tier is refused rather than compared: the floors and
+the ratchet of one shape say nothing about another, and silently passing against the wrong
+ones is the failure switching tiers invites. Re-recording under the new profile is what
+crosses tiers.
+
 Exit codes:
     0  every enabled element meets its minimum, or nothing fell below the recorded baseline
-    1  an enabled element is short, or a chapter fell below its recorded count
+    1  an enabled element is short, a chapter fell below its recorded count, or the recorded
+       baseline belongs to a different profile
 """
 
 import json
@@ -446,6 +453,21 @@ def regressions(metrics: dict, baseline: dict) -> list[str]:
     return problems
 
 
+def profile_mismatch(metrics: dict, baseline: dict) -> str:
+    """The recorded profile when it is not the one in force, else ''.
+
+    Read before any verdict: `shortfalls` and `regressions` both ask what the recorded
+    numbers mean for the current tier's rules, and a recording made under another tier
+    answers a question nobody asked. An empty profile on either side is not a mismatch —
+    a baseline written before the field existed says nothing about which tier it measured.
+    """
+    recorded = str(baseline.get('profile') or '')
+    current = str(metrics.get('profile') or '')
+    if not recorded or not current or recorded == current:
+        return ''
+    return f'baseline recorded under profile "{recorded}", the book now runs "{current}"'
+
+
 def shrink(metrics: dict, baseline: dict) -> list[str]:
     """Counts that would fall if the current state replaced the recorded baseline.
 
@@ -547,17 +569,23 @@ def main(argv: list[str] | None = None) -> int:
     args = list(_sys.argv[1:] if argv is None else argv)
     metrics = measure()
     baseline = load_baseline()
-    short = shortfalls(metrics, baseline)
-    regress = regressions(metrics, baseline)
+    mismatch = profile_mismatch(metrics, baseline)
+    # neither verdict is read across tiers: the floors and the ratchet of one shape do not
+    # speak for another, so a recording from elsewhere fails loudly instead of quietly
+    short = [] if mismatch else shortfalls(metrics, baseline)
+    regress = [] if mismatch else regressions(metrics, baseline)
     if '--json' in args:
         # the machine-readable view mirrors the human one: same verdict, same exit code
-        print(json.dumps({'profile': metrics['profile'], 'files': metrics['files'],
+        print(json.dumps({'profile': metrics['profile'],
+                          'baseline_profile': str(baseline.get('profile') or ''),
+                          'profile_mismatch': mismatch,
+                          'files': metrics['files'],
                           'problems': metrics['problems'], 'shortfalls': short,
                           'unratcheted': unratcheted(metrics, baseline),
                           'regressions': regress,
                           'has_baseline': bool(baseline)},
                          ensure_ascii=False, indent=2))
-        return 1 if regress or (not baseline and short) else 0
+        return 1 if mismatch or regress or (not baseline and short) else 0
     print(render(metrics, baseline))
     for problem in metrics['problems']:
         print(f'  configuration: {problem}')
@@ -571,9 +599,16 @@ def main(argv: list[str] | None = None) -> int:
                   '要保留下限，就修回内容再重记。')
             return 1
         save_baseline(metrics, drops, option(args, '--reason'))
+        if mismatch:
+            print(f'  RECORD {mismatch}：基线已按当前档重记')
         print(f'baseline written: {baseline_path()}'
               + (f'（接受 {len(drops)} 项收缩）' if drops else ''))
         return 0
+    if mismatch:
+        print(f'  FAIL {mismatch}')
+        print('    换档后先确认新档的下限，再跑 --update-baseline 重记；'
+              '一档的读数不能拿去比另一档的下限。')
+        return 1
     if not baseline:
         for problem in short:
             print(f'  FAIL {problem}')

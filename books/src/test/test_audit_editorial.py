@@ -267,6 +267,58 @@ class EditorialCountingTest(FixtureCase):
         self.assertFalse(payload["has_baseline"])
         self.assertEqual(len(payload["shortfalls"]), 1)
 
+    def test_a_baseline_from_another_profile_is_refused_not_compared(self):
+        """Switching tiers is a re-recording, not a silent comparison of two shapes."""
+        editorial = self.module("editorial")
+        rules = {"learning_goals": {"enabled": True, "min_items": 3},
+                 "key_points": {"enabled": True, "min_items": 4},
+                 "pitfalls": {"enabled": True, "min_items": 1},
+                 "table_density": {"enabled": True, "min_per_1000_lines": 1.0}}
+        # these counts meet the tutorial floors, so a comparison against the recorded
+        # manual numbers would have passed in silence
+        files = [{"file": "a.md", "lines": 10, "learning_goals": 3, "key_points": 5,
+                  "pitfalls": 1, "code_listings": 1, "term_pairs": 3, "callouts": 1,
+                  "tables": 1, "table_density": 1.0}]
+        under_manual = {"profile": "manual", "rules": rules, "problems": [], "files": files}
+        under_tutorial = dict(under_manual, profile="tutorial")
+        baseline = os.path.join(self.tmp.name, "profile.json")
+        with (
+            mock.patch.object(editorial, "baseline_path", return_value=baseline),
+            mock.patch.object(editorial, "measure", return_value=under_manual),
+            redirect_stdout(io_mod.StringIO()),
+        ):
+            self.assertEqual(editorial.main(["--update-baseline"]), 0)
+        buffer = io_mod.StringIO()
+        with (
+            mock.patch.object(editorial, "baseline_path", return_value=baseline),
+            mock.patch.object(editorial, "measure", return_value=under_tutorial),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(editorial.main([]), 1)
+            self.assertIn("recorded under profile", buffer.getvalue())
+            self.assertIn("manual", buffer.getvalue())
+            self.assertEqual(editorial.main(["--update-baseline"]), 0)
+            self.assertEqual(editorial.main([]), 0)   # the new tier is now the record
+        with open(baseline, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["profile"], "tutorial")
+
+    def test_json_mode_names_the_profile_the_baseline_belongs_to(self):
+        editorial = self.module("editorial")
+        metrics = {"profile": "tutorial", "rules": {}, "problems": [], "files": []}
+        baseline = os.path.join(self.tmp.name, "profile.json")
+        with open(baseline, "w", encoding="utf-8") as fh:
+            json.dump({"profile": "hands-on", "files": []}, fh)
+        buffer = io_mod.StringIO()
+        with (
+            mock.patch.object(editorial, "measure", return_value=metrics),
+            mock.patch.object(editorial, "baseline_path", return_value=baseline),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(editorial.main(["--json"]), 1)
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(payload["baseline_profile"], "hands-on")
+        self.assertIn("hands-on", payload["profile_mismatch"])
+
 class EditorialElementShapesTest(FixtureCase):
     """The three elements that are counted from shapes: listings, terms, callouts.
 

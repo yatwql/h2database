@@ -169,6 +169,9 @@ python books/src/python/audit/editorial.py --update-baseline   # 审过之后记
 
 判据是双向的：必选元素低于下限、或**必选元素**的计数低于 `data/baselines/editorial.json` 记的数，都会失败；未启用的元素只报数，不判红。
 
+基线跟档位绑在一起：`data/baselines/editorial.json` 里记着它是在哪一档量的，改了 `[profile].name`
+之后先跑 `--update-baseline` 重记，否则判据直接退 1——一档的读数不能拿去比另一档的下限。
+
 `--update-baseline` 不许把**已记录的必选元素**计数记低：降了就退 1 并列出哪几项往低走。
 确认是有意的（例如判据的定义收紧了）之后，再加 `--accept-shrink --reason "<理由>"` 重记，
 理由会写进基线文件的 `accepted_shrinks`。新增元素在没有读数时同样不判：基线里没有它的计数，
