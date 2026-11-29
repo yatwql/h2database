@@ -6,6 +6,7 @@ threshold violations, alternate CLI modes) that the happy-path tests skip.
 """
 
 import io
+import json
 import os
 import sys
 import tempfile
@@ -17,6 +18,10 @@ import _fixture
 from _cases import FixtureCase
 
 TAGS = ("layer:audit", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
@@ -150,6 +155,59 @@ class IndexXrefParserEdgesTest(unittest.TestCase):
             )
         self.assertEqual(dangling, 0)
         self.assertIn("every see-also target resolves", buffer.getvalue())
+
+
+class IndexXrefUnitTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(BOOK_ROOT, "index_xrefs")
+
+    def index(self, text: str) -> str:
+        path = os.path.join(self.tmp.name, "index.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def test_alias_stripping_removes_parentheticals(self):
+        self.assertEqual(self.mod._strip_alias("ACID（事务）"), "ACID")
+
+    def test_aliases_include_the_ascii_and_cjk_forms(self):
+        aliases = self.mod._aliases_for("MVStore（存储引擎）")
+        self.assertTrue(aliases)
+        self.assertTrue(all(isinstance(a, str) for a in aliases))
+
+    def test_parse_index_returns_sections_and_entries(self):
+        path = self.index(
+            "# 索引\n\n## A\n\n- ACID —— §1.1\n  - 子项 —— §2.1\n  see also: MVStore\n"
+        )
+        main_entries, _sub_entries, see_alsos, sections = self.mod.parse_index(path)
+        self.assertTrue(main_entries)
+        self.assertTrue(sections)
+        self.assertIsInstance(see_alsos, list)
+
+    def test_main_reports_a_missing_index(self):
+        buffer = io.StringIO()
+        with (
+            redirect_stdout(buffer),
+            mock.patch.object(
+                self.mod, "index_path", lambda: os.path.join(self.tmp.name, "none.md")
+            ),
+        ):
+            code = self.mod.main([])
+        self.assertIsInstance(code, int)
+        self.assertRegex(buffer.getvalue(), r"索引|index|缺失|missing|FAIL|❌")
+        self.assertTrue(buffer.getvalue())
+
+    def test_json_output_lists_the_issues(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--json"])
+        text = buffer.getvalue()
+        payload = json.loads(text[text.index("{") :])
+        self.assertEqual(list(payload), ["issues"])
+        self.assertIsInstance(payload["issues"], int)
+        self.assertGreaterEqual(payload["issues"], 0)
 
 
 if __name__ == "__main__":

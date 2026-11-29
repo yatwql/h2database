@@ -102,7 +102,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertTrue(argv[1].endswith("check_runner.py"), argv)
         self.assertEqual(argv[2:], ["--mode", "p2"])
 
-    def test_the_script_entrypoint_reports_through_the_error_wrapper(self):
+    def test_the_release_script_reports_through_the_error_wrapper(self):
         code, out = _fixture.run_inproc(self.root, "release.py", "status")
         self.assertEqual(code, 0, out[-300:])
         self.assertIn("versions :", out)

@@ -106,7 +106,7 @@ class FetchSourceTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("请给 --dir", out)
 
-    def test_the_script_entrypoint_reports_through_the_error_wrapper(self):
+    def test_the_fetch_source_script_reports_through_the_error_wrapper(self):
         code, out = _fixture.run_inproc(self.root, "fetch_source.py")
         self.assertEqual(code, 2, out[-300:])
         self.assertIn("没有配置", out)

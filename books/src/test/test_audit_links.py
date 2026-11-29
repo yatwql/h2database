@@ -70,7 +70,7 @@ class TestLinkResolution(FixtureCase):
 
 
 class TestLinkAudit(FixtureCase):
-    def test_clean_fixture_passes(self):
+    def test_a_clean_links_fixture_passes(self):
         result = _fixture.run(self.root, "links.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

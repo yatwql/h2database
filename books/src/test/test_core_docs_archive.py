@@ -286,7 +286,7 @@ class DocsArchiveEdgeCaseTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("error:", buffer.getvalue())
 
-    def test_the_script_entrypoint_reports_through_the_error_wrapper(self):
+    def test_the_docs_archive_script_reports_through_the_error_wrapper(self):
         code, out = _fixture.run_inproc(self.root, "docs_archive.py", "--version", "7")
         self.assertEqual(code, 2, out[-300:])
         self.assertIn("error:", out)

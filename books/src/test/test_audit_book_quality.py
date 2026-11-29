@@ -96,7 +96,7 @@ class BookQualityTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("未达标", buffer.getvalue())
 
-    def test_the_script_entrypoint_reports_through_the_error_wrapper(self):
+    def test_the_book_quality_script_reports_through_the_error_wrapper(self):
         code, output = _fixture.run_inproc(self.root, "book_quality.py")
         self.assertEqual(code, 1, output[-300:])
         self.assertIn("未达标", output)

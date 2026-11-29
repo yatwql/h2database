@@ -77,7 +77,7 @@ class TestAsciiScanScope(FixtureCase):
 
 
 class TestAsciiAudit(FixtureCase):
-    def test_clean_fixture_passes(self):
+    def test_a_clean_diagram_fixture_passes(self):
         result = _fixture.run(self.root, "diagrams.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

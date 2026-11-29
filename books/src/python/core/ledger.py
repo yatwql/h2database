@@ -14,6 +14,7 @@ Usage:
   python core/ledger.py            # rewrite every registered length
   python core/ledger.py --dry-run  # say how many rows would change
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,7 +43,7 @@ def update_ledger(book_root: str | None = None, dry_run: bool = False) -> int:
         if name not in lengths:
             return match.group(0)
         updated += 1
-        return f'{match.group(1)}{name}{match.group(3)}{lengths[name]}{match.group(5)}'
+        return f"{match.group(1)}{name}{match.group(3)}{lengths[name]}{match.group(5)}"
 
     new_text = _file_length.LEDGER_ROW_RE.sub(rewrite, text)
     if not dry_run and new_text != text:
@@ -53,15 +54,16 @@ def update_ledger(book_root: str | None = None, dry_run: bool = False) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--dry-run', action='store_true', help='report, do not write')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--dry-run", action="store_true", help="report, do not write")
     args = parser.parse_args(argv)
     count = update_ledger(dry_run=args.dry_run)
-    verb = '会更新' if args.dry_run else '已更新'
-    print(f'{verb}台账 {count} 行')
+    verb = "会更新" if args.dry_run else "已更新"
+    print(f"{verb}台账 {count} 行")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

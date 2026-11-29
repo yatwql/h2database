@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **测试用例按主题分家、按主语命名**：原先那个「index + 长度」合一的测试文件装了四个主题（index 交叉引用、文件长度与台账、体积基线、快照标签），拆成 `test_audit_index_xrefs.py`（并入原有 5 条 index 用例，与原 15 条并存）、`test_audit_file_length.py`、`test_audit_content_volume_baseline.py`、`test_manuscript_snapshot_label.py`，各自 TAGS 按层标注；7 条泛化命名的用例改成点名主语（traces / docs_archive / release / fetch_source / book_quality / links / diagrams）。核对结论：无断言用例 0、恒真断言 0、重复函数体 0。
 - **门禁不再改管理文档**：`audit/file_length.py --update-ledger` 原来直接改写 `review-findings.md`，违反「audit/lib 只测量、不写仓库文件」的架构约定。现在测量归 `lib/_file_length.py`、判定留在 audit、写完由新的 `core/ledger.py` 负责（`make.py ledger [--dry-run]`）；`perf_baseline` 的基线也改走 `_baseline.save_at`，重记时不会再丢掉 `gate`/`kind`/`keyed_by` 信封。
 - **手稿与源码树全面对齐**：逐条核对 `Class.method(` 与 `Class.member` 断言，改正 12 处已消失的成员——`MVStore.openInternal`/`openComplete` → `MVStore.open`、`MVStore.setLastChunk` → `FileStore.setLastChunk`、`Database.connectSession` → `createSession`、`TableFilter.findBestIndex` → `getBestPlanItem`、`Parser.parseCommand` → `prepare`、`MVMap.writeOrDeleteRow` → `operate`、`MVMap.rollbackTo` → `MVStore.rollbackTo`、`DataUtils.readStoreHeader` → `FileStore.readStoreHeader`、`MVTable.rowLock`（该字段不存在，改为表级锁三件套 + `TxDecisionMaker`）、`Constants.LOCK_TIMEOUT` → `INITIAL_LOCK_TIMEOUT`；`source-symbols` 基线从 9 条清零。
 - **判据补上不带括号的成员引用**：`source_refs.py` 原先只验 `Class.method(`，`Class.member` 形态（字段、常量）无人检查，正是这次漏掉的两处；现在一并核对类体内是否出现该标识符。另修三处基线信封：`source_symbol`、`editorial`、`content_volume` 的写入都走 `_baseline.save_at`，不再手写 JSON 丢掉 `gate`/`keyed_by`。

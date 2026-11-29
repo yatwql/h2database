@@ -119,7 +119,7 @@ class TracesUnitTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("docs/x.md:7  [review-round]", buffer.getvalue())
 
-    def test_the_script_entrypoint_reports_through_the_error_wrapper(self):
+    def test_the_traces_script_reports_through_the_error_wrapper(self):
         code, out = _fixture.run_inproc(BOOK_ROOT, "traces.py", "--kind", "docs")
         self.assertEqual(code, 0, out[-300:])
 

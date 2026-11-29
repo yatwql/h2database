@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Index cross-references and the file-length budget gate."""
+"""The file-length budget gate and the ledger writer it points at: budgets, growth rows,
+and the measurement `core/ledger.py` writes back."""
 
 from __future__ import annotations
 
@@ -18,59 +19,6 @@ TAGS = ("layer:audit", "tier:fast")
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
-
-
-class IndexXrefUnitTest(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(BOOK_ROOT, "index_xrefs")
-
-    def index(self, text: str) -> str:
-        path = os.path.join(self.tmp.name, "index.md")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        return path
-
-    def test_alias_stripping_removes_parentheticals(self):
-        self.assertEqual(self.mod._strip_alias("ACID（事务）"), "ACID")
-
-    def test_aliases_include_the_ascii_and_cjk_forms(self):
-        aliases = self.mod._aliases_for("MVStore（存储引擎）")
-        self.assertTrue(aliases)
-        self.assertTrue(all(isinstance(a, str) for a in aliases))
-
-    def test_parse_index_returns_sections_and_entries(self):
-        path = self.index(
-            "# 索引\n\n## A\n\n- ACID —— §1.1\n  - 子项 —— §2.1\n  see also: MVStore\n"
-        )
-        main_entries, _sub_entries, see_alsos, sections = self.mod.parse_index(path)
-        self.assertTrue(main_entries)
-        self.assertTrue(sections)
-        self.assertIsInstance(see_alsos, list)
-
-    def test_main_reports_a_missing_index(self):
-        buffer = io.StringIO()
-        with (
-            redirect_stdout(buffer),
-            mock.patch.object(
-                self.mod, "index_path", lambda: os.path.join(self.tmp.name, "none.md")
-            ),
-        ):
-            code = self.mod.main([])
-        self.assertIsInstance(code, int)
-        self.assertRegex(buffer.getvalue(), r"索引|index|缺失|missing|FAIL|❌")
-        self.assertTrue(buffer.getvalue())
-
-    def test_json_output_lists_the_issues(self):
-        buffer = io.StringIO()
-        with redirect_stdout(buffer):
-            self.mod.main(["--json"])
-        text = buffer.getvalue()
-        payload = json.loads(text[text.index("{") :])
-        self.assertEqual(list(payload), ["issues"])
-        self.assertIsInstance(payload["issues"], int)
-        self.assertGreaterEqual(payload["issues"], 0)
 
 
 class FileLengthUnitTest(unittest.TestCase):
@@ -195,181 +143,6 @@ class FileLengthUnitTest(unittest.TestCase):
         self.assertTrue(any("manuscript" in d for d in details))
         self.assertFalse(any("sources" in d for d in details))
 
-
-class SnapshotLabelTest(unittest.TestCase):
-    """A snapshot answers to its bare label as well as its dated directory."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(BOOK_ROOT, "snapshot")
-        self.snapshots = os.path.join(self.tmp.name, "snapshots")
-        os.makedirs(os.path.join(self.snapshots, "2026-06-11", "manuscript"))
-        self.patch = mock.patch.object(self.mod, "SNAPSHOT_ROOT", self.snapshots)
-        self.patch.start()
-        self.addCleanup(self.patch.stop)
-
-    def test_the_bare_label_resolves_to_the_dated_directory(self):
-        self.assertTrue(self.mod.resolve("06-11").endswith("2026-06-11"))
-
-    def test_the_dated_name_still_resolves(self):
-        self.assertTrue(self.mod.resolve("2026-06-11"))
-
-    def test_an_unknown_label_is_reported_with_the_known_ones(self):
-        path, code = self.mod.require("missing")
-        self.assertEqual((path, code), ("", 2))
-
-
-class ContentVolumeBaselineTest(unittest.TestCase):
-    """The reviewed floor only moves up unless a shrink is accepted by hand."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(BOOK_ROOT, "content_volume")
-        self.path = os.path.join(self.tmp.name, "content-volume.json")
-
-    def book(self, lines: int, files: dict | None = None) -> dict:
-        payload = files if files is not None else {"ch1.md": {"bytes": lines * 10, "lines": lines}}
-        return {
-            "manuscript": {"files": payload, "total": {"bytes": lines * 10, "lines": lines}},
-            "delivered": {},
-        }
-
-    def write(self, payload: dict) -> None:
-        with open(self.path, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
-
-    def read(self) -> dict:
-        with open(self.path, encoding="utf-8") as fh:
-            return json.load(fh)
-
-    def clean(self, **overrides) -> dict:
-        info = {
-            "commit": "abc1234",
-            "committed_at": "2026-06-30T10:00:00+08:00",
-            "author": "reviewer",
-            "dirty": "",
-        }
-        info.update(overrides)
-        return info
-
-    def run_main(self, *args: str, info: dict | None = None) -> int:
-        with (
-            mock.patch.object(self.mod, "baseline_path", lambda: self.path),
-            mock.patch.object(self.mod, "provenance", lambda: info or self.clean()),
-            mock.patch("sys.stdout", new=io.StringIO()),
-            mock.patch("sys.stderr", new=io.StringIO()),
-        ):
-            return self.mod.main(list(args))
-
-    def test_uncommitted_manuscript_is_refused(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(120)):
-            code = self.run_main(
-                "--update-baseline", info=self.clean(dirty=" M data/manuscript/ch1.md")
-            )
-        self.assertEqual(code, 1)
-
-    def test_nobody_named_means_no_baseline(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(120)):
-            code = self.run_main("--update-baseline", info=self.clean(author=""))
-        self.assertEqual(code, 1)
-
-    def test_the_recorded_baseline_names_its_review(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(120)):
-            self.assertEqual(
-                self.run_main("--update-baseline", "--reviewed-by", "阿龙", "--reason", "定稿评审"),
-                0,
-            )
-        reviewed = self.read()["reviewed"]
-        self.assertEqual(reviewed["by"], "阿龙")
-        self.assertEqual(reviewed["commit"], "abc1234")
-        self.assertEqual(reviewed["reason"], "定稿评审")
-
-    def test_a_smaller_manuscript_counts_as_a_shrink(self):
-        drops = self.mod.shrunk(self.book(100), self.book(90))
-        self.assertTrue(any("ch1.md" in item for item in drops))
-        self.assertTrue(any("total" in item for item in drops))
-
-    def test_an_equal_or_larger_manuscript_does_not(self):
-        self.assertEqual(self.mod.shrunk(self.book(100), self.book(100)), [])
-        self.assertEqual(self.mod.shrunk(self.book(100), self.book(120)), [])
-
-    def test_a_missing_chapter_counts_as_a_shrink(self):
-        drops = self.mod.shrunk(self.book(100), self.book(0, files={}))
-        self.assertTrue(any("gone" in item for item in drops))
-
-    def test_updating_the_baseline_refuses_to_lower_it(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(90)):
-            self.assertEqual(self.run_main("--update-baseline"), 1)
-
-    def test_accepting_the_shrink_records_the_reason(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(90)):
-            self.assertEqual(
-                self.run_main("--update-baseline", "--accept-shrink", "--reason", "删掉重复章节"), 0
-            )
-        recorded = self.read()["accepted_shrinks"][0]
-        self.assertEqual(recorded["reason"], "删掉重复章节")
-        self.assertTrue(recorded["drops"])
-
-    def snapshot_ledger(self, label: str, lines: int) -> None:
-        directory = os.path.join(self.tmp.name, "data", "baselines")
-        os.makedirs(directory, exist_ok=True)
-        payload = {
-            "snapshot": label,
-            "files": {"ch1.md": {"bytes": lines * 10, "lines": lines}},
-            "totals": {"files": 1, "bytes": lines * 10, "lines": lines},
-        }
-        with open(os.path.join(directory, f"snapshot-{label}.json"), "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
-
-    def test_an_imported_snapshot_can_become_the_floor(self):
-        self.snapshot_ledger("june", 120)
-        with mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name):
-            payload = self.mod.from_snapshot("june")
-        self.assertEqual(payload["manuscript"]["total"]["lines"], 120)
-        self.assertEqual(payload["source"]["snapshot"], "june")
-        self.assertEqual(payload["delivered"], {})
-
-    def test_a_snapshot_without_a_ledger_is_rejected(self):
-        with (
-            mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name),
-            mock.patch("sys.stdout", new=io.StringIO()),
-            mock.patch("sys.stderr", new=io.StringIO()),
-        ):
-            code = self.mod.main(["--update-baseline", "--from-snapshot", "absent"])
-        self.assertEqual(code, 2)
-
-    def test_a_decided_snapshot_keeps_its_source_after_recording(self):
-        self.write(self.book(100))
-        self.snapshot_ledger("june", 90)
-        with (
-            mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name),
-            mock.patch.object(self.mod, "snapshot", lambda: self.book(100)),
-        ):
-            code = self.run_main(
-                "--update-baseline",
-                "--from-snapshot",
-                "june",
-                "--accept-shrink",
-                "--reason",
-                "历史版本",
-            )
-        self.assertEqual(code, 0)
-        self.assertEqual(self.read()["source"]["snapshot"], "june")
-
-    def test_a_growing_baseline_is_recorded_without_a_flag(self):
-        self.write(self.book(100))
-        with mock.patch.object(self.mod, "snapshot", lambda: self.book(120)):
-            self.assertEqual(self.run_main("--update-baseline"), 0)
-        self.assertNotIn("accepted_shrinks", self.read())
-
-
 class FileLengthEdgeTest(unittest.TestCase):
     """The budget gate's error paths: unreadable state, stale rows, warnings."""
 
@@ -480,6 +253,9 @@ class FileLengthEdgeTest(unittest.TestCase):
         self.assertEqual(sorted(payload), ["ledger", "over", "undeclared", "warn"])
         self.assertTrue(any("budget" in item["kind"].lower() for item in payload["undeclared"]))
 
+
+if __name__ == "__main__":
+    unittest.main()
 
 if __name__ == "__main__":
     unittest.main()
