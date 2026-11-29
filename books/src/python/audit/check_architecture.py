@@ -261,6 +261,50 @@ def _exit_problems(rel: str, layer: str, source: str) -> list[str]:
     return []
 
 
+def _normalise_pattern(pattern: str) -> str:
+    return re.sub(r"\s+", "", pattern)
+
+
+def shared_patterns() -> dict[str, str]:
+    """Every regex `lib/_mdutil` owns, keyed by its normalised source text.
+
+    The shapes a gate scans for are a convention, not a module's private business: a
+    table row, a fence, a sentence boundary. When two modules spell the same one out, a
+    change to the convention lands in one of them and the other keeps the old rule — the
+    drift this matrix exists to prevent, one level down from the import graph.
+    """
+    return {_normalise_pattern(value.pattern): name
+            for name, value in vars(_mdutil).items()
+            if isinstance(value, re.Pattern)}
+
+
+def _shape_problems(tree: ast.AST, rel: str, layer: str) -> list[str]:
+    """Regexes outside lib/ that re-state a shape `lib/_mdutil` already defines."""
+    if layer == "lib":
+        return []
+    shared = shared_patterns()
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "compile"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "re"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            continue
+        name = shared.get(_normalise_pattern(node.args[0].value))
+        if name:
+            problems.append(
+                f"SHAPE {rel}:{node.lineno}: {node.args[0].value!r} is already "
+                f"`_mdutil.{name}`; import the shared shape"
+            )
+    return problems
+
+
 def check(path: str, root: str | None = None) -> list[str]:
     """Every architectural rule this file is allowed to break, for one module."""
     rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
@@ -280,6 +324,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _book_literal_problems(rel, name, source)
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
+    problems += _shape_problems(tree, rel, layer)
     return problems
 
 

@@ -14,10 +14,14 @@ import unicodedata
 from lib import _config
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+# The markdown shapes a layer below may name instead of re-spelling; the underscore
+# originals stay for this module's own readers.
+HEADING_LINE_RE = _HEADING_RE
 _FENCE_RE = re.compile(r"^\s*```")
 _SLUG_STRIP_RE = re.compile(r"[^\w\u4e00-\u9fff\u3400-\u4dbf\s-]")
 HTML_HEADING_RE = re.compile(r'<h([1-4])\s+id="([^"]*)"[^>]*>(.*?)</h\1>', re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
+TAG_RE = _TAG_RE
 
 LINK_RE = re.compile(r'!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 
@@ -131,6 +135,30 @@ def coord_count(text: str) -> int:
 # lines instead of a looser rule of its own.
 TABLE_ROW_RE = re.compile(r'^\s*\|.*\|\s*$')
 TABLE_SEP_RE = re.compile(r'^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$')
+# A line that opens a table, a whole fenced block, and the two normalisations the prose
+# audits measure text with. Each of these lived in two or three audit modules at once:
+# a shape that changes when the convention changes belongs next to the convention.
+TABLE_LINE_RE = re.compile(r'^\|', re.MULTILINE)
+FENCE_BLOCK_RE = re.compile(r'```[\s\S]*?```')
+TERM_KEY_RE = re.compile(r'[^\u4e00-\u9fffA-Za-z0-9]')
+HEADING_LEVEL_RE = {level: re.compile(rf'^{level * "#"} ', re.MULTILINE)
+                    for level in (2, 3)}
+
+
+def sentence_split_re() -> re.Pattern[str]:
+    """Sentence boundary for the active language pack, whitespace included.
+
+    `SENTENCE_RE` above splits on the mark alone, which leaves the following space at the
+    head of the next sentence; the prose audits split on mark plus space. Two readers of
+    one rule, so the second spelling lives here as well.
+    """
+    endings = re.escape(_config.sentence_endings()) + r".!?"
+    return re.compile(rf"(?<=[{endings}])\s*")
+
+
+def strip_fences(text: str) -> str:
+    """The text with every fenced block removed, for prose measurement."""
+    return FENCE_BLOCK_RE.sub('', text)
 
 
 def table_start(lines: list[str], index: int) -> bool:

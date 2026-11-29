@@ -23,12 +23,12 @@ import sys as _sys
 
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
-from lib import _errors, _fsutil
+from lib import _errors, _fsutil, _mdutil
 
 NAV_OPEN = '<nav id="toc-page-nav">'
 NAV_CLOSE = '</nav>'
 ANCHOR_RE = re.compile(r'<a([^>]*)>(.*?)</a>', re.DOTALL)
-TAG_RE = re.compile(r'<[^>]+>')
+TAG_RE = _mdutil.TAG_RE
 # tags the stamp can disturb; counted by name so `<body>` is not read as `<b>`
 BALANCED = ('a', 'code', 'strong', 'em', 'b', 'span')
 

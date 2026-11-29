@@ -27,22 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-FENCE_RE = re.compile(r"```[\s\S]*?```")
-
-
-def sent_re():
-    """Sentence pattern for the active language pack."""
-    endings = re.escape(_config.sentence_endings()) + r".!?"
-    return re.compile(rf"(?<=[{endings}])\s*")
-
-
 LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+", re.MULTILINE)
-
-
-H2_RE = re.compile(r"^## ", re.MULTILINE)
-H3_RE = re.compile(r"^### ", re.MULTILINE)
-TABLE_ROW_RE = re.compile(r"^\|", re.MULTILINE)
-NORM_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
 
 
 def _score(value: float, good: float, bad: float, *, higher_is_better: bool = True) -> float:
@@ -112,16 +97,17 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
     """
     text = _fsutil.read_text(path)
     name = os.path.basename(path)
-    prose = FENCE_RE.sub("", text)
+    prose = _mdutil.strip_fences(text)
     prose_lines = [line for line in prose.split("\n") if line.strip()]
-    sentences = [s.strip() for s in sent_re().split(prose) if len(s.strip()) > 6]
+    sentences = [s.strip() for s in _mdutil.sentence_split_re().split(prose)
+                 if len(s.strip()) > 6]
     paragraphs = [b for b in re.split(r"\n\s*\n", prose) if b.strip()]
     bullets = len(LIST_RE.findall(prose))
     rows_with_cells, empty_cells, ragged = _table_metrics(text)
 
     dup_keys = []
     for sentence in sentences:
-        key = NORM_RE.sub("", sentence)[:40]
+        key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
         if len(key) > 20:
             dup_keys.append(key)
 
@@ -132,8 +118,8 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
         "avg_paragraph": round(sum(len(p) for p in paragraphs) / max(1, len(paragraphs)), 1),
         "bullet_ratio": round(100 * bullets / max(1, len(prose_lines)), 1),
         "coords": _mdutil.coord_count(text),
-        "h2": len(H2_RE.findall(text)),
-        "h3": len(H3_RE.findall(text)),
+        "h2": len(_mdutil.HEADING_LEVEL_RE[2].findall(text)),
+        "h3": len(_mdutil.HEADING_LEVEL_RE[3].findall(text)),
         "table_rows": rows_with_cells,
         "empty_cells": empty_cells,
     }

@@ -418,7 +418,7 @@ except FileNotFoundError:
 #     table: the renderer sees a paragraph. Split the line, and keep the blank line
 #     the table needs to break out of the preceding paragraph.
 section("p1", "Markdown Tables")
-TABLE_SEPARATOR = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+TABLE_SEPARATOR = _mdutil.TABLE_SEP_RE
 table_problems: list[str] = []
 for rel in _config.chapter_names(include_cover=False) + [
     os.path.basename(path) for path in _config.front_matter() + _config.back_matter()

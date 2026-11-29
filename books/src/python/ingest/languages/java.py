@@ -6,7 +6,7 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
-from lib import _fsutil
+from lib import _fsutil, _mdutil
 
 PACKAGE_RE = re.compile(r'^\s*package\s+([\w.]+)\s*;', re.MULTILINE)
 IMPORT_RE = re.compile(r'^\s*import\s+(?:static\s+)?(org\.h2\.[\w.]+?)(?:\.\w+)?\s*;', re.MULTILINE)
@@ -21,7 +21,7 @@ METHOD_RE = re.compile(r'^\s*public\s+(?:static\s+|final\s+|synchronized\s+|nati
 # doc of its declared type — which is the last block *before* that declaration, not the
 # first in the file (a constant or field often comes first and would otherwise stand in).
 DOC_RE = re.compile(r'/\*\*([\s\S]*?)\*/')
-TAG_RE = re.compile(r'<[^>]+>')
+TAG_RE = _mdutil.TAG_RE
 # What a package raises: a `throw` statement names its type (`throw new X(…)`,
 # `throw X.get(…)`), and a declaration adds a `throws` clause. A bare `throw e;` re-throws a
 # variable whose type this scan does not know, so it records nothing rather than guessing.

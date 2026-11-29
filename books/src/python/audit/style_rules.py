@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+HEADING_RE = _mdutil.HEADING_LINE_RE
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 CJK = r"\u4e00-\u9fff"
 CJK_LATIN_RE = re.compile(rf"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")

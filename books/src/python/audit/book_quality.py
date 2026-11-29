@@ -33,19 +33,10 @@ EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
 
 
-def sent_split():
-    """Sentence splitter for the active language pack."""
-    endings = re.escape(_config.sentence_endings()) + r".!?"
-    return re.compile(rf"(?<=[{endings}])\s*")
-
-
-NORMALIZE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
-
-
 def _sentences(text: str) -> list[str]:
-    body = re.sub(r"```[\s\S]*?```", "", text)
+    body = _mdutil.strip_fences(text)
     prose = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith(("|", ">")))
-    return [s.strip() for s in sent_split().split(prose) if len(s.strip()) > 8]
+    return [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 8]
 
 
 def measure() -> dict:
@@ -72,7 +63,7 @@ def measure() -> dict:
         file_sentences = _sentences(text)
         sentences += file_sentences
         for sentence in file_sentences:
-            key = NORMALIZE.sub("", sentence)[:40]
+            key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
             if len(key) > 20:
                 dup_index.setdefault(key, set()).add(name)
         tables = [

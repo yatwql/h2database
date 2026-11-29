@@ -44,7 +44,7 @@ import sys
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 _ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
-_ASCII_EDGE_RE = re.compile(r"^\s*\|.*\|\s*$")
+_ASCII_EDGE_RE = _mdutil.TABLE_ROW_RE
 _BOX_EDGE_RE = re.compile(r"^\s*[┌└├│┏┗┣╔╚╠].*[┐┘┤│┓┛┫╗╝╣]\s*$")
 
 Violation = tuple[str, int, str, str]  # file, line, kind, detail

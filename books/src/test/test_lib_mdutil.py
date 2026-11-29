@@ -149,6 +149,25 @@ class SectionSpanTest(unittest.TestCase):
         self.assertIsNone(self.mdutil.section_span(["# 第1章 前章", "", "正文。"], "9.9 不存在"))
 
 
+class ProseShapeTest(unittest.TestCase):
+    """The shapes the prose audits share: fence blocks and sentence boundaries."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_a_fenced_block_leaves_the_prose_around_it(self):
+        text = "前面。\n\n```java\nclass A {}\n```\n\n后面。"
+        stripped = self.mdutil.strip_fences(text)
+        self.assertIn("前面。", stripped)
+        self.assertIn("后面。", stripped)
+        self.assertNotIn("class A", stripped)
+
+    def test_a_sentence_split_keeps_no_leading_space(self):
+        parts = self.mdutil.sentence_split_re().split("第一句。 第二句！")
+        self.assertEqual([part.strip() for part in parts if part.strip()],
+                         ["第一句。", "第二句！"])
+
+
 class UnclosedFenceTest(unittest.TestCase):
     def setUp(self):
         self.mdutil = importlib.import_module("lib._mdutil")

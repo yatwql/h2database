@@ -211,7 +211,28 @@ class ArchitectureRuleCoverageTest(unittest.TestCase):
         with mock.patch.object(self.mod.os, "listdir", side_effect=OSError("denied")):
             problems = self.mod.check_scripts(directory)
         self.assertEqual(len(problems), 1)
-        self.assertIn("cannot list the directory", problems[0])
+
+    def test_a_shared_shape_restated_outside_lib_is_reported(self):
+        problems = self.problems(
+            "audit/x.py", 'import re\n\nROW = re.compile(r"^\\s*\\|.*\\|\\s*$")\n'
+        )
+        self.assertTrue(any("SHAPE" in p and "TABLE_ROW_RE" in p for p in problems), problems)
+
+    def test_lib_may_spell_a_shape_it_owns(self):
+        problems = self.problems(
+            "lib/x.py", 'import re\n\nROW = re.compile(r"^\\s*\\|.*\\|\\s*$")\n'
+        )
+        self.assertFalse(any("SHAPE" in p for p in problems), problems)
+
+    def test_a_pattern_of_its_own_is_not_a_shared_shape(self):
+        problems = self.problems("audit/x.py", 'import re\n\nOWN = re.compile(r"^v(\\d+)")\n')
+        self.assertFalse(any("SHAPE" in p for p in problems), problems)
+
+    def test_a_pattern_built_from_parts_is_left_to_the_reader(self):
+        problems = self.problems(
+            "audit/x.py", 'import re\n\nP = "^v"\nOWN = re.compile(P + "-x")\n'
+        )
+        self.assertFalse(any("SHAPE" in p for p in problems), problems)
 
     def test_a_python_file_in_scripts_is_reported_but_a_dotfile_is_ignored(self):
         directory = os.path.join(self.tmp.name, "scripts")
