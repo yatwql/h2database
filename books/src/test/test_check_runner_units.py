@@ -135,6 +135,28 @@ class PruneAndPrintTests(unittest.TestCase):
             self.assertEqual(self.runner.main(["--print-tests"]), 0)
         self.assertTrue(out.getvalue().strip().endswith(os.path.join("test", "test_a.py")))
 
+    def test_the_last_duration_per_mode_comes_from_the_history(self):
+        rows = [{"mode": "p0", "seconds": 90.0}, {"mode": "p0", "seconds": 80.0},
+                {"mode": "p1", "seconds": 120.0}]
+        with mock.patch.object(self.runner.importlib, "import_module") as imp:
+            imp.return_value.history.return_value = rows
+            self.assertEqual(self.runner.last_durations(), {"p0": 90.0, "p1": 120.0})
+
+    def test_estimate_prints_the_history_and_runs_nothing(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, "last_durations", return_value={"p0": 98.0}), \
+                mock.patch.object(self.runner, "run") as run, redirect_stdout(out):
+            self.assertEqual(self.runner.main(["--estimate"]), 0)
+        run.assert_not_called()
+        self.assertIn("p0: 98s", out.getvalue())
+
+    def test_estimate_without_history_says_so(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, "last_durations", return_value={}), \
+                redirect_stdout(out):
+            self.assertEqual(self.runner.main(["--estimate"]), 0)
+        self.assertIn("no run history yet", out.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()

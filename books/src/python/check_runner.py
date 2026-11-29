@@ -405,6 +405,24 @@ def git_state(root: str) -> dict:
             'dirty': bool(run('status', '--porcelain'))}
 
 
+def last_durations() -> dict[str, float]:
+    """Seconds the newest run of each mode took, from the timing history.
+
+    A caller with a wall-clock budget (an agent turn, a CI job) needs this before it
+    starts a gate, not after: `p1` is minutes and a module's tests are one second.
+    """
+    try:
+        perf = importlib.import_module('audit.perf_baseline')
+    except ImportError:  # pragma: no cover - audit layer always present here
+        return {}
+    seen: dict[str, float] = {}
+    for run_row in perf.history():
+        mode = str(run_row.get('mode') or '')
+        if mode and mode not in seen:
+            seen[mode] = float(run_row.get('seconds') or 0.0)
+    return seen
+
+
 def _record_perf(summary: dict) -> None:
     """Feed the timing history so delivery-speed regressions are visible."""
     try:
@@ -568,7 +586,17 @@ def main(argv: list[str] | None = None) -> int:
                         help='pytest marker expression overriding the tier default')
     parser.add_argument('--print-tests', action='store_true',
                         help='print the test modules the current diff can reach, then stop')
+    parser.add_argument('--estimate', action='store_true',
+                        help='print the last measured duration of each mode, then stop')
     args = parser.parse_args(argv)
+    if args.estimate:
+        # the wall-clock budget of a turn is the caller's to pick, and the history is the
+        # only honest number to pick it from: a run of `p1` is minutes, a module's tests are one.
+        for key, seconds in sorted(last_durations().items()):
+            print(f'{key}: {seconds:.0f}s (last measured)')
+        if not last_durations():
+            print('no run history yet')
+        return 0
     if args.print_tests:
         # the fastest loop is one module's tests, not a tier: this answers "which"
         modules = tests_for_change(changed_files())
