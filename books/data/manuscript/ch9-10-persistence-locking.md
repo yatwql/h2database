@@ -1176,7 +1176,7 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 ```
 
-Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 block 中。其格式是一个简化的 ASCII 属性映射（`DataUtils.readStoreHeader()` 第 865-901 行）：
+Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 block 中。其格式是一个简化的 ASCII 属性映射（`FileStore.readStoreHeader()`（`FileStore.java:1005` 声明，`AppendOnlyMultiFileStore.java:209` 实现））：
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -2511,7 +2511,7 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
                       └────────────┘
 ```
 
-如图 9-29 所示，`readStoreHeader()`（`FileStore.java` 第 962 行，抽象方法，由 `SingleFileStore` 实现）从文件头部读取两份 store header。其策略是：
+如图 9-29 所示，`readStoreHeader()`（`FileStore.java:1005` 声明为抽象方法，由 `AppendOnlyMultiFileStore.java:209` 实现）从文件头部读取两份 store header。其策略是：
 
 ```java
 // SingleFileStore 中的读取逻辑
@@ -2624,7 +2624,7 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 │         ▼                                                         │
 │  阶段 3: 扫描和验证 Chunk                                          │
 │  ┌──────────────────────────────────────────────────────┐        │
-│  │ setLastChunk(lastChunk):                             │        │
+│  │ FileStore.setLastChunk(lastChunk):                             │        │
 │  │   ├─ 读取 lastChunk 的 footer                        │        │
 │  │   ├─ fletcher 校验                                    │        │
 │  │   ├─ 如果 footer 有效:                                │        │
@@ -3830,7 +3830,7 @@ wait(sleep);
 
 ```
 
-如图 10-4 所示，MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.LOCK_TIMEOUT`，通常为 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常：
+如图 10-4 所示，MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.INITIAL_LOCK_TIMEOUT`，即 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常：
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -5442,7 +5442,7 @@ currentVersion=v5 → v4 → v3 → v2 → v1 → null
 
 版本链用于：
 1. MVCC 快照：事务可以访问其开始时刻的版本
-2. 回滚：`MVMap.rollbackTo(version)` 沿着版本链查找目标版本
+2. 回滚：`MVStore.rollbackTo(version)` 沿着版本链查找目标版本
 
 当版本不再被任何事务使用时，`removeUnusedOldVersions()` 会清理它们（第 172-186 行）。
 

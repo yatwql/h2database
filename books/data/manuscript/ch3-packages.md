@@ -392,7 +392,7 @@ Engine (全局入口)
 
 如图 3-8 所示，SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求，协调 `Parser` 和 `Prepared` 完成 SQL 编译，再将执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log，这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
 
-SessionLocal 同时负责锁管理。在 MVCC 模式下，写操作会在行级别加锁，锁信息存储在 `MVTable.rowLock` 的 MVMap 中。当多个会话同时修改同一行时，`TxDecisionMaker` 负责检测写冲突，决定哪个事务可以继续、哪个需要回滚。
+SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定，先提交者胜，后提交者回滚。
 
 编译入口把整段准备过程包在会话锁里，锁的粒度是会话而不是表：
 
@@ -794,7 +794,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `IndexCursor.java` | 索引遍历游标，维护当前扫描位置 |
 | `Cursor.java` | 行迭代接口（`org/h2/index/Cursor.java`，仅含 `next()` 和 `get()`） |
 
-如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表，`TableFilter` 在 `findBestIndex()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
+如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表，`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
 
 **图 3-18: 索引扫描策略决策树**
 
@@ -833,7 +833,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
                 需要回表查询主键 → O(logN) 额外代价
 ```
 
-如图 3-19 所示，如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.findBestIndex()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
+如图 3-19 所示，如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
 
 **图 3-19: 主键索引与二级索引的数据流向**
 

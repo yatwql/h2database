@@ -981,7 +981,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 ## A.3 案例 C：一次崩溃后的恢复启动
 
-本案例展示 H2 在进程被强制终止之后再次打开数据库时，MVStore 如何利用双副本 File Header、Chunk Footer 中的 Fletcher-32 校验和以及 Undo Log 的命名约定，把磁盘上的字节流恢复到一个一致的运行时状态。与案例 A 的"读路径"和案例 B 的"写路径"不同，本案例关注的是"启动路径"：从 `MVStore.openInternal()` 到对外开放写入之间，恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策，而决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
+本案例展示 H2 在进程被强制终止之后再次打开数据库时，MVStore 如何利用双副本 File Header、Chunk Footer 中的 Fletcher-32 校验和以及 Undo Log 的命名约定，把磁盘上的字节流恢复到一个一致的运行时状态。与案例 A 的"读路径"和案例 B 的"写路径"不同，本案例关注的是"启动路径"：从 `MVStore.open()` 到对外开放写入之间，恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策，而决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
 
 为了让讨论具体化，本案例使用如下运行示例：一个 H2 数据库在崩溃前已经成功提交了 3 个事务（生成 Chunk 1、Chunk 2、Chunk 3），最新的 File Header 双副本指向 Chunk 3。第 4 个事务正在写入：Chunk 4 的 Header 与若干 Page 已经落盘，但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电，Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。我们将以这一实例贯穿全篇，明确每个分支的决策点。
 
@@ -1027,14 +1027,14 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 ### A.3.2 进程重启与 FileStore 重新打开
 
-操作员重新启动 JVM，应用层调用 `DriverManager.getConnection()`，最终进入 `MVStore.openInternal()`（`org/h2/mvstore/MVStore.java`）。该方法首先构造 `SingleFileStore`，调用 `FileStore.open(fileName, readOnly)` 打开底层 `FileChannel`，并尝试获取文件锁（默认 `FileLockMethod.FS`）。文件锁的目的是防止两个 JVM 同时执行恢复流程造成状态分裂。
+操作员重新启动 JVM，应用层调用 `DriverManager.getConnection()`，最终进入 `MVStore.open()`（`org/h2/mvstore/MVStore.java`）。该方法首先构造 `SingleFileStore`，调用 `FileStore.open(fileName, readOnly)` 打开底层 `FileChannel`，并尝试获取文件锁（默认 `FileLockMethod.FS`）。文件锁的目的是防止两个 JVM 同时执行恢复流程造成状态分裂。
 
 ```text
 ┌────────────────────────────────────────────────────────┐
 │  阶段 1: FileStore 重新打开                              │
 ├────────────────────────────────────────────────────────┤
 │                                                        │
-│   MVStore.openInternal()                               │
+│   MVStore.open()                               │
 │       │                                                │
 │       ├─ new SingleFileStore(this, config)             │
 │       │   └─ FileChannel.open(path, READ, WRITE)       │
@@ -1124,7 +1124,7 @@ if (h0.valid && h1.valid) {
 
 ### A.3.4 沿 next 链定位最新 Chunk
 
-拿到候选 chunk 之后，`setLastChunk(Chunk c)` 会从 `c` 的 footer 出发沿 `next` 字段向前扫描，逐个尝试把 next 指向的 chunk 当作"更新的版本"。这个步骤的核心目的是：在 File Header 没有写入最新位置的场景下，仍能找到最新的有效 chunk。
+拿到候选 chunk 之后，`FileStore.setLastChunk(Chunk c)` 会从 `c` 的 footer 出发沿 `next` 字段向前扫描，逐个尝试把 next 指向的 chunk 当作"更新的版本"。这个步骤的核心目的是：在 File Header 没有写入最新位置的场景下，仍能找到最新的有效 chunk。
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
@@ -1207,7 +1207,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 
 ### A.3.6 B-Tree 根重建与 layoutMap 回填
 
-确定 lastChunk 之后，恢复流程进入"重建运行时状态"阶段。`MVStore.setLastChunk()` 从 `lastChunk.header` 中拿到 layoutMap 的 root 位置（chunk/offset/length 三元组），调用 `Page.read()` 递归从磁盘加载 layoutMap 的全部节点（详见 §9.2 中 Page 反序列化流程的描述）。layoutMap 是一个 mapId → rootPagePos 的映射，覆盖了数据库中所有 MVMap（用户表、索引、metaMap、undoLog map 等）。
+确定 lastChunk 之后，恢复流程进入"重建运行时状态"阶段。`FileStore.setLastChunk()` 从 `lastChunk.header` 中拿到 layoutMap 的 root 位置（chunk/offset/length 三元组），调用 `Page.read()` 递归从磁盘加载 layoutMap 的全部节点（详见 §9.2 中 Page 反序列化流程的描述）。layoutMap 是一个 mapId → rootPagePos 的映射，覆盖了数据库中所有 MVMap（用户表、索引、metaMap、undoLog map 等）。
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -1322,7 +1322,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 └────────────────────────────────────────────────────────────┘
 ```
 
-完成 BitSet 重建后，`MVStore.openComplete()` 把状态机推进到 `STATE_OPEN`（详见 §9.1 状态机定义），背景写入线程（BackgroundWriterThread）启动，定时检查点开始运行。此时数据库才真正可以接受新的写入请求——任何新提交的事务会从下一个 chunk id（本例中是 4，注意 Chunk 4 的字节虽然存在但未被记录在 metaMap 里，它的 block 区间属于 free space，会被新 chunk 覆盖）开始递增（详见 §9.6.3 中"chunk id 单调递增"的说明）。
+完成 BitSet 重建后，`MVStore.open()` 把状态机推进到 `STATE_OPEN`（详见 §9.1 状态机定义），背景写入线程（BackgroundWriterThread）启动，定时检查点开始运行。此时数据库才真正可以接受新的写入请求——任何新提交的事务会从下一个 chunk id（本例中是 4，注意 Chunk 4 的字节虽然存在但未被记录在 metaMap 里，它的 block 区间属于 free space，会被新 chunk 覆盖）开始递增（详见 §9.6.3 中"chunk id 单调递增"的说明）。
 
 值得详细说明的是 FreeSpaceBitSet 的"重算而非加载"策略。MVStore 没有把 BitSet 持久化到文件，原因有三：第一，BitSet 是高频更新的内存结构，每次 commit 都会变化，持久化会引入新的写放大；第二，从 metaMap 中的 chunk 列表出发，可以严格、确定地重算出 BitSet，不存在"持久化 BitSet 与磁盘真实占用不一致"的可能；第三，重算过程的复杂度是 O(C)，C 为 chunk 数，对常见数据库通常在 10⁴ 量级，恢复期内可以在毫秒级完成（详见 §6.8.5 状态转换图）。
 
@@ -1370,13 +1370,13 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 | t1 | `FileChannel.open(.mv.db, READ\|WRITE)` | 文件锁日志 |
 | t2 | `readStoreHeader()`：block 0 OK、block 1 OK | trace log |
 | t3 | `pickHeader`：chunk=3，version=3 | trace log |
-| t4 | `setLastChunk(3)`：footer 校验通过 | trace log |
+| t4 | `FileStore.setLastChunk(3)`：footer 校验通过 | trace log |
 | t5 | 沿 next 链跳到 Chunk 4：footer Fletcher 校验不符 | WARN log |
 | t6 | 接受 Chunk 3 为 lastChunk，Chunk 4 的字节作废 | INFO log |
 | t7 | `layoutMap` 加载完成：N 个 map | trace log |
 | t8 | `metaMap` 扫描：`undoLog.*` 计数为 0（本异常分支） | INFO log |
 | t9 | `FreeSpaceBitSet` 建成：已用 K 块、空闲 M 块 | INFO log |
-| t10 | `MVStore.openComplete()`：state=OPEN | INFO log |
+| t10 | `MVStore.open()`：state=OPEN | INFO log |
 | t11 | `BackgroundWriterThread` 启动 | INFO log |
 | t12 | 数据库就绪，开始服务新连接 | 外部可见 |
 
@@ -1400,10 +1400,10 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 | 符号 / 函数                                | 文件路径                                                  | 行号       |
 |--------------------------------------------|----------------------------------------------------------|------------|
-| `MVStore.openInternal()`                   | `org/h2/mvstore/MVStore.java`                            | 259-319    |
-| `MVStore.setLastChunk()`                   | `org/h2/mvstore/MVStore.java`                            | (内部)     |
-| `MVStore.openComplete()`                   | `org/h2/mvstore/MVStore.java`                            | (状态切换) |
-| `FileStore.readStoreHeader()`              | `org/h2/mvstore/FileStore.java`                          | 962        |
+| `MVStore.open()`                   | `org/h2/mvstore/MVStore.java`                            | 259-319    |
+| `FileStore.setLastChunk()`                   | `org/h2/mvstore/MVStore.java`                            | (内部)     |
+| `MVStore.open()`                   | `org/h2/mvstore/MVStore.java`                            | (状态切换) |
+| `FileStore.readStoreHeader()`              | `org/h2/mvstore/FileStore.java`                          | 1005       |
 | `FileStore.serializeToBuffer()`            | `org/h2/mvstore/FileStore.java`                          | 1467-1517  |
 | `SingleFileStore.start()`                  | `org/h2/mvstore/SingleFileStore.java`                    | (open)     |
 | `Chunk.FOOTER_LENGTH`                      | `org/h2/mvstore/Chunk.java`                              | 44         |
@@ -1425,7 +1425,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 | 维度 | 案例 A：读路径 | 案例 B：写—提交路径 | 案例 C：启动路径 |
 | --- | --- | --- | --- |
-| 起点 | JDBC `executeQuery` | JDBC `executeUpdate` 与 `commit` | 进程重启后 `MVStore.openInternal` |
+| 起点 | JDBC `executeQuery` | JDBC `executeUpdate` 与 `commit` | 进程重启后 `MVStore.open` |
 | 经过的关键层 | Session → Parser → Optimizer → TableFilter → B-Tree | MVTable → TransactionMap → Undo Log → Chunk | File Header → Chunk Footer → Undo Log map |
 | 依赖的一致性来源 | 根引用快照（无锁读） | Undo Log 与提交序列号 | Fletcher-32 校验和与双副本 File Header |
 | 失败时能回到哪 | 不变（只读，不产生中间态） | 未提交事务按 Undo Log 逆序回滚 | 回退到上一个通过校验的 Chunk |

@@ -296,7 +296,7 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 ⑦ Expression.optimize() 常量折叠
 ⑧ Select.query() → Optimizer → Plan
 ⑨ JdbcResultSet.next() 逐行获取
-⑩ TableFilter.findBestIndex() 索引选择
+⑩ TableFilter.getBestPlanItem() 索引选择
 ⑪ IndexCursor.next() 索引遍历
 ⑫ ConditionAndOrN.getValue() 过滤条件求值
 ⑬ MVMap.get(key) / TransactionMap.get(key)
@@ -586,7 +586,7 @@ JDBC 层是 H2 对标准 JDBC 接口的实现，是用户与数据库交互的�
 │     │                                                           │
 │     ├── Engine.openSession(ConnectionInfo)                       │
 │     │      │                                                     │
-│     │      ├── Database.connectSession(connInfo)                 │
+│     │      ├── Database.createSession(connInfo)                 │
 │     │      │      │                                              │
 │     │      │      └── new SessionLocal(this, connInfo)           │
 │     │      │                                                     │
@@ -836,7 +836,7 @@ public final class Engine {
 
 `Database` 是 H2 中体量最大的类（2520 行），职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、日志和恢复控制。`Database` 持有一个 `ConcurrentHashMap<String, Schema>` 用于快速查找 Schema 对象，同时维护系统表的集合（`ArrayList<Table>`）。
 
-如图 2-5 所示，入口流程：`Driver.connect() -> JdbcConnection -> Engine.openSession() -> Database.connectSession() -> SessionLocal`
+如图 2-5 所示，入口流程：`Driver.connect() -> JdbcConnection -> Engine.openSession() -> Database.createSession() -> SessionLocal`
 
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#connection`)
 > 列出了 Session 相关的核心类及其职责。
@@ -910,7 +910,7 @@ Database (核心上帝对象)
   │  fields: schemaMap, userMap, roleMap, sessionMap
   │          store (MVStore), mainLock, systemTables
   │
-  ├── connectSession(ConnectionInfo) → SessionLocal
+  ├── createSession(ConnectionInfo) → SessionLocal
   ├── getSchema(String) / createSchema(...)
   ├── getTableOrViewByName(...)
   ├── prepareCommand(String) → CommandInterface
@@ -1337,7 +1337,7 @@ Expression (抽象基类)
   ├── TableFilter (查询执行核心)
   │     │  绑定表 + 索引 + WHERE 条件
   │     │
-  │     ├── findBestIndex(SessionLocal) → 索引选择和代价估算
+  │     ├── getBestPlanItem(SessionLocal) → 索引选择和代价估算
   │     ├── next() → 逐行遍历
   │     └── getTable() / getIndex() / getPlanItem()
   │
@@ -1355,7 +1355,7 @@ Expression (抽象基类)
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│                  TableFilter.findBestIndex() 流程                │
+│                  TableFilter.getBestPlanItem() 流程                │
 │                                                                  │
 │  SQL: SELECT * FROM t WHERE a = 10 AND b > 5 ORDER BY c         │
 │                                                                  │

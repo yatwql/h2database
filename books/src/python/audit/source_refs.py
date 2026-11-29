@@ -7,6 +7,7 @@ the configured source root, and reports:
   - OFFSET:  class file exists but referenced line number exceeds current file length
   - OK:      reference is valid
   - AMBIGUOUS: class name appears in multiple source packages
+  - SYMBOL:   `Class.method(` or `Class.member` whose name the class does not carry
 """
 
 import os as _os
@@ -240,6 +241,53 @@ def extract_symbol_claims(
     return claims
 
 
+MEMBER_RE = re.compile(r"`([A-Z]\w{2,})\.((?!java\b)[A-Za-z_]\w{1,})`")
+
+
+class MemberClaim(NamedTuple):
+    """`Class.member` written without parentheses: a field or a constant."""
+
+    doc_file: str
+    line: int
+    class_name: str
+    member: str
+
+
+def extract_member_claims(chapter_files: list[str] | None = None,
+                          docs_dir: str | None = None) -> list:
+    """Collect `Class.member` references that are not calls (fields, constants)."""
+    claims: list = []
+    for ch_name in chapter_files or scanned_chapter_files():
+        ch_path = os.path.join(docs_dir or _config.MANUSCRIPT_DIR, ch_name)
+        if not os.path.exists(ch_path):
+            continue
+        lines = _fsutil.read_lines(ch_path)
+        in_fence = _mdutil.fence_mask(lines)
+        for i, line in enumerate(lines, 1):
+            if in_fence[i - 1]:
+                continue
+            for m in MEMBER_RE.finditer(line):
+                claims.append(MemberClaim(ch_name, i, m.group(1), m.group(2)))
+    return claims
+
+
+def verify_member_claims(claims: list, class_index: dict) -> list:
+    """Return member claims whose name does not occur in the resolved class file."""
+    broken: list = []
+    for claim in claims:
+        paths = class_index.get(claim.class_name)
+        if not paths or len(paths) != 1:
+            continue        # JDK or ambiguous class: not this book's claim to make
+        try:
+            with open(paths[0], encoding="utf-8") as fh:
+                body = fh.read()
+        except OSError:
+            continue
+        if not re.search(rf"\b{re.escape(claim.member)}\b", body):
+            broken.append((claim, format_rel_path(paths[0])))
+    return broken
+
+
 def verify_symbol_claims(claims: list, class_index: dict) -> list:
     """Return claims whose method does not exist in the resolved class file."""
     broken: list = []
@@ -351,6 +399,8 @@ def save_baseline(broken: list, source_version: str, path: str | None = None) ->
             ),
         },
         note="Accepted symbol drift. Refresh after an upstream update.",
+        gate="source_symbol",
+        keyed_by="manuscript-path::class::method",
     )
 
 
@@ -542,6 +592,7 @@ def _scan(class_index):
 
     print("Verifying Class.method claims against the source tree...")
     claims = verify_symbol_claims(extract_symbol_claims(), class_index)
+    claims += verify_member_claims(extract_member_claims(), class_index)
     return results, claims
 
 

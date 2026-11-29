@@ -12,6 +12,8 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **手稿与源码树全面对齐**：逐条核对 `Class.method(` 与 `Class.member` 断言，改正 12 处已消失的成员——`MVStore.openInternal`/`openComplete` → `MVStore.open`、`MVStore.setLastChunk` → `FileStore.setLastChunk`、`Database.connectSession` → `createSession`、`TableFilter.findBestIndex` → `getBestPlanItem`、`Parser.parseCommand` → `prepare`、`MVMap.writeOrDeleteRow` → `operate`、`MVMap.rollbackTo` → `MVStore.rollbackTo`、`DataUtils.readStoreHeader` → `FileStore.readStoreHeader`、`MVTable.rowLock`（该字段不存在，改为表级锁三件套 + `TxDecisionMaker`）、`Constants.LOCK_TIMEOUT` → `INITIAL_LOCK_TIMEOUT`；`source-symbols` 基线从 9 条清零。
+- **判据补上不带括号的成员引用**：`source_refs.py` 原先只验 `Class.method(`，`Class.member` 形态（字段、常量）无人检查，正是这次漏掉的两处；现在一并核对类体内是否出现该标识符。另修三处基线信封：`source_symbol`、`editorial`、`content_volume` 的写入都走 `_baseline.save_at`，不再手写 JSON 丢掉 `gate`/`keyed_by`。
 - **源码版本只写一处**：ch9-10 末尾那张与附录 B 重复的版本变更清单删掉，改为指向附录 B 的 B.1/B.2 两张表，只保留四个机制的一句话定义；附录 B 把自己那段窗口标注为「早于封面所示的分析版本」，版本号只出现在封面「源代码信息」表与 `{{source_version}}` 占位符里。`version_consistency` 新增 SOURCE 判据：正文再手写分析版本号即失败。
 - **清掉只有测试在调用的五个函数**：`lib/_mdutil.figure_caption()`（图注形状只留 `FIGURE_CAPTION_RE` 一份）、`lib/layout.margins_mm()`（被 `print_margins_mm()` 取代的旧边距规则）、`lib/layout.printable_width_pt()`、`render/pdf_metrics.Calibration` 与 `calibrate()`（无调用方、无 CLI 入口的二分搜索）、`audit/scorecard._json_metric()`；对应用例改为直接测共享定义或删除，`make.py cover` 仍为 98%。
 - **渲染器不再认识某一本书**：`render/to_html.py` 里写死的 12 章导航表（含「第6章-h2-…」）改为从手稿的 H1 派生，侧栏折叠状态的 localStorage 键也按书名生成（`<书名>-sidebar-collapsed`）；`lib/_snapshot.py` 的示例路径去掉了书名。换一本书渲染时导航表跟着换，`getElementById` 的 id 与标题锚点由同一函数生成。

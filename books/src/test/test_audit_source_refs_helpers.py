@@ -148,6 +148,22 @@ class SourceFreshnessErrorPaths(FixtureCase):
         missing = os.path.join(self.tmp.name, "gone", "Gone.java")
         self.assertEqual(sfc.verify_symbol_claims([claim], {"Gone": [missing]}), [])
 
+    def test_a_member_reference_is_checked_against_the_class_body(self):
+        # `Class.member` without parentheses is a field or a constant; nothing checked
+        # that shape, so a renamed constant could sit in the text forever
+        sfc = self.sfc()
+        body = self.write("src/Constants.java", "class Constants {\n    static int LIMIT = 2;\n}\n")
+        index = {"Constants": [body]}
+        stale = sfc.MemberClaim("ch1.md", 1, "Constants", "TIMEOUT")
+        fresh = sfc.MemberClaim("ch1.md", 2, "Constants", "LIMIT")
+        self.assertEqual([claim.member for claim, _rel in sfc.verify_member_claims([stale, fresh], index)],
+                         ["TIMEOUT"])
+
+    def test_a_member_of_an_unknown_class_is_skipped(self):
+        sfc = self.sfc()
+        claim = sfc.MemberClaim("ch1.md", 1, "ZoneId", "systemDefault")
+        self.assertEqual(sfc.verify_member_claims([claim], {}), [])
+
     def test_an_unreadable_file_raises_with_a_note(self):
         sfc = self.sfc()
         with self.assertRaises(OSError) as raised:

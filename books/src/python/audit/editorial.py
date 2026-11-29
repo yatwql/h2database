@@ -531,11 +531,9 @@ def save_baseline(metrics: dict, drops: list[str] | None = None, reason: str = '
     if previous:
         # the record of accepted drops outlives a later clean re-record
         payload['accepted_shrinks'] = previous
-    _fsutil.ensure_dir(baseline_path())
     try:
-        with open(baseline_path(), 'w', encoding='utf-8') as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=2)
-            fh.write('\n')
+        _baseline.save_at(baseline_path(), payload, note=payload['note'],
+                          gate='editorial', kind='counts', keyed_by='manuscript-path')
     except OSError as exc:
         raise SystemExit(f'error: cannot write {baseline_path()}: {exc}') from exc
 

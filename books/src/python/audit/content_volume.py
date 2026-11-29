@@ -36,7 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _log, _snapshot, _volume
+from lib import _baseline, _config, _errors, _fsutil, _log, _snapshot, _volume
 
 LOG = _log.get_logger("content_volume")
 # Ratios come from data/config/base.json [toolchain]: policy is configuration,
@@ -352,7 +352,9 @@ def update_baseline(
         "commit": info["commit"],
         "reason": reason or "(未填写理由)",
     }
-    _fsutil.write_text(baseline_path(), json.dumps(current, ensure_ascii=False, indent=2) + "\n")
+    _baseline.save_at(baseline_path(), current,
+                      note="Volume floors and the reviewed record of any drop.",
+                      gate="content_volume", kind="counts", keyed_by="manuscript-path")
     total = current["manuscript"]["total"]
     print(
         f"content-volume baseline updated: {len(current['manuscript']['files'])} files, "

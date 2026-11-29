@@ -2289,7 +2289,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
   场景 A: 单条 SELECT 查询 ── 从 JDBC 到存储层的完追踪
   ┌────────────────────────────────────────────────────────────────┐
   │ JdbcStatement.executeQuery(sql)                                │
-  │   → Parser.parseCommand(sql)       ← 解析 SQL 文本为 AST      │
+  │   → Parser.prepare(sql)       ← 解析 SQL 文本为 AST      │
   │     → Optimizer.optimize()          ← 代价评估, 选择最优计划  │
   │       → Index.find(session, keys)   ← 索引查找定位目标行      │
   │         → TransactionMap.get(key)   ← 事务层: 版本链可见性判断│
@@ -2308,7 +2308,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
   场景 C: COW B-Tree 写入 ── 观察页复制和根引用切换
   ┌────────────────────────────────────────────────────────────────┐
   │ MVMap.put(key, value)                ← 写入入口               │
-  │   → MVMap.writeOrDeleteRow()         ← 定位目标页, COW 复制   │
+  │   → MVMap.operate()         ← 定位目标页, COW 复制   │
   │     → MVMap.setRoot(newRoot)         ← CAS 切换根引用         │
   │       → RootReference.compareAndSet() ← 原子操作              │
   │         → MVStore.store()            ← 新路径持久化           │
@@ -2319,7 +2319,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 打开 H2 源码后，找到 `JdbcStatement.java` 的 `executeQuery()` 方法（位于 `org/h2/jdbc/JdbcStatement.java:227`），在这一行设置第一个断点。运行一个简单的测试：`CREATE TABLE t(id INT PRIMARY KEY, name VARCHAR); INSERT INTO t VALUES(1, 'Alice'); SELECT * FROM t WHERE id=1;`。
 
-当执行到 SELECT 语句时，断点触发。此时可以观察到 `sql` 参数即为传入的 SQL 字符串。Step Into 进入 `executeQuery()` 内部，可以看到它创建了 `JdbcPreparedStatement` 并调用 `execute()`。继续 Step Into，程序将进入 `Parser.parseCommand()`。观察 `Tokenizer` 如何将 SQL 文本分解为 Token：`SELECT` (Keyword)、`*` (Star)、`FROM` (Keyword)、`t` (Identifier)、`WHERE` (Keyword)、`id` (Identifier)、`=` (Operator)、`1` (Value)。
+当执行到 SELECT 语句时，断点触发。此时可以观察到 `sql` 参数即为传入的 SQL 字符串。Step Into 进入 `executeQuery()` 内部，可以看到它创建了 `JdbcPreparedStatement` 并调用 `execute()`。继续 Step Into，程序将进入 `Parser.prepare()`。观察 `Tokenizer` 如何将 SQL 文本分解为 Token：`SELECT` (Keyword)、`*` (Star)、`FROM` (Keyword)、`t` (Identifier)、`WHERE` (Keyword)、`id` (Identifier)、`=` (Operator)、`1` (Value)。
 
 继续跟踪到 `Select.query()`，这里会调用 `Optimizer.optimize()`。在 Optimizer 中设置断点，可以看到 `Plan.cost()` 的计算过程——优化器会评估全表扫描和索引扫描两种方案的代价，选择 cost 更低的。由于 id 是主键，索引扫描的 cost 远低于全表扫描。最终执行进入 `MVPrimaryIndex.find()`，该方法调用 `TransactionMap.get(key)` 而不是直接调用 `MVMap.get()`——这一层是事务可见性判断的关键。在 `TransactionMap.get()` 中设置断点，观察 `VersionedValue` 的版本链遍历过程。注意观察 `isVisible()` 方法如何根据当前事务 ID 和快照点决定哪些版本可见。
 
@@ -2411,7 +2411,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 目标：通过添加日志输出，直观观察 COW B-Tree 在插入数据过程中的页分裂行为。
 
 步骤：
-1. 在 `MVMap.writeOrDeleteRow()` 和 `Page.split()` 方法中添加日志输出，记录分裂前后的键数量和各子页的键分布。
+1. 在 `MVMap.operate()` 和 `Page.split()` 方法中添加日志输出，记录分裂前后的键数量和各子页的键分布。
 2. 在 `MVMap.setRoot()` 方法中添加日志，输出新旧根节点的 `System.identityHashCode()`。
 3. 连续插入 1000 条递增主键的记录，观察 B-Tree 高度从 1 增长到 3+ 的完整过程。
 4. 根据日志数据绘制 B-Tree 高度随数据量变化的趋势图。
