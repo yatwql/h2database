@@ -44,8 +44,9 @@ class FileLengthUnitTest(unittest.TestCase):
             self.assertIsInstance(kind, str)
 
     def test_a_non_numeric_growth_limit_falls_back_to_the_default(self):
-        with mock.patch.object(self.measure._config, 'STYLE_POLICY',
-                               {'thresholds': {'ledger_growth': 'many'}}):
+        with mock.patch.object(
+            self.measure._config, "STYLE_POLICY", {"thresholds": {"ledger_growth": "many"}}
+        ):
             self.assertEqual(self.measure.growth_limit(), self.measure.GROWTH_DEFAULT)
 
     def test_main_reports_the_length_budgets(self):
@@ -112,11 +113,14 @@ class FileLengthUnitTest(unittest.TestCase):
         with open(ledger, encoding="utf-8") as handle:
             self.assertIn("`src/python/a.py` 30 行", handle.read())
         self.assertEqual(self.mod.check_ledger(root), [])
-        self.assertEqual(self.measure.read_state(self.measure.state_path(root)), {"src/python/a.py": 30})
+        self.assertEqual(
+            self.measure.read_state(self.measure.state_path(root)), {"src/python/a.py": 30}
+        )
 
     def test_the_growth_threshold_comes_from_the_config(self):
-        with mock.patch.dict(self.measure._config.STYLE_POLICY,
-                             {"thresholds": {"ledger_growth": 3}}):
+        with mock.patch.dict(
+            self.measure._config.STYLE_POLICY, {"thresholds": {"ledger_growth": 3}}
+        ):
             self.assertEqual(self.measure.growth_limit(), 3)
         with mock.patch.dict(self.measure._config.STYLE_POLICY, {"thresholds": {}}):
             self.assertEqual(self.measure.growth_limit(), self.measure.GROWTH_DEFAULT)
@@ -147,6 +151,7 @@ class FileLengthUnitTest(unittest.TestCase):
             details = [f["detail"] for f in self.mod.check_declared_budgets()]
         self.assertTrue(any("manuscript" in d for d in details))
         self.assertFalse(any("sources" in d for d in details))
+
 
 class FileLengthEdgeTest(unittest.TestCase):
     """The budget gate's error paths: unreadable state, stale rows, warnings."""
@@ -223,8 +228,10 @@ class FileLengthEdgeTest(unittest.TestCase):
     def test_the_writer_reports_how_many_rows_it_touched(self):
         # writing the ledger is `core/ledger.py`; the gate only reports that it is stale
         buffer = io.StringIO()
-        with mock.patch.object(self.ledger_mod, "update_ledger", return_value=3), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.ledger_mod, "update_ledger", return_value=3),
+            redirect_stdout(buffer),
+        ):
             self.assertEqual(self.ledger_mod.main([]), 0)
         self.assertIn("3", buffer.getvalue())
 

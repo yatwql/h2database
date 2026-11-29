@@ -52,8 +52,12 @@ class SectionsCase(unittest.TestCase):
     def terms(self, cn: int, packages: dict, cn_tradeoff: int):
         """The term block lives in `ingest/lead_sections`; the two readers come from here."""
         return self.chapters.lead_sections.term_sections(
-            cn, packages, cn_tradeoff, hits=self.chapters._glossary_hits,
-            cited=self.chapters.glossary_terms_for_chapter)
+            cn,
+            packages,
+            cn_tradeoff,
+            hits=self.chapters._glossary_hits,
+            cited=self.chapters.glossary_terms_for_chapter,
+        )
 
     def ctx(self, cn: int, packages: dict, invariant_words: tuple[str, ...] = ()) -> dict:
         ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
@@ -199,36 +203,67 @@ class ApiSectionTest(SectionsCase):
 class RiskSectionTest(SectionsCase):
     """§3.3/§3.4: what the packages raise, and what must hold."""
 
-    def with_rows(self, package: dict, failures: list[dict] | None = None,
-                  invariants: list[dict] | None = None) -> dict:
+    def with_rows(
+        self,
+        package: dict,
+        failures: list[dict] | None = None,
+        invariants: list[dict] | None = None,
+    ) -> dict:
         return {**package, "failures": failures or [], "invariants": invariants or []}
 
     def rows(self, count: int, **overrides) -> list[dict]:
-        return [{"type": "DbException", "mode": "throw", "reason": f"CODE_{index}",
-                 "rel": "org/example/Widget0.java", "line": index + 1, **overrides}
-                for index in range(count)]
+        return [
+            {
+                "type": "DbException",
+                "mode": "throw",
+                "reason": f"CODE_{index}",
+                "rel": "org/example/Widget0.java",
+                "line": index + 1,
+                **overrides,
+            }
+            for index in range(count)
+        ]
 
     def text(self, packages: dict, cap: int = 20, words: tuple[str, ...] = ()) -> str:
         ctx = self.ctx(1, packages, words)
         with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", cap):
-            return "\n".join(self.chapters.risk_sections(
-                1, ctx, table=self.chapters._table, mark=self.chapters._gen, cap=cap))
+            return "\n".join(
+                self.chapters.risk_sections(
+                    1, ctx, table=self.chapters._table, mark=self.chapters._gen, cap=cap
+                )
+            )
 
     def test_a_throw_site_becomes_one_row_with_its_coordinate(self):
-        text = self.text({"org.example": self.with_rows(
-            package(80), failures=self.rows(1, mode="throw", reason="ENUM_EMPTY"))})
-        self.assertIn("| `DbException` | `throw` | ENUM_EMPTY | `org/example/Widget0.java:1` |", text)
+        text = self.text(
+            {
+                "org.example": self.with_rows(
+                    package(80), failures=self.rows(1, mode="throw", reason="ENUM_EMPTY")
+                )
+            }
+        )
+        self.assertIn(
+            "| `DbException` | `throw` | ENUM_EMPTY | `org/example/Widget0.java:1` |", text
+        )
 
     def test_a_declared_throws_row_prints_a_dash_where_the_source_states_no_trigger(self):
-        text = self.text({"org.example": self.with_rows(
-            package(80), failures=self.rows(1, mode="throws", reason=""))})
+        text = self.text(
+            {
+                "org.example": self.with_rows(
+                    package(80), failures=self.rows(1, mode="throws", reason="")
+                )
+            }
+        )
         self.assertIn("| `DbException` | 声明 `throws` | — |", text)
 
     def test_an_assert_and_a_comment_are_labelled_apart(self):
         invariants = [
             {"kind": "assert", "text": "v > 0", "rel": "org/example/Widget0.java", "line": 3},
-            {"kind": "comment", "text": "must stay positive",
-             "rel": "org/example/Widget0.java", "line": 9},
+            {
+                "kind": "comment",
+                "text": "must stay positive",
+                "rel": "org/example/Widget0.java",
+                "line": 9,
+            },
         ]
         text = self.text({"org.example": self.with_rows(package(80), invariants=invariants)})
         self.assertIn("| `assert` | `v > 0` | `org/example/Widget0.java:3` |", text)
@@ -261,10 +296,18 @@ class RiskSectionTest(SectionsCase):
         self.assertNotIn("| 源码坐标 |", text)
 
     def test_the_invariant_lead_in_names_the_words_the_scan_matched(self):
-        invariants = [{"kind": "comment", "text": "must stay positive",
-                       "rel": "org/example/Widget0.java", "line": 9}]
-        text = self.text({"org.example": self.with_rows(package(80), invariants=invariants)},
-                         words=("never", "must"))
+        invariants = [
+            {
+                "kind": "comment",
+                "text": "must stay positive",
+                "rel": "org/example/Widget0.java",
+                "line": 9,
+            }
+        ]
+        text = self.text(
+            {"org.example": self.with_rows(package(80), invariants=invariants)},
+            words=("never", "must"),
+        )
         self.assertIn("由 never / must 这组词匹配而来", text)
         self.assertIn("不是源码里全部的不变量", text)
 
@@ -275,16 +318,25 @@ class RiskSectionTest(SectionsCase):
     def test_the_skeleton_marks_both_blocks_under_their_own_headings(self):
         packages = {"org.example": self.with_rows(package(80), failures=self.rows(1))}
         text = self.chapters.render_chapter(
-            {"file": "ch1-test.md", "source_lines": 80, "packages": packages})
+            {"file": "ch1-test.md", "source_lines": 80, "packages": packages}
+        )
         self.assertIn("## 1.3.4 失败路径", text)
         self.assertIn("<!-- generated:failure -->", text)
         self.assertIn("## 1.3.5 不变量", text)
         self.assertIn("<!-- generated:invariants -->", text)
 
     def test_a_chain_that_both_ends_are_in_the_tree_gets_its_own_block(self):
-        paths = [{"entry": "run", "entry_rel": "org/example/Widget0.java",
-                  "entry_line": 3, "sink": "Store.commit",
-                  "sink_rel": "org/example/Store.java", "sink_line": 9, "hops": 2}]
+        paths = [
+            {
+                "entry": "run",
+                "entry_rel": "org/example/Widget0.java",
+                "entry_line": 3,
+                "sink": "Store.commit",
+                "sink_rel": "org/example/Store.java",
+                "sink_line": 9,
+                "hops": 2,
+            }
+        ]
         packages = {"org.example": {**self.with_rows(package(80)), "paths": paths}}
         text = self.text(packages)
         self.assertIn("## 1.3.6 调用路径", text)
@@ -292,10 +344,27 @@ class RiskSectionTest(SectionsCase):
 
     def test_a_broken_chain_names_where_resolution_stopped(self):
         mod = _fixture.load_module(self.root, "risk_sections")
-        rows = mod.path_rows([("org.example", {"paths": [{
-            "entry": "run", "entry_rel": "org/example/Widget0.java", "entry_line": 3,
-            "sink": "Elsewhere.go", "sink_rel": "", "sink_line": 0,
-            "hops": 0, "broken_at": "Elsewhere.go"}]})])
+        rows = mod.path_rows(
+            [
+                (
+                    "org.example",
+                    {
+                        "paths": [
+                            {
+                                "entry": "run",
+                                "entry_rel": "org/example/Widget0.java",
+                                "entry_line": 3,
+                                "sink": "Elsewhere.go",
+                                "sink_rel": "",
+                                "sink_line": 0,
+                                "hops": 0,
+                                "broken_at": "Elsewhere.go",
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
         self.assertIn("静态解析中断于 `Elsewhere.go`", rows[0][2])
         self.assertEqual(rows[0][4], mod.UNKNOWN_CELL)
 
@@ -303,16 +372,30 @@ class RiskSectionTest(SectionsCase):
         mod = _fixture.load_module(self.root, "risk_sections")
 
         def chain(sink: str) -> dict:
-            return {"entry": "run", "entry_rel": "a/A.java", "entry_line": 1,
-                    "sink": sink, "sink_rel": "a/B.java", "sink_line": 2, "hops": 1}
+            return {
+                "entry": "run",
+                "entry_rel": "a/A.java",
+                "entry_line": 1,
+                "sink": sink,
+                "sink_rel": "a/B.java",
+                "sink_line": 2,
+                "hops": 1,
+            }
 
         rows = mod.path_rows([("a", {"paths": [chain("DbException.get"), chain("Utils.fill")]})])
         self.assertEqual(rows, [])
 
     def test_the_same_entry_to_sink_is_one_row(self):
         mod = _fixture.load_module(self.root, "risk_sections")
-        one = {"entry": "run", "entry_rel": "a/A.java", "entry_line": 1,
-               "sink": "B.step", "sink_rel": "a/B.java", "sink_line": 2, "hops": 1}
+        one = {
+            "entry": "run",
+            "entry_rel": "a/A.java",
+            "entry_line": 1,
+            "sink": "B.step",
+            "sink_rel": "a/B.java",
+            "sink_line": 2,
+            "hops": 1,
+        }
         self.assertEqual(len(mod.path_rows([("a", {"paths": [one, dict(one)]})])), 1)
 
     def test_a_cell_that_is_not_a_number_sorts_last(self):
@@ -338,8 +421,9 @@ class RiskSectionTest(SectionsCase):
         self.assertIn("3 行封顶", text)
 
     def test_a_failure_mode_outside_the_labels_adds_no_breakdown(self):
-        text = self.text({"org.example": self.with_rows(
-            package(80), failures=self.rows(1, mode="custom"))})
+        text = self.text(
+            {"org.example": self.with_rows(package(80), failures=self.rows(1, mode="custom"))}
+        )
         self.assertIn("1 条失败入口。", text)
 
     def test_an_invariant_kind_outside_the_labels_adds_no_breakdown(self):
@@ -360,18 +444,22 @@ class BackfeedShapesTest(SectionsCase):
     """The three shapes plan-26 owes a generated chapter: goals, a listing, a term pair."""
 
     def render(self, packages: dict | None = None) -> str:
-        return self.chapters.render_chapter({
-            "file": "ch1-test.md",
-            "source_lines": sum(info["lines"] for info in (packages or {}).values()),
-            "packages": packages or {"org.example": package(80)},
-        })
+        return self.chapters.render_chapter(
+            {
+                "file": "ch1-test.md",
+                "source_lines": sum(info["lines"] for info in (packages or {}).values()),
+                "packages": packages or {"org.example": package(80)},
+            }
+        )
 
     def test_the_lead_carries_a_goals_block_with_the_language_pack_label(self):
-        text = self.render({
-            "org.example": package(80),
-            "org.example.core": package(20),
-            "org.example.api": package(10),
-        })
+        text = self.render(
+            {
+                "org.example": package(80),
+                "org.example.core": package(20),
+                "org.example.api": package(10),
+            }
+        )
         self.assertIn("> **学习目标**:", text)
         self.assertGreaterEqual(text.count("\n> - "), 3)
 
@@ -391,7 +479,9 @@ class BackfeedShapesTest(SectionsCase):
         # the fence is built by `lib/_excerpt` from the tree; here it is the call that matters
         calls: list[tuple[str, int]] = []
         stub = mock.Mock()
-        stub.first_span.side_effect = lambda rel, line: (calls.append((rel, line)) or (line, line + 2))
+        stub.first_span.side_effect = lambda rel, line: (
+            calls.append((rel, line)) or (line, line + 2)
+        )
         stub.block.side_effect = lambda rel, a, _b: f"```java\n// {rel}:{a}\n```"
         with mock.patch.object(self.chapters.lead_sections, "_excerpt", stub):
             text = self.render({"org.example": package(80)})
@@ -399,16 +489,16 @@ class BackfeedShapesTest(SectionsCase):
         self.assertIn("```java", text)
 
     def test_a_book_can_rewrite_the_generated_goal_wording(self):
-        path = os.path.join(self.root, 'data/templates/templates.toml')
-        with open(path, 'w', encoding='utf-8') as fh:
+        path = os.path.join(self.root, "data/templates/templates.toml")
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write('goals_package = "读完应能讲清 `{pkg}`（{files} 个文件）"\n')
         self.chapters = _fixture.load_module(self.root, "chapters")
         text = self.render({"org.example": package(80)})
-        self.assertIn('读完应能讲清 `org.example`', text)
+        self.assertIn("读完应能讲清 `org.example`", text)
 
     def test_a_book_without_the_key_keeps_the_builtin_wording(self):
         text = self.render({"org.example": package(80)})
-        self.assertIn('的职责边界', text)
+        self.assertIn("的职责边界", text)
 
     def test_a_term_with_a_glossary_alias_is_written_with_both_sides(self):
         packages = {"org.example": {**package(80), "summary": "ExamplePkg 的说明"}}
@@ -417,6 +507,7 @@ class BackfeedShapesTest(SectionsCase):
         with mock.patch.object(self.chapters.lead_sections, "_glossary", stub):
             text = self.render(packages)
         self.assertIn("示例包（ExamplePkg）", text)
+
 
 class LeadSectionEdgesTest(unittest.TestCase):
     """The lead block's own limits: a bad placeholder, a cap, a class without a coordinate."""
@@ -447,14 +538,17 @@ class LeadSectionEdgesTest(unittest.TestCase):
     def test_a_class_without_a_block_is_skipped_for_the_next_one(self):
         two = package(80, classes=2)
         blocks = ["", "```java\n// Widget1.java:8\nvoid run() {}\n```"]
-        with mock.patch.object(self.lead._excerpt, "first_span", return_value=(1, 2)), \
-                mock.patch.object(self.lead._excerpt, "block", side_effect=blocks):
+        with (
+            mock.patch.object(self.lead._excerpt, "first_span", return_value=(1, 2)),
+            mock.patch.object(self.lead._excerpt, "block", side_effect=blocks),
+        ):
             fence = self.lead.source_fence({"org.example": two})
         self.assertIn("Widget1.java:8", "\n".join(fence))
 
     def test_a_term_the_glossary_translates_reads_as_its_pair(self):
-        with mock.patch.object(self.lead._glossary, "aliases",
-                               return_value={"多版本映射": "MVMap"}):
+        with mock.patch.object(
+            self.lead._glossary, "aliases", return_value={"多版本映射": "MVMap"}
+        ):
             self.assertEqual(self.lead.term_pair("MVMap"), "多版本映射（MVMap）")
 
 

@@ -306,6 +306,7 @@ class RemainingPathsTest(FixtureCase):
             self.assertEqual(module.main(["--json"]), 1)
         self.assertIn("顺序依赖用例 1 个", out.getvalue())
 
+
 class RunPrefixTest(FixtureCase):
     """Loading modules by name: one that is gone is skipped, a missing target has no outcome."""
 
@@ -327,8 +328,9 @@ class RunPrefixTest(FixtureCase):
 
     def test_a_module_name_the_loader_rejects_is_skipped(self):
         module = self.module("order_dependence")
-        with mock.patch.object(module.unittest.TestLoader, "loadTestsFromName",
-                               side_effect=ImportError("gone")):
+        with mock.patch.object(
+            module.unittest.TestLoader, "loadTestsFromName", side_effect=ImportError("gone")
+        ):
             self.assertIsNone(module.run_prefix(["a", "b"], "target"))
 
 
@@ -338,8 +340,10 @@ class MainBisectTest(FixtureCase):
     def test_a_bisect_that_cannot_run_reports_it(self):
         module = self.module("order_dependence")
         buffer = io.StringIO()
-        with mock.patch.object(module, "bisect", return_value={"ok": False, "reason": "nope"}), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(module, "bisect", return_value={"ok": False, "reason": "nope"}),
+            redirect_stdout(buffer),
+        ):
             code = module.main(["--bisect", "target"])
         self.assertEqual(code, 2)
         self.assertIn("无法二分", buffer.getvalue())
@@ -347,8 +351,10 @@ class MainBisectTest(FixtureCase):
     def test_a_target_that_passes_in_full_order_needs_no_shrinking(self):
         module = self.module("order_dependence")
         buffer = io.StringIO()
-        with mock.patch.object(module, "bisect", return_value={"ok": True, "prefix_size": 0}), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(module, "bisect", return_value={"ok": True, "prefix_size": 0}),
+            redirect_stdout(buffer),
+        ):
             code = module.main(["--bisect", "target"])
         self.assertEqual(code, 0)
         self.assertIn("无需二分", buffer.getvalue())

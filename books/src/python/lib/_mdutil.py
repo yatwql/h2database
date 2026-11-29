@@ -62,7 +62,7 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 # Sentence boundaries for prose measurement and for the reader-side metrics.
 # A cell whose value the source does not state. A dash says "not extracted"; naming a
 # fallback rule would claim a provenance the extraction never had.
-UNKNOWN_CELL = '—'
+UNKNOWN_CELL = "—"
 SENTENCE_RE = re.compile(r"[。！？!?]")
 SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
@@ -84,7 +84,7 @@ def excerpt_code(line: str) -> str:
 # A figure draws with box-drawing characters, arrows, or the two block glyphs a hand-drawn
 # tree uses; source needs none of them. The shape lives here so that a counter which must
 # not mistake a diagram for code has one place to ask.
-DRAWING_RE = re.compile(r'[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]')
+DRAWING_RE = re.compile(r"[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]")
 
 
 def draws_figure(body: list[str]) -> bool:
@@ -133,16 +133,15 @@ def coord_count(text: str) -> int:
 # A Markdown table is a header row followed by a separator row. The renderer decides what
 # a table is by exactly this shape, so the audit that counts tables reads the same two
 # lines instead of a looser rule of its own.
-TABLE_ROW_RE = re.compile(r'^\s*\|.*\|\s*$')
-TABLE_SEP_RE = re.compile(r'^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$')
+TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
+TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
 # A line that opens a table, a whole fenced block, and the two normalisations the prose
 # audits measure text with. Each of these lived in two or three audit modules at once:
 # a shape that changes when the convention changes belongs next to the convention.
-TABLE_LINE_RE = re.compile(r'^\|', re.MULTILINE)
-FENCE_BLOCK_RE = re.compile(r'```[\s\S]*?```')
-TERM_KEY_RE = re.compile(r'[^\u4e00-\u9fffA-Za-z0-9]')
-HEADING_LEVEL_RE = {level: re.compile(rf'^{level * "#"} ', re.MULTILINE)
-                    for level in (2, 3)}
+TABLE_LINE_RE = re.compile(r"^\|", re.MULTILINE)
+FENCE_BLOCK_RE = re.compile(r"```[\s\S]*?```")
+TERM_KEY_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
+HEADING_LEVEL_RE = {level: re.compile(rf"^{level * '#'} ", re.MULTILINE) for level in (2, 3)}
 
 
 def sentence_split_re() -> re.Pattern[str]:
@@ -158,7 +157,7 @@ def sentence_split_re() -> re.Pattern[str]:
 
 def strip_fences(text: str) -> str:
     """The text with every fenced block removed, for prose measurement."""
-    return FENCE_BLOCK_RE.sub('', text)
+    return FENCE_BLOCK_RE.sub("", text)
 
 
 def table_start(lines: list[str], index: int) -> bool:

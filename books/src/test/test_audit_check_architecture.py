@@ -52,8 +52,8 @@ class ArchitectureRulesTest(unittest.TestCase):
         with mock.patch.object(self.mod, "_config") as config:
             config.THRESHOLDS = {"book_vocabulary": ["h2-source-code-analysis"]}
             self.assertEqual(
-                self.mod._book_literal_problems("render/y.py", "y",
-                                                "MERGED = _config.MERGED_NAME"), []
+                self.mod._book_literal_problems("render/y.py", "y", "MERGED = _config.MERGED_NAME"),
+                [],
             )
 
     # -- dependency matrix ------------------------------------------------
@@ -167,8 +167,6 @@ class ArchitectureRulesTest(unittest.TestCase):
             os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "check_architecture.py"
         )
         self.assertEqual(code, 0, out[-600:])
-
-
 
 
 class ArchitectureRuleCoverageTest(unittest.TestCase):
@@ -301,6 +299,7 @@ class WiringAuditTest(unittest.TestCase):
         problems = self.mod.check_wiring({"build": "audit/x.py"}, {"test": ("nowhere",)})
         self.assertFalse(any("unknown step" in problem for problem in problems), problems)
 
+
 class BookVocabularyTest(unittest.TestCase):
     """The toolchain must not name this book's subject anywhere in code."""
 
@@ -347,47 +346,50 @@ class ImportTimeConfigReadTest(unittest.TestCase):
     about the entry chain, not about every file.
     """
 
-    SEEDS = ('cli', 'tui', 'web', 'actions', 'make', 'check_runner', 'settings', 'scaffold')
+    SEEDS = ("cli", "tui", "web", "actions", "make", "check_runner", "settings", "scaffold")
     # scaffold keeps its layout constants at module level on purpose: creating a
     # book must report a broken source policy as its own error, and a call-time
     # read would let _config raise ConfigError first (see rf-75).
-    ALLOWED = frozenset({'scaffold'})
+    ALLOWED = frozenset({"scaffold"})
 
     def modules(self) -> dict[str, str]:
         root = os.path.join(_fixture.TOOLS_DIR)
         found = {}
         for base, _dirs, files in os.walk(root):
             for name in files:
-                if name.endswith('.py'):
+                if name.endswith(".py"):
                     found[name[:-3]] = os.path.join(base, name)
         return found
 
     def imports_of(self, path: str) -> set[str]:
         import ast
 
-        with open(path, encoding='utf-8') as handle:
+        with open(path, encoding="utf-8") as handle:
             tree = ast.parse(handle.read())
         out = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
                 out.update(alias.name for alias in node.names)
-                out.add(node.module.split('.')[-1])
+                out.add(node.module.split(".")[-1])
             elif isinstance(node, ast.Import):
-                out.update(alias.name.split('.')[-1] for alias in node.names)
+                out.update(alias.name.split(".")[-1] for alias in node.names)
         return out
 
     def module_level_reads(self, path: str) -> bool:
         import ast
 
-        with open(path, encoding='utf-8') as handle:
+        with open(path, encoding="utf-8") as handle:
             tree = ast.parse(handle.read())
         for node in tree.body:
-            value = getattr(node, 'value', None)
+            value = getattr(node, "value", None)
             if not isinstance(node, (ast.Assign, ast.AnnAssign)) or value is None:
                 continue
             for sub in ast.walk(value):
-                if (isinstance(sub, ast.Attribute) and isinstance(sub.value, ast.Name)
-                        and sub.value.id == '_config'):
+                if (
+                    isinstance(sub, ast.Attribute)
+                    and isinstance(sub.value, ast.Name)
+                    and sub.value.id == "_config"
+                ):
                     return True
         return False
 
@@ -400,10 +402,14 @@ class ImportTimeConfigReadTest(unittest.TestCase):
                 continue
             seen.add(name)
             todo.extend(m for m in self.imports_of(modules[name]) if m in modules and m not in seen)
-        offenders = sorted(name for name in seen
-                           if name not in self.ALLOWED and self.module_level_reads(modules[name]))
-        self.assertEqual(offenders, [],
-                         f"module-level _config read on the console entry chain: {offenders}")
+        offenders = sorted(
+            name
+            for name in seen
+            if name not in self.ALLOWED and self.module_level_reads(modules[name])
+        )
+        self.assertEqual(
+            offenders, [], f"module-level _config read on the console entry chain: {offenders}"
+        )
 
 
 if __name__ == "__main__":

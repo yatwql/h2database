@@ -136,9 +136,7 @@ class AnchorTest(unittest.TestCase):
         self.assertEqual(self.blocks.suggest_anchor(self.lines(PROSE), ""), (0, "（章末）"))
 
     def test_a_named_section_is_found_by_its_number(self):
-        self.assertEqual(
-            self.blocks.section_head(self.lines(PROSE), "1.2"), (8, "## 1.2 包与模块")
-        )
+        self.assertEqual(self.blocks.section_head(self.lines(PROSE), "1.2"), (8, "## 1.2 包与模块"))
 
     def test_a_named_section_accepts_the_full_title(self):
         self.assertEqual(
@@ -209,11 +207,21 @@ class MarkerModeTest(unittest.TestCase):
             handle.write(PROSE)
         self.outline = {"chapters": [{"file": self.name, "packages": {}, "source_lines": 10}]}
 
-    def args(self, *, insert: bool = False, apply: bool = False,
-             block: str | None = None, at: str | None = None) -> argparse.Namespace:
+    def args(
+        self,
+        *,
+        insert: bool = False,
+        apply: bool = False,
+        block: str | None = None,
+        at: str | None = None,
+    ) -> argparse.Namespace:
         return argparse.Namespace(
-            only=None, check_markers=not insert, insert_markers=insert, apply=apply,
-            block=block, at=at,
+            only=None,
+            check_markers=not insert,
+            insert_markers=insert,
+            apply=apply,
+            block=block,
+            at=at,
         )
 
     def run_mode(self, **kwargs) -> str:
@@ -330,6 +338,7 @@ class MarkerModeTest(unittest.TestCase):
         out = self.run_mode(insert=True, apply=True, block="failure", at="1.3")
         self.assertNotIn("markers inserted", out)
         self.assertEqual(open(self.path, encoding="utf-8").read(), once)
+
 
 class EmptyBlockTest(unittest.TestCase):
     """A block that renders to nothing does not touch the chapter."""

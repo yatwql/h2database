@@ -38,13 +38,14 @@ class PrintEmbeddableTest(unittest.TestCase):
         stack = self.fonts.print_stack()
         for name in ("Noto Sans CJK SC", "Source Han Sans SC"):
             if self.fonts.index().get(name) and not self.fonts.is_print_embeddable(name):
-                self.assertNotIn(f'"{name}"', stack.split(', sans-serif')[0] or '')
+                self.assertNotIn(f'"{name}"', stack.split(", sans-serif")[0] or "")
 
     def test_a_configured_family_is_judged_by_the_same_rule(self):
         candidates = ("DejaVu Sans", "Noto Sans CJK SC")
         stack = self.fonts.print_stack(candidates, "sans-serif")
-        if self.fonts.index().get("Noto Sans CJK SC") and \
-                not self.fonts.is_print_embeddable("Noto Sans CJK SC"):
+        if self.fonts.index().get("Noto Sans CJK SC") and not self.fonts.is_print_embeddable(
+            "Noto Sans CJK SC"
+        ):
             self.assertNotIn("Noto Sans CJK SC", stack)
 
 
@@ -79,6 +80,7 @@ class StylesheetRolesTest(unittest.TestCase):
         self.assertIn("var(--font-print-sans)", css)
         self.assertIn("var(--font-print-mono)", css)
 
+
 class PrintFaceRuleTest(unittest.TestCase):
     """The face, not the file suffix, decides whether a family can be embedded."""
 
@@ -108,5 +110,5 @@ class PrintFaceRuleTest(unittest.TestCase):
         self.assertIn("Imaginary Sans", stack)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

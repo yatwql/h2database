@@ -211,46 +211,71 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
         return languages.get("java").analyze(self.srctree)["packages"]["org.example"]
 
     def test_a_throw_statement_records_the_type_the_line_and_its_message(self):
-        package = self.analyze('    void f(int v) {\n        throw new IllegalStateException("zero");\n    }\n')
-        self.assertEqual(package["failures"], [{
-            "type": "IllegalStateException", "mode": "throw", "reason": "zero",
-            "rel": "org/example/Fail.java", "line": 5,
-        }])
+        package = self.analyze(
+            '    void f(int v) {\n        throw new IllegalStateException("zero");\n    }\n'
+        )
+        self.assertEqual(
+            package["failures"],
+            [
+                {
+                    "type": "IllegalStateException",
+                    "mode": "throw",
+                    "reason": "zero",
+                    "rel": "org/example/Fail.java",
+                    "line": 5,
+                }
+            ],
+        )
 
     def test_an_error_code_names_the_failure_better_than_the_message_does(self):
         package = self.analyze(
-            '    void f() {\n        throw DbException.get(ErrorCode.UNKNOWN_DATA_TYPE_1, "?");\n    }\n')
+            '    void f() {\n        throw DbException.get(ErrorCode.UNKNOWN_DATA_TYPE_1, "?");\n    }\n'
+        )
         self.assertEqual(package["failures"][0]["type"], "DbException")
         self.assertEqual(package["failures"][0]["reason"], "UNKNOWN_DATA_TYPE_1")
 
     def test_a_factory_call_is_named_when_no_error_code_gives_it_away(self):
         package = self.analyze(
-            '    void f() {\n        throw Store.getInvalidExpressionTypeException("a", arg);\n    }\n')
+            '    void f() {\n        throw Store.getInvalidExpressionTypeException("a", arg);\n    }\n'
+        )
         self.assertEqual(package["failures"][0]["type"], "Store")
         self.assertEqual(package["failures"][0]["reason"], "getInvalidExpressionTypeException")
 
     def test_a_declared_throws_clause_records_each_type_it_names(self):
         package = self.analyze(
-            '    void f() throws java.io.IOException, InterruptedException {\n    }\n')
-        self.assertEqual([(row["type"], row["mode"]) for row in package["failures"]],
-                         [("IOException", "throws"), ("InterruptedException", "throws")])
+            "    void f() throws java.io.IOException, InterruptedException {\n    }\n"
+        )
+        self.assertEqual(
+            [(row["type"], row["mode"]) for row in package["failures"]],
+            [("IOException", "throws"), ("InterruptedException", "throws")],
+        )
 
     def test_a_rethrown_variable_records_no_type_the_scan_does_not_know(self):
         package = self.analyze(
-            '    void f() {\n        try { } catch (Exception e) { throw e; }\n    }\n')
+            "    void f() {\n        try { } catch (Exception e) { throw e; }\n    }\n"
+        )
         self.assertEqual(package["failures"], [])
 
     def test_an_assert_statement_is_an_invariant(self):
-        package = self.analyze('    void f(int v) {\n        assert v > 0;\n    }\n')
-        self.assertEqual(package["invariants"], [{
-            "kind": "assert", "text": "v > 0",
-            "rel": "org/example/Fail.java", "line": 5,
-        }])
+        package = self.analyze("    void f(int v) {\n        assert v > 0;\n    }\n")
+        self.assertEqual(
+            package["invariants"],
+            [
+                {
+                    "kind": "assert",
+                    "text": "v > 0",
+                    "rel": "org/example/Fail.java",
+                    "line": 5,
+                }
+            ],
+        )
 
     def test_a_comment_stating_a_rule_is_an_invariant(self):
-        package = self.analyze('    // never return null here\n    Object f() { return null; }\n')
-        self.assertEqual([(row["kind"], row["text"]) for row in package["invariants"]],
-                         [("comment", "never return null here")])
+        package = self.analyze("    // never return null here\n    Object f() { return null; }\n")
+        self.assertEqual(
+            [(row["kind"], row["text"]) for row in package["invariants"]],
+            [("comment", "never return null here")],
+        )
 
     def test_a_comment_without_a_rule_word_is_not_an_invariant(self):
         package = self.analyze('    // returns the widget name\n    String f() { return "x"; }\n')
@@ -258,56 +283,69 @@ class JavaFailureAndInvariantTest(unittest.TestCase):
 
     def test_a_commented_out_throw_is_not_a_failure_site(self):
         package = self.analyze(
-            '    void f() {\n'
+            "    void f() {\n"
             '        // throw new IllegalStateException("gone");\n'
             '        /* throw new IllegalStateException("also gone"); */\n'
-            '    }\n')
+            "    }\n"
+        )
         self.assertEqual(package["failures"], [])
 
     def test_a_throw_call_wrapped_over_lines_keeps_the_error_code(self):
         package = self.analyze(
-            '    void f() {\n'
-            '        throw DbException.get(\n'
-            '                ErrorCode.FEATURE_NOT_SUPPORTED_1,\n'
+            "    void f() {\n"
+            "        throw DbException.get(\n"
+            "                ErrorCode.FEATURE_NOT_SUPPORTED_1,\n"
             '                "Table depends on another table");\n'
-            '    }\n')
+            "    }\n"
+        )
         self.assertEqual(len(package["failures"]), 1)
         row = package["failures"][0]
-        self.assertEqual((row["type"], row["reason"], row["line"]),
-                         ("DbException", "FEATURE_NOT_SUPPORTED_1", 5))
+        self.assertEqual(
+            (row["type"], row["reason"], row["line"]), ("DbException", "FEATURE_NOT_SUPPORTED_1", 5)
+        )
 
     def test_an_assert_message_is_split_off_and_kept_only_when_it_explains(self):
         package = self.analyze(
-            '    void f(int key, int id) {\n'
+            "    void f(int key, int id) {\n"
             '        assert key == id : "map with id " + id + " is missing";\n'
-            '        assert key == id : key;\n'
-            '    }\n')
-        self.assertEqual([row["text"] for row in package["invariants"]],
-                         ['key == id — "map with id " + id + " is missing"', "key == id"])
+            "        assert key == id : key;\n"
+            "    }\n"
+        )
+        self.assertEqual(
+            [row["text"] for row in package["invariants"]],
+            ['key == id — "map with id " + id + " is missing"', "key == id"],
+        )
 
     def test_a_rule_wrapped_over_several_comment_lines_is_one_row(self):
         package = self.analyze(
-            '    // the index must match the columns array\n'
-            '    // it is a VIEW index when the column is null\n'
-            '    void f() {\n'
-            '    }\n')
-        self.assertEqual(package["invariants"], [{
-            "kind": "comment",
-            "text": "the index must match the columns array "
+            "    // the index must match the columns array\n"
+            "    // it is a VIEW index when the column is null\n"
+            "    void f() {\n"
+            "    }\n"
+        )
+        self.assertEqual(
+            package["invariants"],
+            [
+                {
+                    "kind": "comment",
+                    "text": "the index must match the columns array "
                     "it is a VIEW index when the column is null",
-            "rel": "org/example/Fail.java", "line": 4,
-        }])
+                    "rel": "org/example/Fail.java",
+                    "line": 4,
+                }
+            ],
+        )
 
     def test_a_cell_over_the_limit_is_cut_at_a_word_boundary_and_marked(self):
         words = " ".join(["alpha"] * 30)
-        package = self.analyze(f'    // {words} must hold\n    void f() {{\n    }}\n')
+        package = self.analyze(f"    // {words} must hold\n    void f() {{\n    }}\n")
         text = package["invariants"][0]["text"]
         self.assertTrue(text.endswith("…"), text)
         self.assertLessEqual(len(text), 96)
         self.assertIn(text[:-1].split(" ")[0], "alpha")
 
     def test_a_file_with_nothing_to_extract_records_nothing(self):
-        package = self.analyze('    int f() {\n        return 1;\n    }\n')
+        package = self.analyze("    int f() {\n        return 1;\n    }\n")
         self.assertEqual(package["failures"], [])
         self.assertEqual(package["invariants"], [])
 
@@ -433,8 +471,6 @@ class TestDigestLanguages(unittest.TestCase):
         self.assertIn("java:org.example", inventory["packages"])
 
 
-
-
 class JavaAnalyzerBranchesTest(unittest.TestCase):
     """A javadoc summary and a package import are the two paths a fixture skips."""
 
@@ -464,7 +500,7 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
             "Widget.java",
             "public class Widget {\n"
             "    /** A keyword. */\n"
-            "    static final String KEYWORD = \"x\";\n"
+            '    static final String KEYWORD = "x";\n'
             "}\n",
         )
         module = self.analyzer.parse(path)
@@ -475,10 +511,7 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         # declaration is the nested enum, whose doc must not become the file's summary
         path = self.write(
             "Widget.java",
-            "final class Widget {\n"
-            "    /** The tokens. */\n"
-            "    public enum Token { A, B }\n"
-            "}\n",
+            "final class Widget {\n    /** The tokens. */\n    public enum Token { A, B }\n}\n",
         )
         self.assertEqual(self.analyzer.parse(path).summary, "")
 
@@ -534,12 +567,20 @@ class CallPathTest(unittest.TestCase):
         return languages.get("java").analyze(self.root)
 
     def test_a_chain_follows_the_call_into_the_next_method(self):
-        self.write("a/A.java", "package a;\npublic class A {\n"
-                               "    public void run() {\n        B.step();\n    }\n}\n")
-        self.write("a/B.java", "package a;\npublic class B {\n"
-                               "    public static void step() {\n        C.work();\n    }\n}\n")
-        self.write("a/C.java", "package a;\npublic class C {\n"
-                               "    public static void work() {\n        int x = 1;\n    }\n}\n")
+        self.write(
+            "a/A.java",
+            "package a;\npublic class A {\n    public void run() {\n        B.step();\n    }\n}\n",
+        )
+        self.write(
+            "a/B.java",
+            "package a;\npublic class B {\n"
+            "    public static void step() {\n        C.work();\n    }\n}\n",
+        )
+        self.write(
+            "a/C.java",
+            "package a;\npublic class C {\n"
+            "    public static void work() {\n        int x = 1;\n    }\n}\n",
+        )
         rows = self.analyze()["packages"]["a"]["paths"]
         chain = next(r for r in rows if r["entry"] == "run")
         self.assertEqual(chain["sink"], "C.work")
@@ -547,15 +588,20 @@ class CallPathTest(unittest.TestCase):
         self.assertEqual(chain["broken_at"], "")
 
     def test_a_call_outside_the_tree_marks_where_the_walk_stopped(self):
-        self.write("a/A.java", "package a;\npublic class A {\n"
-                               "    public void run() {\n        Elsewhere.go();\n    }\n}\n")
+        self.write(
+            "a/A.java",
+            "package a;\npublic class A {\n"
+            "    public void run() {\n        Elsewhere.go();\n    }\n}\n",
+        )
         rows = self.analyze()["packages"]["a"]["paths"]
         self.assertEqual(rows[0]["broken_at"], "Elsewhere.go")
         self.assertEqual(rows[0]["hops"], 0)
 
     def test_a_walk_of_zero_hops_reports_no_chain(self):
-        self.write("a/A.java", "package a;\npublic class A {\n"
-                               "    public void run() {\n        B.step();\n    }\n}\n")
+        self.write(
+            "a/A.java",
+            "package a;\npublic class A {\n    public void run() {\n        B.step();\n    }\n}\n",
+        )
         module = languages.get("java").parse(os.path.join(self.root, "a", "A.java"))
         base = importlib.import_module("ingest.languages._base")
         self.assertEqual(base.resolve_paths({"a": module}, "a", hops=0), [])
@@ -596,23 +642,28 @@ class JavaScannerEdgeTest(unittest.TestCase):
         self.assertEqual([block[1] for block in blocks], ["first rule", "second rule"])
 
     def test_a_tag_without_a_named_member_keeps_its_body(self):
-        self.assertEqual(self.java._tag_line("@deprecated use g() instead"),
-                         "@deprecated: use g() instead")
+        self.assertEqual(
+            self.java._tag_line("@deprecated use g() instead"), "@deprecated: use g() instead"
+        )
         self.assertEqual(self.java._tag_line("@deprecated"), "@deprecated")
 
     def test_a_named_tag_keeps_the_member_it_documents(self):
-        self.assertEqual(self.java._tag_line("@param data the row in UTF-8"),
-                         "@param data: the row in UTF-8")
+        self.assertEqual(
+            self.java._tag_line("@param data the row in UTF-8"), "@param data: the row in UTF-8"
+        )
 
     def test_a_colon_inside_a_literal_or_a_call_is_part_of_the_condition(self):
-        self.assertEqual(self.java._assert_parts('"a:b".equals(x) : "msg"'),
-                         ('"a:b".equals(x)', '"msg"'))
-        self.assertEqual(self.java._assert_parts('f(a ? b : c, d) : "msg"'),
-                         ('f(a ? b : c, d)', '"msg"'))
+        self.assertEqual(
+            self.java._assert_parts('"a:b".equals(x) : "msg"'), ('"a:b".equals(x)', '"msg"')
+        )
+        self.assertEqual(
+            self.java._assert_parts('f(a ? b : c, d) : "msg"'), ("f(a ? b : c, d)", '"msg"')
+        )
 
     def test_a_ternary_colon_is_not_the_message_colon(self):
-        self.assertEqual(self.java._assert_parts('v > 0 ? a : b : "msg"'),
-                         ('v > 0 ? a : b', '"msg"'))
+        self.assertEqual(
+            self.java._assert_parts('v > 0 ? a : b : "msg"'), ("v > 0 ? a : b", '"msg"')
+        )
 
 
 if __name__ == "__main__":

@@ -243,6 +243,7 @@ class WebScriptGuardTest(unittest.TestCase):
         self.assertIn("--port", out)
         self.assertIn("book root to serve", out)
 
+
 class UnreadableBookChoiceTest(unittest.TestCase):
     """A neighbour directory that cannot be configured is still offered."""
 

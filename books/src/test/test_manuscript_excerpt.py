@@ -103,12 +103,14 @@ class ExcerptToolTest(FixtureCase):
         self.assertEqual(self.tool.repair(path), 0)
         self.assertTrue(self.tool.check(path))
 
-
     def test_a_blank_line_inside_the_span_compares_equal(self):
         """Two methods separated by a blank line are one honest block."""
-        path = self.manuscript("```java\n// Thing.java:5-9\n    /** doc */\n"
-                               "    int count;\n    void run() {\n        size++;\n    }\n```\n")
+        path = self.manuscript(
+            "```java\n// Thing.java:5-9\n    /** doc */\n"
+            "    int count;\n    void run() {\n        size++;\n    }\n```\n"
+        )
         self.assertEqual(self.tool.check(path), [])
+
 
 class ExcerptEdgeTest(FixtureCase):
     def setUp(self):
@@ -161,8 +163,7 @@ class ExcerptEdgeTest(FixtureCase):
         self.assertEqual(self.tool.drift_of("Thing.java", 4, None, ["int size;"]), "")
 
     def test_an_elided_body_line_outside_the_span_is_drift(self):
-        reason = self.tool.drift_of("Thing.java", 3, 5,
-                                    ["class Thing {", "// ...", "notInSpan();"])
+        reason = self.tool.drift_of("Thing.java", 3, 5, ["class Thing {", "// ...", "notInSpan();"])
         self.assertIn("not inside the cited span", reason)
 
     def test_a_short_head_that_does_not_match_the_start_is_drift(self):
@@ -228,7 +229,7 @@ class SuffixLangTest(unittest.TestCase):
     """The fence language follows the book's declared suffix map, not a builtin table."""
 
     def setUp(self):
-        self.excerpt = importlib.import_module('lib._excerpt')
+        self.excerpt = importlib.import_module("lib._excerpt")
 
     def test_a_declared_suffix_gets_its_declared_language(self):
         self.assertEqual(self.excerpt.lang_of("org/demo/Thing.sc", {"c": ".sc"}), "c")
@@ -255,7 +256,7 @@ class SpanResolutionTest(unittest.TestCase):
     """A span outside the file is refused; inside it, the window is clamped."""
 
     def setUp(self):
-        self.excerpt = importlib.import_module('lib._excerpt')
+        self.excerpt = importlib.import_module("lib._excerpt")
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "Thing.java")

@@ -392,7 +392,9 @@ try:
     from render import pdf_toc_links  # noqa: PLC0415 - optional PDF layer
 
     _link_started = _time.perf_counter()
-    pdf_toc_links.add_links()
+    # told, not guessed: the helper reads `_config` at import time, and a process that
+    # rendered another book first would hand it that book's paths
+    pdf_toc_links.add_links(html_path=html_path, pdf_path=pdf_path)
     print(f"TOC link stage: {_time.perf_counter() - _link_started:.2f}s")
 except Exception as exc:
     raise _errors.ToolError(f"  TOC link step FAILED: {exc}") from exc

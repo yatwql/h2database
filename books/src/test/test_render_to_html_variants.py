@@ -182,5 +182,6 @@ class ToHtmlVariantTest(unittest.TestCase):
         self.assertNotIn("generated:contents", html)
         self.assertIn("<td>1</td>", html)
 
+
 if __name__ == "__main__":
     unittest.main()

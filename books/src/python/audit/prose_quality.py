@@ -99,8 +99,7 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
     name = os.path.basename(path)
     prose = _mdutil.strip_fences(text)
     prose_lines = [line for line in prose.split("\n") if line.strip()]
-    sentences = [s.strip() for s in _mdutil.sentence_split_re().split(prose)
-                 if len(s.strip()) > 6]
+    sentences = [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 6]
     paragraphs = [b for b in re.split(r"\n\s*\n", prose) if b.strip()]
     bullets = len(LIST_RE.findall(prose))
     rows_with_cells, empty_cells, ragged = _table_metrics(text)

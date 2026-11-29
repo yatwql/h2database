@@ -105,7 +105,8 @@ class BaselineInventoryTest(FixtureCase):
 
     def test_a_row_with_its_own_problem_is_named(self):
         found = self.module("baselines").problems(
-            [{"file": "x.json", "legacy": False, "problem": "bad json"}])
+            [{"file": "x.json", "legacy": False, "problem": "bad json"}]
+        )
         self.assertEqual(found, ["x.json: bad json"])
 
     def test_a_broken_file_is_named_with_its_error(self):

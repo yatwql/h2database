@@ -28,8 +28,9 @@ class ReaderEdgeTest(unittest.TestCase):
 
     def test_a_book_without_sources_still_judges_its_first_sentence(self):
         error = self.reader._config.ConfigError
-        with mock.patch.object(self.reader._config, "source_suffixes",
-                               side_effect=error("no sources")):
+        with mock.patch.object(
+            self.reader._config, "source_suffixes", side_effect=error("no sources")
+        ):
             self.assertTrue(self.reader._is_summary("先给结论。", self.config))
 
     def test_a_book_with_no_chapters_has_no_weakest_one(self):

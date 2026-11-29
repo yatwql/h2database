@@ -178,16 +178,21 @@ class MultiChapterDraftTest(unittest.TestCase):
 
     def test_a_named_section_that_does_not_exist_is_a_usage_error(self):
         code, out = _fixture.run_inproc(
-            self.root, "core/draft_paragraph.py", "--chapter", "ch1-test.md",
-            "--section", "9.9 不存在",
+            self.root,
+            "core/draft_paragraph.py",
+            "--chapter",
+            "ch1-test.md",
+            "--section",
+            "9.9 不存在",
         )
         self.assertEqual(code, 2)
         self.assertIn("not found", out)
 
     def test_a_chapter_without_sections_has_nothing_to_draft_for(self):
         with self.assertRaises(self.mod._errors.ToolError):
-            self.mod.section_lines(["# 第1章 测试\n", "\n", "正文。\n"],
-                                   "ch1.md", "第1章 测试", None)
+            self.mod.section_lines(
+                ["# 第1章 测试\n", "\n", "正文。\n"], "ch1.md", "第1章 测试", None
+            )
 
     def test_a_section_without_its_own_text_is_drafted_from_scratch(self):
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
@@ -218,9 +223,7 @@ class MultiChapterDraftTest(unittest.TestCase):
         self.assertEqual((facts["pkgs"], facts["top"]), (1, "C"))
 
     def test_anchors_stop_at_the_limit(self):
-        self.assertEqual(
-            self.mod.anchors(["见 `A.java:1` 与 `B.java:2`"], limit=1), ["A.java:1"]
-        )
+        self.assertEqual(self.mod.anchors(["见 `A.java:1` 与 `B.java:2`"], limit=1), ["A.java:1"])
 
     def test_a_prose_only_chapter_has_no_default_section(self):
         self.assertEqual(self.mod._default_section(["正文，没有标题。"], "lead"), "")
@@ -236,8 +239,9 @@ class MultiChapterDraftTest(unittest.TestCase):
 
     def test_the_wanted_section_is_found_after_a_heading_that_does_not_match(self):
         lines = ["# 第1章 测试", "", "## 1.1 甲", "", "正文。", "", "## 1.2 小结", "", "小结。"]
-        with mock.patch.object(self.mod._config, "language",
-                               return_value={"sections": {"summary": "小结"}}):
+        with mock.patch.object(
+            self.mod._config, "language", return_value={"sections": {"summary": "小结"}}
+        ):
             title = self.mod.section_lines(lines, "ch1.md", "第1章 测试", None, "summary")[1]
         self.assertEqual(title, "1.2 小结")
 

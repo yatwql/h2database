@@ -83,6 +83,7 @@ class ConfigSchemaTest(unittest.TestCase):
         code, out = _fixture.run_inproc(REPO, "audit/config_schema.py")
         self.assertEqual(code, 0, out[-400:])
 
+
 class GateOutputTest(unittest.TestCase):
     """The gate's two output modes, driven in-process."""
 
@@ -98,26 +99,33 @@ class GateOutputTest(unittest.TestCase):
 
     def test_a_clean_registry_reports_nothing_and_exits_zero(self):
         buffer = io.StringIO()
-        with mock.patch.object(self.gate.registry, "findings", return_value=[]), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.gate.registry, "findings", return_value=[]),
+            redirect_stdout(buffer),
+        ):
             self.assertEqual(self.gate.main([]), 0)
         self.assertIn("一致", buffer.getvalue())
 
     def test_json_mode_reports_the_findings_and_exits_one(self):
-        finding = {"file": "style.json", "kind": "UNREGISTERED",
-                   "key": "a.b", "detail": "d"}
+        finding = {"file": "style.json", "kind": "UNREGISTERED", "key": "a.b", "detail": "d"}
         buffer = io.StringIO()
-        with mock.patch.object(self.gate.registry, "findings", return_value=[finding]), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.gate.registry, "findings", return_value=[finding]),
+            redirect_stdout(buffer),
+        ):
             self.assertEqual(self.gate.main(["--json"]), 1)
         self.assertEqual(json.loads(buffer.getvalue())["count"], 1)
 
     def test_every_finding_is_printed(self):
-        findings = [{"file": f"f{index}.json", "kind": "UNREGISTERED",
-                     "key": f"k{index}", "detail": "d"} for index in range(2)]
+        findings = [
+            {"file": f"f{index}.json", "kind": "UNREGISTERED", "key": f"k{index}", "detail": "d"}
+            for index in range(2)
+        ]
         buffer = io.StringIO()
-        with mock.patch.object(self.gate.registry, "findings", return_value=findings), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.gate.registry, "findings", return_value=findings),
+            redirect_stdout(buffer),
+        ):
             self.assertEqual(self.gate.main([]), 1)
         self.assertIn("k0", buffer.getvalue())
         self.assertIn("k1", buffer.getvalue())
@@ -128,8 +136,9 @@ class GateOutputTest(unittest.TestCase):
             self.assertEqual(self.gate.registry.load("style.json"), {})
 
     def test_a_config_file_with_no_keys_is_skipped(self):
-        with open(os.path.join(self.root, "data", "config", "style.json"), "w",
-                  encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8"
+        ) as fh:
             fh.write("{}")
         self.assertIsInstance(self.gate.registry.findings(), list)
 

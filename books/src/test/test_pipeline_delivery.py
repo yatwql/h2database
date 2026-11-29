@@ -50,9 +50,8 @@ class TestFullDeliveryPipeline(ScriptTestBase):
         code, out = self.run_script('verify_pdf.py')
         self.assertEqual(code, 0, out[-400:])
         self.assertIn('PDF 交付校验通过', out)
-        code, out = self.run_script('pdf_toc_links.py')
-        self.assertEqual(code, 0, out[-400:])
-        self.assertIn('TOC links added', out)
+        # `to_pdf` writes the links itself (plan-29): the standalone step would add a
+        # second set to the TOC page and leave the page numbers stale
         code, out = self.run_script('verify_pdf.py', '--require-toc-links')
         self.assertEqual(code, 0, out[-400:])
         self.assertIn('PDF 交付校验通过', out)

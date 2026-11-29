@@ -70,13 +70,15 @@ class EditorialProfileTest(FixtureCase):
             self.module("_editorial").load_profile()
         self.assertIn("invalid TOML", str(caught.exception))
 
-
     def test_every_goals_block_in_a_multi_chapter_file_is_counted(self):
         """Chapter 2 has its own lead block; counting only the first would hide a deletion."""
         editorial = self.module("editorial")
-        text = ("> **章节要点**:\n> - 一\n> - 二\n\n# 第2章 另一章\n\n"
-                "> **章节要点**:\n> - 三\n> - 四\n> - 五\n")
+        text = (
+            "> **章节要点**:\n> - 一\n> - 二\n\n# 第2章 另一章\n\n"
+            "> **章节要点**:\n> - 三\n> - 四\n> - 五\n"
+        )
         self.assertEqual(editorial.blockquote_items(text, "章节要点"), 5)
+
 
 class EditorialCountingTest(FixtureCase):
     TEXT = (
@@ -124,15 +126,31 @@ class EditorialCountingTest(FixtureCase):
     def test_a_shortfall_is_recorded_then_tolerated_then_failed_once_it_drops(self):
         """The ratchet, tested without a book: measure and the baseline path are stubbed."""
         editorial = self.module("editorial")
-        rules = {"learning_goals": {"enabled": True, "min_items": 3},
-                 "key_points": {"enabled": True, "min_items": 4},
-                 "pitfalls": {"enabled": True, "min_items": 1},
-                 "table_density": {"enabled": False, "min_per_1000_lines": 1.0}}
-        metrics = {"profile": "tutorial", "rules": rules, "problems": [],
-                   "files": [{"file": "ch1-test.md", "lines": 10, "learning_goals": 1,
-                              "key_points": 5, "pitfalls": 1, "code_listings": 1,
-                              "term_pairs": 2, "callouts": 1, "tables": 1,
-                              "table_density": 1.0}]}
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 3},
+            "key_points": {"enabled": True, "min_items": 4},
+            "pitfalls": {"enabled": True, "min_items": 1},
+            "table_density": {"enabled": False, "min_per_1000_lines": 1.0},
+        }
+        metrics = {
+            "profile": "tutorial",
+            "rules": rules,
+            "problems": [],
+            "files": [
+                {
+                    "file": "ch1-test.md",
+                    "lines": 10,
+                    "learning_goals": 1,
+                    "key_points": 5,
+                    "pitfalls": 1,
+                    "code_listings": 1,
+                    "term_pairs": 2,
+                    "callouts": 1,
+                    "tables": 1,
+                    "table_density": 1.0,
+                }
+            ],
+        }
         baseline = os.path.join(self.tmp.name, "editorial.json")
         with (
             mock.patch.object(editorial, "measure", return_value=metrics),
@@ -147,22 +165,28 @@ class EditorialCountingTest(FixtureCase):
     def test_learning_goals_are_counted_from_their_blockquote_block(self):
         """This book keeps them as `> - …` under the lead, not as a heading section."""
         editorial = self.module("editorial")
-        text = ("> **本章导读**: 一句。\n> **章节要点**:\n"
-                "> - 目标一\n> - 目标二\n> - 目标三\n\n正文。\n")
+        text = (
+            "> **本章导读**: 一句。\n> **章节要点**:\n"
+            "> - 目标一\n> - 目标二\n> - 目标三\n\n正文。\n"
+        )
         self.assertEqual(editorial.blockquote_items(text, "章节要点"), 3)
         self.assertEqual(editorial.blockquote_items(text, "学习目标"), 0)
-
 
     def test_a_disabled_element_is_reported_but_not_ratcheted(self):
         """`enabled = false` means the profile does not require it, so a fall is not a failure."""
         editorial = self.module("editorial")
-        metrics = {"rules": {"table_density": {"enabled": False}},
-                   "files": [{"file": "ch1-test.md", "tables": 1}]}
-        self.assertEqual(editorial.regressions(metrics, {"files": [{"file": "ch1-test.md",
-                                                                  "tables": 5}]}), [])
+        metrics = {
+            "rules": {"table_density": {"enabled": False}},
+            "files": [{"file": "ch1-test.md", "tables": 1}],
+        }
+        self.assertEqual(
+            editorial.regressions(metrics, {"files": [{"file": "ch1-test.md", "tables": 5}]}), []
+        )
         metrics["rules"]["table_density"]["enabled"] = True
-        self.assertEqual(len(editorial.regressions(
-            metrics, {"files": [{"file": "ch1-test.md", "tables": 5}]})), 1)
+        self.assertEqual(
+            len(editorial.regressions(metrics, {"files": [{"file": "ch1-test.md", "tables": 5}]})),
+            1,
+        )
 
     def test_measure_files_counts_a_file_under_given_rules(self):
         """Inputs, not ambient state: no active book is needed to count a file."""
@@ -175,8 +199,10 @@ class EditorialCountingTest(FixtureCase):
         rules["pitfalls"]["heading"] = "常见误区"
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write("# 第1章 测试章节\n\n> **章节要点**:\n> - 一\n> - 二\n> - 三\n\n"
-                     "## 1.9 本章小结\n\n- 甲\n- 乙\n\n## 1.10 常见误区\n\n- 丙\n")
+            fh.write(
+                "# 第1章 测试章节\n\n> **章节要点**:\n> - 一\n> - 二\n> - 三\n\n"
+                "## 1.9 本章小结\n\n- 甲\n- 乙\n\n## 1.10 常见误区\n\n- 丙\n"
+            )
         rows = editorial.measure_files([path], rules)
         self.assertEqual(rows[0]["learning_goals"], 3)
         self.assertEqual(rows[0]["pitfalls"], 1)
@@ -185,23 +211,46 @@ class EditorialCountingTest(FixtureCase):
     def test_render_prints_the_element_table(self):
         editorial = self.module("editorial")
         rules = self.module("_editorial").PRESETS["tutorial"]
-        metrics = {"profile": "tutorial", "rules": rules, "problems": [],
-                   "files": [{"file": "ch1-test.md", "lines": 10, "learning_goals": 3,
-                              "key_points": 4, "pitfalls": 1, "tables": 1,
-                              "table_density": 0.5}]}
+        metrics = {
+            "profile": "tutorial",
+            "rules": rules,
+            "problems": [],
+            "files": [
+                {
+                    "file": "ch1-test.md",
+                    "lines": 10,
+                    "learning_goals": 3,
+                    "key_points": 4,
+                    "pitfalls": 1,
+                    "tables": 1,
+                    "table_density": 0.5,
+                }
+            ],
+        }
         text = editorial.render(metrics)
         self.assertIn("编辑要素", text)
         self.assertIn("ch1-test.md", text)
 
     def test_shortfalls_names_each_enabled_element_below_its_floor(self):
         editorial = self.module("editorial")
-        rules = {"learning_goals": {"enabled": True, "min_items": 3},
-                 "key_points": {"enabled": False},
-                 "pitfalls": {"enabled": True, "min_items": 2},
-                 "table_density": {"enabled": True, "min_per_1000_lines": 5}}
-        metrics = {"rules": rules,
-                   "files": [{"file": "a.md", "learning_goals": 1, "key_points": 0,
-                              "pitfalls": 1, "table_density": 0.5}]}
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 3},
+            "key_points": {"enabled": False},
+            "pitfalls": {"enabled": True, "min_items": 2},
+            "table_density": {"enabled": True, "min_per_1000_lines": 5},
+        }
+        metrics = {
+            "rules": rules,
+            "files": [
+                {
+                    "file": "a.md",
+                    "learning_goals": 1,
+                    "key_points": 0,
+                    "pitfalls": 1,
+                    "table_density": 0.5,
+                }
+            ],
+        }
         problems = editorial.shortfalls(metrics)
         self.assertEqual(len(problems), 3)
         self.assertTrue(any("learning_goals has 1 of 3" in p for p in problems))
@@ -215,46 +264,77 @@ class EditorialCountingTest(FixtureCase):
             fh.write("x")
         metrics = {"profile": "tutorial", "rules": {}, "problems": [], "files": []}
         with (
-            mock.patch.object(editorial, "baseline_path",
-                              return_value=os.path.join(blocker, "nested", "b.json")),
+            mock.patch.object(
+                editorial, "baseline_path", return_value=os.path.join(blocker, "nested", "b.json")
+            ),
             self.assertRaises(SystemExit),
         ):
             editorial.save_baseline(metrics)
 
     def test_main_prints_the_recorded_shortfall_and_the_rise(self):
         editorial = self.module("editorial")
-        rules = {"learning_goals": {"enabled": True, "min_items": 3},
-                 "key_points": {"enabled": True, "min_items": 1},
-                 "pitfalls": {"enabled": True, "min_items": 1},
-                 "table_density": {"enabled": False}}
-        short = {"profile": "tutorial", "rules": rules, "problems": [],
-                 "files": [{"file": "a.md", "lines": 10, "learning_goals": 1,
-                            "key_points": 2, "pitfalls": 2, "code_listings": 1,
-                            "term_pairs": 3, "callouts": 1, "tables": 1,
-                            "table_density": 1.0}]}
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 3},
+            "key_points": {"enabled": True, "min_items": 1},
+            "pitfalls": {"enabled": True, "min_items": 1},
+            "table_density": {"enabled": False},
+        }
+        short = {
+            "profile": "tutorial",
+            "rules": rules,
+            "problems": [],
+            "files": [
+                {
+                    "file": "a.md",
+                    "lines": 10,
+                    "learning_goals": 1,
+                    "key_points": 2,
+                    "pitfalls": 2,
+                    "code_listings": 1,
+                    "term_pairs": 3,
+                    "callouts": 1,
+                    "tables": 1,
+                    "table_density": 1.0,
+                }
+            ],
+        }
         grown = dict(short, files=[dict(short["files"][0], learning_goals=2)])
         baseline = os.path.join(self.tmp.name, "ed.json")
         with mock.patch.object(editorial, "baseline_path", return_value=baseline):
             with mock.patch.object(editorial, "measure", return_value=short):
-                self.assertEqual(editorial.main([]), 1)   # no baseline: shortfall is loud
+                self.assertEqual(editorial.main([]), 1)  # no baseline: shortfall is loud
                 editorial.main(["--update-baseline"])
-                self.assertEqual(editorial.main([]), 0)   # recorded shortfall tolerated
+                self.assertEqual(editorial.main([]), 0)  # recorded shortfall tolerated
             with mock.patch.object(editorial, "measure", return_value=grown):
-                self.assertEqual(editorial.main([]), 0)   # a rise is allowed: it is a floor
+                self.assertEqual(editorial.main([]), 0)  # a rise is allowed: it is a floor
             dropped = dict(short, files=[dict(short["files"][0], key_points=1)])
             with mock.patch.object(editorial, "measure", return_value=dropped):
-                self.assertEqual(editorial.main([]), 1)   # a fall below the record fails
+                self.assertEqual(editorial.main([]), 1)  # a fall below the record fails
 
     def test_json_mode_answers_with_the_same_verdict(self):
         editorial = self.module("editorial")
-        rules = {"learning_goals": {"enabled": True, "min_items": 3},
-                 "key_points": {"enabled": True, "min_items": 1},
-                 "pitfalls": {"enabled": True, "min_items": 1},
-                 "table_density": {"enabled": False}}
-        metrics = {"profile": "tutorial", "rules": rules, "problems": [],
-                   "files": [{"file": "a.md", "lines": 10, "learning_goals": 1,
-                              "key_points": 2, "pitfalls": 2, "tables": 1,
-                              "table_density": 1.0}]}
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 3},
+            "key_points": {"enabled": True, "min_items": 1},
+            "pitfalls": {"enabled": True, "min_items": 1},
+            "table_density": {"enabled": False},
+        }
+        metrics = {
+            "profile": "tutorial",
+            "rules": rules,
+            "problems": [],
+            "files": [
+                {
+                    "file": "a.md",
+                    "lines": 10,
+                    "learning_goals": 1,
+                    "key_points": 2,
+                    "pitfalls": 2,
+                    "tables": 1,
+                    "table_density": 1.0,
+                }
+            ],
+        }
         baseline = os.path.join(self.tmp.name, "ed.json")
         buffer = io_mod.StringIO()
         with (
@@ -270,15 +350,28 @@ class EditorialCountingTest(FixtureCase):
     def test_a_baseline_from_another_profile_is_refused_not_compared(self):
         """Switching tiers is a re-recording, not a silent comparison of two shapes."""
         editorial = self.module("editorial")
-        rules = {"learning_goals": {"enabled": True, "min_items": 3},
-                 "key_points": {"enabled": True, "min_items": 4},
-                 "pitfalls": {"enabled": True, "min_items": 1},
-                 "table_density": {"enabled": True, "min_per_1000_lines": 1.0}}
+        rules = {
+            "learning_goals": {"enabled": True, "min_items": 3},
+            "key_points": {"enabled": True, "min_items": 4},
+            "pitfalls": {"enabled": True, "min_items": 1},
+            "table_density": {"enabled": True, "min_per_1000_lines": 1.0},
+        }
         # these counts meet the tutorial floors, so a comparison against the recorded
         # manual numbers would have passed in silence
-        files = [{"file": "a.md", "lines": 10, "learning_goals": 3, "key_points": 5,
-                  "pitfalls": 1, "code_listings": 1, "term_pairs": 3, "callouts": 1,
-                  "tables": 1, "table_density": 1.0}]
+        files = [
+            {
+                "file": "a.md",
+                "lines": 10,
+                "learning_goals": 3,
+                "key_points": 5,
+                "pitfalls": 1,
+                "code_listings": 1,
+                "term_pairs": 3,
+                "callouts": 1,
+                "tables": 1,
+                "table_density": 1.0,
+            }
+        ]
         under_manual = {"profile": "manual", "rules": rules, "problems": [], "files": files}
         under_tutorial = dict(under_manual, profile="tutorial")
         baseline = os.path.join(self.tmp.name, "profile.json")
@@ -298,7 +391,7 @@ class EditorialCountingTest(FixtureCase):
             self.assertIn("recorded under profile", buffer.getvalue())
             self.assertIn("manual", buffer.getvalue())
             self.assertEqual(editorial.main(["--update-baseline"]), 0)
-            self.assertEqual(editorial.main([]), 0)   # the new tier is now the record
+            self.assertEqual(editorial.main([]), 0)  # the new tier is now the record
         with open(baseline, encoding="utf-8") as fh:
             self.assertEqual(json.load(fh)["profile"], "tutorial")
 
@@ -333,6 +426,7 @@ class EditorialCountingTest(FixtureCase):
         payload = json.loads(buffer.getvalue())
         self.assertEqual(payload["baseline_profile"], "hands-on")
         self.assertIn("hands-on", payload["profile_mismatch"])
+
 
 class EditorialElementShapesTest(FixtureCase):
     """The three elements that are counted from shapes: listings, terms, callouts.
@@ -403,7 +497,9 @@ class EditorialElementShapesTest(FixtureCase):
         editorial = self.module("editorial")
         aliases = {"写时复制": "Copy-on-Write"}
         # the parenthesised name differs from the glossary's only in case: one original
-        self.assertEqual(editorial.term_pairs("写时复制（Copy-On-Write）是本节的主角。\n", aliases), 1)
+        self.assertEqual(
+            editorial.term_pairs("写时复制（Copy-On-Write）是本节的主角。\n", aliases), 1
+        )
         # the prose names the English side only in the glossary's spelling: still one
         self.assertEqual(
             editorial.term_pairs("写时复制的做法在这里出现，后文只说 copy-on-write。\n", aliases), 1
@@ -462,9 +558,17 @@ class EditorialFloorTest(FixtureCase):
             rules[name] = value
         return rules
 
-    ROW = {"file": "a.md", "learning_goals": 3, "key_points": 4, "pitfalls": 1,
-           "code_listings": 2, "term_pairs": 9, "callouts": 2, "tables": 1,
-           "table_density": 0.5}
+    ROW = {
+        "file": "a.md",
+        "learning_goals": 3,
+        "key_points": 4,
+        "pitfalls": 1,
+        "code_listings": 2,
+        "term_pairs": 9,
+        "callouts": 2,
+        "tables": 1,
+        "table_density": 0.5,
+    }
 
     def test_a_count_below_its_floor_fails_and_at_its_floor_passes(self):
         editorial = self.module("editorial")
@@ -507,8 +611,12 @@ class EditorialFloorTest(FixtureCase):
 
     def test_a_recorded_baseline_carries_every_element(self):
         editorial = self.module("editorial")
-        metrics = {"profile": "tutorial", "rules": {}, "problems": [],
-                   "files": [dict(self.ROW, lines=10)]}
+        metrics = {
+            "profile": "tutorial",
+            "rules": {},
+            "problems": [],
+            "files": [dict(self.ROW, lines=10)],
+        }
         path = os.path.join(self.tmp.name, "ed.json")
         with mock.patch.object(editorial, "baseline_path", return_value=path):
             editorial.save_baseline(metrics)
@@ -520,8 +628,9 @@ class EditorialFloorTest(FixtureCase):
 
     def test_the_report_names_every_element_and_every_count(self):
         editorial = self.module("editorial")
-        text = editorial.render({"profile": "tutorial", "rules": self.rules(),
-                                 "files": [dict(self.ROW, lines=10)]})
+        text = editorial.render(
+            {"profile": "tutorial", "rules": self.rules(), "files": [dict(self.ROW, lines=10)]}
+        )
         for spec in editorial.ELEMENTS:
             self.assertIn(spec["label"], text)
         self.assertIn("| `a.md` | 10 |", text)
@@ -545,8 +654,12 @@ class EditorialFloorTest(FixtureCase):
         """Re-recording is how a change becomes the floor; it may not ratchet down."""
         editorial = self.module("editorial")
         path = os.path.join(self.tmp.name, "ed.json")
-        recorded = {"profile": "tutorial", "rules": self.rules(), "problems": [],
-                    "files": [dict(self.ROW, lines=10)]}
+        recorded = {
+            "profile": "tutorial",
+            "rules": self.rules(),
+            "problems": [],
+            "files": [dict(self.ROW, lines=10)],
+        }
         dropped = dict(recorded, files=[dict(recorded["files"][0], code_listings=1)])
         with mock.patch.object(editorial, "baseline_path", return_value=path):
             with mock.patch.object(editorial, "measure", return_value=recorded):
@@ -578,6 +691,7 @@ class EditorialFloorTest(FixtureCase):
         for preset, rules in presets.items():
             self.assertEqual(set(rules), names, preset)
 
+
 class EditorialInventoryEdgesTest(FixtureCase):
     """Resolving the baseline, measuring the book, and a write that cannot land."""
 
@@ -586,11 +700,17 @@ class EditorialInventoryEdgesTest(FixtureCase):
 
     def test_measure_reports_the_profile_rules_and_files(self):
         editorial = self.module("editorial")
-        profile = {"profile": "tutorial", "problems": [],
-                   "rules": {spec["name"]: {"enabled": False, "min_items": 0}
-                             for spec in editorial.ELEMENTS}}
-        with mock.patch.object(editorial._editorial, "load_profile", return_value=profile), \
-                mock.patch.object(editorial._config, "chapter_coverage", return_value={}):
+        profile = {
+            "profile": "tutorial",
+            "problems": [],
+            "rules": {
+                spec["name"]: {"enabled": False, "min_items": 0} for spec in editorial.ELEMENTS
+            },
+        }
+        with (
+            mock.patch.object(editorial._editorial, "load_profile", return_value=profile),
+            mock.patch.object(editorial._config, "chapter_coverage", return_value={}),
+        ):
             metrics = editorial.measure()
         for key in ("profile", "rules", "files", "problems"):
             self.assertIn(key, metrics)
@@ -605,9 +725,11 @@ class EditorialInventoryEdgesTest(FixtureCase):
         editorial = self.module("editorial")
         metrics = {"profile": "tutorial", "rules": {}, "files": [], "problems": ["bad key"]}
         buffer = io_mod.StringIO()
-        with mock.patch.object(editorial, "measure", return_value=metrics), \
-                mock.patch.object(editorial, "load_baseline", return_value={}), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(editorial, "measure", return_value=metrics),
+            mock.patch.object(editorial, "load_baseline", return_value={}),
+            redirect_stdout(buffer),
+        ):
             editorial.main([])
         self.assertIn("configuration: bad key", buffer.getvalue())
 

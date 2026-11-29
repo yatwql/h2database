@@ -164,8 +164,7 @@ class ProseShapeTest(unittest.TestCase):
 
     def test_a_sentence_split_keeps_no_leading_space(self):
         parts = self.mdutil.sentence_split_re().split("第一句。 第二句！")
-        self.assertEqual([part.strip() for part in parts if part.strip()],
-                         ["第一句。", "第二句！"])
+        self.assertEqual([part.strip() for part in parts if part.strip()], ["第一句。", "第二句！"])
 
 
 class UnclosedFenceTest(unittest.TestCase):

@@ -196,9 +196,7 @@ def book_vocabulary() -> tuple[str, ...]:
     is configured rather than inferred, so a false positive is a configuration edit, not
     a code change.
     """
-    return tuple(str(item) for item in (_config.THRESHOLDS.get('book_vocabulary') or ()))
-
-
+    return tuple(str(item) for item in (_config.THRESHOLDS.get("book_vocabulary") or ()))
 
 
 def vocabulary_pattern(word: str) -> re.Pattern[str]:
@@ -211,7 +209,7 @@ def vocabulary_pattern(word: str) -> re.Pattern[str]:
     """
     if _mdutil.CJK_RE.search(word):
         return re.compile(re.escape(word))
-    return re.compile(rf'(?<![\w]){re.escape(word)}(?![\w])')
+    return re.compile(rf"(?<![\w]){re.escape(word)}(?![\w])")
 
 
 def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
@@ -273,9 +271,11 @@ def shared_patterns() -> dict[str, str]:
     change to the convention lands in one of them and the other keeps the old rule — the
     drift this matrix exists to prevent, one level down from the import graph.
     """
-    return {_normalise_pattern(value.pattern): name
-            for name, value in vars(_mdutil).items()
-            if isinstance(value, re.Pattern)}
+    return {
+        _normalise_pattern(value.pattern): name
+        for name, value in vars(_mdutil).items()
+        if isinstance(value, re.Pattern)
+    }
 
 
 def _shape_problems(tree: ast.AST, rel: str, layer: str) -> list[str]:

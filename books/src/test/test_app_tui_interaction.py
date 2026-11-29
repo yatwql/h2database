@@ -410,10 +410,10 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_a_step_line_names_the_artifact_not_the_script(self):
         cases = {
-            '  .. to_pdf': '标准版 PDF：开始',
-            '  ok   to_pdf (12.34s)': '标准版 PDF：完成（12.34s）',
-            '  .. verify_print': '印刷版 PDF · 校验：开始',
-            '=== make deliver: 6 step(s) ===': '交付：6 步',
+            "  .. to_pdf": "标准版 PDF：开始",
+            "  ok   to_pdf (12.34s)": "标准版 PDF：完成（12.34s）",
+            "  .. verify_print": "印刷版 PDF · 校验：开始",
+            "=== make deliver: 6 step(s) ===": "交付：6 步",
         }
         for raw, expected in cases.items():
             with self.subTest(line=raw):
@@ -422,20 +422,20 @@ class TuiInteractionTest(unittest.TestCase):
     def test_an_artifact_built_by_two_steps_reports_completion_once(self):
         # Markdown is cover_stats then rebuild_merged; two `完成` lines read as two files
         done = self.tui._Completion()
-        self.assertIsNone(done.feed('  ok   cover_stats (0.13s)'))
-        self.assertEqual(done.feed('  ok   rebuild_merged (0.07s)'), 'Markdown：完成（0.20s）')
+        self.assertIsNone(done.feed("  ok   cover_stats (0.13s)"))
+        self.assertEqual(done.feed("  ok   rebuild_merged (0.07s)"), "Markdown：完成（0.20s）")
 
     def test_a_single_step_artifact_still_reports_its_own_time(self):
         done = self.tui._Completion()
-        self.assertEqual(done.feed('  ok   to_epub (2.51s)'), 'EPUB：完成（2.51s）')
+        self.assertEqual(done.feed("  ok   to_epub (2.51s)"), "EPUB：完成（2.51s）")
 
     def test_a_garbled_duration_does_not_break_the_run(self):
         done = self.tui._Completion()
-        self.assertIsNone(done.feed('  ok   to_epub (n/a)'))
+        self.assertIsNone(done.feed("  ok   to_epub (n/a)"))
 
     def test_the_heartbeat_names_the_artifact_not_the_stage_it_entered(self):
-        self.assertEqual(self.tui._alive_text('标准版 PDF：开始'), '标准版 PDF')
-        self.assertEqual(self.tui._alive_text(''), '准备中')
+        self.assertEqual(self.tui._alive_text("标准版 PDF：开始"), "标准版 PDF")
+        self.assertEqual(self.tui._alive_text(""), "准备中")
 
     def test_a_multi_artifact_run_states_the_order_first(self):
         buffer = io.StringIO()
@@ -445,8 +445,7 @@ class TuiInteractionTest(unittest.TestCase):
             redirect_stdout(buffer),
         ):
             self.tui.run_entry("deliver-all", "全量交付", force=True)
-        self.assertIn("产物：Markdown → HTML → EPUB → 标准版 PDF → 印刷版 PDF",
-                      buffer.getvalue())
+        self.assertIn("产物：Markdown → HTML → EPUB → 标准版 PDF → 印刷版 PDF", buffer.getvalue())
 
     def test_a_single_artifact_run_states_no_plan(self):
         buffer = io.StringIO()
@@ -493,7 +492,11 @@ class TuiInteractionTest(unittest.TestCase):
     def test_a_long_run_says_it_is_still_alive_every_tick(self):
         """The header promises progress every ten seconds; a slow step must deliver it."""
         outcome = self.menu.Outcome(
-            action="deliver-all", label="交付", code=0, output_lines=1, tail="done",
+            action="deliver-all",
+            label="交付",
+            code=0,
+            output_lines=1,
+            tail="done",
             elapsed=0.2,
         )
 
@@ -572,8 +575,11 @@ class TuiInteractionTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.tui.actions, "run", side_effect=lambda *a, **k: (0, "ok")),
-            mock.patch.object(self.tui._source_state, "change_line",
-                              return_value=("源码清单：已变化（新增包 b）", True)),
+            mock.patch.object(
+                self.tui._source_state,
+                "change_line",
+                return_value=("源码清单：已变化（新增包 b）", True),
+            ),
             redirect_stdout(buffer),
         ):
             self.tui.run_entry("analyze", "源码 → 手稿")
@@ -768,8 +774,6 @@ class ProgressLinesTest(unittest.TestCase):
         self.assertIn("❌ 失败：Markdown 与 HTML（退出码 1）", buffer.getvalue())
 
 
-
-
 class SettingEditAndConfirmTest(unittest.TestCase):
     """The two prompts that take a keypress: editing a setting and confirming."""
 
@@ -877,14 +881,15 @@ class StepFailureLineTest(unittest.TestCase):
     """A failed step names the artifact and the reason, not the script."""
 
     def test_a_failed_step_is_reported_with_its_reason(self):
-        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'tui')
+        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "tui")
         done = tui._Completion()
-        self.assertEqual(done.feed('  FAIL to_epub (timeout)'), 'EPUB：失败（timeout）')
+        self.assertEqual(done.feed("  FAIL to_epub (timeout)"), "EPUB：失败（timeout）")
 
     def test_the_stage_line_names_the_artifact_that_failed(self):
-        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'tui')
-        self.assertEqual(tui._stage_text('  FAIL verify_pdf (exit 1)'),
-                         '标准版 PDF · 校验：失败（exit 1）')
+        tui = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "tui")
+        self.assertEqual(
+            tui._stage_text("  FAIL verify_pdf (exit 1)"), "标准版 PDF · 校验：失败（exit 1）"
+        )
 
 
 class BookScreenRowTest(unittest.TestCase):
@@ -892,14 +897,14 @@ class BookScreenRowTest(unittest.TestCase):
 
     def test_an_unreadable_neighbour_still_gets_a_row(self):
         root = _fixture.build_book(tempfile.mkdtemp())
-        tui = _fixture.load_module(root, 'tui')
+        tui = _fixture.load_module(root, "tui")
         error = tui._config.ConfigError
         with (
-            mock.patch.object(tui._config, 'candidate_books', return_value=['/elsewhere/broken']),
-            mock.patch.object(tui._config, 'Config', side_effect=error('bad')),
+            mock.patch.object(tui._config, "candidate_books", return_value=["/elsewhere/broken"]),
+            mock.patch.object(tui._config, "Config", side_effect=error("bad")),
         ):
             rows = tui.screen_rows(tui.menu.BOOKS_SCREEN)
-        self.assertTrue(any('配置读不出' in label for _key, _action, label in rows), rows)
+        self.assertTrue(any("配置读不出" in label for _key, _action, label in rows), rows)
 
 
 if __name__ == "__main__":

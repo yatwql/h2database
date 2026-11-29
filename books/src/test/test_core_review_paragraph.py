@@ -18,8 +18,12 @@ TAGS = ("layer:core", "tier:fast")
 _fixture.ensure_tools_path()
 
 QUOTE = "正文一段。"
-FINDING = {"section": "1.1 小节", "quote": QUOTE,
-           "reason": "断言没有解释", "evidence": "正文引用 `MVStore.java:10`"}
+FINDING = {
+    "section": "1.1 小节",
+    "quote": QUOTE,
+    "reason": "断言没有解释",
+    "evidence": "正文引用 `MVStore.java:10`",
+}
 
 # One file, two chapters, the second measurably weaker: no opening sentence carries a
 # conclusion and neither figure is referred to by the prose.
@@ -71,13 +75,17 @@ class ReviewParagraphTest(unittest.TestCase):
         self.mod = _fixture.load_module(self.root, "review_paragraph")
         self.manuscript = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
 
-    def review(self, *args: str, findings: list[dict] | None = None,
-               reply: str = "") -> tuple[int, str]:
-        body = reply or json.dumps(findings if findings is not None else [FINDING],
-                                   ensure_ascii=False)
+    def review(
+        self, *args: str, findings: list[dict] | None = None, reply: str = ""
+    ) -> tuple[int, str]:
+        body = reply or json.dumps(
+            findings if findings is not None else [FINDING], ensure_ascii=False
+        )
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete", return_value=body), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=body),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(list(args))
         return code, buffer.getvalue()
 
@@ -85,8 +93,9 @@ class ReviewParagraphTest(unittest.TestCase):
         folder = os.path.join(self.root, "data", "tmp", "llm", "review")
         if not os.path.isdir(folder):
             return []
-        return sorted(os.path.join(folder, name) for name in os.listdir(folder)
-                      if name.endswith(".json"))
+        return sorted(
+            os.path.join(folder, name) for name in os.listdir(folder) if name.endswith(".json")
+        )
 
     def written(self) -> dict:
         files = self.reviews()
@@ -109,8 +118,7 @@ class ReviewParagraphTest(unittest.TestCase):
 
     def test_a_finding_without_a_verbatim_quote_is_dropped(self):
         invented = {**FINDING, "quote": "这句话正文里没有。"}
-        code, out = self.review("--chapter", "ch1-test.md",
-                                findings=[FINDING, invented])
+        code, out = self.review("--chapter", "ch1-test.md", findings=[FINDING, invented])
         self.assertEqual(code, 0, out[-300:])
         payload = self.written()
         self.assertEqual(payload["findings"], [FINDING])
@@ -140,8 +148,9 @@ class ReviewParagraphTest(unittest.TestCase):
 
     def test_a_named_section_is_reviewed_alone(self):
         finding = {**FINDING, "section": "1.9 本章小结", "quote": "小结。"}
-        code, out = self.review("--chapter", "ch1-test.md", "--section", "1.9 本章小结",
-                                findings=[finding])
+        code, out = self.review(
+            "--chapter", "ch1-test.md", "--section", "1.9 本章小结", findings=[finding]
+        )
         self.assertEqual(code, 0, out[-300:])
         payload = self.written()
         self.assertEqual(payload["section"], "1.9 本章小结")
@@ -157,8 +166,10 @@ class ReviewParagraphTest(unittest.TestCase):
     def test_json_output_carries_the_findings_and_the_file(self):
         buffer = io.StringIO()
         reply = json.dumps([FINDING], ensure_ascii=False)
-        with mock.patch.object(self.mod._llm, "complete", return_value=reply), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=reply),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         payload = json.loads(buffer.getvalue())
@@ -169,8 +180,10 @@ class ReviewParagraphTest(unittest.TestCase):
 
     def test_json_output_stays_a_json_object_when_the_reply_is_unusable(self):
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete", return_value="我说不准。"), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value="我说不准。"),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
         self.assertEqual(code, 1)
         payload = json.loads(buffer.getvalue())
@@ -189,14 +202,16 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertEqual(self.reviews(), [])
 
     def test_a_missing_chapter_is_a_usage_error(self):
-        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
-                                        "--chapter", "ch9-missing.md")
+        code, out = _fixture.run_inproc(
+            self.root, "core/review_paragraph.py", "--chapter", "ch9-missing.md"
+        )
         self.assertEqual(code, 2)
         self.assertIn("no manuscript file", out)
 
     def test_a_chapter_outside_the_manuscript_is_refused(self):
-        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
-                                        "--chapter", "../config/base.json")
+        code, out = _fixture.run_inproc(
+            self.root, "core/review_paragraph.py", "--chapter", "../config/base.json"
+        )
         self.assertEqual(code, 2)
         self.assertIn("not a manuscript file", out)
 
@@ -206,8 +221,9 @@ class ReviewParagraphTest(unittest.TestCase):
         self.assertIn("--chapter", out)
 
     def test_a_chapter_and_a_weakest_chapter_together_are_refused(self):
-        code, out = _fixture.run_inproc(self.root, "core/review_paragraph.py",
-                                        "--chapter", "ch1-test.md", "--weakest")
+        code, out = _fixture.run_inproc(
+            self.root, "core/review_paragraph.py", "--chapter", "ch1-test.md", "--weakest"
+        )
         self.assertEqual(code, 2)
         self.assertIn("not both", out)
 
@@ -232,18 +248,24 @@ class WeakestChapterTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name, extra={
-            "data/manuscript/ch1-test.md": STRONG_CHAPTER + "\n" + WEAK_CHAPTER,
-            "data/manuscript/ch2-test.md": STEADY_CHAPTER,
-        })
+        self.root = _fixture.build_book(
+            self.tmp.name,
+            extra={
+                "data/manuscript/ch1-test.md": STRONG_CHAPTER + "\n" + WEAK_CHAPTER,
+                "data/manuscript/ch2-test.md": STEADY_CHAPTER,
+            },
+        )
         self.mod = _fixture.load_module(self.root, "review_paragraph")
 
     def test_the_review_lands_on_the_weak_chapter_of_the_picked_file(self):
         finding = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete",
-                               return_value=json.dumps([finding], ensure_ascii=False)), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(
+                self.mod._llm, "complete", return_value=json.dumps([finding], ensure_ascii=False)
+            ),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(["--weakest", "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         payload = json.loads(buffer.getvalue())
@@ -255,11 +277,13 @@ class WeakestChapterTest(unittest.TestCase):
     def test_a_section_of_the_second_chapter_is_reachable_by_name(self):
         finding = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete",
-                               return_value=json.dumps([finding], ensure_ascii=False)), \
-                redirect_stdout(buffer):
-            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "2.2 小节",
-                                  "--json"])
+        with (
+            mock.patch.object(
+                self.mod._llm, "complete", return_value=json.dumps([finding], ensure_ascii=False)
+            ),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "2.2 小节", "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         payload = json.loads(buffer.getvalue())
         self.assertEqual(payload["chapter"], "第2章 弱章节")
@@ -269,26 +293,36 @@ class WeakestChapterTest(unittest.TestCase):
         """Keyed on the file alone, the second chapter's review overwrote the first."""
         weak = {**FINDING, "section": "2.2 小节", "quote": "结论藏在第三个段落里。"}
         strong = {**FINDING, "section": "1.1 小节", "quote": "小结。见图 1-1。"}
-        for args, finding in ((["--weakest", "--json"], weak),
-                              (["--chapter", "ch1-test.md", "--json"], strong)):
+        for args, finding in (
+            (["--weakest", "--json"], weak),
+            (["--chapter", "ch1-test.md", "--json"], strong),
+        ):
             buffer = io.StringIO()
-            with mock.patch.object(self.mod._llm, "complete",
-                                   return_value=json.dumps([finding], ensure_ascii=False)), \
-                    redirect_stdout(buffer):
+            with (
+                mock.patch.object(
+                    self.mod._llm,
+                    "complete",
+                    return_value=json.dumps([finding], ensure_ascii=False),
+                ),
+                redirect_stdout(buffer),
+            ):
                 code = self.mod.main(args)
             self.assertEqual(code, 0, buffer.getvalue()[-300:])
         folder = os.path.join(self.root, "data", "tmp", "llm", "review")
-        self.assertEqual(sorted(os.listdir(folder)),
-                         ["ch1-test.第1章-强章节.json", "ch1-test.第2章-弱章节.json"])
+        self.assertEqual(
+            sorted(os.listdir(folder)), ["ch1-test.第1章-强章节.json", "ch1-test.第2章-弱章节.json"]
+        )
 
     def test_a_quote_from_a_sibling_chapter_is_dropped(self):
         sibling = {**FINDING, "section": "1.1 小节", "quote": "结论藏在第三个段落里。"}
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete",
-                               return_value=json.dumps([sibling], ensure_ascii=False)), \
-                redirect_stdout(buffer):
-            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "1.1 小节",
-                                  "--json"])
+        with (
+            mock.patch.object(
+                self.mod._llm, "complete", return_value=json.dumps([sibling], ensure_ascii=False)
+            ),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(["--chapter", "ch1-test.md", "--section", "1.1 小节", "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         payload = json.loads(buffer.getvalue())
         self.assertEqual(payload["chapter"], "第1章 强章节")
@@ -302,25 +336,33 @@ class LongChapterTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        body = "".join(f"第 {index} 段正文，用来把一节撑过单次评审的字数预算。\n\n"
-                       for index in range(400))
-        self.root = _fixture.build_book(self.tmp.name, extra={
-            "data/manuscript/ch1-test.md": "# 第1章 长章节\n\n## 1.1 小节\n\n" + body,
-        })
+        body = "".join(
+            f"第 {index} 段正文，用来把一节撑过单次评审的字数预算。\n\n" for index in range(400)
+        )
+        self.root = _fixture.build_book(
+            self.tmp.name,
+            extra={
+                "data/manuscript/ch1-test.md": "# 第1章 长章节\n\n## 1.1 小节\n\n" + body,
+            },
+        )
         self.mod = _fixture.load_module(self.root, "review_paragraph")
 
     def test_the_text_is_cut_and_a_quote_past_the_cut_is_still_kept(self):
         finding = {**FINDING, "quote": "第 399 段正文，用来把一节撑过单次评审的字数预算。"}
         buffer = io.StringIO()
-        with mock.patch.object(self.mod._llm, "complete",
-                               return_value=json.dumps([finding], ensure_ascii=False)), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(
+                self.mod._llm, "complete", return_value=json.dumps([finding], ensure_ascii=False)
+            ),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(["--chapter", "ch1-test.md", "--json"])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         payload = json.loads(buffer.getvalue())
         self.assertEqual(payload["findings"], [finding])
         with open(payload["output"], encoding="utf-8") as fh:
             self.assertTrue(json.load(fh)["truncated"])
+
 
 class ReviewHelperEdgesTest(unittest.TestCase):
     """A missing section, a chapter without a title, and a reply the model wrapped in prose."""
@@ -333,8 +375,9 @@ class ReviewHelperEdgesTest(unittest.TestCase):
 
     def test_a_named_section_that_does_not_exist_is_a_usage_error(self):
         with self.assertRaises(self.mod._errors.ToolError):
-            self.mod.target_text("ch1-test.md", ["# 第1章 测试", "", "正文。"],
-                                 "第1章 测试", "9.9 不存在")
+            self.mod.target_text(
+                "ch1-test.md", ["# 第1章 测试", "", "正文。"], "第1章 测试", "9.9 不存在"
+            )
 
     def test_a_chapter_without_a_title_reads_the_whole_file(self):
         lines = ["## 1.1 小节", "", "正文。"]
@@ -350,8 +393,9 @@ class ReviewHelperEdgesTest(unittest.TestCase):
     def test_a_provider_failure_is_recorded_and_reported(self):
         stderr = io.StringIO()
         with (
-            mock.patch.object(self.mod._llm, "complete",
-                              side_effect=self.mod._llm.LLMError("down")),
+            mock.patch.object(
+                self.mod._llm, "complete", side_effect=self.mod._llm.LLMError("down")
+            ),
             mock.patch.object(self.mod._llm_contract, "record") as record,
             redirect_stdout(io.StringIO()),
             redirect_stderr(stderr),

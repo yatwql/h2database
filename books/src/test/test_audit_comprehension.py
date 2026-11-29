@@ -73,36 +73,36 @@ class ComprehensionTest(unittest.TestCase):
         self.config = self.mod.settings()
 
     def measure(self, text: str) -> dict:
-        lines = text.split('\n')
+        lines = text.split("\n")
         title, block = self.mod.chapter_blocks(lines)[0]
         return self.mod.measure_chapter(title, block, self.config)
 
     def test_a_section_that_opens_with_a_conclusion_counts(self):
-        self.assertEqual(self.measure(GOOD)['first_sentence_rate'], 100.0)
+        self.assertEqual(self.measure(GOOD)["first_sentence_rate"], 100.0)
 
     def test_a_section_that_opens_with_a_lead_in_does_not(self):
-        self.assertEqual(self.measure(BAD)['first_sentence_rate'], 0.0)
+        self.assertEqual(self.measure(BAD)["first_sentence_rate"], 0.0)
 
     def test_a_referenced_figure_counts_and_a_bare_one_does_not(self):
-        self.assertEqual(self.measure(GOOD)['figure_referenced_rate'], 100.0)
-        self.assertEqual(self.measure(BAD)['figure_referenced_rate'], 0.0)
+        self.assertEqual(self.measure(GOOD)["figure_referenced_rate"], 100.0)
+        self.assertEqual(self.measure(BAD)["figure_referenced_rate"], 0.0)
 
     def test_an_excerpt_followed_by_prose_counts_as_explained(self):
-        self.assertEqual(self.measure(GOOD)['excerpt_explained_rate'], 100.0)
-        self.assertEqual(self.measure(BAD)['excerpt_explained_rate'], 0.0)
+        self.assertEqual(self.measure(GOOD)["excerpt_explained_rate"], 100.0)
+        self.assertEqual(self.measure(BAD)["excerpt_explained_rate"], 0.0)
 
     def test_an_ascii_figure_near_a_coordinate_is_not_an_excerpt(self):
         # a diagram needs no explanation of code it does not contain; counting it made
         # every figure sitting under a coordinate look like an unexplained paste
         text = (
-            '# 第1章 测试\n\n## 1.1 图\n\n读这段代码见 `Widget.java:8`。\n\n'
-            '```text\n┌────┐\n│ 图 │\n└────┘\n```\n\n### 1.1.1 下一节\n'
+            "# 第1章 测试\n\n## 1.1 图\n\n读这段代码见 `Widget.java:8`。\n\n"
+            "```text\n┌────┐\n│ 图 │\n└────┘\n```\n\n### 1.1.1 下一节\n"
         )
-        self.assertEqual(self.measure(text)['excerpts'], 0)
+        self.assertEqual(self.measure(text)["excerpts"], 0)
 
     def test_the_chapter_lead_names_its_prerequisites(self):
-        self.assertEqual(self.measure(GOOD)['prerequisite_rate'], 100.0)
-        self.assertEqual(self.measure(BAD)['prerequisite_rate'], 0.0)
+        self.assertEqual(self.measure(GOOD)["prerequisite_rate"], 100.0)
+        self.assertEqual(self.measure(BAD)["prerequisite_rate"], 0.0)
 
     def test_the_three_weakest_metrics_are_named(self):
         row = self.measure(BAD)
@@ -111,24 +111,24 @@ class ComprehensionTest(unittest.TestCase):
         self.assertLessEqual(weak[0][1], weak[-1][1])
 
     def test_the_report_prints_one_line_per_chapter(self):
-        root = _fixture.build_book(os.path.join(self.tmp.name, 'report'))
+        root = _fixture.build_book(os.path.join(self.tmp.name, "report"))
         module = _fixture.load_module(root, "comprehension")
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = module.main([])
         self.assertEqual(code, 0)
-        self.assertIn('读者侧度量', buffer.getvalue())
+        self.assertIn("读者侧度量", buffer.getvalue())
 
     def test_json_carries_the_six_rates(self):
-        root = _fixture.build_book(os.path.join(self.tmp.name, 'json'))
+        root = _fixture.build_book(os.path.join(self.tmp.name, "json"))
         module = _fixture.load_module(root, "comprehension")
         buffer = io.StringIO()
         with redirect_stdout(buffer):
-            code = module.main(['--json'])
+            code = module.main(["--json"])
         self.assertEqual(code, 0)
         payload = json.loads(buffer.getvalue())
         keys = {key for key, _label in module.METRICS}
-        for row in payload['chapters']:
+        for row in payload["chapters"]:
             self.assertTrue(keys <= set(row), row)
 
 
@@ -146,7 +146,9 @@ class ComprehensionGateTest(unittest.TestCase):
             return json.load(fh)
 
     def write_style(self, payload: dict) -> None:
-        with open(os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.root, "data", "config", "style.json"), "w", encoding="utf-8"
+        ) as fh:
             json.dump(payload, fh, ensure_ascii=False)
 
     def run_main(self, *args: str) -> tuple[int, str]:
@@ -178,7 +180,9 @@ class ComprehensionGateTest(unittest.TestCase):
         # a chapter rewritten with a worse lead sentence must fail after recording
         chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
         with open(chapter, "w", encoding="utf-8") as fh:
-            fh.write("# 第1章 测试章节\n\n下面我们来看这一章的内容。\n\n## 1.1 小节\n\n下面介绍实现。\n")
+            fh.write(
+                "# 第1章 测试章节\n\n下面我们来看这一章的内容。\n\n## 1.1 小节\n\n下面介绍实现。\n"
+            )
         self.assertEqual(self.run_main("--check")[0], 1)
 
     def test_a_clean_book_passes_the_check(self):

@@ -142,6 +142,7 @@ class ApplyProposalTest(unittest.TestCase):
         self.assertEqual(rates["chapter"], "")
         self.assertEqual(rates["sections"], 1)
 
+
 class ProposalLoadEdgesTest(unittest.TestCase):
     """The proposal file's own errors, and the section that has no paragraph yet."""
 
@@ -182,10 +183,17 @@ class ProposalLoadEdgesTest(unittest.TestCase):
         self.assertTrue(any("→" in item for item in dropped), dropped)
 
     def test_json_mode_reports_the_problems_it_refused(self):
-        path = self.write(json.dumps({
-            "task": "lead", "file": "ch1-test.md", "section": "1.1 小节",
-            "text": "小结改成一句，没有出处。", "facts": {},
-        }))
+        path = self.write(
+            json.dumps(
+                {
+                    "task": "lead",
+                    "file": "ch1-test.md",
+                    "section": "1.1 小节",
+                    "text": "小结改成一句，没有出处。",
+                    "facts": {},
+                }
+            )
+        )
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = self.mod.main([path, "--json"])

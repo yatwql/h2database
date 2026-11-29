@@ -139,10 +139,14 @@ class CompareReportTest(unittest.TestCase):
 
     def test_the_print_pdf_is_not_confused_with_the_standard_one(self):
         pairs = self.compare._artifact_pairs(
-            {"20260615.pdf": {"kind": "pdf", "pages": 800},
-             "print20260615.pdf": {"kind": "pdf", "pages": 700}},
-            {"h2-book.pdf": {"kind": "pdf", "pages": 839},
-             "h2-book-print.pdf": {"kind": "pdf", "pages": 778}},
+            {
+                "20260615.pdf": {"kind": "pdf", "pages": 800},
+                "print20260615.pdf": {"kind": "pdf", "pages": 700},
+            },
+            {
+                "h2-book.pdf": {"kind": "pdf", "pages": 839},
+                "h2-book-print.pdf": {"kind": "pdf", "pages": 778},
+            },
         )
         labels = [label for label, _pair in pairs]
         self.assertEqual(labels, ["PDF", "PDF（印刷版）"])
@@ -155,8 +159,10 @@ class CompareReportTest(unittest.TestCase):
     def test_json_prints_the_two_sides(self):
         sides = [self.side(1000, 10), self.side(1200, 12)]
         buffer = io.StringIO()
-        with mock.patch.object(self.compare, "measure_side", side_effect=sides), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.compare, "measure_side", side_effect=sides),
+            redirect_stdout(buffer),
+        ):
             code = self.compare.main(["--json"])
         self.assertEqual(code, 0)
         self.assertIn('"labels"', buffer.getvalue())
@@ -173,8 +179,9 @@ class CompareReportTest(unittest.TestCase):
                 self.compare._newest("manuscript")
 
     def test_two_values_that_are_not_numbers_move_without_a_delta(self):
-        self.assertEqual(self.compare._row("语言", "Java", "Java 21"),
-                         "| 语言 | Java | Java 21 | — |")
+        self.assertEqual(
+            self.compare._row("语言", "Java", "Java 21"), "| 语言 | Java | Java 21 | — |"
+        )
 
     def test_a_chapter_only_the_old_snapshot_has_is_marked(self):
         old = self.side(1000, 10)
@@ -186,8 +193,10 @@ class CompareReportTest(unittest.TestCase):
     def test_the_human_report_is_printed_when_json_is_off(self):
         sides = [self.side(1000, 10), self.side(1200, 12)]
         buffer = io.StringIO()
-        with mock.patch.object(self.compare, "measure_side", side_effect=sides), \
-                redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.compare, "measure_side", side_effect=sides),
+            redirect_stdout(buffer),
+        ):
             code = self.compare.main([])
         self.assertEqual(code, 0)
         self.assertIn("逐章", buffer.getvalue())
@@ -196,9 +205,11 @@ class CompareReportTest(unittest.TestCase):
         self.assertEqual(self.compare.measure_side("/no/such/manuscript", "/no/such/artifacts"), {})
 
     def test_a_report_without_manuscript_totals_starts_at_the_artifacts(self):
-        text = self.compare.report({"manuscript": {"chapters": {1: {"lines": 1}}}},
-                                   {"manuscript": {"chapters": {2: {"lines": 1}}}},
-                                   {"old": "old"})
+        text = self.compare.report(
+            {"manuscript": {"chapters": {1: {"lines": 1}}}},
+            {"manuscript": {"chapters": {2: {"lines": 1}}}},
+            {"old": "old"},
+        )
         self.assertNotIn("手稿规模与结构", text)
         self.assertIn("逐章", text)
 
