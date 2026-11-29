@@ -66,6 +66,40 @@ def measure_side(manuscript_root: str | None, artifact_root: str | None) -> dict
     return side
 
 
+PRINT_MARK = 'print'
+ARTIFACT_ORDER = (("md", "MD"), ("html", "HTML"), ("epub", "EPUB"),
+                  ("pdf", "PDF"), ("pdf-print", "PDF（印刷版）"))
+
+
+def _artifact_key(name: str, data: dict) -> str:
+    """What an artifact *is*, not what it is called.
+
+    Two editions name their outputs differently (`<date>.pdf` in one snapshot,
+    `<book>.pdf` in the next), and a comparison keyed on the file name silently prints
+    nothing. The kind comes from the measurer; a print file is told
+    apart from the standard one by the word in its name.
+    """
+    kind = str(data.get('kind') or os.path.splitext(name)[1].lstrip('.').lower())
+    printed = PRINT_MARK in os.path.basename(name).lower()
+    return f'{kind}-print' if printed and kind == 'pdf' else kind
+
+
+def _artifact_pairs(old_art: dict, new_art: dict) -> list[tuple[str, tuple[dict, dict]]]:
+    """`[(label, (before, after))]` for every artifact kind either side carries."""
+    grouped: dict[str, dict[str, dict]] = {}
+    for side, table in (("old", old_art), ("new", new_art)):
+        for name, data in table.items():
+            key = _artifact_key(name, data)
+            grouped.setdefault(key, {}).setdefault(side, data)
+    labels = dict(ARTIFACT_ORDER)
+    order = [key for key, _label in ARTIFACT_ORDER]
+    keys = sorted(grouped, key=lambda key: (order.index(key) if key in order else len(order), key))
+    return [
+        (labels.get(key, key.upper()), (grouped[key].get("old", {}), grouped[key].get("new", {})))
+        for key in keys
+    ]
+
+
 def _pct(old: float, new: float) -> str:
     if not old:
         return "—"
@@ -216,25 +250,9 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
     new_art = new.get("artifacts") or {}
     if old_art or new_art:
         lines += ["", "## 5. 产物", ""]
-        names = sorted(
-            {
-                name
-                for name in list(old_art) + list(new_art)
-                if old_art.get(name, {}).get("kind") == new_art.get(name, {}).get("kind")
-            }
-        )
-        for kind in ("pdf", "epub", "html", "md"):
-            pair = [
-                (before, after)
-                for before, after in (
-                    (old_art.get(name, {}), new_art.get(name, {})) for name in names
-                )
-                if (before.get("kind") or after.get("kind")) == kind
-            ]
-            if not pair:
-                continue
-            before, after = pair[0]
-            lines.append(f"### {kind.upper()}")
+        pairs = _artifact_pairs(old_art, new_art)
+        for label, (before, after) in pairs:
+            lines.append(f"### {label}")
             lines.append("")
             lines.append("| 指标 | 旧 | 当前 | Δ |")
             lines.append("| --- | --- | --- | --- |")

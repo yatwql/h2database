@@ -121,6 +121,27 @@ class CompareReportTest(unittest.TestCase):
         self.assertIn("5.0", text)
         self.assertIn("2.5", text)
 
+    def test_artifacts_are_paired_by_kind_not_by_file_name(self):
+        # two editions name their outputs differently; keying on the name printed an
+        # empty section, which reads as "nothing changed" rather than "nothing matched"
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["artifacts"] = {"20260615.html": {"kind": "html", "bytes": 1000}}
+        new["artifacts"] = {"h2-book.html": {"kind": "html", "bytes": 2000}}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("### HTML", text)
+        self.assertIn("| bytes | 1000 | 2000 |", text)
+
+    def test_the_print_pdf_is_not_confused_with_the_standard_one(self):
+        pairs = self.compare._artifact_pairs(
+            {"20260615.pdf": {"kind": "pdf", "pages": 800},
+             "print20260615.pdf": {"kind": "pdf", "pages": 700}},
+            {"h2-book.pdf": {"kind": "pdf", "pages": 839},
+             "h2-book-print.pdf": {"kind": "pdf", "pages": 778}},
+        )
+        labels = [label for label, _pair in pairs]
+        self.assertEqual(labels, ["PDF", "PDF（印刷版）"])
+
     def test_an_unknown_snapshot_names_the_known_ones(self):
         with self.assertRaises(SystemExit) as caught:
             self.compare.snapshot_root("no-such-label", "manuscript")
