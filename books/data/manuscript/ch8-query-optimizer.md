@@ -31,6 +31,8 @@
 
 ### 8.1.1 类定义
 
+优化器的全部状态都压在两张表上：待优化的 `TableFilter` 数组，和它要满足的 WHERE 条件。
+
 源码位置：`org/h2/command/query/Optimizer.java`
 
 ```java
@@ -122,6 +124,8 @@ Optimizer 类的核心字段及其在优化过程中的作用：
 
 ### 8.1.2 构造与入口
 
+构造只做一件事：把表和条件接过来，代价计算留到 `optimize()` 再做。
+
 ```java
 Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
 ```
@@ -200,6 +204,8 @@ Optimizer 对象生命周期
 **图 8-4: Optimizer 构造与 Select.preparePlan() 的交互**
 
 ### 8.1.3 `optimize()` 主方法
+
+`optimize()` 分两段：先按表数选策略生成候选计划，再取代价最低者返回。
 
 如图 8-4 所示，源码位置：`Optimizer.java:237`
 
@@ -306,6 +312,8 @@ optimize() 方法的 parse 参数影响
 **图 8-6: optimize() parse 参数的作用**
 
 ### 8.1.4 三种策略的调度
+
+策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
 
 ```java
 // Optimizer.java:78

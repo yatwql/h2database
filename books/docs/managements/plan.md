@@ -37,8 +37,8 @@
 
 #### `plan-30` 四章的读者侧洼地
 
-**现状**：全书坐标密度 10.9/千行、首句结论率 51%，但 ch4-5（47.8%）、ch6-3（45.2%）、ch8（3.08）、ch11-12（3.03）四章落后；不是判据问题，是小节开头不说结论、实现论述缺坐标。
-**动作**：按 `docs/plan/chapter-weak-spots/plan.md` 先导出四章最差的 10 个小节，逐节补结论句、换主语、补可解析坐标；每章改完跑一次 `comprehension.py --check` 与 `source_refs.py`。
+**现状**：全书坐标密度 10.9/千行、首句结论率约 51%，四章落后。已完成第一批：ch8 四处、ch11-12 四处、ch6-3 两处小节补结论句，缺结论句的小节数 31→27（ch8）、10→7（ch11-12）、17→15（ch6-3）；ch4-5 未动（36/80 缺），坐标仍偏薄（ch8 14 处、ch11-12 8 处）。
+**动作**：按 `docs/plan/chapter-weak-spots/plan.md` 继续逐节补结论句、换主语、补可解析坐标；每章改完跑一次 `comprehension.py --check` 与 `source_refs.py`。
 **验收**：四章首句结论率 ≥ 全书均值、坐标密度 ≥ 6/千行；`comprehension.py --check` 绿且基线只升不降。
 **事实位**：设计与计划在 `docs/plan/chapter-weak-spots/`；度量 `lib/reader.py`、判据 `audit/comprehension.py`。
 
