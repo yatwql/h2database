@@ -1,7 +1,8 @@
 # 依据化：实施计划
 
-> **状态：阶段 1 与「阶段 2 之前」均已落地**——claims 判据在门禁里运行（本书基数为 35 条）；已有的三类事实块
-> 已进正文七处（`packages` 五章、`types` 一处、`coords` 一处），阶段 2 的 `failure`/`invariants` 与阶段 3 的 `paths` 尚未开工。
+> **状态：阶段 1、阶段 2 与「阶段 2 之前」均已落地**——claims 判据在门禁里运行（本书基数为 35 条）；
+> `packages`/`types`/`coords` 三类块已进正文七处，阶段 2 的 `failure`/`invariants` 两块各落一章；阶段 3 的
+> `paths` 尚未开工。
 >
 > 软件：bookwright — 源码分析成书工具 v0.2
 > 版本：v0.2
@@ -54,6 +55,36 @@
 2. 抽取结果同时作为「常见误区」的候选来源（与编辑风格档联动）。
 
 **通过条件**：两块的条目能在正文被引用；空块（语言不支持或源码无此类）不报错。
+
+**已做**：抽取在 `ingest/languages/java.py`，按语言无关的形状（`ingest/languages/_base.py` 的
+`Module.failures` / `Module.invariants`）进 `data/state/source-inventory.json` 的每个包，再由 `outline.py`
+带进「章 → 包」的投影——适配器不抽就是空表，骨架把它们渲染成一句「没有记录」而不是报错。规则：
+`failure` 取 `throw` 语句点名的类（`throw new X(…)` / `throw X.get(…)`）、声明里的 `throws` 类型，每行记
+`file:line` 与语句给出的触发点（`ErrorCode` 常量 > 工厂方法名 > 消息字面量），裸 `throw e;` 不记（类型未知）；
+`invariants` 取 `assert` 语句与以注释起行、含 never/always/must/必须/绝不/只会 的行（词表在适配器里，
+因为它是**被分析语言**的注释习惯，与 `style.json` 的 `claims.markers` 不是一回事）。表格生成在
+`ingest/risk_sections.py`（与 `api_sections.py` 同一形态）：骨架给每章出 `failure`、`invariants` 两块，
+各带标题与封顶导语，封顶句点名哪些包占了几行、其余几条不在表内。正文里两块各落一章，前后各一句正文
+都在标记之外：`failure` 在 ch7 §7.1（四个包共 403 条：`throw` 383、声明 `throws` 20，表内 20 行全是
+包序最前的 `org.h2.expression.function`），`invariants` 在 ch6-1 §6.1（两个包共 19 条：`assert` 8、注释 11，
+未触及封顶）。`--refresh-facts` 字节不变，二次插块是 no-op。实测手稿 40,918 → 40,981 行、表格行 932 → 975、
+坐标 360 → 399，围栏 1,059、摘录 44、图 599 不变。
+
+**未做**：第 2 步（作为「常见误区」的候选来源）未做。两块没上到最该上的章：`assert` 最多的
+`org.h2.mvstore`（135 处）归 ch6-2、`throw` 最多的 `org.h2.jdbc`（604 处）归 ch11-12，而 ch6-2/ch6-3 在
+`[chapters.numbering]` 里没有章号、ch11-12 是多章合一文件——两条都是「阶段 2 之前」记下的插块通路缺陷。
+
+**跑法**：
+
+```bash
+books/.venv/bin/python books/src/python/ingest/digest.py          # 清单带出 failures/invariants
+books/.venv/bin/python books/src/python/ingest/outline.py         # 投影进章
+books/.venv/bin/python books/src/python/ingest/chapters.py --insert-markers \
+    --block failure --only ch7-sql-execution.md --at '7.1 JDBC 层入口' --apply
+books/.venv/bin/python books/src/python/ingest/chapters.py --insert-markers \
+    --block invariants --only ch6-1-data-structures.md --at '6.1 B-Tree 索引' --apply
+books/.venv/bin/python books/src/python/ingest/chapters.py --refresh-facts   # 应字节不变
+```
 
 ### 阶段 3：paths 事实块
 

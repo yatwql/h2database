@@ -67,11 +67,15 @@ def _coord_rows(pkgs_sorted: list) -> list[tuple[str, str, str]]:
     return rows
 
 
-def _counted_packages(rows: list[tuple[str, str, str]]) -> str:
-    """Each package with its row count — `a.b`（20 条）、`c.d`（32 条）, in row order."""
+def counted_packages(rows: list[tuple]) -> str:
+    """Each package with its row count — `a.b`（20 条）、`c.d`（32 条）, in row order.
+
+    Public because every capped fact block owes the reader the same sentence; the tuple
+    only has to carry the package name first.
+    """
     counts: dict[str, int] = {}
-    for pkg, _entry, _coord in rows:
-        counts[pkg] = counts.get(pkg, 0) + 1
+    for row in rows:
+        counts[row[0]] = counts.get(row[0], 0) + 1
     return '、'.join(f'`{pkg}`（{n} 条）' for pkg, n in counts.items())
 
 
@@ -86,8 +90,8 @@ def _coord_intro(rows: list[tuple[str, str, str]], cap: int) -> str:
         return f'本章主责包中 {len(rows)} 个公开入口的坐标全部列出，按类聚簇，可直接跳转阅读。'
     shown, hidden = rows[:cap], rows[cap:]
     return (f'本章主责包中 {len(rows)} 个公开入口的坐标，按类聚簇；'
-            f'下表按 {cap} 行封顶，只列出 {_counted_packages(shown)}，'
-            f'其余 {len(hidden)} 条（{_counted_packages(hidden)}）不在表内。')
+            f'下表按 {cap} 行封顶，只列出 {counted_packages(shown)}，'
+            f'其余 {len(hidden)} 条（{counted_packages(hidden)}）不在表内。')
 
 
 def api_section(cn: int, ctx: dict, *, tpl: Callable, table: Callable,

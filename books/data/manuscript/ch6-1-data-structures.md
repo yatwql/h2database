@@ -29,6 +29,37 @@
 
 ## 6.1 B-Tree 索引
 
+本篇两个主责包的条件都写在源码里。`org.h2.result` 用 `assert` 守住行与列的数量，`org.h2.value` 把类型约束写成注释；下面这张表把它们一并列出，读实现时对照。
+
+<!-- generated:invariants -->
+
+本章主责包中 19 条不变量（`assert` 8 条、注释 11 条），全部列出。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Scale is always 0` | `org/h2/value/Value.java:1996` |
+| 注释 | `Scale is always 0` | `org/h2/value/Value.java:2063` |
+| 注释 | `a value of the same data type as this value, must be neither` | `org/h2/value/Value.java:2740` |
+| 注释 | `there are only ever two instances, so the instance must match` | `org/h2/value/ValueBoolean.java:143` |
+| 注释 | `the count of characters, must be exactly the same as count of` | `org/h2/value/ValueClob.java:56` |
+| 注释 | `must be a power of 2` | `org/h2/value/ValueInteger.java:39` |
+| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we` | `org/h2/value/ValueLob.java:142` |
+| 注释 | `can't know if it must be stored in-place or not` | `org/h2/value/ValueLob.java:143` |
+| 注释 | `We always fetch rows one by one.` | `org/h2/result/LazyResult.java:156` |
+| `assert` | `distinctIndexes == null` | `org/h2/result/LocalResult.java:207` |
+| `assert` | `!distinct` | `org/h2/result/LocalResult.java:218` |
+| `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:250` |
+| `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
+| `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
+| 注释 | `rows. The specified sort order must be the same as sort order if sort` | `org/h2/result/LocalResult.java:614` |
+| `assert` | `sort == null || sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
+| 注释 | `data with values. This method must return false when values are` | `org/h2/result/Row.java:63` |
+| `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
+| `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
+<!-- /generated -->
+
+表里的断言在 6.3 的 MVCC 读写路径上逐条兑现，注释则描述值的类型约束，读懂它们才能判断异常从哪里来。下面两个表给出这两个包的规模与公开入口。
+
 本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
 <!-- generated:packages -->

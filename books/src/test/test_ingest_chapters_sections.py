@@ -189,6 +189,78 @@ class ApiSectionTest(SectionsCase):
         self.assertNotIn("源码坐标明细", text)
 
 
+class RiskSectionTest(SectionsCase):
+    """§3.3/§3.4: what the packages raise, and what must hold."""
+
+    def with_rows(self, package: dict, failures: list[dict] | None = None,
+                  invariants: list[dict] | None = None) -> dict:
+        return {**package, "failures": failures or [], "invariants": invariants or []}
+
+    def rows(self, count: int, **overrides) -> list[dict]:
+        return [{"type": "DbException", "mode": "throw", "reason": f"CODE_{index}",
+                 "rel": "org/example/Widget0.java", "line": index + 1, **overrides}
+                for index in range(count)]
+
+    def text(self, packages: dict, cap: int = 20) -> str:
+        ctx = self.ctx(1, packages)
+        with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", cap):
+            return "\n".join(self.chapters.risk_sections(
+                1, ctx, table=self.chapters._table, mark=self.chapters._gen, cap=cap))
+
+    def test_a_throw_site_becomes_one_row_with_its_coordinate(self):
+        text = self.text({"org.example": self.with_rows(
+            package(80), failures=self.rows(1, mode="throw", reason="ENUM_EMPTY"))})
+        self.assertIn("| `DbException` | `throw` | ENUM_EMPTY | `org/example/Widget0.java:1` |", text)
+
+    def test_a_declared_throws_row_prints_a_dash_where_the_source_states_no_trigger(self):
+        text = self.text({"org.example": self.with_rows(
+            package(80), failures=self.rows(1, mode="throws", reason=""))})
+        self.assertIn("| `DbException` | 声明 `throws` | — |", text)
+
+    def test_an_assert_and_a_comment_are_labelled_apart(self):
+        invariants = [
+            {"kind": "assert", "text": "v > 0", "rel": "org/example/Widget0.java", "line": 3},
+            {"kind": "comment", "text": "must stay positive",
+             "rel": "org/example/Widget0.java", "line": 9},
+        ]
+        text = self.text({"org.example": self.with_rows(package(80), invariants=invariants)})
+        self.assertIn("| `assert` | `v > 0` | `org/example/Widget0.java:3` |", text)
+        self.assertIn("| 注释 | `must stay positive` | `org/example/Widget0.java:9` |", text)
+        self.assertIn("`assert` 1 条、注释 1 条", text)
+
+    def test_a_capped_block_names_the_rows_it_left_out(self):
+        packages = {
+            "org.example.p0": self.with_rows(package(100), failures=self.rows(3)),
+            "org.example.p1": self.with_rows(package(50), failures=self.rows(2)),
+        }
+        text = self.text(packages, cap=2)
+        self.assertIn("5 条失败入口", text)
+        self.assertIn("2 行封顶", text)
+        self.assertIn("只列出 `org.example.p0`（2 条）", text)
+        self.assertIn("其余 3 条（`org.example.p0`（1 条）、`org.example.p1`（2 条））", text)
+
+    def test_a_block_that_fits_promises_nothing_more(self):
+        text = self.text({"org.example": self.with_rows(package(80), failures=self.rows(1))})
+        self.assertIn("1 条失败入口", text)
+        self.assertIn("全部列出", text)
+        self.assertNotIn("不在表内", text)
+
+    def test_a_package_without_rows_renders_an_empty_block_instead_of_failing(self):
+        text = self.text({"org.example": self.with_rows(package(80))})
+        self.assertIn("没有记录失败入口", text)
+        self.assertIn("没有记录不变量", text)
+        self.assertNotIn("| 源码坐标 |", text)
+
+    def test_the_skeleton_marks_both_blocks_under_their_own_headings(self):
+        packages = {"org.example": self.with_rows(package(80), failures=self.rows(1))}
+        text = self.chapters.render_chapter(
+            {"file": "ch1-test.md", "source_lines": 80, "packages": packages})
+        self.assertIn("### 1.3.3 失败路径", text)
+        self.assertIn("<!-- generated:failure -->", text)
+        self.assertIn("### 1.3.4 不变量", text)
+        self.assertIn("<!-- generated:invariants -->", text)
+
+
 class ProseCleanupTest(SectionsCase):
     def test_marker_only_lines_do_not_join_the_paragraph(self):
         reply = ">\n本章先看目录结构，再看两条调用链之间的关系与边界。"

@@ -64,6 +64,10 @@ def build_outline() -> dict:
                 'files': entry['files'],
                 'summary': entry['summary'],
                 'depends_on': entry.get('depends_on', {}),
+                # empty for a language whose adapter does not extract them; the chapter
+                # renderer then prints an empty block instead of failing
+                'failures': entry.get('failures') or [],
+                'invariants': entry.get('invariants') or [],
                 'key_classes': [
                     {'name': c['name'], 'lines': c['lines'], 'summary': c['summary'],
                      'public_methods': c['public_methods'],

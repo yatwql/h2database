@@ -28,6 +28,7 @@ from factblocks import backup_existing, line_delta, refresh_blocks
 from factblocks import mark_block as _gen
 from ingest import factblocks
 from lib import _config, _errors, _fsutil, _log, _mdutil, _source_state
+from risk_sections import risk_sections
 
 
 def _spec_table() -> dict[str, list[tuple[int, str]]]:
@@ -161,6 +162,7 @@ def _sections(cn: int, title: str, packages: dict, cross: tuple[str, str]) -> li
     ctx['cross'] = cross
     out = _map_sections(cn, packages, ctx)
     out += _api_sections(cn, ctx)
+    out += risk_sections(cn, ctx, table=_table, mark=_gen, cap=MAX_TABLE_ROWS)
     reading, cn_tradeoff = _reading_sections(cn, cross_num, cross_name, ctx)
     out += reading
     out += _tradeoff_sections(cn, ctx, cn_tradeoff)

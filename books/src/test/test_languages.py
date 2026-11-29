@@ -195,6 +195,74 @@ class TestAnalyzers(unittest.TestCase):
             self.assertGreater(inventory["totals"]["lines"], 0, language)
 
 
+class JavaFailureAndInvariantTest(unittest.TestCase):
+    """The two per-package facts a Java tree yields: what it raises, what must hold."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.srctree = os.path.join(self.tmp.name, "src")
+
+    def analyze(self, source: str) -> dict:
+        path = os.path.join(self.srctree, "org", "example", "Fail.java")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("package org.example;\n\npublic class Fail {\n" + source + "}\n")
+        return languages.get("java").analyze(self.srctree)["packages"]["org.example"]
+
+    def test_a_throw_statement_records_the_type_the_line_and_its_message(self):
+        package = self.analyze('    void f(int v) {\n        throw new IllegalStateException("zero");\n    }\n')
+        self.assertEqual(package["failures"], [{
+            "type": "IllegalStateException", "mode": "throw", "reason": "zero",
+            "rel": "org/example/Fail.java", "line": 5,
+        }])
+
+    def test_an_error_code_names_the_failure_better_than_the_message_does(self):
+        package = self.analyze(
+            '    void f() {\n        throw DbException.get(ErrorCode.UNKNOWN_DATA_TYPE_1, "?");\n    }\n')
+        self.assertEqual(package["failures"][0]["type"], "DbException")
+        self.assertEqual(package["failures"][0]["reason"], "UNKNOWN_DATA_TYPE_1")
+
+    def test_a_factory_call_is_named_when_no_error_code_gives_it_away(self):
+        package = self.analyze(
+            '    void f() {\n        throw Store.getInvalidExpressionTypeException("a", arg);\n    }\n')
+        self.assertEqual(package["failures"][0]["type"], "Store")
+        self.assertEqual(package["failures"][0]["reason"], "getInvalidExpressionTypeException")
+
+    def test_a_declared_throws_clause_records_each_type_it_names(self):
+        package = self.analyze(
+            '    void f() throws java.io.IOException, InterruptedException {\n    }\n')
+        self.assertEqual([(row["type"], row["mode"]) for row in package["failures"]],
+                         [("IOException", "throws"), ("InterruptedException", "throws")])
+
+    def test_a_rethrown_variable_records_no_type_the_scan_does_not_know(self):
+        package = self.analyze(
+            '    void f() {\n        try { } catch (Exception e) { throw e; }\n    }\n')
+        self.assertEqual(package["failures"], [])
+
+    def test_an_assert_statement_is_an_invariant(self):
+        package = self.analyze('    void f(int v) {\n        assert v > 0;\n    }\n')
+        self.assertEqual(package["invariants"], [{
+            "kind": "assert", "text": "v > 0",
+            "rel": "org/example/Fail.java", "line": 5,
+        }])
+
+    def test_a_comment_stating_a_rule_is_an_invariant(self):
+        package = self.analyze('    // never return null here\n    Object f() { return null; }\n')
+        self.assertEqual([(row["kind"], row["text"]) for row in package["invariants"]],
+                         [("comment", "never return null here")])
+
+    def test_a_comment_without_a_rule_word_is_not_an_invariant(self):
+        package = self.analyze('    // returns the widget name\n    String f() { return "x"; }\n')
+        self.assertEqual(package["invariants"], [])
+
+    def test_a_language_that_extracts_neither_records_empty_lists(self):
+        inventory = languages.get("python").analyze(os.path.join(FIXTURES, "mini-python"))
+        package = inventory["packages"]["pkg"]
+        self.assertEqual(package["failures"], [])
+        self.assertEqual(package["invariants"], [])
+
+
 class AnalyzerBaseTest(unittest.TestCase):
     """The defaults a new language adapter inherits from the base class."""
 

@@ -43,6 +43,7 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "languages" + os.sep,
         # chapter-body sections split out of chapters.py: pure helpers
         os.sep + "ingest" + os.sep + "api_sections.py",
+        os.sep + "ingest" + os.sep + "risk_sections.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
         # Markdown fixes applied before pandoc, driven by render/to_epub.py

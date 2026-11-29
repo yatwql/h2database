@@ -17,6 +17,38 @@
 
 ## 7.1 JDBC 层入口
 
+本章主责的四个包在解析与校验处抛出异常，下表按 `throw` 语句与 `throws` 声明的位置列出：类型一列是语句点名的类——`DbException` 是异常本身，`Store` 这类是提供 `*Exception` 工厂的类型，声明行的类型则是方法签名里 `throws` 的异常。
+
+<!-- generated:failure -->
+
+本章主责包中 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）；下表按 20 行封顶，只列出 `org.h2.expression.function`（20 条），其余 383 条（`org.h2.expression.function`（105 条）、`org.h2.command.ddl`（125 条）、`org.h2.expression`（57 条）、`org.h2.command.dml`（96 条））不在表内。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:67` |
+| `DbException` | `throw` | ARRAY_ELEMENT_ERROR_2 | `org/h2/expression/function/ArrayFunction.java:77` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:141` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/ArrayFunction.java:156` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/ArrayFunction.java:164` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:173` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:211` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:354` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:436` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:530` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:561` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/BitFunction.java:573` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/BitFunction.java:673` |
+| `Store` | `throw` | getInvalidExpressionTypeException | `org/h2/expression/function/BitFunction.java:721` |
+| `DbException` | `throw` | convert | `org/h2/expression/function/CSVWriteFunction.java:56` |
+| `DbException` | `throw` | INVALID_PARAMETER_COUNT_2 | `org/h2/expression/function/CSVWriteFunction.java:101` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/CardinalityExpression.java:50` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/expression/function/CardinalityExpression.java:71` |
+| `DbException` | `throw` | getUnsupportedException | `org/h2/expression/function/CastSpecification.java:73` |
+| `DbException` | `throw` | getInternalError | `org/h2/expression/function/CoalesceFunction.java:76` |
+<!-- /generated -->
+
+抛出点散在 `command.ddl`、`command.dml` 与 `expression` 的语句实现里，读具体语句时按同一形状的坐标找；下面先看四个包的规模。
+
 本章的代码落在四个包里，它们从 JDBC 入口一路覆盖到 SQL 语句与表达式求值，规模按行数降序如下：
 
 <!-- generated:packages -->

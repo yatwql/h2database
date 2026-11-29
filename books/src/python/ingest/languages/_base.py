@@ -5,8 +5,15 @@ An analyzer turns one source tree into the inventory shape the rest of the
 pipeline consumes:
 
     {package/module: {path, summary, files, lines, depends_on,
+                      failures: [{type, mode, reason, rel, line}],
+                      invariants: [{kind, text, rel, line}],
                       classes: [{name, file, lines, public, kind, summary,
                                  public_methods, api}]}}
+
+`failures` are what the package raises (a `throw` site or a declared `throws`) and
+`invariants` are the statements and comments that pin a rule down. Both are empty for a
+language that does not extract them: an empty list says "nothing recorded", and every
+consumer renders it as an empty block instead of failing.
 
 Analyzers only read the tree; parsing is per language and never shared.
 """
@@ -62,6 +69,8 @@ class Module:
     lines: int = 0
     depends_on: dict[str, int] = field(default_factory=dict)
     units: list[Unit] = field(default_factory=list)
+    failures: list[dict] = field(default_factory=list)
+    invariants: list[dict] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         units = [u.as_dict() for u in sorted(self.units, key=lambda u: -u.lines)]
@@ -69,6 +78,8 @@ class Module:
             'path': self.path, 'summary': self.summary, 'files': self.files,
             'lines': self.lines, 'depends_on': dict(sorted(self.depends_on.items(),
                                                             key=lambda kv: -kv[1])[:8]),
+            'failures': self.failures,
+            'invariants': self.invariants,
             'classes': units,
             'public_classes': [u['name'] for u in units if u['public']],
         }
@@ -87,6 +98,15 @@ def coordinate_path(root: str, rel: str) -> str:
     if inside.startswith(os.pardir):
         return rel.replace(os.sep, '/')
     return inside.replace(os.sep, '/')
+
+
+def coordinates(root: str, rows: list[dict]) -> list[dict]:
+    """Failure/invariant rows with `rel` restated as a coordinate path.
+
+    The same rewrite a unit gets: a row's file is printed in the book as `文件:行号`, so
+    it leaves the adapter in the convention the manuscript already reads.
+    """
+    return [{**row, 'rel': coordinate_path(root, row['rel'])} for row in rows]
 
 
 class Analyzer:
@@ -129,6 +149,8 @@ class Analyzer:
             for unit in fragment.units:
                 unit.rel = coordinate_path(root, unit.rel)
             target.units.extend(fragment.units)
+            target.failures.extend(coordinates(root, fragment.failures))
+            target.invariants.extend(coordinates(root, fragment.invariants))
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count

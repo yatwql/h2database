@@ -318,6 +318,19 @@ class MarkerModeTest(unittest.TestCase):
         )
         self.assertEqual(namespace.at, "7.1")
 
+    def test_the_failure_block_lands_below_the_named_heading(self):
+        self.run_mode(insert=True, apply=True, block="failure", at="1.3")
+        after = open(self.path, encoding="utf-8").read()
+        self.assertLess(after.index("## 1.3 依赖方向"), after.index("generated:failure"))
+        self.assertLess(after.index("generated:failure"), after.index("手写的依赖说明。"))
+
+    def test_a_second_insert_of_the_same_block_changes_nothing(self):
+        self.run_mode(insert=True, apply=True, block="failure", at="1.3")
+        once = open(self.path, encoding="utf-8").read()
+        out = self.run_mode(insert=True, apply=True, block="failure", at="1.3")
+        self.assertNotIn("markers inserted", out)
+        self.assertEqual(open(self.path, encoding="utf-8").read(), once)
+
 
 if __name__ == "__main__":
     unittest.main()
