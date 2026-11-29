@@ -552,7 +552,15 @@ def main(argv: list[str] | None = None) -> int:
                         help='per-step timeout in seconds (default 1800)')
     parser.add_argument('--marker', default='',
                         help='pytest marker expression overriding the tier default')
+    parser.add_argument('--print-tests', action='store_true',
+                        help='print the test modules the current diff can reach, then stop')
     args = parser.parse_args(argv)
+    if args.print_tests:
+        # the fastest loop is one module's tests, not a tier: this answers "which"
+        modules = tests_for_change(changed_files())
+        test_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'test'))
+        print(' '.join(os.path.join(test_dir, name + '.py') for name in modules) or '(none)')
+        return 0
     summary = run(args.mode, archive=not args.no_archive, as_json=args.json,
                   only=args.only, skip=args.skip, timeout=args.timeout,
                   marker=args.marker)
