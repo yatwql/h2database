@@ -12,6 +12,8 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **测试写生产成为判据（plan-27）**：`src/test/conftest.py` 在会话开始时给 `books/logs` 与 `books/dist` 记清单（大小+mtime），结束时比对，有新增/消失/改写即把退出码改为 1 并逐条点名；比对函数在 `src/test/_isolation.py`，带两条用例（能红 + 对照）。实测故意写一行到 `logs/`，该次运行退出码 1；正常跑完整套 3,028 条，两份清单一致。
+- **五项任务立项**：plan-27 隔离判据（已收口）、plan-28 状态面板重复检查、plan-29 目录链接合进渲染、plan-30 四章读者侧洼地、plan-31 HTML 内联样式下沉，设计在 `docs/plan/<主题>/`。
 - **测试与生产彻底隔离（日志与产物）**：仓库日志里 919 条 `check p0` 与 6 次真实交付混在一起，根因有三处——`log_dir()` 允许测试进程沿用指向仓库的 `BOOK_LOG_DIR`、`perf_baseline` 硬编码 `BOOK_ROOT/logs/perf-history.jsonl`、写守卫只挡 `data/*` 不挡 `logs`/`dist`。现在：测试进程的 `log_dir()` 拒绝仓库目录（回落到会话临时目录或夹具书），性能历史走 `_perfhistory.path()`，`BOOK_TEST_GUARD` 增加 `logs` 与 `dist` 并覆盖 `ensure_dir`。跑完整套件后 `books/logs` 与 `books/dist` 字节与时间戳零变化。
 - **测试用例按主题分家、按主语命名**：原先那个「index + 长度」合一的测试文件装了四个主题（index 交叉引用、文件长度与台账、体积基线、快照标签），拆成 `test_audit_index_xrefs.py`（并入原有 5 条 index 用例，与原 15 条并存）、`test_audit_file_length.py`、`test_audit_content_volume_baseline.py`、`test_manuscript_snapshot_label.py`，各自 TAGS 按层标注；7 条泛化命名的用例改成点名主语（traces / docs_archive / release / fetch_source / book_quality / links / diagrams）。核对结论：无断言用例 0、恒真断言 0、重复函数体 0。
 - **门禁不再改管理文档**：`audit/file_length.py --update-ledger` 原来直接改写 `review-findings.md`，违反「audit/lib 只测量、不写仓库文件」的架构约定。现在测量归 `lib/_file_length.py`、判定留在 audit、写完由新的 `core/ledger.py` 负责（`make.py ledger [--dry-run]`）；`perf_baseline` 的基线也改走 `_baseline.save_at`，重记时不会再丢掉 `gate`/`kind`/`keyed_by` 信封。

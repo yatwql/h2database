@@ -4,14 +4,14 @@
 > 版本：v0.2
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 27`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-26，
+> **编号源**：`plan-next = 32`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-26，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 7 项：P1 1 项（**plan-28**）、P2 2 项（**plan-29**、**plan-30**）、P3 1 项（**plan-31**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,11 +31,39 @@
 
 入选标准：不做就让门禁或文档事实失去意义。
 
+#### `plan-28` 状态面板的重复检查
+
+**现状**：一次交付期间日志里出现 6 次「check p0（1 步、0.00s）」，同一秒内连发——面板刷新与检查启动耦合在一起。
+**动作**：按 `docs/plan/status-dedup/plan.md` 给面板的检查结果加「时刻 + 结果」，按 5 秒 TTL 复用；按键刷新强制重跑；交付/构建进行中不触发检查。
+**验收**：一次交付期间 `check p0` 记录从 6 次降到 ≤1 次；面板仍显示最新结果；三条用例（复用、强制、进行中跳过）通过。
+**事实位**：设计与计划在 `docs/plan/status-dedup/`；实现在 `src/python/app/tui.py` 与 `core/menu.py`。
+
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
 
+#### `plan-29` 目录链接合进渲染
+
+**现状**：交付档里渲染那一步 68.6s，紧随其后的目录链接步骤 17.4s；后者对已生成的 PDF 再做一次遍历与重写，占交付档约 18%。
+**动作**：按 `docs/plan/pdf-links-inline/plan.md` 把链接主流程抽成函数，由 `to_pdf` 在同一步里调用（先做「合并为一步」，渲染期锚定留作后续）；`make.py` 的步骤表相应合并。
+**验收**：交付档链接开销 ≤ 5s；`pdf_invariants.py`、`verify_pdf.py`、`epub_diff.py` 全绿，`outline`/`toc_links` 计数不降；失败信息仍能区分渲染与链接。
+**事实位**：设计与计划在 `docs/plan/pdf-links-inline/`；实现 `render/pdf_toc_links.py`、`render/to_pdf.py`、`make.py` 步骤表。
+
+#### `plan-30` 四章的读者侧洼地
+
+**现状**：全书坐标密度 10.9/千行、首句结论率 51%，但 ch4-5（47.8%）、ch6-3（45.2%）、ch8（3.08）、ch11-12（3.03）四章落后；不是判据问题，是小节开头不说结论、实现论述缺坐标。
+**动作**：按 `docs/plan/chapter-weak-spots/plan.md` 先导出四章最差的 10 个小节，逐节补结论句、换主语、补可解析坐标；每章改完跑一次 `comprehension.py --check` 与 `source_refs.py`。
+**验收**：四章首句结论率 ≥ 全书均值、坐标密度 ≥ 6/千行；`comprehension.py --check` 绿且基线只升不降。
+**事实位**：设计与计划在 `docs/plan/chapter-weak-spots/`；度量 `lib/reader.py`、判据 `audit/comprehension.py`。
+
 ### P3 — 预期实施，有空时安排
+
+#### `plan-31` HTML 内联样式下沉
+
+**现状**：`inline_styles` 1236 → 1975（+60%），`css_bytes` 只涨 7%——样式越来越多写在元素上，结构与表现耦合。
+**动作**：按 `docs/plan/html-inline-styles/plan.md` 统计内联样式分布，按元素种类逐类下沉到 `html_shell` 样式表。
+**验收**：`inline_styles` 比现状减少 ≥80%、`css_bytes` 增长 <2 KB；页数、字号、栏宽、目录条目数不变；`make.py check` 与 `deliver` 全绿。
+**事实位**：设计与计划在 `docs/plan/html-inline-styles/`；实现 `render/to_html.py` 与 `render/html_shell.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -82,6 +110,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 | 迭代目录 | 结论出处 |
 | --- | --- |
+| `docs/plan/isolation-gate`（**plan-27**） | 套件跑完比对 `books/logs` 与 `books/dist` 的清单（大小+mtime）：会话开始记账、结束比对，有改动即退出码 1 并逐条点名（新增/消失/被改写）；实测故意写一行到 `logs/` 时该次运行退出码 1，正常跑完整套（3,028 条）两份清单一致 |
 | `docs/plan/excerpts`（**plan-20**） | 伪代码、说明与表格离开 `text` 围栏：两阶段压缩、嵌套循环、CAS 概率模型、first-fit/best-fit、贪心填充与代价矩阵、R-Tree 种子选择、解析器错误报告与 `prepareStatement()` 调用链改成正文、编号步骤或 Markdown 表格，并修好三处被拆碎的围栏（`ch6-3` 的贪心块与解析错误块）；剩 10 个非图示 `text` 围栏全是格式示意（chunk 元数据行、字节布局、`Properties` 片段、LIRS 状态序列、碎片条形图），逐条有理由 |
 | `docs/plan/editorial-backfeed`（**plan-26**） | 骨架为新课带出三种形态（语言包标签的「学习目标」条目块、由 `lib/_excerpt` 按清单坐标取行的源码围栏、术语表别名支撑的 `中文（English）` 对照），起草契约新增列表形态（`single_paragraph = false`，`prose()` 保留 `- ` 起行并拒绝标题与围栏） |
 | `docs/plan/evidence-and-claims`（**plan-15**） | `claims` 判据在门禁里；五类事实块（`packages`/`types`/`coords`/`failure`/`invariants`）与 `paths` 调用链都能由适配器抽取并进正文，共十处在正文被引用；`paths` 每条链的首尾坐标可解析，断链标为静态解析中断 |

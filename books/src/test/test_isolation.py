@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -67,6 +69,32 @@ class IsolationTest(unittest.TestCase):
         self.fsutil.write_text(target, 'x')
         with open(target, encoding='utf-8') as fh:
             self.assertEqual(fh.read(), 'x')
+
+    def test_the_snapshot_names_a_file_the_run_wrote(self):
+        iso = importlib.import_module('_isolation')
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, 'logs'), exist_ok=True)
+        path = os.path.join(root, 'logs', 'x.log')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('a')
+        before = iso.snapshot(root)
+        time.sleep(0.01)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('bb')
+        with open(os.path.join(root, 'logs', 'new.log'), 'w', encoding='utf-8') as fh:
+            fh.write('c')
+        diff = iso.changes(before, iso.snapshot(root))
+        self.assertEqual(diff['logs/x.log'], 'rewritten')
+        self.assertEqual(diff['logs/new.log'], 'added')
+
+    def test_an_untouched_tree_compares_clean(self):
+        iso = importlib.import_module('_isolation')
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, 'dist'), exist_ok=True)
+        with open(os.path.join(root, 'dist', 'a.md'), 'w', encoding='utf-8') as fh:
+            fh.write('x')
+        before = iso.snapshot(root)
+        self.assertEqual(iso.changes(before, iso.snapshot(root)), {})
 
     def test_a_fixture_book_logs_inside_its_own_root(self):
         root = _fixture.build_book(tempfile.mkdtemp())
