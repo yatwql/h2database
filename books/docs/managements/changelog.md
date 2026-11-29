@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **快档分支覆盖 100%，棘轮从 105 个文件扩到 136 个**：上一轮把 105 个记录文件拉回 100% 后，仍有 21 个**未入棘轮**的文件带缺口（`audit/comprehension.py` 90.4%、`compare.py`、`review_paragraph.py`、`apply_proposal.py` 均 ≤92%）。这一轮把它们全部补到 100%，并用 `make.py cover --update-baseline` 把 136 个文件全记进 `coverage.json`（每个都是 100%，无一项被记低）。快档：18,882 语句 101 未覆盖 / 75 半分支 → **18,864 / 0 / 0**。过小的模块（<5 语句，如 `__init__.py`）仍按 `coverage_ratchet` 的规则排除；9 个脚本的 `if __name__ == '__main__'` 尾巴标了 `# pragma: no cover`（进程入口，不是可调用路径）。
 - **快档覆盖率缺口清零**：`make.py cover` 原有 7 个低于记录值的文件（`tui`、`captions`、`gate_trace`、`perf_baseline`、`source_refs`、`structure`、`style_schema`）与 9 个不足绝对下限的模块全部补齐用例，分支覆盖一并算上后再修 11 个（`digest`/`factblocks`/`java`/`_config`/`make`/`cover`/`to_html` 回到 100%，`config_schema`/`figureblocks`/`_llm_contract`/`metrics` 越过 90%）；快档 98.1% → 99.0%（未覆盖语句 286 → 101、半分支 151 → 75），105 个记录文件全部回到记录值、无文件低于 90%。顺带删掉两处不可达的防御分支：`app/tui.py` 的耗时解析守卫（正则只匹配数字与点）、`render/to_html.py` 的表格行首尾管道守卫（调用方只传已匹配表格模式的行）。
 - **基线信封补齐**：`coverage.json` 的写入改走 `_baseline.save_at`（原来手写，缺 `updated`），`editorial.json` 与 `content-volume.json` 按门禁自己的命令重记（后者以「plan-30/31 内容整理」为由接受 6 项收缩），12 份基线现在都有 `schema/gate/kind/keyed_by/updated`；`core/ledger.py` 登记为独立入口点。
 - **两处宽泛异常收窄**：`render/html_shell.py` 与 `render/verify_pdf.py` 的可选导入只捕 `ImportError`。

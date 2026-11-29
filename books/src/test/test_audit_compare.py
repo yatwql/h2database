@@ -8,6 +8,7 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -30,6 +31,10 @@ class CompareReportTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
         make_snapshot(self.root)
+        # loading a module for this book rebinds the process config: put it back after
+        config = __import__("lib._config", fromlist=["current"])
+        previous = config.current()
+        self.addCleanup(lambda: __import__("lib._config", fromlist=["reset"]).reset(previous))
         self.compare = _fixture.load_module(self.root, "compare")
 
     def side(self, lines: int, pages: int) -> dict:
@@ -148,10 +153,61 @@ class CompareReportTest(unittest.TestCase):
         self.assertIn("no-such-label", str(caught.exception))
 
     def test_json_prints_the_two_sides(self):
+        sides = [self.side(1000, 10), self.side(1200, 12)]
         buffer = io.StringIO()
-        with redirect_stdout(buffer):
+        with mock.patch.object(self.compare, "measure_side", side_effect=sides), \
+                redirect_stdout(buffer):
             code = self.compare.main(["--json"])
         self.assertEqual(code, 0)
+        self.assertIn('"labels"', buffer.getvalue())
+
+    def test_a_label_matching_the_snapshot_basename_resolves(self):
+        path = self.compare.snapshot_root("2026-01-01", "manuscript")
+        self.assertTrue(path.endswith(os.path.join("2026-01-01", "manuscript")))
+
+    def test_a_kind_no_snapshot_carries_is_an_error(self):
+        empty = os.path.join(self.tmp.name, "empty-snapshot")
+        os.makedirs(empty, exist_ok=True)
+        with mock.patch.object(self.compare, "_snapshot_paths", return_value={"label": empty}):
+            with self.assertRaises(SystemExit):
+                self.compare._newest("manuscript")
+
+    def test_two_values_that_are_not_numbers_move_without_a_delta(self):
+        self.assertEqual(self.compare._row("语言", "Java", "Java 21"),
+                         "| 语言 | Java | Java 21 | — |")
+
+    def test_a_chapter_only_the_old_snapshot_has_is_marked(self):
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        new["manuscript"]["chapters"] = {}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("旧稿独有", text)
+
+    def test_the_human_report_is_printed_when_json_is_off(self):
+        sides = [self.side(1000, 10), self.side(1200, 12)]
+        buffer = io.StringIO()
+        with mock.patch.object(self.compare, "measure_side", side_effect=sides), \
+                redirect_stdout(buffer):
+            code = self.compare.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("逐章", buffer.getvalue())
+
+    def test_a_side_without_a_readable_root_measures_nothing(self):
+        self.assertEqual(self.compare.measure_side("/no/such/manuscript", "/no/such/artifacts"), {})
+
+    def test_a_report_without_manuscript_totals_starts_at_the_artifacts(self):
+        text = self.compare.report({"manuscript": {"chapters": {1: {"lines": 1}}}},
+                                   {"manuscript": {"chapters": {2: {"lines": 1}}}},
+                                   {"old": "old"})
+        self.assertNotIn("手稿规模与结构", text)
+        self.assertIn("逐章", text)
+
+    def test_a_report_without_chapters_skips_the_chapter_section(self):
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["manuscript"]["chapters"] = new["manuscript"]["chapters"] = {}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertNotIn("## 4. 逐章", text)
 
 
 if __name__ == "__main__":

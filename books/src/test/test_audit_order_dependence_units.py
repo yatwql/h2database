@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 from _cases import FixtureCase
@@ -75,6 +76,12 @@ class BisectTest(FixtureCase):
         self.assertEqual(report["prefix"], ["a"])
         self.assertEqual(report["prefix_size"], 1)
         self.assertGreater(report["steps"], 0)
+
+    def test_a_passing_midpoint_raises_the_low_bound(self):
+        # sizes 0 and 2 pass: the first midpoint (2 of 4) sits on the good side
+        report = self.bisect(lambda size: "ok" if size in (0, 2) else "fail")
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["prefix"], ["a", "b", "c"])
 
     def test_the_step_cap_stops_a_long_bisection(self):
         report = self.bisect(lambda size: "ok" if size == 0 else "fail", max_steps=1)
@@ -298,6 +305,53 @@ class RemainingPathsTest(FixtureCase):
             self.assertEqual(module.main([]), 1)
             self.assertEqual(module.main(["--json"]), 1)
         self.assertIn("顺序依赖用例 1 个", out.getvalue())
+
+class RunPrefixTest(FixtureCase):
+    """Loading modules by name: one that is gone is skipped, a missing target has no outcome."""
+
+    def test_a_module_that_cannot_be_loaded_is_skipped(self):
+        module = self.module("order_dependence")
+        original = module.unittest.TestLoader.loadTestsFromName
+
+        def fake(loader, name, *args, **kwargs):
+            if name == "gone":
+                raise ImportError("gone")
+            return original(loader, name, *args, **kwargs)
+
+        with mock.patch.object(module.unittest.TestLoader, "loadTestsFromName", fake):
+            self.assertEqual(module.run_prefix(["gone"], "test_lib_reader_edges"), "ok")
+
+    def test_a_target_that_cannot_be_loaded_has_no_outcome(self):
+        module = self.module("order_dependence")
+        self.assertIsNone(module.run_prefix([], "no_such_module_at_all"))
+
+    def test_a_module_name_the_loader_rejects_is_skipped(self):
+        module = self.module("order_dependence")
+        with mock.patch.object(module.unittest.TestLoader, "loadTestsFromName",
+                               side_effect=ImportError("gone")):
+            self.assertIsNone(module.run_prefix(["a", "b"], "target"))
+
+
+class MainBisectTest(FixtureCase):
+    """The CLI's two early exits around a bisection result."""
+
+    def test_a_bisect_that_cannot_run_reports_it(self):
+        module = self.module("order_dependence")
+        buffer = io.StringIO()
+        with mock.patch.object(module, "bisect", return_value={"ok": False, "reason": "nope"}), \
+                redirect_stdout(buffer):
+            code = module.main(["--bisect", "target"])
+        self.assertEqual(code, 2)
+        self.assertIn("无法二分", buffer.getvalue())
+
+    def test_a_target_that_passes_in_full_order_needs_no_shrinking(self):
+        module = self.module("order_dependence")
+        buffer = io.StringIO()
+        with mock.patch.object(module, "bisect", return_value={"ok": True, "prefix_size": 0}), \
+                redirect_stdout(buffer):
+            code = module.main(["--bisect", "target"])
+        self.assertEqual(code, 0)
+        self.assertIn("无需二分", buffer.getvalue())
 
 
 if __name__ == "__main__":

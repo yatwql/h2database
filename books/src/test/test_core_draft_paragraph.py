@@ -230,6 +230,21 @@ class MultiChapterDraftTest(unittest.TestCase):
         lines = ["# 第1章 测试", "", f"## 1.1 {wanted}", "", "正文。"]
         self.assertEqual(self.mod._default_section(lines, "summary"), f"1.1 {wanted}")
 
+    def test_a_summary_without_its_section_falls_back_to_the_first_subsection(self):
+        lines = ["# 第1章 测试", "", "## 1.1 甲", "", "正文。"]
+        self.assertEqual(self.mod._default_section(lines, "summary"), "1.1 甲")
+
+    def test_the_wanted_section_is_found_after_a_heading_that_does_not_match(self):
+        lines = ["# 第1章 测试", "", "## 1.1 甲", "", "正文。", "", "## 1.2 小结", "", "小结。"]
+        with mock.patch.object(self.mod._config, "language",
+                               return_value={"sections": {"summary": "小结"}}):
+            title = self.mod.section_lines(lines, "ch1.md", "第1章 测试", None, "summary")[1]
+        self.assertEqual(title, "1.2 小结")
+
+    def test_a_repeated_anchor_does_not_stop_the_scan(self):
+        lines = ["见 `A.java:1` 与 `A.java:1`", "再 `B.java:2`"]
+        self.assertEqual(self.mod.anchors(lines, limit=2), ["A.java:1", "B.java:2"])
+
 
 if __name__ == "__main__":
     unittest.main()

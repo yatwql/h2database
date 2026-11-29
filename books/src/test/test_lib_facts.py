@@ -87,6 +87,13 @@ class ContentsBlockTest(unittest.TestCase):
     def test_text_without_markers_is_untouched(self):
         self.assertEqual(self.facts.replace_contents('无块'), '无块')
 
+    def test_an_appendix_heading_becomes_its_own_row(self):
+        path = os.path.join(self.root, 'data', 'manuscript', 'back', 'appendix-a.md')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('# 附录 A：术语表\n')
+        self.assertEqual(self.facts.contents_rows()[-1], ('A', '附录 A', '术语表'))
+
 
 if __name__ == "__main__":
     unittest.main()

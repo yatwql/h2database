@@ -11,6 +11,7 @@ import json
 import os
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from _cases import FixtureCase
 
@@ -121,6 +122,13 @@ class ClaimsRatchetTest(FixtureCase):
         texts = [hit["text"] for hits in found.values() for hit in hits]
         self.assertFalse(any("误区" in text for text in texts), texts)
         self.assertTrue(any("这段正文" in text for text in texts), texts)
+
+    def test_a_declared_baseline_path_wins_over_the_default(self):
+        claims = self.module("claims")
+        declared = os.path.join("data", "x", "claims.json")
+        with mock.patch.object(claims._config, "BASE_POLICY",
+                               {"baselines": {"claims": declared}}):
+            self.assertTrue(claims.baseline_path().endswith(declared))
 
 
 if __name__ == "__main__":

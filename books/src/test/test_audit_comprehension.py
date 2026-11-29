@@ -9,6 +9,7 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -185,6 +186,30 @@ class ComprehensionGateTest(unittest.TestCase):
         code, out = self.run_main("--check")
         self.assertEqual(code, 0, out[-300:])
         self.assertIn("不低于下限与记录值", out)
+
+    def test_json_mode_reports_the_findings_and_the_book_totals(self):
+        payload = self.style()
+        payload["comprehension"] = {"first_sentence_rate": 99}
+        self.write_style(payload)
+        module = _fixture.load_module(self.root, "comprehension")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = module.main(["--check", "--json"])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(code, 1)
+        self.assertGreaterEqual(payload["count"], 1)
+        self.assertIn("book", payload)
+
+    def test_a_book_without_chapters_has_nothing_to_measure(self):
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod, "_rows", return_value=[]), redirect_stdout(buffer):
+            code = self.mod.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("没有可度量的章节", buffer.getvalue())
+
+    def test_a_glob_that_matches_a_directory_is_skipped(self):
+        os.makedirs(os.path.join(self.root, "data", "manuscript", "folder.md"))
+        self.assertEqual(self.mod._rows("folder.md"), [])
 
 
 if __name__ == "__main__":

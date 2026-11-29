@@ -149,6 +149,22 @@ class ExcerptEdgeTest(FixtureCase):
         body, _last = self.tool.bodies(lines, 1)
         self.assertEqual(body, ["int size;"])
 
+    def test_a_fence_with_no_body_yields_an_empty_span(self):
+        self.assertEqual(self.tool.bodies(["```java", "```"], 0), ([], 2))
+
+    def test_blank_lines_before_the_closing_fence_are_dropped(self):
+        lines = ["```java", "// Thing.java:4", "int size;", "", "```"]
+        body, _last = self.tool.bodies(lines, 1)
+        self.assertEqual(body, ["int size;"])
+
+    def test_a_head_with_no_range_that_matches_is_not_drift(self):
+        self.assertEqual(self.tool.drift_of("Thing.java", 4, None, ["int size;"]), "")
+
+    def test_an_elided_body_line_outside_the_span_is_drift(self):
+        reason = self.tool.drift_of("Thing.java", 3, 5,
+                                    ["class Thing {", "// ...", "notInSpan();"])
+        self.assertIn("not inside the cited span", reason)
+
     def test_a_short_head_that_does_not_match_the_start_is_drift(self):
         path = self.manuscript("```java\n// Thing.java:4\nvoid run() {}\n```\n")
         self.assertIn("does not match", self.tool.check(path)[0])
@@ -174,6 +190,14 @@ class ExcerptEdgeTest(FixtureCase):
             text = fh.read()
         self.assertIn("// ...", text)
         self.assertEqual(self.tool.check(path), [])
+
+    def test_repair_keeps_a_comment_only_row(self):
+        path = self.manuscript(
+            "```java\n// Thing.java:3-9\nclass Thing {\n    // 记一句\n    void run() {\n    }\n```\n"
+        )
+        self.tool.repair(path)
+        with open(path, encoding="utf-8") as fh:
+            self.assertIn("// 记一句", fh.read())
 
     def test_check_mode_exits_one_with_problems_and_zero_without(self):
         bad = self.manuscript("```java\n// Thing.java:7-9\nvoid stop() {}\n```\n")
@@ -252,6 +276,12 @@ class SpanResolutionTest(unittest.TestCase):
     def test_a_span_is_clamped_to_the_file(self):
         with mock.patch.object(self.excerpt, "locate", return_value=self.path):
             self.assertEqual(self.excerpt.first_span("Thing.java", 3, span=2), (2, 3))
+
+    def test_a_located_name_produces_its_block(self):
+        with mock.patch.object(self.excerpt, "locate", return_value=self.path):
+            block = self.excerpt.block("Thing.java", 1, 2)
+        self.assertEqual(block.splitlines()[0], "```java")
+        self.assertIn("two", block)
 
 
 if __name__ == "__main__":

@@ -95,6 +95,19 @@ class BaselineInventoryTest(FixtureCase):
             self.assertEqual(module.main([]), 0)
         self.assertIn("no baselines", buffer.getvalue())
 
+    def test_a_records_shape_with_no_section_counts_zero(self):
+        module = self.module("baselines")
+        self.assertEqual(module._count({"chapters": []}, "records"), 0)
+
+    def test_a_legacy_row_names_the_old_filename(self):
+        found = self.module("baselines").problems([{"file": "v1.json", "legacy": True}])
+        self.assertIn("old filename", found[0])
+
+    def test_a_row_with_its_own_problem_is_named(self):
+        found = self.module("baselines").problems(
+            [{"file": "x.json", "legacy": False, "problem": "bad json"}])
+        self.assertEqual(found, ["x.json: bad json"])
+
     def test_a_broken_file_is_named_with_its_error(self):
         with open(os.path.join(self.baselines(), "coverage.json"), "w", encoding="utf-8") as fh:
             fh.write("{ not json")

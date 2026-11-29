@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -568,6 +568,49 @@ class SemanticReviewAdvisoryTest(unittest.TestCase):
         with open(self.path, 'w', encoding='utf-8') as fh:
             fh.write('not json')
         self.assertEqual(self.card.semantic_review()['chapters'], [])
+
+class MergeHelperEdgesTest(unittest.TestCase):
+    """The merge's own helpers: an unnamed chapter, a fallback bound, an unanswered section."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, 'review_merge')
+
+    def test_a_review_that_names_no_chapter_keeps_the_requested_one(self):
+        self.assertEqual(self.mod.reviewed_chapter(["# 第1章 测试"], "第1章 测试", {}),
+                         ("第1章 测试", "requested"))
+
+    def test_an_unknown_chapter_reads_the_whole_file(self):
+        lines = ["# 第1章 测试", "", "正文。"]
+        self.assertEqual(self.mod.chapter_bounds(lines, "第9章 不存在"), (0, len(lines)))
+
+    def test_a_file_with_no_heading_reads_the_whole_file(self):
+        lines = ["## 1.1 小节", "", "正文。"]
+        self.assertEqual(self.mod.chapter_bounds(lines, "第1章 测试"), (0, len(lines)))
+
+    def test_an_unnamed_chapter_is_the_whole_file(self):
+        lines = ["# 第1章 测试", "", "正文。"]
+        self.assertEqual(self.mod.chapter_bounds(lines, ""), (0, len(lines)))
+
+    def test_a_section_no_heading_answers_stays_as_written(self):
+        self.assertEqual(self.mod.resolve_section("9.9 不存在", ["1.1 甲"]), "9.9 不存在")
+
+    def test_a_review_file_that_is_not_json_is_refused(self):
+        path = os.path.join(self.root, "data", "tmp", "review.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        with self.assertRaises(self.mod._errors.ToolError):
+            self.mod.load_review(path, "ch1-test.md")
+
+    def test_a_merge_with_nothing_to_read_is_reported_on_stderr(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = self.mod._unusable(False, "no sections to merge")
+        self.assertEqual(code, 1)
+        self.assertIn("no sections to merge", err.getvalue())
 
 
 if __name__ == '__main__':

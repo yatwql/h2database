@@ -320,6 +320,33 @@ class RiskSectionTest(SectionsCase):
         self.assertEqual(mod._as_int("not a number"), 0)
         self.assertEqual(mod._as_int("7"), 7)
 
+    def test_the_cap_stops_the_turn_taking_mid_round(self):
+        packages = {
+            "org.example.p0": self.with_rows(package(60), failures=self.rows(1)),
+            "org.example.p1": self.with_rows(package(50), failures=self.rows(1)),
+            "org.example.p2": self.with_rows(package(40), failures=self.rows(1)),
+        }
+        text = self.text(packages, cap=2)
+        self.assertIn("2 行封顶", text)
+
+    def test_an_exhausted_package_is_skipped_in_the_next_round(self):
+        packages = {
+            "org.example.p0": self.with_rows(package(60), failures=self.rows(1)),
+            "org.example.p1": self.with_rows(package(50), failures=self.rows(3)),
+        }
+        text = self.text(packages, cap=3)
+        self.assertIn("3 行封顶", text)
+
+    def test_a_failure_mode_outside_the_labels_adds_no_breakdown(self):
+        text = self.text({"org.example": self.with_rows(
+            package(80), failures=self.rows(1, mode="custom"))})
+        self.assertIn("1 条失败入口。", text)
+
+    def test_an_invariant_kind_outside_the_labels_adds_no_breakdown(self):
+        invariants = [{"kind": "todo", "text": "x", "rel": "", "line": 1}]
+        text = self.text({"org.example": self.with_rows(package(80), invariants=invariants)})
+        self.assertIn("1 条不变量。", text)
+
 
 class ProseCleanupTest(SectionsCase):
     def test_marker_only_lines_do_not_join_the_paragraph(self):
@@ -390,6 +417,45 @@ class BackfeedShapesTest(SectionsCase):
         with mock.patch.object(self.chapters.lead_sections, "_glossary", stub):
             text = self.render(packages)
         self.assertIn("示例包（ExamplePkg）", text)
+
+class LeadSectionEdgesTest(unittest.TestCase):
+    """The lead block's own limits: a bad placeholder, a cap, a class without a coordinate."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.lead = _fixture.load_module(self.root, "lead_sections")
+
+    def test_a_placeholder_the_caller_did_not_fill_keeps_the_template(self):
+        self.assertEqual(self.lead._plain("k", "{missing}", given="x"), "{missing}")
+
+    def test_the_goal_list_stops_at_five_packages(self):
+        packages = {f"org.example.p{index}": package(100 - index) for index in range(6)}
+        goals = [line for line in self.lead.goals_block(packages) if line.startswith("> - ")]
+        self.assertEqual(len(goals), 5)
+
+    def test_a_class_without_a_coordinate_contributes_no_fence(self):
+        broken = package(80)
+        broken["key_classes"][0]["rel"] = ""
+        self.assertEqual(self.lead.source_fence({"org.example": broken}), [])
+
+    def test_a_span_that_cannot_be_built_contributes_no_fence(self):
+        with mock.patch.object(self.lead._excerpt, "block", return_value=""):
+            self.assertEqual(self.lead.source_fence({"org.example": package(80)}), [])
+
+    def test_a_class_without_a_block_is_skipped_for_the_next_one(self):
+        two = package(80, classes=2)
+        blocks = ["", "```java\n// Widget1.java:8\nvoid run() {}\n```"]
+        with mock.patch.object(self.lead._excerpt, "first_span", return_value=(1, 2)), \
+                mock.patch.object(self.lead._excerpt, "block", side_effect=blocks):
+            fence = self.lead.source_fence({"org.example": two})
+        self.assertIn("Widget1.java:8", "\n".join(fence))
+
+    def test_a_term_the_glossary_translates_reads_as_its_pair(self):
+        with mock.patch.object(self.lead._glossary, "aliases",
+                               return_value={"多版本映射": "MVMap"}):
+            self.assertEqual(self.lead.term_pair("MVMap"), "多版本映射（MVMap）")
 
 
 if __name__ == "__main__":

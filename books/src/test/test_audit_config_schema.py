@@ -90,6 +90,10 @@ class GateOutputTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        # loading a module for this book rebinds the process config: put it back after
+        config = __import__("lib._config", fromlist=["current"])
+        previous = config.current()
+        self.addCleanup(lambda: __import__("lib._config", fromlist=["reset"]).reset(previous))
         self.gate = _fixture.load_module(self.root, "config_schema")
 
     def test_a_clean_registry_reports_nothing_and_exits_zero(self):
@@ -117,6 +121,17 @@ class GateOutputTest(unittest.TestCase):
             self.assertEqual(self.gate.main([]), 1)
         self.assertIn("k0", buffer.getvalue())
         self.assertIn("k1", buffer.getvalue())
+
+    def test_a_missing_config_file_reads_as_empty(self):
+        absent = os.path.join(self.root, "absent.json")
+        with mock.patch.object(self.gate.registry._config, "config_path", return_value=absent):
+            self.assertEqual(self.gate.registry.load("style.json"), {})
+
+    def test_a_config_file_with_no_keys_is_skipped(self):
+        with open(os.path.join(self.root, "data", "config", "style.json"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("{}")
+        self.assertIsInstance(self.gate.registry.findings(), list)
 
 
 if __name__ == "__main__":

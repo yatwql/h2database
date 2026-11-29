@@ -8,7 +8,7 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -321,6 +321,45 @@ class LongChapterTest(unittest.TestCase):
         self.assertEqual(payload["findings"], [finding])
         with open(payload["output"], encoding="utf-8") as fh:
             self.assertTrue(json.load(fh)["truncated"])
+
+class ReviewHelperEdgesTest(unittest.TestCase):
+    """A missing section, a chapter without a title, and a reply the model wrapped in prose."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "review_paragraph")
+
+    def test_a_named_section_that_does_not_exist_is_a_usage_error(self):
+        with self.assertRaises(self.mod._errors.ToolError):
+            self.mod.target_text("ch1-test.md", ["# 第1章 测试", "", "正文。"],
+                                 "第1章 测试", "9.9 不存在")
+
+    def test_a_chapter_without_a_title_reads_the_whole_file(self):
+        lines = ["## 1.1 小节", "", "正文。"]
+        self.assertEqual(self.mod._chapter_bounds(lines, ""), (0, len(lines)))
+
+    def test_a_malformed_array_is_skipped_for_the_next_one(self):
+        reply = 'prose [not json] then [{"section": "1.1", "quote": "q"}]'
+        self.assertEqual(len(self.mod.parse_findings(reply) or []), 1)
+
+    def test_a_reply_that_is_not_findings_has_no_objects(self):
+        self.assertIsNone(self.mod._finding_objects({"a": 1}))
+
+    def test_a_provider_failure_is_recorded_and_reported(self):
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(self.mod._llm, "complete",
+                              side_effect=self.mod._llm.LLMError("down")),
+            mock.patch.object(self.mod._llm_contract, "record") as record,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(stderr),
+        ):
+            code = self.mod.main(["--chapter", "ch1-test.md"])
+        self.assertEqual(code, 1)
+        record.assert_called_once()
+        self.assertIn("模型调用失败", stderr.getvalue())
 
 
 if __name__ == "__main__":

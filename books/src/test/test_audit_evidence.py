@@ -100,6 +100,10 @@ class DensityFloorTest(FixtureCase):
         self.assertIn("ch1-test.md", payload["files"])
         self.assertEqual(payload["below"], [])
 
+    def test_a_shortfall_list_is_printed_under_the_table(self):
+        text = self.module("evidence").render({}, {}, ["ch1.md 坐标 1.0 < 3.0"])
+        self.assertIn("FAIL ch1.md 坐标 1.0 < 3.0", text)
+
 
 if __name__ == "__main__":
     unittest.main()

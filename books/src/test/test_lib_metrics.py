@@ -8,6 +8,7 @@ import os
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 import _fixture
 
@@ -126,6 +127,45 @@ class ArtifactMetricsTest(unittest.TestCase):
         self.assertEqual(row["pages"], 1)
         self.assertEqual(row["type3"], 0)
 
+    def test_a_pdf_with_fonts_images_and_an_outline_reports_them(self):
+        from pypdf import PdfWriter
+        from pypdf.generic import DictionaryObject, NameObject
+
+        path = os.path.join(self.tmp.name, "rich.pdf")
+        writer = PdfWriter()
+        page = writer.add_blank_page(width=595, height=842)
+        font = DictionaryObject({NameObject("/BaseFont"): NameObject("/ABCDEF+DejaVuSans")})
+        image = DictionaryObject({NameObject("/Subtype"): NameObject("/Image")})
+        form = DictionaryObject({NameObject("/Subtype"): NameObject("/Form")})
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): font}),
+            NameObject("/XObject"): DictionaryObject({NameObject("/Im1"): image,
+                                                      NameObject("/Im2"): image,
+                                                      NameObject("/Fm1"): form}),
+        })
+        parent = writer.add_outline_item(title="第1章", page_number=0)
+        writer.add_outline_item(title="1.1 小节", page_number=0, parent=parent)
+        with open(path, "wb") as fh:
+            writer.write(fh)
+        row = self.metrics.artifact(path)
+        self.assertEqual(row["fonts"], ["DejaVuSans"])
+        self.assertEqual(row["images"], 2)
+        self.assertEqual(row["outline"], 2)
+
+    def test_a_page_whose_text_cannot_be_extracted_counts_as_empty(self):
+        import pypdf
+        from pypdf import PdfWriter
+
+        path = os.path.join(self.tmp.name, "broken-text.pdf")
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(path, "wb") as fh:
+            writer.write(fh)
+        with mock.patch.object(pypdf.PageObject, "extract_text",
+                               side_effect=RuntimeError("broken")):
+            row = self.metrics.artifact(path)
+        self.assertEqual(row["chars"], 0)
+
     def test_an_unknown_extension_is_refused(self):
         path = os.path.join(self.tmp.name, "book.txt")
         open(path, "w", encoding="utf-8").close()
@@ -157,6 +197,16 @@ class ManuscriptEdgesTest(unittest.TestCase):
     def test_a_fence_that_draws_a_box_is_a_diagram(self):
         row = self.measure("# 第1章 测试\n\n```text\n┌───┐\n│ a │\n└───┘\n```\n")
         self.assertEqual(row["diagram_blocks"], 1)
+
+    def test_nested_and_sibling_sections_are_counted_as_thin(self):
+        text = ("# 第1章 测试\n\n## 1.1 甲\n\n短。\n\n### 1.1.1 乙\n\n也短。\n\n"
+                "## 1.2 丙\n\n还是短。\n")
+        self.assertGreaterEqual(self.measure(text)["thin_sections"], 1)
+
+    def test_a_section_with_long_prose_is_not_thin(self):
+        long_prose = "这是一段足够长的正文。" * 30
+        text = f"# 第1章 测试\n\n## 1.1 甲\n\n{long_prose}\n\n## 1.2 乙\n\n短。\n"
+        self.assertEqual(self.measure(text)["thin_sections"], 1)
 
 
 class ArtifactTreeTest(unittest.TestCase):

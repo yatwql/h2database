@@ -578,6 +578,43 @@ class EditorialFloorTest(FixtureCase):
         for preset, rules in presets.items():
             self.assertEqual(set(rules), names, preset)
 
+class EditorialInventoryEdgesTest(FixtureCase):
+    """Resolving the baseline, measuring the book, and a write that cannot land."""
+
+    def test_the_baseline_path_is_resolved_when_asked(self):
+        self.assertTrue(self.module("editorial").baseline_path().endswith("editorial.json"))
+
+    def test_measure_reports_the_profile_rules_and_files(self):
+        editorial = self.module("editorial")
+        profile = {"profile": "tutorial", "problems": [],
+                   "rules": {spec["name"]: {"enabled": False, "min_items": 0}
+                             for spec in editorial.ELEMENTS}}
+        with mock.patch.object(editorial._editorial, "load_profile", return_value=profile), \
+                mock.patch.object(editorial._config, "chapter_coverage", return_value={}):
+            metrics = editorial.measure()
+        for key in ("profile", "rules", "files", "problems"):
+            self.assertIn(key, metrics)
+
+    def test_a_baseline_that_cannot_be_written_is_an_error(self):
+        editorial = self.module("editorial")
+        with mock.patch.object(editorial._baseline, "save_at", side_effect=OSError("denied")):
+            with self.assertRaises(SystemExit):
+                editorial.save_baseline({"profile": "tutorial", "files": []})
+
+    def test_configuration_problems_are_printed_with_the_report(self):
+        editorial = self.module("editorial")
+        metrics = {"profile": "tutorial", "rules": {}, "files": [], "problems": ["bad key"]}
+        buffer = io_mod.StringIO()
+        with mock.patch.object(editorial, "measure", return_value=metrics), \
+                mock.patch.object(editorial, "load_baseline", return_value={}), \
+                redirect_stdout(buffer):
+            editorial.main([])
+        self.assertIn("configuration: bad key", buffer.getvalue())
+
+    def test_a_blockquote_line_that_is_not_an_item_is_skipped(self):
+        text = "> **学习目标**:\n> 一句说明。\n> - 第一条\n> - 第二条\n"
+        self.assertEqual(self.module("editorial").blockquote_items(text, "学习目标"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

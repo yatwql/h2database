@@ -43,6 +43,11 @@ class FileLengthUnitTest(unittest.TestCase):
             self.assertTrue(os.path.isabs(path))
             self.assertIsInstance(kind, str)
 
+    def test_a_non_numeric_growth_limit_falls_back_to_the_default(self):
+        with mock.patch.object(self.measure._config, 'STYLE_POLICY',
+                               {'thresholds': {'ledger_growth': 'many'}}):
+            self.assertEqual(self.measure.growth_limit(), self.measure.GROWTH_DEFAULT)
+
     def test_main_reports_the_length_budgets(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -185,6 +190,13 @@ class FileLengthEdgeTest(unittest.TestCase):
 
     def test_update_ledger_without_a_ledger_updates_nothing(self):
         self.assertEqual(self.ledger_mod.update_ledger(self.root), 0)
+
+    def test_a_dry_run_reports_the_rows_and_writes_nothing(self):
+        body = "| `src/python/chapters.py` 3 行 | 占比 97%，拆法 |\n"
+        path = self.ledger(body)
+        self.ledger_mod.update_ledger(self.root, dry_run=True)
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), body)
 
     def test_update_ledger_leaves_a_row_for_a_missing_file_alone(self):
         body = "| `src/python/gone.py` 3 行 | 占比 1%，拆法 |\n"

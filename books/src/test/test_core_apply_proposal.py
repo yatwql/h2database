@@ -142,6 +142,58 @@ class ApplyProposalTest(unittest.TestCase):
         self.assertEqual(rates["chapter"], "")
         self.assertEqual(rates["sections"], 1)
 
+class ProposalLoadEdgesTest(unittest.TestCase):
+    """The proposal file's own errors, and the section that has no paragraph yet."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "apply_proposal")
+
+    def write(self, text: str) -> str:
+        path = os.path.join(self.root, "data", "tmp", "proposal.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def test_a_proposal_that_is_not_json_is_a_usage_error(self):
+        with self.assertRaises(self.mod._errors.ToolError) as caught:
+            self.mod.load(self.write("{not json"))
+        self.assertIn("not valid JSON", str(caught.exception))
+
+    def test_a_proposal_without_its_text_is_a_usage_error(self):
+        path = self.write(json.dumps({"task": "lead", "file": "ch1-test.md"}))
+        with self.assertRaises(self.mod._errors.ToolError) as caught:
+            self.mod.load(path)
+        self.assertIn("missing", str(caught.exception))
+
+    def test_a_section_that_has_no_paragraph_yet_starts_at_its_body(self):
+        lines = ["# 第1章 测试", "", "## 1.1 小节", "", "### 1.1.1 子节", ""]
+        start, end = self.mod.paragraph_span(lines, "1.1 小节")
+        self.assertEqual(start, end)
+
+    def test_a_gated_rate_that_falls_is_named(self):
+        key = self.mod.reader.GATED[0]
+        before = dict.fromkeys(self.mod.reader.GATED, 50.0)
+        after = dict(before, **{key: 10.0})
+        dropped = self.mod.measure_drop(before, after)
+        self.assertTrue(any("→" in item for item in dropped), dropped)
+
+    def test_json_mode_reports_the_problems_it_refused(self):
+        path = self.write(json.dumps({
+            "task": "lead", "file": "ch1-test.md", "section": "1.1 小节",
+            "text": "小结改成一句，没有出处。", "facts": {},
+        }))
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main([path, "--json"])
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(code, 1)
+        self.assertFalse(payload["applied"])
+        self.assertTrue(payload["problems"])
+
 
 if __name__ == "__main__":
     unittest.main()
