@@ -514,5 +514,45 @@ class RustAnalyzerBranchesTest(unittest.TestCase):
         self.assertEqual(module.units[0].summary, "")
 
 
+class CallPathTest(unittest.TestCase):
+    """`paths`: entry -> sink chains the tree can prove, with the break marked."""
+
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+
+    def write(self, rel: str, body: str) -> None:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+
+    def analyze(self):
+        return languages.get("java").analyze(self.root)
+
+    def test_a_chain_follows_the_call_into_the_next_method(self):
+        self.write("a/A.java", "package a;\npublic class A {\n"
+                               "    public void run() {\n        B.step();\n    }\n}\n")
+        self.write("a/B.java", "package a;\npublic class B {\n"
+                               "    public static void step() {\n        C.work();\n    }\n}\n")
+        self.write("a/C.java", "package a;\npublic class C {\n"
+                               "    public static void work() {\n        int x = 1;\n    }\n}\n")
+        rows = self.analyze()["packages"]["a"]["paths"]
+        chain = next(r for r in rows if r["entry"] == "run")
+        self.assertEqual(chain["sink"], "C.work")
+        self.assertEqual(chain["hops"], 2)
+        self.assertEqual(chain["broken_at"], "")
+
+    def test_a_call_outside_the_tree_marks_where_the_walk_stopped(self):
+        self.write("a/A.java", "package a;\npublic class A {\n"
+                               "    public void run() {\n        Elsewhere.go();\n    }\n}\n")
+        rows = self.analyze()["packages"]["a"]["paths"]
+        self.assertEqual(rows[0]["broken_at"], "Elsewhere.go")
+        self.assertEqual(rows[0]["hops"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

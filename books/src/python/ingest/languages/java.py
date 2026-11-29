@@ -115,7 +115,25 @@ class JavaAnalyzer(Analyzer):
         return Module(package=package, path=os.path.dirname(os.path.relpath(path)).replace(os.sep, '/'),
                       summary=summary, lines=lines, depends_on=deps, units=units,
                       failures=self.failures_in(text, spans, rel),
-                      invariants=self.invariants_in(text, spans, rel))
+                      invariants=self.invariants_in(text, spans, rel),
+                      calls=self.calls_in(text, rel))
+
+    def calls_in(self, text: str, rel: str) -> list[dict]:
+        """`entry -> call` rows: a public method body calling another class's method.
+
+        Only cross-class calls are recorded: a call on `this` stays inside the method the
+        row already names, and a call on a value whose type this scan cannot see (a
+        variable, a parameter) has no name to follow — the path stops there, which is what
+        `broken_at` reports rather than a guess.
+        """
+        rows: list[dict] = []
+        for line, method, start, end in _bodies(text):
+            for call in CALL_RE.finditer(text, start, end):
+                rows.append({'entry': method, 'entry_line': line,
+                             'call': f'{call.group(1)}.{call.group(2)}',
+                             'line': text.count('\n', 0, call.start()) + 1,
+                             'rel': rel})
+        return rows
 
     def failures_in(self, text: str, spans: list[tuple[int, int]], rel: str) -> list[dict]:
         """Every throw site and every declared `throws`, in source order.
@@ -260,6 +278,33 @@ def _comment_spans(text: str) -> list[tuple[int, int]]:
 def _blank_comments(text: str, spans: list[tuple[int, int]]) -> str:
     """The source with every comment replaced by spaces, lines and offsets kept."""
     return _blank(text, spans)
+
+
+CALL_RE = re.compile(r'\b([A-Z]\w*)\.(\w+)\s*\(')
+# A method's body is brace-matched from its declaration; `}` inside a literal or a comment
+# would end it early, so the scan counts braces on the code-only text.
+
+
+def _bodies(text: str) -> list[tuple[int, str, int, int]]:
+    """`(line, method, start, end)` for every declared method body, in source order."""
+    code = _code_only(text)
+    out: list[tuple[int, str, int, int]] = []
+    for match in METHOD_RE.finditer(code):
+        start = code.find('{', match.end())
+        if start < 0:
+            continue
+        depth, i = 0, start
+        while i < len(code):
+            if code[i] == '{':
+                depth += 1
+            elif code[i] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        line = code.count('\n', 0, match.start()) + 1
+        out.append((line, match.group(1), start, i))
+    return out
 
 
 def _string_spans(text: str) -> list[tuple[int, int]]:

@@ -21,7 +21,9 @@ from collections.abc import Callable
 from api_sections import counted_packages
 from lib import _mdutil
 
-UNKNOWN_CELL = _mdutil.UNKNOWN_CELL   # a reason the source does not state is a dash
+UNKNOWN_CELL = _mdutil.UNKNOWN_CELL
+# Sinks that are pure plumbing: a path through them says nothing about flow.
+TRIVIAL_SINKS = {'Utils', 'DataUtils', 'StringUtils', 'MathUtils', 'SysProperties'}   # a reason the source does not state is a dash
 MODE_LABELS = {'throw': '`throw`', 'throws': '声明 `throws`'}
 KIND_LABELS = {'assert': '`assert`', 'comment': '注释'}
 # A cell that stops mid-token reads as a typo or a different identifier. The adapter cuts
@@ -46,6 +48,50 @@ def failure_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
                          item.get('reason') or UNKNOWN_CELL,
                          f"`{rel}:{item['line']}`" if rel else UNKNOWN_CELL))
     return rows
+
+
+def _as_int(value: str) -> int:
+    """The number in a table cell, or 0 when the cell is not one."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def path_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str, str]]:
+    """(package, entry, sink, hops, coordinate pair) for the chains worth printing.
+
+    A chain is only a chain when both ends are in the tree: `broken_at` marks where static
+    resolution stopped, and the cell says so instead of naming a target the scan guessed.
+
+    Two filters keep the table readable rather than exhaustive: a chain that ends at an
+    exception factory (nearly every method can throw) says nothing about flow, and the same
+    entry-to-sink pair reached twice is one row. What survives is entry → logic, which is
+    what the section is for; the intro sentence states both filters.
+    """
+    seen: set[tuple[str, str, str]] = set()
+    rows: list[tuple[str, str, str, str, str]] = []
+    for pkg, info in pkgs_sorted:
+        for item in info.get('paths') or []:
+            sink_class = item['sink'].split('.')[0]
+            if sink_class.endswith(('Exception', 'Error')) or sink_class in TRIVIAL_SINKS:
+                continue
+            key = (item['entry'], item['entry_rel'],
+                   item.get('broken_at') or item['sink'])
+            if key in seen:
+                continue
+            seen.add(key)
+            entry = f"`{item['entry']}` · `{item['entry_rel']}:{item['entry_line']}`"
+            if item.get('broken_at'):
+                sink = f'静态解析中断于 `{item["broken_at"]}`'
+                coord = UNKNOWN_CELL
+            else:
+                sink = f"`{item['sink']}` · `{item['sink_rel']}:{item['sink_line']}`"
+                coord = f"`{item['sink_rel']}:{item['sink_line']}`"
+            rows.append((pkg, entry, sink, str(item['hops']), coord))
+    # hops is written by the extractor as an int in a string cell; a row that lost it
+    # sorts last instead of raising mid-render
+    return sorted(rows, key=lambda row: -_as_int(row[3]))
 
 
 def invariant_rows(pkgs_sorted: list) -> list[tuple[str, str, str, str]]:
@@ -183,6 +229,17 @@ def risk_sections(cn: int, ctx: dict, *, table: Callable, mark: Callable,
         else '本章主责包没有记录失败入口：适配器未抽取该语言的异常，或源码里没有抛出点。',
         ['类型', '抛出方式', '触发点', '源码坐标'],
         [list(row[1:]) for row in _shown(failures, cap)], cap, table))
+    paths = path_rows(pkgs_sorted)
+    if paths:
+        shown = paths[:cap]
+        L += [f'## {cn}.3.6 调用路径', '']
+        L += mark('paths', _block(
+            f'本章主责包中，从公开方法出发能沿本仓代码走通的调用链 {len(paths)} 条'
+            f'（按跳数降序，下表取 {min(len(paths), cap)} 条）。只列以业务流程为终点的链：'
+            '以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。'
+            '每一跳都在源码里，断链处标为静态解析中断，不猜目标。',
+            ['入口', '关键一跳/终点', '跳数', '终点坐标'],
+            [list(row[1:]) for row in shown], cap, table))
     L += [f'## {cn}.3.5 不变量', '']
     L += mark('invariants', _block(
         invariant_intro(invariants, cap, words) if invariants

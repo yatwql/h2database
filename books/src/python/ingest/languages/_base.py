@@ -73,8 +73,12 @@ class Module:
     units: list[Unit] = field(default_factory=list)
     failures: list[dict] = field(default_factory=list)
     invariants: list[dict] = field(default_factory=list)
+    # `entry -> call` rows a language adapter observed in method bodies, unresolved: only a
+    # walk over the whole tree can say whether the called method is in this codebase, so the
+    # resolution happens once, in `analyze`, not per file.
+    calls: list[dict] = field(default_factory=list)
 
-    def as_dict(self) -> dict:
+    def as_dict(self, paths: list[dict] | None = None) -> dict:
         units = [u.as_dict() for u in sorted(self.units, key=lambda u: -u.lines)]
         return {
             'path': self.path, 'summary': self.summary, 'files': self.files,
@@ -82,9 +86,69 @@ class Module:
                                                             key=lambda kv: -kv[1])[:8]),
             'failures': self.failures,
             'invariants': self.invariants,
+            'paths': paths or [],
             'classes': units,
             'public_classes': [u['name'] for u in units if u['public']],
         }
+
+
+def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
+    """`(class, method) -> {rel, line}` for every public method the tree declares."""
+    index: dict[tuple[str, str], dict] = {}
+    for module in modules.values():
+        for unit in module.units:
+            for name, line in unit.api_lines.items():
+                index.setdefault((unit.name, name), {'rel': unit.rel, 'line': line})
+    return index
+
+
+def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> list[dict]:
+    """Entry → sink chains the tree can prove, for one package.
+
+    A call row says "this method calls `Type.method(` on line N". Whether `Type.method` is
+    in this codebase is only knowable once every file has been read, so the chain is built
+    here: follow each call to the declaring method's own first call, up to `hops`, and stop
+    where the target is not in the tree. `broken_at` names the call that stopped it — the
+    static resolution broke there, and the block says so instead of guessing a target.
+    """
+    index = _method_index(modules)
+    # where a method's own body first calls out of its class: following the chain means
+    # asking "what does this method call", which the call rows already say by entry name
+    callers: dict[tuple[str, str], dict] = {}
+    for module in modules.values():
+        for row in module.calls:
+            callers.setdefault((row['rel'], row['entry']), row)
+    module = modules[package]
+    out: list[dict] = []
+    for row in module.calls:
+        chain = [{'call': row['call'], 'rel': row['rel'], 'line': row['line']}]
+        target = (row['call'].split('.')[0], row['call'].split('.')[-1])
+        broken = ''
+        for _ in range(hops):
+            where = index.get(target)
+            if where is None:
+                broken = '.'.join(target)
+                break
+            chain.append({'call': '.'.join(target), 'rel': where['rel'], 'line': where['line']})
+            nxt = callers.get((where['rel'], target[1]))
+            if nxt is None or nxt['call'] == '.'.join(target):
+                break
+            target = (nxt['call'].split('.')[0], nxt['call'].split('.')[-1])
+        # a chain that never left the first call is still worth a row when the walk was cut
+        # short: "静态解析中断于 X" is the finding, and dropping it would hide the break
+        if len(chain) < 2 and not broken:
+            continue
+        out.append({
+            'entry': row['entry'],
+            'entry_rel': row['rel'],
+            'entry_line': row['entry_line'],
+            'sink': chain[-1]['call'],
+            'sink_rel': chain[-1]['rel'],
+            'sink_line': chain[-1]['line'],
+            'hops': len(chain) - 1,
+            'broken_at': broken,
+        })
+    return sorted(out, key=lambda p: (-p['hops'], p['entry'], p['entry_line']))
 
 
 def coordinate_path(root: str, rel: str) -> str:
@@ -159,6 +223,7 @@ class Analyzer:
             target.units.extend(fragment.units)
             target.failures.extend(coordinates(root, fragment.failures))
             target.invariants.extend(coordinates(root, fragment.invariants))
+            target.calls.extend(coordinates(root, fragment.calls))
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count
@@ -169,7 +234,8 @@ class Analyzer:
             'totals': {'packages': len(modules),
                        'files': sum(m.files for m in modules.values()),
                        'lines': sum(m.lines for m in modules.values())},
-            'packages': {name: module.as_dict() for name, module in sorted(modules.items())},
+            'packages': {name: module.as_dict(resolve_paths(modules, name))
+                         for name, module in sorted(modules.items())},
         }
 
     def discover(self, root: str) -> list[str]:

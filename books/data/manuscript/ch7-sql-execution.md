@@ -17,6 +17,36 @@
 
 ## 7.1 JDBC 层入口
 
+下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标，读代码时可以直接照着跳。
+
+<!-- generated:paths -->
+
+本章主责包中，从公开方法出发能沿本仓代码走通的调用链 172 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
+| --- | --- | --- | --- |
+| `getValue` · `org/h2/expression/IntervalOperation.java:199` | `IntervalUtils.validateInterval` · `org/h2/util/IntervalUtils.java:603` | 3 | `org/h2/util/IntervalUtils.java:603` |
+| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | 静态解析中断于 `Value.cache` | 2 | — |
+| `getValue` · `org/h2/expression/function/FileFunction.java:56` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `parseDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:208` | 静态解析中断于 `Value.cache` | 2 | — |
+| `applyJSON` · `org/h2/expression/Format.java:51` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
+| `getValue` · `org/h2/expression/ArrayElementReference.java:36` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
+| `getValue` · `org/h2/expression/TimeZoneOperation.java:42` | `DateTimeUtils.decrementDateValue` · `org/h2/util/DateTimeUtils.java:959` | 2 | `org/h2/util/DateTimeUtils.java:959` |
+| `getValue` · `org/h2/expression/FieldReference.java:44` | `JSONStringSource.normalize` · `org/h2/util/json/JSONStringSource.java:40` | 2 | `org/h2/util/json/JSONStringSource.java:40` |
+| `getValue` · `org/h2/expression/CompatibilityDatePlusTimeOperation.java:68` | 静态解析中断于 `Value.cache` | 2 | — |
+| `update` · `org/h2/command/dml/Set.java:85` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
+| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateAndTimeFromValue` · `org/h2/util/DateTimeUtils.java:479` | 1 | `org/h2/util/DateTimeUtils.java:479` |
+| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.absoluteDayFromDateValue` · `org/h2/util/DateTimeUtils.java:873` | 1 | `org/h2/util/DateTimeUtils.java:873` |
+| `dateadd` · `org/h2/expression/function/DateTimeFunction.java:642` | `DateTimeUtils.dateValueFromAbsoluteDay` · `org/h2/util/DateTimeUtils.java:902` | 1 | `org/h2/util/DateTimeUtils.java:902` |
+| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | `JSR310Utils.valueToLocalDateTime` · `org/h2/util/JSR310Utils.java:112` | 1 | `org/h2/util/JSR310Utils.java:112` |
+| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `LocalTime.ofNanoOfDay` | 1 | — |
+| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetTime.of` | 1 | — |
+| `formatDateTime` · `org/h2/expression/function/DateTimeFormatFunction.java:139` | 静态解析中断于 `OffsetDateTime.of` | 1 | — |
+| `getValue` · `org/h2/expression/function/CSVWriteFunction.java:31` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 1 | `org/h2/value/ValueInteger.java:62` |
+| `getValue` · `org/h2/expression/function/SubstringFunction.java:32` | 静态解析中断于 `Value.cache` | 1 | — |
+| `getValue` · `org/h2/expression/function/TruncateValueFunction.java:33` | 静态解析中断于 `ZERO.equals` | 1 | — |
+<!-- /generated -->
+
 本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常，下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身，`Store` 这类是提供 `*Exception` 工厂的类型，声明行的类型则是方法签名里 `throws` 的异常。
 
 清单开在这一节，是因为它按包横跨全章，不属于任何一个小节：`command.ddl` 与 `command.dml` 的语句实现要到 §7.4 才展开，`expression` 与 `expression.function` 的求值在 §7.6。读具体语句时回到这里对一行，比在六节里各找一遍省事。

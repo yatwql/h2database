@@ -75,6 +75,7 @@ def build_outline() -> dict:
                 # renderer then prints an empty block instead of failing
                 'failures': entry.get('failures') or [],
                 'invariants': entry.get('invariants') or [],
+                'paths': entry.get('paths') or [],
                 'key_classes': [
                     {'name': c['name'], 'lines': c['lines'], 'summary': c['summary'],
                      'public_methods': c['public_methods'],
