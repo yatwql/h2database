@@ -7,6 +7,7 @@ import sys as _sys
 # make the shared package importable when the script runs standalone
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
+import json
 import re
 
 import html_cache
@@ -380,6 +381,18 @@ for raw_line in cover_text.strip().split('\n'):
 if cover_info_table:
     cover_info_table += '</tbody>\n</table>\n'
 
+# The chapter nav follows the manuscript's own H1 headings: the renderer must not know
+# which chapters a book has, and an `id` that disagrees with the heading's anchor sends the
+# prev/next links nowhere.
+chapter_nav = [
+    {'id': _mdutil.slugify(title), 'title': title}
+    for level, title, _anchor, _line in toc_entries
+    if level == 1
+]
+chapter_nav_json = json.dumps(chapter_nav, ensure_ascii=False)
+# One key per book, so two books open in the same browser do not share a sidebar state.
+sidebar_key = _mdutil.slugify(_config.project('running_head', _config.TITLE)) + '-sidebar-collapsed'
+
 HTML = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -425,7 +438,7 @@ HTML = f"""<!DOCTYPE html>
 // the original button is replaced.
 (function() {{
     const body = document.body;
-    const KEY = 'h2-doc-sidebar-collapsed';
+    const KEY = '{sidebar_key}';
     if (localStorage.getItem(KEY) === '1') {{
         body.classList.add('sidebar-collapsed');
     }}
@@ -582,20 +595,7 @@ content.insertBefore(breadcrumb, content.firstChild);
 
 // Chapter navigation (prev/next)
 (function() {{
-const chapters = [
-  {{ id: '第1章-总体架构', title: '总体架构与分层模块划分' }},
-  {{ id: '第2章-分层模块划分', title: '分层模块划分' }},
-  {{ id: '第3章-核心包结构', title: '核心包结构' }},
-  {{ id: '第4章-核心模块详解', title: '核心模块详解' }},
-  {{ id: '第5章-核心流程解读', title: '核心流程解读' }},
-  {{ id: '第6章-h2-数据库核心算法分析', title: '{_config.project("breadcrumb_root", "源码分析")}' }},
-  {{ id: '第7章-sql-执行全流程', title: 'SQL 执行全流程' }},
-  {{ id: '第8章-查询优化器', title: '查询优化器' }},
-  {{ id: '第9章-持久化引擎深度解析', title: '持久化引擎深度解析' }},
-  {{ id: '第10章-锁实现与并发控制', title: '锁实现与并发控制' }},
-  {{ id: '第11章-核心源代码导读指引', title: '开发指南与调试' }},
-  {{ id: '第12章-总结', title: '总结与对比' }},
-];
+const chapters = {chapter_nav_json};
 const nav = document.createElement('div');
 nav.id = 'chapter-nav';
 

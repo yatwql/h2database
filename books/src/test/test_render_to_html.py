@@ -5,7 +5,9 @@ These exercise the error and edge branches (missing files, empty inputs,
 threshold violations, alternate CLI modes) that the happy-path tests skip.
 """
 
+import json
 import os
+import re
 import sys
 import unittest
 
@@ -58,6 +60,26 @@ class TestHtmlCoverBranches(Base):
         with open(html_path, encoding='utf-8') as fh:
             html = fh.read()
         self.assertIn('cover-info', html)
+
+    def test_the_chapter_nav_follows_the_manuscript_not_a_hardcoded_list(self):
+        # the renderer serves any book: its prev/next list has to come from this book's
+        # own H1 headings, and every id must match the heading anchor
+        self.write('data/manuscript/ch1-test.md', '# 第1章 测试章节\n\n正文。\n')
+        self.write('data/manuscript/cover.md', self.RICH_COVER)
+        self.run_script('merge.py')
+        code, out = self.run_script('to_html.py')
+        self.assertEqual(code, 0, out[-300:])
+        with open(os.path.join(self.root, 'dist', 'test-book.html'), encoding='utf-8') as fh:
+            html = fh.read()
+        nav = re.search(r'const chapters = (\[.*?\]);', html, re.S)
+        if nav is None:
+            self.fail('chapter nav missing')
+        entries = json.loads(nav.group(1))
+        self.assertTrue(entries)
+        self.assertIn('第1章 测试章节', [entry['title'] for entry in entries])
+        ids = set(re.findall(r'id="([^"]+)"', html))
+        self.assertEqual([entry['id'] for entry in entries if entry['id'] not in ids], [])
+        self.assertNotIn('h2-doc-sidebar-collapsed', html)
 
     def test_missing_merged_md(self):
         _code, out = self.run_script('to_html.py')

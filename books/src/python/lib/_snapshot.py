@@ -74,7 +74,7 @@ def looks_like_snapshot(path: str) -> bool:
 def resolve(label: str, base: str | None = None) -> str | None:
     """Directory of a snapshot by name, or by a name it ends with.
 
-    Accepts `2026-06-11`, `2026-06-11-june` and `h2-book/2026-06-11-june`, because the
+    Accepts `2026-06-11`, `2026-06-11-june` and `<book>/2026-06-11-june`, because the
     layout changed once and the label a person types should not have to.
     """
     base = base or root()

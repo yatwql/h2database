@@ -12,6 +12,7 @@
 ## [0.3-dev] - 开发中（未发布）
 
 ### 变更
+- **渲染器不再认识某一本书**：`render/to_html.py` 里写死的 12 章导航表（含「第6章-h2-…」）改为从手稿的 H1 派生，侧栏折叠状态的 localStorage 键也按书名生成（`<书名>-sidebar-collapsed`）；`lib/_snapshot.py` 的示例路径去掉了书名。换一本书渲染时导航表跟着换，`getElementById` 的 id 与标题锚点由同一函数生成。
 - **一个产物只说一次「完成」**：TUI 把每步的 `ok` 直接翻成「产物：完成」，而 Markdown 等多步产物（Markdown = `cover_stats` + `rebuild_merged`、归档 = `archive` + `archive_release`）因此各报一行、耗时还不同。现在按产物的末步聚合，打印一次「`Markdown：完成（0.20s）`」，时长为各步之和。
 - **章首条目的文案离开代码**：学习目标条目、源码围栏导语、术语对照行改由 `data/templates/templates.toml` 提供（`goals_package`、`goals_type`、`fence_lead`、`terms_intro`、`term_line`），`ingest/lead_sections.py` 通过 `tpl` 渲染、取不到就用内置文案；`style_schema.py` 的模板白名单同步登记这五个键，翻译版改文案不必动代码。
 - **产物比对按类型配对**：`audit/compare.py` 原来按文件名配对产物，两个版本命名不同时（`20260615.pdf` 与 `h2-source-code-analysis.pdf`）整节静默为空；现在按「是什么」配对，并把印刷版 PDF 与标准版分开列。
