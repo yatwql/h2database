@@ -11,7 +11,17 @@ import functools
 import re
 import unicodedata
 
-from lib import _config
+
+def _conf():
+    """The active book's config, resolved per call.
+
+    A module-level `from lib import _config` keeps the book that was active when this
+    module was imported; a process that switches books (the test fixture does) would then
+    read the previous one.
+    """
+    from lib import _config as config_module  # noqa: PLC0415 - resolved per call
+
+    return config_module
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The markdown shapes a layer below may name instead of re-spelling; the underscore
@@ -127,7 +137,7 @@ def excerpt_span_matches(body: list[str], source: list[str]) -> bool:
 
 def coord_count(text: str) -> int:
     """Source coordinates in the text, for the suffixes this book declares."""
-    return len(source_ref_re(tuple(_config.source_suffixes())).findall(text))
+    return len(source_ref_re(tuple(_conf().source_suffixes())).findall(text))
 
 
 # A Markdown table is a header row followed by a separator row. The renderer decides what
@@ -151,7 +161,7 @@ def sentence_split_re() -> re.Pattern[str]:
     head of the next sentence; the prose audits split on mark plus space. Two readers of
     one rule, so the second spelling lives here as well.
     """
-    endings = re.escape(_config.sentence_endings()) + r".!?"
+    endings = re.escape(_conf().sentence_endings()) + r".!?"
     return re.compile(rf"(?<=[{endings}])\s*")
 
 

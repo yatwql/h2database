@@ -278,14 +278,16 @@ class TwoBooksTest(unittest.TestCase):
     def test_library_paths_follow_the_active_book(self):
         baseline = importlib.import_module("lib._baseline")
         llm = importlib.import_module("lib._llm")
-        for module, getter in (
-            (baseline, baseline.baseline_dir),
-            (llm, llm.provider_path),
-            (llm, llm.settings_path),
-        ):
-            inner = module._config  # the instance this module actually holds
-            with inner.use(inner.Config(self.two)):
+        # the modules resolve the active book per call, so the case rebinds the process
+        # instead of reaching into a private copy the module no longer holds
+        config = importlib.import_module("lib._config")
+        previous = config.current()
+        try:
+            config.reset(config.Config(self.two))
+            for getter in (baseline.baseline_dir, llm.provider_path, llm.settings_path):
                 self.assertTrue(getter().startswith(self.two), getter.__name__)
+        finally:
+            config.reset(previous)
 
     def test_the_library_defaults_to_the_parent_directory(self):
         self.assertEqual(_config.Config(self.one).library_dir(), self.tmp)
