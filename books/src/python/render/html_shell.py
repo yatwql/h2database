@@ -322,7 +322,20 @@ li { margin: 0.3em 0; }
 }
 @media print {
   #toc-page { page-break-after: always; }
-  #cover { page-break-after: always; }
+  /* the cover is one sheet: `min-height: 100vh` plus its padding overflows the page
+     box, and the stats block lands alone on sheet 2. Let the content size it, keep
+     the sheet break, and drop the on-screen scroll hint. */
+  #cover {
+    page-break-after: always; break-after: page; break-inside: avoid;
+    min-height: 0; padding: 10mm 6mm; justify-content: center;
+  }
+  #cover h1 { font-size: 2.15em; margin-bottom: 0.25em; }
+  #cover h2 { font-size: 1.15em; margin-bottom: 1.1em; }
+  #cover .divider { margin-bottom: 1.1em; }
+  #cover .desc { line-height: 1.65; margin-bottom: 1em; }
+  #cover .cover-info { margin: 0.9em auto; }
+  #cover .tags { margin-bottom: 1.2em; }
+  #cover .scroll-hint { display: none; }
   #sidebar { display: none; }
   #content { margin-left: 0; max-width: 760px; width: auto; padding: 0; }
   /* the printed TOC obeys the same column as the body: a 280px sidebar offset
