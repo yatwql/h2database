@@ -21,24 +21,9 @@ import datetime
 import json
 import os
 
+from lib._lazy import config as _config
+
 from . import _fsutil
-
-
-class _LazyConfig:
-    """Resolves `lib._config` on every attribute access, so a book switch is seen.
-
-    A module-level `from lib import _config` binds the book that was active at import
-    time; a process that switches books (the test fixture does) would read that one.
-    Call sites stay `_config.<name>`; only the binding moves behind this proxy.
-    """
-
-    def __getattr__(self, name: str):
-        from lib import _config as config_module  # noqa: PLC0415 - resolved per access
-
-        return getattr(config_module, name)
-
-
-_config = _LazyConfig()
 
 DEFAULT_NOTE = "Reviewed backlog: these findings are accepted, new ones fail."
 
@@ -48,7 +33,6 @@ DEFAULT_NOTE = "Reviewed backlog: these findings are accepted, new ones fail."
 # `records` keeps a measured series (timings, volume floors).
 SCHEMA = 1
 KINDS = ("accepted", "counts", "records")
-
 
 
 def baseline_dir() -> str:
@@ -92,9 +76,7 @@ def load_at(path: str) -> dict:
 
 
 def load_raw(name: str) -> dict:
-    """The recorded payload for a gate, whole: keys plus whatever else it carries.
-
-"""
+    """The recorded payload for a gate, whole: keys plus whatever else it carries."""
     return load_at(path_for(name))
 
 
@@ -104,12 +86,24 @@ def load_accepted(path: str) -> set[str]:
 
 
 def save(name: str, keys: set[str], note: str = "") -> str:
-    return save_at(path_for(name), {"accepted": sorted(keys)}, note,
-                   gate=name, kind="accepted", keyed_by="free-form key")
+    return save_at(
+        path_for(name),
+        {"accepted": sorted(keys)},
+        note,
+        gate=name,
+        kind="accepted",
+        keyed_by="free-form key",
+    )
 
 
-def save_at(path: str, payload: dict, note: str = "", gate: str = "",
-            kind: str = "accepted", keyed_by: str = "") -> str:
+def save_at(
+    path: str,
+    payload: dict,
+    note: str = "",
+    gate: str = "",
+    kind: str = "accepted",
+    keyed_by: str = "",
+) -> str:
     """Write a baseline under the shared envelope.
 
     `gate`/`kind`/`keyed_by` describe the file rather than the findings: which gate owns

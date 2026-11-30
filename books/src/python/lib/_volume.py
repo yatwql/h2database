@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 import os
 
-from lib import _config, _fsutil
+from lib import _fsutil
+from lib._lazy import config as _config
 
 BASELINE_NAME = 'content-volume.json'
 

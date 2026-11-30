@@ -21,7 +21,8 @@ import fnmatch
 import json
 import os
 
-from lib import _config, _fsutil
+from lib import _fsutil
+from lib._lazy import config as _config
 
 SCHEMA_NAME = "config-schema.json"
 # Files whose keys are part of a book's identity rather than the toolchain's policy.

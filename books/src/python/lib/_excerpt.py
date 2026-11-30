@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import os
 
-from lib import _config, _fsutil
+from lib import _fsutil
+from lib._lazy import config as _config
 
 # What a fence is labelled when the book's `[sources].suffixes` map says nothing: the
 # languages this toolchain ships adapters for.

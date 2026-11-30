@@ -13,7 +13,7 @@ import datetime
 import functools
 import os
 
-from lib import _config
+from lib._lazy import config as _config
 
 MAX_ARTIFACTS = 8
 TEXT_SUFFIXES = ('.html', '.epub', '.pdf', '.md')

@@ -16,7 +16,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from lib import _config
+from lib._lazy import config as _config
 
 # The flags every launch here needs: no sandbox (containers and CI), no setuid
 # sandbox. Kept as data so a caller can extend them without copying the list.

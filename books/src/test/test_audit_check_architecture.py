@@ -232,6 +232,27 @@ class ArchitectureRuleCoverageTest(unittest.TestCase):
         )
         self.assertFalse(any("SHAPE" in p for p in problems), problems)
 
+    # -- lazy config ------------------------------------------------------
+    def test_a_lib_module_holding_its_own_config_proxy_is_reported(self):
+        """A re-spelled proxy is the copy-paste the one home exists to stop."""
+        problems = self.problems(
+            "lib/_volume.py",
+            "class _BookConfig:\n    def __getattr__(self, name):\n"
+            "        from lib import _config\n        return getattr(_config, name)\n",
+        )
+        self.assertTrue(any("LAZYCONFIG" in p and "_BookConfig" in p for p in problems), problems)
+
+    def test_the_lazy_config_home_may_define_the_proxy(self):
+        home = os.path.join(_fixture.TOOLS_DIR, "lib", "_lazy.py")
+        problems = self.mod.check(home, self.tmp.name)
+        self.assertFalse(any("LAZYCONFIG" in p for p in problems), problems)
+
+    def test_a_class_without_getattr_is_not_a_config_proxy(self):
+        problems = self.problems(
+            "lib/x.py", "class Point:\n    def __init__(self, x):\n        self.x = x\n"
+        )
+        self.assertFalse(any("LAZYCONFIG" in p for p in problems), problems)
+
     def test_a_python_file_in_scripts_is_reported_but_a_dotfile_is_ignored(self):
         directory = os.path.join(self.tmp.name, "scripts")
         os.makedirs(directory, exist_ok=True)

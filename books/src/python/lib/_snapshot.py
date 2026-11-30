@@ -16,7 +16,8 @@ re-deriving the paths themselves.
 
 import os
 
-from lib import _config, _fsutil
+from lib import _fsutil
+from lib._lazy import config as _config
 
 MANIFEST = "manifest.json"
 

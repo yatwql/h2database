@@ -20,7 +20,7 @@ import os
 import sys
 import tempfile
 
-from lib import _config
+from lib._lazy import config as _config
 
 _CONFIGURED = False
 _REDIRECT = ""

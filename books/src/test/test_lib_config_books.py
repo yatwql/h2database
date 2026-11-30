@@ -281,13 +281,15 @@ class TwoBooksTest(unittest.TestCase):
         # the modules resolve the active book per call, so the case rebinds the process
         # instead of reaching into a private copy the module no longer holds
         config = importlib.import_module("lib._config")
-        previous = config.current()
+        # no `current()` here: this case must not depend on whichever book the previous
+        # case left bound, and that book's directory may already be gone
+        instead = None
         try:
             config.reset(config.Config(self.two))
             for getter in (baseline.baseline_dir, llm.provider_path, llm.settings_path):
                 self.assertTrue(getter().startswith(self.two), getter.__name__)
         finally:
-            config.reset(previous)
+            config.reset(instead)
 
     def test_the_library_defaults_to_the_parent_directory(self):
         self.assertEqual(_config.Config(self.one).library_dir(), self.tmp)

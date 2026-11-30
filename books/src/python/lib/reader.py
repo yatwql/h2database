@@ -21,23 +21,7 @@ import os
 import re
 
 from lib import _baseline, _errors, _fsutil, _mdutil
-
-
-class _LazyConfig:
-    """Resolves `lib._config` on every attribute access, so a book switch is seen.
-
-    A module-level `from lib import _config` binds the book that was active at import
-    time; a process that switches books (the test fixture does) would read that one.
-    Call sites stay `_config.<name>`; only the binding moves behind this proxy.
-    """
-
-    def __getattr__(self, name: str):
-        from lib import _config as config_module  # noqa: PLC0415 - resolved per access
-
-        return getattr(config_module, name)
-
-
-_config = _LazyConfig()
+from lib._lazy import config as _config
 
 BASELINE_NAME = "comprehension"
 
@@ -256,7 +240,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
         cursor = index + 1
         while cursor < len(lines) and mask[cursor]:
             cursor += 1
-        body = lines[index + 1:cursor]
+        body = lines[index + 1 : cursor]
         if header and not _mdutil.draws_figure(body):
             # an ASCII diagram is not a code excerpt: it needs no explanation of the
             # code it does not contain, and counting it as one made every figure near a

@@ -20,7 +20,8 @@ import json
 import os
 from typing import Any
 
-from lib import _config, _fsutil
+from lib import _fsutil
+from lib._lazy import config as _config
 
 
 def inventory_path(previous: bool = False) -> str:

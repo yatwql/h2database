@@ -13,26 +13,9 @@ from __future__ import annotations
 import re
 
 from lib import _fsutil, _source_state
-
-
-class _LazyConfig:
-    """Resolves `lib._config` on every attribute access, so a book switch is seen.
-
-    A module-level `from lib import _config` binds the book that was active at import
-    time; a process that switches books (the test fixture does) would read that one.
-    Call sites stay `_config.<name>`; only the binding moves behind this proxy.
-    """
-
-    def __getattr__(self, name: str):
-        from lib import _config as config_module  # noqa: PLC0415 - resolved per access
-
-        return getattr(config_module, name)
-
-
-_config = _LazyConfig()
+from lib._lazy import config as _config
 
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
-
 
 
 def version_facts() -> dict[str, str]:
@@ -108,4 +91,8 @@ def replace_contents(text: str, block: str | None = None) -> str:
     end = text.find(CONTENTS_END, start + 1) if start >= 0 else -1
     if start < 0 or end < 0:
         return text
-    return text[:start] + (block if block is not None else contents_block()) + text[end + len(CONTENTS_END):]
+    return (
+        text[:start]
+        + (block if block is not None else contents_block())
+        + text[end + len(CONTENTS_END) :]
+    )

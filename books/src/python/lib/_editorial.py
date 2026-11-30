@@ -15,7 +15,7 @@ to. Nothing here reads config at import time: one book's profile must never leak
 another book's run.
 """
 
-from lib import _config
+from lib._lazy import config as _config
 
 # The words that open a callout in this manuscript language. A book that says 须知 instead
 # of 注意 overrides the element's `markers`; the list is a shape, not a rule of its own.

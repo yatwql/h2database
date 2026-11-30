@@ -293,10 +293,14 @@ LANGUAGE_JSON = {
         "further": "延展阅读",
     },
     "prompts": {
-        "lead": ("用一到两句中文写本章导读：本章由源码清单汇总而成，覆盖 {pkgs} 个包、"
-                 "{lines} 行实现，章节标题为《{title}》。只输出连贯句子，不要列表、标题或代码。"),
-        "summary": ("用一到两句中文写本章小结：本章覆盖 {pkgs} 个包、{lines} 行，"
-                    "主要包是 {top}。只输出连贯句子，不要列表、标题或代码。"),
+        "lead": (
+            "用一到两句中文写本章导读：本章由源码清单汇总而成，覆盖 {pkgs} 个包、"
+            "{lines} 行实现，章节标题为《{title}》。只输出连贯句子，不要列表、标题或代码。"
+        ),
+        "summary": (
+            "用一到两句中文写本章小结：本章覆盖 {pkgs} 个包、{lines} 行，"
+            "主要包是 {top}。只输出连贯句子，不要列表、标题或代码。"
+        ),
     },
     "exercise": {"hint_prefix": "提示", "review_prefix": "回顾"},
     "terms": {
@@ -438,45 +442,44 @@ BOOK_STATE_MODULES = (
     "_baseline",
     "_browser",
     "_editorial",
+    "_excerpt",
+    "_snapshot",
+    "metrics",
+    "status",
 )
+
+# Modules that keep no `_config` of their own but cache something of the book: the channels
+# build theirs while importing, the caches key on a book path.
+OTHER_STALE_MODULES = (
+    "_fsutil",
+    "_errors",
+    "app",
+    "app.cli",
+    "app.tui",
+    "app.web",
+    "app.keys",
+    "core",
+    "core.actions",
+    "core.settings",
+    "html_cache",
+    "factblocks",
+)
+
+
+def stale_modules() -> tuple[str, ...]:
+    """Every `sys.modules` key a book switch drops, derived from the one list above.
+
+    Each module is cached under two keys — the bare name a script imports by and the
+    `lib.`-prefixed one the package uses — so both are derived, never listed twice.
+    """
+    keys = {name for module in BOOK_STATE_MODULES for name in (module, f"lib.{module}")}
+    return tuple(sorted(keys | set(OTHER_STALE_MODULES)))
 
 
 def refresh_config(root: str) -> None:
     """Point lib._config at ``root`` and drop every cached config module."""
     os.environ["BOOK_ROOT"] = root
-    stale = (
-        "_config",
-        "lib._config",
-        "lib._baseline",
-        "lib._fsutil",
-        "_fsutil",
-        "lib._volume",
-        "_volume",
-        "lib._browser",
-        "lib._source_state",
-        "lib._facts",
-        "lib._config_schema",
-        "_config_schema",
-        "_facts",
-        "lib.reader",
-        "reader",
-        "lib._llm_contract",
-        "_llm_contract",
-        "lib._errors",
-        "lib._log",
-        "_log",
-        "app",
-        "app.cli",
-        "app.tui",
-        "app.web",
-        "app.keys",
-        "core",
-        "core.actions",
-        "core.settings",
-        "html_cache",
-        "factblocks",
-    )
-    for key in stale:
+    for key in stale_modules():
         sys.modules.pop(key, None)
     # `from lib import _config` returns the *attribute*, not the module found in
     # sys.modules: dropping the cache without dropping the attribute hands the next
@@ -486,6 +489,10 @@ def refresh_config(root: str) -> None:
         for attribute in BOOK_STATE_MODULES:
             if hasattr(lib, attribute):
                 delattr(lib, attribute)
+    # Re-import the config *here*, while `BOOK_ROOT` still names this book: a module that
+    # resolves `lib._config` on use rather than at import (`lib._lazy`) would otherwise
+    # import it after the caller restores the environment, binding the checkout instead.
+    importlib.import_module("lib._config")
 
 
 def build_book(root: str, *, extra: dict[str, str] | None = None) -> str:
@@ -618,7 +625,7 @@ def run_inproc(root: str, script: str, *args: str) -> tuple[int, str]:
 def _active_config():
     """The process config in force, or None when no book can be resolved yet."""
     try:
-        return __import__('lib._config', fromlist=['current']).current()
+        return __import__("lib._config", fromlist=["current"]).current()
     except Exception:
         return None
 
@@ -633,8 +640,8 @@ def _restore_config(previous) -> None:
     if previous is None:
         return
     try:
-        __import__('lib._config', fromlist=['reset']).reset(previous)
-        os.environ['BOOK_LOG_DIR'] = os.path.join(_ISOLATION_DIR or tempfile.mkdtemp(), 'logs')
+        __import__("lib._config", fromlist=["reset"]).reset(previous)
+        os.environ["BOOK_LOG_DIR"] = os.path.join(_ISOLATION_DIR or tempfile.mkdtemp(), "logs")
     except Exception:
         pass
 

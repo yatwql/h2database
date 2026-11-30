@@ -24,7 +24,8 @@ import os
 import re
 import sys
 
-from lib import _config, _mdutil
+from lib import _mdutil
+from lib._lazy import config as _config
 
 DEFAULT_TASK = {
     "min_chars": 20,
@@ -42,7 +43,7 @@ DIGITS_RE = re.compile(r"\d+")
 LEDGER_NAME = "llm-ledger.jsonl"
 # What a review finding must carry to be usable: the section it names, the quoted sentence
 # that proves it, and the two free-text fields a reader reads.
-REVIEW_FIELDS = ('section', 'quote', 'reason', 'evidence')
+REVIEW_FIELDS = ("section", "quote", "reason", "evidence")
 
 
 def task_table() -> dict:
@@ -82,8 +83,10 @@ def check(task: str, text: str, facts: dict) -> list[str]:
     if rules["single_paragraph"] and "\n\n" in body:
         problems.append("more than one paragraph")
     if not rules["single_paragraph"]:
-        if any(line.lstrip().startswith("#") or line.lstrip().startswith("```")
-               for line in body.splitlines()):
+        if any(
+            line.lstrip().startswith("#") or line.lstrip().startswith("```")
+            for line in body.splitlines()
+        ):
             problems.append("a drafted list may not carry headings or fences")
         if not any(line.startswith(ITEM_MARK) for line in body.splitlines()):
             problems.append(f"a list draft must start its lines with {ITEM_MARK!r}")
@@ -96,7 +99,7 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         # the code. The anchor is checked where it belongs (the proposal valve).
         try:
             suffixes = tuple(_config.source_suffixes())
-        except Exception:      # a book without [sources] has no coordinates to strip
+        except Exception:  # a book without [sources] has no coordinates to strip
             suffixes = ()
         scanned = _mdutil.source_ref_re(suffixes).sub("", body) if suffixes else body
         invented = sorted(set(DIGITS_RE.findall(scanned)) - known)
@@ -144,11 +147,11 @@ def verify_quotes(findings: list[dict], text: str) -> tuple[list[dict], int]:
     kept: list[dict] = []
     dropped = 0
     for item in findings:
-        quote = _mdutil.flat_quote(item.get('quote') or '')
+        quote = _mdutil.flat_quote(item.get("quote") or "")
         if not quote or quote not in body:
             dropped += 1
             continue
-        kept.append({key: str(item.get(key) or '') for key in REVIEW_FIELDS})
+        kept.append({key: str(item.get(key) or "") for key in REVIEW_FIELDS})
     return kept, dropped
 
 

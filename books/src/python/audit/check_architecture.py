@@ -69,6 +69,8 @@ WIRED_LAYERS = ("render", "audit", "ingest", "manuscript")
 # step list, so their GROUPS entry is a routing label, not a step selection.
 COMMAND_GROUPS = frozenset({"test", "cover", "report"})
 MAKE_PY = os.path.join(PY_ROOT, "make.py")
+# The one module allowed to hold the lazy `lib._config` proxy the others import.
+LAZY_CONFIG_HOME = os.path.join(PY_ROOT, "lib", "_lazy.py")
 
 
 def layer_of(path: str, root: str | None = None) -> str:
@@ -305,6 +307,32 @@ def _shape_problems(tree: ast.AST, rel: str, layer: str) -> list[str]:
     return problems
 
 
+def _lazy_config_problems(tree: ast.AST, rel: str, path: str) -> list[str]:
+    """Classes that resolve attributes lazily, outside the one module that owns that.
+
+    Every module that reads config on use needs such a proxy, so a copy is what a reader
+    reaches for; fifteen modules held their own before `lib/_lazy` existed, and a
+    correction to the resolution meant fifteen edits. `lib/_lazy` may define it; anywhere
+    else the import is the whole rule.
+    """
+    if os.path.normpath(path) == os.path.normpath(LAZY_CONFIG_HOME):
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        if not any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "__getattr__"
+            for item in node.body
+        ):
+            continue
+        problems.append(
+            f"LAZYCONFIG {rel}:{node.lineno}: class {node.name!r} resolves attributes "
+            "lazily; import `config` from `lib._lazy` instead of holding a proxy"
+        )
+    return problems
+
+
 def check(path: str, root: str | None = None) -> list[str]:
     """Every architectural rule this file is allowed to break, for one module."""
     rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
@@ -325,6 +353,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
     problems += _shape_problems(tree, rel, layer)
+    problems += _lazy_config_problems(tree, rel, path)
     return problems
 
 
