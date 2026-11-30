@@ -15,7 +15,7 @@
 | `src/python/mutation_smoke.py` | 变异抽查（评审用）：把工具链与测试复制到临时目录，逐条施加条件/布尔变异并跑该模块的用例，列出存活的变异 | `python src/python/mutation_smoke.py --module audit/content_volume.py --tests test_audit_content_volume_branches.py` |
 
 `books/scripts/` 的文件名由 `audit/check_architecture.py` 机检：只允许下列前缀：
-`bookctl`、`launch`、`bootstrap`、`check`、`eval`、`new`、`test`、`release`、`install`
+`bookctl`、`launch`、`bootstrap`、`check`、`eval`、`new`、`test`、`release`、`run`、`install`
 （可用后缀区分对象，如 `check-fast.sh`、`test-eval-order.sh`）。
 
 ## 2. 日常封装脚本（`books/scripts/`）
