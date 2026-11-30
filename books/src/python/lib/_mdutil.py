@@ -23,6 +23,7 @@ def _conf():
 
     return config_module
 
+
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The markdown shapes a layer below may name instead of re-spelling; the underscore
 # originals stay for this module's own readers.

@@ -22,33 +22,9 @@ from typing import Any
 
 from lib import _browser, _log
 from pypdf import PdfReader, PdfWriter
+from render.pdf_markers import INJECT_JS, MARKER_RE
 
 PDF_TOOL_TIMEOUT = 600
-
-
-MARKER_RE = re.compile(r"__hdr_(\d+)__")
-
-# One injection for every entry point that renders this book: a content marker at the
-# top of #content and a `__hdr_<n>__` before each heading. The marker survives to the
-# text layer (3px, white), so the outline maps straight back to the heading list.
-INJECT_JS = """() => {
-    const content = document.getElementById('content');
-    if (!content) return [];
-    const mark = (text, before) => {
-        const span = document.createElement('span');
-        span.textContent = text;
-        span.style.cssText = 'display:inline;font-size:3px;color:#ffffff;'
-            + 'pointer-events:none;user-select:none;';
-        before.parentNode.insertBefore(span, before);
-    };
-    mark('__CONTENT__', content.firstChild);
-    const els = content.querySelectorAll('h1[id], h2[id], h3[id], h4[id]');
-    return [...els].map((h, i) => {
-        mark('__hdr_' + i + '__', h);
-        return {index: i, id: h.id, text: h.textContent.trim(),
-                level: parseInt(h.tagName.substring(1))};
-    });
-}"""
 
 SPLIT_JS = """() => {
     const content = document.getElementById('content');
@@ -124,6 +100,7 @@ def render_parts(
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
+        trim_empty_edges(target)
         texts = _page_texts(target)
         paths.append(target)
 
@@ -134,10 +111,50 @@ def render_parts(
                 if head is not None and head["index"] not in seen:
                     seen.add(head["index"])
                     entries.append(
-                        {"level": head["level"], "text": head["text"], "page": offset + local}
+                        {
+                            "index": head["index"],
+                            "level": head["level"],
+                            "text": head["text"],
+                            "page": offset + local,
+                        }
                     )
         offset += len(texts)
+    # the page order is not the heading order: a marker drawn inside its heading can be
+    # written to the content stream after a later heading on the same page, and an
+    # outline built in that order nests a section above its own chapter
+    entries.sort(key=lambda entry: entry["index"])
     return paths, entries
+
+
+def _has_text(page) -> bool:
+    """True when the page carries anything a reader could read."""
+    text = re.sub(r"__CONTENT__|__hdr_\d+__", "", page.extract_text() or "")
+    return bool(re.sub(r"\s", "", text))
+
+
+def trim_empty_edges(path: str) -> int:
+    """Drop leading and trailing sheets that carry no text; returns the count dropped.
+
+    A part renders one chapter, and a forced page break at the top of the document can
+    emit a sheet with nothing on it: the chapter starts on the next page and the reader
+    sees a blank leaf. Only pages with *no* readable text are dropped — a sheet holding
+    a marker alone has nothing to print either, and a sheet holding any content stays.
+    """
+    reader = PdfReader(path)
+    pages = list(reader.pages)
+    start, end = 0, len(pages)
+    while start < end and not _has_text(pages[start]):
+        start += 1
+    while end > start and not _has_text(pages[end - 1]):
+        end -= 1
+    dropped = len(pages) - (end - start)
+    if not dropped:
+        return 0
+    writer = PdfWriter()
+    for page_obj in pages[start:end]:
+        writer.add_page(page_obj)
+    writer.write(path)
+    return dropped
 
 
 def merge(paths: list[str], pdf_path: str, entries: list[dict]) -> int:

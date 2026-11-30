@@ -68,15 +68,19 @@ class FontClassTest(unittest.TestCase):
         self.assertFalse(_metrics._is_mono_font(Broken()))
         self.assertFalse(_metrics._is_mono_font(None))
 
-
     def test_a_listing_stays_out_of_the_prose_measurement(self):
         """A monospace line is not running text, so it must not move the prose ratio."""
 
         class Page:
             def extract_text(self, visitor_text=None):
                 if visitor_text:
-                    visitor_text("int x;", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 500],
-                                 {"/BaseFont": "/XX+DejaVuSansMono"}, 10)
+                    visitor_text(
+                        "int x;",
+                        [1, 0, 0, 1, 0, 0],
+                        [1, 0, 0, 1, 0, 500],
+                        {"/BaseFont": "/XX+DejaVuSansMono"},
+                        10,
+                    )
 
         class Reader:
             pages = [Page()]
@@ -151,7 +155,6 @@ class TargetsTest(unittest.TestCase):
         self.assertIn("偏大", text)
         text = _metrics.compare_targets(measured(), {"pages": 900})
         self.assertNotIn("←", text)
-
 
 
 class WriteBackTest(unittest.TestCase):

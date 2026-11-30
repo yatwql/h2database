@@ -421,5 +421,38 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+class EmptyEdgeTest(unittest.TestCase):
+    """A part may not open or close with a sheet that carries nothing."""
+
+    TAGS = ("layer:render", "tier:fast")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        sys.path.insert(0, TOOLS_DIR)
+        self.split = importlib.import_module("render.pdf_split")
+
+    def pdf(self, pages: list[list[str]]) -> str:
+        path = os.path.join(self.tmp.name, f"part-{len(os.listdir(self.tmp.name))}.pdf")
+        write_text_pdf(path, pages)
+        return path
+
+    def test_a_blank_leading_and_trailing_sheet_is_dropped(self):
+        path = self.pdf([[], ["Chapter One"], []])
+        self.assertEqual(self.split.trim_empty_edges(path), 2)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+
+    def test_a_sheet_holding_only_a_marker_is_dropped(self):
+        # the marker is invisible text: nothing to print, so it is a blank leaf
+        path = self.pdf([["__CONTENT__", "__hdr_0__"], ["__hdr_0__Chapter One"]])
+        self.assertEqual(self.split.trim_empty_edges(path), 1)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+
+    def test_a_sheet_with_content_is_kept_in_the_middle(self):
+        path = self.pdf([["Chapter One"], [], ["Section"]])
+        self.assertEqual(self.split.trim_empty_edges(path), 0)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

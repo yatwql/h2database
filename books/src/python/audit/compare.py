@@ -66,9 +66,14 @@ def measure_side(manuscript_root: str | None, artifact_root: str | None) -> dict
     return side
 
 
-PRINT_MARK = 'print'
-ARTIFACT_ORDER = (("md", "MD"), ("html", "HTML"), ("epub", "EPUB"),
-                  ("pdf", "PDF"), ("pdf-print", "PDF（印刷版）"))
+PRINT_MARK = "print"
+ARTIFACT_ORDER = (
+    ("md", "MD"),
+    ("html", "HTML"),
+    ("epub", "EPUB"),
+    ("pdf", "PDF"),
+    ("pdf-print", "PDF（印刷版）"),
+)
 
 
 def _artifact_key(name: str, data: dict) -> str:
@@ -79,9 +84,9 @@ def _artifact_key(name: str, data: dict) -> str:
     nothing. The kind comes from the measurer; a print file is told
     apart from the standard one by the word in its name.
     """
-    kind = str(data.get('kind') or os.path.splitext(name)[1].lstrip('.').lower())
+    kind = str(data.get("kind") or os.path.splitext(name)[1].lstrip(".").lower())
     printed = PRINT_MARK in os.path.basename(name).lower()
-    return f'{kind}-print' if printed and kind == 'pdf' else kind
+    return f"{kind}-print" if printed and kind == "pdf" else kind
 
 
 def _artifact_pairs(old_art: dict, new_art: dict) -> list[tuple[str, tuple[dict, dict]]]:
@@ -357,9 +362,7 @@ def _artifact_section(label: str, kind: str, before: dict, after: dict) -> list[
     if before.get("fonts") or after.get("fonts"):
         gone = sorted(set(before.get("fonts") or []) - set(after.get("fonts") or []))
         came = sorted(set(after.get("fonts") or []) - set(before.get("fonts") or []))
-        lines.append(
-            f"字体族变动：去掉 {gone or '—'}；新增 {came or '—'}"
-        )
+        lines.append(f"字体族变动：去掉 {gone or '—'}；新增 {came or '—'}")
         lines.append("")
     return lines
 

@@ -305,7 +305,8 @@ def _pdf_links(reader) -> int:
     for page in reader.pages:
         try:
             total += sum(
-                1 for annot in page.get("/Annots") or []
+                1
+                for annot in page.get("/Annots") or []
                 if annot.get_object().get("/Subtype") == "/Link"
             )
         except Exception:  # a broken annotation array is not a measurement failure
@@ -321,7 +322,7 @@ def pdf(path: str) -> dict:
     box = reader.pages[0].mediabox
     try:
         width, height = float(box.width), float(box.height)
-    except (TypeError, ValueError):      # a page without a readable box still has text
+    except (TypeError, ValueError):  # a page without a readable box still has text
         width = height = 0.0
     fonts: collections.Counter = collections.Counter()
     images = 0
@@ -409,8 +410,14 @@ def epub(path: str) -> dict:
     metadata: set[str] = set()
     for name in names:
         if name.endswith(".opf"):
-            metadata = {m.lower() for m in re.findall(r"<dc:([a-z]+)", archive.read(name).decode("utf-8", "replace"))}
-    stacks = {" ".join(match.split()) for match in re.findall(r"font-family\s*:\s*([^;\}]+)", text + styles)}
+            metadata = {
+                m.lower()
+                for m in re.findall(r"<dc:([a-z]+)", archive.read(name).decode("utf-8", "replace"))
+            }
+    stacks = {
+        " ".join(match.split())
+        for match in re.findall(r"font-family\s*:\s*([^;\}]+)", text + styles)
+    }
     return {
         "bytes": os.path.getsize(path),
         "uncompressed": sum(archive.getinfo(name).file_size for name in names),
@@ -497,9 +504,7 @@ def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> 
         if len(_mdutil.TERM_KEY_RE.sub("", sentence)) > 20
     }
     repeated = sum(
-        1
-        for sentence in sentences
-        if len(_mdutil.TERM_KEY_RE.sub("", sentence)) > 20
+        1 for sentence in sentences if len(_mdutil.TERM_KEY_RE.sub("", sentence)) > 20
     ) - len(keys)
     return {
         "paragraphs": len(paragraphs),
@@ -566,13 +571,13 @@ def _fence_shape(lines: list[str], mask: list[bool]) -> dict:
             current.append(raw)
     if current:
         blocks.append(current)
-    widest = max(
-        (_mdutil.display_width(row) for block in blocks for row in block), default=0
-    )
+    widest = max((_mdutil.display_width(row) for block in blocks for row in block), default=0)
     budget = _int_threshold("ascii_max_cols", 100)
     return {
         "wide_blocks": sum(
-            1 for block in blocks if block and max(_mdutil.display_width(row) for row in block) > budget
+            1
+            for block in blocks
+            if block and max(_mdutil.display_width(row) for row in block) > budget
         ),
         "max_block_cols": widest,
     }

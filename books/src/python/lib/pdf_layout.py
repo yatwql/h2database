@@ -161,12 +161,14 @@ def measure(path: str) -> dict:
         # what the adaptive print step solves against: how many characters a line
         # actually holds (moves when the font changes) and the set leading ratio
         "chars_per_line": round(sample_chars / max(1, sum(baselines)))
-        if baselines and pages else 0,
+        if baselines and pages
+        else 0,
         "pitch_ratio": _ratio(pitches, body),
         # running text only: what a change to the printed body size actually moves
         "prose_body_pt": prose_body,
         "prose_chars_per_line": round(prose_chars / max(1, prose_line_count))
-        if prose_line_count and prose_chars else 0,
+        if prose_line_count and prose_chars
+        else 0,
         "prose_pitch_ratio": _ratio(prose_pitches, prose_body),
         "code_pitch_ratio": _ratio(code_pitches, _top(code_sizes)),
         # how many gaps the two ratios were drawn from: a ratio over three gaps is

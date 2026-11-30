@@ -188,6 +188,87 @@ def _table_start(lines: list[str], index: int) -> bool:
     return _mdutil.table_start(lines, index)
 
 
+def _list_html(lines: list[str], index: int) -> tuple[str, int] | None:
+    """A run of bullets or numbered items as a real list, or None.
+
+    A `- ` line used to reach the page as a paragraph that begins with a hyphen: the
+    reader got the marker as text, no hanging indent, and no list styling at all. Only
+    the bullet and the number are explained here; the item text is inline markdown.
+    """
+    first = _mdutil.LIST_ITEM_PREFIX_RE.match(lines[index].rstrip("\n"))
+    if not first:
+        return None
+    ordered = first.group(0).strip()[0].isdigit()
+    items: list[str] = []
+    cursor = index
+    while cursor < len(lines):
+        raw = lines[cursor].rstrip("\n")
+        if raw.startswith("```") or raw.strip().startswith("|"):
+            break
+        match = _mdutil.LIST_ITEM_PREFIX_RE.match(raw)
+        if not match or match.group(0).strip()[0].isdigit() != ordered:
+            break
+        items.append(md_to_html(raw[match.end():].strip()))
+        cursor += 1
+    tag = "ol" if ordered else "ul"
+    body = "".join(f"<li>{item}</li>" for item in items)
+    return f"<{tag}>{body}</{tag}>\n", cursor - index
+
+
+def _quote_paragraphs(bodies: list[str]) -> str:
+    """A quote's lines as paragraphs, with bullets inside the quote kept a list."""
+    out: list[str] = []
+    items: list[str] = []
+
+    def flush() -> None:
+        if items:
+            out.append("<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>")
+            items.clear()
+
+    for body in bodies:
+        bullet = _mdutil.LIST_ITEM_PREFIX_RE.match(body)
+        if bullet and not bullet.group(0).strip()[0].isdigit():
+            items.append(md_to_html(body[bullet.end():].strip()))
+            continue
+        flush()
+        out.append(f"<p>{md_to_html(body)}</p>")
+    flush()
+    return "".join(out)
+
+
+def _quote_html(lines: list[str], index: int) -> tuple[str, int] | None:
+    """A run of `> ` lines as one blockquote, or None.
+
+    Callouts are written as quotes in the manuscript; without this they were printed
+    with the `>` still in front of the sentence, and a `> - item` callout kept its
+    bullet as text.
+    """
+    if not lines[index].lstrip().startswith(">"):
+        return None
+    bodies: list[str] = []
+    cursor = index
+    while cursor < len(lines):
+        raw = lines[cursor].rstrip("\n").lstrip()
+        if not raw.startswith(">"):
+            break
+        body = raw[1:].strip()
+        if body:
+            bodies.append(body)
+        cursor += 1
+    return f"<blockquote>{_quote_paragraphs(bodies)}</blockquote>\n", cursor - index
+
+
+def _block_html(lines: list[str], index: int) -> tuple[str, int] | None:
+    """The multi-line block starting at `index` — table, list or quote — or None."""
+    rows = [row.rstrip("\n") for row in lines]
+    if _table_start(rows, index):
+        end = index
+        while end < len(lines) and TABLE_ROW_RE.match(rows[end]):
+            end += 1
+        return _table_html(rows[index:end]), end - index
+    return _list_html(lines, index) or _quote_html(lines, index)
+
+
 def render_body(body_lines):
     """Render body markdown to HTML; returns (html, fence count, unclosed-pre).
 
@@ -211,13 +292,12 @@ def render_body(body_lines):
             index += 1
             continue
 
-        if _table_start([row.rstrip('\n') for row in lines], index):
-            end = index
-            while end < len(lines) and TABLE_ROW_RE.match(lines[end].rstrip('\n')):
-                end += 1
-            content_parts.append(_table_html([row.rstrip('\n') for row in lines[index:end]]))
-            index = end
+        block = _block_html(lines, index)
+        if block is not None:
+            content_parts.append(block[0])
+            index += block[1]
             continue
+
         index += 1
 
         if stripped.startswith('```'):
@@ -263,7 +343,7 @@ def render_body(body_lines):
 # already final here, so a fragment depends only on its own markdown and on the
 # renderer's source. `--full` ignores the cache and re-renders every chapter.
 FULL_REBUILD = '--full' in _sys.argv[1:]
-renderer_fingerprint = html_cache.fingerprint(md_to_html, render_body)
+renderer_fingerprint = html_cache.fingerprint_for_module(__file__)
 content_parts: list[str] = []
 fence_lines_found = 0
 in_pre = False

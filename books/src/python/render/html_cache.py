@@ -37,6 +37,20 @@ def cache_root() -> str:
     return os.path.join(_config.cache_dir(), CACHE_SUBDIR)
 
 
+def fingerprint_for_module(path: str) -> str:
+    """Hash of a renderer's whole source file, not of two named functions.
+
+    Hashing `md_to_html` and `render_body` left every helper out: a change to the
+    table, list or quote renderer produced new output under an unchanged key, and the
+    cache served the old fragments. The unit of invalidation is the file that renders.
+    """
+    try:
+        with open(path, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()[:16]
+    except OSError:
+        return hashlib.sha256(b"v1").hexdigest()[:16]
+
+
 def fingerprint(*functions) -> str:
     """Hash of the renderer's own source, so a changed renderer invalidates all.
 
