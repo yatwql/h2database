@@ -147,6 +147,14 @@ def build(
     finally:
         with contextlib.suppress(OSError):
             os.remove(staging)
+    from render import pdf_text_layer  # noqa: PLC0415 - only needed for the text layer
+
+    layer = pdf_text_layer.apply(target, _config.merged_md())
+    if layer["mapping"]:
+        pairs = "、".join(f"{bad}→{good}" for bad, good in layer["mapping"].items())
+        print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
+    if layer["missing_after"]:
+        print(f"  [WARN] 文本层缺少字符：{''.join(layer['missing_after'][:12])}")
     print(f"  Rendered: {target}（{count} 页）")
     return count
 

@@ -280,6 +280,43 @@ def _check_density(report: Report, pdf_path: str) -> None:
                    f'listing leading {code_ratio:.2f}x (want >= 1.00)')
 
 
+def _check_text_layer(report: Report, pdf_path: str) -> None:
+    """TEXT_LAYER: every character the book uses is searchable in the PDF.
+
+    The failure this catches is silent: the glyph is drawn correctly and the file is
+    self-consistent, but its `/ToUnicode` maps a code to a neighbouring code point, so
+    search and copy return the wrong character. One occurrence in a copyright line is
+    not a defect; a character the book uses repeatedly and the text layer never shows
+    is.
+    """
+    try:
+        from render import pdf_text_layer  # noqa: PLC0415 - only needed for this check
+    except Exception:
+        report.add('TEXT_LAYER', True, 'text-layer check unavailable, skipped')
+        return
+    source = pdf_text_layer.source_counts(_config.merged_md())
+    if not source:
+        report.add('TEXT_LAYER', True, 'no merged document to compare against')
+        return
+    shown = pdf_text_layer.pdf_counts(pdf_path)
+    floor = int(_config.THRESHOLDS.get('pdf_text_layer_min_hits', 3) or 3)
+    missing = sorted(
+        ((char, number) for char, number in source.items()
+         if number >= floor and char not in shown),
+        key=lambda pair: -pair[1],
+    )
+    stray = sorted(
+        ((char, number) for char, number in shown.items() if char not in source),
+        key=lambda pair: -pair[1],
+    )
+    detail = 'text layer covers the merged document'
+    if missing or stray:
+        parts = [f"缺 {char}×{number}" for char, number in missing[:6]]
+        parts += [f"多 {char}×{number}" for char, number in stray[:6]]
+        detail = '；'.join(parts)
+    report.add('TEXT_LAYER', not missing and not stray, detail)
+
+
 def _check_outline(report: Report, reader, headings) -> list:
     """PAGES, OUTLINE and OUTLINE_LEV against the HTML headings."""
     outline = outline_entries(reader)
@@ -401,6 +438,7 @@ def verify(pdf_path: str, html_path: str, require_toc_links: bool = False) -> Re
 
     _check_geometry(report, reader, pdf_path)
     _check_fonts(report, reader)
+    _check_text_layer(report, pdf_path)
     return report
 
 

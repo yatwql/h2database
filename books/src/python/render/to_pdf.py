@@ -35,6 +35,7 @@ import sys
 from typing import Any
 
 from lib import _browser, _config, _errors, _fsutil
+from render import pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
 
@@ -398,6 +399,19 @@ try:
     print(f"TOC link stage: {_time.perf_counter() - _link_started:.2f}s")
 except Exception as exc:
     raise _errors.ToolError(f"  TOC link step FAILED: {exc}") from exc
+
+# ── Step: repair the searchable text layer against the merged document ─────
+# Chromium's CJK subsets occasionally map a code to a neighbouring code point: the
+# glyph is right, but search and copy see the wrong character. The repair is driven by
+# the text the build wrote, so it runs on the finished PDF and before delivery.
+_layer = pdf_text_layer.apply(pdf_path, _config.merged_md())
+if _layer["mapping"]:
+    pairs = "、".join(f"{bad}→{good}" for bad, good in _layer["mapping"].items())
+    print(f"  文本层修复：{pairs}（{_layer['entries']} 条 ToUnicode）")
+for _note in _layer["notes"][:5]:
+    print(f"  [note] {_note}")
+if _layer["missing_after"]:
+    print(f"  [WARN] 文本层缺少字符：{''.join(_layer['missing_after'][:12])}")
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")

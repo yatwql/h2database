@@ -49,6 +49,8 @@ def scripts() -> list[str]:
         os.sep + "render" + os.sep + "pdf_split.py",
         # the marker pair the two PDF renderers inject into a heading
         os.sep + "render" + os.sep + "pdf_markers.py",
+        # the searchable text layer, repaired after the PDF exists
+        os.sep + "render" + os.sep + "pdf_text_layer.py",
         # Markdown fixes applied before pandoc, driven by render/to_epub.py
         os.sep + "render" + os.sep + "epub_source.py",
     )
