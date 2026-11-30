@@ -46,22 +46,20 @@ class MedianTest(unittest.TestCase):
 
 class EstimateTest(unittest.TestCase):
     def test_a_known_action_falls_back_to_its_default_range(self):
-        with mock.patch.object(menu, "_mode_median", return_value=0.0):
+        with mock.patch.object(menu, "_mode_range", return_value=None):
             low, high = menu.estimate("build")
         self.assertEqual((low, high), menu.ESTIMATES["build"])
 
-    def test_history_narrows_the_range_around_the_median(self):
-        with mock.patch.object(menu, "_mode_median", return_value=100.0):
-            low, high = menu.estimate("deliver")
-        self.assertEqual((low, high), (70, 160))
+    def test_history_gives_the_recorded_spread(self):
+        with mock.patch.object(menu, "_mode_range", return_value=(95, 108)):
+            self.assertEqual(menu.estimate("deliver"), (95, 108))
 
-    def test_the_full_run_adds_the_print_edition_to_the_delivery_median(self):
-        with mock.patch.object(menu, "_mode_median", return_value=100.0):
-            low, high = menu.estimate("deliver-all")
-        self.assertEqual((low, high), (130, 230))
+    def test_the_full_run_adds_the_two_recorded_halves(self):
+        with mock.patch.object(menu, "_mode_range", side_effect=[(95, 108), (40, 55)]):
+            self.assertEqual(menu.estimate("deliver-all"), (135, 163))
 
     def test_an_unknown_action_has_no_estimate(self):
-        with mock.patch.object(menu, "_mode_median", return_value=0.0):
+        with mock.patch.object(menu, "_mode_range", return_value=None):
             self.assertIsNone(menu.estimate("nope"))
 
 

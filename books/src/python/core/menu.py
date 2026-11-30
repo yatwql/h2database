@@ -217,13 +217,9 @@ ESTIMATES: dict[str, tuple[int, int]] = {
 _ESTIMATE_MODES = {"build": "build", "deliver": "deliver", "check": "check", "test": "test"}
 
 
-def _mode_median(mode: str, window: int = 50) -> float:
-    """Median total seconds recorded for one mode, 0 when there is no history.
-
-    The file format lives in `lib._perfhistory`: `core` may only import `lib`, and the
-    perf gate reads the same history through the same reader.
-    """
-    values = []
+def _mode_samples(mode: str, window: int = 50) -> list[float]:
+    """Recorded durations for one mode, sorted; empty when there is no history."""
+    values: list[float] = []
     for run in _perfhistory.history(window):
         if run.get("mode") != mode:
             continue
@@ -233,30 +229,61 @@ def _mode_median(mode: str, window: int = 50) -> float:
             continue
         if seconds > 0:
             values.append(seconds)
+    values.sort()
+    return values
+
+
+def _quantile(values: list[float], fraction: float) -> float:
+    """The value at `fraction` of a sorted sample, without interpolating."""
     if not values:
         return 0.0
-    values.sort()
-    return values[len(values) // 2]
+    index = min(len(values) - 1, max(0, round(fraction * (len(values) - 1))))
+    return values[index]
+
+
+def _mode_median(mode: str, window: int = 50) -> float:
+    """Median total seconds recorded for one mode, 0 when there is no history.
+
+    The file format lives in `lib._perfhistory`: `core` may only import `lib`, and the
+    perf gate reads the same history through the same reader.
+    """
+    values = _mode_samples(mode, window)
+    return _quantile(values, 0.5) if values else 0.0
+
+
+def _mode_range(mode: str, window: int = 50) -> tuple[int, int] | None:
+    """The range this machine actually took for one mode, or None without history.
+
+    The bounds are the recorded 10th and 90th percentiles, so they tighten as the
+    history grows: a fixed multiplier on the median never shrinks, and told the
+    operator a two-minute delivery could take four.
+    """
+    values = _mode_samples(mode, window)
+    if not values:
+        return None
+    low = max(1, int(round(_quantile(values, 0.1))))
+    high = max(low, int(round(_quantile(values, 0.9))))
+    return low, high
 
 
 def estimate(action: str) -> tuple[int, int] | None:
     """Rough (low, high) seconds for an action, from history when it exists.
 
     A confirmation that says "this takes a few minutes" is not a plan; a range the
-    operator can compare against the clock is.
+    operator can compare against the clock is — and one that narrows with each run,
+    because the recorded spread is what it is built from.
     """
-    default = ESTIMATES.get(action)
     mode = _ESTIMATE_MODES.get(action)
     if mode:
-        median = _mode_median(mode)
-        if median:
-            return int(median * 0.7), int(median * 1.6)
+        measured = _mode_range(mode)
+        if measured:
+            return measured
     if action == "deliver-all":
-        median = _mode_median("deliver")
-        if median:
-            low, high = ESTIMATES["print"]
-            return int(median + low), int(median * 1.4 + high)
-    return default
+        delivery = _mode_range("deliver")
+        printing = _mode_range("print")
+        if delivery and printing:
+            return delivery[0] + printing[0], delivery[1] + printing[1]
+    return ESTIMATES.get(action)
 
 
 # Where the cursor starts on each screen: the everyday next step, not ingest.

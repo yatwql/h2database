@@ -909,6 +909,31 @@ class BookScreenRowTest(unittest.TestCase):
             rows = tui.screen_rows(tui.menu.BOOKS_SCREEN)
         self.assertTrue(any("配置读不出" in label for _key, _action, label in rows), rows)
 
+class MenuEstimateTest(unittest.TestCase):
+    """The wait a menu promises is measured, and tightens as runs accumulate."""
+
+    def setUp(self):
+        self.menu = importlib.import_module("core.menu")
+
+    def test_the_range_comes_from_recorded_runs(self):
+        runs = [{"mode": "deliver", "seconds": s} for s in (95, 100, 104, 108, 112)]
+        with mock.patch.object(self.menu._perfhistory, "history", return_value=runs):
+            low, high = self.menu.estimate("deliver")
+        self.assertLessEqual(low, 100)
+        self.assertGreaterEqual(high, 108)
+        # the static table said 60-150; measured runs say something narrower
+        self.assertLess(high - low, self.menu.ESTIMATES["deliver"][1]
+                        - self.menu.ESTIMATES["deliver"][0])
+
+    def test_without_history_the_table_is_the_fallback(self):
+        with mock.patch.object(self.menu._perfhistory, "history", return_value=[]):
+            self.assertEqual(self.menu.estimate("deliver"), self.menu.ESTIMATES["deliver"])
+
+    def test_the_full_delivery_adds_the_two_measured_halves(self):
+        runs = [{"mode": "deliver", "seconds": 100}, {"mode": "print", "seconds": 45}]
+        with mock.patch.object(self.menu._perfhistory, "history", return_value=runs):
+            self.assertEqual(self.menu.estimate("deliver-all"), (145, 145))
+
 
 if __name__ == "__main__":
     unittest.main()
