@@ -33,7 +33,13 @@ def schema_path() -> str:
 
 
 def schema() -> dict:
-    return json.loads(_fsutil.read_text(schema_path()))
+    path = schema_path()
+    try:
+        return json.loads(_fsutil.read_text(path))
+    except (OSError, ValueError) as exc:
+        # the registry ships with the toolchain: an unreadable one is a broken install,
+        # and saying so beats a traceback from the parser
+        raise _config.ConfigError(f"cannot read the config registry {path}: {exc}") from exc
 
 
 def load(name: str) -> dict:
