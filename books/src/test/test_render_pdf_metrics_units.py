@@ -33,6 +33,7 @@ _metrics = __import__(
         "main",
     ],
 )
+_pdf_layout = __import__("lib.pdf_layout", fromlist=["measure"])
 
 
 def measured(**overrides) -> dict:
@@ -81,9 +82,9 @@ class FontClassTest(unittest.TestCase):
             pages = [Page()]
 
         with (
-            mock.patch.object(_metrics, "PdfReader", lambda _path: Reader()),
-            mock.patch.object(_metrics, "_sample", lambda _reader: list(_reader.pages)),
-            mock.patch.object(_metrics.os.path, "getsize", lambda _path: 1),
+            mock.patch.object(_pdf_layout, "PdfReader", lambda _path: Reader()),
+            mock.patch.object(_pdf_layout, "sample", lambda _reader: list(_reader.pages)),
+            mock.patch.object(_pdf_layout.os.path, "getsize", lambda _path: 1),
         ):
             metrics = _metrics.measure("mem.pdf")
         self.assertEqual(metrics["prose_chars_per_line"], 0)

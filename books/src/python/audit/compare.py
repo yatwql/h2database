@@ -116,12 +116,252 @@ def _row(label: str, old, new, keys: tuple[str, ...] = ()) -> str:
     if isinstance(old, dict) and isinstance(new, dict) and keys:
         cells = " | ".join(f"{old.get(key, 0)} → {new.get(key, 0)}" for key in keys)
         return f"| {label} | {cells} |"
-    movement = ""
+    movement = "—"
     if isinstance(old, (int, float)) and isinstance(new, (int, float)):
         movement = _pct(old, new)
-    elif old != new:
-        movement = "—"
     return f"| {label} | {old} | {new} | {movement} |"
+
+
+def _fmt(value):
+    """A measured value as a table cell: dicts and lists get a compact form."""
+    if isinstance(value, dict):
+        return ", ".join(f"{key}:{item}" for key, item in value.items()) or "—"
+    if isinstance(value, list):
+        return f"{len(value)} 项"
+    return value
+
+
+# One row spec per artifact kind: (group title, ((key, label), ...)). The groups are
+# what a reviewer reads in order — scale first, then what the page looks like, then
+# what the text layer carries.
+ARTIFACT_GROUPS: dict[str, tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = {
+    "md": (
+        ("规模", (("bytes", "字节"), ("lines", "行数"), ("chars", "字符"), ("cjk", "中文字"))),
+        (
+            "正文与语篇",
+            (
+                ("prose_lines", "正文行"),
+                ("code_lines", "代码行"),
+                ("paragraphs", "段落"),
+                ("sentences", "句"),
+                ("long_paragraphs", "超长段（>400 字）"),
+                ("duplicate_sentences", "重复句"),
+            ),
+        ),
+        (
+            "列表与标记",
+            (
+                ("lists_unordered", "无序列表项"),
+                ("lists_ordered", "有序列表项"),
+                ("callouts", "提示/引用块"),
+                ("inline_code", "行内代码"),
+                ("bold", "粗体"),
+                ("links", "链接"),
+            ),
+        ),
+        (
+            "表格",
+            (
+                ("markdown_tables", "表格数"),
+                ("table_rows", "表格行"),
+                ("table_cols_max", "最宽列数"),
+                ("ragged_table_rows", "列数不齐的行"),
+            ),
+        ),
+        (
+            "图示与代码宽度",
+            (
+                ("figures", "图注"),
+                ("fences", "围栏块"),
+                ("max_block_cols", "最宽代码行（列）"),
+                ("wide_blocks", "超版心宽度块（>ascii_max_cols 列）"),
+            ),
+        ),
+        (
+            "可核验性",
+            (
+                ("coords", "源码坐标"),
+                ("symbols", "符号引用"),
+                ("classes", "类名"),
+                ("refs_section", "§ 引用"),
+            ),
+        ),
+    ),
+    "html": (
+        ("规模", (("bytes", "字节"), ("chars", "字符"), ("cjk", "中文字"))),
+        (
+            "样式与脚本",
+            (
+                ("css_bytes", "CSS 体积"),
+                ("css_rules", "CSS 规则"),
+                ("js_bytes", "JS 体积"),
+                ("inline_styles", "内联样式"),
+                ("inline_events", "内联事件"),
+                ("print_css", "打印样式"),
+            ),
+        ),
+        (
+            "导航与锚点",
+            (
+                ("headings", "标题数"),
+                ("ids", "锚点 id"),
+                ("duplicate_ids", "重复 id"),
+                ("broken_anchors", "失效内部链接"),
+                ("toc_links", "目录链接"),
+                ("sidebar_entries", "侧栏条目"),
+                ("toc_page_numbers", "目录页码"),
+            ),
+        ),
+        (
+            "表格与代码",
+            (
+                ("tables", "表格"),
+                ("table_rows", "表格行"),
+                ("table_cells", "单元格"),
+                ("pre", "代码块"),
+                ("code", "行内代码"),
+                ("blockquotes", "引用块"),
+            ),
+        ),
+        (
+            "媒体与可达性",
+            (
+                ("images", "图片"),
+                ("images_with_alt", "带 alt 图片"),
+                ("lang_declared", "语言声明"),
+                ("viewport_declared", "viewport 声明"),
+            ),
+        ),
+    ),
+    "epub": (
+        (
+            "规模",
+            (
+                ("bytes", "字节"),
+                ("uncompressed", "解包字节"),
+                ("entries", "容器条目"),
+                ("chars", "字符"),
+                ("cjk", "中文字"),
+            ),
+        ),
+        (
+            "分卷",
+            (
+                ("xhtml", "xhtml 文件"),
+                ("spine", "spine 条目"),
+                ("chapters_one_h1", "单 h1 章节"),
+                ("files_without_h1", "无 h1 文件"),
+                ("avg_part_bytes", "平均分卷字节"),
+                ("headings", "标题数"),
+            ),
+        ),
+        (
+            "样式与字体",
+            (
+                ("css_bytes", "CSS 体积"),
+                ("css_rules", "CSS 规则"),
+                ("font_stacks", "字体栈"),
+                ("fonts", "内嵌字体"),
+            ),
+        ),
+        (
+            "内容",
+            (
+                ("tables", "表格"),
+                ("table_rows", "表格行"),
+                ("pre", "代码块"),
+                ("code", "行内代码"),
+                ("nav_links", "导航链接"),
+                ("metadata_fields", "元数据字段"),
+                ("images", "图片"),
+            ),
+        ),
+    ),
+    "pdf": (
+        (
+            "规模",
+            (("pages", "页数"), ("bytes", "字节"), ("bytes_per_page", "每页字节")),
+        ),
+        (
+            "页面与版心",
+            (
+                ("page_mm", "页面尺寸 mm"),
+                ("chars_per_page", "字符/页"),
+                ("cjk_per_page", "中文/页"),
+                ("chars_per_cm2", "字符/cm²"),
+                ("blank_pages", "空白页"),
+            ),
+        ),
+        (
+            "正文",
+            (
+                ("chars", "字符"),
+                ("cjk", "中文字"),
+                ("outline", "大纲条目"),
+                ("outline_depth", "大纲层级"),
+                ("headings", "标题数"),
+            ),
+        ),
+        (
+            "文本层",
+            (
+                ("cjk_spacing", "汉字间插空格比"),
+                ("pipe_rows", "残留管道符行"),
+                ("type3", "Type3 字形"),
+                ("not_embedded", "未嵌入字体"),
+            ),
+        ),
+        (
+            "字体",
+            (
+                ("fonts", "字体族"),
+                ("font_objects", "字体对象"),
+            ),
+        ),
+        (
+            "排版",
+            (
+                ("body_pt", "正文字号 pt"),
+                ("body_share", "正文字号占比 %"),
+                ("prose_body_pt", "行文字号 pt"),
+                ("heading_pt", "最大字号 pt"),
+                ("lines_per_page", "每页行数"),
+                ("chars_per_line", "每行字符"),
+                ("pitch_pt", "行距 pt"),
+                ("pitch_ratio", "行距/字号"),
+                ("text_width_pt", "文本宽度 pt（参考）"),
+            ),
+        ),
+        (
+            "交互",
+            (("link_annots", "链接注解"), ("links_per_page", "链接/页"), ("images", "位图")),
+        ),
+    ),
+}
+
+
+def _artifact_section(label: str, kind: str, before: dict, after: dict) -> list[str]:
+    """One artifact, one table per group — the order a reviewer reads in."""
+    lines = [f"### {label}", ""]
+    groups = ARTIFACT_GROUPS.get(kind)
+    if not groups:
+        groups = (("指标", tuple((key, key) for key in sorted(set(before) | set(after)))),)
+    for title, rows in groups:
+        present = [(key, name) for key, name in rows if key in before or key in after]
+        if not present:
+            continue
+        lines += [f"**{title}**", "", "| 指标 | 旧 | 当前 | Δ |", "| --- | --- | --- | --- |"]
+        for key, name in present:
+            lines.append(_row(name, _fmt(before.get(key, 0)), _fmt(after.get(key, 0))))
+        lines.append("")
+    if before.get("fonts") or after.get("fonts"):
+        gone = sorted(set(before.get("fonts") or []) - set(after.get("fonts") or []))
+        came = sorted(set(after.get("fonts") or []) - set(before.get("fonts") or []))
+        lines.append(
+            f"字体族变动：去掉 {gone or '—'}；新增 {came or '—'}"
+        )
+        lines.append("")
+    return lines
 
 
 def report(old: dict, new: dict, labels: dict[str, str]) -> str:
@@ -222,6 +462,26 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
         lines.append(
             _row("单薄小节（<200 字）", left.get("thin_sections", 0), right.get("thin_sections", 0))
         )
+        lines += [
+            "",
+            "## 3b. 语篇形态与版面预算",
+            "",
+            "| 指标 | 旧 | 当前 | Δ |",
+            "| --- | --- | --- | --- |",
+        ]
+        for key, name in (
+            ("duplicate_sentences", "重复句"),
+            ("callouts", "提示/引用块"),
+            ("inline_code", "行内代码"),
+            ("bold", "粗体"),
+            ("lists_ordered", "有序列表项"),
+            ("markdown_tables", "表格数"),
+            ("table_cols_max", "最宽表格列数"),
+            ("ragged_table_rows", "列数不齐的行"),
+            ("wide_blocks", "超版心宽度块（>ascii_max_cols 列）"),
+            ("max_block_cols", "最宽代码行（列）"),
+        ):
+            lines.append(_row(name, left.get(key, 0), right.get(key, 0)))
 
         old_chapters = old["manuscript"].get("chapters") or {}
         new_chapters = new["manuscript"].get("chapters") or {}
@@ -250,60 +510,9 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
     new_art = new.get("artifacts") or {}
     if old_art or new_art:
         lines += ["", "## 5. 产物", ""]
-        pairs = _artifact_pairs(old_art, new_art)
-        for label, (before, after) in pairs:
-            lines.append(f"### {label}")
-            lines.append("")
-            lines.append("| 指标 | 旧 | 当前 | Δ |")
-            lines.append("| --- | --- | --- | --- |")
-            wanted = [
-                "pages",
-                "bytes",
-                "bytes_per_page",
-                "chars",
-                "cjk",
-                "chars_per_page",
-                "cjk_per_page",
-                "chars_per_cm2",
-                "outline",
-                "images",
-                "type3",
-                "pipe_rows",
-                "xhtml",
-                "spine",
-                "css_bytes",
-                "tables",
-                "pre",
-                "code",
-                "anchors",
-                "toc_links",
-                "inline_styles",
-                "table_rows",
-                "figures",
-                "coords",
-                "symbols",
-                "code_lines",
-                "prose_lines",
-            ]
-            for key in wanted:
-                if key in before or key in after:
-                    lines.append(_row(key, before.get(key, 0), after.get(key, 0)))
-            for key in ("page_mm",):
-                if key in before or key in after:
-                    lines.append(_row(key, before.get(key), after.get(key)))
-            for key in ("headings",):
-                if key in before or key in after:
-                    lines.append(
-                        _row(key, before.get(key), after.get(key), keys=("h1", "h2", "h3"))
-                    )
-            if before.get("fonts") or after.get("fonts"):
-                gone = sorted(set(before.get("fonts") or []) - set(after.get("fonts") or []))
-                came = sorted(set(after.get("fonts") or []) - set(before.get("fonts") or []))
-                lines.append(
-                    f"| 字体族 | {len(before.get('fonts') or [])} | "
-                    f"{len(after.get('fonts') or [])} | 去掉 {gone or '—'}；新增 {came or '—'} |"
-                )
-            lines.append("")
+        for label, (before, after) in _artifact_pairs(old_art, new_art):
+            kind = str(after.get("kind") or before.get("kind") or "")
+            lines += _artifact_section(label, kind, before, after)
 
     lines += [
         "",
@@ -311,6 +520,8 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
         "",
         "- 页数与字符数一起看：页数涨而字符不涨是版面变松，字符涨而页数不涨是密度变高。",
         "- `chars_per_page`/`chars_per_cm2` 是密度；`type3` 非 0 说明有字形被描边（不可检索）。",
+        "- `cjk_spacing` 是汉字之间被插入空格的比例：高了检索与复制就能用，高得超出预期说明字距被打散。",
+        "- `wide_blocks` 是与打印版心比（`ascii_max_cols` 列，中文按两列计）：超过的块在 PDF 里要么折行、要么被裁切。",
         "- 手稿侧的密度按每千行算，跨文件可比；逐章一栏用来找最薄的章。",
         "",
     ]

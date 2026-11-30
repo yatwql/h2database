@@ -117,7 +117,7 @@ class CompareReportTest(unittest.TestCase):
         text = self.compare.report(self.side(1000, 10), self.side(1200, 12), {"old": "old"})
         for heading in ("手稿规模与结构", "可核验性与图示", "密度", "逐章", "产物", "读法"):
             self.assertIn(heading, text)
-        self.assertIn("page_mm", text)
+        self.assertIn("页面尺寸 mm", text)
         self.assertIn("字体族", text)
 
     def test_density_is_per_thousand_lines(self):
@@ -135,7 +135,42 @@ class CompareReportTest(unittest.TestCase):
         new["artifacts"] = {"h2-book.html": {"kind": "html", "bytes": 2000}}
         text = self.compare.report(old, new, {"old": "old"})
         self.assertIn("### HTML", text)
-        self.assertIn("| bytes | 1000 | 2000 |", text)
+        self.assertIn("| 字节 | 1000 | 2000 |", text)
+
+    def test_each_artifact_is_reported_in_groups(self):
+        # a reader scans an artifact by group (scale, layout, text layer), not as one
+        # flat list of thirty rows
+        text = self.compare.report(self.side(1000, 10), self.side(1200, 12), {"old": "old"})
+        for group in ("**规模**", "**页面与版心**", "**文本层**", "**字体**"):
+            self.assertIn(group, text)
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["artifacts"] = {"a.md": {"kind": "md", "bytes": 10, "wide_blocks": 3}}
+        new["artifacts"] = {"b.md": {"kind": "md", "bytes": 20, "wide_blocks": 4}}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("**图示与代码宽度**", text)
+
+    def test_the_text_layer_keeps_its_own_rows(self):
+        # searchability is a property of the PDF, not of the page count: the report shows
+        # the spacing ratio and the Type3 count next to each other
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["artifacts"] = {"20260615.pdf": {"kind": "pdf", "cjk_spacing": 0.0, "type3": 5}}
+        new["artifacts"] = {"h2-book.pdf": {"kind": "pdf", "cjk_spacing": 0.62, "type3": 0}}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("汉字间插空格比", text)
+        self.assertIn("| 0.0 | 0.62 |", text)
+        self.assertIn("| 5 | 0 | -100.0% |", text)
+
+    def test_a_nested_measurement_is_rendered_compactly(self):
+        # headings and outline depth arrive as dicts; a report that prints a Python dict
+        # stops being a table
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["artifacts"] = {"a.html": {"kind": "html", "headings": {"h1": 1, "h2": 2}}}
+        new["artifacts"] = {"b.html": {"kind": "html", "headings": {"h1": 2, "h2": 3}}}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("h1:1, h2:2", text)
 
     def test_the_print_pdf_is_not_confused_with_the_standard_one(self):
         pairs = self.compare._artifact_pairs(

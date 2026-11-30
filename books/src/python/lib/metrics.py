@@ -19,7 +19,7 @@ import os
 import re
 import zipfile
 
-from lib import _fsutil, _mdutil
+from lib import _fsutil, _mdutil, pdf_layout
 from lib._lazy import config as _config
 
 FENCE_RE = re.compile(r"^\s*`{3}(\w*)")
@@ -28,6 +28,8 @@ LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 SECTION_REF_RE = _mdutil.SECTION_REF_RE
 CHAPTER_REF_RE = re.compile(r"第\s*\d+\s*章")
 BOX_RE = re.compile(r"[┌┐└┘├┤┬┴┼]")
+# the character class itself, for the pair rules that measure the text layer
+CJK_CLASS = _mdutil.CJK_RE.pattern
 
 
 def manuscript_files(root: str) -> list[str]:
@@ -141,6 +143,12 @@ def manuscript(path: str) -> dict:
     out["duplicate_headings"] = len(titles) - len({title for _level, title in titles})
     out["heading_titles"] = [title for _level, title in titles]
     out["thin_sections"] = _thin_sections(lines, mask, titles)
+    # the shapes a reader notices but the structural counts miss: how wide a drawn
+    # block is against the printed column, and how much markup the prose carries
+    out["duplicate_sentences"] = _prose_shape(lines, mask, prose)["duplicate_sentences"]
+    out.update(_table_shape(lines, mask))
+    out.update(_fence_shape(lines, mask))
+    out.update(_inline_shape(text))
     out["chapters"] = _chapter_rows(lines, mask, ref_re)
     return out
 
@@ -233,6 +241,78 @@ def manuscript_tree(root: str) -> dict:
 # ---- artifacts -------------------------------------------------------------
 
 
+def _pdf_faces(reader) -> dict[str, dict]:
+    """Base font name → subtype and whether the face travels inside the file."""
+    faces: dict[str, dict] = {}
+    for page in reader.pages:
+        resources = page.get("/Resources") or {}
+        for key in resources.get("/Font") or {}:
+            face = resources["/Font"][key].get_object()
+            subtype = str(face.get("/Subtype", "?"))
+            try:
+                descriptor = (
+                    face["/DescendantFonts"][0].get_object().get("/FontDescriptor")
+                    if subtype == "/Type0"
+                    else face.get("/FontDescriptor")
+                )
+                embedded = bool(descriptor) and any(
+                    marker in descriptor.get_object()
+                    for marker in ("/FontFile", "/FontFile2", "/FontFile3")
+                )
+            except (KeyError, IndexError, AttributeError, TypeError):
+                embedded = False
+            faces[str(face.get("/BaseFont", "?"))] = {"subtype": subtype, "embedded": embedded}
+    return faces
+
+
+def _pdf_outline_depth(reader) -> dict[str, int]:
+    """Outline entries per nesting level, so a flattened TOC shows up as a change."""
+    depth: collections.Counter = collections.Counter()
+
+    def walk(items, level: int) -> None:
+        for item in items:
+            if isinstance(item, list):
+                walk(item, level + 1)
+            else:
+                depth[level] += 1
+
+    try:
+        walk(reader.outline or [], 1)
+    except (AttributeError, TypeError, RecursionError):
+        depth.clear()  # a malformed outline is reported by verify_pdf, not measured here
+    return {f"h{level}": depth[level] for level in sorted(depth)}
+
+
+def _pdf_text_layer(text: list[str]) -> dict:
+    """Everything that can be read off the extracted text of every page."""
+    joined = "\n".join(text)
+    # a text layer that inserts a space between every pair of Chinese characters is
+    # searchable one character at a time: the ratio says how often that happened
+    spaced_pairs = len(re.findall(rf"{CJK_CLASS} {CJK_CLASS}", joined))
+    tight_pairs = len(re.findall(rf"{CJK_CLASS}{CJK_CLASS}", joined.replace(" ", "")))
+    return {
+        "chars": len(joined.replace(" ", "")),
+        "cjk": len(_mdutil.CJK_RE.findall(joined)),
+        "pipe_rows": sum(1 for line in joined.splitlines() if line.count("|") >= 3),
+        "blank_pages": sum(1 for page_text in text if len(re.sub(r"\s", "", page_text)) < 30),
+        "cjk_spacing": round(spaced_pairs / tight_pairs, 3) if tight_pairs else 0.0,
+    }
+
+
+def _pdf_links(reader) -> int:
+    """Link annotations: what a reader can click, as opposed to what is only printed."""
+    total = 0
+    for page in reader.pages:
+        try:
+            total += sum(
+                1 for annot in page.get("/Annots") or []
+                if annot.get_object().get("/Subtype") == "/Link"
+            )
+        except Exception:  # a broken annotation array is not a measurement failure
+            continue
+    return total
+
+
 def pdf(path: str) -> dict:
     from pypdf import PdfReader  # noqa: PLC0415 - optional dependency
 
@@ -260,8 +340,7 @@ def pdf(path: str) -> dict:
             text.append(page.extract_text() or "")
         except Exception:
             text.append("")
-    joined = "\n".join(text)
-    chars = len(joined.replace(" ", ""))
+    layer = _pdf_text_layer(text)
 
     def outline_count(items) -> int:
         total = 0
@@ -270,46 +349,89 @@ def pdf(path: str) -> dict:
         return total
 
     area_cm2 = (width / 72 * 2.54) * (height / 72 * 2.54)
-    cjk = len(_mdutil.CJK_RE.findall(joined))
+    faces = _pdf_faces(reader)
+    links = _pdf_links(reader)
+    # typography measured where it is decided (lib/pdf_layout): body size, leading and
+    # column are what a reader feels, and they are not derivable from the page count
+    layout = pdf_layout.measure(path)
     return {
         "pages": pages,
         "bytes": os.path.getsize(path),
         "bytes_per_page": round(os.path.getsize(path) / pages) if pages else 0,
         "page_mm": (round(width / 72 * 25.4, 1), round(height / 72 * 25.4, 1)),
-        "chars": chars,
-        "cjk": cjk,
-        "chars_per_page": round(chars / pages) if pages else 0,
-        "cjk_per_page": round(cjk / pages) if pages else 0,
-        "chars_per_cm2": round(chars / area_cm2, 1) if area_cm2 else 0,
+        "chars": layer["chars"],
+        "cjk": layer["cjk"],
+        "chars_per_page": round(layer["chars"] / pages) if pages else 0,
+        "cjk_per_page": round(layer["cjk"] / pages) if pages else 0,
+        "chars_per_cm2": round(layer["chars"] / area_cm2, 1) if area_cm2 else 0,
         "outline": outline_count(reader.outline) if reader.outline else 0,
+        "outline_depth": _pdf_outline_depth(reader),
         "images": images,
         "fonts": sorted(fonts),
-        "type3": sum(1 for name in fonts if name in ("None", "")),
-        "pipe_rows": sum(1 for line in joined.splitlines() if line.count("|") >= 3),
+        "font_objects": len(faces),
+        "body_pt": layout.get("body_pt", 0.0),
+        "body_share": layout.get("body_share", 0),
+        "heading_pt": layout.get("heading_pt", 0.0),
+        "prose_body_pt": layout.get("prose_body_pt", 0.0),
+        "lines_per_page": layout.get("lines_per_page", 0),
+        "chars_per_line": layout.get("chars_per_line", 0),
+        "pitch_pt": layout.get("pitch_pt", 0.0),
+        "pitch_ratio": layout.get("pitch_ratio", 0.0),
+        "text_width_pt": layout.get("text_width_pt", 0.0),
+        "not_embedded": sum(1 for face in faces.values() if not face["embedded"]),
+        "type3": sum(1 for face in faces.values() if face["subtype"] == "/Type3"),
+        "pipe_rows": layer["pipe_rows"],
+        "blank_pages": layer["blank_pages"],
+        "cjk_spacing": layer["cjk_spacing"],
+        "link_annots": links,
+        "links_per_page": round(links / pages, 2) if pages else 0,
     }
 
 
 def epub(path: str) -> dict:
     archive = zipfile.ZipFile(path)
     names = archive.namelist()
-    text = "".join(
-        archive.read(name).decode("utf-8", "replace")
+    parts = {
+        name: archive.read(name).decode("utf-8", "replace")
         for name in names
         if name.endswith((".xhtml", ".html"))
-    )
+    }
+    text = "".join(parts.values())
     plain = re.sub(r"<[^>]+>", "", text)
     spine = 0
     for name in names:
         if name.endswith(".opf"):
             spine = len(re.findall(r"<itemref\b", archive.read(name).decode("utf-8", "replace")))
+    styles = "".join(
+        archive.read(name).decode("utf-8", "replace") for name in names if name.endswith(".css")
+    )
+    sizes = {name: archive.getinfo(name).file_size for name in parts}
+    metadata: set[str] = set()
+    for name in names:
+        if name.endswith(".opf"):
+            metadata = {m.lower() for m in re.findall(r"<dc:([a-z]+)", archive.read(name).decode("utf-8", "replace"))}
+    stacks = {" ".join(match.split()) for match in re.findall(r"font-family\s*:\s*([^;\}]+)", text + styles)}
     return {
         "bytes": os.path.getsize(path),
+        "uncompressed": sum(archive.getinfo(name).file_size for name in names),
         "entries": len(names),
-        "xhtml": sum(1 for name in names if name.endswith((".xhtml", ".html"))),
+        "xhtml": len(parts),
         "spine": spine,
-        "css_bytes": sum(len(archive.read(name)) for name in names if name.endswith(".css")),
+        "chapters_one_h1": sum(1 for part in parts.values() if part.count("<h1") == 1),
+        "files_without_h1": sum(1 for part in parts.values() if part.count("<h1") == 0),
+        "css_bytes": len(styles),
+        "css_rules": styles.count("{"),
+        "font_stacks": len(stacks),
+        "fonts": len([n for n in names if n.endswith((".ttf", ".otf", ".woff", ".woff2"))]),
         "images": sum(1 for name in names if name.lower().endswith((".png", ".jpg", ".svg"))),
         "tables": len(re.findall(r"<table\b", text)),
+        "table_rows": len(re.findall(r"<tr\b", text)),
+        "pre": len(re.findall(r"<pre\b", text)),
+        "code": len(re.findall(r"<code\b", text)),
+        "nav_links": len(re.findall(r"<a\s", text)),
+        "metadata_fields": len(metadata),
+        "headings": {f"h{level}": len(re.findall(rf"<h{level}\b", text)) for level in (1, 2, 3)},
+        "avg_part_bytes": round(sum(sizes.values()) / len(sizes)) if sizes else 0,
         "chars": len(plain.replace(" ", "").replace("\n", "")),
         "cjk": len(_mdutil.CJK_RE.findall(plain)),
     }
@@ -319,20 +441,152 @@ def html(path: str) -> dict:
     raw = _fsutil.read_text(path)
     body = re.sub(r"<script\b.*?</script>|<style\b.*?</style>", "", raw, flags=re.S)
     plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))
+    ids = re.findall(r'\sid="([^"]+)"', body)
+    targets = set(re.findall(r'href="#([^"]+)"', body))
+    styles = re.findall(r"<style\b.*?</style>", raw, flags=re.S)
     return {
         "bytes": os.path.getsize(path),
-        "headings": {f"h{level}": len(re.findall(rf"<h{level}\b", raw)) for level in (1, 2, 3, 4)},
-        "anchors": len(re.findall(r"<h[1-4] id=", raw)),
-        "toc_links": len(re.findall(r'<a href="#', raw)),
-        "tables": len(re.findall(r"<table\b", raw)),
-        "pre": len(re.findall(r"<pre\b", raw)),
-        "code": len(re.findall(r"<code\b", raw)),
-        "css_bytes": sum(
-            len(block) for block in re.findall(r"<style\b.*?</style>", raw, flags=re.S)
-        ),
+        "headings": {f"h{level}": len(re.findall(rf"<h{level}\b", body)) for level in (1, 2, 3, 4)},
+        "anchors": len(re.findall(r"<h[1-4] id=", body)),
+        "ids": len(ids),
+        "duplicate_ids": len(ids) - len(set(ids)),
+        "broken_anchors": len([target for target in targets if f'id="{target}"' not in body]),
+        "toc_links": len(re.findall(r'href="#', body)),
+        "sidebar_entries": len(re.findall(r'class="toc-h\d"', body)),
+        "toc_page_numbers": len(re.findall(r"toc-page-num", body)),
+        "tables": len(re.findall(r"<table\b", body)),
+        "table_rows": len(re.findall(r"<tr\b", body)),
+        "table_cells": len(re.findall(r"<t[hd]\b", body)),
+        "pre": len(re.findall(r"<pre\b", body)),
+        "code": len(re.findall(r"<code\b", body)),
+        "blockquotes": len(re.findall(r"<blockquote\b", body)),
+        "images": len(re.findall(r"<img\b", body)),
+        "images_with_alt": len(re.findall(r"<img\b[^>]*alt=", body)),
+        "css_bytes": sum(len(block) for block in styles),
+        "css_rules": sum(block.count("{") for block in styles),
+        "js_bytes": sum(len(m) for m in re.findall(r"<script\b.*?</script>", raw, flags=re.S)),
         "inline_styles": len(re.findall(r'style="', raw)),
+        "inline_events": len(re.findall(r'\son[a-z]+="', raw)),
+        "lang_declared": bool(re.search(r'<html[^>]*lang="', raw)),
+        "viewport_declared": 'name="viewport"' in raw,
+        "print_css": "@media print" in raw,
         "chars": len(plain.replace(" ", "")),
         "cjk": len(_mdutil.CJK_RE.findall(plain)),
+    }
+
+
+def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> dict:
+    """Paragraphs and sentences, the two units a reader's eye measures."""
+    prose_text = "\n".join(lines[i] for i in prose_index)
+    sentences = [part for part in _mdutil.sentence_split_re().split(prose_text) if part.strip()]
+    paragraphs: list[str] = []
+    buffer: list[str] = []
+    for index, raw in enumerate(lines):
+        stripped = raw.strip()
+        if mask[index] or not stripped or stripped.startswith(("#", "|", "---")):
+            if buffer:
+                paragraphs.append("".join(buffer))
+                buffer = []
+            continue
+        buffer.append(stripped)
+    if buffer:
+        paragraphs.append("".join(buffer))
+    keys = {
+        _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
+        for sentence in sentences
+        if len(_mdutil.TERM_KEY_RE.sub("", sentence)) > 20
+    }
+    repeated = sum(
+        1
+        for sentence in sentences
+        if len(_mdutil.TERM_KEY_RE.sub("", sentence)) > 20
+    ) - len(keys)
+    return {
+        "paragraphs": len(paragraphs),
+        "sentences": len(sentences),
+        "long_paragraphs": sum(1 for p in paragraphs if len(p) > 400),
+        "duplicate_sentences": repeated,
+    }
+
+
+def _table_shape(lines: list[str], mask: list[bool]) -> dict:
+    """Row count, widest table, and rows that disagree with their own header."""
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for index, raw in enumerate(lines):
+        stripped = raw.strip()
+        row = not mask[index] and stripped.startswith("|") and stripped.endswith("|")
+        if row:
+            current.append(stripped)
+        elif current:
+            blocks.append(current)
+            current = []
+    if current:
+        blocks.append(current)
+    ragged = 0
+    widest = 0
+    for block in blocks:
+        body = [row for row in block if not _mdutil.TABLE_SEP_RE.match(row)]
+        if not body:
+            continue
+        width = len(body[0].strip("|").split("|"))
+        widest = max(widest, width)
+        ragged += sum(1 for row in body[1:] if len(row.strip("|").split("|")) != width)
+    return {
+        "table_cols_max": widest,
+        "ragged_table_rows": ragged,
+        "markdown_tables": len(blocks),
+    }
+
+
+def _int_threshold(key: str, fallback: int) -> int:
+    """A numeric threshold read from JSON may arrive as text or not at all."""
+    try:
+        return int(float(str(_config.THRESHOLDS.get(key, fallback))))
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _fence_shape(lines: list[str], mask: list[bool]) -> dict:
+    """How much of the drawn or written block does not fit the printed column.
+
+    The renderer sizes the code so that `ascii_max_cols` monospace cells fit the sheet;
+    a Chinese character takes two cells, so a block drawn with Chinese labels runs out
+    of room long before its line count says it does.
+    """
+    blocks: list[list[str]] = []
+    current: list[str] = []
+    for index, raw in enumerate(lines):
+        if mask[index] and FENCE_RE.match(raw):
+            if current:
+                blocks.append(current)
+            current = []
+            continue
+        if mask[index]:
+            current.append(raw)
+    if current:
+        blocks.append(current)
+    widest = max(
+        (_mdutil.display_width(row) for block in blocks for row in block), default=0
+    )
+    budget = _int_threshold("ascii_max_cols", 100)
+    return {
+        "wide_blocks": sum(
+            1 for block in blocks if block and max(_mdutil.display_width(row) for row in block) > budget
+        ),
+        "max_block_cols": widest,
+    }
+
+
+def _inline_shape(text: str) -> dict:
+    """Markup a reader sees rendered: callouts, inline code, bold, lists, links."""
+    return {
+        "callouts": len(re.findall(r"^\s*>\s", text, re.M)),
+        "inline_code": len(re.findall(r"`[^`\n]+`", text)),
+        "bold": len(re.findall(r"\*\*[^*\n]+\*\*", text)),
+        "lists_unordered": len(re.findall(r"^\s*[-*+] ", text, re.M)),
+        "lists_ordered": len(re.findall(r"^\s*\d+\. ", text, re.M)),
+        "links": len(_mdutil.LINK_RE.findall(text)),
     }
 
 
@@ -341,27 +595,34 @@ def markdown(path: str) -> dict:
     lines = text.split("\n")
     mask, _opening = _blocks(lines)
     code = sum(1 for i, raw in enumerate(lines) if mask[i] and not FENCE_RE.match(raw))
-    prose = sum(
-        1
+    prose_index = [
+        i
         for i, raw in enumerate(lines)
         if not mask[i] and raw.strip() and not raw.lstrip().startswith(("#", "|", "---"))
-    )
+    ]
     ref_re = _mdutil.source_ref_re(tuple(_config.source_suffixes()))
     return {
         "bytes": os.path.getsize(path),
         "lines": len(lines),
         "headings": {
-            f"h{level}": len(re.findall(rf"^{'#' * level} ", text, re.M)) for level in (1, 2, 3)
+            f"h{level}": len(re.findall(rf"^{'#' * level} ", text, re.M)) for level in (1, 2, 3, 4)
         },
+        "fences": sum(1 for i, raw in enumerate(lines) if _opening[i]),
         "table_rows": sum(
             1 for i, raw in enumerate(lines) if not mask[i] and raw.strip().startswith("|")
         ),
         "figures": len(_mdutil.FIGURE_LINE_RE.findall(text)),
         "coords": len(ref_re.findall(text)),
         "symbols": len(_mdutil.SYMBOL_RE.findall(text)),
+        "classes": len(_mdutil.CLASS_RE.findall(text)),
+        "refs_section": len(_mdutil.SECTION_REF_RE.findall(text)),
         "code_lines": code,
-        "prose_lines": prose,
+        "prose_lines": len(prose_index),
         "cjk": len(_mdutil.CJK_RE.findall(text)),
+        **_prose_shape(lines, mask, prose_index),
+        **_table_shape(lines, mask),
+        **_fence_shape(lines, mask),
+        **_inline_shape(text),
     }
 
 
