@@ -74,7 +74,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("1", "analyze", "源码 → 手稿"),
         ("2", "analyze-llm", "源码 → 手稿（LLM 润色）"),
         ("3", "build", "手稿 → Markdown + HTML"),
-        ("4", "deliver", "手稿 → EPUB+PDF"),
+        ("4", "deliver", "手稿 → EPUB + PDF"),
         ("5", "print", "手稿 → 印刷版PDF"),
         ("6", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
         ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增"),
