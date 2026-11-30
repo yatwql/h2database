@@ -33,6 +33,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import _baseline, _config, _errors, _fsutil, _log, _num, fonts, metrics
 
+STEP_TIMEOUT_SECONDS = 1800
+
+
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 def coverage_baseline_path() -> str:
     """Where the per-file coverage floor lives, per `base.json [baselines]`."""
@@ -455,7 +458,7 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
             # ratchet is only meaningful when both are counted.
             [PY, '-m', 'coverage', 'run', '--branch', '--source=books/src/python', *inner],
             cwd=os.path.dirname(book_root()), capture_output=True, text=True,
-            check=False, timeout=1800)
+            check=False, timeout=STEP_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
         print('coverage run timed out after 1800s')
         return 2

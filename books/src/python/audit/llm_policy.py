@@ -29,6 +29,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil
 
+SUBCOMMAND_TIMEOUT = 20
+
+
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALLOWED_LAYERS = ('core', 'ingest')
 IMPORT_RE = re.compile(r'^\s*(?:from\s+lib\s+import\s+[^\n]*\b_llm\b|import\s+lib\._llm)', re.MULTILINE)
@@ -51,7 +54,7 @@ def secret_files() -> list[str]:
     problems: list[str] = []
     try:
         listed = subprocess.run(['git', 'ls-files', '--', f'*{SECRET_NAME}', '*llm_key*'],
-                                capture_output=True, text=True, timeout=20, check=False,
+                                capture_output=True, text=True, timeout=SUBCOMMAND_TIMEOUT, check=False,
                                 cwd=_config.BOOK_ROOT)
     except (OSError, subprocess.SubprocessError):
         return problems

@@ -23,6 +23,9 @@ from typing import Any
 from lib import _browser, _log
 from pypdf import PdfReader, PdfWriter
 
+PDF_TOOL_TIMEOUT = 600
+
+
 MARKER_RE = re.compile(r"__hdr_(\d+)__")
 
 # One injection for every entry point that renders this book: a content marker at the
@@ -214,7 +217,7 @@ def _optimize(pdf_path: str) -> None:
     ]
     log.debug("gs 压缩：%s", " ".join(cmd))
     try:
-        subprocess.run(cmd, check=True, timeout=600)
+        subprocess.run(cmd, check=True, timeout=PDF_TOOL_TIMEOUT)
         after_bytes = os.path.getsize(tmp)
         after_pages = len(PdfReader(tmp).pages)
         accepted = accept_optimised(before_pages, before_bytes, after_pages, after_bytes)

@@ -39,6 +39,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import _config, _errors, _fsutil, _log, status
 
+GIT_TIMEOUT = 10
+
+
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -396,7 +399,7 @@ def git_state(root: str) -> dict:
     def run(*args: str) -> str:
         try:
             proc = subprocess.run(['git', *args], cwd=root, capture_output=True,
-                                  text=True, encoding='utf-8', check=False, timeout=10)
+                                  text=True, encoding='utf-8', check=False, timeout=GIT_TIMEOUT)
         except (OSError, subprocess.SubprocessError):  # pragma: no cover - no git
             return ''
         return proc.stdout.strip() if proc.returncode == 0 else ''

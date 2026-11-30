@@ -43,10 +43,12 @@
   `books/.venv/bin/python books/src/python/check_runner.py --estimate` 给出各模式最近一次实测秒数
   （`p0` ~80、`p1` ~95、`cover` ~95、`test` 2、`docs` 0），开工前把它加一遍。钩子（p0 + p1）自己就算两个重活，
   所以同一轮里不得再叠全量或 `make.py cover`；全量（`check-full.sh`）只在一个切片收尾跑一次，迭代中途
-  跑模块级用例（1–3 秒）就能给出同一个结论。预计会超过预算就先说预计时间、拆到下一轮，不 `sleep` 轮询、
-  也不用 `timeout` 赌（工具自己有默认值）；被超时杀死的任务先 `ps` 清孤儿再重来。这条规则已经写进
-  `check_runner.run()`：同一 `HEAD`、工作区干净、10 分钟内已通过的同一模式，再跑就直接复用那次结果
-  （除非 `--force`）。
+  跑模块级用例（1–3 秒）就能给出同一个结论。**预计超过 2 分钟的一律经 `books/scripts/run-long.sh`**：
+  `start <标签> -- <命令>` 起一个带日志与 pid 的后台步骤并立刻返回，`status` 读结论、`stop` 收人；
+  不 `sleep` 轮询、也不给命令套 `timeout`。这件事已由机制兜住，不靠记性：`check_architecture` 的
+  `WAIT` 判据拦两类——`subprocess` 的 `timeout=` 必须是命名常量或配置（写死字面量判红），`time.sleep`
+  只允许 `lib/_llm.py` 的限速；`check_runner.run()` 还会复用同一 `HEAD`、干净工作区、10 分钟内已通过的
+  同一模式（除非 `--force`）。
 - **CI 是独立任务。** 推完就回到手头的工作，本地门禁才是判据；除非操作者专门问 CI，否则不轮询。
 - **红了一个用例就先重跑那一条**，不要重跑整套；`test_report.py last` 会给出只重跑失败模块的 `rerun` 命令。
 - **格式 churn 先清，再动手。** 外部格式化器会改写工作区（双引号、多行展开）并把文件推过行数上限；

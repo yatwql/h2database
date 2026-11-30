@@ -13,6 +13,9 @@ import datetime
 import os
 import subprocess
 
+GIT_TIMEOUT = 20
+
+
 _MANIFEST_PATTERNS = {
     "pom.xml": r"<version>\s*([^<\s]+)\s*</version>",
     "pyproject.toml": r'^\s*version\s*=\s*"([^"]+)"',
@@ -44,7 +47,7 @@ class BookVersions:
                 cwd=self.root,
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=GIT_TIMEOUT,
                 check=False,
             )
             stamp = (result.stdout or "").strip()

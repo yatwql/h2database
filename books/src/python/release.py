@@ -28,6 +28,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import _config, _errors, _fsutil, _log
 
+SUBCOMMAND_TIMEOUT = 20
+
+
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
 RUNNER = os.path.join(PY_ROOT, "check_runner.py")
@@ -75,7 +78,7 @@ def status() -> dict:
 def git(*args: str) -> str:
     try:
         result = subprocess.run(
-            ["git", *args], cwd=repo_root(), capture_output=True, text=True, timeout=20, check=False
+            ["git", *args], cwd=repo_root(), capture_output=True, text=True, timeout=SUBCOMMAND_TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError):
         return ""

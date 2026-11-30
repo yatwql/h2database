@@ -203,6 +203,23 @@ class ArchitectureRuleCoverageTest(unittest.TestCase):
         problems = self.problems("app/web.py", '"""d"""\nimport make\n')
         self.assertTrue(any("must not drive make.py" in p for p in problems), problems)
 
+    def test_a_literal_subprocess_timeout_is_reported(self):
+        problems = self.problems(
+            "audit/x.py", 'import subprocess\n\nsubprocess.run(["ls"], timeout=30)\n'
+        )
+        self.assertTrue(any("WAIT" in p and "literal" in p for p in problems), problems)
+
+    def test_a_named_timeout_passes(self):
+        problems = self.problems(
+            "audit/x.py",
+            'import subprocess\n\nTIMEOUT = 30\n\nsubprocess.run(["ls"], timeout=TIMEOUT)\n',
+        )
+        self.assertFalse(any("WAIT" in p for p in problems), problems)
+
+    def test_a_sleep_outside_the_pacing_module_is_reported(self):
+        problems = self.problems("audit/x.py", 'import time\n\ntime.sleep(5)\n')
+        self.assertTrue(any("sleep" in p for p in problems), problems)
+
     def test_a_scripts_directory_that_cannot_be_listed_is_reported(self):
         directory = os.path.join(self.tmp.name, "scripts")
         os.makedirs(directory, exist_ok=True)
@@ -431,6 +448,7 @@ class ImportTimeConfigReadTest(unittest.TestCase):
         self.assertEqual(
             offenders, [], f"module-level _config read on the console entry chain: {offenders}"
         )
+
 
 
 if __name__ == "__main__":
