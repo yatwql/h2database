@@ -229,7 +229,10 @@ def main(argv: list[str] | None = None) -> int:
 
     report = measure()
     composite, dims = score(report)
-    target = float(_config.STYLE_POLICY.get("prose", {}).get("min_composite", 80))
+    try:
+        target = float(_config.STYLE_POLICY.get("prose", {}).get("min_composite", 80))
+    except (TypeError, ValueError):      # a mistyped knob is not a reason to lose the report
+        target = 80.0
 
     if args.json:
         print(

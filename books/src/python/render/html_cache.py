@@ -8,6 +8,7 @@ TOC, the anchors and the cross-chapter numbering are computed before the seam â€
 so reusing a fragment cannot change a byte of the output. Keys are content
 hashes; a changed chapter has a new key and only that fragment is re-rendered.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -22,9 +23,9 @@ import re
 
 from lib import _config, _fsutil
 
-CACHE_SUBDIR = 'html-cache'
-HEADING = re.compile(r'^#\s+\S')
-FENCE = '```'
+CACHE_SUBDIR = "html-cache"
+HEADING = re.compile(r"^#\s+\S")
+FENCE = "```"
 
 
 def cache_root() -> str:
@@ -45,9 +46,9 @@ def fingerprint(*functions) -> str:
     digest = hashlib.sha256()
     for function in functions:
         try:
-            digest.update(inspect.getsource(function).encode('utf-8'))
+            digest.update(inspect.getsource(function).encode("utf-8"))
         except (OSError, TypeError):
-            digest.update(b'v1')
+            digest.update(b"v1")
     return digest.hexdigest()[:16]
 
 
@@ -75,21 +76,21 @@ def chunk_lines(lines: list[str]) -> list[list[str]]:
 
 def key_for(chunk: list[str], renderer: str) -> str:
     """Content-addressed key for one fragment."""
-    digest = hashlib.sha256(renderer.encode('utf-8'))
-    digest.update(''.join(chunk).encode('utf-8'))
+    digest = hashlib.sha256(renderer.encode("utf-8"))
+    digest.update("".join(chunk).encode("utf-8"))
     return digest.hexdigest()[:32]
 
 
 def load(key: str) -> dict | None:
     """Cached fragment entry for ``key``, or None when absent or unreadable."""
-    path = os.path.join(cache_root(), key + '.json')
+    path = os.path.join(cache_root(), key + ".json")
     if not os.path.isfile(path):
         return None
     try:
         entry = json.loads(_fsutil.read_text(path))
     except (OSError, ValueError):
         return None
-    return entry if isinstance(entry, dict) and 'html' in entry else None
+    return entry if isinstance(entry, dict) and "html" in entry else None
 
 
 def store(key: str, entry: dict) -> None:
@@ -97,8 +98,9 @@ def store(key: str, entry: dict) -> None:
     folder = cache_root()
     try:
         os.makedirs(folder, exist_ok=True)
-        _fsutil.write_text(os.path.join(folder, key + '.json'),
-                           json.dumps(entry, ensure_ascii=False))
+        _fsutil.write_text(
+            os.path.join(folder, key + ".json"), json.dumps(entry, ensure_ascii=False)
+        )
     except OSError:
         pass
 
@@ -114,7 +116,7 @@ def prune(keep: set[str]) -> int:
     except OSError:
         return 0
     for name in names:
-        if name.endswith('.json') and name[:-5] not in keep:
+        if name.endswith(".json") and name[:-5] not in keep:
             try:
                 os.remove(os.path.join(folder, name))
                 removed += 1

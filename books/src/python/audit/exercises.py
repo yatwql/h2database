@@ -72,7 +72,7 @@ def language_shapes() -> dict[str, re.Pattern[str]]:
 
 
 HEADING_CHAPTER = re.compile(r"^# 第(\d+)章")
-HEADING_H2_ANY = re.compile(r"^## ")
+HEADING_H2_ANY = _mdutil.HEADING_LEVEL_RE[2]
 
 # Exercise block: starts with `**N. ...**` line, where the body must contain
 # both a difficulty marker (★ at least once) and a type emoji from the

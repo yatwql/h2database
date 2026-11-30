@@ -38,7 +38,7 @@ import zipfile
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
-from lib import _config, _errors
+from lib import _config, _epub, _errors
 
 NS_CONTAINER = {'c': 'urn:oasis:names:tc:opendocument:xmlns:container'}
 NS_OPF = {'opf': 'http://www.idpf.org/2007/opf'}
@@ -101,7 +101,7 @@ def verify(epub_path: str) -> Report:
     return report
 
 
-CHAPTER_FILE = re.compile(r'.*/ch\d+\.xhtml$')
+CHAPTER_FILE = _epub.CHAPTER_FILE_RE
 H1 = re.compile(r'<h1[\s>]')
 
 

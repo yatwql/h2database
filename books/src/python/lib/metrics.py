@@ -239,7 +239,10 @@ def pdf(path: str) -> dict:
     reader = PdfReader(path)
     pages = len(reader.pages)
     box = reader.pages[0].mediabox
-    width, height = float(box.width), float(box.height)
+    try:
+        width, height = float(box.width), float(box.height)
+    except (TypeError, ValueError):      # a page without a readable box still has text
+        width = height = 0.0
     fonts: collections.Counter = collections.Counter()
     images = 0
     for page in reader.pages:

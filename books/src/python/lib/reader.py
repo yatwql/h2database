@@ -82,7 +82,11 @@ def _is_summary(sentence: str, config: dict) -> bool:
         suffixes = ()
     prose = _mdutil.source_ref_re(suffixes).sub("", sentence) if suffixes else sentence
     prose = _mdutil.SYMBOL_RE.sub("", prose)
-    if len(prose.strip()) > int(config["summary_sentence_chars"]):
+    try:
+        limit = int(config["summary_sentence_chars"])
+    except (KeyError, TypeError, ValueError):   # unconfigured: judge by the default
+        limit = 48
+    if len(prose.strip()) > limit:
         return False
     return not any(sentence.startswith(marker) for marker in config["empty_lead_markers"])
 

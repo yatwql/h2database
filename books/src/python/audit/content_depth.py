@@ -29,7 +29,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 SETTINGS = dict(_config.STYLE_POLICY.get('content_depth') or {})
-MIN_USES = int(SETTINGS.get('glossary_min_uses', 3))
+try:
+    MIN_USES = int(SETTINGS.get('glossary_min_uses', 3))
+except (TypeError, ValueError):          # a mistyped knob falls back to the documented default
+    MIN_USES = 3
 IGNORE = set(SETTINGS.get('glossary_ignore') or [])
 FENCE_RE = _mdutil.FENCE_OPEN_RE
 EXCERPT_HEAD_RE = re.compile(

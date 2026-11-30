@@ -32,14 +32,14 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil  # noqa: E402
+from lib import _config, _docs_meta, _errors, _fsutil, _mdutil  # noqa: E402
 
 ARCHIVE_REL = ('archive',)
 LEDGERS = ('changelog', 'plan', 'review-findings')
-VERSION_DIR_RE = re.compile(r'^v(\d+)\.(\d+)$')
-SECTION_RE = re.compile(r'^## \[([^\]]+)\][^\n]*$', re.M)
-ANY_SECTION_RE = re.compile(r'^## ', re.M)
-RF_BLOCK_RE = re.compile(r'^### 本版本已修复[（(]([^)）]+)[)）][^\n]*$', re.M)
+VERSION_DIR_RE = _docs_meta.VERSION_DIR_RE
+SECTION_RE = _docs_meta.LIVE_SECTION_RE
+ANY_SECTION_RE = _mdutil.HEADING_LEVEL_RE[2]
+RF_BLOCK_RE = _docs_meta.LIVE_RF_RE
 TOPIC_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 INDEX_HEADING = '## 归档'
 ARCHIVE_HEADER_VERSION = '> 涵盖版本：{}'
