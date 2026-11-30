@@ -83,10 +83,11 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("build", actions)
         self.assertIn("deliver", actions)
 
-    def test_enter_on_the_main_screen_runs_the_everyday_action(self):
-        code, out = self.press(self.keys.KEY_ENTER, "q")
+    def test_enter_on_the_main_screen_runs_the_default_action(self):
+        # the default row is the full delivery (menu item 6)
+        code, out = self.press(self.keys.KEY_ENTER, "q", answers=["y"])
         self.assertEqual(code, 0)
-        self.assertEqual(self.calls, ["build"])
+        self.assertEqual(self.calls, ["deliver-all"])
         self.assertIn("主菜单", out)
 
     def test_a_category_screen_carries_a_back_row(self):
@@ -161,7 +162,7 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_the_cursor_starts_on_the_everyday_action(self):
-        self.assertEqual(self.menu.default_cursor("main"), self.menu.index_of("main", "3"))
+        self.assertEqual(self.menu.default_cursor("main"), self.menu.index_of("main", "6"))
 
     def test_enter_inside_a_category_runs_its_default_entry(self):
         code, out = self.press("9", self.keys.KEY_ENTER, "q")
@@ -198,9 +199,9 @@ class TuiInteractionTest(unittest.TestCase):
                 self.assertEqual(self.calls, ["analyze-llm"])
 
     def test_arrows_move_within_a_screen_and_wrap(self):
-        # the cursor starts on "3 手稿 → Markdown + HTML"; up lands on analyze-llm
-        self.press(self.keys.KEY_UP, self.keys.KEY_ENTER)
-        self.assertEqual(self.calls, ["analyze-llm"])
+        # the cursor starts on the full delivery (item 6); up lands on the print edition
+        self.press(self.keys.KEY_UP, self.keys.KEY_ENTER, answers=["y"])
+        self.assertEqual(self.calls, ["print"])
 
     # -- settings and provider priority -----------------------------------
     def settings_rows(self):
@@ -615,8 +616,10 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("源码 → 手稿", text)
 
     def test_the_quit_row_exits_through_the_handler(self):
-        # the cursor starts on the everyday row (index 2); seven downs reach 退出
-        presses = (self.keys.KEY_DOWN,) * 7 + (self.keys.KEY_ENTER,)
+        # walk from the default row down to 退出, however many rows that is
+        rows = self.menu.entries("main")
+        downs = len(rows) - 1 - self.menu.default_cursor("main")
+        presses = (self.keys.KEY_DOWN,) * downs + (self.keys.KEY_ENTER,)
         code, out = self.press(*presses)
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, [])
