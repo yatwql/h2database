@@ -668,7 +668,7 @@ if os.path.exists(glossary_path):
     glossary_lines = safe_lines(glossary_path)
 
     glossary_content = "".join(glossary_lines)
-    entry_term_re = re.compile(r"^- \*\*([^*]+)\*\*")
+    entry_term_re = _mdutil.GLOSSARY_ENTRY_RE
 
     # Split file into entry blocks by walking lines; each block runs until the
     # next entry marker, a top-level heading (## ...), or a horizontal rule.

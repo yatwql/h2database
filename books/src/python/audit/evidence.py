@@ -24,15 +24,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-HEADING_RE = re.compile(r"^\s*#{1,6}\s")
-TABLE_RE = re.compile(r"^\s*\|")
+HEADING_RE = _mdutil.HEADING_PREFIX_RE
+TABLE_RE = _mdutil.TABLE_PREFIX_RE
 PARAGRAPH_MIN = 80
 
 

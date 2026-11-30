@@ -18,7 +18,6 @@ book measures its own manuscript with the same code.
 from __future__ import annotations
 
 import os
-import re
 
 from lib import _baseline, _errors, _fsutil, _mdutil
 from lib._lazy import config as _config
@@ -43,7 +42,7 @@ METRICS = (
     ("prerequisite_rate", "前置知识点名率"),
 )
 
-GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
+GLOSSARY_ENTRY_RE = _mdutil.GLOSSARY_ENTRY_RE
 
 
 def settings() -> dict:

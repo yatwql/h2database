@@ -25,7 +25,7 @@ import os
 import re
 import sys
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -47,8 +47,8 @@ def parse_glossary_v6() -> dict[str, dict]:
     section_refs are raw strings like "第6章 §6.1" extracted from the **章节** line.
     """
     entries: dict[str, dict] = {}
-    term_pattern = re.compile(r"^- \*\*([^*]+)\*\*")
-    ch_pattern = re.compile(r"第(\d+)章")
+    term_pattern = _mdutil.GLOSSARY_ENTRY_RE
+    ch_pattern = _mdutil.CHAPTER_REF_RE
     section_pattern = re.compile(r"§\d+(?:\.\d+)*[a-z]?")
 
     lines = _fsutil.read_lines(os.path.join(_config.MANUSCRIPT_DIR, "back", "glossary.md"))

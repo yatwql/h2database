@@ -145,6 +145,18 @@ def coord_count(text: str) -> int:
 # lines instead of a looser rule of its own.
 TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
 TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+
+# Shapes three layers used to compile for themselves: a list bullet, a `§N.M` section
+# reference, and the opening line of a fence. Each was written twice; a change to one
+# copy left the other reading the old convention.
+LIST_ITEM_PREFIX_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
+FENCE_OPEN_RE = re.compile(r"^\s*```(\w*)\s*$")
+GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
+CHAPTER_REF_RE = re.compile(r"第(\d+)章")
+CROSS_REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
+HEADING_PREFIX_RE = re.compile(r"^\s*#{1,6}\s")
+TABLE_PREFIX_RE = re.compile(r"^\s*\|")
 # A line that opens a table, a whole fenced block, and the two normalisations the prose
 # audits measure text with. Each of these lived in two or three audit modules at once:
 # a shape that changes when the convention changes belongs next to the convention.

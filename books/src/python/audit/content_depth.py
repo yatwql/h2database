@@ -31,11 +31,11 @@ from lib import _baseline, _config, _errors, _fsutil, _mdutil
 SETTINGS = dict(_config.STYLE_POLICY.get('content_depth') or {})
 MIN_USES = int(SETTINGS.get('glossary_min_uses', 3))
 IGNORE = set(SETTINGS.get('glossary_ignore') or [])
-FENCE_RE = re.compile(r'^\s*```(\w*)\s*$')
+FENCE_RE = _mdutil.FENCE_OPEN_RE
 EXCERPT_HEAD_RE = re.compile(
     r'^\s*(?://|#|--)\s*([\w.]+?\.(?:java|py|rs|c|kt|go)):(\d+)(?:-(\d+))?\s*$')
 EXERCISE_RE = re.compile(r'^\*\*\d+\.\s*[🟢🔵🟠]', re.MULTILINE)
-ANCHOR_RE = re.compile(r'§\d+(?:\.\d+)*')
+ANCHOR_RE = _mdutil.SECTION_REF_RE
 
 
 def inventory() -> dict:

@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+", re.MULTILINE)
+LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 
 
 def _score(value: float, good: float, bad: float, *, higher_is_better: bool = True) -> float:

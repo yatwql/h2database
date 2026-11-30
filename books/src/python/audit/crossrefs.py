@@ -28,12 +28,12 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import os
 import re
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
 H1_RE = re.compile(r"(?m)^# 第(\d+)章\s+(.+)$")
-REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
+REF_RE = _mdutil.CROSS_REF_RE
 
 
 def chapter_files() -> list[str]:

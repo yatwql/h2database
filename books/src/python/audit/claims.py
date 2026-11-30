@@ -38,8 +38,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 BASELINE_KEY = "claims"
-HEADING_RE = re.compile(r"^\s*#{1,6}\s")
-TABLE_RE = re.compile(r"^\s*\|")
+HEADING_RE = _mdutil.HEADING_PREFIX_RE
+TABLE_RE = _mdutil.TABLE_PREFIX_RE
 QUOTE_RE = re.compile(r"^\s*>")
 COORDINATE_RE = re.compile(r"[\w/.-]+\.(?:java|py|rs|kt|go|c):\d+")
 # Defaults; a book may replace them through `style.json [claims]`.

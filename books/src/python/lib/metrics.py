@@ -24,8 +24,8 @@ from lib._lazy import config as _config
 
 FENCE_RE = re.compile(r"^\s*`{3}(\w*)")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(\S.*)$")
-LIST_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
-SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
+LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
+SECTION_REF_RE = _mdutil.SECTION_REF_RE
 CHAPTER_REF_RE = re.compile(r"第\s*\d+\s*章")
 BOX_RE = re.compile(r"[┌┐└┘├┤┬┴┼]")
 
