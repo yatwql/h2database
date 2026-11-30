@@ -11,7 +11,24 @@ import json
 import os
 import re
 
-from lib import _config, _errors, _fsutil
+from lib import _errors, _fsutil
+
+
+class _LazyConfig:
+    """Attribute access resolves the module `lib._config` in force *now*.
+
+    A module-level `from lib import _config` binds the book active at import time; a
+    process that switches books (the test fixture does) then reads the previous one.
+    Call sites stay `_config.<name>`; only the binding moves behind this proxy.
+    """
+
+    def __getattr__(self, name: str):
+        from lib import _config as config_module  # noqa: PLC0415 - resolved per access
+
+        return getattr(config_module, name)
+
+
+_config = _LazyConfig()
 
 # the growth ledger in review-findings.md is a registration: every row names a file
 # and its measured length, so both fall out of date together unless compared
