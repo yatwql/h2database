@@ -1,0 +1,64 @@
+# 配置登记表
+
+> 软件：bookwright — 源码分析成书工具 v0.2
+> 版本：v0.3
+> 定位：**配置键的唯一登记处与三条判据**——哪个键属于哪个文件、谁读它、哪些键可以自由命名。
+> 键的取值含义见 `../manuals/how-to-config.md`；本文件只管「有没有这个键、谁在用」。
+
+## 1. 三条判据（`config_schema.py`）
+
+| 判据 | 含义 | 失败示例 |
+| --- | --- | --- |
+| `UNREGISTERED` | 配置文件里出现登记表不认识的键 | 拼错的 `font_stack_san`；删掉代码后留下的 `[sources].language` |
+| `READERLESS` | 登记表里某行的读者为空 | 加了登记但没写谁读它 |
+| `DUPLICATE` | 同一个键在两个配置文件里各声明一次 | `src_main` 同时出现在 `book.toml` 与 `base.json` |
+
+登记表本身是数据：`src/python/lib/_defaults/config-schema.json`。加一个键＝在同一个 diff 里
+加一行登记（键路径 → 读者文件），代码与登记一起评审。
+
+## 2. 哪些文件进判据
+
+| 文件 | 归谁 | 说明 |
+| --- | --- | --- |
+| `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]` |
+| `base.json` | 工具链基础设施 | 路径、`[sources]` 分析口径、基线位置、`[toolchain]` 预算 |
+| `style.json` | 写作规则与阈值 | 图注词表、质量/文风阈值、`[limits]` 文件预算 |
+| `llm_settings.json` | LLM 运行参数 | 每日额度、温度、超时 |
+| `llm_provider.json` | provider 路由 | 默认 provider、场景 → provider/强度 |
+
+`data/language/*.json`、`data/templates/templates.toml`、`llm_pricing.json`、
+`glossary.toml`、`case-studies.toml` 是**数据文件**（键由内容决定），不进判据。
+
+## 3. 开放表（键可以自由命名）
+
+登记表里 `open_tables` 声明这些前缀下的键不做逐键登记，因为键名是书自己的数据：
+
+```
+book.toml            chapters.packages / chapters.titles / chapters.numbering /
+                     chapters.coverage / chapters.blurbs / llm.prompts /
+                     llm_tasks.default / llm_tasks.tasks
+base.json            baselines / reports / sources.suffixes
+style.json           captions.presets / style_rules / claims.markers /
+                     prose.forbid_phrases / prose.sections / content_depth
+llm_settings.json    scenarios / generation
+llm_provider.json    providers / routing.scenario
+```
+
+`_note`、`_schema`、`_source`、`_fetched`、`_fx_note` 是说明性键，列在 `ignored`。
+
+## 4. 阈值只有两个家
+
+`base.json [toolchain]` 与 `style.json` 的各表合并成 `THRESHOLDS`（后者逐键覆盖）。
+**`book.toml` 不写阈值**：那里放书的身份与结构，写了也不会被读取——判据会把它报成
+`UNREGISTERED`。
+
+## 5. 怎么跑
+
+```bash
+python books/src/python/audit/config_schema.py           # 逐条列出问题
+python books/src/python/audit/config_schema.py --json    # 机器可读
+python books/src/python/make.py check --only config_schema
+```
+
+## 归档
+- 无（本文件随工具链版本演进，不入 `docs/archive/`）

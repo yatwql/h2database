@@ -13,12 +13,13 @@ Replaces the "remember the order of 20 scripts" workflow:
 Options:
   --only NAME[,NAME]   run only the named steps
   --skip NAME[,NAME]   skip the named steps
-  --timings            print per-step wall time
+  --timings            print the total wall time (per-step lines always print)
   --keep-going         run all steps, report failures at the end
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import importlib.util
 import json
 import os
@@ -30,9 +31,12 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _config, _log
+from lib import _baseline, _config, _errors, _fsutil, _log, fonts, metrics
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+def coverage_baseline_path() -> str:
+    """Where the per-file coverage floor lives, per `base.json [baselines]`."""
+    return _baseline.path_for('coverage')
 
 
 def book_root() -> str:
@@ -180,6 +184,7 @@ STEPS: list[Step] = [
     ('portability', 'audit/portability.py', (), 'verify'),
     ('test_redundancy', 'audit/test_redundancy.py', (), 'verify'),
     ('perf_baseline', 'audit/perf_baseline.py', (), 'verify'),
+    ('config_schema', 'audit/config_schema.py', (), 'verify'),
     ('style_schema', 'audit/style_schema.py', (), 'verify'),
     ('file_length', 'audit/file_length.py', (), 'verify'),
     ('script_contract', 'audit/script_contract.py', (), 'verify'),
@@ -197,6 +202,11 @@ STEPS: list[Step] = [
     ('figure_clusters', 'audit/figure_clusters.py', (), 'verify'),
     ('audit_index_xrefs', 'audit/index_xrefs.py', (), 'verify'),
     ('balance_check', 'audit/balance.py', (), 'verify'),
+    ('claims', 'audit/claims.py', (), 'verify'),
+    ('evidence', 'audit/evidence.py', (), 'verify'),
+    ('comprehension', 'audit/comprehension.py', ('--check',), 'verify'),
+    ('baselines', 'manuscript/baselines.py', (), 'report'),
+    ('editorial', 'audit/editorial.py', (), 'verify'),
     ('source_refs', 'audit/source_refs.py', (), 'verify'),
     ('readability', 'audit/readability.py', (), 'verify'),
     ('style', 'audit/style.py', (), 'verify'),
@@ -206,18 +216,22 @@ STEPS: list[Step] = [
     ('content_volume', 'audit/content_volume.py', (), 'verify'),
     # ---- deliver ----
     ('to_pdf', 'render/to_pdf.py', (), 'deliver'),
-    ('pdf_toc_links', 'render/pdf_toc_links.py', (), 'deliver'),
     ('verify_pdf', 'render/verify_pdf.py', ('--require-toc-links',), 'deliver'),
     ('to_epub', 'render/to_epub.py', (), 'deliver'),
     ('verify_epub', 'render/verify_epub.py', (), 'deliver'),
     ('archive_release', 'manuscript/archive.py', ('--kind', 'all'), 'deliver'),
+    ('print_pdf', 'render/print_pdf.py', ('--skip-html',), 'print'),
+    ('verify_print', 'render/verify_pdf.py', ('--print', '--require-toc-links'), 'print'),
 ]
 
 GROUPS = {
     'build': ('cover_stats', 'rebuild_merged', 'to_html', 'archive'),
     'verify': tuple(n for n, _s, _a, g in STEPS if g == 'verify'),
-    'deliver': ('to_pdf', 'pdf_toc_links', 'verify_pdf', 'to_epub', 'verify_epub',
+    'deliver': ('to_pdf', 'verify_pdf', 'to_epub', 'verify_epub',
                 'archive_release'),
+    # the print edition has its own PDF and its own typography: build it, then judge
+    # it with the same rules (density, TOC links) the delivery edition is judged by
+    'print': ('print_pdf', 'verify_print'),
 }
 GROUPS['check'] = GROUPS['verify']
 GROUPS['test'] = ('unittest',)
@@ -228,7 +242,7 @@ OPTIONAL_TOOLS = {
     'pandoc': 'render/to_epub.py',
     'playwright': 'render/to_pdf.py',
     'pypdf': 'to_pdf.py, pdf_toc_links.py, verify_pdf.py',
-    'defusedxml': 'verify_epub.py (optional XML hardening)',
+    'defusedxml': 'verify_epub.py (XML parsing; required)',
 }
 
 
@@ -265,6 +279,9 @@ def run_step(step: Step) -> tuple[str, int, float]:
     else:
         cmd = [PY, os.path.join(TOOLS_DIR, script), *extra]
     LOG.debug('run step %s: %s', name, ' '.join(cmd))
+    # a streamed start line is the difference between "nothing is happening" and
+    # "to_pdf is running": the step's own output may only come at the end
+    print(f'  .. {name}', flush=True)
     # A gate that deadlocks must fail the run, not hang it: without a bound the
     # whole command waits forever and no step ever reports.
     limit = step_timeout(name)
@@ -284,6 +301,27 @@ def run_step(step: Step) -> tuple[str, int, float]:
             print(f'    {line}')
         print(f'  FAIL {name} (rc={proc.returncode})')
     return name, proc.returncode, elapsed
+
+
+def mutation(limit: int = 6, strict: bool = False) -> int:
+    """Assertion-strength check: mutate a few rules, expect the tests to notice.
+
+    Advisory by default, like the perf gate: a survivor may be an equivalent mutant
+    (a default argument, a boundary the fixtures cannot express), and a gate that is
+    red for reasons nobody must fix stops being read. `--mutation-strict` makes any
+    survivor beyond the per-target tolerance a failure.
+    """
+    script = os.path.join(TOOLS_DIR, 'mutation_smoke.py')
+    proc = subprocess.run([PY, script, '--all', '--limit', str(limit)],
+                          cwd=os.path.dirname(TOOLS_DIR), capture_output=True,
+                          text=True, check=False)
+    print(proc.stdout)
+    if proc.returncode != 0:
+        print(proc.stderr, file=sys.stderr)
+        if not strict:
+            print('  (advisory: inspect the survivors, or pass --mutation-strict)')
+            return 0
+    return proc.returncode
 
 
 def doctor() -> int:
@@ -311,6 +349,11 @@ def doctor() -> int:
         if not found:
             problems += 1
         print(f'  {module:<11} : {status:<7} (needed by {users})')
+    # The font roles are resolved from the host plus this book's configuration, so the
+    # effective stacks are part of "what will the next build look like".
+    print(f'  font/screen : {fonts.sans_stack()}')
+    print(f'  font/print  : {fonts.print_stack()}')
+    print(f'  font/code   : {fonts.print_stack(tuple(fonts.DEFAULT_MONO), "monospace")}')
     print(f'  manuscript  : {_config.MANUSCRIPT_DIR}')
     print(f'  artifacts   : {_config.DIST_DIR}')
     missing = _config.missing_files()
@@ -321,24 +364,89 @@ def doctor() -> int:
 
 
 def report(extra: list[str] | None = None) -> int:
-    """Six-dimension release scorecard (book quality, code, docs, interaction)."""
+    """Six-dimension release scorecard; `report health` shows the debt readings."""
     extra = extra or []
-    proc = subprocess.run([PY, os.path.join(TOOLS_DIR, 'audit', 'scorecard.py'), *extra],
+    script = 'test_health.py' if extra[:1] == ['health'] else 'scorecard.py'
+    if script == 'test_health.py':
+        extra = extra[1:]
+    proc = subprocess.run([PY, os.path.join(TOOLS_DIR, 'audit', script), *extra],
                           cwd=os.path.dirname(book_root()), check=False)
     return proc.returncode
 
 
-def coverage() -> int:
-    """Run the test suite under coverage and enforce the ratchet."""
+def _run_tool(script: str, extra: list[str] | None = None) -> int:
+    """Run one tool with the caller's arguments; its exit code is the answer."""
+    proc = subprocess.run([PY, os.path.join(TOOLS_DIR, script), *(extra or [])],
+                          cwd=os.path.dirname(book_root()), check=False)
+    return proc.returncode
+
+
+def compare(extra: list[str] | None = None) -> int:
+    """Quality comparison against a snapshot: print it, then save markdown + JSON.
+
+    The measurement lives in `audit/compare.py` (a reader: it prints and decides
+    nothing); saving the report is this layer's job, into `[reports].dir`.
+    """
+    import importlib.util
+
+    path = os.path.join(TOOLS_DIR, 'audit', 'compare.py')
+    spec = importlib.util.spec_from_file_location('_compare', path)
+    if spec is None or spec.loader is None:  # pragma: no cover - readable file
+        print(f'cannot load {path}')
+        return 1
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--manuscript', metavar='SNAPSHOT')
+    parser.add_argument('--artifacts', metavar='SNAPSHOT')
+    args = parser.parse_args(extra or [])
+
+    old_manuscript = (module.snapshot_root(args.manuscript, 'manuscript')
+                      if args.manuscript else module._newest('manuscript'))
+    old_artifacts = (module.snapshot_root(args.artifacts, 'artifacts')
+                     if args.artifacts else module._newest('artifacts'))
+    old = module.measure_side(old_manuscript, old_artifacts)
+    new = module.measure_side(_config.MANUSCRIPT_DIR, _config.DIST_DIR)
+    label = args.manuscript or os.path.basename(os.path.dirname(old_manuscript))
+    text = module.report(old, new, {'old': label})
+    print(text)
+
+    folder = os.path.join(_config.BOOK_ROOT,
+                          (_config.BASE_POLICY.get('reports') or {}).get('dir', 'test-reports'))
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError as exc:
+        print(f'\n报告未保存：{exc}', file=sys.stderr)
+        return 1
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M')
+    target = os.path.join(folder, f'compare-{label}-{stamp}.md')
+    _fsutil.write_text(target, text)
+    metrics.dump({'labels': {'old': label}, 'old': old, 'new': new},
+                 os.path.splitext(target)[0] + '.json')
+    print(f'\n报告已保存：{os.path.relpath(target, _config.BOOK_ROOT)}')
+    return 0
+
+
+def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
+    """Run the test suite under coverage and enforce the ratchet.
+
+    The default measures the **fast** tier: that is the per-commit gate and the
+    number the ratchet compares. ``full`` (``make cover --full``, or
+    ``BOOK_SLOW=1``) also runs the slow tier, so the paths that need chromium or
+    pandoc are measured for real instead of being reported as nobody's.
+    """
     if importlib.util.find_spec('coverage') is None:
         print('coverage is not installed: pip install coverage')
         return 2
     threshold = _config.THRESHOLDS.get('coverage_fail_under', 0)
+    slow = full or os.environ.get('BOOK_SLOW') == '1'
+    marker = [] if slow else ['-m', 'tier_fast']
     tests = os.path.normpath(os.path.join(TOOLS_DIR, '..', 'test'))
     # pytest runs the same suite the gates run (it finishes); unittest discover
     # under coverage deadlocks on the threaded fixtures, which is how this gate
     # sat silent instead of reporting a number.
-    inner = (['-m', 'pytest', '-q', '-m', 'tier_fast', tests]
+    inner = (['-m', 'pytest', '-q', *marker, tests]
              if importlib.util.find_spec('pytest') else
              ['-m', 'unittest', 'discover', '-s', tests, '-t', tests])
     try:
@@ -361,12 +469,22 @@ def coverage() -> int:
         cwd=os.path.dirname(book_root()), capture_output=True, text=True, check=False)
     print(report.stdout)
     print(report.stderr.strip())
-    print(f'coverage gate: threshold {threshold}% -> '
+    print(f'coverage gate: {"fast + slow" if slow else "fast"} tier, '
+          f'threshold {threshold}% -> '
           f'{"PASS" if report.returncode == 0 else "FAIL"}')
     thin = thin_files(_config.THRESHOLDS.get('coverage_min_per_file', 60))
     if thin:
         for path, percent in thin:
             print(f'  FAIL {path} ({percent}% < per-file floor)')
+        return 1
+    drops, baseline = coverage_ratchet(update=update_baseline)
+    if update_baseline:
+        print(f'coverage baseline written: {baseline}')
+    for path, before, now in drops:
+        print(f'  FAIL {path} ({now}% < baseline {before}%)')
+    if drops:
+        print('  per-file coverage dropped: restore the paths, or re-record with '
+              '`make.py cover --update-baseline` after review')
         return 1
     return report.returncode
 
@@ -396,55 +514,192 @@ def thin_files(floor: float) -> list[tuple[str, int]]:
     return sorted(out, key=lambda item: item[1])
 
 
-def main(argv: list[str] | None = None) -> int:
+def _coverage_json() -> dict:
+    """The coverage data of the last run, as the same JSON the gates read."""
+    raw = subprocess.run([PY, '-m', 'coverage', 'json', '-o', '-'],
+                         cwd=os.path.dirname(book_root()), capture_output=True,
+                         text=True, check=False)
+    try:
+        return json.loads(raw.stdout or '{}')
+    except ValueError:
+        return {}
+
+
+def _percentages(payload: dict) -> dict[str, float]:
+    """Per-file branch coverage, rounded the way the report prints it."""
+    out: dict[str, float] = {}
+    for path, data in (payload.get('files') or {}).items():
+        summary = data.get('summary') or {}
+        if int(summary.get('num_statements') or 0) < 5:
+            continue
+        out[path] = round(float(summary.get('percent_covered') or 0.0), 1)
+    return out
+
+
+def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, float]], str]:
+    """Per-file coverage may not drop, whatever the global total says.
+
+    A single global threshold lets a 200-statement module sit at 73% forever: the
+    gap it leaves is invisible next to a well-covered neighbour. Recording every
+    file's number makes each one ratchet on its own. Files below five statements
+    are left out (a two-line module swings the percentage by tens of points).
+    """
+    path = coverage_baseline_path()
+    current = _percentages(_coverage_json())
+    if update:
+        # the shared writer owns the envelope: an inventory that cannot say which gate
+        # owns a file or when it was recorded is a file nobody can audit
+        _baseline.save_at(
+            path,
+            {'files': dict(sorted(current.items()))},
+            note='Per-file branch coverage of the fast tier. Only review raises these '
+                 'numbers; a drop fails `make.py cover`.',
+            gate='coverage', kind='counts', keyed_by='source-path',
+        )
+        return [], path
+    if not os.path.exists(path):
+        return [], path
+    try:
+        recorded = (_fsutil.load_json(path) or {}).get('files') or {}
+    except (OSError, ValueError):
+        return [], path
+    drops = [(name, float(before), current[name]) for name, before in sorted(recorded.items())
+             if name in current and current[name] < float(before)]
+    return drops, path
+
+
+def _missing_book_toml() -> str:
+    """The selected book root when it holds no ``data/book/book.toml``.
+
+    An explicit book has to fail before a single step runs: the steps are child
+    processes, and each would otherwise report the same missing file as its own
+    traceback. One message and status 2 is the contract every entry follows.
+    """
+    if not os.environ.get('BOOK_ROOT'):
+        return ''
+    root = os.path.abspath(os.environ['BOOK_ROOT'])
+    expected = os.path.join(root, 'data', 'book', 'book.toml')
+    return '' if os.path.isfile(expected) else root
+
+
+def _edition_error() -> str:
+    """The message when ``--edition`` names a version the book does not declare.
+
+    Same contract as a missing book.toml: one message and status 2 before any step
+    runs, rather than the same complaint repeated by every child process.
+    """
+    edition = os.environ.get('BOOK_EDITION')
+    if not edition:
+        return ''
+    try:
+        _config.Config(os.environ.get('BOOK_ROOT') or None, edition)
+    except _config.ConfigError as exc:
+        return str(exc)
+    return ''
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command',
                         choices=['check', 'build', 'verify', 'test', 'cover',
-                                 'report', 'deliver', 'doctor'])
+                                 'report', 'compare', 'draft', 'deliver', 'print',
+                                 'doctor', 'mutation', 'ledger'])
     parser.add_argument('--only', help='comma-separated step names')
     parser.add_argument('--skip', help='comma-separated step names to skip')
-    parser.add_argument('--timings', action='store_true', help='print per-step wall time')
+    parser.add_argument('--timings', action='store_true',
+                        help='print the total wall time; per-step lines always print')
     parser.add_argument('--keep-going', action='store_true',
                         help='run every step even after a failure')
     parser.add_argument('--full', action='store_true',
                         help='also run the slow suite (chromium/pandoc)')
+    parser.add_argument('--update-baseline', action='store_true',
+                        help='re-record the per-file coverage baseline (review first)')
     parser.add_argument('--book', default='',
                         help='book root for every step (default: BOOK_ROOT, then the '
                              'nearest ancestor holding data/book/book.toml)')
     parser.add_argument('--edition', default='', help='manuscript edition for every step')
+    parser.add_argument('--mutation-limit', type=int, default=6,
+                        help='mutations per module for `make.py mutation`')
+    parser.add_argument('--mutation-strict', action='store_true',
+                        help='let `make.py mutation` fail on an unexpected survivor')
+    return parser
 
-    report_extras: list[str] = []
-    if argv and len(argv) > 0 and argv[0] == 'report':
-        args, report_extras = parser.parse_known_args(argv)
-    else:
-        args = parser.parse_args(argv)
 
-    if args.book or args.edition:
-        # the steps are separate processes; they read the selection from the env
-        if args.book:
-            os.environ['BOOK_ROOT'] = os.path.abspath(args.book)
-        if args.edition:
-            os.environ['BOOK_EDITION'] = args.edition
-    if args.command == 'doctor':
-        return doctor()
+def _apply_selection(args) -> None:
+    """Put the selection in the environment: the steps are separate processes."""
+    if args.book:
+        os.environ['BOOK_ROOT'] = os.path.abspath(args.book)
+    if args.edition:
+        os.environ['BOOK_EDITION'] = args.edition
 
-    if args.command == 'cover':
-        return coverage()
 
-    if args.command == 'report':
-        return report(report_extras)
+def _selection_errors(args) -> int:
+    """Validate an explicit selection; 0 when it is fine, else the exit status."""
+    missing = _missing_book_toml()
+    if missing:
+        print(f'error: 没找到 book.toml，试过 {missing}', file=sys.stderr)
+        return 2
+    edition_error = _edition_error()
+    if edition_error:
+        print(f'error: {edition_error}', file=sys.stderr)
+        return 2
+    if args.book:
+        # this module bound a book at import; an explicit --book rebinds it so the
+        # parent reads the same book its child steps do
+        _config.reset(_config.Config(os.environ['BOOK_ROOT'],
+                                     os.environ.get('BOOK_EDITION') or None))
+    return 0
 
+
+DELIVERY_GROUPS = ('deliver', 'print')
+STALE_BUILD = ('cover_stats', 'rebuild_merged', 'to_html')
+
+
+def stale_build_steps() -> tuple[str, ...]:
+    """The build a delivery run repeats because the manuscript moved since `dist/` was written.
+
+    `deliver` renders from `dist/`, and the manuscript is what it renders — the cover is
+    manuscript text. An edit made after the last build would otherwise be delivered as the
+    previous text, so the build steps run first. The declared groups keep their names: the
+    manuals quote them, and this only prepends what the delivery depends on.
+    """
+    merged, html = _config.merged_md(), _config.merged_html()
+    if not os.path.exists(merged) or not os.path.exists(html):
+        return STALE_BUILD
+    built = min(os.path.getmtime(merged), os.path.getmtime(html))
+    for path in _config.all_manuscript_files():
+        if os.path.exists(path) and os.path.getmtime(path) > built:
+            return STALE_BUILD
+    return ()
+
+
+def _with_stale_build(steps: list[Step], command: str, only: bool) -> list[Step]:
+    """Prepend the stale build steps to a delivery run (never to an explicit --only)."""
+    if command not in DELIVERY_GROUPS or only:
+        return steps
+    stale = set(stale_build_steps())
+    if not stale:
+        return steps
+    chosen = {step[0] for step in steps}
+    prefix = [step for step in STEPS if step[0] in stale and step[0] not in chosen]
+    if prefix:
+        print('前一步没跑：手稿比 dist/ 新，先重建合并稿与 HTML')
+    return prefix + steps
+
+
+def _run_steps(args) -> int:
+    """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
         os.environ['BOOK_SLOW'] = '1'
-    steps = _select(args)
+    steps = _with_stale_build(_select(args), args.command, bool(args.only))
     if not steps:
         print('nothing to do')
         return 0
 
     failures: list[str] = []
     total = 0.0
-    LOG.info('make %s start (%d step(s))', args.command, len(steps))
+    LOG.info('make %s start (%d step(s), pid=%d)', args.command, len(steps), os.getpid())
     print(f'=== make {args.command}: {len(steps)} step(s) ===')
     for step in steps:
         name, code, elapsed = run_step(step)
@@ -455,8 +710,9 @@ def main(argv: list[str] | None = None) -> int:
                 break
         else:
             LOG.info('step %s ok (%.2fs)', name, elapsed)
-            if args.timings:
-                print(f'  ok   {name} ({elapsed:.2f}s)')
+            # Always: a step that starts and never reports finishing reads as a hang.
+            # The caller (TUI, CI, a person) uses this line as the completion signal.
+            print(f'  ok   {name} ({elapsed:.2f}s)')
 
     if args.timings:
         print(f'  total {total:.2f}s')
@@ -469,6 +725,45 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def main(argv: list[str] | None = None) -> int:
+    # Line-buffered stdout even when piped: a caller (the TUI, CI) reads these lines as
+    # progress, and a block-buffered pipe delivered every `ok` line at exit — which read
+    # as "HTML never finished" while the HTML had finished in 0.14s.
+    reconfigure = getattr(sys.stdout, 'reconfigure', None)
+    if callable(reconfigure):
+        reconfigure(line_buffering=True)
+    parser = _parser()
+    # `report` forwards its own flags, so it is parsed leniently
+    forward: list[str] = []
+    if argv and argv[0] in ('report', 'compare', 'draft', 'ledger'):
+        args, forward = parser.parse_known_args(argv)
+    else:
+        args = parser.parse_args(argv)
+
+    _apply_selection(args)
+    if args.command == 'doctor':
+        return doctor()
+    invalid = _selection_errors(args)
+    if invalid:
+        return invalid
+
+    if args.command == 'cover':
+        return coverage(full=args.full, update_baseline=args.update_baseline)
+    if args.command == 'mutation':
+        return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
+    if args.command == 'report':
+        return report(forward)
+    if args.command == 'compare':
+        return compare(forward)
+    if args.command == 'draft':
+        return _run_tool('core/draft_paragraph.py', forward)
+    if args.command == 'ledger':
+        # writing a management document is an edit, not a gate step: it stays out of
+        # `check`, and it goes through core because audit may not write docs
+        return _run_tool('core/ledger.py', forward)
+    return _run_steps(args)
+
+
 if __name__ == '__main__':
     enforce_venv()
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

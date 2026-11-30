@@ -5,8 +5,17 @@ An analyzer turns one source tree into the inventory shape the rest of the
 pipeline consumes:
 
     {package/module: {path, summary, files, lines, depends_on,
+                      failures: [{type, mode, reason, rel, line}],
+                      invariants: [{kind, text, rel, line}],
                       classes: [{name, file, lines, public, kind, summary,
                                  public_methods, api}]}}
+
+`failures` are what the package raises (a `throw` site or a declared `throws`) and
+`invariants` are the statements and comments that pin a rule down. Both are empty for a
+language that does not extract them: an empty list says "nothing recorded", and every
+consumer renders it as an empty block instead of failing. `invariant_words` is the word
+list the comment scan matched — the rows are what a keyword filter found, and the block
+that prints them says so.
 
 Analyzers only read the tree; parsing is per language and never shared.
 """
@@ -62,16 +71,108 @@ class Module:
     lines: int = 0
     depends_on: dict[str, int] = field(default_factory=dict)
     units: list[Unit] = field(default_factory=list)
+    failures: list[dict] = field(default_factory=list)
+    invariants: list[dict] = field(default_factory=list)
+    # `entry -> call` rows a language adapter observed in method bodies, unresolved: only a
+    # walk over the whole tree can say whether the called method is in this codebase, so the
+    # resolution happens once, in `analyze`, not per file.
+    calls: list[dict] = field(default_factory=list)
 
-    def as_dict(self) -> dict:
+    def as_dict(self, paths: list[dict] | None = None) -> dict:
         units = [u.as_dict() for u in sorted(self.units, key=lambda u: -u.lines)]
         return {
             'path': self.path, 'summary': self.summary, 'files': self.files,
             'lines': self.lines, 'depends_on': dict(sorted(self.depends_on.items(),
                                                             key=lambda kv: -kv[1])[:8]),
+            'failures': self.failures,
+            'invariants': self.invariants,
+            'paths': paths or [],
             'classes': units,
             'public_classes': [u['name'] for u in units if u['public']],
         }
+
+
+def _method_index(modules: dict[str, Module]) -> dict[tuple[str, str], dict]:
+    """`(class, method) -> {rel, line}` for every public method the tree declares."""
+    index: dict[tuple[str, str], dict] = {}
+    for module in modules.values():
+        for unit in module.units:
+            for name, line in unit.api_lines.items():
+                index.setdefault((unit.name, name), {'rel': unit.rel, 'line': line})
+    return index
+
+
+def resolve_paths(modules: dict[str, Module], package: str, hops: int = 3) -> list[dict]:
+    """Entry → sink chains the tree can prove, for one package.
+
+    A call row says "this method calls `Type.method(` on line N". Whether `Type.method` is
+    in this codebase is only knowable once every file has been read, so the chain is built
+    here: follow each call to the declaring method's own first call, up to `hops`, and stop
+    where the target is not in the tree. `broken_at` names the call that stopped it — the
+    static resolution broke there, and the block says so instead of guessing a target.
+    """
+    index = _method_index(modules)
+    # where a method's own body first calls out of its class: following the chain means
+    # asking "what does this method call", which the call rows already say by entry name
+    callers: dict[tuple[str, str], dict] = {}
+    for module in modules.values():
+        for row in module.calls:
+            callers.setdefault((row['rel'], row['entry']), row)
+    module = modules[package]
+    out: list[dict] = []
+    for row in module.calls:
+        chain = [{'call': row['call'], 'rel': row['rel'], 'line': row['line']}]
+        target = (row['call'].split('.')[0], row['call'].split('.')[-1])
+        broken = ''
+        for _ in range(hops):
+            where = index.get(target)
+            if where is None:
+                broken = '.'.join(target)
+                break
+            chain.append({'call': '.'.join(target), 'rel': where['rel'], 'line': where['line']})
+            nxt = callers.get((where['rel'], target[1]))
+            if nxt is None or nxt['call'] == '.'.join(target):
+                break
+            target = (nxt['call'].split('.')[0], nxt['call'].split('.')[-1])
+        # a chain that never left the first call is still worth a row when the walk was cut
+        # short: "静态解析中断于 X" is the finding, and dropping it would hide the break
+        if len(chain) < 2 and not broken:
+            continue
+        out.append({
+            'entry': row['entry'],
+            'entry_rel': row['rel'],
+            'entry_line': row['entry_line'],
+            'sink': chain[-1]['call'],
+            'sink_rel': chain[-1]['rel'],
+            'sink_line': chain[-1]['line'],
+            'hops': len(chain) - 1,
+            'broken_at': broken,
+        })
+    return sorted(out, key=lambda p: (-p['hops'], p['entry'], p['entry_line']))
+
+
+def coordinate_path(root: str, rel: str) -> str:
+    """A unit's path restated as a coordinate: relative to the analyzed root, `/`-separated.
+
+    A coordinate cell in the book is `包路径/文件名:行号` (`a/b/Widget.java:12`), the shape
+    FR-03 declares. The parsers hand back a path relative to the working directory, which
+    names the checkout layout (`<repo>/src/main/a/b/...`) instead of the package — a path
+    the reader cannot follow without knowing where the tree was mounted, and a fourth
+    convention next to the two the manuscript already writes.
+    """
+    inside = os.path.relpath(os.path.abspath(rel), os.path.abspath(root))
+    if inside.startswith(os.pardir):
+        return rel.replace(os.sep, '/')
+    return inside.replace(os.sep, '/')
+
+
+def coordinates(root: str, rows: list[dict]) -> list[dict]:
+    """Failure/invariant rows with `rel` restated as a coordinate path.
+
+    The same rewrite a unit gets: a row's file is printed in the book as `文件:行号`, so
+    it leaves the adapter in the convention the manuscript already reads.
+    """
+    return [{**row, 'rel': coordinate_path(root, row['rel'])} for row in rows]
 
 
 class Analyzer:
@@ -79,6 +180,17 @@ class Analyzer:
 
     name = 'base'
     suffixes: tuple[str, ...] = ()
+    # The words a comment scan matches to decide it states a rule, when the language
+    # extracts comment invariants. The inventory carries them so the block that prints the
+    # rows can say what they were selected by: a keyword filter is not a complete list of
+    # the rules a source states, and a table that says "all" without saying "matched by
+    # these words" claims more than the scan did. Empty for a language that has none.
+    invariant_words: tuple[str, ...] = ()
+    # The file whose doc comment speaks for the whole package or module, when the
+    # language has one (Java's `package-info.java`). Naming it keeps a class doc from
+    # standing in for its package: the package then says whatever that file says,
+    # including nothing.
+    module_doc_file = ''
 
     def package_of(self, root: str, path: str) -> str:
         """Package/module name for a file (default: its directory path)."""
@@ -97,20 +209,33 @@ class Analyzer:
             # the package/module name is resolved against the analyzed root
             key = self.package_of(root, path) or fragment.package
             target = modules.setdefault(key, Module(package=key, path=fragment.path))
-            target.summary = target.summary or fragment.summary
+            speaks_for_module = (
+                not self.module_doc_file or os.path.basename(path) == self.module_doc_file
+            )
+            if speaks_for_module:
+                target.summary = target.summary or fragment.summary
             target.files += 1
             target.lines += fragment.lines
+            # every `rel` leaves here as a coordinate path: the fact blocks and the
+            # coordinate appendix print it verbatim as `文件:行号`
+            for unit in fragment.units:
+                unit.rel = coordinate_path(root, unit.rel)
             target.units.extend(fragment.units)
+            target.failures.extend(coordinates(root, fragment.failures))
+            target.invariants.extend(coordinates(root, fragment.invariants))
+            target.calls.extend(coordinates(root, fragment.calls))
             for dep, count in fragment.depends_on.items():
                 if dep != key:
                     target.depends_on[dep] = target.depends_on.get(dep, 0) + count
         return {
             'root': os.path.abspath(root),
             'language': self.name,
+            'invariant_words': list(self.invariant_words),
             'totals': {'packages': len(modules),
                        'files': sum(m.files for m in modules.values()),
                        'lines': sum(m.lines for m in modules.values())},
-            'packages': {name: module.as_dict() for name, module in sorted(modules.items())},
+            'packages': {name: module.as_dict(resolve_paths(modules, name))
+                         for name, module in sorted(modules.items())},
         }
 
     def discover(self, root: str) -> list[str]:

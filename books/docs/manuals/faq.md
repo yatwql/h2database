@@ -1,7 +1,7 @@
 # 常见问题
 
 > 维度：**排障——出了问题按症状查原因与处理动作**
-> 软件：bookwright — 源码分析成书工具 v0.1
+> 软件：bookwright — 源码分析成书工具 v0.2
 
 ## 运行环境
 
@@ -27,6 +27,12 @@
 **Q：改书名/章节顺序要改代码吗？**
 不用。书名、章节清单、标题、H1 编号、章节→包映射都在 `data/book/book.toml`；
 见 `how-to-config.md`。
+
+**Q：我改了配置，但好像没生效？**
+先看键有没有被认领：`python books/src/python/audit/config_schema.py`。它报三类问题——
+键拼错或没人读（`UNREGISTERED`）、登记表有行但没写读者（`READERLESS`）、同一个键在
+`book.toml` 与 `base.json` 各写了一遍（`DUPLICATE`，合并顺序决定谁赢）。登记表本体是
+`books/src/python/lib/_defaults/config-schema.json`。
 
 **Q：阈值/预算/词表在哪改？**
 `data/config/style.json`（风格与质量阈值）与 `data/config/base.json`
@@ -58,6 +64,25 @@
 上游源码变了。跑 `source_refs.py --suggest` 看改名建议，复核后用
 `--update-baseline` 记账（基线在 `data/baselines/`）。
 
+**Q：`editorial` 报某章学习目标/要点不够？**
+它按 `book.toml [editing]` 的风格档判：必选元素低于下限、或计数比 `data/baselines/editorial.json`
+记的少都会红。先补内容（条目化小结、加「常见误区」），确属本档不该要求的元素就关掉它
+（`[elements.<名>].enabled = false`），理由写进提交信息——「本档未启用」不报错。
+
+**Q：怎么保留旧版稿、并和现在的稿子比？**
+用快照，不要塞回 `data/manuscript/`：`snapshot.py import <zip 或目录> <标签> --date <日期>` 冻结，
+`snapshot.py list` 看清每份属于哪本书、哪棵源树，`snapshot.py diff <a> <b>` 比对（跨书默认拒绝，
+`--cross` 才放行）。细节见[使用手册](how-to-use.md) §4.1。
+
+**Q：日志在哪、留多久？**
+`books/logs/bookwright.log` 按天滚动，保留 `logging.retention_days` 天（默认 14）；同目录还有
+`check-<档位>-<日期>.{log,jsonl}` 记载每次门禁的步骤、耗时与退出码，按同一保留期整日清理。
+TUI 里每步会实时打印「产物：开始／完成」，超过 10 秒补一行「仍在进行」，完整过程以日志为准。
+
+**Q：想做删节版/精简版？**
+在 `book.toml` 声明 edition 后用 `--edition <名>`：产物名带后缀、派生状态与基线按 edition 分目录，
+互不覆盖；`bookctl deliver --edition abridged` 出这一版的产物。指向未声明的版本会退出码 2 并列出可选值。
+
 ## 版本
 
 **Q：三个版本分别在哪改？**
@@ -74,6 +99,21 @@
 
 **Q：PDF 校验失败说 outline 数量不对？**
 PDF 是旧稿。重新 `make.py build` 后再 `to_pdf`（或 `make.py deliver`）。
+
+**Q：`verify_pdf` 报 `FONTS` 失败（Type3 字体过多）？**
+说明正文里用的字体没法被嵌入：常见是命中了 `.ttc` 字体集合，或配置里写了本机不存在的族名。
+`python books/src/python/audit/font_coverage.py` 会列出候选字体实际解析到哪个文件、能否嵌入、
+缺哪些字符；改 `font_stack_sans` / `font_stack_mono` 即可，不需要改代码。
+
+**Q：`DENSITY` 失败，或换机器后页数明显变了？**
+判据比的是「行距÷字号」和「文字占可印高度」，与具体页数无关。想调松紧改
+`layout_lead_ratio`（正文与代码行距）或 `layout_spacing_scale`（段距/标题距），
+再用 `render/pdf_metrics.py --compare` 与参照版比对确认。字号可写 `layout_body_px: 0`
+让它按「栏宽 ÷ 每行字数」推导，这样换纸张或换字体不会把版面撑开。
+
+**Q：`verify_epub` 报 `CHAPTERS` 失败？**
+说明某个正文文件里 `h1` 不是恰好一个：没有是丢了标题，有两个是按错误标题切开了
+（图注被当成标题是典型）。查 `to_epub.py` 输出的「Headings normalised」行，确认章节分隔是否符合预期。
 
 **Q：手稿与产物的历史副本在哪？**
 `books/data/archive/<书>/<日期>/{manuscript,dist}/`，由 `make.py build` 与 `deliver` 各存一份；

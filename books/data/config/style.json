@@ -55,17 +55,6 @@
       }
     }
   },
-  "diagrams": {
-    "markers": [
-      "┌",
-      "└",
-      "├",
-      "│",
-      "▼",
-      "▲",
-      "→"
-    ]
-  },
   "clusters": {
     "min_figures": 3,
     "window_lines": 40
@@ -79,9 +68,9 @@
     "max_chapter_lines": 450,
     "max_table_rows": 20,
     "min_terms_per_chapter": 5,
-    "min_exercises_per_chapter": 4,
     "min_figures_per_section": 2,
-    "min_figure_coverage_pct": 95
+    "min_figure_coverage_pct": 95,
+    "perf_history_runs": 200
   },
   "generation": {
     "max_packages_per_table": 12,
@@ -92,13 +81,15 @@
   },
   "thresholds": {
     "exercises_min_total": 50,
-    "index_total_min": 120,
+    "index_total_min": 300,
     "index_per_chapter_min": 5,
-    "index_main_min": 150,
-    "index_sub_min": 50,
-    "index_see_also_min": 30,
+    "index_main_min": 185,
+    "index_sub_min": 112,
+    "index_see_also_min": 145,
+    "chapters_min_cross_refs": 2,
     "glossary_min_entries": 60,
-    "exercises_min_per_chapter": 3
+    "exercises_min_per_chapter": 3,
+    "ledger_growth": 10
   },
   "prose": {
     "avg_sentence_good": 28,
@@ -204,8 +195,10 @@
     "glossary_ignore": [
       "BitSet",
       "Command",
+      "FROM",
       "File",
       "FilePathWrapper",
+      "HAVING",
       "Header",
       "Insert",
       "Interval",
@@ -213,11 +206,47 @@
       "Layer",
       "Phase",
       "Queue",
+      "SELECT",
+      "Store",
+      "String",
       "TRUE",
+      "Token",
       "Transfer",
       "Tree",
       "TypeInfo",
-      "Undo"
+      "Undo",
+      "VALUES",
+      "WHERE"
     ]
+  },
+  "claims": {
+    "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",
+    "markers": [
+      "总是",
+      "从不",
+      "绝不",
+      "必然",
+      "一定",
+      "唯一",
+      "保证了",
+      "避免了",
+      "杜绝",
+      "根本原因",
+      "不可能",
+      "永远"
+    ]
+  },
+  "evidence": {
+    "_note": "Per-chapter evidence floors, set at today's weakest chapter (a ratchet). Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
+    "min_coords_per_1000_lines": 0.4,
+    "min_symbols_per_1000_lines": 8,
+    "min_paragraph_coverage_pct": 0
+  },
+  "comprehension": {
+    "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。",
+    "first_sentence_rate": 17,
+    "excerpt_explained_rate": 89,
+    "figure_referenced_rate": 99,
+    "summary_sentence_chars": 70
   }
 }

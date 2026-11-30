@@ -16,6 +16,9 @@ Checks
   SOFTWARE  the toolchain name is the single source: every management and user
             document names it, and no program spells it out by hand
   COVER     the cover's "版本 vX" line repeats the configured document version
+  SOURCE    the analysed source version is stated once (on the cover, and as the
+            {{source_version}} token elsewhere): a chapter that repeats the literal
+            cannot be updated when the tree moves, and drifts silently
   BOOKNAME  the two names stay apart: the tool documents never name one book,
             and the book never names the tool
   MANIFEST  the merged Markdown manifest line matches the current trio
@@ -36,9 +39,9 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _facts, _fsutil, _source_state
 
-DOC_HEAD_RE = re.compile(r'^\s*>?\s*版本\s*[:：]\s*v?([\d.]+)', re.MULTILINE)
+DOC_HEAD_RE = re.compile(r'^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)', re.MULTILINE)
 MANIFEST_RE = re.compile(r'<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->')
 
 
@@ -126,7 +129,52 @@ def title_problems() -> list[str]:
     return problems
 
 
-COVER_VERSION_RE = re.compile(r'版本\s+v([\d.]+)')
+COVER_VERSION_RE = re.compile(r'版本\s+v([\d.]+(?:-dev)?)')
+
+
+def _table_row(text: str, label: str) -> str:
+    """The value cell of one `| label | value |` row, or '' when the row is absent."""
+    if not label:
+        return ''
+    match = re.search(rf'^\|\s*{re.escape(label)}\s*\|\s*(.*?)\s*\|$', text, flags=re.MULTILINE)
+    return match.group(1) if match else ''
+
+
+def _row_count(cell: str) -> int:
+    digits = re.sub(r'[^\d]', '', cell)
+    return int(digits) if digits else 0
+
+
+def source_info_problems(text: str, label: str) -> list[str]:
+    """The cover's source-info table repeats what the digest measured, not what it once saw.
+
+    `cover.py` writes those rows from the inventory and the source trees, so a row that
+    disagrees with the inventory means the cover was edited by hand — and the first page
+    of every artifact would then state the wrong version for the analyzed tree.
+    """
+    rows = _config.book_section('cover')
+    if not rows:
+        return []
+    problems: list[str] = []
+    version = _source_state.source_version()
+    version_row = str(rows.get('version_row') or '')
+    shown = _table_row(text, version_row)
+    if shown and version and shown != version:
+        problems.append(f'{label}: 源代码信息「{version_row}」= {shown}，源树为 {version}')
+    inventory_path = _config.state_path('source-inventory.json')
+    if not os.path.isfile(inventory_path):
+        return problems
+    try:
+        totals = (json.loads(_fsutil.read_text(inventory_path)) or {}).get('totals') or {}
+    except (OSError, ValueError):
+        return problems
+    for key, field in (('files_row', 'files'), ('lines_row', 'lines')):
+        row = str(rows.get(key) or '')
+        shown = _table_row(text, row)
+        measured = int(totals.get(field) or 0)
+        if shown and measured and _row_count(shown) != measured:
+            problems.append(f'{label}: 源代码信息「{row}」= {shown}，清单为 {measured:,}')
+    return problems
 
 
 def cover_problems() -> list[str]:
@@ -143,7 +191,80 @@ def cover_problems() -> list[str]:
         return [f'{label}: no "版本 vX" line']
     if match.group(1) != _config.VERSION:
         return [f'{label}: shows v{match.group(1)}, config says v{_config.VERSION}']
-    return []
+    return source_info_problems(text, label)
+
+
+# A version copied into the identity pages goes stale the moment the tree moves; the
+# manuscript writes `{{source_version}}` / `{{book_version}}` and the merge fills them.
+LITERAL_VERSION_RE = re.compile(r"\b\d+\.\d+\.\d+(?:-SNAPSHOT)?\b")
+# the label may be emphasised: `**本书版本**: v5.6` still counts
+LITERAL_BOOK_VERSION_RE = re.compile(r"版本\D{0,10}v\d+\.\d+")
+
+
+def identity_page_problems() -> list[str]:
+    """Cover and front matter name no version by hand: only the tokens do."""
+    # cover.md is the generated table's home (checked against the inventory below), so the
+    # hand-written rule belongs to the front matter, where the prose lives.
+    folder = os.path.join(_config.MANUSCRIPT_DIR, "front")
+    if not os.path.isdir(folder):
+        return []
+    pages = [os.path.join(folder, name) for name in sorted(glob.glob(os.path.join(folder, "*.md")))]
+    problems: list[str] = []
+    for path in pages:
+        if not os.path.isfile(path):
+            continue
+        label = os.path.relpath(path, _config.BOOK_ROOT)
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            if LITERAL_VERSION_RE.search(line) and '{{' not in line:
+                problems.append(f"{label}:{lineno}: 手写版本号，改用 {{{{source_version}}}}")
+            elif LITERAL_BOOK_VERSION_RE.search(line) and '{{' not in line:
+                problems.append(f"{label}:{lineno}: 手写书籍版本，改用 {{{{book_version}}}}")
+    return problems
+
+
+def token_problems() -> list[str]:
+    """The merged document carries no `{{...}}`: a name nothing resolves is a blank page."""
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return []
+    left = _facts.remaining(_fsutil.read_text(path))
+    if not left:
+        return []
+    return [f"dist/{os.path.basename(path)}: 未回填的令牌 {', '.join(left)}"]
+
+
+def contents_problems() -> list[str]:
+    """The preface's contents table is generated, and the numbering matches the H1s.
+
+    Labels and titles come from the manuscript, so a regenerated block differs only
+    when the book changed without the block being refreshed. The numbering table is
+    the input of `ingest/` and `renumber.py`, and it drifted from the H1s for six
+    files before either check existed.
+    """
+    problems: list[str] = []
+    preface = os.path.join(_config.MANUSCRIPT_DIR, "front", "preface.md")
+    if os.path.isfile(preface):
+        label = os.path.relpath(preface, _config.BOOK_ROOT)
+        text = _fsutil.read_text(preface)
+        if _facts.CONTENTS_BEGIN not in text:
+            problems.append(f"{label}: 缺少 {_facts.CONTENTS_BEGIN} 块（内容概要是生成的）")
+        elif _facts.replace_contents(text) != text:
+            problems.append(f"{label}: 内容概要与章节 H1 不符，跑 cover_stats 重生成")
+    declared = sorted(
+        {
+            int(number)
+            for name, numbers in _config.chapter_numbering().items()
+            if name.startswith("ch")
+            for number in numbers
+        }
+    )
+    found = sorted({int(row[0]) for row in _facts.contents_rows() if row[0].isdigit()})
+    if declared and declared != found:
+        problems.append(
+            "book.toml [chapters.numbering] 与章节 H1 不一致："
+            f"配置 {declared}，手稿 {found}"
+        )
+    return problems
 
 
 def artifact_text(path: str) -> str | None:
@@ -159,7 +280,7 @@ def artifact_text(path: str) -> str | None:
             from pypdf import PdfReader
 
             reader = PdfReader(path)
-        except Exception:  # noqa: BLE001 - unreadable PDF is verify_pdf's finding
+        except Exception:
             return None
         return ''.join((page.extract_text() or '') for page in reader.pages[:5])
     try:
@@ -197,6 +318,31 @@ def book_name_problems() -> list[str]:
     return problems
 
 
+def source_version_repeats(version: str) -> list[str]:
+    """Files outside the cover that spell out the analysed version.
+
+    The version belongs to the cover's generated table and to the `{{source_version}}`
+    token; a literal in a chapter is a number nobody updates when the tree moves, and the
+    reader has no way to tell which of the two is current.
+    """
+    number = (version or '').split('-')[0]
+    if not number or number == 'unknown':
+        return []
+    problems: list[str] = []
+    for path in sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, '**', '*.md'),
+                                 recursive=True)):
+        if os.path.basename(path) == 'cover.md':
+            continue        # the generated table is where the number lives
+        text = _fsutil.read_text(path)
+        for index, line in enumerate(text.split('\n'), 1):
+            if number in line:
+                label = os.path.relpath(path, _config.BOOK_ROOT)
+                problems.append(
+                    f'{label}:{index}: restates the analysed source version {version!r}; '
+                    'put it on the cover table and use {{source_version}} elsewhere')
+    return problems
+
+
 def merged_manifest() -> tuple[str, str, str] | None:
     path = _config.merged_md()
     if not os.path.isfile(path):
@@ -211,9 +357,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
 
-    versions = _config.versions()
     problems: list[str] = []
     warnings: list[str] = []
+    try:
+        versions = _config.versions()
+    except _config.ConfigError as exc:
+        # a brand-new book has no source tree yet: that is one actionable finding, not a
+        # traceback in the middle of a gate run
+        problems.append(f'[sources] is not configured: {exc}')
+        versions = {'tool': _config.tool_version(), 'doc': _config.VERSION, 'source': ''}
 
     for name in ('tool', 'doc'):
         if not versions.get(name) or versions[name] == 'unknown':
@@ -224,6 +376,10 @@ def main(argv: list[str] | None = None) -> int:
     problems += title_problems()
     problems += software_problems()
     problems += cover_problems()
+    problems += identity_page_problems()
+    problems += contents_problems()
+    problems += token_problems()
+    problems += source_version_repeats(str(versions.get('source') or ''))
     problems += book_name_problems()
 
     for header in doc_versions():
@@ -265,4 +421,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

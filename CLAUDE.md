@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-本仓库中 Claude Code 的工作约定。**只放两样东西**：这一层才知道的判断（工作节奏、编辑边界），
-以及"去哪读"的索引。命令、参数、流程步骤一律不在这里复述——正文在 `books/`，改了那边也不必回来同步。
+本仓库中 Claude Code 的工作约定。**只放两种东西**：这一层才知道的判断（仓库范围、工作节奏、
+编辑边界、版本约定），以及“去哪读”的索引。命令、参数、流程步骤一律不在这里复述——正文在 `books/`，
+改了那边也不必回来同步；能写成脚本判断的（churn、重复跑门禁）已经写成脚本，规则只说脚本名。
 
 ## 仓库范围
 
@@ -19,20 +20,43 @@
 | 按顺序完成一件事（动笔 → 交付） | `books/docs/manuals/how-to-use.md` |
 | 门禁判据与级别 | `books/docs/managements/testplan.md` §2 |
 | 目录结构与文件归属 | `books/docs/managements/folder.md` |
-| 写作与格式约定 | `books/docs/managements/style-guide.md` |
+| 写作与格式约定 | `books/docs/manuals/how-to-write.md` |
 | 内容组织（章节、图号、包映射） | `books/data/book/book.toml` |
 | 工具链策略（阈值、预算、基线） | `books/data/config/base.json`、`style.json` |
 | 单项迭代的设计与计划 | `books/docs/plan/<topic>/`（`design.md`、`plan.md`） |
 
 ## 工作节奏（这一层的事，文档里没有）
 
-- **先量后跑，取能定论的最小命令。** 先拿量级（`--collect-only`、单文件、子集 `--durations`）；
-  整套快档约 25 秒，出现"几分钟"就说明某个用例卡住了。单文件或单用例优先，全量只在收尾跑一次。
-- **同一时刻只跑一个重活，且不长占前台。** 预计超过约 2 分钟的放后台、先说预计时间、等退出信号，
-  不用 `sleep` 轮询；被超时杀掉的任务会留下子进程，先 `ps` 清理孤儿再重来。
-- **测试红了看报告，不要直接重跑全套。** `test_report.py run` 写报告，`test_report.py last`
-  解出失败用例并给出只重跑这些模块的命令；修完先重跑单条。
+**验证的花费要与改动相称。** 一次编辑的验证是秒级，不是分钟级；下面这张表就是选择依据，
+不要拿全套代替它。跑之前先看表，不凭习惯。
+
+| 改了什么 | 验证命令 | 实测 |
+| --- | --- | --- |
+| 一个模块/一个测试文件 | `books/.venv/bin/python books/src/python/check_runner.py --print-tests` 拿测试路径，再 `pytest <那些文件>` | 1–3 秒 |
+| 手稿/文档 | `books/scripts/check-docs.sh` | <1 秒 |
+| 工具链源码 | `books/scripts/check-code.sh` | 2.5–13 秒 |
+| 正改着、想看当前 diff 能坏什么 | `books/scripts/check-quick.sh` | ~3 秒 |
+| **提交前** | `books/scripts/check-fast.sh`，或让 pre-commit 钩子替你跑（p0：lint + 快门禁 + 单测） | ~80 秒 |
+| **一个切片收尾** | `books/scripts/check-full.sh`（= p1） | ~95 秒 |
+
+- **重活一轮只跑一个，且先算预算。** 调用方给的超时（常见 900 秒）是**整轮回复**的上限，不是单条命令的：
+  `books/.venv/bin/python books/src/python/check_runner.py --estimate` 给出各模式最近一次实测秒数
+  （`p0` ~80、`p1` ~95、`cover` ~95、`test` 2、`docs` 0），开工前把它加一遍。钩子（p0 + p1）自己就算两个重活，
+  所以同一轮里不得再叠全量或 `make.py cover`；全量（`check-full.sh`）只在一个切片收尾跑一次，迭代中途
+  跑模块级用例（1–3 秒）就能给出同一个结论。预计会超过预算就先说预计时间、拆到下一轮，不 `sleep` 轮询、
+  也不用 `timeout` 赌（工具自己有默认值）；被超时杀死的任务先 `ps` 清孤儿再重来。这条规则已经写进
+  `check_runner.run()`：同一 `HEAD`、工作区干净、10 分钟内已通过的同一模式，再跑就直接复用那次结果
+  （除非 `--force`）。
 - **CI 是独立任务。** 推完就回到手头的工作，本地门禁才是判据；除非操作者专门问 CI，否则不轮询。
+- **红了一个用例就先重跑那一条**，不要重跑整套；`test_report.py last` 会给出只重跑失败模块的 `rerun` 命令。
+- **格式 churn 先清，再动手。** 外部格式化器会改写工作区（双引号、多行展开）并把文件推过行数上限；
+  见到就 `books/scripts/check-churn.sh`（`git diff -w` 后差异消失的文件就是它）逐个 `git checkout --` 复原，
+  不要把它带进提交，也不要为它重跑验证。
+- **委派切片要小。** 一个子代理一批不超过 3 条改动；每多一条就多一轮它自己的全套验证，
+  13 条一批的活单次跑到 20–30 分钟。
+- **CI 是独立任务。** 推完就回到手头的工作，本地门禁才是判据；除非操作者专门问 CI，否则不轮询。
+- **汇报一律用北京时间（UTC+8），写成 `HH:MM`。** 工具与子代理自己的时间戳多是 UTC ISO，引用前先换算
+  （例如 `2026-11-29T06:38Z` 是北京时间 14:38），不要原样贴；跨日的要带上日期。耗时按分钟报，不报相对描述。
 - **改动做完就自己发出去。** 除非另有要求：写进 `changelog.md`、用说明"为什么"的信息提交、推送。
 
 ## 硬性规则（编辑边界）
@@ -47,3 +71,10 @@
   `changelog.md`。追踪编号（`rf-N`、`plan-N`）只属于 `review-findings.md` 与 `plan.md`：
   其他文档与注释不得引用，标识符与文件名不得编码这些编号。`audit/traces.py` 与
   `audit/doc_drift.py` 共同保证这条，以及路径、脚本、章节、版本的漂移检查。
+
+## 分支与版本
+
+- `dev` 是开发分支：日常提交都落在这里；`master` 只接发布合并（发布时合并、打标签）。
+- **版本号只认 `books/src/python/lib/_version.py` 的 `TOOL_VERSION`**，本文件不写具体数字（写一次就多一处漂移）；
+  变更日志的当前段写成 `## [<版本>] - 开发中（未发布）`，发布时由 `books/src/python/core/docs_archive.py` 迁出。
+  是否带 `-dev` 后缀由发布流程决定，不由本文件规定。

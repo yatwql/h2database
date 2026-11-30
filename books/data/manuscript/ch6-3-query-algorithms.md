@@ -2,8 +2,14 @@
 
 > **本文件内容**：本篇是第6章《H2 数据库核心算法分析》的查询算法部分，建立在前两篇的数据结构和存储算法基础上，集中讨论查询优化连接顺序（6.8）、空间索引 R-Tree（6.9）和 SQL 递归下降解析（6.10）。关注点从”数据如何组织和落盘”转向”SQL 请求如何被解析、优化，并映射到索引与存储结构”。完整算法索引见 ch6-1 开头的索引表。
 > **术语参考**: 本篇涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **章节要点**:
+> - 说明基于代价的连接顺序选择如何把候选排列压到可枚举的规模
+> - 解释索引条件评估与表达式优化各自解决什么问题
+> - 描述 R-Tree 在多维范围查询中的适用条件
+> - 概括递归下降解析器把 SQL 文本转成语法树的三个阶段
+>
 
-## 6.8 查询优化连接顺序
+## 6.16 查询优化连接顺序
 
 ### 6.8.1 核心描述
 
@@ -13,88 +19,82 @@
 
 给定 N 张表的 JOIN，需要找到最优的访问顺序（排列）。全枚举的复杂度是 N!——N=10 时已是 3,628,800 个计划，N=12 时接近 5 亿。显然，对于超过 7 张表的查询，暴力枚举不可行。
 
-**三层优化策略：**
+**三层优化策略（`Optimizer.calculateBestPlan()`，`Optimizer.java:78-92`）：**
 
-```text
-策略选择逻辑（Optimizer.calculateBestPlan()）:
-
-  输入: filters[] (TableFilter 数组，长度 = N)
-
-  1. 如果 N == 1:
-     直接计算 plan cost，返回
-
-  2. 如果 N <= MAX_BRUTE_FORCE_FILTERS (7):
-     使用暴力枚举 (Brute Force All)
-     - 生成 filters 的所有排列 (N! 个)
-     - 对每个排列计算 cost
-     - 选择 cost 最小的
-
-  3. 如果 N > 7:
-     使用混合策略 (Hybrid):
-       m = getMaxBruteForceFilters(N)  // 暴力枚举前 m 个表
-                                        // 约束: P(N,m) * C(N-m,2) < 2000
-       // 前 m 个位置用暴力枚举
-       // 剩余 N-m 个位置用贪心算法填充
-
-  4. 与遗传算法并行:
-     在 1-3 的同时运行遗传算法 (最多 500 代)
-     选择两个结果中 cost 较小的
-
-MAX_BRUTE_FORCE = 2000 // 保证优化时间可控
-```
-```text
-
-**getMaxBruteForceFilters 计算：**
-
-```
 ```java
-function getMaxBruteForceFilters(N):
-    m = 0
-    total = N
-    j = N
-    while true:
-        // P(N, m+1) * C(N-(m+1), 2) < MAX_BRUTE_FORCE ?
-        nextTotal = total * j
-        j--
-        if nextTotal * j * (j-1) / 2 < 2000:
-            total = nextTotal
-            m++
-        else:
-            break
-    return m
-
-  示例计算:
-    N=10:
-      m=0: total=10, j=9,  10*9*8/2=360 < 2000 → m=1
-      m=1: total=90, j=8,  90*8*7/2=2520 > 2000 → 停止
-      结果: m=1 (只暴力枚举第一个位置)
-
-    N=8:
-      m=0: total=8, j=7,  8*7*6/2=168 < 2000 → m=1
-      m=1: total=56, j=6,  56*6*5/2=840 < 2000 → m=2
-      m=2: total=336, j=5, 336*5*4/2=3360 > 2000 → 停止
-      结果: m=2 (暴力枚举前两个位置)
+// Optimizer.java:78-92
+    private void calculateBestPlan(boolean isSelectCommand) {
+        cost = -1;
+        if (filters.length == 1) {
+            testPlan(filters, isSelectCommand);
+        } else {
+            startNs = System.nanoTime();
+            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
+                calculateBruteForceAll(isSelectCommand);
+            } else {
+                calculateBruteForceSome(isSelectCommand);
+                random = new Random(0);
+                calculateGenetic(isSelectCommand);
+            }
+        }
+    }
 ```
 
-**成本计算（Plan.calculateCost）：**
+分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行，`random` 用固定种子 0，因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`，它限制的是循环次数的量级而不是表数。
 
-```text
-cost = 1
-for each filter in plan:
-    item = filter.getBestPlanItem(session, filters, filter)
-    cost += cost * item.cost   // 复合乘法累积
+**`getMaxBruteForceFilters()`（`Optimizer.java:68-75`）：**
 
-解释:
-  成本模型基于"行数估计"——每个 JOIN 步骤的输入行数乘以
-  当前已有行数，估算出中间结果的大小。
-
-  cost 初始为 1，每次迭代：
-    cost += cost * item.cost
-    → cost *= (1 + item.cost)
-
-  因此最终成本 ≈ ∏(1 + cost_i)，反映了多表 JOIN 的
-  复合增长效应
+```java
+// Optimizer.java:68-75
+    private static int getMaxBruteForceFilters(int filterCount) {
+        int i = 0, j = filterCount, total = filterCount;
+        while (j > 0 && total * (j * (j - 1) / 2) < MAX_BRUTE_FORCE) {
+            j--;
+            total *= j;
+            i++;
+        }
+        return i;
 ```
+
+循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`，乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数，只要它低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，再往下一步 90 × 8 × 7 / 2 = 2520 越界），N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
+
+**成本计算（`Plan.calculateCost()`，`Plan.java:103-141`）：**
+
+```java
+// Plan.java:103-141
+    public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSet, boolean isSelectCommand) {
+        Trace t = session.getTrace();
+    // ...
+        double cost = 1;
+        boolean invalidPlan = false;
+        for (int i = 0; i < allFilters.length; i++) {
+            TableFilter tableFilter = allFilters[i];
+    // ...
+            PlanItem item = tableFilter.getBestPlanItem(session, allFilters, i, allColumnsSet, isSelectCommand);
+            planItems.put(tableFilter, item);
+    // ...
+            cost += cost * item.cost;
+            setEvaluatable(tableFilter, true);
+            Expression on = tableFilter.getJoinCondition();
+            if (on != null) {
+                if (!on.isEverything(ExpressionVisitor.EVALUATABLE_VISITOR)) {
+                    invalidPlan = true;
+                    break;
+                }
+            }
+    // ...
+        }
+        if (t.isDebugEnabled()) {
+            session.getTrace().debug("Plan       : plan cost {0}", cost);
+        }
+        for (TableFilter f : allFilters) {
+            setEvaluatable(f, false);
+        }
+        return cost;
+    }
+```
+
+成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`，展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废，成本置为 `Double.POSITIVE_INFINITY`，优化器便会换下一个排列。
 
 **连接顺序优化的复杂度增长：**
 
@@ -182,6 +182,31 @@ for each filter in plan:
 ```
 
 ### 6.8.2 策略选择决策树
+
+策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
+
+策略的选择只取决于表数量，`calculateBestPlan()` 是这一判断的入口：
+
+```java
+// Optimizer.java:78-92
+    private void calculateBestPlan(boolean isSelectCommand) {
+        cost = -1;
+        if (filters.length == 1) {
+            testPlan(filters, isSelectCommand);
+        } else {
+            startNs = System.nanoTime();
+            if (filters.length <= MAX_BRUTE_FORCE_FILTERS) {
+                calculateBruteForceAll(isSelectCommand);
+            } else {
+                calculateBruteForceSome(isSelectCommand);
+                random = new Random(0);
+                calculateGenetic(isSelectCommand);
+            }
+        }
+    }
+```
+
+`MAX_BRUTE_FORCE_FILTERS` 以下是全排列，以上先暴力部分再贪心补全，最后再用遗传算法搜一轮。
 
 **图 6-69: 策略选择决策树**
 
@@ -324,6 +349,21 @@ Optimizer.calculateBestPlan() 决策树：
 
 ### 6.8.3 暴力枚举排列
 
+暴力枚举就是全排列逐个试，代价函数决定谁胜出。
+
+全排列部分没有技巧：生成器逐个给出排列，`testPlan()` 为每个排列算出代价，`canStop()` 决定是否提前收敛：
+
+```java
+// Optimizer.java:107-113
+    private void calculateBruteForceAll(boolean isSelectCommand) {
+        TableFilter[] list = new TableFilter[filters.length];
+        Permutations<TableFilter> p = Permutations.create(filters, list);
+        for (int x = 0; !canStop(x) && p.next(); x++) {
+            testPlan(list, isSelectCommand);
+        }
+    }
+```
+
 **图 6-71: 暴力枚举排列示意图**
 
 场景: 3 表查询 (t1, t2, t3)，3! = 6 个排列
@@ -429,95 +469,44 @@ Optimizer.calculateBestPlan() 决策树：
   贪心策略 = 永不回溯，局部最优累积为最终计划。
 ```
 
-Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
+贪心填充只做一件事：逐格取当前代价最低的表，不回溯。以 N=10、m=2 为例，前 2 个位置由暴力枚举固定，其余位置按这条规则填。
 
-```text
-  前 2 个位置已由暴力枚举固定：
-    plan = [t5, t2, ?, ?, ?, ?, ?, ?, ?, ?]
-            ↑---暴力枚举部分---↑
-                             ↑---贪心填充部分---↑
+第 3 位在 `plan = [t5, t2, ?, ...]` 上比较（未使用的表为 t1、t3、t4、t6、t7、t8、t9、t10）：
 
-  第 3 个位置（贪心选择）:
+| 第 3 位放 | 代价 |
+| --- | --- |
+| t3 | 120（选定） |
+| t8 | 140 |
+| t1 | 150 |
+| t7 | 160 |
+| t10 | 170 |
+| t6 | 180 |
+| t9 | 190 |
+| t4 | 200 |
 
-    未使用的 filters: [t1, t3, t4, t6, t7, t8, t9, t10]
+选定后 `plan = [t5, t2, t3, ?, ...]`，第 4 位再比一轮：t7 的代价 195 最低（t4 为 210、t6 为 230、t1 为 250）。逐位填到第 10 位，得到 `[t5, t2, t3, t7, t1, t4, t6, t8, t9, t10]`。
 
-    尝试每个 filter 在第 3 位:
-      [t5, t2, t1, ?, ...] → cost = 150
-      [t5, t2, t3, ?, ...] → cost = 120  ← 最优
-      [t5, t2, t4, ?, ...] → cost = 200
-      [t5, t2, t6, ?, ...] → cost = 180
-      [t5, t2, t7, ?, ...] → cost = 160
-      [t5, t2, t8, ?, ...] → cost = 140
-      [t5, t2, t9, ?, ...] → cost = 190
-      [t5, t2, t10, ?, ...] → cost = 170
-
-    选择 t3 → plan = [t5, t2, t3, ?, ?, ?, ?, ?, ?, ?]
-
-  第 4 个位置（贪心选择）:
-
-    未使用的 filters: [t1, t4, t6, t7, t8, t9, t10]
-
-    尝试每个 filter 在第 4 位:
-      [t5, t2, t3, t1, ...] → cost = 250
-      [t5, t2, t3, t4, ...] → cost = 210
-```
-      [t5, t2, t3, t6, ...] → cost = 230
-      [t5, t2, t3, t7, ...] → cost = 195  ← 最优
-      ...
-
-    选择 t7 → plan = [t5, t2, t3, t7, ?, ?, ?, ?, ?, ?]
-
-  ...重复直到所有位置填充完毕
-
-  最终 plan: [t5, t2, t3, t7, t1, t4, t6, t8, t9, t10]
-
-  贪心算法的局限性：
-    - 每一步选择局部最优，无法保证全局最优
-    - 但实践证明，贪心选择在前几步限制了搜索空间后，
-      通常能产生可接受的计划
-    - 遗传算法作为参照，可在贪心结果较差的场景提供更好的选择
+贪心与全局最优的路径对比如图 6-72b 所示：两者的差别只在起点与第三步。贪心的局限是每一步只取局部最优、无法回溯，因此不保证全局最优；但在前几位已被暴力枚举限定住搜索空间之后，它通常能给出可接受的计划，遗传算法用来补上贪心结果偏坏的场景。
 
 **贪心算法的局部最优陷阱示例：**
 
-```text
-贪心选择每一步取局部最优, 可能错过全局最优：
+贪心与全局最优的差距可以用一个 4 表 JOIN 说清。各表两两连接的代价矩阵：
 
-场景: 4 表 JOIN (t1, t2, t3, t4)
+| 从 \ 到 | t1 | t2 | t3 | t4 |
+| --- | --- | --- | --- | --- |
+| t1 | — | 10 | 100 | 1000 |
+| t2 | 10 | — | 5 | 100 |
+| t3 | 100 | 5 | — | 10 |
+| t4 | 1000 | 100 | 10 | — |
 
-真实成本矩阵 (从表 A JOIN 表 B 的 cost):
-         t1    t2    t3    t4
-  t1     -     10    100   1000
-  t2     10    -     5     100
-  t3     100   5     -     10
-  t4     1000  100   10    -
+贪心的走法（以行数最少的 t1 起手）：
 
-贪心过程:
-  步骤 1: 选择起始表 → 选择 rows 最少的表 t1 (rows=10)
-  步骤 2: t1 后选择 -> 找与 t1 JOIN cost 最低的 → t2 (cost=10)
-          plan = [t1, t2], cost = 1+1*10 = 11
-  步骤 3: t2 后选择 -> t3 (cost=5) 或 t4 (cost=100)
-          选 t3 (cost=5): plan = [t1, t2, t3]
-          cost = 11 + 11*5 = 66
-  步骤 4: 选 t4: plan = [t1, t2, t3, t4]
-          cost = 66 + 66*10 = 726
+1. 起手选行数最少的 t1（rows=10）。
+2. t1 之后代价最低的是 t2（cost=10），`plan = [t1, t2]`，累计代价 1 + 1×10 = 11。
+3. t2 之后更便宜的是 t3（cost=5）而不是 t4（cost=100），选 t3，累计 11 + 11×5 = 66。
+4. 最后接 t4（cost=10），累计 66 + 66×10 = 726，得到 `[t1, t2, t3, t4]`。
 
-  贪心结果: [t1, t2, t3, t4], cost = 726
-
-真正最优:
-  从 t3 开始: [t3, t2, t1, t4]
-    t3(5) → t2(5) → t1(10) → t4(1000)
-    cost = 1+5=6 → 6+6*5=36 → 36+36*10=396 → 396+396*1000=396396
-    等等, 这个成本更高...
-
-  检查其他排列:
-    [t3, t4, t2, t1]:
-      t3(5) → t4(10) → t2(100) → t1(1000)
-      cost = 6 → 6+6*10=66 → 66+66*100=6666 → 6666+6666*1000=6.6M
-
-  结论: 在简单的成本模型下, 贪心结果可能已经接近最优
-       对于复杂的选择性估算, 贪心可能错过更好计划
-       此时遗传算法通过随机搜索可能找到更好计划
-```
+换起手表并不会更好：从 t3 起手的 `[t3, t2, t1, t4]` 算出 396396，`[t3, t4, t2, t1]` 算出 6.6M，都远高于 726。在这个简单的代价模型下贪心结果已经接近最优；差距出现在选择性估算更复杂的查询上，那时遗传算法的随机搜索才可能找到更好的计划。
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
 
@@ -549,6 +538,26 @@ Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
 ```
 
 ### 6.8.5 遗传算法突变操作
+
+遗传搜索靠两两交换在候选间游走，每 128 轮掺一次全随机重启。
+
+遗传搜索从当前最优出发做两两交换，每 128 轮掺一次全随机重启：
+
+```java
+// Optimizer.java:153-171
+    private void calculateGenetic(boolean isSelectCommand) {
+        TableFilter[] best = new TableFilter[filters.length];
+        TableFilter[] list = new TableFilter[filters.length];
+        for (int x = 0; x < MAX_GENETIC; x++) {
+            if (canStop(x)) {
+                break;
+            }
+            boolean generateRandom = (x & 127) == 0;
+                // ...
+                System.arraycopy(filters, 0, best, 0, filters.length);
+                shuffleAll(best);
+                System.arraycopy(best, 0, list, 0, filters.length);
+```
 
 **图 6-73: 遗传算法突变操作**
 
@@ -613,37 +622,76 @@ Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
     理由：优化时间不应超过查询执行时间
 ```
 
-**遗传算法的突变探索效率分析：**
+**遗传算法的突变探索（`Optimizer.calculateGenetic()`，`Optimizer.java:153-178`）：**
 
-```text
-交换突变 (swapTwo) 的搜索空间覆盖:
-
-  对于一个 N=10 的排列:
-    总排列数: 10! = 3,628,800
-    遗传算法探索: 最多 500 代
-    覆盖比例: 500/3,628,800 = 0.014%
-
-  但随机搜索的效率远高于纯随机:
-    原因是利用了"相邻排列相似性":
-    一次交换突变产生的排列与父排列共享约 80% 的顺序
-    好的排列通过保留好顺序 + 微调逐步优化
-
-  完全重排 (shuffleAll) 的作用:
-    每 128 代触发一次
-    目的是跳出局部最优
-    新的随机起点可能位于更优的解空间区域
-
-  收敛速度分析:
-    初始: 贪心结果 (通常已在 top 20%)
-    前 50 代: 快速改进 (交换突变找到更好邻居)
-    50-200 代: 缓慢改进 (微调优化)
-    200-500 代: 基本收敛 (改进很小)
-
-  如图 6-74 所示，canStop() 提前终止:
-    如果优化时间已经超过 cost * 100μs
-    继续优化可能得不偿失
-    提前返回当前最优解
+```java
+// Optimizer.java:153-178
+    private void calculateGenetic(boolean isSelectCommand) {
+        TableFilter[] best = new TableFilter[filters.length];
+        TableFilter[] list = new TableFilter[filters.length];
+        for (int x = 0; x < MAX_GENETIC; x++) {
+            if (canStop(x)) {
+                break;
+            }
+            boolean generateRandom = (x & 127) == 0;
+            if (!generateRandom) {
+                System.arraycopy(best, 0, list, 0, filters.length);
+                if (!shuffleTwo(list)) {
+                    generateRandom = true;
+                }
+            }
+            if (generateRandom) {
+                switched = new BitSet();
+                System.arraycopy(filters, 0, best, 0, filters.length);
+                shuffleAll(best);
+                System.arraycopy(best, 0, list, 0, filters.length);
+            }
+            if (testPlan(list, isSelectCommand)) {
+                switched = new BitSet();
+                System.arraycopy(list, 0, best, 0, filters.length);
+            }
+        }
+    }
 ```
+
+每一代只做一件事：把当前最优排列复制成候选，用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、384 代各一次，其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`），加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
+
+**`shuffleTwo()` 的搜索空间（`Optimizer.java:202-229`）：**
+
+```java
+// Optimizer.java:202-229
+    private boolean shuffleTwo(TableFilter[] f) {
+        int a = 0, b = 0, i = 0;
+        for (; i < 20; i++) {
+            a = random.nextInt(f.length);
+            b = random.nextInt(f.length);
+            if (a == b) {
+                continue;
+            }
+            if (a < b) {
+                int temp = a;
+                a = b;
+                b = temp;
+            }
+            int s = a * f.length + b;
+            if (switched.get(s)) {
+                continue;
+            }
+            switched.set(s);
+            break;
+        }
+        if (i == 20) {
+            return false;
+        }
+        TableFilter temp = f[a];
+        f[a] = f[b];
+        f[b] = temp;
+        return true;
+    }
+```
+
+一次交换只动两个位置，其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承，搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，它在 20 次尝试内随机挑一对位置，用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-74 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
+
 **图 6-74: 遗传算法收敛过程**
 ```text
 遗传算法 500 代进化过程中成本变化的典型趋势：
@@ -828,6 +876,8 @@ Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
 
 ### 6.8.7 应用场景
 
+这套策略服务的场景很窄但很关键：多表连接、且选择性高的查询。
+
 - **所有 SELECT、UPDATE、DELETE 多表查询**
 - **子查询展开后的连接顺序优化**
 - **视图解析中的 JOIN 顺序**
@@ -846,8 +896,8 @@ Hybrid 策略的贪心填充阶段（以 N=10, m=2 为例）：
 16+       贪心 + 遗传              ~50-500 ms      ~70%
 
   canStop() 保障:
-    如果 cost 很小, 优化时间不会超过 cost × 100 μs
-    对于简单查询, 即使表数多也快速返回
+    如果 cost 很小， 优化时间不会超过 cost × 100 μs
+    对于简单查询， 即使表数多也快速返回
 
   常见查询分布:
     1-3 表: 80% 的查询 (简单 OLTP)
@@ -947,6 +997,8 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 ```
 
 ### 6.8.8 优缺点
+
+混合策略的优点是自适应，代价是前期要枚举一批排列。
 
 **优势：**
 - 自适应策略，小查询快速，大查询不过度优化
@@ -1077,10 +1129,10 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
         canStop(): 所有策略都受定时器保护，防止过度优化
 
     典型性能:
-        N=5: 暴力枚举 120 个排列, ~0.1ms
-        N=10: 混合策略评估 ~800 个排列, ~1ms
-        N=20: 遗传算法 ~1000 代, ~5ms
-        N=50: 遗传算法 ~2000 代, ~15ms
+        N=5: 暴力枚举 120 个排列， ~0.1ms
+        N=10: 混合策略评估 ~800 个排列， ~1ms
+        N=20: 遗传算法 ~1000 代， ~5ms
+        N=50: 遗传算法 ~2000 代， ~15ms
 
 ### 6.8.9 设计权衡
 
@@ -1216,7 +1268,9 @@ System R 动态规划 vs H2 混合策略的实现细节对比:
 
 ---
 
-## 6.9 空间索引 (R-Tree)
+## 6.17 空间索引 (R-Tree)
+
+R-Tree 用最小外接矩形组织空间对象，查询时靠矩形相交剪枝。
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#r_tree`)
 > 提供了 MVRTreeMap 的完整使用示例代码，包括空间键的添加和相交查询。
@@ -1287,57 +1341,96 @@ Spatial (default: 2D rectangle)
   └────────┘ └────────┘
 ```
 
-**查找（findIntersectingKeys）：**
+**查找（`MVRTreeMap.findIntersectingKeys()`，`MVRTreeMap.java:57-59`）：**
 
-```text
-findIntersectingKeys(x):
-    // 深度优先遍历，带有 AABB 重叠测试
-    recurse(p, x):
-        for each key in p:
-            if overlap(p.key[i], x):   // AABB 重叠检测
-                if p.isLeaf():
-                    yield (key, value)
-                else:
-                    recurse(p.getChildPage(i), x)
-
-  剪枝效果:
-    如果根节点的 MBR 与查询区域不重叠，整棵树都不需要访问
-    如果某个内部节点的 MBR 不重叠，该子树完全跳过
-    平均每次查询只访问树中 20-40% 的节点
+```java
+// MVRTreeMap.java:57-59
+    public RTreeCursor<V> findIntersectingKeys(Spatial x) {
+        return new IntersectsRTreeCursor<>(getRootPage(), x, keyType);
+    }
 ```
 
-**插入（operate）：**
+入口只做一件事：把根页和查询矩形交给一个游标，遍历发生在游标的 `fetchNext()` 里。调用方拿到的不是结果列表，而是一个按需读取的迭代器——第一条命中就能返回，不必扫完整棵树。
 
-```text
-insert(key, value):
-    // 1. 从根开始，选择面积增量最小的子树
-    p = root.copy()          // COW 副本
-    while not p.isLeaf():
-        minIncrease = INF
-        bestChild = -1
-        for each child i:
-            increase = getAreaIncrease(p.key[i], key)
-            if increase < minIncrease:
-                minIncrease = increase
-                bestChild = i
-        p = p.getChildPage(bestChild)
-
-    // 2. 在叶子插入
-    p.insertLeaf(key, value)
-
-    // 3. 向上更新 MBR
-    while parent != null:
-        updateBounds(parent.key[index])
-
-    // 4. 如果节点太满 → 分裂
-    if p too large:
-        split(p)
-
-  如图 6-82 所示，最小面积增量选择:
-    直觉：选择面积增加最少的子树，使 MBR 增长最小
-    保持 MBR 紧凑 → 减少重叠 → 提高查询效率
-    如果有多个子节点面积增量相同，选择总面积更小的
+```java
+// MVRTreeMap.java:501-532
+        void fetchNext() {
+            while (pos != null) {
+                Page<Spatial,V> p = pos.page;
+                if (p.isLeaf()) {
+                    while (pos.index < p.getKeyCount()) {
+                        Spatial c = p.getKey(pos.index++);
+                        if (filter == null || check(true, c, filter)) {
+                            current = c;
+                            return;
+                        }
+                    }
+                } else {
+                    boolean found = false;
+                    while (pos.index < p.getKeyCount()) {
+                        int index = pos.index++;
+                        Spatial c = p.getKey(index);
+                        if (filter == null || check(false, c, filter)) {
+                            Page<Spatial,V> child = pos.page.getChildPage(index);
+                            pos = new CursorPos<>(child, 0, pos);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (found) {
+                        continue;
+                    }
+                }
+                // parent
+                pos = pos.parent;
+            }
+            current = null;
+        }
 ```
+
+`fetchNext()` 就是带剪枝的深度优先遍历：在叶子页里逐条比对，`check()` 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（`pos = new CursorPos<>(child, 0, pos)`），不重叠的子树直接跳过。矩形判定落在 `IntersectsRTreeCursor.check()`（`MVRTreeMap.java:553-556`），它调 `SpatialDataType.isOverlap()`。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问，某个内部节点的 MBR 不重叠时该子树完全跳过。
+
+**插入（`MVRTreeMap.operate()`，`MVRTreeMap.java:231-264`）：**
+
+```java
+// MVRTreeMap.java:231-264
+        if (index < 0) {
+            // a new entry, we don't know where to add yet
+            float min = Float.MAX_VALUE;
+            for (int i = 0; i < p.getKeyCount(); i++) {
+                Spatial k = p.getKey(i);
+                float areaIncrease = keyType.getAreaIncrease(k, key);
+                if (areaIncrease < min) {
+                    index = i;
+                    min = areaIncrease;
+                }
+            }
+        }
+        Page<Spatial,V> c = p.getChildPage(index);
+        if (removedPages != null) {
+            removedPages.add(c);
+        }
+        c = c.copy();
+        if (c.getKeyCount() > store.getKeysPerPage() || c.getMemory() > store.getMaxPageSize()
+                && c.getKeyCount() > 4) {
+            // split on the way down
+            Page<Spatial,V> split = split(c);
+            p.setKey(index, getBounds(c));
+            p.setChild(index, c);
+            p.insertNode(index, getBounds(split), split);
+            // now we are not sure where to add
+            result = operate(p, key, value, decisionMaker, removedPages);
+        } else {
+            result = operate(c, key, value, decisionMaker, removedPages);
+            Spatial bounds = p.getKey(index);
+            if (!keyType.contains(bounds, key)) {
+                bounds = keyType.createBoundingBox(bounds);
+                keyType.increaseBounds(bounds, key);
+                p.setKey(index, bounds);
+            }
+```
+
+插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`），这样 MBR 长得最慢、重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点，回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-82 所示，最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
 
 ### 6.9.2 2D R-Tree 空间结构
 
@@ -1406,6 +1499,8 @@ insert(key, value):
 ```
 
 ### 6.9.3 线性分裂 vs 二次分裂对比
+
+两种分裂只差在选种子对的代价：Linear 扫一遍边界，Quadratic 比全部配对。
 
 **图 6-83: 线性分裂 vs 二次分裂对比**
 
@@ -1560,92 +1655,45 @@ Linear Split 和 Quadratic Split 分组结果及 MBR 重叠对比:
     7 │         B B B B B B                 │
       └─────────────────────────────────────┘
 ```
-    重叠区域 ≈ 2 平方单位 (显著减少!)
+两种分裂策略的差别体现在代价表里：
 
-  Quantitative Comparison:
-    指标            Linear Split    Quadratic Split  提升
+| 指标 | Linear Split | Quadratic Split | 差距 |
+| --- | --- | --- | --- |
+| 种子选择 | O(N) | O(N²) | 慢 N 倍 |
+| 重叠面积 | ~8 | ~2 | 4 倍改善 |
+| 树深度 | 略深 | 略浅 | 5–10% |
+| 查询性能 | 中等 | 更好 | 15–25% |
+| 插入性能 | 快 | 稍慢 | 5–10% |
 
-```text
-    ─────────────────────────────────────────────────────────
-```
-    种子选择        O(N)            O(N²)            速度差 N 倍
-    重叠面积        ~8               ~2              4 倍改善
-    树深度          略深             略浅              5-10%
-    查询性能        中等             更好              15-25%
-    插入性能        快               稍慢              5-10%
+H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 Quadratic Split。
 
-    H2 默认使用 Linear Split (速度优先)
-    数据高度重叠时可切换为 Quadratic Split
-Linear Split 和 Quadratic Split 在种子选择阶段的差异可视化:
-
-  原始节点 (6 个空间对象):
-    ObjA(0,0)  ObjB(1,5)  ObjC(3,2)  ObjD(4,6)  ObjE(7,1)  ObjF(8,7)
-
-  二维空间分布:
-    y
+举个例子：六个空间对象散在平面上——A(0,0)、B(1,5)、C(3,2)、D(4,6)、E(7,1)、F(8,7)。
 
 ```text
-    │
-  7 ┤      D─ ─ ─F
-    │     ╱         ╲
-```
-  6 ┤    ╱      F· · ·D
-
-```text
-    │   ╱     ╱
-  5 ┤  B─ ─ ─B
-    │         ╲
-```
-  4 ┤          ╲
-
-```text
-    │
-```
-  3 ┤       C
-
-```text
-  2 ┤      C─ ─ ─E
-```
-  1 ┤    ╱         ╲
-
-```text
-    │   ╱           ╲
-  0 ┤  A─ ─ ─ ─ ─ ─ E
-    │
+  y
+  7 ┤                        F(8,7)
+  6 ┤        D(4,6)
+  5 ┤  B(1,5)
+  4 ┤
+  3 ┤      C(3,2)
+  2 ┤
+  1 ┤                        E(7,1)
+  0 ┤  A(0,0)
     └──┴──┴──┴──┴──┴──┴──┴──┴──▶ x
-```
-    0  1  2  3  4  5  6  7  8
-
-  Linear Split 种子选择 (O(N)):
-    逐维度扫描:
-
-```text
-      维度 X: min(X)=0(ObjA), max(X)=8(ObjF) → 间距=8
-      维度 Y: min(Y)=0(ObjA), max(Y)=7(ObjF) → 间距=7
-    选 X 维度 → 种子对: (ObjA, ObjF)
+     0  1  2  3  4  5  6  7  8
 ```
 
-  Quadratic Split 种子选择 (O(N²)):
-    计算所有 15 个对象对的 waste 值:
-      waste(a,b) = area(union(a,b)) - area(a) - area(b)
+**Linear Split 的种子选择（O(N)）**：逐维度取边界。X 上 min=0（A）、max=8（F），间距 8；Y 上 min=0（A）、max=7（D 或 F），间距 7。X 的间距更大，于是选 X 维度，种子对是 (A, F)。
 
-```text
-      对 (ObjA, ObjF): union=(0,0,8,7) → area=56
-                        area(A)=0, area(F)=1 → waste=55
+**Quadratic Split 的种子选择（O(N²)）**：对全部 15 个对象对算 `waste(a,b) = area(union(a,b)) - area(a) - area(b)`，取 waste 最大的一对。
 
-      对 (ObjB, ObjE): union=(1,1,7,5) → area=24
-                        area(B)=0, area(E)=0 → waste=24
+| 对象对 | 并集矩形 | 并集面积 | 各自面积 | waste |
+| --- | --- | --- | --- | --- |
+| (A, F) | (0,0)–(8,7) | 56 | 0 + 1 | 55 |
+| (B, E) | (1,1)–(7,5) | 24 | 0 + 0 | 24 |
+| (D, E) | (4,1)–(8,6) | 20 | 0 + 0 | 20 |
 
-      对 (ObjD, ObjE): union=(4,1,8,6) → area=20
-                        area(D)=0, area(E)=0 → waste=20
-
-    选 waste 最大对: (ObjA, ObjF) → waste=55
-```
-
-  如图 6-86 所示，种子选择结果对比:
-    两种算法选择了相同的种子对 (ObjA, ObjF)
-    但 Quadratic 通过 O(N²) 全量比较确认了这是最优选择
-    Linear 只检查了 N 次边界, 可能错过真正的"最远"对
+三对里 (A, F) 的 waste 最大，所以 Quadratic 选出的种子对与 Linear 相同，后续的空间查询遍历见图 6-86。差别在过程：Quadratic 用 O(N²) 的全量比较确认这是最优对，Linear 只扫了 N 次边界，可能错过真正的「最远」对。
 
 ### 6.9.4 空间查询遍历路径
 
@@ -1704,6 +1752,8 @@ Linear Split 和 Quadratic Split 在种子选择阶段的差异可视化:
 ```
 
 ### 6.9.5 实现位置
+
+空间索引集中在 `mvstore/rtree` 一个包里，类关系是一条从 `SpatialIndex` 往下的单继承链。
 
 **MVRTreeMap 的类继承和方法关系：**
 
@@ -1790,8 +1840,8 @@ MVStore 存储引擎中空间索引相关类的完整继承与协作关系:
             mbr: (minX, minY, maxX, maxY)  ← 所有对象的 MBR
 
     R-Tree 与 B-Tree 的关键区别:
-        B-Tree: 键按顺序排列, 范围查询基于一维键序
-        R-Tree: 键按空间邻近排列, 范围查询基于 AABB 重叠测试
+        B-Tree: 键按顺序排列， 范围查询基于一维键序
+        R-Tree: 键按空间邻近排列， 范围查询基于 AABB 重叠测试
 
 | 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
@@ -1805,6 +1855,8 @@ MVStore 存储引擎中空间索引相关类的完整继承与协作关系:
 | `mvstore/rtree/SpatialDataType.java` | `SpatialDataType` | - | 空间数据类型（AABB 检测等） |
 
 ### 6.9.6 应用场景
+
+R-Tree 只在空间查询上划算，二维以上的数据才用得上。
 
 - **地理空间查询**：`WHERE SHAPE && Polygon(...)` 空间相交
 - **用户自定义空间索引**：H2 的 `CREATE MEMORY TABLE ... AS SELECT * FROM spatial_data`
@@ -1853,8 +1905,8 @@ R-Tree 在不同维度数和查询类型下的性能评分 (6.1-10):
   20D       1          1          1           1          性能极差
 
   维度诅咒的表现:
-    5 维以下: R-Tree 表现出色, 剪枝效率 > 50%
-    5-10 维:  剪枝效率急剧下降, 接近全表扫描
+    5 维以下: R-Tree 表现出色， 剪枝效率 > 50%
+    5-10 维:  剪枝效率急剧下降， 接近全表扫描
     10 维以上: R-Tree 不如顺序扫描 (需要额外空间开销)
 
   R-Tree vs 其他空间索引结构:
@@ -1877,15 +1929,15 @@ R-Tree 在不同维度数和查询类型下的性能评分 (6.1-10):
 ```text
     ────────────────────────────────────────────────────
 ```
-    GIS 应用               R-Tree       2D 范围查询, 支持动态数据
-    游戏碰撞检测           Quadtree     2D 空间, 对象频繁移动
+    GIS 应用               R-Tree       2D 范围查询， 支持动态数据
+    游戏碰撞检测           Quadtree     2D 空间， 对象频繁移动
     高维数据 (10+)         KD-Tree      维度诅咒下表现更好
     静态数据集             R*-Tree      查询性能最佳
-    实时地图               Grid         更新频繁, 实现简单
+    实时地图               Grid         更新频繁， 实现简单
 
     H2 使用 MVRTreeMap 继承 MVMap 的 COW 机制
     R-Tree 是 MVStore 中唯一的内置空间索引
-    对于 2D/3D 空间查询, R-Tree 是最佳整体选择
+    对于 2D/3D 空间查询， R-Tree 是最佳整体选择
 R-Tree 在不同查询类型下的遍历路径和剪枝效果:
 
   1. 范围查询 (Range Query):
@@ -2100,6 +2152,8 @@ R-Tree 性能随维度增加而衰减的详细分析:
 
 ### 6.9.8 设计权衡
 
+分裂策略的取舍是速度与重叠面积：Linear 快，Quadratic 紧。
+
 **Linear vs. Quadratic 分裂：**
 
 | 特性 | Linear Split | Quadratic Split |
@@ -2169,9 +2223,30 @@ R-Tree vs. Grid Index 对比:
 
 ---
 
-## 6.10 SQL 解析 (Recursive Descent)
+## 6.18 SQL 解析 (Recursive Descent)
 
 ### 6.10.1 核心描述
+
+SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑一遍收集期望。
+
+语法分析的入口按当前 token 分派，`switch` 的每个分支对应一类语句：
+
+```java
+// Parser.java:591-603
+    private Prepared parsePrepared() {
+        int start = tokenIndex;
+        Prepared c = null;
+        switch (currentTokenType) {
+        case END_OF_INPUT:
+        case SEMICOLON:
+            c = new NoOperation(session);
+            setSQL(c, start);
+            return c;
+        case PARAMETER:
+            // read the ? as a parameter
+            // this is an 'out' parameter - set a dummy value
+            readParameter().setValue(ValueNull.INSTANCE);
+```
 
 ```text
 H2 的 SQL 解析器采用经典的两阶段架构：**Tokenizer（词法分析）→ Parser（递归下降语法分析）**。这种分离使解析器的实现更清晰——Tokenizer 处理字符级细节，Parser 专注于 Token 级别的语法结构。解析器在 SQL 执行全链路中的位置详见第7章《SQL 执行全流程》。
@@ -2214,104 +2289,70 @@ SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
       ├── FromClause: Table(users)
       └── WhereClause: Compare(=, Column(a.name), String(Alice))
 ```
-```text
 
-**Tokenizer 设计：**
+**Tokenizer 是字符级状态机（`Tokenizer.tokenize()`，`Tokenizer.java:162`）：**
 
-Tokenizer 是一个字符级的状态机，读取 SQL 字符串中的下一个 Token。
+它不提供"取下一个 Token"，而是一次把整条 SQL 切成 Token 列表：`loop: for (int i = 0; i <= end;)` 逐个字符 `switch`，每种字符有自己的读法，读完把下标推到下一个未处理字符。
 
-```
+| 首字符 | 处理方式 | 代码位置 |
+| --- | --- | --- |
+| `'` | `readCharacterString()` 读字符串字面量，支持 `U&`、`X`、`B` 前缀 | `Tokenizer.java:1093` |
+| `"` 与反引号 | `readQuotedIdentifier()` 读带引号的标识符 | `Tokenizer.java:1042` |
+| `$` | `$$` 包裹的字符串，或 `$n` 形式的参数下标（`parseParameterIndex()`） | `Tokenizer.java:1449` |
+| 字母、`_`、`#` | `readIdentifier()` 读整个词，再交 `readA()`…`readZ()` 按首字母判关键字 | `Tokenizer.java:554` |
+| `!` `&` 等双字符运算符 | 当场看下一个字符决定是 `!=`、`&` 还是语法错 | `Tokenizer.java:169` |
+
+Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起，后继常量逐一 `+1`，关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
+
 ```java
-Tokenizer.next():
-    skipWhitespace()
-    if endOfInput: return null
-    
-    c = currentChar()
-    
-    switch true:
-        case isIdentifierStart(c):
-            return scanIdentifierOrKeyword()
-        case isDigit(c):
-            return scanNumber()
-        case c == '\'':
-            return scanString()
-        case c == '"':
-            return scanQuotedIdentifier()
-        case c == '=':
-            return EQUAL (0x3C0)
-        case c == '<':
-            return LESS 或 BIGGER_EQUAL 或 NOT_EQUAL
-        case c == '>':
-            return BIGGER 或 BIGGER_EQUAL
-        case c == '(':
-            return OPEN_PAREN
-        case c == ')':
-            return CLOSE_PAREN
-        case c == ',':
-            return COMMA
-        case c == ';':
-            return SEMICOLON
-        // ... 约 30 个字符/运算符的分派
-
-  Token 编码:
-    Token.java 使用位掩码编码：
-      EQUAL       = 0x3C0
-      BIGGER      = 0x3E0
-      BIGGER_EQUAL = 0x3E1
-      LESS        = 0x360
-      LESS_EQUAL  = 0x361
-      NOT_EQUAL   = 0x362
-    这种编码允许使用位运算快速判断 Token 类别
+// ParserBase.java:109-111
+    static boolean isKeyword(int tokenType) {
+        return tokenType >= FIRST_KEYWORD && tokenType <= LAST_KEYWORD;
+    }
 ```
-```text
 
-**Parser 设计（Recursive Descent）：**
+关键字、标识符与字面量于是各有各的区间，`Parser` 里的分派可以只比一次大小就分流，不必逐串比对。
 
-Parser 是一个递归下降解析器，每个语法规则对应一个方法。
+**Parser 是递归下降解析器（`Parser.parsePrepared()`，`Parser.java:591`）：**
 
-```
+每个语法规则对应一个方法，方法之间靠"读掉当前 Token、再递归读子规则"推进。`parsePrepared()` 只看当前 Token 类型：`SELECT`、`VALUES`、`WITH` 和左括号交给 `parseQuery()`（`Parser.java:2580`），`INSERT`、`UPDATE`、`DELETE` 各交给自己的 `parseXxx()`；不带引号的标识符再按首字母分派（`readIf("ALTER")`、`readIf("ANALYZE")`——两级 `switch` 合起来覆盖上百条语句）。消费 Token 的两个原语在 `ParserBase`：
+
 ```java
-parsePrepared():                    // 顶级方法：根据 Token 类型分发
-    switch (currentTokenType):
-        SELECT|VALUES|WITH → parseQuery()
-        INSERT → parseInsert() | UPDATE → parseUpdate()
-        DELETE → parseDelete() | CREATE → parseCreate()
-        ALTER → parseAlter()   | DROP → parseDrop()
-        TRUNCATE → parseTruncate() | MERGE → parseMerge()
-        CALL → parseCall()     | EXPLAIN → parseExplain()
-        // ... 50+ 种语句
+// ParserBase.java:358-388
+    final void read(String expected) {
+        if (!testToken(expected, token)) {
+            addExpected(expected);
+            throw getSyntaxError();
+        }
+        read();
+    }
 
-parseQuery():                       // SELECT 查询
-    read("SELECT"); parseSelectExpressions(); read("FROM")
-    parseTableReference()
-    if readIf("WHERE"):  parseExpression()
-    if readIf("GROUP"):  read("BY"); parseExpressionList()
-    if readIf("HAVING"): parseExpression()
-    if readIf("ORDER"):  read("BY"); parseOrderList()
-    if readIf("LIMIT"):  parseLimit()
-    if readIf("OFFSET"): parseOffset()
-    return query
+    final void read(int tokenType) {
+        if (tokenType != currentTokenType) {
+            addExpected(tokenType);
+            throw getSyntaxError();
+        }
+        read();
+    }
 
-// 递归下降表达式解析（每层对应一个优先级）
-parseExpression(): parseAnd()                     // OR (最低优先级)
-    while readIf("OR"): ...
-parseAnd():      parseCondition()                 // AND
-    while readIf("AND"): ...
-parseCondition(): parseConcat()                   // 比较
-    if compareOperator(): return Compare(op, ...)
-parseConcat():  parseSum()                        // 连接 ||
-    while readIf("||"): ...
-parseSum():     parseTerm()                       // + - (左递归→循环)
-    while readIf("+"|"-"): ...
-parseTerm():    parseFactor()                     // * /
-    while readIf("*"|"/"): ...
-parseFactor():                                    // 原子表达式（最高优先级）
-    if "(":  expr = parseExpression(); read(")")
-    if NUMBER|STRING: return ValueExpression.get()
-        if token is IDENTIFIER:
-            return parseColumnOrFunction()
-        ...
+    final void readCompat(int tokenType) {
+        if (tokenType != currentTokenType) {
+            throw getSyntaxError();
+        }
+        read();
+    }
+
+    final boolean readIf(String tokenName) {
+        if (testToken(tokenName, token)) {
+            read();
+            return true;
+        }
+        addExpected(tokenName);
+        return false;
+    }
 ```
+
+`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"，条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，每层只做"循环吃掉同级运算符"这一件事，左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关，不跟运算符个数有关。
 
 **词法分析与语法分析的职责分工：**
 
@@ -2518,10 +2559,12 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
 
   如图 6-94 所示，性能特征:
     整个 SQL 解析的 Tokenize 阶段通常 < 10 μs
-    Tokenizer 是纯字符操作, 无内存分配(使用预分配数组)
+    Tokenizer 是纯字符操作， 无内存分配(使用预分配数组)
     关键字查找使用 HashMap<String, TokenType>, O(1) 时间
 
 ### 6.10.3 递归下降调用树——SELECT 解析
+
+SELECT 的解析是一条递归下降链：每个子句一个 `parseXxx`，谁也不会越界。
 
 **图 6-94: 递归下降调用树——SELECT 解析**
 
@@ -2894,86 +2937,68 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 ```
 **图 6-98: 两遍解析错误报告的完整调用流程**
 **图 6-99: 解析错误类型与期望 Token 生成决策**
-解析错误的分类及相应的期望 Token 列表生成逻辑:
-
-  错误类型分类:
-
-                    解析错误
+解析错误分两类，各自的「期望 Token 列表」来源不同。
 
 ```text
-                        │
-            ┌───────────┴────────────┐
-            │                        │
+                解析错误
+                   │
+       ┌───────────┴────────────┐
+       │                        │
+  语法错误                 词法错误
+       │                        │
+  ┌────┴────────┐               │
+  │             │               │
+关键字错误   表达式错误     非法字符错误
+(FROM 写成   (缺少括号)     (出现 @#$ 等)
+ FORM)
 ```
-        语法错误                 词法错误
 
-```text
-            │                        │
-   ┌────────┴────────┐               │
-   │                 │               │
-```
-  关键字错误        表达式错误    非法字符错误
-   (FROM写成FORM)   (缺少括号)    (出现@#$等)
+关键字缺失时的期望 Token 由「上一步读完哪个上下文」决定：
 
-  关键字缺失的期望 Token 生成:
-    上下文                       期望 Token 列表
+| 上下文 | 期望 Token 列表 |
+| --- | --- |
+| `AFTER_SELECT` | `FROM` |
+| `AFTER_FROM` | `WHERE`、`JOIN`、`ON`、`GROUP` |
+| `AFTER_TABLE` | `AS`、`WHERE`、`JOIN`、`(`、`;` |
+| `AFTER_WHERE` | `AND`、`OR`、`ORDER`、`GROUP` |
+| `AFTER_GROUP_BY` | `HAVING`、`ORDER`、`LIMIT` |
+| `AFTER_ORDER_BY` | `ASC`、`DESC`、`LIMIT`、`;` |
+| `AFTER_INSERT_INTO` | `VALUES`、`SELECT`、`DEFAULT` |
+| `AFTER_UPDATE_SET` | 列名、`(` |
+| `AFTER_DELETE_FROM` | `WHERE`、`;` |
 
-```text
-    ────────────────────────────────────────────────────────
-```
-    AFTER_SELECT                FROM
-    AFTER_FROM                  WHERE, JOIN, ON, GROUP
-    AFTER_TABLE                 AS, WHERE, JOIN, (, ;
-    AFTER_WHERE                 AND, OR, ORDER, GROUP
-    AFTER_GROUP_BY              HAVING, ORDER, LIMIT
-    AFTER_ORDER_BY              ASC, DESC, LIMIT, ;
-    AFTER_INSERT_INTO           VALUES, SELECT, DEFAULT
-    AFTER_UPDATE_SET            column_name, (
-    AFTER_DELETE_FROM           WHERE, ;
+表达式错误则按表达式位置给出期望 Token：
 
-  表达式错误的期望 Token 生成:
-    上下文                       期望 Token 列表
+| 上下文 | 期望 Token 列表 |
+| --- | --- |
+| `AFTER_BINARY_OP` | identifier、number、string、`(` |
+| `AFTER_UNARY_OP` | identifier、number、`(` |
+| `INSIDE_PAREN` | expression、`)` |
+| `AFTER_COLUMN` | `,`、`)`、`=`、`>`、`<`、`IS`、`IN` |
+| `AFTER_FUNCTION` | `(`、`.` |
+| `INSIDE_AGGR` | expression、`)` |
 
-```text
-    ────────────────────────────────────────────────────────
-```
-    AFTER_BINARY_OP             identifier, number, string, (
-    AFTER_UNARY_OP              identifier, number, (
-    INSIDE_PAREN                expression, )
-    AFTER_COLUMN                ,, ), =, >, <, IS, IN
-    AFTER_FUNCTION              (, .
-    INSIDE_AGGR                 expression, )
+常见输入与它们得到的期望列表：
 
-  常见错误示例与期望 Token:
+| SQL 输入 | 实际错误 | 期望 Token |
+| --- | --- | --- |
+| `SELECT * FORM users` | `FORM` | `FROM` |
+| `SELECT id FROM` | （文件结束） | identifier |
+| `SELECT WHERE age > 1` | `WHERE` | identifier |
+| `INSERT INTO t VALUES(` | （缺 `)`） | expression |
+| `UPDATE t SET a =` | （文件结束） | expression |
+| `DELETE FROM t WHERE` | （文件结束） | expression |
+| `CREATE TABLE t (id` | （文件结束） | `int`、`varchar`、`)` |
+| `SELECT a.id FROM t ORDER BY` | （文件结束） | identifier |
 
-    SQL 输入                      实际错误        期望 Token
+错误发生在 Tokenizer 级别（非法字符等）时不触发两遍解析：Tokenizer 直接抛 `ParseException`，消息形如 `Unexpected character: '@' (position 10)`。四类错误的报告位置因此不同：
 
-```text
-    ──────────────────────────────────────────────────────
-```
-    SELECT * FORM users           FORM             FROM
-    SELECT id FROM                (EOF)            identifier
-    SELECT WHERE age > 1         WHERE            identifier
-    INSERT INTO t VALUES(        (无 )            expression
-    UPDATE t SET a =             (EOF)            expression
-    DELETE FROM t WHERE          (EOF)            expression
-    CREATE TABLE t (id           (EOF)            int, varchar, )
-    SELECT a.id FROM t ORDER BY  (EOF)            identifier
-
-  错误恢复的边界情况:
-    当错误发生在 Tokenizer 级别时 (非法字符等):
-      不触发两遍解析机制
-      Tokenizer 直接抛出 ParseException
-      错误消息: "Unexpected character: '@' (position 10)"
-
-  错误报告策略总结:
-
-```text
-    1. 语法错误 → 两遍解析 + 期望 Token 列表
-    2. 词法错误 → Tokenizer 直接报告
-    3. 语义错误 → 解析后检查 (如: 表不存在)
-    4. 权限错误 → 在执行阶段报告
-```
+| 错误类型 | 报告方式 |
+| --- | --- |
+| 语法错误 | 两遍解析 + 期望 Token 列表 |
+| 词法错误 | Tokenizer 直接报告 |
+| 语义错误 | 解析后检查（如表不存在） |
+| 权限错误 | 在执行阶段报告 |
 H2 解析器从 SQL 输入到错误报告的完整流程:
 
                     用户输入: "SELECT * FORM users"
@@ -3036,9 +3061,9 @@ H2 解析器从 SQL 输入到错误报告的完整流程:
 
   关键设计决策:
     两遍解析而不是一遍解析 + 错误恢复:
-      第一遍: 正常解析, 在第一个错误处停止
-      第二遍: 记录期望 Token 列表, 提供更丰富的错误上下文
-      优点: 实现简单, 错误信息准确
+      第一遍: 正常解析， 在第一个错误处停止
+      第二遍: 记录期望 Token 列表， 提供更丰富的错误上下文
+      优点: 实现简单， 错误信息准确
       缺点: 对长 SQL 可能需要多一倍的解析时间 (但 SQL 通常很短)
 
   readIf() 的作用:
@@ -3130,24 +3155,14 @@ Parser 类的整体结构、内部类及方法的分组:
   └─────────────────────────────────────────────────────────────┘
 ```
 
-  调用链完整示例:
-    Connection.prepareStatement("SELECT * FROM users")
+一次 `prepareStatement()` 的调用链是：
 
-```text
-      → Session.prepare(sql)
-        → Parser.parsePrepared()
-          → parseQuery()
-            → parseSelectExpressions()
-            → parseTableReference()
-            → ... → return Query object
-      → 返回 PreparedStatement
-```
+1. `Connection.prepareStatement("SELECT * FROM users")` 进入 `Session.prepare(sql)`。
+2. `Session.prepare()` 调 `Parser.parsePrepared()`。
+3. `parsePrepared()` 依次走 `parseQuery()`、`parseSelectExpressions()`、`parseTableReference()`，返回一个 Query 对象。
+4. 该对象包装成 `PreparedStatement` 交回调用方。
 
-  解析器与 Tokenizer 的生命周期:
-    每次 prepareStatement() 调用创建新的 Parser 实例
-    Parser 在构造函数中创建新的 Tokenizer
-    解析完成后 Parser 和 Tokenizer 可被 GC 回收
-    短生命周期设计适合嵌入式数据库的轻量特性
+解析器与 Tokenizer 都是短生命周期的：每次 `prepareStatement()` 新建一个 Parser 实例，Parser 在构造函数里新建 Tokenizer，解析结束两者即可被回收。嵌入式数据库的 `prepare` 调用频次高、单次工作量小，这样的设计省掉了复用池和并发保护。
 
 | 文件 | 类 | 行号 | 职责 |
 |------|-----|------|------|
@@ -3272,7 +3287,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
     SQL 脚本执行           每条语句         高         无
 
     不使用缓存的理由:
-      H2 是嵌入式数据库, SQL 解析通常 < 10 μs
+      H2 是嵌入式数据库， SQL 解析通常 < 10 μs
       缓存管理本身的复杂度 > 节省的时间
       只有在极高性能要求的场景才需要缓存
 
@@ -3361,7 +3376,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
   生成方式          手动编码                     文法 → 代码生成
 ```
   学习成本          高 (需了解全部语法逻辑)        低 (声明式语法)
-  错误信息          精确可控, 自定义              默认通用, 需额外适配
+  错误信息          精确可控， 自定义              默认通用， 需额外适配
   解析性能          极优 (~5 μs/语句)            中 (~20 μs/语句)
   内存分配          极少 (预分配数组)             较多 (生成器内置)
   左递归处理        循环替代                     需要特殊 ANTLR4 语法
@@ -3387,18 +3402,18 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 
     优势:
       解析速度 ~5 μs (ANTLR 约 20 μs, 4 倍差距)
-      内存分配极少, GC 压力小
-      SQL 语法自 2005 年相对稳定, 变更频率低
+      内存分配极少， GC 压力小
+      SQL 语法自 2005 年相对稳定， 变更频率低
       嵌入式设备可能需要极简依赖
 
     代价:
-      Parser.java 近万行, 维护需要专业知识
+      Parser.java 近万行， 维护需要专业知识
       新增语法需要手动实现所有解析逻辑
-      SQL 标准演进需要持续更新 (窗口函数, CTE 等)
+      SQL 标准演进需要持续更新 (窗口函数， CTE 等)
 
-    总结: H2 的设计目标 (嵌入式, 高性能, 低依赖)
+    总结: H2 的设计目标 (嵌入式， 高性能， 低依赖)
           使手工解析器成为合理选择
-          如果目标是可扩展性优先, ANTLR 是更好选择
+          如果目标是可扩展性优先， ANTLR 是更好选择
 
 ### 6.10.9 设计权衡
 
@@ -3489,39 +3504,56 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 
 ---
 
-## 6.11 本章小结
+## 6.19 本章小结
 
-查询优化器通过基于代价的连接顺序选择、索引条件评估和表达式优化，将声明式 SQL 转化为高效的执行计划。R-Tree 空间索引为多维数据提供了高效的范围查询能力。递归下降解析器以其可读性强、易于调试的特点，将 SQL 文本转化为语法树。这三个查询算法与前三篇的数据结构和存储算法一起，构成了 H2 从 SQL 解析到数据访问的完整链路。
 
-第7-8章《SQL 执行全流程与查询优化器》将在本章算法原理的基础上，进一步展示这些算法如何集成到具体的执行计划生成和索引选择流程中，提供从算法理论到工程实践的完整视角。
+本章讲了三个查询侧算法，它们把声明式 SQL 变成可执行的访问路径：
 
-## 6.12 延伸思考
+- **查询优化器**：基于代价选择连接顺序、评估索引条件、优化表达式，输出执行计划。
+- **R-Tree 空间索引**：为多维数据提供高效的范围查询能力。
+- **递归下降解析器**：结构可读、便于调试，把 SQL 文本转化为语法树。
+
+这三个算法与前几章的数据结构、存储算法一起，构成从 SQL 解析到数据访问的完整链路。
+
+- 三者串联才见效：解析器给语法树，优化器在语法树上选路径，R-Tree 只在多维条件下参与决策。
+
+## 6.20 常见误区
+
+- **误区**：连接顺序优化有一个固定的时间预算，查询再复杂，优化阶段也耗时有界。
+  **为什么**：预算本身是从计划推出来的——`Optimizer.canStop` 的超时线是「当前最优计划的代价 × 100 微秒」，代价越大窗口越宽（`Optimizer.java:99`）。
+  而且它只在 `(x & 127) == 0` 的那一轮才看表，前 128 个计划是不受时间约束的；这是软约束，不是硬上限。
+
+- **误区**：R-Tree 的插入只动叶子页，上层节点的包围盒只在分裂时才变。
+  **为什么**：下降途中一旦新点落在父键的盒子之外，父键的包围盒就地扩大（`MVRTreeMap.java:262`），于是这次插入要改写沿途多个上层页，每一页都得 COW 复制。
+  分裂也是边走边做（`MVRTreeMap.java:248`），不是插完再修，所以一次插入要复制的页数比等高的 B-Tree 多。
+
+## 6.21 延伸思考
 
 **1. 🟢★ 连接顺序策略按表数量分档：单表直接评估、少表暴力枚举、多表混合启发式。请说明这个分档的依据是什么，以及暴力枚举的上界为什么定在 7 张表附近。**
 
 > 提示：全排列数量随表数阶乘增长，而代价模型的估计误差有限；把「枚举开销」与「计划质量收益」放在同一量纲上比较。
 >
-> 回顾：§6.8 查询优化连接顺序 + §8.2 三种连接顺序策略。
+> 回顾：§6.16 查询优化连接顺序 + §8.2 三种连接顺序策略。
 
 **2. 🔵★★ 递归下降解析器把 SQL 文本变成语法树。请说明为什么 H2 选择手写解析器而不是生成器，以及这对错误信息定位方式的影响。**
 
 > 提示：手写解析器可以携带上下文状态并直接产出语义错误位置；生成器通常只报告语法层面的期望符号。
 >
-> 回顾：§6.10 SQL 解析 (Recursive Descent) + §3.4 Command 层的 Parser 定位。
+> 回顾：§6.18 SQL 解析 (Recursive Descent) + §3.4 Command 层的 Parser 定位。
 
 **3. 🔵★★ R-Tree 为多维数据提供范围查询能力。请说明在只有一个维度有约束时，R-Tree 相比 B-Tree 的劣势从何而来，优化器应当如何选择索引。**
 
 > 提示：R-Tree 的包围盒在单维约束下会大量重叠，导致需要访问更多节点；选择依据是代价估计而不是索引是否存在。
 >
-> 回顾：§6.9 空间索引 (R-Tree) + §8.4 索引选择机制。
+> 回顾：§6.17 空间索引 (R-Tree) + §8.4 索引选择机制。
 
 **4. 🟠★★★ 本章三个算法分别作用在「计划选择」「数据组织」「文本解析」三个层次。请论证其中哪一个最难用统一的代价模型约束，并说明该判断对编写 SQL 的实用启示。**
 
 > 提示：考虑代价模型的输入是否可获得——统计信息对连接顺序足够，对解析层的取舍影响却很间接。
 >
-> 回顾：§6.8 至 §6.10 的算法对照 + §8.3 代价模型。
+> 回顾：§6.16 至 §6.18 的算法对照 + §8.3 代价模型。
 
-## 6.13 延展阅读
+## 6.22 延展阅读
 
 - H2 官方文档《Performance》(`h2/src/docsrc/html/performance.html#explain_plan`) — EXPLAIN PLAN 使用说明
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#r_tree`) — MVRTreeMap 使用示例

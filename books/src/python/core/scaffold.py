@@ -6,7 +6,7 @@ division of responsibility:
 
   data/book/book.toml   structure: identity, paths, chapter list, titles,
                      numbering, coverage, package mapping
-  data/tmpl/templates.toml     prose: narrative templates (placeholders kept)
+  data/templates/templates.toml   prose: narrative templates (placeholders kept)
   data/language/<code>.json    labels: section names, exercise hints, term line
   data/config/style.json       rules: thresholds and vocabulary (starting point)
   data/config/base.json        infrastructure: source tree, logging, budgets
@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _fsutil
 
 BOOK_TOML_TEMPLATE = '''[book]
 title = "{title}"
@@ -65,6 +65,20 @@ back_glob = "back/*.md"
 
 [chapters.packages]
 "ch1-overview.md" = []
+
+[chapters.blurbs]
+# 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
+"1" = "本书第一章的说明"
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
+version_row = "源码版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"
 '''
 
 COVER_MD = '''# {title}
@@ -73,6 +87,18 @@ COVER_MD = '''# {title}
 
 **作者：**
 **联系邮箱：**
+
+## 源代码信息
+
+| 项目 | 数据 |
+|------|------|
+| 源码版本 | 配置 `[sources]` 后由 cover_stats 写入 |
+| 源文件数 | — |
+| 源码行数 | — |
+| 测试文件数 | — |
+| 测试行数 | — |
+| 代码总规模 | — |
+| 源码变更 | — |
 '''
 
 CHAPTER_MD = '''# 第1章 {title} Overview
@@ -85,9 +111,14 @@ CHAPTER_MD = '''# 第1章 {title} Overview
 
 ## 1.9 本章小结
 
-## 1.10 延伸思考
+## 1.10 常见误区
 
-## 1.11 延展阅读
+- **误区**：（读者容易先入为主的理解）
+  **为什么**：（源码里的实际做法，附 `文件:行号` 或 `Class.method(`）
+
+## 1.11 延伸思考
+
+## 1.12 延展阅读
 '''
 
 
@@ -121,8 +152,9 @@ def _base_config() -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f'error: invalid base config {source}: {exc}') from exc
     current['sources'] = {'src_main': '', 'languages': ['java'],
-                          'suffixes': {'java': '.java', 'python': '.py', 'rust': '.rs'},
-                          'file_suffix': '.java', 'package_prefix': ''}
+                          'suffixes': {'java': '.java', 'python': '.py', 'rust': '.rs',
+                                       'kotlin': '.kt', 'go': '.go', 'c': '.c'},
+                          'package_prefix': ''}
     current.setdefault('logging', {'level': 'INFO', 'dir': 'logs', 'retention_days': 14})
     return current
 
@@ -223,6 +255,53 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
     return created
 
 
+def is_repository(source: str) -> bool:
+    """Whether the source is a git URL rather than a directory."""
+    text = source.strip()
+    return '://' in text or text.startswith('git@')
+
+
+def set_source(book_root: str, source: str) -> str:
+    """Record what the new book analyses: a repository, or a directory.
+
+    A repository is cloned into ``srcref`` later (``fetch_source.py``); a directory is
+    referenced where it lives. Either way the value belongs in the book's own
+    ``[sources]`` table, which is the file that makes this directory a book.
+    """
+    source = source.strip()
+    if not source:
+        return ''
+    key = 'repo' if is_repository(source) else 'src_main'
+    value = source if is_repository(source) else os.path.abspath(
+        os.path.join(_config.current().root, source)) if not os.path.isabs(source) else source
+    path = os.path.join(book_root, BOOK_REL, 'book.toml')
+    text = _fsutil.read_text(path)
+    line = f'{key} = {json.dumps(value)}'
+    if '[sources]' in text:
+        text = text.replace('[sources]', f'[sources]\n{line}', 1)
+    else:
+        text = text.rstrip('\n') + f'\n\n[sources]\n{line}\n'
+    _fsutil.write_text(path, text)
+    return f'{key} = {value}'
+
+
+def create_book(name: str, source: str = '', base_dir: str = '') -> tuple[str, list[str]]:
+    """Create a book under ``<base>/<slug>``; returns (root, created files).
+
+    The default base is the active book's ``data/book`` directory, so books created
+    from the TUI sit together and the picker finds them at once.
+    """
+    slug = ''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in name.strip().lower())
+    slug = slug.strip('-') or 'book'
+    base = base_dir or os.path.join(_config.current().book_dir(), '')
+    target = os.path.abspath(os.path.join(base, slug))
+    created = scaffold(target, name.strip() or slug, 'zh', copy_manuscript=False)
+    recorded = set_source(target, source)
+    if recorded:
+        created.append(recorded)
+    return target, created
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -246,4 +325,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

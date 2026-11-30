@@ -1,10 +1,8 @@
-# Single source of truth for the H2 source-code-analysis book.
-# Every tool under tools/ resolves paths, chapter order and quality
-# thresholds from this file — do not hard-code them in scripts.
+# 本书的身份、章节结构与书级策略。换一本书就换这一份。
 
 [book]
 title = "H2 数据库引擎源码剖析"
-version = "6.5"
+version = "6.6"
 merged_name = "h2-source-code-analysis"
 
 [project]
@@ -19,14 +17,14 @@ running_head = "H2 数据库引擎源码剖析"
 breadcrumb_root = "H2 源码剖析"
 
 [paths]
-cover_image = ""       # optional: books/data/assets/cover.png
-# All paths are relative to the books/ root (the parent of data/).
+cover_image = ""       # 可选：书根下的 assets/cover.png
+# 以下路径相对书根（data/ 的上一级目录）。
 manuscript = "data/manuscript"
 dist = "dist"
 docs = "docs"
 tmp = "data/tmp"
 state = "data/state"
-templates = "data/tmpl"
+templates = "data/templates"
 book = "data/book"
 library = ".."        # 其他书所在的目录（缺省＝本目录的父级）
 baselines = "data/baselines"
@@ -41,7 +39,8 @@ files = [
     "ch6-1-data-structures.md",
     "ch6-2-storage-algorithms.md",
     "ch6-3-query-algorithms.md",
-    "ch7-8-sql-optimizer.md",
+    "ch7-sql-execution.md",
+    "ch8-query-optimizer.md",
     "ch9-10-persistence-locking.md",
     "ch11-12-guide-summary.md",
     "appendix-a-case-studies.md",
@@ -53,7 +52,9 @@ back_glob = "back/*.md"
 
 [sections]
 # Headings every chapter body must contain (H2 level).
-per_chapter = ["本章导读", "本章小结", "延伸思考", "延展阅读"]
+# 键名来自语言包 `sections`（guide/summary/pitfalls/exercises/further）；
+# 哪一段该出现由书决定，叫什么由语言包决定。
+per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 
 
 [chapters.packages]
@@ -66,7 +67,8 @@ per_chapter = ["本章导读", "本章小结", "延伸思考", "延展阅读"]
 "ch6-1-data-structures.md" = ["org.h2.value", "org.h2.result"]
 "ch6-2-storage-algorithms.md" = ["org.h2.mvstore"]
 "ch6-3-query-algorithms.md" = ["org.h2.index"]
-"ch7-8-sql-optimizer.md" = ["org.h2.expression", "org.h2.expression.function", "org.h2.command.dml", "org.h2.command.ddl", "org.h2.table", "org.h2.expression.analysis"]
+"ch7-sql-execution.md" = ["org.h2.expression", "org.h2.expression.function", "org.h2.command.dml", "org.h2.command.ddl"]
+"ch8-query-optimizer.md" = ["org.h2.table", "org.h2.expression.analysis"]
 "ch9-10-persistence-locking.md" = ["org.h2.store", "org.h2.store.fs", "org.h2.util"]
 "ch11-12-guide-summary.md" = ["org.h2.tools", "org.h2.jdbc"]
 
@@ -77,11 +79,34 @@ per_chapter = ["本章导读", "本章小结", "延伸思考", "延展阅读"]
 "ch6-1-data-structures.md" = ["数据结构：值、行与页"]
 "ch6-2-storage-algorithms.md" = ["存储与压缩算法"]
 "ch6-3-query-algorithms.md" = ["索引与表达式求值"]
-"ch7-8-sql-optimizer.md" = ["SQL 解析与执行", "查询优化器"]
+"ch7-sql-execution.md" = ["SQL 解析与执行"]
+"ch8-query-optimizer.md" = ["查询优化器"]
 "ch9-10-persistence-locking.md" = ["持久化", "并发控制"]
 "ch11-12-guide-summary.md" = ["二次开发指南", "全书总结"]
-"appendix-a-case-studies.md" = ["源码坐标索引"]
-"appendix-b-version-changes.md" = ["版本变更对照"]
+"appendix-a-case-studies.md" = ["端到端案例研究"]
+"appendix-b-version-changes.md" = ["源码版本变更说明"]
+
+[chapters.blurbs]
+# One line per chapter (or appendix) for the preface's contents table. The table
+# itself is generated: labels and titles come from the manuscript H1s, this cell
+# from here — a hand-written row is what used to drift.
+"1" = "发展历史、核心特性、与其他嵌入式数据库的对比"
+"2" = "八层架构详解（JDBC/Server/Engine/Command/Expression/Table-Index/MVStore/FileSystem）"
+"3" = "`org.h2` 主要包的类职责和依赖关系"
+"4" = "Command/Expression/Table-Index 模块详解"
+"5" = "9 大核心流程：连接、查询、事务、检查点等"
+"6" = "B-Tree、Copy-on-Write、MVCC、Chunk、LIRS、Optimizer、R-Tree、递归下降解析等 10 个算法"
+"7" = "SELECT/INSERT/UPDATE/DELETE 的执行链路"
+"8" = "基于代价的优化、Join 顺序选择、表达式的索引优化"
+"9" = "MVStore 的 Architecture、Chunk/Page 文件格式、检查点机制"
+"10" = "表级锁、MVCC 实现、事务隔离级别"
+"11" = "源码阅读路线、调试环境搭建、测试框架"
+"12" = "H2 设计哲学、适用场景、与其他数据库的深度对比"
+"A" = "一条 SELECT 全链路、一次事务 COMMIT、一次崩溃恢复"
+"B" = "分析期间源码变更中影响本书叙述的实现差异点"
+"C" = "术语的中英文对照、详细定义、章节索引与相关术语"
+"D" = "关键概念、API 类名与算法名的层级化章节位置索引"
+"E" = "官方文档、学术论文、技术资料分类清单"
 
 [chapters.numbering]
 # H1 numbering: each file owns unique chapter numbers (no duplicates).
@@ -89,11 +114,11 @@ per_chapter = ["本章导读", "本章小结", "延伸思考", "延展阅读"]
 "ch3-packages.md" = [3]
 "ch4-5-modules-processes.md" = [4, 5]
 "ch6-1-data-structures.md" = [6]
-"ch6-2-storage-algorithms.md" = [7]
-"ch6-3-query-algorithms.md" = [8]
-"ch7-8-sql-optimizer.md" = [9, 10]
-"ch9-10-persistence-locking.md" = [11, 12]
-"ch11-12-guide-summary.md" = [13, 14]
+# ch6-2 / ch6-3 continue chapter six: they own no H1 of their own (coverage says so)
+"ch7-sql-execution.md" = [7]
+"ch8-query-optimizer.md" = [8]
+"ch9-10-persistence-locking.md" = [9, 10]
+"ch11-12-guide-summary.md" = [11, 12]
 "appendix-a-case-studies.md" = [15]
 "appendix-b-version-changes.md" = [16]
 
@@ -105,7 +130,8 @@ per_chapter = ["本章导读", "本章小结", "延伸思考", "延展阅读"]
 "ch6-1-data-structures.md" = [6]
 "ch6-2-storage-algorithms.md" = [6]
 "ch6-3-query-algorithms.md" = [6]
-"ch7-8-sql-optimizer.md" = [7, 8]
+"ch7-sql-execution.md" = [7]
+"ch8-query-optimizer.md" = [8]
 "ch9-10-persistence-locking.md" = [9, 10]
 "ch11-12-guide-summary.md" = [11, 12]
 
@@ -116,4 +142,70 @@ ingest_prose = false
 [sources]
 src_main = "../h2/src/main"
 pom_root = "../h2/pom.xml"
+test_root = "../h2/src/test"
 version = "2.5.259-SNAPSHOT"
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后
+# 写回，行名由书决定，所以换一本书只需改这几行。
+version_row = "H2 版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"
+
+# 编辑风格档：这本书按哪一档「优秀技术书要素」来写，以及逐项覆盖。
+# 档位三选一：manual（手册型）、tutorial（教程型）、hands-on（实战型）。
+# 不写的元素按档位默认值；写了 enabled = false 表示本档不要求它。
+
+[editing.profile]
+name = "tutorial"
+
+[editing.elements.key_points]
+# 小结写成条目，不写整段。
+enabled = true
+
+[editing.elements.learning_goals]
+# 本书的学习目标写在章首引用的「章节要点」块里（`> - …`），不是独立小节。
+heading = "章节要点"
+enabled = true
+
+[editing.elements.pitfalls]
+# 每个章末一组，条目化「误区 + 为什么」，并给出可核验的坐标或符号。
+enabled = true
+
+[editing.elements.table_density]
+enabled = true
+
+[editing.elements.code_listings]
+# 代码清单：围栏语言就是本书分析的语言且正文是源码，或围栏里带源码坐标的摘录；
+# 画出来的图（框线、箭头、树线）不算清单，标签写什么都不算。
+enabled = true
+
+[editing.elements.term_pairs]
+# 术语首次出现给英文原名，或与术语表别名对齐。
+enabled = true
+
+[editing.elements.callouts]
+# 注意 / 提示 / 警告 一类区块（引用块或以粗体标签起行的段落）。
+enabled = true
+
+# LLM 起草契约：每个任务允许写多长，以及是否允许出现事实之外的数字。
+# 不写的任务按默认值（20–220 字、单段、不得出现事实外的数字）；这里的值是上限，不是目标。
+
+[llm_tasks.default]
+min_chars = 20
+max_chars = 220
+single_paragraph = true
+allow_unknown_digits = false
+
+[llm_tasks.tasks.lead]
+# 本章导读：一到两句，覆盖包数与行数，这两个数字由调用方作为事实传入。
+max_chars = 200
+
+[llm_tasks.tasks.summary]
+# 小节小结：条目化，每条一句；`single_paragraph = false` 让起草端保留 `- ` 起行。
+max_chars = 600
+single_paragraph = false

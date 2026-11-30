@@ -4,9 +4,7 @@
     "snapshots": "data/snapshots"
   },
   "sources": {
-    "file_suffix": ".java",
     "package_prefix": "org.h2",
-    "language": "java",
     "languages": [
       "java"
     ],
@@ -15,19 +13,26 @@
       "python": ".py",
       "rust": ".rs",
       "kotlin": ".kt",
-      "go": ".go"
+      "go": ".go",
+      "c": ".c"
     }
   },
   "baselines": {
-    "ascii": "data/baselines/ascii-baseline.json",
-    "source_symbol": "data/baselines/source-symbol-baseline.json",
+    "ascii": "data/baselines/diagrams.json",
+    "captions": "data/baselines/captions.json",
+    "content_depth": "data/baselines/content-depth.json",
     "content_volume": "data/baselines/content-volume.json",
-    "captions": "data/baselines/captions-findings.json",
-    "content_depth": "data/baselines/content-depth-findings.json",
-    "style_rules": "data/baselines/style-rules-baseline.json"
+    "coverage": "data/baselines/coverage.json",
+    "editorial": "data/baselines/editorial.json",
+    "perf": "data/baselines/perf.json",
+    "readability_box": "data/baselines/readability.json",
+    "source_symbol": "data/baselines/source-symbols.json",
+    "style_rules": "data/baselines/style-rules.json",
+    "claims": "data/baselines/claims.json",
+    "comprehension": "data/baselines/comprehension.json"
   },
   "toolchain": {
-    "coverage_fail_under": 88,
+    "coverage_fail_under": 90,
     "pdf_max_mb": 12,
     "epub_max_mb": 10,
     "ascii_max_cols": 100,
@@ -40,7 +45,30 @@
     "content_profile": "baseline",
     "step_timeout_s": 900,
     "test_timeout_s": 300,
-    "coverage_min_per_file": 72
+    "coverage_min_per_file": 90,
+    "function_length_warn": 60,
+    "pdf_split_by_chapter": true,
+    "pdf_bytes_per_page": 30000.0,
+    "layout_spacing_scale": 0.7,
+    "layout_print_adaptive": true,
+    "layout_print_chars_per_line": 22,
+    "layout_print_code_lead_target": 0.1,
+    "balance_max_min_ratio": 3.0,
+    "optional_imports": [
+      "fontTools"
+    ],
+    "book_vocabulary": [
+      "MVStore",
+      "TransactionStore",
+      "JdbcStatement",
+      "SessionLocal",
+      "H2 Console",
+      "H2 source",
+      "H2 数据库引擎",
+      "h2-source-code-analysis",
+      "org.h2",
+      "org/h2"
+    ]
   },
   "logging": {
     "level": "INFO",

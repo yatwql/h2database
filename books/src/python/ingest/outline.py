@@ -6,6 +6,12 @@ Reads ``books/data/state/source-inventory.json`` (produced by
 ``books/data/book/book.toml`` and writes ``books/data/state/outline.json``:
 per chapter, the packages it must cover with their size and key classes.
 
+This module is the inventory's only reader downstream of the digest: the outline carries
+the failure and invariant rows themselves, not a count of them, because the blocks that
+print them have to say what the row cap hides. ``chapters.py`` therefore reads the outline
+and nothing else — parsing the 1.5 MB inventory there duplicated lists this file already
+copied, and bought nothing the chapter renders.
+
 Usage:
   python outline.py            # write the outline
   python outline.py --json     # print it
@@ -19,10 +25,17 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _fsutil
 
-INVENTORY = _config.state_path('source-inventory.json')
-OUTLINE = _config.state_path('outline.json')
+
+def inventory_path() -> str:
+    """The inventory the outline is derived from, resolved when used."""
+    return _config.state_path('source-inventory.json')
+
+
+def outline_path() -> str:
+    """Where this book keeps its outline."""
+    return _config.state_path('outline.json')
 
 
 def ownership_conflicts(mapping: dict[str, list[str]]) -> dict[str, list[str]]:
@@ -37,10 +50,11 @@ def ownership_conflicts(mapping: dict[str, list[str]]) -> dict[str, list[str]]:
 
 def build_outline() -> dict:
     try:
-        inventory = json.loads(_fsutil.read_text(INVENTORY))
+        inventory = json.loads(_fsutil.read_text(inventory_path()))
     except json.JSONDecodeError as exc:
-        raise SystemExit(f'error: invalid inventory {INVENTORY}: {exc}') from exc
+        raise SystemExit(f'error: invalid inventory {inventory_path()}: {exc}') from exc
     packages = inventory['packages']
+    words = inventory.get('invariant_words') or []
     mapping = _config.chapter_packages()
     chapters = []
     for name in _config.chapter_names(include_cover=False):
@@ -57,12 +71,19 @@ def build_outline() -> dict:
                 'files': entry['files'],
                 'summary': entry['summary'],
                 'depends_on': entry.get('depends_on', {}),
+                # empty for a language whose adapter does not extract them; the chapter
+                # renderer then prints an empty block instead of failing
+                'failures': entry.get('failures') or [],
+                'invariants': entry.get('invariants') or [],
+                'paths': entry.get('paths') or [],
                 'key_classes': [
                     {'name': c['name'], 'lines': c['lines'], 'summary': c['summary'],
                      'public_methods': c['public_methods'],
                      'rel': c.get('rel', ''), 'api': c.get('api', []),
                      'api_lines': c.get('api_lines', {})}
-                    for c in entry['classes'][:6]
+                    # the per-class guide asks for up to 8 rows on a two-package
+                    # chapter; the cap here is that guide's maximum, not a taste
+                    for c in entry['classes'][:8]
                 ],
             }
         chapters.append({
@@ -70,6 +91,9 @@ def build_outline() -> dict:
             'packages': resolved,
             'missing_packages': missing,
             'source_lines': sum(p['lines'] for p in resolved.values()),
+            # the word list the invariant scan matched, so a block can say what it
+            # selected by instead of calling its rows every rule in the source
+            'invariant_words': words,
         })
     conflicts = ownership_conflicts(mapping)
     return {
@@ -86,8 +110,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--json', action='store_true', help='print instead of writing')
     args = parser.parse_args(argv)
 
-    if not os.path.isfile(INVENTORY):
-        print(f'error: run digest.py first ({INVENTORY} missing)', file=sys.stderr)
+    if not os.path.isfile(inventory_path()):
+        print(f'error: run digest.py first ({inventory_path()} missing)', file=sys.stderr)
         return 2
 
     outline = build_outline()
@@ -95,9 +119,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(outline, ensure_ascii=False, indent=2))
         return 0
 
-    _fsutil.ensure_dir(OUTLINE)
-    _fsutil.write_text(OUTLINE, json.dumps(outline, ensure_ascii=False, indent=2) + '\n')
-    print(f'outline -> {os.path.relpath(OUTLINE, _config.BOOK_ROOT)}')
+    _fsutil.ensure_dir(outline_path())
+    _fsutil.write_text(outline_path(), json.dumps(outline, ensure_ascii=False, indent=2) + '\n')
+    print(f'outline -> {os.path.relpath(outline_path(), _config.BOOK_ROOT)}')
     if outline['ownership_conflicts']:
         print('warning: packages claimed by several chapters:')
         for package, chapters in sorted(outline['ownership_conflicts'].items()):
@@ -110,4 +134,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

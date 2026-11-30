@@ -1,7 +1,7 @@
 # 脚本与命令参考
 
 > 维度：**参考——全部可执行入口与参数的唯一清单**
-> 软件：bookwright — 源码分析成书工具 v0.1
+> 软件：bookwright — 源码分析成书工具 v0.2
 > 全部可执行入口的唯一清单。日常优先用 `books/scripts/` 下的封装脚本，不必直接
 > 和 Python 解释器打交道；需要细粒度控制时再用 `make.py` 或分层脚本。
 
@@ -12,6 +12,7 @@
 | `books/scripts/` | 动词前缀 + 对象：`check-*` 验证（退出码决定成败）、`eval-*` 度量（出报告）、`new-*` 生成 | `check-fast.sh`、`eval-score.sh`、`new-book.sh` |
 | `src/python/<层>/` | 目录定类别、文件名写对象，不加动词前缀 | `audit/links.py`、`render/to_pdf.py` |
 | `src/python/lib/` | 内部模块用下划线前缀 | `lib/_config.py` |
+| `src/python/mutation_smoke.py` | 变异抽查（评审用）：把工具链与测试复制到临时目录，逐条施加条件/布尔变异并跑该模块的用例，列出存活的变异 | `python src/python/mutation_smoke.py --module audit/content_volume.py --tests test_audit_content_volume_branches.py` |
 
 `books/scripts/` 的文件名由 `audit/check_architecture.py` 机检：只允许下列前缀：
 `bookctl`、`launch`、`bootstrap`、`check`、`eval`、`new`、`test`、`release`、`install`
@@ -25,7 +26,7 @@
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 16 秒），每次提交跑 |
+| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 100 秒，3,0xx 条用例），每次提交跑 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
@@ -53,14 +54,16 @@
 `check.sh` 只是它的薄封装；本地与 CI 共用同一份编排。
 
 ```bash
-python books/src/python/check_runner.py --mode p0            # 提交门禁（约 16 秒）
+python books/src/python/check_runner.py --mode p0            # 提交门禁（约 100 秒）
 python books/src/python/check_runner.py --mode p1 --json     # 合入门禁，机读输出
 python books/src/python/check_runner.py --mode p2 --only gates,tests
 python books/src/python/check_runner.py --mode p0 --skip slow --timeout 600
 ```
 
-- 每次运行写 `books/logs/check-<模式>-<时间戳>.log` 与同名 `.json`，并刷新
-  `books/logs/check-latest.json`（失败可直接回看，不必重跑）
+- 每次运行追加到当天的日记：`books/logs/check-<模式>-<YYYY-MM-DD>.log`（各步完整输出）
+  与同名的 `.jsonl`（每行一次运行）。摘要里除退出码与耗时外还有：`git{commit,dirty}`
+  （判的是哪棵树）、`started_at`、每步 `argv`、pytest 的 `counts`（passed/failed/skipped）、
+  以及 `log_offset/log_len`（直接跳到该次运行在日记里的那一段）
 - `.json` 里带 `machine` 段（python/平台/CPU/locale/仓库路径），排查"本机能过 CI 不能过"先看它
 - `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，超时记为 124）
 - 测试步骤按档位自动带 marker：P0=`tier_fast`、P1=`not tier_slow`、P2=全量；
@@ -93,7 +96,7 @@ python books/src/python/audit/failure_extract.py --json < log.txt
 books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 ```
 
-- `pre-commit` 跑 P0（约 16 秒），`pre-push` 跑 P1
+- `pre-commit` 跑 P0（约 100 秒），`pre-push` 跑 P1
 - 临时绕过：`git commit --no-verify` / `git push --no-verify`
 - 钩子里的档位与 `src/python/check_runner.py` 同源，由 `books/src/test/test_release_and_runner.py` 守住不漂移
 
@@ -109,7 +112,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
 | `cover` | 覆盖率 + 棘轮 |
 | `report` | 六维评分（`eval-score.sh` 的实现） |
-| `deliver` | `to_pdf` + `pdf_toc_links` + `verify_pdf` + `to_epub` + `verify_epub` + `archive_release` |
+| `deliver` | `to_pdf`（内含 TOC 链接）+ `verify_pdf` + `to_epub` + `verify_epub` + `archive_release` |
 | `doctor` | 可选依赖与环境自检 |
 
 参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`、
@@ -134,6 +137,9 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/menu.py` | 菜单模型、确认策略、运行回报（库） |
 | `core/settings.py` | 可改配置项的读写与校验（库） |
 | `core/scaffold.py <目标目录>` | 新书脚手架：四份文档侧配置 + 派生 `style.json`；`--lang`、`--title`、`--from-manuscript` |
+| `core/draft_paragraph.py --weakest \| --chapter <文件> [--section <标题>] [--task lead\|summary]` | 按读者侧读数挑最弱的一章（或指定章/小节），把事实交给模型起草一段，回稿过 `[llm_tasks]` 契约后写成提案，不碰手稿；下一步用 `apply_proposal.py` 过闸 |
+| `core/apply_proposal.py <提案.json> [--dry-run] [--json]` | LLM 起草的落稿闸门：`[llm_tasks]` 契约、事实位（坐标或符号）、读者侧读数不降，三闸都过才写手稿（只替换一段），并备份到 `data/tmp/proposal-backup/`；`--dry-run` 只打印替换 |
+| `fetch_source.py` | 按 `[sources] repo` 克隆/更新被分析仓库（`--update`、`--all`、`--branch`、`--ref`、`--depth`、`--ff-only`、`--prune`、`--tags`、`--dir`、`--dry-run`、`--json`） |
 
 ## 6. 源码 → 手稿 `src/python/ingest/`
 
@@ -143,17 +149,20 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `ingest/outline.py` | 清单 → 章节大纲 `data/state/outline.json`（`--json`） |
 | `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结交给 LLM）、`--force`（覆盖已有正文；默认跳过） |
 | `ingest/languages/{java,python,rust}.py` | 语言分析器（库），由 digest 按 `[sources]` 选择 |
+| `figureblocks.py --chapter <文件> [--kind deps\|chain] [--section <标题>] [--write] [--json]` | `deps`：由 `depends_on` 与 `[chapters.packages]` 归属画依赖图；`chain`：把带出处的摘录里本项目的 `Class.method(` 串成调用链（无出处、非本项目类不入链）。写进 `<!-- generated:figure:<kind> -->` 块，`--write` 才落盘，重复运行字节一致 |
 
 ## 7. 手稿维护 `src/python/manuscript/`
 
 | 脚本 | 作用 |
 | --- | --- |
-| `cover.py` | 更新 `cover.md` 的版本、更新日期、行数、图数、引用数 |
-| `glossary.py` | 术语表：`--check` 覆盖率、`--validate` 章节引用、`--update` 补录 |
+| `cover.py` | 更新 `cover.md` 的版本、更新日期、行数、图数、引用数，以及「源代码信息」表（版本、源文件/行数、测试规模由源清单与两棵树测量；行名见 `book.toml [cover]`） |
+| `glossary.py` | 术语表：默认按章文件生成草稿、`--coverage` 覆盖率、`--validate` 章节引用 |
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |
 | `case_studies.py` | 案例研究章节大纲 |
-| `snapshot.py` | 历史稿只读快照：`import <zip 或目录> <label> --date`（目录来源无需重新打包）、`list`、`verify <label>`、`baseline <label>`（写 `data/baselines/snapshot-<label>.json`，供 `content_volume.py --from-snapshot` 提为基线） |
+| `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码）。校验规则与 `audit/content_depth.py` 一致 |
+| `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
+| `snapshot.py` | 历史稿只读快照：`import <zip 或目录> <label> --date`（目录来源无需重新打包）、`list`、`verify <label>`、`adopt <label>`（给旧快照补身份并归位）、`diff <a> <b> [--cross]`。快照落在 `data/snapshots/<书 slug>/<日期>-<标签>/`，`manifest.json` 自带身份段与逐文件 bytes/lines/hash，体积下限由 `content_volume.py --from-snapshot` 直接读它 |
 
 ## 8. 质量门禁 `src/python/audit/`
 
@@ -168,7 +177,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `diagrams.py` | ```text 围栏内 ASCII 图的宽度与闭合 | ● |
 | `readability.py` | 可读性：围栏、宽度、图块闭合 | ● |
 | `smart.py` | 图表覆盖与子章节密度 | ● |
-| `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--fix`） | ● |
+| `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
 | `figures.py` | 图号格式与正文引用（`--strict`） | ● |
 | `figure_clusters.py` | 图簇与桥接句（`--min`/`--window` 默认取 `style.json [clusters]`） | ● |
 | `balance.py` | 章间体量分布（行数/图数/坐标数） | ● |
@@ -178,6 +187,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `style.py` | 写作风格：句长、重复、表格规模 | ● |
 | `style_rules.py` | `style.json [style_rules]`：术语、空格、标题、列表标点 | ● |
 | `style_schema.py` | `style.json` 结构合法性（文档/配置分离） | ● |
+| `config_schema.py` | 配置键登记（未登记键、无读者行、同键两文件） | ● |
 | `content_depth.py` | 前向引用、术语覆盖、摘录新鲜度、练习指向 | ● |
 | `source_refs.py` | 源码坐标与符号是否仍然有效（`--suggest`、`--update-baseline`、`--baseline`） | ● |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | ● |
@@ -185,13 +195,18 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `script_contract.py` | 每个脚本的 docstring / `main()` / 退出码 / `--json` 契约 | ● |
 | `llm_policy.py` | LLM 只在允许的层与场景使用；密钥文件不入库 | ● |
 | `traces.py` | 过程/历史痕迹：`--kind docs`（文档）、`--kind code`（代码注释）、`--kind all`（默认） | ● |
+| `claims.py` | 强断言是否带依据（`--json`、`--list`、`--update-baseline`） | ● |
+| `evidence.py` | 每章坐标/符号密度与段落依据率（`--json`） | ● |
+| `editorial.py` | 七个编辑要素（学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度）逐章计数（`--json`、`--update-baseline`、`--accept-shrink`） | ● |
+| `requirement_trace.py` | 每条需求是否有判据载体（`--json`） | ● |
+| `test_health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |
 | `doc_drift.py` | 文档提到的路径/脚本/章节是否仍存在 | ● |
-| `file_length.py` | 文件行数预算 | ● |
+| `file_length.py` | 文件行数预算（只判不写；台账写回是 `make.py ledger`） | ● |
 | `gate_trace.py` | 质量计划登记与 `make.py` 步骤双向可追溯 | ● |
 | `typecheck.py` | pyright 静态检查（可选依赖，缺失时跳过） | ● |
 | `portability.py` | 移植性：`open()` 必须显式 encoding；`LC_ALL=C` + ASCII 输出下入口不得崩 | ● |
-| `test_redundancy.py` | 测试卫生：重复用例体 / 无断言 / 非 TestCase 的 test_* / 同名遮蔽 | ● |
-| `perf_baseline.py` | 交付速度：每步耗时对比历史中位数，超阈值提示；`--strict` 变成失败 | ● |
+| `test_redundancy.py` | 测试卫生：重复用例体 / 整份被子集覆盖的套件 / 无断言 / 非 TestCase 的 test_* / 同名遮蔽 | ● |
+| `perf_baseline.py` | 交付速度：每步耗时对比评审基线，超阈值提示；`--update-baseline --reviewed-by --reason` 固化基线，`--strict` 变成失败 | ● |
 | `order_dependence.py` | 顺序依赖：正序/逆序两跑对比（P2 档自动执行，也可用 `test-eval-order.sh` 单独跑） | ● |
 
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
@@ -206,16 +221,21 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `to_html.py` | 合并 Markdown → HTML（侧边栏 TOC、锚点、样式） |
 | `to_pdf.py` | HTML → 标准 PDF（Chromium 打印 + 大纲 + 页内目录页码） |
 | `pdf_toc_links.py` | 给印刷版 TOC 加可点击链接（按位置映射，重名标题安全） |
-| `print_pdf.py` | 印刷级 PDF：章封面横幅、点线目录、页眉页脚；`--html`、`--pdf`、`--skip-html` |
+| `print_pdf.py` | 印刷版 PDF：与标准版同一分章渲染（同一页框/栏宽/字号），只额外注入 `print_profile` 的章首横幅与点线目录；渲染后写回目录链接目标（`pdf_toc_links`），否则分章拼接的目录只剩无目标矩形；`--html`、`--pdf`、`--skip-html`、`--adaptive`（按交付 PDF 的实测解算更密的纸面字号，实验性） |
+| `verify_pdf.py --print` | 判定印刷版 PDF：与标准版同一套规则（`DENSITY`、`TOC_LINKS`、字体、页框），`make.py print` 的第二步 |
 | `pdf_from_html.py` | 不重建 HTML，直接出 PDF；`--html`、`--pdf` |
 | `to_epub.py` | HTML → EPUB（pandoc） |
-| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`--json`） |
-| `verify_epub.py` | EPUB 结构校验（`--json`） |
+| `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
+| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、密度（`DENSITY`：行距÷字号、文字占可印高度）（`--json`） |
+| `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
 
 ## 10. 公共库 `src/python/lib/`（不是入口）
 
 `_config`（配置与路径）、`_fsutil`（读写原语）、`_mdutil`（Markdown/HTML 工具）、
-`_llm`（provider 路由与客户端）、`_log`（日志）、`_version`（产品名与版本）。
+`_llm`（provider 路由与客户端）、`_log`（日志）、`_version`（产品名与版本）、
+`fonts`（字体解析：纸面用 `resolve()`，必须本机存在且可嵌入；屏幕用 `portable_stack()`，只声明不嵌入）、
+`layout`（版式参数：`TypeScale` 共用字号/行距，`PageGeometry` 只属于纸面）、
+`frontmatter`（封面块与正文的切分，渲染器与大纲审计共用）。
 脚本一律经 `_config` 取路径，不写死仓库路径。
 
 ## 11. 该用哪个
@@ -225,6 +245,8 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | 日常提交前 | `books/scripts/check-fast.sh` |
 | 合入前 | `books/scripts/check-full.sh` |
 | 想看看质量分数 | `books/scripts/eval-score.sh` |
+| 想让模型起草一节 | `bookctl make draft --weakest --task lead`，再用 `apply_proposal.py --dry-run` 过闸 |
+| 想比对两个状态的质量 | `bookctl make compare`（缺省与最新快照比，报告写到 `[reports].dir`） |
 | 发布前 | `books/scripts/check-release.sh` |
 | 改了源码树 | `bookctl analyze`（确定性）或 `bookctl analyze-llm`（导读/小结用 LLM） |
 | 只重建文档 | `bookctl build` |
@@ -238,6 +260,16 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | 脚本 | 何时用 |
 | --- | --- |
 | `core/docs_archive.py --version X.Y [--topic <迭代目录>] [--dry-run]` | 发布一个版本后，把该版本台账与已完成的迭代设计移入 `docs/archive/` 下以版本命名的目录；`--dry-run` 先看动作，重复执行无副作用 |
+| `manuscript/snapshot.py import <zip或目录> <标签> --date YYYY-MM-DD` | 把历史手稿冻结为只读快照，供体量基线与对照使用 |
+| `manuscript/snapshot.py import-artifacts <目录> <标签> --date YYYY-MM-DD` | 手稿已丢失时冻结**成品**（HTML/Markdown/EPUB/PDF）；只按哈希校验，不解码二进制 |
 | `manuscript/renumber.py --write/--apply` | 声明了 `[editions]` 且章号有变化时，算映射并改写 `详见第X章《…》` 一类引用 |
 | `audit/doc_archive.py`、`audit/plan_coverage.py` | 归档布局与计划覆盖的门禁，已包含在 `make.py check` 里，可单独运行排查 |
+| `audit/comprehension.py [--json] [--target <glob>]` | 读者侧度量（报告类，不判红）：每章六项代理指标——首句结论率、摘录解释率、图示引用率、术语首现定义率、段落单一主题率、前置知识点名率，并列出最弱三项 |
+| `core/review_paragraph.py --chapter <文件> \| --weakest [--section <标题>] [--json]` | 只读交叉评审：脚本判「有没有、够不够」，模型判「说不说得通」。把目标章节（或指定小节）正文与该章读者侧读数交给模型；提示语要求它只报语义问题（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂）并说明脚本已在管的属性不归它管，但**取舍只看引用**——逐字出现在正文里就保留，与模型是否越界无关，引用不到即丢弃。结论写 `data/tmp/llm/review/<文件>.<章>.json`（一章一份，同文件多章不互相覆盖），供人读，不改手稿也不改任何门禁结论 |
+| `core/review_merge.py --chapter <文件> \| --weakest [--review <评审.json>] [--json]` | 只读合并：把上一行的评审结论与脚本判红项并排。两条按行定位的判据（`claims.py`、`content_depth.py`）以子进程跑 `--json`，findings 的行号映射到所在小节；评审的 findings 按章重新校验引用，引用不到即丢弃。两边都点名的节是**交集（必修）**，只有一边的是**差集（语义判断或计数属性，只作建议）**；结论写 `data/tmp/llm/review/<文件>.<章>.merged.json`（一章一份；旧的无章名报告仍可被 `audit/scorecard.py` 读到）；评审声明的章与选章时的章不一致时，摘要点明两者、报告里 `chapter_source` 记下是谁定的，手稿、基线、门禁退出码都不动 |
+| `make.py ledger [--dry-run]` | 把 `review-findings.md` 里登记的源文件行数写回为实测值，并记下基线（`data/state/file-length.json`）。测量在 `lib/_file_length.py`、判定在 `audit/file_length.py`，写文档这一步归 `core/ledger.py`——门禁不写管理文档 |
+| `make.py compare [--manuscript <快照>] [--artifacts <快照>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章）与产物侧（页数/体积/字符/密度/大纲/字体/Type3/表格）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件 |
+| `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
+| `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
+| `audit/font_coverage.py` | 候选字体是否覆盖本书字符（缺哪些字），换字体前先问它 |
 

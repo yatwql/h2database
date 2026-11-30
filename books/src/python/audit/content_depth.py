@@ -26,14 +26,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _fsutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 SETTINGS = dict(_config.STYLE_POLICY.get('content_depth') or {})
 MIN_USES = int(SETTINGS.get('glossary_min_uses', 3))
 IGNORE = set(SETTINGS.get('glossary_ignore') or [])
-EXCERPT_LINES = int(SETTINGS.get('excerpt_lines', 6))
 FENCE_RE = re.compile(r'^\s*```(\w*)\s*$')
-EXCERPT_HEAD_RE = re.compile(r'^\s*(?://|#|--)\s*([\w.]+?\.(?:java|py|rs)):(\d+)\s*$')
+EXCERPT_HEAD_RE = re.compile(
+    r'^\s*(?://|#|--)\s*([\w.]+?\.(?:java|py|rs|c|kt|go)):(\d+)(?:-(\d+))?\s*$')
 EXERCISE_RE = re.compile(r'^\*\*\d+\.\s*[🟢🔵🟠]', re.MULTILINE)
 ANCHOR_RE = re.compile(r'§\d+(?:\.\d+)*')
 
@@ -74,12 +74,9 @@ def check_prerequisites(path: str, chapter_no: int, owners: dict[str, list[int]]
     out = []
     text = chapter_text(path)
     lines = text.split('\n')
-    in_fence = False
+    in_fence = _mdutil.fence_mask(lines)
     for index, line in enumerate(lines, 1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence or line.lstrip().startswith('#'):
+        if in_fence[index - 1] or line.lstrip().startswith('#'):
             continue
         spans = set(re.findall(r'`([A-Za-z_][A-Za-z0-9_.]*)`', line))
         for name, chapter_nos in owners.items():
@@ -110,6 +107,25 @@ def check_glossary(files: list[str], min_uses: int | None = None,
             for name, count in sorted(missing, key=lambda item: -item[1])[:20]]
 
 
+def _span_matches(body: list[str], source: list[str]) -> bool:
+    """Whether the body honestly shows the span it cites (`_mdutil.excerpt_span_matches`)."""
+    return _mdutil.excerpt_span_matches(body, source)
+
+
+def _excerpt_body(lines: list[str], index: int) -> list[str]:
+    """The body of the fence that starts after an excerpt header, stripped per line."""
+    body: list[str] = []
+    for row in lines[index + 1:]:
+        if FENCE_RE.match(row):
+            if body:
+                break  # the fence that closes the block
+            continue   # an opening fence: the header was written above the block
+        body.append(row.strip())
+    while body and not body[-1]:
+        body.pop()  # the blank line before the closing fence is layout, not source
+    return body
+
+
 def check_excerpts(files: list[str]) -> list[dict]:
     source_root = _config.source_tree('src_main')
     out = []
@@ -120,6 +136,7 @@ def check_excerpts(files: list[str]) -> list[dict]:
             if not head:
                 continue
             rel, start = head.group(1), int(head.group(2))
+            declared_end = int(head.group(3)) if head.group(3) else None
             candidate = os.path.join(source_root, rel)
             if not os.path.isfile(candidate):
                 matches = glob.glob(os.path.join(source_root, '**', os.path.basename(rel)),
@@ -129,14 +146,26 @@ def check_excerpts(files: list[str]) -> list[dict]:
                                 'kind': 'EXCERPT', 'detail': f'{rel} not found in source tree'})
                     continue
                 candidate = matches[0]
-            body = [row.strip() for row in lines[index + 1:index + 1 + EXCERPT_LINES]
-                    if row.strip() and not FENCE_RE.match(row)]
-            source_lines = [row.strip() for row in
-                            _fsutil.read_lines(candidate)[start - 1:start - 1 + len(body)]]
-            if body and source_lines and body[0] != source_lines[0]:
+            body = _excerpt_body(lines, index)
+            if declared_end is None:
+                # the short form promises a starting line only: the first code line must be
+                # the line it names (a blank line before it is layout, not source)
+                shown = [row for row in body if row]
+                source_lines = [row.strip() for row in
+                                _fsutil.read_lines(candidate)[start - 1:start - 1 + len(shown)]]
+                drifted = bool(shown and source_lines and shown[0] != source_lines[0])
+            else:
+                # a range promises the whole span: same number of lines, each either the
+                # source line or the source line with an annotation appended after `//`
+                source_lines = [row.strip() for row in
+                                _fsutil.read_lines(candidate)[start - 1:declared_end]]
+                drifted = not _span_matches(body, source_lines)
+            if drifted:
                 out.append({'file': os.path.basename(path), 'line': index + 1,
                             'kind': 'EXCERPT',
-                            'detail': f'{rel}:{start} excerpt drifted from source'})
+                            'detail': f'{rel}:{start}'
+                                      + (f'-{declared_end}' if declared_end else '')
+                                      + ' excerpt drifted from source'})
     return out
 
 
@@ -221,4 +250,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

@@ -10,91 +10,171 @@ import unittest
 
 import _fixture  # noqa: F401 - installs the offline network guard
 
-TAGS = ('layer:lib', 'tier:fast')
+TAGS = ("layer:lib", "tier:fast")
 
-TOOLS_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'python'
-)
+TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
+
 
 class HtmlHeadingParserTest(unittest.TestCase):
     """One parser feeds the print, outline and verification steps."""
 
     def setUp(self):
-        self.mdutil = importlib.import_module('lib._mdutil')
+        self.mdutil = importlib.import_module("lib._mdutil")
 
     def test_parses_levels_ids_and_plain_text(self):
-        found = self.mdutil.html_headings(
-            '<h1 id="a">A <code>x</code></h1><h4 id="b">B</h4>')
-        self.assertEqual([(h['index'], h['level'], h['id'], h['text']) for h in found],
-                         [(0, 1, 'a', 'A x'), (1, 4, 'b', 'B')])
+        found = self.mdutil.html_headings('<h1 id="a">A <code>x</code></h1><h4 id="b">B</h4>')
+        self.assertEqual(
+            [(h["index"], h["level"], h["id"], h["text"]) for h in found],
+            [(0, 1, "a", "A x"), (1, 4, "b", "B")],
+        )
 
     def test_ignores_headings_without_an_id(self):
-        self.assertEqual(self.mdutil.html_headings('<h2>no id</h2>'), [])
+        self.assertEqual(self.mdutil.html_headings("<h2>no id</h2>"), [])
 
     def test_drops_zero_width_space(self):
         found = self.mdutil.html_headings('<h2 id="z">第1章\u200b标题</h2>')
-        self.assertEqual(found[0]['text'], '第1章标题')
+        self.assertEqual(found[0]["text"], "第1章标题")
+
 
 class FigureShapeTest(unittest.TestCase):
     """The caption shape lives here, so every audit reads the same one."""
 
     def setUp(self):
-        self.mdutil = importlib.import_module('lib._mdutil')
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def caption(self, line: str) -> tuple[str, str] | None:
+        """What every audit reads: the shared caption regex, not a wrapper around it."""
+        match = self.mdutil.FIGURE_CAPTION_RE.match(line.strip())
+        return (match.group(1), match.group(2).strip()) if match else None
 
     def test_a_numeric_caption_parses(self):
-        self.assertEqual(self.mdutil.figure_caption('**图 7-1: 执行计划**'),
-                         ('7-1', '执行计划'))
+        self.assertEqual(self.caption("**图 7-1: 执行计划**"), ("7-1", "执行计划"))
 
     def test_an_appendix_caption_parses(self):
-        self.assertEqual(self.mdutil.figure_caption('**图 A-3a: 附录图**'),
-                         ('A-3a', '附录图'))
+        self.assertEqual(self.caption("**图 A-3a: 附录图**"), ("A-3a", "附录图"))
 
     def test_trailing_blanks_are_tolerated(self):
-        self.assertEqual(self.mdutil.figure_caption('**图 1-2: x**   '), ('1-2', 'x'))
+        self.assertEqual(self.caption("**图 1-2: x**   "), ("1-2", "x"))
 
     def test_a_body_line_is_not_a_caption(self):
-        self.assertIsNone(self.mdutil.figure_caption('如图 7-1 所示，执行计划分三段。'))
-
-    def test_ids_are_collected_in_order(self):
-        text = '**图 1-1: a**\n正文\n**图 1-2: b**'
-        self.assertEqual(self.mdutil.figure_ids(text), ['1-1', '1-2'])
+        self.assertIsNone(self.caption("如图 7-1 所示，执行计划分三段。"))
 
     def test_the_prefix_matcher_accepts_a_caption_only(self):
-        self.assertTrue(self.mdutil.FIGURE_PREFIX_RE.match('**图 9-4: 锁等待**'))
-        self.assertFalse(self.mdutil.FIGURE_PREFIX_RE.match('**图 无编号**'))
+        self.assertTrue(self.mdutil.FIGURE_PREFIX_RE.match("**图 9-4: 锁等待**"))
+        self.assertFalse(self.mdutil.FIGURE_PREFIX_RE.match("**图 无编号**"))
 
 
 class ShapingSamplesTest(unittest.TestCase):
     """Generated inputs: the shapes are pinned over a range, not one example."""
 
     def setUp(self):
-        self.mdutil = importlib.import_module('lib._mdutil')
+        self.mdutil = importlib.import_module("lib._mdutil")
 
     def test_code_spans_and_links_survive_spacing(self):
-        text = '用`MVStore.open()`打开，详见[图 1-1](ch1.md)。'
+        text = "用`MVStore.open()`打开，详见[图 1-1](ch1.md)。"
         spaced = self.mdutil.space_cjk_latin(text)
-        self.assertIn('`MVStore.open()`', spaced)
-        self.assertIn('[图 1-1](ch1.md)', spaced)
+        self.assertIn("`MVStore.open()`", spaced)
+        self.assertIn("[图 1-1](ch1.md)", spaced)
 
     def test_a_latin_only_line_is_untouched(self):
-        self.assertEqual(self.mdutil.space_cjk_latin('plain ascii text'), 'plain ascii text')
+        self.assertEqual(self.mdutil.space_cjk_latin("plain ascii text"), "plain ascii text")
 
     def test_slugify_is_stable_and_lowercases(self):
-        for title in (f'第{n}章 主题 {n}' for n in range(1, 21)):
+        for title in (f"第{n}章 主题 {n}" for n in range(1, 21)):
             slug = self.mdutil.slugify(title)
             self.assertEqual(slug, self.mdutil.slugify(title))
             self.assertEqual(slug, slug.lower())
-            self.assertNotIn(' ', slug)
+            self.assertNotIn(" ", slug)
 
     def test_every_generated_caption_round_trips(self):
         for chapter in range(1, 13):
             for index in range(1, 6):
-                line = f'**图 {chapter}-{index}: 展示第{index}张图**'
-                self.assertEqual(self.mdutil.figure_caption(line),
-                                 (f'{chapter}-{index}', f'展示第{index}张图'))
+                line = f"**图 {chapter}-{index}: 展示第{index}张图**"
+                match = self.mdutil.FIGURE_CAPTION_RE.match(line)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(
+                    (match.group(1), match.group(2).strip()),
+                    (f"{chapter}-{index}", f"展示第{index}张图"),
+                )
 
 
-if __name__ == '__main__':
+class FenceMaskTest(unittest.TestCase):
+    """One answer to "is this line code?", shared by every line-scanning gate."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_the_fence_lines_and_their_body_are_marked(self):
+        lines = ["正文", "```text", "**图 1-1: 代码块内不算**:", "```", "结尾"]
+        self.assertEqual(self.mdutil.fence_mask(lines), [False, True, True, True, False])
+
+    def test_a_fence_left_open_marks_the_rest_of_the_file(self):
+        self.assertEqual(self.mdutil.fence_mask(["a", "```", "b"]), [False, True, True])
+
+    def test_an_indented_fence_still_counts(self):
+        self.assertEqual(self.mdutil.fence_mask(["   ```", "x"]), [True, True])
+
+
+class SectionSpanTest(unittest.TestCase):
+    """The span a section keeps: it ends at the next heading of the same or a higher level."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_a_section_does_not_bleed_into_the_next_chapter(self):
+        lines = [
+            "# 第1章 前章",
+            "",
+            "## 1.1 小节",
+            "",
+            "正文一段。",
+            "",
+            "# 第2章 后章",
+            "",
+            "## 2.1 小节",
+            "",
+            "正文两段。",
+        ]
+        self.assertEqual(self.mdutil.section_span(lines, "1.1 小节"), (3, 6))
+        self.assertEqual(self.mdutil.section_span(lines, "2.1 小节"), (9, 11))
+
+    def test_a_heading_without_a_body_is_an_empty_span(self):
+        lines = ["## 1.1 小节", "## 1.2 下一节", "", "正文。"]
+        self.assertEqual(self.mdutil.section_span(lines, "1.1 小节"), (1, 1))
+
+    def test_no_match_is_none(self):
+        self.assertIsNone(self.mdutil.section_span(["# 第1章 前章", "", "正文。"], "9.9 不存在"))
+
+
+class ProseShapeTest(unittest.TestCase):
+    """The shapes the prose audits share: fence blocks and sentence boundaries."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_a_fenced_block_leaves_the_prose_around_it(self):
+        text = "前面。\n\n```java\nclass A {}\n```\n\n后面。"
+        stripped = self.mdutil.strip_fences(text)
+        self.assertIn("前面。", stripped)
+        self.assertIn("后面。", stripped)
+        self.assertNotIn("class A", stripped)
+
+    def test_a_sentence_split_keeps_no_leading_space(self):
+        parts = self.mdutil.sentence_split_re().split("第一句。 第二句！")
+        self.assertEqual([part.strip() for part in parts if part.strip()], ["第一句。", "第二句！"])
+
+
+class UnclosedFenceTest(unittest.TestCase):
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_a_fence_left_open_hides_its_body_and_keeps_the_prose_before_it(self):
+        self.assertEqual(self.mdutil.split_fences("intro\n```"), ["intro"])
+        self.assertEqual(self.mdutil.split_fences("```"), [])
+
+
+if __name__ == "__main__":
     unittest.main()

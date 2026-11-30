@@ -27,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, '..'))
@@ -67,18 +67,24 @@ def feature_score() -> tuple[int, list[str]]:
 
 
 def stability_score() -> tuple[int, list[str]]:
+    """The result of the suite the gates actually run.
+
+    It used to invoke `unittest discover`, which imports every test module and lets
+    whatever sits at module scope run: the deliver scripts executed, wrote into
+    `dist/`, and the suite still reported a failure the real gate did not have.
+    """
     notes: list[str] = []
-    code, out = _run([sys.executable, '-m', 'unittest', 'discover',
-                      '-s', os.path.join(_config.BOOK_ROOT, 'src', 'test'),
-                      '-t', os.path.join(_config.BOOK_ROOT, 'src', 'test')])
-    match = re.search(r'Ran (\d+) tests?', out)
-    total = int(match.group(1)) if match else 0
-    score = 100 if code == 0 else 40
-    if total < 100:
+    code, out = _run([sys.executable, '-m', 'pytest', '-m', 'tier_fast', '-q',
+                      os.path.join(_config.BOOK_ROOT, 'src', 'test')])
+    passed = int(match.group(1)) if (match := re.search(r'(\d+) passed', out)) else 0
+    failed = int(match.group(1)) if (match := re.search(r'(\d+) failed', out)) else 0
+    score = 100 if code == 0 and not failed else 40
+    if passed < 100:
         score = min(score, 70)
-        notes.append(f'only {total} tests')
+        notes.append(f'only {passed} tests')
     if code != 0:
-        notes.append('test suite failing')
+        notes.append(f'test suite failing ({failed} failed)' if failed
+                     else 'test suite failing')
     return _pct(score), notes
 
 
@@ -119,19 +125,6 @@ def code_score() -> tuple[int, list[str]]:
     return _pct(points), notes
 
 
-def _json_metric(script: str, key: str) -> float:
-    path = os.path.join(PY_ROOT, 'audit', script)
-    if not os.path.isfile(path):
-        return 0.0
-    _code, out = _run([sys.executable, path, '--json'])
-    try:
-        payload = json.loads(out)
-    except json.JSONDecodeError:
-        return 0.0
-    value = payload.get(key) or payload
-    return float(value) if isinstance(value, (int, float)) else 0.0
-
-
 def prose_score() -> tuple[int, list[str]]:
     _code, out = _run([sys.executable, os.path.join(PY_ROOT, 'audit', 'prose_quality.py'),
                       '--json'])
@@ -159,6 +152,43 @@ def content_score() -> tuple[int, list[str]]:
     return _pct(score), problems[:3]
 
 
+def semantic_review() -> dict:
+    """What the merge reports say the gates and the review each named, chapter by chapter.
+
+    Advisory, and not a dimension: a section both sides flagged is a must-fix, and a
+    section only one side flagged is a judgement about how to read a paragraph. Folding
+    that into the total would let a report about one chapter move a release score, so the
+    counts are summed here and printed beside the scorecard instead.
+
+    A merge report is scratch output and may not exist yet, so no file is normal: absence
+    reads as zero chapters rather than as a failing dimension.
+
+    One chapter of one file is the unit counted. A report written before the chapter was
+    part of its file name sits beside its replacement under the old name, so the rows are
+    keyed on (file, chapter) and the newest report of a chapter wins: keying on the file
+    name alone would count one chapter twice or drop its sibling.
+    """
+    keys = ('intersection', 'model_only', 'script_only')
+    newest: dict[tuple[str, str], tuple[float, dict]] = {}
+    folder = os.path.join(_config.tmp_dir(), 'llm', 'review')
+    for path in glob.glob(os.path.join(folder, '*.merged.json')):
+        try:
+            payload = json.loads(_fsutil.read_text(path))
+            stamp = os.path.getmtime(path)
+        except (OSError, json.JSONDecodeError):
+            continue
+        counts = payload.get('counts') or {}
+        chapter = str(payload.get('chapter') or '')
+        key = (str(payload.get('file') or os.path.basename(path)), chapter)
+        if key not in newest or stamp > newest[key][0]:
+            row = {'file': key[0], 'chapter': chapter,
+                   **{name: int(counts.get(name) or 0) for name in keys}}
+            newest[key] = (stamp, row)
+    chapters = [newest[key][1] for key in sorted(newest)]
+    return {'chapters': chapters,
+            'counts': {key: sum(row[key] for row in chapters) for key in keys}}
+
+
 DIMENSIONS = (
     ('功能', feature_score),
     ('稳定', stability_score),
@@ -183,8 +213,10 @@ def main(argv: list[str] | None = None) -> int:
         total += score
 
     total = _pct(total / len(rows))
+    advisory = semantic_review()
     if args.json:
-        print(json.dumps({'total': total, 'dimensions': rows},
+        print(json.dumps({'total': total, 'dimensions': rows,
+                          'advisory': {'semantic_review': advisory}},
                          ensure_ascii=False, indent=2))
         return 0
 
@@ -196,8 +228,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {row['dimension']:<8} {row['score']:>3}  {bar}")
         for note in row['notes']:
             print(f'           - {note}')
+    counts = advisory['counts']
+    print(f"  语义评审（非门禁）{len(advisory['chapters'])} 章已合并："
+          f"交集 {counts['intersection']} · 仅评审 {counts['model_only']} · "
+          f"仅脚本 {counts['script_only']}（不计分，不改变退出码）")
     return 0
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

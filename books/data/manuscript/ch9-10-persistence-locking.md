@@ -1,7 +1,7 @@
 # 第9章 持久化引擎深度解析
 
 > **本章导读**: 本章深入分析 H2 的 MVStore 持久化引擎，从总体架构、Chunk 文件布局、Page 格式到检查点机制和文件格式（File Header、Chunk、Page 三级二进制布局）。MVStore 是 H2 v2.0 重构的核心，理解本章内容对于掌握 H2 的性能特性和存储原理至关重要。
-> **前置知识**: 第6章§6.1-6.3（B-Tree、Copy-on-Write、MVCC 基础）；第6章§6.4-6.7（Chunk/LIRS/FreeSpace/MVStore 平衡）；第5章§5.5-5.6（事务提交/回滚）
+> **前置知识**: 第6章§6.1-6.3（B-Tree、Copy-on-Write、MVCC 基础）；第6章§6.8-6.11（Chunk/LIRS/FreeSpace/MVStore 平衡）；第5章§5.5-5.6（事务提交/回滚）
 > **章节要点**:
 > - 理解 MVStore 的日志结构存储架构
 > - 掌握 Chunk 的格式、写入和回收生命周期
@@ -94,7 +94,7 @@ MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`
 // MVStore.java:163
 private final ReentrantLock storeLock = new ReentrantLock(true);
 
-// MVStore.java:169
+// MVStore.java:169-169
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
@@ -288,9 +288,12 @@ boolean isOpen() {
 ```
 
 生命周期中的关键转换点：
-- **OPEN → STOPPING**：在 `close()` 方法开始时，停止接受新的写入操作
-- **STOPPING → CLOSED**：在最后一个 store 操作和后台线程终止后
-- **CLOSED** 是不可逆的终止状态，一旦关闭必须创建新实例才能重新访问数据库
+
+| 转换 | 触发时机 |
+| --- | --- |
+| OPEN → STOPPING | 在 `close()` 方法开始时，停止接受新的写入操作 |
+| STOPPING → CLOSED | 在最后一个 store 操作和后台线程终止后 |
+| CLOSED | 不可逆的终止状态，一旦关闭必须创建新实例才能重新访问数据库 |
 
 ### 9.1.3 写入缓存 (Write Buffer) 管理
 
@@ -580,20 +583,19 @@ private int diskSpaceUsed;            // 磁盘空间占用
 `Page.write()` 方法（第 723-793 行）在序列化到 buffer 后，会尝试压缩：
 
 ```java
-// Page.java:742-775
-int expLen = buff.position() - compressStart;
-if (expLen > 16) {
-    int compressionLevel = store.getCompressionLevel();
-    if (compressionLevel > 0) {
-        // 尝试压缩，如果压缩后 + 头部长度 < 原始长度，则使用压缩版本
-        int compLen = compressor.compress(exp, pos, expLen, comp, 0);
-        int plus = DataUtils.getVarIntLen(expLen - compLen);
-        if (compLen + plus < expLen) {
-            buff.position(typePos).put((byte) (type | compressType));
-            // ... 写入压缩数据
+// Page.java:744-782
+        int expLen = buff.position() - compressStart;
+        if (expLen > 16) {
+            int compressionLevel = store.getCompressionLevel();
+            if (compressionLevel > 0) {
+                Compressor compressor;
+                int compressType;
+                // ...
         }
-    }
-}
+        int pageLength = buff.position() - start;
+        long pagePos = pageSerializationManager.getPagePosition(getMapId(), start, pageLength, type);
+        if (isSaved()) {
+            throw DataUtils.newMVStoreException(
 ```
 
 只有当压缩后的数据确实比原始数据小时才会使用压缩版本。压缩等级分为：
@@ -1174,7 +1176,7 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 
 ```
 
-Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 block 中。其格式是一个简化的 ASCII 属性映射（`DataUtils.readStoreHeader()` 第 865-901 行）：
+Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 block 中。其格式是一个简化的 ASCII 属性映射（`FileStore.readStoreHeader()`（`FileStore.java:1005` 声明，`AppendOnlyMultiFileStore.java:209` 实现））：
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -1445,11 +1447,13 @@ MVStore 的崩溃安全机制体现在以下方面：
                       └────────────┘
 ```
 
-如图 9-20 所示，MVStore 不需要传统 WAL 的原因是：
+如图 9-20 所示，MVStore 不需要传统 WAL，三条原因逐条对得上源码。
 
-- **B-Tree 的持久化单位是 Chunk 而不是单个页面**。一个 Chunk 要么完整写入，要么完全不写入（通过 footer 中的 fletcher 校验和判断）。
-- **根指针原子更新**：store header 记录最新 Chunk 的位置，只有在 Chunk 完全写入后才更新 header。
-- **undo log 用于事务回滚**，而不是用于崩溃恢复。崩溃时只需要找到最后一个完整写入的 Chunk，从那里重建 B-Tree 即可。
+| 原因 | 机制 |
+| --- | --- |
+| 持久化单位是 Chunk 而不是单个页面 | 一个 Chunk 要么完整写入，要么完全不写入（由 footer 中的 fletcher 校验和判断） |
+| 根指针原子更新 | store header 记录最新 Chunk 的位置，Chunk 完全写入后才更新 header |
+| undo log 只用于事务回滚 | 崩溃时找到最后一个完整写入的 Chunk，从那里重建 B-Tree 即可 |
 
 这种设计借鉴了 log-structured 存储的思想：**将随机小写入转换为顺序大写入**，同时天然支持 MVCC（多版本并发控制）。
 
@@ -1678,13 +1682,17 @@ MVStore 的崩溃安全机制体现在以下方面：
 
 ```
 
-`MVStore.java` 第 1418-1424 行决定了是否需要自动保存：
+`MVStore.java` 第 1419-1425 行决定了是否需要自动保存：
 
 ```java
-// MVStore.java:1418-1424
-boolean isSaveNeeded() {
-    return 3 * unsavedMemory > 4 * autoCommitMemory;
-}
+// MVStore.java:1419-1425
+    private boolean requireStore() {
+        return 3 * unsavedMemory > 4 * autoCommitMemory;
+    }
+
+    private boolean needStore() {
+        return autoCommitMemory > 0 && fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory);
+    }
 ```
 
 当预估的未保存内存超过 autoCommitMemory 的约 133% 时，触发自动保存。此外，`saveNeeded` 标志也会在某些操作（如 map 写入回调）中被设置。
@@ -1786,9 +1794,12 @@ private long store(boolean syncWrite) {
 ```
 
 关键点：
-- **版本号递增**：每次 store 操作都对应一个新的全局版本号，用于 MVCC 的版本管理
-- **dropUnusedChunks()**：在写入新数据前，先回收不再使用的旧 chunk 空间
-- **CAS 防重入**：`storeOperationInProgress` 确保不会同时执行两个 store 操作
+
+| 关键点 | 实现 |
+| --- | --- |
+| 版本号递增 | 每次 store 操作都对应一个新的全局版本号，用于 MVCC 的版本管理 |
+| `dropUnusedChunks()` | 写入新数据前先回收不再使用的旧 chunk 空间 |
+| CAS 防重入 | `storeOperationInProgress` 确保不会同时执行两个 store 操作 |
 
 `collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap，找出自上次 store 后有变化的 root page，将它们收集到一个列表中，然后一起序列化到新 chunk 中。
 
@@ -2249,9 +2260,12 @@ H:2,block:2,blockSize:1000,chunk:7,created:1441235ef73,format:1,version:7,fletch
 | fletcher | 3044e6cc | Fletcher-32 checksum |
 
 打开文件时，两个 header 都被读取并校验 checksum：
-- 如果两个 header 都有效，使用版本号更新的那个。
-- 最新 chunk 的定位：先尝试 file header 中记录的 block，再从文件末尾的 chunk footer 反向查找。
-- 如果 header 中的 chunk id/block/version 不可用，从文件最后一个 chunk 开始搜索。
+
+| 情形 | 取值来源 |
+| --- | --- |
+| 两个 header 都有效 | 版本号更新的那个 |
+| 定位最新 chunk | 先试 file header 里记录的 block，再从文件末尾的 chunk footer 反向查找 |
+| header 里的 chunk id / block / version 不可用 | 从文件最后一个 chunk 开始搜索 |
 
 ### 9.6.3 Chunk 格式
 
@@ -2367,11 +2381,14 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
 └─────────────────┴───────────────────┴────────────┴──────────┘
 ```
 
-- 26 bit chunk ID：最多支持 6710 万个 chunk
-- 32 bit 偏移：支持最大 chunk 大小为 4 GB
-- 5 bit 长度代码：0=32B, 1=48B, 2=64B, 3=96B, ..., 31=>1MB（读取 page 时只需一次 I/O，除超大 page 外）
-- 1 bit 类型：0=叶子, 1=内部节点
-- 不包含绝对文件位置，因此 chunk 可在文件内移动而不需修改 page pointer
+| 位段 | 宽度 | 支持的范围 |
+| --- | --- | --- |
+| Chunk ID | 26 bit | 最多 6710 万个 chunk |
+| Chunk 内偏移 | 32 bit | 最大 chunk 为 4 GB |
+| 长度代码 | 5 bit | 0=32B、1=48B、2=64B、3=96B … 31=>1MB，读 page 通常只需一次 I/O |
+| 类型 | 1 bit | 0=叶子，1=内部节点 |
+
+编码里不含绝对文件位置，chunk 因此可在文件内移动而不必改 page pointer。
 
 **Counted B-Tree：** 内部节点中的 `childCounts` 数组记录了每个子树的总条目数。这一设计使得：
 - 可以高效地通过索引访问条目（`getIndex(key)`）
@@ -2494,7 +2511,7 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
                       └────────────┘
 ```
 
-如图 9-29 所示，`readStoreHeader()`（`FileStore.java` 第 962 行，抽象方法，由 `SingleFileStore` 实现）从文件头部读取两份 store header。其策略是：
+如图 9-29 所示，`readStoreHeader()`（`FileStore.java:1005` 声明为抽象方法，由 `AppendOnlyMultiFileStore.java:209` 实现）从文件头部读取两份 store header。其策略是：
 
 ```java
 // SingleFileStore 中的读取逻辑
@@ -2533,31 +2550,27 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
 
 `TransactionStore` 在 `open()` 时执行事务恢复。其核心是扫描 undo log maps：
 
-- 命名约定：`undoLog.<transactionId>`（后缀为 `.` 表示 OPEN，`-` 表示 COMMITTED）
-- 对于 OPEN 状态的 undo log：事务需要回滚（撤销所有未提交的修改）
-- 对于 COMMITTED 状态的 undo log：事务已提交但尚未清理，需要完成提交流程
+| undo log 的状态 | 恢复时要做的事 |
+| --- | --- |
+| 名字后缀为 `.`（OPEN） | 事务需要回滚，撤销所有未提交的修改 |
+| 名字后缀为 `-`（COMMITTED） | 事务已提交但尚未清理，完成提交流程 |
+| 命名约定 | `undoLog.<transactionId>`，后缀区分上面两种状态 |
 
 ```java
-// TransactionStore.java:579-629
-void commit(Transaction t, boolean recovery) {
-    int transactionId = t.transactionId;
-    // 原子操作：将 transactionId 标记为 "committing"
-    VersionedBitSet commitingTx = flipCommittingTransactionsBit(transactionId, true);
-    t.notifyAllWaitingTransactions();
+// TransactionStore.java:589-643
+    void commit(Transaction t, boolean recovery) {
+        if (!store.isClosed()) {
+            int transactionId = t.transactionId;
 
-    // 遍历 undo log，逐条应用 commit
-    Cursor<Long,Record<?,?>> cursor = undoLog.cursor(null);
-    CommitDecisionMaker<Object> commitDecisionMaker = new CommitDecisionMaker<>(t, ...);
-    while (cursor.hasNext()) {
-        long undoKey = cursor.next();
-        Record<?, ?> record = cursor.getValue();
-        int mapId = record.mapId;
-        // 使用 map.operate() 将 VersionedValueUncommitted → VersionedValueCommitted
-        map.operate(key, null, commitDecisionMaker);
+            // this is an atomic action that causes all changes
+            // made by this transaction, to be considered as "committed"
+            VersionedBitSet committingTx = flipCommittingTransactionsBit(transactionId, true);
+
+        // ...
+                }
+            }
+        }
     }
-    undoLog.clear();
-    flipCommittingTransactionsBit(transactionId, false);
-}
 ```
 
 `committingTransactions` BitSet 是并发控制的关键：当另一个事务读取数据时，如果发现某条记录的操作 ID 属于 `committingTransactions` 中的事务，就会认为该记录已提交，读取 `getCurrentValue()`；否则视为未提交，读取 `getCommittedValue()`。
@@ -2611,7 +2624,7 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 │         ▼                                                         │
 │  阶段 3: 扫描和验证 Chunk                                          │
 │  ┌──────────────────────────────────────────────────────┐        │
-│  │ setLastChunk(lastChunk):                             │        │
+│  │ FileStore.setLastChunk(lastChunk):                             │        │
 │  │   ├─ 读取 lastChunk 的 footer                        │        │
 │  │   ├─ fletcher 校验                                    │        │
 │  │   ├─ 如果 footer 有效:                                │        │
@@ -2925,14 +2938,13 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 加密模式:     XTS (基于 AES)
 加密粒度:     页面级
 密钥来源:     char[] encryptionKey (使用后立即清除: Arrays.fill(encryptionKey, (char) 0))
-```text
 
 XTS 模式是存储加密的标准模式（IEEE 1619），它将数据划分为固定大小的块，每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
-```
 ```java
 // MVStore.java:288-303
 char[] encryptionKey = (char[]) config.remove("encryptionKey");
+    // ...
 try {
     if (fileStoreShallBeOpen) {
         boolean readOnly = config.containsKey("readOnly");
@@ -2940,6 +2952,7 @@ try {
     }
     fileStore.bind(this);
     metaMap = fileStore.start();
+    // ...
 } finally {
     if (encryptionKey != null) {
         Arrays.fill(encryptionKey, (char) 0);  // 立即清除密钥
@@ -3222,7 +3235,18 @@ MVStore 的压缩发生在 Page 序列化的最后阶段。以下流程图展示
 - 崩溃恢复依赖双冗余 Store Header 与 Chunk Footer 中的 Fletcher 校验和，从最新完整 Chunk 重建 B-Tree，并利用 Undo Log 回滚未提交事务，从而保证完整性与一致性。
 - 压缩与加密是 MVStore 的可选安全与存储优化机制：压缩支持 LZF 与 Deflate 两级，采用机会主义策略确保不引起空间膨胀；加密采用 XTS-AES 模式，密钥生命周期结束后立即清除，防止敏感信息残留。
 
-## 9.10 延伸思考
+## 9.10 常见误区
+
+- **误区**：MVStore 采用「隐式日志」就等于没有日志，崩溃会丢掉已提交的事务。
+  **为什么**：提交点是一次完整的 Chunk 写入，打开时从最新的完整 Chunk 恢复（`FileStore.java:987`），
+  Chunk footer 用 Fletcher-32 校验判断完整性（`Chunk.java:396`）；未提交的事务另有 Undo Log 逆序回滚。
+  「隐式」指的是提交标记塞进 Chunk 头尾，而不是没有提交标记。
+
+- **误区**：压缩默认开着，级别越高越划算。
+  **为什么**：压缩级别来自配置项（`MVStore.java:260`），默认 0 表示不压缩；开了以后逐页选择
+  LZF 或 Deflate（`Page.java:745-757`），压缩比与 CPU 是权衡（级别由 `MVStore.java:1186` 读出，供写入路径选择算法）。
+
+## 9.11 延伸思考
 
 **1. 🟢★ 持久化引擎由 MVMap、Chunk、FileStore 三层组成。请说明每一层各自负责的原子性边界，以及一次提交跨越了哪些边界。**
 
@@ -3248,13 +3272,13 @@ MVStore 的压缩发生在 Page 序列化的最后阶段。以下流程图展示
 >
 > 回顾：§9.3 Chunk 文件布局 + §9.4 Undo Log 与崩溃安全。
 
-## 9.11 延展阅读
+## 9.12 延展阅读
 
 - 文件格式与 Page/Chunk 布局：H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 - LIRS 缓存与压缩策略：H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#caching`)
 - 持久性已知问题：H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#durability_problems`)
 - 本书第6章§6.1-6.3 — B-Tree/CoW/MVCC 算法基础
-- 本书第6章§6.4-6.7 — Chunk/LIRS/FreeSpace/MVStore 平衡算法
+- 本书第6章§6.8-6.11 — Chunk/LIRS/FreeSpace/MVStore 平衡算法
 - 本书第10章《锁实现与并发控制》 — 并发访问与事务隔离
 
 ---
@@ -3276,7 +3300,7 @@ H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级�
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java`
 
-`MVTable` 是 MVStore 存储模式下的表实现，它提供了表级的共享锁（读锁）和排他锁（写锁）机制。
+`MVTable` 是 MVStore 存储模式下的表实现，它提供了表级的共享锁（读锁）和排他锁（写锁）机制。该类在模块层面的职责与字段布局详见第4章《核心模块深度解读》4.6 节。
 
 ### 10.1.1 锁状态字段
 
@@ -3540,20 +3564,19 @@ wait(sleep);
 ```
 
 ```java
-// MVTable.java:295-324
-public void unlock(SessionLocal s) {
-    if (lockExclusiveSession == s) {
-        lockExclusiveSession = null;
-        // 清理 debug 信息
-    } else {
-        lockSharedSessions.remove(s);
-    }
-    if (lockType != Table.READ_LOCK && !waitingSessions.isEmpty()) {
-        synchronized (this) {
-            notifyAll();  // 唤醒等待者
-        }
-    }
-}
+// MVTable.java:295-306
+    public void unlock(SessionLocal s) {
+        if (database != null) {
+            int lockType;
+            if (lockExclusiveSession == s) {
+                lockType = Table.EXCLUSIVE_LOCK;
+                lockSharedSessions.remove(s);
+                lockExclusiveSession = null;
+                if (SysProperties.THREAD_DEADLOCK_DETECTOR) {
+                    ArrayList<String> exclusiveLocks = EXCLUSIVE_LOCKS.get();
+                    if (exclusiveLocks != null) {
+                        exclusiveLocks.remove(getName());
+                    }
 ```
 
 解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
@@ -3585,10 +3608,10 @@ public void unlock(SessionLocal s) {
 当 `SysProperties.THREAD_DEADLOCK_DETECTOR` 启用时，MVTable 使用 `DebuggingThreadLocal` 跟踪锁状态：
 
 ```java
-// MVTable.java:57-67
-public static final DebuggingThreadLocal<String> WAITING_FOR_LOCK;
-public static final DebuggingThreadLocal<ArrayList<String>> EXCLUSIVE_LOCKS;
-public static final DebuggingThreadLocal<ArrayList<String>> SHARED_LOCKS;
+// MVTable.java:57-59
+    public static final DebuggingThreadLocal<String> WAITING_FOR_LOCK;
+
+    /**
 ```
 
 这些 ThreadLocal 变量使得在死锁发生时可以打印出每个线程的锁等待链，方便调试。
@@ -3807,7 +3830,7 @@ public static final DebuggingThreadLocal<ArrayList<String>> SHARED_LOCKS;
 
 ```
 
-如图 10-4 所示，MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.LOCK_TIMEOUT`，通常为 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常：
+如图 10-4 所示，MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.INITIAL_LOCK_TIMEOUT`，即 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常：
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -3939,7 +3962,7 @@ public static final DebuggingThreadLocal<ArrayList<String>> SHARED_LOCKS;
 
 如图 10-6 所示，**核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `mvstore/tx/TxDecisionMaker.java`
 
-`TransactionMap` 是 `MVMap` 的事务性包装器，提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本，支持快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。
+`TransactionMap` 是 `MVMap` 的事务性包装器，提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本：`VersionedValue` 即带版本标记的值记录，记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
 ### 10.2.1 VersionedValue 结构
 
@@ -4219,14 +4242,14 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 ```java
 // TxDecisionMaker.java:162-166
-Decision logAndDecideToPut(VersionedValue<V> valueToLog, V lastValue) {
-    undoKey = transaction.log(mapId, key, valueToLog);  // 先写 undo log
-    this.lastValue = lastValue;
-    return setDecision(Decision.PUT);                     // 再决定 PUT
-}
+    MVMap.Decision logAndDecideToPut(VersionedValue<V> valueToLog, V lastValue) {
+        undoKey = transaction.log(mapId, key, valueToLog);
+        this.lastValue = lastValue;
+        return setDecision(MVMap.Decision.PUT);
+    }
 ```
 
-这使得 `TransactionStore` 能够在回滚时恢复每个键的旧值。
+`TransactionStore` 因此能在回滚时恢复每个键的旧值。
 
 ### 10.2.6 useSnapshot() 原子对捕获
 
@@ -4562,14 +4585,14 @@ ASCII 死锁链:
 当检测到死锁时，当前等待的 session 会抛出 `DbException.get(ErrorCode.DEADLOCK_1)`：
 
 ```java
-// MVTable.java:216-220
-if (checkDeadlock) {
-    ArrayList<SessionLocal> sessions = checkDeadlock(session, null, null);
-    if (sessions != null) {
-        throw DbException.get(ErrorCode.DEADLOCK_1,
-                getDeadlockDetails(sessions, lockType));
-    }
-}
+// MVTable.java:215-221
+            if (checkDeadlock) {
+                ArrayList<SessionLocal> sessions = checkDeadlock(session, null, null);
+                if (sessions != null) {
+                    throw DbException.get(ErrorCode.DEADLOCK_1,
+                            getDeadlockDetails(sessions, lockType));
+                }
+            } else {
 ```
 
 如图 10-11 所示，选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除，等待中的 session 可以继续执行。
@@ -4809,7 +4832,7 @@ default:
 在事务首次读取时创建快照（`promoteSnapshot()`），此后所有读取基于同一快照：
 
 ```java
-// TransactionMap.java:535-539
+// TransactionMap.java:539-543
 void promoteSnapshot() {
     if (snapshot == null) {
         snapshot = statementSnapshot;  // 将语句快照提升为事务快照
@@ -4898,22 +4921,22 @@ void promoteSnapshot() {
 
 ```java
 // TransactionMap.java:61-66
-private Snapshot<K,VersionedValue<V>> snapshot;           // 事务快照
-private Snapshot<K,VersionedValue<V>> statementSnapshot;  // 语句快照
+    private Snapshot<K,VersionedValue<V>> snapshot;
+    // ...
+    private Snapshot<K,VersionedValue<V>> statementSnapshot;
 ```
 
 - **statementSnapshot**：在每个语句开始时创建（或重置）
 - **snapshot**：在事务中首次写入或显式设置时创建
 
 ```java
-// TransactionMap.java:523-529
-Snapshot<K,VersionedValue<V>> getSnapshot() {
-    return snapshot == null ? createSnapshot() : snapshot;
-}
+// TransactionMap.java:527-532
+    Snapshot<K,VersionedValue<V>> getSnapshot() {
+        return snapshot == null ? createSnapshot() : snapshot;
+    }
 
-Snapshot<K,VersionedValue<V>> getStatementSnapshot() {
-    return statementSnapshot == null ? createSnapshot() : statementSnapshot;
-}
+    Snapshot<K,VersionedValue<V>> getStatementSnapshot() {
+        return statementSnapshot == null ? createSnapshot() : statementSnapshot;
 ```
 
 对于 REPEATABLE_READ 及更高隔离级别，`snapshot` 一旦创建就不会改变，保证了可重复读。
@@ -5161,16 +5184,19 @@ MVMap 的根节点使用 `AtomicReference<RootReference>` 管理，这是 MVStor
 `RootReference` 是一个不可变对象（`final` 字段），包含：
 
 ```java
-// RootReference.java:16-51
+// RootReference.java:16-256
 public final class RootReference<K,V> {
-    public final Page<K,V> root;        // B-Tree 根页面
-    public final long version;          // 版本号
-    private final byte holdCount;       // 可重入锁计数
-    private final long ownerId;         // 锁持有者线程 ID
-    volatile RootReference<K,V> previous; // 前一个版本链
-    final long updateCounter;           // 成功更新计数
-    final long updateAttemptCounter;    // 尝试更新计数
-    private final byte appendCounter;   // append buffer 占用量
+
+    /**
+     * The root page.
+     */
+    public final Page<K,V> root;
+    /**
+     * The version used for writing.
+        // ...
+                ", append=" + getAppendCounter() +
+                ")";
+    }
 }
 ```
 ```text
@@ -5257,7 +5283,7 @@ public final class RootReference<K,V> {
 如图 10-20 所示，`MVMap` 的根引用声明为 `AtomicReference<RootReference>`，所有对 B-Tree 结构的修改都通过 CAS 操作完成：
 
 ```java
-// MVMap.java:45
+// MVMap.java:45-45
 private final AtomicReference<RootReference<K,V>> root;
 ```
 ```text
@@ -5377,9 +5403,13 @@ private RootReference(RootReference<K,V> r, int attempt) {
 }
 ```
 
-- 读操作：不需要锁，直接读取 `root.get()`（无锁）
-- 写操作：需要获取写锁（CAS 尝试设置 `holdCount > 0`）
-- 可重入：同一个线程可以多次 lock，对应多次 unlock
+可重入的实现落在 `holdCount` 与 `ownerId` 两个字段上，三种操作的代价并不相同：
+
+| 操作 | 锁的代价 |
+| --- | --- |
+| 读 | 不需要锁，直接读 `root.get()` |
+| 写 | 需要获取写锁（CAS 尝试设置 `holdCount > 0`） |
+| 重入 | 同一个线程可以多次 lock，对应多次 unlock |
 
 ### 10.5.5 版本链
 
@@ -5400,7 +5430,7 @@ private RootReference(RootReference<K,V> r, int attempt) {
 `RootReference.previous` 指向同一 B-Tree 的上一个版本。这构成了一个版本链：
 
 ```java
-// RootReference.java:39
+// RootReference.java:39-39
 volatile RootReference<K,V> previous;
 ```
 ```text
@@ -5412,7 +5442,7 @@ currentVersion=v5 → v4 → v3 → v2 → v1 → null
 
 版本链用于：
 1. MVCC 快照：事务可以访问其开始时刻的版本
-2. 回滚：`MVMap.rollbackTo(version)` 沿着版本链查找目标版本
+2. 回滚：`MVStore.rollbackTo(version)` 沿着版本链查找目标版本
 
 当版本不再被任何事务使用时，`removeUnusedOldVersions()` 会清理它们（第 172-186 行）。
 
@@ -6339,6 +6369,16 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 
 如图 10-33 所示，每层并发控制机制在提供安全性的同时都会带来性能开销。以下分析展示了在不同工作负载下各层次的性能特征：
 
+| 层次 | 获取时机 | 开销 | 代价与风险 | 优化手段 |
+| --- | --- | --- | --- | --- |
+| 文件级锁 `FileLock` | 连接时校验，每 2s 一次心跳写入 | 非常低 | 单进程场景无竞争；多进程访问时心跳成为瓶颈 | 多进程改用 SOCKET 模式 |
+| 存储引擎级锁 `storeLock` | 仅 `store()` / `close()` | 低 | 读操作不受影响；大量并发 commit 时上下文切换增加 | 后台写入不 `force`，缩短持锁时间 |
+| CAS 无锁并发 `RootReference` | 每次读、每次写 | 读 ≈ 纳秒；写无竞争 ≈ 纳秒，有竞争 μs~ms | 高竞争写入时退避导致延迟上升 | 缩短事务、调整 `auto-commitDelay` |
+| 行级 MVCC `TransactionMap` | 每次行操作 | 中—高 | `VersionedValue` 包装与 undo log 使写路径变重 | 短事务、避免长快照 |
+| 表级锁 `MVTable` | DDL 与写操作 | 低—中 | `ALTER TABLE` 需排他锁，阻塞全部操作 | 快速路径 + 双重检查锁定；规划维护窗口 |
+
+下列图示把同一组权衡画成逐层展开的形式，便于对照上面每一行的取值来源：
+
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │              并发控制各层性能权衡分析                               │
@@ -6546,7 +6586,17 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发，提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，帮助读者将前10章的知识转化为实际的源码分析能力。
 
-## 10.10 延伸思考
+## 10.10 常见误区
+
+- **误区**：MVCC 下读操作也要先拿锁，否则会读到半个版本。
+  **为什么**：读沿 `TransactionMap.getFromSnapshot()`（`TransactionMap.java:466`）取某个版本根对应的
+  不可变快照，不进入表锁 `MVTable.lock()`（`MVTable.java:167`）的等待队列；写才需要排队。
+
+- **误区**：有了文件锁，同一个进程里的多个连接就不会互相写坏。
+  **为什么**：文件锁只区分进程；同进程内由表级锁（`MVTable.java:167`，释放见 `:295`）与行级 MVCC 承担互斥，
+  文件锁管的是第二个进程能不能打开这个库。
+
+## 10.11 延伸思考
 
 **1. 🟢★ 五层并发控制从表级锁到文件级锁。请说明每一层解决的是哪种粒度的冲突，以及为什么行级 MVCC 之上仍然需要表级锁。**
 
@@ -6572,50 +6622,21 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 >
 > 回顾：§10.5 RootReference CAS 无锁读 + §9.2 B-Tree 与 Page 结构。
 
-## 10.11 延展阅读
+## 10.12 延展阅读
 
 - 文件格式（File/Chunk/Page 三级）：H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 - ACID 特性与持久性讨论：H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid`)
 - 持久性已知问题：H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#durability_problems`)
 - 本书第6章§6.1-6.3 — B-Tree/COW/MVCC 算法基础
-- 本书第6章§6.4-6.7 — Chunk/LIRS/FreeSpace/MVStore 平衡算法
+- 本书第6章§6.8-6.11 — Chunk/LIRS/FreeSpace/MVStore 平衡算法
 - 本书第7章§7.1.5 — Session 锁机制与线程模型
 
 ---
 
-## 附：源码版本变更说明（v2.4.240 → v2.4.249-SNAPSHOT）
+## 附：源码版本变更说明
 
-以下为本版本与 2.4.240 之间影响第9-10章的关键变更摘要（44 次提交，81 个文件）。
+版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、事务子系统 11 条。
 
-### MVStore 核心层
+差异集中在四个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器：事务提交时按页批量把 Undo Log 里的记录从 uncommitted 转成 committed，使变更对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间，语义接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
 
-> 对应源文件：`org/h2/mvstore/MVStore.java`、`MVMap.java`、`FileStore.java`
-
-- **panicException 改为 AtomicReference**：原先为 `volatile` 字段，现改为 `AtomicReference` + `compareAndSet`，确保仅捕获首个 panic 异常。新增 `panic(Throwable)` 重载作为标准入口。后台线程在 panic 状态下不再调用 `closeImmediately()`，仅通过 `handleException()` 记录。
-- **closeStore() 序列变更**：`commit()` 移至 maps 关闭循环之后；状态转换从 `if (state == STATE_OPEN)` 守卫改为 `assert state == STATE_OPEN` + 无条件转换。新增 `closingThreadId` 追踪。
-- **`isClosed()` 自旋等待**：若发现其他线程正在执行 `closeStore()`，当前线程将以 `Thread.sleep(millis++)` 从 1ms 递增等待（1ms, 2ms, 3ms...），仅在 `closingThreadId != Thread.currentThread().getId()`（不同线程）时触发。
-- **commit() 防重入**：通过快照记录 `versionAtStart`，若在锁重入时版本已变化（通过 `beforeWrite` 触发），则跳过本次提交，防止嵌套提交。
-- **MVMap.operate() 简化**：所有页面操作逻辑（拆分、删除、复制、根分裂）从 `operate()` 内联代码移至 `DecisionMaker.decide(CursorPos, K, V)` 方法。`operate()` 仅负责任务重试/中止/应用循环。
-- **tryLock() CPU 感知退避**：根据 `Runtime.getRuntime().availableProcessors()` 自适应旋转等待。前 `CPU_COUNT` 次使用 `Thread.onSpinWait()`，随后 `Thread.yield()`，再降级为 `lock.wait(1)`（原为 `lock.wait(5)`）。移除 `Thread.sleep(contention)`。
-- **CursorPos 树遍历路径重用**：`traverseDown()` 新增 `existing CursorPos` 参数。重试时可复用上次遍历路径。若页面键数组未变（`sameKeys()` 引用相等性检查），连二分查找结果也可重用。
-- **Page 批量删除**：`Page.remove(long positionsToRemove)` 新增位掩码批量删除方法，可在一次操作中移除多个键值对。
-- **编译压缩优化**：`TransactionStore.java` 中 `isTransactionClosed(transactionId)` 的条件判断简化为 `transactionId <= maxTransactionId`，减少冗余方法调用。相关提交标题所提 "CompactRowFactory" 实为单行简化的编译优化，并非新增独立类。
-- **FileStore 流水线重构**：新增 `recentlySaved` 队列（`LinkedBlockingQueue<Chunk>`），chunk 元数据提交至 layout map 被延迟到下一个 chunk 创建时。`saveRecentChunksInLayout(long version)` 作为刷新方法，由 `stop()` 在最终提交前调用，确保 layout map 完整。修复因 layout map 不完整导致的 ChunkNotFound 问题。
-- **moveChunk 错误恢复**：移动操作失败时恢复 chunk 原始 block 位置并释放新分配空间。
-- **isBackupThread 判定移除**：原 `isBackupThread` 逻辑（v2.4.240 中用于标识备份压缩线程）已被 H2_THREAD_GROUP 的线程分组机制替代，后台线程的身份识别统一基于线程组归属。
-
-### 事务子系统
-
-> 对应源文件：`org/h2/mvstore/tx/TransactionStore.java`、`Transaction.java`、`CommitDecisionMaker.java`（新增）等
-
-- **TransactionStore 状态机**：引入显式状态常量（`private static final int`，OPEN→INITIALIZING→READY→CLOSING→CLOSED = 0→4），配合 `AtomicInteger` 替代原先的 `boolean init` 标志。`init()` 和 `close()` 均使用 CAS 原子转换，防止并发竞态。
-- **CommitDecisionMaker（新增）**：实现 page-level 决策机制，以页为单位批量处理提交逻辑，而非逐条处理 undo log 条目。通过 `haveSeenEntry(int entryId)` 实现同一条目的去重，配合 `VersionedValueCommitted.getInstance(value, entryId)` 将条目标记为已提交。
-- **等待事务提前通知**：`TransactionStore.commit()` 在 undo log 回放前即调用 `notifyAllWaitingTransactions()`，使受阻塞的事务更早被唤醒。
-- **MAX_OPEN_TRANSACTIONS 默认值调整**：从 65535 降为 255，现可通过 `h2.maxOpenTransactions` 系统属性配置。`undoLogs` 数组大小调整为 `MAX_OPEN_TRANSACTIONS + 1`。
-- **恢复工具 maxOpenTransactions 覆盖**：`0d35069eb` 在 `DirectRecover.java` 和 `Recover.java` 的 `main()` 入口处通过 `System.setProperty("h2.maxOpenTransactions", "65535")` 将上限恢复为 65535。此变更为以命令行的方式运行恢复工具时默认放宽限制，不影响嵌入式运行。
-- **VersionedBitSet 重写**：不再继承 `java.util.BitSet`，改为不可变的 `long[]` 包装类。`clone()` 调用全部移除，通过构造器 `VersionedBitSet(VersionedBitSet, int)` 创建新实例并翻转指定位。
-- **BitSetHelper（新增）**：提供基于 `long[]` 的最小 BitSet 功能（get/flip/nextSetBit/nextClearBit/length），通过不可变模式保证线程安全。
-- **committingTransactions 类型迁移**：`TransactionStore.committingTransactions` 从 `BitSet` 改为 `long[]`，波及 `TransactionMap`、`Snapshot`、`Transaction` 等 7 个文件。`Snapshot.hashCode()` 改用 `System.identityHashCode()`。
-- **VersionedValue 序列化格式变更**：序列化从 "先写 operationId varLong" 改为 "先写 flags 字节"——根据 flags 决定后续字段（operationId/entryId/value/committedValue）的存在。已持久化的旧版本（v2.4.240）数据文件不兼容此格式。**架构影响**：此变更意味着 v2.4.249-SNAPSHOT 无法直接读取 v2.4.240 创建的 MVStore 数据文件，需通过数据迁移或 DDL 重新导入。
-- **事务恢复排序**：非正常关闭后的残余事务按提交序列号（commitment order）排序注册，确保重放顺序正确。
-- **死锁修复**：`saveChunkMetadataChanges()` 去除忙等轮询；`acceptChunkOccupancyChanges()` 将未分配 chunk 的 `RemovedPageInfo` 压回队列。`Transaction.waitForThisToEnd()` 新增 `STATUS_COMMITTED` 检查。
+同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。

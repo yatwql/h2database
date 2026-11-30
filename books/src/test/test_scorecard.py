@@ -45,15 +45,29 @@ class ScorecardDimensionsTest(unittest.TestCase):
 
     # -- 稳定 ------------------------------------------------------------
     def test_stability_score_with_a_green_suite(self):
-        with mock.patch.object(self.card, '_run', return_value=(0, 'Ran 250 tests in 9s')):
+        with mock.patch.object(self.card, '_run',
+                               return_value=(0, '250 passed in 9.02s')):
             self.assertEqual(self.card.stability_score(), (100, []))
 
     def test_stability_score_flags_a_failing_or_small_suite(self):
-        with mock.patch.object(self.card, '_run', return_value=(1, 'Ran 5 tests')):
+        with mock.patch.object(self.card, '_run',
+                               return_value=(1, '5 passed, 2 failed in 3.10s')):
             score, notes = self.card.stability_score()
         self.assertEqual(score, 40)
-        self.assertIn('test suite failing', notes)
+        self.assertIn('test suite failing (2 failed)', notes)
         self.assertTrue(any('only 5 tests' in note for note in notes))
+
+    def test_stability_score_runs_the_same_suite_as_the_gate(self):
+        seen = {}
+
+        def fake_run(command):
+            seen['command'] = command
+            return 0, '120 passed in 4s'
+
+        with mock.patch.object(self.card, '_run', side_effect=fake_run):
+            self.card.stability_score()
+        self.assertIn('pytest', seen['command'])
+        self.assertIn('tier_fast', seen['command'])
 
     def test_stability_score_without_a_test_count(self):
         with mock.patch.object(self.card, '_run', return_value=(0, 'no output')):
@@ -93,20 +107,7 @@ class ScorecardDimensionsTest(unittest.TestCase):
         self.assertIn('architecture/contract gates failing', notes)
 
     # -- 文档 ------------------------------------------------------------
-    def test_json_metric_reads_a_numeric_field(self):
-        with mock.patch.object(self.card, '_run',
-                               return_value=(0, json.dumps({'composite': 91.5}))):
-            self.assertEqual(self.card._json_metric('prose_quality.py', 'composite'), 91.5)
 
-    def test_json_metric_tolerates_bad_payloads(self):
-        for payload in ('not json', json.dumps({'composite': 'high'})):
-            with self.subTest(payload=payload), \
-                    mock.patch.object(self.card, '_run', return_value=(0, payload)):
-                self.assertEqual(self.card._json_metric('prose_quality.py', 'composite'), 0.0)
-
-    def test_json_metric_without_the_script(self):
-        with mock.patch.object(self.card.os.path, 'isfile', return_value=False):
-            self.assertEqual(self.card._json_metric('missing.py', 'x'), 0.0)
 
     def test_prose_score_uses_the_composite(self):
         with mock.patch.object(self.card, '_run',

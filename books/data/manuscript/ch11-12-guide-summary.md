@@ -137,7 +137,7 @@
 | 模式 | Mode.java | `engine/Mode.java` |
 | 隔离级别 | IsolationLevel.java | `engine/IsolationLevel.java` |
 
-如图 11-1 所示，**引擎核心层**是 H2 数据库的"操作系统"（详见第1章《总体架构》和第2章《分层模块划分》）。`Engine.java` 作为全局唯一的入口点，负责接收来自 JDBC 层的命令请求，创建或复用数据库实例（`Database.java`）。每个客户端连接对应一个 `SessionLocal` 对象，管理事务状态、锁资源和临时表。`DbSettings` 和 `Mode` 分别控制系统级参数和 SQL 兼容模式。这组文件构成了 H2 运行时环境的骨架——所有上层操作最终都通过这一层协调。
+如图 11-1 所示，**引擎核心层**是 H2 数据库的"操作系统"（详见第1章《总体架构》和第2章《分层模块划分》）。`Engine.java`（`Engine.java:193` 是会话建立处）作为全局唯一的入口点，负责接收来自 JDBC 层的命令请求，创建或复用数据库实例（`Database.java`）。每个客户端连接对应一个 `SessionLocal` 对象，管理事务状态、锁资源和临时表。`DbSettings` 和 `Mode` 分别控制系统级参数和 SQL 兼容模式。这组文件构成了 H2 运行时环境的骨架——所有上层操作最终都通过这一层协调。
 
 关键调用链：`Engine.createSession()` → `Database.getSession()` → `SessionLocal` 执行命令 → 返回结果。阅读时应关注 `SessionLocal` 如何维护事务上下文以及 `Database` 如何管理全局资源（锁、缓存、存储引擎）。
 
@@ -173,7 +173,7 @@
 | 命令容器 | CommandContainer.java | `command/CommandContainer.java` |
 | 预编译基类 | Prepared.java | `command/Prepared.java` |
 
-**命令层**将 SQL 文本转化为可执行的命令对象（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流，`Parser` 使用递归下降解析法构建抽象语法树并实例化对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
+**命令层**将 SQL 文本转化为可执行的命令对象（`Tokenizer.java:145`、`Parser.java:426`）（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流，`Parser` 使用递归下降解析法构建抽象语法树并实例化对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
 
 ### 11.1.4 DML
 
@@ -211,7 +211,7 @@
 | MERGE | Merge.java | `command/dml/Merge.java` |
 | 事务命令 | TransactionCommand.java | `command/dml/TransactionCommand.java` |
 
-**DML（数据操作语言）** 命令是数据库最核心的执行逻辑（详见第8章《查询优化器深度解读》）。`Select.java` 是最复杂的命令，它聚合了查询优化、表过滤、索引选择和表达式求值。`Insert`、`Update`、`Delete` 相对简单，但需要与事务系统深度交互以保证 ACID 特性。`Query.java` 是所有查询操作的基类，定义了查询的通用执行框架：准备 → 优化 → 执行 → 返回结果。`Optimizer.java` 实现基于代价的查询优化（CBO），评估不同执行计划的代价以选择最优索引。
+**DML（数据操作语言）** 命令是数据库最核心的执行逻辑（详见第8章《查询优化器深度解读》）。`Select.java`（`Select.java:80`）是最复杂的命令，它聚合了查询优化、表过滤、索引选择和表达式求值。`Insert`、`Update`、`Delete` 相对简单，但需要与事务系统深度交互以保证 ACID 特性。`Query.java` 是所有查询操作的基类，定义了查询的通用执行框架：准备 → 优化 → 执行 → 返回结果。`Optimizer.java` 实现基于代价的查询优化（CBO），评估不同执行计划的代价以选择最优索引。
 
 ### 11.1.5 DDL
 
@@ -308,7 +308,7 @@
 | 索引条件 | IndexCondition.java | `index/IndexCondition.java` |
 | 索引游标 | IndexCursor.java | `index/IndexCursor.java` |
 
-**表与索引层**是 SQL 层和存储引擎之间的桥梁。`Table` 定义了关系表的抽象接口，`MVTable`（在 mvstore/db 中）是 MVStore 引擎的具体实现。`TableFilter` 负责在查询执行时应用 WHERE 条件过滤行数据，`Plan` 封装了查询计划的执行策略。`Index` 是索引的抽象基类，`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别对应主键和二级索引。`IndexCursor` 提供遍历索引条目的游标机制。
+**表与索引层**是 SQL 层和存储引擎之间的桥梁。`Table`（`Table.java:52`）定义了关系表的抽象接口，`MVTable`（在 mvstore/db 中）是 MVStore 引擎的具体实现。`TableFilter` 负责在查询执行时应用 WHERE 条件过滤行数据，`Plan` 封装了查询计划的执行策略。`Index` 是索引的抽象基类，`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别对应主键和二级索引。`IndexCursor` 提供遍历索引条目的游标机制。
 
 如图 11-2 所示，以下流程图展示了 SELECT 查询从 SQL 字符串到返回结果集的完整生命周期：
 
@@ -438,7 +438,7 @@
 | LIRS 缓存 | CacheLongKeyLIRS.java | `mvstore/cache/CacheLongKeyLIRS.java` |
 | R-Tree 空间索引 | MVRTreeMap.java | `mvstore/rtree/MVRTreeMap.java` |
 
-如图 11-2 所示，**MVStore** 是 H2 2.x 的核心存储引擎，替代了 1.x 的 PageStore。其设计融合了 COW（Copy-on-Write）B-Tree 与 Log-Structured 存储的优点。`MVStore` 管理 Chunk 的分配和回收，`MVMap` 提供键值对映射接口，底层由 `Page` 构成 B-Tree。每次写入通过 CAS 更新 `RootReference` 实现无锁读。`FreeSpaceBitSet` 追踪可用存储空间，`CacheLongKeyLIRS` 使用 LIRS 算法缓存热点页。
+如图 11-2 所示，**MVStore**（`MVStore.java:132`）是 H2 2.x 的核心存储引擎，替代了 1.x 的 PageStore。其设计融合了 COW（Copy-on-Write）B-Tree 与 Log-Structured 存储的优点。`MVStore` 管理 Chunk 的分配和回收，`MVMap` 提供键值对映射接口，底层由 `Page` 构成 B-Tree。每次写入通过 CAS 更新 `RootReference` 实现无锁读。`FreeSpaceBitSet` 追踪可用存储空间，`CacheLongKeyLIRS` 使用 LIRS 算法缓存热点页。
 
 ### 11.1.9 MVStore 数据库集成
 
@@ -472,7 +472,7 @@
 | 二级索引 | MVSecondaryIndex.java | `mvstore/db/MVSecondaryIndex.java` |
 | 空间索引 | MVSpatialIndex.java | `mvstore/db/MVSpatialIndex.java` |
 
-**集成层** 是 MVStore 存储引擎与关系表模型之间的适配层。`Store.java` 将 MVStore 封装为数据库引擎可用的存储后端，管理所有系统表和用户表对应的 MVMap。`MVTable` 实现了 `Table` 接口，提供 MVCC 语义的表操作（快照读、行级锁）。`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别包装 MVMap 以提供主键和二级索引查找能力，同时维护索引间的数据一致性。
+**集成层** 是 MVStore 存储引擎与关系表模型之间的适配层。`Store.java`（`Store.java:41`）将 MVStore 封装为数据库引擎可用的存储后端，管理所有系统表和用户表对应的 MVMap。`MVTable` 实现了 `Table` 接口，提供 MVCC 语义的表操作（快照读、行级锁）。`MVPrimaryIndex` 和 `MVSecondaryIndex` 分别包装 MVMap 以提供主键和二级索引查找能力，同时维护索引间的数据一致性。
 
 ### 11.1.10 事务管理
 
@@ -506,7 +506,7 @@
 | 版本值 | VersionedValue.java | `value/VersionedValue.java` |
 | 快照 | Snapshot.java | `mvstore/tx/Snapshot.java` |
 
-**事务子系统**在 MVMap 的纯存储能力之上增加了 ACID 语义。`TransactionStore` 管理所有活跃事务的日志和状态，`Transaction` 代表单个事务上下文。`TransactionMap` 是事务感知的 Map 视图——它在读取 MVMap 时附加版本可见性判断，实现 MVCC。`VersionedValue` 在 Value 中嵌入版本链（事务 ID 和操作类型），`Snapshot` 提供特定时刻的一致性视图。这种分层设计使事务语义与存储引擎解耦。
+**事务子系统**在 MVMap 的纯存储能力之上增加了 ACID 语义。`TransactionStore`（`TransactionStore.java:41`）管理所有活跃事务的日志和状态，`Transaction` 代表单个事务上下文。`TransactionMap` 是事务感知的 Map 视图——它在读取 MVMap 时附加版本可见性判断，实现 MVCC。`VersionedValue` 在 Value 中嵌入版本链（事务 ID 和操作类型），`Snapshot` 提供特定时刻的一致性视图。这种分层设计使事务语义与存储引擎解耦。
 
 ### 11.1.11 JDBC 层
 
@@ -539,7 +539,7 @@
 | JDBC 预编译 | JdbcPreparedStatement.java | `jdbc/JdbcPreparedStatement.java` |
 | JDBC 结果集 | JdbcResultSet.java | `jdbc/JdbcResultSet.java` |
 
-**JDBC 层** 实现标准 JDBC 4.x 接口，是 H2 对外服务的主要 API。`JdbcConnection` 封装了连接参数和会话状态，`JdbcStatement` / `JdbcPreparedStatement` 将 SQL 字符串传递给命令层执行。`JdbcResultSet` 封装查询结果，支持游标滚动、类型转换和可更新结果集。该层是调试的起点——设置断点在 `JdbcStatement.executeQuery()` 可以追踪完整执行路径。
+**JDBC 层** 实现标准 JDBC 4.x 接口，是 H2 对外服务的主要 API。`JdbcConnection`（`JdbcConnection.java:72`）封装了连接参数和会话状态，`JdbcStatement` / `JdbcPreparedStatement` 将 SQL 字符串传递给命令层执行。`JdbcResultSet` 封装查询结果，支持游标滚动、类型转换和可更新结果集。该层是调试的起点——设置断点在 `JdbcStatement.executeQuery()` 可以追踪完整执行路径。
 
 ### 11.1.12 文件系统
 
@@ -572,7 +572,7 @@
 | 内存文件 | FilePathMem.java | `store/fs/mem/FilePathMem.java` |
 | 加密文件 | FilePathEncrypt.java | `store/fs/encrypt/FilePathEncrypt.java` |
 
-**文件系统抽象层**采用 Strategy Pattern 提供统一的文件 I/O 接口。`FilePath` 是抽象基类，`FilePathDisk` 实现本地文件系统的读写，`FilePathMem` 将数据存储在内存中（支持 H2 的内存模式），`FilePathEncrypt` 在读写时透明地执行 AES/XTS 加解密。这种设计使得存储引擎无需关心底层存储介质的差异。
+**文件系统抽象层**采用 Strategy Pattern 提供统一的文件 I/O 接口。`FilePath`（`FilePath.java:24`）是抽象基类，`FilePathDisk` 实现本地文件系统的读写，`FilePathMem` 将数据存储在内存中（支持 H2 的内存模式），`FilePathEncrypt` 在读写时透明地执行 AES/XTS 加解密。这种设计使得存储引擎无需关心底层存储介质的差异。
 
 ### 11.1.13 服务器
 
@@ -604,7 +604,7 @@
 | PG 协议 | PgServer.java | `server/pg/PgServer.java` |
 | Web 控制台 | WebServer.java | `server/web/WebServer.java` |
 
-**服务器层**使 H2 可以作为网络数据库运行。`TcpServer` 实现 H2 自己的 JDBC 远程协议，`PgServer` 实现了 PostgreSQL Wire Protocol，允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
+**服务器层**使 H2 可以作为网络数据库运行。`TcpServer`（`TcpServer.java:41`）实现 H2 自己的 JDBC 远程协议，`PgServer` 实现了 PostgreSQL Wire Protocol，允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
 
 ### 11.1.14 工具与安全
 
@@ -705,6 +705,8 @@
 
 ## 11.2 建议的阅读顺序
 
+读这本书按「宏观 → SQL → 存储 → 高级」四段走，每段都建立在前一段之上。
+
 如图 11-4 所示，如图 11-3 所示，H2 源码体积适中但架构完整，建议按照"宏观 → SQL → 存储 → 高级"的递进顺序阅读，每个阶段建立在前一个阶段的理解之上。各阶段的详细背景可参阅对应章节：阶段1（宏观理解）对应第1-2章架构分层和第3章包结构，阶段2（SQL 执行）对应第4章前半部分的命令与表达式模块，阶段3（存储引擎）对应第4章后半部分的 MVStore 模块和第6章核心算法，阶段4（高级主题）对应第7-8章查询优化和第10章锁与并发控制。
 
 **图 11-4: 四阶段阅读路线图**
@@ -751,7 +753,7 @@
 
 如图 11-4 所示，**第一阶段：宏观理解（~30 分钟）**
 
-1. 从 `Engine.java` 和 `Database.java` 理解全局生命周期
+1. 从 `Engine.java`（`Engine.java:193`）和 `Database.java` 理解全局生命周期
 2. 通过 `Constants.java` 和 `DbSettings.java` 掌握系统配置
 3. 借助 `Mode.java` 了解 SQL 兼容模式
 
@@ -870,6 +872,8 @@
 ```
 
 ## 11.3 调试与测试入口
+
+调试从两个入口进：测试目录里现成的用例，和 JDBC 一侧的断点。
 
 - **测试目录**: `h2/src/test/`
 - **SQL 流程断点入口**: 在 `JdbcStatement.executeQuery()` 设置断点，跟踪 SQL 从 JDBC 到引擎的完整执行路径
@@ -1038,19 +1042,73 @@
 
 ### 11.3.4 常用调试技巧
 
+调试的核心是选对断点位置：选在分派处只能看到「走了哪条路」，选在状态变化处才看得到「为什么」。
+
 如图 11-9 所示，核心调试策略：
 
 **1. 追踪查询执行计划**
 
 在 `JdbcStatement.executeQuery()` 设置断点后，执行一条简单查询并单步进入 `CommandContainer` → `Prepared.query()` → `Select.prepare()`。在 `Optimizer.optimize()` 中可以观察到优化器如何评估不同索引的代价，以及最终选择哪个执行计划。
 
+断点处看到的第一次跳转是 `prepareCommand()`：拿着锁把 SQL 交给引擎，再对返回的命令对象调 `executeQuery()`：
+
+```java
+// JdbcStatement.java:82-94
+    public ResultSet executeQuery(String sql) throws SQLException {
+        try {
+            int id = getNextId(TraceObject.RESULT_SET);
+            if (isDebugEnabled()) {
+                debugCodeAssign("ResultSet", TraceObject.RESULT_SET, id, "executeQuery(" + quote(sql) + ')');
+            }
+            final Session session = this.session;
+            session.lock();
+            try {
+                checkClosed();
+                closeOldResultSet();
+                sql = JdbcConnection.translateSQL(sql, escapeProcessing);
+                CommandInterface command = conn.prepareCommand(sql);
+```
+
+单步时把关注点放在 `command` 的具体类型上：它决定下一条断点落在 `Select` 还是 `Insert`。
+
 **2. 调试 MVCC 行为**
 
 在并发场景下，在 `TransactionMap.get()` 中设置断点，观察 `VersionedValue` 的版本链和可见性判断逻辑。关键变量是 `transaction.getStatus()` 和 `VersionedValue.operationId`，它们共同决定当前事务是否可以看到某个版本的数据。
 
+可见性判断的第一步是按隔离级别分支，最简单的一支直接返回当前值：
+
+```java
+// TransactionMap.java:466-475
+    public V getFromSnapshot(K key) {
+        switch (transaction.isolationLevel) {
+        case READ_UNCOMMITTED: {
+            Snapshot<K,VersionedValue<V>> snapshot = getStatementSnapshot();
+            VersionedValue<V> data = map.get(snapshot.root.root, key);
+            if (data != null) {
+                return data.getCurrentValue();
+            }
+            return null;
+        }
+```
+
+断在这里才能看到分支怎么选；把 `transaction.isolationLevel` 换成 `REPEATABLE_READ` 再跑一次，就能对比两支的区别。
+
 **3. 观察 COW B-Tree 写入**
 
 在 `MVMap.put()` 设置断点，单步执行可以看到：创建新叶子节点 → 向上传播 → 创建新内部节点 → 创建新根 → CAS 更新 `RootReference`。观察前后 `RootReference` 的变化可以直观理解写时复制的机制。
+
+`put()` 本身只有两行，真正的 COW 全在 `operate()` 里，所以断点要打在两处：
+
+```java
+// MVMap.java:146-150
+    @Override
+    public V put(K key, V value) {
+        DataUtils.checkArgument(value != null, "The value may not be null");
+        return operate(key, value, DecisionMaker.putDecision());
+    }
+```
+
+`DecisionMaker.putDecision()` 就是传进 `operate()` 的决策器，把它换成 `removeDecision()` 就得到 `remove()` 的路径。
 
 **4. 使用日志**
 
@@ -1214,9 +1272,23 @@ public class H2EmbeddedTest {
 
 ## 11.4 本章小结
 
-如图 11-11 所示，第 11 章提供了系统性的 H2 源码研读指引。11.1 按功能分类建立了从 JDBC 层到 MVStore 存储引擎的完整文件索引，11.2 推荐了"宏观 → SQL → 存储 → 高级"的四阶段递进阅读顺序，11.3 给出了从金字塔测试到断点追踪的实操调试方案。本章的导读路径为第 12 章深入架构权衡和多方向研读奠定了文件级索引基础——有了文件地图和阅读顺序后，读者可以更有针对性地阅读第 12 章中对应方向的深度分析。
+本章给的是可执行的研读路径，不是一份文件清单：
 
-## 11.5 延伸思考
+第 11 章给出的是可执行的研读路径，而不是一份文件清单：
+
+- **文件索引**：按功能分类，从 JDBC 层一路排到 MVStore 存储引擎，先知道每件事在哪个文件里。
+- **阅读顺序**：「宏观 → SQL → 存储 → 高级」四阶段递进，避免一上来就陷进存储细节。
+- **调试方案**：从金字塔测试到断点追踪，给出一条能自己动手验证的路线。
+
+有了文件地图与顺序，第 12 章的架构权衡与方向选择才有落点。
+
+## 11.5 常见误区
+
+- **误区**：H2 是嵌入式数据库，只能嵌在同一个 JVM 里用，对外没有网络入口。
+  **为什么**：嵌入式只是默认用法。`Server.createTcpServer()`（`tools/Server.java:511`）起 JDBC 服务端，
+  `Server.createPgServer()`（`:539`）起 PostgreSQL 协议服务端——同一套引擎，三种入口。
+
+## 11.6 延伸思考
 
 **1. 🟢★ 第 11 章按功能分类建立了从 JDBC 层到 MVStore 的文件索引。请说明这种分类方式相比按包名罗列的优势，以及它牺牲了什么。**
 
@@ -1242,7 +1314,7 @@ public class H2EmbeddedTest {
 >
 > 回顾：§11.2 建议的阅读顺序 + §7.5 全链路 ASCII 序列图。
 
-## 11.6 延展阅读
+## 11.7 延展阅读
 
 - H2 官方文档《Tutorial》(`h2/src/docsrc/html/tutorial.html`) — 从零开始的构建与测试指南
 - H2 GitHub 仓库 (`https://github.com/h2database/h2database`) — 源码浏览与 issue 追踪
@@ -1274,6 +1346,18 @@ H2 在架构层面做出了一系列关键权衡，理解这些取舍有助于�
 
 如图 12-1 所示，### 12.1.1 权衡一：COW B-Tree vs In-place B-Tree
 MVStore 采用写时复制（Copy-on-Write）B-Tree。每次写入创建新的根节点路径，旧版本数据仍然可读，从而天然支持无锁读取和 MVCC。代价是写放大（Write Amplification）较高，每次写入都需要重写从叶子到根的一条完整路径。
+
+写时复制的实现就落在这几行——复制一份可写页面，旧页面原样留在版本链上：
+
+```java
+// Page.java:382-387
+    public final Page<K,V> copy() {
+        Page<K,V> newPage = clone();
+        newPage.pos = 0;
+        newPage.pageNo = -1;
+        return newPage;
+    }
+```
 
 **图 12-1: COW B-Tree vs In-place B-Tree 对比**
 
@@ -1577,7 +1661,7 @@ Log-Structured 存储受启发于 LSM-Tree (Log-Structured Merge-Tree) 的设计
 
 4. **性能数据分析**：
    - 纯读负载：CAS 模型 ≈ 无锁读，吞吐量接近硬件极限
-   - 读多写少（95% 读, 5% 写）：CAS 模型的吞吐量是 RW Lock 模型的 2-5 倍
+   - 读多写少（95% 读， 5% 写）：CAS 模型的吞吐量是 RW Lock 模型的 2-5 倍
    - 写密集（50% 写）：RW Lock 可能因为读写竞争导致更大延迟波动
    - 纯写负载：Single Writer 退化为单线程，但 RW Lock 的写操作也需要加锁
 
@@ -1740,7 +1824,7 @@ H2 的分层选择代表了"可维护性优先"的设计哲学——在嵌入式
   │  沙箱隔离          │  限制可加载的 Java 类              │
   └──────────────────┴─────────────────────────────────┘
 ```
-以下三张图共同呈现同一条主线，按标号顺序阅读：图 12-14「H2 六层安全防护体系」、图 12-15「安全机制调用链路」、图 12-7「多维能力对比 (1-5 分, 分数越高越强)」。三者连起来看，可以确认该主题从整体结构到具体实现的对应关系。
+以下三张图共同呈现同一条主线，按标号顺序阅读：图 12-14「H2 六层安全防护体系」、图 12-15「安全机制调用链路」、图 12-7「多维能力对比 (1-5 分， 分数越高越强)」。三者连起来看，可以确认该主题从整体结构到具体实现的对应关系。
 
 
 
@@ -1788,7 +1872,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 ## 12.2 H2 与其他数据库的设计差异
 
-**图 12-7: 多维能力对比 (1-5 分, 分数越高越强)**
+**图 12-7: 多维能力对比 (1-5 分， 分数越高越强)**
 
 ```text
 ============================================================
@@ -1845,7 +1929,9 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 ```
 > 如图 12-7 所示，以上评分基于各数据库在所列维度上的特性支持度评估，仅供参考，不代表数据库整体质量的综合排名。
 
-如图 12-8 所示，| 特性 | H2 | SQLite | Derby | HSQLDB |
+如图 12-8 所示，
+
+| 特性 | H2 | SQLite | Derby | HSQLDB |
 |------|-----|--------|-------|--------|
 | 存储引擎 | MVStore（COW B-Tree） | B-Tree（in-place） | B-Tree | B-Tree |
 | 并发模型 | MVCC + CAS 无锁读 | 粗粒度锁 | MVCC | MVCC |
@@ -2210,7 +2296,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
   场景 A: 单条 SELECT 查询 ── 从 JDBC 到存储层的完追踪
   ┌────────────────────────────────────────────────────────────────┐
   │ JdbcStatement.executeQuery(sql)                                │
-  │   → Parser.parseCommand(sql)       ← 解析 SQL 文本为 AST      │
+  │   → Parser.prepare(sql)       ← 解析 SQL 文本为 AST      │
   │     → Optimizer.optimize()          ← 代价评估, 选择最优计划  │
   │       → Index.find(session, keys)   ← 索引查找定位目标行      │
   │         → TransactionMap.get(key)   ← 事务层: 版本链可见性判断│
@@ -2229,7 +2315,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
   场景 C: COW B-Tree 写入 ── 观察页复制和根引用切换
   ┌────────────────────────────────────────────────────────────────┐
   │ MVMap.put(key, value)                ← 写入入口               │
-  │   → MVMap.writeOrDeleteRow()         ← 定位目标页, COW 复制   │
+  │   → MVMap.operate()         ← 定位目标页, COW 复制   │
   │     → MVMap.setRoot(newRoot)         ← CAS 切换根引用         │
   │       → RootReference.compareAndSet() ← 原子操作              │
   │         → MVStore.store()            ← 新路径持久化           │
@@ -2240,7 +2326,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 打开 H2 源码后，找到 `JdbcStatement.java` 的 `executeQuery()` 方法（位于 `org/h2/jdbc/JdbcStatement.java:227`），在这一行设置第一个断点。运行一个简单的测试：`CREATE TABLE t(id INT PRIMARY KEY, name VARCHAR); INSERT INTO t VALUES(1, 'Alice'); SELECT * FROM t WHERE id=1;`。
 
-当执行到 SELECT 语句时，断点触发。此时可以观察到 `sql` 参数即为传入的 SQL 字符串。Step Into 进入 `executeQuery()` 内部，可以看到它创建了 `JdbcPreparedStatement` 并调用 `execute()`。继续 Step Into，程序将进入 `Parser.parseCommand()`。观察 `Tokenizer` 如何将 SQL 文本分解为 Token：`SELECT` (Keyword)、`*` (Star)、`FROM` (Keyword)、`t` (Identifier)、`WHERE` (Keyword)、`id` (Identifier)、`=` (Operator)、`1` (Value)。
+当执行到 SELECT 语句时，断点触发。此时可以观察到 `sql` 参数即为传入的 SQL 字符串。Step Into 进入 `executeQuery()` 内部，可以看到它创建了 `JdbcPreparedStatement` 并调用 `execute()`。继续 Step Into，程序将进入 `Parser.prepare()`。观察 `Tokenizer` 如何将 SQL 文本分解为 Token：`SELECT` (Keyword)、`*` (Star)、`FROM` (Keyword)、`t` (Identifier)、`WHERE` (Keyword)、`id` (Identifier)、`=` (Operator)、`1` (Value)。
 
 继续跟踪到 `Select.query()`，这里会调用 `Optimizer.optimize()`。在 Optimizer 中设置断点，可以看到 `Plan.cost()` 的计算过程——优化器会评估全表扫描和索引扫描两种方案的代价，选择 cost 更低的。由于 id 是主键，索引扫描的 cost 远低于全表扫描。最终执行进入 `MVPrimaryIndex.find()`，该方法调用 `TransactionMap.get(key)` 而不是直接调用 `MVMap.get()`——这一层是事务可见性判断的关键。在 `TransactionMap.get()` 中设置断点，观察 `VersionedValue` 的版本链遍历过程。注意观察 `isVisible()` 方法如何根据当前事务 ID 和快照点决定哪些版本可见。
 
@@ -2332,7 +2418,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 目标：通过添加日志输出，直观观察 COW B-Tree 在插入数据过程中的页分裂行为。
 
 步骤：
-1. 在 `MVMap.writeOrDeleteRow()` 和 `Page.split()` 方法中添加日志输出，记录分裂前后的键数量和各子页的键分布。
+1. 在 `MVMap.operate()` 和 `Page.split()` 方法中添加日志输出，记录分裂前后的键数量和各子页的键分布。
 2. 在 `MVMap.setRoot()` 方法中添加日志，输出新旧根节点的 `System.identityHashCode()`。
 3. 连续插入 1000 条递增主键的记录，观察 B-Tree 高度从 1 增长到 3+ 的完整过程。
 4. 根据日志数据绘制 B-Tree 高度随数据量变化的趋势图。
@@ -2403,13 +2489,22 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 ## 12.5 本章小结
 
-H2 源码研读是一个循序渐进的过程。第 11 章提供了系统性的四阶段阅读法，帮助读者从搭建环境到参与社区贡献。本章则从架构权衡、多方向研读等角度，为不同目标的读者提供了差异化的阅读路径。
 
-无论是选择性能优化路径深入存储引擎，还是选择功能扩展路径探索 SQL 引擎，理解 H2 的设计权衡（COW vs In-place、Log-Structured vs Page Store、CAS vs Locks、分层事务 vs 嵌入式版本链）都是贯穿始终的主线。将这些权衡映射到具体的代码实现，就能从"知道原理"上升到"理解代码为什么这样写"的层面。
+H2 源码研读是一个循序渐进的过程，第 11 章给方法，本章给选择：
 
-对于希望进一步实践的读者，建议从 12.4.3 中的练习 1 或练习 2 开始，先获得"修改源码 → 观察效果"的正反馈循环，这比一次性通读所有源码的收益更大。
+- **按目标选路径**：性能优化方向深入存储引擎，功能扩展方向探索 SQL 引擎。
+- **抓住贯穿始终的权衡**：COW 与 In-place、Log-Structured 与 Page Store、CAS 与锁、分层事务与嵌入式版本链。
+- **把权衡映射到代码**：能指出某个权衡落在哪个类的哪个方法上，才算从「知道原理」走到「理解为什么这样写」。
+- **动手优先**：从 12.4.3 的练习开始，先拿到「改源码 → 看效果」的正反馈，比通读一遍收益更大。
 
-## 12.6 延伸思考
+## 12.6 常见误区
+
+- **误区**：H2 与 SQLite 的差别主要是 SQL 方言多少，换个方言两者就差不多。
+  **为什么**：差别在存储与并发模型：H2 走 COW B-Tree 加 CAS 无锁读（根引用切换，见 `mvstore/RootReference.java:16`），
+  写批次由未保存内存阈值决定（`MVStore.java:1424` 的 `needStore()`）；SQLite 是就地更新加粗粒度锁，读写互斥。
+  方言只是表层，并发能力才是选型依据。
+
+## 12.7 延伸思考
 
 **1. 🟢★ 架构设计权衡一节列出 COW 与原地更新、日志结构化与页存储等多组取舍。请任选一组，说明 H2 的选择成立的前提条件，以及前提被打破时会付出什么代价。**
 
@@ -2435,7 +2530,7 @@ H2 源码研读是一个循序渐进的过程。第 11 章提供了系统性的�
 >
 > 回顾：§12.4 多方向研读指引 + §3.10 类型与结果。
 
-## 12.7 延展阅读
+## 12.8 延展阅读
 
 - 官方完整特性列表：H2 官方文档《Features》(`h2/src/docsrc/html/features.html#feature_list`)
 - 安全特性完整说明：H2 官方文档《Security》(`h2/src/docsrc/html/security.html`)

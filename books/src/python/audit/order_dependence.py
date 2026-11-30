@@ -35,7 +35,7 @@ from typing import Any, cast
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config
+from lib import _config, _errors
 
 TEST_DIR = os.path.join(_config.BOOK_ROOT, 'src', 'test')
 WORKER_FLAG = '--run'
@@ -95,6 +95,63 @@ def collect(reverse: bool = False, only: list[str] | None = None) -> dict[str, s
     return cast(Any, result).outcomes
 
 
+def collect_pytest(reverse: bool, only: list[str] | None = None) -> dict[str, str]:
+    """{test id: outcome} from one pytest run in the requested module order.
+
+    The loader above imports every module before the first case runs, so a module that
+    binds the book config at import time keeps that binding for the whole run — a
+    failure the real gate (pytest, importing per file) never sees: `test_isolation` and
+    `test_logging` "fail" under it and pass under pytest. pytest is the runner the gate
+    must measure, and its argv order is the order the modules run in.
+    """
+    import tempfile
+
+    try:
+        names = sorted(name[:-3] for name in os.listdir(TEST_DIR)
+                       if name.startswith("test_") and name.endswith(".py"))
+    except OSError as exc:
+        raise SystemExit(f'error: cannot list {TEST_DIR}: {exc}') from exc
+    if only:
+        wanted = {item.strip() for item in only}
+        names = [name for name in names if name in wanted]
+    if reverse:
+        names.reverse()
+    paths = [os.path.join(TEST_DIR, f"{name}.py") for name in names]
+    with tempfile.TemporaryDirectory() as tmp:
+        junit = os.path.join(tmp, "junit.xml")
+        try:
+            subprocess.run([sys.executable, "-m", "pytest", *paths, "-q",
+                            "-p", "no:cacheprovider", f"--junitxml={junit}"],
+                           cwd=os.path.dirname(TEST_DIR), check=False,
+                           capture_output=True, text=True)
+        except OSError as exc:
+            raise SystemExit(f'error: cannot run pytest: {exc}') from exc
+        return _outcomes_from_junit(junit)
+
+
+def _outcomes_from_junit(path: str) -> dict[str, str]:
+    """Per-case outcomes from a junit report: ok / fail / error / skip."""
+    import xml.etree.ElementTree as ET  # noqa: PLC0415 - only for the report
+
+    out: dict[str, str] = {}
+    try:
+        tree = ET.parse(path)
+    except (OSError, ET.ParseError):
+        return out
+    for case in tree.iter("testcase"):
+        name = f"{case.get('classname', '')}.{case.get('name', '')}"
+        outcome = "ok"
+        for child in case:
+            if child.tag in ("failure",):
+                outcome = "fail"
+            elif child.tag in ("error",):
+                outcome = "error"
+            elif child.tag == "skipped":
+                outcome = "skip"
+        out[name] = outcome
+    return out
+
+
 def compare(normal: dict[str, str], reverse: dict[str, str]) -> dict:
     """Cases whose outcome differs between the two orders."""
     flaky = []
@@ -147,7 +204,7 @@ def _all_modules() -> list[str]:
 
 
 def bisect(target_module: str, max_steps: int = 20,
-           pool: list[str] | None = None) -> dict:
+           pool: list[str] | None = None, reverse: bool = False) -> dict:
     """Shrink the modules that run before ``target_module`` to the polluting set.
 
     Preconditions: the target passes alone and fails when the whole suite runs
@@ -157,11 +214,18 @@ def bisect(target_module: str, max_steps: int = 20,
     ``pool`` bounds the modules considered as the prefix. The default is the
     whole suite, which re-runs every slow module just to answer a question about
     one test; a caller that only needs the mechanism passes its own small pool.
+
+    ``reverse`` bisects the order a reverse run applies: the modules that reach the
+    target first there are the alphabetically *later* ones, not the earlier ones.
+    Bisecting the normal prefix against a reverse-only failure answered "the target
+    passes in the full order" and never named a polluter.
     """
     modules = list(pool) if pool is not None else _all_modules()
     if target_module not in modules:
         modules.append(target_module)
     others = [name for name in modules if name != target_module]
+    if reverse:
+        others.sort(reverse=True)
 
     alone = run_prefix([], target_module)
     if alone != 'ok':
@@ -194,24 +258,21 @@ def _worker(reverse: bool, only: str) -> int:
 
 
 def run_both(only: str = '', timeout: float = 1800.0) -> dict:
-    """Spawn the two worker runs and compare them."""
-    payloads = []
-    for reverse in (False, True):
-        command = [sys.executable, os.path.abspath(__file__), WORKER_FLAG,
-                   'reverse' if reverse else 'normal']
-        if only:
-            command += ['--only', only]
-        result = subprocess.run(command, capture_output=True, text=True,
-                                encoding='utf-8', errors='replace',
-                                timeout=timeout, check=False)
-        if result.returncode != 0:
-            raise SystemExit(f'error: worker failed ({result.returncode}): '
-                             f'{(result.stderr or result.stdout)[-400:]}')
-        try:
-            payloads.append(json.loads(result.stdout.strip().splitlines()[-1]))
-        except (IndexError, json.JSONDecodeError) as exc:
-            raise SystemExit(f'error: worker printed no JSON: {exc}') from exc
-    return compare(payloads[0]['outcomes'], payloads[1]['outcomes'])
+    """Compare the two orders, measured with the runner the gate itself uses.
+
+    Two pytest runs (one per order) instead of two in-process loaders: the loader
+    version imports every module before the first case runs, and a test module that
+    binds the book config at import time then fails for a reason the real gate never
+    reproduces (`test_isolation` and `test_logging` were flagged that way and pass
+    under pytest). The timeout bounds each half.
+    """
+    del timeout  # pytest owns its own limits; the parameter stays for the CLI
+    only_list = [item.strip() for item in only.split(',') if item.strip()] or None
+    normal = collect_pytest(False, only_list)
+    reverse = collect_pytest(True, only_list)
+    if not normal or not reverse:
+        raise SystemExit('error: pytest produced no report for one of the orders')
+    return compare(normal, reverse)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -224,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--timeout', type=float, default=1800.0)
     parser.add_argument('--bisect', metavar='MODULE',
                         help='shrink the modules that make MODULE fail')
+    parser.add_argument('--bisect-reverse', action='store_true',
+                        help='bisect the reverse order, where the target runs last')
     parser.add_argument('--pool', default='',
                         help='comma-separated modules to consider as the prefix '
                              '(default: the whole suite, which re-runs every slow module)')
@@ -234,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.bisect:
         pool = [name.strip() for name in args.pool.split(',') if name.strip()] or None
-        result = bisect(args.bisect, pool=pool)
+        result = bisect(args.bisect, pool=pool, reverse=args.bisect_reverse)
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result['ok'] else 2
@@ -264,5 +327,5 @@ def main(argv: list[str] | None = None) -> int:
     return 1
 
 
-if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__':  # pragma: no cover - the process entry, not a call path
+    sys.exit(_errors.run(main, sys.argv[1:]))

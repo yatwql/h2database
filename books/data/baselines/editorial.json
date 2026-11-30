@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "gate": "editorial",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-11-29",
+  "note": "Recorded editorial element counts. A required element may rise, never fall; an element the profile does not require is reported only.",
+  "profile": "tutorial",
+  "files": [
+    {
+      "file": "ch1-2-architecture.md",
+      "lines": 2322,
+      "learning_goals": 8,
+      "key_points": 13,
+      "pitfalls": 4,
+      "code_listings": 5,
+      "term_pairs": 17,
+      "callouts": 9,
+      "tables": 4,
+      "table_density": 1.72
+    },
+    {
+      "file": "ch3-packages.md",
+      "lines": 2433,
+      "learning_goals": 4,
+      "key_points": 5,
+      "pitfalls": 1,
+      "code_listings": 5,
+      "term_pairs": 20,
+      "callouts": 4,
+      "tables": 24,
+      "table_density": 9.86
+    },
+    {
+      "file": "ch4-5-modules-processes.md",
+      "lines": 4091,
+      "learning_goals": 8,
+      "key_points": 10,
+      "pitfalls": 2,
+      "code_listings": 23,
+      "term_pairs": 11,
+      "callouts": 8,
+      "tables": 9,
+      "table_density": 2.2
+    },
+    {
+      "file": "ch6-1-data-structures.md",
+      "lines": 3014,
+      "learning_goals": 4,
+      "key_points": 5,
+      "pitfalls": 3,
+      "code_listings": 5,
+      "term_pairs": 10,
+      "callouts": 4,
+      "tables": 10,
+      "table_density": 3.32
+    },
+    {
+      "file": "ch6-2-storage-algorithms.md",
+      "lines": 4672,
+      "learning_goals": 4,
+      "key_points": 4,
+      "pitfalls": 3,
+      "code_listings": 7,
+      "term_pairs": 11,
+      "callouts": 4,
+      "tables": 11,
+      "table_density": 2.35
+    },
+    {
+      "file": "ch6-3-query-algorithms.md",
+      "lines": 3563,
+      "learning_goals": 4,
+      "key_points": 4,
+      "pitfalls": 2,
+      "code_listings": 14,
+      "term_pairs": 12,
+      "callouts": 4,
+      "tables": 14,
+      "table_density": 3.93
+    },
+    {
+      "file": "ch7-sql-execution.md",
+      "lines": 3797,
+      "learning_goals": 4,
+      "key_points": 5,
+      "pitfalls": 2,
+      "code_listings": 13,
+      "term_pairs": 10,
+      "callouts": 4,
+      "tables": 9,
+      "table_density": 2.37
+    },
+    {
+      "file": "ch8-query-optimizer.md",
+      "lines": 4578,
+      "learning_goals": 4,
+      "key_points": 6,
+      "pitfalls": 2,
+      "code_listings": 16,
+      "term_pairs": 10,
+      "callouts": 4,
+      "tables": 8,
+      "table_density": 1.75
+    },
+    {
+      "file": "ch9-10-persistence-locking.md",
+      "lines": 6642,
+      "learning_goals": 9,
+      "key_points": 14,
+      "pitfalls": 4,
+      "code_listings": 31,
+      "term_pairs": 30,
+      "callouts": 8,
+      "tables": 12,
+      "table_density": 1.81
+    },
+    {
+      "file": "ch11-12-guide-summary.md",
+      "lines": 2539,
+      "learning_goals": 8,
+      "key_points": 7,
+      "pitfalls": 2,
+      "code_listings": 5,
+      "term_pairs": 31,
+      "callouts": 8,
+      "tables": 14,
+      "table_density": 5.51
+    }
+  ],
+  "accepted_shrinks": [
+    {
+      "reason": "code_listings 规则收紧为「围栏里确实画源码」，图与坐标索引不再计入；记录值随实测下调，已在评审中确认",
+      "drops": [
+        "ch6-1 code_listings 7→1",
+        "ch6-2 code_listings 13→6",
+        "term_pairs 去重后下调的章"
+      ]
+    }
+  ]
+}

@@ -91,12 +91,17 @@ class EdgeCaseTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(root, 'dist', 'test-book.md')))
 
     def test_corrupt_json_state_is_reported_not_raised(self):
-        path = os.path.join(self.root, 'data', 'state', 'source-inventory.json')
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('{not json')
+        # the outline is the state chapters.py reads; the inventory is outline.py's input
+        for name in ('outline.json', 'source-inventory.json'):
+            path = os.path.join(self.root, 'data', 'state', name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write('{not json')
         code, out = _fixture.run_inproc(self.root, 'chapters.py')
         self.assertEqual(code, 2, out[-400:])
+        self.assertNotIn('Traceback', out)
+        code, out = _fixture.run_inproc(self.root, 'outline.py')
+        self.assertNotEqual(code, 0, out[-400:])
         self.assertNotIn('Traceback', out)
 
 if __name__ == '__main__':

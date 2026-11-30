@@ -27,9 +27,79 @@
 | 10 | SQL 解析 (Recursive Descent) | `ch6-3-query-algorithms.md` | 6.10 |
 ---
 
-
-
 ## 6.1 B-Tree 索引
+
+本篇两个主责包的条件都写在源码里。`org.h2.result` 用 `assert` 守住行与列的数量，`org.h2.value` 把类型约束写成注释；下面这张表把它们一并列出，读实现时对照。
+
+<!-- generated:invariants -->
+
+`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Scale is always 0` | `org/h2/value/Value.java:1996` |
+| 注释 | `Scale is always 0` | `org/h2/value/Value.java:2063` |
+| 注释 | `Scans this and specified values until a first NULL occurrence and returns a value where NULL…` | `org/h2/value/Value.java:2734` |
+| 注释 | `there are only ever two instances, so the instance must match` | `org/h2/value/ValueBoolean.java:143` |
+| 注释 | `Creates a small CLOB value that can be stored in the row directly. @param data: the data in…` | `org/h2/value/ValueClob.java:50` |
+| 注释 | `must be a power of 2` | `org/h2/value/ValueInteger.java:39` |
+| 注释 | `the buffer size must be bigger than the inplace lob, otherwise we can't know if it must be…` | `org/h2/value/ValueLob.java:142` |
+| 注释 | `We always fetch rows one by one.` | `org/h2/result/LazyResult.java:156` |
+| `assert` | `distinctIndexes == null` | `org/h2/result/LocalResult.java:207` |
+| `assert` | `!distinct` | `org/h2/result/LocalResult.java:218` |
+| `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:250` |
+| `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
+| `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
+| 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…` | `org/h2/result/LocalResult.java:612` |
+| `assert` | `sort == null || sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
+| 注释 | `Check whether this row and the specified row share the same underlying data with values. This…` | `org/h2/result/Row.java:61` |
+| `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
+| `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
+<!-- /generated -->
+
+断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上，`LocalResult` 与 `SimpleResult` 当场停下，而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度，`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
+
+本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开，没有专讲这两个包的小节，所以把它们的规模表开在首节。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.value` | 56 | 15,512 | Data type and value implementations. |
+| `org.h2.result` | 22 | 3,688 | Implementation of row and internal result sets. |
+<!-- /generated -->
+
+包内公开入口的行号按类聚簇列在下面，可以直接跳到读源码的位置。
+
+<!-- generated:coords -->
+
+本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条），其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `Value.add()` | `org/h2/value/Value.java:929` |
+| `Value.castTo()` | `org/h2/value/Value.java:1105` |
+| `Value.charLength()` | `org/h2/value/Value.java:2832` |
+| `Value.clearCache()` | `org/h2/value/Value.java:773` |
+| `Value.compareTo()` | `org/h2/value/Value.java:2643` |
+| `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
+| `TypeInfo.areSameTypes()` | `org/h2/value/TypeInfo.java:738` |
+| `TypeInfo.checkComparable()` | `org/h2/value/TypeInfo.java:764` |
+| `TypeInfo.equals()` | `org/h2/value/TypeInfo.java:1397` |
+| `TypeInfo.getDecimalPrecision()` | `org/h2/value/TypeInfo.java:1490` |
+| `TypeInfo.getDeclaredPrecision()` | `org/h2/value/TypeInfo.java:1095` |
+| `TypeInfo.getDeclaredScale()` | `org/h2/value/TypeInfo.java:1166` |
+| `Transfer.close()` | `org/h2/value/Transfer.java:478` |
+| `Transfer.flush()` | `org/h2/value/Transfer.java:216` |
+| `Transfer.getSocket()` | `org/h2/value/Transfer.java:1289` |
+| `Transfer.getVersion()` | `org/h2/value/Transfer.java:1330` |
+| `Transfer.init()` | `org/h2/value/Transfer.java:196` |
+| `Transfer.isClosed()` | `org/h2/value/Transfer.java:1334` |
+| `DataType.addPrecision()` | `org/h2/value/DataType.java:791` |
+| `DataType.areStableComparable()` | `org/h2/value/DataType.java:592` |
+<!-- /generated -->
+
+上面两张表交代的是本篇两个主责包的规模，以及 `org.h2.value` 的公开入口行号；剩下的算法在 6.4 起的存储篇与查询篇里展开。
 
 ### 6.1.1 核心描述
 
@@ -57,7 +127,6 @@ Page (抽象基类)
     ├── children: Page[]    // 子节点数组（长度 = keys + 1）
     └── getChildPage(int)   // 根据索引获取子页面
 ```
-```text
 
 **为什么 H2 选择 B+Tree 而非其他树结构：**
 
@@ -72,57 +141,106 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 每个 Page 内部的键数组是排序的，因此可以使用二分查找在 O(log keysPerPage) 时间内定位目标键。keysPerPage 默认值为 48（可配置），因此每个节点的二分查找仅需约 6 次比较（log₂48 ≈ 6）。对于 4 层深度的树，一次完整的查找需要约 24 次比较——远比全表扫描高效。
 
-**查找算法（二分查找 + 递归遍历）：**
+**查找算法（`Page.get()`：二分查找 + 循环下降）：**
 
-```
 ```java
-function get(root, key):
-    p = root
-    while true:
-        index = binarySearch(p.keys, key)
-        // binarySearch 返回：
-        //   >= 0  → 精确匹配的位置
-        //   < 0   → -insertionPoint - 1，即应插入的位置
-        if p.isLeaf():
-            return index >= 0 ? p.values[index] : null
-        if index < 0:
-            index = -index - 1  // 转为正索引
-        // 注意：对于 NonLeaf，children 数量总是 keys + 1
-        // index 可能等于 keys.length（所有键都小于目标）
-        p = p.children[index]
+// Page.java:237-247
+    static <K,V> V get(Page<K,V> p, K key) {
+        while (true) {
+            int index = p.binarySearch(key);
+            if (p.isLeaf()) {
+                return index >= 0 ? p.getValue(index) : null;
+            } else if (index++ < 0) {
+                index = -index;
+            }
+            p = p.getChildPage(index);
+        }
+    }
 ```
 
-**插入算法（COW 路径复制 + 中位数分裂）：**
+**插入算法（`MVMap.operate()`：COW 路径复制 + 失败重试）：**
 
-```text
-function put(key, value):
-    rootRef = flushAndGetRoot()
-    tip = traverseDown(rootRef.root, key)
-    decision = decisionMaker.decide(tip, key, value)
-    if decision == PUT:
-        p = decision.apply(tip)   // 复制叶子，插入/更新值
-        while p is too large:
-            at = keyCount >> 1         // 中位数分裂点
-            k = p.keys[at]             // 中位键提升至父节点
-            split = p.split(at)        // 创建右兄弟页面
-            if parent == null:
-                p = newRoot(k, p, split)  // 树高度 +1
-            else:
-                p = parent
-                p.insertNode(k, split)    // 将分裂结果插入父节点
-        CAS rootRef -> newRootRef
+```java
+// MVMap.java:1884-1932
+    public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
+        CursorPos<K,V> tip = null;
+        IntValueHolder unsavedMemoryHolder = new IntValueHolder();
+        for (int attempt = 0;; decisionMaker.reset()) {
+            RootReference<K,V> rootReference = flushAndGetRoot();
+            boolean locked = rootReference.isLockedByCurrentThread();
+            assert attempt > 0 || !locked : attempt + " " + rootReference;
+            if (!locked) {
+                if (attempt++ == 0) {
+                    beforeWrite();
+                }
+                if (attempt > 5 || rootReference.isLocked()) {
+                    rootReference = lockRoot(rootReference, attempt);
+                    locked = true;
+                }
+            }
+            Page<K,V> rootPage = rootReference.root;
+            long version = rootReference.version;
+            try {
+                tip = CursorPos.traverseDown(rootPage, key, tip);
+                if (!locked && rootReference != getRoot()) {
+                    continue;
+                }
+                CursorPos<K,V> cp = decisionMaker.decide(tip, key, value);
+                if (cp == null) {
+                    continue;
+                } else if (cp == tip) {
+                    if (!locked && rootReference != getRoot()) {
+                        continue;
+                    }
+                } else {
+                    unsavedMemoryHolder.value = cp.index;
+                    rootPage = replacePage(cp.parent, cp.page, unsavedMemoryHolder);
+                    if (!locked) {
+                        rootReference = rootReference.updateRootPage(rootPage, attempt);
+                        if (rootReference == null) {
+                            continue;
+                        }
+                    }
+                    if (isPersistent()) {
+                        registerUnsavedMemory(unsavedMemoryHolder.value + tip.processRemovalInfo(version));
+                    }
+                    decisionMaker.onPageReplaced();
+                }
+                Page<K,V> p = tip.page;
+                int index = tip.index;
+                V result = index < 0 ? null : p.getValue(index);
+                return result;
+            } finally {
 ```
 
-**删除算法（树深度折叠）：**
+**删除与树折叠（`MVMap.DecisionMaker.decide()` 的 REMOVE 分支）：**
 
-```text
-function remove(key):
-    // 遍历到叶子，删除条目
-    // 当 totalCount == 1 时触发树折叠：
-    while totalCount == 1 and parent != null:
-        // 用唯一的子节点替换当前根
-        root = root.children[0]
-        // 树高度 -1
+```java
+// MVMap.java:1748-1771
+                    if (p.getTotalCount() == 1 && pos != null) {
+                        int keyCount;
+                        do {
+                            p = pos.page;
+                            index = pos.index;
+                            pos = pos.parent;
+                            keyCount = p.getKeyCount();
+                            // condition below should always be false, but older
+                            // versions (up to 1.4.197) may create
+                            // single-childed (with no keys) internal nodes,
+                            // which we skip here
+                        } while (keyCount == 0 && pos != null);
+
+                        if (keyCount <= 1) {
+                            if (keyCount == 1) {
+                                assert index <= 1;
+                                p = p.getChildPage(1 - index);
+                            } else {
+                                // if root happens to be such single-childed
+                                // (with no keys) internal node, then just
+                                // replace it with empty leaf
+                                p = Page.createEmptyLeaf(map);
+                            }
+                            return new CursorPos<>(p, 0, pos);
 ```
 
 **B-Tree 变体对比概览：**
@@ -758,6 +876,7 @@ MVMap.get("users", "42")
 ```
 
 ### 6.1.8 设计权衡
+
 | 方案 | H2 (COW B-Tree) | 传统 in-place B-Tree |
 |------|----------------|---------------------|
 | 并发控制 | 无需读锁 | 需要读写锁 |
@@ -834,6 +953,8 @@ H2 选择 COW 的核心理由:
 ---
 
 ## 6.2 Copy-on-Write 版本管理
+
+COW 的版本号只增不减：每次写都产出一个新版本，旧版本留给还在读的事务。
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#versions`)
 > 官方将版本描述为"所有 map 在特定时间点的快照"，COW 确保只有变更页被复制。
@@ -1035,6 +1156,8 @@ COW 产生的页面间引用关系示例：
 
 ### 6.2.3 RootReference CAS 更新序列
 
+根引用的更新只有一种做法：用 CAS 把整个根换掉，失败就重读重试。
+
 **图 6-6: RootReference CAS 更新序列**
 
 ```text
@@ -1091,44 +1214,22 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 **CAS 重试概率与性能分析：**
 
-```text
-CAS 冲突概率模型：
+设 N 个写线程同时写同一个 `MVMap`，`Δt` 是 CAS 本身耗时（≈ 20–50 ns），`T` 是两次写操作的平均间隔。一次 CAS 成功的概率近似为 `P(0) = 1 - (N-1) * Δt / T`：竞争线程越多、`Δt` 相对 `T` 越大，撞车的可能越大。
 
-假设: N 个写线程同时写入同一个 MVMap
+按 `T = 1 μs`、`Δt = 30 ns` 代入，重试次数的分布是：
 
-  无冲突概率 (一次 CAS 成功):
-    P(0) = 1 - (N-1) * Δt / T
+| 重试次数 | 2 线程 | 4 线程 | 8 线程 |
+| --- | --- | --- | --- |
+| 0 次 | 97.0% | 91.0% | 79.0% |
+| 1 次 | 2.9% | 8.2% | 16.8% |
+| 2 次 | 0.09% | 0.7% | 3.3% |
+| ≥3 次 | <0.01% | 0.1% | 0.9% |
 
-  其中:
-    Δt = CAS 操作本身耗时 (≈ 20-50 ns)
-    T  = 两次写操作的平均间隔
+单线程时 `N = 1`，公式退化为 `P(0) = 100%`，不存在重试。
 
-  示例 (单线程):  N=1 → P(0) = 100%
+可伸缩性上限写在表里：`MVMap` 只有一个 CAS 点，写吞吐量因此受限。所有写线程竞争同一个 `AtomicReference<RootReference>`，MVStore 只能用批量提交压低 CAS 的频率来缓解，无法把这一点拆开。
 
-  示例 (2 线程竞争):
-    T = 1μs (微秒级写入), Δt = 30ns
-    P(0) = 1 - 1 * 30/1000 = 97%
-    P(1) = 3% (一次重试)
-    P(2) = 0.09% (两次重试)
-
-  示例 (4 线程高竞争):
-    T = 1μs, N=4
-    P(0) = 1 - 3 * 30/1000 = 91%
-    P(重复>3) ≈ 0.1%
-
-CAS 重试次数分布：
-                      2线程          4线程          8线程
-  0 次重试            97.0%          91.0%          79.0%
-  1 次重试             2.9%           8.2%         16.8%
-  2 次重试             0.09%          0.7%          3.3%
-  ≥3 次重试           <0.01%          0.1%          0.9%
-
-  如图 6-7 所示，CAS 可伸缩性:
-    MVMap 使用单个 AtomicReference<RootReference>
-    所有写线程竞争同一个 CAS
-    因此写吞吐量受限于 CAS 的单点瓶颈
-    缓解: MVStore 通过批量提交减少 CAS 频率
-```
+读侧不受这个上限影响：读线程拿的是 volatile 快照，不需要 CAS，两条路径的对比见图 6-7 与 §6.2.4。
 
 ### 6.2.4 读写路径对比
 
@@ -1481,7 +1582,9 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 
 ### 6.2.6 实现位置
 
-如图 6-12 所示，| 文件 | 类/方法 | 行号 | 职责 |
+如图 6-12 所示。
+
+| 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
 | `mvstore/Page.java` | `Page.copy()` | 380-385 | 创建页面的可变副本，pos 置 0 |
 | `mvstore/Page.java` | `Page.clone()` | 389-397 | 浅拷贝（keys/values 数组共享） |
@@ -1578,6 +1681,25 @@ COW 写入从上层到底层的完整方法调用链：
     - MVMap 协调整个流程并执行 CAS
     - MVStore 在 commit() 时最终持久化到磁盘
 ```
+
+表里 `compareAndSetRoot()` 那一行就是 COW 的原子提交点，整个方法只有一句 `compareAndSet`：
+
+```java
+// MVMap.java:857-867
+    /**
+     * Compare and set the root reference.
+     *
+     * @param expectedRootReference the old (expected)
+     * @param updatedRootReference the new
+     * @return whether updating worked
+     */
+    final boolean compareAndSetRoot(RootReference<K,V> expectedRootReference,
+                                    RootReference<K,V> updatedRootReference) {
+        return root.compareAndSet(expectedRootReference, updatedRootReference);
+    }
+```
+
+新根发布成功的那一刻，这次写入才对其他读者可见；返回 false 说明根已被别的写者换掉，`operate()` 的循环会重读根引用再来一轮。
 
 ### 6.2.7 应用场景
 
@@ -2127,6 +2249,8 @@ tx2: BEGIN (新事务)
 
 ### 6.3.4 写冲突时间线
 
+写冲突的胜负由提交顺序决定，而不是由写入顺序决定。下面这条时间线走一遍两个事务争同一个键的过程：
+
 **图 6-18: 写冲突时间线**
 
 ```text
@@ -2194,37 +2318,21 @@ tx2: BEGIN (新事务)
 
 **写冲突的热点行性能分析：**
 
-```text
-多事务竞争同一行时的吞吐量变化：
+多事务竞争同一行时，成功写入速率随并发数上升而下降，平均延迟与冲突率同步抬升——这是 CAS 重试的直接代价：
 
-写冲突率:
-  并发事务数    每秒成功写入    平均延迟     冲突率
-      1           10000         100 μs      0%
-      2            9500         105 μs      5%
-      4            8200         122 μs     18%
-      8            5800         172 μs     42%
-     16            3500         286 μs     65%
+| 并发事务数 | 每秒成功写入 | 平均延迟 | 冲突率 |
+| --- | --- | --- | --- |
+| 1 | 10000 | 100 μs | 0% |
+| 2 | 9500 | 105 μs | 5% |
+| 4 | 8200 | 122 μs | 18% |
+| 8 | 5800 | 172 μs | 42% |
+| 16 | 3500 | 286 μs | 65% |
 
-写入重试次数分布 (8 个并发事务):
-  0 次重试: 58%  (无冲突，直接成功)
-  1 次重试: 26%  (一次冲突后重试成功)
-  2 次重试: 11%  (两次冲突后成功)
-  3+ 次重试: 5%  (多次冲突)
+8 个并发事务下，重试次数分布说明多数写入一次就能成功：58% 无冲突直接成功，26% 冲突一次后重试成功，11% 冲突两次后成功，5% 需要三次以上重试。
 
-缓解策略:
-  1. 减少事务持有时间: 缩短写操作和提交之间的间隔
-  2. 批量写入: 减少 CAS 次数
-  3. 乐观锁重试: TxDecisionMaker 自动重试
-  4. 热点行拆分: 将热点键拆分为多个子键
+缓解手段有四条：缩短事务持有时间，压缩写操作与提交之间的间隔；批量写入，减少 CAS 次数；交给 `TxDecisionMaker` 自动重试；把热点键拆成多个子键。
 
-事务冲突概率公式:
-  P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)
-  其中 N_txn = 键总数, N_active = 活跃事务数
-
-  如图 6-19 所示，对于 1000 个键:
-    10 个活跃事务: P = 1 - (1 - 1/1000)^9 ≈ 0.9%
-    50 个活跃事务: P = 1 - (1 - 1/1000)^49 ≈ 4.8%
-```
+冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`，其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
 **图 6-19: 事务冲突检测与解决流程**
 ```text
 TxDecisionMaker 的冲突检测与解决流程：
@@ -2534,6 +2642,26 @@ t8    SELECT balance → 100
             └── addLockedPoint() → 快照值记录
 ```
 
+`VersionedValue` 就是图里的版本化值包装器。类注释把 MVCC 的约定写成三行：
+
+```java
+// VersionedValue.java:8-19
+/**
+ * A versioned value (possibly null).
+ * It contains current value and latest committed value if current one is uncommitted.
+ * Also for uncommitted values it contains operationId - a combination of
+ * transactionId and logId.
+ */
+public abstract class VersionedValue<T> {
+
+    public static final long NO_ENTRY_ID = -1L;
+    public static final long NO_OPERATION_ID = 0L;
+
+    protected VersionedValue() {}
+```
+
+两个哨兵常量代表“没有条目”与“没有操作”，子类要做的只有存值，并覆盖 `isCommitted()` 与 `getOperationId()` 两处判断。
+
 **MVCC 事务操作的核心调用链：**
 
 ```text
@@ -2828,11 +2956,30 @@ undo log vs. 多版本存储 (MVTO) 对比：
 
 ## 6.4 本章小结
 
-B-Tree 作为 H2 索引的核心数据结构，通过多路分支和平衡策略实现了高效的键值查找和范围扫描。Copy-on-Write 与 B-Tree 的结合使得 MVStore 能够在无锁读的同时管理版本，是 H2 高并发读性能的基础。MVCC 则在事务层面提供了读写不互斥的隔离保证。这三个基础算法构成了理解 H2 后续存储和查询算法的必要前提。
+本章讲了三个基础算法，它们是后面存储与查询算法的共同前提：
 
----
+- **B-Tree**：靠多路分支与平衡策略实现高效的键值查找和范围扫描，是索引结构的骨架。
+- **Copy-on-Write**：与 B-Tree 结合，使 MVStore 在无锁读的同时管理版本，这是高并发读性能的来源。
+- **MVCC**：在事务层面提供读写不互斥的隔离保证，行级版本链是它的实现形式。
 
-## 6.5 延伸思考
+- 理解这三者，才能读懂后续章节里「为什么读不需要锁」和「旧版本什么时候清」这类设计。
+- 三者是分层的：B-Tree 管结构、COW 管写入与版本、MVCC 管事务可见性，后续章节按这个分工展开。
+
+## 6.5 常见误区
+
+- **误区**：页面只在键数超过 `keysPerPage`（默认 48）时分裂，所以把 `keysPerPage` 调大就能压住分裂频率。
+  **为什么**：分裂条件是两个而不是一个——键数超限，或页面字节数超过 `pageSplitSize` 且键数大于 1，任一成立即分裂（`MVMap.java:1786`）；长字符串与大值先撞字节上限。
+  这个字节上限的缺省值分两种：有页缓存时取 `Constants.DEFAULT_PAGE_SIZE`（16 KB），无缓存时取 `Integer.MAX_VALUE`（`FileStore.java:260`）；内存库没有 fileStore，字节条件退化成 `Long.MAX_VALUE`（`MVStore.java:1193`）。
+
+- **误区**：COW 的复制代价等于树高，所以备份与压缩这类「复制整棵树」的操作也按 O(log N) 估算。
+  **为什么**：按路径复制只属于单键写入那一类；`MVStore.compact` 调 `MVMap.copyFrom` 逐层复制全部页面（`MVMap.java:1171`），耗时随数据量走。
+  它还依赖「incomplete 页面不落盘」的取巧：复制过程中产生的 chunk 一个都回收不得，否则目标库会引用到已删的页（`MVStore.java:419`）。
+
+- **误区**：快照读不占资源，拿到根引用之后放多久都能继续读。
+  **为什么**：MVStore 对版本记帐——`MVStore.registerVersionUsage()` 给当前版本挂一个使用者计数（`MVStore.java:1814`），计数归零之后该版本的页面才会被判为可丢。
+  绕开它直接长期持有页面引用，等压缩推进到该版本，读到的就是已经不再被任何 chunk 引用的页。
+
+## 6.6 延伸思考
 
 **1. 🟢★ B-Tree 的多路分支与平衡策略决定了查找复杂度。请说明 H2 的 MVMap 在什么条件下触发分裂，分裂时根引用是如何被更新的。**
 
@@ -2844,7 +2991,7 @@ B-Tree 作为 H2 索引的核心数据结构，通过多路分支和平衡策略
 
 > 提示：复制路径从叶子到根，深度即复制页数；降低手段可以从「批量写入合并」与「页面空间利用率」两个方向考虑。
 >
-> 回顾：§6.2 Copy-on-Write 版本管理 + §6.7 MVStore 平衡机制。
+> 回顾：§6.2 Copy-on-Write 版本管理 + §6.11 MVStore 平衡机制。
 
 **3. 🔵★★ MVCC 的可见性判断依赖版本号与提交时间戳。请说明在 READ_COMMITTED 与 REPEATABLE_READ 两种隔离级别下，同一个事务两次读到不同结果的原因分别在哪里。**
 
@@ -2858,7 +3005,7 @@ B-Tree 作为 H2 索引的核心数据结构，通过多路分支和平衡策略
 >
 > 回顾：§6.2 Copy-on-Write 版本管理 + §10.5 RootReference CAS 无锁读。
 
-## 6.6 延展阅读
+## 6.7 延展阅读
 
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#versions`) — MVStore 版本管理机制
 - 本书第6.4-6.7节《存储算法》 — Chunk/LIRS/FreeSpace/MVStore 平衡算法

@@ -24,19 +24,27 @@ import http.client
 import json
 import os
 import time
+from datetime import UTC
 from urllib.parse import urlsplit
 
-from lib import _config, _fsutil, _log
+from lib import _fsutil, _log
+
+
+def _conf():
+    """The active book's config, resolved per call."""
+    from lib import _config as config_module  # noqa: PLC0415 - resolved per call
+
+    return config_module
 
 
 def provider_path() -> str:
     """LLM routing table of the active book (resolved per call, not at import)."""
-    return os.path.join(_config.current().config_dir, 'llm_provider.json')
+    return os.path.join(_conf().current().config_dir, 'llm_provider.json')
 
 
 def settings_path() -> str:
     """LLM generation settings of the active book."""
-    return os.path.join(_config.current().config_dir, 'llm_settings.json')
+    return os.path.join(_conf().current().config_dir, 'llm_settings.json')
 
 
 class LLMError(RuntimeError):
@@ -169,7 +177,7 @@ def _post_json(url: str, payload: dict, api_key: str, timeout: float,
 
 def key_file() -> dict:
     """Contents of the local key file (empty when it is absent)."""
-    path = _config.key_file()
+    path = _conf().key_file()
     try:
         with open(path, encoding='utf-8') as fh:
             data = json.load(fh)
@@ -296,11 +304,11 @@ LOG = _log.get_logger('llm')
 
 def pricing_path() -> str:
     """Resolved per call: the book root can change (fixtures, multi-book)."""
-    return _config.config_path('llm_pricing.json')
+    return _conf().config_path('llm_pricing.json')
 
 
 def usage_log() -> str:
-    return os.path.join(_config.BOOK_ROOT, 'logs', 'llm-usage.jsonl')
+    return os.path.join(_conf().BOOK_ROOT, 'logs', 'llm-usage.jsonl')
 # ~3.5 characters per token is the usual rule of thumb for mixed Chinese/English
 CHARS_PER_TOKEN = 3.5
 
@@ -447,8 +455,8 @@ def _record(provider: str, model: str, scenario: str, prompt_tokens: int,
 
 
 def _utcnow() -> str:
-    from datetime import datetime, timezone
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    from datetime import datetime
+    return datetime.now(UTC).isoformat(timespec='seconds')
 
 
 def usage_line() -> str:
@@ -554,7 +562,7 @@ def status() -> dict:
     configured += sorted(name for name, value in flat_keys.items()
                          if value and name not in configured)
     return {
-        'key_source': _config.key_file() if os.path.exists(_config.key_file()) else '',
+        'key_source': _conf().key_file() if os.path.exists(_conf().key_file()) else '',
         'default_provider': cfg.get('default_provider'),
         'providers': sorted(cfg.get('providers') or {}),
         'routing': cfg.get('routing') or {},

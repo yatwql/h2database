@@ -23,8 +23,7 @@
       "priority": 10,
       "timeout": 120,
       "pacing": {
-        "min_interval": 5,
-        "max_concurrency": 1
+        "min_interval": 5
       }
     }
   },

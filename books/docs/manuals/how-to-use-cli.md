@@ -1,7 +1,7 @@
 # CLI 使用
 
 > 维度：**命令行——入口、参数、退出码与组合用法**
-> 软件：bookwright — 源码分析成书工具 v0.1
+> 软件：bookwright — 源码分析成书工具 v0.2
 
 命令行入口是 `books/src/python/app/cli.py`。日常请用薄封装 `books/scripts/bookctl`
 （Windows：`bookctl.ps1`），它会自己找解释器（`books/.venv` → `$PYTHON` → `python3`），
@@ -70,6 +70,38 @@ books/scripts/bookctl make build --book ../other-book # 透传给 make.py
 指向未声明的版本会报错并列出已声明的版本。产物、手稿、派生状态、体量基线都跟着
 「书 + 版本」走，不同书之间互不覆盖。
 
+## 只跑一部分，或只看耗时
+
+```bash
+books/scripts/bookctl make check --only structure,doc_drift   # 只跑指定步骤
+books/scripts/bookctl make check --keep-going                 # 某步失败也继续，最后汇总
+books/scripts/bookctl make check --timings                    # 末尾再加一行总耗时
+books/scripts/bookctl make cover --full                       # 覆盖率含慢档（chromium/pandoc）
+books/scripts/bookctl make report                             # 六维评分（整改视图，不算门禁）
+```
+
+`--only` 接受 `make.py check` 运行时逐行打印的步骤名（`.. <名字>`），它与 `testplan.md`
+登记的门禁同名；适合改一处看一处，提交前仍要跑全量。
+
+## 基线与 `--update-baseline`
+
+`data/baselines/` 是「已审现状」的账本：文件名即门禁名，内容是 `accepted` 列表、逐文件计数或
+读数记录，统一带 `schema/gate/kind/keyed_by` 信封，并由 `base.json [baselines]` 声明路径。
+
+```bash
+# 查账：形态、条数、更新日期、归属门禁；--check 报空账本/读不出/无门禁认领/旧文件名
+python books/src/python/manuscript/baselines.py [--check]
+
+# 记账：在那道门禁上加参数，并写明理由（不同门禁的参数名略有差异）
+python books/src/python/audit/captions.py --update-baseline
+python books/src/python/audit/readability.py --update-baseline
+python books/src/python/audit/source_refs.py --update-baseline
+python books/src/python/audit/content_volume.py --update-baseline --reviewed-by "…" --reason "…"
+```
+
+规则：条目只许减少；手工编辑 JSON 会被下一次记账覆盖，也无法在 diff 里解释「为什么接受」。
+`--check` 通过的判定是「每个账本都有门禁认领、都能读出、都不是空的」。
+
 ## 退出码
 
 | 码 | 含义 |
@@ -84,7 +116,8 @@ books/scripts/bookctl make build --book ../other-book # 透传给 make.py
 # 只看某一批门禁
 python books/src/python/make.py check --only audit_links,doc_drift
 
-# 构建并计时
+# 构建（每步都会打印 `ok 名称（耗时s）`；--timings 再加一行总计）
+python books/src/python/make.py build
 python books/src/python/make.py build --timings
 
 # 失败也继续跑完并汇总

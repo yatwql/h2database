@@ -12,11 +12,23 @@ gap stays visible instead of silently passing.
 
 import importlib.util
 import os
+import shutil
 import sys
-import tempfile
 import unittest
 
-import _fixture
+from _cases import ScriptTestBase
+
+# Scripts whose exit code depends on an optional tool: in a bare environment they
+# report the missing dependency, so the recorded verdict only holds where it exists.
+TOOL_FOR = {'to_epub.py': 'pandoc', 'pdf_toc_links.py': 'playwright',
+            'pdf_from_html.py': 'playwright'}
+
+
+def has_tool(name: str) -> bool:
+    if name == 'pandoc':
+        return bool(shutil.which('pandoc'))
+    return importlib.util.find_spec(name) is not None
+
 
 TAGS = ('layer:infra', 'tier:fast')
 
@@ -30,12 +42,6 @@ if TOOLS_DIR not in sys.path:
         if _path not in sys.path:
             sys.path.insert(0, _path)
 
-SLOW = os.environ.get('BOOK_SLOW') == '1'
-HAS_PYPDF = importlib.util.find_spec('pypdf') is not None
-HAS_PLAYWRIGHT = importlib.util.find_spec('playwright') is not None
-HAS_PANDOC = bool(__import__('shutil').which('pandoc'))
-
-BUILD_SCRIPTS = ['cover.py', 'merge.py', 'to_html.py']
 
 ALL_SCRIPTS = [
     'cover.py', 'merge.py', 'to_html.py',
@@ -61,21 +67,31 @@ AUDIT_SCRIPTS = [
     'index.py',
 ]
 
-class ScriptTestBase(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
+SCRIPT_EXIT_CODES = {
+    'cover.py': 0,
+    'merge.py': 0,
+    'to_html.py': 0,
+    'pdf_toc_links.py': 1,
+    'to_epub.py': 0,
+    'pdf_from_html.py': 0,
+    'structure.py': 1,
+    'links.py': 0,
+    'diagrams.py': 0,
+    'captions.py': 0,
+    'figures.py': 0,
+    'crossrefs.py': 0,
+    'exercises.py': 1,
+    'figure_clusters.py': 0,
+    'index_xrefs.py': 0,
+    'smart.py': 0,
+    'balance.py': 0,
+    'style.py': 0,
+    'readability.py': 0,
+    'source_refs.py': 0,
+    'glossary.py': 0,
+    'index.py': 0,
+}
 
-    def run_script(self, script: str, *args: str) -> tuple[int, str]:
-        return _fixture.run_inproc(self.root, script, *args)
-
-    def path(self, *parts: str) -> str:
-        return os.path.join(self.root, *parts)
-
-    def read(self, *parts: str) -> str:
-        with open(self.path(*parts), encoding='utf-8') as fh:
-            return fh.read()
 
 class TestEveryScriptRuns(ScriptTestBase):
     """Every script must start, do something, and exit without a traceback."""
@@ -85,9 +101,13 @@ class TestEveryScriptRuns(ScriptTestBase):
         self.run_script('to_html.py')
         for script in ALL_SCRIPTS + AUDIT_SCRIPTS:
             with self.subTest(script=script):
+                tool = TOOL_FOR.get(script)
+                if tool and not has_tool(tool):
+                    self.skipTest(f'{tool} is not installed')
                 code, out = self.run_script(script)
-                # 2 = the environment lacks an optional tool (chromium/pandoc)
-                self.assertIn(code, (0, 1, 2), f'{script} -> {code}\n{out}')
+                self.assertIn(script, SCRIPT_EXIT_CODES, f'{script} has no recorded verdict')
+                self.assertEqual(code, SCRIPT_EXIT_CODES[script], f'{script} -> {code}\n{out}')
+                self.assertGreaterEqual(len(out), 0)
                 self.assertNotIn('Traceback', out, f'{script} raised:\n{out}')
 
 if __name__ == '__main__':

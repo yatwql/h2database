@@ -13,9 +13,11 @@ the shell wrappers only forward, and every run leaves a report behind.
   python check_runner.py --mode p2          # release gate (p1 + slow suite + deliver)
   python check_runner.py --mode p0 --json   # machine readable summary
 
-Reports land in books/logs/check-<mode>-<timestamp>.log (full output) and .json
-(the summary printed to stdout), so a failed tier can be inspected later without
-re-running it.
+Reports land in books/logs/, one pair per mode per day:
+check-<mode>-<YYYYMMDD>.log is the day's journal (every run appended, each with a
+header) and check-<mode>-<YYYYMMDD>.jsonl holds one summary line per run. A second
+granularity per-run file turned a working day into a pile of fragments, and the run
+someone wants to look at is never the newest one.
 
 Exit codes: 0 pass, 1 a step failed, 2 usage/environment error.
 """
@@ -27,6 +29,7 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -34,7 +37,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _config, _fsutil, _log
+from lib import _config, _errors, _fsutil, _log, status
 
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +55,9 @@ def src_rel() -> str:
 def test_rel() -> str:
     return os.path.relpath(os.path.join(book_root(), 'src', 'test'),
                            repo_root()).replace(os.sep, '/')
+# This script only ever runs verification, so its log directory is decided before the
+# logger is first built: otherwise the handler opens the production run log at import
+# and creates it (empty) even though every line goes to the gate directory afterwards.
 LOG = _log.get_logger('check')
 
 # Fast tier: the structural gates that never depend on prose or artifacts.
@@ -90,29 +96,63 @@ MODE_DOMAINS = {
 # mapping is deliberately coarse: it narrows a run, it never narrows what counts
 # as correct (p0/p1 always run everything). Path prefixes come from the config so
 # a renamed directory cannot turn the mapping into a silent no-op.
-def domain_rows() -> tuple[tuple[str, str], ...]:
-    """(path fragment, domain) for the change classifier, config derived."""
+def path_scopes() -> tuple[tuple[str, str, str], ...]:
+    """(path fragment, domain, gates) for every book area a change can touch.
+
+    One table with two readers: the classifier asks which domain a path is in,
+    the scoped runner asks which gates that area can invalidate. Two tables would
+    drift the moment a directory moves.
+    """
     def rel(path: str) -> str:
         return os.path.relpath(path, repo_root()).replace(os.sep, '/') + '/'
 
     return (
-        (rel(os.path.join(book_root(), 'src', 'test')), 'tests'),
-        (rel(os.path.join(book_root(), 'src', 'python')), 'code'),
-        (rel(os.path.join(book_root(), 'docs')), 'docs'),
-        (rel(_config.MANUSCRIPT_DIR), 'docs'),
-        (rel(_config.CONFIG_DIR), 'docs'),
-        (rel(os.path.join(book_root(), 'data')), 'docs'),
-        (rel(os.path.join(book_root(), 'data', 'baselines')), 'docs'),
-        (rel(os.path.join(repo_root(), '.github')), 'infra'),
-        (rel(os.path.join(book_root(), 'scripts')), 'infra'),
+        (rel(os.path.join(book_root(), 'src', 'test')), 'tests', ''),
+        (rel(os.path.join(book_root(), 'src', 'python')), 'code',
+         'architecture,script_contract'),
+        (rel(_config.MANUSCRIPT_DIR), 'docs',
+         'structure,captions,content_volume,audit_exercises,content_depth,style_rules'),
+        (rel(_config.CONFIG_DIR), 'docs', 'style_schema,style_rules,content_volume'),
+        (rel(os.path.join(book_root(), 'data')), 'docs', 'structure,versions'),
+        (rel(os.path.join(book_root(), 'docs')), 'docs',
+         'doc_drift,doc_archive,plan_coverage,traces,audit_links'),
+        (rel(os.path.join(book_root(), 'data', 'baselines')), 'docs', 'content_volume'),
+        (rel(os.path.join(repo_root(), '.github')), 'infra', ''),
+        (rel(os.path.join(book_root(), 'scripts')), 'infra', ''),
     )
+
+
+def domain_rows() -> tuple[tuple[str, str], ...]:
+    """(path fragment, domain) for the change classifier."""
+    return tuple((fragment, domain) for fragment, domain, _gates in path_scopes())
 
 
 def domain_of(path: str) -> str:
     for fragment, domain in domain_rows():
         if path.startswith(fragment) or fragment.strip('/') in path:
             return domain
+    if _inside_another_book(path):
+        return 'other-book'
     return 'infra'
+
+
+def _inside_another_book(path: str) -> bool:
+    """Whether a path belongs to a neighbour book rather than to this one.
+
+    Books sit side by side. A commit that touches only the other book says
+    nothing about this book's toolchain, so it must not be classified as
+    infrastructure — that classification is what pulls every gate into a run.
+    """
+    target = os.path.realpath(path if os.path.isabs(path)
+                              else os.path.join(repo_root(), path))
+    active = os.path.realpath(book_root())
+    for root in _config.candidate_books(active):
+        real = os.path.realpath(root)
+        if real == active:
+            continue
+        if target == real or target.startswith(real + os.sep):
+            return True
+    return False
 
 
 def scoped_changes(domains: tuple[str, ...] | None = None) -> list[str]:
@@ -123,17 +163,9 @@ def scoped_changes(domains: tuple[str, ...] | None = None) -> list[str]:
 
 
 def gates_for_table() -> tuple[tuple[str, str], ...]:
-    def rel(path: str) -> str:
-        return os.path.relpath(path, repo_root()).replace(os.sep, '/') + '/'
+    """(path fragment, gates) for the scoped runner, from the same table."""
+    return tuple((fragment, gates) for fragment, _domain, gates in path_scopes() if gates)
 
-    return (
-        (rel(_config.MANUSCRIPT_DIR),
-         'structure,captions,content_volume,audit_exercises,content_depth,style_rules'),
-        (rel(_config.CONFIG_DIR), 'style_schema,style_rules,content_volume'),
-        (rel(os.path.join(book_root(), 'data')), 'structure,versions'),
-        (rel(os.path.join(book_root(), 'docs')), 'doc_drift,doc_archive,plan_coverage,traces,audit_links'),
-        (rel(os.path.join(book_root(), 'data', 'baselines')), 'content_volume'),
-    )
 
 # Marker expression per tier, the same idea as investor-review's runner modes:
 # the tier decides *which* tests run, not which assertions count.
@@ -198,9 +230,6 @@ def gates_for_change(changed: list[str]) -> str:
     wanted: list[str] = []
     table = gates_for_table()
     for path in changed:
-        if '/src/python/' in path:
-            wanted += [gate for gate in ('architecture', 'script_contract')
-                       if gate not in wanted]
         for fragment, gates in table:
             if fragment in path:
                 wanted += [gate for gate in gates.split(',') if gate not in wanted]
@@ -245,20 +274,24 @@ def _command(step: str, marker: str = '',
     if step == 'lint':
         # The pinned ruff in books/.venv is the authority; a ruff from PATH may be
         # a different version with different rules (same reason the toolchain runs
-        # on .venv only).
+        # on .venv only). The config is passed explicitly: ruff discovers it from the
+        # working directory, and this runs from the repository root, so without it
+        # the gate silently linted with ruff's defaults instead of the book's rules.
+        config = ['--config', os.path.join(book_root(), 'pyproject.toml')]
         if importlib.util.find_spec('ruff') is not None:
-            return [PY, '-m', 'ruff', 'check', src_rel(), test_rel()]
+            return [PY, '-m', 'ruff', 'check', *config, src_rel(), test_rel()]
         if shutil.which('ruff'):
-            return ['ruff', 'check', src_rel(), test_rel()]
+            return ['ruff', 'check', *config, src_rel(), test_rel()]
         if shutil.which('uvx'):
-            return ['uvx', 'ruff', 'check', src_rel(), test_rel()]
+            return ['uvx', 'ruff', 'check', *config, src_rel(), test_rel()]
         return None
     if step == 'lint-changed':
         files = [path for path in scoped_changes(domains) if path.endswith('.py')]
         if not files:
             return None
         if importlib.util.find_spec('ruff') is not None:
-            return [PY, '-m', 'ruff', 'check', *files]
+            config = ['--config', os.path.join(book_root(), 'pyproject.toml')]
+            return [PY, '-m', 'ruff', 'check', *config, *files]
         return None
     if step == 'gates-changed':
         gates = gates_for_change(scoped_changes(domains))
@@ -304,8 +337,10 @@ def run_step(step: str, log_path: str, timeout: float = 1800.0,
     command = _command(step, marker, domains)
     started = time.perf_counter()
     if command is None:
-        return {'step': step, 'code': 0, 'seconds': 0.0, 'skipped': 'tool not available'}
+        return {'step': step, 'code': 0, 'seconds': 0.0, 'argv': [],
+                'skipped': 'tool not available'}
     env = dict(os.environ)
+    env['BOOK_LOG_DIR'] = _gate_log_dir()
     if step == 'slow':
         env['BOOK_SLOW'] = '1'
     try:
@@ -329,7 +364,63 @@ def run_step(step: str, log_path: str, timeout: float = 1800.0,
             print(f'    {line}')
     else:
         print(f'  ok   {step} ({elapsed}s)')
-    return {'step': step, 'code': proc.returncode, 'seconds': elapsed}
+    result = {'step': step, 'code': proc.returncode, 'seconds': elapsed,
+              'argv': command}
+    counts = pytest_counts(f'{proc.stdout or ""}{proc.stderr or ""}')
+    if counts:
+        result['counts'] = counts
+    return result
+
+
+def pytest_counts(output: str) -> dict:
+    """Passed/failed/skipped the suite reported, so a run is readable as numbers.
+
+    The summary says a step failed; how much of the suite ran is only in the log
+    text. These counts make "the gate caught one failure out of 1100" visible from
+    the record alone.
+    """
+    counts = {}
+    for name in ('passed', 'failed', 'skipped', 'errors', 'deselected'):
+        match = re.search(r'(\d+)\s+' + name + r'\b', output)
+        if match:
+            counts[name.rstrip('s')] = int(match.group(1))
+    return counts
+
+
+def git_state(root: str) -> dict:
+    """The revision the gate judged, and whether the tree was dirty.
+
+    A gate run answers "is this tree good"; without the revision the record cannot
+    say which tree it meant, and a later reader has no way to reproduce it.
+    """
+    def run(*args: str) -> str:
+        try:
+            proc = subprocess.run(['git', *args], cwd=root, capture_output=True,
+                                  text=True, encoding='utf-8', check=False, timeout=10)
+        except (OSError, subprocess.SubprocessError):  # pragma: no cover - no git
+            return ''
+        return proc.stdout.strip() if proc.returncode == 0 else ''
+
+    return {'commit': run('rev-parse', '--short', 'HEAD'),
+            'dirty': bool(run('status', '--porcelain'))}
+
+
+def last_durations() -> dict[str, float]:
+    """Seconds the newest run of each mode took, from the timing history.
+
+    A caller with a wall-clock budget (an agent turn, a CI job) needs this before it
+    starts a gate, not after: `p1` is minutes and a module's tests are one second.
+    """
+    try:
+        perf = importlib.import_module('audit.perf_baseline')
+    except ImportError:  # pragma: no cover - audit layer always present here
+        return {}
+    seen: dict[str, float] = {}
+    for run_row in perf.history():
+        mode = str(run_row.get('mode') or '')
+        if mode and mode not in seen:
+            seen[mode] = float(run_row.get('seconds') or 0.0)
+    return seen
 
 
 def _record_perf(summary: dict) -> None:
@@ -344,11 +435,128 @@ def _record_perf(summary: dict) -> None:
                  'steps': summary.get('steps', [])})
 
 
-def report_paths(mode: str, stamp: str) -> tuple[str, str]:
+# A day is the unit a person looks back at, so the day is the file: the run log is
+# appended to, and each run's summary is one line in the jsonl beside it. There is
+# nothing to delete when a run passes — and nothing to lose when one fails: the
+# failing run keeps its own section inside the same day's log.
+def _prune_logs(logs: str, now: datetime.datetime) -> None:
+    """Delete run reports and rollups older than the configured retention."""
+    # one retention governs every log: the rotating file and these reports
+    days = _log.retention_days()
+    cutoff = (now - datetime.timedelta(days=days)).date()
+    try:
+        names = os.listdir(logs)
+    except OSError:
+        return  # no directory, nothing to prune
+    for name in names:
+        # `check-<mode>-<date>.<ext>`: ISO today, the compact form from older runs
+        match = re.match(r'check-(?:[a-z0-9-]*?-)?(\d{4}-\d{2}-\d{2}|\d{8})(?:-|\.)', name)
+        if match is None:
+            continue
+        token, fmt = match.group(1), ('%Y-%m-%d' if '-' in match.group(1) else '%Y%m%d')
+        try:
+            stamp = datetime.datetime.strptime(token, fmt).date()
+        except ValueError:
+            continue
+        if stamp >= cutoff:
+            continue
+        try:
+            os.remove(os.path.join(logs, name))
+        except OSError as exc:  # pragma: no cover - already gone
+            LOG.debug('could not prune %s: %s', name, exc)
+
+
+def report_paths(mode: str, when: datetime.datetime) -> tuple[str, str]:
+    """The day's journal for this mode: one log and one jsonl, appended per run.
+
+    The date is ISO (`2026-11-24`), as in the archive and the snapshots: a filename a
+    person can read, and a lexicographic order that is still chronological.
+    """
     directory = os.path.join(book_root(), 'logs')
     _fsutil.ensure_dir(directory)
-    base = os.path.join(directory, f'check-{mode}-{stamp}')
-    return base + '.log', base + '.json'
+    base = os.path.join(directory, f'check-{mode}-{when:%Y-%m-%d}')
+    return base + '.log', base + '.jsonl'
+
+
+def _log_size(path: str) -> int:
+    """Bytes already in the journal; 0 when it does not exist yet."""
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+# A gate costs minutes, and a turn has one budget: re-running the same tier twice in a
+# row buys nothing (the tree did not change, so neither will the answer). This is the
+# rule `CLAUDE.md` used to ask a reader to remember, moved into the runner.
+RERUN_WINDOW_MINUTES = 10
+
+
+def last_run(mode: str, when: datetime.datetime) -> dict:
+    """The newest recorded run of this mode today, or {} when there is none."""
+    _log, journal = report_paths(mode, when)
+    if not os.path.isfile(journal):
+        return {}
+    try:
+        rows = [line for line in _fsutil.read_text(journal).splitlines() if line.strip()]
+    except (OSError, ValueError):
+        return {}
+    for line in reversed(rows):
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return {}
+
+
+def redundant_run(mode: str, when: datetime.datetime, selection: dict | None = None) -> dict:
+    """The earlier run that makes this one a repeat, or {} when it is worth running.
+
+    Only a *passing* run of the same `HEAD` with a clean tree counts: a dirty tree can
+    differ between two runs with the same revision, and a failing run is exactly what a
+    re-run is for. A narrowed run (`--only`, `--skip`, `--marker`) is never a repeat of
+    the full tier: it answers a different question about the same tree.
+    """
+    if any(value for value in (selection or {}).values()):
+        return {}
+    previous = last_run(mode, when)
+    if not previous or not previous.get('ok'):
+        return {}
+    recorded = previous.get('git') or {}
+    current = git_state(repo_root())
+    if recorded.get('dirty') or current.get('dirty'):
+        return {}
+    if not recorded.get('commit') or recorded.get('commit') != current.get('commit'):
+        return {}
+    try:
+        started = datetime.datetime.fromisoformat(str(previous.get('started_at')))
+    except (TypeError, ValueError):
+        return {}
+    if (when - started).total_seconds() > RERUN_WINDOW_MINUTES * 60:
+        return {}
+    return previous
+
+
+def churn_files() -> list[str]:
+    """Files whose whole diff is whitespace: a formatter ran, nobody decided it.
+
+    A formatter rewrites quotes and line breaks and pushes a file over its size budget;
+    reverting that by eye is the sort of job a script should do. `git diff -w` is the
+    definition: a path that disappears from the whitespace-blind diff had nothing else
+    to say.
+    """
+    def names(*extra: str) -> set[str]:
+        try:
+            proc = subprocess.run(['git', 'diff', '--name-only', *extra],
+                                  cwd=repo_root(), capture_output=True, text=True,
+                                  encoding='utf-8', check=False)
+        except OSError:  # pragma: no cover - no git binary
+            return set()
+        return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+
+    return sorted(names() - names('-w'))
 
 
 def _append_log(path: str, text: str) -> None:
@@ -365,19 +573,47 @@ def _append_log(path: str, text: str) -> None:
         print(f'  [warn] cannot write the run log {path}: {exc}', file=sys.stderr)
 
 
+def _repeated_run(key: str, force: bool, selection: dict) -> dict:
+    """The earlier run this one would repeat, with the line explaining the skip."""
+    if force:
+        return {}
+    previous = redundant_run(key, datetime.datetime.now(), selection)
+    if not previous:
+        return {}
+    print(f'=== check {key}: skipped, the same tree passed '
+          f'{previous.get("seconds", 0):.0f}s ago '
+          f'({RERUN_WINDOW_MINUTES} min window; --force to run again) ===')
+    return previous
+
+
 def run(mode: str, *, archive: bool = True, as_json: bool = False,
         only: str = '', skip: str = '', timeout: float = 1800.0,
-        marker: str = '') -> dict:
-    """Run the steps of ``mode`` and return the summary (machine info included)."""
+        marker: str = '', force: bool = False) -> dict:
+    """Run the steps of ``mode`` and return the summary (machine info included).
+
+    A repeat of a run that already passed on the same clean `HEAD` inside the re-run
+    window returns that run instead of starting another: on a 900-second turn budget,
+    two `p1` tiers are the whole budget and the second one cannot answer differently.
+    """
     key = resolve_mode(mode)
+    previous = _repeated_run(key, force, {'only': only, 'skip': skip, 'marker': marker})
+    if previous:
+        return previous
     label, all_steps = MODES[key]
     if key == 'quick':
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
-    stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S')
-    log_path, json_path = report_paths(key, stamp)
+    # a verification run keeps its own log: the shared run log under `books/logs/` is
+    # what the next reader opens to see what the last real build did, and gate noise
+    # buries it. The variable is restored below, so a case that drives the runner
+    # in-process does not inherit the redirect.
+    _log.redirect(_gate_log_dir())
+    now = datetime.datetime.now()
+    log_path, jsonl_path = report_paths(key, now)
+    log_offset = _log_size(log_path) if archive else 0
     if archive:
-        _fsutil.write_text(log_path, f'# check mode={key} ({label}) {stamp}\n')
+        _append_log(log_path, f'\n# ===== {now:%Y-%m-%d %H:%M:%S} mode={key} ({label}) '
+                              f'{len(steps)} step(s) =====\n')
     print(f'=== check {key} ({label}): {len(steps)} step(s) ===')
     results = []
     started = time.perf_counter()
@@ -391,28 +627,42 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r['code'] != 0]
     summary = {'mode': key, 'label': label, 'ok': not failed,
+               'started_at': now.isoformat(timespec='seconds'),
                'seconds': elapsed, 'steps': results, 'marker': active_marker,
-               'machine': machine_info(),
-               'log': log_path if archive else '', 'json': json_path if archive else ''}
+               'machine': machine_info(), 'git': git_state(repo_root()),
+               'log': log_path if archive else '', 'json': jsonl_path if archive else ''}
+    report = ''
     if failed:
         summary['failed_step'] = failed[0]['step']
     if archive:
-        payload = json.dumps(summary, ensure_ascii=False, indent=2) + '\n'
+        summary['log_offset'] = log_offset
+        summary['log_len'] = max(0, _log_size(log_path) - log_offset)
         _record_perf(summary)
-        _fsutil.write_text(json_path, payload)
-        _fsutil.write_text(os.path.join(book_root(), 'logs', 'check-latest.json'), payload)
+        _append_log(jsonl_path, json.dumps(summary, ensure_ascii=False) + '\n')
+        _prune_logs(os.path.join(book_root(), 'logs'), now)
+        report = log_path
+    else:
+        report = ''
     LOG.info('check %s -> %s (%.2fs, %d steps)',
              key, 'pass' if not failed else 'fail', elapsed, len(results))
+    for line in status.render(not failed, f'check {key}（{label}）', elapsed,
+                              results[-1]['code'] if results else 0).splitlines():
+        LOG.info('  %s', line)
     if as_json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
         verdict = '✅ pass' if not failed else f"❌ fail at {failed[0]['step']}"
         print(f'{verdict}  ({elapsed}s)', end='')
-        if archive:
-            print(f'  → {os.path.relpath(json_path, repo_root())}')
+        if archive and report:
+            print(f'  → {os.path.relpath(report, repo_root())}')
         else:
             print()
     return summary
+
+
+def _gate_log_dir() -> str:
+    """Where a verification run keeps its own log: `<book>/logs/gate`."""
+    return os.path.join(book_root(), 'logs', 'gate')
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -428,12 +678,41 @@ def main(argv: list[str] | None = None) -> int:
                         help='per-step timeout in seconds (default 1800)')
     parser.add_argument('--marker', default='',
                         help='pytest marker expression overriding the tier default')
+    parser.add_argument('--print-tests', action='store_true',
+                        help='print the test modules the current diff can reach, then stop')
+    parser.add_argument('--estimate', action='store_true',
+                        help='print the last measured duration of each mode, then stop')
+    parser.add_argument('--force', action='store_true',
+                        help='run even when the same tree passed inside the re-run window')
+    parser.add_argument('--churn', action='store_true',
+                        help='list the format-only changes in the working tree, then stop')
     args = parser.parse_args(argv)
+    if args.churn:
+        churn = churn_files()
+        for name in churn:
+            print(name)
+        if churn:
+            print('revert: git checkout -- ' + ' '.join(churn))
+        return 1 if churn else 0
+    if args.estimate:
+        # the wall-clock budget of a turn is the caller's to pick, and the history is the
+        # only honest number to pick it from: a run of `p1` is minutes, a module's tests are one.
+        for key, seconds in sorted(last_durations().items()):
+            print(f'{key}: {seconds:.0f}s (last measured)')
+        if not last_durations():
+            print('no run history yet')
+        return 0
+    if args.print_tests:
+        # the fastest loop is one module's tests, not a tier: this answers "which"
+        modules = tests_for_change(changed_files())
+        test_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'test'))
+        print(' '.join(os.path.join(test_dir, name + '.py') for name in modules) or '(none)')
+        return 0
     summary = run(args.mode, archive=not args.no_archive, as_json=args.json,
                   only=args.only, skip=args.skip, timeout=args.timeout,
-                  marker=args.marker)
+                  marker=args.marker, force=args.force)
     return 0 if summary['ok'] else 1
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

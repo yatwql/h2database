@@ -283,6 +283,12 @@
   **章节**：第1章 §2.1、第3章 §3.2
   **相关**：[[JdbcConnection]]、[[Driver]]、[[Session]]
 
+- **JOIN**: 连接。把两以上的表按连接条件组合成结果集的操作。H2 只有嵌套循环连接一种算法，
+  因此性能几乎完全由表的访问顺序决定——顺序选择因此成了优化器的主要工作，见第6章 §6.16 与
+  第8章 §8.2 的三种策略。
+  **章节**：第6章 §6.16、第8章 §8.2
+  **相关**：[[Genetic Algorithm]]、[[PlanItem]]、[[TableFilter]]
+
 - **JdbcConnection**: H2 对 `java.sql.Connection` 的实现。每个 Connection 持有
   一个 SessionLocal 与若干 Command 对象。
   **章节**：第3章 §3.2
@@ -753,3 +759,9 @@
 - **NonLeaf**: B-Tree 的非叶页面。只存放键与子页引用，参与查找路径但不下沉数据；与 `Leaf` 页面共同构成索引树。
   **章节**：第9章 §9.2（B-Tree 与 Page 结构）
   **相关**：[[Tree]]、[[RootReference]]
+
+- **NULL**: SQL 的缺失值标记。H2 用单例 `ValueNull.INSTANCE` 表示，并没有「空字符串」这层含义：
+  与任何值比较都得到 `UNKNOWN`，作为 `WHERE` 条件按假处理，参与算术与拼接则把结果一并置空。
+  三值逻辑因此是表达式求值、索引匹配与约束检查都要单独走一遍的分支。
+  **章节**：第3章 §3.10.1（value 包的值类型系统）、第7章 §7.6.3（`Comparison.evaluate()`）
+  **相关**：[[Value]]、[[Expression]]、[[Comparison]]

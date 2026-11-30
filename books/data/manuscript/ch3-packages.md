@@ -13,6 +13,30 @@
 
 ## 3.1 包全景图
 
+本章主责两个包：`org.h2.api` 与 `org.h2.schema`。本章按八层架构组织，没有专讲这两个包的小节，所以把它们的规模表开在首节。
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
+| `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
+<!-- /generated -->
+
+`org.h2.api` 是对外扩展接口，`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，行数与公开方法数决定先读哪个。
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `ErrorCode` | 2,367 | 2 | This class defines the error codes used for SQL exceptions. |
+| `Interval` | 636 | 33 | INTERVAL representation for result sets. |
+| `IntervalQualifier` | 353 | 13 | Interval qualifier. |
+| `H2Type` | 322 | 6 | Data types of H2. |
+<!-- /generated -->
+
+上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
+
 如图 3-1 所示，H2 Database 的源码根包为 `org.h2`，共包含约 843 个 Java 源文件，分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
 
 **图 3-1: org.h2 包分层依赖关系图**
@@ -234,6 +258,29 @@ conn.close()                    →  SessionLocal.close()
 
 如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑，它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`（一个通过网络与 `TcpServer` 通信的代理），而嵌入式模式下直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
 
+薄装封在代码里就是一个方法体：翻译方言、检查连接是否已关，然后 new 一个语句对象。
+
+```java
+// JdbcConnection.java:306-320
+    public PreparedStatement prepareStatement(String sql) throws SQLException {
+        try {
+            int id = getNextId(TraceObject.PREPARED_STATEMENT);
+            if (isDebugEnabled()) {
+                debugCodeAssign("PreparedStatement", TraceObject.PREPARED_STATEMENT, id,
+                        "prepareStatement(" + quote(sql) + ')');
+            }
+            checkClosed();
+            sql = translateSQL(sql);
+            return new JdbcPreparedStatement(this, sql, id, ResultSet.TYPE_FORWARD_ONLY,
+                    Constants.DEFAULT_RESULT_SET_CONCURRENCY, null);
+        } catch (Exception e) {
+            throw logAndConvert(e);
+        }
+    }
+```
+
+语句真正的编译不在这里：`JdbcPreparedStatement` 要等到执行时才把 SQL 交给 `SessionLocal.prepareCommand()`（它的方法体与断点位置见第 11 章）。
+
 
 
 ## 3.3 Engine 层
@@ -345,7 +392,24 @@ Engine (全局入口)
 
 如图 3-8 所示，SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求，协调 `Parser` 和 `Prepared` 完成 SQL 编译，再将执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log，这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
 
-SessionLocal 同时负责锁管理。在 MVCC 模式下，写操作会在行级别加锁，锁信息存储在 `MVTable.rowLock` 的 MVMap 中。当多个会话同时修改同一行时，`TxDecisionMaker` 负责检测写冲突，决定哪个事务可以继续、哪个需要回滚。
+SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定，先提交者胜，后提交者回滚。
+
+编译入口把整段准备过程包在会话锁里，锁的粒度是会话而不是表：
+
+```java
+// SessionLocal.java:589-597
+    @Override
+    public CommandInterface prepareCommand(String sql) {
+        lock();
+        try {
+            return prepareLocal(sql);
+        } finally {
+            unlock();
+        }
+    }
+```
+
+`prepareLocal()` 才是真正的缓存查询、解析与优化；外面的 `lock()` / `unlock()` 保证同一会话不会并发编译两条语句。
 
 ---
 
@@ -368,6 +432,42 @@ SessionLocal 同时负责锁管理。在 MVCC 模式下，写操作会在行级�
 
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
+
+两个模板方法的默认实现都是“用错了就报错”，实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+
+```java
+// Prepared.java:226-253
+    /**
+     * Prepare this statement.
+     */
+    public void prepare() {
+        // nothing to do
+    }
+
+    /**
+     * Execute the statement.
+     *
+     * @return the update count
+     * @throws DbException if it is a query
+     */
+    public long update() {
+        throw DbException.get(ErrorCode.METHOD_NOT_ALLOWED_FOR_QUERY);
+    }
+
+    /**
+     * Execute the query.
+     *
+     * @param maxrows the maximum number of rows to return
+     * @return the result set
+     * @throws DbException if it is not a query
+     */
+    @SuppressWarnings("unused")
+    public ResultInterface query(long maxrows) {
+        throw DbException.get(ErrorCode.METHOD_ONLY_ALLOWED_FOR_QUERY);
+    }
+```
+
+基类只给两个入口，语句类型靠覆盖其中一个来说明自己是查询还是写操作。
 
 **子包**:
 
@@ -694,7 +794,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `IndexCursor.java` | 索引遍历游标，维护当前扫描位置 |
 | `Cursor.java` | 行迭代接口（`org/h2/index/Cursor.java`，仅含 `next()` 和 `get()`） |
 
-如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表，`TableFilter` 在 `findBestIndex()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
+如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表，`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
 
 **图 3-18: 索引扫描策略决策树**
 
@@ -733,7 +833,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
                 需要回表查询主键 → O(logN) 额外代价
 ```
 
-如图 3-19 所示，如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.findBestIndex()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
+如图 3-19 所示，如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
 
 **图 3-19: 主键索引与二级索引的数据流向**
 
@@ -796,6 +896,26 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `RootReference.java` | B-Tree 根节点的原子引用，是实现无锁读写的关键 |
 | `FreeSpaceBitSet.java` | 位图法管理 chunk 的可用空间 |
 | `DataUtils.java` | 内部工具方法：页类型标记、错误码、版本号编码 |
+
+关键类表第一行 `MVStore.java` 的入口是一个静态工厂，打开文件与打开内存库走同一条路：
+
+```java
+// MVStore.java:534-545
+    /**
+     * Open a store in exclusive mode. For a file-based store, the parent
+     * directory must already exist.
+     *
+     * @param fileName the file name (null for in-memory)
+     * @return the store
+     */
+    public static MVStore open(String fileName) {
+        HashMap<String, Object> config = new HashMap<>();
+        config.put("fileName", fileName);
+        return new MVStore(config);
+    }
+```
+
+`fileName` 传 `null` 就是内存库，其余配置一律默认；需要细调时用接受 `Map` 的构造器。
 
 **写流程**:
 以下四张图共同呈现同一条主线，按标号顺序阅读：图 3-20「MVMap 写入流程」、图 3-21「B-Tree 结构与页分裂」、图 3-22「Chunk 磁盘布局」、图 3-23「Checkpoint 与 Background Writer 流程」。三者连起来看，可以确认该主题从整体结构到具体实现的对应关系。
@@ -1201,12 +1321,12 @@ LRU 行为:
   访问: K → [K, J, I, H] (淘汰G!)
   访问: A → [A, K, J, I] (淘汰H! 再次重新加载A)
 
-  → 扫描污染问题: A 频繁访问, 但每次都被扫描"冷"数据挤出
+  → 扫描污染问题: A 频繁访问， 但每次都被扫描"冷"数据挤出
 
 LIRS 行为 (简化):
   维护两个集合:
-    - LIR (热数据, 高复用距离): 固定容量, 通常占 99%
-    - HIR (冷数据, 低复用距离): 剩余 1%
+    - LIR (热数据， 高复用距离): 固定容量， 通常占 99%
+    - HIR (冷数据， 低复用距离): 剩余 1%
 
   关键区别: LIR 集合中的热数据不会因为冷数据的访问而被淘汰。
   A 一旦被识别为热数据 (两次以上访问), 就留在 LIR 中。
@@ -1602,7 +1722,9 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 
 **关键类**:
 
-如图 3-40 所示，| 类名 | 职责 |
+如图 3-40 所示，
+
+| 类名 | 职责 |
 |------|------|
 | `LocalResult.java` | 内存结果集，支持 LIMIT / OFFSET 和 DISTINCT 的懒惰求值 |
 | `Row.java` / `SearchRow.java` / `DefaultRow.java` | 行数据的不同表示：Row 完整行、SearchRow 索引搜索行 |
@@ -1731,7 +1853,9 @@ FilePathEncrypt 在每次 I/O 操作时
 
 **关键类**:
 
-如图 3-43 所示，| 类名 | 职责 |
+如图 3-43 所示，
+
+| 类名 | 职责 |
 |------|------|
 | `Server.java` | 统一服务器入口，启动 TcpServer/PgServer/WebServer |
 | `Shell.java` | 交互式 SQL Shell 客户端 |
@@ -1927,7 +2051,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 | `CompressLZF.java` | LZF 快速压缩算法 | 压缩快、解压极快、压缩率 40-50%、默认选项 |
 | `CompressDeflate.java` | 标准 Deflate 压缩算法（ZIP 格式） | 压缩率高 50-70%、CPU 开销大、可选 |
 
-`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量, 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现，使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，通过简单的内存拷贝操作还原数据，解压速度可达压缩的 3-5 倍。
+`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量， 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现，使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，通过简单的内存拷贝操作还原数据，解压速度可达压缩的 3-5 倍。
 
 如图 3-47 所示，`CompressDeflate` 则使用 Java 标准库的 `java.util.zip.Deflater`，提供更高的压缩率但 CPU 开销显著增加。适用于存储空间敏感但读取频率较低的归档场景。
 
@@ -2269,7 +2393,13 @@ org.h2.tools            │ ~20   │ Server, Shell, Recover
 
 各包之间严格的单向依赖关系是 H2 架构设计的核心约束，也是理解整个代码库的导航地图。本章对每个核心包的结构分析为后续第4-5章《核心模块与流程》的深度源码解读奠定了基础——第4-5章将在本章包级分析的基础上，深入追踪 Command/Expression 模块的运行时行为和核心数据流。
 
-## 3.14 延伸思考
+## 3.14 常见误区
+
+- **误区**：`org.h2.jdbcx` 与 `org.h2.jdbc` 是两套独立的驱动实现，行为可能不同。
+  **为什么**：`JdbcDataSource.getConnection()` 只负责把 URL 与属性组装好（`jdbcx/JdbcDataSource.java:153`），
+  然后返回 `new JdbcConnection(...)`（`:155`）——与 `DriverManager` 拿到的是同一个引擎侧实现，差别只在入口。
+
+## 3.15 延伸思考
 
 **1. 🟢★ 包全景图中 engine / command / expression / table / index 承担了 SQL 从解析到执行的完整链路，为什么 Parser 被单独放在 command 包而不是按语法单元拆到 expression 包？**
 
@@ -2295,7 +2425,7 @@ org.h2.tools            │ ~20   │ Server, Shell, Recover
 
 > 回顾：§3.8 FileSystem 层 + §3.11 安全与工具中 FilePath 装饰器的位置。
 
-## 3.15 延展阅读
+## 3.16 延展阅读
 
 - H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html`) — 各层组件概述
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系

@@ -2,8 +2,14 @@
 
 > **本文件内容**：本篇承接 6.1-6.3 的 B-Tree、Copy-on-Write 与 MVCC 基础，转入第6章的存储算法部分：Chunk 压缩整理（6.4）、LIRS 缓存替换（6.5）、磁盘空间管理（6.6）和 MVStore 平衡（6.7）。关注点从”页面和版本如何在内存中组织”转为”这些页面如何落盘、缓存、回收并保持树结构稳定”。完整算法索引见 ch6-1 开头的索引表。
 > **术语参考**: 本篇涉及的专业术语详见书末[术语表](back/glossary.md)。
+> **章节要点**:
+> - 解释 Chunk 的 append-only 写入与定期 compact 如何在写入性能与空间利用率之间取舍
+> - 说明 LIRS 如何用近期访问与频繁访问两级历史抵抗扫描污染
+> - 描述 Free Space 的空间位图如何回收页面并再次分配
+> - 说出 MVStore 自动平衡在长时间运行中的作用
+>
 
-## 6.4 Chunk 压缩整理
+## 6.8 Chunk 压缩整理
 
 ### 6.4.1 核心描述
 
@@ -53,31 +59,21 @@ Chunk 元数据（mvstore/Chunk.java:26-）:
 
 **两阶段压缩算法：**
 
-```text
-Phase 1 - compact(thresholdFillRate, maxWriteSize):
+压缩分两个相位，`MVStore.compact()` 先跑 Phase 1 再调 Phase 2，两者的阈值都来自配置：
 
-  1. 扫描所有 Chunk，收集填充率低于 thresholdFillRate 的 Chunk
-  2. 对每个选中的 Chunk：
-     a. 遍历其中的所有页面
-     b. 对每个存活页面（pageCountLive）：
-        - 将页面数据写入到新的 Chunk（同时更新映射关系）
-     c. 标记旧 Chunk 为 rewritable
-  3. 将新 Chunk 写入磁盘
-  4. 更新元数据映射
+**Phase 1：重写低填充率的 Chunk（回收内部碎片）**
 
-  阈值：thresholdFillRate = (int) (80 * 1024 / 1024) = 80%
-  即：填充率低于 80% 的 Chunk 进入整理范围
+1. 扫描所有 Chunk，收集填充率低于 `thresholdFillRate` 的那些。默认阈值 `thresholdFillRate = (int) (80 * 1024 / 1024) = 80%`，即填充率低于 80% 的 Chunk 进入整理范围。
+2. 对每个选中的 Chunk，遍历它的页面，把每个存活页面写入新的 Chunk，同时更新映射关系。
+3. 标记旧 Chunk 为 rewritable，写入新 Chunk，然后更新元数据映射。
 
-Phase 2 - compactMoveChunks(moveSize):
+**Phase 2：搬走文件前部的 Chunk（回收外部碎片）**
 
-  如图 6-24 所示，1. 收集文件前部需要移动的 Chunk
-  2. 根据 getMovePriority 排序（从高到低）
-  3. 对每个高优先级的 Chunk：
-     a. 将 Chunk 的存活页面重写到文件末尾（或空闲区域）
-     b. 更新元数据
-  4. 检查文件末尾是否形成连续空闲区域
-  5. 如果尾部空闲区域足够大 → truncate 文件
-```
+1. 收集文件前部需要移动的 Chunk，按 `getMovePriority` 从高到低排序。
+2. 对每个高优先级的 Chunk，把它的存活页面重写到文件末尾或空闲区域，并更新元数据。
+3. 检查文件末尾是否形成连续空闲区域；足够大时 `truncate` 文件。
+
+两个相位作用在同一张布局图上（图 6-24），分工可以从阈值看出来：Phase 1 只看单个 Chunk 的填充率，能合并零碎页却不改变 Chunk 的物理位置；Phase 2 只看位置，把挡在前面的 Chunk 搬到尾部，好让文件尾可以被截短。
 
 ### 6.4.2 Chunk 在文件中的布局（压缩前）
 
@@ -356,6 +352,21 @@ Phase 2 压缩过程：
 
 ### 6.4.5 FreeSpaceBitSet 状态转换
 
+释放一段空间就是把对应位清零，并用断言挡住重复释放：
+
+```java
+// FreeSpaceBitSet.java:196-202
+    public void free(long pos, int length) {
+        int start = getBlock(pos);
+        int blocks = getBlockCount(length);
+        assert set.nextClearBit(start) >= start + blocks :
+                "Double free: " + Integer.toHexString(start) + "/" + Integer.toHexString(blocks) + " " + this;
+        set.clear(start, start + blocks);
+    }
+```
+
+这段释放逻辑的重点在那行 `assert`：重复释放不是静默把别人的位清掉，而是在开断言时当场失败，错误信息带上块号与位图内容。
+
 **图 6-27: FreeSpaceBitSet 状态转换**
 
 ```text
@@ -411,11 +422,9 @@ Chunk 生命周期在 FreeSpaceBitSet 中的表示：
   └─────────────────────────────────────────────────────────────────┘
 ```
 
-**FreeSpaceBitSet 分配失败的碎片根因分析：**
+**首次适配（first-fit）分配留下的碎片：**
 
 ```text
-碎片产生的根本原因——first-fit 分配策略的副作用：
-
 insert 序列导致碎片:
 
   初始:   [░░░░░░░░░░░░░░░░░░░░]  (全部空闲)
@@ -426,26 +435,11 @@ insert 序列导致碎片:
   put D:  [░░░░████████████░░░░]
 
   最终碎片: 前部 4 个空闲块无法满足大分配
-
-碎片类型:
-  1. 外部碎片: 空闲块分散在各处，无法形成大块连续空间
-  2. 内部碎片: 已分配的块中未使用的空间（Chunk 内死亡页面）
-
-  外部碎片示例:
-    blocks: [free][used][free][used][free][used]...
-    每个空闲块都很小 (< 10 blocks)
-    无法分配 10+ 连续块
-
-  内部碎片示例:
-    Chunk 内容: [live][dead][live][dead][dead][live]
-    物理上已分配，但内部页面大部分已死亡
-    填充率只有 40%
-
-  如图 6-28 所示，碎片缓解:
-    Phase 1: 回收内部碎片 (重写低填充率 Chunk)
-    Phase 2: 消除外部碎片 (移动孤岛 Chunk)
-    truncate: 回收文件尾部空闲空间
 ```
+
+碎片分两类。外部碎片是空闲块分散在各处、凑不出大块连续空间：块序列若是 `[free][used][free][used][free][used]`，每段空闲都小于 10 块，任何 10 块以上的分配都要靠扩展文件满足。内部碎片是已分配空间里的死页面：一个 Chunk 的内容可能是 `[live][dead][live][dead][dead][live]`，物理上已分配，填充率却只有 40%。
+
+如图 6-28 所示，两类碎片各有一个消除相位：Phase 1 重写低填充率 Chunk 回收内部碎片，Phase 2 移动孤岛 Chunk 消除外部碎片，最后由 `truncate` 回收文件尾部的空闲空间。
 **图 6-28: 外部碎片 vs 内部碎片的消除方式对比**
 ```text
 两种碎片类型的产生原因与 Chunk 压缩的消除方式：
@@ -845,7 +839,7 @@ Append-only + Compaction vs. In-place Update 的决策树：
 
 ---
 
-## 6.5 LIRS 缓存替换
+## 6.9 LIRS 缓存替换
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#caching`)
 > 指出 LIRS 缓存在 page 级别工作，且能抵抗扫描操作对缓存的污染。
@@ -895,50 +889,95 @@ Stack S:    [LIR, LIR, LIR, HIR, LIR, LIR, HIR, ...]
 
 Queue Q:    [HIR, HIR, HIR, HIR(Non-Resident), HIR(Non-Resident)]
               ↑                                       ↑
-            队首 (最早, 即将驱逐)                 队尾 (最新)
-```text
+            队首 (最早， 即将驱逐)                 队尾 (最新)
 
-**算法流程：**
+**算法流程——未命中路径（`CacheLongKeyLIRS.java:891-915`）：**
 
-```
 ```java
-LIRS 缓存操作算法:
+// CacheLongKeyLIRS.java:891-915
+        private void evict() {
+            do {
+                evictBlock();
+            } while (usedMemory > maxMemory);
+        }
 
-cacheMiss(key):
-    if cache is full:
-        // 从栈底驱逐非 LIR 条目
-        while stackBottom is LIR:
-            remove non-resident HIR from stack bottom
-        evict = stackBottom  // 必定是 Resident HIR
-        evict from cache
-        move evict to Queue as Non-Resident HIR
-    load new entry
-    add to Stack top as HIR
-    // 如果 Stack 中 LIR 过多，调整
-    adjustStack()
-
-cacheHit(key, entry):
-    if entry is in Stack (LIR or recently accessed HIR):
-        move to Stack top
-        if entry was HIR:
-            promote to LIR  // HIR → LIR 晋升
-            demote stack-bottom LIR to HIR
-            // 将降级的 LIR 移至 Queue 队尾
-    if entry is in Queue (Resident HIR):
-        // 非栈中 Resident HIR
-        if entry in Stack:  // 已在栈中
-            move to Stack top
-        else:
-            // CacheLongKeyLIRS 的实现简化：
-            // 如果命中 Queue 中的条目，提高其优先级
-            promoteToLir(entry)
-
-如图 6-30 所示，cacheHitNonResident(key):
-    // 非驻留 HIR 被命中 → 说明它其实很热
-    load from disk as LIR
-    demote stack-bottom LIR to HIR
-    // 更新 Queue
+        private void evictBlock() {
+            // ensure there are not too many hot entries: right shift of 5 is
+            // division by 32, that means if there are only 1/32 (3.125%) or
+            // less cold entries, a hot entry needs to become cold
+            while (queueSize <= ((mapSize - queue2Size) >>> 5) && stackSize > 0) {
+                convertOldestHotToCold();
+            }
+            // the oldest resident cold entries become non-resident
+            while (usedMemory > maxMemory && queueSize > 0) {
+                Entry<V> e = queue.queuePrev;
+                usedMemory -= e.memory;
+                removeFromQueue(e);
+                e.reference = new WeakReference<>(e.value);
+                e.value = null;
+                addToQueue(queue2, e);
+                // the size of the non-resident-cold entries needs to be limited
+                trimNonResidentQueue();
+            }
+        }
 ```
+
+未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留，只留一个弱引用，并用 `trimNonResidentQueue()` 限制非驻留队列长度。
+
+**算法流程——命中路径（`CacheLongKeyLIRS.java:741-786`）：**
+
+```java
+// CacheLongKeyLIRS.java:741-786
+        private void access(Entry<V> e) {
+            if (e.isHot()) {
+                if (e != stack.stackNext && e.stackNext != null) {
+                    if (stackMoveCounter - e.topMove > stackMoveDistance) {
+                        // move a hot entry to the top of the stack
+                        // unless it is already there
+                        boolean wasEnd = e == stack.stackPrev;
+                        removeFromStack(e);
+                        if (wasEnd) {
+                            // if moving the last entry, the last entry
+                            // could now be cold, which is not allowed
+                            pruneStack();
+                        }
+                        addToStack(e);
+                    }
+                }
+            } else {
+                V v = e.getValue();
+                if (v != null) {
+                    removeFromQueue(e);
+                    if (e.reference != null) {
+                        e.value = v;
+                        e.reference = null;
+                        usedMemory += e.memory;
+                    }
+                    if (e.stackNext != null) {
+                        // resident, or even non-resident (weak value reference),
+                        // cold entries become hot if they are on the stack
+                        removeFromStack(e);
+                        // which means a hot entry needs to become cold
+                        // (this entry is cold, that means there is at least one
+                        // more entry in the stack, which must be hot)
+                        convertOldestHotToCold();
+                    } else {
+                        // cold entries that are not on the stack
+                        // move to the front of the queue
+                        addToQueue(queue, e);
+                    }
+                    // in any case, the cold entry is moved to the top of the stack
+                    addToStack(e);
+                    // but if newly promoted cold/non-resident is the only entry on a stack now
+                    // that means last one is cold, need to prune
+                    pruneStack();
+                }
+            }
+        }
+```
+
+命中分两支走。热条目（`e.isHot()`）不每次都移动，只有距上次上移已经隔了 `stackMoveDistance` 次其他条目的移动时才移回栈顶；移走的是栈底条目时还要 `pruneStack()` 保证栈底不是热条目。冷条目先出队：若身上还挂着弱引用（非驻留），取出值并计入已用内存；若它还在栈上（驻留或非驻留的冷条目），就借 `convertOldestHotToCold()` 把栈底最老的热条目降为冷，维持热冷比例；不在栈上的冷条目则挪到队首。最后把该条目压到栈顶并再 `pruneStack()`——如图 6-30 所示，一次命中最多引起栈与队列上的四处改动。
+
 **图 6-30: LIRS 数据结构与状态流转**
 LIRS 两种数据结构 (Stack S + Queue Q) 的协同工作:
 
@@ -1653,7 +1692,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 
 ---
 
-## 6.6 空闲空间管理
+## 6.10 空闲空间管理
 
 ### 6.6.1 核心描述
 
@@ -1680,58 +1719,56 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
     每个 long = 64 bits
     BitSet.nextClearBit(i) 和 nextSetBit(i) 由 JVM 内部优化
     使用 CPU 的位扫描指令（BSF/BSR/LZCNT）实现 O(1) 查找
-```text
 
-**allocate 算法（first-fit）：**
+**`FreeSpaceBitSet.allocate()`（first-fit，`FreeSpaceBitSet.java:140-169`）：**
 
-```
 ```java
-allocate(blocks):
-    // FreeSpaceBitSet.java:140-169 — first-fit 分配
-    int i = start;
-    while (true) {
-        int startBit = set.nextClearBit(i);       // 找首个空闲 bit
-        if (startBit < 0) { set.set(startBit, startBit + blocks); return startBit; }
-        int endBit = set.nextSetBit(startBit + 1); // 找之后的占用 bit
-        if (endBit < 0) { set.set(startBit, startBit + blocks); return startBit; }
-        int free = endBit - startBit;
-        if (free >= blocks) { set.set(startBit, startBit + blocks); return startBit; }
-        i = endBit;                                // 不够大，继续搜索
-        if (i >= fileLength) { set.set(startBit, startBit + blocks); return startBit; }
+// FreeSpaceBitSet.java:140-169
+    private int allocate(int blocks, int reservedLow, int reservedHigh, boolean allocate) {
+        int freeBlocksTotal = 0;
+        for (int i = 0;;) {
+            int start = set.nextClearBit(i);
+            int end = set.nextSetBit(start + 1);
+            int freeBlocks = end - start;
+            if (end < 0 || freeBlocks >= blocks) {
+                if ((reservedHigh < 0 || start < reservedHigh) && start + blocks > reservedLow) { // overlap detected
+                    if (reservedHigh >= 0) {
+                        freeBlocksTotal += freeBlocks;
+                        i = reservedHigh;
+                        continue;
+                    }
+                }
+                assert set.nextSetBit(start) == -1 || set.nextSetBit(start) >= start + blocks :
+                        "Double alloc: " + Integer.toHexString(start) + "/" + Integer.toHexString(blocks) + " " + this;
+                if (allocate) {
+                    set.set(start, start + blocks);
+                } else {
+                    failureFlags <<= 1;
+                    if (end < 0 && freeBlocksTotal > 4 * blocks) {
+                        failureFlags |= 1;
+                    }
+                }
+                return start;
+            }
+            freeBlocksTotal += freeBlocks;
+            i = end;
+        }
     }
 ```
-```text
 
-**碎片检测（isFragmented）：**
+扫描用 `BitSet.nextClearBit()` 找下一段空闲的起点、`nextSetBit()` 找它之后第一个占用位，两者之差就是这段的块数：够 `blocks` 就一直置位到 `start + blocks` 并返回起点，不够就跳到这个占用位继续找。`end < 0` 表示这一段之后已无占用位，它一直延续到文件末尾，可以就地分配、由调用方扩文件。`predictAllocation()`（`FreeSpaceBitSet.java:132`）用同样的扫描但传 `allocate=false`，只预测落点、不置位，`RandomAccessStore` 用它算下一个 Chunk 应该落在哪里（`RandomAccessStore.java:396`）。
 
-```
+**碎片检测（`FreeSpaceBitSet.isFragmented()`，`FreeSpaceBitSet.java:136-138`）：**
+
 ```java
-failureFlags: 4 位左移位寄存器
-
-每次 allocate 失败（找不到足够大的连续空闲区域）:
-  failureFlags = (failureFlags << 1) | 1
-
-每次 allocate 成功:
-  failureFlags <<= 1
-
-isFragmented = Integer.bitCount(failureFlags & 0x0F) > 1
-  // 最近 4 次 allocate 中有至少 2 次失败 → 碎片严重
-
-  示例:
-    操作           failureFlags    说明
-    初始            0000
-    成功分配         0000          左移, 末位=0
-    失败分配         0001          左移, 末位=1
-    失败分配         0011
-    成功分配         0110
-    失败分配         1101
-    失败分配         1011
-    检查: bitCount(1011 & 1111) = 3 > 1 → 碎片严重 ✓
-
-  如图 6-38 所示，碎片处理的流程:
-    isFragmented == true → 触发 Phase 2 压缩
-    压缩完成后重置 failureFlags = 0
+// FreeSpaceBitSet.java:136-138
+    boolean isFragmented() {
+        return Integer.bitCount(failureFlags & 0x0F) > 1;
+    }
 ```
+
+`failureFlags` 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数，超过 1 就判碎片严重，`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
+
 **图 6-38: BitSet 空间管理的层次结构**
 ```text
 FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
@@ -2631,35 +2668,20 @@ getMovePriority 的计算原理和示例：
 
 **first-fit vs. best-fit：** first-fit 分配更快（找到第一个合适的就返回），best-fit 需要全扫描但碎片更少。H2 选择 first-fit 并配合后台整理（compactMoveChunks）来减轻碎片问题。
 
-```text
-first-fit vs best-fit 对比:
+分配序列 `allocate(3)`、`free(0,2)`、`allocate(4)` 走两种策略的结果不同：
 
-  分配序列: allocate(3), free(0,2), allocate(4)
+| 步骤 | First-fit | Best-fit |
+| --- | --- | --- |
+| `allocate(3)` | 分配 block 0–2 | 分配 block 0–2 |
+| `free(0,2)` | block 0–1 变为空闲 | block 0–1 变为空闲 |
+| `allocate(4)` | 跳过 block 0–1（太小），分配 block 3–6 | 扫描所有空闲区域：block 0–1 只有 2 块、不够，block 10–20 有 11 块、略大，于是分配 block 10–13 |
+| 结果 | block 0–1 成为无法使用的小碎片 | 没有小碎片，但多扫了一遍空闲区域 |
 
-  First-fit:
-    步骤 1: allocate(3) → 分配 block 0-2
-    步骤 2: free(0,2)   → block 0-1 空闲
-    步骤 3: allocate(4) → 跳过 block 0-1 (太小), 分配 block 3-6
-    结果: block 0-1 成为无法使用的小碎片
-
-  Best-fit:
-    步骤 1: allocate(3) → 分配 block 0-2
-    步骤 2: free(0,2)   → block 0-1 空闲
-    步骤 3: allocate(4) → 扫描所有空闲区域, 找到最匹配的
-              block 0-1: 大小 2, 不够
-              block 10-20: 大小 11, 略大
-              → 分配 block 10-13
-    结果: 没有小碎片, 但扫描了更多区域
-
-  H2 选 first-fit:
-    因为 H2 有后台压缩 (compactMoveChunks)
-    压缩会合并碎片区域
-    不需要 best-fit 的额外扫描开销
-```
+H2 选 first-fit：后台压缩（`compactMoveChunks`）会合并碎片区域，不值得为 best-fit 的额外扫描付代价。
 
 如图 6-50 所示，---
 
-## 6.7 MVStore 平衡（分裂/合并）
+## 6.11 MVStore 平衡（分裂/合并）
 
 **图 6-50: Tokenizer/Parser 两阶段架构的职责分离**
 
@@ -2776,42 +2798,44 @@ splitCondition = keyCount > store.getKeysPerPage()
     getMemory() 超过 maxPageSize，此时不需要分裂。
     只有键数量足够多时分裂才有意义。
     叶子节点需要 keyCount > 1，内部节点需要 keyCount > 2。
-```text
+**分裂算法（`MVMap.java:1783-1811`）：**
 
-**分裂算法（MVMap.java:1776-1801）：**
-
-```
 ```java
-// 在 DecisionMaker.decide() 的 PUT 分支中触发
-
-// 对当前路径上的每个页面检查是否太满
-while (page is full):        // 循环向上传播
-    at = keyCount >> 1       // 中位数分裂点（整数除法）
-    k = page.getKey(at)      // 中位键（将提升到父节点）
-    split = page.split(at)   // 创建右兄弟页面
-    
-    if parent == null:
-        // 根节点分裂 → 提升树高度
-        // 创建新的根节点，包含一个键和两个子节点
-        keys[0] = k           // 中位键成为新根的唯一键
-        children[0] = page    // 左子节点 = 原页面(左半部分)
-        children[1] = split   // 右子节点 = 新页面(右半部分)
-        root = new NonLeaf(keys, children, totalCount, ...)
-        return                // 结束，这是树高度增加的唯一时机
-    else:
-        // 非根节点：将分裂结果插入父节点
-        // 用 split 替换父节点中原来的子引用
-        parent.setChild(index, split)
-        // 在 index 位置插入中位键和原页面引用
-        parent.insertNode(index, k, page)
-        page = parent         // 继续检查父节点是否也满了
-        // (循环继续)
+// MVMap.java:1783-1811
+                        p.insertLeaf(-index - 1, key, value);
+                        int keyCount;
+                        MVStore store = map.store;
+                        while ((keyCount = p.getKeyCount()) > store.getKeysPerPage()
+                                || p.getMemory() > store.getMaxPageSize()
+                                && keyCount > (p.isLeaf() ? 1 : 2)) {
+                            long totalCount = p.getTotalCount();
+                            int at = keyCount >> 1;
+                            K k = p.getKey(at);
+                            Page<K,V> split = p.split(at);
+                            unsavedMemory += p.getMemory() + split.getMemory();
+                            // if root was split, create a new root with two children (increase tree height)
+                            if (pos == null) {
+                                K[] keys = p.createKeyStorage(1);
+                                keys[0] = k;
+                                Page.PageReference<K,V>[] children = Page.createRefStorage(2);
+                                children[0] = new Page.PageReference<>(p);
+                                children[1] = new Page.PageReference<>(split);
+                                p = Page.createNode(map, keys, children, totalCount, 0);
+                                return new CursorPos<>(p, unsavedMemory, pos);
+                            }
+                            Page<K,V> c = p;
+                            p = pos.page;
+                            index = pos.index;
+                            pos = pos.parent;
+                            p = p.copy();
+                            p.setChild(index, split);
+                            p.insertNode(index, k, c);
+                        }
 ```
-```text
+
 
 **合并（树深度折叠）：**
 
-```
 ```java
 // DecisionMaker.decide() 的 REMOVE 分支
 
@@ -2968,7 +2992,7 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
     11万-530万     稳定增长       4          4
 
   查找性能与树高度的关系:
-    树高度 = N 时, 每次查找需要访问 N 个页面
+    树高度 = N 时， 每次查找需要访问 N 个页面
     如果页面在缓存中: 每次页面访问 ~1 μs
     如果页面在磁盘:  每次页面访问 ~1 ms (1000x 差距)
     因此降低树高度对 I/O 密集型负载尤为重要
@@ -2980,7 +3004,7 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
     小 keysPerPage → 树高, 但 COW 复制更小页面
 ```
     默认 48 是经过实测的平衡点
-    内存充足时增大, 写入密集时减小
+    内存充足时增大， 写入密集时减小
 分裂和合并两个操作在触发条件、影响范围和传播方向上的详细对比:
 
   分裂 (Split)                                   合并 (Merge)
@@ -3142,7 +3166,7 @@ split at = keyCount >> 1 的中位数分裂效果：
 
     父节点 (NonLeaf):
       keys:   [ "cherry" ]    ← 插入的中位键
-      children: [ 左页, 右页 ]
+      children: [ 左页， 右页 ]
       之前: 父节点指向左页
       之后: 父节点指向左页 和 右页（通过 setChild + insertNode）
 
@@ -3411,12 +3435,12 @@ split at = keyCount >> 1 的中位数分裂效果：
       PUT 到达目标叶子 → 如果满则分裂 → 插入父节点
       → 如果父节点满则继续分裂 → ... → 直到根
 ```
-      优点: 只在必要时分裂, 传播路径确定
+      优点: 只在必要时分裂， 传播路径确定
 
     如图 6-58 所示，自顶向下 (传统 B-Tree):
       插入路径上预先分裂所有满节点
-      优点: 不需要向上传播, 一次遍历完成
-      缺点: 预测性分裂, 可能做不必要的工作
+      优点: 不需要向上传播， 一次遍历完成
+      缺点: 预测性分裂， 可能做不必要的工作
 
 ### 6.7.4 合并时树折叠过程
 
@@ -3609,15 +3633,17 @@ totalCount == 1 触发条件在不同数据量下的触发概率:
   └────────────┴────────────┴───────────────────┴─────────────────┘
 ```
 
-  100 万条记录的实际场景:
+100 万条记录的删除场景可以按删除比例读成一张表：
 
-```text
-    删除 50 万条 -> 剩余 50 万条 -> 永不触发合并
-    删除 90 万条 -> 剩余 10 万条 -> 永不触发合并
-    删除 99 万条 -> 剩余 1 万条 -> 几乎为 0 概率
-    删除 99.9 万条 -> 剩余 1000 条 -> 0.1% 概率
-    删除 99.99 万条 -> 剩余 100 条 -> 1% 概率
-```
+| 删除量 | 剩余 | 触发合并的概率 |
+| --- | --- | --- |
+| 50 万 | 50 万 | 不触发 |
+| 90 万 | 10 万 | 不触发 |
+| 99 万 | 1 万 | 几乎为 0 |
+| 99.9 万 | 1000 | 0.1% |
+| 99.99 万 | 100 | 1% |
+
+阈值来自上表最后一行：填充率降到 1/1000 以下才谈得上触发，所以删除一半记录不会引起任何合并动作。
 
   合并策略对比总结:
 
@@ -3757,7 +3783,7 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
 ```
     totalCount = 1! (只有 L5 有 2 个键... 等等)
 
-    等等, 删除 60 后 totalCount = 2 (L5 有 100, 110)
+    等等， 删除 60 后 totalCount = 2 (L5 有 100, 110)
     还需要删除更多...
 
   阶段 4 (修正): 删除 L5 的一条数据
@@ -3788,7 +3814,7 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
     N2.keyCount = 2 > 1 → 不合并!
 ```
 
-    等等, 为什么 totalCount=1 但 N2 还有 2 个键?
+    等等， 为什么 totalCount=1 但 N2 还有 2 个键?
 
     totalCount 是整个树的条目总数
     totalCount=1 表示整棵树只剩 1 个有效条目
@@ -4163,7 +4189,7 @@ keysPerPage 和 maxPageSize 参数对不同负载场景的影响:
 
     场景: 大值存储 (每行 > 1KB)
       默认配置: keysPerPage=48, maxPageSize=4KB
-      问题: maxPageSize 很快达到, 分裂频繁, 树高度增长
+      问题: maxPageSize 很快达到， 分裂频繁， 树高度增长
       调整: keysPerPage=16, maxPageSize=16KB
       效果:
 
@@ -4189,7 +4215,7 @@ keysPerPage 和 maxPageSize 参数对不同负载场景的影响:
 
     场景: 混合负载
       默认配置: keysPerPage=48, maxPageSize=4KB
-      这是 H2 的默认值, 适合大多数嵌入式场景
+      这是 H2 的默认值， 适合大多数嵌入式场景
       不需要调整
 四种典型工作负载下 B-Tree 分裂和合并的行为模式:
 
@@ -4210,7 +4236,7 @@ keysPerPage 和 maxPageSize 参数对不同负载场景的影响:
 ```text
       第 48 条:    第一次分裂 → 树高度=2
 ```
-      第 49-2303 条: 稳定填充, 内部节点逐步扩展
+      第 49-2303 条: 稳定填充， 内部节点逐步扩展
 
 ```text
       第 2304 条:   第二次根分裂 → 树高度=3
@@ -4513,41 +4539,16 @@ H2 使用 `keyCount >> 1`（中位数）分裂。这是最简单且最有效的�
   性质 3: 计算只需 1 个移位操作 → 极快
   性质 4: 与键内容无关 → 任何键类型都适用
 ```
-```text
 
-**为什么分裂传播向上而不是递归：**
+`MVMap` 的插入不递归。`while` 循环检查当前页是否太满，太满就分裂并把游标挪到父节点继续检查，直到根节点——分裂沿路径向上传播，而不是靠函数返回值把分裂结果一层层交回去。这样做有两个后果，都能从上面的摘录读出来：循环里没有栈帧，分裂次数只受树高限制而不受调用栈深度限制；父节点早已是 COW 副本（`p = p.copy()`），把分裂出的 `split` 挂回去就是就地写，不需要返回值传递。
 
-`while` 循环检查当前页是否太满，太满则分裂并继续向上检查父节点。这是迭代方式而非递归，避免了递归深度受限于树高度可能导致的栈溢出，同时 COW 路径复制自然完成了"向上传播"的工作。
+与传统 B-Tree 的写法对比，差别只在"谁来处理分裂结果"：
 
-```
-```java
-递归 vs 迭代分裂传播:
-
-  递归方式 (如传统 B-Tree):
-    insert(Node, key, value):
-        if Node.isFull():
-            left, splitKey, right = split(Node)
-            return (left, splitKey, right)  ← 返回给上一层
-        # 需要父节点处理返回的分裂结果
-        # 递归深度 = 树高度
-
-  迭代方式 (H2 的 MVStore):
-    while(page is full):  ← 迭代, 非递归
-        split = page.split(at)
-        if parent == null:
-            create new root   ← 树高度增加
-            break
-        else:
-            parent.insertNode(...)
-            page = parent     ← 向上移动
-    # 循环深度 = 直到根节点
-    # 不需要栈帧, 只需要 page 变量的引用
-
-  差异总结:
-    递归: 需要在返回时处理结果, 栈深度 = 树高度
-    迭代: 在当前帧中持续处理, 只用一个 page 变量向上遍历
-    H2 选择迭代因为: (1)避免栈溢出 (2)COW 路径复制已处理了父节点引用
-```
+| 维度 | 递归写法（传统 B-Tree） | 迭代写法（`MVMap`） |
+| --- | --- | --- |
+| 分裂结果的传递 | 返回值交回上一层 | 就地写入已复制的父节点 |
+| 栈深度 | 等于树高 | 不用栈帧，只用一个游标 |
+| 树高增长 | 由返回值一路带上去 | `pos == null` 时当场建新根 |
 
 **合并策略的保守性：**
 
@@ -4567,7 +4568,7 @@ H2 的合并只在"删除后仅剩一个子节点"时触发（树深度折叠）
   保守设计的实际效果:
     - 100 万条记录删除 50 万: 0 次合并(填充率仍 > 50%)
     - 100 万条记录删除 99 万: 1 次合并(仅剩 < 1%)
-    - 100 万条记录删除 99.9999万: 可能触发,但这种情况极少
+    - 100 万条记录删除 99.9999万: 可能触发，但这种情况极少
     - 大部分应用场景中合并从未真正触发过！
 
   代价分析:
@@ -4611,37 +4612,59 @@ H2 的合并只在"删除后仅剩一个子节点"时触发（树深度折叠）
 ```
 
 ---
-## 6.8 本章小结
+## 6.12 本章小结
 
-Chunk 的压缩整理、LIRS 缓存替换、Free Space 分配回收和 MVStore 平衡机制共同构成了 MVStore 存储引擎的自动维护体系。Chunk 的 append-only 写入和定期 compact 平衡了写入性能和空间利用率；LIRS 通过区分近期访问和频繁访问的 page 来抵抗扫描污染；Free Space 的空间位图管理和 MVStore 的自动平衡确保存储系统在长时间运行后仍能保持稳定性能。
 
-## 6.9 延伸思考
+Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平衡机制，共同构成存储引擎的自动维护体系：
+
+- **Chunk 压缩整理**：append-only 写入配合定期 compact，在写入性能与空间利用率之间取得平衡。
+- **LIRS 缓存替换**：区分近期访问与频繁访问的 page，抵抗全表扫描带来的缓存污染。
+- **Free Space 分配回收**：用空间位图管理碎片，让释放的页面能被重新分配而不是只增不减。
+- **MVStore 自动平衡**：在长时间运行后仍维持稳定的树高与读写代价。
+
+这四项都不直接出现在 SQL 语义里，却决定了数据库跑久之后是否还快。
+
+## 6.13 常见误区
+
+- **误区**：跑一次 `MVStore.compact(...)` 就能把文件缩回去，回收量等于重写掉的死页总量。
+  **为什么**：这个方法的约定只是「提高填充率」：填充率已经高于目标值就什么都不做（`MVStore.java:1122`），空 chunk 不被覆盖，所以不保证文件变小（`MVStore.java:1125`）。
+  另一半限制同样写在方法说明里：只有已打开的 map 的页能搬，未打开的 map 仍引用旧 chunk，搬了会让引用悬空（`MVStore.java:1128`）——这就是压缩前要先把所有 map 打开的原因。
+
+- **误区**：一个块一旦被 LIRS 判为 hot，就有了保护，除非冷数据被清空否则不会被淘汰。
+  **为什么**：`CacheLongKeyLIRS.evictBlock` 每次回收之前先看冷热比例，冷条目不足 1/32 时把最老的 hot 条目降回 cold（`CacheLongKeyLIRS.java:901`），随后照常驱逐。
+  hot 不是一个保护级别，而是「在 stack 上」这个位置；降级就是把条目从 stack 挪到 queue。
+
+- **误区**：被驱逐的块留在 non-resident 队列里，访问历史会一直保存，扫描之后再访问热键仍算二次访问。
+  **为什么**：non-resident 队列（queue2）有上限——`trimNonResidentQueue` 用常驻条目数乘比例算出允许的长度，超出的条目直接从 map 删掉（`CacheLongKeyLIRS.java:917`）。
+  隔得够久再访问同一个键，缓存已经不认识它了。
+
+## 6.14 延伸思考
 
 **1. 🟢★ Chunk 采用 append-only 写入并周期性 compact。请说明一次 compact 之后旧 Chunk 的页面为什么仍可能被读取，以及读取方依靠什么区分有效页面与废弃页面。**
 
-> 提示：从 §6.4 的 Chunk 目录表（ToC）与页面的 pos 字段入手，思考「已持久化」与「已废弃」两种状态的区别。
+> 提示：从 §6.8 的 Chunk 目录表（ToC）与页面的 pos 字段入手，思考「已持久化」与「已废弃」两种状态的区别。
 >
-> 回顾：§6.4 Chunk 压缩整理 + §9.3 Chunk 文件布局。
+> 回顾：§6.8 Chunk 压缩整理 + §9.3 Chunk 文件布局。
 
 **2. 🔵★★ LIRS 通过区分「近期访问」与「频繁访问」来抵抗扫描污染。请构造一个访问序列，说明 LRU 会把热页淘汰而 LIRS 不会。**
 
 > 提示：让一次大范围顺序扫描穿过缓存，观察 LRU 的栈式淘汰与 LIRS 的局部分层分别在哪个时刻丢掉热页。
 >
-> 回顾：§6.5 LIRS 缓存替换。
+> 回顾：§6.9 LIRS 缓存替换。
 
 **3. 🔵★★ 空闲空间的位图管理决定了 Chunk 复用效率。请说明为什么 H2 不在删除页面时立即回写文件，而要把回收推迟到 Chunk 级。**
 
 > 提示：考虑追加写模型下「删除」的成本——若每次删除都回写原位置，会与 append-only 的写入路径冲突。
 >
-> 回顾：§6.6 空闲空间管理 + §5.7 空间整理 (Compaction)。
+> 回顾：§6.10 空闲空间管理 + §5.7 空间整理 (Compaction)。
 
 **4. 🟠★★★ MVStore 的自动平衡在分裂之外还要处理合并。请说明如果只分裂不合并，键值分布长期演化会出现什么形态，并给出一个能观测到该形态的统计量。**
 
 > 提示：随机插入大量键后删除大部分，观察页面平均填充率与 B-Tree 深度的变化趋势。
 >
-> 回顾：§6.7 MVStore 平衡（分裂与合并）+ §6.1 B-Tree 索引。
+> 回顾：§6.11 MVStore 平衡（分裂与合并）+ §6.1 B-Tree 索引。
 
-## 6.10 延展阅读
+## 6.15 延展阅读
 
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#logStructured`) — Log Structured 存储设计
 - H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#caching`) — LIRS 缓存机制

@@ -22,7 +22,9 @@ TAGS = ('layer:infra', 'tier:fast')
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
-STEPS_REL = 'render/pdf_toc_links.py'
+# any script the wiring table carries, used to prove a dropped step is reported;
+# it must be a step, not a module that another step merely imports
+STEPS_REL = 'render/to_epub.py'
 
 
 _CACHE: dict = {}
@@ -84,7 +86,12 @@ class InterpreterGuardCase(unittest.TestCase):
         self._saved = os.environ.pop('BOOK_ALLOW_SYSTEM_PYTHON', None)
 
     def tearDown(self):
-        if self._saved is not None:
+        # restore the *absence* too: a case below sets the override directly, and
+        # leaving it set leaks the permission into every later suite (that is what
+        # made test_make depend on the order the modules run in)
+        if self._saved is None:
+            os.environ.pop('BOOK_ALLOW_SYSTEM_PYTHON', None)
+        else:
             os.environ['BOOK_ALLOW_SYSTEM_PYTHON'] = self._saved
 
     def test_refuses_a_foreign_interpreter(self):
@@ -119,12 +126,16 @@ class DeliveryOrderCase(unittest.TestCase):
             unknown = [member for member in members if member not in names]
             self.assertEqual(unknown, [], f'group {group} names unknown steps')
 
-    def test_toc_links_run_between_the_pdf_render_and_its_gate(self):
-        """verify_pdf --require-toc-links needs the link step to have run."""
+    def test_the_pdf_render_carries_its_links_and_its_gate_follows(self):
+        """The renderer's print carries the TOC links; the gate follows and checks them."""
         order = self.group_names('deliver')
-        self.assertIn('pdf_toc_links', order)
-        self.assertLess(order.index('to_pdf'), order.index('pdf_toc_links'))
-        self.assertLess(order.index('pdf_toc_links'), order.index('verify_pdf'))
+        self.assertLess(order.index('to_pdf'), order.index('verify_pdf'))
+        source = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'to_pdf.py'),
+                      encoding='utf-8').read()
+        # Chromium's print leaves the TOC annotations without destinations, so to_pdf
+        # writes the links itself (in-process, after the outline exists) and the gate
+        # then checks the result
+        self.assertIn('pdf_toc_links', source)
 
     def test_each_gate_runs_after_its_producer(self):
         for group in self.make.GROUPS:
@@ -144,7 +155,9 @@ class WiringCase(unittest.TestCase):
         self.assertIn(STEPS_REL, set(steps.values()))
         dropped = {name: script for name, script in steps.items() if script != STEPS_REL}
         problems = tool('check_architecture').check_wiring(dropped, groups)
-        self.assertTrue(any(STEPS_REL in problem for problem in problems),
+        # the report names the step; the script path is what the wiring table holds
+        step = 'to_epub'
+        self.assertTrue(any(step in problem for problem in problems),
                         f'orphan not reported: {problems}')
 
     def test_unknown_group_member_is_reported(self):

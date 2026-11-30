@@ -25,6 +25,7 @@ if TEST_DIR not in sys.path:
 # imported through importlib so this file keeps no import after a statement
 _fixture = importlib.import_module('_fixture')
 _tags = importlib.import_module('_tags')
+_isolation = importlib.import_module('_isolation')
 
 _fixture.ensure_tools_path()
 
@@ -66,3 +67,27 @@ def pytest_collection_modifyitems(items) -> None:
             marker = getattr(pytest.mark, name, None)
             if marker is not None:
                 item.add_marker(marker)
+
+
+# What the run must leave alone: the production log and the production artifacts. The
+# guard in lib/_fsutil refuses known write paths; this measures the result, so a leak
+# that bypasses the guard still fails the run it happened in.
+BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+_BEFORE: dict[str, tuple[int, int]] = {}
+
+
+def pytest_sessionstart(session) -> None:
+    global _BEFORE
+    _BEFORE = _isolation.snapshot(BOOK_ROOT)
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    if os.environ.get('BOOK_ALLOW_REPO_WRITES') == '1':
+        return                      # an operator debugging a leak, not a gate run
+    diff = _isolation.changes(_BEFORE, _isolation.snapshot(BOOK_ROOT))
+    if not diff:
+        return
+    print('\nthe suite wrote into the production directories:')
+    print(_isolation.report(diff))
+    print('(guarded by lib/_fsutil; set BOOK_ALLOW_REPO_WRITES=1 only to debug)')
+    session.exitstatus = 1

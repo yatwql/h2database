@@ -3,7 +3,7 @@
 
 The tree may be Java, Python or Rust (see ``ingest/languages/``). Languages come
 from ``data/config/base.json [sources].languages``; with more than one language
-the package keys are prefixed (``java:org.h2``) and ``by_language`` carries the
+the package keys are prefixed with the language (``java:<package>``) and ``by_language`` carries the
 per-language totals.
 
 Produces ``books/data/state/source-inventory.json`` for the later stages
@@ -24,9 +24,24 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ingest import languages
-from lib import _config, _fsutil, _log
+from lib import _config, _errors, _fsutil, _log, _source_state
 
 LOG = _log.get_logger('ingest')
+
+
+def _words(lists: list[list[str]]) -> list[str]:
+    """The word lists in one ordered, duplicate-free list.
+
+    A book with one language gets that adapter's list, which is what the invariant block
+    quotes; with several, the block still has to say where its comment rows came from, so
+    the union is the honest answer.
+    """
+    seen: list[str] = []
+    for words in lists:
+        for word in words:
+            if word not in seen:
+                seen.append(word)
+    return seen
 
 
 def digest(root: str, selected: list[str] | None = None) -> dict:
@@ -37,6 +52,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         'source_version': _config.source_version(root),
         'tool_version': _config.tool_version(),
         'languages': langs,
+        'invariant_words': [],
         'totals': {'packages': 0, 'files': 0, 'lines': 0},
         'by_language': {},
         'packages': {},
@@ -46,6 +62,8 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         analyzer = languages.get(lang)
         inventory = analyzer.analyze(root)
         merged['by_language'][lang] = inventory['totals']
+        merged['invariant_words'] = _words([merged['invariant_words'],
+                                            inventory.get('invariant_words') or []])
         for name, package in inventory['packages'].items():
             key = f'{lang}:{name}' if multi else name
             package['language'] = lang
@@ -69,6 +87,8 @@ def merge_roots(per_root: list[tuple[str, dict]]) -> dict:
         'roots': {},
         'languages': sorted({lang for _label, inv in per_root
                              for lang in (inv.get('languages') or [])}),
+        'invariant_words': _words([inv.get('invariant_words') or []
+                                   for _label, inv in per_root]),
         'totals': {'packages': 0, 'files': 0, 'lines': 0},
         'by_root': {},
         'packages': {},
@@ -120,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     _fsutil.write_text(out, json.dumps(inventory, ensure_ascii=False, indent=2) + '\n')
     totals = inventory['totals']
     print(f"inventory -> {os.path.relpath(out, _config.BOOK_ROOT)}")
+    print(f"  {_source_state.change_line(*_source_state.state_paths())[0]}")
     print(f"  languages {', '.join(inventory['languages'])}  "
           f"packages {totals['packages']}  files {totals['files']}  "
           f"lines {totals['lines']:,}")
@@ -127,4 +148,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

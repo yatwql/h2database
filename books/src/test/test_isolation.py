@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -40,6 +42,20 @@ class IsolationTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.fsutil.write_text(target, 'x')
 
+    def test_writing_the_real_log_or_artifact_directory_is_refused(self):
+        # the suite used to feed 919 `check p0` lines into books/logs/bookwright.log
+        # next to six real deliveries, and could rebuild books/dist in place
+        for part in (('logs', 'bookwright.log'), ('dist', 'merged.md')):
+            with self.subTest(part=part[0]):
+                with self.assertRaises(RuntimeError):
+                    self.fsutil.write_text(os.path.join(BOOK_ROOT, *part), 'x')
+
+    def test_a_real_book_log_cannot_be_reached_from_a_test_process(self):
+        log = _fixture.load_module(BOOK_ROOT, '_log')
+        with mock.patch.dict(os.environ, {'BOOK_LOG_DIR': os.path.join(BOOK_ROOT, 'logs')}), \
+                mock.patch.object(log, '_CONFIGURED', False):
+            self.assertFalse(log.log_dir().startswith(os.path.join(BOOK_ROOT, 'logs')))
+
     def test_regenerable_artifacts_may_be_rebuilt(self):
         target = os.path.join(self.tmp.name, 'dist', 'merged.md')
         os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -54,10 +70,39 @@ class IsolationTest(unittest.TestCase):
         with open(target, encoding='utf-8') as fh:
             self.assertEqual(fh.read(), 'x')
 
+    def test_the_snapshot_names_a_file_the_run_wrote(self):
+        iso = importlib.import_module('_isolation')
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, 'logs'), exist_ok=True)
+        path = os.path.join(root, 'logs', 'bookwright.log')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('a')
+        before = iso.snapshot(root)
+        time.sleep(0.01)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write('bb')
+        with open(os.path.join(root, 'logs', 'perf-history.jsonl'), 'w', encoding='utf-8') as fh:
+            fh.write('c')
+        diff = iso.changes(before, iso.snapshot(root))
+        self.assertEqual(diff['logs/bookwright.log'], 'rewritten')
+        self.assertEqual(diff['logs/perf-history.jsonl'], 'added')
+
+    def test_an_untouched_tree_compares_clean(self):
+        iso = importlib.import_module('_isolation')
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, 'dist'), exist_ok=True)
+        with open(os.path.join(root, 'dist', 'a.md'), 'w', encoding='utf-8') as fh:
+            fh.write('x')
+        before = iso.snapshot(root)
+        self.assertEqual(iso.changes(before, iso.snapshot(root)), {})
+
     def test_a_fixture_book_logs_inside_its_own_root(self):
-        root = _fixture.build_book(tempfile.mkdtemp())
-        log = _fixture.load_module(root, '_log')
-        self.assertTrue(log.log_dir().startswith(root))
+        # the suite runs under a gate that exports its own log directory; a fixture book
+        # must still win, so the override is cleared the way a production process has none
+        with mock.patch.dict(os.environ, {'BOOK_LOG_DIR': ''}):
+            root = _fixture.build_book(tempfile.mkdtemp())
+            log = _fixture.load_module(root, '_log')
+            self.assertTrue(log.log_dir().startswith(root))
 
     def test_a_real_provider_cannot_reach_the_network(self):
         """The socket guard is the last line: a real provider attempt raises."""

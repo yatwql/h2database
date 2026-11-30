@@ -1,114 +1,121 @@
 {
+  "schema": 1,
+  "gate": "content_volume",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-11-29",
+  "note": "Volume floors and the reviewed record of any drop.",
   "manuscript": {
     "files": {
-      "ch1-2-architecture.md": {
-        "bytes": 168305,
-        "lines": 2157
-      },
-      "ch11-12-guide-summary.md": {
-        "bytes": 178192,
-        "lines": 2389
-      },
-      "ch3-packages.md": {
-        "bytes": 144251,
-        "lines": 2262
-      },
-      "ch4-5-modules-processes.md": {
-        "bytes": 220495,
-        "lines": 3893
-      },
-      "ch6-1-data-structures.md": {
-        "bytes": 143768,
-        "lines": 2841
-      },
-      "ch6-2-storage-algorithms.md": {
-        "bytes": 227264,
-        "lines": 4618
-      },
-      "ch6-3-query-algorithms.md": {
-        "bytes": 179041,
-        "lines": 3503
-      },
-      "ch7-8-sql-optimizer.md": {
-        "bytes": 499415,
-        "lines": 8085
-      },
-      "ch9-10-persistence-locking.md": {
-        "bytes": 459869,
-        "lines": 6566
-      },
-      "cover.md": {
-        "bytes": 883,
-        "lines": 25
-      },
-      "back/glossary.md": {
-        "bytes": 9746,
-        "lines": 137
-      },
-      "back/index.md": {
-        "bytes": 4022,
-        "lines": 207
-      },
-      "back/references.md": {
-        "bytes": 3775,
-        "lines": 70
-      },
       "front/copyright.md": {
-        "bytes": 667,
-        "lines": 16
+        "bytes": 809,
+        "lines": 19
       },
       "front/how-to-read.md": {
-        "bytes": 3895,
-        "lines": 80
+        "bytes": 10071,
+        "lines": 177
       },
       "front/preface.md": {
-        "bytes": 3629,
-        "lines": 44
+        "bytes": 9717,
+        "lines": 109
+      },
+      "cover.md": {
+        "bytes": 976,
+        "lines": 28
+      },
+      "ch1-2-architecture.md": {
+        "bytes": 177588,
+        "lines": 2322
+      },
+      "ch3-packages.md": {
+        "bytes": 152840,
+        "lines": 2433
+      },
+      "ch4-5-modules-processes.md": {
+        "bytes": 233211,
+        "lines": 4091
+      },
+      "ch6-1-data-structures.md": {
+        "bytes": 156786,
+        "lines": 3014
+      },
+      "ch6-2-storage-algorithms.md": {
+        "bytes": 237152,
+        "lines": 4672
+      },
+      "ch6-3-query-algorithms.md": {
+        "bytes": 190230,
+        "lines": 3563
+      },
+      "ch7-sql-execution.md": {
+        "bytes": 252963,
+        "lines": 3797
+      },
+      "ch8-query-optimizer.md": {
+        "bytes": 270819,
+        "lines": 4578
+      },
+      "ch9-10-persistence-locking.md": {
+        "bytes": 461756,
+        "lines": 6642
+      },
+      "ch11-12-guide-summary.md": {
+        "bytes": 185577,
+        "lines": 2539
+      },
+      "appendix-a-case-studies.md": {
+        "bytes": 105470,
+        "lines": 1462
+      },
+      "appendix-b-version-changes.md": {
+        "bytes": 7528,
+        "lines": 72
+      },
+      "back/glossary.md": {
+        "bytes": 39129,
+        "lines": 767
+      },
+      "back/index.md": {
+        "bytes": 18179,
+        "lines": 588
+      },
+      "back/references.md": {
+        "bytes": 3786,
+        "lines": 70
       }
     },
     "total": {
-      "bytes": 2247217,
-      "lines": 36893
+      "bytes": 2514587,
+      "lines": 40943
     }
   },
-  "delivered": {},
+  "delivered": {
+    "pdf_pages": 840,
+    "pdf_bytes": 8116434,
+    "epub_bytes": 699352
+  },
   "thresholds": {
     "floor_ratio": 0.95,
     "page_ratio": 0.9,
     "size_ratio": 0.85
   },
-  "source": {
-    "snapshot": "2026-06-11-june-2026",
-    "files": 16
-  },
   "accepted_shrinks": [
     {
-      "reason": "手工认定 2026-06-11 版（docs-stm.zip）为基线：该版结构与文风已定稿，作为下限",
+      "reason": "plan-30/31 内容整理：ch9-10 版本摘录并入附录后行数下降，其余为补结论句的净增",
       "drops": [
-        "front/copyright.md: bytes 789 -> 667",
-        "front/copyright.md: lines 19 -> 16",
-        "front/how-to-read.md: bytes 10071 -> 3895",
-        "front/how-to-read.md: lines 177 -> 80",
-        "front/preface.md: bytes 10112 -> 3629",
-        "front/preface.md: lines 104 -> 44",
-        "cover.md: bytes 1006 -> 883",
-        "cover.md: lines 28 -> 25",
-        "appendix-a-case-studies.md: gone (was 1478 lines)",
-        "appendix-b-version-changes.md: gone (was 97 lines)",
-        "back/glossary.md: bytes 32207 -> 9746",
-        "back/glossary.md: lines 673 -> 137",
-        "back/index.md: bytes 18179 -> 4022",
-        "back/index.md: lines 588 -> 207",
-        "back/references.md: bytes 3786 -> 3775",
-        "total: bytes 2410467 -> 2247217",
-        "total: lines 39548 -> 36893"
+        "ch6-2-storage-algorithms.md: lines 4695 -> 4672",
+        "ch6-3-query-algorithms.md: bytes 191445 -> 190230",
+        "ch6-3-query-algorithms.md: lines 3665 -> 3563",
+        "ch9-10-persistence-locking.md: bytes 465986 -> 461756",
+        "ch9-10-persistence-locking.md: lines 6651 -> 6642",
+        "appendix-a-case-studies.md: bytes 105603 -> 105470"
       ]
     }
   ],
   "reviewed": {
-    "by": "Stallman WANG",
-    "at": "2026-11-21T10:09:49+08:00",
-    "commit": "e1fbdfbdc",
-    "reason": "手工认定 2026-06-11 版（docs-stm.zip）为基线：该版结构与文风已定稿，作为下限"
+    "by": "audit",
+    "at": "2026-11-29T23:17:58+08:00",
+    "commit": "893499313",
+    "reason": "plan-30/31 内容整理：ch9-10 版本摘录并入附录后行数下降，其余为补结论句的净增"
   }
 }

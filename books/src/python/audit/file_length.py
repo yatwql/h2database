@@ -14,6 +14,9 @@ Exit 1 when a hard budget is exceeded or the ledger disagrees with measurement.
 Usage:
   python file_length.py
   python file_length.py --json
+
+Writing the ledger is not this script's job: a gate measures and judges, while editing
+a management document belongs to `core/ledger.py` (`make.py ledger`).
 """
 from __future__ import annotations
 
@@ -21,12 +24,11 @@ import argparse
 import glob
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _fsutil
+from lib import _config, _errors, _file_length, _fsutil
 
 DEFAULTS = {
     'sources': {'limit': 900, 'warn': 700},
@@ -36,38 +38,40 @@ DEFAULTS = {
     'manuscript': {'limit': 2000, 'warn': 1500},
 }
 
-# the growth ledger in review-findings.md is a registration: every row names a file
-# and its measured length, so both fall out of date together unless compared
-LEDGER_REL = os.path.join('docs', 'managements', 'review-findings.md')
-LEDGER_ROW_RE = re.compile(r'^\|\s*`([^`]+)`\s+(\d+)\s*行\s*\|')
-
 
 def check_ledger(book_root: str | None = None) -> list[dict]:
-    """Registered growth table rows state the measured length of a real file.
+    """Registered growth table rows stay true, and growth is not silently absorbed.
 
-    The table records which files are close to their budget and how they would be
-    split. A stale number there is worse than no number: it is the input to the
-    next split decision.
+    Two questions, deliberately separate: a registered file that is gone is a broken
+    ledger, and a file that has grown past the threshold since the ledger was last
+    written is an out-of-date one. A row that disagrees by a few lines is neither —
+    comparing every row against its exact count is what made this check demand a
+    manual transcription on every run.
     """
     root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, LEDGER_REL)
+    path = os.path.join(root, _file_length.LEDGER_REL)
     if not os.path.isfile(path):
         return []
+    limit = _file_length.growth_limit()
+    state = _file_length.read_state(_file_length.state_path(book_root))
     out: list[dict] = []
     for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
-        match = LEDGER_ROW_RE.match(line)
+        match = _file_length.LEDGER_ROW_RE.match(line)
         if match is None:
             continue
-        name, stated = match.group(1), int(match.group(2))
+        name, stated = match.group(2), int(match.group(4))
         target = os.path.join(root, name)
         if not os.path.isfile(target):
-            out.append({'kind': 'LEDGER', 'file': LEDGER_REL, 'line': lineno,
+            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
                         'detail': f'{name} is registered but does not exist'})
             continue
         actual = len(_fsutil.read_lines(target))
-        if actual != stated:
-            out.append({'kind': 'LEDGER', 'file': LEDGER_REL, 'line': lineno,
-                        'detail': f'{name} registered as {stated} lines, measured {actual}'})
+        baseline = state.get(name, stated)
+        if actual - baseline > limit:
+            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
+                        'detail': f'{name} 较登记时增长 {actual - baseline} 行'
+                                  f'（登记 {stated} / 实测 {actual}），'
+                                  '跑 make.py ledger 写回'})
     return out
 
 
@@ -102,30 +106,36 @@ def targets() -> list[tuple[str, str]]:
     return sorted(set(out))
 
 
+def scan(limits: dict) -> tuple[list[dict], list[dict]]:
+    """Files over their budget, and files only past the warning line."""
+    over, warn = [], []
+    for path, kind in targets():
+        lines = len(_fsutil.read_lines(path))
+        name = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, '..'))
+        if lines > limits[kind]['limit']:
+            over.append({'file': name, 'kind': kind, 'lines': lines,
+                         'limit': limits[kind]['limit']})
+        elif lines > limits[kind]['warn']:
+            warn.append({'file': name, 'kind': kind, 'lines': lines,
+                         'warn': limits[kind]['warn']})
+    return over, warn
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
 
-    limits = budgets()
-    over, warn = [], []
-    for path, kind in targets():
-        lines = len(_fsutil.read_lines(path))
-        if lines > limits[kind]['limit']:
-            over.append({'file': os.path.relpath(path, os.path.join(_config.BOOK_ROOT, '..')),
-                         'kind': kind, 'lines': lines, 'limit': limits[kind]['limit']})
-        elif lines > limits[kind]['warn']:
-            warn.append({'file': os.path.relpath(path, os.path.join(_config.BOOK_ROOT, '..')),
-                         'kind': kind, 'lines': lines, 'warn': limits[kind]['warn']})
-
+    over, warn = scan(budgets())
     ledger = check_ledger()
     undeclared = check_declared_budgets()
+    code = 0 if not over and not ledger and not undeclared else 1
     if args.json:
         print(json.dumps({'over': over, 'warn': warn, 'ledger': ledger,
                           'undeclared': undeclared},
                          ensure_ascii=False, indent=2))
-        return 0 if not over and not ledger and not undeclared else 1
+        return code
 
     for item in warn:
         print(f"  warn  {item['file']}  {item['lines']} 行 > 提醒线 {item['warn']}")
@@ -133,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  ledger  {item['file']}:{item['line']}  {item['detail']}")
     for item in undeclared:
         print(f"  budget  {item['detail']}")
-    if not over and not ledger and not undeclared:
+    if not code:
         print('✅ 文件长度预算通过')
         return 0
     if over:
@@ -144,4 +154,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(_errors.run(main, sys.argv[1:]))

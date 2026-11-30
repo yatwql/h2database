@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
+import datetime
+import io
+import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -40,11 +44,11 @@ class RunnerUnitsTest(unittest.TestCase):
         for key in ('python', 'platform', 'cpus', 'locale', 'book_root'):
             self.assertIn(key, info)
 
-    def test_report_paths_are_stamped_and_separate(self):
-        log, summary = self.runner.report_paths('p0', '2026-01-01_000000')
-        self.assertTrue(log.endswith('.log'))
-        self.assertTrue(summary.endswith('.json'))
-        self.assertIn('check-p0-2026-01-01_000000', log)
+    def test_report_paths_are_the_days_journal(self):
+        log, summary = self.runner.report_paths(
+            'p0', datetime.datetime(2026, 1, 1, 9, 52, 12))
+        self.assertTrue(log.endswith('check-p0-2026-01-01.log'))
+        self.assertTrue(summary.endswith('check-p0-2026-01-01.jsonl'))
 
     def test_lint_step_is_skipped_when_no_linter_exists(self):
         with mock.patch.object(self.runner.shutil, 'which', return_value=None), \
@@ -64,23 +68,200 @@ class RunnerUnitsTest(unittest.TestCase):
             result = self.runner.run_step('tests', log, timeout=1)
         self.assertEqual(result['code'], 124)
 
-    def test_run_writes_a_latest_pointer(self):
-        written = {}
-        log_path = os.path.join(self.tmp.name, 'x.log')
-        json_path = os.path.join(self.tmp.name, 'x.json')
-
-        def fake_write(path, text):
-            written[path] = text
-
+    def test_a_run_records_the_tree_it_judged_and_where_it_sits(self):
+        log_path = os.path.join(self.tmp.name, 'check-p0-2026-11-24.log')
+        jsonl_path = os.path.join(self.tmp.name, 'check-p0-2026-11-24.jsonl')
         with mock.patch.object(self.runner, 'run_step',
-                               return_value={'step': 'lint', 'code': 0, 'seconds': 0.0}), \
+                               return_value={'step': 'lint', 'code': 0, 'seconds': 0.1,
+                                             'argv': ['ruff', 'check']}), \
                 mock.patch.object(self.runner, 'report_paths',
-                                  return_value=(log_path, json_path)), \
-                mock.patch.object(self.runner._fsutil, 'write_text', side_effect=fake_write), \
+                                  return_value=(log_path, jsonl_path)), \
+                mock.patch.object(self.runner, 'book_root', return_value=self.tmp.name), \
                 mock.patch('builtins.print'):
             summary = self.runner.run('p0', only='lint')
         self.assertTrue(summary['ok'])
-        self.assertTrue(any(path.endswith('check-latest.json') for path in written))
+        self.assertIn('commit', summary['git'])
+        self.assertIn('dirty', summary['git'])
+        self.assertTrue(summary['started_at'])
+        self.assertEqual(summary['log_offset'], 0)
+        self.assertGreater(summary['log_len'], 0)
+        with open(jsonl_path, encoding='utf-8') as handle:
+            record = json.loads(handle.read().strip().splitlines()[-1])
+        self.assertEqual(record['steps'][0]['argv'], ['ruff', 'check'])
+        self.assertIn('git', record)
+        # one writer per fact: the journal and the summary, nothing else
+        # a gate run also keeps its own log directory: its lines must not land in the
+        # shared run log, which is what a reader opens to see the last real build
+        self.assertEqual(sorted(os.listdir(self.tmp.name)),
+                         ['check-p0-2026-11-24.jsonl', 'check-p0-2026-11-24.log', 'logs'])
+        self.assertTrue(os.path.isdir(os.path.join(self.tmp.name, 'logs', 'gate')))
+
+    def test_two_runs_of_a_day_share_one_journal(self):
+        """A day is the unit: the second run appends, it does not start a file."""
+        log_path = os.path.join(self.tmp.name, 'check-p0-2026-11-24.log')
+        jsonl_path = os.path.join(self.tmp.name, 'check-p0-2026-11-24.jsonl')
+        with mock.patch.object(self.runner, 'run_step',
+                               return_value={'step': 'lint', 'code': 0, 'seconds': 0.0}), \
+                mock.patch.object(self.runner, 'report_paths',
+                                  return_value=(log_path, jsonl_path)), \
+                mock.patch('builtins.print'):
+            self.runner.run('p0', only='lint')
+            # the re-run guard would reuse the first result on a clean tree; this case
+            # is about the journal, so the second run is forced
+            self.runner.run('p0', only='lint', force=True)
+        for path in (log_path, jsonl_path):
+            with open(path, encoding='utf-8') as handle:
+                text = handle.read()
+            self.assertEqual(text.count('mode=p0') if path.endswith('.log')
+                             else len(text.strip().splitlines()), 2)
+        self.assertEqual(sorted(os.listdir(self.tmp.name)),
+                         ['check-p0-2026-11-24.jsonl', 'check-p0-2026-11-24.log'])
+class PruneAndPrintTests(unittest.TestCase):
+    """Two exits with nothing to do: no log directory, and `--print-tests`."""
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def test_a_missing_log_directory_has_nothing_to_prune(self):
+        missing = os.path.join(tempfile.mkdtemp(), "absent")
+        with mock.patch.object(self.runner._log, "retention_days", return_value=14):
+            self.assertIsNone(self.runner._prune_logs(missing, datetime.datetime(2026, 1, 1)))
+
+    def test_print_tests_names_one_file_per_module(self):
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.runner, "changed_files", return_value=["a.py"]),
+            mock.patch.object(self.runner, "tests_for_change", return_value=["test_a"]),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(self.runner.main(["--print-tests"]), 0)
+        self.assertTrue(out.getvalue().strip().endswith(os.path.join("test", "test_a.py")))
+
+    def test_the_last_duration_per_mode_comes_from_the_history(self):
+        rows = [{"mode": "p0", "seconds": 90.0}, {"mode": "p0", "seconds": 80.0},
+                {"mode": "p1", "seconds": 120.0}]
+        with mock.patch.object(self.runner.importlib, "import_module") as imp:
+            imp.return_value.history.return_value = rows
+            self.assertEqual(self.runner.last_durations(), {"p0": 90.0, "p1": 120.0})
+
+    def test_estimate_prints_the_history_and_runs_nothing(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, "last_durations", return_value={"p0": 98.0}), \
+                mock.patch.object(self.runner, "run") as run, redirect_stdout(out):
+            self.assertEqual(self.runner.main(["--estimate"]), 0)
+        run.assert_not_called()
+        self.assertIn("p0: 98s", out.getvalue())
+
+    def test_estimate_without_history_says_so(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, "last_durations", return_value={}), \
+                redirect_stdout(out):
+            self.assertEqual(self.runner.main(["--estimate"]), 0)
+        self.assertIn("no run history yet", out.getvalue())
+
+    def test_a_repeat_of_a_passing_run_on_the_same_tree_is_reused(self):
+        now = datetime.datetime(2026, 11, 30, 12, 0)
+        previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:55:00",
+                    "git": {"commit": "abc", "dirty": False}}
+        with mock.patch.object(self.runner, "last_run", return_value=previous), \
+                mock.patch.object(self.runner, "git_state",
+                                  return_value={"commit": "abc", "dirty": False}):
+            self.assertEqual(self.runner.redundant_run("p1", now), previous)
+
+    def test_a_failed_run_dirty_tree_or_other_commit_is_worth_running(self):
+        now = datetime.datetime(2026, 11, 30, 12, 0)
+        previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:55:00",
+                    "git": {"commit": "abc", "dirty": False}}
+        clean = {"commit": "abc", "dirty": False}
+        for last, now_state in ((dict(previous, ok=False), clean),
+                                (previous, {"commit": "abc", "dirty": True}),
+                                (previous, {"commit": "def", "dirty": False})):
+            with mock.patch.object(self.runner, "last_run", return_value=last), \
+                    mock.patch.object(self.runner, "git_state", return_value=now_state):
+                self.assertEqual(self.runner.redundant_run("p1", now), {})
+
+    def test_the_window_expires(self):
+        now = datetime.datetime(2026, 11, 30, 12, 0)
+        previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:00:00",
+                    "git": {"commit": "abc", "dirty": False}}
+        with mock.patch.object(self.runner, "last_run", return_value=previous), \
+                mock.patch.object(self.runner, "git_state",
+                                  return_value={"commit": "abc", "dirty": False}):
+            self.assertEqual(self.runner.redundant_run("p1", now), {})
+
+    def test_a_journal_line_that_is_not_json_is_skipped(self):
+        when = datetime.datetime(2026, 11, 30, 12, 0)
+        journal = self.runner.report_paths("p0", when)[1]
+        with open(journal, "w", encoding="utf-8") as fh:
+            fh.write('{"ok": true, "seconds": 70.0}\n{not json\n')
+        self.assertEqual(self.runner.last_run("p0", when), {"ok": True, "seconds": 70.0})
+
+    def test_a_journal_of_something_else_reads_as_no_run(self):
+        when = datetime.datetime(2026, 11, 30, 12, 0)
+        journal = self.runner.report_paths("p0", when)[1]
+        with open(journal, "w", encoding="utf-8") as fh:
+            fh.write('[1, 2]\n')
+        self.assertEqual(self.runner.last_run("p0", when), {})
+
+    def test_a_journal_that_cannot_be_read_reads_as_no_run(self):
+        when = datetime.datetime(2026, 11, 30, 12, 0)
+        with mock.patch.object(self.runner._fsutil, "read_text", side_effect=OSError("denied")):
+            self.assertEqual(self.runner.last_run("p0", when), {})
+
+    def test_a_journal_that_is_not_there_reads_as_no_run(self):
+        self.assertEqual(self.runner.last_run("no-such-mode", datetime.datetime(2026, 11, 30, 12, 0)), {})
+
+    def test_an_unreadable_timestamp_is_worth_running(self):
+        now = datetime.datetime(2026, 11, 30, 12, 0)
+        previous = {"ok": True, "seconds": 95.0, "started_at": "not a date",
+                    "git": {"commit": "abc", "dirty": False}}
+        with mock.patch.object(self.runner, "last_run", return_value=previous), \
+                mock.patch.object(self.runner, "git_state",
+                                  return_value={"commit": "abc", "dirty": False}):
+            self.assertEqual(self.runner.redundant_run("p1", now), {})
+
+    def test_a_run_without_a_recorded_commit_is_worth_running(self):
+        now = datetime.datetime(2026, 11, 30, 12, 0)
+        previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:55:00", "git": {}}
+        with mock.patch.object(self.runner, "last_run", return_value=previous), \
+                mock.patch.object(self.runner, "git_state",
+                                  return_value={"commit": "abc", "dirty": False}):
+            self.assertEqual(self.runner.redundant_run("p1", now), {})
+
+    def test_force_skips_the_guard(self):
+        with mock.patch.object(self.runner, "redundant_run") as redundant:
+            self.assertEqual(self.runner._repeated_run("p1", True, {}), {})
+        redundant.assert_not_called()
+
+    def test_a_skipped_run_returns_the_previous_summary(self):
+        previous = {"ok": True, "seconds": 95.0}
+        with mock.patch.object(self.runner, "redundant_run", return_value=previous), \
+                mock.patch.object(self.runner, "run_step") as step, \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(self.runner.run("p1"), previous)
+        step.assert_not_called()
+
+    def test_a_format_only_change_is_the_churn(self):
+        def fake(cmd, **_kwargs):
+            return mock.Mock(stdout='a.py\nb.py\n' if '-w' not in cmd else 'b.py\n')
+
+        with mock.patch.object(self.runner.subprocess, 'run', side_effect=fake):
+            self.assertEqual(self.runner.churn_files(), ['a.py'])
+
+    def test_churn_mode_prints_the_revert_line(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, 'churn_files', return_value=['a.py']), \
+                redirect_stdout(out):
+            self.assertEqual(self.runner.main(['--churn']), 1)
+        self.assertIn('git checkout -- a.py', out.getvalue())
+
+    def test_churn_mode_is_quiet_when_the_tree_is_clean(self):
+        out = io.StringIO()
+        with mock.patch.object(self.runner, 'churn_files', return_value=[]), \
+                redirect_stdout(out):
+            self.assertEqual(self.runner.main(['--churn']), 0)
+        self.assertEqual(out.getvalue().strip(), '')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,15 +1,52 @@
 # 自我审查问题记录
 
-> 软件：bookwright — 源码分析成书工具 v0.1
-> 版本：v0.1
+> 软件：bookwright — 源码分析成书工具 v0.2
+> 版本：v0.3
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 37`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-36，
+> **编号源**：`rf-next = 104`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-103，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 ---
 
 ## 当前待处理问题
+
+当前无待处理条目：本版本解决的问题都在下面的「已解决」表里。分档表（H1/H2/H3）只列在办项，
+因此在办为空时三张表都是空的；出现新问题时按风险入相应档，并先取 `rf-next` 编号。
+
+## 已解决
+
+按编号递增排列；「处理与证据」写的是落地了什么、以什么为准，不再需要回看对话。
+
+| # | 问题 | 处理与证据 |
+| --- | --- | --- |
+| rf-76 | 第 6 章跨三个文件出现同号小节 | 三个文件改为跨文件连续编号 6.1–6.22（ch6-1 6.1–6.7、ch6-2 6.8–6.15、ch6-3 6.16–6.22），全书 `§6.x` 引用与区间引用同步改写；校验脚本确认无重号、所有引用都指向存在的小节 |
+| rf-77 | `manuscript_files()` 在 `audit/content_volume.py` 与 `lib/_volume.py` 各有一份几乎相同的实现；把审计侧改为委托后，用例在整套运行时变红——`lib/_volume` 持有导入期的 `_config`，被前一用例换过书后仍指向旧根 | 审计侧只留一行委托，测量归 `lib/_volume`；根因是夹具只丢 `lib._config`、不丢 `lib._volume`（以及裸名 `_volume`），旧模块仍绑着旧 `_config`，现于 `_fixture.refresh_config()` 一并丢弃并清掉 `lib._volume` 属性 |
+| rf-78 | 「这一行是代码还是正文」在二十余处各写一遍状态机：`captions` / `figure_clusters` / `exercises` 三处整函数重复，`claims` / `evidence` 各自重定义 `FENCE_RE`，`style.py` 一家十三遍 | `lib/_mdutil.fence_mask()` 给出唯一定义，十一个模块的逐行扫描改取掩码，三处重复函数与两处 `FENCE_RE` 删除；重构前后十个审计的 `--json` 输出逐字节相同 |
+| rf-79 | 封面「源代码信息」表是手写的：源树已换到 2.5.259-SNAPSHOT，首页仍写 2.4.249-SNAPSHOT、229,575 行、测试 344 个/99,396 行；`cover_stats` 只刷新「版本 v6.6 · 日期 · 行数」那行，`version_consistency` 的 COVER 也只比对那行，于是 PDF/HTML/EPUB 首页一直展示错的源码版本 | `cover.py` 从源清单（`source-inventory.json`）与两棵树测量后写回这几行，行名由 `book.toml [cover]` 声明、测试树由 `[sources].test_root` 声明；版本解析与门禁共用 `lib/_source_state.source_version()`；COVER 增加「表里的版本/文件数/行数必须等于清单」的判据 |
+| rf-80 | 试验台丢模块只丢 `sys.modules`，不删 `lib` 包上的同名属性，于是 `from lib import _source_state` 拿到绑定旧书的副本；rf-77 的 `lib._volume` 是同一根因的第一个受害者，这次在 `_source_state` 上再犯一次 | `_fixture.refresh_config()` 按丢掉的模块名统一清理 `lib` 上的属性，不再逐个列举；新增 `_source_state` 也自动生效 |
+| rf-81 | 封面表修好后，前置页仍是手抄的版本：`front/copyright.md` 写 v5.6 · 2026-06-15 / 2.4.249-SNAPSHOT，`front/preface.md` 与附录 B 同；脚本与门禁都只管封面表那一处 | 手稿改为令牌 `{{source_version}}` / `{{book_version}}` / `{{book_date}}`，合并时由 `lib/_facts.py` 回填；`version_consistency` 新增两条判据——前置页不得出现手写版本号、合并稿不得残留未回填令牌。分析期间的历史版本窗口从前言移进附录 B（历史归变更说明） |
+| rf-82 | 前言的章节/附录表是手写的（「共 12 章 + 5 附录」+ 17 行），而 `[chapters.numbering]` 从第 6 章起整体偏移：ch6-2/ch6-3 声明 [7]/[8] 却没有任何 H1，ch7..ch11-12 依次声明成 [9]..[13,14]；`[chapters.titles]` 里两个附录的标题也与正文 H1 不同。两处都无判据，且 numbering 是 `ingest/` 与 `renumber.py` 的输入 | 表改由 `_facts.contents_block()` 从章节 H1 + `book.toml [chapters.blurbs]` 生成，前言只留 `<!-- generated:contents -->` 块；numbering 按 H1 校正（ch6-2/ch6-3 不再声明章节号），附录标题改成 H1 原文；`version_consistency` 新增「块与 H1 一致」「numbering 与 H1 一致」两条判据 |
+| rf-83 | `render/to_html.py` 没有正文表格渲染器：正文里 700 多行表格在 HTML/PDF/EPUB 里全部作为 ` | a |
+| rf-84 | 为了给中文标题真粗体，把 `.ttc` 里的 SC 面抽成子集用 `@font-face` 注入；Chromium 只嵌入 TrueType 轮廓，CFF/`.otf` 一律描成 Type3——`verify_pdf` 报 473（电子）/ 3,999（打印）/ 10,051 个 Type3，交付直接失败 | 撤销注入路线，把规则写成显式的字体策略——印刷栈 `print_stack()` 只命名单面 TrueType 族，屏幕与 EPUB 保留完整候选；中文粗体不作为目标（本机没有单面 TrueType 的粗体中文字体） |
+| rf-85 | `@media print` 里的 `font-family: var(--font-print-*)` 一度在 `:root` 里没有定义（注入点没匹配上），未定义变量让 Chromium 退回无法嵌入的默认字体，Type3 反而从 473 涨到 3,999 | `apply_font_stacks()` 一次写入四个角色变量，并有测试断言生成物里四个变量齐全 |
+| rf-86 | 字体配置只写了键名（`font_stack_sans` / `font_stack_mono`），没写它住在哪个文件；操作者要改字体时得翻代码才知道是 `data/config/base.json [toolchain]`，而 `make.py doctor` 也不显示生效的栈 | `how-to-config.md` 补文件位置、JSON 示例、生效顺序与三条确认命令；`doctor` 增 `font/screen`、`font/print`、`font/code` 三行；`technical.md` 的字体策略段落点明配置文件 |
+| rf-88 | 新书脚手架与「脚本写事实」脱节：`COVER_MD` 没有「源代码信息」表（`cover_stats` 对新书是空操作），模板里也没有 `[cover]` 行名与 `[chapters.blurbs]` 样例；`cover.py` 在没有 `[sources]` 的新书上会抛 `ConfigError` 崩溃；`version_consistency` 同样崩而不是给出一条可执行提示；`_base_config` 还在写已删除的 `file_suffix` | 模板补表、`[cover]` 行名与 blurb 样例；`cover.py` 在源未配置时保留占位行；`version_consistency` 把 `[sources]` 缺失报成一条判据；`_base_config` 只留 `suffixes`；`how-to-new-book.md` 增「新书默认带什么」（封面表、内容概要、提示语、字体） |
+| rf-89 | 配置键没有登记表：`style_schema.py` 只验 `style.json` 的顶层键，`base.json`／`book.toml` 的键既无白名单也无读者声明，于是六个死键（`sources.language`、`file_suffix`、`defaults.retries`、`policy.deterministic`、`pacing.max_concurrency`、`headers.*.figure_*`）与一处「同一旋钮两个值」能长期存在，只靠人工审计才发现 | 新增登记表 `lib/_defaults/config-schema.json`（167 行：文件 → 键 → 读者）与门禁 `audit/config_schema.py`，判 `UNREGISTERED`（配了没人认识的键）、`READERLESS`（登记了没写读者）、`DUPLICATE`（同键两文件）；开放表（章节键、provider、style_rules 等）显式声明；规则写在 `docs/managements/configuration.md` |
+| rf-90 | 章末必备段落名在 `book.toml [sections].per_chapter` 里写成中文名字面量，语言包里另有一份同样的名字：换语言或改名时两边各自漂移，而 `structure.py` 只认 `per_chapter` 里的字面名 | `per_chapter` 改写成语言包的**键**（`guide`/`summary`/`pitfalls`/`exercises`/`further`），`_config.required_sections()` 解析成显示名，键未知即报配置错误并列出可用键；`how-to-config`、`how-to-write` §7、`technical.md` 同步说明「书决定欠哪几段、语言包决定叫什么」 |
+| rf-91 | 质量比对每次都要现写一次性脚本：手稿侧与产物侧的计数口径散在临时脚本里，换一本书或换一个快照就得重写，报告也无法留存比对 | 新增 `lib/metrics.py`（手稿结构/引用/密度/逐章 + PDF/EPUB/HTML/MD 产物度量，形状取自 `_mdutil` 与 `[sources].suffixes`，不含书名）与 `audit/compare.py`（按快照名比对两个状态，`--write` 把 Markdown + JSON 写进 `[reports].dir`）；登记为报告类工具，不进 `make.py check` |
+| rf-92 | 全量自查发现两类债：①「符号/类名/中文范围」三种形状在 `claims`/`evidence`/`source_refs`/`check_architecture` 与新的 `lib/metrics` 里各写一遍（`CJK_RE` 两处范围还不同）；② 20 个模块级常量声明后再无人引用 （`index_xrefs` 的五个 `*_ENTRY_RE`、`readability` 的三个角标集合、`fonts` 的 `DEFAULT_CJK`/`COLLECTION_SUFFIXES` 等） | 三个形状统一到 `lib/_mdutil`（与图注、坐标、围栏同一处），五个调用方改为引用；20 个死常量删除，测试里引用 `DEFAULT_CJK` 的那条随之调整 |
+| rf-93 | 交叉评审 `core/review_paragraph.py` 一轮，共十二处：①`--weakest` 按 H1 打分却只返回文件路径，接着评审的是该文件的**第一个** H1（同一文件装多章时评审错章），`draft_paragraph.py` 同一缺陷；②「挑最弱章」与「取小节范围」在三个工具里各写一遍；③`draft_paragraph.py` 的报错打印首行（`os.path.basename(lines[0])`）而非文件名；④`--chapter` 可指到手稿目录之外；⑤findings 因引文对不上被丢弃时，台账仍记 `accepted`；⑥`parse_findings` 的 dict 分支不可达、被围栏包住的数组读不出；⑦引文比对不容忍空白差异；⑧评审提示语写死在代码里；⑨`_entries.REPORT_MARKERS` 有一条永远不生效的登记；⑩手册里该工具两行且说法不一；⑪`--json` 在失败路径上只打印中文句子；⑫`--section`、缺文件、对象回稿、截断、弱章判别都没有用例 | 选章下沉到 `lib/reader.chapter_target()`（返回文件**与章标题**，按 H1 取最弱章），小节范围下沉到 `_mdutil.section_span()`，三个工具共用；用法错误统一 `ToolError(msg, 2)`，`apply_proposal` 落稿闸门的旧路径也改走同一守卫；提示语进语言包 `prompts.review`（另加英文兜底），并删去提示语里重复的门禁清单；台账在丢弃引文时记 `problems`，`accepted` 不再为真；`--json` 失败也输出 `{"findings": null, "reason": …}`；手册只留按需表一行，`design.md` 接受规则与已实现的取舍一致 |
+| rf-94 | 交叉评审再走一轮 `core/review_paragraph.py` 与同批两个工具，共十处：①`apply_proposal.chapter_rates` 按 `lines[start-1]` 的文本判断归属章——段落前一行多半是空行，而每个章块都含空行，于是多 H1 文件的第二段起一律按**第一章**复测（MEASURE 闸门对 ch1-2、ch4-5、ch9-10、ch11-12 形同虚设），无 H1 文件还会 `IndexError`；②同一处收口让多 H1 文件的名字访问失效：`chapter_target` 只给第一个 H1 的标题，`--section` 又只在这一章里找，四个章再也点不到；③引文校验拿整个文件比对，兄弟章的一句话也算逐字命中；④回稿是 `[1,2,3]` 这类「非对象数组」时记成「零 findings 且接受」；⑤`_mdutil.section_span` 没有直接用例（多 H1 边界、无正文、无匹配）；⑥起草端「按章」的行为没有判别用例；⑦`apply_proposal` 的用法错误仍退 1，另两个工具同类退 2；⑧`--chapter X --weakest` 静默忽略 `--weakest`；⑨语言包 `prompts.review` 的占位符填充没有用例，花括号转义无人守；⑩起草端 facts/anchors 按整文件算、`facts.title` 写的是小节名，与提示语的「本章」不符；另有两处文档错位（`--section` 的默认值说明、`plan.md` 的 findings 字段表） | 章归属改按范围判断——`lib/reader.chapter_span()` 给出 (标题, start, end)，`chapter_at()` 按行号取所属章（越界取末章，无 H1 退整文件不崩），`apply_proposal` 与起草端改用它，`chapter_blocks()` 由同一份范围派生；`--section` 恢复全文件解析，由 `reader.section_target()` 带回所属章标题，三个工具共用，`--weakest` 语义不变；引文只对该章正文校验，截断后仍按整章比对；非空且无对象的数组按「回稿不可用」退 1 并记 provider problem，空数组仍是合法答案；`section_span` 补多 H1 边界、无正文、无匹配三例；起草端补两 H1 用例（提案小节归弱章、`facts.title` 是章名、`facts.lines` 是章行数）与缺文件/越界退 2 的用例；用法错误三个工具统一退 2，docstring 写明 1 的含义；`--chapter` 与 `--weakest` 同时给出即退 2（在 `chapter_target` 一处判）；`prompts.review` 增加渲染用例（六个事实填满、无残留占位符）；起草端 facts/anchors 改取选中章的块、`facts.title` 改章名；`--section` 帮助与 `plan.md` 字段表随实现改正 |
+| rf-95 | 交叉评审 `core/review_merge.py`（脚本判红项与模型 findings 的合并视图）两轮，共两类：①合并按调用者选定的章，而评审可能读的是同文件里的另一个 H1——多章文件上必修清单会静默清空；②修复后「评审声明的章不存在」仍静默回退，以及一份报告按文件名覆盖（多章互相覆盖）、`--weakest` 与评审声明章不一致时无提示 | **已解决**：合并改用评审自已声明的章（该章不存在即 `ToolError(…, 2)`，不再回退）；多章「elsewhere」、`resolve_section` 模糊匹配、真实门禁输出缝合、`content_depth` 截断说明都补了测试或文档；按文件覆盖与 `--weakest` 不一致两点留在 plan-25 现状里作为已知边界 |
+| rf-97 | plan-15 试点上块后：①表里四行「职责」全是「无包注释，按主类型归纳」，而四个包都带 `package-info.java` 注释——根因是 `DOC_RE` 把 Javadoc 锚在文件末尾，一个都抽不到，生成器又把「没抽到」写成关于源码的断言；②表是孤岛：上方无引导、无表题，且被 `suggest_anchor` 落进章首正文之前；③试点移动的基线没重记；④plan-15 现状自相矛盾、未点名 `types`/`coords`；⑤标记注释在 HTML 里渲染成空 `<p>` | **已解决**：包注释改从 `package-info.java` 抽（`DOC_RE` 去掉 `\s*$` 锚、`module_doc_file` 声明），抽不到渲染 `—` 而不是断言源码；表移进 §7.1 首，前后各一句正文（在标记之外）；基线按实测重记；plan-15 与迭代计划的现状、命令、遗留项改写；`render_body` 跳过纯注释行，产物不再有空 `<p>` |
+| rf-98 | 包注释抽取修好后又暴露下一层：`DOC_RE` 去锚后取「文件里第一块 Javadoc」，而常量/字段的注释常在类型声明之前——`ParserUtil`（695 行）的摘要变成「A keyword.」、`FileLockMethod` 变成某个枚举常量的注释，等于把成员的注释当成类型的注释，写进清单并会随 `outline`/`chapters`/`api_sections` 进正文。同一轮还有两处：缺摘要时 `chapters.py` 与 `api_sections.py` 仍各写一种「按方法名归纳」，与 `—` 并存；plan-15 的动作给了一条不加 `--apply` 的命令（只预览不写盘） | **已解决**：`own_doc()` 按文件角色取注释——`package-info.java` 取第一块，其余取类型声明之前的最后一块，没有类型注释就返回空并渲染 `—`；三处「缺摘要」统一成 `—`；命令补上 `--apply` 并注明预览/备份；`own_doc` 的定位改用首个任意可见性的类型声明（否则包私有顶层类型会让内嵌公有类型的注释顶替它）；`--apply` 写入前真的备份；三条缺摘要写法共用一个常量 |
+| rf-96 | 编辑要素三个新元素落地后的复核，共十二处：①代码清单把任何 `java` 围栏和带坐标的 `text` 围栏都算成清单，图与坐标索引因此计入（ch6-1 记的 7 条实际是 1 条）；②`--update-baseline` 能把已记录的必选元素计数记低，棘轮可逐次下移；③三档预设又把手稿小节名（`学习目标` / `本章小结` / `常见误区`）写回代码，与语言包两份；④`fenced_blocks` 在同一文件族里重写了围栏状态机；⑤术语表别名那一半没有判别用例，正文写法与术语表不同时会重复计数；⑥`config-schema.json` 的 `editing.profile` 读者写成 `lib/fonts.py`、三个新行指向不判键的模块，`markers` / `min_items` 可覆盖却未登记；⑦`scripts-and-reference.md`、`manuscript/baselines.py` 与 `plan.md` 仍说四个要素；⑧报告里另有一份手抄的元素清单；⑨新元素没有基线读数时只剩零下限；⑩`table_count` 是第五份「Markdown 表格」定义且比渲染器宽松；⑪`section_items` 的标题规则与它的说明不符；⑫`os` / `sys` 各有两个名字 | 代码清单改为「围栏正文是源码，或正文带 `文件:行号` 的摘录」，画的正文由 `_mdutil.draws_figure()` 判定（框线/箭头/树线，注释尾先剥掉），`fenced_blocks` 改用 `_mdutil.fence_mask()` 并删掉本地状态机；`--update-baseline` 对已记录的必选元素计数下降即退 1，加 `--accept-shrink --reason` 才记，理由写进基线的 `accepted_shrinks`，基线无读数的必选元素按「还没有棘轮」跳过低限与回落并由报告说明（与 `regressions` 的局部基线守卫同一口径）；三档预设改为携带语言包 `[sections]` 的键（`goals` / `summary` / `pitfalls`），`label()` 仍先认书里的 `heading` 覆盖；术语对照两侧 `casefold` 后去重，别名只在正文里找；表格形态上收到 `lib/_mdutil.py`（`TABLE_ROW_RE` / `TABLE_SEP_RE` / `table_start()`），`render/to_html.py` 与审计同读一份，审计里没用到的 `TABLE_ROW_RE` 删除；`section_items` 的小节边界改用 `_mdutil.heading_lines()`，说明随之对齐；报告的元素列由 `ELEMENTS` 派生；`config-schema.json` 的 `[editing]` 行指向真正读键的模块（`profile` / `heading` → `lib/_editorial.py`，`enabled` / `min_items` / `min_per_1000_lines` / `markers` → `audit/editorial.py`）并补登四个可覆盖键；`scripts-and-reference.md`、`manuscript/baselines.py`、`plan.md` 改说七个要素（本书三个只报数）；`os` / `sys` 各留一个名字（`_os` / `_sys`）；基线按新口径重记，用例补四例（图的 `java` 围栏不算清单、重记拒降、别名大小写、基线无读数不判下限） |
+| rf-99 | plan-25 现状里留的两条边界：①评审文件与合并报告都按手稿文件名落盘，多章合一的文件里第二章覆盖第一章的评审与报告，`audit/scorecard.py` 只数得到其中一章；②`--weakest`/`--chapter` 选出的章与评审声明的章不一致时，合并静默改用评审的章，摘要与报告都不说 | **已解决**：两处落盘名改为「文件 + 章」（`<文件>.<章>.json`、`<文件>.<章>.merged.json`，章名取 `_mdutil.slugify` 的标题 slug），无 H1 的文件仍用原名；`scorecard.semantic_review()` 按 (文件, 章) 汇总，旧的无章名报告与同章替换件并存时取较新的一份，`--json` 的行改为 `file` + `chapter` 两个字段；`reviewed_chapter()` 同时交回章与来源，选章与评审不一致时摘要打一行点明两者、报告新增 `chapter_source`（`review`/`requested`）与 `requested`。用例补四类：一文件两章各留一份报告与评审、错章提示的摘要与字段、同文件两章在 scorecard 分计、旧报告与替换件只计一次；两个模块 55 条用例通过。plan-25 仍留一条：本书还没有一次成功的真机评审（账本里三次尝试没有 findings），交集未在本书上读过 |
+| rf-100 | 事实块与两处计划文本里的断言与事实不符，共十处：①ch3 §3.1 的引导句说「两个包里规模最大的类型列在下面」，而 `types-1` 只有 `org.h2.api` 的四个类型，`org.h2.schema` 的 `Schema`（848 行）连一行都没有；②ch4-5 §5.1 的引导句说「第5章的每条流程都从 `org.h2.command` 里发起」，而 §5.7、§5.8、§5.9 三条分别起于后台整理、housekeeping 与事务映射；③plan-15 现状写「验收差一条」，而按 `docs/plan/evidence-and-claims/plan.md` 的阶段划分，`failure`/`invariants` 与 `paths` 两块都未落地，差两条；④plan-25 现状给的收口办法（「再跑一次」）不成立——账本里三次 `review` 尝试的 `stop_reason` 是 `max_tokens`，思考把 1200 的额度用完、正文一个字没出；⑤同一处写「未上块的五处」，后面却点了七个文件；⑥同一处的「（同上一次记录）」是悬空指针；⑦「两轮交叉评审修掉 22 处问题」读起来像在评审本书，实际评审的是两个工具自己的 diff；⑧ch6-1 的 `coords` 块按 20 行封顶，20 行全被 `org.h2.value` 占满、`org.h2.result`（该篇第二个主责包）一行不进表，导语只说「取前若干条」；⑨`content-volume` 与 `editorial` 基线记的是插块前的读数（ch3 2313 行对 2337、总量 40,481 对 40,570）；⑩生成的坐标单元格用第四种路径写法（`h2/src/main/org/h2/value/Value.java:929`），与正文的 `MVMap.java:1786`／FR-03 的 `org/h2/...` 都不同 | **已解决**：①③⑤⑥⑦⑨ 改文本——ch3 的引导句改为「下表只列 `org.h2.api` 里规模最大的四个类型」；plan-15 现状改「验收差两条」并点明第二条指本迭代新增的 `failure`/`invariants`、已有的三类块不在其中，「未上块的七处」按文件逐个对齐，`ch6-2`/`ch6-3` 的理由就地写成「`[chapters.numbering]` 里没有章号，插块通路按章号表遍历」；plan-25 改「对这两个工具自己的改动跑了两轮交叉评审」；两个基线按门禁自己的 `--update-baseline` 重记。②在 ch4-5 就地重写为三条不经命令层的起点（后台写线程 `FileStore.writeInBackground()` → `MVStore.compactFile()`、`RandomAccessStore.doHousekeeping()`、`TransactionMap.get()`），先量后改：首句长度与四个术语的首现段同时被读者侧判据盯住，改完 `comprehension.py --check` 回到记录值以上。④换成真配方：把 `llm_settings.json` 的 `scenarios.review.max_tokens`（1200）抬到够用，再依次跑 `core/review_paragraph.py --weakest` 与 `core/review_merge.py --weakest`，判据是两份证据（评审文件的 quote 逐字过校验、合并报告的交集被逐条读过）。⑧⑩改生成器而不是手稿：`ingest/api_sections.py` 的 `coords` 导语带出封顶行数与两边的包归属（「只列出 `org.h2.value`（20 条），其余 47 条（…、`org.h2.result`（35 条））不在表内」），`_coord_rows` 把包名随行一起交出去；坐标路径在 `ingest/languages/_base.py` 的 `coordinate_path()` 一处归一到分析根（`org/h2/value/Value.java`），清单、骨架态与块体同源，`--refresh-facts` 二次运行字节不变；两侧各补用例（`coordinate_path` 归一与越界各一例，`coords` 导语的封顶与未封顶各一例），重跑两个模块 54 条用例通过 |
+| rf-101 | plan-14 的收口陈述与仓库事实不符，共六处：①「七个要素全部开判」被读成三档全绿，实际本书内容只达到教程档下限，`manual`/`hands-on` 只验证了判据行为；②该项移入待归档时，迭代计划仍把形态回灌 `chapters.py` 骨架与起草契约列为未做；③变更日志的实测数字与邻条对不上（38,852 → 39,183 行 vs 邻条 40,587/40,498；摘录头 76 → 89 vs 仓库记的摘录 44 条）；④编辑档设计开头说「七项判据均在实现里」，而 §3 的「判据」一列有半数没有实现；⑤迭代计划把元素名当判据名与命令名写（`learning_goals`、`pitfalls`、`table_density`），`make.py check --only <新判据名>` 也跑不起来；⑥基线记着一个档位的数字，判据却按当前档的下限比——换档后可能拿一档的内容去判另一档的下限 | **已解决**：①③ 改文本并按 `lib/metrics.manuscript_tree` 前后各量一遍重写（40,587 → 40,918 行、围栏 1,046 → 1,059、表格行 820 → 932、坐标 347 → 360、图 599 张不变），对不上的「摘录头」一项删掉，待归档行写明只达到教程档下限并列出实战档缺口（十个章文件里代码清单五个、表格密度五个、常见误区一个）；②新立计划项与主题目录，把骨架与起草契约两步写进去，已归档的那一项只说手稿侧；④设计开头与 §3 末段改为「七个要素只有计数是门禁在判的」，编号连续、与小节一一对应、误区两条结构、清单被引用、实战链路五类要求写明归评审侧；⑤命令逐条跑过（`make.py check --only editorial`、`audit/editorial.py`、`--update-baseline`），元素名不再当命令名；⑥`audit/editorial.py` 新增 `profile_mismatch()`，基线 `profile` 与当前档不一致即判红、下限与棘轮都不做，`--json` 增 `baseline_profile` 与 `profile_mismatch`，跨档须 `--update-baseline` 重记，补两条用例（跨档拒绝后重记、`--json` 报出原档） | 
+
+| rf-102 | plan-15 阶段 2 的两块事实块落地后，抽取与陈述共十三处：①`throw`/`throws` 扫描不剥注释，注释掉的代码也成行；②长度封顶从词中间截断、没有省略号也无处交代，单元格可能停在半个词上；③`assert` 记的是「`assert` 之后到行尾」，条件与消息粘在一格；④跨行写的 `throw` 调用丢掉 `ErrorCode`（precedence 退到工厂名 `get`）；⑤注释不变量按物理行记，一条跨行规则变成几行半句（ch6-1 的 19 格里 6 格是半句，一格还反了意）；⑥ch7 的 `failure` 块挂在 §7.1「JDBC 层入口」下却没有一行 JDBC，可见 20 行是 `org.h2.expression.function` 的字母序切片；⑦ch6-1 的收束句说断言在 6.3 的 MVCC 路径上兑现，而该节没有一句碰到断言；⑧「19 条不变量…全部列出」是关键词表给不出的完备性；⑨可见 20 行是一个包的切片，导语不说怎么挑的；⑩ch6-1 的生成导语写「本章主责包」，而第 6 章是三个文件、该文件只占两个包；⑪§3.3/§3.4 比同级小节低一级；⑫`chapters.py` 解析 1.5 MB 清单、`outline.json` 又重复同一批行；⑬新抽取没有单元测试 | **已解决**：①②③④⑤⑬ 改抽取（`ingest/languages/java.py`）——注释先由一个新状态机（字符串字面量与字符字面量都跳过）整段抹成空格、行号不动，两处扫描都读剥好的代码；跨行写的调用按逻辑语句合拢（括号未闭合就续行，行号取首行），封顶改为按词截断并补 `…`；`assert` 按「顶层、无待配对三元组」的 `:` 分开条件与消息，消息只在含文字的字符串字面量时保留；注释按「只隔空白的相邻注释」收成一块，块尾的 `@param` 一类标签连描述一起丢弃，一条规则一行。⑥⑦⑧⑨⑩ 改生成器与正文：`risk_sections.py` 的封顶改为按包轮流取行并在导语里点名每包占几行、其余几条不在表内，`_package_count()` 直接点名行来自哪几个包（不再说「本章主责包」），elision 与词表各占一句（词表经 `Analyzer.invariant_words` → 清单 → 大纲进生成器）；ch7 §7.1 的前后两句改成「清单开在这里是因为它按包横跨全章」与「表里是哪四个包、抛出点在哪两节」，ch6-1 的收束句改成该节能支持的说法（断言是结果集对自身形状的自查、注释记的是写在代码旁边的约束）。⑪ 两块标题改为 `## {章}.3.3` / `## {章}.3.4`，与 `api_sections` 的 `## {章}.3.x` 同级。⑫ `chapters.py` 只读 `data/state/outline.json`（`outline.py` 是清单的唯一读者，两个模块的 docstring 写明取舍），删掉只写不读的 `_INVENTORY`。抽取侧补六条用例（注释掉的 `throw`、跨行调用保住 `ErrorCode`、条件与消息分开、跨行注释收成一块、超长单元格按词截断、空文件），生成侧补三条（按包轮流取行的封顶、词表与省略号两句、`## 3.3` 的标题级）。实测全书失败入口 3,646 → 3,641 条、不变量 584 → 543 条（`assert` 224 条不变、注释行 360 → 319），实存 `get` 触发点 25 → 4（剩下四处源码里确实没有 `ErrorCode`），手稿 40,981 → 40,988 行（含术语表新增 `NULL` 一条，起因是整块计行让 `NULL` 越过 `content_depth` 的 60 次线）、表格行 975 → 974、坐标 399 不变 |
 
 ## 分档口径
 
@@ -22,6 +59,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-103 | 测试隔离：`_fixture.refresh_config()` 只重建 `lib._config`，换书前导入的模块仍持有旧副本；`p2` 的 `order` 步里 32 个用例 `normal=ok reverse=error`，发布门禁因此判红 | **已解决**（归零）：①门禁改用 pytest 驱动（正序/逆序各一次 `pytest`，读 junit 结果比较）——旧的 `unittest` 装载器先把所有模块 import 一遍，冻结了模块级配置绑定，`test_isolation`/`test_logging` 在它下面假红、在 pytest 下全绿，32 个里有 3 个是方法学产物；②`test_core_actions_dispatch` 断言的是环境残留（`child_env()` 只继承 `os.environ`），改为只断言它自己新增的键；③`_config.resolve_book_root()` 不再把不指向任何书的 `BOOK_ROOT` 当作选择（临时夹具书被删后留下的残值）；④门禁自带棘轮 `data/baselines/order.json`（空列表），新增顺序依赖即判红。实测：逆序整跑 3234 passed / 0 failed，门禁输出 `无顺序依赖（normal 0 失败 / reverse 0 失败）` |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -44,7 +82,7 @@
 
 **盘点结论**：`book.toml` 缺表即视为未配置（不回落默认值）；`base.json` / `style.json`
 缺文件时回落单文件 `config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`
-与 `data/baselines/snapshot-*.json` 只读、不参与构建；`data/state/` 每次 ingest 重建，
+与 `data/snapshots/` 只读、不参与构建（体积账本已并入各快照的 `manifest.json`）；`data/state/` 每次 ingest 重建，
 无兼容面。
 
 | # | 问题 | 修复方向 |
@@ -57,71 +95,12 @@
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/ingest/chapters.py` 755 行 | 占比 84%，按「骨架生成 / 模板填充 / 语言适配调用」三段拆（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
-| `src/python/audit/style.py` 642 行 | 占比 71%，句式规则按规则族拆（单调 / 重复 / 段落），共享解析上提 |
-| `src/python/lib/_config.py` 852 行 | 占比 95%，按「书目发现 / 配置加载」「路径与策略」「手稿结构与版本」三段拆。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
-| 待办：`core/settings.py::_reload()` | 每次改配置都重导入 `lib._config` 并手工重绑活动书——`_config` 已改为逐次解析后，只有 `Config` 构造时缓存的 `policy`/`sections` 还需要刷新；下一步是给 `Config` 一个 `refresh()`，用重读代替重导入 |
-| 待办：`core/settings.py` 的 JSON 读写 | `_read_json`/`_write_json` 与 `lib/_fsutil` 的`load_json`/`dump_json` 是同一件事的两份实现，合并到 `_fsutil` |
+| `src/python/ingest/chapters.py` 880 行 | 占比 97%，章节正文已按小节组拆成模块版图 / 接口坐标 / 阅读路径 / 设计权衡 / 深读要点 / 术语 / 小结 / 视角 / 检查清单九个助手（每章事实只在 `_chapter_context` 算一次），剩余方向是骨架生成与语言适配调用两段（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
+| `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
+| `src/python/lib/_config.py` 869 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
-## 已解决问题
+## 归档
 
-### 本版本已修复（6.5）
-
-> 本表为当前开发周期的摘要行，详情见 `changelog.md` 的 `[6.5]` 段；发布时摘要留在
-> 版本段，本表清空。
-
-| # | 问题 | 修复 |
-| --- | --- | --- |
-| rf-1 | 同一事实多处声明：配置分层有"两层（含 `config.json`）""三层""四层"三种说法；门禁级别在 `testplan.md` §2.2 与 §7 互相矛盾；`plan.md` 复述了技术设计的概述 | 分层只在 `technical.md` §3.1 定义；级别只在 `testplan.md` §2.2 声明并删除 §7；`plan.md` 改为计划项清单 |
-| rf-2 | `book.toml` 存在死键：四个章节表里键 `ch7-sql-execution.md`、`ch8-query-optimizer.md` 不在 `[chapters] files` 中，包归属与编号实际未生效 | 键合并为 `ch7-8-sql-optimizer.md`（包 / 标题 / 编号 `[9,10]` / 覆盖 `[7,8]`），`doc_drift.py` 新增 CONFIG 检查防复发 |
-| rf-3 | 附录数量三处不一致："5 个附录""2 个附录"，而 `book.toml` 只给 A/B 分配编号 | 统一为「12 章节槽 + 2 个编号附录 A/B；术语表 / 索引 / 参考文献为后件 C/D/E」 |
-| rf-4 | 计划与问题没有各自的载体：`plan.md` 是概述式文档，`testplan.md` 曾要求"审查问题单独维护"却无此文件 | `plan.md` 改为带编号的计划项清单；新增本文件，条目不占计划编号 |
-| rf-5 | 章节合并后 `content_depth.py` 只取文件的第一个章号，导致合并文件的包归属判错 | `owner_map` 返回章号列表，前向引用点名任一章号即通过；基线按新键控重新固化 |
-| rf-6 | 门禁盲区：`doc_drift.py` 只认反引号里的章节名、不查配置死键、不查级别重复声明；版本比对与 `version_consistency.py` 重复 | 新增 CONFIG / LEVEL 两项检查并把章节名检查放宽；版本检查从 `doc_drift.py` 移除；管理文档头写错版本（写成书籍版本）由 `version_consistency.py` 判红 |
-| rf-7 | 手册示例可能混入真实章节名与真实路径，未逐份核对 | 已逐份核对 `docs/manuals/*.md`：示例统一为 `<主题>` / `<code>` 占位，无越界真实章节名；`doc_drift.py` 的 CHAPTER 检查兜住复发 |
-| rf-8 | 管理文档互查：索引重复登记 `plan.md`、`folder.md` 缺 `quality-model.md` 且职责过时、交付链路与印刷版 PDF / EPUB 归属、门禁级别越出 P0–P2、延伸思考章数、脚本路径、界面用语、旧启动器名，共 16 处冲突与冗余 | 逐条收归单一权威（变更内容见 `changelog.md` 同版段）；`doc_drift` 补 `INDEX`/`NUMBERING`/`DELIVER`/`PREFIX` 四项机检 |
-| rf-9 | 互查靠人读：管理目录与索引用表、编号源标记、需求与判据的对应关系都没有机检面，互相矛盾的条目只能靠人工发现；`src/test/test_no_network.py` 被删后 testplan 仍把它列为载体 | `doc_drift.py` 补 `INDEX`/`NUMBERING` 并扩展路径面；`file_length.py` 兼校膨胀登记表；新增 `requirement_trace.py` 与 testplan §2.4 对照表；补回 `test_no_network.py` |
-| rf-10 | 用户文档互查出 6 处冲突：章末四段顺序、`scripts/` 前缀白名单、`deliver` 步骤、报告类脚本归类、日志文件名、TUI 键位 | 按代码实际改写；`DELIVER`/`PREFIX` 两项机检兜住复发 |
-| rf-11 | 管理文档的角色与内容对不上：8 份没有「定位」行，`plan.md` 与 `review-findings.md` 都用 P1–P4 但含义不同，`folder.md` 的配置分层表与 `technical.md` §3.1 重复，练习/引用规则在 `analysis-doc-standard` 与 `style-guide` 各写一遍 | 14 份统一补 `> 定位：`（`doc_drift` 新增 `LOCUS` 检查）；问题台账改 H1–H3 + 登记档并写明与 plan 时机档的区别；`folder.md` 只留归属、合并规则指向技术设计；练习与跨章引用细则只在 `style-guide` |
-| rf-12 | 内容标准与写作规则边界不清：`analysis-doc-standard` 既讲「必须有什么」又声明判据与级别，还点名本项目的门禁表与配置文件名——与其「跨项目复用」的定位矛盾 | 收敛为两轴：本文只讲内容要求，写法指向 `style-guide`；判据改由项目单向登记；`doc_drift` 新增 `STANDARD` 检查兜住反向引用 |
-| rf-13 | 口径冲突：`testplan` 写「手稿附录 ≤2000」而配置是 9000；段落规则一处按行一处按字符；索引阈值 120/每章 5 写死在 `structure.py`；性能预算一处当硬约束一处只提示 | **修订**：testplan 与 `review-findings` 的阈值改写成配置键，四档预算必须在 `style.json [limits]` 显式声明（`file_length` 新增 `BUDGET` 检查）；`index_total_min`/`index_per_chapter_min` 进 `style.json [thresholds]`，`structure.py` 读配置；段落规则统一为字符口径；NFR-05 标注 advisory |
-| rf-14 | 修 rf-13 时把配置键名写进了判据：`testplan` §2.2 用 `[thresholds].index_total_min` 等替代数值，等于把实现细节搬进“通过标准”——判据应说性质，键名与取值归 `technical.md` §3.2 | **修订**：判据行改写成“不低于配置下限”这类性质表述；键名集中写进 `technical.md` §3.2 的阈值归属；`doc_drift` 新增 `THRESHOLD` 检查，判据表里出现配置键名即失败 |
-| rf-15 | `testplan` 里混入不属于判据的内容：§4 写了渲染实现参数（`--split-level`、CSS 配色）与无门禁的版式阈值（1.5 倍、2-5 MB）；§2.2 用「9 项 CSS 标记」当判据、另有一条「脚本语法有效」的弱判据；§5 与 §2.2 逐条重复；§6 是流程策略 | **修订**：§4 收缩为按需验收项 + 按需命令，实现与版式指向 `technical.md` §4.4 / `style-guide.md` §6，两个硬编码数字删除；§2.2 改为「样式与锚点钩子齐备」并删弱判据；§5 改为「以 §2.2 为准」；§6 指向 `quality-model` §4 与手册 |
-| rf-16 | 代码/配置遗留的硬编码：`smart.py` 内联「2 图」「95%」、`figure_clusters.py` 默认窗口 50 而 `structure.py` 传 40（两道门禁实际在查不同窗口，文档写 40）；`verify_pdf.py` 内联 A4 595×842±2；`_config` 与三个渲染脚本的 docstring 写死第一本书的名字 | **修订**：图簇与图表阈值进 `style.json [clusters]`/`[quality]`，A4 几何进 `base.json [toolchain]`，`structure.py` 与门禁共用同一取值；书名改由 `book.toml` 提供（兜底 `book`）；`check_architecture` 新增书名字面量检查 |
-| rf-17 | 文档与代码对照时发现 `scripts/bookctl` 的帮助注释写 `bookctl llm`，而 CLI 只接受 `llm-ask`——手册写的是对的，包装脚本的头注释是唯一错处，属“没人重跑过”的注释漂移 | **修订**：注释改为 `llm-ask`；`script_contract.py` 新增 `check_dispatcher_help`，把包装脚本帮助里点名的动作与 `core/actions.py` 的 ACTIONS 表对齐，写错即失败（含 3 个用例） |
-| rf-18 | TUI 只有一层平铺菜单（九个按键全在主界面），配置只能在命令行上改，`0` 与 `q` 一样直接退出，LLM provider 的回退顺序只能手改 JSON；另发现 Web 控制台在动作抛异常时直接断开连接（顺序依赖用例即因此红） | **修订**：菜单改为主菜单 / 类目两级（`core/menu.py::SCREENS`），二级目录一律 `0` 返回、主菜单 `0` 退出，新增「配置项」与「LLM provider 优先级」两屏（`settings.provider_order` / `move_provider` 写回 `priority`）；Web 的 `do_POST` 捕获异常并以 `code: 1` 回报，不再断连接 |
-| rf-19 | rf-18 的分级把高频的内容流水线也收进了二级：每天要按的 `analyze`/`build`/`deliver` 变成两步 | **修订**：主菜单直接放 `1 analyze`/`l analyze-llm`/`2 build`/`3 deliver`，只把质量与配置留作二级（`4`/`5`）；默认光标回到 `2 build`；DESIGN-TUI §3.1 写明唯一分级标准——每天按的放第一级，偶尔打开的分组才进二级 |
-| rf-20 | 跑完一个动作后按 `0` 直接退出：结果在屏时 `0` 与“退出”共用一个语义；屏幕底部还有一个孤立的 `❯ `，看起来像在等一段长文本输入 | **修订**：`0`/`Esc` 改为三级语义——先收起结果、再返回上一级、主菜单上才退出；去掉底部的 `❯ ` 提示符（只保留光标行前缀），结果区改为一行中性提示；DESIGN-TUI 把它写成契约 |
-| rf-21 | 「源码 → 手稿」既不比对基线、也不保护正文：`chapters.py` 无条件覆盖手稿（骨架覆盖已写正文，内容体积门禁要到下一次 `check` 才报），交互结束后用户拿不到“稿子有没有变薄”的答案 | **修订**：`chapters.py` 只在空文件/内容相同/`--force` 时写入，否则跳过并在结果里报出；`actions.analyze` 在三阶段后调用 `content_volume.py --json`，把一行比对结论并入同一份结果（低于基线时判失败并给出 `--update-baseline` 指引） |
-| rf-22 | 体量基线没有单调性约束，也没有“比哪一份”的说法：每次转换后都能 `--update-baseline` 把下限重记成更薄的那份，多份历史稿各自有账本但没有显式选取入口 | **修订**：`--update-baseline` 默认拒绝降低任何条目或总量，收缩须 `--accept-shrink --reason`，理由与差额写进 `accepted_shrinks`；新增 `--baseline <文件>` 用于显式对照某份历史快照；`quality-model.md` §4 写清“只比一份、不做加权”的原则 |
-| rf-23 | 「评审通过的基线」只有口头含义：`--update-baseline` 对未提交的工作区、无人具名的调用一样照写，事后无法回答“这份基线是谁在哪一版上认的” | **修订**：记账要求 `data/manuscript` 无未提交改动、评审人具名（`--reviewed-by`，缺省取 `git user.name`），并在基线文件写入 `reviewed{by, at, commit, reason}`；`quality-model.md` §4 补三项条件与固定流程（check → commit → 记账） |
-| rf-24 | 历史版本无法直接成为基线：快照只有自己的体积账本，`--update-baseline` 只量当前手稿，要把 6 月那版定为下限只能手改 JSON（绕过了评审人、单调性与来源记录） | **修订**：`content_volume.py` 新增 `--from-snapshot <label>`，从 `snapshot-<label>.json` 取数写基线，并记下 `source.snapshot`；比当前基线薄时仍需 `--accept-shrink`；`quality-model.md` §4 给出「导入 → 记快照账本 → 提为基线」三步流程 |
-| rf-25 | LLM 调用没有任何用量与成本可见性：`_llm.complete` 丢掉响应里的 usage，跑完只知道“有文字回来”；也没有调用前预估与累计上限，`llm-ask` 一次问多少钱无从判断 | **修订**：单价表 `data/config/llm_pricing.json`（未列出即“未定价”），`_llm` 记录每次调用的 token/费用并追加 `logs/llm-usage.jsonl`，`llm-ask` 打印调用前区间预估与调用后“本次 + 今日累计”，`analyze --llm` 打印整轮汇总；`llm_settings.daily_cost_limit` 达到时加一行 ⚠ 提醒 |
-| rf-26 | 测试隔离有洞：网络只阻 socket，但 LLM 仍可能按真实 provider 走；`logs/` 写进仓库目录，`today_cost()` 读的也是真实用量账本（用例结果随本机历史浮动）；手稿与产物目录没有任何写入守卫——此前一次测试真的把手稿覆盖成骨架 | **修订**：`_fixture.isolate()` 导入时装守卫：`BOOK_TEST_GUARD` 拒写真实 manuscript（产物可再生，仅告警不拦），夹具书与日志都在临时目录内；LLM 一律 mock，真实建连由 socket 守卫阻断。新增 `test_isolation.py` 钉住每条不变量 |
-| rf-27 | 快照的标签有两种写法：`import` 存成 `<日期>-<标签>`，而 `baseline`/`verify` 只认目录全名——按 `snapshot.py import … june-2026` 导入后 `baseline june-2026` 报“找不到快照” | **修订**：`snapshot.resolve/require` 同时接受标签与目录全名（歧义时报出候选），`content_volume --from-snapshot` 也接受裸标签；新增 3 个用例 |
-| rf-28 | `how-to-config.md` 写“`deepseek-main`（默认）”，而 `llm_provider.json` 的 `default_provider` 是 `opencode-go`（priority 10）——文档与配置互相矛盾 | **修订**：文档按配置改写，并把“改默认 provider 用 `settings set llm.provider`”写进同段 |
-| rf-29 | `make.py cover` 从不返回：它用 `unittest discover` 跑覆盖率，遇到带线程的 Web/TUI 夹具死锁，于是这道门禁长期既不给数字也不报错；顺带发现 `coverage_fail_under` 88 高于实测 85——门禁即使跑起来也是红的 | **修订**：`coverage()` 改用与门禁同源的 `pytest -m tier_fast` 并加 1800s 超时，阈值按实测调到 85，`plan-3` 保留抬到 88 的目标 |
-| rf-30 | `make.py` 的每个步骤都没有超时（`check_runner` 有 1800s，`make.py` 没有），一个死锁的门禁会让整条命令永久挂住——rf-29 就是这样被我误读成“白跑”的 | **修订**：`run_step` 加 `STEP_TIMEOUT_S = 1800`，超时按 124 记为步骤失败并打印步骤名 |
-| rf-31 | 测试隔离只护住了手稿：一个新写的快照用例把一份快照账本写进了仓库（`GUARDED_SUFFIXES` 当时只有 `data/manuscript`），基线/派生状态同样会被测试污染 | **修订**：守卫扩到 `data/manuscript`、`data/baselines`、`data/state`；该用例改为把 `BOOK_ROOT` 指向临时树；误落的账本文件已删除（测试现在只写临时树） |
-| rf-32 | 章名在代码里又写了一份：`source_refs.py::CHAPTER_FILES` 仍列 `ch7-sql-execution.md`/`ch8-query-optimizer.md`，两个文件不存在 → 每次跑两条 `WARN Chapter file not found`，合并后的 `ch7-8-sql-optimizer.md` 因此从未被坐标门禁检查；同一批旧章名还留在一份无任何引用的历史图注基线文件与 `exercises.py` 的用法示例里 | **修订**：`CHAPTER_FILES` 改为 `_config.chapter_names(include_cover=False)`（单份来源是 `book.toml`），合并章节重新进入检查面（95 条坐标全部有效）；删除无引用的历史基线文件；示例改占位名；新增用例钉住“列出的章必须存在且等于配置” |
-| rf-33 | 慢档在 CI 超时 30 分钟：`order_dependence.bisect()` 默认把整个套件当作前缀候选，`test_bisect_reports_a_target_that_passes_in_full_order` 实际重跑了一遍全包；而 `make.py` 用全局 1800s 步骤超时，把“重跑全包”掩盖成一个只能等的半小时；慢档其余 72 个用例实测共 0.49s | **修订**：`bisect()` 增加 `pool` 参数，用例改传两模块小池（单文件 1.57s）；CLI 同步增加 `--pool`；`make.py` 按步骤名取超时（`base.json [toolchain]` 的 `step_timeout_s` 900 / `test_timeout_s` 300），测试步骤加 `--durations=10` 把最慢用例写进报告；`CLAUDE.md` 补「不跑未知耗时命令、不等 CI」的作业纪律；步骤超时改为按进程组杀死（超时的 pytest 不再留下 chromium/pandoc 孤儿），CI 每个 job 补 `timeout-minutes` |
-| rf-34 | 附录不在坐标与符号断言的扫描面内：`source_refs.py` 只扫 `ch*` 章节，附录 A 里 10 条 `Class.method(` 断言从未被检查，其中 3 条写错了类（`CommandContainer.canReuse/executeQuery` 实际在 `Command`），7 条是旧版 MVStore 恢复流水线的术语（`openInternal`/`setLastChunk`/`openComplete`） | **修订**：扫描面改为 `book.toml` 的非封面文件（章节 + 附录），3 条改类名（实例与表格中引用一并改正），7 条旧术语登记进 `source-symbol-baseline.json`——附录 A.3 的恢复叙事仍按旧流水线行文（含 ASCII 图与 trace 日志），重写该案例时再对齐 `MVStore.open` / `FileStore.readStoreHeader`；`save_baseline` 顺带去重（同一 file::Class::method 只记一条） |
-
-| rf-35 | 图注形状六处各写一份（边界互不一致：有无行尾锚点、是否认字母图号、是否容忍空白），
-改一处不会同步其余；`structure.py` 又把章节范围写死为 1–12，章数变化时静默截断 |
-**修订**：形状归 `lib/_mdutil.py` 一处（`FIGURE_LABEL`/`FIGURE_ID`/`CHAPTER_FIGURE`/`APPENDIX_FIGURE`
-与 `figure_caption()`/`figure_ids()`），六个消费者改为引用；章节范围从 `book.toml [chapters.coverage]`
-推导，无覆盖表时退回阅读顺序，并对未声明章号容错计数 |
-
-| rf-36 | `book.toml` 的两张章节表互相矛盾：`[chapters.numbering]` 声明阅读顺序 1–14
-（ch6-2/ch6-3 各占一章、ch7-8 起顺延），`[chapters.coverage]` 与手稿 H1 却是 12 章
-（三个 6-x 文件同属第 6 章）。把 numbering 改成与手稿一致后，`content_depth` 的前向引用
-基线（按章号键控）立刻失配 |
-**待定**：需要决定哪张表是权威——若以手稿为准，必须同时按新章号重固 `content_depth`
-基线并复核索引/术语的章号归属；若以 numbering 为准，手稿 H1 需整体重编号。文档已改为
-"两张表各司其职"，不再笼统写 12 章 |
-
-### 归档
-
-本项目不按版本切分问题归档文件：已修条目在下一次发布时摘要进 `changelog.md` 对应
-版本段，历史由 git 保留。
+- [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1（2026-11-26 发布）
+- [`archived_review-findings.0.2.md`](../archive/v0.2/archived_review-findings.0.2.md) — v0.2（2026-11-27 发布）
+- [`archived_review-findings.0.3.md`](../archive/v0.3/archived_review-findings.0.3.md) — v0.3（2026-11-30 发布）
