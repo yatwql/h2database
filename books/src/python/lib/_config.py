@@ -504,6 +504,16 @@ class Config(BookVersions):
             )
         return names
 
+    def term(self, key: str, fallback: str = '') -> str:
+        """One display word from the language pack's `terms` table.
+
+        Surface wording (an index's cross-reference label, a glossary heading) belongs to
+        the book's language, not to the script that prints it: a script that compiles the
+        word in cannot be translated by editing the pack.
+        """
+        terms = (self.language() or {}).get('terms') or {}
+        return str(terms.get(key) or fallback)
+
     def language(self) -> dict:
         """Language pack for the current manuscript language."""
         path = os.path.join(self.language_dir, f"{self.language_code}.json")

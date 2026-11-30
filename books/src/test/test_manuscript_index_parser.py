@@ -23,7 +23,7 @@ INDEX_FIXTURE = """# 索引
 
 - ACID —— §10.5
   - 与 MVCC 的关系 —— §9.6
-  see also: MVCC, Undo Log
+  参见： MVCC, Undo Log
 
 ## B
 

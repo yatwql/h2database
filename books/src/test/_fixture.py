@@ -204,7 +204,7 @@ INDEX_MD = """# 索引
 
 - ACID —— §1.1
   - 与 MVStore 的关系 —— §2.1
-  see also: MVStore
+  参见： MVStore
 
 ## M
 

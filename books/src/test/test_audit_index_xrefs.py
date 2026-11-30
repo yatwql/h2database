@@ -43,9 +43,9 @@ class TestIndexXrefBranches(FixtureCase):
         self.write(
             "data/manuscript/back/index.md",
             "# 索引\n\n## A\n\n- ACID —— §1.1\n"
-            "  see also:\n"
-            "  see also: 见 ACID\n"
-            "  see also: see ACID\n",
+            "  参见：\n"
+            "  参见： 见 ACID\n"
+            "  参见： see ACID\n",
         )
         code, out = self.run_script("index_xrefs.py")
         self.assertEqual(code, 0, out[-300:])
@@ -64,7 +64,7 @@ class TestIndexXrefBranches(FixtureCase):
     def test_broken_see_also_detected(self):
         self.write(
             "data/manuscript/back/index.md",
-            "# 索引\n\n## A\n\n- ACID —— §1.1\n  see also: 不存在的词\n",
+            "# 索引\n\n## A\n\n- ACID —— §1.1\n  参见： 不存在的词\n",
         )
         code, out = self.run_script("index_xrefs.py")
         self.assertEqual(code, 1, out[-300:])
@@ -179,7 +179,7 @@ class IndexXrefUnitTest(unittest.TestCase):
 
     def test_parse_index_returns_sections_and_entries(self):
         path = self.index(
-            "# 索引\n\n## A\n\n- ACID —— §1.1\n  - 子项 —— §2.1\n  see also: MVStore\n"
+            "# 索引\n\n## A\n\n- ACID —— §1.1\n  - 子项 —— §2.1\n  参见： MVStore\n"
         )
         main_entries, _sub_entries, see_alsos, sections = self.mod.parse_index(path)
         self.assertTrue(main_entries)

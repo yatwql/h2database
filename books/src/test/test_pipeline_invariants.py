@@ -36,8 +36,8 @@ class IndexParseInvariants(unittest.TestCase):
         self.path = os.path.join(self.root, 'data', 'manuscript', 'back', 'index.md')
         with open(self.path, 'w', encoding='utf-8') as fh:
             fh.write('# 索引\n\n## A\n\n- ACID —— §1.1\n  - 原子性 —— §1.1\n'
-                     '  see also: MVStore\n\n## M\n\n- MVStore —— §2.1\n'
-                     '  see also: ACID, 隔离性\n')
+                     '  参见： MVStore\n\n## M\n\n- MVStore —— §2.1\n'
+                     '  参见： ACID, 隔离性\n')
 
     def test_reparsing_reports_the_same_terms_and_chapters(self):
         first = self.mod.parse_index(self.path)

@@ -16,7 +16,8 @@
   "terms": {
     "reference_line": "术语参考",
     "glossary_title": "术语表",
-    "glossary_link": "back/glossary.md"
+    "glossary_link": "back/glossary.md",
+    "see_also_label": "参见"
   },
   "style": {
     "sentence_endings": "。！？；"

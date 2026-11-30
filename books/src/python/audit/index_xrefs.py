@@ -40,7 +40,16 @@ def index_path() -> str:
 
 # ---- Patterns ----
 
-SEE_ALSO_RE = re.compile(r"^  see also:\s*(.+)$")
+def see_also_label() -> str:
+    """The index's cross-reference label, from this book's language pack.
+
+    The line reads `参见：<target>, <target>` in Chinese; the label is a word of the
+    book's language, not of this tool, so it is asked for rather than compiled in.
+    """
+    return _config.current().term("see_also_label", "参见")
+
+
+SEE_ALSO_RE = re.compile(r"^  (?:参见|see also)：?\s*(.*)$")
 SECTION_REF_RE = re.compile(r"§(\d+)(?:\.\d+)*")
 HEADING_RE = re.compile(r"^## (.+)$")
 
@@ -74,6 +83,28 @@ _TRAILING_NOISE = (
     "查询优化",
     "写入",
 )
+
+
+def _check_label(lines: list[str]) -> int:
+    """Index lines that still spell the cross-reference label in English.
+
+    The label is a word of the book's language: an index that says `see also:` in a
+    Chinese manuscript reads as a tool artefact, and the resolution check above would
+    happily accept it. The word comes from the language pack, so a translated book
+    renames the label without touching a script.
+    """
+    print("=== index label ===")
+    label = see_also_label()
+    stale = [number for number, raw in enumerate(lines, start=1)
+             if raw.lstrip().startswith("see also")]
+    if not stale:
+        print(f"  OK: every cross-reference line reads 「{label}：」")
+        return 0
+    for number in stale[:20]:
+        print(f"  L{number}: 索引标签应写「{label}：」，不要写 see also")
+    if len(stale) > 20:
+        print(f"  ... and {len(stale) - 20} more")
+    return len(stale)
 
 
 def _strip_alias(label: str) -> str:
@@ -245,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         _check_see_also(set(main_entries), alias_index, see_alsos)
         + _check_sub_entry_chapters(sub_entries)
         + _check_section_order(sections)
+        + _check_label(_fsutil.read_lines(index_path()))
     )
     _print_summary(main_entries, sub_entries, see_alsos, issues)
 

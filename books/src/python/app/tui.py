@@ -581,8 +581,10 @@ def clear_screen() -> None:
     Without this every keypress appends a whole screen below the previous one and
     the menu scrolls out of view. Only a terminal gets the escape sequence: piped
     or captured output stays plain text, which is what the tests and the logs want.
+    The clear is not styling: a terminal that asked for no colour still has to lose
+    the previous frame, or every keystroke stacks another banner and another menu.
     """
-    if USE_COLOR and sys.stdout.isatty():
+    if sys.stdout.isatty():
         sys.stdout.write('\033[H\033[2J')
         sys.stdout.flush()
 

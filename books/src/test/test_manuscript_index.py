@@ -61,8 +61,8 @@ class TestIndexAndStyleBranches(Base):
         self.write(
             "data/manuscript/back/index.md",
             "# 索引\n\n## A\n\n- ACID —— §1.1\n"
-            "  - 原子性 —— §1.1\n  - 隔离性 —— §2.1\n  see also: MVStore\n\n"
-            "## M\n\n- MVStore —— §2.1\n  see also: ACID\n",
+            "  - 原子性 —— §1.1\n  - 隔离性 —— §2.1\n  参见： MVStore\n\n"
+            "## M\n\n- MVStore —— §2.1\n  参见： ACID\n",
         )
         code, out = self.run_script("index_xrefs.py")
         self.assertEqual(code, 0, out[-300:])
@@ -89,7 +89,7 @@ class TestIndexScriptPaths(Base):
         body = ["## 章节"]
         body += [f"- 条目{index}" for index in range(200)]
         body += [f"  - 子项{index}" for index in range(50)]
-        body += [f"  see also: 相关{index}" for index in range(30)]
+        body += [f"  参见： 相关{index}" for index in range(30)]
         self.write("data/manuscript/back/index.md", "\n".join(body) + "\n")
         code, out = self.run_script("index.py", "--hierarchy-check")
         self.assertEqual(code, 0, out[-300:])

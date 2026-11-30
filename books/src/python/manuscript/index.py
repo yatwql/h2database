@@ -61,14 +61,15 @@ if hierarchy_check:
     main_with_subs = 0
     last_main_had_sub = False
 
+    label = _config.current().term("see_also_label", "参见") + "："
     for raw in _fsutil.read_lines(index_path):
         if raw.startswith("## "):
             section_count += 1
             continue
-        if raw.startswith("  see also:"):
+        if raw.strip().startswith(label):
             see_also_count += 1
             continue
-        if raw.startswith("  - "):
+        if raw.strip().startswith("- ") and raw.startswith("  "):
             sub_count += 1
             if not last_main_had_sub:
                 main_with_subs += 1
