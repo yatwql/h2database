@@ -84,11 +84,20 @@ def apply_header(text: str, version: str, today: str) -> str:
     return text
 
 
+def heading_version(text: str) -> str:
+    """The version a heading names, without a `v` prefix or a `-dev` suffix.
+
+    A section is written `## [0.3-dev]` while the release is in progress; the tool
+    archives it as `0.3`, and matching the raw text would skip the section entirely.
+    """
+    return str(text).strip().lstrip('v').removesuffix('-dev')
+
+
 def split_version_section(text: str, version: str) -> tuple[str, str]:
     """Cut the ``## [<version>]`` section out; returns (rest, section)."""
-    wanted = {minor_of(version), str(version).strip().lstrip('v')}
+    wanted = {minor_of(version), heading_version(version)}
     for match in SECTION_RE.finditer(text):
-        if match.group(1).strip().lstrip('v') not in wanted:
+        if heading_version(match.group(1)) not in wanted:
             continue
         following = ANY_SECTION_RE.search(text, match.end())
         end = following.start() if following else len(text)
@@ -100,8 +109,8 @@ def split_rf_block(text: str, version: str) -> tuple[str, str]:
     """Cut the ``### 本版本已修复（<version>）`` table out; returns (rest, block)."""
     minor = minor_of(version)
     for match in RF_BLOCK_RE.finditer(text):
-        if match.group(1).strip().lstrip('v') != minor \
-                and match.group(1).strip().lstrip('v') != str(version).lstrip('v'):
+        if heading_version(match.group(1)) != minor \
+                and heading_version(match.group(1)) != heading_version(version):
             continue
         following = re.search(r'^### ', text[match.end():], re.M)
         end = match.end() + following.start() if following else len(text)
