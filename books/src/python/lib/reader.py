@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import os
 
-from lib import _baseline, _errors, _fsutil, _mdutil
+from lib import _baseline, _errors, _fsutil, _mdutil, _num
 from lib._lazy import config as _config
 
 BASELINE_NAME = "comprehension"
@@ -249,7 +249,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             # code it does not contain, and counting it as one made every figure near a
             # coordinate look like an unexplained paste
             excerpts += 1
-            window = lines[cursor : cursor + int(config["explain_window"])]
+            window = lines[cursor : cursor + _num.as_int(config["explain_window"], 4)]
             if any(_prose_line(raw) and not raw.lstrip().startswith("**图") for raw in window):
                 explained += 1
         index = max(cursor, index + 1)
@@ -343,15 +343,15 @@ GATED = ("first_sentence_rate", "excerpt_explained_rate", "figure_referenced_rat
 def floors() -> dict[str, float]:
     """Book-level floors in percent; 0 means "report only" for that metric."""
     configured = _config.STYLE_POLICY.get("comprehension") or {}
-    return {key: float(configured.get(key) or 0) for key in GATED}
+    return {key: _num.as_float(configured.get(key) or 0) for key in GATED}
 
 
 def summarise(rows: list[dict]) -> dict[str, float]:
     """Book-level rates, weighted by the thing each rate is a share of."""
 
     def share(ok_key: str, total_key: str) -> float:
-        total = sum(int(row.get(total_key) or 0) for row in rows)
-        ok = sum(round(row[ok_key] / 100 * int(row.get(total_key) or 0)) for row in rows)
+        total = sum(_num.as_int(row.get(total_key) or 0) for row in rows)
+        ok = sum(round(row[ok_key] / 100 * _num.as_int(row.get(total_key) or 0)) for row in rows)
         return _rate(ok, total)
 
     return {
@@ -403,10 +403,10 @@ def problems(rows: list[dict], limits: dict[str, float] | None = None) -> list[s
         for key, label in METRICS:
             if key not in previous:
                 continue
-            if row[key] + 0.05 < float(previous[key]):
+            if row[key] + 0.05 < _num.as_float(previous[key]):
                 out.append(
                     f"{row['chapter']}：{label} {row[key]:.1f}% "
-                    f"< 记录值 {float(previous[key]):.1f}%"
+                    f"< 记录值 {_num.as_float(previous[key]):.1f}%"
                 )
     return out
 

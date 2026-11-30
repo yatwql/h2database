@@ -5,6 +5,7 @@
 layer matrix keeps `core` from importing `audit` — so a shape both of them read lives
 here, once, instead of being spelled in each.
 """
+
 from __future__ import annotations
 
 import re

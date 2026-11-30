@@ -41,7 +41,7 @@ import re
 import sys
 from glob import glob
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, _mdutil, _num
 
 _fsutil.pin_stdout_utf8()
 
@@ -98,19 +98,19 @@ def _heading_events(lines: list[str], fence: list[bool]):
             continue
         chapter = HEADING_CHAPTER.match(raw)
         if chapter:
-            yield "chapter", int(chapter.group(1)), index + 1
+            yield "chapter", _num.as_int(chapter.group(1)), index + 1
             continue
         summary = shapes["summary"].match(raw)
         if summary:
-            yield "summary", int(summary.group(1)), index + 1
+            yield "summary", _num.as_int(summary.group(1)), index + 1
             continue
         exercises = shapes["exercises"].match(raw)
         if exercises:
-            yield "exercises", int(exercises.group(1)), index + 1
+            yield "exercises", _num.as_int(exercises.group(1)), index + 1
             continue
         further = shapes["further"].match(raw)
         if further:
-            yield "further", int(further.group(1)), index + 1
+            yield "further", _num.as_int(further.group(1)), index + 1
 
 
 def parse_chapter_slots(lines: list[str]) -> list[dict]:
@@ -176,7 +176,7 @@ def parse_exercises(lines: list[str], start_line: int, end_line: int) -> list[di
             if cur is not None:
                 out.append(cur)
             cur = {
-                "index": int(m.group(1)),
+                "index": _num.as_int(m.group(1)),
                 "emoji": m.group(2),
                 "difficulty": len(m.group(3)),  # number of stars
                 "title": m.group(4).strip(),
@@ -299,7 +299,7 @@ def audit_file(path: str) -> dict:
     return file_report
 
 
-PER_CHAPTER_FLOOR = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
+PER_CHAPTER_FLOOR = _num.as_int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3), 3)
 
 
 def render_report(reports: list[dict], total_floor: int) -> int:
