@@ -38,7 +38,7 @@ import zipfile
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
-from lib import _config, _epub, _errors
+from lib import _config, _epub, _errors, _num
 
 NS_CONTAINER = {'c': 'urn:oasis:names:tc:opendocument:xmlns:container'}
 NS_OPF = {'opf': 'http://www.idpf.org/2007/opf'}
@@ -75,6 +75,12 @@ class Report:
                 for name, ok, detail in self.checks
             ],
         }
+
+def _resolve_href(opf_dir: str, href: str) -> str:
+    """The archive path an OPF href names, resolved against the OPF's own directory."""
+    clean = unquote(href.split("#", 1)[0])
+    return posixpath.normpath(posixpath.join(opf_dir, clean))
+
 
 def verify(epub_path: str) -> Report:
     """Every structural check an EPUB must pass, reported by name."""
@@ -135,7 +141,7 @@ def _open_archive(report: Report, epub_path: str):
     report.add('EXISTS', True)
 
     size_mb = os.path.getsize(epub_path) / (1024 * 1024)
-    max_mb = float(_config.THRESHOLDS.get('epub_max_mb', 10))
+    max_mb = _num.as_float(_config.THRESHOLDS.get('epub_max_mb', 10), 10.0)
     report.add('SIZE', size_mb <= max_mb, f'{size_mb:.2f} MB (budget {max_mb} MB)')
 
     try:
@@ -227,8 +233,7 @@ def _check_resolution(report: Report, manifest: dict, spine: list[str],
                       names: list[str], opf_dir: str) -> None:
     """MANIFEST and SPINE: every href resolves, every idref exists."""
     def resolve(href: str) -> str:
-        clean = unquote(href.split('#', 1)[0])
-        return posixpath.normpath(posixpath.join(opf_dir, clean))
+        return _resolve_href(opf_dir, href)
 
     missing = [m['href'] for m in manifest.values()
                if m['href'] and resolve(m['href']) not in names]
@@ -246,9 +251,9 @@ def _check_resolution(report: Report, manifest: dict, spine: list[str],
 def _check_navigation(report: Report, archive: zipfile.ZipFile, manifest: dict,
                       names: list[str], opf_dir: str) -> None:
     """NAV: the navigation document (or an NCX), and whether its links resolve."""
+
     def resolve(href: str) -> str:
-        clean = unquote(href.split('#', 1)[0])
-        return posixpath.normpath(posixpath.join(opf_dir, clean))
+        return _resolve_href(opf_dir, href)
 
     # --- navigation ---
     nav_href = next((m['href'] for m in manifest.values()

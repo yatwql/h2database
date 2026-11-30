@@ -83,10 +83,6 @@ class CAnalyzer(Analyzer):
     name = "c"
     suffixes = (".c", ".h")
 
-    def package_of(self, root: str, path: str) -> str:
-        rel = os.path.dirname(os.path.relpath(path, root))
-        return rel.replace(os.sep, ".") or "root"
-
     def header_surface(self, root: str) -> dict[str, tuple[set[str], dict[str, int]]]:
         """Per package: the names its headers declare, and their prototype lines.
 

@@ -15,10 +15,6 @@ class PythonAnalyzer(Analyzer):
     name = 'python'
     suffixes = ('.py',)
 
-    def package_of(self, root: str, path: str) -> str:
-        rel = os.path.dirname(os.path.relpath(path, root))
-        return rel.replace(os.sep, '.') or 'root'
-
     def parse(self, path: str) -> Module:
         try:
             text = _fsutil.read_text_raw(path)

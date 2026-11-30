@@ -7,6 +7,7 @@ that already guarantee digits. A mistyped knob must not turn a report into a tra
 and the default it falls back to belongs next to the coercion rather than in every
 caller.
 """
+
 from __future__ import annotations
 
 
