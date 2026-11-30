@@ -42,11 +42,16 @@ def load(name: str) -> dict:
     if not os.path.isfile(path):
         return {}
     text = _fsutil.read_text(path)
-    if name.endswith(".toml"):
-        import tomllib  # noqa: PLC0415 - only needed for the one TOML file
+    try:
+        if name.endswith(".toml"):
+            import tomllib  # noqa: PLC0415 - only needed for the one TOML file
 
-        return tomllib.loads(text)
-    return json.loads(text)
+            return tomllib.loads(text)
+        return json.loads(text)
+    except ValueError as exc:
+        # a file that cannot be parsed is a configuration error with a name, not the
+        # traceback of whichever parser happened to reach it first
+        raise _config.ConfigError(f"cannot parse {path}: {exc}") from exc
 
 
 def leaves(data: dict, prefix: str = "") -> list[tuple[str, str]]:
