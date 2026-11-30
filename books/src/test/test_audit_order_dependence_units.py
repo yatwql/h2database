@@ -157,32 +157,26 @@ class CollectorTest(FixtureCase):
 class WorkerRunsTest(FixtureCase):
     """The two worker runs are subprocesses; the parsing and the failure paths are here."""
 
-    def test_two_workers_are_compared(self):
+    def test_the_two_orders_are_compared(self):
         module = self.module("order_dependence")
-        replies = [
-            mock.Mock(returncode=0, stdout='{"outcomes": {"a": "ok"}}', stderr=""),
-            mock.Mock(returncode=0, stdout='{"outcomes": {"a": "fail"}}', stderr=""),
-        ]
-        with mock.patch.object(module.subprocess, "run", side_effect=replies):
+        with mock.patch.object(module, "collect_pytest",
+                               side_effect=[{"a": "ok"}, {"a": "fail"}]):
             report = module.run_both(only="test_a")
         self.assertFalse(report["ok"])
         self.assertEqual(report["order_dependent"][0]["test"], "a")
 
-    def test_a_failing_worker_stops_the_run_with_its_message(self):
+    def test_a_run_that_produces_no_report_stops_with_its_reason(self):
+        # the gate drives pytest now: a run that leaves no junit report (a broken
+        # interpreter, a missing suite) has nothing to compare, so it stops
         module = self.module("order_dependence")
-        reply = mock.Mock(returncode=3, stdout="", stderr="boom")
-        with mock.patch.object(module.subprocess, "run", return_value=reply):
+        with mock.patch.object(module, "collect_pytest", return_value={}):
             with self.assertRaises(SystemExit) as caught:
                 module.run_both()
-        self.assertIn("worker failed", str(caught.exception))
+        self.assertIn("no report", str(caught.exception))
 
-    def test_a_worker_that_prints_no_json_stops_the_run(self):
+    def test_a_missing_junit_report_has_no_outcomes(self):
         module = self.module("order_dependence")
-        reply = mock.Mock(returncode=0, stdout="not json", stderr="")
-        with mock.patch.object(module.subprocess, "run", return_value=reply):
-            with self.assertRaises(SystemExit) as caught:
-                module.run_both()
-        self.assertIn("no JSON", str(caught.exception))
+        self.assertEqual(module._outcomes_from_junit("/nonexistent/junit.xml"), {})
 
     def test_the_worker_mode_prints_one_json_line(self):
         module = self.module("order_dependence")

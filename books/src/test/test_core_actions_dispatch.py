@@ -86,7 +86,13 @@ class ActionDispatchTest(unittest.TestCase):
         self.assertEqual(env["BOOK_EDITION"], "abridged")
 
     def test_an_empty_selection_leaves_the_environment_alone(self):
-        with mock.patch.dict(self.actions._SELECTION, {"book": "", "edition": ""}):
+        # the assertion is about what child_env *adds*: an ambient BOOK_ROOT (a fixture
+        # book another case bound) is inherited, not written, and made this case pass or
+        # fail on the order the modules ran in
+        with mock.patch.dict(os.environ, {}, clear=False), \
+                mock.patch.dict(self.actions._SELECTION, {"book": "", "edition": ""}):
+            os.environ.pop("BOOK_ROOT", None)
+            os.environ.pop("BOOK_EDITION", None)
             env = self.actions.child_env()
         self.assertNotIn("BOOK_ROOT", env)
         self.assertNotIn("BOOK_EDITION", env)

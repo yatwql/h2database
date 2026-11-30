@@ -18,6 +18,7 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         # a case that binds a fixture book leaves the process config there; hand it back
         # at the end, or a later case resolves against a directory the cleaner removed
+        _fixture.drop_stale_book_env()
         previous = _fixture._active_config()
         self.addCleanup(_fixture._restore_config, previous)
         self.root = _fixture.build_book(self.tmp.name)

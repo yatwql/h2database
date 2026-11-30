@@ -495,6 +495,19 @@ def refresh_config(root: str) -> None:
     importlib.import_module("lib._config")
 
 
+def drop_stale_book_env() -> None:
+    """Forget a `BOOK_ROOT` that names a directory which is no longer a book.
+
+    Every fixture book lives in a temporary directory, and a case that leaks the
+    variable (or its own book) leaves the next case pointing at a removed tree. A
+    value that does not name a book is not a selection, so it is dropped rather than
+    carried into the next case.
+    """
+    root = os.environ.get("BOOK_ROOT") or ""
+    if root and not os.path.isfile(os.path.join(root, "data", "book", "book.toml")):
+        os.environ.pop("BOOK_ROOT", None)
+
+
 def build_book(root: str, *, extra: dict[str, str] | None = None) -> str:
     """Materialise the fixture book under ``root`` and return the root path."""
     os.makedirs(os.path.join(root, "dist"), exist_ok=True)

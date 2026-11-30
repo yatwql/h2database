@@ -101,7 +101,10 @@ def resolve_book_root(explicit: str | None = None, start: str | None = None) -> 
     if explicit:
         return os.path.abspath(explicit)
     override = os.environ.get("BOOK_ROOT")
-    if override:
+    # a value that names no book is not a selection: it is what a case that bound a
+    # temporary book leaves behind, and honouring it points the next caller at a tree
+    # that may already be gone
+    if override and os.path.isfile(os.path.join(override, "data", "book", "book.toml")):
         return os.path.abspath(override)
     if _IMPORT_ROOT:
         return _IMPORT_ROOT
