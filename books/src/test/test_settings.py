@@ -184,7 +184,7 @@ class TestTuiSurface(SettingsCase):
     def test_the_frequent_actions_sit_on_the_first_level(self):
         tui = _fixture.load_module(self.root, "tui")
         text = tui.menu_text("main")
-        for label in ("源码 → 手稿", "手稿 → Markdown+HTML", "质量", "配置"):
+        for label in ("源码 → 手稿", "手稿 → Markdown + HTML", "质量", "配置"):
             self.assertIn(label, text)
 
     def test_every_second_level_screen_offers_back(self):
