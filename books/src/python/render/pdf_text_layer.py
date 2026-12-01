@@ -297,8 +297,13 @@ def pdf_text(pdf_path: str) -> str:
     return "".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
 
 
-def apply(pdf_path: str, merged_md: str) -> dict:
-    """Measure, plan, rewrite, re-measure. The result says whether it converged."""
+def apply(pdf_path: str, merged_md: str, pages: list[str] | None = None) -> dict:
+    """Measure, plan, rewrite, re-measure. The result says whether it converged.
+
+    `pages` is the text a caller already extracted from the same file (the outline step
+    reads it anyway): re-extracting an 800-page PDF costs ~16 seconds, and the layer
+    repair needs the same characters, whitespace irrelevant.
+    """
     text = read_source(merged_md)
     if not text:
         return {
@@ -310,7 +315,7 @@ def apply(pdf_path: str, merged_md: str) -> dict:
             "suspicious_after": [],
         }
     source = char_counts(text)
-    shown_text = pdf_text(pdf_path)
+    shown_text = "".join(pages) if pages else pdf_text(pdf_path)
     shown = char_counts(shown_text)
     mapping, notes = plan(text, source, shown, _flatten(shown_text))
     result = repair(pdf_path, mapping)

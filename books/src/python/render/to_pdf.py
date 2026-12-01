@@ -407,7 +407,9 @@ except Exception as exc:
 # Chromium's CJK subsets occasionally map a code to a neighbouring code point: the
 # glyph is right, but search and copy see the wrong character. The repair is driven by
 # the text the build wrote, so it runs on the finished PDF and before delivery.
-_layer = pdf_text_layer.apply(pdf_path, _config.merged_md())
+# the outline step already read every page: hand that text over instead of paying for a
+# second extraction of the same file
+_layer = pdf_text_layer.apply(pdf_path, _config.merged_md(), pages=page_texts)
 if _layer["mapping"]:
     pairs = "、".join(f"{bad}→{good}" for bad, good in _layer["mapping"].items())
     print(f"  文本层修复：{pairs}（{_layer['entries']} 条 ToUnicode）")
