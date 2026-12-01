@@ -24,7 +24,7 @@ class StepCommandTest(unittest.TestCase):
         self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
 
     def test_every_step_maps_to_a_command(self):
-        for step in ("fast-gates", "gates", "slow", "deliver"):
+        for step in ("build", "fast-gates", "gates", "slow", "deliver"):
             with self.subTest(step=step):
                 command = self.runner._command(step)
                 self.assertTrue(command)
@@ -47,6 +47,25 @@ class StepCommandTest(unittest.TestCase):
         # `slow` is the slow half of the suite, not a second full run; `deliver` builds
         self.assertIn("tier_slow", self.runner._command("slow"))
         self.assertIn("deliver", self.runner._command("deliver"))
+
+    def test_the_artifact_gates_run_after_the_build_they_read(self):
+        """`make.py check` writes nothing, so the gates that read `dist/` need a build
+        in front of them or they judge the previous delivery (and fail on a fresh clone)."""
+        for tier in ("p1", "p2"):
+            _label, steps = self.runner.MODES[tier]
+            self.assertLess(steps.index("build"), steps.index("gates"))
+            self.assertIn("build", self.runner._command("build")[-1])
+
+    def test_fast_gates_are_inside_check(self):
+        """The fast tier was a strict subset of `gates`; dropping it from p1/p2 is only
+        safe while that holds."""
+        # the same table `gates` runs, read from the toolchain it shells out to
+        make = _fixture.load_module(BOOK_ROOT, "make")
+        check = set(make.GROUPS["check"])
+        fast = {name.strip() for name in self.runner.FAST_GATES.split(",") if name.strip()}
+        self.assertTrue(fast <= check, fast - check)
+        for tier in ("p1", "p2"):
+            self.assertNotIn("fast-gates", self.runner.MODES[tier][1])
 
     def test_the_release_tier_runs_the_order_probe(self):
         _label, steps = self.runner.MODES["p2"]
@@ -124,7 +143,7 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_the_release_tier_runs_the_slow_objects_once(self):
         """`tests` + `slow` must partition the suite: no object runs in both."""
         command = self.runner._command("slow", "")
-        self.assertEqual(command[-1], "tier_slow")
+        self.assertIn("tier_slow", command)
         self.assertNotIn("make.py", command)  # not the whole suite again
         fast = self.runner._command("tests", self.runner.MODE_MARKERS["p2"])
         self.assertIn("not tier_slow", fast)

@@ -81,8 +81,12 @@ MODES = {
     'quick': ('local edit', ('lint-changed', 'fast-gates', 'gates-changed',
                              'tests-changed')),
     'p0': ('commit gate', ('lint', 'fast-gates', 'tests')),
-    'p1': ('merge gate', ('lint', 'fast-gates', 'gates', 'tests')),
-    'p2': ('release gate', ('lint', 'fast-gates', 'gates', 'tests', 'slow', 'order',
+    # `build` first: the gates that read the merged manuscript and the delivered
+    # artifacts were judging the previous build, and a fresh checkout has none.
+    # `fast-gates` is not repeated here — its eight gates are inside `gates`, and
+    # `test_fast_gates_are_inside_check` keeps that true.
+    'p1': ('merge gate', ('build', 'lint', 'gates', 'tests')),
+    'p2': ('release gate', ('build', 'lint', 'gates', 'tests', 'slow', 'order',
                             'deliver')),
 }
 # Tests that spawn a runner process: correct at commit time, too slow to scope.
@@ -328,6 +332,8 @@ def _command(step: str, marker: str = '',
         # otherwise it can pull in the slow suites that spawned this selection.
         return [PY, '-m', 'pytest', '-q', '-m', 'tier_fast',
                 *(os.path.join(tests_dir, f'{name}.py') for name in modules)]
+    if step == 'build':
+        return [PY, os.path.join(PY_ROOT, 'make.py'), 'build']
     if step == 'fast-gates':
         return [PY, os.path.join(PY_ROOT, 'make.py'), 'check', '--only', FAST_GATES]
     if step == 'gates':
@@ -343,7 +349,9 @@ def _command(step: str, marker: str = '',
     if step == 'slow':
         # only the slow objects: they are what `tests` left out at this tier, so the
         # pair covers the suite without either pass re-running the other's work
-        return [PY, '-m', 'pytest', test_rel(), '-q', '-m', 'tier_slow']
+        # `--durations` costs nothing and is the only per-test visibility these two
+        # expensive steps have; the next round is ranked from it
+        return [PY, '-m', 'pytest', test_rel(), '-q', '-m', 'tier_slow', '--durations=10']
     if step == 'order':
         # test-order dependence: the reverse pass is a suite run, the normal pass is the
         # report the `tests` step already wrote. Reusing it keeps the same selection, so
