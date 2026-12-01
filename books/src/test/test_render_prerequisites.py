@@ -13,7 +13,8 @@ import unittest
 
 from _cases import Base
 
-TAGS = ('layer:render', 'tier:fast')
+# it opens a real browser, so it runs where the browser is installed
+TAGS = ('layer:render', 'tier:slow')
 
 HAS_PLAYWRIGHT = importlib.util.find_spec('playwright') is not None
 

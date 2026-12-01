@@ -34,7 +34,11 @@ class StepCommandTest(unittest.TestCase):
 
     def test_the_tests_step_delegates_to_the_test_command(self):
         command = self.runner._command("tests", "tier_fast")
-        self.assertEqual(command, self.runner.tests_command("tier_fast"))
+        delegated = self.runner.tests_command("tier_fast")
+        self.assertEqual(command[: len(delegated)], delegated)
+        # and it leaves the report the order probe reads instead of running the normal
+        # order a second time
+        self.assertTrue(command[-1].startswith("--junitxml="))
 
     def test_gates_step_keeps_going(self):
         self.assertIn("--keep-going", self.runner._command("gates"))
@@ -48,7 +52,7 @@ class StepCommandTest(unittest.TestCase):
         _label, steps = self.runner.MODES["p2"]
         self.assertIn("order", steps)
         self.assertLess(steps.index("order"), steps.index("deliver"))
-        self.assertTrue(self.runner._command("order")[-1].endswith("order_dependence.py"))
+        self.assertTrue(any(c.endswith("order_dependence.py") for c in self.runner._command("order")))
 
     def test_unknown_step_raises(self):
         with self.assertRaises(KeyError):
@@ -123,7 +127,7 @@ class MarkerSelectionTest(unittest.TestCase):
         self.assertEqual(command[-1], "tier_slow")
         self.assertNotIn("make.py", command)  # not the whole suite again
         fast = self.runner._command("tests", self.runner.MODE_MARKERS["p2"])
-        self.assertEqual(fast[-1], "not tier_slow")
+        self.assertIn("not tier_slow", fast)
 
     def test_pytest_command_carries_the_marker(self):
         command = self.runner.tests_command("tier_fast")

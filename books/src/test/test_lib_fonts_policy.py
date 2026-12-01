@@ -73,6 +73,8 @@ class AdvanceProbeTest(unittest.TestCase):
     def test_a_sample_measures_the_same_twice(self):
         sample = "这是一个样本句子，含 English 与 code_123。"
         first = self.fonts.mean_advance_em(tuple(self.fonts.DEFAULT_SANS), sample)
+        if not first:
+            self.skipTest("no installed face can be measured on this host")
         second = self.fonts.mean_advance_em(tuple(self.fonts.DEFAULT_SANS), sample)
         self.assertEqual(first, second)
         self.assertGreater(first, 0.3)

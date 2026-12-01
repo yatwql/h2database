@@ -211,6 +211,15 @@ def select_steps(steps: tuple[str, ...], only: str = '', skip: str = '') -> tupl
     return chosen
 
 
+def tests_junit_path() -> str:
+    """Where the `tests` step leaves its report, for the order probe to read.
+
+    One path per run: `run()` clears it before the first step, so the probe can only
+    ever reuse a report this run produced.
+    """
+    return os.path.join(_gate_log_dir(), 'tests-junit.xml')
+
+
 def tests_command(marker: str = '') -> list[str]:
     """Pytest command for a marker expression; unittest when pytest is absent."""
     if importlib.util.find_spec('pytest') is not None:
@@ -324,14 +333,25 @@ def _command(step: str, marker: str = '',
     if step == 'gates':
         return [PY, os.path.join(PY_ROOT, 'make.py'), 'check', '--keep-going']
     if step == 'tests':
-        return tests_command(marker)
+        command = tests_command(marker)
+        if command and command[1:3] == ['-m', 'pytest']:
+            # the same report the order probe would otherwise spend a whole suite run
+            # producing: the two questions are "does it pass" and "does it pass in the
+            # other order", and both start from one answer
+            command = [*command, f'--junitxml={tests_junit_path()}']
+        return command
     if step == 'slow':
         # only the slow objects: they are what `tests` left out at this tier, so the
         # pair covers the suite without either pass re-running the other's work
         return [PY, '-m', 'pytest', test_rel(), '-q', '-m', 'tier_slow']
     if step == 'order':
-        # test-order dependence: the suite runs twice, normal and reversed
-        return [PY, os.path.join(PY_ROOT, 'audit', 'order_dependence.py')]
+        # test-order dependence: the reverse pass is a suite run, the normal pass is the
+        # report the `tests` step already wrote. Reusing it keeps the same selection, so
+        # the comparison stays honest; with no report (an `--only order` run) the probe
+        # falls back to running both orders itself
+        return [PY, os.path.join(PY_ROOT, 'audit', 'order_dependence.py'),
+                '--normal-junit', tests_junit_path(),
+                '--marker', MODE_MARKERS['p2']]
     if step == 'deliver':
         return [PY, os.path.join(PY_ROOT, 'make.py'), 'deliver']
     raise KeyError(step)
@@ -627,6 +647,10 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
     _log.redirect(_gate_log_dir())
+    try:
+        os.remove(tests_junit_path())  # this run's report only
+    except OSError:
+        pass
     now = datetime.datetime.now()
     log_path, jsonl_path = report_paths(key, now)
     log_offset = _log_size(log_path) if archive else 0

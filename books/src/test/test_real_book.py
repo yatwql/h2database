@@ -88,11 +88,26 @@ REAL_MODE_CODES = {
     ('links.py', ('--json',)): 0,
 }
 
+# audits that read `dist/` (merged md/html) instead of the chapter sources
+MERGED_INPUT_AUDITS = ('structure.py',)
+
+
+def _merged_available() -> bool:
+    """True when a previous build left the merged document where the audits look."""
+    dist = os.path.join(BOOK_ROOT, 'dist')
+    return os.path.isdir(dist) and any(name.endswith('.md') for name in os.listdir(dist))
+
+
 @unittest.skipUnless(os.path.isdir(os.path.join(BOOK_ROOT, 'data', 'manuscript')),
                      'real manuscript not available')
 class TestRealBook(unittest.TestCase):
     def test_audits_run_on_real_book(self):
         for script in AUDITS:
+            # `structure.py` reads the merged document rather than the chapters, and a
+            # fresh checkout has none (building it here would write into data/, which the
+            # test guard forbids). The other audits still run against the manuscript.
+            if script in MERGED_INPUT_AUDITS and not _merged_available():
+                continue
             with self.subTest(script=script):
                 # a subprocess, not run_inproc: these audits resolve their own
                 # baselines, and an in-process run inherits the module state of
