@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 发布：清单与标签只按 `TOOL_VERSION` 命名（`release-<TOOL_VERSION>.json` / `v<TOOL_VERSION>`），书籍与源码版本降级为 `context`；发布档的 `tests` 与 `slow` 拆成互不重叠的两半，同一套用例不再跑三遍。
 - 基线清点：`manuscript/baselines.py --check` 恢复全绿——体积账本按嵌套的 `manuscript.files` 计数（原先永远读到 0），本就该为空的三个棘轮（`coverage` / `order` / `source-symbols`）不再被建议删除，`stability.json` 与 `coverage.json` 补上统一的基线信封。
 - 产物稳定性：新增 `audit/stability.py`，按产物种类记录页数/字节/字数/中文字的基线，越出容差即报「产物漂移」；印刷版标定改为按版面与字体配置缓存（`data/state/print-calibration.json`），同一配置重建得到同一组字号，`--recalibrate` 才重解。
 - 排版标定：印刷版代码列的可读下限改为与正文成比例（`layout_code_min_ratio`），不足即换行；`verify_pdf` 的密度判据从「每页正文行数」改为「总行距样本数」，代码密集的书不再整版跳过判定（标准版正文行距 1.38、印刷版 1.45，均判绿）；比对报告的排版表增「正文行距」一行。

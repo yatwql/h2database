@@ -4,7 +4,7 @@
 > 版本：v0.4
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 121`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-120，
+> **编号源**：`rf-next = 122`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-121，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -73,6 +73,7 @@
 
 | # | 问题 | 修复与证据 |
 | --- | --- | --- |
+| rf-121 | 发布流程把工具链和「正好被拿来练手的那本书」混为一谈：清单文件与建议的标签都按书籍版本命名（工具链 0.4 会被记成 `release-6.6.json` 并提示 `git tag v6.6`），三个版本混在一个平铺的 `versions` 里，读的人分不清发布的是什么；同一档还把同一套用例跑了三遍（pytest 全量、unittest 全量、顺序探测再跑两遍） | **已修复**：①发布对象固定为**工具链**，名字只取 `TOOL_VERSION`（`release-<TOOL_VERSION>.json` / `v<TOOL_VERSION>`），不提供「发布书」的入口——工具链不该知道自己在服务哪本书；②书籍与源码的版本降级为 `context` 字段，记录名、标题、标签都不随它们变；③发布档的用例不再重复：`tests` 跑 `not tier_slow`、`slow` 只跑 `tier_slow`，两段合起来是全集且各跑一次（原先 P2 的 12 分钟里约 9 分钟是同一套用例在和自己碰面）。用例：`test_check_runner_flow` 断言 `p2` 的标记与 `slow` 命令，`test_check_runner_branches` 同步 |
 | rf-120 | 基线清点门禁（`manuscript/baselines.py --check`）修复前就是红的，四个文件各不相同：`content-volume.json` 明明记满整本账却被报「空」；`order.json`、`source-symbols.json`、`coverage.json` 三个本该为空的棘轮被建议「删掉」；`stability.json` 没信封也没登记，`coverage.json` 同样缺信封；`audit/stability.py` 里还留着一个 `if False:` 死分支 | **已修复**：①`_count` 的 counts 形状补读嵌套的 `manuscript.files`（体积账本按手稿文件记账，只读顶层就永远是 0）；②新增 `EMPTY_IS_CLEAN`（coverage / order / source-symbols）——棘轮为空的正确状态不是「删掉」，文件存在的意义是证明门禁量过；空表仍然照报；③`stability.py` 改用 `_baseline.save_at` 写信封（`kind=records`、`keyed_by=artifact-kind`），读侧兼容旧扁平文件，`_count` 认 `artifacts`；④删除 `if False:` 死分支。实测 `--check` 由 rc=1 变 rc=0，表格 14 行全部有主、形态与条数正确。用例：`test_manuscript_baselines` 增三条（嵌套体积账本计数、干净棘轮不报、别处空表照报），`test_audit_stability` 的往返用例改断言信封 |
 | rf-119 | gs 退出交付路径后体积变大：标准版 9,054,326 → 9,660,825 B（+6.70%）；印刷版 9,000,463 → 9,741,841 B（+8.24%） | **已修复**：三条候选逐条量过——①gs 不用（它重建 CJK `/ToUnicode`，见 rf-114）；②`pypdf` 的 `compress_content_streams` 只省 0.3%，Chromium 交出的内容流本就已压缩，否决；③落地 `render/pdf_size.py`：pikepdf（qpdf 绑定，无需外部二进制）只重写**结构**——对象流、xref 流、内容流再 deflate——字体程序原样搬运，因此与 CMap 无关。接受条件是「更小且页数不变」，否则原样保留并记录原因；模块缺失时明确报告「未安装」。**实测：标准版 9,660,825 → 9,032,403 B（8.21 MiB，−6.5%），印刷版 9,741,841 → 9,114,240 B（8.69 MiB，−6.4%）**，耗时约 1s/份，`verify_pdf` 的 `TEXT_LAYER` 两份均绿（文本层逐字不变）。开关 `pdf_shrink`（默认开，读者 `render/pdf_size.py`），与 `pdf_optimize` 分工：前者问能不能压结构，后者问能不能让 gs 重画页面。依赖已钉在 `books/requirements.txt`，并登记进 `make.py` 的 `OPTIONAL_TOOLS` |
 | rf-118 | 五份产物的「形状」没有任何门禁：页数、字节、正文字数可以无提示漂移 | **已修复（全部三项）**：①`audit/stability.py` 按产物种类记录 `pages`/`bytes`/`chars`/`cjk`，越出 `stability_*_ratio`（页数 3%、字节 8%、字数 3%）即报「产物漂移」，并作为 `verify` 组成员进入 `make.py check`（`GROUPS['check']` 即 `verify`，实测 `stability in check = True`）；②印刷版标定按配置（版面 + 字体键）缓存在 `data/state/print-calibration.json`，同一配置重建复用字号，`--recalibrate` 显式重解；③标定输入改为版面几何（见 rf-117 行），不再从渲染出的 PDF 反解 |
