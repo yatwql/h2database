@@ -93,8 +93,11 @@ MODES = {
     # artifacts were judging the previous build, and a fresh checkout has none.
     # `fast-gates` is not repeated here — its eight gates are inside `gates`, and
     # `test_fast_gates_are_inside_check` keeps that true.
-    "p1": ("merge gate", ("build", "lint", "gates", "tests")),
-    "p2": ("release gate", ("build", "lint", "gates", "tests", "slow", "order", "deliver")),
+    "p1": ("merge gate", ("build", "lint", "gates", "artifact-gates", "tests")),
+    "p2": (
+        "release gate",
+        ("build", "lint", "gates", "tests", "slow", "order", "deliver", "artifact-gates"),
+    ),
 }
 # Tests that spawn a runner process: correct at commit time, too slow to scope.
 SPAWNING_TESTS = ("test_check_runner_flow",)
@@ -225,30 +228,44 @@ def artifact_paths(step: str) -> tuple[str, ...]:
     return tuple(getattr(_config, name)() for name in STEP_ARTIFACTS.get(step, ()))
 
 
+# The gates that judge the delivery: `stability` compares every artifact in `dist/` with
+# the recorded baseline, `versions` reads the HTML, the EPUB and the PDF, and
+# `content_volume` counts the PDF's pages. They are a step of their own so they can run
+# after `deliver` — a gate that reads an artifact judged before the step that writes it
+# is judging the previous delivery, and on a fresh checkout both files are missing and it
+# silently skips. Everything else in `check` reads the merged manuscript, the HTML or the
+# source tree, all of which `build` has already written.
+DELIVERY_GATES = "versions,stability,content_volume"
+
+
 # What a reused `p1` proves, and what it does not. A passing `p1` on the same clean
 # `HEAD` inside the re-run window ran `build`, read the same `gates` table and ran the
 # same `tests` selection this tier would run — so those three are already answered by
-# its record, and its `tests` step left the junit report `order` reads as the normal
-# pass. It does not prove the slow suite (p1 leaves it out), order independence (p1
+# its record, and its `tests` step left the junit report a tier that borrows it hands to
+# `order`. It does not prove the slow suite (p1 leaves it out), order independence (p1
 # never asks), or any artifact (`p1` builds the merged manuscript but delivers nothing,
-# which is why `deliver` still runs and no release may rest on the p1 record).
+# which is why `deliver` still runs — and with it the gates that read what it wrote — so
+# no release may rest on the p1 record).
 SUBSUMES = {"p2": ("lint", "gates", "tests")}
 
 # The phases of a tier: each phase is a group of lanes run at the same time, and the
 # phases run in order. A lane is a group of steps that keep their order (`tests` writes
-# the report `order` reads).
+# the report a tier that borrows it hands to `order`).
 #
-# `build` and `deliver` stand alone, in the first and the last phase, because they are the
-# steps that write `dist/`: the test suite snapshots that directory when its session
-# starts and compares it when the session ends (`src/test/_isolation.py`), so a build
-# running beside the suite is reported as the suite having written production artifacts.
-# Everything between them shares nothing: `{lint,gates}` read what the build wrote,
-# `{tests,order}` hand one report over, `slow` touches neither.
+# `build` needs a phase of its own: it is the first thing that writes `dist/`, and every
+# gate reads what it wrote. `deliver` writes the PDF and the EPUB, so it may not share a
+# phase with the gates that read them (`artifact-gates`), and it may not share one with
+# `tests`, `order` or `slow` at all: those are pytest sessions that snapshot `dist/` and
+# `logs/` when they start and fail the run when anything in there changed by the end
+# (`src/test/conftest.py`, `src/test/_isolation.py`) — a delivery running beside them is
+# reported as the suite having written production artifacts. Everything else shares
+# nothing: `{lint,gates}` read what the build wrote, `order` runs both of its passes
+# itself, `slow` touches neither.
 PHASES = {
     "p2": (
         (("build",),),
-        (("lint", "gates"), ("tests", "order"), ("slow",)),
-        (("deliver",),),
+        (("deliver",), ("lint", "gates")),
+        (("tests",), ("order",), ("slow",), ("artifact-gates",)),
     )
 }
 
@@ -299,10 +316,10 @@ def select_steps(steps: tuple[str, ...], only: str = "", skip: str = "") -> tupl
 
 
 def tests_junit_path() -> str:
-    """Where the `tests` step leaves its report, for the order probe to read.
+    """Where the `tests` step leaves its report, for a later tier to hand to `order`.
 
-    One path per run: `run()` clears it before the first step, so the probe can only
-    ever reuse a report this run produced.
+    One path per run: `run()` clears it before the first step, so a probe can only ever
+    read a report some run produced, never half of one this run is still writing.
     """
     return os.path.join(_gate_log_dir(), "tests-junit.xml")
 
@@ -390,7 +407,7 @@ def tests_for_change(changed: list[str]) -> list[str]:
 
 
 def _command(
-    step: str, marker: str = "", domains: tuple[str, ...] | None = None
+    step: str, marker: str = "", domains: tuple[str, ...] | None = None, junit: str = ""
 ) -> list[str] | None:
     """Shell command for one step (None means the step is skipped with a note)."""
     if step == "lint":
@@ -441,13 +458,28 @@ def _command(
     if step == "fast-gates":
         return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", FAST_GATES]
     if step == "gates":
-        return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+        return [
+            PY,
+            os.path.join(PY_ROOT, "make.py"),
+            "check",
+            "--keep-going",
+            "--skip",
+            DELIVERY_GATES,
+        ]
+    if step == "artifact-gates":
+        return [
+            PY,
+            os.path.join(PY_ROOT, "make.py"),
+            "check",
+            "--keep-going",
+            "--only",
+            DELIVERY_GATES,
+        ]
     if step == "tests":
         command = tests_command(marker)
         if command and command[1:3] == ["-m", "pytest"]:
-            # the same report the order probe would otherwise spend a whole suite run
-            # producing: the two questions are "does it pass" and "does it pass in the
-            # other order", and both start from one answer
+            # the report a later tier reuses as the normal-order pass when it borrows
+            # this run's `tests`; `order` itself never waits for it
             command = [*command, f"--junitxml={tests_junit_path()}"]
         return command
     if step == "slow":
@@ -457,18 +489,17 @@ def _command(
         # expensive steps have; the next round is ranked from it
         return [PY, "-m", "pytest", test_rel(), "-q", "-m", "tier_slow", "--durations=10"]
     if step == "order":
-        # test-order dependence: the reverse pass is a suite run, the normal pass is the
-        # report the `tests` step already wrote. Reusing it keeps the same selection, so
-        # the comparison stays honest; with no report (an `--only order` run) the probe
-        # falls back to running both orders itself
-        return [
+        # test-order dependence: both passes are the probe's own, run at the same time,
+        # so this step does not wait for `tests` to hand it a report. A finished report
+        # (`junit`, from a `tests` step an earlier tier already ran) is still the
+        # normal-order pass: same pytest, same selection, nothing re-run
+        command = [
             PY,
             os.path.join(PY_ROOT, "audit", "order_dependence.py"),
-            "--normal-junit",
-            tests_junit_path(),
             "--marker",
             MODE_MARKERS["p2"],
         ]
+        return [*command, "--normal-junit", junit] if junit else command
     if step == "deliver":
         return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
     raise KeyError(step)
@@ -488,9 +519,10 @@ def run_step(
     timeout: float = 1800.0,
     marker: str = "",
     domains: tuple[str, ...] | None = None,
+    junit: str = "",
 ) -> dict:
     """Run one step, tee its output into the report, and summarise the result."""
-    command = _command(step, marker, domains)
+    command = _command(step, marker, domains, junit)
     started = time.perf_counter()
     if command is None:
         return {
@@ -685,12 +717,16 @@ def run(
     started = time.perf_counter()
     active_marker = marker or MODE_MARKERS.get(key, "")
     domains = MODE_DOMAINS.get(key)
-    # the phases of the tier: lanes that share nothing run at once, a phase that writes
-    # `dist/` runs alone, and the record keeps the tier's order
+    # a `tests` this run borrowed already left a finished report; the probe reads it as
+    # the normal-order pass. A `tests` this run runs writes it while the probe runs, so
+    # there is nothing to hand over and the probe runs both orders itself
+    borrowed_junit = tests_junit_path() if "tests" in borrowed else ""
+    # the phases of the tier: lanes that share nothing run at once, a delivery never
+    # shares a phase with a pytest session, and the record keeps the tier's order
     results = _lanes.run_lanes(
         phases_for(key, steps),
         steps,
-        lambda step: run_step(step, log_path, timeout, active_marker, domains),
+        lambda step: run_step(step, log_path, timeout, active_marker, domains, borrowed_junit),
     )
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r["code"] != 0]

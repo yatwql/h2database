@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -159,20 +160,51 @@ class WorkerRunsTest(FixtureCase):
 
     def test_the_two_orders_are_compared(self):
         module = self.module("order_dependence")
-        with mock.patch.object(module, "collect_pytest",
-                               side_effect=[{"a": "ok"}, {"a": "fail"}]):
+        with mock.patch.object(
+            module,
+            "collect_pytest",
+            side_effect=lambda reverse, *_: {"a": "fail" if reverse else "ok"},
+        ):
             report = module.run_both(only="test_a")
         self.assertFalse(report["ok"])
         self.assertEqual(report["order_dependent"][0]["test"], "a")
 
-    def test_a_run_that_produces_no_report_stops_with_its_reason(self):
-        # the gate drives pytest now: a run that leaves no junit report (a broken
-        # interpreter, a missing suite) has nothing to compare, so it stops
+    def test_both_orders_run_at_the_same_time(self):
+        # a probe that ran them one after the other would make the tier pay the sum of
+        # two suite runs; the barrier only clears if both processes are in flight at once
         module = self.module("order_dependence")
-        with mock.patch.object(module, "collect_pytest", return_value={}):
-            with self.assertRaises(SystemExit) as caught:
+        both_in_flight = threading.Barrier(2, timeout=10)
+        seen = []
+
+        def fake(reverse, *_args):
+            seen.append(reverse)
+            both_in_flight.wait()
+            return {"a": "ok"}
+
+        with mock.patch.object(module, "collect_pytest", side_effect=fake):
+            report = module.run_both()
+        self.assertTrue(report["ok"])
+        self.assertEqual(sorted(seen), [False, True])
+
+    def test_an_empty_report_on_one_side_is_still_a_hard_stop(self):
+        module = self.module("order_dependence")
+        with mock.patch.object(
+            module, "collect_pytest", side_effect=lambda reverse, *_: {} if reverse else {"a": "ok"}
+        ):
+            with self.assertRaises(SystemExit):
                 module.run_both()
-        self.assertIn("no report", str(caught.exception))
+
+    def test_a_handed_report_is_the_normal_pass(self):
+        # a finished report (a `tests` step an earlier tier ran) is the normal-order run:
+        # only the reverse pass is left to do
+        module = self.module("order_dependence")
+        with (
+            mock.patch.object(module, "_outcomes_from_junit", return_value={"a": "ok"}),
+            mock.patch.object(module, "collect_pytest", return_value={"a": "ok"}) as spy,
+        ):
+            self.assertTrue(module.run_both(normal_junit="/tmp/finished.xml")["ok"])
+        self.assertEqual(spy.call_count, 1)
+        self.assertTrue(spy.call_args[0][0])
 
     def test_a_missing_junit_report_has_no_outcomes(self):
         module = self.module("order_dependence")

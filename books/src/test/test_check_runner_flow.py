@@ -36,8 +36,8 @@ class StepCommandTest(unittest.TestCase):
         command = self.runner._command("tests", "tier_fast")
         delegated = self.runner.tests_command("tier_fast")
         self.assertEqual(command[: len(delegated)], delegated)
-        # and it leaves the report the order probe reads instead of running the normal
-        # order a second time
+        # and it leaves the report a tier that borrows this `tests` step hands to the
+        # order probe instead of having it run the normal pass again
         self.assertTrue(command[-1].startswith("--junitxml="))
 
     def test_gates_step_keeps_going(self):
@@ -55,6 +55,25 @@ class StepCommandTest(unittest.TestCase):
             _label, steps = self.runner.MODES[tier]
             self.assertLess(steps.index("build"), steps.index("gates"))
             self.assertIn("build", self.runner._command("build")[-1])
+
+    def test_the_artifact_gates_run_after_the_delivery_they_read(self):
+        """`stability`, `versions` and `content_volume` read the pdf/epub `deliver`
+        writes: before it they judge the previous delivery, and on a fresh checkout the
+        files are missing and they skip."""
+        steps = self.runner.MODES["p2"][1]
+        self.assertLess(steps.index("deliver"), steps.index("artifact-gates"))
+        self.assertEqual(steps[-1], "artifact-gates")
+        # and the other gate step runs everything these three are not, so nothing is lost
+        self.assertIn("--skip", self.runner._command("gates"))
+
+    def test_the_two_gate_steps_partition_the_check_table(self):
+        """Split into two steps is only safe while both together are still `check`."""
+        make = _fixture.load_module(BOOK_ROOT, "make")
+        check = set(make.GROUPS["check"])
+        delivery = {name.strip() for name in self.runner.DELIVERY_GATES.split(",") if name.strip()}
+        self.assertEqual(delivery, {"versions", "stability", "content_volume"})
+        self.assertTrue(delivery <= check, delivery - check)
+        self.assertIn(self.runner.DELIVERY_GATES, self.runner._command("artifact-gates"))
 
     def test_fast_gates_are_inside_check(self):
         """The fast tier was a strict subset of `gates`; dropping it from p1/p2 is only
@@ -170,7 +189,7 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_run_passes_the_tier_marker_to_the_steps(self):
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
             seen.append((step, marker))
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -194,7 +213,7 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_explicit_marker_overrides_the_tier_default(self):
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
             seen.append(marker)
             return {"step": step, "code": 0, "seconds": 0.0}
 

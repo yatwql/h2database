@@ -403,25 +403,29 @@ class LanesTest(unittest.TestCase):
         self.assertNotIn("p0", self.runner.PHASES)
         self.assertNotIn("p1", self.runner.PHASES)
         steps = self.runner.MODES["p2"][1]
-        # `build` and `deliver` write `dist/`, so each gets a phase of its own: the
-        # suite snapshots that directory and would blame itself for a neighbour's write
+        # `deliver` writes the pdf/epub `artifact-gates` reads, and it may not run beside
+        # a pytest session (those snapshot `dist/` and fail on a neighbour's write).
+        # `order` runs both of its passes itself, so it is nobody's second step
         self.assertEqual(
             self.runner.phases_for("p2", steps),
             (
                 (("build",),),
-                (("lint", "gates"), ("tests", "order"), ("slow",)),
-                (("deliver",),),
+                (("deliver",), ("lint", "gates")),
+                (("tests",), ("order",), ("slow",), ("artifact-gates",)),
             ),
         )
 
     def test_a_narrowed_release_keeps_only_the_steps_it_names(self):
-        self.assertEqual(self.runner.phases_for("p2", ("tests", "order")), ((("tests", "order"),),))
+        self.assertEqual(
+            self.runner.phases_for("p2", ("tests", "order")),
+            ((("tests",), ("order",)),),
+        )
         self.assertEqual(self.runner.phases_for("p2", ()), ())
         self.assertEqual(self.runner.phases_for("p0", ("lint", "tests")), ((("lint", "tests"),),))
         # a step the table does not place still runs, in its own phase at the end
         self.assertEqual(
             self.runner.phases_for("p2", ("deliver", "lint")),
-            ((("lint",),), (("deliver",),)),
+            ((("deliver",), ("lint",)),),
         )
 
 
@@ -449,7 +453,7 @@ class CrossTierReuseTest(unittest.TestCase):
     def release_steps(self, previous: dict, **kwargs) -> list[str]:
         seen = []
 
-        def fake_step(step, log_path, timeout=0, marker="", domains=None):
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
             seen.append(step)
             return {"step": step, "code": 0, "seconds": 0.0}
 
@@ -471,28 +475,31 @@ class CrossTierReuseTest(unittest.TestCase):
         previous = self.p1("build", "lint", "gates", "tests")
         # and only those: the slow suite, the order probe and the artifacts are this
         # tier's own work
-        self.assertEqual(self.release_steps(previous), ["build", "slow", "order", "deliver"])
+        self.assertEqual(
+            self.release_steps(previous),
+            ["build", "slow", "order", "deliver", "artifact-gates"],
+        )
 
     def test_a_p1_that_only_linted_answers_only_that(self):
         previous = self.p1("lint")
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "gates", "tests", "slow", "order", "deliver"],
+            ["build", "gates", "tests", "slow", "order", "deliver", "artifact-gates"],
         )
 
     def test_a_p1_with_another_marker_is_not_the_same_selection(self):
         previous = dict(self.p1("build", "lint", "gates", "tests"), marker="tier_fast")
         self.assertEqual(
             self.release_steps(previous),
-            ["build", "lint", "gates", "tests", "slow", "order", "deliver"],
+            ["build", "lint", "gates", "tests", "slow", "order", "deliver", "artifact-gates"],
         )
 
     def test_a_narrowed_release_borrows_nothing(self):
         previous = self.p1("build", "lint", "gates", "tests")
         self.assertEqual(self.release_steps(previous, only="tests"), ["tests"])
 
-    def test_the_release_hands_deliver_to_the_lane_executor_as_the_last_phase(self):
-        """`deliver` writes what the gates read, so nothing runs beside it."""
+    def test_deliver_shares_its_phase_with_the_build_reading_gates_only(self):
+        """`deliver` writes the artifacts: no pytest lane and no artifact gate beside it."""
         with (
             mock.patch.object(self.record, "redundant_run", return_value={}),
             mock.patch.object(self.lanes, "run_lanes", return_value=[]) as run_lanes,
@@ -500,10 +507,34 @@ class CrossTierReuseTest(unittest.TestCase):
         ):
             self.runner.run("p2", archive=False)
         phases = run_lanes.call_args.args[0]
-        self.assertEqual(phases[-1], (("deliver",),))
-        self.assertNotIn(
-            "deliver", [step for phase in phases[:-1] for lane in phase for step in lane]
+        self.assertEqual(
+            sorted(step for lane in phases[1] for step in lane),
+            ["deliver", "gates", "lint"],
         )
+        # the gate that reads the delivery judges it after the step that wrote it
+        self.assertEqual(phases[2][-1], ("artifact-gates",))
+
+    def test_the_probe_reads_a_borrowed_report_and_runs_its_own_otherwise(self):
+        """`order` is its own lane: only a `tests` this run did not run can hand it one."""
+        handed: dict[str, str] = {}
+
+        def fake_step(step, log_path, timeout=0, marker="", domains=None, junit=""):
+            handed[step] = junit
+            return {"step": step, "code": 0, "seconds": 0.0}
+
+        def borrowed_tests(mode, _when, _selection=None):
+            return self.p1("build", "lint", "gates", "tests") if mode == "p1" else {}
+
+        with (
+            mock.patch.object(self.record, "redundant_run", side_effect=borrowed_tests),
+            mock.patch.object(self.runner, "run_step", side_effect=fake_step),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("p2", archive=False)
+            self.assertEqual(handed["order"], self.runner.tests_junit_path())
+            self.runner.run("p2", archive=False, force=True)
+        # this run's own `tests` writes the report while the probe is already running
+        self.assertEqual(handed["order"], "")
 
 
 class ModesAndSummaryTest(unittest.TestCase):
