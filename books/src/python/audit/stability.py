@@ -62,7 +62,11 @@ def _pdf_row(path: str) -> dict:
 def measure() -> dict[str, dict]:
     """Each artifact in dist, keyed by kind, with the metrics this gate tracks."""
     found: dict[str, dict] = {}
-    for name in sorted(os.listdir(_config.DIST_DIR)):
+    try:
+        names = sorted(os.listdir(_config.DIST_DIR))
+    except OSError:  # nothing has been built yet: nothing to compare, not a failure
+        return found
+    for name in names:
         path = os.path.join(_config.DIST_DIR, name)
         extension = os.path.splitext(name)[1].lower()
         if not os.path.isfile(path) or extension not in (".pdf", ".md", ".html", ".epub"):

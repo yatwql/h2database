@@ -20,6 +20,13 @@ if TOOLS_DIR not in sys.path:
 stability = importlib.import_module("audit.stability")
 
 
+class MeasureTest(unittest.TestCase):
+    def test_a_tree_without_dist_measures_nothing(self):
+        # a fresh checkout has no artifacts yet; that is "nothing to compare"
+        with mock.patch.object(stability._config, "DIST_DIR", "/nonexistent-dist"):
+            self.assertEqual(stability.measure(), {})
+
+
 class CompareTest(unittest.TestCase):
     def test_a_page_count_that_leaves_its_band_is_reported(self):
         before = {"pdf": {"pages": 800, "bytes": 7000000, "chars": 900000, "cjk": 200000}}
