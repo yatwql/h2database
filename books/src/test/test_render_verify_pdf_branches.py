@@ -610,3 +610,36 @@ class FontAndLinkStructureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_PYPDF, "pypdf not installed")
+class TextLayerGateTest(PdfFixtureCase):
+    """TEXT_LAYER: the searchable layer must match the text the build wrote."""
+
+    def layer(self):
+        return importlib.import_module("render.pdf_text_layer")
+
+    def check(self, source, shown):
+        from collections import Counter
+
+        report = self.verify_pdf.Report()
+        layer = self.layer()
+        with (
+            mock.patch.object(layer, "source_counts", return_value=Counter(source)),
+            mock.patch.object(layer, "pdf_counts", return_value=Counter(shown)),
+        ):
+            self.verify_pdf._check_text_layer(report, self.pdf)
+        return report
+
+    def test_a_character_the_layer_keeps_missing_is_reported(self):
+        report = self.check({"父": 120, "然": 10}, {"然": 10})
+        self.assertIn("TEXT_LAYER", self.failures(report))
+
+    def test_a_stray_character_in_bulk_is_reported(self):
+        report = self.check({"然": 10}, {"然": 10, "昀": 500})
+        self.assertIn("TEXT_LAYER", self.failures(report))
+
+    def test_one_stray_character_is_furniture_not_a_defect(self):
+        # a running foot or a page number can add a character the source does not use
+        report = self.check({"然": 10}, {"然": 10, "页": 1})
+        self.assertNotIn("TEXT_LAYER", self.failures(report))

@@ -125,6 +125,7 @@
    "toolchain.function_length_warn": "audit/test_health.py",
    "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
    "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
+   "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
    "toolchain.layout_spacing_scale": "lib/layout.py",
    "toolchain.layout_print_adaptive": "render/print_pdf.py",
    "toolchain.layout_print_chars_per_line": "lib/layout.py",

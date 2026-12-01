@@ -226,7 +226,7 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `pdf_from_html.py` | 不重建 HTML，直接出 PDF；`--html`、`--pdf` |
 | `to_epub.py` | HTML → EPUB（pandoc） |
 | `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
-| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、密度（`DENSITY`：行距÷字号、文字占可印高度）（`--json`） |
+| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、密度（`DENSITY`：行距÷字号、文字占可印高度）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`（`--json`） |
 | `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
 
 ## 10. 公共库 `src/python/lib/`（不是入口）

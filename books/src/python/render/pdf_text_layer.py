@@ -77,13 +77,13 @@ def _context_vote(char: str, pdf_text: str, source_text: str) -> tuple[str | Non
     seen = 0
     index = pdf_text.find(char)
     while index != -1 and seen < 60:
-        left = pdf_text[max(0, index - CONTEXT):index]
-        right = pdf_text[index + 1:index + 1 + CONTEXT]
+        left = pdf_text[max(0, index - CONTEXT) : index]
+        right = pdf_text[index + 1 : index + 1 + CONTEXT]
         if len(left) == CONTEXT and len(right) == CONTEXT:
             probe = source_text.find(left)
             while probe != -1:
                 at = probe + len(left)
-                if source_text[at + 1:at + 1 + len(right)] == right and at < len(source_text):
+                if source_text[at + 1 : at + 1 + len(right)] == right and at < len(source_text):
                     votes[source_text[at]] += 1
                     break
                 probe = source_text.find(left, probe + 1)
@@ -114,9 +114,7 @@ def plan(
     Anything still unexplained is reported, and `verify_pdf` fails the build rather than
     shipping a text layer nobody checked.
     """
-    surplus = {
-        char: shown[char] for char in shown if source.get(char, 0) == 0 and shown[char] > 0
-    }
+    surplus = {char: shown[char] for char in shown if source.get(char, 0) == 0 and shown[char] > 0}
     shortfall = {
         char: source[char] - shown.get(char, 0)
         for char in source
@@ -138,7 +136,8 @@ def plan(
         if char in mapping:
             continue
         candidates = [
-            chr(code) for code in (ord(char) - 0x100, ord(char) + 0x100)
+            chr(code)
+            for code in (ord(char) - 0x100, ord(char) + 0x100)
             if 0 < code < 0x110000 and chr(code) in shortfall
         ]
         if len(candidates) == 1:
@@ -164,10 +163,6 @@ def plan(
 
 BFRANGE_BLOCK_RE = re.compile(r"beginbfrange(.*?)endbfrange", re.S)
 BFCHAR_BLOCK_RE = re.compile(r"beginbfchar(.*?)endbfchar", re.S)
-
-
-def _single(start: int, code: int) -> str:
-    return f"<{code:04X}><{start:04X}>"
 
 
 def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[str]]:
@@ -218,8 +213,11 @@ def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[st
     text = BFCHAR_BLOCK_RE.sub(fix_char_block, text)
     if not patched:
         return text, 0, blocked
-    extra = "beginbfchar\n" + "\n".join(f"<{code:04X}><{ord(char):04X}>"
-                                         for code, char in sorted(patched.items())) + "\nendbfchar\n"
+    extra = (
+        "beginbfchar\n"
+        + "\n".join(f"<{code:04X}><{ord(char):04X}>" for code, char in sorted(patched.items()))
+        + "\nendbfchar\n"
+    )
     text = text.replace("endcmap", extra + "endcmap", 1)
     return text, len(patched), blocked
 
@@ -286,8 +284,14 @@ def apply(pdf_path: str, merged_md: str) -> dict:
     """Measure, plan, rewrite, re-measure. The result says whether it converged."""
     text = read_source(merged_md)
     if not text:
-        return {"mapping": {}, "entries": 0, "blocked": [], "notes": ["没有可对照的合并稿"],
-                "missing_after": [], "suspicious_after": []}
+        return {
+            "mapping": {},
+            "entries": 0,
+            "blocked": [],
+            "notes": ["没有可对照的合并稿"],
+            "missing_after": [],
+            "suspicious_after": [],
+        }
     source = char_counts(text)
     shown_text = pdf_text(pdf_path)
     shown = char_counts(shown_text)

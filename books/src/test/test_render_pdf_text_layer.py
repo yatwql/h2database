@@ -9,8 +9,6 @@ import sys
 import unittest
 from collections import Counter
 
-import _fixture
-
 TAGS = ("layer:render", "tier:fast")
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
@@ -72,9 +70,9 @@ class RepairTest(unittest.TestCase):
         self.assertTrue(blocked)
 
     def test_nothing_to_repair_touches_no_file(self):
-        self.assertEqual(layer.repair("/nonexistent.pdf", {}), {
-            "fonts": 0, "entries": 0, "blocked": []
-        })
+        self.assertEqual(
+            layer.repair("/nonexistent.pdf", {}), {"fonts": 0, "entries": 0, "blocked": []}
+        )
 
 
 if __name__ == "__main__":

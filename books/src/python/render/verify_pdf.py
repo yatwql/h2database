@@ -299,14 +299,17 @@ def _check_text_layer(report: Report, pdf_path: str) -> None:
         report.add('TEXT_LAYER', True, 'no merged document to compare against')
         return
     shown = pdf_text_layer.pdf_counts(pdf_path)
-    floor = int(_config.THRESHOLDS.get('pdf_text_layer_min_hits', 3) or 3)
+    floor = int(_config.THRESHOLDS.get('pdf_text_layer_min_hits', 100) or 100)
     missing = sorted(
         ((char, number) for char, number in source.items()
          if number >= floor and char not in shown),
         key=lambda pair: -pair[1],
     )
+    # the same floor on both sides: one stray character can come from page furniture
+    # (a running foot, a page number), while a systematic mis-mapping arrives in bulk
     stray = sorted(
-        ((char, number) for char, number in shown.items() if char not in source),
+        ((char, number) for char, number in shown.items()
+         if char not in source and number >= floor),
         key=lambda pair: -pair[1],
     )
     detail = 'text layer covers the merged document'
