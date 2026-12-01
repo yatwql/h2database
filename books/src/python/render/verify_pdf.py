@@ -221,7 +221,7 @@ def _open_inputs(report: Report, pdf_path: str, html_path: str):
     return reader, _fsutil.read_text(html_path)
 
 
-MIN_PROSE_LINES_PER_PAGE = 8
+MIN_PROSE_GAPS = 200
 MIN_CODE_LINES_PER_PAGE = 2
 
 
@@ -256,21 +256,24 @@ def _check_density(report: Report, pdf_path: str) -> None:
     # the criterion is about reading comfort in running text. A page-wide median
     # mixes prose, headings and listings, and a listing's line height is a property of
     # its column width, not of the prose leading the gate means to judge.
-    # judge only a document that is mostly prose: a two-page fixture has enough gaps to
-    # compute a ratio and not enough running text for the ratio to mean anything
+    # judge only a document with enough running text for the ratio to mean something.
+    # The measure is the total number of measured gaps, not gaps per page: this book sets
+    # two prose lines on an average page (most of it is listings), and a per-page floor
+    # then skipped the judgement on a 763-page deliverable while a two-page fixture
+    # passed it.
     pages = max(int(metrics.get('pages') or 1), 1)
-    prose_per_page = int(metrics.get('prose_lines') or 0) / pages
-    if prose_per_page < MIN_PROSE_LINES_PER_PAGE:
+    prose_lines = int(metrics.get('prose_lines') or 0)
+    if prose_lines < MIN_PROSE_GAPS:
         report.add('DENSITY', True,
-                   f'too little running text to judge ({prose_per_page:.1f} lines/page '
-                   f'< {MIN_PROSE_LINES_PER_PAGE})')
+                   f'too little running text to judge ({prose_lines} prose line gaps '
+                   f'< {MIN_PROSE_GAPS})')
         return
     ratio = float(metrics.get('prose_pitch_ratio') or 0.0) or (pitch / body)
     low = float(_config.THRESHOLDS.get('pdf_leading_ratio_min', 1.15) or 1.15)
     high = float(_config.THRESHOLDS.get('pdf_leading_ratio_max', 1.75) or 1.75)
     report.add('DENSITY', low <= ratio <= high,
-               f'prose leading {ratio:.2f}x body (want {low}-{high}), '
-               f'text fills {fill:.0f}pt of the page')
+               f'prose leading {ratio:.2f}x body (want {low}-{high}) over '
+               f'{prose_lines} line gaps, text fills {fill:.0f}pt of the page')
     # listings get their own floor: cramped code is unreadable, but their line height
     # follows the code size the column can carry, so it is not held to the prose band
     code_ratio = float(metrics.get('code_pitch_ratio') or 0.0)
