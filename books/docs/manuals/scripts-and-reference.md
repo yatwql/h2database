@@ -74,12 +74,16 @@ python books/src/python/check_runner.py --mode p0 --skip slow --timeout 600
 ```bash
 books/scripts/release.sh status                 # 三个版本 + 产物是否存在
 books/scripts/release.sh gate                   # 跑 P2 档
-books/scripts/release.sh publish --title "6.5"  # 干净树才允许；P2 通过后写发布清单
+books/scripts/release.sh publish --title "0.4 发布"          # 发布工具链（默认 --what tool）
+books/scripts/release.sh publish --what book --title "6.6"  # 发布这本书
 books/scripts/release.sh manifest               # 按当前产物重写清单
 ```
 
-发布清单写到 `books/dist/release-<书籍版本>.json`：三个版本、commit、产物字节数与
-SHA-256。`publish` 只写清单并提示 `git tag`，不代替你打标签。
+**发布什么与随书发布什么，是两件事**：`--what tool`（默认）发布工具链，清单与标签按
+`TOOL_VERSION` 命名（`release-tool-0.4.json` / `v0.4`）；`--what book` 发布书，按书的版本命名
+（`release-book-6.6.json` / `v6.6`）。两者都记录三个版本，读的人不会混。清单写到
+`books/dist/`：三个版本、commit、产物字节数与 SHA-256。`publish` 只写清单并提示 `git tag`，
+不代替你打标签。
 
 ### 失败提取（CI 日志）
 

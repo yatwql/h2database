@@ -45,7 +45,7 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | --- | --- | --- | --- |
 | fast | 每次提交 / PR（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
 | full | 合入 master / 发布前（`pre-push` 钩子） | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
-| release | 打版本标签 | full + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
+| release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
 
 度量类单独命名：`scripts/eval-score.sh`（六维评分）、`scripts/test-eval-coverage.sh`
 （覆盖率棘轮）。分档只决定"跑到哪一步"，判据本身不分档。

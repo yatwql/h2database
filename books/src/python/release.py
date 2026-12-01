@@ -6,9 +6,13 @@ runner stops on the first failure, and the exit code states the reason.
 
   python release.py status            # three versions + which artifacts exist
   python release.py gate              # P2 tier (gates + slow suite + deliver)
-  python release.py publish --title "…"
-                                      # gate, then write books/dist/release-<doc>.json
-  python release.py manifest          # rewrite the manifest from current artifacts
+  python release.py publish --title "…"   # gate, then write the manifest
+  python release.py manifest              # rewrite the manifest from current artifacts
+
+What is being released is a separate question from which book it ships with. `--what
+tool` (the default) releases the toolchain and names the record and the tag after
+`TOOL_VERSION`; `--what book` releases the book and names them after the book's own
+version. Both record all three versions, so a reader can always tell them apart.
 
 Exit codes: 0 ok, 1 a step failed, 2 precondition not met (dirty tree, no tag,
 missing artifact).
@@ -104,12 +108,27 @@ def sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def manifest_path() -> str:
-    version = _config.versions()["doc"].replace("/", "-")
-    return os.path.join(_config.DIST_DIR, f"release-{version}.json")
+TARGETS = ("tool", "book")
 
 
-def write_manifest(title: str = "") -> str:
+def release_version(what: str = "tool") -> str:
+    """The version this release is named after: the toolchain's or the book's."""
+    versions = _config.versions()
+    key = "doc" if what == "book" else "tool"
+    return str(versions.get(key) or "").replace("/", "-")
+
+
+def manifest_path(what: str = "tool") -> str:
+    """`release-tool-<version>.json` or `release-book-<version>.json`.
+
+    One name for two different releases made the book's version stand in for the
+    toolchain's: a toolchain release 0.4 would have been recorded as `release-6.6.json`
+    and tagged `v6.6`, claiming to ship a book edition instead.
+    """
+    return os.path.join(_config.DIST_DIR, f"release-{what}-{release_version(what)}.json")
+
+
+def write_manifest(title: str = "", what: str = "tool") -> str:
     """Record versions, artifact sizes/hashes and the commit that produced them."""
     snapshot = status()
     files = {}
@@ -120,12 +139,14 @@ def write_manifest(title: str = "") -> str:
         files[name] = {"bytes": size, "sha256": sha256(path)}
     payload = {
         "title": title,
+        "target": what,
+        "release_version": release_version(what),
         "versions": snapshot["versions"],
         "commit": git("rev-parse", "--short", "HEAD"),
         "generated": snapshot["generated"],
         "artifacts": files,
     }
-    target = manifest_path()
+    target = manifest_path(what)
     _fsutil.write_text(target, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     return target
 
@@ -150,8 +171,8 @@ def cmd_gate(_args: argparse.Namespace) -> int:
     return run_runner("p2")
 
 
-def cmd_manifest(_args: argparse.Namespace) -> int:
-    target = write_manifest()
+def cmd_manifest(args: argparse.Namespace) -> int:
+    target = write_manifest(args.title, args.what)
     print("manifest :", os.path.relpath(target, repo_root()))
     return 0
 
@@ -164,8 +185,8 @@ def cmd_publish(args: argparse.Namespace) -> int:
     if code != 0:
         print("error: the release gate failed; nothing was recorded", file=sys.stderr)
         return code
-    target = write_manifest(args.title)
-    version = _config.versions()["doc"]
+    target = write_manifest(args.title, args.what)
+    version = release_version(args.what)
     print(f"manifest : {os.path.relpath(target, repo_root())}")
     print(f'next     : git tag -a v{version} -m "{args.title or "release"}" && git push --tags')
     return 0
@@ -178,12 +199,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="versions and artifact presence")
     sub.add_parser("gate", help="run the P2 tier (gates + slow suite + deliver)")
-    sub.add_parser("manifest", help="rewrite the release manifest")
+    manifest = sub.add_parser("manifest", help="rewrite the release manifest")
+    manifest.add_argument("--title", default="", help="release title")
+    manifest.add_argument("--what", choices=TARGETS, default="tool",
+                          help="what is being released (default: the toolchain)")
     publish = sub.add_parser("publish", help="gate, then write the manifest")
     publish.add_argument("--title", default="", help="release title")
     publish.add_argument(
         "--allow-dirty", action="store_true", help="publish from a dirty tree (not recommended)"
     )
+    publish.add_argument("--what", choices=TARGETS, default="tool",
+                         help="what is being released (default: the toolchain)")
     args = parser.parse_args(argv)
 
     handlers = {

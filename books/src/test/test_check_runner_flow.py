@@ -28,7 +28,9 @@ class StepCommandTest(unittest.TestCase):
             with self.subTest(step=step):
                 command = self.runner._command(step)
                 self.assertTrue(command)
-                self.assertTrue(os.path.isabs(command[1]))
+                # argv[0] is the interpreter; the script it runs is absolute. `slow`
+                # now goes through pytest, whose target is the test directory (relative)
+                self.assertTrue(os.path.isabs(command[1]) or command[1] == "-m")
 
     def test_the_tests_step_delegates_to_the_test_command(self):
         command = self.runner._command("tests", "tier_fast")
@@ -37,8 +39,9 @@ class StepCommandTest(unittest.TestCase):
     def test_gates_step_keeps_going(self):
         self.assertIn("--keep-going", self.runner._command("gates"))
 
-    def test_slow_and_deliver_select_their_make_commands(self):
-        self.assertIn("--full", self.runner._command("slow"))
+    def test_slow_and_deliver_select_their_commands(self):
+        # `slow` is the slow half of the suite, not a second full run; `deliver` builds
+        self.assertIn("tier_slow", self.runner._command("slow"))
         self.assertIn("deliver", self.runner._command("deliver"))
 
     def test_the_release_tier_runs_the_order_probe(self):
@@ -110,7 +113,17 @@ class MarkerSelectionTest(unittest.TestCase):
     def test_each_tier_declares_a_marker_expression(self):
         self.assertEqual(self.runner.MODE_MARKERS["p0"], "tier_fast")
         self.assertEqual(self.runner.MODE_MARKERS["p1"], "not tier_slow")
-        self.assertEqual(self.runner.MODE_MARKERS["p2"], "")
+        # the release tier splits the suite instead of running it twice: `tests` takes
+        # the fast objects and `slow` takes only the slow ones
+        self.assertEqual(self.runner.MODE_MARKERS["p2"], "not tier_slow")
+
+    def test_the_release_tier_runs_the_slow_objects_once(self):
+        """`tests` + `slow` must partition the suite: no object runs in both."""
+        command = self.runner._command("slow", "")
+        self.assertEqual(command[-1], "tier_slow")
+        self.assertNotIn("make.py", command)  # not the whole suite again
+        fast = self.runner._command("tests", self.runner.MODE_MARKERS["p2"])
+        self.assertEqual(fast[-1], "not tier_slow")
 
     def test_pytest_command_carries_the_marker(self):
         command = self.runner.tests_command("tier_fast")

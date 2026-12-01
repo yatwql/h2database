@@ -503,7 +503,9 @@ def _check_font_swap(report: Report, reader, kind: str) -> None:
     except (OSError, ValueError):
         recorded = None
     if recorded is None:
-        report.add("FONT_SWAP", True, f"字体集未记录（{len(current)} 族），跑 --record-fonts 记一次")
+        report.add(
+            "FONT_SWAP", True, f"字体集未记录（{len(current)} 族），跑 --record-fonts 记一次"
+        )
         return
     added = sorted(set(current) - set(recorded))
     removed = sorted(set(recorded) - set(current))

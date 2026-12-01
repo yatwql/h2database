@@ -75,7 +75,7 @@ class CommandTableTest(unittest.TestCase):
     def test_the_fixed_steps_name_their_tool(self):
         self.assertIn("make.py", self.joined("fast-gates"))
         self.assertIn("--keep-going", self.joined("gates"))
-        self.assertIn("--full", self.joined("slow"))
+        self.assertIn("tier_slow", self.joined("slow"))  # the slow half, not a full rerun
         self.assertIn("order_dependence.py", self.joined("order"))
         self.assertIn("deliver", self.joined("deliver"))
 
