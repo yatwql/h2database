@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
 PATH_RE = re.compile(r"`((?:books|h2|\.github|src|scripts|data|docs)/[A-Za-z0-9_./*-]+)`")
@@ -810,7 +810,7 @@ def check_levels(files: list[str]) -> list[dict]:
                 continue
             if not line.lstrip().startswith("|"):
                 continue
-            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            cells = _mdutil.table_cells(line)
             if not any(LEVEL_RE.match(cell) for cell in cells):
                 continue
             if owner and heading.startswith(LEVEL_SECTIONS):
