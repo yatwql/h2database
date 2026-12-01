@@ -2,14 +2,14 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
-> 软件：bookwright — 源码分析成书工具 v0.3
-> 版本：v0.3
+> 软件：bookwright — 源码分析成书工具 v0.4
+> 版本：v0.4
 > 定位：**版本变更记录，只留当前开发段**——写“变了什么”；问题编号与修复细节见
 > `review-findings.md`，设计理由见 `technical.md`。已发布版本由 git 标签保留。
 
 ---
 
-## [0.4-dev] - 开发中（未发布）
+## [0.4] - 2026-12-01
 
 ### 变更
 
