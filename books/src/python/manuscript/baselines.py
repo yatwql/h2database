@@ -53,6 +53,7 @@ KNOWN = {
         "audit/editorial.py",
         "编辑要素计数：学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度",
     ),
+    "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
@@ -85,8 +86,12 @@ def _count(payload: dict, shape: str) -> int | None:
     if shape == "records":
         # a measured series names its rows by what the gate measures: a timing series by
         # step, a volume ledger by file, a reader-side ratchet by chapter
-        for section in (payload.get("steps"), (payload.get("manuscript") or {}).get("files"),
-                        payload.get("chapters")):
+        for section in (
+            payload.get("steps"),
+            (payload.get("manuscript") or {}).get("files"),
+            payload.get("chapters"),
+            payload.get("editions"),
+        ):
             if section:
                 return len(section)
         return 0

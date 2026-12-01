@@ -703,6 +703,79 @@ class FontAndLinkStructureTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAS_PYPDF, "pypdf not installed")
+class FontSwapNoticeTest(unittest.TestCase):
+    """A change of font is the moment the compression question has to be asked again.
+
+    The notice is advisory — it never fails a build — but it has to speak in all three
+    states: no record yet, the same faces, and new ones. Silence in the third state
+    would read as "still the same font", which is the answer it exists to prevent.
+    """
+
+    TAGS = ("layer:render", "tier:fast")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.verify_pdf = importlib.import_module("render.verify_pdf")
+        stub = mock.MagicMock()
+        stub.baseline_dir = lambda: self.tmp.name
+        # the threshold proxy reads `current().thresholds`, so the stub carries a real
+        # dict: a MagicMock attribute would answer every `.get()` with a truthy mock
+        stub.thresholds = {"pdf_optimize": True}
+        patcher = mock.patch.object(self.verify_pdf._config, "current", return_value=stub)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def reader(*families: str):
+        fonts = {
+            f"/F{index}": types.SimpleNamespace(
+                get_object=lambda name=name: {"/BaseFont": f"/ABCDEF+{name}"}
+            )
+            for index, name in enumerate(families)
+        }
+        page = types.SimpleNamespace(
+            get=lambda key: {"/Font": fonts} if key == "/Resources" else None
+        )
+        return types.SimpleNamespace(pages=[page])
+
+    def check(self, reader, kind="pdf"):
+        report = self.verify_pdf.Report()
+        self.verify_pdf._check_font_swap(report, reader, kind)
+        return report.checks[0]
+
+    def test_the_subset_prefix_is_not_part_of_a_family(self):
+        self.assertEqual(
+            self.verify_pdf.font_families(self.reader("DroidSans", "DejaVuSans")),
+            ["DejaVuSans", "DroidSans"],
+        )
+
+    def test_without_a_record_it_says_so(self):
+        _name, ok, detail = self.check(self.reader("DroidSans"))
+        self.assertTrue(ok)
+        self.assertIn("未记录", detail)
+
+    def test_the_same_faces_pass_quietly_but_say_they_match(self):
+        self.verify_pdf.record_fonts(self.reader("DroidSans"), "pdf")
+        _name, ok, detail = self.check(self.reader("DroidSans"))
+        self.assertTrue(ok)
+        self.assertIn("一致", detail)
+
+    def test_a_new_face_says_what_to_remeasure(self):
+        self.verify_pdf.record_fonts(self.reader("DroidSans"), "pdf")
+        with mock.patch.dict(self.verify_pdf._config.THRESHOLDS, {"pdf_optimize": False}):
+            _name, ok, detail = self.check(self.reader("DroidSans", "NotoSansCJK"))
+        self.assertTrue(ok)  # advisory: a new font is not a failure
+        self.assertIn("NotoSansCJK", detail)
+        self.assertIn("重测", detail)
+
+    def test_each_edition_keeps_its_own_record(self):
+        self.verify_pdf.record_fonts(self.reader("DroidSans"), "pdf")
+        self.verify_pdf.record_fonts(self.reader("DejaVuSans"), "pdf-print")
+        self.assertIn("一致", self.check(self.reader("DejaVuSans"), "pdf-print")[2])
+        self.assertIn("DroidSans", self.check(self.reader("DejaVuSans"), "pdf")[2])
+
+
 class TextLayerGateTest(PdfFixtureCase):
     """TEXT_LAYER: the searchable layer must match the text the build wrote."""
 

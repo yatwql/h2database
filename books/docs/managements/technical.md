@@ -315,6 +315,7 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
+| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `data/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |

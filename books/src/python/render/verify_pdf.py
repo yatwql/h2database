@@ -26,6 +26,7 @@ import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -98,6 +99,8 @@ def toc_link_annotations(reader) -> list[tuple[int, int, Any]]:
 
 
 FONT_PROGRAM_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
+# the font families of the last reviewed build, per edition; see `_check_font_swap`
+FONT_RECORD = "pdf-fonts.json"
 
 
 def _has_program(font) -> bool:
@@ -461,7 +464,101 @@ def _check_fonts(report: Report, reader) -> None:
     )
 
 
-def verify(pdf_path: str, html_path: str, require_toc_links: bool = False) -> Report:
+def font_families(reader) -> list[str]:
+    """Every distinct font family the document draws with, sorted.
+
+    The families, not the subset prefixes: `ABCDEF+DroidSansFallback` and
+    `GHIJKL+DroidSansFallback` are the same face cut twice, which is exactly what a
+    change of font would disturb.
+    """
+    families: set[str] = set()
+    for page in reader.pages:
+        resources = page.get("/Resources") or {}
+        for font in (resources.get("/Font") or {}).values():
+            font = font.get_object()
+            name = str(font.get("/BaseFont") or "")
+            if name:
+                families.add(name.split("+", 1)[-1])
+    return sorted(families)
+
+
+def _check_font_swap(report: Report, reader, kind: str) -> None:
+    """FONT_SWAP: say when the faces changed, because the compression answer follows them.
+
+    Whether ghostscript may rewrite the page depends on the font programs, not on the
+    book: it rebuilds `/ToUnicode` from what it can recover, which failed for Chromium's
+    CID subsets (`昀`×838 on a clean file) and would not fail the same way for a face with
+    proper glyph names. So a change of font is the moment to re-measure, and a reader
+    should not have to remember that.
+
+    Advisory by construction: it never fails. It compares the current families with the
+    ones recorded by `--record-fonts` and, when they differ, says what to run. No record
+    yet is also a pass with a line: silence would read as "still the same".
+    """
+    current = font_families(reader)
+    path = os.path.join(_config.current().baseline_dir(), FONT_RECORD)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            recorded = (json.load(handle).get("editions") or {}).get(kind)
+    except (OSError, ValueError):
+        recorded = None
+    if recorded is None:
+        report.add("FONT_SWAP", True, f"字体集未记录（{len(current)} 族），跑 --record-fonts 记一次")
+        return
+    added = sorted(set(current) - set(recorded))
+    removed = sorted(set(recorded) - set(current))
+    if not added and not removed:
+        report.add("FONT_SWAP", True, f"字体集与记录一致（{len(current)} 族）")
+        return
+    parts = []
+    if added:
+        parts.append("新增 " + "、".join(added[:3]))
+    if removed:
+        parts.append("移除 " + "、".join(removed[:3]))
+    advice = (
+        "pdf_optimize 关闭：换字体后重测一次 gs（打开开关构建，看 TEXT_LAYER 与修复映射条数），"
+        "安全则打开并 --record-fonts"
+        if not bool(_config.THRESHOLDS.get("pdf_optimize", True))
+        else "pdf_optimize 已开：确认新字体下 TEXT_LAYER 与体积收益，再 --record-fonts"
+    )
+    report.add("FONT_SWAP", True, f"字体集变了（{'；'.join(parts)}）：{advice}")
+
+
+def record_fonts(reader, kind: str) -> str:
+    """Write the current families as the record for this edition; returns the path.
+
+    The file carries the same envelope as every other baseline (`lib/_baseline`), so the
+    baseline inventory can describe it and one validator can check it.
+    """
+    path = os.path.join(_config.current().baseline_dir(), FONT_RECORD)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        data = {}
+    data.setdefault("schema", 1)
+    data.setdefault("gate", "pdf_fonts")
+    data.setdefault("kind", "records")
+    data.setdefault("keyed_by", "edition")
+    data.setdefault("note", "上次审阅的字体集；字体变了就该重测 gs 会不会毁 ToUnicode。")
+    data["updated"] = datetime.date.today().isoformat()
+    data.setdefault("editions", {})[kind] = font_families(reader)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+    except OSError as error:  # an unwritable record is a reported failure, not a crash
+        raise _errors.ToolError(f"无法写入字体记录：{path}（{error}）") from error
+    return path
+
+
+def verify(
+    pdf_path: str,
+    html_path: str,
+    require_toc_links: bool = False,
+    print_edition: bool = False,
+) -> Report:
     report = Report()
     opened = _open_inputs(report, pdf_path, html_path)
     if opened is None:
@@ -500,6 +597,7 @@ def verify(pdf_path: str, html_path: str, require_toc_links: bool = False) -> Re
 
     _check_geometry(report, reader, pdf_path)
     _check_fonts(report, reader)
+    _check_font_swap(report, reader, "pdf-print" if print_edition else "pdf")
     _check_text_layer(report, pdf_path)
     return report
 
@@ -549,6 +647,11 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="verify the print edition (its own PDF, same HTML)",
     )
+    parser.add_argument(
+        "--record-fonts",
+        action="store_true",
+        help="record this edition's font families as the one to compare against",
+    )
     args = parser.parse_args(argv)
 
     # the print edition is the same markup set for paper: its own PDF, same HTML,
@@ -556,7 +659,18 @@ def main(argv: list[str]) -> int:
     default_pdf = _config.merged_print_pdf() if args.print_edition else _config.merged_pdf()
     pdf_path = args.pdf or default_pdf
     html_path = args.html or _config.merged_html()
-    report = verify(pdf_path, html_path, require_toc_links=args.require_toc_links)
+    report = verify(
+        pdf_path,
+        html_path,
+        require_toc_links=args.require_toc_links,
+        print_edition=args.print_edition,
+    )
+    if args.record_fonts:
+        from pypdf import PdfReader  # noqa: PLC0415 - only the recording path needs it
+
+        kind = "pdf-print" if args.print_edition else "pdf"
+        written = record_fonts(PdfReader(pdf_path), kind)
+        print(f"字体集已记录：{kind} → {written}")
 
     if args.json:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
