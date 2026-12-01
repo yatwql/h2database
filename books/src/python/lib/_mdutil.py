@@ -214,11 +214,26 @@ def table_start(lines: list[str], index: int) -> bool:
     )
 
 
+def table_cell(value: object) -> str:
+    """One cell's text, safe to sit between pipes.
+
+    A cell may quote code that contains `|` (``sort == null || sort == …``): written
+    raw it splits its own row, so the renderer sees more columns than the header and
+    the row lands in the wrong cell. Escaping is the Markdown convention, and
+    `table_cells()` undoes it on the way back in.
+    """
+    text = " ".join(str(value).split())
+    return text.replace("|", "\\|")
+
+
 def table(headers: list[str], rows: list[list[str]], cap: int = 20) -> list[str]:
     """Markdown table lines: header, separator, then at most ``cap`` rows."""
     kept = rows[:cap]
-    out = ["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"]
-    out += ["| " + " | ".join(str(cell) for cell in row) + " |" for row in kept]
+    out = [
+        "| " + " | ".join(table_cell(cell) for cell in headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+    ]
+    out += ["| " + " | ".join(table_cell(cell) for cell in row) + " |" for row in kept]
     return out
 
 
