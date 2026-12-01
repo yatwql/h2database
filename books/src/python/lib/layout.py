@@ -36,6 +36,7 @@ DEFAULTS = {
     'layout_prose_line_height': 1.6,
     'layout_lead_ratio': 0.23,
     'layout_code_min_ratio': 0.55,
+    'layout_print_cells': 60.0,
     'layout_epub_line_height': 1.55,
     # advance of one monospace character, in em: the width a printed code line
     # occupies is `columns * advance * size`, which is what the sheet must hold
@@ -67,6 +68,7 @@ RANGES = {
     'chars_per_line_max': (20, 90),
     'lead_ratio': (0.05, 0.6),
     'code_min_ratio': (0.3, 1.0),
+    'print_cells': (30.0, 120.0),
     'epub_line_height': (1.0, 2.4),
     'code_px': (5, 18),
     'code_line_height': (0, 2.4),   # 0 means 'derive it'
@@ -224,6 +226,7 @@ class Layout:
     chars_per_line: int = DEFAULTS['layout_chars_per_line']
     lead_ratio: float = DEFAULTS['layout_lead_ratio']
     code_min_ratio: float = DEFAULTS['layout_code_min_ratio']
+    print_cells: float = DEFAULTS['layout_print_cells']
     # the reflowable column sets its own leading: a reader may zoom, and the
     # page's 1 + lead_ratio would look cramped there
     epub_line_height: float = DEFAULTS['layout_epub_line_height']

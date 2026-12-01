@@ -239,37 +239,43 @@ class PrintEditionTest(unittest.TestCase):
         self.assertIn("pages", metrics)
         self.assertEqual(self.module.reference_metrics(os.path.join(self.tmp.name, "nope.pdf")), {})
 
-    def test_adaptation_needs_a_measurement_to_solve_from(self):
+    def test_a_book_that_was_never_rendered_still_gets_numbers(self):
+        # geometry is the primary input: a new book has no delivery PDF to measure, and
+        # must not be printed at the screen type because of it
+        numbers = self.module.adaptive_numbers("/nonexistent.pdf", recalibrate=True)
+        self.assertIsNotNone(numbers)
+        self.assertGreaterEqual(numbers["body_px"], 1)
+
+    def test_the_measurement_is_the_fallback_when_the_faces_cannot_be_read(self):
         from pypdf import PdfWriter
 
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
         with open(self.pdf, "wb") as handle:
             writer.write(handle)
-        # a blank page has no text, so there is nothing to adapt to
-        self.assertIsNone(self.module.adaptive_numbers(self.pdf))
         measured = {"chars_per_line": 14, "code_px": 9.0}
-        with mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m):
-            numbers = self.module.adaptive_numbers(self.pdf)
+        with (
+            mock.patch.object(self.module, "geometric_numbers", lambda: None),
+            mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m),
+        ):
+            numbers = self.module.adaptive_numbers(self.pdf, recalibrate=True)
         self.assertIsNotNone(numbers)
-        self.assertLess(numbers["body_px"], 16)
 
     def test_the_printed_numbers_come_from_the_configuration(self):
-        """The reading measure and both leadings are configuration, not defaults."""
-        measured = {"chars_per_line": 18, "code_px": 9.0}
+        """The cells-per-line budget and both leadings are configuration, not defaults."""
         thresholds = {
-            "layout_print_chars_per_line": 36,
+            "layout_print_cells": 60,
             "layout_print_lead_target": 0.4,
             "layout_print_code_lead_target": 0.1,
         }
-        with (
-            mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m),
-            mock.patch.object(self.module._config, "THRESHOLDS", thresholds),
-        ):
-            numbers = self.module.adaptive_numbers(self.pdf)
-        self.assertEqual(numbers["scale"], 0.8)  # 18/36, floored
+        with mock.patch.object(self.module._config, "THRESHOLDS", thresholds):
+            numbers = self.module.geometric_numbers()
         self.assertEqual(numbers["line_height"], 1.4)
         self.assertEqual(numbers["code_line_height"], 1.1)
+        # a bigger budget means more characters per line, i.e. smaller type
+        with mock.patch.object(self.module._config, "THRESHOLDS", dict(thresholds, layout_print_cells=120)):
+            wider = self.module.geometric_numbers()
+        self.assertLessEqual(wider["body_px"], numbers["body_px"])
 
     def test_the_adaptive_flag_hands_the_solver_to_build(self):
         page = SplitPage(self.pdf, self.parts, self.headings)

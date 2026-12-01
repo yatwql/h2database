@@ -86,7 +86,10 @@ def calibration_key() -> str:
     solve on content made the printed page count follow whichever chapter happened to
     hold more prose, so a rebuild of the same text could land on a different page count.
     """
-    payload = json.dumps([(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS])
+    payload = json.dumps(
+        [("rule", "geometry-1")]
+        + [(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS]
+    )
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
@@ -106,8 +109,12 @@ def cached_numbers(key: str) -> dict | None:
 def store_numbers(key: str, numbers: dict, measured: float) -> None:
     """Record the solve so the next build of this configuration reuses it."""
     path = _config.state_path(CALIBRATION_NAME)
-    payload = {"key": key, "numbers": numbers, "measured_chars_per_line": measured,
-               "solved": datetime.date.today().isoformat()}
+    payload = {
+        "key": key,
+        "numbers": numbers,
+        "measured_chars_per_line": measured,
+        "solved": datetime.date.today().isoformat(),
+    }
     try:
         _fsutil.ensure_dir(os.path.dirname(path))
         _fsutil.dump_json(path, payload)
@@ -115,17 +122,82 @@ def store_numbers(key: str, numbers: dict, measured: float) -> None:
         pass
 
 
+DEFAULT_SAMPLE = "这是一个用于标定字宽的样本句子，包含中文与 English words 以及 code_123。"
+
+
+def calibration_sample() -> str:
+    """The prose the calibration measures: the language's own sample, never the book's.
+
+    A new book has no rendered PDF and no history, and a book with history must not have
+    its type decided by which chapter happens to hold more prose. Both get the same
+    answer from the same sample.
+    """
+    try:
+        text = str(_config.language().get("calibration_sample") or "")
+    except (_errors.ToolError, OSError, KeyError, AttributeError):
+        text = ""
+    return text or DEFAULT_SAMPLE
+
+
+def print_families() -> tuple[str, ...]:
+    """The faces the printed page may name: the configured stack, minus what cannot embed."""
+    from lib import fonts  # noqa: PLC0415 - only needed when calibrating
+
+    configured = _config.THRESHOLDS.get("font_stack_sans")
+    candidates = tuple(configured) if isinstance(configured, (list, tuple)) else tuple(fonts.DEFAULT_SANS)
+    usable = tuple(name for name in candidates if fonts.is_print_embeddable(name))
+    return usable or tuple(candidates)
+
+
+def geometric_numbers() -> dict | None:
+    """Print type solved from geometry: the column, the target cells, and the faces.
+
+    The inputs are all properties of the layout and the font stack — printable width,
+    the cells-per-line budget, and the mean advance of the language's sample. No PDF is
+    read, so a book that has never been built calibrates the same way as one with a
+    hundred builds behind it.
+    """
+    from lib import fonts  # noqa: PLC0415 - only needed when calibrating
+    from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
+
+    layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS or {})
+    advance = fonts.mean_advance_em(print_families(), calibration_sample())
+    if not advance:
+        return None
+    target = float(layout.print_cells)
+    body = min(layout.printable_width_px() / (advance * target), float(layout.body_size_px()))
+    body_px = max(1, int(round(body)))
+    columns = int(float(str(_config.THRESHOLDS.get("ascii_max_cols", 100))))
+    lead = 1.0 + float(_config.THRESHOLDS.get("layout_print_lead_target", 0.4) or 0.4)
+    code_target = _config.THRESHOLDS.get("layout_print_code_lead_target")
+    return print_profile.solve_print_type(
+        {"chars_per_line": int(target), "code_px": layout.print_code_px(columns)},
+        body_px=body_px,
+        chars_per_line=int(target),
+        lead_target=lead,
+        code_lead_target=None if code_target is None else 1.0 + float(code_target),
+    )
+
+
 def adaptive_numbers(pdf_path: str | None = None, recalibrate: bool = False) -> dict | None:
     """Print type solved from the measurement, or None when there is nothing to read."""
     from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
 
+    # geometry first: it answers for a book that has never been rendered, and it cannot
+    # be moved by which chapter happens to hold more prose. `--recalibrate` means "do not
+    # reuse the recorded answer", not "ignore geometry".
     key = calibration_key()
-    # the cache answers for a configuration only while there is a source to solve from:
-    # a missing delivery PDF is "nothing to calibrate", not "reuse the last answer"
-    if not recalibrate and os.path.exists(pdf_path or _config.merged_pdf()):
+    if not recalibrate:
         cached = cached_numbers(key)
         if cached:
             return cached
+    geometric = geometric_numbers()
+    if geometric:
+        store_numbers(key, geometric, float(geometric.get("scale") or 0.0))
+        return geometric
+    # the measurement stays as the fallback for a host whose faces cannot be read
+    if not os.path.exists(pdf_path or _config.merged_pdf()):
+        return None
     metrics = reference_metrics(pdf_path)
     # solve against running text, not the whole page: a listing's size is set by the
     # column width, so letting it into the average would move the prose type for a
