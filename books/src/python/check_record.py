@@ -173,6 +173,51 @@ def _log_size(path: str) -> int:
 # row buys nothing (the tree did not change, so neither will the answer). This is the
 # rule `CLAUDE.md` used to ask a reader to remember, moved into the code.
 RERUN_WINDOW_MINUTES = 10
+# `dist/` is gitignored, so `HEAD` and the tree cannot say whether a delivery happened.
+# What says it is the run's own record of the files it left behind, and the only thing
+# left to compare is their timestamps: a filesystem stamps a coarse mtime, so a run's
+# own artifact may look a second older than the run that wrote it.
+ARTIFACT_SLACK_SECONDS = 2
+
+
+def produced_artifacts(paths) -> dict[str, int]:
+    """The files of ``paths`` that exist, by basename: what the run left in `dist/`.
+
+    A run states the delivery it produced, so a later reader does not have to infer it
+    from a revision that cannot see an ignored directory.
+    """
+    out: dict[str, int] = {}
+    for path in paths:
+        try:
+            out[os.path.basename(path)] = os.path.getsize(path)
+        except OSError:
+            continue
+    return out
+
+
+def artifacts_intact(previous: dict) -> bool:
+    """Whether what the earlier run produced is still in `dist/`, and not older than it.
+
+    Between two runs of the same revision on a clean tree, the artifacts are the one
+    thing that can have changed: a `p2` whose `deliver` never ran, one that shipped a
+    different manuscript, and one that shipped this one are the same revision. A run
+    that recorded no artifact (the `p0` tier writes none) has nothing to answer for.
+    """
+    names = previous.get("artifacts") or {}
+    if not names:
+        return True
+    try:
+        started = datetime.datetime.fromisoformat(str(previous.get("started_at")))
+    except (TypeError, ValueError):
+        return False
+    for name in names:
+        try:
+            mtime = os.path.getmtime(os.path.join(_config.DIST_DIR, name))
+        except OSError:
+            return False
+        if mtime + ARTIFACT_SLACK_SECONDS < started.timestamp():
+            return False
+    return True
 
 
 def last_run(mode: str, when: datetime.datetime) -> dict:
@@ -218,5 +263,7 @@ def redundant_run(mode: str, when: datetime.datetime, selection: dict | None = N
     except (TypeError, ValueError):
         return {}
     if (when - started).total_seconds() > RERUN_WINDOW_MINUTES * 60:
+        return {}
+    if not artifacts_intact(previous):
         return {}
     return previous

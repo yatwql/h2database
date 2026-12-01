@@ -43,6 +43,16 @@ class ReleaseTest(unittest.TestCase):
         base.update(overrides)
         return argparse.Namespace(**base)
 
+    def build_artifacts(self, *omit: str) -> None:
+        """Put the delivered files in `dist/`: a manifest records what shipped."""
+        dist = self.mod._config.DIST_DIR
+        os.makedirs(dist, exist_ok=True)
+        for name in self.mod.artifacts():
+            if name in omit:
+                continue
+            with open(os.path.join(dist, name), "wb") as fh:
+                fh.write(b"%PDF-1.4")
+
     # -- git helpers -----------------------------------------------------
     def test_a_missing_git_reports_nothing_instead_of_raising(self):
         with mock.patch.object(self.mod.subprocess, "run", side_effect=OSError("no git")):
@@ -62,24 +72,32 @@ class ReleaseTest(unittest.TestCase):
 
     # -- manifest --------------------------------------------------------
     def test_the_manifest_records_every_built_artifact(self):
+        self.build_artifacts()
         payload = self.mod.write_manifest("测试发布")
         with open(payload, encoding="utf-8") as fh:
             manifest = json.load(fh)
         self.assertEqual(manifest["title"], "测试发布")
         self.assertIn("context", manifest)
         self.assertEqual(manifest["release_version"], manifest["context"]["tool"])
-        self.assertIn("artifacts", manifest)
+        self.assertEqual(sorted(manifest["artifacts"]), sorted(self.mod.artifacts()))
 
     def test_the_manifest_hashes_the_artifacts_that_were_built(self):
+        self.build_artifacts()
         built = self.mod.artifacts()[0]
-        os.makedirs(self.mod._config.DIST_DIR, exist_ok=True)
-        with open(os.path.join(self.mod._config.DIST_DIR, built), "wb") as fh:
-            fh.write(b"%PDF-1.4")
         with open(self.mod.write_manifest(), encoding="utf-8") as fh:
             manifest = json.load(fh)
-        self.assertEqual(list(manifest["artifacts"]), [built])
         self.assertEqual(manifest["artifacts"][built]["bytes"], 8)
         self.assertEqual(len(manifest["artifacts"][built]["sha256"]), 64)
+
+    def test_the_manifest_refuses_a_missing_artifact(self):
+        gone = self.mod.artifacts()[-1]
+        self.build_artifacts(gone)
+        with self.assertRaises(self.mod._errors.ToolError) as caught:
+            self.mod.write_manifest("t")
+        # a precondition, not a step failure: nothing was recorded
+        self.assertEqual(caught.exception.exit_code, 2)
+        self.assertIn(gone, caught.exception.message)
+        self.assertFalse(os.path.isfile(self.mod.manifest_path()))
 
     # -- commands --------------------------------------------------------
     def test_the_record_is_named_after_the_toolchain_and_nothing_else(self):
@@ -95,6 +113,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn(str(versions["doc"]), name)
 
     def test_the_book_version_is_context_not_identity(self):
+        self.build_artifacts()
         self.mod.write_manifest("t")
         with open(self.mod.manifest_path(), encoding="utf-8") as handle:
             payload = json.load(handle)
@@ -129,6 +148,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("versions :", out)
 
     def test_manifest_rewrites_the_file(self):
+        self.build_artifacts()
         code, out, _err = self.run_main("manifest")
         self.assertEqual(code, 0, out[-300:])
         self.assertIn("manifest :", out)
@@ -149,6 +169,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("release gate failed", err)
 
     def test_publish_writes_the_manifest_and_names_the_next_step(self):
+        self.build_artifacts()
         with (
             mock.patch.object(self.mod, "tree_is_dirty", return_value=False),
             mock.patch.object(self.mod, "run_runner", return_value=0),
@@ -158,7 +179,21 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("manifest :", out)
         self.assertIn("git tag -a", out)
 
+    def test_publish_refuses_a_release_whose_artifact_is_missing(self):
+        gone = self.mod.artifacts()[-1]
+        self.build_artifacts(gone)
+        with (
+            mock.patch.object(self.mod, "tree_is_dirty", return_value=False),
+            mock.patch.object(self.mod, "run_runner", return_value=0),
+        ):
+            with self.assertRaises(self.mod._errors.ToolError) as caught:
+                self.run_main("publish", "--title", "定版")
+        self.assertEqual(caught.exception.exit_code, 2)
+        self.assertIn(gone, caught.exception.message)
+        self.assertFalse(os.path.isfile(self.mod.manifest_path()))
+
     def test_publish_may_run_from_a_dirty_tree_when_asked(self):
+        self.build_artifacts()
         with (
             mock.patch.object(self.mod, "tree_is_dirty", return_value=True),
             mock.patch.object(self.mod, "run_runner", return_value=0),

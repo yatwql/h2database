@@ -124,8 +124,30 @@ def manifest_path() -> str:
     return os.path.join(_config.DIST_DIR, f"release-{release_version()}.json")
 
 
+def missing_artifacts() -> list[str]:
+    """Delivery artifacts that are not in `dist/`, in the table's order.
+
+    `write_manifest` used to skip a missing name, so a manifest could describe a release
+    whose delivery never happened. A record that silently omits what it cannot see is
+    worse than no record: the next reader believes it.
+    """
+    dist = _config.DIST_DIR
+    return [name for name in artifacts() if not os.path.isfile(os.path.join(dist, name))]
+
+
 def write_manifest(title: str = "") -> str:
-    """Record versions, artifact sizes/hashes and the commit that produced them."""
+    """Record versions, artifact sizes/hashes and the commit that produced them.
+
+    Raises rather than skipping what it cannot see: a manifest that silently omits a
+    missing artifact describes a release whose delivery did not happen, and the next
+    reader believes it.
+    """
+    missing = missing_artifacts()
+    if missing:
+        # a precondition, not a step failure: nothing is recorded, exit code 2
+        raise _errors.ToolError(
+            f"the delivery is incomplete, refusing to record it: {', '.join(missing)}", 2
+        )
     snapshot = status()
     files = {}
     for name, size in snapshot["artifacts"].items():

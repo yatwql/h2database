@@ -43,6 +43,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import check_lanes as _lanes
 import check_record as _record
 from lib import _config, _errors, _fsutil, _log, status
 
@@ -209,6 +210,70 @@ MODE_MARKERS = {
     "p1": "not tier_slow",
     "p2": "not tier_slow",
 }
+
+# Which delivered file each step leaves in `dist/`. The record names the ones a run
+# produced, because the directory itself is gitignored: from `HEAD` and the tree, a
+# delivery that happened and one that never ran look the same.
+STEP_ARTIFACTS = {
+    "build": ("merged_md", "merged_html"),
+    "deliver": ("merged_pdf", "merged_epub"),
+}
+
+
+def artifact_paths(step: str) -> tuple[str, ...]:
+    """The `dist/` files a step writes, resolved from the active book's config."""
+    return tuple(getattr(_config, name)() for name in STEP_ARTIFACTS.get(step, ()))
+
+
+# What a reused `p1` proves, and what it does not. A passing `p1` on the same clean
+# `HEAD` inside the re-run window ran `build`, read the same `gates` table and ran the
+# same `tests` selection this tier would run — so those three are already answered by
+# its record, and its `tests` step left the junit report `order` reads as the normal
+# pass. It does not prove the slow suite (p1 leaves it out), order independence (p1
+# never asks), or any artifact (`p1` builds the merged manuscript but delivers nothing,
+# which is why `deliver` still runs and no release may rest on the p1 record).
+SUBSUMES = {"p2": ("lint", "gates", "tests")}
+
+# The phases of a tier: each phase is a group of lanes run at the same time, and the
+# phases run in order. A lane is a group of steps that keep their order (`tests` writes
+# the report `order` reads).
+#
+# `build` and `deliver` stand alone, in the first and the last phase, because they are the
+# steps that write `dist/`: the test suite snapshots that directory when its session
+# starts and compares it when the session ends (`src/test/_isolation.py`), so a build
+# running beside the suite is reported as the suite having written production artifacts.
+# Everything between them shares nothing: `{lint,gates}` read what the build wrote,
+# `{tests,order}` hand one report over, `slow` touches neither.
+PHASES = {
+    "p2": (
+        (("build",),),
+        (("lint", "gates"), ("tests", "order"), ("slow",)),
+        (("deliver",),),
+    )
+}
+
+
+def phases_for(key: str, steps: tuple[str, ...]) -> tuple[tuple[tuple[str, ...], ...], ...]:
+    """The tier's phases with the steps this run kept, empty lanes and phases dropped.
+
+    A tier with no phase table is one phase of one lane in the tier's own order, which
+    keeps the table a statement about `p2` rather than a new way every tier runs. A step
+    the table does not place still runs, in a phase of its own at the end.
+    """
+    table = PHASES.get(key)
+    if not table:
+        return ((steps,),) if steps else ()
+    phases = []
+    for phase in table:
+        lanes = tuple(tuple(step for step in lane if step in steps) for lane in phase)
+        lanes = tuple(lane for lane in lanes if lane)
+        if lanes:
+            phases.append(lanes)
+    placed = {step for phase in table for lane in phase for step in lane}
+    stray = tuple(step for step in steps if step not in placed)
+    if stray:
+        phases.append((stray,))
+    return tuple(phases)
 
 
 def machine_info() -> dict:
@@ -459,7 +524,7 @@ def run_step(
     except subprocess.TimeoutExpired:
         elapsed = round(time.perf_counter() - started, 2)
         _append_log(log_path, f"\n=== {step}: timed out after {timeout}s ===\n")
-        print(f"  FAIL {step} (timeout after {timeout}s)")
+        _lanes.say(f"  FAIL {step} (timeout after {timeout}s)")
         return {"step": step, "code": 124, "seconds": elapsed, "timeout": timeout}
     elapsed = round(time.perf_counter() - started, 2)
     _append_log(
@@ -470,11 +535,12 @@ def run_step(
     )
     if proc.returncode != 0:
         tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-5:]
-        print(f"  FAIL {step} (rc={proc.returncode}, {elapsed}s)")
-        for line in tail:
-            print(f"    {line}")
+        _lanes.say(
+            f"  FAIL {step} (rc={proc.returncode}, {elapsed}s)\n"
+            + "\n".join(f"    {line}" for line in tail)
+        )
     else:
-        print(f"  ok   {step} ({elapsed}s)")
+        _lanes.say(f"  ok   {step} ({elapsed}s)")
     result = {"step": step, "code": proc.returncode, "seconds": elapsed, "argv": command}
     counts = _record.pytest_counts(f"{proc.stdout or ''}{proc.stderr or ''}")
     if counts:
@@ -512,12 +578,14 @@ def _append_log(path: str, text: str) -> None:
     """Append to the run log; a missing directory is recreated, not fatal.
 
     The report is diagnostic: if it cannot be written the tier result still
-    stands, so this never raises.
+    stands, so this never raises. The lanes append to the same journal, so the write
+    holds the lock that keeps one step's section out of another's.
     """
     try:
         _fsutil.ensure_dir(path)
-        with open(path, "a", encoding="utf-8") as fh:
-            fh.write(text)
+        with _lanes.APPEND_LOCK:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(text)
     except OSError as exc:  # pragma: no cover - disk full / permissions
         print(f"  [warn] cannot write the run log {path}: {exc}", file=sys.stderr)
 
@@ -535,6 +603,35 @@ def _repeated_run(key: str, force: bool, selection: dict) -> dict:
         f"({_record.RERUN_WINDOW_MINUTES} min window; --force to run again) ==="
     )
     return previous
+
+
+def _borrowed_steps(
+    key: str, steps: tuple[str, ...], force: bool, selection: dict
+) -> tuple[str, ...]:
+    """The steps an earlier tier already answered for this tree (see `SUBSUMES`).
+
+    Only the recorded steps count: a `p1` that ran with `--only` covered less than the
+    tier it is named after, and borrowing its three steps would skip work nobody did.
+    A narrowed run of this tier asks its own question about the same tree, so it borrows
+    nothing — the same rule that makes a narrowed run worth repeating.
+    """
+    if force or any(selection.values()):
+        return ()
+    wanted = tuple(step for step in SUBSUMES.get(key, ()) if step in steps)
+    if not wanted:
+        return ()
+    previous = _record.redundant_run("p1", datetime.datetime.now(), {})
+    if (previous.get("marker") or "") != MODE_MARKERS.get(key, ""):
+        return ()
+    answered = {row.get("step") for row in previous.get("steps") or ()}
+    borrowed = tuple(step for step in wanted if step in answered)
+    if borrowed:
+        print(
+            f"=== check {key}: {', '.join(borrowed)} answered by the p1 that passed "
+            f"{previous.get('seconds', 0):.0f}s ago (same tree, "
+            f"{_record.RERUN_WINDOW_MINUTES} min window) ==="
+        )
+    return borrowed
 
 
 def run(
@@ -562,15 +659,20 @@ def run(
     if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
+    borrowed = _borrowed_steps(key, steps, force, {"only": only, "skip": skip, "marker": marker})
+    steps = tuple(step for step in steps if step not in borrowed)
     # a verification run keeps its own log: the shared run log under `books/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
     _log.redirect(_gate_log_dir())
-    try:
-        os.remove(tests_junit_path())  # this run's report only
-    except OSError:
-        pass
+    if "tests" not in borrowed:
+        # this run's report only: a probe that read another run's report would compare
+        # two trees. A borrowed `tests` is the exception — its report is the normal pass.
+        try:
+            os.remove(tests_junit_path())
+        except OSError:
+            pass
     now = datetime.datetime.now()
     log_path, jsonl_path = _record.report_paths(key, now)
     log_offset = _record._log_size(log_path) if archive else 0
@@ -580,15 +682,16 @@ def run(
             f"\n# ===== {now:%Y-%m-%d %H:%M:%S} mode={key} ({label}) {len(steps)} step(s) =====\n",
         )
     print(f"=== check {key} ({label}): {len(steps)} step(s) ===")
-    results = []
     started = time.perf_counter()
     active_marker = marker or MODE_MARKERS.get(key, "")
     domains = MODE_DOMAINS.get(key)
-    for step in steps:
-        result = run_step(step, log_path, timeout, active_marker, domains)
-        results.append(result)
-        if result["code"] != 0:
-            break
+    # the phases of the tier: lanes that share nothing run at once, a phase that writes
+    # `dist/` runs alone, and the record keeps the tier's order
+    results = _lanes.run_lanes(
+        phases_for(key, steps),
+        steps,
+        lambda step: run_step(step, log_path, timeout, active_marker, domains),
+    )
     elapsed = round(time.perf_counter() - started, 2)
     failed = [r for r in results if r["code"] != 0]
     summary = {
@@ -598,6 +701,9 @@ def run(
         "started_at": now.isoformat(timespec="seconds"),
         "seconds": elapsed,
         "steps": results,
+        "artifacts": _record.produced_artifacts(
+            path for result in results for path in artifact_paths(result["step"])
+        ),
         "marker": active_marker,
         "machine": machine_info(),
         "git": _record.git_state(repo_root()),

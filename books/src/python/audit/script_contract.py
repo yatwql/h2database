@@ -36,6 +36,9 @@ def scripts() -> list[str]:
     # library-style modules: shared helpers, not entry points
     library = (
         os.sep + "lib" + os.sep,
+        # the lane executor of the tier runner: concurrency only, loaded by
+        # `check_runner.py` and by the tests, never run on its own
+        os.sep + "python" + os.sep + "check_lanes.py",
         os.sep + "core" + os.sep + "actions.py",
         os.sep + "core" + os.sep + "settings.py",
         os.sep + "core" + os.sep + "menu.py",
