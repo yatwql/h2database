@@ -10,6 +10,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import json
 import re
 
+import html_anchors
 import html_cache
 import html_shell
 from lib import _config, _fsutil, _mdutil
@@ -31,19 +32,23 @@ lines = _fsutil.read_lines(_config.merged_md())
 # title — the reading guide and the preface never reached the document, and no gate
 # noticed because the outline simply had fewer entries than the manuscript.
 cover_text, content_lines = _frontmatter.split(
-    lines, [_config.TITLE,
-            _config.project('display_title_en', _config.TITLE),
-            _config.project('display_title_zh', _config.TITLE)])
+    lines,
+    [
+        _config.TITLE,
+        _config.project("display_title_en", _config.TITLE),
+        _config.project("display_title_zh", _config.TITLE),
+    ],
+)
 
 # Build TOC from main content only, tracking fence state
 toc_entries = []
 in_pre_toc = False
-pre_toc_lang = ''
+pre_toc_lang = ""
 for i in range(len(content_lines)):
     raw_line = content_lines[i]
     stripped = raw_line.strip()
-    if stripped.startswith('```'):
-        if stripped.startswith('```mermaid'):
+    if stripped.startswith("```"):
+        if stripped.startswith("```mermaid"):
             continue
         lang = stripped[3:].strip()
         if not in_pre_toc:
@@ -51,30 +56,31 @@ for i in range(len(content_lines)):
             pre_toc_lang = lang
         else:
             in_pre_toc = False
-            pre_toc_lang = ''
+            pre_toc_lang = ""
         continue
-    m = re.match(r'^(#{1,4})\s+(.+)$', raw_line.rstrip('\n'))
+    m = re.match(r"^(#{1,4})\s+(.+)$", raw_line.rstrip("\n"))
     if m:
         level = len(m.group(1))
         title = m.group(2).strip()
         anchor = title.lower()
-        anchor = re.sub(r'[^\w一-鿿㐀-䶿\s-]', '', anchor)
-        anchor = anchor.replace(' ', '-')
+        anchor = re.sub(r"[^\w一-鿿㐀-䶿\s-]", "", anchor)
+        anchor = anchor.replace(" ", "-")
         # Never modify in_pre_toc when encountering a heading — doing so
         # corrupts fence state tracking for subsequent content. Only skip
         # if inside a non-text code block.
-        if not (in_pre_toc and pre_toc_lang not in ('', 'text')):
+        if not (in_pre_toc and pre_toc_lang not in ("", "text")):
             toc_entries.append((level, title, anchor, i))
         continue
 
 
 def md_to_html(text):
     # Inline link [label](url)
-    text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'<a href="\2">\1</a>', text)
-    text = re.sub(r'`([^`]+)`', r'<code>\1</code>', text)
-    text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
-    text = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<em>\1</em>', text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", text)
     return text
+
 
 # Build TOC HTML (sidebar)
 # The TOC header is the click target for collapsing the sidebar — making
@@ -85,10 +91,10 @@ toc_html = (
     '<button id="sidebar-toggle" type="button" '
     'aria-label="收起或展开目录侧栏" title="点击收起/展开目录（快捷键 [）">'
     '<span class="chev">‹</span><span class="lbl">TOC · 目录</span>'
-    '</button>\n'
+    "</button>\n"
 )
 for level, title, anchor, _ in toc_entries:
-    indent = f'toc-h{level}'
+    indent = f"toc-h{level}"
     toc_html += f'<a class="{indent}" href="#{anchor}">{md_to_html(title)}</a>\n'
 
 # Build TOC page entries (h1-h4 full structure, matching sidebar TOC)
@@ -107,12 +113,12 @@ for level, title, anchor, _ in toc_page_entries:
     depth = min(level, 4)
     toc_page_html += f'      <div class="toc-entry toc-level-{depth}">\n'
     toc_page_html += f'        <a class="toc-link" href="#{anchor}">{md_to_html(title)}</a>\n'
-    toc_page_html += '      </div>\n'
-toc_page_html += '    </nav>\n'
-toc_page_html += '  </div>\n'
-toc_page_html += '</section>\n'
+    toc_page_html += "      </div>\n"
+toc_page_html += "    </nav>\n"
+toc_page_html += "  </div>\n"
+toc_page_html += "</section>\n"
 
-HEADING_LINE_RE = re.compile(r'^(#{1,4})\s+(.+)$')
+HEADING_LINE_RE = re.compile(r"^(#{1,4})\s+(.+)$")
 
 
 def _heading_html(stripped: str) -> str | None:
@@ -128,30 +134,29 @@ def _heading_html(stripped: str) -> str | None:
 
 def _escaped_code_line(stripped: str) -> str:
     """One line inside a code block, escaped for HTML."""
-    return (stripped.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;') + '\n')
+    return stripped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "\n"
 
 
 def _inline_html(stripped: str) -> str:
     """A prose line: blank, rule, figure caption, or a paragraph."""
-    if stripped == '':
-        return '\n'
-    if stripped == '---':
-        return '<hr>\n'
-    if stripped.startswith('**图 ') and stripped.endswith('**'):
+    if stripped == "":
+        return "\n"
+    if stripped == "---":
+        return "<hr>\n"
+    if stripped.startswith("**图 ") and stripped.endswith("**"):
         inner = stripped[2:-2]
         return f'<strong class="fig-caption">{md_to_html(inner)}</strong>\n'
-    return f'<p>{md_to_html(stripped)}</p>\n'
+    return f"<p>{md_to_html(stripped)}</p>\n"
 
 
 # A line the generator owns: an HTML comment and nothing else.
-_COMMENT_ONLY_RE = re.compile(r'^\s*<!--.*-->\s*$')
+_COMMENT_ONLY_RE = re.compile(r"^\s*<!--.*-->\s*$")
 TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
 
 def _table_cells(row: str) -> list[str]:
-    """The cells of one row; the caller only ever passes a row the table pattern matched."""
-    inner = row.strip().removeprefix("|").removesuffix("|")
-    return [cell.strip() for cell in inner.split("|")]
+    """The cells of one row; `\\|` inside a cell is a literal pipe, not a divider."""
+    return _mdutil.table_cells(row)
 
 
 def _table_html(rows: list[str]) -> str:
@@ -167,7 +172,9 @@ def _table_html(rows: list[str]) -> str:
         aligns.append("center" if left and right else "right" if right else "left" if left else "")
 
     def render_cell(tag: str, text: str, index: int) -> str:
-        style = f' style="text-align:{aligns[index]}"' if index < len(aligns) and aligns[index] else ""
+        style = (
+            f' style="text-align:{aligns[index]}"' if index < len(aligns) and aligns[index] else ""
+        )
         return f"<{tag}{style}>{md_to_html(text)}</{tag}>"
 
     out = ["<table>\n<thead><tr>"]
@@ -177,7 +184,9 @@ def _table_html(rows: list[str]) -> str:
         cells = _table_cells(row)
         cells += [""] * (len(header) - len(cells))
         out.append(
-            "<tr>" + "".join(render_cell("td", text, index) for index, text in enumerate(cells)) + "</tr>\n"
+            "<tr>"
+            + "".join(render_cell("td", text, index) for index, text in enumerate(cells))
+            + "</tr>\n"
         )
     out.append("</tbody>\n</table>\n")
     return "".join(out)
@@ -208,7 +217,7 @@ def _list_html(lines: list[str], index: int) -> tuple[str, int] | None:
         match = _mdutil.LIST_ITEM_PREFIX_RE.match(raw)
         if not match or match.group(0).strip()[0].isdigit() != ordered:
             break
-        items.append(md_to_html(raw[match.end():].strip()))
+        items.append(md_to_html(raw[match.end() :].strip()))
         cursor += 1
     tag = "ol" if ordered else "ul"
     body = "".join(f"<li>{item}</li>" for item in items)
@@ -228,7 +237,7 @@ def _quote_paragraphs(bodies: list[str]) -> str:
     for body in bodies:
         bullet = _mdutil.LIST_ITEM_PREFIX_RE.match(body)
         if bullet and not bullet.group(0).strip()[0].isdigit():
-            items.append(md_to_html(body[bullet.end():].strip()))
+            items.append(md_to_html(body[bullet.end() :].strip()))
             continue
         flush()
         out.append(f"<p>{md_to_html(body)}</p>")
@@ -277,14 +286,14 @@ def render_body(body_lines):
     """
     content_parts: list[str] = []
     in_pre = False
-    pre_lang = ''
+    pre_lang = ""
     auto_exited = False
     fence_lines_found = 0
     lines = list(body_lines)
     index = 0
     while index < len(lines):
         line = lines[index]
-        stripped = line.rstrip('\n')
+        stripped = line.rstrip("\n")
 
         if _COMMENT_ONLY_RE.match(stripped) and not in_pre:
             # `<!-- generated:… -->` marks a block for the generator, not for the reader:
@@ -300,7 +309,7 @@ def render_body(body_lines):
 
         index += 1
 
-        if stripped.startswith('```'):
+        if stripped.startswith("```"):
             fence_lines_found += 1
             lang = stripped[3:].strip()
             if not in_pre:
@@ -311,19 +320,19 @@ def render_body(body_lines):
                 auto_exited = False  # ```text/```java starts fresh
                 in_pre = True
                 pre_lang = lang
-                content_parts.append('<pre><code>\n')
+                content_parts.append("<pre><code>\n")
             else:
                 in_pre = False
-                pre_lang = ''
-                content_parts.append('</code></pre>\n')
+                pre_lang = ""
+                content_parts.append("</code></pre>\n")
             continue
 
         if in_pre:
             heading = HEADING_LINE_RE.match(stripped)
-            if heading and pre_lang in ('', 'text'):
+            if heading and pre_lang in ("", "text"):
                 in_pre = False
                 auto_exited = True
-                content_parts.append('</code></pre>\n')
+                content_parts.append("</code></pre>\n")
             else:
                 content_parts.append(_escaped_code_line(stripped))
                 continue
@@ -335,14 +344,14 @@ def render_body(body_lines):
         content_parts.append(_inline_html(stripped))
 
     if in_pre:
-        content_parts.append('</code></pre>\n')
-    return ''.join(content_parts), fence_lines_found, in_pre
+        content_parts.append("</code></pre>\n")
+    return "".join(content_parts), fence_lines_found, in_pre
 
 
 # Fragments are cached per H1 chapter: the TOC, the anchors and the numbering are
 # already final here, so a fragment depends only on its own markdown and on the
 # renderer's source. `--full` ignores the cache and re-renders every chapter.
-FULL_REBUILD = '--full' in _sys.argv[1:]
+FULL_REBUILD = "--full" in _sys.argv[1:]
 renderer_fingerprint = html_cache.fingerprint_for_module(__file__)
 content_parts: list[str] = []
 fence_lines_found = 0
@@ -355,32 +364,32 @@ for chunk in html_cache.chunk_lines(content_lines):
     entry = None if FULL_REBUILD else html_cache.load(key)
     if entry is None:
         html, fences, unclosed = render_body(chunk)
-        entry = {'html': html, 'fences': fences, 'unclosed': unclosed}
+        entry = {"html": html, "fences": fences, "unclosed": unclosed}
         html_cache.store(key, entry)
         rendered += 1
     else:
         reused += 1
-    content_parts.append(entry['html'])
-    fence_lines_found += int(entry.get('fences') or 0)
-    in_pre = bool(entry.get('unclosed'))
+    content_parts.append(entry["html"])
+    fence_lines_found += int(entry.get("fences") or 0)
+    in_pre = bool(entry.get("unclosed"))
 html_cache.prune(chunk_keys)
 
-content_html = ''.join(content_parts)
+content_html = "".join(content_parts)
 
 # Build cover HTML
-cover_title = _config.project('display_title_en', _config.TITLE)
-cover_subtitle = _config.project('display_title_zh', _config.TITLE)
-cover_lines = cover_text.strip().split('\n')
+cover_title = _config.project("display_title_en", _config.TITLE)
+cover_subtitle = _config.project("display_title_zh", _config.TITLE)
+cover_lines = cover_text.strip().split("\n")
 for cl in cover_lines:
     cl = cl.strip()
-    if cl.startswith('# ') and not cl.startswith('# 第'):
+    if cl.startswith("# ") and not cl.startswith("# 第"):
         cover_title = cl[2:].strip()
-    elif cl.startswith('## ') and '源代码' not in cl:
+    elif cl.startswith("## ") and "源代码" not in cl:
         cover_subtitle = cl[3:].strip()
 
 # Extract meta content (the paragraph lines in the cover)
-cover_desc = ''
-cover_meta = ''
+cover_desc = ""
+cover_meta = ""
 cover_tags = []
 # v5.6: capture author block lines (one or two `**Name:** value` lines under
 # the version meta). They live above the description paragraph and must
@@ -393,85 +402,85 @@ cover_author_lines: list[str] = []
 seen_author_keys: set[str] = set()
 for cl in cover_lines:
     cl = cl.strip()
-    if cl.startswith('版本 '):
+    if cl.startswith("版本 "):
         cover_meta = cl
-    elif cl.startswith('深入剖析'):
+    elif cl.startswith("深入剖析"):
         cover_desc = cl
-    elif cl.startswith('共 '):
-        cover_tags = [t.strip() for t in cl.split('·')]
-    elif cl.startswith(('**作者', '**联系邮箱')):
+    elif cl.startswith("共 "):
+        cover_tags = [t.strip() for t in cl.split("·")]
+    elif cl.startswith(("**作者", "**联系邮箱")):
         # Build a normalised dedup key. Two on-disk forms exist:
         #   `**作者**: 其·龙` (colon outside bold, copyright style)
         #   `**作者：其·龙**` (colon inside bold, cover style)
         # Normalise both to "作者:其·龙" so they compare equal.
-        key = re.sub(r'\*+', '', cl)
-        key = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', key)  # [text](url) → text
-        key = key.replace('：', ':')
-        key = re.sub(r'\s*:\s*', ':', key)  # squeeze whitespace around colon
-        key = re.sub(r'\s+', ' ', key).strip().lower()
+        key = re.sub(r"\*+", "", cl)
+        key = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", key)  # [text](url) → text
+        key = key.replace("：", ":")
+        key = re.sub(r"\s*:\s*", ":", key)  # squeeze whitespace around colon
+        key = re.sub(r"\s+", " ", key).strip().lower()
         if key not in seen_author_keys:
             seen_author_keys.add(key)
             cover_author_lines.append(cl)
 
-cover_author_html = ''
+cover_author_html = ""
 if cover_author_lines:
     cover_author_html = '<div class="author">\n'
     for line in cover_author_lines:
-        cover_author_html += f'    <p>{md_to_html(line)}</p>\n'
-    cover_author_html += '  </div>\n'
+        cover_author_html += f"    <p>{md_to_html(line)}</p>\n"
+    cover_author_html += "  </div>\n"
 
-cover_tag_html = ''
+cover_tag_html = ""
 if cover_tags:
     cover_tag_html = '<div class="tags">\n'
     for t in cover_tags:
-        cover_tag_html += f'    <span>{md_to_html(t)}</span>\n'
-    cover_tag_html += '  </div>\n'
+        cover_tag_html += f"    <span>{md_to_html(t)}</span>\n"
+    cover_tag_html += "  </div>\n"
 
 # Extract 源代码信息 table from cover
-cover_info_table = ''
+cover_info_table = ""
 in_info_section = False
-for raw_line in cover_text.strip().split('\n'):
+for raw_line in cover_text.strip().split("\n"):
     stripped = raw_line.strip()
-    if stripped == '## 源代码信息':
+    if stripped == "## 源代码信息":
         in_info_section = True
         continue
     if in_info_section:
-        if stripped.startswith('#') or stripped == '---':
+        if stripped.startswith("#") or stripped == "---":
             break
-        if stripped.startswith('|') and stripped.endswith('|') and '---' not in stripped:
-                    cells = [c.strip() for c in stripped.split('|')[1:-1]]
-                    if cells:
-                        if not cover_info_table:
-                            cover_info_table = '<table class="cover-info">\n<thead><tr>'
-                            for c in cells:
-                                cover_info_table += f'<th>{md_to_html(c)}</th>'
-                            cover_info_table += '</tr></thead>\n<tbody>\n'
-                        else:
-                            cover_info_table += '<tr>'
-                            for c in cells:
-                                cover_info_table += f'<td>{md_to_html(c)}</td>'
-                            cover_info_table += '</tr>\n'
+        if stripped.startswith("|") and stripped.endswith("|") and "---" not in stripped:
+            cells = _mdutil.table_cells(stripped)
+            if cells:
+                if not cover_info_table:
+                    cover_info_table = '<table class="cover-info">\n<thead><tr>'
+                    for c in cells:
+                        cover_info_table += f"<th>{md_to_html(c)}</th>"
+                    cover_info_table += "</tr></thead>\n<tbody>\n"
+                else:
+                    cover_info_table += "<tr>"
+                    for c in cells:
+                        cover_info_table += f"<td>{md_to_html(c)}</td>"
+                    cover_info_table += "</tr>\n"
 if cover_info_table:
-    cover_info_table += '</tbody>\n</table>\n'
+    cover_info_table += "</tbody>\n</table>\n"
 
 # The chapter nav follows the manuscript's own H1 headings: the renderer must not know
 # which chapters a book has, and an `id` that disagrees with the heading's anchor sends the
 # prev/next links nowhere.
 chapter_nav = [
-    {'id': _mdutil.slugify(title), 'title': title}
+    {"id": _mdutil.slugify(title), "title": title}
     for level, title, _anchor, _line in toc_entries
     if level == 1
 ]
 chapter_nav_json = json.dumps(chapter_nav, ensure_ascii=False)
 # One key per book, so two books open in the same browser do not share a sidebar state.
-sidebar_key = _mdutil.slugify(_config.project('running_head', _config.TITLE)) + '-sidebar-collapsed'
+sidebar_key = _mdutil.slugify(_config.project("running_head", _config.TITLE)) + "-sidebar-collapsed"
 
 HTML = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{_config.project('display_title_en', _config.TITLE)}</title>
+<title>{_config.project("display_title_en", _config.TITLE)}</title>
 <style>{html_shell.style()}</style>
 </head>
 <body>
@@ -703,10 +712,15 @@ content.appendChild(nav);
 </body>
 </html>"""
 
+# ids collide across chapters (an index and a glossary both run A–Z), and a fragment
+# cache cannot see that: uniqueness is restored on the assembled document
+_anchors, renamed_ids = html_anchors.unique_ids(HTML)
+HTML = _anchors
 _fsutil.write_text(_config.merged_html(), HTML)
 
 print(f"Generated: {_config.merged_html()}")
 print(f"TOC entries: {len(toc_entries)}")
 print(f"Fence lines: {fence_lines_found}")
 print(f"Unclosed pre at EOF: {in_pre}")
+print(f"Duplicate ids renamed: {renamed_ids}")
 print(f"Chapter fragments: {reused} reused / {rendered} rendered")

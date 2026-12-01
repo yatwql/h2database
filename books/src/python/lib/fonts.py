@@ -239,6 +239,51 @@ def _font_file(family: str) -> str:
     return entries[0]["path"] if entries else ""
 
 
+def mean_advance_em(families: tuple[str, ...], sample: str) -> float:
+    """Mean advance of `sample`, in em, drawn from the faces themselves.
+
+    This is the geometric counterpart of measuring a rendered PDF: how wide a character
+    is belongs to the font and the script mix, not to the page the sample was taken
+    from. A face that cannot draw a character is skipped in favour of the next one in
+    the stack, which is what the browser's cascade does.
+    """
+    if not sample:
+        return 0.0
+    faces = []
+    for family in families or ():
+        path = _font_file(family)
+        if not path:
+            continue
+        try:
+            from fontTools.ttLib import TTFont  # noqa: PLC0415 - only needed here
+        except ImportError:
+            return 0.0
+        try:
+            font = TTFont(path, fontNumber=0)
+            cmap: dict[int, str] = {}
+            for table in font["cmap"].tables:
+                cmap.update(table.cmap)
+            faces.append((cmap, font, float(getattr(font["head"], "unitsPerEm", 1000))))
+        except Exception:  # a face that cannot be opened simply does not contribute
+            continue
+    if not faces:
+        return 0.0
+    total = 0.0
+    for char in sample:
+        for cmap, font, upem in faces:
+            name = cmap.get(ord(char))
+            if name is None:
+                continue
+            try:
+                total += float(font["hmtx"][name][0]) / upem
+            except (KeyError, ZeroDivisionError):
+                total += 0.5
+            break
+        else:
+            total += 0.5  # nothing in the stack draws it: the cascade's fallback width
+    return total / len(sample)
+
+
 def is_embeddable(family: str) -> bool:
     """True when a single-face file provides this family.
 

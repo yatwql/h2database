@@ -64,6 +64,27 @@ class PolicyDefaultsTest(unittest.TestCase):
         self.assertIn("Noto Sans CJK SC", stack)
 
 
+class AdvanceProbeTest(unittest.TestCase):
+    """The geometric counterpart of measuring a rendered page: the faces' own advances."""
+
+    def setUp(self):
+        self.fonts = importlib.import_module("lib.fonts")
+
+    def test_a_sample_measures_the_same_twice(self):
+        sample = "这是一个样本句子，含 English 与 code_123。"
+        first = self.fonts.mean_advance_em(tuple(self.fonts.DEFAULT_SANS), sample)
+        second = self.fonts.mean_advance_em(tuple(self.fonts.DEFAULT_SANS), sample)
+        self.assertEqual(first, second)
+        self.assertGreater(first, 0.3)
+        self.assertLess(first, 1.5)
+
+    def test_nothing_installed_measures_nothing(self):
+        self.assertEqual(self.fonts.mean_advance_em(("No Such Family",), "abc"), 0.0)
+
+    def test_an_empty_sample_has_no_advance(self):
+        self.assertEqual(self.fonts.mean_advance_em(tuple(self.fonts.DEFAULT_SANS), ""), 0.0)
+
+
 class StylesheetRolesTest(unittest.TestCase):
     """The four font roles are bound in one place, so print cannot name a missing var."""
 

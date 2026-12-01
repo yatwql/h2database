@@ -16,3 +16,5 @@ VERSION_DIR_RE = re.compile(r"^v(\d+)\.(\d+)$")
 LIVE_SECTION_RE = re.compile(r"^## \[([^\]]+)\][^\n]*$", re.M)
 # `### 本版本已修复（0.3）` — the ledger block a release files away
 LIVE_RF_RE = re.compile(r"^### 本版本已修复[（(]([^)）]+)[)）][^\n]*$", re.M)
+# `### 本版本已完成（0.4-dev）` — the plan block a release files away
+LIVE_PLAN_RE = re.compile(r"^### 本版本已完成[（(]([^)）]+)[)）][^\n]*$", re.M)

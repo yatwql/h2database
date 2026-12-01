@@ -35,7 +35,7 @@ PLAN = """# 实施与维护计划
 **动作**：做它。
 **验收**：判据。
 **事实位**：见 `docs/plan/language-pack/design.md`。
-## 待归档（已完成）
+## 已完成
 | 迭代目录 | 结论出处 |
 | --- | --- |
 | `docs/plan/figure-chapter-plumbing/` | `rf-35` |
@@ -141,11 +141,11 @@ class PlanCoverageTest(unittest.TestCase):
         shutil.rmtree(os.path.join(self.tmp, "plan", "language-pack"))
         self.assertTrue(any("不存在的目录" in p for p in self.check()))
 
-    def test_a_pending_row_for_a_missing_directory_is_reported(self):
+    def test_a_completed_row_for_a_missing_directory_is_reported(self):
         self.write_plan(
             PLAN.replace("`docs/plan/figure-chapter-plumbing/`", "`docs/plan/already-deleted/`", 1)
         )
-        self.assertTrue(any("待归档" in p and "不存在的目录" in p for p in self.check()))
+        self.assertTrue(any("已完成" in p and "不存在的目录" in p for p in self.check()))
 
 
 class PlanCoverageSurfacesTest(unittest.TestCase):
@@ -160,7 +160,9 @@ class PlanCoverageSurfacesTest(unittest.TestCase):
         self.assertEqual(self.mod.plan_dir(), os.path.join(self.mod._config.DOCS_DIR, "plan"))
 
     def test_a_plan_without_its_numbering_source_is_reported(self):
-        problems = self.mod._numbering_problems("## P1（4 项）\n\n- `plan-3` 某件事\n")
+        problems = self.mod._numbering_problems(
+            "## P1（4 项）\n\n- `plan-3` 某件事\n", os.path.join(self.tmp, "archive")
+        )
         self.assertEqual(problems, ["缺少 `plan-next` 编号源"])
 
     def test_a_plan_without_its_overview_line_is_reported(self):

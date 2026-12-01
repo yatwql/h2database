@@ -172,10 +172,15 @@ def gates_for_table() -> tuple[tuple[str, str], ...]:
 
 # Marker expression per tier, the same idea as investor-review's runner modes:
 # the tier decides *which* tests run, not which assertions count.
+# `p2` splits the suite instead of running it twice: `tests` takes everything that is
+# not marked slow, `slow` takes only what is. The union is the whole suite, once each —
+# before this, p2 ran the same 3,300 tests in three shapes (pytest all, unittest all for
+# the slow objects, and twice more inside the order probe) and spent nine minutes of a
+# twelve-minute gate repeating itself.
 MODE_MARKERS = {
     'p0': 'tier_fast',
     'p1': 'not tier_slow',
-    'p2': '',
+    'p2': 'not tier_slow',
 }
 
 
@@ -317,7 +322,9 @@ def _command(step: str, marker: str = '',
     if step == 'tests':
         return tests_command(marker)
     if step == 'slow':
-        return [PY, os.path.join(PY_ROOT, 'make.py'), 'test', '--full']
+        # only the slow objects: they are what `tests` left out at this tier, so the
+        # pair covers the suite without either pass re-running the other's work
+        return [PY, '-m', 'pytest', test_rel(), '-q', '-m', 'tier_slow']
     if step == 'order':
         # test-order dependence: the suite runs twice, normal and reversed
         return [PY, os.path.join(PY_ROOT, 'audit', 'order_dependence.py')]
@@ -344,6 +351,11 @@ def run_step(step: str, log_path: str, timeout: float = 1800.0,
                 'skipped': 'tool not available'}
     env = dict(os.environ)
     env['BOOK_LOG_DIR'] = _gate_log_dir()
+    if step == 'tests':
+        # a test that shells out (a gate, a renderer, an entry point) starts a process
+        # that carries none of pytest's markers: without this, the child writes into the
+        # book's own log and the suite's isolation guard fails the run for it
+        env['BOOK_TEST_MODE'] = '1'
     if step == 'slow':
         env['BOOK_SLOW'] = '1'
     try:

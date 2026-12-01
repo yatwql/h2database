@@ -92,6 +92,18 @@ class ArtifactMetricsTest(unittest.TestCase):
         self.assertEqual(row["kind"], "md")
         self.assertEqual(row["figures"], 1)
 
+    def test_a_pdf_row_carries_the_prose_leading_the_report_prints(self):
+        from pypdf import PdfWriter
+
+        path = os.path.join(self.tmp.name, "row.pdf")
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(path, "wb") as fh:
+            writer.write(fh)
+        row = self.metrics.artifact(path)
+        self.assertIn("prose_pitch_ratio", row)
+        self.assertEqual(row["prose_pitch_ratio"], 0.0)
+
     def test_html_counts_tables_and_anchors(self):
         path = os.path.join(self.tmp.name, "book.html")
         with open(path, "w", encoding="utf-8") as fh:

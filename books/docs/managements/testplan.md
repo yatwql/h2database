@@ -1,7 +1,7 @@
 # 质量标准与测试计划
 
-> 软件：bookwright — 源码分析成书工具 v0.2
-> 版本：v0.3
+> 软件：bookwright — 源码分析成书工具 v0.4
+> 版本：v0.4
 > 定位：**判据与验证命令的唯一权威**——每道门禁判什么、到什么级别、怎么跑；
 > 不写实现结构（看 `technical.md`），也不写写作规则（看 `../manuals/how-to-write.md`）。
 
@@ -45,7 +45,7 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | --- | --- | --- | --- |
 | fast | 每次提交 / PR（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
 | full | 合入 master / 发布前（`pre-push` 钩子） | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
-| release | 打版本标签 | full + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
+| release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
 
 度量类单独命名：`scripts/eval-score.sh`（六维评分）、`scripts/test-eval-coverage.sh`
 （覆盖率棘轮）。分档只决定"跑到哪一步"，判据本身不分档。
@@ -98,7 +98,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
 | 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`books/data/baselines/source-symbols.json` | P1 |
 | PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |
-| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标 | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
+| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）、字体集与 `data/baselines/pdf-fonts.json` 的记录逐族一致（`FONT_SWAP`，只提醒不判红：字体变了就要重测 gs 安全性）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标 | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
 | EPUB 结构 | mimetype 首条且未压缩；container/OPF/manifest/spine/nav 全部可解析、导航链接全部命中；元数据齐备；每个正文文件恰好一个 `h1`（`CHAPTERS`，图注被当成标题时当场报警）；体积不超过配置的 EPUB 预算 | `render/verify_epub.py` | P1 |
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
 | 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`data/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
@@ -111,6 +111,7 @@ python books/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 归档可用 | 每次构建与交付各存一份手稿与产物的日期副本；保留窗口取自配置（默认 45 天），过期目录被清理；归档只进不进、不被构建读取 | `manuscript/archive.py` | P2 |
 | 架构约束 | 分层依赖方向、门禁只读、不硬编码路径、命名不遮蔽标准库、入口脚本均接入 make.py 步骤；控制台入口的导入闭包内不得有模块级配置读取（由架构层的用例钉住）；代码里不得出现本书专有词（词表由 `base.json [toolchain] book_vocabulary` 声明） | `check_architecture.py` | P0 |
 | 章节均衡 | 正文各章节文件的行数/图数/坐标分布（比值超目标即失败） | `balance.py` | P2 |
+| 产物稳定性 | 每份产物的页数/字节/字数/汉字数与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`books/data/state/stability.json` | P1 |
 | 基线清单 | `data/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
 | 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |

@@ -1,0 +1,26 @@
+{
+  "editions": {
+    "pdf": [
+      "DejaVuSans",
+      "DejaVuSans-Bold",
+      "DejaVuSansMono",
+      "DejaVuSansMono-Bold",
+      "DejaVuSansMono-Oblique",
+      "DroidSansFallback"
+    ],
+    "pdf-print": [
+      "DejaVuSans",
+      "DejaVuSans-Bold",
+      "DejaVuSansMono",
+      "DejaVuSansMono-Bold",
+      "DejaVuSansMono-Oblique",
+      "DroidSansFallback"
+    ]
+  },
+  "gate": "pdf_fonts",
+  "keyed_by": "edition",
+  "kind": "records",
+  "note": "上次审阅的字体集；字体变了就该重测 gs 会不会毁 ToUnicode。",
+  "schema": 1,
+  "updated": "2026-12-01"
+}

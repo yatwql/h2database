@@ -53,9 +53,12 @@ KNOWN = {
         "audit/editorial.py",
         "编辑要素计数：学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度",
     ),
+    "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
+    "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
+    "order.json": ("src/test/test_isolation.py", "测试顺序依赖棘轮：记录会复现的用例，空表即当前没有"),
     "style-rules.json": ("audit/style_rules.py", "文风规则存量违规（术语、间距、标点）"),
 }
 
@@ -81,12 +84,21 @@ def _count(payload: dict, shape: str) -> int | None:
     if shape == "accepted":
         return len(payload.get("accepted") or [])
     if shape == "counts":
-        return len(payload.get("files") or {})
+        # a volume ledger keys its rows by manuscript file, one level down: the counts
+        # shape is not always flat, and reading only the top level reported a full
+        # ledger as empty
+        files = payload.get("files") or (payload.get("manuscript") or {}).get("files")
+        return len(files or {})
     if shape == "records":
         # a measured series names its rows by what the gate measures: a timing series by
         # step, a volume ledger by file, a reader-side ratchet by chapter
-        for section in (payload.get("steps"), (payload.get("manuscript") or {}).get("files"),
-                        payload.get("chapters")):
+        for section in (
+            payload.get("steps"),
+            (payload.get("manuscript") or {}).get("files"),
+            payload.get("chapters"),
+            payload.get("editions"),
+            payload.get("artifacts"),
+        ):
             if section:
                 return len(section)
         return 0
@@ -123,6 +135,12 @@ def _row(name: str, folder: str) -> dict:
     return row
 
 
+# A ratchet that starts clean is meant to stay clean: the file exists so the gate can
+# prove it was measured, not because it has something in it. "Empty; delete it" is the
+# right advice for an acceptance list nobody has filled in, and the wrong advice here.
+EMPTY_IS_CLEAN = {"coverage.json", "order.json", "source-symbols.json"}
+
+
 def rows() -> list[dict]:
     """One row per baseline file: shape, count, last update and owner."""
     folder = baseline_dir()
@@ -143,7 +161,7 @@ def problems(rows_: list[dict]) -> list[str]:
             found.append(f"{row['file']}: {row['problem']}")
         elif row["shape"] == "unknown":
             found.append(f"{row['file']}: no gate claims it (see KNOWN in this module)")
-        elif row["count"] == 0:
+        elif row["count"] == 0 and row["file"] not in EMPTY_IS_CLEAN:
             found.append(f"{row['file']}: empty; delete it and let the gate start clean")
     return found
 

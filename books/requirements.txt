@@ -8,3 +8,4 @@
 pypdf==7.1.1          # PDF reading/writing: verify_pdf, pdf_toc_links, print_pdf, to_pdf
 playwright==1.65.2    # Chromium rendering: to_pdf, print_pdf, pdf_from_html
 defusedxml==0.7.1     # hardened XML parsing in verify_epub (optional, recommended)
+pikepdf==10.18.2      # qpdf bindings: the structure-only size pass in pdf_size.py

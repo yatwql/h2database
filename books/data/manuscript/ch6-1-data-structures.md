@@ -51,7 +51,7 @@
 | `assert` | `values.length == visibleColumnCount` | `org/h2/result/LocalResult.java:300` |
 | `assert` | `values.length == resultColumnCount` | `org/h2/result/LocalResult.java:421` |
 | 注释 | `Enables inclusion of tied rows to result and sets the sort order for tied rows. The specified…` | `org/h2/result/LocalResult.java:612` |
-| `assert` | `sort == null || sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
+| `assert` | `sort == null \|\| sort == withTiesSortOrder` | `org/h2/result/LocalResult.java:621` |
 | 注释 | `Check whether this row and the specified row share the same underlying data with values. This…` | `org/h2/result/Row.java:61` |
 | `assert` | `rows.isEmpty()` | `org/h2/result/SimpleResult.java:163` |
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
@@ -83,12 +83,12 @@
 | `Value.clearCache()` | `org/h2/value/Value.java:773` |
 | `Value.compareTo()` | `org/h2/value/Value.java:2643` |
 | `Value.compareTypeSafe()` | `org/h2/value/Value.java:2631` |
+| `TypeInfo.areComparable()` | `org/h2/value/TypeInfo.java:779` |
 | `TypeInfo.areSameTypes()` | `org/h2/value/TypeInfo.java:738` |
 | `TypeInfo.checkComparable()` | `org/h2/value/TypeInfo.java:764` |
 | `TypeInfo.equals()` | `org/h2/value/TypeInfo.java:1397` |
 | `TypeInfo.getDecimalPrecision()` | `org/h2/value/TypeInfo.java:1490` |
 | `TypeInfo.getDeclaredPrecision()` | `org/h2/value/TypeInfo.java:1095` |
-| `TypeInfo.getDeclaredScale()` | `org/h2/value/TypeInfo.java:1166` |
 | `Transfer.close()` | `org/h2/value/Transfer.java:478` |
 | `Transfer.flush()` | `org/h2/value/Transfer.java:216` |
 | `Transfer.getSocket()` | `org/h2/value/Transfer.java:1289` |

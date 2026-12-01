@@ -35,6 +35,7 @@ STANDALONE = frozenset(
         "ingest/figureblocks.py",  # draws a dependency figure into a chapter
         # measurement and diagnosis
         "audit/compare.py",  # two states of the book; `make.py compare` writes
+        "audit/stability.py",  # did an artifact move without the content explaining it
         "audit/pdf_invariants.py",  # PDF invariants against no reference build
         "audit/epub_diff.py",  # EPUB comparison and self-check
         "audit/font_coverage.py",  # does a candidate font cover this book?

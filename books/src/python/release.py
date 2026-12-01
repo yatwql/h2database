@@ -6,9 +6,14 @@ runner stops on the first failure, and the exit code states the reason.
 
   python release.py status            # three versions + which artifacts exist
   python release.py gate              # P2 tier (gates + slow suite + deliver)
-  python release.py publish --title "…"
-                                      # gate, then write books/dist/release-<doc>.json
-  python release.py manifest          # rewrite the manifest from current artifacts
+  python release.py publish --title "…"   # gate, then write the manifest
+  python release.py manifest              # rewrite the manifest from current artifacts
+
+What is released is the **toolchain**, and it is named after `TOOL_VERSION` only. The
+book a release was built against is context, not identity: the manifest records the
+book's version and the analysed source's version under `context`, and nothing in the
+record's name, title or tag ever depends on them. A toolchain that released itself as
+`release-6.6.json` and advised `git tag v6.6` was shipping a book's name for a tool.
 
 Exit codes: 0 ok, 1 a step failed, 2 precondition not met (dirty tree, no tag,
 missing artifact).
@@ -104,9 +109,17 @@ def sha256(path: str) -> str:
     return digest.hexdigest()
 
 
+def release_version() -> str:
+    """The toolchain version this release is named after."""
+    version = _config.versions().get("tool") or ""
+    if not version:
+        raise _errors.ToolError("无法确定工具链版本：lib/_version.py 里的 TOOL_VERSION 为空")
+    return str(version).replace("/", "-")
+
+
 def manifest_path() -> str:
-    version = _config.versions()["doc"].replace("/", "-")
-    return os.path.join(_config.DIST_DIR, f"release-{version}.json")
+    """`release-<TOOL_VERSION>.json` — the toolchain's own name, never the book's."""
+    return os.path.join(_config.DIST_DIR, f"release-{release_version()}.json")
 
 
 def write_manifest(title: str = "") -> str:
@@ -118,9 +131,12 @@ def write_manifest(title: str = "") -> str:
             continue
         path = os.path.join(_config.DIST_DIR, name)
         files[name] = {"bytes": size, "sha256": sha256(path)}
+    # the versions are context: what shipped is the toolchain at `release_version`, and
+    # the book it was exercised against belongs in a field a reader can ignore
     payload = {
         "title": title,
-        "versions": snapshot["versions"],
+        "release_version": release_version(),
+        "context": snapshot["versions"],
         "commit": git("rev-parse", "--short", "HEAD"),
         "generated": snapshot["generated"],
         "artifacts": files,
@@ -150,8 +166,8 @@ def cmd_gate(_args: argparse.Namespace) -> int:
     return run_runner("p2")
 
 
-def cmd_manifest(_args: argparse.Namespace) -> int:
-    target = write_manifest()
+def cmd_manifest(args: argparse.Namespace) -> int:
+    target = write_manifest(args.title)
     print("manifest :", os.path.relpath(target, repo_root()))
     return 0
 
@@ -165,7 +181,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
         print("error: the release gate failed; nothing was recorded", file=sys.stderr)
         return code
     target = write_manifest(args.title)
-    version = _config.versions()["doc"]
+    version = release_version()
     print(f"manifest : {os.path.relpath(target, repo_root())}")
     print(f'next     : git tag -a v{version} -m "{args.title or "release"}" && git push --tags')
     return 0
@@ -178,7 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="versions and artifact presence")
     sub.add_parser("gate", help="run the P2 tier (gates + slow suite + deliver)")
-    sub.add_parser("manifest", help="rewrite the release manifest")
+    manifest = sub.add_parser("manifest", help="rewrite the release manifest")
+    manifest.add_argument("--title", default="", help="release title")
     publish = sub.add_parser("publish", help="gate, then write the manifest")
     publish.add_argument("--title", default="", help="release title")
     publish.add_argument(

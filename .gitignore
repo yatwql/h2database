@@ -62,3 +62,5 @@ books/data/srcref/*
 !books/data/srcref/README.md
 # 成品快照的二进制只留在本地，manifest 入库
 books/data/snapshots/*/artifacts/
+# the release manifest is a build record, not source: the tag is the durable record
+books/dist/*.json

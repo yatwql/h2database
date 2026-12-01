@@ -239,37 +239,45 @@ class PrintEditionTest(unittest.TestCase):
         self.assertIn("pages", metrics)
         self.assertEqual(self.module.reference_metrics(os.path.join(self.tmp.name, "nope.pdf")), {})
 
-    def test_adaptation_needs_a_measurement_to_solve_from(self):
+    def test_a_book_that_was_never_rendered_still_gets_numbers(self):
+        # geometry is the primary input: a new book has no delivery PDF to measure, and
+        # must not be printed at the screen type because of it
+        numbers = self.module.adaptive_numbers("/nonexistent.pdf", recalibrate=True)
+        self.assertIsNotNone(numbers)
+        self.assertGreaterEqual(numbers["body_px"], 1)
+
+    def test_the_measurement_is_the_fallback_when_the_faces_cannot_be_read(self):
         from pypdf import PdfWriter
 
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
         with open(self.pdf, "wb") as handle:
             writer.write(handle)
-        # a blank page has no text, so there is nothing to adapt to
-        self.assertIsNone(self.module.adaptive_numbers(self.pdf))
         measured = {"chars_per_line": 14, "code_px": 9.0}
-        with mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m):
-            numbers = self.module.adaptive_numbers(self.pdf)
+        with (
+            mock.patch.object(self.module, "geometric_numbers", lambda: None),
+            mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m),
+        ):
+            numbers = self.module.adaptive_numbers(self.pdf, recalibrate=True)
         self.assertIsNotNone(numbers)
-        self.assertLess(numbers["body_px"], 16)
 
     def test_the_printed_numbers_come_from_the_configuration(self):
-        """The reading measure and both leadings are configuration, not defaults."""
-        measured = {"chars_per_line": 18, "code_px": 9.0}
+        """The cells-per-line budget and both leadings are configuration, not defaults."""
         thresholds = {
-            "layout_print_chars_per_line": 36,
+            "layout_print_cells": 60,
             "layout_print_lead_target": 0.4,
             "layout_print_code_lead_target": 0.1,
         }
-        with (
-            mock.patch.object(self.module, "reference_metrics", lambda _path=None, m=measured: m),
-            mock.patch.object(self.module._config, "THRESHOLDS", thresholds),
-        ):
-            numbers = self.module.adaptive_numbers(self.pdf)
-        self.assertEqual(numbers["scale"], 0.8)  # 18/36, floored
+        with mock.patch.object(self.module._config, "THRESHOLDS", thresholds):
+            numbers = self.module.geometric_numbers()
         self.assertEqual(numbers["line_height"], 1.4)
         self.assertEqual(numbers["code_line_height"], 1.1)
+        # a bigger budget means more characters per line, i.e. smaller type
+        with mock.patch.object(
+            self.module._config, "THRESHOLDS", dict(thresholds, layout_print_cells=120)
+        ):
+            wider = self.module.geometric_numbers()
+        self.assertLessEqual(wider["body_px"], numbers["body_px"])
 
     def test_the_adaptive_flag_hands_the_solver_to_build(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
@@ -307,6 +315,7 @@ class PrintEditionTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.module.pdf_split, "render_html", side_effect=capture),
+            mock.patch.object(self.module.pdf_split, "compress_artifact"),
             redirect_stdout(io.StringIO()),
         ):
             count = self.module.build(self.html, self.pdf, linker=None)
@@ -329,6 +338,7 @@ class PrintEditionTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.module.pdf_split, "render_html", side_effect=capture),
+            mock.patch.object(self.module.pdf_split, "compress_artifact"),
             redirect_stdout(io.StringIO()),
         ):
             self.module.build(self.html, self.pdf, linker=linker)
@@ -390,13 +400,46 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "no chapters found in #content")
         self.assertEqual(os.listdir(work), [])  # nothing rendered before the raise
 
-    def test_rendering_without_optimising_leaves_the_merge_alone(self):
+    def test_the_size_pass_runs_once_at_the_end_of_the_edition(self):
+        # one compression per artifact, after the last writer: the merge and the
+        # printed-TOC link step both rewrite the file, so neither may compress it
+        with (
+            mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
+            mock.patch.dict(self.module.pdf_split._config.THRESHOLDS, {"pdf_optimize": True}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(
+                self.html,
+                self.pdf,
+                engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
+                linker=lambda **_kwargs: None,
+            )
+        self.assertEqual(optimise.call_count, 1)
+        self.assertEqual(optimise.call_args[0][0], self.pdf)
+
+    def test_the_size_knob_reaches_the_print_edition(self):
+        # `pdf_optimize: false` has to reach this edition too, or the flag only ever
+        # silenced the standard one; the knob is read where the decision is made
+        with (
+            mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
+            mock.patch.dict(self.module.pdf_split._config.THRESHOLDS, {"pdf_optimize": False}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(
+                self.html,
+                self.pdf,
+                engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
+                linker=lambda **_kwargs: None,
+            )
+        optimise.assert_not_called()
+
+    def test_the_merge_is_not_compressed(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         with (
             mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
             redirect_stdout(io.StringIO()),
         ):
-            count = self.module.pdf_split.render(page, self.pdf, {}, self.headings, optimize=False)
+            count = self.module.pdf_split.render(page, self.pdf, {}, self.headings)
         optimise.assert_not_called()
         self.assertEqual(count, 3)
         self.assertTrue(os.path.exists(self.pdf))
@@ -437,21 +480,59 @@ class EmptyEdgeTest(unittest.TestCase):
         write_text_pdf(path, pages)
         return path
 
-    def test_a_blank_leading_and_trailing_sheet_is_dropped(self):
-        path = self.pdf([[], ["Chapter One"], []])
-        self.assertEqual(self.split.trim_empty_edges(path), 2)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+    def test_blank_sheets_are_dropped_wherever_they_sit(self):
+        path = self.pdf([[], ["Chapter One"], [], ["Chapter Two"], []])
+        self.assertEqual(self.split.kept_pages(path), [1, 3])
 
     def test_a_sheet_holding_only_a_marker_is_dropped(self):
         # the marker is invisible text: nothing to print, so it is a blank leaf
         path = self.pdf([["__CONTENT__", "__hdr_0__"], ["__hdr_0__Chapter One"]])
-        self.assertEqual(self.split.trim_empty_edges(path), 1)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+        self.assertEqual(self.split.kept_pages(path), [1])
 
-    def test_a_sheet_with_content_is_kept_in_the_middle(self):
-        path = self.pdf([["Chapter One"], [], ["Section"]])
-        self.assertEqual(self.split.trim_empty_edges(path), 0)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 3)
+    def test_a_sheet_with_content_is_never_dropped(self):
+        path = self.pdf([["Chapter One"], ["Section"], ["Tail"]])
+        self.assertEqual(self.split.kept_pages(path), [0, 1, 2])
+
+    def test_a_dropped_sheet_does_not_shift_the_outline(self):
+        """The outline points into the merged file, where kept sheets are consecutive.
+
+        A sheet dropped before a heading moves that heading up by one page, so the
+        entry has to carry the position among the kept sheets, not the page number in
+        the part. Nothing else catches it: `verify_pdf` compares outline titles and
+        compares the TOC links to the outline itself, so a uniformly shifted outline
+        agrees with itself and with the links it produced.
+        """
+
+        class SplitPdf:
+            def set_viewport_size(self, _size):
+                pass
+
+            def evaluate(self, script, _payload=None):
+                return [{"html": "x"}] if "holder" in script else None
+
+            def pdf(self, path=None, **_kwargs):
+                target = str(path)
+                # a blank leading sheet is the case the old per-part trim erased first
+                pages = (
+                    [["Front"]]
+                    if target.endswith("part-000.pdf")
+                    else [[], ["__hdr_1__Chapter One"]]
+                )
+                write_text_pdf(target, pages)
+
+        keep = [
+            {"index": 0, "level": 1, "text": "Front"},
+            {"index": 1, "level": 1, "text": "Chapter One"},
+        ]
+        rendered, entries = self.split.render_parts(SplitPdf(), self.tmp.name, {}, keep)
+        merged = os.path.join(self.tmp.name, "merged.pdf")
+        count = self.split.merge(rendered, merged, entries)
+
+        self.assertEqual(count, 2)  # front + the one kept chapter sheet
+        by_text = {entry["text"]: entry["page"] for entry in entries}
+        self.assertEqual(by_text["Chapter One"], 1)
+        pages = list(self.split.PdfReader(merged).pages)
+        self.assertIn("Chapter One", pages[by_text["Chapter One"]].extract_text())
 
 
 if __name__ == "__main__":

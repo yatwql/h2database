@@ -23,7 +23,7 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,407 | Classes related to a table and table meta data. |
+| `org.h2.table` | 32 | 13,412 | Classes related to a table and table meta data. |
 | `org.h2.expression.analysis` | 11 | 2,878 | Base classes for data analysis operations and implementations of window functions. |
 <!-- /generated -->
 
@@ -3116,7 +3116,7 @@ TableFilter 链:
 **外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
 
 ```java
-// TableFilter.java:492-499
+// TableFilter.java:495-502
             // if no more rows found, try the null row (for outer joins only)
             if (state == AFTER_LAST) {
                 if (joinOuter && !foundOne) {

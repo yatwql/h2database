@@ -35,6 +35,7 @@ import sys
 from typing import Any
 
 from lib import _browser, _config, _errors, _fsutil
+from render import pdf_split, pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
 
@@ -136,10 +137,7 @@ try:
         # reliably by pypdf, unlike CJK text which can be garbled).
         # font-size:3px + white text keeps them invisible while still rendering into
         # the PDF text layer; the same injection serves every entry point.
-        from render import pdf_split  # noqa: PLC0415 - optional path
-
         headings_json = pdf_split.inject_markers(page)
-
         print(f"  Injected {len(headings_json)} heading markers")
 
         # Print to PDF
@@ -154,7 +152,6 @@ try:
                     "prefer_css_page_size": True,
                 },
                 headings_json,
-                optimize=False,
             )
         else:
             page.pdf(
@@ -378,8 +375,8 @@ except Exception as e:
 
 # ── TOC links, in this process ───────────────────────────────────────
 # Linking the outline to the headings was a separate step that re-opened the finished
-# PDF and rewrote it: a second full parse, a second write, and (with the compression
-# that follows every write) a second optimisation. It runs here instead, so one process
+# PDF and rewrote it: a second full parse, a second write, and (back when every write
+# compressed) a second optimisation. It runs here instead, so one process
 # produces one PDF and the link step's failure is reported as its own line, not mixed
 # into a render error.
 # Linking the outline to the headings happens here, in this process: Chromium's print
@@ -398,6 +395,29 @@ try:
     print(f"TOC link stage: {_time.perf_counter() - _link_started:.2f}s")
 except Exception as exc:
     raise _errors.ToolError(f"  TOC link step FAILED: {exc}") from exc
+
+# ── Step: repair the searchable text layer against the merged document ─────
+# Chromium's CJK subsets occasionally map a code to a neighbouring code point: the
+# glyph is right, but search and copy see the wrong character. The repair is driven by
+# the text the build wrote, so it runs on the finished PDF and before delivery.
+# read the pages *here*, not from the outline step: that snapshot was taken before
+# `writer.write` and the TOC-link pass rewrote the file, and reusing it planned a repair
+# that left 片×169 unreadable and scattered 521 stray characters — the layer check went
+# red on a file the print edition of the same HTML renders clean.
+_layer = pdf_text_layer.apply(pdf_path, _config.merged_md())
+if _layer["mapping"]:
+    pairs = "、".join(f"{bad}→{good}" for bad, good in _layer["mapping"].items())
+    print(f"  文本层修复：{pairs}（{_layer['entries']} 条 ToUnicode）")
+for _note in _layer["notes"][:5]:
+    print(f"  [note] {_note}")
+if _layer["missing_after"]:
+    print(f"  [WARN] 文本层缺少字符：{''.join(_layer['missing_after'][:12])}")
+
+# ── Step: the one compression pass ──────────────────────────────────────────
+# Nothing writes the file after this point, so this is the only pass the artifact
+# gets; a patched text layer skips it, because ghostscript rebuilds `/ToUnicode` from
+# the glyph and would put the wrong characters back (see `pdf_split.compress_artifact`).
+pdf_split.compress_artifact(pdf_path, bool(_layer["entries"]))
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")

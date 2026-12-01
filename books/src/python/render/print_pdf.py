@@ -24,7 +24,10 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 
 import argparse
 import contextlib
+import datetime
+import hashlib
 import importlib.util
+import json
 import os
 import subprocess
 from typing import Any
@@ -57,10 +60,146 @@ def reference_metrics(pdf_path: str | None = None) -> dict:
     return pdf_metrics.measure(source)
 
 
-def adaptive_numbers(pdf_path: str | None = None) -> dict | None:
+CALIBRATION_NAME = "print-calibration.json"
+CALIBRATION_KEYS = (
+    "ascii_max_cols",
+    "layout_body_px",
+    "layout_code_px",
+    "layout_column_px",
+    "layout_page_size",
+    "layout_page_margin",
+    "layout_print_adaptive",
+    "layout_print_chars_per_line",
+    "layout_print_lead_target",
+    "layout_print_code_lead_target",
+    "layout_scale_min",
+    "font_stack_sans",
+    "font_stack_mono",
+)
+
+
+def calibration_key() -> str:
+    """What the print type depends on: the layout and font configuration.
+
+    Deliberately *not* the manuscript: how many characters a line holds at body size B
+    in this column with this face is a property of the layout and the font. Keying the
+    solve on content made the printed page count follow whichever chapter happened to
+    hold more prose, so a rebuild of the same text could land on a different page count.
+    """
+    payload = json.dumps(
+        [("rule", "geometry-1")]
+        + [(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS]
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def cached_numbers(key: str) -> dict | None:
+    """The solved numbers recorded for this configuration, or None."""
+    path = _config.state_path(CALIBRATION_NAME)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if payload.get("key") != key or not isinstance(payload.get("numbers"), dict):
+        return None
+    return payload["numbers"]
+
+
+def store_numbers(key: str, numbers: dict, measured: float) -> None:
+    """Record the solve so the next build of this configuration reuses it."""
+    path = _config.state_path(CALIBRATION_NAME)
+    payload = {
+        "key": key,
+        "numbers": numbers,
+        "measured_chars_per_line": measured,
+        "solved": datetime.date.today().isoformat(),
+    }
+    try:
+        _fsutil.ensure_dir(os.path.dirname(path))
+        _fsutil.dump_json(path, payload)
+    except (OSError, _errors.ToolError):  # a read-only tree still builds, it just re-solves
+        pass
+
+
+DEFAULT_SAMPLE = "这是一个用于标定字宽的样本句子，包含中文与 English words 以及 code_123。"
+
+
+def calibration_sample() -> str:
+    """The prose the calibration measures: the language's own sample, never the book's.
+
+    A new book has no rendered PDF and no history, and a book with history must not have
+    its type decided by which chapter happens to hold more prose. Both get the same
+    answer from the same sample.
+    """
+    try:
+        text = str(_config.language().get("calibration_sample") or "")
+    except (_errors.ToolError, OSError, KeyError, AttributeError):
+        text = ""
+    return text or DEFAULT_SAMPLE
+
+
+def print_families() -> tuple[str, ...]:
+    """The faces the printed page may name: the configured stack, minus what cannot embed."""
+    from lib import fonts  # noqa: PLC0415 - only needed when calibrating
+
+    configured = _config.THRESHOLDS.get("font_stack_sans")
+    candidates = (
+        tuple(configured) if isinstance(configured, (list, tuple)) else tuple(fonts.DEFAULT_SANS)
+    )
+    usable = tuple(name for name in candidates if fonts.is_print_embeddable(name))
+    return usable or tuple(candidates)
+
+
+def geometric_numbers() -> dict | None:
+    """Print type solved from geometry: the column, the target cells, and the faces.
+
+    The inputs are all properties of the layout and the font stack — printable width,
+    the cells-per-line budget, and the mean advance of the language's sample. No PDF is
+    read, so a book that has never been built calibrates the same way as one with a
+    hundred builds behind it.
+    """
+    from lib import fonts  # noqa: PLC0415 - only needed when calibrating
+    from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
+
+    layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS or {})
+    advance = fonts.mean_advance_em(print_families(), calibration_sample())
+    if not advance:
+        return None
+    target = float(layout.print_cells)
+    body = min(layout.printable_width_px() / (advance * target), float(layout.body_size_px()))
+    body_px = max(1, int(round(body)))
+    columns = int(float(str(_config.THRESHOLDS.get("ascii_max_cols", 100))))
+    lead = 1.0 + float(_config.THRESHOLDS.get("layout_print_lead_target", 0.4) or 0.4)
+    code_target = _config.THRESHOLDS.get("layout_print_code_lead_target")
+    return print_profile.solve_print_type(
+        {"chars_per_line": int(target), "code_px": layout.print_code_px(columns)},
+        body_px=body_px,
+        chars_per_line=int(target),
+        lead_target=lead,
+        code_lead_target=None if code_target is None else 1.0 + float(code_target),
+    )
+
+
+def adaptive_numbers(pdf_path: str | None = None, recalibrate: bool = False) -> dict | None:
     """Print type solved from the measurement, or None when there is nothing to read."""
     from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
 
+    # geometry first: it answers for a book that has never been rendered, and it cannot
+    # be moved by which chapter happens to hold more prose. `--recalibrate` means "do not
+    # reuse the recorded answer", not "ignore geometry".
+    key = calibration_key()
+    if not recalibrate:
+        cached = cached_numbers(key)
+        if cached:
+            return cached
+    geometric = geometric_numbers()
+    if geometric:
+        store_numbers(key, geometric, float(geometric.get("scale") or 0.0))
+        return geometric
+    # the measurement stays as the fallback for a host whose faces cannot be read
+    if not os.path.exists(pdf_path or _config.merged_pdf()):
+        return None
     metrics = reference_metrics(pdf_path)
     # solve against running text, not the whole page: a listing's size is set by the
     # column width, so letting it into the average would move the prose type for a
@@ -83,13 +222,16 @@ def adaptive_numbers(pdf_path: str | None = None) -> dict | None:
     metrics["code_px"] = layout.print_code_px(
         int(float(str(_config.THRESHOLDS.get("ascii_max_cols", 100))))
     )
-    return print_profile.solve_print_type(
+    numbers = print_profile.solve_print_type(
         metrics,
         body_px=layout.body_size_px(),
         chars_per_line=layout.print_chars_per_line,
         lead_target=lead_target,
         code_lead_target=code_lead_target,
     )
+    # the solve is kept: same configuration, same numbers, same page count
+    store_numbers(key, numbers, float(chars))
+    return numbers
 
 
 def build(
@@ -127,7 +269,11 @@ def build(
     _fsutil.write_text(staging, print_profile.inject(html, numbers))
     try:
         print("  Chromium 分章渲染中（与标准版同一页框）…", flush=True)
-        count = pdf_split.render_html(staging, target, engine=engine)
+        count = pdf_split.render_html(
+            staging,
+            target,
+            engine=engine,
+        )
         if linker is _DEFAULT_LINKER:
             # Availability is asked of the environment, not inferred from an import
             # failing: once anything imported the submodule, the import answers from
@@ -147,6 +293,17 @@ def build(
     finally:
         with contextlib.suppress(OSError):
             os.remove(staging)
+    from render import pdf_text_layer  # noqa: PLC0415 - only needed for the text layer
+
+    layer = pdf_text_layer.apply(target, _config.merged_md())
+    if layer["mapping"]:
+        pairs = "、".join(f"{bad}→{good}" for bad, good in layer["mapping"].items())
+        print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
+    if layer["missing_after"]:
+        print(f"  [WARN] 文本层缺少字符：{''.join(layer['missing_after'][:12])}")
+    # the one compression pass, after the last writer: a patched text layer skips it
+    # because ghostscript rebuilds `/ToUnicode` from the glyph and would undo the repair
+    pdf_split.compress_artifact(target, bool(layer["entries"]))
     print(f"  Rendered: {target}（{count} 页）")
     return count
 
@@ -164,6 +321,11 @@ def main(argv: list[str] | None = None, engine: Any = None) -> int:
         "--adaptive",
         action="store_true",
         help="solve the printed type from the delivery PDF (font-aware)",
+    )
+    parser.add_argument(
+        "--recalibrate",
+        action="store_true",
+        help="solve the printed type again instead of reusing the recorded calibration",
     )
     parser.add_argument(
         "--no-adaptive",
@@ -188,7 +350,7 @@ def main(argv: list[str] | None = None, engine: Any = None) -> int:
     wants = args.adaptive or (
         bool(_config.THRESHOLDS.get("layout_print_adaptive")) and not args.no_adaptive
     )
-    probe = adaptive_numbers if wants else None
+    probe = (lambda: adaptive_numbers(recalibrate=args.recalibrate)) if wants else None
     try:
         build(args.html, args.pdf, engine, probe=probe)
     except Exception as exc:

@@ -127,8 +127,6 @@ class FragmentReuseTest(unittest.TestCase):
             self.assertIn("html", json.load(fh))
 
 
-
-
 class CacheFailureTest(unittest.TestCase):
     """A cache that cannot be read, written or pruned must not fail a render."""
 

@@ -195,6 +195,7 @@ STEPS: list[Step] = [
     ('doc_drift', 'audit/doc_drift.py', (), 'verify'),
     ('doc_archive', 'audit/doc_archive.py', (), 'verify'),
     ('plan_coverage', 'audit/plan_coverage.py', (), 'verify'),
+    ('stability', 'audit/stability.py', (), 'verify'),
     ('audit_links', 'audit/links.py', (), 'verify'),
     ('audit_ascii', 'audit/diagrams.py', (), 'verify'),
     ('audit_smart', 'audit/smart.py', (), 'verify'),
@@ -246,6 +247,7 @@ OPTIONAL_TOOLS = {
     'playwright': 'render/to_pdf.py',
     'pypdf': 'to_pdf.py, pdf_toc_links.py, verify_pdf.py',
     'defusedxml': 'verify_epub.py (XML parsing; required)',
+    'pikepdf': 'pdf_size.py (structure-only compression; optional)',
 }
 
 

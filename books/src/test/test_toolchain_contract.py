@@ -17,14 +17,14 @@ import unittest
 
 import _fixture
 
-TAGS = ('layer:infra', 'tier:fast')
+TAGS = ("layer:infra", "tier:fast")
 
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
 # any script the wiring table carries, used to prove a dropped step is reported;
 # it must be a step, not a module that another step merely imports
-STEPS_REL = 'render/to_epub.py'
+STEPS_REL = "render/to_epub.py"
 
 
 _CACHE: dict = {}
@@ -41,37 +41,39 @@ def tool(name: str):
     return _CACHE[name]
 
 
-def requirements_lines(name='requirements.txt'):
+def requirements_lines(name="requirements.txt"):
     path = os.path.join(BOOK_ROOT, name)
-    with open(path, encoding='utf-8') as handle:
+    with open(path, encoding="utf-8") as handle:
         text = handle.read()
-    return [line.split('#', 1)[0].strip() for line in text.splitlines()
-            if line.split('#', 1)[0].strip()]
+    return [
+        line.split("#", 1)[0].strip() for line in text.splitlines() if line.split("#", 1)[0].strip()
+    ]
 
 
 class DependencyPinningCase(unittest.TestCase):
     def test_every_runtime_requirement_is_an_exact_pin(self):
         """A range lets two machines resolve different versions (drift by design)."""
-        loose = [line for line in requirements_lines() if '==' not in line]
-        self.assertEqual(loose, [], f'unpinned requirements: {loose}')
+        loose = [line for line in requirements_lines() if "==" not in line]
+        self.assertEqual(loose, [], f"unpinned requirements: {loose}")
 
     def test_optional_tools_are_named_as_pinned_requirements(self):
         """make.py OPTIONAL_TOOLS is the reader's map; the pins are the truth."""
-        pinned = tool('make').pinned_versions()
-        for module in tool('make').OPTIONAL_TOOLS:
-            if module == 'pandoc':
+        pinned = tool("make").pinned_versions()
+        for module in tool("make").OPTIONAL_TOOLS:
+            if module == "pandoc":
                 continue
-            self.assertIn(module, pinned,
-                          f'{module} is used by a step but not pinned in requirements.txt')
+            self.assertIn(
+                module, pinned, f"{module} is used by a step but not pinned in requirements.txt"
+            )
 
     def test_installed_versions_match_the_pins(self):
         """Skipped outside .venv: drift there is reported by `make.py doctor`."""
-        venv = tool('make').venv_python()
+        venv = tool("make").venv_python()
         if venv is None:
-            self.skipTest('no books/.venv')
+            self.skipTest("no books/.venv")
         if os.path.realpath(sys.executable) != os.path.realpath(venv):
-            self.skipTest('not running on books/.venv')
-        self.assertEqual(tool('make').pin_drift(), [])
+            self.skipTest("not running on books/.venv")
+        self.assertEqual(tool("make").pin_drift(), [])
 
 
 class InterpreterGuardCase(unittest.TestCase):
@@ -82,21 +84,21 @@ class InterpreterGuardCase(unittest.TestCase):
     """
 
     def setUp(self):
-        self.make = tool('make')
-        self._saved = os.environ.pop('BOOK_ALLOW_SYSTEM_PYTHON', None)
+        self.make = tool("make")
+        self._saved = os.environ.pop("BOOK_ALLOW_SYSTEM_PYTHON", None)
 
     def tearDown(self):
         # restore the *absence* too: a case below sets the override directly, and
         # leaving it set leaks the permission into every later suite (that is what
         # made test_make depend on the order the modules run in)
         if self._saved is None:
-            os.environ.pop('BOOK_ALLOW_SYSTEM_PYTHON', None)
+            os.environ.pop("BOOK_ALLOW_SYSTEM_PYTHON", None)
         else:
-            os.environ['BOOK_ALLOW_SYSTEM_PYTHON'] = self._saved
+            os.environ["BOOK_ALLOW_SYSTEM_PYTHON"] = self._saved
 
     def test_refuses_a_foreign_interpreter(self):
         with self.assertRaises(SystemExit) as caught:
-            self.make.enforce_venv('/opt/other/python', sys.executable)
+            self.make.enforce_venv("/opt/other/python", sys.executable)
         self.assertEqual(caught.exception.code, 3)
 
     def test_accepts_the_project_interpreter(self):
@@ -104,16 +106,16 @@ class InterpreterGuardCase(unittest.TestCase):
 
     def test_absent_venv_does_not_block(self):
         self.assertIsNone(self.make.enforce_venv(None, sys.executable))
-        self.assertIsNone(self.make.interpreter_problem(None, '/usr/bin/python3'))
+        self.assertIsNone(self.make.interpreter_problem(None, "/usr/bin/python3"))
 
     def test_override_is_explicit(self):
-        os.environ['BOOK_ALLOW_SYSTEM_PYTHON'] = '1'
-        self.assertIsNone(self.make.interpreter_problem('/opt/other/python', sys.executable))
+        os.environ["BOOK_ALLOW_SYSTEM_PYTHON"] = "1"
+        self.assertIsNone(self.make.interpreter_problem("/opt/other/python", sys.executable))
 
 
 class DeliveryOrderCase(unittest.TestCase):
     def setUp(self):
-        self.make = tool('make')
+        self.make = tool("make")
 
     def group_names(self, group):
         return [step[0] for step in self.make.STEPS if step[0] in self.make.GROUPS[group]]
@@ -121,51 +123,72 @@ class DeliveryOrderCase(unittest.TestCase):
     def test_group_members_all_exist(self):
         names = {step[0] for step in self.make.STEPS}
         for group, members in self.make.GROUPS.items():
-            if group in ('test', 'cover', 'report'):
+            if group in ("test", "cover", "report"):
                 continue  # dispatch to a dedicated function, not a step list
             unknown = [member for member in members if member not in names]
-            self.assertEqual(unknown, [], f'group {group} names unknown steps')
+            self.assertEqual(unknown, [], f"group {group} names unknown steps")
 
     def test_the_pdf_render_carries_its_links_and_its_gate_follows(self):
         """The renderer's print carries the TOC links; the gate follows and checks them."""
-        order = self.group_names('deliver')
-        self.assertLess(order.index('to_pdf'), order.index('verify_pdf'))
-        source = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'to_pdf.py'),
-                      encoding='utf-8').read()
+        order = self.group_names("deliver")
+        self.assertLess(order.index("to_pdf"), order.index("verify_pdf"))
+        source = open(
+            os.path.join(_fixture.TOOLS_DIR, "render", "to_pdf.py"), encoding="utf-8"
+        ).read()
         # Chromium's print leaves the TOC annotations without destinations, so to_pdf
         # writes the links itself (in-process, after the outline exists) and the gate
         # then checks the result
-        self.assertIn('pdf_toc_links', source)
+        self.assertIn("pdf_toc_links", source)
+
+    def test_an_artifact_is_compressed_once_and_only_after_its_last_writer(self):
+        """One gs pass per file, after the text-layer repair and never inside the merge.
+
+        The delivery PDF is the artifact gs was measured to damage: a pass after the
+        repair puts the wrong characters back (缺 `片`×169, 多 `煈`×521), and a pass
+        inside the merge is paid for and then rewritten by the outline, the TOC links
+        and the repair. Neither is visible to a fast-tier test that only runs the
+        print edition, so the order is pinned at the source.
+        """
+        source = open(
+            os.path.join(_fixture.TOOLS_DIR, "render", "to_pdf.py"), encoding="utf-8"
+        ).read()
+        self.assertEqual(source.count("compress_artifact("), 1)
+        self.assertLess(source.index("pdf_text_layer.apply("), source.index("compress_artifact("))
+        split = open(
+            os.path.join(_fixture.TOOLS_DIR, "render", "pdf_split.py"), encoding="utf-8"
+        ).read()
+        self.assertEqual(split.count("_optimize("), 2)  # the definition and its one caller
 
     def test_each_gate_runs_after_its_producer(self):
         for group in self.make.GROUPS:
             order = self.group_names(group)
-            for gate, producer in (('verify_pdf', 'to_pdf'), ('verify_epub', 'to_epub')):
+            for gate, producer in (("verify_pdf", "to_pdf"), ("verify_epub", "to_epub")):
                 if gate in order:
                     self.assertLess(order.index(producer), order.index(gate))
 
 
 class WiringCase(unittest.TestCase):
     def test_the_toolchain_has_no_orphan_entry_points(self):
-        self.assertEqual(tool('check_architecture').check_wiring(), [])
+        self.assertEqual(tool("check_architecture").check_wiring(), [])
 
     def test_a_dropped_step_is_reported_as_an_orphan(self):
         """Mutation: remove the step from the wiring, the gate names the script."""
-        steps, groups = tool('check_architecture').declared_steps()
+        steps, groups = tool("check_architecture").declared_steps()
         self.assertIn(STEPS_REL, set(steps.values()))
         dropped = {name: script for name, script in steps.items() if script != STEPS_REL}
-        problems = tool('check_architecture').check_wiring(dropped, groups)
+        problems = tool("check_architecture").check_wiring(dropped, groups)
         # the report names the step; the script path is what the wiring table holds
-        step = 'to_epub'
-        self.assertTrue(any(step in problem for problem in problems),
-                        f'orphan not reported: {problems}')
+        step = "to_epub"
+        self.assertTrue(
+            any(step in problem for problem in problems), f"orphan not reported: {problems}"
+        )
 
     def test_unknown_group_member_is_reported(self):
-        steps, groups = tool('check_architecture').declared_steps()
-        broken = dict(groups, deliver=(*groups['deliver'], 'no_such_step'))
-        problems = tool('check_architecture').check_wiring(steps, broken)
-        self.assertTrue(any('no_such_step' in problem for problem in problems), problems)
+        steps, groups = tool("check_architecture").declared_steps()
+        broken = dict(groups, deliver=(*groups["deliver"], "no_such_step"))
+        problems = tool("check_architecture").check_wiring(steps, broken)
+        self.assertTrue(any("no_such_step" in problem for problem in problems), problems)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

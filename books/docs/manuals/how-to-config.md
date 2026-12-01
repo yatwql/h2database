@@ -1,7 +1,7 @@
 # 配置指南
 
 > 维度：**配置——改哪个文件、改了生效在哪里、改错会怎样**
-> 软件：bookwright — 源码分析成书工具 v0.2
+> 软件：bookwright — 源码分析成书工具 v0.4
 
 所有可调项都来自 `books/data/`，程序只通过配置文件取值，改配置不需要改代码。
 三个主文件各有分工：`book.toml` 决定这本书**是什么、怎么组织**，`base.json` 决定
@@ -232,6 +232,13 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 
 `pdf_split_by_chapter`、`pdf_bytes_per_page`、`pdf_type3_max`、`pdf_leading_ratio_min/max`
 控制 PDF 侧判据：按章分页渲染、体积预算随页数增长、Type3 字体上限、行距松紧区间。
+
+体积另有两个开关，问的是两件不同的事：
+
+| 键 | 默认 | 做什么 | 什么时候该动 |
+| --- | --- | --- | --- |
+| `pdf_shrink` | 开 | 用 pikepdf（qpdf）只重写文件**结构**：对象流、交叉引用流、内容流再压一遍，字体程序原样搬运。改写只在「更小且页数不变」时采用 | 几乎不用动；缺 pikepdf 时会打印「未安装」而不改写 |
+| `pdf_optimize` | 本书关 | 允许 ghostscript **重画页面**后再压。它对 CJK 子集字体会重建 `/ToUnicode`：实测干净的标准版过一遍就出现 `昀×838` 错位，任何参数档都躲不掉 | 换字体之后才考虑：打开构建一次，看 `TEXT_LAYER` 是否仍绿、文本层修复计划了几条映射；安全则留着开，否则关回去。`verify_pdf` 的 `FONT_SWAP` 会在字体集变化时提醒这件事，`--record-fonts` 记录当前字体集 |
 
 多语言时 `languages` 写多个，inventory 的包键会加语言前缀（`java:<包前缀>`、`python:<包前缀>`）。
 `toolchain` 段里另有页面几何（`pdf_page_width`/`pdf_page_height`/`pdf_page_tolerance`），

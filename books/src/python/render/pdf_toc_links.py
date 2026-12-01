@@ -133,7 +133,7 @@ def _drop_targetless_links(reader) -> int:
     removed = 0
     for page in reader.pages:
         try:
-            annots = page.get('/Annots')
+            annots = page.get("/Annots")
         except Exception:
             continue
         if not annots:
@@ -142,13 +142,12 @@ def _drop_targetless_links(reader) -> int:
         for ref in annots:
             obj = ref.get_object()
             # key presence, not truthiness: an empty /Dest array is still a target
-            if obj.get('/Subtype') == '/Link' and '/Dest' not in obj \
-                    and '/A' not in obj:
+            if obj.get("/Subtype") == "/Link" and "/Dest" not in obj and "/A" not in obj:
                 removed += 1
                 continue
             keep.append(ref)
         if len(keep) != len(annots):
-            page[NameObject('/Annots')] = ArrayObject(keep)
+            page[NameObject("/Annots")] = ArrayObject(keep)
     return removed
 
 
@@ -222,11 +221,6 @@ def add_links(
     PdfReader(str(tmp_path))
     os.replace(tmp_path, pdf_path)
     print(f"TOC links added: {added}")
-    # the last writer compresses: this rewrite inflated the file gs had already
-    # shrunk, and compressing before it meant paying twice for one result
-    from render import pdf_split  # noqa: PLC0415 - keeps the pdf renderer optional
-
-    pdf_split.optimize(str(pdf_path))
 
 
 if __name__ == "__main__":

@@ -20,10 +20,6 @@ from __future__ import annotations
 import re
 
 MARKER_RE = re.compile(r"__hdr_(\d+)__")
-CONTENT_MARKER = "__CONTENT__"
-# both markers, for any text that has to be presented to a reader
-MARKER_ANY_RE = re.compile(r"__(?:CONTENT__|hdr_\d+__)")
-
 # Kept as one function body: it runs inside the page, where nothing of the caller exists.
 INJECT_JS = """() => {
     const content = document.getElementById('content');
@@ -46,8 +42,3 @@ INJECT_JS = """() => {
                 level: parseInt(h.tagName.substring(1))};
     });
 }"""
-
-
-def strip(text: str) -> str:
-    """The text without the markers a renderer left in it."""
-    return MARKER_ANY_RE.sub("", text).strip()

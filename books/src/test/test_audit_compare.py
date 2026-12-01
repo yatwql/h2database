@@ -137,6 +137,15 @@ class CompareReportTest(unittest.TestCase):
         self.assertIn("### HTML", text)
         self.assertIn("| 字节 | 1000 | 2000 |", text)
 
+    def test_the_prose_leading_row_needs_the_measurement_to_carry_it(self):
+        old = self.side(1000, 10)
+        new = self.side(1200, 12)
+        old["artifacts"] = {"a.pdf": {"kind": "pdf", "prose_pitch_ratio": 1.2}}
+        new["artifacts"] = {"b.pdf": {"kind": "pdf", "prose_pitch_ratio": 1.45}}
+        text = self.compare.report(old, new, {"old": "old"})
+        self.assertIn("行距/字号（正文）", text)
+        self.assertIn("| 1.2 | 1.45 |", text)
+
     def test_each_artifact_is_reported_in_groups(self):
         # a reader scans an artifact by group (scale, layout, text layer), not as one
         # flat list of thirty rows

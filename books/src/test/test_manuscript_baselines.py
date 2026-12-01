@@ -41,6 +41,34 @@ class BaselineInventoryTest(FixtureCase):
         self.assertEqual(rows["perf.json"]["count"], 1)
         self.assertEqual(rows["perf.json"]["updated"], "2026-01-02")
 
+    def test_a_volume_ledger_is_counted_from_its_nested_files(self):
+        # the counts shape is not always flat: a volume ledger keys its rows by
+        # manuscript file one level down, and reading only the top level reported a
+        # full ledger as empty
+        self.put(
+            "content-volume.json",
+            {"kind": "counts", "manuscript": {"files": {"a.md": {}, "b.md": {}}}},
+        )
+        rows = {row["file"]: row for row in self.module("baselines").rows()}
+        self.assertEqual(rows["content-volume.json"]["count"], 2)
+
+    def test_a_clean_ratchet_is_not_reported_as_an_empty_file(self):
+        # these three are meant to be empty: the file exists so the gate can prove it
+        # was measured, and "delete it" would throw that away
+        module = self.module("baselines")
+        for name in sorted(module.EMPTY_IS_CLEAN):
+            self.put(name, {"kind": "accepted", "accepted": []})
+        found = module.problems(module.rows())
+        for name in sorted(module.EMPTY_IS_CLEAN):
+            self.assertFalse([line for line in found if line.startswith(name)], found)
+
+    def test_an_emptied_acceptance_list_is_still_reported(self):
+        # the exemption is by file, not by shape: an empty acceptance list elsewhere is
+        # a baseline nobody has filled in
+        self.put("captions.json", {"kind": "accepted", "accepted": []})
+        found = self.module("baselines").problems(self.module("baselines").rows())
+        self.assertTrue([line for line in found if line.startswith("captions.json")], found)
+
     def test_a_reader_side_ratchet_is_counted_by_chapter(self):
         self.put("comprehension.json", {"kind": "records", "chapters": {"第1章": {}, "第2章": {}}})
         module = self.module("baselines")

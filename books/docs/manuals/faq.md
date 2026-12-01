@@ -1,7 +1,7 @@
 # 常见问题
 
 > 维度：**排障——出了问题按症状查原因与处理动作**
-> 软件：bookwright — 源码分析成书工具 v0.2
+> 软件：bookwright — 源码分析成书工具 v0.4
 
 ## 运行环境
 
@@ -99,6 +99,9 @@ TUI 里每步会实时打印「产物：开始／完成」，超过 10 秒补一
 
 **Q：PDF 校验失败说 outline 数量不对？**
 PDF 是旧稿。重新 `make.py build` 后再 `to_pdf`（或 `make.py deliver`）。
+
+**Q：PDF 体积变大 / 要不要打开 `pdf_optimize`？**
+体积来自内容，不来自「没压」。`pdf_shrink`（pikepdf）只重写文件结构、不碰字体程序，默认开；`pdf_optimize` 会让 ghostscript 重画页面，对 CJK 子集字体会重建 `/ToUnicode`（实测干净文件过一遍即 `昀×838` 错位），所以本书关闭。换过字体之后值得重测一次：打开 `pdf_optimize` 构建，看 `verify_pdf` 的 `TEXT_LAYER` 是否仍绿、文本层修复计划了几条映射；`FONT_SWAP` 会在字体集变化时提醒，记录用 `verify_pdf.py --record-fonts`（印刷版加 `--print`）。
 
 **Q：`verify_pdf` 报 `FONTS` 失败（Type3 字体过多）？**
 说明正文里用的字体没法被嵌入：常见是命中了 `.ttc` 字体集合，或配置里写了本机不存在的族名。

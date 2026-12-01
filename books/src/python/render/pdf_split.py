@@ -20,8 +20,9 @@ import subprocess
 import tempfile
 from typing import Any
 
-from lib import _browser, _log
+from lib import _browser, _config, _log
 from pypdf import PdfReader, PdfWriter
+from render import pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
 
 PDF_TOOL_TIMEOUT = 600
@@ -56,8 +57,13 @@ def _page_texts(pdf_path: str) -> list[str]:
 
 def render_parts(
     page, work_dir: str, pdf_kwargs: dict, headings: list[dict]
-) -> tuple[list[str], list[dict]]:
-    """Render front matter and every chapter; returns (pdf paths, outline entries).
+) -> tuple[list[tuple[str, list[int]]], list[dict]]:
+    """Render front matter and every chapter; returns (parts, outline entries).
+
+    Each part is `(path, pages to keep)`. The sheets a reader would turn past are not
+    removed here: rewriting every part costs a full pypdf read and write each (the
+    fonts get re-serialised), ~20–30s for sixteen parts, and `merge` has to read them
+    anyway. The keep lists travel to the merge, which writes the file once.
 
     Headings are located by the `__hdr_<index>__` markers the caller injects into
     each heading (3px white text, so they survive as real text in the layer). The
@@ -73,7 +79,7 @@ def render_parts(
 
     by_index = {h["index"]: h for h in headings if "index" in h}
     seen: set[int] = set()
-    paths: list[str] = []
+    rendered: list[tuple[str, list[int]]] = []
     entries: list[dict] = []
     offset = 0
 
@@ -82,8 +88,12 @@ def render_parts(
         "() => { const c = document.getElementById('content'); if (c) c.style.display = 'none'; }"
     )
     page.pdf(path=front, **pdf_kwargs)
-    offset += len(_page_texts(front))
-    paths.append(front)
+    # the front part carries cover + printed TOC and is laid out by the same forced
+    # breaks as a chapter, so the same rule applies to it
+    front_texts = _page_texts(front)
+    front_keep = _kept(front_texts)
+    offset += len(front_keep)
+    rendered.append((front, front_keep))
 
     # the cover and the printed TOC belong to the front part only
     page.evaluate("""() => {
@@ -92,22 +102,25 @@ def render_parts(
             if (el) el.style.display = 'none';
         }
     }""")
-    for index, part in enumerate(parts, start=1):
-        target = os.path.join(work_dir, f"part-{index:03d}.pdf")
+    for chapter, part in enumerate(parts, start=1):
+        target = os.path.join(work_dir, f"part-{chapter:03d}.pdf")
         page.evaluate(
             '(payload) => { const c = document.getElementById("content");'
             ' c.style.display = "block"; c.innerHTML = payload.html; }',
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
-        trim_empty_edges(target)
         texts = _page_texts(target)
-        paths.append(target)
+        keep = _kept(texts)
+        rendered.append((target, keep))
 
-        for local, text in enumerate(texts):
-            for raw in MARKER_RE.findall(text):
-                index = int(raw)  # MARKER_RE only matches digits
-                head = by_index.get(index)
+        # the position in `keep`, not the page number in the part: the merge writes the
+        # kept sheets consecutively, so a sheet dropped before this one moves it up in
+        # the file the outline points into
+        for position, local in enumerate(keep):
+            for raw in MARKER_RE.findall(texts[local]):
+                marker = int(raw)  # MARKER_RE only matches digits
+                head = by_index.get(marker)
                 if head is not None and head["index"] not in seen:
                     seen.add(head["index"])
                     entries.append(
@@ -115,54 +128,45 @@ def render_parts(
                             "index": head["index"],
                             "level": head["level"],
                             "text": head["text"],
-                            "page": offset + local,
+                            "page": offset + position,
                         }
                     )
-        offset += len(texts)
+        offset += len(keep)
     # the page order is not the heading order: a marker drawn inside its heading can be
     # written to the content stream after a later heading on the same page, and an
     # outline built in that order nests a section above its own chapter
     entries.sort(key=lambda entry: entry["index"])
-    return paths, entries
+    return rendered, entries
 
 
-def _has_text(page) -> bool:
-    """True when the page carries anything a reader could read."""
-    text = re.sub(r"__CONTENT__|__hdr_\d+__", "", page.extract_text() or "")
-    return bool(re.sub(r"\s", "", text))
+def _kept(texts: list[str]) -> list[int]:
+    """Indexes of the sheets a reader would not turn past.
 
-
-def trim_empty_edges(path: str) -> int:
-    """Drop leading and trailing sheets that carry no text; returns the count dropped.
-
-    A part renders one chapter, and a forced page break at the top of the document can
-    emit a sheet with nothing on it: the chapter starts on the next page and the reader
-    sees a blank leaf. Only pages with *no* readable text are dropped — a sheet holding
-    a marker alone has nothing to print either, and a sheet holding any content stays.
+    A part renders one chapter, and a forced page break can emit a sheet with nothing
+    on it. Which sheet that is depends on the book's own content, so the rule is not
+    "the first page" or "the last page" but "a page a reader would turn past": no text
+    at all after removing the invisible markers. A sheet holding any content stays.
     """
-    reader = PdfReader(path)
-    pages = list(reader.pages)
-    start, end = 0, len(pages)
-    while start < end and not _has_text(pages[start]):
-        start += 1
-    while end > start and not _has_text(pages[end - 1]):
-        end -= 1
-    dropped = len(pages) - (end - start)
-    if not dropped:
-        return 0
-    writer = PdfWriter()
-    for page_obj in pages[start:end]:
-        writer.add_page(page_obj)
-    writer.write(path)
-    return dropped
+    return [
+        index
+        for index, text in enumerate(texts)
+        if re.sub(r"__CONTENT__|__hdr_\d+__", "", text).strip()
+    ]
 
 
-def merge(paths: list[str], pdf_path: str, entries: list[dict]) -> int:
-    """Concatenate the parts and write the outline; returns the page count."""
+def kept_pages(pdf_path: str) -> list[int]:
+    """The same rule, read off one part file; the merge is handed these instead."""
+    return _kept(_page_texts(pdf_path))
+
+
+def merge(parts: list[tuple[str, list[int]]], pdf_path: str, entries: list[dict]) -> int:
+    """Concatenate the kept sheets of every part and write the outline once."""
     writer = PdfWriter()
-    for part in paths:
-        for page_obj in PdfReader(part).pages:
-            writer.add_page(page_obj)
+    for part, keep in parts:
+        wanted = set(keep)
+        for index, page_obj in enumerate(PdfReader(part).pages):
+            if index in wanted:
+                writer.add_page(page_obj)
 
     stack: dict[int, Any] = {}
     for entry in entries:
@@ -211,7 +215,7 @@ def _optimize(pdf_path: str) -> None:
     gs = shutil.which("gs")
     if not gs:
         log.info(
-            "gs 未安装，跳过分章合并后的压缩：%s %d 页 %.2f MB",
+            "gs 未安装，跳过交付链末端的压缩：%s %d 页 %.2f MB",
             os.path.basename(pdf_path),
             before_pages,
             before_bytes / 1048576,
@@ -276,9 +280,39 @@ def _scratch_path(pdf_path: str) -> str:
     )
 
 
-def optimize(pdf_path: str) -> None:
-    """Compress a finished PDF; the last writer in a pipeline calls this once."""
-    _optimize(pdf_path)
+def compress_artifact(pdf_path: str, patched: bool) -> None:
+    """The one compression pass: after every writer, unless the text layer was patched.
+
+    Every step after the merge (the outline, the printed-TOC links, the text-layer
+    repair) rewrites the whole file, and each rewrite undoes the previous compression,
+    so the pass belongs at the end of the pipeline and nowhere else. `patched` is the
+    one exception: ghostscript rebuilds each font's `/ToUnicode` from the glyph it
+    knows, so a repaired CMap does not survive it — measured on this book's deliverable,
+    the pass after the repair put back all 30 wrong mappings the repair had fixed
+    (`煈→版`, `戁→持`, `扢→换`, …) and `TEXT_LAYER` went red (缺 `片`×169, 多 `煈`×521).
+    A disabled pass says so: a silent skip reads exactly like a pass that bought nothing,
+    and this book leaves the knob off because the pass damages what it is meant to ship.
+
+    Two passes, two questions: `pdf_optimize` asks whether ghostscript may rewrite the
+    page (this book says no), `pdf_shrink` asks whether the file's *structure* may be
+    compacted, which rewrites no font program and no content stream (`render/pdf_size.py`).
+    """
+    log = _log.get_logger("render.pdf_split")
+    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+        if patched:
+            log.info(
+                "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
+                os.path.basename(pdf_path),
+            )
+        else:
+            _optimize(pdf_path)
+    else:
+        log.info(
+            "pdf_optimize 关闭，不做压缩：%s（gs 会重建 CJK 的 ToUnicode）",
+            os.path.basename(pdf_path),
+        )
+    if bool(_config.THRESHOLDS.get("pdf_shrink", True)):
+        pdf_size.shrink(pdf_path)
 
 
 def render_html(
@@ -286,7 +320,6 @@ def render_html(
     pdf_path: str,
     engine: Any = None,
     pdf_kwargs: dict | None = None,
-    optimize: bool = True,
 ) -> int:
     """Split-render an HTML file with the layout's own page box; returns pages.
 
@@ -313,22 +346,23 @@ def render_html(
                 timeout=60000,
             )
             page.wait_for_timeout(2000)
-            return render(page, pdf_path, kwargs, inject_markers(page), optimize=optimize)
+            return render(page, pdf_path, kwargs, inject_markers(page))
         finally:
             browser.close()
 
 
-def render(
-    page, pdf_path: str, pdf_kwargs: dict, headings: list[dict], optimize: bool = True
-) -> int:
-    """Split-render into a temporary directory, merge, and report the page count."""
+def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
+    """Split-render into a temporary directory, merge, and report the page count.
+
+    The merge is not compressed: three later steps rewrite the file (outline, printed-TOC
+    links, text layer), so compressing here would be paid for and then thrown away. The
+    single pass is `compress_artifact`, at the end of the pipeline.
+    """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     try:
-        paths, entries = render_parts(page, work, pdf_kwargs, headings)
-        count = merge(paths, pdf_path, entries)
-        if optimize:
-            _optimize(pdf_path)
-        print(f"  Rendered {len(paths) - 1} chapter part(s) + front matter: {count} pages")
+        parts, entries = render_parts(page, work, pdf_kwargs, headings)
+        count = merge(parts, pdf_path, entries)
+        print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count
     finally:

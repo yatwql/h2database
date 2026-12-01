@@ -119,7 +119,10 @@ class ReleaseFlowTest(unittest.TestCase):
         payload = self.release.write_manifest('title')
         with open(payload, encoding='utf-8') as fh:
             data = json.load(fh)
-        self.assertIn('versions', data)
+        # the book's and the source's versions are context, not identity: the release
+        # is named after the toolchain
+        self.assertIn('context', data)
+        self.assertEqual(data['release_version'], data['context']['tool'])
         self.assertIn('artifacts', data)
 
     def test_sha256_is_stable_and_tolerant(self):

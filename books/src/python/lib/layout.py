@@ -35,6 +35,8 @@ DEFAULTS = {
     'layout_chars_per_line': 40,
     'layout_prose_line_height': 1.6,
     'layout_lead_ratio': 0.23,
+    'layout_code_min_ratio': 0.55,
+    'layout_print_cells': 60.0,
     'layout_epub_line_height': 1.55,
     # advance of one monospace character, in em: the width a printed code line
     # occupies is `columns * advance * size`, which is what the sheet must hold
@@ -65,6 +67,8 @@ RANGES = {
     'chars_per_line_min': (10, 60),
     'chars_per_line_max': (20, 90),
     'lead_ratio': (0.05, 0.6),
+    'code_min_ratio': (0.3, 1.0),
+    'print_cells': (30.0, 120.0),
     'epub_line_height': (1.0, 2.4),
     'code_px': (5, 18),
     'code_line_height': (0, 2.4),   # 0 means 'derive it'
@@ -221,6 +225,8 @@ class Layout:
     epub_code_em: float = DEFAULTS['layout_epub_code_em']
     chars_per_line: int = DEFAULTS['layout_chars_per_line']
     lead_ratio: float = DEFAULTS['layout_lead_ratio']
+    code_min_ratio: float = DEFAULTS['layout_code_min_ratio']
+    print_cells: float = DEFAULTS['layout_print_cells']
     # the reflowable column sets its own leading: a reader may zoom, and the
     # page's 1 + lead_ratio would look cramped there
     epub_line_height: float = DEFAULTS['layout_epub_line_height']
@@ -409,7 +415,9 @@ class Layout:
         """Largest code type that keeps `columns` characters inside the sheet.
 
         Capped by the screen size: printing code larger than the screen edition was
-        never the intent, and the cap keeps this a pure fit calculation.
+        never the intent, and the cap keeps this a pure fit calculation. Fitting the
+        column wins here — a size that overflows is clipped — and `print_wraps()`
+        decides the case where fitting would make the listing unreadable.
         """
         return round(max(float(self.print_code_min_px),
                          min(float(self.code_px), self._print_fit_px(columns))), 2)
@@ -419,9 +427,13 @@ class Layout:
 
         Wrapping keeps every line inside the sheet but turns one diagram row into
         several text rows, so it is a decision with a page cost — taken only when
-        the alternative is type too small to read.
+        the alternative is type too small to read. "Too small" is measured against the
+        body size, not an absolute minimum: a listing at a third of the prose size is
+        unreadable whatever the page geometry is, and that ratio is what changes when a
+        book sets its body type differently.
         """
-        return bool(self.print_wrap) or self._print_fit_px(columns) < self.print_code_min_px
+        floor = max(float(self.print_code_min_px), self.body_size_px() * self.code_min_ratio)
+        return bool(self.print_wrap) or self._print_fit_px(columns) < floor
 
     def body_size_px(self) -> int:
         """The body size: explicit when configured, else derived from the column.

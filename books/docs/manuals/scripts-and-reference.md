@@ -1,7 +1,7 @@
 # 脚本与命令参考
 
 > 维度：**参考——全部可执行入口与参数的唯一清单**
-> 软件：bookwright — 源码分析成书工具 v0.2
+> 软件：bookwright — 源码分析成书工具 v0.4
 > 全部可执行入口的唯一清单。日常优先用 `books/scripts/` 下的封装脚本，不必直接
 > 和 Python 解释器打交道；需要细粒度控制时再用 `make.py` 或分层脚本。
 
@@ -74,12 +74,15 @@ python books/src/python/check_runner.py --mode p0 --skip slow --timeout 600
 ```bash
 books/scripts/release.sh status                 # 三个版本 + 产物是否存在
 books/scripts/release.sh gate                   # 跑 P2 档
-books/scripts/release.sh publish --title "6.5"  # 干净树才允许；P2 通过后写发布清单
+books/scripts/release.sh publish --title "0.4 发布"   # 发布工具链
 books/scripts/release.sh manifest               # 按当前产物重写清单
 ```
 
-发布清单写到 `books/dist/release-<书籍版本>.json`：三个版本、commit、产物字节数与
-SHA-256。`publish` 只写清单并提示 `git tag`，不代替你打标签。
+发布的是**工具链**，名字只取 `TOOL_VERSION`：清单 `release-<TOOL_VERSION>.json`、标签
+`v<TOOL_VERSION>`。被当成练习对象的那本书与源码树不是身份，只是上下文——清单里记在
+`context`（工具链 / 书籍 / 源码三个版本），记录名、标题、标签都不随它们变。清单写到
+`books/dist/`：release_version、context、commit、产物字节数与 SHA-256。`publish` 只写清单并
+提示 `git tag`，不代替你打标签。
 
 ### 失败提取（CI 日志）
 
@@ -222,11 +225,12 @@ books/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `to_pdf.py` | HTML → 标准 PDF（Chromium 打印 + 大纲 + 页内目录页码） |
 | `pdf_toc_links.py` | 给印刷版 TOC 加可点击链接（按位置映射，重名标题安全） |
 | `print_pdf.py` | 印刷版 PDF：与标准版同一分章渲染（同一页框/栏宽/字号），只额外注入 `print_profile` 的章首横幅与点线目录；渲染后写回目录链接目标（`pdf_toc_links`），否则分章拼接的目录只剩无目标矩形；`--html`、`--pdf`、`--skip-html`、`--adaptive`（按交付 PDF 的实测解算更密的纸面字号，实验性） |
-| `verify_pdf.py --print` | 判定印刷版 PDF：与标准版同一套规则（`DENSITY`、`TOC_LINKS`、字体、页框），`make.py print` 的第二步 |
+| `verify_pdf.py --print` | 判定印刷版 PDF：与标准版同一套规则（`DENSITY`、`TOC_LINKS`、字体、页框、`FONT_SWAP`），`make.py print` 的第二步；`--record-fonts` 把该版的字体集记成下次比对的基线 |
+| `pdf_size.py` | 体积步骤：pikepdf（qpdf）只重写文件结构（对象流、xref 流、内容流再压），字体程序不动；「更小且页数不变」才替换，缺 pikepdf 时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_from_html.py` | 不重建 HTML，直接出 PDF；`--html`、`--pdf` |
 | `to_epub.py` | HTML → EPUB（pandoc） |
 | `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
-| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、密度（`DENSITY`：行距÷字号、文字占可印高度）（`--json`） |
+| `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、字体集变化提醒（`FONT_SWAP`：与 `data/baselines/pdf-fonts.json` 比族名，变了就提示重测 gs 安全性，永不判红）、密度（`DENSITY`：行距÷字号、文字占可印高度）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`；`--record-fonts` 记录当前字体集（`--json`） |
 | `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
 
 ## 10. 公共库 `src/python/lib/`（不是入口）

@@ -2232,7 +2232,7 @@ SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑
 语法分析的入口按当前 token 分派，`switch` 的每个分支对应一类语句：
 
 ```java
-// Parser.java:591-603
+// Parser.java:593-605
     private Prepared parsePrepared() {
         int start = tokenIndex;
         Prepared c = null;
@@ -2318,7 +2318,7 @@ Token 编码不按字符分码，而是让关键字占住一段连续区间：`T
 每个语法规则对应一个方法，方法之间靠"读掉当前 Token、再递归读子规则"推进。`parsePrepared()` 只看当前 Token 类型：`SELECT`、`VALUES`、`WITH` 和左括号交给 `parseQuery()`（`Parser.java:2580`），`INSERT`、`UPDATE`、`DELETE` 各交给自己的 `parseXxx()`；不带引号的标识符再按首字母分派（`readIf("ALTER")`、`readIf("ANALYZE")`——两级 `switch` 合起来覆盖上百条语句）。消费 Token 的两个原语在 `ParserBase`：
 
 ```java
-// ParserBase.java:358-388
+// ParserBase.java:361-391
     final void read(String expected) {
         if (!testToken(expected, token)) {
             addExpected(expected);
