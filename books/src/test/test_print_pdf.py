@@ -273,7 +273,9 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(numbers["line_height"], 1.4)
         self.assertEqual(numbers["code_line_height"], 1.1)
         # a bigger budget means more characters per line, i.e. smaller type
-        with mock.patch.object(self.module._config, "THRESHOLDS", dict(thresholds, layout_print_cells=120)):
+        with mock.patch.object(
+            self.module._config, "THRESHOLDS", dict(thresholds, layout_print_cells=120)
+        ):
             wider = self.module.geometric_numbers()
         self.assertLessEqual(wider["body_px"], numbers["body_px"])
 
@@ -313,6 +315,7 @@ class PrintEditionTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.module.pdf_split, "render_html", side_effect=capture),
+            mock.patch.object(self.module.pdf_split, "compress_artifact"),
             redirect_stdout(io.StringIO()),
         ):
             count = self.module.build(self.html, self.pdf, linker=None)
@@ -335,6 +338,7 @@ class PrintEditionTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.module.pdf_split, "render_html", side_effect=capture),
+            mock.patch.object(self.module.pdf_split, "compress_artifact"),
             redirect_stdout(io.StringIO()),
         ):
             self.module.build(self.html, self.pdf, linker=linker)
@@ -396,18 +400,12 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "no chapters found in #content")
         self.assertEqual(os.listdir(work), [])  # nothing rendered before the raise
 
-    def test_the_size_knob_reaches_the_print_edition(self):
-        # `pdf_optimize: false` has to reach this edition too, or the flag only ever
-        # silenced the standard one
-        captured = {}
-
-        def record(*args, **kwargs):
-            captured.update(kwargs)
-            return 3
-
+    def test_the_size_pass_runs_once_at_the_end_of_the_edition(self):
+        # one compression per artifact, after the last writer: the merge and the
+        # printed-TOC link step both rewrite the file, so neither may compress it
         with (
-            mock.patch.object(self.module.pdf_split, "render_html", side_effect=record),
-            mock.patch.dict(self.module._config.THRESHOLDS, {"pdf_optimize": False}),
+            mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
+            mock.patch.dict(self.module.pdf_split._config.THRESHOLDS, {"pdf_optimize": True}),
             redirect_stdout(io.StringIO()),
         ):
             self.module.build(
@@ -416,15 +414,32 @@ class PrintEditionTest(unittest.TestCase):
                 engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
                 linker=lambda **_kwargs: None,
             )
-        self.assertEqual(captured.get("optimize"), False)
+        self.assertEqual(optimise.call_count, 1)
+        self.assertEqual(optimise.call_args[0][0], self.pdf)
 
-    def test_rendering_without_optimising_leaves_the_merge_alone(self):
+    def test_the_size_knob_reaches_the_print_edition(self):
+        # `pdf_optimize: false` has to reach this edition too, or the flag only ever
+        # silenced the standard one; the knob is read where the decision is made
+        with (
+            mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
+            mock.patch.dict(self.module.pdf_split._config.THRESHOLDS, {"pdf_optimize": False}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(
+                self.html,
+                self.pdf,
+                engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
+                linker=lambda **_kwargs: None,
+            )
+        optimise.assert_not_called()
+
+    def test_the_merge_is_not_compressed(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         with (
             mock.patch.object(self.module.pdf_split, "_optimize") as optimise,
             redirect_stdout(io.StringIO()),
         ):
-            count = self.module.pdf_split.render(page, self.pdf, {}, self.headings, optimize=False)
+            count = self.module.pdf_split.render(page, self.pdf, {}, self.headings)
         optimise.assert_not_called()
         self.assertEqual(count, 3)
         self.assertTrue(os.path.exists(self.pdf))

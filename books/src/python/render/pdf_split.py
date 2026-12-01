@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 from typing import Any
 
-from lib import _browser, _log
+from lib import _browser, _config, _log
 from pypdf import PdfReader, PdfWriter
 from render.pdf_markers import INJECT_JS, MARKER_RE
 
@@ -276,8 +276,25 @@ def _scratch_path(pdf_path: str) -> str:
     )
 
 
-def optimize(pdf_path: str) -> None:
-    """Compress a finished PDF; the last writer in a pipeline calls this once."""
+def compress_artifact(pdf_path: str, patched: bool) -> None:
+    """The one compression pass: after every writer, unless the text layer was patched.
+
+    Every step after the merge (the outline, the printed-TOC links, the text-layer
+    repair) rewrites the whole file, and each rewrite undoes the previous compression,
+    so the pass belongs at the end of the pipeline and nowhere else. `patched` is the
+    one exception: ghostscript rebuilds each font's `/ToUnicode` from the glyph it
+    knows, so a repaired CMap does not survive it — measured on this book's deliverable,
+    the pass after the repair put back all 30 wrong mappings the repair had fixed
+    (`煈→版`, `戁→持`, `扢→换`, …) and `TEXT_LAYER` went red (缺 `片`×169, 多 `煈`×521).
+    """
+    if not bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+        return
+    if patched:
+        _log.get_logger("render.pdf_split").info(
+            "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
+            os.path.basename(pdf_path),
+        )
+        return
     _optimize(pdf_path)
 
 
@@ -286,7 +303,6 @@ def render_html(
     pdf_path: str,
     engine: Any = None,
     pdf_kwargs: dict | None = None,
-    optimize: bool = True,
 ) -> int:
     """Split-render an HTML file with the layout's own page box; returns pages.
 
@@ -313,21 +329,22 @@ def render_html(
                 timeout=60000,
             )
             page.wait_for_timeout(2000)
-            return render(page, pdf_path, kwargs, inject_markers(page), optimize=optimize)
+            return render(page, pdf_path, kwargs, inject_markers(page))
         finally:
             browser.close()
 
 
-def render(
-    page, pdf_path: str, pdf_kwargs: dict, headings: list[dict], optimize: bool = True
-) -> int:
-    """Split-render into a temporary directory, merge, and report the page count."""
+def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
+    """Split-render into a temporary directory, merge, and report the page count.
+
+    The merge is not compressed: three later steps rewrite the file (outline, printed-TOC
+    links, text layer), so compressing here would be paid for and then thrown away. The
+    single pass is `compress_artifact`, at the end of the pipeline.
+    """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     try:
         paths, entries = render_parts(page, work, pdf_kwargs, headings)
         count = merge(paths, pdf_path, entries)
-        if optimize:
-            _optimize(pdf_path)
         print(f"  Rendered {len(paths) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count

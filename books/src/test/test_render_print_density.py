@@ -1,7 +1,7 @@
 """The printed edition is fitted to the sheet, and the fit is decided by numbers.
 
 Two questions, one file: does the print CSS derive its column and code size from the
-paper, and does the merge log what the compression pass decided. Both were invisible
+paper, and does the compression pass log what it decided. Both were invisible
 before — the column was a literal and a skipped gs pass read like a pass that bought
 nothing.
 """
@@ -135,6 +135,54 @@ class OptimiseRunTest(unittest.TestCase):
         ):
             _split._optimize(self.pdf)
         self.assertEqual(sorted(os.listdir(self.tmp.name)), ["merged.pdf"])
+
+
+class CompressArtifactTest(unittest.TestCase):
+    """One compression per artifact, and never over a repaired text layer.
+
+    The pass is a size decision taken at the end of the pipeline: every writer before it
+    rewrites the file, and ghostscript rebuilds `/ToUnicode` from the glyph, so a patched
+    text layer is undone by a pass that runs after it (measured: 30 mappings restored,
+    `TEXT_LAYER` red on 缺 `片`×169 / 多 `煈`×521).
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pdf = os.path.join(self.tmp.name, "merged.pdf")
+        _blank_pdf(self.pdf)
+        self.log = mock.MagicMock()
+        patcher = mock.patch.object(_split._log, "get_logger", return_value=self.log)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_an_unrepaired_file_is_compressed_once(self):
+        with (
+            mock.patch.object(_split, "_optimize") as optimise,
+            # the rule under test, not this book's setting: a book that leaves the knob
+            # off never reaches the decision at all (its own case is below)
+            mock.patch.dict(_split._config.THRESHOLDS, {"pdf_optimize": True}),
+        ):
+            _split.compress_artifact(self.pdf, patched=False)
+        self.assertEqual(optimise.call_count, 1)
+        self.assertEqual(optimise.call_args[0][0], self.pdf)
+
+    def test_a_repaired_text_layer_is_left_uncompressed(self):
+        with (
+            mock.patch.object(_split, "_optimize") as optimise,
+            mock.patch.dict(_split._config.THRESHOLDS, {"pdf_optimize": True}),
+        ):
+            _split.compress_artifact(self.pdf, patched=True)
+        optimise.assert_not_called()
+        self.assertIn("跳过 gs 压缩", self.log.info.call_args[0][0])
+
+    def test_the_knob_turns_the_pass_off(self):
+        with (
+            mock.patch.object(_split, "_optimize") as optimise,
+            mock.patch.dict(_split._config.THRESHOLDS, {"pdf_optimize": False}),
+        ):
+            _split.compress_artifact(self.pdf, patched=False)
+        optimise.assert_not_called()
 
 
 class PrintStylesheetTest(unittest.TestCase):

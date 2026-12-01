@@ -315,7 +315,7 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
-| `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，压缩在这里收尾（不再单独成步） |
+| `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |
@@ -334,11 +334,19 @@
   dist/<book>.pdf ──toc_pages──► HTML 印刷目录补页码（自检不过则放弃）
         │ （to_pdf 内）按 outline 位置补链接注释（一次全量重写）
         ▼
-  dist/<book>.pdf ──gs 压缩一次──► verify_pdf（只读）
+  dist/<book>.pdf ──文本层修复（有补丁即整档重写）──► 唯一的 gs 压缩（本书关闭）──► verify_pdf（只读）
   印刷版：print_profile 注入 + 同一分章渲染 + 结尾同样一次压缩
 ```
 
 压缩只由**最后一个写入者**做：pypdf 的每次重写都会让已有压缩失效，提前压缩不产生收益。
+但文本层修复一旦改写 CMap，它自己就是最后一个写入者：gs 按字形的 Unicode 重建
+`/ToUnicode`，过一遍就把修复还原（实测 30 条映射全部回到错字，`TEXT_LAYER` 判红），
+所以打过补丁的那一份不压缩（`pdf_split.compress_artifact`）。
+更值得注意的是：干净的标准版（Chromium 自己的 CMap）过一遍 gs 也会出 `昀×838` 错位，
+`/printer`、`/prepress`、`/default` 与加减 `-dSubsetFonts/-dCompressFonts` 全部一样——
+破坏来自 gs 按字形重建 `/ToUnicode` 这个做法本身，不是某一档参数。因此本书把
+`pdf_optimize` 设为 false，gs 不进交付路径，文本层就是 Chromium 的真值；体积代价（+6.7%）
+作为新的待办进了问题台账，不把「压得小」当成必须满足的条件。
 gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不会在 `dist/` 留下半截 PDF。
 
 #### 4.4.2 版式：一组推导出来的数

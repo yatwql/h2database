@@ -35,7 +35,7 @@ import sys
 from typing import Any
 
 from lib import _browser, _config, _errors, _fsutil
-from render import pdf_text_layer
+from render import pdf_split, pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
 
@@ -137,10 +137,7 @@ try:
         # reliably by pypdf, unlike CJK text which can be garbled).
         # font-size:3px + white text keeps them invisible while still rendering into
         # the PDF text layer; the same injection serves every entry point.
-        from render import pdf_split  # noqa: PLC0415 - optional path
-
         headings_json = pdf_split.inject_markers(page)
-
         print(f"  Injected {len(headings_json)} heading markers")
 
         # Print to PDF
@@ -155,10 +152,6 @@ try:
                     "prefer_css_page_size": True,
                 },
                 headings_json,
-                # the pass is a size decision, not an edition decision: it rewrites the
-                # merged file only when the result is smaller and complete, so both
-                # editions take it and the knob belongs to the book's config
-                optimize=bool(_config.THRESHOLDS.get("pdf_optimize", True)),
             )
         else:
             page.pdf(
@@ -419,6 +412,12 @@ for _note in _layer["notes"][:5]:
     print(f"  [note] {_note}")
 if _layer["missing_after"]:
     print(f"  [WARN] 文本层缺少字符：{''.join(_layer['missing_after'][:12])}")
+
+# ── Step: the one compression pass ──────────────────────────────────────────
+# Nothing writes the file after this point, so this is the only pass the artifact
+# gets; a patched text layer skips it, because ghostscript rebuilds `/ToUnicode` from
+# the glyph and would put the wrong characters back (see `pdf_split.compress_artifact`).
+pdf_split.compress_artifact(pdf_path, bool(_layer["entries"]))
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")

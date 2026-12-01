@@ -269,13 +269,10 @@ def build(
     _fsutil.write_text(staging, print_profile.inject(html, numbers))
     try:
         print("  Chromium 分章渲染中（与标准版同一页框）…", flush=True)
-        # the size pass is a book-level knob (`pdf_optimize`), not an edition one: the
-        # print edition has to honour it as well, or the flag would leave it compressed
         count = pdf_split.render_html(
             staging,
             target,
             engine=engine,
-            optimize=bool(_config.THRESHOLDS.get("pdf_optimize", True)),
         )
         if linker is _DEFAULT_LINKER:
             # Availability is asked of the environment, not inferred from an import
@@ -304,6 +301,9 @@ def build(
         print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
     if layer["missing_after"]:
         print(f"  [WARN] 文本层缺少字符：{''.join(layer['missing_after'][:12])}")
+    # the one compression pass, after the last writer: a patched text layer skips it
+    # because ghostscript rebuilds `/ToUnicode` from the glyph and would undo the repair
+    pdf_split.compress_artifact(target, bool(layer["entries"]))
     print(f"  Rendered: {target}（{count} 页）")
     return count
 

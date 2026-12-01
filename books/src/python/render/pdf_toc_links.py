@@ -221,15 +221,6 @@ def add_links(
     PdfReader(str(tmp_path))
     os.replace(tmp_path, pdf_path)
     print(f"TOC links added: {added}")
-    # this rewrite inflates what the merge pass shrank, so it compresses again. It is
-    # genuinely the last compression only when no later writer rewrites the file: the
-    # text-layer repair runs after this step and rewrites the whole PDF when it patches a
-    # CMap, which is why the book's `pdf_optimize` knob gates every pass instead of the
-    # pipeline assuming one of them is final.
-    from render import pdf_split  # noqa: PLC0415 - keeps the pdf renderer optional
-
-    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
-        pdf_split.optimize(str(pdf_path))
 
 
 if __name__ == "__main__":

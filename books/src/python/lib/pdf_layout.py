@@ -6,7 +6,11 @@ numbers here answer that, and each one is producer-independent:
 
   * font size — normalised by the text matrix, because Chromium writes a 0.1 base
     transform plus a 10x restore, so the raw `/Tf` operand is not a point size;
-  * line pitch — the distance between consecutive baselines, in points;
+  * line pitch — the distance between consecutive baselines, in points, read in the
+    same space as the size: a producer may push the page scale into `/cm` instead of
+    baking it into the text matrix, and a pitch measured in the text's own space then
+    pairs with a size measured in device space — two spaces, two units, a ratio that
+    means nothing;
   * lines per page and characters per line — geometry and text only;
   * text width is reported for reference, never as a criterion: text split into several
     runs can only be estimated from its start positions.
@@ -65,16 +69,23 @@ def _page_runs(page) -> dict:
             return
         scale = abs(cm[0] or 1) * abs(tm[0] or 1)
         size = round(font_size * scale, 1)
+        # the baseline in the same space as `size`: the text matrix carries the origin
+        # and the CTM carries the page scale, so only their product is a point on the
+        # paper. Chromium splits the two (0.579 base scale, text matrix in scaled
+        # units); ghostscript normalises them into the text matrix. Reading `tm[5]`
+        # alone inflated every gap by 1/0.579 in the first case and by 1.0 in the
+        # second, which is a producer-dependent criterion, not a typographic one.
+        baseline = round(tm[4] * cm[1] + tm[5] * cm[3] + cm[5], 1)
         state["sizes"][size] += len(text)
-        state["ys"].add(round(tm[5], 1))
+        state["ys"].add(baseline)
         state["xs"].append(tm[4] + tm[0] * len(text) * font_size)
         # the printed body size only governs running text: a listing is sized by its
         # column width, so its leading must not decide the prose judgement
         if is_mono_font(font_dict):
-            state["code_ys"].add(round(tm[5], 1))
+            state["code_ys"].add(baseline)
             state["code_sizes"][size] += len(text)
         else:
-            state["prose_ys"].add(round(tm[5], 1))
+            state["prose_ys"].add(baseline)
             state["prose_sizes"][size] += len(text)
             state["prose_chars"] += len(text)
 

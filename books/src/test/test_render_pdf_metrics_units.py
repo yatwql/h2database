@@ -54,6 +54,53 @@ def measured(**overrides) -> dict:
     return base
 
 
+class BaselineSpaceTest(unittest.TestCase):
+    """Pitch and size must be read in one space, or their ratio is producer-dependent.
+
+    Chromium writes the page scale into `/cm` and keeps the text matrix in scaled units;
+    ghostscript bakes the same scale into the text matrix. Reading `tm[5]` for the
+    baseline and `font_size * cm * tm` for the size put two units into one ratio: 11pt
+    reported for lines 6.4pt apart, and `DENSITY` went red on a page that reads fine.
+    """
+
+    @staticmethod
+    def _page(runs):
+        class Page:
+            def extract_text(self, visitor_text=None):
+                if visitor_text:
+                    for run in runs:
+                        visitor_text(*run)
+
+        return Page()
+
+    def test_the_baseline_is_transformed_by_the_page_scale(self):
+        body = {"/BaseFont": "/X+DroidSans"}
+        page = self._page(
+            [
+                ("本行正文", [0.5, 0, 0, -0.5, 0, 0], [1, 0, 0, -1, 0, 1000], body, 20),
+                ("下一行正文", [0.5, 0, 0, -0.5, 0, 0], [1, 0, 0, -1, 0, 1020], body, 20),
+            ]
+        )
+        state = _pdf_layout._page_runs(page)
+        ys = sorted(state["prose_ys"], reverse=True)
+        self.assertAlmostEqual(ys[0] - ys[1], 10.0, places=1)  # 20 in text space, 10 on paper
+        # and the size is in that same unit, so pitch / size is the leading ratio
+        self.assertEqual(_pdf_layout._top(state["prose_sizes"]), 10.0)
+
+    def test_a_producer_that_bakes_the_scale_into_the_matrix_lands_on_the_same_number(self):
+        body = {"/BaseFont": "/X+DroidSans"}
+        page = self._page(
+            [
+                ("本行正文", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 500], body, 10),
+                ("下一行正文", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 490], body, 10),
+            ]
+        )
+        state = _pdf_layout._page_runs(page)
+        ys = sorted(state["prose_ys"], reverse=True)
+        self.assertAlmostEqual(ys[0] - ys[1], 10.0, places=1)
+        self.assertEqual(_pdf_layout._top(state["prose_sizes"]), 10.0)
+
+
 class FontClassTest(unittest.TestCase):
     def test_a_monospace_face_is_not_running_text(self):
         self.assertTrue(_metrics._is_mono_font({"/BaseFont": "/ABCDEF+DejaVuSansMono"}))
