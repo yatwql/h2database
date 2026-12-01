@@ -70,12 +70,13 @@ def _table_metrics(text: str) -> tuple[int, int, int]:
         rows_with_cells += len(body)
         if not body:
             continue
-        widths = {len(r.rstrip().split("|")) for r in body}
+        # one authority for cell boundaries: `lib/_mdutil.table_cells` honours `\|`,
+        # so an escaped pipe is a cell's content and not a ragged row
+        cells = [_mdutil.table_cells(r) for r in body]
+        widths = {len(row) for row in cells}
         if len(widths) > 1:
             ragged += len(body)
-        empty_cells += sum(
-            1 for r in body if any(not cell.strip() for cell in r.strip().strip("|").split("|"))
-        )
+        empty_cells += sum(1 for row in cells if any(not cell for cell in row))
     return rows_with_cells, empty_cells, ragged
 
 

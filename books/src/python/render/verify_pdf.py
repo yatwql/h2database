@@ -262,6 +262,10 @@ def _check_density(report: Report, pdf_path: str) -> None:
     # then skipped the judgement on a 763-page deliverable while a two-page fixture
     # passed it.
     pages = max(int(metrics.get('pages') or 1), 1)
+    # the counters come from a page sample (`lib/pdf_layout.sample`): a per-page rate has
+    # to divide by the pages that were measured, or a floor of N per page becomes a floor
+    # of N over the whole document and never fires
+    sampled = max(int(metrics.get('sampled_pages') or pages), 1)
     prose_lines = int(metrics.get('prose_lines') or 0)
     if prose_lines < MIN_PROSE_GAPS:
         report.add('DENSITY', True,
@@ -273,14 +277,17 @@ def _check_density(report: Report, pdf_path: str) -> None:
     high = float(_config.THRESHOLDS.get('pdf_leading_ratio_max', 1.75) or 1.75)
     report.add('DENSITY', low <= ratio <= high,
                f'prose leading {ratio:.2f}x body (want {low}-{high}) over '
-               f'{prose_lines} line gaps, text fills {fill:.0f}pt of the page')
+               f'{prose_lines} line gaps on {sampled} sampled pages, '
+               f'text fills {fill:.0f}pt of the page')
     # listings get their own floor: cramped code is unreadable, but their line height
     # follows the code size the column can carry, so it is not held to the prose band
     code_ratio = float(metrics.get('code_pitch_ratio') or 0.0)
-    code_per_page = int(metrics.get('code_lines') or 0) / pages
+    code_lines = int(metrics.get('code_lines') or 0)
+    code_per_page = code_lines / sampled
     if code_ratio and code_per_page >= MIN_CODE_LINES_PER_PAGE:
         report.add('CODE_LEAD', code_ratio >= 1.0,
-                   f'listing leading {code_ratio:.2f}x (want >= 1.00)')
+                   f'listing leading {code_ratio:.2f}x (want >= 1.00) over '
+                   f'{code_lines} line gaps on {sampled} sampled pages')
 
 
 def _check_text_layer(report: Report, pdf_path: str) -> None:

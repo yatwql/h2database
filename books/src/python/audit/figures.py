@@ -48,7 +48,10 @@ def audit(files: list[str]) -> dict:
     defined = {fig for _path, content in texts for fig in FIG_RE.findall(content)}
     for path, content in texts:
         figures = FIG_RE.findall(content)
-        citations = CITATION_RE.findall(content)
+        # a caption names its own figure, so counting references on the raw text would
+        # let every figure cite itself and `uncited` could never be non-empty: the
+        # caption lines are removed before the prose is scanned
+        citations = CITATION_RE.findall(FIG_RE.sub("", content))
         total_figs += len(figures)
         total_citations += len(citations)
         name = os.path.basename(path)

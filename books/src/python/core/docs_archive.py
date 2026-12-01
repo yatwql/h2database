@@ -128,13 +128,16 @@ def split_plan_block(text: str, version: str) -> tuple[str, str]:
     item stayed in the live plan and the next release copied it again. The moving
     half is the same as the finding ledger's: the version's block leaves, the live
     document keeps the heading for the version in flight.
+
+    The cut stops at the next level-2 or level-3 heading: the block is the last `###`
+    of its `##` section, and a trailing `## 归档` belongs to the live document's index.
     """
     minor = minor_of(version)
     for match in LIVE_PLAN_RE.finditer(text):
         stamped = heading_version(match.group(1))
         if stamped != minor and stamped != heading_version(version):
             continue
-        following = re.search(r"^### ", text[match.end() :], re.M)
+        following = re.search(r"^#{2,3} ", text[match.end() :], re.M)
         end = match.end() + following.start() if following else len(text)
         return text[: match.start()] + text[end:], text[match.start() : end]
     raise ArchiveError(f"计划里没有「本版本已完成（{version}）」小节")

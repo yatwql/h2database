@@ -128,6 +128,7 @@
    "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
    "toolchain.pdf_optimize": "render/to_pdf.py",
    "toolchain.layout_spacing_scale": "lib/layout.py",
+   "toolchain.layout_code_min_ratio": "lib/layout.py",
    "toolchain.layout_print_adaptive": "render/print_pdf.py",
    "toolchain.layout_print_chars_per_line": "lib/layout.py",
    "toolchain.layout_print_code_lead_target": "render/print_pdf.py",

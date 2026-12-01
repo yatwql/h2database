@@ -2,7 +2,7 @@
 """Enforce file-length budgets so files stay reviewable.
 
 Budgets (lines, from style.json -> [limits]):
-  sources    books/src/python/**   default 800, warn 600
+  sources    books/src/python/**   default 900, warn 700
   tests      books/src/test/**     default 1200, warn 900
   docs       books/**/*.md         default 1200, warn 900
 

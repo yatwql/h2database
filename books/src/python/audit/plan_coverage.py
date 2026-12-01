@@ -3,15 +3,15 @@
 
 ``docs/plan/<topic>/`` holds one iteration's design and plan. ``plan.md`` is what
 says whether that iteration is open (an item's 事实位) or finished and waiting to
-be archived (the 待归档 table). Without this check the two drift silently: an item
+be archived (the 已完成 table). Without this check the two drift silently: an item
 disappears from the list while its design directory stays, or a design directory
 appears and nobody schedules it.
 
 What it enforces:
 
 * every ``docs/plan/<topic>/`` is claimed exactly once — by one open item, or by
-  one row of 待归档;
-* every directory named by an item or by 待归档 exists;
+  one row of 已完成;
+* every directory named by an item or by 已完成 exists;
 * ``plan-N`` identifiers are unique and ``plan-next`` equals the largest one plus
   one, so the next item cannot collide;
 * every open item carries 现状 / 动作 / 验收 / 事实位, in that order;
@@ -36,7 +36,7 @@ TIER_RE = re.compile(r"^### P(\d) — ", re.M)
 COUNT_RE = re.compile(r"在办 (\d+) 项：(.+)$", re.M)
 NEXT_RE = re.compile(r"`plan-next = (\d+)`")
 DIR_REF_RE = re.compile(r"`(docs/plan/[a-z0-9][a-z0-9-]*)(?:/[^`]*)?`")
-PENDING_HEADING = "## 待归档"
+PENDING_HEADING = "## 已完成"
 
 
 def plan_dir() -> str:
@@ -87,8 +87,8 @@ def open_items(text: str) -> dict[str, dict]:
     return items
 
 
-def pending_dirs(text: str) -> list[str]:
-    """Directories listed in the 待归档 table."""
+def completed_dirs(text: str) -> list[str]:
+    """Directories listed in the 已完成 table."""
     return DIR_REF_RE.findall(own_section(text, PENDING_HEADING))
 
 
@@ -126,22 +126,24 @@ def _item_problems(items: dict, on_disk: list[str]):
     return problems, claimed
 
 
-def _pending_problems(pending: list[str], claimed: dict[str, str], on_disk: list[str]) -> list[str]:
-    """The 待归档 table claims directories no plan item owns."""
+def _completed_problems(
+    completed: list[str], claimed: dict[str, str], on_disk: list[str]
+) -> list[str]:
+    """The 已完成 table claims directories no plan item owns."""
     problems: list[str] = []
-    for directory in pending:
+    for directory in completed:
         topic = directory.rsplit("/", 1)[-1]
         if topic in claimed:
-            problems.append(f"{topic}：被 {claimed[topic]} 与待归档同时认领")
+            problems.append(f"{topic}：被 {claimed[topic]} 与已完成同时认领")
         claimed[topic] = PENDING_HEADING
         if topic not in on_disk:
-            problems.append(f"待归档：指向不存在的目录 {directory}/")
+            problems.append(f"已完成：指向不存在的目录 {directory}/")
     return problems
 
 
 def _unclaimed_problems(on_disk: list[str], claimed: dict[str, str]) -> list[str]:
     return [
-        f"docs/plan/{topic}/：没有计划项认领，也不在待归档"
+        f"docs/plan/{topic}/：没有计划项认领，也不在已完成"
         for topic in on_disk
         if topic not in claimed
     ]
@@ -161,7 +163,7 @@ def _numbering_problems(text: str, archive_root: str) -> list[str]:
     raw = own_section(text, "## 当前迭代待办")
     numbers = [as_int(number) for number, _title in ITEM_RE.findall(raw)]
     # A completed item leaves the todo table but keeps its number: the identifier
-    # is never reused, so the 待归档 rows that cite it still count for the baseline.
+    # is never reused, so the 已完成 rows that cite it still count for the baseline.
     numbers += [
         as_int(number) for number in re.findall(r"plan-(\d+)", own_section(text, PENDING_HEADING))
     ]
@@ -204,11 +206,11 @@ def check(docs: str | None = None) -> list[str]:
     base: str = docs if docs else str(_config.DOCS_DIR)
     text = _fsutil.read_text(os.path.join(base, "managements", "plan.md"))
     items = open_items(text)
-    pending = pending_dirs(text)
+    completed = completed_dirs(text)
     on_disk = design_dirs(os.path.join(base, "plan"))
 
     problems, claimed = _item_problems(items, on_disk)
-    problems += _pending_problems(pending, claimed, on_disk)
+    problems += _completed_problems(completed, claimed, on_disk)
     problems += _unclaimed_problems(on_disk, claimed)
     problems += _numbering_problems(text, os.path.join(base, "archive"))
     problems += _count_problems(text, items)

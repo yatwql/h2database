@@ -95,6 +95,17 @@ class ArchiveHelpersTest(unittest.TestCase):
         self.assertIn("rf-1", block)
         self.assertNotIn("rf-1", rest)
 
+    def test_the_finished_plan_block_leaves_the_live_plan_intact(self):
+        # the block is the last `###` of its section: a trailing `## 归档` belongs to
+        # the live document's index and must stay where it is
+        rest, block = self.mod.split_plan_block(PLAN, "0.1")
+        self.assertIn("本版本已完成", block)
+        self.assertIn("plan-1", block)
+        self.assertNotIn("本版本已完成", rest)
+        self.assertNotIn("plan-1", rest)
+        self.assertIn("## 概述", rest)
+        self.assertIn("## 归档", rest)
+
     def test_the_index_is_added_once(self):
         line = self.mod.index_line("archived_changelog.0.1.md", "v0.1", "0.1")
         once = self.mod.ensure_index("# x\n", [line])
@@ -130,6 +141,14 @@ class ArchiveFlowTest(unittest.TestCase):
         for name in ("changelog", "plan", "review-findings"):
             self.assertIn("archived_", self.read("managements", f"{name}.md"))
 
+    def test_the_live_plan_keeps_its_overview_and_its_archive_index(self):
+        self.mod.apply_plan(self.mod.build_plan("0.1", self.tmp, [], "2026-11-22"), [])
+        live = self.read("managements", "plan.md")
+        self.assertIn("## 概述", live)
+        self.assertIn("## 归档", live)
+        self.assertNotIn("本版本已完成", live)
+        self.assertNotIn("plan-1", live)
+
     def test_running_twice_changes_nothing(self):
         self.mod.apply_plan(self.mod.build_plan("0.1", self.tmp, [], "2026-11-22"), [])
         snapshot = {
@@ -163,8 +182,6 @@ class ArchiveFlowTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, empty, True)
         plan = self.mod.build_plan("0.1", empty, [], "2026-11-22")
         self.assertEqual(len(plan.errors), 3)
-
-
 
 
 class DocsArchiveFailurePathsTest(unittest.TestCase):

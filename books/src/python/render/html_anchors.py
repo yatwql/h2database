@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 
 HEADING_ID_RE = re.compile(r"<(h[1-6])\b([^>]*?) id=\"([^\"]+)\"")
+ID_ATTR_RE = re.compile(r'id="([^"]+)"')
 HREF_RE = re.compile(r"href=\"#([^\"]+)\"")
 # the two navigation blocks list the headings in document order, so their i-th link is
 # the i-th heading: position is a stronger key than the id they happen to carry
@@ -26,14 +27,21 @@ NAV_RE = re.compile(r"(<nav id=\"(?:toc-page-nav|sidebar)\">)(.*?)(</nav>)", re.
 
 def unique_ids(html: str) -> tuple[str, int]:
     """Return (html with unique ids and ordered links, number of ids renamed)."""
+    # every id the document already carries is unavailable as a suffix: renaming the
+    # second `a` to `a-2` must not collide with a heading the document calls `a-2`
+    reserved = set(ID_ATTR_RE.findall(html))
     order: list[tuple[str, str]] = []
-    seen: dict[str, int] = {}
+    used: set[str] = set()
 
     def rename(match: re.Match) -> str:
         tag, attrs, ident = match.group(1), match.group(2), match.group(3)
-        count = seen.get(ident, 0) + 1
-        seen[ident] = count
-        new = ident if count == 1 else f"{ident}-{count}"
+        new = ident
+        if ident in used:
+            suffix = 2
+            while f"{ident}-{suffix}" in reserved or f"{ident}-{suffix}" in used:
+                suffix += 1
+            new = f"{ident}-{suffix}"
+        used.add(new)
         order.append((ident, new))
         return f'<{tag}{attrs} id="{new}"'
 
@@ -57,9 +65,6 @@ def unique_ids(html: str) -> tuple[str, int]:
 
     result = HREF_RE.sub(point, renamed_html)
     ids = [new for _old, new in order]
-    numbered = [index for index, (old, new) in enumerate(order) if old != new]
-    if not numbered:
-        return result, 0
 
     def relink_nav(match: re.Match) -> str:
         head, body, tail = match.group(1), match.group(2), match.group(3)
@@ -73,4 +78,4 @@ def unique_ids(html: str) -> tuple[str, int]:
         return head + HREF_RE.sub(relink, body) + tail
 
     result = NAV_RE.sub(relink_nav, result)
-    return result, len(numbered)
+    return result, sum(1 for old, new in order if old != new)

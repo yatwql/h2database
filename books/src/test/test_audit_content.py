@@ -117,6 +117,13 @@ class TestFigureCitations(FixtureCase):
         self.assertEqual(result["uncited"], [])
         self.assertEqual(result["dangling"], [])
 
+    def test_a_caption_alone_does_not_cite_its_own_figure(self):
+        # the caption line carries "图 3-1" as well; counting it as a reference would
+        # let every figure cite itself, and an uncited one could never be reported
+        result = self.audit("**图 3-1: 结构**\n\n正文没有提到这一幅图。\n")
+        self.assertEqual([name for name, _ids in result["uncited"]], ["ch3-test.md"])
+        self.assertEqual(result["total_citations"], 0)
+
     def test_a_citation_without_its_figure_is_dangling(self):
         result = self.audit("如图 3-7 所示，这一幅并不存在。\n")
         self.assertEqual([name for name, _ids in result["dangling"]], ["ch3-test.md"])

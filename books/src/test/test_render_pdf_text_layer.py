@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import sys
 import unittest
 from collections import Counter
@@ -16,6 +17,18 @@ if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
 layer = importlib.import_module("render.pdf_text_layer")
+
+# one CMap block, with the count operand the grammar puts in front of it
+BLOCK_RE = re.compile(r"(\d+)\s+begin(bfchar|bfrange)(.*?)end\2", re.S)
+
+
+def declared_counts(stream: str) -> list[tuple[str, int, int]]:
+    """(kind, declared count, pairs found) for every block of a CMap stream."""
+    found = []
+    for match in BLOCK_RE.finditer(stream):
+        entries = [line for line in match.group(3).splitlines() if line.strip()]
+        found.append((match.group(2), int(match.group(1)), len(entries)))
+    return found
 
 
 def counts(text: str) -> Counter:
@@ -68,6 +81,21 @@ class RepairTest(unittest.TestCase):
         _updated, changed, blocked = layer._rewrite_cmap(cmap, {"昀": "最"})
         self.assertEqual(changed, 0)
         self.assertTrue(blocked)
+
+    def test_every_rewritten_block_declares_the_pairs_it_carries(self):
+        # the count operand is part of the block: a dropped entry must lower it, and a
+        # block appended at the end must carry one at all
+        cmap = (
+            "begincmap\n1 begincodespacerange\n<0000><FFFF>\nendcodespacerange\n"
+            "3 beginbfchar\n<3497><66FF>\n<3498><6600>\n<3499><523A>\nendbfchar\n"
+            "2 beginbfrange\n<3EFF><3EFF><6600>\n<4000><4002><5000>\nendbfrange\nendcmap"
+        )
+        updated, changed, _blocked = layer._rewrite_cmap(cmap, {"昀": "最", "刺": "区"})
+        self.assertEqual(changed, 3)
+        counts = declared_counts(updated)
+        self.assertEqual(counts, [("bfchar", 1, 1), ("bfrange", 1, 1), ("bfchar", 3, 3)])
+        for kind, declared, pairs in counts:
+            self.assertEqual(declared, pairs, f"{kind} declares {declared}, carries {pairs}")
 
     def test_nothing_to_repair_touches_no_file(self):
         self.assertEqual(

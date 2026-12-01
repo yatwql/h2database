@@ -363,6 +363,38 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.assertEqual(self.verify_pdf._annotation_target_page(reader, {"/Dest": ["ref-b"]}), 1)
         self.assertIsNone(self.verify_pdf._annotation_target_page(reader, {"/Dest": ["ref-z"]}))
 
+    def test_a_big_book_with_a_small_sample_is_still_judged(self):
+        """763 pages, 80 of them measured: the per-page floor divides by the sample."""
+        self.build()
+        render = importlib.import_module("render")
+        fake = types.SimpleNamespace(
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 9.5,
+                "lines_per_page": 50,
+                "pages": 763,
+                "sampled_pages": 80,
+                "prose_pitch_ratio": 1.40,
+                "prose_lines": 400,
+                "code_lines": 200,
+                "code_pitch_ratio": 1.10,
+            }
+        )
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
+            mock.patch.object(render, "pdf_metrics", fake, create=True),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.verify_pdf._check_density(report, self.pdf)
+        by_name = {name: (ok, detail) for name, ok, detail in report.checks}
+        self.assertTrue(by_name["DENSITY"][0], by_name["DENSITY"][1])
+        self.assertIn("prose leading", by_name["DENSITY"][1])  # judged, not skipped
+        self.assertIn("400 line gaps on 80 sampled pages", by_name["DENSITY"][1])
+        # 200 gaps over 80 sampled pages reaches the floor; over 763 it would not
+        self.assertIn("CODE_LEAD", by_name)
+        self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
+
     def test_a_page_that_is_mostly_empty_has_no_rhythm_to_judge(self):
         self.build()
         render = importlib.import_module("render")
@@ -634,7 +666,6 @@ class FontAndLinkStructureTest(unittest.TestCase):
         name, ok, detail = report.checks[-1]
         self.assertEqual((name, ok), ("DENSITY", True))
         self.assertIn("pdf_metrics unavailable", detail)
-
 
 
 @unittest.skipUnless(HAS_PYPDF, "pypdf not installed")

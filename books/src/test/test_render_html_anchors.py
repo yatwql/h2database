@@ -30,8 +30,23 @@ class UniqueIdsTest(unittest.TestCase):
         # must land on the second heading, not back at the first
         html = '<a href="#a">A</a><a href="#a">A</a><h2 id="a">A</h2><h2 id="a">A</h2>'
         result, _renamed = anchors.unique_ids(html)
-        self.assertIn('href="#a"', result)
-        self.assertIn('href="#a-2"', result)
+        self.assertEqual(anchors.HREF_RE.findall(result), ["a", "a-2"])
+
+    def test_a_navigation_block_links_by_position(self):
+        html = (
+            '<nav id="toc-page-nav"><a href="#a">A</a><a href="#a">A</a></nav>'
+            '<h2 id="a">A</h2><h2 id="a">A</h2>'
+        )
+        result, renamed = anchors.unique_ids(html)
+        self.assertEqual(renamed, 1)
+        nav = result[result.index("<nav") : result.index("</nav>")]
+        self.assertEqual(anchors.HREF_RE.findall(nav), ["a", "a-2"])
+
+    def test_a_suffix_the_document_already_uses_is_skipped(self):
+        # `a`, `a`, `a-2`: the second `a` may not become `a-2`, that name is taken
+        html = '<h2 id="a">A</h2><h2 id="a">A</h2><h2 id="a-2">A2</h2>'
+        result, _renamed = anchors.unique_ids(html)
+        self.assertEqual(anchors.ID_ATTR_RE.findall(result), ["a", "a-3", "a-2"])
 
     def test_unique_ids_are_left_untouched(self):
         html = '<h1 id="one">1</h1><h2 id="two">2</h2><a href="#two">2</a>'

@@ -378,6 +378,7 @@ def pdf(path: str) -> dict:
         "chars_per_line": layout.get("chars_per_line", 0),
         "pitch_pt": layout.get("pitch_pt", 0.0),
         "pitch_ratio": layout.get("pitch_ratio", 0.0),
+        "prose_pitch_ratio": layout.get("prose_pitch_ratio", 0.0),
         "text_width_pt": layout.get("text_width_pt", 0.0),
         "not_embedded": sum(1 for face in faces.values() if not face["embedded"]),
         "type3": sum(1 for face in faces.values() if face["subtype"] == "/Type3"),

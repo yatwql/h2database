@@ -714,7 +714,7 @@ content.appendChild(nav);
 
 # ids collide across chapters (an index and a glossary both run A–Z), and a fragment
 # cache cannot see that: uniqueness is restored on the assembled document
-_anchors, _renamed = html_anchors.unique_ids(HTML)
+_anchors, renamed_ids = html_anchors.unique_ids(HTML)
 HTML = _anchors
 _fsutil.write_text(_config.merged_html(), HTML)
 
@@ -722,4 +722,5 @@ print(f"Generated: {_config.merged_html()}")
 print(f"TOC entries: {len(toc_entries)}")
 print(f"Fence lines: {fence_lines_found}")
 print(f"Unclosed pre at EOF: {in_pre}")
+print(f"Duplicate ids renamed: {renamed_ids}")
 print(f"Chapter fragments: {reused} reused / {rendered} rendered")

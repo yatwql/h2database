@@ -140,32 +140,6 @@ def _version_content_problems(name: str, directory: str, names: dict) -> list[st
     return problems
 
 
-ENTRY_ID = {"review-findings": re.compile(r"^\|\s*(rf-\d+)\s*\|", re.M),
-            "plan": re.compile(r"\b(plan-\d+)\b")}
-
-
-def _replayed_entries(ledger: str, docs: str, versions: list[str]) -> list[str]:
-    """Entries the archive already holds and the live ledger still lists.
-
-    Archiving moved the rows, and a copy left behind looks like work in flight: the
-    live ledger grows, the release step has nothing new to move, and a reader cannot
-    tell which entries are still open.
-    """
-    pattern = ENTRY_ID.get(ledger)
-    if pattern is None:
-        return []
-    archived: set[str] = set()
-    for name in versions:
-        path = os.path.join(docs, "archive", name, archived_names(name.lstrip("v"))[ledger])
-        if os.path.isfile(path):
-            archived.update(pattern.findall(_fsutil.read_text(path)))
-    live_path_ = live_path(ledger, docs)
-    if not archived or not os.path.isfile(live_path_):
-        return []
-    live = set(pattern.findall(_fsutil.read_text(live_path_)))
-    return sorted(archived & live)
-
-
 def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
     """One live ledger: index links, archived versions it still carries."""
     path = live_path(ledger, docs)

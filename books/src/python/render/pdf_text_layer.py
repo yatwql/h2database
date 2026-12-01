@@ -161,8 +161,18 @@ def plan(
     return mapping, notes
 
 
-BFRANGE_BLOCK_RE = re.compile(r"beginbfrange(.*?)endbfrange", re.S)
-BFCHAR_BLOCK_RE = re.compile(r"beginbfchar(.*?)endbfchar", re.S)
+# A CMap block is `N beginbfchar` … `endbfchar`: the count operand is part of the block and
+# must equal the pairs that follow. Dropping an entry without restating the count leaves a
+# stream that is not a CMap; pypdf parses it anyway, so no gate saw the mismatch.
+BFRANGE_BLOCK_RE = re.compile(r"(\d+)?(\s*)beginbfrange(.*?)endbfrange", re.S)
+BFCHAR_BLOCK_RE = re.compile(r"(\d+)?(\s*)beginbfchar(.*?)endbfchar", re.S)
+
+
+def _counted_block(kind: str, gap: str, lines: list[str]) -> str:
+    """One block of pairs with the count operand its grammar requires."""
+    entries = [line for line in lines if line.strip()]
+    body = "".join(f"{line}\n" for line in entries)
+    return f"{len(entries)}{gap or ' '}begin{kind}\n{body}end{kind}"
 
 
 def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[str]]:
@@ -176,9 +186,8 @@ def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[st
     blocked: list[str] = []
 
     def fix_char_block(match: re.Match) -> str:
-        body = match.group(1)
         out = []
-        for line in body.splitlines():
+        for line in match.group(3).splitlines():
             hit = BFCHAR_RE.search(line)
             if hit:
                 char = chr(int(hit.group(2), 16))
@@ -186,12 +195,11 @@ def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[st
                     patched[int(hit.group(1), 16)] = mapping[char]
                     continue
             out.append(line)
-        return "beginbfchar" + "\n".join(out) + "endbfchar"
+        return _counted_block("bfchar", match.group(2), out)
 
     def fix_range_block(match: re.Match) -> str:
-        body = match.group(1)
         out = []
-        for line in body.splitlines():
+        for line in match.group(3).splitlines():
             hit = BFRANGE_RE.search(line)
             if not hit:
                 out.append(line)
@@ -207,18 +215,18 @@ def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[st
             else:
                 blocked.append(f"区间 <{low:04X}..{high:04X}> 含可疑字符")
                 out.append(line)
-        return "beginbfrange" + "\n".join(out) + "endbfrange"
+        return _counted_block("bfrange", match.group(2), out)
 
     text = BFRANGE_BLOCK_RE.sub(fix_range_block, text)
     text = BFCHAR_BLOCK_RE.sub(fix_char_block, text)
     if not patched:
         return text, 0, blocked
-    extra = (
-        "beginbfchar\n"
-        + "\n".join(f"<{code:04X}><{ord(char):04X}>" for code, char in sorted(patched.items()))
-        + "\nendbfchar\n"
+    extra = _counted_block(
+        "bfchar",
+        " ",
+        [f"<{code:04X}><{ord(char):04X}>" for code, char in sorted(patched.items())],
     )
-    text = text.replace("endcmap", extra + "endcmap", 1)
+    text = text.replace("endcmap", extra + "\nendcmap", 1)
     return text, len(patched), blocked
 
 

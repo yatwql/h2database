@@ -223,10 +223,12 @@ def add_links(
     os.replace(tmp_path, pdf_path)
     print(f"TOC links added: {added}")
     # the last writer compresses: this rewrite inflated the file gs had already
-    # shrunk, and compressing before it meant paying twice for one result
+    # shrunk, and compressing before it meant paying twice for one result. The knob is
+    # the book's (`pdf_optimize`), so `false` has to reach this step too.
     from render import pdf_split  # noqa: PLC0415 - keeps the pdf renderer optional
 
-    pdf_split.optimize(str(pdf_path))
+    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+        pdf_split.optimize(str(pdf_path))
 
 
 if __name__ == "__main__":

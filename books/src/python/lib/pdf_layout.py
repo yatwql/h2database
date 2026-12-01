@@ -152,6 +152,9 @@ def measure(path: str) -> dict:
     return {
         "path": path,
         "pages": len(reader.pages),
+        # the denominator of every per-page figure below: the counters are drawn from
+        # `sample()`, so a rate over the whole document would be wrong
+        "sampled_pages": len(pages),
         "mb": os.path.getsize(path) / (1024 * 1024),
         "chars_per_page": round(sample_chars / len(pages)) if pages else 0,
         "body_pt": body,
