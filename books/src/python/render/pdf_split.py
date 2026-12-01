@@ -56,8 +56,13 @@ def _page_texts(pdf_path: str) -> list[str]:
 
 def render_parts(
     page, work_dir: str, pdf_kwargs: dict, headings: list[dict]
-) -> tuple[list[str], list[dict]]:
-    """Render front matter and every chapter; returns (pdf paths, outline entries).
+) -> tuple[list[tuple[str, list[int]]], list[dict]]:
+    """Render front matter and every chapter; returns (parts, outline entries).
+
+    Each part is `(path, pages to keep)`. The sheets a reader would turn past are not
+    removed here: rewriting every part costs a full pypdf read and write each (the
+    fonts get re-serialised), ~20–30s for sixteen parts, and `merge` has to read them
+    anyway. The keep lists travel to the merge, which writes the file once.
 
     Headings are located by the `__hdr_<index>__` markers the caller injects into
     each heading (3px white text, so they survive as real text in the layer). The
@@ -73,7 +78,7 @@ def render_parts(
 
     by_index = {h["index"]: h for h in headings if "index" in h}
     seen: set[int] = set()
-    paths: list[str] = []
+    rendered: list[tuple[str, list[int]]] = []
     entries: list[dict] = []
     offset = 0
 
@@ -84,9 +89,10 @@ def render_parts(
     page.pdf(path=front, **pdf_kwargs)
     # the front part carries cover + printed TOC and is laid out by the same forced
     # breaks as a chapter, so the same rule applies to it
-    trim_empty_pages(front)
-    offset += len(_page_texts(front))
-    paths.append(front)
+    front_texts = _page_texts(front)
+    front_keep = _kept(front_texts)
+    offset += len(front_keep)
+    rendered.append((front, front_keep))
 
     # the cover and the printed TOC belong to the front part only
     page.evaluate("""() => {
@@ -103,12 +109,12 @@ def render_parts(
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
-        trim_empty_pages(target)
         texts = _page_texts(target)
-        paths.append(target)
+        keep = _kept(texts)
+        rendered.append((target, keep))
 
-        for local, text in enumerate(texts):
-            for raw in MARKER_RE.findall(text):
+        for local in keep:
+            for raw in MARKER_RE.findall(texts[local]):
                 index = int(raw)  # MARKER_RE only matches digits
                 head = by_index.get(index)
                 if head is not None and head["index"] not in seen:
@@ -121,48 +127,42 @@ def render_parts(
                             "page": offset + local,
                         }
                     )
-        offset += len(texts)
+        offset += len(keep)
     # the page order is not the heading order: a marker drawn inside its heading can be
     # written to the content stream after a later heading on the same page, and an
     # outline built in that order nests a section above its own chapter
     entries.sort(key=lambda entry: entry["index"])
-    return paths, entries
+    return rendered, entries
 
 
-def _has_text(page) -> bool:
-    """True when the page carries anything a reader could read."""
-    text = re.sub(r"__CONTENT__|__hdr_\d+__", "", page.extract_text() or "")
-    return bool(re.sub(r"\s", "", text))
-
-
-def trim_empty_pages(path: str) -> int:
-    """Drop every sheet that carries no text; returns the count dropped.
+def _kept(texts: list[str]) -> list[int]:
+    """Indexes of the sheets a reader would not turn past.
 
     A part renders one chapter, and a forced page break can emit a sheet with nothing
     on it. Which sheet that is depends on the book's own content, so the rule is not
     "the first page" or "the last page" but "a page a reader would turn past": no text
-    at all after removing the invisible markers. Only such pages are dropped — a sheet
-    holding any content stays, and the page offsets are recomputed from what remains.
+    at all after removing the invisible markers. A sheet holding any content stays.
     """
-    reader = PdfReader(path)
-    pages = list(reader.pages)
-    keep = [page for page in pages if _has_text(page)]
-    dropped = len(pages) - len(keep)
-    if not dropped:
-        return 0
-    writer = PdfWriter()
-    for page_obj in keep:
-        writer.add_page(page_obj)
-    writer.write(path)
-    return dropped
+    return [
+        index
+        for index, text in enumerate(texts)
+        if re.sub(r"__CONTENT__|__hdr_\d+__", "", text).strip()
+    ]
 
 
-def merge(paths: list[str], pdf_path: str, entries: list[dict]) -> int:
-    """Concatenate the parts and write the outline; returns the page count."""
+def kept_pages(pdf_path: str) -> list[int]:
+    """The same rule, read off one part file; the merge is handed these instead."""
+    return _kept(_page_texts(pdf_path))
+
+
+def merge(parts: list[tuple[str, list[int]]], pdf_path: str, entries: list[dict]) -> int:
+    """Concatenate the kept sheets of every part and write the outline once."""
     writer = PdfWriter()
-    for part in paths:
-        for page_obj in PdfReader(part).pages:
-            writer.add_page(page_obj)
+    for part, keep in parts:
+        wanted = set(keep)
+        for index, page_obj in enumerate(PdfReader(part).pages):
+            if index in wanted:
+                writer.add_page(page_obj)
 
     stack: dict[int, Any] = {}
     for entry in entries:
@@ -347,9 +347,9 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
     """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     try:
-        paths, entries = render_parts(page, work, pdf_kwargs, headings)
-        count = merge(paths, pdf_path, entries)
-        print(f"  Rendered {len(paths) - 1} chapter part(s) + front matter: {count} pages")
+        parts, entries = render_parts(page, work, pdf_kwargs, headings)
+        count = merge(parts, pdf_path, entries)
+        print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count
     finally:

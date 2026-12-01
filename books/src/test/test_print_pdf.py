@@ -482,19 +482,16 @@ class EmptyEdgeTest(unittest.TestCase):
 
     def test_blank_sheets_are_dropped_wherever_they_sit(self):
         path = self.pdf([[], ["Chapter One"], [], ["Chapter Two"], []])
-        self.assertEqual(self.split.trim_empty_pages(path), 3)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 2)
+        self.assertEqual(self.split.kept_pages(path), [1, 3])
 
     def test_a_sheet_holding_only_a_marker_is_dropped(self):
         # the marker is invisible text: nothing to print, so it is a blank leaf
         path = self.pdf([["__CONTENT__", "__hdr_0__"], ["__hdr_0__Chapter One"]])
-        self.assertEqual(self.split.trim_empty_pages(path), 1)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+        self.assertEqual(self.split.kept_pages(path), [1])
 
     def test_a_sheet_with_content_is_never_dropped(self):
         path = self.pdf([["Chapter One"], ["Section"], ["Tail"]])
-        self.assertEqual(self.split.trim_empty_pages(path), 0)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 3)
+        self.assertEqual(self.split.kept_pages(path), [0, 1, 2])
 
 
 if __name__ == "__main__":
