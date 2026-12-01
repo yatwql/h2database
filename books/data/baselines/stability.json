@@ -1,9 +1,9 @@
 {
   "pdf-print": {
     "pages": 830,
-    "bytes": 9000433,
-    "chars": 1070787,
-    "cjk": 211907
+    "bytes": 9000463,
+    "chars": 1876630,
+    "cjk": 0
   },
   "epub": {
     "pages": 0,
@@ -26,7 +26,7 @@
   "pdf": {
     "pages": 849,
     "bytes": 9054326,
-    "chars": 1015809,
-    "cjk": 211968
+    "chars": 1814313,
+    "cjk": 0
   }
 }

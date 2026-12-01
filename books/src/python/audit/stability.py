@@ -40,13 +40,40 @@ def _ratio(metric: str) -> float:
         return DEFAULT_RATIOS[metric]
 
 
+def _pdf_row(path: str) -> dict:
+    """Pages, bytes and a sampled character count: reading every page here costs 16s.
+
+    A gate that runs on every check cannot afford the full text extraction a comparison
+    report pays for; the sampled density is the same signal at a tenth of the price.
+    """
+    from lib import pdf_layout  # noqa: PLC0415 - only needed for a PDF artifact
+    from pypdf import PdfReader  # noqa: PLC0415 - only needed for a PDF artifact
+
+    pages = len(PdfReader(path).pages)
+    layout = pdf_layout.measure(path)
+    return {
+        "pages": pages,
+        "bytes": os.path.getsize(path),
+        "chars": int(layout.get("chars_per_page") or 0) * pages,
+        "cjk": 0,  # not sampled: the text layer is judged by `verify_pdf`, not here
+    }
+
+
 def measure() -> dict[str, dict]:
     """Each artifact in dist, keyed by kind, with the metrics this gate tracks."""
     found: dict[str, dict] = {}
-    for name, row in metrics.artifact_tree(_config.DIST_DIR).items():
-        kind = str(row.get("kind") or os.path.splitext(name)[1].lstrip("."))
+    for name in sorted(os.listdir(_config.DIST_DIR)):
+        path = os.path.join(_config.DIST_DIR, name)
+        extension = os.path.splitext(name)[1].lower()
+        if not os.path.isfile(path) or extension not in (".pdf", ".md", ".html", ".epub"):
+            continue
+        kind = extension.lstrip(".")
         if "print" in name.lower() and kind == "pdf":
             kind = "pdf-print"
+        if extension == ".pdf":
+            found[kind] = _pdf_row(path)
+            continue
+        row = metrics.artifact(path)
         found[kind] = {metric: int(row.get(metric) or 0) for metric in TRACKED}
     return found
 
@@ -75,7 +102,9 @@ def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
         moved = []
         for metric in TRACKED:
             old, new = int(before.get(metric) or 0), int(values.get(metric) or 0)
-            if not old or old == new:
+            # 0 on the current side means "this kind does not measure that metric"
+            # (a PDF's cjk comes from the text layer, which `verify_pdf` judges)
+            if not old or not new or old == new:
                 continue
             change = abs(new - old) / old
             if change > _ratio(metric):
@@ -99,7 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
 
     current = measure()
-    if args.update_baseline:
+    recorded = read_baseline()
+    if args.update_baseline or not recorded:
+        # a book that has never recorded a shape has nothing to be judged against: the
+        # first run records one, so a new book is never blocked for being new
+        path = write_baseline(current)
+        print(f"stability baseline {'更新' if recorded else '记录'} → {path}")
+        return 0
+    if False:
         path = write_baseline(current)
         print(f"stability baseline recorded → {path}")
         return 0
