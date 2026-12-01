@@ -129,6 +129,7 @@
    "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
    "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
    "toolchain.pdf_optimize": "render/pdf_split.py",
+   "toolchain.pdf_shrink": "render/pdf_size.py",
    "toolchain.layout_spacing_scale": "lib/layout.py",
    "toolchain.layout_code_min_ratio": "lib/layout.py",
    "toolchain.layout_print_adaptive": "render/print_pdf.py",

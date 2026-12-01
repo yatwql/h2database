@@ -22,6 +22,7 @@ from typing import Any
 
 from lib import _browser, _config, _log
 from pypdf import PdfReader, PdfWriter
+from render import pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
 
 PDF_TOOL_TIMEOUT = 600
@@ -291,21 +292,27 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
     (`煈→版`, `戁→持`, `扢→换`, …) and `TEXT_LAYER` went red (缺 `片`×169, 多 `煈`×521).
     A disabled pass says so: a silent skip reads exactly like a pass that bought nothing,
     and this book leaves the knob off because the pass damages what it is meant to ship.
+
+    Two passes, two questions: `pdf_optimize` asks whether ghostscript may rewrite the
+    page (this book says no), `pdf_shrink` asks whether the file's *structure* may be
+    compacted, which rewrites no font program and no content stream (`render/pdf_size.py`).
     """
     log = _log.get_logger("render.pdf_split")
-    if not bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+        if patched:
+            log.info(
+                "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
+                os.path.basename(pdf_path),
+            )
+        else:
+            _optimize(pdf_path)
+    else:
         log.info(
             "pdf_optimize 关闭，不做压缩：%s（gs 会重建 CJK 的 ToUnicode）",
             os.path.basename(pdf_path),
         )
-        return
-    if patched:
-        log.info(
-            "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
-            os.path.basename(pdf_path),
-        )
-        return
-    _optimize(pdf_path)
+    if bool(_config.THRESHOLDS.get("pdf_shrink", True)):
+        pdf_size.shrink(pdf_path)
 
 
 def render_html(

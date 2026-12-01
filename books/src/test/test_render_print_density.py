@@ -71,6 +71,11 @@ class OptimiseRunTest(unittest.TestCase):
         patcher = mock.patch.object(_split._log, "get_logger", return_value=self.log)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # the structure pass is a separate decision with its own tests below; here it
+        # would only add a log line and a subprocess
+        shrink = mock.patch.object(_split.pdf_size, "shrink")
+        self.shrink = shrink.start()
+        self.addCleanup(shrink.stop)
         reader = mock.patch.object(
             _split, "PdfReader", side_effect=lambda path: _FakeReader(1 if path == self.pdf else 2)
         )
@@ -155,6 +160,11 @@ class CompressArtifactTest(unittest.TestCase):
         patcher = mock.patch.object(_split._log, "get_logger", return_value=self.log)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # the structure pass is a separate decision with its own tests below; here it would
+        # only add a log line and a subprocess
+        shrink = mock.patch.object(_split.pdf_size, "shrink")
+        self.shrink = shrink.start()
+        self.addCleanup(shrink.stop)
 
     def test_an_unrepaired_file_is_compressed_once(self):
         with (
@@ -185,6 +195,20 @@ class CompressArtifactTest(unittest.TestCase):
         optimise.assert_not_called()
         # a disabled pass says so: a silent skip reads exactly like a pass that did nothing
         self.assertIn("pdf_optimize 关闭", self.log.info.call_args[0][0])
+
+    def test_the_structure_pass_is_a_second_question(self):
+        # `pdf_shrink` rewrites no font program, so it is asked even when `pdf_optimize`
+        # is off — that is the whole point of the second knob
+        with (
+            mock.patch.object(_split, "_optimize"),
+            mock.patch.dict(_split._config.THRESHOLDS, {"pdf_optimize": False, "pdf_shrink": True}),
+        ):
+            _split.compress_artifact(self.pdf, patched=False)
+        self.assertEqual(self.shrink.call_count, 1)
+        with mock.patch.dict(_split._config.THRESHOLDS, {"pdf_shrink": False}):
+            self.shrink.reset_mock()
+            _split.compress_artifact(self.pdf, patched=False)
+        self.shrink.assert_not_called()
 
     def test_this_book_leaves_the_pass_off(self):
         # the delivered artifacts were measured with gs on and off: gs rebuilt the CJK

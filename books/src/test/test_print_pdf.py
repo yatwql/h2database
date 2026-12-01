@@ -513,7 +513,11 @@ class EmptyEdgeTest(unittest.TestCase):
             def pdf(self, path=None, **_kwargs):
                 target = str(path)
                 # a blank leading sheet is the case the old per-part trim erased first
-                pages = [["Front"]] if target.endswith("part-000.pdf") else [[], ["__hdr_1__Chapter One"]]
+                pages = (
+                    [["Front"]]
+                    if target.endswith("part-000.pdf")
+                    else [[], ["__hdr_1__Chapter One"]]
+                )
                 write_text_pdf(target, pages)
 
         keep = [
