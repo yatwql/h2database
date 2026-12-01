@@ -82,6 +82,26 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(len(manifest["artifacts"][built]["sha256"]), 64)
 
     # -- commands --------------------------------------------------------
+    def test_the_record_is_named_after_the_toolchain_and_nothing_else(self):
+        """A general toolchain must not borrow the book's version for its own release.
+
+        The book and the source are inputs it happens to be pointed at; changing either
+        cannot change what version of the toolchain shipped.
+        """
+        versions = self.mod._config.versions()
+        self.assertEqual(self.mod.release_version(), str(versions["tool"]))
+        name = os.path.basename(self.mod.manifest_path())
+        self.assertEqual(name, f"release-{versions['tool']}.json")
+        self.assertNotIn(str(versions["doc"]), name)
+
+    def test_the_book_version_is_context_not_identity(self):
+        self.mod.write_manifest("t")
+        with open(self.mod.manifest_path(), encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["release_version"], self.mod._config.versions()["tool"])
+        self.assertNotIn("versions", payload)  # the flat block that mixed the three
+        self.assertEqual(payload["context"]["doc"], self.mod._config.versions()["doc"])
+
     def test_status_lists_versions_and_artifacts(self):
         code, out, _err = self.run_main("status")
         self.assertEqual(code, 0, out[-300:])

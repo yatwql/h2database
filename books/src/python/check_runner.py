@@ -4,6 +4,10 @@
 Modelled on investor-review's test-runner: the runner owns the orchestration,
 the shell wrappers only forward, and every run leaves a report behind.
 
+The tiers are the toolchain's own: which tests run, which gates run, and what a tier is
+called never depend on the book being built. A tier reads the active book's config the
+way every other module does, and nothing here names one.
+
   python check_runner.py --mode docs        # documentation/ manuscript only
   python check_runner.py --mode code        # toolchain source only
   python check_runner.py --mode tests       # test sources only

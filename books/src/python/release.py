@@ -9,7 +9,9 @@ runner stops on the first failure, and the exit code states the reason.
   python release.py publish --title "…"   # gate, then write the manifest
   python release.py manifest              # rewrite the manifest from current artifacts
 
-What is released is the **toolchain**, and it is named after `TOOL_VERSION` only. The
+The toolchain is a general method: it does not know which book it is building, and a
+release of it must not be named after one. What is released is the **toolchain**, and it
+is named after `TOOL_VERSION` only. The
 book a release was built against is context, not identity: the manifest records the
 book's version and the analysed source's version under `context`, and nothing in the
 record's name, title or tag ever depends on them. A toolchain that released itself as
