@@ -252,6 +252,7 @@ class ModesAndSummaryTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
         self.runner = _fixture.load_module(self.root, "check_runner")
 
     def test_historical_names_resolve_to_their_mode(self):
@@ -282,7 +283,7 @@ class ModesAndSummaryTest(unittest.TestCase):
         ok = {"step": "lint", "code": 0, "seconds": 0.1}
         with (
             mock.patch.object(self.runner, "run_step", return_value=ok),
-            mock.patch.object(self.runner, "_record_perf") as record,
+            mock.patch.object(self.record, "_record_perf") as record,
             redirect_stdout(io.StringIO()),
         ):
             summary = self.runner.run("p0", archive=True, only="lint")
@@ -298,7 +299,7 @@ class ModesAndSummaryTest(unittest.TestCase):
         bad = {"step": "lint", "code": 1, "seconds": 0.1}
         with (
             mock.patch.object(self.runner, "run_step", return_value=bad),
-            mock.patch.object(self.runner, "_record_perf"),
+            mock.patch.object(self.record, "_record_perf"),
             redirect_stdout(io.StringIO()),
         ):
             summary = self.runner.run("p0", archive=True, only="lint")
@@ -316,17 +317,17 @@ class ModesAndSummaryTest(unittest.TestCase):
         self.assertIn('"ok": true', buffer.getvalue())
 
     def test_report_paths_live_under_logs(self):
-        log, payload = self.runner.report_paths("p0", datetime.datetime(2026, 11, 24, 11, 13, 22))
+        log, payload = self.record.report_paths("p0", datetime.datetime(2026, 11, 24, 11, 13, 22))
         self.assertTrue(log.endswith("check-p0-2026-11-24.log"))
         self.assertTrue(payload.endswith("check-p0-2026-11-24.jsonl"))
 
     def test_perf_recording_survives_a_missing_module(self):
         with mock.patch.object(
-            self.runner.importlib, "import_module", side_effect=ImportError("no perf")
+            self.record.importlib, "import_module", side_effect=ImportError("no perf")
         ):
-            self.runner._record_perf({"mode": "p0", "seconds": 1.0, "steps": []})
-        with mock.patch.object(self.runner.importlib, "import_module") as load:
-            self.runner._record_perf({"mode": "p1", "seconds": 2.0, "steps": []})
+            self.record._record_perf({"mode": "p0", "seconds": 1.0, "steps": []})
+        with mock.patch.object(self.record.importlib, "import_module") as load:
+            self.record._record_perf({"mode": "p1", "seconds": 2.0, "steps": []})
         load.assert_called_once_with("audit.perf_baseline")
 
     def test_machine_info_names_the_python_and_the_book(self):
@@ -344,6 +345,7 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
         self.mod = _fixture.load_module(self.root, "check_runner")
 
     def test_a_missing_test_directory_yields_no_scoped_suites(self):
@@ -372,9 +374,9 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
             self.assertIsNone(self.mod._command("lint-changed"))
 
     def test_the_pytest_counts_are_read_out_of_the_summary_line(self):
-        counts = self.mod.pytest_counts("1 failed, 2147 passed, 4 skipped, 2 deselected")
+        counts = self.record.pytest_counts("1 failed, 2147 passed, 4 skipped, 2 deselected")
         self.assertEqual(counts, {"failed": 1, "passed": 2147, "skipped": 4, "deselected": 2})
-        self.assertEqual(self.mod.pytest_counts("no summary here"), {})
+        self.assertEqual(self.record.pytest_counts("no summary here"), {})
 
     def test_an_unparsable_date_among_the_logs_is_skipped(self):
         import datetime
@@ -384,7 +386,7 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
         for name in ("check-p0-2026-13-45.log", "check-p0-20200101.log", "notes.txt"):
             with open(os.path.join(logs, name), "w", encoding="utf-8") as handle:
                 handle.write("x\n")
-        self.mod._prune_logs(logs, datetime.datetime(2026, 11, 25))
+        self.record._prune_logs(logs, datetime.datetime(2026, 11, 25))
         remaining = sorted(os.listdir(logs))
         # the impossible date is skipped, the old one is removed, the stray stays
         self.assertNotIn("check-p0-20200101.log", remaining)

@@ -71,7 +71,9 @@ class StepCommandTest(unittest.TestCase):
         _label, steps = self.runner.MODES["p2"]
         self.assertIn("order", steps)
         self.assertLess(steps.index("order"), steps.index("deliver"))
-        self.assertTrue(any(c.endswith("order_dependence.py") for c in self.runner._command("order")))
+        self.assertTrue(
+            any(c.endswith("order_dependence.py") for c in self.runner._command("order"))
+        )
 
     def test_unknown_step_raises(self):
         with self.assertRaises(KeyError):
@@ -131,6 +133,7 @@ class MarkerSelectionTest(unittest.TestCase):
     """The tier decides which tests run, via pytest marker expressions."""
 
     def setUp(self):
+        self.record = _fixture.load_module(BOOK_ROOT, "check_record")
         self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
 
     def test_each_tier_declares_a_marker_expression(self):
@@ -174,7 +177,7 @@ class MarkerSelectionTest(unittest.TestCase):
         with (
             mock.patch.object(self.runner, "run_step", side_effect=fake_step),
             mock.patch.object(
-                self.runner,
+                self.record,
                 "report_paths",
                 return_value=(
                     os.path.join(tempfile.gettempdir(), "a.log"),
@@ -198,7 +201,7 @@ class MarkerSelectionTest(unittest.TestCase):
         with (
             mock.patch.object(self.runner, "run_step", side_effect=fake_step),
             mock.patch.object(
-                self.runner,
+                self.record,
                 "report_paths",
                 return_value=(
                     os.path.join(tempfile.gettempdir(), "b.log"),

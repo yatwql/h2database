@@ -23,6 +23,7 @@ PY_ROOT = _fixture.TOOLS_DIR
 
 class RunnerModesTest(unittest.TestCase):
     def setUp(self):
+        self.record = _fixture.load_module(BOOK_ROOT, 'check_record')
         self.runner = _fixture.load_module(BOOK_ROOT, 'check_runner')
 
     def test_mode_aliases_map_to_tiers(self):
@@ -58,7 +59,7 @@ class RunnerModesTest(unittest.TestCase):
             return {'step': step, 'code': 1 if step == 'fast-gates' else 0, 'seconds': 0.0}
 
         with mock.patch.object(self.runner, 'run_step', side_effect=fake_run_step), \
-                mock.patch.object(self.runner, 'report_paths',
+                mock.patch.object(self.record, 'report_paths',
                                   return_value=(os.path.join(tempfile.gettempdir(), 'l.log'),
                                                 os.path.join(tempfile.gettempdir(), 'l.json'))), \
                 mock.patch.object(self.runner._fsutil, 'write_text'), \

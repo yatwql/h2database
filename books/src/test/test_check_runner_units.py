@@ -22,6 +22,7 @@ BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
 
 class RunnerUnitsTest(unittest.TestCase):
     def setUp(self):
+        self.record = _fixture.load_module(BOOK_ROOT, "check_record")
         self.runner = _fixture.load_module(BOOK_ROOT, 'check_runner')
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -45,7 +46,7 @@ class RunnerUnitsTest(unittest.TestCase):
             self.assertIn(key, info)
 
     def test_report_paths_are_the_days_journal(self):
-        log, summary = self.runner.report_paths(
+        log, summary = self.record.report_paths(
             'p0', datetime.datetime(2026, 1, 1, 9, 52, 12))
         self.assertTrue(log.endswith('check-p0-2026-01-01.log'))
         self.assertTrue(summary.endswith('check-p0-2026-01-01.jsonl'))
@@ -74,7 +75,7 @@ class RunnerUnitsTest(unittest.TestCase):
         with mock.patch.object(self.runner, 'run_step',
                                return_value={'step': 'lint', 'code': 0, 'seconds': 0.1,
                                              'argv': ['ruff', 'check']}), \
-                mock.patch.object(self.runner, 'report_paths',
+                mock.patch.object(self.record, 'report_paths',
                                   return_value=(log_path, jsonl_path)), \
                 mock.patch.object(self.runner, 'book_root', return_value=self.tmp.name), \
                 mock.patch('builtins.print'):
@@ -102,7 +103,7 @@ class RunnerUnitsTest(unittest.TestCase):
         jsonl_path = os.path.join(self.tmp.name, 'check-p0-2026-11-24.jsonl')
         with mock.patch.object(self.runner, 'run_step',
                                return_value={'step': 'lint', 'code': 0, 'seconds': 0.0}), \
-                mock.patch.object(self.runner, 'report_paths',
+                mock.patch.object(self.record, 'report_paths',
                                   return_value=(log_path, jsonl_path)), \
                 mock.patch('builtins.print'):
             self.runner.run('p0', only='lint')
@@ -120,12 +121,13 @@ class PruneAndPrintTests(unittest.TestCase):
     """Two exits with nothing to do: no log directory, and `--print-tests`."""
 
     def setUp(self):
+        self.record = _fixture.load_module(BOOK_ROOT, "check_record")
         self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
 
     def test_a_missing_log_directory_has_nothing_to_prune(self):
         missing = os.path.join(tempfile.mkdtemp(), "absent")
-        with mock.patch.object(self.runner._log, "retention_days", return_value=14):
-            self.assertIsNone(self.runner._prune_logs(missing, datetime.datetime(2026, 1, 1)))
+        with mock.patch.object(self.record._log, "retention_days", return_value=14):
+            self.assertIsNone(self.record._prune_logs(missing, datetime.datetime(2026, 1, 1)))
 
     def test_print_tests_names_one_file_per_module(self):
         out = io.StringIO()
@@ -140,13 +142,13 @@ class PruneAndPrintTests(unittest.TestCase):
     def test_the_last_duration_per_mode_comes_from_the_history(self):
         rows = [{"mode": "p0", "seconds": 90.0}, {"mode": "p0", "seconds": 80.0},
                 {"mode": "p1", "seconds": 120.0}]
-        with mock.patch.object(self.runner.importlib, "import_module") as imp:
+        with mock.patch.object(self.record.importlib, "import_module") as imp:
             imp.return_value.history.return_value = rows
-            self.assertEqual(self.runner.last_durations(), {"p0": 90.0, "p1": 120.0})
+            self.assertEqual(self.record.last_durations(), {"p0": 90.0, "p1": 120.0})
 
     def test_estimate_prints_the_history_and_runs_nothing(self):
         out = io.StringIO()
-        with mock.patch.object(self.runner, "last_durations", return_value={"p0": 98.0}), \
+        with mock.patch.object(self.record, "last_durations", return_value={"p0": 98.0}), \
                 mock.patch.object(self.runner, "run") as run, redirect_stdout(out):
             self.assertEqual(self.runner.main(["--estimate"]), 0)
         run.assert_not_called()
@@ -154,7 +156,7 @@ class PruneAndPrintTests(unittest.TestCase):
 
     def test_estimate_without_history_says_so(self):
         out = io.StringIO()
-        with mock.patch.object(self.runner, "last_durations", return_value={}), \
+        with mock.patch.object(self.record, "last_durations", return_value={}), \
                 redirect_stdout(out):
             self.assertEqual(self.runner.main(["--estimate"]), 0)
         self.assertIn("no run history yet", out.getvalue())
@@ -163,10 +165,10 @@ class PruneAndPrintTests(unittest.TestCase):
         now = datetime.datetime(2026, 11, 30, 12, 0)
         previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:55:00",
                     "git": {"commit": "abc", "dirty": False}}
-        with mock.patch.object(self.runner, "last_run", return_value=previous), \
-                mock.patch.object(self.runner, "git_state",
+        with mock.patch.object(self.record, "last_run", return_value=previous), \
+                mock.patch.object(self.record, "git_state",
                                   return_value={"commit": "abc", "dirty": False}):
-            self.assertEqual(self.runner.redundant_run("p1", now), previous)
+            self.assertEqual(self.record.redundant_run("p1", now), previous)
 
     def test_a_failed_run_dirty_tree_or_other_commit_is_worth_running(self):
         now = datetime.datetime(2026, 11, 30, 12, 0)
@@ -176,66 +178,66 @@ class PruneAndPrintTests(unittest.TestCase):
         for last, now_state in ((dict(previous, ok=False), clean),
                                 (previous, {"commit": "abc", "dirty": True}),
                                 (previous, {"commit": "def", "dirty": False})):
-            with mock.patch.object(self.runner, "last_run", return_value=last), \
-                    mock.patch.object(self.runner, "git_state", return_value=now_state):
-                self.assertEqual(self.runner.redundant_run("p1", now), {})
+            with mock.patch.object(self.record, "last_run", return_value=last), \
+                    mock.patch.object(self.record, "git_state", return_value=now_state):
+                self.assertEqual(self.record.redundant_run("p1", now), {})
 
     def test_the_window_expires(self):
         now = datetime.datetime(2026, 11, 30, 12, 0)
         previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:00:00",
                     "git": {"commit": "abc", "dirty": False}}
-        with mock.patch.object(self.runner, "last_run", return_value=previous), \
-                mock.patch.object(self.runner, "git_state",
+        with mock.patch.object(self.record, "last_run", return_value=previous), \
+                mock.patch.object(self.record, "git_state",
                                   return_value={"commit": "abc", "dirty": False}):
-            self.assertEqual(self.runner.redundant_run("p1", now), {})
+            self.assertEqual(self.record.redundant_run("p1", now), {})
 
     def test_a_journal_line_that_is_not_json_is_skipped(self):
         when = datetime.datetime(2026, 11, 30, 12, 0)
-        journal = self.runner.report_paths("p0", when)[1]
+        journal = self.record.report_paths("p0", when)[1]
         with open(journal, "w", encoding="utf-8") as fh:
             fh.write('{"ok": true, "seconds": 70.0}\n{not json\n')
-        self.assertEqual(self.runner.last_run("p0", when), {"ok": True, "seconds": 70.0})
+        self.assertEqual(self.record.last_run("p0", when), {"ok": True, "seconds": 70.0})
 
     def test_a_journal_of_something_else_reads_as_no_run(self):
         when = datetime.datetime(2026, 11, 30, 12, 0)
-        journal = self.runner.report_paths("p0", when)[1]
+        journal = self.record.report_paths("p0", when)[1]
         with open(journal, "w", encoding="utf-8") as fh:
             fh.write('[1, 2]\n')
-        self.assertEqual(self.runner.last_run("p0", when), {})
+        self.assertEqual(self.record.last_run("p0", when), {})
 
     def test_a_journal_that_cannot_be_read_reads_as_no_run(self):
         when = datetime.datetime(2026, 11, 30, 12, 0)
-        with mock.patch.object(self.runner._fsutil, "read_text", side_effect=OSError("denied")):
-            self.assertEqual(self.runner.last_run("p0", when), {})
+        with mock.patch.object(self.record._fsutil, "read_text", side_effect=OSError("denied")):
+            self.assertEqual(self.record.last_run("p0", when), {})
 
     def test_a_journal_that_is_not_there_reads_as_no_run(self):
-        self.assertEqual(self.runner.last_run("no-such-mode", datetime.datetime(2026, 11, 30, 12, 0)), {})
+        self.assertEqual(self.record.last_run("no-such-mode", datetime.datetime(2026, 11, 30, 12, 0)), {})
 
     def test_an_unreadable_timestamp_is_worth_running(self):
         now = datetime.datetime(2026, 11, 30, 12, 0)
         previous = {"ok": True, "seconds": 95.0, "started_at": "not a date",
                     "git": {"commit": "abc", "dirty": False}}
-        with mock.patch.object(self.runner, "last_run", return_value=previous), \
-                mock.patch.object(self.runner, "git_state",
+        with mock.patch.object(self.record, "last_run", return_value=previous), \
+                mock.patch.object(self.record, "git_state",
                                   return_value={"commit": "abc", "dirty": False}):
-            self.assertEqual(self.runner.redundant_run("p1", now), {})
+            self.assertEqual(self.record.redundant_run("p1", now), {})
 
     def test_a_run_without_a_recorded_commit_is_worth_running(self):
         now = datetime.datetime(2026, 11, 30, 12, 0)
         previous = {"ok": True, "seconds": 95.0, "started_at": "2026-11-30T11:55:00", "git": {}}
-        with mock.patch.object(self.runner, "last_run", return_value=previous), \
-                mock.patch.object(self.runner, "git_state",
+        with mock.patch.object(self.record, "last_run", return_value=previous), \
+                mock.patch.object(self.record, "git_state",
                                   return_value={"commit": "abc", "dirty": False}):
-            self.assertEqual(self.runner.redundant_run("p1", now), {})
+            self.assertEqual(self.record.redundant_run("p1", now), {})
 
     def test_force_skips_the_guard(self):
-        with mock.patch.object(self.runner, "redundant_run") as redundant:
+        with mock.patch.object(self.record, "redundant_run") as redundant:
             self.assertEqual(self.runner._repeated_run("p1", True, {}), {})
         redundant.assert_not_called()
 
     def test_a_skipped_run_returns_the_previous_summary(self):
         previous = {"ok": True, "seconds": 95.0}
-        with mock.patch.object(self.runner, "redundant_run", return_value=previous), \
+        with mock.patch.object(self.record, "redundant_run", return_value=previous), \
                 mock.patch.object(self.runner, "run_step") as step, \
                 redirect_stdout(io.StringIO()):
             self.assertEqual(self.runner.run("p1"), previous)
