@@ -125,6 +125,36 @@ class BodySizeDerivationTest(unittest.TestCase):
                                       'layout_chars_per_line': 80})[0]
         self.assertGreaterEqual(narrow.body_size_px(), 8)
 
+    def test_with_neither_key_configured_the_sheet_is_the_input(self):
+        """The size used to be read off the column, which is this function times the
+        line length: with both keys unset the pair recursed, so a book that configured
+        nothing crashed instead of deriving anything."""
+        layout = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                      'layout_chars_per_line': 40})[0]
+        expected = int(layout.sheet_width_px() / 40)  # the solve rounds down
+        self.assertEqual(layout.body_size_px(), expected)
+        self.assertGreater(layout.body_size_px(), 0)
+
+    def test_the_derived_column_never_exceeds_the_sheet(self):
+        # the solve rounds down, so the reading measure cannot buy a text block wider
+        # than the margins leave
+        for measure in (30, 36, 40, 45, 52):
+            layout = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                          'layout_chars_per_line': measure})[0]
+            self.assertLessEqual(layout.column(), layout.sheet_width_px() + 1)
+
+    def test_a_long_measure_cannot_shrink_the_type_past_the_floor(self):
+        tight = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                     'layout_chars_per_line': 80,
+                                     'layout_body_min_ratio': 0.8})[0]
+        unfloored = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                         'layout_chars_per_line': 80,
+                                         'layout_body_min_ratio': 0.5})[0]
+        self.assertGreater(tight.body_size_px(), unfloored.body_size_px())
+        # and the floor itself follows the band's longest line, not the configured one
+        self.assertEqual(tight.body_size_px(),
+                         round(0.8 * tight.sheet_width_px() / tight.chars_per_line_max))
+
     def test_the_page_leading_comes_from_the_lead_ratio(self):
         layout = Layout.from_mapping({'layout_lead_ratio': 0.4})[0]
         self.assertEqual(layout.body_line_height(), 1.4)

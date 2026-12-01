@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 版式：正文字号改为由**版面几何**推导（纸宽 − 2×最小边距，除以每行字数，向下取整），新增可读下限 `layout_body_min_ratio`；同时修掉两处「配置从未生效」——`body_size_px()` 与 `column()` 互为输入（都取默认值时递归），以及样式表里缺 `body { font-size }` 这一行导致推导出的字号从未写进页面。本书标准版正文 12pt → 10.5pt、849 → 826 页，两份 PDF 校验通过。
 - 发布：清单与标签只按 `TOOL_VERSION` 命名（`release-<TOOL_VERSION>.json` / `v<TOOL_VERSION>`），书籍与源码版本降级为 `context`；发布档的 `tests` 与 `slow` 拆成互不重叠的两半，同一套用例不再跑三遍。
 - 基线清点：`manuscript/baselines.py --check` 恢复全绿——体积账本按嵌套的 `manuscript.files` 计数（原先永远读到 0），本就该为空的三个棘轮（`coverage` / `order` / `source-symbols`）不再被建议删除，`stability.json` 与 `coverage.json` 补上统一的基线信封。
 - 产物稳定性：新增 `audit/stability.py`，按产物种类记录页数/字节/字数/中文字的基线，越出容差即报「产物漂移」；印刷版标定改为按版面与字体配置缓存（`data/state/print-calibration.json`），同一配置重建得到同一组字号，`--recalibrate` 才重解。

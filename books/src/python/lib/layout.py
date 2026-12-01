@@ -21,7 +21,9 @@ from typing import Any
 DEFAULTS = {
     'layout_page_size': 'A4',
     'layout_page_margin': '24mm 20mm',
-    'layout_body_px': 16,           # 0 = derive from the column and the reading density
+    'layout_body_px': 0,            # 0 = derive: the sheet divided by the reading measure
+    'layout_body_min_ratio': 0.8,   # a derived size may not fall below this share of what
+                                    # the longest allowed line would give on the same sheet
     'layout_code_px': 10,
     'layout_code_line_height': 0,   # 0 = derive: the same leading as prose
     'layout_column_px': 0,          # 0 = derive from the reading measure below
@@ -63,6 +65,7 @@ _FIELD_KEYS = {name[len('layout_'):]: name for name in DEFAULTS}
 # silently different page count
 RANGES = {
     'body_px': (0, 24),          # 0 means 'derive it'
+    'body_min_ratio': (0.5, 1.0),
     'chars_per_line': (20, 80),
     'chars_per_line_min': (10, 60),
     'chars_per_line_max': (20, 90),
@@ -211,6 +214,7 @@ class Layout:
     page_size: str = DEFAULTS['layout_page_size']
     page_margin: str = DEFAULTS['layout_page_margin']
     body_px: int = DEFAULTS['layout_body_px']
+    body_min_ratio: float = DEFAULTS['layout_body_min_ratio']
     code_px: int = DEFAULTS['layout_code_px']
     code_line_height: float = DEFAULTS['layout_code_line_height']
     column_px: int = DEFAULTS['layout_column_px']
@@ -435,18 +439,42 @@ class Layout:
         floor = max(float(self.print_code_min_px), self.body_size_px() * self.code_min_ratio)
         return bool(self.print_wrap) or self._print_fit_px(columns) < floor
 
-    def body_size_px(self) -> int:
-        """The body size: explicit when configured, else derived from the column.
+    def sheet_width_px(self) -> float:
+        """What the sheet leaves for text at the margin floor, in CSS pixels.
 
-        A fixed pixel size is a decision that only suits one column width: widen the
-        column and the same 16px gives longer lines, narrower and it gives more of
-        them. Deriving from "how many characters a line should hold" is the invariant
-        that survives a different page, a different font and a different book.
+        The floor, not `print_margins_mm()`: the margin follows from the column, the
+        column follows from the body size, so reading the page here would close that
+        circle. The floor is the one width that depends on the paper alone.
+        """
+        return (self.page_size_mm()[0] - 2 * float(self.print_margin_min_mm)) * PX_PER_MM
+
+    def body_size_px(self) -> int:
+        """The body size: explicit when configured, else solved from the sheet.
+
+        A fixed pixel size only suits one column width. The invariant is the sheet: the
+        text area is the sheet less the margin floor, and a line holds `chars_per_line`
+        em of it, so the type size follows from the paper. The solve rounds down, so the
+        column it produces never exceeds the sheet and the margins are not quietly eaten.
+
+        Reading it off `column()` was a cycle — `column()` is `chars_per_line` times this
+        function — so with neither key configured the pair recursed instead of deriving
+        anything, and the "derived from the column" promise was never kept: the answer
+        was the 16px default. The sheet cannot depend on the answer, so it is the input.
+
+        The floor keeps a narrow sheet or a long measure from solving to type nobody can
+        read: no less than `body_min_ratio` of what the longest line the reading band
+        allows would give on the same sheet.
         """
         if self.body_px:
             return int(self.body_px)
-        derived = round(self.column() / max(1, self.chars_per_line))
-        return max(8, min(24, int(derived)))
+        if self.column_px:
+            # an explicit column is an independent input, so the size may be read off it
+            derived = self.column_px / max(1, self.chars_per_line)
+        else:
+            derived = self.sheet_width_px() / max(1, self.chars_per_line)
+        longest = max(1, int(self.chars_per_line_max))
+        floor = round(self.body_min_ratio * self.sheet_width_px() / longest)
+        return max(1, max(floor, min(24, int(derived))))
 
     def code_line_height_value(self) -> float:
         """Leading inside a code block: explicit, or the prose leading.
