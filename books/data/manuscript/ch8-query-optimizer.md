@@ -3116,7 +3116,7 @@ TableFilter 链:
 **外连接处理（`TableFilter.next()`，`TableFilter.java:492-499`）：**
 
 ```java
-// TableFilter.java:492-499
+// TableFilter.java:495-502
             // if no more rows found, try the null row (for outer joins only)
             if (state == AFTER_LAST) {
                 if (joinOuter && !foundOne) {
