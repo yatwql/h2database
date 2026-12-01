@@ -2,17 +2,32 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
-> 软件：bookwright — 源码分析成书工具 v0.4
-> 版本：v0.4
+> 软件：bookwright — 源码分析成书工具 v0.5
+> 版本：v0.5
 > 定位：**版本变更记录，只留当前开发段**——写“变了什么”；问题编号与修复细节见
 > `review-findings.md`，设计理由见 `technical.md`。已发布版本由 git 标签保留。
 
 ---
 
+## [0.5] - 2026-12-02
+
+### 变更
+
+- 发布链路提速约一半（570s → 276s，`--force` 全量）：`p2` 的独立步骤改为分相位并行（`build` → `{lint, gates}` ∥ `{tests, order}` ∥ `{slow}` → `deliver`）；`order` 复用 `tests` 写下的 junit，只跑逆序一遍；同 HEAD 干净树上通过的 `p1` 可顶替 `p2` 的 `lint`/`gates`/`tests`。
+- 复用窗口必须自证：运行记录写明产出了哪些产物，缓存只在文件仍在且不早于那次运行时生效；`write_manifest` 遇到缺产物抛错（退出码 2）而不是静默跳过。
+- 门禁档位：`build` 移到 `p1`/`p2` 头部——读 `dist/` 的门禁过去判的是上一次交付，全新克隆直接判红；`fast-gates` 退出这两档（它是 `gates` 的真子集，并由用例钉住该包含关系）。
+- 引擎拆分：`check_runner.py` 按「策略 / 执行 / 运行记录」拆成三个模块（新增 `check_record.py`、`check_lanes.py`），入口行为不变。
+- 版式：正文字号改为由**版面几何**推导（纸宽 − 2×最小边距 ÷ 每行字数，向下取整），新增可读下限 `layout_body_min_ratio`；同时修掉「推导从未生效」的两处——`body_size_px()` 与 `column()` 互为输入、样式表缺 `body { font-size }` 一行。本书标准版 849 → 826 页。
+- 体积：新增 `render/pdf_size.py`，用 pikepdf 只重写文件结构（对象流、xref 流、内容流再压），字体程序原样搬运；本书 `pdf_optimize` 关闭（ghostscript 会重建 CJK 的 `/ToUnicode`），标准版 9.66 → 9.03 MB。
+- 字体：`verify_pdf` 增 `FONT_SWAP`——字体集与 `data/baselines/pdf-fonts.json` 不一致时提醒重测 gs 安全性，只提醒不判红；`--record-fonts` 记录当前字体集。
+- 基线清点：`manuscript/baselines.py --check` 恢复全绿——体积账本按嵌套的 `manuscript.files` 计数，本就该为空的三个棘轮不再被建议删除，`stability.json` 与 `coverage.json` 补上统一信封。
+
 ## [0.4] - 2026-12-01
 
 ### 变更
 
+- 版式：正文字号改为由**版面几何**推导（纸宽 − 2×最小边距，除以每行字数，向下取整），新增可读下限 `layout_body_min_ratio`；同时修掉两处「配置从未生效」——`body_size_px()` 与 `column()` 互为输入（都取默认值时递归），以及样式表里缺 `body { font-size }` 这一行导致推导出的字号从未写进页面。本书标准版正文 12pt → 10.5pt、849 → 826 页，两份 PDF 校验通过。
+- 门禁档位：`build` 移到 `p1`/`p2` 头部——读 `dist/` 的门禁过去判的是上一次交付，全新克隆直接判红；`fast-gates` 退出这两档（它是 `gates` 的真子集，并在用例里钉住这个包含关系）；`tests`/`slow` 输出 `--durations=10`。
 - 发布：清单与标签只按 `TOOL_VERSION` 命名（`release-<TOOL_VERSION>.json` / `v<TOOL_VERSION>`），书籍与源码版本降级为 `context`；发布档的 `tests` 与 `slow` 拆成互不重叠的两半，同一套用例不再跑三遍。
 - 基线清点：`manuscript/baselines.py --check` 恢复全绿——体积账本按嵌套的 `manuscript.files` 计数（原先永远读到 0），本就该为空的三个棘轮（`coverage` / `order` / `source-symbols`）不再被建议删除，`stability.json` 与 `coverage.json` 补上统一的基线信封。
 - 产物稳定性：新增 `audit/stability.py`，按产物种类记录页数/字节/字数/中文字的基线，越出容差即报「产物漂移」；印刷版标定改为按版面与字体配置缓存（`data/state/print-calibration.json`），同一配置重建得到同一组字号，`--recalibrate` 才重解。

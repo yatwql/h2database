@@ -141,6 +141,14 @@ class PrintEditionTest(unittest.TestCase):
                 '<h1 id="a">Chapter One</h1><p>text</p>'
                 '<h1 id="b">Chapter Two</h1></div></body></html>'
             )
+        # the geometric solver reads the faces' own advances; a host without a CJK face
+        # measures 0 and the solver declines. Pin the measurement so the arithmetic is
+        # what these cases test — `test_lib_fonts_policy` owns "a real face measures
+        # something", and it skips when no face is installed.
+        fonts = _fixture.load_module(self.root, "fonts")
+        advance = mock.patch.object(fonts, "mean_advance_em", return_value=0.6)
+        advance.start()
+        self.addCleanup(advance.stop)
         self.parts = [
             {
                 "html": '<h1 id="a">Chapter One</h1>',

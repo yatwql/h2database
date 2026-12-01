@@ -228,6 +228,24 @@ class PrintStylesheetTest(unittest.TestCase):
             css = _shell.apply_layout(_shell.STYLE)
         self.assertIn("max-width: 512px", css)
 
+    def test_the_derived_body_size_reaches_the_stylesheet(self):
+        """The stylesheet had a substitution rule but no literal for it to replace.
+
+        `_style_rules` maps `body { font-size: 16px;` to the configured size, and the
+        stylesheet carried no such line, so every build rendered at the browser default
+        whatever the layout derived — the one place where a configured number was
+        silently ignored.
+        """
+        with mock.patch.dict(_config.THRESHOLDS, {"layout_body_px": 13}):
+            css = _shell.apply_layout(_shell.STYLE)
+        # the whole sheet has other 13px rules (breadcrumbs, TOC levels), so the
+        # assertion has to be the body block itself or it passes without the fix
+        start = css.index("\nbody {\n") + 1  # not the `html, body {` line
+        body = css[start:]
+        body = body[: body.index("}")]
+        self.assertIn("font-size: 13px", body)
+        self.assertNotIn("font-size: 16px", body)
+
     def test_the_printed_code_size_follows_the_width_budget(self):
         columns = int(_config.THRESHOLDS.get("ascii_max_cols", 100))
         css = _shell.apply_layout(_shell.STYLE)

@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -19,7 +20,6 @@ import _fixture
 TAGS = ("layer:infra", "tier:fast")
 
 _fixture.ensure_tools_path()
-
 
 
 class OtherBookChangeTest(unittest.TestCase):
@@ -247,11 +247,271 @@ class RunStepTest(unittest.TestCase):
             self.assertEqual(self.runner.run_step("gates", self.log)["code"], 0)
 
 
+class ArtifactGuardTest(unittest.TestCase):
+    """A cached run answers for the delivery it produced, or it does not answer.
+
+    `dist/` is gitignored, so a passing `p2` whose `deliver` never ran, one that
+    shipped another manuscript, and one that shipped this one are the same revision on
+    the same clean tree. The run's own record of what it produced is the difference.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
+        self.runner = _fixture.load_module(self.root, "check_runner")
+        self.when = datetime.datetime(2026, 11, 30, 12, 0)
+
+    def previous(self, **overrides) -> dict:
+        base = {
+            "ok": True,
+            "seconds": 95.0,
+            "started_at": "2026-11-30T11:55:00",
+            "git": {"commit": "abc", "dirty": False},
+            "steps": [{"step": "build", "code": 0}, {"step": "deliver", "code": 0}],
+            "artifacts": {"merged.md": 10},
+        }
+        base.update(overrides)
+        return base
+
+    def stale(self) -> dict:
+        return {"commit": "abc", "dirty": False}
+
+    def write_artifact(self, name: str, mtime: float = 0.0) -> str:
+        path = os.path.join(self.record._config.DIST_DIR, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("payload")
+        if mtime:
+            os.utime(path, (mtime, mtime))
+        return path
+
+    def reuse(self, previous: dict) -> dict:
+        with (
+            mock.patch.object(self.record, "last_run", return_value=previous),
+            mock.patch.object(self.record, "git_state", return_value=self.stale()),
+        ):
+            return self.record.redundant_run("p2", self.when)
+
+    def test_a_cached_run_whose_artifact_is_gone_is_worth_running(self):
+        self.assertEqual(self.reuse(self.previous()), {})
+
+    def test_a_cached_run_whose_artifact_is_older_than_it_is_worth_running(self):
+        started = datetime.datetime.fromisoformat("2026-11-30T11:55:00").timestamp()
+        self.write_artifact("merged.md", started - 60)
+        self.assertEqual(self.reuse(self.previous()), {})
+
+    def test_a_cached_run_answers_while_its_artifact_is_still_there(self):
+        started = datetime.datetime.fromisoformat("2026-11-30T11:55:00").timestamp()
+        self.write_artifact("merged.md", started + 3)
+        self.assertEqual(self.reuse(self.previous()), self.previous())
+
+    def test_a_run_states_the_artifacts_it_left_behind(self):
+        for path in self.runner.artifact_paths("build"):
+            self.write_artifact(os.path.basename(path), 1.0)
+        ok = {"step": "build", "code": 0, "seconds": 0.1}
+        with (
+            mock.patch.object(self.runner, "run_step", return_value=ok),
+            redirect_stdout(io.StringIO()),
+        ):
+            summary = self.runner.run("p1", only="build", archive=False)
+        self.assertEqual(
+            sorted(summary["artifacts"]),
+            sorted(os.path.basename(path) for path in self.runner.artifact_paths("build")),
+        )
+
+
+class LanesTest(unittest.TestCase):
+    """The lanes of a tier: what runs together, and what each lane keeps in order."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.lanes = _fixture.load_module(self.root, "check_lanes")
+        self.runner = _fixture.load_module(self.root, "check_runner")
+
+    def ok(self, step: str) -> dict:
+        return {"step": step, "code": 0, "seconds": 0.0}
+
+    def test_the_lanes_run_at_the_same_time(self):
+        together = threading.Barrier(2, timeout=5)
+
+        def execute(step: str) -> dict:
+            if step in ("build", "slow"):
+                together.wait()
+            return self.ok(step)
+
+        results = self.lanes.run_lanes(((("build",), ("slow",)),), ("build", "slow"), execute)
+        self.assertEqual([row["step"] for row in results], ["build", "slow"])
+
+    def test_order_inside_a_lane_is_kept_and_the_results_keep_the_tiers_order(self):
+        def execute(step: str) -> dict:
+            return self.ok(step)
+
+        results = self.lanes.run_lanes(
+            ((("tests", "order"), ("slow",)),), ("tests", "slow", "order"), execute
+        )
+        # `order` waits for the report `tests` writes; the record still reads in the
+        # tier's order, not in whatever order the lanes happened to finish
+        self.assertEqual([row["step"] for row in results], ["tests", "slow", "order"])
+
+    def test_a_failure_stops_the_lanes_from_starting_anything_new(self):
+        seen = []
+
+        def execute(step: str) -> dict:
+            seen.append(step)
+            return {"step": step, "code": 1 if step == "slow" else 0, "seconds": 0.0}
+
+        results = self.lanes.run_lanes(
+            ((("build",), ("slow",)), (("deliver",),)),
+            ("build", "slow", "deliver"),
+            execute,
+        )
+        self.assertNotIn("deliver", seen)
+        self.assertEqual([row["step"] for row in results if row["code"]], ["slow"])
+
+    def test_the_next_phase_starts_only_after_this_one_has_finished(self):
+        seen = []
+        lanes_done = threading.Barrier(2, timeout=5)
+
+        def execute(step: str) -> dict:
+            if step in ("build", "slow"):
+                lanes_done.wait()
+            seen.append(step)
+            return self.ok(step)
+
+        results = self.lanes.run_lanes(
+            ((("build",), ("slow",)), (("deliver",),)),
+            ("build", "slow", "deliver"),
+            execute,
+        )
+        # the barrier proves both lanes were in flight at once; `deliver` then writes
+        # the artifacts nothing else may be building
+        self.assertEqual(seen[-1], "deliver")
+        self.assertEqual([row["step"] for row in results], ["build", "slow", "deliver"])
+
+    def test_an_exception_from_a_step_is_raised_in_the_caller(self):
+        def execute(step: str) -> dict:
+            raise RuntimeError(f"{step} exploded")
+
+        with self.assertRaises(RuntimeError):
+            self.lanes.run_lanes(((("build",),),), ("build",), execute)
+
+    def test_only_the_release_tier_is_split_into_phases(self):
+        self.assertNotIn("p0", self.runner.PHASES)
+        self.assertNotIn("p1", self.runner.PHASES)
+        steps = self.runner.MODES["p2"][1]
+        # `build` and `deliver` write `dist/`, so each gets a phase of its own: the
+        # suite snapshots that directory and would blame itself for a neighbour's write
+        self.assertEqual(
+            self.runner.phases_for("p2", steps),
+            (
+                (("build",),),
+                (("lint", "gates"), ("tests", "order"), ("slow",)),
+                (("deliver",),),
+            ),
+        )
+
+    def test_a_narrowed_release_keeps_only_the_steps_it_names(self):
+        self.assertEqual(self.runner.phases_for("p2", ("tests", "order")), ((("tests", "order"),),))
+        self.assertEqual(self.runner.phases_for("p2", ()), ())
+        self.assertEqual(self.runner.phases_for("p0", ("lint", "tests")), ((("lint", "tests"),),))
+        # a step the table does not place still runs, in its own phase at the end
+        self.assertEqual(
+            self.runner.phases_for("p2", ("deliver", "lint")),
+            ((("lint",),), (("deliver",),)),
+        )
+
+
+class CrossTierReuseTest(unittest.TestCase):
+    """A passing `p1` answers three of `p2`'s steps, and never the other three."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.lanes = _fixture.load_module(self.root, "check_lanes")
+        self.record = _fixture.load_module(self.root, "check_record")
+        self.runner = _fixture.load_module(self.root, "check_runner")
+
+    def p1(self, *steps: str) -> dict:
+        return {
+            "ok": True,
+            "seconds": 95.0,
+            "started_at": "2026-11-30T11:55:00",
+            "marker": "not tier_slow",
+            "git": {"commit": "abc", "dirty": False},
+            "steps": [{"step": step, "code": 0} for step in steps],
+        }
+
+    def release_steps(self, previous: dict, **kwargs) -> list[str]:
+        seen = []
+
+        def fake_step(step, log_path, timeout=0, marker="", domains=None):
+            seen.append(step)
+            return {"step": step, "code": 0, "seconds": 0.0}
+
+        def fake_redundant(mode, _when, _selection=None):
+            return previous if mode == "p1" else {}
+
+        with (
+            mock.patch.object(self.record, "redundant_run", side_effect=fake_redundant),
+            mock.patch.object(self.runner, "run_step", side_effect=fake_step),
+            redirect_stdout(io.StringIO()),
+        ):
+            summary = self.runner.run("p2", archive=False, **kwargs)
+        # the lanes finish in whatever order they can; the record keeps the tier's order
+        executed = [row["step"] for row in summary["steps"]]
+        self.assertEqual(sorted(seen), sorted(executed))
+        return executed
+
+    def test_a_passing_p1_answers_lint_gates_and_tests_for_the_release(self):
+        previous = self.p1("build", "lint", "gates", "tests")
+        # and only those: the slow suite, the order probe and the artifacts are this
+        # tier's own work
+        self.assertEqual(self.release_steps(previous), ["build", "slow", "order", "deliver"])
+
+    def test_a_p1_that_only_linted_answers_only_that(self):
+        previous = self.p1("lint")
+        self.assertEqual(
+            self.release_steps(previous),
+            ["build", "gates", "tests", "slow", "order", "deliver"],
+        )
+
+    def test_a_p1_with_another_marker_is_not_the_same_selection(self):
+        previous = dict(self.p1("build", "lint", "gates", "tests"), marker="tier_fast")
+        self.assertEqual(
+            self.release_steps(previous),
+            ["build", "lint", "gates", "tests", "slow", "order", "deliver"],
+        )
+
+    def test_a_narrowed_release_borrows_nothing(self):
+        previous = self.p1("build", "lint", "gates", "tests")
+        self.assertEqual(self.release_steps(previous, only="tests"), ["tests"])
+
+    def test_the_release_hands_deliver_to_the_lane_executor_as_the_last_phase(self):
+        """`deliver` writes what the gates read, so nothing runs beside it."""
+        with (
+            mock.patch.object(self.record, "redundant_run", return_value={}),
+            mock.patch.object(self.lanes, "run_lanes", return_value=[]) as run_lanes,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("p2", archive=False)
+        phases = run_lanes.call_args.args[0]
+        self.assertEqual(phases[-1], (("deliver",),))
+        self.assertNotIn(
+            "deliver", [step for phase in phases[:-1] for lane in phase for step in lane]
+        )
+
+
 class ModesAndSummaryTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
         self.runner = _fixture.load_module(self.root, "check_runner")
 
     def test_historical_names_resolve_to_their_mode(self):
@@ -282,7 +542,7 @@ class ModesAndSummaryTest(unittest.TestCase):
         ok = {"step": "lint", "code": 0, "seconds": 0.1}
         with (
             mock.patch.object(self.runner, "run_step", return_value=ok),
-            mock.patch.object(self.runner, "_record_perf") as record,
+            mock.patch.object(self.record, "_record_perf") as record,
             redirect_stdout(io.StringIO()),
         ):
             summary = self.runner.run("p0", archive=True, only="lint")
@@ -298,7 +558,7 @@ class ModesAndSummaryTest(unittest.TestCase):
         bad = {"step": "lint", "code": 1, "seconds": 0.1}
         with (
             mock.patch.object(self.runner, "run_step", return_value=bad),
-            mock.patch.object(self.runner, "_record_perf"),
+            mock.patch.object(self.record, "_record_perf"),
             redirect_stdout(io.StringIO()),
         ):
             summary = self.runner.run("p0", archive=True, only="lint")
@@ -316,25 +576,23 @@ class ModesAndSummaryTest(unittest.TestCase):
         self.assertIn('"ok": true', buffer.getvalue())
 
     def test_report_paths_live_under_logs(self):
-        log, payload = self.runner.report_paths("p0", datetime.datetime(2026, 11, 24, 11, 13, 22))
+        log, payload = self.record.report_paths("p0", datetime.datetime(2026, 11, 24, 11, 13, 22))
         self.assertTrue(log.endswith("check-p0-2026-11-24.log"))
         self.assertTrue(payload.endswith("check-p0-2026-11-24.jsonl"))
 
     def test_perf_recording_survives_a_missing_module(self):
         with mock.patch.object(
-            self.runner.importlib, "import_module", side_effect=ImportError("no perf")
+            self.record.importlib, "import_module", side_effect=ImportError("no perf")
         ):
-            self.runner._record_perf({"mode": "p0", "seconds": 1.0, "steps": []})
-        with mock.patch.object(self.runner.importlib, "import_module") as load:
-            self.runner._record_perf({"mode": "p1", "seconds": 2.0, "steps": []})
+            self.record._record_perf({"mode": "p0", "seconds": 1.0, "steps": []})
+        with mock.patch.object(self.record.importlib, "import_module") as load:
+            self.record._record_perf({"mode": "p1", "seconds": 2.0, "steps": []})
         load.assert_called_once_with("audit.perf_baseline")
 
     def test_machine_info_names_the_python_and_the_book(self):
         info = self.runner.machine_info()
         self.assertIn("python", info)
         self.assertTrue(info["book_root"])
-
-
 
 
 class RunnerEdgeBranchesTest(unittest.TestCase):
@@ -344,6 +602,7 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
+        self.record = _fixture.load_module(self.root, "check_record")
         self.mod = _fixture.load_module(self.root, "check_runner")
 
     def test_a_missing_test_directory_yields_no_scoped_suites(self):
@@ -372,9 +631,9 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
             self.assertIsNone(self.mod._command("lint-changed"))
 
     def test_the_pytest_counts_are_read_out_of_the_summary_line(self):
-        counts = self.mod.pytest_counts("1 failed, 2147 passed, 4 skipped, 2 deselected")
+        counts = self.record.pytest_counts("1 failed, 2147 passed, 4 skipped, 2 deselected")
         self.assertEqual(counts, {"failed": 1, "passed": 2147, "skipped": 4, "deselected": 2})
-        self.assertEqual(self.mod.pytest_counts("no summary here"), {})
+        self.assertEqual(self.record.pytest_counts("no summary here"), {})
 
     def test_an_unparsable_date_among_the_logs_is_skipped(self):
         import datetime
@@ -384,7 +643,7 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
         for name in ("check-p0-2026-13-45.log", "check-p0-20200101.log", "notes.txt"):
             with open(os.path.join(logs, name), "w", encoding="utf-8") as handle:
                 handle.write("x\n")
-        self.mod._prune_logs(logs, datetime.datetime(2026, 11, 25))
+        self.record._prune_logs(logs, datetime.datetime(2026, 11, 25))
         remaining = sorted(os.listdir(logs))
         # the impossible date is skipped, the old one is removed, the stray stays
         self.assertNotIn("check-p0-20200101.log", remaining)

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Thin wrapper: run the books toolchain without typing python paths.
 #
+# The toolchain is a general method; a book is an input it is pointed at. `bookctl new`
+# scaffolds one from configuration and templates — nothing in the toolchain is written
+# per book, so a second book needs no code change.
+#
 #   books/scripts/bookctl status            # book + config + LLM status
 #   books/scripts/bookctl analyze           # source -> manuscript
 #   books/scripts/bookctl build             # manuscript -> markdown + html

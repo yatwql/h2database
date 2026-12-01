@@ -37,6 +37,7 @@ STYLE = r"""
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { min-height: 100vh; }
 body {
+    font-size: 16px;
     font-family: var(--font-sans);
     font-synthesis: none;   /* fake bold cannot be embedded: Chromium writes Type3 glyphs */
     line-height: 1.8; color: #333; background: #fafafa;

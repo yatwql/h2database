@@ -9,7 +9,9 @@ runner stops on the first failure, and the exit code states the reason.
   python release.py publish --title "…"   # gate, then write the manifest
   python release.py manifest              # rewrite the manifest from current artifacts
 
-What is released is the **toolchain**, and it is named after `TOOL_VERSION` only. The
+The toolchain is a general method: it does not know which book it is building, and a
+release of it must not be named after one. What is released is the **toolchain**, and it
+is named after `TOOL_VERSION` only. The
 book a release was built against is context, not identity: the manifest records the
 book's version and the analysed source's version under `context`, and nothing in the
 record's name, title or tag ever depends on them. A toolchain that released itself as
@@ -122,8 +124,30 @@ def manifest_path() -> str:
     return os.path.join(_config.DIST_DIR, f"release-{release_version()}.json")
 
 
+def missing_artifacts() -> list[str]:
+    """Delivery artifacts that are not in `dist/`, in the table's order.
+
+    `write_manifest` used to skip a missing name, so a manifest could describe a release
+    whose delivery never happened. A record that silently omits what it cannot see is
+    worse than no record: the next reader believes it.
+    """
+    dist = _config.DIST_DIR
+    return [name for name in artifacts() if not os.path.isfile(os.path.join(dist, name))]
+
+
 def write_manifest(title: str = "") -> str:
-    """Record versions, artifact sizes/hashes and the commit that produced them."""
+    """Record versions, artifact sizes/hashes and the commit that produced them.
+
+    Raises rather than skipping what it cannot see: a manifest that silently omits a
+    missing artifact describes a release whose delivery did not happen, and the next
+    reader believes it.
+    """
+    missing = missing_artifacts()
+    if missing:
+        # a precondition, not a step failure: nothing is recorded, exit code 2
+        raise _errors.ToolError(
+            f"the delivery is incomplete, refusing to record it: {', '.join(missing)}", 2
+        )
     snapshot = status()
     files = {}
     for name, size in snapshot["artifacts"].items():

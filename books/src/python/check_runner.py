@@ -4,6 +4,10 @@
 Modelled on investor-review's test-runner: the runner owns the orchestration,
 the shell wrappers only forward, and every run leaves a report behind.
 
+The tiers are the toolchain's own: which tests run, which gates run, and what a tier is
+called never depend on the book being built. A tier reads the active book's config the
+way every other module does, and nothing here names one.
+
   python check_runner.py --mode docs        # documentation/ manuscript only
   python check_runner.py --mode code        # toolchain source only
   python check_runner.py --mode tests       # test sources only
@@ -17,10 +21,13 @@ Reports land in books/logs/, one pair per mode per day:
 check-<mode>-<YYYYMMDD>.log is the day's journal (every run appended, each with a
 header) and check-<mode>-<YYYYMMDD>.jsonl holds one summary line per run. A second
 granularity per-run file turned a working day into a pile of fragments, and the run
-someone wants to look at is never the newest one.
+someone wants to look at is never the newest one. Writing and reading that record —
+the journal, the timing history, the re-run guard — is `check_record`'s job; this
+file decides what to run.
 
 Exit codes: 0 pass, 1 a step failed, 2 usage/environment error.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,7 +36,6 @@ import importlib.util
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -37,10 +43,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import check_lanes as _lanes
+import check_record as _record
 from lib import _config, _errors, _fsutil, _log, status
-
-GIT_TIMEOUT = 10
-
 
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -53,47 +58,65 @@ def book_root() -> str:
 
 def repo_root() -> str:
     return os.path.dirname(book_root())
+
+
 def src_rel() -> str:
-    return os.path.relpath(PY_ROOT, repo_root()).replace(os.sep, '/')
+    return os.path.relpath(PY_ROOT, repo_root()).replace(os.sep, "/")
+
+
 def test_rel() -> str:
-    return os.path.relpath(os.path.join(book_root(), 'src', 'test'),
-                           repo_root()).replace(os.sep, '/')
+    return os.path.relpath(os.path.join(book_root(), "src", "test"), repo_root()).replace(
+        os.sep, "/"
+    )
+
+
 # This script only ever runs verification, so its log directory is decided before the
 # logger is first built: otherwise the handler opens the production run log at import
 # and creates it (empty) even though every line goes to the gate directory afterwards.
-LOG = _log.get_logger('check')
+LOG = _log.get_logger("check")
 
 # Fast tier: the structural gates that never depend on prose or artifacts.
-FAST_GATES = ('architecture,script_contract,style_schema,llm_policy,'
-              'versions,file_length,traces,portability')
+FAST_GATES = (
+    "architecture,script_contract,style_schema,llm_policy,versions,file_length,traces,portability"
+)
 
 MODES = {
     # Domain modes: a docs-only edit never pays for the code suite, a tests-only
     # edit never pays for the manuscript gates. The tier still decides what counts
     # as correct; these only decide what is worth running now.
-    'docs': ('documentation edit', ('lint-changed', 'gates-changed')),
-    'code': ('code edit', ('lint-changed', 'gates-changed', 'tests-changed')),
-    'tests': ('test edit', ('lint-changed', 'tests-changed')),
-    'quick': ('local edit', ('lint-changed', 'fast-gates', 'gates-changed',
-                             'tests-changed')),
-    'p0': ('commit gate', ('lint', 'fast-gates', 'tests')),
-    'p1': ('merge gate', ('lint', 'fast-gates', 'gates', 'tests')),
-    'p2': ('release gate', ('lint', 'fast-gates', 'gates', 'tests', 'slow', 'order',
-                            'deliver')),
+    "docs": ("documentation edit", ("lint-changed", "gates-changed")),
+    "code": ("code edit", ("lint-changed", "gates-changed", "tests-changed")),
+    "tests": ("test edit", ("lint-changed", "tests-changed")),
+    "quick": ("local edit", ("lint-changed", "fast-gates", "gates-changed", "tests-changed")),
+    "p0": ("commit gate", ("lint", "fast-gates", "tests")),
+    # `build` first: the gates that read the merged manuscript and the delivered
+    # artifacts were judging the previous build, and a fresh checkout has none.
+    # `fast-gates` is not repeated here — its eight gates are inside `gates`, and
+    # `test_fast_gates_are_inside_check` keeps that true.
+    "p1": ("merge gate", ("build", "lint", "gates", "tests")),
+    "p2": ("release gate", ("build", "lint", "gates", "tests", "slow", "order", "deliver")),
 }
 # Tests that spawn a runner process: correct at commit time, too slow to scope.
-SPAWNING_TESTS = ('test_check_runner_flow',)
+SPAWNING_TESTS = ("test_check_runner_flow",)
 
-ALIASES = {'fast': 'p0', 'full': 'p1', 'release': 'p2', 'q': 'quick',
-           'd': 'docs', 'c': 'code', 't': 'tests'}
+ALIASES = {
+    "fast": "p0",
+    "full": "p1",
+    "release": "p2",
+    "q": "quick",
+    "d": "docs",
+    "c": "code",
+    "t": "tests",
+}
 
 # Which files belong to which domain. 'docs' also covers the manuscript, the
 # config and the templates: they are prose and policy, not programs.
 MODE_DOMAINS = {
-    'docs': ('docs',),
-    'code': ('code',),
-    'tests': ('tests',),
+    "docs": ("docs",),
+    "code": ("code",),
+    "tests": ("tests",),
 }
+
 
 # A changed path selects the gates and tests that can actually be wrong. The
 # mapping is deliberately coarse: it narrows a run, it never narrows what counts
@@ -106,22 +129,28 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
     the scoped runner asks which gates that area can invalidate. Two tables would
     drift the moment a directory moves.
     """
+
     def rel(path: str) -> str:
-        return os.path.relpath(path, repo_root()).replace(os.sep, '/') + '/'
+        return os.path.relpath(path, repo_root()).replace(os.sep, "/") + "/"
 
     return (
-        (rel(os.path.join(book_root(), 'src', 'test')), 'tests', ''),
-        (rel(os.path.join(book_root(), 'src', 'python')), 'code',
-         'architecture,script_contract'),
-        (rel(_config.MANUSCRIPT_DIR), 'docs',
-         'structure,captions,content_volume,audit_exercises,content_depth,style_rules'),
-        (rel(_config.CONFIG_DIR), 'docs', 'style_schema,style_rules,content_volume'),
-        (rel(os.path.join(book_root(), 'data')), 'docs', 'structure,versions'),
-        (rel(os.path.join(book_root(), 'docs')), 'docs',
-         'doc_drift,doc_archive,plan_coverage,traces,audit_links'),
-        (rel(os.path.join(book_root(), 'data', 'baselines')), 'docs', 'content_volume'),
-        (rel(os.path.join(repo_root(), '.github')), 'infra', ''),
-        (rel(os.path.join(book_root(), 'scripts')), 'infra', ''),
+        (rel(os.path.join(book_root(), "src", "test")), "tests", ""),
+        (rel(os.path.join(book_root(), "src", "python")), "code", "architecture,script_contract"),
+        (
+            rel(_config.MANUSCRIPT_DIR),
+            "docs",
+            "structure,captions,content_volume,audit_exercises,content_depth,style_rules",
+        ),
+        (rel(_config.CONFIG_DIR), "docs", "style_schema,style_rules,content_volume"),
+        (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),
+        (
+            rel(os.path.join(book_root(), "docs")),
+            "docs",
+            "doc_drift,doc_archive,plan_coverage,traces,audit_links",
+        ),
+        (rel(os.path.join(book_root(), "data", "baselines")), "docs", "content_volume"),
+        (rel(os.path.join(repo_root(), ".github")), "infra", ""),
+        (rel(os.path.join(book_root(), "scripts")), "infra", ""),
     )
 
 
@@ -132,11 +161,11 @@ def domain_rows() -> tuple[tuple[str, str], ...]:
 
 def domain_of(path: str) -> str:
     for fragment, domain in domain_rows():
-        if path.startswith(fragment) or fragment.strip('/') in path:
+        if path.startswith(fragment) or fragment.strip("/") in path:
             return domain
     if _inside_another_book(path):
-        return 'other-book'
-    return 'infra'
+        return "other-book"
+    return "infra"
 
 
 def _inside_another_book(path: str) -> bool:
@@ -146,8 +175,7 @@ def _inside_another_book(path: str) -> bool:
     nothing about this book's toolchain, so it must not be classified as
     infrastructure — that classification is what pulls every gate into a run.
     """
-    target = os.path.realpath(path if os.path.isabs(path)
-                              else os.path.join(repo_root(), path))
+    target = os.path.realpath(path if os.path.isabs(path) else os.path.join(repo_root(), path))
     active = os.path.realpath(book_root())
     for root in _config.candidate_books(active):
         real = os.path.realpath(root)
@@ -178,53 +206,134 @@ def gates_for_table() -> tuple[tuple[str, str], ...]:
 # the slow objects, and twice more inside the order probe) and spent nine minutes of a
 # twelve-minute gate repeating itself.
 MODE_MARKERS = {
-    'p0': 'tier_fast',
-    'p1': 'not tier_slow',
-    'p2': 'not tier_slow',
+    "p0": "tier_fast",
+    "p1": "not tier_slow",
+    "p2": "not tier_slow",
 }
+
+# Which delivered file each step leaves in `dist/`. The record names the ones a run
+# produced, because the directory itself is gitignored: from `HEAD` and the tree, a
+# delivery that happened and one that never ran look the same.
+STEP_ARTIFACTS = {
+    "build": ("merged_md", "merged_html"),
+    "deliver": ("merged_pdf", "merged_epub"),
+}
+
+
+def artifact_paths(step: str) -> tuple[str, ...]:
+    """The `dist/` files a step writes, resolved from the active book's config."""
+    return tuple(getattr(_config, name)() for name in STEP_ARTIFACTS.get(step, ()))
+
+
+# What a reused `p1` proves, and what it does not. A passing `p1` on the same clean
+# `HEAD` inside the re-run window ran `build`, read the same `gates` table and ran the
+# same `tests` selection this tier would run — so those three are already answered by
+# its record, and its `tests` step left the junit report `order` reads as the normal
+# pass. It does not prove the slow suite (p1 leaves it out), order independence (p1
+# never asks), or any artifact (`p1` builds the merged manuscript but delivers nothing,
+# which is why `deliver` still runs and no release may rest on the p1 record).
+SUBSUMES = {"p2": ("lint", "gates", "tests")}
+
+# The phases of a tier: each phase is a group of lanes run at the same time, and the
+# phases run in order. A lane is a group of steps that keep their order (`tests` writes
+# the report `order` reads).
+#
+# `build` and `deliver` stand alone, in the first and the last phase, because they are the
+# steps that write `dist/`: the test suite snapshots that directory when its session
+# starts and compares it when the session ends (`src/test/_isolation.py`), so a build
+# running beside the suite is reported as the suite having written production artifacts.
+# Everything between them shares nothing: `{lint,gates}` read what the build wrote,
+# `{tests,order}` hand one report over, `slow` touches neither.
+PHASES = {
+    "p2": (
+        (("build",),),
+        (("lint", "gates"), ("tests", "order"), ("slow",)),
+        (("deliver",),),
+    )
+}
+
+
+def phases_for(key: str, steps: tuple[str, ...]) -> tuple[tuple[tuple[str, ...], ...], ...]:
+    """The tier's phases with the steps this run kept, empty lanes and phases dropped.
+
+    A tier with no phase table is one phase of one lane in the tier's own order, which
+    keeps the table a statement about `p2` rather than a new way every tier runs. A step
+    the table does not place still runs, in a phase of its own at the end.
+    """
+    table = PHASES.get(key)
+    if not table:
+        return ((steps,),) if steps else ()
+    phases = []
+    for phase in table:
+        lanes = tuple(tuple(step for step in lane if step in steps) for lane in phase)
+        lanes = tuple(lane for lane in lanes if lane)
+        if lanes:
+            phases.append(lanes)
+    placed = {step for phase in table for lane in phase for step in lane}
+    stray = tuple(step for step in steps if step not in placed)
+    if stray:
+        phases.append((stray,))
+    return tuple(phases)
 
 
 def machine_info() -> dict:
     """What the run happened on — the first thing to check when a tier differs."""
     return {
-        'python': platform.python_version(),
-        'platform': platform.platform(),
-        'cpus': os.cpu_count(),
-        'locale': os.environ.get('LC_ALL') or os.environ.get('LANG') or '',
-        'book_root': book_root(),
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "cpus": os.cpu_count(),
+        "locale": os.environ.get("LC_ALL") or os.environ.get("LANG") or "",
+        "book_root": book_root(),
     }
 
 
-def select_steps(steps: tuple[str, ...], only: str = '', skip: str = '') -> tuple[str, ...]:
+def select_steps(steps: tuple[str, ...], only: str = "", skip: str = "") -> tuple[str, ...]:
     """Restrict a tier's steps (`--only a,b` / `--skip c`); order is preserved."""
-    wanted = [name.strip() for name in only.split(',') if name.strip()]
-    dropped = {name.strip() for name in skip.split(',') if name.strip()}
-    chosen = tuple(step for step in steps if (not wanted or step in wanted)
-                   and step not in dropped)
+    wanted = [name.strip() for name in only.split(",") if name.strip()]
+    dropped = {name.strip() for name in skip.split(",") if name.strip()}
+    chosen = tuple(step for step in steps if (not wanted or step in wanted) and step not in dropped)
     unknown = ({*wanted} | dropped) - set(steps)
     if unknown:
-        raise SystemExit(f'error: unknown step(s) for this tier: {sorted(unknown)}')
+        raise SystemExit(f"error: unknown step(s) for this tier: {sorted(unknown)}")
     return chosen
 
 
-def tests_command(marker: str = '') -> list[str]:
+def tests_junit_path() -> str:
+    """Where the `tests` step leaves its report, for the order probe to read.
+
+    One path per run: `run()` clears it before the first step, so the probe can only
+    ever reuse a report this run produced.
+    """
+    return os.path.join(_gate_log_dir(), "tests-junit.xml")
+
+
+def tests_command(marker: str = "") -> list[str]:
     """Pytest command for a marker expression; unittest when pytest is absent."""
-    if importlib.util.find_spec('pytest') is not None:
-        command = [PY, '-m', 'pytest', test_rel(), '-q']
+    if importlib.util.find_spec("pytest") is not None:
+        command = [PY, "-m", "pytest", test_rel(), "-q"]
         if marker:
-            command += ['-m', marker]
+            command += ["-m", marker]
         return command
-    return [PY, os.path.join(PY_ROOT, 'make.py'), 'test']
+    return [PY, os.path.join(PY_ROOT, "make.py"), "test"]
 
 
 def changed_files() -> list[str]:
     """Paths touched in the working tree, staged or not (repo-relative)."""
     try:
-        diff = subprocess.run(['git', 'diff', '--name-only', 'HEAD'],
-                              cwd=repo_root(), capture_output=True, text=True, check=False)
+        diff = subprocess.run(
+            ["git", "diff", "--name-only", "HEAD"],
+            cwd=repo_root(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         untracked = subprocess.run(
-            ['git', 'ls-files', '--others', '--exclude-standard'],
-            cwd=repo_root(), capture_output=True, text=True, check=False)
+            ["git", "ls-files", "--others", "--exclude-standard"],
+            cwd=repo_root(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     except OSError:
         return []
     paths = set()
@@ -240,8 +349,8 @@ def gates_for_change(changed: list[str]) -> str:
     for path in changed:
         for fragment, gates in table:
             if fragment in path:
-                wanted += [gate for gate in gates.split(',') if gate not in wanted]
-    return ','.join(wanted)
+                wanted += [gate for gate in gates.split(",") if gate not in wanted]
+    return ",".join(wanted)
 
 
 def tests_for_change(changed: list[str]) -> list[str]:
@@ -250,86 +359,118 @@ def tests_for_change(changed: list[str]) -> list[str]:
     Modules that spawn the runner itself are excluded: they re-run whole tiers as
     subprocesses, which turns a scoped run into a full one. p0/p1 still run them.
     """
-    test_dir = os.path.join(book_root(), 'src', 'test')
+    test_dir = os.path.join(book_root(), "src", "test")
     try:
-        available = {name[:-3] for name in os.listdir(test_dir)
-                     if name.startswith('test_') and name.endswith('.py')}
+        available = {
+            name[:-3]
+            for name in os.listdir(test_dir)
+            if name.startswith("test_") and name.endswith(".py")
+        }
     except OSError:
         return []
     picked: set[str] = set()
     for path in changed:
-        if not path.endswith('.py'):
+        if not path.endswith(".py"):
             continue
-        if '/src/test/' in path:
+        if "/src/test/" in path:
             picked.add(os.path.basename(path)[:-3])
             continue
-        if '/src/python/' not in path:
+        if "/src/python/" not in path:
             continue
-        rel = path.split('/src/python/', 1)[1][:-3]
-        parts = rel.split('/')
+        rel = path.split("/src/python/", 1)[1][:-3]
+        parts = rel.split("/")
         stem = parts[-1]
-        prefixes = [f'test_{stem}', f'test_{parts[0]}_{stem}' if len(parts) > 1 else '']
+        prefixes = [f"test_{stem}", f"test_{parts[0]}_{stem}" if len(parts) > 1 else ""]
         for name in available:
-            if any(name == prefix or name.startswith(prefix + '_')
-                   for prefix in prefixes if prefix):
+            if any(
+                name == prefix or name.startswith(prefix + "_") for prefix in prefixes if prefix
+            ):
                 picked.add(name)
     return sorted(picked - set(SPAWNING_TESTS))
 
 
-def _command(step: str, marker: str = '',
-             domains: tuple[str, ...] | None = None) -> list[str] | None:
+def _command(
+    step: str, marker: str = "", domains: tuple[str, ...] | None = None
+) -> list[str] | None:
     """Shell command for one step (None means the step is skipped with a note)."""
-    if step == 'lint':
+    if step == "lint":
         # The pinned ruff in books/.venv is the authority; a ruff from PATH may be
         # a different version with different rules (same reason the toolchain runs
         # on .venv only). The config is passed explicitly: ruff discovers it from the
         # working directory, and this runs from the repository root, so without it
         # the gate silently linted with ruff's defaults instead of the book's rules.
-        config = ['--config', os.path.join(book_root(), 'pyproject.toml')]
-        if importlib.util.find_spec('ruff') is not None:
-            return [PY, '-m', 'ruff', 'check', *config, src_rel(), test_rel()]
-        if shutil.which('ruff'):
-            return ['ruff', 'check', *config, src_rel(), test_rel()]
-        if shutil.which('uvx'):
-            return ['uvx', 'ruff', 'check', *config, src_rel(), test_rel()]
+        config = ["--config", os.path.join(book_root(), "pyproject.toml")]
+        if importlib.util.find_spec("ruff") is not None:
+            return [PY, "-m", "ruff", "check", *config, src_rel(), test_rel()]
+        if shutil.which("ruff"):
+            return ["ruff", "check", *config, src_rel(), test_rel()]
+        if shutil.which("uvx"):
+            return ["uvx", "ruff", "check", *config, src_rel(), test_rel()]
         return None
-    if step == 'lint-changed':
-        files = [path for path in scoped_changes(domains) if path.endswith('.py')]
+    if step == "lint-changed":
+        files = [path for path in scoped_changes(domains) if path.endswith(".py")]
         if not files:
             return None
-        if importlib.util.find_spec('ruff') is not None:
-            config = ['--config', os.path.join(book_root(), 'pyproject.toml')]
-            return [PY, '-m', 'ruff', 'check', *config, *files]
+        if importlib.util.find_spec("ruff") is not None:
+            config = ["--config", os.path.join(book_root(), "pyproject.toml")]
+            return [PY, "-m", "ruff", "check", *config, *files]
         return None
-    if step == 'gates-changed':
+    if step == "gates-changed":
         gates = gates_for_change(scoped_changes(domains))
         if not gates:
             return None
-        return [PY, os.path.join(PY_ROOT, 'make.py'), 'check', '--only', gates]
-    if step == 'tests-changed':
+        return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", gates]
+    if step == "tests-changed":
         modules = tests_for_change(scoped_changes(domains))
         if not modules:
             return None
-        tests_dir = os.path.relpath(os.path.join(book_root(), 'src', 'test'), repo_root())
+        tests_dir = os.path.relpath(os.path.join(book_root(), "src", "test"), repo_root())
         # Same tier filter as p0: a scoped run must stay in the fast tier,
         # otherwise it can pull in the slow suites that spawned this selection.
-        return [PY, '-m', 'pytest', '-q', '-m', 'tier_fast',
-                *(os.path.join(tests_dir, f'{name}.py') for name in modules)]
-    if step == 'fast-gates':
-        return [PY, os.path.join(PY_ROOT, 'make.py'), 'check', '--only', FAST_GATES]
-    if step == 'gates':
-        return [PY, os.path.join(PY_ROOT, 'make.py'), 'check', '--keep-going']
-    if step == 'tests':
-        return tests_command(marker)
-    if step == 'slow':
+        return [
+            PY,
+            "-m",
+            "pytest",
+            "-q",
+            "-m",
+            "tier_fast",
+            *(os.path.join(tests_dir, f"{name}.py") for name in modules),
+        ]
+    if step == "build":
+        return [PY, os.path.join(PY_ROOT, "make.py"), "build"]
+    if step == "fast-gates":
+        return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--only", FAST_GATES]
+    if step == "gates":
+        return [PY, os.path.join(PY_ROOT, "make.py"), "check", "--keep-going"]
+    if step == "tests":
+        command = tests_command(marker)
+        if command and command[1:3] == ["-m", "pytest"]:
+            # the same report the order probe would otherwise spend a whole suite run
+            # producing: the two questions are "does it pass" and "does it pass in the
+            # other order", and both start from one answer
+            command = [*command, f"--junitxml={tests_junit_path()}"]
+        return command
+    if step == "slow":
         # only the slow objects: they are what `tests` left out at this tier, so the
         # pair covers the suite without either pass re-running the other's work
-        return [PY, '-m', 'pytest', test_rel(), '-q', '-m', 'tier_slow']
-    if step == 'order':
-        # test-order dependence: the suite runs twice, normal and reversed
-        return [PY, os.path.join(PY_ROOT, 'audit', 'order_dependence.py')]
-    if step == 'deliver':
-        return [PY, os.path.join(PY_ROOT, 'make.py'), 'deliver']
+        # `--durations` costs nothing and is the only per-test visibility these two
+        # expensive steps have; the next round is ranked from it
+        return [PY, "-m", "pytest", test_rel(), "-q", "-m", "tier_slow", "--durations=10"]
+    if step == "order":
+        # test-order dependence: the reverse pass is a suite run, the normal pass is the
+        # report the `tests` step already wrote. Reusing it keeps the same selection, so
+        # the comparison stays honest; with no report (an `--only order` run) the probe
+        # falls back to running both orders itself
+        return [
+            PY,
+            os.path.join(PY_ROOT, "audit", "order_dependence.py"),
+            "--normal-junit",
+            tests_junit_path(),
+            "--marker",
+            MODE_MARKERS["p2"],
+        ]
+    if step == "deliver":
+        return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
     raise KeyError(step)
 
 
@@ -337,221 +478,74 @@ def resolve_mode(mode: str) -> str:
     """Accept p0/p1/p2 and their historical names (fast/full/release)."""
     key = ALIASES.get(mode, mode).lower()
     if key not in MODES:
-        raise SystemExit(f'error: unknown mode {mode!r}; expected quick|p0|p1|p2')
+        raise SystemExit(f"error: unknown mode {mode!r}; expected quick|p0|p1|p2")
     return key
 
 
-def run_step(step: str, log_path: str, timeout: float = 1800.0,
-             marker: str = '', domains: tuple[str, ...] | None = None) -> dict:
+def run_step(
+    step: str,
+    log_path: str,
+    timeout: float = 1800.0,
+    marker: str = "",
+    domains: tuple[str, ...] | None = None,
+) -> dict:
     """Run one step, tee its output into the report, and summarise the result."""
     command = _command(step, marker, domains)
     started = time.perf_counter()
     if command is None:
-        return {'step': step, 'code': 0, 'seconds': 0.0, 'argv': [],
-                'skipped': 'tool not available'}
+        return {
+            "step": step,
+            "code": 0,
+            "seconds": 0.0,
+            "argv": [],
+            "skipped": "tool not available",
+        }
     env = dict(os.environ)
-    env['BOOK_LOG_DIR'] = _gate_log_dir()
-    if step == 'tests':
+    env["BOOK_LOG_DIR"] = _gate_log_dir()
+    if step == "tests":
         # a test that shells out (a gate, a renderer, an entry point) starts a process
         # that carries none of pytest's markers: without this, the child writes into the
         # book's own log and the suite's isolation guard fails the run for it
-        env['BOOK_TEST_MODE'] = '1'
-    if step == 'slow':
-        env['BOOK_SLOW'] = '1'
+        env["BOOK_TEST_MODE"] = "1"
+    if step == "slow":
+        env["BOOK_SLOW"] = "1"
     try:
-        proc = subprocess.run(command, cwd=repo_root(), capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', env=env,
-                              timeout=timeout, check=False)
+        proc = subprocess.run(
+            command,
+            cwd=repo_root(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=timeout,
+            check=False,
+        )
     except subprocess.TimeoutExpired:
         elapsed = round(time.perf_counter() - started, 2)
-        _append_log(log_path, f'\n=== {step}: timed out after {timeout}s ===\n')
-        print(f'  FAIL {step} (timeout after {timeout}s)')
-        return {'step': step, 'code': 124, 'seconds': elapsed, 'timeout': timeout}
+        _append_log(log_path, f"\n=== {step}: timed out after {timeout}s ===\n")
+        _lanes.say(f"  FAIL {step} (timeout after {timeout}s)")
+        return {"step": step, "code": 124, "seconds": elapsed, "timeout": timeout}
     elapsed = round(time.perf_counter() - started, 2)
-    _append_log(log_path,
-                f'\n=== {step}: {" ".join(command)} '
-                f'(rc={proc.returncode}, {elapsed}s) ===\n'
-                f'{proc.stdout or ""}{proc.stderr or ""}')
+    _append_log(
+        log_path,
+        f"\n=== {step}: {' '.join(command)} "
+        f"(rc={proc.returncode}, {elapsed}s) ===\n"
+        f"{proc.stdout or ''}{proc.stderr or ''}",
+    )
     if proc.returncode != 0:
-        tail = (proc.stdout or proc.stderr or '').strip().splitlines()[-5:]
-        print(f'  FAIL {step} (rc={proc.returncode}, {elapsed}s)')
-        for line in tail:
-            print(f'    {line}')
+        tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-5:]
+        _lanes.say(
+            f"  FAIL {step} (rc={proc.returncode}, {elapsed}s)\n"
+            + "\n".join(f"    {line}" for line in tail)
+        )
     else:
-        print(f'  ok   {step} ({elapsed}s)')
-    result = {'step': step, 'code': proc.returncode, 'seconds': elapsed,
-              'argv': command}
-    counts = pytest_counts(f'{proc.stdout or ""}{proc.stderr or ""}')
+        _lanes.say(f"  ok   {step} ({elapsed}s)")
+    result = {"step": step, "code": proc.returncode, "seconds": elapsed, "argv": command}
+    counts = _record.pytest_counts(f"{proc.stdout or ''}{proc.stderr or ''}")
     if counts:
-        result['counts'] = counts
+        result["counts"] = counts
     return result
-
-
-def pytest_counts(output: str) -> dict:
-    """Passed/failed/skipped the suite reported, so a run is readable as numbers.
-
-    The summary says a step failed; how much of the suite ran is only in the log
-    text. These counts make "the gate caught one failure out of 1100" visible from
-    the record alone.
-    """
-    counts = {}
-    for name in ('passed', 'failed', 'skipped', 'errors', 'deselected'):
-        match = re.search(r'(\d+)\s+' + name + r'\b', output)
-        if match:
-            counts[name.rstrip('s')] = int(match.group(1))
-    return counts
-
-
-def git_state(root: str) -> dict:
-    """The revision the gate judged, and whether the tree was dirty.
-
-    A gate run answers "is this tree good"; without the revision the record cannot
-    say which tree it meant, and a later reader has no way to reproduce it.
-    """
-    def run(*args: str) -> str:
-        try:
-            proc = subprocess.run(['git', *args], cwd=root, capture_output=True,
-                                  text=True, encoding='utf-8', check=False, timeout=GIT_TIMEOUT)
-        except (OSError, subprocess.SubprocessError):  # pragma: no cover - no git
-            return ''
-        return proc.stdout.strip() if proc.returncode == 0 else ''
-
-    return {'commit': run('rev-parse', '--short', 'HEAD'),
-            'dirty': bool(run('status', '--porcelain'))}
-
-
-def last_durations() -> dict[str, float]:
-    """Seconds the newest run of each mode took, from the timing history.
-
-    A caller with a wall-clock budget (an agent turn, a CI job) needs this before it
-    starts a gate, not after: `p1` is minutes and a module's tests are one second.
-    """
-    try:
-        perf = importlib.import_module('audit.perf_baseline')
-    except ImportError:  # pragma: no cover - audit layer always present here
-        return {}
-    seen: dict[str, float] = {}
-    for run_row in perf.history():
-        mode = str(run_row.get('mode') or '')
-        if mode and mode not in seen:
-            seen[mode] = float(run_row.get('seconds') or 0.0)
-    return seen
-
-
-def _record_perf(summary: dict) -> None:
-    """Feed the timing history so delivery-speed regressions are visible."""
-    try:
-        perf = importlib.import_module('audit.perf_baseline')
-    except ImportError:  # pragma: no cover - audit layer always present here
-        return
-    perf.record({'ts': datetime.datetime.now().isoformat(timespec='seconds'),
-                 'mode': summary.get('mode', ''),
-                 'seconds': summary.get('seconds', 0.0),
-                 'steps': summary.get('steps', [])})
-
-
-# A day is the unit a person looks back at, so the day is the file: the run log is
-# appended to, and each run's summary is one line in the jsonl beside it. There is
-# nothing to delete when a run passes — and nothing to lose when one fails: the
-# failing run keeps its own section inside the same day's log.
-def _prune_logs(logs: str, now: datetime.datetime) -> None:
-    """Delete run reports and rollups older than the configured retention."""
-    # one retention governs every log: the rotating file and these reports
-    days = _log.retention_days()
-    cutoff = (now - datetime.timedelta(days=days)).date()
-    try:
-        names = os.listdir(logs)
-    except OSError:
-        return  # no directory, nothing to prune
-    for name in names:
-        # `check-<mode>-<date>.<ext>`: ISO today, the compact form from older runs
-        match = re.match(r'check-(?:[a-z0-9-]*?-)?(\d{4}-\d{2}-\d{2}|\d{8})(?:-|\.)', name)
-        if match is None:
-            continue
-        token, fmt = match.group(1), ('%Y-%m-%d' if '-' in match.group(1) else '%Y%m%d')
-        try:
-            stamp = datetime.datetime.strptime(token, fmt).date()
-        except ValueError:
-            continue
-        if stamp >= cutoff:
-            continue
-        try:
-            os.remove(os.path.join(logs, name))
-        except OSError as exc:  # pragma: no cover - already gone
-            LOG.debug('could not prune %s: %s', name, exc)
-
-
-def report_paths(mode: str, when: datetime.datetime) -> tuple[str, str]:
-    """The day's journal for this mode: one log and one jsonl, appended per run.
-
-    The date is ISO (`2026-11-24`), as in the archive and the snapshots: a filename a
-    person can read, and a lexicographic order that is still chronological.
-    """
-    directory = os.path.join(book_root(), 'logs')
-    _fsutil.ensure_dir(directory)
-    base = os.path.join(directory, f'check-{mode}-{when:%Y-%m-%d}')
-    return base + '.log', base + '.jsonl'
-
-
-def _log_size(path: str) -> int:
-    """Bytes already in the journal; 0 when it does not exist yet."""
-    try:
-        return os.path.getsize(path)
-    except OSError:
-        return 0
-
-
-# A gate costs minutes, and a turn has one budget: re-running the same tier twice in a
-# row buys nothing (the tree did not change, so neither will the answer). This is the
-# rule `CLAUDE.md` used to ask a reader to remember, moved into the runner.
-RERUN_WINDOW_MINUTES = 10
-
-
-def last_run(mode: str, when: datetime.datetime) -> dict:
-    """The newest recorded run of this mode today, or {} when there is none."""
-    _log, journal = report_paths(mode, when)
-    if not os.path.isfile(journal):
-        return {}
-    try:
-        rows = [line for line in _fsutil.read_text(journal).splitlines() if line.strip()]
-    except (OSError, ValueError):
-        return {}
-    for line in reversed(rows):
-        try:
-            payload = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-    return {}
-
-
-def redundant_run(mode: str, when: datetime.datetime, selection: dict | None = None) -> dict:
-    """The earlier run that makes this one a repeat, or {} when it is worth running.
-
-    Only a *passing* run of the same `HEAD` with a clean tree counts: a dirty tree can
-    differ between two runs with the same revision, and a failing run is exactly what a
-    re-run is for. A narrowed run (`--only`, `--skip`, `--marker`) is never a repeat of
-    the full tier: it answers a different question about the same tree.
-    """
-    if any(value for value in (selection or {}).values()):
-        return {}
-    previous = last_run(mode, when)
-    if not previous or not previous.get('ok'):
-        return {}
-    recorded = previous.get('git') or {}
-    current = git_state(repo_root())
-    if recorded.get('dirty') or current.get('dirty'):
-        return {}
-    if not recorded.get('commit') or recorded.get('commit') != current.get('commit'):
-        return {}
-    try:
-        started = datetime.datetime.fromisoformat(str(previous.get('started_at')))
-    except (TypeError, ValueError):
-        return {}
-    if (when - started).total_seconds() > RERUN_WINDOW_MINUTES * 60:
-        return {}
-    return previous
 
 
 def churn_files() -> list[str]:
@@ -562,48 +556,95 @@ def churn_files() -> list[str]:
     definition: a path that disappears from the whitespace-blind diff had nothing else
     to say.
     """
+
     def names(*extra: str) -> set[str]:
         try:
-            proc = subprocess.run(['git', 'diff', '--name-only', *extra],
-                                  cwd=repo_root(), capture_output=True, text=True,
-                                  encoding='utf-8', check=False)
+            proc = subprocess.run(
+                ["git", "diff", "--name-only", *extra],
+                cwd=repo_root(),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
         except OSError:  # pragma: no cover - no git binary
             return set()
         return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
 
-    return sorted(names() - names('-w'))
+    return sorted(names() - names("-w"))
 
 
 def _append_log(path: str, text: str) -> None:
     """Append to the run log; a missing directory is recreated, not fatal.
 
     The report is diagnostic: if it cannot be written the tier result still
-    stands, so this never raises.
+    stands, so this never raises. The lanes append to the same journal, so the write
+    holds the lock that keeps one step's section out of another's.
     """
     try:
         _fsutil.ensure_dir(path)
-        with open(path, 'a', encoding='utf-8') as fh:
-            fh.write(text)
+        with _lanes.APPEND_LOCK:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(text)
     except OSError as exc:  # pragma: no cover - disk full / permissions
-        print(f'  [warn] cannot write the run log {path}: {exc}', file=sys.stderr)
+        print(f"  [warn] cannot write the run log {path}: {exc}", file=sys.stderr)
 
 
 def _repeated_run(key: str, force: bool, selection: dict) -> dict:
     """The earlier run this one would repeat, with the line explaining the skip."""
     if force:
         return {}
-    previous = redundant_run(key, datetime.datetime.now(), selection)
+    previous = _record.redundant_run(key, datetime.datetime.now(), selection)
     if not previous:
         return {}
-    print(f'=== check {key}: skipped, the same tree passed '
-          f'{previous.get("seconds", 0):.0f}s ago '
-          f'({RERUN_WINDOW_MINUTES} min window; --force to run again) ===')
+    print(
+        f"=== check {key}: skipped, the same tree passed "
+        f"{previous.get('seconds', 0):.0f}s ago "
+        f"({_record.RERUN_WINDOW_MINUTES} min window; --force to run again) ==="
+    )
     return previous
 
 
-def run(mode: str, *, archive: bool = True, as_json: bool = False,
-        only: str = '', skip: str = '', timeout: float = 1800.0,
-        marker: str = '', force: bool = False) -> dict:
+def _borrowed_steps(
+    key: str, steps: tuple[str, ...], force: bool, selection: dict
+) -> tuple[str, ...]:
+    """The steps an earlier tier already answered for this tree (see `SUBSUMES`).
+
+    Only the recorded steps count: a `p1` that ran with `--only` covered less than the
+    tier it is named after, and borrowing its three steps would skip work nobody did.
+    A narrowed run of this tier asks its own question about the same tree, so it borrows
+    nothing — the same rule that makes a narrowed run worth repeating.
+    """
+    if force or any(selection.values()):
+        return ()
+    wanted = tuple(step for step in SUBSUMES.get(key, ()) if step in steps)
+    if not wanted:
+        return ()
+    previous = _record.redundant_run("p1", datetime.datetime.now(), {})
+    if (previous.get("marker") or "") != MODE_MARKERS.get(key, ""):
+        return ()
+    answered = {row.get("step") for row in previous.get("steps") or ()}
+    borrowed = tuple(step for step in wanted if step in answered)
+    if borrowed:
+        print(
+            f"=== check {key}: {', '.join(borrowed)} answered by the p1 that passed "
+            f"{previous.get('seconds', 0):.0f}s ago (same tree, "
+            f"{_record.RERUN_WINDOW_MINUTES} min window) ==="
+        )
+    return borrowed
+
+
+def run(
+    mode: str,
+    *,
+    archive: bool = True,
+    as_json: bool = False,
+    only: str = "",
+    skip: str = "",
+    timeout: float = 1800.0,
+    marker: str = "",
+    force: bool = False,
+) -> dict:
     """Run the steps of ``mode`` and return the summary (machine info included).
 
     A repeat of a run that already passed on the same clean `HEAD` inside the re-run
@@ -611,65 +652,94 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
     key = resolve_mode(mode)
-    previous = _repeated_run(key, force, {'only': only, 'skip': skip, 'marker': marker})
+    previous = _repeated_run(key, force, {"only": only, "skip": skip, "marker": marker})
     if previous:
         return previous
     label, all_steps = MODES[key]
-    if key == 'quick':
+    if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
+    borrowed = _borrowed_steps(key, steps, force, {"only": only, "skip": skip, "marker": marker})
+    steps = tuple(step for step in steps if step not in borrowed)
     # a verification run keeps its own log: the shared run log under `books/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise
     # buries it. The variable is restored below, so a case that drives the runner
     # in-process does not inherit the redirect.
     _log.redirect(_gate_log_dir())
+    if "tests" not in borrowed:
+        # this run's report only: a probe that read another run's report would compare
+        # two trees. A borrowed `tests` is the exception — its report is the normal pass.
+        try:
+            os.remove(tests_junit_path())
+        except OSError:
+            pass
     now = datetime.datetime.now()
-    log_path, jsonl_path = report_paths(key, now)
-    log_offset = _log_size(log_path) if archive else 0
+    log_path, jsonl_path = _record.report_paths(key, now)
+    log_offset = _record._log_size(log_path) if archive else 0
     if archive:
-        _append_log(log_path, f'\n# ===== {now:%Y-%m-%d %H:%M:%S} mode={key} ({label}) '
-                              f'{len(steps)} step(s) =====\n')
-    print(f'=== check {key} ({label}): {len(steps)} step(s) ===')
-    results = []
+        _append_log(
+            log_path,
+            f"\n# ===== {now:%Y-%m-%d %H:%M:%S} mode={key} ({label}) {len(steps)} step(s) =====\n",
+        )
+    print(f"=== check {key} ({label}): {len(steps)} step(s) ===")
     started = time.perf_counter()
-    active_marker = marker or MODE_MARKERS.get(key, '')
+    active_marker = marker or MODE_MARKERS.get(key, "")
     domains = MODE_DOMAINS.get(key)
-    for step in steps:
-        result = run_step(step, log_path, timeout, active_marker, domains)
-        results.append(result)
-        if result['code'] != 0:
-            break
+    # the phases of the tier: lanes that share nothing run at once, a phase that writes
+    # `dist/` runs alone, and the record keeps the tier's order
+    results = _lanes.run_lanes(
+        phases_for(key, steps),
+        steps,
+        lambda step: run_step(step, log_path, timeout, active_marker, domains),
+    )
     elapsed = round(time.perf_counter() - started, 2)
-    failed = [r for r in results if r['code'] != 0]
-    summary = {'mode': key, 'label': label, 'ok': not failed,
-               'started_at': now.isoformat(timespec='seconds'),
-               'seconds': elapsed, 'steps': results, 'marker': active_marker,
-               'machine': machine_info(), 'git': git_state(repo_root()),
-               'log': log_path if archive else '', 'json': jsonl_path if archive else ''}
-    report = ''
+    failed = [r for r in results if r["code"] != 0]
+    summary = {
+        "mode": key,
+        "label": label,
+        "ok": not failed,
+        "started_at": now.isoformat(timespec="seconds"),
+        "seconds": elapsed,
+        "steps": results,
+        "artifacts": _record.produced_artifacts(
+            path for result in results for path in artifact_paths(result["step"])
+        ),
+        "marker": active_marker,
+        "machine": machine_info(),
+        "git": _record.git_state(repo_root()),
+        "log": log_path if archive else "",
+        "json": jsonl_path if archive else "",
+    }
+    report = ""
     if failed:
-        summary['failed_step'] = failed[0]['step']
+        summary["failed_step"] = failed[0]["step"]
     if archive:
-        summary['log_offset'] = log_offset
-        summary['log_len'] = max(0, _log_size(log_path) - log_offset)
-        _record_perf(summary)
-        _append_log(jsonl_path, json.dumps(summary, ensure_ascii=False) + '\n')
-        _prune_logs(os.path.join(book_root(), 'logs'), now)
+        summary["log_offset"] = log_offset
+        summary["log_len"] = max(0, _record._log_size(log_path) - log_offset)
+        _record._record_perf(summary)
+        _append_log(jsonl_path, json.dumps(summary, ensure_ascii=False) + "\n")
+        _record._prune_logs(os.path.join(book_root(), "logs"), now)
         report = log_path
     else:
-        report = ''
-    LOG.info('check %s -> %s (%.2fs, %d steps)',
-             key, 'pass' if not failed else 'fail', elapsed, len(results))
-    for line in status.render(not failed, f'check {key}（{label}）', elapsed,
-                              results[-1]['code'] if results else 0).splitlines():
-        LOG.info('  %s', line)
+        report = ""
+    LOG.info(
+        "check %s -> %s (%.2fs, %d steps)",
+        key,
+        "pass" if not failed else "fail",
+        elapsed,
+        len(results),
+    )
+    for line in status.render(
+        not failed, f"check {key}（{label}）", elapsed, results[-1]["code"] if results else 0
+    ).splitlines():
+        LOG.info("  %s", line)
     if as_json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
-        verdict = '✅ pass' if not failed else f"❌ fail at {failed[0]['step']}"
-        print(f'{verdict}  ({elapsed}s)', end='')
+        verdict = "✅ pass" if not failed else f"❌ fail at {failed[0]['step']}"
+        print(f"{verdict}  ({elapsed}s)", end="")
         if archive and report:
-            print(f'  → {os.path.relpath(report, repo_root())}')
+            print(f"  → {os.path.relpath(report, repo_root())}")
         else:
             print()
     return summary
@@ -677,57 +747,82 @@ def run(mode: str, *, archive: bool = True, as_json: bool = False,
 
 def _gate_log_dir() -> str:
     """Where a verification run keeps its own log: `<book>/logs/gate`."""
-    return os.path.join(book_root(), 'logs', 'gate')
+    return os.path.join(book_root(), "logs", "gate")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--mode', default='p0',
-                        help='p0 (commit) | p1 (merge) | p2 (release); aliases fast/full/release')
-    parser.add_argument('--json', action='store_true', help='machine-readable summary')
-    parser.add_argument('--no-archive', action='store_true', help='do not write a report')
-    parser.add_argument('--only', default='', help='comma-separated steps to run')
-    parser.add_argument('--skip', default='', help='comma-separated steps to skip')
-    parser.add_argument('--timeout', type=float, default=1800.0,
-                        help='per-step timeout in seconds (default 1800)')
-    parser.add_argument('--marker', default='',
-                        help='pytest marker expression overriding the tier default')
-    parser.add_argument('--print-tests', action='store_true',
-                        help='print the test modules the current diff can reach, then stop')
-    parser.add_argument('--estimate', action='store_true',
-                        help='print the last measured duration of each mode, then stop')
-    parser.add_argument('--force', action='store_true',
-                        help='run even when the same tree passed inside the re-run window')
-    parser.add_argument('--churn', action='store_true',
-                        help='list the format-only changes in the working tree, then stop')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--mode",
+        default="p0",
+        help="p0 (commit) | p1 (merge) | p2 (release); aliases fast/full/release",
+    )
+    parser.add_argument("--json", action="store_true", help="machine-readable summary")
+    parser.add_argument("--no-archive", action="store_true", help="do not write a report")
+    parser.add_argument("--only", default="", help="comma-separated steps to run")
+    parser.add_argument("--skip", default="", help="comma-separated steps to skip")
+    parser.add_argument(
+        "--timeout", type=float, default=1800.0, help="per-step timeout in seconds (default 1800)"
+    )
+    parser.add_argument(
+        "--marker", default="", help="pytest marker expression overriding the tier default"
+    )
+    parser.add_argument(
+        "--print-tests",
+        action="store_true",
+        help="print the test modules the current diff can reach, then stop",
+    )
+    parser.add_argument(
+        "--estimate",
+        action="store_true",
+        help="print the last measured duration of each mode, then stop",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="run even when the same tree passed inside the re-run window",
+    )
+    parser.add_argument(
+        "--churn",
+        action="store_true",
+        help="list the format-only changes in the working tree, then stop",
+    )
     args = parser.parse_args(argv)
     if args.churn:
         churn = churn_files()
         for name in churn:
             print(name)
         if churn:
-            print('revert: git checkout -- ' + ' '.join(churn))
+            print("revert: git checkout -- " + " ".join(churn))
         return 1 if churn else 0
     if args.estimate:
         # the wall-clock budget of a turn is the caller's to pick, and the history is the
         # only honest number to pick it from: a run of `p1` is minutes, a module's tests are one.
-        for key, seconds in sorted(last_durations().items()):
-            print(f'{key}: {seconds:.0f}s (last measured)')
-        if not last_durations():
-            print('no run history yet')
+        for key, seconds in sorted(_record.last_durations().items()):
+            print(f"{key}: {seconds:.0f}s (last measured)")
+        if not _record.last_durations():
+            print("no run history yet")
         return 0
     if args.print_tests:
         # the fastest loop is one module's tests, not a tier: this answers "which"
         modules = tests_for_change(changed_files())
-        test_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'test'))
-        print(' '.join(os.path.join(test_dir, name + '.py') for name in modules) or '(none)')
+        test_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "test"))
+        print(" ".join(os.path.join(test_dir, name + ".py") for name in modules) or "(none)")
         return 0
-    summary = run(args.mode, archive=not args.no_archive, as_json=args.json,
-                  only=args.only, skip=args.skip, timeout=args.timeout,
-                  marker=args.marker, force=args.force)
-    return 0 if summary['ok'] else 1
+    summary = run(
+        args.mode,
+        archive=not args.no_archive,
+        as_json=args.json,
+        only=args.only,
+        skip=args.skip,
+        timeout=args.timeout,
+        marker=args.marker,
+        force=args.force,
+    )
+    return 0 if summary["ok"] else 1
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

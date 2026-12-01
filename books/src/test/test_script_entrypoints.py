@@ -24,9 +24,35 @@ TOOL_FOR = {'to_epub.py': 'pandoc', 'pdf_toc_links.py': 'playwright',
             'pdf_from_html.py': 'playwright'}
 
 
+_BROWSER: list = []
+
+
+def has_browser() -> bool:
+    """True when playwright *and* its chromium build are on this host.
+
+    `find_spec('playwright')` answers a different question: a runner can have the
+    package without the browser download, and every renderer then fails at launch —
+    which is a missing tool, not a broken script.
+    """
+    if _BROWSER:
+        return _BROWSER[0]
+    found = False
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            found = os.path.exists(playwright.chromium.executable_path)
+    except Exception:  # a missing package or a failed launch is "no browser" either way
+        found = False
+    _BROWSER.append(found)
+    return found
+
+
 def has_tool(name: str) -> bool:
     if name == 'pandoc':
         return bool(shutil.which('pandoc'))
+    if name == 'playwright':
+        return has_browser()
     return importlib.util.find_spec(name) is not None
 
 

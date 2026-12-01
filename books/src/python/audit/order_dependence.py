@@ -95,7 +95,9 @@ def collect(reverse: bool = False, only: list[str] | None = None) -> dict[str, s
     return cast(Any, result).outcomes
 
 
-def collect_pytest(reverse: bool, only: list[str] | None = None) -> dict[str, str]:
+def collect_pytest(
+    reverse: bool, only: list[str] | None = None, marker: str = ""
+) -> dict[str, str]:
     """{test id: outcome} from one pytest run in the requested module order.
 
     The loader above imports every module before the first case runs, so a module that
@@ -119,8 +121,9 @@ def collect_pytest(reverse: bool, only: list[str] | None = None) -> dict[str, st
     paths = [os.path.join(TEST_DIR, f"{name}.py") for name in names]
     with tempfile.TemporaryDirectory() as tmp:
         junit = os.path.join(tmp, "junit.xml")
+        selection = ["-m", marker] if marker else []
         try:
-            subprocess.run([sys.executable, "-m", "pytest", *paths, "-q",
+            subprocess.run([sys.executable, "-m", "pytest", *paths, *selection, "-q",
                             "-p", "no:cacheprovider", f"--junitxml={junit}"],
                            cwd=os.path.dirname(TEST_DIR), check=False,
                            capture_output=True, text=True)
@@ -257,7 +260,12 @@ def _worker(reverse: bool, only: str) -> int:
     return 0
 
 
-def run_both(only: str = '', timeout: float = 1800.0) -> dict:
+def run_both(
+    only: str = '',
+    timeout: float = 1800.0,
+    normal_junit: str = '',
+    marker: str = '',
+) -> dict:
     """Compare the two orders, measured with the runner the gate itself uses.
 
     Two pytest runs (one per order) instead of two in-process loaders: the loader
@@ -268,8 +276,13 @@ def run_both(only: str = '', timeout: float = 1800.0) -> dict:
     """
     del timeout  # pytest owns its own limits; the parameter stays for the CLI
     only_list = [item.strip() for item in only.split(',') if item.strip()] or None
-    normal = collect_pytest(False, only_list)
-    reverse = collect_pytest(True, only_list)
+    # the normal-order pass is the same information a tier's own `tests` step already
+    # produced: reading that report instead of running the suite again is the whole
+    # saving, and it cannot answer differently — it is the same pytest, same selection
+    normal = _outcomes_from_junit(normal_junit) if normal_junit else {}
+    if not normal:
+        normal = collect_pytest(False, only_list, marker)
+    reverse = collect_pytest(True, only_list, marker)
     if not normal or not reverse:
         raise SystemExit('error: pytest produced no report for one of the orders')
     return compare(normal, reverse)
@@ -282,6 +295,11 @@ def main(argv: list[str] | None = None) -> int:
                         help='worker mode: run the suite in this process')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--only', default='', help='comma-separated module names')
+    parser.add_argument('--marker', default='',
+                        help='pytest marker expression; the reverse pass uses the same '
+                             'selection as the report given by --normal-junit')
+    parser.add_argument('--normal-junit', default='',
+                        help="reuse a tier's junit report as the normal-order run")
     parser.add_argument('--timeout', type=float, default=1800.0)
     parser.add_argument('--bisect', metavar='MODULE',
                         help='shrink the modules that make MODULE fail')
@@ -313,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'  {name}')
         return 0
 
-    report = run_both(args.only, args.timeout)
+    report = run_both(args.only, args.timeout, args.normal_junit, args.marker)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report['ok'] else 1

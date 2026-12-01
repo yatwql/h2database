@@ -12,6 +12,20 @@
    源码树、包前缀、文件后缀在 `base.json [sources]`；语言适配器在 `ingest/languages/`
    （java / python / rust / kotlin / go）；新书用 `bookctl new <目录>` 由脚手架生成。
 
+### 边界：通用工具链，不绑定任何一本书、任何一棵源码树
+
+- **工具链不认识具体书**。`books/src/python/` 里不得出现任何书籍专名、章节名、包前缀或源码仓专名：
+  这些只是当前配置的值。词表由 `base.json [toolchain] book_vocabulary` 声明，`check_architecture.py`
+  按它逐文件判红；新增一句「本书」「H2」「org.h2」之类的硬编码就是把通用工具链降级成一次性脚本。
+- **工具链不认识具体源码树**。读取源码只经 `ingest/` 与 `base.json [sources]`；换一本书 = 改配置 +
+  `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
+- **三个版本是三件事**（三个事实位与命名规则见 `books/docs/managements/technical.md`
+  的「通用性」与「分支与版本」两节，本文件只留结论）：
+  工具链 `TOOL_VERSION`（`books/src/python/lib/_version.py`，唯一事实位）、
+  书籍版本（`books/data/book/book.toml`）、被分析源码版本（ingest 读源码树）。
+  发布、清单名、标签、变更日志段**只按工具链版本**；书与源码的版本只能作为上下文记录，
+  不得参与命名。
+
 ## 去哪里读
 
 | 要做什么 | 读哪里 |
