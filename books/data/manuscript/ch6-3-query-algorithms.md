@@ -2248,7 +2248,9 @@ SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑
             readParameter().setValue(ValueNull.INSTANCE);
 ```
 
+```text
 H2 的 SQL 解析器采用经典的两阶段架构：**Tokenizer（词法分析）→ Parser（递归下降语法分析）**。这种分离使解析器的实现更清晰——Tokenizer 处理字符级细节，Parser 专注于 Token 级别的语法结构。解析器在 SQL 执行全链路中的位置详见第7章《SQL 执行全流程》。
+```
 
 **两阶段架构概览：**
 
@@ -2481,18 +2483,19 @@ Tokenizer 字符级状态分派：
 
 **关键字分类表:**
 
-| 类别 | 关键字 | Token 类型 |
-| --- | --- | --- |
-| 查询 | SELECT, FROM, WHERE, JOIN, ON, GROUP, BY, HAVING | KEYWORD_SELECT |
-| 查询 | ORDER, LIMIT, OFFSET, UNION, ALL, DISTINCT | KEYWORD_SELECT |
-| DML | INSERT, INTO, VALUES, UPDATE, SET, DELETE | KEYWORD_INSERT |
-| DDL | CREATE, TABLE, INDEX, DROP, ALTER, ADD, COLUMN | KEYWORD_CREATE |
-| 事务 | BEGIN, COMMIT, ROLLBACK, SAVEPOINT | KEYWORD_BEGIN |
-| 函数 | COUNT, SUM, AVG, MIN, MAX, CAST, COALESCE, NULLIF | KEYWORD_COUNT |
-| 类型 | INT, BIGINT, VARCHAR, BOOLEAN, DATE, TIMESTAMP | KEYWORD_INT |
-| 条件 | AND, OR, NOT, IN, BETWEEN, LIKE, IS, NULL, EXISTS | KEYWORD_AND |
-| 连接 | LEFT, RIGHT, INNER, OUTER, CROSS, JOIN, ON, USING | KEYWORD_LEFT |
-| 控制 | IF, CASE, WHEN, THEN, ELSE, END, FIRST, LAST | KEYWORD_IF |
+```text
+类别              | 关键字                                                      | Token 类型
+──────────────────┼─────────────────────────────────────────────────────────────┼───────────────────────
+查询              | SELECT, FROM, WHERE, JOIN, ON, GROUP, BY, HAVING            | KEYWORD_SELECT
+                  | ORDER, LIMIT, OFFSET, UNION, ALL, DISTINCT                  |
+DML               | INSERT, INTO, VALUES, UPDATE, SET, DELETE                   | KEYWORD_INSERT
+DDL               | CREATE, TABLE, INDEX, DROP, ALTER, ADD, COLUMN              | KEYWORD_CREATE
+事务              | BEGIN, COMMIT, ROLLBACK, SAVEPOINT                          | KEYWORD_BEGIN
+函数              | COUNT, SUM, AVG, MIN, MAX, CAST, COALESCE, NULLIF           | KEYWORD_COUNT
+类型              | INT, BIGINT, VARCHAR, BOOLEAN, DATE, TIMESTAMP              | KEYWORD_INT
+条件              | AND, OR, NOT, IN, BETWEEN, LIKE, IS, NULL, EXISTS           | KEYWORD_AND
+连接              | LEFT, RIGHT, INNER, OUTER, CROSS, JOIN, ON, USING           | KEYWORD_LEFT
+控制              | IF, CASE, WHEN, THEN, ELSE, END, FIRST, LAST                | KEYWORD_IF
 
 如图 6-93 所示，keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字
 每个关键字→TokenType 映射在扫描 identifier 时查找:
@@ -2534,14 +2537,11 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
 
   最终 Token 序列:
 
-| Token | 类型 | Token | 类型 |
-| --- | --- | --- | --- |
-| `SELECT` | KEYWORD | `WHERE` | PREDICATE |
-| `id` | IDENTIFIER | `age` | IDENTIFIER |
-| `,` | COMMA | `>` | BIGGER |
-| `name` | IDENTIFIER | `18` | INT |
-| `FROM` | PREDICATE | `;` | SEMICOLON |
-| `users` | IDENTIFIER |  |  |
+```text
+  ┌──────────┬──────────┬───────┬────────┬───────┬────────┬─────────┬──────┬──────┬───────┬──────────┐
+  │  SELECT  │   id     │  ,    │  name  │ FROM  │ users  │  WHERE  │ age  │  >   │  18   │    ;     │
+  │ KEYWORD  │IDENTIFIER│ COMMA │IDENTIFI│PREDICA│IDENTIFI│ PREDICA │IDENTIF│BIGGER│ INT   │SEMICOLON│
+  └──────────┴──────────┴───────┴────────┴───────┴────────┴─────────┴──────┴──────┴───────┴──────────┘
 ```
 
   扫描器分类统计:

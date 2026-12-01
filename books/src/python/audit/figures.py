@@ -24,12 +24,14 @@ import sys
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-FIG_RE = re.compile(rf'\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):')
+FIG_RE = re.compile(rf"\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):")
 CITATION_RE = _mdutil.FIGURE_REF_RE
+
 
 def chapter_files() -> list[str]:
     """Chapter files the book declares, in reading order (`book.toml [chapters]`)."""
     return _config.chapter_files(include_cover=False)
+
 
 def audit(files: list[str]) -> dict:
     """Return figure/citation counts and the problems per file.
@@ -57,32 +59,34 @@ def audit(files: list[str]) -> dict:
         if dangling:
             dangling_files.append((name, dangling[:8]))
     return {
-        'total_figures': total_figs,
-        'total_citations': total_citations,
-        'uncited': uncited_files,
-        'dangling': dangling_files,
+        "total_figures": total_figs,
+        "total_citations": total_citations,
+        "uncited": uncited_files,
+        "dangling": dangling_files,
     }
+
 
 def main(argv: list[str] | None = None) -> int:
     args = list(argv) if argv else list(sys.argv[1:])
-    strict = '--strict' in args
+    strict = "--strict" in args
     result = audit(chapter_files())
-    if '--json' in args:
+    if "--json" in args:
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        problems = bool(result['uncited'] or result['dangling'])
+        problems = bool(result["uncited"] or result["dangling"])
         return 1 if (problems and strict) else 0
     print(f"Total figures: {result['total_figures']}")
     print(f"Total inline citations (图 X-Y): {result['total_citations']}")
     print(f"Files with uncited figures: {len(result['uncited'])}")
-    for fname, uncited in result['uncited']:
-        print(f'  {fname}: {len(uncited)} uncited - {uncited}')
-    for fname, dangling in result['dangling']:
-        print(f'  {fname}: dangling citations - {dangling}')
-    problems = bool(result['uncited'] or result['dangling'])
+    for fname, uncited in result["uncited"]:
+        print(f"  {fname}: {len(uncited)} uncited - {uncited}")
+    for fname, dangling in result["dangling"]:
+        print(f"  {fname}: dangling citations - {dangling}")
+    problems = bool(result["uncited"] or result["dangling"])
     if problems and not strict:
-        print('  (advisory: pass --strict to fail on these)')
+        print("  (advisory: pass --strict to fail on these)")
         return 0
     return 1 if problems else 0
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
