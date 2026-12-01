@@ -144,7 +144,9 @@ def print_families() -> tuple[str, ...]:
     from lib import fonts  # noqa: PLC0415 - only needed when calibrating
 
     configured = _config.THRESHOLDS.get("font_stack_sans")
-    candidates = tuple(configured) if isinstance(configured, (list, tuple)) else tuple(fonts.DEFAULT_SANS)
+    candidates = (
+        tuple(configured) if isinstance(configured, (list, tuple)) else tuple(fonts.DEFAULT_SANS)
+    )
     usable = tuple(name for name in candidates if fonts.is_print_embeddable(name))
     return usable or tuple(candidates)
 
