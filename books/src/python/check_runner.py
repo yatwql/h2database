@@ -432,13 +432,7 @@ def last_durations() -> dict[str, float]:
 
 
 def _record_perf(summary: dict) -> None:
-    """Feed the timing history so delivery-speed regressions are visible.
-
-    A run started by the suite is not a delivery run: its timing says nothing about
-    delivery speed, and the file it appends to is one the isolation guard watches.
-    """
-    if os.environ.get('BOOK_TEST_MODE') == '1':
-        return
+    """Feed the timing history so delivery-speed regressions are visible."""
     try:
         perf = importlib.import_module('audit.perf_baseline')
     except ImportError:  # pragma: no cover - audit layer always present here

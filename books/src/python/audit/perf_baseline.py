@@ -90,7 +90,13 @@ def _trim(path: str) -> None:
 
 
 def record(summary: dict) -> str:
-    """Append one run to the rolling window and return its path."""
+    """Append one run to the rolling window and return its path.
+
+    A run the suite started is not a delivery run: its timing says nothing about
+    delivery speed, and the history file is one the isolation guard watches.
+    """
+    if os.environ.get("BOOK_TEST_MODE") == "1":
+        return ""
     line = json.dumps({'ts': summary.get('ts') or '',
                        'mode': summary.get('mode', ''),
                        'seconds': summary.get('seconds', 0.0),

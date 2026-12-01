@@ -636,9 +636,6 @@ class FontAndLinkStructureTest(unittest.TestCase):
         self.assertIn("pdf_metrics unavailable", detail)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 @unittest.skipUnless(HAS_PYPDF, "pypdf not installed")
 class TextLayerGateTest(PdfFixtureCase):
@@ -671,3 +668,7 @@ class TextLayerGateTest(PdfFixtureCase):
         # a running foot or a page number can add a character the source does not use
         report = self.check({"然": 10}, {"然": 10, "页": 1})
         self.assertNotIn("TEXT_LAYER", self.failures(report))
+
+
+if __name__ == "__main__":
+    unittest.main()
