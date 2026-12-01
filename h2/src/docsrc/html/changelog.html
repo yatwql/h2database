@@ -21,8 +21,12 @@ Change Log
 
 <h2>Next Version (unreleased)</h2>
 <ul>
+    <li>Issue #4129: OR comparisons between boolean and numeric values fail in compatibility modes</li>
+    <li>RIGHT JOIN ... USING or NATURAL RIGHT JOIN returns wrong values of a common column when the left table
+    already has common columns of a previous join</li>
     <li>Issue #4570: MVStore.close() reuses the space of a chunk freed by the last commit before syncing</li>
     <li>Issue #4566: getObject(column, Interval.class) and Java functions with Interval parameters drop the sign of negative intervals</li>
+    <li>Issue #4562: Read updated representations of equivalent secondary index values from the visible row</li>
     <li>Issue #4561: Preserve comparison-equivalent row values when sorted results are stored on disk</li>
     <li>Read large pending pages from a consistent buffer source.</li>
     <li>Issue #4456: Index type different than query could lead to missing row</li>
@@ -62,6 +66,7 @@ Change Log
     <li>Issue #4501: LAZY_QUERY_EXECUTION evaluates a joined derived table again for every row</li>
     <li>PR #4389: Fix ANALYZE being skipped when a query timeout is set, and handle cancellation of explicit ANALYZE statements.</li>
     <li>Fix reading pre-2.5 transaction values during MVStore compaction and recovery</li>
+    <li>Issue #4479: persisted WRITE_DELAY restored when database reopens</li>
     <li>Issue #4457: Invalid chunk after abrupt shutdown preclude subsequent file space reuse</li>
     <li>Issue #4446: Committed data lost after reopening a crashed database once RETENTION_TIME elapsed (stale store header)</li>
     <li>Issue #3958: org.h2.tools.Recover not dealing with Arrays correctly</li>
