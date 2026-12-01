@@ -1,0 +1,32 @@
+{
+  "pdf-print": {
+    "pages": 830,
+    "bytes": 9000433,
+    "chars": 1070787,
+    "cjk": 211907
+  },
+  "epub": {
+    "pages": 0,
+    "bytes": 699458,
+    "chars": 937395,
+    "cjk": 211736
+  },
+  "html": {
+    "pages": 0,
+    "bytes": 2905701,
+    "chars": 908072,
+    "cjk": 214727
+  },
+  "md": {
+    "pages": 0,
+    "bytes": 2515302,
+    "chars": 0,
+    "cjk": 208526
+  },
+  "pdf": {
+    "pages": 849,
+    "bytes": 9054326,
+    "chars": 1015809,
+    "cjk": 211968
+  }
+}

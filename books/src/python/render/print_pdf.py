@@ -24,7 +24,10 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 
 import argparse
 import contextlib
+import datetime
+import hashlib
 import importlib.util
+import json
 import os
 import subprocess
 from typing import Any
@@ -57,10 +60,72 @@ def reference_metrics(pdf_path: str | None = None) -> dict:
     return pdf_metrics.measure(source)
 
 
-def adaptive_numbers(pdf_path: str | None = None) -> dict | None:
+CALIBRATION_NAME = "print-calibration.json"
+CALIBRATION_KEYS = (
+    "ascii_max_cols",
+    "layout_body_px",
+    "layout_code_px",
+    "layout_column_px",
+    "layout_page_size",
+    "layout_page_margin",
+    "layout_print_adaptive",
+    "layout_print_chars_per_line",
+    "layout_print_lead_target",
+    "layout_print_code_lead_target",
+    "layout_scale_min",
+    "font_stack_sans",
+    "font_stack_mono",
+)
+
+
+def calibration_key() -> str:
+    """What the print type depends on: the layout and font configuration.
+
+    Deliberately *not* the manuscript: how many characters a line holds at body size B
+    in this column with this face is a property of the layout and the font. Keying the
+    solve on content made the printed page count follow whichever chapter happened to
+    hold more prose, so a rebuild of the same text could land on a different page count.
+    """
+    payload = json.dumps([(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS])
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def cached_numbers(key: str) -> dict | None:
+    """The solved numbers recorded for this configuration, or None."""
+    path = _config.state_path(CALIBRATION_NAME)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if payload.get("key") != key or not isinstance(payload.get("numbers"), dict):
+        return None
+    return payload["numbers"]
+
+
+def store_numbers(key: str, numbers: dict, measured: float) -> None:
+    """Record the solve so the next build of this configuration reuses it."""
+    path = _config.state_path(CALIBRATION_NAME)
+    payload = {"key": key, "numbers": numbers, "measured_chars_per_line": measured,
+               "solved": datetime.date.today().isoformat()}
+    try:
+        _fsutil.ensure_dir(os.path.dirname(path))
+        _fsutil.dump_json(path, payload)
+    except (OSError, _errors.ToolError):  # a read-only tree still builds, it just re-solves
+        pass
+
+
+def adaptive_numbers(pdf_path: str | None = None, recalibrate: bool = False) -> dict | None:
     """Print type solved from the measurement, or None when there is nothing to read."""
     from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
 
+    key = calibration_key()
+    # the cache answers for a configuration only while there is a source to solve from:
+    # a missing delivery PDF is "nothing to calibrate", not "reuse the last answer"
+    if not recalibrate and os.path.exists(pdf_path or _config.merged_pdf()):
+        cached = cached_numbers(key)
+        if cached:
+            return cached
     metrics = reference_metrics(pdf_path)
     # solve against running text, not the whole page: a listing's size is set by the
     # column width, so letting it into the average would move the prose type for a
@@ -83,13 +148,16 @@ def adaptive_numbers(pdf_path: str | None = None) -> dict | None:
     metrics["code_px"] = layout.print_code_px(
         int(float(str(_config.THRESHOLDS.get("ascii_max_cols", 100))))
     )
-    return print_profile.solve_print_type(
+    numbers = print_profile.solve_print_type(
         metrics,
         body_px=layout.body_size_px(),
         chars_per_line=layout.print_chars_per_line,
         lead_target=lead_target,
         code_lead_target=code_lead_target,
     )
+    # the solve is kept: same configuration, same numbers, same page count
+    store_numbers(key, numbers, float(chars))
+    return numbers
 
 
 def build(
@@ -181,6 +249,11 @@ def main(argv: list[str] | None = None, engine: Any = None) -> int:
         help="solve the printed type from the delivery PDF (font-aware)",
     )
     parser.add_argument(
+        "--recalibrate",
+        action="store_true",
+        help="solve the printed type again instead of reusing the recorded calibration",
+    )
+    parser.add_argument(
         "--no-adaptive",
         action="store_true",
         help="keep the screen type even when the config asks for adaptation",
@@ -203,7 +276,7 @@ def main(argv: list[str] | None = None, engine: Any = None) -> int:
     wants = args.adaptive or (
         bool(_config.THRESHOLDS.get("layout_print_adaptive")) and not args.no_adaptive
     )
-    probe = adaptive_numbers if wants else None
+    probe = (lambda: adaptive_numbers(recalibrate=args.recalibrate)) if wants else None
     try:
         build(args.html, args.pdf, engine, probe=probe)
     except Exception as exc:
