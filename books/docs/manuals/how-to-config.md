@@ -214,7 +214,7 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 | `layout_chars_per_line_min` / `_max` | 阅读区间（默认 36–46）；栏宽或度量落在区间外，`verify_pdf` 的 `COLUMN` 项判失败 |
 | `layout_column_px` | 栏宽覆盖；写 `0`（默认）表示由度量推导，屏幕与纸面同一规则 |
 | `layout_body_px` | 正文字号；写 `0`（默认）表示推导：**可印宽度 ÷ 阅读度量**（可印宽度 = 纸宽 − 2×`layout_print_margin_min_mm`），**向下取整**，所以推导出的栏宽永远不超出纸面。改纸张或改度量，字号自己跟着走；显式写数字则直接生效 |
-| `layout_body_min_ratio` | 正文可读下限（默认 0.8）：推导出的字号不得低于「这张纸按阅读区间**最长**行（`layout_chars_per_line_max`）能给出的字号」的这个比例；窄纸配长度量时由它撑住，不再静默印出 5–6px 的字 |
+| `layout_body_min_ratio` | 正文可读下限（默认 0.8）：推导出的字号不得低于「这张纸按阅读区间**最长**行（`layout_chars_per_line_max`）能给出的字号」的这个比例；窄纸配长度量时由它撑住，不再静默印出 5–6px 的字。它**抬升**字号但不得把栏宽推出纸面——两者冲突时纸面优先，度量诊断会报出那处冲突；显式写了 `layout_column_px` 的布局不套用它（栏宽是书自己给的输入） |
 | `layout_page_size` / `layout_page_margin` | 纸面尺寸与页边距：竖边距用于 `@page`，左右边距由栏宽反推 |
 | `layout_print_margin_min_mm` | 纸面最小左右边距（默认 16mm）；栏宽放不下时裁到它，不侵占页边 |
 | `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号） |

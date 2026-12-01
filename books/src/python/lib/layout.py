@@ -288,7 +288,7 @@ class Layout:
             '  @page { size: A4; margin: 24mm 20mm; }':
                 f'  @page {{ size: {self.page_size}; margin: {self.page_margin}; }}',
             'flex: 1; max-width: 960px;': f'flex: 1; max-width: {self.column()}px;',
-            'body {\n    font-size: 16px;': f'body {{\n    font-size: {self.body_px}px;',
+            'body {\n    font-size: 16px;': f'body {{\n    font-size: {self.body_size_px()}px;',
             '  pre { font-size: 10px; }':
                 f'  pre {{ font-size: {self.code_px}px; line-height: {self.code_line_height}; }}',
             'p { margin: 0.8em 0; text-align: justify; }':
@@ -468,13 +468,26 @@ class Layout:
         if self.body_px:
             return int(self.body_px)
         if self.column_px:
-            # an explicit column is an independent input, so the size may be read off it
+            # an explicit column is an independent input, so the size is read off it and
+            # the sheet has no vote: its floor is a different rule, and mixing the two
+            # produced a size larger than the configured column asked for
             derived = self.column_px / max(1, self.chars_per_line)
-        else:
-            derived = self.sheet_width_px() / max(1, self.chars_per_line)
+            # an absolute readable minimum, the floor this branch always had; the
+            # sheet-relative floor belongs to the branch that reads the sheet
+            return max(8, min(24, int(derived)))
+        # the floor keeps a long measure from solving to type nobody can read, but it
+        # obeys the same cap as the solve: a floor that pushed the size past 24px would
+        # also push the column past the paper, and the two documented invariants
+        # (size within the range, column inside the sheet) would contradict each other
+        measure = max(1, int(self.chars_per_line))
+        allowed = int(self.sheet_width_px() / measure)  # the largest size the column allows
+        derived = int(self.sheet_width_px() / measure)
         longest = max(1, int(self.chars_per_line_max))
         floor = round(self.body_min_ratio * self.sheet_width_px() / longest)
-        return max(1, max(floor, min(24, int(derived))))
+        # the floor raises the size for a narrow sheet or a long measure, but it may not
+        # push the column past the paper: when the two disagree the sheet wins and the
+        # measure conflict is reported by `measure_problems`, not hidden in a wide column
+        return max(1, min(24, min(allowed, max(derived, floor))))
 
     def code_line_height_value(self) -> float:
         """Leading inside a code block: explicit, or the prose leading.

@@ -238,7 +238,13 @@ class PrintStylesheetTest(unittest.TestCase):
         """
         with mock.patch.dict(_config.THRESHOLDS, {"layout_body_px": 13}):
             css = _shell.apply_layout(_shell.STYLE)
-        self.assertIn("font-size: 13px", css)
+        # the whole sheet has other 13px rules (breadcrumbs, TOC levels), so the
+        # assertion has to be the body block itself or it passes without the fix
+        start = css.index("\nbody {\n") + 1  # not the `html, body {` line
+        body = css[start:]
+        body = body[: body.index("}")]
+        self.assertIn("font-size: 13px", body)
+        self.assertNotIn("font-size: 16px", body)
 
     def test_the_printed_code_size_follows_the_width_budget(self):
         columns = int(_config.THRESHOLDS.get("ascii_max_cols", 100))

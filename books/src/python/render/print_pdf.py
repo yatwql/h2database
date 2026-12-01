@@ -64,11 +64,14 @@ CALIBRATION_NAME = "print-calibration.json"
 CALIBRATION_KEYS = (
     "ascii_max_cols",
     "layout_body_px",
+    "layout_body_min_ratio",
+    "layout_chars_per_line",
     "layout_code_px",
     "layout_column_px",
     "layout_page_size",
     "layout_page_margin",
     "layout_print_adaptive",
+    "layout_print_margin_min_mm",
     "layout_print_chars_per_line",
     "layout_print_lead_target",
     "layout_print_code_lead_target",
@@ -87,7 +90,7 @@ def calibration_key() -> str:
     hold more prose, so a rebuild of the same text could land on a different page count.
     """
     payload = json.dumps(
-        [("rule", "geometry-1")]
+        [("rule", "geometry-2")]
         + [(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS]
     )
     return hashlib.sha256(payload.encode()).hexdigest()[:16]

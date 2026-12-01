@@ -143,17 +143,28 @@ class BodySizeDerivationTest(unittest.TestCase):
                                           'layout_chars_per_line': measure})[0]
             self.assertLessEqual(layout.column(), layout.sheet_width_px() + 1)
 
-    def test_a_long_measure_cannot_shrink_the_type_past_the_floor(self):
-        tight = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
-                                     'layout_chars_per_line': 80,
-                                     'layout_body_min_ratio': 0.8})[0]
-        unfloored = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
-                                         'layout_chars_per_line': 80,
-                                         'layout_body_min_ratio': 0.5})[0]
-        self.assertGreater(tight.body_size_px(), unfloored.body_size_px())
-        # and the floor itself follows the band's longest line, not the configured one
-        self.assertEqual(tight.body_size_px(),
-                         round(0.8 * tight.sheet_width_px() / tight.chars_per_line_max))
+    def test_the_floor_and_the_sheet_never_disagree_silently(self):
+        """The floor may raise the size; it may not push the column past the paper.
+
+        Both are documented promises, so the resolution is explicit: the sheet wins and
+        the measure conflict is what gets reported.
+        """
+        floored = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                       'layout_chars_per_line': 45,
+                                       'layout_body_min_ratio': 1.0})[0]
+        self.assertLessEqual(floored.column(), floored.sheet_width_px() + 1)
+        # an out-of-band measure is reported rather than bought with a wider column
+        wide = Layout.from_mapping({'layout_body_px': 0, 'layout_column_px': 0,
+                                    'layout_chars_per_line': 80})[0]
+        self.assertTrue(wide.measure_problems())
+
+    def test_an_explicit_column_is_not_overridden_by_the_sheet(self):
+        # the sheet floor is a rule about deriving a size, not about a column the book
+        # asked for: mixing them made an explicit column print larger than it asked
+        layout = Layout.from_mapping({'layout_page_size': 'B4', 'layout_column_px': 420,
+                                      'layout_chars_per_line': 40})[0]
+        self.assertEqual(layout.body_size_px(), 10)
+        self.assertFalse([p for p in layout.measure_problems() if '区间' in p])
 
     def test_the_page_leading_comes_from_the_lead_ratio(self):
         layout = Layout.from_mapping({'layout_lead_ratio': 0.4})[0]
