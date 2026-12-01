@@ -493,6 +493,43 @@ class EmptyEdgeTest(unittest.TestCase):
         path = self.pdf([["Chapter One"], ["Section"], ["Tail"]])
         self.assertEqual(self.split.kept_pages(path), [0, 1, 2])
 
+    def test_a_dropped_sheet_does_not_shift_the_outline(self):
+        """The outline points into the merged file, where kept sheets are consecutive.
+
+        A sheet dropped before a heading moves that heading up by one page, so the
+        entry has to carry the position among the kept sheets, not the page number in
+        the part. Nothing else catches it: `verify_pdf` compares outline titles and
+        compares the TOC links to the outline itself, so a uniformly shifted outline
+        agrees with itself and with the links it produced.
+        """
+
+        class SplitPdf:
+            def set_viewport_size(self, _size):
+                pass
+
+            def evaluate(self, script, _payload=None):
+                return [{"html": "x"}] if "holder" in script else None
+
+            def pdf(self, path=None, **_kwargs):
+                target = str(path)
+                # a blank leading sheet is the case the old per-part trim erased first
+                pages = [["Front"]] if target.endswith("part-000.pdf") else [[], ["__hdr_1__Chapter One"]]
+                write_text_pdf(target, pages)
+
+        keep = [
+            {"index": 0, "level": 1, "text": "Front"},
+            {"index": 1, "level": 1, "text": "Chapter One"},
+        ]
+        rendered, entries = self.split.render_parts(SplitPdf(), self.tmp.name, {}, keep)
+        merged = os.path.join(self.tmp.name, "merged.pdf")
+        count = self.split.merge(rendered, merged, entries)
+
+        self.assertEqual(count, 2)  # front + the one kept chapter sheet
+        by_text = {entry["text"]: entry["page"] for entry in entries}
+        self.assertEqual(by_text["Chapter One"], 1)
+        pages = list(self.split.PdfReader(merged).pages)
+        self.assertIn("Chapter One", pages[by_text["Chapter One"]].extract_text())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -424,7 +424,6 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.assertIn("CODE_LEAD", by_name)
         self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
         self.assertIn("skipped:", by_name["CODE_LEAD"][1])
-        self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
 
     def test_a_page_that_is_mostly_empty_has_no_rhythm_to_judge(self):
         self.build()

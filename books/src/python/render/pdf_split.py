@@ -101,8 +101,8 @@ def render_parts(
             if (el) el.style.display = 'none';
         }
     }""")
-    for index, part in enumerate(parts, start=1):
-        target = os.path.join(work_dir, f"part-{index:03d}.pdf")
+    for chapter, part in enumerate(parts, start=1):
+        target = os.path.join(work_dir, f"part-{chapter:03d}.pdf")
         page.evaluate(
             '(payload) => { const c = document.getElementById("content");'
             ' c.style.display = "block"; c.innerHTML = payload.html; }',
@@ -113,10 +113,13 @@ def render_parts(
         keep = _kept(texts)
         rendered.append((target, keep))
 
-        for local in keep:
+        # the position in `keep`, not the page number in the part: the merge writes the
+        # kept sheets consecutively, so a sheet dropped before this one moves it up in
+        # the file the outline points into
+        for position, local in enumerate(keep):
             for raw in MARKER_RE.findall(texts[local]):
-                index = int(raw)  # MARKER_RE only matches digits
-                head = by_index.get(index)
+                marker = int(raw)  # MARKER_RE only matches digits
+                head = by_index.get(marker)
                 if head is not None and head["index"] not in seen:
                     seen.add(head["index"])
                     entries.append(
@@ -124,7 +127,7 @@ def render_parts(
                             "index": head["index"],
                             "level": head["level"],
                             "text": head["text"],
-                            "page": offset + local,
+                            "page": offset + position,
                         }
                     )
         offset += len(keep)
@@ -291,7 +294,10 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
     """
     log = _log.get_logger("render.pdf_split")
     if not bool(_config.THRESHOLDS.get("pdf_optimize", True)):
-        log.info("pdf_optimize 关闭，不做压缩：%s（gs 会重建 CJK 的 ToUnicode）", os.path.basename(pdf_path))
+        log.info(
+            "pdf_optimize 关闭，不做压缩：%s（gs 会重建 CJK 的 ToUnicode）",
+            os.path.basename(pdf_path),
+        )
         return
     if patched:
         log.info(
