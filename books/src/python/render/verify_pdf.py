@@ -295,12 +295,20 @@ def _check_density(report: Report, pdf_path: str) -> None:
     code_ratio = float(metrics.get("code_pitch_ratio") or 0.0)
     code_lines = int(metrics.get("code_lines") or 0)
     code_per_page = code_lines / sampled
+    # silence reads as a pass, so the check reports its own skip
     if code_ratio and code_per_page >= MIN_CODE_LINES_PER_PAGE:
         report.add(
             "CODE_LEAD",
             code_ratio >= 1.0,
             f"listing leading {code_ratio:.2f}x (want >= 1.00) over "
             f"{code_lines} line gaps on {sampled} sampled pages",
+        )
+    else:
+        report.add(
+            "CODE_LEAD",
+            True,
+            f"skipped: {code_lines} listing line gaps on {sampled} sampled pages "
+            f"(< {MIN_CODE_LINES_PER_PAGE}/page)",
         )
 
 

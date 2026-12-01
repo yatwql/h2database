@@ -6,10 +6,14 @@ Budgets (lines, from style.json -> [limits]):
   tests      books/src/test/**     default 1200, warn 900
   docs       books/**/*.md         default 1200, warn 900
 
-The growth ledger (review-findings.md) is checked too: a registered row must name
-an existing file with its measured length.
+The growth ledger (review-findings.md) is checked too: a registered row must name an
+existing file, and the file may not have grown past that number by more than
+`ledger_growth` lines (`style.json [limits]`). The recorded length is compared against
+`data/state/file-length.json` when it exists, because the row is what CI reads on a
+fresh checkout and the state is what a local run last wrote.
 
-Exit 1 when a hard budget is exceeded or the ledger disagrees with measurement.
+Exit 1 when a hard budget is exceeded, or when a file grew past its ledger row by more
+than the allowance.
 
 Usage:
   python file_length.py

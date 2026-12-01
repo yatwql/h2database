@@ -448,7 +448,7 @@ for raw_line in cover_text.strip().split("\n"):
         if stripped.startswith("#") or stripped == "---":
             break
         if stripped.startswith("|") and stripped.endswith("|") and "---" not in stripped:
-            cells = [c.strip() for c in stripped.split("|")[1:-1]]
+            cells = _mdutil.table_cells(stripped)
             if cells:
                 if not cover_info_table:
                     cover_info_table = '<table class="cover-info">\n<thead><tr>'

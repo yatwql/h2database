@@ -390,6 +390,28 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "no chapters found in #content")
         self.assertEqual(os.listdir(work), [])  # nothing rendered before the raise
 
+    def test_the_size_knob_reaches_the_print_edition(self):
+        # `pdf_optimize: false` has to reach this edition too, or the flag only ever
+        # silenced the standard one
+        captured = {}
+
+        def record(*args, **kwargs):
+            captured.update(kwargs)
+            return 3
+
+        with (
+            mock.patch.object(self.module.pdf_split, "render_html", side_effect=record),
+            mock.patch.dict(self.module._config.THRESHOLDS, {"pdf_optimize": False}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(
+                self.html,
+                self.pdf,
+                engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
+                linker=lambda **_kwargs: None,
+            )
+        self.assertEqual(captured.get("optimize"), False)
+
     def test_rendering_without_optimising_leaves_the_merge_alone(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         with (

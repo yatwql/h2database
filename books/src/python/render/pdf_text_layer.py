@@ -168,11 +168,20 @@ BFRANGE_BLOCK_RE = re.compile(r"(\d+)?(\s*)beginbfrange(.*?)endbfrange", re.S)
 BFCHAR_BLOCK_RE = re.compile(r"(\d+)?(\s*)beginbfchar(.*?)endbfchar", re.S)
 
 
+PAIR_RE = re.compile(r"<[0-9A-Fa-f]+>\s*<[0-9A-Fa-f]+>")
+
+
 def _counted_block(kind: str, gap: str, lines: list[str]) -> str:
-    """One block of pairs with the count operand its grammar requires."""
+    """One block of pairs with the count operand its grammar requires.
+
+    The operand counts *pairs*, not lines: Chromium writes one pair per line, so the two
+    agree today, but a producer that puts several pairs on one line would make a
+    line-counted block lie about its contents.
+    """
     entries = [line for line in lines if line.strip()]
+    pairs = sum(max(1, len(PAIR_RE.findall(line))) for line in entries)
     body = "".join(f"{line}\n" for line in entries)
-    return f"{len(entries)}{gap or ' '}begin{kind}\n{body}end{kind}"
+    return f"{pairs}{gap or ' '}begin{kind}\n{body}end{kind}"
 
 
 def _rewrite_cmap(text: str, mapping: dict[str, str]) -> tuple[str, int, list[str]]:

@@ -46,6 +46,11 @@ def audit(files: list[str]) -> dict:
     dangling_files: list[tuple[str, list[str]]] = []
     texts = [(path, _fsutil.read_text(path)) for path in files]
     defined = {fig for _path, content in texts for fig in FIG_RE.findall(content)}
+    # references are resolved book-wide for the same reason dangling ones are: a figure
+    # may be cited from a chapter that does not own it
+    cited: set[str] = set()
+    for _path, content in texts:
+        cited.update(CITATION_RE.findall(FIG_RE.sub("", content)))
     for path, content in texts:
         figures = FIG_RE.findall(content)
         # a caption names its own figure, so counting references on the raw text would
@@ -55,7 +60,7 @@ def audit(files: list[str]) -> dict:
         total_figs += len(figures)
         total_citations += len(citations)
         name = os.path.basename(path)
-        uncited = sorted(set(figures) - set(citations))
+        uncited = sorted(set(figures) - cited)
         if uncited:
             uncited_files.append((name, uncited[:8]))
         dangling = sorted(set(citations) - defined)

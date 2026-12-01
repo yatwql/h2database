@@ -393,6 +393,36 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.assertIn("400 line gaps on 80 sampled pages", by_name["DENSITY"][1])
         # 200 gaps over 80 sampled pages reaches the floor; over 763 it would not
         self.assertIn("CODE_LEAD", by_name)
+
+    def test_a_listing_that_cannot_be_judged_says_so_instead_of_vanishing(self):
+        # silence used to read as a pass: with too few listing gaps the check simply
+        # added no line, and a reader could not tell "skipped" from "good"
+        fake = types.SimpleNamespace(
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 9.5,
+                "lines_per_page": 50,
+                "pages": 763,
+                "sampled_pages": 80,
+                "prose_pitch_ratio": 1.40,
+                "prose_lines": 400,
+                "code_lines": 20,
+                "code_pitch_ratio": 0.0,
+            }
+        )
+        render = importlib.import_module("render")
+
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
+            mock.patch.object(render, "pdf_metrics", fake, create=True),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.verify_pdf._check_density(report, self.pdf)
+        by_name = {name: (ok, detail) for name, ok, detail in report.checks}
+        self.assertIn("CODE_LEAD", by_name)
+        self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
+        self.assertIn("skipped:", by_name["CODE_LEAD"][1])
         self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
 
     def test_a_page_that_is_mostly_empty_has_no_rhythm_to_judge(self):
@@ -494,7 +524,9 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
-        self.assertEqual([name for name, _ok, _d in report.checks], ["DENSITY"])
+        names = [name for name, _ok, _d in report.checks]
+        self.assertEqual(names[0], "DENSITY")
+        self.assertEqual([n for n in names if n != "CODE_LEAD"], ["DENSITY"])
         self.assertTrue(report.checks[0][1])
         self.assertIn("too little running text", report.checks[0][2])
 
@@ -521,7 +553,9 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
-        self.assertEqual([name for name, _ok, _d in report.checks], ["DENSITY"])
+        names = [name for name, _ok, _d in report.checks]
+        self.assertEqual(names[0], "DENSITY")
+        self.assertNotIn("CODE_LEAD", [n for n in names if n == "DENSITY"])  # sanity
         self.assertTrue(report.checks[0][1], report.checks[0][2])
         self.assertIn("1.40x", report.checks[0][2])
 

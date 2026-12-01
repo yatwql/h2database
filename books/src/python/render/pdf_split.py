@@ -82,6 +82,9 @@ def render_parts(
         "() => { const c = document.getElementById('content'); if (c) c.style.display = 'none'; }"
     )
     page.pdf(path=front, **pdf_kwargs)
+    # the front part carries cover + printed TOC and is laid out by the same forced
+    # breaks as a chapter, so the same rule applies to it
+    trim_empty_pages(front)
     offset += len(_page_texts(front))
     paths.append(front)
 
