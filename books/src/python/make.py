@@ -247,6 +247,7 @@ OPTIONAL_TOOLS = {
     'playwright': 'render/to_pdf.py',
     'pypdf': 'to_pdf.py, pdf_toc_links.py, verify_pdf.py',
     'defusedxml': 'verify_epub.py (XML parsing; required)',
+    'pikepdf': 'pdf_size.py (structure-only compression; optional)',
 }
 
 
