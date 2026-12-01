@@ -133,7 +133,7 @@ def _drop_targetless_links(reader) -> int:
     removed = 0
     for page in reader.pages:
         try:
-            annots = page.get('/Annots')
+            annots = page.get("/Annots")
         except Exception:
             continue
         if not annots:
@@ -142,13 +142,12 @@ def _drop_targetless_links(reader) -> int:
         for ref in annots:
             obj = ref.get_object()
             # key presence, not truthiness: an empty /Dest array is still a target
-            if obj.get('/Subtype') == '/Link' and '/Dest' not in obj \
-                    and '/A' not in obj:
+            if obj.get("/Subtype") == "/Link" and "/Dest" not in obj and "/A" not in obj:
                 removed += 1
                 continue
             keep.append(ref)
         if len(keep) != len(annots):
-            page[NameObject('/Annots')] = ArrayObject(keep)
+            page[NameObject("/Annots")] = ArrayObject(keep)
     return removed
 
 

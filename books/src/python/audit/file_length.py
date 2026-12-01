@@ -18,6 +18,7 @@ Usage:
 Writing the ledger is not this script's job: a gate measures and judges, while editing
 a management document belongs to `core/ledger.py` (`make.py ledger`).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,11 +32,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _file_length, _fsutil
 
 DEFAULTS = {
-    'sources': {'limit': 900, 'warn': 700},
-    'tests': {'limit': 1200, 'warn': 900},
-    'docs': {'limit': 1200, 'warn': 900},
+    "sources": {"limit": 900, "warn": 700},
+    "tests": {"limit": 1200, "warn": 900},
+    "docs": {"limit": 1200, "warn": 900},
     # narrative appendices legitimately grow beyond the doc budget
-    'manuscript': {'limit': 2000, 'warn': 1500},
+    "manuscript": {"limit": 2000, "warn": 1500},
 }
 
 
@@ -62,21 +63,33 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
         name, stated = match.group(2), int(match.group(4))
         target = os.path.join(root, name)
         if not os.path.isfile(target):
-            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
-                        'detail': f'{name} is registered but does not exist'})
+            out.append(
+                {
+                    "kind": "LEDGER",
+                    "file": _file_length.LEDGER_REL,
+                    "line": lineno,
+                    "detail": f"{name} is registered but does not exist",
+                }
+            )
             continue
         actual = len(_fsutil.read_lines(target))
         baseline = state.get(name, stated)
         if actual - baseline > limit:
-            out.append({'kind': 'LEDGER', 'file': _file_length.LEDGER_REL, 'line': lineno,
-                        'detail': f'{name} 较登记时增长 {actual - baseline} 行'
-                                  f'（登记 {stated} / 实测 {actual}），'
-                                  '跑 make.py ledger 写回'})
+            out.append(
+                {
+                    "kind": "LEDGER",
+                    "file": _file_length.LEDGER_REL,
+                    "line": lineno,
+                    "detail": f"{name} 较登记时增长 {actual - baseline} 行"
+                    f"（登记 {stated} / 实测 {actual}），"
+                    "跑 make.py ledger 写回",
+                }
+            )
     return out
 
 
 def budgets() -> dict:
-    limits = _config.STYLE_POLICY.get('limits') or {}
+    limits = _config.STYLE_POLICY.get("limits") or {}
     return {kind: {**values, **limits.get(kind, {})} for kind, values in DEFAULTS.items()}
 
 
@@ -87,22 +100,36 @@ def check_declared_budgets() -> list[dict]:
     configuration rule forbids; it also leaves the documented numbers with nothing
     to point a reader at.
     """
-    limits = _config.STYLE_POLICY.get('limits') or {}
-    return [{'kind': 'BUDGET', 'detail': f'{kind} budget has no [limits] entry'}
-            for kind in DEFAULTS if kind not in limits]
+    limits = _config.STYLE_POLICY.get("limits") or {}
+    return [
+        {"kind": "BUDGET", "detail": f"{kind} budget has no [limits] entry"}
+        for kind in DEFAULTS
+        if kind not in limits
+    ]
 
 
 def targets() -> list[tuple[str, str]]:
     root = _config.BOOK_ROOT
     out: list[tuple[str, str]] = []
-    out += [(p, 'sources') for p in glob.glob(os.path.join(root, 'src', 'python', '**', '*.py'), recursive=True)]
-    out += [(p, 'tests') for p in glob.glob(os.path.join(root, 'src', 'test', '**', '*.py'), recursive=True)]
-    manuscript = os.path.join(root, 'data', 'manuscript')
+    out += [
+        (p, "sources")
+        for p in glob.glob(os.path.join(root, "src", "python", "**", "*.py"), recursive=True)
+    ]
+    out += [
+        (p, "tests")
+        for p in glob.glob(os.path.join(root, "src", "test", "**", "*.py"), recursive=True)
+    ]
+    manuscript = os.path.join(root, "data", "manuscript")
     skip = _config.excluded_dirs()
-    docs = [p for p in glob.glob(os.path.join(root, '**', '*.md'), recursive=True)
-            if not p.startswith(manuscript) and not p.startswith(skip)]
-    out += [(p, 'docs') for p in docs]
-    out += [(p, 'manuscript') for p in glob.glob(os.path.join(manuscript, '**', '*.md'), recursive=True)]
+    docs = [
+        p
+        for p in glob.glob(os.path.join(root, "**", "*.md"), recursive=True)
+        if not p.startswith(manuscript) and not p.startswith(skip)
+    ]
+    out += [(p, "docs") for p in docs]
+    out += [
+        (p, "manuscript") for p in glob.glob(os.path.join(manuscript, "**", "*.md"), recursive=True)
+    ]
     return sorted(set(out))
 
 
@@ -111,20 +138,21 @@ def scan(limits: dict) -> tuple[list[dict], list[dict]]:
     over, warn = [], []
     for path, kind in targets():
         lines = len(_fsutil.read_lines(path))
-        name = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, '..'))
-        if lines > limits[kind]['limit']:
-            over.append({'file': name, 'kind': kind, 'lines': lines,
-                         'limit': limits[kind]['limit']})
-        elif lines > limits[kind]['warn']:
-            warn.append({'file': name, 'kind': kind, 'lines': lines,
-                         'warn': limits[kind]['warn']})
+        name = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+        if lines > limits[kind]["limit"]:
+            over.append(
+                {"file": name, "kind": kind, "lines": lines, "limit": limits[kind]["limit"]}
+            )
+        elif lines > limits[kind]["warn"]:
+            warn.append({"file": name, "kind": kind, "lines": lines, "warn": limits[kind]["warn"]})
     return over, warn
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--json', action='store_true')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     over, warn = scan(budgets())
@@ -132,9 +160,13 @@ def main(argv: list[str] | None = None) -> int:
     undeclared = check_declared_budgets()
     code = 0 if not over and not ledger and not undeclared else 1
     if args.json:
-        print(json.dumps({'over': over, 'warn': warn, 'ledger': ledger,
-                          'undeclared': undeclared},
-                         ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"over": over, "warn": warn, "ledger": ledger, "undeclared": undeclared},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return code
 
     for item in warn:
@@ -144,14 +176,14 @@ def main(argv: list[str] | None = None) -> int:
     for item in undeclared:
         print(f"  budget  {item['detail']}")
     if not code:
-        print('✅ 文件长度预算通过')
+        print("✅ 文件长度预算通过")
         return 0
     if over:
-        print(f'超出长度上限 {len(over)} 个文件：')
+        print(f"超出长度上限 {len(over)} 个文件：")
         for item in over:
             print(f"  over  {item['file']}  {item['lines']} 行 > {item['limit']}（{item['kind']}）")
     return 1
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))
