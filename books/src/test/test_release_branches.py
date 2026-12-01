@@ -66,7 +66,8 @@ class ReleaseTest(unittest.TestCase):
         with open(payload, encoding="utf-8") as fh:
             manifest = json.load(fh)
         self.assertEqual(manifest["title"], "测试发布")
-        self.assertIn("versions", manifest)
+        self.assertIn("context", manifest)
+        self.assertEqual(manifest["release_version"], manifest["context"]["tool"])
         self.assertIn("artifacts", manifest)
 
     def test_the_manifest_hashes_the_artifacts_that_were_built(self):
