@@ -84,6 +84,7 @@ class BaselineSpaceTest(unittest.TestCase):
         state = _pdf_layout._page_runs(page)
         ys = sorted(state["prose_ys"], reverse=True)
         self.assertAlmostEqual(ys[0] - ys[1], 10.0, places=1)  # 20 in text space, 10 on paper
+        self.assertAlmostEqual(ys[0], -500.0, places=1)  # the page translation is applied too
         # and the size is in that same unit, so pitch / size is the leading ratio
         self.assertEqual(_pdf_layout._top(state["prose_sizes"]), 10.0)
 

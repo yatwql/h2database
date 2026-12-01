@@ -211,7 +211,7 @@ def _optimize(pdf_path: str) -> None:
     gs = shutil.which("gs")
     if not gs:
         log.info(
-            "gs 未安装，跳过分章合并后的压缩：%s %d 页 %.2f MB",
+            "gs 未安装，跳过交付链末端的压缩：%s %d 页 %.2f MB",
             os.path.basename(pdf_path),
             before_pages,
             before_bytes / 1048576,
@@ -286,11 +286,15 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
     knows, so a repaired CMap does not survive it — measured on this book's deliverable,
     the pass after the repair put back all 30 wrong mappings the repair had fixed
     (`煈→版`, `戁→持`, `扢→换`, …) and `TEXT_LAYER` went red (缺 `片`×169, 多 `煈`×521).
+    A disabled pass says so: a silent skip reads exactly like a pass that bought nothing,
+    and this book leaves the knob off because the pass damages what it is meant to ship.
     """
+    log = _log.get_logger("render.pdf_split")
     if not bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+        log.info("pdf_optimize 关闭，不做压缩：%s（gs 会重建 CJK 的 ToUnicode）", os.path.basename(pdf_path))
         return
     if patched:
-        _log.get_logger("render.pdf_split").info(
+        log.info(
             "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
             os.path.basename(pdf_path),
         )

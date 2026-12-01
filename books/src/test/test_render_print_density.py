@@ -183,6 +183,14 @@ class CompressArtifactTest(unittest.TestCase):
         ):
             _split.compress_artifact(self.pdf, patched=False)
         optimise.assert_not_called()
+        # a disabled pass says so: a silent skip reads exactly like a pass that did nothing
+        self.assertIn("pdf_optimize 关闭", self.log.info.call_args[0][0])
+
+    def test_this_book_leaves_the_pass_off(self):
+        # the delivered artifacts were measured with gs on and off: gs rebuilt the CJK
+        # `/ToUnicode` and put 838 wrong characters into a clean 849-page file, so the
+        # setting itself is part of the decision and not just a test fixture
+        self.assertFalse(_config.THRESHOLDS.get("pdf_optimize", True))
 
 
 class PrintStylesheetTest(unittest.TestCase):

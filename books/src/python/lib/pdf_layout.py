@@ -75,10 +75,14 @@ def _page_runs(page) -> dict:
         # units); ghostscript normalises them into the text matrix. Reading `tm[5]`
         # alone inflated every gap by 1/0.579 in the first case and by 1.0 in the
         # second, which is a producer-dependent criterion, not a typographic one.
+        if not (cm[1] or cm[3]):  # a collapsed matrix puts every run on one baseline
+            return
         baseline = round(tm[4] * cm[1] + tm[5] * cm[3] + cm[5], 1)
         state["sizes"][size] += len(text)
         state["ys"].add(baseline)
-        state["xs"].append(tm[4] + tm[0] * len(text) * font_size)
+        start_x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        advance = len(text) * font_size * abs(tm[0] or 1) * abs(cm[0] or 1)
+        state["xs"].append(start_x + advance)
         # the printed body size only governs running text: a listing is sized by its
         # column width, so its leading must not decide the prose judgement
         if is_mono_font(font_dict):

@@ -137,6 +137,23 @@ class DeliveryOrderCase(unittest.TestCase):
         # then checks the result
         self.assertIn('pdf_toc_links', source)
 
+    def test_an_artifact_is_compressed_once_and_only_after_its_last_writer(self):
+        """One gs pass per file, after the text-layer repair and never inside the merge.
+
+        The delivery PDF is the artifact gs was measured to damage: a pass after the
+        repair puts the wrong characters back (缺 `片`×169, 多 `煈`×521), and a pass
+        inside the merge is paid for and then rewritten by the outline, the TOC links
+        and the repair. Neither is visible to a fast-tier test that only runs the
+        print edition, so the order is pinned at the source.
+        """
+        source = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'to_pdf.py'),
+                      encoding='utf-8').read()
+        self.assertEqual(source.count('compress_artifact('), 1)
+        self.assertLess(source.index('pdf_text_layer.apply('), source.index('compress_artifact('))
+        split = open(os.path.join(_fixture.TOOLS_DIR, 'render', 'pdf_split.py'),
+                     encoding='utf-8').read()
+        self.assertEqual(split.count('_optimize('), 2)  # the definition and its one caller
+
     def test_each_gate_runs_after_its_producer(self):
         for group in self.make.GROUPS:
             order = self.group_names(group)

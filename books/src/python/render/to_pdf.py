@@ -375,8 +375,8 @@ except Exception as e:
 
 # ── TOC links, in this process ───────────────────────────────────────
 # Linking the outline to the headings was a separate step that re-opened the finished
-# PDF and rewrote it: a second full parse, a second write, and (with the compression
-# that follows every write) a second optimisation. It runs here instead, so one process
+# PDF and rewrote it: a second full parse, a second write, and (back when every write
+# compressed) a second optimisation. It runs here instead, so one process
 # produces one PDF and the link step's failure is reported as its own line, not mixed
 # into a render error.
 # Linking the outline to the headings happens here, in this process: Chromium's print

@@ -391,8 +391,9 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.assertTrue(by_name["DENSITY"][0], by_name["DENSITY"][1])
         self.assertIn("prose leading", by_name["DENSITY"][1])  # judged, not skipped
         self.assertIn("400 line gaps on 80 sampled pages", by_name["DENSITY"][1])
-        # 200 gaps over 80 sampled pages reaches the floor; over 763 it would not
-        self.assertIn("CODE_LEAD", by_name)
+        # 200 gaps over 80 sampled pages reaches the floor; over 763 it would not, and
+        # both outcomes print a CODE_LEAD row — so the detail, not the name, is the assert
+        self.assertIn("listing leading", by_name["CODE_LEAD"][1])
 
     def test_a_listing_that_cannot_be_judged_says_so_instead_of_vanishing(self):
         # silence used to read as a pass: with too few listing gaps the check simply
