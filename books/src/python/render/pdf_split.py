@@ -100,7 +100,7 @@ def render_parts(
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
-        trim_empty_edges(target)
+        trim_empty_pages(target)
         texts = _page_texts(target)
         paths.append(target)
 
@@ -132,26 +132,23 @@ def _has_text(page) -> bool:
     return bool(re.sub(r"\s", "", text))
 
 
-def trim_empty_edges(path: str) -> int:
-    """Drop leading and trailing sheets that carry no text; returns the count dropped.
+def trim_empty_pages(path: str) -> int:
+    """Drop every sheet that carries no text; returns the count dropped.
 
-    A part renders one chapter, and a forced page break at the top of the document can
-    emit a sheet with nothing on it: the chapter starts on the next page and the reader
-    sees a blank leaf. Only pages with *no* readable text are dropped — a sheet holding
-    a marker alone has nothing to print either, and a sheet holding any content stays.
+    A part renders one chapter, and a forced page break can emit a sheet with nothing
+    on it. Which sheet that is depends on the book's own content, so the rule is not
+    "the first page" or "the last page" but "a page a reader would turn past": no text
+    at all after removing the invisible markers. Only such pages are dropped — a sheet
+    holding any content stays, and the page offsets are recomputed from what remains.
     """
     reader = PdfReader(path)
     pages = list(reader.pages)
-    start, end = 0, len(pages)
-    while start < end and not _has_text(pages[start]):
-        start += 1
-    while end > start and not _has_text(pages[end - 1]):
-        end -= 1
-    dropped = len(pages) - (end - start)
+    keep = [page for page in pages if _has_text(page)]
+    dropped = len(pages) - len(keep)
     if not dropped:
         return 0
     writer = PdfWriter()
-    for page_obj in pages[start:end]:
+    for page_obj in keep:
         writer.add_page(page_obj)
     writer.write(path)
     return dropped

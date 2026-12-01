@@ -413,6 +413,18 @@ def check_managements(directory: str | None = None) -> list[dict]:
     return out
 
 
+def archived_ledgers() -> list[str]:
+    """The archived plan and finding ledgers: the numbers in them are already spent.
+
+    "归档不回收" is the rule the live marker states, so a released entry still holds
+    its number. Reading only the live documents let the marker drift behind the
+    archive — `plan-next = 32` was reported as wrong because the plans it is ahead of
+    had moved into `docs/archive/`.
+    """
+    pattern = os.path.join(_config.BOOK_ROOT, "docs", "archive", "v*", "archived_*.md")
+    return sorted(glob.glob(pattern))
+
+
 def check_numbering(files: list[str] | None = None) -> list[dict]:
     """The published next-entry number is really the next one.
 
@@ -427,7 +439,11 @@ def check_numbering(files: list[str] | None = None) -> list[dict]:
         for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
             for family, value in NEXT_RE.findall(line):
                 markers.append((family, int(value), path, lineno))
-                continue
+                break
+    # the archive counts even when the caller judges only the files it changed: a
+    # released entry keeps its number, so the marker must stay ahead of it either way
+    for path in docs + archived_ledgers():
+        for line in _fsutil.read_lines(path):
             for family, value in ENTRY_RE.findall(line):
                 used[family] = max(used[family], int(value))
     out = []

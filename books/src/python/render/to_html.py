@@ -10,6 +10,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import json
 import re
 
+import html_anchors
 import html_cache
 import html_shell
 from lib import _config, _fsutil, _mdutil
@@ -154,9 +155,8 @@ TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
 
 def _table_cells(row: str) -> list[str]:
-    """The cells of one row; the caller only ever passes a row the table pattern matched."""
-    inner = row.strip().removeprefix("|").removesuffix("|")
-    return [cell.strip() for cell in inner.split("|")]
+    """The cells of one row; `\\|` inside a cell is a literal pipe, not a divider."""
+    return _mdutil.table_cells(row)
 
 
 def _table_html(rows: list[str]) -> str:
@@ -712,6 +712,10 @@ content.appendChild(nav);
 </body>
 </html>"""
 
+# ids collide across chapters (an index and a glossary both run A–Z), and a fragment
+# cache cannot see that: uniqueness is restored on the assembled document
+_anchors, _renamed = html_anchors.unique_ids(HTML)
+HTML = _anchors
 _fsutil.write_text(_config.merged_html(), HTML)
 
 print(f"Generated: {_config.merged_html()}")

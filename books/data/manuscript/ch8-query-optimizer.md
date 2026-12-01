@@ -23,7 +23,7 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,407 | Classes related to a table and table meta data. |
+| `org.h2.table` | 32 | 13,412 | Classes related to a table and table meta data. |
 | `org.h2.expression.analysis` | 11 | 2,878 | Base classes for data analysis operations and implementations of window functions. |
 <!-- /generated -->
 

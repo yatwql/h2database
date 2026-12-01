@@ -39,6 +39,7 @@ TRACKER_RE = re.compile(r"(plan|rf)-\d+")
 ALLOWED_TOPIC_FILES = frozenset({"design.md", "plan.md", "README.md"})
 LIVE_SECTION_RE = _docs_meta.LIVE_SECTION_RE
 LIVE_RF_RE = _docs_meta.LIVE_RF_RE
+LIVE_PLAN_RE = _docs_meta.LIVE_PLAN_RE
 # A version directory can exist while its version is still being written: the
 # finished iterations are filed away as they close, and the development segment
 # stays live until the release moves it. Only a released section must be gone.
@@ -139,6 +140,32 @@ def _version_content_problems(name: str, directory: str, names: dict) -> list[st
     return problems
 
 
+ENTRY_ID = {"review-findings": re.compile(r"^\|\s*(rf-\d+)\s*\|", re.M),
+            "plan": re.compile(r"\b(plan-\d+)\b")}
+
+
+def _replayed_entries(ledger: str, docs: str, versions: list[str]) -> list[str]:
+    """Entries the archive already holds and the live ledger still lists.
+
+    Archiving moved the rows, and a copy left behind looks like work in flight: the
+    live ledger grows, the release step has nothing new to move, and a reader cannot
+    tell which entries are still open.
+    """
+    pattern = ENTRY_ID.get(ledger)
+    if pattern is None:
+        return []
+    archived: set[str] = set()
+    for name in versions:
+        path = os.path.join(docs, "archive", name, archived_names(name.lstrip("v"))[ledger])
+        if os.path.isfile(path):
+            archived.update(pattern.findall(_fsutil.read_text(path)))
+    live_path_ = live_path(ledger, docs)
+    if not archived or not os.path.isfile(live_path_):
+        return []
+    live = set(pattern.findall(_fsutil.read_text(live_path_)))
+    return sorted(archived & live)
+
+
 def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
     """One live ledger: index links, archived versions it still carries."""
     path = live_path(ledger, docs)
@@ -161,6 +188,10 @@ def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
         for match in LIVE_RF_RE.finditer(text):
             if f"v{match.group(1).strip().lstrip('v')}" in versions:
                 problems.append(f"{ledger}.md：已归档版本 {match.group(1)} 的修复表仍在主文档")
+    if ledger == "plan":
+        for match in LIVE_PLAN_RE.finditer(text):
+            if f"v{match.group(1).strip().lstrip('v')}" in versions:
+                problems.append(f"{ledger}.md：已归档版本 {match.group(1)} 的完成表仍在主文档")
     return problems
 
 

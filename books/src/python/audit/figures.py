@@ -2,7 +2,7 @@
 """Audit figure caption format and inline citations.
 
 Reports:
-  * total figures and inline citations (如图 X-Y 所示)
+  * total figures and inline citations (any 图 X-Y mention)
   * figures that are never cited from the prose
   * citations that point at a figure that does not exist
 
@@ -25,20 +25,26 @@ import sys
 from lib import _config, _errors, _fsutil, _mdutil
 
 FIG_RE = re.compile(rf'\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):')
-CITATION_RE = re.compile(rf'如图 ({_mdutil.FIGURE_ID}) 所示')
+CITATION_RE = _mdutil.FIGURE_REF_RE
 
 def chapter_files() -> list[str]:
     """Chapter files the book declares, in reading order (`book.toml [chapters]`)."""
     return _config.chapter_files(include_cover=False)
 
 def audit(files: list[str]) -> dict:
-    """Return figure/citation counts and the problems per file."""
+    """Return figure/citation counts and the problems per file.
+
+    A citation is checked against every figure in the book, not only against the ones
+    in its own file: a chapter may legitimately point at a figure defined elsewhere
+    ("详见第4章 图 4-38"), and a file-local check reported those as dangling.
+    """
     total_figs = 0
     total_citations = 0
     uncited_files: list[tuple[str, list[str]]] = []
     dangling_files: list[tuple[str, list[str]]] = []
-    for path in files:
-        content = _fsutil.read_text(path)
+    texts = [(path, _fsutil.read_text(path)) for path in files]
+    defined = {fig for _path, content in texts for fig in FIG_RE.findall(content)}
+    for path, content in texts:
         figures = FIG_RE.findall(content)
         citations = CITATION_RE.findall(content)
         total_figs += len(figures)
@@ -47,7 +53,7 @@ def audit(files: list[str]) -> dict:
         uncited = sorted(set(figures) - set(citations))
         if uncited:
             uncited_files.append((name, uncited[:8]))
-        dangling = sorted(set(citations) - set(figures))
+        dangling = sorted(set(citations) - defined)
         if dangling:
             dangling_files.append((name, dangling[:8]))
     return {
@@ -66,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         problems = bool(result['uncited'] or result['dangling'])
         return 1 if (problems and strict) else 0
     print(f"Total figures: {result['total_figures']}")
-    print(f"Total inline citations (如图 X-Y 所示): {result['total_citations']}")
+    print(f"Total inline citations (图 X-Y): {result['total_citations']}")
     print(f"Files with uncited figures: {len(result['uncited'])}")
     for fname, uncited in result['uncited']:
         print(f'  {fname}: {len(uncited)} uncited - {uncited}')

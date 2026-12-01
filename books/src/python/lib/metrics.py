@@ -534,9 +534,9 @@ def _table_shape(lines: list[str], mask: list[bool]) -> dict:
         body = [row for row in block if not _mdutil.TABLE_SEP_RE.match(row)]
         if not body:
             continue
-        width = len(body[0].strip("|").split("|"))
+        width = len(_mdutil.table_cells(body[0]))
         widest = max(widest, width)
-        ragged += sum(1 for row in body[1:] if len(row.strip("|").split("|")) != width)
+        ragged += sum(1 for row in body[1:] if len(_mdutil.table_cells(row)) != width)
     return {
         "table_cols_max": widest,
         "ragged_table_rows": ragged,

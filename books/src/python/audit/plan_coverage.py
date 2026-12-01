@@ -19,6 +19,7 @@ What it enforces:
 """
 from __future__ import annotations
 
+import glob
 import os
 import re
 import sys
@@ -142,7 +143,16 @@ def _unclaimed_problems(on_disk: list[str], claimed: dict[str, str]) -> list[str
             for topic in on_disk if topic not in claimed]
 
 
-def _numbering_problems(text: str) -> list[str]:
+def archived_plan_numbers(archive_root: str) -> set[str]:
+    """`plan-N` identifiers the archived ledgers already hold, for this docs tree."""
+    pattern = os.path.join(archive_root, "v*", "archived_plan.*.md")
+    found: set[str] = set()
+    for path in sorted(glob.glob(pattern)):
+        found.update(re.findall(r'plan-(\d+)', _fsutil.read_text(path)))
+    return found
+
+
+def _numbering_problems(text: str, archive_root: str) -> list[str]:
     """plan-N is unique and plan-next is the largest spent number plus one."""
     raw = own_section(text, '## 当前迭代待办')
     numbers = [as_int(number) for number, _title in ITEM_RE.findall(raw)]
@@ -150,15 +160,20 @@ def _numbering_problems(text: str) -> list[str]:
     # is never reused, so the 待归档 rows that cite it still count for the baseline.
     numbers += [as_int(number) for number in
                 re.findall(r'plan-(\d+)', own_section(text, PENDING_HEADING))]
+    # the archive spends numbers too: a released plan keeps its identifier, so a
+    # marker that only clears the live document falls behind what the archive holds.
+    # The uniqueness rule still applies to the live document alone — an open item may
+    # not repeat another open item, while its number is expected to be new.
+    spent = set(numbers) | {as_int(number) for number in archived_plan_numbers(archive_root)}
     problems: list[str] = []
     if len(set(numbers)) != len(numbers):
         problems.append('plan-N 编号重复')
     nexts = NEXT_RE.search(text)
     if not nexts:
         problems.append('缺少 `plan-next` 编号源')
-    elif numbers and as_int(nexts.group(1)) != max(numbers) + 1:
+    elif spent and as_int(nexts.group(1)) != max(spent) + 1:
         problems.append(
-            f'`plan-next = {nexts.group(1)}` 应为 {max(numbers) + 1}（最大编号 + 1）')
+            f'`plan-next = {nexts.group(1)}` 应为 {max(spent) + 1}（最大编号 + 1）')
     return problems
 
 
@@ -192,7 +207,7 @@ def check(docs: str | None = None) -> list[str]:
     problems, claimed = _item_problems(items, on_disk)
     problems += _pending_problems(pending, claimed, on_disk)
     problems += _unclaimed_problems(on_disk, claimed)
-    problems += _numbering_problems(text)
+    problems += _numbering_problems(text, os.path.join(base, 'archive'))
     problems += _count_problems(text, items)
     return problems
 

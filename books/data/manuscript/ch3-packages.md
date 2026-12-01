@@ -1786,7 +1786,7 @@ LocalResult 迭代:
 | 类名 | 职责 |
 |------|------|
 | `AES.java` | AES 加解密实现（纯 Java，无 JCE 依赖）。支持 128/256 位密钥 |
-| `SHA256.java` | SHA-256 哈希实现 | |
+| `SHA256.java` | SHA-256 哈希实现 |
 | `SHA3.java` | SHA-3 哈希实现 |
 | `Authenticator.java` / `DefaultAuthenticator.java` | 认证框架，支持可插拔的鉴权策略 |
 | `XTEA.java` | XTEA 分组加密（用于旧版兼容性） |

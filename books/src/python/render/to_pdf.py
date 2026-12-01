@@ -155,7 +155,10 @@ try:
                     "prefer_css_page_size": True,
                 },
                 headings_json,
-                optimize=False,
+                # the pass is a size decision, not an edition decision: it rewrites the
+                # merged file only when the result is smaller and complete, so both
+                # editions take it and the knob belongs to the book's config
+                optimize=bool(_config.THRESHOLDS.get("pdf_optimize", True)),
             )
         else:
             page.pdf(

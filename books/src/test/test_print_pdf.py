@@ -437,20 +437,20 @@ class EmptyEdgeTest(unittest.TestCase):
         write_text_pdf(path, pages)
         return path
 
-    def test_a_blank_leading_and_trailing_sheet_is_dropped(self):
-        path = self.pdf([[], ["Chapter One"], []])
-        self.assertEqual(self.split.trim_empty_edges(path), 2)
-        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+    def test_blank_sheets_are_dropped_wherever_they_sit(self):
+        path = self.pdf([[], ["Chapter One"], [], ["Chapter Two"], []])
+        self.assertEqual(self.split.trim_empty_pages(path), 3)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 2)
 
     def test_a_sheet_holding_only_a_marker_is_dropped(self):
         # the marker is invisible text: nothing to print, so it is a blank leaf
         path = self.pdf([["__CONTENT__", "__hdr_0__"], ["__hdr_0__Chapter One"]])
-        self.assertEqual(self.split.trim_empty_edges(path), 1)
+        self.assertEqual(self.split.trim_empty_pages(path), 1)
         self.assertEqual(len(self.split.PdfReader(path).pages), 1)
 
-    def test_a_sheet_with_content_is_kept_in_the_middle(self):
-        path = self.pdf([["Chapter One"], [], ["Section"]])
-        self.assertEqual(self.split.trim_empty_edges(path), 0)
+    def test_a_sheet_with_content_is_never_dropped(self):
+        path = self.pdf([["Chapter One"], ["Section"], ["Tail"]])
+        self.assertEqual(self.split.trim_empty_pages(path), 0)
         self.assertEqual(len(self.split.PdfReader(path).pages), 3)
 
 

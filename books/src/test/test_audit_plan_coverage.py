@@ -160,7 +160,9 @@ class PlanCoverageSurfacesTest(unittest.TestCase):
         self.assertEqual(self.mod.plan_dir(), os.path.join(self.mod._config.DOCS_DIR, "plan"))
 
     def test_a_plan_without_its_numbering_source_is_reported(self):
-        problems = self.mod._numbering_problems("## P1（4 项）\n\n- `plan-3` 某件事\n")
+        problems = self.mod._numbering_problems(
+            "## P1（4 项）\n\n- `plan-3` 某件事\n", os.path.join(self.tmp, "archive")
+        )
         self.assertEqual(problems, ["缺少 `plan-next` 编号源"])
 
     def test_a_plan_without_its_overview_line_is_reported(self):

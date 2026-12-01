@@ -52,6 +52,10 @@ FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # the caption audits work on one line, so both shapes come from one definition.
 FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
 FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILINE)
+# Any explicit mention of a figure number counts as a reference. The preferred form in
+# the writing guide is "如图 X-Y 所示", but "见图 X-Y" and "（图 X-Y）" cite a figure just
+# as clearly: a gate that only accepts one phrase measures the template, not the prose.
+FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
 
 
 # Source coordinates are written `Widget.java:12`. The shape lives here for the
@@ -96,6 +100,24 @@ def excerpt_code(line: str) -> str:
 # tree uses; source needs none of them. The shape lives here so that a counter which must
 # not mistake a diagram for code has one place to ask.
 DRAWING_RE = re.compile(r"[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]")
+
+
+TABLE_CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+
+
+def table_cells(row: str) -> list[str]:
+    """The cells of one Markdown table row, honouring `\\|` as a literal pipe.
+
+    A cell may contain a pipe — `READ\\|WRITE`, `a || b` — and splitting on every `|`
+    turns one row into several columns: the row then looks ragged, and the renderer
+    emits a table whose cells no longer line up with their headers.
+    """
+    inner = row.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith("\\|"):
+        inner = inner[:-1]
+    return [cell.strip().replace("\\|", "|") for cell in TABLE_CELL_SPLIT_RE.split(inner)]
 
 
 def draws_figure(body: list[str]) -> bool:
