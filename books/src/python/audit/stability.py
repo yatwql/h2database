@@ -25,7 +25,7 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, metrics  # noqa: E402
+from lib import _baseline, _config, _errors, metrics  # noqa: E402
 
 BASELINE = "stability.json"
 TRACKED = ("pages", "bytes", "chars", "cjk")
@@ -87,12 +87,16 @@ def baseline_path() -> str:
 
 
 def read_baseline() -> dict[str, dict]:
+    """The recorded shapes by artifact kind, from either the envelope or the old flat file."""
     try:
         with open(baseline_path(), encoding="utf-8") as handle:
             payload = json.load(handle)
     except (OSError, json.JSONDecodeError):
         return {}
-    return payload if isinstance(payload, dict) else {}
+    if not isinstance(payload, dict):
+        return {}
+    recorded = payload.get("artifacts")
+    return recorded if isinstance(recorded, dict) else payload
 
 
 def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
@@ -119,9 +123,17 @@ def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
 
 
 def write_baseline(current: dict[str, dict]) -> str:
+    """Record the shapes under the shared envelope, so the baseline inventory can read it."""
     path = baseline_path()
-    _fsutil.ensure_dir(os.path.dirname(path))
-    _fsutil.dump_json(path, current)
+    _baseline.save_at(
+        path,
+        {"artifacts": current},
+        gate="stability",
+        kind="records",
+        keyed_by="artifact-kind",
+        note="Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric "
+        "that leaves its band is reported; `--update-baseline` accepts a new shape.",
+    )
     return path
 
 
@@ -138,10 +150,6 @@ def main(argv: list[str] | None = None) -> int:
         # first run records one, so a new book is never blocked for being new
         path = write_baseline(current)
         print(f"stability baseline {'更新' if recorded else '记录'} → {path}")
-        return 0
-    if False:
-        path = write_baseline(current)
-        print(f"stability baseline recorded → {path}")
         return 0
     problems = compare(current, read_baseline())
     if args.json:

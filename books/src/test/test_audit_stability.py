@@ -51,7 +51,13 @@ class CompareTest(unittest.TestCase):
                 stability.write_baseline({"pdf": {"pages": 1}})
                 self.assertEqual(stability.read_baseline(), {"pdf": {"pages": 1}})
             with open(path, encoding="utf-8") as handle:
-                self.assertEqual(json.load(handle), {"pdf": {"pages": 1}})
+                stored = json.load(handle)
+            # the file carries the shared envelope, so the baseline inventory can say
+            # which gate owns it, what shape it stores, and when it was recorded
+            self.assertEqual(stored["artifacts"], {"pdf": {"pages": 1}})
+            self.assertEqual(stored["kind"], "records")
+            self.assertEqual(stored["gate"], "stability")
+            self.assertTrue(stored["updated"])
 
 
 if __name__ == "__main__":

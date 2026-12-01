@@ -1,32 +1,40 @@
 {
-  "pdf-print": {
-    "pages": 830,
-    "bytes": 9114240,
-    "chars": 1909000,
-    "cjk": 0
-  },
-  "epub": {
-    "pages": 0,
-    "bytes": 699456,
-    "chars": 937395,
-    "cjk": 211736
-  },
-  "html": {
-    "pages": 0,
-    "bytes": 2905701,
-    "chars": 908072,
-    "cjk": 214727
-  },
-  "md": {
-    "pages": 0,
-    "bytes": 2515302,
-    "chars": 0,
-    "cjk": 208526
-  },
-  "pdf": {
-    "pages": 849,
-    "bytes": 9032403,
-    "chars": 1844028,
-    "cjk": 0
+  "schema": 1,
+  "gate": "stability",
+  "kind": "records",
+  "keyed_by": "artifact-kind",
+  "updated": "2026-12-01",
+  "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
+  "artifacts": {
+    "pdf-print": {
+      "pages": 830,
+      "bytes": 9114240,
+      "chars": 1909000,
+      "cjk": 0
+    },
+    "epub": {
+      "pages": 0,
+      "bytes": 699456,
+      "chars": 937395,
+      "cjk": 211736
+    },
+    "html": {
+      "pages": 0,
+      "bytes": 2905701,
+      "chars": 908072,
+      "cjk": 214727
+    },
+    "md": {
+      "pages": 0,
+      "bytes": 2515302,
+      "chars": 0,
+      "cjk": 208526
+    },
+    "pdf": {
+      "pages": 849,
+      "bytes": 9032403,
+      "chars": 1844028,
+      "cjk": 0
+    }
   }
 }
