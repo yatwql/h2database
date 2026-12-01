@@ -333,8 +333,6 @@ class FontEmbeddingTest(unittest.TestCase):
         self.assertEqual(self.verify.non_embedded_fonts(types.SimpleNamespace(pages=[page])), [])
 
 
-
-
 class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
     """A missing optional reader, an unavailable metric, and the density verdict."""
 
@@ -369,8 +367,12 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 8.3,
-                                   "lines_per_page": 11, "pages": 4}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 8.3,
+                "lines_per_page": 11,
+                "pages": 4,
+            }
         )
         report = self.verify_pdf.Report()
         with (
@@ -388,31 +390,47 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 6.8, "pitch_pt": 8.2, "lines_per_page": 50,
-                                   "pages": 10, "prose_pitch_ratio": 1.81,
-                                   "prose_lines": 400, "code_lines": 40,
-                                   "code_pitch_ratio": 1.10})
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 8.2,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_pitch_ratio": 1.81,
+                "prose_lines": 400,
+                "code_lines": 40,
+                "code_pitch_ratio": 1.10,
+            }
+        )
         report = self.verify_pdf.Report()
         with (
             mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
             mock.patch.object(render, "pdf_metrics", fake, create=True),
-            mock.patch.dict(self.verify_pdf._config.THRESHOLDS,
-                            {"pdf_leading_ratio_min": 1.15, "pdf_leading_ratio_max": 1.75}),
+            mock.patch.dict(
+                self.verify_pdf._config.THRESHOLDS,
+                {"pdf_leading_ratio_min": 1.15, "pdf_leading_ratio_max": 1.75},
+            ),
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
         by_name = {name: ok for name, ok, _d in report.checks}
-        self.assertFalse(by_name["DENSITY"])   # 1.81 is above the ceiling
+        self.assertFalse(by_name["DENSITY"])  # 1.81 is above the ceiling
         self.assertTrue(by_name["CODE_LEAD"])  # listings keep their own floor
 
     def test_cramped_listings_fail_their_own_check(self):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 6.8, "pitch_pt": 8.2, "lines_per_page": 50,
-                                   "pages": 10, "prose_pitch_ratio": 1.30,
-                                   "prose_lines": 400, "code_lines": 40,
-                                   "code_pitch_ratio": 0.90})
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 8.2,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_pitch_ratio": 1.30,
+                "prose_lines": 400,
+                "code_lines": 40,
+                "code_pitch_ratio": 0.90,
+            }
+        )
         report = self.verify_pdf.Report()
         with (
             mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
@@ -427,8 +445,14 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
     def test_a_document_with_too_little_running_text_is_not_judged(self):
         """Two pages of prose produce a ratio that means nothing; say so, do not fail."""
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 31.7, "lines_per_page": 10,
-                                   "pages": 4, "prose_lines": 6, "prose_pitch_ratio": 3.17}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 31.7,
+                "lines_per_page": 10,
+                "pages": 4,
+                "prose_lines": 6,
+                "prose_pitch_ratio": 3.17,
+            }
         )
         render = importlib.import_module("render")
         report = self.verify_pdf.Report()
@@ -446,9 +470,13 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 14.0,
-                                   "lines_per_page": 50, "pages": 10,
-                                   "prose_lines": 400}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 14.0,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_lines": 400,
+            }
         )
         report = self.verify_pdf.Report()
         with (
