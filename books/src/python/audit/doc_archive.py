@@ -26,19 +26,20 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil  # noqa: E402
+from lib import _config, _docs_meta, _errors, _fsutil  # noqa: E402
 
 ARCHIVE_REL = ("docs", "archive")
 LEDGERS = ("changelog", "plan", "review-findings")
-VERSION_DIR_RE = re.compile(r"^v(\d+)\.(\d+)$")
+VERSION_DIR_RE = _docs_meta.VERSION_DIR_RE
 HEADER_VERSION_RE = re.compile(r"^> 涵盖版本：\d+\.\d+$", re.M)
 HEADER_TIME_RE = re.compile(r"^> 归档时间：\d{4}-\d{2}-\d{2}$", re.M)
 INDEX_HEADING = "## 归档"
 LINK_RE = re.compile(r"\]\((\.\./archive/v\d+\.\d+/([^)]+))\)")
 TRACKER_RE = re.compile(r"(plan|rf)-\d+")
 ALLOWED_TOPIC_FILES = frozenset({"design.md", "plan.md", "README.md"})
-LIVE_SECTION_RE = re.compile(r"^## \[([^\]]+)\][^\n]*$", re.M)
-LIVE_RF_RE = re.compile(r"^### 本版本已修复[（(]([^)）]+)[)）][^\n]*$", re.M)
+LIVE_SECTION_RE = _docs_meta.LIVE_SECTION_RE
+LIVE_RF_RE = _docs_meta.LIVE_RF_RE
+LIVE_PLAN_RE = _docs_meta.LIVE_PLAN_RE
 # A version directory can exist while its version is still being written: the
 # finished iterations are filed away as they close, and the development segment
 # stays live until the release moves it. Only a released section must be gone.
@@ -161,6 +162,10 @@ def _ledger_problems(ledger: str, docs: str, versions: list[str]) -> list[str]:
         for match in LIVE_RF_RE.finditer(text):
             if f"v{match.group(1).strip().lstrip('v')}" in versions:
                 problems.append(f"{ledger}.md：已归档版本 {match.group(1)} 的修复表仍在主文档")
+    if ledger == "plan":
+        for match in LIVE_PLAN_RE.finditer(text):
+            if f"v{match.group(1).strip().lstrip('v')}" in versions:
+                problems.append(f"{ledger}.md：已归档版本 {match.group(1)} 的完成表仍在主文档")
     return problems
 
 

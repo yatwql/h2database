@@ -29,6 +29,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import _config, _errors
 
+SMOKE_TIMEOUT = 600
+
+
 SRC = os.path.join(_config.BOOK_ROOT, 'src')
 
 # Operators are (label, pattern, replacement): a mutation that turns a condition
@@ -82,7 +85,7 @@ def run_case(tree: str, module: str, tests: str) -> bool:
     proc = subprocess.run(
         [sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
          os.path.join(tree, 'src', 'test', tests)],
-        cwd=tree, capture_output=True, text=True, check=False, timeout=600)
+        cwd=tree, capture_output=True, text=True, check=False, timeout=SMOKE_TIMEOUT)
     return proc.returncode == 0
 
 

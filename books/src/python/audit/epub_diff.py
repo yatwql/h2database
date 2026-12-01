@@ -27,9 +27,9 @@ _HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from lib import _fsutil  # noqa: E402
+from lib import _epub, _fsutil  # noqa: E402
 
-BODY_FILE = re.compile(r".*/ch\d+\.xhtml$")
+BODY_FILE = _epub.CHAPTER_FILE_RE
 H1_LINE = re.compile(r"^#[ \t]+\S")
 CSS_FONT = re.compile(r"font-family:\s*([^;]+);")
 CSS_SIZE = re.compile(r"font-size:\s*([^;]+);")

@@ -31,6 +31,9 @@ import subprocess
 
 # Portable preference order. Latin-first, with CJK faces that ship as single files
 # on the common platforms; the resolver reorders it per host anyway.
+FONT_SCAN_TIMEOUT = 20
+
+
 DEFAULT_SANS = [
     "DejaVu Sans",
     "Droid Sans Fallback",
@@ -283,7 +286,7 @@ def _fontconfig_names() -> set[str]:
     if not fc_list:
         return set()
     try:
-        out = subprocess.run([fc_list, ":", "family"], capture_output=True, text=True, timeout=20)
+        out = subprocess.run([fc_list, ":", "family"], capture_output=True, text=True, timeout=FONT_SCAN_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return set()
     names: set[str] = set()

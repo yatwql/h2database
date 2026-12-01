@@ -40,11 +40,12 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     PdfReader = None  # type: ignore[assignment]
 
+
 class Report:
     def __init__(self) -> None:
         self.checks: list[tuple[str, bool, str]] = []
 
-    def add(self, name: str, ok: bool, detail: str = '') -> None:
+    def add(self, name: str, ok: bool, detail: str = "") -> None:
         self.checks.append((name, ok, detail))
 
     @property
@@ -53,13 +54,15 @@ class Report:
 
     def to_dict(self) -> dict:
         return {
-            'ok': not self.failures,
-            'checks': [{'name': n, 'ok': ok, 'detail': d} for n, ok, d in self.checks],
+            "ok": not self.failures,
+            "checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in self.checks],
         }
+
 
 def html_headings(html: str) -> list[tuple[int, str]]:
     """Return (level, plain text) for every H1-H4 with an id."""
-    return [(item['level'], item['text']) for item in _mdutil.html_headings(html)]
+    return [(item["level"], item["text"]) for item in _mdutil.html_headings(html)]
+
 
 def outline_entries(reader) -> list[tuple[str, int, int]]:
     """Flatten the PDF outline into (title, page index, depth)."""
@@ -70,7 +73,7 @@ def outline_entries(reader) -> list[tuple[str, int, int]]:
             if isinstance(item, list):
                 walk(item, depth + 1)
                 continue
-            title = str(item.get('/Title', '')).strip()
+            title = str(item.get("/Title", "")).strip()
             if not title:
                 continue
             entries.append((title, reader.get_destination_page_number(item), depth))
@@ -78,32 +81,34 @@ def outline_entries(reader) -> list[tuple[str, int, int]]:
     walk(reader.outline, 0)
     return entries
 
+
 def toc_link_annotations(reader) -> list[tuple[int, int, Any]]:
     """Printed-TOC link annotations, ordered by their injected /NM index."""
     annots: list[tuple[int, int, Any]] = []
     for page_index, page in enumerate(reader.pages):
-        for annot_ref in page.get('/Annots') or []:
+        for annot_ref in page.get("/Annots") or []:
             annot = annot_ref.get_object()
-            if annot.get('/Subtype') != '/Link':
+            if annot.get("/Subtype") != "/Link":
                 continue
-            name = str(annot.get('/NM', ''))
-            if name.startswith('toc-link-'):
-                annots.append((int(name.replace('toc-link-', '')), page_index, annot))
+            name = str(annot.get("/NM", ""))
+            if name.startswith("toc-link-"):
+                annots.append((int(name.replace("toc-link-", "")), page_index, annot))
     annots.sort(key=lambda item: item[0])
     return annots
 
-FONT_PROGRAM_KEYS = ('/FontFile', '/FontFile2', '/FontFile3')
+
+FONT_PROGRAM_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
 
 
 def _has_program(font) -> bool:
     """True when this font dictionary declares an embedded program."""
-    descriptor = font.get('/FontDescriptor')
+    descriptor = font.get("/FontDescriptor")
     if descriptor and any(key in descriptor for key in FONT_PROGRAM_KEYS):
         return True
-    for child in font.get('/DescendantFonts') or []:
+    for child in font.get("/DescendantFonts") or []:
         # a composite face keeps its program on the descendant, not on the parent
-        child_obj = child.get_object() if hasattr(child, 'get_object') else child
-        child_descriptor = child_obj.get('/FontDescriptor')
+        child_obj = child.get_object() if hasattr(child, "get_object") else child
+        child_descriptor = child_obj.get("/FontDescriptor")
         if child_descriptor and any(key in child_descriptor for key in FONT_PROGRAM_KEYS):
             return True
     return False
@@ -116,7 +121,7 @@ def font_is_embedded(font) -> bool | None:
     cannot be read is unclassifiable, and the caller skips it rather than guessing.
     """
     try:
-        if str(font.get('/Subtype', '')) == '/Type3':
+        if str(font.get("/Subtype", "")) == "/Type3":
             return True
         return _has_program(font)
     except (AttributeError, TypeError):
@@ -128,17 +133,16 @@ def non_embedded_fonts(reader) -> list[str]:
     seen: set[str] = set()
     missing: set[str] = set()
     for page in reader.pages:
-        resources = page.get('/Resources') or {}
-        fonts = resources.get('/Font') or {}
+        resources = page.get("/Resources") or {}
+        fonts = resources.get("/Font") or {}
         try:
-            items = fonts.values() if hasattr(fonts, 'values') else []
+            items = fonts.values() if hasattr(fonts, "values") else []
         except AttributeError:
             items = []
         for font_ref in items:
-            font = (font_ref.get_object() if hasattr(font_ref, 'get_object')
-                    else font_ref)
+            font = font_ref.get_object() if hasattr(font_ref, "get_object") else font_ref
             try:
-                name = str(font.get('/BaseFont', '')).strip()
+                name = str(font.get("/BaseFont", "")).strip()
             except (AttributeError, TypeError):
                 continue
             if not name or name in seen:
@@ -167,16 +171,16 @@ def _type3_fonts(reader) -> set[int]:
     """
     seen: set[int] = set()
     for page in reader.pages:
-        resources = page.get('/Resources')
+        resources = page.get("/Resources")
         if not resources:
             continue
-        fonts = resources.get_object().get('/Font')
+        fonts = resources.get_object().get("/Font")
         if not fonts:
             continue
         for ref in fonts.get_object().values():
             try:
-                if ref.get_object().get('/Subtype') == '/Type3':
-                    seen.add(getattr(ref, 'idnum', id(ref)))
+                if ref.get_object().get("/Subtype") == "/Type3":
+                    seen.add(getattr(ref, "idnum", id(ref)))
             except (AttributeError, KeyError, TypeError):
                 # a malformed font resource cannot be classified; skip it
                 continue
@@ -191,37 +195,40 @@ def _size_budget(pages: int) -> float:
     size follows page count rather than the renderer: allow the flat floor or
     `pdf_bytes_per_page` per page, whichever is larger.
     """
-    floor = _as_float(_config.THRESHOLDS.get('pdf_max_mb'), 12.0)
-    per_page = _as_float(_config.THRESHOLDS.get('pdf_bytes_per_page'), 16384.0) / (1024 * 1024)
+    floor = _as_float(_config.THRESHOLDS.get("pdf_max_mb"), 12.0)
+    per_page = _as_float(_config.THRESHOLDS.get("pdf_bytes_per_page"), 16384.0) / (1024 * 1024)
     return max(floor, pages * per_page)
 
 
 def _open_inputs(report: Report, pdf_path: str, html_path: str):
     """(reader, html) once both inputs are readable, else None."""
     if PdfReader is None:
-        report.add('PYPDF', False, 'pypdf not installed (pip install pypdf)')
+        report.add("PYPDF", False, "pypdf not installed (pip install pypdf)")
         return None
     if not os.path.isfile(pdf_path):
-        report.add('EXISTS', False, f'missing {pdf_path}')
+        report.add("EXISTS", False, f"missing {pdf_path}")
         return None
     if not os.path.isfile(html_path):
-        report.add('SOURCE_HTML', False, f'missing {html_path}')
+        report.add("SOURCE_HTML", False, f"missing {html_path}")
         return None
-    report.add('EXISTS', True)
+    report.add("EXISTS", True)
 
     reader = PdfReader(pdf_path)
     type3 = _type3_fonts(reader)
-    limit = _as_float(_config.THRESHOLDS.get('pdf_type3_max'), 50.0)
-    report.add('FONTS', len(type3) <= limit,
-               f'{len(type3)} Type3 font(s) (limit {int(limit)}) — a high count means '
-               'the font stack resolved to something Chromium cannot embed')
+    limit = _as_float(_config.THRESHOLDS.get("pdf_type3_max"), 50.0)
+    report.add(
+        "FONTS",
+        len(type3) <= limit,
+        f"{len(type3)} Type3 font(s) (limit {int(limit)}) — a high count means "
+        "the font stack resolved to something Chromium cannot embed",
+    )
     size_mb = os.path.getsize(pdf_path) / (1024 * 1024)
     budget = _size_budget(len(reader.pages))
-    report.add('SIZE', size_mb <= budget, f'{size_mb:.2f} MB (budget {budget:.1f} MB)')
+    report.add("SIZE", size_mb <= budget, f"{size_mb:.2f} MB (budget {budget:.1f} MB)")
     return reader, _fsutil.read_text(html_path)
 
 
-MIN_PROSE_LINES_PER_PAGE = 8
+MIN_PROSE_GAPS = 200
 MIN_CODE_LINES_PER_PAGE = 2
 
 
@@ -237,47 +244,118 @@ def _check_density(report: Report, pdf_path: str) -> None:
     try:
         from render import pdf_metrics  # noqa: PLC0415 - only needed for this check
     except Exception:
-        report.add('DENSITY', True, 'pdf_metrics unavailable, skipped')
+        report.add("DENSITY", True, "pdf_metrics unavailable, skipped")
         return
     metrics = pdf_metrics.measure(pdf_path)
-    body = metrics.get('body_pt') or 0.0
-    pitch = metrics.get('pitch_pt') or 0.0
+    body = metrics.get("body_pt") or 0.0
+    pitch = metrics.get("pitch_pt") or 0.0
     if not body or not pitch:
-        report.add('DENSITY', True, 'no text to measure')
+        report.add("DENSITY", True, "no text to measure")
         return
     # A page that holds less than a third of its printable height has no measured
     # rhythm: the pitch median then comes from headings and captions, and a
     # miniature document would be judged as if it were a book. Say so instead.
-    fill = pitch * metrics.get('lines_per_page', 0)
+    fill = pitch * metrics.get("lines_per_page", 0)
     if fill < 300:
-        report.add('DENSITY', True,
-                   f'too little text to judge (fills {fill:.0f}pt of the page)')
+        report.add("DENSITY", True, f"too little text to judge (fills {fill:.0f}pt of the page)")
         return
     # the criterion is about reading comfort in running text. A page-wide median
     # mixes prose, headings and listings, and a listing's line height is a property of
     # its column width, not of the prose leading the gate means to judge.
-    # judge only a document that is mostly prose: a two-page fixture has enough gaps to
-    # compute a ratio and not enough running text for the ratio to mean anything
-    pages = max(int(metrics.get('pages') or 1), 1)
-    prose_per_page = int(metrics.get('prose_lines') or 0) / pages
-    if prose_per_page < MIN_PROSE_LINES_PER_PAGE:
-        report.add('DENSITY', True,
-                   f'too little running text to judge ({prose_per_page:.1f} lines/page '
-                   f'< {MIN_PROSE_LINES_PER_PAGE})')
+    # judge only a document with enough running text for the ratio to mean something.
+    # The measure is the total number of measured gaps, not gaps per page: this book sets
+    # two prose lines on an average page (most of it is listings), and a per-page floor
+    # then skipped the judgement on a 763-page deliverable while a two-page fixture
+    # passed it.
+    pages = max(int(metrics.get("pages") or 1), 1)
+    # the counters come from a page sample (`lib/pdf_layout.sample`): a per-page rate has
+    # to divide by the pages that were measured, or a floor of N per page becomes a floor
+    # of N over the whole document and never fires
+    sampled = max(int(metrics.get("sampled_pages") or pages), 1)
+    prose_lines = int(metrics.get("prose_lines") or 0)
+    if prose_lines < MIN_PROSE_GAPS:
+        report.add(
+            "DENSITY",
+            True,
+            f"too little running text to judge ({prose_lines} prose line gaps < {MIN_PROSE_GAPS})",
+        )
         return
-    ratio = float(metrics.get('prose_pitch_ratio') or 0.0) or (pitch / body)
-    low = float(_config.THRESHOLDS.get('pdf_leading_ratio_min', 1.15) or 1.15)
-    high = float(_config.THRESHOLDS.get('pdf_leading_ratio_max', 1.75) or 1.75)
-    report.add('DENSITY', low <= ratio <= high,
-               f'prose leading {ratio:.2f}x body (want {low}-{high}), '
-               f'text fills {fill:.0f}pt of the page')
+    ratio = float(metrics.get("prose_pitch_ratio") or 0.0) or (pitch / body)
+    low = float(_config.THRESHOLDS.get("pdf_leading_ratio_min", 1.15) or 1.15)
+    high = float(_config.THRESHOLDS.get("pdf_leading_ratio_max", 1.75) or 1.75)
+    report.add(
+        "DENSITY",
+        low <= ratio <= high,
+        f"prose leading {ratio:.2f}x body (want {low}-{high}) over "
+        f"{prose_lines} line gaps on {sampled} sampled pages, "
+        f"text fills {fill:.0f}pt of the page",
+    )
     # listings get their own floor: cramped code is unreadable, but their line height
     # follows the code size the column can carry, so it is not held to the prose band
-    code_ratio = float(metrics.get('code_pitch_ratio') or 0.0)
-    code_per_page = int(metrics.get('code_lines') or 0) / pages
+    code_ratio = float(metrics.get("code_pitch_ratio") or 0.0)
+    code_lines = int(metrics.get("code_lines") or 0)
+    code_per_page = code_lines / sampled
+    # silence reads as a pass, so the check reports its own skip
     if code_ratio and code_per_page >= MIN_CODE_LINES_PER_PAGE:
-        report.add('CODE_LEAD', code_ratio >= 1.0,
-                   f'listing leading {code_ratio:.2f}x (want >= 1.00)')
+        report.add(
+            "CODE_LEAD",
+            code_ratio >= 1.0,
+            f"listing leading {code_ratio:.2f}x (want >= 1.00) over "
+            f"{code_lines} line gaps on {sampled} sampled pages",
+        )
+    else:
+        report.add(
+            "CODE_LEAD",
+            True,
+            f"skipped: {code_lines} listing line gaps on {sampled} sampled pages "
+            f"(< {MIN_CODE_LINES_PER_PAGE}/page)",
+        )
+
+
+def _check_text_layer(report: Report, pdf_path: str) -> None:
+    """TEXT_LAYER: every character the book uses is searchable in the PDF.
+
+    The failure this catches is silent: the glyph is drawn correctly and the file is
+    self-consistent, but its `/ToUnicode` maps a code to a neighbouring code point, so
+    search and copy return the wrong character. One occurrence in a copyright line is
+    not a defect; a character the book uses repeatedly and the text layer never shows
+    is.
+    """
+    try:
+        from render import pdf_text_layer  # noqa: PLC0415 - only needed for this check
+    except Exception:
+        report.add("TEXT_LAYER", True, "text-layer check unavailable, skipped")
+        return
+    source = pdf_text_layer.source_counts(_config.merged_md())
+    if not source:
+        report.add("TEXT_LAYER", True, "no merged document to compare against")
+        return
+    shown = pdf_text_layer.pdf_counts(pdf_path)
+    floor = int(_config.THRESHOLDS.get("pdf_text_layer_min_hits", 100) or 100)
+    missing = sorted(
+        (
+            (char, number)
+            for char, number in source.items()
+            if number >= floor and char not in shown
+        ),
+        key=lambda pair: -pair[1],
+    )
+    # the same floor on both sides: one stray character can come from page furniture
+    # (a running foot, a page number), while a systematic mis-mapping arrives in bulk
+    stray = sorted(
+        (
+            (char, number)
+            for char, number in shown.items()
+            if char not in source and number >= floor
+        ),
+        key=lambda pair: -pair[1],
+    )
+    detail = "text layer covers the merged document"
+    if missing or stray:
+        parts = [f"缺 {char}×{number}" for char, number in missing[:6]]
+        parts += [f"多 {char}×{number}" for char, number in stray[:6]]
+        detail = "；".join(parts)
+    report.add("TEXT_LAYER", not missing and not stray, detail)
 
 
 def _check_outline(report: Report, reader, headings) -> list:
@@ -285,18 +363,24 @@ def _check_outline(report: Report, reader, headings) -> list:
     outline = outline_entries(reader)
     outline_titles = [title for title, _page, _depth in outline]
     heading_titles = [title for _level, title in headings]
-    report.add('OUTLINE', outline_titles == heading_titles,
-               f'{len(outline_titles)} outline entries vs {len(heading_titles)} headings')
+    report.add(
+        "OUTLINE",
+        outline_titles == heading_titles,
+        f"{len(outline_titles)} outline entries vs {len(heading_titles)} headings",
+    )
 
     # Nesting depth must follow the heading level (h1 -> depth 0, h2 -> 1, ...).
     min_level = min((lvl for lvl, _t in headings), default=1)
     expected_depths = [level - min_level for level, _title in headings]
     actual_depths = [depth for _t, _p, depth in outline]
-    report.add('OUTLINE_LEV', len(actual_depths) == len(expected_depths)
-               and all(a <= b for a, b in zip(actual_depths, expected_depths, strict=False)),
-               'outline depth follows heading levels'
-               if len(actual_depths) == len(expected_depths)
-               else 'outline/heading count differ')
+    report.add(
+        "OUTLINE_LEV",
+        len(actual_depths) == len(expected_depths)
+        and all(a <= b for a, b in zip(actual_depths, expected_depths, strict=False)),
+        "outline depth follows heading levels"
+        if len(actual_depths) == len(expected_depths)
+        else "outline/heading count differ",
+    )
     return outline
 
 
@@ -306,7 +390,7 @@ def _check_toc_links(reader, annots, outline) -> list[str]:
     outline_pages = [page for _t, page, _d in outline]
     for expected_index, (index, page_index, annot) in enumerate(annots):
         if index != expected_index:
-            problems.append(f'annotation order gap at {expected_index}')
+            problems.append(f"annotation order gap at {expected_index}")
             break
         rect = _annotation_rect(annot)
         page = reader.pages[page_index]
@@ -314,15 +398,17 @@ def _check_toc_links(reader, annots, outline) -> list[str]:
             0 <= rect[0] < rect[2] <= float(page.mediabox.width)
             and 0 <= rect[1] < rect[3] <= float(page.mediabox.height)
         ):
-            problems.append(f'annotation {index} outside page bounds')
+            problems.append(f"annotation {index} outside page bounds")
             break
         target = _annotation_target_page(reader, annot)
         if target is None:
-            problems.append(f'annotation {index} destination not found')
+            problems.append(f"annotation {index} destination not found")
             break
         if expected_index < len(outline_pages) and target != outline_pages[expected_index]:
-            problems.append(f'annotation {index} targets page {target + 1}, '
-                            f'expected {outline_pages[expected_index] + 1}')
+            problems.append(
+                f"annotation {index} targets page {target + 1}, "
+                f"expected {outline_pages[expected_index] + 1}"
+            )
             break
     return problems
 
@@ -339,33 +425,40 @@ def _check_column(report: Report) -> None:
     """
     layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS)
     problems = layout.measure_problems()
-    report.add('COLUMN', not problems,
-               f'{layout.measure_em():g}em/line, column {layout.print_column()}px, '
-               f'margins {layout.print_margins_mm()[1]:g}mm'
-               + (f' — {problems[0]}' if problems else ''))
+    report.add(
+        "COLUMN",
+        not problems,
+        f"{layout.measure_em():g}em/line, column {layout.print_column()}px, "
+        f"margins {layout.print_margins_mm()[1]:g}mm" + (f" — {problems[0]}" if problems else ""),
+    )
 
 
-def _check_geometry(report: Report, reader, pdf_path: str = '') -> None:
+def _check_geometry(report: Report, reader, pdf_path: str = "") -> None:
     """PAGE_SIZE and ROTATION: a delivery PDF is A4 and upright."""
-    sizes = {(round(float(page.mediabox.width), 1), round(float(page.mediabox.height), 1))
-             for page in reader.pages}
-    width = float(_config.THRESHOLDS.get('pdf_page_width', 595))
-    height = float(_config.THRESHOLDS.get('pdf_page_height', 842))
-    tol = float(_config.THRESHOLDS.get('pdf_page_tolerance', 2))
+    sizes = {
+        (round(float(page.mediabox.width), 1), round(float(page.mediabox.height), 1))
+        for page in reader.pages
+    }
+    width = float(_config.THRESHOLDS.get("pdf_page_width", 595))
+    height = float(_config.THRESHOLDS.get("pdf_page_height", 842))
+    tol = float(_config.THRESHOLDS.get("pdf_page_tolerance", 2))
     a4 = all(abs(w - width) <= tol and abs(h - height) <= tol for w, h in sizes)
     _check_density(report, pdf_path)
     _check_column(report)
-    report.add('PAGE_SIZE', a4,
-               f'{sorted(sizes)[:2]} (expect {width:.0f}x{height:.0f})')
-    rotations = {int(page.get('/Rotate') or 0) for page in reader.pages}
-    report.add('ROTATION', rotations <= {0}, f'rotations={sorted(rotations)}')
+    report.add("PAGE_SIZE", a4, f"{sorted(sizes)[:2]} (expect {width:.0f}x{height:.0f})")
+    rotations = {int(page.get("/Rotate") or 0) for page in reader.pages}
+    report.add("ROTATION", rotations <= {0}, f"rotations={sorted(rotations)}")
 
 
 def _check_fonts(report: Report, reader) -> None:
     missing_fonts = non_embedded_fonts(reader)
-    report.add('FONTS', not missing_fonts,
-               'all fonts embedded' if not missing_fonts
-               else f'not embedded: {", ".join(missing_fonts[:5])}')
+    report.add(
+        "FONTS",
+        not missing_fonts,
+        "all fonts embedded"
+        if not missing_fonts
+        else f"not embedded: {', '.join(missing_fonts[:5])}",
+    )
 
 
 def verify(pdf_path: str, html_path: str, require_toc_links: bool = False) -> Report:
@@ -375,50 +468,58 @@ def verify(pdf_path: str, html_path: str, require_toc_links: bool = False) -> Re
         return report
     reader, html = opened
 
-    report.add('PAGES', len(reader.pages) > 0, f'{len(reader.pages)} pages')
+    report.add("PAGES", len(reader.pages) > 0, f"{len(reader.pages)} pages")
     headings = html_headings(html)
     outline = _check_outline(report, reader, headings)  # its pages drive the TOC check
     heading_titles = [title for _level, title in headings]
 
     toc_match = re.search(r'<nav id="toc-page-nav">([\s\S]*?)</nav>', html)
-    toc_count = len(re.findall(r'<a\b', toc_match.group(1))) if toc_match else 0
-    report.add('TOC_COUNT', toc_count == len(heading_titles),
-               f'{toc_count} printed TOC entries vs {len(heading_titles)} headings')
+    toc_count = len(re.findall(r"<a\b", toc_match.group(1))) if toc_match else 0
+    report.add(
+        "TOC_COUNT",
+        toc_count == len(heading_titles),
+        f"{toc_count} printed TOC entries vs {len(heading_titles)} headings",
+    )
 
     annots = toc_link_annotations(reader)
     if toc_count and not annots and not require_toc_links:
-        report.add('TOC_LINKS', True,
-                   'printed TOC not enhanced yet (run pdf_toc_links.py)')
+        report.add("TOC_LINKS", True, "printed TOC not enhanced yet (run pdf_toc_links.py)")
         annots = None
     problems: list[str] = []
     if annots is not None and len(annots) != toc_count:
-        problems.append(f'link annotations {len(annots)} vs TOC entries {toc_count}')
+        problems.append(f"link annotations {len(annots)} vs TOC entries {toc_count}")
     problems += _check_toc_links(reader, annots or [], outline)
     if annots is not None:
-        report.add('TOC_LINKS', not problems,
-                   'printed TOC links resolve to outline pages' if not problems
-                   else '; '.join(problems[:2]))
+        report.add(
+            "TOC_LINKS",
+            not problems,
+            "printed TOC links resolve to outline pages"
+            if not problems
+            else "; ".join(problems[:2]),
+        )
 
     _check_geometry(report, reader, pdf_path)
     _check_fonts(report, reader)
+    _check_text_layer(report, pdf_path)
     return report
 
 
 def _annotation_rect(annot) -> list[float]:
     """Return the annotation rectangle as floats (empty when absent/malformed)."""
-    raw = annot.get('/Rect', []) if hasattr(annot, 'get') else []
+    raw = annot.get("/Rect", []) if hasattr(annot, "get") else []
     try:
         return [float(value) for value in raw]
     except (TypeError, ValueError):
         return []
 
+
 def _annotation_target_page(reader, annot) -> int | None:
-    dest = annot.get('/Dest')
-    action = annot.get('/A')
+    dest = annot.get("/Dest")
+    action = annot.get("/A")
     if action:
-        if action.get('/S') != '/GoTo':
+        if action.get("/S") != "/GoTo":
             return None
-        dest = action.get('/D')
+        dest = action.get("/D")
     if not isinstance(dest, list) or not dest:
         return None
     ref = dest[0]
@@ -429,16 +530,25 @@ def _annotation_target_page(reader, annot) -> int | None:
             return index
     return None
 
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--pdf', help='path to the PDF (default: books/dist)')
-    parser.add_argument('--html', help='path to the HTML (default: books/dist)')
-    parser.add_argument('--json', action='store_true', help='machine-readable output')
-    parser.add_argument('--require-toc-links', action='store_true',
-                        help='fail when the printed TOC has no link annotations')
-    parser.add_argument('--print', dest='print_edition', action='store_true',
-                        help='verify the print edition (its own PDF, same HTML)')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--pdf", help="path to the PDF (default: books/dist)")
+    parser.add_argument("--html", help="path to the HTML (default: books/dist)")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument(
+        "--require-toc-links",
+        action="store_true",
+        help="fail when the printed TOC has no link annotations",
+    )
+    parser.add_argument(
+        "--print",
+        dest="print_edition",
+        action="store_true",
+        help="verify the print edition (its own PDF, same HTML)",
+    )
     args = parser.parse_args(argv)
 
     # the print edition is the same markup set for paper: its own PDF, same HTML,
@@ -452,16 +562,17 @@ def main(argv: list[str]) -> int:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
         return 0 if not report.failures else 1
 
-    print('=' * 72)
-    print(f'PDF 交付校验  {os.path.basename(pdf_path)}')
-    print('=' * 72)
+    print("=" * 72)
+    print(f"PDF 交付校验  {os.path.basename(pdf_path)}")
+    print("=" * 72)
     for name, ok, detail in report.checks:
-        print(f'  [{"ok  " if ok else "FAIL"}] {name:<11} {detail}')
+        print(f"  [{'ok  ' if ok else 'FAIL'}] {name:<11} {detail}")
     if report.failures:
-        print(f'\n{len(report.failures)} 项未通过')
+        print(f"\n{len(report.failures)} 项未通过")
         return 1
-    print('\n✅ PDF 交付校验通过')
+    print("\n✅ PDF 交付校验通过")
     return 0
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

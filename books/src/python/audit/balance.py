@@ -68,7 +68,7 @@ GLOSSARY_REL = "back/glossary.md"
 INDEX_REL = "back/index.md"
 
 # 匹配 glossary 条目末尾的 "（第N章 ...）" 章节标注；允许跟 § 子节或顿号。
-GLOSSARY_CHAPTER_RE = re.compile(r"第(\d+)章")
+GLOSSARY_CHAPTER_RE = _mdutil.CHAPTER_REF_RE
 # 匹配 index 条目右侧的 "§X.Y" 或 "第X章"；左侧是 — 分隔。
 INDEX_CHAPTER_RE = re.compile(r"§(\d+)\.|第(\d+)章")
 

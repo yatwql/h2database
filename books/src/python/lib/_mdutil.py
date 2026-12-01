@@ -23,6 +23,7 @@ def _conf():
 
     return config_module
 
+
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The markdown shapes a layer below may name instead of re-spelling; the underscore
 # originals stay for this module's own readers.
@@ -51,6 +52,10 @@ FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # the caption audits work on one line, so both shapes come from one definition.
 FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
 FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILINE)
+# Any explicit mention of a figure number counts as a reference. The preferred form in
+# the writing guide is "如图 X-Y 所示", but "见图 X-Y" and "（图 X-Y）" cite a figure just
+# as clearly: a gate that only accepts one phrase measures the template, not the prose.
+FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
 
 
 # Source coordinates are written `Widget.java:12`. The shape lives here for the
@@ -95,6 +100,24 @@ def excerpt_code(line: str) -> str:
 # tree uses; source needs none of them. The shape lives here so that a counter which must
 # not mistake a diagram for code has one place to ask.
 DRAWING_RE = re.compile(r"[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]")
+
+
+TABLE_CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+
+
+def table_cells(row: str) -> list[str]:
+    """The cells of one Markdown table row, honouring `\\|` as a literal pipe.
+
+    A cell may contain a pipe — `READ\\|WRITE`, `a || b` — and splitting on every `|`
+    turns one row into several columns: the row then looks ragged, and the renderer
+    emits a table whose cells no longer line up with their headers.
+    """
+    inner = row.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith("\\|"):
+        inner = inner[:-1]
+    return [cell.strip().replace("\\|", "|") for cell in TABLE_CELL_SPLIT_RE.split(inner)]
 
 
 def draws_figure(body: list[str]) -> bool:
@@ -145,6 +168,18 @@ def coord_count(text: str) -> int:
 # lines instead of a looser rule of its own.
 TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
 TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+
+# Shapes three layers used to compile for themselves: a list bullet, a `§N.M` section
+# reference, and the opening line of a fence. Each was written twice; a change to one
+# copy left the other reading the old convention.
+LIST_ITEM_PREFIX_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
+FENCE_OPEN_RE = re.compile(r"^\s*```(\w*)\s*$")
+GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
+CHAPTER_REF_RE = re.compile(r"第(\d+)章")
+CROSS_REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
+HEADING_PREFIX_RE = re.compile(r"^\s*#{1,6}\s")
+TABLE_PREFIX_RE = re.compile(r"^\s*\|")
 # A line that opens a table, a whole fenced block, and the two normalisations the prose
 # audits measure text with. Each of these lived in two or three audit modules at once:
 # a shape that changes when the convention changes belongs next to the convention.
@@ -179,11 +214,26 @@ def table_start(lines: list[str], index: int) -> bool:
     )
 
 
+def table_cell(value: object) -> str:
+    """One cell's text, safe to sit between pipes.
+
+    A cell may quote code that contains `|` (``sort == null || sort == …``): written
+    raw it splits its own row, so the renderer sees more columns than the header and
+    the row lands in the wrong cell. Escaping is the Markdown convention, and
+    `table_cells()` undoes it on the way back in.
+    """
+    text = " ".join(str(value).split())
+    return text.replace("|", "\\|")
+
+
 def table(headers: list[str], rows: list[list[str]], cap: int = 20) -> list[str]:
     """Markdown table lines: header, separator, then at most ``cap`` rows."""
     kept = rows[:cap]
-    out = ["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"]
-    out += ["| " + " | ".join(str(cell) for cell in row) + " |" for row in kept]
+    out = [
+        "| " + " | ".join(table_cell(cell) for cell in headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+    ]
+    out += ["| " + " | ".join(table_cell(cell) for cell in row) + " |" for row in kept]
     return out
 
 

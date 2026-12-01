@@ -2,7 +2,7 @@
 """Audit figure caption format and inline citations.
 
 Reports:
-  * total figures and inline citations (如图 X-Y 所示)
+  * total figures and inline citations (any 图 X-Y mention)
   * figures that are never cited from the prose
   * citations that point at a figure that does not exist
 
@@ -24,59 +24,77 @@ import sys
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-FIG_RE = re.compile(rf'\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):')
-CITATION_RE = re.compile(rf'如图 ({_mdutil.FIGURE_ID}) 所示')
+FIG_RE = re.compile(rf"\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):")
+CITATION_RE = _mdutil.FIGURE_REF_RE
+
 
 def chapter_files() -> list[str]:
     """Chapter files the book declares, in reading order (`book.toml [chapters]`)."""
     return _config.chapter_files(include_cover=False)
 
+
 def audit(files: list[str]) -> dict:
-    """Return figure/citation counts and the problems per file."""
+    """Return figure/citation counts and the problems per file.
+
+    A citation is checked against every figure in the book, not only against the ones
+    in its own file: a chapter may legitimately point at a figure defined elsewhere
+    ("详见第4章 图 4-38"), and a file-local check reported those as dangling.
+    """
     total_figs = 0
     total_citations = 0
     uncited_files: list[tuple[str, list[str]]] = []
     dangling_files: list[tuple[str, list[str]]] = []
-    for path in files:
-        content = _fsutil.read_text(path)
+    texts = [(path, _fsutil.read_text(path)) for path in files]
+    defined = {fig for _path, content in texts for fig in FIG_RE.findall(content)}
+    # references are resolved book-wide for the same reason dangling ones are: a figure
+    # may be cited from a chapter that does not own it
+    cited: set[str] = set()
+    for _path, content in texts:
+        cited.update(CITATION_RE.findall(FIG_RE.sub("", content)))
+    for path, content in texts:
         figures = FIG_RE.findall(content)
-        citations = CITATION_RE.findall(content)
+        # a caption names its own figure, so counting references on the raw text would
+        # let every figure cite itself and `uncited` could never be non-empty: the
+        # caption lines are removed before the prose is scanned
+        citations = CITATION_RE.findall(FIG_RE.sub("", content))
         total_figs += len(figures)
         total_citations += len(citations)
         name = os.path.basename(path)
-        uncited = sorted(set(figures) - set(citations))
+        uncited = sorted(set(figures) - cited)
         if uncited:
             uncited_files.append((name, uncited[:8]))
-        dangling = sorted(set(citations) - set(figures))
+        dangling = sorted(set(citations) - defined)
         if dangling:
             dangling_files.append((name, dangling[:8]))
     return {
-        'total_figures': total_figs,
-        'total_citations': total_citations,
-        'uncited': uncited_files,
-        'dangling': dangling_files,
+        "total_figures": total_figs,
+        "total_citations": total_citations,
+        "uncited": uncited_files,
+        "dangling": dangling_files,
     }
+
 
 def main(argv: list[str] | None = None) -> int:
     args = list(argv) if argv else list(sys.argv[1:])
-    strict = '--strict' in args
+    strict = "--strict" in args
     result = audit(chapter_files())
-    if '--json' in args:
+    if "--json" in args:
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        problems = bool(result['uncited'] or result['dangling'])
+        problems = bool(result["uncited"] or result["dangling"])
         return 1 if (problems and strict) else 0
     print(f"Total figures: {result['total_figures']}")
-    print(f"Total inline citations (如图 X-Y 所示): {result['total_citations']}")
+    print(f"Total inline citations (图 X-Y): {result['total_citations']}")
     print(f"Files with uncited figures: {len(result['uncited'])}")
-    for fname, uncited in result['uncited']:
-        print(f'  {fname}: {len(uncited)} uncited - {uncited}')
-    for fname, dangling in result['dangling']:
-        print(f'  {fname}: dangling citations - {dangling}')
-    problems = bool(result['uncited'] or result['dangling'])
+    for fname, uncited in result["uncited"]:
+        print(f"  {fname}: {len(uncited)} uncited - {uncited}")
+    for fname, dangling in result["dangling"]:
+        print(f"  {fname}: dangling citations - {dangling}")
+    problems = bool(result["uncited"] or result["dangling"])
     if problems and not strict:
-        print('  (advisory: pass --strict to fail on these)')
+        print("  (advisory: pass --strict to fail on these)")
         return 0
     return 1 if problems else 0
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

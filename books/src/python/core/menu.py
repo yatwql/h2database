@@ -241,16 +241,6 @@ def _quantile(values: list[float], fraction: float) -> float:
     return values[index]
 
 
-def _mode_median(mode: str, window: int = 50) -> float:
-    """Median total seconds recorded for one mode, 0 when there is no history.
-
-    The file format lives in `lib._perfhistory`: `core` may only import `lib`, and the
-    perf gate reads the same history through the same reader.
-    """
-    values = _mode_samples(mode, window)
-    return _quantile(values, 0.5) if values else 0.0
-
-
 def _mode_range(mode: str, window: int = 50) -> tuple[int, int] | None:
     """The range this machine actually took for one mode, or None without history.
 

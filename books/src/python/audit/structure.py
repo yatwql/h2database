@@ -46,6 +46,9 @@ if _args.help:
     print(__doc__)
     sys.exit(0)
 
+SUBCOMMAND_TIMEOUT = 30
+
+
 GATE_LEVEL = _args.gate_level
 LEVEL_RANK = {"p0": 0, "p1": 1, "p2": 2}
 _active_rank = LEVEL_RANK[GATE_LEVEL]
@@ -668,7 +671,7 @@ if os.path.exists(glossary_path):
     glossary_lines = safe_lines(glossary_path)
 
     glossary_content = "".join(glossary_lines)
-    entry_term_re = re.compile(r"^- \*\*([^*]+)\*\*")
+    entry_term_re = _mdutil.GLOSSARY_ENTRY_RE
 
     # Split file into entry blocks by walking lines; each block runs until the
     # next entry marker, a top-level heading (## ...), or a horizontal rule.
@@ -735,7 +738,7 @@ if os.path.exists(style_script):
             capture_output=True,
             text=True,
             encoding="utf-8",
-            timeout=30,
+            timeout=SUBCOMMAND_TIMEOUT,
             check=False,
         )
         # Check for final warning count

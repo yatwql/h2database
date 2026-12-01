@@ -1444,7 +1444,8 @@ void commit(Transaction t, boolean recovery) {
 void rollbackTo(Transaction t, long maxLogId, long toLogId) {
     int transactionId = t.getId();
     MVMap<Long,Record<?,?>> undoLog = undoLogs[transactionId];
-    RollbackDecisionMaker decisionMaker = new RollbackDecisionMaker(this, transactionId, toLogId, t.listener);
+    RollbackDecisionMaker decisionMaker = new RollbackDecisionMaker(this, transactionId, toLogId,
+        t.listener);
     for (long logId = maxLogId - 1; logId >= toLogId; logId--) {
         Long undoKey = getOperationId(transactionId, logId);
         undoLog.operate(undoKey, null, decisionMaker); // 恢复 oldValue
@@ -1941,7 +1942,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.command` | 12 | 15,026 | This package contains the parser and the base classes for prepared SQL statements. |
+| `org.h2.command` | 12 | 15,038 | This package contains the parser and the base classes for prepared SQL statements. |
 <!-- /generated -->
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
@@ -2277,9 +2278,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 ```
 
 
-```text
 INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert.update()` 首先解析 VALUES 子句或子查询，生成待插入的行数据集合存储在 `rows` 列表中。每行数据经过表达式求值（`Expression.getValue()`）、类型转换（`Value.convertTo()`）和默认值填充后，确保符合列定义约束。**执行阶段**：遍历 `rows` 列表，对每行依次调用 `table.addRow()` → `MVPrimaryIndex.add()`（写入主索引 B-Tree）→ `MVSecondaryIndex[i].add()`（更新每个二级索引）。INSERT 是"先加主索引再加二级索引"的正向顺序，与 DELETE 的逆向顺序相反。所有变更在当前事务的 MVMap 版本中可见，提交后才对其他事务开放。
-```
 
 ### 5.2.3 关键代码引用
 
@@ -2511,9 +2510,7 @@ private long insertRows() {
 ```
 
 
-```text
-UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这是 MVStore 写入锁管理的关键设计。**收集阶段**：`Update.update()` 驱动 `TableFilter` 逐行扫描满足 WHERE 条件的行，将匹配行的 Row 对象暂存在 `rows` 列表中。此阶段仅持有读锁，多个更新事务可以并发扫描。**执行阶段**：获取写锁后，对 `rows` 中的每行执行 `MVTable.updateRow(session, oldRow, newRow)`。该方法内部先调用 `removeRow()` 删除旧行（逆向遍历二级索引→主索引），再调用 `addRow()` 插入新行（正向遍历主索引→二级索引）。`updateRow` 通过 MVStore 的 COW 机制创建新版本的 Page，不影响正在进行的读操作。旧版本数据在 compact 阶段被回收。
-```
+UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这是 MVStore 写入锁管理的关键设计。**收集阶段**：`Update.update()` 驱动 `TableFilter`（详见第8章）逐行扫描满足 WHERE 条件的行，将匹配行的 Row 对象暂存在 `rows` 列表中。此阶段仅持有读锁，多个更新事务可以并发扫描。**执行阶段**：获取写锁后，对 `rows` 中的每行执行 `MVTable.updateRow(session, oldRow, newRow)`。该方法内部先调用 `removeRow()` 删除旧行（逆向遍历二级索引→主索引），再调用 `addRow()` 插入新行（正向遍历主索引→二级索引）。`updateRow` 通过 MVStore 的 COW 机制创建新版本的 Page，不影响正在进行的读操作。旧版本数据在 compact 阶段被回收。
 
 ### 5.3.3 关键代码引用
 
@@ -2709,9 +2706,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 ```
 
 
-```text
 DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶段**：`Delete.update()` 扫描满足 WHERE 条件的行，在 `rows` 列表中暂存待删除的 Row 引用。收集阶段仅持有读锁，允许多事务并发识别自己的删除目标。**执行阶段**：获取写锁后，对每行调用 `MVTable.removeRow(session, row)`。关键设计在于**逆向索引删除**：从最后一个二级索引开始删除，最后删除主索引。这一顺序确保在删除过程中不会产生指向已删除行的孤立索引条目。删除操作在 MVMap 中是**逻辑删除**——行数据仍占用空间，仅通过 VersionedValue 标记为不可见。物理空间回收发生在后续 compact 阶段，重写 Chunk 时跳过已标记删除的数据。
-```
 
 ### 5.4.3 关键代码引用
 

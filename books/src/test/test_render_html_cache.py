@@ -127,8 +127,6 @@ class FragmentReuseTest(unittest.TestCase):
             self.assertIn("html", json.load(fh))
 
 
-
-
 class CacheFailureTest(unittest.TestCase):
     """A cache that cannot be read, written or pruned must not fail a render."""
 
@@ -141,6 +139,22 @@ class CacheFailureTest(unittest.TestCase):
     def test_a_definition_without_readable_source_hashes_a_stable_fallback(self):
         self.assertEqual(self.cache.fingerprint(len), self.cache.fingerprint(sorted))
         self.assertRegex(self.cache.fingerprint(len), r"^[0-9a-f]{16}$")
+
+    def test_a_renderer_fingerprint_covers_the_whole_file(self):
+        # hashing two named functions left every helper out: a change to the table or
+        # list renderer produced new output under an unchanged key
+        first = os.path.join(self.tmp.name, "a.py")
+        second = os.path.join(self.tmp.name, "b.py")
+        with open(first, "w", encoding="utf-8") as handle:
+            handle.write("def helper(): return 1\n")
+        with open(second, "w", encoding="utf-8") as handle:
+            handle.write("def helper(): return 2\n")
+        self.assertNotEqual(
+            self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(second)
+        )
+        self.assertEqual(
+            self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(first)
+        )
 
     def test_an_unreadable_entry_reads_as_a_miss(self):
         folder = self.cache.cache_root()

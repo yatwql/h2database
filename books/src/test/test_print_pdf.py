@@ -390,6 +390,28 @@ class PrintEditionTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "no chapters found in #content")
         self.assertEqual(os.listdir(work), [])  # nothing rendered before the raise
 
+    def test_the_size_knob_reaches_the_print_edition(self):
+        # `pdf_optimize: false` has to reach this edition too, or the flag only ever
+        # silenced the standard one
+        captured = {}
+
+        def record(*args, **kwargs):
+            captured.update(kwargs)
+            return 3
+
+        with (
+            mock.patch.object(self.module.pdf_split, "render_html", side_effect=record),
+            mock.patch.dict(self.module._config.THRESHOLDS, {"pdf_optimize": False}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(
+                self.html,
+                self.pdf,
+                engine=fake_engine(SplitPage(self.pdf, self.parts, self.headings)),
+                linker=lambda **_kwargs: None,
+            )
+        self.assertEqual(captured.get("optimize"), False)
+
     def test_rendering_without_optimising_leaves_the_merge_alone(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         with (
@@ -419,6 +441,39 @@ class PrintEditionTest(unittest.TestCase):
         ):
             code = self.module.main(["--skip-html", "--html", self.html, "--pdf", self.pdf])
         self.assertEqual(code, 1)
+
+
+class EmptyEdgeTest(unittest.TestCase):
+    """A part may not open or close with a sheet that carries nothing."""
+
+    TAGS = ("layer:render", "tier:fast")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        sys.path.insert(0, TOOLS_DIR)
+        self.split = importlib.import_module("render.pdf_split")
+
+    def pdf(self, pages: list[list[str]]) -> str:
+        path = os.path.join(self.tmp.name, f"part-{len(os.listdir(self.tmp.name))}.pdf")
+        write_text_pdf(path, pages)
+        return path
+
+    def test_blank_sheets_are_dropped_wherever_they_sit(self):
+        path = self.pdf([[], ["Chapter One"], [], ["Chapter Two"], []])
+        self.assertEqual(self.split.trim_empty_pages(path), 3)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 2)
+
+    def test_a_sheet_holding_only_a_marker_is_dropped(self):
+        # the marker is invisible text: nothing to print, so it is a blank leaf
+        path = self.pdf([["__CONTENT__", "__hdr_0__"], ["__hdr_0__Chapter One"]])
+        self.assertEqual(self.split.trim_empty_pages(path), 1)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 1)
+
+    def test_a_sheet_with_content_is_never_dropped(self):
+        path = self.pdf([["Chapter One"], ["Section"], ["Tail"]])
+        self.assertEqual(self.split.trim_empty_pages(path), 0)
+        self.assertEqual(len(self.split.PdfReader(path).pages), 3)
 
 
 if __name__ == "__main__":

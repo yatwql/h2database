@@ -22,30 +22,9 @@ from typing import Any
 
 from lib import _browser, _log
 from pypdf import PdfReader, PdfWriter
+from render.pdf_markers import INJECT_JS, MARKER_RE
 
-MARKER_RE = re.compile(r"__hdr_(\d+)__")
-
-# One injection for every entry point that renders this book: a content marker at the
-# top of #content and a `__hdr_<n>__` before each heading. The marker survives to the
-# text layer (3px, white), so the outline maps straight back to the heading list.
-INJECT_JS = """() => {
-    const content = document.getElementById('content');
-    if (!content) return [];
-    const mark = (text, before) => {
-        const span = document.createElement('span');
-        span.textContent = text;
-        span.style.cssText = 'display:inline;font-size:3px;color:#ffffff;'
-            + 'pointer-events:none;user-select:none;';
-        before.parentNode.insertBefore(span, before);
-    };
-    mark('__CONTENT__', content.firstChild);
-    const els = content.querySelectorAll('h1[id], h2[id], h3[id], h4[id]');
-    return [...els].map((h, i) => {
-        mark('__hdr_' + i + '__', h);
-        return {index: i, id: h.id, text: h.textContent.trim(),
-                level: parseInt(h.tagName.substring(1))};
-    });
-}"""
+PDF_TOOL_TIMEOUT = 600
 
 SPLIT_JS = """() => {
     const content = document.getElementById('content');
@@ -103,6 +82,9 @@ def render_parts(
         "() => { const c = document.getElementById('content'); if (c) c.style.display = 'none'; }"
     )
     page.pdf(path=front, **pdf_kwargs)
+    # the front part carries cover + printed TOC and is laid out by the same forced
+    # breaks as a chapter, so the same rule applies to it
+    trim_empty_pages(front)
     offset += len(_page_texts(front))
     paths.append(front)
 
@@ -121,6 +103,7 @@ def render_parts(
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
+        trim_empty_pages(target)
         texts = _page_texts(target)
         paths.append(target)
 
@@ -131,10 +114,47 @@ def render_parts(
                 if head is not None and head["index"] not in seen:
                     seen.add(head["index"])
                     entries.append(
-                        {"level": head["level"], "text": head["text"], "page": offset + local}
+                        {
+                            "index": head["index"],
+                            "level": head["level"],
+                            "text": head["text"],
+                            "page": offset + local,
+                        }
                     )
         offset += len(texts)
+    # the page order is not the heading order: a marker drawn inside its heading can be
+    # written to the content stream after a later heading on the same page, and an
+    # outline built in that order nests a section above its own chapter
+    entries.sort(key=lambda entry: entry["index"])
     return paths, entries
+
+
+def _has_text(page) -> bool:
+    """True when the page carries anything a reader could read."""
+    text = re.sub(r"__CONTENT__|__hdr_\d+__", "", page.extract_text() or "")
+    return bool(re.sub(r"\s", "", text))
+
+
+def trim_empty_pages(path: str) -> int:
+    """Drop every sheet that carries no text; returns the count dropped.
+
+    A part renders one chapter, and a forced page break can emit a sheet with nothing
+    on it. Which sheet that is depends on the book's own content, so the rule is not
+    "the first page" or "the last page" but "a page a reader would turn past": no text
+    at all after removing the invisible markers. Only such pages are dropped — a sheet
+    holding any content stays, and the page offsets are recomputed from what remains.
+    """
+    reader = PdfReader(path)
+    pages = list(reader.pages)
+    keep = [page for page in pages if _has_text(page)]
+    dropped = len(pages) - len(keep)
+    if not dropped:
+        return 0
+    writer = PdfWriter()
+    for page_obj in keep:
+        writer.add_page(page_obj)
+    writer.write(path)
+    return dropped
 
 
 def merge(paths: list[str], pdf_path: str, entries: list[dict]) -> int:
@@ -214,7 +234,7 @@ def _optimize(pdf_path: str) -> None:
     ]
     log.debug("gs 压缩：%s", " ".join(cmd))
     try:
-        subprocess.run(cmd, check=True, timeout=600)
+        subprocess.run(cmd, check=True, timeout=PDF_TOOL_TIMEOUT)
         after_bytes = os.path.getsize(tmp)
         after_pages = len(PdfReader(tmp).pages)
         accepted = accept_optimised(before_pages, before_bytes, after_pages, after_bytes)

@@ -31,7 +31,10 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _baseline, _config, _errors, _fsutil, _log, fonts, metrics
+from lib import _baseline, _config, _errors, _fsutil, _log, _num, fonts, metrics
+
+STEP_TIMEOUT_SECONDS = 1800
+
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 def coverage_baseline_path() -> str:
@@ -455,7 +458,7 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
             # ratchet is only meaningful when both are counted.
             [PY, '-m', 'coverage', 'run', '--branch', '--source=books/src/python', *inner],
             cwd=os.path.dirname(book_root()), capture_output=True, text=True,
-            check=False, timeout=1800)
+            check=False, timeout=STEP_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
         print('coverage run timed out after 1800s')
         return 2
@@ -505,11 +508,11 @@ def thin_files(floor: float) -> list[tuple[str, int]]:
     out: list[tuple[str, int]] = []
     for path, data in (payload.get('files') or {}).items():
         summary = data.get('summary') or {}
-        statements = int(summary.get('num_statements') or 0)
+        statements = _num.as_int(summary.get('num_statements') or 0)
         if statements < 5:
             continue
-        percent = int(summary.get('percent_covered') or 0)
-        if percent < float(floor):
+        percent = _num.as_int(summary.get('percent_covered') or 0)
+        if percent < _num.as_float(floor):
             out.append((path, percent))
     return sorted(out, key=lambda item: item[1])
 
@@ -530,9 +533,9 @@ def _percentages(payload: dict) -> dict[str, float]:
     out: dict[str, float] = {}
     for path, data in (payload.get('files') or {}).items():
         summary = data.get('summary') or {}
-        if int(summary.get('num_statements') or 0) < 5:
+        if _num.as_int(summary.get('num_statements') or 0) < 5:
             continue
-        out[path] = round(float(summary.get('percent_covered') or 0.0), 1)
+        out[path] = round(_num.as_float(summary.get('percent_covered') or 0.0), 1)
     return out
 
 
@@ -563,7 +566,8 @@ def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, fl
         recorded = (_fsutil.load_json(path) or {}).get('files') or {}
     except (OSError, ValueError):
         return [], path
-    drops = [(name, float(before), current[name]) for name, before in sorted(recorded.items())
+    drops = [(name, _num.as_float(before), current[name])
+             for name, before in sorted(recorded.items())
              if name in current and current[name] < float(before)]
     return drops, path
 

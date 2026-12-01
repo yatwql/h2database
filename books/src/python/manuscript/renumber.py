@@ -25,9 +25,9 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil  # noqa: E402
+from lib import _config, _errors, _fsutil, _mdutil  # noqa: E402
 
-REF_RE = re.compile(r'详见第(\d+)章《([^》]+)》')
+REF_RE = _mdutil.CROSS_REF_RE
 BARE_RE = re.compile(r'(第)(\d+)(章)')
 MAPPING_NAME = 'renumber.json'
 

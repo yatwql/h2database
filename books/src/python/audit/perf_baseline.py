@@ -31,6 +31,9 @@ from lib import _baseline, _config, _errors, _fsutil, _perfhistory
 
 # the path comes from `lib/_perfhistory`, so a test run records its history where
 # its logs go instead of beside the real deliveries
+GIT_TIMEOUT = 10
+
+
 HISTORY = _perfhistory.path()
 # The reviewed floor lives with the other baselines and is versioned; the rolling
 # window is scratch. One file for both let an append-only log double as the reference
@@ -158,7 +161,7 @@ def _git_commit() -> str:
     try:
         proc = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'],
                               cwd=_config.BOOK_ROOT, capture_output=True, text=True,
-                              check=False, timeout=10)
+                              check=False, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError):  # pragma: no cover - no git
         return ''
     return proc.stdout.strip() if proc.returncode == 0 else ''

@@ -23,13 +23,13 @@ class MedianTest(unittest.TestCase):
     def history(self, *runs):
         return mock.patch.object(menu._perfhistory, "history", return_value=list(runs))
 
-    def test_no_history_is_zero(self):
+    def test_no_history_has_no_range(self):
         with self.history():
-            self.assertEqual(menu._mode_median("p0"), 0.0)
+            self.assertIsNone(menu._mode_range("p0"))
 
     def test_only_the_requested_mode_counts(self):
         with self.history({"mode": "p0", "seconds": 10}, {"mode": "p1", "seconds": 99}):
-            self.assertEqual(menu._mode_median("p0"), 10.0)
+            self.assertEqual(menu._mode_samples("p0"), [10.0])
 
     def test_garbage_seconds_are_skipped(self):
         with self.history(
@@ -37,11 +37,11 @@ class MedianTest(unittest.TestCase):
             {"mode": "p0", "seconds": 4},
             {"mode": "p0", "seconds": None},
         ):
-            self.assertEqual(menu._mode_median("p0"), 4.0)
+            self.assertEqual(menu._mode_samples("p0"), [4.0])
 
-    def test_the_median_is_the_middle_of_the_sorted_values(self):
+    def test_the_range_spans_the_recorded_run_times(self):
         with self.history(*[{"mode": "p0", "seconds": value} for value in (30, 10, 20)]):
-            self.assertEqual(menu._mode_median("p0"), 20.0)
+            self.assertEqual(menu._mode_range("p0"), (10, 30))
 
 
 class EstimateTest(unittest.TestCase):

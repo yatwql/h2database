@@ -25,7 +25,7 @@ import os
 import re
 import sys
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
@@ -80,8 +80,8 @@ def parse_glossary_terms(path: str) -> dict[str, list[int]]:
     Falls back gracefully on single-line entries.
     """
     terms: dict[str, list[int]] = {}
-    term_pattern = re.compile(r"^- \*\*([^*]+)\*\*")
-    ch_pattern = re.compile(r"第(\d+)章")
+    term_pattern = _mdutil.GLOSSARY_ENTRY_RE
+    ch_pattern = _mdutil.CHAPTER_REF_RE
 
     lines = _fsutil.read_lines(path)
 
@@ -121,8 +121,8 @@ def parse_glossary_with_related(path: str) -> dict[str, dict]:
     Used by --check-related to verify see-also closure.
     """
     entries: dict[str, dict] = {}
-    term_pattern = re.compile(r"^- \*\*([^*]+)\*\*")
-    ch_pattern = re.compile(r"第(\d+)章")
+    term_pattern = _mdutil.GLOSSARY_ENTRY_RE
+    ch_pattern = _mdutil.CHAPTER_REF_RE
     # see-also links use [[Term]] markdown-flavored cross references
     related_pattern = re.compile(r"\[\[([^\]]+)\]\]")
 

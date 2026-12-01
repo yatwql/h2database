@@ -307,6 +307,87 @@ def _shape_problems(tree: ast.AST, rel: str, layer: str) -> list[str]:
     return problems
 
 
+SPAWN_FUNCS = ("run", "call", "check_call", "check_output", "Popen")
+SLEEP_HOME = os.path.join("lib", "_llm.py")
+
+
+def _wait_policy_problems(tree: ast.AST, rel: str) -> list[str]:
+    """A wait or a timeout that a person cannot point at a policy for.
+
+    Two habits this rule exists to break, both learned the hard way: a `timeout=` literal
+    hides how long a step may hold, and a `time.sleep` that is not the LLM's pacing turns
+    "wait for it" into a poll. A timeout belongs in the configuration or in a named
+    module constant, and a sleep belongs to the one module that documents why it waits.
+    """
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            if name in SPAWN_FUNCS:
+                for keyword in node.keywords:
+                    if keyword.arg != "timeout":
+                        continue
+                    if isinstance(keyword.value, ast.Constant):
+                        problems.append(
+                            f"WAIT {rel}:{node.lineno}: timeout={keyword.value.value!r} is a "
+                            f"literal; name it (a module constant or the configuration)"
+                        )
+            if name in ("sleep",) and not rel.replace(os.sep, "/").endswith(SLEEP_HOME):
+                problems.append(
+                    f"WAIT {rel}:{node.lineno}: `sleep` outside {SLEEP_HOME}; wait on an exit "
+                    f"signal or a timeout instead of polling"
+                )
+    return problems
+
+
+def compiled_literals(tree: ast.AST) -> list[tuple[int, str]]:
+    """(line, pattern) for every `re.compile(<literal>)` in one module."""
+    out: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "compile"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "re"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            out.append((node.lineno, node.args[0].value))
+    return out
+
+
+def duplicate_patterns(paths: list[str], root: str | None = None) -> list[str]:
+    """The same regex compiled in more than one module.
+
+    A shape has one home: two copies drift, and the reader cannot tell which one the
+    gate meant. The per-file `SHAPE` rule only knows the patterns `_mdutil` already
+    owns, so a duplicate of a shape nobody has claimed yet was invisible — this looks at
+    the whole tree instead and reports each site past the first.
+    """
+    first: dict[str, tuple[str, int]] = {}
+    problems: list[str] = []
+    for path in paths:
+        rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+        try:
+            tree = ast.parse(_fsutil.read_text(path))
+        except (OSError, SyntaxError):
+            continue
+        for lineno, pattern in compiled_literals(tree):
+            key = _normalise_pattern(pattern)
+            home = first.get(key)
+            if home is None:
+                first[key] = (rel, lineno)
+            elif home[0] != rel:
+                problems.append(
+                    f"SHAPE {rel}:{lineno}: {pattern!r} is also compiled at "
+                    f"{home[0]}:{home[1]}; keep one definition"
+                )
+    return problems
+
+
 def _lazy_config_problems(tree: ast.AST, rel: str, path: str) -> list[str]:
     """Classes that resolve attributes lazily, outside the one module that owns that.
 
@@ -353,6 +434,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
     problems += _shape_problems(tree, rel, layer)
+    problems += _wait_policy_problems(tree, rel)
     problems += _lazy_config_problems(tree, rel, path)
     return problems
 
@@ -517,6 +599,7 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
         "test",
         "release",
         "install",
+        "run",           # starts a long step in the background instead of holding a shell
     )
     problems: list[str] = []
     if not os.path.isdir(directory):
@@ -548,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
 
     problems: list[str] = check_scripts()
     problems += check_wiring()
+    problems += duplicate_patterns(scripts())
     for path in scripts():
         try:
             problems += check(path)

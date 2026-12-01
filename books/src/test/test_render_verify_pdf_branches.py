@@ -333,8 +333,6 @@ class FontEmbeddingTest(unittest.TestCase):
         self.assertEqual(self.verify.non_embedded_fonts(types.SimpleNamespace(pages=[page])), [])
 
 
-
-
 class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
     """A missing optional reader, an unavailable metric, and the density verdict."""
 
@@ -365,12 +363,78 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.assertEqual(self.verify_pdf._annotation_target_page(reader, {"/Dest": ["ref-b"]}), 1)
         self.assertIsNone(self.verify_pdf._annotation_target_page(reader, {"/Dest": ["ref-z"]}))
 
+    def test_a_big_book_with_a_small_sample_is_still_judged(self):
+        """763 pages, 80 of them measured: the per-page floor divides by the sample."""
+        self.build()
+        render = importlib.import_module("render")
+        fake = types.SimpleNamespace(
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 9.5,
+                "lines_per_page": 50,
+                "pages": 763,
+                "sampled_pages": 80,
+                "prose_pitch_ratio": 1.40,
+                "prose_lines": 400,
+                "code_lines": 200,
+                "code_pitch_ratio": 1.10,
+            }
+        )
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
+            mock.patch.object(render, "pdf_metrics", fake, create=True),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.verify_pdf._check_density(report, self.pdf)
+        by_name = {name: (ok, detail) for name, ok, detail in report.checks}
+        self.assertTrue(by_name["DENSITY"][0], by_name["DENSITY"][1])
+        self.assertIn("prose leading", by_name["DENSITY"][1])  # judged, not skipped
+        self.assertIn("400 line gaps on 80 sampled pages", by_name["DENSITY"][1])
+        # 200 gaps over 80 sampled pages reaches the floor; over 763 it would not
+        self.assertIn("CODE_LEAD", by_name)
+
+    def test_a_listing_that_cannot_be_judged_says_so_instead_of_vanishing(self):
+        # silence used to read as a pass: with too few listing gaps the check simply
+        # added no line, and a reader could not tell "skipped" from "good"
+        fake = types.SimpleNamespace(
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 9.5,
+                "lines_per_page": 50,
+                "pages": 763,
+                "sampled_pages": 80,
+                "prose_pitch_ratio": 1.40,
+                "prose_lines": 400,
+                "code_lines": 20,
+                "code_pitch_ratio": 0.0,
+            }
+        )
+        render = importlib.import_module("render")
+
+        report = self.verify_pdf.Report()
+        with (
+            mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
+            mock.patch.object(render, "pdf_metrics", fake, create=True),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.verify_pdf._check_density(report, self.pdf)
+        by_name = {name: (ok, detail) for name, ok, detail in report.checks}
+        self.assertIn("CODE_LEAD", by_name)
+        self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
+        self.assertIn("skipped:", by_name["CODE_LEAD"][1])
+        self.assertTrue(by_name["CODE_LEAD"][0], by_name["CODE_LEAD"][1])
+
     def test_a_page_that_is_mostly_empty_has_no_rhythm_to_judge(self):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 8.3,
-                                   "lines_per_page": 11, "pages": 4}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 8.3,
+                "lines_per_page": 11,
+                "pages": 4,
+            }
         )
         report = self.verify_pdf.Report()
         with (
@@ -388,31 +452,47 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 6.8, "pitch_pt": 8.2, "lines_per_page": 50,
-                                   "pages": 10, "prose_pitch_ratio": 1.81,
-                                   "prose_lines": 400, "code_lines": 40,
-                                   "code_pitch_ratio": 1.10})
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 8.2,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_pitch_ratio": 1.81,
+                "prose_lines": 400,
+                "code_lines": 40,
+                "code_pitch_ratio": 1.10,
+            }
+        )
         report = self.verify_pdf.Report()
         with (
             mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
             mock.patch.object(render, "pdf_metrics", fake, create=True),
-            mock.patch.dict(self.verify_pdf._config.THRESHOLDS,
-                            {"pdf_leading_ratio_min": 1.15, "pdf_leading_ratio_max": 1.75}),
+            mock.patch.dict(
+                self.verify_pdf._config.THRESHOLDS,
+                {"pdf_leading_ratio_min": 1.15, "pdf_leading_ratio_max": 1.75},
+            ),
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
         by_name = {name: ok for name, ok, _d in report.checks}
-        self.assertFalse(by_name["DENSITY"])   # 1.81 is above the ceiling
+        self.assertFalse(by_name["DENSITY"])  # 1.81 is above the ceiling
         self.assertTrue(by_name["CODE_LEAD"])  # listings keep their own floor
 
     def test_cramped_listings_fail_their_own_check(self):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 6.8, "pitch_pt": 8.2, "lines_per_page": 50,
-                                   "pages": 10, "prose_pitch_ratio": 1.30,
-                                   "prose_lines": 400, "code_lines": 40,
-                                   "code_pitch_ratio": 0.90})
+            measure=lambda _path: {
+                "body_pt": 6.8,
+                "pitch_pt": 8.2,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_pitch_ratio": 1.30,
+                "prose_lines": 400,
+                "code_lines": 40,
+                "code_pitch_ratio": 0.90,
+            }
+        )
         report = self.verify_pdf.Report()
         with (
             mock.patch.dict(sys.modules, {"render.pdf_metrics": fake}),
@@ -427,8 +507,14 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
     def test_a_document_with_too_little_running_text_is_not_judged(self):
         """Two pages of prose produce a ratio that means nothing; say so, do not fail."""
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 31.7, "lines_per_page": 10,
-                                   "pages": 4, "prose_lines": 6, "prose_pitch_ratio": 3.17}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 31.7,
+                "lines_per_page": 10,
+                "pages": 4,
+                "prose_lines": 6,
+                "prose_pitch_ratio": 3.17,
+            }
         )
         render = importlib.import_module("render")
         report = self.verify_pdf.Report()
@@ -438,7 +524,9 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
-        self.assertEqual([name for name, _ok, _d in report.checks], ["DENSITY"])
+        names = [name for name, _ok, _d in report.checks]
+        self.assertEqual(names[0], "DENSITY")
+        self.assertEqual([n for n in names if n != "CODE_LEAD"], ["DENSITY"])
         self.assertTrue(report.checks[0][1])
         self.assertIn("too little running text", report.checks[0][2])
 
@@ -446,9 +534,13 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
         self.build()
         render = importlib.import_module("render")
         fake = types.SimpleNamespace(
-            measure=lambda _path: {"body_pt": 10.0, "pitch_pt": 14.0,
-                                   "lines_per_page": 50, "pages": 10,
-                                   "prose_lines": 400}
+            measure=lambda _path: {
+                "body_pt": 10.0,
+                "pitch_pt": 14.0,
+                "lines_per_page": 50,
+                "pages": 10,
+                "prose_lines": 400,
+            }
         )
         report = self.verify_pdf.Report()
         with (
@@ -461,7 +553,9 @@ class VerifyPdfSkipAndDensityTest(PdfFixtureCase):
             redirect_stdout(io.StringIO()),
         ):
             self.verify_pdf._check_density(report, self.pdf)
-        self.assertEqual([name for name, _ok, _d in report.checks], ["DENSITY"])
+        names = [name for name, _ok, _d in report.checks]
+        self.assertEqual(names[0], "DENSITY")
+        self.assertNotIn("CODE_LEAD", [n for n in names if n == "DENSITY"])  # sanity
         self.assertTrue(report.checks[0][1], report.checks[0][2])
         self.assertIn("1.40x", report.checks[0][2])
 
@@ -606,6 +700,39 @@ class FontAndLinkStructureTest(unittest.TestCase):
         name, ok, detail = report.checks[-1]
         self.assertEqual((name, ok), ("DENSITY", True))
         self.assertIn("pdf_metrics unavailable", detail)
+
+
+@unittest.skipUnless(HAS_PYPDF, "pypdf not installed")
+class TextLayerGateTest(PdfFixtureCase):
+    """TEXT_LAYER: the searchable layer must match the text the build wrote."""
+
+    def layer(self):
+        return importlib.import_module("render.pdf_text_layer")
+
+    def check(self, source, shown):
+        from collections import Counter
+
+        report = self.verify_pdf.Report()
+        layer = self.layer()
+        with (
+            mock.patch.object(layer, "source_counts", return_value=Counter(source)),
+            mock.patch.object(layer, "pdf_counts", return_value=Counter(shown)),
+        ):
+            self.verify_pdf._check_text_layer(report, self.pdf)
+        return report
+
+    def test_a_character_the_layer_keeps_missing_is_reported(self):
+        report = self.check({"父": 120, "然": 10}, {"然": 10})
+        self.assertIn("TEXT_LAYER", self.failures(report))
+
+    def test_a_stray_character_in_bulk_is_reported(self):
+        report = self.check({"然": 10}, {"然": 10, "昀": 500})
+        self.assertIn("TEXT_LAYER", self.failures(report))
+
+    def test_one_stray_character_is_furniture_not_a_defect(self):
+        # a running foot or a page number can add a character the source does not use
+        report = self.check({"然": 10}, {"然": 10, "页": 1})
+        self.assertNotIn("TEXT_LAYER", self.failures(report))
 
 
 if __name__ == "__main__":

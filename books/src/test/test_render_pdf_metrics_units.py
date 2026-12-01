@@ -33,6 +33,7 @@ _metrics = __import__(
         "main",
     ],
 )
+_pdf_layout = __import__("lib.pdf_layout", fromlist=["measure"])
 
 
 def measured(**overrides) -> dict:
@@ -67,23 +68,27 @@ class FontClassTest(unittest.TestCase):
         self.assertFalse(_metrics._is_mono_font(Broken()))
         self.assertFalse(_metrics._is_mono_font(None))
 
-
     def test_a_listing_stays_out_of_the_prose_measurement(self):
         """A monospace line is not running text, so it must not move the prose ratio."""
 
         class Page:
             def extract_text(self, visitor_text=None):
                 if visitor_text:
-                    visitor_text("int x;", [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 500],
-                                 {"/BaseFont": "/XX+DejaVuSansMono"}, 10)
+                    visitor_text(
+                        "int x;",
+                        [1, 0, 0, 1, 0, 0],
+                        [1, 0, 0, 1, 0, 500],
+                        {"/BaseFont": "/XX+DejaVuSansMono"},
+                        10,
+                    )
 
         class Reader:
             pages = [Page()]
 
         with (
-            mock.patch.object(_metrics, "PdfReader", lambda _path: Reader()),
-            mock.patch.object(_metrics, "_sample", lambda _reader: list(_reader.pages)),
-            mock.patch.object(_metrics.os.path, "getsize", lambda _path: 1),
+            mock.patch.object(_pdf_layout, "PdfReader", lambda _path: Reader()),
+            mock.patch.object(_pdf_layout, "sample", lambda _reader: list(_reader.pages)),
+            mock.patch.object(_pdf_layout.os.path, "getsize", lambda _path: 1),
         ):
             metrics = _metrics.measure("mem.pdf")
         self.assertEqual(metrics["prose_chars_per_line"], 0)
@@ -150,7 +155,6 @@ class TargetsTest(unittest.TestCase):
         self.assertIn("偏大", text)
         text = _metrics.compare_targets(measured(), {"pages": 900})
         self.assertNotIn("←", text)
-
 
 
 class WriteBackTest(unittest.TestCase):

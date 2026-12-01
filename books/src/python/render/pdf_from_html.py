@@ -24,6 +24,7 @@ from typing import Any
 from lib import _browser, _config, _errors, _fsutil, _mdutil
 from playwright.sync_api import sync_playwright
 from pypdf import PdfReader, PdfWriter
+from render.pdf_markers import INJECT_JS
 
 _fsutil.pin_stdout_utf8()
 
@@ -56,31 +57,7 @@ def render_pdf(html: str, target: str, engine: Any = None) -> list[dict]:
             "file:///" + str(html).replace("\\", "/"), wait_until="networkidle", timeout=60000
         )
         page.wait_for_timeout(3000)
-        page.evaluate("""() => {
-            const content = document.getElementById('content');
-            if (!content) return;
-            const marker = document.createElement('span');
-            marker.className = 'content-marker';
-            marker.textContent = '__CONTENT__';
-            marker.style.cssText = 'display:inline;font-size:0.1px;color:transparent;';
-            content.insertBefore(marker, content.firstChild);
-        }""")
-        headings = page.evaluate("""() => {
-            const content = document.getElementById('content');
-            if (!content) return [];
-            const els = content.querySelectorAll('h1[id], h2[id], h3[id], h4[id]');
-            const result = [];
-            els.forEach((h, i) => {
-                const marker = document.createElement('span');
-                marker.className = 'hdr-marker';
-                marker.textContent = '__hdr_' + i + '__';
-                marker.style.cssText = 'display:inline;font-size:0.1px;color:transparent;';
-                h.parentNode.insertBefore(marker, h);
-                result.push({index: i, id: h.id, text: h.textContent.trim(),
-                             level: parseInt(h.tagName.substring(1))});
-            });
-            return result;
-        }""")
+        headings = page.evaluate(INJECT_JS)
         page.pdf(
             path=target,
             format="A4",

@@ -47,6 +47,12 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "lead_sections.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
+        # the marker pair the two PDF renderers inject into a heading
+        os.sep + "render" + os.sep + "pdf_markers.py",
+        # the searchable text layer, repaired after the PDF exists
+        os.sep + "render" + os.sep + "pdf_text_layer.py",
+        # anchor uniqueness on the assembled HTML, after the fragments are joined
+        os.sep + "render" + os.sep + "html_anchors.py",
         # Markdown fixes applied before pandoc, driven by render/to_epub.py
         os.sep + "render" + os.sep + "epub_source.py",
     )
