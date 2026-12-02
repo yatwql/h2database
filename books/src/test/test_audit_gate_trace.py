@@ -41,6 +41,19 @@ class GateTraceTest(unittest.TestCase):
         self.assertIn("audit/structure.py", present)
         self.assertTrue(all(not os.path.isabs(path) for path in present))
 
+    def test_the_script_patterns_name_the_layer_enum_not_a_hand_written_list(self):
+        """Both patterns recognise a layer by asking `lib/_layers.py` for its names.
+
+        A regex cannot import a tuple, so it composes the enum's text; the guard here
+        is that the directory set is the enum's (`lib` plus the sibling layers) and not
+        a second spelling that a new layer would miss.
+        """
+        enum = self.trace._layers
+        self.assertIn(enum.alternation(enum.SCRIPT_DIRS), self.trace.SCRIPT_RE.pattern)
+        self.assertIn(enum.alternation(enum.SIBLINGS), self.trace.STEP_RE.pattern)
+        named = set(self.trace.SCRIPT_RE.findall("`audit/structure.py` `app/cli.py`"))
+        self.assertEqual(named, {"audit/structure.py"})
+
     def test_main_passes_on_the_real_tree(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -116,14 +129,16 @@ class ReportToolTraceTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'gate_trace')
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "gate_trace")
 
     def test_a_report_tool_is_not_reported_as_untraceable(self):
         report = sorted(self.mod._entries.REPORT_TOOLS)[0]
-        with mock.patch.object(self.mod, 'gate_scripts', return_value={'demo': 'audit/demo.py'}), \
-                mock.patch.object(self.mod, 'testplan_scripts', return_value={report, 'audit/demo.py'}), \
-                mock.patch.object(self.mod, 'available', return_value={report, 'audit/demo.py'}), \
-                mock.patch('builtins.print'):
+        with (
+            mock.patch.object(self.mod, "gate_scripts", return_value={"demo": "audit/demo.py"}),
+            mock.patch.object(self.mod, "testplan_scripts", return_value={report, "audit/demo.py"}),
+            mock.patch.object(self.mod, "available", return_value={report, "audit/demo.py"}),
+            mock.patch("builtins.print"),
+        ):
             self.assertEqual(self.mod.main([]), 0)
 
 

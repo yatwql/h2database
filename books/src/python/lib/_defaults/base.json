@@ -1,12 +1,10 @@
 {
-  "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder.",
+  "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder. A default names no book: `[sources].package_prefix` is empty, and the readers that use it fall back to `unknown`, as `[sources].file_suffix` has no value here and its reader falls back to the Java adapter's suffix.",
   "paths": {
     "snapshots": "data/snapshots"
   },
   "sources": {
-    "file_suffix": ".java",
-    "package_prefix": "org.h2",
-    "language": "java",
+    "package_prefix": "",
     "languages": [
       "java"
     ],

@@ -60,7 +60,19 @@ FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
 
 # Source coordinates are written `Widget.java:12`. The shape lives here for the
 # same reason the figure shape does: the counters in cover, balance, book_quality,
-# prose_quality and smart must not each keep matching one hard-coded suffix.
+# prose_quality and smart must not each keep matching one hard-coded suffix. The
+# three views of it are `source_ref_re` (prose), `source_span_re` (a cited span) and
+# `excerpt_head_re` (the head line of a quoted excerpt).
+def source_suffixes_re(suffixes: tuple[str, ...]) -> str:
+    r"""The suffixes a book declares, as one regex alternation (`(?:\.java|\.py)`).
+
+    The one place the configured suffixes become a regex: the coordinate, the cited
+    span and the excerpt head are three views of the same declaration, so a book that
+    analyses another language changes its coordinates by editing `[sources]` only.
+    """
+    return "(?:" + "|".join(re.escape(x) for x in suffixes) + ")"
+
+
 @functools.lru_cache(maxsize=8)
 def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     """`Class.java:12` shaped references, for the suffixes a book declares.
@@ -68,7 +80,33 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     Built from the configured suffixes rather than a literal: a gate must not
     keep counting `.java:` after the analysed tree became C or Rust.
     """
-    return re.compile(r"\b(\w+)(?:" + "|".join(re.escape(x) for x in suffixes) + r"):(\d+)")
+    return re.compile(r"\b(\w+)" + source_suffixes_re(suffixes) + r":(\d+)")
+
+
+@functools.lru_cache(maxsize=8)
+def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    """A cited span: `path/File.java:12`, or `File.java:12-20` for a range.
+
+    A path is allowed here and not in `source_ref_re`, because a citation names the
+    file it quotes while a coordinate in prose names the type; both end at the line
+    number, which is what a reader and `audit/source_refs.py` check.
+    """
+    return re.compile(
+        r"(?P<path>[\w./-]+?" + source_suffixes_re(suffixes) + r"):(?P<start>\d+)"
+        r"(?:-(?P<end>\d+))?"
+    )
+
+
+@functools.lru_cache(maxsize=8)
+def excerpt_head_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    """The comment line that titles a quoted excerpt: `// File.java:12-20`.
+
+    `lib/_excerpt.py` writes this line into a generated chapter; the manuscript check
+    and the depth audit read it back, so the writer and both readers share the shape.
+    """
+    return re.compile(
+        r"^(?P<indent>\s*)(?://|#|--)\s*" + source_span_re(suffixes).pattern + r"\s*$"
+    )
 
 
 # Three shapes that several modules used to spell out on their own: a `Class.method(`

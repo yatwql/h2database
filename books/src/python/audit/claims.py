@@ -41,7 +41,7 @@ BASELINE_KEY = "claims"
 HEADING_RE = _mdutil.HEADING_PREFIX_RE
 TABLE_RE = _mdutil.TABLE_PREFIX_RE
 QUOTE_RE = re.compile(r"^\s*>")
-COORDINATE_RE = re.compile(r"[\w/.-]+\.(?:java|py|rs|kt|go|c):\d+")
+COORDINATE_RE = _mdutil.source_span_re(tuple(_config.source_suffixes()))
 # Defaults; a book may replace them through `style.json [claims]`.
 DEFAULT_MARKERS = (
     "总是",
@@ -121,7 +121,9 @@ def prose_sentences(text: str) -> list[tuple[int, str]]:
 def has_evidence(sentence: str) -> bool:
     """Whether a sentence points at something the reader can look up."""
     return bool(
-        COORDINATE_RE.search(sentence) or _mdutil.SYMBOL_RE.search(sentence) or _mdutil.CLASS_RE.search(sentence)
+        COORDINATE_RE.search(sentence)
+        or _mdutil.SYMBOL_RE.search(sentence)
+        or _mdutil.CLASS_RE.search(sentence)
     )
 
 

@@ -27,13 +27,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _layers
 
 SUBCOMMAND_TIMEOUT = 20
 
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ALLOWED_LAYERS = ('core', 'ingest')
+ALLOWED_LAYERS = (_layers.CORE, _layers.INGEST)
 IMPORT_RE = re.compile(r'^\s*(?:from\s+lib\s+import\s+[^\n]*\b_llm\b|import\s+lib\._llm)', re.MULTILINE)
 
 

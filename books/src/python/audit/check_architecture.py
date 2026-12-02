@@ -28,13 +28,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _entries, _errors, _fsutil, _mdutil
+from lib import _config, _entries, _errors, _fsutil, _layers, _mdutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LAYERS = ("core", "ingest", "manuscript", "audit", "render", "app")
+# Which directories are layers, and which of them stand beside each other, is the
+# enum in `lib/_layers.py`; the matrix below is the separate fact of allowed edges.
+LAYERS = _layers.LAYERS
 # Channels may only reach the domain through core/ (plus lib for display config).
-CHANNELS = "app"
-CHANNEL_FORBIDDEN_LAYERS = ("ingest", "manuscript", "audit", "render")
+CHANNELS = _layers.APP
+CHANNEL_FORBIDDEN_LAYERS = _layers.SIBLINGS
 CHANNEL_FORBIDDEN_CALLS = ("subprocess", "write_text", "'w'", '"w"')
 
 # Who may import whom. Anything not listed is a violation; the matrix is the
@@ -64,7 +66,7 @@ WRITE_MODES = "wax+"
 # stand on their own: ad-hoc tools take their own arguments, a few are driven by
 # the runner or by another module instead of the step table.
 STANDALONE_ENTRY = _entries.STANDALONE
-WIRED_LAYERS = ("render", "audit", "ingest", "manuscript")
+WIRED_LAYERS = _layers.SIBLINGS
 # Commands that dispatch to a dedicated function in make.py instead of walking a
 # step list, so their GROUPS entry is a routing label, not a step selection.
 COMMAND_GROUPS = frozenset({"test", "cover", "report"})
@@ -144,13 +146,14 @@ def _matrix_problems(path: str, rel: str, layer: str) -> list[str]:
 
 def _layer_problems(path: str, rel: str, layer: str) -> list[str]:
     """No sibling imports; nothing below render may depend on it."""
+    below_render = (_layers.LIB, _layers.INGEST, _layers.MANUSCRIPT, _layers.AUDIT)
     problems: list[str] = []
     for module in imports_of(path):
         head = module.split(".")[0]
-        allowed_up = layer == "app" and head == "core"
+        allowed_up = layer == _layers.APP and head == _layers.CORE
         if head in LAYERS and head != layer and not allowed_up:
             problems.append(f'{rel}: imports sibling layer "{module}"')
-        if head == "render" and layer in ("ingest", "manuscript", "audit", "lib"):
+        if head == _layers.RENDER and layer in below_render:
             problems.append(f'{rel}: layer "{layer}" must not depend on render')
     return problems
 
@@ -599,7 +602,7 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
         "test",
         "release",
         "install",
-        "run",           # starts a long step in the background instead of holding a shell
+        "run",  # starts a long step in the background instead of holding a shell
     )
     problems: list[str] = []
     if not os.path.isdir(directory):

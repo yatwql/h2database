@@ -358,6 +358,25 @@ class TwoBooksTest(unittest.TestCase):
             packaged = json.load(fh)
         self.assertEqual(list(packaged["paths"]), ["snapshots"])
 
+    def test_the_packaged_defaults_carry_no_book_vocabulary(self):
+        """A packaged default is a general value; a book's terms live in the book's files.
+
+        The words come from `base.json [toolchain].book_vocabulary`, the list the
+        architecture gate also uses, so this case names no book either. The source
+        prefix is the case that made it explicit: a default carrying one book's package
+        name is read by every book that opts into the defaults.
+        """
+        words = [str(word) for word in (_config.THRESHOLDS.get("book_vocabulary") or ())]
+        self.assertTrue(words)
+        offenders: list[str] = []
+        for folder, _dirs, files in os.walk(_config.default_path("")):
+            for name in files:
+                text = pathlib.Path(folder, name).read_text(encoding="utf-8")
+                offenders += [f"{name}: {word}" for word in words if word in text]
+        self.assertEqual(offenders, [])
+        with open(_config.default_path("base.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["sources"]["package_prefix"], "")
+
 
 class ConfigFallbackTest(unittest.TestCase):
     """The paths a book takes when its files are missing, odd or unwritable."""

@@ -1,5 +1,5 @@
 {
-  "_note": "Book style: display copy, section skeleton, caption vocabulary, writing thresholds, generation templates.",
+  "_note": "Book style: display copy, section skeleton, caption vocabulary, writing thresholds, generation templates. A default names no book: the synonym table and the glossary ignore list ship empty, because the terms a manuscript uses are the book's, and a book declares its own in `data/config/style.json`.",
   "captions": {
     "leading_verbs": [
       "展示",
@@ -162,24 +162,7 @@
     }
   },
   "style_rules": {
-    "terminology": [
-      [
-        "快照读",
-        "快照读取"
-      ],
-      [
-        "预写日志",
-        "WAL"
-      ],
-      [
-        "写时复制",
-        "COW"
-      ],
-      [
-        "日志结构合并树",
-        "LSM-Tree"
-      ]
-    ],
+    "terminology": [],
     "banned_link_text": [
       "点击这里",
       "这里",
@@ -199,26 +182,10 @@
     "max_paragraph_chars": 420
   },
   "content_depth": {
+    "_note": "glossary_ignore ships empty: the book lists the words its glossary must not demand.",
     "glossary_min_uses": 60,
     "excerpt_lines": 6,
-    "glossary_ignore": [
-      "BitSet",
-      "Command",
-      "File",
-      "FilePathWrapper",
-      "Header",
-      "Insert",
-      "Interval",
-      "Java",
-      "Layer",
-      "Phase",
-      "Queue",
-      "TRUE",
-      "Transfer",
-      "Tree",
-      "TypeInfo",
-      "Undo"
-    ]
+    "glossary_ignore": []
   },
   "claims": {
     "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",

@@ -23,14 +23,13 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _excerpt, _fsutil, _mdutil
 
-HEAD_RE = re.compile(r"^(\s*)//\s*([\w.]+\.(?:java|py|rs|kt|go|c)):(\d+)(?:-(\d+))?\s*$")
+HEAD_RE = _mdutil.excerpt_head_re(tuple(_config.source_suffixes()))
 FENCE_RE = _mdutil.FENCE_OPEN_RE
 ELISION = "// ..."
 
@@ -64,7 +63,7 @@ def block(name: str, start: int, end: int | None = None) -> str:
     same shape; this wrapper only turns "no such file or span" into the exit code a person
     running the command expects.
     """
-    path = locate(name)          # reports the miss itself, with the tree it searched
+    path = locate(name)  # reports the miss itself, with the tree it searched
     total = len(_fsutil.read_lines(path))
     last = end or start
     if last < start or last > total:
@@ -132,8 +131,8 @@ def check(path: str) -> list[str]:
         head = HEAD_RE.match(line)
         if not head:
             continue
-        name, start = head.group(2), int(head.group(3))
-        end = int(head.group(4)) if head.group(4) else None
+        name, start = head.group("path"), int(head.group("start"))
+        end = int(head.group("end")) if head.group("end") else None
         body, _last = bodies(lines, index)
         reason = drift_of(name, start, end, body)
         if reason:
@@ -157,8 +156,8 @@ def repair(path: str) -> int:
         head = HEAD_RE.match(line)
         if not head:
             continue
-        name, start = head.group(2), int(head.group(3))
-        end = int(head.group(4)) if head.group(4) else None
+        name, start = head.group("path"), int(head.group("start"))
+        end = int(head.group("end")) if head.group("end") else None
         body, last = bodies(lines, index)
         if not drift_of(name, start, end, body):
             continue
@@ -188,7 +187,7 @@ def repair(path: str) -> int:
                     rebuilt.append(ELISION)
                 previous = position
             rebuilt.append(row)
-        indent = head.group(1)
+        indent = head.group("indent")
         new_head = f"{indent}// {os.path.basename(name)}:{positions[0] + 1}-{positions[-1] + 1}"
         lines[index : last + 1] = [new_head, *rebuilt]
         changed += 1

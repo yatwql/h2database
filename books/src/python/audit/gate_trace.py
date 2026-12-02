@@ -20,16 +20,18 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _entries, _errors, _fsutil
+from lib import _config, _entries, _errors, _fsutil, _layers
 
 TESTPLAN = os.path.join(_config.DOCS_DIR, 'managements', 'testplan.md')
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAKE_PY = os.path.join(PY_ROOT, 'make.py')
-SCRIPT_RE = re.compile(r'`((?:(?:audit|ingest|manuscript|render|lib)/)?[a-z_]+\.py)`')
+SCRIPT_RE = re.compile(
+    r'`((?:' + _layers.alternation(_layers.SCRIPT_DIRS) + r'/)?[a-z_]+\.py)`')
 # Quote-agnostic on purpose: a formatter that rewrites `'x'` to "x" once emptied this
 # table and the gate passed silently for a week (the failure surfaced in the tests).
 STEP_RE = re.compile(
-    r"[(\[]['\"]([a-z_]+)['\"],\s*['\"]((?:audit|ingest|manuscript|render)/[a-z_]+\.py)['\"]"
+    r"[(\[]['\"]([a-z_]+)['\"],\s*['\"](" + _layers.alternation(_layers.SIBLINGS)
+    + r"/[a-z_]+\.py)['\"]"
 )
 
 

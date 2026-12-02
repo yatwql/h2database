@@ -161,6 +161,21 @@ class ArchitectureRulesTest(unittest.TestCase):
     def test_the_real_scripts_directory_follows_the_convention(self):
         self.assertEqual(self.mod.check_scripts(), [])
 
+    # -- the layer enum ---------------------------------------------------
+    def test_every_layer_list_in_the_check_derives_from_the_layer_enum(self):
+        """Which directories are layers is `lib/_layers.py`'s answer, not this module's.
+
+        The same six names used to be typed here five times, in the LLM policy and in
+        the gate-trace regexes; a layer added to one copy left the others behind. The
+        identity assertions are the point: a re-typed tuple would only look equal.
+        """
+        enum = self.mod._layers
+        self.assertIs(self.mod.LAYERS, enum.LAYERS)
+        self.assertIs(self.mod.CHANNEL_FORBIDDEN_LAYERS, enum.SIBLINGS)
+        self.assertIs(self.mod.WIRED_LAYERS, enum.SIBLINGS)
+        self.assertEqual(self.mod.CHANNELS, enum.APP)
+        self.assertEqual(tuple(sorted(self.mod.DEPENDENCY_MATRIX)), tuple(sorted(enum.ALL)))
+
     # -- the real tree ----------------------------------------------------
     def test_the_real_toolchain_satisfies_every_rule(self):
         code, out = _fixture.run_inproc(
@@ -217,7 +232,7 @@ class ArchitectureRuleCoverageTest(unittest.TestCase):
         self.assertFalse(any("WAIT" in p for p in problems), problems)
 
     def test_a_sleep_outside_the_pacing_module_is_reported(self):
-        problems = self.problems("audit/x.py", 'import time\n\ntime.sleep(5)\n')
+        problems = self.problems("audit/x.py", "import time\n\ntime.sleep(5)\n")
         self.assertTrue(any("sleep" in p for p in problems), problems)
 
     def test_a_scripts_directory_that_cannot_be_listed_is_reported(self):
@@ -448,7 +463,6 @@ class ImportTimeConfigReadTest(unittest.TestCase):
         self.assertEqual(
             offenders, [], f"module-level _config read on the console entry chain: {offenders}"
         )
-
 
 
 if __name__ == "__main__":
