@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import importlib
 import os
 import tempfile
 import unittest
@@ -10,6 +12,26 @@ import unittest
 import _fixture
 
 _fixture.ensure_tools_path()
+
+
+def _log_module():
+    """`lib._log` of this process, imported the way `_fixture` reaches the toolchain."""
+    return importlib.import_module("lib._log")
+
+
+def _log_dir() -> str:
+    """Where this process's log handler writes right now."""
+    return _log_module().log_dir()
+
+
+def _redirect_logs(folder: str) -> None:
+    """Rebind this process's log handler onto ``folder``.
+
+    `BOOK_LOG_DIR` only reaches the scripts a case runs; the handler already attached
+    to the root logger keeps the directory it was built with. `lib._log.redirect` is
+    the rebinding the gate runner itself uses to keep its lines out of the run log.
+    """
+    _log_module().redirect(folder)
 
 
 class Base(unittest.TestCase):
@@ -80,6 +102,95 @@ class ScriptTestBase(unittest.TestCase):
     def read(self, *parts: str) -> str:
         with open(self.path(*parts), encoding="utf-8") as fh:
             return fh.read()
+
+
+class SharedBookCase(ScriptTestBase):
+    """A fixture book built once per class, with everything a case used to pin.
+
+    Rendering a PDF costs seconds, so a class whose cases read the same artifact should
+    render it once. `setUpClass` therefore does what `ScriptTestBase.setUp` did for
+    every case — build the book *and* pin the log directory (`BOOK_ROOT`,
+    `BOOK_LOG_DIR`, the `lib._log` handler) — and `tearDownClass` hands all of them
+    back. Hoisting only the book leaves the in-process renders logging into whatever
+    directory was active before the class, which is the checkout's own `logs/` and a
+    failed isolation check (rf-129).
+    """
+
+    root = ""
+    _previous: tuple = ()
+
+    def setUp(self) -> None:
+        """Nothing per case: `setUpClass` built the book and the artifacts it shares."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls._previous = (
+            {name: os.environ.get(name) for name in ("BOOK_ROOT", "BOOK_LOG_DIR")},
+            _fixture._active_config(),
+            _log_dir(),
+        )
+        cls.root = _fixture.build_book(cls.tmp.name)
+        os.environ["BOOK_LOG_DIR"] = cls.log_folder()
+        _fixture.refresh_config(cls.root)
+        _redirect_logs(cls.log_folder())
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        env, config, folder = cls._previous
+        for name, value in env.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        # the book goes away with the class: config and handler must stop naming it, or
+        # the next case logs into a removed directory
+        _fixture._restore_config(config)
+        _redirect_logs(folder)
+        super().tearDownClass()
+
+    @classmethod
+    def log_folder(cls) -> str:
+        """This class's log directory: the book's own `logs/`."""
+        return os.path.join(cls.root, "logs")
+
+    @classmethod
+    def run_class_script(cls, script: str, *args: str) -> tuple[int, str]:
+        """`run_script` for a step `setUpClass` runs once for the whole class."""
+        return _fixture.run_inproc(cls.root, script, *args)
+
+    @classmethod
+    def render(cls, script: str) -> tuple[int, str]:
+        """Run a render for the class, failing at the render when it does not exit 0.
+
+        The bare `run_script('to_pdf.py')` this replaces threw the exit code away: the
+        case asserted on the *next* step's output, so a render that failed mid-way was
+        only visible as a confusing failure further down.
+        """
+        code, out = cls.run_class_script(script)
+        if code != 0:
+            raise AssertionError(f"{script} exited {code}: {out[-400:]}")
+        return code, out
+
+    @contextlib.contextmanager
+    def restored(self, *parts: str):
+        """Put back an artifact a shared step rewrites in place.
+
+        One render per class is only correct while no case can see another case's
+        leftovers: `pdf_toc_links` adds a second set of TOC links to the shared PDF and
+        `pdf_from_html` rebuilds it outright, and either would hand the next case an
+        artifact the class never rendered.
+        """
+        target = self.path(*parts)
+        with open(target, "rb") as handle:
+            saved = handle.read()
+        try:
+            yield target
+        finally:
+            with open(target, "wb") as handle:
+                handle.write(saved)
 
 
 class FixtureCase(Base):
