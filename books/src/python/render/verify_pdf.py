@@ -333,7 +333,7 @@ def _check_text_layer(report: Report, pdf_path: str) -> None:
     if not source:
         report.add("TEXT_LAYER", True, "no merged document to compare against")
         return
-    shown = pdf_text_layer.pdf_counts(pdf_path)
+    shown, spacing = pdf_text_layer.pdf_readings(pdf_path)
     floor = int(_config.THRESHOLDS.get("pdf_text_layer_min_hits", 100) or 100)
     missing = sorted(
         (
@@ -359,6 +359,12 @@ def _check_text_layer(report: Report, pdf_path: str) -> None:
         parts += [f"多 {char}×{number}" for char, number in stray[:6]]
         detail = "；".join(parts)
     report.add("TEXT_LAYER", not missing and not stray, detail)
+    # CJK_SPACING: the space between two Chinese characters is the extractor's, not
+    # the file's (`lib.metrics.cjk_spacing`); reported because real spaces would show.
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    spaced = f"{spacing:.3f} of CJK pairs come back space-separated"
+    spaced_detail = f"{spaced} (ceiling {ceiling:.3f})" if ceiling else f"{spaced} (no ceiling)"
+    report.add("CJK_SPACING", not ceiling or spacing <= ceiling, spaced_detail)
 
 
 def _check_outline(report: Report, reader, headings) -> list:

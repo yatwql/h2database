@@ -782,17 +782,23 @@ class TextLayerGateTest(PdfFixtureCase):
     def layer(self):
         return importlib.import_module("render.pdf_text_layer")
 
-    def check(self, source, shown):
+    def check(self, source, shown, spacing=0.0):
         from collections import Counter
 
         report = self.verify_pdf.Report()
         layer = self.layer()
         with (
             mock.patch.object(layer, "source_counts", return_value=Counter(source)),
-            mock.patch.object(layer, "pdf_counts", return_value=Counter(shown)),
+            mock.patch.object(layer, "pdf_readings", return_value=(Counter(shown), spacing)),
         ):
             self.verify_pdf._check_text_layer(report, self.pdf)
         return report
+
+    def spacing_line(self, report) -> str:
+        return next(detail for name, _ok, detail in report.checks if name == "CJK_SPACING")
+
+    def ceiling(self, value):
+        return mock.patch.dict(self.verify_pdf._config.THRESHOLDS, {"pdf_cjk_spacing_max": value})
 
     def test_a_character_the_layer_keeps_missing_is_reported(self):
         report = self.check({"父": 120, "然": 10}, {"然": 10})
@@ -806,6 +812,26 @@ class TextLayerGateTest(PdfFixtureCase):
         # a running foot or a page number can add a character the source does not use
         report = self.check({"然": 10}, {"然": 10, "页": 1})
         self.assertNotIn("TEXT_LAYER", self.failures(report))
+
+    def test_the_spacing_reading_is_the_number_the_walk_produced(self):
+        report = self.check({"然": 10}, {"然": 10}, spacing=0.028)
+        self.assertIn("0.028", self.spacing_line(report))
+
+    def test_spacing_past_the_ceiling_is_reported(self):
+        with self.ceiling(0.05):
+            report = self.check({"然": 10}, {"然": 10}, spacing=0.08)
+        self.assertIn("CJK_SPACING", self.failures(report))
+
+    def test_spacing_within_the_ceiling_passes(self):
+        with self.ceiling(0.05):
+            report = self.check({"然": 10}, {"然": 10}, spacing=0.028)
+        self.assertNotIn("CJK_SPACING", self.failures(report))
+
+    def test_without_a_ceiling_the_reading_carries_no_verdict(self):
+        with self.ceiling(0):
+            report = self.check({"然": 10}, {"然": 10}, spacing=0.9)
+        self.assertNotIn("CJK_SPACING", self.failures(report))
+        self.assertIn("no ceiling", self.spacing_line(report))
 
 
 if __name__ == "__main__":

@@ -188,6 +188,26 @@ class ArtifactMetricsTest(unittest.TestCase):
             self.metrics.artifact(path)
 
 
+class CjkSpacingTest(unittest.TestCase):
+    """The reading counts spaces between Chinese characters, nothing else."""
+
+    def setUp(self):
+        self.metrics = importlib.import_module("lib.metrics")
+
+    def test_a_continuous_run_measures_zero(self):
+        self.assertEqual(self.metrics.cjk_spacing(["连续的中文文本"]), 0.0)
+
+    def test_every_gap_separated_is_a_ratio_of_one(self):
+        self.assertEqual(self.metrics.cjk_spacing(["是 一 个 纯"]), 1.0)
+
+    def test_spaces_away_from_chinese_do_not_count(self):
+        # latin spacing is what both the file and the extractor really carry
+        self.assertEqual(self.metrics.cjk_spacing(["H2 Database 与 MVStore"]), 0.0)
+
+    def test_a_line_break_is_not_a_space_between_characters(self):
+        self.assertEqual(self.metrics.cjk_spacing(["第一行中", "第二行文"]), 0.0)
+
+
 class ManuscriptEdgesTest(unittest.TestCase):
     """The last paragraph, the excerpt and the diagram a chapter may end with."""
 

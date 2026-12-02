@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-from lib import pdf_pages
+from lib import metrics, pdf_pages
 from pypdf import PdfReader, PdfWriter
 
 CHAR_RE = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
@@ -54,11 +54,21 @@ def source_counts(merged_md: str) -> Counter:
         return Counter()
 
 
-def pdf_counts(pdf_path: str) -> Counter:
+def pdf_readings(pdf_path: str) -> tuple[Counter, float]:
+    """Character counts and CJK spacing from one walk of the file.
+
+    Both questions need every page's text, and that walk is the expensive part of the
+    text-layer check, so they are answered together: one extraction, two readings.
+    """
+    texts = pdf_pages.page_texts(pdf_path)
     counts: Counter = Counter()
-    for text in pdf_pages.page_texts(pdf_path):
+    for text in texts:
         counts.update(char_counts(text))
-    return counts
+    return counts, metrics.cjk_spacing(texts)
+
+
+def pdf_counts(pdf_path: str) -> Counter:
+    return pdf_readings(pdf_path)[0]
 
 
 CONTEXT = 8

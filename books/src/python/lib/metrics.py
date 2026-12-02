@@ -283,19 +283,33 @@ def _pdf_outline_depth(reader) -> dict[str, int]:
     return {f"h{level}": depth[level] for level in sorted(depth)}
 
 
+def cjk_spacing(text: list[str]) -> float:
+    """Share of Chinese character pairs the extraction reports with a space between.
+
+    This is a reading of the extractor, not of the file. `pypdf` appends a space
+    whenever the next fragment starts further right than the text just drawn plus the
+    font's space width, and a justified CJK line advances past that on every glyph
+    where its font declares no space at all — so a justified line arrives with a space
+    between each character although no space code exists in the content stream, and the
+    same text selected in a reader is continuous. The ratio therefore tracks how much
+    justification a document carries; `render/verify_pdf` reports it with a ceiling so
+    a change in that shape is visible instead of silent.
+    """
+    joined = "\n".join(text)
+    spaced_pairs = len(re.findall(rf"{CJK_CLASS} {CJK_CLASS}", joined))
+    tight_pairs = len(re.findall(rf"{CJK_CLASS}{CJK_CLASS}", joined.replace(" ", "")))
+    return round(spaced_pairs / tight_pairs, 3) if tight_pairs else 0.0
+
+
 def _pdf_text_layer(text: list[str]) -> dict:
     """Everything that can be read off the extracted text of every page."""
     joined = "\n".join(text)
-    # a text layer that inserts a space between every pair of Chinese characters is
-    # searchable one character at a time: the ratio says how often that happened
-    spaced_pairs = len(re.findall(rf"{CJK_CLASS} {CJK_CLASS}", joined))
-    tight_pairs = len(re.findall(rf"{CJK_CLASS}{CJK_CLASS}", joined.replace(" ", "")))
     return {
         "chars": len(joined.replace(" ", "")),
         "cjk": len(_mdutil.CJK_RE.findall(joined)),
         "pipe_rows": sum(1 for line in joined.splitlines() if line.count("|") >= 3),
         "blank_pages": sum(1 for page_text in text if len(re.sub(r"\s", "", page_text)) < 30),
-        "cjk_spacing": round(spaced_pairs / tight_pairs, 3) if tight_pairs else 0.0,
+        "cjk_spacing": cjk_spacing(text),
     }
 
 

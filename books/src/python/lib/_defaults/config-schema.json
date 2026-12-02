@@ -127,6 +127,7 @@
    "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
    "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
    "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
+   "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",
    "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
    "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
    "toolchain.pdf_optimize": "render/pdf_split.py",
