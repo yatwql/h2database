@@ -132,6 +132,55 @@ class RunnerUnitsTest(unittest.TestCase):
         )
 
 
+class AdaptiveTestsStepTest(unittest.TestCase):
+    """`tests` spreads across workers only when the machine, the knob and xdist allow.
+
+    The serial command is the compatibility story: no xdist, few CPUs, or a knob asking
+    for one worker all leave the argv exactly what ran before.
+    """
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def command(self, workers: object, xdist: bool = True, cpus: int = 16) -> list[str]:
+        available = {"pytest": object(), "xdist": object() if xdist else None}
+        with (
+            mock.patch.object(
+                self.runner.importlib.util,
+                "find_spec",
+                side_effect=lambda name: available.get(name),
+            ),
+            mock.patch.dict(self.runner._config.THRESHOLDS, {"test_workers": workers}),
+            mock.patch.object(self.runner._parallel, "usable_cpus", return_value=cpus),
+        ):
+            return self.runner.tests_command("tier_fast")
+
+    def test_a_large_machine_runs_the_suite_in_one_process_per_file(self):
+        command = self.command(0)
+        self.assertEqual(command[5:9], ["-n", "4", "--dist", "loadfile"])
+        self.assertEqual(command[-2:], ["-m", "tier_fast"])
+
+    def test_a_knob_asking_for_one_worker_keeps_the_serial_command(self):
+        self.assertEqual(
+            self.command(1),
+            [self.runner.PY, "-m", "pytest", self.runner.test_rel(), "-q", "-m", "tier_fast"],
+        )
+
+    def test_without_xdist_the_command_is_the_one_that_ran_before(self):
+        self.assertNotIn("-n", self.command(0, xdist=False))
+
+    def test_a_small_machine_does_not_start_workers(self):
+        self.assertNotIn("-n", self.command(0, cpus=2))
+
+    def test_the_worker_count_is_bounded_by_the_cap_and_never_below_one(self):
+        parallel = self.runner._parallel
+        with mock.patch.object(parallel, "usable_cpus", return_value=16):
+            self.assertEqual(parallel.test_workers(None), 4)
+            self.assertEqual(parallel.test_workers(2), 2)
+            self.assertEqual(parallel.test_workers(9), parallel.TEST_MAX_WORKERS)
+            self.assertEqual(parallel.test_workers(-3), 1)
+
+
 class PruneAndPrintTests(unittest.TestCase):
     """Two exits with nothing to do: no log directory, and `--print-tests`."""
 

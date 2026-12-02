@@ -249,6 +249,12 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 | 键 | 默认 | 做什么 | 什么时候该动 |
 | --- | --- | --- | --- |
 | `pdf_page_workers` | `0`（自适应） | 读整本 PDF 文本层时用几个进程（`lib/pdf_pages.py`）。`0` 自适应：可用 CPU 少于 4 个时为 1，否则 `min(CPU−1, 4)`；每 80 页才拆一个进程，页数少时仍是 1（进程的启动比它省下的那点提取更贵） | 机器弱、或构建时还有别的事在抢 CPU，写 `1` 退回串行——取 `1` 时不建进程池，走的就是原来那条路，产物逐字节一致；写正数是「就这么多个」 |
+
+跑测试也是同一类问题：用几个 pytest 进程由同一个公式（`lib/_parallel.py`）决定。
+
+| 键 | 默认 | 做什么 | 什么时候该动 |
+| --- | --- | --- | --- |
+| `test_workers` | `0`（自适应） | `check_runner.py` 的 `tests` 步（fast/full/release 三档共用）用几个 pytest 进程。`0` 自适应：可用 CPU 少于 4 个时为 1，否则 `min(CPU−1, 4)`；按文件分派（`--dist loadfile`），一个文件只在一个进程里按原顺序跑。没装 `pytest-xdist` 时不加 `-n`，命令与串行时逐字相同 | 机器弱、或同时还有别的事在抢 CPU，写 `1` 退回串行；写正数是「就这么多个」（上限 4）。可用 CPU 少于 4 个时自适应也得到 1——两个进程都要先把解释器与工具链 import 一遍，开销比省下的多 |
 `toolchain` 段里另有页面几何（`pdf_page_width`/`pdf_page_height`/`pdf_page_tolerance`），
 `verify_pdf.py` 按它判定 A4；换纸张尺寸改这里，不改代码。
 

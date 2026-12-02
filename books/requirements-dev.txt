@@ -7,4 +7,5 @@
 ruff==0.17.6         # lint gate
 coverage==7.11.1      # coverage ratchet (make.py cover)
 pytest==9.1.1         # marker-based tier selection (pytest -m tier_fast)
+pytest-xdist==3.8.0   # the suite across workers (check_runner -n --dist loadfile)
 pyright==1.1.380      # audit/typecheck.py (optional; CI installs it)

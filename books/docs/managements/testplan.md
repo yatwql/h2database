@@ -47,6 +47,13 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | full | 合入 master / 发布前（`pre-push` 钩子） | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
 | release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
 
+`tests` 步（三档共用）按机器自适应并行：可用 CPU 4 个以上、装了 `pytest-xdist`、且
+`test_workers` 没有把它钉成 1 时，pytest 按**文件**分派到 `min(CPU−1, 4)` 个进程
+（`-n` + `--dist loadfile`）；三条里任一条不成立就退回单进程串行，发出的命令与串行时逐字相同。
+分派只改「谁跑」，不改「跑什么」：同一 marker、同一批用例，一个文件只落在一个进程里按原顺序执行。
+顺序依赖探测（`order`）的两遍都不分派——它量的是同一个进程里前面的模块留下什么，
+切成 N 个进程之后，反序那一遍比的已经不是同一件事了。
+
 度量类单独命名：`scripts/eval-score.sh`（六维评分）、`scripts/test-eval-coverage.sh`
 （覆盖率棘轮）。分档只决定"跑到哪一步"，判据本身不分档。
 

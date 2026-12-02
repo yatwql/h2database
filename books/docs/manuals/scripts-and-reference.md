@@ -68,6 +68,9 @@ python books/src/python/check_runner.py --mode p0 --skip slow --timeout 600
 - `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，超时记为 124）
 - 测试步骤按档位自动带 marker：P0=`tier_fast`、P1=`not tier_slow`、P2=全量；
   `--marker "<expr>"` 可覆盖，环境缺 pytest 时退回 `make.py test`
+- 测试步骤自适应并行：几进程由 `base.json [toolchain].test_workers`（默认 `0` 自适应）
+  决定——可用 CPU 4 个以上且装了 `pytest-xdist` 时按文件分派到 `min(CPU−1, 4)` 个进程，
+  否则就是串行那条命令；`order` 两遍不分派（它量的是同一进程里的顺序依赖）
 
 ### 发布 `src/python/release.py`
 

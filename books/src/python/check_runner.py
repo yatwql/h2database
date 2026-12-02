@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_lanes as _lanes
 import check_record as _record
-from lib import _config, _errors, _fsutil, _log, status
+from lib import _config, _errors, _fsutil, _log, _parallel, status
 
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -325,9 +325,18 @@ def tests_junit_path() -> str:
 
 
 def tests_command(marker: str = "") -> list[str]:
-    """Pytest command for a marker expression; unittest when pytest is absent."""
+    """Pytest command for a marker expression; unittest when pytest is absent.
+
+    The suite is split across worker processes when the machine and the installed
+    plugins allow it (`lib/_parallel.test_workers`, knob `test_workers`), one file per
+    worker so a module that binds the book at import keeps one process. Anything else
+    — few CPUs, no xdist, a knob asking for one worker — emits the serial command.
+    """
     if importlib.util.find_spec("pytest") is not None:
         command = [PY, "-m", "pytest", test_rel(), "-q"]
+        workers = _parallel.test_workers(_config.THRESHOLDS.get("test_workers", 0))
+        if workers > 1 and importlib.util.find_spec("xdist") is not None:
+            command += ["-n", str(workers), "--dist", "loadfile"]
         if marker:
             command += ["-m", marker]
         return command
@@ -493,6 +502,11 @@ def _command(
         # so this step does not wait for `tests` to hand it a report. A finished report
         # (`junit`, from a `tests` step an earlier tier already ran) is still the
         # normal-order pass: same pytest, same selection, nothing re-run
+        # No `-n` here, unlike `tests`: the probe asks what earlier modules leave behind
+        # in the process they ran in. Split the suite across workers and each worker gets
+        # a slice, so a leak between two modules that land on different workers is not
+        # observable and the reverse pass compares two different partitions instead of the
+        # reverse order — a cheaper probe that measures something else.
         command = [
             PY,
             os.path.join(PY_ROOT, "audit", "order_dependence.py"),

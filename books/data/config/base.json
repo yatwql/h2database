@@ -45,6 +45,7 @@
     "content_profile": "baseline",
     "step_timeout_s": 900,
     "test_timeout_s": 300,
+    "test_workers": 0,
     "coverage_min_per_file": 90,
     "function_length_warn": 60,
     "pdf_split_by_chapter": true,
