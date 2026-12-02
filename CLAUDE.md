@@ -19,6 +19,10 @@
   按它逐文件判红；新增一句「本书」「H2」「org.h2」之类的硬编码就是把通用工具链降级成一次性脚本。
 - **工具链不认识具体源码树**。读取源码只经 `ingest/` 与 `base.json [sources]`；换一本书 = 改配置 +
   `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
+- **判据分三层，别混**（表见 `books/docs/managements/testplan.md` §2.1.1）：工具链测试在 `books/src/test/`
+  只用夹具书与 mock，需要真实书的用例必须 `skipUnless` 并在用例里说明多证了什么；产物门禁在 `audit/*`
+  读当前书是契约，但阈值只能来自 `base.json`/`style.json`/`data/baselines/`；某本书的内容档案属于书目录。
+  发布前的内容质量对比属于书的一层，报告优先、不进门禁。
 - **三个版本是三件事**（三个事实位与命名规则见 `books/docs/managements/technical.md`
   的「通用性」与「分支与版本」两节，本文件只留结论）：
   工具链 `TOOL_VERSION`（`books/src/python/lib/_version.py`，唯一事实位）、
