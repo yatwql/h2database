@@ -24,6 +24,8 @@ DEFAULTS = {
     'layout_body_px': 0,            # 0 = derive: the sheet divided by the reading measure
     'layout_body_min_ratio': 0.8,   # a derived size may not fall below this share of what
                                     # the longest allowed line would give on the same sheet
+    'layout_body_min_px': 14,       # 10.5pt: the floor a reader can hold on paper
+    'layout_body_max_px': 16,       # 12pt: above this the measure stops fitting a line
     'layout_code_px': 10,
     'layout_code_line_height': 0,   # 0 = derive: the same leading as prose
     'layout_column_px': 0,          # 0 = derive from the reading measure below
@@ -215,6 +217,8 @@ class Layout:
     page_margin: str = DEFAULTS['layout_page_margin']
     body_px: int = DEFAULTS['layout_body_px']
     body_min_ratio: float = DEFAULTS['layout_body_min_ratio']
+    body_min_px: int = DEFAULTS['layout_body_min_px']
+    body_max_px: int = DEFAULTS['layout_body_max_px']
     code_px: int = DEFAULTS['layout_code_px']
     code_line_height: float = DEFAULTS['layout_code_line_height']
     column_px: int = DEFAULTS['layout_column_px']
@@ -484,6 +488,10 @@ class Layout:
         derived = int(self.sheet_width_px() / measure)
         longest = max(1, int(self.chars_per_line_max))
         floor = round(self.body_min_ratio * self.sheet_width_px() / longest)
+        # and the answer is held inside the readable range the book declares: below it the
+        # line count buys pages at the reader's expense, above it the measure stops fitting
+        derived = max(int(self.body_min_px), min(int(self.body_max_px), derived))
+        floor = max(int(self.body_min_px), min(int(self.body_max_px), floor))
         # the floor raises the size for a narrow sheet or a long measure, but it may not
         # push the column past the paper: when the two disagree the sheet wins and the
         # measure conflict is reported by `measure_problems`, not hidden in a wide column
