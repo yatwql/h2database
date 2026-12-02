@@ -242,6 +242,13 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 | `pdf_optimize` | 本书关 | 允许 ghostscript **重画页面**后再压。它对 CJK 子集字体会重建 `/ToUnicode`：实测干净的标准版过一遍就出现 `昀×838` 错位，任何参数档都躲不掉 | 换字体之后才考虑：打开构建一次，看 `TEXT_LAYER` 是否仍绿、文本层修复计划了几条映射；安全则留着开，否则关回去。`verify_pdf` 的 `FONT_SWAP` 会在字体集变化时提醒这件事，`--record-fonts` 记录当前字体集 |
 
 多语言时 `languages` 写多个，inventory 的包键会加语言前缀（`java:<包前缀>`、`python:<包前缀>`）。
+
+读整本 PDF 文本层（文本层修复与 `verify_pdf` 的 `TEXT_LAYER`）是一页一页的纯 CPU 活，
+页与页之间没有依赖，所以它可以分给多个进程——但页序必须原样回来，否则合并结果与判据都会漂。
+
+| 键 | 默认 | 做什么 | 什么时候该动 |
+| --- | --- | --- | --- |
+| `pdf_page_workers` | `0`（自适应） | 读整本 PDF 文本层时用几个进程（`lib/pdf_pages.py`）。`0` 自适应：可用 CPU 少于 4 个时为 1，否则 `min(CPU−1, 4)`；每 80 页才拆一个进程，页数少时仍是 1（进程的启动比它省下的那点提取更贵） | 机器弱、或构建时还有别的事在抢 CPU，写 `1` 退回串行——取 `1` 时不建进程池，走的就是原来那条路，产物逐字节一致；写正数是「就这么多个」 |
 `toolchain` 段里另有页面几何（`pdf_page_width`/`pdf_page_height`/`pdf_page_tolerance`），
 `verify_pdf.py` 按它判定 A4；换纸张尺寸改这里，不改代码。
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from lib import pdf_pages
 from pypdf import PdfReader, PdfWriter
 
 CHAR_RE = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
@@ -55,8 +56,8 @@ def source_counts(merged_md: str) -> Counter:
 
 def pdf_counts(pdf_path: str) -> Counter:
     counts: Counter = Counter()
-    for page in PdfReader(pdf_path).pages:
-        counts.update(char_counts(page.extract_text() or ""))
+    for text in pdf_pages.page_texts(pdf_path):
+        counts.update(char_counts(text))
     return counts
 
 
@@ -294,7 +295,7 @@ def read_source(merged_md: str) -> str:
 
 
 def pdf_text(pdf_path: str) -> str:
-    return "".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
+    return "".join(pdf_pages.page_texts(pdf_path))
 
 
 def apply(pdf_path: str, merged_md: str) -> dict:
