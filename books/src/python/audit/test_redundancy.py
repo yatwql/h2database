@@ -1,23 +1,32 @@
 #!/usr/bin/env python3
 """Test-suite hygiene: redundant, assertion-free and shadowed test cases.
 
-Four checks, each answering one question about the test tree (adapted from
+Five checks, each answering one question about the test tree (adapted from
 investor-review's redundancy family):
 
-  DUPLICATE   two test methods run the identical body (copy-paste that will
-              drift apart); the body is normalised before comparison
-  SUBSUMED    one suite restates another's coverage of the same module: every
-              symbol it exercises is already exercised there, and it names no
-              symbol of its own. Deletes are cheaper now than drift later.
-  NO-ASSERT   a test method contains no assertion at all — it can only fail by
-              raising, which is not what its name promises
-  DEAD        a `test_*` method sits in a class that is not a TestCase subclass,
-              or a later definition silently shadows an earlier one
+  DUPLICATE    two test methods run the identical body (copy-paste that will
+               drift apart); the body is normalised before comparison
+  SUBSUMED     one suite restates another's coverage of the same module: every
+               symbol it exercises is already exercised there, and it names no
+               symbol of its own. Deletes are cheaper now than drift later.
+  NO-ASSERT    a test method contains no assertion at all — it can only fail by
+               raising, which is not what its name promises
+  DEAD         a `test_*` method sits in a class that is not a TestCase subclass,
+               or a later definition silently shadows an earlier one
+  LOOSE-ASSERT a case whose only outcome check accepts both success and failure
+               (`assertIn(code, (0, 1))`): it passes whether the step worked or
+               not, so its name promises a verdict the body never reaches
+
+The two judgement calls read the AST, not the spelling: a suite is an owner of
+whatever module its bindings reach through `self.mod`, a local alias or
+`import_module`, and an assertion is judged by the values it accepts, not by the
+name of the variable it happens to check. Both are ratcheted: findings already
+reviewed live in `data/baselines/test-redundancy.json` and only new ones fail.
 
 Usage:
-  python test_redundancy.py            # report + exit code
+  python test_redundancy.py                     # report + exit code
   python test_redundancy.py --json
-  python test_redundancy.py --strict   # fail on advisory (near-duplicate) findings too
+  python test_redundancy.py --update-baseline   # record today's findings (reviewed)
 
 Exit codes: 0 clean, 1 findings, 2 usage error.
 """
@@ -36,12 +45,48 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _baseline, _config, _errors, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_ROOT = os.path.join(_config.BOOK_ROOT, "src", "test")
 ASSERT_PREFIX = "assert"
 ASSERT_CALLS = frozenset({"assertRaises", "assertWarns", "assertCountEqual", "fail", "assertLogs"})
+# How many positional arguments an assertion compares; anything past that is the
+# failure message, which says nothing about what the case accepts.
+ASSERT_ARITY = {
+    "assertTrue": 1,
+    "assertFalse": 1,
+    "assert_": 1,
+    "assertIsNone": 1,
+    "assertIsNotNone": 1,
+    "assertEqual": 2,
+    "assertNotEqual": 2,
+    "assertIn": 2,
+    "assertNotIn": 2,
+    "assertIs": 2,
+    "assertIsNot": 2,
+    "assertGreater": 2,
+    "assertGreaterEqual": 2,
+    "assertLess": 2,
+    "assertLessEqual": 2,
+    "assertRegex": 2,
+    "assertNotRegex": 2,
+    "assertCountEqual": 2,
+    "assertMultiLineEqual": 2,
+    "assertAlmostEqual": 2,
+    "assertNotAlmostEqual": 2,
+    "assertListEqual": 2,
+    "assertDictEqual": 2,
+    "assertSetEqual": 2,
+    "assertSequenceEqual": 2,
+    "fail": 0,
+}
+# Variable names a suite uses for a process exit status.
+EXIT_CODE_NAMES = frozenset(
+    {"code", "rc", "returncode", "return_code", "exit_code", "exitcode", "status"}
+)
+# A literal that only proves the step did not crash, not that it worked.
+IGNORED_TEXT = frozenset({"Traceback"})
 SKIP_FILES = ("conftest.py", "__init__.py")
 
 
@@ -163,42 +208,134 @@ def rel(path: str) -> str:
     return os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
 
 
-LOOSE_RE = re.compile(r"assertIn\(\s*code\s*,\s*\(([^)]*)\)")
-LOOSE_BASELINE = os.path.join("data", "baselines", "loose-assertions.json")
+def _call_name(node: ast.AST) -> str:
+    """The bare name of a called function: `assertIn` for `self.assertIn(...)`."""
+    return getattr(node, "id", None) or getattr(node, "attr", None) or ""
 
 
-def _loose_baseline() -> set[str]:
-    from lib import _config as config
-
-    path = os.path.join(config.BOOK_ROOT, LOOSE_BASELINE)
-    if not os.path.isfile(path):
-        return set()
-    try:
-        payload = json.loads(_fsutil.read_text(path))
-    except (OSError, ValueError):
-        return set()
-    return {str(item) for item in payload.get("accepted") or []}
+def _subject_args(call: ast.Call) -> list[ast.expr]:
+    """What an assertion compares, without its failure message."""
+    args = list(call.args)
+    arity = ASSERT_ARITY.get(_call_name(call.func))
+    return args if arity is None else args[:arity]
 
 
-CONTENT_ASSERT_RE = re.compile(
-    r"assert(?:In|NotIn|Regex|Equal|True)\(\s*[^)]*?['\"]([^'\"]{3,})['\"]"
-)
+def _assertions_in(node: ast.AST) -> list[ast.AST]:
+    """Every assertion in a case body, bare `assert` statements included."""
+    found: list[ast.AST] = []
+    for child in ast.walk(node):
+        if isinstance(child, ast.Assert):
+            found.append(child)
+        elif isinstance(child, ast.Call):
+            name = _call_name(child.func)
+            if name.startswith(ASSERT_PREFIX) or name in ASSERT_CALLS:
+                found.append(child)
+    return found
 
 
-def _names_a_finding(body: str) -> bool:
-    """Whether the case asserts a concrete message besides the exit code."""
-    for literal in CONTENT_ASSERT_RE.findall(body):
-        if literal.strip() not in ("Traceback", "\n"):
-            return True
+def _is_exit_code(node: ast.AST) -> bool:
+    """Whether the expression names an exit status, however it is spelled."""
+    if isinstance(node, ast.Name):
+        return node.id.lower() in EXIT_CODE_NAMES
+    if isinstance(node, ast.Attribute):
+        return node.attr.lower() in EXIT_CODE_NAMES
+    if isinstance(node, ast.Subscript):
+        key = node.slice
+        return isinstance(key, ast.Constant) and str(key.value).lower() in EXIT_CODE_NAMES
     return False
 
 
-def loose_candidates(root: str | None = None) -> list[dict]:
-    """Cases whose sole outcome check is a loose exit-code assertion.
+def _int_value(node: ast.AST) -> int | None:
+    """The integer a literal names; `True` is not an exit code."""
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    return None
 
-    ``assertIn(code, (0, 1))`` passes whether the step worked or not, so the code
-    says nothing about the outcome. A case that also asserts what the output says
-    is pinned already, and is not a candidate.
+
+def _int_literals(node: ast.AST) -> set[int] | None:
+    """The integers of a literal tuple/list/set, or None when it is not one."""
+    if not isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return None
+    values: set[int] = set()
+    for item in node.elts:
+        value = _int_value(item)
+        if value is None:
+            return None
+        values.add(value)
+    return values
+
+
+def _membership(node: ast.AST) -> tuple[ast.AST, ast.AST] | None:
+    """(subject, container) for the `x in y` form, else None."""
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+        if isinstance(node.ops[0], (ast.In, ast.NotIn)):
+            return node.left, node.comparators[0]
+    return None
+
+
+def _accepted_codes(node: ast.AST) -> set[int] | None:
+    """The exit codes an assertion accepts, when it asserts a set of them.
+
+    Only forms whose accepted set can be read off the assertion are judged: a
+    negated check (`assertNotIn`, `assertNotEqual`) accepts everything else, so
+    it is not mistaken for the set it names.
+    """
+    if isinstance(node, ast.Assert):
+        pair = _membership(node.test)
+        if not pair or not _is_exit_code(pair[0]):
+            return None
+        return _int_literals(pair[1])
+    if not isinstance(node, ast.Call):
+        return None
+    name = _call_name(node.func)
+    args = _subject_args(node)
+    if name == "assertIn" and len(args) >= 2:
+        pair = (args[0], args[1])
+    elif name == "assertEqual" and len(args) >= 2:
+        expected, actual = args[0], args[1]
+        if _is_exit_code(expected) and _int_value(actual) is not None:
+            value = _int_value(actual)
+            return {value} if value is not None else None
+        if _is_exit_code(actual) and _int_value(expected) is not None:
+            value = _int_value(expected)
+            return {value} if value is not None else None
+        return None
+    elif name == "assertTrue" and len(args) == 1:
+        pair = _membership(args[0])
+    else:
+        return None
+    if not pair or not _is_exit_code(pair[0]):
+        return None
+    return _int_literals(pair[1])
+
+
+def _asserted_text(node: ast.AST) -> str:
+    """The first concrete message the assertion pins besides the exit status."""
+    if isinstance(node, ast.Assert):
+        targets: list[ast.expr] = [node.test]
+    elif isinstance(node, ast.Call):
+        targets = _subject_args(node)
+    else:
+        return ""
+    for target in targets:
+        for child in ast.walk(target):
+            if not isinstance(child, ast.Constant) or not isinstance(child.value, str):
+                continue
+            text = child.value.strip()
+            if len(text) >= 3 and text not in IGNORED_TEXT:
+                return text
+    return ""
+
+
+def loose_candidates(root: str | None = None) -> list[dict]:
+    """Cases whose outcome check cannot tell success from failure.
+
+    ``assertIn(code, (0, 1))`` passes whether the step worked or not, so it says
+    nothing about the outcome. The subject and the accepted set are read from
+    the assertion, not from how the check is spelled: `payload["code"]`,
+    `result.returncode` and `assert code in (0, 1)` are the same judgement. A case
+    that pins an exit status exactly, or asserts what the output says, is not a
+    candidate — its outcome is already decided.
     """
     findings: list[dict] = []
     for path in test_files(root):
@@ -211,41 +348,87 @@ def loose_candidates(root: str | None = None) -> list[dict]:
                 continue
             if not node.name.startswith("test_"):
                 continue
-            lines = _fsutil.read_text(path).split("\n")[node.lineno - 1 : node.end_lineno]
-            body = "\n".join(lines)
-            # A loose code check is acceptable when the case also asserts what the
-            # output says: the outcome is still pinned, the code is not the subject.
-            if _names_a_finding(body):
+            assertions = _assertions_in(node)
+            conflicting: list[set[int]] = []
+            decides_outcome = False
+            names_output = False
+            for assertion in assertions:
+                codes = _accepted_codes(assertion)
+                if codes is not None:
+                    if 0 in codes and codes - {0}:
+                        conflicting.append(codes)
+                    elif len(codes) == 1:
+                        decides_outcome = True
+                names_output = names_output or bool(_asserted_text(assertion))
+            if not conflicting or decides_outcome or names_output:
                 continue
-            for line in lines:
-                match = LOOSE_RE.search(line)
-                if not match:
-                    continue
-                codes = [part.strip() for part in match.group(1).split(",")]
-                if "0" not in codes or "1" not in codes:
-                    continue
-                findings.append(
-                    {
-                        "kind": "LOOSE-ASSERT",
-                        "file": rel(path),
-                        "line": node.lineno,
-                        "detail": f"{node.name}: assertIn(code, ({match.group(1)})) "
-                        "accepts both success and failure",
-                    }
-                )
-                break
+            accepted = sorted(conflicting[0])
+            findings.append(
+                {
+                    "kind": "LOOSE-ASSERT",
+                    "file": rel(path),
+                    "line": node.lineno,
+                    "case": node.name,
+                    "detail": f"{node.name}: accepts exit codes {accepted}, success and failure alike",
+                }
+            )
     return findings
 
 
-def _loose_key(item: dict) -> str:
-    """Stable key for one candidate: file plus test name."""
-    return f"{item['file']}::{item['detail'].split(':')[0]}"
+BASELINE_NAME = "test-redundancy.json"
+# The kinds a reviewed baseline may accept. The rest are always blocking: a
+# duplicated body or a shadowed case is a defect to fix, not a backlog to freeze.
+RATCHETED = frozenset({"LOOSE-ASSERT", "SUBSUMED"})
+
+
+def baseline_path() -> str:
+    """The accepted-findings file, resolved per call so an edition keeps its own."""
+    return os.path.join(_baseline.baseline_dir(), BASELINE_NAME)
+
+
+def load_baseline(path: str | None = None) -> set[str]:
+    """Accepted findings for this gate; empty when none were recorded yet."""
+    return _baseline.load_accepted(path or baseline_path())
+
+
+def save_baseline(findings: list[dict], path: str | None = None) -> str:
+    """Record the current ratcheted findings as reviewed."""
+    return _baseline.save_at(
+        path or baseline_path(),
+        {"accepted": sorted({finding_key(item) for item in findings if item["kind"] in RATCHETED})},
+        note="Accepted test-hygiene findings: loose exit-code assertions and subsumed suites.",
+        gate="test-redundancy",
+        kind="accepted",
+        keyed_by="kind::file::case-or-module",
+    )
+
+
+def finding_key(item: dict) -> str:
+    """Stable baseline key for one ratcheted finding."""
+    locator = item.get("module") if item["kind"] == "SUBSUMED" else item.get("case", "")
+    return f"{item['kind']}::{item['file']}::{locator}"
+
+
+def blocking(findings: list[dict], accepted: set[str]) -> list[dict]:
+    """Findings that are new or not ratcheted: every one of them must fail the gate."""
+    return [
+        item
+        for item in findings
+        if item["kind"] not in RATCHETED or finding_key(item) not in accepted
+    ]
+
+
+def stale_keys(findings: list[dict], accepted: set[str]) -> list[str]:
+    """Accepted keys that no longer match: the baseline may only shrink by review."""
+    live = {finding_key(item) for item in findings if item["kind"] in RATCHETED}
+    return sorted(accepted - live)
 
 
 SUBSET_MIN_SYMBOLS = 4
 
 
 def _target_name(node: ast.AST) -> str:
+    """Dotted name of an expression: `self.mod` for `self.mod.parse`, `x` for `x.parse`."""
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -254,28 +437,57 @@ def _target_name(node: ast.AST) -> str:
     return ""
 
 
-def _root_name(node: ast.AST) -> str:
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    return node.id if isinstance(node, ast.Name) else ""
+# How a suite binds a toolchain module to a name: the call, and which argument
+# names the module. `load_module(root, "x")` names it second, the fixture's
+# `self.module("x")` first, `import_module("pkg.x")` first as well.
+_MODULE_BINDING_ARGS = {"load_module": 1, "module": 0, "import_module": 0}
+
+
+def _module_key(name: str) -> str:
+    """Canonical module name: a dotted package reduces to its leaf, `.py` drops."""
+    leaf = name.rsplit(".", 1)[-1]
+    return leaf[:-3] if leaf.endswith(".py") else leaf
+
+
+def _bound_module(call: ast.Call) -> str:
+    """The module a binding call names, or '' when the call binds no module."""
+    func = call.func
+    name = _call_name(func)
+    index = _MODULE_BINDING_ARGS.get(name)
+    if index is None or len(call.args) <= index:
+        return ""
+    if name == "module":
+        receiver = func.value if isinstance(func, ast.Attribute) else None
+        if not (isinstance(receiver, ast.Name) and receiver.id == "self"):
+            return ""
+    arg = call.args[index]
+    if not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)):
+        return ""
+    return _module_key(arg.value)
 
 
 def _module_aliases(tree: ast.AST) -> dict[str, str]:
-    """Local name -> toolchain module, for `load_module(root, 'name')` bindings."""
+    """Local name -> toolchain module, for every binding the suite uses.
+
+    The dominant idiom is `self.mod = _fixture.load_module(root, "mod")`, and an
+    attribute binding has to be followed as one name or the module never counts
+    as exercised. `self.module("mod")` and `importlib.import_module("mod")` bind
+    the same module, so they are read the same way.
+    """
     aliases: dict[str, str] = {}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
             continue
-        func = node.value.func
-        if (getattr(func, "attr", "") or getattr(func, "id", "")) != "load_module":
+        if not isinstance(value, ast.Call):
             continue
-        args = node.value.args
-        if len(args) < 2 or not isinstance(args[1], ast.Constant):
+        module = _bound_module(value)
+        if not module:
             continue
-        module = args[1].value
-        if not isinstance(module, str):
-            continue
-        for target in node.targets:
+        for target in targets:
             local = _target_name(target)
             if local:
                 aliases[local] = module
@@ -293,20 +505,18 @@ def exercised_symbols(path: str) -> dict[str, set[str]]:
     symbols: dict[str, set[str]] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            func = node.func
-            if (getattr(func, "attr", "") or getattr(func, "id", "")) == "run_inproc":
+            if _call_name(node.func) == "run_inproc":
                 args = node.args
                 if (
                     len(args) >= 2
                     and isinstance(args[1], ast.Constant)
                     and isinstance(args[1].value, str)
                 ):
-                    name = args[1].value
-                    symbols.setdefault(name[:-3] if name.endswith(".py") else name, set())
+                    symbols.setdefault(_module_key(args[1].value), set())
         if isinstance(node, ast.Attribute):
-            root = _root_name(node.value)
-            if root in aliases:
-                symbols.setdefault(aliases[root], set()).add(node.attr)
+            receiver = _target_name(node.value)
+            if receiver in aliases:
+                symbols.setdefault(aliases[receiver], set()).add(node.attr)
     return symbols
 
 
@@ -339,6 +549,7 @@ def subsumed(root: str | None = None) -> list[dict]:
                     {
                         "kind": "SUBSUMED",
                         "file": suite,
+                        "module": module,
                         "line": 1,
                         "detail": (
                             f"{suite} exercises only {len(mine)} symbols of "
@@ -381,17 +592,7 @@ def analyse(root: str | None = None) -> list[dict]:
             signature = _signature(body)
             bodies.setdefault(signature, []).append(case)
     findings += subsumed(root)
-    candidates = loose_candidates(root)
-    accepted = _loose_baseline()
-    findings += [item for item in candidates if _loose_key(item) not in accepted]
-    stale = sorted(accepted - {_loose_key(item) for item in candidates})
-    if stale:
-        print(
-            f"  [warn] {len(stale)} 条松散断言基线已不再命中"
-            f"（已收紧，可收缩 data/baselines/loose-assertions.json）",
-            file=sys.stderr,
-        )
-
+    findings += loose_candidates(root)
     for group in sorted(bodies.values(), key=len, reverse=True):
         if len(group) < 2:
             continue
@@ -424,31 +625,56 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="treat DUPLICATE findings as blocking (they always are)",
+        "--update-baseline", action="store_true", help="record the current findings as accepted"
     )
     args = parser.parse_args(argv)
 
     findings = analyse()
-    blocking = findings
+    if args.update_baseline:
+        path = save_baseline(findings)
+        print(
+            f"baseline updated: {len([item for item in findings if item['kind'] in RATCHETED])} "
+            f"accepted -> {os.path.relpath(path, _config.BOOK_ROOT)}"
+        )
+        return 0
+
+    accepted = load_baseline()
+    new = blocking(findings, accepted)
+    known = len(findings) - len(new)
+    stale = stale_keys(findings, accepted)
+    if stale:
+        print(
+            f"  [warn] {len(stale)} 条测试卫生基线已不再命中"
+            f"（已收紧，可收缩 {os.path.relpath(baseline_path(), _config.BOOK_ROOT)}）",
+            file=sys.stderr,
+        )
+
     if args.json:
         print(
             json.dumps(
-                {"count": len(findings), "blocking": len(blocking), "findings": findings},
+                {
+                    "count": len(findings),
+                    "new": len(new),
+                    "known": known,
+                    "stale": stale,
+                    "findings": findings,
+                },
                 ensure_ascii=False,
                 indent=2,
             )
         )
-        return 0 if not blocking else 1
+        return 0 if not new else 1
 
-    if not findings:
-        print("✅ 测试用例无冗余（无重复体、无空断言、无遮蔽）")
+    if not new:
+        print(
+            "✅ 测试用例无冗余（无重复体、无空断言、无遮蔽）"
+            + (f"；已知 {known} 项在基线内" if known else "")
+        )
         return 0
-    print(f"测试用例问题 {len(findings)} 处（其中阻塞 {len(blocking)}）：")
-    for item in findings[:60]:
+    print(f"测试用例问题 {len(new)} 处（其中 {known} 项已在基线内）：")
+    for item in new[:60]:
         print(f"  [{item['kind']}] {item['file']}:{item['line']}  {item['detail']}")
-    return 0 if not blocking else 1
+    return 1
 
 
 if __name__ == "__main__":

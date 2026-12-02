@@ -182,7 +182,10 @@ class TestChannels(unittest.TestCase):
     def test_llm_ask_action(self):
         actions = _fixture.load_module(self.root, 'actions')
         code, text = actions.run('llm-ask', prompt='hello')
-        self.assertIn(code, (0, 2))
+        # the mock provider answers, so this is a success path: accepting the failure
+        # code here made the case pass whether or not the action worked
+        self.assertEqual(code, 0)
+        self.assertIn('mock', text)
         self.assertTrue(text.strip())
 
     def test_tui_once(self):

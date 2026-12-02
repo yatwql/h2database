@@ -58,8 +58,15 @@ KNOWN = {
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
-    "order.json": ("src/test/test_isolation.py", "测试顺序依赖棘轮：记录会复现的用例，空表即当前没有"),
+    "order.json": (
+        "src/test/test_isolation.py",
+        "测试顺序依赖棘轮：记录会复现的用例，空表即当前没有",
+    ),
     "style-rules.json": ("audit/style_rules.py", "文风规则存量违规（术语、间距、标点）"),
+    "test-redundancy.json": (
+        "audit/test_redundancy.py",
+        "测试卫生存量：只接受成功与失败的退出码断言、符号集被同类套件完全包含的用例文件",
+    ),
 }
 
 
