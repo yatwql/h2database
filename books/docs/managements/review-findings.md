@@ -25,7 +25,6 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
-| rf-131 | rf-128 里「另立一单」的三项还没落地：10 分钟复用窗口只看 `HEAD` 与工作树，不看 `dist/` 是不是这次 `deliver` 产出的——在全新克隆、或删过产物的检出上，`p2` 能复用一份「没跑过 deliver」的通过记录；`p1`→`p2` 跨档不复用；`{build,lint,gates} ∥ {tests,order} ∥ {slow}` 泳道并行未做（预估 −130s） | 前置是拆分而不是加守卫：三项都会把 `check_runner.py` 推过 900 行预算（试过一版到 1050 行，`file_length` P0 判红），所以先按职责拆出「运行记录」（`report_paths` / `_record_perf` / `_log_size`），拆时把内部调用改成经模块属性访问（`record.report_paths(...)`），否则用例里打在旧名字上的 patch 会失效，表现为「测试真的往书目录写日志」；拆完再逐项落地。验收：删掉 `dist/` 后 `p2` 不复用、`p1`→`p2` 复用生效、泳道并行在干净检出上整档绿 |
 | rf-125 | 重复句从 21 涨到 59（+181%），集中在模板化句式（「这不是细节，而是…」「换句话说…」）；句数同时从 5,418 涨到 6,254（+15.4%），说明不是稿子变多是句式变像 | 先量再写：用 `lib/metrics` 的重复句判据逐章列出现存重复句及位置，把「同一章同一句式 ≥3 次」的段落改写为直接陈述；`audit/style` 增一条「同章同句式超阈值」的 WARN，防止再长回来。验收：重复句回到 ≤ 25，`style.py` WARN 为 0 |
 | rf-126 | 表格从 80 张 / 651 行涨到 131 张 / 1,086 行，最宽 40→60 列，HTML 真表格 1→129：页数上涨的主因（rf-116 已二分确认），且 60 列的表格在 A4 版心内必然换行或缩字 | 两张方向：①超 `ascii_max_cols` 宽度的表格改「拆表」（按主键分组）或改图示；②`to_html` 给宽表加 `table-layout` 与列宽策略，让窄列不抢宽列。验收：宽表（>40 列）归零或全部走拆表、页数下降 ≥20 页、`ascii`/`smart` 门禁绿 |
 | rf-123 | 印刷版每章各带一份装饰，产生 26 个 Form XObject（标准版 7 个），多出的 19 个、体积比标准版还大 82 KB——而页数更少 | 装饰共享成单一对象的方向保留，已另立 rf-132；「清掉不可达对象」不实施 | **已实测（前提不成立，不改）**：前提「19 个 Form/pattern 无人引用」不成立——从 `/Root` 出发的活体可达性遍历（pikepdf，0.19 s）读出：印刷版 3,957 个对象中 3,927 个可达、**26 个 Form 全部可达**；标准版 3,902 / 3,872、**7 个 Form 全部可达**。两个文件里唯一不可达的只有 PDF 结构容器（28 个 `/ObjStm` + 1 个 `/XRef` + 1 个 info 字典），**没有任何内容对象不可达**，所以也不需要写清理步骤：`render/pdf_size.shrink` 走的 qpdf 保存本来就只写可达对象（对照实验：往文件里加的合成孤儿对象在同一个往返里被丢掉）。那 19 个对象被画出来，代表链路：页 (66,0) 的 `/Resources /Pattern /P13` → 平铺 pattern (2219,0) → `/Resources /ExtGState /G3` = (68,0) → `/SMask /G` → Form (2220,0)，而该页内容流里 `/P13 scn` 出现两次；它们就是 `print_profile.PRINT_CSS` 里 `#content h1::before { background: linear-gradient(...) }` 逐章生成的渐变软掩码（合计约 1.3 KB），删掉等于删掉章首横幅。基线不变：标准版 849 页 / 9,032,403 B / 7 Form，印刷版 830 页 / 9,114,240 B / 26 Form（+81,837 B）；把整份 `print_profile` 去掉后重建成 9,032,403 B、与标准版逐字节相同——那 82 KB 全部是印刷版自己的**版面载荷**，不是重复对象，清不可达对象也省不掉它 |
@@ -74,6 +73,10 @@
 
 只保留**当前版本**修复的条目；已发布版本的台账在 `docs/archive/` 下（见文末索引）。
 「修复与证据」写的是落地了什么、以什么为准，不再需要回看对话。
+
+| # | 问题 | 修复与证据 |
+| --- | --- | --- |
+| rf-131 | 发布档的三件事都没有：10 分钟复用窗口只看 `HEAD` 与工作树，不看 `dist/` 是不是那次 `deliver` 产出的——在全新克隆、或删过产物的检出上，`p2` 会复用一份「没跑过 deliver」的通过记录；`p1` 通过后 `p2` 仍从头跑同一批步；`{build,lint,gates} ∥ {tests,order} ∥ {slow}` 的泳道并行没有 | **已修复**：先按职责拆再落地——`check_runner.py` 拆出 `check_record.py`（运行记录：`report_paths`／`produced_artifacts`／`_log_size`，内部调用一律经模块属性，用例的 patch 点因此仍只有一个）与 `check_lanes.py`（相位与泳道），入口行为不变。①**复用窗口自证产物**：运行记录写明自己写进 `dist/` 的文件与大小（`STEP_ARTIFACTS` → `artifact_paths()` → `produced_artifacts`），`check_record.artifacts_intact()` 要求这些文件仍在、且 mtime 不早于那次运行的开始时间，否则不复用；`test_a_cached_run_whose_artifact_is_gone_is_worth_running` 与 `…_older_than_it_is_worth_running` 各钉一条。②**跨档复用**：`SUBSUMES = {"p2": ("lint", "gates", "tests")}`，同 `HEAD`、干净工作区、窗口内通过的 `p1` 可顶替 `p2` 的这三步，且只借它记录里真有、标记也相同的步；`test_a_passing_p1_answers_lint_gates_and_tests_for_the_release` 钉住借走哪三步、`deliver`／`slow`／`order`／`artifact-gates` 仍归 `p2` 自己。③**泳道并行**：`PHASES` 是档位的相位表（`build` 独占第一相位；`deliver` 与 `{lint, gates}` 同相位；`{tests, order, slow, artifact-gates}` 收尾），`phases_for()` 对没有相位表的档位退化成「一相位一泳道」的原有顺序；`test_the_probe_reads_a_borrowed_report_and_runs_its_own_otherwise` 与 `phases_for` 的用例把借报告与分批两件事都钉住。`deliver` 不得与任何 pytest 会话同相位的硬约束写在 `PHASES` 的注释里（会话首尾对 `dist/` 与 `logs/` 做快照），不是靠记性 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1

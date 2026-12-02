@@ -65,16 +65,23 @@ CALIBRATION_KEYS = (
     "ascii_max_cols",
     "layout_body_px",
     "layout_body_min_ratio",
+    "layout_body_min_px",
+    "layout_body_max_px",
     "layout_chars_per_line",
+    "layout_chars_per_line_max",
     "layout_code_px",
     "layout_column_px",
     "layout_page_size",
     "layout_page_margin",
     "layout_print_adaptive",
+    "layout_print_cells",
     "layout_print_margin_min_mm",
     "layout_print_chars_per_line",
     "layout_print_lead_target",
     "layout_print_code_lead_target",
+    "layout_print_code_min_px",
+    "layout_print_mono_advance",
+    "layout_profile",
     "layout_scale_min",
     "font_stack_sans",
     "font_stack_mono",
@@ -88,9 +95,15 @@ def calibration_key() -> str:
     in this column with this face is a property of the layout and the font. Keying the
     solve on content made the printed page count follow whichever chapter happened to
     hold more prose, so a rebuild of the same text could land on a different page count.
+
+    `layout_profile` names the table the other `layout_*` keys fall back to, so a book that
+    switches profile moves all of them at once without writing any of them down: leaving
+    it out let the print edition keep the type solved for the previous profile while the
+    standard edition followed the new one, and no gate sees it (DENSITY and CODE_LEAD are
+    ratios). The `rule` token is the cache generation: bump it when the solve changes.
     """
     payload = json.dumps(
-        [("rule", "geometry-2")]
+        [("rule", "geometry-3")]
         + [(key, str(_config.THRESHOLDS.get(key))) for key in CALIBRATION_KEYS]
     )
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
@@ -119,7 +132,7 @@ def store_numbers(key: str, numbers: dict, measured: float) -> None:
         "solved": datetime.date.today().isoformat(),
     }
     try:
-        _fsutil.ensure_dir(os.path.dirname(path))
+        _fsutil.ensure_dir(path)
         _fsutil.dump_json(path, payload)
     except (OSError, _errors.ToolError):  # a read-only tree still builds, it just re-solves
         pass

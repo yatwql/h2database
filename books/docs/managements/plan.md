@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 4 项：P1 1 项（**plan-32**）、P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -34,25 +34,6 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-32` 版式基座化：默认版式成为数据，书只选档位与覆盖
-
-**现状**：好版式的知识藏在 `lib/layout.py` 的 `DEFAULTS` 字典里——换一本书想知道「默认版式是什么」只能读代码，
-也无法并存两套预设（阅读档 / 密排档）；每本书只能逐键抄写十几个值，抄漏一个就静默落回代码常量。
-版式值本身已经能由纸面推导并被夹在可读区间（`layout_body_min_px`/`layout_body_max_px`），缺的是一个可读、
-可 diff、可复用的基座。
-
-**动作**：把 `DEFAULTS` 搬成 `lib/_defaults/` 下的版式数据文件（`profiles`）（`reading` 逐键等于今天的值，
-`compact` 为密排档）；`layout.py` 从它载入并保留 `DEFAULTS` 兼容；新增 `layout_profile`（默认 `reading`），
-书里选档位后再逐键覆盖，未知档位按配置问题上报而不是静默回落；登记 `config-schema.json`，
-在 `how-to-config.md` 写明解析顺序（profile → `base.json` → `style.json`）。
-
-**验收**：`layout_profile` 未设或设 `reading` 时本书两份产物的 `pdf_metrics` 与改动前逐项相同
-（页数、正文字号、每页行数、字符每页、行距比）且 `verify_pdf` 仍绿；显式键覆盖档位、未知档位被上报、
-`compact` 的度量小于 `reading` 各有用例；`config_schema`/`check-docs` 绿。
-
-**事实位**：执行计划在 `docs/plan/layout-base/plan.md`；版式数据在 `lib/_defaults/`；读取与夹取规则在 `lib/layout.py`；
-解析顺序写在 `docs/manuals/how-to-config.md` 的版式表；分层规则见 `technical.md` §3.1。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -101,6 +82,10 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 只列**当前版本**完成的迭代；发布时由 `core/docs_archive.py` 把设计目录与
 本表所在版本的快照移入 `docs/archive/v<major>.<minor>/`，活动文件不再保留旧行。
+
+| 迭代目录 | 结论出处 |
+| --- | --- |
+| `docs/plan/layout-base`（**plan-32**） | 版式缺省成为数据：`lib/_defaults/layout.json` 给出 `reading`／`compact` 两档（`reading` 逐键等于原先的 `DEFAULTS`，`compact` 每行 45em、正文 13–14px），`lib/layout.py` 从它载入并由 `[toolchain] layout_profile` 选档、档位之上逐键覆盖，未知档位作为配置问题上报后回落默认档；键登记在 `config-schema.json`，解析顺序写在 `how-to-config.md` 的版式表。`reading` 档下本书两份产物的度量与改动前逐项相同；选档、逐键覆盖、未知档位、`compact` 度量小于 `reading` 各有用例（`test_lib_layout`），`config_schema` 与 `check-docs` 绿 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1

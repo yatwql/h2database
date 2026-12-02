@@ -246,6 +246,12 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 `pdf_split_by_chapter`、`pdf_bytes_per_page`、`pdf_type3_max`、`pdf_leading_ratio_min/max`
 控制 PDF 侧判据：按章分页渲染、体积预算随页数增长、Type3 字体上限、行距松紧区间。
 
+文本层的汉字间距另有一个上限，判的是读者复制出来的正文：
+
+| 键 | 默认 | 判什么 | 什么时候该动 |
+| --- | --- | --- | --- |
+| `pdf_cjk_spacing_max` | 未配置（只报数） | 整份文本层里「相邻两个汉字之间读出空格」的对数占比上限（`verify_pdf` 的 `CJK_SPACING`），超过即判失败。它量的是**复制正文会不会夹空格**，不是版面上的字距——字距由版式决定 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位、提取器在补空格；改字体或打开 `pdf_optimize` 后先看这一项。本书写 `0.05` |
+
 体积另有两个开关，问的是两件不同的事：
 
 | 键 | 默认 | 做什么 | 什么时候该动 |

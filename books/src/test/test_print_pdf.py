@@ -287,6 +287,38 @@ class PrintEditionTest(unittest.TestCase):
             wider = self.module.geometric_numbers()
         self.assertLessEqual(wider["body_px"], numbers["body_px"])
 
+    def test_a_calibration_from_another_profile_is_not_reused(self):
+        """A profile switch moves every unset key at once, so the record must not answer."""
+        numbers = {"body_px": 16, "line_height": 1.4, "code_px": 9.5, "scale": 1.0}
+        with mock.patch.object(self.module._config, "THRESHOLDS", {"layout_profile": "reading"}):
+            reading = self.module.calibration_key()
+            self.module.store_numbers(reading, numbers, 60.0)
+        with mock.patch.object(self.module._config, "THRESHOLDS", {"layout_profile": "compact"}):
+            compact = self.module.calibration_key()
+            self.assertNotEqual(compact, reading)
+            self.assertIsNone(self.module.cached_numbers(compact))
+        # the answer recorded under the first profile still answers for it
+        self.assertEqual(self.module.cached_numbers(reading), numbers)
+
+    def test_every_input_the_print_solve_reads_moves_the_calibration_key(self):
+        """Each key the solver consumes has to invalidate the record, or the type is stale."""
+        base = {"layout_profile": "reading", "layout_print_cells": 60}
+        changes = {
+            "layout_profile": "compact",
+            "layout_body_min_px": 13,
+            "layout_body_max_px": 14,
+            "layout_body_min_ratio": 0.7,
+            "layout_chars_per_line_max": 50,
+            "layout_print_cells": 72,
+            "layout_print_code_min_px": 7,
+            "layout_print_mono_advance": 0.55,
+        }
+        with mock.patch.object(self.module._config, "THRESHOLDS", dict(base)):
+            reference = self.module.calibration_key()
+        for key, value in changes.items():
+            with mock.patch.object(self.module._config, "THRESHOLDS", dict(base, **{key: value})):
+                self.assertNotEqual(self.module.calibration_key(), reference, key)
+
     def test_the_adaptive_flag_hands_the_solver_to_build(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         numbers = {"body_px": 13, "line_height": 1.4, "code_px": 9.0, "scale": 0.8}
