@@ -212,6 +212,10 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 逐键覆盖；档位名不在表里算配置问题（构建日志里报出并回落默认档位），不会静默当成默认。
 改一个数就写那个键，不必把一整档抄一遍。
 
+键的清单只有一份，就是那个文件：`audit/config_schema.py` 由它生成登记行（写任何一个键都不会判
+`UNREGISTERED`），`audit/doc_drift.py` 检查它里的每个键在下面这张表里都有解释。表本身只解释，
+不是另一份清单；书里想写多少就写多少，与档位相同的键不必抄。
+
 | 档位 | 密度 |
 | ---- | ---- |
 | `reading`（默认） | 每行 40em，正文落在 14–16px（A4 上解出 16px＝12pt），本工具链自己的密度 |
@@ -227,18 +231,22 @@ python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否�
 | `layout_column_px` | 栏宽覆盖；写 `0`（默认）表示由度量推导，屏幕与纸面同一规则 |
 | `layout_body_px` | 正文字号；写 `0`（默认）表示推导：**可印宽度 ÷ 阅读度量**（可印宽度 = 纸宽 − 2×`layout_print_margin_min_mm`），**向下取整**，所以推导出的栏宽永远不超出纸面。改纸张或改度量，字号自己跟着走；显式写数字则直接生效 |
 | `layout_body_min_ratio` | 正文可读下限（默认 0.8）：推导出的字号不得低于「这张纸按阅读区间**最长**行（`layout_chars_per_line_max`）能给出的字号」的这个比例；窄纸配长度量时由它撑住，不再静默印出 5–6px 的字。它**抬升**字号但不得把栏宽推出纸面——两者冲突时纸面优先，度量诊断会报出那处冲突；显式写了 `layout_column_px` 的布局不套用它（栏宽是书自己给的输入） |
+| `layout_body_min_px` / `layout_body_max_px` | 推导出的正文字号的上下限（默认 14–16px）；推导结果先夹进这个区间，再受纸面约束 |
 | `layout_page_size` / `layout_page_margin` | 纸面尺寸与页边距：竖边距用于 `@page`，左右边距由栏宽反推 |
 | `layout_print_margin_min_mm` | 纸面最小左右边距（默认 16mm）；栏宽放不下时裁到它，不侵占页边 |
 | `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号） |
+| `layout_code_min_ratio` | 印刷代码字号不得低于正文字号的这个比例（默认 0.55）；低于它就不缩字号，改为换行 |
+| `layout_print_cells` | 几何解算的目标每行字符数（默认 60）：正文字号由可印宽度 ÷（平均字宽 × 这个数）解出，不看稿件内容 |
 | `layout_print_wrap` | 超长代码行换行（默认 `0` 关）；开启后用换行而非继续缩字号 |
 | `layout_code_px` / `layout_code_line_height` | 代码块字号与行距；行距写 `0` 表示「与正文一致」 |
 | `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它：正文行距÷字号须在 1.15–1.75 |
 | `layout_lead_ratio` | 代码清单行距增量（`1 + ratio`，默认 0.23）；`CODE_LEAD` 只要求 ≥ 1.0 |
 | `layout_print_chars_per_line` | 纸面阅读度量（默认 22），单位是**正文每行字符数**（中文算 1 个，实测约 18–19）；自适应印刷据此解算纸面正文字号；合理区间 10–40，越界时保留默认 22 并记为配置问题 |
-| `layout_print_adaptive` | 印刷版默认开启自适应（默认关，也可用 `print_pdf.py --adaptive` 临时开）：按 `layout_print_chars_per_line` 解算纸面字号 |
+| `layout_print_adaptive` | 印刷版是否默认开自适应（打包默认 `false`）：按 `layout_print_chars_per_line` 解算纸面字号；`print_pdf.py --adaptive` / `--no-adaptive` 可临时覆盖 |
 | `layout_print_lead_target` / `layout_print_code_lead_target` | 纸面正文与代码清单的行距增量（`1 + target`）；正文默认 0.4，代码默认跟随正文。两者分开是因为清单占页面大部分，`DENSITY` 与 `CODE_LEAD` 分别判它们 |
 | `layout_epub_code_em` / `layout_epub_line_height` | 重排版面的相对字号与行高（`em`，读者可缩放） |
-| `layout_spacing_scale` + `layout_*_gap_em` | 段距/标题距/表距等，全部相对行高，由一个倍数统一缩放 |
+| `layout_spacing_scale` | 全部纵向间距的统一倍数（默认 1.0）：下面五个键写的是基准值，实际值 = 基准 × 倍数，所以调一处就换整页的呼吸感 |
+| `layout_para_gap_em` / `layout_heading_gap_before_em` / `layout_heading_gap_after_em` / `layout_list_gap_em` / `layout_table_gap_em` | 段距、标题上距、标题下距、列表距、表距的基准值（`em`，乘 `layout_spacing_scale`）；标题的上下距是两个键，因为章首标题与节间标题的留白本来不同 |
 | `font_stack_sans` / `font_stack_mono` | 候选字体族（逗号分隔或数组）。字体来源三层：内置缺省 → 生成机实际扫描 → 这里的书级覆盖；覆盖里的族必须生成机真的装了，否则自动跳过。屏幕侧按候选顺序全开；**印刷侧只接受能嵌入的族**（Chromium 只能嵌入单面 TrueType，CFF/`.ttc` 会被描成 Type3），同一份列表自动过滤，不需要另配一份 |
 
 阈值只住在两处：`base.json [toolchain]` 与 `style.json` 的各表（合并顺序是后者覆盖前者，逐键）；**`book.toml` 里不写阈值**——那里放书的身份与章节结构，写了也不会被读取。

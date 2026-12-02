@@ -11,6 +11,7 @@ All vertical spacing is expressed in `em` and multiplied by one scale: the rhyth
 follows the type size automatically, and a calibration run only ever moves
 `spacing_scale`.
 """
+
 from __future__ import annotations
 
 import json
@@ -20,31 +21,48 @@ from dataclasses import dataclass, fields
 from typing import Any
 
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash
-LAYOUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_defaults', 'layout.json')
+LAYOUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_defaults", "layout.json")
 # the `[toolchain]` key that names a profile; the other profile keys are fields of `Layout`,
 # this one only selects the table they fall back to
-PROFILE_KEY = 'layout_profile'
+PROFILE_KEY = "layout_profile"
 
 
-def _load_profiles() -> tuple[dict[str, dict], str]:
-    """The packaged profiles, and the one an unset `layout_profile` means.
+def _load_layout() -> tuple[dict[str, dict], str, dict]:
+    """The packaged profiles, the profile an unset `layout_profile` means, and the
+    print-only knobs.
 
     The file ships with the package, so a missing or malformed one is a broken install,
     not a book's mistake: it is raised here, at import, with the path in the message.
     """
     try:
-        with open(LAYOUT_FILE, encoding='utf-8') as fh:
+        with open(LAYOUT_FILE, encoding="utf-8") as fh:
             data = json.load(fh)
-        return data['profiles'], data['default_profile']
+        return data["profiles"], data["default_profile"], data["print"]
     except (OSError, KeyError, ValueError) as exc:
-        raise RuntimeError(f'版式数据不可用：{LAYOUT_FILE}（{exc}）') from exc
+        raise RuntimeError(f"版式数据不可用：{LAYOUT_FILE}（{exc}）") from exc
 
 
-PROFILES, DEFAULT_PROFILE = _load_profiles()
+PROFILES, DEFAULT_PROFILE, PRINT_DEFAULTS = _load_layout()
 
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash; the
 # values are the default profile, so a book that names none renders today's layout
 DEFAULTS = dict(PROFILES[DEFAULT_PROFILE])
+
+# Every `[toolchain]` key a book may write, straight from the file and in its order: the
+# config registry derives its `layout_*` rows from this tuple, so a key added to
+# `layout.json` is registered without a second list to keep in step.
+KEYS = (PROFILE_KEY, *DEFAULTS, *PRINT_DEFAULTS)
+
+
+def print_knob(mapping, key: str):
+    """One print-only knob: the book's value, else the packaged default in `layout.json`.
+
+    The defaults live in the same file as the profile keys so a knob cannot be
+    documented in one place and defaulted in another; an explicit value is returned as
+    written, including `0`.
+    """
+    raw = (mapping or {}).get(key)
+    return PRINT_DEFAULTS[key] if raw is None or raw == "" else raw
 
 
 def _resolve_profile(mapping: dict) -> tuple[dict, list[str]]:
@@ -55,56 +73,61 @@ def _resolve_profile(mapping: dict) -> tuple[dict, list[str]]:
     reader could notice is a page count nobody can explain.
     """
     name = mapping.get(PROFILE_KEY, DEFAULT_PROFILE)
-    text = str(name).strip() if name is not None else ''
+    text = str(name).strip() if name is not None else ""
     if text in PROFILES:
         return PROFILES[text], []
-    known = '、'.join(sorted(PROFILES))
+    known = "、".join(sorted(PROFILES))
     return PROFILES[DEFAULT_PROFILE], [
-        f'{PROFILE_KEY} = {name!r} 不是已知版式档位（可选 {known}），使用默认档位 {DEFAULT_PROFILE}'
+        f"{PROFILE_KEY} = {name!r} 不是已知版式档位（可选 {known}），使用默认档位 {DEFAULT_PROFILE}"
     ]
 
+
 # field name -> the thresholds key it is read from
-_FIELD_KEYS = {name[len('layout_'):]: name for name in DEFAULTS}
+_FIELD_KEYS = {name[len("layout_") :]: name for name in DEFAULTS}
 
 # field -> (minimum, maximum); anything outside is a configuration error, not a
 # silently different page count
 RANGES = {
-    'body_px': (0, 24),          # 0 means 'derive it'
-    'body_min_ratio': (0.5, 1.0),
-    'chars_per_line': (20, 80),
-    'chars_per_line_min': (10, 60),
-    'chars_per_line_max': (20, 90),
-    'lead_ratio': (0.05, 0.6),
-    'code_min_ratio': (0.3, 1.0),
-    'print_cells': (30.0, 120.0),
-    'epub_line_height': (1.0, 2.4),
-    'code_px': (5, 18),
-    'code_line_height': (0, 2.4),   # 0 means 'derive it'
-    'column_px': (0, 1600),          # 0 = derive it
-    'spacing_scale': (0.3, 2.0),
-    'para_gap_em': (0.0, 3.0),
-    'heading_gap_before_em': (0.0, 4.0),
-    'heading_gap_after_em': (0.0, 2.0),
-    'list_gap_em': (0.0, 2.0),
-    'table_gap_em': (0.0, 3.0),
-    'epub_code_em': (0.4, 1.2),
-    'print_mono_advance': (0.3, 1.2),
-    'print_code_min_px': (4, 14),
-    'print_wrap': (0, 1),
-    'print_margin_min_mm': (5.0, 40.0),
-    'print_chars_per_line': (10, 40),
-    'prose_line_height': (1.0, 2.4),
+    "body_px": (0, 24),  # 0 means 'derive it'
+    "body_min_ratio": (0.5, 1.0),
+    "chars_per_line": (20, 80),
+    "chars_per_line_min": (10, 60),
+    "chars_per_line_max": (20, 90),
+    "lead_ratio": (0.05, 0.6),
+    "code_min_ratio": (0.3, 1.0),
+    "print_cells": (30.0, 120.0),
+    "epub_line_height": (1.0, 2.4),
+    "code_px": (5, 18),
+    "code_line_height": (0, 2.4),  # 0 means 'derive it'
+    "column_px": (0, 1600),  # 0 = derive it
+    "spacing_scale": (0.3, 2.0),
+    "para_gap_em": (0.0, 3.0),
+    "heading_gap_before_em": (0.0, 4.0),
+    "heading_gap_after_em": (0.0, 2.0),
+    "list_gap_em": (0.0, 2.0),
+    "table_gap_em": (0.0, 3.0),
+    "epub_code_em": (0.4, 1.2),
+    "print_mono_advance": (0.3, 1.2),
+    "print_code_min_px": (4, 14),
+    "print_wrap": (0, 1),
+    "print_margin_min_mm": (5.0, 40.0),
+    "print_chars_per_line": (10, 40),
+    "prose_line_height": (1.0, 2.4),
 }
 
 # sheet sizes in millimetres; an unknown name falls back to A4 rather than guessing
 PAGE_SIZES_MM = {
-    'A3': (297.0, 420.0), 'A4': (210.0, 297.0), 'A5': (148.0, 210.0),
-    'B4': (250.0, 353.0), 'B5': (176.0, 250.0),
-    'LETTER': (215.9, 279.4), 'LEGAL': (215.9, 355.6),
+    "A3": (297.0, 420.0),
+    "A4": (210.0, 297.0),
+    "A5": (148.0, 210.0),
+    "B4": (250.0, 353.0),
+    "B5": (176.0, 250.0),
+    "LETTER": (215.9, 279.4),
+    "LEGAL": (215.9, 355.6),
 }
 PX_PER_MM = 96 / 25.4
 PT_PER_MM = 72 / 25.4
-_UNIT_MM = {'mm': 1.0, 'cm': 10.0, 'in': 25.4, 'pt': 25.4 / 72, 'px': 25.4 / 96}
+_UNIT_MM = {"mm": 1.0, "cm": 10.0, "in": 25.4, "pt": 25.4 / 72, "px": 25.4 / 96}
 
 
 def _mm(token: str) -> float:
@@ -112,7 +135,7 @@ def _mm(token: str) -> float:
     text = str(token).strip().lower()
     for unit, factor in _UNIT_MM.items():
         if text.endswith(unit):
-            return float(text[:-len(unit)]) * factor
+            return float(text[: -len(unit)]) * factor
     return float(text)
 
 
@@ -129,10 +152,10 @@ class TypeScale:
     """
 
     body_em: float = 1.0
-    code_em: float = DEFAULTS['layout_epub_code_em']
-    code_line_height: float = 1.0 + DEFAULTS['layout_lead_ratio']
+    code_em: float = DEFAULTS["layout_epub_code_em"]
+    code_line_height: float = 1.0 + DEFAULTS["layout_lead_ratio"]
     heading_em: tuple[float, ...] = (1.6, 1.3, 1.1, 1.0)
-    body_line_height: float = DEFAULTS['layout_epub_line_height']
+    body_line_height: float = DEFAULTS["layout_epub_line_height"]
     code_block_line_height: float = 1.35
     spacing_scale: float = 1.0
     para_gap_em: float = 0.8
@@ -160,8 +183,8 @@ class TypeScale:
     @staticmethod
     def _em(value: float) -> str:
         """Format a multiple without a trailing `.0`: `1em`, not `1.0em`."""
-        text = f'{round(float(value), 3)}'
-        return (text[:-2] if text.endswith('.0') else text) + 'em'
+        text = f"{round(float(value), 3)}"
+        return (text[:-2] if text.endswith(".0") else text) + "em"
 
     def gap(self, name: str) -> str:
         """One vertical gap, scaled and formatted in em."""
@@ -170,15 +193,14 @@ class TypeScale:
     def css_substitutions(self) -> dict[str, str]:
         """Replacement pairs for the EPUB stylesheet, all in relative units."""
         subs = {
-            'body { line-height: 1.55;':
-                f'body {{ line-height: {self.body_line_height};',
-            'font-size: 1.6em;': f'font-size: {self._em(self.heading_em[0])};',
-            'font-size: 1.3em;': f'font-size: {self._em(self.heading_em[1])};',
-            'font-size: 1.1em;': f'font-size: {self._em(self.heading_em[2])};',
-            'font-size: 0.85em;': f'font-size: {self._em(self.code_em)};',
-            'h4 { font-size: 1em;': f'h4 {{ font-size: {self._em(self.heading_em[3])};',
-            'line-height: 1.35;': f'line-height: {self.code_block_line_height};',
-            'margin: 1em 0;': f'margin: {self.gap("table_gap_em")} 0;',
+            "body { line-height: 1.55;": f"body {{ line-height: {self.body_line_height};",
+            "font-size: 1.6em;": f"font-size: {self._em(self.heading_em[0])};",
+            "font-size: 1.3em;": f"font-size: {self._em(self.heading_em[1])};",
+            "font-size: 1.1em;": f"font-size: {self._em(self.heading_em[2])};",
+            "font-size: 0.85em;": f"font-size: {self._em(self.code_em)};",
+            "h4 { font-size: 1em;": f"h4 {{ font-size: {self._em(self.heading_em[3])};",
+            "line-height: 1.35;": f"line-height: {self.code_block_line_height};",
+            "margin: 1em 0;": f"margin: {self.gap('table_gap_em')} 0;",
         }
         return subs
 
@@ -189,9 +211,11 @@ class TypeScale:
         return css
 
     def describe(self) -> str:
-        return (f'type: body={self.body_em}em, code={self.code_em}em, '
-                f'headings={"/".join(str(x) for x in self.heading_em)}em, '
-                f'spacing_scale={self.spacing_scale}')
+        return (
+            f"type: body={self.body_em}em, code={self.code_em}em, "
+            f"headings={'/'.join(str(x) for x in self.heading_em)}em, "
+            f"spacing_scale={self.spacing_scale}"
+        )
 
 
 @dataclass(frozen=True)
@@ -216,41 +240,41 @@ class PageGeometry:
 class Layout:
     """Every dimension that decides density, in one immutable object."""
 
-    page_size: str = DEFAULTS['layout_page_size']
-    page_margin: str = DEFAULTS['layout_page_margin']
-    body_px: int = DEFAULTS['layout_body_px']
-    body_min_ratio: float = DEFAULTS['layout_body_min_ratio']
-    body_min_px: int = DEFAULTS['layout_body_min_px']
-    body_max_px: int = DEFAULTS['layout_body_max_px']
-    code_px: int = DEFAULTS['layout_code_px']
-    code_line_height: float = DEFAULTS['layout_code_line_height']
-    column_px: int = DEFAULTS['layout_column_px']
-    spacing_scale: float = DEFAULTS['layout_spacing_scale']
-    para_gap_em: float = DEFAULTS['layout_para_gap_em']
-    heading_gap_before_em: float = DEFAULTS['layout_heading_gap_before_em']
-    heading_gap_after_em: float = DEFAULTS['layout_heading_gap_after_em']
-    list_gap_em: float = DEFAULTS['layout_list_gap_em']
-    table_gap_em: float = DEFAULTS['layout_table_gap_em']
+    page_size: str = DEFAULTS["layout_page_size"]
+    page_margin: str = DEFAULTS["layout_page_margin"]
+    body_px: int = DEFAULTS["layout_body_px"]
+    body_min_ratio: float = DEFAULTS["layout_body_min_ratio"]
+    body_min_px: int = DEFAULTS["layout_body_min_px"]
+    body_max_px: int = DEFAULTS["layout_body_max_px"]
+    code_px: int = DEFAULTS["layout_code_px"]
+    code_line_height: float = DEFAULTS["layout_code_line_height"]
+    column_px: int = DEFAULTS["layout_column_px"]
+    spacing_scale: float = DEFAULTS["layout_spacing_scale"]
+    para_gap_em: float = DEFAULTS["layout_para_gap_em"]
+    heading_gap_before_em: float = DEFAULTS["layout_heading_gap_before_em"]
+    heading_gap_after_em: float = DEFAULTS["layout_heading_gap_after_em"]
+    list_gap_em: float = DEFAULTS["layout_list_gap_em"]
+    table_gap_em: float = DEFAULTS["layout_table_gap_em"]
     # the EPUB column is narrower and the reader may zoom; its code size is
     # tuned separately from the page's px ratio, so it is a key of its own
-    epub_code_em: float = DEFAULTS['layout_epub_code_em']
-    chars_per_line: int = DEFAULTS['layout_chars_per_line']
-    lead_ratio: float = DEFAULTS['layout_lead_ratio']
-    code_min_ratio: float = DEFAULTS['layout_code_min_ratio']
-    print_cells: float = DEFAULTS['layout_print_cells']
+    epub_code_em: float = DEFAULTS["layout_epub_code_em"]
+    chars_per_line: int = DEFAULTS["layout_chars_per_line"]
+    lead_ratio: float = DEFAULTS["layout_lead_ratio"]
+    code_min_ratio: float = DEFAULTS["layout_code_min_ratio"]
+    print_cells: float = DEFAULTS["layout_print_cells"]
     # the reflowable column sets its own leading: a reader may zoom, and the
     # page's 1 + lead_ratio would look cramped there
-    epub_line_height: float = DEFAULTS['layout_epub_line_height']
+    epub_line_height: float = DEFAULTS["layout_epub_line_height"]
     # width of one monospace character in em, for fitting a printed code column
-    print_mono_advance: float = DEFAULTS['layout_print_mono_advance']
-    print_code_min_px: int = DEFAULTS['layout_print_code_min_px']
+    print_mono_advance: float = DEFAULTS["layout_print_mono_advance"]
+    print_code_min_px: int = DEFAULTS["layout_print_code_min_px"]
     # wrap instead of shrinking: one diagram row becomes several text rows
-    print_wrap: int = DEFAULTS['layout_print_wrap']
-    print_margin_min_mm: float = DEFAULTS['layout_print_margin_min_mm']
-    print_chars_per_line: int = DEFAULTS['layout_print_chars_per_line']
-    prose_line_height: float = DEFAULTS['layout_prose_line_height']
-    chars_per_line_min: int = DEFAULTS['layout_chars_per_line_min']
-    chars_per_line_max: int = DEFAULTS['layout_chars_per_line_max']
+    print_wrap: int = DEFAULTS["layout_print_wrap"]
+    print_margin_min_mm: float = DEFAULTS["layout_print_margin_min_mm"]
+    print_chars_per_line: int = DEFAULTS["layout_print_chars_per_line"]
+    prose_line_height: float = DEFAULTS["layout_prose_line_height"]
+    chars_per_line_min: int = DEFAULTS["layout_chars_per_line_min"]
+    chars_per_line_max: int = DEFAULTS["layout_chars_per_line_max"]
 
     @classmethod
     def from_mapping(cls, mapping) -> tuple[Layout, list[str]]:
@@ -266,20 +290,20 @@ class Layout:
             raw = (mapping or {}).get(key, profile[key])
             default = DEFAULTS[key]
             if isinstance(default, str):
-                text = str(raw).strip() if raw is not None else ''
+                text = str(raw).strip() if raw is not None else ""
                 if not text:
-                    problems.append(f'{key} 为空，使用默认值 {default!r}')
+                    problems.append(f"{key} 为空，使用默认值 {default!r}")
                     text = default
                 values[name] = text
                 continue
             try:
                 number = float(raw)
             except (TypeError, ValueError):
-                problems.append(f'{key} 不是数字（{raw!r}），使用默认值 {default}')
+                problems.append(f"{key} 不是数字（{raw!r}），使用默认值 {default}")
                 number = float(default)
             low, high = RANGES.get(name, (None, None))
             if low is not None and not low <= number <= high:
-                problems.append(f'{key} = {number} 超出 [{low}, {high}]，使用默认值 {default}')
+                problems.append(f"{key} = {number} 超出 [{low}, {high}]，使用默认值 {default}")
                 number = float(default)
             values[name] = number if isinstance(default, float) else int(round(number))
         return cls(**values), problems
@@ -287,26 +311,20 @@ class Layout:
     def gap(self, name: str) -> str:
         """One vertical gap, scaled by `spacing_scale`, formatted in em."""
         base = float(getattr(self, name))
-        return f'{round(base * self.spacing_scale, 3)}em'
+        return f"{round(base * self.spacing_scale, 3)}em"
 
     def css_substitutions(self) -> dict[str, str]:
         """Literal in the stylesheet -> replacement, so the CSS stays declarative."""
         return {
-            '  @page { size: A4; margin: 24mm 20mm; }':
-                f'  @page {{ size: {self.page_size}; margin: {self.page_margin}; }}',
-            'flex: 1; max-width: 960px;': f'flex: 1; max-width: {self.column()}px;',
-            'body {\n    font-size: 16px;': f'body {{\n    font-size: {self.body_size_px()}px;',
-            '  pre { font-size: 10px; }':
-                f'  pre {{ font-size: {self.code_px}px; line-height: {self.code_line_height}; }}',
-            'p { margin: 0.8em 0; text-align: justify; }':
-                f'p {{ margin: {self.gap("para_gap_em")} 0; text-align: justify; }}',
-            'margin-top: 1.5em; margin-bottom: 0.5em; font-family:':
-                f'margin-top: {self.gap("heading_gap_before_em")}; '
-                f'margin-bottom: {self.gap("heading_gap_after_em")}; font-family:',
-            'ul, ol { margin: 0.5em 0; padding-left: 2em; }':
-                f'ul, ol {{ margin: {self.gap("list_gap_em")} 0; padding-left: 2em; }}',
-            'table { border-collapse: collapse; width: 100%; margin: 1em 0; }':
-                f'table {{ border-collapse: collapse; width: 100%; margin: {self.gap("table_gap_em")} 0; }}',
+            "  @page { size: A4; margin: 24mm 20mm; }": f"  @page {{ size: {self.page_size}; margin: {self.page_margin}; }}",
+            "flex: 1; max-width: 960px;": f"flex: 1; max-width: {self.column()}px;",
+            "body {\n    font-size: 16px;": f"body {{\n    font-size: {self.body_size_px()}px;",
+            "  pre { font-size: 10px; }": f"  pre {{ font-size: {self.code_px}px; line-height: {self.code_line_height}; }}",
+            "p { margin: 0.8em 0; text-align: justify; }": f"p {{ margin: {self.gap('para_gap_em')} 0; text-align: justify; }}",
+            "margin-top: 1.5em; margin-bottom: 0.5em; font-family:": f"margin-top: {self.gap('heading_gap_before_em')}; "
+            f"margin-bottom: {self.gap('heading_gap_after_em')}; font-family:",
+            "ul, ol { margin: 0.5em 0; padding-left: 2em; }": f"ul, ol {{ margin: {self.gap('list_gap_em')} 0; padding-left: 2em; }}",
+            "table { border-collapse: collapse; width: 100%; margin: 1em 0; }": f"table {{ border-collapse: collapse; width: 100%; margin: {self.gap('table_gap_em')} 0; }}",
         }
 
     def apply(self, css: str) -> str:
@@ -320,14 +338,14 @@ class Layout:
         key = str(self.page_size).strip().upper()
         if key in PAGE_SIZES_MM:
             return PAGE_SIZES_MM[key]
-        parts = [p for p in re.split(r'[xX×\s]+', key) if p]
+        parts = [p for p in re.split(r"[xX×\s]+", key) if p]
         if len(parts) == 2:
             try:
                 return _mm(parts[0]), _mm(parts[1])
             except ValueError:
                 # a size the sheet cannot parse is not a size; the A4 default below wins
-                return PAGE_SIZES_MM['A4']
-        return PAGE_SIZES_MM['A4']
+                return PAGE_SIZES_MM["A4"]
+        return PAGE_SIZES_MM["A4"]
 
     def printable_width_px(self) -> float:
         """What the sheet leaves for text, in CSS pixels.
@@ -349,20 +367,19 @@ class Layout:
         sheet then has to carry it. A column that does not fit at the floor is
         clipped by `print_column` instead of eating into the edge.
         """
-        tokens = [t for t in re.split(r'\s+', str(self.page_margin).strip()) if t]
+        tokens = [t for t in re.split(r"\s+", str(self.page_margin).strip()) if t]
         try:
             vertical = _mm(tokens[0]) if tokens else 0.0
         except ValueError:
             vertical = 0.0
         requested = self.column() / PX_PER_MM
-        horizontal = max(float(self.print_margin_min_mm),
-                         (self.page_size_mm()[0] - requested) / 2)
+        horizontal = max(float(self.print_margin_min_mm), (self.page_size_mm()[0] - requested) / 2)
         return vertical, round(horizontal, 2)
 
     def print_page_margin(self) -> str:
         """The `@page` margin for paper, as a CSS shorthand."""
         vertical, horizontal = self.print_margins_mm()
-        return f'{round(vertical, 2)}mm {horizontal}mm'
+        return f"{round(vertical, 2)}mm {horizontal}mm"
 
     def column(self) -> int:
         """The column, in CSS pixels — the same rule on screen and on paper.
@@ -403,24 +420,25 @@ class Layout:
         column must still fit what the margins leave, or the print clips it.
         """
         problems: list[str] = []
-        band = f'[{self.chars_per_line_min}, {self.chars_per_line_max}]'
+        band = f"[{self.chars_per_line_min}, {self.chars_per_line_max}]"
         if not self.chars_per_line_min <= self.chars_per_line <= self.chars_per_line_max:
-            problems.append(f'阅读度量 {self.chars_per_line}em 超出阅读区间 {band}')
+            problems.append(f"阅读度量 {self.chars_per_line}em 超出阅读区间 {band}")
         measure = self.measure_em()
         if not self.chars_per_line_min <= measure <= self.chars_per_line_max:
-            problems.append(f'实际每行 {measure:g}em 超出阅读区间 {band}')
+            problems.append(f"实际每行 {measure:g}em 超出阅读区间 {band}")
 
         printable = self.printable_width_px()
         if self.column() > printable + 1:
-            problems.append(f'栏宽 {self.column()}px 超出这张纸的可印宽度 '
-                            f'{printable:.0f}px（左右各 {self.print_margins_mm()[1]:g}mm，'
-                            f'实际落到 {self.print_column()}px）')
+            problems.append(
+                f"栏宽 {self.column()}px 超出这张纸的可印宽度 "
+                f"{printable:.0f}px（左右各 {self.print_margins_mm()[1]:g}mm，"
+                f"实际落到 {self.print_column()}px）"
+            )
         return problems
 
     def _print_fit_px(self, columns: int) -> float:
         """Code size at which `columns` characters exactly fill the printable width."""
-        return (self.printable_width_px() / max(1, int(columns))
-                / max(0.1, self.print_mono_advance))
+        return self.printable_width_px() / max(1, int(columns)) / max(0.1, self.print_mono_advance)
 
     def print_code_px(self, columns: int) -> float:
         """Largest code type that keeps `columns` characters inside the sheet.
@@ -430,8 +448,12 @@ class Layout:
         column wins here — a size that overflows is clipped — and `print_wraps()`
         decides the case where fitting would make the listing unreadable.
         """
-        return round(max(float(self.print_code_min_px),
-                         min(float(self.code_px), self._print_fit_px(columns))), 2)
+        return round(
+            max(
+                float(self.print_code_min_px), min(float(self.code_px), self._print_fit_px(columns))
+            ),
+            2,
+        )
 
     def print_wraps(self, columns: int) -> bool:
         """Whether the printed code column wraps instead of shrinking further.
@@ -532,5 +554,5 @@ class Layout:
 
     def describe(self) -> str:
         """One line for the build log: what this run used."""
-        parts = [f'{f.name}={getattr(self, f.name)}' for f in fields(self)]
-        return 'layout: ' + ', '.join(parts)
+        parts = [f"{f.name}={getattr(self, f.name)}" for f in fields(self)]
+        return "layout: " + ", ".join(parts)

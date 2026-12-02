@@ -17,6 +17,9 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
+# imported dynamically: the test path is set up above, at runtime
+_layout = __import__("lib.layout", fromlist=["KEYS"])
+
 REPO = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))  # books/, the book root
 
 
@@ -70,6 +73,49 @@ class ConfigSchemaTest(unittest.TestCase):
         with mock.patch.object(self.registry, "schema", return_value=payload):
             findings = self.registry.findings()
         self.assertIn("READERLESS", self.kinds(findings))
+
+    def test_every_layout_key_the_file_declares_is_registered(self):
+        """The layout rows are derived from `layout.json`, so writing any of them works.
+
+        Hand-written rows covered 12 of the keys the renderer reads; the ~20 others were
+        rejected as UNREGISTERED the first time a book set one.
+        """
+        layout = _layout
+        path = os.path.join(self.root, "data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["toolchain"].update({key: payload["toolchain"].get(key, 1) for key in layout.KEYS})
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+        rejected = [
+            item["key"]
+            for item in self.registry.findings()
+            if item["kind"] == "UNREGISTERED" and item["key"].startswith("toolchain.layout_")
+        ]
+        self.assertEqual(rejected, [])
+
+    def test_a_layout_key_the_file_does_not_declare_is_still_rejected(self):
+        path = os.path.join(self.root, "data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["toolchain"]["layout_no_such_knob"] = 1
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+        findings = self.registry.findings()
+        self.assertIn("toolchain.layout_no_such_knob", [item["key"] for item in findings])
+
+    def test_the_registry_file_keeps_no_layout_rows_of_its_own(self):
+        # a second, hand-written list is what drifted; the rows come from `layout.json`
+        written = [
+            key
+            for key in self.registry.schema()["entries"]["base.json"]
+            if key.startswith("toolchain.layout_")
+        ]
+        self.assertEqual(written, [])
+        self.assertEqual(
+            set(self.registry.layout_rows()),
+            {f"toolchain.{key}" for key in _layout.KEYS},
+        )
 
     def test_the_gate_exits_non_zero_with_findings(self):
         payload = self.style()

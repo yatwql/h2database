@@ -1,5 +1,5 @@
 {
-  "_note": "Layout defaults, by profile. `reading` is the toolchain's own default; a book picks a profile with `[toolchain] layout_profile` and overrides single keys there. Every number here is a `layout_*` key of `base.json [toolchain]`; the meaning of each is in books/docs/manuals/how-to-config.md.",
+  "_note": "The one list of layout keys. `profiles` is what a book picks with `[toolchain] layout_profile` and then overrides key by key; `print` holds the knobs that only the print edition reads, so they are not per profile. Every key here is a `layout_*` key of `base.json [toolchain]`, and the config registry (`lib/_config_schema.py`) derives its rows from this file rather than keeping a second list; the meaning of each key is in books/docs/manuals/how-to-config.md.",
   "default_profile": "reading",
   "profiles": {
     "reading": {
@@ -64,5 +64,10 @@
       "layout_chars_per_line_min": 36,
       "layout_chars_per_line_max": 46
     }
+  },
+  "print": {
+    "layout_print_adaptive": false,
+    "layout_print_lead_target": 0.4,
+    "layout_print_code_lead_target": null
   }
 }

@@ -19,6 +19,9 @@ _fixture.ensure_tools_path()
 
 BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
 
+# imported dynamically: the test path is set up above, at runtime
+_layout = __import__("lib.layout", fromlist=["KEYS"])
+
 
 class DocDriftTest(unittest.TestCase):
     def setUp(self):
@@ -420,8 +423,6 @@ class ManualScopeTest(unittest.TestCase):
         self.assertEqual(self.drift.check_manual_scope(self.directory), [])
 
 
-
-
 class DriftConfigurationAndExitTest(unittest.TestCase):
     """The style-key check, and the two verdict exits of the gate."""
 
@@ -459,6 +460,21 @@ class DriftConfigurationAndExitTest(unittest.TestCase):
         self.write("data/config/style.json", "{not json")
         self.write("docs/manuals/how-to-config.md", "# 配置\n")
         self.assertEqual(self.drift.check_style_keys(self.root), [])
+
+    def test_a_layout_key_nobody_explains_is_reported(self):
+        # the list of layout keys is `lib/_defaults/layout.json`: a key it declares and
+        # the manual does not explain is a knob only the code knows about
+        self.write("docs/manuals/how-to-config.md", "# 配置\n\n## layout_body_px\n")
+        details = [item["detail"] for item in self.drift.check_layout_keys(self.root)]
+        self.assertTrue(any("'layout_chars_per_line'" in detail for detail in details), details)
+        self.assertFalse(any("'layout_body_px'" in detail for detail in details), details)
+
+    def test_a_manual_that_explains_every_layout_key_passes(self):
+        self.write(
+            "docs/manuals/how-to-config.md",
+            "# 配置\n\n" + "\n".join(_layout.KEYS),
+        )
+        self.assertEqual(self.drift.check_layout_keys(self.root), [])
 
     def test_main_prints_the_drift_and_exits_one(self):
         buffer = io.StringIO()

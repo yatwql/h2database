@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil
+from lib import layout as _layout
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
 PATH_RE = re.compile(r"`((?:books|h2|\.github|src|scripts|data|docs)/[A-Za-z0-9_./*-]+)`")
@@ -697,6 +698,28 @@ def check_style_keys(book_root: str | None = None) -> list[dict]:
     return out
 
 
+def check_layout_keys(book_root: str | None = None) -> list[dict]:
+    """Every layout key is explained in the manual; the list itself is `layout.json`.
+
+    The manual explains the keys, it is not a second list of them.
+    """
+    root = book_root or _config.BOOK_ROOT
+    manual_path = os.path.join(root, STYLE_MANUAL)
+    if not os.path.isfile(manual_path):
+        return []
+    manual = _fsutil.read_text(manual_path)
+    return [
+        {
+            "kind": "LAYOUT_KEY",
+            "file": STYLE_MANUAL,
+            "line": 1,
+            "detail": f"layout key {key!r} is not explained in the manual",
+        }
+        for key in _layout.KEYS
+        if key not in manual
+    ]
+
+
 def check_paths(files: list[str], repo_root: str | None = None) -> list[dict]:
     out = []
     for path in files:
@@ -851,6 +874,7 @@ def main(argv: list[str] | None = None) -> int:
         + check_plan_tree()
         + check_project_names(files)
         + check_style_keys()
+        + check_layout_keys()
     )
 
     if args.json:

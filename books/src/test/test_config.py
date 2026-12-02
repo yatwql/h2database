@@ -22,7 +22,14 @@ if TOOLS_DIR not in sys.path:
 
 _config = importlib.import_module("lib._config")
 
+# The four classes below read the book in this checkout rather than a fixture book; a
+# fixture carries two chapters and no front/back matter, glossary or index, so what they
+# add is that a real manuscript's chapter list, globs and matter files actually resolve.
+# A checkout without that manuscript has nothing for them to check.
+REAL_BOOK = os.path.isdir(_config.MANUSCRIPT_DIR)
 
+
+@unittest.skipUnless(REAL_BOOK, "the checkout has no manuscript to check")
 class TestConfigStructure(unittest.TestCase):
     def test_config_file_exists(self):
         self.assertTrue(os.path.isfile(_config.CONFIG_PATH), _config.CONFIG_PATH)
@@ -37,6 +44,7 @@ class TestConfigStructure(unittest.TestCase):
         self.assertTrue(os.path.isdir(_config.DIST_DIR), _config.DIST_DIR)
 
 
+@unittest.skipUnless(REAL_BOOK, "the checkout has no manuscript to check")
 class TestChapters(unittest.TestCase):
     def test_no_missing_chapter_files(self):
         missing = _config.missing_files()
@@ -69,6 +77,7 @@ class TestChapters(unittest.TestCase):
         self.assertTrue(os.path.isfile(_config.index_path()))
 
 
+@unittest.skipUnless(REAL_BOOK, "the checkout has no manuscript to check")
 class TestArtifacts(unittest.TestCase):
     def test_artifacts_live_in_dist(self):
         for path in (
@@ -85,6 +94,7 @@ class TestArtifacts(unittest.TestCase):
             self.assertTrue(os.path.basename(path).startswith(_config.MERGED_NAME))
 
 
+@unittest.skipUnless(REAL_BOOK, "the checkout has no manuscript to check")
 class TestThresholds(unittest.TestCase):
     def test_thresholds_positive(self):
         for key in (

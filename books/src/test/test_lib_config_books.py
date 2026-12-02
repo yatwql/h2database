@@ -348,7 +348,15 @@ class TwoBooksTest(unittest.TestCase):
         self.assertEqual(_config.THRESHOLDS, active.thresholds)
         self.assertEqual(_config.chapter_names(), active.chapter_names())
 
+    def test_the_packaged_defaults_declare_only_the_paths_the_reader_uses(self):
+        """`base.json [paths]` is read for the snapshots folder and nothing else.
 
+        State and baseline directories are `book.toml [paths]` keys; shipping copies of
+        them in the packaged base.json made it look like either file could own them.
+        """
+        with open(_config.default_path("base.json"), encoding="utf-8") as fh:
+            packaged = json.load(fh)
+        self.assertEqual(list(packaged["paths"]), ["snapshots"])
 
 
 class ConfigFallbackTest(unittest.TestCase):

@@ -1,5 +1,5 @@
 {
-  "_note": "Infrastructure: where the source tree lives, where state/baselines go, toolchain budgets.",
+  "_note": "Infrastructure: where the source tree lives, where state/baselines go, toolchain budgets. Layout defaults belong to the profile in lib/_defaults/layout.json; [toolchain] here writes only the keys this book sets differently.",
   "paths": {
     "snapshots": "data/snapshots"
   },
@@ -55,11 +55,8 @@
     "pdf_optimize": false,
     "pdf_page_workers": 0,
     "layout_spacing_scale": 0.7,
-    "layout_chars_per_line": 40,
     "layout_print_adaptive": true,
-    "layout_print_chars_per_line": 22,
     "layout_print_code_lead_target": 0.1,
-    "layout_code_min_ratio": 0.55,
     "balance_max_min_ratio": 3.0,
     "optional_imports": [
       "fontTools"
@@ -75,10 +72,7 @@
       "h2-source-code-analysis",
       "org.h2",
       "org/h2"
-    ],
-    "layout_body_min_px": 14,
-    "layout_body_max_px": 16,
-    "layout_prose_line_height": 1.6
+    ]
   },
   "logging": {
     "level": "INFO",

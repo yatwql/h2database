@@ -22,11 +22,25 @@ import json
 import os
 
 from lib import _fsutil
+from lib import layout as _layout
 from lib._lazy import config as _config
 
 SCHEMA_NAME = "config-schema.json"
 # Files whose keys are part of a book's identity rather than the toolchain's policy.
 CONFIG_FILES = ("book.toml", "base.json", "style.json", "llm_settings.json", "llm_provider.json")
+# The layout keys are read in one place (`Layout.from_mapping`, or `layout.print_knob`
+# for the print-only ones), so their rows name one reader.
+LAYOUT_READER = "lib/layout.py"
+
+
+def layout_rows() -> dict[str, str]:
+    """The `[toolchain] layout_*` rows, derived from `lib/_defaults/layout.json`.
+
+    The layout keys are declared once, in the profile file that `lib/layout.py` reads;
+    keeping a hand-written copy of them here is how ~20 keys the renderer really reads
+    came to be rejected as UNREGISTERED. A key added there is registered by this loop.
+    """
+    return {f"toolchain.{key}": LAYOUT_READER for key in _layout.KEYS}
 
 
 def schema_path() -> str:
@@ -101,6 +115,10 @@ def findings() -> list[dict]:
             continue
         rules = open_tables.get(name) or []
         known = entries.get(name) or {}
+        if name == "base.json":
+            # the layout keys have no rows in the registry file: they are derived from
+            # the one list, and they win over anything left there by hand
+            known = {**known, **layout_rows()}
         for path, leaf in leaves(data):
             if leaf in ignored or _is_open(path, leaf, rules):
                 continue

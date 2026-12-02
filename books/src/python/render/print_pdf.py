@@ -33,6 +33,7 @@ import subprocess
 from typing import Any
 
 from lib import _config, _errors, _fsutil
+from lib import layout as _layout
 from render import pdf_split, print_profile
 
 _fsutil.pin_stdout_utf8()
@@ -61,28 +62,12 @@ def reference_metrics(pdf_path: str | None = None) -> dict:
 
 
 CALIBRATION_NAME = "print-calibration.json"
+# every layout key, then the three that are not layout keys but move the solve: the
+# list comes from `lib/_defaults/layout.json`, so a key added there invalidates the
+# recorded answer instead of being solved against stale numbers
 CALIBRATION_KEYS = (
+    *_layout.KEYS,
     "ascii_max_cols",
-    "layout_body_px",
-    "layout_body_min_ratio",
-    "layout_body_min_px",
-    "layout_body_max_px",
-    "layout_chars_per_line",
-    "layout_chars_per_line_max",
-    "layout_code_px",
-    "layout_column_px",
-    "layout_page_size",
-    "layout_page_margin",
-    "layout_print_adaptive",
-    "layout_print_cells",
-    "layout_print_margin_min_mm",
-    "layout_print_chars_per_line",
-    "layout_print_lead_target",
-    "layout_print_code_lead_target",
-    "layout_print_code_min_px",
-    "layout_print_mono_advance",
-    "layout_profile",
-    "layout_scale_min",
     "font_stack_sans",
     "font_stack_mono",
 )
@@ -176,7 +161,6 @@ def geometric_numbers() -> dict | None:
     hundred builds behind it.
     """
     from lib import fonts  # noqa: PLC0415 - only needed when calibrating
-    from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
 
     layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS or {})
     advance = fonts.mean_advance_em(print_families(), calibration_sample())
@@ -186,8 +170,8 @@ def geometric_numbers() -> dict | None:
     body = min(layout.printable_width_px() / (advance * target), float(layout.body_size_px()))
     body_px = max(1, int(round(body)))
     columns = int(float(str(_config.THRESHOLDS.get("ascii_max_cols", 100))))
-    lead = 1.0 + float(_config.THRESHOLDS.get("layout_print_lead_target", 0.4) or 0.4)
-    code_target = _config.THRESHOLDS.get("layout_print_code_lead_target")
+    lead = 1.0 + float(_layout.print_knob(_config.THRESHOLDS, "layout_print_lead_target"))
+    code_target = _layout.print_knob(_config.THRESHOLDS, "layout_print_code_lead_target")
     return print_profile.solve_print_type(
         {"chars_per_line": int(target), "code_px": layout.print_code_px(columns)},
         body_px=body_px,
@@ -199,8 +183,6 @@ def geometric_numbers() -> dict | None:
 
 def adaptive_numbers(pdf_path: str | None = None, recalibrate: bool = False) -> dict | None:
     """Print type solved from the measurement, or None when there is nothing to read."""
-    from lib import layout as _layout  # noqa: PLC0415 - call-time resolution
-
     # geometry first: it answers for a book that has never been rendered, and it cannot
     # be moved by which chapter happens to hold more prose. `--recalibrate` means "do not
     # reuse the recorded answer", not "ignore geometry".
@@ -225,11 +207,11 @@ def adaptive_numbers(pdf_path: str | None = None, recalibrate: bool = False) -> 
         return None
     metrics = dict(metrics, chars_per_line=chars)
     layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS or {})
-    target = float(_config.THRESHOLDS.get("layout_print_lead_target", 0.4) or 0.4)
+    target = float(_layout.print_knob(_config.THRESHOLDS, "layout_print_lead_target"))
     lead_target = 1.0 + target
     # listings keep their own leading: the page is mostly listings, so the value is
     # a print decision of its own rather than a copy of the prose one
-    code_target = _config.THRESHOLDS.get("layout_print_code_lead_target")
+    code_target = _layout.print_knob(_config.THRESHOLDS, "layout_print_code_lead_target")
     code_lead_target = None if code_target is None else 1.0 + float(code_target)
     # the code size is width-driven (it must fit the widest listing), so it is passed
     # in rather than derived from the body: shrinking or enlarging it would change the
@@ -364,7 +346,8 @@ def main(argv: list[str] | None = None, engine: Any = None) -> int:
             print("HTML generation FAILED:", result.stderr, file=_sys.stderr)
             return 1
     wants = args.adaptive or (
-        bool(_config.THRESHOLDS.get("layout_print_adaptive")) and not args.no_adaptive
+        bool(_layout.print_knob(_config.THRESHOLDS, "layout_print_adaptive"))
+        and not args.no_adaptive
     )
     probe = (lambda: adaptive_numbers(recalibrate=args.recalibrate)) if wants else None
     try:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
 import _fixture
@@ -28,6 +29,38 @@ class LayoutDefaultsTest(unittest.TestCase):
         layout, problems = Layout.from_mapping(None)
         self.assertEqual(problems, [])
         self.assertEqual(layout.code_px, DEFAULTS["layout_code_px"])
+
+
+class LayoutKeyListTest(unittest.TestCase):
+    """One list of layout keys: the profile file, and nothing beside it."""
+
+    def test_the_published_keys_are_exactly_what_the_file_declares(self):
+        # the registry derives its rows from `KEYS`, so a key that reached the file
+        # without reaching the tuple would be a key a book may write but the gate
+        # rejects — the defect this list exists to stop
+        with open(_layout.LAYOUT_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        declared = {key for profile in data["profiles"].values() for key in profile}
+        declared |= set(data["print"])
+        self.assertEqual(set(_layout.KEYS) - {_layout.PROFILE_KEY}, declared)
+        self.assertIn(_layout.PROFILE_KEY, _layout.KEYS)
+        self.assertEqual(len(_layout.KEYS), len(set(_layout.KEYS)), "duplicate key")
+
+    def test_a_print_knob_takes_the_books_value_and_otherwise_the_packaged_one(self):
+        self.assertEqual(
+            _layout.print_knob({}, "layout_print_lead_target"),
+            _layout.PRINT_DEFAULTS["layout_print_lead_target"],
+        )
+        self.assertEqual(
+            _layout.print_knob({"layout_print_lead_target": 0.1}, "layout_print_lead_target"), 0.1
+        )
+        # an explicit zero is a value, not "unset": the old `or 0.4` read it as unset
+        self.assertEqual(
+            _layout.print_knob({"layout_print_lead_target": 0}, "layout_print_lead_target"), 0
+        )
+        self.assertEqual(
+            _layout.print_knob({"layout_print_adaptive": True}, "layout_print_adaptive"), True
+        )
 
 
 class LayoutCoercionTest(unittest.TestCase):

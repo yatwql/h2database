@@ -1,8 +1,6 @@
 {
-  "_note": "Infrastructure: where the source tree lives, where state/baselines go, toolchain budgets.",
+  "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder.",
   "paths": {
-    "state": "data/state",
-    "baselines": "data/baselines",
     "snapshots": "data/snapshots"
   },
   "sources": {

@@ -468,7 +468,7 @@ def _style_rules(
     head_after,
     list_gap,
     table_gap,
-    prose_lead=1.65,
+    prose_lead,
 ) -> dict[str, str]:
     """Stylesheet literal -> its configured value, in one table.
 
@@ -533,7 +533,7 @@ def apply_layout(css: str) -> str:
     def gap(key: str) -> str:
         """One spacing value, scaled by the global multiplier and printed in em."""
         base = number(key, DEFAULT_NUMBERS[key])
-        scale = number("layout_spacing_scale", 1.0)
+        scale = number("layout_spacing_scale", DEFAULT_NUMBERS["layout_spacing_scale"])
         return f"{round(base * scale, 3)}em"
 
     para = gap("layout_para_gap_em")
