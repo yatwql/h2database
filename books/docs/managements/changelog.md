@@ -23,6 +23,7 @@
 - 体积：新增 `render/pdf_size.py`，用 pikepdf 只重写文件结构（对象流、xref 流、内容流再压），字体程序原样搬运；本书 `pdf_optimize` 关闭（ghostscript 会重建 CJK 的 `/ToUnicode`），标准版 9.66 → 9.03 MB。
 - 字体：`verify_pdf` 增 `FONT_SWAP`——字体集与 `data/baselines/pdf-fonts.json` 不一致时提醒重测 gs 安全性，只提醒不判红；`--record-fonts` 记录当前字体集。
 - 基线清点：`manuscript/baselines.py --check` 恢复全绿——体积账本按嵌套的 `manuscript.files` 计数，本就该为空的三个棘轮不再被建议删除，`stability.json` 与 `coverage.json` 补上统一信封。
+- 台账纠正：两份 PDF 的对象账按「从 `/Root` 出发的可达性」重测——印刷版 26 个 Form、标准版 7 个 Form **全部可达**，两文件里唯一不可达的只有对象流、xref 流与 info 字典，因此不新增任何清理步骤（`render/pdf_size.shrink` 已收集真正不可达的对象）；原先「19 个不可达装饰」的判据作废，那 19 个是逐章横幅的渐变软掩码，印刷版比标准版多出的 82 KB 是它自己的版面载荷。统一章首横幅另立一单待审批，本版未实现。
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — v0.1
