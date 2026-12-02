@@ -34,7 +34,7 @@ from typing import Any
 
 from lib import _config, _errors, _fsutil
 from lib import layout as _layout
-from render import pdf_split, print_profile
+from render import pdf_shared_forms, pdf_split, print_profile
 
 _fsutil.pin_stdout_utf8()
 
@@ -302,6 +302,19 @@ def build(
     # the one compression pass, after the last writer: a patched text layer skips it
     # because ghostscript rebuilds `/ToUnicode` from the glyph and would undo the repair
     pdf_split.compress_artifact(target, bool(layer["entries"]))
+    # the decorations are drawn once per chapter by the renderer; one object each is what
+    # the format intends, and this is where the copies become references
+    shared = pdf_shared_forms.share(target)
+    if shared["applied"]:
+        print(
+            f"  装饰共享：Form {shared['forms_before']} → {shared['forms_after']} 个"
+            f"（{shared['references']} 处引用改指向），"
+            f"对象 {shared['objects_before']} → {shared['objects_after']} 个，"
+            f"{shared['before']} → {shared['after']} B",
+            flush=True,
+        )
+    elif not shared["tool"]:
+        print("  [WARN] 装饰未共享（pikepdf 未安装）", flush=True)
     print(f"  Rendered: {target}（{count} 页）")
     return count
 

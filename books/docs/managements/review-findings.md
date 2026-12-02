@@ -40,7 +40,6 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
-| rf-132 | 章首横幅是同一份装饰逐章重复：印刷版比标准版多 19 个 Form（逐章渐变软掩码）；点线目录与章首横幅都逐处重排，隔离重建成对测得点线 −20,825 B（目录重排、870 页）、单章横幅 −3,279 B，即把装饰共享最多省约 25 KB，对象数按实测记录而不是设体积门槛 | **把装饰做成可共享的单一 Form XObject**：章首横幅与点线目录各做一个，各章页引用同一对象（按页引用，不再按章内联）。这是**保版面**的改动——同一 HTML、同一页框，渲染结果逐页一致，`verify_pdf --print` 与 `TEXT_LAYER` 绿、页数 830 不变，故需另立审批，不在 rf-123 里实施 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -81,6 +80,7 @@
 | # | 问题 | 修复与证据 |
 | --- | --- | --- |
 | rf-131 | 发布档的三件事都没有：10 分钟复用窗口只看 `HEAD` 与工作树，不看 `dist/` 是不是那次 `deliver` 产出的——在全新克隆、或删过产物的检出上，`p2` 会复用一份「没跑过 deliver」的通过记录；`p1` 通过后 `p2` 仍从头跑同一批步；`{build,lint,gates} ∥ {tests,order} ∥ {slow}` 的泳道并行没有 | **已修复**：先按职责拆再落地——`check_runner.py` 拆出 `check_record.py`（运行记录：`report_paths`／`produced_artifacts`／`_log_size`，内部调用一律经模块属性，用例的 patch 点因此仍只有一个）与 `check_lanes.py`（相位与泳道），入口行为不变。①**复用窗口自证产物**：运行记录写明自己写进 `dist/` 的文件与大小（`STEP_ARTIFACTS` → `artifact_paths()` → `produced_artifacts`），`check_record.artifacts_intact()` 要求这些文件仍在、且 mtime 不早于那次运行的开始时间，否则不复用；`test_a_cached_run_whose_artifact_is_gone_is_worth_running` 与 `…_older_than_it_is_worth_running` 各钉一条。②**跨档复用**：`SUBSUMES = {"p2": ("lint", "gates", "tests")}`，同 `HEAD`、干净工作区、窗口内通过的 `p1` 可顶替 `p2` 的这三步，且只借它记录里真有、标记也相同的步；`test_a_passing_p1_answers_lint_gates_and_tests_for_the_release` 钉住借走哪三步、`deliver`／`slow`／`order`／`artifact-gates` 仍归 `p2` 自己。③**泳道并行**：`PHASES` 是档位的相位表（`build` 独占第一相位；`deliver` 与 `{lint, gates}` 同相位；`{tests, order, slow, artifact-gates}` 收尾），`phases_for()` 对没有相位表的档位退化成「一相位一泳道」的原有顺序；`test_the_probe_reads_a_borrowed_report_and_runs_its_own_otherwise` 与 `phases_for` 的用例把借报告与分批两件事都钉住。`deliver` 不得与任何 pytest 会话同相位的硬约束写在 `PHASES` 的注释里（会话首尾对 `dist/` 与 `logs/` 做快照），不是靠记性 |
+| rf-132 | 章首横幅是同一份装饰逐章重复：印刷版比标准版多 19 个 Form（逐章渐变软掩码）；点线目录与章首横幅都逐处重排，隔离重建成对测得点线 −20,825 B（目录重排、870 页）、单章横幅 −3,279 B，即把装饰共享最多省约 25 KB，对象数按实测记录而不是设体积门槛 | **已修复**：新增 `render/pdf_shared_forms.py`，把「画的是同一件事」的 Form 收成一份、各页的资源改指向它。比较键不做逐字节比对：先按被引用对象的摘要重命名每个资源名（渲染器逐页给样式编号，同一份渐变在这一章叫 `/P9`、下一章叫 `/P11`），再比字典、内容流与资源摘要；`/BBox`、`/Matrix` 或资源不同的 Form 一律不动，合并只能改对象住在哪，不能改一页画什么。**实测（同一份 HTML、同一页框，改前改后各跑一次 `make.py print`）**：829 页 → 829 页，Form 26 → 11、着色 pattern（PatternType 2）44 → 29（其中章首横幅 19 → 4）、对象 3,970 → 3,940，9,214,640 → 9,208,964 B（−5,676 B，−0.06%）。19 处章首横幅里 16 个只差资源编号，收成 1 个共享对象；另 3 个（`223,630,140×7`、`214,638,131×7`、`170,676,95×5`）尺寸与位置各不相同，合并会挪动或缩放横幅，故不并。**版面不变**：`verify_pdf --print --require-toc-links` 改前改后均绿（829 页、657 条大纲、657 条目录项、`TEXT_LAYER` 覆盖合并稿）；整份文件 36dpi 逐页栅格 **829/829 页逐字节相同**，章首页（第 35、51 页）300dpi 逐字节相同，横幅渐变采样像素改前改后同值（`(30,107,194)` → `(165,196,231)`）。体积只报不判：同一份未改代码的重建已在 `dist/` 上量到约 100 KB 的漂移，字节数当门槛会假红 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1
