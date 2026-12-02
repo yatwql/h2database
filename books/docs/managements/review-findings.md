@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 129`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-128，
+> **编号源**：`rf-next = 130`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-129，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -25,6 +25,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-129 | `slow` 是发布档的关键路径（140s），其中 5 条用例各自从零渲染一次 PDF（合计 119s），两本夹具书只需「标准版 + 印刷版各一次」 | **已实现但未采用**：把夹具书提到 `setUpClass`（`SharedBookCase`）、每条用例断言共享渲染的结果，实测有效——两个 PDF 模块 103s 渲染降到 9 条用例共 57.6s，发布档 255.8 → **208.7s**，`slow` 90s、关键路径转为 `deliver`（114s）。**被隔离守卫拦下**：类级夹具 + 进程内脚本的组合让套件写到了生产目录（`logs/bookwright.log`、`logs/perf-history.jsonl` 被判「rewritten」），`p1` 因此判红。**下一步**：先让类级夹具把日志目录也钉进夹具书（`BOOK_LOG_DIR` 与 `_log.redirect` 在 `setUpClass` 里成对设置/还原），再重做这一步；不要为了 47s 让套件去写生产日志 |
 | rf-128 | 发布档重复劳动与判定错位：`p1`/`p2` 里 `fast-gates` 是 `gates` 的真子集（白跑 3.5s）；`gates` 读 `dist/` 却跑在唯一的产出步 `deliver` 之前——判的是**上一次**交付，全新克隆直接判红；10 分钟复用窗口只看 `HEAD` 与工作树，而 `dist/` 被 gitignore，于是「没跑过 deliver 的 p2」也能被复用，`release.py` 还会静默跳过缺失产物写清单 | **部分修复**：①`build` 移到 `p1`/`p2` 头部（`make.py check` 不写文件，门禁必须先有稿可读），`test_the_artifact_gates_run_after_the_build_they_read` 钉住顺序；②`fast-gates` 退出 `p1`/`p2`，`test_fast_gates_are_inside_check` 断言 `FAST_GATES ⊆ GROUPS['check']`，防止将来 `gates` 收窄后静默漏检；③`tests`/`slow` 加 `--durations=10` 给下一轮排序用。**未做，另立一单**：复用窗口的产物守卫、p1→p2 跨档复用、泳道并行（`{build,lint,gates} ∥ {tests,order} ∥ {slow}`，实测预估值约 −130s）——三者都会把 `check_runner.py` 推过 900 行预算（一次实现曾到 1050 行，`file_length` P0 判红），必须先按职责拆出「运行记录」模块再落地，否则就是用技术债换秒数 | **拆分本身也有难点，记在这里免得下次重踩**：`run()` 调用的是它 import 进来的函数名，所以把 `report_paths` / `_record_perf` / `_log_size` 挪到新模块后，既有用例打在旧名字上的 patch 会失效——表现为「测试真的往书目录写日志」被隔离守卫拦下。拆模块的那一笔必须同时规定：内部调用改为经模块属性访问（`record.report_paths(...)`），否则一个 patch 点会变成两个，用例会同时钉住实现细节 **先生效的第五、六笔**：⑤`order` 不再等 `tests` 的报告：它自己同时跑正序/逆序两遍（两个 pytest 进程、同一 `-m not tier_slow`），复用路径保留（借来的 `tests` 报告当正序遍）；⑥门禁按「读什么」分两步：`versions`/`stability`/`content_volume` 单独成步 `artifact-gates`，排在 `deliver` 之后，从此判本次交付而不是上一次（全新克隆上 pdf/epub 不存在，三者原本静默跳过）。实测发布档 282.7s → 255.4s：`order` 78.0 → 95.4s、`tests` 83.7 → 94.3s、`gates` 30.7 → 15.9s（只剩读 `build` 产物的那批）、`artifact-gates` 11.3s、`deliver` 120.6 → 115.4s、`slow` 138.6 → 139.5s；关键路径从 `order` 移到 `slow`，第二步拆分对墙钟中性（拆前拆后同为 255.8/255.4s），为判据正确性而做。**硬约束，别再优化掉**：`deliver` 不能与 `tests`/`slow` 同阶段并行——pytest 会话在开始与结束时对 `dist/`、`logs/bookwright.log`、`logs/perf-history.jsonl` 做 `(size, mtime)` 快照并在有变化时判红（`src/test/conftest.py`、`src/test/_isolation.py`），并行的交付会被算成用例自己写了产物；这条写在 `check_runner.py` 的 `PHASES` 注释里。
 | rf-125 | 重复句从 21 涨到 59（+181%），集中在模板化句式（「这不是细节，而是…」「换句话说…」）；句数同时从 5,418 涨到 6,254（+15.4%），说明不是稿子变多是句式变像 | 先量再写：用 `lib/metrics` 的重复句判据逐章列出现存重复句及位置，把「同一章同一句式 ≥3 次」的段落改写为直接陈述；`audit/style` 增一条「同章同句式超阈值」的 WARN，防止再长回来。验收：重复句回到 ≤ 25，`style.py` WARN 为 0 |
 | rf-126 | 表格从 80 张 / 651 行涨到 131 张 / 1,086 行，最宽 40→60 列，HTML 真表格 1→129：页数上涨的主因（rf-116 已二分确认），且 60 列的表格在 A4 版心内必然换行或缩字 | 两张方向：①超 `ascii_max_cols` 宽度的表格改「拆表」（按主键分组）或改图示；②`to_html` 给宽表加 `table-layout` 与列宽策略，让窄列不抢宽列。验收：宽表（>40 列）归零或全部走拆表、页数下降 ≥20 页、`ascii`/`smart` 门禁绿 |
