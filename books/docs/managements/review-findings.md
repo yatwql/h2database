@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 130`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-129，
+> **编号源**：`rf-next = 131`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-130，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -25,6 +25,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-130 | 套件在发布档里是单进程串跑：`tests` 103s、`order` 105s（正逆序各一遍）——3300 条用例占满两个相位的关键路径 | **已量到收益，但未采用**：`pytest -m "not tier_slow" -n 4 --dist loadfile` 实测 **103s → 22–29s**（4.6 倍，16 核机）。**未采用的原因**：整套并行时仍有 7–11 条用例间歇性失败（每次集合不同，单文件单独跑 `-n 4` 又是绿的），说明有一批用例共享进程外状态——配置夹具、`sys.modules`、真实日志/`dist`。**下一步**：先定位这批共享状态的用例（按 `-n 4` 反复跑收集失败集合），给它们打 `serial` 标记，分两步跑（并行跑其余、串行跑这些），并在 `order_dependence` 的两遍上同样验证；`pytest-xdist==3.8.0` 需同时钉进 `books/requirements-dev.txt` 并登记进 `make.py` 的 `OPTIONAL_TOOLS`。不要为了 80s 交一个会随机红的档位 |
 | rf-129 | `slow` 是发布档的关键路径，其中 5 条用例各自从零渲染一次 PDF（合计 119s），两本夹具书只需「标准版 + 印刷版各一次」 | **已修复**：`src/test/_cases.py` 新增 `SharedBookCase`——类级夹具在 `setUpClass` 里建书并把 `BOOK_ROOT`、`BOOK_LOG_DIR` 与 `lib._log` 的 handler 一并钉住，`tearDownClass` 成对还原（因此同模块两个类可重入）；`render()` 在渲染处断言退出码，`restored()` 为「被原地重写的产物」做快照还原。只改 `test_pipeline_delivery` 与 `test_render_pdf_toolchain` 两个模块。第一次尝试失败的真正原因是**子进程**：`print_pdf.py` 会通过子进程重建 HTML，只钉书本不钉日志目录时该子进程解析到检出自己的书，改写了生产 `dist/`；上一版记录把它误记成「写日志」，以本次 gate 日志为准。**实测**：两个模块 10 条用例 63.7s（原先渲染单独就 103s）；发布档 255.8 → **209.9s**，`slow` 140.1 → **95.8s**，关键路径转为 `deliver`(113.6s)；连同 `test_isolation` 一起跑绿、`books/logs/` 无改动 |
 
 | rf-128 | 发布档重复劳动与判定错位：`p1`/`p2` 里 `fast-gates` 是 `gates` 的真子集（白跑 3.5s）；`gates` 读 `dist/` 却跑在唯一的产出步 `deliver` 之前——判的是**上一次**交付，全新克隆直接判红；10 分钟复用窗口只看 `HEAD` 与工作树，而 `dist/` 被 gitignore，于是「没跑过 deliver 的 p2」也能被复用，`release.py` 还会静默跳过缺失产物写清单 | **部分修复**：①`build` 移到 `p1`/`p2` 头部（`make.py check` 不写文件，门禁必须先有稿可读），`test_the_artifact_gates_run_after_the_build_they_read` 钉住顺序；②`fast-gates` 退出 `p1`/`p2`，`test_fast_gates_are_inside_check` 断言 `FAST_GATES ⊆ GROUPS['check']`，防止将来 `gates` 收窄后静默漏检；③`tests`/`slow` 加 `--durations=10` 给下一轮排序用。**未做，另立一单**：复用窗口的产物守卫、p1→p2 跨档复用、泳道并行（`{build,lint,gates} ∥ {tests,order} ∥ {slow}`，实测预估值约 −130s）——三者都会把 `check_runner.py` 推过 900 行预算（一次实现曾到 1050 行，`file_length` P0 判红），必须先按职责拆出「运行记录」模块再落地，否则就是用技术债换秒数 | **拆分本身也有难点，记在这里免得下次重踩**：`run()` 调用的是它 import 进来的函数名，所以把 `report_paths` / `_record_perf` / `_log_size` 挪到新模块后，既有用例打在旧名字上的 patch 会失效——表现为「测试真的往书目录写日志」被隔离守卫拦下。拆模块的那一笔必须同时规定：内部调用改为经模块属性访问（`record.report_paths(...)`），否则一个 patch 点会变成两个，用例会同时钉住实现细节 **先生效的第五、六笔**：⑤`order` 不再等 `tests` 的报告：它自己同时跑正序/逆序两遍（两个 pytest 进程、同一 `-m not tier_slow`），复用路径保留（借来的 `tests` 报告当正序遍）；⑥门禁按「读什么」分两步：`versions`/`stability`/`content_volume` 单独成步 `artifact-gates`，排在 `deliver` 之后，从此判本次交付而不是上一次（全新克隆上 pdf/epub 不存在，三者原本静默跳过）。实测发布档 282.7s → 255.4s：`order` 78.0 → 95.4s、`tests` 83.7 → 94.3s、`gates` 30.7 → 15.9s（只剩读 `build` 产物的那批）、`artifact-gates` 11.3s、`deliver` 120.6 → 115.4s、`slow` 138.6 → 139.5s；关键路径从 `order` 移到 `slow`，第二步拆分对墙钟中性（拆前拆后同为 255.8/255.4s），为判据正确性而做。**硬约束，别再优化掉**：`deliver` 不能与 `tests`/`slow` 同阶段并行——pytest 会话在开始与结束时对 `dist/`、`logs/bookwright.log`、`logs/perf-history.jsonl` 做 `(size, mtime)` 快照并在有变化时判红（`src/test/conftest.py`、`src/test/_isolation.py`），并行的交付会被算成用例自己写了产物；这条写在 `check_runner.py` 的 `PHASES` 注释里。
