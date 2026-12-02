@@ -132,6 +132,7 @@
    "toolchain.pdf_optimize": "render/pdf_split.py",
    "toolchain.pdf_shrink": "render/pdf_size.py",
    "toolchain.pdf_page_workers": "lib/pdf_pages.py",
+   "toolchain.layout_profile": "lib/layout.py",
    "toolchain.layout_spacing_scale": "lib/layout.py",
    "toolchain.layout_code_min_ratio": "lib/layout.py",
    "toolchain.layout_body_min_ratio": "lib/layout.py",

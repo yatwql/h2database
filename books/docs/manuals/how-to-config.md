@@ -206,10 +206,22 @@ python books/src/python/audit/font_coverage.py   # 指定字体是否覆盖本�
 python books/src/python/render/verify_pdf.py     # 交付后看 FONTS：是否全部嵌入、Type3 是否超限
 ```
 
-密度只在一处配置，PDF、HTML、EPUB 共用同一套解析：
+密度只在一处配置，PDF、HTML、EPUB 共用同一套解析。缺省不是写在代码里的数字，而是命名档位：
+`lib/_defaults/layout.json` 给出两档，`[toolchain] layout_profile` 选一档（不写即 `reading`）。
+**生效顺序：档位 → `base.json [toolchain]` 的同名键 → `style.json [thresholds]` 的同名键**，
+逐键覆盖；档位名不在表里算配置问题（构建日志里报出并回落默认档位），不会静默当成默认。
+改一个数就写那个键，不必把一整档抄一遍。
+
+| 档位 | 密度 |
+| ---- | ---- |
+| `reading`（默认） | 每行 40em，正文落在 14–16px（A4 上解出 16px＝12pt），本工具链自己的密度 |
+| `compact` | 每行 45em，正文落在 13–14px（A4 上解出 14px），同页容纳更多字，代价是字号更小 |
+
+两档只有上面三类键不同，其余逐键相同；下表就是这些键本身。
 
 | 键 | 作用 |
 | --- | --- |
+| `layout_profile` | 选哪一档缺省（默认 `reading`）；写它等于换一整组缺省，之后再逐键覆盖 |
 | `layout_chars_per_line` | 每行容纳的 `em` 数（阅读度量，默认 40）；栏宽由它 × 正文字号得出；正文字号没显式配置时，反过来也是它决定字号（见下一行） |
 | `layout_chars_per_line_min` / `_max` | 阅读区间（默认 36–46）；栏宽或度量落在区间外，`verify_pdf` 的 `COLUMN` 项判失败 |
 | `layout_column_px` | 栏宽覆盖；写 `0`（默认）表示由度量推导，屏幕与纸面同一规则 |

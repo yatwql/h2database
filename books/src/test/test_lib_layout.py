@@ -371,6 +371,48 @@ class DefaultsIdentityTest(unittest.TestCase):
         self.assertFalse(hasattr(Layout().geometry(), 'heading_em'))
 
 
+class LayoutProfileTest(unittest.TestCase):
+    """Density defaults are data: a book names a profile, then overrides single keys."""
+
+    def test_a_profile_is_resolvable(self):
+        named, problems = Layout.from_mapping({"layout_profile": "reading"})
+        self.assertEqual(problems, [])
+        self.assertEqual(named, Layout.from_mapping({})[0])
+
+    def test_every_profile_declares_the_same_keys(self):
+        # a profile missing one key would raise a KeyError from the default lookup
+        # instead of rendering, so the table is complete or it is a broken install
+        shapes = {tuple(sorted(profile)) for profile in _layout.PROFILES.values()}
+        self.assertEqual(shapes, {tuple(sorted(DEFAULTS))})
+
+    def test_an_explicit_key_beats_the_profile(self):
+        layout, problems = Layout.from_mapping(
+            {"layout_profile": "compact", "layout_chars_per_line": 40}
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(layout.chars_per_line, 40)
+        # the rest of the profile is still in force
+        self.assertEqual(layout.body_max_px, _layout.PROFILES["compact"]["layout_body_max_px"])
+
+    def test_an_unknown_profile_is_reported_and_the_default_is_used(self):
+        layout, problems = Layout.from_mapping({"layout_profile": "tiny"})
+        self.assertTrue(any(_layout.PROFILE_KEY in p for p in problems), problems)
+        self.assertEqual(layout, Layout.from_mapping({})[0])
+
+    def test_the_compact_profile_sets_a_smaller_measure_than_the_reading_one(self):
+        """Denser means smaller type on the same sheet, and a narrower column.
+
+        The measure grows in `em` (more characters per line); what shrinks is the type
+        it is measured in, which is the same statement from the reader's side.
+        """
+        reading = Layout.from_mapping({})[0]
+        compact = Layout.from_mapping({"layout_profile": "compact"})[0]
+        self.assertLess(compact.body_size_px(), reading.body_size_px())
+        self.assertLess(compact.column(), reading.column())
+        self.assertGreater(compact.chars_per_line, reading.chars_per_line)
+        self.assertEqual(compact.measure_problems(), [])
+
+
 if __name__ == '__main__':
     unittest.main()
 

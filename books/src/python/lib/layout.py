@@ -13,52 +13,55 @@ follows the type size automatically, and a calibration run only ever moves
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 from dataclasses import dataclass, fields
 from typing import Any
 
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash
-DEFAULTS = {
-    'layout_page_size': 'A4',
-    'layout_page_margin': '24mm 20mm',
-    'layout_body_px': 0,            # 0 = derive: the sheet divided by the reading measure
-    'layout_body_min_ratio': 0.8,   # a derived size may not fall below this share of what
-                                    # the longest allowed line would give on the same sheet
-    'layout_body_min_px': 14,       # 10.5pt: the floor a reader can hold on paper
-    'layout_body_max_px': 16,       # 12pt: above this the measure stops fitting a line
-    'layout_code_px': 10,
-    'layout_code_line_height': 0,   # 0 = derive: the same leading as prose
-    'layout_column_px': 0,          # 0 = derive from the reading measure below
-    'layout_spacing_scale': 1.0,
-    'layout_para_gap_em': 0.8,
-    'layout_heading_gap_before_em': 1.5,
-    'layout_heading_gap_after_em': 0.5,
-    'layout_list_gap_em': 0.5,
-    'layout_table_gap_em': 1.0,
-    'layout_epub_code_em': 0.85,
-    'layout_chars_per_line': 40,
-    'layout_prose_line_height': 1.6,
-    'layout_lead_ratio': 0.23,
-    'layout_code_min_ratio': 0.55,
-    'layout_print_cells': 60.0,
-    'layout_epub_line_height': 1.55,
-    # advance of one monospace character, in em: the width a printed code line
-    # occupies is `columns * advance * size`, which is what the sheet must hold
-    'layout_print_mono_advance': 0.6,
-    # below this the code is unreadable on paper, so the column wraps instead
-    'layout_print_code_min_px': 6,
-    # wrap long code lines rather than shrinking them; costs pages
-    'layout_print_wrap': 0,
-    # the smallest margin paper gets; the column gives way if it would go below
-    'layout_print_margin_min_mm': 16.0,
-    # prose characters per line on paper — the unit the adaptive solver measures, so
-    # a CJK glyph counts one. A printed page is taken in at once, so it may carry a
-    # slightly longer line than the screen does.
-    'layout_print_chars_per_line': 22,
-    # the band the reading measure must land in, in em; outside it the gate fails
-    'layout_chars_per_line_min': 36,
-    'layout_chars_per_line_max': 46,
-}
+LAYOUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_defaults', 'layout.json')
+# the `[toolchain]` key that names a profile; the other profile keys are fields of `Layout`,
+# this one only selects the table they fall back to
+PROFILE_KEY = 'layout_profile'
+
+
+def _load_profiles() -> tuple[dict[str, dict], str]:
+    """The packaged profiles, and the one an unset `layout_profile` means.
+
+    The file ships with the package, so a missing or malformed one is a broken install,
+    not a book's mistake: it is raised here, at import, with the path in the message.
+    """
+    try:
+        with open(LAYOUT_FILE, encoding='utf-8') as fh:
+            data = json.load(fh)
+        return data['profiles'], data['default_profile']
+    except (OSError, KeyError, ValueError) as exc:
+        raise RuntimeError(f'版式数据不可用：{LAYOUT_FILE}（{exc}）') from exc
+
+
+PROFILES, DEFAULT_PROFILE = _load_profiles()
+
+# key in `[toolchain]` -> default, so a missing key is a default rather than a crash; the
+# values are the default profile, so a book that names none renders today's layout
+DEFAULTS = dict(PROFILES[DEFAULT_PROFILE])
+
+
+def _resolve_profile(mapping: dict) -> tuple[dict, list[str]]:
+    """The profile a book's `[toolchain]` names, or the default one with a problem.
+
+    An unknown name is reported rather than silently treated as the default: a book that
+    asked for `compact` and got `reading` renders a different book, and the only place a
+    reader could notice is a page count nobody can explain.
+    """
+    name = mapping.get(PROFILE_KEY, DEFAULT_PROFILE)
+    text = str(name).strip() if name is not None else ''
+    if text in PROFILES:
+        return PROFILES[text], []
+    known = '、'.join(sorted(PROFILES))
+    return PROFILES[DEFAULT_PROFILE], [
+        f'{PROFILE_KEY} = {name!r} 不是已知版式档位（可选 {known}），使用默认档位 {DEFAULT_PROFILE}'
+    ]
 
 # field name -> the thresholds key it is read from
 _FIELD_KEYS = {name[len('layout_'):]: name for name in DEFAULTS}
@@ -257,10 +260,10 @@ class Layout:
         known-good layout and the operator sees exactly which key is wrong, rather
         than a page count nobody can explain.
         """
-        problems: list[str] = []
+        profile, problems = _resolve_profile(mapping or {})
         values: dict[str, Any] = {}
         for name, key in _FIELD_KEYS.items():
-            raw = (mapping or {}).get(key, DEFAULTS[key])
+            raw = (mapping or {}).get(key, profile[key])
             default = DEFAULTS[key]
             if isinstance(default, str):
                 text = str(raw).strip() if raw is not None else ''

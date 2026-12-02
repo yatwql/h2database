@@ -160,6 +160,11 @@
 `data/config/` 下的单文件 `config.json`（兼容形态，仓库不带）。解析失败一律抛
 `ConfigError` 并指明文件，不允许静默降级。
 
+版式默认值也在这条链上，只是缺省不再是代码里的字面量：`lib/_defaults/layout.json`
+按命名档位（`reading`、`compact`）给出全部 `layout_*` 键的缺省，书在
+`[toolchain] layout_profile` 选档位，档位之上再按上面的顺序逐键覆盖。档位名未知是
+配置问题（`Layout.from_mapping` 与其余坏值一并收集并报出），不静默回落。
+
 配置按书解析成对象：`_config.Config(root)` 读的是那一本书自己的四个文件与
 配置在**动作运行时**读取，不在导入期读取：模块级的 `X = _config.Y` 会把第一本书的值
 钉死，破坏 `use(cfg)` 与安装形态。这条只对控制台入口的导入闭包强制——`app/`、`core/`

@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 版式默认值从代码搬进数据：`lib/_defaults/layout.json` 用命名档位（`reading`／`compact`）给出全部 `layout_*` 键的缺省，书用 `[toolchain] layout_profile` 选档位、再逐键覆盖，未知档位按配置问题报出而不是静默回落；`reading` 与原先的取值逐键相同，本书两份产物一个数都没动。
 - 测试档提速：`tests` 步按机器自适应并行（pytest 按文件分派到 `min(CPU−1, 4)` 个进程），没装 `pytest-xdist`、可用 CPU 不足 4 个或 `test_workers` 写 1 时发出的仍是原来那条串行命令；新键 `test_workers`（`0` 自适应）。本书快档实测 103s → 29s（3,337 条用例，四轮全绿）。`order` 两遍保持串行：它量的是同一进程里的顺序依赖。
 - 发布链路提速约一半（570s → 276s，`--force` 全量）：`p2` 的独立步骤改为分相位并行（`build` → `{lint, gates}` ∥ `{tests, order}` ∥ `{slow}` → `deliver`）；`order` 复用 `tests` 写下的 junit，只跑逆序一遍；同 HEAD 干净树上通过的 `p1` 可顶替 `p2` 的 `lint`/`gates`/`tests`。
 - 复用窗口必须自证：运行记录写明产出了哪些产物，缓存只在文件仍在且不早于那次运行时生效；`write_manifest` 遇到缺产物抛错（退出码 2）而不是静默跳过。
