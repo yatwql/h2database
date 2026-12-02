@@ -102,14 +102,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 只列**当前版本**完成的迭代；发布时由 `core/docs_archive.py` 把设计目录与
 本表所在版本的快照移入 `docs/archive/v<major>.<minor>/`，活动文件不再保留旧行。
 
-### 本版本已完成（0.4-dev）
-
-| 迭代目录 | 结论出处 |
-| --- | --- |
-
-
 ## 归档
-
-- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1（2026-11-26 发布）
-- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — v0.2（2026-11-27 发布）
-- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — v0.3（2026-11-30 发布）
+- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1
+- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — v0.2
+- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — v0.3
+- [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — v0.4
