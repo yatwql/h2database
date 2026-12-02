@@ -30,6 +30,18 @@ _isolation = importlib.import_module('_isolation')
 _fixture.ensure_tools_path()
 
 # Every label the suite may declare. Unknown labels fail the taxonomy test.
+def pytest_runtest_setup(item) -> None:
+    """Hand the next case a clean slate rather than the previous case's dead book.
+
+    A case that binds a temporary book and does not hand `BOOK_ROOT` back leaves it
+    naming a directory its own cleanup removes. The next case then reads config against
+    a vanished tree, and a `lib._config` imported while the variable was stale keeps
+    raising even after the variable is gone. Doing it here, before any case's own setup
+    runs, means no case has to remember.
+    """
+    _fixture.drop_stale_book_env()
+
+
 MARKERS = ['scenario', 'edge', 'stability',
            *(f'layer_{layer}' for layer in _tags.LAYERS),
            *(f'tier_{tier}' for tier in _tags.TIERS)]

@@ -121,5 +121,33 @@ class IsolationTest(unittest.TestCase):
             self.assertIn('hello', llm.complete('hello', scenario='summary'))
 
 
+class StaleBookEnvTest(unittest.TestCase):
+    """A case's dead book must not be the next case's book.
+
+    Cases share a process when the suite runs in parallel, so one that binds a
+    temporary book and leaks `BOOK_ROOT` hands the next case a removed tree — and a
+    `lib._config` imported against it carries that root for as long as it is cached.
+    """
+
+    def test_a_removed_book_does_not_survive_into_the_next_case(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        _fixture.refresh_config(os.path.join(folder.name, 'book'))
+        _fixture.drop_stale_book_env()
+        self.assertNotIn('BOOK_ROOT', os.environ)
+        self.assertNotIn('lib._config', sys.modules)
+        config = importlib.import_module('lib._config').current()
+        self.assertTrue(os.path.isdir(config.root))
+
+    def test_a_live_book_survives_it(self):
+        # the helper only forgets a value that names no book: a real selection stays
+        root = _fixture.build_book(tempfile.mkdtemp())
+        self.addCleanup(_fixture.cleanup, root)
+        _fixture.refresh_config(root)
+        _fixture.drop_stale_book_env()
+        self.assertEqual(os.environ['BOOK_ROOT'], root)
+        self.assertEqual(importlib.import_module('lib._config').current().root, root)
+
+
 if __name__ == '__main__':
     unittest.main()

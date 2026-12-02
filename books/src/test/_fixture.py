@@ -496,16 +496,24 @@ def refresh_config(root: str) -> None:
 
 
 def drop_stale_book_env() -> None:
-    """Forget a `BOOK_ROOT` that names a directory which is no longer a book.
+    """Forget a `BOOK_ROOT` — and the config cached against it — when it names no book.
 
     Every fixture book lives in a temporary directory, and a case that leaks the
     variable (or its own book) leaves the next case pointing at a removed tree. A
     value that does not name a book is not a selection, so it is dropped rather than
-    carried into the next case.
+    carried into the next case. The cached `lib._config` goes with it: its
+    `_IMPORT_ROOT` is frozen at import, so a module imported while the variable was
+    stale re-raises on every later `current()` even after the variable is gone.
     """
     root = os.environ.get("BOOK_ROOT") or ""
     if root and not os.path.isfile(os.path.join(root, "data", "book", "book.toml")):
         os.environ.pop("BOOK_ROOT", None)
+    bound = getattr(sys.modules.get("lib._config"), "_IMPORT_ROOT", "")
+    if bound and not os.path.isfile(os.path.join(bound, "data", "book", "book.toml")):
+        sys.modules.pop("lib._config", None)
+        lib = sys.modules.get("lib")
+        if lib is not None and hasattr(lib, "_config"):
+            delattr(lib, "_config")
 
 
 def build_book(root: str, *, extra: dict[str, str] | None = None) -> str:

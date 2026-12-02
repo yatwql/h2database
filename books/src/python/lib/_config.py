@@ -414,15 +414,15 @@ class Config(BookVersions):
         why a draft or a metric moved.
         """
         import hashlib
+
         parts = []
-        for path in (self.config_path('base.json'), self.config_path('style.json'),
-                     self.book_toml):
+        for path in (self.config_path("base.json"), self.config_path("style.json"), self.book_toml):
             try:
-                with open(path, 'rb') as fh:
+                with open(path, "rb") as fh:
                     parts.append(hashlib.sha256(fh.read()).hexdigest())
             except OSError:
-                parts.append('missing')
-        return hashlib.sha256(''.join(parts).encode('utf-8')).hexdigest()[:12]
+                parts.append("missing")
+        return hashlib.sha256("".join(parts).encode("utf-8")).hexdigest()[:12]
 
     def book_section(self, name: str) -> dict:
         """One optional table from this book's `book.toml`; absent reads as empty.
@@ -507,14 +507,14 @@ class Config(BookVersions):
             )
         return names
 
-    def term(self, key: str, fallback: str = '') -> str:
+    def term(self, key: str, fallback: str = "") -> str:
         """One display word from the language pack's `terms` table.
 
         Surface wording (an index's cross-reference label, a glossary heading) belongs to
         the book's language, not to the script that prints it: a script that compiles the
         word in cannot be translated by editing the pack.
         """
-        terms = (self.language() or {}).get('terms') or {}
+        terms = (self.language() or {}).get("terms") or {}
         return str(terms.get(key) or fallback)
 
     def language(self) -> dict:

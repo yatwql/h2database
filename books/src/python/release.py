@@ -85,7 +85,12 @@ def status() -> dict:
 def git(*args: str) -> str:
     try:
         result = subprocess.run(
-            ["git", *args], cwd=repo_root(), capture_output=True, text=True, timeout=SUBCOMMAND_TIMEOUT, check=False
+            ["git", *args],
+            cwd=repo_root(),
+            capture_output=True,
+            text=True,
+            timeout=SUBCOMMAND_TIMEOUT,
+            check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return ""
