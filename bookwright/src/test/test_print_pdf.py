@@ -622,11 +622,7 @@ class EmptyEdgeTest(unittest.TestCase):
 
             def pdf(self, path=None, **_kwargs):
                 target = str(path)
-                pages = (
-                    [["Front"]]
-                    if target.endswith("part-000.pdf")
-                    else [[], ["Chapter One"]]
-                )
+                pages = [["Front"]] if target.endswith("part-000.pdf") else [[], ["Chapter One"]]
                 write_text_pdf(target, pages)
 
         rendered, entries, tables = self.split.render_parts(SplitPdf(), self.tmp.name, {}, [])

@@ -333,5 +333,60 @@ class AbsentModuleTest(unittest.TestCase):
         self.assertIn("没有映射表", problems[0])
 
 
+class OneExtractionTest(unittest.TestCase):
+    """The weld reads the rewritten file once: the before-side arrives from the split.
+
+    `merge_fonts` takes the page text `render_parts` already read; if it ever extracts the
+    merged file again the pass pays a second walk over every page and the comparison stops
+    being "the same text, read once on each side".
+    """
+
+    def test_only_the_rewritten_file_is_extracted(self):
+        font_merge = importlib.import_module("render.pdf_font_merge")
+        tables = [{"part": "part-000.pdf", "faces": {}}]
+        with mock.patch.object(font_merge.pdf_size, "available", return_value=True), \
+             mock.patch.object(font_merge.pdf_font_map, "available", return_value=True), \
+             mock.patch.object(font_merge, "_plan", return_value=({}, "")), \
+             mock.patch.object(font_merge, "_backend") as backend, \
+             mock.patch.object(font_merge, "_fonts", return_value=(True, {})), \
+             mock.patch.object(font_merge, "_weld_all", return_value={}), \
+             mock.patch.object(font_merge, "_write", return_value=""), \
+             mock.patch.object(font_merge, "_texts", wraps=font_merge._texts) as texts, \
+             mock.patch.object(font_merge.os.path, "getsize", return_value=10):
+            document = mock.MagicMock()
+            document.__enter__.return_value = document
+            backend.return_value.open.return_value = document
+            font_merge.merge_fonts("merged.pdf", tables, ["a", "b"])
+        self.assertEqual(texts.call_count, 1)
+        self.assertEqual(texts.call_args[0][0], "merged.pdf.merged-fonts.tmp")
+
+
+class PageTextsContractTest(unittest.TestCase):
+    """The before-side the weld compares against: extractor spelling, whitespace kept.
+
+    This text leaves the split render and comes back from a rewritten file; if either
+    side were normalised the comparison would stop meaning "the same characters".
+    """
+
+    split = split
+
+    def test_the_text_keeps_its_whitespace(self):
+        page = mock.Mock()
+        page.extract_text.return_value = "  first line\n second  "
+        reader = mock.Mock(pages=[page])
+        self.assertEqual(split._page_texts("x.pdf", reader), ["  first line\n second  "])
+
+    def test_a_page_the_extractor_cannot_read_is_the_empty_string(self):
+        page = mock.Mock()
+        page.extract_text.return_value = None
+        reader = mock.Mock(pages=[page])
+        self.assertEqual(split._page_texts("x.pdf", reader), [""])
+
+    def test_marker_scanning_is_whitespace_insensitive(self):
+        match = split.MARKER_RE.search(split._strip_ws("  __hdr_3__  "))
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group(1), "3")
+
+
 if __name__ == "__main__":
     unittest.main()
