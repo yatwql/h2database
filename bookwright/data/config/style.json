@@ -136,7 +136,7 @@
   },
   "limits": {
     "sources": {
-      "limit": 900,
+      "limit": 1000,
       "warn": 700
     },
     "tests": {

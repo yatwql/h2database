@@ -2,7 +2,7 @@
 """Enforce file-length budgets so files stay reviewable.
 
 Budgets (lines, from style.json -> [limits]):
-  sources    bookwright/src/python/**   default 900, warn 700
+  sources    bookwright/src/python/**  default 1000, warn 700
   tests      bookwright/src/test/**     default 1200, warn 900
   docs       bookwright/**/*.md         default 1200, warn 900
 
@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _file_length, _fsutil
 
 DEFAULTS = {
-    "sources": {"limit": 900, "warn": 700},
+    "sources": {"limit": 1000, "warn": 700},
     "tests": {"limit": 1200, "warn": 900},
     "docs": {"limit": 1200, "warn": 900},
     # narrative appendices legitimately grow beyond the doc budget

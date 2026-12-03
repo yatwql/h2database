@@ -19,17 +19,17 @@ TAGS = ('layer:ingest', 'tier:fast')
 _fixture.ensure_tools_path()
 
 def _load(root: str):
-    """Load chapters + the LLM layer against the fixture, not the real book."""
-    chapters = _fixture.load_module(root, 'chapters')
+    """Load the chapter body + the LLM layer against the fixture, not the real book."""
+    body = _fixture.load_module(root, 'chapter_body')
     llm = importlib.import_module('lib._llm')
-    return chapters, llm
+    return body, llm
 
 class ProseSwitchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.chapters, self.llm = _load(self.root)
+        self.body, self.llm = _load(self.root)
         self.calls: list[str] = []
         self.reply = '本章围绕核心包展开，先建立整体印象再看具体实现。'
         self.complete = mock.patch.object(
@@ -43,7 +43,7 @@ class ProseSwitchTest(unittest.TestCase):
         """The prose that comes back when the task's rules are the ones passed in."""
         self.reply = reply
         # `prose()` imports the contract module inside the call, so the patch goes on the
-        # module the fixture book loaded, not on an attribute of `chapters`
+        # module the fixture book loaded, not on an attribute of the body module
         contract_mod = importlib.import_module('lib._llm_contract')
         contract = mock.patch.object(
             contract_mod, 'contract', side_effect=lambda _kind: rules)
@@ -54,7 +54,7 @@ class ProseSwitchTest(unittest.TestCase):
             side_effect=lambda _kind, _prompt, text, _facts: text)
         enforce.start()
         self.addCleanup(enforce.stop)
-        return self.chapters.prose(kind, '确定性小结', enabled=True, pkgs=3, lines='10')
+        return self.body.prose(kind, '确定性小结', enabled=True, pkgs=3, lines='10')
 
     def test_a_list_task_keeps_one_item_per_line(self):
         text = self.drafted('- 第一条\n- 第二条\n',
@@ -62,7 +62,7 @@ class ProseSwitchTest(unittest.TestCase):
         self.assertEqual(text.splitlines(), ['- 第一条', '- 第二条'])
 
     def test_a_list_task_is_cut_at_its_own_budget_not_the_paragraph_limit(self):
-        limit = self.chapters.PROSE_LIMIT + 100
+        limit = self.body.PROSE_LIMIT + 100
         text = self.drafted('- ' + '长' * 400 + '\n',
                             {'single_paragraph': False, 'max_chars': limit})
         self.assertEqual(len(text), limit)
@@ -73,17 +73,17 @@ class ProseSwitchTest(unittest.TestCase):
         self.assertEqual(text, '第一条 第二条')
 
     def test_deterministic_text_is_used_when_the_switch_is_off(self):
-        self.assertEqual(self.chapters.prose('lead', '确定性导读', enabled=False, pkgs=3),
+        self.assertEqual(self.body.prose('lead', '确定性导读', enabled=False, pkgs=3),
                          '确定性导读')
         self.assertEqual(self.calls, [])
 
     def test_llm_text_replaces_the_fallback_when_enabled(self):
-        self.assertEqual(self.chapters.prose('lead', '确定性导读', enabled=True, pkgs=3),
+        self.assertEqual(self.body.prose('lead', '确定性导读', enabled=True, pkgs=3),
                          self.reply)
         self.assertEqual(self.calls, ['chapter-draft'])
 
     def test_summary_uses_the_summary_scenario(self):
-        self.chapters.prose('summary', '确定性小结', enabled=True, pkgs=3, lines='100',
+        self.body.prose('summary', '确定性小结', enabled=True, pkgs=3, lines='100',
                        top='org.x')
         self.assertEqual(self.calls, ['summary'])
 
@@ -92,42 +92,42 @@ class ProseSwitchTest(unittest.TestCase):
                                side_effect=self.llm.LLMError('down')):
             err = io.StringIO()
             with redirect_stderr(err):
-                self.assertEqual(self.chapters.prose('lead', '确定性导读', enabled=True),
+                self.assertEqual(self.body.prose('lead', '确定性导读', enabled=True),
                                  '确定性导读')
         self.assertIn('LLM prose unavailable', err.getvalue())
 
     def test_structure_markers_are_stripped_from_provider_text(self):
         self.reply = '## 标题\n- 要点一\n```java\ncode();\n```\n本章讲清了包的边界与协作。'
-        text = self.chapters.prose('lead', 'fallback', enabled=True)
+        text = self.body.prose('lead', 'fallback', enabled=True)
         for marker in ('##', '- ', '```', 'java'):
             self.assertNotIn(marker, text)
 
     def test_too_short_provider_text_falls_back(self):
         self.reply = '短'
-        self.assertEqual(self.chapters.prose('lead', '确定性导读', enabled=True),
+        self.assertEqual(self.body.prose('lead', '确定性导读', enabled=True),
                          '确定性导读')
 
     def test_long_provider_text_is_capped(self):
         self.reply = '本章内容具体而连贯。' * 60
         self.assertLessEqual(
-            len(self.chapters.prose('lead', 'fallback', enabled=True)),
-            self.chapters.PROSE_LIMIT)
+            len(self.body.prose('lead', 'fallback', enabled=True)),
+            self.body.PROSE_LIMIT)
 
 class ProsePromptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.chapters, _llm = _load(self.root)
+        self.body, _llm = _load(self.root)
 
     def test_lead_prompt_carries_the_facts(self):
-        prompt = self.chapters._prose_prompt('lead', {'pkgs': 4, 'lines': '1,200', 'title': '存储'})
+        prompt = self.body._prose_prompt('lead', {'pkgs': 4, 'lines': '1,200', 'title': '存储'})
         self.assertIn('4 个包', prompt)
         self.assertIn('1,200 行', prompt)
         self.assertIn('存储', prompt)
 
     def test_summary_prompt_names_the_main_package(self):
-        prompt = self.chapters._prose_prompt('summary', {'pkgs': 2, 'lines': '80', 'top': 'org.x.core'})
+        prompt = self.body._prose_prompt('summary', {'pkgs': 2, 'lines': '80', 'top': 'org.x.core'})
         self.assertIn('org.x.core', prompt)
 
 class IngestSwitchConfigTest(unittest.TestCase):

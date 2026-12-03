@@ -117,7 +117,7 @@ class CountersReportTest(CliCase):
 
     def test_a_run_that_wrote_nothing_says_the_llm_had_nothing_to_polish(self):
         buffer = io.StringIO()
-        with redirect_stdout(buffer), mock.patch.object(self.chapters, "_USE_LLM", True):
+        with redirect_stdout(buffer), mock.patch.object(self.chapters.chapter_body, "_USE_LLM", True):
             self.chapters._report(
                 {"written": 0, "skipped": 1, "refreshed": 0, "unchanged": 0, "unmarked": 0},
                 self.args,

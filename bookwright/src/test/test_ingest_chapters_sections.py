@@ -48,32 +48,34 @@ class SectionsCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
         self.chapters = _fixture.load_module(self.root, "chapters")
+        # the module instance `chapters` itself calls, so a patch lands where it reads
+        self.body = self.chapters.chapter_body
 
     def terms(self, cn: int, packages: dict, cn_tradeoff: int):
         """The term block lives in `ingest/lead_sections`; the two readers come from here."""
-        return self.chapters.lead_sections.term_sections(
+        return self.body.lead_sections.term_sections(
             cn,
             packages,
             cn_tradeoff,
-            hits=self.chapters._glossary_hits,
-            cited=self.chapters.glossary_terms_for_chapter,
+            hits=self.body._glossary_hits,
+            cited=self.body.glossary_terms_for_chapter,
         )
 
     def ctx(self, cn: int, packages: dict, invariant_words: tuple[str, ...] = ()) -> dict:
         ordered = sorted(packages.items(), key=lambda kv: -kv[1]["lines"])
         total = sum(info["lines"] for info in packages.values()) or 1
-        return self.chapters._chapter_context(cn, packages, ordered, total, invariant_words)
+        return self.body._chapter_context(cn, packages, ordered, total, invariant_words)
 
 
 class PackageMapTest(SectionsCase):
     def test_packages_past_the_table_limit_are_named_in_one_line(self):
         packages = {f"org.example.p{index:02d}": package(100 - index) for index in range(14)}
         with mock.patch.object(
-            self.chapters,
+            self.body,
             "_generation",
             return_value={"max_packages_per_table": 12, "max_classes_per_package": 1},
         ):
-            text = "\n".join(self.chapters._map_sections(2, packages, self.ctx(2, packages)))
+            text = "\n".join(self.body._map_sections(2, packages, self.ctx(2, packages)))
         self.assertIn("其余 2 个包规模较小", text)
         self.assertIn("`org.example.p13`", text)
 
@@ -83,9 +85,9 @@ class PackageMapTest(SectionsCase):
             "org.example.bare": {**package(10), "key_classes": []},
         }
         with mock.patch.object(
-            self.chapters, "_generation", return_value={"max_classes_per_package": 1}
+            self.body, "_generation", return_value={"max_classes_per_package": 1}
         ):
-            text = "\n".join(self.chapters._map_sections(1, packages, self.ctx(1, packages)))
+            text = "\n".join(self.body._map_sections(1, packages, self.ctx(1, packages)))
         self.assertIn("### 1.2.1 `org.example.rich`", text)
         self.assertNotIn("### 1.2.2", text)
 
@@ -109,18 +111,18 @@ class DeepDiveTemplateTest(SectionsCase):
     def test_a_template_list_drives_the_deep_reading_block(self):
         packages = {"org.example": package(80)}
         with mock.patch.object(
-            self.chapters, "_templates", return_value={"deep_dive": ["- 深读 `{top}`（{share}%）"]}
+            self.body, "_templates", return_value={"deep_dive": ["- 深读 `{top}`（{share}%）"]}
         ):
-            text = "\n".join(self.chapters._deep_dive_sections(1, self.ctx(1, packages), 2))
+            text = "\n".join(self.body._deep_dive_sections(1, self.ctx(1, packages), 2))
         self.assertIn("## 1.4 深读要点", text)
         self.assertIn("- 深读 `org.example`（100%）", text)
 
     def test_an_unknown_template_key_stays_literal(self):
         packages = {"org.example": package(80)}
         with mock.patch.object(
-            self.chapters, "_templates", return_value={"deep_dive": ["- {not_a_fact}"]}
+            self.body, "_templates", return_value={"deep_dive": ["- {not_a_fact}"]}
         ):
-            text = "\n".join(self.chapters._deep_dive_sections(1, self.ctx(1, packages), 2))
+            text = "\n".join(self.body._deep_dive_sections(1, self.ctx(1, packages), 2))
         self.assertIn("- {not_a_fact}", text)
 
 
@@ -145,7 +147,7 @@ class CombinedChapterFileTest(SectionsCase):
         self.assertIn("详见第4章", text)
 
     def test_a_leading_paragraph_without_the_quote_mark_still_reads_as_a_note(self):
-        with mock.patch.object(self.chapters, "prose", return_value="导读只有一句话。"):
+        with mock.patch.object(self.body, "prose", return_value="导读只有一句话。"):
             text = self.chapters.render_chapter(self.chapter({"org.example.a": package(50)}))
         self.assertIn("> **本章导读**：导读只有一句话。", text)
 
@@ -160,7 +162,7 @@ class CombinedChapterFileTest(SectionsCase):
 
 class ApiSectionTest(SectionsCase):
     def api_text(self, packages: dict) -> str:
-        return "\n".join(self.chapters._api_sections(1, self.ctx(1, packages)))
+        return "\n".join(self.body._api_sections(1, self.ctx(1, packages)))
 
     def many_rows(self, per_package: int) -> dict:
         """Two packages, each with `per_package` entries that all carry a line number."""
@@ -172,7 +174,7 @@ class ApiSectionTest(SectionsCase):
         return packages
 
     def test_a_capped_coordinate_table_names_what_it_left_out(self):
-        with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", 2):
+        with mock.patch.object(self.body, "MAX_TABLE_ROWS", 2):
             text = self.api_text(self.many_rows(3))
         self.assertIn("2 行封顶", text)
         self.assertIn("只列出 `org.example.p0`（2 条）", text)
@@ -226,10 +228,10 @@ class RiskSectionTest(SectionsCase):
 
     def text(self, packages: dict, cap: int = 20, words: tuple[str, ...] = ()) -> str:
         ctx = self.ctx(1, packages, words)
-        with mock.patch.object(self.chapters, "MAX_TABLE_ROWS", cap):
+        with mock.patch.object(self.body, "MAX_TABLE_ROWS", cap):
             return "\n".join(
-                self.chapters.risk_sections(
-                    1, ctx, table=self.chapters._table, mark=self.chapters._gen, cap=cap
+                self.body.risk_sections(
+                    1, ctx, table=self.body._table, mark=self.body._gen, cap=cap
                 )
             )
 
@@ -436,7 +438,7 @@ class ProseCleanupTest(SectionsCase):
     def test_marker_only_lines_do_not_join_the_paragraph(self):
         reply = ">\n本章先看目录结构，再看两条调用链之间的关系与边界。"
         with mock.patch("lib._llm.complete", return_value=reply):
-            text = self.chapters.prose("lead", "备用句子", enabled=True)
+            text = self.body.prose("lead", "备用句子", enabled=True)
         self.assertEqual(text, "本章先看目录结构，再看两条调用链之间的关系与边界。")
 
 
@@ -473,7 +475,7 @@ class BackfeedShapesTest(SectionsCase):
         self.assertGreaterEqual(wider.count("\n> - "), 3)
 
     def test_a_chapter_with_no_package_gets_no_goals_block(self):
-        self.assertEqual(self.chapters.lead_sections.goals_block({}), [])
+        self.assertEqual(self.body.lead_sections.goals_block({}), [])
 
     def test_the_listing_is_asked_for_from_the_inventory_not_invented(self):
         # the fence is built by `lib/_excerpt` from the tree; here it is the call that matters
@@ -483,7 +485,7 @@ class BackfeedShapesTest(SectionsCase):
             calls.append((rel, line)) or (line, line + 2)
         )
         stub.block.side_effect = lambda rel, a, _b: f"```java\n// {rel}:{a}\n```"
-        with mock.patch.object(self.chapters.lead_sections, "_excerpt", stub):
+        with mock.patch.object(self.body.lead_sections, "_excerpt", stub):
             text = self.render({"org.example": package(80)})
         self.assertTrue(calls)
         self.assertIn("```java", text)
@@ -504,7 +506,7 @@ class BackfeedShapesTest(SectionsCase):
         packages = {"org.example": {**package(80), "summary": "ExamplePkg 的说明"}}
         stub = mock.Mock()
         stub.aliases.return_value = {"示例包": "ExamplePkg"}
-        with mock.patch.object(self.chapters.lead_sections, "_glossary", stub):
+        with mock.patch.object(self.body.lead_sections, "_glossary", stub):
             text = self.render(packages)
         self.assertIn("示例包（ExamplePkg）", text)
 

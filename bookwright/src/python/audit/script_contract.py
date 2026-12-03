@@ -48,6 +48,8 @@ def scripts() -> list[str]:
         os.sep + "ingest" + os.sep + "api_sections.py",
         os.sep + "ingest" + os.sep + "risk_sections.py",
         os.sep + "ingest" + os.sep + "lead_sections.py",
+        # the chapter body those sections assemble into, driven by chapters.py
+        os.sep + "ingest" + os.sep + "chapter_body.py",
         # per-chapter PDF assembly, driven by render/to_pdf.py
         os.sep + "render" + os.sep + "pdf_split.py",
         # what each part's font codes meant, read off the part pdf_split just wrote

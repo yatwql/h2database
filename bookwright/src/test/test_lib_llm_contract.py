@@ -124,17 +124,17 @@ class LedgerTest(FixtureCase):
 
 class ProseContractTest(FixtureCase):
     def test_a_draft_that_invents_a_number_falls_back_to_the_deterministic_text(self):
-        chapters = self.module("chapters")
+        body = self.module("chapter_body")
         reply = "本章覆盖 7 个包、9999 行实现，导读先给出规模。"
         with mock.patch("lib._llm.complete", return_value=reply):
-            text = chapters.prose("lead", "确定性文本。", enabled=True, pkgs=7, lines=1200)
+            text = body.prose("lead", "确定性文本。", enabled=True, pkgs=7, lines=1200)
         self.assertEqual(text, "确定性文本。")
 
     def test_a_draft_within_the_contract_is_used_and_recorded(self):
-        chapters = self.module("chapters")
+        body = self.module("chapter_body")
         reply = "本章覆盖 7 个包、1200 行实现，导读先给出整体规模。"
         with mock.patch("lib._llm.complete", return_value=reply):
-            text = chapters.prose("lead", "确定性文本。", enabled=True, pkgs=7, lines=1200)
+            text = body.prose("lead", "确定性文本。", enabled=True, pkgs=7, lines=1200)
         self.assertNotEqual(text, "确定性文本。")
         # the same module instance prose() imported, so the ledger path matches
         contract = importlib.import_module("lib._llm_contract")
