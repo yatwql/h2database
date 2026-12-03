@@ -548,6 +548,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-05 | 编排分组必须引用真实步骤，且校验排在生产者之后 | 顺序错则门禁验证的是旧产物 | `test_toolchain_contract` 的顺序契约 |
 | C-06 | 只有项目虚拟环境可执行交付 | 依赖漂移会让同一命令在不同机器上产生不同结果 | `make.enforce_venv`（入口拒绝） |
 | C-07 | 依据预算限制源文件与文档长度 | 单文件过长即失去可审阅性 | `file_length` |
+| C-08 | 代码不得派生自被分析源码树的名字：`{name}_xxx`／`{name}Xxx` 这类标识符即违规（名字由 `[sources]` 的根目录推导） | 一个标识符带上一棵树的名字，工具链就只对那棵树成立；词表只能列举已知写法，派生名列不完 | `check_architecture` 的 `derived_identifier_problems`（裸名不算：`H2_RE` 也是标题级别的写法） |
 | C-08 | 模块名不得遮蔽标准库；入口不得以下划线开头 | 导入解析与调用可预期 | `check_architecture` 的命名检查 |
 | C-09 | 报告类脚本支持 `--json`，退出码语义固定 | 机器消费与人工阅读都需要稳定契约 | `script_contract`、`check_architecture` |
 | C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围） |

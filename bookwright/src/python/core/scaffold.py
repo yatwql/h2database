@@ -153,8 +153,11 @@ def _base_config() -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f"error: invalid base config {source}: {exc}") from exc
     current["sources"] = {
+        # a new book declares its own language: defaulting to one would make every
+        # scaffolded book claim to analyze that ecosystem, and `languages` drives which
+        # files the digest even looks at
         "src_main": "",
-        "languages": ["java"],
+        "languages": [],
         "suffixes": {
             "java": ".java",
             "python": ".py",

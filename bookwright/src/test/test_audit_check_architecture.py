@@ -10,9 +10,85 @@ from unittest import mock
 
 import _fixture
 
+BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+
 TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
+
+
+class ShapeDuplicateTest(unittest.TestCase):
+    """SEARCH/SHAPE: one regex, one home — and an unreadable file is skipped, not fatal."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _fixture.load_module(BOOK_ROOT, "check_architecture")
+
+    def write(self, root: str, name: str, body: str) -> str:
+        path = os.path.join(root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_the_same_regex_in_two_files_is_reported(self):
+        with tempfile.TemporaryDirectory() as root:
+            first = self.write(root, "a.py", "import re\nP = re.compile(r'x+')\n")
+            second = self.write(root, "b.py", "import re\nQ = re.compile(r'x+')\n")
+            with mock.patch.object(self.mod._config, "BOOK_ROOT", root):
+                problems = self.mod.duplicate_patterns([first, second])
+        self.assertTrue(any("SHAPE" in problem for problem in problems), problems)
+
+    def test_an_unreadable_file_is_skipped(self):
+        with tempfile.TemporaryDirectory() as root:
+            missing = os.path.join(root, "gone.py")
+            with mock.patch.object(self.mod._config, "BOOK_ROOT", root):
+                self.assertEqual(self.mod.duplicate_patterns([missing]), [])
+
+
+class DerivedIdentifierTest(unittest.TestCase):
+    """A variable named after the analysed repository is coupling, whatever its suffix."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _fixture.load_module(BOOK_ROOT, "check_architecture")
+
+    def problems(self, body: str) -> list[str]:
+        with mock.patch.object(self.mod, "source_names", return_value=("h2",)):
+            return self.mod.derived_identifier_problems("src/x.py", body)
+
+    def test_a_snake_case_derivative_is_reported(self):
+        self.assertTrue(self.problems("h2_version = '1'\n"))
+
+    def test_a_camel_case_derivative_is_reported(self):
+        self.assertTrue(self.problems("h2Version = '1'\n"))
+
+    def test_a_heading_pattern_is_not_evidence(self):
+        # `H2_RE` is heading-level 2, not the database: an upper-case suffix alone
+        # cannot tell them apart, so it is left to the vocabulary list
+        self.assertEqual(self.problems("H2_RE = re.compile('^## ')\n"), [])
+
+    def test_an_unreadable_source_configuration_yields_no_names(self):
+        with mock.patch.object(
+            self.mod._config, "source_roots", side_effect=self.mod._config.ConfigError("x")
+        ):
+            self.assertEqual(self.mod.source_names(), ())
+
+    def test_a_root_path_relative_to_the_parent_names_its_directory(self):
+        with mock.patch.object(
+            self.mod._config,
+            "source_roots",
+            return_value=[{"label": "main", "path": "../lib/src"}, {"label": "x", "path": "src"}],
+        ):
+            self.assertEqual(self.mod.source_names(), ("lib", "src"))
+
+    def test_the_checker_does_not_flag_itself(self):
+        source = "h2_version is a shape this rule quotes"
+        with mock.patch.object(self.mod, "source_names", return_value=("h2",)):
+            self.assertEqual(
+                self.mod.derived_identifier_problems("src/audit/check_architecture.py", source),
+                [],
+            )
 
 
 class ArchitectureRulesTest(unittest.TestCase):

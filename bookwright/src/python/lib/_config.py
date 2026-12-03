@@ -766,16 +766,19 @@ class Config(BookVersions):
         return os.path.normpath(os.path.join(self.root, rel))
 
     def source_languages(self) -> list[str]:
-        """Source languages to digest (base.json [sources].languages)."""
-        raw = self.sources.get("languages") or ["java"]
+        """Source languages to digest (base.json [sources].languages).
+
+        No default language: a book that names none has not said what to analyse, and
+        guessing one would make every unconfigured book claim that ecosystem — the
+        coupling this configuration exists to avoid.
+        """
+        raw = self.sources.get("languages") or []
         return [str(item) for item in raw]
 
     def source_suffixes(self) -> list[str]:
-        """File suffixes for every configured source language."""
+        """File suffixes for every configured source language (empty when none is)."""
         mapping = self.sources.get("suffixes") or {}
         found = [mapping[lang] for lang in self.source_languages() if lang in mapping]
-        if not found:
-            found = [self.sources.get("file_suffix") or ".java"]
         return sorted(set(found))
 
     def key_file(self) -> str:

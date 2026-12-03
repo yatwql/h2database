@@ -21,6 +21,42 @@ TAGS = ("layer:audit", "tier:fast")
 _fixture.ensure_tools_path()
 
 
+class SourceDirTest(unittest.TestCase):
+    """The path prefixes come from `[sources]`, never from a literal directory name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.drift = _fixture.load_module(
+            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "doc_drift"
+        )
+
+    def test_a_configured_root_supplies_its_top_directory(self):
+        with mock.patch.object(
+            self.drift._config,
+            "source_roots",
+            return_value=[{"label": "main", "path": "../lib/src"}],
+        ):
+            self.assertEqual(self.drift._source_dirs(), ("lib",))
+
+    def test_leading_dots_are_skipped_before_the_name(self):
+        with mock.patch.object(
+            self.drift._config, "source_roots", return_value=[{"label": "m", "path": "./lib/src"}]
+        ):
+            self.assertEqual(self.drift._source_dirs(), ("lib",))
+
+    def test_a_path_with_no_directory_name_supplies_nothing(self):
+        with mock.patch.object(
+            self.drift._config, "source_roots", return_value=[{"label": "m", "path": "../.."}]
+        ):
+            self.assertEqual(self.drift._source_dirs(), ())
+
+    def test_an_unreadable_configuration_supplies_nothing(self):
+        with mock.patch.object(
+            self.drift._config, "source_roots", side_effect=self.drift._config.ConfigError("x")
+        ):
+            self.assertEqual(self.drift._source_dirs(), ())
+
+
 class DriftCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

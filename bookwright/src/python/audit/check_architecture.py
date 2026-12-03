@@ -238,6 +238,61 @@ def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
 ADAPTER_PATH = os.path.join("ingest", "languages")
 
 
+def source_names() -> tuple[str, ...]:
+    """Directory names the configured source trees live under ('' when none).
+
+    They are the one spelling of the analysed project that reaches code by accident:
+    `h2_version`, `h2Version`, `H2_RE` all derive from the tree's directory name, and a
+    hand-maintained vocabulary cannot hold the variants. Deriving them here means a book
+    that points `[sources]` somewhere else is protected by the same rule.
+    """
+    names: list[str] = []
+    try:
+        roots = _config.source_roots()
+    except (_config.ConfigError, KeyError, TypeError):
+        roots = []
+    for root in roots:
+        raw = str(root.get("path") or "").replace("\\", "/")
+        for part in raw.split("/"):
+            if part and part not in (".", ".."):
+                names.append(part)
+                break
+    return tuple(sorted({name for name in names if name}))
+
+
+def name_is_self(rel: str) -> bool:
+    """Whether this file is the checker itself (its docstrings quote what it bans)."""
+    return os.path.basename(rel) == "check_architecture.py"
+
+
+def derived_identifier_problems(rel: str, source: str) -> list[str]:
+    """Identifiers whose name starts with the analysed tree's directory name.
+
+    Bare occurrences are left alone: `"h2"` is also an HTML heading level, and flagging
+    it would make the rule cry wolf. An identifier suffix — `_`, an uppercase letter —
+    is the shape a code that knows one repository takes.
+    """
+    if name_is_self(rel):
+        return []  # the rule quotes the shapes it rejects
+    problems: list[str] = []
+    for name in source_names():
+        # `h2_version` and `h2Version` are the shapes a repository name reaches code as;
+        # `H2_RE` is also how a heading-level-2 pattern is spelled, so an upper-case
+        # suffix is not evidence on its own and is left alone
+        lowered = re.compile(rf"\b(?i:{re.escape(name)})_[a-z]")
+        camel = re.compile(rf"\b{re.escape(name)}[A-Z]")
+        # the two shapes cannot both match at one offset (`h2_` versus `h2X`), so no
+        # dedupe is needed: a match belongs to exactly one of them
+        matches = list(lowered.finditer(source)) + list(camel.finditer(source))
+        for match in sorted(matches, key=lambda m: m.start()):
+            line = source.count("\n", 0, match.start()) + 1
+            problems.append(
+                f'{rel}:{line}: identifier derives from the analysed tree name "{name}": '
+                f"{match.group(0)!r}"
+            )
+    return problems
+
+
 def source_prefix() -> str:
     """The analysed tree's package prefix, as `[sources]` declares it ('' when none)."""
     return str(_config.SOURCES.get("package_prefix") or "").strip()
@@ -412,7 +467,9 @@ def duplicate_patterns(paths: list[str], root: str | None = None) -> list[str]:
         rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
         try:
             tree = ast.parse(_fsutil.read_text(path))
-        except (OSError, SyntaxError):
+        except (_errors.ToolError, OSError, SyntaxError):
+            # `_fsutil.read_text` turns a missing file into a ToolError, and a tree with
+            # one unreadable module must not take the whole shape check down
             continue
         for lineno, pattern in compiled_literals(tree):
             key = _normalise_pattern(pattern)
@@ -470,6 +527,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _write_problems(tree, rel, layer, source)
     problems += _path_literal_problems(rel, layer, name, source)
     problems += _book_literal_problems(rel, name, source)
+    problems += derived_identifier_problems(rel, source)
     problems += _adapter_name_problems(rel, source)
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)

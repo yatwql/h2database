@@ -215,9 +215,11 @@ BASE_JSON = {
     "sources": {
         "src_main": "../h2/src/main",
         "pom_root": "../h2/pom.xml",
-        "file_suffix": ".java",
+        # the fixture declares what it analyses, like a real book: the toolchain has no
+        # default language to fall back to
+        "languages": ["java"],
+        "suffixes": {"java": ".java"},
         "package_prefix": "org.h2",
-        "language": "java",
     },
     "baselines": {
         "ascii": "data/baselines/ascii-baseline.json",
@@ -381,7 +383,12 @@ CONFIG_JSON = {
         },
     },
     "diagrams": {"markers": ["┌", "└", "├", "│", "▼", "▲", "→"]},
-    "sources": {"src_main": "../h2/src/main", "pom_root": "../h2/pom.xml"},
+    "sources": {
+        "src_main": "../h2/src/main",
+        "pom_root": "../h2/pom.xml",
+        "languages": ["java"],
+        "suffixes": {"java": ".java"},
+    },
     "baselines": {
         "ascii": "data/baselines/ascii-baseline.json",
         "source_symbol": "data/baselines/source-symbol-baseline.json",

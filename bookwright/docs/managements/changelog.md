@@ -13,6 +13,10 @@
 
 ### 变更
 
+- 通用性再收一道：新增 C-08，代码里不得出现派生自被分析树目录名的标识符（`h2_version`／`h2Version` 这类），名字由 `[sources]` 推导，因此不再需要把各种写法逐个列进 `book_vocabulary`（那两条已移除）。`H2_RE` 这种标题级别写法不算证据，裸名不判。另按 TUI 那次交付的日志与产物立项三条改进：`rf-158`（EPUB 阅读侧在本机永远跳过）、`rf-159`（两个校验步骤没有阶段读数）、`rf-160`（字体焊接每次重跑）。
+
+- 通用性核查：删掉 `audit/source_refs.py` 里以源码库短名键的死回落（`h2_version`）与同名参数；`doc_drift` 的路径前缀不再写死 `h2`，改由 `[sources]` 的根目录推导；`_config.source_languages()`／`source_suffixes()` 不再回落 Java，脚手架与打包默认也不再假定语言——新书必须自己声明 `languages`，夹具随之显式声明；`book_vocabulary` 增 `h2_version`／`h2Version` 两种形态。
+
 - `plan-37` 收口：逐章证据密度判断后不补内容（`ch9-10` 4.7、`ch6-2` 5.6 都是格式/算法叙述为主），改为把 `style.json [evidence]` 的下限从 0.4/8.0 抬到 **4.0/11.0** 作棘轮（今日最弱一章之下），段落依据率仍为 0；判断与理由写进 `docs/plan/evidence-density/`。
 
 - `plan-38` 第二批通稿进模板：评审者致谢段与「与未来版本的兼容性」段搬进 `templates.toml [tokens]`（后者用新增的 `book.toml [project].source_upstream` 与工具自带的坐标核验脚本名，书里不再写死项目名）。至此四段通稿都由令牌产出，手稿只留 `{{ack_toolchain}}`／`{{ack_reviewers}}`／`{{source_compat}}`／`{{disclaimer}}`。手稿字节数因此下降，`content_volume` 基线按该提交重记（接受 11 项收缩，合并稿体积不变）。

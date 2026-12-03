@@ -33,10 +33,35 @@ from lib import _config, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
-# documented repo-relative paths start with the toolchain directory: read its name
-TOOLCHAIN_DIR = _config.toolchain_dir()
+
+
+def _source_dirs() -> tuple[str, ...]:
+    """Top-level directory names the analysed trees live under.
+
+    Documentation legitimately names `../analysed/src/main/...`; which name that is
+    comes from `[sources]`, never from this file. A literal here would pin the checker
+    to one repository, which is the coupling the whole `[sources]` table exists to
+    avoid.
+    """
+    names: list[str] = []
+    try:
+        roots = [root["path"] for root in _config.source_roots()]
+    except (_config.ConfigError, KeyError, TypeError):
+        roots = []
+    for path in roots:
+        head = str(path).replace("\\", "/").split("/")
+        for part in head:
+            if part and part not in (".", ".."):
+                names.append(part)
+                break
+    return tuple(sorted(set(names)))
+
+
+# documented repo-relative paths start with the toolchain directory (read its name) or
+# with a configured source tree
 PATH_RE = re.compile(
-    rf"`((?:{re.escape(TOOLCHAIN_DIR)}|h2|\.github|src|scripts|data|docs)/[A-Za-z0-9_./*-]+)`"
+    rf"`((?:{re.escape(_config.toolchain_dir())}|{ '|'.join(map(re.escape, _source_dirs())) }"
+    rf"|\.github|src|scripts|data|docs)/[A-Za-z0-9_./*-]+)`"
 )
 SCRIPT_RE = re.compile(r"`([a-z_]+\.py)`")
 CHAPTER_RE = re.compile(r"(?<![\w/-])((?:ch\d[\w-]*|appendix-[\w-]+|cover)\.md)")

@@ -384,8 +384,7 @@ def load_baseline(path: str | None = None) -> dict:
     """Return the accepted-drift baseline (empty skeleton when absent)."""
     data = dict(_baseline.load_at(path or baseline_file()))
     data.setdefault("accepted", [])
-    # an upstream rename of the field must not read as "no recorded version"
-    data.setdefault("source_version", data.pop("h2_version", ""))
+    data.setdefault("source_version", "")
     return data
 
 
@@ -500,9 +499,9 @@ def _print_summary(results: list, counts: dict[str, int]) -> None:
         print(f"Issues: {issues} ({(issues / total) * 100:.1f}%)")
 
 
-def print_report(results: list, class_index: dict, h2_version: str | None = None) -> None:
+def print_report(results: list, class_index: dict, source_version: str | None = None) -> None:
     """Print the formatted freshness report."""
-    h2_version = h2_version or get_project_version()
+    source_version = source_version or get_project_version()
     today = date.today().isoformat()
 
     ok = [r for r in results if r.status == "OK"]
@@ -512,7 +511,7 @@ def print_report(results: list, class_index: dict, h2_version: str | None = None
 
     print("====== Source Freshness Report ======")
     print(f"Generated: {today}")
-    print(f"Source base: {h2_version}")
+    print(f"Source base: {source_version}")
     print()
 
     _print_missing(missing)
