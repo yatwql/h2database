@@ -4,14 +4,14 @@
 > 版本：v0.5
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 37`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-36，
+> **编号源**：`plan-next = 38`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-37，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 2 项（**plan-35**、**plan-36**）。
+在办 6 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 3 项（**plan-35**、**plan-36**、**plan-37**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -60,6 +60,20 @@
 **验收**：版式表里出现该档的四个数字与选择理由；`stability` 的印刷版五项与所选档一致；`verify_pdf --print --require-toc-links` 绿。
 
 **事实位**：设计与分档计划在 `docs/plan/print-density/design.md` 与 `docs/plan/print-density/plan.md`；实现是 `render/print_profile.py`、`lib/_defaults/layout.json`、`data/config/base.json [toolchain]` 的 `layout_print_*`；读数 `lib/pdf_layout.py`。
+
+#### `plan-37` 逐章证据密度对齐
+
+**现状**：按千行正文计，源码坐标密度在各章之间差近 8 倍（`ch5` 25.89、`ch6` 24.88 对 `ch12` 3.30、`ch9` 4.57），
+而 `style.json [evidence]` 的三项下限都是 `0`（只报数），这张表只是被报出来，没有变成可追的债。
+2026-06-11 → 当前全书坐标已从 185 涨到 472（+155%），所以问题不在总量，在分布。
+
+**动作**：按 `docs/plan/evidence-density/plan.md` 先判断两章最低的是「设计叙述多」还是「该引没引」；
+该补的补到中位数量级，不该补的写一句理由；最后把 `[evidence]` 的下限设成实测值（棘轮）或维持 0 并写明理由。
+
+**验收**：最低两章的密度与中位数之比 ≥ 0.5，或 `design.md` 有逐章理由；若设下限，下限等于实测值且 `make.py check` 全绿。
+
+**事实位**：设计与判断标准在 `docs/plan/evidence-density/design.md` 与 `plan.md`；读数是 `audit/evidence.py`；
+阈值归属在 `data/config/style.json [evidence]` 与 `technical.md` §3.2。
 
 ### P4 — 先决门槛未过，暂缓
 
