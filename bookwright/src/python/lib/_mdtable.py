@@ -58,14 +58,11 @@ def column_shares(columns: list[list[str]], low: float, high: float) -> list[flo
     count = len(weights)
     low_eff = min(low, 100.0 / count)
     high_eff = high if count * high >= 100.0 else 100.0 - low_eff * (count - 1)
-    shares = [
-        max(low_eff, min(high_eff, 100.0 * weight / total)) for weight in weights
-    ]
-    # Redistribute inside the band: a column that hit its clamp gives the surplus to
-    # the ones with headroom, in proportion to how much headroom they have. The final
-    # scale-up is only for the impossible case (20 columns × 8% = 160%), because a
-    # rescale after clamping is what lets a 45% column reach 65%.
-    for _ in range(8):
+    shares = [max(low_eff, min(high_eff, 100.0 * weight / total)) for weight in weights]
+    # One redistribution pass, then one more if it overshot: clamped columns hand the
+    # surplus to the ones with headroom, in proportion to that headroom. Two passes are
+    # enough because each one moves the total towards 100 and never crosses a clamp.
+    for _ in range(2):
         drift = 100.0 - sum(shares)
         if abs(drift) < 0.01:
             break
@@ -74,24 +71,19 @@ def column_shares(columns: list[list[str]], low: float, high: float) -> list[flo
             for index, share in enumerate(shares)
             if (share < high_eff if drift > 0 else share > low_eff)
         ]
-        if not room:
-            break
-        headroom = (
-            sum(high_eff - shares[index] for index in room)
-            if drift > 0
-            else sum(shares[index] - low_eff for index in room)
+        headroom = sum(
+            (high_eff - shares[index]) if drift > 0 else (shares[index] - low_eff)
+            for index in room
         )
-        if headroom <= 1e-9:
+        if not room or headroom <= 1e-9:
             break
         step = min(abs(drift), headroom)
         for index in room:
-            weight = (
-                (high_eff - shares[index]) if drift > 0 else (shares[index] - low_eff)
-            ) / headroom
-            shares[index] += step * weight * (1 if drift > 0 else -1)
-    if abs(100.0 - sum(shares)) > 0.05:  # the band cannot hold 100%: even it out
-        even = 100.0 / len(shares)
-        return [round(even, 1) for _ in shares]
+            share = (high_eff if drift > 0 else low_eff) - shares[index]
+            shares[index] += step * (share / headroom) * (1 if drift > 0 else -1)
+    if abs(100.0 - sum(shares)) > 0.05:
+        # the band cannot hold 100% (12 columns × an 8% floor): spread evenly instead
+        return [round(100.0 / len(shares), 1) for _ in shares]
     return [round(share, 1) for share in shares]
 
 

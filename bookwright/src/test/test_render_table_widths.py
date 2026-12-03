@@ -51,6 +51,17 @@ class ColumnSharesTest(unittest.TestCase):
         narrow = self.table_module.column_shares([["abcdefghij" * 3], ["abc"]], 8, 45)
         self.assertGreater(wide[0] - wide[1], narrow[0] - narrow[1])
 
+    def test_a_band_the_columns_cannot_fill_is_evened_out(self):
+        # 12 columns × 8% floor = 96% ceiling for 100%: no assignment satisfies both,
+        # so the shares are spread evenly instead of returning a short total
+        shares = self.table_module.column_shares([["a"]] * 12, 8, 9)
+        self.assertAlmostEqual(sum(shares), 100.0, places=0)
+
+    def test_the_redistribution_respects_the_ceiling_of_every_column(self):
+        shares = self.table_module.column_shares([["abc"], ["x" * 400], ["y"], ["z"]], 8, 45)
+        self.assertLessEqual(max(shares), 45.1)
+        self.assertAlmostEqual(sum(shares), 100.0, places=0)
+
     def test_an_empty_table_has_no_shares(self):
         self.assertEqual(self.table_module.column_shares([], 8, 45), [])
 
@@ -87,6 +98,11 @@ class TableHtmlTest(unittest.TestCase):
             out = self.table_module.colgroup([["a"], ["b"]])
         self.assertIn("<colgroup>", out)
         self.assertIn("width:50.0%", out)
+
+    def test_an_uncoercible_knob_falls_back_to_the_defaults(self):
+        quality = {"table_col_min_pct": "eight", "table_fixed_from_cols": "three"}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            self.assertEqual(self.table_module.table_knobs(), (8.0, 45.0, 0))
 
     def test_a_broken_band_falls_back_to_the_defaults(self):
         from unittest import mock

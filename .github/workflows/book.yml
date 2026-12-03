@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
@@ -82,7 +82,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
@@ -107,7 +107,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
@@ -129,7 +129,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
@@ -157,7 +157,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: bookwright/requirements-dev.txt
       - run: python -m pip install -r bookwright/requirements-dev.txt
