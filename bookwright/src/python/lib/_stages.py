@@ -115,6 +115,45 @@ def skip_lines(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip().startswith(SKIP_MARK)]
 
 
+def announce(text: str, step: str, log, into: list[tuple[str, float]] | None = None) -> list[tuple[str, float]]:
+    """A step's stage lines, said the one way they are said: printed and logged.
+
+    `parse` finds them in a child's stdout, which is captured and gone once the step
+    ends — so a finished run can only be analysed from the log. Every reading therefore
+    `Timer` → stdout → log → (perf window).
+
+    Names come back qualified with the step (`to_pdf.weld`): the log line and the perf key
+    are then the same string, and a reader can tell two steps' `weld` apart.
+    """
+    found = [(f"{step}.{name}", seconds) for name, seconds in parse(text)]
+    for name, seconds in found:
+        print(format_line(name, seconds))
+        log.info("stage %s %.2fs", name, seconds)
+    if into is not None:
+        into.extend(found)
+    return found
+
+
+def stage_table(stages: list[tuple[str, float]]) -> list[str]:
+    """One line per step: its phases with their seconds, in the order they ran.
+
+    The per-phase lines are printed as each step finishes, so a run's shape has to be
+    reassembled by eye from a screenful. This is the same readings gathered under the
+    step they belong to — one line per step, which is what a `deliver` should leave
+    behind (`make.py` prints it and logs it). Stages are named `<step>.<phase>`, so the
+    grouping needs no extra bookkeeping.
+    """
+    groups: dict[str, list[tuple[str, float]]] = {}
+    for name, seconds in stages:
+        step, _, phase = name.partition(".")
+        groups.setdefault(step, []).append((phase, seconds))
+    lines: list[str] = []
+    for step, entries in groups.items():
+        phases = " ".join(f"{phase} {seconds:.2f}s" for phase, seconds in entries)
+        lines.append(f"{step}: {phases}（阶段合计 {sum(s for _, s in entries):.2f}s）")
+    return lines
+
+
 def delivery_summary(command: str, notes: list[str]) -> list[str]:
     """The closing lines a delivery prints about gates that may have judged nothing.
 

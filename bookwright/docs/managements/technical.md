@@ -384,7 +384,9 @@
 
 这条链上每个阶段自己打一行耗时（`lib/_stages`：`stage <名字> <秒数>s`）。子进程的 stdout 被
 `make.py` 读回，加上步骤名前缀后按 `<命令>.<步骤>.<阶段>` 记进同一个性能窗口
-（`deliver.to_pdf.weld`、`print.print_pdf.shared-forms`…）。一次 `to_pdf` 因此能分开看
+（`deliver.to_pdf.weld`、`print.print_pdf.shared-forms`…），并且每条行都写进 `logs/bookwright.log`；
+命令收尾再打一行逐步汇总（`_stages.stage_table`，一步一行）。子进程的 stdout 只属于当次终端，
+事后分析一次交付只能读日志。一次 `to_pdf` 因此能分开看
 渲染分卷、附件合并、字体焊接、大纲、目录链接、文本层与压缩各占多少：同一份 HTML 的
 `to_pdf` 实测在 80s 到 187s 之间摆动，步骤中位数看不见尾部，只有阶段读数能指出是哪一段在抖。
 阶段行是渲染器与运行器之间唯一的接口：格式写在 `lib/_stages`，两侧都不另写一份解析规则；

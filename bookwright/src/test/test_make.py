@@ -427,6 +427,25 @@ class StageSinkTest(unittest.TestCase):
             name, code, _elapsed = self.make.run_step(("to_pdf", "x.py", (), "deliver"))
         self.assertEqual((name, code), ("to_pdf", 0))
 
+    def test_every_stage_line_reaches_the_log_once(self):
+        """The child's stdout is captured and gone; the log is what a later reader has."""
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.make, "_step_process", return_value=self.fake()),
+            mock.patch.object(self.make, "LOG") as log,
+            redirect_stdout(buffer),
+        ):
+            self.make.run_step(("to_pdf", "x.py", (), "deliver"))
+        self.assertEqual(
+            log.info.call_args_list,
+            [
+                mock.call("stage %s %.2fs", "to_pdf.browser", 1.25),
+                mock.call("stage %s %.2fs", "to_pdf.weld", 2.5),
+            ],
+        )
+        # and the person watching the terminal sees the same numbers
+        self.assertIn("stage to_pdf.weld 2.50s", buffer.getvalue())
+
 
 class StagePlumbingTest(unittest.TestCase):
     """`_run_steps` hands a delivery step's phases to the perf writer."""
@@ -468,6 +487,24 @@ class StagePlumbingTest(unittest.TestCase):
         steps = recorded["args"][2]
         self.assertIn({"step": "deliver.to_pdf.weld", "seconds": 61.5}, steps)
         self.assertIn({"step": "deliver.to_pdf", "seconds": 152.9}, steps)
+
+    def test_the_run_ends_with_one_line_per_step_of_stages(self):
+        def step(_step, stages=None, _notes=None):
+            if stages is not None:
+                stages.extend([("to_pdf.browser", 18.98), ("to_pdf.weld", 52.95)])
+            return ("to_pdf", 0, 133.56)
+
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.make, "run_step", side_effect=step),
+            mock.patch.object(self.make, "LOG") as log,
+            mock.patch("lib._perfhistory.record"),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.make._run_steps(self.args()), 0)
+        line = "to_pdf: browser 18.98s weld 52.95s（阶段合计 71.93s）"
+        self.assertIn(line, buffer.getvalue())
+        self.assertIn(mock.call("%s", line), log.info.call_args_list)
 
 
 class RunSwitchTest(unittest.TestCase):

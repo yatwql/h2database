@@ -29,7 +29,9 @@ count survives, every page's text is character-for-character the same, and the f
 smaller — the same shape of rule as `render/pdf_size.py` and `render/pdf_shared_forms.py`.
 Anything else (a face without a table, a code the tables cannot explain, a glyph table the
 writer cannot read) leaves the file as the merge wrote it and says why in one line, because
-a silent no-op reads exactly like a pass that bought nothing.
+a silent no-op reads exactly like a pass that bought nothing. One pass says one line per
+artifact (`summary_line`): the cache is consulted inside the pass, so a hit is a parenthesis
+there rather than a line of its own.
 """
 
 from __future__ import annotations
@@ -186,8 +188,9 @@ def _face_program(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, s
 def _weld_all(plans: dict, program, log, name: str, result: dict) -> dict | None:
     """Every face's program, or None when one of them cannot be welded.
 
-    Says in one line when programs came out of the cache: a pass that reused last run's
-    work and a pass that welded must not read the same, or the saving is invisible.
+    Says nothing here: the cache is consulted per face *inside* one pass, so a hit count
+    said at this point reads as a pass of its own and the artifact then looks welded
+    twice. The count travels in `result` and is said once, in `summary_line`.
     """
     welded: dict[str, bytes] = {}
     reused = 0
@@ -200,15 +203,29 @@ def _weld_all(plans: dict, program, log, name: str, result: dict) -> dict | None
         reused += int(hit)
         welded[face] = program_bytes
     result["reused"] = reused
-    if reused:
-        log.info(
-            "复用上次焊接 %s：%d/%d 面直接取自 %s",
-            name,
-            reused,
-            len(plans),
-            os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.BOOK_ROOT),
-        )
+    result["reused_of"] = len(plans)
     return welded
+
+
+def summary_line(name: str, result: dict) -> str:
+    """The one line one pass says about itself, whichever way its programs arrived.
+
+    A pass that welded and a pass that reused must not read the same, or the saving is
+    invisible; and they must not read as two passes either, which is what a reuse note
+    printed mid-pass did. So the hit count is a parenthesis on this line.
+    """
+    line = (
+        f"字体合并 {name}：{result['faces']} 面 {result['programs_before']} → "
+        f"{result['programs_after']} 份程序，程序存储 {result['stored_before']} → "
+        f"{result['stored_after']} B，整档 {result['before']} → {result['after']} B，"
+        "逐页文本相同"
+    )
+    if result.get("reused"):
+        line += (
+            f"（{result['reused']}/{result['reused_of']} 面直接取自 "
+            f"{os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.BOOK_ROOT)}）"
+        )
+    return line
 
 
 def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
@@ -231,6 +248,7 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
         "after": 0,
         "pages": 0,
         "reused": 0,
+        "reused_of": 0,
     }
     log = _log.get_logger("render.pdf_font_merge")
     name = os.path.basename(pdf_path)
@@ -284,17 +302,7 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
             return result
         os.replace(tmp, pdf_path)
         result["applied"] = True
-        log.info(
-            "字体合并 %s：%d 面 %d → %d 份程序，程序存储 %d → %d B，整档 %d → %d B，逐页文本相同",
-            name,
-            result["faces"],
-            result["programs_before"],
-            result["programs_after"],
-            result["stored_before"],
-            result["stored_after"],
-            result["before"],
-            result["after"],
-        )
+        log.info("%s", summary_line(name, result))
     except Exception as error:  # reported, not raised: the merge path never fails a build
         result["reason"] = f"改写失败（{error}）"
         log.warning("字体合并失败，保留合并结果 %s：%s", name, error)

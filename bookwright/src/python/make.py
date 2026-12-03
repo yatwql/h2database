@@ -345,10 +345,7 @@ def run_step(
             print(f"    {line}")
         print(f"  FAIL {name} (rc={proc.returncode})")
         return name, proc.returncode, elapsed
-    for stage, seconds in _stages.parse(proc.stdout or ""):
-        print(_stages.format_line(f"{name}.{stage}", seconds))
-        if stages is not None:
-            stages.append((f"{name}.{stage}", seconds))
+    _stages.announce(proc.stdout or "", name, LOG, stages)
     if notes is not None:
         notes.extend(_stages.skip_lines(proc.stdout or ""))
     return name, proc.returncode, elapsed
@@ -943,6 +940,9 @@ def _run_steps(args) -> int:
             print(f"  ok   {name} ({elapsed:.2f}s)")
 
     _stages.record(args.command, timed, total, stages)
+    for line in _stages.stage_table(stages):
+        LOG.info("%s", line)
+        print(f"  {line}")
     for line in _stages.delivery_summary(args.command, notes):
         print(f"  {line}")
     if args.timings:

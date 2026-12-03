@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -96,6 +97,55 @@ class StageLineTest(unittest.TestCase):
         self.assertEqual(elapsed, 11.0)
         self.assertEqual(timer.entries, [("merge", 11.0)])
         self.assertIn("stage merge 11.00s", out.getvalue())
+
+
+class AnnounceTest(unittest.TestCase):
+    """One stage line is said three ways: printed, logged, handed on."""
+
+    def test_every_line_is_printed_logged_and_handed_on(self):
+        log = mock.Mock()
+        sink: list[tuple[str, float]] = []
+        out = io.StringIO()
+        with redirect_stdout(out):
+            found = _stages.announce(
+                "  stage browser 1.25s\n  stage weld 2.50s\n", "to_pdf", log, sink
+            )
+        self.assertEqual(found, [("to_pdf.browser", 1.25), ("to_pdf.weld", 2.5)])
+        self.assertIn("stage to_pdf.weld 2.50s", out.getvalue())
+        self.assertEqual(
+            log.info.call_args_list,
+            [
+                mock.call("stage %s %.2fs", "to_pdf.browser", 1.25),
+                mock.call("stage %s %.2fs", "to_pdf.weld", 2.5),
+            ],
+        )
+        self.assertEqual(sink, found)
+
+    def test_a_step_that_printed_no_stages_says_nothing(self):
+        log = mock.Mock()
+        self.assertEqual(_stages.announce("ok\n", "to_pdf", log), [])
+        log.info.assert_not_called()
+
+
+class StageTableTest(unittest.TestCase):
+    """A finished run leaves one line per step, the step's phases gathered under it."""
+
+    def test_one_line_per_step_with_its_phases_in_order(self):
+        stages = [
+            ("to_pdf.browser", 18.98),
+            ("to_pdf.weld", 61.51),
+            ("verify_pdf.geometry", 4.41),
+        ]
+        self.assertEqual(
+            _stages.stage_table(stages),
+            [
+                "to_pdf: browser 18.98s weld 61.51s（阶段合计 80.49s）",
+                "verify_pdf: geometry 4.41s（阶段合计 4.41s）",
+            ],
+        )
+
+    def test_no_stages_means_no_table(self):
+        self.assertEqual(_stages.stage_table([]), [])
 
 
 class SkipLineTest(unittest.TestCase):

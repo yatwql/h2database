@@ -235,6 +235,52 @@ class WeldCacheTest(unittest.TestCase):
         # and the unusable entry is replaced, so the next run does reuse
         self.assertEqual(font_merge.cached_program(font_merge.weld_key(plan)), data)
 
+    def test_the_hit_count_rides_on_the_pass_line_not_on_a_line_of_its_own(self) -> None:
+        """A cache hit happens inside a pass: it must not read as a second pass.
+
+        The count used to be logged the moment the programs were in hand, which put
+        `复用上次焊接 …` in front of the pass's own `字体合并 …` line for the same artifact.
+        A log reader sees two welds, and the artifact looks welded twice.
+        """
+        plan = self.plan()
+        log = mock.Mock()
+        result: dict = {"reason": ""}
+        with self.weld([]):
+            font_merge._face_program(plan, lambda digest: b"")  # the pass that fills the cache
+            welded = font_merge._weld_all({"F": plan}, lambda digest: b"", log, "b.pdf", result)
+        self.assertEqual(welded is None, False)
+        self.assertEqual((result["reused"], result["reused_of"]), (1, 1))
+        self.assertEqual(log.info.call_args_list, [])
+        result.update(
+            faces=1,
+            programs_before=2,
+            programs_after=1,
+            stored_before=10,
+            stored_after=5,
+            before=100,
+            after=60,
+        )
+        line = font_merge.summary_line("b.pdf", result)
+        self.assertEqual(line.count("直接取自"), 1)
+        self.assertIn("1/1 面直接取自", line)
+
+    def test_a_fresh_weld_says_so_in_the_same_one_line(self) -> None:
+        result = {
+            "reason": "",
+            "reused": 0,
+            "reused_of": 2,
+            "faces": 2,
+            "programs_before": 4,
+            "programs_after": 2,
+            "stored_before": 10,
+            "stored_after": 5,
+            "before": 100,
+            "after": 60,
+        }
+        line = font_merge.summary_line("b.pdf", result)
+        self.assertNotIn("直接取自", line)
+        self.assertIn("字体合并 b.pdf：2 面", line)
+
     def test_the_switch_forces_a_fresh_weld(self) -> None:
         calls: list = []
         plan = self.plan()
