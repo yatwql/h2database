@@ -13,6 +13,8 @@
 
 ### 变更
 
+- 文档补齐并加门禁：`folder.md` 补 5 个新用例模块与 `lib/_mdtable.py`、`dist/preview/`；`scripts-and-reference.md` 补 6 个此前只存在于磁盘的脚本（`check-quick`／`check-code`／`check-docs`／`check-tests`／`check-churn`／`run-long`）；`testplan.md` 的「产物稳定性」补上每页行数／正文 pt／行距系数三项读数、「交付速度」补上 `p90`。`test_meta_taxonomy.py` 增两条守卫：每个用例模块必须出现在 `folder.md`，每个 `scripts/*.sh` 必须出现在参考表。
+
 - `--preview` 每次写之前清掉上一份（`_clear_preview()`）：交付目录有人按保留期清，预览目录此前没人管，两天积到 15 MB。`perf_baseline` 的读数增加 `p90`（每步一条）并写进基线——同一份 HTML 的 `to_pdf` 实测在 161–187s 之间摆动，只记中位看不出尾部。两项分别补了用例。
 - 台账新增两项计划（`plan-35` 减表、`plan-36` 印刷版页数与密度的取舍），各自带 `docs/plan/<主题>/` 的设计与步骤；`rf` 侧两项（`rf-144` 预览目录无保留期、`rf-145` 交付耗时方差不可见）在同一次提交内立项并修复。
 

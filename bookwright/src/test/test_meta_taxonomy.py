@@ -40,6 +40,32 @@ def module_tags(name: str) -> tuple[str, ...]:
     return ()
 
 
+class DocumentationCoverageTest(unittest.TestCase):
+    """Every suite and every wrapper is named in the document that lists them.
+
+    Two lists are hand-maintained (`folder.md` §2.3 for suites,
+    `scripts-and-reference.md` §2 for wrappers); without this, a new file appears in
+    the tree and nowhere else, which is how five suites and six wrappers went missing.
+    """
+
+    def test_every_suite_is_listed_in_the_folder_map(self):
+        path = os.path.join(os.path.dirname(TEST_DIR), "..", "docs", "managements", "folder.md")
+        with open(os.path.normpath(path), encoding="utf-8") as fh:
+            documented = fh.read()
+        self.assertEqual([n for n in suites() if n not in documented], [])
+
+    def test_every_shell_wrapper_is_in_the_reference(self):
+        root = os.path.join(os.path.dirname(TEST_DIR), "..")
+        scripts = os.path.normpath(os.path.join(root, "scripts"))
+        path = os.path.normpath(
+            os.path.join(root, "docs", "manuals", "scripts-and-reference.md")
+        )
+        with open(path, encoding="utf-8") as fh:
+            documented = fh.read()
+        names = sorted(n for n in os.listdir(scripts) if n.endswith(".sh"))
+        self.assertEqual([n for n in names if n not in documented], [])
+
+
 class TaxonomyTest(unittest.TestCase):
     def test_every_suite_declares_a_valid_tag_set(self):
         for name in suites():

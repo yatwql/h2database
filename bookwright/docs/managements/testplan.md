@@ -147,7 +147,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 归档可用 | 每次构建与交付各存一份手稿与产物的日期副本；保留窗口取自配置（默认 45 天），过期目录被清理；归档只进不进、不被构建读取 | `manuscript/archive.py` | P2 |
 | 架构约束 | 分层依赖方向、门禁只读、不硬编码路径、命名不遮蔽标准库、入口脚本均接入 make.py 步骤；控制台入口的导入闭包内不得有模块级配置读取（由架构层的用例钉住）；代码里不得出现本书专有词（词表由 `base.json [toolchain] book_vocabulary` 声明） | `check_architecture.py` | P0 |
 | 章节均衡 | 正文各章节文件的行数/图数/坐标分布（比值超目标即失败） | `balance.py` | P2 |
-| 产物稳定性 | 每份产物的页数/字节/字数/汉字数与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/data/baselines/stability.json` | P1 |
+| 产物稳定性 | 每份产物的页数/字节/字数/汉字数，以及 PDF 的每页行数/正文 pt/行距系数（排版读数，5% 容差），与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/data/baselines/stability.json` | P1 |
 | 基线清单 | `data/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
 | 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
@@ -205,7 +205,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `requirement_trace.py` | 每条需求是否有判据载体 | 只管追溯，不评判据本身是否够强 |
 | `portability.py` | 移植性：文本 `open()` 均显式 encoding；ASCII locale 下入口可运行 | 只管环境适配，不评判内容 |
 | `test_redundancy.py` | 测试套件卫生：重复用例体、被别处完全覆盖的整个套件（按 AST 追踪 `self.mod.<sym>`/`load_module`/`import_module` 绑定，同一模块的符号集是真子集且不少于四个）、无断言用例、非 TestCase 内的 test_*、同名遮蔽；松散断言（按断言接受的退出码判断，成功与失败都接受即为松散）与被子集覆盖的套件只登记存量（`data/baselines/test-redundancy.json`）、新增即失败 | 只管测试代码，不判业务 |
-| `perf_baseline.py` | 交付速度：各步骤耗时对比评审基线（`data/baselines/perf.json`；无基线时退回滚动窗口中位数），超阈值提示（默认 advisory） | 只管速度退化，不判正确性 |
+| `perf_baseline.py` | 交付速度：各步骤耗时对比评审基线（`data/baselines/perf.json`；无基线时退回滚动窗口中位数），超阈值提示（默认 advisory）。基线同时留每步的 `p90`：中位相同而尾部不同时，回退只有 p90 看得出来 | 只管速度退化，不判正确性 |
 | 顺序依赖探测（order_dependence，人工触发） | 正序/逆序各跑一次，结果不同即报；不进 `check`，慢档执行 | 只管顺序敏感性，不判正确性 |
 | `typecheck.py` | pyright 静态类型检查 | 只管类型 |
 

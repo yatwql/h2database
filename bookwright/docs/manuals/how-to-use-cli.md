@@ -17,6 +17,7 @@ bookwright/scripts/bookctl build               # 手稿 → 合并 Markdown + HT
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB
+bookwright/scripts/bookctl make deliver --preview --no-font-merge   # 预览：写 dist/preview/、跳过字体焊接（约 1.5 分钟）
 bookwright/scripts/bookctl llm-ask "解释 MVCC"  # 用配置的 provider 回答
 bookwright/scripts/bookctl make check --timings  # make.py 原样透传
 bookwright/scripts/bookctl doctor              # 依赖与环境

@@ -31,6 +31,12 @@
 | `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（三千余条用例），每次提交跑；耗时以 `check_runner.py --estimate` 的实测为准 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
+| `check-quick.sh` / `.ps1` | 只判当前 diff 能坏什么（~3 秒）：改着东西时最便宜的一道 |
+| `check-code.sh` / `.ps1` | 只跑了工具链源码该跑的门禁（2.5–13 秒），不碰手稿 |
+| `check-docs.sh` / `.ps1` | 只跑了文档/手稿该跑的门禁（<1 秒） |
+| `check-tests.sh` / `.ps1` | 只跑了测试源码该跑的门禁（<1 秒） |
+| `check-churn.sh` / `.ps1` | 列出被格式化器改过、`git diff -w` 后差异消失的文件，用于提交前复原 |
+| `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 收人 |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |

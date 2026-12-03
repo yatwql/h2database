@@ -65,6 +65,7 @@ bookwright/
   dist/                      # 交付产物（生成物，gitignored）
     <book>.md / .html / .pdf / .epub
     <book>-print.pdf         # 印刷版（按需）
+    preview/                 # `make.py deliver --preview` 的一次性产物；每次预览前清空，不进产物门禁
   docs/
     managements/             # 全部管理与规范文档（见 §2）
     manuals/                 # 使用手册：任务流水线、CLI/TUI/Web、配置、新建书、写作手法、
@@ -220,6 +221,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `__init__.py` | Shared infrastructure for the books toolchain. |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
+| `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
@@ -338,7 +340,12 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `conftest.py` | Make the unittest suite collectable by pytest, with markers from TAGS. |
 | `engine.py` | Engine that drives widgets. |
 | `widget.py` | Widget helpers. |
+| `test_env_registry.py` | Every `BOOK_*` the code reads is registered in `technical.md` §3.4. |
 | `test_app_cli_flags.py` | CLI channel: the ingest switches reach `actions.run` and nothing else. |
+| `test_render_pdf_font_merge_switch.py` | The weld's switch: the book decides, `BOOK_PDF_FONT_MERGE` overrides one run. |
+| `test_render_pdf_spacing_ratchet.py` | `CJK_SPACING`: the configured ceiling against the ratio accepted per edition. |
+| `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
+| `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
 | `test_app_scaffold.py` | The scaffold generator: the files it writes and its CLI output. |
 | `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
 | `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
