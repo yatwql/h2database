@@ -490,6 +490,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_llm_chain.py` | Priority chain, fallback and endpoint pacing (no network, no real sleeping). |
 | `test_llm_offline.py` | LLM providers offline: key resolution, mock provider and the Messages API. |
 | `test_logging.py` | Tests for the logging layer: level control, file output, rotation config. |
+| `test_make_stages.py` | The runner's stage and switch plumbing: timings, skip notes, per-run switches. |
 | `test_make.py` | Tests for the make.py driver (steps, doctor, coverage gate, CLI). |
 | `test_make_entrypoint.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_manuscript_archive.py` | Archive: one dated copy per run, and old copies aged out. |

@@ -292,10 +292,14 @@ class WeldCacheTest(unittest.TestCase):
 
 class SwitchTest(unittest.TestCase):
     def test_the_switch_is_read_through_the_config_and_defaults_off(self) -> None:
-        with mock.patch.object(font_merge._config, "THRESHOLDS", {}):
-            self.assertFalse(font_merge.enabled())
-        with mock.patch.object(font_merge._config, "THRESHOLDS", {"pdf_font_merge": True}):
-            self.assertTrue(font_merge.enabled())
+        # `enabled()` reads the environment first: a shell that exported it would make
+        # this case pass for a reason it does not name
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BOOK_PDF_FONT_MERGE", None)
+            with mock.patch.object(font_merge._config, "THRESHOLDS", {}):
+                self.assertFalse(font_merge.enabled())
+            with mock.patch.object(font_merge._config, "THRESHOLDS", {"pdf_font_merge": True}):
+                self.assertTrue(font_merge.enabled())
 
 
 if __name__ == "__main__":

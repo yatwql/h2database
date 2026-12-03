@@ -234,7 +234,7 @@
 | `BOOK_SLOW` | 人 / `--full` | 让 `test`、`cover` 跑 `tier_slow` 用例 |
 | `BOOK_LLM_INGEST=1` | 人 | 让源码成书那一步用 LLM 起草导读/小结（等价 `--llm`，只影响本次运行） |
 | `BOOK_PDF_FONT_MERGE=0/1` | 人 / `make.py --no-font-merge` | 本次是否焊接字体程序：关掉省约 1 分钟/版，代价是体积大 31% |
-| `BOOK_WELD_CACHE=0` | 人 / `make.py --no-weld-cache` | 本次不用上次的焊接结果，从头焊一遍（对照组用）。命中时不重焊，直接取回上次的程序字节，产物与重焊逐字节相同 |
+| `BOOK_WELD_CACHE=0` | 人 / `make.py --no-weld-cache` | 本次不用上次的焊接结果，从头焊一遍（对照组用）。命中时不重焊，直接取回上次焊出的程序字节；整档会重新写一次，逐字节不保证相同（等价性由合并期自检保证：页数不变 + 逐页文本逐字符相同） |
 | `BOOK_DIST_SUBDIR` | 人 / `make.py --preview` | 交付产物整体下沉一级（`dist/preview/`），产物门禁读 `dist/` 根，因此看不见预览 |
 | `BOOK_ALLOW_SYSTEM_PYTHON=1` | 人（调试）/ CI | 放行「不是 `.venv` 里的解释器」，交付流程不用 |
 | `BOOKS_DIR` | 人 / `--books-dir` | 换一批候选书所在的目录（多书切换） |

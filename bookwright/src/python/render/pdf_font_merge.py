@@ -29,9 +29,10 @@ count survives, every page's text is character-for-character the same, and the f
 smaller — the same shape of rule as `render/pdf_size.py` and `render/pdf_shared_forms.py`.
 Anything else (a face without a table, a code the tables cannot explain, a glyph table the
 writer cannot read) leaves the file as the merge wrote it and says why in one line, because
-a silent no-op reads exactly like a pass that bought nothing. One pass says one line per
-artifact (`summary_line`): the cache is consulted inside the pass, so a hit is a parenthesis
-there rather than a line of its own.
+a silent no-op reads exactly like a pass that bought nothing. One pass closes with one line
+per artifact (`summary_line`), and says nothing else unless it has something to warn about
+(codes it had to skip): the cache is consulted inside the pass, so a hit is a parenthesis on
+that line rather than a line of its own.
 """
 
 from __future__ import annotations
