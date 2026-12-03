@@ -1,0 +1,91 @@
+# 自我审查问题记录
+
+> 软件：bookwright — 源码分析成书工具 v0.5
+> 版本：v0.5
+> 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
+> `technical.md`），不复述变更清单（看 `changelog.md`）。
+> **编号源**：`rf-next = 138`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-137，
+> 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
+
+**状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
+（当前版本，发布时整节归档）、`归档`（`docs/archive/` 下的历史台账）。不写「已解决」
+「已处理」「已完成」等同义词，换词就等于换状态，台账会分不清。
+
+---
+
+## 待处理
+
+按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
+（`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
+分档表都是空的。
+
+### H1 — 高风险：不做的风险高（尽快执行）
+
+入选标准：同一事实在两处声明且已有分歧、或门禁判不出来的冲突，留着就会产生新漂移。
+
+| # | 问题 | 修复方向 |
+| --- | --- | --- |
+| rf-137 | **构建会改写手稿源文件**：`manuscript/cover.py` 是 `build` 组的一步（`make.py` 的 `cover_stats`），它把行数/图数/坐标数直接写回 `bookwright/data/manuscript/cover.md`。后果：每次构建都把 `cover.md` 弄脏，于是每次构建后都要 `git checkout` 一次；它违背仓库自己的边界——「手稿只存在于 `data/manuscript/`，产物只存在于 `dist/`」，而且让「手稿是事实源」这句话不成立（事实源被构建改写了）。更麻烦的是它把日期写进手稿，于是同一天多次构建会产生无意义的 diff | **方向**：统计值改为**渲染期注入**——`cover.py` 只算出事实（写入 `dist/` 下的派生文件或直接进合并稿），`merge`/`to_html` 在生成封面时替换占位符；手稿里保留占位符而不是数字，这样手稿稳定、构建可重复、也不会再出现「构建后必须回退」的操作。验收：连续两次 `make.py build` 后 `git status` 在 `bookwright/data/manuscript/` 下为空；封面上的行数/图数/坐标数与统计一致；`content_volume`/`structure` 绿 |
+| rf-125 | 重复句从 21 涨到 59（+181%），集中在模板化句式（「这不是细节，而是…」「换句话说…」）；句数同时从 5,418 涨到 6,254（+15.4%），说明不是稿子变多是句式变像 | 先量再写：用 `lib/metrics` 的重复句判据逐章列出现存重复句及位置，把「同一章同一句式 ≥3 次」的段落改写为直接陈述；`audit/style` 增一条「同章同句式超阈值」的 WARN，防止再长回来。验收：重复句回到 ≤ 25，`style.py` WARN 为 0 |
+| rf-126 | 表格从 80 张 / 651 行涨到 131 张 / 1,086 行，最宽 40→60 列，HTML 真表格 1→129：页数上涨的主因（rf-116 已二分确认），且 60 列的表格在 A4 版心内必然换行或缩字（复量后更正：“60 列”是**围栏块**宽度，不是 Markdown 表的列数：本稿 Markdown 表 `table_cols_max` 一直是 5，见右栏实测） | 两张方向：①超 `ascii_max_cols` 宽度的表格改「拆表」（按主键分组）或改图示；②`to_html` 给宽表加 `table-layout` 与列宽策略，让窄列不抢宽列。验收：宽表（>40 列）归零或全部走拆表、页数下降 ≥20 页、`ascii`/`smart` 门禁绿。**已实测（宽度口径、已改项、幸存者）**：宽度以 `base.json [toolchain]` 的 `ascii_max_cols` = 100 **显示列**作预算（中文按 `_mdutil.display_width` 计两列），表格的两种形态分别量——Markdown 表按**列数**（渲染时按列重排，列数才决定格宽），画在 `text` 围栏里的 ASCII 表按显示列。`lib/metrics` 在章节树与合并稿上读数一致：改前 **131 张 / 1,086 行 / 最宽 5 列 / 列数不齐 0 行**，改后 **133 张 / 1,104 行 / 最宽 5 列 / 列数不齐 0 行**。所以「最宽 40→60 列」对本稿的 Markdown 表不成立，`table_cols_max` 是 5；能过 60 的是**围栏块**宽度（`max_block_cols`，改前 245、改后 119）。据此：①Markdown 表侧没有宽表，133 张（改前 131 + 由围栏表转来 2 张）**一张都不拆**；`style.json [quality]` 的 `max_table_rows` = 20 是本稿唯一的表格形状硬约束，超它的 4 张（`ch1-2` 23 行、`ch7` 21 行两张、`ch6-1` 21 行）都是「键 → 说明」型清单，拆行只多一个表头加 1em 表距、并不减宽，记为幸存者保留。②真正超 `ascii_max_cols` 的是画在围栏里的 ASCII 表（how-to-write §4.3 已禁止把表放进围栏）：它们不能重排，只能缩字或裁切，本片改三处——`ch6-2` 的「驱逐场景总结」101 列 4 列表（行被折成两行）改为 Markdown 表 5 行，`ch6-3` 的「关键字分类表」105 列改为 Markdown 表 9 行（折行的关键字并回一格），`ch6-3` 一段 246 列正文被围进 `text` 围栏、恢复为正文段落（文字未改）；逐格保留原字面，只解开物理折行。改后 `wide_blocks` 11→9、`max_block_cols` 245→119，带框线的围栏表宽度 >60 的从 4 个降到 2 个、>100 的从 3 个降到 1 个。保留两个：`ch6-3` 图 6-93 的 Token 序列框（103 列）与 `ch7` 图 7-8 的时间线（100 列）是示意图，不是数据表，改成表格会丢掉图形。门禁 `smart`/`structure`/`readability`/`style`/`style_rules`/`content_volume`/`claims`/`evidence`/`balance_check` 全绿；页数未测（本片未重建交付），所以方向②（`to_html` 的 `table-layout`）仍未做，本项保持待处理 |
+| rf-123 | 印刷版每章各带一份装饰，产生 26 个 Form XObject（标准版 7 个），多出的 19 个、体积比标准版还大 82 KB——而页数更少 | 装饰共享成单一对象的方向保留，已另立 rf-132；「清掉不可达对象」不实施 | **已实测（前提不成立，不改）**：前提「19 个 Form/pattern 无人引用」不成立——从 `/Root` 出发的活体可达性遍历（pikepdf，0.19 s）读出：印刷版 3,957 个对象中 3,927 个可达、**26 个 Form 全部可达**；标准版 3,902 / 3,872、**7 个 Form 全部可达**。两个文件里唯一不可达的只有 PDF 结构容器（28 个 `/ObjStm` + 1 个 `/XRef` + 1 个 info 字典），**没有任何内容对象不可达**，所以也不需要写清理步骤：`render/pdf_size.shrink` 走的 qpdf 保存本来就只写可达对象（对照实验：往文件里加的合成孤儿对象在同一个往返里被丢掉）。那 19 个对象被画出来，代表链路：页 (66,0) 的 `/Resources /Pattern /P13` → 平铺 pattern (2219,0) → `/Resources /ExtGState /G3` = (68,0) → `/SMask /G` → Form (2220,0)，而该页内容流里 `/P13 scn` 出现两次；它们就是 `print_profile.PRINT_CSS` 里 `#content h1::before { background: linear-gradient(...) }` 逐章生成的渐变软掩码（合计约 1.3 KB），删掉等于删掉章首横幅。基线不变：标准版 849 页 / 9,032,403 B / 7 Form，印刷版 830 页 / 9,114,240 B / 26 Form（+81,837 B）；把整份 `print_profile` 去掉后重建成 9,032,403 B、与标准版逐字节相同——那 82 KB 全部是印刷版自己的**版面载荷**，不是重复对象，清不可达对象也省不掉它 |
+
+
+### H2 — 价值明确、成本可控（下批排期）
+
+入选标准：收益明确、影响面可圈定，不涉及结构改动。
+
+| # | 问题 | 修复方向 |
+| --- | --- | --- |
+
+### H3 — 持续监控：兼容残留
+
+> **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
+> 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，
+> 本文件只留盘点结论。
+
+入选标准：需先确认数据契约再动，当前不影响行为正确性。
+
+**盘点口径**（下次盘点照此执行）：逐类比对「旧配置项 / 旧配置文件 / 旧数据文件 /
+旧数据文件结构 / 旧缓存结构 / 旧内部 API」；只有「旧版本产物能让当前版本**行为不正确**」
+才算本类待办，仅「旧文件还能读」不算。
+
+**盘点结论**：`book.toml` 缺表即视为未配置（不回落默认值）；`base.json` / `style.json`
+缺文件时回落单文件 `config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`
+与 `data/baselines/` 只读、不参与构建（体积账本已并入各快照的 `manifest.json`）；`data/state/` 每次 ingest 重建，
+无兼容面。
+
+| # | 问题 | 修复方向 |
+| --- | --- | --- |
+
+### 登记 — 文件膨胀（不阻塞，只留拆分方向）
+
+预算以 `style.json [limits]` 为准（`file_length.py` 的 `budgets()`），四档均须在配置里显式声明；
+`file_length.py` 判红并校验本表行数与实测一致。下表登记达预算 65% 以上、需要预留拆分方向的存量：
+
+| 文件 | 现状与拆分方向 |
+| --- | --- |
+| `src/python/ingest/chapters.py` 880 行 | 占比 97%，章节正文已按小节组拆成模块版图 / 接口坐标 / 阅读路径 / 设计权衡 / 深读要点 / 术语 / 小结 / 视角 / 检查清单九个助手（每章事实只在 `_chapter_context` 算一次），剩余方向是骨架生成与语言适配调用两段（事实块标记与刷新已拆到 `ingest/factblocks.py`） |
+| `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
+| `src/python/lib/_config.py` 882 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着 900 行上限，不得整文件重排**：一次格式化就把它从 896 行推到 916 行并判红，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
+
+## 已修复
+
+只保留**当前版本**修复的条目；已发布版本的台账在 `docs/archive/` 下（见文末索引）。
+「修复与证据」写的是落地了什么、以什么为准，不再需要回看对话。
+
+| # | 问题 | 修复与证据 |
+| --- | --- | --- |
+| rf-124 | 分章渲染把 6 个字体族切成 152 份字体程序（约 18 KB/份，合计 2.67 MiB，两版相同）：每章一个 PDF 分卷，每卷各自做一次字体子集 | **已修复**：不动分卷，在合并之后把各分卷的程序焊成每面一份（`render/pdf_font_merge.py`：采集 → 归并 → 焊接 → 每页内容流重写），开关 `pdf_font_merge` 打开。**「任」后多一个空格的根因（字形级证据）**：`/W`、`/ToUnicode`、`TJ` 三者都不是——改写把「任」分到新码位 **0x0020**（标准版第 50 页 `/F6` 的 `Tj <0020>`，基线同一字形是 `Tj <1C93>`；两边该字的宽度都是 1000：新面 `/W` 无例外项、`/DW` 1000，基线面同样 `/DW` 1000）。问题在 pypdf 的口径：一个面的 `/ToUnicode` 里没有空格时，它的「空格码」回落成 `空格`（`_get_space_char`），于是拼作 0x20 的字形一律按空格计宽——`character_widths` 查不到就强制 200（pypdf 提取时 `space_width` 的默认值），「任」被算成 1/5 em（累计 `str_widths` 16,000 → 3,200），而它实际前进 12.35pt（缩放 0.75 × 16pt），越过「上一字形宽 + 空格宽」阈值（13.2 → 3.6）就插一个空格。全量扫过两版：基线 **0 页**、改写稿 **83 页**出现「非空格字形按空格计宽」，其中 **27 页**越过阈值，正是那 27 页，没有第二种成因。**修法**：0x0020 只给 `/ToUnicode` 是空格的字符（`SPACE_CODE` / `_unassigned`），别的字形跳过该码，焊出的程序里这一码是 `.notdef` 占位、`/W` 不给例外、`/ToUnicode` 不给条目。**实测（同一份 HTML、同一页框，开关开／关各重建一次，双版）**：程序 **152 → 6**（一面一份），程序存储标准版 2,811,137 → 177,801 B、印刷版 2,811,376 → 177,795 B（各 −2.51 MiB）；整档 9,038,744 → 6,161,311 B、9,114,572 → 6,244,827 B（各 −2.74 MiB）；页数 **849 / 831** 不变，657 条大纲条目（标题、层级、页号）逐条相同；逐页抽取文本 **849/849**、**831/831 逐字符相同**（不是折叠空白后），全量扫描「按空格计宽」0 页；`verify_pdf` 与 `verify_pdf --print` 双版绿，`TEXT_LAYER` 覆盖合并稿、`CJK_SPACING` 0.028（标准版，与基线同值）／0.019（印刷版）、`FONT_SWAP` 6 族与记录一致。开关落在书里（`data/config/base.json` 的 `pdf_font_merge: true`），工具链缺省仍是 false：本书是唯一用这份字体栈与这批分卷量过的书，别的书不该继承这个结论 |
+| rf-136 | 架构审计的其余 P1：打包默认里混入了某本书的内容；源码坐标与摘录解析的形状被三处各写一遍；同一概念有八种拼写路径 | 按「一条规则一处实现」收口：坐标/摘录形状下沉到已有 `lib/_mdutil`、拼写收成一个枚举或常量、打包默认里只留通用值。逐条附证据后再动 | **已修复**：①打包默认不再描述某本书（`.java`/`org.h2`/`language: java`、模板里的 `org.h2` 句、本书术语表与 H2 类名），删除两个无读者的键，行为不变用旧/新默认的配置快照逐项比对证明；②坐标/摘录形状收口到 `lib/_mdutil`；③新增 `lib/_layers.py`，`check_architecture`/`claims`/`gate_trace`/`llm_policy` 从其派生 |
+| rf-135 | 门禁自己看不见债：`audit/test_redundancy.py` 的 LOOSE-ASSERT 是词法判据，**37 条现存用例绕过去**；SUBSUMED 看不见主导写法 `self.mod.<sym>`，于是「真实套件无重复」那条一直绿着说假话 | 补齐两种判据（按 AST 取断言对象，而非正则匹配断言文本），并在同一片里用现存 37 条做回归基准；判据变严后出现的存量项进基线、棘轮只许降 | **已修复**：判据改读 AST（含别名），SUBSUMED 从 17 个文件扩到 158 个、LOOSE-ASSERT 开始判 36 条退出码用例；抓到 1 条真违规并修掉，3 个被吞掉的套件进基线（`data/baselines/test-redundancy.json`，登记 `KNOWN`、棘轮、移除即 exit 1）。耗时 1.72s → 1.8s |
+| rf-134 | 一批用例**删掉被测行为仍然通过**：`test_scenarios_matrix.py:68` 的换行断言 `assertNotIn('\r\n', text.replace('\r\n','') and '')` 右值恒为 `''`，永远成立；同一文件 `:82-92` 的 `test_each_language_fixture_digests` 从不使用参数 `language`；`test_gate_entrypoints.py:85,106,116,120,124,139` 的「每个门禁都能跑/支持 `--json`」几处断言抓不住失败；`test_config.py:26-79` 的第一层用例直接读真实书且无 `skipUnless`，违反 `testplan §2.1.1` | 逐个改成能判红的形式：断言真实产物的属性（换行要读二进制或 `newline=''`）、把参数真正用上、门禁用例断言退出码与输出结构、读真书的用例改夹具或加 `skipUnless` 并写明它多证了什么 | **已修复**：换行维度改读字节并断言每支前提；语言用例真正使用参数；门禁用例断言退出码与报告形状（`SystemExit("error: …")` 不再当成功）；`test_config` 四组真书用例合并为一个 `skipUnless(REAL_BOOK)` 并写明多证了什么 |
+| rf-133 | 版式这套「可覆盖的键」被声明了**四份**，而门禁只认其中一份：`_defaults/layout.json`（29 键，`lib/layout.py` 逐个读）、`config-schema.json` 只登记 12 个 `layout_*`、`print_pdf.CALIBRATION_KEYS` 21 个、`how-to-config.md` 文档 24 个。后果：`layout_page_size`、`layout_page_margin`、`layout_code_px`、`layout_column_px`、`layout_para_gap_em`、`layout_heading_gap_*` 等**约 20 个真的被读取的键在 `base.json` 里写一次就会判 `UNREGISTERED`**；同一条「版式键清单」有两套事实源，必漂 | 以 `layout.json` 为唯一清单：`config_schema` 的登记行由它生成或逐键对齐（一条用例断言两边集合相等），文档表只做人读的解释。顺带：`[paths].state`/`[paths].baselines` 有登记行但无人读、`_defaults/layout.json` 与书的 `base.json` 重复存同一值、某处读者硬编码回落与打包默认值不一致 | **已修复**：`layout.json` 成为唯一清单（新增 `print` 表、`layout.py` 发布 `KEYS`），`_config_schema` 从它派生全部 `toolchain.layout_*` 登记行（删掉 12 条手写行），`print_pdf.CALIBRATION_KEYS` 同源并退役无人读的 `layout_scale_min`；`doc_drift` 增 `check_layout_keys()`，手册改为解释而非第四份清单。顺带清掉无人读的 `[paths].state`/`baselines`、`base.json` 里重复的三个档位默认值、两处与默认值不符的硬编码回落 |
+| rf-131 | 发布档的三件事都没有：10 分钟复用窗口只看 `HEAD` 与工作树，不看 `dist/` 是不是那次 `deliver` 产出的——在全新克隆、或删过产物的检出上，`p2` 会复用一份「没跑过 deliver」的通过记录；`p1` 通过后 `p2` 仍从头跑同一批步；`{build,lint,gates} ∥ {tests,order} ∥ {slow}` 的泳道并行没有 | **已修复**：先按职责拆再落地——`check_runner.py` 拆出 `check_record.py`（运行记录：`report_paths`／`produced_artifacts`／`_log_size`，内部调用一律经模块属性，用例的 patch 点因此仍只有一个）与 `check_lanes.py`（相位与泳道），入口行为不变。①**复用窗口自证产物**：运行记录写明自己写进 `dist/` 的文件与大小（`STEP_ARTIFACTS` → `artifact_paths()` → `produced_artifacts`），`check_record.artifacts_intact()` 要求这些文件仍在、且 mtime 不早于那次运行的开始时间，否则不复用；`test_a_cached_run_whose_artifact_is_gone_is_worth_running` 与 `…_older_than_it_is_worth_running` 各钉一条。②**跨档复用**：`SUBSUMES = {"p2": ("lint", "gates", "tests")}`，同 `HEAD`、干净工作区、窗口内通过的 `p1` 可顶替 `p2` 的这三步，且只借它记录里真有、标记也相同的步；`test_a_passing_p1_answers_lint_gates_and_tests_for_the_release` 钉住借走哪三步、`deliver`／`slow`／`order`／`artifact-gates` 仍归 `p2` 自己。③**泳道并行**：`PHASES` 是档位的相位表（`build` 独占第一相位；`deliver` 与 `{lint, gates}` 同相位；`{tests, order, slow, artifact-gates}` 收尾），`phases_for()` 对没有相位表的档位退化成「一相位一泳道」的原有顺序；`test_the_probe_reads_a_borrowed_report_and_runs_its_own_otherwise` 与 `phases_for` 的用例把借报告与分批两件事都钉住。`deliver` 不得与任何 pytest 会话同相位的硬约束写在 `PHASES` 的注释里（会话首尾对 `dist/` 与 `logs/` 做快照），不是靠记性 |
+| rf-132 | 章首横幅是同一份装饰逐章重复：印刷版比标准版多 19 个 Form（逐章渐变软掩码）；点线目录与章首横幅都逐处重排，隔离重建成对测得点线 −20,825 B（目录重排、870 页）、单章横幅 −3,279 B，即把装饰共享最多省约 25 KB，对象数按实测记录而不是设体积门槛 | **已修复**：新增 `render/pdf_shared_forms.py`，把「画的是同一件事」的 Form 收成一份、各页的资源改指向它。比较键不做逐字节比对：先按被引用对象的摘要重命名每个资源名（渲染器逐页给样式编号，同一份渐变在这一章叫 `/P9`、下一章叫 `/P11`），再比字典、内容流与资源摘要；`/BBox`、`/Matrix` 或资源不同的 Form 一律不动，合并只能改对象住在哪，不能改一页画什么。**实测（同一份 HTML、同一页框，改前改后各跑一次 `make.py print`）**：829 页 → 829 页，Form 26 → 11、着色 pattern（PatternType 2）44 → 29（其中章首横幅 19 → 4）、对象 3,970 → 3,940，9,214,640 → 9,208,964 B（−5,676 B，−0.06%）。19 处章首横幅里 16 个只差资源编号，收成 1 个共享对象；另 3 个（`223,630,140×7`、`214,638,131×7`、`170,676,95×5`）尺寸与位置各不相同，合并会挪动或缩放横幅，故不并。**版面不变**：`verify_pdf --print --require-toc-links` 改前改后均绿（829 页、657 条大纲、657 条目录项、`TEXT_LAYER` 覆盖合并稿）；整份文件 36dpi 逐页栅格 **829/829 页逐字节相同**，章首页（第 35、51 页）300dpi 逐字节相同，横幅渐变采样像素改前改后同值（`(30,107,194)` → `(165,196,231)`）。体积只报不判：同一份未改代码的重建已在 `dist/` 上量到约 100 KB 的漂移，字节数当门槛会假红 |
+
+## 归档
+- [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — v0.1
+- [`archived_review-findings.0.2.md`](../archive/v0.2/archived_review-findings.0.2.md) — v0.2
+- [`archived_review-findings.0.3.md`](../archive/v0.3/archived_review-findings.0.3.md) — v0.3
+- [`archived_review-findings.0.4.md`](../archive/v0.4/archived_review-findings.0.4.md) — v0.4

@@ -1,0 +1,11 @@
+# Runtime extras for the books toolchain.
+#
+# Dependency management is single-source: every line is an exact pin (==), and
+# bookwright/.venv is the only interpreter that runs the toolchain. `make.py doctor`
+# reports interpreter drift, and src/test/test_dependency_contract.py fails when
+# a name here stops matching the modules make.py declares in OPTIONAL_TOOLS.
+# Install with: bookwright/scripts/bootstrap.sh
+pypdf==7.1.1          # PDF reading/writing: verify_pdf, pdf_toc_links, print_pdf, to_pdf
+playwright==1.65.2    # Chromium rendering: to_pdf, print_pdf, pdf_from_html
+defusedxml==0.7.1     # hardened XML parsing in verify_epub (optional, recommended)
+pikepdf==10.18.2      # qpdf bindings: the structure-only size pass in pdf_size.py

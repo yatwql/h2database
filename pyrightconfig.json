@@ -1,72 +1,72 @@
 {
   "venvPath": ".",
-  "venv": "books/.venv",
+  "venv": "bookwright/.venv",
   "include": [
-    "books/src/python",
-    "books/src/test"
+    "bookwright/src/python",
+    "bookwright/src/test"
   ],
   "executionEnvironments": [
     {
-      "root": "books/src/python",
+      "root": "bookwright/src/python",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/lib",
+      "root": "bookwright/src/python/lib",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/audit",
+      "root": "bookwright/src/python/audit",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/manuscript",
+      "root": "bookwright/src/python/manuscript",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/render",
+      "root": "bookwright/src/python/render",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/test",
+      "root": "bookwright/src/test",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/ingest",
+      "root": "bookwright/src/python/ingest",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/ingest/languages",
+      "root": "bookwright/src/python/ingest/languages",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     },
     {
-      "root": "books/src/python/app",
+      "root": "bookwright/src/python/app",
       "extraPaths": [
-        "books/src/python/lib",
-        "books/src/python"
+        "bookwright/src/python/lib",
+        "bookwright/src/python"
       ]
     }
   ],

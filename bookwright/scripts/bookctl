@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Thin wrapper: run the books toolchain without typing python paths.
+#
+# The toolchain is a general method; a book is an input it is pointed at. `bookctl new`
+# scaffolds one from configuration and templates — nothing in the toolchain is written
+# per book, so a second book needs no code change.
+#
+#   bookwright/scripts/bookctl status            # book + config + LLM status
+#   bookwright/scripts/bookctl analyze           # source -> manuscript
+#   bookwright/scripts/bookctl build             # manuscript -> markdown + html
+#   bookwright/scripts/bookctl check             # every quality gate
+#   bookwright/scripts/bookctl test [--full]     # test suite
+#   bookwright/scripts/bookctl deliver           # PDF + EPUB on demand
+#   bookwright/scripts/bookctl llm-ask "问题"     # ask the configured provider
+#   bookwright/scripts/bookctl make <args...>    # raw make.py passthrough
+#   bookwright/scripts/bookctl doctor            # dependency / environment report
+#
+# Interpreter resolution: bookwright/.venv -> $PYTHON -> python3.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BOOK_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP="$BOOK_DIR/src/python/app/cli.py"
+SCAFFOLD="$BOOK_DIR/src/python/core/scaffold.py"
+MAKE="$BOOK_DIR/src/python/make.py"
+
+if [ -z "${PYTHON:-}" ] && [ -x "$BOOK_DIR/.venv/bin/python" ]; then
+  PYTHON="$BOOK_DIR/.venv/bin/python"
+fi
+PYTHON="${PYTHON:-python3}"
+
+if ! command -v "$PYTHON" >/dev/null 2>&1 && [ ! -x "$PYTHON" ]; then
+  echo "error: python not found (run bookwright/scripts/bootstrap.sh)" >&2
+  exit 2
+fi
+
+action="${1:-help}"
+shift || true
+
+case "$action" in
+  new)    exec "$PYTHON" "$SCAFFOLD" "$@" ;;
+  make)   exec "$PYTHON" "$MAKE" "$@" ;;
+  doctor) exec "$PYTHON" "$MAKE" doctor ;;
+  help|-h|--help)
+    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    exec "$PYTHON" "$APP" "$action" "$@"
+    ;;
+esac
