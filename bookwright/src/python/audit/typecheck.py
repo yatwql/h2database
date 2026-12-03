@@ -2,7 +2,7 @@
 """Run the static type checker over the toolchain (optional gate).
 
 Uses pyright when it is on PATH (CI installs it); otherwise reports a skip and
-exits 0 so local runs stay usable. Configuration: pyrightconfig.json.
+exits 0 so local runs stay usable. Configuration: `pyrightconfig.json` here.
 
 Usage:
   python typecheck.py
@@ -22,8 +22,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors
-
-REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,7 +45,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     proc = subprocess.run(
-        [*command, "--outputjson"], capture_output=True, text=True, cwd=REPO_ROOT, check=False
+        # the config sits in the book, so the checker runs from there: pyright walks
+        # up from its cwd and would otherwise miss the config below the repository root
+        [*command, "--outputjson"],
+        capture_output=True,
+        text=True,
+        cwd=_config.BOOK_ROOT,
+        check=False,
     )
     try:
         payload = json.loads(proc.stdout or "{}")

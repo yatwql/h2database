@@ -1,0 +1,74 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": [
+    "src/python",
+    "src/test"
+  ],
+  "executionEnvironments": [
+    {
+      "root": "src/python",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/lib",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/audit",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/manuscript",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/render",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/test",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/ingest",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/ingest/languages",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    },
+    {
+      "root": "src/python/app",
+      "extraPaths": [
+        "src/python/lib",
+        "src/python"
+      ]
+    }
+  ],
+  "pythonVersion": "3.11"
+}
