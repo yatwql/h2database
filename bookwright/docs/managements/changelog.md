@@ -13,6 +13,8 @@
 
 ### 变更
 
+- `CLAUDE.md` 增「发现问题就立项」：新功能/新能力进 `plan.md`（`plan-N`），缺陷、自审发现、文档与代码不一致、性能回退进 `review-findings.md`（`rf-N`），先立项再动手，做完把结论写回同一条；同节记下命令一律用 `bookwright/.venv/bin/python` 的理由（本机无 `python`，`python3` 是系统解释器，`make.py` 存在 `.venv` 时会拒绝它）。
+
 - 发布清单从 `dist/` 移到 `data/releases/release-<版本>.json` 并入库：它是发布证据（版本、书/源码上下文、commit、五份产物的字节与 SHA-256），而 `dist/` 可再生、`logs/` 会按保留期滚动删除——放在前者会被 `rm -rf dist` 丢掉，放在后者会被当成垃圾清掉。`manifest_path()` 只算路径，目录由 `write_manifest()` 在写入前创建。
 
 - 表格列宽可自适应（`lib/_mdtable.py`，默认**关闭**）：按「每列最宽单元格的显示宽度」算占比（中文记两列），夹在 `style.json [quality]` 的 `table_col_min_pct`／`table_col_max_pct` 之间再归一到 100%，列数与区间冲突时按列数撑开或收窄；列数达到 `table_fixed_from_cols` 才输出 `<colgroup>` + `table-layout: fixed`，且折行规则只作用于固定列宽的表。**实测代价**：本书开启后标准版 849 → 965 页（+13.7%）、印刷版 831 → 858 页，因此保持关闭——想用的书要先量自己的页数。另：印刷版渲染用的 staging HTML 从 `dist/` 移到 `data/tmp/`，被强杀的构建不再往交付目录里留文件。
