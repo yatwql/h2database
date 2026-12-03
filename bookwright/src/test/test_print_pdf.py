@@ -24,7 +24,34 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 _MISSING = object()
 
-TAGS = ("layer:infra", "tier:fast")  # fake chromium engine: no browser
+TAGS = ("layer:infra", "tier:fast")  # fake chromium engine, except where noted
+
+
+def _browser_installed() -> bool:
+    """Whether a Chromium build is present for the two cases that take the real path.
+
+    `main()` also runs the print-grade render, which needs a browser: the `engine=`
+    seam below covers the split renderer only. CI's fast job installs the package but
+    not the browser, so those cases state the dependency instead of failing there.
+    """
+    if importlib.util.find_spec("playwright") is None:
+        return False
+    root = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    if root and not os.path.isdir(root):
+        return False
+    from playwright.sync_api import sync_playwright
+
+    try:
+        with sync_playwright() as playwright_api:
+            browser = playwright_api.chromium.launch(headless=True)
+            browser.close()
+        return True
+    except Exception:
+        return False
+
+
+HAS_BROWSER = _browser_installed()
+BROWSER_SKIP = "needs an installed Chromium (playwright install chromium)"
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
@@ -319,6 +346,7 @@ class PrintEditionTest(unittest.TestCase):
             with mock.patch.object(self.module._config, "THRESHOLDS", dict(base, **{key: value})):
                 self.assertNotEqual(self.module.calibration_key(), reference, key)
 
+    @unittest.skipUnless(HAS_BROWSER, BROWSER_SKIP)
     def test_the_adaptive_flag_hands_the_solver_to_build(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         numbers = {"body_px": 13, "line_height": 1.4, "code_px": 9.0, "scale": 0.8}
@@ -423,6 +451,7 @@ class PrintEditionTest(unittest.TestCase):
             )
         self.assertEqual(code, 1)
 
+    @unittest.skipUnless(HAS_BROWSER, BROWSER_SKIP)
     def test_main_returns_zero_on_success(self):
         page = SplitPage(self.pdf, self.parts, self.headings)
         with redirect_stdout(io.StringIO()):

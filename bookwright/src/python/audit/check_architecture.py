@@ -402,7 +402,9 @@ def _shape_problems(tree: ast.AST, rel: str, layer: str) -> list[str]:
 
 
 SPAWN_FUNCS = ("run", "call", "check_call", "check_output", "Popen")
-SLEEP_HOME = os.path.join("lib", "_llm.py")
+# forward slashes on purpose: the comparison normalises the module's path the same
+# way, and on Windows `os.path.join` would build `lib\_llm.py`, which never matches
+SLEEP_HOME = "lib/_llm.py"
 
 
 def _wait_policy_problems(tree: ast.AST, rel: str) -> list[str]:
