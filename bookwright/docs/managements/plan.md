@@ -4,14 +4,14 @@
 > 版本：v0.5
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 35`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-34，
+> **编号源**：`plan-next = 37`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-36，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
+在办 5 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 2 项（**plan-35**、**plan-36**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -40,6 +40,26 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
+
+#### `plan-35` 减表：把表格总量压回提出时的量级
+
+**现状**：表格 80 → 133 张、表行 651 → 1,104（与 2026-06-15 产物同口径），标准版 843 → 849 页、印刷版 738 → 831 页（+12.6%）。工具链侧的两个方向已经处理完并收口：宽表拆分完成（超版心宽度块 14 → 9、最宽代码行 2,187 → 1,189 列），列宽自适应实现后因页数 +13.7% 被否决（默认关闭）。剩下的是内容决策：表格是写进去的。
+
+**动作**：逐章列出表格数与表行数，把「键 → 说明」型大表改两列清单或并入正文；`max_table_rows` 超限的 4 张（`ch1-2` 23 行、`ch7` 21 行两张、`ch6-1` 21 行）先处理；两处示意图（`ch6-3` 图 6-93、`ch7` 图 7-8）保持原样，它们是图不是数据表。
+
+**验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
+
+**事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
+
+#### `plan-36` 印刷版页数与正文密度的取舍
+
+**现状**：印刷版正文 5.7 → 9.7 pt、行距系数 1.211 → 1.464、每页行数 84 → 51，页数 738 → 831（+12.6%），字节反而 −12.9%。字号变大是「可读性优先」的结果，但页数上涨的成本（纸张、印刷）没有对应的决策记录；`stability` 已把 页数／字节／每页行数／正文 pt／行距系数 五项记进基线，但「接受哪一档」仍是人未决定的。
+
+**动作**：给 `layout_print_lead_target` 与 `layout_print_chars_per_line` 各定两档（现状 / 更紧一档），各跑一次 `make.py print`，把页数、正文 pt、行距系数、`DENSITY` 与 `CODE_LEAD` 读数记下来；选定一档并写进 `technical.md` 的版式表，另一档作为注释说明为何没选。
+
+**验收**：版式表里出现该档的四个数字与选择理由；`stability` 的印刷版五项与所选档一致；`verify_pdf --print --require-toc-links` 绿。
+
+**事实位**：设计与分档计划在 `docs/plan/print-density/design.md` 与 `docs/plan/print-density/plan.md`；实现是 `render/print_profile.py`、`lib/_defaults/layout.json`、`data/config/base.json [toolchain]` 的 `layout_print_*`；读数 `lib/pdf_layout.py`。
 
 ### P4 — 先决门槛未过，暂缓
 

@@ -426,6 +426,26 @@ class RunSwitchTest(unittest.TestCase):
             self.make._apply_run_switches(self.args(preview=True))
             self.assertEqual(os.environ.get("BOOK_DIST_SUBDIR"), "preview")
 
+    def test_clearing_a_directory_that_does_not_exist_is_not_an_error(self):
+        # the first preview run: nothing to clear, and nothing gets created either
+        self.make._clear_preview()
+        self.assertFalse(os.path.exists(os.path.join(self.root, "dist", "preview")))
+
+    def test_a_preview_that_cannot_be_deleted_does_not_fail_the_build(self):
+        folder = os.path.join(self.root, "dist", "preview")
+        os.makedirs(folder, exist_ok=True)
+        with mock.patch.object(self.make.shutil, "rmtree", side_effect=OSError("busy")):
+            self.make._clear_preview()  # reported by the filesystem, not by the build
+        self.assertTrue(os.path.isdir(folder))
+
+    def test_a_new_preview_replaces_the_previous_one(self):
+        folder = os.path.join(self.root, "dist", "preview")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "old.pdf"), "w", encoding="utf-8") as handle:
+            handle.write("stale")
+        self.make._clear_preview()
+        self.assertFalse(os.path.exists(folder))
+
     def test_nothing_is_set_when_both_are_off(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             for name in ("BOOK_PDF_FONT_MERGE", "BOOK_DIST_SUBDIR"):

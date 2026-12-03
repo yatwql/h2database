@@ -57,6 +57,27 @@ class ModeTotalsTest(unittest.TestCase):
         self.assertEqual(floor["totals"].get(latest["mode"]), None)
 
 
+class MedianAndTailTest(unittest.TestCase):
+    """The reading keeps the tail: a median hides a build that sometimes doubles."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.perf = _fixture.load_module(BOOK_ROOT, "perf_baseline")
+
+    def test_an_empty_reading_has_no_tail(self):
+        self.assertEqual(self.perf.p90([]), 0.0)
+
+    def test_p90_names_the_slow_tail(self):
+        runs = [
+            {"mode": "deliver", "seconds": value, "steps": [{"step": "to_pdf", "seconds": value}]}
+            for value in (80, 85, 90, 95, 160, 170)
+        ]
+        medians = self.perf._medians(runs)
+        self.assertEqual(medians["steps"]["to_pdf"], 92.5)
+        self.assertGreater(medians["p90"]["to_pdf"], medians["steps"]["to_pdf"])
+        self.assertEqual(medians["p90"]["to_pdf"], 160)
+
+
 class PerfBaselineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

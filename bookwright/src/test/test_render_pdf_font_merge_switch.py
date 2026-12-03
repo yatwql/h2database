@@ -35,8 +35,9 @@ class WeldSwitchTest(unittest.TestCase):
     def enabled(self, config: bool, env: str | None) -> bool:
         thresholds = {"pdf_font_merge": config} if config else {}
         environ = {} if env is None else {"BOOK_PDF_FONT_MERGE": env}
-        with mock.patch.object(self.weld._config, "THRESHOLDS", thresholds), mock.patch.dict(
-            os.environ, environ, clear=False
+        with (
+            mock.patch.object(self.weld._config, "THRESHOLDS", thresholds),
+            mock.patch.dict(os.environ, environ, clear=False),
         ):
             os.environ.pop("BOOK_PDF_FONT_MERGE", None) if env is None else None
             return self.weld.enabled()

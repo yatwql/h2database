@@ -120,6 +120,15 @@ def history(window: int = DEFAULT_WINDOW) -> list[dict]:
     return _perfhistory.history(window, HISTORY)
 
 
+def p90(values: list[float]) -> float:
+    """The 90th percentile of one step's readings, 0.0 when there are none."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, int(round(0.9 * (len(ordered) - 1))))
+    return round(ordered[index], 2)
+
+
 def _medians(runs: list[dict]) -> dict:
     """Per-step medians, and per-mode totals, over a set of runs.
 
@@ -137,6 +146,9 @@ def _medians(runs: list[dict]) -> dict:
         "steps": {
             name: round(statistics.median(values), 2) for name, values in per_step.items() if values
         },
+        # the tail matters as much as the middle here: `to_pdf` reads 161-187s on the
+        # same input, and a median alone cannot tell a slow build from a noisy machine
+        "p90": {name: p90(values) for name, values in per_step.items() if values},
         "totals": {mode: round(statistics.median(values), 2) for mode, values in totals.items()},
         "total": round(statistics.median([v for values in totals.values() for v in values]), 2)
         if totals

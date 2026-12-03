@@ -859,6 +859,22 @@ def _record_delivery(command: str, timed: list[tuple[str, float]], total: float)
     )
 
 
+def _clear_preview() -> None:
+    """Drop the previous preview before writing a new one.
+
+    A preview is regenerated whole every time, and nothing ages the directory out (the
+    archive has a retention window, `dist/preview` had none): two days of previews left
+    15 MB behind. Clearing it is what keeps "preview" meaning "the last one".
+    """
+    folder = os.path.join(book_root(), "dist", "preview")
+    if not os.path.isdir(folder):
+        return
+    try:
+        shutil.rmtree(folder)
+    except OSError:  # a preview nobody can delete is not worth failing a build over
+        pass
+
+
 def _apply_run_switches(args) -> None:
     """Per-run switches that must reach the child steps as environment.
 
@@ -870,6 +886,7 @@ def _apply_run_switches(args) -> None:
         print("  font weld: off for this run")
     if getattr(args, "preview", False):
         os.environ["BOOK_DIST_SUBDIR"] = "preview"
+        _clear_preview()
         print("  writing to dist/preview/ (outside the artifact gates)")
 
 

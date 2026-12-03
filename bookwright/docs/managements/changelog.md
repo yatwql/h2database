@@ -13,6 +13,9 @@
 
 ### 变更
 
+- `--preview` 每次写之前清掉上一份（`_clear_preview()`）：交付目录有人按保留期清，预览目录此前没人管，两天积到 15 MB。`perf_baseline` 的读数增加 `p90`（每步一条）并写进基线——同一份 HTML 的 `to_pdf` 实测在 161–187s 之间摆动，只记中位看不出尾部。两项分别补了用例。
+- 台账新增两项计划（`plan-35` 减表、`plan-36` 印刷版页数与密度的取舍），各自带 `docs/plan/<主题>/` 的设计与步骤；`rf` 侧两项（`rf-144` 预览目录无保留期、`rf-145` 交付耗时方差不可见）在同一次提交内立项并修复。
+
 - 环境变量有了登记表（`technical.md` §3.4）与门禁（`test_env_registry.py`）：代码里读到的每个 `BOOK_*` 都必须在表里，新增一个而没登记即判红——此前 `BOOK_DIST_SUBDIR`／`BOOK_PDF_FONT_MERGE` 这类新开关无人登记。
 - 用例自审：修掉三处同义反复的断言（`_stamp` 与自身、`sha256` 与自身、缓存指纹与自身），改成对常量/摘要的断言；`_fixture.test_env` 改名 `child_env`（它是夹具helper，不是用例）；补 `pdf_font_merge.enabled()` 的四个用例（配置与 `BOOK_PDF_FONT_MERGE` 的优先级），顺带把该文件的覆盖率拉回基线之上。
 
