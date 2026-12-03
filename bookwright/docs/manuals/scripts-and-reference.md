@@ -24,7 +24,7 @@
 | --- | --- |
 | `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
-| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
+| `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次）；`--with-epubcheck`（或 `BOOK_EPUBCHECK=1`）另把 `epubcheck` 下到 `data/tmp/epubcheck/`，EPUB 的阅读侧校验才有读数 |
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
@@ -284,7 +284,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `core/review_paragraph.py --chapter <文件> \| --weakest [--section <标题>] [--json]` | 只读交叉评审：脚本判「有没有、够不够」，模型判「说不说得通」。把目标章节（或指定小节）正文与该章读者侧读数交给模型；提示语要求它只报语义问题（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂）并说明脚本已在管的属性不归它管，但**取舍只看引用**——逐字出现在正文里就保留，与模型是否越界无关，引用不到即丢弃。结论写 `data/tmp/llm/review/<文件>.<章>.json`（一章一份，同文件多章不互相覆盖），供人读，不改手稿也不改任何门禁结论 |
 | `core/review_merge.py --chapter <文件> \| --weakest [--review <评审.json>] [--json]` | 只读合并：把上一行的评审结论与脚本判红项并排。两条按行定位的判据（`claims.py`、`content_depth.py`）以子进程跑 `--json`，findings 的行号映射到所在小节；评审的 findings 按章重新校验引用，引用不到即丢弃。两边都点名的节是**交集（必修）**，只有一边的是**差集（语义判断或计数属性，只作建议）**；结论写 `data/tmp/llm/review/<文件>.<章>.merged.json`（一章一份；旧的无章名报告仍可被 `audit/scorecard.py` 读到）；评审声明的章与选章时的章不一致时，摘要点明两者、报告里 `chapter_source` 记下是谁定的，手稿、基线、门禁退出码都不动 |
 | `make.py ledger [--dry-run]` | 把 `review-findings.md` 里登记的源文件行数写回为实测值，并记下基线（`data/state/file-length.json`）。测量在 `lib/_file_length.py`、判定在 `audit/file_length.py`，写文档这一步归 `core/ledger.py`——门禁不写管理文档 |
-| `make.py deliver\|print [--no-font-merge] [--preview]` | 一次运行的两个开关：`--no-font-merge` 跳过字体焊接（每版约 1 分钟，换来 31% 的体积）；`--preview` 把产物写到 `dist/preview/`，不进 `versions`／`stability`／`content_volume` 三项产物门禁 |
+| `make.py deliver\|print [--no-font-merge] [--no-weld-cache] [--preview]` | 一次运行的三个开关：`--no-font-merge` 跳过字体焊接（每版约 1 分钟，换来 31% 的体积）；`--no-weld-cache` 本次不用上次的焊接结果（对照组用，正常构建命中缓存时省约一分钟）；`--preview` 把产物写到 `dist/preview/`，不进 `versions`／`stability`／`content_volume` 三项产物门禁 |
 | `make.py compare [--manuscript <快照>] [--artifacts <快照>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章/语篇形态与版面预算），产物侧按产物分组——MD（规模、正文与语篇、列表与标记、表格、图示与代码宽度、可核验性）、HTML（样式与脚本、导航与锚点、表格与代码、媒体与可达性）、EPUB（分卷、样式与字体、内容）、PDF（页面与版心、正文、文本层、字体、排版、交互）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件；测量在 `lib/metrics.py`，PDF 排版读数来自 `lib/pdf_layout.py`（与 `render/pdf_metrics.py` 同一套判据） |
 | `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
