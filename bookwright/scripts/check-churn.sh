@@ -5,6 +5,8 @@
 # size budget; none of it is a decision anyone made. CLAUDE.md used to ask the reader to
 # notice and revert it, which is what this wrapper now does.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-py="$root/.venv/bin/python"
-[ -x "$py" ] || py=python3
+if ! . "$root/scripts/_python.sh"; then
+  exit 2
+fi
+py="$PYTHON"
 exec "$py" "$root/src/python/check_runner.py" --churn "$@"

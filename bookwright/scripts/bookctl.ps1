@@ -18,16 +18,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BookDir = Split-Path -Parent $ScriptDir
 $App = Join-Path $BookDir 'src\python\app\cli.py'
 $Make = Join-Path $BookDir 'src\python\make.py'
-$VenvPython = Join-Path $BookDir '.venv\Scripts\python.exe'
-
-$Python = if ($env:PYTHON) { $env:PYTHON }
-          elseif (Test-Path $VenvPython) { $VenvPython }
-          else { 'python' }
-
-if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
-    Write-Error 'python not found; run bookwright\scripts\bootstrap.ps1'
-    exit 2
-}
+. (Join-Path $PSScriptRoot "_python.ps1")
 
 switch ($Action) {
     'new'    { & $Python (Join-Path $BookDir 'src\python\app\scaffold.py') @Rest }

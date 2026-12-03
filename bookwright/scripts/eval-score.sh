@@ -7,6 +7,7 @@
 # Naming: `eval-*` measures and reports; it never fails a build on its own.
 set -euo pipefail
 BOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PYTHON="${PYTHON:-$BOOK_DIR/.venv/bin/python}"
-[ -x "$PYTHON" ] || PYTHON="$(command -v python3)"
+if ! . "$BOOK_DIR/scripts/_python.sh"; then
+  exit 2
+fi
 exec "$PYTHON" "$BOOK_DIR/src/python/make.py" report "$@"

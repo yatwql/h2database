@@ -45,7 +45,7 @@ bookwright/scripts/launch.sh             # TUI：1 源码→手稿 · 3 手稿�
 bookwright/scripts/launch.sh web         # Web 控制台
 ```
 
-`bookctl` 只是薄封装：解析解释器（`bookwright/.venv` → `$PYTHON` → `python3`）后转发到
+`bookctl` 只是薄封装：解析解释器（`bookwright/.venv`，可用 `$PYTHON` 覆盖，缺失即报错，见 `scripts/_python.sh`）后转发到
 `app/cli.py`；`bookctl make <args>` 直接透传 `make.py`。不用启动脚本时：
 
 ```bash

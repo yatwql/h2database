@@ -16,7 +16,7 @@
 
 **Q：为什么启动器找不到 Python？**
 先跑 `bookwright/scripts/bootstrap.sh`（Windows：`bootstrap.ps1`）创建 `bookwright/.venv`。
-启动器查找顺序：`bookwright/.venv` → `$PYTHON` → `python3`。
+启动器只用 `bookwright/.venv`（可用 `$PYTHON` 覆盖）：`.venv` 缺失就报错并提示跑 `bootstrap.sh`，不会静默换一个 `python3`，因为别的解释器上的依赖版本不同，跑出来的结论说的不是这棵树。
 
 **Q：`BOOK_ROOT` 是什么？**
 `lib/_config.py` 用它把整条链路指向另一份书籍目录（测试与多书场景用）。

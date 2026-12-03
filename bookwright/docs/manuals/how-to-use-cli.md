@@ -4,7 +4,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.5
 
 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl`
-（Windows：`bookctl.ps1`），它会自己找解释器（`bookwright/.venv` → `$PYTHON` → `python3`），
+（Windows：`bookctl.ps1`），它用 `bookwright/.venv` 的解释器（`$PYTHON` 可覆盖，缺失即报错），
 不必输入 python 路径：
 
 ```bash

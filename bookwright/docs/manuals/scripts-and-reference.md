@@ -22,9 +22,10 @@
 
 | 脚本 | 作用 |
 | --- | --- |
-| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，自己找解释器（`.venv` → `$PYTHON` → `python3`） |
+| `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
+| `_python.sh` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 覆盖；两者都没有就报错并提示 `bootstrap.sh`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3` |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
 | `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 100 秒，3,0xx 条用例），每次提交跑 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |

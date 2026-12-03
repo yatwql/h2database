@@ -593,6 +593,8 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
     `check-*` verifies (exit code decides), `eval-*` measures, `new-*` generates
     a new book; the interactive and setup entry points keep their names. One
     pattern per file, so the directory itself documents what a script is for.
+    A leading `_` marks a file the wrappers source rather than run (`_python.sh`),
+    the same convention the Python modules use: it is shared code, not an entry point.
     """
     directory = scripts_dir or os.path.join(_config.BOOK_ROOT, "scripts")
     allowed = (
@@ -616,7 +618,7 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
         return [f"scripts/: cannot list the directory: {exc}"]
     for name in entries:
         path = os.path.join(directory, name)
-        if not os.path.isfile(path) or name.startswith("."):
+        if not os.path.isfile(path) or name.startswith((".", "_")):
             continue
         stem = name.rsplit(".", 1)[0]
         if not name.endswith((".sh", ".ps1")):

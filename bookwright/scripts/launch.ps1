@@ -15,15 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppDir = Join-Path $ScriptDir '..\src\python\app'
-$VenvPython = Join-Path (Split-Path -Parent $ScriptDir) '.venv\Scripts\python.exe'
-$Python = if ($env:PYTHON) { $env:PYTHON }
-          elseif (Test-Path $VenvPython) { $VenvPython }
-          else { 'python' }
-
-if (-not (Get-Command $Python -ErrorAction SilentlyContinue)) {
-    Write-Error "python not found; run bookwright\scripts\bootstrap.ps1 or set PYTHON"
-    exit 2
-}
+. (Join-Path $PSScriptRoot "_python.ps1")
 
 $Entry = Join-Path $AppDir "$Channel.py"
 & $Python $Entry @Rest

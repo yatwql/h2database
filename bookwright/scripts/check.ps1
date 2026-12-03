@@ -4,6 +4,5 @@ param(
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Extra
 )
 $BookDir = Split-Path -Parent $PSScriptRoot
-$Python = Join-Path $BookDir '.venv\Scripts\python.exe'
-if (-not (Test-Path $Python)) { $Python = 'python' }
+. (Join-Path $PSScriptRoot "_python.ps1")
 & $Python (Join-Path $BookDir 'src\python\check_runner.py') --mode $Tier @Extra

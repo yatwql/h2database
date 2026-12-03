@@ -13,6 +13,15 @@
 
 ### 变更
 
+- `audit/doc_drift.py` 的 `deliver_steps()` 一直返回空表：它找的是 `'deliver': (...)`（单引号），`make.py` 的 `GROUPS` 早已改成双引号，正则再也匹配不上，于是「文档引用的交付流水线要与编排器一致」这道检查空转。正则改成接受两种引号，现在读出 `to_pdf, verify_pdf, to_epub, verify_epub, archive_release` 五项，文档侧无一漂移。
+- `test_scripts_cross_platform` 的两个包装器清单跳过 `_` 前缀（共享代码不是包装器），与新加入的 `_python.sh` / `_python.ps1` 一致。
+- 解释器解析收成一处：`scripts/_python.sh` / `_python.ps1` 被九个 `.sh`、九个 `.ps1` 引用，`.venv` 优先、`$PYTHON` 可显式覆盖；两者都没有就报错并提示 `bootstrap`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3`。此前每个封装脚本各自 `[ -x ] || python3`，`.venv` 缺失时静默换到另一个解释器——它的依赖版本不同，跑出来的门禁结论说的不是这棵树；本机 `src/python/` 里积下的 355 个 `cpython-313.pyc` 就是这么来的，已清掉。`audit/check_architecture.py` 的脚本命名规则随之放行 `_` 前缀（共享代码，不是入口）。
+  PowerShell 侧同规则，但本机无 `pwsh`，未在 Windows 上实跑过。
+- `ingest/chapters.py` 拆到 900 行以内：章节正文（九组小节、习题与术语块、`render_chapter`）迁到 `ingest/chapter_body.py`，原文件只剩驱动那半；`style.json [limits] sources` 上限随之从 900 调到 1000，`file_length.py` 的缺省值与文档同步。
+- 拆出来的模块改用 `lib._lazy` 的配置绑定、章节表按调用读取：此前把 `_spec_table()` 冻结在模块导入时，进程内换书（测试夹具、TUI）读到的是上一本书的章节表与术语表。`lib._lazy` 的注释早已记下这个坑，`audit/check_architecture.py` 也拦同类代理类，这次是拆分把它重新引了进来。
+- `render/pdf_font_merge.py`：字的码超出该部分字形程序时不再 IndexError。跳过的码计入结果并写日志——文档承诺「Never raises: a failed pass must not fail a build」，此前一个 CMap 名了程序没画的字就让整轮合并炸掉；`test_render_pdf_font_map` 里两处据此转绿，其中一处原本只在缺 pikepdf 的机器上通过（现在显式关掉焊接开关再比字节）。
+- `data/baselines/stability.json` 按当前产物重记：PDF 9.03MB→6.16MB、印刷版 9.11MB→6.24MB，页数 849/831。漂移来自更早的字形焊接生效，基线一直没跟上，不是这一轮的改动。
+- `CLAUDE.md` 只留这一层才知道的判断（仓库范围、验证花费、委派节奏、编辑边界），复述 `testplan.md` 的档位与耗时表、`technical.md` 的版本表、`folder.md` 的目录清单改为一行索引；`check-full` 的定位改回 testplan 的「合入前」口径，长命令一律经 `run-long.sh` 起后台，适配器清单补上 `c`。
 - 工作约定文件 `CLAUDE.md` 从仓库根迁入工具链目录，正文里的路径换成工具链目录的相对路径（源码树写成与之平级的 `../h2/`）；`audit/traces.py` 与 `audit/doc_drift.py` 读的文档集随之指向新位置，两部门禁对这个文件的路径与脚本检查不再依赖仓库根。
 - 类型检查配置 `pyrightconfig.json` 同样迁入工具链目录，键值改成该目录内相对路径；`audit/typecheck.py` 改以工具链目录为工作目录调用 pyright——pyright 只向上找配置，从仓库根跑会看不到目录内的这份。`bookwright/` 因此不再依赖上级目录里的任何配置文件。
 

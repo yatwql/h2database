@@ -31,14 +31,20 @@ def pathlib_text(name: str) -> str:
 
 class WrapperParityTest(unittest.TestCase):
     def shells(self) -> list[str]:
-        """Shell wrappers, including the extensionless dispatcher `bookctl`."""
-        names = [n for n in os.listdir(SCRIPTS) if n.endswith('.sh')]
+        """Shell wrappers, including the extensionless dispatcher `bookctl`.
+
+        A leading `_` marks shared code the wrappers source (`_python.sh`), not a
+        wrapper: it forwards no arguments and names no entry point of its own.
+        """
+        names = [n for n in os.listdir(SCRIPTS) if n.endswith('.sh') and not n.startswith('_')]
         if os.path.isfile(os.path.join(SCRIPTS, 'bookctl')):
             names.append('bookctl.sh')
         return sorted(names)
 
     def powershells(self) -> list[str]:
-        return sorted(n for n in os.listdir(SCRIPTS) if n.endswith('.ps1'))
+        return sorted(
+            n for n in os.listdir(SCRIPTS) if n.endswith('.ps1') and not n.startswith('_')
+        )
 
     def stem(self, name: str) -> str:
         return name.rsplit('.', 1)[0]
