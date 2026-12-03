@@ -25,7 +25,7 @@
 | `bookctl` / `bookctl.ps1` | 统一分发器：`bookctl <action>` 转发到 `app/cli.py`，解释器按 `scripts/_python.sh` 解析 |
 | `launch.sh` / `launch.ps1` | 交互入口：默认进 TUI，`launch.sh cli <action>` / `launch.sh web` 切渠道 |
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
-| `_python.sh` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 覆盖；两者都没有就报错并提示 `bootstrap.sh`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3` |
+| `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 覆盖；两者都没有就报错并提示 `bootstrap.sh`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3` |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
 | `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 100 秒，3,0xx 条用例），每次提交跑 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
@@ -154,7 +154,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | --- | --- |
 | `ingest/digest.py` | 源码树 → `data/state/source-inventory.json`（`--json`） |
 | `ingest/outline.py` | 清单 → 章节大纲 `data/state/outline.json`（`--json`） |
-| `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结交给 LLM）、`--force`（覆盖已有正文；默认跳过） |
+| `ingest/chapters.py` | 大纲 → 手稿；`--only FILE`、`--dry-run`、`--llm`（导读/小结交给 LLM）、`--force`（覆盖已有正文；默认跳过）。正文的装配在 `ingest/chapter_body.py`（库，不单独运行） |
 | `ingest/languages/{java,python,rust}.py` | 语言分析器（库），由 digest 按 `[sources]` 选择 |
 | `figureblocks.py --chapter <文件> [--kind deps\|chain] [--section <标题>] [--write] [--json]` | `deps`：由 `depends_on` 与 `[chapters.packages]` 归属画依赖图；`chain`：把带出处的摘录里本项目的 `Class.method(` 串成调用链（无出处、非本项目类不入链）。写进 `<!-- generated:figure:<kind> -->` 块，`--write` 才落盘，重复运行字节一致 |
 
@@ -206,7 +206,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `evidence.py` | 每章坐标/符号密度与段落依据率（`--json`） | ● |
 | `editorial.py` | 七个编辑要素（学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度）逐章计数（`--json`、`--update-baseline`、`--accept-shrink`） | ● |
 | `requirement_trace.py` | 每条需求是否有判据载体（`--json`） | ● |
-| `test_health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |
+| `health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |
 | `doc_drift.py` | 文档提到的路径/脚本/章节是否仍存在 | ● |
 | `file_length.py` | 文件行数预算（只判不写；台账写回是 `make.py ledger`） | ● |
 | `gate_trace.py` | 质量计划登记与 `make.py` 步骤双向可追溯 | ● |

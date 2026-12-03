@@ -279,7 +279,8 @@
 `chapters.py` 只负责章节骨架；附录的坐标表与练习由 `ingest/appendix.py` 渲染，
 表格排版共用 `lib/_mdutil.table()`。
 
-章节体的三组小节各有一个模块，骨架只调用它们：`ingest/api_sections.py`（§3 关键 API 与坐标）、
+章节体的装配在 `ingest/chapter_body.py`：九组小节按顺序拼成正文，`render_chapter` 是唯一入口。
+其中三组小节各有自己的模块，装配只调用它们：`ingest/api_sections.py`（§3 关键 API 与坐标）、
 `ingest/risk_sections.py`（§3.4 失败路径、§3.5 不变量、§3.6 调用路径）、`ingest/lead_sections.py`
 （章首三形态与术语对照）。拆开的理由与门禁一致：这些小节全是「按清单拼表」，不读正文。
 

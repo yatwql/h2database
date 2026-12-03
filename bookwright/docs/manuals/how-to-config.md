@@ -298,7 +298,7 @@ python bookwright/src/python/render/verify_pdf.py     # 交付后看 FONTS：是
   "quality": {"min_coords_per_chapter": 15, "min_chapter_lines": 150, "max_table_rows": 20},
   "prose": {"avg_sentence_good": 28, "min_composite": 80},
   "generation": {"max_packages_per_table": 12, "exercises_per_chapter": 4},
-  "limits": {"sources": {"limit": 900, "warn": 700}}
+  "limits": {"sources": {"limit": 1000, "warn": 700}}
 }
 ```
 

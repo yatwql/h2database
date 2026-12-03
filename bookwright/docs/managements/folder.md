@@ -52,6 +52,7 @@ bookwright/
       ch<章号>-<主题>.md     # 章节：文件名与顺序由 book.toml [chapters.files] 给出
       appendix-<字母>-<主题>.md
       back/                  # 后件：glossary.md / references.md / index.md
+  scripts/                   # 交付与门禁的薄封装（`bookctl`、`check-*`、`*.ps1`）；解释器只在 `_python.sh` 里解析
   src/
     python/                  # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/
                              #   + make.py（单入口）、check_runner.py（档位编排）、release.py
@@ -158,7 +159,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `style.py` | Writing style checker for the manuscript in this book. |
 | `style_rules.py` | Terminology, spacing and heading rules from style.json [style_rules]. |
 | `style_schema.py` | Validate data/config/style.json before it can silently misconfigure the book. |
-| `test_health.py` | Test and structure health: the numbers behind the coverage ratchet. |
+| `health.py` | Test and structure health: the numbers behind the coverage ratchet. |
 | `test_redundancy.py` | Test-suite hygiene: redundant, assertion-free and shadowed test cases. |
 | `traces.py` | Reject process/history traces in documentation and code comments. |
 | `typecheck.py` | Run the static type checker over the toolchain (optional gate). |
@@ -187,7 +188,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide. |
 | `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
-| `chapters.py` | Generate chapter drafts from the source inventory (stage 1 -> manuscript). |
+| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`. |
+| `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
 | `digest.py` | Digest a source tree into a machine-readable inventory. |
 | `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
 | `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
@@ -402,7 +404,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_style_monotony.py` | Style gate: monotonous sentence openings are reported per paragraph. |
 | `test_audit_style_rules_units.py` | Style rules gate: terminology, spacing, headings, list punctuation. |
 | `test_audit_style_schema.py` | style.json schema: every rejection rule is proven by one mutation. |
-| `test_audit_test_health.py` | The health view reads the same numbers the gates read, and nothing else. |
+| `test_audit_health.py` | The health view reads the same numbers the gates read, and nothing else. |
 | `test_audit_test_redundancy.py` | Test-hygiene gate: duplicate bodies, missing assertions, dead cases. |
 | `test_audit_traces_units.py` | Traces gate: both scopes, pattern classes, exemptions and CLI. |
 | `test_audit_version_consistency.py` | Version consistency: doc headers, the merged manifest and unset versions. |
