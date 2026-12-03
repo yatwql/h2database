@@ -19,8 +19,10 @@ bookwright/scripts/bookctl new ../copy --title "副本" --from-manuscript   # �
 | `templates.toml` | 这本书**怎么表述** | 章节文案模板：版图/类型/入口/路径引言、深读要点、章首「学习目标」条目、源码围栏导语、术语对照行 | 逐条翻译；**占位符（`{num} {pkgs} {top} {dep} {share} {pkg} {files} {cls} {term}` 等）必须原样保留** |
 | `language/<code>.json` | 章节与练习的**名词与提示语** | 本章导读/小结/延伸思考/延展阅读的名字、`提示`/`回顾` 前缀、术语行 | 翻译成目标语言；用 `BOOK_LANGUAGE=en` 选中 |
 | `config/style.json` | **判定规则与阈值** | 图注词表与预设、图示标记、质量/文风阈值、禁用语、篇幅预算、生成数量上限 | 一般整份复用；目标语言不同时只调整词表与阈值 |
+| `config/base.json` | **工具链按什么口径跑** | 分析口径（`languages`/`suffixes`/`package_prefix`）、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志保留期 | 整份复用；换语言体系时改 `languages` 与 `suffixes`，换源码树时**不改这里**（树在 `book.toml [sources]`） |
 
-一句话记法：**结构看 `book.toml`，说法看 `templates.toml`，名词看语言包，判分看 `style.json`。**
+一句话记法：**结构看 `book.toml`，说法看 `templates.toml`，名词看语言包，判分看 `style.json`，
+口径看 `base.json`。** 前两份加语言包属于这本书，后两份是工具链策略——换书只换前三份。
 拷错方向会被门禁拦下：`style_schema.py` 拒绝 `style.json` 里出现叙述模板或展示文案。
 
 ## 生成

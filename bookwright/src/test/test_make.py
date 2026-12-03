@@ -272,12 +272,8 @@ class MakeDriverTest(unittest.TestCase):
     def test_recording_the_baseline_is_not_blocked_by_its_own_floor(self):
         buffer = io.StringIO()
         with (
-            mock.patch.object(
-                self.make.subprocess, "run", return_value=completed(0, out="{}")
-            ),
-            mock.patch.object(
-                self.make, "coverage_ratchet", return_value=([], "coverage.json")
-            ),
+            mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
+            mock.patch.object(self.make, "coverage_ratchet", return_value=([], "coverage.json")),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(update_baseline=True), 0)
@@ -318,13 +314,17 @@ class MakeDriverTest(unittest.TestCase):
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 90.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 90.0})
+            ),
         ):
             self.make.coverage_ratchet(update=True)
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 77.5})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 77.5})
+            ),
         ):
             drops, _ = self.make.coverage_ratchet()
         self.assertEqual(drops, [("bookwright/src/python/a.py", 90.0, 77.5)])
@@ -333,13 +333,17 @@ class MakeDriverTest(unittest.TestCase):
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 50.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 50.0})
+            ),
         ):
             self.make.coverage_ratchet(update=True)
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 60.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 60.0})
+            ),
         ):
             drops, _ = self.make.coverage_ratchet()
         self.assertEqual(drops, [])

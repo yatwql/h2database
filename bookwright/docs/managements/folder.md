@@ -700,7 +700,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 - **管理文档只在 `docs/managements/`**：要求、判定、做法各一份，互不重复；总索引在
   `bookwright/README.md` 的「文档总索引」，本文只管位置。
 - **怎么用、怎么写只在 `docs/manuals/`**：每份手册声明自己的「维度」，不引用管理文档；
-  配置键的含义也在这边（`how-to-config.md` §3），管理文档只写"归属哪个文件"。
+  配置键的含义也在这边（`how-to-config.md` §1 书籍配置、§2 基础配置、§3 风格配置），管理文档只写"归属哪个文件"。
 - **单项迭代的设计与计划只在 `docs/plan/<主题>/`**：一个主题一个目录，里面放
   `design.md`（迭代设计）与 `plan.md`（实施计划），可附 `README.md`。目录名与文件名
   一律用小写连字符的语义名（如 `diagram-upgrade/`），**不得把 `plan-N`、`rf-N` 等编号
