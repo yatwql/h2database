@@ -112,6 +112,20 @@ def check_declared_budgets() -> list[dict]:
     ]
 
 
+def _prefixes(*paths: str) -> tuple[str, ...]:
+    """Absolute, case-normalised prefixes for a startswith test.
+
+    `glob` and `os.path.join` agree on macOS and Linux and disagree on Windows (case of
+    the drive letter, separator style), so the exclusion list is normalised on both
+    sides rather than compared as text.
+    """
+    return tuple(os.path.normcase(os.path.abspath(path)) for path in paths)
+
+
+def _under(path: str, prefixes: tuple[str, ...]) -> bool:
+    return os.path.normcase(os.path.abspath(path)).startswith(prefixes)
+
+
 def targets() -> list[tuple[str, str]]:
     root = _config.BOOK_ROOT
     out: list[tuple[str, str]] = []
@@ -124,11 +138,11 @@ def targets() -> list[tuple[str, str]]:
         for p in glob.glob(os.path.join(root, "src", "test", "**", "*.py"), recursive=True)
     ]
     manuscript = os.path.join(root, "data", "manuscript")
-    skip = _config.excluded_dirs()
+    skip = _prefixes(*_config.excluded_dirs())
     docs = [
         p
         for p in glob.glob(os.path.join(root, "**", "*.md"), recursive=True)
-        if not p.startswith(manuscript) and not p.startswith(skip)
+        if not _under(p, _prefixes(manuscript)) and not _under(p, skip)
     ]
     out += [(p, "docs") for p in docs]
     out += [
