@@ -13,6 +13,8 @@
 
 ### 变更
 
+- `plan-37` 收口：逐章证据密度判断后不补内容（`ch9-10` 4.7、`ch6-2` 5.6 都是格式/算法叙述为主），改为把 `style.json [evidence]` 的下限从 0.4/8.0 抬到 **4.0/11.0** 作棘轮（今日最弱一章之下），段落依据率仍为 0；判断与理由写进 `docs/plan/evidence-density/`。
+
 - `plan-38` 第二批通稿进模板：评审者致谢段与「与未来版本的兼容性」段搬进 `templates.toml [tokens]`（后者用新增的 `book.toml [project].source_upstream` 与工具自带的坐标核验脚本名，书里不再写死项目名）。至此四段通稿都由令牌产出，手稿只留 `{{ack_toolchain}}`／`{{ack_reviewers}}`／`{{source_compat}}`／`{{disclaimer}}`。手稿字节数因此下降，`content_volume` 基线按该提交重记（接受 11 项收缩，合并稿体积不变）。
 
 - 台账 H2 的六条收口（`rf-149`、`rf-150`、`rf-151`、`rf-152`、`rf-153`、`rf-155`，各有用例或实测）：`render/epubcheck.py` 的读数不再跨交付生效——`record()` 先删旧摘要，摘要里记下 EPUB 的 `mtime`+`size`，`judge()` 拿摘要自己的文件名去同一交付目录比对，于是「没跑过」与「跑了但描述的是另一份文件」分开报；`lib/_stages.py` 的阶段名必须是单个不含空白的词，写错当场 `ValueError`（此前那一行被 `parse` 静默丢弃），并删掉无人调用的 `Timer.total()`、给 `paused()` 补上脚本化时钟的用例；`audit/version_consistency.artifact_text()` 与其四条用例删除；`ingest/languages/java.py` 的 import 前缀改由 `[sources].package_prefix` 推导，`check_architecture` 增一条「适配器不得写出所分析树的名字」（`com.example`／`com\.example`／`com/example` 三种写法都判）——此前词表按整词匹配，转义写法正是这样漏过去的。`rf-155` 只出结论：三次 `to_pdf` 137.84／143.96／142.94 s，方差随 load average（0.76 → 2.09）落在 `weld` 与 `render-parts` 两段，不改代码。
