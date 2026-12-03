@@ -126,6 +126,7 @@ python bookwright/src/python/make.py check --keep-going
 
 ## 与虚拟环境
 
-启动器只用 `bookwright/.venv` 里的解释器（`$PYTHON` 可覆盖，`.venv` 缺失即报错，不会换用别的
-`python3`）。直接用 `python` 时，依赖要自己按 `requirements-dev.txt` 装好——首次运行见
-README 的「快速开始」与 `scripts-and-reference.md` 里的 `bootstrap` 一行。
+启动器只用 `bookwright/.venv` 里的解释器（`$PYTHON` 可显式覆盖；`.venv` 缺失就报错，不会换用别的
+`python3`）。`make.py` 也守同一条规则：`.venv` 存在时拒绝用别的解释器跑（`BOOK_ALLOW_SYSTEM_PYTHON=1`
+可临时放行，交付流程不用）。只有在没有 `.venv` 的机器上（例如 CI）才回落到你自己按
+`requirements-dev.txt` 装好的那个解释器——首次运行见 README 的「快速开始」。

@@ -153,7 +153,7 @@ python bookwright/src/python/audit/content_volume.py --update-baseline \
 - **只测单脚本**：每个脚本单独可用，不代表它被接入流程；`check_architecture.py`
   的 wiring 检查负责这一点。
 - **用系统解释器跑交付**：依赖版本漂移会让同一命令在不同机器上产出不同结果，
-  `.venv` 是唯一解释器，`make.py` 在入口处拒绝其它解释器。
+  `.venv` 是唯一解释器：它存在时 `make.py` 在入口处拒绝别的解释器（`BOOK_ALLOW_SYSTEM_PYTHON=1` 只用于调试，交付流程不用）。
 
 ## 7. 场景矩阵
 
