@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 管理/用户文档按代码现状校一遍：`plan.md` 里已完成的两项（目录更名、字体子集合并）从待办移到「已完成」，概述的项数与分档跟着改；`[sources].src_main` 归位到 `book.toml`（`base.json [sources]` 只留分析口径）；`DESIGN-TUI.md` 的脚本化示例改成 `launch.sh`（`bookctl` 没有 `tui` 动作）；「约 100 秒」这类硬数字换成 `check_runner --estimate` 的实测（P0 现值与旧文案差约四倍）；`technical.md` 与 `CLAUDE.md` 关于「变更日志段随 TOOL_VERSION」的说法改为实际流程——当前段写正在开发的下一版，发布时迁出。
 - 覆盖率门禁此前两档都过不去：`coverage_min_per_file`（90%）对每个文件都生效，而 `stability.py`、`pdf_text_layer.py`、`pdf_size.py`、`pdf_font_merge.py` 这些模块余下的行只有真跑浏览器或 PDF 才走得到，单测写不出来；`data/baselines/coverage.json` 又是空的，棘轮那半从未生效。两个判据现在分工：登记过的文件只许涨不许跌，没登记的文件（新模块）必须达到固定下限；`--update-baseline` 登记时跳过下限判定，否则基线永远记不上。快档与 `--full` 现在都绿。
 - CI 增加 `windows-latest` job：跑 `bookctl.ps1 help` 与 `check.ps1 p0`，用 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 走严格解析的显式出口。`.ps1` 包装器此前只有「与 `.sh` 成对」的静态断言，从没被真正执行过；这一步把 P0 档在 Windows 上的可运行性变成证据。
 - `audit/doc_drift.py` 的 `deliver_steps()` 一直返回空表：它找的是 `'deliver': (...)`（单引号），`make.py` 的 `GROUPS` 早已改成双引号，正则再也匹配不上，于是「文档引用的交付流水线要与编排器一致」这道检查空转。正则改成接受两种引号，现在读出 `to_pdf, verify_pdf, to_epub, verify_epub, archive_release` 五项，文档侧无一漂移。

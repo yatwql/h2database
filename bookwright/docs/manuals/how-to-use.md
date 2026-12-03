@@ -115,7 +115,7 @@ python bookwright/src/python/manuscript/snapshot.py diff 2026-06-11 <新的快�
 ## 5. 提交之前
 
 ```bash
-bookwright/scripts/check-fast.sh      # 约 100 秒：格式、结构门禁、全量单元套件
+bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套件；耗时看 --estimate
 ```
 
 这一步与提交钩子跑的是同一套内容；通过再提交，可以避免"提交被钩子打回"的往返。

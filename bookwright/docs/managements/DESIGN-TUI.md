@@ -130,7 +130,8 @@
 ## 7. 非交互输入契约
 
 `stdin` 不是终端时（管道、测试、CI）退化为行模式：读一行、取首字符、等价于
-按一次键。因此 `printf 'q\n' | bookctl tui` 与真实终端行为一致，脚本化不会失效。
+按一次键。因此 `printf 'q\n' | bookwright/scripts/launch.sh` 与真实终端行为一致，脚本化不会失效
+（`bookctl` 只转发 `core/actions.py` 的动作，TUI 由 `launch.sh` 起 `app/tui.py`）。
 无配色环境（非 tty 或 `NO_COLOR`）自动退化为纯文本，判据不变。
 
 ## 8. 颜色角色

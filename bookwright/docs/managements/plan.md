@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 5 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 2 项（**plan-33**、**plan-34**）。
+在办 3 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -40,29 +40,6 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-34` 目录更名：`bookwright/` → `bookwright/`
-
-**现状**：工具链目录叫 `bookwright/`，与「书是它的产物」这层身份混在一起；读者看到 `bookwright/` 时会以为是某本书的目录，而不是工具链本体。更名是一件纯机械但覆盖面很广的改动：**269 个文件**里出现 `bookwright/`（其中 261 个在目录内），**203 处**在 Python 里，另有 `.githooks/`、`.github/workflows/`、`pyrightconfig.json`、`.gitignore`、`CLAUDE.md` 与全部管理文档。
-
-**动作**：`git mv books bookwright`→ 全仓替换路径引用（代码里的字面量、脚本里的相对路、钩子与 CI 的工作目录、配置里的相对路径）→ 逐一跑门禁；`_config` 的书目发现逻辑与 `bookctl new` 脚手架里的路径要一起改，否则新书脚手架会把新书建到旧名下。
-
-**验收**：`git status` 干净后连续两次 `make.py build` 无改动；`check-code`、`check-docs`、`file_length`、`doc_drift`、`check_architecture`、`release.py status` 全绿；`.githooks/pre-commit`、`.githooks/pre-push`、CI 三个 job 全部在新路径下跑通；`bookctl new` 生成的新书能在新目录树下构建；旧路径 `bookwright/` 在仓库里零残留（`grep -rIl 'bookwright/'` 只命中历史归档与 git 元数据）。
-
-**事实位**：执行计划在 `docs/plan/rename-books-dir/plan.md`；目录树见 `docs/managements/folder.md`；路径解析入口 `src/python/lib/_config.py`；脚手架 `scripts/bookctl`。
-
-
-#### `plan-33` 字体子集合并（一族一份字形空间）
-
-**现状**：按章分卷让每个字体面在每个分卷里各切一份子集，交付文件里有 152 份字体程序、存储字节合计 2,811,137 B（标准版实测；6 个面里最重的一个面占 62 份、71% 的字节），且 152 份两两不同——「把重复的程序去重」收益为 0。改粗分卷粒度会挪动标准版分页（只有印刷版强制章前分页），交由 ghostscript 重写会把 CJK 的 `/ToUnicode` 重建、文本层判据转红，两条路都已否决。设计已定稿：合并字体字典要先按分卷重编码位并改写内容流，没有现成工具可套。阶段 B 已落地并在真实书上实测，逐页文本差一个空格使采纳门禁拒绝改写，开关保持关闭；数据与缺口见 `review-findings.md` 的 rf-124，本项停在阶段 B。
-**动作**：按 `docs/plan/font-subsets/plan.md` 三段推进——先只采集每份分卷的字体映射表（只读、产物字节不变，用「预计可省的字节」决定要不要继续），再落地「采集 → 归并 → 内容流重写 → 采纳条件」的整条链并默认关闭（阈值键 `pdf_font_merge`），数据全部达标后才默认打开。
-**验收**：字体程序 152 → ≤40（机制目标是一面一份）；程序存储字节下降 ≥0.8 MiB（预期 2.4–2.5 MiB）；
-页数、大纲条目数与条目标题逐条不变；逐页抽取文本与改动前逐字符相同；`verify_pdf.py` 的
-TEXT_LAYER 与 FONTS 绿；把高频字符的 CMap 目标改错的反向用例必须让 TEXT_LAYER 红。
-**事实位**：设计与分阶段计划在 `docs/plan/font-subsets/design.md` 与 `docs/plan/font-subsets/plan.md`；
-分卷写盘与合并的挂钩点是 `render/pdf_split.py` 的 `render_parts` 与 `merge`，文本层修复在
-`render/pdf_text_layer.py`，交付校验在 `render/verify_pdf.py`，新阈值键的归属在
-`data/config/base.json` 与 `technical.md` §3.2。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -109,6 +86,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | 迭代目录 | 结论出处 |
 | --- | --- |
 | `docs/plan/layout-base`（**plan-32**） | 版式缺省成为数据：`lib/_defaults/layout.json` 给出 `reading`／`compact` 两档（`reading` 逐键等于原先的 `DEFAULTS`，`compact` 每行 45em、正文 13–14px），`lib/layout.py` 从它载入并由 `[toolchain] layout_profile` 选档、档位之上逐键覆盖，未知档位作为配置问题上报后回落默认档；键登记在 `config-schema.json`，解析顺序写在 `how-to-config.md` 的版式表。`reading` 档下本书两份产物的度量与改动前逐项相同；选档、逐键覆盖、未知档位、`compact` 度量小于 `reading` 各有用例（`test_lib_layout`），`config_schema` 与 `check-docs` 绿 |
+| `docs/plan/rename-books-dir`（**plan-34**） | 工具链目录 `books/` → `bookwright/`：全仓 `git mv` + 路径引用替换（代码字面量、脚本相对路、钩子与 CI、配置、全部管理文档）；门禁在新路径下全绿，`bookctl new` 的新书在新树下可构建 |
+| `docs/plan/font-subsets`（**plan-33**） | 分卷字体程序 152 → 6（一面一份），两版整档各降约 2.74 MiB；根因与实测见 `review-findings.md` rf-124，开关 `pdf_font_merge` 落在书里、工具链缺省仍为 false |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1

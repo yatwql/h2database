@@ -27,7 +27,7 @@
 | `bootstrap.sh` / `bootstrap.ps1` | 建 `.venv`、装依赖、装 chromium（首次使用跑一次） |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 覆盖；两者都没有就报错并提示 `bootstrap.sh`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3` |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（约 100 秒，3,0xx 条用例），每次提交跑 |
+| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（三千余条用例），每次提交跑；耗时以 `check_runner.py --estimate` 的实测为准 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
@@ -55,7 +55,7 @@
 `check.sh` 只是它的薄封装；本地与 CI 共用同一份编排。
 
 ```bash
-python bookwright/src/python/check_runner.py --mode p0            # 提交门禁（约 100 秒）
+python bookwright/src/python/check_runner.py --mode p0            # 提交门禁；实测耗时分档见 --estimate
 python bookwright/src/python/check_runner.py --mode p1 --json     # 合入门禁，机读输出
 python bookwright/src/python/check_runner.py --mode p2 --only gates,tests
 python bookwright/src/python/check_runner.py --mode p0 --skip slow --timeout 600
@@ -103,7 +103,7 @@ python bookwright/src/python/audit/failure_extract.py --json < log.txt
 bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 ```
 
-- `pre-commit` 跑 P0（约 100 秒），`pre-push` 跑 P1
+- `pre-commit` 跑 P0，`pre-push` 跑 P1（两档实测耗时见 `check_runner.py --estimate`）
 - 临时绕过：`git commit --no-verify` / `git push --no-verify`
 - 钩子里的档位与 `src/python/check_runner.py` 同源，由 `bookwright/src/test/test_release_and_runner.py` 守住不漂移
 
