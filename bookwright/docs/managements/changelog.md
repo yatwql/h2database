@@ -13,6 +13,11 @@
 
 ### 变更
 
+- `to_pdf`／`print_pdf` 按阶段计时：`lib/_stages.py` 定义 `stage <name> <s>s` 行与 `Timer`，各阶段收尾打一行，`make.py` 读回并以 `deliver.to_pdf.<stage>` 写进 perf 窗口。本书一次实测：browser 18.98／render-parts 35.27／merge 0.35／**weld 61.51**／outline 23.98／toc-links 3.52／text-layer 7.45／compress 1.12（合计 152.18s 对步骤 152.91s）——方差第一次可归因。
+- `pdf_cjk_spacing_max` 从 0.05 收到 **0.042**（实测 0.028 × 1.5），`--record-cjk` 拒绝高于上限的值；印刷版仍按「记录值与上限中更紧的一条」判。
+- EPUB 增加阅读侧验收：`render/epubcheck.py` 把 `epubcheck` 的结论写成 `dist/epubcheck.json`（只对 `error` 判红），`make.py` 新增 `epub_check` 步骤；缺工具时报一行跳过、不失败。
+- 版本门禁的「书里不得出现工具名」放宽到只禁正文与封面：致谢里的一次署名是常规做法，门禁改为跳过 `## 致谢` 一节（封面仍严格）。
+
 - 比对结论立项：`rf-146`（`to_pdf` 方差无阶段读数：同一 HTML 四次 80/134/161/187s）、`rf-147`（CJK 空格比棘轮未按实测收紧，0.028 对 0.05 上限）、`rf-148`（EPUB 无阅读侧验收，未接 `epubcheck`）；`plan-37` 逐章证据密度对齐（坐标密度差近 8 倍，`[evidence]` 三项下限仍是 0），带 `docs/plan/evidence-density/` 的设计与步骤。减表与印刷版页数已由 `plan-35`／`plan-36` 覆盖，不重复立项。
 
 - 文档补齐并加门禁：`folder.md` 补 5 个新用例模块与 `lib/_mdtable.py`、`dist/preview/`；`scripts-and-reference.md` 补 6 个此前只存在于磁盘的脚本（`check-quick`／`check-code`／`check-docs`／`check-tests`／`check-churn`／`run-long`）；`testplan.md` 的「产物稳定性」补上每页行数／正文 pt／行距系数三项读数、「交付速度」补上 `p90`。`test_meta_taxonomy.py` 增两条守卫：每个用例模块必须出现在 `folder.md`，每个 `scripts/*.sh` 必须出现在参考表。

@@ -32,7 +32,7 @@ import os
 import subprocess
 from typing import Any
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _stages
 from lib import layout as _layout
 from render import pdf_shared_forms, pdf_split, print_profile
 
@@ -247,6 +247,7 @@ def build(
     """
     source = html_path or _config.merged_html()
     target = pdf_path or _config.merged_print_pdf()
+    timer = _stages.Timer()
     html = _fsutil.read_text(source)
     print(
         f"  读取 {os.path.basename(source)}（{os.path.getsize(source) / 1048576:.2f} MB）",
@@ -271,13 +272,17 @@ def build(
     staging = os.path.join(_config.tmp_dir(), f"{_config.MERGED_NAME}-print.html")
     _fsutil.ensure_dir(staging)
     _fsutil.write_text(staging, print_profile.inject(html, numbers))
+    timer.step("staging")
     try:
         print("  Chromium 分章渲染中（与标准版同一页框）…", flush=True)
-        count = pdf_split.render_html(
-            staging,
-            target,
-            engine=engine,
-        )
+        # the split renderer marks its own phases (browser, parts, merge, weld): this
+        # timer stands aside so the two sets of lines add up instead of overlapping
+        with timer.paused():
+            count = pdf_split.render_html(
+                staging,
+                target,
+                engine=engine,
+            )
         if linker is _DEFAULT_LINKER:
             # Availability is asked of the environment, not inferred from an import
             # failing: once anything imported the submodule, the import answers from
@@ -294,12 +299,14 @@ def build(
         if linker is not None:
             print("  印刷目录链接写回 PDF 目标…", flush=True)
             linker(pdf_path=target, html_path=staging)
+        timer.step("toc-links")
     finally:
         with contextlib.suppress(OSError):
             os.remove(staging)
     from render import pdf_text_layer  # noqa: PLC0415 - only needed for the text layer
 
     layer = pdf_text_layer.apply(target, _config.merged_md())
+    timer.step("text-layer")
     if layer["mapping"]:
         pairs = "、".join(f"{bad}→{good}" for bad, good in layer["mapping"].items())
         print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
@@ -308,9 +315,11 @@ def build(
     # the one compression pass, after the last writer: a patched text layer skips it
     # because ghostscript rebuilds `/ToUnicode` from the glyph and would undo the repair
     pdf_split.compress_artifact(target, bool(layer["entries"]))
+    timer.step("compress")
     # the decorations are drawn once per chapter by the renderer; one object each is what
     # the format intends, and this is where the copies become references
     shared = pdf_shared_forms.share(target)
+    timer.step("shared-forms")
     if shared["applied"]:
         print(
             f"  装饰共享：Form {shared['forms_before']} → {shared['forms_after']} 个"

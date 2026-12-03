@@ -538,7 +538,11 @@ def spacing_limit(kind: str) -> tuple[float, str]:
 
     Two limits, one decision: the configured ceiling is what a reader must not see,
     the recorded ratio is what this book already reaches. The tighter one wins, so a
-    value that drifts from 0.017 to 0.049 under an unchanged 0.05 ceiling still fails.
+    value that drifts from 0.017 to 0.049 under an unchanged ceiling still fails.
+
+    The ceiling is one number for both editions and the record is per edition, so the
+    recorded value is what binds the print edition: 0.019 there against 0.028 for the
+    delivery edition, both under the configured ceiling.
     """
     ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
     recorded = recorded_spacing(kind)
@@ -571,7 +575,19 @@ def recorded_spacing(kind: str) -> float:
 
 
 def record_spacing(kind: str, value: float) -> str:
-    """Fix the measured ratio as this edition's floor; returns the path."""
+    """Fix the measured ratio as this edition's floor; returns the path.
+
+    The record is a ratchet: a value above the configured ceiling is refused rather
+    than written, because recording it would ratify a reading the gate is supposed to
+    fail. Raising the ceiling is a reviewed edit of the configuration, not a side effect
+    of a delivery run.
+    """
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    if ceiling and float(value) > ceiling:
+        raise _errors.ToolError(
+            f"空格比 {float(value):.4f} 高于配置上限 pdf_cjk_spacing_max={ceiling:g}，拒绝记录："
+            "棘轮只往下收紧，放宽要先评审并改配置"
+        )
     path = os.path.join(_config.current().baseline_dir(), CJK_RECORD)
     try:
         with open(path, encoding="utf-8") as handle:

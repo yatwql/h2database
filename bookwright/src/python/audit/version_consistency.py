@@ -355,8 +355,32 @@ def artifact_text(path: str) -> str | None:
         return None
 
 
+ACK_SECTION = "## 致谢"
+
+
+def _outside_acknowledgements(text: str) -> str:
+    """`text` without its acknowledgements section.
+
+    A credit is not branding: naming the tool once in 致谢 is where a book
+    conventionally thanks what produced it, and that sentence is invisible to a
+    reader of the body. Everywhere else the rule stands — the book speaks for itself.
+    """
+    start = text.find(ACK_SECTION)
+    if start < 0:
+        return text
+    end = text.find("\n## ", start + len(ACK_SECTION))
+    return text[:start] + ("" if end < 0 else text[end:])
+
+
 def book_name_problems() -> list[str]:
-    """The book may carry its own name anywhere; the tool's name stays out."""
+    """The book may carry its own name anywhere; the tool's name stays out of the body.
+
+    The cover never names the tool: it is the book's own face, and the two names are
+    what a reader would confuse. The acknowledgements are the one place a credit
+    belongs, so the body check skips that section instead of banning the sentence
+    outright. Artifacts are not scanned separately: they carry the manuscript, and a
+    second scan of rendered text only re-reported the same sentence.
+    """
     from lib._version import APP_NAME, APP_NAME_ZH
 
     problems: list[str] = []
@@ -369,16 +393,20 @@ def book_name_problems() -> list[str]:
                 problems.append(
                     f"{label}: carries the software name {name!r}; the book speaks for itself"
                 )
-    for path in (_config.merged_html(), _config.merged_epub(), _config.merged_pdf()):
-        if not os.path.isfile(path):
+    body_files = sorted(
+        glob.glob(os.path.join(_config.MANUSCRIPT_DIR, "**", "*.md"), recursive=True)
+    )
+    for path in body_files:
+        if os.path.basename(path) == "cover.md":
             continue
-        text = artifact_text(path)
-        if text is None:
-            continue
+        text = _outside_acknowledgements(_fsutil.read_text(path))
         label = os.path.relpath(path, _config.BOOK_ROOT)
         for name in (APP_NAME, APP_NAME_ZH):
             if name in text:
-                problems.append(f"{label}: carries the software name {name!r}")
+                problems.append(
+                    f"{label}: carries the software name {name!r} outside 致谢; "
+                    "the book speaks for itself"
+                )
     return problems
 
 

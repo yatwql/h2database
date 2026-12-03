@@ -53,6 +53,39 @@ class SpacingRatchetTest(unittest.TestCase):
             limit, _why = self.verify.spacing_limit("pdf")
         self.assertEqual(limit, 0.05)
 
+    def test_recording_a_ratio_above_the_ceiling_is_refused(self):
+        # the record is a ratchet: writing a reading the gate is meant to fail would
+        # ratify the regression. Widening the ceiling is a reviewed configuration edit.
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}):
+            with self.assertRaises(self.verify._errors.ToolError) as caught:
+                self.verify.record_spacing("pdf", 0.043)
+        self.assertIn("pdf_cjk_spacing_max", str(caught.exception))
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.0)
+
+    def test_a_ratio_exactly_at_the_ceiling_is_recorded(self):
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}):
+            self.verify.record_spacing("pdf", 0.042)
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.042)
+
+    def test_the_recorded_values_of_both_editions_pass_under_the_configured_ceiling(self):
+        # the measured ratios and the tightened ceiling are what a delivery reports; a
+        # ceiling below them would turn a green delivery red without anything changing
+        self.record_file({"editions": {"pdf": 0.028, "pdf-print": 0.019}})
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}):
+            self.assertAlmostEqual(self.verify.spacing_limit("pdf")[0], 0.028)
+            self.assertAlmostEqual(self.verify.spacing_limit("pdf-print")[0], 0.019)
+
+    def test_a_ratio_between_the_record_and_the_ceiling_fails_that_edition_only(self):
+        # one ceiling covers both editions, the records differ: 0.035 is over the
+        # delivery edition's floor and far over the print edition's even tighter one
+        self.record_file({"editions": {"pdf": 0.028, "pdf-print": 0.019}})
+        measured = 0.035
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}):
+            self.assertGreater(measured, self.verify.spacing_limit("pdf")[0])
+            self.assertGreater(measured, self.verify.spacing_limit("pdf-print")[0])
+        # and the same reading is under the configured ceiling either way
+        self.assertLess(measured, 0.042)
+
     def test_the_two_editions_are_recorded_apart(self):
         self.record_file({"editions": {"pdf": 0.028, "pdf-print": 0.019}})
         self.assertEqual(self.verify.recorded_spacing("pdf"), 0.028)

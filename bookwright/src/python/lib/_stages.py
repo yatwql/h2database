@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Stage timings inside one step: printed for a person, read back by the runner.
+
+A delivery step reports one `ok (<seconds>)` line, and where that time went is
+invisible: the same HTML has rendered in 80s and in 187s with nothing saying which
+phase moved. Each renderer marks its phases as it runs them (`Timer`), every mark
+prints one line of a fixed shape, and `make.py` reads those lines back out of the
+step's output and records them in the perf window beside the step total.
+
+The line is the interface between the renderer and the runner — a person greps it, a
+log reader splits it — so its shape lives here rather than in either side:
+
+    stage <name> <seconds>s
+
+`name` carries no spaces (a reader can split on them) and the seconds carry two
+decimals, so the printed values add up to the step's own total to within rounding.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import re
+import sys
+import time
+
+STAGE_RE = re.compile(r"^\s*stage\s+(\S+)\s+([0-9]+(?:\.[0-9]+)?)s\s*$")
+"""`  stage <name> <seconds>s`, the one line `Timer.step` prints."""
+
+
+def format_line(name: str, seconds: float) -> str:
+    """The line one stage prints."""
+    return f"  stage {name} {float(seconds):.2f}s"
+
+
+class Timer:
+    """Marks the end of each phase a step runs; every mark prints what it cost.
+
+    Linear on purpose: a render script is a sequence of blocks, so a mark between two
+    of them costs one statement and no re-indentation. The phases are closed where
+    they are known to be over, which is also where a reader would look for them.
+    """
+
+    def __init__(self, out=None) -> None:
+        self._since = time.perf_counter()
+        self._out = sys.stdout if out is None else out
+        self.entries: list[tuple[str, float]] = []
+
+    def step(self, name: str) -> float:
+        """Close the current phase; returns its seconds, rounded as printed."""
+        now = time.perf_counter()
+        elapsed = round(now - self._since, 2)
+        self._since = now
+        self.entries.append((name, elapsed))
+        print(format_line(name, elapsed), file=self._out, flush=True)
+        return elapsed
+
+    @contextlib.contextmanager
+    def paused(self):
+        """Suspend this timer: what runs inside reports itself through another one.
+
+        A renderer calls a helper that marks its own phases (the split renderer's
+        parts/merge/weld). Without this the outer phase would swallow them and the
+        lines would add up to more than the step took.
+        """
+        resumed = time.perf_counter()
+        try:
+            yield
+        finally:
+            self._since += time.perf_counter() - resumed
+
+    def total(self) -> float:
+        """What the phases marked so far add up to."""
+        return round(sum(seconds for _name, seconds in self.entries), 2)
+
+
+def parse(text: str) -> list[tuple[str, float]]:
+    """(name, seconds) for every stage line in `text`, in the order printed."""
+    found: list[tuple[str, float]] = []
+    for line in text.splitlines():
+        match = STAGE_RE.match(line)
+        if match:
+            found.append((match.group(1), float(match.group(2))))
+    return found

@@ -274,12 +274,8 @@ class MakeDriverTest(unittest.TestCase):
     def test_recording_the_baseline_is_not_blocked_by_its_own_floor(self):
         buffer = io.StringIO()
         with (
-            mock.patch.object(
-                self.make.subprocess, "run", return_value=completed(0, out="{}")
-            ),
-            mock.patch.object(
-                self.make, "coverage_ratchet", return_value=([], "coverage.json")
-            ),
+            mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
+            mock.patch.object(self.make, "coverage_ratchet", return_value=([], "coverage.json")),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(update_baseline=True), 0)
@@ -320,13 +316,17 @@ class MakeDriverTest(unittest.TestCase):
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 90.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 90.0})
+            ),
         ):
             self.make.coverage_ratchet(update=True)
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 77.5})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 77.5})
+            ),
         ):
             drops, _ = self.make.coverage_ratchet()
         self.assertEqual(drops, [("bookwright/src/python/a.py", 90.0, 77.5)])
@@ -335,13 +335,17 @@ class MakeDriverTest(unittest.TestCase):
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 50.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 50.0})
+            ),
         ):
             self.make.coverage_ratchet(update=True)
         with mock.patch.object(
             self.make.subprocess,
             "run",
-            return_value=completed(0, out=self._ratchet_payload({"bookwright/src/python/a.py": 60.0})),
+            return_value=completed(
+                0, out=self._ratchet_payload({"bookwright/src/python/a.py": 60.0})
+            ),
         ):
             drops, _ = self.make.coverage_ratchet()
         self.assertEqual(drops, [])
@@ -398,6 +402,30 @@ class MakeDriverTest(unittest.TestCase):
                 code = self.make.doctor()
         self.assertIn("pandoc", buffer.getvalue())
         self.assertIn(code, (0, 1))
+
+
+class StageSinkTest(unittest.TestCase):
+    """`run_step` reads the stage lines a renderer printed and can hand them on."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.make = _fixture.load_module(self.root, "make")
+
+    def fake(self):
+        return completed(0, out="  stage browser 1.25s\n  stage weld 2.50s\n")
+
+    def test_the_stages_are_collected_when_a_sink_is_given(self):
+        sink: list[tuple[str, float]] = []
+        with mock.patch.object(self.make, "_step_process", return_value=self.fake()):
+            self.make.run_step(("to_pdf", "x.py", (), "deliver"), sink)
+        self.assertEqual(sink, [("to_pdf.browser", 1.25), ("to_pdf.weld", 2.5)])
+
+    def test_without_a_sink_the_step_still_reports(self):
+        with mock.patch.object(self.make, "_step_process", return_value=self.fake()):
+            name, code, _elapsed = self.make.run_step(("to_pdf", "x.py", (), "deliver"))
+        self.assertEqual((name, code), ("to_pdf", 0))
 
 
 class RunSwitchTest(unittest.TestCase):
@@ -492,6 +520,47 @@ class DeliveryTimingTest(unittest.TestCase):
         with mock.patch("lib._perfhistory.record") as record:
             self.make._record_delivery("deliver", [], 0.0)
         record.assert_not_called()
+
+    def test_a_steps_phases_are_recorded_beside_its_total(self):
+        recorded = {}
+        with mock.patch(
+            "lib._perfhistory.record", side_effect=lambda *a, **k: recorded.update(args=a)
+        ):
+            self.make._record_delivery(
+                "deliver",
+                [("to_pdf", 161.4)],
+                161.4,
+                [("to_pdf.weld", 40.0), ("to_pdf.compress", 2.5)],
+            )
+        self.assertEqual(
+            recorded["args"][2],
+            [
+                {"step": "deliver.to_pdf", "seconds": 161.4},
+                {"step": "deliver.to_pdf.weld", "seconds": 40.0},
+                {"step": "deliver.to_pdf.compress", "seconds": 2.5},
+            ],
+        )
+
+    def test_a_failed_step_offers_no_phases(self):
+        step = ("to_pdf", "render/to_pdf.py", (), "deliver")
+        stdout = "  stage render-parts 80.00s\n  stage merge 4.00s\n"
+        stages: list = []
+        with mock.patch.object(self.make, "_step_process", return_value=completed(1, out=stdout)):
+            with redirect_stdout(io.StringIO()):
+                self.make.run_step(step, stages)
+        self.assertEqual(stages, [])
+
+    def test_a_successful_step_hands_its_phases_over_and_prints_them(self):
+        step = ("to_pdf", "render/to_pdf.py", (), "deliver")
+        stdout = "  stage render-parts 80.00s\n  stage merge 4.00s\n"
+        stages: list = []
+        with mock.patch.object(self.make, "_step_process", return_value=completed(0, out=stdout)):
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                self.make.run_step(step, stages)
+        self.assertEqual(stages, [("to_pdf.render-parts", 80.0), ("to_pdf.merge", 4.0)])
+        # the child's stdout is captured, so the lines are re-printed here for a reader
+        self.assertIn("  stage to_pdf.render-parts 80.00s", buffer.getvalue())
 
 
 class MakeEdgePathsTest(unittest.TestCase):

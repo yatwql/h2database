@@ -51,7 +51,7 @@
     "pdf_split_by_chapter": true,
     "pdf_bytes_per_page": 30000.0,
     "pdf_text_layer_min_hits": 100,
-    "pdf_cjk_spacing_max": 0.05,
+    "pdf_cjk_spacing_max": 0.042,
     "pdf_optimize": false,
     "pdf_font_merge": true,
     "pdf_page_workers": 0,

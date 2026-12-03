@@ -40,7 +40,7 @@ import textwrap
 
 from lib import _config, _errors, _facts, _fsutil, fonts
 from lib import layout as _layout
-from render import epub_source
+from render import epub_source, epubcheck
 
 _fsutil.pin_stdout_utf8()
 
@@ -297,5 +297,6 @@ print(f"Size:    {size:,} bytes ({size / 1024 / 1024:.2f} MB)")
 print(f"Title:   {title}")
 print(f"Version: {version}")
 print(f"Author:  {author}")
-print("Validate with epubcheck (optional):")
-print(f"    java -jar epubcheck.jar {os.path.basename(epub_out)}")
+# Reading-side validation: the structural gate reads the container, epubcheck reads the
+# book as a reader's software does. An absent tool is reported and the delivery goes on.
+epubcheck.record(epub_out)

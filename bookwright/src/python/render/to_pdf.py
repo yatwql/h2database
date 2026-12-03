@@ -34,7 +34,7 @@ import subprocess
 import sys
 from typing import Any
 
-from lib import _browser, _config, _errors, _fsutil
+from lib import _browser, _config, _errors, _fsutil, _stages
 from render import pdf_split, pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
@@ -53,6 +53,7 @@ except OSError as exc:
 generate_script = os.path.join(script_dir, "to_html.py")
 
 print("=== Step 1: Generating HTML ===")
+timer = _stages.Timer()
 if os.path.exists(generate_script):
     result = subprocess.run(
         [sys.executable, generate_script],
@@ -70,6 +71,8 @@ else:
 
 if not os.path.exists(html_path):
     raise _errors.ToolError(f"HTML file not found: {html_path}")
+
+timer.step("html")
 
 html_size = os.path.getsize(html_path)
 print("\n=== Step 2: Converting HTML to PDF ===")
@@ -97,6 +100,7 @@ for m in re.finditer(r'<h([1-4])\s+id="([^"]*)"[^>]*>(.*?)</h\1>', html_content,
     headings.append((level, plain, anchor_id))
 
 print(f"  Parsed {len(headings)} headings from HTML")
+timer.step("setup")
 
 # ══════════════════════════════════════════════════════════════════════════
 # Step 2: Convert HTML to PDF via Playwright
@@ -139,20 +143,24 @@ try:
         # the PDF text layer; the same injection serves every entry point.
         headings_json = pdf_split.inject_markers(page)
         print(f"  Injected {len(headings_json)} heading markers")
+        timer.step("browser")
 
         # Print to PDF
         if bool(_config.THRESHOLDS.get("pdf_split_by_chapter", False)):
-            pdf_split.render(
-                page,
-                pdf_path,
-                {
-                    "format": "A4",
-                    "print_background": True,
-                    "display_header_footer": False,
-                    "prefer_css_page_size": True,
-                },
-                headings_json,
-            )
+            # the split renderer marks its own phases (parts, merge, weld): this timer
+            # stands aside so the two sets of lines add up instead of overlapping
+            with timer.paused():
+                pdf_split.render(
+                    page,
+                    pdf_path,
+                    {
+                        "format": "A4",
+                        "print_background": True,
+                        "display_header_footer": False,
+                        "prefer_css_page_size": True,
+                    },
+                    headings_json,
+                )
         else:
             page.pdf(
                 path=pdf_path,
@@ -167,6 +175,7 @@ try:
                 footer_template='<div style="font-size:8px;color:#999;text-align:center;width:100%;border-top:1px solid #ddd;padding:4px 15mm;">第 <span class="pageNumber"></span> 页 / 共 <span class="totalPages"></span> 页</div>',
                 prefer_css_page_size=True,
             )
+            timer.step("render")
 
         browser.close()
     generated_with_markers = True
@@ -372,6 +381,8 @@ except ImportError:
     ) from None
 except Exception as e:
     raise _errors.ToolError(f"  Outline generation FAILED: {e}") from e
+# the outline and the printed-TOC page numbers both come off this read of the PDF
+timer.step("outline")
 
 # ── TOC links, in this process ───────────────────────────────────────
 # Linking the outline to the headings was a separate step that re-opened the finished
@@ -384,17 +395,14 @@ except Exception as e:
 # links have to be written after the outline exists. Doing it here instead of in a second
 # step saves the process boundary and a second optimisation pass.
 try:
-    import time as _time
-
     from render import pdf_toc_links  # noqa: PLC0415 - optional PDF layer
 
-    _link_started = _time.perf_counter()
     # told, not guessed: the helper reads `_config` at import time, and a process that
     # rendered another book first would hand it that book's paths
     pdf_toc_links.add_links(html_path=html_path, pdf_path=pdf_path)
-    print(f"TOC link stage: {_time.perf_counter() - _link_started:.2f}s")
 except Exception as exc:
     raise _errors.ToolError(f"  TOC link step FAILED: {exc}") from exc
+timer.step("toc-links")
 
 # ── Step: repair the searchable text layer against the merged document ─────
 # Chromium's CJK subsets occasionally map a code to a neighbouring code point: the
@@ -405,6 +413,7 @@ except Exception as exc:
 # that left 片×169 unreadable and scattered 521 stray characters — the layer check went
 # red on a file the print edition of the same HTML renders clean.
 _layer = pdf_text_layer.apply(pdf_path, _config.merged_md())
+timer.step("text-layer")
 if _layer["mapping"]:
     pairs = "、".join(f"{bad}→{good}" for bad, good in _layer["mapping"].items())
     print(f"  文本层修复：{pairs}（{_layer['entries']} 条 ToUnicode）")
@@ -418,6 +427,7 @@ if _layer["missing_after"]:
 # gets; a patched text layer skips it, because ghostscript rebuilds `/ToUnicode` from
 # the glyph and would put the wrong characters back (see `pdf_split.compress_artifact`).
 pdf_split.compress_artifact(pdf_path, bool(_layer["entries"]))
+timer.step("compress")
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")

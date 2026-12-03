@@ -247,6 +247,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_perfhistory.py` | The per-run timing history: one JSON line per run, newest last. |
 | `_snapshot.py` | Where snapshots live and what a snapshot holds — one reader for every layer. |
 | `_source_state.py` | What moved in the analyzed source tree since the last digest. |
+| `_stages.py` | Stage timings inside one step: printed for a person, read back by the step runner. |
 | `_version.py` | Identity of the toolchain itself. |
 | `_volume.py` | Read-only view of the manuscript's distance from its volume baseline. |
 | `figurekit.py` | Deterministic diagram text, drawn from measurements instead of prose. |
@@ -279,6 +280,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `epub_source.py` | Markdown fixes an EPUB needs before pandoc splits it into chapter files. |
+| `epubcheck.py` | Reading-side validation of the delivered EPUB: what epubcheck says about it. |
 | `html_anchors.py` | Unique ids in the assembled HTML, and links that reach the definition they name. |
 | `html_cache.py` | Per-chapter HTML fragments: re-render only the chapters that changed. |
 | `html_shell.py` | HTML shell pieces for the single-file renderer: the stylesheet first. |
@@ -477,6 +479,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
+| `test_lib_stages.py` | Stage lines: the renderer prints them, the step runner reads and sums them back. |
+| `test_render_epubcheck.py` | The reading-side EPUB gate: what epubcheck reported, and whether it blocks delivery. |
 | `test_lib_reader_edges.py` | Reader-side helpers at their edges: no chapter, no section, no sources, no glossary. |
 | `test_lib_snapshot.py` | The one reader for snapshots: layout, manifest and volume facts. |
 | `test_lib_source_state.py` | Source-change reporting: did the analyzed tree move, and what moved in it. |

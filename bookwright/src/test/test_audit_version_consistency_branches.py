@@ -190,12 +190,36 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
             with mock.patch.object(self.mod._config, "merged_html", lambda: path):
                 self.assertEqual(self.mod.book_name_problems(), [])
 
-    def test_a_delivered_artifact_that_carries_the_name_is_reported(self):
+    def test_an_artifact_is_not_scanned_a_second_time(self):
+        # the manuscript is the source of that sentence; scanning rendered text again
+        # only re-reported the same credit
         name, _chinese = self.app_names()
         path = self.write("dist/test-book.html", f"<p>{name}</p>")
         with mock.patch.object(self.mod._config, "merged_html", lambda: path):
+            self.assertEqual(self.mod.book_name_problems(), [])
+
+    def test_a_credit_in_the_acknowledgements_is_allowed(self):
+        name, _chinese = self.app_names()
+        chapter = self.write(
+            "data/manuscript/ch1-test.md",
+            f"# 第1章 测试\n\n正文。\n\n## 致谢\n\n本书由 {name} 产出。\n",
+        )
+        with mock.patch.object(
+            self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)
+        ):
+            self.assertEqual(self.mod.book_name_problems(), [])
+
+    def test_the_same_name_outside_the_acknowledgements_is_reported(self):
+        name, _chinese = self.app_names()
+        chapter = self.write(
+            "data/manuscript/ch1-test.md",
+            f"# 第1章 测试\n\n本书由 {name} 产出。\n",
+        )
+        with mock.patch.object(
+            self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)
+        ):
             problems = self.mod.book_name_problems()
-        self.assertTrue(any("test-book.html" in problem for problem in problems), problems)
+        self.assertTrue(any("outside 致谢" in problem for problem in problems), problems)
 
 
 class SourceTableAndFrontMatterTest(unittest.TestCase):

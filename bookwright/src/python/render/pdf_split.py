@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 from typing import Any
 
-from lib import _browser, _config, _log
+from lib import _browser, _config, _log, _stages
 from pypdf import PdfReader, PdfWriter
 from render import pdf_font_map, pdf_font_merge, pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
@@ -197,9 +197,12 @@ def merge(
         )
         for level in [lvl for lvl in stack if lvl > entry["level"]]:
             del stack[level]
+    timer = _stages.Timer()
     writer.write(pdf_path)
+    timer.step("merge")
     if pdf_font_merge.enabled():
         pdf_font_merge.merge_fonts(pdf_path, tables)
+        timer.step("weld")
     return len(writer.pages)
 
 
@@ -356,6 +359,7 @@ def render_html(
         "display_header_footer": False,
         "prefer_css_page_size": True,
     }
+    timer = _stages.Timer()
     with engine() as playwright:
         browser = _browser.launch(playwright)
         try:
@@ -366,7 +370,9 @@ def render_html(
                 timeout=60000,
             )
             page.wait_for_timeout(2000)
-            return render(page, pdf_path, kwargs, inject_markers(page))
+            headings = inject_markers(page)
+            timer.step("browser")
+            return render(page, pdf_path, kwargs, headings)
         finally:
             browser.close()
 
@@ -379,8 +385,10 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
     single pass is `compress_artifact`, at the end of the pipeline.
     """
     work = tempfile.mkdtemp(prefix="pdf-split-")
+    timer = _stages.Timer()
     try:
         parts, entries, tables = render_parts(page, work, pdf_kwargs, headings)
+        timer.step("render-parts")
         count = merge(parts, pdf_path, entries, tables)
         print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")

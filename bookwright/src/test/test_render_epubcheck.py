@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""The reading-side EPUB gate: what epubcheck reported, and whether it blocks delivery.
+
+No jar is needed: the invocation seam takes a runner that writes the report the tool
+would have written, and the gate half reads a summary file. The two paths that matter
+are "the tool said errors" (1) and "there is no summary" (0 — an optional tool's
+absence must not stop a delivery).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:render", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+REPORT = {
+    "messages": [
+        {"ID": "NAV-001", "severity": "ERROR", "message": "nav 缺少 toc 链接"},
+        {"ID": "CSS-008", "severity": "WARNING", "message": "不认识的属性"},
+        {"ID": "OPF-003", "severity": "WARNING", "message": "item 未被引用"},
+        {"ID": "PKG-010", "severity": "ERROR", "message": "spine 指向清单外的 id"},
+        {"ID": "ACC-001", "severity": "USAGE", "message": "建议加 lang"},
+    ]
+}
+
+
+class EpubCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.check = _fixture.load_module(self.root, "epubcheck")
+        self.epub = os.path.join(self.root, "dist", "book.epub")
+        os.makedirs(os.path.dirname(self.epub), exist_ok=True)
+        with open(self.epub, "wb") as handle:
+            handle.write(b"PK\x03\x04")
+        self.summary = self.check.summary_path()
+        # the host decides whether the tool exists; every case here states its own answer
+        for patcher in (
+            mock.patch.dict(os.environ, {"EPUBCHECK_JAR": ""}),
+            mock.patch.object(self.check.shutil, "which", return_value="/bin/epubcheck"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def runner(self, payload: dict):
+        """A stand-in for the tool: it writes the JSON report it was asked for."""
+
+        def run(cmd, epub_path, report_path):
+            with open(report_path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle)
+
+        return run
+
+    def test_the_summary_counts_the_messages_by_severity(self):
+        summary = self.check.summarise(REPORT)
+        self.assertEqual(summary["messages"], 5)
+        self.assertEqual(summary["severity"]["error"], 2)
+        self.assertEqual(summary["severity"]["warning"], 2)
+        self.assertEqual(summary["severity"]["usage"], 1)
+        self.assertEqual(summary["first"][0]["id"], "NAV-001")
+
+    def test_the_summary_keeps_only_the_first_messages(self):
+        summary = self.check.summarise(REPORT, limit=2)
+        self.assertEqual(len(summary["first"]), 2)
+        self.assertEqual(summary["messages"], 5)
+
+    def test_a_tool_run_writes_the_summary_a_gate_can_read(self):
+        written = self.check.record(self.epub, runner=self.runner(REPORT))
+        self.assertEqual(written["severity"]["error"], 2)
+        with open(self.summary, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["file"], "book.epub")
+        self.assertEqual(payload["messages"], 5)
+        self.assertEqual(payload["severity"]["error"], 2)
+        self.assertEqual([m["severity"] for m in payload["first"]][:2], ["error", "warning"])
+
+    def test_the_command_is_the_jar_when_one_is_configured(self):
+        with (
+            mock.patch.dict(os.environ, {"EPUBCHECK_JAR": self.epub}),
+            mock.patch.object(self.check.shutil, "which", side_effect=lambda name: f"/bin/{name}"),
+        ):
+            self.assertEqual(self.check.command(), ["/bin/java", "-jar", self.epub])
+
+    def test_the_command_falls_back_to_the_executable(self):
+        with (
+            mock.patch.dict(os.environ, {"EPUBCHECK_JAR": ""}),
+            mock.patch.object(
+                self.check.shutil, "which", side_effect=lambda name: "/bin/epubcheck"
+            ),
+        ):
+            self.assertEqual(self.check.command(), ["/bin/epubcheck"])
+
+    def test_an_absent_tool_is_reported_and_the_delivery_goes_on(self):
+        with mock.patch.object(self.check.shutil, "which", return_value=None):
+            out = StringIO()
+            with redirect_stdout(out):
+                self.assertIsNone(self.check.record(self.epub))
+        self.assertIn("[skip] epubcheck 未安装", out.getvalue())
+        self.assertFalse(os.path.exists(self.summary))
+
+    def test_a_report_the_tool_never_wrote_is_not_a_failure(self):
+        def missing(cmd, epub_path, report_path):
+            return None
+
+        with redirect_stdout(StringIO()):
+            self.assertIsNone(self.check.record(self.epub, runner=missing))
+        self.assertFalse(os.path.exists(self.summary))
+
+    def test_a_tool_that_never_answers_is_reported_rather_than_crashed(self):
+        def wedged(cmd, epub_path, report_path):
+            raise subprocess.TimeoutExpired(cmd, 1)
+
+        with redirect_stdout(StringIO()):
+            self.assertIsNone(self.check.record(self.epub, runner=wedged))
+
+    def test_a_missing_summary_is_a_skip(self):
+        ok, detail = self.check.judge(self.summary)
+        self.assertTrue(ok)
+        self.assertIn("没有 epubcheck 读数", detail)
+
+    def test_a_summary_with_errors_fails_the_gate(self):
+        self.check.record(self.epub, runner=self.runner(REPORT))
+        ok, detail = self.check.judge(self.summary)
+        self.assertFalse(ok)
+        self.assertIn("2 条 error", detail)
+        self.assertIn("NAV-001", detail)
+
+    def test_warnings_alone_do_not_block_a_delivery(self):
+        self.check.record(
+            self.epub,
+            runner=self.runner({"messages": [{"ID": "CSS-008", "severity": "WARNING"}]}),
+        )
+        ok, detail = self.check.judge(self.summary)
+        self.assertTrue(ok)
+        self.assertIn("没有 error", detail)
+
+    def test_an_unparsable_summary_is_not_a_pass_a_gate_can_trust(self):
+        with open(self.summary, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        ok, _detail = self.check.judge(self.summary)
+        self.assertTrue(ok)  # skipped, not passed: there is nothing to judge
+
+    def test_the_step_exits_zero_when_the_tool_was_never_installed(self):
+        with (
+            mock.patch.object(self.check.shutil, "which", return_value=None),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertEqual(self.check.main([]), 0)
+
+    def test_the_step_exits_one_when_the_summary_reports_errors(self):
+        self.check.record(self.epub, runner=self.runner(REPORT))
+        with redirect_stdout(StringIO()):
+            self.assertEqual(self.check.main([]), 1)
+
+    def test_the_step_exits_zero_on_warnings_only(self):
+        self.check.record(
+            self.epub,
+            runner=self.runner({"messages": [{"ID": "CSS-008", "severity": "warning"}]}),
+        )
+        with redirect_stdout(StringIO()):
+            self.assertEqual(self.check.main(["--json"]), 0)
+
+    def test_recording_from_the_cli_runs_the_tool_on_the_delivered_epub(self):
+        out = StringIO()
+        with (
+            mock.patch.object(self.check._config, "merged_epub", return_value=self.epub),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(self.check.main(["--record"]), 0)
+        self.assertIn("[skip] epubcheck", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

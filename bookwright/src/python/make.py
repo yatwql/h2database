@@ -33,7 +33,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _baseline, _config, _errors, _fsutil, _log, _num, fonts, metrics
+from lib import _baseline, _config, _errors, _fsutil, _log, _num, _stages, fonts, metrics
 
 STEP_TIMEOUT_SECONDS = 1800
 
@@ -231,6 +231,9 @@ STEPS: list[Step] = [
     ("content_depth", "audit/content_depth.py", (), "verify"),
     ("structure", "audit/structure.py", (), "verify"),
     ("content_volume", "audit/content_volume.py", (), "verify"),
+    # reading-side: the summary `to_epub` writes when epubcheck is installed; absent
+    # summary or absent tool is a skip, only reported errors fail
+    ("epub_check", "render/epubcheck.py", (), "verify"),
     # ---- deliver ----
     ("to_pdf", "render/to_pdf.py", (), "deliver"),
     ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
@@ -278,8 +281,14 @@ def _select(args: argparse.Namespace) -> list[Step]:
     return steps
 
 
-def run_step(step: Step) -> tuple[str, int, float]:
-    """Execute one step; return (name, returncode, seconds)."""
+def run_step(step: Step, stages: list[tuple[str, float]] | None = None) -> tuple[str, int, float]:
+    """Execute one step; return (name, returncode, seconds).
+
+    `stages` is an optional sink for the phase timings the step printed (`lib._stages`):
+    they are named `<step>.<stage>`, printed here because the child's own stdout is
+    captured, and handed to the caller so the run can record them beside its total.
+    A failed step's phases are not offered: a half-run phase would judge as a slow one.
+    """
     name, script, extra, _group = step
     started = time.perf_counter()
     if script is None:
@@ -317,6 +326,11 @@ def run_step(step: Step) -> tuple[str, int, float]:
         for line in combined.splitlines()[-30:]:
             print(f"    {line}")
         print(f"  FAIL {name} (rc={proc.returncode})")
+        return name, proc.returncode, elapsed
+    for stage, seconds in _stages.parse(proc.stdout or ""):
+        print(_stages.format_line(f"{name}.{stage}", seconds))
+        if stages is not None:
+            stages.append((f"{name}.{stage}", seconds))
     return name, proc.returncode, elapsed
 
 
@@ -544,9 +558,7 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     thin = (
         []
         if update_baseline
-        else thin_files(
-            _config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files()
-        )
+        else thin_files(_config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files())
     )
     if thin:
         for path, percent in thin:
@@ -840,22 +852,31 @@ def _with_stale_build(steps: list[Step], command: str, only: bool) -> list[Step]
     return prefix + steps
 
 
-def _record_delivery(command: str, timed: list[tuple[str, float]], total: float) -> None:
+def _record_delivery(
+    command: str,
+    timed: list[tuple[str, float]],
+    total: float,
+    stages: list[tuple[str, float]] | None = None,
+) -> None:
     """Put a delivery run's step timings in the perf window.
 
     The gate steps have been measured since the perf gate existed; the delivery ones
     were not, so a change that doubled `to_pdf` (the font weld) was invisible to it.
     Names carry the command (`deliver.to_pdf`) because the same step runs in both
     `deliver` and `print` with different costs.
+
+    `stages` are the phases inside those steps (`to_pdf.render-parts`), recorded in the
+    same call: a step total says how slow the run was, the phases say which one moved.
     """
-    if command not in DELIVERY_GROUPS or not timed:
+    if command not in DELIVERY_GROUPS or not (timed or stages):
         return
     from lib import _perfhistory  # noqa: PLC0415 - only a delivery run pays for it
 
+    measured = list(timed) + list(stages or ())
     _perfhistory.record(
         command,
         total,
-        [{"step": f"{command}.{name}", "seconds": round(seconds, 2)} for name, seconds in timed],
+        [{"step": f"{command}.{name}", "seconds": round(seconds, 2)} for name, seconds in measured],
     )
 
 
@@ -902,11 +923,13 @@ def _run_steps(args) -> int:
 
     failures: list[str] = []
     timed: list[tuple[str, float]] = []
+    stages: list[tuple[str, float]] = []
     total = 0.0
     LOG.info("make %s start (%d step(s), pid=%d)", args.command, len(steps), os.getpid())
     print(f"=== make {args.command}: {len(steps)} step(s) ===")
     for step in steps:
-        name, code, elapsed = run_step(step)
+        step_stages: list[tuple[str, float]] = []
+        name, code, elapsed = run_step(step, step_stages)
         total += elapsed
         timed.append((name, elapsed))
         if code != 0:
@@ -914,12 +937,13 @@ def _run_steps(args) -> int:
             if not args.keep_going:
                 break
         else:
+            stages.extend(step_stages)
             LOG.info("step %s ok (%.2fs)", name, elapsed)
             # Always: a step that starts and never reports finishing reads as a hang.
             # The caller (TUI, CI, a person) uses this line as the completion signal.
             print(f"  ok   {name} ({elapsed:.2f}s)")
 
-    _record_delivery(args.command, timed, total)
+    _record_delivery(args.command, timed, total, stages)
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:
