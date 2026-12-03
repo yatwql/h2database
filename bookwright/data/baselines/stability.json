@@ -10,31 +10,46 @@
       "pages": 831,
       "bytes": 6244875,
       "chars": 1883877,
-      "cjk": 0
+      "cjk": 0,
+      "lines": 51.0,
+      "prose_pt": 9.7,
+      "pitch": 1.46
     },
     "epub": {
-      "pages": 0,
-      "bytes": 701099,
-      "chars": 937974,
-      "cjk": 212149
+      "pages": 0.0,
+      "bytes": 701099.0,
+      "chars": 937974.0,
+      "cjk": 212149.0,
+      "lines": 0.0,
+      "prose_pt": 0.0,
+      "pitch": 0.0
     },
     "html": {
-      "pages": 0,
-      "bytes": 2880595,
-      "chars": 905397,
-      "cjk": 215140
+      "pages": 0.0,
+      "bytes": 2880595.0,
+      "chars": 905397.0,
+      "cjk": 215140.0,
+      "lines": 0.0,
+      "prose_pt": 0.0,
+      "pitch": 0.0
     },
     "md": {
-      "pages": 0,
-      "bytes": 2515990,
-      "chars": 0,
-      "cjk": 208939
+      "pages": 0.0,
+      "bytes": 2515990.0,
+      "chars": 0.0,
+      "cjk": 208939.0,
+      "lines": 40928.0,
+      "prose_pt": 0.0,
+      "pitch": 0.0
     },
     "pdf": {
       "pages": 849,
       "bytes": 6694107,
       "chars": 1845726,
-      "cjk": 0
+      "cjk": 0,
+      "lines": 54.0,
+      "prose_pt": 12.0,
+      "pitch": 1.38
     }
   }
 }

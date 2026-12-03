@@ -112,7 +112,18 @@ class MeasureTest(StabilityCase):
             return_value={"lines": 4, "bytes": 12, "chars": 6, "cjk": 1},
         ):
             found = self.stability.measure()
-        self.assertEqual(found["md"], {"pages": 0, "bytes": 12, "chars": 6, "cjk": 1})
+        self.assertEqual(
+            found["md"],
+            {
+                "pages": 0.0,
+                "bytes": 12.0,
+                "chars": 6.0,
+                "cjk": 1.0,
+                "lines": 4.0,
+                "pitch": 0.0,
+                "prose_pt": 0.0,
+            },
+        )
 
 
 class BaselineReadTest(StabilityCase):

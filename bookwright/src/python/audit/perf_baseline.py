@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _perfhistory
+from lib import _baseline, _config, _errors, _perfhistory
 
 # the path comes from `lib/_perfhistory`, so a test run records its history where
 # its logs go instead of beside the real deliveries
@@ -99,22 +99,18 @@ def _trim(path: str) -> None:
 
 
 def record(summary: dict) -> str:
-    """Append one run to the rolling window and return its path."""
-    line = json.dumps(
-        {
-            "ts": summary.get("ts") or "",
-            "mode": summary.get("mode", ""),
-            "seconds": summary.get("seconds", 0.0),
-            "steps": summary.get("steps", []),
-        },
-        ensure_ascii=False,
+    """Append one run to the rolling window and return its path.
+
+    The format and the writer live in `lib._perfhistory`, so the delivery steps
+    `make.py` records land in the same log this gate reads (`rf-140`).
+    """
+    _perfhistory.record(
+        str(summary.get("mode", "")),
+        float(summary.get("seconds", 0.0) or 0.0),
+        summary.get("steps", []),
+        str(summary.get("ts") or ""),
+        target=HISTORY,
     )
-    try:
-        _fsutil.ensure_dir(HISTORY)
-        with open(HISTORY, "a", encoding="utf-8") as fh:
-            fh.write(line + "\n")
-    except OSError as exc:  # pragma: no cover - a read-only checkout still runs
-        print(f"  [warn] cannot record the perf baseline: {exc}", file=sys.stderr)
     _trim(HISTORY)
     return HISTORY
 
@@ -125,18 +121,26 @@ def history(window: int = DEFAULT_WINDOW) -> list[dict]:
 
 
 def _medians(runs: list[dict]) -> dict:
-    """Per-step and total medians over a set of runs, as the reference numbers."""
+    """Per-step medians, and per-mode totals, over a set of runs.
+
+    Totals are kept per mode: a `deliver` run and a `p0` run are not the same work,
+    and one median across both made every delivery look like a 4x regression.
+    """
     per_step: dict[str, list[float]] = {}
-    totals: list[float] = []
+    totals: dict[str, list[float]] = {}
     for run in runs:
-        totals.append(float(run.get("seconds", 0)))
+        mode = str(run.get("mode") or "")
+        totals.setdefault(mode, []).append(float(run.get("seconds", 0)))
         for step in run.get("steps") or []:
             per_step.setdefault(step.get("step", "?"), []).append(float(step.get("seconds", 0)))
     return {
         "steps": {
             name: round(statistics.median(values), 2) for name, values in per_step.items() if values
         },
-        "total": round(statistics.median(totals), 2) if totals else 0.0,
+        "totals": {mode: round(statistics.median(values), 2) for mode, values in totals.items()},
+        "total": round(statistics.median([v for values in totals.values() for v in values]), 2)
+        if totals
+        else 0.0,
     }
 
 
@@ -160,6 +164,8 @@ def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT
     """
     runs = history(window)
     payload = {
+        # the newest run's mode: a floor recorded from `p1` must not judge a `deliver`
+        "mode": (runs[-1].get("mode", "") if runs else ""),
         "reviewed": {
             "by": reviewed_by,
             "at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -235,7 +241,15 @@ def compare(window: int = DEFAULT_WINDOW) -> dict:
                     "factor": factor,
                 }
             )
-    total_base = float(floor.get("total") or _medians(previous)["total"])
+    # Totals are only comparable within one mode: a `deliver` run and a `p0` run
+    # measure different work, and their step names do not even overlap.
+    mode = str(latest.get("mode") or "")
+    floor_totals = floor.get("totals") or {}
+    total_base = float(floor_totals.get(mode) or 0)
+    if not total_base and (not floor.get("mode") or floor.get("mode") == mode):
+        total_base = float(floor.get("total") or 0)
+    if not total_base:
+        total_base = float(_medians([run for run in previous if run.get("mode") == mode])["total"])
     total = float(latest.get("seconds", 0))
     total_limit = total_base * factor + slack
     if total_base > 0 and total > total_limit:

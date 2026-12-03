@@ -493,6 +493,15 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     # log directory it would otherwise share with a real build has to be handed over
     # explicitly: the slow tier renders PDFs, and its log lines and perf history are
     # writes into the book that the guard rightly refuses.
+    # Start from an empty data file: `.coverage` accumulates across runs, and an entry
+    # whose source no longer exists (the tree was renamed once) makes `coverage json`
+    # refuse the whole file, so the per-file floor judges numbers it cannot read.
+    subprocess.run(
+        [PY, "-m", "coverage", "erase"],
+        cwd=os.path.dirname(book_root()),
+        capture_output=True,
+        check=False,
+    )
     session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
     env = dict(os.environ, BOOK_LOG_DIR=session_logs)
     try:
@@ -821,6 +830,25 @@ def _with_stale_build(steps: list[Step], command: str, only: bool) -> list[Step]
     return prefix + steps
 
 
+def _record_delivery(command: str, timed: list[tuple[str, float]], total: float) -> None:
+    """Put a delivery run's step timings in the perf window.
+
+    The gate steps have been measured since the perf gate existed; the delivery ones
+    were not, so a change that doubled `to_pdf` (the font weld) was invisible to it.
+    Names carry the command (`deliver.to_pdf`) because the same step runs in both
+    `deliver` and `print` with different costs.
+    """
+    if command not in DELIVERY_GROUPS or not timed:
+        return
+    from lib import _perfhistory  # noqa: PLC0415 - only a delivery run pays for it
+
+    _perfhistory.record(
+        command,
+        total,
+        [{"step": f"{command}.{name}", "seconds": round(seconds, 2)} for name, seconds in timed],
+    )
+
+
 def _run_steps(args) -> int:
     """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
@@ -831,12 +859,14 @@ def _run_steps(args) -> int:
         return 0
 
     failures: list[str] = []
+    timed: list[tuple[str, float]] = []
     total = 0.0
     LOG.info("make %s start (%d step(s), pid=%d)", args.command, len(steps), os.getpid())
     print(f"=== make {args.command}: {len(steps)} step(s) ===")
     for step in steps:
         name, code, elapsed = run_step(step)
         total += elapsed
+        timed.append((name, elapsed))
         if code != 0:
             failures.append(name)
             if not args.keep_going:
@@ -847,6 +877,7 @@ def _run_steps(args) -> int:
             # The caller (TUI, CI, a person) uses this line as the completion signal.
             print(f"  ok   {name} ({elapsed:.2f}s)")
 
+    _record_delivery(args.command, timed, total)
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:

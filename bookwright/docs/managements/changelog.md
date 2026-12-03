@@ -13,6 +13,9 @@
 
 ### 变更
 
+- 交付速度进基线：`lib/_perfhistory.record()` 成为滚动窗口的唯一写入者，`make.py` 把一次 `deliver`／`print` 的逐步耗时写进同一份日志（键名带命令，`deliver.to_pdf` 与 `print.print_pdf` 不共键），`perf_baseline` 委托它写入、TOTAL 改为按模式取中位。此前 `perf.json` 只记 `lint`／`fast-gates`／`gates`／`tests`，一次把交付时间翻倍的改动在门禁上完全隐形。
+- `audit/stability.py` 的产物读数增加排版三项：每页行数、正文 pt、行距系数（PDF 行取 `lib/pdf_layout.measure()`，容差 5%，比较改浮点），基线按当前产物重记——印刷版 831 页 / 9.7pt / 1.46、标准版 849 / 12.0 / 1.375，页数一动就能指到是字号还是行距。
+
 - `structure.py` 的 P2 段改成真正的「只报告」：结果记进 advise 列表、打印 `WARN`、不进退出码。此前它按 `results` 计入退出码，`make.py check` 默认跑全量（`--gate-level p2`），于是一条 P2 建议就能让整步失败——与 `testplan.md` §2.1「P0/P1 阻塞，P2 只报告」和 `content-quality-policy.md` 的分级相反。判据没变，变的是「建议」与「阻塞」的边界；`--json` 输出多一个 `advisories` 字段，汇总行多一行 P2 读数。
 - 用户文档内部对齐四处：`how-to-use-cli.md` 把「启动器**优先**使用 `.venv`」改成「只用」（与 `faq.md`／`scripts-and-reference.md` 一致，并且它指向的 `how-to-config.md §6` 已不是依赖安装那一节）；`faq.md` 把「阈值/预算/词表在 base.json（**源码树**…）」里的源码树挪回 `book.toml [sources]`；`how-to-use-tui.md` 删掉「`bookctl` 等价于 `launch.sh tui`」——`bookctl` 是动作分发器，不带动作时打印用法，TUI 只由 `launch.sh` / `launch.ps1` 起。
 - `how-to-config.md` 按**两种身份**重排：§1 书籍配置（`book.toml`：身份、路径、读哪棵树、章节结构与 H1、必备小节、封面行名、令牌、版本、编辑风格档、书级 LLM、书级数据文件）与 §2 基础配置（`base.json`：分析口径、基线路径、门禁阈值与预算、PDF 侧开关、版式与字体、并发与超时、本书专有项）分开成两章，每项都写「决定什么 / 不写或改错会怎样」；`style.json`、语言包、LLM、验证、三版本顺延为 §3–§7，`folder.md` 与 `how-to-write.md` 的 `§3` 引用随之改指新节号。`how-to-new-book.md` 的四份文件表补上 `base.json` 并说明换书只换前三份。

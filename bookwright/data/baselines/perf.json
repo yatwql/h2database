@@ -3,20 +3,39 @@
   "gate": "perf",
   "kind": "records",
   "keyed_by": "step-name",
-  "updated": "2026-11-24",
-  "note": "",
-  "steps": {
-    "lint": 0.0,
-    "fast-gates": 1.61,
-    "gates": 10.62,
-    "tests": 0.0
-  },
-  "total": 0.0,
-  "review": {
-    "by": "Stallman WANG ",
-    "at": "2026-11-24T14:07:49",
-    "commit": "9922af3a5",
-    "reason": "拆分窗口/基线后的首次固化",
+  "updated": "2026-12-03",
+  "note": "Reviewed performance floor per step.",
+  "mode": "print",
+  "reviewed": {
+    "by": "Stallman WANG",
+    "at": "2026-12-03T16:35:43",
+    "commit": "2eb075adcf",
+    "reason": "交付步骤并入性能基线；按模式记 total",
     "runs": 20
-  }
+  },
+  "steps": {
+    "build": 0.49,
+    "lint": 0.03,
+    "gates": 20.2,
+    "artifact-gates": 11.94,
+    "tests": 27.71,
+    "fast-gates": 3.11,
+    "lint-changed": 0.0,
+    "gates-changed": 0.4,
+    "deliver.to_pdf": 153.05,
+    "deliver.verify_pdf": 13.63,
+    "deliver.to_epub": 2.72,
+    "deliver.verify_epub": 0.06,
+    "deliver.archive_release": 0.07,
+    "print.print_pdf": 113.58,
+    "print.verify_print": 13.92
+  },
+  "totals": {
+    "p1": 60.34,
+    "p0": 27.43,
+    "docs": 0.42,
+    "deliver": 169.53,
+    "print": 127.5
+  },
+  "total": 28.69
 }

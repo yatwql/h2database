@@ -28,6 +28,35 @@ def run(seconds: float, steps: list[tuple[str, float]], mode: str = "p0") -> dic
     }
 
 
+class ModeTotalsTest(unittest.TestCase):
+    """Totals are recorded per mode: a delivery run is not a slow commit run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.perf = _fixture.load_module(BOOK_ROOT, "perf_baseline")
+
+    def test_medians_keep_one_total_per_mode(self):
+        runs = [
+            {"mode": "p0", "seconds": 26.0, "steps": [{"step": "tests", "seconds": 24.0}]},
+            {"mode": "p1", "seconds": 60.0, "steps": [{"step": "tests", "seconds": 26.0}]},
+            {"mode": "deliver", "seconds": 170.0, "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}]},
+        ]
+        medians = self.perf._medians(runs)
+        self.assertEqual(medians["totals"], {"p0": 26.0, "p1": 60.0, "deliver": 170.0})
+        self.assertEqual(medians["steps"]["deliver.to_pdf"], 153.0)
+
+    def test_a_delivery_total_is_not_compared_against_a_commit_total(self):
+        runs = [
+            {"mode": "p0", "seconds": 26.0, "steps": []},
+            {"mode": "deliver", "seconds": 170.0, "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}]},
+        ]
+        previous, latest = runs[:-1], runs[-1]
+        floor = {"mode": "p0", "total": 26.0, "totals": {"p0": 26.0}, "steps": {}}
+        reference = floor["steps"] or self.perf._medians(previous)["steps"]
+        self.assertEqual(reference, {})
+        self.assertEqual(floor["totals"].get(latest["mode"]), None)
+
+
 class PerfBaselineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

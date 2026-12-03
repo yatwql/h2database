@@ -24,6 +24,29 @@ def path() -> str:
     return os.path.join(folder, DEFAULT_NAME) if folder else os.devnull
 
 
+def record(mode: str, seconds: float, steps, ts: str = "", target: str | None = None) -> str:
+    """Append one run to the rolling window; returns the file it went to.
+
+    The one writer for this format. Both callers use it — the tier runner for gate
+    steps, `make.py` for the delivery steps, so a `deliver` run is measured by the
+    same log the perf gate reads instead of only by log lines a person greps.
+    """
+    line = json.dumps(
+        {"ts": ts, "mode": mode, "seconds": round(float(seconds), 2), "steps": list(steps)},
+        ensure_ascii=False,
+    )
+    target = target or path()
+    try:
+        folder = os.path.dirname(target)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:  # pragma: no cover - a read-only checkout still runs
+        return target
+    return target
+
+
 def history(window: int = 20, source: str | None = None) -> list[dict]:
     """The newest `window` runs; unreadable or malformed lines are skipped."""
     target = source or path()

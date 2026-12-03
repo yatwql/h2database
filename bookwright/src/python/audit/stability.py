@@ -28,8 +28,20 @@ _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, metrics  # noqa: E402
 
 BASELINE = "stability.json"
-TRACKED = ("pages", "bytes", "chars", "cjk")
-DEFAULT_RATIOS = {"pages": 0.03, "bytes": 0.08, "chars": 0.03, "cjk": 0.03}
+# Pages, bytes, text volume, and — for a PDF — the typography that decides them: a
+# page count moves when the body size or the leading moves, and a build that quietly
+# loosens both (measured on this book: 738 → 831 pages while the prose went 5.7 → 9.7 pt)
+# would otherwise read as "pages changed, nobody knows why".
+TRACKED = ("pages", "bytes", "chars", "cjk", "lines", "prose_pt", "pitch")
+DEFAULT_RATIOS = {
+    "pages": 0.03,
+    "bytes": 0.08,
+    "chars": 0.03,
+    "cjk": 0.03,
+    "lines": 0.05,
+    "prose_pt": 0.05,
+    "pitch": 0.05,
+}
 
 
 def _ratio(metric: str) -> float:
@@ -56,6 +68,9 @@ def _pdf_row(path: str) -> dict:
         "bytes": os.path.getsize(path),
         "chars": int(layout.get("chars_per_page") or 0) * pages,
         "cjk": 0,  # not sampled: the text layer is judged by `verify_pdf`, not here
+        "lines": round(float(layout.get("lines_per_page") or 0), 2),
+        "prose_pt": round(float(layout.get("prose_body_pt") or 0), 2),
+        "pitch": round(float(layout.get("prose_pitch_ratio") or 0), 2),
     }
 
 
@@ -78,7 +93,7 @@ def measure() -> dict[str, dict]:
             found[kind] = _pdf_row(path)
             continue
         row = metrics.artifact(path)
-        found[kind] = {metric: int(row.get(metric) or 0) for metric in TRACKED}
+        found[kind] = {metric: round(float(row.get(metric) or 0), 2) for metric in TRACKED}
     return found
 
 
@@ -109,14 +124,18 @@ def compare(current: dict[str, dict], recorded: dict[str, dict]) -> list[str]:
             continue
         moved = []
         for metric in TRACKED:
-            old, new = int(before.get(metric) or 0), int(values.get(metric) or 0)
+            # floats: a body size of 9.7 pt or a leading ratio of 1.46 is the reading,
+            # and truncating it to an int throws the signal away
+            old, new = float(before.get(metric) or 0), float(values.get(metric) or 0)
             # 0 on the current side means "this kind does not measure that metric"
             # (a PDF's cjk comes from the text layer, which `verify_pdf` judges)
             if not old or not new or old == new:
                 continue
             change = abs(new - old) / old
             if change > _ratio(metric):
-                moved.append(f"{metric} {old}→{new}（{change:+.1%}，容差 {_ratio(metric):.0%}）")
+                moved.append(
+                    f"{metric} {old:g}→{new:g}（{change:+.1%}，容差 {_ratio(metric):.0%}）"
+                )
         if moved:
             problems.append(f"{kind}: " + "；".join(moved))
     return problems

@@ -176,6 +176,7 @@ class MakeDriverTest(unittest.TestCase):
                 self.make.subprocess,
                 "run",
                 side_effect=[
+                    completed(0),  # coverage erase
                     completed(0),
                     completed(1),
                     completed(0, out="{}"),
@@ -225,7 +226,8 @@ class MakeDriverTest(unittest.TestCase):
             redirect_stdout(io.StringIO()),
         ):
             self.make.coverage(**kwargs)
-        return calls[0]
+        # the first call erases stale data; the one that names the tier is `run`
+        return next(command for command in calls if "run" in command)
 
     def test_coverage_default_measures_the_fast_tier_only(self):
         self.assertIn("tier_fast", self._cover())
@@ -398,6 +400,45 @@ class MakeDriverTest(unittest.TestCase):
         self.assertIn(code, (0, 1))
 
 
+class DeliveryTimingTest(unittest.TestCase):
+    """A delivery run's steps reach the perf window (`rf-140`)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.make = _fixture.load_module(self.root, "make")
+
+    def test_a_delivery_run_records_its_steps_with_the_command_in_the_name(self):
+        recorded = {}
+        # the module imports the writer inside the function, so the patch goes on the
+        # lib module that import resolves, not on an attribute of `make`
+        with mock.patch(
+            "lib._perfhistory.record", side_effect=lambda *a, **k: recorded.update(args=a)
+        ):
+            self.make._record_delivery("deliver", [("to_pdf", 161.4), ("verify_pdf", 18.1)], 183.1)
+        args = recorded["args"]
+        self.assertEqual(args[0], "deliver")
+        self.assertEqual(args[1], 183.1)
+        self.assertEqual(
+            args[2],
+            [
+                {"step": "deliver.to_pdf", "seconds": 161.4},
+                {"step": "deliver.verify_pdf", "seconds": 18.1},
+            ],
+        )
+
+    def test_a_gate_run_is_not_recorded_twice(self):
+        with mock.patch("lib._perfhistory.record") as record:
+            self.make._record_delivery("check", [("structure", 1.0)], 1.0)
+        record.assert_not_called()
+
+    def test_an_empty_run_writes_nothing(self):
+        with mock.patch("lib._perfhistory.record") as record:
+            self.make._record_delivery("deliver", [], 0.0)
+        record.assert_not_called()
+
+
 class MakeEdgePathsTest(unittest.TestCase):
     """The driver's failure paths: timeouts, drift, ratchet drops, dispatch."""
 
@@ -512,7 +553,9 @@ class MakeEdgePathsTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(
-                self.make.subprocess, "run", side_effect=self.make.subprocess.TimeoutExpired("c", 1)
+                self.make.subprocess,
+                "run",
+                side_effect=[completed(0), self.make.subprocess.TimeoutExpired("c", 1)],
             ),
             redirect_stdout(buffer),
         ):
@@ -521,7 +564,7 @@ class MakeEdgePathsTest(unittest.TestCase):
             mock.patch.object(
                 self.make.subprocess,
                 "run",
-                side_effect=[completed(1, out="boom", err="err"), completed(0)],
+                side_effect=[completed(0), completed(1, out="boom", err="err"), completed(0)],
             ),
             redirect_stdout(buffer),
         ):
