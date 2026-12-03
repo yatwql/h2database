@@ -31,10 +31,6 @@ if TOOLS_DIR not in sys.path:
             sys.path.insert(0, _path)
 
 
-
-
-
-
 class ScriptTestBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -75,18 +71,16 @@ class CoverStatsTest(ScriptTestBase):
         self.assertEqual(code, 0, out)
         self.assertIn("cover.md", out)
 
-    def test_cover_without_a_book_date_keeps_the_printed_date(self):
-        # book_updated() is "" only when git has no history for the manuscript and no
-        # file under it can be stat'ed; cover.md itself must exist to be rewritten, so
-        # the fixture cannot reach that shape and the date source is stubbed instead.
-        with mock.patch("lib._book_versions.BookVersions.book_updated", return_value=""):
-            code, out = self.run_script("cover.py")
+    def test_the_counts_go_to_the_derived_file_not_into_the_manuscript(self):
+        # every manuscript edit used to dirty cover.md; the counts now leave for dist/
+        # and the manuscript keeps `{{book_lines}}`, which the merge fills
+        before = self.read("data", "manuscript", "cover.md")
+        code, out = self.run_script("cover.py")
         self.assertEqual(code, 0, out)
-        after = self.read("data", "manuscript", "cover.md")
-        self.assertIn("版本 v0.1 · 2026-01-01 · ", after)
-        self.assertNotIn("1,000 行", after)
+        self.assertEqual(self.read("data", "manuscript", "cover.md"), before)
+        self.assertIn("cover.md", out)
 
-    def test_the_cover_repeats_the_counts_and_the_source_references(self):
+    def test_a_manuscript_line_with_numbers_is_left_alone(self):
         self.write(
             "data/manuscript/cover.md",
             "# 旧标题\n\n> 版本 v0.0 · 2020-01-01 · 1 行\n\n副标题。\n\n"
@@ -95,8 +89,9 @@ class CoverStatsTest(ScriptTestBase):
         code, out = self.run_script("cover.py")
         self.assertEqual(code, 0, out[-300:])
         cover = self.read("data/manuscript/cover.md")
-        self.assertIn("处源码引用", cover)
-        self.assertNotIn("120 处源码引用", cover)
+        # the title still repeats book.toml; the counts are the render's business
+        self.assertIn("120 处源码引用", cover)
+        self.assertIn("1 行", cover)
         self.assertIn("# 测试之书", cover)
 
     def test_a_listed_chapter_that_does_not_exist_yet_is_skipped(self):
@@ -118,8 +113,6 @@ class CoverStatsTest(ScriptTestBase):
         after = self.read("data/manuscript/cover.md").splitlines()
         self.assertEqual(after[0], before[0])
         self.assertEqual(after[1], before[1])
-
-
 
 
 class MissingConfigTest(unittest.TestCase):
@@ -156,10 +149,12 @@ class MissingConfigTest(unittest.TestCase):
         case_studies = importlib.import_module("case_studies")
         target = os.path.join(self.tmp, "case-studies.toml")
         with open(target, "w", encoding="utf-8") as fh:
-            fh.write('[headers.select]\nheading = "## A.1 示例"\n'
-                     'questions = ["这道题属于本书"]\n'
-                     '[scenarios.select]\n[[scenarios.select.steps]]\n'
-                     'component = "入口"\nanchor = "§1.1"\ndecision = "进入"\n')
+            fh.write(
+                '[headers.select]\nheading = "## A.1 示例"\n'
+                'questions = ["这道题属于本书"]\n'
+                "[scenarios.select]\n[[scenarios.select.steps]]\n"
+                'component = "入口"\nanchor = "§1.1"\ndecision = "进入"\n'
+            )
         with mock.patch.object(case_studies, "case_study_config", lambda: target):
             rendered = case_studies.render("select")
         self.assertIn("1. 这道题属于本书", rendered)
@@ -169,9 +164,11 @@ class MissingConfigTest(unittest.TestCase):
         case_studies = importlib.import_module("case_studies")
         target = os.path.join(self.tmp, "case-studies.toml")
         with open(target, "w", encoding="utf-8") as fh:
-            fh.write('[headers.select]\nheading = "## A.1 示例"\n'
-                     '[scenarios.select]\n[[scenarios.select.steps]]\n'
-                     'component = "入口"\nanchor = "§1.1"\ndecision = "进入"\n')
+            fh.write(
+                '[headers.select]\nheading = "## A.1 示例"\n'
+                "[scenarios.select]\n[[scenarios.select.steps]]\n"
+                'component = "入口"\nanchor = "§1.1"\ndecision = "进入"\n'
+            )
         with mock.patch.object(case_studies, "case_study_config", lambda: target):
             rendered = case_studies.render("select")
         self.assertIn(case_studies.DEFAULT_QUESTIONS[0], rendered)

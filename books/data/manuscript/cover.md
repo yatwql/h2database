@@ -2,7 +2,7 @@
 
 ## H2 数据库引擎源码剖析
 
-版本 v6.6 · 2026-12-03 · 40,925 行 · 12 章 + 5 附录
+版本 v{{book_version}} · {{book_date}} · {{book_lines}} 行 · 12 章 + 5 附录
 
 **作者：其·龙（Stallman Wang）**
 **联系邮箱：[stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)**
@@ -23,6 +23,6 @@
 | 代码总规模 | 1,191 个文件 · 335,151 行 |
 | 源码变更 | 2026-12-01（源清单刷新） |
 
-共 10 个经典算法 · 599 幅 ASCII 示意图 · 472 处源码引用
+共 10 个经典算法 · {{book_figures}} 幅 ASCII 示意图 · {{book_refs}} 处源码引用
 
 ---

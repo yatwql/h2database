@@ -27,6 +27,7 @@ Usage:
   python version_consistency.py
   python version_consistency.py --json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,14 +42,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _facts, _fsutil, _source_state
 
-DOC_HEAD_RE = re.compile(r'^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)', re.MULTILINE)
-MANIFEST_RE = re.compile(r'<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->')
+DOC_HEAD_RE = re.compile(r"^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)", re.MULTILINE)
+MANIFEST_RE = re.compile(r"<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->")
 
 
 def management_docs() -> list[str]:
     """The engineering documents that carry a version header."""
-    directory = os.path.join(_config.DOCS_DIR, 'managements')
-    return sorted(glob.glob(os.path.join(directory, '*.md')))
+    directory = os.path.join(_config.DOCS_DIR, "managements")
+    return sorted(glob.glob(os.path.join(directory, "*.md")))
 
 
 def doc_versions() -> list[dict]:
@@ -56,17 +57,21 @@ def doc_versions() -> list[dict]:
     findings = []
     for path in management_docs():
         match = DOC_HEAD_RE.search(_fsutil.read_text(path))
-        findings.append({'file': os.path.relpath(path, _config.BOOK_ROOT),
-                         'version': match.group(1) if match else None})
+        findings.append(
+            {
+                "file": os.path.relpath(path, _config.BOOK_ROOT),
+                "version": match.group(1) if match else None,
+            }
+        )
     return findings
 
 
 # Documents of the toolchain itself. They describe the tool, so they must not
 # hardcode one book's name: the book name is data (book.toml), and the same
 # documents have to serve the next book unchanged.
-TOOL_DOC_DIRS = ('docs',)
+TOOL_DOC_DIRS = ("docs",)
 # Config fields that are shown to a reader of the book and must carry the title.
-TITLE_FIELDS = ('display_title_zh', 'publisher', 'running_head')
+TITLE_FIELDS = ("display_title_zh", "publisher", "running_head")
 
 
 def software_problems() -> list[str]:
@@ -74,12 +79,14 @@ def software_problems() -> list[str]:
     from lib._version import APP_NAME, APP_NAME_ZH
 
     problems: list[str] = []
-    doc_dirs = (os.path.join(_config.BOOK_ROOT, 'docs', 'managements'),
-                os.path.join(_config.BOOK_ROOT, 'docs', 'manuals'))
-    docs = [os.path.join(_config.BOOK_ROOT, 'README.md')]
+    doc_dirs = (
+        os.path.join(_config.BOOK_ROOT, "docs", "managements"),
+        os.path.join(_config.BOOK_ROOT, "docs", "manuals"),
+    )
+    docs = [os.path.join(_config.BOOK_ROOT, "README.md")]
     for directory in doc_dirs:
         if os.path.isdir(directory):
-            docs += sorted(glob.glob(os.path.join(directory, '*.md')))
+            docs += sorted(glob.glob(os.path.join(directory, "*.md")))
     # a book without documentation yet (a fresh scaffold, a test fixture) has no
     # surfaces to keep in sync; only what exists is checked
     docs = [path for path in docs if os.path.isfile(path)]
@@ -89,18 +96,20 @@ def software_problems() -> list[str]:
         text = _fsutil.read_text(path)
         rel = os.path.relpath(path, _config.BOOK_ROOT)
         if APP_NAME not in text:
-            problems.append(f'{rel}: does not name the software ({APP_NAME})')
+            problems.append(f"{rel}: does not name the software ({APP_NAME})")
         if APP_NAME_ZH not in text:
-            problems.append(f'{rel}: does not carry the Chinese software name ({APP_NAME_ZH})')
+            problems.append(f"{rel}: does not carry the Chinese software name ({APP_NAME_ZH})")
     # No program may hardcode the name: it lives in lib/_version.py and is read
     # through _config.app_name()/app_title().
-    src_root = os.path.join(_config.BOOK_ROOT, 'src', 'python')
-    for path in glob.glob(os.path.join(src_root, '**', '*.py'), recursive=True):
-        if path.endswith(os.path.join('lib', '_version.py')):
+    src_root = os.path.join(_config.BOOK_ROOT, "src", "python")
+    for path in glob.glob(os.path.join(src_root, "**", "*.py"), recursive=True):
+        if path.endswith(os.path.join("lib", "_version.py")):
             continue
         if APP_NAME in _fsutil.read_text(path) or APP_NAME_ZH in _fsutil.read_text(path):
-            problems.append(f'{os.path.relpath(path, _config.BOOK_ROOT)}: spells the '
-                            f'software name; read it from lib._version instead')
+            problems.append(
+                f"{os.path.relpath(path, _config.BOOK_ROOT)}: spells the "
+                f"software name; read it from lib._version instead"
+            )
     return problems
 
 
@@ -109,39 +118,41 @@ def title_problems() -> list[str]:
     title = _config.TITLE
     problems: list[str] = []
     if not title:
-        return ['book.toml [book].title is empty']
+        return ["book.toml [book].title is empty"]
     for directory in TOOL_DOC_DIRS:
         root = os.path.join(_config.BOOK_ROOT, directory)
-        for path in glob.glob(os.path.join(root, '**', '*.md'), recursive=True):
+        for path in glob.glob(os.path.join(root, "**", "*.md"), recursive=True):
             if title in _fsutil.read_text(path):
                 rel = os.path.relpath(path, _config.BOOK_ROOT)
-                problems.append(f'{rel}: names one particular book; the tool documents '
-                                f'must stay book-agnostic')
-    readme = os.path.join(_config.BOOK_ROOT, 'README.md')
+                problems.append(
+                    f"{rel}: names one particular book; the tool documents must stay book-agnostic"
+                )
+    readme = os.path.join(_config.BOOK_ROOT, "README.md")
     if os.path.isfile(readme) and title in _fsutil.read_text(readme):
-        problems.append('README.md: names one particular book; keep it in book.toml')
+        problems.append("README.md: names one particular book; keep it in book.toml")
     # the display fields are configuration for a book, so they must agree with it
     for field in TITLE_FIELDS:
         value = _config.project(field)
         if value and title not in value:
-            problems.append(f'book.toml [project].{field} = {value!r} does not carry '
-                            f'the book title {title!r}')
+            problems.append(
+                f"book.toml [project].{field} = {value!r} does not carry the book title {title!r}"
+            )
     return problems
 
 
-COVER_VERSION_RE = re.compile(r'版本\s+v([\d.]+(?:-dev)?)')
+COVER_VERSION_RE = re.compile(r"版本\s+v([\d.]+(?:-dev)?)")
 
 
 def _table_row(text: str, label: str) -> str:
     """The value cell of one `| label | value |` row, or '' when the row is absent."""
     if not label:
-        return ''
-    match = re.search(rf'^\|\s*{re.escape(label)}\s*\|\s*(.*?)\s*\|$', text, flags=re.MULTILINE)
-    return match.group(1) if match else ''
+        return ""
+    match = re.search(rf"^\|\s*{re.escape(label)}\s*\|\s*(.*?)\s*\|$", text, flags=re.MULTILINE)
+    return match.group(1) if match else ""
 
 
 def _row_count(cell: str) -> int:
-    digits = re.sub(r'[^\d]', '', cell)
+    digits = re.sub(r"[^\d]", "", cell)
     return int(digits) if digits else 0
 
 
@@ -152,45 +163,71 @@ def source_info_problems(text: str, label: str) -> list[str]:
     disagrees with the inventory means the cover was edited by hand — and the first page
     of every artifact would then state the wrong version for the analyzed tree.
     """
-    rows = _config.book_section('cover')
+    rows = _config.book_section("cover")
     if not rows:
         return []
     problems: list[str] = []
     version = _source_state.source_version()
-    version_row = str(rows.get('version_row') or '')
+    version_row = str(rows.get("version_row") or "")
     shown = _table_row(text, version_row)
     if shown and version and shown != version:
-        problems.append(f'{label}: 源代码信息「{version_row}」= {shown}，源树为 {version}')
-    inventory_path = _config.state_path('source-inventory.json')
+        problems.append(f"{label}: 源代码信息「{version_row}」= {shown}，源树为 {version}")
+    inventory_path = _config.state_path("source-inventory.json")
     if not os.path.isfile(inventory_path):
         return problems
     try:
-        totals = (json.loads(_fsutil.read_text(inventory_path)) or {}).get('totals') or {}
+        totals = (json.loads(_fsutil.read_text(inventory_path)) or {}).get("totals") or {}
     except (OSError, ValueError):
         return problems
-    for key, field in (('files_row', 'files'), ('lines_row', 'lines')):
-        row = str(rows.get(key) or '')
+    for key, field in (("files_row", "files"), ("lines_row", "lines")):
+        row = str(rows.get(key) or "")
         shown = _table_row(text, row)
         measured = int(totals.get(field) or 0)
         if shown and measured and _row_count(shown) != measured:
-            problems.append(f'{label}: 源代码信息「{row}」= {shown}，清单为 {measured:,}')
+            problems.append(f"{label}: 源代码信息「{row}」= {shown}，清单为 {measured:,}")
     return problems
 
 
+def rendered_cover_line() -> str:
+    """The cover's `版本 ...` line as the artifact carries it, '' when nothing was rendered."""
+    path = _config.merged_md()
+    if not os.path.isfile(path):
+        return ""
+    for line in _fsutil.read_lines(path):
+        if line.startswith("版本 v"):
+            return line
+    return ""
+
+
 def cover_problems() -> list[str]:
-    """The cover is a display surface: its version is the configured one."""
-    path = _config.manuscript('cover.md')
+    """The cover is a display surface: its version is the configured one.
+
+    The manuscript writes `{{book_version}}` and the merge fills it, so the value worth
+    judging is the one the artifact carries — the manuscript itself holds no number to
+    compare. A cover that still spells the version out is judged where it stands.
+    """
+    path = _config.manuscript("cover.md")
     if not os.path.isfile(path):
         return []
     text = _fsutil.read_text(path)
-    if '版本' not in text:
+    if "版本" not in text:
         return []
     label = os.path.relpath(path, _config.BOOK_ROOT)
+    if "{{book_version}}" in text:
+        shown = rendered_cover_line()
+        if not shown:
+            return []  # nothing rendered yet; `token_problems` speaks for the tokens
+        match = COVER_VERSION_RE.search(shown)
+        if match is None:
+            return [f'{label}: no "版本 vX" line in the rendered cover']
+        if match.group(1) != _config.VERSION:
+            return [f"{label}: renders v{match.group(1)}, config says v{_config.VERSION}"]
+        return source_info_problems(text, label)
     match = COVER_VERSION_RE.search(text)
     if match is None:
         return [f'{label}: no "版本 vX" line']
     if match.group(1) != _config.VERSION:
-        return [f'{label}: shows v{match.group(1)}, config says v{_config.VERSION}']
+        return [f"{label}: shows v{match.group(1)}, config says v{_config.VERSION}"]
     return source_info_problems(text, label)
 
 
@@ -215,9 +252,9 @@ def identity_page_problems() -> list[str]:
             continue
         label = os.path.relpath(path, _config.BOOK_ROOT)
         for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
-            if LITERAL_VERSION_RE.search(line) and '{{' not in line:
+            if LITERAL_VERSION_RE.search(line) and "{{" not in line:
                 problems.append(f"{label}:{lineno}: 手写版本号，改用 {{{{source_version}}}}")
-            elif LITERAL_BOOK_VERSION_RE.search(line) and '{{' not in line:
+            elif LITERAL_BOOK_VERSION_RE.search(line) and "{{" not in line:
                 problems.append(f"{label}:{lineno}: 手写书籍版本，改用 {{{{book_version}}}}")
     return problems
 
@@ -261,8 +298,7 @@ def contents_problems() -> list[str]:
     found = sorted({int(row[0]) for row in _facts.contents_rows() if row[0].isdigit()})
     if declared and declared != found:
         problems.append(
-            "book.toml [chapters.numbering] 与章节 H1 不一致："
-            f"配置 {declared}，手稿 {found}"
+            f"book.toml [chapters.numbering] 与章节 H1 不一致：配置 {declared}，手稿 {found}"
         )
     return problems
 
@@ -273,21 +309,23 @@ def artifact_text(path: str) -> str | None:
     A PDF is only read on its first pages: the cover and the running head live
     there, and reading the whole file would cost more than the check is worth.
     """
-    if path.endswith('.html'):
+    if path.endswith(".html"):
         return _fsutil.read_text(path)
-    if path.endswith('.pdf'):
+    if path.endswith(".pdf"):
         try:
             from pypdf import PdfReader
 
             reader = PdfReader(path)
         except Exception:
             return None
-        return ''.join((page.extract_text() or '') for page in reader.pages[:5])
+        return "".join((page.extract_text() or "") for page in reader.pages[:5])
     try:
         with zipfile.ZipFile(path) as archive:
-            return ''.join(archive.read(name).decode('utf-8', 'ignore')
-                           for name in archive.namelist()
-                           if name.endswith(('.opf', '.xhtml', '.html')))
+            return "".join(
+                archive.read(name).decode("utf-8", "ignore")
+                for name in archive.namelist()
+                if name.endswith((".opf", ".xhtml", ".html"))
+            )
     except (OSError, zipfile.BadZipFile):
         return None
 
@@ -297,14 +335,15 @@ def book_name_problems() -> list[str]:
     from lib._version import APP_NAME, APP_NAME_ZH
 
     problems: list[str] = []
-    cover = _config.manuscript('cover.md')
+    cover = _config.manuscript("cover.md")
     if os.path.isfile(cover):
         text = _fsutil.read_text(cover)
         label = os.path.relpath(cover, _config.BOOK_ROOT)
         for name in (APP_NAME, APP_NAME_ZH):
             if name in text:
-                problems.append(f'{label}: carries the software name {name!r}; '
-                                f'the book speaks for itself')
+                problems.append(
+                    f"{label}: carries the software name {name!r}; the book speaks for itself"
+                )
     for path in (_config.merged_html(), _config.merged_epub(), _config.merged_pdf()):
         if not os.path.isfile(path):
             continue
@@ -314,7 +353,7 @@ def book_name_problems() -> list[str]:
         label = os.path.relpath(path, _config.BOOK_ROOT)
         for name in (APP_NAME, APP_NAME_ZH):
             if name in text:
-                problems.append(f'{label}: carries the software name {name!r}')
+                problems.append(f"{label}: carries the software name {name!r}")
     return problems
 
 
@@ -325,21 +364,23 @@ def source_version_repeats(version: str) -> list[str]:
     token; a literal in a chapter is a number nobody updates when the tree moves, and the
     reader has no way to tell which of the two is current.
     """
-    number = (version or '').split('-')[0]
-    if not number or number == 'unknown':
+    number = (version or "").split("-")[0]
+    if not number or number == "unknown":
         return []
     problems: list[str] = []
-    for path in sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, '**', '*.md'),
-                                 recursive=True)):
-        if os.path.basename(path) == 'cover.md':
-            continue        # the generated table is where the number lives
+    for path in sorted(
+        glob.glob(os.path.join(_config.MANUSCRIPT_DIR, "**", "*.md"), recursive=True)
+    ):
+        if os.path.basename(path) == "cover.md":
+            continue  # the generated table is where the number lives
         text = _fsutil.read_text(path)
-        for index, line in enumerate(text.split('\n'), 1):
+        for index, line in enumerate(text.split("\n"), 1):
             if number in line:
                 label = os.path.relpath(path, _config.BOOK_ROOT)
                 problems.append(
-                    f'{label}:{index}: restates the analysed source version {version!r}; '
-                    'put it on the cover table and use {{source_version}} elsewhere')
+                    f"{label}:{index}: restates the analysed source version {version!r}; "
+                    "put it on the cover table and use {{source_version}} elsewhere"
+                )
     return problems
 
 
@@ -352,9 +393,10 @@ def merged_manifest() -> tuple[str, str, str] | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--json', action='store_true')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     problems: list[str] = []
@@ -364,14 +406,14 @@ def main(argv: list[str] | None = None) -> int:
     except _config.ConfigError as exc:
         # a brand-new book has no source tree yet: that is one actionable finding, not a
         # traceback in the middle of a gate run
-        problems.append(f'[sources] is not configured: {exc}')
-        versions = {'tool': _config.tool_version(), 'doc': _config.VERSION, 'source': ''}
+        problems.append(f"[sources] is not configured: {exc}")
+        versions = {"tool": _config.tool_version(), "doc": _config.VERSION, "source": ""}
 
-    for name in ('tool', 'doc'):
-        if not versions.get(name) or versions[name] == 'unknown':
-            problems.append(f'{name} version is not set')
-    if versions.get('source') in (None, '', 'unknown'):
-        warnings.append('source version could not be determined (set [sources].version)')
+    for name in ("tool", "doc"):
+        if not versions.get(name) or versions[name] == "unknown":
+            problems.append(f"{name} version is not set")
+    if versions.get("source") in (None, "", "unknown"):
+        warnings.append("source version could not be determined (set [sources].version)")
 
     problems += title_problems()
     problems += software_problems()
@@ -379,46 +421,53 @@ def main(argv: list[str] | None = None) -> int:
     problems += identity_page_problems()
     problems += contents_problems()
     problems += token_problems()
-    problems += source_version_repeats(str(versions.get('source') or ''))
+    problems += source_version_repeats(str(versions.get("source") or ""))
     problems += book_name_problems()
 
     for header in doc_versions():
-        if header['version'] is None:
-            problems.append(f"{header['file']}: no \"> 版本：vX\" header "
-                            f"(must carry the software version v{versions['tool']})")
-        elif header['version'] != versions['tool']:
-            problems.append(f"{header['file']}: header v{header['version']} is not the "
-                            f"software version v{versions['tool']} "
-                            f"(the book version belongs in book.toml)")
+        if header["version"] is None:
+            problems.append(
+                f'{header["file"]}: no "> 版本：vX" header '
+                f"(must carry the software version v{versions['tool']})"
+            )
+        elif header["version"] != versions["tool"]:
+            problems.append(
+                f"{header['file']}: header v{header['version']} is not the "
+                f"software version v{versions['tool']} "
+                f"(the book version belongs in book.toml)"
+            )
 
     manifest = merged_manifest()
     if manifest:
         # the analysed source is external input: when its version cannot be
         # determined, compare only the components the book owns
-        expected = (versions['tool'], versions['source'], versions['doc'])
-        known = [index for index, value in enumerate(expected)
-                 if value and value != 'unknown']
+        expected = (versions["tool"], versions["source"], versions["doc"])
+        known = [index for index, value in enumerate(expected) if value and value != "unknown"]
         mismatch = [index for index in known if manifest[index] != expected[index]]
         if mismatch:
-            problems.append(f'merged Markdown manifest {manifest} != '
-                            f"{tuple(expected)}")
+            problems.append(f"merged Markdown manifest {manifest} != {tuple(expected)}")
 
     if args.json:
-        print(json.dumps({'versions': versions, 'problems': problems,
-                          'warnings': warnings}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"versions": versions, "problems": problems, "warnings": warnings},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return 0 if not problems else 1
 
     print(f"tool {versions['tool']} | source {versions['source']} | doc {versions['doc']}")
     for warning in warnings:
-        print(f'  warn  {warning}')
+        print(f"  warn  {warning}")
     if problems:
-        print(f'版本不一致 {len(problems)} 处：')
+        print(f"版本不一致 {len(problems)} 处：")
         for problem in problems:
-            print(f'  - {problem}')
+            print(f"  - {problem}")
         return 1
-    print('✅ 三个版本一致')
+    print("✅ 三个版本一致")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(_errors.run(main, sys.argv[1:]))

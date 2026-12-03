@@ -6,16 +6,27 @@ re-digested, and no gate can tell an old version from a deliberate historical on
 Markdown may therefore write `{{source_version}}` (or `{{book_version}}`,
 `{{book_date}}`), and the renderer fills them: the manuscript holds the reference,
 the artifacts hold the value. Both sides read the same three facts here.
+
+The cover's counts are facts of the same kind, only measured instead of configured:
+`manuscript/cover.py` counts the lines, the figures and the source references into
+`dist/cover-facts.json`, and the merge fills `{{book_lines}}`, `{{book_figures}}`,
+`{{book_refs}}` from it. Written back into `cover.md` they made every manuscript
+edit dirty a source file.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import re
 
 from lib import _fsutil, _source_state
 from lib._lazy import config as _config
 
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
+
+# The derived file `cover.py` leaves behind for the render: one build's measurements.
+MEASUREMENTS_FILE = "cover-facts.json"
 
 
 def version_facts() -> dict[str, str]:
@@ -27,9 +38,28 @@ def version_facts() -> dict[str, str]:
     }
 
 
+def measurement_facts() -> dict[str, str]:
+    """What this build measured: the counts `cover.py` wrote to `dist/cover-facts.json`.
+
+    Absent until the build's first step runs, and absent is not an error: an empty
+    token stays visible, and `version_consistency.token_problems` says so.
+    """
+    path = _config.dist(MEASUREMENTS_FILE)
+    if not os.path.isfile(path):
+        return {}
+    try:
+        data = json.loads(_fsutil.read_text(path))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(name): str(value) for name, value in data.items() if value not in (None, "")}
+
+
 def fill(text: str, facts: dict[str, str] | None = None) -> str:
     """Replace `{{fact}}` with its value; an unknown fact stays visible, not blank."""
-    resolved = version_facts() if facts is None else facts
+    resolved = measurement_facts()
+    resolved.update(version_facts() if facts is None else facts)
     return TOKEN_RE.sub(lambda match: resolved.get(match.group(1)) or match.group(0), text)
 
 

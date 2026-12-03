@@ -38,7 +38,7 @@ import subprocess
 import sys
 import textwrap
 
-from lib import _config, _errors, _fsutil, fonts
+from lib import _config, _errors, _facts, _fsutil, fonts
 from lib import layout as _layout
 from render import epub_source
 
@@ -105,7 +105,9 @@ author = "其·龙（Stallman Wang）"
 publish_date = datetime.date.today().isoformat()
 
 if os.path.exists(cover_md):
-    cover_text = _fsutil.read_text(cover_md)
+    # the cover keeps `{{book_version}}` / `{{book_date}}`; the fill is the same one the
+    # merged Markdown went through, so the EPUB metadata repeats the artifact
+    cover_text = _facts.fill(_fsutil.read_text(cover_md))
     m = re.search(r"^# (.+?)$", cover_text, re.MULTILINE)
     if m:
         title = m.group(1).strip()

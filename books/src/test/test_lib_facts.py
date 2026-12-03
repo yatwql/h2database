@@ -36,6 +36,23 @@ class FactsTest(unittest.TestCase):
     def test_remaining_lists_each_token_once(self):
         self.assertEqual(self.facts.remaining("{{a}} {{b}} {{a}}"), ["a", "b"])
 
+    def test_the_measured_counts_come_from_the_build(self):
+        # `cover.py` measures them into dist/; the manuscript keeps only the tokens
+        measured = {"book_lines": "1,234", "book_figures": "7", "book_refs": "89"}
+        with mock.patch.object(self.facts, "measurement_facts", return_value=measured):
+            self.assertEqual(
+                self.facts.fill("{{book_lines}} 行 · {{book_figures}} 幅 · {{book_refs}} 处"),
+                "1,234 行 · 7 幅 · 89 处",
+            )
+
+    def test_the_supplied_facts_win_over_the_measured_ones(self):
+        with mock.patch.object(self.facts, "measurement_facts", return_value={"book_lines": "1"}):
+            self.assertEqual(self.facts.fill("{{book_lines}}", {"book_lines": "2"}), "2")
+
+    def test_an_unreadable_measurement_file_measures_nothing(self):
+        with mock.patch.object(self.facts._fsutil, "read_text", return_value="{not json"):
+            self.assertEqual(self.facts.measurement_facts(), {})
+
     def test_the_facts_read_the_configuration_and_the_digest(self):
         with (
             mock.patch.object(self.facts._config, "VERSION", "9.9"),
