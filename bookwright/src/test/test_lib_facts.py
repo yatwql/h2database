@@ -41,7 +41,7 @@ class TemplateTokensTest(unittest.TestCase):
         self.assertEqual(self.facts.template_facts()["ack"], "由 {nope} 产出。")
 
     def test_a_non_string_entry_is_skipped(self):
-        self.write_tokens('ack = 42\n')
+        self.write_tokens("ack = 42\n")
         self.assertEqual(self.facts.template_facts(), {})
 
     def test_no_tokens_table_means_no_template_facts(self):

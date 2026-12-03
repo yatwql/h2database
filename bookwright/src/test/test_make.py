@@ -533,6 +533,7 @@ class DeliveryTimingTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
         self.make = _fixture.load_module(self.root, "make")
+        self.stages = _fixture.load_module(self.root, "_stages")
 
     def test_a_delivery_run_records_its_steps_with_the_command_in_the_name(self):
         recorded = {}
@@ -541,7 +542,7 @@ class DeliveryTimingTest(unittest.TestCase):
         with mock.patch(
             "lib._perfhistory.record", side_effect=lambda *a, **k: recorded.update(args=a)
         ):
-            self.make._record_delivery("deliver", [("to_pdf", 161.4), ("verify_pdf", 18.1)], 183.1)
+            self.stages.record("deliver", [("to_pdf", 161.4), ("verify_pdf", 18.1)], 183.1)
         args = recorded["args"]
         self.assertEqual(args[0], "deliver")
         self.assertEqual(args[1], 183.1)
@@ -555,12 +556,12 @@ class DeliveryTimingTest(unittest.TestCase):
 
     def test_a_gate_run_is_not_recorded_twice(self):
         with mock.patch("lib._perfhistory.record") as record:
-            self.make._record_delivery("check", [("structure", 1.0)], 1.0)
+            self.stages.record("check", [("structure", 1.0)], 1.0)
         record.assert_not_called()
 
     def test_an_empty_run_writes_nothing(self):
         with mock.patch("lib._perfhistory.record") as record:
-            self.make._record_delivery("deliver", [], 0.0)
+            self.stages.record("deliver", [], 0.0)
         record.assert_not_called()
 
     def test_a_steps_phases_are_recorded_beside_its_total(self):
@@ -568,7 +569,7 @@ class DeliveryTimingTest(unittest.TestCase):
         with mock.patch(
             "lib._perfhistory.record", side_effect=lambda *a, **k: recorded.update(args=a)
         ):
-            self.make._record_delivery(
+            self.stages.record(
                 "deliver",
                 [("to_pdf", 161.4)],
                 161.4,

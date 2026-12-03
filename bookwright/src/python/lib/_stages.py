@@ -81,3 +81,23 @@ def parse(text: str) -> list[tuple[str, float]]:
         if match:
             found.append((match.group(1), float(match.group(2))))
     return found
+
+
+# The commands whose steps are timed as phases: their readings belong in the perf
+# window beside the gate steps, and the names carry the command (`deliver.to_pdf.weld`)
+# because the same step runs in `deliver` and `print` with different costs.
+DELIVERY_COMMANDS = ("deliver", "print")
+
+
+def record(command: str, timed: list[tuple[str, float]], total: float,
+           stages: list[tuple[str, float]] | None = None) -> None:
+    """Write one delivery run's step and phase timings to the perf window."""
+    if command not in DELIVERY_COMMANDS or not (timed or stages):
+        return
+    from lib import _perfhistory
+
+    steps = [{"step": f"{command}.{name}", "seconds": round(seconds, 2)}
+             for name, seconds in timed]
+    steps += [{"step": f"{command}.{name}", "seconds": round(seconds, 2)}
+              for name, seconds in (stages or [])]
+    _perfhistory.record(command, total, steps)

@@ -245,10 +245,20 @@ STEPS: list[Step] = [
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
 ]
 
+# Literals: `declared_steps()` parses them. The label-vs-group direction is pinned by
+# `test_toolchain_contract`, which is how a relabelled step falling out of both lanes
+# was caught.
 GROUPS = {
     "build": ("cover_stats", "rebuild_merged", "to_html", "archive"),
     "verify": tuple(n for n, _s, _a, g in STEPS if g == "verify"),
-    "deliver": ("to_pdf", "verify_pdf", "to_epub", "verify_epub", "archive_release"),
+    "deliver": (
+        "to_pdf",
+        "verify_pdf",
+        "to_epub",
+        "verify_epub",
+        "epub_check",
+        "archive_release",
+    ),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by
     "print": ("print_pdf", "verify_print"),
@@ -853,34 +863,6 @@ def _with_stale_build(steps: list[Step], command: str, only: bool) -> list[Step]
     return prefix + steps
 
 
-def _record_delivery(
-    command: str,
-    timed: list[tuple[str, float]],
-    total: float,
-    stages: list[tuple[str, float]] | None = None,
-) -> None:
-    """Put a delivery run's step timings in the perf window.
-
-    The gate steps have been measured since the perf gate existed; the delivery ones
-    were not, so a change that doubled `to_pdf` (the font weld) was invisible to it.
-    Names carry the command (`deliver.to_pdf`) because the same step runs in both
-    `deliver` and `print` with different costs.
-
-    `stages` are the phases inside those steps (`to_pdf.render-parts`), recorded in the
-    same call: a step total says how slow the run was, the phases say which one moved.
-    """
-    if command not in DELIVERY_GROUPS or not (timed or stages):
-        return
-    from lib import _perfhistory  # noqa: PLC0415 - only a delivery run pays for it
-
-    measured = list(timed) + list(stages or ())
-    _perfhistory.record(
-        command,
-        total,
-        [{"step": f"{command}.{name}", "seconds": round(seconds, 2)} for name, seconds in measured],
-    )
-
-
 def _clear_preview() -> None:
     """Drop the previous preview before writing a new one.
 
@@ -944,7 +926,7 @@ def _run_steps(args) -> int:
             # The caller (TUI, CI, a person) uses this line as the completion signal.
             print(f"  ok   {name} ({elapsed:.2f}s)")
 
-    _record_delivery(args.command, timed, total, stages)
+    _stages.record(args.command, timed, total, stages)
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:

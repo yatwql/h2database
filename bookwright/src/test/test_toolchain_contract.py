@@ -128,6 +128,23 @@ class DeliveryOrderCase(unittest.TestCase):
             unknown = [member for member in members if member not in names]
             self.assertEqual(unknown, [], f"group {group} names unknown steps")
 
+    def test_every_step_runs_in_the_group_it_declares(self):
+        """The label is the wiring: a relabelled step must not fall out of both lanes.
+
+        `epub_check` was relabelled from `verify` to `deliver` while `GROUPS["deliver"]`
+        stayed a hand-written list, so the step ran in no lane at all and three
+        documents said otherwise. This checks the direction the old test missed.
+        """
+        for name, _script, _args, label in self.make.STEPS:
+            if label in ("test", "cover", "report"):
+                continue
+            self.assertIn(name, self.make.GROUPS[label], f"{name} is labelled {label}")
+
+    def test_the_reading_side_check_runs_after_the_epub_it_reads(self):
+        order = self.group_names("deliver")
+        self.assertLess(order.index("to_epub"), order.index("epub_check"))
+        self.assertLess(order.index("epub_check"), order.index("archive_release"))
+
     def test_the_pdf_render_carries_its_links_and_its_gate_follows(self):
         """The renderer's print carries the TOC links; the gate follows and checks them."""
         order = self.group_names("deliver")

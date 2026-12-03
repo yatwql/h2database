@@ -126,7 +126,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
 | `cover` | 覆盖率 + 棘轮 |
 | `report` | 六维评分（`eval-score.sh` 的实现） |
-| `deliver` | `to_pdf`（内含 TOC 链接）+ `verify_pdf` + `to_epub` + `verify_epub` + `archive_release` |
+| `deliver` | `to_pdf`（内含 TOC 链接）+ `verify_pdf` + `to_epub` + `verify_epub` + `epub_check` + `archive_release` |
 | `doctor` | 可选依赖与环境自检 |
 
 参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`、
@@ -243,10 +243,11 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
 | `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、字体集变化提醒（`FONT_SWAP`：与 `data/baselines/pdf-fonts.json` 比族名，变了就提示重测 gs 安全性，永不判红）、密度（`DENSITY`：行距÷字号、文字占可印高度）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`；`--record-fonts` 记录当前字体集（`--json`） |
 | `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
+| `epubcheck.py` | EPUB 的阅读侧校验：`--record` 在交付后跑 `epubcheck` 并把摘要写进 `dist/epubcheck.json`（总数、按严重度计数、前若干条）；不带参数时读这份摘要，只对 `error`／`fatal` 判红；`EPUBCHECK_JAR` 指 jar（用 `java` 跑），否则用 PATH 上的 `epubcheck`，两者都没有即跳过。`make.py deliver` 的一步（跑在 `to_epub` 之后） |
 
 ## 10. 公共库 `src/python/lib/`（不是入口）
 
-`_config`（配置与路径）、`_fsutil`（读写原语）、`_mdutil`（Markdown/HTML 工具）、
+`_config`（配置与路径）、`_stages`（步骤内阶段计时：打印一行、`make.py` 读回）、`_fsutil`（读写原语）、`_mdutil`（Markdown/HTML 工具）、
 `_llm`（provider 路由与客户端）、`_log`（日志）、`_version`（产品名与版本）、
 `fonts`（字体解析：纸面用 `resolve()`，必须本机存在且可嵌入；屏幕用 `portable_stack()`，只声明不嵌入）、
 `layout`（版式参数：`TypeScale` 共用字号/行距，`PageGeometry` 只属于纸面）、
