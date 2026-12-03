@@ -535,7 +535,9 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     thin = (
         []
         if update_baseline
-        else thin_files(_config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files())
+        else thin_files(
+            _config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files()
+        )
     )
     if thin:
         for path, percent in thin:
