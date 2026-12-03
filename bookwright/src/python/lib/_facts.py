@@ -35,6 +35,10 @@ def version_facts() -> dict[str, str]:
         "book_version": str(_config.VERSION or ""),
         "book_date": str(_config.book_updated() or ""),
         "source_version": _source_state.source_version(),
+        # the cover repeats the title `book.toml [project]` owns; a build that rewrote
+        # the line in the manuscript would make the source of truth a build product
+        "display_title_en": str(_config.project("display_title_en", _config.TITLE) or ""),
+        "display_title_zh": str(_config.project("display_title_zh", _config.TITLE) or ""),
     }
 
 

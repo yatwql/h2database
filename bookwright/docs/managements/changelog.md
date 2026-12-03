@@ -13,6 +13,10 @@
 
 ### 变更
 
+- 构建不再改手稿：封面两张标题、五格源码统计与「源码变更」都成了令牌（`{{display_title_en/zh}}`、`{{source_version}}`、`{{source_files}}`、`{{source_lines}}`、`{{test_files}}`、`{{test_lines}}`、`{{source_total}}`、`{{source_changed}}`），`cover.py` 只把值写进 `dist/cover-facts.json`，`render/merge.py` 合并时先重建内容概要块再回填令牌；前言概要也不再由 `cover.py` 写回。`version_consistency` 比较前先解析令牌，量不到的值保持令牌并因此判红（不填 0）。
+- 文本层只提取一次：`lib/pdf_pages.cached_page_texts()` 按「路径 + mtime + size」缓存整本页文本，`lib/metrics.pdf()` 与 `render/pdf_text_layer` 共用它，文本层修复／`verify_pdf`／`verify_print` 因此读到同一份数据；文件被重写即换键，坏缓存重算，只读检出仍能测。
+- `CJK_SPACING` 加棘轮：`data/baselines/cjk-spacing.json` 按版记已接受值（`pdf` 0.028、`pdf-print` 0.019），上限取「配置上限」与「本版已接受值」中更紧的一条并写明是哪条在判，`--record-cjk` 重记。此前焊接把该值从 0.017 抬到 0.028，仍在 0.05 的线内，没有棘轮就无人察觉。
+
 - 交付速度进基线：`lib/_perfhistory.record()` 成为滚动窗口的唯一写入者，`make.py` 把一次 `deliver`／`print` 的逐步耗时写进同一份日志（键名带命令，`deliver.to_pdf` 与 `print.print_pdf` 不共键），`perf_baseline` 委托它写入、TOTAL 改为按模式取中位。此前 `perf.json` 只记 `lint`／`fast-gates`／`gates`／`tests`，一次把交付时间翻倍的改动在门禁上完全隐形。
 - `audit/stability.py` 的产物读数增加排版三项：每页行数、正文 pt、行距系数（PDF 行取 `lib/pdf_layout.measure()`，容差 5%，比较改浮点），基线按当前产物重记——印刷版 831 页 / 9.7pt / 1.46、标准版 849 / 12.0 / 1.375，页数一动就能指到是字号还是行距。
 

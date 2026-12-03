@@ -69,7 +69,7 @@ class CoverStatsTest(ScriptTestBase):
     def test_cover_stats_runs(self):
         code, out = self.run_script("cover.py")
         self.assertEqual(code, 0, out)
-        self.assertIn("cover.md", out)
+        self.assertIn("封面统计完成", out)
 
     def test_the_counts_go_to_the_derived_file_not_into_the_manuscript(self):
         # every manuscript edit used to dirty cover.md; the counts now leave for dist/
@@ -78,7 +78,7 @@ class CoverStatsTest(ScriptTestBase):
         code, out = self.run_script("cover.py")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.read("data", "manuscript", "cover.md"), before)
-        self.assertIn("cover.md", out)
+        self.assertIn("构建不改手稿", out)
 
     def test_a_manuscript_line_with_numbers_is_left_alone(self):
         self.write(
@@ -89,10 +89,11 @@ class CoverStatsTest(ScriptTestBase):
         code, out = self.run_script("cover.py")
         self.assertEqual(code, 0, out[-300:])
         cover = self.read("data/manuscript/cover.md")
-        # the title still repeats book.toml; the counts are the render's business
+        # nothing here is the build's business any more: the title, the date and the
+        # counts all arrive as tokens at render time, so a line of prose stays as written
         self.assertIn("120 处源码引用", cover)
         self.assertIn("1 行", cover)
-        self.assertIn("# 测试之书", cover)
+        self.assertIn("# 旧标题", cover)
 
     def test_a_listed_chapter_that_does_not_exist_yet_is_skipped(self):
         os.unlink(self.path("data", "manuscript", "ch2-test.md"))

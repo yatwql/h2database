@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""CJK_SPACING: the configured ceiling says what a reader must not see; the recorded
+ratio says what this book already reaches, and the tighter one fails the run.
+
+Without the second one a value can drift from 0.017 to 0.049 under an unchanged 0.05
+ceiling and nobody notices — the weld did exactly that to this book.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:render", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+
+class SpacingRatchetTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.verify = _fixture.load_module(self.root, "verify_pdf")
+        self.baselines = os.path.join(self.root, "data", "baselines")
+        os.makedirs(self.baselines, exist_ok=True)
+
+    def record_file(self, payload: dict) -> None:
+        with open(os.path.join(self.baselines, "cjk-spacing.json"), "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def test_no_record_means_the_configured_ceiling_is_the_only_limit(self):
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.05}):
+            limit, why = self.verify.spacing_limit("pdf")
+        self.assertEqual(limit, 0.05)
+        self.assertIn("ceiling", why)
+
+    def test_a_recorded_ratio_below_the_ceiling_becomes_the_limit(self):
+        self.record_file({"editions": {"pdf": 0.028}})
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.05}):
+            limit, why = self.verify.spacing_limit("pdf")
+        self.assertEqual(limit, 0.028)
+        self.assertIn("ratchet", why)
+
+    def test_a_record_above_the_ceiling_does_not_loosen_it(self):
+        self.record_file({"editions": {"pdf": 0.2}})
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.05}):
+            limit, _why = self.verify.spacing_limit("pdf")
+        self.assertEqual(limit, 0.05)
+
+    def test_the_two_editions_are_recorded_apart(self):
+        self.record_file({"editions": {"pdf": 0.028, "pdf-print": 0.019}})
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.028)
+        self.assertEqual(self.verify.recorded_spacing("pdf-print"), 0.019)
+
+    def test_recording_keeps_the_shared_envelope_and_the_other_edition(self):
+        self.record_file({"editions": {"pdf": 0.028}})
+        path = self.verify.record_spacing("pdf-print", 0.019)
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        self.assertEqual(payload["gate"], "cjk_spacing")
+        self.assertEqual(payload["keyed_by"], "edition")
+        self.assertEqual(payload["editions"], {"pdf": 0.028, "pdf-print": 0.019})
+
+    def test_a_non_numeric_record_is_not_a_limit(self):
+        self.record_file({"editions": {"pdf": "abc"}})
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.0)
+
+    def test_an_unwritable_record_is_a_reported_error(self):
+        # the read may fail (that is the "no record yet" path); the write is the error
+        real_open = open
+
+        def open_for_write(path, mode="r", *rest, **kwargs):
+            if "w" in mode:
+                raise OSError("read-only")
+            return real_open(path, mode, *rest, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=open_for_write):
+            with self.assertRaises(self.verify._errors.ToolError):
+                self.verify.record_spacing("pdf", 0.03)
+
+    def test_the_cli_records_the_measured_ratio(self):
+        from render import pdf_text_layer
+
+        class Report:
+            failures: list = []
+            checks: list = []
+
+        with mock.patch.object(self.verify, "verify", return_value=Report()), mock.patch.object(
+            pdf_text_layer, "pdf_readings", return_value=(["text"], 0.031)
+        ):
+            self.assertEqual(self.verify.main(["--record-cjk"]), 0)
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.031)
+
+    def test_an_unreadable_record_is_not_a_limit(self):
+        with open(os.path.join(self.baselines, "cjk-spacing.json"), "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        self.assertEqual(self.verify.recorded_spacing("pdf"), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

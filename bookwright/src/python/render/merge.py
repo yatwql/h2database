@@ -90,6 +90,7 @@ manifest = (
 )
 # `{{source_version}}` and friends are resolved here, not in the manuscript: the
 # source keeps the reference, the artifact carries the value (lib/_facts.py).
-_fsutil.write_text(output, manifest + _facts.fill("".join(parts)))
+_merged = _facts.fill(_facts.replace_contents("".join(parts)))
+_fsutil.write_text(output, manifest + _merged)
 
 print(f"\nTotal: {total_lines} lines written to {output}")

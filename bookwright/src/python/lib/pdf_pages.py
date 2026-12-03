@@ -20,7 +20,10 @@ a pool would have to re-import the running script in every child.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import multiprocessing
+import os
 from concurrent.futures import ProcessPoolExecutor
 
 from pypdf import PdfReader
@@ -39,11 +42,23 @@ def chunks(pages: int, workers: int) -> list[tuple[int, ...]]:
     return [tuple(range(start, min(start + size, pages))) for start in range(0, pages, size)]
 
 
+def _text_of(page) -> str:
+    """One page's text; a page the extractor cannot read counts as empty, not fatal.
+
+    A build must not die on the input it is judging: one unreadable page in a
+    849-page artifact would otherwise abort the whole measurement.
+    """
+    try:
+        return page.extract_text() or ""
+    except Exception:  # the extractor raises library-specific errors
+        return ""
+
+
 def _extract_chunk(payload: tuple[str, tuple[int, ...]]) -> list[str]:
     """One worker: open the file once, then extract the pages it was handed."""
     pdf_path, indexes = payload
     pages = PdfReader(pdf_path).pages
-    return [pages[index].extract_text() or "" for index in indexes]
+    return [_text_of(pages[index]) for index in indexes]
 
 
 def _fork_context():
@@ -60,8 +75,54 @@ def page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
     budget = workers if workers is not None else workers_for(len(pages))
     context = _fork_context() if budget > 1 else None
     if context is None:
-        return [page.extract_text() or "" for page in pages]
+        return [_text_of(page) for page in pages]
     groups = chunks(len(pages), budget)
     with ProcessPoolExecutor(max_workers=len(groups), mp_context=context) as pool:
         extracted = pool.map(_extract_chunk, [(pdf_path, group) for group in groups])
         return [text for group in extracted for text in group]
+
+
+def cache_dir() -> str:
+    """Where one file version's page texts are kept between steps."""
+    return os.path.join(_config.tmp_dir(), "pdf-pages")
+
+
+def _cache_key(pdf_path: str) -> str:
+    """Path + mtime + size: a rewritten file gets a new key, so the cache cannot lie."""
+    try:
+        stat = os.stat(pdf_path)
+    except OSError:
+        return ""
+    raw = f"{os.path.abspath(pdf_path)}|{stat.st_mtime_ns}|{stat.st_size}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def cached_page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
+    """`page_texts`, but the same file version is extracted once per build.
+
+    Three steps read every page of the same artifact — the text-layer repair, then
+    `verify_pdf` in two editions — and each extraction costs ~6 s on this book's 849
+    pages. The key is the file's identity (path, mtime, size): a rewritten file is a
+    different key, so a stale reading cannot be mistaken for a fresh one.
+    """
+    key = _cache_key(pdf_path)
+    if not key:
+        return page_texts(pdf_path, workers)
+    folder = cache_dir()
+    path = os.path.join(folder, f"{key}.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        texts = payload.get("texts") if isinstance(payload, dict) else None
+        if isinstance(texts, list):
+            return [str(item) for item in texts]
+    except (OSError, ValueError):
+        pass
+    texts = page_texts(pdf_path, workers)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"pages": len(texts), "texts": texts}, handle, ensure_ascii=False)
+    except OSError:
+        pass  # a read-only checkout still measures; it just measures twice
+    return texts

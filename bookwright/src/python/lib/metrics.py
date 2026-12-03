@@ -349,12 +349,11 @@ def pdf(path: str) -> dict:
         for key in resources.get("/XObject") or {}:
             if resources["/XObject"][key].get_object().get("/Subtype") == "/Image":
                 images += 1
-    text = []
-    for page in reader.pages:
-        try:
-            text.append(page.extract_text() or "")
-        except Exception:
-            text.append("")
+    # the same extraction the text-layer repair and `verify_pdf` need: one read per
+    # file version, cached by mtime+size (lib/pdf_pages.py)
+    from lib import pdf_pages  # noqa: PLC0415 - only a PDF reading pays for it
+
+    text = pdf_pages.cached_page_texts(path)
     layer = _pdf_text_layer(text)
 
     def outline_count(items) -> int:

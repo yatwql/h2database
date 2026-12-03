@@ -187,6 +187,10 @@ def source_info_problems(text: str, label: str) -> list[str]:
     rows = _config.book_section("cover")
     if not rows:
         return []
+    # the manuscript holds tokens, the artifact holds the numbers: judge what a reader
+    # would see, and leave an unresolved token visible in the message (that is a real
+    # finding — nothing filled it)
+    text = _facts.fill(text)
     problems: list[str] = []
     version = _source_state.source_version()
     version_row = str(rows.get("version_row") or "")

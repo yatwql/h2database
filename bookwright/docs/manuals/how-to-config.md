@@ -190,7 +190,16 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 | --- | --- |
 | `{{book_version}}` | `[book].version` |
 | `{{book_date}}` | 手稿最后更新日期（git 日期，否则 mtime） |
+| `{{display_title_en}}` / `{{display_title_zh}}` | `[project]` 的两个标题（封面 H1 与 H2 由这里给） |
 | `{{source_version}}` | 被分析树的版本（源清单优先，其次 `[sources].version` / 清单文件） |
+| `{{source_files}}` / `{{source_lines}}` | 源码树的文件数与行数（源清单的 `totals`，没有清单时现场量树） |
+| `{{test_files}}` / `{{test_lines}}` | 测试树的文件数与行数（需 `[sources].test_root`） |
+| `{{source_total}}` | 上两者之和，`N 个文件 · N 行` |
+| `{{source_changed}}` | 源清单刷新日期，`[cover].changed_note` 可覆盖措辞 |
+
+封面的「源代码信息」表也走这条路：`cover.md` 只写令牌，`cover.py` 把值写进
+`dist/cover-facts.json`，合并时回填——构建不写手稿。量不到的值（例如新书还没配源码树）保持令牌，
+`version_consistency` 会把「合并稿残留令牌」判红，而不是填 0。
 
 ### 1.9 `[editions]` 版本
 

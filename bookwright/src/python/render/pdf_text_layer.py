@@ -60,7 +60,7 @@ def pdf_readings(pdf_path: str) -> tuple[Counter, float]:
     Both questions need every page's text, and that walk is the expensive part of the
     text-layer check, so they are answered together: one extraction, two readings.
     """
-    texts = pdf_pages.page_texts(pdf_path)
+    texts = pdf_pages.cached_page_texts(pdf_path)
     counts: Counter = Counter()
     for text in texts:
         counts.update(char_counts(text))
@@ -305,7 +305,7 @@ def read_source(merged_md: str) -> str:
 
 
 def pdf_text(pdf_path: str) -> str:
-    return "".join(pdf_pages.page_texts(pdf_path))
+    return "".join(pdf_pages.cached_page_texts(pdf_path))
 
 
 def apply(pdf_path: str, merged_md: str) -> dict:

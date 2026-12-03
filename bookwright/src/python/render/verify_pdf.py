@@ -101,6 +101,7 @@ def toc_link_annotations(reader) -> list[tuple[int, int, Any]]:
 FONT_PROGRAM_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
 # the font families of the last reviewed build, per edition; see `_check_font_swap`
 FONT_RECORD = "pdf-fonts.json"
+CJK_RECORD = "cjk-spacing.json"
 
 
 def _has_program(font) -> bool:
@@ -315,7 +316,7 @@ def _check_density(report: Report, pdf_path: str) -> None:
         )
 
 
-def _check_text_layer(report: Report, pdf_path: str) -> None:
+def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False) -> None:
     """TEXT_LAYER: every character the book uses is searchable in the PDF.
 
     The failure this catches is silent: the glyph is drawn correctly and the file is
@@ -361,10 +362,10 @@ def _check_text_layer(report: Report, pdf_path: str) -> None:
     report.add("TEXT_LAYER", not missing and not stray, detail)
     # CJK_SPACING: the space between two Chinese characters is the extractor's, not
     # the file's (`lib.metrics.cjk_spacing`); reported because real spaces would show.
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    limit, why = spacing_limit("pdf-print" if print_edition else "pdf")
     spaced = f"{spacing:.3f} of CJK pairs come back space-separated"
-    spaced_detail = f"{spaced} (ceiling {ceiling:.3f})" if ceiling else f"{spaced} (no ceiling)"
-    report.add("CJK_SPACING", not ceiling or spacing <= ceiling, spaced_detail)
+    detail = f"{spaced} ({why})" if why else f"{spaced} (no ceiling)"
+    report.add("CJK_SPACING", not limit or spacing <= limit, detail)
 
 
 def _check_outline(report: Report, reader, headings) -> list:
@@ -532,6 +533,71 @@ def _check_font_swap(report: Report, reader, kind: str) -> None:
     report.add("FONT_SWAP", True, f"字体集变了（{'；'.join(parts)}）：{advice}")
 
 
+def spacing_limit(kind: str) -> tuple[float, str]:
+    """(the ratio that fails this edition, how to describe it).
+
+    Two limits, one decision: the configured ceiling is what a reader must not see,
+    the recorded ratio is what this book already reaches. The tighter one wins, so a
+    value that drifts from 0.017 to 0.049 under an unchanged 0.05 ceiling still fails.
+    """
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    recorded = recorded_spacing(kind)
+    if recorded and (not ceiling or recorded <= ceiling):
+        return recorded, f"recorded {recorded:.3f}, ratchet"
+    if ceiling:
+        return ceiling, f"ceiling {ceiling:.3f}"
+    return 0.0, ""
+
+
+def recorded_spacing(kind: str) -> float:
+    """The accepted CJK space ratio for this edition, 0.0 when none was recorded.
+
+    The configured ceiling (`pdf_cjk_spacing_max`) says what a reader must not see;
+    this says what this book already reaches. Without it, a value can drift from
+    0.017 to 0.049 unnoticed — still under the ceiling, and 65x worse than the day the
+    weld landed.
+    """
+    path = os.path.join(_config.current().baseline_dir(), CJK_RECORD)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return 0.0
+    editions = data.get("editions") if isinstance(data, dict) else None
+    try:
+        return float((editions or {}).get(kind) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def record_spacing(kind: str, value: float) -> str:
+    """Fix the measured ratio as this edition's floor; returns the path."""
+    path = os.path.join(_config.current().baseline_dir(), CJK_RECORD)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        data = {}
+    data.setdefault("schema", 1)
+    data.setdefault("gate", "cjk_spacing")
+    data.setdefault("kind", "counts")
+    data.setdefault("keyed_by", "edition")
+    data.setdefault(
+        "note",
+        "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。",
+    )
+    data["updated"] = datetime.date.today().isoformat()
+    data.setdefault("editions", {})[kind] = round(float(value), 4)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+    except OSError as error:
+        raise _errors.ToolError(f"无法写入空格比记录：{path}（{error}）") from error
+    return path
+
+
 def record_fonts(reader, kind: str) -> str:
     """Write the current families as the record for this edition; returns the path.
 
@@ -606,7 +672,7 @@ def verify(
     _check_geometry(report, reader, pdf_path)
     _check_fonts(report, reader)
     _check_font_swap(report, reader, "pdf-print" if print_edition else "pdf")
-    _check_text_layer(report, pdf_path)
+    _check_text_layer(report, pdf_path, print_edition)
     return report
 
 
@@ -660,6 +726,11 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="record this edition's font families as the one to compare against",
     )
+    parser.add_argument(
+        "--record-cjk",
+        action="store_true",
+        help="record this edition's CJK space ratio as the floor to ratchet from",
+    )
     args = parser.parse_args(argv)
 
     # the print edition is the same markup set for paper: its own PDF, same HTML,
@@ -679,6 +750,13 @@ def main(argv: list[str]) -> int:
         kind = "pdf-print" if args.print_edition else "pdf"
         written = record_fonts(PdfReader(pdf_path), kind)
         print(f"字体集已记录：{kind} → {written}")
+
+    if args.record_cjk:
+        from render import pdf_text_layer  # noqa: PLC0415 - only the recording path needs it
+
+        _shown, spacing = pdf_text_layer.pdf_readings(pdf_path)
+        written = record_spacing("pdf-print" if args.print_edition else "pdf", spacing)
+        print(f"空格比已记录：{spacing:.4f} → {written}")
 
     if args.json:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))

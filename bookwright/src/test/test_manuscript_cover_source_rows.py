@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""cover.py: the source-info table is measured, not transcribed.
+"""cover.py: the source-info table is measured at render time, never written back.
 
 The first page of every artifact repeats the analyzed tree's version and size, so
-those numbers come from the digest's inventory and from the trees themselves; a
-hand-edited row is what this suite keeps from coming back.
+those numbers come from the digest's inventory and from the trees themselves. The
+manuscript carries tokens; this step writes the values to `dist/cover-facts.json` and
+touches no manuscript file — a build that wrote them back made the source of truth a
+build product.
 """
 
 from __future__ import annotations
@@ -16,22 +18,22 @@ from _cases import Base
 
 TAGS = ("layer:manuscript", "tier:fast")
 
-COVER = """# 测试之书
+COVER = """# {{display_title_en}}
 
-> 版本 v0.1 · 2026-01-01 · 1,000 行
+> 版本 v{{book_version}} · {{book_date}} · {{book_lines}} 行
 
 ## 源代码信息
 
 | 项目 | 数据 |
 |------|------|
-| 源码版本 | 0.0.0-old |
+| 源码版本 | {{source_version}} |
 | 编程语言 | 纯 Java |
-| 源文件数 | 1 个 Java 文件 |
-| 源码行数 | 1 行 |
-| 测试文件数 | 1 个 Java 测试文件 |
-| 测试行数 | 1 行 |
-| 代码总规模 | 2 个文件 · 2 行 |
-| 源码变更 | 2020-01-01（旧记录） |
+| 源文件数 | {{source_files}} |
+| 源码行数 | {{source_lines}} |
+| 测试文件数 | {{test_files}} |
+| 测试行数 | {{test_lines}} |
+| 代码总规模 | {{source_total}} |
+| 源码变更 | {{source_changed}} |
 """
 
 ROW_LABELS = {
@@ -81,56 +83,48 @@ class SourceInfoRowsTest(Base):
         with open(self.path("data", "manuscript", "cover.md"), encoding="utf-8") as fh:
             return fh.read()
 
-    def test_the_rows_come_from_the_inventory_and_the_trees(self):
+    def facts(self) -> dict:
+        with open(self.path("dist", "cover-facts.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_the_values_come_from_the_inventory_and_the_trees(self):
         code, out = self.run_script("manuscript/cover.py")
         self.assertEqual(code, 0, out)
-        text = self.cover()
-        self.assertIn("| 源码版本 | 9.9.9-SNAPSHOT |", text)
-        self.assertIn("| 源文件数 | 7 个 Java 文件 |", text)
-        self.assertIn("| 源码行数 | 700 行 |", text)
-        self.assertIn("| 测试文件数 | 2 个 Java 测试文件 |", text)
-        self.assertIn("| 测试行数 | 4 行 |", text)
-        self.assertIn("| 代码总规模 | 9 个文件 · 704 行 |", text)
-        self.assertIn("（源清单刷新）", text)
-        self.assertNotIn("0.0.0-old", text)
+        facts = self.facts()
+        self.assertEqual(facts["source_version"], "9.9.9-SNAPSHOT")
+        self.assertEqual(facts["source_files"], "7 个 Java 文件")
+        self.assertEqual(facts["source_lines"], "700 行")
+        self.assertEqual(facts["test_files"], "2 个 Java 测试文件")
+        self.assertEqual(facts["test_lines"], "4 行")
+        self.assertEqual(facts["source_total"], "9 个文件 · 704 行")
+        self.assertIn("（源清单刷新）", facts["source_changed"])
 
-    def test_rows_that_are_not_ordered_by_the_book_are_left_alone(self):
+    def test_the_manuscript_is_not_touched(self):
+        before = self.cover()
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.cover(), before)
+        self.assertIn("构建不改手稿", out)
+
+    def test_rows_the_book_does_not_own_are_left_to_the_manuscript(self):
         self.run_script("manuscript/cover.py")
         self.assertIn("| 编程语言 | 纯 Java |", self.cover())
 
-    def test_a_cover_without_the_table_is_not_given_one(self):
-        self.write(
-            "data/manuscript/cover.md", "# 测试之书\n\n> 版本 v0.1 · 2026-01-01 · 1,000 行\n"
-        )
+    def test_an_unknown_source_version_leaves_the_token_unresolved(self):
+        os.remove(self.path("data/state/source-inventory.json"))
         code, out = self.run_script("manuscript/cover.py")
         self.assertEqual(code, 0, out)
-        self.assertNotIn("源代码信息", self.cover())
+        self.assertNotIn("source_version", self.facts())
 
-    def test_an_unknown_source_version_is_never_written(self):
-        os.remove(self.path("data/state/source-inventory.json"))
-        self.run_script("manuscript/cover.py")
-        self.assertNotIn("unknown", self.cover())
-
-    def test_an_unreadable_inventory_leaves_the_rows_alone(self):
+    def test_an_unreadable_inventory_leaves_the_size_tokens_unresolved(self):
+        """No inventory and no configured tree is "not measured", not "measured zero"."""
         self.write("data/state/source-inventory.json", "{not json")
         code, out = self.run_script("manuscript/cover.py")
         self.assertEqual(code, 0, out)
-        self.assertIn("| 源码版本 | 0.0.0-old |", self.cover())
+        self.assertNotIn("source_lines", self.facts())
+        self.assertNotIn("source_total", self.facts())
 
-    def test_a_preface_with_the_contents_markers_is_rewritten(self):
-        self.write(
-            "data/manuscript/front/preface.md",
-            "# 前言\n\n<!-- generated:contents -->\n| 旧表 |\n<!-- /generated -->\n",
-        )
-        code, out = self.run_script("manuscript/cover.py")
-        self.assertEqual(code, 0, out)
-        with open(self.path("data", "manuscript", "front", "preface.md"), encoding="utf-8") as fh:
-            text = fh.read()
-        self.assertIn("本书共", text)
-        self.assertNotIn("旧表", text)
-        self.assertIn("内容概要 1 页重写", out)
-
-    def test_a_missing_test_tree_leaves_the_test_rows_alone(self):
+    def test_a_missing_test_tree_leaves_the_test_tokens_unresolved(self):
         path = self.path("data/book/book.toml")
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -138,7 +132,24 @@ class SourceInfoRowsTest(Base):
             fh.write(text.replace('test_root = "tools/test-tree"', 'test_root = "tools/absent"'))
         code, out = self.run_script("manuscript/cover.py")
         self.assertEqual(code, 0, out)
-        self.assertIn("| 测试文件数 | 1 个 Java 测试文件 |", self.cover())
+        facts = self.facts()
+        self.assertNotIn("test_files", facts)
+        self.assertNotIn("test_lines", facts)
+
+
+class ContentsBlockTest(Base):
+    """The preface's contents table is regenerated at merge time, not written back."""
+
+    def path(self, *parts: str) -> str:
+        return os.path.join(self.root, *parts)
+
+    def test_the_preface_is_not_rewritten_by_this_step(self):
+        preface = "# 前言\n\n<!-- generated:contents -->\n| 旧表 |\n<!-- /generated -->\n"
+        self.write("data/manuscript/front/preface.md", preface)
+        code, out = self.run_script("manuscript/cover.py")
+        self.assertEqual(code, 0, out)
+        with open(self.path("data", "manuscript", "front", "preface.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), preface)
 
 
 if __name__ == "__main__":

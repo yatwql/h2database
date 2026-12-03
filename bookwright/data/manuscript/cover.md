@@ -1,6 +1,6 @@
-# H2 Database Engine Source Code Analysis
+# {{display_title_en}}
 
-## H2 数据库引擎源码剖析
+## {{display_title_zh}}
 
 版本 v{{book_version}} · {{book_date}} · {{book_lines}} 行 · 12 章 + 5 附录
 
@@ -13,15 +13,15 @@
 
 | 项目 | 数据 |
 |------|------|
-| H2 版本 | 2.5.259-SNAPSHOT |
+| H2 版本 | {{source_version}} |
 | 编程语言 | 纯 Java（编译目标 Java 11） |
 | Maven 构建 | pom.xml 多模块 |
-| 源文件数 | 843 个 Java 文件 |
-| 源码行数 | 232,417 行 |
-| 测试文件数 | 348 个 Java 测试文件 |
-| 测试行数 | 102,789 行 |
-| 代码总规模 | 1,191 个文件 · 335,206 行 |
-| 源码变更 | 2026-12-03（源清单刷新） |
+| 源文件数 | {{source_files}} |
+| 源码行数 | {{source_lines}} |
+| 测试文件数 | {{test_files}} |
+| 测试行数 | {{test_lines}} |
+| 代码总规模 | {{source_total}} |
+| 源码变更 | {{source_changed}} |
 
 共 10 个经典算法 · {{book_figures}} 幅 ASCII 示意图 · {{book_refs}} 处源码引用
 

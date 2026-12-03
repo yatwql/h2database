@@ -11,6 +11,7 @@ from importlib import import_module
 from unittest import mock
 
 import test_pdf_build
+from pypdf import PdfWriter
 
 TAGS = ("layer:lib", "tier:fast")  # it tests lib/pdf_pages.py, not a renderer
 
@@ -120,5 +121,55 @@ class PageTextsTest(unittest.TestCase):
             pdf_pages.page_texts(os.path.join(self.tmp.name, "missing.pdf"), 2)
 
 
-if __name__ == "__main__":
+class CachedTextsTest(unittest.TestCase):
+    """One extraction per file version (rf-139): same key, same answer, no second read."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.png = os.path.join(self.tmp.name, 'book.pdf')
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(self.png, 'wb') as handle:
+            writer.write(handle)
+
+    def cache_files(self) -> list[str]:
+        folder = pdf_pages.cache_dir()
+        return os.listdir(folder) if os.path.isdir(folder) else []
+
+    def test_the_second_read_comes_from_the_cache(self):
+        first = pdf_pages.cached_page_texts(self.png, workers=1)
+        with mock.patch.object(pdf_pages, 'page_texts', side_effect=AssertionError('re-read')):
+            second = pdf_pages.cached_page_texts(self.png, workers=1)
+        self.assertEqual(first, second)
+
+    def test_a_rewritten_file_is_a_different_key(self):
+        pdf_pages.cached_page_texts(self.png, workers=1)
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        writer.add_blank_page(width=595, height=842)
+        with open(self.png, 'wb') as handle:
+            writer.write(handle)
+        self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 2)
+
+    def test_an_unwritable_cache_still_measures(self):
+        with mock.patch.object(pdf_pages.os, "makedirs", side_effect=OSError("read-only")):
+            self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 1)
+
+    def test_a_path_that_cannot_be_stat_ed_skips_the_cache(self):
+        missing = os.path.join(self.tmp.name, "not-there.pdf")
+        self.assertEqual(pdf_pages._cache_key(missing), "")
+        with mock.patch.object(pdf_pages, "page_texts", return_value=["x"]):
+            self.assertEqual(pdf_pages.cached_page_texts(missing, workers=1), ["x"])
+
+    def test_an_unreadable_cache_file_is_recomputed(self):
+        pdf_pages.cached_page_texts(self.png, workers=1)
+        folder = pdf_pages.cache_dir()
+        for name in os.listdir(folder):
+            with open(os.path.join(folder, name), 'w', encoding='utf-8') as handle:
+                handle.write('{not json')
+        self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 1)
+
+
+if __name__ == '__main__':
     unittest.main()
