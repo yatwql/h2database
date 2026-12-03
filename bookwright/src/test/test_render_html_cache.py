@@ -152,9 +152,11 @@ class CacheFailureTest(unittest.TestCase):
         self.assertNotEqual(
             self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(second)
         )
+        # stability across calls: two reads of one file agree (and look like a digest)
         self.assertEqual(
             self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(first)
         )
+        self.assertRegex(self.cache.fingerprint_for_module(first), r"^[0-9a-f]{16}$")
 
     def test_an_unreadable_entry_reads_as_a_miss(self):
         folder = self.cache.cache_root()

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -157,7 +158,9 @@ class ReleaseFlowTest(unittest.TestCase):
         path = os.path.join(self.tmp.name, "x.bin")
         with open(path, "wb") as fh:
             fh.write(b"abc")
-        self.assertEqual(self.release.sha256(path), self.release.sha256(path))
+        self.assertEqual(
+            self.release.sha256(path), hashlib.sha256(b"abc").hexdigest()
+        )
         self.assertEqual(self.release.sha256(os.path.join(self.tmp.name, "missing")), "")
 
 

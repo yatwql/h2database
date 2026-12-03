@@ -549,7 +549,7 @@ def build_book(root: str, *, extra: dict[str, str] | None = None) -> str:
     return root
 
 
-def test_env(root: str) -> dict:
+def child_env(root: str) -> dict:
     """Environment for a fixture run: its own book, its own log directory.
 
     Tests exercise error paths, and those paths write to the log. Pointing the log at
@@ -561,7 +561,7 @@ def test_env(root: str) -> dict:
 
 def run(root: str, script: str, *args: str) -> subprocess.CompletedProcess:
     """Run a delivery script against the fixture book."""
-    env = test_env(root)
+    env = child_env(root)
     return subprocess.run(
         [sys.executable, resolve_script(script), *args],
         capture_output=True,

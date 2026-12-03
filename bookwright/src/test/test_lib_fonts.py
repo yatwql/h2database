@@ -119,7 +119,12 @@ class StampTest(unittest.TestCase):
                 handle.write("x")
             missing = os.path.join(directory, "gone.ttf")
             self.assertTrue(_fonts._stamp([real, missing]))
-            self.assertEqual(_fonts._stamp([missing]), _fonts._stamp([missing]))
+            # a missing path contributes nothing, so the stamp of "only missing files"
+            # is the digest of no bytes; asserting a call against itself asserted nothing
+            self.assertEqual(
+                _fonts._stamp([missing]),
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            )
 
 
 class IndexTest(unittest.TestCase):

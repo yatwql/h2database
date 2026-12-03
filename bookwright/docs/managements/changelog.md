@@ -13,6 +13,9 @@
 
 ### 变更
 
+- 环境变量有了登记表（`technical.md` §3.4）与门禁（`test_env_registry.py`）：代码里读到的每个 `BOOK_*` 都必须在表里，新增一个而没登记即判红——此前 `BOOK_DIST_SUBDIR`／`BOOK_PDF_FONT_MERGE` 这类新开关无人登记。
+- 用例自审：修掉三处同义反复的断言（`_stamp` 与自身、`sha256` 与自身、缓存指纹与自身），改成对常量/摘要的断言；`_fixture.test_env` 改名 `child_env`（它是夹具helper，不是用例）；补 `pdf_font_merge.enabled()` 的四个用例（配置与 `BOOK_PDF_FONT_MERGE` 的优先级），顺带把该文件的覆盖率拉回基线之上。
+
 - 交付的两个一次性开关：`make.py deliver|print --no-font-merge` 跳过本轮的字体焊接（`BOOK_PDF_FONT_MERGE` 传到子进程），`--preview` 把产物写到 `dist/preview/`（`_config.dist()` 认 `BOOK_DIST_SUBDIR`），因此不进 `versions`／`stability`／`content_volume`。实测：`--preview --no-font-merge` 94.3s / 8.62 MB，带焊接 204.9s / 5.88 MB，页数同为 849。
 
 - `CLAUDE.md` 增「发现问题就立项」：新功能/新能力进 `plan.md`（`plan-N`），缺陷、自审发现、文档与代码不一致、性能回退进 `review-findings.md`（`rf-N`），先立项再动手，做完把结论写回同一条；同节记下命令一律用 `bookwright/.venv/bin/python` 的理由（本机无 `python`，`python3` 是系统解释器，`make.py` 存在 `.venv` 时会拒绝它）。

@@ -214,6 +214,28 @@
 语种由 `BOOK_LANGUAGE` 环境变量或配置决定。模板（章节引言、深读要点）放在
 `data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。
 
+### 3.4 环境变量
+
+环境变量只有两类：**选书与运行开关**（人会设）和**门禁/测试的注入点**（只有编排器与测试设）。
+它们是配置之外的第二入口，所以同样登记——`src/test/test_env_registry.py` 要求代码里出现的每个
+`BOOK_*` 都在下表里，新增一个而没登记即判红（与 `config_schema` 管配置键是同一个道理）。
+
+| 变量 | 谁设 | 作用 |
+| --- | --- | --- |
+| `BOOK_ROOT` | 人 / 编排器 | 选中一本书（缺省取 checkout 里最近的 `data/book/book.toml`） |
+| `BOOK_EDITION` | 人 | 选中手稿版本（等价 `--edition`） |
+| `BOOK_LANGUAGE` | 人 | 选语言包（缺省 `zh`） |
+| `BOOK_LOG_LEVEL` | 人 | 日志级别，压过配置 |
+| `BOOK_SLOW` | 人 / `--full` | 让 `test`、`cover` 跑 `tier_slow` 用例 |
+| `BOOK_LLM_INGEST=1` | 人 | 让源码成书那一步用 LLM 起草导读/小结（等价 `--llm`，只影响本次运行） |
+| `BOOK_PDF_FONT_MERGE=0/1` | 人 / `make.py --no-font-merge` | 本次是否焊接字体程序：关掉省约 1 分钟/版，代价是体积大 31% |
+| `BOOK_DIST_SUBDIR` | 人 / `make.py --preview` | 交付产物整体下沉一级（`dist/preview/`），产物门禁读 `dist/` 根，因此看不见预览 |
+| `BOOK_ALLOW_SYSTEM_PYTHON=1` | 人（调试）/ CI | 放行「不是 `.venv` 里的解释器」，交付流程不用 |
+| `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
+| `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
+| `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
+| `BOOK_TEST_MODE` | 测试 | 让日志走会话目录，不碰真实 `logs/` |
+
 ## 4. 分项设计
 
 ### 4.1 `lib/` 基础层
