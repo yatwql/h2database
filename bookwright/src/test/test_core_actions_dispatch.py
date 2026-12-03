@@ -364,23 +364,28 @@ class ArtifactSizesTest(unittest.TestCase):
     def test_a_pdf_reports_its_pages_and_size(self):
         from pypdf import PdfWriter
 
-        path = self.actions._config.merged_pdf()
+        # the path is pinned to this fixture: `merged_pdf()` resolves through the
+        # process-wide config, and a worker that has already switched books would
+        # otherwise write the real book's artifact (the suite's write guard caught it)
+        path = os.path.join(self.root, "dist", "book.pdf")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         writer = PdfWriter()
         for _ in range(3):
             writer.add_blank_page(width=595, height=842)
         with open(path, "wb") as handle:
             writer.write(handle)
-        detail = dict(self.actions.artifact_sizes())["标准版 PDF"]
+        with mock.patch.object(self.actions._config, "merged_pdf", return_value=path):
+            detail = dict(self.actions.artifact_sizes())["标准版 PDF"]
         self.assertIn("3 页", detail)
         self.assertIn("MB", detail)
 
     def test_a_damaged_pdf_reports_no_pages(self):
-        path = self.actions._config.merged_pdf()
+        path = os.path.join(self.root, "dist", "book.pdf")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as handle:
             handle.write(b"not a pdf")
-        detail = dict(self.actions.artifact_sizes())["标准版 PDF"]
+        with mock.patch.object(self.actions._config, "merged_pdf", return_value=path):
+            detail = dict(self.actions.artifact_sizes())["标准版 PDF"]
         self.assertNotIn("页", detail)
 
 
