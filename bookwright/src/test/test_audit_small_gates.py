@@ -61,7 +61,7 @@ class TestHealthReadingsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.mod = _fixture.load_module(self.root, 'test_health')
+        self.mod = _fixture.load_module(self.root, 'health')
 
     def test_a_baseline_that_cannot_be_read_reads_as_empty(self):
         baseline = os.path.join(self.root, 'data', 'baselines', 'coverage.json')

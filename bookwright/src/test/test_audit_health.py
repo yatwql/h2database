@@ -54,7 +54,7 @@ class TestHealthTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.health = _fixture.load_module(self.root, "test_health")
+        self.health = _fixture.load_module(self.root, "health")
 
     def run_json(self, mode: str = "--json"):
         buffer = io.StringIO()
@@ -188,7 +188,7 @@ class TestHealthSurfacesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "test_health"
+            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "health"
         )
 
     def test_run_reports_the_code_and_the_stdout(self):
@@ -227,12 +227,12 @@ class TestHealthSurfacesTest(unittest.TestCase):
 
 
 class ScriptGuardTest(unittest.TestCase):
-    """`test_health.py` run as a script: `--help` answers instead of measuring."""
+    """`health.py` run as a script: `--help` answers instead of measuring."""
 
     def test_help_prints_the_json_flag_and_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _fixture.build_book(tmp)
-            code, out = _fixture.run_inproc(root, "test_health.py", "--help")
+            code, out = _fixture.run_inproc(root, "health.py", "--help")
         self.assertEqual(code, 0)
         self.assertIn("--json", out)
 

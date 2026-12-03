@@ -389,8 +389,8 @@ def doctor() -> int:
 def report(extra: list[str] | None = None) -> int:
     """Six-dimension release scorecard; `report health` shows the debt readings."""
     extra = extra or []
-    script = "test_health.py" if extra[:1] == ["health"] else "scorecard.py"
-    if script == "test_health.py":
+    script = "health.py" if extra[:1] == ["health"] else "scorecard.py"
+    if script == "health.py":
         extra = extra[1:]
     proc = subprocess.run(
         [PY, os.path.join(TOOLS_DIR, "audit", script), *extra],

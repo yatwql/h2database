@@ -466,7 +466,7 @@ class MakeEdgePathsTest(unittest.TestCase):
     def test_report_health_runs_the_debt_reader(self):
         with mock.patch.object(self.make.subprocess, "run", return_value=completed(0)) as run:
             self.assertEqual(self.make.report(["health"]), 0)
-        self.assertIn("test_health.py", run.call_args[0][0][-1])
+        self.assertIn("health.py", run.call_args[0][0][-1])
 
     def test_coverage_reports_a_timeout_and_a_failed_run(self):
         buffer = io.StringIO()

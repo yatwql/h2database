@@ -8,8 +8,8 @@ most half-taken branches, the loose assertions the suite still accepts, and the
 functions too long to test properly.
 
 Usage:
-  python test_health.py            # table
-  python test_health.py --json
+  python health.py            # table
+  python health.py --json
 
 Readings only: nothing here fails a build. Thresholds come from
 `base.json [toolchain]`, so the view and the gates never disagree about a number.

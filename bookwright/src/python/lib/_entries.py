@@ -42,7 +42,7 @@ STANDALONE = frozenset(
         "audit/book_quality.py",  # metric consumed by the scorecard
         "audit/prose_quality.py",  # metric consumed by the scorecard
         "audit/scorecard.py",  # dispatched by `make.py report`
-        "audit/test_health.py",  # dispatched by `make.py report health`
+        "audit/health.py",  # dispatched by `make.py report health`
         "audit/review_packet.py",  # collects failures, decides nothing
         "audit/failure_extract.py",  # pull failures out of a CI log
         "audit/order_dependence.py",  # slow tier, driven by check_runner --mode p2
@@ -54,7 +54,7 @@ STANDALONE = frozenset(
 REPORT_MARKERS = (
     "compare.py",
     "scorecard.py",
-    "test_health.py",
+    "health.py",
     "book_quality.py",
     "prose_quality.py",
     "pdf_metrics.py",
