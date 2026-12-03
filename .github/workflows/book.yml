@@ -67,6 +67,34 @@ jobs:
         # tier_slow needs chromium/pandoc; only the slow job installs them
         run: python -m pytest bookwright/src/test -q -m tier_fast
 
+  windows:
+    name: Windows wrappers
+    runs-on: windows-latest
+    timeout-minutes: 15
+    needs: lint
+    env:
+      # CI installs into the runner's interpreter; there is no .venv to find.
+      # This is the documented way out of `scripts/_python.ps1`'s strict lookup.
+      BOOKWRIGHT_ALLOW_SYSTEM_PYTHON: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: bookwright/requirements-dev.txt
+      - run: python -m pip install -r bookwright/requirements-dev.txt
+      - name: the dispatcher finds an interpreter
+        shell: pwsh
+        run: bookwright/scripts/bookctl.ps1 help
+      - name: the gate wrapper runs the same tier as the shell one
+        # The .ps1 wrappers are otherwise only ever read, never executed: this is
+        # the evidence that Windows resolves the interpreter and runs P0 at all.
+        shell: pwsh
+        run: bookwright/scripts/check.ps1 p0
+
   gates:
     name: Full gate set
     runs-on: ubuntu-latest

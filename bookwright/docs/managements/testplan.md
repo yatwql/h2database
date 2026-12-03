@@ -33,7 +33,9 @@ PDF 生成较慢；日常编辑只要求 `make.py check` + `make.py build` 通�
 python bookwright/src/python/test_report.py run     # 跑快档并写 bookwright/test-reports/<时间戳>/
 python bookwright/src/python/test_report.py last    # 解出最新报告的失败用例 + 只重跑这些模块的命令
 python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与回退提示
-```CI（`.github/workflows/book.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验。
+```CI（`.github/workflows/book.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
+另有一个 `windows-latest` job 实跑 `scripts/bookctl.ps1` 与 `scripts/check.ps1 p0`——`.ps1`
+包装器不执行就没有证据，它与 `.sh` 的等价性只能靠这一步验。
 
 ## 1.2 交付分档
 

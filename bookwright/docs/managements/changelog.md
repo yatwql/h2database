@@ -13,6 +13,7 @@
 
 ### 变更
 
+- CI 增加 `windows-latest` job：跑 `bookctl.ps1 help` 与 `check.ps1 p0`，用 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 走严格解析的显式出口。`.ps1` 包装器此前只有「与 `.sh` 成对」的静态断言，从没被真正执行过；这一步把 P0 档在 Windows 上的可运行性变成证据。
 - `audit/doc_drift.py` 的 `deliver_steps()` 一直返回空表：它找的是 `'deliver': (...)`（单引号），`make.py` 的 `GROUPS` 早已改成双引号，正则再也匹配不上，于是「文档引用的交付流水线要与编排器一致」这道检查空转。正则改成接受两种引号，现在读出 `to_pdf, verify_pdf, to_epub, verify_epub, archive_release` 五项，文档侧无一漂移。
 - `test_scripts_cross_platform` 的两个包装器清单跳过 `_` 前缀（共享代码不是包装器），与新加入的 `_python.sh` / `_python.ps1` 一致。
 - 解释器解析收成一处：`scripts/_python.sh` / `_python.ps1` 被九个 `.sh`、九个 `.ps1` 引用，`.venv` 优先、`$PYTHON` 可显式覆盖；两者都没有就报错并提示 `bootstrap`，只有 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 才退回 `python3`。此前每个封装脚本各自 `[ -x ] || python3`，`.venv` 缺失时静默换到另一个解释器——它的依赖版本不同，跑出来的门禁结论说的不是这棵树；本机 `src/python/` 里积下的 355 个 `cpython-313.pyc` 就是这么来的，已清掉。`audit/check_architecture.py` 的脚本命名规则随之放行 `_` 前缀（共享代码，不是入口）。
