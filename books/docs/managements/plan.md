@@ -4,14 +4,14 @@
 > 版本：v0.5
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 34`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-33，
+> **编号源**：`plan-next = 35`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-34，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 4 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 1 项（**plan-33**）。
+在办 5 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 2 项（**plan-33**、**plan-34**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -40,6 +40,17 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
+
+#### `plan-34` 目录更名：`books/` → `bookwright/`
+
+**现状**：工具链目录叫 `books/`，与「书是它的产物」这层身份混在一起；读者看到 `books/` 时会以为是某本书的目录，而不是工具链本体。更名是一件纯机械但覆盖面很广的改动：**269 个文件**里出现 `books/`（其中 261 个在目录内），**203 处**在 Python 里，另有 `.githooks/`、`.github/workflows/`、`pyrightconfig.json`、`.gitignore`、`CLAUDE.md` 与全部管理文档。
+
+**动作**：`git mv books bookwright`→ 全仓替换路径引用（代码里的字面量、脚本里的相对路、钩子与 CI 的工作目录、配置里的相对路径）→ 逐一跑门禁；`_config` 的书目发现逻辑与 `bookctl new` 脚手架里的路径要一起改，否则新书脚手架会把新书建到旧名下。
+
+**验收**：`git status` 干净后连续两次 `make.py build` 无改动；`check-code`、`check-docs`、`file_length`、`doc_drift`、`check_architecture`、`release.py status` 全绿；`.githooks/pre-commit`、`.githooks/pre-push`、CI 三个 job 全部在新路径下跑通；`bookctl new` 生成的新书能在新目录树下构建；旧路径 `books/` 在仓库里零残留（`grep -rIl 'books/'` 只命中历史归档与 git 元数据）。
+
+**事实位**：执行计划在 `docs/plan/rename-books-dir/plan.md`；目录树见 `docs/managements/folder.md`；路径解析入口 `src/python/lib/_config.py`；脚手架 `scripts/bookctl`。
+
 
 #### `plan-33` 字体子集合并（一族一份字形空间）
 
