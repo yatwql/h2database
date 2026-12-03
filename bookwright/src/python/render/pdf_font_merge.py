@@ -114,6 +114,9 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
         log.info("字体合并跳过：%s 需要 pikepdf 与 fontTools（%s）", name, result["reason"])
         return result
     plans, problem = _plan(tables)
+    unmapped = sum(plan.get("unmapped", 0) for plan in plans.values())
+    if unmapped:
+        log.info("字体合并：跳过 %d 个码，其字符不在该部分的字形程序里（%s）", unmapped, name)
     if problem:
         result["reason"] = problem
         log.info("字体合并放弃：%s（%s）", name, problem)
@@ -231,11 +234,19 @@ def _face_plan(face: str, entries: list[tuple[str, dict]]) -> dict | str:
         "widths": [first["widths"][0] if len(first["widths"]) else 1000.0],
         "text": [None],
         "codes": {},
+        "unmapped": 0,
     }
     for digest, record in entries:
         mapping = plan["codes"].setdefault(digest, {})
         mapping.setdefault(0, 0)  # `.notdef` keeps its reserved code
         for code in sorted(record["unicode"]):
+            if code >= len(record["glyphs"]) or code >= len(record["widths"]):
+                # A code the subset has no glyph (or no width) for cannot be merged: the
+                # part's CMap names a character its program does not draw. Skipping it is
+                # the same refusal as a face we cannot describe -- a fabricated width
+                # would be a guess -- and it must not take the whole weld down.
+                plan["unmapped"] += 1
+                continue
             identity = record["glyphs"][code]
             key = (identity, record["widths"][code], record["unicode"][code])
             cid = plan["cid_of"].get(key)

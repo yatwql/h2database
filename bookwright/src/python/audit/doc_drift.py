@@ -216,7 +216,9 @@ NEXT_RE = re.compile(r"\b(plan|rf)-next\s*=\s*(\d+)")
 ENTRY_RE = re.compile(r"\b(plan|rf)-(\d+)\b")
 # a document that spells out the delivery pipeline, or the script-name prefixes,
 # is quoting the orchestrator; both lists must be read from it, not retyped
-DELIVER_GROUP_RE = re.compile(r"'deliver':\s*\(([^)]*)\)")
+# either quote style: the orchestrator's tables are formatted, so the key may be
+# written "deliver" as readily as 'deliver'
+DELIVER_GROUP_RE = re.compile(r"""['"]deliver['"]:\s*\(([^)]*)\)""")
 # names quoted in a docstring or a tuple may use either quote style
 QUOTED_NAME_RE = re.compile(r"['\"]([a-z_]+)['\"]")
 INLINE_TOKEN_RE = re.compile(r"`([a-z_]+)`")

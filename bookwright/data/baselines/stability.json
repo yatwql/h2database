@@ -3,37 +3,37 @@
   "gate": "stability",
   "kind": "records",
   "keyed_by": "artifact-kind",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
   "artifacts": {
     "pdf-print": {
-      "pages": 830,
-      "bytes": 9114240,
-      "chars": 1909000,
+      "pages": 831,
+      "bytes": 6244824,
+      "chars": 1883877,
       "cjk": 0
     },
     "epub": {
       "pages": 0,
-      "bytes": 699457,
-      "chars": 937395,
-      "cjk": 211736
+      "bytes": 701097,
+      "chars": 937974,
+      "cjk": 212149
     },
     "html": {
       "pages": 0,
-      "bytes": 2905722,
-      "chars": 908072,
-      "cjk": 214727
+      "bytes": 2880595,
+      "chars": 905397,
+      "cjk": 215140
     },
     "md": {
       "pages": 0,
-      "bytes": 2515302,
+      "bytes": 2515990,
       "chars": 0,
-      "cjk": 208526
+      "cjk": 208939
     },
     "pdf": {
       "pages": 849,
-      "bytes": 9032403,
-      "chars": 1844028,
+      "bytes": 6161302,
+      "chars": 1845726,
       "cjk": 0
     }
   }

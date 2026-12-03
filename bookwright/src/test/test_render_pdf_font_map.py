@@ -279,12 +279,18 @@ class CollectTest(unittest.TestCase):
 
     @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
     def test_the_merged_bytes_do_not_depend_on_the_tables(self):
-        """Stage A's whole claim: the tables describe the parts and write nothing."""
+        """Stage A's whole claim: the tables describe the parts and write nothing.
+
+        The weld that reads them is a separate switch, so it is held off here: with it
+        on, the two runs differ by design (one has programs to weld, the other does not),
+        and an assertion that they match would only be true on a machine without pikepdf.
+        """
         merged = []
-        for index, tables in enumerate((self.book.tables, [{}, {}])):
-            path = os.path.join(self.tmp.name, f"merged-{index}.pdf")
-            split.merge([(part, [0]) for part in self.book.parts], path, [], tables)
-            merged.append(hashlib.sha256(open(path, "rb").read()).hexdigest())
+        with mock.patch.object(split.pdf_font_merge, "enabled", return_value=False):
+            for index, tables in enumerate((self.book.tables, [{}, {}])):
+                path = os.path.join(self.tmp.name, f"merged-{index}.pdf")
+                split.merge([(part, [0]) for part in self.book.parts], path, [], tables)
+                merged.append(hashlib.sha256(open(path, "rb").read()).hexdigest())
         self.assertEqual(merged[0], merged[1])
 
 
