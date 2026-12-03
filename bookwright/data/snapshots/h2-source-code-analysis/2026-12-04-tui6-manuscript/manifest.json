@@ -1,0 +1,131 @@
+{
+  "label": "tui6-manuscript",
+  "date": "2026-12-04",
+  "source_archive": "data/manuscript",
+  "archive_sha256": "057590407fffd2b0b2a298056d2ebead204f4782d0f977ecde02d6c787d17ac5",
+  "edition": "",
+  "identity": {
+    "book": {
+      "slug": "h2-source-code-analysis",
+      "version": "6.6",
+      "edition": ""
+    },
+    "source": {
+      "roots": [
+        {
+          "label": "main",
+          "path": "../h2/src/main",
+          "version": "2.5.259-SNAPSHOT"
+        }
+      ],
+      "version": "2.5.259-SNAPSHOT"
+    },
+    "tool": {
+      "version": "0.5",
+      "config": "116acdb8485a"
+    },
+    "language": "zh"
+  },
+  "files": {
+    "appendix-a-case-studies.md": {
+      "bytes": 105470,
+      "lines": 1462,
+      "sha256": "de1209d55e030b15d8481d6d88d4e51438c78c29beacb3adeffde278fe70882c"
+    },
+    "appendix-b-version-changes.md": {
+      "bytes": 7528,
+      "lines": 72,
+      "sha256": "beb7b6443711fb7337b7d49544194aec840d7d77681bb048d0add1848da286ab"
+    },
+    "back/glossary.md": {
+      "bytes": 39129,
+      "lines": 767,
+      "sha256": "8e5163a923c6010928bb671587ceca79369943422fd48599e70faf0da5039ab3"
+    },
+    "back/index.md": {
+      "bytes": 18226,
+      "lines": 588,
+      "sha256": "6f0120630c99fd15bf9fe74a093794d9a2b9f488e6b6f0c49564967573b49da7"
+    },
+    "back/references.md": {
+      "bytes": 3788,
+      "lines": 70,
+      "sha256": "7efe9207ac82175ef61cbd576b975682012491ef693f72c2c87f3eb5c3d2715f"
+    },
+    "ch1-2-architecture.md": {
+      "bytes": 177556,
+      "lines": 2322,
+      "sha256": "e443fa4605941b00661763dac40abcfecaa07d4d38c6fa2b7dcdad5ca14eb699"
+    },
+    "ch11-12-guide-summary.md": {
+      "bytes": 185649,
+      "lines": 2539,
+      "sha256": "360fcff13a86a6935d70c863915f1282ce2f1069a180cfbc3ede955aaaaf5745"
+    },
+    "ch3-packages.md": {
+      "bytes": 153137,
+      "lines": 2433,
+      "sha256": "73a95b42ca9ee36ad1348cd818214b3c13fb32e44d737c16c1128b9db184b1d3"
+    },
+    "ch4-5-modules-processes.md": {
+      "bytes": 234047,
+      "lines": 4086,
+      "sha256": "b976a2bc3469e7edbd3ff5349c138540d89ed213ccc9a33e992ad010904f6b52"
+    },
+    "ch6-1-data-structures.md": {
+      "bytes": 156784,
+      "lines": 3014,
+      "sha256": "5c4d6271e031d2c43a3e230fd6e8cee741f48d27db296a9f5318dd70611a68ad"
+    },
+    "ch6-2-storage-algorithms.md": {
+      "bytes": 236259,
+      "lines": 4664,
+      "sha256": "fed656bb0a946672fafd3517245babffa85f7fa6b7a6b824dcfaaa5bdabdac2b"
+    },
+    "ch6-3-query-algorithms.md": {
+      "bytes": 189661,
+      "lines": 3558,
+      "sha256": "fc96feac9a0b736c313e82b53317a71ed209f05c3816e96f2b4c439b899af072"
+    },
+    "ch7-sql-execution.md": {
+      "bytes": 253231,
+      "lines": 3797,
+      "sha256": "6974cbfecfd9a5a632e8de787c898eed721fc55a0a679db0136ca5e8fe52216b"
+    },
+    "ch8-query-optimizer.md": {
+      "bytes": 271574,
+      "lines": 4578,
+      "sha256": "b86d494ad84bdeac748f1a31563ae1cdccb02acd688d12b0b46b7ded1a284ea5"
+    },
+    "ch9-10-persistence-locking.md": {
+      "bytes": 461828,
+      "lines": 6642,
+      "sha256": "f283b3b3d081a30c6f5de7368a9540ea031a6c9e6565db1fe898eec24e9e018f"
+    },
+    "cover.md": {
+      "bytes": 963,
+      "lines": 28,
+      "sha256": "c9c8bb47bafb2a1f0f6aa98bbcaf40b6e76dc8e4c63b2761086a058fa8393d83"
+    },
+    "front/copyright.md": {
+      "bytes": 809,
+      "lines": 19,
+      "sha256": "bd36fc428fa950c763f746d41de397894935c99680425de6696c8f5f3c6bd658"
+    },
+    "front/how-to-read.md": {
+      "bytes": 10083,
+      "lines": 177,
+      "sha256": "45a09d071d80aa92aa909d14a66d73840c40be46df62edd06666ea5f6a15d12f"
+    },
+    "front/preface.md": {
+      "bytes": 8742,
+      "lines": 109,
+      "sha256": "1465a47615d68a022577a7746cfa718f55260c4612b71d0c98241024141a791b"
+    }
+  },
+  "totals": {
+    "files": 19,
+    "bytes": 2514464,
+    "lines": 40925
+  }
+}

@@ -9,6 +9,14 @@
 # Dot-source it: `. (Join-Path $PSScriptRoot '_python.ps1')`; it sets $Python.
 
 $BookDir = Split-Path -Parent $PSScriptRoot
+
+# The gates print ✅/❌ and box-drawing characters. A Windows console defaults to a
+# legacy code page, and the first such line killed the run with UnicodeEncodeError
+# before any gate result existed (the first dev-push CI run showed exactly that).
+# Both variables cover the child processes this wrapper launches.
+$env:PYTHONUTF8 = '1'
+$env:PYTHONIOENCODING = 'utf-8'
+
 $VenvPython = Join-Path $BookDir '.venv\Scripts\python.exe'
 
 if ($env:PYTHON) {

@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 161`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-160，
+> **编号源**：`rf-next = 163`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-162，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,7 +32,9 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
-| rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变），验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |### H3 — 持续监控：兼容残留
+| rf-161 | **一个步骤里焊接执行了两次**：`deliver-all` 的 `to_pdf` 内先 `复用上次焊接 …（6/6 面直接取回）`，41 秒后又对同一份 `h2-source-code-analysis.pdf` 打出 `字体合并 … 151 → 6 份程序`（`print_pdf` 同样：01:31:48 复用、01:32:21 重焊）。缓存命中后仍重焊一遍，等于白付一次约 60 秒，且两次焊接的输入若不完全相同，产物会取决于哪一次后写 | **动作**：查清两处调用点（合并期与「逐页文本校验后」的第二遍？）并保证一次交付只焊一次：命中缓存后走「取回 + 逐页文本校验」，校验不过才重焊。验收：`deliver --only to_pdf` 的日志里，同一份 PDF 只出现一次 `复用` 或一次 `字体合并`，不再成对出现；耗时比现在少 ≥50s；产物与强制重焊（`--no-weld-cache`）逐字节相同 |
+| rf-162 | **阶段读数没有进日志**：`lib/_stages` 的行只打到 stdout，`logs/bookwright.log` 里看不到任何 `stage …` 行；于是事后分析一次交付（读日志的人、CI 日志、归档的运行记录）无法回答「哪一段慢」，只能重跑 | **动作**：`make.py` 在收下阶段行时同时 `LOG.info("stage %s %.2fs", name, seconds)`；`deliver` 末尾汇总一次逐步阶段表（仍是一行一步）。验收：任一交付运行后，`logs/bookwright.log` 里能看到 `stage to_pdf.weld …`；与 stdout 的值一致 |
+| rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变）。**首次运行（dev 推送）的结果**：`windows-latest` job 在 `check.ps1 p0` 一步失败，原因是 `UnicodeEncodeError: charmap codec can't encode \u274c`——门禁输出的 ❌ 在 Windows 控制台编码下写不出去。**修法**：`scripts/_python.ps1`（九个 `.ps1` 都 dot-source 它）统一设 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`，子进程继承；下一次 dev 推送的运行即验证。验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |### H3 — 持续监控：兼容残留
 
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
 > 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，
