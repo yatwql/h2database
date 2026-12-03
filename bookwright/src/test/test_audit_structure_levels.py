@@ -9,9 +9,38 @@ import unittest
 
 import _fixture
 
+BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+
 TAGS = ('layer:audit', 'tier:fast')
 
 _fixture.ensure_tools_path()
+
+
+class AdvisoryLevelTest(unittest.TestCase):
+    """P2 advises: a finding there is printed and kept out of the exit code."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.structure = _fixture.load_module(BOOK_ROOT, 'structure')
+
+    def setUp(self):
+        self.structure.results.clear()
+        self.structure.advisories.clear()
+        self.addCleanup(
+            self.structure.__dict__.__setitem__, 'SECTION_LEVEL', self.structure.SECTION_LEVEL
+        )
+
+    def test_a_p2_finding_is_recorded_as_advice_not_as_a_blocking_check(self):
+        self.structure.__dict__['SECTION_LEVEL'] = 'p2'
+        self.structure.check(False, 'P2 建议项')
+        self.assertEqual(self.structure.results, [])
+        self.assertEqual(self.structure.advisories, [(False, 'P2 建议项')])
+
+    def test_a_p1_finding_still_blocks(self):
+        self.structure.__dict__['SECTION_LEVEL'] = 'p1'
+        self.structure.check(False, 'P1 阻塞项')
+        self.assertEqual(self.structure.results, [(False, 'P1 阻塞项')])
+        self.assertEqual(self.structure.advisories, [])
 
 
 class StructureLevelTest(unittest.TestCase):

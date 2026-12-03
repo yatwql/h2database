@@ -91,6 +91,11 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 级别只在 §2.1 的分级表与 §2.2 的检查项表里声明，别处不重复。新增检查从 P2 起步，误报率与
 修复成本可接受后升 P1；P0/P1 阻塞，P2 只报告。
 
+「只报告」是脚本行为，不是一句口号：`structure.py` 的 P2 段把结果记进 advise 列表并打印
+`WARN`，不进退出码；`captions`、`style`、`evidence`、`comprehension`、`editorial`、`balance`
+这些 P2 门禁在 `make.py check` 里不带 `--strict` 调用，同样只出读数。要看 P2 的判定而不是读数，
+单独跑该脚本并给严格开关（例如 `audit/captions.py --threshold strict`）。
+
 ### 2.1.1 三类判据的归属
 
 工具链是通用方案，书是它的输入与产物；判据因此分三层，混在一起就会让「工具链的测试」绑死某一本书。

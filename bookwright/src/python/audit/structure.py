@@ -110,6 +110,10 @@ CHAPTERS = front_matter + _config.chapter_files(include_cover=False) + back_matt
 CHAPTERS = [p for p in CHAPTERS if os.path.exists(p)]
 
 results = []
+# P2 findings: reported, never fatal. `testplan.md` §2.1 says the P2 tier advises only,
+# and a `make.py check` that fails on one would make that line false.
+advisories: list[tuple[bool, str]] = []
+ADVISORY_LEVEL = "p2"
 # SECTION_LEVEL is a "sticky" global that each section header updates;
 # check() reads it to decide whether to record (and print) the result.
 # Sections still execute their file I/O + computations even when skipped
@@ -148,6 +152,10 @@ def safe_lines(path: str) -> list[str]:
 
 def check(ok, msg):
     if not gate(SECTION_LEVEL):
+        return
+    if SECTION_LEVEL == ADVISORY_LEVEL:
+        advisories.append((ok, msg))
+        print(f"  {'OK' if ok else 'WARN'}: {msg}")
         return
     results.append((ok, msg))
     print(f"  {'OK' if ok else 'FAIL'}: {msg}")
@@ -777,6 +785,7 @@ if "--json" in sys.argv:
                 "passed": sum(1 for ok, _ in results if ok),
                 "total": len(results),
                 "checks": [{"name": msg, "ok": ok} for ok, msg in results],
+                "advisories": [{"name": msg, "ok": ok} for ok, msg in advisories],
             },
             ensure_ascii=False,
         )
@@ -786,6 +795,12 @@ print("\n=== Summary ===")
 passed = sum(1 for ok, _ in results if ok)
 total = len(results)
 print(f"  {passed}/{total} checks passed")
+thin = [msg for ok, msg in advisories if not ok]
+if advisories:
+    print(f"  P2: {len(advisories) - len(thin)}/{len(advisories)} advisory checks ok（P2 只报告，不阻塞）")
+if thin:
+    for msg in thin:
+        print(f"    WARN: {msg}")
 if passed < total:
     for ok, msg in results:
         if not ok:
