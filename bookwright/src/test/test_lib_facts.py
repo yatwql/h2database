@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -13,6 +14,42 @@ import _fixture
 TAGS = ("layer:lib", "tier:fast")
 
 _fixture.ensure_tools_path()
+
+
+class TemplateTokensTest(unittest.TestCase):
+    """Whole paragraphs the book keeps in `templates.toml [tokens]`."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.facts = _fixture.load_module(self.root, "_facts")
+
+    def write_tokens(self, body: str) -> None:
+        path = os.path.join(self.root, "data", "templates", "templates.toml")
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("\n[tokens]\n" + body)
+
+    def test_the_tool_names_come_from_the_version_module(self):
+        self.write_tokens('ack = "由 {tool}（{tool_zh}）产出。"\n')
+        resolved = self.facts.template_facts()
+        self.assertIn("bookwright", resolved["ack"])
+        self.assertIn("源码分析成书工具", resolved["ack"])
+
+    def test_a_broken_placeholder_leaves_the_text_visible(self):
+        self.write_tokens('ack = "由 {nope} 产出。"\n')
+        self.assertEqual(self.facts.template_facts()["ack"], "由 {nope} 产出。")
+
+    def test_a_non_string_entry_is_skipped(self):
+        self.write_tokens('ack = 42\n')
+        self.assertEqual(self.facts.template_facts(), {})
+
+    def test_no_tokens_table_means_no_template_facts(self):
+        self.assertEqual(self.facts.template_facts(), {})
+
+    def test_the_manuscript_token_is_filled_from_the_template(self):
+        self.write_tokens('ack = "由 {tool} 产出。"\n')
+        self.assertEqual(self.facts.fill("前{{ack}}后"), "前由 bookwright 产出。后")
 
 
 class FactsTest(unittest.TestCase):

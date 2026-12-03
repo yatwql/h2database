@@ -35,6 +35,8 @@ KNOWN_TEMPLATES = {
     "goals_type",
     "fence_lead",
     "terms_intro",
+    # whole paragraphs the book keeps as tokens: the tool credit, the disclaimer
+    "tokens",
     "term_line",
 }
 KNOWN_TOP = {
@@ -230,6 +232,9 @@ def _check_templates(style: dict) -> list[str]:
     unknown_templates = set(templates) - KNOWN_TEMPLATES
     if unknown_templates:
         problems.append(f"templates: unknown keys {sorted(unknown_templates)}")
+    tokens = templates.get("tokens")
+    if tokens is not None and not isinstance(tokens, dict):
+        problems.append("templates.tokens must be a table of name -> paragraph")
     for key in ("map_intro", "types_intro", "api_intro", "path_intro"):
         if not isinstance(templates.get(key), str) or "{" not in templates.get(key, ""):
             problems.append(f"templates.{key} must be a template string with placeholders")

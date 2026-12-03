@@ -131,6 +131,32 @@ class SpacingRatchetTest(unittest.TestCase):
             self.assertEqual(self.verify.main(["--record-cjk"]), 0)
         self.assertEqual(self.verify.recorded_spacing("pdf"), 0.031)
 
+    def test_the_gate_fails_on_the_tighter_of_record_and_ceiling(self):
+        """The verdict is `report.add("CJK_SPACING", spacing <= limit)`, not a literal."""
+        from render import pdf_text_layer
+
+        self.record_file({"editions": {"pdf": 0.028}})
+        report_cls = self.verify.Report
+        shown = {"一": 5, "二": 2}
+        with (
+            mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}),
+            mock.patch.object(pdf_text_layer, "source_counts", return_value={"一": 3}),
+            mock.patch.object(pdf_text_layer, "pdf_readings", return_value=(shown, 0.035)),
+        ):
+            report = report_cls()
+            self.verify._check_text_layer(report, "/tmp/whatever.pdf")
+        failed = {name for name, ok, _detail in report.checks if not ok}
+        self.assertIn("CJK_SPACING", failed)
+        with (
+            mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_max": 0.042}),
+            mock.patch.object(pdf_text_layer, "source_counts", return_value={"一": 3}),
+            mock.patch.object(pdf_text_layer, "pdf_readings", return_value=(shown, 0.028)),
+        ):
+            report = report_cls()
+            self.verify._check_text_layer(report, "/tmp/whatever.pdf")
+        failed = {name for name, ok, _detail in report.checks if not ok}
+        self.assertNotIn("CJK_SPACING", failed)
+
     def test_an_unreadable_record_is_not_a_limit(self):
         with open(os.path.join(self.baselines, "cjk-spacing.json"), "w", encoding="utf-8") as fh:
             fh.write("{not json")

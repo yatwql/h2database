@@ -231,14 +231,15 @@ STEPS: list[Step] = [
     ("content_depth", "audit/content_depth.py", (), "verify"),
     ("structure", "audit/structure.py", (), "verify"),
     ("content_volume", "audit/content_volume.py", (), "verify"),
-    # reading-side: the summary `to_epub` writes when epubcheck is installed; absent
-    # summary or absent tool is a skip, only reported errors fail
-    ("epub_check", "render/epubcheck.py", (), "verify"),
     # ---- deliver ----
     ("to_pdf", "render/to_pdf.py", (), "deliver"),
     ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
     ("to_epub", "render/to_epub.py", (), "deliver"),
     ("verify_epub", "render/verify_epub.py", (), "deliver"),
+    # reading-side check: it reads the summary `to_epub` writes, so it belongs in the
+    # delivery after the artifact exists — in `check` it would judge last build's EPUB
+    # or nothing at all. Absent tool or summary is a skip; only reported errors fail
+    ("epub_check", "render/epubcheck.py", (), "deliver"),
     ("archive_release", "manuscript/archive.py", ("--kind", "all"), "deliver"),
     ("print_pdf", "render/print_pdf.py", ("--skip-html",), "print"),
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),

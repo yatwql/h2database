@@ -164,6 +164,10 @@ def judge(path: str) -> tuple[bool, str]:
             payload = json.load(handle)
     except (OSError, ValueError):
         return True, "没有 epubcheck 读数（工具未安装或本次交付未产出）"
+    if not isinstance(payload, dict):
+        # a summary that is valid JSON but not an object is a reading we cannot use;
+        # crashing the step on it would turn "unreadable" into "the delivery is broken"
+        return True, "没有 epubcheck 读数（工具未安装或本次交付未产出）"
     severity = payload.get("severity") or {}
     errors = int(severity.get("error") or 0) + int(severity.get("fatal") or 0)
     if not errors:

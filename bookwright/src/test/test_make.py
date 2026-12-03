@@ -428,6 +428,48 @@ class StageSinkTest(unittest.TestCase):
         self.assertEqual((name, code), ("to_pdf", 0))
 
 
+class StagePlumbingTest(unittest.TestCase):
+    """`_run_steps` hands a delivery step's phases to the perf writer."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.make = _fixture.load_module(self.root, "make")
+
+    def args(self):
+        return argparse.Namespace(
+            command="deliver",
+            only="to_pdf",
+            skip="",
+            full=False,
+            timings=False,
+            keep_going=False,
+            no_font_merge=False,
+            preview=False,
+        )
+
+    def test_a_delivery_run_records_the_stages_it_collected(self):
+        recorded: dict = {}
+
+        def step(_step, stages=None):
+            if stages is not None:
+                stages.append(("to_pdf.weld", 61.5))
+            return ("to_pdf", 0, 152.9)
+
+        with (
+            mock.patch.object(self.make, "run_step", side_effect=step),
+            mock.patch(
+                "lib._perfhistory.record",
+                side_effect=lambda *a, **k: recorded.update(args=a, kwargs=k),
+            ),
+        ):
+            self.assertEqual(self.make._run_steps(self.args()), 0)
+        steps = recorded["args"][2]
+        self.assertIn({"step": "deliver.to_pdf.weld", "seconds": 61.5}, steps)
+        self.assertIn({"step": "deliver.to_pdf", "seconds": 152.9}, steps)
+
+
 class RunSwitchTest(unittest.TestCase):
     """Per-run switches reach the child steps as environment (rf-138)."""
 

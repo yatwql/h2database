@@ -26,6 +26,23 @@ REAL_STYLE = os.path.join(
 )
 
 
+class TokensTableTest(unittest.TestCase):
+    """`templates.toml [tokens]` is a table of name -> paragraph."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.schema = _fixture.load_module(self.root, "style_schema")
+
+    def test_a_string_instead_of_a_table_is_reported(self):
+        path = os.path.join(self.root, "data", "templates", "templates.toml")
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write('tokens = "not a table"\n')
+        problems = self.schema._check_templates({})
+        self.assertTrue(any("templates.tokens" in p for p in problems), problems)
+
+
 class StyleSchemaTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

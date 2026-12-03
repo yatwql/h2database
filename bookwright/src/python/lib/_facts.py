@@ -42,6 +42,29 @@ def version_facts() -> dict[str, str]:
     }
 
 
+def template_facts() -> dict[str, str]:
+    """Whole paragraphs the book keeps in `templates.toml`, formatted where they live.
+
+    Presentation copy that spans a paragraph belongs to the templates, not to the
+    script that prints it and not to a literal in the manuscript: a book that changes
+    language replaces the text once. `{tool}` / `{tool_zh}` / `{source_project}` come
+    from the configuration, so the paragraph never spells a name the code also owns.
+    """
+    from lib._version import APP_NAME, APP_NAME_ZH
+
+    tokens = (_config.templates() or {}).get("tokens") or {}
+    values = {"tool": APP_NAME, "tool_zh": APP_NAME_ZH}
+    resolved: dict[str, str] = {}
+    for name, template in tokens.items():
+        if not isinstance(template, str):
+            continue
+        try:
+            resolved[str(name)] = template.format(**values)
+        except (KeyError, IndexError, ValueError):
+            resolved[str(name)] = template  # a broken placeholder leaves the text visible
+    return resolved
+
+
 def measurement_facts() -> dict[str, str]:
     """What this build measured: the counts `cover.py` wrote to `dist/cover-facts.json`.
 
@@ -62,7 +85,8 @@ def measurement_facts() -> dict[str, str]:
 
 def fill(text: str, facts: dict[str, str] | None = None) -> str:
     """Replace `{{fact}}` with its value; an unknown fact stays visible, not blank."""
-    resolved = measurement_facts()
+    resolved = template_facts()
+    resolved.update(measurement_facts())
     resolved.update(version_facts() if facts is None else facts)
     return TOKEN_RE.sub(lambda match: resolved.get(match.group(1)) or match.group(0), text)
 

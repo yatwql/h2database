@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every `BOOK_*` environment variable the code reads is registered in the docs.
+"""Every environment variable the code reads is registered in the docs.
 
 An environment variable is a second way into the configuration, and the registry that
 gates the config keys (`config_schema`) knows nothing about it. Two switches added for a
@@ -23,8 +23,18 @@ REGISTRY = os.path.join(BOOK_ROOT, "docs", "managements", "technical.md")
 # `os.environ.get(NAME` / `os.environ[NAME` with any quoting between: the quote
 # characters themselves are what a pattern written through a shell heredoc keeps
 # mangling, so the pattern steps over them instead of naming them.
-READ_RE = re.compile(r"os\.environ(?:\.get)?[\[(][^A-Za-z]*(BOOK_[A-Z_]+)")
-DOC_RE = re.compile(r"(BOOK_[A-Z_]+)")
+READ_RE = re.compile(r"os\.environ(?:\.get)?[\[(][^A-Za-z]*([A-Z][A-Z0-9_]{2,})")
+DOC_RE = re.compile(r"([A-Z][A-Z0-9_]{2,})")
+
+
+# The toolchain's own switches, by prefix. Locale and terminal variables (LANG,
+# NO_COLOR, LOCALAPPDATA …) are read too, and they belong to the environment rather
+# than to this configuration surface — listing them here would be noise, not a contract.
+OWNED_PREFIXES = ("BOOK_", "BOOKS_", "EPUBCHECK_")
+
+
+def owned(names) -> set[str]:
+    return {name for name in names if name.startswith(OWNED_PREFIXES)}
 
 
 class EnvRegistryTest(unittest.TestCase):
@@ -32,9 +42,9 @@ class EnvRegistryTest(unittest.TestCase):
         used: set[str] = set()
         for path in glob.glob(os.path.join(TOOLS, "**", "*.py"), recursive=True):
             with open(path, encoding="utf-8") as handle:
-                used.update(READ_RE.findall(handle.read()))
+                used |= owned(READ_RE.findall(handle.read()))
         with open(REGISTRY, encoding="utf-8") as handle:
-            documented = set(DOC_RE.findall(handle.read()))
+            documented = owned(DOC_RE.findall(handle.read()))
         self.assertTrue(used, "the scan found no variables; the pattern went stale")
         self.assertEqual(sorted(used - documented), [])
 

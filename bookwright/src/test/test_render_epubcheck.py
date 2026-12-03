@@ -173,13 +173,34 @@ class EpubCheckTest(unittest.TestCase):
             self.assertEqual(self.check.main(["--json"]), 0)
 
     def test_recording_from_the_cli_runs_the_tool_on_the_delivered_epub(self):
+        # the seam is stubbed, not the binary: this case must pass on a host that has
+        # epubcheck installed and on one that does not (the previous version only
+        # passed because /bin/epubcheck was missing, and asserted the other skip line)
+        seen: dict = {}
+
+        def run(cmd, epub_path, report_path):
+            seen.update(cmd=cmd, epub=epub_path, report=report_path)
+            with open(report_path, "w", encoding="utf-8") as handle:
+                json.dump({"messages": [], "severity": {"error": 0}}, handle)
+            return 0
+
         out = StringIO()
         with (
             mock.patch.object(self.check._config, "merged_epub", return_value=self.epub),
+            mock.patch.object(self.check, "run_tool", side_effect=run),
             redirect_stdout(out),
         ):
             self.assertEqual(self.check.main(["--record"]), 0)
-        self.assertIn("[skip] epubcheck", out.getvalue())
+        self.assertEqual(seen["epub"], self.epub)
+        self.assertEqual(seen["cmd"][0], "/bin/epubcheck")
+        self.assertIn("epubcheck:", out.getvalue())
+
+    def test_a_summary_that_is_not_an_object_is_a_skip_not_a_crash(self):
+        with open(self.summary, "w", encoding="utf-8") as handle:
+            json.dump([], handle)
+        ok, detail = self.check.judge(self.summary)
+        self.assertTrue(ok)
+        self.assertIn("没有 epubcheck 读数", detail)
 
 
 if __name__ == "__main__":

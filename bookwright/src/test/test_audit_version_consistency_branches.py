@@ -222,6 +222,37 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
         self.assertTrue(any("outside 致谢" in problem for problem in problems), problems)
 
 
+class AcknowledgementScopeTest(unittest.TestCase):
+    """The credit is allowed inside 致谢 and only there, including a section after it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "version_consistency")
+
+    def chapter(self, body: str) -> str:
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_a_section_after_the_credit_returns_to_scope(self):
+        from lib._version import APP_NAME as name
+        path = self.chapter(
+            f"# 第1章\n\n## 致谢\n\n本书由 {name} 产出。\n\n## 延伸阅读\n\n再看 {name}。\n"
+        )
+        with mock.patch.object(self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(path)):
+            problems = self.mod.book_name_problems()
+        self.assertTrue(any("outside 致谢" in p for p in problems), problems)
+
+    def test_a_credit_at_the_end_of_the_file_is_allowed(self):
+        from lib._version import APP_NAME as name
+        path = self.chapter(f"# 第1章\n\n## 致谢\n\n本书由 {name} 产出。\n")
+        with mock.patch.object(self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(path)):
+            self.assertEqual(self.mod.book_name_problems(), [])
+
+
 class SourceTableAndFrontMatterTest(unittest.TestCase):
     """The cover table's inputs, and the front matter that has no pages."""
 

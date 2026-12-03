@@ -203,6 +203,8 @@
 - 归档与报告：`base.json [archive]` 的 `dir`、`retention_days`（默认 45 天，读 `archive.settings()`）；
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
   两者都是“只进不出”的证据目录，已 gitignore。
+- 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
+  后者还有一层棘轮——`data/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
 - 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值，超时按 124 记为步骤失败。取值是“谨注定能跑完”的上限而非预算，故与实测耗时保留十数倍余量。
 
@@ -212,7 +214,10 @@
 
 `data/language/zh.json` 提供章节骨架名与练习提示语，`_config.language()` 负责读取；
 语种由 `BOOK_LANGUAGE` 环境变量或配置决定。模板（章节引言、深读要点）放在
-`data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。
+`data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。其中的 `[tokens]` 表放
+**整段通稿**（致谢的工具署名、文末免责声明）：手稿只留 `{{ack_toolchain}}` 这类令牌，
+`lib/_facts.template_facts()` 在合并时把文字填回去，段内的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`——
+书里因此不出现工具名，换语言或换工具只改模板。
 
 ### 3.4 环境变量
 
@@ -231,6 +236,8 @@
 | `BOOK_PDF_FONT_MERGE=0/1` | 人 / `make.py --no-font-merge` | 本次是否焊接字体程序：关掉省约 1 分钟/版，代价是体积大 31% |
 | `BOOK_DIST_SUBDIR` | 人 / `make.py --preview` | 交付产物整体下沉一级（`dist/preview/`），产物门禁读 `dist/` 根，因此看不见预览 |
 | `BOOK_ALLOW_SYSTEM_PYTHON=1` | 人（调试）/ CI | 放行「不是 `.venv` 里的解释器」，交付流程不用 |
+| `BOOKS_DIR` | 人 / `--books-dir` | 换一批候选书所在的目录（多书切换） |
+| `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验 |
 | `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
 | `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
 | `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
@@ -356,7 +363,7 @@
 | `pdf_from_html.py` | 现成 HTML → PDF | 不重建 HTML 的旁路；独立工具，不进 `deliver` 组 |
 | `verify_pdf.py` | PDF + HTML | 校验页数、A4、旋转、字体嵌入、体积、大纲与标题一一对应、目录链接落点、以及 `COLUMN`（每行 em 数在阅读区间内、栏宽 ≤ 可印宽度） |
 | `to_epub.py` | 合并稿 → EPUB | pandoc 生成，元数据经 `--metadata-file` 传入；写完 EPUB 后调用 `epubcheck`（有 jar 或可执行文件时）把阅读侧读数写进 `dist/epubcheck.json`，缺工具只说一句不判红 |
-| `epubcheck.py` | EPUB | 阅读侧校验的两半：`record()` 交付时跑工具并写 `dist/epubcheck.json`（消息总数、按严重度计数、前若干条），`judge()` 是 `make.py check` 里的门禁，只对 `error`/`fatal` 判红；`EPUBCHECK_JAR` 指向 jar（用 PATH 上的 `java` 跑），否则用 PATH 上的 `epubcheck`；读数不存在即跳过 |
+| `epubcheck.py` | EPUB | 阅读侧校验的两半：`record()` 交付时跑工具并写 `dist/epubcheck.json`（消息总数、按严重度计数、前若干条），`judge()` 是 `deliver` 组的一步（跑在 EPUB 产出之后），只对 `error`/`fatal` 判红；`EPUBCHECK_JAR` 指向 jar（用 PATH 上的 `java` 跑），否则用 PATH 上的 `epubcheck`；读数不存在即跳过 |
 | `archive.py` | 手稿 + `dist/` → `data/archive/<书>/<日期>/` | 只进不出、不入构建；保留窗口取 `base.json [archive] retention_days`（默认 45 天） |
 | `verify_epub.py` | EPUB | 校验 mimetype 首条未压缩、容器与 OPF 可解析、清单与阅读顺序、导航可达、体积 |
 

@@ -4,14 +4,14 @@
 > 版本：v0.5
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 38`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-37，
+> **编号源**：`plan-next = 39`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-38，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 6 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 3 项（**plan-35**、**plan-36**、**plan-37**）。
+在办 7 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 4 项（**plan-35**、**plan-36**、**plan-37**、**plan-38**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -74,6 +74,20 @@
 
 **事实位**：设计与判断标准在 `docs/plan/evidence-density/design.md` 与 `plan.md`；读数是 `audit/evidence.py`；
 阈值归属在 `data/config/style.json [evidence]` 与 `technical.md` §3.2。
+
+#### `plan-38` 整段通稿进模板
+
+**现状**：`templates.toml` 只放章节骨架的句子，而「致谢工具署名」「文末免责声明」这类整段文字只能手写进手稿；
+一旦手稿里写死工具名，版本门禁的「书里不得出现工具名」就会与它冲突。
+
+**动作**：`templates.toml` 增 `[tokens]` 表（值里的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`），
+`lib/_facts.template_facts()` 解析、`fill()` 合并；手稿换成 `{{ack_toolchain}}`／`{{disclaimer}}`。
+第一批已完成，后续候选（兼容性段、阅读指南开篇、评审者致谢段）与前置条件见计划文件。
+
+**验收**：手稿不再出现工具名；连续两次 `build` 后 `data/manuscript/` 无改动；模板缺项时合并稿残留令牌并判红。
+
+**事实位**：设计与候选清单在 `docs/plan/template-tokens/design.md` 与 `plan.md`；解析在 `lib/_facts.py`，
+模板在 `data/templates/templates.toml`，令牌判据在 `audit/version_consistency.py`。
 
 ### P4 — 先决门槛未过，暂缓
 

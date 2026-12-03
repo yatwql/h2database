@@ -196,6 +196,7 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 | `{{test_files}}` / `{{test_lines}}` | 测试树的文件数与行数（需 `[sources].test_root`） |
 | `{{source_total}}` | 上两者之和，`N 个文件 · N 行` |
 | `{{source_changed}}` | 源清单刷新日期，`[cover].changed_note` 可覆盖措辞 |
+| `{{ack_toolchain}}` / `{{disclaimer}}` | 整段通稿：文字在 `data/templates/templates.toml [tokens]`，段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py` |
 
 封面的「源代码信息」表也走这条路：`cover.md` 只写令牌，`cover.py` 把值写进
 `dist/cover-facts.json`，合并时回填——构建不写手稿。量不到的值（例如新书还没配源码树）保持令牌，
@@ -355,7 +356,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 | `pdf_optimize` | 关 | 允许 ghostscript **重画页面**后再压。它对 CJK 子集字体会重建 `/ToUnicode`：实测干净的标准版过一遍就出现 `昀×838` 错位，任何参数档都躲不掉 | 换字体之后才考虑：打开构建一次，看 `TEXT_LAYER` 是否仍绿；安全则留着开，否则关回去 |
 | `pdf_font_merge` | 开 | 合并期把各分卷的字体程序**焊成每面一份**（`render/pdf_font_merge.py`），并把每页内容流改写到统一码位空间；只在「页数不变、逐页文本逐字符相同、文件更小」三条同时成立时替换交付文件 | 看日志里的「字体合并」行：报「未采用」就是文本或体积那条没过，文件仍是未合并的那份，关掉即回到未合并的字节。码位超出该部分字形程序的字符会被跳过并计数，不会让整轮失败 |
 | `pdf_type3_max` | `50` | 允许的 Type3 字体数上限（Type3 意味着字形被描成过程、未被嵌入） | 字体栈换过之后；超过即意味着有族没嵌进去 |
-| `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.05` |
+| `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.042`（实测 0.028 × 1.5）。另有棘轮：`data/baselines/cjk-spacing.json` 按版记「已接受值」，判定取它与上限中更紧的一条；`render/verify_pdf.py --record-cjk` 重记，记录值高于上限会被拒绝 |
 
 ### 2.6 `[toolchain]` 版式与字体
 
