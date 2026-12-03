@@ -23,6 +23,7 @@ simply vanish from the readings.
 from __future__ import annotations
 
 import contextlib
+import os
 import re
 import sys
 import time
@@ -101,6 +102,42 @@ def parse(text: str) -> list[tuple[str, float]]:
     return found
 
 
+SKIP_MARK = "[skip]"
+"""What a step puts in front of work it did *not* do; `render/epubcheck.py` prints one."""
+
+
+def skip_lines(text: str) -> list[str]:
+    """The `[skip]` lines a step printed, stripped — the work it did not do.
+
+    A step's stdout is captured, so these lines reach nobody unless the runner reads
+    them back. That is how a skipped reading gate came to look like a passed one.
+    """
+    return [line.strip() for line in text.splitlines() if line.strip().startswith(SKIP_MARK)]
+
+
+def delivery_summary(command: str, notes: list[str]) -> list[str]:
+    """The closing lines a delivery prints about gates that may have judged nothing.
+
+    Said once, at the end: the reading-side gate skips when its tool is absent, and a
+    delivery log that says only `epub_check ok` leaves "not checked" reading as
+    "checked and fine". Empty for every other command — the skip lines belong to the
+    delivery, not to whatever ran before it.
+    """
+    if command != "deliver":
+        return []
+    if not notes:
+        return [f"EPUB 阅读侧：已校验（读数见 {_summary_location()}）"]
+    reasons = "；".join(note.split(SKIP_MARK, 1)[-1].strip() for note in notes)
+    return [f"EPUB 阅读侧：跳过（{reasons}）——本次交付没有阅读侧读数"]
+
+
+def _summary_location() -> str:
+    """Where the reading side writes its summary, relative to the book root."""
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    return os.path.relpath(_config.dist("epubcheck.json"), _config.BOOK_ROOT)
+
+
 # The commands whose steps are timed as phases: their readings belong in the perf
 # window beside the gate steps, and the names carry the command (`deliver.to_pdf.weld`)
 # because the same step runs in `deliver` and `print` with different costs.
@@ -123,4 +160,6 @@ def record(
         {"step": f"{command}.{name}", "seconds": round(seconds, 2)}
         for name, seconds in (stages or [])
     ]
-    _perfhistory.record(command, total, steps)
+    # the machine state rides along: a run sharing the host is not comparable to one
+    # that had it, and no single step's reading shows the difference
+    _perfhistory.record(command, total, steps, context=_perfhistory.machine_context())

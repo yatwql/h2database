@@ -292,13 +292,20 @@ def _select(args: argparse.Namespace) -> list[Step]:
     return steps
 
 
-def run_step(step: Step, stages: list[tuple[str, float]] | None = None) -> tuple[str, int, float]:
+def run_step(
+    step: Step,
+    stages: list[tuple[str, float]] | None = None,
+    notes: list[str] | None = None,
+) -> tuple[str, int, float]:
     """Execute one step; return (name, returncode, seconds).
 
     `stages` is an optional sink for the phase timings the step printed (`lib._stages`):
     they are named `<step>.<stage>`, printed here because the child's own stdout is
     captured, and handed to the caller so the run can record them beside its total.
     A failed step's phases are not offered: a half-run phase would judge as a slow one.
+
+    `notes` is the sink for the step's `[skip]` lines — what a step says about work it
+    did not do, and what a green step otherwise swallows.
     """
     name, script, extra, _group = step
     started = time.perf_counter()
@@ -342,6 +349,8 @@ def run_step(step: Step, stages: list[tuple[str, float]] | None = None) -> tuple
         print(_stages.format_line(f"{name}.{stage}", seconds))
         if stages is not None:
             stages.append((f"{name}.{stage}", seconds))
+    if notes is not None:
+        notes.extend(_stages.skip_lines(proc.stdout or ""))
     return name, proc.returncode, elapsed
 
 
@@ -785,6 +794,9 @@ def _parser() -> argparse.ArgumentParser:
         help="skip this run's font weld (about a minute per artifact, 31%% of its size)",
     )
     parser.add_argument(
+        "--no-weld-cache", action="store_true", help="weld from scratch, ignoring last run's output"
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="write the delivery into dist/preview/, outside the artifact gates",
@@ -882,12 +894,15 @@ def _clear_preview() -> None:
 def _apply_run_switches(args) -> None:
     """Per-run switches that must reach the child steps as environment.
 
-    Both are one-run decisions: the weld trades a minute for 31% of the file, and a
-    preview writes outside `dist/` so the artifact gates never see it.
+    All three are one-run decisions: the weld trades a minute for 31% of the file, its
+    cache can be forced off, and a preview writes outside `dist/`.
     """
     if getattr(args, "no_font_merge", False):
         os.environ["BOOK_PDF_FONT_MERGE"] = "0"
         print("  font weld: off for this run")
+    if getattr(args, "no_weld_cache", False):
+        os.environ["BOOK_WELD_CACHE"] = "0"
+        print("  weld cache: off for this run")
     if getattr(args, "preview", False):
         os.environ["BOOK_DIST_SUBDIR"] = "preview"
         _clear_preview()
@@ -907,12 +922,13 @@ def _run_steps(args) -> int:
     failures: list[str] = []
     timed: list[tuple[str, float]] = []
     stages: list[tuple[str, float]] = []
+    notes: list[str] = []
     total = 0.0
     LOG.info("make %s start (%d step(s), pid=%d)", args.command, len(steps), os.getpid())
     print(f"=== make {args.command}: {len(steps)} step(s) ===")
     for step in steps:
         step_stages: list[tuple[str, float]] = []
-        name, code, elapsed = run_step(step, step_stages)
+        name, code, elapsed = run_step(step, step_stages, notes)
         total += elapsed
         timed.append((name, elapsed))
         if code != 0:
@@ -927,6 +943,8 @@ def _run_steps(args) -> int:
             print(f"  ok   {name} ({elapsed:.2f}s)")
 
     _stages.record(args.command, timed, total, stages)
+    for line in _stages.delivery_summary(args.command, notes):
+        print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:

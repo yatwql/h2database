@@ -33,7 +33,7 @@ import re
 import sys
 from typing import Any
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, _mdutil, _stages
 from lib import layout as _layout
 
 try:
@@ -648,12 +648,22 @@ def verify(
     html_path: str,
     require_toc_links: bool = False,
     print_edition: bool = False,
+    timer: _stages.Timer | None = None,
 ) -> Report:
+    """Judge one PDF; `timer` marks its phases so a 14s step can say where it went.
+
+    The phases are the four things the step spends its time on — reading the two
+    inputs, the outline and the printed TOC's links, the layout measurement behind
+    the density reading, the font dictionaries, and the full text-layer extraction —
+    each closed where it ends, so the lines add up to the step's own total.
+    """
     report = Report()
+    clock = timer if timer is not None else _stages.Timer()
     opened = _open_inputs(report, pdf_path, html_path)
     if opened is None:
         return report
     reader, html = opened
+    clock.step("inputs")
 
     report.add("PAGES", len(reader.pages) > 0, f"{len(reader.pages)} pages")
     headings = html_headings(html)
@@ -668,6 +678,7 @@ def verify(
         f"{toc_count} printed TOC entries vs {len(heading_titles)} headings",
     )
 
+    clock.step("outline")
     annots = toc_link_annotations(reader)
     if toc_count and not annots and not require_toc_links:
         report.add("TOC_LINKS", True, "printed TOC not enhanced yet (run pdf_toc_links.py)")
@@ -685,10 +696,14 @@ def verify(
             else "; ".join(problems[:2]),
         )
 
+    clock.step("toc-links")
     _check_geometry(report, reader, pdf_path)
+    clock.step("geometry")
     _check_fonts(report, reader)
     _check_font_swap(report, reader, "pdf-print" if print_edition else "pdf")
+    clock.step("fonts")
     _check_text_layer(report, pdf_path, print_edition)
+    clock.step("text-layer")
     return report
 
 
@@ -754,11 +769,15 @@ def main(argv: list[str]) -> int:
     default_pdf = _config.merged_print_pdf() if args.print_edition else _config.merged_pdf()
     pdf_path = args.pdf or default_pdf
     html_path = args.html or _config.merged_html()
+    # stage lines go to stdout for the step runner to read back; `--json` owns stdout,
+    # so its readings move to stderr rather than into the JSON document
+    timer = _stages.Timer(out=sys.stderr if args.json else sys.stdout)
     report = verify(
         pdf_path,
         html_path,
         require_toc_links=args.require_toc_links,
         print_edition=args.print_edition,
+        timer=timer,
     )
     if args.record_fonts:
         from pypdf import PdfReader  # noqa: PLC0415 - only the recording path needs it

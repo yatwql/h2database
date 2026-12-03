@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _perfhistory
+from lib._perfhistory import context_note
 
 # the path comes from `lib/_perfhistory`, so a test run records its history where
 # its logs go instead of beside the real deliveries
@@ -175,6 +176,10 @@ def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT
     volume baseline.
     """
     runs = history(window)
+    note = "Reviewed performance floor per step."
+    context = context_note(runs[-1].get("context") if runs else None)
+    if context:
+        note = f"{note} {context}"
     payload = {
         # the newest run's mode: a floor recorded from `p1` must not judge a `deliver`
         "mode": (runs[-1].get("mode", "") if runs else ""),
@@ -193,7 +198,7 @@ def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT
     _baseline.save_at(
         path,
         payload,
-        note="Reviewed performance floor per step.",
+        note=note,
         gate="perf",
         kind="records",
         keyed_by="step-name",

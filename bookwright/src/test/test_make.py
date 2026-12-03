@@ -452,7 +452,7 @@ class StagePlumbingTest(unittest.TestCase):
     def test_a_delivery_run_records_the_stages_it_collected(self):
         recorded: dict = {}
 
-        def step(_step, stages=None):
+        def step(_step, stages=None, _notes=None):
             if stages is not None:
                 stages.append(("to_pdf.weld", 61.5))
             return ("to_pdf", 0, 152.9)
@@ -480,7 +480,7 @@ class RunSwitchTest(unittest.TestCase):
         self.make = _fixture.load_module(self.root, "make")
 
     def args(self, **kwargs):
-        base = {"full": False, "no_font_merge": False, "preview": False}
+        base = {"full": False, "no_font_merge": False, "preview": False, "no_weld_cache": False}
         base.update(kwargs)
         return argparse.Namespace(**base)
 
@@ -489,6 +489,22 @@ class RunSwitchTest(unittest.TestCase):
             os.environ.pop("BOOK_PDF_FONT_MERGE", None)
             self.make._apply_run_switches(self.args(no_font_merge=True))
             self.assertEqual(os.environ.get("BOOK_PDF_FONT_MERGE"), "0")
+
+    def test_no_weld_cache_turns_the_cache_off_for_the_run(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BOOK_WELD_CACHE", None)
+            self.make._apply_run_switches(self.args(no_weld_cache=True))
+            self.assertEqual(os.environ.get("BOOK_WELD_CACHE"), "0")
+
+    def test_a_step_s_skip_lines_are_collected(self):
+        notes: list[str] = []
+        with mock.patch.object(
+            self.make,
+            "_step_process",
+            return_value=completed(0, out="[skip] epubcheck 未安装\n"),
+        ):
+            self.make.run_step(("epub_check", "x.py", (), "deliver"), None, notes)
+        self.assertTrue(any("epubcheck" in note for note in notes), notes)
 
     def test_preview_writes_one_level_down(self):
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -1083,6 +1099,31 @@ class StaleBuildPrefixTest(unittest.TestCase):
             self.mod, "stale_build_steps", return_value=("cover_stats", "to_html")
         ):
             self.assertEqual(self.mod._with_stale_build(steps, "deliver", False), steps)
+
+
+class StepSkipNotesTest(unittest.TestCase):
+    """A step's `[skip]` line has no other way to be heard: its stdout is captured."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.make = _fixture.load_module(_fixture.build_book(self.tmp.name), "make")
+
+    def test_a_skipped_step_hands_its_reason_to_the_run(self):
+        step = ("epub_check", "render/epubcheck.py", (), "deliver")
+        echoed = completed(0, out="  stage a 1.00s\n[skip] epubcheck 未安装\nnoise\n")
+        notes: list[str] = []
+        with mock.patch.object(self.make, "_step_process", return_value=echoed):
+            _name, code, _elapsed = self.make.run_step(step, [], notes)
+        self.assertEqual(code, 0)
+        self.assertEqual(notes, ["[skip] epubcheck 未安装"])
+
+    def test_a_step_that_says_nothing_about_skipping_leaves_the_sink_empty(self):
+        step = ("to_epub", "render/to_epub.py", (), "deliver")
+        notes: list[str] = []
+        with mock.patch.object(self.make, "_step_process", return_value=completed(0, out="ok\n")):
+            self.make.run_step(step, [], notes)
+        self.assertEqual(notes, [])
 
 
 if __name__ == "__main__":

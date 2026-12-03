@@ -98,5 +98,30 @@ class StageLineTest(unittest.TestCase):
         self.assertIn("stage merge 11.00s", out.getvalue())
 
 
+class SkipLineTest(unittest.TestCase):
+    """`[skip]` is a step saying what it did not do; the run has to say it out loud."""
+
+    def test_only_the_tagged_lines_come_back(self):
+        text = "ok\n  [skip] epubcheck 未安装\nsome sentence\n"
+        self.assertEqual(_stages.skip_lines(text), ["[skip] epubcheck 未安装"])
+
+    def test_a_skipped_reading_is_one_line_carrying_the_reason(self):
+        notes = ["[skip] epubcheck 未安装（book.epub 未做阅读侧校验）"]
+        lines = _stages.delivery_summary("deliver", notes)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("跳过", lines[0])
+        self.assertIn("未安装", lines[0])
+
+    def test_a_reading_that_ran_is_not_reported_as_skipped(self):
+        lines = _stages.delivery_summary("deliver", [])
+        self.assertEqual(len(lines), 1)
+        self.assertIn("已校验", lines[0])
+        self.assertNotIn("跳过", lines[0])
+
+    def test_only_a_delivery_says_whether_the_epub_was_read(self):
+        self.assertEqual(_stages.delivery_summary("print", ["[skip] x"]), [])
+        self.assertEqual(_stages.delivery_summary("check", []), [])
+
+
 if __name__ == "__main__":
     unittest.main()

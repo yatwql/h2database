@@ -39,7 +39,11 @@ class ModeTotalsTest(unittest.TestCase):
         runs = [
             {"mode": "p0", "seconds": 26.0, "steps": [{"step": "tests", "seconds": 24.0}]},
             {"mode": "p1", "seconds": 60.0, "steps": [{"step": "tests", "seconds": 26.0}]},
-            {"mode": "deliver", "seconds": 170.0, "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}]},
+            {
+                "mode": "deliver",
+                "seconds": 170.0,
+                "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}],
+            },
         ]
         medians = self.perf._medians(runs)
         self.assertEqual(medians["totals"], {"p0": 26.0, "p1": 60.0, "deliver": 170.0})
@@ -48,7 +52,11 @@ class ModeTotalsTest(unittest.TestCase):
     def test_a_delivery_total_is_not_compared_against_a_commit_total(self):
         runs = [
             {"mode": "p0", "seconds": 26.0, "steps": []},
-            {"mode": "deliver", "seconds": 170.0, "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}]},
+            {
+                "mode": "deliver",
+                "seconds": 170.0,
+                "steps": [{"step": "deliver.to_pdf", "seconds": 153.0}],
+            },
         ]
         previous, latest = runs[:-1], runs[-1]
         floor = {"mode": "p0", "total": 26.0, "totals": {"p0": 26.0}, "steps": {}}
@@ -283,26 +291,95 @@ class PerfPathAndFloorTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), 'perf_baseline')
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "perf_baseline")
 
     def test_the_floor_is_resolved_through_the_baseline_table(self):
-        self.assertTrue(self.mod.baseline_path().endswith('perf.json'))
+        self.assertTrue(self.mod.baseline_path().endswith("perf.json"))
 
     def test_a_step_without_a_recorded_floor_is_not_a_regression(self):
         # `compare` needs a window: one earlier run plus the newest
         history = [
-            {'mode': 'p0', 'seconds': 4.0, 'steps': [{'step': 'tests', 'seconds': 2.0},
-                                                     {'step': 'lint', 'seconds': 1.0}]},
-            {'mode': 'p0', 'seconds': 40.0, 'steps': [{'step': 'tests', 'seconds': 20.0},
-                                                      {'step': 'lint', 'seconds': 1.0}]},
+            {
+                "mode": "p0",
+                "seconds": 4.0,
+                "steps": [{"step": "tests", "seconds": 2.0}, {"step": "lint", "seconds": 1.0}],
+            },
+            {
+                "mode": "p0",
+                "seconds": 40.0,
+                "steps": [{"step": "tests", "seconds": 20.0}, {"step": "lint", "seconds": 1.0}],
+            },
         ]
-        with mock.patch.object(self.mod, 'history', return_value=history), \
-                mock.patch.object(self.mod, 'load_baseline',
-                                  return_value={'steps': {'tests': 2.0, 'lint': 0.0}}):
+        with (
+            mock.patch.object(self.mod, "history", return_value=history),
+            mock.patch.object(
+                self.mod, "load_baseline", return_value={"steps": {"tests": 2.0, "lint": 0.0}}
+            ),
+        ):
             result = self.mod.compare()
-        steps = [r['step'] for r in result['regressions']]
-        self.assertIn('tests', steps)          # over the floor by 10s
-        self.assertNotIn('lint', steps)        # its floor is 0: no judgement
+        steps = [r["step"] for r in result["regressions"]]
+        self.assertIn("tests", steps)  # over the floor by 10s
+        self.assertNotIn("lint", steps)  # its floor is 0: no judgement
+
+
+class MachineContextTest(unittest.TestCase):
+    """A timing is only comparable with the machine it was taken on."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "perf_baseline")
+
+    def test_the_reading_is_passed_in_rather_than_measured(self):
+        context = self.mod._perfhistory.machine_context(load=(3.5, 2.0, 1.0), cpus=16, builds=1)
+        self.assertEqual(context, {"load1": 3.5, "load5": 2.0, "cpus": 16, "other_builds": 1})
+
+    def test_a_real_run_reads_the_host_it_is_on(self):
+        context = self.mod._perfhistory.machine_context()
+        self.assertGreaterEqual(context["load1"], 0.0)
+        self.assertGreaterEqual(context["cpus"], 1)
+        self.assertIsInstance(context["other_builds"], (int, type(None)))
+
+    def test_a_host_without_proc_says_it_cannot_tell(self):
+        self.assertIsNone(
+            self.mod._perfhistory.other_builds(
+                proc_root=os.path.join(self.tmp.name, "no-such-proc")
+            )
+        )
+
+    def test_two_loads_give_two_different_blocks(self):
+        history = self.mod._perfhistory.machine_context(load=(0.4, 0.3, 0.2), cpus=16, builds=0)
+        busy = self.mod._perfhistory.machine_context(load=(7.9, 6.1, 4.0), cpus=16, builds=2)
+        self.assertNotEqual(history, busy)
+        self.assertNotEqual(
+            self.mod._perfhistory.context_note(history), self.mod._perfhistory.context_note(busy)
+        )
+
+    def test_a_recorded_run_carries_the_context_on_its_own_line(self):
+        target = os.path.join(self.tmp.name, "perf-history.jsonl")
+        self.mod._perfhistory.record(
+            "deliver",
+            12.0,
+            [{"step": "deliver.to_pdf", "seconds": 10.0}],
+            target=target,
+            context=self.mod._perfhistory.machine_context(load=(1.0, 1.0, 1.0), cpus=8, builds=0),
+        )
+        with open(target, encoding="utf-8") as handle:
+            line = json.loads(handle.readline())
+        self.assertEqual(line["context"]["cpus"], 8)
+        self.assertEqual(line["context"]["other_builds"], 0)
+
+    def test_the_baseline_note_keeps_the_machine_it_was_measured_on(self):
+        context = self.mod._perfhistory.machine_context(load=(2.5, 2.0, 1.0), cpus=16, builds=1)
+        history = [{"mode": "deliver", "seconds": 10.0, "steps": [], "context": context}]
+        with (
+            mock.patch.object(self.mod, "history", return_value=history),
+            mock.patch.object(self.mod, "_baseline") as baseline,
+        ):
+            self.mod.save_baseline("tester", "measured")
+        note = baseline.save_at.call_args.kwargs["note"]
+        self.assertIn("load 2.5/2.0", note)
+        self.assertIn("16 核", note)
 
 
 if __name__ == "__main__":

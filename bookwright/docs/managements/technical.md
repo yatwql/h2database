@@ -234,10 +234,12 @@
 | `BOOK_SLOW` | 人 / `--full` | 让 `test`、`cover` 跑 `tier_slow` 用例 |
 | `BOOK_LLM_INGEST=1` | 人 | 让源码成书那一步用 LLM 起草导读/小结（等价 `--llm`，只影响本次运行） |
 | `BOOK_PDF_FONT_MERGE=0/1` | 人 / `make.py --no-font-merge` | 本次是否焊接字体程序：关掉省约 1 分钟/版，代价是体积大 31% |
+| `BOOK_WELD_CACHE=0` | 人 / `make.py --no-weld-cache` | 本次不用上次的焊接结果，从头焊一遍（对照组用）。命中时不重焊，直接取回上次的程序字节，产物与重焊逐字节相同 |
 | `BOOK_DIST_SUBDIR` | 人 / `make.py --preview` | 交付产物整体下沉一级（`dist/preview/`），产物门禁读 `dist/` 根，因此看不见预览 |
 | `BOOK_ALLOW_SYSTEM_PYTHON=1` | 人（调试）/ CI | 放行「不是 `.venv` 里的解释器」，交付流程不用 |
 | `BOOKS_DIR` | 人 / `--books-dir` | 换一批候选书所在的目录（多书切换） |
-| `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验 |
+| `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验。`scripts/bootstrap.sh --with-epubcheck` 把它下到 `data/tmp/epubcheck/` 并打印这一行 |
+| `BOOK_EPUBCHECK=1` | 人 / CI | 等同于 `bootstrap.sh --with-epubcheck`：可选装上阅读侧工具。缺省不装，也不因装了没装而失败 |
 | `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
 | `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
 | `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
@@ -356,7 +358,7 @@
 | `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `data/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
-| `pdf_font_map.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换，否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
+| `pdf_font_map.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `data/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换，否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |

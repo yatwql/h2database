@@ -34,6 +34,7 @@ a silent no-op reads exactly like a pass that bought nothing.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import io
@@ -97,6 +98,119 @@ def enabled() -> bool:
     return bool(_config.THRESHOLDS.get(SWITCH, False))
 
 
+CACHE_DIR = "weld"
+CACHE_SWITCH = "BOOK_WELD_CACHE"
+PROGRAM_MAGIC = (b"\x00\x01\x00\x00", b"true", b"OTTO", b"ttcf")
+
+
+def cache_enabled() -> bool:
+    """Whether a welded program may be reused; `BOOK_WELD_CACHE=0` forces the weld."""
+    return os.environ.get(CACHE_SWITCH, "").strip().lower() not in ("0", "false", "no", "off")
+
+
+def weld_key(plan: dict) -> str:
+    """What one welded program is a function of: the parts' programs and the template.
+
+    The plan's cid table already names, for every new code, which (program digest, glyph
+    id) it draws; the widths and the characters are the rest of what `_weld` reads, and the
+    template is the program whose header tables are copied. Nothing else goes in, so only
+    a change to one of the parts' programs — or to the template — moves the key.
+    """
+    lines = [f"template {plan['template']}"]
+    for index, source in enumerate(plan["sources"]):
+        if not index:
+            continue  # cid 0 is the template's own `.notdef`
+        lines.append("-" if source is None else f"{source[0]} {source[1]}")
+    lines.append("widths " + " ".join(repr(width) for width in plan["widths"]))
+    lines.append("text " + " ".join(repr(char) for char in plan["text"]))
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def cache_path(key: str) -> str:
+    """Where the welded program for `key` lives: scratch, so losing it costs a weld."""
+    return os.path.join(_config.tmp_dir(), CACHE_DIR, f"{key}.ttf")
+
+
+def looks_like_program(data: bytes) -> bool:
+    """Whether these bytes could be an sfnt program at all.
+
+    The check is the signature, not the contents: a truncated or half-written entry is
+    what a cache goes wrong as, and embedding one would put a broken font in the PDF.
+    """
+    return len(data) >= 4 and data[:4] in PROGRAM_MAGIC
+
+
+def cached_program(key: str) -> bytes | None:
+    """The stored program for `key`, or None when there is no usable entry."""
+    try:
+        with open(cache_path(key), "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    return data if looks_like_program(data) else None
+
+
+def store_program(key: str, data: bytes) -> None:
+    """Keep one welded program for the next run; a cache it cannot write is no failure."""
+    path = cache_path(key)
+    tmp = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+
+
+def _face_program(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, str, bool]:
+    """One face's welded program: from the cache when the inputs are unchanged.
+
+    `_weld` is a pure function of the plan and the parts' programs, and it is nearly the
+    whole cost of the pass (61s of `to_pdf`'s 152s on this book). A hit skips it and hands
+    back the very bytes a weld would have produced, so the pass writes what it wrote last
+    time rather than something merely equivalent.
+    """
+    key = weld_key(plan)
+    if cache_enabled():
+        cached = cached_program(key)
+        if cached is not None:
+            return cached, "", True
+    program_bytes, problem = _weld(plan, program)
+    if not problem and cache_enabled():
+        store_program(key, program_bytes)
+    return program_bytes, problem, False
+
+
+def _weld_all(plans: dict, program, log, name: str, result: dict) -> dict | None:
+    """Every face's program, or None when one of them cannot be welded.
+
+    Says in one line when programs came out of the cache: a pass that reused last run's
+    work and a pass that welded must not read the same, or the saving is invisible.
+    """
+    welded: dict[str, bytes] = {}
+    reused = 0
+    for face, plan in plans.items():
+        program_bytes, face_problem, hit = _face_program(plan, program)
+        if face_problem:
+            result["reason"] = f"面 {face} 焊接失败（{face_problem}）"
+            log.info("字体合并放弃：%s（%s）", name, result["reason"])
+            return None
+        reused += int(hit)
+        welded[face] = program_bytes
+    result["reused"] = reused
+    if reused:
+        log.info(
+            "复用上次焊接 %s：%d/%d 面直接取自 %s",
+            name,
+            reused,
+            len(plans),
+            os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.BOOK_ROOT),
+        )
+    return welded
+
+
 def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
     """Weld the merged file's per-part programs into one per face, in place.
 
@@ -116,6 +230,7 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
         "before": 0,
         "after": 0,
         "pages": 0,
+        "reused": 0,
     }
     log = _log.get_logger("render.pdf_font_merge")
     name = os.path.basename(pdf_path)
@@ -143,14 +258,9 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
                 result["reason"] = found_problem(result, plans)
                 log.info("字体合并放弃：%s（%s）", name, result["reason"])
                 return result
-            welded = {}
-            for face, plan in plans.items():
-                program_bytes, face_problem = _weld(plan, program)
-                if face_problem:
-                    result["reason"] = f"面 {face} 焊接失败（{face_problem}）"
-                    log.info("字体合并放弃：%s（%s）", name, result["reason"])
-                    return result
-                welded[face] = program_bytes
+            welded = _weld_all(plans, program, log, name, result)
+            if welded is None:
+                return result
             merged = _write(document, plans, welded, found, result)
             if merged:
                 result["reason"] = merged

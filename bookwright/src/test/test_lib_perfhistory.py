@@ -109,5 +109,39 @@ class RecordTest(unittest.TestCase):
             self.assertEqual(_history.record('p0', 1.0, [], target=self.path), self.path)
 
 
+class ContextTest(unittest.TestCase):
+    """The machine reading beside a timing (rf-157): three ways it can be unavailable."""
+
+    def setUp(self):
+        self._history = __import__("lib._perfhistory", fromlist=["context", "other_builds"])
+
+    def test_a_platform_without_a_load_average_reads_as_zeros(self):
+        with mock.patch.object(self._history.os, "getloadavg", side_effect=AttributeError("no")):
+            self.assertEqual(self._history._load_averages(), (0.0, 0.0, 0.0))
+
+    def test_a_host_without_proc_says_it_cannot_tell(self):
+        with mock.patch.object(self._history.os, "listdir", side_effect=OSError("no /proc")):
+            self.assertIsNone(self._history.other_builds("/proc"))
+
+    def test_our_own_process_is_not_another_build(self):
+        with tempfile.TemporaryDirectory() as root:
+            own = os.path.join(root, str(os.getpid()))
+            os.makedirs(own, exist_ok=True)
+            with open(os.path.join(own, "cmdline"), "wb") as handle:
+                handle.write(b"python make.py")
+            self.assertEqual(self._history.other_builds(root), 0)
+
+    def test_a_process_whose_command_line_cannot_be_read_is_skipped(self):
+        with tempfile.TemporaryDirectory() as root:
+            ghost = os.path.join(root, "999999")
+            os.makedirs(ghost, exist_ok=True)  # a pid with no readable cmdline
+            self.assertEqual(self._history.other_builds(root), 0)
+
+    def test_a_context_becomes_one_sentence(self):
+        note = self._history.context_note({"load": [1.0, 2.0, 3.0], "cpus": 8, "other_builds": 1})
+        self.assertIn("8", note)
+        self.assertEqual(self._history.context_note(None), "")
+
+
 if __name__ == '__main__':
     unittest.main()

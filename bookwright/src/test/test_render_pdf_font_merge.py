@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+import tempfile
 import unittest
 from array import array
 from unittest import mock
@@ -152,6 +153,95 @@ class RecodeTest(unittest.TestCase):
 
     def test_an_odd_length_string_refuses_the_rewrite(self) -> None:
         self.assertIsNone(font_merge._recode_string(b"\x00\x01\x02", {1: 9}))
+
+
+class WeldCacheTest(unittest.TestCase):
+    """The welded program is keyed by its inputs, so an unchanged book skips 61s.
+
+    `_weld` is patched out on purpose: these cases are about what the cache decides —
+    hit, miss, invalidation, a corrupt entry — not about glyphs, which `PlanTest` and
+    the real deliver runs cover.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        patcher = mock.patch.object(font_merge._config, "tmp_dir", return_value=self.tmp.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        env = mock.patch.dict(os.environ, {}, clear=False)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("BOOK_WELD_CACHE", None)
+
+    def plan(self, template: str = "a" * 64, other: str = "b" * 64) -> dict:
+        return font_merge._plan(
+            [
+                {
+                    template: record(
+                        "F", (1, 2), (500.0, 600.0), {1: "甲", 2: "乙"}, digest=template
+                    ),
+                    other: record("F", (1, 3), (500.0, 700.0), {1: "甲", 3: "丙"}, digest=other),
+                }
+            ]
+        )[0]["F"]
+
+    def weld(self, calls: list):
+        def fake(plan, program):
+            calls.append(plan["template"])
+            return b"\x00\x01\x00\x00welded", ""
+
+        return mock.patch.object(font_merge, "_weld", side_effect=fake)
+
+    def test_the_second_call_reuses_the_stored_program(self) -> None:
+        calls: list = []
+        plan = self.plan()
+        with self.weld(calls):
+            first, problem, hit = font_merge._face_program(plan, lambda digest: b"")
+            self.assertEqual(problem, "")
+            self.assertFalse(hit)
+            second, _problem, hit = font_merge._face_program(plan, lambda digest: b"")
+        self.assertEqual(calls, ["a" * 64])
+        self.assertTrue(hit)
+        # the reuse has to hand back the bytes a weld produced, not an equivalent:
+        # that is what keeps the delivered file byte-identical either way
+        self.assertEqual(first, second)
+
+    def test_one_changed_part_invalidates_the_key(self) -> None:
+        calls: list = []
+        with self.weld(calls):
+            font_merge._face_program(self.plan(), lambda digest: b"")
+            font_merge._face_program(self.plan(other="c" * 64), lambda digest: b"")
+        self.assertEqual(len(calls), 2)
+
+    def test_a_key_names_the_template_too(self) -> None:
+        self.assertNotEqual(
+            font_merge.weld_key(self.plan(template="a" * 64)),
+            font_merge.weld_key(self.plan(template="d" * 64)),
+        )
+
+    def test_a_corrupt_entry_falls_back_to_welding(self) -> None:
+        plan = self.plan()
+        path = font_merge.cache_path(font_merge.weld_key(plan))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(b"not a font program")
+        calls: list = []
+        with self.weld(calls):
+            data, problem, hit = font_merge._face_program(plan, lambda digest: b"")
+        self.assertEqual(calls, ["a" * 64])
+        self.assertFalse(hit)
+        self.assertEqual(problem, "")
+        # and the unusable entry is replaced, so the next run does reuse
+        self.assertEqual(font_merge.cached_program(font_merge.weld_key(plan)), data)
+
+    def test_the_switch_forces_a_fresh_weld(self) -> None:
+        calls: list = []
+        plan = self.plan()
+        with self.weld(calls), mock.patch.dict(os.environ, {"BOOK_WELD_CACHE": "0"}):
+            font_merge._face_program(plan, lambda digest: b"")
+            font_merge._face_program(plan, lambda digest: b"")
+        self.assertEqual(len(calls), 2)
 
 
 class SwitchTest(unittest.TestCase):
