@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Table column widths: adaptive to the content, bounded by the configuration.
+
+A 5-column table laid out by the browser's default rule gives the widest cell whatever
+it asks for and squeezes its neighbours to one character per line. The shares below are
+weighted by the widest cell in each column (East-Asian wide characters count two) and
+clamped to the band `style.json [quality]` declares, so no single cell can take the
+page and no column can waste a quarter of it. A 2-column table is a key/value pair and
+gets no strategy at all.
+
+Nothing here names a book or a source tree: the band and the threshold are configuration,
+and the weights are measured from the table being rendered.
+"""
+
+from __future__ import annotations
+
+from lib import _config, _mdutil
+
+
+def table_knobs() -> tuple[float, float, int]:
+    """(min share, max share, column count from which the layout is fixed).
+
+    Read from `style.json [quality]`, so a book tunes them and the toolchain keeps no
+    opinion of its own; the defaults are the ones this book measured with.
+    """
+    quality = (_config.STYLE_POLICY.get("quality") or {}) if hasattr(_config, "STYLE_POLICY") else {}
+    try:
+        low = float(quality.get("table_col_min_pct", 8))
+        high = float(quality.get("table_col_max_pct", 45))
+        fixed_from = int(quality.get("table_fixed_from_cols", 0))
+    except (TypeError, ValueError):
+        return 8.0, 45.0, 0
+    if not 0 < low < high <= 100:
+        return 8.0, 45.0, 0
+    return low, high, max(0, fixed_from)
+
+
+def column_shares(columns: list[list[str]], low: float, high: float) -> list[float]:
+    """Each column's share of the table width, in percent, summing to 100.
+
+    Weighted by the widest cell in the column (East-Asian wide characters count two),
+    then clamped: a column may not take less than `low` or more than `high` percent, so
+    one long cell cannot squeeze its neighbours to one character per line and a short
+    column cannot waste a quarter of the page. The clamps are re-applied after the
+    normalisation step, and the remainder goes to the columns that still have room.
+    """
+    if not columns:
+        return []
+    weights = [
+        max(1, max((_mdutil.display_width(cell) for cell in column), default=1))
+        for column in columns
+    ]
+    total = sum(weights) or 1
+    # A band that cannot sum to 100 is not a band: two columns may not both stop at
+    # 45%, and thirteen may not each demand 8%. Per table, widen or narrow it to what
+    # the column count can actually reach, then clamp — the configured numbers still
+    # bound every table that can honour them.
+    count = len(weights)
+    low_eff = min(low, 100.0 / count)
+    high_eff = high if count * high >= 100.0 else 100.0 - low_eff * (count - 1)
+    shares = [
+        max(low_eff, min(high_eff, 100.0 * weight / total)) for weight in weights
+    ]
+    # Redistribute inside the band: a column that hit its clamp gives the surplus to
+    # the ones with headroom, in proportion to how much headroom they have. The final
+    # scale-up is only for the impossible case (20 columns × 8% = 160%), because a
+    # rescale after clamping is what lets a 45% column reach 65%.
+    for _ in range(8):
+        drift = 100.0 - sum(shares)
+        if abs(drift) < 0.01:
+            break
+        room = [
+            index
+            for index, share in enumerate(shares)
+            if (share < high_eff if drift > 0 else share > low_eff)
+        ]
+        if not room:
+            break
+        headroom = (
+            sum(high_eff - shares[index] for index in room)
+            if drift > 0
+            else sum(shares[index] - low_eff for index in room)
+        )
+        if headroom <= 1e-9:
+            break
+        step = min(abs(drift), headroom)
+        for index in room:
+            weight = (
+                (high_eff - shares[index]) if drift > 0 else (shares[index] - low_eff)
+            ) / headroom
+            shares[index] += step * weight * (1 if drift > 0 else -1)
+    if abs(100.0 - sum(shares)) > 0.05:  # the band cannot hold 100%: even it out
+        even = 100.0 / len(shares)
+        return [round(even, 1) for _ in shares]
+    return [round(share, 1) for share in shares]
+
+
+def colgroup(columns: list[list[str]]) -> str:
+    """`<colgroup>` hints, or '' when the table is too narrow to need a strategy."""
+    low, high, fixed_from = table_knobs()
+    if fixed_from <= 0 or len(columns) < fixed_from:
+        return ""
+    shares = column_shares(columns, low, high)
+    cols = "".join(f'<col style="width:{share}%">' for share in shares)
+    return f'<colgroup>{cols}</colgroup>'

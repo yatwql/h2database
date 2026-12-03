@@ -13,7 +13,7 @@ import re
 import html_anchors
 import html_cache
 import html_shell
-from lib import _config, _fsutil, _mdutil
+from lib import _config, _fsutil, _mdtable, _mdutil
 from lib import frontmatter as _frontmatter
 
 _fsutil.pin_stdout_utf8()
@@ -177,7 +177,14 @@ def _table_html(rows: list[str]) -> str:
         )
         return f"<{tag}{style}>{md_to_html(text)}</{tag}>"
 
-    out = ["<table>\n<thead><tr>"]
+    # the width strategy comes from the content itself: a table of 2 columns is a
+    # key/value pair and needs none, a 5-column one is where the squeezing happens
+    body = [_table_cells(row) for row in rows[2:]]
+    columns = [[header[index]] + [row[index] for row in body if index < len(row)]
+               for index in range(len(header))]
+    colgroup = _mdtable.colgroup(columns)
+    layout = ' style="table-layout:fixed"' if colgroup else ""
+    out = [f"<table{layout}>\n{colgroup}\n<thead><tr>"]
     out += [render_cell("th", text, index) for index, text in enumerate(header)]
     out.append("</tr></thead>\n<tbody>\n")
     for row in rows[2:]:

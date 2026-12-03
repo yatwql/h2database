@@ -127,10 +127,10 @@ class CachedTextsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.png = os.path.join(self.tmp.name, 'book.pdf')
+        self.png = os.path.join(self.tmp.name, "book.pdf")
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
-        with open(self.png, 'wb') as handle:
+        with open(self.png, "wb") as handle:
             writer.write(handle)
 
     def cache_files(self) -> list[str]:
@@ -139,7 +139,7 @@ class CachedTextsTest(unittest.TestCase):
 
     def test_the_second_read_comes_from_the_cache(self):
         first = pdf_pages.cached_page_texts(self.png, workers=1)
-        with mock.patch.object(pdf_pages, 'page_texts', side_effect=AssertionError('re-read')):
+        with mock.patch.object(pdf_pages, "page_texts", side_effect=AssertionError("re-read")):
             second = pdf_pages.cached_page_texts(self.png, workers=1)
         self.assertEqual(first, second)
 
@@ -148,7 +148,7 @@ class CachedTextsTest(unittest.TestCase):
         writer = PdfWriter()
         writer.add_blank_page(width=595, height=842)
         writer.add_blank_page(width=595, height=842)
-        with open(self.png, 'wb') as handle:
+        with open(self.png, "wb") as handle:
             writer.write(handle)
         self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 2)
 
@@ -166,10 +166,10 @@ class CachedTextsTest(unittest.TestCase):
         pdf_pages.cached_page_texts(self.png, workers=1)
         folder = pdf_pages.cache_dir()
         for name in os.listdir(folder):
-            with open(os.path.join(folder, name), 'w', encoding='utf-8') as handle:
-                handle.write('{not json')
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+                handle.write("{not json")
         self.assertEqual(len(pdf_pages.cached_page_texts(self.png, workers=1)), 1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

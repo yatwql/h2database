@@ -13,6 +13,8 @@
 
 ### 变更
 
+- 表格列宽可自适应（`lib/_mdtable.py`，默认**关闭**）：按「每列最宽单元格的显示宽度」算占比（中文记两列），夹在 `style.json [quality]` 的 `table_col_min_pct`／`table_col_max_pct` 之间再归一到 100%，列数与区间冲突时按列数撑开或收窄；列数达到 `table_fixed_from_cols` 才输出 `<colgroup>` + `table-layout: fixed`，且折行规则只作用于固定列宽的表。**实测代价**：本书开启后标准版 849 → 965 页（+13.7%）、印刷版 831 → 858 页，因此保持关闭——想用的书要先量自己的页数。另：印刷版渲染用的 staging HTML 从 `dist/` 移到 `data/tmp/`，被强杀的构建不再往交付目录里留文件。
+
 - 构建不再改手稿：封面两张标题、五格源码统计与「源码变更」都成了令牌（`{{display_title_en/zh}}`、`{{source_version}}`、`{{source_files}}`、`{{source_lines}}`、`{{test_files}}`、`{{test_lines}}`、`{{source_total}}`、`{{source_changed}}`），`cover.py` 只把值写进 `dist/cover-facts.json`，`render/merge.py` 合并时先重建内容概要块再回填令牌；前言概要也不再由 `cover.py` 写回。`version_consistency` 比较前先解析令牌，量不到的值保持令牌并因此判红（不填 0）。
 - 文本层只提取一次：`lib/pdf_pages.cached_page_texts()` 按「路径 + mtime + size」缓存整本页文本，`lib/metrics.pdf()` 与 `render/pdf_text_layer` 共用它，文本层修复／`verify_pdf`／`verify_print` 因此读到同一份数据；文件被重写即换键，坏缓存重算，只读检出仍能测。
 - `CJK_SPACING` 加棘轮：`data/baselines/cjk-spacing.json` 按版记已接受值（`pdf` 0.028、`pdf-print` 0.019），上限取「配置上限」与「本版已接受值」中更紧的一条并写明是哪条在判，`--record-cjk` 重记。此前焊接把该值从 0.017 抬到 0.028，仍在 0.05 的线内，没有棘轮就无人察觉。

@@ -461,7 +461,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | ---- | ---- | ------ |
 | `captions` | `leading_verbs`、`vague_trailing`、`presets` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`） |
 | `clusters` | `min_figures`、`window_lines` | 图簇的张数下限与判定行距（`figure_clusters.py` 与 `structure.py` 共用） |
-| `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs` | 质量门禁阈值；最后一项是耗时读数保留的窗口次数 |
+| `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs`、`table_col_min_pct`、`table_col_max_pct`、`table_fixed_from_cols` | 质量门禁阈值；`perf_history_runs` 是耗时读数保留的窗口次数；`table_*` 三项是表格列宽策略（见下） |
 | `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items` | 生成器的容量上限（文案见 `templates.toml`） |
 | `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限（练习题量的唯一下限：`exercises.py` 与 `book_quality.py` 读同一个键，生成器的 `generation.exercises_per_chapter` 不得低于它）；`index_*` 是索引各层条目数下限；`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降；`ledger_growth` 是文件长度台账允许增长的行数 |
 | `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`tone`、`audience`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、语气与读者定位、分节覆盖（`sections.body`/`caption`/`exercise`） |
@@ -476,7 +476,24 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 改完运行 `python bookwright/src/python/make.py check`：`style_schema.py` 会先校验结构
 （未知键、缺字段、区间不合理都会失败），再由各门禁按新阈值执行。
 
-### 3.2 文档与配置的分界
+### 3.2 表格列宽（`quality.table_*`）
+
+多列表格默认交给浏览器布局：最宽的那一格拿走大半栏宽，旁边几列被挤到一字一行。
+`lib/_mdtable.py` 提供按内容自适应的列宽（边界由配置给），但**默认关闭**——它的代价是页数：本书实测开启后标准版 849 → 965 页。想用就量过再开：
+
+| 键 | 默认 | 作用 |
+| --- | --- | --- |
+| `table_fixed_from_cols` | `0`（关） | 从这个列数起才给列宽策略；`0` 表示不启用。开启要把页数代价量出来：本书实测固定列宽 + 全局折行规则使标准版 849 → 965 页（+13.7%），所以保持关闭 |
+| `table_col_min_pct` | `8` | 单列最窄占比：低于它就不给了，宁可让内容换行 |
+| `table_col_max_pct` | `45` | 单列最宽占比：一格长文本不能吃掉整页 |
+
+权重按**每列最宽单元格的显示宽度**算（中文记两列），再夹进这个区间并归一到 100%；
+列数与区间冲突时（两列各 45% 凑不满 100%）按列数把区间撑开或收窄，配置只约束做得到的表。
+产出的 HTML 是 `<colgroup>` + `table-layout: fixed`，对屏幕、PDF、印刷三处同一套比例，
+所以换纸张或换栏宽不需要重算。单元格另带 `overflow-wrap: anywhere`：固定列宽下长路径折行，
+不会溢出到栏外。
+
+### 3.3 文档与配置的分界
 
 | 关注点 | 文件 | 属于 |
 | -------- | ------ | ------ |

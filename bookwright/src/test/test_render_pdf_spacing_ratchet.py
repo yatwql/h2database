@@ -91,8 +91,9 @@ class SpacingRatchetTest(unittest.TestCase):
             failures: list = []
             checks: list = []
 
-        with mock.patch.object(self.verify, "verify", return_value=Report()), mock.patch.object(
-            pdf_text_layer, "pdf_readings", return_value=(["text"], 0.031)
+        with (
+            mock.patch.object(self.verify, "verify", return_value=Report()),
+            mock.patch.object(pdf_text_layer, "pdf_readings", return_value=(["text"], 0.031)),
         ):
             self.assertEqual(self.verify.main(["--record-cjk"]), 0)
         self.assertEqual(self.verify.recorded_spacing("pdf"), 0.031)

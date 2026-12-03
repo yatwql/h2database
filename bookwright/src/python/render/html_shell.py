@@ -282,6 +282,7 @@ pre code { background: none; padding: 0; color: inherit; display: block; }
 
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
 th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
 th { background: #1565C0; color: white; font-weight: 600; position: sticky; top: 0; }
 tr:nth-child(even) { background: #f9f9f9; }
 tr:hover { background: #eef4fb; }

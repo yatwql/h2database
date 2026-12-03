@@ -263,7 +263,13 @@ def build(
             f"(scale {numbers['scale']})",
             flush=True,
         )
-    staging = _config.dist(f"_{_config.MERGED_NAME}-print.html")
+    # A build artefact that nobody delivers belongs in `data/tmp`, not in `dist`:
+    # `dist/` holds what ships, and a staging file left behind by a killed build
+    # (`SIGKILL` skips the `finally`) reads as one more deliverable to anyone listing
+    # the directory. Chromium only needs to read the file, and the injected HTML is
+    # self-contained, so its location is free.
+    staging = os.path.join(_config.tmp_dir(), f"{_config.MERGED_NAME}-print.html")
+    _fsutil.ensure_dir(staging)
     _fsutil.write_text(staging, print_profile.inject(html, numbers))
     try:
         print("  Chromium 分章渲染中（与标准版同一页框）…", flush=True)
