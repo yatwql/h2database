@@ -4,7 +4,7 @@
   "source_totals": {
     "packages": 58,
     "files": 843,
-    "lines": 232414
+    "lines": 232417
   },
   "chapters": [
     {
@@ -45170,7 +45170,7 @@
       "file": "ch11-12-guide-summary.md",
       "packages": {
         "org.h2.tools": {
-          "lines": 10883,
+          "lines": 10884,
           "files": 24,
           "summary": "Various tools.",
           "depends_on": {
@@ -47968,14 +47968,14 @@
               "mode": "throw",
               "reason": "",
               "rel": "org/h2/tools/Upgrade.java",
-              "line": 399
+              "line": 401
             },
             {
               "type": "RuntimeException",
               "mode": "throw",
               "reason": "",
               "rel": "org/h2/tools/Upgrade.java",
-              "line": 409
+              "line": 410
             },
             {
               "type": "IOException",
@@ -58011,7 +58011,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 28213,
+      "source_lines": 28214,
       "invariant_words": [
         "never",
         "always",

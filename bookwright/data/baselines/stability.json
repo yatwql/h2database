@@ -8,13 +8,13 @@
   "artifacts": {
     "pdf-print": {
       "pages": 831,
-      "bytes": 6244824,
+      "bytes": 6244875,
       "chars": 1883877,
       "cjk": 0
     },
     "epub": {
       "pages": 0,
-      "bytes": 701097,
+      "bytes": 701099,
       "chars": 937974,
       "cjk": 212149
     },
@@ -32,7 +32,7 @@
     },
     "pdf": {
       "pages": 849,
-      "bytes": 6161302,
+      "bytes": 6694107,
       "chars": 1845726,
       "cjk": 0
     }

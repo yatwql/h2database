@@ -25,6 +25,10 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Link
 from pypdf.generic import ArrayObject, NameObject, TextStringObject
 
+# every annotation this step draws carries this name, so a re-run can replace its own
+# work instead of piling a second copy beside it
+_TAG_PREFIX = "toc-link-"
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 VIEWPORT_WIDTH = 794.0
 VIEWPORT_HEIGHT = 1123.0
@@ -123,12 +127,16 @@ def _annotation_box(
 
 
 def _drop_targetless_links(reader) -> int:
-    """Remove link rectangles Chromium wrote without a destination.
+    """Remove link rectangles Chromium wrote without a destination, and our own additions.
 
-    The split renderer stitches per-chapter PDFs, so a TOC entry that points into
-    another part arrives as a clickable rectangle with neither /Dest nor /A. Left
-    in place they pile up beside the annotations this step adds (975-page print
-    edition: 647 dead + 644 real).
+    Two kinds of leftovers, one rule: a link on a page is kept only if it can be
+    followed *and* this step did not draw it. The split renderer stitches per-chapter
+    PDFs, so a TOC entry that points into another part arrives as a clickable rectangle
+    with neither /Dest nor /A (975-page print edition: 647 dead + 644 real). The other
+    kind is this script's own output: it tags every annotation it adds (`/NM
+    toc-link-<n>`), so running it twice on one file must replace those links, not
+    double them — measured on this book, a second pass left 1971 annotations against
+    657 TOC entries and `TOC_LINKS` went red.
     """
     removed = 0
     for page in reader.pages:
@@ -142,7 +150,13 @@ def _drop_targetless_links(reader) -> int:
         for ref in annots:
             obj = ref.get_object()
             # key presence, not truthiness: an empty /Dest array is still a target
-            if obj.get("/Subtype") == "/Link" and "/Dest" not in obj and "/A" not in obj:
+            if obj.get("/Subtype") != "/Link":
+                keep.append(ref)
+                continue
+            if "/Dest" not in obj and "/A" not in obj:
+                removed += 1
+                continue
+            if str(obj.get("/NM") or "").startswith(_TAG_PREFIX):
                 removed += 1
                 continue
             keep.append(ref)
@@ -168,7 +182,7 @@ def _add_annotations(writer, reader, toc_links, outline_entries) -> int:
             rect=_annotation_box(link, page_number, page_width, page_height),
             target_page_index=int(target_page),
         )
-        annotation[NameObject("/NM")] = TextStringObject(f"toc-link-{link['index']}")
+        annotation[NameObject("/NM")] = TextStringObject(f"{_TAG_PREFIX}{link['index']}")
         writer.add_annotation(page_number, annotation)
         added += 1
     return added

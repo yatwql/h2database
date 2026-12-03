@@ -1,7 +1,7 @@
 {
   "root": "/lzcapp/document/codebase/h2db/h2/src/main",
   "source_version": "2.5.259-SNAPSHOT",
-  "tool_version": "0.3",
+  "tool_version": "0.5",
   "languages": [
     "java"
   ],
@@ -16,13 +16,13 @@
   "totals": {
     "packages": 58,
     "files": 843,
-    "lines": 232414
+    "lines": 232417
   },
   "by_language": {
     "java": {
       "packages": 58,
       "files": 843,
-      "lines": 232414
+      "lines": 232417
     }
   },
   "packages": {
@@ -49004,7 +49004,7 @@
       "path": "h2/src/main/org/h2/mvstore/db",
       "summary": "Helper classes to use the MVStore in the H2 database.",
       "files": 17,
-      "lines": 5944,
+      "lines": 5946,
       "depends_on": {
         "org.h2": 246,
         "org.h2.mvstore": 38,
@@ -49161,49 +49161,49 @@
           "mode": "throw",
           "reason": "ROW_NOT_FOUND_WHEN_DELETING_1",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 153
+          "line": 155
         },
         {
           "type": "DbException",
           "mode": "throw",
           "reason": "ROW_NOT_FOUND_IN_PRIMARY_INDEX",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 190
+          "line": 192
         },
         {
           "type": "DbException",
           "mode": "throw",
           "reason": "ROW_NOT_FOUND_IN_PRIMARY_INDEX",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 335
+          "line": 337
         },
         {
           "type": "DbException",
           "mode": "throw",
           "reason": "OBJECT_CLOSED",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 348
+          "line": 350
         },
         {
           "type": "UnsupportedOperationException",
           "mode": "throw",
           "reason": "",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 423
+          "line": 425
         },
         {
           "type": "UnsupportedOperationException",
           "mode": "throw",
           "reason": "",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 428
+          "line": 430
         },
         {
           "type": "DbException",
           "mode": "throw",
           "reason": "getUnsupportedException",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 507
+          "line": 509
         },
         {
           "type": "DbException",
@@ -49524,13 +49524,13 @@
           "kind": "assert",
           "text": "mainIndexColumn != SearchRow.ROWID_INDEX || key != 0",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 163
+          "line": 165
         },
         {
           "kind": "assert",
           "text": "key == newRow.getKey()",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "line": 164
+          "line": 166
         },
         {
           "kind": "assert",
@@ -49925,7 +49925,7 @@
         {
           "entry": "getCost",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 341,
+          "entry_line": 343,
           "sink": "DbException.get",
           "sink_rel": "org/h2/message/DbException.java",
           "sink_line": 187,
@@ -49995,7 +49995,7 @@
         {
           "entry": "getRow",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 331,
+          "entry_line": 333,
           "sink": "DbException.get",
           "sink_rel": "org/h2/message/DbException.java",
           "sink_line": 187,
@@ -50065,7 +50065,7 @@
         {
           "entry": "previous",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 506,
+          "entry_line": 508,
           "sink": "DbException.getUnsupportedException",
           "sink_rel": "org/h2/message/DbException.java",
           "sink_line": 286,
@@ -50135,7 +50135,7 @@
         {
           "entry": "remove",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 138,
+          "entry_line": 140,
           "sink": "DbException.get",
           "sink_rel": "org/h2/message/DbException.java",
           "sink_line": 187,
@@ -50205,7 +50205,7 @@
         {
           "entry": "update",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 161,
+          "entry_line": 163,
           "sink": "DbException.get",
           "sink_rel": "org/h2/message/DbException.java",
           "sink_line": 187,
@@ -50355,30 +50355,30 @@
         {
           "entry": "find",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 229,
+          "entry_line": 231,
           "sink": "Double.isNaN",
           "sink_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "sink_line": 243,
+          "sink_line": 245,
           "hops": 0,
           "broken_at": "Double.isNaN"
         },
         {
           "entry": "find",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 229,
+          "entry_line": 231,
           "sink": "Double.isNaN",
           "sink_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "sink_line": 286,
+          "sink_line": 288,
           "hops": 0,
           "broken_at": "Double.isNaN"
         },
         {
           "entry": "getRow",
           "entry_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "entry_line": 331,
+          "entry_line": 333,
           "sink": "String.valueOf",
           "sink_rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "sink_line": 335,
+          "sink_line": 337,
           "hops": 0,
           "broken_at": "String.valueOf"
         },
@@ -50764,7 +50764,7 @@
           "name": "MVPrimaryIndex",
           "file": "MVPrimaryIndex.java",
           "rel": "org/h2/mvstore/db/MVPrimaryIndex.java",
-          "lines": 511,
+          "lines": 513,
           "public": true,
           "kind": "type",
           "summary": "A table stored in a MVStore.",
@@ -50797,29 +50797,29 @@
           ],
           "api_lines": {
             "add": 88,
-            "addBufferedRows": 427,
-            "addRowsToBuffer": 422,
-            "areRowsEquivalent": 437,
-            "canGetFirstOrLast": 381,
+            "addBufferedRows": 429,
+            "addRowsToBuffer": 424,
+            "areRowsEquivalent": 439,
+            "canGetFirstOrLast": 383,
             "close": 83,
-            "find": 229,
-            "findFirstOrLast": 386,
-            "get": 481,
-            "getColumnIndex": 353,
-            "getCost": 341,
+            "find": 231,
+            "findFirstOrLast": 388,
+            "get": 483,
+            "getColumnIndex": 355,
+            "getCost": 343,
             "getCreateSQL": 65,
-            "getMVMap": 456,
+            "getMVMap": 458,
             "getMainIndexColumn": 78,
-            "getMapName": 417,
+            "getMapName": 419,
             "getPlanSQL": 70,
-            "getRow": 331,
-            "getRowCount": 399,
-            "getRowCountApproximation": 413,
-            "getRowCountMax": 408,
-            "getSearchRow": 494,
-            "getTable": 326,
-            "isFirstColumn": 359,
-            "isRowIdIndex": 432
+            "getRow": 333,
+            "getRowCount": 401,
+            "getRowCountApproximation": 415,
+            "getRowCountMax": 410,
+            "getSearchRow": 496,
+            "getTable": 328,
+            "isFirstColumn": 361,
+            "isRowIdIndex": 434
           }
         },
         {
@@ -71471,7 +71471,7 @@
       "path": "h2/src/main/org/h2/tools",
       "summary": "Various tools.",
       "files": 24,
-      "lines": 10883,
+      "lines": 10884,
       "depends_on": {
         "org.h2": 130,
         "org.h2.store": 10,
@@ -74267,14 +74267,14 @@
           "mode": "throw",
           "reason": "",
           "rel": "org/h2/tools/Upgrade.java",
-          "line": 399
+          "line": 401
         },
         {
           "type": "RuntimeException",
           "mode": "throw",
           "reason": "",
           "rel": "org/h2/tools/Upgrade.java",
-          "line": 409
+          "line": 410
         },
         {
           "type": "IOException",
@@ -76392,7 +76392,7 @@
           "name": "Upgrade",
           "file": "Upgrade.java",
           "rel": "org/h2/tools/Upgrade.java",
-          "lines": 417,
+          "lines": 418,
           "public": true,
           "kind": "type",
           "summary": "Upgrade utility.",

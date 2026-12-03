@@ -1,63 +1,222 @@
 #!/usr/bin/env python3
-"""Artifact stability: a metric that leaves its band is reported, a small move is not."""
+"""Artifact stability: the bands, the readings and the paths a healthy book never takes.
+
+The gate is P1 and only runs on a built artifact, so its error branches — a missing
+baseline, an unreadable one, an artifact kind nobody recorded, a metric that leaves its
+band — are exactly what a green build never exercises. They are driven here against a
+fixture book instead.
+"""
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
-import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
+import _fixture
+
+BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+
 TAGS = ("layer:audit", "tier:fast")
 
-TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
-if TOOLS_DIR not in sys.path:
-    sys.path.insert(0, TOOLS_DIR)
-
-stability = importlib.import_module("audit.stability")
+_fixture.ensure_tools_path()
 
 
-class MeasureTest(unittest.TestCase):
-    def test_a_tree_without_dist_measures_nothing(self):
-        # a fresh checkout has no artifacts yet; that is "nothing to compare"
-        with mock.patch.object(stability._config, "DIST_DIR", "/nonexistent-dist"):
-            self.assertEqual(stability.measure(), {})
+class StabilityCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        # bound to this case's fixture book: dist and baselines must be its own
+        self.stability = _fixture.load_module(self.root, "stability")
+        # A stub config, not the process-wide one: this gate's paths (dist, baselines)
+        # come from `_config`, and a parallel worker switching books mid-test would
+        # otherwise point the write at another book's baseline (measured: it replaced
+        # this checkout's stability baseline with the fixture's numbers).
+        stub = types.SimpleNamespace(
+            DIST_DIR=os.path.join(self.root, "dist"),
+            THRESHOLDS={},
+            current=lambda: types.SimpleNamespace(
+                baseline_dir=lambda: os.path.join(self.root, "data", "baselines")
+            ),
+        )
+        for patcher in (
+            mock.patch.object(self.stability, "_config", stub),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.dist = os.path.join(self.root, "dist")
+        os.makedirs(self.dist, exist_ok=True)
+        # the fixture ships built artifacts and a baseline; each case here starts from an
+        # empty output directory so the reading is the one the case wrote
+        for name in os.listdir(self.dist):
+            path = os.path.join(self.dist, name)
+            if os.path.isfile(path):
+                os.remove(path)
+        recorded = self.stability.baseline_path()
+        if os.path.isfile(recorded):
+            os.remove(recorded)
+
+    def artifact(self, name: str, text: str = "# 一\n\n正文。\n") -> str:
+        path = os.path.join(self.dist, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def baseline(self, payload) -> None:
+        path = self.stability.baseline_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
 
 
-class CompareTest(unittest.TestCase):
-    def test_a_page_count_that_leaves_its_band_is_reported(self):
-        before = {"pdf": {"pages": 800, "bytes": 7000000, "chars": 900000, "cjk": 200000}}
-        after = {"pdf": {"pages": 849, "bytes": 7000000, "chars": 900000, "cjk": 200000}}
-        problems = stability.compare(after, before)
+class RatioTest(StabilityCase):
+    def test_an_unreadable_tolerance_falls_back_to_the_default(self):
+        with mock.patch.object(self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "abc"}):
+            self.assertEqual(self.stability._ratio("pages"), 0.03)
+
+    def test_a_configured_tolerance_is_used(self):
+        with mock.patch.object(self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "0.5"}):
+            self.assertEqual(self.stability._ratio("pages"), 0.5)
+
+
+class MeasureTest(StabilityCase):
+    def test_no_dist_directory_measures_nothing(self):
+        os.rmdir(self.dist)
+        self.assertEqual(self.stability.measure(), {})
+
+    def test_non_artifact_files_are_ignored(self):
+        self.artifact("notes.txt")
+        os.makedirs(os.path.join(self.dist, "chapters"), exist_ok=True)
+        self.assertEqual(self.stability.measure(), {})
+
+    def test_a_print_pdf_is_recorded_under_its_own_kind(self):
+        row = {"pages": 3, "bytes": 10, "chars": 30, "cjk": 0}
+        self.artifact("book.pdf")
+        self.artifact("book-print.pdf")
+        with mock.patch.object(self.stability, "_pdf_row", return_value=row):
+            found = self.stability.measure()
+        self.assertEqual(sorted(found), ["pdf", "pdf-print"])
+        self.assertEqual(found["pdf-print"], row)
+
+    def test_a_markdown_artifact_is_measured_through_the_shared_measurer(self):
+        self.artifact("book.md")
+        with mock.patch.object(
+            self.stability.metrics,
+            "artifact",
+            return_value={"lines": 4, "bytes": 12, "chars": 6, "cjk": 1},
+        ):
+            found = self.stability.measure()
+        self.assertEqual(found["md"], {"pages": 0, "bytes": 12, "chars": 6, "cjk": 1})
+
+
+class BaselineReadTest(StabilityCase):
+    def test_a_missing_baseline_reads_as_empty(self):
+        self.assertEqual(self.stability.read_baseline(), {})
+
+    def test_unreadable_json_reads_as_empty(self):
+        path = self.stability.baseline_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        self.assertEqual(self.stability.read_baseline(), {})
+
+    def test_a_non_object_payload_reads_as_empty(self):
+        self.baseline([1, 2, 3])
+        self.assertEqual(self.stability.read_baseline(), {})
+
+    def test_the_old_flat_shape_is_still_read(self):
+        self.baseline({"pdf": {"pages": 800}})
+        self.assertEqual(self.stability.read_baseline(), {"pdf": {"pages": 800}})
+
+    def test_the_envelope_shape_is_unwrapped(self):
+        self.baseline({"schema": 1, "artifacts": {"pdf": {"pages": 800}}})
+        self.assertEqual(self.stability.read_baseline(), {"pdf": {"pages": 800}})
+
+
+class CompareTest(StabilityCase):
+    def test_an_artifact_the_baseline_never_recorded_is_named(self):
+        problems = self.stability.compare({"pdf": {"pages": 800}}, {})
         self.assertEqual(len(problems), 1)
-        self.assertIn("pages 800→849", problems[0])
+        self.assertIn("先 --update-baseline", problems[0])
 
-    def test_a_move_inside_the_band_is_silent(self):
-        before = {"pdf": {"pages": 800, "bytes": 7000000, "chars": 900000, "cjk": 200000}}
-        after = {"pdf": {"pages": 810, "bytes": 7200000, "chars": 910000, "cjk": 202000}}
-        self.assertEqual(stability.compare(after, before), [])
+    def test_a_metric_inside_its_band_is_silent(self):
+        problems = self.stability.compare(
+            {"pdf": {"pages": 801, "bytes": 1000, "chars": 1000}},
+            {"pdf": {"pages": 800, "bytes": 1000, "chars": 1000}},
+        )
+        self.assertEqual(problems, [])
 
-    def test_an_artifact_the_baseline_never_saw_is_reported(self):
-        problems = stability.compare({"epub": {"pages": 0}}, {"pdf": {"pages": 1}})
-        self.assertTrue(any("基线里没有" in line for line in problems))
+    def test_a_metric_outside_its_band_is_reported_with_the_band(self):
+        problems = self.stability.compare(
+            {"pdf": {"pages": 900, "bytes": 1000, "chars": 1000}},
+            {"pdf": {"pages": 800, "bytes": 1000, "chars": 1000}},
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("pages 800→900", problems[0])
+        self.assertIn("容差 3%", problems[0])
 
-    def test_the_round_trip_records_what_it_reads(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "stability.json")
-            with mock.patch.object(stability, "baseline_path", return_value=path):
-                stability.write_baseline({"pdf": {"pages": 1}})
-                self.assertEqual(stability.read_baseline(), {"pdf": {"pages": 1}})
-            with open(path, encoding="utf-8") as handle:
-                stored = json.load(handle)
-            # the file carries the shared envelope, so the baseline inventory can say
-            # which gate owns it, what shape it stores, and when it was recorded
-            self.assertEqual(stored["artifacts"], {"pdf": {"pages": 1}})
-            self.assertEqual(stored["kind"], "records")
-            self.assertEqual(stored["gate"], "stability")
-            self.assertTrue(stored["updated"])
+    def test_a_zero_on_either_side_is_not_a_change(self):
+        problems = self.stability.compare(
+            {"pdf": {"pages": 800, "chars": 0}}, {"pdf": {"pages": 800, "chars": 1200}}
+        )
+        self.assertEqual(problems, [])
+
+
+class MainTest(StabilityCase):
+    @staticmethod
+    def output(printed) -> str:
+        """Everything the run printed, in order (one line per problem)."""
+        return "".join(str(call) for call in printed.call_args_list)
+
+    def test_the_first_run_records_a_baseline(self):
+        self.artifact("book.md")
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 1}}
+        ):
+            self.assertEqual(self.stability.main([]), 0)
+        self.assertTrue(os.path.isfile(self.stability.baseline_path()))
+
+    def test_a_recorded_baseline_is_reported_as_an_update(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 1}}})
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 2}}
+        ):
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main(["--update-baseline"]), 0)
+        self.assertIn("更新", self.output(printed))
+
+    def test_within_band_says_so_and_exits_zero(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 100}}})
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 100}}
+        ):
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main([]), 0)
+        self.assertIn("都在容差内", self.output(printed))
+
+    def test_a_drift_is_printed_and_exits_one(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 100}}})
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 400}}
+        ):
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main([]), 1)
+        self.assertIn("产物漂移", self.output(printed))
+
+    def test_json_output_carries_the_readings_and_the_verdict(self):
+        self.baseline({"artifacts": {"md": {"pages": 0, "bytes": 100}}})
+        with mock.patch.object(
+            self.stability, "measure", return_value={"md": {"pages": 0, "bytes": 400}}
+        ):
+            with mock.patch("builtins.print") as printed:
+                self.assertEqual(self.stability.main(["--json"]), 1)
+        payload = json.loads(printed.call_args[0][0])
+        self.assertEqual(payload["artifacts"]["md"]["bytes"], 400)
+        self.assertEqual(len(payload["problems"]), 1)
 
 
 if __name__ == "__main__":
