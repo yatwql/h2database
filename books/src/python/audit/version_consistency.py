@@ -47,9 +47,16 @@ MANIFEST_RE = re.compile(r"<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->"
 
 
 def management_docs() -> list[str]:
-    """The engineering documents that carry a version header."""
+    """The documents that carry a version header.
+
+    `books/README.md` is the toolchain's front door and states the version a reader is
+    looking at, so it is held to the same rule as the management documents: one version,
+    declared once, and it must be the one `TOOL_VERSION` says.
+    """
     directory = os.path.join(_config.DOCS_DIR, "managements")
-    return sorted(glob.glob(os.path.join(directory, "*.md")))
+    readme = os.path.join(_config.BOOK_ROOT, "README.md")
+    docs = sorted(glob.glob(os.path.join(directory, "*.md")))
+    return [readme, *docs] if os.path.isfile(readme) else docs
 
 
 def doc_versions() -> list[dict]:
