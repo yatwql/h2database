@@ -7,7 +7,10 @@ name: Book
 
 on:
   push:
-    branches: [master]
+    # `dev` is where the work lands: running the fast + windows jobs there means the
+    # wrapper evidence and the unit suite exist before a release merge, not after it.
+    # The heavy jobs stay gated on master/tags.
+    branches: [master, dev]
     tags: ['v*']
     paths: ['bookwright/**', '.github/workflows/book.yml']
   pull_request:

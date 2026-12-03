@@ -32,8 +32,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
-| rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器 |
-### H3 — 持续监控：兼容残留
+| rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变），验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |### H3 — 持续监控：兼容残留
 
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
 > 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，

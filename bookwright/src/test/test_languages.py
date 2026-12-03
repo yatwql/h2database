@@ -549,9 +549,7 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         answer for a single-tree scan (asserted on the pattern, not through an analyzer
         instance that may hold its own module copy)."""
         with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": ""}):
-            self.assertEqual(
-                self.java.import_re().findall("import java.util.List;"), ["java.util"]
-            )
+            self.assertEqual(self.java.import_re().findall("import java.util.List;"), ["java.util"])
 
 
 class RustAnalyzerBranchesTest(unittest.TestCase):
