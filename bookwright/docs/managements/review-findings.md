@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 149`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-148，
+> **编号源**：`rf-next = 156`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-155，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,6 +32,13 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-149 | **`dist/epubcheck.json` 不随 EPUB 失效**：`record()` 的三个早退分支（工具缺失、跑失败、报告不可读）都保留上一次交付写下的摘要，`judge()` 也不比对摘要里的 `file`／`checked` 与当前 EPUB；于是一次旧交付的读数可以长期「证明」新 EPUB 没问题——而 `testplan` 这一行写的是「本次交付」 | **动作**：`record()` 每次交付先删旧摘要（或在摘要里写 EPUB 的 mtime+size 并在 `judge()` 里比对，失配即按「没有读数」跳过并说明）；`judge()` 的跳过路径必须能区分「没跑过」与「跑了但不对应」。验收：同一份摘要配旧 EPUB 判为跳过；重跑 `deliver` 后摘要刷新；用例覆盖「工具缺失时旧摘要不生效」 |
+| rf-150 | **阶段名含空格会被静默丢弃**：`_stages.STAGE_RE` 要求名字不含空格，而 `Timer.step("text layer")` 这类写法不会报错，只是那一行不匹配——阶段读数悄悄少一段，`perf` 里也没有痕迹 | **动作**：`Timer.step`／`format_line` 在名字含空格时立即报错（或把空格转成连字符并记一行 warning），`parse` 保持不变。验收：`step("text layer")` 抛错或用例断言被拒；`_stages` 的 docstring 与实现一致 |
+| rf-151 | **`_stages` 的两处死代码与测试缺口**：`Timer.total()` 无生产调用，唯一用例是「`total()` 等于它自己定义的和」这类同义反复；`Timer.paused()`（让阶段不重叠的机制）没有任何断言，把 `+=` 改成 `-=` 或丢掉 `resumed` 也不会红 | **动作**：删掉 `total()` 与它的用例，或让渲染器打印总计时并断言；给 `paused()` 补一条用 `time.perf_counter` 脚本序列的用例，断言被暂停的区间不计入任何阶段。验收：两条改动后 `_stages` 的行覆盖率不降，且把 `paused()` 的算术改错会让用例红 |
+| rf-152 | **`artifact_text()` 变成死代码**：`book_name_problems()` 收窄到「只扫手稿」之后，这个用于读 HTML／EPUB／PDF 文本的函数没有调用者 | **动作**：删除；若将来还需要「扫产物文本」，再按那时的判据重写。验收：`grep artifact_text src` 只剩测试或零命中；`cover`／`version_consistency` 绿 |
+| rf-153 | **Java 适配器里有一处书名字面量**（评审在 `ingest/languages/java.py` 侧发现，属既有问题）：通用工具链的适配器写出了某个具体项目的名字，`book_vocabulary` 只扫 `src/python` 全树却没有拦住它——说明词表匹配的粒度（类名／包名）漏掉了这种形态 | **动作**：把那处字面量改成由 `[sources]` 推导；同时给 `check_architecture` 补一条「适配器不得出现 `[sources]` 之外的标识符」的检查，或把词表检查扩到模板与语言包以外的所有文件。验收：`grep -rn` 全书目名字面量零命中；人为在适配器里写回书名后门禁判红 |
+| rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器 |
+| rf-155 | **`to_pdf` 的方差有读数但没解释**：`rf-146` 让阶段耗时可见（本书一次：browser 18.98／render-parts 35.27／weld 61.51／outline 23.98／toc-links 3.52／text-layer 7.45／compress 1.12），同一份 HTML 的实测仍在 80–187s 之间；哪一段在摆、是否与机器负载或缓存冷热相关，还没有数据 | **动作**：连跑三次 `deliver --only to_pdf`，把每段耗时与 `uptime`／`nproc`／缓存冷热一起记进 `data/tmp/`；对照阶段读数给出归因（最可能是 weld 与 render-parts），若确认与负载相关则在 `perf` 里加负载读数，否则按段优化。验收：三次运行的阶段表落在 `data/tmp/`，结论写回本条；`perf` 的 p90 与实际方差对得上 |
 ### H3 — 持续监控：兼容残留
 
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容

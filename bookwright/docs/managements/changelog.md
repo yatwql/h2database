@@ -13,6 +13,8 @@
 
 ### 变更
 
+- 评审与本轮核对里「已知未认领」的事项全部立项：`rf-149`（`dist/epubcheck.json` 不随 EPUB 失效）、`rf-150`（阶段名含空格被静默丢弃）、`rf-151`（`_stages` 的死代码与测试缺口）、`rf-152`（`artifact_text()` 成死代码）、`rf-153`（适配器里的书名字面量，既有问题）、`rf-154`（Windows CI job 从未执行）、`rf-155`（`to_pdf` 方差有读数未解释）。
+
 - `templates.toml` 增 `[tokens]`：整段通稿（致谢的工具署名、文末免责声明）从手稿搬进模板，手稿只留 `{{ack_toolchain}}`／`{{disclaimer}}`，段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`。这样「书里不出现工具名」与「致谢里署名」不再冲突，换语言只改模板；模板缺项时合并稿残留令牌并判红。`plan-38` 记后续候选（兼容性段、阅读指南开篇、评审者致谢段）。
 
 - `to_pdf`／`print_pdf` 按阶段计时：`lib/_stages.py` 定义 `stage <name> <s>s` 行与 `Timer`，各阶段收尾打一行，`make.py` 读回并以 `deliver.to_pdf.<stage>` 写进 perf 窗口。本书一次实测：browser 18.98／render-parts 35.27／merge 0.35／**weld 61.51**／outline 23.98／toc-links 3.52／text-layer 7.45／compress 1.12（合计 152.18s 对步骤 152.91s）——方差第一次可归因。
