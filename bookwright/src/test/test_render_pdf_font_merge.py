@@ -355,9 +355,7 @@ class AdoptionTest(unittest.TestCase):
     def test_a_reading_that_failed_is_no_reading(self) -> None:
         # `_texts` returns [] when the extractor raises: an empty after-side must not be
         # read as "no character changed" and adopt on the size alone
-        self.assertEqual(
-            font_merge.adoption_problem(["甲"], [], 100, 60), "页数变了（1 → 0）"
-        )
+        self.assertEqual(font_merge.adoption_problem(["甲"], [], 100, 60), "页数变了（1 → 0）")
 
     def test_a_rewrite_that_is_not_smaller_is_not_adopted(self) -> None:
         self.assertEqual(font_merge.adoption_problem(["甲"], ["甲"], 60, 60), "没有更小")

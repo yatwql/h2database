@@ -328,9 +328,9 @@
 ### 4.3 `manuscript/` 手稿维护层
 
 - `cover.py`：统计行数、图数、源码引用数并从 `book.toml` 取版本与日期，是"统计数字唯一来源"；数字写入
-  `dist/cover-facts.json`，手稿封面只留 `{{book_lines}}` 这类占位符，由合并稿回填——构建不写手稿。封面
+  `data/tmp/build/cover-facts.json`，手稿封面只留 `{{book_lines}}` 这类占位符，由合并稿回填——构建不写手稿。封面
   「源代码信息」表的版本、源文件/行数、测试规模也由它从源清单与两棵树测量，但**只写进
-  `dist/cover-facts.json`**：手稿里是令牌，合并时回填，构建不改手稿。
+  `data/tmp/build/cover-facts.json`**：手稿里是令牌，合并时回填，构建不改手稿。
 - `glossary.py`、`index.py`、`terms.py`：术语表、索引与术语标注的生成与校验。
 - `case_studies.py`：附录 A 的案例骨架，按 `data/book/case-studies.toml` 展开。
 - `snapshot.py`：把历史稿导入只读快照（见第 7 节）。
@@ -582,7 +582,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | `data/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
 | `data/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
 | `data/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
-| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希）+ 只读正文；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验，`diff` 跨书默认拒绝 |
+| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希）+ 只读正文；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
 | `logs/check-<档位>-<YYYY-MM-DD>.{log,jsonl}` | 当天的运行日记（每次追加一段带表头的输出）与同名摘要行（`git{commit,dirty}`、每步 `argv`、pytest 计数、`log_offset/log_len`） | 按 `logging.retention_days` 整日清理 |
 | `data/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
 

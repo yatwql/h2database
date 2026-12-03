@@ -9,9 +9,10 @@ the artifacts hold the value. Both sides read the same three facts here.
 
 The cover's counts are facts of the same kind, only measured instead of configured:
 `manuscript/cover.py` counts the lines, the figures and the source references into
-`dist/cover-facts.json`, and the merge fills `{{book_lines}}`, `{{book_figures}}`,
-`{{book_refs}}` from it. Written back into `cover.md` they made every manuscript
-edit dirty a source file.
+`data/tmp/build/cover-facts.json`, and the merge fills `{{book_lines}}`,
+`{{book_figures}}`, `{{book_refs}}` from it. Written back into `cover.md` they made
+every manuscript edit dirty a source file; kept in `dist/` they sat among the
+deliverables, though only one build ever reads them.
 """
 
 from __future__ import annotations
@@ -25,8 +26,14 @@ from lib._lazy import config as _config
 
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
 
-# The derived file `cover.py` leaves behind for the render: one build's measurements.
+# The derived file `cover.py` leaves behind for the render: one build's measurements,
+# scratch rather than a deliverable, so it lives beside the other build intermediates.
 MEASUREMENTS_FILE = "cover-facts.json"
+
+
+def measurements_path() -> str:
+    """Where `cover.py` leaves this build's counts for the merge that reads them."""
+    return os.path.join(_config.tmp_dir(), "build", MEASUREMENTS_FILE)
 
 
 def version_facts() -> dict[str, str]:
@@ -72,12 +79,12 @@ def template_facts() -> dict[str, str]:
 
 
 def measurement_facts() -> dict[str, str]:
-    """What this build measured: the counts `cover.py` wrote to `dist/cover-facts.json`.
+    """What this build measured: the counts `cover.py` wrote beside the other intermediates.
 
     Absent until the build's first step runs, and absent is not an error: an empty
     token stays visible, and `version_consistency.token_problems` says so.
     """
-    path = _config.dist(MEASUREMENTS_FILE)
+    path = measurements_path()
     if not os.path.isfile(path):
         return {}
     try:

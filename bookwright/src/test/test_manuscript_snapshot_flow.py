@@ -163,6 +163,13 @@ class SnapshotFlowTest(unittest.TestCase):
             self.mod.import_snapshot(source, "june", "2026-06-11")
             self.assertEqual(self.mod.main(["verify", "2026-06-11-june"]), 0)
 
+    def test_the_cli_link_runs_by_label(self):
+        source = self.archive({"manuscript/ch1.md": "# 第1章\n\n正文。\n"})
+        with redirect_stdout(io.StringIO()):
+            self.mod.import_snapshot(source, "june", "2026-06-11")
+            self.mod.import_snapshot(source, "july", "2026-06-12")
+            self.assertEqual(self.mod.main(["link", "2026-06-11-june", "2026-06-12-july"]), 0)
+
     def test_the_cli_json_summary_names_the_command(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):

@@ -3,7 +3,7 @@
 
 The first page of every artifact repeats the analyzed tree's version and size, so
 those numbers come from the digest's inventory and from the trees themselves. The
-manuscript carries tokens; this step writes the values to `dist/cover-facts.json` and
+manuscript carries tokens; this step writes the values to `data/tmp/build/cover-facts.json` and
 touches no manuscript file — a build that wrote them back made the source of truth a
 build product.
 """
@@ -84,7 +84,7 @@ class SourceInfoRowsTest(Base):
             return fh.read()
 
     def facts(self) -> dict:
-        with open(self.path("dist", "cover-facts.json"), encoding="utf-8") as fh:
+        with open(self.path("data", "tmp", "build", "cover-facts.json"), encoding="utf-8") as fh:
             return json.load(fh)
 
     def test_the_values_come_from_the_inventory_and_the_trees(self):

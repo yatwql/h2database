@@ -437,6 +437,41 @@ def require(label: str) -> tuple[str, int]:
     return "", 2
 
 
+def label_of(target: str) -> str:
+    """The manifest's own label: a directory name may carry the date in front."""
+    manifest = _fsutil.load_json(os.path.join(target, "manifest.json"))
+    return str(manifest.get("label") or os.path.basename(target))
+
+
+def link(*labels: str) -> int:
+    """Record that these snapshots belong to one edition, mutually.
+
+    The copy is written into every manifest, so the relation is checkable from either
+    side and `verify` can report a half-recorded pair as a problem. Nothing is copied
+    between the directories: a snapshot keeps one kind of content and one moment of
+    freezing, which is what makes its manifest worth trusting.
+    """
+    found: list[tuple[str, str]] = []
+    for label in labels:
+        target, code = require(label)
+        if code:
+            return code
+        found.append((label_of(target), target))
+    if len({name for name, _ in found}) != len(found):
+        print("error: the same snapshot was named twice", file=sys.stderr)
+        return 2
+    if len(found) < 2:
+        print("error: link needs at least two snapshots", file=sys.stderr)
+        return 2
+    for name, target in found:
+        manifest_path = os.path.join(target, "manifest.json")
+        manifest = _fsutil.load_json(manifest_path)
+        manifest["companions"] = [other for other, _ in found if other != name]
+        _fsutil.dump_json(manifest_path, manifest)
+    print(f"linked: {', '.join(name for name, _ in found)}")
+    return 0
+
+
 def verify(label: str) -> int:
     target, code = require(label)
     if code:
@@ -459,6 +494,14 @@ def verify(label: str) -> int:
         digest = sha256_file(path) if kind == "artifacts" else facts(path)["sha256"]
         if digest != recorded["sha256"]:
             problems.append(f"{rel}: content changed since the snapshot")
+    for other in manifest.get("companions") or []:
+        other_path = resolve(str(other))
+        if other_path is None:
+            problems.append(f"companion {other}: no such snapshot")
+            continue
+        recorded = _fsutil.load_json(os.path.join(other_path, "manifest.json"))
+        if label_of(target) not in (recorded.get("companions") or []):
+            problems.append(f"companion {other}: does not record {label_of(target)} back")
     if problems:
         print(f"snapshot {label} FAILED verification:")
         for problem in problems:
@@ -533,6 +576,10 @@ def main(argv: list[str] | None = None) -> int:
     verifier.add_argument("label")
     adopter = sub.add_parser("adopt", help="give a pre-identity snapshot its identity")
     adopter.add_argument("label")
+    linker = sub.add_parser(
+        "link", help="record that two or more snapshots are one edition, mutually"
+    )
+    linker.add_argument("labels", nargs="+")
     differ = sub.add_parser("diff", help="compare two snapshots manifest to manifest")
     differ.add_argument("first")
     differ.add_argument("second")
@@ -549,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
         code = import_artifacts(args.source, args.label, date)
     elif args.command == "list":
         code = list_snapshots(book=args.book, source=args.source)
+    elif args.command == "link":
+        code = link(*args.labels)
     elif args.command == "verify":
         code = verify(args.label)
     elif args.command == "adopt":

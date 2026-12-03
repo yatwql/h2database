@@ -106,6 +106,8 @@ python bookwright/src/python/manuscript/snapshot.py list
 
 # 与当前产物比对：跨书或跨源默认拒绝，确认要看才加 --cross
 python bookwright/src/python/manuscript/snapshot.py diff 2026-06-11 <新的快照标签>
+# 同一次定稿若既有手稿快照又有产物快照，把两边的关联写上（verify 会核对双向）
+python bookwright/src/python/manuscript/snapshot.py link accepted manuscript
 ```
 
 快照落在 `data/snapshots/<书 slug>/<日期>-<标签>/`，`manifest.json` 自带身份（书、源树版本、工具版本、

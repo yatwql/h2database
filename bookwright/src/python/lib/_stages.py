@@ -115,7 +115,9 @@ def skip_lines(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip().startswith(SKIP_MARK)]
 
 
-def announce(text: str, step: str, log, into: list[tuple[str, float]] | None = None) -> list[tuple[str, float]]:
+def announce(
+    text: str, step: str, log, into: list[tuple[str, float]] | None = None
+) -> list[tuple[str, float]]:
     """A step's stage lines, said the one way they are said: printed and logged.
 
     `parse` finds them in a child's stdout, which is captured and gone once the step

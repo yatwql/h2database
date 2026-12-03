@@ -103,8 +103,8 @@ def source_facts() -> dict[str, str]:
 
     Same measurements as before — digest inventory first, then the trees — and the
     rows are still the ones the book names in `book.toml [cover]`; only the
-    destination changed: the values go to `dist/cover-facts.json`, never into the
-    manuscript. A value nobody could measure is left out, so an unknown source tree
+    destination changed: the values go to the build's measurement file, never into
+    the manuscript. A value nobody could measure is left out, so an unknown source tree
     shows the token (and `version_consistency` says why) instead of a filled-in zero.
     """
     inventory = _inventory()
@@ -151,7 +151,7 @@ def source_facts() -> dict[str, str]:
 
 source_rows = source_facts()
 facts.update(source_rows)
-facts_path = _config.dist(_facts.MEASUREMENTS_FILE)
+facts_path = _facts.measurements_path()
 _fsutil.ensure_dir(facts_path)
 _fsutil.write_text(
     facts_path, _json.dumps(facts, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
@@ -159,6 +159,6 @@ _fsutil.write_text(
 
 print(
     f"✅ 封面统计完成: {total_lines:,} 行, {total_figs} 图, {total_refs} 引用"
-    f"，写入 dist/{_facts.MEASUREMENTS_FILE}（手稿只留占位符，构建不改手稿）"
+    f"，写入 {os.path.relpath(facts_path, _config.current().root)}（手稿只留占位符，构建不改手稿）"
     f"，源代码信息 {len(source_rows)} 项"
 )

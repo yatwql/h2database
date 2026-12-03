@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 164`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-163，
+> **编号源**：`rf-next = 166`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-165，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,6 +32,8 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-164 | **构建中间值躺在交付目录里**：`manuscript/cover.py` 把本次构建的行数/图数/引用数写进 `dist/cover-facts.json`，只有同一次构建的合并稿读它（`lib/_facts.measurement_facts`），却让「`dist/` 里都是可交付物」这条声明（`folder.md`）不再成立，也让快照/交付清点要额外汇总 | **已修复**：落点改为 `data/tmp/build/cover-facts.json`，由 `_facts.measurements_path()` 一处决定；`cover.py` 只经它写、读方同一函数解析；`technical.md`、`folder.md` 同步（`tmp/` 一栏注明 `build/` 存本次构建的封面统计）；用例改为读新路径，`data/tmp/` 被清空后 `measurement_facts()` 返回空、令牌保持可见（既有行为） |
+| rf-165 | **同一次定稿的两份快照没有任何可校验的关联**：手稿快照与产物快照分开冻结（一个 `kind` 一个 base，`verify` 只认单一根），同日两份只能靠目录名相邻去猜；把两份并进一个目录看似省事，却会让「一个快照 = 一个时刻的一次冻结」变成假象 | **已修复**：新增 `snapshot.py link <标签> <标签>…`，在参与者的 `manifest.json` 里各写一份 `companions`（互助），`verify` 校验它是否存在、是否双向；目录与哈希契约不动。`scripts-and-reference.md`、`how-to-use.md`、`technical.md` 同步；用例：`CompanionsTest` 四条（双向记录、缺失的伙伴判红、单向记录判红、单个快照拒绝） |
 | rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变）。**首次运行（dev 推送）的结果**：`windows-latest` job 在 `check.ps1 p0` 一步失败，原因是 `UnicodeEncodeError: charmap codec can't encode \u274c`——门禁输出的 ❌ 在 Windows 控制台编码下写不出去。**修法**：`scripts/_python.ps1`（九个 `.ps1` 都 dot-source 它）统一设 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`，子进程继承；下一次 dev 推送的运行即验证。验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |
 
 ### H3 — 持续监控：兼容残留。**第二次运行**（UTF-8 修好后）暴露两处只在 CI 出现的问题，均已修：①`check_architecture` 的 `WAIT` 判据把 `SLEEP_HOME` 用 `os.path.join` 拼成 `lib\_llm.py`，与归一化后的模块路径永不相等，Windows 上把合法的 `time.sleep` 判成违规；②`test_print_pdf` 的两个 `main()` 用例会走真实打印链路，CI 的 fast job 只装包不装 chromium，现在按「浏览器能不能启动」跳过（本地有浏览器仍照常跑）。**结论**：Windows job 现在能跑到门禁这一层，剩下的判红都是真问题（已修）；下一次 dev 推送即为最终验证 |
