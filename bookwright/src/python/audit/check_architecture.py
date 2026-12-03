@@ -622,7 +622,9 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
             continue
         stem = name.rsplit(".", 1)[0]
         if not name.endswith((".sh", ".ps1")):
-            if name != "bookctl":
+            # two extensionless entry points: the dispatcher, and the interpreter shim
+            # that keeps an ad-hoc snippet on the project's python
+            if name not in ("bookctl", "python"):
                 problems.append(f"scripts/{name}: unexpected file (expected .sh/.ps1)")
             continue
         if not any(stem == prefix or stem.startswith(prefix + "-") for prefix in allowed):

@@ -71,9 +71,10 @@
 先写条目、后改代码也算），做完把结论与证据写回同一条。跨性质的不拆成两条——一个缺陷带出来的
 新能力，主条记在缺陷那边，能力本身在 plan 里另开一条并互相引用。
 
-命令一律用 `bookwright/.venv/bin/python`（本机没有 `python` 这个名字；`python3` 是系统解释器，
-依赖与 `.venv` 不同——`make.py` 存在 `.venv` 时会拒绝它）。封装脚本已由 `scripts/_python.sh` 统一解析，
-不要在脚本里另写一套。
+命令一律用 `bookwright/.venv/bin/python`，或 `scripts/python`（同一解析规则，专给临时命令用）：
+本机没有 `python` 这个名字，`python3` 是系统解释器（3.13 对 `.venv` 的 3.11），依赖版本不同，
+同一个脚本会给出不同答案而输出里看不出来；`make.py` 存在 `.venv` 时也会拒绝它。
+封装脚本已由 `scripts/_python.sh` 统一解析，不要在脚本里另写一套。
 
 ## 委派与收尾
 

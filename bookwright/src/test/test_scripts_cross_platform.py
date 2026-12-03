@@ -29,6 +29,18 @@ def read_text(path: str) -> str:
 def pathlib_text(name: str) -> str:
     return read_text(os.path.join(SCRIPTS, name))
 
+class PythonShimTest(unittest.TestCase):
+    """`scripts/python`: an ad-hoc snippet cannot land on the system interpreter."""
+
+    def test_the_shim_resolves_through_the_shared_rule(self):
+        path = os.path.join(SCRIPTS, "python")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("_python.sh", text)
+        self.assertIn('exec "$PYTHON"', text)
+
+
 class WrapperParityTest(unittest.TestCase):
     def shells(self) -> list[str]:
         """Shell wrappers, including the extensionless dispatcher `bookctl`.
