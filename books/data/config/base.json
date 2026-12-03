@@ -53,6 +53,7 @@
     "pdf_text_layer_min_hits": 100,
     "pdf_cjk_spacing_max": 0.05,
     "pdf_optimize": false,
+    "pdf_font_merge": false,
     "pdf_page_workers": 0,
     "layout_spacing_scale": 0.7,
     "layout_print_adaptive": true,

@@ -22,7 +22,7 @@ from typing import Any
 
 from lib import _browser, _config, _log
 from pypdf import PdfReader, PdfWriter
-from render import pdf_font_map, pdf_size
+from render import pdf_font_map, pdf_font_merge, pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
 
 PDF_TOOL_TIMEOUT = 600
@@ -175,8 +175,9 @@ def merge(
     """Concatenate the kept sheets of every part and write the outline once.
 
     `tables` is what `render_parts` collected alongside the parts (`render/pdf_font_map.py`);
-    it describes each part's codes without being used to write them, so the file this
-    function produces is the one the parts already held.
+    `render/pdf_font_merge.py` welds the parts' font programs into one per face from it, and
+    only when this book asked for that (`pdf_font_merge`, off by default). With the switch
+    off the tables are read by nobody and the file is the one the parts already held.
     """
     writer = PdfWriter()
     for part, keep in parts:
@@ -197,6 +198,8 @@ def merge(
         for level in [lvl for lvl in stack if lvl > entry["level"]]:
             del stack[level]
     writer.write(pdf_path)
+    if pdf_font_merge.enabled():
+        pdf_font_merge.merge_fonts(pdf_path, tables)
     return len(writer.pages)
 
 

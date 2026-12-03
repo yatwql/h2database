@@ -52,6 +52,8 @@ def scripts() -> list[str]:
         os.sep + "render" + os.sep + "pdf_split.py",
         # what each part's font codes meant, read off the part pdf_split just wrote
         os.sep + "render" + os.sep + "pdf_font_map.py",
+        # the weld that turns those tables into one font program per face
+        os.sep + "render" + os.sep + "pdf_font_merge.py",
         # the marker pair the two PDF renderers inject into a heading
         os.sep + "render" + os.sep + "pdf_markers.py",
         # the searchable text layer, repaired after the PDF exists

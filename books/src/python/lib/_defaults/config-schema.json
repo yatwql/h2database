@@ -131,6 +131,7 @@
    "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
    "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
    "toolchain.pdf_optimize": "render/pdf_split.py",
+   "toolchain.pdf_font_merge": "render/pdf_font_merge.py",
    "toolchain.pdf_shrink": "render/pdf_size.py",
    "toolchain.pdf_page_workers": "lib/pdf_pages.py",
    "toolchain.balance_max_min_ratio": "audit/balance.py",

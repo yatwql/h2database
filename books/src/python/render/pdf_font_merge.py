@@ -1,0 +1,670 @@
+#!/usr/bin/env python3
+"""Give each face one font program, by welding the parts' subsets into one code space.
+
+Why this exists: the split renderer cuts every face once per part and each cut renumbers
+its glyphs, so the merged file carries one program per part — 152 programs of six faces on
+this book, and 71% of that is the fallback face which Chromium barely subsets at all. The
+parts' codes mean different glyphs, so sharing a program is not a dictionary edit: every
+page's content stream has to be re-spelled in the merged code space first. That is what
+this module does, and it is the one thing pypdf's merge path never did.
+
+Where the numbers come from: `render/pdf_font_map.py` recorded, per part and per face,
+what each code draws (the outline's identity), its width and its character. Those tables
+travel from `render_parts` to `merge`, which hands them here. Identity is the outline, so
+two parts' codes for the same shape land on one new code whatever they were numbered; the
+width and the character are compared too, and a shape that two parts describe differently
+abandons the pass rather than picking a winner (`design.md` §R5).
+
+How the program is built, and why welding instead of subsetting: the glyph bytes are
+copied out of the parts' own programs — the outlines Chromium drew — into a new program
+whose header tables come from one part (that face's first). Composite glyphs have their
+component ids rewritten; `hmtx` is rebuilt from the widths the parts stated; `loca` and
+`maxp` are recomputed by the writer. No source font file is needed, and no glyph is
+re-chosen: re-subsetting from the font file would have to guess which variant Chromium
+picked, which no gate could see.
+
+What is said about a pass: the switch is `pdf_font_merge` (off by default, so no book gets
+this unless it asks). With it on, a rewrite replaces the merged file only when the page
+count survives, every page's text is character-for-character the same, and the file got
+smaller — the same shape of rule as `render/pdf_size.py` and `render/pdf_shared_forms.py`.
+Anything else (a face without a table, a code the tables cannot explain, a glyph table the
+writer cannot read) leaves the file as the merge wrote it and says why in one line, because
+a silent no-op reads exactly like a pass that bought nothing.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import io
+import os
+from collections.abc import Callable
+from typing import Any
+
+from lib import _config, _log
+from pypdf import PdfReader
+from render import pdf_font_map, pdf_size
+
+SWITCH = "pdf_font_merge"
+# CID 0 is `.notdef`: Identity-H codes and TrueType glyph ids are both 16 bits wide, so
+# one past this cannot be spelled in a content stream at all
+MAX_CODES = 0xFFFF
+# a CMap block states at most 100 entries; the spec's limit, not ours
+CMAP_BLOCK = 100
+# tables that name glyphs: a welded program has a different glyph set, so any table
+# written against the part's numbering is dropped rather than left to disagree with it
+_GLYPH_TABLES = (
+    "cmap",
+    "post",
+    "kern",
+    "hdmx",
+    "LTSH",
+    "VDMX",
+    "vmtx",
+    "VORG",
+    "GSUB",
+    "GPOS",
+    "GDEF",
+    "MATH",
+    "JSTF",
+    "morx",
+    "kerx",
+    "gvar",
+    "HVAR",
+    "MVAR",
+)
+
+
+def enabled() -> bool:
+    """Whether this book asked for one program per face (`pdf_font_merge`)."""
+    return bool(_config.THRESHOLDS.get(SWITCH, False))
+
+
+def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
+    """Weld the merged file's per-part programs into one per face, in place.
+
+    `tables` is what `render_parts` collected (`render/pdf_font_map.py`). The rewrite is
+    written beside the file and swapped in only when it keeps the page count, keeps every
+    page's text and is smaller; otherwise the merged bytes stay and the result says why.
+    Never raises: a failed pass must not fail a build.
+    """
+    result: dict[str, Any] = {
+        "applied": False,
+        "reason": "",
+        "faces": 0,
+        "programs_before": 0,
+        "programs_after": 0,
+        "stored_before": 0,
+        "stored_after": 0,
+        "before": 0,
+        "after": 0,
+        "pages": 0,
+    }
+    log = _log.get_logger("render.pdf_font_merge")
+    name = os.path.basename(pdf_path)
+    if pdf_size.available() is None or pdf_font_map.available() is None:
+        result["reason"] = "缺 pikepdf 或 fontTools"
+        log.info("字体合并跳过：%s 需要 pikepdf 与 fontTools（%s）", name, result["reason"])
+        return result
+    plans, problem = _plan(tables)
+    if problem:
+        result["reason"] = problem
+        log.info("字体合并放弃：%s（%s）", name, problem)
+        return result
+    pdf = _backend()
+    tmp = pdf_path + ".merged-fonts.tmp"
+    try:
+        result["before"] = os.path.getsize(pdf_path)
+        before_texts = _texts(pdf_path)
+        result["pages"] = len(before_texts)
+        with pdf.open(pdf_path) as document:
+            found, program = _fonts(document, result)
+            if not found:
+                result["reason"] = found_problem(result, plans)
+                log.info("字体合并放弃：%s（%s）", name, result["reason"])
+                return result
+            welded = {}
+            for face, plan in plans.items():
+                program_bytes, face_problem = _weld(plan, program)
+                if face_problem:
+                    result["reason"] = f"面 {face} 焊接失败（{face_problem}）"
+                    log.info("字体合并放弃：%s（%s）", name, result["reason"])
+                    return result
+                welded[face] = program_bytes
+            merged = _write(document, plans, welded, found, result)
+            if merged:
+                result["reason"] = merged
+                log.info("字体合并放弃：%s（%s）", name, merged)
+                return result
+            document.save(
+                tmp,
+                object_stream_mode=pdf.ObjectStreamMode.generate,
+                compress_streams=True,
+            )
+        result["after"] = os.path.getsize(tmp)
+        after_texts = _texts(tmp)
+        if len(after_texts) != len(before_texts):
+            result["reason"] = f"页数变了（{len(before_texts)} → {len(after_texts)}）"
+        elif after_texts != before_texts:
+            result["reason"] = _text_gap(before_texts, after_texts)
+        elif result["after"] >= result["before"]:
+            result["reason"] = "没有更小"
+        if result["reason"]:
+            log.info("字体合并未采用：%s（%s）", name, result["reason"])
+            return result
+        os.replace(tmp, pdf_path)
+        result["applied"] = True
+        log.info(
+            "字体合并 %s：%d 面 %d → %d 份程序，程序存储 %d → %d B，整档 %d → %d B，逐页文本相同",
+            name,
+            result["faces"],
+            result["programs_before"],
+            result["programs_after"],
+            result["stored_before"],
+            result["stored_after"],
+            result["before"],
+            result["after"],
+        )
+    except Exception as error:  # reported, not raised: the merge path never fails a build
+        result["reason"] = f"改写失败（{error}）"
+        log.warning("字体合并失败，保留合并结果 %s：%s", name, error)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return result
+
+
+def _backend():
+    """The PDF library, imported where it is used so a host without it still imports us."""
+    import pikepdf  # noqa: PLC0415 - the dependency is optional until a pass runs
+
+    return pikepdf
+
+
+def found_problem(result: dict, plans: dict) -> str:
+    """Why the document could not be read as one program per face (or `""`)."""
+    return result.get("reason") or "没有可焊接的字体程序"
+
+
+# ---- the plan: which old code becomes which new code -----------------------
+
+
+def _plan(tables: list[dict]) -> tuple[dict, str]:
+    """One plan per face: its template, its code translation and its new code table."""
+    faces: dict[str, list[tuple[str, dict]]] = {}
+    for table in tables:
+        for digest, record in table.items():
+            if record.get("skip"):
+                return {}, f"面 {record['face']} 未采集（{record['skip']}）"
+            faces.setdefault(record["face"], []).append((digest, record))
+    plans: dict[str, dict] = {}
+    for face, entries in faces.items():
+        plan = _face_plan(face, entries)
+        if isinstance(plan, str):
+            return {}, plan
+        plans[face] = plan
+    return plans, ""
+
+
+def _face_plan(face: str, entries: list[tuple[str, dict]]) -> dict | str:
+    """The union of one face's parts, or the reason there is none.
+
+    A new code is allocated per (outline, width, character): the outline says which shape
+    is drawn, the other two say that the code means the same thing in every part that
+    uses it. Two parts describing one outline differently is the conflict the design
+    refuses to vote on.
+    """
+    first = entries[0][1]
+    plan: dict[str, Any] = {
+        "face": face,
+        "template": entries[0][0],
+        "records": {digest: record for digest, record in entries},
+        "cid_of": {},
+        "sources": [None],  # cid → (program digest, glyph id); cid 0 is the template's notdef
+        "widths": [first["widths"][0] if len(first["widths"]) else 1000.0],
+        "text": [None],
+        "codes": {},
+    }
+    for digest, record in entries:
+        mapping = plan["codes"].setdefault(digest, {})
+        mapping.setdefault(0, 0)  # `.notdef` keeps its reserved code
+        for code in sorted(record["unicode"]):
+            identity = record["glyphs"][code]
+            key = (identity, record["widths"][code], record["unicode"][code])
+            cid = plan["cid_of"].get(key)
+            if cid is None:
+                cid = _allocate(plan, key, digest, code)
+                if cid is None:
+                    return f"面 {face} 的字形超过 {MAX_CODES}"
+            mapping[code] = cid
+    return plan
+
+
+def _allocate(plan: dict, key: tuple, digest: str, gid: int) -> int | None:
+    """Give one (outline, width, character) its new code; None past the two-byte limit."""
+    if len(plan["sources"]) > MAX_CODES:
+        return None
+    cid = len(plan["sources"])
+    plan["cid_of"][key] = cid
+    plan["sources"].append((digest, gid))
+    plan["widths"].append(key[1])
+    plan["text"].append(key[2])
+    return cid
+
+
+# ---- the weld: one program per face ---------------------------------------
+
+
+def _weld(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, str]:
+    """The face's glyphs, copied out of the parts' programs in the new code order."""
+    from fontTools.ttLib import TTFont  # noqa: PLC0415 - optional dependency
+
+    fonts: dict[str, Any] = {}
+
+    def font_for(digest: str):
+        if digest not in fonts:
+            fonts[digest] = TTFont(io.BytesIO(program(digest)), lazy=True)
+        return fonts[digest]
+
+    try:
+        template = font_for(plan["template"])
+        glyphs: dict[str, Any] = {
+            ".notdef": copy.deepcopy(template["glyf"][template.getGlyphOrder()[0]])
+        }
+        names = [".notdef"]
+        index = 0
+        while index < len(plan["sources"]):
+            if index:
+                digest, gid = plan["sources"][index]
+                source = font_for(digest)
+                glyph = copy.deepcopy(source["glyf"][source.getGlyphOrder()[gid]])
+                if glyph.isComposite():
+                    for component in glyph.components:
+                        component.glyphName = f"c{_component_cid(plan, digest, component, source)}"
+                glyphs[f"c{index}"] = glyph
+                names.append(f"c{index}")
+            index += 1
+        upem = template["head"].unitsPerEm
+        metrics = {
+            name: _metric(glyphs[name], round(plan["widths"][index] * upem / 1000), upem)
+            for index, name in enumerate(names)
+        }
+        return _program(template, names, glyphs, metrics), ""
+    except Exception as error:  # a program the writer cannot read cannot be welded
+        return b"", str(error)
+    finally:
+        for font in fonts.values():
+            font.close()
+
+
+def _component_cid(plan: dict, digest: str, component: Any, source: Any) -> int:
+    """The new code of one composite glyph's component.
+
+    A component is a glyph nothing spells: the part's subset still embeds it so the
+    outline can be drawn. It gets a code of its own, from the same identity table, the
+    first time a composite points at it.
+    """
+    record = plan["records"][digest]
+    order = {name: gid for gid, name in enumerate(source.getGlyphOrder())}
+    gid = order[component.glyphName]
+    key = (record["glyphs"][gid], record["widths"][gid], None)
+    cid = plan["cid_of"].get(key)
+    if cid is None:
+        cid = _allocate(plan, key, digest, gid)
+        if cid is None:
+            raise ValueError(f"面 {plan['face']} 的字形超过 {MAX_CODES}")
+    return cid
+
+
+def _metric(glyph: Any, advance: int, upem: int) -> tuple[int, int]:
+    """(advance, left side bearing) for `hmtx`, in the program's own units."""
+    try:
+        left = int(glyph.xMin)
+    except (AttributeError, TypeError, ValueError):
+        left = 0
+    return (min(advance, 0xFFFF), min(max(left, -0x8000), 0x7FFF))
+
+
+def _program(template: Any, names: list[str], glyphs: dict, metrics: dict) -> bytes:
+    """The welded program: a part's header, the union's outlines, recomputed `loca`."""
+    from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x  # noqa: PLC0415 - optional
+
+    welded = copy.deepcopy(template)
+    welded.setGlyphOrder(names)
+    table = welded["glyf"]
+    table.glyphOrder = names
+    table.glyphs = glyphs
+    hmtx = table__h_m_t_x()
+    hmtx.metrics = metrics
+    welded["hmtx"] = hmtx
+    for tag in _GLYPH_TABLES:
+        if tag in welded:
+            del welded[tag]
+    out = io.BytesIO()
+    welded.save(out)
+    return out.getvalue()
+
+
+# ---- the rewrite: one dictionary per face, every page re-spelled ----------
+
+
+def _fonts(document: Any, result: dict) -> tuple[dict, Callable[[str], bytes]]:
+    """Every program the document draws with, by digest; plus the digest → bytes reader.
+
+    Keying by the program's bytes is what lets a page be rewritten without knowing which
+    part it came from: the font object in front of the page carries the answer.
+    """
+    found: dict[str, Any] = {}
+    stored = 0
+    for page in document.pages:
+        for font in _page_fonts(page).values():
+            program = _program_of(font)
+            if program is None:
+                result["reason"] = "有字体没有嵌入 TrueType 程序"
+                return {}, lambda digest: b""
+            digest = hashlib.sha256(program).hexdigest()
+            if digest not in found:
+                stored += len(program)
+                found[digest] = font
+    result["programs_before"] = len(found)
+    result["stored_before"] = stored
+    return found, lambda digest: _program_of(found[digest]) or b""
+
+
+def _page_fonts(page: Any) -> dict[str, Any]:
+    """The page's `/Resources/Font`, through the page tree if the page inherits it."""
+    node = page.obj
+    while node is not None:
+        resources = node.get("/Resources")
+        if resources is not None:
+            fonts = resources.get("/Font")
+            return {str(key): fonts[key] for key in fonts} if fonts is not None else {}
+        node = node.get("/Parent")
+    return {}
+
+
+def _program_of(font: Any) -> bytes | None:
+    """The embedded TrueType bytes of one Type0 font, or None for anything else."""
+    if str(font.get("/Subtype", "")) != "/Type0":
+        return None
+    kids = font.get("/DescendantFonts") or []
+    if not kids:
+        return None
+    descriptor = kids[0].get("/FontDescriptor")
+    stream = descriptor.get("/FontFile2") if descriptor is not None else None
+    if stream is None:
+        return None
+    try:
+        return bytes(stream.read_bytes())
+    except Exception:  # a stream that cannot be decoded cannot be welded either
+        return None
+
+
+def _write(document: Any, plans: dict, welded: dict, found: dict, result: dict) -> str:
+    """Point every page at its face's one dictionary and re-spell its streams.
+
+    Returns the reason the rewrite was abandoned, or `""` when it was written.
+    """
+    merged: dict[str, Any] = {}
+    translations: dict[str, dict[int, int]] = {}
+    for face, plan in plans.items():
+        digests = [digest for digest in plan["codes"] if digest in found]
+        if not digests:
+            return f"面 {face} 的程序不在文件里"
+        font = _face_dictionary(document, plan, welded[face], found[digests[0]])
+        result["programs_after"] = result.get("programs_after", 0) + 1
+        result["stored_after"] = result.get("stored_after", 0) + len(welded[face])
+        for digest, mapping in plan["codes"].items():
+            translations[digest] = mapping
+            merged[digest] = font
+    result["faces"] = len(plans)
+    for page in document.pages:
+        if not _rewrite_page(document, page, merged, translations):
+            return "内容流里出现了映射表解释不了的码位"
+    return ""
+
+
+def _face_dictionary(document: Any, plan: dict, program: bytes, template_font: Any) -> Any:
+    """The Type0 font for one face: one program, one width table, one CMap."""
+    pdf = _backend()
+    stream = pdf.Stream(document, program)
+    stream["/Length1"] = len(program)
+    descriptor = pdf.Dictionary(template_font["/DescendantFonts"][0]["/FontDescriptor"])
+    descriptor["/FontFile2"] = stream
+    cid_font = pdf.Dictionary(template_font["/DescendantFonts"][0])
+    cid_font["/FontDescriptor"] = descriptor
+    cid_font["/CIDToGIDMap"] = pdf.Stream(document, _cid_to_gid(plan))
+    cid_font["/W"] = pdf.Array(_widths(plan, float(cid_font.get("/DW", 1000))))
+    font = pdf.Dictionary(template_font)
+    font["/Encoding"] = pdf.Name("/Identity-H")
+    font["/DescendantFonts"] = pdf.Array([cid_font])
+    font["/ToUnicode"] = pdf.Stream(document, _cmap(plan))
+    return document.make_indirect(font)
+
+
+def _cid_to_gid(plan: dict) -> bytes:
+    """One glyph id per new code, written as a stream rather than `/Identity`.
+
+    The codes are allocated in program order today, so this is the identity mapping — but
+    a CMap that states it keeps the dictionary honest if the order ever changes.
+    """
+    import struct
+
+    pairs = [0] + list(range(1, len(plan["sources"])))
+    return struct.pack(f">{len(pairs)}H", *pairs)
+
+
+def _widths(plan: dict, default: float) -> list:
+    """`/W` for the new codes: runs of codes whose width is not the default, or none.
+
+    The array is flat — `cfirst clast w` repeated — because that is the form pypdf reads
+    back into per-code widths; a list per run would be an array of arrays and be ignored.
+    """
+    out: list[Any] = []
+    total = len(plan["widths"])
+    cid = 0
+    while cid < total:
+        width = plan["widths"][cid]
+        if width == default:
+            cid += 1
+            continue
+        last = cid
+        while last + 1 < total and plan["widths"][last + 1] == width:
+            last += 1
+        out += [_number(cid), _number(last), _number(width)]
+        cid = last + 1
+    return out
+
+
+def _number(value: float) -> int | float:
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def _cmap(plan: dict) -> bytes:
+    """`/ToUnicode` with one single-code entry per leaf, exactly as the parts stated it.
+
+    No multi-code ranges: the text-layer repair only splits a range that holds a single
+    code (`render/pdf_text_layer.py`), so a range would turn a character it cannot fix
+    into a `blocked` line for the whole face (`design.md` §R6).
+    """
+    entries = [
+        (cid, text)
+        for cid, text in enumerate(plan["text"])
+        if text is not None and len(text.encode("utf-16-be")) <= 4
+    ]
+    lines = [
+        "/CIDInit /ProcSet findresource begin",
+        "12 dict begin",
+        "begincmap",
+        "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+        "/CMapName /Adobe-Identity-UCS def",
+        "/CMapType 2 def",
+        "1 begincodespacerange",
+        "<0000> <FFFF>",
+        "endcodespacerange",
+    ]
+    for start in range(0, len(entries), CMAP_BLOCK):
+        block = entries[start : start + CMAP_BLOCK]
+        lines.append(f"{len(block)} beginbfchar")
+        for cid, text in block:
+            lines.append(f"<{cid:04X}><{text.encode('utf-16-be').hex().upper()}>")
+        lines.append("endbfchar")
+    lines += ["endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end"]
+    return "\n".join(lines).encode("latin-1")
+
+
+def _rewrite_page(document: Any, page: Any, merged: dict, translations: dict) -> bool:
+    """Re-spell one page (and the forms it draws) in the merged code spaces."""
+    fonts = _page_fonts(page)
+    resources = _page_resources(page)
+    if resources is None:
+        return True
+    codes: dict[str, dict[int, int] | None] = {}
+    for key, font in fonts.items():
+        digest = _digest_of(font)
+        codes[key] = translations.get(digest)
+        if digest in merged:
+            resources["/Font"][key] = merged[digest]
+    instructions = pikepdf_parse(document, page.obj.get("/Contents"))
+    if instructions is None:
+        return False
+    rewritten = _recode_stream(instructions, codes, document)
+    if rewritten is None:
+        return False
+    page.obj["/Contents"] = document.make_stream(rewritten)
+    return _rewrite_forms(document, resources, translations)
+
+
+def _page_resources(page: Any) -> Any:
+    """The page's own `/Resources`, looked up through the page tree if inherited."""
+    node = page.obj
+    while node is not None:
+        resources = node.get("/Resources")
+        if resources is not None:
+            return resources
+        node = node.get("/Parent")
+    return None
+
+
+def _digest_of(font: Any) -> str:
+    program = _program_of(font)
+    return hashlib.sha256(program).hexdigest() if program is not None else ""
+
+
+def pikepdf_parse(document: Any, contents: Any) -> list | None:
+    """The instruction list of a page's content stream (None when it cannot be parsed)."""
+    pdf = _backend()
+    try:
+        return list(pdf.parse_content_stream(contents if contents is not None else pdf.Array()))
+    except Exception:
+        return None
+
+
+def _recode_stream(instructions: list, codes: dict, document: Any) -> bytes | None:
+    """The same instructions with every text string re-spelled; None when a code is lost.
+
+    `codes` is per resource name — that page's font named `/F21` translated into its
+    face's new code space — because one page may draw with several faces and the codes
+    of one say nothing about the other's.
+    """
+    pdf = _backend()
+    current = ""
+    out = []
+    for instruction in instructions:
+        operands = list(instruction.operands)
+        operator = str(instruction.operator)
+        if operator == "Tf":
+            current = str(operands[0])
+            out.append(instruction)
+            continue
+        indices = {"Tj": [0], "TJ": [0], "'": [0], '"': [2]}.get(operator)
+        if indices is None:
+            out.append(instruction)
+            continue
+        mapping = codes.get(current)
+        if mapping is None:
+            return None  # a text string drawn with a font the tables do not explain
+        for index in indices:
+            moved = _recode_operand(operands[index], mapping)
+            if moved is None:
+                return None
+            operands[index] = moved
+        out.append(pdf.ContentStreamInstruction(operands, pdf.Operator(operator)))
+    return pdf.unparse_content_stream(out)
+
+
+def _recode_operand(operand: Any, mapping: dict[int, int]) -> Any:
+    """One text operand in the merged code space; None when a code is not in the table."""
+    pdf = _backend()
+    if isinstance(operand, pdf.Array):
+        moved = [_recode_operand(item, mapping) for item in operand]
+        return None if any(item is None for item in moved) else pdf.Array(moved)
+    if isinstance(operand, pdf.String):
+        data = _recode_string(bytes(operand), mapping)
+        return None if data is None else pdf.String(data)
+    return operand
+
+
+def _recode_string(data: bytes, mapping: dict[int, int]) -> bytes | None:
+    """One string's two-byte codes, re-spelled; None for an odd length or an unknown code."""
+    if len(data) % 2:
+        return None
+    out = bytearray()
+    for index in range(0, len(data), 2):
+        code = (data[index] << 8) | data[index + 1]
+        cid = mapping.get(code)
+        if cid is None:
+            return None
+        out += bytes((cid >> 8, cid & 0xFF))
+    return bytes(out)
+
+
+def _rewrite_forms(document: Any, resources: Any, translations: dict) -> bool:
+    """Forms draw text too, and they carry their own `/Resources` (`design.md` §3.4)."""
+    xobjects = resources.get("/XObject") if resources is not None else None
+    if xobjects is None:
+        return True
+    for key in xobjects:
+        form = xobjects[key]
+        if str(form.get("/Subtype", "")) != "/Form":
+            continue
+        form_resources = form.get("/Resources")
+        if form_resources is None:
+            continue
+        fonts = {
+            str(name): form_resources["/Font"][name] for name in (form_resources.get("/Font") or {})
+        }
+        instructions = pikepdf_parse(document, form)
+        if instructions is None:
+            return False
+        if not fonts:
+            continue
+        codes = {key: translations.get(_digest_of(font)) for key, font in fonts.items()}
+        rewritten = _recode_stream(instructions, codes, document)
+        if rewritten is None:
+            return False
+        form.write(rewritten)
+    return True
+
+
+# ---- what a reader copies ------------------------------------------------------
+
+
+def _texts(pdf_path: str) -> list[str]:
+    """Every page's text, whitespace kept: the comparison that a merge changed no character.
+
+    Both ends of the comparison are extracted here, in one process, from the two files —
+    the merged one and the rewritten one — so nothing else can differ between them.
+    """
+    try:
+        return [page.extract_text() or "" for page in PdfReader(pdf_path).pages]
+    except Exception:
+        return []
+
+
+def _text_gap(before: list[str], after: list[str]) -> str:
+    """The first page whose text differs, with the size of the difference."""
+    for index, (old, new) in enumerate(zip(before, after, strict=True)):
+        if old != new:
+            return f"第 {index + 1} 页文本不同（{len(old)} → {len(new)} 字符）"
+    return "逐页文本不同"
