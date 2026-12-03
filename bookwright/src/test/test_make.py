@@ -400,6 +400,41 @@ class MakeDriverTest(unittest.TestCase):
         self.assertIn(code, (0, 1))
 
 
+class RunSwitchTest(unittest.TestCase):
+    """Per-run switches reach the child steps as environment (rf-138)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.make = _fixture.load_module(self.root, "make")
+
+    def args(self, **kwargs):
+        base = {"full": False, "no_font_merge": False, "preview": False}
+        base.update(kwargs)
+        return argparse.Namespace(**base)
+
+    def test_no_font_merge_turns_the_weld_off_for_the_run(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BOOK_PDF_FONT_MERGE", None)
+            self.make._apply_run_switches(self.args(no_font_merge=True))
+            self.assertEqual(os.environ.get("BOOK_PDF_FONT_MERGE"), "0")
+
+    def test_preview_writes_one_level_down(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BOOK_DIST_SUBDIR", None)
+            self.make._apply_run_switches(self.args(preview=True))
+            self.assertEqual(os.environ.get("BOOK_DIST_SUBDIR"), "preview")
+
+    def test_nothing_is_set_when_both_are_off(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            for name in ("BOOK_PDF_FONT_MERGE", "BOOK_DIST_SUBDIR"):
+                os.environ.pop(name, None)
+            self.make._apply_run_switches(self.args())
+            self.assertNotIn("BOOK_PDF_FONT_MERGE", os.environ)
+            self.assertNotIn("BOOK_DIST_SUBDIR", os.environ)
+
+
 class DeliveryTimingTest(unittest.TestCase):
     """A delivery run's steps reach the perf window (`rf-140`)."""
 

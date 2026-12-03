@@ -456,8 +456,16 @@ class Config(BookVersions):
         return os.path.relpath(path, self.manuscript_dir).replace(os.sep, "/")
 
     def dist(self, name: str) -> str:
-        """Absolute path to a delivery artifact."""
-        return os.path.join(self.dist_dir, name)
+        """Absolute path to a delivery artifact.
+
+        `BOOK_DIST_SUBDIR` moves the whole delivery tree one level down for one run
+        (`make.py deliver --preview` → `dist/preview/`): a preview is not a delivery,
+        and the artifact gates judge `dist/` itself, so a preview has to live beside
+        it rather than in it.
+        """
+        subdir = os.environ.get("BOOK_DIST_SUBDIR", "").strip()
+        base = os.path.join(self.dist_dir, subdir) if subdir else self.dist_dir
+        return os.path.join(base, name)
 
     def excluded_dirs(self) -> tuple[str, ...]:
         """Artifacts, read-only history and archives: gates judge the live book."""

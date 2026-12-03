@@ -83,7 +83,17 @@ _GLYPH_TABLES = (
 
 
 def enabled() -> bool:
-    """Whether this book asked for one program per face (`pdf_font_merge`)."""
+    """Whether this book asked for one program per face (`pdf_font_merge`).
+
+    `BOOK_PDF_FONT_MERGE=0/1` overrides the book for one run: the weld costs about a
+    minute per artifact and buys 31% of its size, which is a release decision rather
+    than something every preview should pay for.
+    """
+    override = os.environ.get("BOOK_PDF_FONT_MERGE", "").strip().lower()
+    if override in ("0", "false", "no", "off"):
+        return False
+    if override in ("1", "true", "yes", "on"):
+        return True
     return bool(_config.THRESHOLDS.get(SWITCH, False))
 
 

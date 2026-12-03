@@ -757,6 +757,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--edition", default="", help="manuscript edition for every step")
     parser.add_argument(
+        "--no-font-merge",
+        action="store_true",
+        help="skip this run's font weld (about a minute per artifact, 31%% of its size)",
+    )
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="write the delivery into dist/preview/, outside the artifact gates",
+    )
+    parser.add_argument(
         "--mutation-limit", type=int, default=6, help="mutations per module for `make.py mutation`"
     )
     parser.add_argument(
@@ -849,10 +859,25 @@ def _record_delivery(command: str, timed: list[tuple[str, float]], total: float)
     )
 
 
+def _apply_run_switches(args) -> None:
+    """Per-run switches that must reach the child steps as environment.
+
+    Both are one-run decisions: the weld trades a minute for 31% of the file, and a
+    preview writes outside `dist/` so the artifact gates never see it.
+    """
+    if getattr(args, "no_font_merge", False):
+        os.environ["BOOK_PDF_FONT_MERGE"] = "0"
+        print("  font weld: off for this run")
+    if getattr(args, "preview", False):
+        os.environ["BOOK_DIST_SUBDIR"] = "preview"
+        print("  writing to dist/preview/ (outside the artifact gates)")
+
+
 def _run_steps(args) -> int:
     """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
         os.environ["BOOK_SLOW"] = "1"
+    _apply_run_switches(args)
     steps = _with_stale_build(_select(args), args.command, bool(args.only))
     if not steps:
         print("nothing to do")
