@@ -16,6 +16,10 @@ on:
   pull_request:
     branches: [master]
     paths: ['bookwright/**', '.github/workflows/book.yml']
+  # A run can also be asked for by hand: a push cancels the previous run of the same
+  # ref (`concurrency` below), so a slow windows job is easily cancelled by the next
+  # commit before it reports. Dispatching against a commit gives it the time.
+  workflow_dispatch:
 
 permissions:
   contents: read
