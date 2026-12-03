@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 163`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-162，
+> **编号源**：`rf-next = 164`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-163，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,6 +32,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-163 | **焊接阶段贵在改写与两次全文抽取，不在焊接本身**：缓存命中与强制重焊的实测是 `to_pdf` 136.40s 对 138.69s、`weld` 阶段 51.85s 对 57.22s——省下的只有约 2 秒，说明这 50 余秒花在逐页内容流改写、整档重存与**两端各一次全文文本抽取**（`_texts` 前后各读一遍 849 页）；而分卷渲染阶段其实已经逐页抽过文本（`pdf_split.render_parts`），`render/pdf_text_layer` 也有缓存 | **动作**：焊接前的那次抽取改用已有的分卷文本（或 `pdf_pages.cached_page_texts`），只保留改写后的一次；若改写只动码位、不动页序与字符，可把「逐页文本相同」改成「码位映射可解释」的判定，避免再抽一遍。验收：`weld` 阶段耗时降 ≥15s；`TEXT_LAYER`／`CJK_SPACING` 与改动前同值；逐页文本比对仍能抓到真实差异（人为改一个码位映射后判红） |
 | rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变）。**首次运行（dev 推送）的结果**：`windows-latest` job 在 `check.ps1 p0` 一步失败，原因是 `UnicodeEncodeError: charmap codec can't encode \u274c`——门禁输出的 ❌ 在 Windows 控制台编码下写不出去。**修法**：`scripts/_python.ps1`（九个 `.ps1` 都 dot-source 它）统一设 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`，子进程继承；下一次 dev 推送的运行即验证。验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |### H3 — 持续监控：兼容残留。**第二次运行**（UTF-8 修好后）暴露两处只在 CI 出现的问题，均已修：①`check_architecture` 的 `WAIT` 判据把 `SLEEP_HOME` 用 `os.path.join` 拼成 `lib\_llm.py`，与归一化后的模块路径永不相等，Windows 上把合法的 `time.sleep` 判成违规；②`test_print_pdf` 的两个 `main()` 用例会走真实打印链路，CI 的 fast job 只装包不装 chromium，现在按「浏览器能不能启动」跳过（本地有浏览器仍照常跑）。**结论**：Windows job 现在能跑到门禁这一层，剩下的判红都是真问题（已修）；下一次 dev 推送即为最终验证 |
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
 > 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，
