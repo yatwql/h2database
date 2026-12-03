@@ -22,7 +22,7 @@ from typing import Any
 
 from lib import _browser, _config, _log
 from pypdf import PdfReader, PdfWriter
-from render import pdf_size
+from render import pdf_font_map, pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
 
 PDF_TOOL_TIMEOUT = 600
@@ -49,21 +49,26 @@ def _strip_ws(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def _page_texts(pdf_path: str) -> list[str]:
-    from pypdf import PdfReader
-
-    return [_strip_ws(page.extract_text() or "") for page in PdfReader(pdf_path).pages]
+def _page_texts(pdf_path: str, reader: PdfReader | None = None) -> list[str]:
+    """Each page's text without whitespace; `reader` is a parse of the same file."""
+    pages = reader.pages if reader is not None else PdfReader(pdf_path).pages
+    return [_strip_ws(page.extract_text() or "") for page in pages]
 
 
 def render_parts(
     page, work_dir: str, pdf_kwargs: dict, headings: list[dict]
-) -> tuple[list[tuple[str, list[int]]], list[dict]]:
-    """Render front matter and every chapter; returns (parts, outline entries).
+) -> tuple[list[tuple[str, list[int]]], list[dict], list[dict]]:
+    """Render front matter and every chapter; returns (parts, outline entries, tables).
 
     Each part is `(path, pages to keep)`. The sheets a reader would turn past are not
     removed here: rewriting every part costs a full pypdf read and write each (the
     fonts get re-serialised), ~20–30s for sixteen parts, and `merge` has to read them
     anyway. The keep lists travel to the merge, which writes the file once.
+
+    The tables are `render/pdf_font_map.py`: one per part, keyed by the digest of the
+    face's font program, recording what that part's codes meant. They come off the same
+    parse as the page texts, and they describe the parts without changing them — the
+    bytes on disk are the ones `page.pdf` wrote.
 
     Headings are located by the `__hdr_<index>__` markers the caller injects into
     each heading (3px white text, so they survive as real text in the layer). The
@@ -81,6 +86,7 @@ def render_parts(
     seen: set[int] = set()
     rendered: list[tuple[str, list[int]]] = []
     entries: list[dict] = []
+    tables: list[dict] = []
     offset = 0
 
     front = os.path.join(work_dir, "part-000.pdf")
@@ -90,10 +96,12 @@ def render_parts(
     page.pdf(path=front, **pdf_kwargs)
     # the front part carries cover + printed TOC and is laid out by the same forced
     # breaks as a chapter, so the same rule applies to it
-    front_texts = _page_texts(front)
+    front_reader = PdfReader(front)
+    front_texts = _page_texts(front, front_reader)
     front_keep = _kept(front_texts)
     offset += len(front_keep)
     rendered.append((front, front_keep))
+    tables.append(pdf_font_map.collect_part(front, front_reader))
 
     # the cover and the printed TOC belong to the front part only
     page.evaluate("""() => {
@@ -110,9 +118,11 @@ def render_parts(
             part,
         )
         page.pdf(path=target, **pdf_kwargs)
-        texts = _page_texts(target)
+        reader = PdfReader(target)
+        texts = _page_texts(target, reader)
         keep = _kept(texts)
         rendered.append((target, keep))
+        tables.append(pdf_font_map.collect_part(target, reader))
 
         # the position in `keep`, not the page number in the part: the merge writes the
         # kept sheets consecutively, so a sheet dropped before this one moves it up in
@@ -136,7 +146,7 @@ def render_parts(
     # written to the content stream after a later heading on the same page, and an
     # outline built in that order nests a section above its own chapter
     entries.sort(key=lambda entry: entry["index"])
-    return rendered, entries
+    return rendered, entries, tables
 
 
 def _kept(texts: list[str]) -> list[int]:
@@ -159,8 +169,15 @@ def kept_pages(pdf_path: str) -> list[int]:
     return _kept(_page_texts(pdf_path))
 
 
-def merge(parts: list[tuple[str, list[int]]], pdf_path: str, entries: list[dict]) -> int:
-    """Concatenate the kept sheets of every part and write the outline once."""
+def merge(
+    parts: list[tuple[str, list[int]]], pdf_path: str, entries: list[dict], tables: list[dict]
+) -> int:
+    """Concatenate the kept sheets of every part and write the outline once.
+
+    `tables` is what `render_parts` collected alongside the parts (`render/pdf_font_map.py`);
+    it describes each part's codes without being used to write them, so the file this
+    function produces is the one the parts already held.
+    """
     writer = PdfWriter()
     for part, keep in parts:
         wanted = set(keep)
@@ -360,8 +377,8 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
     """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     try:
-        parts, entries = render_parts(page, work, pdf_kwargs, headings)
-        count = merge(parts, pdf_path, entries)
+        parts, entries, tables = render_parts(page, work, pdf_kwargs, headings)
+        count = merge(parts, pdf_path, entries, tables)
         print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count

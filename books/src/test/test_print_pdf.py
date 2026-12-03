@@ -564,9 +564,9 @@ class EmptyEdgeTest(unittest.TestCase):
             {"index": 0, "level": 1, "text": "Front"},
             {"index": 1, "level": 1, "text": "Chapter One"},
         ]
-        rendered, entries = self.split.render_parts(SplitPdf(), self.tmp.name, {}, keep)
+        rendered, entries, tables = self.split.render_parts(SplitPdf(), self.tmp.name, {}, keep)
         merged = os.path.join(self.tmp.name, "merged.pdf")
-        count = self.split.merge(rendered, merged, entries)
+        count = self.split.merge(rendered, merged, entries, tables)
 
         self.assertEqual(count, 2)  # front + the one kept chapter sheet
         by_text = {entry["text"]: entry["page"] for entry in entries}
