@@ -124,9 +124,23 @@ def release_version() -> str:
     return str(version).replace("/", "-")
 
 
+# Release records are evidence, not deliverables: `dist/` is regenerable and gitignored,
+# `logs/` is rotated away by retention, so the manifest lives with the book's data and is
+# committed. The name stays the toolchain's own (`release-<TOOL_VERSION>.json`).
+RELEASES_REL = os.path.join("data", "releases")
+
+
+def releases_dir() -> str:
+    """Where release manifests are kept: `data/releases/` (created by the writer)."""
+    return os.path.join(_config.BOOK_ROOT, RELEASES_REL)
+
+
 def manifest_path() -> str:
-    """`release-<TOOL_VERSION>.json` — the toolchain's own name, never the book's."""
-    return os.path.join(_config.DIST_DIR, f"release-{release_version()}.json")
+    """`data/releases/release-<TOOL_VERSION>.json` — a record, not a deliverable.
+
+    Querying the path creates nothing: only `write_manifest` makes the directory.
+    """
+    return os.path.join(releases_dir(), f"release-{release_version()}.json")
 
 
 def missing_artifacts() -> list[str]:
@@ -171,6 +185,7 @@ def write_manifest(title: str = "") -> str:
         "artifacts": files,
     }
     target = manifest_path()
+    _fsutil.ensure_dir(target)
     _fsutil.write_text(target, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     return target
 

@@ -82,7 +82,7 @@ bookwright/scripts/release.sh publish --title "0.4 发布"   # 发布工具链
 bookwright/scripts/release.sh manifest               # 按当前产物重写清单
 ```
 
-发布的是**工具链**，名字只取 `TOOL_VERSION`：清单 `release-<TOOL_VERSION>.json`、标签
+发布的是**工具链**，名字只取 `TOOL_VERSION`：清单 `data/releases/release-<TOOL_VERSION>.json`、标签
 `v<TOOL_VERSION>`。被当成练习对象的那本书与源码树不是身份，只是上下文——清单里记在
 `context`（工具链 / 书籍 / 源码三个版本），记录名、标题、标签都不随它们变。清单写到
 `bookwright/dist/`：release_version、context、commit、产物字节数与 SHA-256。`publish` 只写清单并

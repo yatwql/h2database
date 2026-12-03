@@ -593,7 +593,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | 书籍 | `data/book/book.toml` | 合并稿清单、封面、归档目录名 | 这本书是第几版 |
 | 源码 | ingest 读源码树 | 清单注释、坐标可信度提示 | 分析的是哪一版上游 |
 
-发布流程只认第一项：清单 `release-<TOOL_VERSION>.json`、标签 `v<TOOL_VERSION>`，标题与记录名
+发布流程只认第一项：清单 `data/releases/release-<TOOL_VERSION>.json`（入库）、标签 `v<TOOL_VERSION>`，标题与记录名
 都不随书变；书与源码的版本写进清单的 `context`，只作上下文——换了书、换了源码树，工具链的
 第 0.4 版仍然叫 0.4。这条与 §2.4 是同一件事的两面：通用工具链不能借书的名字给自己命名，
 正如它不能把书的内容写进代码。

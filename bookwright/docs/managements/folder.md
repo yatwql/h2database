@@ -41,6 +41,7 @@ bookwright/
       outline.json             # 章节与主题的派生大纲；只有渲染器读它
       file-length.json         # 文件长度台账的上次实测值（lib/_file_length 测量，audit 判，core/ledger 写回）
       source-inventory.prev.json  # 上一次清单（只为告知“源码是否变化”，不入库）
+    releases/                  # 发布清单 release-<工具链版本>.json（证据，入库；dist/ 可再生、logs/ 会被清掉）
     archive/                   # 本书手稿与产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                       # 一次性脚本与临时文件（不入库）
     snapshots/                 # 只读历史快照：人工挑选的对照点（可来自 zip 或 data/archive 的日期目录），入库
