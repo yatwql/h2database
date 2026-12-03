@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 138`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-137，
+> **编号源**：`rf-next = 141`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-140，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -37,6 +37,9 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-138 | **焊接把交付时间翻了倍，而它的价值只在发布**：`pdf_font_merge` 打开后，同一份 HTML 的 PDF 生成从 `to_pdf` 80.8–89.7s、`print_pdf` 43.7–52.0s 变成 142.9–161.4s、111.6–127.7s（同日同机，日志逐次可查），`deliver-all` 从约 3 分钟涨到 5 分 28 秒（build 0.38s｜deliver 183.1s = to_pdf 161.4 + verify_pdf 18.1 + to_epub 3.5｜print 144.6s = print_pdf 127.7 + verify_print 16.9）。换来的 9.04→6.16 MB（−31%）是分发体积，不是渲染质量：页数、大纲、逐页文本都不变（rf-124 已实测）。写一章重出一遍就多等 2.5 分钟，这笔钱花在预览上没有收益 | **动作**：`make.py deliver` / `print` 增 `--no-font-merge`（临时覆盖书里那个开关），另增 `--preview` 把产物写到 `dist/preview/`、不参与 `versions`／`stability`／`content_volume` 三项产物门禁；TUI 菜单 6 保持现状（发布路径，焊接照开）。**预览产物不得落 `dist/` 根**：`stability` 按 `bytes` 比基线、容差 8%，而焊接直接改变 31% 的体积，两种模式来回切会让每次切换都要 `--update-baseline`，等于把体积棘轮作废。验收：`deliver --preview` 的整套产物约 3 分钟内出齐且 `git status` 在 `dist/` 根无新文件；`deliver`（不带参数）产物字节与现在逐字节相同；`stability` 在两种调用顺序下都绿 |
+| rf-139 | **同一份 849 页文本被提取了三遍**：`to_pdf` 的文本层检查（`pdf_text_layer.apply` → `pdf_pages.page_texts`）、`verify_pdf`、`verify_print` 各读一次整本 PDF。实测提取本身：1 worker 20.8s、4 workers 7.5s、8 workers 6.3s（`pdf_page_workers` 上限是 `min(CPU−1, 4)`），即每次约 6–7.5s 的重复劳动，两份产物合计浪费约 20s；而 `verify_pdf` 18.1s／`verify_print` 16.9s 里还含一次布局测量，可复用面更大 | **动作**：一次提取由产出方写下（`dist/.pdf-pages/<文件名>-<mtime>-<size>.json` 或进程内传参），`verify_pdf`／`print_pdf` 优先读它，缓存键 = 文件 `mtime`+`size`，失配即重算；不改变任何判据。验收：`verify_pdf` 与 `verify_print` 的耗时各降 ≥6s；`TEXT_LAYER`／`CJK_SPACING` 读数与改动前逐位相同；删掉缓存后仍是同一结论（两条路径各跑一次比对） |
+| rf-140 | **交付链路不在性能基线里，于是回退没人量得到**：`data/baselines/perf.json` 只登记 `lint`／`fast-gates`／`gates`／`tests` 四个门禁步骤（当日 `total` 甚至是 0.0），`to_pdf`、`print_pdf`、`verify_pdf`、`verify_print` 从来没进过基线。结果是一次把交付时间翻倍的改动（rf-138 那条开关）在门禁上完全隐形，只能靠翻日志才发现 | **动作**：`perf_baseline.py` 采集 `make.py deliver`／`print` 的逐步耗时并写入同一份基线（键名带产物：`deliver.to_pdf`、`print.print_pdf`…），门禁只报不判（advisory），超基线 1.5 倍时点名；`--update-baseline --reviewed-by --reason` 仍走人工评审。验收：连跑两次 `deliver` 后基线里出现四个步骤的中位数；把 `pdf_font_merge` 打开再跑一次，`perf` 报告点名 `to_pdf`／`print_pdf` 超基线 |
 
 ### H3 — 持续监控：兼容残留
 

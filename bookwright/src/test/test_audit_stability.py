@@ -43,9 +43,7 @@ class StabilityCase(unittest.TestCase):
                 baseline_dir=lambda: os.path.join(self.root, "data", "baselines")
             ),
         )
-        for patcher in (
-            mock.patch.object(self.stability, "_config", stub),
-        ):
+        for patcher in (mock.patch.object(self.stability, "_config", stub),):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.dist = os.path.join(self.root, "dist")
@@ -75,11 +73,15 @@ class StabilityCase(unittest.TestCase):
 
 class RatioTest(StabilityCase):
     def test_an_unreadable_tolerance_falls_back_to_the_default(self):
-        with mock.patch.object(self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "abc"}):
+        with mock.patch.object(
+            self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "abc"}
+        ):
             self.assertEqual(self.stability._ratio("pages"), 0.03)
 
     def test_a_configured_tolerance_is_used(self):
-        with mock.patch.object(self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "0.5"}):
+        with mock.patch.object(
+            self.stability._config, "THRESHOLDS", {"stability_pages_ratio": "0.5"}
+        ):
             self.assertEqual(self.stability._ratio("pages"), 0.5)
 
 
