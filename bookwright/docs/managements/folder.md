@@ -44,9 +44,10 @@ bookwright/
     archive/                   # 本书手稿与产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                       # 一次性脚本与临时文件（不入库）
     snapshots/                 # 只读历史快照：人工挑选的对照点（可来自 zip 或 data/archive 的日期目录），入库
-      <日期>-<标签>/
-        manifest.json        # 来源压缩包哈希、逐文件字节/行数/哈希
-        manuscript/          # 快照正文
+      <书 slug>/             # 按书分目录，同一天两本书不会混
+        <日期>-<标签>/
+          manifest.json      # 书、源树版本、工具版本、配置指纹与逐文件字节/行数/哈希
+          manuscript/        # 快照正文
     manuscript/              # 手稿（唯一可编辑的内容源）
       cover.md
       front/                 # 前件：序、版权、阅读指南
@@ -581,15 +582,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 说明 |
 | --- | --- |
-| `faq.md` |  |
-| `how-to-config.md` | 所有可调项都来自 `bookwright/data/`，程序只通过配置文件取值，改配置不需要改代码。 |
-| `how-to-new-book.md` | 一条命令搭好骨架，再按四份文件的职责分别填内容。 |
-| `how-to-use-cli.md` | 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl` |
-| `how-to-use-tui.md` | 终端界面把动作、状态与常用配置放在一屏里，适合服务器或本地交互操作。 |
-| `how-to-use-web.md` | Web 渠道提供单页控制台与 JSON API，适合演示或远程机器上操作。 |
-| `how-to-use.md` | 本文只回答"我现在要完成某件事，按什么顺序做"。命令的完整参数见 |
-| `how-to-write.md` | 句子、段落、标题、图注、练习题、注释与引用的写法，以及每条写法由哪个门禁 |
-| `scripts-and-reference.md` |  |
+| `faq.md` | 排障：出了问题按症状查原因与处理动作。 |
+| `how-to-config.md` | 配置：书籍配置（`book.toml`，这份稿子是什么）与基础配置（`base.json`，工具链按什么口径跑）分开，逐个键讲含义、后果与改错的样子；风格配置、语言包、LLM 同在这里。 |
+| `how-to-new-book.md` | 换项目：脚手架命令、五份配置文件的职责、脚手架之后要做的事、新书默认带什么。 |
+| `how-to-use-cli.md` | 命令行：入口、参数、退出码与组合用法。 |
+| `how-to-use-tui.md` | 终端界面：屏幕分区、按键与状态回报。 |
+| `how-to-use-web.md` | 网页控制台：页面操作与 JSON 接口。 |
+| `how-to-use.md` | 任务流水线：从动笔到交付，每一步做什么、做完怎么确认。 |
+| `how-to-write.md` | 写作手法：句式、段落、图注、题目、引用、标点的写法，以及每条写法由哪个门禁判定。 |
+| `scripts-and-reference.md` | 参考：全部可执行入口与参数的唯一清单。 |
 
 ### `docs/plan/`
 
