@@ -49,14 +49,17 @@ MANIFEST_RE = re.compile(r"<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->"
 def management_docs() -> list[str]:
     """The documents that carry a version header.
 
-    `bookwright/README.md` is the toolchain's front door and states the version a reader is
-    looking at, so it is held to the same rule as the management documents: one version,
-    declared once, and it must be the one `TOOL_VERSION` says.
+    `bookwright/README.md` is the toolchain's front door and `CLAUDE.md` is where the agents
+    working on it start; both state the version a reader is looking at, so they are held to
+    the same rule as the management documents: one version, declared once, and it must be the
+    one `TOOL_VERSION` says.
     """
     directory = os.path.join(_config.DOCS_DIR, "managements")
-    readme = os.path.join(_config.BOOK_ROOT, "README.md")
+    roots = [
+        os.path.join(_config.BOOK_ROOT, name) for name in ("README.md", "CLAUDE.md")
+    ]
     docs = sorted(glob.glob(os.path.join(directory, "*.md")))
-    return [readme, *docs] if os.path.isfile(readme) else docs
+    return [*[path for path in roots if os.path.isfile(path)], *docs]
 
 
 def doc_versions() -> list[dict]:
