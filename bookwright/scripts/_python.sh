@@ -15,12 +15,12 @@ BOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ -z "${PYTHON:-}" ]; then
   if [ -x "$BOOK_DIR/.venv/bin/python" ]; then
     PYTHON="$BOOK_DIR/.venv/bin/python"
-  elif [ -n "${BOOKWRIGHT_ALLOW_SYSTEM_PYTHON:-}" ]; then
+  elif [ -n "${BOOK_ALLOW_SYSTEM_PYTHON:-}" ]; then
     PYTHON="$(command -v python3 || true)"
-    echo "warning: .venv 缺失，按 BOOKWRIGHT_ALLOW_SYSTEM_PYTHON 用 $PYTHON" >&2
+    echo "warning: .venv 缺失，按 BOOK_ALLOW_SYSTEM_PYTHON 用 $PYTHON" >&2
   else
     echo "error: 没有 $BOOK_DIR/.venv/bin/python（先跑 bookwright/scripts/bootstrap.sh）" >&2
-    echo "       确实要用别的解释器：显式给 PYTHON=/path/to/python，或设 BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1" >&2
+    echo "       确实要用别的解释器：显式给 PYTHON=/path/to/python，或设 BOOK_ALLOW_SYSTEM_PYTHON=1" >&2
     return 2
   fi
 fi

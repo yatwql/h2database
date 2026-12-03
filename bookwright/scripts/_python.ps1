@@ -15,11 +15,11 @@ if ($env:PYTHON) {
     $Python = $env:PYTHON
 } elseif (Test-Path $VenvPython) {
     $Python = $VenvPython
-} elseif ($env:BOOKWRIGHT_ALLOW_SYSTEM_PYTHON) {
+} elseif ($env:BOOK_ALLOW_SYSTEM_PYTHON) {
     $Python = 'python'
-    Write-Warning "venv 缺失，按 BOOKWRIGHT_ALLOW_SYSTEM_PYTHON 用 $Python"
+    Write-Warning "venv 缺失，按 BOOK_ALLOW_SYSTEM_PYTHON 用 $Python"
 } else {
-    Write-Error 'no .venv\Scripts\python.exe (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1)'
+    Write-Error 'no .venv\Scripts\python.exe (run bookwright\scripts\bootstrap.ps1; or set PYTHON, or BOOK_ALLOW_SYSTEM_PYTHON=1)'
     exit 2
 }
 

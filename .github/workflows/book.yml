@@ -75,7 +75,7 @@ jobs:
     env:
       # CI installs into the runner's interpreter; there is no .venv to find.
       # This is the documented way out of `scripts/_python.ps1`'s strict lookup.
-      BOOKWRIGHT_ALLOW_SYSTEM_PYTHON: '1'
+      BOOK_ALLOW_SYSTEM_PYTHON: '1'
     steps:
       - uses: actions/checkout@v4
         with:
