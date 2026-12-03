@@ -243,7 +243,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `pdf_metrics.py` | 版式测量与比对：`--compare 参照.pdf 构建.pdf` 逐项列差异；`--target pages=<目标页数>,chars_per_page=<目标字符数>` 与数字比；`--write-back knob=value` 把标定结果写回 `base.json` |
 | `verify_pdf.py` | PDF 交付校验：页数、大纲、目录链接、A4、旋转、字体嵌入（`FONTS`，Type3 上限）、字体集变化提醒（`FONT_SWAP`：与 `data/baselines/pdf-fonts.json` 比族名，变了就提示重测 gs 安全性，永不判红）、密度（`DENSITY`：行距÷字号、文字占可印高度）、文本层（`TEXT_LAYER`：与合并稿比字符集，缺字或混入源文没有的字判红，门槛 `pdf_text_layer_min_hits`）；`render/pdf_text_layer.py` 在比对到明确证据时改写 `/ToUnicode`；`--record-fonts` 记录当前字体集（`--json`） |
 | `verify_epub.py` | EPUB 结构校验，含 `CHAPTERS`（每个正文文件恰好一个 `h1`）（`--json`） |
-| `epubcheck.py` | EPUB 的阅读侧校验：`--record` 在交付后跑 `epubcheck` 并把摘要写进 `dist/epubcheck.json`（总数、按严重度计数、前若干条）；不带参数时读这份摘要，只对 `error`／`fatal` 判红；`EPUBCHECK_JAR` 指 jar（用 `java` 跑），否则用 PATH 上的 `epubcheck`，两者都没有即跳过。`make.py deliver` 的一步（跑在 `to_epub` 之后） |
+| `epubcheck.py` | EPUB 的阅读侧校验：`--record` 在交付后跑 `epubcheck` 并把摘要写进 `dist/epubcheck.json`（总数、按严重度计数、前若干条）；不带参数时读这份摘要，只对 `error`／`fatal` 判红；摘要里记着它所描述那份 EPUB 的 mtime+size，与当前文件不符（或是一份遗留的摘要、没有对应的读数）即按「没有读数」跳过并说明；`EPUBCHECK_JAR` 指 jar（用 `java` 跑），否则用 PATH 上的 `epubcheck`，两者都没有即跳过。`make.py deliver` 的一步（跑在 `to_epub` 之后） |
 
 ## 10. 公共库 `src/python/lib/`（不是入口）
 

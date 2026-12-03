@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -478,6 +479,7 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.analyzer = languages.get("java")
+        self.java = importlib.import_module("ingest.languages.java")
 
     def write(self, name: str, body: str) -> str:
         path = os.path.join(self.tmp.name, name)
@@ -523,12 +525,33 @@ class JavaAnalyzerBranchesTest(unittest.TestCase):
         self.assertEqual(self.analyzer.parse(path).summary, "Contains example types.")
 
     def test_an_import_becomes_its_package_dependency(self):
+        """The prefix comes from `[sources]`, so the case names it instead of a real one."""
         path = self.write(
             "Store.java",
-            "package a.b;\nimport org.h2.engine.Database;\npublic class Store { void open() {} }\n",
+            "package a.b;\nimport com.acme.engine.Database;\npublic class Store { void open() {} }\n",
         )
-        module = self.analyzer.parse(path)
-        self.assertEqual(module.depends_on.get("org.h2"), 1)  # the file's own package
+        with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": "com.acme"}):
+            module = self.analyzer.parse(path)
+        self.assertEqual(module.depends_on.get("com.acme"), 1)
+
+    def test_an_import_outside_the_configured_prefix_is_not_a_dependency(self):
+        path = self.write(
+            "Store.java",
+            "package a.b;\nimport java.util.List;\nimport com.acme.engine.Database;\n"
+            "public class Store { void open() {} }\n",
+        )
+        with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": "com.acme"}):
+            module = self.analyzer.parse(path)
+        self.assertEqual(set(module.depends_on), {"com.acme"})
+
+    def test_without_a_prefix_every_import_counts(self):
+        """No prefix configured: the pattern scopes nothing, which is the only honest
+        answer for a single-tree scan (asserted on the pattern, not through an analyzer
+        instance that may hold its own module copy)."""
+        with mock.patch.dict(self.java._config.SOURCES, {"package_prefix": ""}):
+            self.assertEqual(
+                self.java.import_re().findall("import java.util.List;"), ["java.util"]
+            )
 
 
 class RustAnalyzerBranchesTest(unittest.TestCase):
