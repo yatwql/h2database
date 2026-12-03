@@ -50,20 +50,28 @@ def _strip_ws(text: str) -> str:
 
 
 def _page_texts(pdf_path: str, reader: PdfReader | None = None) -> list[str]:
-    """Each page's text without whitespace; `reader` is a parse of the same file."""
+    """Each page's text as the extractor spells it; `reader` is a parse of the same file.
+
+    Whitespace is kept, because this text travels to the merge as the weld's before-side
+    and is compared character for character with the text of the rewritten file. The
+    callers that only ask whether a sheet says anything strip it where they look.
+    """
     pages = reader.pages if reader is not None else PdfReader(pdf_path).pages
-    return [_strip_ws(page.extract_text() or "") for page in pages]
+    return [page.extract_text() or "" for page in pages]
 
 
 def render_parts(
     page, work_dir: str, pdf_kwargs: dict, headings: list[dict]
-) -> tuple[list[tuple[str, list[int]]], list[dict], list[dict]]:
+) -> tuple[list[tuple[str, list[int], list[str]]], list[dict], list[dict]]:
     """Render front matter and every chapter; returns (parts, outline entries, tables).
 
-    Each part is `(path, pages to keep)`. The sheets a reader would turn past are not
-    removed here: rewriting every part costs a full pypdf read and write each (the
-    fonts get re-serialised), ~20–30s for sixteen parts, and `merge` has to read them
-    anyway. The keep lists travel to the merge, which writes the file once.
+    Each part is `(path, pages to keep, and every page's text)`. The text is read here
+    anyway — it is what decides which sheets a reader would turn past — and it travels to
+    the merge, which hands it to the weld as the before-side of its text check.
+    The sheets a reader would turn past are not removed here: rewriting every part costs a
+    full pypdf read and write each (the fonts get re-serialised), ~20–30s for sixteen
+    parts, and `merge` has to read them anyway. The keep lists travel to the merge, which
+    writes the file once.
 
     The tables are `render/pdf_font_map.py`: one per part, keyed by the digest of the
     face's font program, recording what that part's codes meant. They come off the same
@@ -84,7 +92,7 @@ def render_parts(
 
     by_index = {h["index"]: h for h in headings if "index" in h}
     seen: set[int] = set()
-    rendered: list[tuple[str, list[int]]] = []
+    rendered: list[tuple[str, list[int], list[str]]] = []
     entries: list[dict] = []
     tables: list[dict] = []
     offset = 0
@@ -100,7 +108,7 @@ def render_parts(
     front_texts = _page_texts(front, front_reader)
     front_keep = _kept(front_texts)
     offset += len(front_keep)
-    rendered.append((front, front_keep))
+    rendered.append((front, front_keep, front_texts))
     tables.append(pdf_font_map.collect_part(front, front_reader))
 
     # the cover and the printed TOC belong to the front part only
@@ -121,14 +129,16 @@ def render_parts(
         reader = PdfReader(target)
         texts = _page_texts(target, reader)
         keep = _kept(texts)
-        rendered.append((target, keep))
+        rendered.append((target, keep, texts))
         tables.append(pdf_font_map.collect_part(target, reader))
 
         # the position in `keep`, not the page number in the part: the merge writes the
         # kept sheets consecutively, so a sheet dropped before this one moves it up in
         # the file the outline points into
         for position, local in enumerate(keep):
-            for raw in MARKER_RE.findall(texts[local]):
+            # markers are matched without whitespace: a heading's marker is one span, but
+            # the extractor may break a line inside it
+            for raw in MARKER_RE.findall(_strip_ws(texts[local])):
                 marker = int(raw)  # MARKER_RE only matches digits
                 head = by_index.get(marker)
                 if head is not None and head["index"] not in seen:
@@ -170,7 +180,10 @@ def kept_pages(pdf_path: str) -> list[int]:
 
 
 def merge(
-    parts: list[tuple[str, list[int]]], pdf_path: str, entries: list[dict], tables: list[dict]
+    parts: list[tuple[str, list[int], list[str]]],
+    pdf_path: str,
+    entries: list[dict],
+    tables: list[dict],
 ) -> int:
     """Concatenate the kept sheets of every part and write the outline once.
 
@@ -178,13 +191,20 @@ def merge(
     `render/pdf_font_merge.py` welds the parts' font programs into one per face from it, and
     only when this book asked for that (`pdf_font_merge`, off by default). With the switch
     off the tables are read by nobody and the file is the one the parts already held.
+
+    The kept sheets' text is collected as they are written and travels with them: the merge
+    copies a page object as it stands, so a sheet reads the same in its part and in the
+    merged file, and the weld can compare the rewritten file against the text the render
+    had already taken instead of extracting the merged file a second time.
     """
     writer = PdfWriter()
-    for part, keep in parts:
+    before_texts: list[str] = []
+    for part, keep, texts in parts:
         wanted = set(keep)
         for index, page_obj in enumerate(PdfReader(part).pages):
             if index in wanted:
                 writer.add_page(page_obj)
+                before_texts.append(texts[index])
 
     stack: dict[int, Any] = {}
     for entry in entries:
@@ -201,7 +221,7 @@ def merge(
     writer.write(pdf_path)
     timer.step("merge")
     if pdf_font_merge.enabled():
-        pdf_font_merge.merge_fonts(pdf_path, tables)
+        pdf_font_merge.merge_fonts(pdf_path, tables, before_texts)
         timer.step("weld")
     return len(writer.pages)
 

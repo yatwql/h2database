@@ -603,6 +603,44 @@ class EmptyEdgeTest(unittest.TestCase):
         pages = list(self.split.PdfReader(merged).pages)
         self.assertIn("Chapter One", pages[by_text["Chapter One"]].extract_text())
 
+    def test_the_weld_is_handed_the_page_text_the_split_already_took(self):
+        """The before-side of the weld's text check costs no second pass.
+
+        The render reads every page's text to decide which sheets a reader would turn
+        past, and the merge writes exactly those sheets, page objects as they stand — so
+        the merged file reads back the very strings the render handed over, and the weld
+        does not have to extract the merged file again to know what it started from. The
+        dropped sheet's text is not in the list: it is not a page of the merged file.
+        """
+
+        class SplitPdf:
+            def set_viewport_size(self, _size):
+                pass
+
+            def evaluate(self, script, _payload=None):
+                return [{"html": "x"}] if "holder" in script else None
+
+            def pdf(self, path=None, **_kwargs):
+                target = str(path)
+                pages = (
+                    [["Front"]]
+                    if target.endswith("part-000.pdf")
+                    else [[], ["Chapter One"]]
+                )
+                write_text_pdf(target, pages)
+
+        rendered, entries, tables = self.split.render_parts(SplitPdf(), self.tmp.name, {}, [])
+        merged = os.path.join(self.tmp.name, "merged.pdf")
+        with (
+            mock.patch.object(self.split.pdf_font_merge, "enabled", return_value=True),
+            mock.patch.object(self.split.pdf_font_merge, "merge_fonts") as weld,
+        ):
+            self.split.merge(rendered, merged, entries, tables)
+        before = weld.call_args[0][2]
+        written = [page.extract_text() or "" for page in self.split.PdfReader(merged).pages]
+        self.assertEqual(before, written)
+        self.assertEqual(len(before), 2)  # front + the one kept chapter sheet
+
 
 if __name__ == "__main__":
     unittest.main()

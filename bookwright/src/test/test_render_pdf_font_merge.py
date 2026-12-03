@@ -290,6 +290,79 @@ class WeldCacheTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
 
+class AdoptionTest(unittest.TestCase):
+    """The rule that lets a rewrite replace the merged file: three conditions, all needed.
+
+    The before-side of the text check is the page text the split render already took, not
+    a second extraction of the merged file, so the rule itself is pinned here:
+    a code pointed at the wrong glyph has to read back as a different page of text, and a
+    smaller file must not buy it an adoption.
+    """
+
+    def plan(self) -> dict:
+        tables = [
+            {
+                "a": record(
+                    "Face", [EMPTY, SQUARE, TRIANGLE], [1000, 1000, 1000], {1: "甲", 2: "乙"}
+                )
+            },
+            {
+                "b": record(
+                    "Face", [EMPTY, TRIANGLE, SQUARE], [1000, 1000, 1000], {1: "乙", 2: "甲"}
+                )
+            },
+        ]
+        plans, problem = font_merge._plan(tables)
+        self.assertEqual(problem, "")
+        return plans["Face"]
+
+    def read_back(self, plan: dict, digest: str, codes: list[int]) -> str:
+        """What a reader copies for one part's run of codes, through the welded CMap."""
+        mapping = plan["codes"][digest]
+        return "".join(plan["text"][mapping[code]] or "" for code in codes)
+
+    def test_an_intact_remap_reads_back_the_text_it_started_from(self) -> None:
+        plan = self.plan()
+        before = ["甲乙"]
+        after = [self.read_back(plan, "a", [1, 2])]
+        self.assertEqual(after, before)
+        self.assertEqual(font_merge.adoption_problem(before, after, 100, 60), "")
+
+    def test_one_code_pointed_at_the_wrong_glyph_fails_the_text_check(self) -> None:
+        """A mis-weld must be a different character, not a smaller file.
+
+        Every code is allocated per (outline, width, character); pointing one old code at
+        another's new code is exactly what a wrong union would do, and it leaves the page
+        count and the page order untouched — so the text comparison is the only condition
+        that can catch it.
+        """
+        plan = self.plan()
+        plan["codes"]["a"][1] = plan["codes"]["a"][2]  # code 1 now reads 乙's glyph
+        before = ["甲乙"]
+        after = [self.read_back(plan, "a", [1, 2])]
+        self.assertNotEqual(after, before)
+        self.assertEqual(
+            font_merge.adoption_problem(before, after, 100, 60),
+            "第 1 页文本不同（2 → 2 字符）",
+        )
+
+    def test_a_lost_page_fails_before_the_text_is_compared(self) -> None:
+        self.assertEqual(
+            font_merge.adoption_problem(["甲", "乙"], ["甲"], 100, 60),
+            "页数变了（2 → 1）",
+        )
+
+    def test_a_reading_that_failed_is_no_reading(self) -> None:
+        # `_texts` returns [] when the extractor raises: an empty after-side must not be
+        # read as "no character changed" and adopt on the size alone
+        self.assertEqual(
+            font_merge.adoption_problem(["甲"], [], 100, 60), "页数变了（1 → 0）"
+        )
+
+    def test_a_rewrite_that_is_not_smaller_is_not_adopted(self) -> None:
+        self.assertEqual(font_merge.adoption_problem(["甲"], ["甲"], 60, 60), "没有更小")
+
+
 class SwitchTest(unittest.TestCase):
     def test_the_switch_is_read_through_the_config_and_defaults_off(self) -> None:
         # `enabled()` reads the environment first: a shell that exported it would make

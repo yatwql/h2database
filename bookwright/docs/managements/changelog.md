@@ -13,6 +13,8 @@
 
 ### 变更
 
+- 台账 H2 的 `rf-163`：`weld` 阶段的一半不是焊接，是那两次全文抽取。`render/pdf_split.render_parts` 为了判断哪些面读者会翻过去，本来就读了每份分卷的每一页文本；这份文本现在随 `parts` 一起交到 `merge`（按写入时的页序），`merge_fonts(pdf_path, tables, before_texts)` 因此不必再抽一次合并件——只对改写稿抽一次，那是「改写没动字符」的证据。合并只搬页面对象，同一页在分卷里与在合并件里读回同一串（新用例钉住），所以这个「之前」侧是等价的。采用的判据同时抽成 `adoption_problem()`（页数、逐页文本、更小），抽取失败的空读法按页数不符拒绝。实测同一棵树同一份 HTML 各一次 `deliver --only to_pdf`：`weld` **53.45s → 33.15s（−20.30s）**、`to_pdf` 134.73s → 113.19s；产物 848 页、6,157,631 B，两份构建逐页文本逐字符相同，`verify_pdf` 的 `TEXT_LAYER` 仍绿、`CJK_SPACING` 0.028 不变。开关关着时（`pdf_font_merge` 缺省关）这条路径一步不走。
+
 - 台账 H2 的两条收口（`rf-161`、`rf-162`）：①`rf-161` 的前提被证伪——`merge_fonts` 全仓只有一个调用点，日志里 `复用上次焊接 …` 与 `字体合并 …` 是同一次焊接的两行（相距 36s 的是取回程序之后的逐页内容流改写、整档重存与两端抽文本），不是两次；改的是读法：命中数成了收尾行的括号（`… 逐页文本相同（6/6 面直接取自 data/tmp/weld）`），一次交付每份 PDF 只有一行。实测 `--no-weld-cache` 138.69s／6,159,960 B 对命中 136.40s／6,157,631 B（`weld` 57.22 → 51.85s），与 `rf-160` 的 9.97s 同量级，「少 ≥50s」与「与强制重焊逐字节相同」两条验收按实测不成立。②阶段读数进日志：`lib/_stages.announce()` 一行同做三件事（打 stdout、`log.info("stage <步骤>.<阶段> %.2fs")`、放进 perf 的 sink），`stage_table()` 在命令收尾给一行逐步汇总，`logs/bookwright.log` 里因此有与 stdout 同值的 `stage to_pdf.*` 十行。
 
 - 让 CI 在 `dev` 上真正跑起来（`rf-154`）：触发器加 `dev`；`.ps1` 包装器统一设 UTF-8（`PYTHONUTF8`／`PYTHONIOENCODING`），不再因打印 ❌ 抛 `UnicodeEncodeError`；`WAIT` 判据的 `SLEEP_HOME` 改成常量正斜杠（Windows 上 `os.path.join` 拼出的 `lib\_llm.py` 永不匹配，把合法 `time.sleep` 误判）；`file_length` 的排除目录改为两侧 `normcase(abspath())` 后比较（快照目录在 Windows 上被当成手稿扫）。另：`test_print_pdf` 的两个 `main()` 用例按「浏览器能否启动」跳过，CI 的 fast job 本来就只装包不装浏览器。

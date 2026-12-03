@@ -89,8 +89,8 @@ _GLYPH_TABLES = (
 def enabled() -> bool:
     """Whether this book asked for one program per face (`pdf_font_merge`).
 
-    `BOOK_PDF_FONT_MERGE=0/1` overrides the book for one run: the weld costs about a
-    minute per artifact and buys 31% of its size, which is a release decision rather
+    `BOOK_PDF_FONT_MERGE=0/1` overrides the book for one run: the weld costs about half
+    a minute per artifact and buys 31% of its size, which is a release decision rather
     than something every preview should pay for.
     """
     override = os.environ.get("BOOK_PDF_FONT_MERGE", "").strip().lower()
@@ -229,13 +229,20 @@ def summary_line(name: str, result: dict) -> str:
     return line
 
 
-def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
+def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> dict:
     """Weld the merged file's per-part programs into one per face, in place.
 
-    `tables` is what `render_parts` collected (`render/pdf_font_map.py`). The rewrite is
-    written beside the file and swapped in only when it keeps the page count, keeps every
-    page's text and is smaller; otherwise the merged bytes stay and the result says why.
-    Never raises: a failed pass must not fail a build.
+    `tables` is what `render_parts` collected (`render/pdf_font_map.py`). `before_texts` is
+    every kept page's text, read while its part was rendered (`render/pdf_split.py`): the
+    merge copies a page object as it stands, so the merged file reads back the same string
+    and the before-side of the text check needs no second pass over the document. Only the
+    rewritten file is extracted here, because that reading is the evidence that the remap
+    changed no character.
+
+    The rewrite is written beside the file and swapped in only when it keeps the page
+    count, keeps every page's text and is smaller (`adoption_problem`); otherwise the
+    merged bytes stay and the result says why. Never raises: a failed pass must not fail a
+    build.
     """
     result: dict[str, Any] = {
         "applied": False,
@@ -269,7 +276,6 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
     tmp = pdf_path + ".merged-fonts.tmp"
     try:
         result["before"] = os.path.getsize(pdf_path)
-        before_texts = _texts(pdf_path)
         result["pages"] = len(before_texts)
         with pdf.open(pdf_path) as document:
             found, program = _fonts(document, result)
@@ -291,13 +297,9 @@ def merge_fonts(pdf_path: str, tables: list[dict]) -> dict:
                 compress_streams=True,
             )
         result["after"] = os.path.getsize(tmp)
-        after_texts = _texts(tmp)
-        if len(after_texts) != len(before_texts):
-            result["reason"] = f"页数变了（{len(before_texts)} → {len(after_texts)}）"
-        elif after_texts != before_texts:
-            result["reason"] = _text_gap(before_texts, after_texts)
-        elif result["after"] >= result["before"]:
-            result["reason"] = "没有更小"
+        result["reason"] = adoption_problem(
+            before_texts, _texts(tmp), result["before"], result["after"]
+        )
         if result["reason"]:
             log.info("字体合并未采用：%s（%s）", name, result["reason"])
             return result
@@ -818,15 +820,37 @@ def _rewrite_forms(document: Any, resources: Any, translations: dict) -> bool:
 
 
 def _texts(pdf_path: str) -> list[str]:
-    """Every page's text, whitespace kept: the comparison that a merge changed no character.
+    """Every page's text of the rewritten file, whitespace kept.
 
-    Both ends of the comparison are extracted here, in one process, from the two files —
-    the merged one and the rewritten one — so nothing else can differ between them.
+    One pass, in this process, over the file the rewrite just wrote: this is the reading
+    the adoption rule books as its evidence, so it is taken from the artifact itself and
+    not from anything the rewrite could have talked itself into.
     """
     try:
         return [page.extract_text() or "" for page in PdfReader(pdf_path).pages]
     except Exception:
         return []
+
+
+def adoption_problem(
+    before: list[str], after: list[str], before_bytes: int, after_bytes: int
+) -> str:
+    """Why the rewritten file may not replace the merged one, or `""` when it may.
+
+    Three conditions, all needed: the page count survives (a truncated file is also a
+    smaller file), every page's text is character-for-character the same (a code pointed
+    at the wrong glyph is a different character, whatever the file's size says), and the
+    file got smaller (otherwise the pass bought nothing and only risked the merge). A
+    reading that failed comes back empty and is therefore a page-count mismatch: no
+    reading is not the same reading.
+    """
+    if len(after) != len(before):
+        return f"页数变了（{len(before)} → {len(after)}）"
+    if after != before:
+        return _text_gap(before, after)
+    if after_bytes >= before_bytes:
+        return "没有更小"
+    return ""
 
 
 def _text_gap(before: list[str], after: list[str]) -> str:

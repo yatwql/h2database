@@ -274,7 +274,7 @@ class CollectTest(unittest.TestCase):
         rendered, entries, tables = split.render_parts(FixturePage(first, second), work, {}, [])
         merged = os.path.join(self.tmp.name, "merged.pdf")
         self.assertEqual(len(tables), len(rendered))
-        self.assertEqual(font_map.unaccounted(tables, [path for path, _keep in rendered]), [])
+        self.assertEqual(font_map.unaccounted(tables, [path for path, _keep, _pages in rendered]), [])
         self.assertEqual(split.merge(rendered, merged, entries, tables), 2)
 
     @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
@@ -289,7 +289,9 @@ class CollectTest(unittest.TestCase):
         with mock.patch.object(split.pdf_font_merge, "enabled", return_value=False):
             for index, tables in enumerate((self.book.tables, [{}, {}])):
                 path = os.path.join(self.tmp.name, f"merged-{index}.pdf")
-                split.merge([(part, [0]) for part in self.book.parts], path, [], tables)
+                split.merge(
+                    [(part, [0], split._page_texts(part)) for part in self.book.parts], path, [], tables
+                )
                 merged.append(hashlib.sha256(open(path, "rb").read()).hexdigest())
         self.assertEqual(merged[0], merged[1])
 
