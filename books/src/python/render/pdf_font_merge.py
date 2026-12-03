@@ -51,6 +51,13 @@ SWITCH = "pdf_font_merge"
 MAX_CODES = 0xFFFF
 # a CMap block states at most 100 entries; the spec's limit, not ours
 CMAP_BLOCK = 100
+# The one code a reader is entitled to read as a word gap. A face whose `/ToUnicode` has
+# no space leaves the reader's space code at `" "`, and every glyph spelled 0x20 then
+# takes that reader's own space width instead of the `/W` entry — pypdf's gap test counts
+# the glyph as 1/5 em wide and inserts a space after it wherever the run moves further.
+# So the code is only ever given to the character it names; otherwise it stays unassigned.
+SPACE_CODE = 0x20
+SPACE = " "
 # tables that name glyphs: a welded program has a different glyph set, so any table
 # written against the part's numbering is dropped rather than left to disagree with it
 _GLYPH_TABLES = (
@@ -244,12 +251,26 @@ def _allocate(plan: dict, key: tuple, digest: str, gid: int) -> int | None:
     """Give one (outline, width, character) its new code; None past the two-byte limit."""
     if len(plan["sources"]) > MAX_CODES:
         return None
+    if len(plan["sources"]) == SPACE_CODE and key[2] != SPACE:
+        _unassigned(plan)
     cid = len(plan["sources"])
     plan["cid_of"][key] = cid
     plan["sources"].append((digest, gid))
     plan["widths"].append(key[1])
     plan["text"].append(key[2])
     return cid
+
+
+def _unassigned(plan: dict) -> None:
+    """Leave one code drawing nothing but its `.notdef` placeholder (see `SPACE_CODE`).
+
+    The code keeps the face's default width, which `/W` therefore does not state, and no
+    `/ToUnicode` entry — so a reader that asks what the code says finds a gap, never a
+    glyph it would measure as one.
+    """
+    plan["sources"].append(None)
+    plan["widths"].append(plan["widths"][0])
+    plan["text"].append(None)
 
 
 # ---- the weld: one program per face ---------------------------------------
@@ -275,12 +296,18 @@ def _weld(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, str]:
         index = 0
         while index < len(plan["sources"]):
             if index:
-                digest, gid = plan["sources"][index]
-                source = font_for(digest)
-                glyph = copy.deepcopy(source["glyf"][source.getGlyphOrder()[gid]])
-                if glyph.isComposite():
-                    for component in glyph.components:
-                        component.glyphName = f"c{_component_cid(plan, digest, component, source)}"
+                origin = plan["sources"][index]
+                if origin is None:  # an unassigned code draws the placeholder
+                    glyph = copy.deepcopy(glyphs[".notdef"])
+                else:
+                    digest, gid = origin
+                    source = font_for(digest)
+                    glyph = copy.deepcopy(source["glyf"][source.getGlyphOrder()[gid]])
+                    if glyph.isComposite():
+                        for component in glyph.components:
+                            component.glyphName = (
+                                f"c{_component_cid(plan, digest, component, source)}"
+                            )
                 glyphs[f"c{index}"] = glyph
                 names.append(f"c{index}")
             index += 1

@@ -90,6 +90,29 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plans, {})
         self.assertIn("/CIDToGIDMap", problem)
 
+    def test_the_space_code_is_left_to_the_space(self) -> None:
+        glyphs = [EMPTY] + [bytes([code]) * 16 for code in range(1, 34)]
+        table = record(
+            "Face", glyphs, [1000] * 34, {code: chr(0x4E00 + code) for code in range(1, 34)}
+        )
+        plans, _problem = font_merge._plan([{"a": table}])
+        plan = plans["Face"]
+        self.assertNotIn(font_merge.SPACE_CODE, plan["codes"]["a"].values())
+        self.assertIsNone(plan["sources"][font_merge.SPACE_CODE])
+        self.assertIsNone(plan["text"][font_merge.SPACE_CODE])
+        # 33 shapes plus `.notdef` and the unassigned code
+        self.assertEqual(len(plan["sources"]), 35)
+
+    def test_a_space_glyph_keeps_the_space_code(self) -> None:
+        glyphs = [EMPTY] + [bytes([code]) * 16 for code in range(1, 33)]
+        text = {code: chr(0x4E00 + code) for code in range(1, 32)}
+        text[font_merge.SPACE_CODE] = font_merge.SPACE
+        table = record("Face", glyphs, [1000] * 33, text)
+        plans, _problem = font_merge._plan([{"a": table}])
+        plan = plans["Face"]
+        self.assertEqual(plan["codes"]["a"][font_merge.SPACE_CODE], font_merge.SPACE_CODE)
+        self.assertEqual(plan["text"][font_merge.SPACE_CODE], font_merge.SPACE)
+
 
 class WidthsTest(unittest.TestCase):
     def test_widths_come_out_flat_with_one_run_per_value(self) -> None:
