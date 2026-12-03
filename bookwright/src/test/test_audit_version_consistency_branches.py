@@ -63,17 +63,6 @@ class VersionConsistencyRulesTest(unittest.TestCase):
         problems = self.mod.cover_problems()
         self.assertTrue(any("v9.9" in problem for problem in problems), problems)
 
-    def test_an_artifact_text_is_none_when_it_cannot_be_read(self):
-        broken = os.path.join(self.root, "dist", "broken.pdf")
-        os.makedirs(os.path.dirname(broken), exist_ok=True)
-        with open(broken, "wb") as fh:
-            fh.write(b"not a pdf")
-        self.assertIsNone(self.mod.artifact_text(broken))
-
-    def test_html_text_is_read_directly(self):
-        path = self.write("dist/test-book.html", "<p>正文</p>")
-        self.assertIn("正文", self.mod.artifact_text(path) or "")
-
     def test_json_mode_reports_every_section(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -165,30 +154,11 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
         self.write("data/manuscript/cover.md", "# 测试之书\n\n正文\n")
         self.assertEqual(self.mod.cover_problems(), [])
 
-    def test_a_pdf_artifact_is_read_through_the_pdf_reader(self):
-        page = mock.Mock()
-        page.extract_text.return_value = "封面"
-        reader = mock.Mock()
-        reader.pages = [page]
-        fake = mock.Mock()
-        fake.PdfReader.return_value = reader
-        path = os.path.join(self.root, "dist", "test-book.pdf")
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        open(path, "wb").close()
-        with mock.patch.dict(sys.modules, {"pypdf": fake}):
-            self.assertEqual(self.mod.artifact_text(path), "封面")
-
     def test_a_cover_that_spells_the_software_name_is_reported(self):
         name, _chinese = self.app_names()
         self.write("data/manuscript/cover.md", f"# 测试之书\n\n{name}\n")
         problems = self.mod.book_name_problems()
         self.assertTrue(any("cover.md" in problem for problem in problems), problems)
-
-    def test_an_unreadable_artifact_is_skipped(self):
-        path = self.write("dist/test-book.html", "<p>正文</p>")
-        with mock.patch.object(self.mod, "artifact_text", return_value=None):
-            with mock.patch.object(self.mod._config, "merged_html", lambda: path):
-                self.assertEqual(self.mod.book_name_problems(), [])
 
     def test_an_artifact_is_not_scanned_a_second_time(self):
         # the manuscript is the source of that sentence; scanning rendered text again
@@ -204,9 +174,7 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
             "data/manuscript/ch1-test.md",
             f"# 第1章 测试\n\n正文。\n\n## 致谢\n\n本书由 {name} 产出。\n",
         )
-        with mock.patch.object(
-            self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)
-        ):
+        with mock.patch.object(self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)):
             self.assertEqual(self.mod.book_name_problems(), [])
 
     def test_the_same_name_outside_the_acknowledgements_is_reported(self):
@@ -215,9 +183,7 @@ class VersionConsistencyExtraBranchesTest(unittest.TestCase):
             "data/manuscript/ch1-test.md",
             f"# 第1章 测试\n\n本书由 {name} 产出。\n",
         )
-        with mock.patch.object(
-            self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)
-        ):
+        with mock.patch.object(self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(chapter)):
             problems = self.mod.book_name_problems()
         self.assertTrue(any("outside 致谢" in problem for problem in problems), problems)
 
@@ -239,6 +205,7 @@ class AcknowledgementScopeTest(unittest.TestCase):
 
     def test_a_section_after_the_credit_returns_to_scope(self):
         from lib._version import APP_NAME as name
+
         path = self.chapter(
             f"# 第1章\n\n## 致谢\n\n本书由 {name} 产出。\n\n## 延伸阅读\n\n再看 {name}。\n"
         )
@@ -248,6 +215,7 @@ class AcknowledgementScopeTest(unittest.TestCase):
 
     def test_a_credit_at_the_end_of_the_file_is_allowed(self):
         from lib._version import APP_NAME as name
+
         path = self.chapter(f"# 第1章\n\n## 致谢\n\n本书由 {name} 产出。\n")
         with mock.patch.object(self.mod._config, "MANUSCRIPT_DIR", os.path.dirname(path)):
             self.assertEqual(self.mod.book_name_problems(), [])

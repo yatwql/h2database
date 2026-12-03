@@ -14,6 +14,10 @@ log reader splits it — so its shape lives here rather than in either side:
 
 `name` carries no spaces (a reader can split on them) and the seconds carry two
 decimals, so the printed values add up to the step's own total to within rounding.
+
+A name that breaks that rule is refused where it is written, not dropped where it is
+read: `parse` cannot tell a stage line from a stray sentence, so a spaced name would
+simply vanish from the readings.
 """
 
 from __future__ import annotations
@@ -27,9 +31,22 @@ STAGE_RE = re.compile(r"^\s*stage\s+(\S+)\s+([0-9]+(?:\.[0-9]+)?)s\s*$")
 """`  stage <name> <seconds>s`, the one line `Timer.step` prints."""
 
 
+def checked_name(name: str) -> str:
+    """`name` if the line it prints would parse back, else a `ValueError`.
+
+    The line is the interface (see the module docstring): `  stage <name> <seconds>s`,
+    with the name one whitespace-free token. A name with a space, a tab, or nothing in
+    it would produce a line `parse` skips — so the mistake is reported by whoever writes
+    the name, at the line that wrote it.
+    """
+    if not name or name.split() != [name]:
+        raise ValueError(f"阶段名必须是单个不含空白的词，否则 parse 会整行丢弃：{name!r}")
+    return name
+
+
 def format_line(name: str, seconds: float) -> str:
     """The line one stage prints."""
-    return f"  stage {name} {float(seconds):.2f}s"
+    return f"  stage {checked_name(name)} {float(seconds):.2f}s"
 
 
 class Timer:
@@ -46,7 +63,12 @@ class Timer:
         self.entries: list[tuple[str, float]] = []
 
     def step(self, name: str) -> float:
-        """Close the current phase; returns its seconds, rounded as printed."""
+        """Close the current phase; returns its seconds, rounded as printed.
+
+        Raises `ValueError` for a name the printed line could not carry: a phase that
+        disappears from the readings is worse than a step that refuses to run.
+        """
+        checked_name(name)
         now = time.perf_counter()
         elapsed = round(now - self._since, 2)
         self._since = now
@@ -68,10 +90,6 @@ class Timer:
         finally:
             self._since += time.perf_counter() - resumed
 
-    def total(self) -> float:
-        """What the phases marked so far add up to."""
-        return round(sum(seconds for _name, seconds in self.entries), 2)
-
 
 def parse(text: str) -> list[tuple[str, float]]:
     """(name, seconds) for every stage line in `text`, in the order printed."""
@@ -89,15 +107,20 @@ def parse(text: str) -> list[tuple[str, float]]:
 DELIVERY_COMMANDS = ("deliver", "print")
 
 
-def record(command: str, timed: list[tuple[str, float]], total: float,
-           stages: list[tuple[str, float]] | None = None) -> None:
+def record(
+    command: str,
+    timed: list[tuple[str, float]],
+    total: float,
+    stages: list[tuple[str, float]] | None = None,
+) -> None:
     """Write one delivery run's step and phase timings to the perf window."""
     if command not in DELIVERY_COMMANDS or not (timed or stages):
         return
     from lib import _perfhistory
 
-    steps = [{"step": f"{command}.{name}", "seconds": round(seconds, 2)}
-             for name, seconds in timed]
-    steps += [{"step": f"{command}.{name}", "seconds": round(seconds, 2)}
-              for name, seconds in (stages or [])]
+    steps = [{"step": f"{command}.{name}", "seconds": round(seconds, 2)} for name, seconds in timed]
+    steps += [
+        {"step": f"{command}.{name}", "seconds": round(seconds, 2)}
+        for name, seconds in (stages or [])
+    ]
     _perfhistory.record(command, total, steps)

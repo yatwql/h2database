@@ -56,6 +56,33 @@ class ArchitectureRulesTest(unittest.TestCase):
                 [],
             )
 
+    # -- adapters name no tree ---------------------------------------------
+    def test_an_adapter_that_spells_the_package_prefix_is_reported(self):
+        """The escaped spelling (`com\\.example`) is what the plain vocabulary match cannot see."""
+        body = (
+            '"""d"""\n'
+            'PATTERN = r"^\\s*import\\s+(?:static\\s+)?(com\\.example\\.[\\w.]+?)"\n'
+        )
+        with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "com.example"}):
+            found = self.problems("ingest/languages/java.py", body)
+            self.assertTrue(any("adapter names the analysed tree" in p for p in found), found)
+            self.assertTrue(any("com.example" in p for p in found), found)
+            clean = self.problems("ingest/languages/kotlin.py", '"""d"""\n')
+            self.assertEqual([p for p in clean if "adapter names" in p], [])
+
+    def test_the_adapter_rule_reads_the_prefix_from_the_configuration(self):
+        body = 'X = "org.h2"\n'
+        with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "org.example"}):
+            self.assertEqual(self.mod._adapter_name_problems("ingest/languages/c.py", body), [])
+            self.assertEqual(
+                len(self.mod._adapter_name_problems("ingest/languages/c.py", 'X = "org.example"\n')),
+                1,
+            )
+
+    def test_the_adapter_rule_only_speaks_about_adapters(self):
+        with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "org.h2"}):
+            self.assertEqual(self.mod._adapter_name_problems("render/x.py", 'X = "org.h2"\n'), [])
+
     # -- dependency matrix ------------------------------------------------
     def test_lib_may_not_import_an_engine(self):
         self.assert_rule("lib/x.py", '"""d"""\nfrom audit import smart\n', "may not import")

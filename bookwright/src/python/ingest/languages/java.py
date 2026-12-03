@@ -7,10 +7,9 @@ import os
 import re
 
 from ingest.languages._base import Analyzer, Module, Unit, first_sentence
-from lib import _fsutil, _mdutil
+from lib import _config, _fsutil, _mdutil
 
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.MULTILINE)
-IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?(org\.h2\.[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE)
 TYPE_RE = re.compile(
     r"^\s*public\s+(?:final\s+|abstract\s+|sealed\s+|non-sealed\s+)*"
     r"(?:class|interface|enum|record)\s+(\w+)",
@@ -63,6 +62,21 @@ NAMED_TAGS = ("@param", "@throws", "@exception", "@see", "@serialField")
 # A letter, so a message made only of references (`: lazy`, `: this`) is not a reason.
 LETTER_RE = re.compile(r"[^\W\d_]")
 QUOTES = ('"', "'")
+
+
+def import_re() -> re.Pattern[str]:
+    """The imports this tree makes inside its own package.
+
+    The prefix comes from `[sources].package_prefix`: an adapter that spells the analysed
+    tree out knows one book, and this toolchain analyses whatever `[sources]` points at.
+    With no prefix configured every import counts, which is the only answer a single-tree
+    scan can give.
+    """
+    prefix = str(_config.SOURCES.get("package_prefix") or "").strip()
+    scope = re.escape(prefix) + r"\." if prefix else ""
+    return re.compile(
+        rf"^\s*import\s+(?:static\s+)?({scope}[\w.]+?)(?:\.\w+)?\s*;", re.MULTILINE
+    )
 
 
 class JavaAnalyzer(Analyzer):
@@ -131,7 +145,7 @@ class JavaAnalyzer(Analyzer):
             for name in names[:1]
         ]
         deps: dict[str, int] = {}
-        for target in IMPORT_RE.findall(text):
+        for target in import_re().findall(text):
             parent = target.rsplit(".", 1)[0]
             deps[parent] = deps.get(parent, 0) + 1
         return Module(
@@ -253,7 +267,7 @@ class JavaAnalyzer(Analyzer):
 
     @staticmethod
     def _simple(name: str) -> str:
-        """`H2.DbException` -> its last segment: the type as the reader names it."""
+        """`a.b.Type` -> its last segment: the type as the reader names it."""
         return name.rsplit(".", 1)[-1]
 
     @staticmethod

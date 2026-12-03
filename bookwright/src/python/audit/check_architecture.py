@@ -230,6 +230,39 @@ def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
     ]
 
 
+# An adapter reads one tree by its structure, never by its name: the only tree name it
+# may see is the configuration's own. `[sources].package_prefix` is how that name reaches
+# code, and code spells it escaped (`com\.example`) or as a path (`com/example`) as often
+# as plainly — the spellings a plain substring match cannot see, which is how one adapter
+# kept a book's name through the vocabulary rule.
+ADAPTER_PATH = os.path.join("ingest", "languages")
+
+
+def source_prefix() -> str:
+    """The analysed tree's package prefix, as `[sources]` declares it ('' when none)."""
+    return str(_config.SOURCES.get("package_prefix") or "").strip()
+
+
+def identifier_pattern(name: str) -> re.Pattern[str]:
+    r"""`com.example` in the spellings code gives a package: dotted, escaped, slashed."""
+    parts = [re.escape(part) for part in re.split(r"[./\\]+", name) if part]
+    separator = r"(?:\\?\.|/)"
+    return re.compile(rf"(?<![\w]){separator.join(parts)}(?![\w])")
+
+
+def _adapter_name_problems(rel: str, source: str) -> list[str]:
+    """A language adapter must not name the tree it analyses."""
+    if ADAPTER_PATH.replace(os.sep, "/") not in rel.replace(os.sep, "/"):
+        return []
+    prefix = source_prefix()
+    if not prefix or not identifier_pattern(prefix).search(source):
+        return []
+    return [
+        f"{rel}: an adapter names the analysed tree ({prefix!r}); read the prefix from "
+        "`[sources].package_prefix` instead"
+    ]
+
+
 def _path_literal_problems(rel: str, layer: str, name: str, source: str) -> list[str]:
     if layer == "lib" or name == "check_architecture":
         return []
@@ -437,6 +470,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _write_problems(tree, rel, layer, source)
     problems += _path_literal_problems(rel, layer, name, source)
     problems += _book_literal_problems(rel, name, source)
+    problems += _adapter_name_problems(rel, source)
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
     problems += _shape_problems(tree, rel, layer)

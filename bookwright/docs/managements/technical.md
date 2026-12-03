@@ -363,7 +363,7 @@
 | `pdf_from_html.py` | 现成 HTML → PDF | 不重建 HTML 的旁路；独立工具，不进 `deliver` 组 |
 | `verify_pdf.py` | PDF + HTML | 校验页数、A4、旋转、字体嵌入、体积、大纲与标题一一对应、目录链接落点、以及 `COLUMN`（每行 em 数在阅读区间内、栏宽 ≤ 可印宽度） |
 | `to_epub.py` | 合并稿 → EPUB | pandoc 生成，元数据经 `--metadata-file` 传入；写完 EPUB 后调用 `epubcheck`（有 jar 或可执行文件时）把阅读侧读数写进 `dist/epubcheck.json`，缺工具只说一句不判红 |
-| `epubcheck.py` | EPUB | 阅读侧校验的两半：`record()` 交付时跑工具并写 `dist/epubcheck.json`（消息总数、按严重度计数、前若干条），`judge()` 是 `deliver` 组的一步（跑在 EPUB 产出之后），只对 `error`/`fatal` 判红；`EPUBCHECK_JAR` 指向 jar（用 PATH 上的 `java` 跑），否则用 PATH 上的 `epubcheck`；读数不存在即跳过 |
+| `epubcheck.py` | EPUB | 阅读侧校验的两半：`record()` 交付时跑工具并写 `dist/epubcheck.json`（消息总数、按严重度计数、前若干条），`judge()` 是 `deliver` 组的一步（跑在 EPUB 产出之后），只对 `error`/`fatal` 判红；`EPUBCHECK_JAR` 指向 jar（用 PATH 上的 `java` 跑），否则用 PATH 上的 `epubcheck`；读数不存在、或读数记录的 EPUB 指纹（`mtime`+`size`）与目录里那份不符即跳过——一次旧交付的读数不能算作本次交付的证据 |
 | `archive.py` | 手稿 + `dist/` → `data/archive/<书>/<日期>/` | 只进不出、不入构建；保留窗口取 `base.json [archive] retention_days`（默认 45 天） |
 | `verify_epub.py` | EPUB | 校验 mimetype 首条未压缩、容器与 OPF 可解析、清单与阅读顺序、导航可达、体积 |
 
@@ -385,7 +385,8 @@
 （`deliver.to_pdf.weld`、`print.print_pdf.shared-forms`…）。一次 `to_pdf` 因此能分开看
 渲染分卷、附件合并、字体焊接、大纲、目录链接、文本层与压缩各占多少：同一份 HTML 的
 `to_pdf` 实测在 80s 到 187s 之间摆动，步骤中位数看不见尾部，只有阶段读数能指出是哪一段在抖。
-阶段行是渲染器与运行器之间唯一的接口：格式写在 `lib/_stages`，两侧都不另写一份解析规则。
+阶段行是渲染器与运行器之间唯一的接口：格式写在 `lib/_stages`，两侧都不另写一份解析规则；
+名字必须是单个不含空白的词，写错的那个阶段名由 `Timer.step` 当场抛错——`parse` 分不出阶段行与普通句子，只会把整行丢掉。
 
 压缩只由**最后一个写入者**做：pypdf 的每次重写都会让已有压缩失效，提前压缩不产生收益。
 但文本层修复一旦改写 CMap，它自己就是最后一个写入者：gs 按字形的 Unicode 重建

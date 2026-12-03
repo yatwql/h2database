@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -58,11 +59,43 @@ class StageLineTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(_stages.parse(text), [])
 
-    def test_the_total_is_the_sum_of_the_marks(self):
+    def test_a_name_with_a_space_is_refused_rather_than_dropped(self):
+        """`parse` splits the line on spaces, so a spaced name would vanish from the readings."""
+        with self.assertRaises(ValueError):
+            _stages.format_line("text layer", 1.0)
         timer = _stages.Timer(out=io.StringIO())
-        timer.step("a")
-        timer.step("b")
-        self.assertAlmostEqual(timer.total(), sum(s for _n, s in timer.entries), places=2)
+        with self.assertRaises(ValueError):
+            timer.step("text layer")
+        self.assertEqual(timer.entries, [])
+        for name in ("", " text", "text\tlayer"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                _stages.format_line(name, 1.0)
+
+    def test_a_hyphenated_name_round_trips_through_the_line(self):
+        line = _stages.format_line("text-layer", 7.4512)
+        self.assertEqual(_stages.parse(line), [("text-layer", 7.45)])
+        out = io.StringIO()
+        timer = _stages.Timer(out=out)
+        timer.step("text-layer")
+        self.assertEqual([name for name, _s in _stages.parse(out.getvalue())], ["text-layer"])
+
+    def test_a_paused_interval_is_not_counted_in_the_stage_that_follows(self):
+        """A nested timer reports what runs inside `paused()`; the outer phase must skip it.
+
+        The clock is scripted: open at 0.0, the nested work runs from 10.0 to 15.0, and
+        the outer phase is closed at 16.0. The 5s inside the pause belong to the nested
+        timer, so the outer phase is 16.0 - 5.0 = 11.0 — dropping the `resumed` offset
+        reports 16.0, and `-=` instead of `+=` reports 21.0.
+        """
+        out = io.StringIO()
+        with mock.patch.object(_stages.time, "perf_counter", side_effect=[0.0, 10.0, 15.0, 16.0]):
+            timer = _stages.Timer(out=out)
+            with timer.paused():
+                pass
+            elapsed = timer.step("merge")
+        self.assertEqual(elapsed, 11.0)
+        self.assertEqual(timer.entries, [("merge", 11.0)])
+        self.assertIn("stage merge 11.00s", out.getvalue())
 
 
 if __name__ == "__main__":

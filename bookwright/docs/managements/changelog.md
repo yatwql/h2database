@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 台账 H2 的六条收口（`rf-149`、`rf-150`、`rf-151`、`rf-152`、`rf-153`、`rf-155`，各有用例或实测）：`render/epubcheck.py` 的读数不再跨交付生效——`record()` 先删旧摘要，摘要里记下 EPUB 的 `mtime`+`size`，`judge()` 拿摘要自己的文件名去同一交付目录比对，于是「没跑过」与「跑了但描述的是另一份文件」分开报；`lib/_stages.py` 的阶段名必须是单个不含空白的词，写错当场 `ValueError`（此前那一行被 `parse` 静默丢弃），并删掉无人调用的 `Timer.total()`、给 `paused()` 补上脚本化时钟的用例；`audit/version_consistency.artifact_text()` 与其四条用例删除；`ingest/languages/java.py` 的 import 前缀改由 `[sources].package_prefix` 推导，`check_architecture` 增一条「适配器不得写出所分析树的名字」（`com.example`／`com\.example`／`com/example` 三种写法都判）——此前词表按整词匹配，转义写法正是这样漏过去的。`rf-155` 只出结论：三次 `to_pdf` 137.84／143.96／142.94 s，方差随 load average（0.76 → 2.09）落在 `weld` 与 `render-parts` 两段，不改代码。
 - 评审与本轮核对里「已知未认领」的事项全部立项：`rf-149`（`dist/epubcheck.json` 不随 EPUB 失效）、`rf-150`（阶段名含空格被静默丢弃）、`rf-151`（`_stages` 的死代码与测试缺口）、`rf-152`（`artifact_text()` 成死代码）、`rf-153`（适配器里的书名字面量，既有问题）、`rf-154`（Windows CI job 从未执行）、`rf-155`（`to_pdf` 方差有读数未解释）。
 
 - `templates.toml` 增 `[tokens]`：整段通稿（致谢的工具署名、文末免责声明）从手稿搬进模板，手稿只留 `{{ack_toolchain}}`／`{{disclaimer}}`，段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`。这样「书里不出现工具名」与「致谢里署名」不再冲突，换语言只改模板；模板缺项时合并稿残留令牌并判红。`plan-38` 记后续候选（兼容性段、阅读指南开篇、评审者致谢段）。

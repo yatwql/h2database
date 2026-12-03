@@ -36,7 +36,6 @@ import json
 import os
 import re
 import sys
-import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -55,9 +54,7 @@ def management_docs() -> list[str]:
     one `TOOL_VERSION` says.
     """
     directory = os.path.join(_config.DOCS_DIR, "managements")
-    roots = [
-        os.path.join(_config.BOOK_ROOT, name) for name in ("README.md", "CLAUDE.md")
-    ]
+    roots = [os.path.join(_config.BOOK_ROOT, name) for name in ("README.md", "CLAUDE.md")]
     docs = sorted(glob.glob(os.path.join(directory, "*.md")))
     return [*[path for path in roots if os.path.isfile(path)], *docs]
 
@@ -326,33 +323,6 @@ def contents_problems() -> list[str]:
             f"book.toml [chapters.numbering] 与章节 H1 不一致：配置 {declared}，手稿 {found}"
         )
     return problems
-
-
-def artifact_text(path: str) -> str | None:
-    """Readable text of a delivered artifact, or None when it cannot be read.
-
-    A PDF is only read on its first pages: the cover and the running head live
-    there, and reading the whole file would cost more than the check is worth.
-    """
-    if path.endswith(".html"):
-        return _fsutil.read_text(path)
-    if path.endswith(".pdf"):
-        try:
-            from pypdf import PdfReader
-
-            reader = PdfReader(path)
-        except Exception:
-            return None
-        return "".join((page.extract_text() or "") for page in reader.pages[:5])
-    try:
-        with zipfile.ZipFile(path) as archive:
-            return "".join(
-                archive.read(name).decode("utf-8", "ignore")
-                for name in archive.namelist()
-                if name.endswith((".opf", ".xhtml", ".html"))
-            )
-    except (OSError, zipfile.BadZipFile):
-        return None
 
 
 ACK_SECTION = "## 致谢"

@@ -202,6 +202,71 @@ class EpubCheckTest(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("没有 epubcheck 读数", detail)
 
+    # -- a summary speaks for one file ------------------------------------
+    def test_a_summary_of_an_older_epub_does_not_pass_the_new_one(self):
+        self.check.record(self.epub, runner=self.runner({"messages": []}))
+        with open(self.epub, "ab") as handle:
+            handle.write(b"a rebuild rewrote the file")
+        ok, detail = self.check.judge(self.summary)
+        self.assertTrue(ok)  # skipped, not passed: the reading is about another file
+        self.assertIn("描述的是另一份 EPUB", detail)
+        self.assertNotIn("没有 epubcheck 读数", detail)
+
+    def test_the_two_skips_are_told_apart(self):
+        absent, without = self.check.judge(self.summary)
+        self.assertTrue(absent)
+        with open(self.summary, "w", encoding="utf-8") as handle:
+            json.dump({"messages": 0, "severity": {}, "file": "book.epub"}, handle)
+        unknown, detail = self.check.judge(self.summary)
+        self.assertTrue(unknown)
+        self.assertIn("没有记下它描述的是哪份 EPUB", detail)
+        self.assertNotEqual(without, detail)
+
+    def test_a_refreshed_summary_describes_the_new_epub(self):
+        first = self.check.record(self.epub, runner=self.runner({"messages": []}))
+        with open(self.epub, "ab") as handle:
+            handle.write(b"rebuilt")
+        second = self.check.record(self.epub, runner=self.runner({"messages": []}))
+        self.assertNotEqual(first["epub"], second["epub"])
+        self.assertEqual(self.check.identity(self.epub), second["epub"])
+        self.assertTrue(self.check.judge(self.summary)[0])
+        self.assertIn("没有 error", self.check.judge(self.summary)[1])
+
+    def test_a_missing_tool_after_a_good_run_leaves_no_summary_behind(self):
+        self.check.record(self.epub, runner=self.runner(REPORT))
+        self.assertTrue(os.path.exists(self.summary))
+        with (
+            mock.patch.object(self.check.shutil, "which", return_value=None),
+            redirect_stdout(StringIO()),
+        ):
+            self.assertIsNone(self.check.record(self.epub))
+        self.assertFalse(os.path.exists(self.summary))
+        ok, detail = self.check.judge(self.summary)
+        self.assertTrue(ok)
+        self.assertIn("没有 epubcheck 读数", detail)
+
+    def test_a_failed_run_deletes_the_previous_delivery_s_summary(self):
+        self.check.record(self.epub, runner=self.runner(REPORT))
+
+        def fails(cmd, epub_path, report_path):
+            raise OSError("disk on fire")
+
+        with redirect_stdout(StringIO()):
+            self.assertIsNone(self.check.record(self.epub, runner=fails))
+        self.assertFalse(os.path.exists(self.summary))
+        self.assertTrue(self.check.judge(self.summary)[0])
+
+    def test_the_step_reports_the_stale_summary_rather_than_failing(self):
+        self.check.record(self.epub, runner=self.runner(REPORT))
+        with redirect_stdout(StringIO()):
+            self.assertEqual(self.check.main([]), 1)
+        with open(self.epub, "ab") as handle:
+            handle.write(b"rebuilt")
+        out = StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.check.main([]), 0)
+        self.assertIn("另一份 EPUB", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

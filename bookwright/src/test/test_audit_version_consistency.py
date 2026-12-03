@@ -109,6 +109,44 @@ class VersionConsistencyTest(unittest.TestCase):
         for key in ('versions', 'problems', 'warnings'):
             self.assertIn(key, payload)
 
+class RenderedCoverTest(unittest.TestCase):
+    """The cover names the version by token; the number judged is the rendered one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, 'version_consistency')
+        self.version = self.mod._config.versions()['doc']
+
+    def write(self, rel: str, text: str) -> None:
+        path = os.path.join(self.root, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+
+    def test_the_token_is_judged_on_the_rendered_cover_line(self):
+        self.write('data/manuscript/cover.md', '# 测试之书\n\n版本 v{{book_version}}\n')
+        self.write('dist/test-book.md', f'# 测试之书\n\n版本 v{self.version}\n')
+        self.assertEqual(self.mod.cover_problems(), [])
+
+    def test_a_rendered_version_that_disagrees_with_the_config_is_reported(self):
+        self.write('data/manuscript/cover.md', '# 测试之书\n\n版本 v{{book_version}}\n')
+        self.write('dist/test-book.md', '# 测试之书\n\n版本 v0.0-old\n')
+        problems = self.mod.cover_problems()
+        self.assertTrue(any('renders' in problem for problem in problems), problems)
+
+    def test_a_rendered_line_that_still_carries_the_token_is_reported(self):
+        self.write('data/manuscript/cover.md', '# 测试之书\n\n版本 v{{book_version}}\n')
+        self.write('dist/test-book.md', '# 测试之书\n\n版本 v{{book_version}}\n')
+        problems = self.mod.cover_problems()
+        self.assertTrue(any('no "版本 vX" line' in problem for problem in problems), problems)
+
+    def test_an_unrendered_cover_is_left_to_the_token_gate(self):
+        self.write('data/manuscript/cover.md', '# 测试之书\n\n版本 v{{book_version}}\n')
+        self.assertEqual(self.mod.cover_problems(), [])
+
+
 class CoverSourceInfoTest(unittest.TestCase):
     """The cover's source-info table repeats what the digest measured."""
 

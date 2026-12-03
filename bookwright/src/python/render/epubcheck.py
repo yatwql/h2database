@@ -12,8 +12,14 @@ Two halves, one file:
 
   record(epub_path)   run the tool after the EPUB is written; summarise it into
                       `dist/epubcheck.json` (message count, severity counts, the first
-                      messages)
+                      messages, and the identity of the file it describes)
   judge(path)         the gate: read that summary, fail on `error` messages only
+
+A summary speaks for one file. `record()` deletes the previous delivery's summary
+before it starts, so a run that cannot produce one leaves none standing, and the one it
+writes carries the EPUB's `mtime`+`size`. `judge()` compares that with the EPUB in hand:
+a summary describing another file — an older delivery's reading — is not evidence about
+this one, and says so instead of passing.
 
 A missing tool is reported, not fatal, the same rule `pikepdf` and `playwright` follow:
 an optional tool's absence must not stop a delivery. No summary then exists, and the
@@ -57,9 +63,37 @@ TOOL_TIMEOUT_SECONDS = 600
 """epubcheck reads the whole container; a bound keeps a wedged JVM from hanging a build."""
 
 
+NO_READING = "没有 epubcheck 读数（工具未安装或本次交付未产出）"
+UNKNOWN_FILE = "epubcheck 读数没有记下它描述的是哪份 EPUB，无法确认属于本次交付"
+
+
 def summary_path() -> str:
     """`dist/epubcheck.json` for the delivery tree in use (a preview gets its own)."""
     return _config.dist(SUMMARY_NAME)
+
+
+def identity(path: str) -> dict[str, int] | None:
+    """What tells two EPUBS apart without reading them: mtime and size.
+
+    None when the file is not there — a summary that names no file cannot be matched
+    against one, which is the same answer as a mismatch.
+    """
+    try:
+        stat = _os.stat(path)
+    except OSError:
+        return None
+    return {"mtime": int(stat.st_mtime), "size": stat.st_size}
+
+
+def clear_summary() -> None:
+    """Drop the previous delivery's summary; it describes an EPUB that is gone.
+
+    Called first by `record()`: every path that cannot write a new summary (no tool, a
+    failed run, an unreadable report) must leave no summary behind, or the delivery that
+    follows inherits a reading of a file nobody delivered.
+    """
+    with contextlib.suppress(OSError):
+        _os.remove(summary_path())
 
 
 def command() -> list[str] | None:
@@ -111,6 +145,7 @@ def record(epub_path: str, runner=None) -> dict | None:
     proven without a jar: the test hands in something that writes the report the tool
     would have written.
     """
+    clear_summary()
     cmd = command()
     if not cmd:
         print(
@@ -134,6 +169,7 @@ def record(epub_path: str, runner=None) -> dict | None:
     summary = {
         "checked": datetime.datetime.now().isoformat(timespec="seconds"),
         "file": os.path.basename(epub_path),
+        "epub": identity(epub_path),
         "tool": " ".join(cmd),
         **summarise(payload),
     }
@@ -152,22 +188,59 @@ def record(epub_path: str, runner=None) -> dict | None:
     return summary
 
 
+def described_path(path: str, payload: dict) -> str:
+    """The file a summary claims to describe: the name it recorded, beside the summary.
+
+    A summary sits in the delivery tree next to the EPUB it is about, so its own `file`
+    field is the answer — following the name rather than assuming today's merged name
+    also keeps a renamed book honest: the described file either is there or it is not.
+    """
+    name = os.path.basename(str(payload.get("file") or ""))
+    return os.path.join(os.path.dirname(path), name) if name else _config.merged_epub()
+
+
+def stale_reason(path: str, payload: dict) -> str | None:
+    """Why this summary is not a reading of the EPUB it sits beside, or None when it is.
+
+    The two skips are told apart on purpose: a summary without an identity was written
+    by a version of the tool that did not record one, while a mismatched identity says
+    another delivery's reading is standing where this one's should be.
+    """
+    described = payload.get("epub")
+    if not isinstance(described, dict) or not described:
+        return UNKNOWN_FILE
+    beside = described_path(path, payload)
+    current = identity(beside)
+    if described == current:
+        return None
+    now = f"{current.get('size')} B" if current else "文件已不在"
+    return (
+        f"epubcheck 读数描述的是另一份 EPUB（{payload.get('checked', '?')} 记录的 "
+        f"{os.path.basename(beside)} {described.get('size')} B，当前 {now}），按没有读数跳过"
+    )
+
+
 def judge(path: str) -> tuple[bool, str]:
     """(may this edition be delivered, what to say about it).
 
     A missing or unreadable summary is a skip: the tool is optional, and the delivery
-    says so itself when it could not run. Only reported errors fail — a warning about
-    a vendor-specific CSS property is not a reading defect.
+    says so itself when it could not run. So is a summary that describes a different
+    EPUB — the two skips read differently, because "never ran" and "ran on another
+    file" are different facts about this delivery. Only reported errors fail — a
+    warning about a vendor-specific CSS property is not a reading defect.
     """
     try:
         with open(path, encoding="utf-8") as handle:
             payload = json.load(handle)
     except (OSError, ValueError):
-        return True, "没有 epubcheck 读数（工具未安装或本次交付未产出）"
+        return True, NO_READING
     if not isinstance(payload, dict):
         # a summary that is valid JSON but not an object is a reading we cannot use;
         # crashing the step on it would turn "unreadable" into "the delivery is broken"
-        return True, "没有 epubcheck 读数（工具未安装或本次交付未产出）"
+        return True, NO_READING
+    stale = stale_reason(path, payload)
+    if stale:
+        return True, stale
     severity = payload.get("severity") or {}
     errors = int(severity.get("error") or 0) + int(severity.get("fatal") or 0)
     if not errors:

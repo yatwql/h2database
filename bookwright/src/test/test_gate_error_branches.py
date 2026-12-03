@@ -14,7 +14,6 @@ import json
 import os
 import tempfile
 import unittest
-import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
@@ -236,24 +235,12 @@ class VersionGateTest(unittest.TestCase):
         problems = self.gate.cover_problems()
         self.assertTrue(any('no "版本 vX" line' in item for item in problems))
 
-    def test_an_unreadable_archive_yields_no_text(self):
-        path = os.path.join(self.tmp.name, 'broken.epub')
-        with open(path, 'wb') as fh:
-            fh.write(b'not a zip')
-        self.assertIsNone(self.gate.artifact_text(path))
-
     def test_a_cover_carrying_the_software_name_is_reported(self):
         APP_NAME = importlib.import_module('lib._version').APP_NAME
         path = os.path.join(self.root, 'data', 'manuscript', 'cover.md')
         with open(path, 'w', encoding='utf-8') as fh:
             fh.write(f'# 书\n\n{APP_NAME}\n')
         self.assertTrue(self.gate.book_name_problems())
-
-    def test_a_readable_zip_is_extracted(self):
-        path = os.path.join(self.tmp.name, 'book.epub')
-        with zipfile.ZipFile(path, 'w') as archive:
-            archive.writestr('toc.xhtml', '<html>目录</html>')
-        self.assertIn('目录', self.gate.artifact_text(path) or '')
 
 
 if __name__ == '__main__':
