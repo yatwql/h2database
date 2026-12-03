@@ -2,11 +2,12 @@
 
 > 维度：**终端界面——屏幕分区、按键与状态回报**
 
-终端界面把动作、状态与常用配置放在一屏里，适合服务器或本地交互操作。
+终端界面把动作、状态与常用配置放在一屏里，适合服务器或本地交互操作。TUI 只由
+`launch.sh` / `launch.ps1` 起；`bookctl` 是动作分发器（`bookctl <动作>` 转发到 `app/cli.py`），
+不带动作时打印用法。
 
 ```bash
-bookwright/scripts/bookctl                 # 等价于 bookwright/scripts/launch.sh tui
-bookwright/scripts/launch.sh tui
+bookwright/scripts/launch.sh tui           # Windows：bookwright/scripts/launch.ps1
 python bookwright/src/python/app/tui.py
 ```
 

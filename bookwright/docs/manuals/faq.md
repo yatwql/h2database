@@ -35,8 +35,9 @@
 `bookwright/src/python/lib/_defaults/config-schema.json`。
 
 **Q：阈值/预算/词表在哪改？**
-`data/config/style.json`（风格与质量阈值）与 `data/config/base.json`
-（源码树、预算、日志）。改完跑 `make.py check`。
+`data/config/style.json`（风格与质量阈值）与 `data/config/base.json`（分析口径、门禁预算、
+版式、日志保留期）。**读哪棵源码树不在这里**——那是书的身份，写 `book.toml [sources]`。
+改完跑 `make.py check`。
 
 **Q：新增一门语言要改哪里？**
 `ingest/languages/` 里加一个分析器模块并在 `__init__.py` 注册，然后在

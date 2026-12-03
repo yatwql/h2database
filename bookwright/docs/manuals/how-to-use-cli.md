@@ -126,5 +126,6 @@ python bookwright/src/python/make.py check --keep-going
 
 ## 与虚拟环境
 
-启动器优先使用 `bookwright/.venv`；直接用 `python` 时请确保依赖已按
-`requirements-dev.txt` 安装（见 `how-to-config.md` §6 与 `how-to-use.md`）。
+启动器只用 `bookwright/.venv` 里的解释器（`$PYTHON` 可覆盖，`.venv` 缺失即报错，不会换用别的
+`python3`）。直接用 `python` 时，依赖要自己按 `requirements-dev.txt` 装好——首次运行见
+README 的「快速开始」与 `scripts-and-reference.md` 里的 `bootstrap` 一行。

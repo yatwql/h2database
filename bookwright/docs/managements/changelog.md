@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 用户文档内部对齐四处：`how-to-use-cli.md` 把「启动器**优先**使用 `.venv`」改成「只用」（与 `faq.md`／`scripts-and-reference.md` 一致，并且它指向的 `how-to-config.md §6` 已不是依赖安装那一节）；`faq.md` 把「阈值/预算/词表在 base.json（**源码树**…）」里的源码树挪回 `book.toml [sources]`；`how-to-use-tui.md` 删掉「`bookctl` 等价于 `launch.sh tui`」——`bookctl` 是动作分发器，不带动作时打印用法，TUI 只由 `launch.sh` / `launch.ps1` 起。
 - `how-to-config.md` 按**两种身份**重排：§1 书籍配置（`book.toml`：身份、路径、读哪棵树、章节结构与 H1、必备小节、封面行名、令牌、版本、编辑风格档、书级 LLM、书级数据文件）与 §2 基础配置（`base.json`：分析口径、基线路径、门禁阈值与预算、PDF 侧开关、版式与字体、并发与超时、本书专有项）分开成两章，每项都写「决定什么 / 不写或改错会怎样」；`style.json`、语言包、LLM、验证、三版本顺延为 §3–§7，`folder.md` 与 `how-to-write.md` 的 `§3` 引用随之改指新节号。`how-to-new-book.md` 的四份文件表补上 `base.json` 并说明换书只换前三份。
 - `config-schema.json` 补登记三个真的被读、此前却会被判 `UNREGISTERED` 的键：`toolchain.font_stack_sans`、`toolchain.font_stack_mono`（`render/html_shell.py`）、`toolchain.pdf_type3_max`（`render/verify_pdf.py`）——手册让读者改字体栈，登记表却不认这个键。
 - 管理/用户文档按代码现状校一遍：`plan.md` 里已完成的两项（目录更名、字体子集合并）从待办移到「已完成」，概述的项数与分档跟着改；`[sources].src_main` 归位到 `book.toml`（`base.json [sources]` 只留分析口径）；`DESIGN-TUI.md` 的脚本化示例改成 `launch.sh`（`bookctl` 没有 `tui` 动作）；「约 100 秒」这类硬数字换成 `check_runner --estimate` 的实测（P0 现值与旧文案差约四倍）；`technical.md` 与 `CLAUDE.md` 关于「变更日志段随 TOOL_VERSION」的说法改为实际流程——当前段写正在开发的下一版，发布时迁出。
