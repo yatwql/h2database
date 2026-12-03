@@ -126,7 +126,7 @@ def doc_files() -> list[str]:
     archive = os.path.join(_config.BOOK_ROOT, "docs", "archive") + os.sep
     files = glob.glob(os.path.join(_config.BOOK_ROOT, "docs", "**", "*.md"), recursive=True)
     files.append(os.path.join(_config.BOOK_ROOT, "README.md"))
-    files.append(os.path.join(REPO_ROOT, "CLAUDE.md"))
+    files.append(os.path.join(_config.BOOK_ROOT, "CLAUDE.md"))
     return sorted(
         {
             os.path.normpath(p)

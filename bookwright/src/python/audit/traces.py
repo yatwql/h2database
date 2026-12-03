@@ -7,7 +7,7 @@ from" notes. Version history belongs to `changelog.md` and nowhere else.
 
 Scope is chosen per run, so one gate answers "where do we look?":
 
-  --kind docs   docs/**/*.md, bookwright/README.md, CLAUDE.md (changelog.md exempt)
+  --kind docs   docs/**/*.md, README.md, CLAUDE.md (changelog.md exempt)
   --kind code   every comment line under bookwright/src/, bookwright/scripts/, .githooks/,
                 .github/ and the comment blocks of data/templates and data/config — a
                 repository narrates itself in shell hooks and YAML too
@@ -74,7 +74,7 @@ def doc_files() -> list[str]:
     archive = os.path.join(_config.BOOK_ROOT, "docs", "archive") + os.sep
     files = glob.glob(os.path.join(_config.BOOK_ROOT, "docs", "**", "*.md"), recursive=True)
     files.append(os.path.join(_config.BOOK_ROOT, "README.md"))
-    files.append(os.path.join(_config.BOOK_ROOT, "..", "CLAUDE.md"))
+    files.append(os.path.join(_config.BOOK_ROOT, "CLAUDE.md"))
     return sorted(
         {
             os.path.normpath(p)
