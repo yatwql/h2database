@@ -76,6 +76,7 @@ merged_name = "code-analysis"
 | `running_head` | PDF 页眉的跑标题条 | `audit/version_consistency.py` |
 | `breadcrumb_root` | HTML 面包屑的根名 | `render/to_html.py` |
 | `description` | EPUB 简介、合并稿摘要 | `render/to_epub.py` |
+| `source_upstream` | 被分析项目的短名，供前言「与未来版本的兼容性」一段使用（模板里的 `{source_upstream}`） | `lib/_facts.py` |
 
 ### 1.3 `[paths]` 目录
 
@@ -196,7 +197,7 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 | `{{test_files}}` / `{{test_lines}}` | 测试树的文件数与行数（需 `[sources].test_root`） |
 | `{{source_total}}` | 上两者之和，`N 个文件 · N 行` |
 | `{{source_changed}}` | 源清单刷新日期，`[cover].changed_note` 可覆盖措辞 |
-| `{{ack_toolchain}}` / `{{disclaimer}}` | 整段通稿：文字在 `data/templates/templates.toml [tokens]`，段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py` |
+| `{{ack_toolchain}}` / `{{ack_reviewers}}` / `{{source_compat}}` / `{{disclaimer}}` | 整段通稿：文字在 `data/templates/templates.toml [tokens]`；段内 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`，`{source_upstream}` 取自 `book.toml [project].source_upstream`，`{source_checker}` 是工具链自带的坐标核验脚本 |
 
 封面的「源代码信息」表也走这条路：`cover.md` 只写令牌，`cover.py` 把值写进
 `dist/cover-facts.json`，合并时回填——构建不写手稿。量不到的值（例如新书还没配源码树）保持令牌，

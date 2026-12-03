@@ -80,9 +80,10 @@
 **现状**：`templates.toml` 只放章节骨架的句子，而「致谢工具署名」「文末免责声明」这类整段文字只能手写进手稿；
 一旦手稿里写死工具名，版本门禁的「书里不得出现工具名」就会与它冲突。
 
-**动作**：`templates.toml` 增 `[tokens]` 表（值里的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`），
-`lib/_facts.template_facts()` 解析、`fill()` 合并；手稿换成 `{{ack_toolchain}}`／`{{disclaimer}}`。
-第一批已完成，后续候选（兼容性段、阅读指南开篇、评审者致谢段）与前置条件见计划文件。
+**动作**：`templates.toml` 增 `[tokens]` 表（变量取自 `lib/_version.py` 与 `book.toml [project]`），
+`lib/_facts.template_facts()` 解析、`fill()` 合并。**已落地四段**：`ack_toolchain`、`ack_reviewers`、
+`source_compat`（配套新增 `[project].source_upstream` 并登记）、`disclaimer`；手稿只留令牌。
+**剩余候选**：阅读指南开篇（需先定「通用句式」边界，避免把书的判断写进模板），见计划文件。
 
 **验收**：手稿不再出现工具名；连续两次 `build` 后 `data/manuscript/` 无改动；模板缺项时合并稿残留令牌并判红。
 

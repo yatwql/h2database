@@ -53,7 +53,13 @@ def template_facts() -> dict[str, str]:
     from lib._version import APP_NAME, APP_NAME_ZH
 
     tokens = (_config.templates() or {}).get("tokens") or {}
-    values = {"tool": APP_NAME, "tool_zh": APP_NAME_ZH}
+    values = {
+        "tool": APP_NAME,
+        "tool_zh": APP_NAME_ZH,
+        "source_upstream": str(_config.PROJECT.get("source_upstream") or _config.TITLE or ""),
+        # the coordinate checker is the toolchain's own file, not the book's wording
+        "source_checker": "source_refs.py",
+    }
     resolved: dict[str, str] = {}
     for name, template in tokens.items():
         if not isinstance(template, str):

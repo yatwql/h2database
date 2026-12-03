@@ -6,6 +6,8 @@ version = "6.6"
 merged_name = "h2-source-code-analysis"
 
 [project]
+# 被分析项目的短名：前言里「与未来版本的兼容性」一段用它，避免在模板里写死一本书。
+source_upstream = "H2"
 # Display copy used by the renderers (HTML title, EPUB metadata, PDF running head).
 display_title_en = "H2 Database Engine Source Code Analysis"
 display_title_zh = "H2 数据库引擎源码剖析"
