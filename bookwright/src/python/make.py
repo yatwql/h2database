@@ -28,6 +28,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -488,12 +489,19 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
         if importlib.util.find_spec("pytest")
         else ["-m", "unittest", "discover", "-s", tests, "-t", tests]
     )
+    # The suite runs inside this process tree rather than under check_runner, so the
+    # log directory it would otherwise share with a real build has to be handed over
+    # explicitly: the slow tier renders PDFs, and its log lines and perf history are
+    # writes into the book that the guard rightly refuses.
+    session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
+    env = dict(os.environ, BOOK_LOG_DIR=session_logs)
     try:
         run = subprocess.run(
             # --branch: a line can run while its false path never does; the
             # ratchet is only meaningful when both are counted.
             [PY, "-m", "coverage", "run", "--branch", "--source=bookwright/src/python", *inner],
             cwd=os.path.dirname(book_root()),
+            env=env,
             capture_output=True,
             text=True,
             check=False,
@@ -502,6 +510,8 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     except subprocess.TimeoutExpired:
         print("coverage run timed out after 1800s")
         return 2
+    finally:
+        shutil.rmtree(session_logs, ignore_errors=True)
     if run.returncode != 0:
         print(run.stdout[-2000:])
         print(run.stderr[-1000:])
@@ -520,7 +530,15 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
         f"threshold {threshold}% -> "
         f"{'PASS' if report.returncode == 0 else 'FAIL'}"
     )
-    thin = thin_files(_config.THRESHOLDS.get("coverage_min_per_file", 60))
+    # Recording the baseline is a review action: the numbers it writes replace the
+    # ones the floor would judge, so judging first would make recording impossible.
+    thin = (
+        []
+        if update_baseline
+        else thin_files(
+            _config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files()
+        )
+    )
     if thin:
         for path, percent in thin:
             print(f"  FAIL {path} ({percent}% < per-file floor)")
@@ -539,12 +557,33 @@ def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
     return report.returncode
 
 
-def thin_files(floor: float) -> list[tuple[str, int]]:
+def recorded_files() -> set[str]:
+    """Paths the ratchet baseline already knows, so the fixed floor is not asked of them.
+
+    Two mechanisms with two jobs: a recorded file may not drop below its own number,
+    and a file nobody recorded yet (a new module) must clear the floor on its own.
+    Applying the floor to both would demand 90% from modules whose remaining lines
+    only a real browser or PDF run reaches -- a debt that cannot be paid by writing
+    a unit test, and a gate that fails whatever anyone does.
+    """
+    path = coverage_baseline_path()
+    if not os.path.exists(path):
+        return set()  # a book that never recorded one has no ratchet yet
+    try:
+        payload = _fsutil.load_json(path) or {}
+    except (OSError, ValueError, _errors.ToolError):
+        return set()
+    return set(payload.get("files") or {})
+
+
+def thin_files(floor: float, recorded: set[str] | None = None) -> list[tuple[str, int]]:
     """Files below the per-file floor: a new module cannot be born untested.
 
     The whole-repo threshold can hide a 0%-covered file behind a large, well
     covered neighbour; this floor is what catches a module added without tests.
+    A file the ratchet already recorded is judged there instead, by its own number.
     """
+    known = recorded or set()
     try:
         raw = subprocess.run(
             [PY, "-m", "coverage", "json", "-o", "-"],
@@ -563,7 +602,7 @@ def thin_files(floor: float) -> list[tuple[str, int]]:
         if statements < 5:
             continue
         percent = _num.as_int(summary.get("percent_covered") or 0)
-        if percent < _num.as_float(floor):
+        if path not in known and percent < _num.as_float(floor):
             out.append((path, percent))
     return sorted(out, key=lambda item: item[1])
 

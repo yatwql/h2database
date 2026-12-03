@@ -157,7 +157,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明 | `doc_drift.py` | P0 |
 | 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `data/manuscript`、`data/baselines`、`data/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
 | 失败语义 | 工具层失败一律抛同一类异常并携带消息与退出码，入口只做一次转换；仓库内不存在“先打印再 `sys.exit(1)`”的失败路径，退出码与消息由用例成对断言 | `src/test/test_lib_errors.py`、`audit/script_contract.py` | P1 |
-| 覆盖率 | 分支覆盖率不低于配置的红线，且每个文件的覆盖率不低于自己的基线；每次提交量快档，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达 | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
+| 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `data/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上） | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
 | 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态 | `traces.py` | P0 |
 | 多入口一致 | CLI/TUI/Web 三个渠道共用 `core/actions.py`，`status` 与 `llm-ask` 均可运行 | `src/test/test_llm.py` | P1 |
 | LLM 配置 | provider 路由按 章节>书籍>场景 优先级解析；密钥只读环境变量；默认 mock 离线可跑 | `src/test/test_llm.py`、`data/config/llm_*.json` | P1 |

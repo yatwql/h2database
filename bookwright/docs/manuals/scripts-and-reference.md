@@ -34,7 +34,7 @@
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
 | `install-hooks.sh` / `.ps1` | 把 `core.hooksPath` 指到仓库内的 `.githooks/`（pre-commit=P0，pre-push=P1） |
 | `eval-score.sh` / `.ps1` | 六维发布评分（功能/稳定/交互/代码/文档风格/文档质量），`--json` 出机读 |
-| `test-eval-coverage.sh` / `.ps1` | 测试覆盖率 + 棘轮（低于 `base.json [toolchain].coverage_fail_under` 失败） |
+| `test-eval-coverage.sh` / `.ps1` | 测试覆盖率 + 棘轮：低于 `base.json [toolchain].coverage_fail_under` 失败；`data/baselines/coverage.json` 里登记过的文件只许涨不许跌，未登记的文件要达 `coverage_min_per_file` |
 | `test-eval-order.sh` / `.ps1` | 测试顺序依赖探测：正序/逆序各跑一次并对比（慢档，约 2 倍测试时间） |
 
 全部支持 `PYTHON=/path/to/python` 覆盖解释器。

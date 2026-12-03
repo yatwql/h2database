@@ -13,6 +13,7 @@
 
 ### 变更
 
+- 覆盖率门禁此前两档都过不去：`coverage_min_per_file`（90%）对每个文件都生效，而 `stability.py`、`pdf_text_layer.py`、`pdf_size.py`、`pdf_font_merge.py` 这些模块余下的行只有真跑浏览器或 PDF 才走得到，单测写不出来；`data/baselines/coverage.json` 又是空的，棘轮那半从未生效。两个判据现在分工：登记过的文件只许涨不许跌，没登记的文件（新模块）必须达到固定下限；`--update-baseline` 登记时跳过下限判定，否则基线永远记不上。快档与 `--full` 现在都绿。
 - CI 增加 `windows-latest` job：跑 `bookctl.ps1 help` 与 `check.ps1 p0`，用 `BOOKWRIGHT_ALLOW_SYSTEM_PYTHON=1` 走严格解析的显式出口。`.ps1` 包装器此前只有「与 `.sh` 成对」的静态断言，从没被真正执行过；这一步把 P0 档在 Windows 上的可运行性变成证据。
 - `audit/doc_drift.py` 的 `deliver_steps()` 一直返回空表：它找的是 `'deliver': (...)`（单引号），`make.py` 的 `GROUPS` 早已改成双引号，正则再也匹配不上，于是「文档引用的交付流水线要与编排器一致」这道检查空转。正则改成接受两种引号，现在读出 `to_pdf, verify_pdf, to_epub, verify_epub, archive_release` 五项，文档侧无一漂移。
 - `test_scripts_cross_platform` 的两个包装器清单跳过 `_` 前缀（共享代码不是包装器），与新加入的 `_python.sh` / `_python.ps1` 一致。

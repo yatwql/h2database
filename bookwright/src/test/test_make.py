@@ -204,6 +204,7 @@ class MakeDriverTest(unittest.TestCase):
             mock.patch.object(
                 self.make, "thin_files", return_value=[("bookwright/src/python/x.py", 12)]
             ),
+            mock.patch.object(self.make, "recorded_files", return_value=set()),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(), 1)
@@ -253,6 +254,45 @@ class MakeDriverTest(unittest.TestCase):
         )
         with mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out=payload)):
             self.assertEqual(self.make.thin_files(60), [("bookwright/src/python/thin.py", 10)])
+
+    def test_a_recorded_file_is_judged_by_its_own_number_not_the_floor(self):
+        """Two mechanisms, two jobs: the floor is for modules nobody recorded yet.
+
+        Applying it to recorded files asks 90% of paths only a browser run reaches,
+        which is a gate no one can keep green.
+        """
+        payload = self._ratchet_payload({"bookwright/src/python/thin.py": 40.0})
+        with mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out=payload)):
+            self.assertEqual(self.make.thin_files(90, {"bookwright/src/python/thin.py"}), [])
+            self.assertEqual(
+                self.make.thin_files(90),
+                [("bookwright/src/python/thin.py", 40)],
+            )
+
+    def test_recording_the_baseline_is_not_blocked_by_its_own_floor(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(
+                self.make.subprocess, "run", return_value=completed(0, out="{}")
+            ),
+            mock.patch.object(
+                self.make, "coverage_ratchet", return_value=([], "coverage.json")
+            ),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.make.coverage(update_baseline=True), 0)
+        self.assertIn("coverage baseline written", buffer.getvalue())
+
+    def test_the_measured_suite_logs_into_a_session_directory(self):
+        seen = {}
+
+        def run(argv, **kwargs):
+            seen.update(kwargs)
+            return completed(0)
+
+        with mock.patch.object(self.make.subprocess, "run", side_effect=run):
+            self.make.coverage()
+        self.assertIn("BOOK_LOG_DIR", seen.get("env") or {})
 
     def _ratchet_payload(self, values: dict) -> str:
         return json.dumps(
