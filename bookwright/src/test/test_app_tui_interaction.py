@@ -529,13 +529,33 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("未更新", text)
 
     def test_the_estimate_is_a_short_range_not_a_guess(self):
-        # measured: build ~0.3 s, deliver ~92 s, print ~43 s, all-in ~135 s
-        self.assertLessEqual(menu_estimate("build")[1], 30)
-        self.assertLessEqual(menu_estimate("print")[1], 120)
-        self.assertLessEqual(menu_estimate("deliver-all")[1], 300)
-        for action in ("build", "deliver", "print", "deliver-all"):
-            low, high = menu_estimate(action)
-            self.assertLess(low, high)
+        """The menu promises a range; the shaping is what this case judges.
+
+        The numbers come from this machine's recorded runs, so the case supplies them:
+        reading the live history made it pass or fail with whatever the suite had
+        built before it (the P2 tier builds, and a history of equal samples collapsed
+        the range to a single number).
+        """
+        measured = {"build": (1, 3), "deliver": (90, 120), "print": (40, 60)}
+        menu = importlib.import_module("core.menu")
+        with mock.patch.object(menu, "_mode_range", side_effect=lambda mode: measured.get(mode)):
+            self.assertEqual(menu.estimate("build"), (1, 3))
+            # `print` has no measured mode of its own: the static table answers, and
+            # `deliver-all` is the one that adds the two measured halves
+            self.assertEqual(menu.estimate("print"), menu.ESTIMATES["print"])
+            self.assertEqual(menu.estimate("deliver-all"), (130, 180))
+            for action in ("build", "deliver", "print", "deliver-all"):
+                low, high = menu.estimate(action)
+                self.assertLess(low, high)
+
+    def test_equal_samples_still_span_a_range(self):
+        """Every recorded run taking the same time must not turn the range into a number."""
+        menu = importlib.import_module("core.menu")
+        with mock.patch.object(menu, "_mode_samples", return_value=[92.0] * 6):
+            low, high = menu._mode_range("deliver")
+        self.assertEqual(low, 92)
+        self.assertGreater(high, low)
+        self.assertLessEqual(high, 120)
 
     def test_the_outcome_compares_the_actual_time_with_the_estimate(self):
         outcome = self.menu.Outcome(
@@ -932,9 +952,16 @@ class MenuEstimateTest(unittest.TestCase):
             self.assertEqual(self.menu.estimate("deliver"), self.menu.ESTIMATES["deliver"])
 
     def test_the_full_delivery_adds_the_two_measured_halves(self):
+        """Both halves are ranges now: a single recorded sample no longer collapses it.
+
+        `deliver` and `print` each add their low and their high, so 100+45 is the low
+        bound and the widened upper bounds add up behind it.
+        """
         runs = [{"mode": "deliver", "seconds": 100}, {"mode": "print", "seconds": 45}]
         with mock.patch.object(self.menu._perfhistory, "history", return_value=runs):
-            self.assertEqual(self.menu.estimate("deliver-all"), (145, 145))
+            low, high = self.menu.estimate("deliver-all")
+        self.assertEqual(low, 145)
+        self.assertGreater(high, low)
 
 
 if __name__ == "__main__":

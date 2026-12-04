@@ -252,7 +252,12 @@ def _mode_range(mode: str, window: int = 50) -> tuple[int, int] | None:
     if not values:
         return None
     low = max(1, int(round(_quantile(values, 0.1))))
-    high = max(low, int(round(_quantile(values, 0.9))))
+    high = int(round(_quantile(values, 0.9)))
+    if high <= low:
+        # A range that is one number is a guess again: when every recorded run took
+        # the same time the spread is zero, and the operator loses the "could be a
+        # fifth longer" half of the promise. Widen by a fifth instead of pretending.
+        high = low + max(1, int(round(low * 0.2)))
     return low, high
 
 
