@@ -46,6 +46,7 @@ from collections.abc import Callable
 from typing import Any
 
 from lib import _config, _log, _stages
+from lib import pdf_pages as _pdf_pages
 from pypdf import PdfReader
 from render import pdf_font_map, pdf_size
 
@@ -842,9 +843,16 @@ def _texts(pdf_path: str) -> list[str]:
     not from anything the rewrite could have talked itself into.
     """
     try:
-        return [page.extract_text() or "" for page in PdfReader(pdf_path).pages]
+        # The shared page-text cache, not a private pass: the outline and both
+        # verifiers read the same file version next, and this book's 848 pages cost
+        # ~8 s per extraction. The key is the file's identity, so a rewritten file
+        # is still a different reading — the evidence stays the artifact's own text.
+        return _pdf_pages.cached_page_texts(pdf_path)
     except Exception:
-        return []
+        try:
+            return [page.extract_text() or "" for page in PdfReader(pdf_path).pages]
+        except Exception:
+            return []
 
 
 def adoption_problem(

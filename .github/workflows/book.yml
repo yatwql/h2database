@@ -149,6 +149,19 @@ jobs:
         run: |
           python -m playwright install --with-deps chromium
           sudo apt-get update && sudo apt-get install -y pandoc
+      - name: install epubcheck
+        # The EPUB reading-side check is a P1 criterion and it silently skips when the
+        # jar is missing, which is how it went unmeasured for a whole release. Fetch it
+        # here so the delivery in this job actually runs it.
+        run: |
+          set -euo pipefail
+          version=5.1.0
+          mkdir -p bookwright/data/tmp/epubcheck
+          curl -fsSL -o /tmp/epubcheck.zip \
+            "https://github.com/w3c/epubcheck/releases/download/v${version}/epubcheck-${version}.zip"
+          unzip -q -o /tmp/epubcheck.zip -d bookwright/data/tmp/epubcheck
+          jar=$(find bookwright/data/tmp/epubcheck -name 'epubcheck.jar' | head -1)
+          echo "EPUBCHECK_JAR=${jar}" >> "$GITHUB_ENV"
       - name: full suite
         run: BOOK_SLOW=1 python bookwright/src/python/make.py test --full --timings
       - name: coverage with the browser and pandoc paths present

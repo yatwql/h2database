@@ -207,11 +207,13 @@ try:
         """Remove ALL whitespace for fuzzy comparison."""
         return re.sub(r"\s+", "", t)
 
-    # Pre-extract page text (once) for speed
-    page_texts = []
-    for p in reader.pages:
-        raw = p.extract_text() or ""
-        page_texts.append(strip_ws(raw))
+    # Page text comes from the shared cache, not from a fresh pass here: the
+    # text-layer repair and both `verify_pdf` editions read the same file version
+    # afterwards, and this book's 848 pages cost ~6 s per extraction. The key is the
+    # file's identity, so a rewritten file is still a different reading.
+    from lib import pdf_pages  # noqa: PLC0415 - optional extractor, imported on use
+
+    page_texts = [strip_ws(text) for text in pdf_pages.cached_page_texts(pdf_path)]
 
     # ── Try Strategy A: Find markers in PDF ────────────────────────────────
     marker_mode = False
