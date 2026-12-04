@@ -48,8 +48,9 @@
 只把「旧产物能让当前版本行为不正确」的记进下表。
 
 **盘点结论**：`book.toml` 缺表即未配置（不回落默认值）；`base.json`／`style.json` 缺文件时回落单文件
-`config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`、`data/archive/` 与书内 `baselines/`
-只读、不参与构建；`data/state/` 每次 ingest 重建，无兼容面。
+`config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/` 与 `data/archive/` 是只读历史，
+不参与构建，书内 `baselines/` 则相反——门禁每次都要读它（那是棘轮本身）；`data/state/` 每次
+ingest 重建，无兼容面。
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
