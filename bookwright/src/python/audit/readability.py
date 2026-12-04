@@ -34,7 +34,7 @@ from lib import _baseline, _config, _errors, _mdutil
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[3]
-DOCS_DIR = Path(_config.BOOK_ROOT)
+DOCS_DIR = Path(_config.TOOLCHAIN_ROOT)
 DIST_DIR = Path(_config.DIST_DIR)
 
 DOCS = [Path(p) for p in _config.chapter_files(include_cover=False)]
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         saved = save_box_baseline(counts)
         print(
             f"box-drawing baseline updated: {sum(counts.values())} accepted -> "
-            f"{_os.path.relpath(saved, _config.BOOK_ROOT)}"
+            f"{_os.path.relpath(saved, _config.TOOLCHAIN_ROOT)}"
         )
         return 0
     return _report(failures, warnings, args.json, BoxTally(counts, load_box_baseline()))

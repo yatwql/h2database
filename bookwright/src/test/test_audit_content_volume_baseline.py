@@ -130,7 +130,7 @@ class ContentVolumeBaselineTest(unittest.TestCase):
 
     def test_an_imported_snapshot_can_become_the_floor(self):
         self.snapshot_ledger("june", 120)
-        with mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name):
+        with mock.patch.object(self.mod._config, "TOOLCHAIN_ROOT", self.tmp.name):
             payload = self.mod.from_snapshot("june")
         self.assertEqual(payload["manuscript"]["total"]["lines"], 120)
         self.assertEqual(payload["source"]["snapshot"], "june")
@@ -138,7 +138,7 @@ class ContentVolumeBaselineTest(unittest.TestCase):
 
     def test_a_snapshot_without_a_ledger_is_rejected(self):
         with (
-            mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name),
+            mock.patch.object(self.mod._config, "TOOLCHAIN_ROOT", self.tmp.name),
             mock.patch("sys.stdout", new=io.StringIO()),
             mock.patch("sys.stderr", new=io.StringIO()),
         ):
@@ -149,7 +149,7 @@ class ContentVolumeBaselineTest(unittest.TestCase):
         self.write(self.book(100))
         self.snapshot_ledger("june", 90)
         with (
-            mock.patch.object(self.mod._config, "BOOK_ROOT", self.tmp.name),
+            mock.patch.object(self.mod._config, "TOOLCHAIN_ROOT", self.tmp.name),
             mock.patch.object(self.mod, "snapshot", lambda: self.book(100)),
         ):
             code = self.run_main(

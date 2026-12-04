@@ -158,7 +158,7 @@ def main(argv: list[str]) -> int:
         save_baseline(violations)
         print(
             f"baseline updated: {len(violations)} accepted -> "
-            f"{os.path.relpath(baseline_path(), _config.BOOK_ROOT)}"
+            f"{os.path.relpath(baseline_path(), _config.TOOLCHAIN_ROOT)}"
         )
         return 0
 

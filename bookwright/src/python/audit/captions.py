@@ -99,7 +99,7 @@ class Violation:
 
     def to_record(self) -> dict:
         d = asdict(self)
-        d["file"] = os.path.relpath(self.file, _config.BOOK_ROOT).replace(os.sep, "/")
+        d["file"] = os.path.relpath(self.file, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
         return d
 
 
@@ -138,7 +138,7 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
     """Walk every .md file under bookwright/ and return ordered violations."""
     paths: list[str] = []
     if target_glob:
-        paths = sorted(glob(os.path.join(_config.BOOK_ROOT, target_glob)))
+        paths = sorted(glob(os.path.join(_config.TOOLCHAIN_ROOT, target_glob)))
     else:
         paths.extend(sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, "ch*.md"))))
         paths.extend(sorted(glob(os.path.join(_config.MANUSCRIPT_DIR, "appendix-*.md"))))
@@ -193,7 +193,7 @@ def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     print("=" * 72)
 
     for file, items in sorted(by_file.items()):
-        rel = os.path.relpath(file, _config.BOOK_ROOT).replace(os.sep, "/")
+        rel = os.path.relpath(file, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
         print(f"\n## {rel}  ({len(items)} 项)")
         for v in items:
             print(f"  L{v.line:>5} 图 {v.fig_id:<6} [{v.kind}] {v.title}")
@@ -292,7 +292,7 @@ def main(argv: list[str]) -> int:
         path = _baseline.save(
             "captions", keys, "Reviewed caption backlog: figures written before the verb rule."
         )
-        print(f"图注基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.BOOK_ROOT)}")
+        print(f"图注基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
 
     if args.json:

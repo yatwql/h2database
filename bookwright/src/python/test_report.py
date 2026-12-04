@@ -175,7 +175,7 @@ code{{font-size:13px}}.verdict{{font-weight:600;color:{"#c62828" if failed else 
 机器：{_escape(summary["machine"])}</p>
 <table><thead><tr><th>结果</th><th>用例</th><th>耗时</th><th>失败信息</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table>
-<p>完整输出：<code>{_escape(os.path.relpath(summary["log"], _config.BOOK_ROOT))}</code></p>
+<p>完整输出：<code>{_escape(os.path.relpath(summary["log"], _config.TOOLCHAIN_ROOT))}</code></p>
 </body></html>
 """
 
@@ -205,7 +205,7 @@ def _write_reports(target: str, summary: dict, cases: list[dict]) -> None:
             lines += [f"- `{case['id']}` — {case['outcome']}", f"  `{case['message']}`"]
     else:
         lines += ["## 失败用例", "", "无。"]
-    lines += ["", f"完整输出见 `{os.path.relpath(summary['log'], _config.BOOK_ROOT)}`"]
+    lines += ["", f"完整输出见 `{os.path.relpath(summary['log'], _config.TOOLCHAIN_ROOT)}`"]
     _write(os.path.join(target, "report.md"), "\n".join(lines) + "\n")
     _write(os.path.join(target, "report.html"), _html_report(summary, cases))
     slow = [case for case in cases if case["seconds"] >= SLOW_CASE_S and case["outcome"] == "pass"]
@@ -232,7 +232,7 @@ def run(marker: str = "tier_fast", timeout: int = 1800, tests: str | None = None
         try:
             proc = subprocess.run(
                 command,
-                cwd=_config.BOOK_ROOT,
+                cwd=_config.TOOLCHAIN_ROOT,
                 text=True,
                 stdout=sink,
                 stderr=subprocess.STDOUT,
@@ -275,7 +275,7 @@ def coverage_snapshot(timeout: int = 1800) -> dict:
     """
     stamp = datetime.datetime.now().strftime(STAMP_FMT)
     target = os.path.join(reports_root(), f"coverage-{stamp}.json")
-    source_rel = os.path.relpath(TOOLS_DIR, os.path.dirname(_config.BOOK_ROOT))
+    source_rel = os.path.relpath(TOOLS_DIR, os.path.dirname(_config.TOOLCHAIN_ROOT))
     command = [
         PY,
         "-m",
@@ -293,7 +293,7 @@ def coverage_snapshot(timeout: int = 1800) -> dict:
     try:
         subprocess.run(
             command,
-            cwd=os.path.dirname(_config.BOOK_ROOT),
+            cwd=os.path.dirname(_config.TOOLCHAIN_ROOT),
             text=True,
             capture_output=True,
             timeout=timeout,
@@ -301,7 +301,7 @@ def coverage_snapshot(timeout: int = 1800) -> dict:
         )
         raw = subprocess.run(
             [PY, "-m", "coverage", "json", "-o", "-"],
-            cwd=os.path.dirname(_config.BOOK_ROOT),
+            cwd=os.path.dirname(_config.TOOLCHAIN_ROOT),
             text=True,
             capture_output=True,
             check=False,
@@ -372,7 +372,7 @@ def collect() -> dict:
 
 def perf_window(limit: int = 20) -> dict:
     """Latest run versus the median of the runs before it, per step."""
-    history = os.path.join(_config.BOOK_ROOT, "logs", "perf-history.jsonl")
+    history = os.path.join(_config.TOOLCHAIN_ROOT, "logs", "perf-history.jsonl")
     runs: list[dict] = []
     if os.path.isfile(history):
         for line in _fsutil.read_lines(history):
@@ -486,11 +486,15 @@ def last_failures(report: str | None = None) -> dict:
     try:
         payload = json.loads(_fsutil.read_text(payload_path))
     except (OSError, ValueError):
-        return {"report": os.path.relpath(target, _config.BOOK_ROOT), "failures": [], "rerun": ""}
+        return {
+            "report": os.path.relpath(target, _config.TOOLCHAIN_ROOT),
+            "failures": [],
+            "rerun": "",
+        }
     failing = [
         case for case in payload.get("cases") or [] if case.get("outcome") in ("fail", "error")
     ]
-    tests_rel = os.path.relpath(TESTS_DIR, os.path.dirname(_config.BOOK_ROOT))
+    tests_rel = os.path.relpath(TESTS_DIR, os.path.dirname(_config.TOOLCHAIN_ROOT))
     modules = sorted({_module_of(case["id"]) for case in failing if case.get("id")})
     rerun = ""
     if modules:
@@ -500,7 +504,7 @@ def last_failures(report: str | None = None) -> dict:
             + " -q"
         )
     return {
-        "report": os.path.relpath(target, _config.BOOK_ROOT),
+        "report": os.path.relpath(target, _config.TOOLCHAIN_ROOT),
         "failures": failing,
         "rerun": rerun,
     }
@@ -544,10 +548,10 @@ def _cmd_run(args) -> int:
     if args.coverage:
         snapshot = coverage_snapshot(args.timeout)
         if snapshot["path"]:
-            print(f"coverage -> {os.path.relpath(snapshot['path'], _config.BOOK_ROOT)}")
+            print(f"coverage -> {os.path.relpath(snapshot['path'], _config.TOOLCHAIN_ROOT)}")
     totals = summary["totals"]
     print(
-        f"report -> {os.path.relpath(summary['dir'], _config.BOOK_ROOT)}"
+        f"report -> {os.path.relpath(summary['dir'], _config.TOOLCHAIN_ROOT)}"
         f"  ({totals.get('tests', 0)} cases, {totals.get('failures', 0)} failed,"
         f" {seconds_text(summary['seconds'])})"
     )
@@ -561,7 +565,7 @@ def _cmd_collect(args) -> int:
         return 0
     for marker, count in payload["counts"].items():
         print(f"  {marker:<10} {count} 个用例")
-    print(f"快照 -> {os.path.relpath(payload['path'], _config.BOOK_ROOT)}")
+    print(f"快照 -> {os.path.relpath(payload['path'], _config.TOOLCHAIN_ROOT)}")
     return 0
 
 
@@ -585,7 +589,7 @@ def _cmd_perf(args) -> int:
 
 def _cmd_list() -> int:
     for path in report_dirs():
-        print(os.path.relpath(path, _config.BOOK_ROOT))
+        print(os.path.relpath(path, _config.TOOLCHAIN_ROOT))
     return 0
 
 

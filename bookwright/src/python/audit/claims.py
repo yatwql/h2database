@@ -79,7 +79,7 @@ def baseline_path() -> str:
     """
     declared = (_config.BASE_POLICY.get("baselines") or {}).get(BASELINE_KEY) or ""
     if declared:
-        return os.path.join(_config.BOOK_ROOT, declared)
+        return os.path.join(_config.TOOLCHAIN_ROOT, declared)
     return os.path.join(_config.baseline_dir(), f"{BASELINE_KEY}.json")
 
 

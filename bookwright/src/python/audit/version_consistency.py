@@ -54,7 +54,7 @@ def management_docs() -> list[str]:
     one `TOOL_VERSION` says.
     """
     directory = os.path.join(_config.DOCS_DIR, "managements")
-    roots = [os.path.join(_config.BOOK_ROOT, name) for name in ("README.md", "CLAUDE.md")]
+    roots = [os.path.join(_config.TOOLCHAIN_ROOT, name) for name in ("README.md", "CLAUDE.md")]
     docs = sorted(glob.glob(os.path.join(directory, "*.md")))
     return [*[path for path in roots if os.path.isfile(path)], *docs]
 
@@ -66,7 +66,7 @@ def doc_versions() -> list[dict]:
         match = DOC_HEAD_RE.search(_fsutil.read_text(path))
         findings.append(
             {
-                "file": os.path.relpath(path, _config.BOOK_ROOT),
+                "file": os.path.relpath(path, _config.TOOLCHAIN_ROOT),
                 "version": match.group(1) if match else None,
             }
         )
@@ -100,7 +100,7 @@ def software_problems() -> list[str]:
         os.path.join(_config.DOCS_DIR, "managements"),
         os.path.join(_config.DOCS_DIR, "manuals"),
     )
-    docs = [os.path.join(_config.BOOK_ROOT, "README.md")]
+    docs = [os.path.join(_config.TOOLCHAIN_ROOT, "README.md")]
     for directory in doc_dirs:
         if os.path.isdir(directory):
             docs += sorted(glob.glob(os.path.join(directory, "*.md")))
@@ -111,21 +111,21 @@ def software_problems() -> list[str]:
         return problems
     for path in docs:
         text = _fsutil.read_text(path)
-        rel = os.path.relpath(path, _config.BOOK_ROOT)
+        rel = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
         if APP_NAME not in text:
             problems.append(f"{rel}: does not name the software ({APP_NAME})")
         if APP_NAME_ZH not in text:
             problems.append(f"{rel}: does not carry the Chinese software name ({APP_NAME_ZH})")
     # No program may hardcode the name: it lives in lib/_version.py and is read
     # through _config.app_name()/app_title().
-    src_root = os.path.join(_config.BOOK_ROOT, "src", "python")
+    src_root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
     for path in glob.glob(os.path.join(src_root, "**", "*.py"), recursive=True):
         if path.endswith(os.path.join("lib", "_version.py")):
             continue
         source = _fsutil.read_text(path)
         if spellings(source, APP_NAME) or spellings(source, APP_NAME_ZH):
             problems.append(
-                f"{os.path.relpath(path, _config.BOOK_ROOT)}: spells the "
+                f"{os.path.relpath(path, _config.TOOLCHAIN_ROOT)}: spells the "
                 f"software name; read it from lib._version instead"
             )
     return problems
@@ -141,11 +141,11 @@ def title_problems() -> list[str]:
         root = os.path.join(_config.DOCS_DIR, directory)
         for path in glob.glob(os.path.join(root, "**", "*.md"), recursive=True):
             if title in _fsutil.read_text(path):
-                rel = os.path.relpath(path, _config.BOOK_ROOT)
+                rel = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
                 problems.append(
                     f"{rel}: names one particular book; the tool documents must stay book-agnostic"
                 )
-    readme = os.path.join(_config.BOOK_ROOT, "README.md")
+    readme = os.path.join(_config.TOOLCHAIN_ROOT, "README.md")
     if os.path.isfile(readme) and title in _fsutil.read_text(readme):
         problems.append("README.md: names one particular book; keep it in book.toml")
     # the display fields are configuration for a book, so they must agree with it
@@ -234,7 +234,7 @@ def cover_problems() -> list[str]:
     text = _fsutil.read_text(path)
     if "版本" not in text:
         return []
-    label = os.path.relpath(path, _config.BOOK_ROOT)
+    label = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
     if "{{book_version}}" in text:
         shown = rendered_cover_line()
         if not shown:
@@ -272,7 +272,7 @@ def identity_page_problems() -> list[str]:
     for path in pages:
         if not os.path.isfile(path):
             continue
-        label = os.path.relpath(path, _config.BOOK_ROOT)
+        label = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
         for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
             if LITERAL_VERSION_RE.search(line) and "{{" not in line:
                 problems.append(f"{label}:{lineno}: 手写版本号，改用 {{{{source_version}}}}")
@@ -303,7 +303,7 @@ def contents_problems() -> list[str]:
     problems: list[str] = []
     preface = os.path.join(_config.MANUSCRIPT_DIR, "front", "preface.md")
     if os.path.isfile(preface):
-        label = os.path.relpath(preface, _config.BOOK_ROOT)
+        label = os.path.relpath(preface, _config.TOOLCHAIN_ROOT)
         text = _fsutil.read_text(preface)
         if _facts.CONTENTS_BEGIN not in text:
             problems.append(f"{label}: 缺少 {_facts.CONTENTS_BEGIN} 块（内容概要是生成的）")
@@ -357,7 +357,7 @@ def book_name_problems() -> list[str]:
     cover = _config.manuscript("cover.md")
     if os.path.isfile(cover):
         text = _fsutil.read_text(cover)
-        label = os.path.relpath(cover, _config.BOOK_ROOT)
+        label = os.path.relpath(cover, _config.TOOLCHAIN_ROOT)
         for name in (APP_NAME, APP_NAME_ZH):
             if name in text:
                 problems.append(
@@ -370,7 +370,7 @@ def book_name_problems() -> list[str]:
         if os.path.basename(path) == "cover.md":
             continue
         text = _outside_acknowledgements(_fsutil.read_text(path))
-        label = os.path.relpath(path, _config.BOOK_ROOT)
+        label = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
         for name in (APP_NAME, APP_NAME_ZH):
             if name in text:
                 problems.append(
@@ -399,7 +399,7 @@ def source_version_repeats(version: str) -> list[str]:
         text = _fsutil.read_text(path)
         for index, line in enumerate(text.split("\n"), 1):
             if number in line:
-                label = os.path.relpath(path, _config.BOOK_ROOT)
+                label = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
                 problems.append(
                     f"{label}:{index}: restates the analysed source version {version!r}; "
                     "put it on the cover table and use {{source_version}} elsewhere"

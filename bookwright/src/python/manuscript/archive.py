@@ -205,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         counts = ", ".join(f"{kind} {n} 个文件" for kind, n in summary["files"].items())
         verb = "将归档" if args.dry_run else "已归档"
         print(
-            f"{verb}: {os.path.relpath(summary['root'], _config.BOOK_ROOT)}"
+            f"{verb}: {os.path.relpath(summary['root'], _config.TOOLCHAIN_ROOT)}"
             f"/{summary['date']}  {counts or '（无内容）'}"
         )
         if summary["pruned"]:

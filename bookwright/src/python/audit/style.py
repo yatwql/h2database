@@ -34,7 +34,7 @@ from lib import _config, _fsutil, _mdutil
 
 _fsutil.pin_stdout_utf8()
 
-docs_dir = _config.BOOK_ROOT
+docs_dir = _config.TOOLCHAIN_ROOT
 src_dir = _config.MANUSCRIPT_DIR
 dist_dir = _config.DIST_DIR
 chapter_files = _config.chapter_files(include_cover=False)

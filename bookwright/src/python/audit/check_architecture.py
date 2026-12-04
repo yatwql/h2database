@@ -334,7 +334,7 @@ def _path_literal_problems(rel: str, layer: str, name: str, source: str) -> list
     ]
     if BOOK_DIR_DERIVATION.search(source):
         problems.append(
-            f"{rel}: derives the book directory by name; read _config.BOOK_ROOT instead"
+            f"{rel}: derives the book directory by name; read _config.TOOLCHAIN_ROOT instead"
         )
     return problems
 
@@ -472,7 +472,7 @@ def duplicate_patterns(paths: list[str], root: str | None = None) -> list[str]:
     first: dict[str, tuple[str, int]] = {}
     problems: list[str] = []
     for path in paths:
-        rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+        rel = os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
         try:
             tree = ast.parse(_fsutil.read_text(path))
         except (_errors.ToolError, OSError, SyntaxError):
@@ -520,7 +520,7 @@ def _lazy_config_problems(tree: ast.AST, rel: str, path: str) -> list[str]:
 
 def check(path: str, root: str | None = None) -> list[str]:
     """Every architectural rule this file is allowed to break, for one module."""
-    rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+    rel = os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
     layer = layer_of(path, root)
     name = os.path.basename(path)[:-3]
     source = _fsutil.read_text(path)
@@ -554,7 +554,7 @@ def referenced_modules() -> set[str]:
     A mention in a message or a docstring is not a wiring; only an import or a
     process spawn proves the file is reachable without a step-table entry.
     """
-    root = os.path.join(_config.BOOK_ROOT, "src", "python")
+    root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
     mentioned: set[str] = set()
     for path in glob.glob(os.path.join(root, "**", "*.py"), recursive=True):
         if os.path.normpath(path) == os.path.normpath(MAKE_PY):
@@ -696,7 +696,7 @@ def check_scripts(scripts_dir: str | None = None) -> list[str]:
     A leading `_` marks a file the wrappers source rather than run (`_python.sh`),
     the same convention the Python modules use: it is shared code, not an entry point.
     """
-    directory = scripts_dir or os.path.join(_config.BOOK_ROOT, "scripts")
+    directory = scripts_dir or os.path.join(_config.TOOLCHAIN_ROOT, "scripts")
     allowed = (
         "bookctl",
         "launch",

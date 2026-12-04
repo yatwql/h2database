@@ -27,7 +27,7 @@ LEDGER_ROW_RE = re.compile(r"^(\|\s*`)([^`]+)(`\s+)(\d+)(\s*行\s*\|)", re.MULTI
 def ledger_rel() -> str:
     """The growth ledger's book-relative name: `managements/` under `[paths] docs`."""
     return os.path.join(
-        os.path.relpath(_config.DOCS_DIR, _config.BOOK_ROOT), "managements", LEDGER_NAME
+        os.path.relpath(_config.DOCS_DIR, _config.TOOLCHAIN_ROOT), "managements", LEDGER_NAME
     )
 
 
@@ -41,7 +41,7 @@ GROWTH_DEFAULT = 10
 
 def measured(book_root: str | None = None) -> dict[str, int]:
     """Measured length of every file the ledger registers."""
-    root = book_root or _config.BOOK_ROOT
+    root = book_root or _config.TOOLCHAIN_ROOT
     path = os.path.join(root, ledger_rel())
     out: dict[str, int] = {}
     if not os.path.isfile(path):

@@ -48,7 +48,7 @@ def testplan_scripts() -> set[str]:
 
 
 def available() -> set[str]:
-    root = os.path.join(_config.BOOK_ROOT, "src", "python")
+    root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
     return {
         os.path.relpath(p, root).replace(os.sep, "/")
         for p in glob.glob(os.path.join(root, "**", "*.py"), recursive=True)

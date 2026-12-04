@@ -13,7 +13,7 @@ path or a threshold:
   caption vocabulary and presets, diagram markers, writing thresholds,
   generation caps and templates.
 
-Callers keep using module attributes (``_config.BOOK_ROOT``,
+Callers keep using module attributes (``_config.TOOLCHAIN_ROOT``,
 ``_config.state_path('outline.json')``): those resolve against the active
 book, so one process can read several books by wrapping the work in
 ``with use(Config('/path/to/book')):``.
@@ -548,24 +548,24 @@ class Config(BookVersions, PathPlan):
     def archive_dir(self) -> str:
         """Where archived reports and releases go (`base.json [archive].dir`)."""
         rel = str((self.base_policy.get("archive") or {}).get("dir") or "data/archive")
-        return os.path.join(self.root, rel)
+        return os.path.join(self.tree_root, rel)
 
     def reports_dir(self) -> str:
         """Where test reports go (`base.json [reports].dir`)."""
         rel = str((self.base_policy.get("reports") or {}).get("dir") or "test-reports")
-        return os.path.join(self.root, rel)
+        return os.path.join(self.tree_root, rel)
 
     def excluded_dirs(self) -> tuple[str, ...]:
         """Artifacts, read-only history and archives: gates judge the live book."""
-        snapshots = os.path.relpath(self.snapshots_dir(), self.root)
-        archive = os.path.relpath(self.archive_dir(), self.root)
-        reports = os.path.relpath(self.reports_dir(), self.root)
+        # Absolute, and asked of the accessors: the archive, the snapshots and the
+        # reports belong to the tree, not to the book, so joining them against the
+        # book root put three of them one level too deep and the gates scanned them.
         return (
             os.path.join(self.root, "dist"),
-            os.path.join(self.root, snapshots),
-            os.path.join(self.root, archive),
+            self.snapshots_dir(),
+            self.archive_dir(),
             os.path.join(self.docs_dir, "archive"),
-            os.path.join(self.root, reports),
+            self.reports_dir(),
             self.cache_dir(),
             self.tmp_dir(),
         )
@@ -942,6 +942,10 @@ _CALLABLES = frozenset(name for name in dir(Config) if not name.startswith("_"))
 
 _ALIASES = {
     "BOOK_ROOT": lambda c: c.root,
+    # The tree that holds this toolchain: `src/python`, `scripts`, `docs`, `.venv`,
+    # `logs`, `README.md`. In a single-book tree it is the book root; in a container
+    # it is the checkout, and the two are not interchangeable.
+    "TOOLCHAIN_ROOT": lambda c: c.tree_root,
     "BOOK_DIR": lambda c: c.book_dir,
     "CONFIG_PATH": lambda c: c.book_toml,
     "CONFIG_DIR": lambda c: c.config_dir,

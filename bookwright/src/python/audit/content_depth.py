@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             keys,
             "Reviewed depth backlog: forward references that predate the gate.",
         )
-        print(f"内容深度基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.BOOK_ROOT)}")
+        print(f"内容深度基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
     new, stale = _baseline.split("content-depth", keys)
     findings = [

@@ -362,7 +362,7 @@ def render(report: dict) -> list[str]:
 
 def _rel(path: str) -> str:
     """The path relative to the book, or as given when it lives outside it."""
-    relative = os.path.relpath(path, _config.BOOK_ROOT)
+    relative = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
     return path if relative.startswith("..") else relative
 
 

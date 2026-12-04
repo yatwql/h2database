@@ -290,7 +290,7 @@ def _slot_exercises(lines: list[str], slot: dict, issues: list[str]) -> dict:
 def audit_file(path: str) -> dict:
     lines = _fsutil.read_lines(path)
     file_report = {
-        "file": os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/"),
+        "file": os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/"),
         "slots": [],
         "issues": [],
     }

@@ -66,7 +66,7 @@ def trace_rows(path: str | None = None) -> list[tuple[str, str, int]]:
 
 def known_carriers() -> set[str]:
     """Every script name the toolchain actually ships, plus repo-relative paths."""
-    book = _config.BOOK_ROOT
+    book = _config.TOOLCHAIN_ROOT
     repo = os.path.dirname(book)
     names = set()
     for root, pattern in (

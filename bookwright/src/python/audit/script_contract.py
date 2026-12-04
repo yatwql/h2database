@@ -31,7 +31,7 @@ from lib import _config, _errors, _fsutil
 
 def scripts() -> list[str]:
     """Entry-point scripts (library modules under lib/ are exempt)."""
-    root = os.path.join(_config.BOOK_ROOT, "src", "python")
+    root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
     found = glob.glob(os.path.join(root, "**", "*.py"), recursive=True)
     # library-style modules: shared helpers, not entry points
     library = (
@@ -72,8 +72,8 @@ def scripts() -> list[str]:
     )
 
 
-DISPATCHER = os.path.join(_config.BOOK_ROOT, "scripts", "bookctl")
-ACTIONS_PATH = os.path.join(_config.BOOK_ROOT, "src", "python", "core", "actions.py")
+DISPATCHER = os.path.join(_config.TOOLCHAIN_ROOT, "scripts", "bookctl")
+ACTIONS_PATH = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python", "core", "actions.py")
 # the wrapper feeds the action through to the CLI, plus a few verbs of its own
 WRAPPER_VERBS = {"new", "make", "doctor", "help"}
 DISPATCH_RE = re.compile(r"bookctl\s+([a-z][a-z-]*)")
@@ -105,7 +105,7 @@ def check_dispatcher_help() -> list[str]:
 def check(path: str) -> list[str]:
     """Validate one script against the contract."""
     problems: list[str] = []
-    rel = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+    rel = os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
     source = _fsutil.read_text(path)
 
     tree = ast.parse(source)
@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
             problems += check(path)
         except SyntaxError as exc:
             problems.append(
-                f"{os.path.relpath(path, os.path.join(_config.BOOK_ROOT, '..'))}: {exc}"
+                f"{os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, '..'))}: {exc}"
             )
 
     if args.json:

@@ -137,7 +137,7 @@ def _language_pack(code: str) -> dict:
 
 def _rel(path: str) -> str:
     """Path of ``path`` relative to the book root (posix separators)."""
-    return os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/")
+    return os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
 
 
 def rel_paths(target: str) -> dict[str, str]:

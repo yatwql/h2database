@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _fsutil.ensure_dir(outline_path())
     _fsutil.write_text(outline_path(), json.dumps(outline, ensure_ascii=False, indent=2) + "\n")
-    print(f"outline -> {os.path.relpath(outline_path(), _config.BOOK_ROOT)}")
+    print(f"outline -> {os.path.relpath(outline_path(), _config.TOOLCHAIN_ROOT)}")
     if outline["ownership_conflicts"]:
         print("warning: packages claimed by several chapters:")
         for package, chapters in sorted(outline["ownership_conflicts"].items()):

@@ -32,11 +32,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _docfiles, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
-REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
+REPO_ROOT = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, ".."))
 # `[paths] docs` names the document tree once, in `lib/_config.py`. The book-relative
 # name is derived from that reader, so a gate that has to resolve it against an explicit
 # root re-roots the same tree instead of spelling the directory again.
-DOCS_REL = os.path.relpath(_config.DOCS_DIR, _config.BOOK_ROOT)
+DOCS_REL = os.path.relpath(_config.DOCS_DIR, _config.TOOLCHAIN_ROOT)
 
 
 def docs_dir(book_root: str | None = None) -> str:
@@ -170,12 +170,12 @@ def _generated_prefixes() -> tuple[str, ...]:
     (`logs/`); none of those are in a fresh checkout, yet documentation may
     legitimately point at them.
     """
-    repo = os.path.dirname(_config.BOOK_ROOT)
+    repo = os.path.dirname(_config.TOOLCHAIN_ROOT)
     logging_cfg = _config.POLICY.get("logging") or {}
     candidates = (
         _config.DIST_DIR,
-        os.path.join(_config.BOOK_ROOT, ".venv"),
-        os.path.join(_config.BOOK_ROOT, logging_cfg.get("dir", "logs")),
+        os.path.join(_config.TOOLCHAIN_ROOT, ".venv"),
+        os.path.join(_config.TOOLCHAIN_ROOT, logging_cfg.get("dir", "logs")),
     )
     prefixes = []
     for path in candidates:
@@ -194,7 +194,7 @@ def _git_ignored(rel: str) -> bool:
 
     # run from the repository root and hand git a repo-relative path, otherwise a
     # path that starts with bookwright/ resolves to bookwright/bookwright/… and never matches
-    repo = os.path.dirname(_config.BOOK_ROOT)
+    repo = os.path.dirname(_config.TOOLCHAIN_ROOT)
     try:
         proc = subprocess.run(
             ["git", "check-ignore", "-q", rel], cwd=repo, check=False, capture_output=True
@@ -212,7 +212,7 @@ def _exists(rel: str, repo_root: str | None = None) -> bool:
             return True
     # paths inside the tool's own book resolve from bookwright/, the rest from the repo
     book_relative = rel.split("/", 1)[0] in ("src", "scripts", "data", "docs")
-    root = _config.BOOK_ROOT if book_relative else _repo_root(repo_root)
+    root = _config.TOOLCHAIN_ROOT if book_relative else _repo_root(repo_root)
     if "*" in rel:
         return bool(glob.glob(os.path.join(root, rel), recursive=True))
     if os.path.exists(os.path.join(root, rel)):
@@ -222,7 +222,7 @@ def _exists(rel: str, repo_root: str | None = None) -> bool:
 
 def _book_dirname() -> str:
     """The book's directory name inside the repository (documented paths omit it)."""
-    return os.path.basename(os.path.normpath(_config.BOOK_ROOT))
+    return os.path.basename(os.path.normpath(_config.TOOLCHAIN_ROOT))
 
 
 DIMENSION_RE = re.compile(r"^>\s*维度：\**(.+?)\**\s*$", re.MULTILINE)
@@ -253,7 +253,7 @@ TOOLS_ROOT = os.path.join("src", "python")
 
 def _book_source(*parts: str) -> str:
     """Text of a toolchain file, or empty when the book has none (fixtures)."""
-    path = os.path.join(_config.BOOK_ROOT, TOOLS_ROOT, *parts)
+    path = os.path.join(_config.TOOLCHAIN_ROOT, TOOLS_ROOT, *parts)
     if not os.path.isfile(path):
         return ""
     return _fsutil.read_text(path)
@@ -698,7 +698,7 @@ def check_style_keys(book_root: str | None = None) -> list[dict]:
     section and key — a key nobody explains is a knob only the code knows about, and
     an explanation in the wrong document splits the reference in two.
     """
-    root = book_root or _config.BOOK_ROOT
+    root = book_root or _config.TOOLCHAIN_ROOT
     style_path = os.path.join(root, "data", "config", "style.json")
     manual_path = os.path.join(root, STYLE_MANUAL)
     if not os.path.isfile(style_path) or not os.path.isfile(manual_path):
@@ -732,7 +732,7 @@ def check_layout_keys(book_root: str | None = None) -> list[dict]:
 
     The manual explains the keys, it is not a second list of them.
     """
-    root = book_root or _config.BOOK_ROOT
+    root = book_root or _config.TOOLCHAIN_ROOT
     manual_path = os.path.join(root, STYLE_MANUAL)
     if not os.path.isfile(manual_path):
         return []
@@ -770,7 +770,7 @@ def check_paths(files: list[str], repo_root: str | None = None) -> list[dict]:
 
 
 def check_scripts(files: list[str], book_root: str | None = None) -> list[dict]:
-    base = book_root or _config.BOOK_ROOT
+    base = book_root or _config.TOOLCHAIN_ROOT
     # documented scripts live in the toolchain, and a contract may point at the
     # test that enforces it, so both trees count as known names
     available = set()

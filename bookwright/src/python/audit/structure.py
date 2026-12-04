@@ -92,7 +92,7 @@ def _count_lines(path: str) -> int:
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.normpath(os.path.join(script_dir, "..", "..", "..", ".."))
-docs_dir = _config.BOOK_ROOT
+docs_dir = _config.TOOLCHAIN_ROOT
 src_dir = _config.MANUSCRIPT_DIR
 dist_dir = _config.DIST_DIR
 

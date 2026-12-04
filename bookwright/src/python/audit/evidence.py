@@ -76,7 +76,7 @@ def measured(path: str) -> dict:
     A relative path is read from the book root, so a caller can name a chapter the way the
     manuscript does instead of carrying an absolute path around.
     """
-    target = path if os.path.isabs(path) else os.path.join(_config.BOOK_ROOT, path)
+    target = path if os.path.isabs(path) else os.path.join(_config.TOOLCHAIN_ROOT, path)
     text = _fsutil.read_text(target)
     lines = max(len(text.splitlines()), 1)
     coords = len(_mdutil.source_ref_re(tuple(_config.source_suffixes())).findall(text))

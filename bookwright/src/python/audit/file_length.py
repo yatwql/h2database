@@ -53,7 +53,7 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
     comparing every row against its exact count is what made this check demand a
     manual transcription on every run.
     """
-    root = book_root or _config.BOOK_ROOT
+    root = book_root or _config.TOOLCHAIN_ROOT
     path = os.path.join(root, _file_length.ledger_rel())
     if not os.path.isfile(path):
         return []
@@ -127,7 +127,7 @@ def _under(path: str, prefixes: tuple[str, ...]) -> bool:
 
 
 def targets() -> list[tuple[str, str]]:
-    root = _config.BOOK_ROOT
+    root = _config.TOOLCHAIN_ROOT
     out: list[tuple[str, str]] = []
     out += [
         (p, "sources")
@@ -137,7 +137,9 @@ def targets() -> list[tuple[str, str]]:
         (p, "tests")
         for p in glob.glob(os.path.join(root, "src", "test", "**", "*.py"), recursive=True)
     ]
-    manuscript = os.path.join(root, "data", "manuscript")
+    # The manuscript directory comes from the book, not from a path the scanner
+    # assumes: a book may keep it anywhere `[paths] manuscript` says.
+    manuscript = _config.MANUSCRIPT_DIR
     skip = _prefixes(*_config.excluded_dirs())
     docs = [
         p
@@ -156,7 +158,7 @@ def scan(limits: dict) -> tuple[list[dict], list[dict]]:
     over, warn = [], []
     for path, kind in targets():
         lines = len(_fsutil.read_lines(path))
-        name = os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+        name = os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
         if lines > limits[kind]["limit"]:
             over.append(
                 {"file": name, "kind": kind, "lines": lines, "limit": limits[kind]["limit"]}

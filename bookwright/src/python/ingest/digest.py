@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         _fsutil.write_text(_config.state_path("source-inventory.prev.json"), _fsutil.read_text(out))
     _fsutil.write_text(out, json.dumps(inventory, ensure_ascii=False, indent=2) + "\n")
     totals = inventory["totals"]
-    print(f"inventory -> {os.path.relpath(out, _config.BOOK_ROOT)}")
+    print(f"inventory -> {os.path.relpath(out, _config.TOOLCHAIN_ROOT)}")
     print(f"  {_source_state.change_line(*_source_state.state_paths())[0]}")
     print(
         f"  languages {', '.join(inventory['languages'])}  "

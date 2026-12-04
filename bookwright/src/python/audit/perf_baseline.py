@@ -210,7 +210,7 @@ def _git_commit() -> str:
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
-            cwd=_config.BOOK_ROOT,
+            cwd=_config.TOOLCHAIN_ROOT,
             capture_output=True,
             text=True,
             check=False,
@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.update_baseline:
         path = save_baseline(args.reviewed_by, args.reason, args.window)
-        print(f"已固化性能基线：{os.path.relpath(path, _config.BOOK_ROOT)}")
+        print(f"已固化性能基线：{os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
 
     report = compare(args.window)

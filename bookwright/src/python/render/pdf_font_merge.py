@@ -233,7 +233,7 @@ def summary_line(name: str, result: dict) -> str:
     if result.get("reused"):
         line += (
             f"（{result['reused']}/{result['reused_of']} 面直接取自 "
-            f"{os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.BOOK_ROOT)}）"
+            f"{os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.TOOLCHAIN_ROOT)}）"
         )
     return line
 

@@ -40,14 +40,19 @@ class PathPlan:
         which is how the two drift apart.
         """
         root = os.path.abspath(self.root)
+        tree = os.path.abspath(self.tree_root)
         target = os.path.abspath(path)
 
         def inside(base: str) -> bool:
             return target == base or target.startswith(base + os.sep)
 
-        if inside(root):
+        # The book's own files stay under its root; the shared half of the layout
+        # (`docs/`, `data/baselines/`, `data/templates/`) belongs to the tree, so a
+        # container book reaches it with `..`. Outside the tree is refused: such a
+        # path is neither versioned nor reviewed.
+        if inside(root) or inside(tree):
             return os.path.normpath(path)
-        raise PathError(f"book.toml: [paths].{key} escapes the book root {root}: {path}")
+        raise PathError(f"book.toml: [paths].{key} escapes the tree {tree}: {path}")
 
     def _path(self, key: str) -> str:
         """A path declared in book.toml [paths]; absent keys are an error."""

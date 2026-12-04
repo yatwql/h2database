@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
         save_baseline(findings)
         print(
             f"baseline updated: {len(findings)} accepted -> "
-            f"{os.path.relpath(baseline_path(), _config.BOOK_ROOT)}"
+            f"{os.path.relpath(baseline_path(), _config.TOOLCHAIN_ROOT)}"
         )
         return 0
 

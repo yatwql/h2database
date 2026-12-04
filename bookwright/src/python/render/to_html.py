@@ -18,7 +18,7 @@ from lib import frontmatter as _frontmatter
 
 _fsutil.pin_stdout_utf8()
 
-docs_dir = _config.BOOK_ROOT
+docs_dir = _config.TOOLCHAIN_ROOT
 src_dir = _config.MANUSCRIPT_DIR
 dist_dir = _config.DIST_DIR
 

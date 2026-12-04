@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         save_baseline(rows)
         print(
             f"已记录 {len(rows)} 章的读者侧读数 → "
-            f"{os.path.relpath(reader.baseline_path(), _config.BOOK_ROOT)}"
+            f"{os.path.relpath(reader.baseline_path(), _config.TOOLCHAIN_ROOT)}"
         )
         return 0
 

@@ -363,6 +363,8 @@ class LogDirectoryEdgesTest(unittest.TestCase):
             def BOOK_ROOT(self):  # the module attribute's name, kept for the reader
                 raise error("no book")
 
+            TOOLCHAIN_ROOT = BOOK_ROOT
+
         with mock.patch.object(self.log, "_config", _NoBook()):
             self.assertFalse(self.log._inside_repo("/tmp/elsewhere"))
 

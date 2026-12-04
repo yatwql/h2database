@@ -182,7 +182,7 @@ def record(epub_path: str, runner=None) -> dict | None:
     errors = summary["severity"]["error"] + summary["severity"]["fatal"]
     print(
         f"  epubcheck: {summary['messages']} 条消息（error {errors}）→ "
-        f"{os.path.relpath(path, _config.BOOK_ROOT)}",
+        f"{os.path.relpath(path, _config.TOOLCHAIN_ROOT)}",
         flush=True,
     )
     return summary

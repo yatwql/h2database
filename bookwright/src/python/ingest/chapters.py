@@ -129,7 +129,7 @@ def _emit_chapter(ch: dict, args, stamp: str) -> str:
     if args.force and old:
         removed, added = line_delta(old, text)
         backup = backup_existing(path, stamp)
-        where = f" → {os.path.relpath(backup, _config.BOOK_ROOT)}" if backup else ""
+        where = f" → {os.path.relpath(backup, _config.TOOLCHAIN_ROOT)}" if backup else ""
         print(f"  覆盖 {ch['file']}（-{removed}/+{added} 行，备份{where}）")
     _fsutil.write_text(path, text)
     print(f"  wrote {ch['file']} ({len(text.splitlines())} lines)")

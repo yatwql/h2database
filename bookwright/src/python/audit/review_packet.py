@@ -87,17 +87,17 @@ def locate(record: dict) -> tuple[str | None, int | None]:
     if not name:
         return None, None
     base = name if os.path.isabs(name) else None
-    for root in (_config.MANUSCRIPT_DIR, _config.BOOK_ROOT):
+    for root in (_config.MANUSCRIPT_DIR, _config.TOOLCHAIN_ROOT):
         candidate = base or os.path.join(root, name)
         if os.path.exists(candidate):
-            return os.path.relpath(candidate, _config.BOOK_ROOT).replace(os.sep, "/"), line
+            return os.path.relpath(candidate, _config.TOOLCHAIN_ROOT).replace(os.sep, "/"), line
     return None, line
 
 
 def excerpt(path: str, line: int | None, context: int) -> str:
     if line is None:
         return ""
-    lines = _fsutil.read_lines(os.path.join(_config.BOOK_ROOT, path))
+    lines = _fsutil.read_lines(os.path.join(_config.TOOLCHAIN_ROOT, path))
     start = max(1, line - context)
     end = min(len(lines), line + context)
     out = []

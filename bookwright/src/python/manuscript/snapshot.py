@@ -164,7 +164,7 @@ def _copy_directory(archive_path: str, manuscript_dir: str):
         files[member.replace(os.sep, "/")] = facts(destination)
     return (
         files,
-        os.path.relpath(archive_path, _config.BOOK_ROOT),
+        os.path.relpath(archive_path, _config.TOOLCHAIN_ROOT),
         source_digest(archive_path, members),
     )
 
@@ -242,7 +242,7 @@ def import_snapshot(archive_path: str, label: str, date: str) -> int:
     manifest = _manifest(label, date, source_name, source_hash, files)
     _fsutil.dump_json(os.path.join(target, "manifest.json"), manifest)
     print(
-        f"snapshot imported: {os.path.relpath(target, _config.BOOK_ROOT)} "
+        f"snapshot imported: {os.path.relpath(target, _config.TOOLCHAIN_ROOT)} "
         f"({manifest['totals']['files']} files, {manifest['totals']['bytes']} bytes)"
     )
     return 0
@@ -297,7 +297,7 @@ def import_artifacts(source: str, label: str, date: str) -> int:
     }
     _fsutil.dump_json(os.path.join(target, "manifest.json"), manifest)
     print(
-        f"artifact snapshot imported: {os.path.relpath(target, _config.BOOK_ROOT)} "
+        f"artifact snapshot imported: {os.path.relpath(target, _config.TOOLCHAIN_ROOT)} "
         f"({len(files)} files, {manifest['totals']['bytes']} bytes)"
     )
     return 0

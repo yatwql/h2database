@@ -33,7 +33,7 @@ from lib import _config, _errors
 SMOKE_TIMEOUT = 600
 
 
-SRC = os.path.join(_config.BOOK_ROOT, "src")
+SRC = os.path.join(_config.TOOLCHAIN_ROOT, "src")
 
 # Operators are (label, pattern, replacement): a mutation that turns a condition
 # into its opposite, or a boolean into its negative, is the classic case where a

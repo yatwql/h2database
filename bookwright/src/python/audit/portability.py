@@ -70,7 +70,7 @@ def encoding_problems() -> list[dict]:
             problems.append(
                 {
                     "check": "ENCODING",
-                    "file": os.path.relpath(path, os.path.join(_config.BOOK_ROOT, "..")),
+                    "file": os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, "..")),
                     "line": lineno,
                     "detail": f"open() without encoding=: {call}",
                 }

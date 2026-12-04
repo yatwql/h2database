@@ -186,7 +186,7 @@ def _git(*args: str) -> str:
     try:
         proc = subprocess.run(
             ["git", *args],
-            cwd=_config.BOOK_ROOT,
+            cwd=_config.TOOLCHAIN_ROOT,
             check=False,
             capture_output=True,
             text=True,
@@ -229,7 +229,7 @@ def provenance() -> dict:
     here are what makes "reviewed" auditable: commit, author, time, and whether
     the manuscript files were dirty at the moment of recording.
     """
-    manuscript_rel = os.path.relpath(_config.MANUSCRIPT_DIR, _config.BOOK_ROOT)
+    manuscript_rel = os.path.relpath(_config.MANUSCRIPT_DIR, _config.TOOLCHAIN_ROOT)
     dirty = _git("status", "--porcelain", "--", manuscript_rel)
     return {
         "commit": _git("rev-parse", "--short", "HEAD"),
@@ -253,7 +253,7 @@ def from_snapshot(label: str) -> dict | None:
     if facts is not None:
         payload = facts
     else:
-        folder = os.path.join(_config.BOOK_ROOT, "data", "baselines")
+        folder = os.path.join(_config.TOOLCHAIN_ROOT, "data", "baselines")
         path = os.path.join(folder, f"snapshot-{label}.json")
         if not os.path.isfile(path):
             # the ledger is named after the dated snapshot dir; a bare label is fine
@@ -426,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
         # regress against: the floor only protects an established manuscript.
         print(
             "内容体积基线尚未建立（首次分析与新书正常）："
-            f"{os.path.relpath(baseline_path(), _config.BOOK_ROOT)}"
+            f"{os.path.relpath(baseline_path(), _config.TOOLCHAIN_ROOT)}"
         )
         print(
             "   定稿后执行：python bookwright/src/python/audit/content_volume.py --update-baseline"

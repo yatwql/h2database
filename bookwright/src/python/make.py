@@ -494,7 +494,7 @@ def compare(extra: list[str] | None = None) -> int:
     metrics.dump(
         {"labels": {"old": label}, "old": old, "new": new}, os.path.splitext(target)[0] + ".json"
     )
-    print(f"\n报告已保存：{os.path.relpath(target, _config.BOOK_ROOT)}")
+    print(f"\n报告已保存：{os.path.relpath(target, _config.TOOLCHAIN_ROOT)}")
     return 0
 
 

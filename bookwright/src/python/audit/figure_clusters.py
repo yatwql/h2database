@@ -202,7 +202,7 @@ def _json_report(args, by_file: dict[str, list[dict]], total: int, bridged: int)
         "bridged": bridged,
         "unbridged": total - bridged,
         "files": {
-            os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/"): clusters
+            os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/"): clusters
             for path, clusters in by_file.items()
         },
     }
@@ -218,7 +218,7 @@ def _print_clusters(args, by_file: dict[str, list[dict]], total: int, bridged: i
     )
     print("=" * 72)
     for path, clusters in sorted(by_file.items()):
-        rel = os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/")
+        rel = os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
         items = clusters
         if args.has_bridge:
             items = [c for c in clusters if c["bridged"]]

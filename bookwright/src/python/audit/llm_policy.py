@@ -63,7 +63,7 @@ def secret_files() -> list[str]:
             text=True,
             timeout=SUBCOMMAND_TIMEOUT,
             check=False,
-            cwd=_config.BOOK_ROOT,
+            cwd=_config.TOOLCHAIN_ROOT,
         )
     except (OSError, subprocess.SubprocessError):
         return problems

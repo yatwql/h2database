@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEST_ROOT = os.path.join(_config.BOOK_ROOT, "src", "test")
+TEST_ROOT = os.path.join(_config.TOOLCHAIN_ROOT, "src", "test")
 ASSERT_PREFIX = "assert"
 ASSERT_CALLS = frozenset({"assertRaises", "assertWarns", "assertCountEqual", "fail", "assertLogs"})
 # How many positional arguments an assertion compares; anything past that is the
@@ -205,7 +205,7 @@ def dead_cases(path: str) -> list[dict]:
 
 
 def rel(path: str) -> str:
-    return os.path.relpath(path, os.path.join(_config.BOOK_ROOT, ".."))
+    return os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
 
 
 def _call_name(node: ast.AST) -> str:
@@ -634,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
         path = save_baseline(findings)
         print(
             f"baseline updated: {len([item for item in findings if item['kind'] in RATCHETED])} "
-            f"accepted -> {os.path.relpath(path, _config.BOOK_ROOT)}"
+            f"accepted -> {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}"
         )
         return 0
 
@@ -645,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
     if stale:
         print(
             f"  [warn] {len(stale)} 条测试卫生基线已不再命中"
-            f"（已收紧，可收缩 {os.path.relpath(baseline_path(), _config.BOOK_ROOT)}）",
+            f"（已收紧，可收缩 {os.path.relpath(baseline_path(), _config.TOOLCHAIN_ROOT)}）",
             file=sys.stderr,
         )
 

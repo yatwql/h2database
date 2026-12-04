@@ -275,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         f"评审完成：{target['file']} · 《{target['section']}》 · {len(kept)} 条 findings"
         f"（丢弃 {dropped} 条引用不到原文的）"
     )
-    print(f"  写到 {os.path.relpath(written, _config.BOOK_ROOT)}")
+    print(f"  写到 {os.path.relpath(written, _config.TOOLCHAIN_ROOT)}")
     print("  只作建议：手稿未改，任何门禁结论与基线未变")
     return 0
 

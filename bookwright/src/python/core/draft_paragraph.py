@@ -179,11 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps({"proposal": target, "facts": facts}, ensure_ascii=False))
         return 0
-    print(f"提案已生成：{os.path.relpath(target, _config.BOOK_ROOT)}")
+    print(f"提案已生成：{os.path.relpath(target, _config.TOOLCHAIN_ROOT)}")
     print(f"  章节 {proposal['file']} · 小节 {title} · 事实 {facts}")
     print(
         f"  下一步：python bookwright/src/python/core/apply_proposal.py "
-        f"{os.path.relpath(target, _config.BOOK_ROOT)} --dry-run"
+        f"{os.path.relpath(target, _config.TOOLCHAIN_ROOT)} --dry-run"
     )
     return 0
 

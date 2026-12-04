@@ -21,7 +21,7 @@ from lib import _config, _facts, _fsutil, _mdutil, _source_state
 
 _fsutil.pin_stdout_utf8()
 
-docs_dir = _config.BOOK_ROOT
+docs_dir = _config.TOOLCHAIN_ROOT
 src_dir = _config.MANUSCRIPT_DIR
 dist_dir = _config.DIST_DIR
 

@@ -31,9 +31,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
+REPO_ROOT = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, ".."))
 PY_REL = os.path.relpath(PY_ROOT, REPO_ROOT).replace(os.sep, "/")
-TEST_REL = os.path.relpath(os.path.join(_config.BOOK_ROOT, "src", "test"), REPO_ROOT).replace(
+TEST_REL = os.path.relpath(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), REPO_ROOT).replace(
     os.sep, "/"
 )
 
@@ -86,7 +86,7 @@ def stability_score() -> tuple[int, list[str]]:
             "-m",
             "tier_fast",
             "-q",
-            os.path.join(_config.BOOK_ROOT, "src", "test"),
+            os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"),
         ]
     )
     passed = int(match.group(1)) if (match := re.search(r"(\d+) passed", out)) else 0
@@ -105,7 +105,7 @@ def interaction_score() -> tuple[int, list[str]]:
     points = 0
     runners = ["launch.sh", "launch.ps1", "bookctl", "bookctl.ps1", "bootstrap.sh", "bootstrap.ps1"]
     present = sum(
-        1 for name in runners if os.path.isfile(os.path.join(_config.BOOK_ROOT, "scripts", name))
+        1 for name in runners if os.path.isfile(os.path.join(_config.TOOLCHAIN_ROOT, "scripts", name))
     )
     points += 40 * present / len(runners)
     manuals = [
@@ -120,7 +120,7 @@ def interaction_score() -> tuple[int, list[str]]:
         1 for name in manuals if os.path.isfile(os.path.join(_config.DOCS_DIR, "manuals", name))
     )
     points += 30 * docs / len(manuals)
-    readme = _fsutil.read_text(os.path.join(_config.BOOK_ROOT, "README.md"))
+    readme = _fsutil.read_text(os.path.join(_config.TOOLCHAIN_ROOT, "README.md"))
     links = sum(1 for name in manuals if name in readme)
     points += 30 * links / len(manuals)
     if docs < len(manuals):

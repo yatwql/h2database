@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         [*command, "--outputjson"],
         capture_output=True,
         text=True,
-        cwd=_config.BOOK_ROOT,
+        cwd=_config.TOOLCHAIN_ROOT,
         check=False,
     )
     try:

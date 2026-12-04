@@ -73,9 +73,9 @@ def code_patterns() -> tuple[str, ...]:
     """Sources, configuration and launchers; paths come from the config."""
     book_dir = os.path.dirname(_config.CONFIG_PATH)
     return (
-        os.path.join(_config.BOOK_ROOT, "src", "**", "*.py"),
-        os.path.join(_config.BOOK_ROOT, "scripts", "*.sh"),
-        os.path.join(_config.BOOK_ROOT, "scripts", "*.ps1"),
+        os.path.join(_config.TOOLCHAIN_ROOT, "src", "**", "*.py"),
+        os.path.join(_config.TOOLCHAIN_ROOT, "scripts", "*.sh"),
+        os.path.join(_config.TOOLCHAIN_ROOT, "scripts", "*.ps1"),
         os.path.join(book_dir, "*.toml"),
         os.path.join(_config.template_dir(), "*.toml"),
         os.path.join(_config.CONFIG_DIR, "*.json"),
@@ -87,7 +87,7 @@ def code_files() -> list[str]:
     files: list[str] = []
     for pattern in code_patterns():
         files += glob.glob(pattern, recursive=True)
-    repo_root = os.path.dirname(_config.BOOK_ROOT)
+    repo_root = os.path.dirname(_config.TOOLCHAIN_ROOT)
     for pattern in (".githooks/*", ".github/workflows/*"):
         files += glob.glob(os.path.join(repo_root, pattern))
     return sorted(set(files))
@@ -150,7 +150,7 @@ def scan_code() -> list[dict]:
 
 def _finding(path: str, lineno: int, kind: str, text: str) -> dict:
     return {
-        "file": os.path.relpath(path, os.path.join(_config.BOOK_ROOT, "..")),
+        "file": os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, "..")),
         "line": lineno,
         "kind": kind,
         "text": text.strip()[:120],

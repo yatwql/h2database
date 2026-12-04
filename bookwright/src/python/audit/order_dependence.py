@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors
 
-TEST_DIR = os.path.join(_config.BOOK_ROOT, "src", "test")
+TEST_DIR = os.path.join(_config.TOOLCHAIN_ROOT, "src", "test")
 WORKER_FLAG = "--run"
 
 

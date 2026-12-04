@@ -746,7 +746,7 @@ _GLOSSARY: tuple[str, list[str]] | None = None
 def _glossary_hits(packages: dict) -> list[str]:
     """Glossary terms that occur in this chapter's package/class summaries."""
     global _GLOSSARY
-    root = _config.BOOK_ROOT
+    root = _config.TOOLCHAIN_ROOT
     if _GLOSSARY is None or _GLOSSARY[0] != root:
         try:
             text = _fsutil.read_text(_config.glossary_path())

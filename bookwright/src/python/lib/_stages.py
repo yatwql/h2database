@@ -176,7 +176,7 @@ def _summary_location() -> str:
     """Where the reading side writes its summary, relative to the book root."""
     from lib import _config  # noqa: PLC0415 - importing the config loads a book
 
-    return os.path.relpath(_config.dist("epubcheck.json"), _config.BOOK_ROOT)
+    return os.path.relpath(_config.dist("epubcheck.json"), _config.TOOLCHAIN_ROOT)
 
 
 # The commands whose steps are timed as phases: their readings belong in the perf

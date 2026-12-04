@@ -83,7 +83,7 @@ def retention_days() -> int:
 def _inside_repo(path: str) -> bool:
     """Whether a path resolves into this repository's own log or artifact directories."""
     try:
-        book = os.path.abspath(_config.BOOK_ROOT)
+        book = os.path.abspath(_config.TOOLCHAIN_ROOT)
     except _config.ConfigError:
         return False
     target = os.path.abspath(path)

@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     _fsutil.ensure_dir(backup)
     _fsutil.write_text(backup, "\n".join(lines))
     _fsutil.write_text(path, "\n".join(updated))
-    print(f"已采用提案：{proposal['file']}（备份 {os.path.relpath(backup, _config.BOOK_ROOT)}）")
+    print(f"已采用提案：{proposal['file']}（备份 {os.path.relpath(backup, _config.TOOLCHAIN_ROOT)}）")
     return 0
 
 

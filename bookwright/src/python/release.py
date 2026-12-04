@@ -46,7 +46,7 @@ LOG = _log.get_logger("release")
 
 def book_root() -> str:
     """The book being released, resolved when a step runs (never at import)."""
-    return _config.BOOK_ROOT
+    return _config.TOOLCHAIN_ROOT
 
 
 def repo_root() -> str:
@@ -132,7 +132,7 @@ RELEASES_REL = os.path.join("data", "releases")
 
 def releases_dir() -> str:
     """Where release manifests are kept: `data/releases/` (created by the writer)."""
-    return os.path.join(_config.BOOK_ROOT, RELEASES_REL)
+    return os.path.join(_config.TOOLCHAIN_ROOT, RELEASES_REL)
 
 
 def manifest_path() -> str:
