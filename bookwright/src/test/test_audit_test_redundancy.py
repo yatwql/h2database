@@ -141,6 +141,27 @@ class TestRedundancyTest(unittest.TestCase):
         self.widget_suite("test_own.py", ["parse", "compare", "write_back"])
         self.assertEqual([i for i in self.analyse() if i["kind"] == "SUBSUMED"], [])
 
+    def test_an_end_to_end_suite_is_not_a_restatement(self):
+        """A suite that drives `main` or a subprocess tests behaviour, not helpers.
+
+        The scan compares *symbols exercised*, which made every CLI-level suite look
+        like a copy of the unit module covering the same helpers — three of them were
+        parked in the accepted baseline instead of being deleted, because deleting
+        would have dropped the only end-to-end coverage of the entry point.
+        """
+        self.widget_suite("test_broad.py", ["parse", "compare", "describe", "targets"])
+        self.suite(
+            "test_cli.py",
+            "import _fixture\n\n\nclass CliTest(unittest.TestCase):\n"
+            "    def test_it_runs(self):\n"
+            "        self.assertEqual(mod.parse(1), 1)\n"
+            "        self.assertEqual(mod.compare(1), 1)\n"
+            "        self.assertEqual(mod.describe(1), 1)\n"
+            "        self.assertEqual(mod.targets(1), 1)\n"
+            "        self.assertEqual(mod.main([]), 0)\n",
+        )
+        self.assertEqual([i for i in self.analyse() if i["kind"] == "SUBSUMED"], [])
+
     def test_a_handful_of_shared_symbols_is_not_evidence_of_a_copy(self):
         self.widget_suite("test_broad.py", ["parse", "compare", "describe", "targets"])
         self.widget_suite("test_thin.py", ["parse"])

@@ -520,6 +520,22 @@ def exercised_symbols(path: str) -> dict[str, set[str]]:
     return symbols
 
 
+END_TO_END = ("main(", "subprocess", "run_gate", "_run(")
+
+
+def _end_to_end(path: str) -> bool:
+    """Whether a suite exercises the entry point rather than one module's helpers."""
+    candidate = path
+    if not os.path.isfile(candidate):
+        # the suites are named relative to the checkout, not to the toolchain dir
+        candidate = os.path.join(os.path.dirname(_config.TOOLCHAIN_ROOT), path)
+    try:
+        text = _fsutil.read_text(candidate)
+    except (OSError, ValueError):
+        return False
+    return any(marker in text for marker in END_TO_END)
+
+
 def subsumed(root: str | None = None) -> list[dict]:
     """Suites whose every exercised symbol is already exercised by another.
 
@@ -540,6 +556,11 @@ def subsumed(root: str | None = None) -> list[dict]:
     out: list[dict] = []
     for module, by_suite in owners.items():
         for suite, mine in by_suite.items():
+            if _end_to_end(suite):
+                # A suite that drives the entry point (`main`) or a subprocess tests
+                # the behaviour end to end; a unit module covering the same symbols
+                # does not restate it, so this is not a duplicate to delete.
+                continue
             for rival, theirs in by_suite.items():
                 if rival == suite or not mine <= theirs or len(theirs) <= len(mine):
                     continue

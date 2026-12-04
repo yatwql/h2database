@@ -217,7 +217,9 @@ class LedgerStatusTest(unittest.TestCase):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         os.makedirs(os.path.join(folder, "managements"), exist_ok=True)
-        with open(os.path.join(folder, "managements", "review-findings.md"), "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(folder, "managements", "review-findings.md"), "w", encoding="utf-8"
+        ) as fh:
             fh.write(self.LEDGER.format(open_rows=open_rows, fixed_rows=fixed_rows))
         return folder
 
