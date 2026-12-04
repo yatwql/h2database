@@ -119,7 +119,7 @@ jobs:
         # only Windows can prove is that the wrapper finds an interpreter and that the
         # structure gates execute, and eight gate scripts prove that.
         shell: pwsh
-        run: bookwright/scripts/check.ps1 p0 --only lint,fast-gates
+        run: bookwright/scripts/check.ps1 p0 --only "lint,fast-gates"
 
   gates:
     name: Full gate set
