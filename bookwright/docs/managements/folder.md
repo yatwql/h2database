@@ -355,6 +355,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_cli_flags.py` | CLI channel: the ingest switches reach `actions.run` and nothing else. |
 | `test_render_pdf_font_merge_switch.py` | The weld's switch: the book decides, `BOOK_PDF_FONT_MERGE` overrides one run. |
 | `test_render_pdf_spacing_ratchet.py` | `CJK_SPACING`: the configured ceiling against the ratio accepted per edition. |
+| `test_render_merge.py` | 合并稿的图源形态：一张图两种写法（图片 + ASCII 回退）由 `[toolchain] diagram_form` 选一个。 |
 | `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
 | `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
 | `test_app_scaffold.py` | The scaffold generator: the files it writes and its CLI output. |

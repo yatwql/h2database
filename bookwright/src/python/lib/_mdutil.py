@@ -332,6 +332,12 @@ def fence_mask(lines: list[str]) -> list[bool]:
     return mask
 
 
+
+# A figure source written as a picture: `![alt](path)` on a line of its own. The
+# renderer and the diagram gate read the same rule, so neither can drift from the
+# other about what counts as an image figure.
+IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
+
 def display_width(text: str) -> int:
     """Print width in columns: East-Asian wide/fullwidth characters take two.
 

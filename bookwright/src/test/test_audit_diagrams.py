@@ -9,7 +9,9 @@ regressions in the audits — the class of bug unit tests cannot see.
 
 import io
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
@@ -95,6 +97,37 @@ class TestAsciiAudit(FixtureCase):
             fh.write("\n```text\n" + "x" * 120 + "\n```\n")
         self.assertEqual(_fixture.run(self.root, "diagrams.py", "--update-baseline").returncode, 0)
         self.assertEqual(_fixture.run(self.root, "diagrams.py").returncode, 0)
+
+
+class ImageFigureTest(unittest.TestCase):
+    """A picture is a legal figure source this gate does not judge — and says so."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "diagrams")
+
+    def write(self, body: str) -> str:
+        path = os.path.join(self.tmp, "ch1.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        return path
+
+    def test_an_image_figure_is_counted_separately(self):
+        path = self.write("# 章\n\n![图 1-1 数据流](assets/diagrams/fig-1-1.svg)\n")
+        self.assertEqual(self.mod.image_figures(path), [(path, 3)])
+
+    def test_an_ascii_fence_is_not_an_image(self):
+        path = self.write("# 章\n\n```text\n┌──┐\n└──┘\n```\n")
+        self.assertEqual(self.mod.image_figures(path), [])
+
+    def test_the_run_says_how_many_it_does_not_judge(self):
+        self.write("# 章\n\n![图 1-1 数据流](assets/diagrams/fig-1-1.svg)\n")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--target", os.path.join(self.tmp, "*.md")])
+        self.assertIn("图片型图源", buffer.getvalue())
+        self.assertIn("门禁不受理", buffer.getvalue())
 
 
 if __name__ == "__main__":

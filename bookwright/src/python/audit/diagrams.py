@@ -53,6 +53,24 @@ Violation = tuple[str, int, str, str]  # file, line, kind, detail
 display_width = _mdutil.display_width  # the rule lives in lib/_mdutil now
 
 
+_IMAGE_RE = _mdutil.IMAGE_FIGURE_RE
+
+
+def image_figures(pattern: str | None = None) -> list[tuple[str, int]]:
+    """Figure sources this gate does not judge: `![alt](path)` lines.
+
+    A picture is a legal figure source (see the diagram-upgrade design), and this gate
+    only has an opinion about ASCII width — so it counts them and says so. Silence is
+    what would be wrong: a figure that no gate looks at is a figure nobody checks.
+    """
+    found: list[tuple[str, int]] = []
+    for path in target_files(pattern):
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            if _IMAGE_RE.match(line):
+                found.append((path, lineno))
+    return found
+
+
 def text_blocks(lines: list[str]) -> list[tuple[int, list[str]]]:
     """Return (1-based first line, lines) for ```text and bare ``` fences."""
     blocks: list[tuple[int, list[str]]] = []
@@ -153,6 +171,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     violations = scan(args.target)
+    pictures = image_figures(args.target)
 
     if args.update_baseline:
         save_baseline(violations)
@@ -171,6 +190,7 @@ def main(argv: list[str]) -> int:
                 {
                     "count": len(violations),
                     "new": len(new),
+                    "image_figures": len(pictures),
                     "violations": [
                         {
                             "file": _config.manuscript_rel(p),
@@ -189,7 +209,12 @@ def main(argv: list[str]) -> int:
         return 0 if not new else 1
 
     if not new:
-        print(f"✅ ASCII 图检查通过（已知 {len(violations)} 项在基线内）")
+        suffix = (
+            f"，另 {len(pictures)} 个图片型图源（不受 ASCII 宽度约束，本门禁不受理）"
+            if pictures
+            else ""
+        )
+        print(f"✅ ASCII 图检查通过（已知 {len(violations)} 项在基线内{suffix}）")
         return 0
 
     by_kind: dict[str, int] = {}
