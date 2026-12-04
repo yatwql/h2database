@@ -29,6 +29,7 @@ import tomllib
 from collections.abc import Iterator
 
 from lib._book_versions import BookVersions
+from lib._paths import PathError, PathPlan
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -165,8 +166,10 @@ def resolve_book_root(explicit: str | None = None, start: str | None = None) -> 
     return find_book_root(start) or checkout_root()
 
 
-class ConfigError(RuntimeError):
-    """Raised when book.toml is missing or inconsistent."""
+# One exception class for the whole configuration surface: `[paths]` problems are
+# raised by `lib/_paths.py` and re-exported here, so `except ConfigError` catches
+# them no matter which module object a caller happens to hold.
+ConfigError = PathError
 
 
 DEFAULTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_defaults")
@@ -258,13 +261,17 @@ def candidate_books(
         offer(found)
     # A container's books are not siblings of anything: they live under
     # `data/books/`, so every picker (TUI, Web, CLI) has to be told where to look.
-    for tree in {tree_root_of(current_root), found or "", checkout_root()}:
-        for path in container_books(tree) if tree else []:
+    # Reading a tree's shape must not require a book that loads: the whole point of
+    # this list is that a broken book still appears in it.
+    for tree in (tree_root_of(current_root), found or ""):
+        if not tree:
+            continue
+        for path in container_books(tree):
             offer(path)
     return roots
 
 
-class Config(BookVersions):
+class Config(BookVersions, PathPlan):
     """One book: its root, its configuration files and the values read from them."""
 
     def __init__(self, root: str | None = None, edition: str | None = None) -> None:
@@ -318,7 +325,7 @@ class Config(BookVersions):
         self.project_map = dict(self.cfg.get("project", {}))
         self.manuscript_dir = self._path("manuscript")
         self.dist_dir = self._path("dist")
-        self.docs_dir = self._path("docs")
+        self.docs_dir = self._tree_rel("docs")
         self.language_dir = os.path.join(self.tree_root, "data", "language")
         self.templates_path = self.template_path("templates.toml")
         self.edition_tables: dict[str, dict] = {}
@@ -390,26 +397,6 @@ class Config(BookVersions):
         except tomllib.TOMLDecodeError as exc:
             raise ConfigError(f"invalid TOML in {self.book_toml}: {exc}") from exc
 
-    def _contained(self, path: str, key: str) -> str:
-        """Refuse a [paths] entry that leaves the book root."""
-        root = os.path.abspath(self.root)
-        target = os.path.abspath(path)
-        if target != root and not target.startswith(root + os.sep):
-            raise ConfigError(f"book.toml: [paths].{key} escapes the book root: {path}")
-        return path
-
-    def _path(self, key: str) -> str:
-        """A path declared in book.toml [paths]; absent keys are an error."""
-        rel = (self.cfg.get("paths") or {}).get(key)
-        if not rel:
-            raise ConfigError(f"book.toml: missing [paths].{key}")
-        return self._contained(os.path.join(self.root, rel), key)
-
-    def _rel(self, key: str, default: str) -> str:
-        """A path declared in book.toml [paths], with a fallback for new books."""
-        rel = (self.cfg.get("paths") or {}).get(key) or default
-        return self._contained(os.path.join(self.root, rel), key)
-
     # ---- directories -------------------------------------------------------
 
     def library_dir(self) -> str:
@@ -424,7 +411,7 @@ class Config(BookVersions):
         # Inside a container the neighbours are `data/books/*`, not the parent of
         # the book root: a book is one level deeper than the picker used to look.
         if not override and self.root != self.tree_root:
-            override = container_dir(self.tree_root)
+            override = container_dir(self.tree_root)  # a container's books are siblings
         if override:
             return os.path.abspath(override)
         rel = (self.cfg.get("paths") or {}).get("library")
@@ -457,6 +444,18 @@ class Config(BookVersions):
         base = self._rel("state", "data/state")
         return os.path.join(base, self.edition) if self.edition else base
 
+    def _tree_rel(self, key: str, default: str = "") -> str:
+        """A path that belongs to the tree (shared by every book in it).
+
+        No default means the key is required, exactly like `_path`: a book that
+        names no documentation tree is unconfigured, not defaulted.
+        """
+        rel = (self.cfg.get("paths") or {}).get(key) or default
+        if not rel:
+            raise ConfigError(f"book.toml: missing [paths].{key}")
+        path = rel if os.path.isabs(rel) else os.path.join(self.root, rel)
+        return self._contained(path, key)
+
     def template_dir(self) -> str:
         """Directory holding the book's prose templates.
 
@@ -464,15 +463,11 @@ class Config(BookVersions):
         are the answer, because templates are prose shared across books and copying
         them per book is how they drift.
         """
-        own = self._rel("templates", "data/templates")
-        if os.path.isdir(own) or self.root == self.tree_root:
-            return own
-        shared = os.path.join(self.tree_root, "data", "templates")
-        return shared if os.path.isdir(shared) else own
+        return self._tree_rel("templates", "data/templates")
 
     def baseline_dir(self) -> str:
         """Directory holding the reviewed-issue baselines."""
-        base = self._rel("baselines", "data/baselines")
+        base = self._tree_rel("baselines", "data/baselines")
         return os.path.join(base, self.edition) if self.edition else base
 
     def state_path(self, name: str) -> str:
