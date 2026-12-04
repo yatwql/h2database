@@ -41,7 +41,7 @@
 | rf-188 | **outline 阶段重复抽取整本 PDF（26.6s/次）**：`text-layer` 已抽过 848 页（8.4s）、`verify_pdf` 再抽一次（8.2s），outline 又扫一遍——与 `rf-139` 同一类重复劳动 | 按 `rf-139` 的同一模式复用一次抽取（页文本快照随构建传递或落 `books/<书标识>/tmp` 缓存，键为文件 mtime+size）；验收：`outline` 阶段降到 20s 以下且大纲条目、TOC 页码逐条不变 |
 | rf-189 | **weld 仍是交付最大单项（39s，缓存命中不降）**：缓存只省字体程序构造，逐页内容流改写与整档重存是主成本，而这笔账从来没有分开量过 | **进度**：`pdf_font_merge` 已在改写之后与 `document.save` 之后各加一个阶段读数（`weld.rewrite`、`weld.save`），下一次交付即给出比例；有了这两个数再决定是否改增量保存或按页批量提交。验收不变：两段各有读数，改法前后页数、逐页文本、字节判据一致 |
 | rf-190 | **交付日志可能没落到树级日志**（提出时的依据是 `logs/bookwright.log` 里查不到 deliver 行） | **已核销（前提不成立）**：`logs/bookwright.log` 里 15:24–15:26 有完整的一次交付——`stage to_pdf.*` 十行、`step to_pdf ok (132.44s)`、`make deliver done in 150.39s`、`action deliver-all done rc=0`，与 `perf-history` 的记录逐值相同；提出时用的是 `grep 'stage '` 之外的错误模式，漏掉了 `make` 打的那几行。`child_env()` 继承 `os.environ`，`BOOK_LOG_DIR` 不会被 TUI 剥掉，因此不改代码 |
-| rf-191 | **印刷版仍偏松**：正文 9.7pt、行距系数 1.46、每页 51 行、831 页（`rf-141` 记为取舍，没有棘轮） | `layout_print_lead_target` 与 `layout_print_chars_per_line` 各试一档，量页数、`DENSITY`／`CODE_LEAD` 与字节，选一档后把四个数一起写进 `stability.json` 与 `technical.md` 的版式表 |
+| rf-191 | **印刷版仍偏松**：正文 9.7pt、行距系数 1.46、每页 51 行、831 页（`rf-141` 记为取舍，没有棘轮） | **已核销（与 `plan-36` 同一件事，归入计划）**：这是「接受哪一档版式」的决策而不是缺陷——`plan-36` 已登记同一组读数（9.7pt／1.464／51 行／831 页）与同一动作（两档各跑一次 `print`，选定后写进版式表），台账不再重复记一条；本条只保留发现时的读数作为那次测量的起点 |
 
 ### H3 — 持续监控：兼容残留
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
