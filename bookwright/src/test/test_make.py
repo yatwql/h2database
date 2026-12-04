@@ -939,7 +939,11 @@ class ForwardedCommandTest(unittest.TestCase):
                 self.mod.importlib.util, "spec_from_file_location", return_value=spec
             ),
             mock.patch.object(self.mod.importlib.util, "module_from_spec", return_value=stub),
-            mock.patch.object(self.mod._config, "BASE_POLICY", {"reports": {"dir": "blocker/sub"}}),
+            # the reports directory is the book's own policy value, so the seam is
+            # the live Config rather than the module-level proxy
+            mock.patch.object(
+                self.mod._config.current(), "base_policy", {"reports": {"dir": "blocker/sub"}}
+            ),
             redirect_stdout(io.StringIO()),
             redirect_stderr(stderr),
         ):

@@ -540,11 +540,31 @@ class Config(BookVersions):
         base = os.path.join(self.dist_dir, subdir) if subdir else self.dist_dir
         return os.path.join(base, name)
 
+    def snapshots_dir(self) -> str:
+        """Where the frozen snapshots live (`base.json [paths].snapshots`).
+
+        The tree-level policy decides it, and three readers used to spell the same
+        default themselves: one place here means a book that moves its snapshots
+        moves them for the archive writer, the volume ledger and the gates at once.
+        """
+        rel = str((self.base_policy.get("paths") or {}).get("snapshots") or "data/snapshots")
+        return os.path.join(self.tree_root, rel)
+
+    def archive_dir(self) -> str:
+        """Where archived reports and releases go (`base.json [archive].dir`)."""
+        rel = str((self.base_policy.get("archive") or {}).get("dir") or "data/archive")
+        return os.path.join(self.root, rel)
+
+    def reports_dir(self) -> str:
+        """Where test reports go (`base.json [reports].dir`)."""
+        rel = str((self.base_policy.get("reports") or {}).get("dir") or "test-reports")
+        return os.path.join(self.root, rel)
+
     def excluded_dirs(self) -> tuple[str, ...]:
         """Artifacts, read-only history and archives: gates judge the live book."""
-        snapshots = str((self.base_policy.get("paths") or {}).get("snapshots", "data/snapshots"))
-        archive = str((self.base_policy.get("archive") or {}).get("dir") or "data/archive")
-        reports = str((self.base_policy.get("reports") or {}).get("dir") or "test-reports")
+        snapshots = os.path.relpath(self.snapshots_dir(), self.root)
+        archive = os.path.relpath(self.archive_dir(), self.root)
+        reports = os.path.relpath(self.reports_dir(), self.root)
         return (
             os.path.join(self.root, "dist"),
             os.path.join(self.root, snapshots),

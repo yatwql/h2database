@@ -24,10 +24,7 @@ MANIFEST = "manifest.json"
 
 def root() -> str:
     """The snapshot root of the active book, read when it is used."""
-    return os.path.join(
-        _config.BOOK_ROOT,
-        str(_config.BASE_POLICY.get("paths", {}).get("snapshots", "data/snapshots")),
-    )
+    return _config.current().snapshots_dir()
 
 
 def paths(base: str | None = None) -> dict[str, str]:

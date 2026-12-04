@@ -58,7 +58,8 @@ def settings() -> dict:
         days = int(raw.get("retention_days", DEFAULT_KEEP_DAYS))
     except (TypeError, ValueError):
         days = DEFAULT_KEEP_DAYS
-    return {"dir": str(raw.get("dir") or "test-reports"), "retention_days": max(1, days)}
+    rel = os.path.relpath(_config.current().reports_dir(), _config.current().root)
+    return {"dir": rel, "retention_days": max(1, days)}
 
 
 def reports_root() -> str:

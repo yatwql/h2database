@@ -482,9 +482,7 @@ def compare(extra: list[str] | None = None) -> int:
     text = module.report(old, new, {"old": label})
     print(text)
 
-    folder = os.path.join(
-        _config.BOOK_ROOT, (_config.BASE_POLICY.get("reports") or {}).get("dir", "test-reports")
-    )
+    folder = _config.current().reports_dir()
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as exc:

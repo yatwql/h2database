@@ -43,7 +43,7 @@ MANUSCRIPT_SKIP = ("__pycache__",)
 def settings() -> dict:
     """Archive policy from ``base.json [archive]`` with conservative defaults."""
     raw = _config.POLICY.get("archive") or {}
-    rel = str(raw.get("dir") or "data/archive")
+    rel = os.path.relpath(_config.current().archive_dir(), _config.current().root)
     days = raw.get("retention_days", 45)
     try:
         days = int(days)

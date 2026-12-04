@@ -38,9 +38,7 @@ from lib import _config, _errors, _fsutil, _snapshot
 
 MANIFEST = "manifest.json"
 
-SNAPSHOT_ROOT = os.path.join(
-    _config.BOOK_ROOT, str(_config.BASE_POLICY.get("paths", {}).get("snapshots", "data/snapshots"))
-)
+SNAPSHOT_ROOT = _config.current().snapshots_dir()
 
 
 def identity() -> dict:
