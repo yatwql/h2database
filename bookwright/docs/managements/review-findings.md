@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 185`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-184，
+> **编号源**：`rf-next = 186`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-184，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -34,6 +34,8 @@
 | --- | --- | --- |
 | rf-154 | **Windows job 从未跑完**：`dev` 上的 `windows-latest` job 每次都在 workflow 的 `timeout-minutes` 上被取消（15 分钟时 02:34:46→02:49:57 整点结束），所以 `bookctl.ps1 help` 与 `check.ps1 p0` 两步从未产出结论 | **已落地并在代码里钉住**：①`check_architecture` 的 `WAIT` 判据把 `SLEEP_HOME` 用 `os.path.join` 拼成 `lib\_llm.py`，与归一化后的模块路径永不相等，Windows 上把合法的 `time.sleep` 判违规——改为常量正斜杠路径；②`test_print_pdf` 的两个 `main()` 用例会走真实打印链路，而 CI 的 fast job 只装包不装 chromium——改为按「浏览器能否启动」跳过（本地有浏览器仍照常跑）；③九个 `.ps1` 都 dot-source 的 `scripts/_python.ps1` 统一设 `PYTHONUTF8`／`PYTHONIOENCODING`，不再因打印 ❌ 抛 `UnicodeEncodeError`。**动作**：上限已提到 30 分钟（装依赖 + 4 核跑完整个 P0 档），下一次 `dev` 推送即判据；`workflow_dispatch` 被 token 权限挡回（403），只能靠推送或提权 |
 
+| rf-185 | **`test_render_second_book_end_to_end`（slow 档）的书是「第二本书」的假书，仍按旧布局搭**：它从本书 `meta/`、`manuscript/`、树的 `data/{config,language}` 拷骨架，再把两章正文写进真书的章节文件名；迁移后书名、章节表与目录都对不上了——用例仍会写进旧路径、或者产出的合并稿里一章都没有。同时暴露一处产品缺陷：`to_pdf.py` 的「内容起始页」诊断打印会索引到 `match_counts` 之外（两页的书直接 IndexError），而外层 `except Exception` 把它报成「Outline generation FAILED」 | **已修产品侧**：诊断打印对两端都做边界判断，异常消息改为带类型与位置（`to_pdf.py:275` 的越界不再被藏成一句话）。**待修测试侧**：夹具应改为「按 `book.toml [chapters].files` 声明的前两章写入正文、删掉其余章节与前件/后件」，并断言合并稿的 `#` 标题与 epub 章节数 |
+
 ### H3 — 持续监控：兼容残留
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
 > 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，
@@ -47,7 +49,7 @@
 
 **盘点结论**：`book.toml` 缺表即视为未配置（不回落默认值）；`base.json` / `style.json`
 缺文件时回落单文件 `config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`
-与 `data/baselines/` 只读、不参与构建（体积账本已并入各快照的 `manifest.json`）；`data/state/` 每次 ingest 重建，
+与 `books/<书标识>/baselines/` 只读、不参与构建（体积账本已并入各快照的 `manifest.json`）；`data/state/` 每次 ingest 重建，
 无兼容面。
 
 | # | 问题 | 修复方向 |
@@ -62,7 +64,7 @@
 | --- | --- |
 | `src/python/ingest/chapter_body.py` 775 行 | 占比 77%，由 `ingest/chapters.py` 拆分而来：正文的九组小节、习题与术语块、`render_chapter` 都在这里，驱动那半（生成哪些章、何时重写、报告什么）留在原文件，现已降到 340 行以内。剩余方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
-| `src/python/lib/_config.py` 980 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着上限，不得整文件重排**：一次格式化就曾把它从 896 行推到 916 行、越过当时的 900 行预算而判红；上限改成 1000 之后余量是 100 行，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
+| `src/python/lib/_config.py` 1000 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着上限，不得整文件重排**：一次格式化就曾把它从 896 行推到 916 行、越过当时的 900 行预算而判红；上限改成 1000 之后余量是 100 行，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
 ## 已修复
 

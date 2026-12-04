@@ -21,7 +21,7 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
@@ -75,7 +75,7 @@ class IndexXrefParserEdgesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "index_xrefs"
+            _fixture.BOOK_ROOT, "index_xrefs"
         )
 
     def test_aliases_come_out_of_both_paren_forms(self):

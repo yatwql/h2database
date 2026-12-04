@@ -213,7 +213,7 @@ class TestHealthSurfacesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "health"
+            _fixture.BOOK_ROOT, "health"
         )
 
     def test_run_reports_the_code_and_the_stdout(self):

@@ -143,7 +143,10 @@ def log_dir() -> str:
     if override:
         return _usable(override)
     try:
-        book_logs = os.path.join(_config.current().root, settings["dir"])
+        # Logs are runtime evidence, not a book artifact: the tree keeps them, and a
+        # run that cannot load a book still has somewhere to say so. A tree that
+        # wants log files separated by book namespaces them inside this directory.
+        book_logs = os.path.join(_config.current().tree_root, settings["dir"])
     except _config.ConfigError:
         return ""  # console only until a book is selected
     return _usable(book_logs, fallback_parent=True)

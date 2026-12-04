@@ -24,7 +24,40 @@ _netguard.install()
 
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 
-BOOK_ROOT = os.path.dirname(TOOLS_DIR)
+TOOLCHAIN_ROOT = os.path.dirname(os.path.dirname(TOOLS_DIR))
+
+
+def _books_module():
+    """`lib._books` with the toolchain on the path (this module imports early)."""
+    if TOOLS_DIR not in sys.path:
+        sys.path.insert(0, TOOLS_DIR)
+    from lib import _books
+
+    return _books
+
+
+def _book_root() -> str:
+    """The book this checkout runs on: `BOOK_ROOT`, else the container's one book.
+
+    The toolchain tree and the book used to be the same directory. They are not any
+    more (a tree may hold several books under `books/`), and a test that means "this
+    book" must not hand the loader the tree.
+    """
+    _books = _books_module()
+
+    override = os.environ.get("BOOK_ROOT")
+    if override and _books.config_file_of(override):
+        return os.path.abspath(override)
+    books = _books.container_books(TOOLCHAIN_ROOT)
+    if len(books) == 1:
+        return books[0]
+    return TOOLCHAIN_ROOT
+
+
+# The book this checkout runs on, and the tree that holds the toolchain. They used
+# to be one directory; a case that means the tree must say TOOLCHAIN_ROOT.
+BOOK_ROOT = _book_root()
+BOOK_DIR = BOOK_ROOT
 
 
 def isolate() -> None:
@@ -38,7 +71,7 @@ def isolate() -> None:
     if _ISOLATION_DIR is not None:
         return
     _ISOLATION_DIR = tempfile.mkdtemp(prefix="book-isolation-")
-    os.environ["BOOK_TEST_GUARD"] = os.path.dirname(BOOK_ROOT)
+    os.environ["BOOK_TEST_GUARD"] = TOOLCHAIN_ROOT
     os.environ["BOOK_LLM_OFFLINE"] = "1"
     # fixture books already log into their own root; the ledger of an LLM run
     # only ever lands there too, so no repo log is touched by a fixture test.
@@ -486,6 +519,13 @@ def stale_modules() -> tuple[str, ...]:
 
 def refresh_config(root: str) -> None:
     """Point lib._config at ``root`` and drop every cached config module."""
+    # One substitution, and only for the toolchain tree: a case that hands the loader
+    # the tree is asking about *this checkout's book*, because it has no other way to
+    # name it. Anything else is taken at its word — a case that hands a directory with
+    # no book.toml is asking about an unconfigured book, and the gate must say so
+    # rather than silently read production content.
+    if os.path.abspath(root) == os.path.abspath(TOOLCHAIN_ROOT):
+        root = _book_root()
     os.environ["BOOK_ROOT"] = root
     for key in stale_modules():
         sys.modules.pop(key, None)

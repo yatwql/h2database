@@ -54,9 +54,16 @@ class BookCase(unittest.TestCase):
 
 class RootResolutionTest(unittest.TestCase):
     def test_a_process_that_never_found_a_book_falls_back_to_the_checkout(self):
+        """The last resort is the checkout's book; the checkout itself when it has none.
+
+        A toolchain directory used to be the book; now it may hold several books in a
+        container, so falling back to the bare directory would answer with a tree that
+        has no `book.toml` at all.
+        """
         with (
             mock.patch.object(_config, "_IMPORT_ROOT", ""),
             mock.patch.object(_config, "find_book_root", return_value=None),
+            mock.patch.object(_config, "container_books", return_value=[]),
         ):
             self.assertEqual(_config.resolve_book_root(), _config.checkout_root())
 

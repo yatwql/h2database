@@ -14,12 +14,12 @@
 
 | 目录 | 装什么 | 取值来源 |
 | --- | --- | --- |
-| `data/book/` | `book.toml`：身份、章节清单、包归属、必备段落 | `[paths] book` |
-| `data/manuscript/` | 手稿 md（按 edition 可分卷） | `[paths] manuscript` |
-| `data/state/` | 每次 ingest 重建的派生状态 | `[paths] state` |
-| `data/srcref/` | 克隆下来的源码仓库 | `[paths] srcref` |
+| `books/<书标识>/meta/` | `book.toml`：身份、章节清单、包归属、必备段落 | `[paths] book` |
+| `books/<书标识>/manuscript/` | 手稿 md（按 edition 可分卷） | `[paths] manuscript` |
+| `books/<书标识>/state/` | 每次 ingest 重建的派生状态 | `[paths] state` |
+| `books/<书标识>/srcref/` | 克隆下来的源码仓库 | `[paths] srcref` |
 
-而书身份由一句话决定：**哪个目录里有 `data/book/book.toml`（扁平布局下是书根的
+而书身份由一句话决定：**哪个目录里有 `books/<书标识>/meta/book.toml`（扁平布局下是书根的
 `book.toml`），它就是书根**（`lib/_config.config_file_of`）。`Config(root)` 解析一本
 书的四个配置层，`[paths]` 的每个取值都以那个 root 为原点（`_path`／`_rel`：
 缺键报错，新书才有回退）。
@@ -66,8 +66,8 @@
 让 `snapshots` 与在办目录共用一个书标识命名空间。
 
 - 吸引人的地方：与快照的读法一致。
-- 代价：`data/book/book.toml` 不再是书根的定义，配置位置变回需要推断的第二处声明——
-  这正是此前收敛掉的缺陷（五处各自拼 `data/book/book.toml`）的方向反推。
+- 代价：`books/<书标识>/meta/book.toml` 不再是书根的定义，配置位置变回需要推断的第二处声明——
+  这正是此前收敛掉的缺陷（五处各自拼 `books/<书标识>/meta/book.toml`）的方向反推。
 
 ## 4. 判据（决定时按这四条打分）
 

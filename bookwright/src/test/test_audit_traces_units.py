@@ -17,7 +17,7 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 
 class TracesUnitTest(unittest.TestCase):

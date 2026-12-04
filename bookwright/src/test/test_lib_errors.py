@@ -12,6 +12,8 @@ from contextlib import redirect_stderr
 
 import _fixture
 
+_errors = __import__("importlib").import_module("lib._errors")
+
 TAGS = ('layer:lib', 'tier:fast')
 
 _fixture.ensure_tools_path()
@@ -54,6 +56,35 @@ class ToolErrorTest(unittest.TestCase):
         self.assertEqual(self.ctx.run(lambda argv: 0, []), 0)
         self.assertEqual(self.ctx.run(lambda: 7), 7)
         self.assertEqual(self.ctx.run(lambda: None), 0)
+
+
+class KeyboardInterruptTest(unittest.TestCase):
+    """Ctrl+C is a request to stop: one newline, status 130, no traceback."""
+
+    def test_an_interrupted_entry_point_exits_quietly(self):
+        import io
+        from contextlib import redirect_stderr
+
+        def interrupted() -> int:
+            raise KeyboardInterrupt
+
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = _errors.run(interrupted)
+        self.assertEqual(code, 130)
+        self.assertEqual(err.getvalue(), "\n")
+
+    def test_a_tool_error_still_wins_over_the_interrupt_handling(self):
+        def failing() -> int:
+            raise _errors.ToolError("boom", 3)
+
+        err = io.StringIO()
+        from contextlib import redirect_stderr
+
+        with redirect_stderr(err):
+            code = _errors.run(failing)
+        self.assertEqual(code, 3)
+        self.assertIn("boom", err.getvalue())
 
 
 class FsutilRaisesTest(unittest.TestCase):

@@ -1,7 +1,8 @@
 {
   "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder. A default names no book and no language: `[sources].package_prefix` is empty, and `[sources].languages` is empty too — a book declares what it analyses.",
   "paths": {
-    "snapshots": "data/snapshots"
+    "snapshots": "data/snapshots",
+    "books": "books"
   },
   "sources": {
     "package_prefix": "",

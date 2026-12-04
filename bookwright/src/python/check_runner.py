@@ -57,7 +57,8 @@ def book_root() -> str:
 
 
 def repo_root() -> str:
-    return os.path.dirname(book_root())
+    """The checkout that holds this toolchain (one level above the tree)."""
+    return os.path.dirname(_config.TOOLCHAIN_ROOT)
 
 
 def src_rel() -> str:
@@ -65,7 +66,8 @@ def src_rel() -> str:
 
 
 def test_rel() -> str:
-    return os.path.relpath(os.path.join(book_root(), "src", "test"), repo_root()).replace(
+    # The suite belongs to the toolchain tree, not to the book it happens to serve.
+    return os.path.relpath(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()).replace(
         os.sep, "/"
     )
 
@@ -431,7 +433,7 @@ def _command(
         # on .venv only). The config is passed explicitly: ruff discovers it from the
         # working directory, and this runs from the repository root, so without it
         # the gate silently linted with ruff's defaults instead of the book's rules.
-        config = ["--config", os.path.join(book_root(), "pyproject.toml")]
+        config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
         if importlib.util.find_spec("ruff") is not None:
             return [PY, "-m", "ruff", "check", *config, src_rel(), test_rel()]
         if shutil.which("ruff"):
@@ -774,7 +776,7 @@ def run(
         summary["log_len"] = max(0, _record._log_size(log_path) - log_offset)
         _record._record_perf(summary)
         _append_log(jsonl_path, json.dumps(summary, ensure_ascii=False) + "\n")
-        _record._prune_logs(os.path.join(book_root(), "logs"), now)
+        _record._prune_logs(os.path.join(_config.TOOLCHAIN_ROOT, "logs"), now)
         report = log_path
     else:
         report = ""
@@ -802,11 +804,19 @@ def run(
 
 
 def _gate_log_dir() -> str:
-    """Where a verification run keeps its own log: `<book>/logs/gate`."""
-    return os.path.join(book_root(), "logs", "gate")
+    """Where a verification run keeps its own log: `<tree>/logs/gate`.
+
+    Logs belong to the tree, not to the book: a run that fails because the book will
+    not load still has to write its log somewhere.
+    """
+    return os.path.join(_config.TOOLCHAIN_ROOT, "logs", "gate")
 
 
 def main(argv: list[str] | None = None) -> int:
+    # The gate's own log lines go to `logs/gate/` from the first one: the shared run
+    # log is what a reader opens to see the last real build, and the isolation check
+    # (correctly) calls a gate run that appends to it a leak.
+    _log.redirect(_gate_log_dir())
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

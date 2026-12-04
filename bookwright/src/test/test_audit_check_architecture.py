@@ -10,7 +10,7 @@ from unittest import mock
 
 import _fixture
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 TAGS = ("layer:audit", "tier:fast")
 
@@ -95,7 +95,7 @@ class ArchitectureRulesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.book_root = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+        self.book_root = _fixture.BOOK_ROOT
         self.mod = _fixture.load_module(self.book_root, "check_architecture")
 
     def write(self, rel: str, body: str) -> str:
@@ -282,7 +282,7 @@ class ArchitectureRulesTest(unittest.TestCase):
     # -- the real tree ----------------------------------------------------
     def test_the_real_toolchain_satisfies_every_rule(self):
         code, out = _fixture.run_inproc(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "check_architecture.py"
+            _fixture.BOOK_ROOT, "check_architecture.py"
         )
         self.assertEqual(code, 0, out[-600:])
 
@@ -293,7 +293,7 @@ class ArchitectureRuleCoverageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.book_root = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+        self.book_root = _fixture.BOOK_ROOT
         self.mod = _fixture.load_module(self.book_root, "check_architecture")
 
     def write(self, rel: str, body: str) -> str:
@@ -405,7 +405,7 @@ class WiringAuditTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.book_root = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+        self.book_root = _fixture.BOOK_ROOT
         self.mod = _fixture.load_module(self.book_root, "check_architecture")
 
     def write(self, rel: str, body: str) -> str:

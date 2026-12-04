@@ -86,7 +86,7 @@ bookwright/scripts/bookctl make report                             # 六维评�
 
 ## 基线与 `--update-baseline`
 
-`data/baselines/` 是「已审现状」的账本：文件名即门禁名，内容是 `accepted` 列表、逐文件计数或
+`books/<书标识>/baselines/` 是「已审现状」的账本：文件名即门禁名，内容是 `accepted` 列表、逐文件计数或
 读数记录，统一带 `schema/gate/kind/keyed_by` 信封，并由 `base.json [baselines]` 声明路径。
 
 ```bash

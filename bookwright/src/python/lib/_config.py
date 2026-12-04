@@ -33,7 +33,6 @@ from lib._paths import PathError, PathPlan
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 
-
 # A book is a directory that carries its configuration. Two layouts are accepted:
 # the standard one (data/book/book.toml) and a flat one (book.toml at the root), so a
 # config directory can hold several books, one per subdirectory.
@@ -114,10 +113,12 @@ def discover_root(start: str | None = None) -> str:
     override = os.environ.get("BOOK_ROOT")
     if override:
         return os.path.abspath(override)
-    found = find_book_root(start)
-    if found and not config_file_of(found) and container_books(found):
+    found = find_book_root(start) or checkout_root()
+    # `checkout_root()` is the toolchain's own directory: since a book may sit in a
+    # container under it, the last resort is that tree's book, not the tree itself.
+    if not config_file_of(found) and container_books(found):
         return unique_book(found)
-    return found or checkout_root()
+    return found
 
 
 def _named_root(name: str, start: str | None = None) -> str:
@@ -163,7 +164,10 @@ def resolve_book_root(explicit: str | None = None, start: str | None = None) -> 
         return os.path.abspath(override)
     if _IMPORT_ROOT:
         return _IMPORT_ROOT
-    return find_book_root(start) or checkout_root()
+    found = find_book_root(start) or checkout_root()
+    if not config_file_of(found) and container_books(found):
+        return unique_book(found)
+    return found
 
 
 # One exception class for the whole configuration surface: `[paths]` problems are
@@ -276,10 +280,8 @@ class Config(BookVersions, PathPlan):
 
     def __init__(self, root: str | None = None, edition: str | None = None) -> None:
         self.root = os.path.abspath(root or resolve_book_root())
-        # A book inside a container (`data/books/<name>/`) has no `data/config` of
-        # its own: the policy and the language packs belong to the tree, and only
-        # what `[paths]` names belongs to the book. `tree_root` is where the shared
-        # half lives — the book itself for a single-book tree.
+        # A container book has no `data/config` of its own: the policy and the
+        # language packs belong to the tree, `[paths]` belongs to the book.
         self.tree_root = tree_root_of(self.root)
         self.config_dir = os.path.join(self.tree_root, "data", "config")
         # book.toml sits at a fixed spot: it is what declares the [paths] overrides.
@@ -557,9 +559,7 @@ class Config(BookVersions, PathPlan):
 
     def excluded_dirs(self) -> tuple[str, ...]:
         """Artifacts, read-only history and archives: gates judge the live book."""
-        # Absolute, and asked of the accessors: the archive, the snapshots and the
-        # reports belong to the tree, not to the book, so joining them against the
-        # book root put three of them one level too deep and the gates scanned them.
+        # Absolute and asked of the accessors: those three belong to the tree.
         return (
             os.path.join(self.root, "dist"),
             self.snapshots_dir(),
@@ -758,7 +758,14 @@ class Config(BookVersions, PathPlan):
         rel = self.baselines.get(name)
         if not rel:
             raise ConfigError(f"config.json: missing [baselines].{name}")
-        folder, leaf = os.path.split(os.path.join(self.root, rel))
+        # The map names the file, not the directory: the floors live in the book's own
+        # `baselines/` (one book, one set of floors), and a value that names a directory
+        # of its own is taken relative to the book root.
+        leaf = os.path.basename(rel)
+        rel = os.path.join(os.path.dirname(rel), leaf) if os.path.dirname(rel) else leaf
+        # This book's current floors: the map names the file, `baseline_dir()` places it.
+        folder = self.baseline_dir()
+        leaf = os.path.basename(rel)
         return (
             os.path.join(folder, self.edition, leaf) if self.edition else os.path.join(folder, leaf)
         )
@@ -843,15 +850,18 @@ class Config(BookVersions, PathPlan):
                 )
             return os.path.normpath(target)
         if key in ("src_main", "main"):
+            # Source trees belong to the tree (they sit beside the toolchain), not to
+            # the book directory: a book inside a container must not read them as
+            # relative to itself.
             root = self.source_roots()[0]
-            return os.path.normpath(os.path.join(self.root, root["path"]))
+            return os.path.normpath(os.path.join(self.tree_root, root["path"]))
         for root in self.source_roots():
             if root["label"] == key:
-                return os.path.normpath(os.path.join(self.root, root["path"]))
+                return os.path.normpath(os.path.join(self.tree_root, root["path"]))
         rel = self.sources.get(key)
         if not rel:
             raise ConfigError(f"config.json: missing [sources].{key}")
-        return os.path.normpath(os.path.join(self.root, rel))
+        return os.path.normpath(os.path.join(self.tree_root, rel))
 
     def source_languages(self) -> list[str]:
         """Source languages to digest (base.json [sources].languages).

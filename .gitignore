@@ -64,3 +64,10 @@ bookwright/data/srcref/*
 bookwright/data/snapshots/*/artifacts/
 # the release manifest is a build record, not source: the tag is the durable record
 bookwright/dist/*.json
+
+# per-book derived directories: scratch, cache, state, outputs
+bookwright/books/*/tmp/
+bookwright/books/*/cache/
+bookwright/books/*/state/
+bookwright/books/*/dist/
+bookwright/books/*/logs/

@@ -125,8 +125,12 @@ CHAPTER_MD = """# 第1章 {title} Overview
 
 
 def _language_pack(code: str) -> dict:
-    tree = os.path.dirname(os.path.dirname(policy_dir()))
-    source = os.path.join(tree, "data", "language", "zh.json")
+    # Packaged first: a new book must not inherit whatever the current tree happens
+    # to have edited, or "which book was open" becomes part of the new book.
+    source = _config.default_path("language", "zh.json")
+    if not os.path.isfile(source):
+        tree = os.path.dirname(os.path.dirname(policy_dir()))
+        source = os.path.join(tree, "data", "language", "zh.json")
     try:
         pack = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:
@@ -190,15 +194,16 @@ def template_source() -> str:
     a book whose policy file will not parse can still be reported by name instead of
     failing at an unrelated line.
     """
+    packaged = _config.default_path("templates.toml")
+    if os.path.isfile(packaged):
+        return packaged
     candidate = os.path.join(os.path.dirname(policy_dir()), "templates", "templates.toml")
-    if os.path.isfile(candidate):
-        return candidate
-    return _config.default_path("templates.toml")
+    return candidate if os.path.isfile(candidate) else packaged
 
 
 def _base_config() -> dict:
     """Infrastructure config for the new book (paths, logging, budgets)."""
-    source = os.path.join(policy_dir(), "base.json")
+    source = _config.default_path("base.json")
     try:
         current = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:
@@ -254,7 +259,7 @@ def style_for(lang: str) -> dict:
     terminology, banned link text, phrase lists, per-book limits and the prose
     anchors for the target script family.
     """
-    source = os.path.join(policy_dir(), "style.json")
+    source = _config.default_path("style.json")
     try:
         style = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:

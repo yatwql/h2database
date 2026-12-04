@@ -77,10 +77,12 @@ def baseline_path() -> str:
     the active book can change after the import — the file would then be written to the
     previous book's directory.
     """
-    declared = (_config.BASE_POLICY.get("baselines") or {}).get(BASELINE_KEY) or ""
+    book = _config.current()
+    declared = (book.base_policy.get("baselines") or {}).get(BASELINE_KEY) or ""
     if declared:
-        return os.path.join(_config.TOOLCHAIN_ROOT, declared)
-    return os.path.join(_config.baseline_dir(), f"{BASELINE_KEY}.json")
+        # the floors live in the book, not in the tree: the map names the file only
+        return book.baseline_path(BASELINE_KEY)
+    return os.path.join(book.baseline_dir(), f"{BASELINE_KEY}.json")
 
 
 def prose_sentences(text: str) -> list[tuple[int, str]]:

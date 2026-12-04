@@ -104,7 +104,8 @@ def enforce_venv(expected: str | None = None, executable: str | None = None) -> 
 def pinned_versions() -> dict[str, str]:
     """name -> version from requirements.txt (the dependency single source)."""
     pins: dict[str, str] = {}
-    path = os.path.join(book_root(), "requirements.txt")
+    # The requirements belong to the toolchain tree, not to the book it serves.
+    path = os.path.join(_config.TOOLCHAIN_ROOT, "requirements.txt")
     try:
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().splitlines()

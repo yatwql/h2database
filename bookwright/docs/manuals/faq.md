@@ -25,7 +25,7 @@
 ## 配置
 
 **Q：改书名/章节顺序要改代码吗？**
-不用。书名、章节清单、标题、H1 编号、章节→包映射都在 `data/book/book.toml`；
+不用。书名、章节清单、标题、H1 编号、章节→包映射都在 `books/<书标识>/meta/book.toml`；
 见 `how-to-config.md`。
 
 **Q：我改了配置，但好像没生效？**
@@ -63,15 +63,15 @@
 
 **Q：`source_refs` 报 NEW 漂移？**
 上游源码变了。跑 `source_refs.py --suggest` 看改名建议，复核后用
-`--update-baseline` 记账（基线在 `data/baselines/`）。
+`--update-baseline` 记账（基线在 `books/<书标识>/baselines/`）。
 
 **Q：`editorial` 报某章学习目标/要点不够？**
-它按 `book.toml [editing]` 的风格档判：必选元素低于下限、或计数比 `data/baselines/editorial.json`
+它按 `book.toml [editing]` 的风格档判：必选元素低于下限、或计数比 `books/<书标识>/baselines/editorial.json`
 记的少都会红。先补内容（条目化小结、加「常见误区」），确属本档不该要求的元素就关掉它
 （`[elements.<名>].enabled = false`），理由写进提交信息——「本档未启用」不报错。
 
 **Q：怎么保留旧版稿、并和现在的稿子比？**
-用快照，不要塞回 `data/manuscript/`：`snapshot.py import <zip 或目录> <标签> --date <日期>` 冻结，
+用快照，不要塞回 `books/<书标识>/manuscript/`：`snapshot.py import <zip 或目录> <标签> --date <日期>` 冻结，
 `snapshot.py list` 看清每份属于哪本书、哪棵源树，`snapshot.py diff <a> <b>` 比对（跨书默认拒绝，
 `--cross` 才放行）。细节见[使用手册](how-to-use.md) §4.1。
 
@@ -95,7 +95,7 @@ TUI 里每步会实时打印「产物：开始／完成」，超过 10 秒补一
 ## 交付
 
 **Q：产物在哪？为什么 `git status` 看不到？**
-`bookwright/dist/`（HTML/PDF/EPUB/合并 Markdown 的部分文件）与 `bookwright/logs/` 是
+`<书标识>/dist/`（HTML/PDF/EPUB/合并 Markdown 的部分文件）与 `bookwright/logs/` 是
 生成物，已 gitignore；需要时用 `make.py build|deliver` 重新生成。
 
 **Q：PDF 校验失败说 outline 数量不对？**
@@ -142,17 +142,17 @@ WARNING 以上，避免刷屏。
 
 ## 一套工具链能同时管几本书吗？
 
-能。每本书是一个**书根**（目录里有 `book.toml`），互不共享 `dist/`、`data/manuscript/`、
-`data/state/` 与体量基线。切换方式：`--book <书目录>`、`BOOK_ROOT`，或在 TUI 主菜单按
+能。每本书是一个**书根**（目录里有 `book.toml`），互不共享 `dist/`、`books/<书标识>/manuscript/`、
+`books/<书标识>/state/` 与体量基线。切换方式：`--book <书目录>`、`BOOK_ROOT`，或在 TUI 主菜单按
 `6`、在 Web 顶部下拉框选择（候选来自 `book.toml [paths].library` 指定的目录）。
 
-## `data/book/` 下有两个 toml，哪个才算「这本书」？
+## `books/<书标识>/meta/` 下有两个 toml，哪个才算「这本书」？
 
 `book.toml`。它是身份文件（标题、路径、章节表、源树、版本表），`case-studies.toml` 只是
 它的一份内容数据（附录 A 的案例流水线），缺了不影响这本书成立。
 
 ## 被分析的源码路径在哪配？换书会不会换源？
 
-在 `data/book/book.toml [sources]`（`src_main` 或 `roots[]`），路径相对书根、可以指向书外。
+在 `books/<书标识>/meta/book.toml [sources]`（`src_main` 或 `roots[]`），路径相对书根、可以指向书外。
 换书就换源——「读哪棵树」属于书的身份；语言与后缀这类分析口径留在 `base.json [sources]`。
 

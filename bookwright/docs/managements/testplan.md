@@ -104,8 +104,8 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 类别 | 在哪 | 判据从哪来 | 能不能碰具体书 |
 | --- | --- | --- | --- |
 | 工具链测试 | `bookwright/src/test/` | 夹具书与 mock | **不碰**。需要真实书的用例必须 `skipUnless` 真实书在、并在用例里写明它多证了什么 |
-| 产物门禁 | `audit/*`，即 §2.2 的表 | 阈值只来自 `base.json` / `style.json` / `data/baselines/` | 读当前书是它的契约；把某本书的数字写进代码才是违规 |
-| 书籍内容档案 | 书目录下的 `data/baselines/`、快照 | 该书自己的基线与阈值 | 只属于这本书 |
+| 产物门禁 | `audit/*`，即 §2.2 的表 | 阈值只来自 `base.json` / `style.json` / `books/<书标识>/baselines/` | 读当前书是它的契约；把某本书的数字写进代码才是违规 |
+| 书籍内容档案 | 书目录下的 `books/<书标识>/baselines/`、快照 | 该书自己的基线与阈值 | 只属于这本书 |
 
 发布前的内容质量对比属于第三层：由配置开启、报告优先、不进门禁——一份跨四个产物的对比要跑分钟级，
 把它塞进发布档等于用交付速度换一张表，而表是给人看的，不是给门禁判的。
@@ -133,24 +133,24 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
 | 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致 | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
-| 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/data/baselines/source-symbols.json` | P1 |
+| 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |
 | PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |
-| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）、字体集与 `data/baselines/pdf-fonts.json` 的记录逐族一致（`FONT_SWAP`，只提醒不判红：字体变了就要重测 gs 安全性）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标；文本层读出的相邻汉字间空格比不超过配置的上限（`CJK_SPACING`：复制正文不能夹空格；上限取「配置上限」与「本版已接受值」中更紧的一条，已接受值按版各一条、记在 `data/baselines/cjk-spacing.json`，`--record-cjk` 重记且拒绝记录高于配置上限的值——棘轮只许收紧，放宽要先评审改配置；配置上限两版共用，所以印刷版由它自己更紧的那条记录判） | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
+| PDF 交付 | PDF 重新生成自当前 HTML；页面为 A4（尺寸与容差取配置）、无旋转；字体全部嵌入且 Type3 不超过 `pdf_type3_max`（`FONTS`）、字体集与 `books/<书标识>/baselines/pdf-fonts.json` 的记录逐族一致（`FONT_SWAP`，只提醒不判红：字体变了就要重测 gs 安全性）；outline 与 HTML 标题逐一对应；印刷 TOC 链接按序且在页内；体积不超过配置的 PDF 预算（随页数增长）；正文行距÷字号落在配置区间（`DENSITY`，只判运行正文，判定用按字体分开的测量 `prose_pitch_ratio`）、清单行距不低于 1.0（`CODE_LEAD`，清单字号由栏宽决定，故不套用正文区间）、文字占可印高度达标；文本层读出的相邻汉字间空格比不超过配置的上限（`CJK_SPACING`：复制正文不能夹空格；上限取「配置上限」与「本版已接受值」中更紧的一条，已接受值按版各一条、记在 `books/<书标识>/baselines/cjk-spacing.json`，`--record-cjk` 重记且拒绝记录高于配置上限的值——棘轮只许收紧，放宽要先评审改配置；配置上限两版共用，所以印刷版由它自己更紧的那条记录判） | `render/verify_pdf.py`（`--require-toc-links`） | P1 |
 | EPUB 结构 | mimetype 首条且未压缩；container/OPF/manifest/spine/nav 全部可解析、导航链接全部命中；元数据齐备；每个正文文件恰好一个 `h1`（`CHAPTERS`，图注被当成标题时当场报警）；体积不超过配置的 EPUB 预算 | `render/verify_epub.py` | P1 |
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
 | EPUB 阅读侧（`deliver` 组，跑在 `to_epub` 之后） | `dist/epubcheck.json` 里 `error`（含 `fatal`）为 0：warning 只记录，不阻塞；`epubcheck` 未安装或本次交付没有产出读数时跳过并说明（工具可选，缺失不判红） | `render/epubcheck.py` | P1 |
-| 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`data/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
+| 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`books/<书标识>/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
 | 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
 | 内容深度 | 前向引用须点名主责章节；高频类型须入术语表；练习题须指向本章类型或 §锚点 | `content_depth.py` | P1 |
-| ASCII 图质量 | 图宽不超过配置的列数上限（CJK 记 2 列）；无行尾空格/制表符；单图不混用框线与 ASCII 边框；已知项走基线 | `diagrams.py`、`bookwright/data/baselines/diagrams.json` | P1 |
+| ASCII 图质量 | 图宽不超过配置的列数上限（CJK 记 2 列）；无行尾空格/制表符；单图不混用框线与 ASCII 边框；已知项走基线 | `diagrams.py`、`bookwright/books/<书标识>/baselines/diagrams.json` | P1 |
 | LLM 边界 | LLM 只用于散文生成/评审场景；门禁与事实链路不得调用；密钥文件不入库 | `llm_policy.py` | P1 |
 | 发布评分 | 六维评分（功能/稳定/交互/代码/文档风格/文档质量）作为整改视图；测试与结构健康视图给出覆盖率读数、低于基线的文件、半分支 Top-N、松散断言数与超长函数清单 | `make.py report`、`make.py report health` | 报告类（不计级别） |
 | 历史快照完整性 | 快照文件与 manifest 记录的哈希一致；快照不参与构建、不被门禁扫描 | `manuscript/snapshot.py verify` | P1 |
 | 归档可用 | 每次构建与交付各存一份手稿与产物的日期副本；保留窗口取自配置（默认 45 天），过期目录被清理；归档只进不进、不被构建读取 | `manuscript/archive.py` | P2 |
 | 架构约束 | 分层依赖方向、门禁只读、不硬编码路径、命名不遮蔽标准库、入口脚本均接入 make.py 步骤、语言适配器不得出现 `[sources]` 之外的标识符（含 `com.example`／`com\\.example`／`com/example` 三种写法，前缀取自配置）；控制台入口的导入闭包内不得有模块级配置读取（由架构层的用例钉住）；代码里不得出现本书专有词（词表由 `base.json [toolchain] book_vocabulary` 声明） | `check_architecture.py` | P0 |
 | 章节均衡 | 正文各章节文件的行数/图数/坐标分布（比值超目标即失败） | `balance.py` | P2 |
-| 产物稳定性 | 每份产物的页数/字节/字数/汉字数，以及 PDF 的每页行数/正文 pt/行距系数（排版读数，5% 容差），与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/data/baselines/stability.json` | P1 |
-| 基线清单 | `data/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
+| 产物稳定性 | 每份产物的页数/字节/字数/汉字数，以及 PDF 的每页行数/正文 pt/行距系数（排版读数，5% 容差），与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/books/<书标识>/baselines/stability.json` | P1 |
+| 基线清单 | `books/<书标识>/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
 | 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
 | 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
@@ -158,13 +158,13 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 类型检查 | pyright 可用时检查工具链类型（缺失则跳过） | `typecheck.py` | P1 |
 | 门禁追溯 | make.py 的每个门禁都在 testplan 登记，反之亦然 | `gate_trace.py` | P0 |
 | 需求追溯 | `requirements.md` 的每条 FR/IR/NFR 在 §2.4 有且只有一条判据行，判据点名的载体在仓库里存在 | `requirement_trace.py` | P0 |
-| 内容体积 | 每个章节的字节数与行数不低于基线比例、手稿总量不缩水、交付页数与 EPUB 体积不低于基线比例（比例取值见配置）；新增文件允许，删除须同步 `book.toml` 并重设基线；重设基线须稿子已提交、评审人具名、不得降低下限，收缩须显式接受并记理由 | `content_volume.py`、`bookwright/data/baselines/content-volume.json` | P0 |
+| 内容体积 | 每个章节的字节数与行数不低于基线比例、手稿总量不缩水、交付页数与 EPUB 体积不低于基线比例（比例取值见配置）；新增文件允许，删除须同步 `book.toml` 并重设基线；重设基线须稿子已提交、评审人具名、不得降低下限，收缩须显式接受并记理由 | `content_volume.py`、`bookwright/books/<书标识>/baselines/content-volume.json` | P0 |
 | 文件长度 | 源码/测试/文档/手稿四档行数均不超过各自预算；四档预算须在配置里显式声明（不靠默认值）；手稿正文与附录同档 | `file_length.py` | P0 |
 | 脚本契约 | 每个入口脚本有模块说明、可执行入口、必要时说明退出码与 `--json` | `script_contract.py` | P0 |
 | 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明 | `doc_drift.py` | P0 |
-| 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `data/manuscript`、`data/baselines`、`data/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
+| 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `books/<书标识>/manuscript`、`books/<书标识>/baselines`、`books/<书标识>/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
 | 失败语义 | 工具层失败一律抛同一类异常并携带消息与退出码，入口只做一次转换；仓库内不存在“先打印再 `sys.exit(1)`”的失败路径，退出码与消息由用例成对断言 | `src/test/test_lib_errors.py`、`audit/script_contract.py` | P1 |
-| 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `data/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上） | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
+| 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `books/<书标识>/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上） | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
 | 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态 | `traces.py` | P0 |
 | 多入口一致 | CLI/TUI/Web 三个渠道共用 `core/actions.py`，`status` 与 `llm-ask` 均可运行 | `src/test/test_llm.py` | P1 |
 | LLM 配置 | provider 路由按 章节>书籍>场景 优先级解析；密钥只读环境变量；默认 mock 离线可跑 | `src/test/test_llm.py`、`data/config/llm_*.json` | P1 |
@@ -206,8 +206,8 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `gate_trace.py` | 门禁表与实现的双向可追溯 | 只管登记一致性 |
 | `requirement_trace.py` | 每条需求是否有判据载体 | 只管追溯，不评判据本身是否够强 |
 | `portability.py` | 移植性：文本 `open()` 均显式 encoding；ASCII locale 下入口可运行 | 只管环境适配，不评判内容 |
-| `test_redundancy.py` | 测试套件卫生：重复用例体、被别处完全覆盖的整个套件（按 AST 追踪 `self.mod.<sym>`/`load_module`/`import_module` 绑定，同一模块的符号集是真子集且不少于四个）、无断言用例、非 TestCase 内的 test_*、同名遮蔽；松散断言（按断言接受的退出码判断，成功与失败都接受即为松散）与被子集覆盖的套件只登记存量（`data/baselines/test-redundancy.json`）、新增即失败 | 只管测试代码，不判业务 |
-| `perf_baseline.py` | 交付速度：各步骤耗时对比评审基线（`data/baselines/perf.json`；无基线时退回滚动窗口中位数），超阈值提示（默认 advisory）。基线同时留每步的 `p90`：中位相同而尾部不同时，回退只有 p90 看得出来 | 只管速度退化，不判正确性 |
+| `test_redundancy.py` | 测试套件卫生：重复用例体、被别处完全覆盖的整个套件（按 AST 追踪 `self.mod.<sym>`/`load_module`/`import_module` 绑定，同一模块的符号集是真子集且不少于四个）、无断言用例、非 TestCase 内的 test_*、同名遮蔽；松散断言（按断言接受的退出码判断，成功与失败都接受即为松散）与被子集覆盖的套件只登记存量（`books/<书标识>/baselines/test-redundancy.json`）、新增即失败 | 只管测试代码，不判业务 |
+| `perf_baseline.py` | 交付速度：各步骤耗时对比评审基线（`books/<书标识>/baselines/perf.json`；无基线时退回滚动窗口中位数），超阈值提示（默认 advisory）。基线同时留每步的 `p90`：中位相同而尾部不同时，回退只有 p90 看得出来 | 只管速度退化，不判正确性 |
 | 顺序依赖探测（order_dependence，人工触发） | 正序/逆序各跑一次，结果不同即报；不进 `check`，慢档执行 | 只管顺序敏感性，不判正确性 |
 | `typecheck.py` | pyright 静态类型检查 | 只管类型 |
 

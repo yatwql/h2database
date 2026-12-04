@@ -332,7 +332,7 @@ class FontFallbackTest(unittest.TestCase):
 
     def setUp(self):
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "fonts"
+            _fixture.BOOK_ROOT, "fonts"
         )
 
     def test_macos_directories_are_used_when_the_platform_says_so(self):

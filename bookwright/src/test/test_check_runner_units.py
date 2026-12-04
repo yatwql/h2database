@@ -19,7 +19,7 @@ TAGS = ("layer:infra", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 
 class RunnerUnitsTest(unittest.TestCase):
@@ -91,6 +91,8 @@ class RunnerUnitsTest(unittest.TestCase):
             ),
             mock.patch.object(self.record, "report_paths", return_value=(log_path, jsonl_path)),
             mock.patch.object(self.runner, "book_root", return_value=self.tmp.name),
+            # the run's own log directory belongs to the tree
+            mock.patch.object(self.runner._config, "TOOLCHAIN_ROOT", self.tmp.name),
             mock.patch("builtins.print"),
         ):
             summary = self.runner.run("p0", only="lint")

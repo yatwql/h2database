@@ -35,11 +35,11 @@
    被分析的源码树 (可配置的外部输入)
             │  ingest
             ▼
-   data/state/*.json  ──►  data/manuscript/*.md  ◄── 人工撰写
+   books/<书标识>/state/*.json  ──►  books/<书标识>/manuscript/*.md  ◄── 人工撰写
             │                      │
             │  audit/*（只读）      │  render/merge
             ▼                      ▼
-   data/baselines/*       dist/<book>.md ──► .html
+   books/<书标识>/baselines/*       dist/<book>.md ──► .html
                                    ├──────► .pdf  (to_pdf → toc_links → verify)
                                    └──────► .epub (to_epub → verify → archive)
 ```
@@ -56,9 +56,9 @@
 | --- | --- | --- | --- |
 | `lib/` | 配置读取、文件读写原语、日志、版本、LLM 客户端、基线存储、字体解析（`fonts`）、版式参数（`layout`）、封面与正文切分（`frontmatter`） | 由调用方决定 | 仅标准库 |
 | `core/` | 领域动作：`actions`、可改配置 `settings`、菜单模型 `menu`、新书脚手架 `scaffold` | 经由 `actions` | `lib` |
-| `ingest/` | 源码 → 手稿：扫描源码树、切分章节、语言适配 | `data/state`、手稿 | `lib` |
-| `manuscript/` | 手稿维护：封面统计、术语、索引、案例、快照 | 手稿、`data/state`、`data/snapshots` | `lib` |
-| `audit/` | 质量门禁：判定、统计、报告、复核包、快照校验（基线除外不写文件） | `data/baselines` | `lib` |
+| `ingest/` | 源码 → 手稿：扫描源码树、切分章节、语言适配 | `books/<书标识>/state`、手稿 | `lib` |
+| `manuscript/` | 手稿维护：封面统计、术语、索引、案例、快照 | 手稿、`books/<书标识>/state`、`data/snapshots` | `lib` |
+| `audit/` | 质量门禁：判定、统计、报告、复核包、快照校验（基线除外不写文件） | `books/<书标识>/baselines` | `lib` |
 | `render/` | 交付渲染：合并、HTML、PDF、EPUB 及各自校验 | `dist/` | `lib` |
 | `app/` | 渠道：`cli`、`tui`、`web`、`keys` | 不写 | `lib`、`core`、`app` |
 
@@ -94,7 +94,7 @@
 
 | 约束 | 含义 | 机检 |
 | --- | --- | --- |
-| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `data/book/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的夹具可以带书形状的值（模拟包名、类名、片段），那是 mock 数据，按 `test_` 前缀与 `TEST_` 常量命名、只在用例里使用；`check_architecture.py` 的 `book_vocabulary` 只扫 `src/python`，夹具不受此限 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `data/book/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
+| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的夹具可以带书形状的值（模拟包名、类名、片段），那是 mock 数据，按 `test_` 前缀与 `TEST_` 常量命名、只在用例里使用；`check_architecture.py` 的 `book_vocabulary` 只扫 `src/python`，夹具不受此限 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
 | 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从 `[sources]` 读；新增一门语言＝一个适配器 + 注册表一行；坐标形状按 `sources.suffixes` 现建 | 路径字面量检查 + 依赖矩阵 + 坐标形状单一实现（`lib/_mdutil.source_ref_re`）+ 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表的一致性测试（`test_source_suffix_registry.py`，注册新适配器即红） |
 
 判据的取向是「换一本就换配置」：书级内容缺失时按「未配置」处理并报告，不静默套用另一本书的东西；
@@ -102,23 +102,23 @@
 
 ### 2.5 目录与数据布局
 
-书的身份有三种形态，由 `lib/_books.py` 一处判定：标准布局（书根下 `data/book/book.toml`）、
-铺平布局（书根下 `book.toml`）、以及**容器布局**（树根下 `data/books/<书标识>/book/book.toml`）。
+书的身份有三种形态，由 `lib/_books.py` 一处判定：标准布局（书根下 `books/<书标识>/meta/book.toml`）、
+铺平布局（书根下 `book.toml`）、以及**容器布局**（树根下 `books/<书标识>/meta/book.toml`）。
 容器里 `data/config/` 与 `data/language/` 属于树（多本书共用一份策略与语言包），
-`[paths]` 的每个键相对于**书根**（`data/books/<书标识>`）。选哪本书是显式选择：容器里只有一本时
+`[paths]` 的每个键相对于**书根**（`books/<书标识>`）。选哪本书是显式选择：容器里只有一本时
 它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`，缺省报错并列出可选的书——门禁不得
 依赖「哪本排在前面」。
 
 目录树、文件归属与清理规则只有一处：`folder.md`。本节只说明设计上依赖它的两个事实——
-`data/` 下同名文件按书解析（`_config` 的路径层），`dist/` 与 `data/cache/` 可再生、
-`data/manuscript/` 与 `data/baselines/` 不可再生。
+`data/` 下同名文件按书解析（`_config` 的路径层），`dist/` 与 `books/<书标识>/cache/` 可再生、
+`books/<书标识>/manuscript/` 与 `books/<书标识>/baselines/` 不可再生。
 
 ### 2.6 两段式流水线
 
 ```text
   外部源码树 ──digest──► state/source-inventory.json
         │        └─outline──► state/outline.json ──chapters──► 手稿骨架
-        └── audit/*（只读）   手稿 data/manuscript ◄── 人工撰写
+        └── audit/*（只读）   手稿 books/<书标识>/manuscript ◄── 人工撰写
                                        │
                      merge ─► dist/<book>.md ─► .html ─► .pdf / .epub
 ```
@@ -128,9 +128,9 @@
 
 | 阶段 | 环节 | 输入 → 输出 |
 | --- | --- | --- |
-| 1 | `ingest/digest.py` | 源码树 → `data/state/source-inventory.json` |
-| 1 | `ingest/outline.py` | 清单 + 章节映射 → `data/state/outline.json`（含覆盖矩阵与归属冲突） |
-| 1 | `ingest/chapters.py` | 大纲 + 模板 → `data/manuscript/*.md` |
+| 1 | `ingest/digest.py` | 源码树 → `books/<书标识>/state/source-inventory.json` |
+| 1 | `ingest/outline.py` | 清单 + 章节映射 → `books/<书标识>/state/outline.json`（含覆盖矩阵与归属冲突） |
+| 1 | `ingest/chapters.py` | 大纲 + 模板 → `books/<书标识>/manuscript/*.md` |
 | 2 | `render/*` | 手稿 → 合并 Markdown / HTML / PDF / EPUB |
 | 全程 | `audit/*` | 质量判定与事实核验（只读） |
 
@@ -148,7 +148,7 @@
 
 | 文件 | 管什么 | 谁读 |
 | --- | --- | --- |
-| `data/book/book.toml`（或书根的 `book.toml`，扁平布局） | 这本书的身份：标题、版本、路径、章节清单、包归属、必备段落 | `lib/_config.py` 直接解析 |
+| `books/<书标识>/meta/book.toml`（或书根的 `book.toml`，扁平布局） | 这本书的身份：标题、版本、路径、章节清单、包归属、必备段落 | `lib/_config.py` 直接解析 |
 | `data/config/base.json` | 基础设施与**分析口径**：源码语言与后缀、包前缀、路径映射、基线路径、工具链预算、日志 | 合并进 `POLICY`；`[sources]` 与书级的同名键合并，书级优先 |
 | `data/config/style.json` | 写作与形态规则：阈值、词表、图注规则、篇幅预算、语言骨架 | 合并进 `POLICY` |
 | `data/language/zh.json` | 语言资源：章节骨架名、练习提示语、术语行 | `_config.language()` |
@@ -200,13 +200,13 @@
 - 章节骨架与必备段落：只在 `book.toml [sections]`（`style.json` 不再接受 `sections`，重复声明会被 `style_schema` 判为未知键）。`per_chapter` 写语言包 `sections` 的**键**，显示名由语言包给（`_config.required_sections()` 解析；键未知即配置错误）。
 - 书目目录：`--books-dir`／`BOOKS_DIR` > `book.toml [paths] library` > 书的父目录；
   `books_in()` 列出该目录下的书，`candidate_books()` 在其下找
-  `data/book/book.toml`——「其他书放在哪」是配置事实，不是目录约定；
-- 临时目录：`book.toml [paths] tmp`（缺省 `data/tmp/…`，读 `_config.tmp_dir()`），
+  `books/<书标识>/meta/book.toml`——「其他书放在哪」是配置事实，不是目录约定；
+- 临时目录：`book.toml [paths] tmp`（缺省 `books/<书标识>/tmp/…`，读 `_config.tmp_dir()`），
   放一次性脚本与 `--force` 备份，随时可清空；
-- 缓存目录：`book.toml [paths] cache`（缺省 `data/cache`，读 `_config.cache_dir()`），
+- 缓存目录：`book.toml [paths] cache`（缺省 `books/<书标识>/cache`，读 `_config.cache_dir()`），
   放字体索引与 HTML 分片缓存——可重建但有重建成本；不可写时退回临时目录。
   两者都 gitignore，并由 `_config.excluded_dirs()` 从门禁扫描中排除。
-- 派生状态：`book.toml [paths] state`（缺省 `data/state`，读 `_config.state_dir()` /
+- 派生状态：`book.toml [paths] state`（缺省 `books/<书标识>/state`，读 `_config.state_dir()` /
   `state_path(name)`）；ingest 每次重建，不入库。
 - 文档目录：`book.toml [paths] docs`（读 `_config.DOCS_DIR` / `Config.docs_dir`）是文档树的唯一声明处：
   管理文档、用户手册、归档、迭代设计与台账都走到它下面，文档门禁（`doc_drift`、`doc_archive`、
@@ -216,7 +216,7 @@
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
-  后者还有一层棘轮——`data/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
+  后者还有一层棘轮——`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
 - 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值。覆盖率门禁自己不带上限，上限由 `make.py cover` 交过去，两半各一个：**快档**就是 `test_timeout_s`（实测约 98 秒）；**满档**（`--full` 或 `BOOK_SLOW=1`）连慢档一起量（实测快档约 98 秒 + 慢档约 137 秒），那个键盖不住它，因此取校验运行器的每步上限 `check_runner.DEFAULT_STEP_TIMEOUT_S`（1800 秒）——`cover --full` 本来就是运行器里的一个步骤，取那一层的数，不为它另立一个数。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）；跑套件的子进程由 `lib/_proc.run_in_own_group` 自建 session，超时按进程组 SIGKILL，xdist worker 与 chromium 不会留在机器上。取值是“谨注定能跑完”的上限而非预算。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，只有满档覆盖率与它同值，因为那是同一件事。
 
@@ -239,7 +239,7 @@
 
 | 变量 | 谁设 | 作用 |
 | --- | --- | --- |
-| `BOOK_ROOT` | 人 / 编排器 | 选中一本书（缺省取 checkout 里最近的 `data/book/book.toml`） |
+| `BOOK_ROOT` | 人 / 编排器 | 选中一本书（缺省取 checkout 里最近的 `books/<书标识>/meta/book.toml`） |
 | `BOOK_EDITION` | 人 | 选中手稿版本（等价 `--edition`） |
 | `BOOK_LANGUAGE` | 人 | 选语言包（缺省 `zh`） |
 | `BOOK_LOG_LEVEL` | 人 | 日志级别，压过配置 |
@@ -250,7 +250,7 @@
 | `BOOK_DIST_SUBDIR` | 人 / `make.py --preview` | 交付产物整体下沉一级（`dist/preview/`），产物门禁读 `dist/` 根，因此看不见预览 |
 | `BOOK_ALLOW_SYSTEM_PYTHON=1` | 人（调试）/ CI | 放行「不是 `.venv` 里的解释器」，交付流程不用 |
 | `BOOKS_DIR` | 人 / `--books-dir` | 换一批候选书所在的目录（多书切换） |
-| `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验。`scripts/bootstrap.sh --with-epubcheck` 把它下到 `data/tmp/epubcheck/` 并打印这一行 |
+| `EPUBCHECK_JAR` | 人 | 指定 epubcheck 的 jar（用 PATH 上的 `java` 跑）；不设则用 PATH 上的 `epubcheck`，两者都没有则跳过阅读侧校验。`scripts/bootstrap.sh --with-epubcheck` 把它下到 `books/<书标识>/tmp/epubcheck/` 并打印这一行 |
 | `BOOK_EPUBCHECK=1` | 人 / CI | 等同于 `bootstrap.sh --with-epubcheck`：可选装上阅读侧工具。缺省不装，也不因装了没装而失败 |
 | `BOOK_POLICY` | 编排器 / 测试 | 换一份策略文件（替代 `data/config/base.json`） |
 | `BOOK_LOG_DIR` | 编排器 / 测试 | 日志目录覆盖（门禁把日志写进会话目录） |
@@ -294,18 +294,18 @@
 
 把外部源码树变成可写作的手稿骨架与状态：
 
-1. 读取源码位置（`base.json [sources] src_main` 等），扫描包与文件，落 `data/state/source-inventory.json`。
-2. 按章节的包归属（`book.toml [chapters.packages]`）切分主题，落 `data/state/outline.json`。
+1. 读取源码位置（`base.json [sources] src_main` 等），扫描包与文件，落 `books/<书标识>/state/source-inventory.json`。
+2. 按章节的包归属（`book.toml [chapters.packages]`）切分主题，落 `books/<书标识>/state/outline.json`。
 3. 语言适配器（`ingest/languages/`）提供按语言解析符号的能力：现支持 java / python / rust /
    kotlin / go / c，新增一门语言＝加一个模块 + 注册表一行，`detect()` 的后缀映射从注册表推导。
    C 没有包声明，包按目录切（头文件与同名 `.c` 同包），只有引号形式 `#include` 成为包级依赖，
    头文件声明过的类型与原型才算 public。
 
-该层只写 `data/state` 与手稿骨架，不参与质量判定：判定属于 `audit/`。
+该层只写 `books/<书标识>/state` 与手稿骨架，不参与质量判定：判定属于 `audit/`。
 
 两条硬规则：**骨架可重建，正文不可重建**——`chapters.py` 对已有章节默认**只刷新事实块**
 （标记块之外一字不动），无标记块时跳过并报出行数；只有显式 `--force` 才整篇重写（重写前先把旧文件
-备份到 `data/tmp/`），`--refresh-facts` 是只刷块的显式形态。阶段开始时它先说一句源码清单是否
+备份到 `books/<书标识>/tmp/`），`--refresh-facts` 是只刷块的显式形态。阶段开始时它先说一句源码清单是否
 与上次一致（`digest.py` 保留 `source-inventory.prev.json`），结束时由 `core/actions.analyze`
 调用 `audit/content_volume.py` 做一次基线比对，把"这次 ingest 有没有让稿子变薄"放进
 同一次运行的结果里，而不是留给之后的门禁。
@@ -313,7 +313,7 @@
 夹在这两条之间的第三种情形是**事实块**：包表、类型表、源码坐标与依赖方向随源码变化，
 却不属于正文。渲染器把它们写在 `<!-- generated:<块名> -->` … `<!-- /generated -->` 之间，
 `--refresh-facts` 只替换这些标记块，块外一字不动；文件里没有标记块时退化为“跳过并提示”。
-`--force` 覆盖前把旧文件备份到 `data/tmp/generated-backup/<时间戳>/`，并先打印 `-a/+b`
+`--force` 覆盖前把旧文件备份到 `books/<书标识>/tmp/generated-backup/<时间戳>/`，并先打印 `-a/+b`
 行数，让“整篇重写”的代价在执行前可见。
 
 标记只属于渲染器产出的骨架：人手写的章节不插标记，`--refresh-facts` 对其跳过并报数，
@@ -341,11 +341,11 @@
 ### 4.3 `manuscript/` 手稿维护层
 
 - `cover.py`：统计行数、图数、源码引用数并从 `book.toml` 取版本与日期，是"统计数字唯一来源"；数字写入
-  `data/tmp/build/cover-facts.json`，手稿封面只留 `{{book_lines}}` 这类占位符，由合并稿回填——构建不写手稿。封面
+  `books/<书标识>/tmp/build/cover-facts.json`，手稿封面只留 `{{book_lines}}` 这类占位符，由合并稿回填——构建不写手稿。封面
   「源代码信息」表的版本、源文件/行数、测试规模也由它从源清单与两棵树测量，但**只写进
-  `data/tmp/build/cover-facts.json`**：手稿里是令牌，合并时回填，构建不改手稿。
+  `books/<书标识>/tmp/build/cover-facts.json`**：手稿里是令牌，合并时回填，构建不改手稿。
 - `glossary.py`、`index.py`、`terms.py`：术语表、索引与术语标注的生成与校验。
-- `case_studies.py`：附录 A 的案例骨架，按 `data/book/case-studies.toml` 展开。
+- `case_studies.py`：附录 A 的案例骨架，按 `books/<书标识>/meta/case-studies.toml` 展开。
 - `snapshot.py`：把历史稿导入只读快照（见第 7 节）。
 
 生成器只产出骨架与派生内容，正文语义由人负责。三处细节决定了这一层能反复运行：
@@ -368,10 +368,10 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
-| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `data/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
+| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
-| `pdf_font_map.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `data/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
+| `pdf_font_map.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |
@@ -439,7 +439,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 渲染链的确定性由两点保证：输入只有手稿与配置；渲染器不引入随机与时间戳。
 
 ```text
-  合并稿 ──按 H1 切片──► 每章一片 ──哈希(内容 + 渲染器)──► data/cache/html-cache/
+  合并稿 ──按 H1 切片──► 每章一片 ──哈希(内容 + 渲染器)──► books/<书标识>/cache/html-cache/
                                                   命中：直接拼接（字节不变）
                                                   未命中：渲染后写回
   --full 忽略缓存；缓存被删或损坏只影响速度
@@ -447,7 +447,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 
 正文渲染按 H1 章节切片缓存（`render/html_cache.py`）：目录、锚点与章编号在切片前已定稿，
 一片只依赖自己的 markdown 与渲染器源码，所以复用旧片不会改一个字节（缓存键就是内容哈希，
-`--full` 可强制全量）。缓存落在 `data/cache/html-cache/`（已 gitignore），被删或损坏只是
+`--full` 可强制全量）。缓存落在 `books/<书标识>/cache/html-cache/`（已 gitignore），被删或损坏只是
 重新渲染，不会影响产物。合并步不缓存——它只是纯拼接。
 
 ### 4.5 `audit/` 门禁层
@@ -466,7 +466,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量 |
 | 起草 | `core/draft_paragraph.py` | 按读者侧读数挑章，把事实交给模型，回稿过契约后写成提案（不写手稿） |
 | 落稿 | `core/apply_proposal.py` | LLM 起草的提案经三道闸（契约、事实位、读者侧复测）后才写手稿；替换粒度是**一段**，不整节 |
-| 评审 | `core/review_paragraph.py` | 只读：把一节正文与该章读者侧读数交给模型；提示语要求只报语义 findings（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），取舍只看引用——逐字在正文里就保留，引用不到即丢弃；结论写 `data/tmp/llm/review/`，不碰手稿与判据 |
+| 评审 | `core/review_paragraph.py` | 只读：把一节正文与该章读者侧读数交给模型；提示语要求只报语义 findings（论证跳跃、无据断言、例子不达意、术语裸奔、衔接断裂），取舍只看引用——逐字在正文里就保留，引用不到即丢弃；结论写 `books/<书标识>/tmp/llm/review/`，不碰手稿与判据 |
 | 合并 | `core/review_merge.py` | 只读：把评审 findings 与按行定位的判据（`claims.py`、`content_depth.py`）并排，两边都点名的节是交集（必修），只有一边的是差集（只作建议）；判据以子进程 `--json` 接入，`core` 不 import `audit` |
 | 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；六维评分与文风度量作为整改视图；失败日志收敛 |
 
@@ -480,7 +480,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `book.toml [chapters.coverage]` 推导。「这一行是代码还是正文」同样只定义一次：
 `fence_mask()` 给出逐行掩码，需要逐行扫描的门禁取掩码，只保留自己的散文逻辑。
 
-**基线机制**：可枚举的存量问题允许登记（`data/baselines/*.json`），登记项不判失败，
+**基线机制**：可枚举的存量问题允许登记（`books/<书标识>/baselines/*.json`），登记项不判失败，
 但同类别的新问题必须失败；登记项消失时报告 `stale`，提示收缩。基线键按内容而非
 行号生成，插入小节不会把旧账重算成新账。
 
@@ -593,21 +593,21 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 
 | 位置 | 内容 | 生命周期 |
 | --- | --- | --- |
-| `data/state/source-inventory.json` | 被分析源码的快照事实（文件、包、规模） | 每次 ingest 重建 |
-| `data/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
-| `data/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
-| `data/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
+| `books/<书标识>/state/source-inventory.json` | 被分析源码的快照事实（文件、包、规模） | 每次 ingest 重建 |
+| `books/<书标识>/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
+| `books/<书标识>/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
+| `books/<书标识>/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
 | `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希）+ 只读正文；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
 | `logs/check-<档位>-<YYYY-MM-DD>.{log,jsonl}` | 当天的运行日记（每次追加一段带表头的输出）与同名摘要行（`git{commit,dirty}`、每步 `argv`、pytest 计数、`log_offset/log_len`） | 按 `logging.retention_days` 整日清理 |
-| `data/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
+| `books/<书标识>/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
 
 ```text
-  可随时重建 ──► data/state/*、data/cache/*、dist/*、logs/*、test-reports/*
-  需评审重设 ──► data/baselines/*（reviewed{by,at,commit}）
-  不可再生 ───► data/manuscript/*、data/snapshots/*（只读）、book.toml
+  可随时重建 ──► books/<书标识>/state/*、books/<书标识>/cache/*、dist/*、logs/*、test-reports/*
+  需评审重设 ──► books/<书标识>/baselines/*（reviewed{by,at,commit}）
+  不可再生 ───► books/<书标识>/manuscript/*、data/snapshots/*（只读）、book.toml
 ```
 
-这条分界的用处只有一个：删 `dist/` 与 `data/cache/` 永远是安全的；动 `data/baselines/` 必须有人署名。
+这条分界的用处只有一个：删 `dist/` 与 `books/<书标识>/cache/` 永远是安全的；动 `books/<书标识>/baselines/` 必须有人署名。
 
 体积基线的严格度由 `base.json [toolchain] content_profile` 决定：`baseline` 严格、
 `rewrite` 严格但允许评审后重设、`cold-start` 仅提示（尚无存量可保护）。
@@ -620,7 +620,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | 新增章节 | 写手稿文件 → 加入 `book.toml [chapters] files` → 补包归属 → 章末四段齐全 |
 | 新增输出格式 | 在 `render/` 写生成器 + 独立校验器 → 进 `deliver` 组，校验排在生成之后 |
 | 新增语言 | 提供 `ingest/languages/<语言>.py` 适配器与 `data/language/<语种>.json` 资源 |
-| 新建一本同类书 | `core/scaffold.py` 生成目录骨架与配置，再把内容写进 `data/manuscript/` |
+| 新建一本同类书 | `core/scaffold.py` 生成目录骨架与配置，再把内容写进 `books/<书标识>/manuscript/` |
 | 接收历史稿 | `manuscript/snapshot.py import` 导入只读快照（源可以是 zip，也可以是 `data/archive/` 下的日期目录，无需重新打包），再生成其体积基线 |
 
 ## 9. 失败模式与诊断
@@ -648,7 +648,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | 版本 | 事实位 | 谁读它 | 它决定什么 |
 | --- | --- | --- | --- |
 | 工具链 | `lib/_version.py` 的 `TOOL_VERSION` | 发布、清单名、标签、管理文档头（变更日志的当前段写正在开发的下一版，发布时按它的号迁出） | 工具链发的是第几版 |
-| 书籍 | `data/book/book.toml` | 合并稿清单、封面、归档目录名 | 这本书是第几版 |
+| 书籍 | `books/<书标识>/meta/book.toml` | 合并稿清单、封面、归档目录名 | 这本书是第几版 |
 | 源码 | ingest 读源码树 | 清单注释、坐标可信度提示 | 分析的是哪一版上游 |
 
 发布流程只认第一项：清单 `data/releases/release-<TOOL_VERSION>.json`（入库）、标签 `v<TOOL_VERSION>`，标题与记录名

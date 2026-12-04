@@ -17,7 +17,7 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 _epub_diff = __import__("audit.epub_diff", fromlist=["check", "compare", "measure"])
 measure = _epub_diff.measure

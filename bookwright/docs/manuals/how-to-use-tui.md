@@ -37,7 +37,7 @@ python bookwright/src/python/app/tui.py
 │ 书籍 某系统源码剖析  v1.0                                    │ ← 黄色：书籍
 ├──────────────────────────────────────────────────────────────┤
 │ 源码 /path/to/src  (源码版本)                                 │
-│ 手稿 /path/to/bookwright/data/manuscript                           │
+│ 手稿 /path/to/bookwright/books/<书标识>/manuscript                           │
 │ 产物 /path/to/bookwright/dist                                      │
 │ 语言 java  日志 INFO  LLM opencode-go                          │
 │ 用量 LLM 今日 0.42 USD/3.00 USD   手稿 40,097 行（再少 5,049 行即判「内容变薄」）│
@@ -149,9 +149,9 @@ python bookwright/src/python/app/tui.py
 
 主菜单按 `7` → `2`（或按 `7` 再按 `N`），依次回答两个问题：
 
-1. **书名** —— 决定目录名（小写、非字母数字换成 `-`），新书建在 `bookwright/data/book/<书名>/`；
+1. **书名** —— 决定目录名（小写、非字母数字换成 `-`），新书建在 `bookwright/books/<书标识>/meta/<书名>/`；
 2. **源码目录或 git 地址**（可留空）—— 写进新书的 `[sources]`：目录记为 `src_main`，
-   `https://…` 或 `git@…` 记为 `repo` 并立即克隆到 `bookwright/data/srcref/<owner>__<name>/`。
+   `https://…` 或 `git@…` 记为 `repo` 并立即克隆到 `bookwright/books/<书标识>/srcref/<owner>__<name>/`。
 
 建完只报路径与文件数，不自动切换过去（避免正在看的书被换掉）；用 `7` → `1` 切换书籍即可。
 
@@ -164,7 +164,7 @@ python bookwright/src/python/app/tui.py
 可修改项：
   1) title          <书名>                    来自 book.toml 的 [book].title
   2) version        6.5                      版本号
-  3) manuscript     data/manuscript          手稿目录
+  3) manuscript     books/<书标识>/manuscript          手稿目录
   4) dist           dist                     产物目录
   5) languages      java                     源码语言
   6) log.level      INFO                     日志级别
@@ -174,7 +174,7 @@ dist 的新值（当前 dist）: out
 已更新 dist = out
 ```
 
-写入位置：书名/版本/目录 → `data/book/book.toml`；语言/日志级别 →
+写入位置：书名/版本/目录 → `books/<书标识>/meta/book.toml`；语言/日志级别 →
 `data/config/base.json`；默认 LLM provider 与优先级 → `data/config/llm_provider.json`。
 写后会立即重载配置，头部随之更新；非法值会被拒绝并提示原因。
 

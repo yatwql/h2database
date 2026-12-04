@@ -10,7 +10,7 @@
 
 | 层 | 载体 | 负责 | 不负责 |
 | --- | --- | --- | --- |
-| 风格文件 | `data/config/style.json`、`data/config/base.json`、`data/book/book.toml`、`data/language/` | 阈值、词表、章节顺序、语言映射；唯一的政策事实来源（`../manuals/how-to-write.md` 只解释规则怎么读，不持有取值） | 判断某段文字是否真的说清楚了 |
+| 风格文件 | `data/config/style.json`、`data/config/base.json`、`books/<书标识>/meta/book.toml`、`data/language/` | 阈值、词表、章节顺序、语言映射；唯一的政策事实来源（`../manuals/how-to-write.md` 只解释规则怎么读，不持有取值） | 判断某段文字是否真的说清楚了 |
 | 脚本门禁 | `src/python/audit/*`、`src/python/render/verify_*` | 一切可枚举、可复现、可基线的判定：体量与结构、编号与链接、术语一致性、图注形态、代码摘录与源码一致 | 语义正确性、叙述是否成立 |
 | LLM | `lib/_llm.py`（`app/` 与 ingest 散文场景） | 生成初稿、评审语义、给出改写建议；产出**建议**，不产出结论 | 任何门禁判定、任何数字、任何「通过/不通过」 |
 
@@ -33,7 +33,7 @@
 | LLM 的位置 | 只写变更涉及的章节、桥接句、图注改写 | 逐章重写，脚本校验措辞形态与锚点 | 切分章节、归纳主线、术语初选、写初稿 |
 | 完成判据 | 全部门禁绿 + 交付产物完整 | 每章重写后体积不低于原文、质量警告归零 | 结构门禁全绿，然后固化首版基线转 A |
 
-代码是否变更不由人判断：`data/state/source-inventory.json` 记录被分析源码的快照，
+代码是否变更不由人判断：`books/<书标识>/state/source-inventory.json` 记录被分析源码的快照，
 `source_refs.py` 负责把书里的 `Class.method` 断言对到新源码上；上游升级后先跑它，
 拿到改名/缺失清单，再决定改哪几章。
 
@@ -62,7 +62,7 @@
 
 ## 4. 基线生命周期
 
-1. 建立：定稿（或一次完整的人工评审）后 `--update-baseline`，写入 `data/baselines/`。
+1. 建立：定稿（或一次完整的人工评审）后 `--update-baseline`，写入 `books/<书标识>/baselines/`。
 2. 收缩：条目已修复则下次运行报告「stale」，重新固化即收缩基线。
 3. 新增：任何新出现的同类别问题直接判红，基线不能自动扩容。
 4. 复核：基线文件是 JSON，逐条可读；接受一条等于接受一个已知缺陷，必须在评审中说明。
@@ -71,7 +71,7 @@
 
 | 基线 | 守护什么 | 新增问题 | 收缩方式 |
 | --- | --- | --- | --- |
-| 存量问题（`data/baselines/<gate>.json` 里 `kind=accepted` 的那些） | 已知且已评审的缺陷清单 | 同类问题一律失败 | 修复后报告 `stale`，重新固化 |
+| 存量问题（`books/<书标识>/baselines/<gate>.json` 里 `kind=accepted` 的那些） | 已知且已评审的缺陷清单 | 同类问题一律失败 | 修复后报告 `stale`，重新固化 |
 | 体量（`content-volume.json`，历史稿取各快照的 `manifest.json`） | 内容不得静默塌陷 | 低于下限即失败 | 见下文的单调性 |
 | 测量（`perf.json`、`coverage.json`） | 耗时与覆盖率的可接受下限 | 超阈值只提示（advisory）或直接失败 | `--update-baseline` 重记 |
 
@@ -86,7 +86,7 @@
 
 **「评审通过」是怎么被认定的。** 不是一句口头结论，而是三项可查的条件加一条记录：
 
-1. **稿子已提交**：`data/manuscript` 没有未提交改动——基线必须指向一个提交，否则事后无法复原
+1. **稿子已提交**：`books/<书标识>/manuscript` 没有未提交改动——基线必须指向一个提交，否则事后无法复原
    "当时评审的是哪一版"；
 2. **不降低下限**：见上一条的单调性（要降就显式接受并写理由）；
 3. **有具名评审人**：`--reviewed-by "<名字>"`（缺省取 `git user.name`），空白即拒绝记账。
@@ -99,7 +99,7 @@
 
 ```bash
 make.py check                                   # 1. 全部门禁绿，说明这版值得记
-git add -A bookwright/data/manuscript && git commit  # 2. 稿子落到提交上
+git add -A bookwright/books/<书标识>/manuscript && git commit  # 2. 稿子落到提交上
 python bookwright/src/python/audit/content_volume.py --update-baseline \
     --reviewed-by "阿龙" --reason "第 6 章补写完成，定稿"   # 3. 记账并留名
 ```
@@ -141,9 +141,9 @@ python bookwright/src/python/audit/content_volume.py --update-baseline \
 | 某道门禁的判据、级别、验证命令 | 质量计划（`testplan.md`） |
 | 门禁的实现位置、依赖方向、可达性要求 | 技术设计（`technical.md`） |
 | 阈值、词表、预算取值的文件与键 | 技术设计 §3.2「阈值归属」 |
-| 已评审存量的清单与生成方式 | `data/baselines/`，路径映射在 `base.json [baselines]` |
-| 耗时基线与滚动窗口的取值 | `data/baselines/perf.json`、`style.json [quality]` |
-| 覆盖率棘轮与单文件下限 | `data/baselines/coverage.json`、`base.json [toolchain]` |
+| 已评审存量的清单与生成方式 | `books/<书标识>/baselines/`，路径映射在 `base.json [baselines]` |
+| 耗时基线与滚动窗口的取值 | `books/<书标识>/baselines/perf.json`、`style.json [quality]` |
+| 覆盖率棘轮与单文件下限 | `books/<书标识>/baselines/coverage.json`、`base.json [toolchain]` |
 
 ## 6. 反模式
 

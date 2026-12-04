@@ -6,7 +6,7 @@
 所有可调项都在 `bookwright/data/` 下的配置文件里，程序只通过配置取值，改配置不需要改代码。
 配置分**两种身份**，这是本文的主轴：
 
-- **书籍配置**（`data/book/*.toml`）——这份稿子**是什么**：书名、版本、章节顺序、读哪棵源码树、
+- **书籍配置**（`books/<书标识>/meta/*.toml`）——这份稿子**是什么**：书名、版本、章节顺序、读哪棵源码树、
   封面行名、编辑风格档、书级 LLM 开关。换一本书，整份替换。
 - **基础配置**（`data/config/base.json`）——工具链**按什么口径跑**：分析口径、基线路径、
   门禁阈值与预算、版式与字体、并发与超时、日志与归档。换一本书通常原样照用。
@@ -18,8 +18,8 @@
 
 | 文件 | 管什么 | 换一本书 | 谁判它 |
 | ---- | ------ | -------- | ------ |
-| `data/book/book.toml` | 身份、路径、源码树、章节结构、H1 编号、包归属、封面行名、版本、编辑风格档、书级 LLM 开关与契约 | 整份替换 | `config_schema.py`、`version_consistency.py` |
-| `data/book/case-studies.toml`、`glossary.toml`（可选） | 案例流水线与附录开篇、术语中英别名 | 按需 | `structure.py`、`content_depth.py` |
+| `books/<书标识>/meta/book.toml` | 身份、路径、源码树、章节结构、H1 编号、包归属、封面行名、版本、编辑风格档、书级 LLM 开关与契约 | 整份替换 | `config_schema.py`、`version_consistency.py` |
+| `books/<书标识>/meta/case-studies.toml`、`glossary.toml`（可选） | 案例流水线与附录开篇、术语中英别名 | 按需 | `structure.py`、`content_depth.py` |
 | `data/config/base.json` | 分析口径、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志/归档/报告保留期 | 通常照用 | `config_schema.py`、各门禁 |
 | `data/config/style.json` | 写作与质量阈值、图注词表、生成容量、文件长度预算 | 通常照用，可调 | `style_schema.py`、各门禁 |
 | `data/language/<code>.json` | 章节骨架名、练习提示语、术语提示行 | 按语种换 | `structure.py` |
@@ -42,9 +42,9 @@
 本文解释每个键的**含义与后果**；「有没有这个键、谁在用」由登记表与 `config_schema.py` 判，
 两边不重复。
 
-## 1. 书籍配置（`data/book/book.toml`）
+## 1. 书籍配置（`books/<书标识>/meta/book.toml`）
 
-书身份文件两种布局等价：`<书根>/data/book/book.toml` 与 `<书根>/book.toml`；判定只看能否读到
+书身份文件两种布局等价：`<书根>/books/<书标识>/meta/book.toml` 与 `<书根>/book.toml`；判定只看能否读到
 `book.toml`，`[paths]` 一律相对**书根**解析。
 
 ### 1.1 `[book]` 身份
@@ -84,15 +84,15 @@ merged_name = "code-analysis"
 
 | 键 | 默认 | 存什么 |
 | --- | --- | --- |
-| `manuscript` | `data/manuscript` | 手稿（唯一可编辑的内容源） |
+| `manuscript` | `books/<书标识>/manuscript` | 手稿（唯一可编辑的内容源） |
 | `dist` | `dist` | 产物（生成物，可删可重建） |
 | `docs` | `docs` | 文档目录 |
-| `tmp` | `data/tmp` | 一次性脚本、`--force` 备份（随时可清空） |
-| `cache` | `data/cache` | 字体索引、HTML 分片（可重建但有成本） |
-| `state` | `data/state` | 派生状态，ingest 每次重建（不入库） |
+| `tmp` | `books/<书标识>/tmp` | 一次性脚本、`--force` 备份（随时可清空） |
+| `cache` | `books/<书标识>/cache` | 字体索引、HTML 分片（可重建但有成本） |
+| `state` | `books/<书标识>/state` | 派生状态，ingest 每次重建（不入库） |
 | `templates` | `data/templates` | 叙述模板 |
-| `book` | `data/book` | 本书专属文件（book.toml / case-studies / glossary） |
-| `baselines` | `data/baselines` | 已评审存量的账本目录 |
+| `book` | `books/<书标识>/meta` | 本书专属文件（book.toml / case-studies / glossary） |
+| `baselines` | `books/<书标识>/baselines` | 已评审存量的账本目录 |
 | `library` | `..`（书根的父目录） | 其他书所在目录；多书切换时用它列出候选 |
 | `cover_image` | 空 | 可选封面图（书根下的相对路径），留空则不生成 |
 
@@ -107,7 +107,7 @@ pom_root = "../pom.xml"        # 可选：清单文件（版本与依赖来源�
 test_root = "../src/test"      # 可选：测试树，只为封面「测试文件数/行数」
 version = "2.5.259-SNAPSHOT"   # 可选：清单解析不到时用
 # roots = [{ label = "main", path = "../src/main" }, { label = "fuzz", path = "../fuzz" }]
-repo = "https://github.com/owner/project"   # 可选：从 git 克隆到 data/srcref/
+repo = "https://github.com/owner/project"   # 可选：从 git 克隆到 books/<书标识>/srcref/
 ref = "main"                                # 可选：分支/标签/提交
 ```
 
@@ -115,7 +115,7 @@ ref = "main"                                # 可选：分支/标签/提交
 | --- | --- | --- |
 | `src_main` | 被分析的源码树根（单根时用它） | 路径不存在时 ingest 报「找不到源码树」；`source_refs` 的坐标全部失效 |
 | `roots` | 多棵树：每项 `{label, path}`，`label` 必填且唯一 | 与 `src_main` 二选一；重复 `label` 直接报配置错误（清单、坐标、日志都按 label 键） |
-| `repo` / `ref` | 源码在 git 仓库里时，先克隆到 `data/srcref/<owner>__<name>/` 再分析 | 声明 `repo` 但还没克隆时，`source_tree()` 报错并给出要执行的命令；`--update` 会 fetch + checkout 到 `ref` |
+| `repo` / `ref` | 源码在 git 仓库里时，先克隆到 `books/<书标识>/srcref/<owner>__<name>/` 再分析 | 声明 `repo` 但还没克隆时，`source_tree()` 报错并给出要执行的命令；`--update` 会 fetch + checkout 到 `ref` |
 | `pom_root` | 版本与依赖清单的位置（Java 用 `pom.xml`） | 缺省时按语言适配器探测；探不到则 `[sources].version` 兜底 |
 | `test_root` | 测试树，仅用于封面「测试文件数/测试行数」 | 缺省时这两行留空 |
 | `version` | 被分析源码的版本，清单解析失败时的兜底 | 影响封面版本行与 `versions` 门禁的「源码版本」一项 |
@@ -184,7 +184,7 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 
 ### 1.8 令牌：手稿里不手抄版本号
 
-封面与前置页（`data/manuscript/front/*.md`）写令牌，合并时由 `lib/_facts.py` 回填。
+封面与前置页（`books/<书标识>/manuscript/front/*.md`）写令牌，合并时由 `lib/_facts.py` 回填。
 `version_consistency` 判两件事：前置页不得出现手写版本号，合并稿不得残留未回填的令牌。
 
 | 令牌 | 取值 |
@@ -237,7 +237,7 @@ display = "删节版"
 | `callouts` | 提示区块数：引用块，或以粗体标签起行且标签以某个标记词开头 | `enabled`、`section`、`min_items`、`markers`（默认 `注意` / `提示` / `警告`） |
 | `table_density` | 每千行表格张数 | `enabled`、`section`、`min_per_1000_lines` |
 
-判据是双向的：必选元素低于下限、或**必选元素**的计数低于 `data/baselines/editorial.json` 记的数，
+判据是双向的：必选元素低于下限、或**必选元素**的计数低于 `books/<书标识>/baselines/editorial.json` 记的数，
 都会失败；未启用的元素只报数、不判红——没约定下限就不该凭空失败。
 
 基线跟档位绑在一起：基线里记着它是在哪一档量的，改了 `[profile].name` 先跑
@@ -266,8 +266,8 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 | 文件 | 内容 | 读它的门禁 |
 | --- | --- | --- |
-| `data/book/glossary.toml` | 术语中英别名与「不算术语」词表 | `content_depth.py`、`manuscript/terms.py` |
-| `data/book/case-studies.toml` | 案例流水线（`scenario -> steps`）、附录标题/开篇、思考题 | `structure.py`、`audit/exercises.py` |
+| `books/<书标识>/meta/glossary.toml` | 术语中英别名与「不算术语」词表 | `content_depth.py`、`manuscript/terms.py` |
+| `books/<书标识>/meta/case-studies.toml` | 案例流水线（`scenario -> steps`）、附录标题/开篇、思考题 | `structure.py`、`audit/exercises.py` |
 
 `[headers.<scenario>]` 可以只给部分键；缺的键回落到语言包。
 
@@ -281,7 +281,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
   "paths": {"snapshots": "data/snapshots"},
   "sources": {"package_prefix": "<包前缀>", "languages": ["java"],
               "suffixes": {"java": ".java"}},
-  "baselines": {"coverage": "data/baselines/coverage.json"},
+  "baselines": {"coverage": "books/<书标识>/baselines/coverage.json"},
   "toolchain": {"coverage_fail_under": 90, "pdf_max_mb": 12, "epub_max_mb": 10},
   "logging": {"level": "INFO", "dir": "logs", "retention_days": 14},
   "archive": {"dir": "data/archive", "retention_days": 45},
@@ -301,12 +301,12 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 ### 2.2 `[baselines]` 基线路径
 
-键是**门禁名**，值是 `data/baselines/<文件>.json`；缺某个键表示该门禁不记账。开放表。
+键是**门禁名**，值是 `books/<书标识>/baselines/<文件>.json`；缺某个键表示该门禁不记账。开放表。
 
 ```json
-"baselines": {"ascii": "data/baselines/diagrams.json",
-              "coverage": "data/baselines/coverage.json",
-              "claims": "data/baselines/claims.json"}
+"baselines": {"ascii": "books/<书标识>/baselines/diagrams.json",
+              "coverage": "books/<书标识>/baselines/coverage.json",
+              "claims": "books/<书标识>/baselines/claims.json"}
 ```
 
 `manuscript/baselines.py --check` 会报空账本、无法读取、无门禁认领的旧文件名。基线是**棘轮**：
@@ -332,7 +332,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 | 键 | 默认 | 判什么 | 改错会怎样 |
 | --- | --- | --- | --- |
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
-| `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `data/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
+| `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
 | `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
 | `step_timeout_s` | `900` | `make.py` 单个步骤的超时 | 写死字面量会被 `check_architecture` 的 `WAIT` 判据拦住 |
 | `test_timeout_s` | `300` | 单个测试进程的超时 | 同上 |
@@ -357,7 +357,7 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 | `pdf_optimize` | 关 | 允许 ghostscript **重画页面**后再压。它对 CJK 子集字体会重建 `/ToUnicode`：实测干净的标准版过一遍就出现 `昀×838` 错位，任何参数档都躲不掉 | 换字体之后才考虑：打开构建一次，看 `TEXT_LAYER` 是否仍绿；安全则留着开，否则关回去 |
 | `pdf_font_merge` | 开 | 合并期把各分卷的字体程序**焊成每面一份**（`render/pdf_font_merge.py`），并把每页内容流改写到统一码位空间；只在「页数不变、逐页文本逐字符相同、文件更小」三条同时成立时替换交付文件 | 看日志里的「字体合并」行：报「未采用」就是文本或体积那条没过，文件仍是未合并的那份，关掉即回到未合并的字节。码位超出该部分字形程序的字符会被跳过并计数，不会让整轮失败 |
 | `pdf_type3_max` | `50` | 允许的 Type3 字体数上限（Type3 意味着字形被描成过程、未被嵌入） | 字体栈换过之后；超过即意味着有族没嵌进去 |
-| `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.042`（实测 0.028 × 1.5）。另有棘轮：`data/baselines/cjk-spacing.json` 按版记「已接受值」，判定取它与上限中更紧的一条；`render/verify_pdf.py --record-cjk` 重记，记录值高于上限会被拒绝 |
+| `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.042`（实测 0.028 × 1.5）。另有棘轮：`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，判定取它与上限中更紧的一条；`render/verify_pdf.py --record-cjk` 重记，记录值高于上限会被拒绝 |
 
 ### 2.6 `[toolchain]` 版式与字体
 
@@ -502,12 +502,12 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | 判定规则与阈值（图注词表、质量/文风阈值、篇幅预算、必备段落名） | `data/config/style.json` | 配置 |
 | 文体文案（章节引言、深读要点、章首「学习目标」条目、源码围栏导语、术语对照行） | `data/templates/templates.toml` | 文档 |
 | 名称与提示语（章节骨架名、练习提示/回顾前缀、术语行） | `data/language/zh.json` | 文档 |
-| 术语中英别名与「不算术语」词表 | `data/book/glossary.toml`（按书可选） | 文档 |
-| 案例流水线、附录标题/开篇、思考题 | `data/book/case-studies.toml`（按书可选） | 文档 |
+| 术语中英别名与「不算术语」词表 | `books/<书标识>/meta/glossary.toml`（按书可选） | 文档 |
+| 案例流水线、附录标题/开篇、思考题 | `books/<书标识>/meta/case-studies.toml`（按书可选） | 文档 |
 | 编辑风格档（哪些要素必选、下限多少） | `book.toml [editing]` | 文档 |
 | LLM 提示语 | `book.toml [llm.prompts]` | 文档 |
 | LLM 起草契约 | `book.toml [llm_tasks]` | 文档 |
-| 书籍身份与展示文案 | `data/book/book.toml [book]/[project]` | 文档 |
+| 书籍身份与展示文案 | `books/<书标识>/meta/book.toml [book]/[project]` | 文档 |
 
 `style_schema.py` 会拒绝把叙述模板塞回 `style.json`（`generation.templates`）
 或把展示文案放进配置（`project`），保证两边不串味。

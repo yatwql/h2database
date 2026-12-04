@@ -16,7 +16,7 @@ TAGS = ('layer:render', 'tier:slow')
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 PY_ROOT = _fixture.TOOLS_DIR
 
 FAKE_PANDOC = """#!/bin/sh

@@ -23,7 +23,7 @@ class EncodingScanTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "portability"
+            _fixture.BOOK_ROOT, "portability"
         )
 
     def write(self, name: str, body: str) -> str:
@@ -67,7 +67,7 @@ class EncodingScanTest(unittest.TestCase):
 class LocaleProbeTest(unittest.TestCase):
     def setUp(self):
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "portability"
+            _fixture.BOOK_ROOT, "portability"
         )
 
     def test_a_failing_probe_is_reported(self):
@@ -100,7 +100,7 @@ class LocaleProbeTest(unittest.TestCase):
 class PortabilityCliTest(unittest.TestCase):
     def setUp(self):
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "portability"
+            _fixture.BOOK_ROOT, "portability"
         )
 
     def test_json_reports_the_problem_count(self):
@@ -120,7 +120,7 @@ class PortabilityCliTest(unittest.TestCase):
 
     def test_the_real_tree_is_portable(self):
         code, out = _fixture.run_inproc(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "portability.py"
+            _fixture.BOOK_ROOT, "portability.py"
         )
         self.assertEqual(code, 0, out[-600:])
 

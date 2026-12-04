@@ -10,7 +10,6 @@ key/value pair) is left alone.
 
 from __future__ import annotations
 
-import os
 import unittest
 from importlib import import_module
 from unittest import mock
@@ -21,7 +20,7 @@ TAGS = ("layer:render", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 
 class ColumnSharesTest(unittest.TestCase):

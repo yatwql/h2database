@@ -124,11 +124,25 @@ class ClaimsRatchetTest(FixtureCase):
         self.assertFalse(any("误区" in text for text in texts), texts)
         self.assertTrue(any("这段正文" in text for text in texts), texts)
 
-    def test_a_declared_baseline_path_wins_over_the_default(self):
+    def test_the_declared_file_name_is_what_locates_the_baseline(self):
+        """The map names the file; the directory comes from `[paths] baselines`.
+
+        A book that wants its floors somewhere else moves the directory, not one
+        file of it: a per-file path would let the floors of one gate drift away from
+        the rest, which is the two-homes defect this ledger keeps closing.
+        """
         claims = self.module("claims")
-        declared = os.path.join("data", "x", "claims.json")
-        with mock.patch.object(claims._config, "BASE_POLICY", {"baselines": {"claims": declared}}):
-            self.assertTrue(claims.baseline_path().endswith(declared))
+        declared = os.path.join("baselines", "claims.json")
+        current = claims._config.current()
+        policy = dict(current.base_policy)
+        policy["baselines"] = {"claims": declared}
+        with (
+            mock.patch.object(current, "base_policy", policy),
+            mock.patch.object(current, "baselines", {"claims": declared}),
+        ):
+            path = claims.baseline_path()
+        self.assertTrue(path.endswith(os.path.join("baselines", "claims.json")), path)
+        self.assertEqual(os.path.dirname(path), current.baseline_dir())
 
 
 if __name__ == "__main__":

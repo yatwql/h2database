@@ -128,6 +128,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--target", metavar="GLOB", help="restrict to files matching GLOB")
     args = parser.parse_args(argv)
+    # An unconfigured book is a named refusal: without this the gate scans an empty
+    # tree and reports a clean pass for a book it never read.
+    _config.current()
 
     violations = scan(args.target)
 

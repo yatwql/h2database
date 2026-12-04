@@ -37,24 +37,47 @@ class ScaffoldBranchesTest(unittest.TestCase):
     def target(self, name: str = "new-book") -> str:
         return os.path.join(self.tmp.name, name)
 
-    def test_a_broken_language_pack_is_refused_by_name(self):
-        with open(
-            os.path.join(self.root, "data", "language", "zh.json"), "w", encoding="utf-8"
-        ) as fh:
-            fh.write("{broken")
-        with self.assertRaises(SystemExit) as caught:
+    def packaged(self, name: str, text: str) -> str:
+        """Write a packaged default and return a `default_path` that finds it."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        target = os.path.join(folder.name, *name.split("/"))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return target
+
+    def only_packaged(self, name: str, text: str):
+        """A `default_path` that serves one file and the real ones for the rest."""
+        broken = self.packaged(name, text)
+        real = self.mod._config.default_path
+
+        def resolve(*parts: str) -> str:
+            return broken if os.path.join(*parts) == name else real(*parts)
+
+        return mock.patch.object(self.mod._config, "default_path", side_effect=resolve)
+
+    def test_a_broken_packaged_language_pack_is_refused_by_name(self):
+        with (
+            self.only_packaged("language/zh.json", "{broken"),
+            self.assertRaises(SystemExit) as caught,
+        ):
             self.mod.scaffold(self.target(), "新书", "zh", False)
         self.assertIn("invalid language pack", str(caught.exception))
 
-    def test_a_broken_base_config_is_refused_by_name(self):
-        self.config_file("base.json", "{broken")
-        with self.assertRaises(SystemExit) as caught:
+    def test_a_broken_packaged_base_config_is_refused_by_name(self):
+        with (
+            self.only_packaged("base.json", "{broken"),
+            self.assertRaises(SystemExit) as caught,
+        ):
             self.mod.scaffold(self.target(), "新书", "zh", False)
         self.assertIn("invalid base config", str(caught.exception))
 
-    def test_a_broken_style_config_is_refused_by_name(self):
-        self.config_file("style.json", "{broken")
-        with self.assertRaises(SystemExit) as caught:
+    def test_a_broken_packaged_style_config_is_refused_by_name(self):
+        with (
+            self.only_packaged("style.json", "{broken"),
+            self.assertRaises(SystemExit) as caught,
+        ):
             self.mod.scaffold(self.target(), "新书", "zh", False)
         self.assertIn("invalid style config", str(caught.exception))
 
@@ -126,11 +149,12 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertIn("nothing created", buffer.getvalue())
 
     def test_an_english_style_without_captions_gains_none(self):
-        with open(os.path.join(self.root, "data", "config", "style.json"), encoding="utf-8") as fh:
+        """The packaged style is the starting point now, so patch that, not the book."""
+        with open(self.mod._config.default_path("style.json"), encoding="utf-8") as fh:
             style = json.load(fh)
         style.pop("captions", None)
-        self.config_file("style.json", json.dumps(style, ensure_ascii=False))
-        produced = self.mod.style_for("en")
+        with self.only_packaged("style.json", json.dumps(style, ensure_ascii=False)):
+            produced = self.mod.style_for("en")
         self.assertNotIn("captions", produced)
         self.assertEqual(produced["style_rules"]["terminology"], [])
 

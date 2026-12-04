@@ -17,5 +17,5 @@
 ## 验收
 
 - 合并稿里不再出现工具名（致谢段由令牌产出）；`version_consistency` 与 `check-docs` 绿。
-- `make.py build` 连续两次后 `data/manuscript/` 无改动（通稿只改模板）。
+- `make.py build` 连续两次后 `books/<书标识>/manuscript/` 无改动（通稿只改模板）。
 - 模板缺项时合并稿残留令牌并被判红（用例已覆盖）。

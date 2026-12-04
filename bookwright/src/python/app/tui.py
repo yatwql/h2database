@@ -311,7 +311,13 @@ def _duration(seconds: float) -> str:
 
 def confirm(question: str, reader=input) -> bool:
     """y/N prompt for actions worth a second look."""
-    answer = (reader(f"{question} [y/N] ") or "").strip().lower()
+    try:
+        answer = (reader(f"{question} [y/N] ") or "").strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        # Ctrl+C at a prompt means "no", and the menu stays where it was: exiting the
+        # whole session from a confirmation is not what the key was asking for.
+        print()
+        return False
     return answer in ("y", "yes", "是")
 
 
@@ -722,6 +728,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.once:
         return _once(args)
 
+    try:
+        return _menu(args)
+    except KeyboardInterrupt:
+        # Whatever the launcher was, Ctrl+C ends the session quietly: one newline and
+        # the status a shell reports for an interrupted run.
+        sys.stdout.write("\n")
+        return 130
+
+
+def _menu(args) -> int:
     screen = "main"
     cursors = {name: menu.default_cursor(name) for name in menu.TITLES}
     status = ""
@@ -768,7 +784,13 @@ def main(argv: list[str] | None = None) -> int:
         if chosen is None:
             status = _c(f"无效按键 {pressed!r}，按 ? 查看帮助", PALETTE["warn"])
             continue
-        quit_now, screen, status = handle(*chosen, screen)
+        try:
+            quit_now, screen, status = handle(*chosen, screen)
+        except KeyboardInterrupt:
+            # Ctrl+C during an action stops the session the way it stops a shell run:
+            # one newline and the status for an interrupted run, never a traceback.
+            sys.stdout.write("\n")
+            return 130
         if quit_now:
             sys.stdout.write("\n")
             return 0

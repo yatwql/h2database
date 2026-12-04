@@ -97,7 +97,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 ## 2.1 配置分四层
 
 四个文件各管一段，**合并顺序、读取入口与别名在 `technical.md` §3.1**，本文只记归属：
-`data/book/book.toml`（数据组织与本书读哪棵源树）、`data/config/base.json`（基础配置与分析口径）、
+`books/<书标识>/meta/book.toml`（数据组织与本书读哪棵源树）、`data/config/base.json`（基础配置与分析口径）、
 `data/config/style.json`（书籍风格）、`data/language/zh.json`（语言资源）。
 
 ## 2.2 `src/python/` 逐文件
@@ -178,7 +178,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
 | `docs_archive.py` | Move a released version's ledgers and finished designs into ``docs/archive``. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
-| `fetch_source.py` | Clone the configured source repository into ``data/srcref/``. |
+| `fetch_source.py` | Clone the configured source repository into ``books/<书标识>/srcref/``. |
 | `ledger.py` | Write the file-length ledger: the numbers a person should not be transcribing. |
 | `menu.py` | Menu model and run reporting for the interactive channels. |
 | `review_merge.py` | Put the model's findings next to the gates' findings for one chapter. |
@@ -237,7 +237,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_facts.py` | The identity facts a page may quote without copying them by hand. |
 | `_file_length.py` | File-length measurement and the growth ledger's shape. |
 | `_fsutil.py` | Filesystem helpers for the delivery toolchain. |
-| `_glossary.py` | The book's term aliases: `中文 -> English`, from `data/book/glossary.toml [aliases]`. |
+| `_glossary.py` | The book's term aliases: `中文 -> English`, from `books/<书标识>/meta/glossary.toml [aliases]`. |
 | `_layers.py` | The toolchain's own layering, named once. |
 | `_lazy.py` | The one lazy `lib._config` binding: attribute access reads the book in force now. |
 | `_llm.py` | LLM access layer: configuration, provider routing and a thin client. |
@@ -667,7 +667,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `v0.2/archived_changelog.0.2.md` |  |
 | `v0.2/archived_plan.0.2.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
 | `v0.2/archived_review-findings.0.2.md` |  |
-| `v0.2/baselines-unify/design.md` | **让 `data/baselines/` 的每个文件自证「哪道门禁、什么形态、按什么键记账、哪天记的」**。 |
+| `v0.2/baselines-unify/design.md` | **让 `books/<书标识>/baselines/` 的每个文件自证「哪道门禁、什么形态、按什么键记账、哪天记的」**。 |
 | `v0.2/baselines-unify/plan.md` |  |
 | `v0.2/book-quality-closeout/design.md` | 章节均衡、印刷版密度、图示闭合、索引与交叉引用密度。 |
 | `v0.2/book-quality-closeout/plan.md` | 四项分别独立提交、独立验收。设计看同目录 `design.md`。 |
@@ -719,22 +719,22 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 - **文档与配置分离**：判定规则/阈值在 `style.json`，叙述模板在 `templates.toml`，
   名称与提示语在 `language/`，书籍身份与展示文案在 `book.toml`。
 - **书身份文件三种布局都认**：`<书根>/data/book/book.toml`（标准）、`<书根>/book.toml`
-  （扁平）、`<树根>/data/books/<书标识>/book/book.toml`（容器）。判定「这里是一本书」只看能否
+  （扁平）、`<树根>/books/<书标识>/meta/book.toml`（容器）。判定「这里是一本书」只看能否
   读到 `book.toml`，判据在 `lib/_books.py` 一处；三种布局下 `[paths]` 都相对**书根**解析。
-- **容器布局：一本书的目录只放它自己的东西**：`data/books/<书标识>/` 下是 `book/`、
+- **容器布局：一本书的目录只放它自己的东西**：`books/<书标识>/` 下是 `meta/`、
   `manuscript/`、`state/`、`srcref/`、`dist/`；`data/config/`、`data/language/`、
   `data/templates/` 留在树根由多本书共用（`Config.tree_root` 是这条边界）。容器里只有一本
   书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`——TUI／Web 的书目列表与
   `bookctl new` 都按同一条规则走：列表来自 `candidate_books()`，新建的书落在
-  `data/books/<书标识>/`。
-- **配置分四层**：内容组织 `data/book/book.toml`、基础设施 `data/config/base.json`、
+  `books/<书标识>/`。
+- **配置分四层**：内容组织 `books/<书标识>/meta/book.toml`、基础设施 `data/config/base.json`、
   写作规则 `data/config/style.json`、语言资源 `data/language/zh.json`。合并规则只在
   `technical.md` §3.1 定义；脚本统一通过 `_config` 读取，禁止硬编码。
-- **基线与状态归 data**：`data/baselines/` 存放机器维护的已知问题记账，不放人写文档。
-- **手稿只在 `data/manuscript/`**：`dist/` 里的合并 Markdown 是生成物，不手改。
+- **基线与状态归 data**：`books/<书标识>/baselines/` 存放机器维护的已知问题记账，不放人写文档。
+- **手稿只在 `books/<书标识>/manuscript/`**：`dist/` 里的合并 Markdown 是生成物，不手改。
 - **产物只在 `dist/`**：`*.html`、`*.pdf`、`*.epub`、`*.log` 全部 gitignored，
   由 `make.py build` / `make.py deliver` 重新生成。
-- **被分析的源码是外部输入，但归书声明**：书读哪棵源树写在 `data/book/book.toml [sources]`
+- **被分析的源码是外部输入，但归书声明**：书读哪棵源树写在 `books/<书标识>/meta/book.toml [sources]`
   （`src_main`/`pom_root`/`roots[]`/`version`）——换一本书就是换一棵树，这是书的身份而非工具链
   策略；分析口径（`languages`、`suffixes`、`package_prefix`）留在 `base.json [sources]`，两处按
   书级覆盖共享合并。源码本身仍在书根之外，仓库里不需要它。
@@ -786,19 +786,19 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 ## 5. 不入库的临时产物
 
 临时修复脚本、压缩包、`__pycache__`、过程性产物一律不入库：正式脚本只进
-`src/python/`，一次性脚本与会话产物只进 `data/tmp/`（已 gitignore）。
+`src/python/`，一次性脚本与会话产物只进 `books/<书标识>/tmp/`（已 gitignore）。
 
-`data/tmp/` 与 `data/cache/` 是两种不同的承诺，不要混放：
+`books/<书标识>/tmp/` 与 `books/<书标识>/cache/` 是两种不同的承诺，不要混放：
 
 | 目录 | 承诺 | 放什么 |
 | --- | --- | --- |
-| `data/tmp/` | 随时可被清空 | 一次性脚本、会话产物、临时对照文件、本次构建给合并稿的中间值（`build/`） |
-| `data/cache/` | 可重建但有重建成本 | 字体索引（扫描全机字体）、HTML 分片缓存 |
+| `books/<书标识>/tmp/` | 随时可被清空 | 一次性脚本、会话产物、临时对照文件、本次构建给合并稿的中间值（`build/`） |
+| `books/<书标识>/cache/` | 可重建但有重建成本 | 字体索引（扫描全机字体）、HTML 分片缓存 |
 
 两者都由 `_config.excluded_dirs()` 排除、都在 `.gitignore` 里；`cache` 不可写时自动退回 `tmp`，
 只读检出也能构建。
 
-历史手稿不进 `data/manuscript/`：用 `src/python/manuscript/snapshot.py` 导入到
+历史手稿不进 `books/<书标识>/manuscript/`：用 `src/python/manuscript/snapshot.py` 导入到
 `data/snapshots/<书 slug>/<日期>-<标签>/`。每份快照的 `manifest.json` 自带身份段（书 slug 与版本、
 源树根与源版本、工具版本、配置指纹、语种）与逐文件 bytes/lines/hash，体积下限直接读它：
 `content_volume.py --from-snapshot <标签>`。`snapshot.py list` 一行给出「名称／书／源版本／工具／配置／文件／字节」，

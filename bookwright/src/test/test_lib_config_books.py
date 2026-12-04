@@ -349,14 +349,15 @@ class TwoBooksTest(unittest.TestCase):
         self.assertEqual(_config.chapter_names(), active.chapter_names())
 
     def test_the_packaged_defaults_declare_only_the_paths_the_reader_uses(self):
-        """`base.json [paths]` is read for the snapshots folder and nothing else.
+        """`base.json [paths]` names the tree's two store locations and nothing else.
 
-        State and baseline directories are `book.toml [paths]` keys; shipping copies of
-        them in the packaged base.json made it look like either file could own them.
+        `snapshots` is the frozen-history store and `books` is where a container keeps
+        its books; state and baseline directories are `book.toml [paths]` keys, and
+        shipping copies of them here made it look like either file could own them.
         """
         with open(_config.default_path("base.json"), encoding="utf-8") as fh:
             packaged = json.load(fh)
-        self.assertEqual(list(packaged["paths"]), ["snapshots"])
+        self.assertEqual(list(packaged["paths"]), ["snapshots", "books"])
 
     def test_the_packaged_defaults_carry_no_book_vocabulary(self):
         """A packaged default is a general value; a book's terms live in the book's files.

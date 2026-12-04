@@ -39,4 +39,9 @@ def run(main: Callable[..., int], argv: Sequence[str] | None = None) -> int:
     except ToolError as exc:
         print(exc.message, file=sys.stderr)
         return exc.exit_code
+    except KeyboardInterrupt:
+        # Ctrl+C is a request to stop, not a crash: no traceback, and the shell's
+        # conventional status for an interrupted run.
+        print(file=sys.stderr)
+        return 130
     return int(code or 0)

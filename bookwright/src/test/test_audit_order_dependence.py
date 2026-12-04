@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -14,7 +13,7 @@ import _fixture
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 TAGS = ("layer:audit", "tier:fast", "stability:order")
 

@@ -113,7 +113,7 @@ class ThresholdBoundaryTest(unittest.TestCase):
                         source += fh.read()
         # the real book's config against the real toolchain: a key nobody reads
         # is a threshold that silently stopped applying
-        book = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+        book = _fixture.BOOK_ROOT
         config_dir = os.path.join(book, 'data', 'config')
         if not os.path.isdir(config_dir):
             self.skipTest('this checkout has no book config')

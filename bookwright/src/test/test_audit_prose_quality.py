@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import io
-import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -16,7 +15,7 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 
 TOTALS = {
     "avg_sentence": 20.0,

@@ -27,7 +27,7 @@
 
 ## 2. 改正文
 
-1. 只改 `bookwright/data/manuscript/` 下的手稿。这是唯一的内容源，产物全部由它派生。
+1. 只改 `bookwright/books/<书标识>/manuscript/` 下的手稿。这是唯一的内容源，产物全部由它派生。
 2. 跑一次按改动范围选的门禁：
 
    ```bash
@@ -41,14 +41,14 @@
    python bookwright/src/python/make.py build
    ```
 
-   打开 `bookwright/dist/<book>.html` 即可查看（`<book>` 是书名，见 `book.toml [book] slug`）。
+   打开 `books/<书标识>/dist/<book>.html` 即可查看（`<book>` 是书名，见 `book.toml [book] slug`）。
 
 **做对的判据**：同一条门禁从失败变成通过，且没有引入新的失败项。
 
 ## 3. 新增一章或一节
 
-1. 写手稿文件，放进 `bookwright/data/manuscript/`。
-2. 在 `bookwright/data/book/book.toml` 的 `[chapters] files` 里登记顺序；章节清单决定了合并顺序。
+1. 写手稿文件，放进 `bookwright/books/<书标识>/manuscript/`。
+2. 在 `bookwright/books/<书标识>/meta/book.toml` 的 `[chapters] files` 里登记顺序；章节清单决定了合并顺序。
 3. 章末补齐五段：本章导读、本章小结、常见误区、延伸思考、延展阅读，顺序固定。常见误区每章 1–3 条「误区 + 为什么」，每条带坐标；延伸思考每章至少 3 题，每题要有提示行与带锚点的回顾行。
 4. 如果这一章负责新的源码包，在 `[chapters.packages]` 里登记归属，避免与别的章重复描述。
 5. 跑一遍：
@@ -76,7 +76,7 @@
 
    顺序是固定的：渲染 PDF → 补印刷目录链接 → 校验 PDF → 生成 EPUB → 校验 EPUB。中间任一步失败会立刻停下。
 
-3. 到 `bookwright/dist/` 取件：`<book>.pdf`、`<book>.epub`，以及可用于二次排版的 `<book>.md` 与 `<book>.html`。
+3. 到 `books/<书标识>/dist/` 取件：`<book>.pdf`、`<book>.epub`，以及可用于二次排版的 `<book>.md` 与 `<book>.html`。
 
 **做对的判据**：`deliver` 以 `OK` 结束；PDF 页数与体积在预算内；目录可点击且跳转落在正确章节；
 `verify_pdf` 的 `FONTS`（没有退化成 Type3 描边）与 `DENSITY`（行距÷字号、文字占可印高度）为 ok；
@@ -95,7 +95,7 @@ python bookwright/src/python/render/pdf_metrics.py --write-back layout_spacing_s
 
 ## 4.1 保留并对比一份历史稿
 
-旧稿不要塞回 `data/manuscript/`，用快照：
+旧稿不要塞回 `books/<书标识>/manuscript/`，用快照：
 
 ```bash
 # 冻结：来自压缩包或某天的归档目录（目录无需再打包）
@@ -131,7 +131,7 @@ bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套�
 
 ## 6.1 门禁说“新问题”时，基线是干什么的
 
-门禁里有一部分判据带**已评审存量**：`data/baselines/` 下的文件记着「目前已知且已接受的问题」。
+门禁里有一部分判据带**已评审存量**：`books/<书标识>/baselines/` 下的文件记着「目前已知且已接受的问题」。
 它不是配置，也不是阈值——是账本：条目只许减少，不许变多；多出来的一条就是这次要处理的新问题。
 
 遇到「新增 N 条 / NEW 漂移 / 无门禁认领」时的顺序：
@@ -147,9 +147,9 @@ bookwright/scripts/check-fast.sh      # 格式、结构门禁、全量单元套�
 
 ## 7. 不要做的事
 
-- 不要直接编辑 `bookwright/dist/` 里的任何文件：那是产物，下次构建会被覆盖。
+- 不要直接编辑 `books/<书标识>/dist/` 里的任何文件：那是产物，下次构建会被覆盖。
 - 不要手工按顺序调用多个审计脚本：入口已经把顺序与依赖固定下来了。
-- 不要把历史版本的稿子放回 `bookwright/data/manuscript/`：用快照方式保留（见[配置指南](how-to-config.md)）。
+- 不要把历史版本的稿子放回 `bookwright/books/<书标识>/manuscript/`：用快照方式保留（见[配置指南](how-to-config.md)）。
 - 不要为了通过门禁而放宽阈值：先确认是文档该改，还是策略确实需要调整。
 - 不要随手重记体量基线：要先提交手稿、要有人具名（`--reviewed-by`）、只能抬高；
   确实要收缩再写明理由（`--accept-shrink --reason`），这些都记在基线文件里，事后能查。

@@ -27,7 +27,7 @@ class SourceDirTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.drift = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "doc_drift"
+            _fixture.BOOK_ROOT, "doc_drift"
         )
 
     def test_a_configured_root_supplies_its_top_directory(self):

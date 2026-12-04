@@ -269,10 +269,14 @@ try:
         if content_start == 0:
             content_start = min(2, len(page_texts))
 
+        # The reading, not the guess: on a two-page document `content_start` can sit
+        # at the end of the list, and indexing it here crashed a whole render.
+        before = match_counts[content_start - 1] if 0 < content_start <= len(match_counts) else 0
+        after = match_counts[content_start] if content_start < len(match_counts) else 0
         print(
             f"  Content start detected at page {content_start} "
-            f"(density: page {content_start - 1} had {match_counts[content_start - 1]}/30, "
-            f"page {content_start} has {match_counts[content_start]}/30)"
+            f"(density: page {content_start - 1} had {before}/30, "
+            f"page {content_start} has {after}/30)"
         )
     else:
         # With markers, look for the content marker
@@ -380,7 +384,15 @@ except ImportError:
         "  pypdf not installed — outlines skipped (pip install pypdf)"
     ) from None
 except Exception as e:
-    raise _errors.ToolError(f"  Outline generation FAILED: {e}") from e
+    # Name the failure, not just "FAILED": an IndexError here used to look like a
+    # missing font. The cause is a heading list and a page list of different lengths.
+    import traceback as _tb
+
+    where = _tb.extract_tb(e.__traceback__)[-1]
+    raise _errors.ToolError(
+        f"  Outline generation FAILED ({type(e).__name__}): {e} "
+        f"at {os.path.basename(where.filename)}:{where.lineno}"
+    ) from e
 # the outline and the printed-TOC page numbers both come off this read of the PDF
 timer.step("outline")
 

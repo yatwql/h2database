@@ -77,6 +77,8 @@ def audit(files: list[str]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     args = list(argv) if argv else list(sys.argv[1:])
     strict = "--strict" in args
+    # A book with no book.toml is a named refusal, not a clean pass over nothing.
+    _config.current()
     result = audit(chapter_files())
     if "--json" in args:
         print(json.dumps(result, ensure_ascii=False, indent=2))

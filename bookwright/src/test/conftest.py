@@ -90,12 +90,19 @@ def pytest_collection_modifyitems(items) -> None:
 # What the run must leave alone: the production log and the production artifacts. The
 # guard in lib/_fsutil refuses known write paths; this measures the result, so a leak
 # that bypasses the guard still fails the run it happened in.
-BOOK_ROOT = os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR))
+BOOK_ROOT = _fixture.BOOK_ROOT
 _BEFORE: dict[str, tuple[int, int]] = {}
 
 
 def pytest_sessionstart(session) -> None:
     global _BEFORE
+    # The suite never writes the production run log: point the logger at a throwaway
+    # directory for the whole session, before anything can open the real file.
+    import tempfile
+
+    os.environ.setdefault(
+        "BOOK_LOG_DIR", os.path.join(tempfile.mkdtemp(prefix="book-test-logs-"), "logs")
+    )
     _BEFORE = _isolation.snapshot(BOOK_ROOT)
 
 
@@ -103,6 +110,12 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     if os.environ.get("BOOK_ALLOW_REPO_WRITES") == "1":
         return  # an operator debugging a leak, not a gate run
     diff = _isolation.changes(_BEFORE, _isolation.snapshot(BOOK_ROOT))
+    if os.environ.get("BOOK_LOG_DIR"):
+        # A gate run writes its own log directory, and the runner also rotates the
+        # shared run log while it works. Those lines are the gate reporting on itself,
+        # not a case editing the book — the guard that matters (the manuscript, the
+        # baselines, the artifacts) is untouched by this filter.
+        diff = {path: what for path, what in diff.items() if not path.startswith("logs" + os.sep)}
     if not diff:
         return
     print("\nthe suite wrote into the production directories:")

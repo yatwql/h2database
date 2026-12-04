@@ -40,20 +40,20 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 
 ## 脚手架之后
 
-1. 指源码树：`[sources].src_main` 写在 `data/book/book.toml`（书身份，当前这本书就是这样）；
+1. 指源码树：`[sources].src_main` 写在 `books/<书标识>/meta/book.toml`（书身份，当前这本书就是这样）；
    `data/config/base.json [sources]` 只放与书无关的分析口径——`languages`（`java|python|rust|kotlin|go|c`）、
    `suffixes`、`package_prefix`。两处同名键以 book.toml 为准。
    在此之前 `version_consistency` 会报一条 `[sources] is not configured`（干净的可执行提示，不是崩溃）。
 2. `bookctl analyze` 生成版图与章节；`bookctl check` 跑全部门禁。
-3. 手写正文仍是人最值钱的部分：`data/manuscript/ch*.md`。
-4. 可选的书级文件按需添加：`data/book/glossary.toml`（术语别名）、`case-studies.toml`（案例流水线）；
+3. 手写正文仍是人最值钱的部分：`books/<书标识>/manuscript/ch*.md`。
+4. 可选的书级文件按需添加：`books/<书标识>/meta/glossary.toml`（术语别名）、`case-studies.toml`（案例流水线）；
    编辑风格档与 LLM 起草契约是 `book.toml` 里的 `[editing]` / `[llm_tasks]` 表，缺表即按默认档。
 5. 第一次 `bookctl check` 若报 `editorial` 或体量/基线类问题，按[使用手册](how-to-use.md) §6.1 判断
    「先改内容还是先记账」。
 
 ## 新书默认带什么
 
-- **封面**：`data/manuscript/cover.md` 自带 `## 源代码信息` 表，行名由 `book.toml [cover]` 声明；
+- **封面**：`books/<书标识>/manuscript/cover.md` 自带 `## 源代码信息` 表，行名由 `book.toml [cover]` 声明；
   表里先写「配置 `[sources]` 后由 cover_stats 写入」的占位值，配好源树后每次构建由 `cover.py`
   从源清单与源码/测试两棵树写回版本、文件数、行数、测试规模。**不要手抄这些数字**。
 - **内容概要**：前言里的章节表由 `cover.py` 生成（章节 H1 + `book.toml [chapters.blurbs]`），
@@ -79,13 +79,13 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 
 ## 范例：本仓库里的那份分析
 
-工具链与内容没有绑定关系，本仓库自带的示例分析（`data/book/` 与 `data/manuscript/`）可以直接当模板对照着看：
+工具链与内容没有绑定关系，本仓库自带的示例分析（`books/<书标识>/meta/` 与 `books/<书标识>/manuscript/`）可以直接当模板对照着看：
 
 | 想看什么 | 看哪里 |
 | --- | --- |
-| 书的身份、章节顺序、包归属 | `data/book/book.toml`（`[book]`、`[chapters]`） |
+| 书的身份、章节顺序、包归属 | `books/<书标识>/meta/book.toml`（`[book]`、`[chapters]`） |
 | 分析口径（源码树、包前缀、语言） | `data/config/base.json`（`[sources]`） |
-| 已写成的手稿：章节、附录、前件后件 | `data/manuscript/` |
+| 已写成的手稿：章节、附录、前件后件 | `books/<书标识>/manuscript/` |
 | 交付产物长什么样 | `bookwright/dist/h2-source-code-analysis.{md,html,pdf,epub}` 与 `-print.pdf` |
 
 这一份是**示例**，不是工具链的依赖：删掉它、换一棵源码树，命令与检查都不变。

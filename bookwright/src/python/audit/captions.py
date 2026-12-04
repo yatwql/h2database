@@ -284,6 +284,7 @@ def _diff_report(args, violations) -> int:
 
 def main(argv: list[str]) -> int:
     args = _parser().parse_args(argv)
+    _config.current()  # an unconfigured book is a refusal, not an empty pass
     threshold = thresholds()[args.threshold]
     violations = scan(threshold, args.target)
     keys = _violation_keys(violations)

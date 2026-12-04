@@ -1,7 +1,8 @@
 {
   "_note": "Infrastructure: where the source tree lives, where state/baselines go, toolchain budgets. Layout defaults belong to the profile in lib/_defaults/layout.json; [toolchain] here writes only the keys this book sets differently.",
   "paths": {
-    "snapshots": "data/snapshots"
+    "snapshots": "data/snapshots",
+    "books": "books"
   },
   "sources": {
     "package_prefix": "org.h2",

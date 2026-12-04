@@ -72,7 +72,7 @@ class EpubVerifySyntheticTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.mod = _fixture.load_module(
-            os.path.dirname(os.path.dirname(_fixture.TOOLS_DIR)), "verify_epub"
+            _fixture.BOOK_ROOT, "verify_epub"
         )
 
     def build(

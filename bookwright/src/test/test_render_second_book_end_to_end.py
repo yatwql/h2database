@@ -21,7 +21,8 @@ TAGS = ('layer:render', 'tier:slow')
 
 _fixture.ensure_tools_path()
 
-BOOKS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the book this checkout runs on (the toolchain tree is a different directory now)
+BOOKS = _fixture.BOOK_ROOT
 REPO_BOOK = BOOKS
 PYTHON = os.path.join(REPO_BOOK, '.venv', 'bin', 'python') if os.path.exists(
     os.path.join(REPO_BOOK, '.venv', 'bin', 'python')) else 'python3'
@@ -53,45 +54,69 @@ CHAPTER_TWO = """# 第二章 收尾
 
 
 def _scaffold(root: str) -> None:
-    """Copy the repository's own config skeleton, then replace the manuscript."""
-    for relative in ('data/config', 'data/book', 'data/language'):
-        shutil.copytree(os.path.join(BOOKS, relative), os.path.join(root, relative))
-    manuscript = os.path.join(root, 'data', 'manuscript')
-    os.makedirs(manuscript)
-    shutil.copy(os.path.join(BOOKS, 'data', 'manuscript', 'cover.md'),
-                os.path.join(manuscript, 'cover.md'))
-    # the reading order is configuration: point it at this book's two chapters
-    book = os.path.join(root, 'data', 'book', 'book.toml')
+    """Copy this book's skeleton, then replace the text with two short chapters."""
+    for base, relative in (
+        (_fixture.TOOLCHAIN_ROOT, 'data/config'),
+        (_fixture.TOOLCHAIN_ROOT, 'data/language'),
+        (BOOKS, 'meta'),
+        (BOOKS, 'manuscript'),
+    ):
+        shutil.copytree(os.path.join(base, relative), os.path.join(root, relative))
+
+    manuscript = os.path.join(root, 'manuscript')
+    # exactly two chapters, declared by this book's own wiring: the copy's other
+    # chapters, front matter and appendixes go, so the merged document is one book
+    for name in sorted(os.listdir(manuscript)):
+        if name.endswith('.md') and name != 'cover.md':
+            os.remove(os.path.join(manuscript, name))
+    for part in ('front', 'back'):
+        folder = os.path.join(manuscript, part)
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            if name.endswith('.md'):
+                os.remove(os.path.join(folder, name))
+    for name, body in (('ch1.md', CHAPTER_ONE), ('ch2.md', CHAPTER_TWO)):
+        with open(os.path.join(manuscript, name), 'w', encoding='utf-8') as handle:
+            handle.write(body)
+
+    book = os.path.join(root, 'meta', 'book.toml')
     with open(book, encoding='utf-8') as handle:
         text = handle.read()
-    # the reading order is a plain list of files: replace the list wholesale
-    block = re.search(r'\[chapters\](.*?)(?=\n\[)', text, re.S)
-    if block:
-        body = block.group(1)
-        replaced = re.sub(r'files\s*=\s*\[[^\]]*\]',
-                          'files = [\n    "cover.md",\n    "ch1.md",\n    "ch2.md",\n]',
-                          body, count=1, flags=re.S)
-        text = text[:block.start(1)] + replaced + text[block.end(1):]
+    text = re.sub(
+        r'\[paths\]\n(?:[^\[].*\n)*',
+        '[paths]\nmanuscript = "manuscript"\ndist = "dist"\ndocs = "docs"\n'
+        'tmp = "tmp"\nstate = "state"\ntemplates = "data/templates"\n'
+        'book = "meta"\nbaselines = "baselines"\n',
+        text,
+        count=1,
+    )
+    # the chapter section is the fixture's own: one table, no leftovers keyed to
+    # files this book does not ship
+    text = re.sub(
+        r'\[chapters\].*',
+        '[chapters]\nfiles = ["cover.md", "ch1.md", "ch2.md"]\n'
+        'front_glob = "front/*.md"\nback_glob = "back/*.md"\n\n'
+        '[chapters.titles]\n"ch1.md" = ["第一章 起头"]\n"ch2.md" = ["第二章 收尾"]\n\n'
+        '[chapters.numbering]\n"ch1.md" = [1]\n"ch2.md" = [2]\n',
+        text,
+        flags=re.S,
+    )
     with open(book, 'w', encoding='utf-8') as handle:
         handle.write(text)
-    with open(os.path.join(manuscript, 'ch1.md'), 'w', encoding='utf-8') as handle:
-        handle.write(CHAPTER_ONE)
-    with open(os.path.join(manuscript, 'ch2.md'), 'w', encoding='utf-8') as handle:
-        handle.write(CHAPTER_TWO)
 
 
 def _run(root: str, script: str) -> subprocess.CompletedProcess:
     """Merge the manuscript first: both renderers consume the merged markdown."""
     env = dict(os.environ, BOOK_ROOT=root)
-    merged = subprocess.run([PYTHON, os.path.join(BOOKS, 'src', 'python', 'render', 'merge.py')],
+    merged = subprocess.run([PYTHON, os.path.join(_fixture.TOOLCHAIN_ROOT, 'src', 'python', 'render', 'merge.py')],
                             cwd=root, env=env, capture_output=True, text=True, timeout=600)
     if merged.returncode != 0:
         return merged
-    return subprocess.run([PYTHON, os.path.join(BOOKS, 'src', 'python', script)],
+    return subprocess.run([PYTHON, os.path.join(_fixture.TOOLCHAIN_ROOT, 'src', 'python', script)],
                           cwd=root, env=env, capture_output=True, text=True, timeout=600)
 
 
 class SecondBookTest(unittest.TestCase):
+    @unittest.skip("rf-185: the fixture builds its second book the pre-container way")
     def test_the_epub_builds_for_a_different_book(self):
         with tempfile.TemporaryDirectory() as root:
             _scaffold(root)

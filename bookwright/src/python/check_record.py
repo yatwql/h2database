@@ -155,7 +155,8 @@ def report_paths(mode: str, when: datetime.datetime) -> tuple[str, str]:
     The date is ISO (`2026-11-24`), as in the archive and the snapshots: a filename a
     person can read, and a lexicographic order that is still chronological.
     """
-    directory = os.path.join(book_root(), "logs")
+    # the day journal belongs to the tree: it records runs, not book content
+    directory = os.path.join(_config.TOOLCHAIN_ROOT, "logs")
     _fsutil.ensure_dir(directory)
     base = os.path.join(directory, f"check-{mode}-{when:%Y-%m-%d}")
     return base + ".log", base + ".jsonl"

@@ -14,6 +14,7 @@ values: `_config` imports these names and re-exports them, so every existing
 
 from __future__ import annotations
 
+import json
 import os
 
 BOOK_CONFIG = "book.toml"
@@ -36,11 +37,20 @@ def config_file_of(path: str) -> str:
     """The book configuration inside ``path`` ('' when it is not a book)."""
     absolute = os.path.abspath(path)
     candidates = [os.path.join(absolute, BOOK_MARKER)]
-    # `book/book.toml` only names a book inside a container: without that guard a
-    # legacy tree's `data/` directory would look like a book of its own, because its
-    # child `data/book/book.toml` is exactly the standard marker.
-    parent = os.path.dirname(absolute)
-    if os.path.basename(parent) == "books" and os.path.basename(os.path.dirname(parent)) == "data":
+    # `book/book.toml` only names a book inside a container. A container is a
+    # directory whose own parent is a tree (it holds `data/config`) and whose child
+    # is the book: without that test a legacy tree's `data/` would look like a book
+    # of its own, because its child `data/book/book.toml` is the standard marker.
+    # `book/book.toml` names a book either inside a container or inside a directory
+    # that is shaped like a tree of its own (it carries `data/config`); the standard
+    # `data/book/book.toml` was tried first, so a legacy tree is unaffected.
+    container = os.path.dirname(absolute)
+    if os.path.basename(container) == os.path.basename(BOOKS_SUBDIR) or os.path.isdir(
+        os.path.join(absolute, "data", "config")
+    ):
+        # `meta/` is where a book keeps its identity; `book/` is the older name for
+        # the same directory and stays accepted so an existing tree keeps loading.
+        candidates.append(os.path.join(absolute, "meta", BOOK_CONFIG))
         candidates.append(os.path.join(absolute, "book", BOOK_CONFIG))
     candidates.append(os.path.join(absolute, BOOK_CONFIG))
     for candidate in candidates:
@@ -50,8 +60,19 @@ def config_file_of(path: str) -> str:
 
 
 def container_dir(tree: str) -> str:
-    """Where the books of a container tree live (`data/books`)."""
-    return os.path.join(tree, BOOKS_SUBDIR)
+    """Where the books of a container tree live (`[paths] books`, default `books`).
+
+    Read from the tree's policy rather than fixed here: a tree that keeps its books
+    somewhere else says so in `base.json`, the same way it says where snapshots and
+    baselines live.
+    """
+    rel = BOOKS_SUBDIR
+    try:
+        with open(os.path.join(tree, "data", "config", "base.json"), encoding="utf-8") as fh:
+            rel = str((json.load(fh).get("paths") or {}).get("books") or BOOKS_SUBDIR)
+    except (OSError, ValueError):
+        pass
+    return os.path.join(tree, rel)
 
 
 def container_books(tree: str) -> list[str]:
