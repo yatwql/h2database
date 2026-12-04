@@ -617,15 +617,23 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | --- | --- |
 | `book-layout/design.md` | 书身份与 `[paths]` 基准是不是该按书分子目录、三条候选各付什么代价。 |
 | `book-layout/plan.md` | 先定布局契约再动代码，各阶段改哪里、每阶段的通过条件。 |
-| `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件 |
-| `c-language/plan.md` | 分几个阶段做、每阶段的产物与通过条件、命令与回退。 |
-| `diagram-upgrade/design.md` | 为什么升级、升级到什么形态、四种交付格式各自怎么处理、 |
+| `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件的取舍、现状与风险回退。 |
+| `c-language/plan.md` | 阶段 1–4 已落地、阶段 5（真实 C 树验收）待执行的顺序与通过条件。 |
+| `diagram-upgrade/design.md` | 为什么升级、升级到什么形态、四种交付格式各自怎么处理、判据与确定性要求。 |
 | `diagram-upgrade/plan.md` | 分几个阶段做、每阶段的产物与通过条件、成本与回退。 |
-| `font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并它们要动 |
-| `font-subsets/plan.md` | 每一段改哪里、量什么、什么时候停。设计理由与 |
-| `language-pack/design.md` | 现状里哪些东西是"中文写死的"、语言包应该装什么、 |
+| `font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并它们要动哪里、采纳条件与不扰动项。 |
+| `font-subsets/plan.md` | 已落地的落地顺序（采集 → 整链关闭 → 双版打开）与回滚边界。 |
+| `language-pack/design.md` | 现状里哪些东西是"中文写死的"、语言包应该装什么、哪些判据必须语言中性。 |
 | `language-pack/plan.md` | 分几个阶段做、每阶段的产物与通过条件、命令与回退。 |
-| `layout-base/plan.md` | 版式基座化的执行计划：现状与验收在管理文档里，本文只记怎么落地与每步怎么验 |
+| `layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
+| `rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
+| `evidence-density/design.md` | 逐章证据密度的现状读数、下限为什么是棘轮、判据怎么设。 |
+| `print-density/design.md` | 印刷版页数与正文密度的取舍：哪两个旋钮、判据是什么。 |
+| `print-density/plan.md` | 印刷版密度：分档取数与选档写回的通过条件与回退。 |
+| `table-volume/design.md` | 表格总量为什么值得一条计划、减表与列宽两条路各自的取舍。 |
+| `table-volume/plan.md` | 逐章减表的顺序、验收与回退。 |
+| `template-tokens/design.md` | 整段通稿进模板的现状、设计与边界。 |
+| `template-tokens/plan.md` | 通稿令牌的落地清单、下一批候选与验收。 |
 
 ### `docs/archive/`
 

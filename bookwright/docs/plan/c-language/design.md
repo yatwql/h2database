@@ -3,8 +3,8 @@
 > **状态：阶段 1–4 已落地，阶段 5 待执行**——分析器、注册表、后缀表与夹具已随仓库交付；
 > 尚未用一棵真实 C 树跑完整流水线。
 >
-> 软件：bookwright — 源码分析成书工具 v0.1
-> 版本：v0.3
+> 软件：bookwright — 源码分析成书工具 v0.5
+> 版本：v0.5
 > 定位：**C 语言分析器的设计说明**——C 没有包声明时"包"按什么切、头文件与实现文件
 > 怎么配对、`#include` 怎样变成依赖方向、哪些判据里还写着 Java 的后缀。不写排期与
 > 逐项动作（看同目录 `plan.md`），不重复全书架构（看 `managements/technical.md`）。
@@ -37,29 +37,17 @@
 
 ---
 
-## 2. 起点事实（阶段 1 之前的注册表与判据，供对照；现状见文首状态行与 `plan.md`）
+## 2. 现状事实
 
-**注册表即全部入口**：`ingest/languages/__init__.py` 的 `ANALYZERS` 收了 java / python /
-rust / kotlin / go；`detect()` 由注册表的 `suffixes` 反推后缀表，所以"加一个语言"目前等于
-"加一个模块 + 一行注册"。指向 C 源码树时，`detect()` 找不到已知后缀，直接
-`SystemExit('no known source files under ...')`。
-
-**inventory 形状是语言无关的**（`_base.py`）：`{package: {path, summary, files, lines,
-depends_on, classes: [{name, file, lines, public, kind, summary, public_methods, api}]}}`。
-C 缺的只是"怎样从一棵树填出这个形状"的判断，形状本身不用动。
-
-**配置里已有后缀表**：`data/config/base.json [sources]` 有 `languages` 与
-`suffixes`（java/python/rust/kotlin/go），`suffixes` 是方的唯一来源（`file_suffix` 已删除，
-只有代码里 `.java` 这个兜底）。所以先加 `"c": ".c"` 一项。
-
-**判据里还有写死的 Java 后缀**：`audit/source_refs.py` 已按配置取值，但
-`manuscript/cover.py`（统计源码引用）、`audit/balance.py`（引用密度）、
-`audit/book_quality.py` 与 `audit/prose_quality.py`（`COORD_RE`）、`audit/smart.py`
-（摘录后计数）、`manuscript/terms.py`（术语过滤）仍按 `.java:` 字面量匹配。
-C 的坐标是 `.c:`，这些位置不改成按后缀取值，覆盖率与摘录判据就会把 C 的书判成
-"没有源码坐标"。
-
----
+- **注册表即全部入口**：`ingest/languages/__init__.py` 的 `ANALYZERS` 收 java / python /
+  rust / kotlin / go / c；`detect()` 由注册表反推后缀，`[sources] continents` 不用单独维护。
+- **inventory 形状语言无关**（`_base.py`）：`{package: {path, summary, files, lines,
+  depends_on, classes: [...]}}`，C 只需回答「怎样从一棵树填出这个形状」。
+- **后缀是配置事实**：`data/config/base.json [sources] languages/suffixes` 是唯一来源，
+  `lib/_defaults/base.json` 与脚手架各有一份，二者与注册表的一致性由用例钉住
+  （注册一个新适配器就会让缺项判红）。
+- **坐标按后缀取值**：`audit/*` 与 `manuscript/*` 的 `COORD_RE` 不再按 `.java:` 字面量
+  匹配，改由 `[sources] suffixes` 拼出，C 的 `.c:` 因此同样可判。
 
 ## 3. C 的特殊处与取舍
 

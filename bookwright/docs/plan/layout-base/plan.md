@@ -1,23 +1,21 @@
-# 版式基座化：计划
+# 版式基座化
 
-> 定位：`plan-32` 的执行计划。现状与验收在 `../../managements/plan.md`；本文只记怎么落地、
-> 分几步、每步怎么验。
+> 定位：本主题**已落地**。结论与验收摘要只在 `../../managements/plan.md` 的「已完成」表；
+> 本文只留现状与复核口径。
 
-## 给定
+## 现状
 
-- 版式值已经能由纸面推导，并被夹在可读区间（`layout_body_min_px` / `layout_body_max_px`）。
-- 缺的是基座：默认值住在 `lib/layout.py` 的字典里，换书想知道「默认版式」只能读代码，也无法并存两套预设。
+版式缺省是数据：`lib/_defaults/layout.json` 给出 `reading`／`compact` 两档，`lib/layout.py`
+从它载入，`[toolchain] layout_profile` 选档，档位之上逐键覆盖；未知档位按配置问题上报并回落
+默认档。键登记在 `config-schema.json`，解析顺序写在 `how-to-config.md` 的版式表。
 
-## 步骤
+## 复核口径
 
-1. **数据化**：把默认值搬进 `lib/_defaults/` 下的版式数据文件，`profiles.reading` 逐键等于今天的值；
-   `layout.py` 从它载入并保留 `DEFAULTS` 兼容，既有引用（`_FIELD_KEYS`、`RANGES`）不动。
-2. **档位**：新增 `layout_profile`（默认 `reading`）；书里选档位后仍可逐键覆盖；未知档位作为配置问题上报。
-3. **登记与文档**：`config-schema.json` 登记；`how-to-config.md` 写明解析顺序（profile → `base.json` → `style.json`）。
-4. **第二档**：`compact`（每行 45 字、字号夹 13–14px），必须真能渲染。
+- 换档位或改缺省：本书两份产物的 `pdf_metrics`（页数、正文字号、每页行数、字符每页、行距比）
+  逐项与改动前相同，`verify_pdf` 绿。
+- 显式键覆盖档位、未知档位被上报、`config_schema` 绿，各有用例。
+- `compact` 的度量必须小于 `reading`（断言在 `Layout.from_mapping`，不跑构建）。
 
-## 每步怎么验
+## 回退
 
-- 第 1 步：本书两份产物的 `pdf_metrics`（页数、正文字号、每页行数、字符每页、行距比）逐项不变，`verify_pdf` 绿。
-- 第 2、3 步：显式键覆盖档位、未知档位被上报、`config_schema` 与 `check-docs` 绿，各有用例。
-- 第 4 步：`compact` 的度量小于 `reading`（断言在 `Layout.from_mapping`，不跑构建）。
+删掉书里的 `layout_profile` 即回到 `reading` 档；两档并存，互不影响。

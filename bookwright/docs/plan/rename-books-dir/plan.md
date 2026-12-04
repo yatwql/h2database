@@ -1,23 +1,21 @@
-# 目录更名 `bookwright/` → `bookwright/`：计划
+# 工具链目录更名 `books/` → `bookwright/`
 
-> 定位：`plan-34` 的执行计划。现状与验收在 `../../managements/plan.md`；本文只记怎么落地、按什么顺序验。
+> 定位：本主题**已落地**。结论与验收摘要只在 `../../managements/plan.md` 的「已完成」表；
+> 本文只留可复用的执行口径。
 
-## 为什么是单独一片
+## 现状
 
-更名是机械改动，但覆盖面广：269 个文件里出现 `bookwright/`（261 个在目录内），203 处在 Python 里，
-另有 `.githooks/`、`.github/workflows/`、`pyrightconfig.json`、`.gitignore`、`CLAUDE.md` 与全部管理文档。
-任何一处漏改都不会立刻报错——它会在下一次钩子、下一次 CI、或 `bookctl new` 生成的新书上才炸。
+工具链目录名 `books/` 已改为 `bookwright/`：`git mv` 之后统一替换了代码字面量、脚本相对路、
+配置、钩子与 CI、全部管理文档；`bookctl new` 在新建树下可构建，门禁在新路径下全绿。
+归档目录（`docs/archive/`）是日期副本，不参与更名。
 
-## 步骤
+## 复核口径（换目录名时照此执行）
 
-1. `git mv books bookwright`，先只做这一步，让 `git status` 显示为纯重命名（便于回滚与 review）。
-2. 改路径解析入口：`lib/_config.py` 的书目发现、`scripts/bookctl` 的脚手架目标、`run-long.sh`/`check*.sh` 的相对路。
-3. 全仓替换其余引用（代码字面量、配置相对路径、文档、钩子、CI、pyright、gitignore）。
-4. 逐道门禁复核，最后跑一次 `release.py status` 与 `bookctl new`（新书要在新目录树下构建成功）。
+1. 先只做 `git mv`，让 `git status --short` 是纯重命名条目，`git log --follow` 仍能追到旧文件。
+2. 再改路径解析入口：`lib/_config.py` 的书目发现、`scripts/bookctl` 的脚手架目标、`run-long.sh` 与 `check*.sh` 的相对路。
+3. 最后全仓替换其余引用，`grep -rIl '<旧名>/'` 只应命中归档与 `.git`。
+4. 逐道门禁复核，并跑一次 `bookctl new`：新书必须能在新树下构建。
 
-## 每步怎么验
+## 回退
 
-- 第 1 步：`git status --short` 只有重命名条目；`git log --follow` 仍能追到旧文件。
-- 第 2–3 步：`grep -rIl 'bookwright/'` 只应命中历史归档与 `.git`（归档是日期副本，不改）。
-- 第 4 步：两次 `make.py build` 无改动、`check-code`/`check-docs`/`check_architecture`/`doc_drift`/`file_length` 绿、
-  `.githooks/pre-commit` 与 `pre-push` 正常触发、CI 三个 job 路径正确。
+`git mv` 是纯重命名，回退即反向 `git mv` + 恢复替换前的引用；不涉及数据迁移。
