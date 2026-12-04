@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 5 项：P4 4 项（**plan-6**、**plan-12**、**plan-4**、**plan-39**）、P3 1 项（**plan-35**）。
+在办 4 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 1 项（**plan-35**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -88,17 +88,6 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
 后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
-#### `plan-39` 书籍相关目录按书分子目录（多书共处一个树）
-
-**现状**：一本书的身份就是「哪个目录里有 `books/<书标识>/meta/book.toml`」（`lib/_config.config_file_of`），`[paths]` 的每个取值一律以**书根**为原点。因此现在一个工作树＝一本书，多本书的并存方式是并列的兄弟书根，由 `[paths] library`（缺省＝书根的父级）发现，`candidate_books()`／`books_in()`／`bookctl new`／`snapshot adopt` 全按这条契约走；`data/snapshots/<书 slug>/<日期>-<标签>/` 之所以带书的子目录，是因为它是**多本书共用的冻结仓库**，而在办的手稿与配置是恰好一本书的工作副本。用户在讨论图示资产根时提出：`books/<书标识>/meta`、`books/<书标识>/manuscript`、`books/<书标识>/state`、`books/<书标识>/srcref` 都是「书相关」的配置、手稿、状态与数据，是否也应像 `data/snapshots/` 一样按书分子目录，让一个树里能并放在办的多本书。
-**已落地（阶段 1：身份层与路径层）**：布局契约选定为容器形态，判据集中在新增的 `lib/_books.py`——书根认标准/铺平/容器三种形态，容器里 `data/config/`、`data/language/` 属树，`[paths]` 相对书根；选书是显式选择（唯一一本即那本，多本时 `--book <书标识>` 或 `BOOK_ROOT`，缺省报错并列出可选书）。`Config.tree_root` 承载树级策略与语言包，模板在书内缺省时回落树的 `data/templates`。用例：`test_lib_config_books.py::ContainerTest` 六条（唯一书、多书拒绝并点名、按书标识解析、未知书标识报可选、树级策略 + 书级路径、从子目录向上发现）。**阶段 3 已落地**：`bookctl new` 在容器里把新书造在 `books/<书标识>/`，并写容器形态的 `[paths] book = "meta"`；`candidate_books()` 与 `Config.library_dir()` 把容器的书一并列出，TUI／Web 的书目屏因此自动看见它们（形态不用改：选书本来就是一次 `candidate_books()` 列表＋`--book`/`BOOK_ROOT` 的选择）；`folder.md` 的布局条款改为三种形态并写明容器里哪些目录属树。用例：`ContainerTest` 八条（含「parse 坏掉时先报文件名」「新书落在容器里」）。
-
-**阶段 4 已试跑两次，尚未落地**：把本书搬进容器目录后，门禁的红集中在两堆——**文档引用**（75 处仍写 `books/<书标识>/meta/…`、`books/<书标识>/manuscript`）与**按书相对路径打键的基线**（`captions`／`audit_ascii`／`readability`／`style_rules`／`content_depth` 各一批）。代码侧的前置已经完成：`BOOK_ROOT`（书）与 `TOOLCHAIN_ROOT`（工具链树）拆成两个名字，`excluded_dirs()` 与 `file_length` 改走访问器，`_contained` 允许书引用树内共享目录。**剩余顺序固定**：改完那 75 处文档引用 → 重记五份基线（需具名评审）→ 再搬目录，每次只搬完就跑 `make.py check`。
-
-**动作**：先定布局契约，再动代码——三条候选（现状 + `library`／`books/<书标识>/` 容器／`data/<书标识>/…` 与快照同构）的代价、判据与弃取理由见 `docs/plan/book-layout/design.md` §3–§4，分阶段步骤与每阶段的通过条件见同目录 `plan.md`。本项只记决策门槛：选定之前不提交实现改动。
-**验收**：选定方案后按 `docs/plan/book-layout/plan.md` §3 的四条判据验收——`make.py check` 与 `deliver` 全绿、书的增删改名不改任何脚本、每条新判据都有能红的用例、写者边界不变。
-**事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `books/<书标识>/meta/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
-
 ## 已完成
 
 | 迭代目录 | 结论出处 |
@@ -106,6 +95,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | `docs/plan/print-density`（**plan-36**） | 印刷版选紧一档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`（写进 `base.json [toolchain]`）。读数 **821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**；放弃的一档 `0.40 / 22` 是 831 页 / 6,243,882 B / 行距 1.464，两档都在 `DENSITY` 的 1.15–1.75 内。`stability` 基线已按新产物重记，`verify_pdf --print --require-toc-links` 绿 |
 
 | `docs/plan/template-tokens`（**plan-38**） | 通稿进模板收口：`templates.toml [tokens]` 现覆盖致工具作者、与未来版本的兼容性、评审者致谢、文末免责声明、阅读指南开篇，以及**每章/每篇末尾的术语参考行**（10 个文件里逐字重复、只差「本章/本篇」二字，按两个令牌收进模板）。正文只留 `{{…}}`，渲染期由 `lib/_facts.template_facts()` 回填，工具名与上游名取自配置。章节骨架（导读／小结／延伸阅读的固定头）本就由语言包的 `sections` 生成，不再重复抽取——把书的判断写进模板会让另一本书继承它 |
+| `docs/plan/book-layout`（**plan-39**） | 书按目录分组：`books/<书标识>/` 下是 `meta/`（身份）、`manuscript/`、`baselines/`、`state/`、`srcref/`、`cache/`、`dist/`、`tmp/`；树级保留 `data/{config,language,templates,snapshots,archive,releases}` 与 `logs/`。判据集中在 `lib/_books.py`（书根认标准/铺平/容器三种形态，`[paths] books` 指容器），`Config.tree_root` 是共享半边，`_config.BOOK_ROOT` 与 `TOOLCHAIN_ROOT` 从此是两个不同的目录；选书是显式选择（唯一一本即那本，多本必须 `--book <标识>`）。`bookctl new` 以打包默认起步、新书落在容器里，TUI/Web 的书目屏经 `candidate_books()` 自动看见容器内的书。75 处文档引用与 `folder.md` 的归属表随布局更新，基线改为书内 `baselines/`。验证：`make.py check` 全绿、fast 套 3648 passed、`verify_pdf`/`verify_print` 绿，两次 `build` 手稿零改动 |
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
