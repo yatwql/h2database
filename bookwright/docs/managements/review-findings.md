@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 193`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 194`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -45,6 +45,8 @@
 | --- | --- | --- |
 
 | rf-192 | **「子集」判据把端到端用例误判成冗余**：`test_redundancy` 的 SUBSUMED 只比较「用到了哪些符号」，于是任何 CLI 级／端到端用例都像是单元模块的复制品——`test_app_tui_interaction.py`（941 行，驱动真实菜单）、`test_audit_order_dependence.py`、`test_source_symbols.py` 三条因此被塞进 accepted 基线，而删掉它们就会丢掉入口层唯一的端到端覆盖 | **已修复**：判据加一条——凡是**调用 `main(`／`subprocess`／`run_gate`** 的套件视为端到端，不参与「子集」比较（单元模块无法复述端到端行为）。三条 accepted 随之清空，基线只剩说明；用例 `test_an_end_to_end_suite_is_not_a_restatement` 钉住这条，反过来「纯单元子集」仍判红 |
+
+| rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑时，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；同一套用例在该 runner 上串行能跑完（只是超过 30 分钟上限）。`BOOK_TEST_WORKERS=1` 是绕开而不是解释 | **调查计划**（需要一台 Windows，CI 或本机）：①先量串行全套在该 runner 上的真实耗时（够不够 30 分钟）；②以 `-n 2` 跑一层用例子集并开 `-v --timeout`，定位停在哪个用例；③重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块；对照项 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 都是 POSIX-only。**候选修法**（不必等 Windows 就能做）：在 xdist worker 里（环境变量 `PYTEST_XDIST_WORKER` 存在时）把页文本的并行数降到 1，让 worker 内不再派生子进程；验收是在 Windows 上 `-n 2` 跑完整套不再挂起，且 `page_workers()` 的现有用例仍绿 |
 
 ### 登记 — 文件膨胀（不阻塞，只留拆分方向）
 
