@@ -110,10 +110,16 @@ jobs:
         shell: pwsh
         run: bookwright/scripts/bookctl.ps1 help
       - name: the gate wrapper runs the same tier as the shell one
-        # The .ps1 wrappers are otherwise only ever read, never executed: this is
-        # the evidence that Windows resolves the interpreter and runs P0 at all.
+        # The .ps1 wrappers are otherwise only ever read, never executed: this is the
+        # evidence that Windows resolves the interpreter and runs gates at all.
+        #
+        # `lint,fast-gates` and not the whole P0 tier: the unit suite already runs on
+        # both Pythons in the `fast` job, and on this runner it is what the job cannot
+        # afford — 30 minutes of serial pytest, or a deadlock with xdist workers. What
+        # only Windows can prove is that the wrapper finds an interpreter and that the
+        # structure gates execute, and eight gate scripts prove that.
         shell: pwsh
-        run: bookwright/scripts/check.ps1 p0
+        run: bookwright/scripts/check.ps1 p0 --only lint,fast-gates
 
   gates:
     name: Full gate set
