@@ -1,7 +1,7 @@
 # 实施与维护计划
 
-> 软件：bookwright — 源码分析成书工具 v0.5
-> 版本：v0.5
+> 软件：bookwright — 源码分析成书工具 v0.6
+> 版本：v0.6
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
 > **编号源**：`plan-next = 40`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-39，
@@ -90,12 +90,6 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 ## 已完成
 
-| 迭代目录 | 结论出处 |
-| --- | --- |
-| `docs/plan/print-density`（**plan-36**） | 印刷版选紧一档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`（写进 `base.json [toolchain]`）。读数 **821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**；放弃的一档 `0.40 / 22` 是 831 页 / 6,243,882 B / 行距 1.464，两档都在 `DENSITY` 的 1.15–1.75 内。`stability` 基线已按新产物重记，`verify_pdf --print --require-toc-links` 绿 |
-
-| `docs/plan/template-tokens`（**plan-38**） | 通稿进模板收口：`templates.toml [tokens]` 现覆盖致工具作者、与未来版本的兼容性、评审者致谢、文末免责声明、阅读指南开篇，以及**每章/每篇末尾的术语参考行**（10 个文件里逐字重复、只差「本章/本篇」二字，按两个令牌收进模板）。正文只留 `{{…}}`，渲染期由 `lib/_facts.template_facts()` 回填，工具名与上游名取自配置。章节骨架（导读／小结／延伸阅读的固定头）本就由语言包的 `sections` 生成，不再重复抽取——把书的判断写进模板会让另一本书继承它 |
-| `docs/plan/book-layout`（**plan-39**） | 书按目录分组：`books/<书标识>/` 下是 `meta/`（身份）、`manuscript/`、`baselines/`、`state/`、`srcref/`、`cache/`、`dist/`、`tmp/`；树级保留 `data/{config,language,templates,snapshots,archive,releases}` 与 `logs/`。判据集中在 `lib/_books.py`（书根认标准/铺平/容器三种形态，`[paths] books` 指容器），`Config.tree_root` 是共享半边，`_config.BOOK_ROOT` 与 `TOOLCHAIN_ROOT` 从此是两个不同的目录；选书是显式选择（唯一一本即那本，多本必须 `--book <标识>`）。`bookctl new` 以打包默认起步、新书落在容器里，TUI/Web 的书目屏经 `candidate_books()` 自动看见容器内的书。75 处文档引用与 `folder.md` 的归属表随布局更新，基线改为书内 `baselines/`。验证：`make.py check` 全绿、fast 套 3648 passed、`verify_pdf`/`verify_print` 绿，两次 `build` 手稿零改动 |
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2

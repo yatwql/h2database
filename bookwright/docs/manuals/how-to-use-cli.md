@@ -1,7 +1,7 @@
 # CLI 使用
 
 > 维度：**命令行——入口、参数、退出码与组合用法**
-> 软件：bookwright — 源码分析成书工具 v0.5
+> 软件：bookwright — 源码分析成书工具 v0.6
 
 命令行入口是 `bookwright/src/python/app/cli.py`。日常请用薄封装 `bookwright/scripts/bookctl`
 （Windows：`bookctl.ps1`），它用 `bookwright/.venv` 的解释器（`$PYTHON` 可覆盖，缺失即报错），

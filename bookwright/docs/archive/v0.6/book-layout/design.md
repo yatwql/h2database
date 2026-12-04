@@ -1,7 +1,7 @@
 # 书籍相关目录的布局设计：一书一树，还是按书分子目录
 
-> 软件：bookwright — 源码分析成书工具 v0.5
-> 版本：v0.5
+> 软件：bookwright — 源码分析成书工具 v0.6
+> 版本：v0.6
 > 定位：本项的设计层——布局契约怎么定、三条候选各自付什么代价。
 > 排期与验收见 `plan.md`；目录归属见 `docs/managements/folder.md`，布局与路径的
 > 权威说法见 `docs/managements/technical.md` §2.5 与 §3.2。
