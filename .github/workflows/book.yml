@@ -92,6 +92,10 @@ jobs:
       # CI installs into the runner's interpreter; there is no .venv to find.
       # This is the documented way out of `scripts/_python.ps1`'s strict lookup.
       BOOK_ALLOW_SYSTEM_PYTHON: '1'
+      # xdist workers deadlocked on this runner: the job ran 30 minutes with no output
+      # past the wrapper's first line and was cancelled by the ceiling. Serially the
+      # same suite finishes; the Linux jobs keep their four workers.
+      BOOK_TEST_WORKERS: '1'
     steps:
       - uses: actions/checkout@v4
         with:

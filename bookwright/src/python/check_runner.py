@@ -342,7 +342,13 @@ def tests_command(marker: str = "") -> list[str]:
     """
     if importlib.util.find_spec("pytest") is not None:
         command = [PY, "-m", "pytest", test_rel(), "-q"]
-        workers = _parallel.test_workers(_config.THRESHOLDS.get("test_workers", 0))
+        # `BOOK_TEST_WORKERS` overrides the configured count for one run: Windows CI
+        # deadlocked with xdist workers (the job produced no output for 30 minutes and
+        # was cancelled by the ceiling), while the same suite is fine serially.
+        setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get(
+            "test_workers", 0
+        )
+        workers = _parallel.test_workers(setting)
         if workers > 1 and importlib.util.find_spec("xdist") is not None:
             command += ["-n", str(workers), "--dist", "loadfile"]
         if marker:
