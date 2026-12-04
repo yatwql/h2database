@@ -516,8 +516,19 @@ def drop_stale_book_env() -> None:
     root = os.environ.get("BOOK_ROOT") or ""
     if root and not os.path.isfile(os.path.join(root, "data", "book", "book.toml")):
         os.environ.pop("BOOK_ROOT", None)
-    bound = getattr(sys.modules.get("lib._config"), "_IMPORT_ROOT", "")
+    module = sys.modules.get("lib._config")
+    bound = getattr(module, "_IMPORT_ROOT", "")
     if bound and not os.path.isfile(os.path.join(bound, "data", "book", "book.toml")):
+        # Dropping the module is not enough. A test module that did
+        # `from lib import _config` at import time holds the old module object, and
+        # that object is the one its friends still answer from: its `_ACTIVE` is a
+        # `Config` for the removed tree and its `_IMPORT_ROOT` was frozen while the
+        # variable was stale. The object is shared, so clearing it in place is what
+        # makes the next `current()` rediscover instead of re-raising.
+        # a module global, so reached through its namespace: the names are set in
+        # lib/_config.py at import and a static reader cannot see them
+        vars(module)["_ACTIVE"] = None
+        vars(module)["_IMPORT_ROOT"] = vars(module)["discover_root"]()
         sys.modules.pop("lib._config", None)
         lib = sys.modules.get("lib")
         if lib is not None and hasattr(lib, "_config"):

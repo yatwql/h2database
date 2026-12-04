@@ -148,6 +148,29 @@ class StaleBookEnvTest(unittest.TestCase):
         self.assertEqual(os.environ['BOOK_ROOT'], root)
         self.assertEqual(importlib.import_module('lib._config').current().root, root)
 
+    def test_a_module_that_imported_the_config_early_also_forgets_it(self):
+        """Dropping the module does not clear the object a test imported by name.
+
+        `from lib import _config` at import time keeps the *object*. Binding that
+        object to a fixture book and then removing the book is what leaked: the
+        cleanup popped `lib._config` out of `sys.modules` and left the object
+        holding a tree that no longer exists, so the two ways of reaching the
+        config answered for two different books.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        dead = _fixture.build_book(folder.name)
+        held = importlib.import_module("lib._config")
+        self.addCleanup(_fixture.drop_stale_book_env)
+        config = held.Config(dead)
+        vars(held)["_IMPORT_ROOT"] = dead
+        vars(held)["_ACTIVE"] = config
+        _fixture.cleanup(dead)
+        self.assertFalse(os.path.isdir(dead))
+        _fixture.drop_stale_book_env()
+        self.assertTrue(os.path.isdir(held.current().root), held.current().root)
+        self.assertNotEqual(os.path.abspath(held.current().root), os.path.abspath(dead))
+
 
 if __name__ == '__main__':
     unittest.main()
