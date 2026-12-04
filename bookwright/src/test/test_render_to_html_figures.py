@@ -76,7 +76,9 @@ class AssetLookupTest(unittest.TestCase):
 
     def test_a_relative_reference_resolves_inside_the_manuscript(self):
         path = self.config.current().diagram_asset("assets/diagrams/fig.svg")
-        self.assertTrue(path.endswith(os.path.join("manuscript", "assets", "diagrams", "fig.svg")), path)
+        self.assertTrue(
+            path.endswith(os.path.join("manuscript", "assets", "diagrams", "fig.svg")), path
+        )
 
     def test_climbing_out_or_naming_a_scheme_is_refused(self):
         config = self.config.current()

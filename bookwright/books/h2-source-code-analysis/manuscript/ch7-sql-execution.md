@@ -433,6 +433,8 @@ JdbcStatement.executeQuery(sql)
 
 **图 7-7: 两种 JDBC 语句的内部处理差异**
 
+![图 7-7: 两种 JDBC 语句的内部处理差异](assets/diagrams/fig-7-7.svg)
+<!-- ascii-fallback -->
 ```text
 Statement 生命周期 (每次执行独立):
                                                      H2 内核
@@ -535,6 +537,8 @@ PreparedStatement 模式:
 ### 7.1.5 Session 锁机制与并发控制
 **图 7-9: H2 的 session 级锁竞争机制**
 
+![图 7-9: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-9.svg)
+<!-- ascii-fallback -->
 ```text
 线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
       │                                    │                            │

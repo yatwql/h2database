@@ -35,7 +35,7 @@ import re
 import subprocess
 import sys
 
-from lib import _config, _fsutil, _mdutil
+from lib import _config, _fsutil, _mdfigures, _mdutil
 
 # ── Gate-level argument parsing ──────────────────────────────────────────
 _arg_parser = argparse.ArgumentParser(add_help=False)
@@ -368,7 +368,22 @@ else:
 section("p0", "Merged Doc")
 try:
     ALL_MD = CHAPTERS + [_config.manuscript("cover.md")]
-    md_lines = sum(_count_lines(f) for f in ALL_MD)
+    # Count what the merge will emit, not what the manuscript holds: a figure may
+    # carry both an image line and its ASCII fallback, and only one of them reaches
+    # the document. Counting the raw files made the two numbers differ by exactly the
+    # fallbacks (84 lines on the first two pilot figures).
+    form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
+    form = form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
+    # Mirror the merge exactly: same concatenation, same separator, one transform over
+    # the whole text (a per-file pass counted differently when a fallback fence ended
+    # a file).
+    joined = ""
+    for path in ALL_MD:
+        # `safe_lines` is where an unreadable or non-UTF-8 chapter becomes a finding;
+        # reading it directly here would turn that finding into a traceback.
+        text = "".join(safe_lines(path))  # keepends: the bytes as the merge reads them
+        joined += text if text.endswith("\n") else text + "\n"
+    md_lines = _mdfigures.apply_diagram_form(joined, form)[0].count("\n")
     manifest_path = _config.merged_md()
     merged_text = _fsutil.read_text_raw(manifest_path)
     # the first line carries the tool/source/doc manifest plus a blank separator;

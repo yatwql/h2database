@@ -10,7 +10,8 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import glob
 import os
 
-from lib import _config, _facts, _fsutil, _mdutil
+from lib import _config, _facts, _fsutil, _mdfigures
+from lib._mdfigures import apply_diagram_form  # noqa: F401 - re-export for callers and cases
 
 _fsutil.pin_stdout_utf8()
 
@@ -72,66 +73,6 @@ def plain_type_marks(text: str) -> str:
 
 
 
-# ── 图的形态：一张图两种源，一个开关决定用哪个 ────────────────────────────
-# A figure may carry both: the image reference (what a reader sees once SVG is on)
-# and an ASCII fallback fence right behind it, marked with `<!-- ascii-fallback -->`.
-# `[toolchain] diagram_form` picks which of the two reaches the merged document, so a
-# reader that cannot take SVG is answered by one config key instead of re-editing
-# every figure. Default `ascii`: until an image actually renders, the text form is
-# the only one that is true.
-ASCII_MARK = "<!-- ascii-fallback -->"
-_IMAGE_LINE = _mdutil.IMAGE_FIGURE_RE
-
-
-def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
-    """Keep one figure source per figure; returns (text, counts).
-
-    `ascii` drops the image line and the marker (the fence stays); `image` drops the
-    marker and the fence (the image stays). A picture with no fallback is kept and
-    counted: refusing to render it would be a worse answer than rendering what the
-    book has.
-    """
-    lines = text.split("\n")
-    out: list[str] = []
-    counts = {"images": 0, "fallbacks": 0, "without_fallback": 0}
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if _IMAGE_LINE.match(line):
-            counts["images"] += 1
-            fallback_start = index + 1
-            if fallback_start < len(lines) and lines[fallback_start].strip() == ASCII_MARK:
-                fallback_start += 1
-            fence_end = _fence_end(lines, fallback_start)
-            if fence_end is not None:
-                counts["fallbacks"] += 1
-                if form == "ascii":
-                    out.extend(lines[fallback_start:fence_end])
-                else:
-                    out.append(line)
-                index = fence_end
-                continue
-            if form == "ascii":
-                counts["without_fallback"] += 1
-            out.append(line)
-            index += 1
-            continue
-        out.append(line)
-        index += 1
-    return "\n".join(out), counts
-
-
-def _fence_end(lines: list[str], start: int) -> int | None:
-    """Index just past the fenced block that begins at `start`, or None."""
-    if start >= len(lines) or not lines[start].lstrip().startswith("```"):
-        return None
-    fence = lines[start].lstrip()[:3]
-    for index in range(start + 1, len(lines)):
-        if lines[index].lstrip().startswith(fence):
-            return index + 1
-    return None
-
-
 total_lines = 0
 parts: list[str] = []
 for ch_path in chapters:
@@ -156,7 +97,7 @@ manifest = (
 # is what the toolchain ships.
 _book_form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
 _form = _book_form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
-_merged_text, _figure_counts = apply_diagram_form("".join(parts), _form)
+_merged_text, _figure_counts = _mdfigures.apply_diagram_form("".join(parts), _form)
 if _figure_counts["images"]:
     print(
         f"图源形态 [{_form}]：图片 {_figure_counts['images']} 个、"
