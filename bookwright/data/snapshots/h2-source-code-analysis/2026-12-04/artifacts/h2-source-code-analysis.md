@@ -11,7 +11,7 @@
 
 **H2 Database** 采用 Mozilla Public License 2.0（MPL 2.0）开源许可证发布。本书的分析内容基于 H2 源码，遵循 MPL 2.0 许可证的条款。
 
-**本书版本**: v6.6 · 2026-12-03  
+**本书版本**: v6.6 · 2026-12-04  
 **源码版本**: H2 Database 2.5.259-SNAPSHOT  
 **源码地址**: https://github.com/h2database/h2database
 
@@ -309,7 +309,7 @@ H2 项目自 2004 年由 Thomas Mueller 创立以来，始终保持小而精的�
 
 ## H2 数据库引擎源码剖析
 
-版本 v6.6 · 2026-12-03 · 40,925 行 · 12 章 + 5 附录
+版本 v6.6 · 2026-12-04 · 40,925 行 · 12 章 + 5 附录
 
 **作者：其·龙（Stallman Wang）**
 **联系邮箱：[stallman.wang@foxmail.com](mailto:stallman.wang@foxmail.com)**

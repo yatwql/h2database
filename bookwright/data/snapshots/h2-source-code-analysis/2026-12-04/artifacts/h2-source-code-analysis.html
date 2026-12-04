@@ -351,7 +351,7 @@ li { margin: 0.3em 0; }
   <h1>H2 Database Engine Source Code Analysis</h1>
   <h2>H2 数据库引擎源码剖析</h2>
   <div class="divider"></div>
-  <div class="meta">版本 v6.6 · 2026-12-03 · 40,925 行 · 12 章 + 5 附录</div>
+  <div class="meta">版本 v6.6 · 2026-12-04 · 40,925 行 · 12 章 + 5 附录</div>
   <div class="author">
     <p><strong>作者</strong>: 其·龙（Stallman Wang）</p>
     <p><strong>联系邮箱</strong>: <a href="mailto:stallman.wang@foxmail.com">stallman.wang@foxmail.com</a></p>
@@ -4053,7 +4053,7 @@ Service (接口)
 └───────────────────────────────────────────────┘
 </code></pre>
 
-<p><code>Engine</code> 是一个 <code>final class</code>，持有 <code>HashMap<String, DatabaseHolder></code> 作为全局数据库注册表。当收到连接请求时，<code>Engine.openSession()</code> 负责创建或复用 <code>Database</code> 实例，然后分配 <code>SessionLocal</code>。<code>Engine</code> 类本身极为精简（约 411 行），其职责仅限于数据库实例的创建和查找。</p>
+<p><code>Engine</code> 是一个 <code>final class</code>，持有 <code>HashMap&lt;String, DatabaseHolder&gt;</code> 作为全局数据库注册表。当收到连接请求时，<code>Engine.openSession()</code> 负责创建或复用 <code>Database</code> 实例，然后分配 <code>SessionLocal</code>。<code>Engine</code> 类本身极为精简（约 411 行），其职责仅限于数据库实例的创建和查找。</p>
 
 <p>单例的写法就是这一个静态字段加一个静态初始块：</p>
 
@@ -4079,9 +4079,9 @@ public final class Engine {
 
 <p><code>DATABASES</code> 是唯一的全局状态，<code>private</code> 且 <code>final</code>，外部只能通过 <code>Engine</code> 的静态方法到达它。</p>
 
-<p><code>Database</code> 是 H2 中体量最大的类（2520 行），职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、日志和恢复控制。<code>Database</code> 持有一个 <code>ConcurrentHashMap<String, Schema></code> 用于快速查找 Schema 对象，同时维护系统表的集合（<code>ArrayList<Table></code>）。</p>
+<p><code>Database</code> 是 H2 中体量最大的类（2520 行），职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、日志和恢复控制。<code>Database</code> 持有一个 <code>ConcurrentHashMap&lt;String, Schema&gt;</code> 用于快速查找 Schema 对象，同时维护系统表的集合（<code>ArrayList&lt;Table&gt;</code>）。</p>
 
-<p>如图 2-5 所示，入口流程：<code>Driver.connect() -> JdbcConnection -> Engine.openSession() -> Database.createSession() -> SessionLocal</code></p>
+<p>如图 2-5 所示，入口流程：<code>Driver.connect() -&gt; JdbcConnection -&gt; Engine.openSession() -&gt; Database.createSession() -&gt; SessionLocal</code></p>
 
 <blockquote><p><strong>参考</strong>: H2 官方文档《Architecture》(<code>h2/src/docsrc/html/architecture.html#connection</code>)</p><p>列出了 Session 相关的核心类及其职责。</p></blockquote>
 
@@ -4636,7 +4636,7 @@ Expression (抽象基类)
 <p>Table / Index 层的设计精髓在于<strong>接口与实现完全分离</strong>。<code>Table</code> 和 <code>Index</code> 抽象定义在 <code>org.h2.table</code> 和 <code>org.h2.index</code> 包中，完全不引用任何存储引擎细节。具体的 <code>MVTable</code>、<code>MVPrimaryIndex</code> 等实现在 <code>org.h2.mvstore.db</code> 包中。这种分离使得上层代码（Command、Expression、Engine）可以完全面向接口编程，无需关心底层使用何种存储引擎。</p>
 
 <h3 id="216-mvstore-层orgh2mvstore">2.1.6 MVStore 层（org.h2.mvstore）</h3>
-<p>MVStore 是 H2 v2.x 的存储引擎核心，实现了多版本并发控制（MVCC）的 B-Tree 存储。它是一个嵌入式键值存储引擎，对上层暴露简单的 <code>MVMap<K, V></code> 接口，不感知任何 SQL 语义。</p>
+<p>MVStore 是 H2 v2.x 的存储引擎核心，实现了多版本并发控制（MVCC）的 B-Tree 存储。它是一个嵌入式键值存储引擎，对上层暴露简单的 <code>MVMap&lt;K, V&gt;</code> 接口，不感知任何 SQL 语义。</p>
 
 <pre><code>
 ┌──────────────────────────────────────────────────┐
@@ -4672,7 +4672,7 @@ Expression (抽象基类)
 └──────────────────────────────────────────────────┘
 </code></pre>
 
-<p><code>MVStore</code> 是引擎入口，管理一个或多个 <code>MVMap</code>。每个 <code>MVMap</code> 是一棵持久化的并发 B-Tree，通过 <code>RootReference</code>（<code>AtomicReference<RootReference<K,V>></code>）实现无锁读。写操作采用 COW（Copy-on-Write）策略：任何 write 操作创建新的 <code>Page</code> 而非修改旧的节点，通过 CAS 替换根引用来提交。读操作全程无锁，不受写入影响。</p>
+<p><code>MVStore</code> 是引擎入口，管理一个或多个 <code>MVMap</code>。每个 <code>MVMap</code> 是一棵持久化的并发 B-Tree，通过 <code>RootReference</code>（<code>AtomicReference&lt;RootReference&lt;K,V&gt;&gt;</code>）实现无锁读。写操作采用 COW（Copy-on-Write）策略：任何 write 操作创建新的 <code>Page</code> 而非修改旧的节点，通过 CAS 替换根引用来提交。读操作全程无锁，不受写入影响。</p>
 
 <p>如图 2-13 所示，<code>TransactionStore</code> 在 <code>MVMap</code> 之上实现了 READ_COMMITTED 级别的事务，通过 <code>TransactionMap</code> 提供事务化读写视图。</p>
 
@@ -5358,7 +5358,7 @@ public class MVTable extends TableBase {
 <thead><tr><th>改进</th><th>机制</th></tr></thead>
 <tbody>
 <tr><td>MVCC（多版本并发控制）</td><td><code>TransactionStore</code> 在 <code>MVMap</code> 之上实现读写不互斥的事务隔离，读操作不被写操作阻塞</td></tr>
-<tr><td>B-Tree + COW</td><td><code>MVMap</code> 的 Copy-on-Write B-Tree 让读操作无锁，靠 <code>AtomicReference<RootReference></code> 原子提交</td></tr>
+<tr><td>B-Tree + COW</td><td><code>MVMap</code> 的 Copy-on-Write B-Tree 让读操作无锁，靠 <code>AtomicReference&lt;RootReference&gt;</code> 原子提交</td></tr>
 <tr><td>原子提交</td><td>写入先追加到 Chunk，再用元数据 Map 的原子 CAS 提交，无需单独维护 WAL</td></tr>
 <tr><td>更好的并发性能</td><td>细粒度锁代替 PageStore 的表级锁，支持更高级别的并发访问</td></tr>
 </tbody>
@@ -13013,7 +13013,7 @@ H2 选择 COW 的核心理由:
 
 <p><strong>中位数分裂 vs. 其他分裂策略：</strong></p>
 
-<p>二分法分裂（<code>keyCount >> 1</code>）是最简单且最有效的策略。理论上 B-Tree 有多种分裂策略（如 5-5 分裂、百分比分裂），但中位数分裂保证了分裂后两端键数最多相差 1，树高度始终最优。</p>
+<p>二分法分裂（<code>keyCount &gt;&gt; 1</code>）是最简单且最有效的策略。理论上 B-Tree 有多种分裂策略（如 5-5 分裂、百分比分裂），但中位数分裂保证了分裂后两端键数最多相差 1，树高度始终最优。</p>
 
 <pre><code>
 分裂策略对比：
@@ -13301,7 +13301,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 <p>单线程时 <code>N = 1</code>，公式退化为 <code>P(0) = 100%</code>，不存在重试。</p>
 
-<p>可伸缩性上限写在表里：<code>MVMap</code> 只有一个 CAS 点，写吞吐量因此受限。所有写线程竞争同一个 <code>AtomicReference<RootReference></code>，MVStore 只能用批量提交压低 CAS 的频率来缓解，无法把这一点拆开。</p>
+<p>可伸缩性上限写在表里：<code>MVMap</code> 只有一个 CAS 点，写吞吐量因此受限。所有写线程竞争同一个 <code>AtomicReference&lt;RootReference&gt;</code>，MVStore 只能用批量提交压低 CAS 的频率来缓解，无法把这一点拆开。</p>
 
 <p>读侧不受这个上限影响：读线程拿的是 volatile 快照，不需要 CAS，两条路径的对比见图 6-7 与 §6.2.4。</p>
 
@@ -15908,7 +15908,7 @@ LIRS 分类:
         }
 </code></pre>
 
-<p>未命中时先保障内存上界：<code>evict()</code> 反复调用 <code>evictBlock()</code> 直到 <code>usedMemory</code> 落回 <code>maxMemory</code> 以下。<code>evictBlock()</code> 做两件事——冷条目占比不足 1/32 时（<code>queueSize <= ((mapSize - queue2Size) >>> 5)</code>）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留，只留一个弱引用，并用 <code>trimNonResidentQueue()</code> 限制非驻留队列长度。</p>
+<p>未命中时先保障内存上界：<code>evict()</code> 反复调用 <code>evictBlock()</code> 直到 <code>usedMemory</code> 落回 <code>maxMemory</code> 以下。<code>evictBlock()</code> 做两件事——冷条目占比不足 1/32 时（<code>queueSize &lt;= ((mapSize - queue2Size) &gt;&gt;&gt; 5)</code>）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留，只留一个弱引用，并用 <code>trimNonResidentQueue()</code> 限制非驻留队列长度。</p>
 
 <p><strong>算法流程——命中路径（<code>CacheLongKeyLIRS.java:741-786</code>）：</strong></p>
 
@@ -16412,7 +16412,7 @@ CacheLongKeyLIRS (对外入口)
 <tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>CacheLongKeyLIRS</code></td><td>46-</td><td>LIRS 缓存总入口</td></tr>
 <tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>CacheLongKeyLIRS.get()</code></td><td>245-250</td><td>查询缓存（调整内部状态）</td></tr>
 <tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>CacheLongKeyLIRS.put()</code></td><td>153-168</td><td>添加条目</td></tr>
-<tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>Segment<V></code> (内部类)</td><td>-</td><td>每个 Segment 的 LIRS 实现</td></tr>
+<tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>Segment&lt;V&gt;</code> (内部类)</td><td>-</td><td>每个 Segment 的 LIRS 实现</td></tr>
 <tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>Segment.put()</code></td><td>-</td><td>LIRS put 逻辑（promote/demote）</td></tr>
 <tr><td><code>mvstore/cache/CacheLongKeyLIRS.java</code></td><td><code>Segment.get()</code></td><td>-</td><td>LIRS get 逻辑</td></tr>
 </tbody>
@@ -16717,7 +16717,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
     }
 </code></pre>
 
-<p>扫描用 <code>BitSet.nextClearBit()</code> 找下一段空闲的起点、<code>nextSetBit()</code> 找它之后第一个占用位，两者之差就是这段的块数：够 <code>blocks</code> 就一直置位到 <code>start + blocks</code> 并返回起点，不够就跳到这个占用位继续找。<code>end < 0</code> 表示这一段之后已无占用位，它一直延续到文件末尾，可以就地分配、由调用方扩文件。<code>predictAllocation()</code>（<code>FreeSpaceBitSet.java:132</code>）用同样的扫描但传 <code>allocate=false</code>，只预测落点、不置位，<code>RandomAccessStore</code> 用它算下一个 Chunk 应该落在哪里（<code>RandomAccessStore.java:396</code>）。</p>
+<p>扫描用 <code>BitSet.nextClearBit()</code> 找下一段空闲的起点、<code>nextSetBit()</code> 找它之后第一个占用位，两者之差就是这段的块数：够 <code>blocks</code> 就一直置位到 <code>start + blocks</code> 并返回起点，不够就跳到这个占用位继续找。<code>end &lt; 0</code> 表示这一段之后已无占用位，它一直延续到文件末尾，可以就地分配、由调用方扩文件。<code>predictAllocation()</code>（<code>FreeSpaceBitSet.java:132</code>）用同样的扫描但传 <code>allocate=false</code>，只预测落点、不置位，<code>RandomAccessStore</code> 用它算下一个 Chunk 应该落在哪里（<code>RandomAccessStore.java:396</code>）。</p>
 
 <p><strong>碎片检测（<code>FreeSpaceBitSet.isFragmented()</code>，<code>FreeSpaceBitSet.java:136-138</code>）：</strong></p>
 
@@ -16728,7 +16728,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
     }
 </code></pre>
 
-<p><code>failureFlags</code> 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（<code>allocate=false</code>）且已扫过的空闲块多于请求量的四倍（<code>freeBlocksTotal > 4 * blocks</code>），就置上末位——含义是"空间够，却被切碎了"。<code>isFragmented()</code> 只数 <code>failureFlags & 0x0F</code> 里 1 的个数，超过 1 就判碎片严重，<code>RandomAccessStore</code> 拿它与填充率一起决定要不要自动压缩（<code>RandomAccessStore.java:770</code>）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。</p>
+<p><code>failureFlags</code> 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（<code>allocate=false</code>）且已扫过的空闲块多于请求量的四倍（<code>freeBlocksTotal &gt; 4 * blocks</code>），就置上末位——含义是"空间够，却被切碎了"。<code>isFragmented()</code> 只数 <code>failureFlags &amp; 0x0F</code> 里 1 的个数，超过 1 就判碎片严重，<code>RandomAccessStore</code> 拿它与填充率一起决定要不要自动压缩（<code>RandomAccessStore.java:770</code>）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。</p>
 
 <strong class="fig-caption">图 6-38: BitSet 空间管理的层次结构</strong>
 <pre><code>
@@ -19411,7 +19411,7 @@ H2 MVStore B-Tree 平衡策略的各项评估指标评分 (6.1-10):
 </tbody>
 </table>
 
-<p>H2 使用 <code>keyCount >> 1</code>（中位数）分裂。这是最简单且最有效的策略——分裂后左右两端大致均匀，保证树的高度最低。</p>
+<p>H2 使用 <code>keyCount &gt;&gt; 1</code>（中位数）分裂。这是最简单且最有效的策略——分裂后左右两端大致均匀，保证树的高度最低。</p>
 
 <p><strong>分裂策略选择决策树:</strong></p>
 
@@ -20204,7 +20204,7 @@ Optimizer.calculateBestPlan() 决策树：
     }
 </code></pre>
 
-<p>每一代只做一件事：把当前最优排列复制成候选，用 <code>shuffleTwo()</code> 交换两个位置，代价更低就留下这份候选。整段重排（<code>shuffleAll()</code>）不是按固定代数触发，而是看代次下标：<code>(x & 127) == 0</code> 为真时整段重排，也就是第 0、128、256、384 代各一次，其余代都走交换。上限 <code>MAX_GENETIC = 500</code>（<code>Optimizer.java:25</code>），加上 <code>canStop(x)</code> 的时间闸，优化不会无限跑下去。</p>
+<p>每一代只做一件事：把当前最优排列复制成候选，用 <code>shuffleTwo()</code> 交换两个位置，代价更低就留下这份候选。整段重排（<code>shuffleAll()</code>）不是按固定代数触发，而是看代次下标：<code>(x &amp; 127) == 0</code> 为真时整段重排，也就是第 0、128、256、384 代各一次，其余代都走交换。上限 <code>MAX_GENETIC = 500</code>（<code>Optimizer.java:25</code>），加上 <code>canStop(x)</code> 的时间闸，优化不会无限跑下去。</p>
 
 <p><strong><code>shuffleTwo()</code> 的搜索空间（<code>Optimizer.java:202-229</code>）：</strong></p>
 
@@ -20932,7 +20932,7 @@ Spatial (default: 2D rectangle)
         }
 </code></pre>
 
-<p><code>fetchNext()</code> 就是带剪枝的深度优先遍历：在叶子页里逐条比对，<code>check()</code> 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（<code>pos = new CursorPos<>(child, 0, pos)</code>），不重叠的子树直接跳过。矩形判定落在 <code>IntersectsRTreeCursor.check()</code>（<code>MVRTreeMap.java:553-556</code>），它调 <code>SpatialDataType.isOverlap()</code>。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问，某个内部节点的 MBR 不重叠时该子树完全跳过。</p>
+<p><code>fetchNext()</code> 就是带剪枝的深度优先遍历：在叶子页里逐条比对，<code>check()</code> 命中就把它交给调用方；在内部页里，只要某个子节点的 MBR 与查询矩形重叠就下潜（<code>pos = new CursorPos&lt;&gt;(child, 0, pos)</code>），不重叠的子树直接跳过。矩形判定落在 <code>IntersectsRTreeCursor.check()</code>（<code>MVRTreeMap.java:553-556</code>），它调 <code>SpatialDataType.isOverlap()</code>。剪枝的效果是：根节点的 MBR 与查询区域不重叠时整棵树都不访问，某个内部节点的 MBR 不重叠时该子树完全跳过。</p>
 
 <p><strong>插入（<code>MVRTreeMap.operate()</code>，<code>MVRTreeMap.java:231-264</code>）：</strong></p>
 
@@ -21414,7 +21414,7 @@ R-Tree 分裂算法的两种策略：
 
 <p>R-Tree 只在空间查询上划算，二维以上的数据才用得上。</p>
 
-<ul><li><strong>地理空间查询</strong>：<code>WHERE SHAPE && Polygon(...)</code> 空间相交</li><li><strong>用户自定义空间索引</strong>：H2 的 <code>CREATE MEMORY TABLE ... AS SELECT * FROM spatial_data</code></li><li><strong>GIS 系统</strong>：地理坐标范围查询</li><li><strong>碰撞检测</strong>：矩形区域重叠查询</li></ul>
+<ul><li><strong>地理空间查询</strong>：<code>WHERE SHAPE &amp;&amp; Polygon(...)</code> 空间相交</li><li><strong>用户自定义空间索引</strong>：H2 的 <code>CREATE MEMORY TABLE ... AS SELECT * FROM spatial_data</code></li><li><strong>GIS 系统</strong>：地理坐标范围查询</li><li><strong>碰撞检测</strong>：矩形区域重叠查询</li></ul>
 
 <p><strong>R-Tree 在不同领域中的空间查询示例：</strong></p>
 
@@ -21837,17 +21837,17 @@ SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
 
 <p><strong>Tokenizer 是字符级状态机（<code>Tokenizer.tokenize()</code>，<code>Tokenizer.java:162</code>）：</strong></p>
 
-<p>它不提供"取下一个 Token"，而是一次把整条 SQL 切成 Token 列表：<code>loop: for (int i = 0; i <= end;)</code> 逐个字符 <code>switch</code>，每种字符有自己的读法，读完把下标推到下一个未处理字符。</p>
+<p>它不提供"取下一个 Token"，而是一次把整条 SQL 切成 Token 列表：<code>loop: for (int i = 0; i &lt;= end;)</code> 逐个字符 <code>switch</code>，每种字符有自己的读法，读完把下标推到下一个未处理字符。</p>
 
 <table>
 
 <thead><tr><th>首字符</th><th>处理方式</th><th>代码位置</th></tr></thead>
 <tbody>
-<tr><td><code>'</code></td><td><code>readCharacterString()</code> 读字符串字面量，支持 <code>U&</code>、<code>X</code>、<code>B</code> 前缀</td><td><code>Tokenizer.java:1093</code></td></tr>
+<tr><td><code>'</code></td><td><code>readCharacterString()</code> 读字符串字面量，支持 <code>U&amp;</code>、<code>X</code>、<code>B</code> 前缀</td><td><code>Tokenizer.java:1093</code></td></tr>
 <tr><td><code>"</code> 与反引号</td><td><code>readQuotedIdentifier()</code> 读带引号的标识符</td><td><code>Tokenizer.java:1042</code></td></tr>
 <tr><td><code>$</code></td><td><code>$$</code> 包裹的字符串，或 <code>$n</code> 形式的参数下标（<code>parseParameterIndex()</code>）</td><td><code>Tokenizer.java:1449</code></td></tr>
 <tr><td>字母、<code>_</code>、<code>#</code></td><td><code>readIdentifier()</code> 读整个词，再交 <code>readA()</code>…<code>readZ()</code> 按首字母判关键字</td><td><code>Tokenizer.java:554</code></td></tr>
-<tr><td><code>!</code> <code>&</code> 等双字符运算符</td><td>当场看下一个字符决定是 <code>!=</code>、<code>&</code> 还是语法错</td><td><code>Tokenizer.java:169</code></td></tr>
+<tr><td><code>!</code> <code>&amp;</code> 等双字符运算符</td><td>当场看下一个字符决定是 <code>!=</code>、<code>&amp;</code> 还是语法错</td><td><code>Tokenizer.java:169</code></td></tr>
 </tbody>
 </table>
 
@@ -22519,7 +22519,7 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 <tr><td><code>AFTER_BINARY_OP</code></td><td>identifier、number、string、<code>(</code></td></tr>
 <tr><td><code>AFTER_UNARY_OP</code></td><td>identifier、number、<code>(</code></td></tr>
 <tr><td><code>INSIDE_PAREN</code></td><td>expression、<code>)</code></td></tr>
-<tr><td><code>AFTER_COLUMN</code></td><td><code>,</code>、<code>)</code>、<code>=</code>、<code>></code>、<code><</code>、<code>IS</code>、<code>IN</code></td></tr>
+<tr><td><code>AFTER_COLUMN</code></td><td><code>,</code>、<code>)</code>、<code>=</code>、<code>&gt;</code>、<code>&lt;</code>、<code>IS</code>、<code>IN</code></td></tr>
 <tr><td><code>AFTER_FUNCTION</code></td><td><code>(</code>、<code>.</code></td></tr>
 <tr><td><code>INSIDE_AGGR</code></td><td>expression、<code>)</code></td></tr>
 </tbody>
@@ -22533,7 +22533,7 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 <tbody>
 <tr><td><code>SELECT * FORM users</code></td><td><code>FORM</code></td><td><code>FROM</code></td></tr>
 <tr><td><code>SELECT id FROM</code></td><td>（文件结束）</td><td>identifier</td></tr>
-<tr><td><code>SELECT WHERE age > 1</code></td><td><code>WHERE</code></td><td>identifier</td></tr>
+<tr><td><code>SELECT WHERE age &gt; 1</code></td><td><code>WHERE</code></td><td>identifier</td></tr>
 <tr><td><code>INSERT INTO t VALUES(</code></td><td>（缺 <code>)</code>）</td><td>expression</td></tr>
 <tr><td><code>UPDATE t SET a =</code></td><td>（文件结束）</td><td>expression</td></tr>
 <tr><td><code>DELETE FROM t WHERE</code></td><td>（文件结束）</td><td>expression</td></tr>
@@ -23070,7 +23070,7 @@ JDBC 调用解析器的完整路径:
 
 <ul><li><strong>误区</strong>：连接顺序优化有一个固定的时间预算，查询再复杂，优化阶段也耗时有界。</li></ul>
 <p>  <strong>为什么</strong>：预算本身是从计划推出来的——<code>Optimizer.canStop</code> 的超时线是「当前最优计划的代价 × 100 微秒」，代价越大窗口越宽（<code>Optimizer.java:99</code>）。</p>
-<p>  而且它只在 <code>(x & 127) == 0</code> 的那一轮才看表，前 128 个计划是不受时间约束的；这是软约束，不是硬上限。</p>
+<p>  而且它只在 <code>(x &amp; 127) == 0</code> 的那一轮才看表，前 128 个计划是不受时间约束的；这是软约束，不是硬上限。</p>
 
 <ul><li><strong>误区</strong>：R-Tree 的插入只动叶子页，上层节点的包围盒只在分裂时才变。</li></ul>
 <p>  <strong>为什么</strong>：下降途中一旦新点落在父键的盒子之外，父键的包围盒就地扩大（<code>MVRTreeMap.java:262</code>），于是这次插入要改写沿途多个上层页，每一页都得 COW 复制。</p>
@@ -24299,7 +24299,7 @@ nextToken() 循环:
 <tr><td>标识符</td><td>表名、列名、别名等用户定义名称，支持双引号引用的带特殊字符写法</td></tr>
 <tr><td>数值常量</td><td>整数和浮点数面值</td></tr>
 <tr><td>字符串常量</td><td>单引号包围的字符串字面值</td></tr>
-<tr><td>运算符</td><td><code>=</code>、<code>></code>、<code><</code>、<code>>=</code>、<code><=</code>、<code><></code> 等比较运算符，以及 <code>+</code>、<code>-</code>、<code>*</code>、<code>/</code> 等算术运算符</td></tr>
+<tr><td>运算符</td><td><code>=</code>、<code>&gt;</code>、<code>&lt;</code>、<code>&gt;=</code>、<code>&lt;=</code>、<code>&lt;&gt;</code> 等比较运算符，以及 <code>+</code>、<code>-</code>、<code>*</code>、<code>/</code> 等算术运算符</td></tr>
 <tr><td>分隔符</td><td><code>.</code>（点号）、<code>,</code>（逗号）、<code>(</code>（左括号）、<code>)</code>（右括号）、<code>;</code>（分号）</td></tr>
 <tr><td>参数占位符</td><td><code>?</code>，参数化查询中的占位符</td></tr>
 </tbody>
@@ -24729,7 +24729,7 @@ prepareLocal 三路分支决策
 </code></pre>
 <strong class="fig-caption">图 7-27: prepareLocal 三路分支决策与耗时占比</strong>
 
-<p>如图 7-28 所示，该图将 <code>prepareLocal</code> 的缓存逻辑总结为三个清晰的分支。对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中，生产环境应确保 <code>queryCacheSize > 0</code>。</p>
+<p>如图 7-28 所示，该图将 <code>prepareLocal</code> 的缓存逻辑总结为三个清晰的分支。对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中，生产环境应确保 <code>queryCacheSize &gt; 0</code>。</p>
 
 <h3 id="734-smalllrucache-内部结构">7.3.4 SmallLRUCache 内部结构</h3>
 
@@ -26783,7 +26783,7 @@ ConditionAndOr.getValue(session)    ← AND 节点入口
 
 <p>该图揭示了表达式求值中的两个关键技术细节：</p>
 
-<p><strong>短路求值</strong>是 <code>ConditionAndOr</code> 的核心性能优化。对于 AND 操作，如果左表达式已为 FALSE，整个 AND 表达式的结果已确定为 FALSE，无需对右表达式求值。对于 OR 操作，如果左表达式已为 TRUE，整个 OR 表达式的结果已确定为 TRUE，同样无需对右表达式求值。短路求值不仅节省了计算资源，更重要的是可以避免因右表达式的副作用（如除零错误、空指针）导致的运行时异常。例如 <code>WHERE a > 0 AND 1/a > 2</code> 在 a=0 时，左侧 a>0 为 FALSE，右侧 1/a 不会被求值，避免了除零异常。</p>
+<p><strong>短路求值</strong>是 <code>ConditionAndOr</code> 的核心性能优化。对于 AND 操作，如果左表达式已为 FALSE，整个 AND 表达式的结果已确定为 FALSE，无需对右表达式求值。对于 OR 操作，如果左表达式已为 TRUE，整个 OR 表达式的结果已确定为 TRUE，同样无需对右表达式求值。短路求值不仅节省了计算资源，更重要的是可以避免因右表达式的副作用（如除零错误、空指针）导致的运行时异常。例如 <code>WHERE a &gt; 0 AND 1/a &gt; 2</code> 在 a=0 时，左侧 a>0 为 FALSE，右侧 1/a 不会被求值，避免了除零异常。</p>
 
 <p><strong>类型转换</strong>是 <code>Comparison</code> 在比较不同数据类型时必须执行的步骤。H2 的 <code>DataType.compareWithConversion()</code> 方法实现了隐式类型转换规则：整数与浮点数比较时，整数提升为浮点数；字符串与数字比较时，字符串解析为数字；DATE 与 TIMESTAMP 比较时，DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确性，但也会带来额外的计算开销——在性能敏感的场景下，显式类型转换（如 <code>CAST(col AS TYPE)</code>）通常比隐式转换更高效。</p>
 
@@ -26852,7 +26852,7 @@ DataType.compareWithConversion() 类型转换矩阵
 
 <blockquote><p>提示：词法阶段只识别记号，参数（占位符）在语法结构里才有位置语义；绑定需要知道它落在哪个表达式节点上。</p><p>回顾：§7.2 SQL 解析 + §7.4 Command 执行框架。</p></blockquote>
 
-<p><strong>3. 【分析】★★ 表达式求值中短路求值既省计算也改变错误可见性。请说明 <code>WHERE a > 0 AND 1/a > 2</code> 在 a=0 时不会报除零错误的机制，以及这种依赖是否应写进业务逻辑。</strong></p>
+<p><strong>3. 【分析】★★ 表达式求值中短路求值既省计算也改变错误可见性。请说明 <code>WHERE a &gt; 0 AND 1/a &gt; 2</code> 在 a=0 时不会报除零错误的机制，以及这种依赖是否应写进业务逻辑。</strong></p>
 
 <blockquote><p>提示：短路由 ConditionAndOr 的求值顺序保证，但优化器重排条件时顺序并不受 SQL 文本约束；把安全性托付给求值顺序是脆弱的。</p><p>回顾：§7.6 表达式求值 + §8.5 TableFilter 与条件评估。</p></blockquote>
 
@@ -27706,11 +27706,11 @@ canStop(x) 决策树                     x = 迭代次数
 </code></pre>
 <strong class="fig-caption">图 8-16: canStop() 在不同查询类型中的效果对比</strong>
 
-<ol><li><strong>频率控制</strong>：<code>(x & 127) == 0</code> 确保检查操作每 128 次迭代才执行一次，避免高频率的 <code>System.nanoTime()</code> 调用影响性能。</li></ol>
+<ol><li><strong>频率控制</strong>：<code>(x &amp; 127) == 0</code> 确保检查操作每 128 次迭代才执行一次，避免高频率的 <code>System.nanoTime()</code> 调用影响性能。</li></ol>
 
-<ol><li><strong>可行性检查</strong>：<code>cost >= 0</code> 确保至少已找到一个可行计划。如果在第 128 次迭代时尚未找到任何有效计划（所有候选计划均为无效），则继续搜索。</li></ol>
+<ol><li><strong>可行性检查</strong>：<code>cost &gt;= 0</code> 确保至少已找到一个可行计划。如果在第 128 次迭代时尚未找到任何有效计划（所有候选计划均为无效），则继续搜索。</li></ol>
 
-<ol><li><strong>收益/成本权衡</strong>：<code>elapsed > cost * 100μs</code> 是核心的权衡条件。<code>cost</code> 是当前最优计划的估计代价，<code>100μs</code> 是"每代价单位愿意支付的搜索时间"。如果一个计划的代价为 100，则最多愿意花 10ms 来搜索更好的计划。当已用搜索时间超过这个阈值时，搜索提前终止。</li></ol>
+<ol><li><strong>收益/成本权衡</strong>：<code>elapsed &gt; cost * 100μs</code> 是核心的权衡条件。<code>cost</code> 是当前最优计划的估计代价，<code>100μs</code> 是"每代价单位愿意支付的搜索时间"。如果一个计划的代价为 100，则最多愿意花 10ms 来搜索更好的计划。当已用搜索时间超过这个阈值时，搜索提前终止。</li></ol>
 
 <p>这种机制在实际应用中表现良好：对于选择性高的查询（如主键等值查找），优化器很快找到低代价计划并提前终止；对于全表扫描型查询（代价高），优化器会搜索所有排列以确保找到最佳连接顺序。</p>
 
@@ -27902,7 +27902,7 @@ private static int getMaxBruteForceFilters(int filterCount) {
 }
 </code></pre>
 
-<p>条件：<code>P(n, m) * C(n-m, 2) < 2000</code>，其中 <code>P(n, m)</code> 是前 m 个位置的排列数，<code>C(n-m, 2)</code> 是剩余位置的贪心组合数。</p>
+<p>条件：<code>P(n, m) * C(n-m, 2) &lt; 2000</code>，其中 <code>P(n, m)</code> 是前 m 个位置的排列数，<code>C(n-m, 2)</code> 是剩余位置的贪心组合数。</p>
 
 <p>示例（10 表）：</p>
 
@@ -28004,7 +28004,7 @@ private void calculateGenetic(boolean isSelectCommand) {
 <thead><tr><th>特点</th><th>落在代码的哪里</th></tr></thead>
 <tbody>
 <tr><td>迭代次数：最多 500 轮</td><td>循环上限 <code>MAX_GENETIC</code></td></tr>
-<tr><td>变异方式：每 128 轮完全洗牌一次，其余轮次交换两个随机位置</td><td><code>(x & 127) == 0</code> 决定走 <code>shuffleAll()</code> 还是 <code>shuffleTwo()</code></td></tr>
+<tr><td>变异方式：每 128 轮完全洗牌一次，其余轮次交换两个随机位置</td><td><code>(x &amp; 127) == 0</code> 决定走 <code>shuffleAll()</code> 还是 <code>shuffleTwo()</code></td></tr>
 <tr><td>保留最优：新计划更好时更新 <code>best</code> 数组</td><td><code>testPlan()</code> 返回 true 后 <code>arraycopy(list, best)</code></td></tr>
 <tr><td>去重机制：<code>switched</code> BitSet 记下已试过的交换对</td><td><code>shuffleTwo()</code> 返回 false 时转去洗牌</td></tr>
 </tbody>
@@ -31849,7 +31849,7 @@ boolean isOpen() {
 
 <h2 id="92-b-tree-与-page-结构">9.2 B-Tree 与 Page 结构</h2>
 
-<p>MVStore 的 B-Tree 实现由 <code>Page<K,V></code> 抽象类定义，包含两种具体子类：<code>NonLeaf</code>（内部节点）和 <code>Leaf</code>（叶子节点）。</p>
+<p>MVStore 的 B-Tree 实现由 <code>Page&lt;K,V&gt;</code> 抽象类定义，包含两种具体子类：<code>NonLeaf</code>（内部节点）和 <code>Leaf</code>（叶子节点）。</p>
 
 <p><strong>核心文件</strong>: <code>org/h2/mvstore/Page.java</code></p>
 
@@ -31973,7 +31973,7 @@ private int diskSpaceUsed;            // 磁盘空间占用
 <strong class="fig-caption">图 9-8: Page 磁盘序列化格式 (H2 使用大端序 big-endian)</strong>
 
 <p>如图 9-8 所示，反序列化的核心流程（<code>Page.read()</code> 第 594-675 行）：</p>
-<ol><li>读取 <code>pageLength</code> 并校验是否超出 buffer 剩余空间</li><li>读取 <code>check</code> 短整数，计算校验值 <code>chunkId ^ offset ^ pageLength</code> 并对比验证</li><li>解析 <code>pageNo</code>、<code>mapId</code>、<code>keyCount</code>、<code>type</code> 等元数据</li><li>对压缩页面（<code>type & PAGE_COMPRESSED</code>），使用 LZF 或 Deflate 解压</li><li>调用 <code>map.getKeyType().read()</code> 读出键数组</li><li>叶子节点调用 <code>readPayLoad()</code> 读取值数组</li></ol>
+<ol><li>读取 <code>pageLength</code> 并校验是否超出 buffer 剩余空间</li><li>读取 <code>check</code> 短整数，计算校验值 <code>chunkId ^ offset ^ pageLength</code> 并对比验证</li><li>解析 <code>pageNo</code>、<code>mapId</code>、<code>keyCount</code>、<code>type</code> 等元数据</li><li>对压缩页面（<code>type &amp; PAGE_COMPRESSED</code>），使用 LZF 或 Deflate 解压</li><li>调用 <code>map.getKeyType().read()</code> 读出键数组</li><li>叶子节点调用 <code>readPayLoad()</code> 读取值数组</li></ol>
 
 <h3 id="923-压缩写入的决策逻辑">9.2.3 压缩写入的决策逻辑</h3>
 
@@ -33833,7 +33833,7 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
 <p>每个 chunk 的最后一页是元数据 map 的 root page，其位置记录在 chunk header 的 <code>root</code> 字段中。</p>
 <p>元数据 map 存储以下信息：</p>
 
-<ul><li><code>chunk.<id></code>: chunk 元数据（同上 header 内容 + live page 数 + live 最大长度）</li><li><code>map.<id></code>: map 元数据（name、createVersion、type）</li></ul>
+<ul><li><code>chunk.&lt;id&gt;</code>: chunk 元数据（同上 header 内容 + live page 数 + live 最大长度）</li><li><code>map.&lt;id&gt;</code>: map 元数据（name、createVersion、type）</li></ul>
 
 <pre><code>
 Chunk N 的元数据 root page（chunk header 的 root 字段指向这里）
@@ -33970,7 +33970,7 @@ Chunk N 的元数据 root page（chunk header 的 root 字段指向这里）
 <tbody>
 <tr><td>名字后缀为 <code>.</code>（OPEN）</td><td>事务需要回滚，撤销所有未提交的修改</td></tr>
 <tr><td>名字后缀为 <code>-</code>（COMMITTED）</td><td>事务已提交但尚未清理，完成提交流程</td></tr>
-<tr><td>命名约定</td><td><code>undoLog.<transactionId></code>，后缀区分上面两种状态</td></tr>
+<tr><td>命名约定</td><td><code>undoLog.&lt;transactionId&gt;</code>，后缀区分上面两种状态</td></tr>
 </tbody>
 </table>
 
@@ -35369,7 +35369,7 @@ wait(sleep);
 
 </code></pre>
 
-<p>每个 MVMap 的值是一个 <code>VersionedValue<V></code>，包含：</p>
+<p>每个 MVMap 的值是一个 <code>VersionedValue&lt;V&gt;</code>，包含：</p>
 
 <p>VersionedValue<V>:</p>
 <p>  operationId: long    ← 编码 (transactionId << 38 | logId)</p>
@@ -36551,7 +36551,7 @@ void promoteSnapshot() {
 
 <p>如图 10-19 所示，<strong>核心文件</strong>: <code>org/h2/mvstore/RootReference.java</code>, <code>mvstore/MVMap.java</code></p>
 
-<p>MVMap 的根节点使用 <code>AtomicReference<RootReference></code> 管理，这是 MVStore 无锁并发读的核心机制。</p>
+<p>MVMap 的根节点使用 <code>AtomicReference&lt;RootReference&gt;</code> 管理，这是 MVStore 无锁并发读的核心机制。</p>
 
 <h3 id="1051-rootreference-的不可变性">10.5.1 RootReference 的不可变性</h3>
 
@@ -36668,7 +36668,7 @@ public final class RootReference&lt;K,V&gt; {
 
 </code></pre>
 
-<p>如图 10-20 所示，<code>MVMap</code> 的根引用声明为 <code>AtomicReference<RootReference></code>，所有对 B-Tree 结构的修改都通过 CAS 操作完成：</p>
+<p>如图 10-20 所示，<code>MVMap</code> 的根引用声明为 <code>AtomicReference&lt;RootReference&gt;</code>，所有对 B-Tree 结构的修改都通过 CAS 操作完成：</p>
 
 <pre><code>
 // MVMap.java:45-45
@@ -36798,7 +36798,7 @@ private RootReference(RootReference&lt;K,V&gt; r, int attempt) {
 <thead><tr><th>操作</th><th>锁的代价</th></tr></thead>
 <tbody>
 <tr><td>读</td><td>不需要锁，直接读 <code>root.get()</code></td></tr>
-<tr><td>写</td><td>需要获取写锁（CAS 尝试设置 <code>holdCount > 0</code>）</td></tr>
+<tr><td>写</td><td>需要获取写锁（CAS 尝试设置 <code>holdCount &gt; 0</code>）</td></tr>
 <tr><td>重入</td><td>同一个线程可以多次 lock，对应多次 unlock</td></tr>
 </tbody>
 </table>
@@ -40680,7 +40680,7 @@ return p;
 <h3 id="a13-prepared-编译与查询缓存">A.1.3 Prepared 编译与查询缓存</h3>
 
 <p>回到 <code>SessionLocal.prepareLocal()</code>，编译完的 <code>Prepared</code> 被包装成</p>
-<p><code>CommandContainer</code> 并放入会话级 <code>Map<String, Command></code> 缓存。下次同一</p>
+<p><code>CommandContainer</code> 并放入会话级 <code>Map&lt;String, Command&gt;</code> 缓存。下次同一</p>
 <p>SQL 文本进入时，会话先以 <code>sql</code> 为 key 查询缓存命中，并通过 schema 版本号</p>
 <p>比对决定是否需要重编译——DDL 修改了表结构后，旧 Prepared 必须作废</p>
 <p>（详见 §7.3.1、§7.3.6）。等值点查在生产环境通常会反复出现，缓存命中率</p>
@@ -41133,7 +41133,7 @@ COMMIT;                                             -- 步骤 (4)
 <p>位（详见 §4.5 Undo Log 编码格式）。</p>
 
 <p>第二次 PUT 完成后，<code>users</code> 数据 map 中 <code>key=101</code> 的 <code>VersionedValue</code></p>
-<p>变成：<code>operationId=(txId<<40)|1</code>、<code>committedValue=null</code>、</p>
+<p>变成：<code>operationId=(txId&lt;&lt;40)|1</code>、<code>committedValue=null</code>、</p>
 <p><code>currentValue=Row{101, Alice, alice@h2.local}</code>。<code>undoLogs[txId]</code> 长</p>
 <p>度为 2。两次写都已经体现在 <code>MVMap</code> 的内存版本链中，但**对其他事务仍然</p>
 <p>不可见**——可见性最终由后续 <code>commit()</code> 触发的"批量翻转"决定。</p>
@@ -41153,7 +41153,7 @@ COMMIT;                                             -- 步骤 (4)
 <p>(1)<code>flipCommittingTransactionsBit(txId, true)</code> 把"正在提交"位设上；</p>
 <p>(2)<code>notifyAllWaitingTransactions()</code> 唤醒被本事务阻塞的写者；</p>
 <p>(3)<code>markUndoLogAsCommitted(txId, version)</code> 把 Undo Log 子映射重命名为</p>
-<p><code>.undoLog-<id></code>（点改横，作为崩溃恢复时"已成功 mark commit"的语义信号，</p>
+<p><code>.undoLog-&lt;id&gt;</code>（点改横，作为崩溃恢复时"已成功 mark commit"的语义信号，</p>
 <p>详见 §9.7 TransactionStore 的恢复）；(4)遍历 <code>undoLogs[txId]</code>，对每条</p>
 <p><code>Record(mapId, key, oldValue)</code> 调用对应数据 map 的</p>
 <p><code>map.operate(key, null, commitDecisionMaker)</code>；(5)</p>
@@ -41204,7 +41204,7 @@ COMMIT;                                             -- 步骤 (4)
 <p>B-Tree 上 CAS 写入；否则返回 <code>ABORT</code>，跳过该键。</p>
 
 <p>回到运行实例：UPDATE 后 <code>key=101</code> 的 <code>VersionedValue</code> 是</p>
-<p><code>{op=(txId<<40)|1, committed=null, current=Row{Alice,alice@h2.local}}</code>。</p>
+<p><code>{op=(txId&lt;&lt;40)|1, committed=null, current=Row{Alice,alice@h2.local}}</code>。</p>
 <p>扫描第一条 Undo Log（INSERT 那条）时，CommitDecisionMaker 会构造</p>
 <p><code>{op=NO_OP, committed=current, current=current}</code> 并 PUT；扫描第二条</p>
 <p>（UPDATE 那条）时，由于此时 <code>operationId</code> 已经是 <code>NO_OP</code>，</p>
@@ -41249,7 +41249,7 @@ COMMIT;                                             -- 步骤 (4)
 
 <p>虽然 §A.2.5 的 <code>CommitDecisionMaker</code> 是逐键 PUT，但**真正让"看不见</p>
 <p>→看见"瞬间发生**的硬件级原子操作，是 <code>MVMap.operate</code> 内部对</p>
-<p><code>AtomicReference<RootReference></code> 的 <code>compareAndSet</code> 调用</p>
+<p><code>AtomicReference&lt;RootReference&gt;</code> 的 <code>compareAndSet</code> 调用</p>
 <p>（<code>MVMap.java:45</code>、详见 §10.5 CAS 更新机制）。每一次 PUT 都会创建一</p>
 <p>条新版本链 <code>v_new → v_old → ...</code>，并通过 CAS 把 <code>root</code> 指向</p>
 <p><code>v_new</code>；CAS 失败时进入 §10.5.3 的三级退避（spin-wait → yield →</p>
@@ -41470,7 +41470,7 @@ COMMIT;                                             -- 步骤 (4)
 
 <ol><li>**若 BackgroundWriter 在 §A.2.5 完成后、§A.2.8 完成前进程崩溃，</li></ol>
 <p>   下次启动时 H2 如何判断本事务"已经成功 commit"？为什么 Undo Log 子</p>
-<p>   映射的命名从 <code>.undoLog.<id></code> 变成 <code>.undoLog-<id></code> 起到了关键作用？**</p>
+<p>   映射的命名从 <code>.undoLog.&lt;id&gt;</code> 变成 <code>.undoLog-&lt;id&gt;</code> 起到了关键作用？**</p>
 <p>   （提示：详见 §9.7 TransactionStore 的恢复与 §4.5 markUndoLogAsCommitted。）</p>
 
 <ol><li>**为什么 §A.2.6 中 RootReference CAS 是"可见性翻转"的最小不可分</li></ol>
@@ -41495,7 +41495,7 @@ COMMIT;                                             -- 步骤 (4)
 
 <h3 id="a31-崩溃发生场景第-4-个事务写到一半">A.3.1 崩溃发生场景：第 4 个事务写到一半</h3>
 
-<p>在崩溃发生时，进程内存中存在 4 个 Transaction 对象：T1、T2、T3 已经依次调用 <code>TransactionStore.commit()</code> 完成提交（详见 §4.5），它们的 undo log map 后缀已从 <code>.undoLog.<id></code> 重命名为 <code>.undoLog-<id></code> 或被 <code>clear()</code>；T4 调用了 <code>MVMap.put()</code> 写入了若干 VersionedValueUncommitted 节点，并通过 <code>MVStore.commit()</code> 触发了一次检查点（详见 §9.5）。检查点逻辑把 T4 的事务变更打包成 Chunk 4，连同最新的 layoutMap、metaMap root 一起 append 到文件末尾。崩溃恰好发生在 <code>serializeToBuffer()</code> 执行到末尾 Footer 写入阶段，但磁盘扇区原子写入边界尚未跨越。</p>
+<p>在崩溃发生时，进程内存中存在 4 个 Transaction 对象：T1、T2、T3 已经依次调用 <code>TransactionStore.commit()</code> 完成提交（详见 §4.5），它们的 undo log map 后缀已从 <code>.undoLog.&lt;id&gt;</code> 重命名为 <code>.undoLog-&lt;id&gt;</code> 或被 <code>clear()</code>；T4 调用了 <code>MVMap.put()</code> 写入了若干 VersionedValueUncommitted 节点，并通过 <code>MVStore.commit()</code> 触发了一次检查点（详见 §9.5）。检查点逻辑把 T4 的事务变更打包成 Chunk 4，连同最新的 layoutMap、metaMap root 一起 append 到文件末尾。崩溃恰好发生在 <code>serializeToBuffer()</code> 执行到末尾 Footer 写入阶段，但磁盘扇区原子写入边界尚未跨越。</p>
 
 <pre><code>
 ┌──────────────────────────────────────────────────────────────────┐
@@ -41526,7 +41526,7 @@ COMMIT;                                             -- 步骤 (4)
 
 <p>为了让恢复决策更清晰，下面把崩溃发生前后磁盘上的"承诺位"摘录如下。承诺位即决定一段字节是否被恢复流程视为"已存在"的关键校验字段：</p>
 
-<ul><li>File Header 的 <code>fletcher</code> 字段：决定 Block 0 / Block 1 是否参与版本仲裁；</li><li>Chunk Footer 的 <code>fletcher</code> 字段：决定整个 chunk 的所有 page 是否被采纳；</li><li>metaMap 中的 <code>chunk.<id></code> 条目：决定 chunk 是否被纳入 FreeSpaceBitSet 的 used 区间；</li><li>undo log map 名后缀（<code>.</code> 或 <code>-</code>）：决定事务在恢复期是 rollback 还是 commit-redo</li></ul>
+<ul><li>File Header 的 <code>fletcher</code> 字段：决定 Block 0 / Block 1 是否参与版本仲裁；</li><li>Chunk Footer 的 <code>fletcher</code> 字段：决定整个 chunk 的所有 page 是否被采纳；</li><li>metaMap 中的 <code>chunk.&lt;id&gt;</code> 条目：决定 chunk 是否被纳入 FreeSpaceBitSet 的 used 区间；</li><li>undo log map 名后缀（<code>.</code> 或 <code>-</code>）：决定事务在恢复期是 rollback 还是 commit-redo</li></ul>
 
 <p>这些承诺位之间的语义优先级是从外向内的：File Header → Chunk Footer → metaMap chunk 条目 → undo log 名后缀。前一级失败会让后一级的所有信息被丢弃，这是 ACID 原子性"全有或全无"的物理体现（详见 §9.4.4）。</p>
 
@@ -42000,8 +42000,8 @@ chunk:&lt;id&gt;,block:&lt;n&gt;,version:&lt;v&gt;,fletcher:&lt;crc&gt;
 <tr><td><code>tryLock()</code> 退避</td><td>按 <code>availableProcessors()</code> 自适应：<code>onSpinWait()</code> → <code>Thread.yield()</code> → <code>lock.wait(1)</code>；移除 <code>sleep(contention)</code></td><td>高核机器上自旋更久、低核机器更早让步</td></tr>
 <tr><td><code>CursorPos</code> 遍历</td><td><code>traverseDown()</code> 新增 <code>existing CursorPos</code> 参数；<code>sameKeys()</code> 引用相等时连二分查找结果一并重用</td><td>重试路径复用上次遍历结果</td></tr>
 <tr><td>批量删除</td><td>新增 <code>Page.remove(long positionsToRemove)</code> 位掩码批量删除</td><td>一次操作移除多个键值对</td></tr>
-<tr><td>事务关闭判定</td><td><code>isTransactionClosed()</code> 简化为 <code>transactionId <= maxTransactionId</code></td><td>去掉冗余方法调用</td></tr>
-<tr><td>FileStore 流水线</td><td>新增 <code>recentlySaved</code> 队列（<code>LinkedBlockingQueue<Chunk></code>）；元数据延到下一个 chunk 创建时提交；<code>saveRecentChunksInLayout(long)</code> 由 <code>stop()</code> 在终提交前调用</td><td>修复 layout map 不完整导致的 <code>ChunkNotFound</code></td></tr>
+<tr><td>事务关闭判定</td><td><code>isTransactionClosed()</code> 简化为 <code>transactionId &lt;= maxTransactionId</code></td><td>去掉冗余方法调用</td></tr>
+<tr><td>FileStore 流水线</td><td>新增 <code>recentlySaved</code> 队列（<code>LinkedBlockingQueue&lt;Chunk&gt;</code>）；元数据延到下一个 chunk 创建时提交；<code>saveRecentChunksInLayout(long)</code> 由 <code>stop()</code> 在终提交前调用</td><td>修复 layout map 不完整导致的 <code>ChunkNotFound</code></td></tr>
 <tr><td><code>moveChunk</code> 失败</td><td>失败时恢复 chunk 原始 block 位置并释放新分配空间</td><td>移动失败不再泄漏空间</td></tr>
 <tr><td>后台线程识别</td><td><code>isBackupThread</code> 逻辑删除，改由 <code>H2_THREAD_GROUP</code> 线程分组判定</td><td>后台线程身份识别只依赖线程组归属</td></tr>
 </tbody>

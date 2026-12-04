@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 186`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-184，
+> **编号源**：`rf-next = 192`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -35,6 +35,13 @@
 | rf-154 | **Windows job 从未跑完**：`dev` 上的 `windows-latest` job 每次都在 workflow 的 `timeout-minutes` 上被取消（15 分钟时 02:34:46→02:49:57 整点结束），所以 `bookctl.ps1 help` 与 `check.ps1 p0` 两步从未产出结论 | **已落地并在代码里钉住**：①`check_architecture` 的 `WAIT` 判据把 `SLEEP_HOME` 用 `os.path.join` 拼成 `lib\_llm.py`，与归一化后的模块路径永不相等，Windows 上把合法的 `time.sleep` 判违规——改为常量正斜杠路径；②`test_print_pdf` 的两个 `main()` 用例会走真实打印链路，而 CI 的 fast job 只装包不装 chromium——改为按「浏览器能否启动」跳过（本地有浏览器仍照常跑）；③九个 `.ps1` 都 dot-source 的 `scripts/_python.ps1` 统一设 `PYTHONUTF8`／`PYTHONIOENCODING`，不再因打印 ❌ 抛 `UnicodeEncodeError`。**动作**：上限已提到 30 分钟（装依赖 + 4 核跑完整个 P0 档），下一次 `dev` 推送即判据；`workflow_dispatch` 被 token 权限挡回（403），只能靠推送或提权 |
 
 | rf-185 | **`test_render_second_book_end_to_end`（slow 档）的书是「第二本书」的假书，仍按旧布局搭**：它从本书 `meta/`、`manuscript/`、树的 `data/{config,language}` 拷骨架，再把两章正文写进真书的章节文件名；迁移后书名、章节表与目录都对不上了——用例仍会写进旧路径、或者产出的合并稿里一章都没有。同时暴露一处产品缺陷：`to_pdf.py` 的「内容起始页」诊断打印会索引到 `match_counts` 之外（两页的书直接 IndexError），而外层 `except Exception` 把它报成「Outline generation FAILED」 | **已修产品侧**：诊断打印对两端都做边界判断，异常消息改为带类型与位置（`to_pdf.py:275` 的越界不再被藏成一句话）。**待修测试侧**：夹具应改为「按 `book.toml [chapters].files` 声明的前两章写入正文、删掉其余章节与前件/后件」，并断言合并稿的 `#` 标题与 epub 章节数 |
+
+| rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 装一次工具并让它进 CI：本机 `scripts/bootstrap.sh --with-epubcheck`（或 `BOOK_EPUBCHECK=1`），CI 的 slow job 同样装；验收是 `deliver` 后 `dist/epubcheck.json` 存在、`EPUB 阅读侧：已校验` 那行出现，且故意破坏 `toc.ncx` 的一个 `playOrder` 会判红 |
+| rf-187 | **基线评审人允许机器名**：`perf.json` 的 `reviewed.by` 是 `worker`，与「基线必须具名评审人」冲突；`perf_baseline` 只校验非空，没有区分「谁负责」与「谁生成」 | 把两件事拆开：`reviewed.by` 只写承接责任的人，新增 `generated_by`／`assisted_by` 记录机器或 worker；`perf_baseline --reviewed-by` 拒绝空值与非人名清单（`worker`／`bot`／`agent`／`ci`），`--generated-by` 记录自动化。机器照常跑，责任不丢 |
+| rf-188 | **outline 阶段重复抽取整本 PDF（26.6s/次）**：`text-layer` 已抽过 848 页（8.4s）、`verify_pdf` 再抽一次（8.2s），outline 又扫一遍——与 `rf-139` 同一类重复劳动 | 按 `rf-139` 的同一模式复用一次抽取（页文本快照随构建传递或落 `books/<书标识>/tmp` 缓存，键为文件 mtime+size）；验收：`outline` 阶段降到 20s 以下且大纲条目、TOC 页码逐条不变 |
+| rf-189 | **weld 仍是交付最大单项（39s，缓存命中不降）**：缓存只省字体程序构造，逐页内容流改写与整档重存是主成本，而这笔账从来没有分开量过 | 先量：在 `merge_fonts` 里把「逐页改写」与 `document.save` 各记一个阶段读数；再决定是否用增量保存（pikepdf `save(incremental=True)`）或按页批量提交。验收：两个阶段各有读数，且改法前后的逐页文本、页数、字节判据一致 |
+| rf-190 | **交付日志可能没落到树级日志**：本次 TUI 交付后 `logs/bookwright.log` 最后一条仍是 15:01 的门禁失败，没有 deliver 记录，`epubcheck` 的 skip 行也不在其中 | 确认 TUI 子进程的 `BOOK_LOG_DIR` 继承链（`core/actions` → `make.py` → 步骤脚本），并加一条用例：子进程交付后父日志里能看到 `deliver.*` 的行；若确认是 TUI 覆盖了环境变量，改成只在门禁里重定向 |
+| rf-191 | **印刷版仍偏松**：正文 9.7pt、行距系数 1.46、每页 51 行、831 页（`rf-141` 记为取舍，没有棘轮） | `layout_print_lead_target` 与 `layout_print_chars_per_line` 各试一档，量页数、`DENSITY`／`CODE_LEAD` 与字节，选一档后把四个数一起写进 `stability.json` 与 `technical.md` 的版式表 |
 
 ### H3 — 持续监控：兼容残留
 > **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容

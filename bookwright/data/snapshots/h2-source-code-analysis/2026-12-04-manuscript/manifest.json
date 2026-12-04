@@ -1,7 +1,31 @@
 {
-  "archive_sha256": "057590407fffd2b0b2a298056d2ebead204f4782d0f977ecde02d6c787d17ac5",
+  "label": "2026-12-04-manuscript",
   "date": "2026-12-04",
+  "source_archive": "books/h2-source-code-analysis/manuscript",
+  "archive_sha256": "057590407fffd2b0b2a298056d2ebead204f4782d0f977ecde02d6c787d17ac5",
   "edition": "",
+  "identity": {
+    "book": {
+      "slug": "h2-source-code-analysis",
+      "version": "6.6",
+      "edition": ""
+    },
+    "source": {
+      "roots": [
+        {
+          "label": "main",
+          "path": "../h2/src/main",
+          "version": "2.5.259-SNAPSHOT"
+        }
+      ],
+      "version": "2.5.259-SNAPSHOT"
+    },
+    "tool": {
+      "version": "0.5",
+      "config": "21a291698ff1"
+    },
+    "language": "zh"
+  },
   "files": {
     "appendix-a-case-studies.md": {
       "bytes": 105470,
@@ -99,33 +123,9 @@
       "sha256": "1465a47615d68a022577a7746cfa718f55260c4612b71d0c98241024141a791b"
     }
   },
-  "identity": {
-    "book": {
-      "edition": "",
-      "slug": "h2-source-code-analysis",
-      "version": "6.6"
-    },
-    "language": "zh",
-    "source": {
-      "roots": [
-        {
-          "label": "main",
-          "path": "../h2/src/main",
-          "version": "2.5.259-SNAPSHOT"
-        }
-      ],
-      "version": "2.5.259-SNAPSHOT"
-    },
-    "tool": {
-      "config": "116acdb8485a",
-      "version": "0.5"
-    }
-  },
-  "label": "2026-12-04-manuscript",
-  "source_archive": "data/manuscript",
   "totals": {
-    "bytes": 2514464,
     "files": 19,
+    "bytes": 2514464,
     "lines": 40925
   },
   "companions": [
