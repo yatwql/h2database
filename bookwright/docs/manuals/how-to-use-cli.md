@@ -12,7 +12,7 @@ bookwright/scripts/bookctl status              # 书籍 + 配置 + LLM 状态
 bookwright/scripts/bookctl analyze             # 源码 → 手稿：默认只刷新事实块，正文不动
 bookwright/scripts/bookctl analyze-llm         # 同上，并给新写/重写的章节用 LLM 起草导读/小结
 bookwright/scripts/bookctl analyze --refresh-facts   # 显式声明“只刷事实块”（与默认同义，脚本直调时用）
-bookwright/scripts/bookctl analyze --force     # 整篇重写（先备份到 books/<书标识>/tmp/generated-backup/）
+bookwright/scripts/bookctl analyze --force     # 整篇重写（旧正文会先备份，见《怎么用》§2）
 bookwright/scripts/bookctl build               # 手稿 → 合并 Markdown + HTML
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
