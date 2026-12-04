@@ -1,9 +1,91 @@
 # 脚本与命令参考
 
-> 维度：**参考——全部可执行入口与参数的唯一清单**
+> 维度：**参考——全部可执行入口与参数的字典**
 > 软件：bookwright — 源码分析成书工具 v0.5
-> 全部可执行入口的唯一清单。日常优先用 `bookwright/scripts/` 下的封装脚本，不必直接
-> 和 Python 解释器打交道；需要细粒度控制时再用 `make.py` 或分层脚本。
+> **定位**：按用途分类的脚本字典——日常封装、编排与报告、单入口、渠道、领域、生成、手稿、门禁、交付，
+> 每条写清「干什么、怎么跑、判什么」。**怎么用这本书**见 `how-to-use.md`，**配置怎么改**见 `how-to-config.md`；
+> 本文件只回答「某个命令干什么」。
+> 全部可执行入口的唯一清单。日常优先用 `bookwright/scripts/` 下的封装脚本，不必直接和 Python 解释器打交道；
+> 需要细粒度控制时再用 `make.py` 或分层脚本。
+
+## 目录
+
+- [命名约定](#1-命名约定)
+- [一览](#一览)
+- [日常封装脚本](#2-日常封装脚本bookwrightscripts)
+- [单入口 `make.py`](#3-单入口-srcpythonmakepy)
+- [渠道入口](#4-渠道入口-srcpythonapp)
+- [领域层](#5-领域层-srcpythoncore)
+- [源码 → 手稿](#6-源码--手稿-srcpythoningest)
+- [手稿维护](#7-手稿维护-srcpythonmanuscript)
+- [质量门禁](#8-质量门禁-srcpythonaudit)
+- [交付渲染](#9-交付渲染-srcpythonrender)
+- [公共库](#10-公共库-srcpythonlib不是入口)
+- [该用哪个](#11-该用哪个)
+- [按需执行的工具脚本](#按需执行的工具脚本)
+
+## 一览
+
+| 命令 | 分类 | 一句话 |
+| --- | --- | --- |
+| `scripts/bookctl` | 封装 | 统一分发器，`<action>` 转发到 `app/cli.py` |
+| `scripts/launch.sh` | 封装 | 交互入口：默认 TUI，`cli <action>` / `web` 切渠道 |
+| `scripts/bootstrap.sh` | 封装 | 建 `.venv`、装依赖与浏览器；`--with-epubcheck` 另装阅读侧校验工具 |
+| `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
+| `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
+| `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的四份配置 + 派生 `style.json` |
+| `scripts/check-fast.sh` | 封装 | P0：ruff + 结构门禁 + 单元套件，每次提交跑 |
+| `scripts/check-full.sh` | 封装 | P1：全部门禁 |
+| `scripts/check-release.sh` | 封装 | P2：完整档 + 慢档 + 顺序依赖 + `deliver` |
+| `scripts/check-quick.sh` | 封装 | 只判当前 diff 能坏什么（~3 秒） |
+| `scripts/check-code.sh` | 封装 | 只跑工具链源码该跑的门禁 |
+| `scripts/check-docs.sh` | 封装 | 只跑文档与手稿该跑的门禁 |
+| `scripts/check-tests.sh` | 封装 | 只跑测试源码该跑的门禁 |
+| `scripts/check-churn.sh` | 封装 | 列出格式 churn（`git diff -w` 后消失）的文件，提交前复原 |
+| `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
+| `scripts/check.sh` | 封装 | 档位入口 `p0\|p1\|p2`，其余参数透传 |
+| `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
+| `scripts/install-hooks.sh` | 封装 | 把 `core.hooksPath` 指到 `.githooks/`（pre-commit=P0，pre-push=P1） |
+| `scripts/eval-score.sh` | 封装 | 六维发布评分，`--json` 出机读 |
+| `scripts/test-eval-coverage.sh` | 封装 | 覆盖率 + 棘轮 |
+| `scripts/test-eval-order.sh` | 封装 | 顺序依赖探测（正序/逆序各跑一次） |
+| `src/python/check_runner.py` | 编排 | 档位编排器，本地与 CI 共用；日记与 JSON 摘要 |
+| `src/python/test_report.py` | 报告 | 测试报告：跑、重跑失败项、收集、耗时对比、清理 |
+| `src/python/release.py` | 发布 | 工具链发布清单与标签（只认 `TOOL_VERSION`） |
+| `src/python/audit/failure_extract.py` | 报告 | 从长日志收出「哪个用例、什么原因」 |
+| `src/python/make.py` | 单入口 | 按组串起下层脚本：`check`／`build`／`test`／`cover`／`report`／`deliver`／`doctor` |
+| `src/python/app/cli.py` | 渠道 | 单次执行动作 |
+| `src/python/app/tui.py` | 渠道 | 交互菜单；`--once <action>` 脚本化 |
+| `src/python/app/web.py` | 渠道 | 本机 Web 控制台 |
+| `src/python/core/actions.py` | 领域 | 动作执行的唯一实现，三个渠道共用 |
+| `src/python/core/menu.py` | 领域 | 菜单模型、确认策略、运行回报 |
+| `src/python/core/settings.py` | 领域 | 可改配置项的读写与校验 |
+| `src/python/core/scaffold.py` | 领域 | 新书脚手架（`new-book.sh` 的实现） |
+| `src/python/core/draft_paragraph.py` | 领域 | 按读者侧读数挑最弱章节，起草一段并写成提案 |
+| `src/python/core/apply_proposal.py` | 领域 | 提案落稿闸门（契约 + 事实位 + 读者侧不降） |
+| `src/python/ingest/digest.py` | 生成 | 源码树 → `state/source-inventory.json` |
+| `src/python/ingest/outline.py` | 生成 | 清单 → 章节大纲 |
+| `src/python/ingest/chapters.py` | 生成 | 大纲 → 手稿（`--force` 覆盖正文） |
+| `src/python/ingest/figureblocks.py` | 生成 | 依赖图 / 调用链写进 `generated:figure` 块 |
+| `src/python/manuscript/cover.py` | 手稿 | 量封面统计与「源代码信息」表，写成令牌的事实 |
+| `src/python/manuscript/glossary.py` | 手稿 | 术语表生成、覆盖率、章节引用校验 |
+| `src/python/manuscript/index.py` | 手稿 | 索引生成与层级检查 |
+| `src/python/manuscript/snapshot.py` | 手稿 | 历史稿/产物冻结为只读快照，`verify`／`link`／`diff` |
+| `src/python/manuscript/excerpt.py` | 手稿 | 源码摘录工具：粘贴块、核对、按源码重定位 |
+| `src/python/manuscript/baselines.py` | 手稿 | 基线账本：列出形态与归属门禁 |
+| `src/python/audit/*.py` | 门禁 | 四十个门禁与报告脚本，逐条见 §8 |
+| `src/python/render/merge.py` | 交付 | 章节 → 合并 Markdown |
+| `src/python/render/to_html.py` | 交付 | 合并 Markdown → HTML |
+| `src/python/render/to_pdf.py` | 交付 | HTML → 标准 PDF（大纲、TOC 页码、文本层） |
+| `src/python/render/print_pdf.py` | 交付 | 印刷版 PDF（章首横幅、点线目录） |
+| `src/python/render/to_epub.py` | 交付 | HTML → EPUB |
+| `src/python/render/verify_pdf.py` | 交付 | PDF 判据（两版同一套规则） |
+| `src/python/render/verify_epub.py` | 交付 | EPUB 结构判据 |
+| `src/python/render/epubcheck.py` | 交付 | EPUB 阅读侧校验（缺工具即跳过并说明） |
+| `src/python/render/pdf_size.py` | 交付 | 体积步骤：只重写文件结构，字体不动 |
+| `src/python/lib/*.py` | 公共库 | 不是入口，见 §10 |
+
+门禁逐条不在这里再列一遍：§8 是它们唯一的表（同一件事不写两处）。
 
 ## 1. 命名约定
 
