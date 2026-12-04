@@ -57,7 +57,7 @@ class SvgFigureTest(unittest.TestCase):
     def test_no_timestamp_random_id_or_external_reference(self):
         payload = self.svg.from_text(FIGURE)
         # the namespace is the one allowed URL; an external reference is not
-        self.assertNotIn('<image', payload)
+        self.assertNotIn("<image", payload)
         self.assertNotIn("xlink:href", payload)
         self.assertNotIn("<script", payload)
         self.assertNotRegex(payload, r'id="[0-9a-f]{6,}"')

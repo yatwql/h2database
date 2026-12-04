@@ -68,9 +68,13 @@ def pairs(pattern: str | None = None) -> list[dict]:
     return found
 
 
-def expected_body(item: dict) -> str:
+def expected_body(item: dict, paths: bool = False) -> str:
     """The SVG this figure's fence should have produced."""
-    return svgfigures.from_text(item["body"])
+    return (
+        svgfigures.from_text_with_paths(item["body"])
+        if paths
+        else svgfigures.from_text(item["body"])
+    )
 
 
 def drift(pattern: str | None = None) -> list[dict]:
@@ -83,17 +87,21 @@ def drift(pattern: str | None = None) -> list[dict]:
         if path is None or not os.path.isfile(path):
             out.append({"figure": item["figure"], "asset": item["asset"], "reason": "missing"})
             continue
-        with open(path, encoding="utf-8") as handle:
-            if handle.read() != expected_body(item):
+        # `read_text` turns an unreadable asset into one message instead of a traceback
+        payload = _fsutil.read_text(path)
+        # either rendering is acceptable, as long as the file is one of them
+        if payload not in (expected_body(item), expected_body(item, paths=True)):
                 out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})
     return out
 
 
-def write_asset(item: dict) -> str:
+def write_asset(item: dict, paths: bool = False) -> str:
     path = _config.current().diagram_asset(item["asset"])
     if path is None:
         raise _errors.ToolError(f"error: {item['figure']}: 资产路径不可用：{item['asset']}")
-    return svgfigures.write(item["body"], path)
+    _fsutil.ensure_dir(path)
+    _fsutil.write_text(path, expected_body(item, paths=paths))
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,6 +112,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapter", help="manuscript file the figure lives in")
     parser.add_argument("--figure", help="labelled 图 N-M to (re)write")
     parser.add_argument("--svg", action="store_true", help="write the asset from its fence")
+    parser.add_argument(
+        "--paths",
+        action="store_true",
+        help="draw the labels as outlines instead of <text> (no font needed at render time)",
+    )
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
@@ -121,13 +134,17 @@ def main(argv: list[str] | None = None) -> int:
         if not item["asset"]:
             print(f"error: {item['figure']} 没有图片引用，无从写资产", file=sys.stderr)
             return 2
-        path = write_asset(item)
+        path = write_asset(item, paths=args.paths)
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
     problems = drift(args.target)
     if args.json:
-        print(json.dumps({"drift": problems, "pairs": len(pairs(args.target))}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"drift": problems, "pairs": len(pairs(args.target))}, ensure_ascii=False, indent=2
+            )
+        )
         return 0 if not problems else 1
     if problems:
         for item in problems:

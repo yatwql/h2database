@@ -67,5 +67,3 @@ def _fence_end(lines: list[str], start: int) -> int | None:
         if lines[index].lstrip().startswith(fence):
             return index + 1
     return None
-
-

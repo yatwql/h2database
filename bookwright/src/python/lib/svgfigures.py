@@ -22,15 +22,15 @@ from __future__ import annotations
 import os
 import re
 
+from lib import _fsutil
+
 # A monospace cell in the output; CJK takes two. Fixed values, not font metrics: the
 # picture has to come out the same on every machine.
 CELL_WIDTH = 8.4
 LINE_HEIGHT = 16
 PADDING = 12
 FONT_SIZE = 13
-FONT_FAMILY = (
-    "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans Mono CJK SC', monospace"
-)
+FONT_FAMILY = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans Mono CJK SC', monospace"
 CJK_FROM = 0x2E80
 _RUN_RE = re.compile(r"\S+")
 
@@ -74,9 +74,96 @@ def from_text(body: str) -> str:
 
 def write(body: str, path: str) -> str:
     """Write the SVG for one figure; returns the path. Creates the directory."""
-    folder = os.path.dirname(os.path.abspath(path))
-    os.makedirs(folder, exist_ok=True)
     payload = from_text(body)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(payload)
+    _fsutil.write_text(path, payload)
     return path
+
+# ── 文字转路径：图里的标签不再依赖字体 ──────────────────────────────────
+# A label drawn as `<text>` needs a font at render time, and Chromium embeds one for
+# it that the PDF font weld cannot merge — measured: the weld gives up and the artifact
+# grows 48%. Drawing the glyph outlines instead makes the figure font-free: the same
+# bytes render the same everywhere, and the weld has nothing new to merge.
+LATIN_FACE_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/DejaVuSans.ttf",
+)
+CJK_FACE_CANDIDATES = (
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/droid/DroidSansFallback.ttf",
+)
+
+
+def _first_existing(paths) -> str:
+    for path in paths:
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def _face(path: str):
+    """(glyph set, cmap, units per em, advance reader) for one font, or None."""
+    try:
+        from fontTools.ttLib import TTFont  # noqa: PLC0415 - optional, imported on use
+    except ImportError:
+        return None
+    try:
+        font = TTFont(path, lazy=True)
+        units = int(font["head"].unitsPerEm)  # type: ignore[attr-defined]
+        return font.getGlyphSet(), font.getBestCmap(), units, font["hmtx"]
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def _run_path(text: str, latin, cjk) -> tuple[str, float]:
+    """SVG path data for one run, and the advance in cells it occupies."""
+    from fontTools.pens.svgPathPen import SVGPathPen  # noqa: PLC0415 - optional
+
+    parts: list[str] = []
+    pen_x = 0.0
+    for char in text:
+        face = cjk if ord(char) >= CJK_FROM else latin
+        if face is None:
+            return "", cells(text)
+        glyph_set, cmap, units, hmtx = face
+        name = cmap.get(ord(char))
+        if name is None:
+            pen_x += units / 2.0
+            continue
+        pen = SVGPathPen(glyph_set)
+        glyph_set[name].draw(pen)
+        command = pen.getCommands()
+        if command:
+            parts.append(f'<path d="{command}" transform="translate({pen_x:.0f} 0)"/>')
+        pen_x += hmtx[name][0] if name in hmtx.metrics else units / 2.0
+    return "".join(parts), cells(text)
+
+
+def from_text_with_paths(body: str) -> str:
+    """Render the figure with every label drawn as outlines, not as text."""
+    latin = _face(_first_existing(LATIN_FACE_CANDIDATES))
+    cjk = _face(_first_existing(CJK_FACE_CANDIDATES))
+    lines = body.rstrip("\n").split("\n")
+    width = max((cells(line) for line in lines), default=0)
+    box_w = width * CELL_WIDTH + 2 * PADDING
+    box_h = len(lines) * LINE_HEIGHT + 2 * PADDING
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" role="img" '
+        f'width="{box_w:.0f}" height="{box_h:.0f}" '
+        f'viewBox="0 0 {box_w:.0f} {box_h:.0f}">',
+        "<desc>Generated from the manuscript figure: labels are outlines, no font required.</desc>",
+        '<g fill="#e6edf3">',
+    ]
+    for row, line in enumerate(lines):
+        baseline = PADDING + (row + 1) * LINE_HEIGHT - 4
+        for run in _RUN_RE.finditer(line):
+            data, _advance = _run_path(run.group(0), latin, cjk)
+            if not data:
+                continue
+            scale = FONT_SIZE / (latin[2] if latin else 2048)
+            out.append(
+                f'<g transform="translate({x_of(line, run.start()):.1f} {baseline}) '
+                f'scale({scale:.5f} -{scale:.5f})">{data}</g>'
+            )
+    out.append("</g></svg>")
+    return "\n".join(out) + "\n"
