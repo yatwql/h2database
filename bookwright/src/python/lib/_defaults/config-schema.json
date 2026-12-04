@@ -1,45 +1,64 @@
 {
- "open_tables": {
-  "book.toml": [
-   "chapters.packages",
-   "chapters.titles",
-   "chapters.numbering",
-   "chapters.coverage",
-   "chapters.blurbs",
-   "llm.prompts",
-   "llm_tasks.default",
-   "llm_tasks.tasks"
-  ],
-  "base.json": [
-   "baselines",
-   "reports",
-   "sources.suffixes"
-  ],
-  "style.json": [
-   "captions.presets",
-   "style_rules",
-   "claims.markers",
-   "prose.forbid_phrases",
-   "prose.sections",
-   "content_depth"
-  ],
-  "llm_settings.json": [
-   "scenarios",
-   "generation"
-  ],
-  "llm_provider.json": [
-   "providers",
-   "routing.scenario"
-  ]
- },
  "entries": {
+  "base.json": {
+   "archive.dir": "lib/_config.py",
+   "archive.retention_days": "lib/_log.py",
+   "logging.dir": "lib/_config.py",
+   "logging.level": "lib/_log.py",
+   "logging.retention_days": "lib/_log.py",
+   "paths.snapshots": "lib/_config.py",
+   "sources.languages": "lib/_config.py",
+   "sources.package_prefix": "audit/doc_drift.py",
+   "sources.suffixes.c": "manuscript/excerpt.py",
+   "sources.suffixes.go": "manuscript/excerpt.py",
+   "sources.suffixes.java": "lib/_config.py",
+   "sources.suffixes.kotlin": "manuscript/excerpt.py",
+   "sources.suffixes.python": "manuscript/excerpt.py",
+   "sources.suffixes.rust": "manuscript/excerpt.py",
+   "sources.tool_version": "lib/_book_versions.py",
+   "sources.version": "lib/_config.py",
+   "toolchain.ascii_max_cols": "audit/diagrams.py",
+   "toolchain.balance_max_min_ratio": "audit/balance.py",
+   "toolchain.book_vocabulary": "audit/check_architecture.py",
+   "toolchain.content_floor_ratio": "audit/content_volume.py",
+   "toolchain.content_profile": "audit/content_volume.py",
+   "toolchain.coverage_fail_under": "audit/health.py",
+   "toolchain.coverage_min_per_file": "make.py",
+   "toolchain.epub_max_mb": "render/verify_epub.py",
+   "toolchain.epub_size_ratio": "audit/content_volume.py",
+   "toolchain.font_stack_mono": "render/html_shell.py",
+   "toolchain.font_stack_sans": "render/html_shell.py",
+   "toolchain.function_length_warn": "audit/health.py",
+   "toolchain.optional_imports": "audit/typecheck.py",
+   "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
+   "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",
+   "toolchain.pdf_font_merge": "render/pdf_font_merge.py",
+   "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
+   "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
+   "toolchain.pdf_max_mb": "render/verify_pdf.py",
+   "toolchain.pdf_optimize": "render/pdf_split.py",
+   "toolchain.pdf_page_height": "render/verify_pdf.py",
+   "toolchain.pdf_page_ratio": "audit/content_volume.py",
+   "toolchain.pdf_page_tolerance": "render/verify_pdf.py",
+   "toolchain.pdf_page_width": "render/verify_pdf.py",
+   "toolchain.pdf_page_workers": "lib/pdf_pages.py",
+   "toolchain.pdf_shrink": "render/pdf_size.py",
+   "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
+   "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
+   "toolchain.pdf_type3_max": "render/verify_pdf.py",
+   "toolchain.step_timeout_s": "make.py",
+   "toolchain.test_timeout_s": "make.py",
+   "toolchain.test_workers": "check_runner.py"
+  },
   "book.toml": {
+   "book.defaults": "lib/_config.py",
    "book.merged_name": "lib/_config.py",
    "book.title": "lib/_config.py",
    "book.version": "lib/_config.py",
    "chapters.back_glob": "lib/_config.py",
    "chapters.files": "lib/_config.py",
    "chapters.front_glob": "lib/_config.py",
+   "cover.changed_note": "manuscript/cover.py",
    "cover.changed_row": "manuscript/cover.py",
    "cover.files_row": "manuscript/cover.py",
    "cover.lines_row": "manuscript/cover.py",
@@ -47,6 +66,7 @@
    "cover.test_lines_row": "manuscript/cover.py",
    "cover.total_row": "manuscript/cover.py",
    "cover.version_row": "manuscript/cover.py",
+   "default_edition": "lib/_config.py",
    "editing.elements.callouts.enabled": "audit/editorial.py",
    "editing.elements.callouts.markers": "audit/editorial.py",
    "editing.elements.callouts.min_items": "audit/editorial.py",
@@ -76,11 +96,13 @@
    "llm.ingest_prose": "lib/_config.py",
    "paths.baselines": "lib/_config.py",
    "paths.book": "lib/_config.py",
+   "paths.cache": "lib/_config.py",
    "paths.cover_image": "render/verify_epub.py",
    "paths.dist": "lib/_config.py",
    "paths.docs": "lib/_config.py",
    "paths.library": "lib/_config.py",
    "paths.manuscript": "lib/_config.py",
+   "paths.srcref": "lib/_config.py",
    "paths.state": "lib/_config.py",
    "paths.templates": "lib/_config.py",
    "paths.tmp": "lib/_config.py",
@@ -95,57 +117,32 @@
    "project.source_upstream": "lib/_facts.py",
    "sections.per_chapter": "lib/_config.py",
    "sources.pom_root": "lib/_book_versions.py",
+   "sources.ref": "lib/_config.py",
+   "sources.repo": "lib/_config.py",
    "sources.src_main": "lib/_config.py",
    "sources.test_root": "manuscript/cover.py",
    "sources.version": "lib/_config.py"
   },
-  "base.json": {
-   "paths.snapshots": "lib/_config.py",
-   "sources.package_prefix": "audit/doc_drift.py",
-   "sources.languages": "lib/_config.py",
-   "sources.suffixes.java": "lib/_config.py",
-   "sources.suffixes.python": "manuscript/excerpt.py",
-   "sources.suffixes.rust": "manuscript/excerpt.py",
-   "sources.suffixes.kotlin": "manuscript/excerpt.py",
-   "sources.suffixes.go": "manuscript/excerpt.py",
-   "sources.suffixes.c": "manuscript/excerpt.py",
-   "toolchain.coverage_fail_under": "audit/health.py",
-   "toolchain.pdf_max_mb": "render/verify_pdf.py",
-   "toolchain.epub_max_mb": "render/verify_epub.py",
-   "toolchain.ascii_max_cols": "audit/diagrams.py",
-   "toolchain.pdf_page_width": "render/verify_pdf.py",
-   "toolchain.pdf_page_height": "render/verify_pdf.py",
-   "toolchain.pdf_page_tolerance": "render/verify_pdf.py",
-   "toolchain.content_floor_ratio": "audit/content_volume.py",
-   "toolchain.pdf_page_ratio": "audit/content_volume.py",
-   "toolchain.epub_size_ratio": "audit/content_volume.py",
-   "toolchain.content_profile": "audit/content_volume.py",
-   "toolchain.step_timeout_s": "make.py",
-   "toolchain.test_timeout_s": "make.py",
-   "toolchain.test_workers": "check_runner.py",
-   "toolchain.coverage_min_per_file": "make.py",
-   "toolchain.function_length_warn": "audit/health.py",
-   "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
-   "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
-   "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
-   "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",
-   "toolchain.pdf_type3_max": "render/verify_pdf.py",
-   "toolchain.font_stack_sans": "render/html_shell.py",
-   "toolchain.font_stack_mono": "render/html_shell.py",
-   "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
-   "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
-   "toolchain.pdf_optimize": "render/pdf_split.py",
-   "toolchain.pdf_font_merge": "render/pdf_font_merge.py",
-   "toolchain.pdf_shrink": "render/pdf_size.py",
-   "toolchain.pdf_page_workers": "lib/pdf_pages.py",
-   "toolchain.balance_max_min_ratio": "audit/balance.py",
-   "toolchain.optional_imports": "audit/typecheck.py",
-   "toolchain.book_vocabulary": "audit/check_architecture.py",
-   "logging.level": "lib/_log.py",
-   "logging.dir": "lib/_config.py",
-   "logging.retention_days": "lib/_log.py",
-   "archive.dir": "lib/_config.py",
-   "archive.retention_days": "lib/_log.py"
+  "llm_provider.json": {
+   "default_provider": "lib/_llm.py",
+   "routing.scenario.chapter-draft.provider": "lib/_llm.py",
+   "routing.scenario.chapter-draft.thinking": "lib/_llm.py",
+   "routing.scenario.chapter-polish.provider": "lib/_llm.py",
+   "routing.scenario.chapter-polish.thinking": "lib/_llm.py",
+   "routing.scenario.review.provider": "lib/_llm.py",
+   "routing.scenario.review.thinking": "lib/_llm.py",
+   "routing.scenario.summary.provider": "lib/_llm.py",
+   "routing.scenario.summary.thinking": "lib/_llm.py",
+   "thinking_levels": "lib/_llm.py"
+  },
+  "llm_settings.json": {
+   "daily_cost_limit": "lib/_llm.py",
+   "defaults.max_tokens": "lib/_llm.py",
+   "defaults.temperature": "lib/_llm.py",
+   "defaults.thinking": "lib/_llm.py",
+   "defaults.timeout_s": "lib/_llm.py",
+   "policy.llm_scenarios": "audit/llm_policy.py",
+   "policy.note": "lib/_baseline.py"
   },
   "style.json": {
    "_schema.note": "lib/_baseline.py",
@@ -217,27 +214,6 @@
    "thresholds.index_sub_min": "manuscript/index.py",
    "thresholds.index_total_min": "manuscript/index.py",
    "thresholds.ledger_growth": "audit/file_length.py"
-  },
-  "llm_settings.json": {
-   "daily_cost_limit": "lib/_llm.py",
-   "defaults.temperature": "lib/_llm.py",
-   "defaults.max_tokens": "lib/_llm.py",
-   "defaults.timeout_s": "lib/_llm.py",
-   "defaults.thinking": "lib/_llm.py",
-   "policy.note": "lib/_baseline.py",
-   "policy.llm_scenarios": "audit/llm_policy.py"
-  },
-  "llm_provider.json": {
-   "default_provider": "lib/_llm.py",
-   "routing.scenario.chapter-draft.provider": "lib/_llm.py",
-   "routing.scenario.chapter-draft.thinking": "lib/_llm.py",
-   "routing.scenario.chapter-polish.provider": "lib/_llm.py",
-   "routing.scenario.chapter-polish.thinking": "lib/_llm.py",
-   "routing.scenario.summary.provider": "lib/_llm.py",
-   "routing.scenario.summary.thinking": "lib/_llm.py",
-   "routing.scenario.review.provider": "lib/_llm.py",
-   "routing.scenario.review.thinking": "lib/_llm.py",
-   "thinking_levels": "lib/_llm.py"
   }
  },
  "ignored": [
@@ -246,5 +222,42 @@
   "_source",
   "_fetched",
   "_fx_note"
- ]
+ ],
+ "open_tables": {
+  "base.json": [
+   "baselines",
+   "reports",
+   "sources.suffixes"
+  ],
+  "book.toml": [
+   "chapters.blurbs",
+   "chapters.coverage",
+   "chapters.numbering",
+   "chapters.packages",
+   "chapters.titles",
+   "editions",
+   "llm.prompts",
+   "llm_tasks.default",
+   "llm_tasks.tasks"
+  ],
+  "llm_provider.json": [
+   "providers",
+   "routing.book",
+   "routing.chapter",
+   "routing.scenario"
+  ],
+  "llm_settings.json": [
+   "generation",
+   "scenarios"
+  ],
+  "style.json": [
+   "captions.presets",
+   "claims.markers",
+   "content_depth",
+   "diagrams",
+   "prose.forbid_phrases",
+   "prose.sections",
+   "style_rules"
+  ]
+ }
 }

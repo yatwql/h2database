@@ -217,7 +217,8 @@ class Config(BookVersions):
         self.root = os.path.abspath(root or resolve_book_root())
         self.config_dir = os.path.join(self.root, "data", "config")
         # book.toml sits at a fixed spot: it is what declares the [paths] overrides.
-        self.book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        # both layouts a book may use are accepted here, not only the standard one
+        self.book_toml = config_file_of(self.root) or os.path.join(self.root, BOOK_MARKER)
         self.base_policy_path = os.path.join(self.config_dir, "base.json")
         self.style_policy_path = os.path.join(self.config_dir, "style.json")
         # Legacy single-file policy, still honoured when the split files are absent.

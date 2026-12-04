@@ -633,8 +633,7 @@ def new_book(reader=input) -> str:
 
 def switch_book(root: str) -> str:
     """Make ``root`` the active book for the rest of the session."""
-    marker = os.path.join(root, "data", "book", "book.toml")
-    if not os.path.isfile(marker):
+    if not _config.config_file_of(root):
         return _c(f"没有找到 book.toml：{root}", PALETTE["warn"])
     os.environ["BOOK_ROOT"] = root
     _config.reset(_config.Config(root))
@@ -707,8 +706,7 @@ def _guard_book(args) -> int:
     """
     if args.book:
         os.environ["BOOK_ROOT"] = os.path.abspath(args.book)
-        marker = os.path.join(os.environ["BOOK_ROOT"], "data", "book", "book.toml")
-        if not os.path.isfile(marker):
+        if not _config.config_file_of(os.environ["BOOK_ROOT"]):
             print(f"error: 没找到 book.toml，试过 {os.environ['BOOK_ROOT']}", file=sys.stderr)
             return 2
     if args.edition:

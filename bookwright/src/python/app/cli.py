@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         book, code = _book_from_dir(args.books_dir)
         if code:
             return code
-    if not os.path.isfile(os.path.join(book, "data", "book", "book.toml")):
+    if not _config.config_file_of(book):
         sys.stderr.write(f"error: 没找到 book.toml，试过 {book}\n")
         return 2
     selection = {"book": book, "edition": args.edition}

@@ -247,7 +247,7 @@ def _check_density(report: Report, pdf_path: str) -> None:
     """
     try:
         from render import pdf_metrics  # noqa: PLC0415 - only needed for this check
-    except Exception:
+    except ImportError:
         report.add("DENSITY", True, "pdf_metrics unavailable, skipped")
         return
     metrics = pdf_metrics.measure(pdf_path)
@@ -327,7 +327,7 @@ def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False
     """
     try:
         from render import pdf_text_layer  # noqa: PLC0415 - only needed for this check
-    except Exception:
+    except ImportError:
         report.add("TEXT_LAYER", True, "text-layer check unavailable, skipped")
         return
     source = pdf_text_layer.source_counts(_config.merged_md())

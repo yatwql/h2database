@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 166`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-165，
+> **编号源**：`rf-next = 179`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-178，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,6 +32,16 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-169 | **`make.py` 只剩 1 行余量**（999/1000） | 覆盖率六函数移进 `lib/_coverage.py`，`make.py` 同名再导出，`test_make.py` 的 patch 目标跟着改 |
+| rf-170 | **覆盖率基线路径两份答案**：`audit/health.py:32` 自拼，`make.coverage_baseline_path()` 经 `_baseline.path_for`，`--edition` 下不同 | 统一走 `_baseline.path_for("coverage")` |
+| rf-171 | **文档门禁手写 `docs/` 路径**，而 `[paths] docs` 是配置键且已有单一读取方 | 改经 `_config.docs_dir()` |
+| rf-172 | **每步超时预算三个家三个值**（`STEP_TIMEOUT_SECONDS`/`STEP_TIMEOUT_S`/`TEST_TIMEOUT_S`），只有一个读配置 | 收敛到单一配置键 |
+| rf-173 | **代码回退值与已登记默认值互相矛盾**（同一事实两处不同数） | 逐个对齐，能删的回退就删 |
+| rf-174 | **打包后缀表落后于适配器注册表**，不一致时静默 | 从注册表生成，或用一致性测试钉住 |
+| rf-175 | **四个 `[toolchain]` 阈值只在代码里**,配置文件无值、`config_schema` 看不见 | 写进 `base.json` 并登记 |
+| rf-176 | **`doc_files()` 两处逐字重复；基线信封在 `_baseline.save_at` 旁又实现一份** | 各自收敛 |
+| rf-177 | **风格子检查分不清「干净」与「崩了」**：`audit/style.py` 导入失败只打 stderr，上层报「无风格问题」 | 子检查失败判红 |
+| rf-178 | **空旋钮与看不见的变量**：`prose.tone`／`prose.audience` 无读取方；`BOOK_WELD_CACHE` 不在环境登记测试视野；`_schema.version`／`_schema.note` 无人读 | 删键或补读取方/登记 |
 | rf-154 | **Windows CI job 从未真正执行过**：`windows-latest` 的 job（跑 `bookctl.ps1` 与 `check.ps1 p0`）只在 `master`／标签／向 master 的 PR 上触发，而日常只推 `dev`；文档里「`.ps1` 包装器有证据」这句话因此仍未兑现 | **动作**：开一次 `dev → master` 的草稿 PR 触发该 job（不合并）；或把触发条件临时加上 `dev`。验收：Actions 里那次运行绿，`bookctl.ps1 help` 与 `check.ps1 p0` 两步都有日志；失败则据日志修包装器。**触发已加**（`on.push.branches: [master, dev]`，重活的 `if` 不变）。**首次运行（dev 推送）的结果**：`windows-latest` job 在 `check.ps1 p0` 一步失败，原因是 `UnicodeEncodeError: charmap codec can't encode \u274c`——门禁输出的 ❌ 在 Windows 控制台编码下写不出去。**修法**：`scripts/_python.ps1`（九个 `.ps1` 都 dot-source 它）统一设 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`，子进程继承；下一次 dev 推送的运行即验证。验收改为「`dev` 上那次运行的 windows job 绿、两步都有日志」——首次运行的结果在 Actions 里，失败则按日志修包装器 |
 
 ### H3 — 持续监控：兼容残留。**第二次运行**（UTF-8 修好后）暴露两处只在 CI 出现的问题，均已修：①`check_architecture` 的 `WAIT` 判据把 `SLEEP_HOME` 用 `os.path.join` 拼成 `lib\_llm.py`，与归一化后的模块路径永不相等，Windows 上把合法的 `time.sleep` 判成违规；②`test_print_pdf` 的两个 `main()` 用例会走真实打印链路，CI 的 fast job 只装包不装 chromium，现在按「浏览器能不能启动」跳过（本地有浏览器仍照常跑）。**结论**：Windows job 现在能跑到门禁这一层，剩下的判红都是真问题（已修）；下一次 dev 推送即为最终验证 |
@@ -71,6 +81,9 @@
 
 | # | 问题 | 修复与证据 |
 | --- | --- | --- |
+| rf-166 | **两条校验在导入失败时把「跳过」记成通过**：`render/verify_pdf.py:248`（DENSITY）与 `:328`（TEXT_LAYER）用 `except Exception` 包住同层延迟导入，任何异常都会 `report.add(..., True, "…skipped")` | **已修复**：两处改 `except ImportError`——守卫的目的只是省一次导入，不是吞掉运行期错误 |
+| rf-167 | **`data/book/book.toml` 在五处被重新拼写，§3.1 承诺的扁平布局无人能读**：`Config.__init__` 写死标准布局，`app/cli.py:123`、`app/tui.py:636,710`、`app/web.py:161`、`make.py:721` 各自再拼一遍，`resolve_book_root()` 接受的书会被这五处拒绝 | **已修复**：`Config.__init__` 改走 `config_file_of()`，五处同一函数；`check_architecture.PATH_LITERALS` 补 `data/book` |
+| rf-168 | **手册与默认值让书写下十一个登记表没有的键**：`[book] defaults`、`[paths] cache/srcref`、`[editions]`、`default_edition`、`[cover] changed_note`、`[sources] repo/ref`、`base.json [sources] tool_version/version`、`style.json [diagrams]`、`llm_provider routing.book/chapter`——`config_schema` 是 P0 门禁 | **已修复**：登记表补齐逐键行，`[editions]`／`[diagrams]`／`routing.book`／`routing.chapter` 声明为自由表格；临时书带这些键实测通过 |
 | rf-164 | **构建中间值躺在交付目录里**：`manuscript/cover.py` 把本次构建的行数/图数/引用数写进 `dist/cover-facts.json`，只有同一次构建的合并稿读它（`lib/_facts.measurement_facts`），却让「`dist/` 里都是可交付物」这条声明（`folder.md`）不再成立，也让快照/交付清点要额外汇总 | **已修复**：落点改为 `data/tmp/build/cover-facts.json`，由 `_facts.measurements_path()` 一处决定；`cover.py` 只经它写、读方同一函数解析；`technical.md`、`folder.md` 同步（`tmp/` 一栏注明 `build/` 存本次构建的封面统计）；用例改为读新路径，`data/tmp/` 被清空后 `measurement_facts()` 返回空、令牌保持可见（既有行为） |
 | rf-165 | **同一次定稿的两份快照没有任何可校验的关联**：手稿快照与产物快照分开冻结（一个 `kind` 一个 base，`verify` 只认单一根），同日两份只能靠目录名相邻去猜；把两份并进一个目录看似省事，却会让「一个快照 = 一个时刻的一次冻结」变成假象 | **已修复**：新增 `snapshot.py link <标签> <标签>…`，在参与者的 `manifest.json` 里各写一份 `companions`（互助），`verify` 校验它是否存在、是否双向；目录与哈希契约不动。`scripts-and-reference.md`、`how-to-use.md`、`technical.md` 同步；用例：`CompanionsTest` 四条（双向记录、缺失的伙伴判红、单向记录判红、单个快照拒绝） |
 | rf-163 | **`weld` 阶段的一半是那两次全文抽取，不是焊接** | **已修复（焊接前的抽取改读分卷自己的页文本）**：`render/pdf_split.render_parts` 为了判断「哪些面读者会翻过去」本来就读了每份分卷的每一页文本，现在这份文本随 `parts` 一起交到 `merge`，`merge` 在写入每一页的同一处收起来（顺序即写入顺序），作为 `pdf_font_merge.merge_fonts(pdf_path, tables, before_texts)` 的「之前」侧；改写后仍只对改写稿抽一次，那是「改写没动字符」的证据。等价的理由是合并只搬页面对象（`writer.add_page` 逐页照搬），同一页在分卷里与在合并件里读回同一串——逐页读回 848/848 相同，`test_the_weld_is_handed_the_page_text_the_split_already_took` 钉住这条。顺带把采用的判据抽成 `adoption_problem()`（页数、逐页文本、更小），抽取失败的空读法因此按页数不符拒绝，不再两边都空就按体积放过。**实测**（同一棵树、同一份 HTML，各一次 `deliver --only to_pdf`）：`weld` **53.45s → 33.15s（−20.30s）**，`to_pdf` 134.73s → 113.19s；产物 848 页、6,157,631 B，两份构建的逐页文本（`lib/pdf_pages` 的页文本缓存）逐字符相同；`verify_pdf` 的 `TEXT_LAYER` 仍绿、`CJK_SPACING` 0.028 不变。用例：`AdoptionTest` 五条（一条码位指错字形必须判红并报「第 1 页文本不同」、丢页、空读法、没更小）与上面那条分卷文本等价性用例 |

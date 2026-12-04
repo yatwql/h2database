@@ -158,7 +158,7 @@ class Handler(server.BaseHTTPRequestHandler):
             return
         action = str(payload.get("action", ""))
         book = str(payload.get("book", "") or "")
-        if book and not os.path.isfile(os.path.join(book, "data", "book", "book.toml")):
+        if book and not _config.config_file_of(book):
             self._send(
                 400,
                 json.dumps(

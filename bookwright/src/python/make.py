@@ -718,8 +718,7 @@ def _missing_book_toml() -> str:
     if not os.environ.get("BOOK_ROOT"):
         return ""
     root = os.path.abspath(os.environ["BOOK_ROOT"])
-    expected = os.path.join(root, "data", "book", "book.toml")
-    return "" if os.path.isfile(expected) else root
+    return "" if _config.config_file_of(root) else root
 
 
 def _edition_error() -> str:

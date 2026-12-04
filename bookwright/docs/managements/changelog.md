@@ -13,6 +13,10 @@
 
 ### 变更
 
+- 交付前少了两项检查也不会变绿了：`verify_pdf` 的 DENSITY 与 TEXT_LAYER 只在导入真的缺失时跳过，运行期错误照常判红（`rf-166`）。
+- 一本书的配置文件只在一处被找到：五个入口不再各自拼 `data/book/book.toml`，扁平布局现在真的能读（`rf-167`）。
+- 手册教人写的配置键都能通过登记表：`[editions]`、`[paths] cache/srcref`、`[cover] changed_note`、`base.json [sources]` 等十一处补齐（`rf-168`）。
+
 - 手稿快照与产物快照可以互相认领了：`snapshot.py link <标签> <标签>…` 把同一次定稿的几份快照记成互助关联，`verify` 会核对它是否双向、伙伴是否还在；两份仍各自保留一个时刻的冻结（`rf-165`）。
 
 - `dist/` 只留可交付物：封面统计这类「本次构建给合并稿的中间值」改到 `data/tmp/build/cover-facts.json`，构建之间可随时清空，深度清理不再需要从交付目录里挑出非交付文件（`rf-164`）。
