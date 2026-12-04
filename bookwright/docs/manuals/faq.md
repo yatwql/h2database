@@ -143,7 +143,7 @@ WARNING 以上，避免刷屏。
 ## 一套工具链能同时管几本书吗？
 
 能。每本书是一个**书根**（目录里有 `book.toml`），互不共享 `dist/`、`books/<书标识>/manuscript/`、
-`books/<书标识>/state/` 与体量基线。切换方式：`--book <书目录>`、`BOOK_ROOT`，或在 TUI 主菜单按
+`books/<书标识>/state/` 与体量基线。切换方式：`--book <书标识>`（或书目录）、`BOOK_ROOT`，或在 TUI 主菜单按
 `6`、在 Web 顶部下拉框选择（候选来自 `book.toml [paths].library` 指定的目录）。
 
 ## `books/<书标识>/meta/` 下有两个 toml，哪个才算「这本书」？

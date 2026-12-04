@@ -131,7 +131,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 延伸思考 | 12 章全部含 `## N.X 延伸思考`；每章与全书的题量达下限（取值见配置）；每题含难度/题型 emoji + 提示行 + 含锚点的回顾行 | `structure.py`、`exercises.py` | P2 |
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
-| 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致 | `plan_coverage.py` | P1 |
+| 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致；`review-findings.md` 里「待处理」的行不得自称已修复、「已修复」的行必须写明证据 | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
 | 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |
 | PDF 渲染与 TOC 链接注入 | HTML → PDF 成功、页面数据可读；每个印刷 TOC 条目在对应页上加一条 link annotation，目标页按 outline 位置映射（链接由 `to_pdf` 在渲染末尾调用，不单独成步） | `render/to_pdf.py` | P1 |

@@ -248,12 +248,14 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 
 ## 10. 公共库 `src/python/lib/`（不是入口）
 
-`_config`（配置与路径）、`_stages`（步骤内阶段计时：打印一行、`make.py` 读回）、`_fsutil`（读写原语）、`_mdutil`（Markdown/HTML 工具）、
-`_llm`（provider 路由与客户端）、`_log`（日志）、`_version`（产品名与版本）、
+`_config`（配置与路径）、`_books`（书根判据与容器发现）、`_paths`（`[paths]` 解析与越界判定）、`_baseline`（基线信封与评审人判据）、
+`_docfiles`（两个文档门禁共用的文档集）、`_coverage`（覆盖率门禁）、`_proc`（子进程组与超时）、
+`_stages`（步骤内阶段计时：打印一行、`make.py` 读回）、`_fsutil`（读写原语）、`_mdutil`（Markdown/HTML 工具）、
+`_llm`（provider 路由与客户端）、`_log`（日志）、`_version`（产品名与版本）、`pdf_pages`（页文本抽取与缓存）、
 `fonts`（字体解析：纸面用 `resolve()`，必须本机存在且可嵌入；屏幕用 `portable_stack()`，只声明不嵌入）、
 `layout`（版式参数：`TypeScale` 共用字号/行距，`PageGeometry` 只属于纸面）、
 `frontmatter`（封面块与正文的切分，渲染器与大纲审计共用）。
-脚本一律经 `_config` 取路径，不写死仓库路径。
+脚本一律经 `_config` 取路径，不写死仓库路径。上表是索引，不是全集。
 
 ## 11. 该用哪个
 
