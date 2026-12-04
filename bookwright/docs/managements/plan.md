@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P4 4 项（**plan-6**、**plan-12**、**plan-4**、**plan-39**）、P3 3 项（**plan-35**、**plan-36**、**plan-38**）。
+在办 6 项：P4 4 项（**plan-6**、**plan-12**、**plan-4**、**plan-39**）、P3 2 项（**plan-35**、**plan-38**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -50,18 +50,6 @@
 **验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
 
 **事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
-
-#### `plan-36` 印刷版页数与正文密度的取舍
-
-**现状**：印刷版正文 5.7 → 9.7 pt、行距系数 1.211 → 1.464、每页行数 84 → 51，页数 738 → 831（+12.6%），字节反而 −12.9%。字号变大是「可读性优先」的结果，但页数上涨的成本（纸张、印刷）没有对应的决策记录；`stability` 已把 页数／字节／每页行数／正文 pt／行距系数 五项记进基线，但「接受哪一档」仍是人未决定的。
-
-**起点读数（2026-12-04 一次完整交付）**：正文 9.7pt、行距系数 1.46、每页 51 行、831 页、6.24 MB；同一台的 `print_pdf` 97.4s（weld 39.5｜render-parts 37.7｜text-layer 9.9）。这条读数原本登记在问题台账（`rf-191`），因与本节同一件事已归入与本项，不再单列。
-
-**动作**：给 `layout_print_lead_target` 与 `layout_print_chars_per_line` 各定两档（现状 / 更紧一档），各跑一次 `make.py print`，把页数、正文 pt、行距系数、`DENSITY` 与 `CODE_LEAD` 读数记下来；选定一档并写进 `technical.md` 的版式表，另一档作为注释说明为何没选。
-
-**验收**：版式表里出现该档的四个数字与选择理由；`stability` 的印刷版五项与所选档一致；`verify_pdf --print --require-toc-links` 绿。
-
-**事实位**：设计与分档计划在 `docs/plan/print-density/design.md` 与 `docs/plan/print-density/plan.md`；实现是 `render/print_profile.py`、`lib/_defaults/layout.json`、`data/config/base.json [toolchain]` 的 `layout_print_*`；读数 `lib/pdf_layout.py`。
 
 #### `plan-38` 整段通稿进模板
 
@@ -127,6 +115,10 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 **事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `books/<书标识>/meta/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
 
 ## 已完成
+
+| 迭代目录 | 结论出处 |
+| --- | --- |
+| `docs/plan/print-density`（**plan-36**） | 印刷版选紧一档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`（写进 `base.json [toolchain]`）。读数 **821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**；放弃的一档 `0.40 / 22` 是 831 页 / 6,243,882 B / 行距 1.464，两档都在 `DENSITY` 的 1.15–1.75 内。`stability` 基线已按新产物重记，`verify_pdf --print --require-toc-links` 绿 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

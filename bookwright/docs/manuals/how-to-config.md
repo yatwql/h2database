@@ -397,6 +397,8 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 | `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它 |
 | `layout_lead_ratio` | 代码清单行距增量（`1 + ratio`，默认 0.23）；`CODE_LEAD` 只要求 ≥ 1.0 |
 | `layout_print_chars_per_line` | 纸面阅读度量（默认 22），单位是**正文每行字符数**（中文算 1 个，实测约 18–19）；合理区间 10–40，越界时保留默认并记为配置问题 |
+
+本书选定的印刷档（实测于 2026-12-04）：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。读数：**821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**（`verify_pdf --print`，80 页抽样，正文占 432pt）。被放弃的一档是 `0.40 / 22`：831 页、6,243,882 B、行距系数 1.464——页数多 10 页（+1.2%）、字节少 92 KB，版式更松；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是因为它把「纸张成本」压下来而没有牺牲可读性判据。
 | `layout_print_adaptive` | 印刷版是否默认开自适应（打包默认 `false`）：按 `layout_print_chars_per_line` 解算纸面字号；`print_pdf.py --adaptive` / `--no-adaptive` 可临时覆盖 |
 | `layout_print_lead_target` / `layout_print_code_lead_target` | 纸面正文与代码清单的行距增量（`1 + target`）；正文默认 0.4，代码默认跟随正文。两者分开是因为清单占页面大部分，`DENSITY` 与 `CODE_LEAD` 分别判它们 |
 | `layout_epub_code_em` / `layout_epub_line_height` | 重排版面的相对字号与行高（`em`，读者可缩放） |
