@@ -115,14 +115,10 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 #### `plan-39` 书籍相关目录按书分子目录（多书共处一个树）
 
-**现状**：一本书的身份就是「哪个目录里有 `data/book/book.toml`」（`lib/_config.config_file_of`），`[paths]` 里 `manuscript`／`book`／`state`／`srcref`／`tmp`／`baselines` 的取值一律以**书根**为原点。因此现在一个工作树＝一本书，多本书的并存方式是并列的兄弟书根，由 `[paths] library`（缺省＝书根的父级）发现，`candidate_books()`／`books_in()`／`bookctl new`／`snapshot adopt` 全按这条契约走；`data/snapshots/<书 slug>/<日期>-<标签>/` 之所以带书的子目录，是因为它是**多本书共用的冻结仓库**，而在办的手稿与配置是恰好一本书的工作副本。用户在讨论图示资产根时提出：`data/book`、`data/manuscript`、`data/state`、`data/srcref` 都是「书相关」的配置、手稿、状态与数据，是否也应像 `data/snapshots/` 一样按书分子目录，让一个树里能并放在办的多本书。
-**动作**：先定布局契约，再动代码。三条候选（需一次决策，不得边写边定）：
-① **现状 + `library`**——一书一树、多书并列，`[paths] library` 指向父目录；成本最低，但不满足「一个树里放多本书的在办副本」。
-② **容器形态**——书根下加 `books/<slug>/`，`data/book`／`data/manuscript`／`data/state`／`data/srcref` 都落进该子目录；需要新增「活动书」概念（显式键或从 cwd 推断）、`config_file_of` 认嵌套形态、`bookctl new`／`snapshot adopt`／TUI／Web 的选书路径同步，且 `[paths]` 全部键的「相对什么」要重新定义一次。
-③ **`data/<slug>/…` 与快照同构**——`snapshots` 与在办目录共用一个 slug 命名空间；代价是「配置在哪」重新变成需要推断的第二处声明，与 `rf-167`（五处各自拼 `data/book/book.toml`）刚收敛的方向相反。
-无论选哪条，都要先写进 `technical.md` §3.1 的布局条款与 §3.2 的 `[paths]` 语义，再改实现；②③ 还必须给出「同一时刻只有一本书可写」的边界（本仓一条纪律：一个工作树只有一个写者）。
-**验收**：选定方案后 `make.py check` 与 `deliver` 全绿；`bookctl new` 在容器形态下创建的树能被 `candidate_books()` 发现并切换；`[paths]` 每个键的基准在同一份文档里有唯一定义；书的增删不改任何脚本；新增判据都要有能红的用例。
-**事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §3.1，`[paths]` 语义 §3.2，路径清单 `data/book/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
+**现状**：一本书的身份就是「哪个目录里有 `data/book/book.toml`」（`lib/_config.config_file_of`），`[paths]` 的每个取值一律以**书根**为原点。因此现在一个工作树＝一本书，多本书的并存方式是并列的兄弟书根，由 `[paths] library`（缺省＝书根的父级）发现，`candidate_books()`／`books_in()`／`bookctl new`／`snapshot adopt` 全按这条契约走；`data/snapshots/<书 slug>/<日期>-<标签>/` 之所以带书的子目录，是因为它是**多本书共用的冻结仓库**，而在办的手稿与配置是恰好一本书的工作副本。用户在讨论图示资产根时提出：`data/book`、`data/manuscript`、`data/state`、`data/srcref` 都是「书相关」的配置、手稿、状态与数据，是否也应像 `data/snapshots/` 一样按书分子目录，让一个树里能并放在办的多本书。
+**动作**：先定布局契约，再动代码——三条候选（现状 + `library`／`books/<书标识>/` 容器／`data/<书标识>/…` 与快照同构）的代价、判据与弃取理由见 `docs/plan/book-layout/design.md` §3–§4，分阶段步骤与每阶段的通过条件见同目录 `plan.md`。本项只记决策门槛：选定之前不提交实现改动。
+**验收**：选定方案后按 `docs/plan/book-layout/plan.md` §3 的四条判据验收——`make.py check` 与 `deliver` 全绿、书的增删改名不改任何脚本、每条新判据都有能红的用例、写者边界不变。
+**事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `data/book/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
 
 ## 已完成
 

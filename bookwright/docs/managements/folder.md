@@ -615,6 +615,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 说明 |
 | --- | --- |
+| `book-layout/design.md` | 书身份与 `[paths]` 基准是不是该按书分子目录、三条候选各付什么代价。 |
+| `book-layout/plan.md` | 先定布局契约再动代码，各阶段改哪里、每阶段的通过条件。 |
 | `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件 |
 | `c-language/plan.md` | 分几个阶段做、每阶段的产物与通过条件、命令与回退。 |
 | `diagram-upgrade/design.md` | 为什么升级、升级到什么形态、四种交付格式各自怎么处理、 |
