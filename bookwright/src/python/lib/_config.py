@@ -467,11 +467,6 @@ class Config(BookVersions, PathPlan):
         """
         return self._tree_rel("templates", "data/templates")
 
-    def baseline_dir(self) -> str:
-        """Directory holding the reviewed-issue baselines."""
-        base = self._tree_rel("baselines", "data/baselines")
-        return os.path.join(base, self.edition) if self.edition else base
-
     def state_path(self, name: str) -> str:
         """One file inside the derived-state directory."""
         return os.path.join(self.state_dir(), name)
@@ -536,26 +531,6 @@ class Config(BookVersions, PathPlan):
         subdir = os.environ.get("BOOK_DIST_SUBDIR", "").strip()
         base = os.path.join(self.dist_dir, subdir) if subdir else self.dist_dir
         return os.path.join(base, name)
-
-    def snapshots_dir(self) -> str:
-        """Where the frozen snapshots live (`base.json [paths].snapshots`).
-
-        The tree-level policy decides it, and three readers used to spell the same
-        default themselves: one place here means a book that moves its snapshots
-        moves them for the archive writer, the volume ledger and the gates at once.
-        """
-        rel = str((self.base_policy.get("paths") or {}).get("snapshots") or "data/snapshots")
-        return os.path.join(self.tree_root, rel)
-
-    def archive_dir(self) -> str:
-        """Where archived reports and releases go (`base.json [archive].dir`)."""
-        rel = str((self.base_policy.get("archive") or {}).get("dir") or "data/archive")
-        return os.path.join(self.tree_root, rel)
-
-    def reports_dir(self) -> str:
-        """Where test reports go (`base.json [reports].dir`)."""
-        rel = str((self.base_policy.get("reports") or {}).get("dir") or "test-reports")
-        return os.path.join(self.tree_root, rel)
 
     def excluded_dirs(self) -> tuple[str, ...]:
         """Artifacts, read-only history and archives: gates judge the live book."""
@@ -752,23 +727,6 @@ class Config(BookVersions, PathPlan):
         return [n for n in names if not os.path.exists(self.manuscript(n))]
 
     # ---- source tree -------------------------------------------------------
-
-    def baseline_path(self, name: str) -> str:
-        """A configured baseline file, scoped to this edition: two floors, two texts."""
-        rel = self.baselines.get(name)
-        if not rel:
-            raise ConfigError(f"config.json: missing [baselines].{name}")
-        # The map names the file, not the directory: the floors live in the book's own
-        # `baselines/` (one book, one set of floors), and a value that names a directory
-        # of its own is taken relative to the book root.
-        leaf = os.path.basename(rel)
-        rel = os.path.join(os.path.dirname(rel), leaf) if os.path.dirname(rel) else leaf
-        # This book's current floors: the map names the file, `baseline_dir()` places it.
-        folder = self.baseline_dir()
-        leaf = os.path.basename(rel)
-        return (
-            os.path.join(folder, self.edition, leaf) if self.edition else os.path.join(folder, leaf)
-        )
 
     def source_roots(self) -> list[dict[str, str]]:
         """Every source tree this book digests, in declaration order.
