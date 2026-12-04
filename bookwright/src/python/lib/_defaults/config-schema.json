@@ -123,7 +123,8 @@
       "sources.repo": "lib/_config.py",
       "sources.src_main": "lib/_config.py",
       "sources.test_root": "manuscript/cover.py",
-      "sources.version": "lib/_config.py"
+      "sources.version": "lib/_config.py",
+      "book.diagram_form": "render/merge.py"
     },
     "llm_provider.json": {
       "default_provider": "lib/_llm.py",

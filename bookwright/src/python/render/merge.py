@@ -151,7 +151,11 @@ manifest = (
 )
 # `{{source_version}}` and friends are resolved here, not in the manuscript: the
 # source keeps the reference, the artifact carries the value (lib/_facts.py).
-_form = str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
+# The book decides first: which reader its audience uses is a fact about the book,
+# not about the tree it sits in. `base.json [toolchain]` is the fallback, and `ascii`
+# is what the toolchain ships.
+_book_form = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "")
+_form = _book_form or str((_config.POLICY.get("toolchain") or {}).get("diagram_form") or "ascii")
 _merged_text, _figure_counts = apply_diagram_form("".join(parts), _form)
 if _figure_counts["images"]:
     print(

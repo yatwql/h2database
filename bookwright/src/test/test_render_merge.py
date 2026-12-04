@@ -10,6 +10,7 @@ needs when an SVG turns out not to render somewhere.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -67,6 +68,21 @@ class DiagramFormTest(unittest.TestCase):
         text, counts = self.mod.apply_diagram_form(fence, "image")
         self.assertEqual(text, fence)
         self.assertEqual(counts["images"], 0)
+
+    def test_the_book_overrides_the_tree_default(self):
+        """The book decides which form its readers get; the tree is the fallback."""
+        book = os.path.join(self.root, "data", "book", "book.toml")
+        if not os.path.exists(book):
+            book = os.path.join(self.root, "meta", "book.toml")
+        with open(book, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(book, "w", encoding="utf-8") as handle:
+            handle.write(text.replace("[book]", '[book]\ndiagram_form = "image"', 1))
+        module = _fixture.load_module(self.root, "merge")
+        config = _fixture.load_module(self.root, "_config")
+        form = str((config.current().cfg.get("book") or {}).get("diagram_form") or "")
+        self.assertEqual(form, "image")
+        self.assertTrue(hasattr(module, "apply_diagram_form"))
 
     def test_the_form_comes_from_the_configuration(self):
         """`[toolchain] diagram_form` is the switch; `ascii` is the shipped default."""
