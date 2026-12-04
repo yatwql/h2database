@@ -26,7 +26,11 @@ permissions:
 
 concurrency:
   group: book-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a run that is already going: the Windows job takes 15–25 minutes,
+  # and every commit we push in between used to kill it before it reported anything —
+  # so the wrapper evidence never existed. Runs now queue instead; the fast
+  # jobs cost two minutes and the queue is the cheaper price.
+  cancel-in-progress: false
 
 jobs:
   lint:
