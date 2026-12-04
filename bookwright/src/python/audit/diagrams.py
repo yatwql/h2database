@@ -56,6 +56,28 @@ display_width = _mdutil.display_width  # the rule lives in lib/_mdutil now
 _IMAGE_RE = _mdutil.IMAGE_FIGURE_RE
 
 
+_ALT_FORBIDDEN = "()[]"
+
+
+def image_figure_problems(pattern: str | None = None) -> list[Violation]:
+    """Picture figures whose alt text would break the parser.
+
+    `alt` has to survive the inline-image regex; a `(` or `[` inside it truncates the
+    match and the picture renders as text. The rule is cheap and the failure is silent,
+    which is exactly the pair a gate is for.
+    """
+    problems: list[Violation] = []
+    for path, lineno in image_figures(pattern):
+        line = _fsutil.read_lines(path)[lineno - 1]
+        label = line.split("](")[0].lstrip("![").strip()
+        bad = [ch for ch in _ALT_FORBIDDEN if ch in label]
+        if bad:
+            problems.append(
+                (path, lineno, "ALT_CHARSET", f"alt 含 {''.join(bad)}：会把图片语法截断")
+            )
+    return problems
+
+
 def image_figures(pattern: str | None = None) -> list[tuple[str, int]]:
     """Figure sources this gate does not judge: `![alt](path)` lines.
 
@@ -170,7 +192,7 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    violations = scan(args.target)
+    violations = scan(args.target) + image_figure_problems(args.target)
     pictures = image_figures(args.target)
 
     if args.update_baseline:

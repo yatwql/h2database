@@ -259,6 +259,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `case_studies.py` | 案例研究章节大纲 |
 | `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码）。校验规则与 `audit/content_depth.py` 一致 |
 | `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
+| `diagram_assets.py --chapter <文件> --figure "图 N-M" --svg` / `--check` | 图片型图源：从图注下的 ASCII 围栏生成 SVG 资产，或逐个核对资产是否仍等于它那张围栏（`--check --json`） |
 | `snapshot.py` | 历史稿只读快照：`import <zip 或目录> <label> --date`（目录来源无需重新打包）、`list`、`verify <label>`、`link <label>…`（把属于同一次定稿的几份快照记成互助关联）、`adopt <label>`（给旧快照补身份并归位）、`diff <a> <b> [--cross]`。快照落在 `data/snapshots/<书 slug>/<日期>-<标签>/`，`manifest.json` 自带身份段与逐文件 bytes/lines/hash，体积下限由 `content_volume.py --from-snapshot` 直接读它 |
 
 ## 8. 质量门禁 `src/python/audit/`

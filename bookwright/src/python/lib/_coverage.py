@@ -92,7 +92,7 @@ def coverage(
     # refuse the whole file, so the per-file floor judges numbers it cannot read.
     subprocess.run(
         [PY, "-m", "coverage", "erase"],
-        cwd=os.path.dirname(_config.current().root),
+        cwd=_config.TOOLCHAIN_ROOT,
         capture_output=True,
         check=False,
     )
@@ -102,9 +102,9 @@ def coverage(
         run = _proc.run_in_own_group(
             # --branch: a line can run while its false path never does; the
             # ratchet is only meaningful when both are counted.
-            [PY, "-m", "coverage", "run", "--branch", "--source=bookwright/src/python", *inner],
+            [PY, "-m", "coverage", "run", "--branch", "--source=src/python", *inner],
             timeout=timeout,
-            cwd=os.path.dirname(_config.current().root),
+            cwd=_config.TOOLCHAIN_ROOT,
             env=env,
         )
     except subprocess.TimeoutExpired:
@@ -118,7 +118,7 @@ def coverage(
         return run.returncode
     report = subprocess.run(
         [PY, "-m", "coverage", "report", "--skip-covered", f"--fail-under={threshold}"],
-        cwd=os.path.dirname(_config.current().root),
+        cwd=_config.TOOLCHAIN_ROOT,
         capture_output=True,
         text=True,
         check=False,
@@ -188,7 +188,7 @@ def thin_files(floor: float, recorded: set[str] | None = None) -> list[tuple[str
     try:
         raw = subprocess.run(
             [PY, "-m", "coverage", "json", "-o", "-"],
-            cwd=os.path.dirname(_config.current().root),
+            cwd=_config.TOOLCHAIN_ROOT,
             capture_output=True,
             text=True,
             check=False,
@@ -212,7 +212,7 @@ def _coverage_json() -> dict:
     """The coverage data of the last run, as the same JSON the gates read."""
     raw = subprocess.run(
         [PY, "-m", "coverage", "json", "-o", "-"],
-        cwd=os.path.dirname(_config.current().root),
+        cwd=_config.TOOLCHAIN_ROOT,
         capture_output=True,
         text=True,
         check=False,

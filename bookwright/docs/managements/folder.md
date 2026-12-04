@@ -219,6 +219,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `__init__.py` | Shared infrastructure for the books toolchain. |
+| `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
@@ -281,6 +282,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `glossary.py` | Glossary builder: scans the book's chapter files for bold terms. |
 | `index.py` | Index builder: scans the book's chapter files for index entries. |
 | `renumber.py` | Renumber an edition's chapters and keep the cross-references in step. |
+| `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
 | `terms.py` | Add glossary reference note to each chapter's guide block. |
 
@@ -356,6 +358,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_pdf_font_merge_switch.py` | The weld's switch: the book decides, `BOOK_PDF_FONT_MERGE` overrides one run. |
 | `test_render_pdf_spacing_ratchet.py` | `CJK_SPACING`: the configured ceiling against the ratio accepted per edition. |
 | `test_render_to_html_figures.py` | 图片型图源：内联成一张自足的 `<img>`，缺图在页面上点名而不是渲染成坏图，资产查找只认手稿内的相对引用。 |
+| `test_lib_paths_plan.py` | `[paths]` 的规则：必填键无值是错误、有默认的用默认、绝对路径照用、离开树即拒绝；并行数的三种愿望。 |
+| `test_lib_svgfigures.py` | 图片生成器：同一份 ASCII 源与同一份字节、每串一个 `<text>`、无时间戳/外部引用；资产与围栏对账。 |
 | `test_render_merge.py` | 合并稿的图源形态：一张图两种写法（图片 + ASCII 回退）由 `[toolchain] diagram_form` 选一个。 |
 | `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
 | `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |

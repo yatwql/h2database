@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""The pictures in the manuscript: write them from their ASCII source, or check them.
+
+A figure that carries both forms keeps the ASCII block as the source of truth: the
+text is what a reader of the repository can diff, and the SVG is its second rendering
+(`lib/svgfigures.py`). This script is how the two stay in step — it writes an asset
+from the fence it belongs to, and it reports any asset whose bytes no longer match the
+fence it was made from.
+
+Usage:
+  python manuscript/diagram_assets.py --chapter ch7-sql-execution.md --figure "图 7-9" --svg
+  python manuscript/diagram_assets.py --check          # every pair in the manuscript
+  python manuscript/diagram_assets.py --check --json
+
+Exit codes: 0 in step, 1 drift found, 2 usage or unreadable input.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _config, _errors, _fsutil, svgfigures
+
+# The caption line, then the image reference, then the marker, then the fence. Both
+# the marker and the fence are required: a picture with no ASCII source cannot be
+# regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
+PAIR_RE = re.compile(
+    r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
+    r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
+    r"<!-- ascii-fallback -->[ \t]*\n+)?"
+    r"```text\n(?P<body>.*?)```",
+    re.S,
+)
+
+
+def manuscript_files(pattern: str | None = None) -> list[str]:
+    """Every manuscript file, or the ones a glob selects."""
+    import glob
+
+    if pattern:
+        return sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, pattern)))
+    return [path for path in _config.all_manuscript_files() if path.endswith(".md")]
+
+
+def pairs(pattern: str | None = None) -> list[dict]:
+    """Every figure in the manuscript, with the fence and the asset path if any."""
+    found: list[dict] = []
+    for path in manuscript_files(pattern):
+        text = _fsutil.read_text(path)
+        for match in PAIR_RE.finditer(text):
+            label = match.group(1)
+            title = match.group("title").strip()
+            found.append(
+                {
+                    "file": path,
+                    "figure": label,
+                    "title": f"{label}:{title}" if title else label,
+                    "asset": (match.group("asset") or "").strip(),
+                    "body": match.group("body"),
+                }
+            )
+    return found
+
+
+def expected_body(item: dict) -> str:
+    """The SVG this figure's fence should have produced."""
+    return svgfigures.from_text(item["body"])
+
+
+def drift(pattern: str | None = None) -> list[dict]:
+    """Pairs whose asset is missing or no longer the rendering of its fence."""
+    out: list[dict] = []
+    for item in pairs(pattern):
+        if not item["asset"]:
+            continue
+        path = _config.current().diagram_asset(item["asset"])
+        if path is None or not os.path.isfile(path):
+            out.append({"figure": item["figure"], "asset": item["asset"], "reason": "missing"})
+            continue
+        with open(path, encoding="utf-8") as handle:
+            if handle.read() != expected_body(item):
+                out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})
+    return out
+
+
+def write_asset(item: dict) -> str:
+    path = _config.current().diagram_asset(item["asset"])
+    if path is None:
+        raise _errors.ToolError(f"error: {item['figure']}: 资产路径不可用：{item['asset']}")
+    return svgfigures.write(item["body"], path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    _fsutil.pin_stdout_utf8()
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--chapter", help="manuscript file the figure lives in")
+    parser.add_argument("--figure", help="labelled 图 N-M to (re)write")
+    parser.add_argument("--svg", action="store_true", help="write the asset from its fence")
+    parser.add_argument("--check", action="store_true", help="report stale or missing assets")
+    parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    args = parser.parse_args(argv)
+
+    if args.svg:
+        if not (args.chapter and args.figure):
+            parser.error("--svg needs --chapter and --figure")
+        chapter = _config.manuscript(args.chapter)
+        candidates = [item for item in pairs(chapter) if item["figure"] == args.figure]
+        if not candidates:
+            print(f"error: {args.figure} 不在 {args.chapter} 里", file=sys.stderr)
+            return 2
+        item = candidates[0]
+        if not item["asset"]:
+            print(f"error: {item['figure']} 没有图片引用，无从写资产", file=sys.stderr)
+            return 2
+        path = write_asset(item)
+        print(f"written: {_config.manuscript_rel(path)}")
+        return 0
+
+    problems = drift(args.target)
+    if args.json:
+        print(json.dumps({"drift": problems, "pairs": len(pairs(args.target))}, ensure_ascii=False, indent=2))
+        return 0 if not problems else 1
+    if problems:
+        for item in problems:
+            print(f"  {item['figure']}: {item['asset']} — {item['reason']}")
+        return 1
+    everything = pairs(args.target)
+    with_asset = [item for item in everything if item["asset"]]
+    print(
+        f"✅ 图片型图源与各自的 ASCII 源一致"
+        f"（{len(with_asset)} 个带资产、{len(everything) - len(with_asset)} 个仍只有 ASCII）"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main))
