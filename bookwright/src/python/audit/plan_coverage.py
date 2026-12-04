@@ -202,6 +202,45 @@ def _count_problems(text: str, items: dict) -> list[str]:
     return problems
 
 
+def _ledger_status_problems(docs: str) -> list[str]:
+    """A row's own words must agree with the section it sits in.
+
+    The failure this catches is the one that keeps happening: work is done, the cell
+    is rewritten to 「已修复」, and the row stays under 待处理 — so the queue says
+    the debt is still open while the row says it is closed. Both directions are
+    errors, and the fix is always the same: move the row.
+    """
+    path = os.path.join(docs, "managements", "review-findings.md")
+    if not os.path.isfile(path):
+        return []
+    problems: list[str] = []
+    section = ""
+    for line in _fsutil.read_lines(path):
+        stripped = line.strip()
+        if stripped.startswith("### H") or stripped.startswith("## 已修复"):
+            section = "open" if stripped.startswith("### H") else "fixed"
+            continue
+        if not stripped.startswith("| rf-") or section == "":
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        identifier, question = cells[0], cells[1]
+        if section == "open" and question.startswith(("**已修复", "**已核销")):
+            problems.append(
+                f"review-findings.md: {identifier} 在待处理里，正文却写「已修复／已核销」——把这一行移进已修复"
+            )
+        if section == "fixed":
+            # the evidence lives in the row's last cell ("修复与证据"), not in the
+            # problem description: it has to say what landed
+            evidence = cells[-1]
+            if "已修" not in evidence and "已核销" not in evidence:
+                problems.append(
+                    f"review-findings.md: {identifier} 已移进已修复，但证据栏没有写「已修复／已核销」"
+                )
+    return problems
+
+
 def check(docs: str | None = None) -> list[str]:
     base: str = docs if docs else str(_config.DOCS_DIR)
     text = _fsutil.read_text(os.path.join(base, "managements", "plan.md"))
@@ -214,6 +253,7 @@ def check(docs: str | None = None) -> list[str]:
     problems += _unclaimed_problems(on_disk, claimed)
     problems += _numbering_problems(text, os.path.join(base, "archive"))
     problems += _count_problems(text, items)
+    problems += _ledger_status_problems(base)
     return problems
 
 

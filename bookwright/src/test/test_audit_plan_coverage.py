@@ -186,5 +186,65 @@ class PlanCoverageSurfacesTest(unittest.TestCase):
         self.assertIn("计划覆盖正常", buffer.getvalue())
 
 
+class LedgerStatusTest(unittest.TestCase):
+    """A row's words must agree with the section it sits in.
+
+    Doing the work and rewriting the cell is half the job; the row also has to move
+    out of the queue. When it does not, the ledger says the debt is open while the
+    row says it is closed — and whoever reads the queue next re-does the work.
+    """
+
+    LEDGER = """# 自我审查问题记录
+
+### H1 — 高风险
+
+| # | 问题 | 修复方向 |
+| --- | --- | --- |
+
+### H2 — 价值明确
+
+| # | 问题 | 修复方向 |
+| --- | --- | --- |
+{open_rows}
+## 已修复
+
+| # | 问题 | 修复与证据 |
+| --- | --- | --- |
+{fixed_rows}
+"""
+
+    def ledger(self, open_rows: str = "", fixed_rows: str = "") -> str:
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.makedirs(os.path.join(folder, "managements"), exist_ok=True)
+        with open(os.path.join(folder, "managements", "review-findings.md"), "w", encoding="utf-8") as fh:
+            fh.write(self.LEDGER.format(open_rows=open_rows, fixed_rows=fixed_rows))
+        return folder
+
+    def problems(self, **kwargs) -> list[str]:
+        return self.mod._ledger_status_problems(self.ledger(**kwargs))
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "plan_coverage")
+
+    def test_a_finished_row_left_in_the_queue_is_reported(self):
+        found = self.problems(open_rows="| rf-9 | **已修复**：改了 |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-9", found[0])
+        self.assertIn("移进已修复", found[0])
+
+    def test_a_row_moved_without_evidence_is_reported(self):
+        found = self.problems(fixed_rows="| rf-9 | 某问题 | 改了 |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("证据栏", found[0])
+
+    def test_a_consistent_ledger_is_clean(self):
+        found = self.problems(
+            open_rows="| rf-9 | **某问题**：待处理 |\n",
+            fixed_rows="| rf-8 | 某问题 | **已修复**：改了用例 |\n",
+        )
+        self.assertEqual(found, [])
+
+
 if __name__ == "__main__":
     unittest.main()
