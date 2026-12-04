@@ -58,54 +58,86 @@ CHAPTER_TWO = """# 第二章 收尾
 
 
 def _scaffold(root: str) -> None:
-    """Copy this book's skeleton, then replace the text with two short chapters."""
+    """Copy this book's skeleton, then replace the text with two short chapters.
+
+    A second book means: the shared half from the tree (`data/config`,
+    `data/language`), the book's own half from `meta/` and `manuscript/`, then this
+    fixture's own chapter wiring. Leaving the copy's other chapters in place made the
+    merged document a mixture of two books — which is what this case exists to catch.
+    """
     for base, relative in (
-        (_fixture.TOOLCHAIN_ROOT, "data/config"),
-        (_fixture.TOOLCHAIN_ROOT, "data/language"),
-        (BOOKS, "meta"),
-        (BOOKS, "manuscript"),
+        (_fixture.TOOLCHAIN_ROOT, 'data/config'),
+        (_fixture.TOOLCHAIN_ROOT, 'data/language'),
+        (BOOKS, 'meta'),
+        (BOOKS, 'manuscript'),
     ):
         shutil.copytree(os.path.join(base, relative), os.path.join(root, relative))
 
-    manuscript = os.path.join(root, "manuscript")
-    # exactly two chapters, declared by this book's own wiring: the copy's other
-    # chapters, front matter and appendixes go, so the merged document is one book
+    manuscript = os.path.join(root, 'manuscript')
     for name in sorted(os.listdir(manuscript)):
-        if name.endswith(".md") and name != "cover.md":
+        if name.endswith('.md') and name != 'cover.md':
             os.remove(os.path.join(manuscript, name))
-    for part in ("front", "back"):
+    for part in ('front', 'back'):
         folder = os.path.join(manuscript, part)
         for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-            if name.endswith(".md"):
+            if name.endswith('.md'):
                 os.remove(os.path.join(folder, name))
-    for name, body in (("ch1.md", CHAPTER_ONE), ("ch2.md", CHAPTER_TWO)):
-        with open(os.path.join(manuscript, name), "w", encoding="utf-8") as handle:
+    for name, body in (('ch1.md', CHAPTER_ONE), ('ch2.md', CHAPTER_TWO)):
+        with open(os.path.join(manuscript, name), 'w', encoding='utf-8') as handle:
             handle.write(body)
 
-    book = os.path.join(root, "meta", "book.toml")
-    with open(book, encoding="utf-8") as handle:
+    book = os.path.join(root, 'meta', 'book.toml')
+    with open(book, encoding='utf-8') as handle:
         text = handle.read()
-    text = re.sub(
-        r"\[paths\]\n(?:[^\[].*\n)*",
-        '[paths]\nmanuscript = "manuscript"\ndist = "dist"\ndocs = "docs"\n'
-        'tmp = "tmp"\nstate = "state"\ntemplates = "data/templates"\n'
-        'book = "meta"\nbaselines = "baselines"\n',
-        text,
-        count=1,
+    # `partition`, not a block regex: the copy's `[chapters]` section is replaced
+    # wholesale, and the rest of the file (comments, `[sections]`, `[llm_tasks]`) is
+    # kept as it stands. A regex that swallowed the following table produced a book
+    # with no chapters at all, which the merge then rendered as an empty document.
+    head, marker, _tail = text.partition('\n[chapters]')
+    if not marker:
+        raise AssertionError("the copied book.toml has no [chapters] table")
+    head = re.sub(
+        r'^(manuscript|dist|docs|tmp|state|templates|book|baselines|library)\s*=\s*.*$',
+        lambda m: {
+            'manuscript': 'manuscript = "manuscript"',
+            'dist': 'dist = "dist"',
+            'docs': 'docs = "docs"',
+            'tmp': 'tmp = "tmp"',
+            'state': 'state = "state"',
+            'templates': 'templates = "data/templates"',
+            'book': 'book = "meta"',
+            'baselines': 'baselines = "baselines"',
+            'library': 'library = ".."',
+        }[m.group(1)],
+        head,
+        flags=re.M,
     )
-    # the chapter section is the fixture's own: one table, no leftovers keyed to
-    # files this book does not ship
-    text = re.sub(
-        r"\[chapters\].*",
+    # a second book needs its own source tree: the copy's `[sources]` points at the
+    # real repository, and a path outside the temporary tree is not this fixture's
+    source = os.path.join(root, 'src-tree', 'org', 'example')
+    os.makedirs(source, exist_ok=True)
+    with open(os.path.join(source, 'Thing.java'), 'w', encoding='utf-8') as handle:
+        handle.write('package org.example;\n\npublic class Thing {}\n')
+    with open(book, 'w', encoding='utf-8') as handle:
+        handle.write(
+            head.replace('[sources]', '[sources]\nsrc_main = "src-tree"', 1)
+            if '[sources]' in head
+            else head + '\n[sources]\nsrc_main = "src-tree"\n'
+        )
+        handle.write('\n' + _chapters())
+
+
+def _chapters() -> str:
+    """The chapter tables a two-chapter book needs, in the order the merge reads them."""
+    return (
         '[chapters]\nfiles = ["cover.md", "ch1.md", "ch2.md"]\n'
         'front_glob = "front/*.md"\nback_glob = "back/*.md"\n\n'
         '[chapters.titles]\n"ch1.md" = ["第一章 起头"]\n"ch2.md" = ["第二章 收尾"]\n\n'
-        '[chapters.numbering]\n"ch1.md" = [1]\n"ch2.md" = [2]\n',
-        text,
-        flags=re.S,
+        '[chapters.numbering]\n"ch1.md" = [1]\n"ch2.md" = [2]\n\n'
+        '[chapters.coverage]\n"ch1.md" = [1]\n"ch2.md" = [2]\n\n'
+        '[chapters.packages]\n"ch1.md" = []\n"ch2.md" = []\n\n'
+        '[chapters.blurbs]\n"ch1.md" = ""\n"ch2.md" = ""\n'
     )
-    with open(book, "w", encoding="utf-8") as handle:
-        handle.write(text)
 
 
 def _run(root: str, script: str) -> subprocess.CompletedProcess:
@@ -132,7 +164,6 @@ def _run(root: str, script: str) -> subprocess.CompletedProcess:
 
 
 class SecondBookTest(unittest.TestCase):
-    @unittest.skip("rf-185: the fixture builds its second book the pre-container way")
     def test_the_epub_builds_for_a_different_book(self):
         with tempfile.TemporaryDirectory() as root:
             _scaffold(root)
