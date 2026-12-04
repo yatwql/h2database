@@ -256,6 +256,11 @@ def candidate_books(
     found = find_book_root(start)
     if found:
         offer(found)
+    # A container's books are not siblings of anything: they live under
+    # `data/books/`, so every picker (TUI, Web, CLI) has to be told where to look.
+    for tree in {tree_root_of(current_root), found or "", checkout_root()}:
+        for path in container_books(tree) if tree else []:
+            offer(path)
     return roots
 
 
@@ -416,6 +421,10 @@ class Config(BookVersions):
         book's configuration.
         """
         override = os.environ.get("BOOKS_DIR")
+        # Inside a container the neighbours are `data/books/*`, not the parent of
+        # the book root: a book is one level deeper than the picker used to look.
+        if not override and self.root != self.tree_root:
+            override = container_dir(self.tree_root)
         if override:
             return os.path.abspath(override)
         rel = (self.cfg.get("paths") or {}).get("library")

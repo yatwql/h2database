@@ -718,9 +718,15 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 - **文档与配置分离**：判定规则/阈值在 `style.json`，叙述模板在 `templates.toml`，
   名称与提示语在 `language/`，书籍身份与展示文案在 `book.toml`。
-- **书身份文件两种布局都认**：`<书根>/data/book/book.toml`（标准）或 `<书根>/book.toml`
-  （扁平）。判定「这里是一本书」只看能否读到 `book.toml`，与它放在哪一层无关；两种布局下
-  `[paths]` 都相对**书根**解析，产物与手稿仍在各自书根下，不按书再分层。
+- **书身份文件三种布局都认**：`<书根>/data/book/book.toml`（标准）、`<书根>/book.toml`
+  （扁平）、`<树根>/data/books/<书标识>/book/book.toml`（容器）。判定「这里是一本书」只看能否
+  读到 `book.toml`，判据在 `lib/_books.py` 一处；三种布局下 `[paths]` 都相对**书根**解析。
+- **容器布局：一本书的目录只放它自己的东西**：`data/books/<书标识>/` 下是 `book/`、
+  `manuscript/`、`state/`、`srcref/`、`dist/`；`data/config/`、`data/language/`、
+  `data/templates/` 留在树根由多本书共用（`Config.tree_root` 是这条边界）。容器里只有一本
+  书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`——TUI／Web 的书目列表与
+  `bookctl new` 都按同一条规则走：列表来自 `candidate_books()`，新建的书落在
+  `data/books/<书标识>/`。
 - **配置分四层**：内容组织 `data/book/book.toml`、基础设施 `data/config/base.json`、
   写作规则 `data/config/style.json`、语言资源 `data/language/zh.json`。合并规则只在
   `technical.md` §3.1 定义；脚本统一通过 `_config` 读取，禁止硬编码。

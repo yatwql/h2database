@@ -65,11 +65,7 @@ def container_books(tree: str) -> list[str]:
         names = sorted(os.listdir(base))
     except OSError:
         return []
-    return [
-        os.path.join(base, name)
-        for name in names
-        if config_file_of(os.path.join(base, name))
-    ]
+    return [os.path.join(base, name) for name in names if config_file_of(os.path.join(base, name))]
 
 
 def unique_book(tree: str) -> str:

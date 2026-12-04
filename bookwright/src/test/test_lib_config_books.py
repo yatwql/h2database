@@ -452,9 +452,15 @@ class ContainerTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.tree = os.path.join(self.tmp, "tree")
         os.makedirs(os.path.join(self.tree, "data", "config"))
-        with open(os.path.join(self.tree, "data", "config", "base.json"), "w", encoding="utf-8") as fh:
-            json.dump({"paths": {}, "sources": {"languages": ["java"], "suffixes": {"java": ".java"}}}, fh)
-        with open(os.path.join(self.tree, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+        with open(
+            os.path.join(self.tree, "data", "config", "base.json"), "w", encoding="utf-8"
+        ) as fh:
+            json.dump(
+                {"paths": {}, "sources": {"languages": ["java"], "suffixes": {"java": ".java"}}}, fh
+            )
+        with open(
+            os.path.join(self.tree, "data", "config", "style.json"), "w", encoding="utf-8"
+        ) as fh:
             json.dump({"thresholds": {"index_total_min": 7}}, fh)
 
     def container_book(self, name: str) -> str:
@@ -523,6 +529,26 @@ files = ["ch1.md"]
         root = self.container_book("alpha")
         deep = os.path.join(root, "manuscript")
         self.assertEqual(_config.discover_root(deep), root)
+    def test_the_pickers_see_the_container_books(self):
+        alpha = self.container_book("alpha")
+        self.container_book("beta")
+        listed = _config.candidate_books(alpha, start=self.tree)
+        self.assertIn(alpha, listed)
+        self.assertIn(os.path.join(self.tree, "data", "books", "beta"), listed)
+
+    def test_a_new_book_is_created_inside_the_container(self):
+        """`bookctl new` from a container adds a sibling book, not a nested tree."""
+        from core import scaffold
+
+        self.container_book("alpha")
+        active = os.path.join(self.tree, "data", "books", "alpha")
+        with mock.patch.dict(os.environ, {"BOOK_ROOT": active}):
+            target, created = scaffold.create_book("beta", "", os.path.join(self.tree, "data", "books"))
+        self.assertEqual(target, os.path.join(self.tree, "data", "books", "beta"))
+        self.assertTrue(os.path.isfile(os.path.join(target, "book", "book.toml")), created)
+        config = _config.Config(target)
+        self.assertEqual(config.tree_root, self.tree)
+        self.assertEqual(config.book_dir(), os.path.join(target, "book"))
 
 
 if __name__ == "__main__":

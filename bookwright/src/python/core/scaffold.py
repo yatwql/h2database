@@ -47,6 +47,7 @@ breadcrumb_root = "{title}"
 dist = "dist"
 docs = "docs"
 manuscript = "{manuscript}"
+book = "{book}"
 tools = "src/python"
 cover_image = ""
 
@@ -124,7 +125,8 @@ CHAPTER_MD = """# 第1章 {title} Overview
 
 
 def _language_pack(code: str) -> dict:
-    source = os.path.join(_config.BOOK_ROOT, "data", "language", "zh.json")
+    tree = os.path.dirname(os.path.dirname(policy_dir()))
+    source = os.path.join(tree, "data", "language", "zh.json")
     try:
         pack = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:
@@ -138,16 +140,65 @@ def _rel(path: str) -> str:
     return os.path.relpath(path, _config.BOOK_ROOT).replace(os.sep, "/")
 
 
-MANUSCRIPT_REL = _rel(_config.MANUSCRIPT_DIR)
-BOOK_REL = _rel(os.path.dirname(_config.CONFIG_PATH))
-TMPL_REL = _rel(_config.template_dir())
-CONFIG_REL = _rel(os.path.dirname(_config.BASE_POLICY_PATH))
-LANG_REL = _rel(_config.LANGUAGE_DIR)
+def rel_paths(target: str) -> dict[str, str]:
+    """Where each part of a new book goes, relative to ``target``.
+
+    A book in a container (`data/books/<name>/`) carries only what `[paths]` names:
+    its configuration sits at `book/book.toml`, the manuscript next to it, and the
+    policy, language packs and templates stay with the tree. Everywhere else the
+    standard layout applies and the values follow the active book.
+    """
+    if _config.container_dir(_config.tree_root_of(target)).rstrip(os.sep) == os.path.dirname(
+        os.path.abspath(target)
+    ):
+        shared = os.path.relpath(_config.tree_root_of(target), os.path.abspath(target))
+        return {
+            "manuscript": "manuscript",
+            "book": "book",
+            "templates": "templates",
+            "config": os.path.join(shared, "data", "config"),
+            "language": os.path.join(shared, "data", "language"),
+        }
+    return {
+        "manuscript": _rel(_config.MANUSCRIPT_DIR),
+        "book": _rel(os.path.dirname(_config.CONFIG_PATH)),
+        "templates": _rel(_config.template_dir()),
+        "config": _rel(os.path.dirname(_config.BASE_POLICY_PATH)),
+        "language": _rel(_config.LANGUAGE_DIR),
+    }
+
+
+def policy_dir() -> str:
+    """The tree's `data/config`, resolved without parsing the policy files.
+
+    Reading `_config.config_path(...)` builds the active book's `Config`, which
+    parses `base.json`/`style.json` — and the two refusals below exist precisely
+    because one of them may be broken. The directory is a path question, not a
+    policy question, so it is answered without the parse.
+    """
+    try:
+        return os.path.dirname(_config.config_path("base.json"))
+    except _config.ConfigError:
+        tree = _config.tree_root_of(_config.resolve_book_root())
+        return os.path.join(tree, "data", "config")
+
+
+def template_source() -> str:
+    """The prose template to copy into a new book, preferred from the tree.
+
+    Same reason as `policy_dir()`: the active book's `Config` is not built here, so
+    a book whose policy file will not parse can still be reported by name instead of
+    failing at an unrelated line.
+    """
+    candidate = os.path.join(os.path.dirname(policy_dir()), "templates", "templates.toml")
+    if os.path.isfile(candidate):
+        return candidate
+    return _config.default_path("templates.toml")
 
 
 def _base_config() -> dict:
     """Infrastructure config for the new book (paths, logging, budgets)."""
-    source = _config.config_path("base.json")
+    source = os.path.join(policy_dir(), "base.json")
     try:
         current = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:
@@ -203,7 +254,7 @@ def style_for(lang: str) -> dict:
     terminology, banned link text, phrase lists, per-book limits and the prose
     anchors for the target script family.
     """
-    source = _config.config_path("style.json")
+    source = os.path.join(policy_dir(), "style.json")
     try:
         style = json.loads(_fsutil.read_text(source))
     except json.JSONDecodeError as exc:
@@ -236,6 +287,11 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
     target = os.path.abspath(target)
     created: list[str] = []
     slug = os.path.basename(target.rstrip(os.sep)) or "book"
+    # The two refusals run first: they name the file that will not parse, and the
+    # layout question below needs the active book's configuration to answer.
+    base_config = _base_config()
+    style_config = style_for(lang)
+    rel = rel_paths(target)
 
     def write(rel: str, text: str) -> None:
         path = os.path.join(target, rel)
@@ -246,28 +302,30 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
         created.append(rel)
 
     write(
-        f"{BOOK_REL}/book.toml",
-        BOOK_TOML_TEMPLATE.format(title=title, slug=slug, manuscript=MANUSCRIPT_REL),
+        f"{rel['book']}/book.toml",
+        BOOK_TOML_TEMPLATE.format(
+            title=title, slug=slug, manuscript=rel["manuscript"], book=rel["book"]
+        ),
     )
-    write(f"{TMPL_REL}/templates.toml", _fsutil.read_text(_config.template_path("templates.toml")))
+    write(f"{rel['templates']}/templates.toml", _fsutil.read_text(template_source()))
     write(
-        f"{LANG_REL}/{lang}.json",
+        f"{rel['language']}/{lang}.json",
         json.dumps(_language_pack(lang), ensure_ascii=False, indent=2) + "\n",
     )
     write(
-        f"{CONFIG_REL}/base.json", json.dumps(_base_config(), ensure_ascii=False, indent=2) + "\n"
+        f"{rel['config']}/base.json", json.dumps(base_config, ensure_ascii=False, indent=2) + "\n"
     )
     write(
-        f"{CONFIG_REL}/style.json", json.dumps(style_for(lang), ensure_ascii=False, indent=2) + "\n"
+        f"{rel['config']}/style.json", json.dumps(style_config, ensure_ascii=False, indent=2) + "\n"
     )
     write(
-        f"{MANUSCRIPT_REL}/cover.md",
+        f"{rel['manuscript']}/cover.md",
         COVER_MD.format(title=title, date=__import__("datetime").date.today().isoformat()),
     )
-    write(f"{MANUSCRIPT_REL}/ch1-overview.md", CHAPTER_MD.format(title=title))
-    write(f"{MANUSCRIPT_REL}/front/.keep", "")
-    write(f"{MANUSCRIPT_REL}/back/glossary.md", "# 术语表\n\n## A\n")
-    write(f"{MANUSCRIPT_REL}/back/index.md", "# 索引\n\n## A\n")
+    write(f"{rel['manuscript']}/ch1-overview.md", CHAPTER_MD.format(title=title))
+    write(f"{rel['manuscript']}/front/.keep", "")
+    write(f"{rel['manuscript']}/back/glossary.md", "# 术语表\n\n## A\n")
+    write(f"{rel['manuscript']}/back/index.md", "# 索引\n\n## A\n")
 
     if copy_manuscript:
         source_dir = _config.MANUSCRIPT_DIR
@@ -277,10 +335,10 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
             raise SystemExit(f"error: cannot list {source_dir}: {exc}") from exc
         for name in names:
             src = os.path.join(source_dir, name)
-            dst = os.path.join(target, *MANUSCRIPT_REL.split("/"), name)
+            dst = os.path.join(target, *rel["manuscript"].split("/"), name)
             if os.path.isfile(src) and not os.path.exists(dst):
                 _fsutil.write_text(dst, _fsutil.read_text(src))
-                created.append(f"{MANUSCRIPT_REL}/{name}")
+                created.append(f"{rel['manuscript']}/{name}")
     return created
 
 
@@ -308,7 +366,8 @@ def set_source(book_root: str, source: str) -> str:
         if not os.path.isabs(source)
         else source
     )
-    path = os.path.join(book_root, BOOK_REL, "book.toml")
+    rel = rel_paths(book_root)
+    path = os.path.join(book_root, rel["book"], "book.toml")
     text = _fsutil.read_text(path)
     line = f"{key} = {json.dumps(value)}"
     if "[sources]" in text:
