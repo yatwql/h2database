@@ -7,7 +7,7 @@
 > - 学会搭建 H2 源码的调试和开发环境
 > - 了解 H2 的测试框架和编写测试的方法
 > - 熟悉常用调试技巧和工具
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+{{glossary_ref_chapter}}
 
 ## 11.1 按功能分类的文件索引
 
@@ -1333,7 +1333,7 @@ public class H2EmbeddedTest {
 > - 理解 H2 在嵌入式数据库领域的定位和优劣势
 > - 了解不同场景下数据库选型的考量因素
 > - 获得进一步学习 H2 和数据库技术的建议
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+{{glossary_ref_chapter}}
 
 > **参考**: H2 官方文档《Features》(`h2/src/docsrc/html/features.html#feature_list`)
 > 官方完整特性列表，可与本书分析内容对照阅读。

@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P4 4 项（**plan-6**、**plan-12**、**plan-4**、**plan-39**）、P3 2 项（**plan-35**、**plan-38**）。
+在办 5 项：P4 4 项（**plan-6**、**plan-12**、**plan-4**、**plan-39**）、P3 1 项（**plan-35**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -51,24 +51,9 @@
 
 **事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
-#### `plan-38` 整段通稿进模板
-
-**现状**：`templates.toml` 只放章节骨架的句子，而「致谢工具署名」「文末免责声明」这类整段文字只能手写进手稿；
-一旦手稿里写死工具名，版本门禁的「书里不得出现工具名」就会与它冲突。
-
-**动作**：`templates.toml` 增 `[tokens]` 表（变量取自 `lib/_version.py` 与 `book.toml [project]`），
-`lib/_facts.template_facts()` 解析、`fill()` 合并。**已落地四段**：`ack_toolchain`、`ack_reviewers`、
-`source_compat`（配套新增 `[project].source_upstream` 并登记）、`disclaimer`；手稿只留令牌。
-**剩余候选**：阅读指南开篇（需先定「通用句式」边界，避免把书的判断写进模板），见计划文件。
-
-**验收**：手稿不再出现工具名；连续两次 `build` 后 `books/<书标识>/manuscript/` 无改动；模板缺项时合并稿残留令牌并判红。
-
-**事实位**：设计与候选清单在 `docs/plan/template-tokens/design.md` 与 `plan.md`；解析在 `lib/_facts.py`，
-模板在 `data/templates/templates.toml`，令牌判据在 `audit/version_consistency.py`。
-
 ### P4 — 先决门槛未过，暂缓
 
-入选标准：接入前有硬性先决条件，门槛未过不排期。
+入选标准：先决条件不在本仓或尚未具备。
 
 #### `plan-4` 语言包扩展（第二语种）
 
@@ -120,6 +105,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | --- | --- |
 | `docs/plan/print-density`（**plan-36**） | 印刷版选紧一档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`（写进 `base.json [toolchain]`）。读数 **821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**；放弃的一档 `0.40 / 22` 是 831 页 / 6,243,882 B / 行距 1.464，两档都在 `DENSITY` 的 1.15–1.75 内。`stability` 基线已按新产物重记，`verify_pdf --print --require-toc-links` 绿 |
 
+| `docs/plan/template-tokens`（**plan-38**） | 通稿进模板收口：`templates.toml [tokens]` 现覆盖致工具作者、与未来版本的兼容性、评审者致谢、文末免责声明、阅读指南开篇，以及**每章/每篇末尾的术语参考行**（10 个文件里逐字重复、只差「本章/本篇」二字，按两个令牌收进模板）。正文只留 `{{…}}`，渲染期由 `lib/_facts.template_facts()` 回填，工具名与上游名取自配置。章节骨架（导读／小结／延伸阅读的固定头）本就由语言包的 `sections` 生成，不再重复抽取——把书的判断写进模板会让另一本书继承它 |
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2

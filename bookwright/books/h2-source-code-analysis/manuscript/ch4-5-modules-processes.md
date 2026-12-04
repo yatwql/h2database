@@ -7,7 +7,7 @@
 > - 掌握 Expression 层的表达式树结构与求值机制
 > - 熟悉 Table/Index 层的抽象层次和实现类
 > - 了解 TransactionStore 的事务存储机制
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+{{glossary_ref_chapter}}
 
 ## 4.1 数据库全局中枢
 
@@ -1930,7 +1930,7 @@ public void removeRow(SessionLocal session, Row row) {
 > - 理解各流程的关键数据结构和算法
 > - 熟悉流程间的依赖关系和触发条件
 > - 了解流程对应的核心源码文件和方法
-> **术语参考**: 本章涉及的专业术语详见书末[术语表](back/glossary.md)。
+{{glossary_ref_chapter}}
 
 > 本章追踪 9 个核心流程的完整执行路径。各核心算法的基础原理详见第6章《H2 数据库核心算法分析》。SQL 语句的解析与优化细节见第7章《SQL 执行全流程》和第8章《查询优化器深度解读》，事务提交与持久化机制见第9章《持久化引擎深度解析》和第10章《锁实现与并发控制》。
 
