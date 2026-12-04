@@ -116,6 +116,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 #### `plan-39` 书籍相关目录按书分子目录（多书共处一个树）
 
 **现状**：一本书的身份就是「哪个目录里有 `data/book/book.toml`」（`lib/_config.config_file_of`），`[paths]` 的每个取值一律以**书根**为原点。因此现在一个工作树＝一本书，多本书的并存方式是并列的兄弟书根，由 `[paths] library`（缺省＝书根的父级）发现，`candidate_books()`／`books_in()`／`bookctl new`／`snapshot adopt` 全按这条契约走；`data/snapshots/<书 slug>/<日期>-<标签>/` 之所以带书的子目录，是因为它是**多本书共用的冻结仓库**，而在办的手稿与配置是恰好一本书的工作副本。用户在讨论图示资产根时提出：`data/book`、`data/manuscript`、`data/state`、`data/srcref` 都是「书相关」的配置、手稿、状态与数据，是否也应像 `data/snapshots/` 一样按书分子目录，让一个树里能并放在办的多本书。
+**已落地（阶段 1：身份层与路径层）**：布局契约选定为容器形态，判据集中在新增的 `lib/_books.py`——书根认标准/铺平/容器三种形态，容器里 `data/config/`、`data/language/` 属树，`[paths]` 相对书根；选书是显式选择（唯一一本即那本，多本时 `--book <书标识>` 或 `BOOK_ROOT`，缺省报错并列出可选书）。`Config.tree_root` 承载树级策略与语言包，模板在书内缺省时回落树的 `data/templates`。用例：`test_lib_config_books.py::ContainerTest` 六条（唯一书、多书拒绝并点名、按书标识解析、未知书标识报可选、树级策略 + 书级路径、从子目录向上发现）。**待做**：`bookctl new` 在容器里造书、TUI／Web 选书入口对齐、`folder.md` 归属表随布局更新（阶段 3）。
+
 **动作**：先定布局契约，再动代码——三条候选（现状 + `library`／`books/<书标识>/` 容器／`data/<书标识>/…` 与快照同构）的代价、判据与弃取理由见 `docs/plan/book-layout/design.md` §3–§4，分阶段步骤与每阶段的通过条件见同目录 `plan.md`。本项只记决策门槛：选定之前不提交实现改动。
 **验收**：选定方案后按 `docs/plan/book-layout/plan.md` §3 的四条判据验收——`make.py check` 与 `deliver` 全绿、书的增删改名不改任何脚本、每条新判据都有能红的用例、写者边界不变。
 **事实位**：书身份与发现 `lib/_config.py`（`config_file_of`、`candidate_books`、`books_in`、`Config.__init__`），布局条款 `technical.md` §2.5，路径与阈值的归属 §3.2，`[paths]` 清单 `data/book/book.toml` 与 `lib/_defaults/*`，快照子目录先例 `lib/_snapshot.py`、`manuscript/snapshot.py`；相关前置：图示资产根是否也走同一个 slug 命名空间（`plan-6`）；设计与分阶段步骤在 `docs/plan/book-layout/design.md` 与 `docs/plan/book-layout/plan.md`。
@@ -127,4 +129,5 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
 - [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
+- [`archived_plan.0.5.md`](../archive/v0.5/archived_plan.0.5.md) — 0.5
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6

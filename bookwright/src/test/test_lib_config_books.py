@@ -438,5 +438,92 @@ class ConfigFallbackTest(unittest.TestCase):
             self.config().source_roots()
 
 
+class ContainerTest(unittest.TestCase):
+    """One tree, several books: `data/books/<name>/`, policy shared by the tree.
+
+    The tree is a container when it holds `data/books/<name>/` directories that are
+    books. Which book runs is a selection: one book is taken as the answer, several
+    are refused until `--book`/`BOOK_ROOT` names one — a gate must not depend on
+    which book happened to sort first.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tree = os.path.join(self.tmp, "tree")
+        os.makedirs(os.path.join(self.tree, "data", "config"))
+        with open(os.path.join(self.tree, "data", "config", "base.json"), "w", encoding="utf-8") as fh:
+            json.dump({"paths": {}, "sources": {"languages": ["java"], "suffixes": {"java": ".java"}}}, fh)
+        with open(os.path.join(self.tree, "data", "config", "style.json"), "w", encoding="utf-8") as fh:
+            json.dump({"thresholds": {"index_total_min": 7}}, fh)
+
+    def container_book(self, name: str) -> str:
+        """A book in the container layout: `data/books/<name>/book/book.toml`."""
+        root = os.path.join(self.tree, "data", "books", name)
+        os.makedirs(os.path.join(root, "book"), exist_ok=True)
+        os.makedirs(os.path.join(root, "manuscript"), exist_ok=True)
+        with open(os.path.join(root, "book", "book.toml"), "w", encoding="utf-8") as fh:
+            fh.write(f'''[book]
+title = "{name}"
+version = "1.0"
+merged_name = "{name}"
+
+[paths]
+book = "book"
+manuscript = "manuscript"
+dist = "dist"
+docs = "docs"
+tmp = "tmp"
+state = "state"
+
+[chapters]
+files = ["ch1.md"]
+
+[chapters.packages]
+"ch1.md" = ["org.example"]
+''')
+        return root
+
+    def test_a_single_book_in_the_container_is_the_book(self):
+        root = self.container_book("solo")
+        self.assertEqual(_config.container_books(self.tree), [root])
+        self.assertEqual(_config.unique_book(self.tree), root)
+        self.assertEqual(_config.discover_root(self.tree), root)
+
+    def test_two_books_are_refused_by_name_rather_than_guessed(self):
+        self.container_book("alpha")
+        self.container_book("beta")
+        with self.assertRaises(_config.ConfigError) as caught:
+            _config.unique_book(self.tree)
+        message = str(caught.exception)
+        self.assertIn("alpha", message)
+        self.assertIn("beta", message)
+        self.assertIn("--book", message)
+
+    def test_a_named_book_is_found_by_its_container_name(self):
+        alpha = self.container_book("alpha")
+        self.container_book("beta")
+        self.assertEqual(_config.resolve_book_root("alpha", start=self.tree), alpha)
+
+    def test_an_unknown_name_names_what_does_exist(self):
+        self.container_book("alpha")
+        with self.assertRaises(_config.ConfigError) as caught:
+            _config.resolve_book_root("gamma", start=self.tree)
+        self.assertIn("alpha", str(caught.exception))
+
+    def test_the_policy_comes_from_the_tree_and_the_paths_from_the_book(self):
+        root = self.container_book("alpha")
+        config = _config.Config(root)
+        self.assertEqual(config.tree_root, self.tree)
+        self.assertTrue(config.config_path("base.json").startswith(self.tree))
+        self.assertEqual(config.manuscript_dir, os.path.join(root, "manuscript"))
+        self.assertEqual(config.thresholds.get("index_total_min"), 7)
+
+    def test_an_ancestor_that_is_a_container_is_found_from_below(self):
+        root = self.container_book("alpha")
+        deep = os.path.join(root, "manuscript")
+        self.assertEqual(_config.discover_root(deep), root)
+
+
 if __name__ == "__main__":
     unittest.main()

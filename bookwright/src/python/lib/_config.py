@@ -36,17 +36,28 @@ TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 # A book is a directory that carries its configuration. Two layouts are accepted:
 # the standard one (data/book/book.toml) and a flat one (book.toml at the root), so a
 # config directory can hold several books, one per subdirectory.
-BOOK_CONFIG = "book.toml"
 DEFAULT_SENTENCE_ENDINGS = "。！？；"
-BOOK_MARKER = os.path.join("data", "book", BOOK_CONFIG)
+
+# Book roots, containers and the tree a book belongs to live in `lib/_books.py`.
+# Re-exported here so the existing `_config.config_file_of(...)` callers keep one
+# implementation, and so a book's identity stays a `lib` concern in one file.
+from lib._books import (  # noqa: E402 - re-export, and the module is import-safe
+    BOOK_MARKER,
+    config_file_of,
+    container_books,
+    container_dir,
+    tree_root_of,
+)
 
 
-def config_file_of(path: str) -> str:
-    """The book configuration inside ``path`` ('' when it is not a book)."""
-    for candidate in (os.path.join(path, BOOK_MARKER), os.path.join(path, BOOK_CONFIG)):
-        if os.path.isfile(candidate):
-            return candidate
-    return ""
+def unique_book(tree: str) -> str:
+    """The one book of a container tree, or an error naming the choice to make."""
+    from lib._books import unique_book as _unique
+
+    try:
+        return _unique(tree)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
 
 
 def checkout_root() -> str:
@@ -77,10 +88,14 @@ def books_in(library: str) -> list[str]:
 
 
 def find_book_root(start: str | None = None) -> str:
-    """Nearest ancestor of ``start`` holding data/book/book.toml ('' when none)."""
+    """Nearest ancestor of ``start`` that is a book or a container of books.
+
+    Returning the container (not a book inside it) is deliberate: which book the
+    process runs on is a selection, and the caller is the one that can ask for it.
+    """
     current = os.path.abspath(start or os.getcwd())
     while True:
-        if config_file_of(current):
+        if config_file_of(current) or container_books(current):
             return current
         parent = os.path.dirname(current)
         if parent == current:
@@ -89,11 +104,45 @@ def find_book_root(start: str | None = None) -> str:
 
 
 def discover_root(start: str | None = None) -> str:
-    """First look: BOOK_ROOT, then the nearest ancestor, then this checkout."""
+    """First look: BOOK_ROOT, then the nearest ancestor, then this checkout.
+
+    The ancestor may be a container (`data/books/<name>/`): when it holds exactly
+    one book that book is the answer, and when it holds several the process refuses
+    to guess — the choice belongs to the caller (``--book`` / ``BOOK_ROOT``).
+    """
     override = os.environ.get("BOOK_ROOT")
     if override:
         return os.path.abspath(override)
-    return find_book_root(start) or checkout_root()
+    found = find_book_root(start)
+    if found and not config_file_of(found) and container_books(found):
+        return unique_book(found)
+    return found or checkout_root()
+
+
+def _named_root(name: str, start: str | None = None) -> str:
+    """A book named by path, or by its container name (`--book <name>`).
+
+    A name is tried as a path first; if that is not a book, it is looked up under
+    the container the process is standing in (or under this checkout). Nothing is
+    guessed in between: an unknown name is an error naming what is available.
+    """
+    direct = os.path.abspath(name)
+    if config_file_of(direct):
+        return direct
+    # A path is taken at its word: it either is a book (checked above) or the config
+    # load will say what is missing, naming the file. Only a bare name is looked up
+    # in a container, because only then is "which book" a question.
+    if os.sep in name or (os.altsep and os.altsep in name):
+        return direct
+    for tree in (find_book_root(start) or "", checkout_root()):
+        if not tree:
+            continue
+        candidate = os.path.join(container_dir(tree), name)
+        if config_file_of(candidate):
+            return os.path.abspath(candidate)
+    books = sorted(os.path.basename(path) for path in container_books(find_book_root(start) or ""))
+    known = f"（已有：{', '.join(books)}）" if books else ""
+    raise ConfigError(f"找不到书 {name!r}{known}")
 
 
 def resolve_book_root(explicit: str | None = None, start: str | None = None) -> str:
@@ -104,12 +153,12 @@ def resolve_book_root(explicit: str | None = None, start: str | None = None) -> 
     changed or an environment variable was cleared.
     """
     if explicit:
-        return os.path.abspath(explicit)
+        return _named_root(explicit, start)
     override = os.environ.get("BOOK_ROOT")
     # a value that names no book is not a selection: it is what a case that bound a
     # temporary book leaves behind, and honouring it points the next caller at a tree
     # that may already be gone
-    if override and os.path.isfile(os.path.join(override, "data", "book", "book.toml")):
+    if override and config_file_of(os.path.abspath(override)):
         return os.path.abspath(override)
     if _IMPORT_ROOT:
         return _IMPORT_ROOT
@@ -215,7 +264,12 @@ class Config(BookVersions):
 
     def __init__(self, root: str | None = None, edition: str | None = None) -> None:
         self.root = os.path.abspath(root or resolve_book_root())
-        self.config_dir = os.path.join(self.root, "data", "config")
+        # A book inside a container (`data/books/<name>/`) has no `data/config` of
+        # its own: the policy and the language packs belong to the tree, and only
+        # what `[paths]` names belongs to the book. `tree_root` is where the shared
+        # half lives — the book itself for a single-book tree.
+        self.tree_root = tree_root_of(self.root)
+        self.config_dir = os.path.join(self.tree_root, "data", "config")
         # book.toml sits at a fixed spot: it is what declares the [paths] overrides.
         # both layouts a book may use are accepted here, not only the standard one
         self.book_toml = config_file_of(self.root) or os.path.join(self.root, BOOK_MARKER)
@@ -260,7 +314,7 @@ class Config(BookVersions):
         self.manuscript_dir = self._path("manuscript")
         self.dist_dir = self._path("dist")
         self.docs_dir = self._path("docs")
-        self.language_dir = os.path.join(self.root, "data", "language")
+        self.language_dir = os.path.join(self.tree_root, "data", "language")
         self.templates_path = self.template_path("templates.toml")
         self.edition_tables: dict[str, dict] = {}
         self.editions: dict[str, str] = {}
@@ -395,8 +449,17 @@ class Config(BookVersions):
         return os.path.join(base, self.edition) if self.edition else base
 
     def template_dir(self) -> str:
-        """Directory holding the book's prose templates."""
-        return self._rel("templates", "data/templates")
+        """Directory holding the book's prose templates.
+
+        A container book may keep its own; when it keeps none, the tree's templates
+        are the answer, because templates are prose shared across books and copying
+        them per book is how they drift.
+        """
+        own = self._rel("templates", "data/templates")
+        if os.path.isdir(own) or self.root == self.tree_root:
+            return own
+        shared = os.path.join(self.tree_root, "data", "templates")
+        return shared if os.path.isdir(shared) else own
 
     def baseline_dir(self) -> str:
         """Directory holding the reviewed-issue baselines."""

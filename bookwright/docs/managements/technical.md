@@ -102,6 +102,13 @@
 
 ### 2.5 目录与数据布局
 
+书的身份有三种形态，由 `lib/_books.py` 一处判定：标准布局（书根下 `data/book/book.toml`）、
+铺平布局（书根下 `book.toml`）、以及**容器布局**（树根下 `data/books/<书标识>/book/book.toml`）。
+容器里 `data/config/` 与 `data/language/` 属于树（多本书共用一份策略与语言包），
+`[paths]` 的每个键相对于**书根**（`data/books/<书标识>`）。选哪本书是显式选择：容器里只有一本时
+它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`，缺省报错并列出可选的书——门禁不得
+依赖「哪本排在前面」。
+
 目录树、文件归属与清理规则只有一处：`folder.md`。本节只说明设计上依赖它的两个事实——
 `data/` 下同名文件按书解析（`_config` 的路径层），`dist/` 与 `data/cache/` 可再生、
 `data/manuscript/` 与 `data/baselines/` 不可再生。

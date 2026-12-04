@@ -225,6 +225,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
+| `_books.py` | 书根判据（标准/铺平/容器三种布局）、容器里的书目发现与「唯一一本书」的选取。 |
 | `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
 | `_docfiles.py` | The document set the document gates judge, read from the book in force at call time. |
 | `_docs_meta.py` | The shapes a management document and its archive share. |
