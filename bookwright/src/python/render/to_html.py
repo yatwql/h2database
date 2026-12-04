@@ -73,10 +73,26 @@ for i in range(len(content_lines)):
         continue
 
 
+def _inline_code_html(text):
+    """A backticked span as `<code>`, with the markup characters inside escaped.
+
+    A code span may hold `<Table>` or `a && b`; written straight into the `<code>`
+    element the browser reads them as a tag or an entity, and the printed page loses
+    the characters a reader needs. Escaping here is what makes the code span literal.
+    """
+    def one(match):
+        body = match.group(1)
+        for raw, escaped in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
+            body = body.replace(raw, escaped)
+        return f"<code>{body}</code>"
+
+    return re.sub(r"`([^`]+)`", one, text)
+
+
 def md_to_html(text):
     # Inline link [label](url)
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = _inline_code_html(text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", text)
     return text

@@ -13,6 +13,8 @@
 
 ### 变更
 
+- 正文里的行内代码是字面量：`` `ArrayList<Table>` `` 这类含尖括号的片段不再被浏览器当成标签吞掉，HTML／EPUB／PDF 三处都会印出完整字符（`rf-179`）。
+
 - 交付前少了两项检查也不会变绿了：`verify_pdf` 的 DENSITY 与 TEXT_LAYER 只在导入真的缺失时跳过，运行期错误照常判红（`rf-166`）。
 - 一本书的配置文件只在一处被找到：五个入口不再各自拼 `data/book/book.toml`，扁平布局现在真的能读（`rf-167`）。
 - 手册教人写的配置键都能通过登记表：`[editions]`、`[paths] cache/srcref`、`[cover] changed_note`、`base.json [sources]` 等十一处补齐（`rf-168`）。

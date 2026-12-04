@@ -4,7 +4,7 @@
 > 版本：v0.5
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 179`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-178，
+> **编号源**：`rf-next = 180`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-179，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -81,6 +81,7 @@
 
 | # | 问题 | 修复与证据 |
 | --- | --- | --- |
+| rf-179 | **行内代码从不转义，`<…>` 被浏览器当标签吞掉**：`render/to_html.py` 的 `md_to_html` 把反引号内容直接塞进 `<code>`，于是 `` `ArrayList<Table>` `` 在 HTML／EPUB／（由同一份 HTML 渲染的）PDF 里只剩 `ArrayList`；冻结产物里同一段 11 处正确转义、1 处漏掉的对照就是证据 | **已修复**：新增 `_inline_code_html()`，先把代码跨度内的 `&`、`<`、`>` 转义再包 `<code>`；用例三条（尖括号、`&&` 只转义一次、普通跨度不变）走真实渲染路径断言 |
 | rf-166 | **两条校验在导入失败时把「跳过」记成通过**：`render/verify_pdf.py:248`（DENSITY）与 `:328`（TEXT_LAYER）用 `except Exception` 包住同层延迟导入，任何异常都会 `report.add(..., True, "…skipped")` | **已修复**：两处改 `except ImportError`——守卫的目的只是省一次导入，不是吞掉运行期错误 |
 | rf-167 | **`data/book/book.toml` 在五处被重新拼写，§3.1 承诺的扁平布局无人能读**：`Config.__init__` 写死标准布局，`app/cli.py:123`、`app/tui.py:636,710`、`app/web.py:161`、`make.py:721` 各自再拼一遍，`resolve_book_root()` 接受的书会被这五处拒绝 | **已修复**：`Config.__init__` 改走 `config_file_of()`，五处同一函数；`check_architecture.PATH_LITERALS` 补 `data/book` |
 | rf-168 | **手册与默认值让书写下十一个登记表没有的键**：`[book] defaults`、`[paths] cache/srcref`、`[editions]`、`default_edition`、`[cover] changed_note`、`[sources] repo/ref`、`base.json [sources] tool_version/version`、`style.json [diagrams]`、`llm_provider routing.book/chapter`——`config_schema` 是 P0 门禁 | **已修复**：登记表补齐逐键行，`[editions]`／`[diagrams]`／`routing.book`／`routing.chapter` 声明为自由表格；临时书带这些键实测通过 |

@@ -108,5 +108,30 @@ class TableAndQuoteRenderingTest(Base):
         self.assertIn("<td>a</td>", html)  # cells keep their borders and content
 
 
+class InlineCodeTest(FixtureCase):
+    """A code span is literal: its `<`, `>` and `&` are text, not tags or entities."""
+
+    def rendered(self) -> str:
+        self.write(
+            "data/manuscript/ch1-test.md",
+            "# 第1章 测试章节\n\n"
+            "集合是 `ArrayList<Table>` 的类型，判定写作 `a && b`，文件见 `Utils.java`。\n",
+        )
+        self.run_script("merge.py")
+        code, out = self.run_script("to_html.py")
+        self.assertEqual(code, 0, out[-300:])
+        return self.read(self.dist("test-book.html"))
+
+    def test_angle_brackets_inside_a_code_span_are_escaped(self):
+        html = self.rendered()
+        self.assertIn("<code>ArrayList&lt;Table&gt;</code>", html)
+        self.assertNotIn("<Table>", html)
+
+    def test_an_ampersand_inside_a_code_span_is_escaped_once(self):
+        self.assertIn("<code>a &amp;&amp; b</code>", self.rendered())
+
+    def test_a_plain_code_span_is_untouched(self):
+        self.assertIn("<code>Utils.java</code>", self.rendered())
+
 if __name__ == "__main__":
     unittest.main()
