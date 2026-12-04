@@ -32,6 +32,7 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑时，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；同一套用例在该 runner 上串行能跑完（只是超过 30 分钟上限）。`BOOK_TEST_WORKERS=1` 是绕开而不是解释 | **调查计划**（需要一台 Windows，CI 或本机）：①先量串行全套在该 runner 上的真实耗时（够不够 30 分钟）；②以 `-n 2` 跑一层用例子集并开 `-v --timeout`，定位停在哪个用例；③重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块；对照项 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 都是 POSIX-only。**候选修法**（不必等 Windows 就能做）：在 xdist worker 里（环境变量 `PYTEST_XDIST_WORKER` 存在时）把页文本的并行数降到 1，让 worker 内不再派生子进程；验收是在 Windows 上 `-n 2` 跑完整套不再挂起，且 `page_workers()` 的现有用例仍绿；**候选修法已落地**：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时直接返回 1——分片进程内部不再派生进程池（spawn 平台上子进程会重新 import worker 模块，那正是挂起的形状）；用例 `XdistWorkerTest` 两条（分片内恒为 1、分片外仍按机器决定）。**待验**：Windows 上 `-n 2` 跑完整套不再挂起 |
 
 
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | **已修 CI 一半**：`.github/workflows/book.yml` 的 slow job 增加「install epubcheck」步骤（下载 5.1.0 的 zip、解到 `data/tmp/epubcheck`、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`），于是该 job 的交付会真的跑一次阅读侧校验。**本机仍缺 jar**：`scripts/bootstrap.sh --with-epubcheck` 在本机卡在下载（外网受限），所以 `dist/epubcheck.json` 还没有——验收条件不变：本机装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 |
@@ -44,9 +45,7 @@
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
 
-| rf-192 | **「子集」判据把端到端用例误判成冗余**：`test_redundancy` 的 SUBSUMED 只比较「用到了哪些符号」，于是任何 CLI 级／端到端用例都像是单元模块的复制品——`test_app_tui_interaction.py`（941 行，驱动真实菜单）、`test_audit_order_dependence.py`、`test_source_symbols.py` 三条因此被塞进 accepted 基线，而删掉它们就会丢掉入口层唯一的端到端覆盖 | **已修复**：判据加一条——凡是**调用 `main(`／`subprocess`／`run_gate`** 的套件视为端到端，不参与「子集」比较（单元模块无法复述端到端行为）。三条 accepted 随之清空，基线只剩说明；用例 `test_an_end_to_end_suite_is_not_a_restatement` 钉住这条，反过来「纯单元子集」仍判红 |
 
-| rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑时，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；同一套用例在该 runner 上串行能跑完（只是超过 30 分钟上限）。`BOOK_TEST_WORKERS=1` 是绕开而不是解释 | **调查计划**（需要一台 Windows，CI 或本机）：①先量串行全套在该 runner 上的真实耗时（够不够 30 分钟）；②以 `-n 2` 跑一层用例子集并开 `-v --timeout`，定位停在哪个用例；③重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块；对照项 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 都是 POSIX-only。**候选修法**（不必等 Windows 就能做）：在 xdist worker 里（环境变量 `PYTEST_XDIST_WORKER` 存在时）把页文本的并行数降到 1，让 worker 内不再派生子进程；验收是在 Windows 上 `-n 2` 跑完整套不再挂起，且 `page_workers()` 的现有用例仍绿 |
 
 ### 登记 — 文件膨胀（不阻塞，只留拆分方向）
 
@@ -60,6 +59,10 @@
 | `src/python/lib/_config.py` 1000 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着上限，不得整文件重排**：一次格式化就曾把它从 896 行推到 916 行、越过当时的 900 行预算而判红；上限改成 1000 之后余量是 100 行，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
 
 ## 已修复
+
+| # | 问题 | 修复与证据 |
+| --- | --- | --- |
+| rf-192 | **「子集」判据把端到端用例误判成冗余**：`test_redundancy` 的 SUBSUMED 只比较「用到了哪些符号」，于是任何 CLI 级／端到端用例都像是单元模块的复制品——`test_app_tui_interaction.py`（941 行，驱动真实菜单）、`test_audit_order_dependence.py`、`test_source_symbols.py` 三条因此被塞进 accepted 基线，而删掉它们就会丢掉入口层唯一的端到端覆盖 | **已修复**：判据加一条——凡是**调用 `main(`／`subprocess`／`run_gate`** 的套件视为端到端，不参与「子集」比较（单元模块无法复述端到端行为）。三条 accepted 随之清空，基线只剩说明；用例 `test_an_end_to_end_suite_is_not_a_restatement` 钉住这条，反过来「纯单元子集」仍判红 |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

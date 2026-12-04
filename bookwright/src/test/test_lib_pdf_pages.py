@@ -28,6 +28,15 @@ PAGES = [["__hdr_0__", f"page {number}", "正文"] for number in range(5)]
 class WorkerCountTest(unittest.TestCase):
     """`pdf_page_workers`: 0 adapts to the machine, 1 is the path there was before."""
 
+    def setUp(self):
+        # These cases are about the machine-based count. The suite itself runs under
+        # xdist, where the answer is deliberately 1 (a shard must not start a pool),
+        # so the ambient variable has to be removed for the question to be asked.
+        patcher = mock.patch.dict(os.environ, {}, clear=False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("PYTEST_XDIST_WORKER", None)
+
     def cpus(self, count: int):
         return mock.patch.object(_parallel, "usable_cpus", return_value=count)
 
@@ -64,6 +73,25 @@ class WorkerCountTest(unittest.TestCase):
         settings = {"pdf_page_workers": 1}
         with mock.patch.dict(pdf_pages._config.THRESHOLDS, settings, clear=False):
             self.assertEqual(pdf_pages.workers_for(826), 1)
+
+
+class XdistWorkerTest(unittest.TestCase):
+    """A shard does not start its own pool.
+
+    pytest-xdist already gives each shard a process; a `ProcessPoolExecutor` inside it
+    deadlocks where the only start method is spawn (Windows), because the child
+    re-imports the worker module. One worker here means "extract in this process".
+    """
+
+    def test_inside_a_worker_the_page_count_is_one(self):
+        with mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": "gw3"}):
+            self.assertEqual(_parallel.page_workers(100000, 4), 1)
+
+    def test_outside_a_worker_the_machine_still_decides(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PYTEST_XDIST_WORKER", None)
+            with mock.patch.object(_parallel, "usable_cpus", return_value=16):
+                self.assertEqual(_parallel.page_workers(100000, 4), 4)
 
 
 class ChunkTest(unittest.TestCase):

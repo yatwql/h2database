@@ -70,6 +70,12 @@ def page_workers(pages: int | None = None, setting: object = None) -> int:
     has to hold a chunk worth starting per worker: below `PAGES_PER_WORKER` pages
     each, the count stays at 1.
     """
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        # Inside an xdist worker there is already a process per shard, and starting a
+        # pool from one deadlocks on a platform whose only start method is spawn
+        # (Windows): the child re-imports the worker's module. One worker here means
+        # "extract in this process", which is exactly what a shard wants.
+        return 1
     workers = _adaptive_workers(setting, PAGE_MAX_WORKERS)
     if pages is not None:
         workers = min(workers, max(1, pages // PAGES_PER_WORKER))
