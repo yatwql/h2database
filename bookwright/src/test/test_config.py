@@ -39,9 +39,15 @@ class TestConfigStructure(unittest.TestCase):
         self.assertTrue(_config.VERSION)
         self.assertTrue(_config.MERGED_NAME)
 
-    def test_directories_exist(self):
+    def test_the_versioned_directories_exist(self):
+        """The manuscript and the book's identity are in the repository.
+
+        `dist/` is not: it is generated, gitignored, and absent from a fresh clone —
+        asserting its existence made this case fail on every CI run and pass on every
+        machine that had built once.
+        """
         self.assertTrue(os.path.isdir(_config.MANUSCRIPT_DIR), _config.MANUSCRIPT_DIR)
-        self.assertTrue(os.path.isdir(_config.DIST_DIR), _config.DIST_DIR)
+        self.assertTrue(os.path.isdir(_config.current().book_dir()), _config.current().book_dir())
 
 
 @unittest.skipUnless(REAL_BOOK, "the checkout has no manuscript to check")
