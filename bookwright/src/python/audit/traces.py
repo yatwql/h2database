@@ -32,7 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _docfiles, _errors, _fsutil
 
 # Files that legitimately carry history.
 EXEMPT_DOCS = ("changelog.md",)
@@ -64,24 +64,9 @@ CODE_TRACES: tuple[tuple[str, str], ...] = (
 ID_OWNERS = ("plan.md", "review-findings.md")
 
 
-def doc_files() -> list[str]:
-    """Documentation and repository-level guides (manuscript and dist are content).
-
-    `docs/archive/` is history: an archived ledger keeps the wording of the version
-    it describes, so its phase labels and version numbers are facts about that
-    version, not traces in the live docs.
-    """
-    archive = os.path.join(_config.BOOK_ROOT, "docs", "archive") + os.sep
-    files = glob.glob(os.path.join(_config.BOOK_ROOT, "docs", "**", "*.md"), recursive=True)
-    files.append(os.path.join(_config.BOOK_ROOT, "README.md"))
-    files.append(os.path.join(_config.BOOK_ROOT, "CLAUDE.md"))
-    return sorted(
-        {
-            os.path.normpath(p)
-            for p in files
-            if os.path.isfile(p) and not os.path.normpath(p).startswith(archive)
-        }
-    )
+# The live document set: one implementation in `lib/_docfiles`, which both audit
+# modules may import; each used to carry a verbatim copy of it.
+doc_files = _docfiles.doc_files
 
 
 def code_patterns() -> tuple[str, ...]:

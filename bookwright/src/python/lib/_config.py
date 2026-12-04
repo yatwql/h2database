@@ -477,7 +477,7 @@ class Config(BookVersions):
             os.path.join(self.root, "dist"),
             os.path.join(self.root, snapshots),
             os.path.join(self.root, archive),
-            os.path.join(self.root, "docs", "archive"),
+            os.path.join(self.docs_dir, "archive"),
             os.path.join(self.root, reports),
             self.cache_dir(),
             self.tmp_dir(),

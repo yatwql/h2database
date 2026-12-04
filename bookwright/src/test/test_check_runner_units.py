@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime
+import inspect
 import io
 import json
 import os
@@ -70,6 +71,14 @@ class RunnerUnitsTest(unittest.TestCase):
         ):
             result = self.runner.run_step("tests", log, timeout=1)
         self.assertEqual(result["code"], 124)
+
+    def test_the_runner_allowance_is_one_declared_constant(self):
+        """The runner's per-step allowance is stated once; `--timeout` moves it for a run."""
+        allowance = self.runner.DEFAULT_STEP_TIMEOUT_S
+        for function in (self.runner.run_step, self.runner.run):
+            with self.subTest(function=function.__name__):
+                default = inspect.signature(function).parameters["timeout"].default
+                self.assertEqual(default, allowance)
 
     def test_a_run_records_the_tree_it_judged_and_where_it_sits(self):
         log_path = os.path.join(self.tmp.name, "check-p0-2026-11-24.log")

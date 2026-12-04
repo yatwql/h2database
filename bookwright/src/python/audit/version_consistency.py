@@ -76,7 +76,7 @@ def doc_versions() -> list[dict]:
 # Documents of the toolchain itself. They describe the tool, so they must not
 # hardcode one book's name: the book name is data (book.toml), and the same
 # documents have to serve the next book unchanged.
-TOOL_DOC_DIRS = ("docs",)
+TOOL_DOC_SUBDIRS = ("managements", "manuals")
 # Config fields that are shown to a reader of the book and must carry the title.
 TITLE_FIELDS = ("display_title_zh", "publisher", "running_head")
 
@@ -97,8 +97,8 @@ def software_problems() -> list[str]:
 
     problems: list[str] = []
     doc_dirs = (
-        os.path.join(_config.BOOK_ROOT, "docs", "managements"),
-        os.path.join(_config.BOOK_ROOT, "docs", "manuals"),
+        os.path.join(_config.DOCS_DIR, "managements"),
+        os.path.join(_config.DOCS_DIR, "manuals"),
     )
     docs = [os.path.join(_config.BOOK_ROOT, "README.md")]
     for directory in doc_dirs:
@@ -137,8 +137,8 @@ def title_problems() -> list[str]:
     problems: list[str] = []
     if not title:
         return ["book.toml [book].title is empty"]
-    for directory in TOOL_DOC_DIRS:
-        root = os.path.join(_config.BOOK_ROOT, directory)
+    for directory in TOOL_DOC_SUBDIRS:
+        root = os.path.join(_config.DOCS_DIR, directory)
         for path in glob.glob(os.path.join(root, "**", "*.md"), recursive=True):
             if title in _fsutil.read_text(path):
                 rel = os.path.relpath(path, _config.BOOK_ROOT)

@@ -54,7 +54,7 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
     manual transcription on every run.
     """
     root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, _file_length.LEDGER_REL)
+    path = os.path.join(root, _file_length.ledger_rel())
     if not os.path.isfile(path):
         return []
     limit = _file_length.growth_limit()
@@ -70,7 +70,7 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
             out.append(
                 {
                     "kind": "LEDGER",
-                    "file": _file_length.LEDGER_REL,
+                    "file": _file_length.ledger_rel(),
                     "line": lineno,
                     "detail": f"{name} is registered but does not exist",
                 }
@@ -82,7 +82,7 @@ def check_ledger(book_root: str | None = None) -> list[dict]:
             out.append(
                 {
                     "kind": "LEDGER",
-                    "file": _file_length.LEDGER_REL,
+                    "file": _file_length.ledger_rel(),
                     "line": lineno,
                     "detail": f"{name} 较登记时增长 {actual - baseline} 行"
                     f"（登记 {stated} / 实测 {actual}），"

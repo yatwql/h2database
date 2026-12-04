@@ -124,8 +124,6 @@
       "上面说到",
       "众所周知"
     ],
-    "tone": "technical-reference",
-    "audience": "experienced engineers reading source code",
     "sections": {
       "body": {
         "avg_sentence_good": 28,
@@ -138,10 +136,6 @@
         "min_items": 4
       }
     }
-  },
-  "_schema": {
-    "version": 1,
-    "note": "Validated by audit/style_schema.py; unknown keys fail the gate."
   },
   "limits": {
     "sources": {

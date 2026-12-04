@@ -42,7 +42,7 @@
    "toolchain.pdf_page_tolerance": "render/verify_pdf.py",
    "toolchain.pdf_page_width": "render/verify_pdf.py",
    "toolchain.pdf_page_workers": "lib/pdf_pages.py",
-   "toolchain.pdf_shrink": "render/pdf_size.py",
+   "toolchain.pdf_shrink": "render/pdf_split.py",
    "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
    "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
    "toolchain.pdf_type3_max": "render/verify_pdf.py",
@@ -145,8 +145,6 @@
    "policy.note": "lib/_baseline.py"
   },
   "style.json": {
-   "_schema.note": "lib/_baseline.py",
-   "_schema.version": "lib/_config.py",
    "captions.leading_verbs": "audit/style_schema.py",
    "captions.vague_trailing": "audit/style_schema.py",
    "clusters.min_figures": "audit/style_schema.py",
@@ -171,7 +169,6 @@
    "limits.sources.warn": "audit/file_length.py",
    "limits.tests.limit": "audit/style_schema.py",
    "limits.tests.warn": "audit/file_length.py",
-   "prose.audience": "audit/style_schema.py",
    "prose.avg_sentence_bad": "audit/prose_quality.py",
    "prose.avg_sentence_good": "audit/prose_quality.py",
    "prose.bullet_bad": "audit/prose_quality.py",
@@ -189,7 +186,6 @@
    "prose.paragraph_good_min": "audit/prose_quality.py",
    "prose.table_bad": "audit/prose_quality.py",
    "prose.table_good": "audit/prose_quality.py",
-   "prose.tone": "audit/style_schema.py",
    "quality.max_avg_sentence": "audit/book_quality.py",
    "quality.max_chapter_lines": "audit/book_quality.py",
    "quality.max_duplicate_ratio": "audit/book_quality.py",
@@ -218,7 +214,6 @@
  },
  "ignored": [
   "_note",
-  "_schema",
   "_source",
   "_fetched",
   "_fx_note"

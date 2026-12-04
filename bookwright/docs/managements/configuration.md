@@ -44,7 +44,7 @@ llm_settings.json    scenarios / generation
 llm_provider.json    providers / routing.scenario
 ```
 
-`_note`、`_schema`、`_source`、`_fetched`、`_fx_note` 是说明性键，列在 `ignored`。
+`_note`、`_source`、`_fetched`、`_fx_note` 是说明性键，列在 `ignored`。
 
 ## 4. 阈值只有两个家
 

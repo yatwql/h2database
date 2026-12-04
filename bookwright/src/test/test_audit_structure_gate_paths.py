@@ -154,19 +154,26 @@ class StyleReportTest(GateCase):
         return run
 
     def test_the_warning_count_is_read_off_the_style_report(self):
-        report = "3 style warnings — review suggested\n[SEQ] 重复句\n[LONG] 超长行\n"
+        report = (
+            "=== Detailed warnings: 3 WARN + 2 INFO ===\n"
+            "\n  [ch1.md] WARN:\n    L12: 重复句\n    L40: 弱动词\n    L77: 长句\n    L90: 弱化词\n"
+        )
         with mock.patch.object(subprocess, "run", side_effect=self.style_run(report)):
             _code, out = self.gate()
         self.assertIn("[WARN]  3 style warnings", out)
-        self.assertIn("[SEQ] 重复句", out)
-        self.assertNotIn("    [LONG] 超长行", out)
+        self.assertIn("L12: 重复句", out)
+        self.assertNotIn("L90: 弱化词", out)
 
     def test_a_spotless_style_report_says_so(self):
-        with mock.patch.object(subprocess, "run", side_effect=self.style_run("0 style warnings\n")):
+        with mock.patch.object(
+            subprocess,
+            "run",
+            side_effect=self.style_run("=== Detailed warnings: 0 WARN + 4 INFO ==="),
+        ):
             _code, out = self.gate()
-        self.assertIn("OK: No style issues (0 warnings)", out)
+        self.assertIn("OK: no style warnings", out)
 
-    def test_a_style_tool_that_cannot_run_is_reported_as_skipped(self):
+    def test_a_style_tool_that_cannot_run_is_reported_as_not_run(self):
         real_run = subprocess.run
 
         def run(command, **kwargs):
@@ -176,7 +183,23 @@ class StyleReportTest(GateCase):
 
         with mock.patch.object(subprocess, "run", side_effect=run):
             _code, out = self.gate()
-        self.assertIn("Style check skipped: cannot execute", out)
+        self.assertIn("Style check did not run: cannot execute", out)
+        self.assertNotIn("OK", out.split("Style Check")[-1])
+
+    def test_a_style_run_that_died_before_its_summary_is_not_a_clean_one(self):
+        """A traceback and a spotless manuscript must not read the same."""
+        dead = "Traceback (most recent call last):\nKeyError: 'chapter_files'\n"
+
+        def crash(command, **kwargs):
+            real_run = subprocess.run
+            if any(str(part).endswith("style.py") for part in command):
+                return types.SimpleNamespace(returncode=1, stdout="", stderr=dead)
+            return real_run(command, **kwargs)
+
+        with mock.patch.object(subprocess, "run", side_effect=crash):
+            _code, out = self.gate()
+        self.assertIn("Style check did not run: KeyError: 'chapter_files'", out)
+        self.assertNotIn("OK: no style warnings", out)
 
 
 if __name__ == "__main__":

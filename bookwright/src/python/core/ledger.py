@@ -30,7 +30,7 @@ from lib import _config, _errors, _file_length, _fsutil
 def update_ledger(book_root: str | None = None, dry_run: bool = False) -> int:
     """Rewrite every registered length with the measurement; returns rows updated."""
     root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, _file_length.LEDGER_REL)
+    path = os.path.join(root, _file_length.ledger_rel())
     if not os.path.isfile(path):
         return 0
     lengths = _file_length.measured(book_root)

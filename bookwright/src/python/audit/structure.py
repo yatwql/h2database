@@ -172,6 +172,27 @@ def section(level: str, name: str) -> None:
     print(f"\n=== {name} ({level}) ==={suffix}".rstrip())
 
 
+# `audit/style.py` closes its report with `=== Detailed warnings: N WARN + M INFO ===`
+# and then prints one `L<line>: <message>` row per finding under its file heading.
+STYLE_TALLY = re.compile(r"Detailed warnings: (\d+) WARN \+ (\d+) INFO")
+STYLE_ROW = re.compile(r"^\s+L\d+: ")
+
+
+def style_warning_count(report: str) -> int | None:
+    """WARNs the style report tallied, or None when it printed no tally at all.
+
+    The distinction is the point: a report without its summary line is a style run
+    that did not finish, and reading it as "0 warnings" is how a crash looked clean.
+    """
+    found = STYLE_TALLY.search(report)
+    return int(found.group(1)) if found else None
+
+
+def style_warning_lines(report: str, limit: int = 3) -> list[str]:
+    """The first few findings, as the style report wrote them."""
+    return [line.strip() for line in report.splitlines() if STYLE_ROW.match(line)][:limit]
+
+
 # 1. Figure numbering - sequential per chapter
 # Numeric chapters use **图 N-M:** (N is chapter, M is figure index).
 # v5.4 appendix uses **图 A-M:** with letter prefix; treat each letter as its
@@ -738,7 +759,6 @@ else:
 # 10. Style check (advisory)
 section("p2", "Style Check")
 style_script = os.path.join(script_dir, "style.py")
-style_ok = True
 if os.path.exists(style_script):
     try:
         result = subprocess.run(
@@ -749,30 +769,29 @@ if os.path.exists(style_script):
             timeout=SUBCOMMAND_TIMEOUT,
             check=False,
         )
-        # Check for final warning count
-        style_warnings = 0
-        for _line in result.stderr.split("\n"):
-            pass
-        for line in result.stdout.split("\n"):
-            m = re.search(r"(\d+) style warnings", line)
-            if m:
-                style_warnings = int(m.group(1))
-                break
-        if style_warnings == 0:
-            print(f"  OK: No style issues ({style_warnings} warnings)")
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        # Not a pass: a sub-check that never ran cannot be green, and recording it
+        # as one is how a crashed style run read as "no style issues".
+        print(f"  [WARN]  Style check did not run: {e}")
+        check(False, f"Style check: did not run ({e})")
+    else:
+        style_warnings = style_warning_count(result.stdout)
+        if result.returncode != 0 or style_warnings is None:
+            said = (result.stderr or result.stdout or "").strip().splitlines()
+            why = said[-1] if said else f"rc={result.returncode}"
+            print(f"  [WARN]  Style check did not run: {why}")
+            check(False, f"Style check: did not run ({why})")
+        elif style_warnings == 0:
+            print("  OK: no style warnings")
+            check(True, "Style check: 0 warnings (advisory)")
         else:
             print(f"  [WARN]  {style_warnings} style warnings — review suggested")
-            # Print first 3 warnings
-            for line in result.stdout.split("\n"):
-                if "[" in line and "]" in line and "LONG" not in line:
-                    print(f"    {line.strip()}")
-        check(True, f"Style check: {style_warnings} warnings (advisory)")
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        print(f"  [WARN]  Style check skipped: {e}")
-        check(True, "Style check skipped")
+            for line in style_warning_lines(result.stdout):
+                print(f"    {line}")
+            check(True, f"Style check: {style_warnings} warnings (advisory)")
 else:
     print("  [WARN]  style.py not found")
-    check(True, "Style check skipped")
+    check(False, "Style check: did not run (style.py not found)")
 
 # Summary
 if "--json" in sys.argv:
@@ -797,7 +816,9 @@ total = len(results)
 print(f"  {passed}/{total} checks passed")
 thin = [msg for ok, msg in advisories if not ok]
 if advisories:
-    print(f"  P2: {len(advisories) - len(thin)}/{len(advisories)} advisory checks ok（P2 只报告，不阻塞）")
+    print(
+        f"  P2: {len(advisories) - len(thin)}/{len(advisories)} advisory checks ok（P2 只报告，不阻塞）"
+    )
 if thin:
     for msg in thin:
         print(f"    WARN: {msg}")

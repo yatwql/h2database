@@ -73,7 +73,8 @@ python bookwright/src/python/check_runner.py --mode p0 --skip slow --timeout 600
   （判的是哪棵树）、`started_at`、每步 `argv`、pytest 的 `counts`（passed/failed/skipped）、
   以及 `log_offset/log_len`（直接跳到该次运行在日记里的那一段）
 - `.json` 里带 `machine` 段（python/平台/CPU/locale/仓库路径），排查"本机能过 CI 不能过"先看它
-- `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，超时记为 124）
+- `--only` / `--skip` 选步骤，`--timeout` 是每步超时（默认 1800 秒，超时记为 124）；它是运行器
+  自己的上限，比工具链的 `step_timeout_s`／`test_timeout_s` 宽一层（那两个管步骤内部）
 - 测试步骤按档位自动带 marker：P0=`tier_fast`、P1=`not tier_slow`、P2=全量；
   `--marker "<expr>"` 可覆盖，环境缺 pytest 时退回 `make.py test`
 - 测试步骤自适应并行：几进程由 `base.json [toolchain].test_workers`（默认 `0` 自适应）
@@ -198,7 +199,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `exercises.py` | 延伸思考的数量、难度、提示、锚点 | ● |
 | `index_xrefs.py` | 索引条目、see-also 解析、层级 | ● |
 | `glossary.py`（manuscript） | 术语覆盖（见第 7 节） | – |
-| `style.py` | 写作风格：句长、重复、表格规模 | ● |
+| `style.py` | 写作风格：句长、重复、表格规模（收尾行 `=== Detailed warnings: N WARN + M INFO ===` 是 `structure.py` 读的读数；拿不到收尾行即「没跑」，不记通过） | ● |
 | `style_rules.py` | `style.json [style_rules]`：术语、空格、标题、列表标点 | ● |
 | `style_schema.py` | `style.json` 结构合法性（文档/配置分离） | ● |
 | `config_schema.py` | 配置键登记（未登记键、无读者行、同键两文件） | ● |

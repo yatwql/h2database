@@ -75,6 +75,12 @@ def test_rel() -> str:
 # and creates it (empty) even though every line goes to the gate directory afterwards.
 LOG = _log.get_logger("check")
 
+# One step's allowance in this runner. It is the outermost of three layers and sits
+# above the toolchain's own budgets (`[toolchain] step_timeout_s` for a gate and
+# `test_timeout_s` for the suite, read by `make.py`): this number bounds a verification
+# step, that one bounds the work inside a step. `--timeout` moves it for one run.
+DEFAULT_STEP_TIMEOUT_S = 1800.0
+
 # Fast tier: the structural gates that never depend on prose or artifacts.
 FAST_GATES = (
     "architecture,script_contract,style_schema,llm_policy,versions,file_length,traces,portability"
@@ -147,7 +153,7 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         (rel(_config.CONFIG_DIR), "docs", "style_schema,style_rules,content_volume"),
         (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),
         (
-            rel(os.path.join(book_root(), "docs")),
+            rel(_config.DOCS_DIR),
             "docs",
             "doc_drift,doc_archive,plan_coverage,traces,audit_links",
         ),
@@ -530,7 +536,7 @@ def resolve_mode(mode: str) -> str:
 def run_step(
     step: str,
     log_path: str,
-    timeout: float = 1800.0,
+    timeout: float = DEFAULT_STEP_TIMEOUT_S,
     marker: str = "",
     domains: tuple[str, ...] | None = None,
     junit: str = "",
@@ -687,7 +693,7 @@ def run(
     as_json: bool = False,
     only: str = "",
     skip: str = "",
-    timeout: float = 1800.0,
+    timeout: float = DEFAULT_STEP_TIMEOUT_S,
     marker: str = "",
     force: bool = False,
 ) -> dict:
@@ -814,7 +820,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", default="", help="comma-separated steps to run")
     parser.add_argument("--skip", default="", help="comma-separated steps to skip")
     parser.add_argument(
-        "--timeout", type=float, default=1800.0, help="per-step timeout in seconds (default 1800)"
+        "--timeout",
+        type=float,
+        default=DEFAULT_STEP_TIMEOUT_S,
+        help=f"per-step timeout in seconds (default {DEFAULT_STEP_TIMEOUT_S:g})",
     )
     parser.add_argument(
         "--marker", default="", help="pytest marker expression overriding the tier default"

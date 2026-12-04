@@ -22,28 +22,28 @@ from __future__ import annotations
 import argparse
 import datetime
 import importlib.util
-import json
 import os
 import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _baseline, _config, _errors, _fsutil, _log, _num, _stages, fonts, metrics
+from lib import _config, _errors, _fsutil, _log, _stages, fonts, metrics
 
-STEP_TIMEOUT_SECONDS = 1800
-
+# The coverage gate measures and ratchets in its own module; the names stay
+# importable from here, so `make.coverage()` and the `cover` step keep working.
+from lib._coverage import (  # noqa: F401 - re-exported entry points
+    coverage,
+    coverage_baseline_path,
+    coverage_ratchet,
+    recorded_files,
+    thin_files,
+)
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-def coverage_baseline_path() -> str:
-    """Where the per-file coverage floor lives, per `base.json [baselines]`."""
-    return _baseline.path_for("coverage")
 
 
 def book_root() -> str:
@@ -140,14 +140,18 @@ Step = tuple[str, str | None, tuple[str, ...], str]
 # A step that hangs must fail fast enough for the operator to keep reading the
 # report: gates are seconds, the suite is tens of seconds, so a bound with a
 # wide margin still trips long before anyone gives up waiting. Both values are
-# overridable in base.json [toolchain].
+# overridable in base.json [toolchain], and each equals the packaged default a book
+# that does not opt into `[book] defaults` would otherwise get — one meaning, one key,
+# one declared fallback. The verification runner above (`check_runner.py`) has its own,
+# wider allowance per step; that is a different boundary and lives there.
 STEP_TIMEOUT_S = 900
 TEST_TIMEOUT_S = 300
+# The steps that run the whole suite: they get the suite's bound, not a gate's.
 SLOW_STEPS = frozenset({"unittest", "coverage"})
 
 
 def step_timeout(name: str) -> float:
-    """Wall-clock bound for one step, in seconds (config first, default second)."""
+    """Wall-clock bound for one step, in seconds (config first, declared fallback second)."""
     toolchain = _config.POLICY.get("toolchain") or {}
     key = "test_timeout_s" if name in SLOW_STEPS else "step_timeout_s"
     fallback = TEST_TIMEOUT_S if name in SLOW_STEPS else STEP_TIMEOUT_S
@@ -497,217 +501,6 @@ def compare(extra: list[str] | None = None) -> int:
     return 0
 
 
-def coverage(*, full: bool = False, update_baseline: bool = False) -> int:
-    """Run the test suite under coverage and enforce the ratchet.
-
-    The default measures the **fast** tier: that is the per-commit gate and the
-    number the ratchet compares. ``full`` (``make cover --full``, or
-    ``BOOK_SLOW=1``) also runs the slow tier, so the paths that need chromium or
-    pandoc are measured for real instead of being reported as nobody's.
-    """
-    if importlib.util.find_spec("coverage") is None:
-        print("coverage is not installed: pip install coverage")
-        return 2
-    threshold = _config.THRESHOLDS.get("coverage_fail_under", 0)
-    slow = full or os.environ.get("BOOK_SLOW") == "1"
-    marker = [] if slow else ["-m", "tier_fast"]
-    tests = os.path.normpath(os.path.join(TOOLS_DIR, "..", "test"))
-    # pytest runs the same suite the gates run (it finishes); unittest discover
-    # under coverage deadlocks on the threaded fixtures, which is how this gate
-    # sat silent instead of reporting a number.
-    inner = (
-        ["-m", "pytest", "-q", *marker, tests]
-        if importlib.util.find_spec("pytest")
-        else ["-m", "unittest", "discover", "-s", tests, "-t", tests]
-    )
-    # The suite runs inside this process tree rather than under check_runner, so the
-    # log directory it would otherwise share with a real build has to be handed over
-    # explicitly: the slow tier renders PDFs, and its log lines and perf history are
-    # writes into the book that the guard rightly refuses.
-    # Start from an empty data file: `.coverage` accumulates across runs, and an entry
-    # whose source no longer exists (the tree was renamed once) makes `coverage json`
-    # refuse the whole file, so the per-file floor judges numbers it cannot read.
-    subprocess.run(
-        [PY, "-m", "coverage", "erase"],
-        cwd=os.path.dirname(book_root()),
-        capture_output=True,
-        check=False,
-    )
-    session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
-    env = dict(os.environ, BOOK_LOG_DIR=session_logs)
-    try:
-        run = subprocess.run(
-            # --branch: a line can run while its false path never does; the
-            # ratchet is only meaningful when both are counted.
-            [PY, "-m", "coverage", "run", "--branch", "--source=bookwright/src/python", *inner],
-            cwd=os.path.dirname(book_root()),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=STEP_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired:
-        print("coverage run timed out after 1800s")
-        return 2
-    finally:
-        shutil.rmtree(session_logs, ignore_errors=True)
-    if run.returncode != 0:
-        print(run.stdout[-2000:])
-        print(run.stderr[-1000:])
-        return run.returncode
-    report = subprocess.run(
-        [PY, "-m", "coverage", "report", "--skip-covered", f"--fail-under={threshold}"],
-        cwd=os.path.dirname(book_root()),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    print(report.stdout)
-    print(report.stderr.strip())
-    print(
-        f"coverage gate: {'fast + slow' if slow else 'fast'} tier, "
-        f"threshold {threshold}% -> "
-        f"{'PASS' if report.returncode == 0 else 'FAIL'}"
-    )
-    # Recording the baseline is a review action: the numbers it writes replace the
-    # ones the floor would judge, so judging first would make recording impossible.
-    thin = (
-        []
-        if update_baseline
-        else thin_files(_config.THRESHOLDS.get("coverage_min_per_file", 60), recorded_files())
-    )
-    if thin:
-        for path, percent in thin:
-            print(f"  FAIL {path} ({percent}% < per-file floor)")
-        return 1
-    drops, baseline = coverage_ratchet(update=update_baseline)
-    if update_baseline:
-        print(f"coverage baseline written: {baseline}")
-    for path, before, now in drops:
-        print(f"  FAIL {path} ({now}% < baseline {before}%)")
-    if drops:
-        print(
-            "  per-file coverage dropped: restore the paths, or re-record with "
-            "`make.py cover --update-baseline` after review"
-        )
-        return 1
-    return report.returncode
-
-
-def recorded_files() -> set[str]:
-    """Paths the ratchet baseline already knows, so the fixed floor is not asked of them.
-
-    Two mechanisms with two jobs: a recorded file may not drop below its own number,
-    and a file nobody recorded yet (a new module) must clear the floor on its own.
-    Applying the floor to both would demand 90% from modules whose remaining lines
-    only a real browser or PDF run reaches -- a debt that cannot be paid by writing
-    a unit test, and a gate that fails whatever anyone does.
-    """
-    path = coverage_baseline_path()
-    if not os.path.exists(path):
-        return set()  # a book that never recorded one has no ratchet yet
-    try:
-        payload = _fsutil.load_json(path) or {}
-    except (OSError, ValueError, _errors.ToolError):
-        return set()
-    return set(payload.get("files") or {})
-
-
-def thin_files(floor: float, recorded: set[str] | None = None) -> list[tuple[str, int]]:
-    """Files below the per-file floor: a new module cannot be born untested.
-
-    The whole-repo threshold can hide a 0%-covered file behind a large, well
-    covered neighbour; this floor is what catches a module added without tests.
-    A file the ratchet already recorded is judged there instead, by its own number.
-    """
-    known = recorded or set()
-    try:
-        raw = subprocess.run(
-            [PY, "-m", "coverage", "json", "-o", "-"],
-            cwd=os.path.dirname(book_root()),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        payload = json.loads(raw.stdout or "{}")
-    except (OSError, ValueError):
-        return []
-    out: list[tuple[str, int]] = []
-    for path, data in (payload.get("files") or {}).items():
-        summary = data.get("summary") or {}
-        statements = _num.as_int(summary.get("num_statements") or 0)
-        if statements < 5:
-            continue
-        percent = _num.as_int(summary.get("percent_covered") or 0)
-        if path not in known and percent < _num.as_float(floor):
-            out.append((path, percent))
-    return sorted(out, key=lambda item: item[1])
-
-
-def _coverage_json() -> dict:
-    """The coverage data of the last run, as the same JSON the gates read."""
-    raw = subprocess.run(
-        [PY, "-m", "coverage", "json", "-o", "-"],
-        cwd=os.path.dirname(book_root()),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    try:
-        return json.loads(raw.stdout or "{}")
-    except ValueError:
-        return {}
-
-
-def _percentages(payload: dict) -> dict[str, float]:
-    """Per-file branch coverage, rounded the way the report prints it."""
-    out: dict[str, float] = {}
-    for path, data in (payload.get("files") or {}).items():
-        summary = data.get("summary") or {}
-        if _num.as_int(summary.get("num_statements") or 0) < 5:
-            continue
-        out[path] = round(_num.as_float(summary.get("percent_covered") or 0.0), 1)
-    return out
-
-
-def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, float]], str]:
-    """Per-file coverage may not drop, whatever the global total says.
-
-    A single global threshold lets a 200-statement module sit at 73% forever: the
-    gap it leaves is invisible next to a well-covered neighbour. Recording every
-    file's number makes each one ratchet on its own. Files below five statements
-    are left out (a two-line module swings the percentage by tens of points).
-    """
-    path = coverage_baseline_path()
-    current = _percentages(_coverage_json())
-    if update:
-        # the shared writer owns the envelope: an inventory that cannot say which gate
-        # owns a file or when it was recorded is a file nobody can audit
-        _baseline.save_at(
-            path,
-            {"files": dict(sorted(current.items()))},
-            note="Per-file branch coverage of the fast tier. Only review raises these "
-            "numbers; a drop fails `make.py cover`.",
-            gate="coverage",
-            kind="counts",
-            keyed_by="source-path",
-        )
-        return [], path
-    if not os.path.exists(path):
-        return [], path
-    try:
-        recorded = (_fsutil.load_json(path) or {}).get("files") or {}
-    except (OSError, ValueError):
-        return [], path
-    drops = [
-        (name, _num.as_float(before), current[name])
-        for name, before in sorted(recorded.items())
-        if name in current and current[name] < float(before)
-    ]
-    return drops, path
-
-
 def _missing_book_toml() -> str:
     """The selected book root when it holds no ``data/book/book.toml``.
 
@@ -978,7 +771,13 @@ def main(argv: list[str] | None = None) -> int:
         return invalid
 
     if args.command == "cover":
-        return coverage(full=args.full, update_baseline=args.update_baseline)
+        # The coverage gate measures the suite, so it runs under the suite's bound; the
+        # gate itself carries none, or the same fact would have two values again.
+        return coverage(
+            full=args.full,
+            update_baseline=args.update_baseline,
+            timeout=step_timeout("coverage"),
+        )
     if args.command == "mutation":
         return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
     if args.command == "report":

@@ -41,7 +41,6 @@ KNOWN_TEMPLATES = {
 }
 KNOWN_TOP = {
     "_note",
-    "_schema",
     "captions",
     "claims",
     "diagrams",
@@ -173,9 +172,6 @@ def _check_prose(style: dict) -> list[str]:
     ):
         if good in prose and bad in prose and prose[good] > prose[bad]:
             problems.append(f"[prose].{good} must be <= {bad}")
-    for key in ("tone", "audience"):
-        if not isinstance(prose.get(key), str) or not prose.get(key):
-            problems.append(f"[prose].{key} must be a non-empty string")
     sections_cfg = prose.get("sections")
     if not isinstance(sections_cfg, dict) or set(sections_cfg) != {"body", "caption", "exercise"}:
         problems.append("[prose].sections must define body/caption/exercise")

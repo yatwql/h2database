@@ -11,7 +11,8 @@
       "python": ".py",
       "rust": ".rs",
       "kotlin": ".kt",
-      "go": ".go"
+      "go": ".go",
+      "c": ".c"
     }
   },
   "baselines": {
@@ -36,6 +37,10 @@
     "pdf_page_width": 595,
     "pdf_page_height": 842,
     "pdf_page_tolerance": 2,
+    "pdf_leading_ratio_min": 1.15,
+    "pdf_leading_ratio_max": 1.75,
+    "pdf_type3_max": 50,
+    "pdf_shrink": true,
     "content_floor_ratio": 0.95,
     "pdf_page_ratio": 0.9,
     "epub_size_ratio": 0.85,

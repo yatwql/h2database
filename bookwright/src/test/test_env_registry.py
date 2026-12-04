@@ -37,16 +37,27 @@ def owned(names) -> set[str]:
     return {name for name in names if name.startswith(OWNED_PREFIXES)}
 
 
+def variables() -> set[str]:
+    """The toolchain's own switches, as the sources read them."""
+    used: set[str] = set()
+    for path in glob.glob(os.path.join(TOOLS, "**", "*.py"), recursive=True):
+        with open(path, encoding="utf-8") as handle:
+            used |= owned(READ_RE.findall(handle.read()))
+    return used
+
+
 class EnvRegistryTest(unittest.TestCase):
     def test_every_variable_the_code_reads_is_documented(self):
-        used: set[str] = set()
-        for path in glob.glob(os.path.join(TOOLS, "**", "*.py"), recursive=True):
-            with open(path, encoding="utf-8") as handle:
-                used |= owned(READ_RE.findall(handle.read()))
+        used = variables()
         with open(REGISTRY, encoding="utf-8") as handle:
             documented = owned(DOC_RE.findall(handle.read()))
         self.assertTrue(used, "the scan found no variables; the pattern went stale")
         self.assertEqual(sorted(used - documented), [])
+
+    def test_the_weld_cache_switch_is_read_by_name(self):
+        # it was read through a module constant, which this prefix scan cannot resolve:
+        # the switch was documented, but nothing kept the documentation true
+        self.assertIn("BOOK_WELD_CACHE", variables())
 
 
 if __name__ == "__main__":

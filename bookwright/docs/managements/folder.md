@@ -225,6 +225,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
+| `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
 | `_docs_meta.py` | The shapes a management document and its archive share. |
 | `_editorial.py` | Editorial profile: which elements a book must carry, and how densely. |
 | `_entries.py` | Entry points that are not `make.py` steps, and which of them measure rather than gate. |
@@ -437,8 +438,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
 | `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
+| `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
 | `test_edge_cases.py` | Edge inputs: empty, zero-byte, BOM, CRLF, long lines, awkward paths. |
 | `test_failure_matrix.py` | The failure matrix: every entry refuses the same way, with a reason. |
+| `test_source_suffix_registry.py` | The `[sources].suffixes` tables follow the adapter registry: registering an analyzer makes a missing suffix red. |
 | `test_fsutil.py` | Tests for bookwright/tools/_fsutil.py (filesystem helpers with clean exits). |
 | `test_gate_entrypoints.py` | Exercise every gate's command-line surface (argparse, output, exit codes). |
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |

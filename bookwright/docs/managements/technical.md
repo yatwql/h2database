@@ -95,7 +95,7 @@
 | 约束 | 含义 | 机检 |
 | --- | --- | --- |
 | 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `data/book/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的夹具可以带书形状的值（模拟包名、类名、片段），那是 mock 数据，按 `test_` 前缀与 `TEST_` 常量命名、只在用例里使用；`check_architecture.py` 的 `book_vocabulary` 只扫 `src/python`，夹具不受此限 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `data/book/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
-| 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从 `[sources]` 读；新增一门语言＝一个适配器 + 注册表一行；坐标形状按 `sources.suffixes` 现建 | 路径字面量检查 + 依赖矩阵 + 坐标形状单一实现（`lib/_mdutil.source_ref_re`） |
+| 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从 `[sources]` 读；新增一门语言＝一个适配器 + 注册表一行；坐标形状按 `sources.suffixes` 现建 | 路径字面量检查 + 依赖矩阵 + 坐标形状单一实现（`lib/_mdutil.source_ref_re`）+ 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表的一致性测试（`test_source_suffix_registry.py`，注册新适配器即红） |
 
 判据的取向是「换一本就换配置」：书级内容缺失时按「未配置」处理并报告，不静默套用另一本书的东西；
 让这两条失效的唯一方式是有人把书的内容写进代码，而那正是机检要拦的。
@@ -189,6 +189,7 @@
 - 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。
 - 图表与图簇：`style.json [quality]` 的 `min_figures_per_section`、`min_figure_coverage_pct`，`[clusters]` 的 `min_figures`、`window_lines`——`smart.py`、`figure_clusters.py`、`structure.py` 共用这一处，不再各自内联。
 - 页面几何：`base.json [toolchain]` 的 `pdf_page_width`、`pdf_page_height`、`pdf_page_tolerance`（`verify_pdf.py` 按此判定 A4）。
+- PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
 - 章节骨架与必备段落：只在 `book.toml [sections]`（`style.json` 不再接受 `sections`，重复声明会被 `style_schema` 判为未知键）。`per_chapter` 写语言包 `sections` 的**键**，显示名由语言包给（`_config.required_sections()` 解析；键未知即配置错误）。
 - 书目目录：`--books-dir`／`BOOKS_DIR` > `book.toml [paths] library` > 书的父目录；
   `books_in()` 列出该目录下的书，`candidate_books()` 在其下找
@@ -200,13 +201,17 @@
   两者都 gitignore，并由 `_config.excluded_dirs()` 从门禁扫描中排除。
 - 派生状态：`book.toml [paths] state`（缺省 `data/state`，读 `_config.state_dir()` /
   `state_path(name)`）；ingest 每次重建，不入库。
+- 文档目录：`book.toml [paths] docs`（读 `_config.DOCS_DIR` / `Config.docs_dir`）是文档树的唯一声明处：
+  管理文档、用户手册、归档、迭代设计与台账都走到它下面，文档门禁（`doc_drift`、`doc_archive`、
+  `requirement_trace`、`version_consistency`、`traces`、`core/docs_archive`、`lib/_file_length`）
+  一律经这个读取方解析，不再自己拼 `docs/`——拼一次就等于多一个「文档在哪」的答案。
 - 归档与报告：`base.json [archive]` 的 `dir`、`retention_days`（默认 45 天，读 `archive.settings()`）；
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
   后者还有一层棘轮——`data/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
-- 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值，超时按 124 记为步骤失败。取值是“谨注定能跑完”的上限而非预算，故与实测耗时保留十数倍余量。
+- 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值，覆盖率这一条由 `make.py cover` 把同一条 `test_timeout_s` 交给 `lib/_coverage`——门禁自己不带第二份上限。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）。取值是“谨注定能跑完”的上限而非预算，故与实测耗时保留十数倍余量。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，不在这两个键里。
 
 判据文档（`testplan.md`）只说“不低于配置下限”，不引用这里的键名：键名与取值属于本节，`doc_drift` 的 `THRESHOLD` 检查守着这条边界。
 
@@ -260,9 +265,10 @@
 | `audit/doc_archive.py` | 归档布局门禁 | 版本目录名、三份台账与头行、索引可打开、已归档版本不得留在主文档 |
 | `audit/plan_coverage.py` | 计划覆盖门禁 | 每个 `docs/plan/<主题>/` 恰好一个所有者；计划项四段齐备；编号与概述一致 |
 | `manuscript/renumber.py` | 版本重编号与引用改写 | 由书级/版本 `[chapters.numbering]` 之差算映射，写 `state/<edition>/renumber.json` |
+| `_docfiles` | 文档门禁判的那一组文件：`docs/` 下的活文档 + 仓库根的 `README.md`／`CLAUDE.md`，`docs/archive/` 除外 | `audit/doc_drift.py` 与 `audit/traces.py` 判的是同一组，两个兄弟层互不导入，所以实现只有这一份（各持一个 `doc_files` 引用） |
 | `_version` | 工具链语义化版本（唯一定义处） | 与书籍版本（`book.toml`）、被分析源码版本三向分离 |
 | `_llm` | LLM 客户端：provider 路由、密钥只读环境变量 | 只有 `app` 与 ingest 散文场景可导入 |
-| `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`） | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明 |
+| `_baseline` | 已评审问题清单的读写与差集；统一信封（`schema/gate/kind/keyed_by`）只在 `save_at` 拼一次 | 键由调用方定义；新增即失败，消失即提示收缩；文件按门禁命名，由 `base.json [baselines]` 声明；`render/verify_pdf.py` 的 CJK 空格比与字体记录也走它（读旧体 → 写自己的 `editions` 键 → `load_at`/`save_at`），信封不再有第二份 |
 | `figurekit` | 图形排版：依赖图（`depends_on` 边 + 计数）、调用链（带出处）、块封装 | 纯函数、排序固定 → 字节一致；宽度用 `_mdutil.display_width`，与检查侧同一把尺 |
 | `metrics` | 度量：手稿结构/引用/密度与产物（PDF/EPUB/HTML/MD）的页数、字符、字体、表格 | 两侧同一套计数，形状取自 `_mdutil` 与 `[sources].suffixes`，不含任何书名；`audit/compare.py` 只差值与排版 |
 | `_config_schema` | 配置键登记表：文件 → 键 → 读者；开放表与忽略键 | `docs/managements/configuration.md` 是规则，`_defaults/config-schema.json` 是登记本体；`audit/config_schema.py` 判未登记/无读者/重复 |
@@ -458,7 +464,9 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 复核 | `review_packet.py`、`scorecard.py`、`prose_quality.py`、`failure_extract.py` | 只输出失败集合与上下文；六维评分与文风度量作为整改视图；失败日志收敛 |
 
 `audit/style.py` 保持单文件：13 个检测器共用一份 `chapter_stats` 与 `warn()`；拆开要把状态对象
-穿透每个调用点，风险大于收益。
+穿透每个调用点，风险大于收益。它不返回判据，所以 `audit/structure.py` 的 Style Check 只判一件事：
+**它跑完了没有**——拿不到收尾行 `=== Detailed warnings: N WARN + M INFO ===` 或退出码非零，就记
+`did not run`，不记通过（跑完时那个数字是报告，不是判据）。
 
 图注与图号的形状只定义一次：`lib/_mdutil.py` 的 `FIGURE_*` 形状与
 `figure_caption()` 助手，七个 audit 模块与 `manuscript/cover.py` 只引用不重写；`SYMBOL_RE`（`Class.method(`）、`CLASS_RE`（反引号类名）与 `CJK_RE`（中文范围）同样只有 `_mdutil` 一份，`claims`/`evidence`/`source_refs`/`check_architecture`/`lib/metrics` 都读它；章节范围由

@@ -187,8 +187,6 @@ class StyleSchemaTest(unittest.TestCase):
         self.assertIn("must be a template string", out)
 
 
-
-
 class StyleSchemaMessageTest(unittest.TestCase):
     """The three prose.sections messages, the unparsable file and the clean verdict."""
 
@@ -199,8 +197,6 @@ class StyleSchemaMessageTest(unittest.TestCase):
 
     def prose(self, **sections) -> dict:
         base = {
-            "tone": "plain",
-            "audience": "engineers",
             "sections": {
                 "body": {"avg_sentence_good": 10, "avg_sentence_bad": 20},
                 "caption": {"max_chars": 30},
@@ -270,13 +266,15 @@ class ExerciseFloorCase(unittest.TestCase):
     """The skeleton may not promise fewer exercises than the gates judge."""
 
     def setUp(self):
-        self.mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), 'style_schema')
+        self.mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "style_schema")
 
     def test_generation_below_the_exercise_floor_is_reported(self):
-        style = {'generation': {'exercises_per_chapter': 2},
-                 'thresholds': {'exercises_min_per_chapter': 4}}
+        style = {
+            "generation": {"exercises_per_chapter": 2},
+            "thresholds": {"exercises_min_per_chapter": 4},
+        }
         problems = self.mod._check_quality(style)
-        self.assertTrue(any('exercises_per_chapter' in problem for problem in problems), problems)
+        self.assertTrue(any("exercises_per_chapter" in problem for problem in problems), problems)
 
 
 if __name__ == "__main__":

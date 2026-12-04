@@ -306,10 +306,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--date", default="", help="归档日期，缺省取今天")
     parser.add_argument("--dry-run", action="store_true", help="只打印动作，不写文件")
-    parser.add_argument("--docs", default="", help="文档目录，缺省取书根的 docs/")
+    parser.add_argument("--docs", default="", help="文档目录，缺省取 [paths].docs")
     args = parser.parse_args(argv)
 
-    docs = args.docs or os.path.join(_config.BOOK_ROOT, "docs")
+    docs = args.docs or _config.DOCS_DIR
     today = args.date or datetime.date.today().isoformat()
     try:
         plan = build_plan(args.version, docs, args.topic, today)

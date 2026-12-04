@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import io
 import json
 import os
@@ -21,6 +22,10 @@ TAGS = ("layer:infra", "tier:fast")
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
+
+# The coverage gate measures and ratchets in `lib/_coverage`; `make` re-exports its
+# names, so a test that patches one of the gate's own seams patches it there.
+_coverage = importlib.import_module("lib._coverage")
 
 
 def completed(code: int = 0, out: str = "", err: str = ""):
@@ -161,6 +166,18 @@ class MakeDriverTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.make.book_root(), os.path.abspath(other))
 
+    def test_the_coverage_gate_make_exposes_is_the_module_own_function(self):
+        """Moving the gate out of make.py may not fork it: the names are the module's."""
+        for name in (
+            "coverage",
+            "coverage_baseline_path",
+            "coverage_ratchet",
+            "recorded_files",
+            "thin_files",
+        ):
+            with self.subTest(name=name):
+                self.assertIs(getattr(self.make, name), getattr(_coverage, name))
+
     def test_coverage_without_the_module(self):
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=None),
@@ -203,9 +220,9 @@ class MakeDriverTest(unittest.TestCase):
                 ],
             ),
             mock.patch.object(
-                self.make, "thin_files", return_value=[("bookwright/src/python/x.py", 12)]
+                _coverage, "thin_files", return_value=[("bookwright/src/python/x.py", 12)]
             ),
-            mock.patch.object(self.make, "recorded_files", return_value=set()),
+            mock.patch.object(_coverage, "recorded_files", return_value=set()),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(), 1)
@@ -275,7 +292,7 @@ class MakeDriverTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
-            mock.patch.object(self.make, "coverage_ratchet", return_value=([], "coverage.json")),
+            mock.patch.object(_coverage, "coverage_ratchet", return_value=([], "coverage.json")),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(update_baseline=True), 0)
@@ -448,6 +465,39 @@ class MakeEdgePathsTest(unittest.TestCase):
         with mock.patch.dict(self.make._config.POLICY, {"toolchain": {"step_timeout_s": "soon"}}):
             self.assertEqual(self.make.step_timeout("to_html"), float(self.make.STEP_TIMEOUT_S))
 
+    def test_the_suite_steps_take_the_suite_key_and_a_gate_takes_the_gate_key(self):
+        """Two meanings, two keys: the coverage gate measures the suite, so it is suite-shaped."""
+        with mock.patch.dict(
+            self.make._config.POLICY,
+            {"toolchain": {"test_timeout_s": 120, "step_timeout_s": 900}},
+        ):
+            self.assertEqual(self.make.step_timeout("coverage"), 120.0)
+            self.assertEqual(self.make.step_timeout("unittest"), 120.0)
+            self.assertEqual(self.make.step_timeout("to_html"), 900.0)
+
+    def test_the_measured_run_carries_the_bound_the_caller_gave(self):
+        """The gate owns no bound: the runner's budget is the one the measured run sees."""
+        seen = []
+
+        def run(command, **inner):
+            seen.append((command, inner.get("timeout")))
+            return completed(0, out="{}")
+
+        with (
+            mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
+            mock.patch.object(self.make.subprocess, "run", side_effect=run),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.make.coverage(timeout=180)
+        self.assertEqual([bound for command, bound in seen if "run" in command], [180])
+
+    def test_the_coverage_floor_fallbacks_are_the_packaged_defaults(self):
+        """A book that declares no floor gets the packaged default, not a third number."""
+        with open(self.make._config.default_path("base.json"), encoding="utf-8") as fh:
+            packaged = json.load(fh)["toolchain"]
+        self.assertEqual(_coverage.COVERAGE_FLOOR_DEFAULT, packaged["coverage_fail_under"])
+        self.assertEqual(_coverage.COVERAGE_MIN_FILE_DEFAULT, packaged["coverage_min_per_file"])
+
     def test_a_timed_out_step_kills_the_group_and_reraises(self):
         proc = mock.Mock(pid=4321, returncode=0)
         proc.communicate.side_effect = [self.make.subprocess.TimeoutExpired("cmd", 1), ("", "")]
@@ -538,17 +588,17 @@ class MakeEdgePathsTest(unittest.TestCase):
     def test_coverage_records_and_enforces_the_baseline(self):
         buffer = io.StringIO()
         with (
-            mock.patch.object(self.make, "thin_files", return_value=[]),
-            mock.patch.object(self.make, "coverage_ratchet", return_value=([], "coverage.json")),
+            mock.patch.object(_coverage, "thin_files", return_value=[]),
+            mock.patch.object(_coverage, "coverage_ratchet", return_value=([], "coverage.json")),
             mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(update_baseline=True), 0)
         self.assertIn("coverage baseline written", buffer.getvalue())
         with (
-            mock.patch.object(self.make, "thin_files", return_value=[]),
+            mock.patch.object(_coverage, "thin_files", return_value=[]),
             mock.patch.object(
-                self.make,
+                _coverage,
                 "coverage_ratchet",
                 return_value=([("src/a.py", 90.0, 80.0)], "coverage.json"),
             ),
@@ -566,7 +616,7 @@ class MakeEdgePathsTest(unittest.TestCase):
         with mock.patch.object(
             self.make.subprocess, "run", return_value=completed(0, out="not json")
         ):
-            self.assertEqual(self.make._coverage_json(), {})
+            self.assertEqual(_coverage._coverage_json(), {})
 
     def test_percentages_skip_a_module_too_small_to_judge(self):
         payload = {
@@ -575,12 +625,12 @@ class MakeEdgePathsTest(unittest.TestCase):
                 "b.py": {"summary": {"num_statements": 30, "percent_covered": 91.27}},
             }
         }
-        self.assertEqual(self.make._percentages(payload), {"b.py": 91.3})
+        self.assertEqual(_coverage._percentages(payload), {"b.py": 91.3})
 
     def test_a_missing_baseline_file_is_not_a_drop(self):
         """Nothing recorded yet: the first run records, it does not fail."""
         absent = os.path.join(self.tmp.name, "no-such-baseline.json")
-        with mock.patch.object(self.make, "coverage_baseline_path", return_value=absent):
+        with mock.patch.object(_coverage, "coverage_baseline_path", return_value=absent):
             self.assertEqual(self.make.coverage_ratchet(), ([], absent))
 
     def test_an_unreadable_baseline_file_is_not_a_drop(self):
@@ -589,7 +639,7 @@ class MakeEdgePathsTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write('{"files": {}}')
         with (
-            mock.patch.object(self.make, "_coverage_json", return_value={}),
+            mock.patch.object(_coverage, "_coverage_json", return_value={}),
             mock.patch.object(self.make._fsutil, "load_json", side_effect=ValueError("rot")),
         ):
             drops, reported = self.make.coverage_ratchet()
@@ -620,12 +670,15 @@ class MakeEdgePathsTest(unittest.TestCase):
 
     def test_main_dispatches_cover_and_mutation(self):
         with (
+            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
             mock.patch.object(self.make, "coverage", return_value=0) as covered,
             mock.patch.object(self.make, "mutation", return_value=0) as mutated,
         ):
             self.assertEqual(self.make.main(["cover"]), 0)
             self.assertEqual(self.make.main(["mutation"]), 0)
         covered.assert_called_once()
+        # the suite's bound goes with the call: the coverage gate declares none itself
+        self.assertEqual(covered.call_args.kwargs["timeout"], 120.0)
         mutated.assert_called_once()
 
 

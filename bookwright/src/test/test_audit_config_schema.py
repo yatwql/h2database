@@ -189,5 +189,67 @@ class GateOutputTest(unittest.TestCase):
         self.assertIsInstance(self.gate.registry.findings(), list)
 
 
+class DeclaredThresholdTest(unittest.TestCase):
+    """A threshold whose value lives only in code is a key the gate cannot see.
+
+    Four `[toolchain]` values were read with a code fallback and declared in no
+    configuration file, so `config_schema` had nothing to read: no key, no row, no
+    finding. They are declared in the book's `base.json [toolchain]` now, which is what
+    lets the gate judge them at all.
+    """
+
+    KEYS = ("pdf_leading_ratio_min", "pdf_leading_ratio_max", "pdf_shrink", "pdf_type3_max")
+    BASE = os.path.join(REPO, "data", "config", "base.json")
+    PACKAGED = os.path.join(REPO, "src", "python", "lib", "_defaults", "base.json")
+    REGISTRY = os.path.join(REPO, "src", "python", "lib", "_defaults", "config-schema.json")
+
+    def toolchain(self) -> dict:
+        with open(self.BASE, encoding="utf-8") as fh:
+            return json.load(fh)["toolchain"]
+
+    def rows(self) -> dict:
+        with open(self.REGISTRY, encoding="utf-8") as fh:
+            return json.load(fh)["entries"]["base.json"]
+
+    def test_the_values_are_declared_in_the_book_configuration(self):
+        declared = self.toolchain()
+        self.assertEqual([key for key in self.KEYS if key not in declared], [])
+
+    def test_each_one_has_a_row_naming_the_file_that_reads_it(self):
+        # `pdf_shrink` named `render/pdf_size.py`, the module the switch turns on;
+        # the value is read in `render/pdf_split.py`
+        rows = self.rows()
+        self.assertEqual(rows.get("toolchain.pdf_shrink"), "render/pdf_split.py")
+        self.assertEqual([key for key in self.KEYS if f"toolchain.{key}" not in rows], [])
+
+    def test_the_code_fallbacks_are_the_packaged_defaults(self):
+        """The literal left in each reader is the value a book without the key gets."""
+        with open(self.PACKAGED, encoding="utf-8") as fh:
+            defaults = json.load(fh)["toolchain"]
+        self.assertEqual(
+            {key: defaults[key] for key in self.KEYS},
+            {
+                "pdf_leading_ratio_min": 1.15,
+                "pdf_leading_ratio_max": 1.75,
+                "pdf_shrink": True,
+                "pdf_type3_max": 50,
+            },
+        )
+
+    def test_the_gate_reports_an_undeclared_row_for_each_of_them(self):
+        """Without its row a declared value is UNREGISTERED: the gate really reads it."""
+        config = __import__("lib._config", fromlist=["current"])
+        previous = config.current()
+        self.addCleanup(lambda: __import__("lib._config", fromlist=["reset"]).reset(previous))
+        registry = _fixture.load_module(REPO, "_config_schema")
+        payload = registry.schema()
+        for key in self.KEYS:
+            payload["entries"]["base.json"].pop(f"toolchain.{key}")
+        with mock.patch.object(registry, "schema", return_value=payload):
+            findings = registry.findings()
+        rejected = {item["key"] for item in findings if item["kind"] == "UNREGISTERED"}
+        self.assertEqual(sorted({f"toolchain.{key}" for key in self.KEYS} - rejected), [])
+
+
 if __name__ == "__main__":
     unittest.main()

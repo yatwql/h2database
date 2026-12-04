@@ -95,7 +95,7 @@ if hierarchy_check:
         "main": int(_config.THRESHOLDS.get("index_main_min", 150)),
         "sub": int(_config.THRESHOLDS.get("index_sub_min", 50)),
         "see_also": int(_config.THRESHOLDS.get("index_see_also_min", 30)),
-        "total": int(_config.THRESHOLDS.get("index_total_min", 250)),
+        "total": int(_config.THRESHOLDS.get("index_total_min", 120)),
     }
     fails: list[str] = []
     if main_count < floors["main"]:

@@ -26,14 +26,13 @@ import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 import argparse
-import datetime
 import json
 import os
 import re
 import sys
 from typing import Any
 
-from lib import _config, _errors, _fsutil, _mdutil, _stages
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _stages
 from lib import layout as _layout
 
 try:
@@ -102,6 +101,9 @@ FONT_PROGRAM_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
 # the font families of the last reviewed build, per edition; see `_check_font_swap`
 FONT_RECORD = "pdf-fonts.json"
 CJK_RECORD = "cjk-spacing.json"
+# What each record's envelope says it is: the note outlives the run that wrote it.
+FONTS_NOTE = "上次审阅的字体集；字体变了就该重测 gs 会不会毁 ToUnicode。"
+SPACING_NOTE = "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。"
 
 
 def _has_program(font) -> bool:
@@ -285,8 +287,8 @@ def _check_density(report: Report, pdf_path: str) -> None:
         )
         return
     ratio = float(metrics.get("prose_pitch_ratio") or 0.0) or (pitch / body)
-    low = float(_config.THRESHOLDS.get("pdf_leading_ratio_min", 1.15) or 1.15)
-    high = float(_config.THRESHOLDS.get("pdf_leading_ratio_max", 1.75) or 1.75)
+    low = _as_float(_config.THRESHOLDS.get("pdf_leading_ratio_min"), 1.15)
+    high = _as_float(_config.THRESHOLDS.get("pdf_leading_ratio_max"), 1.75)
     report.add(
         "DENSITY",
         low <= ratio <= high,
@@ -589,58 +591,35 @@ def record_spacing(kind: str, value: float) -> str:
             "棘轮只往下收紧，放宽要先评审并改配置"
         )
     path = os.path.join(_config.current().baseline_dir(), CJK_RECORD)
-    try:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        data = {}
-    data.setdefault("schema", 1)
-    data.setdefault("gate", "cjk_spacing")
-    data.setdefault("kind", "counts")
-    data.setdefault("keyed_by", "edition")
-    data.setdefault(
-        "note",
-        "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。",
-    )
-    data["updated"] = datetime.date.today().isoformat()
+    data = _baseline.load_at(path)
     data.setdefault("editions", {})[kind] = round(float(value), 4)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-    except OSError as error:
-        raise _errors.ToolError(f"无法写入空格比记录：{path}（{error}）") from error
-    return path
+    return _baseline.save_at(
+        path,
+        data,
+        note=SPACING_NOTE,
+        gate="cjk_spacing",
+        kind="counts",
+        keyed_by="edition",
+    )
 
 
 def record_fonts(reader, kind: str) -> str:
     """Write the current families as the record for this edition; returns the path.
 
-    The file carries the same envelope as every other baseline (`lib/_baseline`), so the
-    baseline inventory can describe it and one validator can check it.
+    The file carries the same envelope as every other baseline, and `lib/_baseline`
+    writes that envelope: the two writers here used to spell it out again.
     """
     path = os.path.join(_config.current().baseline_dir(), FONT_RECORD)
-    try:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        data = {}
-    data.setdefault("schema", 1)
-    data.setdefault("gate", "pdf_fonts")
-    data.setdefault("kind", "records")
-    data.setdefault("keyed_by", "edition")
-    data.setdefault("note", "上次审阅的字体集；字体变了就该重测 gs 会不会毁 ToUnicode。")
-    data["updated"] = datetime.date.today().isoformat()
+    data = _baseline.load_at(path)
     data.setdefault("editions", {})[kind] = font_families(reader)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-    except OSError as error:  # an unwritable record is a reported failure, not a crash
-        raise _errors.ToolError(f"无法写入字体记录：{path}（{error}）") from error
-    return path
+    return _baseline.save_at(
+        path,
+        data,
+        note=FONTS_NOTE,
+        gate="pdf_fonts",
+        kind="records",
+        keyed_by="edition",
+    )
 
 
 def verify(

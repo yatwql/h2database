@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _coverage, _errors, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
@@ -74,8 +74,13 @@ def coverage_snapshot() -> dict:
 
 
 def below_baseline(coverage: dict) -> list[dict]:
-    """Files under the per-file baseline the coverage gate enforces."""
-    path = os.path.join(_config.BOOK_ROOT, "data", "baselines", "coverage.json")
+    """Files under the per-file baseline the coverage gate enforces.
+
+    The path is the gate's own answer (`lib._coverage.coverage_baseline_path`), not one
+    assembled here: a second assembly misses what the resolver adds — the edition scope
+    above `[baselines].coverage` — and reads a file the gate never writes.
+    """
+    path = _coverage.coverage_baseline_path()
     if not os.path.isfile(path) or not coverage:
         return []
     try:
@@ -135,7 +140,9 @@ def collect() -> dict:
     long_fns = long_functions(threshold)
     return {
         "coverage": coverage,
-        "coverage_threshold": _config.THRESHOLDS.get("coverage_fail_under", 0),
+        "coverage_threshold": _config.THRESHOLDS.get(
+            "coverage_fail_under", _coverage.COVERAGE_FLOOR_DEFAULT
+        ),
         "below_baseline": below_baseline(coverage),
         "function_length_warn": threshold,
         "long_functions": long_fns,

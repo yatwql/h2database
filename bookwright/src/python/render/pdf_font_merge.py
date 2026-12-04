@@ -102,13 +102,22 @@ def enabled() -> bool:
 
 
 CACHE_DIR = "weld"
-CACHE_SWITCH = "BOOK_WELD_CACHE"
 PROGRAM_MAGIC = (b"\x00\x01\x00\x00", b"true", b"OTTO", b"ttcf")
 
 
 def cache_enabled() -> bool:
-    """Whether a welded program may be reused; `BOOK_WELD_CACHE=0` forces the weld."""
-    return os.environ.get(CACHE_SWITCH, "").strip().lower() not in ("0", "false", "no", "off")
+    """Whether a welded program may be reused; `BOOK_WELD_CACHE=0` forces the weld.
+
+    The variable is read by name rather than through a constant: `test_env_registry`
+    scans the sources for `BOOK_*` reads to keep every switch documented, and a name
+    behind a constant is a switch that scan cannot see.
+    """
+    return os.environ.get("BOOK_WELD_CACHE", "").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
 
 
 def weld_key(plan: dict) -> str:

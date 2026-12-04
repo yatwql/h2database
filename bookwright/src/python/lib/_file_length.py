@@ -16,9 +16,21 @@ from lib import _errors, _fsutil
 from lib._lazy import config as _config
 
 # the growth ledger in review-findings.md is a registration: every row names a file
-# and its measured length, so both fall out of date together unless compared
-LEDGER_REL = os.path.join("docs", "managements", "review-findings.md")
+# and its measured length, so both fall out of date together unless compared. The
+# document tree is `[paths] docs`, so its book-relative name is derived from that
+# reader — and derived per call, like every other config read in this module: the lazy
+# binding exists so a process that switches books reads the book in force now.
+LEDGER_NAME = "review-findings.md"
 LEDGER_ROW_RE = re.compile(r"^(\|\s*`)([^`]+)(`\s+)(\d+)(\s*行\s*\|)", re.MULTILINE)
+
+
+def ledger_rel() -> str:
+    """The growth ledger's book-relative name: `managements/` under `[paths] docs`."""
+    return os.path.join(
+        os.path.relpath(_config.DOCS_DIR, _config.BOOK_ROOT), "managements", LEDGER_NAME
+    )
+
+
 # The last measurement the ledger was written from. Keeping it here means the gate
 # compares growth against reality instead of against a number a person had to
 # transcribe by hand: a row that drifted by a line is not news, a file that grew
@@ -30,7 +42,7 @@ GROWTH_DEFAULT = 10
 def measured(book_root: str | None = None) -> dict[str, int]:
     """Measured length of every file the ledger registers."""
     root = book_root or _config.BOOK_ROOT
-    path = os.path.join(root, LEDGER_REL)
+    path = os.path.join(root, ledger_rel())
     out: dict[str, int] = {}
     if not os.path.isfile(path):
         return out

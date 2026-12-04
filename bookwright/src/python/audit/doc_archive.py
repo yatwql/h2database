@@ -28,7 +28,7 @@ _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _docs_meta, _errors, _fsutil  # noqa: E402
 
-ARCHIVE_REL = ("docs", "archive")
+ARCHIVE_DIR = "archive"
 LEDGERS = ("changelog", "plan", "review-findings")
 VERSION_DIR_RE = _docs_meta.VERSION_DIR_RE
 HEADER_VERSION_RE = re.compile(r"^> 涵盖版本：\d+\.\d+$", re.M)
@@ -47,7 +47,7 @@ DEV_MARKERS = ("未发布", "开发中")
 
 
 def archive_root() -> str:
-    return os.path.join(_config.BOOK_ROOT, *ARCHIVE_REL)
+    return os.path.join(_config.DOCS_DIR, ARCHIVE_DIR)
 
 
 def safe_listdir(path: str) -> list[str]:

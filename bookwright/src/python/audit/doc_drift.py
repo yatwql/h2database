@@ -29,10 +29,23 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _docfiles, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.BOOK_ROOT, ".."))
+# `[paths] docs` names the document tree once, in `lib/_config.py`. The book-relative
+# name is derived from that reader, so a gate that has to resolve it against an explicit
+# root re-roots the same tree instead of spelling the directory again.
+DOCS_REL = os.path.relpath(_config.DOCS_DIR, _config.BOOK_ROOT)
+
+
+def docs_dir(book_root: str | None = None) -> str:
+    """Where this book keeps its documents: `[paths] docs`, re-rooted on request.
+
+    A caller that names another root is asking about a book with the layout this one
+    declares, which is what a fixture book is.
+    """
+    return os.path.join(book_root, DOCS_REL) if book_root else _config.DOCS_DIR
 
 
 def _source_dirs() -> tuple[str, ...]:
@@ -60,7 +73,7 @@ def _source_dirs() -> tuple[str, ...]:
 # documented repo-relative paths start with the toolchain directory (read its name) or
 # with a configured source tree
 PATH_RE = re.compile(
-    rf"`((?:{re.escape(_config.toolchain_dir())}|{ '|'.join(map(re.escape, _source_dirs())) }"
+    rf"`((?:{re.escape(_config.toolchain_dir())}|{'|'.join(map(re.escape, _source_dirs()))}"
     rf"|\.github|src|scripts|data|docs)/[A-Za-z0-9_./*-]+)`"
 )
 SCRIPT_RE = re.compile(r"`([a-z_]+\.py)`")
@@ -74,7 +87,7 @@ LEVEL_SECTIONS = ("2.1", "2.2")
 CHAPTER_TABLES = ("packages", "titles", "numbering", "coverage")
 
 
-PLAN_ROOT = ("docs", "plan")
+PLAN_DIR = "plan"
 PLAN_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PLAN_NUMBERED_RE = re.compile(r"(?:^|[-_])(?:plan|rf)[-_]?\d+")
 PLAN_ALLOWED_FILES = ("design.md", "plan.md", "README.md")
@@ -118,7 +131,7 @@ def check_plan_tree(book_root: str | None = None) -> list[dict]:
     `design.md` and/or `plan.md`. A `review-findings.md` item that needs detail
     follows the same rule.
     """
-    root = os.path.join(book_root or _config.BOOK_ROOT, *PLAN_ROOT)
+    root = os.path.join(docs_dir(book_root), PLAN_DIR)
     if not os.path.isdir(root):
         return []
     pairs: list[tuple[str, str]] = []
@@ -141,24 +154,9 @@ def check_plan_tree(book_root: str | None = None) -> list[dict]:
     ]
 
 
-def doc_files() -> list[str]:
-    """Markdown the gates judge: the live documents, never the archive.
-
-    An archived ledger keeps the wording of the version it describes, so it names
-    files and sections that have since moved; judging it as a live document would
-    demand that history stay current, which defeats the point of keeping it.
-    """
-    archive = os.path.join(_config.BOOK_ROOT, "docs", "archive") + os.sep
-    files = glob.glob(os.path.join(_config.BOOK_ROOT, "docs", "**", "*.md"), recursive=True)
-    files.append(os.path.join(_config.BOOK_ROOT, "README.md"))
-    files.append(os.path.join(_config.BOOK_ROOT, "CLAUDE.md"))
-    return sorted(
-        {
-            os.path.normpath(p)
-            for p in files
-            if os.path.isfile(p) and not os.path.normpath(p).startswith(archive)
-        }
-    )
+# The live document set: one implementation in `lib/_docfiles`, which both audit
+# modules may import; each used to carry a verbatim copy of it.
+doc_files = _docfiles.doc_files
 
 
 def _repo_root(explicit: str | None = None) -> str:
@@ -349,7 +347,7 @@ def check_prefixes(files: list[str] | None = None, prefixes: list[str] | None = 
 
 
 def management_files(managements_dir: str | None = None) -> list[str]:
-    directory = managements_dir or os.path.join(_config.BOOK_ROOT, "docs", "managements")
+    directory = managements_dir or os.path.join(_config.DOCS_DIR, "managements")
     return sorted(os.path.basename(p) for p in glob.glob(os.path.join(directory, "*.md")))
 
 
@@ -409,7 +407,7 @@ def check_locus(directory: str | None = None) -> list[dict]:
     two files can both be about quality and still own different things. Stating it
     in the header keeps the index honest and makes the boundary reviewable.
     """
-    base = directory or os.path.join(_config.BOOK_ROOT, "docs", "managements")
+    base = directory or os.path.join(_config.DOCS_DIR, "managements")
     out: list[dict] = []
     for name in management_files(base):
         path = os.path.join(base, name)
@@ -434,7 +432,7 @@ def check_managements(directory: str | None = None) -> list[dict]:
     here. A document may therefore not exist unlisted, be listed twice, or stay
     listed after it is gone.
     """
-    base = directory or os.path.join(_config.BOOK_ROOT, "docs", "managements")
+    base = directory or os.path.join(_config.DOCS_DIR, "managements")
     actual = management_files(base)
     out: list[dict] = []
     path = os.path.join(base, "folder.md")
@@ -453,7 +451,7 @@ def archived_ledgers() -> list[str]:
     archive — `plan-next = 32` was reported as wrong because the plans it is ahead of
     had moved into `docs/archive/`.
     """
-    pattern = os.path.join(_config.BOOK_ROOT, "docs", "archive", "v*", "archived_*.md")
+    pattern = os.path.join(_config.DOCS_DIR, "archive", "v*", "archived_*.md")
     return sorted(glob.glob(pattern))
 
 
@@ -508,7 +506,7 @@ def check_standard(path: str | None = None) -> list[dict]:
     and nothing else: a script name, a config file or a gate table would tie it to
     this toolchain and stop it from travelling.
     """
-    target = path or os.path.join(_config.BOOK_ROOT, "docs", "managements", STANDARD_DOC)
+    target = path or os.path.join(_config.DOCS_DIR, "managements", STANDARD_DOC)
     if not os.path.isfile(target):
         return []
     out: list[dict] = []
@@ -595,7 +593,7 @@ def check_manual_scope(manual_dir: str | None = None) -> list[dict]:
     manuals cannot drift into covering the same ground, and none of them leans on
     the requirements or the design documents to explain itself.
     """
-    directory = manual_dir or os.path.join(_config.BOOK_ROOT, "docs", "manuals")
+    directory = manual_dir or os.path.join(_config.DOCS_DIR, "manuals")
     out: list[dict] = []
     seen: dict[str, str] = {}
     for path in sorted(glob.glob(os.path.join(directory, "*.md"))):
@@ -689,7 +687,7 @@ def check_project_names(files: list[str]) -> list[dict]:
     return out
 
 
-STYLE_MANUAL = os.path.join("docs", "manuals", "how-to-config.md")
+STYLE_MANUAL = os.path.join(DOCS_REL, "manuals", "how-to-config.md")
 
 
 def check_style_keys(book_root: str | None = None) -> list[dict]:

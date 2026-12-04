@@ -89,6 +89,31 @@ class TestHealthTest(unittest.TestCase):
         )
         self.assertEqual(self.health.below_baseline({}), [])
 
+    def test_below_baseline_reads_the_file_the_gate_writes(self):
+        """One resolver: the view reads the gate's own answer, edition scope included.
+
+        Assembling the path here read `data/baselines/coverage.json` while the gate
+        wrote `data/baselines/<edition>/coverage.json`, so the view reported no debt
+        for a book with an edition.
+        """
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        with open(book_toml, encoding="utf-8") as fh:
+            original = fh.read()
+        with open(book_toml, "w", encoding="utf-8") as fh:
+            fh.write('default_edition = "main"\n' + original + '\n[editions]\nmain = "主版本"\n')
+        config = self.health._config
+        with config.use(config.Config(self.root)):
+            path = self.health._coverage.coverage_baseline_path()
+            self.assertIn(os.path.join("baselines", "main"), path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"files": {"bookwright/src/python/thin.py": 90.0}}, fh)
+            coverage = {"files": [{"file": "bookwright/src/python/thin.py", "percent": 50.0}]}
+            self.assertEqual(
+                self.health.below_baseline(coverage),
+                [{"file": "bookwright/src/python/thin.py", "baseline": 90.0, "now": 50.0}],
+            )
+
     def test_long_functions_are_found_by_length(self):
         source = os.path.join(self.root, "src", "python")
         os.makedirs(source, exist_ok=True)

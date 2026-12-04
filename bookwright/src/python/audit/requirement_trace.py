@@ -37,7 +37,7 @@ TRACE_DOC = "testplan.md"
 
 
 def managements_dir() -> str:
-    return os.path.join(_config.BOOK_ROOT, "docs", "managements")
+    return os.path.join(_config.DOCS_DIR, "managements")
 
 
 def requirement_ids(path: str | None = None) -> list[str]:
