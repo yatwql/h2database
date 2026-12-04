@@ -43,6 +43,38 @@ class DocsRootContractTest(unittest.TestCase):
     def load(self, name: str):
         return _fixture.load_module(self.root, name)
 
+    def docs_with(self, root: str, sub: str, name: str) -> str:
+        """Write a markdown file into one book's document tree and return its path."""
+        path = os.path.join(root, sub, "managements", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(f"# {name}\n")
+        return path
+
+    def test_the_document_set_follows_the_book_in_force(self):
+        """`doc_files()` answers for the active book, not for the book that imported it.
+
+        The doc gates import this module once and keep calling it while a fixture book or
+        the TUI switches the book underneath them; a binding resolved at import time goes
+        on reading a tree that may no longer exist.
+        """
+        first = self.docs_with(self.root, TREE, "only-the-first.md")
+        docs = self.load("_docfiles")  # imported while the first book is in force
+        self.assertIn(os.path.realpath(first), [os.path.realpath(p) for p in docs.doc_files()])
+
+        second = _fixture.build_book(os.path.join(self.tmp.name, "second"))
+        elsewhere = self.docs_with(second, "docs", "only-the-second.md")
+        # Loading a module for another book rebinds `lib._config` — the fixture drops the
+        # cached module instead of mutating it, which is what a book switch does.
+        self.load_module_for(second)
+        seen = [os.path.realpath(p) for p in docs.doc_files()]
+        self.assertIn(os.path.realpath(elsewhere), seen)
+        self.assertNotIn(os.path.realpath(first), seen)
+
+    def load_module_for(self, root: str) -> None:
+        """Switch the process to another fixture book, as a fixture case or the TUI does."""
+        _fixture.load_module(root, "requirement_trace")
+
     def test_the_requirement_trace_reads_the_configured_tree(self):
         trace = self.load("requirement_trace")
         self.assertEqual(

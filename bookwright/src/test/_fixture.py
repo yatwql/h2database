@@ -439,6 +439,7 @@ def resolve_script(script: str) -> str:
 # `lib._volume` and `lib._source_state` have both shipped that bug (rf-77, rf-80).
 BOOK_STATE_MODULES = (
     "_config",
+    "_docfiles",
     "_log",
     "_volume",
     "_source_state",

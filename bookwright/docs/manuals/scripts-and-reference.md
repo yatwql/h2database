@@ -125,7 +125,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `build` | `cover.py` → `merge.py` → `to_html.py` → `archive.py` |
 | `verify` | `check` 的语义别名 |
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
-| `cover` | 覆盖率 + 棘轮 |
+| `cover` | 覆盖率 + 棘轮（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
 | `report` | 六维评分（`eval-score.sh` 的实现） |
 | `deliver` | `to_pdf`（内含 TOC 链接）+ `verify_pdf` + `to_epub` + `verify_epub` + `epub_check` + `archive_release` |
 | `doctor` | 可选依赖与环境自检 |

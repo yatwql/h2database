@@ -77,7 +77,12 @@ jobs:
   windows:
     name: Windows wrappers
     runs-on: windows-latest
-    timeout-minutes: 15
+    # 15 minutes was never enough: every dev run so far ended `cancelled` at exactly
+    # the old ceiling, so the job reported nothing at all. It installs the
+    # requirements and then runs the whole P0 tier on a 4-vCPU Windows runner, which
+    # is the only place those two wrapper steps are ever executed — a ceiling that
+    # cuts it off is a job that proves nothing.
+    timeout-minutes: 30
     needs: lint
     env:
       # CI installs into the runner's interpreter; there is no .venv to find.

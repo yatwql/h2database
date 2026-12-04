@@ -211,7 +211,7 @@
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
   后者还有一层棘轮——`data/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
-- 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值，覆盖率这一条由 `make.py cover` 把同一条 `test_timeout_s` 交给 `lib/_coverage`——门禁自己不带第二份上限。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）。取值是“谨注定能跑完”的上限而非预算，故与实测耗时保留十数倍余量。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，不在这两个键里。
+- 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值。覆盖率门禁自己不带上限，上限由 `make.py cover` 交过去，两半各一个：**快档**就是 `test_timeout_s`（实测约 98 秒）；**满档**（`--full` 或 `BOOK_SLOW=1`）连慢档一起量（实测快档约 98 秒 + 慢档约 137 秒），那个键盖不住它，因此取校验运行器的每步上限 `check_runner.DEFAULT_STEP_TIMEOUT_S`（1800 秒）——`cover --full` 本来就是运行器里的一个步骤，取那一层的数，不为它另立一个数。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）；跑套件的子进程由 `lib/_proc.run_in_own_group` 自建 session，超时按进程组 SIGKILL，xdist worker 与 chromium 不会留在机器上。取值是“谨注定能跑完”的上限而非预算。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，只有满档覆盖率与它同值，因为那是同一件事。
 
 判据文档（`testplan.md`）只说“不低于配置下限”，不引用这里的键名：键名与取值属于本节，`doc_drift` 的 `THRESHOLD` 检查守着这条边界。
 

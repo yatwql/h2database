@@ -26,6 +26,11 @@ if TOOLS_DIR not in sys.path:
 # The coverage gate measures and ratchets in `lib/_coverage`; `make` re-exports its
 # names, so a test that patches one of the gate's own seams patches it there.
 _coverage = importlib.import_module("lib._coverage")
+# The measured run is a bounded child of its own session (`lib/_proc`), not a
+# `subprocess.run` call: the seam to patch is there.
+_proc = importlib.import_module("lib._proc")
+# `cover` is bounded by the verification runner's own per-step allowance for a full run.
+_runner = importlib.import_module("check_runner")
 
 
 def completed(code: int = 0, out: str = "", err: str = ""):
@@ -189,12 +194,12 @@ class MakeDriverTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
             mock.patch.object(
                 self.make.subprocess,
                 "run",
                 side_effect=[
                     completed(0),  # coverage erase
-                    completed(0),
                     completed(1),
                     completed(0, out="{}"),
                     completed(0, out="{}"),
@@ -209,11 +214,11 @@ class MakeDriverTest(unittest.TestCase):
         buffer = io.StringIO()
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
             mock.patch.object(
                 self.make.subprocess,
                 "run",
                 side_effect=[
-                    completed(0),
                     completed(0),
                     completed(0, out="{}"),
                     completed(0, out="{}"),
@@ -229,7 +234,7 @@ class MakeDriverTest(unittest.TestCase):
         self.assertIn("per-file floor", buffer.getvalue())
 
     def _cover(self, *, slow_env: str = "", **kwargs):
-        """Drive coverage() with a recording subprocess.run and return the commands."""
+        """Drive coverage() with recording seams and return the measured command."""
         calls = []
 
         def run(command, **inner):
@@ -238,12 +243,13 @@ class MakeDriverTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
+            mock.patch.object(_proc, "run_in_own_group", side_effect=run),
             mock.patch.object(self.make.subprocess, "run", side_effect=run),
             mock.patch.dict(os.environ, {"BOOK_SLOW": slow_env}),
             redirect_stdout(io.StringIO()),
         ):
             self.make.coverage(**kwargs)
-        # the first call erases stale data; the one that names the tier is `run`
+        # the first call erases stale data; the one that names the tier is the measured run
         return next(command for command in calls if "run" in command)
 
     def test_coverage_default_measures_the_fast_tier_only(self):
@@ -291,6 +297,7 @@ class MakeDriverTest(unittest.TestCase):
     def test_recording_the_baseline_is_not_blocked_by_its_own_floor(self):
         buffer = io.StringIO()
         with (
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
             mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
             mock.patch.object(_coverage, "coverage_ratchet", return_value=([], "coverage.json")),
             redirect_stdout(buffer),
@@ -305,7 +312,7 @@ class MakeDriverTest(unittest.TestCase):
             seen.update(kwargs)
             return completed(0)
 
-        with mock.patch.object(self.make.subprocess, "run", side_effect=run):
+        with mock.patch.object(_proc, "run_in_own_group", side_effect=run):
             self.make.coverage()
         self.assertIn("BOOK_LOG_DIR", seen.get("env") or {})
 
@@ -475,21 +482,35 @@ class MakeEdgePathsTest(unittest.TestCase):
             self.assertEqual(self.make.step_timeout("unittest"), 120.0)
             self.assertEqual(self.make.step_timeout("to_html"), 900.0)
 
+    def test_a_full_cover_takes_the_runner_allowance_and_the_fast_one_the_suite_key(self):
+        """`--full` measures the slow tier too, and `test_timeout_s` never bounded that."""
+        with mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}):
+            fast = self.make.coverage_timeout(False)
+            full = self.make.coverage_timeout(True)
+        self.assertEqual(fast, 120.0)
+        self.assertEqual(full, _runner.DEFAULT_STEP_TIMEOUT_S)
+        self.assertGreater(full, fast)
+
+    def test_the_slow_flag_alone_moves_the_bound_too(self):
+        """`BOOK_SLOW=1` measures the same slow tier as `--full`, so it gets the same bound."""
+        with (
+            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
+            mock.patch.dict(os.environ, {"BOOK_SLOW": "1"}),
+        ):
+            self.assertEqual(self.make.coverage_timeout(False), _runner.DEFAULT_STEP_TIMEOUT_S)
+
     def test_the_measured_run_carries_the_bound_the_caller_gave(self):
         """The gate owns no bound: the runner's budget is the one the measured run sees."""
-        seen = []
-
-        def run(command, **inner):
-            seen.append((command, inner.get("timeout")))
-            return completed(0, out="{}")
-
+        proc = mock.Mock(pid=1, returncode=0)
+        proc.communicate.return_value = ("", "")
         with (
             mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
-            mock.patch.object(self.make.subprocess, "run", side_effect=run),
+            mock.patch.object(_proc.subprocess, "Popen", return_value=proc),
+            mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
             redirect_stdout(io.StringIO()),
         ):
             self.make.coverage(timeout=180)
-        self.assertEqual([bound for command, bound in seen if "run" in command], [180])
+        self.assertEqual(proc.communicate.call_args.kwargs["timeout"], 180)
 
     def test_the_coverage_floor_fallbacks_are_the_packaged_defaults(self):
         """A book that declares no floor gets the packaged default, not a third number."""
@@ -502,8 +523,8 @@ class MakeEdgePathsTest(unittest.TestCase):
         proc = mock.Mock(pid=4321, returncode=0)
         proc.communicate.side_effect = [self.make.subprocess.TimeoutExpired("cmd", 1), ("", "")]
         with (
-            mock.patch.object(self.make.subprocess, "Popen", return_value=proc),
-            mock.patch.object(self.make.os, "killpg", side_effect=OSError("gone")),
+            mock.patch.object(_proc.subprocess, "Popen", return_value=proc),
+            mock.patch.object(_proc.os, "killpg", side_effect=OSError("gone")),
             self.assertRaises(self.make.subprocess.TimeoutExpired),
         ):
             self.make._step_process(["demo"], 1)
@@ -567,20 +588,18 @@ class MakeEdgePathsTest(unittest.TestCase):
     def test_coverage_reports_a_timeout_and_a_failed_run(self):
         buffer = io.StringIO()
         with (
+            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
             mock.patch.object(
-                self.make.subprocess,
-                "run",
-                side_effect=[completed(0), self.make.subprocess.TimeoutExpired("c", 1)],
+                _proc,
+                "run_in_own_group",
+                side_effect=self.make.subprocess.TimeoutExpired("c", 1),
             ),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(), 2)
         with (
-            mock.patch.object(
-                self.make.subprocess,
-                "run",
-                side_effect=[completed(0), completed(1, out="boom", err="err"), completed(0)],
-            ),
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(1, out="boom")),
+            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.make.coverage(), 1)
@@ -590,6 +609,7 @@ class MakeEdgePathsTest(unittest.TestCase):
         with (
             mock.patch.object(_coverage, "thin_files", return_value=[]),
             mock.patch.object(_coverage, "coverage_ratchet", return_value=([], "coverage.json")),
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
             mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
             redirect_stdout(buffer),
         ):
@@ -602,6 +622,7 @@ class MakeEdgePathsTest(unittest.TestCase):
                 "coverage_ratchet",
                 return_value=([("src/a.py", 90.0, 80.0)], "coverage.json"),
             ),
+            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
             mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
             redirect_stdout(buffer),
         ):
@@ -671,14 +692,20 @@ class MakeEdgePathsTest(unittest.TestCase):
     def test_main_dispatches_cover_and_mutation(self):
         with (
             mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
+            mock.patch.dict(os.environ),
             mock.patch.object(self.make, "coverage", return_value=0) as covered,
             mock.patch.object(self.make, "mutation", return_value=0) as mutated,
         ):
             self.assertEqual(self.make.main(["cover"]), 0)
+            self.assertEqual(self.make.main(["cover", "--full"]), 0)
             self.assertEqual(self.make.main(["mutation"]), 0)
-        covered.assert_called_once()
-        # the suite's bound goes with the call: the coverage gate declares none itself
-        self.assertEqual(covered.call_args.kwargs["timeout"], 120.0)
+        # the bound goes with the call: the coverage gate declares none itself, and the
+        # full half is the one step, not the suite's key
+        self.assertEqual(
+            [call.kwargs["timeout"] for call in covered.call_args_list],
+            [120.0, _runner.DEFAULT_STEP_TIMEOUT_S],
+        )
+        self.assertEqual([call.kwargs["full"] for call in covered.call_args_list], [False, True])
         mutated.assert_called_once()
 
 
@@ -729,9 +756,11 @@ class MakeEnvironmentTest(unittest.TestCase):
     def test_a_step_that_finishes_returns_its_streams(self):
         proc = mock.Mock(pid=1, returncode=0)
         proc.communicate.return_value = ("out", "err")
-        with mock.patch.object(self.make.subprocess, "Popen", return_value=proc):
+        with mock.patch.object(_proc.subprocess, "Popen", return_value=proc) as popen:
             result = self.make._step_process(["demo"], 5)
         self.assertEqual((result.returncode, result.stdout), (0, "out"))
+        # the group is started here, so a timeout can take the grandchildren
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
     def test_doctor_confirms_a_matching_venv(self):
         buffer = io.StringIO()

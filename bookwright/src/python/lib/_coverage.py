@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 
-from lib import _baseline, _errors, _fsutil, _num
+from lib import _baseline, _errors, _fsutil, _num, _proc
 from lib._lazy import config as _config
 
 # The packaged default for `[toolchain] coverage_fail_under` (`lib/_defaults/base.json`):
@@ -43,6 +43,15 @@ def coverage_baseline_path() -> str:
     return _baseline.path_for("coverage")
 
 
+def slow_tier(full: bool = False) -> bool:
+    """Whether this run measures the slow tier too: `--full`, or `BOOK_SLOW=1`.
+
+    One answer for one flag: the measured run's marker and the bound it is given are
+    both larger for the slow tier, and two readers of the same variable drift apart.
+    """
+    return full or os.environ.get("BOOK_SLOW") == "1"
+
+
 def coverage(
     *, full: bool = False, update_baseline: bool = False, timeout: float | None = None
 ) -> int:
@@ -53,16 +62,17 @@ def coverage(
     ``BOOK_SLOW=1``) also runs the slow tier, so the paths that need chromium or
     pandoc are measured for real instead of being reported as nobody's.
 
-    ``timeout`` is the caller's wall-clock bound for the measured run — the step
-    runner's own budget (``make.step_timeout``, i.e. ``[toolchain] test_timeout_s``),
-    so this gate carries no second bound of its own. Without a caller bound the run is
-    unbounded; ``make.py cover`` always passes one.
+    ``timeout`` is the caller's wall-clock bound for the measured run, and the caller is
+    the only place the bound is chosen: the fast half is the suite's own step and takes
+    `[toolchain] test_timeout_s`, while a run that also measures the slow tier is one
+    verification step and takes that layer's allowance (`make.py cover` passes either).
+    Without a caller bound the run is unbounded; `make.py cover` always passes one.
     """
     if importlib.util.find_spec("coverage") is None:
         print("coverage is not installed: pip install coverage")
         return 2
     threshold = _config.THRESHOLDS.get("coverage_fail_under", COVERAGE_FLOOR_DEFAULT)
-    slow = full or os.environ.get("BOOK_SLOW") == "1"
+    slow = slow_tier(full)
     marker = [] if slow else ["-m", "tier_fast"]
     tests = os.path.normpath(os.path.join(TOOLS_DIR, "..", "test"))
     # pytest runs the same suite the gates run (it finishes); unittest discover
@@ -89,16 +99,13 @@ def coverage(
     session_logs = tempfile.mkdtemp(prefix=f"{_config.app_name()}-cover-")
     env = dict(os.environ, BOOK_LOG_DIR=session_logs)
     try:
-        run = subprocess.run(
+        run = _proc.run_in_own_group(
             # --branch: a line can run while its false path never does; the
             # ratchet is only meaningful when both are counted.
             [PY, "-m", "coverage", "run", "--branch", "--source=bookwright/src/python", *inner],
+            timeout=timeout,
             cwd=os.path.dirname(_config.current().root),
             env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
         print(f"coverage run timed out after {timeout}s")

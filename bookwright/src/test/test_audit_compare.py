@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -214,6 +215,21 @@ class CompareReportTest(unittest.TestCase):
     def test_a_label_matching_the_snapshot_basename_resolves(self):
         path = self.compare.snapshot_root("2026-01-01", "manuscript")
         self.assertTrue(path.endswith(os.path.join("2026-01-01", "manuscript")))
+
+    def test_the_snapshot_tree_is_the_one_the_configuration_names(self):
+        """`[paths] snapshots` is a registered key: the report lists that tree alone."""
+        policy_path = os.path.join(self.root, "data", "config", "base.json")
+        with open(policy_path, encoding="utf-8") as handle:
+            policy = json.load(handle)
+        policy.setdefault("paths", {})["snapshots"] = "data/archive/snaps"
+        with open(policy_path, "w", encoding="utf-8") as handle:
+            json.dump(policy, handle)
+        moved = os.path.join(self.root, "data", "archive", "snaps", "test-book", "2026-02-02")
+        for kind in ("manuscript", "artifacts"):
+            os.makedirs(os.path.join(moved, kind), exist_ok=True)
+        compare = _fixture.load_module(self.root, "compare")
+        self.assertEqual(sorted(compare._snapshot_paths()), ["test-book/2026-02-02"])
+        self.assertTrue(compare.snapshot_root("2026-02-02", "manuscript").startswith(moved))
 
     def test_a_kind_no_snapshot_carries_is_an_error(self):
         empty = os.path.join(self.tmp.name, "empty-snapshot")

@@ -36,7 +36,7 @@ from lib import _config, _errors, metrics
 
 
 def snapshot_root(label: str, kind: str) -> str:
-    """`data/snapshots/<label>/<kind>` for either snapshot layout."""
+    """`<[paths] snapshots>/<label>/<kind>` for either snapshot layout."""
     for name, path in _snapshot_paths().items():
         if name == label or name.split("/")[-1] == label:
             return os.path.join(path, kind)
@@ -46,7 +46,10 @@ def snapshot_root(label: str, kind: str) -> str:
 def _snapshot_paths() -> dict[str, str]:
     from lib import _snapshot  # noqa: PLC0415 - only needed for the CLI
 
-    return _snapshot.paths(os.path.join(_config.BOOK_ROOT, "data", "snapshots"))
+    # `_snapshot.paths()` is the one reader of `[paths] snapshots`: spelling the root
+    # here would answer for a book that moved its snapshots, and the report would list
+    # a tree nobody writes to.
+    return _snapshot.paths()
 
 
 def _newest(kind: str) -> str:

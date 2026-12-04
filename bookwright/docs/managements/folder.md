@@ -226,6 +226,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
 | `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
+| `_docfiles.py` | The document set the document gates judge, read from the book in force at call time. |
 | `_docs_meta.py` | The shapes a management document and its archive share. |
 | `_editorial.py` | Editorial profile: which elements a book must carry, and how densely. |
 | `_entries.py` | Entry points that are not `make.py` steps, and which of them measure rather than gate. |
@@ -246,6 +247,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_num.py` | Coercions with a documented default. |
 | `_parallel.py` | How many workers this machine may be asked for. |
 | `_perfhistory.py` | The per-run timing history: one JSON line per run, newest last. |
+| `_proc.py` | Run one child in its own session, so a wall-clock bound takes its children with it. |
 | `_snapshot.py` | Where snapshots live and what a snapshot holds — one reader for every layer. |
 | `_source_state.py` | What moved in the analyzed source tree since the last digest. |
 | `_stages.py` | Stage timings inside one step: printed for a person, read back by the step runner. |
@@ -482,6 +484,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
+| `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
 | `test_lib_stages.py` | Stage lines: the renderer prints them, the step runner reads and sums them back. |
 | `test_render_epubcheck.py` | The reading-side EPUB gate: what epubcheck reported, and whether it blocks delivery. |
 | `test_lib_reader_edges.py` | Reader-side helpers at their edges: no chapter, no section, no sources, no glossary. |

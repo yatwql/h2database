@@ -24,14 +24,13 @@ import datetime
 import importlib.util
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _config, _errors, _fsutil, _log, _stages, fonts, metrics
+from lib import _config, _errors, _fsutil, _log, _proc, _stages, fonts, metrics
 
 # The coverage gate measures and ratchets in its own module; the names stay
 # importable from here, so `make.coverage()` and the `cover` step keep working.
@@ -40,6 +39,7 @@ from lib._coverage import (  # noqa: F401 - re-exported entry points
     coverage_baseline_path,
     coverage_ratchet,
     recorded_files,
+    slow_tier,
     thin_files,
 )
 
@@ -161,31 +161,30 @@ def step_timeout(name: str) -> float:
         return float(fallback)
 
 
+def coverage_timeout(full: bool) -> float:
+    """Wall-clock bound for one measured coverage run.
+
+    The fast half is the suite's own step, so it takes the suite's key. A `--full` run
+    also measures the slow tier — measured on this book, ~98 s fast under coverage plus
+    ~137 s slow — which that key never covered: the whole run is then one verification
+    step, and `check_runner.py` already declares the allowance for a step. Taking that
+    number keeps one meaning to one value instead of a second literal here.
+    """
+    if not slow_tier(full):
+        return step_timeout("coverage")
+    from check_runner import DEFAULT_STEP_TIMEOUT_S  # noqa: PLC0415 - only a full run needs it
+
+    return DEFAULT_STEP_TIMEOUT_S
+
+
 def _step_process(cmd: list[str], limit: float) -> subprocess.CompletedProcess:
     """Run one step in its own process group; raise TimeoutExpired when over.
 
-    The group matters: a timed-out pytest leaves chromium and pandoc behind, and
-    an orphan keeps burning CPU while the next run is judged slow for a reason
-    nobody can see. Killing the group takes the grandchildren with it.
+    The group matters: a timed-out pytest leaves chromium and pandoc behind, and an
+    orphan keeps burning CPU while the next run is judged slow for a reason nobody can
+    see. `lib/_proc.run_in_own_group` is where the group is started and killed.
     """
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        cwd=book_root(),
-        start_new_session=True,
-    )
-    try:
-        stdout, stderr = proc.communicate(timeout=limit)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except OSError:
-            proc.kill()
-        proc.communicate()
-        raise
-    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+    return _proc.run_in_own_group(cmd, timeout=limit, cwd=book_root())
 
 
 STEPS: list[Step] = [
@@ -318,7 +317,7 @@ def run_step(
         # pytest finishes; `unittest discover` deadlocks on the threaded fixtures,
         # which is how the slow tier burned 1800s in CI before failing.
         if importlib.util.find_spec("pytest"):
-            marker = [] if os.environ.get("BOOK_SLOW") == "1" else ["-m", "tier_fast"]
+            marker = [] if slow_tier() else ["-m", "tier_fast"]
             # --durations keeps the costliest tests in the report: the operator
             # sees which one is slow instead of waiting for a wall clock to tell.
             cmd = [PY, "-m", "pytest", "-q", "--durations=10", *marker, tests_dir]
@@ -771,12 +770,12 @@ def main(argv: list[str] | None = None) -> int:
         return invalid
 
     if args.command == "cover":
-        # The coverage gate measures the suite, so it runs under the suite's bound; the
-        # gate itself carries none, or the same fact would have two values again.
+        # The coverage gate measures and judges; the bound is the caller's, and the fast
+        # and full halves are different amounts of work (`coverage_timeout`).
         return coverage(
             full=args.full,
             update_baseline=args.update_baseline,
-            timeout=step_timeout("coverage"),
+            timeout=coverage_timeout(args.full),
         )
     if args.command == "mutation":
         return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
