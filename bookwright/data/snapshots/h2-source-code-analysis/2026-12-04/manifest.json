@@ -51,7 +51,7 @@
     }
   },
   "kind": "artifacts",
-  "label": "accepted",
+  "label": "2026-12-04",
   "source_archive": "dist",
   "totals": {
     "bytes": 18498560,
@@ -59,6 +59,6 @@
     "lines": 0
   },
   "companions": [
-    "manuscript"
+    "2026-12-04-manuscript"
   ]
 }

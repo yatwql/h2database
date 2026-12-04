@@ -121,7 +121,7 @@
       "version": "0.5"
     }
   },
-  "label": "manuscript",
+  "label": "2026-12-04-manuscript",
   "source_archive": "data/manuscript",
   "totals": {
     "bytes": 2514464,
@@ -129,6 +129,6 @@
     "lines": 40925
   },
   "companions": [
-    "accepted"
+    "2026-12-04"
   ]
 }
