@@ -7,7 +7,9 @@ import sys as _sys
 # make the shared package importable when the script runs standalone
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
+import base64
 import json
+import os
 import re
 
 import html_anchors
@@ -89,7 +91,47 @@ def _inline_code_html(text):
     return re.sub(r"`([^`]+)`", one, text)
 
 
+# A figure written as a picture. The inline-link rule below would swallow `![a](b)`
+# and emit `!<a …>`, so pictures are taken first, and only sources inside the
+# manuscript's diagram directory are inlined: a path outside it would either be a
+# typo or an asset nobody declared.
+IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
+DIAGRAM_SUFFIXES = (".svg",)
+
+
+def _inline_asset(src: str) -> str:
+    """The picture as one self-contained `data:` URI, or "" when it cannot be read.
+
+    Inlining is what keeps the artifact a single file: `file://` still opens it, the
+    PDF prints from the same HTML, and pandoc's EPUB carries the bytes rather than a
+    link that only exists on this machine.
+    """
+    path = _config.diagram_asset(src)
+    if path is None or not os.path.isfile(path):
+        return ""
+    if os.path.splitext(path)[1].lower() not in DIAGRAM_SUFFIXES:
+        return ""
+    try:
+        with open(path, "rb") as handle:
+            payload = base64.b64encode(handle.read()).decode("ascii")
+    except OSError:
+        return ""
+    return f"data:image/svg+xml;base64,{payload}"
+
+
+def _figure_html(match: re.Match) -> str:
+    alt, src = match.group(1), match.group(2)
+    inline = _inline_asset(src)
+    if not inline:
+        # Missing or unusable asset: say which file, in the text, instead of
+        # rendering a broken image nobody notices until the PDF is printed.
+        return f'<figure class="diagram"><p class="missing-asset">缺图：{src}</p></figure>'
+    return f'<figure class="diagram"><img src="{inline}" alt="{alt}"></figure>'
+
+
 def md_to_html(text):
+    # Pictures first: the link rule below matches their tail and would break them.
+    text = IMAGE_RE.sub(_figure_html, text)
     # Inline link [label](url)
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
     text = _inline_code_html(text)

@@ -46,6 +46,17 @@ body {
 html { overflow-y: scroll; }
 
 /* ===== Cover Info Table ===== */
+/* A figure that is a picture rather than a text block: the bytes are inlined, so it
+   is the only thing that has to fit the column. Keeping the aspect ratio means the
+   printed page does not stretch a diagram the screen drew correctly. */
+figure.diagram { margin: 1em 0; text-align: center; }
+figure.diagram img { max-width: 100%; height: auto; }
+figure.diagram .missing-asset {
+    border: 1px dashed rgba(255,120,120,0.6); color: rgba(255,120,120,0.9);
+    padding: 0.6em 0.8em; font-family: monospace; font-size: 0.9em;
+}
+@media print { figure.diagram { page-break-inside: avoid; } }
+
 .cover-info { background: rgba(79,195,247,0.08); border: 1px solid rgba(79,195,247,0.2); border-radius: 8px; margin: 1.5em auto; width: auto; min-width: 280px; max-width: 520px; }
 .cover-info th { background: transparent; color: #90caf9; font-weight: 600; text-align: center; border: none; padding: 6px 8px; font-size: 0.82em; letter-spacing: 1px; }
 .cover-info td { color: rgba(255,255,255,0.75); border: none; padding: 5px 12px; font-size: 0.88em; }

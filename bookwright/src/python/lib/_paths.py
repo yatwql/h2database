@@ -122,3 +122,22 @@ class PathPlan:
         """Directory holding the reviewed-issue baselines."""
         base = self._tree_rel("baselines", "data/baselines")
         return os.path.join(base, self.edition) if self.edition else base
+
+    def diagram_asset(self, src: str) -> str | None:
+        """Absolute path of a diagram asset named in the manuscript, or None.
+
+        The reference is written relative to the manuscript tree (that is how
+        `links.py` reads every other path). Anything that climbs out of it — `..`, an
+        absolute path, a scheme — is not an asset this toolchain will inline.
+        """
+        name = (src or "").strip()
+        if not name or "://" in name or name.startswith(("/", "data:")):
+            return None
+        rel = os.path.normpath(name)
+        if rel.startswith(".."):
+            return None
+        return os.path.join(self._path("manuscript"), rel)
+
+    def diagrams_dir(self) -> str:
+        """Where the picture assets live (`[paths] diagrams`, default `assets/diagrams`)."""
+        return self._rel("diagrams", "assets/diagrams")
