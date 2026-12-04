@@ -38,20 +38,18 @@
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | **已修 CI 一半**：`.github/workflows/book.yml` 的 slow job 增加「install epubcheck」步骤（下载 5.1.0 的 zip、解到 `data/tmp/epubcheck`、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`），于是该 job 的交付会真的跑一次阅读侧校验。**本机仍缺 jar**：`scripts/bootstrap.sh --with-epubcheck` 在本机卡在下载（外网受限），所以 `dist/epubcheck.json` 还没有——验收条件不变：本机装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 |
 
 ### H3 — 持续监控：兼容残留
-> **本节性质**：这是**已核销的盘点基线**，不是待办清单。下方表格为空 = 当前没有兼容
-> 残留需要处理。兼容口径（不保留旧配置名、未登记键不生效）归 `technical.md` §3.1，
-> 本文件只留盘点结论。
 
-入选标准：需先确认数据契约再动，当前不影响行为正确性。
+> **已核销的盘点基线，不是待办清单**：表格为空 = 当前没有兼容残留。兼容口径（不保留旧配置名、
+> 未登记键不生效）归 `technical.md` §3.1，本文件只留结论。
 
-**盘点口径**（下次盘点照此执行）：逐类比对「旧配置项 / 旧配置文件 / 旧数据文件 /
-旧数据文件结构 / 旧缓存结构 / 旧内部 API」；只有「旧版本产物能让当前版本**行为不正确**」
-才算本类待办，仅「旧文件还能读」不算。
+入选标准：需先确认数据契约再动，且**当前行为已经不正确**——「旧文件还能读」不算残留。
 
-**盘点结论**：`book.toml` 缺表即视为未配置（不回落默认值）；`base.json` / `style.json`
-缺文件时回落单文件 `config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`
-与 `books/<书标识>/baselines/` 只读、不参与构建（体积账本已并入各快照的 `manifest.json`）；`data/state/` 每次 ingest 重建，
-无兼容面。
+**复查时**：逐类比对旧配置项／旧配置文件／旧数据文件／旧数据文件结构／旧缓存结构／旧内部 API，
+只把「旧产物能让当前版本行为不正确」的记进下表。
+
+**盘点结论**：`book.toml` 缺表即未配置（不回落默认值）；`base.json`／`style.json` 缺文件时回落单文件
+`config.json` 是显式声明的兼容形态，不是残留；`data/snapshots/`、`data/archive/` 与书内 `baselines/`
+只读、不参与构建；`data/state/` 每次 ingest 重建，无兼容面。
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
