@@ -45,7 +45,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-from lib import _config, _log
+from lib import _config, _log, _stages
 from pypdf import PdfReader
 from render import pdf_font_map, pdf_size
 
@@ -287,6 +287,7 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
         result["before"] = os.path.getsize(pdf_path)
         result["pages"] = len(before_texts)
         with pdf.open(pdf_path) as document:
+            timer = _stages.Timer()
             found, program = _fonts(document, result)
             if not found:
                 result["reason"] = found_problem(result, plans)
@@ -296,6 +297,10 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
             if welded is None:
                 return result
             merged = _write(document, plans, welded, found, result)
+            # The two halves of the weld are reported apart: the cache only saves the
+            # program construction, so "weld" alone never said whether the page rewrite
+            # or the whole-document write was the cost.
+            timer.step("weld.rewrite")
             if merged:
                 result["reason"] = merged
                 log.info("字体合并放弃：%s（%s）", name, merged)
@@ -305,6 +310,7 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
                 object_stream_mode=pdf.ObjectStreamMode.generate,
                 compress_streams=True,
             )
+            timer.step("weld.save")
         result["after"] = os.path.getsize(tmp)
         result["reason"] = adoption_problem(
             before_texts, _texts(tmp), result["before"], result["after"]

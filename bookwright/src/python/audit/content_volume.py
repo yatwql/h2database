@@ -324,11 +324,9 @@ def update_baseline(
         )
         return 1
     reviewer = reviewed_by or info["author"]
-    if not reviewer:
-        print(
-            '拒绝记账：没有评审人。用 --reviewed-by "<名字>" 指定，或配置 git user.name。',
-            file=sys.stderr,
-        )
+    problem = _baseline.reviewer_problem(reviewer)
+    if problem:
+        print(f"拒绝记账：{problem}（--reviewed-by \"<名字>\"，或配置 git user.name）", file=sys.stderr)
         return 1
     previous = load_baseline()
     drops = shrunk(previous, current) if previous else []

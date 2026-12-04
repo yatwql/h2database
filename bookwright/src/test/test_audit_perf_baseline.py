@@ -191,6 +191,25 @@ class WindowAndBaselineTest(unittest.TestCase):
         with open(self.history, "w", encoding="utf-8") as handle:
             handle.writelines(json.dumps(item) + "\n" for item in runs)
 
+    def test_a_machine_reviewer_is_refused_and_the_generator_is_recorded(self):
+        """The floor names who accepted it; a worker is named as the generator."""
+        import importlib
+
+        real = importlib.import_module("lib._baseline")
+        patcher = mock.patch.object(self.mod, "_baseline", real)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with self.assertRaises(SystemExit) as caught:
+            self.mod.save_baseline("worker", "speed run")
+        self.assertIn("机器名", str(caught.exception))
+
+        self.write_history(run(100, [("deliver.to_pdf", 90)], mode="deliver"))
+        self.mod.save_baseline("阿龙", "speed run", 5, "worker")
+        with open(self.baseline, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["reviewed"]["by"], "阿龙")
+        self.assertEqual(payload["reviewed"]["generated_by"], "worker")
+
     def test_the_window_drops_the_oldest_runs_and_keeps_the_newest(self):
         with mock.patch.object(self.mod, "window_runs", return_value=5):
             for index in range(12):
@@ -376,6 +395,7 @@ class MachineContextTest(unittest.TestCase):
             mock.patch.object(self.mod, "history", return_value=history),
             mock.patch.object(self.mod, "_baseline") as baseline,
         ):
+            baseline.reviewer_problem.return_value = ""
             self.mod.save_baseline("tester", "measured")
         note = baseline.save_at.call_args.kwargs["note"]
         self.assertIn("load 2.5/2.0", note)

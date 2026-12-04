@@ -7,11 +7,12 @@
   "note": "Reviewed performance floor per step. 采集时机器：load 1.84/1.59，16 核，另有 0 个 make.py 在跑。",
   "mode": "deliver",
   "reviewed": {
-    "by": "worker",
+    "by": "Stallman WANG",
     "at": "2026-12-04T00:30:22",
     "commit": "e129706eee",
     "reason": "rf-159/157/160 实测：交付阶段读数 + 机器状态 + 焊接缓存",
-    "runs": 20
+    "runs": 20,
+    "generated_by": "worker"
   },
   "steps": {
     "lint-changed": 0.0,

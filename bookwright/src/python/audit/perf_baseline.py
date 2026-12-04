@@ -167,7 +167,9 @@ def load_baseline() -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT_WINDOW) -> str:
+def save_baseline(
+    reviewed_by: str = "", reason: str = "", window: int = DEFAULT_WINDOW, generated_by: str = ""
+) -> str:
     """Fix the current medians as the reviewed floor, with who and on what commit.
 
     The rolling window says how fast the build is now; the floor says how fast it was
@@ -175,6 +177,9 @@ def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT
     tell a deliberate slowdown from an accident -- the same shape as the content
     volume baseline.
     """
+    problem = _baseline.reviewer_problem(reviewed_by)
+    if problem:
+        raise _errors.ToolError(f"error: {problem}")
     runs = history(window)
     note = "Reviewed performance floor per step."
     context = context_note(runs[-1].get("context") if runs else None)
@@ -185,6 +190,9 @@ def save_baseline(reviewed_by: str = "", reason: str = "", window: int = DEFAULT
         "mode": (runs[-1].get("mode", "") if runs else ""),
         "reviewed": {
             "by": reviewed_by,
+            # who produced the numbers (a worker, a CI job); the floor above is who
+            # accepted them
+            "generated_by": generated_by,
             "at": datetime.datetime.now().isoformat(timespec="seconds"),
             "commit": _git_commit(),
             "reason": reason,
@@ -301,12 +309,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--update-baseline", action="store_true", help="把当前窗口的中位数固化为评审基线"
     )
-    parser.add_argument("--reviewed-by", default="")
+    parser.add_argument("--reviewed-by", default="", help="承接责任的人（必填，机器名会被拒）")
+    parser.add_argument("--generated-by", default="", help="谁生成的读数，如 worker / ci")
     parser.add_argument("--reason", default="")
     args = parser.parse_args(argv)
 
     if args.update_baseline:
-        path = save_baseline(args.reviewed_by, args.reason, args.window)
+        path = save_baseline(args.reviewed_by, args.reason, args.window, args.generated_by)
         print(f"已固化性能基线：{os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
 

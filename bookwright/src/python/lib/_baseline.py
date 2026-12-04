@@ -96,6 +96,29 @@ def save(name: str, keys: set[str], note: str = "") -> str:
     )
 
 
+# A baseline is a floor someone accepted, so it names *who* accepted it. Automation
+# may produce the numbers; the responsible party is a person. These are the names that
+# only ever mean "a robot wrote this", and they are checked, not discouraged in prose.
+MACHINE_REVIEWERS = frozenset(
+    {"worker", "bot", "agent", "ci", "automation", "machine", "github-actions", "runner"}
+)
+
+
+def reviewer_problem(name: str) -> str:
+    """Why ``name`` cannot be the accountable reviewer, or '' when it can.
+
+    One home for the rule: every baseline writer asks this, so a new gate cannot
+    quietly accept an unattributed floor. Being strict here is the point — a floor
+    nobody signed cannot be re-reviewed later.
+    """
+    person = (name or "").strip()
+    if not person:
+        return "没有评审人：基线必须写承接责任的人"
+    if person.lower() in MACHINE_REVIEWERS or person.lower().endswith("[bot]"):
+        return f"评审人是机器名 {person!r}：机器请写在 generated_by，reviewed_by 必须是承接责任的人"
+    return ""
+
+
 def save_at(
     path: str,
     payload: dict,
@@ -103,6 +126,7 @@ def save_at(
     gate: str = "",
     kind: str = "accepted",
     keyed_by: str = "",
+    generated_by: str = "",
 ) -> str:
     """Write a baseline under the shared envelope.
 
@@ -119,6 +143,8 @@ def save_at(
         "updated": datetime.date.today().isoformat(),
         "note": note or payload.get("note") or DEFAULT_NOTE,
     }
+    if generated_by:
+        body["generated_by"] = generated_by
     skip = ("schema", "gate", "kind", "keyed_by", "updated", "note")
     body.update({key: value for key, value in payload.items() if key not in skip})
     _fsutil.dump_json(path, body)

@@ -6,10 +6,13 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
 import _fixture
+
+_baseline = importlib.import_module("lib._baseline")
 
 TAGS = ('layer:lib', 'tier:fast')
 
@@ -121,6 +124,40 @@ class BaselinePayloadTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("[1, 2]")
         self.assertEqual(self.mod.load_at(path), {})
+
+
+class ReviewerTest(unittest.TestCase):
+    """A floor names who accepted it; automation is recorded separately.
+
+    The rule exists so a later reader can ask a person "why this number". A worker
+    may produce the numbers — that is what `generated_by` is for — but a floor
+    "reviewed by worker" has nobody to ask, which is the same as no review.
+    """
+
+    def test_a_person_can_review(self):
+        self.assertEqual(_baseline.reviewer_problem("Stallman WANG"), "")
+        self.assertEqual(_baseline.reviewer_problem(" 阿龙 "), "")
+
+    def test_an_empty_reviewer_is_refused(self):
+        self.assertIn("没有评审人", _baseline.reviewer_problem(""))
+        self.assertIn("没有评审人", _baseline.reviewer_problem("   "))
+
+    def test_a_machine_name_is_refused_and_named(self):
+        for name in ("worker", "Bot", "agent", "CI", "github-actions", "dependabot[bot]"):
+            with self.subTest(name=name):
+                problem = _baseline.reviewer_problem(name)
+                self.assertIn("机器名", problem)
+                self.assertIn("generated_by", problem)
+
+    def test_the_envelope_records_who_generated_the_numbers(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = os.path.join(tmp, "perf.json")
+        _baseline.save_at(path, {"gate": "perf", "reviewed": {"by": "阿龙"}}, generated_by="worker")
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["generated_by"], "worker")
+        self.assertEqual(payload["reviewed"]["by"], "阿龙")
 
 
 if __name__ == '__main__':
