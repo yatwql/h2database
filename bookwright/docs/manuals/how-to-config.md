@@ -93,6 +93,7 @@ merged_name = "code-analysis"
 | `cache` | `books/<书标识>/cache` | 字体索引、HTML 分片（可重建但有成本） |
 | `state` | `books/<书标识>/state` | 派生状态，ingest 每次重建（不入库） |
 | `templates` | `data/templates` | 叙述模板 |
+| `diagrams` | `assets/diagrams` | 图片型图源的资产目录（相对手稿树）。引用写相对路径；`links.py` 缺文件即判红，`to_html` 找不到就在页面上写明「缺图：…」而不是渲染成坏图 |
 | `book` | `books/<书标识>/meta` | 本书专属文件（book.toml / case-studies / glossary） |
 | `baselines` | `books/<书标识>/baselines` | 已评审存量的账本目录 |
 | `library` | `..`（书根的父目录） | 其他书所在目录；多书切换时用它列出候选 |
