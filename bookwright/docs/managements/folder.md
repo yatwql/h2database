@@ -640,6 +640,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 说明 |
 | --- | --- |
 | `README.md` |  |
+| `v0.6/archived_changelog.0.6.md` | 0.6 提前归档的变更段。 |
+| `v0.6/archived_plan.0.6.md` | 0.6 已完成迭代的快照。 |
+| `v0.6/archived_review-findings.0.6.md` | 0.6 已修复的问题行。 |
+| `v0.6/evidence-density/design.md` | 逐章证据密度：现状读数、下限为什么是棘轮。 |
+| `v0.6/font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并要动哪里。 |
+| `v0.6/font-subsets/plan.md` | 已落地的落地顺序与回滚边界。 |
+| `v0.6/layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
+| `v0.6/rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
 | `v0.1/archived_changelog.0.1.md` |  |
 | `v0.1/archived_plan.0.1.md` |  |
 | `v0.1/archived_review-findings.0.1.md` |  |

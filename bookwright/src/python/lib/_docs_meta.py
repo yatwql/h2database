@@ -18,3 +18,8 @@ LIVE_SECTION_RE = re.compile(r"^## \[([^\]]+)\][^\n]*$", re.M)
 LIVE_RF_RE = re.compile(r"^### 本版本已修复[（(]([^)）]+)[)）][^\n]*$", re.M)
 # `### 本版本已完成（0.4-dev）` — the plan block a release files away
 LIVE_PLAN_RE = re.compile(r"^### 本版本已完成[（(]([^)）]+)[)）][^\n]*$", re.M)
+# `## 已修复` / `## 已完成` — the same two blocks before a version is named in the
+# heading. The live documents carry the unversioned heading while a version is in
+# flight, so the archive has to recognise both shapes or it cannot cut anything.
+LIVE_RF_SECTION_RE = re.compile(r"^## 已修复[^\n]*$", re.M)
+LIVE_PLAN_SECTION_RE = re.compile(r"^## 已完成[^\n]*$", re.M)

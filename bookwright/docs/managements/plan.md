@@ -122,18 +122,9 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 ## 已完成
 
-只列**当前版本**完成的迭代；发布时由 `core/docs_archive.py` 把设计目录与
-本表所在版本的快照移入 `docs/archive/v<major>.<minor>/`，活动文件不再保留旧行。
-
-| 迭代目录 | 结论出处 |
-| --- | --- |
-| `docs/plan/evidence-density`（**plan-37**） | 逐章证据密度：两章最低（`ch9-10` 4.7、`ch6-2` 5.6）经判断属「格式/算法叙述为主」，不补；`style.json [evidence]` 的下限从 0.4/8.0 抬到 **4.0/11.0**（今日最弱一章之下）作棘轮，段落依据率仍为 0（附录无正文段落） |
-| `docs/plan/layout-base`（**plan-32**） | 版式缺省成为数据：`lib/_defaults/layout.json` 给出 `reading`／`compact` 两档（`reading` 逐键等于原先的 `DEFAULTS`，`compact` 每行 45em、正文 13–14px），`lib/layout.py` 从它载入并由 `[toolchain] layout_profile` 选档、档位之上逐键覆盖，未知档位作为配置问题上报后回落默认档；键登记在 `config-schema.json`，解析顺序写在 `how-to-config.md` 的版式表。`reading` 档下本书两份产物的度量与改动前逐项相同；选档、逐键覆盖、未知档位、`compact` 度量小于 `reading` 各有用例（`test_lib_layout`），`config_schema` 与 `check-docs` 绿 |
-| `docs/plan/rename-books-dir`（**plan-34**） | 工具链目录 `books/` → `bookwright/`：全仓 `git mv` + 路径引用替换（代码字面量、脚本相对路、钩子与 CI、配置、全部管理文档）；门禁在新路径下全绿，`bookctl new` 的新书在新树下可构建 |
-| `docs/plan/font-subsets`（**plan-33**） | 分卷字体程序 152 → 6（一面一份），两版整档各降约 2.74 MiB；根因与实测见 `review-findings.md` rf-124，开关 `pdf_font_merge` 落在书里、工具链缺省仍为 false |
-
 ## 归档
-- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — v0.1
-- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — v0.2
-- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — v0.3
-- [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — v0.4
+- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
+- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
+- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
+- [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
+- [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6

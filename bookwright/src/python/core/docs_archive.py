@@ -34,7 +34,11 @@ _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _docs_meta, _errors, _fsutil, _mdutil  # noqa: E402
-from lib._docs_meta import LIVE_PLAN_RE  # noqa: E402
+from lib._docs_meta import (  # noqa: E402
+    LIVE_PLAN_RE,
+    LIVE_PLAN_SECTION_RE,
+    LIVE_RF_SECTION_RE,
+)
 
 ARCHIVE_REL = ("archive",)
 LEDGERS = ("changelog", "plan", "review-findings")
@@ -95,6 +99,30 @@ def heading_version(text: str) -> str:
     return str(text).strip().lstrip("v").removesuffix("-dev")
 
 
+def _cut_section(text: str, section, version: str, archived_heading: str) -> tuple[str, str]:
+    """Cut an unversioned `## …` section, filing its rows under a versioned heading.
+
+    The live ledgers name the version in the heading only once it is released, so an
+    archive taken while the version is in flight reads the plain section and files it
+    under `### 本版本…（<version>）` — that is the shape the archive side always has.
+    """
+    following = re.search(r"^## ", text[section.end() :], re.M)
+    end = section.end() + following.start() if following else len(text)
+    body = text[section.end() : end]
+    heading = f"{archived_heading}（{version}）"
+    # The plain heading stays in the live document: it is where the next version's
+    # rows go, and the version is named in the heading only at release.
+    rows = [
+        line
+        for line in body.splitlines()
+        if line.startswith("|") and not re.fullmatch(r"\|[\s\-:|]+\|", line.strip())
+    ]
+    if not rows:  # nothing but the header and its rule: the rows already moved
+        raise ArchiveError("该小节没有可归档的行")
+    kept = text[: section.end()].rstrip("\n") + "\n\n"
+    return kept + text[end:].lstrip("\n"), heading + body
+
+
 def split_version_section(text: str, version: str) -> tuple[str, str]:
     """Cut the ``## [<version>]`` section out; returns (rest, section)."""
     wanted = {minor_of(version), heading_version(version)}
@@ -118,6 +146,9 @@ def split_rf_block(text: str, version: str) -> tuple[str, str]:
         following = re.search(r"^### ", text[match.end() :], re.M)
         end = match.end() + following.start() if following else len(text)
         return text[: match.start()] + text[end:], text[match.start() : end]
+    section = LIVE_RF_SECTION_RE.search(text)
+    if section is not None:
+        return _cut_section(text, section, version, "### 本版本已修复")
     raise ArchiveError(f"问题台账里没有「本版本已修复（{version}）」小节")
 
 
@@ -140,6 +171,9 @@ def split_plan_block(text: str, version: str) -> tuple[str, str]:
         following = re.search(r"^#{2,3} ", text[match.end() :], re.M)
         end = match.end() + following.start() if following else len(text)
         return text[: match.start()] + text[end:], text[match.start() : end]
+    section = LIVE_PLAN_SECTION_RE.search(text)
+    if section is not None:
+        return _cut_section(text, section, version, "### 本版本已完成")
     raise ArchiveError(f"计划里没有「本版本已完成（{version}）」小节")
 
 
@@ -201,12 +235,19 @@ def build_plan(version: str, docs: str, topics: list[str], today: str) -> Archiv
     plan.steps.append(f"迁出问题台账「本版本已修复（{version}）」→ {plan.names['review-findings']}")
     plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
     for topic in topics:
-        source = os.path.join(docs, "plan", topic)
-        if not os.path.isdir(source):
-            plan.errors.append(f"迭代目录不存在：{os.path.relpath(source, docs)}")
-            continue
         if not TOPIC_RE.match(topic):
             plan.errors.append(f"迭代目录名不合规：{topic}")
+            continue
+        source = os.path.join(docs, "plan", topic)
+        archived = os.path.join(plan.target, topic)
+        if not os.path.isdir(source):
+            # Already filed under this version: a second run of the same release
+            # (the work that finished afterwards) must not fail on the topics it
+            # moved the first time.
+            if os.path.isdir(archived):
+                plan.steps.append(f"迭代目录 {topic} 已在归档中")
+                continue
+            plan.errors.append(f"迭代目录不存在：{os.path.relpath(source, docs)}")
             continue
         plan.steps.append(f"移动迭代目录 {topic} → {version_dir_name(version)}/{topic}")
     plan.steps.append("刷新三份主文档的「## 归档」索引")
@@ -248,18 +289,23 @@ def _move_topics(plan: ArchivePlan, topics: list[str]) -> None:
 
 def _refresh_indexes(plan: ArchivePlan) -> None:
     """Every ledger's archive index lists the versions now under data/archive."""
-    entries = []
     try:
         archived = sorted(os.listdir(os.path.join(plan.docs, "archive")))
     except OSError as exc:
         raise ArchiveError(f"无法读取归档目录：{exc}") from exc
-    for name in archived:
-        directory = os.path.join(plan.docs, "archive", name)
-        if not os.path.isdir(directory) or not VERSION_DIR_RE.match(name):
-            continue
-        names = archive_names(name.lstrip("v"))
-        entries.append(index_line(names["changelog"], name, name.lstrip("v")))
+    versions = [
+        name
+        for name in archived
+        if os.path.isdir(os.path.join(plan.docs, "archive", name)) and VERSION_DIR_RE.match(name)
+    ]
+    # Each ledger indexes its own archived file: a changelog entry under the finding
+    # ledger points at a file that ledger never wrote, which is what the archive gate
+    # reports as a missing index line.
     for ledger in LEDGERS:
+        entries = [
+            index_line(archive_names(name.lstrip("v"))[ledger], name, name.lstrip("v"))
+            for name in versions
+        ]
         path = plan.live(ledger)
         _fsutil.write_text(path, ensure_index(_fsutil.read_text(path), entries))
 
@@ -280,8 +326,9 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
     first_run = not os.path.isfile(snapshot)
     if first_run:
         _fsutil.write_text(snapshot, apply_header(live, plan.version, plan.today))
+    block = ""
     try:
-        rest, _block = split_plan_block(live, plan.version)
+        rest, block = split_plan_block(live, plan.version)
     except ArchiveError:
         # a second run: the block is already in the archive, so the live side has
         # nothing left to cut. A first run that cannot find it is a real error.
@@ -289,6 +336,16 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
             raise
         rest = live
     _fsutil.write_text(plan.live("plan"), rest)
+    if not first_run and block.strip():
+        # A version can be archived more than once: the work that finished after the
+        # first cut belongs to the same version, so the rows are appended to the
+        # snapshot rather than dropped. Filing them twice is the failure mode, so the
+        # check is on the rows themselves.
+        archived = _fsutil.read_text(snapshot)
+        if block.strip() not in archived:
+            _fsutil.write_text(
+                snapshot, apply_header(archived.rstrip("\n") + "\n\n" + block, plan.version, plan.today)
+            )
 
     _move_topics(plan, topics)
     _refresh_indexes(plan)
