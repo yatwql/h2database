@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""One figure source per figure: the image line, or the ASCII fallback behind it.
+
+A picture may carry both forms. `[toolchain] diagram_form` (and `book.toml [book]
+diagram_form` above it) decides which one reaches the merged document, so a reader
+that cannot take SVG is answered by one key instead of a re-edit of every figure.
+
+The rule lives here rather than in the renderer because the structure gate has to
+count the same lines the renderer would emit: `audit` may not import `render`, and
+both need this.
+"""
+
+from __future__ import annotations
+
+from lib import _mdutil
+
+# What counts as a picture figure is one rule, in `_mdutil`: the renderer and the
+# diagram gate read it from there.
+IMAGE_FIGURE_RE = _mdutil.IMAGE_FIGURE_RE
+ASCII_MARK = "<!-- ascii-fallback -->"
+
+
+def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
+    """Keep one figure source per figure; returns (text, counts).
+
+    `ascii` drops the image line and the marker (the fence stays); `image` drops the
+    marker and the fence (the image stays). A picture with no fallback is kept and
+    counted: refusing to render it would be a worse answer than rendering what the
+    book has.
+    """
+    lines = text.split("\n")
+    out: list[str] = []
+    counts = {"images": 0, "fallbacks": 0, "without_fallback": 0}
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if IMAGE_FIGURE_RE.match(line):
+            counts["images"] += 1
+            fallback_start = index + 1
+            if fallback_start < len(lines) and lines[fallback_start].strip() == ASCII_MARK:
+                fallback_start += 1
+            fence_end = _fence_end(lines, fallback_start)
+            if fence_end is not None:
+                counts["fallbacks"] += 1
+                if form == "ascii":
+                    out.extend(lines[fallback_start:fence_end])
+                else:
+                    out.append(line)
+                index = fence_end
+                continue
+            if form == "ascii":
+                counts["without_fallback"] += 1
+            out.append(line)
+            index += 1
+            continue
+        out.append(line)
+        index += 1
+    return "\n".join(out), counts
+
+
+def _fence_end(lines: list[str], start: int) -> int | None:
+    """Index just past the fenced block that begins at `start`, or None."""
+    if start >= len(lines) or not lines[start].lstrip().startswith("```"):
+        return None
+    fence = lines[start].lstrip()[:3]
+    for index in range(start + 1, len(lines)):
+        if lines[index].lstrip().startswith(fence):
+            return index + 1
+    return None
+
+

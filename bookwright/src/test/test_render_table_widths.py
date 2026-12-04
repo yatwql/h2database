@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Table column widths: adaptive to the content, bounded by the configuration.
+
+A 5-column table used to be laid out by the browser's default rule, which gave the
+widest cell whatever it asked for and squeezed its neighbours to one character per
+line. The shares below are weighted by the widest cell in each column and clamped to
+the configured band, so no single cell can take the page — and a 2-column table (a
+key/value pair) is left alone.
+"""
+
+from __future__ import annotations
+
+import unittest
+from importlib import import_module
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:render", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+BOOK_ROOT = _fixture.BOOK_ROOT
+
+
+class ColumnSharesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.table_module = import_module("lib._mdtable")
+
+    def test_the_shares_always_add_up_to_a_hundred(self):
+        shares = self.table_module.column_shares([["a"], ["b"], ["c"], ["d"]], 8, 45)
+        self.assertAlmostEqual(sum(shares), 100.0, places=0)
+
+    def test_a_wide_column_gets_more_room_than_a_narrow_one(self):
+        shares = self.table_module.column_shares([["x"], ["说明" * 20], ["y"]], 8, 45)
+        self.assertGreater(shares[1], shares[0])
+        self.assertGreater(shares[1], shares[2])
+
+    def test_no_column_takes_more_than_the_configured_maximum(self):
+        shares = self.table_module.column_shares([["a"], ["很长的一列" * 40], ["b"], ["c"]], 8, 45)
+        self.assertLessEqual(max(shares), 45.0 + 0.1)
+
+    def test_no_column_falls_below_the_configured_minimum(self):
+        shares = self.table_module.column_shares([["很长的一列" * 40], ["b"], ["c"]], 8, 45)
+        self.assertGreaterEqual(min(shares), 8.0 - 0.1)
+
+    def test_cjk_counts_two_columns_so_a_chinese_column_is_weighted_up(self):
+        wide = self.table_module.column_shares([["中文字" * 10], ["abc"]], 8, 45)
+        narrow = self.table_module.column_shares([["abcdefghij" * 3], ["abc"]], 8, 45)
+        self.assertGreater(wide[0] - wide[1], narrow[0] - narrow[1])
+
+    def test_a_band_the_columns_cannot_fill_is_evened_out(self):
+        # 12 columns × 8% floor = 96% ceiling for 100%: no assignment satisfies both,
+        # so the shares are spread evenly instead of returning a short total
+        shares = self.table_module.column_shares([["a"]] * 12, 8, 9)
+        self.assertAlmostEqual(sum(shares), 100.0, places=0)
+
+    def test_the_redistribution_respects_the_ceiling_of_every_column(self):
+        shares = self.table_module.column_shares([["abc"], ["x" * 400], ["y"], ["z"]], 8, 45)
+        self.assertLessEqual(max(shares), 45.1)
+        self.assertAlmostEqual(sum(shares), 100.0, places=0)
+
+    def test_an_empty_table_has_no_shares(self):
+        self.assertEqual(self.table_module.column_shares([], 8, 45), [])
+
+
+class TableHtmlTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.table_module = import_module("lib._mdtable")
+
+    def table(self, columns: int) -> list[str]:
+        header = "| " + " | ".join(f"列{index}" for index in range(columns)) + " |"
+        rule = "|" + "|".join("---" for _ in range(columns)) + "|"
+        body = "| " + " | ".join("内容" for _ in range(columns)) + " |"
+        return [header, rule, body, body]
+
+    def test_a_narrow_table_gets_no_strategy(self):
+        self.assertEqual(self.table_module.colgroup([["a"], ["b"]]), "")
+
+    def test_a_wide_table_gets_proportional_columns_when_asked_for(self):
+        quality = {"table_fixed_from_cols": 3}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            out = self.table_module.colgroup([["列1"], ["列2"], ["列3"], ["列4"]])
+        self.assertIn("<colgroup>", out)
+        self.assertEqual(out.count("<col "), 4)
+
+    def test_the_strategy_is_off_until_a_book_asks_for_it(self):
+        # the page count it costs has to be measured by the book before it is switched on
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": {}}):
+            self.assertEqual(self.table_module.colgroup([["a"], ["b"], ["c"]]), "")
+
+    def test_the_threshold_and_the_band_come_from_the_configuration(self):
+        quality = {"table_fixed_from_cols": 2, "table_col_min_pct": 20, "table_col_max_pct": 60}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            out = self.table_module.colgroup([["a"], ["b"]])
+        self.assertIn("<colgroup>", out)
+        self.assertIn("width:50.0%", out)
+
+    def test_an_uncoercible_knob_falls_back_to_the_defaults(self):
+        quality = {"table_col_min_pct": "eight", "table_fixed_from_cols": "three"}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            self.assertEqual(self.table_module.table_knobs(), (8.0, 45.0, 0))
+
+    def test_a_broken_band_falls_back_to_the_defaults(self):
+        from unittest import mock
+
+        quality = {"table_col_min_pct": 90, "table_col_max_pct": 10, "table_fixed_from_cols": 2}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            low, high, fixed_from = self.table_module.table_knobs()
+        self.assertEqual((low, high), (8.0, 45.0))
+        self.assertEqual(fixed_from, 0)  # the fallback keeps the strategy off
+
+
+if __name__ == "__main__":
+    unittest.main()

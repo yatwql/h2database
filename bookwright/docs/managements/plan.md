@@ -1,0 +1,99 @@
+# 实施与维护计划
+
+> 软件：bookwright — 源码分析成书工具 v0.6
+> 版本：v0.6
+> 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
+> 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
+> **编号源**：`plan-next = 40`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-39，
+> 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
+
+---
+
+## 概述
+
+在办 4 项：P4 3 项（**plan-6**、**plan-12**、**plan-4**）、P3 1 项（**plan-35**）。
+单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
+`testplan.md`。
+
+---
+
+**状态词只有三个**：`待办`（P1–P4，按时机分档）、`已完成`（当前版本，发布时随快照归档）、
+`归档`（`docs/archive/` 下的历史计划）。一项完成后从待办表删除、进「已完成」，
+发布后整表移入归档——不写「已解决」「已处理」「待归档」等同义词。
+
+## 当前迭代待办
+
+> **P1** = 当前待办（立即执行） · **P2** = 下一阶段就绪（条件满足即开工） ·
+> **P3** = 预期实施，有空时安排 · **P4** = 先决门槛未过，暂缓。
+>
+> 分档表达时机，不改变编号；一项完成后从表中删除，摘要写进 `changelog.md` 对应版本段。
+
+> **归档放弃项边界（禁止重提）**：不做通用静态站点生成器、不追求门禁的语义智能、
+> 不做多书合一构建、不替代版本控制（理由见 `technical.md` §10）。
+
+### P1 — 当前待办（立即执行）
+
+入选标准：不做就让门禁或文档事实失去意义。
+
+### P2 — 下一阶段就绪（条件满足即开工）
+
+入选标准：价值明确、成本可控，前置条件可判定。
+
+### P3 — 预期实施，有空时安排
+
+#### `plan-35` 减表：把表格总量压回提出时的量级
+
+**现状**：表格 80 → 133 张、表行 651 → 1,104（与 2026-06-15 产物同口径），标准版 843 → 849 页、印刷版 738 → 831 页（+12.6%）。工具链侧的两个方向已经处理完并收口：宽表拆分完成（超版心宽度块 14 → 9、最宽代码行 2,187 → 1,189 列），列宽自适应实现后因页数 +13.7% 被否决（默认关闭）。剩下的是内容决策：表格是写进去的。
+
+**动作**：逐章列出表格数与表行数，把「键 → 说明」型大表改两列清单或并入正文；`max_table_rows` 超限的 4 张（`ch1-2` 23 行、`ch7` 21 行两张、`ch6-1` 21 行）先处理；两处示意图（`ch6-3` 图 6-93、`ch7` 图 7-8）保持原样，它们是图不是数据表。
+
+**验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
+
+**事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
+
+### P4 — 先决门槛未过，暂缓
+
+入选标准：先决条件不在本仓或尚未具备。
+
+#### `plan-4` 语言包扩展（第二语种）
+
+**现状**：先决门槛未过：第二语种的手稿尚不存在，换掉语言包后没有真实语种的正文可验证「双语等价性」；`data/language/` 目前只有 `zh.json`。
+**动作**：按 `docs/plan/language-pack/plan.md` 分阶段推进（判据取值改造 → schema 冻结 →
+第二语种包与骨架 → 双语等价性判据 → 产物与交付）；先把取词从脚本挪进语言包且中文版行为
+零变化，再上第二语种。
+**验收**：第二语种可构建；章节数与图号与中文版逐一对应；`structure.py` 绿；判据脚本里
+不出现语种字面量，缺字段回退可见且有断言。
+**事实位**：设计与计划在 `docs/plan/language-pack/design.md` 与 `docs/plan/language-pack/plan.md`；
+语言资源在 `data/language/`；读取入口见 `technical.md` §3.3。
+
+#### `plan-6` 图示升级（ASCII → 结构化图）
+
+**现状**：未开始，且前置是一个产品决策——把复杂流程从 ASCII 换成分层结构化表达，要先决定载体（SVG / 位图 / 布局引擎自绘）与随之而来的验证方式（`verify_pdf` 目前只认文字层与字体），这两条不定，写再多生成器也只是换一种 ASCII。已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**动作**：按 `docs/plan/diagram-upgrade/plan.md` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），
+先挑 2 张最拥挤的流程图改为 SVG，验证三个出口与既有门禁后再决定是否铺开。**前置评估已记**：收益与代价的五个实测读数（930 个 ```text 围栏、24,727 行、599 条图注、848 页 / 6.16 MB / 上限 12 MB）与「四项读数不过就停在试点」的判据见 `docs/plan/diagram-upgrade/design.md` §6.5。
+**验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
+每条新判据都有能红的用例；图号引用不变；`make.py check` 与 `deliver` 全绿。
+**事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
+图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、
+图注词表与长度由 `audit/captions.py` 判定。
+
+#### `plan-12` C 语言源码解析（源码树 → 书）
+
+**现状**：阶段 1–4 已落地（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）。**未做**阶段 5，而阶段 5 的门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑；`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程，否则只能拿合成样例自证，那正是验收要防的。
+**动作**：还剩阶段 5：按 `docs/plan/c-language/plan.md` 用一棵真实 C 树跑 `digest.py → outline.py →
+chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
+**验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常
+且每包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
+**事实位**：设计与计划在 `docs/plan/c-language/design.md` 与 `docs/plan/c-language/plan.md`；
+分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
+后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+## 已完成
+
+## 归档
+- [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
+- [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
+- [`archived_plan.0.3.md`](../archive/v0.3/archived_plan.0.3.md) — 0.3
+- [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
+- [`archived_plan.0.5.md`](../archive/v0.5/archived_plan.0.5.md) — 0.5
+- [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6

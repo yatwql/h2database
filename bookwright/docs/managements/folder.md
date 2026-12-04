@@ -1,0 +1,812 @@
+# 目录结构（bookwright/）
+
+> 软件：bookwright — 源码分析成书工具 v0.6
+> 版本：v0.6
+> 定位：**目录与文件归属的唯一说明**——哪里放什么、什么不入库；不重复命令清单（看
+> `testplan.md` §1）、不重复配置合并规则（看 `technical.md` §3.1）。`CLAUDE.md` 只保留指向本文的链接，
+> 结构与归属变更时只改这一份。
+
+## 1. 顶层结构
+
+```text
+bookwright/
+  data/                      # 输入数据：配置 + 手稿 + 机器维护的状态
+    book/                    # 本书专属：换一本书就整份替换
+      book.toml              # 文档·结构：身份、路径、`[sources]` 读哪棵树、章节顺序、标题与编号、包映射（也可放在书根）
+      case-studies.toml      # 文档·案例：案例流水线（scenario -> steps）与附录标题/开篇，按书可选
+      glossary.toml          # 文档·术语：中英别名与「不算术语」词表，按书可选
+      # 书级策略不另开文件：`book.toml [editing]`（编辑风格档）与
+      # `[llm_tasks]`（LLM 起草契约）；缺表即用工具链默认值
+    config/                  # 工具链策略：换一本书也照用
+      base.json              # 配置·基础：分析口径（语言、后缀、包前缀）、基线路径、预算、日志；
+                             #   它的 [sources] 与 book.toml [sources] 合并，后者优先
+      style.json             # 配置·规则：图注词表、质量/文风阈值、禁用语、必备段落、预算上限
+      llm_provider.json      # 配置·LLM：provider、路由与回退优先级
+      llm_settings.json      # 配置·LLM：生成参数与每日费用上限
+      llm_pricing.json       # 配置·LLM：各模型单价（未列出的模型费用记为未定价）
+    templates/
+      templates.toml         # 文档·表述：章节文案模板（引言、深读要点、章首三形态、术语对照；占位符不可改）
+    srcref/                    # 克隆的源码仓库（fetch_source.py 写入；内容不入库）
+    language/
+      zh.json                # 文档·名词：章节骨架名、练习提示语、术语行、LLM 提示语默认值
+    baselines/                 # 机器维护的已知问题账本（非人写文档）
+      <gate>.json              # 已评审存量与读数，文件名即门禁名（见下）
+      coverage.json            # 逐文件覆盖率下限（只升不降，除非评审后重记）
+      perf.json                # 已评审的耗时下限：逐步/总计中位数 + review{by,at,commit,reason}
+      editorial.json           # 编辑要素计数（学习目标/要点回顾/误区/表格）
+      # 全部文件共用同一信封（schema/gate/kind/keyed_by），清单与体检用
+      # `manuscript/baselines.py`（`--check` 报空账本、无法读取、无门禁认领、旧文件名）
+    state/                     # 机器维护的派生状态：ingest 重建，人别手改
+      source-inventory.json    # 被分析源码的快照事实；事实类门禁与渲染都读它
+      outline.json             # 章节与主题的派生大纲；只有渲染器读它
+      file-length.json         # 文件长度台账的上次实测值（lib/_file_length 测量，audit 判，core/ledger 写回）
+      source-inventory.prev.json  # 上一次清单（只为告知“源码是否变化”，不入库）
+    releases/                  # 发布清单 release-<工具链版本>.json（证据，入库；dist/ 可再生、logs/ 会被清掉）
+    archive/                   # 本书手稿与产物的滚动副本（自动、保留窗口取配置、gitignored）
+    tmp/                       # 一次性脚本与临时文件（不入库）；weld/ 存焊好的字体程序（按输入摘要做键，下次直接复用）；build/ 存本次构建的封面统计
+    snapshots/                 # 只读历史快照：人工挑选的对照点（可来自 zip 或 data/archive 的日期目录），入库
+      <书 slug>/             # 按书分目录，同一天两本书不会混
+        <日期>-<标签>/
+          manifest.json      # 书、源树版本、工具版本、配置指纹与逐文件字节/行数/哈希
+          manuscript/        # 快照正文
+    manuscript/              # 手稿（唯一可编辑的内容源）
+      cover.md
+      front/                 # 前件：序、版权、阅读指南
+      ch<章号>-<主题>.md     # 章节：文件名与顺序由 book.toml [chapters.files] 给出
+      appendix-<字母>-<主题>.md
+      back/                  # 后件：glossary.md / references.md / index.md
+  scripts/                   # 交付与门禁的薄封装（`bookctl`、`check-*`、`*.ps1`）；解释器只在 `_python.sh` 里解析
+  src/
+    python/                  # 工具链：lib/ core/ ingest/ manuscript/ audit/ render/ app/
+                             #   + make.py（单入口）、check_runner.py（档位编排）、release.py
+    test/                    # unittest 测试套件（单元 + 集成 + 真实书稿回归）
+  logs/                      # 运行日志（按天回滚，gitignored）
+  test-reports/              # 测试报告（每次一份日期目录 + latest.json，gitignored）
+  dist/                      # 交付产物（生成物，gitignored）
+    <book>.md / .html / .pdf / .epub
+    <book>-print.pdf         # 印刷版（按需）
+    preview/                 # `make.py deliver --preview` 的一次性产物；每次预览前清空，不进产物门禁
+  docs/
+    managements/             # 全部管理与规范文档（见 §2）
+    manuals/                 # 使用手册：任务流水线、CLI/TUI/Web、配置、新建书、写作手法、
+                             #   脚本与参数清单、FAQ（每份声明自己的「维度」）
+    plan/                    # 单项迭代的设计与计划（<主题>/design.md 与 <主题>/plan.md，见 §2）
+    archive/                 # 已关闭版本：v<major>.<minor>/ 下三份归档台账 + 已完成的迭代目录
+                             #   （布局由 audit/doc_archive.py 机检，见 §3）
+```
+
+## 2. 管理文档
+
+```text
+bookwright/docs/managements/        # 管理文档；总索引在 bookwright/README.md「文档总索引」
+  requirements.md            # 当前范围与交付物
+  plan.md                    # 计划项清单（plan-N，按 P1–P4 分档，每项现状/动作/验收/事实位）
+  review-findings.md         # 问题记录（rf-N，待处理 / 已修摘要 / 文件膨胀登记）
+  testplan.md                # 质量门禁与验证命令（验证的唯一权威；门禁级别只在 §2.1/§2.2 声明）
+  content-quality-policy.md  # 内容质量方针（判定分工、三种起点、基线生命周期、成本）
+  changelog.md               # 版本历史
+  configuration.md           # 配置键登记表与三条判据（哪个键属于哪个文件、谁读它）
+  folder.md                  # 本文件：目录结构
+  technical.md               # 工具链架构约束（可机检部分由 check_architecture 守卫）
+  content-standard.md        # 内容标准（跨项目复用）
+  DESIGN.md                  # 设计契约总纲（三处呈现面共有规则）
+  DESIGN-TUI.md              # 终端交互契约
+  DESIGN-WEB.md              # 网页控制台契约
+```
+
+## 2.1 配置分四层
+
+四个文件各管一段，**合并顺序、读取入口与别名在 `technical.md` §3.1**，本文只记归属：
+`books/<书标识>/meta/book.toml`（数据组织与本书读哪棵源树）、`data/config/base.json`（基础配置与分析口径）、
+`data/config/style.json`（书籍风格）、`data/language/zh.json`（语言资源）。
+
+## 2.2 `src/python/` 逐文件
+
+每个文件的目的取它自己的模块 docstring 首行——文档不另写一份，免得两处漂移。
+
+### `src/python/app` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `__init__.py` |  |
+| `cli.py` | Command-line entry point for the books toolchain. |
+| `keys.py` | Single-key terminal input for the interactive menu. |
+| `tui.py` | Terminal UI: two menu levels, live configuration and a compact dashboard. |
+| `web.py` | Web entry point: a single page plus a JSON API over the shared actions. |
+
+### `src/python/audit` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `balance.py` | Balance metrics for the manuscript: how evenly the body files divide. |
+| `book_quality.py` | Book-level quality metrics for a generated manuscript. |
+| `captions.py` | Figure caption audit. |
+| `check_architecture.py` | Enforce the toolchain architecture constraints from docs/managements/technical.md. |
+| `claims.py` | Strong assertions must carry evidence. |
+| `compare.py` | Compare a manuscript and its artifacts against an earlier snapshot — content and page. |
+| `comprehension.py` | Reader-side gate: the rates that say a section can be followed, judged with a ratchet. |
+| `config_schema.py` | Configuration registry gate: every key has a home and a reader. |
+| `content_depth.py` | Content-depth checks that structure and prose metrics cannot see. |
+| `content_volume.py` | Content-volume gate: the manuscript may grow, never silently shrink. |
+| `crossrefs.py` | Audit cross-references: every `详见第X章《...》` resolves, and no chapter is thin. |
+| `diagrams.py` | Audit ASCII diagrams inside ```text fenced blocks. |
+| `doc_archive.py` | Archive layout gate: one directory per released version, three ledgers inside. |
+| `doc_drift.py` | Detect drift between documentation, configuration and the repository. |
+| `editorial.py` | Editorial profile audit: does the manuscript actually carry the agreed elements? |
+| `epub_diff.py` | Compare two EPUB builds, or check one build on its own. |
+| `evidence.py` | Evidence density: how much of a chapter a reader can check against the source. |
+| `exercises.py` | 延伸思考 / chapter exercises audit (v5.6 / U17). |
+| `failure_extract.py` | Turn a unittest/pytest log into a compact failure list. |
+| `figure_clusters.py` | Figure cluster detector. |
+| `figures.py` | Audit figure caption format and inline citations. |
+| `file_length.py` | Enforce file-length budgets so files stay reviewable. |
+| `font_coverage.py` | Check whether a candidate font actually covers the book's characters. |
+| `gate_trace.py` | Traceability between the gate table in testplan.md and make.py. |
+| `index_xrefs.py` | Index cross-reference audit (v6.0). |
+| `links.py` | Link and anchor audit for the manuscript. |
+| `llm_policy.py` | Enforce where the LLM may be used ("用在刀刃上"). |
+| `order_dependence.py` | Find tests that only pass in one order: run the suite twice, compare. |
+| `pdf_invariants.py` | Check the built PDF against invariants that must hold for any book. |
+| `perf_baseline.py` | Delivery-speed baseline: keep step timings and flag regressions. |
+| `plan_coverage.py` | Plan coverage gate: no design directory without an owner, no item without a design. |
+| `portability.py` | Portability probes: the toolchain must survive a non-UTF-8 environment. |
+| `prose_quality.py` | Prose-level quality scoring for a technical book. |
+| `readability.py` | Readability checks for the manuscript. |
+| `requirement_trace.py` | Trace each requirement to the check that proves it. |
+| `review_packet.py` | Build a scoped review packet: only the failures, only the lines around them. |
+| `scorecard.py` | Six-dimension release scorecard. |
+| `script_contract.py` | Verify every tool script honours the shared CLI contract. |
+| `smart.py` | Smart audit: count diagrams per ### sub-chapter, aggregating from #### children. |
+| `source_refs.py` | Source freshness check — detect stale ClassName.java:lineno references in documentation. |
+| `stability.py` | Artifact stability: did any output move without the content explaining it? |
+| `structure.py` | Comprehensive final delivery check for the manuscript in this book. |
+| `style.py` | Writing style checker for the manuscript in this book. |
+| `style_rules.py` | Terminology, spacing and heading rules from style.json [style_rules]. |
+| `style_schema.py` | Validate data/config/style.json before it can silently misconfigure the book. |
+| `health.py` | Test and structure health: the numbers behind the coverage ratchet. |
+| `test_redundancy.py` | Test-suite hygiene: redundant, assertion-free and shadowed test cases. |
+| `traces.py` | Reject process/history traces in documentation and code comments. |
+| `typecheck.py` | Run the static type checker over the toolchain (optional gate). |
+| `version_consistency.py` | Keep the three versions coherent: tool, analyzed source, document. |
+
+### `src/python/core` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `__init__.py` |  |
+| `actions.py` | Shared actions for the CLI, TUI and Web entry points. |
+| `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
+| `docs_archive.py` | Move a released version's ledgers and finished designs into ``docs/archive``. |
+| `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
+| `fetch_source.py` | Clone the configured source repository into ``books/<书标识>/srcref/``. |
+| `ledger.py` | Write the file-length ledger: the numbers a person should not be transcribing. |
+| `menu.py` | Menu model and run reporting for the interactive channels. |
+| `review_merge.py` | Put the model's findings next to the gates' findings for one chapter. |
+| `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
+| `scaffold.py` | Scaffold a new book (or a translation) from the current one's structure. |
+| `settings.py` | Safe, validated edits of the handful of settings users change often. |
+
+### `src/python/ingest` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `api_sections.py` | §3 of a chapter body: the API table, the type list, the per-class guide. |
+| `appendix.py` | Appendix rendering: verified source coordinates plus exercises. |
+| `chapter_body.py` | The chapter body itself: every section, the exercise and glossary blocks, `render_chapter`. |
+| `chapters.py` | Decide what to build: which chapter, when to rewrite, what to report (stage 1 -> manuscript). |
+| `digest.py` | Digest a source tree into a machine-readable inventory. |
+| `factblocks.py` | Marked fact blocks: the parts of a chapter that are re-derived from source. |
+| `figureblocks.py` | Write a generated diagram into a chapter, or print it. |
+| `lead_sections.py` | What a chapter's lead owes the reader before the first section: goals, one listing, terms. |
+| `outline.py` | Plan the manuscript outline from the source inventory (stage 1). |
+| `risk_sections.py` | §3.4 and §3.5 of a chapter body: what the packages raise, and what must hold. |
+
+### `src/python/ingest/languages` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `__init__.py` | Language analyzers: one module per supported source language. |
+| `_base.py` | Language-agnostic contract for source digests. |
+| `c.py` | C analyzer: packages from directories, units from headers, quoted includes. |
+| `go.py` | Go analyzer: packages from `package` clauses, exported types, `import` deps. |
+| `java.py` | Java analyzer: package structure, Javadoc summaries, public API surface. |
+| `kotlin.py` | Kotlin analyzer: packages from `package` lines, public types, `import` deps. |
+| `python.py` | Python analyzer: AST-based modules, classes/functions, docstrings, imports. |
+| `rust.py` | Rust analyzer: modules from files, `pub` items, `use crate::…` dependencies. |
+
+### `src/python/lib` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `__init__.py` | Shared infrastructure for the books toolchain. |
+| `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
+| `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
+| `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
+| `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
+| `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
+| `_baseline.py` | Reviewed acceptances for a gate's known findings. |
+| `_book_versions.py` | The book's versions and the dates its parts last changed. |
+| `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
+| `_browser.py` | One place that launches the browser the renderers need. |
+| `_config.py` | Single source of truth for one book's layout and toolchain policy. |
+| `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
+| `_books.py` | 书根判据（标准/铺平/容器三种布局）、容器里的书目发现与「唯一一本书」的选取。 |
+| `_coverage.py` | The coverage gate: measure the fast suite, then ratchet every file's own number. |
+| `_docfiles.py` | The document set the document gates judge, read from the book in force at call time. |
+| `_docs_meta.py` | The shapes a management document and its archive share. |
+| `_editorial.py` | Editorial profile: which elements a book must carry, and how densely. |
+| `_entries.py` | Entry points that are not `make.py` steps, and which of them measure rather than gate. |
+| `_epub.py` | The one shape an EPUB reader needs: which document inside the archive is a chapter. |
+| `_errors.py` | One place where a toolchain failure becomes an exit code. |
+| `_excerpt.py` | One source-excerpt block, built from the tree instead of from memory. |
+| `_facts.py` | The identity facts a page may quote without copying them by hand. |
+| `_file_length.py` | File-length measurement and the growth ledger's shape. |
+| `_fsutil.py` | Filesystem helpers for the delivery toolchain. |
+| `_glossary.py` | The book's term aliases: `中文 -> English`, from `books/<书标识>/meta/glossary.toml [aliases]`. |
+| `_layers.py` | The toolchain's own layering, named once. |
+| `_lazy.py` | The one lazy `lib._config` binding: attribute access reads the book in force now. |
+| `_llm.py` | LLM access layer: configuration, provider routing and a thin client. |
+| `_llm_contract.py` | The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable. |
+| `_llm_prompts.py` | The prompt a drafting task uses: the book's, else its language's, else built in. |
+| `_log.py` | Logging setup for the books toolchain. |
+| `_mdutil.py` | Markdown helpers shared by the HTML generator and the link audit. |
+| `_num.py` | Coercions with a documented default. |
+| `_parallel.py` | How many workers this machine may be asked for. |
+| `_perfhistory.py` | The per-run timing history: one JSON line per run, newest last. |
+| `_proc.py` | Run one child in its own session, so a wall-clock bound takes its children with it. |
+| `_snapshot.py` | Where snapshots live and what a snapshot holds — one reader for every layer. |
+| `_source_state.py` | What moved in the analyzed source tree since the last digest. |
+| `_stages.py` | Stage timings inside one step: printed for a person, read back by the step runner. |
+| `_version.py` | Identity of the toolchain itself. |
+| `_volume.py` | Read-only view of the manuscript's distance from its volume baseline. |
+| `figurekit.py` | Deterministic diagram text, drawn from measurements instead of prose. |
+| `fonts.py` | Resolve a font stack from the fonts this machine actually has. |
+| `frontmatter.py` | Split the merged manuscript into its cover block and its body. |
+| `layout.py` | Layout parameters as one validated object. |
+| `metrics.py` | Measure a manuscript and its artifacts the same way twice, so two of them can be compared. |
+| `pdf_layout.py` | Typography measured from a PDF: body size, leading, column, density. |
+| `pdf_pages.py` | Every page's text layer, in page order, from as many processes as fit. |
+| `reader.py` | Reader-side metrics: six proxies for "can a reader follow this", per chapter. |
+| `status.py` | One human-readable account of what a run actually did. |
+
+### `src/python/manuscript` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `archive.py` | Archive the generated manuscript and the delivered book, and age them out. |
+| `baselines.py` | Inventory the accepted-state baselines: what each one records, and whether it is stale. |
+| `case_studies.py` | Case-study outline generator. |
+| `cover.py` | Measure the cover's numbers and leave them for the render. |
+| `excerpt.py` | Print, check and repair source excerpts. |
+| `glossary.py` | Glossary builder: scans the book's chapter files for bold terms. |
+| `index.py` | Index builder: scans the book's chapter files for index entries. |
+| `renumber.py` | Renumber an edition's chapters and keep the cross-references in step. |
+| `snapshot.py` | Manage read-only historical manuscript snapshots. |
+| `terms.py` | Add glossary reference note to each chapter's guide block. |
+
+### `src/python/render` 
+
+| 文件 | 作用 |
+| --- | --- |
+| `epub_source.py` | Markdown fixes an EPUB needs before pandoc splits it into chapter files. |
+| `epubcheck.py` | Reading-side validation of the delivered EPUB: what epubcheck says about it. |
+| `html_anchors.py` | Unique ids in the assembled HTML, and links that reach the definition they name. |
+| `html_cache.py` | Per-chapter HTML fragments: re-render only the chapters that changed. |
+| `html_shell.py` | HTML shell pieces for the single-file renderer: the stylesheet first. |
+| `merge.py` | Rebuild the merged Markdown from chapter files. |
+| `pdf_font_map.py` | Read every part's font space while the split renderer writes it. |
+| `pdf_font_merge.py` | Give each face one font program, by welding the parts' subsets into one code space. |
+| `pdf_from_html.py` | Generate the PDF from the existing HTML (no HTML rebuild). |
+| `pdf_markers.py` | The invisible markers that map a rendered PDF back to its headings. |
+| `pdf_metrics.py` | Report the layout metrics of a built PDF, and compare two of them. |
+| `pdf_shared_forms.py` | Draw one repeated Form XObject once, and have every page reference that copy. |
+| `pdf_size.py` | Shrink a finished PDF's structure without redrawing anything on the page. |
+| `pdf_split.py` | Render the PDF one H1 chapter at a time, then merge. |
+| `pdf_text_layer.py` | Repair the PDF text layer against the text the build actually wrote. |
+| `pdf_toc_links.py` | Add clickable printed-TOC links to the generated PDF. |
+| `print_pdf.py` | The print edition: the delivery renderer plus `print_profile`'s typography. |
+| `print_profile.py` | The print edition's own typography: chapter banners and TOC dot leaders. |
+| `to_epub.py` | Generate the **EPUB** delivery from the merged HTML. |
+| `to_html.py` | Robust markdown to HTML converter - handles paired fences correctly. |
+| `to_pdf.py` | Generate the PDF delivery from the merged HTML using Playwright/Chromium. |
+| `toc_pages.py` | Write the printed page numbers back into the HTML table of contents. |
+| `verify_epub.py` | Structural verification of the generated EPUB. |
+| `verify_pdf.py` | Verify the generated PDF against the HTML it was rendered from. |
+
+### `src/python/` 根
+
+| 文件 | 作用 |
+| --- | --- |
+| `check_lanes.py` | Run one tier's lanes at the same time without mixing up their evidence. |
+| `check_record.py` | What a finished check run leaves behind, and what the next run may reuse. |
+| `check_runner.py` | One entry point that runs the delivery tiers (P0 / P1 / P2). |
+| `make.py` | Single entry point for the book toolchain. |
+| `mutation_smoke.py` | Mutation smoke: do the tests notice when the code stops being right? |
+| `release.py` | Release flow: check the tree, build the artifacts, record what shipped. |
+| `test_report.py` | Run the test suite with a saved report, and pull the last failure back out. |
+
+## 2.3 `src/test/` 逐文件
+
+夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
+
+共 223 个测试模块、8 个夹具/工具模块。
+
+### 夹具与工具
+
+| 文件 | 作用 |
+| --- | --- |
+| `_bootstrap.py` | Test bootstrap: make bookwright/tools importable from the test modules. |
+| `_cases.py` | Shared test bases: a fixture book, and a runner for scripts in-process. |
+| `_fixture.py` | Build a miniature but structurally complete book for integration tests. |
+| `_isolation.py` | What the suite may not change: a snapshot of the production directories. |
+| `_netguard.py` | Block every non-loopback network call for the whole test session. |
+| `_tags.py` | Test taxonomy: every suite declares what it covers and how expensive it is. |
+| `__init__.py` | Example package used by the language-analyzer tests. |
+| `__init__.py` | Core engine of the example package. |
+
+### 测试模块
+
+| 文件 | 覆盖什么 |
+| --- | --- |
+| `conftest.py` | Make the unittest suite collectable by pytest, with markers from TAGS. |
+| `engine.py` | Engine that drives widgets. |
+| `widget.py` | Widget helpers. |
+| `test_env_registry.py` | Every `BOOK_*` the code reads is registered in `technical.md` §3.4. |
+| `test_app_cli_flags.py` | CLI channel: the ingest switches reach `actions.run` and nothing else. |
+| `test_render_pdf_font_merge_switch.py` | The weld's switch: the book decides, `BOOK_PDF_FONT_MERGE` overrides one run. |
+| `test_render_pdf_spacing_ratchet.py` | `CJK_SPACING`: the configured ceiling against the ratio accepted per edition. |
+| `test_render_to_html_figures.py` | 图片型图源：内联成一张自足的 `<img>`，缺图在页面上点名而不是渲染成坏图，资产查找只认手稿内的相对引用。 |
+| `test_render_merge.py` | 合并稿的图源形态：一张图两种写法（图片 + ASCII 回退）由 `[toolchain] diagram_form` 选一个。 |
+| `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
+| `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
+| `test_app_scaffold.py` | The scaffold generator: the files it writes and its CLI output. |
+| `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
+| `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
+| `test_app_tui_keys_platform.py` | Platform key readers: POSIX cbreak path and the Windows msvcrt path. |
+| `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
+| `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
+| `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
+| `test_audit_captions_baseline.py` | Captions gate: JSON output, baseline diff and the failure threshold. |
+| `test_audit_captions_classifier.py` | Tests for the markdown parsers the audits rely on. |
+| `test_audit_check_architecture.py` | Architecture gate: each rule is proven with a synthetic source tree. |
+| `test_audit_claims.py` | The claims gate: a strong assertion must point at something checkable. |
+| `test_audit_compare.py` | The comparison report: two states of one book, content and page, in numbers. |
+| `test_audit_comprehension.py` | Reader-side metrics: proxies for "can a reader follow this", measured per chapter. |
+| `test_audit_config_schema.py` | The configuration registry: one home per key, one reader per row, no duplicates. |
+| `test_audit_content.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_audit_content_depth_excerpt.py` | Content depth: code excerpts must still match the source they cite. |
+| `test_audit_content_parsers.py` | Branch coverage for the audit/report paths. |
+| `test_audit_content_volume_baseline.py` | The volume baseline: who may record one, what counts as a shrink, and how an |
+| `test_audit_content_volume_branches.py` | content_volume: what it reads, what it refuses, and how it reports. |
+| `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_audit_doc_archive.py` | Docs archive gate: layout, headers, index and stale live sections. |
+| `test_audit_doc_drift.py` | Doc drift: paths, script names, chapter names, config keys and levels. |
+| `test_audit_doc_drift_paths.py` | doc_drift.py: the paths a document is allowed to take and the ledgers it may name. |
+| `test_audit_editorial.py` | Tests for the editorial profile audit and its preset table. |
+| `test_audit_epub_diff.py` | The EPUB comparison reads its numbers out of the container, and judging is separate. |
+| `test_audit_evidence.py` | Evidence density: the three per-chapter numbers and the floor they are judged against. |
+| `test_audit_exercises.py` | Error and fallback paths of the delivery scripts. |
+| `test_audit_exercises_parser.py` | Tests for the markdown parsers the audits rely on. |
+| `test_audit_exercises_parsing.py` | Exercises gate: chapter-slot parsing and the per-file audit. |
+| `test_audit_failure_extract.py` | Failure extraction: a long run log becomes a short failure list. |
+| `test_audit_figure_clusters.py` | Unit tests for the helper functions behind the audits. |
+| `test_audit_figure_clusters_modes.py` | Figure clusters: cluster detection, bridging and the report modes. |
+| `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_audit_file_length.py` | The file-length budget gate and the ledger writer it points at: budgets, growth rows, |
+| `test_audit_gate_trace.py` | Gate trace: the testplan and make.py must name the same gates. |
+| `test_audit_index_xrefs.py` | Branch coverage for the audit/report paths. |
+| `test_audit_links.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_audit_llm_policy_branches.py` | llm_policy: the branches behind the report (git, the example key file, --json). |
+| `test_audit_llm_policy_units.py` | LLM policy: allowed layers, secret-file hygiene and the CLI. |
+| `test_audit_order_dependence.py` | Order-dependence probe: the comparison logic and a real two-order run. |
+| `test_audit_order_dependence_units.py` | Unit tests for the order-dependence helpers. |
+| `test_audit_pdf_invariants.py` | The PDF invariants judge a build without a reference edition. |
+| `test_audit_perf_baseline.py` | Perf baseline: record runs, compare with the median, flag regressions. |
+| `test_audit_plan_coverage.py` | Plan coverage gate: every design directory has exactly one owner. |
+| `test_audit_portability.py` | Portability gate: encoding-explicit IO and an ASCII-locale probe. |
+| `test_audit_prose_quality.py` | Prose-quality score: the anchors, the table reader and the two verdict exits. |
+| `test_audit_readability.py` | Branch coverage for the audit/report paths. |
+| `test_audit_readability_rules.py` | readability: box closure, caption quality, fences and the HTML check. |
+| `test_audit_requirement_trace.py` | Requirement trace: every requirement has one judgement row, carriers exist. |
+| `test_audit_script_contract.py` | Script contract: docstring, entry point, guard and --json rules. |
+| `test_audit_scripts.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_audit_small_gates.py` | Small gates: log setup, health readings, plan parsing, content depth, versions. |
+| `test_audit_smart.py` | Unit tests for the helper functions behind the audits. |
+| `test_audit_smart_branches.py` | Branch coverage for the audit/report paths. |
+| `test_audit_smart_reports.py` | The smart audit's full report path (helper-level, no fixture book). |
+| `test_audit_source_refs_branches.py` | Branch coverage for the audit/report paths. |
+| `test_audit_source_refs_helpers.py` | Unit tests for the helper functions behind the audits. |
+| `test_audit_source_refs_report.py` | Source refs: the report body for every verification status. |
+| `test_audit_stability.py` | Artifact stability: a metric that leaves its band is reported, a small move is not. |
+| `test_audit_structure_gate_paths.py` | structure.py: the report paths of the advisory sub-checks. |
+| `test_audit_structure_levels.py` | Structure gate: gate levels, appendix-free branches and degraded inputs. |
+| `test_audit_structure_mutations.py` | Structure gate: each invariant is proven by mutating a healthy book. |
+| `test_audit_structure_subchecks.py` | structure.py: the branches a healthy build never takes. |
+| `test_audit_style_detectors.py` | The style detectors, one row per rule: a line that must trip it, a line that must not. |
+| `test_audit_style_monotony.py` | Style gate: monotonous sentence openings are reported per paragraph. |
+| `test_audit_style_rules_units.py` | Style rules gate: terminology, spacing, headings, list punctuation. |
+| `test_audit_style_schema.py` | style.json schema: every rejection rule is proven by one mutation. |
+| `test_audit_health.py` | The health view reads the same numbers the gates read, and nothing else. |
+| `test_audit_test_redundancy.py` | Test-hygiene gate: duplicate bodies, missing assertions, dead cases. |
+| `test_audit_traces_units.py` | Traces gate: both scopes, pattern classes, exemptions and CLI. |
+| `test_audit_version_consistency.py` | Version consistency: doc headers, the merged manifest and unset versions. |
+| `test_audit_version_consistency_branches.py` | version_consistency: the name and version rules that only fire on drift. |
+| `test_book_channels.py` | One action, one book, three channels: the same conclusion from each. |
+| `test_check_runner_branches.py` | Branch coverage for the check runner: step selection, scoping and reporting. |
+| `test_check_runner_flow.py` | Tier runner: step commands, failure reporting and main's flags. |
+| `test_check_runner_units.py` | Tier runner: step selection, timeouts, machine info and report files. |
+| `test_config.py` | Tests for the book's single source of truth (bookwright/book.toml + _config). |
+| `test_content_depth.py` | Tests for the content-depth checks (prereq / glossary / excerpt / exercise). |
+| `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings and the LLM bridge. |
+| `test_core_apply_proposal.py` | The proposal valve: contract, fact anchor and re-measurement decide what gets written. |
+| `test_core_docs_archive.py` | Docs archive: mechanical moves into docs/archive. |
+| `test_core_draft_paragraph.py` | Drafting a paragraph: facts go in, a proposal comes out, nothing touches the manuscript. |
+| `test_core_fetch_source.py` | Cloning the configured source repository: commands, targets, refusal to overwrite. |
+| `test_core_fetch_source_branches.py` | fetch_source: command shapes, the dry run, git failures and the refusals. |
+| `test_core_menu.py` | The menu model decides keys, screens and estimates; none of that needs a terminal. |
+| `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
+| `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
+| `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
+| `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
+| `test_edge_cases.py` | Edge inputs: empty, zero-byte, BOM, CRLF, long lines, awkward paths. |
+| `test_failure_matrix.py` | The failure matrix: every entry refuses the same way, with a reason. |
+| `test_source_suffix_registry.py` | The `[sources].suffixes` tables follow the adapter registry: registering an analyzer makes a missing suffix red. |
+| `test_fsutil.py` | Tests for bookwright/tools/_fsutil.py (filesystem helpers with clean exits). |
+| `test_gate_entrypoints.py` | Exercise every gate's command-line surface (argparse, output, exit codes). |
+| `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
+| `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |
+| `test_generic_source.py` | Genericity regression: stage 1 must work on a non-H2 source tree. |
+| `test_ingest_analysis.py` | Branch coverage for the audit/report paths. |
+| `test_ingest_chapters_appendix.py` | Appendix rendering: coordinates table, exercises and summary from the inventory. |
+| `test_ingest_chapters_cli.py` | The ingest run as the operator drives it: dry runs over marked files, the |
+| `test_ingest_chapters_helpers.py` | Chapter-rendering helpers: the small rules that decide what a rendered page says. |
+| `test_ingest_chapters_prose.py` | Chapter prose: deterministic by default, LLM-drafted only on request. |
+| `test_ingest_chapters_refresh.py` | Fact-block refresh: only the marked blocks move, prose stays byte-identical. |
+| `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
+| `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
+| `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
+| `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
+| `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
+| `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
+| `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
+| `test_languages.py` | Tests for the language analyzers and multi-language digest. |
+| `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
+| `test_lib_baselines.py` | Baseline files: the configured path, the edition scope, and the fallback. |
+| `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
+| `test_lib_book_isolation.py` | Two books with identically named files: nothing leaks between them. |
+| `test_lib_browser.py` | Browser launches: inside the book's tmp directory, and without core dumps. |
+| `test_lib_config_books.py` | The configuration is one object per book, not one process-wide singleton. |
+| `test_lib_config_edges.py` | lib._config: the answers a book either does not give or gives badly. |
+| `test_lib_errors.py` | A toolchain failure carries its message and its exit code together. |
+| `test_lib_facts.py` | Identity facts: the tokens a page may use instead of copying a version by hand. |
+| `test_lib_figurekit.py` | Generated diagrams: fixed order, fixed width, and the same bytes on every run. |
+| `test_lib_fonts.py` | Font resolution judges files by their content and stacks by script. |
+| `test_lib_fonts_policy.py` | The font policy: built-in defaults, host scan, configuration, and the print rule. |
+| `test_lib_frontmatter.py` | The cover/body split is shared, so the renderer and the outline check agree. |
+| `test_lib_layout.py` | The layout object is the single place density numbers are read and checked. |
+| `test_lib_llm_contract.py` | Tests for the drafting contract and the call ledger. |
+| `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
+| `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
+| `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
+| `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
+| `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
+| `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
+| `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
+| `test_lib_stages.py` | Stage lines: the renderer prints them, the step runner reads and sums them back. |
+| `test_render_epubcheck.py` | The reading-side EPUB gate: what epubcheck reported, and whether it blocks delivery. |
+| `test_lib_reader_edges.py` | Reader-side helpers at their edges: no chapter, no section, no sources, no glossary. |
+| `test_lib_snapshot.py` | The one reader for snapshots: layout, manifest and volume facts. |
+| `test_lib_source_state.py` | Source-change reporting: did the analyzed tree move, and what moved in it. |
+| `test_lib_status.py` | Status lines degrade instead of raising: a missing file must never break a report. |
+| `test_links.py` | Tests for the shared markdown helpers and the link/anchor audit. |
+| `test_llm.py` | Tests for the LLM configuration layer and provider routing. |
+| `test_llm_chain.py` | Priority chain, fallback and endpoint pacing (no network, no real sleeping). |
+| `test_llm_offline.py` | LLM providers offline: key resolution, mock provider and the Messages API. |
+| `test_logging.py` | Tests for the logging layer: level control, file output, rotation config. |
+| `test_make_stages.py` | The runner's stage and switch plumbing: timings, skip notes, per-run switches. |
+| `test_make.py` | Tests for the make.py driver (steps, doctor, coverage gate, CLI). |
+| `test_make_entrypoint.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_manuscript_archive.py` | Archive: one dated copy per run, and old copies aged out. |
+| `test_manuscript_baselines.py` | The baseline inventory: what each accepted-state file records, and what is stale. |
+| `test_manuscript_builders.py` | Glossary and index builders: parsing, validation and generated output. |
+| `test_manuscript_case_studies.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_manuscript_cover_source_rows.py` | cover.py: the source-info table is measured, not transcribed. |
+| `test_manuscript_excerpt.py` | The excerpt tool: print a block from the tree, check it, repair its citation. |
+| `test_manuscript_glossary_builder.py` | Unit tests for the helper functions behind the audits. |
+| `test_manuscript_glossary_modes.py` | Branch coverage for the audit/report paths. |
+| `test_manuscript_glossary_parser.py` | Tests for the markdown parsers the audits rely on. |
+| `test_manuscript_index.py` | Error and fallback paths of the delivery scripts. |
+| `test_manuscript_index_builder.py` | Branch coverage for the audit/report paths. |
+| `test_manuscript_index_parser.py` | Tests for the markdown parsers the audits rely on. |
+| `test_manuscript_renumber.py` | Chapter renumbering: the mapping and the reference rewrite it drives. |
+| `test_manuscript_snapshot_artifacts.py` | An artifact snapshot freezes built files, which are mostly binary. |
+| `test_manuscript_snapshot_flow.py` | Snapshot flow: import an archive, verify it, and record its volume ledger. |
+| `test_manuscript_snapshot_identity.py` | Snapshot identity: which book and which source tree a snapshot belongs to. |
+| `test_manuscript_snapshot_label.py` | Snapshot label resolution: the bare label, the dated name, and the report for an |
+| `test_manuscript_terms.py` | Branch coverage for the audit/report paths. |
+| `test_manuscript_terms_parser_paths.py` | manuscript.terms: the parse shapes a clean glossary never produces. |
+| `test_meta_taxonomy.py` | Meta: every suite declares a valid layer/tier and follows the naming rule. |
+| `test_mutation_smoke.py` | The mutation smoke tool itself: its operators and one end-to-end run. |
+| `test_network_isolation.py` | The socket guard: non-loopback destinations are refused during tests. |
+| `test_pdf_build.py` | Tests for the HTML->PDF step, with a fake Chromium engine. |
+| `test_pdf_tools.py` | Tests for the PDF verification helpers, using synthetic PDFs. |
+| `test_pipeline_build.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_pipeline_delivery.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_pipeline_invariants.py` | Invariants: parsing is stable, numbering is idempotent, output is deterministic. |
+| `test_print_pdf.py` | The print edition is the delivery renderer plus one print-only stylesheet. |
+| `test_real_book.py` | In-process runs against the real book. |
+| `test_release_and_runner.py` | Tier runner and release flow: modes, reports, manifest, hook wiring. |
+| `test_release_branches.py` | release.py: the four subcommands, the dirty-tree refusal, the manifest. |
+| `test_render_build_scripts.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_render_epub_and_refs.py` | EPUB verify, source refs and figure clusters: the remaining audit tails. |
+| `test_render_epub_pandoc.py` | The EPUB build against a real pandoc: the only place that needs one. |
+| `test_render_epub_source.py` | The two Markdown fixes an EPUB needs, tested without running pandoc. |
+| `test_render_html_anchors.py` | Anchor uniqueness in the assembled document, and which definition a repeated link names. |
+| `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
+| `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
+| `test_render_pdf_font_merge.py` | The weld's plan and its per-face dictionaries, without a PDF in the way. |
+| `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |
+| `test_render_pdf_shared_forms.py` | One repeated Form XObject, referenced by every page that draws it. |
+| `test_render_pdf_size.py` | The structure pass: a compactor may shrink the file, never change the document. |
+| `test_render_pdf_text_layer.py` | The PDF text layer: wrong characters are found by comparing with the source text. |
+| `test_render_pdf_toolchain.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_render_prerequisites.py` | Error and fallback paths of the delivery scripts. |
+| `test_render_print_density.py` | The printed edition is fitted to the sheet, and the fit is decided by numbers. |
+| `test_render_script_branches.py` | Branches of the delivery scripts: the paths a healthy build never takes. |
+| `test_render_second_book_end_to_end.py` | A second book is a configuration and a manuscript — no code change. |
+| `test_render_to_epub_branches.py` | to_epub in-process: the fallbacks and failures around the pandoc call. |
+| `test_render_to_epub_inproc.py` | to_epub in-process: metadata extraction and the pandoc invocation. |
+| `test_render_to_epub_paths.py` | to_epub: pandoc present (stubbed) and pandoc missing. |
+| `test_render_to_html.py` | Branch coverage for the audit/report paths. |
+| `test_render_to_html_variants.py` | to_html: markdown and cover variants the real book relies on. |
+| `test_render_toc_pages.py` | The TOC page-number stamp must never damage the document it writes into. |
+| `test_render_verify_epub.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_render_verify_epub_chapters.py` | A chapter file must carry exactly one h1 — that is what made it a file. |
+| `test_render_verify_epub_failures.py` | Unit tests for the helper functions behind the audits. |
+| `test_render_verify_epub_synthetic.py` | verify_epub: synthetic EPUB packages for every check it performs. |
+| `test_render_verify_pdf_branches.py` | PDF verification and TOC-link injection, driven by synthetic PDFs. |
+| `test_render_verify_pdf_cli.py` | verify_pdf's command line: the two output modes and the strict TOC switch. |
+| `test_render_verify_pdf_errors.py` | Error and fallback paths of the delivery scripts. |
+| `test_render_verify_pdf_synthetic.py` | Unit tests for the helper functions behind the audits. |
+| `test_render_verify_pdf_tools.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
+| `test_scenarios_matrix.py` | Scenario matrix: the same pipeline under combinations of inputs. |
+| `test_scorecard.py` | Tests for the release scorecard dimensions (subprocess-free). |
+| `test_script_entrypoints.py` | In-process smoke + behaviour tests for every delivery script. |
+| `test_script_launch_smoke.py` | Launch every entry point the way a user does: as a separate process. |
+| `test_scripts_cross_platform.py` | Cross-platform parity: every shell wrapper has a PowerShell twin. |
+| `test_settings.py` | Tests for the writable settings layer and the TUI/CLI surfaces on top of it. |
+| `test_source_refs.py` | Coverage for source_refs: parsing, resolution, drift and the CLI. |
+| `test_source_symbols.py` | Tests for the symbol-drift baseline logic in source_freshness_check. |
+| `test_stability.py` | Stability: same input → same output, repeated runs → same verdict. |
+| `test_test_report.py` | Test reports: what a run writes, what pruning keeps, what `last` pulls out. |
+| `test_test_report_tools.py` | test_report: collection without execution, the perf window, prune, last report. |
+| `test_threshold_boundaries.py` | Every threshold is a boundary: one under the line fails, one over it passes. |
+| `test_toolchain_contract.py` | Contract tests for the delivery pipeline and the dependency single source. |
+| `test_versions.py` | Tests for the three-version model and its consistency gate. |
+
+## 2.4 文档目录
+
+### `docs/managements/`
+
+| 文件 | 说明 |
+| --- | --- |
+| `DESIGN-TUI.md` | **终端界面的唯一判据**，作用于 `app/tui.py` 与其键位层 `app/keys.py`。 |
+| `DESIGN-WEB.md` | **网页控制台（`app/web.py`）的唯一判据**。共有规则见 `DESIGN.md`；本文规定 |
+| `DESIGN.md` | **呈现面的共同契约**。它规定三处呈现面共享的视觉与语义规则，以及各自的 |
+| `changelog.md` | 写“变了什么”；问题编号与修复细节见 |
+| `configuration.md` | 哪个键属于哪个文件、谁读它、哪些键可以自由命名。 |
+| `content-quality-policy.md` | 内容质量由谁判、什么时候判、基线怎么记、代价多少。它不管"内容必须有什么" |
+| `content-standard.md` | 一本"读源码 → 出文档"的书，内容上必须满足什么。与语言、 |
+| `folder.md` | 哪里放什么、什么不入库；不重复命令清单（看 |
+| `plan.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
+| `requirements.md` | 需求只说可观察的结果；不定义怎么做（看 |
+| `review-findings.md` | 发现了什么、怎么修、修到哪；不记设计决策（看 |
+| `technical.md` | 分层、依赖矩阵、配置合并、关键决策、扩展点； |
+| `testplan.md` | 每道门禁判什么、到什么级别、怎么跑； |
+
+### `docs/manuals/`
+
+| 文件 | 说明 |
+| --- | --- |
+| `faq.md` | 排障：出了问题按症状查原因与处理动作。 |
+| `how-to-config.md` | 配置：书籍配置（`book.toml`，这份稿子是什么）与基础配置（`base.json`，工具链按什么口径跑）分开，逐个键讲含义、后果与改错的样子；风格配置、语言包、LLM 同在这里。 |
+| `how-to-new-book.md` | 换项目：脚手架命令、五份配置文件的职责、脚手架之后要做的事、新书默认带什么。 |
+| `how-to-use-cli.md` | 命令行：入口、参数、退出码与组合用法。 |
+| `how-to-use-tui.md` | 终端界面：屏幕分区、按键与状态回报。 |
+| `how-to-use-web.md` | 网页控制台：页面操作与 JSON 接口。 |
+| `how-to-use.md` | 任务流水线：从动笔到交付，每一步做什么、做完怎么确认。 |
+| `how-to-write.md` | 写作手法：句式、段落、图注、题目、引用、标点的写法，以及每条写法由哪个门禁判定。 |
+| `scripts-and-reference.md` | 参考：全部可执行入口与参数的唯一清单。 |
+
+### `docs/plan/`
+
+| 文件 | 说明 |
+| --- | --- |
+| `book-layout/design.md` | 书身份与 `[paths]` 基准是不是该按书分子目录、三条候选各付什么代价。 |
+| `book-layout/plan.md` | 先定布局契约再动代码，各阶段改哪里、每阶段的通过条件。 |
+| `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件的取舍、现状与风险回退。 |
+| `c-language/plan.md` | 阶段 1–4 已落地、阶段 5（真实 C 树验收）待执行的顺序与通过条件。 |
+| `diagram-upgrade/design.md` | 为什么升级、升级到什么形态、四种交付格式各自怎么处理、判据与确定性要求。 |
+| `diagram-upgrade/plan.md` | 分几个阶段做、每阶段的产物与通过条件、成本与回退。 |
+| `font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并它们要动哪里、采纳条件与不扰动项。 |
+| `font-subsets/plan.md` | 已落地的落地顺序（采集 → 整链关闭 → 双版打开）与回滚边界。 |
+| `language-pack/design.md` | 现状里哪些东西是"中文写死的"、语言包应该装什么、哪些判据必须语言中性。 |
+| `language-pack/plan.md` | 分几个阶段做、每阶段的产物与通过条件、命令与回退。 |
+| `layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
+| `rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
+| `evidence-density/design.md` | 逐章证据密度的现状读数、下限为什么是棘轮、判据怎么设。 |
+| `print-density/design.md` | 印刷版页数与正文密度的取舍：哪两个旋钮、判据是什么。 |
+| `print-density/plan.md` | 印刷版密度：分档取数与选档写回的通过条件与回退。 |
+| `table-volume/design.md` | 表格总量为什么值得一条计划、减表与列宽两条路各自的取舍。 |
+| `table-volume/plan.md` | 逐章减表的顺序、验收与回退。 |
+| `template-tokens/design.md` | 整段通稿进模板的现状、设计与边界。 |
+| `template-tokens/plan.md` | 通稿令牌的落地清单、下一批候选与验收。 |
+
+### `docs/archive/`
+
+| 文件 | 说明 |
+| --- | --- |
+| `README.md` |  |
+| `v0.6/archived_changelog.0.6.md` | 0.6 提前归档的变更段。 |
+| `v0.6/archived_plan.0.6.md` | 0.6 已完成迭代的快照。 |
+| `v0.6/archived_review-findings.0.6.md` | 0.6 已修复的问题行。 |
+| `v0.6/evidence-density/design.md` | 逐章证据密度：现状读数、下限为什么是棘轮。 |
+| `v0.6/font-subsets/design.md` | 为什么按章分卷会切出上百份字体程序、合并要动哪里。 |
+| `v0.6/font-subsets/plan.md` | 已落地的落地顺序与回滚边界。 |
+| `v0.6/layout-base/plan.md` | 已落地的版式基座：现状、换档复核口径与回退。 |
+| `v0.6/rename-books-dir/plan.md` | 已落地的目录更名：现状与换名时的复核口径。 |
+| `v0.1/archived_changelog.0.1.md` |  |
+| `v0.1/archived_plan.0.1.md` |  |
+| `v0.1/archived_review-findings.0.1.md` |  |
+| `v0.1/chapter-scope-disjoint.md` |  |
+| `v0.1/figure-chapter-plumbing/design.md` | 图注解析为什么必须只有一份、章节范围为什么不能写死、改哪里、 |
+| `v0.1/figure-chapter-plumbing/plan.md` | 改哪些文件、怎么证明结论不变、怎么回退。 |
+| `v0.1/industrial-book-quality-plan.md` |  |
+| `v0.1/manuscript-regeneration.md` |  |
+| `v0.1/multi-book/design.md` | 让同一套工具链服务于**多本书、每本书的多份手稿**，并说明哪些东西必须按书隔离、 |
+| `v0.1/multi-book/plan.md` | `design.md` 的落地顺序。每步独立可交付、可回滚，且以「默认单书行为不变」为 |
+| `v0.1/phase3-audit.md` |  |
+| `v0.1/quality-enhance-plan.md` |  |
+| `v0.1/toolchain-design.md` |  |
+| `v0.1/toolchain-generality.md` |  |
+| `v0.1/writing-style-enhance-plan.md` | Created: 2026-06-11 |
+| `v0.2/archived_changelog.0.2.md` |  |
+| `v0.2/archived_plan.0.2.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
+| `v0.2/archived_review-findings.0.2.md` |  |
+| `v0.2/baselines-unify/design.md` | **让 `books/<书标识>/baselines/` 的每个文件自证「哪道门禁、什么形态、按什么键记账、哪天记的」**。 |
+| `v0.2/baselines-unify/plan.md` |  |
+| `v0.2/book-quality-closeout/design.md` | 章节均衡、印刷版密度、图示闭合、索引与交叉引用密度。 |
+| `v0.2/book-quality-closeout/plan.md` | 四项分别独立提交、独立验收。设计看同目录 `design.md`。 |
+| `v0.3/archived_changelog.0.3.md` |  |
+| `v0.3/archived_plan.0.3.md` |  |
+| `v0.3/archived_review-findings.0.3.md` |  |
+| `v0.3/chapter-weak-spots/design.md` | 全书读者侧读数整体抬升，但 ch4-5、ch6-3、ch8、ch11-12 四章仍低于其余章节。 |
+| `v0.3/chapter-weak-spots/plan.md` |  |
+| `v0.3/coordinate-density/design.md` | 按章计坐标与符号，先量后补。 |
+| `v0.3/coordinate-density/plan.md` |  |
+| `v0.3/editorial-backfeed/design.md` | 骨架写什么、起草契约要求什么。 |
+| `v0.3/editorial-backfeed/plan.md` | 先把形态写进骨架，再把同一套形态写进起草契约。设计看同目录 `design.md`。 |
+| `v0.3/editorial-profile/design.md` | 哪些要素必须有、叫什么、下限多少。 |
+| `v0.3/editorial-profile/plan.md` | 先量化、再补内容、最后调下限。设计看同目录 `design.md`。 |
+| `v0.3/evidence-and-claims/design.md` | claims 判据与三类新事实块。 |
+| `v0.3/evidence-and-claims/plan.md` | 先上 claims 判据立规矩，再补三类事实块。设计看同目录 `design.md`。 |
+| `v0.3/excerpts/design.md` | 每段实现论述都先给可核验的摘录，而不是手绘图与复述。 |
+| `v0.3/excerpts/plan.md` |  |
+| `v0.3/expression-checks/design.md` | **目标**：把「首句有结论、摘录有解释、图被引用」三项从报告变成门禁，带棘轮基线。 |
+| `v0.3/expression-checks/plan.md` | 1. 在 `audit/comprehension.py` 增加判定模式（默认只报数），阈值读 `[comprehension]`。 |
+| `v0.3/figure-generator/design.md` | **目标**：确定性生成结构图/调用链/对比表；LLM 只选形式、写图注。 |
+| `v0.3/figure-generator/plan.md` | 1. 复用 `ingest/factblocks.py` 的确定性输出与人话模板，新增 `structure-graph`、`call-chain`、`comp |
+| `v0.3/html-inline-styles/design.md` | `inline_styles` 1236 → 1975（+60%），而 `css_bytes` 只涨了 7%。 |
+| `v0.3/html-inline-styles/plan.md` |  |
+| `v0.3/isolation-gate/design.md` | 把「测试不得写生产」从**约定 + 守卫**升级为**每次运行都被丈量**的判据。 |
+| `v0.3/isolation-gate/plan.md` |  |
+| `v0.3/llm-contract-drafting/design.md` | 输入是事实与依据，输出必须过判据。 |
+| `v0.3/llm-contract-drafting/plan.md` | 先立台账与契约，再逐个任务放开。设计看同目录 `design.md`。 |
+| `v0.3/llm-drafter/design.md` | **目标**：让 LLM 只改判红段落，产物是提案；脚本复核后才落稿。 |
+| `v0.3/llm-drafter/plan.md` | 1. `core/apply_proposal.py`：读补丁 → 校验三道闸 → 写盘或拒绝（拒绝要给出哪一闸没过）。 |
+| `v0.3/llm-review/design.md` | **目标**：脚本判「有没有」，LLM 判「说不说得通」，只在整改视图里汇合。 |
+| `v0.3/llm-review/plan.md` | 1. 场景沿用 `routing.scenario.review`；输入为单章 Markdown + 该章门禁判红项。 |
+| `v0.3/pdf-links-inline/design.md` | 后者是对已生成 PDF 的二次写入。 |
+| `v0.3/pdf-links-inline/plan.md` |  |
+| `v0.3/reader-obstacles/design.md` | **目标**：把「读者读不懂」变成可点的清单：每章 top-3 障碍，先量后治。 |
+| `v0.3/reader-obstacles/plan.md` | 1. `audit/comprehension.py`：六项指标 + 每章 top-3；`--json`、`--target`；只读，不进 `make.py c |
+| `v0.3/snapshot-identity/design.md` | 换书或换源码树之后仍可安全比对。 |
+| `v0.3/snapshot-identity/plan.md` | 先让新快照带身份，再补旧快照与跨源报告。设计看同目录 `design.md`。 |
+| `v0.3/status-dedup/design.md` | 面板刷新不该启动检查。 |
+| `v0.3/status-dedup/plan.md` |  |
+| `v0.3/tabular-comparisons/design.md` | 并列比较用散文写为什么读不快、判据怎么定、哪些门禁 |
+| `v0.3/tabular-comparisons/plan.md` | 先选点、再试点、再铺开，每步带能红的判据。设计理由看同目录 |
+| `v0.4/archived_changelog.0.4.md` |  |
+| `v0.4/archived_plan.0.4.md` | 每项现状 / 动作 / 验收 / 事实位只在这里； |
+| `v0.4/archived_review-findings.0.4.md` |  |
+
+## 3. 归属规则
+
+- **文档与配置分离**：判定规则/阈值在 `style.json`，叙述模板在 `templates.toml`，
+  名称与提示语在 `language/`，书籍身份与展示文案在 `book.toml`。
+- **书身份文件三种布局都认**：`<书根>/data/book/book.toml`（标准）、`<书根>/book.toml`
+  （扁平）、`<树根>/books/<书标识>/meta/book.toml`（容器）。判定「这里是一本书」只看能否
+  读到 `book.toml`，判据在 `lib/_books.py` 一处；三种布局下 `[paths]` 都相对**书根**解析。
+- **容器布局：一本书的目录只放它自己的东西**：`books/<书标识>/` 下是 `meta/`、
+  `manuscript/`、`state/`、`srcref/`、`dist/`；`data/config/`、`data/language/`、
+  `data/templates/` 留在树根由多本书共用（`Config.tree_root` 是这条边界）。容器里只有一本
+  书时它就是那本，多本时必须 `--book <书标识>` 或 `BOOK_ROOT`——TUI／Web 的书目列表与
+  `bookctl new` 都按同一条规则走：列表来自 `candidate_books()`，新建的书落在
+  `books/<书标识>/`。
+- **配置分四层**：内容组织 `books/<书标识>/meta/book.toml`、基础设施 `data/config/base.json`、
+  写作规则 `data/config/style.json`、语言资源 `data/language/zh.json`。合并规则只在
+  `technical.md` §3.1 定义；脚本统一通过 `_config` 读取，禁止硬编码。
+- **基线与状态归 data**：`books/<书标识>/baselines/` 存放机器维护的已知问题记账，不放人写文档。
+- **手稿只在 `books/<书标识>/manuscript/`**：`dist/` 里的合并 Markdown 是生成物，不手改。
+- **产物只在 `dist/`**：`*.html`、`*.pdf`、`*.epub`、`*.log` 全部 gitignored，
+  由 `make.py build` / `make.py deliver` 重新生成。
+- **被分析的源码是外部输入，但归书声明**：书读哪棵源树写在 `books/<书标识>/meta/book.toml [sources]`
+  （`src_main`/`pom_root`/`roots[]`/`version`）——换一本书就是换一棵树，这是书的身份而非工具链
+  策略；分析口径（`languages`、`suffixes`、`package_prefix`）留在 `base.json [sources]`，两处按
+  书级覆盖共享合并。源码本身仍在书根之外，仓库里不需要它。
+- **工具链只在 `src/python/`**：正式交付脚本；临时脚本不得入库。
+- **测试只在 `src/test/`**：`make.py test` 跑全部；`make.py cover` 带覆盖率棘轮。
+  共享的 fixture 基类（`Base`、`ScriptTestBase`、`FixtureCase`、`TempFile`）只在 `_cases.py`，
+  夹具书与进程内脚本运行器在 `_fixture.py`——各 suite 不再自带副本。
+- **管理文档只在 `docs/managements/`**：要求、判定、做法各一份，互不重复；总索引在
+  `bookwright/README.md` 的「文档总索引」，本文只管位置。
+- **怎么用、怎么写只在 `docs/manuals/`**：每份手册声明自己的「维度」，不引用管理文档；
+  配置键的含义也在这边（`how-to-config.md` §1 书籍配置、§2 基础配置、§3 风格配置），管理文档只写"归属哪个文件"。
+- **单项迭代的设计与计划只在 `docs/plan/<主题>/`**：一个主题一个目录，里面放
+  `design.md`（迭代设计）与 `plan.md`（实施计划），可附 `README.md`。目录名与文件名
+  一律用小写连字符的语义名（如 `diagram-upgrade/`），**不得把 `plan-N`、`rf-N` 等编号
+  写进目录名或文件名**——编号属于 `docs/managements/plan.md` 的计划项与
+  `review-findings.md` 的问题项，是追踪键，不是文件名。两条入口都适用：`plan.md` 新开
+  一项需要详设时放这里，`review-findings.md` 里某项需要专文时也放这里。
+  `doc_drift.py` 的 `PLANNAME` 检查搂住这条规则（目录必须含 `plan.md`、只允许
+  `design.md`/`plan.md`/`README.md`、不得含编号）。
+
+## 3.1 两份稿子副本的分界
+
+仓库里有两处按日期存手稿的地方，形态相似、职责不同，不得互相代替：
+
+| | `data/archive/<书>/<日期>/` | `data/snapshots/<日期>-<标签>/` |
+| --- | --- | --- |
+| 谁写 | `make.py build` / `deliver` 自动写入 | 人手动 `snapshot.py import` |
+| 存什么 | 本书手稿 **+ `dist/` 里的产物** | 只存手稿 |
+| 存多久 | 滚动，默认保留 45 天（`base.json [archive] retention_days`） | 永久，人工删除 |
+| 入不入库 | gitignored | 入库，作为可引用的证据 |
+| 谁读它 | 不读，纯回滚用 | `content_volume --from-snapshot` 取来当体量基线；`snapshot.py verify` 校哈希 |
+| 门禁 | `_config.excluded_dirs()` 排除，不当正文扫 | 同左 |
+
+用法边界：
+
+- `archive` 只管“刚才那一版还能拿回来”。它会被窗口自动删掉，所以**不能当长期对照点**。
+- 真正要被基线引用的版本，用
+  `python bookwright/src/python/manuscript/snapshot.py import data/archive/<书>/<日期>/manuscript <标签>`
+  固化进 `snapshots/`。`import` 同时接受 zip 与目录，目录来源不必重新打包（manifest 用内容摘要代替 zip 哈希）。
+- 快照只读：`verify` 只比对哈希不改文件；过期快照由人删除，没有自动清理。
+- 两种快照：`import` 存手稿（后续构建的来源），`import-artifacts` 存**成品**（HTML/Markdown/EPUB/PDF）。
+  只剩成品、手稿已丢的版本也能留下对照：成品只按哈希校验，不解码文本，`kind: "artifacts"` 标明其身份。
+
+## 4. 常用入口
+
+入口清单只有两份：使用者看 [`bookwright/README.md`](../../README.md) 的「快速开始」与「文档总索引」，
+验证命令看 [`testplan.md`](testplan.md) §1。本文不重复命令。
+
+## 5. 不入库的临时产物
+
+临时修复脚本、压缩包、`__pycache__`、过程性产物一律不入库：正式脚本只进
+`src/python/`，一次性脚本与会话产物只进 `books/<书标识>/tmp/`（已 gitignore）。
+
+`books/<书标识>/tmp/` 与 `books/<书标识>/cache/` 是两种不同的承诺，不要混放：
+
+| 目录 | 承诺 | 放什么 |
+| --- | --- | --- |
+| `books/<书标识>/tmp/` | 随时可被清空 | 一次性脚本、会话产物、临时对照文件、本次构建给合并稿的中间值（`build/`） |
+| `books/<书标识>/cache/` | 可重建但有重建成本 | 字体索引（扫描全机字体）、HTML 分片缓存 |
+
+两者都由 `_config.excluded_dirs()` 排除、都在 `.gitignore` 里；`cache` 不可写时自动退回 `tmp`，
+只读检出也能构建。
+
+历史手稿不进 `books/<书标识>/manuscript/`：用 `src/python/manuscript/snapshot.py` 导入到
+`data/snapshots/<书 slug>/<日期>-<标签>/`。每份快照的 `manifest.json` 自带身份段（书 slug 与版本、
+源树根与源版本、工具版本、配置指纹、语种）与逐文件 bytes/lines/hash，体积下限直接读它：
+`content_volume.py --from-snapshot <标签>`。`snapshot.py list` 一行给出「名称／书／源版本／工具／配置／文件／字节」，
+`snapshot.py diff A B` 跨书或跨源默认拒绝（`--cross` 才比，并声明不是退化）。快照只读，门禁不扫描它。

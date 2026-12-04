@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""Markdown helpers shared by the HTML generator and the link audit.
+
+Keeping the anchor algorithm in one place is what makes ``to_html``'s
+``<h2 id="...">`` and ``_audit_links``'s anchor check agree.
+"""
+
+from __future__ import annotations
+
+import functools
+import re
+import unicodedata
+
+
+def _conf():
+    """The active book's config, resolved per call.
+
+    A module-level `from lib import _config` keeps the book that was active when this
+    module was imported; a process that switches books (the test fixture does) would then
+    read the previous one.
+    """
+    from lib import _config as config_module  # noqa: PLC0415 - resolved per call
+
+    return config_module
+
+
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+# The markdown shapes a layer below may name instead of re-spelling; the underscore
+# originals stay for this module's own readers.
+HEADING_LINE_RE = _HEADING_RE
+_FENCE_RE = re.compile(r"^\s*```")
+_SLUG_STRIP_RE = re.compile(r"[^\w\u4e00-\u9fff\u3400-\u4dbf\s-]")
+HTML_HEADING_RE = re.compile(r'<h([1-4])\s+id="([^"]*)"[^>]*>(.*?)</h\1>', re.DOTALL)
+_TAG_RE = re.compile(r"<[^>]+>")
+TAG_RE = _TAG_RE
+
+LINK_RE = re.compile(r'!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+
+EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:", "ftp://")
+
+# Figure captions are written `**图 X-Y: 标题**`. The shape lives here so the six
+# audits that read captions cannot drift apart: structure (numbering), figures
+# (counts), captions (wording), figure_clusters (bridges), smart (coverage),
+# readability (metrics) all build from these names.
+FIGURE_LABEL = "图"
+FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
+CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
+APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
+FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID}):\s*(.+?)\*\*\s*$")
+FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
+# The same prefix, scanned across a whole document: the counters work on the file,
+# the caption audits work on one line, so both shapes come from one definition.
+FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
+FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILINE)
+# Any explicit mention of a figure number counts as a reference. The preferred form in
+# the writing guide is "如图 X-Y 所示", but "见图 X-Y" and "（图 X-Y）" cite a figure just
+# as clearly: a gate that only accepts one phrase measures the template, not the prose.
+FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
+
+
+# Source coordinates are written `Widget.java:12`. The shape lives here for the
+# same reason the figure shape does: the counters in cover, balance, book_quality,
+# prose_quality and smart must not each keep matching one hard-coded suffix. The
+# three views of it are `source_ref_re` (prose), `source_span_re` (a cited span) and
+# `excerpt_head_re` (the head line of a quoted excerpt).
+def source_suffixes_re(suffixes: tuple[str, ...]) -> str:
+    r"""The suffixes a book declares, as one regex alternation (`(?:\.java|\.py)`).
+
+    The one place the configured suffixes become a regex: the coordinate, the cited
+    span and the excerpt head are three views of the same declaration, so a book that
+    analyses another language changes its coordinates by editing `[sources]` only.
+    """
+    return "(?:" + "|".join(re.escape(x) for x in suffixes) + ")"
+
+
+@functools.lru_cache(maxsize=8)
+def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    """`Class.java:12` shaped references, for the suffixes a book declares.
+
+    Built from the configured suffixes rather than a literal: a gate must not
+    keep counting `.java:` after the analysed tree became C or Rust.
+    """
+    return re.compile(r"\b(\w+)" + source_suffixes_re(suffixes) + r":(\d+)")
+
+
+@functools.lru_cache(maxsize=8)
+def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    """A cited span: `path/File.java:12`, or `File.java:12-20` for a range.
+
+    A path is allowed here and not in `source_ref_re`, because a citation names the
+    file it quotes while a coordinate in prose names the type; both end at the line
+    number, which is what a reader and `audit/source_refs.py` check.
+    """
+    return re.compile(
+        r"(?P<path>[\w./-]+?" + source_suffixes_re(suffixes) + r"):(?P<start>\d+)"
+        r"(?:-(?P<end>\d+))?"
+    )
+
+
+@functools.lru_cache(maxsize=8)
+def excerpt_head_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    """The comment line that titles a quoted excerpt: `// File.java:12-20`.
+
+    `lib/_excerpt.py` writes this line into a generated chapter; the manuscript check
+    and the depth audit read it back, so the writer and both readers share the shape.
+    """
+    return re.compile(
+        r"^(?P<indent>\s*)(?://|#|--)\s*" + source_span_re(suffixes).pattern + r"\s*$"
+    )
+
+
+# Three shapes that several modules used to spell out on their own: a `Class.method(`
+# call, a backticked `ClassName`, and the CJK range. One definition each, so a gate and
+# the metrics a report quotes cannot drift apart — the fence rule moved here the same way.
+# Sentence boundaries for prose measurement and for the reader-side metrics.
+# A cell whose value the source does not state. A dash says "not extracted"; naming a
+# fallback rule would claim a provenance the extraction never had.
+UNKNOWN_CELL = "—"
+SENTENCE_RE = re.compile(r"[。！？!?]")
+SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
+CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
+CJK_RE = re.compile(r"[\u3400-\u9fff]")
+
+EXCERPT_ELISION_RE = re.compile(r"^(?://|#|--)?\s*(\.\.\.|…)$")
+
+
+def excerpt_is_elision(line: str) -> bool:
+    """Whether a line marks skipped source: `...`, `// ...`, `# …`."""
+    return bool(EXCERPT_ELISION_RE.match(line.strip()))
+
+
+def excerpt_code(line: str) -> str:
+    """The code part of a line: everything before an appended `//` annotation."""
+    return line.split("//", 1)[0].rstrip()
+
+
+# A figure draws with box-drawing characters, arrows, or the two block glyphs a hand-drawn
+# tree uses; source needs none of them. The shape lives here so that a counter which must
+# not mistake a diagram for code has one place to ask.
+DRAWING_RE = re.compile(r"[\u2500-\u257f\u2190-\u2193\u25b2\u25bc]")
+
+
+TABLE_CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
+
+
+def table_cells(row: str) -> list[str]:
+    """The cells of one Markdown table row, honouring `\\|` as a literal pipe.
+
+    A cell may contain a pipe — `READ\\|WRITE`, `a || b` — and splitting on every `|`
+    turns one row into several columns: the row then looks ragged, and the renderer
+    emits a table whose cells no longer line up with their headers.
+    """
+    inner = row.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith("\\|"):
+        inner = inner[:-1]
+    return [cell.strip().replace("\\|", "|") for cell in TABLE_CELL_SPLIT_RE.split(inner)]
+
+
+def draws_figure(body: list[str]) -> bool:
+    """Whether a fenced body draws a figure instead of showing source.
+
+    The comment tail is dropped first (`excerpt_code`): a code comment may point at a
+    value with an arrow, and the line is still code.
+    """
+    return any(DRAWING_RE.search(excerpt_code(line)) for line in body)
+
+
+def excerpt_line_matches(shown: str, source: str) -> bool:
+    """Equal as code; a blank line matches a blank line; an elision matches anything.
+
+    The book explains a line by appending a comment to it and marks omissions with `...`;
+    neither is a change. A different identifier, literal or statement is.
+    """
+    if excerpt_is_elision(shown) or shown.strip() == source.strip():
+        return True
+    return excerpt_code(shown).strip() == excerpt_code(source).strip()
+
+
+def excerpt_span_matches(body: list[str], source: list[str]) -> bool:
+    """Exact line-for-line, or an in-order subsequence when the body declares elisions."""
+    if any(excerpt_is_elision(line) for line in body):
+        cursor = 0
+        for shown in body:
+            if excerpt_is_elision(shown):
+                continue
+            while cursor < len(source) and not excerpt_line_matches(shown, source[cursor]):
+                cursor += 1
+            if cursor == len(source):
+                return False
+            cursor += 1
+        return True
+    return len(body) == len(source) and all(
+        excerpt_line_matches(shown, real) for shown, real in zip(body, source, strict=False)
+    )
+
+
+def coord_count(text: str) -> int:
+    """Source coordinates in the text, for the suffixes this book declares."""
+    return len(source_ref_re(tuple(_conf().source_suffixes())).findall(text))
+
+
+# A Markdown table is a header row followed by a separator row. The renderer decides what
+# a table is by exactly this shape, so the audit that counts tables reads the same two
+# lines instead of a looser rule of its own.
+TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
+TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
+
+# Shapes three layers used to compile for themselves: a list bullet, a `§N.M` section
+# reference, and the opening line of a fence. Each was written twice; a change to one
+# copy left the other reading the old convention.
+LIST_ITEM_PREFIX_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
+FENCE_OPEN_RE = re.compile(r"^\s*```(\w*)\s*$")
+GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
+CHAPTER_REF_RE = re.compile(r"第(\d+)章")
+CROSS_REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
+HEADING_PREFIX_RE = re.compile(r"^\s*#{1,6}\s")
+TABLE_PREFIX_RE = re.compile(r"^\s*\|")
+# A line that opens a table, a whole fenced block, and the two normalisations the prose
+# audits measure text with. Each of these lived in two or three audit modules at once:
+# a shape that changes when the convention changes belongs next to the convention.
+TABLE_LINE_RE = re.compile(r"^\|", re.MULTILINE)
+FENCE_BLOCK_RE = re.compile(r"```[\s\S]*?```")
+TERM_KEY_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
+HEADING_LEVEL_RE = {level: re.compile(rf"^{level * '#'} ", re.MULTILINE) for level in (2, 3)}
+
+
+def sentence_split_re() -> re.Pattern[str]:
+    """Sentence boundary for the active language pack, whitespace included.
+
+    `SENTENCE_RE` above splits on the mark alone, which leaves the following space at the
+    head of the next sentence; the prose audits split on mark plus space. Two readers of
+    one rule, so the second spelling lives here as well.
+    """
+    endings = re.escape(_conf().sentence_endings()) + r".!?"
+    return re.compile(rf"(?<=[{endings}])\s*")
+
+
+def strip_fences(text: str) -> str:
+    """The text with every fenced block removed, for prose measurement."""
+    return FENCE_BLOCK_RE.sub("", text)
+
+
+def table_start(lines: list[str], index: int) -> bool:
+    """Whether `lines[index]` opens a table: a header row followed by its separator."""
+    return (
+        0 <= index < len(lines) - 1
+        and bool(TABLE_ROW_RE.match(lines[index]))
+        and bool(TABLE_SEP_RE.match(lines[index + 1]))
+    )
+
+
+def table_cell(value: object) -> str:
+    """One cell's text, safe to sit between pipes.
+
+    A cell may quote code that contains `|` (``sort == null || sort == …``): written
+    raw it splits its own row, so the renderer sees more columns than the header and
+    the row lands in the wrong cell. Escaping is the Markdown convention, and
+    `table_cells()` undoes it on the way back in.
+    """
+    text = " ".join(str(value).split())
+    return text.replace("|", "\\|")
+
+
+def table(headers: list[str], rows: list[list[str]], cap: int = 20) -> list[str]:
+    """Markdown table lines: header, separator, then at most ``cap`` rows."""
+    kept = rows[:cap]
+    out = [
+        "| " + " | ".join(table_cell(cell) for cell in headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+    ]
+    out += ["| " + " | ".join(table_cell(cell) for cell in row) + " |" for row in kept]
+    return out
+
+
+def slugify(title: str) -> str:
+    """GitHub-style heading anchor, matching what to_html emits."""
+    anchor = title.strip().lower()
+    anchor = _SLUG_STRIP_RE.sub("", anchor)
+    return anchor.replace(" ", "-")
+
+
+def plain_text(fragment: str) -> str:
+    """Inline HTML -> text (tags removed, zero-width space dropped)."""
+    return _TAG_RE.sub("", fragment).replace("\u200b", "").strip()
+
+
+def flat_quote(text: object) -> str:
+    """Text with every whitespace character dropped, for quote matching.
+
+    A quoted sentence that re-wraps a line is the same sentence, so whitespace is the
+    whole of the forgiveness: nothing else is normalized, because a paraphrase is a claim
+    about a sentence the book does not contain.
+    """
+    return "".join(str(text).split())
+
+
+def html_headings(html: str) -> list[dict]:
+    """Every ``<hN id="...">`` in document order as {index, level, id, text}.
+
+    One parser for the PDF pipeline (print, outline, verification), so heading
+    order and text can never drift between those steps.
+    """
+    return [
+        {
+            "index": index,
+            "level": int(match.group(1)),
+            "id": match.group(2),
+            "text": plain_text(match.group(3)),
+        }
+        for index, match in enumerate(HTML_HEADING_RE.finditer(html))
+    ]
+
+
+def fence_mask(lines: list[str]) -> list[bool]:
+    """True for every line that belongs to a fenced block, fence lines included.
+
+    Every gate that scans a chapter line by line needs the same answer — "is this
+    line code, not prose?" — and each wrote its own state machine for it. The
+    answer is here, so a change to the fence rule lands in one place.
+    """
+    mask = [False] * len(lines)
+    inside = False
+    for index, raw in enumerate(lines):
+        if _FENCE_RE.match(raw):
+            inside = not inside
+            mask[index] = True
+        else:
+            mask[index] = inside
+    return mask
+
+
+
+# A figure source written as a picture: `![alt](path)` on a line of its own. The
+# renderer and the diagram gate read the same rule, so neither can drift from the
+# other about what counts as an image figure.
+IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
+
+def display_width(text: str) -> int:
+    """Print width in columns: East-Asian wide/fullwidth characters take two.
+
+    The diagram budget (`ascii_max_cols`) and the generated figures both count columns,
+    so the rule lives here rather than in whichever module drew first.
+    """
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+
+
+def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(0-based line, level, title) for every heading outside fenced blocks.
+
+    `iter_headings` answers "which headings", this answers "where": a caller that
+    splits a file into chapters needs the line, and both read the same shape.
+    """
+    mask = fence_mask(lines)
+    out: list[tuple[int, int, str]] = []
+    for index, raw in enumerate(lines):
+        if mask[index]:
+            continue
+        match = _HEADING_RE.match(raw.rstrip("\n"))
+        if match:
+            out.append((index, len(match.group(1)), match.group(2).strip()))
+    return out
+
+
+def section_span(lines: list[str], title: str) -> tuple[int, int] | None:
+    """(start, end) of the body under the first heading whose text contains `title`.
+
+    `start` is the line after the heading, `end` the line of the next heading at the same
+    or a higher level, so a section keeps its subsections. `None` when no heading matches:
+    only the caller knows whether that is a usage error or an empty target.
+    """
+    headings = heading_lines(lines)
+    for order, (line, level, text) in enumerate(headings):
+        if title not in text:
+            continue
+        end = len(lines)
+        for later, later_level, _later_title in headings[order + 1 :]:
+            if later_level <= level:
+                end = later
+                break
+        return line + 1, end
+    return None
+
+
+def iter_headings(lines: list[str]) -> list[tuple[int, str, str]]:
+    """Return (level, title, slug) for every heading outside fenced blocks."""
+    out: list[tuple[int, str, str]] = []
+    mask = fence_mask(lines)
+    for index, raw in enumerate(lines):
+        if mask[index]:
+            continue
+        m = _HEADING_RE.match(raw.rstrip("\n"))
+        if m:
+            title = m.group(2).strip()
+            out.append((len(m.group(1)), title, slugify(title)))
+    return out
+
+
+def heading_slugs(lines: list[str]) -> set[str]:
+    return {slug for _level, _title, slug in iter_headings(lines)}
+
+
+def is_external(target: str) -> bool:
+    lowered = target.strip().lower()
+    return lowered.startswith(EXTERNAL_SCHEMES)
+
+
+def iter_links(text: str) -> list[tuple[str, str]]:
+    """Return (label, target) for every inline link/image in ``text``."""
+    return [(m.group(1), m.group(2)) for m in LINK_RE.finditer(text)]
+
+
+def split_fences(text: str) -> list[str]:
+    """Split text into (non-fenced) chunks, dropping fenced code blocks."""
+    chunks: list[str] = []
+    current: list[str] = []
+    in_fence = False
+    for raw in text.split("\n"):
+        if _FENCE_RE.match(raw):
+            in_fence = not in_fence
+            if not in_fence:
+                current.append("")
+            continue
+        if not in_fence:
+            current.append(raw)
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
+
+
+_CJK_RANGE = r"\u4e00-\u9fff"
+# zero-width assertions so back-to-back boundaries all get a space
+_CJK_LATIN = re.compile(f"(?<=[{_CJK_RANGE}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{_CJK_RANGE}])")
+# Chinese numbering and reference idioms stay tight: 第3章 / §6.2 / 图 6-12 / 附录 A
+_IDIOM = re.compile(
+    r"第\d+[章节题条个张]|§\d+(?:\.\d+)*|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|附录 [A-Z]"
+)
+
+
+def _space_plain(part: str) -> str:
+    """Insert CJK/Latin spaces in one non-code segment, protecting idioms."""
+    masks: list[str] = []
+
+    def mask(match: re.Match) -> str:
+        masks.append(match.group(0))
+        return f"\x00{len(masks) - 1}\x00"
+
+    part = _IDIOM.sub(mask, part)
+    part = _CJK_LATIN.sub(" ", part)
+    return re.sub(r"\x00(\d+)\x00", lambda m: masks[int(m.group(1))], part)
+
+
+def space_cjk_latin(text: str) -> str:
+    """Insert a space between CJK characters and Latin letters/digits.
+
+    Inline code spans (``...``) and links (``[label](target)``) are left
+    untouched, and Chinese numbering idioms (第3章 / §6.2 / 图 6-12) stay tight.
+    """
+    parts = re.split(r"(`[^`]*`)", text)
+    out = []
+    for index, part in enumerate(parts):
+        if index % 2 == 1:  # inside a code span
+            out.append(part)
+            continue
+        part = re.sub(r"\[([^\]]*)\]\(([^)]*)\)", lambda m: f"[{m.group(1)}]({m.group(2)})", part)
+        out.append(_space_plain(part))
+    return "".join(out)

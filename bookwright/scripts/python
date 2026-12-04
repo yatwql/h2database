@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The project interpreter, for ad-hoc commands.
+#
+#   scripts/python - <<'PY'
+#   ...
+#   PY
+#
+# A temporary snippet written as `python` or `python3` runs the system interpreter,
+# whose pins differ from `.venv`'s (3.13 vs 3.11 here) — the same code, a different
+# answer, and nothing in the output says which one ran. This shim resolves the
+# interpreter exactly like the other wrappers (`_python.sh`) and fails the same way
+# when there is no `.venv`, so a snippet cannot silently run somewhere else.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! . "$SCRIPT_DIR/_python.sh"; then
+  exit 2
+fi
+exec "$PYTHON" "$@"

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gate": "test-redundancy",
+  "kind": "accepted",
+  "keyed_by": "kind::file::case-or-module",
+  "updated": "2026-12-02",
+  "note": "Accepted test-hygiene findings. The SUBSUMED false positives (entry-point suites) are gone: the scan now skips suites that drive main() or a subprocess.",
+  "accepted": []
+}

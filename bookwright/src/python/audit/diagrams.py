@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Audit ASCII diagrams inside ```text fenced blocks.
+
+Checks that no other gate covers:
+
+  WIDE_LINE    rendered width (CJK counts as 2 columns) exceeds the print budget
+  TRAILING_WS  trailing whitespace inside a diagram (invisible in editors,
+               visible in print when the block wraps)
+  TAB_CHAR     a tab inside a diagram (breaks column alignment)
+  MIXED_BOX    one diagram mixes box-drawing borders (─│┌┐└┘├┤) with ASCII
+               `+--+` borders, which renders ragged
+
+Width budget: book.toml -> [thresholds].ascii_max_cols.
+
+Existing violations are recorded in
+``bookwright/docs/managements/ascii-baseline.json`` so the gate only fails on NEW
+ones. After deliberately fixing or adding diagrams:
+
+  python diagrams.py --update-baseline
+
+Usage:
+  python diagrams.py                 # report; exit 1 on new violations
+  python diagrams.py --json          # machine readable
+  python diagrams.py --target 'ch3*.md'
+  python diagrams.py --update-baseline
+"""
+
+from __future__ import annotations
+
+import os as _os
+import sys as _sys
+
+# make the shared package importable when the script runs standalone
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+
+import argparse
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
+
+_ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
+_ASCII_EDGE_RE = _mdutil.TABLE_ROW_RE
+_BOX_EDGE_RE = re.compile(r"^\s*[┌└├│┏┗┣╔╚╠].*[┐┘┤│┓┛┫╗╝╣]\s*$")
+
+Violation = tuple[str, int, str, str]  # file, line, kind, detail
+
+
+display_width = _mdutil.display_width  # the rule lives in lib/_mdutil now
+
+
+_IMAGE_RE = _mdutil.IMAGE_FIGURE_RE
+
+
+def image_figures(pattern: str | None = None) -> list[tuple[str, int]]:
+    """Figure sources this gate does not judge: `![alt](path)` lines.
+
+    A picture is a legal figure source (see the diagram-upgrade design), and this gate
+    only has an opinion about ASCII width — so it counts them and says so. Silence is
+    what would be wrong: a figure that no gate looks at is a figure nobody checks.
+    """
+    found: list[tuple[str, int]] = []
+    for path in target_files(pattern):
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            if _IMAGE_RE.match(line):
+                found.append((path, lineno))
+    return found
+
+
+def text_blocks(lines: list[str]) -> list[tuple[int, list[str]]]:
+    """Return (1-based first line, lines) for ```text and bare ``` fences."""
+    blocks: list[tuple[int, list[str]]] = []
+    lang: str | None = None
+    start = 0
+    current: list[str] = []
+    for idx, raw in enumerate(lines, start=1):
+        stripped = raw.rstrip("\n")
+        if stripped.strip().startswith("```"):
+            if lang is None:
+                lang = stripped.strip()[3:].strip()
+                start = idx + 1
+                current = []
+            else:
+                if lang in ("", "text"):
+                    blocks.append((start, current))
+                lang = None
+                current = []
+            continue
+        if lang is not None:
+            current.append(stripped)
+    return blocks
+
+
+def _mixes_borders(block: list[str]) -> bool:
+    """True when one diagram uses both box-drawing and ASCII borders."""
+    has_box = any(_BOX_EDGE_RE.match(line) for line in block)
+    has_ascii = any(_ASCII_BORDER_RE.match(line) or _ASCII_EDGE_RE.match(line) for line in block)
+    return has_box and has_ascii
+
+
+def audit_file(path: str, max_cols: int) -> list[Violation]:
+    out: list[Violation] = []
+    lines = _fsutil.read_lines(path)
+    for start, block in text_blocks(lines):
+        if _mixes_borders(block):
+            out.append((path, start, "MIXED_BOX", "diagram mixes box-drawing and ASCII borders"))
+        for offset, line in enumerate(block):
+            lineno = start + offset
+            if line != line.rstrip():
+                out.append((path, lineno, "TRAILING_WS", "trailing whitespace inside diagram"))
+            if "\t" in line:
+                out.append((path, lineno, "TAB_CHAR", "tab character inside diagram"))
+            width = display_width(line)
+            if width > max_cols:
+                out.append((path, lineno, "WIDE_LINE", f"width {width} > {max_cols} columns"))
+    return out
+
+
+def target_files(pattern: str | None) -> list[str]:
+    if pattern:
+        return sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, pattern)))
+    return [p for p in _config.all_manuscript_files() if p.endswith(".md")]
+
+
+def scan(pattern: str | None = None) -> list[Violation]:
+    max_cols = int(_config.THRESHOLDS.get("ascii_max_cols", 100))
+    violations: list[Violation] = []
+    for path in target_files(pattern):
+        violations.extend(audit_file(path, max_cols))
+    return sorted(violations, key=lambda v: (v[0], v[1], v[2]))
+
+
+def _line_text(path: str, lineno: int) -> str:
+    try:
+        return _fsutil.read_lines(path)[lineno - 1].rstrip()
+    except (SystemExit, IndexError):
+        return ""
+
+
+def _key(path: str, lineno: int, kind: str) -> str:
+    digest = hashlib.sha256(_line_text(path, lineno).strip().encode("utf-8"))
+    return f"{_config.manuscript_rel(path)}::{kind}::{digest.hexdigest()[:12]}"
+
+
+def baseline_path() -> str:
+    """The accepted-violations file, resolved per call so an edition keeps its own."""
+    return _baseline.path_for("ascii")
+
+
+def save_baseline(violations: list[Violation]) -> None:
+    _baseline.save_at(
+        baseline_path(),
+        {"accepted": sorted({_key(p, line, kind) for p, line, kind, _d in violations})},
+        note="Accepted ASCII diagram violations. Refresh with --update-baseline.",
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
+    parser.add_argument(
+        "--update-baseline", action="store_true", help="record the current violations as accepted"
+    )
+    args = parser.parse_args(argv)
+
+    violations = scan(args.target)
+    pictures = image_figures(args.target)
+
+    if args.update_baseline:
+        save_baseline(violations)
+        print(
+            f"baseline updated: {len(violations)} accepted -> "
+            f"{os.path.relpath(baseline_path(), _config.TOOLCHAIN_ROOT)}"
+        )
+        return 0
+
+    accepted = _baseline.load_accepted(baseline_path())
+    new = [v for v in violations if _key(v[0], v[1], v[2]) not in accepted]
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "count": len(violations),
+                    "new": len(new),
+                    "image_figures": len(pictures),
+                    "violations": [
+                        {
+                            "file": _config.manuscript_rel(p),
+                            "line": line,
+                            "kind": kind,
+                            "detail": detail,
+                            "new": _key(p, line, kind) not in accepted,
+                        }
+                        for p, line, kind, detail in violations
+                    ],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0 if not new else 1
+
+    if not new:
+        suffix = (
+            f"，另 {len(pictures)} 个图片型图源（不受 ASCII 宽度约束，本门禁不受理）"
+            if pictures
+            else ""
+        )
+        print(f"✅ ASCII 图检查通过（已知 {len(violations)} 项在基线内{suffix}）")
+        return 0
+
+    by_kind: dict[str, int] = {}
+    for _p, _line, kind, _detail in new:
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    print("=" * 72)
+    print(
+        f"ASCII 图质量审计  新增违规：{len(new)}（已知 {len(violations) - len(new)}）  "
+        + "  ".join(f"{k}={v}" for k, v in sorted(by_kind.items()))
+    )
+    print("=" * 72)
+    for path, line, kind, detail in new[:60]:
+        print(f"  {_config.manuscript_rel(path)}:{line}  [{kind}] {detail}")
+    if len(new) > 60:
+        print(f"  ... and {len(new) - 60} more")
+    print("  (review, then: --update-baseline)")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main, sys.argv[1:]))

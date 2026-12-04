@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Scaffold a new book (or a translation) from the current one's structure.
+
+Creates a directory containing the four document-side files with the right
+division of responsibility:
+
+  data/book/book.toml   structure: identity, paths, chapter list, titles,
+                     numbering, coverage, package mapping
+  data/templates/templates.toml   prose: narrative templates (placeholders kept)
+  data/language/<code>.json    labels: section names, exercise hints, term line
+  data/config/style.json       rules: thresholds and vocabulary (starting point)
+  data/config/base.json        infrastructure: source tree, logging, budgets
+
+Usage:
+  python core/scaffold.py ../my-book --title "My Book"
+  python core/scaffold.py ../translation --lang en --title "My Book (EN)"
+  python core/scaffold.py ../copy --from-manuscript   # also copy chapters
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _config, _errors, _fsutil
+
+BOOK_TOML_TEMPLATE = """[book]
+title = "{title}"
+version = "0.1"
+merged_name = "{slug}"
+
+[project]
+display_title_en = "{title}"
+display_title_zh = "{title}"
+author = ""
+email = ""
+publisher = ""
+description = ""
+running_head = "{title}"
+breadcrumb_root = "{title}"
+
+[paths]
+dist = "dist"
+docs = "docs"
+manuscript = "{manuscript}"
+book = "{book}"
+tools = "src/python"
+cover_image = ""
+
+[chapters]
+files = ["cover.md", "ch1-overview.md"]
+front_glob = "front/*.md"
+back_glob = "back/*.md"
+
+[chapters.titles]
+"ch1-overview.md" = ["{title} Overview"]
+
+[chapters.numbering]
+"ch1-overview.md" = [1]
+
+[chapters.coverage]
+"ch1-overview.md" = [1]
+
+[chapters.packages]
+"ch1-overview.md" = []
+
+[chapters.blurbs]
+# 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
+"1" = "本书第一章的说明"
+
+[cover]
+# 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
+version_row = "源码版本"
+files_row = "源文件数"
+lines_row = "源码行数"
+test_files_row = "测试文件数"
+test_lines_row = "测试行数"
+total_row = "代码总规模"
+changed_row = "源码变更"
+"""
+
+COVER_MD = """# {title}
+
+> 版本 v0.1 · {date} · 0 行
+
+**作者：**
+**联系邮箱：**
+
+## 源代码信息
+
+| 项目 | 数据 |
+|------|------|
+| 源码版本 | 配置 `[sources]` 后由 cover_stats 写入 |
+| 源文件数 | — |
+| 源码行数 | — |
+| 测试文件数 | — |
+| 测试行数 | — |
+| 代码总规模 | — |
+| 源码变更 | — |
+"""
+
+CHAPTER_MD = """# 第1章 {title} Overview
+
+> **本章导读**：本章介绍……
+
+## 1.1 模块版图
+
+（分析后由 ingest/chapters.py 生成版图、坐标与阅读路径；此处可写导读。）
+
+## 1.9 本章小结
+
+## 1.10 常见误区
+
+- **误区**：（读者容易先入为主的理解）
+  **为什么**：（源码里的实际做法，附 `文件:行号` 或 `Class.method(`）
+
+## 1.11 延伸思考
+
+## 1.12 延展阅读
+"""
+
+
+def _language_pack(code: str) -> dict:
+    # Packaged first: a new book must not inherit whatever the current tree happens
+    # to have edited, or "which book was open" becomes part of the new book.
+    source = _config.default_path("language", "zh.json")
+    if not os.path.isfile(source):
+        tree = os.path.dirname(os.path.dirname(policy_dir()))
+        source = os.path.join(tree, "data", "language", "zh.json")
+    try:
+        pack = json.loads(_fsutil.read_text(source))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"error: invalid language pack {source}: {exc}") from exc
+    pack["code"] = code
+    return pack
+
+
+def _rel(path: str) -> str:
+    """Path of ``path`` relative to the book root (posix separators)."""
+    return os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+
+
+def rel_paths(target: str) -> dict[str, str]:
+    """Where each part of a new book goes, relative to ``target``.
+
+    A book in a container (`data/books/<name>/`) carries only what `[paths]` names:
+    its configuration sits at `book/book.toml`, the manuscript next to it, and the
+    policy, language packs and templates stay with the tree. Everywhere else the
+    standard layout applies and the values follow the active book.
+    """
+    if _config.container_dir(_config.tree_root_of(target)).rstrip(os.sep) == os.path.dirname(
+        os.path.abspath(target)
+    ):
+        shared = os.path.relpath(_config.tree_root_of(target), os.path.abspath(target))
+        return {
+            "manuscript": "manuscript",
+            "book": "book",
+            "templates": "templates",
+            "config": os.path.join(shared, "data", "config"),
+            "language": os.path.join(shared, "data", "language"),
+        }
+    return {
+        "manuscript": _rel(_config.MANUSCRIPT_DIR),
+        "book": _rel(os.path.dirname(_config.CONFIG_PATH)),
+        "templates": _rel(_config.template_dir()),
+        "config": _rel(os.path.dirname(_config.BASE_POLICY_PATH)),
+        "language": _rel(_config.LANGUAGE_DIR),
+    }
+
+
+def policy_dir() -> str:
+    """The tree's `data/config`, resolved without parsing the policy files.
+
+    Reading `_config.config_path(...)` builds the active book's `Config`, which
+    parses `base.json`/`style.json` — and the two refusals below exist precisely
+    because one of them may be broken. The directory is a path question, not a
+    policy question, so it is answered without the parse.
+    """
+    try:
+        return os.path.dirname(_config.config_path("base.json"))
+    except _config.ConfigError:
+        tree = _config.tree_root_of(_config.resolve_book_root())
+        return os.path.join(tree, "data", "config")
+
+
+def template_source() -> str:
+    """The prose template to copy into a new book, preferred from the tree.
+
+    Same reason as `policy_dir()`: the active book's `Config` is not built here, so
+    a book whose policy file will not parse can still be reported by name instead of
+    failing at an unrelated line.
+    """
+    packaged = _config.default_path("templates.toml")
+    if os.path.isfile(packaged):
+        return packaged
+    candidate = os.path.join(os.path.dirname(policy_dir()), "templates", "templates.toml")
+    return candidate if os.path.isfile(candidate) else packaged
+
+
+def _base_config() -> dict:
+    """Infrastructure config for the new book (paths, logging, budgets)."""
+    source = _config.default_path("base.json")
+    try:
+        current = json.loads(_fsutil.read_text(source))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"error: invalid base config {source}: {exc}") from exc
+    current["sources"] = {
+        # a new book declares its own language: defaulting to one would make every
+        # scaffolded book claim to analyze that ecosystem, and `languages` drives which
+        # files the digest even looks at
+        "src_main": "",
+        "languages": [],
+        "suffixes": {
+            "java": ".java",
+            "python": ".py",
+            "rust": ".rs",
+            "kotlin": ".kt",
+            "go": ".go",
+            "c": ".c",
+        },
+        "package_prefix": "",
+    }
+    current.setdefault("logging", {"level": "INFO", "dir": "logs", "retention_days": 14})
+    return current
+
+
+# Sentence-length anchors per script family. A translation needs its own numbers:
+# what reads long in Chinese reads fine in English and vice versa.
+PROSE_ANCHORS = {
+    "cjk": {
+        "avg_sentence_good": 28,
+        "avg_sentence_bad": 45,
+        "long_sentence_ratio": 8,
+        "bullet_ratio": 15,
+    },
+    "latin": {
+        "avg_sentence_good": 18,
+        "avg_sentence_bad": 30,
+        "long_sentence_ratio": 12,
+        "bullet_ratio": 18,
+    },
+}
+CJK_LANGS = ("zh", "ja", "ko")
+
+
+def _script_family(lang: str) -> str:
+    return "cjk" if lang.split("-")[0].lower() in CJK_LANGS else "latin"
+
+
+def style_for(lang: str) -> dict:
+    """A fresh style.json for the new book: same schema, no inherited vocabulary.
+
+    Structure (sections, keys) comes from the current style.json so the schema
+    gate keeps passing; everything book- or language-specific is reset:
+    terminology, banned link text, phrase lists, per-book limits and the prose
+    anchors for the target script family.
+    """
+    source = _config.default_path("style.json")
+    try:
+        style = json.loads(_fsutil.read_text(source))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"error: invalid style config {source}: {exc}") from exc
+
+    style["_note"] = f"style.json for a new book ({lang}); thresholds are a starting point"
+    family = _script_family(lang)
+    prose = style.setdefault("prose", {})
+    prose.update(PROSE_ANCHORS[family])
+
+    rules = style.setdefault("style_rules", {})
+    rules["terminology"] = []  # book-specific synonyms: start empty
+    rules["banned_link_text"] = []
+    if family != "cjk":
+        # Phrase lists below were written for Chinese prose; an English book must
+        # not inherit them or every caption would be flagged.
+        for key in ("leading_verbs", "vague_trailing"):
+            if isinstance(style.get("captions"), dict):
+                style["captions"][key] = []
+    depth = style.setdefault("content_depth", {})
+    depth["glossary_ignore"] = []
+    for section in ("limits", "thresholds"):
+        if isinstance(style.get(section), dict):
+            style[section] = {}
+    return style
+
+
+def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[str]:
+    """Create the four document-side files (and optionally the chapters)."""
+    target = os.path.abspath(target)
+    created: list[str] = []
+    slug = os.path.basename(target.rstrip(os.sep)) or "book"
+    # The two refusals run first: they name the file that will not parse, and the
+    # layout question below needs the active book's configuration to answer.
+    base_config = _base_config()
+    style_config = style_for(lang)
+    rel = rel_paths(target)
+
+    def write(rel: str, text: str) -> None:
+        path = os.path.join(target, rel)
+        _fsutil.ensure_dir(path)
+        if os.path.exists(path):
+            return
+        _fsutil.write_text(path, text)
+        created.append(rel)
+
+    write(
+        f"{rel['book']}/book.toml",
+        BOOK_TOML_TEMPLATE.format(
+            title=title, slug=slug, manuscript=rel["manuscript"], book=rel["book"]
+        ),
+    )
+    write(f"{rel['templates']}/templates.toml", _fsutil.read_text(template_source()))
+    write(
+        f"{rel['language']}/{lang}.json",
+        json.dumps(_language_pack(lang), ensure_ascii=False, indent=2) + "\n",
+    )
+    write(
+        f"{rel['config']}/base.json", json.dumps(base_config, ensure_ascii=False, indent=2) + "\n"
+    )
+    write(
+        f"{rel['config']}/style.json", json.dumps(style_config, ensure_ascii=False, indent=2) + "\n"
+    )
+    write(
+        f"{rel['manuscript']}/cover.md",
+        COVER_MD.format(title=title, date=__import__("datetime").date.today().isoformat()),
+    )
+    write(f"{rel['manuscript']}/ch1-overview.md", CHAPTER_MD.format(title=title))
+    write(f"{rel['manuscript']}/front/.keep", "")
+    write(f"{rel['manuscript']}/back/glossary.md", "# 术语表\n\n## A\n")
+    write(f"{rel['manuscript']}/back/index.md", "# 索引\n\n## A\n")
+
+    if copy_manuscript:
+        source_dir = _config.MANUSCRIPT_DIR
+        try:
+            names = sorted(os.listdir(source_dir))
+        except OSError as exc:
+            raise SystemExit(f"error: cannot list {source_dir}: {exc}") from exc
+        for name in names:
+            src = os.path.join(source_dir, name)
+            dst = os.path.join(target, *rel["manuscript"].split("/"), name)
+            if os.path.isfile(src) and not os.path.exists(dst):
+                _fsutil.write_text(dst, _fsutil.read_text(src))
+                created.append(f"{rel['manuscript']}/{name}")
+    return created
+
+
+def is_repository(source: str) -> bool:
+    """Whether the source is a git URL rather than a directory."""
+    text = source.strip()
+    return "://" in text or text.startswith("git@")
+
+
+def set_source(book_root: str, source: str) -> str:
+    """Record what the new book analyses: a repository, or a directory.
+
+    A repository is cloned into ``srcref`` later (``fetch_source.py``); a directory is
+    referenced where it lives. Either way the value belongs in the book's own
+    ``[sources]`` table, which is the file that makes this directory a book.
+    """
+    source = source.strip()
+    if not source:
+        return ""
+    key = "repo" if is_repository(source) else "src_main"
+    value = (
+        source
+        if is_repository(source)
+        else os.path.abspath(os.path.join(_config.current().root, source))
+        if not os.path.isabs(source)
+        else source
+    )
+    rel = rel_paths(book_root)
+    path = os.path.join(book_root, rel["book"], "book.toml")
+    text = _fsutil.read_text(path)
+    line = f"{key} = {json.dumps(value)}"
+    if "[sources]" in text:
+        text = text.replace("[sources]", f"[sources]\n{line}", 1)
+    else:
+        text = text.rstrip("\n") + f"\n\n[sources]\n{line}\n"
+    _fsutil.write_text(path, text)
+    return f"{key} = {value}"
+
+
+def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, list[str]]:
+    """Create a book under ``<base>/<slug>``; returns (root, created files).
+
+    The default base is the active book's ``data/book`` directory, so books created
+    from the TUI sit together and the picker finds them at once.
+    """
+    slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in name.strip().lower())
+    slug = slug.strip("-") or "book"
+    base = base_dir or os.path.join(_config.current().book_dir(), "")
+    target = os.path.abspath(os.path.join(base, slug))
+    created = scaffold(target, name.strip() or slug, "zh", copy_manuscript=False)
+    recorded = set_source(target, source)
+    if recorded:
+        created.append(recorded)
+    return target, created
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("target", help="directory for the new book")
+    parser.add_argument("--title", default="New Book", help="book title")
+    parser.add_argument("--lang", default="zh", help="language code for the pack")
+    parser.add_argument(
+        "--from-manuscript",
+        action="store_true",
+        help="also copy the current chapters as a starting point",
+    )
+    args = parser.parse_args(argv)
+
+    created = scaffold(args.target, args.title, args.lang, args.from_manuscript)
+    if not created:
+        print(f"{args.target}: nothing created (files already exist)")
+        return 0
+    print(f"created {len(created)} file(s) under {args.target}:")
+    for name in created:
+        print(f"  {name}")
+    print(
+        "\nnext: point base.json [sources].src_main at your source tree, then run bookctl analyze"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main, sys.argv[1:]))

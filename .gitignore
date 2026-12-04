@@ -19,26 +19,26 @@
 /h2web/
 .pmd
 docs/html/testOutput.html
-books/dist/*.pdf
-books/dist/*.html
-books/dist/*.epub
-books/dist/*.log
-books/dist/*.md
-books/dist/_epub*
+bookwright/dist/*.pdf
+bookwright/dist/*.html
+bookwright/dist/*.epub
+bookwright/dist/*.log
+bookwright/dist/*.md
+bookwright/dist/_epub*
 *.zip
 mdpdf.log
 __pycache__/
 .claude/worktrees/
 .claude/scratch/
-books/logs/
-books/data/archive/
+bookwright/logs/
+bookwright/data/archive/
 # 派生状态：ingest 每次重建，且含本机绝对路径
-books/data/state/
-books/test-reports/
+bookwright/data/state/
+bookwright/test-reports/
 .venv/
 
-# secrets — never committed (see books/data/config/llm_key.example.json)
-books/data/config/llm_key.json
+# secrets — never committed (see bookwright/data/config/llm_key.example.json)
+bookwright/data/config/llm_key.json
 **/llm_key.json
 .env
 .env.*
@@ -47,20 +47,27 @@ books/data/config/llm_key.json
 # coverage data is generated, never committed
 .coverage
 .coverage.*
-books/data/tmp/
+bookwright/data/tmp/
 
 # a crashed browser used to leave its core dump in the repository root
 core.*
 
-books/data/cache/
+bookwright/data/cache/
 # packaging artifacts (pip install -e . / build)
-books/build/
-books/*.egg-info/
-books/src/python/*.egg-info/
+bookwright/build/
+bookwright/*.egg-info/
+bookwright/src/python/*.egg-info/
 # cloned sources (fetch_source.py); only the README is tracked
-books/data/srcref/*
-!books/data/srcref/README.md
+bookwright/data/srcref/*
+!bookwright/data/srcref/README.md
 # 成品快照的二进制只留在本地，manifest 入库
-books/data/snapshots/*/artifacts/
+bookwright/data/snapshots/*/artifacts/
 # the release manifest is a build record, not source: the tag is the durable record
-books/dist/*.json
+bookwright/dist/*.json
+
+# per-book derived directories: scratch, cache, state, outputs
+bookwright/books/*/tmp/
+bookwright/books/*/cache/
+bookwright/books/*/state/
+bookwright/books/*/dist/
+bookwright/books/*/logs/
