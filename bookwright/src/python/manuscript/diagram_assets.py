@@ -30,6 +30,9 @@ from lib import _config, _errors, _fsutil, svgfigures
 # The caption line, then the image reference, then the marker, then the fence. Both
 # the marker and the fence are required: a picture with no ASCII source cannot be
 # regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
+# What the generator writes into `<desc>`; an asset without it was drawn by hand.
+GENERATED_MARK = "Generated from the manuscript figure"
+
 PAIR_RE = re.compile(
     r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
     r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
@@ -89,6 +92,10 @@ def drift(pattern: str | None = None) -> list[dict]:
             continue
         # `read_text` turns an unreadable asset into one message instead of a traceback
         payload = _fsutil.read_text(path)
+        if GENERATED_MARK not in payload:
+            # A hand-drawn asset is reviewed like prose, not derived from the fence:
+            # only the generated ones have to match their source byte for byte.
+            continue
         # either rendering is acceptable, as long as the file is one of them
         if payload not in (expected_body(item), expected_body(item, paths=True)):
                 out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})

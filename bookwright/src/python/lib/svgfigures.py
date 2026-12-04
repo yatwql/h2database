@@ -30,7 +30,11 @@ CELL_WIDTH = 8.4
 LINE_HEIGHT = 16
 PADDING = 12
 FONT_SIZE = 13
-FONT_FAMILY = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans Mono CJK SC', monospace"
+# Pinned to the two faces the PDF already embeds (DejaVu Sans Mono for the box
+# drawing, Droid Sans Fallback for CJK). A generic stack let Chromium pick a face whose
+# program the font weld could not merge — measured: the weld gave up and the artifact
+# grew 48%. Naming these two asks the browser to reuse what the print already has.
+FONT_FAMILY = "'DejaVu Sans Mono', 'Droid Sans Fallback', monospace"
 CJK_FROM = 0x2E80
 _RUN_RE = re.compile(r"\S+")
 
@@ -77,6 +81,7 @@ def write(body: str, path: str) -> str:
     payload = from_text(body)
     _fsutil.write_text(path, payload)
     return path
+
 
 # ── 文字转路径：图里的标签不再依赖字体 ──────────────────────────────────
 # A label drawn as `<text>` needs a font at render time, and Chromium embeds one for
