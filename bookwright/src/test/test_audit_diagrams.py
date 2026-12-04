@@ -130,5 +130,46 @@ class ImageFigureTest(unittest.TestCase):
         self.assertIn("门禁不受理", buffer.getvalue())
 
 
+class MarkerPlacementTest(unittest.TestCase):
+    """The pair form has one shape: picture, marker, fence — in that order.
+
+    A marker anywhere else pairs a picture with the wrong fence; that is how one
+    figure ended up drawing another figure's content.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "diagrams")
+
+    def write(self, body: str) -> str:
+        path = os.path.join(self.tmp, "ch1.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_a_well_placed_marker_is_clean(self):
+        path = self.write(
+            "**图 1-1: 甲**\n\n![图 1-1 甲](assets/diagrams/f.svg)\n"
+            "<!-- ascii-fallback -->\n```text\n┌──┐\n└──┘\n```\n"
+        )
+        self.assertEqual(self.mod.misplaced_markers(path), [])
+
+    def test_a_marker_with_prose_below_is_reported(self):
+        path = self.write(
+            "**图 1-1: 甲**\n\n![图 1-1 甲](assets/diagrams/f.svg)\n"
+            "<!-- ascii-fallback -->\n\n如图所示。\n\n```text\n┌──┐\n```\n"
+        )
+        found = self.mod.misplaced_markers(path)
+        self.assertEqual(len(found), 1)
+        self.assertIn("不是 ```text 围栏", found[0][3])
+
+    def test_a_marker_without_a_picture_above_is_reported(self):
+        path = self.write("**图 1-1: 甲**\n\n<!-- ascii-fallback -->\n```text\n┌──┐\n```\n")
+        found = self.mod.misplaced_markers(path)
+        self.assertEqual(len(found), 1)
+        self.assertIn("不是图片引用", found[0][3])
+
+
 if __name__ == "__main__":
     unittest.main()
