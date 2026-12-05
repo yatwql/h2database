@@ -280,20 +280,20 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
                               │  Table / Index   │
                               │  Layer           │
                               │  ⑩select index   │
-                              │  ⑪scan rows      │
-                              │  ⑫apply filter   │
+                              │  11 scan rows      │
+                              │  12 apply filter   │
                               └────────┬────────┘
                                        │
                               ┌────────┴────────┐
                               │  MVStore Layer   │
-                              │  ⑬MVMap.get()   │
-                              │  ⑭Page traversal │
+                              │  13 MVMap.get()   │
+                              │  14 Page traversal │
                               └────────┬────────┘
                                        │
                               ┌────────┴────────┐
                               │  FileSystem      │
-                              │  ⑮FileChannel    │
-                              │  ⑯disk I/O       │
+                              │  15 FileChannel    │
+                              │  16 disk I/O       │
                               └─────────────────┘
 
 步骤说明:
@@ -307,15 +307,15 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 ⑧ Select.query() → Optimizer → Plan
 ⑨ JdbcResultSet.next() 逐行获取
 ⑩ TableFilter.getBestPlanItem() 索引选择
-⑪ IndexCursor.next() 索引遍历
-⑫ ConditionAndOrN.getValue() 过滤条件求值
-⑬ MVMap.get(key) / TransactionMap.get(key)
-⑭ Page 节点二分查找
-⑮ FileChannel.read() 磁盘读取
-⑯ OS 文件系统缓存
+11  IndexCursor.next() 索引遍历
+12  ConditionAndOrN.getValue() 过滤条件求值
+13  MVMap.get(key) / TransactionMap.get(key)
+14  Page 节点二分查找
+15  FileChannel.read() 磁盘读取
+16  OS 文件系统缓存
 ```
 
-如图 1-6 所示，上图完整展示了一条 SQL 查询语句从 JDBC 接口发起到最终返回结果集的全部 16 个关键步骤（各流程的详细追踪见第5章《核心流程解读》）。值得注意的是，步骤 ③-⑧ 发生在编译期（一次性开销），步骤 ⑨-⑯ 发生在执行期（每行数据重复）。H2 的 `Prepared` 对象会缓存编译结果，重复执行时跳过 ③-⑧ 阶段。
+如图 1-6 所示，上图完整展示了一条 SQL 查询语句从 JDBC 接口发起到最终返回结果集的全部 16 个关键步骤（各流程的详细追踪见第5章《核心流程解读》）。值得注意的是，步骤 ③-⑧ 发生在编译期（一次性开销），步骤 ⑨-16  发生在执行期（每行数据重复）。H2 的 `Prepared` 对象会缓存编译结果，重复执行时跳过 ③-⑧ 阶段。
 
 **图 1-6: SQL 执行全流程层间交互矩阵**
 
@@ -494,7 +494,7 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 - **发展历程与定位**：H2 经历了从 v1.x PageStore 到 v2.x MVStore 的重大架构重构，在约 2MB 的体积内提供了完整的 SQL 标准和 JDBC 支持，是 Java 生态中最流行的嵌入式数据库之一。核心特性涵盖超轻量、零管理、多模式运行、多协议接入和兼容模式五大维度。
 - **部署模式与多协议接入**：嵌入式（Embedded）、客户端-服务器（Client-Server）和纯内存（In-Memory）三种模式共享同一引擎内核，仅接入路径不同，保证了行为完全一致。JDBC 驱动、PostgreSQL 线协议和 Web 控制台三种接入方式均可指向同一 Database 实例。
 - **八层分层架构**：按职责边界将源码划分为**接入层**（JDBC + Server）、**引擎层**（Engine）、**SQL 处理层**（Command + Expression）、**存储抽象层**（Table + Index）、**存储引擎层**（MVStore）和**文件系统层**。此六组逻辑层进一步细分为八个子层，八层模型适用于模块级分析，六组聚合适用于架构级理解。层间交互矩阵表明依赖关系是单向且严格分层的——每一层只依赖其正下方的层，不存在跳层依赖或反向依赖。
-- **跨层数据流与编译执行分离**：SQL 查询从 JDBC 接口到磁盘 I/O 的完整路径包含 16 个关键步骤，步骤 ③-⑧ 发生在编译期（一次性开销），步骤 ⑨-⑯ 发生在执行期（每行数据重复）。Prepared 对象缓存编译结果，重复执行时跳过编译阶段。
+- **跨层数据流与编译执行分离**：SQL 查询从 JDBC 接口到磁盘 I/O 的完整路径包含 16 个关键步骤，步骤 ③-⑧ 发生在编译期（一次性开销），步骤 ⑨-16  发生在执行期（每行数据重复）。Prepared 对象缓存编译结果，重复执行时跳过编译阶段。
 - **核心设计哲学**：围绕"小而全""零管理""多模式运行""兼容模式""纯 Java 可嵌入"五大理念展开。其中"小而全"通过手写 Parser（9300 行）、自定义序列化、自实现网络栈等零依赖策略实现；"零管理"通过自动创建、自动恢复、自动调优的设计达成。
 - **设计决策关联网络**：纯 Java 零依赖是最根本的顶层决策，驱动了手写 Parser、自定义序列化、自实现网络栈等一系列技术选择。分层接口隔离使 MVCC 存储引擎替换成为可能，而 MVCC 的无锁读取 + CAS（Compare-And-Swap，比较并交换原子操作）根引用设计是 OLTP 高并发性能的基础。
 
