@@ -87,6 +87,132 @@ def from_text(body: str) -> str:
     return "\n".join(out) + "\n"
 
 
+# ── 结构重画：把能推出来的形状画成框与箭头 ─────────────────────────────
+# A vectorised copy of the ASCII costs 6–25 KB because every string run is an element.
+# Three shapes can be derived from the text instead — a tree from its indentation, a
+# stack of boxes from its frame characters, a chain from its arrows — and each comes
+# out at 2–3 KB. Anything else stays vectorised: a script that pretends to draw free
+# art is worse than one that admits it cannot.
+TREE_RE = re.compile(r"^\s*[\u2502\u2503 ]*[\u251c\u2514]\u2500{2,}\s*(.+)$")
+BOX_RE = re.compile(r"^\s*\u250c[\u2500\u252c]+\u2510")
+ARROW_CHARS = "\u2192\u25b6\u25bc\u21d2"
+
+STRUCT_K = 60      # fixed cost of an `svg` wrapper + `<g>` per picture
+STRUCT_PER = 90    # bytes per element (rect/text/line), measured on three redrawn files
+
+
+def classify_shape(body: str) -> str:
+    """`tree`, `layered`, `flow` or `free`: what this ASCII block is a picture of."""
+    lines = body.rstrip("\n").split("\n")
+    tree = sum(1 for line in lines if TREE_RE.match(line))
+    boxes = sum(1 for line in lines if BOX_RE.match(line))
+    arrows = sum(body.count(char) for char in ARROW_CHARS) + body.count("-->")
+    if tree >= 3:
+        return "tree"
+    if boxes >= 2 and arrows >= 1:
+        return "layered"
+    if boxes < 2 and arrows >= 2:
+        return "flow"
+    return "free"
+
+
+def structural_elements(body: str, shape: str) -> int:
+    """How many elements the structural picture would need; 0 when it cannot be drawn."""
+    lines = body.rstrip("\n").split("\n")
+    if shape == "tree":
+        return sum(1 for line in lines if TREE_RE.match(line)) * 2  # node + its connector
+    if shape == "layered":
+        boxes = sum(1 for line in lines if BOX_RE.match(line))
+        return boxes * 2 + boxes                                 # box + label + arrow
+    if shape == "flow":
+        segments = re.split(r"\u2192|\u25b6|\u25bc|-->", body)
+        nodes = [part for part in segments if part.strip()]
+        return len(nodes) * 2
+    return 0
+
+
+def structural_bytes(body: str, shape: str) -> int:
+    """Expected size of the structural picture, from its element count."""
+    return STRUCT_K + STRUCT_PER * structural_elements(body, shape)
+
+
+def structural_from_text(body: str) -> str:
+    """A structural SVG for a tree, a boxed stack or a chain; '' for anything else.
+
+    The three shapes cover most diagrams in a source-analysis book, and deriving them
+    removes the per-run `<text>` elements that make the vectorised form expensive.
+    """
+    shape = classify_shape(body)
+    if shape == "free":
+        return ""
+    lines = body.rstrip("\n").split("\n")
+    parts: list[str] = []
+    if shape == "tree":
+        parts.extend(_tree_parts(lines))
+    elif shape == "layered":
+        parts.extend(_layered_parts(lines))
+    else:
+        parts.extend(_flow_parts(lines))
+    if not parts:
+        return ""
+    height = 40 + 26 * len(parts)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="{height}" '
+        f'viewBox="0 0 720 {height}">\n<desc>Generated from the manuscript figure: '
+        f'structural {shape}.</desc>\n<g {_group_attrs()}>\n' + "\n".join(parts) + "\n</g>\n</svg>\n"
+    )
+
+
+def _group_attrs() -> str:
+    return f'font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="#e6edf3"'
+
+
+def _tree_parts(lines: list[str]) -> list[str]:
+    parts: list[str] = []
+    row = 0
+    for line in lines:
+        match = TREE_RE.match(line)
+        if not match:
+            continue
+        depth = (line.index(next(ch for ch in line if ch in "\u251c\u2514")) // 3) + 1
+        x = 20 + depth * 28
+        y = 24 + row * 26
+        label = _escape(match.group(1).strip()[:46])
+        parts.append(f'<rect x="{x}" y="{y - 14}" width="{min(700 - x, 8 * len(label) + 16)}" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>')
+        parts.append(f'<text x="{x + 8}" y="{y}">{label}</text>')
+        row += 1
+    return parts
+
+
+def _layered_parts(lines: list[str]) -> list[str]:
+    parts: list[str] = []
+    for index, line in enumerate(lines):
+        if not BOX_RE.match(line):
+            continue
+        label = ""
+        for follow in lines[index + 1 : index + 3]:
+            inner = follow.strip("\u2502\u2503 ").strip()
+            if inner:
+                label = _escape(inner[:46])
+                break
+        y = 20 + index * 12
+        parts.append(f'<rect x="20" y="{y}" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>')
+        parts.append(f'<text x="32" y="{y + 22}">{label}</text>')
+    return parts
+
+
+def _flow_parts(lines: list[str]) -> list[str]:
+    nodes = [part.strip() for part in re.split(r"\u2192|\u25b6|\u25bc|-->", " ".join(lines)) if part.strip()]
+    parts: list[str] = []
+    for index, node in enumerate(nodes):
+        x = 20 + index * 150
+        parts.append(f'<rect x="{x}" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>')
+        parts.append(f'<text x="{x + 8}" y="52">{_escape(node[:16])}</text>')
+        if index:
+            parts.append(f'<line x1="{x - 20}" y1="47" x2="{x - 4}" y2="47" stroke="#8b949e" stroke-width="1.3"/>')
+    return parts
+
+
 def write(body: str, path: str) -> str:
     """Write the SVG for one figure; returns the path. Creates the directory."""
     payload = from_text(body)

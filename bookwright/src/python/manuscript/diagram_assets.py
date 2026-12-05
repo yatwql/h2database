@@ -47,6 +47,48 @@ PAIR_RE = re.compile(
 ALT_UNSAFE = {"(": "·", ")": "·", "（": "·", "）": "·"}
 
 
+def plan(limit: int = 20) -> int:
+    """Rank the pictures by what a structural redraw would save, and say why.
+
+    `B = V − (K + k·E)`: the bytes the current asset costs, minus what the derived
+    structure would cost. Only shapes the generator can actually draw are candidates, and
+    the order is by saved bytes — so the batch is chosen by measurement, not by taste, and
+    the same rule reads the same way in any book.
+    """
+    rows: list[tuple[int, str, str, str, int, int]] = []
+    for chapter in manuscript_files():
+        text = _fsutil.read_text(chapter)
+        for match in PAIR_RE.finditer(text):
+            figure = match.group(1).strip()
+            body = match.group("body")
+            asset = match.group("asset")
+            if not asset:
+                continue
+            path = os.path.join(_config.MANUSCRIPT_DIR, asset)
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                continue
+            shape = svgfigures.classify_shape(body)
+            if shape == "free":
+                continue
+            saving = size - svgfigures.structural_bytes(body, shape)
+            if saving > 0:
+                rows.append(
+                    (saving, os.path.basename(chapter), figure, shape, size,
+                     svgfigures.structural_bytes(body, shape))
+                )
+    rows.sort(reverse=True)
+    if not rows:
+        print("没有可脚本化重画的图（或都已足够小）")
+        return 0
+    print(f"{'图':<8}{'形态':<9}{'现在':>8}{'重画后':>8}{'可省':>8}  文件")
+    for saving, name, figure, shape, size, after in rows[:limit]:
+        print(f"{figure:<8}{shape:<9}{size:>8}{after:>8}{saving:>8}  {name}")
+    print(f"\n共 {len(rows)} 张可重画，合计可省 {sum(r[0] for r in rows)} B")
+    return 0
+
+
 def alt_text(title: str) -> str:
     """The alt text for a figure title, safe inside `![alt](src)`.
 
@@ -178,6 +220,11 @@ def main(argv: list[str] | None = None) -> int:
         help="draw the labels as outlines instead of <text> (no font needed at render time)",
     )
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
+    parser.add_argument(
+        "--plan",
+        action="store_true",
+        help="rank the pictures a structural redraw would shrink, by bytes saved",
+    )
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
@@ -197,6 +244,9 @@ def main(argv: list[str] | None = None) -> int:
         path = write_asset(item, paths=args.paths)
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
+
+    if args.plan:
+        return plan()
 
     problems = drift(args.target)
     if args.json:

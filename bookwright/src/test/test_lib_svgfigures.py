@@ -96,6 +96,36 @@ class DiagramAssetTest(unittest.TestCase):
         with open(os.path.join(self.manuscript, "ch1.md"), "w", encoding="utf-8") as handle:
             handle.write(self.CHAPTER.replace("│ 解析 │", "│ 编译 │"))
         self.assertEqual([item["reason"] for item in self.mod.drift("ch1.md")], ["stale"])
+class StructuralShapeTest(unittest.TestCase):
+    """Only the shapes a script can honestly draw get drawn; the rest stay vectorised."""
+
+    def setUp(self):
+        self.svg = _fixture.load_module(_fixture.BOOK_ROOT, "svgfigures")
+
+    def test_a_tree_is_recognised_by_its_branches(self):
+        body = "  ├── Table\n  │   ├── TableBase\n  └── MVTable\n"
+        self.assertEqual(self.svg.classify_shape(body), "tree")
+        self.assertIn("<text", self.svg.structural_from_text(body))
+
+    def test_a_stack_of_boxes_is_layered(self):
+        body = "┌────┐\n│ a  │\n└────┘\n ▼\n┌────┐\n│ b  │\n└────┘\n"
+        self.assertEqual(self.svg.classify_shape(body), "layered")
+
+    def test_a_chain_is_flow(self):
+        self.assertEqual(self.svg.classify_shape("A → B → C"), "flow")
+
+    def test_free_art_is_not_drawn(self):
+        body = "  ~~~ 自由坐标图 ~~~\n   /\\  \n"
+        self.assertEqual(self.svg.classify_shape(body), "free")
+        self.assertEqual(self.svg.structural_from_text(body), "")
+
+    def test_the_estimate_grows_with_the_element_count(self):
+        small = "  ├── a\n  ├── b\n  └── c\n"
+        big = "".join(f"  ├── n{index}\n" for index in range(12))
+        self.assertLess(
+            self.svg.structural_bytes(small, "tree"),
+            self.svg.structural_bytes(big, "tree"),
+        )
 
 
 if __name__ == "__main__":
