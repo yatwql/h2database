@@ -63,7 +63,7 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
         └─ 释放文件锁
 ```
 
-如图 4-2 所示。
+图 4-2 是 `Database` 的职责时序：元数据登记、生命周期管理与锁控制按什么顺序发生。
 
 **图 4-2: 核心职责时序**
 
@@ -111,7 +111,7 @@ private final Set<SessionLocal> userSessions;
 └──────────────────────────────────────────────────┘
 ```
 
-如图 4-3 所示。
+图 4-3 把 `Database` 的关键字段按职责分组，字段多的类先看这张图再读源码。
 
 **图 4-3: 关键字段分组**
 ```text
@@ -126,7 +126,7 @@ schemas ────→ Schema (main/info/pg_catalog)
     userSessions ──→ SessionLocal[]
 ```
 
-如图 4-4 所示。
+图 4-4 画出字段之间的依赖关系：谁初始化谁、谁持有谁的引用。
 
 **图 4-4: 字段依赖关系**
 
@@ -223,7 +223,7 @@ schemas ────→ Schema (main/info/pg_catalog)
   └──────────────────┘    └────────────────────────┘
 ```
 
-如图 4-6 所示。
+图 4-6 是 `Database` 关键方法的调用链，打开会话与关闭数据库各是一条主路径。
 
 **图 4-6: 关键方法调用链路**
 ```text
@@ -271,7 +271,7 @@ schemas ────→ Schema (main/info/pg_catalog)
   └────────────────┘
 ```
 
-如图 4-8 所示。
+图 4-8 走一遍 Meta Lock 的获取流程，持锁期间做了哪些元数据操作。
 
 **图 4-8: Meta Lock 获取流程**
 ```text
@@ -284,7 +284,7 @@ schemas ────→ Schema (main/info/pg_catalog)
   用途: 死锁诊断 & 长时间等待告警
 ```
 
-如图 4-9 所示。
+图 4-9 是 Meta Lock 的调试信息流，持锁与等待的双方都能在输出里看到。
 
 **图 4-9: Meta Lock 调试信息流**
 
@@ -322,7 +322,7 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 └────────────────────────────────────────────┘
 ```
 
-如图 4-10 所示。
+图 4-10 是 `Database` 核心职责的层次划分，三层各管一类事情。
 
 **图 4-10: 核心职责层次**
 ```text
@@ -349,7 +349,7 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
   TransactionStore → MVMap.operate()
 ```
 
-如图 4-11 所示。
+图 4-11 跟 `SessionLocal` 的数据流：命令从会话进来，结果从这里出去。
 
 **图 4-11: SessionLocal 数据流**
 
@@ -395,7 +395,7 @@ private SmallLRUCache<String, Command> queryCache;
 └──────────────────────────────────────────┘
 ```
 
-如图 4-12 所示。
+图 4-12 把 `SessionLocal` 的字段按用途分组。
 
 **图 4-12: 关键字段分组**
 ```text
@@ -416,7 +416,7 @@ private SmallLRUCache<String, Command> queryCache;
   queryCache ──→ SmallLRUCache (SQL → 预编译命令)
 ```
 
-如图 4-13 所示。
+图 4-13 是 `SessionLocal` 字段之间的依赖关系。
 
 **图 4-13: SessionLocal 字段依赖**
 
@@ -527,7 +527,7 @@ public void rollback() {
   └─────────────────────────────────────────────────────┘
 ```
 
-如图 4-15 所示。
+图 4-15 是 `SessionLocal` 关键方法的调用流。
 
 **图 4-15: 关键方法调用流**
 ```text
@@ -593,7 +593,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 └────────────────────────────────────────────────────────────┘
 ```
 
-如图 4-17 所示。
+图 4-17 是 `Store` 的核心设计概览。
 
 **图 4-17: 核心设计概览**
 ```text
@@ -616,7 +616,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
   保证: 崩溃时可从 undo log 恢复
 ```
 
-如图 4-18 所示。
+图 4-18 走写前日志（WAL）的流程：改页之前先把意图落到日志里。
 
 **图 4-18: 写前日志 (WAL) 流程**
 
@@ -667,7 +667,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 └──────────────────────────────────────────────┘
 ```
 
-如图 4-19 所示。
+图 4-19 把 `Store` 的关键字段分组。
 
 **图 4-19: 关键字段分组**
 ```text
@@ -685,7 +685,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
                     └─ Chunk [page][page]...
 ```
 
-如图 4-20 所示。
+图 4-20 是字段之间的数据流：文件、Chunk、页三层如何互相指向。
 
 **图 4-20: 字段间数据流**
 
@@ -779,7 +779,7 @@ MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：图 4-21
   └─────────────────────────────────────────────────────┘
 ```
 
-如图 4-22 所示。
+图 4-22 对比关键方法的执行流程，读与写两条路径的差别集中在这里。
 
 **图 4-22: 关键方法流程对比**
 ```text
@@ -801,7 +801,7 @@ MVStore          FileStore
      └ 版本链恢复
 ```
 
-如图 4-23 所示。
+图 4-23 是方法调用的层次结构。
 
 **图 4-23: 方法调用层次**
 
@@ -835,7 +835,7 @@ MVStore          FileStore
   └──────────┘
 ```
 
-如图 4-24 所示。
+图 4-24 跟一个 Chunk 的生命周期：创建、写入、压缩、废弃。
 
 **图 4-24: Chunk 生命周期**
 ```text
@@ -910,7 +910,7 @@ MVStore          FileStore
   未修改的 I2, L1, L3, L4 仍被新旧版本共享
 ```
 
-如图 4-27 所示。
+图 4-27 示意 COW B-Tree 的一次修改：路径上的页全部复制，旁支原样保留。
 
 **图 4-27: COW B-Tree 修改示意**
 ```text
@@ -940,7 +940,7 @@ MVStore          FileStore
   无锁读: 直接 rootRef.get(), 无 CAS 无等待
 ```
 
-如图 4-28 所示。
+图 4-28 是 CAS 重试循环：替换根引用失败就重读重算，直到成功。
 
 **图 4-28: CAS 重试循环**
 
@@ -986,7 +986,7 @@ private final AtomicReference<RootReference<K,V>> root;
   (版本链用于 MVCC 快照读和回滚)
 ```
 
-如图 4-29 所示。
+图 4-29 是 RootReference 的版本链，读线程拿到的都是链上完整的一环。
 
 **图 4-29: RootReference 版本链**
 ```text
@@ -1096,7 +1096,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
                      └─────────────┘
 ```
 
-如图 4-31 所示。
+图 4-31 是 `operate()` 的 CAS 循环流程图。
 
 **图 4-31: operate() CAS 循环流程**
 ```text
@@ -1124,7 +1124,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
            ╰────────────────╯
 ```
 
-如图 4-32 所示。
+图 4-32 是 `operate()` 的锁升级策略：先乐观试一次，失败再走悲观路径。
 
 **图 4-32: operate() 锁升级策略**
 ```text
@@ -1170,7 +1170,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
   CAS(rootRef, 旧, 新) → 后续读使用新版
 ```
 
-如图 4-33 所示。
+图 4-33 是 B-Tree 的读写轨迹，两条路径在哪个节点分岔很清楚。
 
 **图 4-33: B-Tree 读写轨迹**
 
@@ -1208,7 +1208,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
   返回旧值或 null
 ```
 
-如图 4-34 所示。
+图 4-34 是读写路径的决策流程。
 
 **图 4-34: 读写决策流程**
 
@@ -1287,7 +1287,7 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
   → MAX_OPEN_TRANSACTIONS = 255 限制并发
 ```
 
-如图 4-36 所示。
+图 4-36 是数组索引的映射关系：键、值、子节点指针三组数组如何对齐。
 
 **图 4-36: 数组索引映射关系**
 ```text
@@ -1311,7 +1311,7 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
           open 与 committing 互斥 → 可串行化保证
 ```
 
-如图 4-37 所示。
+图 4-37 是事务生命周期与 BitSet 状态变化的对应。
 
 **图 4-37: 事务生命周期与 BitSet 状态变化**
 
@@ -1357,7 +1357,7 @@ oldValue = VersionedValue<Object>
   └──────────────────────────────────────────────┘
 ```
 
-如图 4-38 所示。
+图 4-38 是 Undo Log（回滚日志，即每次修改前的旧值记录）与数据的映射关系。
 
 **图 4-38: Undo Log 与数据映射关系**
 ```text
@@ -1379,7 +1379,7 @@ oldValue = VersionedValue<Object>
   → 事务 3 的第 5 条 undo 记录
 ```
 
-如图 4-39 所示。
+图 4-39 是 Undo Log 的编码格式，每条记录怎么存。
 
 **图 4-39: Undo Log 编码格式**
 ```text
@@ -1440,7 +1440,7 @@ oldValue = VersionedValue<Object>
   └──────────────────────────────────────┘
 ```
 
-如图 4-40 所示。
+图 4-40 是 `TransactionStore` 里事务的生命周期。
 
 **图 4-40: TransactionStore 事务生命周期**
 
@@ -1503,7 +1503,7 @@ Step 1 ┌───────────────────────�
          └──────────────────────────────────┘
 ```
 
-如图 4-41 所示。
+图 4-41 是 commit 的步骤拆解。
 
 **图 4-41: commit 流程步骤**
 ```java
@@ -1564,7 +1564,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   └─────────────────┴───────────────────────────┘
 ```
 
-如图 4-43 所示。
+图 4-43 对比 commit 与 rollback 两条路径。
 
 **图 4-43: commit vs rollback 对比**
 
@@ -1603,7 +1603,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   └─────────────────────────────┘
 ```
 
-如图 4-44 所示。
+图 4-44 是 `VersionedBitSet` 的 COW 机制。
 
 **图 4-44: VersionedBitSet COW 机制**
 ```text
@@ -1625,7 +1625,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   └──────────────────────────────────────────────┘
 ```
 
-如图 4-45 所示。
+图 4-45 说明快照一致性是如何保证的。
 
 **图 4-45: 快照一致性保证**
 
@@ -1700,7 +1700,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
   → 通知 waitingSessions 队首线程
 ```
 
-如图 4-47 所示。
+图 4-47 是锁的获取与释放流程。
 
 **图 4-47: 锁获取/释放流程**
 
@@ -1734,7 +1734,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
     └─────────────────────────────────────────┘
 ```
 
-如图 4-48 所示。
+图 4-48 是锁升级的状态机。
 
 **图 4-48: 锁升级状态机**
 ```text
@@ -1750,7 +1750,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
   ✓ = 立即获得, +1 = 计数+1, ✗ = 等待
 ```
 
-如图 4-49 所示。
+图 4-49 是锁兼容性矩阵：哪种请求能拿到、哪种只能等。
 
 **图 4-49: 锁兼容性矩阵**
 
@@ -1792,7 +1792,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
        └─────────────────────────────────┘
 ```
 
-如图 4-50 所示。
+图 4-50 走 DFS 死锁检测算法。
 
 **图 4-50: 死锁检测 DFS 算法**
 ```text
@@ -1816,7 +1816,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
   选择 victim: 低优先级 A → 回滚 A, 释放 T2
 ```
 
-如图 4-51 所示。
+图 4-51 是一张死锁等待图，环就是死锁。
 
 **图 4-51: 死锁等待图**
 
@@ -1937,7 +1937,7 @@ public void removeRow(SessionLocal session, Row row) {
   └──────────────────────────────────────────────┘
 ```
 
-如图 4-53 所示。
+图 4-53 对比数据变更方法的调用链，插入、更新、删除三条路径各有自己的入口。
 
 **图 4-53: 数据变更方法调用链对比**
 ```text
@@ -1948,7 +1948,7 @@ public void removeRow(SessionLocal session, Row row) {
   逆向删除避免索引引用已删除的行
 ```
 
-如图 4-54 所示。
+图 4-54 标出索引更新的方向：主索引与二级索引向哪一侧传播。
 
 **图 4-54: 索引更新方向**
 
@@ -2127,7 +2127,7 @@ public void removeRow(SessionLocal session, Row row) {
                    LocalResult → 返回给客户端
 ```
 
-如图 5-1 所示。
+图 5-1 是 SELECT 查询类型的分发树，语句形状决定了走哪条执行路径。
 
 **图 5-1: SELECT 查询类型分发树**
 
@@ -2220,7 +2220,7 @@ Parser.parse(sql) → Select
                    (执行计划)
 ```
 
-如图 5-3 所示。
+图 5-3 是优化器与执行计划的衔接关系。
 
 **图 5-3: 优化器与执行计划**
 
@@ -2264,7 +2264,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
   └──────────────────────────────────────────────────┘
 ```
 
-如图 5-4 所示。
+图 5-4 是 `queryWithoutCache` 的执行上下文。
 
 **图 5-4: queryWithoutCache 执行上下文**
 ```text
@@ -2288,7 +2288,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
   └──────────────────────────────────────────────┘
 ```
 
-如图 5-5 所示。
+图 5-5 讲 `LazyResultQueryFlat` 的工作原理：只有取下一行时才真正驱动执行。
 
 **图 5-5: LazyResultQueryFlat 工作原理**
 
@@ -2353,7 +2353,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
   区别: VALUES 批量逐行, SELECT 流式回调
 ```
 
-如图 5-6 所示。
+图 5-6 对比 INSERT VALUES 与 INSERT SELECT 两种写法在执行路径上的差别。
 
 **图 5-6: INSERT VALUES vs INSERT SELECT 对比**
 
@@ -2417,7 +2417,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
                    └── MVMap.operate()
 ```
 
-如图 5-7 所示。
+图 5-7 是 INSERT 的关键调用链。
 
 **图 5-7: INSERT 关键调用链**
 ```text
@@ -2434,7 +2434,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
   AFTER 语句级触发器 (statement-level, INSERT=false)
 ```
 
-如图 5-8 所示。
+图 5-8 是触发器的执行顺序。
 
 **图 5-8: 触发器执行顺序**
 
@@ -2508,7 +2508,7 @@ private long insertRows() {
   return rowNumber
 ```
 
-如图 5-9 所示。
+图 5-9 是 `insertRows` 的分支逻辑。
 
 **图 5-9: insertRows 分支逻辑**
 ```text
@@ -2537,7 +2537,7 @@ private long insertRows() {
   └─────────────┘
 ```
 
-如图 5-10 所示。
+图 5-10 跟 INSERT 过程中的状态变化。
 
 **图 5-10: INSERT 状态变化**
 
@@ -2597,7 +2597,7 @@ private long insertRows() {
   优势: 先在无锁阶段收集, 再批量执行写操作
 ```
 
-如图 5-11 所示。
+图 5-11 说明 UPDATE 的两阶段执行：先定位旧行，再写入新行。
 
 **图 5-11: UPDATE 两阶段执行**
 
@@ -2679,7 +2679,7 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
   key 保持不变, version 递增
 ```
 
-如图 5-13 所示。
+图 5-13 对比 UPDATE 前后的行状态。
 
 **图 5-13: UPDATE 前后行状态**
 
@@ -2723,7 +2723,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
   registerTableAsUpdated()
 ```
 
-如图 5-14 所示。
+图 5-14 讲 `updateRow` 里索引更新的细节。
 
 **图 5-14: updateRow 索引更新细节**
 ```text
@@ -2743,7 +2743,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
   └──────────────────────────────────┘
 ```
 
-如图 5-15 所示。
+图 5-15 是索引更新策略的选择。
 
 **图 5-15: 索引更新策略**
 
@@ -2800,7 +2800,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
   └─────────────────────────────────────────────┘
 ```
 
-如图 5-16 所示。
+图 5-16 是 DELETE 的两阶段执行，与 UPDATE 是同一套模式。
 
 **图 5-16: DELETE 两阶段执行 (与 UPDATE 同模式)**
 
@@ -2873,7 +2873,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   避免孤立引用指向已删除的行
 ```
 
-如图 5-18 所示。
+图 5-18 是 DELETE 时索引的遍历方向。
 
 **图 5-18: DELETE 索引遍历方向**
 ```text
@@ -2905,7 +2905,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   └────────────────────────────────────┘
 ```
 
-如图 5-19 所示。
+图 5-19 是 DELETE 的完整调用链。
 
 **图 5-19: DELETE 完整调用链**
 
@@ -2938,7 +2938,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   └────────────────────────────────────┘
 ```
 
-如图 5-20 所示。
+图 5-20 从删除标记走到物理回收。
 
 **图 5-20: 删除标记 → 物理回收**
 ```text
@@ -2953,7 +2953,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   └──────────────┴──────────────────────────┴────────────────────┘
 ```
 
-如图 5-21 所示。
+图 5-21 对比逻辑删除与物理删除。
 
 **图 5-21: 逻辑删除 vs 物理删除**
 
@@ -3042,7 +3042,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   └────────────────────────────────────────────────────────────┘
 ```
 
-如图 5-22 所示。
+图 5-22 是 COMMIT 的三阶段。
 
 **图 5-22: COMMIT 三阶段**
 
@@ -3089,7 +3089,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
   → operationId == NO_OP → 直接返回 currentValue
 ```
 
-如图 5-23 所示。
+图 5-23 是版本值（`VersionedValue`）的状态变迁，它的完整结构见第 6 章。
 
 **图 5-23: VersionedValue 状态变迁**
 ```text
@@ -3109,7 +3109,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
   └────────────────────────────────────────────┘
 ```
 
-如图 5-24 所示。
+图 5-24 列出 MVCC 的可见性规则，按事务版本判断这条值能不能看见。
 
 **图 5-24: MVCC 可见性规则**
 
@@ -3154,7 +3154,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
                 └── ABORT (跳过, 不处理)
 ```
 
-如图 5-25 所示。
+图 5-25 是 `CommitDecisionMaker` 的决策树。
 
 **图 5-25: CommitDecisionMaker 决策树**
 ```text
@@ -3172,7 +3172,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
   → 所有事务都能读到 B
 ```
 
-如图 5-26 所示。
+图 5-26 走一遍 CDM 的执行过程。
 
 **图 5-26: CDM 执行过程**
 
@@ -3268,7 +3268,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
   └────────────────────────────────────────────────────────────┘
 ```
 
-如图 5-27 所示。
+图 5-27 是 ROLLBACK 的三阶段。
 
 **图 5-27: ROLLBACK 三阶段**
 ```text
@@ -3290,7 +3290,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
   UPDATE x=1→2 → undo: oldValue=1 → PUT x=1
 ```
 
-如图 5-28 所示。
+图 5-28 是 `rollbackTo` 的恢复策略。
 
 **图 5-28: rollbackTo 恢复策略**
 
@@ -3368,7 +3368,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
        └── 执行实际的 map.operate()
 ```
 
-如图 5-29 所示。
+图 5-29 是 RDM 的决策树。
 
 **图 5-29: RDM 决策树**
 ```text
@@ -3385,7 +3385,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
   回滚: 先恢复 x=2→1, 再删除 x (依赖正确的最终状态)
 ```
 
-如图 5-30 所示。
+图 5-30 标出 Undo Log（回滚日志，即每次修改前的旧值记录）的遍历方向：回滚必须从后往前。
 
 **图 5-30: Undo Log 遍历方向**
 
@@ -3497,7 +3497,7 @@ int getFillRate() {
   → 填充率 44%, 低于阈值 → 触发 compact
 ```
 
-如图 5-32 所示。
+图 5-32 是 `FreeSpaceBitSet` 的位图示意。
 
 **图 5-32: FreeSpaceBitSet 位图示意**
 ```text
@@ -3515,7 +3515,7 @@ int getFillRate() {
   保留     compact     compact
 ```
 
-如图 5-33 所示。
+图 5-33 讲填充率如何决定压缩是否发生。
 
 **图 5-33: 填充率与压缩决策**
 ```text
@@ -3536,7 +3536,7 @@ int getFillRate() {
   (最低填充率优先, 最大空间回收效率)
 ```
 
-如图 5-34 所示。
+图 5-34 是 Chunk 填充率与 compact 选择的对应关系。
 
 **图 5-34: Chunk 填充率与 compact 选择**
 
@@ -3570,7 +3570,7 @@ int getFillRate() {
                 └── getFillRate() [222] ← 填充率计算
 ```
 
-如图 5-35 所示。
+图 5-35 是 Compaction 相关的类层次结构。
 
 **图 5-35: Compaction 类层次结构**
 ```text
@@ -3590,7 +3590,7 @@ int getFillRate() {
              └── 填充率计算 → 决定是否 compact
 ```
 
-如图 5-36 所示。
+图 5-36 是整理流程的关键文件调用链。
 
 **图 5-36: 关键文件调用链**
 
@@ -3632,7 +3632,7 @@ Phase 2: compactMoveChunks() — 合并 + truncate
   └──────────────────────────────────────────────┘
 ```
 
-如图 5-37 所示。
+图 5-37 列出衡量空间整理效果的指标。
 
 **图 5-37: 空间整理效果指标**
 
@@ -3703,7 +3703,7 @@ Step 6: 截断文件
   └─────────────────────────────────────────────┘
 ```
 
-如图 5-38 所示。
+图 5-38 概览 Chunk 压缩的六个步骤。
 
 **图 5-38: Chunk 压缩 6 步流程概览**
 ```text
@@ -3720,7 +3720,7 @@ Step 6: 截断文件
   权重: 填充率(40%) + 大小(35%) + 位置(25%)
 ```
 
-如图 5-39 所示。
+图 5-39 是 Chunk 选择的优先级顺序。
 
 **图 5-39: Chunk 选择优先级**
 
@@ -3788,7 +3788,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
              └── NO → 跳过 (填充率充足)
 ```
 
-如图 5-40 所示。
+图 5-40 是 `doHousekeeping` 的决策流程。
 
 **图 5-40: doHousekeeping 决策流程**
 ```text
@@ -3805,7 +3805,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
   Chunk 填充率低 = Chunk 内 page 利用率低
 ```
 
-如图 5-41 所示。
+图 5-41 对比两种整理策略的取舍。
 
 **图 5-41: 两种整理策略对比**
 
@@ -3891,7 +3891,7 @@ TransactionMap.get(key)
        └─ YES → return currentValue
 ```
 
-如图 5-42 所示。
+图 5-42 是 MVCC 的可见性判断流程。
 
 **图 5-42: MVCC 可见性判断流程**
 ```text
@@ -3912,7 +3912,7 @@ TransactionMap.get(key)
   prevCT == curCT → 一致! 返回
 ```
 
-如图 5-43 所示。
+图 5-43 是 `useSnapshot` 的一致性自旋：读到的版本对不上就重试。
 
 **图 5-43: useSnapshot 一致性自旋**
 
@@ -3957,7 +3957,7 @@ TransactionMap.get(key)
   └─────────────────────────────────────┘
 ```
 
-如图 5-44 所示。
+图 5-44 是可见性判断的决策树。
 
 **图 5-44: 可见性决策树**
 ```text
@@ -3980,7 +3980,7 @@ TransactionMap.get(key)
   └──────────────┘           └──────────────────┘
 ```
 
-如图 5-45 所示。
+图 5-45 示意读已提交这一隔离级别下每次读取看到的数据；隔离级别指的是并发事务之间互相看见对方修改的约定。
 
 **图 5-45: 读已提交隔离级别示意图**
 
@@ -4032,7 +4032,7 @@ MVMap.get(key)
   └─────────────────────────────────────────────┘
 ```
 
-如图 5-46 所示。
+图 5-46 用一个例子走一遍 B-Tree 的搜索路径。
 
 **图 5-46: B-Tree 搜索路径示例**
 ```text
@@ -4063,7 +4063,7 @@ MVMap.get(key)
   └───────────────────────────────────────────┘
 ```
 
-如图 5-47 所示。
+图 5-47 是 Page 结构的层级关系。
 
 **图 5-47: Page 结构层级**
 
@@ -4116,7 +4116,7 @@ MVSecondaryIndex.find(session, searchRow)
   └────────────────────────────────────────────┘
 ```
 
-如图 5-48 所示。
+图 5-48 是读取路径的调用栈层次。
 
 **图 5-48: 读取调用栈层次**
 ```text
@@ -4141,7 +4141,7 @@ MVSecondaryIndex.find(session, searchRow)
   二级索引需要回表, 比主索引多一次 B-Tree 查找
 ```
 
-如图 5-49 所示。
+图 5-49 对比主索引与二级索引的读取路径，后者多一次回表。
 
 **图 5-49: 主索引 vs 二级索引读取路径**
 
@@ -4189,7 +4189,7 @@ MVSecondaryIndex.find(session, searchRow)
   └──────────────────────┘
 ```
 
-如图 5-50 所示。
+图 5-50 是 `useSnapshot` 自旋锁的原理。
 
 **图 5-50: useSnapshot 自旋锁原理**
 ```text

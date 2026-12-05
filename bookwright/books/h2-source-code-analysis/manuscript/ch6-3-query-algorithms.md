@@ -1605,11 +1605,9 @@ R-Tree 分裂算法的两种策略：
     数据高度重叠时 Quadratic 提升明显
 ```
 
-如图 6-84 所示。
-
 **图 6-84: Linear vs Quadratic 种子选择对比**
 
-图 6-85 对比 Linear 与 Quadratic 两种种子选择分出来的页面质量。
+图 6-84 把两种种子选择放在同一组对象上：Linear 只扫一遍挑最远的两个，Quadratic 反复挑使重叠面积增长最小的那一对。图 6-85 则比较两者分出来的页面质量。
 **图 6-85: 分裂结果的质量差异**
 Linear Split 和 Quadratic Split 分组结果及 MBR 重叠对比:
 
