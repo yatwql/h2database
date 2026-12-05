@@ -42,6 +42,9 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 └──────────────────────────────────────┘
 ```
 **图 4-1: 核心职责层次**
+![图 4-1: 核心职责层次](assets/diagrams/fig-4-1.svg)
+<!-- ascii-fallback -->
+
 ```text
 外部请求 → Database
   │
@@ -114,6 +117,9 @@ private final Set<SessionLocal> userSessions;
 图 4-3 把 `Database` 的关键字段按职责分组，字段多的类先看这张图再读源码。
 
 **图 4-3: 关键字段分组**
+![图 4-3: 关键字段分组](assets/diagrams/fig-4-3.svg)
+<!-- ascii-fallback -->
+
 ```text
 schemas ────→ Schema (main/info/pg_catalog)
        │
@@ -226,6 +232,9 @@ schemas ────→ Schema (main/info/pg_catalog)
 图 4-6 是 `Database` 关键方法的调用链，打开会话与关闭数据库各是一条主路径。
 
 **图 4-6: 关键方法调用链路**
+![图 4-6: 关键方法调用链路](assets/diagrams/fig-4-6.svg)
+<!-- ascii-fallback -->
+
 ```text
   外部调用层
       │
@@ -274,6 +283,9 @@ schemas ────→ Schema (main/info/pg_catalog)
 图 4-8 走一遍 Meta Lock 的获取流程，持锁期间做了哪些元数据操作。
 
 **图 4-8: Meta Lock 获取流程**
+![图 4-8: Meta Lock 获取流程](assets/diagrams/fig-4-8.svg)
+<!-- ascii-fallback -->
+
 ```text
   ┌──────────────────────────────────────────────┐
   │  持有者线程: Thread-1 (正在执行 addTable)    │
@@ -325,6 +337,9 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 图 4-10 是 `Database` 核心职责的层次划分，三层各管一类事情。
 
 **图 4-10: 核心职责层次**
+![图 4-10: 核心职责层次](assets/diagrams/fig-4-10.svg)
+<!-- ascii-fallback -->
+
 ```text
      │
      ▼
@@ -398,6 +413,9 @@ private SmallLRUCache<String, Command> queryCache;
 图 4-12 把 `SessionLocal` 的字段按用途分组。
 
 **图 4-12: 关键字段分组**
+![图 4-12: 关键字段分组](assets/diagrams/fig-4-12.svg)
+<!-- ascii-fallback -->
+
 ```text
      │
      ├── INIT ──→ RUNNING ──→ BLOCKED
@@ -530,6 +548,9 @@ public void rollback() {
 图 4-15 是 `SessionLocal` 关键方法的调用流。
 
 **图 4-15: 关键方法调用流**
+![图 4-15: 关键方法调用流](assets/diagrams/fig-4-15.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌─────────────────────┬─────────────────────────────┐
 │  commit(ddl)        │  rollback()                 │
@@ -596,6 +617,9 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 图 4-17 是 `Store` 的核心设计概览。
 
 **图 4-17: 核心设计概览**
+![图 4-17: 核心设计概览](assets/diagrams/fig-4-17.svg)
+<!-- ascii-fallback -->
+
 ```text
      │
      ▼
@@ -670,6 +694,9 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 图 4-19 把 `Store` 的关键字段分组。
 
 **图 4-19: 关键字段分组**
+![图 4-19: 关键字段分组](assets/diagrams/fig-4-19.svg)
+<!-- ascii-fallback -->
+
 ```text
      │  name.1 → mapId=1
      │  root.1 → pagePos
@@ -782,6 +809,9 @@ MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：图 4-21
 图 4-22 对比关键方法的执行流程，读与写两条路径的差别集中在这里。
 
 **图 4-22: 关键方法流程对比**
+![图 4-22: 关键方法流程对比](assets/diagrams/fig-4-22.svg)
+<!-- ascii-fallback -->
+
 ```text
      │
   ┌──┴───────────────┐
@@ -838,6 +868,9 @@ MVStore          FileStore
 图 4-24 跟一个 Chunk 的生命周期：创建、写入、压缩、废弃。
 
 **图 4-24: Chunk 生命周期**
+![图 4-24: Chunk 生命周期](assets/diagrams/fig-4-24.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
 │ 创建    │  存活  │ 压缩中  │ 已释放  │ 重用   │        │
@@ -898,6 +931,9 @@ MVStore          FileStore
 
 
 **图 4-26: 无锁读 + COW 写**
+![图 4-26: 无锁读 + COW 写](assets/diagrams/fig-4-26.svg)
+<!-- ascii-fallback -->
+
 ```text
       [R]                          [R']
      /   \                        /   \
@@ -913,6 +949,9 @@ MVStore          FileStore
 图 4-27 示意 COW B-Tree 的一次修改：路径上的页全部复制，旁支原样保留。
 
 **图 4-27: COW B-Tree 修改示意**
+![图 4-27: COW B-Tree 修改示意](assets/diagrams/fig-4-27.svg)
+<!-- ascii-fallback -->
+
 ```text
   并发写入时 CAS 失败 → 自动重试
 
@@ -989,6 +1028,9 @@ private final AtomicReference<RootReference<K,V>> root;
 图 4-29 是 RootReference 的版本链，读线程拿到的都是链上完整的一环。
 
 **图 4-29: RootReference 版本链**
+![图 4-29: RootReference 版本链](assets/diagrams/fig-4-29.svg)
+<!-- ascii-fallback -->
+
 ```text
   MVMap
   ┌────────────────────────────────────┐
@@ -1099,6 +1141,9 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 图 4-31 是 `operate()` 的 CAS 循环流程图。
 
 **图 4-31: operate() CAS 循环流程**
+![图 4-31: operate·· CAS 循环流程](assets/diagrams/fig-4-31.svg)
+<!-- ascii-fallback -->
+
 ```text
   自旋次数     操作
   ───────── ──────────────────────
@@ -1127,6 +1172,9 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 图 4-32 是 `operate()` 的锁升级策略：先乐观试一次，失败再走悲观路径。
 
 **图 4-32: operate() 锁升级策略**
+![图 4-32: operate·· 锁升级策略](assets/diagrams/fig-4-32.svg)
+<!-- ascii-fallback -->
+
 ```text
      MVMap<K,V> (ConcurrentMap)
      ┌─────────────────────────────────────┐
@@ -1275,6 +1323,9 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 
 
 **图 4-35: 核心数据结构关系**
+![图 4-35: 核心数据结构关系](assets/diagrams/fig-4-35.svg)
+<!-- ascii-fallback -->
+
 ```text
   事务 ID = 1:
   openTransactions.bit[1] = 1 (打开)
@@ -1294,6 +1345,9 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 图 4-36 是数组索引的映射关系：键、值、子节点指针三组数组如何对齐。
 
 **图 4-36: 数组索引映射关系**
+![图 4-36: 数组索引映射关系](assets/diagrams/fig-4-36.svg)
+<!-- ascii-fallback -->
+
 ```text
   并发事务在数据结构中的状态变迁:
 
@@ -1364,6 +1418,9 @@ oldValue = VersionedValue<Object>
 图 4-38 是 Undo Log（回滚日志，即每次修改前的旧值记录）与数据的映射关系。
 
 **图 4-38: Undo Log 与数据映射关系**
+![图 4-38: Undo Log 与数据映射关系](assets/diagrams/fig-4-38.svg)
+<!-- ascii-fallback -->
+
 ```text
   opId (long, 64 bit)
   ┌──────────────┬────────────────────────────────┐
@@ -1386,6 +1443,9 @@ oldValue = VersionedValue<Object>
 图 4-39 是 Undo Log 的编码格式，每条记录怎么存。
 
 **图 4-39: Undo Log 编码格式**
+![图 4-39: Undo Log 编码格式](assets/diagrams/fig-4-39.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │                    TransactionStore                          │
@@ -1555,6 +1615,9 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 
 
 **图 4-42: rollbackTo 流程**
+![图 4-42: rollbackTo 流程](assets/diagrams/fig-4-42.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌─────────────────┬───────────────────────────┐
   │   COMMIT        │   ROLLBACK                │
@@ -1613,6 +1676,9 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 图 4-44 是 `VersionedBitSet` 的 COW 机制。
 
 **图 4-44: VersionedBitSet COW 机制**
+![图 4-44: VersionedBitSet COW 机制](assets/diagrams/fig-4-44.svg)
+<!-- ascii-fallback -->
+
 ```text
   while (true) {
       prev = committingTransactions  // 读 A
@@ -1685,6 +1751,9 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 
 **图 4-46: MVTable 锁模型结构**
+![图 4-46: MVTable 锁模型结构](assets/diagrams/fig-4-46.svg)
+<!-- ascii-fallback -->
+
 ```text
   请求读锁:
   检查 lockExclusiveSession == null?
@@ -1744,6 +1813,9 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 图 4-48 是锁升级的状态机。
 
 **图 4-48: 锁升级状态机**
+![图 4-48: 锁升级状态机](assets/diagrams/fig-4-48.svg)
+<!-- ascii-fallback -->
+
 ```text
          ┌─────┬─────┬─────┐
          │ 无  │  S  │  X  │
@@ -1802,6 +1874,9 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 图 4-50 走 DFS 死锁检测算法。
 
 **图 4-50: 死锁检测 DFS 算法**
+![图 4-50: 死锁检测 DFS 算法](assets/diagrams/fig-4-50.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌─────┐          ┌─────┐
   │ T1  │◄──等待───│  A  │
@@ -1947,6 +2022,9 @@ public void removeRow(SessionLocal session, Row row) {
 图 4-53 对比数据变更方法的调用链，插入、更新、删除三条路径各有自己的入口。
 
 **图 4-53: 数据变更方法调用链对比**
+![图 4-53: 数据变更方法调用链对比](assets/diagrams/fig-4-53.svg)
+<!-- ascii-fallback -->
+
 ```text
   添加行 (addRow):           删除行 (removeRow):
   主索引 → 二级索引 1 → 2    二级索引 N → ... → 1 → 主索引
@@ -2204,6 +2282,9 @@ Parser.java:485 ──→ Select (对象)
 
 
 **图 5-2: 关键文件调用链**
+![图 5-2: 关键文件调用链](assets/diagrams/fig-5-2.svg)
+<!-- ascii-fallback -->
+
 ```text
 Parser.parse(sql) → Select
        │
@@ -2274,6 +2355,9 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 图 5-4 是 `queryWithoutCache` 的执行上下文。
 
 **图 5-4: queryWithoutCache 执行上下文**
+![图 5-4: queryWithoutCache 执行上下文](assets/diagrams/fig-5-4.svg)
+<!-- ascii-fallback -->
+
 ```text
        │
        ▼
@@ -2427,6 +2511,9 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 图 5-7 是 INSERT 的关键调用链。
 
 **图 5-7: INSERT 关键调用链**
+![图 5-7: INSERT 关键调用链](assets/diagrams/fig-5-7.svg)
+<!-- ascii-fallback -->
+
 ```text
        │
        ▼
@@ -2518,6 +2605,9 @@ private long insertRows() {
 图 5-9 是 `insertRows` 的分支逻辑。
 
 **图 5-9: insertRows 分支逻辑**
+![图 5-9: insertRows 分支逻辑](assets/diagrams/fig-5-9.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌─────────────┐
   │ 检查权限     │ → 用户无权限 → 抛出异常
@@ -2666,6 +2756,9 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 
 
 **图 5-12: UPDATE 文件依赖关系**
+![图 5-12: UPDATE 文件依赖关系](assets/diagrams/fig-5-12.svg)
+<!-- ascii-fallback -->
+
 ```text
   更新前:
   Row (id=1, key=100, version=3)
@@ -2733,6 +2826,9 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 图 5-14 讲 `updateRow` 里索引更新的细节。
 
 **图 5-14: updateRow 索引更新细节**
+![图 5-14: updateRow 索引更新细节](assets/diagrams/fig-5-14.svg)
+<!-- ascii-fallback -->
+
 ```text
   主索引 (Primary Index):
   ┌──────────────────────────────────┐
@@ -2870,6 +2966,9 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 
 
 **图 5-17: DELETE 文件引用层级**
+![图 5-17: DELETE 文件引用层级](assets/diagrams/fig-5-17.svg)
+<!-- ascii-fallback -->
+
 ```text
   正向添加 (addRow):                 逆向删除 (removeRow):
   主索引 → 二级索引1 → 二级索引2    二级索引2 → 二级索引1 → 主索引
@@ -2883,6 +2982,9 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 图 5-18 是 DELETE 时索引的遍历方向。
 
 **图 5-18: DELETE 索引遍历方向**
+![图 5-18: DELETE 索引遍历方向](assets/diagrams/fig-5-18.svg)
+<!-- ascii-fallback -->
+
 ```text
        │
        ▼
@@ -2948,6 +3050,9 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 图 5-20 从删除标记走到物理回收。
 
 **图 5-20: 删除标记 → 物理回收**
+![图 5-20: 删除标记 → 物理回收](assets/diagrams/fig-5-20.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────┬──────────────────────────┬────────────────────┐
   │              │  逻辑删除                │  物理删除           │
@@ -3099,6 +3204,9 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 图 5-23 是版本值（`VersionedValue`）的状态变迁，它的完整结构见第 6 章。
 
 **图 5-23: VersionedValue 状态变迁**
+![图 5-23: VersionedValue 状态变迁](assets/diagrams/fig-5-23.svg)
+<!-- ascii-fallback -->
+
 ```text
   ┌────────────────────────────────────────────┐
   │ VersionedValue {                           │
@@ -3164,6 +3272,9 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 图 5-25 是 `CommitDecisionMaker` 的决策树。
 
 **图 5-25: CommitDecisionMaker 决策树**
+![图 5-25: CommitDecisionMaker 决策树](assets/diagrams/fig-5-25.svg)
+<!-- ascii-fallback -->
+
 ```text
   ┌─────────────────────────────────────────────┐
   │ for each Record(mapId, key, oldValue):      │
@@ -3278,6 +3389,9 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 图 5-27 是 ROLLBACK 的三阶段。
 
 **图 5-27: ROLLBACK 三阶段**
+![图 5-27: ROLLBACK 三阶段](assets/diagrams/fig-5-27.svg)
+<!-- ascii-fallback -->
+
 ```text
   恢复前:
   ┌────────────────────────────────────────────┐
@@ -3378,6 +3492,9 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 图 5-29 是 RDM 的决策树。
 
 **图 5-29: RDM 决策树**
+![图 5-29: RDM 决策树](assets/diagrams/fig-5-29.svg)
+<!-- ascii-fallback -->
+
 ```text
   正向遍历 (COMMIT):
   logId: 0 → 1 → 2 → ... → N
@@ -3510,6 +3627,9 @@ int getFillRate() {
 图 5-32 是 `FreeSpaceBitSet` 的位图示意。
 
 **图 5-32: FreeSpaceBitSet 位图示意**
+![图 5-32: FreeSpaceBitSet 位图示意](assets/diagrams/fig-5-32.svg)
+<!-- ascii-fallback -->
+
 ```text
   填充率区间        操作
   ──────────── ────────────────────
@@ -3528,6 +3648,9 @@ int getFillRate() {
 图 5-33 讲填充率如何决定压缩是否发生。
 
 **图 5-33: 填充率与压缩决策**
+![图 5-33: 填充率与压缩决策](assets/diagrams/fig-5-33.svg)
+<!-- ascii-fallback -->
+
 ```text
   文件中的连续 Chunk 及其填充率:
 
@@ -3583,6 +3706,9 @@ int getFillRate() {
 图 5-35 是 Compaction 相关的类层次结构。
 
 **图 5-35: Compaction 类层次结构**
+![图 5-35: Compaction 类层次结构](assets/diagrams/fig-5-35.svg)
+<!-- ascii-fallback -->
+
 ```text
        │
        ▼
@@ -3716,6 +3842,9 @@ Step 6: 截断文件
 图 5-38 概览 Chunk 压缩的六个步骤。
 
 **图 5-38: Chunk 压缩 6 步流程概览**
+![图 5-38: Chunk 压缩 6 步流程概览](assets/diagrams/fig-5-38.svg)
+<!-- ascii-fallback -->
+
 ```text
   低填充率 + 大 Chunk = 高优先级
   ┌─────┬──────┬──────────┬────────┐
@@ -3801,6 +3930,9 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
 图 5-40 是 `doHousekeeping` 的决策流程。
 
 **图 5-40: doHousekeeping 决策流程**
+![图 5-40: doHousekeeping 决策流程](assets/diagrams/fig-5-40.svg)
+<!-- ascii-fallback -->
+
 ```text
   ┌──────────────────┬─────────────────────┬────────────────────┐
   │ 策略             │ 条件                │ 操作               │
@@ -3904,6 +4036,9 @@ TransactionMap.get(key)
 图 5-42 是 MVCC 的可见性判断流程。
 
 **图 5-42: MVCC 可见性判断流程**
+![图 5-42: MVCC 可见性判断流程](assets/diagrams/fig-5-42.svg)
+<!-- ascii-fallback -->
+
 ```text
   场景: 并发提交导致 root 和 committingTransactions 不一致
 
@@ -3970,6 +4105,9 @@ TransactionMap.get(key)
 图 5-44 是可见性判断的决策树。
 
 **图 5-44: 可见性决策树**
+![图 5-44: 可见性决策树](assets/diagrams/fig-5-44.svg)
+<!-- ascii-fallback -->
+
 ```text
   事务 Tx1:                      事务 Tx2:
   UPDATE t SET x=2                SELECT x FROM t
@@ -4045,6 +4183,9 @@ MVMap.get(key)
 图 5-46 用一个例子走一遍 B-Tree 的搜索路径。
 
 **图 5-46: B-Tree 搜索路径示例**
+![图 5-46: B-Tree 搜索路径示例](assets/diagrams/fig-5-46.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌─ RootReference ─────────────────────────────┐
   │  root: Page<K,V> (根)                      │
@@ -4129,6 +4270,9 @@ MVSecondaryIndex.find(session, searchRow)
 图 5-48 是读取路径的调用栈层次。
 
 **图 5-48: 读取调用栈层次**
+![图 5-48: 读取调用栈层次](assets/diagrams/fig-5-48.svg)
+<!-- ascii-fallback -->
+
 ```text
   主索引读 (MVPrimaryIndex.find):
   ┌────────────────────────────────────────┐
@@ -4202,6 +4346,9 @@ MVSecondaryIndex.find(session, searchRow)
 图 5-50 是 `useSnapshot` 自旋锁的原理。
 
 **图 5-50: useSnapshot 自旋锁原理**
+![图 5-50: useSnapshot 自旋锁原理](assets/diagrams/fig-5-50.svg)
+<!-- ascii-fallback -->
+
 ```text
   场景 1: 并发提交未干扰
   CT:   ──v1──────v1──────→ (无变化)

@@ -1355,6 +1355,9 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 图 6-8 把多线程下的资源争用摆在一起：写路径只在替换根引用时有竞争，读路径几乎无锁。
 
 **图 6-8: 读写路径在并发场景下的资源争用对比**
+![图 6-8: 读写路径在并发场景下的资源争用对比](assets/diagrams/fig-6-8.svg)
+<!-- ascii-fallback -->
+
 ```text
 多线程并发场景下读写操作的资源使用差异：
 
@@ -1506,6 +1509,9 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 图 6-10 沿时间线摊开一次 COW 写入创建的对象：新页面随写产生，旧页面在快照引用清零后才可回收。
 
 **图 6-10: COW 内存分配与 GC 回收的生命周期**
+![图 6-10: COW 内存分配与 GC 回收的生命周期](assets/diagrams/fig-6-10.svg)
+<!-- ascii-fallback -->
+
 ```text
 一次 COW 写入操作中 Java 对象的创建与回收生命周期：
 
@@ -1571,6 +1577,9 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 图 6-11 用瀑布图拆开两种写法的延迟：COW 多出的是复制与分配，省掉的是就地更新的锁等待。
 
 **图 6-11: COW vs In-place 的延迟分布瀑布图**
+![图 6-11: COW vs In-place 的延迟分布瀑布图](assets/diagrams/fig-6-11.svg)
+<!-- ascii-fallback -->
+
 ```text
 COW 写入与 In-place 写入在不同负载下的延迟分解：
 
@@ -1672,6 +1681,9 @@ COW 写入从上层到底层的完整方法调用链：
 图 6-13 是写线程执行 `put()` 时 MVMap、Page、RootReference 三者的协作时序。
 
 **图 6-13: COW 相关类的职责与协作时序**
+![图 6-13: COW 相关类的职责与协作时序](assets/diagrams/fig-6-13.svg)
+<!-- ascii-fallback -->
+
 ```text
 写线程执行 put() 操作时类之间的交互时序：
 
@@ -1944,6 +1956,9 @@ COW 写入从上层到底层的完整方法调用链：
 图 6-14 在同一修改序列上对比两种写法的磁盘行为：in-place 每次覆盖原位，COW 每次落到新页。
 
 **图 6-14: COW vs In-place 在时间维度的行为对比**
+![图 6-14: COW vs In-place 在时间维度的行为对比](assets/diagrams/fig-6-14.svg)
+<!-- ascii-fallback -->
+
 ```text
 COW (H2) 和 In-place 在同一数据修改序列下的磁盘行为对比：
 
@@ -2242,6 +2257,9 @@ tx2: BEGIN (新事务)
 图 6-17 把三种隔离级别的快照创建时机放在一条时间线上比较：读已提交每次读都新建快照，可重复读只在事务开始建一次。
 
 **图 6-17: 不同隔离级别的快照创建时机对比**
+![图 6-17: 不同隔离级别的快照创建时机对比](assets/diagrams/fig-6-17.svg)
+<!-- ascii-fallback -->
+
 ```text
 三种隔离级别的快照创建时机和可见数据范围：
 
@@ -2383,6 +2401,9 @@ tx2: BEGIN (新事务)
 
 冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`，其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
 **图 6-19: 事务冲突检测与解决流程**
+![图 6-19: 事务冲突检测与解决流程](assets/diagrams/fig-6-19.svg)
+<!-- ascii-fallback -->
+
 ```text
 TxDecisionMaker 的冲突检测与解决流程：
 
@@ -2551,6 +2572,9 @@ t8    SELECT balance → 100
 图 6-21 是一张矩阵：四种隔离级别分别挡住了脏读、不可重复读、幻读与写偏斜中的哪几种。
 
 **图 6-21: 四种隔离级别的并发问题对比矩阵**
+![图 6-21: 四种隔离级别的并发问题对比矩阵](assets/diagrams/fig-6-21.svg)
+<!-- ascii-fallback -->
+
 ```text
 四种隔离级别对不同并发问题的防护能力：
 
@@ -2889,6 +2913,9 @@ SERIALIZABLE             中 (快照创建)   高 (冲突检测)   关键事务
 图 6-23 用雷达图给 MVCC 在读并发、写开销、内存占用等六个维度打分。
 
 **图 6-23: MVCC 综合得分雷达图**
+![图 6-23: MVCC 综合得分雷达图](assets/diagrams/fig-6-23.svg)
+<!-- ascii-fallback -->
+
 ```text
 MVCC 在六个关键维度上的表现评估：
 

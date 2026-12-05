@@ -503,6 +503,9 @@ JDBC 层从 Statement 生命周期排到会话锁，四张图分别覆盖：图 
 **图 7-9: Statement 与 PreparedStatement 生命周期对比**
 
 
+![图 7-9: Statement 与 PreparedStatement 生命周期对比](assets/diagrams/fig-7-9.svg)
+<!-- ascii-fallback -->
+
 ```text
 执行 N 次相同查询的开销对比:
 
@@ -3158,6 +3161,9 @@ public Value getValue(SessionLocal session) {
 图 7-65 跟 `ExpressionColumn.getValue()` 的执行路径：先解析列引用，再从当前行取值。
 
 **图 7-65: ExpressionColumn.getValue() 执行路径**
+![图 7-65: ExpressionColumn.getValue·· 执行路径](assets/diagrams/fig-7-65.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   阶段 1: 编译期 — ExpressionColumn.mapColumns()
@@ -3259,6 +3265,9 @@ public Value getValue(SessionLocal session) {
 图 7-67 是 `Comparison.getValue()` 的数据流：两侧求值、按类型转换、再比较。
 
 **图 7-67: Comparison.getValue() 数据流**
+![图 7-67: Comparison.getValue·· 数据流](assets/diagrams/fig-7-67.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   Comparison.getValue(session)

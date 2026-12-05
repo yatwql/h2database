@@ -47,6 +47,19 @@ PAIR_RE = re.compile(
 ALT_UNSAFE = {"(": "·", ")": "·", "（": "·", "）": "·"}
 
 
+def _picture_follows(lines: list[str], index: int) -> bool:
+    """Whether this caption already has its picture, whatever its blank spacing is.
+
+    A caption may be followed by one blank line or by several; a fixed `index + 2` only
+    sees the first, which made the batch disagree with the tool about what was still
+    missing (rf-209).
+    """
+    offset = index + 1
+    while offset < len(lines) and not lines[offset].strip():
+        offset += 1
+    return offset < len(lines) and lines[offset].startswith("![")
+
+
 def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 
@@ -64,7 +77,7 @@ def gaps(limit: int = 20) -> int:
             match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
             if not match:
                 continue
-            if index + 2 < len(lines) and lines[index + 2].startswith("!["):
+            if _picture_follows(lines, index):
                 continue
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
@@ -171,7 +184,12 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     reference = f"![图 {fid}: {alt_text(title)}]({asset})"
     if any(line.startswith(f"![图 {fid}:") for line in lines):
         return 0, f"{wanted} already carries an image line"
-    lines[at + 2:at + 2] = [reference, _mdfigures.ASCII_MARK]
+    # insert under the caption's blank lines, whatever their number: the pair shape is
+    # caption · blanks · image · marker · fence, and a fixed offset breaks on two blanks
+    offset = at + 1
+    while offset < len(lines) and not lines[offset].strip():
+        offset += 1
+    lines[offset:offset] = [reference, _mdfigures.ASCII_MARK, ""]
     _fsutil.write_text(path, "\n".join(lines))
     return 0, f"applied: {reference}"
 

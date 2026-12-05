@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="352" viewBox="0 0 720 352">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="76" y="10" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="24">┘</text>
+<rect x="76" y="36" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="50">┘</text>
+<rect x="76" y="62" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="76">不重复: 每次 next() 生成字典序的下一个排列</text>
+<rect x="76" y="88" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="102">无额外内存: 在原数组上就地生成</text>
+<rect x="76" y="114" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="128">时间复杂度: O(n!) 次 next() 调用, 每次 O(1) 交换</text>
+<rect x="76" y="140" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="154">提前停止: 可通过 canStop() 在任意迭代终止</text>
+</g>
+</svg>

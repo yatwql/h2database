@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="508" viewBox="0 0 720 508">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="104" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="24">更优 → 更新 best 数组, 重置 switched                  </text>
+<rect x="104" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">更差 → 恢复原顺序, switched 记录阻止重复                   </text>
+<rect x="48" y="62" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="76">┘</text>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">shuffleTwo() 返回 false (所有交换对已尝试)              </text>
+<rect x="104" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">或 每 128 轮强制执行一次 (探索脉冲)                        </text>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="154">跳出局部最优解                                       </text>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">探索新的搜索区域                                      </text>
+<rect x="104" y="192" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">避免过早收敛到次优解                                    </text>
+<rect x="48" y="218" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="232">┘</text>
+</g>
+</svg>

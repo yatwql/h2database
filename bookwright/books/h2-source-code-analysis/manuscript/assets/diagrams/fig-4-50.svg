@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="48" y="10" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">┬──┘             │</text>
+<rect x="48" y="36" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="50">┘          │  A  │</text>
+<rect x="216" y="62" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="76">┘</text>
+</g>
+</svg>

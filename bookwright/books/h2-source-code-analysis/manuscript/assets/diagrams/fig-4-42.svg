@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="436" height="184" viewBox="0 0 436 184">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<text x="12" y="24">┌─────────────────┬───────────────────────────┐</text>
+<text x="28.8" y="40">│</text>
+<text x="62.4" y="40">COMMIT</text>
+<text x="180" y="40">│</text>
+<text x="213.6" y="40">ROLLBACK</text>
+<text x="415.2" y="40">│</text>
+<text x="28.8" y="56">├─────────────────┼───────────────────────────┤</text>
+<text x="28.8" y="72">│</text>
+<text x="45.6" y="72">正向遍历</text>
+<text x="121.2" y="72">undo</text>
+<text x="180" y="72">│</text>
+<text x="196.8" y="72">逆向遍历</text>
+<text x="272.4" y="72">undo</text>
+<text x="415.2" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="45.6" y="88">commitDecision</text>
+<text x="180" y="88">│</text>
+<text x="196.8" y="88">rollbackDecision</text>
+<text x="415.2" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="45.6" y="104">PUT</text>
+<text x="79.2" y="104">已提交版本</text>
+<text x="180" y="104">│</text>
+<text x="196.8" y="104">REMOVE</text>
+<text x="255.6" y="104">或</text>
+<text x="280.8" y="104">PUT</text>
+<text x="314.4" y="104">oldValue</text>
+<text x="415.2" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="45.6" y="120">clear</text>
+<text x="96" y="120">undo</text>
+<text x="138" y="120">log</text>
+<text x="180" y="120">│</text>
+<text x="196.8" y="120">保留未回滚的</text>
+<text x="306" y="120">undo</text>
+<text x="348" y="120">log</text>
+<text x="415.2" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="45.6" y="136">变更可见</text>
+<text x="180" y="136">│</text>
+<text x="196.8" y="136">恢复到修改前状态</text>
+<text x="415.2" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="45.6" y="152">其他事务可读</text>
+<text x="180" y="152">│</text>
+<text x="196.8" y="152">仿佛修改从未发生</text>
+<text x="415.2" y="152">│</text>
+<text x="28.8" y="168">└─────────────────┴───────────────────────────┘</text>
+</g></svg>

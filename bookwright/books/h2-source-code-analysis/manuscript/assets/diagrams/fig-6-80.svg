@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="144" viewBox="0 0 720 144">
+<desc>Generated from the manuscript figure: structural layered.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="20" y="56" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="32" y="78">原理: DPsize(1) → DPsize(2) → ... → DPsize(N)</text>
+<rect x="20" y="284" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="32" y="306">原理: 有限暴力 + 贪心填充</text>
+</g>
+</svg>

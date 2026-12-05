@@ -453,6 +453,9 @@ insert 序列导致碎片:
 
 如图 6-28 所示，两类碎片各有一个消除相位：Phase 1 重写低填充率 Chunk 回收内部碎片，Phase 2 移动孤岛 Chunk 消除外部碎片，最后由 `truncate` 回收文件尾部的空闲空间。
 **图 6-28: 外部碎片 vs 内部碎片的消除方式对比**
+![图 6-28: 外部碎片 vs 内部碎片的消除方式对比](assets/diagrams/fig-6-28.svg)
+<!-- ascii-fallback -->
+
 ```text
 两种碎片类型的产生原因与 Chunk 压缩的消除方式：
 
@@ -729,6 +732,9 @@ Phase 2 压缩 (compactMoveChunks):
 图 6-29 把写入速率、压缩频率与文件增长放在一张表里：写得越快，压缩越频繁，文件增长才被压住。
 
 **图 6-29: 压缩频率与写入负载的平衡关系**
+![图 6-29: 压缩频率与写入负载的平衡关系](assets/diagrams/fig-6-29.svg)
+<!-- ascii-fallback -->
+
 ```text
 写入速率对压缩行为和文件增长的影响曲线：
 
@@ -1546,6 +1552,9 @@ MVStore 中的缓存使用层次:
 图 6-35 在同一组负载上比较三种缓存算法的命中率，顺序扫描场景下 LIRS 的优势最明显。
 
 **图 6-35: LIRS vs LRU vs LFU 命中率对比**
+![图 6-35: LIRS vs LRU vs LFU 命中率对比](assets/diagrams/fig-6-35.svg)
+<!-- ascii-fallback -->
+
 ```text
 三种缓存算法在不同负载模式下的命中率对比:
 
@@ -1621,6 +1630,9 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 图 6-36 给出一条选择缓存算法的判据链，第一个问题就是负载里有没有顺序扫描。
 
 **图 6-36: 缓存算法选择决策树**
+![图 6-36: 缓存算法选择决策树](assets/diagrams/fig-6-36.svg)
+<!-- ascii-fallback -->
+
 ```text
 根据工作负载特征选择最适合的缓存算法:
 
@@ -1665,6 +1677,9 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 图 6-37 给三种算法在不同场景下的适用性打分，高分场景就是它该被选中的场合。
 
 **图 6-37: 缓存算法适用场景分布**
+![图 6-37: 缓存算法适用场景分布](assets/diagrams/fig-6-37.svg)
+<!-- ascii-fallback -->
+
 ```text
 三种缓存算法在不同场景下的适用性评分 (6.1-10):
 
@@ -1798,6 +1813,9 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 `failureFlags` 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数，超过 1 就判碎片严重，`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
 
 **图 6-38: BitSet 空间管理的层次结构**
+![图 6-38: BitSet 空间管理的层次结构](assets/diagrams/fig-6-38.svg)
+<!-- ascii-fallback -->
+
 ```text
 FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
 
@@ -1861,6 +1879,9 @@ FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
 图 6-39 让 first-fit、best-fit、next-fit 在同一片碎片上各走一遍，分配位置的差异一眼可见。
 
 **图 6-39: first-fit 分配 vs 最佳分配策略对比**
+![图 6-39: first-fit 分配 vs 最佳分配策略对比](assets/diagrams/fig-6-39.svg)
+<!-- ascii-fallback -->
+
 ```text
 first-fit、best-fit、next-fit 三种策略在同一碎片场景下的行为差异：
 
@@ -2066,6 +2087,9 @@ first-fit 分配扫描过程:
 图 6-42 连做几次分配与释放，位图上的翻转就是文件布局变化的直接投影。
 
 **图 6-42: 文件块分配与释放对位图的影响**
+![图 6-42: 文件块分配与释放对位图的影响](assets/diagrams/fig-6-42.svg)
+<!-- ascii-fallback -->
+
 ```text
 连续分配和释放操作对 BitSet 位图的动态影响：
 
@@ -2110,6 +2134,9 @@ first-fit 分配扫描过程:
 图 6-43 在同一张位图上画出三种策略的扫描路径，谁绕的路多一目了然。
 
 **图 6-43: first-fit vs next-fit vs best-fit 分配路径**
+![图 6-43: first-fit vs next-fit vs best-fit 分配路径](assets/diagrams/fig-6-43.svg)
+<!-- ascii-fallback -->
+
 ```text
 三种分配策略在相同碎片环境下的扫描路径可视化:
 
@@ -2252,6 +2279,9 @@ FreeSpaceBitSet 碎片检测状态转换:
 图 6-45 跟踪 `failureFlags` 这个 4 位移位寄存器在连续分配中的演变，它记的是最近几次失败。
 
 **图 6-45: failureFlags 寄存器状态跟踪实例**
+![图 6-45: failureFlags 寄存器状态跟踪实例](assets/diagrams/fig-6-45.svg)
+<!-- ascii-fallback -->
+
 ```text
 failureFlags 4 位移位寄存器在连续分配操作中的演变:
 
@@ -2391,6 +2421,9 @@ getMovePriority 的计算原理和示例：
 图 6-47 用四种 Chunk 分布对比优先级与压缩收益：越孤立的小 Chunk 越值得先搬。
 
 **图 6-47: 不同 Chunk 分布的移动优先级对比**
+![图 6-47: 不同 Chunk 分布的移动优先级对比](assets/diagrams/fig-6-47.svg)
+<!-- ascii-fallback -->
+
 ```text
 四种 Chunk 分布场景的移动优先级和压缩收益对比:
 
@@ -2486,6 +2519,9 @@ getMovePriority 的计算原理和示例：
 图 6-48 标出 `FreeSpaceBitSet` 在 MVStore 里的位置：所有块分配都要经过它。
 
 **图 6-48: FreeSpaceBitSet 类在 MVStore 架构中的位置**
+![图 6-48: FreeSpaceBitSet 类在 MVStore 架构中的位置](assets/diagrams/fig-6-48.svg)
+<!-- ascii-fallback -->
+
 ```text
 空闲空间管理在整个存储引擎 I/O 流程中的协作关系:
 
@@ -2637,6 +2673,9 @@ getMovePriority 的计算原理和示例：
 图 6-49 比较位图、链表、空闲区表三种空间管理方案在不同文件规模下的表现，H2 选了位图。
 
 **图 6-49: 空间管理方案场景适用性对比**
+![图 6-49: 空间管理方案场景适用性对比](assets/diagrams/fig-6-49.svg)
+<!-- ascii-fallback -->
+
 ```text
 三种空闲空间管理方案在不同文件大小下的表现:
 
@@ -2797,6 +2836,9 @@ H2 选 first-fit：后台压缩（`compactMoveChunks`）会合并碎片区域，
 图 6-51 从技术债务的角度评估手工递归下降解析器的长期代价与收益。
 
 **图 6-51: 解析器设计决策的长期影响**
+![图 6-51: 解析器设计决策的长期影响](assets/diagrams/fig-6-51.svg)
+<!-- ascii-fallback -->
+
 ```text
 H2 选择手工递归下降解析器的长期影响分析:
 
@@ -3400,6 +3442,9 @@ split at = keyCount >> 1 的中位数分裂效果：
 
 **图 6-56: 自底向上分裂传播的示例**
 **图 6-57: 根节点分裂与容量增长的关系**
+![图 6-57: 根节点分裂与容量增长的关系](assets/diagrams/fig-6-57.svg)
+<!-- ascii-fallback -->
+
 ```text
 根节点分裂触发的树高度增长和数据容量关系:
 
@@ -3652,6 +3697,9 @@ H2 的保守设计的合理性:
 **图 6-59: 删除操作触发树折叠的完整路径**
 图 6-60 从同一组数据换个角度看：合并策略为什么宁可少搬也不多搬。
 **图 6-60: 合并策略的保守性对比**
+![图 6-60: 合并策略的保守性对比](assets/diagrams/fig-6-60.svg)
+<!-- ascii-fallback -->
+
 ```text
 H2 保守合并策略 vs 提前合并策略在各维度的详细对比:
 
@@ -4476,6 +4524,9 @@ H2 策略的典型表现:
 
 图 6-66 给 B-Tree 的平衡策略按优缺点维度打分。
 **图 6-66: B-Tree 平衡策略的优缺点维度评分**
+![图 6-66: B-Tree 平衡策略的优缺点维度评分](assets/diagrams/fig-6-66.svg)
+<!-- ascii-fallback -->
+
 ```text
 H2 MVStore B-Tree 平衡策略的各项评估指标评分 (6.1-10):
 

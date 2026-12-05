@@ -90,6 +90,9 @@ Optimizer 类的核心字段及其在优化过程中的作用：
   └────────────────────┴────────────────────────────────────────────┘
 ```
 **图 8-1: Optimizer 核心字段与用途**
+![图 8-1: Optimizer 核心字段与用途](assets/diagrams/fig-8-1.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   Select.preparePlan()
@@ -376,6 +379,9 @@ TableFilter 数量
 图 8-7 把暴力枚举、混合、遗传三种策略放在一起比较，差别在搜索空间与最优性保证。
 
 **图 8-7: 三种策略对比**
+![图 8-7: 三种策略对比](assets/diagrams/fig-8-7.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   calculateBestPlan(isSelectCommand)
@@ -952,6 +958,9 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 图 8-20 是暴力枚举的执行流程，从生成第一个排列到评估完最后一个。
 
 **图 8-20: 暴力枚举执行流程图**
+![图 8-20: 暴力枚举执行流程图](assets/diagrams/fig-8-20.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   输入: filters = [T1, T2, T3, T4]  (4 个 TableFilter)
@@ -1214,6 +1223,9 @@ private void calculateGenetic(boolean isSelectCommand) {
 图 8-23 是遗传算法的决策流程：初始化种群、评估、选择、交叉、突变，循环到收敛。
 
 **图 8-23: 遗传算法决策流程图**
+![图 8-23: 遗传算法决策流程图](assets/diagrams/fig-8-23.svg)
+<!-- ascii-fallback -->
+
 ```text
 遗传算法示例 (5 表):
   │
@@ -1636,6 +1648,9 @@ calculateBestPlan()
 图 8-34 分析遗传算法的收敛速度与最终效果，快但未必最优。
 
 **图 8-34: 遗传算法收敛速度与效果分析**
+![图 8-34: 遗传算法收敛速度与效果分析](assets/diagrams/fig-8-34.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -1746,6 +1761,9 @@ public class Plan {
 图 8-36 说明 Plan 类在优化过程中的角色：它既是候选解，也是代价的载体。
 
 **图 8-36: Plan 类在优化过程中的角色**
+![图 8-36: Plan 类在优化过程中的角色](assets/diagrams/fig-8-36.svg)
+<!-- ascii-fallback -->
+
 ```text
 Plan 对象的创建 → 评估 → 选择完整流程
                         │
@@ -1875,6 +1893,9 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 图 8-38 详解 `calculateCost()` 的代价累加：每接入一个表就把代价乘上一次。
 
 **图 8-38: calculateCost() 代价累加过程详解**
+![图 8-38: calculateCost·· 代价累加过程详解](assets/diagrams/fig-8-38.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   Plan 排列: [T3, T1, T2]  (假设 3 表连接)
@@ -2426,6 +2447,9 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 图 8-51 是 `getBestPlanItem()` 的代价调整机制，按当前计划修正各表的代价估计。
 
 **图 8-51: getBestPlanItem() 代价调整机制**
+![图 8-51: getBestPlanItem·· 代价调整机制](assets/diagrams/fig-8-51.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   TableFilter.getBestPlanItem(session, filters, filterIndex, ...)
@@ -2608,6 +2632,9 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 图 8-55 用一个例子估算索引代价：命中行数、回表次数与实际成本的换算。
 
 **图 8-55: 索引代价估算示例**
+![图 8-55: 索引代价估算示例](assets/diagrams/fig-8-55.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -3945,6 +3972,9 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 图 8-84 示范如何解读 EXPLAIN 的输出并据此诊断问题。
 
 **图 8-84: EXPLAIN 输出解读与诊断**
+![图 8-84: EXPLAIN 输出解读与诊断](assets/diagrams/fig-8-84.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   EXPLAIN SELECT t.name FROM test t WHERE t.id = 1;
@@ -4035,6 +4065,9 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 
 **图 8-86: 常见优化问题诊断流程**
+![图 8-86: 常见优化问题诊断流程](assets/diagrams/fig-8-86.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   ┌──────────────────────────────────────────────────────────────────────┐
@@ -4450,6 +4483,9 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 图 8-97 总览优化器全流程，把前面各节讲过的环节串成一条线。
 
 **图 8-97: 优化器全流程总览**
+![图 8-97: 优化器全流程总览](assets/diagrams/fig-8-97.svg)
+<!-- ascii-fallback -->
+
 ```text
 
     │
