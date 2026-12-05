@@ -259,6 +259,9 @@ cmd = [
     "--split-level=1",  # one H1 per chapter file inside the EPUB
     f"--css={css_path}",
     "--metadata=lang:zh-CN",
+    # the merged document references pictures by manuscript-relative path; pandoc runs
+    # from a scratch file, so without this it writes the reference and ships no image
+    f"--resource-path={_config.MANUSCRIPT_DIR}{os.pathsep}{_config.DIST_DIR}",
 ]
 
 print("  Command: pandoc <metadata> <merged.md> -o <epub>")
