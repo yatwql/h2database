@@ -71,6 +71,36 @@ class TestGlossary(DepthCase):
         self.assertEqual(depth.check_glossary([path], min_uses=2, ignore={"WidgetEngine"}), [])
 
 
+class TestBaselineIdentity(DepthCase):
+    """A finding is identified by what it is about, not by the reading beside it."""
+
+    def test_a_glossary_count_that_moved_is_neither_new_nor_stale(self):
+        # GLOSSARY says how often the term appears; that number moves whenever the prose
+        # around it does. Keyed by the raw detail, the same term would leave a stale entry
+        # and arrive as a new one on a content edit that changed nothing else.
+        depth = self.module()
+        recorded = depth._key(
+            {"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 61x, no glossary entry"}
+        )
+        current = depth._key(
+            {"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 62x, no glossary entry"}
+        )
+        self.assertEqual(recorded, current)
+        self.assertIn("Leaf", current)
+
+    def test_a_different_term_is_still_a_different_finding(self):
+        depth = self.module()
+        left = depth._key({"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Leaf used 61x, no glossary entry"})
+        right = depth._key({"file": "(manuscript)", "kind": "GLOSSARY", "detail": "Root used 61x, no glossary entry"})
+        self.assertNotEqual(left, right)
+
+    def test_a_line_number_does_not_take_part_in_the_identity(self):
+        depth = self.module()
+        left = depth._key({"file": "ch1.md", "line": 10, "kind": "PREREQ", "detail": "Thing owned by chapter 7"})
+        right = depth._key({"file": "ch1.md", "line": 90, "kind": "PREREQ", "detail": "Thing owned by chapter 7"})
+        self.assertEqual(left, right)
+
+
 class TestExercises(DepthCase):
     def test_exercise_without_anchor_or_type_is_reported(self):
         depth = self.module()

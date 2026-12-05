@@ -163,7 +163,14 @@ def kind_of(payload: dict) -> str:
     return "records"
 
 
-def split(name: str, keys: set[str]) -> tuple[set[str], set[str]]:
-    """(new, stale) relative to the recorded baseline."""
+def split(name: str, keys: set[str], normalise=None) -> tuple[set[str], set[str]]:
+    """(new, stale) relative to the recorded baseline.
+
+    `normalise` is applied to the recorded entries before the diff: a gate whose
+    identity carries a reading that legitimately moves (a use count, a ratio) would
+    otherwise report one stale entry plus one new one every time that reading changed.
+    """
     accepted = load(name)
+    if normalise is not None:
+        accepted = {normalise(entry) for entry in accepted}
     return keys - accepted, accepted - keys
