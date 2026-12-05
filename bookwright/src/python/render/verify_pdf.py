@@ -365,9 +365,29 @@ def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False
     # CJK_SPACING: the space between two Chinese characters is the extractor's, not
     # the file's (`lib.metrics.cjk_spacing`); reported because real spaces would show.
     limit, why = spacing_limit("pdf-print" if print_edition else "pdf")
+    band = spacing_tolerance()
     spaced = f"{spacing:.3f} of CJK pairs come back space-separated"
     detail = f"{spaced} ({why})" if why else f"{spaced} (no ceiling)"
-    report.add("CJK_SPACING", not limit or spacing <= limit, detail)
+    if why and limit < spacing <= limit + band:
+        detail = f"{spaced} ({why}, 噪聲帶內)"
+    report.add("CJK_SPACING", not limit or spacing <= limit + band, detail)
+
+
+def spacing_tolerance() -> float:
+    """The noise band around the recorded ratio, from `pdf_cjk_spacing_tolerance`.
+
+    The ratio is a reading of the extractor over the whole file, so pagination alone
+    moves it: a text edit that reflows a table can shift the ratio by a few pairs in a
+    thousand while the justification the metric tracks is unchanged. Rounding to three
+    decimals then flips the verdict on that noise, which asks for a reviewed re-record
+    on every content commit. The band keeps the ratchet about justification and off the
+    reflow; it is an absolute share, deliberately not a percentage, because the metric
+    itself is already a share.
+    """
+    try:
+        return float(_config.THRESHOLDS.get("pdf_cjk_spacing_tolerance", 0.002) or 0.0)
+    except (TypeError, ValueError):
+        return 0.002
 
 
 def _check_outline(report: Report, reader, headings) -> list:
@@ -540,7 +560,9 @@ def spacing_limit(kind: str) -> tuple[float, str]:
 
     Two limits, one decision: the configured ceiling is what a reader must not see,
     the recorded ratio is what this book already reaches. The tighter one wins, so a
-    value that drifts from 0.017 to 0.049 under an unchanged ceiling still fails.
+    value that drifts from 0.017 to 0.049 under an unchanged ceiling still fails. The
+    caller compares against `spacing_tolerance()` above the recorded value, so reflow
+    noise does not read as a regression.
 
     The ceiling is one number for both editions and the record is per edition, so the
     recorded value is what binds the print edition: 0.019 there against 0.028 for the

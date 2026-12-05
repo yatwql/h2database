@@ -67,6 +67,32 @@ class SpacingRatchetTest(unittest.TestCase):
             self.verify.record_spacing("pdf", 0.042)
         self.assertEqual(self.verify.recorded_spacing("pdf"), 0.042)
 
+    def test_the_tolerance_is_read_from_config_with_a_default(self):
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {"pdf_cjk_spacing_tolerance": 0.004}):
+            self.assertAlmostEqual(self.verify.spacing_tolerance(), 0.004)
+        with mock.patch.object(self.verify._config, "THRESHOLDS", {}):
+            self.assertAlmostEqual(self.verify.spacing_tolerance(), 0.002)
+
+    def test_a_reading_inside_the_noise_band_above_the_record_still_passes(self):
+        # the ratio is read off the whole file, so reflowing a table moves it by a few
+        # pairs in a thousand while the justification it tracks has not changed: that is
+        # noise around the record, not a regression the ratchet is meant to catch
+        self.record_file({"editions": {"pdf-print": 0.019}})
+        thresholds = {"pdf_cjk_spacing_max": 0.042, "pdf_cjk_spacing_tolerance": 0.002}
+        with mock.patch.object(self.verify._config, "THRESHOLDS", thresholds):
+            limit, _why = self.verify.spacing_limit("pdf-print")
+            band = self.verify.spacing_tolerance()
+        self.assertLessEqual(0.0196, limit + band)
+        self.assertGreater(0.0196, limit)
+
+    def test_a_reading_beyond_the_noise_band_still_fails(self):
+        self.record_file({"editions": {"pdf-print": 0.019}})
+        thresholds = {"pdf_cjk_spacing_max": 0.042, "pdf_cjk_spacing_tolerance": 0.002}
+        with mock.patch.object(self.verify._config, "THRESHOLDS", thresholds):
+            limit, _why = self.verify.spacing_limit("pdf-print")
+            band = self.verify.spacing_tolerance()
+        self.assertGreater(0.024, limit + band)
+
     def test_the_recorded_values_of_both_editions_pass_under_the_configured_ceiling(self):
         # the measured ratios and the tightened ceiling are what a delivery reports; a
         # ceiling below them would turn a green delivery red without anything changing
