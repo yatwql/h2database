@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="2588" viewBox="0 0 720 2588">
+<desc>Generated from the manuscript figure: structural flow.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="20" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="28" y="52">Tokenizer 字符级状态分</text>
+<rect x="170" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="178" y="52">┌───────────────</text>
+<line x1="150" y1="47" x2="166" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="320" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="328" y="52">scanIdentifierOr</text>
+<line x1="300" y1="47" x2="316" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="470" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="478" y="52">返回关键字 Token│   │</text>
+<line x1="450" y1="47" x2="466" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="620" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="628" y="52">返回 IDENTIFIER │ </text>
+<line x1="600" y1="47" x2="616" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="770" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="778" y="52">scanNumber()    </text>
+<line x1="750" y1="47" x2="766" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="920" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="928" y="52">返回 INT        │ </text>
+<line x1="900" y1="47" x2="916" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1070" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1078" y="52">返回 DECIMAL    │ </text>
+<line x1="1050" y1="47" x2="1066" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1220" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1228" y="52">返回 DOUBLE│   │  </text>
+<line x1="1200" y1="47" x2="1216" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1370" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1378" y="52">scanString()    </text>
+<line x1="1350" y1="47" x2="1366" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1520" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1528" y="52">返回 STRING       </text>
+<line x1="1500" y1="47" x2="1516" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1670" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1678" y="52">scanQuotedIdenti</text>
+<line x1="1650" y1="47" x2="1666" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1820" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1828" y="52">EQUAL (0x3C0)   </text>
+<line x1="1800" y1="47" x2="1816" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1970" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1978" y="52">LESS (0x360)    </text>
+<line x1="1950" y1="47" x2="1966" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2120" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2128" y="52">LESS_EQUAL (0x36</text>
+<line x1="2100" y1="47" x2="2116" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2270" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2278" y="52">NOT_EQUAL (0x362</text>
+<line x1="2250" y1="47" x2="2266" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2420" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2428" y="52">BIGGER (0x3E0)  </text>
+<line x1="2400" y1="47" x2="2416" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2570" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2578" y="52">BIGGER_EQUAL (0x</text>
+<line x1="2550" y1="47" x2="2566" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2720" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2728" y="52">OPEN_PAREN      </text>
+<line x1="2700" y1="47" x2="2716" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="2870" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="2878" y="52">CLOSE_PAREN     </text>
+<line x1="2850" y1="47" x2="2866" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3020" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3028" y="52">COMMA           </text>
+<line x1="3000" y1="47" x2="3016" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3170" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3178" y="52">SEMICOLON       </text>
+<line x1="3150" y1="47" x2="3166" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3320" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3328" y="52">DOT             </text>
+<line x1="3300" y1="47" x2="3316" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3470" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3478" y="52">PLUS            </text>
+<line x1="3450" y1="47" x2="3466" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3620" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3628" y="52">MINUS (或</text>
+<line x1="3600" y1="47" x2="3616" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3770" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3778" y="52">负号)          │  </text>
+<line x1="3750" y1="47" x2="3766" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="3920" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="3928" y="52">ASTERISK        </text>
+<line x1="3900" y1="47" x2="3916" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4070" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4078" y="52">SLASH           </text>
+<line x1="4050" y1="47" x2="4066" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4220" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4228" y="52">CONCAT (||)     </text>
+<line x1="4200" y1="47" x2="4216" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4370" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4378" y="52">AMPERSAND       </text>
+<line x1="4350" y1="47" x2="4366" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4520" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4528" y="52">COLON           </text>
+<line x1="4500" y1="47" x2="4516" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4670" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4678" y="52">PARAMETER (?)   </text>
+<line x1="4650" y1="47" x2="4666" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="4820" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="4828" y="52">抛出 ParseExceptio</text>
+<line x1="4800" y1="47" x2="4816" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+</g>
+</svg>

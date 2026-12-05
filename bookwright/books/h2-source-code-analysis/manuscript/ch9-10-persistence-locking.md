@@ -368,6 +368,8 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
 ```
 **图 9-5: MVStore 写入缓冲管理图**
 
+![图 9-5: MVStore 写入缓冲管理图](assets/diagrams/fig-9-5.svg)
+<!-- ascii-fallback -->
 ```text
 本节速览：9.1.4 版本控制机制
 
@@ -430,6 +432,8 @@ MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 
 ```
 **图 9-6: MVStore 版本控制图**
 
+![图 9-6: MVStore 版本控制图](assets/diagrams/fig-9-6.svg)
+<!-- ascii-fallback -->
 ```text
 本节速览：9.2.1 Page 字段设计
 
@@ -558,6 +562,8 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-8: Page 磁盘序列化格式 (H2 使用大端序 big-endian)**
 
+![图 9-8: Page 磁盘序列化格式 ·H2 使用大端序 big-endian·](assets/diagrams/fig-9-8.svg)
+<!-- ascii-fallback -->
 ```text
 本节速览：9.2.3 压缩写入的决策逻辑
 
@@ -978,6 +984,8 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-14: Page 内存生命周期与驱逐流程**
 
+![图 9-14: Page 内存生命周期与驱逐流程](assets/diagrams/fig-9-14.svg)
+<!-- ascii-fallback -->
 ```text
 本节速览：9.3.1 Chunk 字段
 
@@ -1127,6 +1135,8 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 ```
 **图 9-16: MVStore 文件布局**
 
+![图 9-16: MVStore 文件布局](assets/diagrams/fig-9-16.svg)
+<!-- ascii-fallback -->
 ```text
 chunk:3,len:47,version:42,fletcher:0x12345678
 ```
@@ -2141,6 +2151,8 @@ private long store(boolean syncWrite) {
 
 **图 9-29: MVStore 文件三级层次结构**
 
+![图 9-29: MVStore 文件三级层次结构](assets/diagrams/fig-9-29.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                    MVStore 文件 (.mv.db)                           │
@@ -2168,6 +2180,8 @@ private long store(boolean syncWrite) {
 
 **图 9-30: 文件打开与最新 Chunk 定位流程**
 
+![图 9-30: 文件打开与最新 Chunk 定位流程](assets/diagrams/fig-9-30.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────┐
 │  打开 MVStore 文件                     │
@@ -2231,6 +2245,8 @@ MVStore 的数据文件由两个冗余的 file header 和一系列 chunk 组成�
 
 **图 9-31: File Header 双冗余与写入策略**
 
+![图 9-31: File Header 双冗余与写入策略](assets/diagrams/fig-9-31.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
 │                  写入新 Chunk 时的 File Header 更新策略              │
@@ -2304,6 +2320,8 @@ H:2,block:2,blockSize:1000,chunk:7,created:1441235ef73,format:1,version:7,fletch
 
 **图 9-32: Chunk COW 更新机制**
 
+![图 9-32: Chunk COW 更新机制](assets/diagrams/fig-9-32.svg)
+<!-- ascii-fallback -->
 ```text
 Version 1 (Chunk 1):          Version 2 (Chunk 2):
 ┌────────────────────┐       ┌────────────────────┐
@@ -6603,6 +6621,8 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 **图 10-36: H2 ACID 特性支持矩阵**
 
+![图 10-36: H2 ACID 特性支持矩阵](assets/diagrams/fig-10-36.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────┬──────────┬─────────────────────────────────────────────────┐
 │    ACID 特性     │ H2 支持  │  实现机制                                          │

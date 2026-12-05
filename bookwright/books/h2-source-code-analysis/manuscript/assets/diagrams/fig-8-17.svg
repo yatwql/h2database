@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="468" y="10" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="476" y="24">YES → 继续检查</text>
+<rect x="384" y="36" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="392" y="50">┬───────────────┘</text>
+<rect x="384" y="62" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="392" y="76">┬───────────────┘</text>
+<rect x="384" y="88" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="392" y="102">┬───────────────┘</text>
+<rect x="76" y="114" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="128">6! = 720 种排列</text>
+<rect x="76" y="140" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="154">假设 testPlan 发现一个代价为 50 的计划</text>
+<rect x="132" y="166" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="180">threshold = 50 × 100μs = 5ms</text>
+<rect x="132" y="192" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="206">如果搜索超过 5ms 即停止</text>
+<rect x="132" y="218" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="232">在 5ms 内通常可完成 720 种排列的评估</text>
+<rect x="76" y="244" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="258">假设 testPlan 发现一个代价为 500 的计划</text>
+<rect x="132" y="270" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="284">threshold = 500 × 100μs = 50ms</text>
+<rect x="132" y="296" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="310">50ms 远超评估 720 种排列所需时间</text>
+<rect x="132" y="322" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="336">意味着: 搜索实际上不会提前停止</text>
+<rect x="76" y="348" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="362">结论: canStop 在低成本 (高选择性) 查询中更有效</text>
+</g>
+</svg>

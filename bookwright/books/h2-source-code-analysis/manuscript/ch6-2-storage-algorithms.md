@@ -79,6 +79,8 @@ Chunk 元数据（mvstore/Chunk.java:26-）:
 
 **图 6-24: Chunk 在文件中的布局（压缩前）**
 
+![图 6-24: Chunk 在文件中的布局·压缩前·](assets/diagrams/fig-6-24.svg)
+<!-- ascii-fallback -->
 ```text
 MVStore 文件的物理布局：
 
@@ -159,6 +161,8 @@ Chunk 元数据中的关键字段:
 
 **图 6-25: Phase 1 压缩——重写低填充率 Chunk**
 
+![图 6-25: Phase 1 压缩——重写低填充率 Chunk](assets/diagrams/fig-6-25.svg)
+<!-- ascii-fallback -->
 ```text
 Phase 1 压缩过程：
 
@@ -264,6 +268,8 @@ thresholdFillRate = 80% 的选择理由：
 
 **图 6-26: Phase 2 压缩——移动 Chunk + 截断文件**
 
+![图 6-26: Phase 2 压缩——移动 Chunk + 截断文件](assets/diagrams/fig-6-26.svg)
+<!-- ascii-fallback -->
 ```text
 碎片率计算:
   碎片率 = 1 - (最大连续空闲块 / 总空闲块数)
@@ -373,6 +379,8 @@ Phase 2 压缩过程：
 
 **图 6-27: FreeSpaceBitSet 状态转换**
 
+![图 6-27: FreeSpaceBitSet 状态转换](assets/diagrams/fig-6-27.svg)
+<!-- ascii-fallback -->
 ```text
 Chunk 生命周期在 FreeSpaceBitSet 中的表示：
 
@@ -1065,6 +1073,8 @@ LIR → HIR:  栈中 LIR 超出上限时, 栈底最旧 LIR 被降级
 
 **图 6-31: LIRS Stack + Queue 稳态结构**
 
+![图 6-31: LIRS Stack + Queue 稳态结构](assets/diagrams/fig-6-31.svg)
+<!-- ascii-fallback -->
 ```text
 LIRS 缓存稳态（经过充分访问后的典型状态）：
 
@@ -1164,6 +1174,8 @@ lirRatio (LIR 条目比例) 的影响:
 
 **图 6-32: 缓存访问流程**
 
+![图 6-32: 缓存访问流程](assets/diagrams/fig-6-32.svg)
+<!-- ascii-fallback -->
 ```text
 访问流程（缓存命中 vs. 缓存未命中）：
 
@@ -1252,6 +1264,8 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
 
 **图 6-33: 缓存驱逐决策树**
 
+![图 6-33: 缓存驱逐决策树](assets/diagrams/fig-6-33.svg)
+<!-- ascii-fallback -->
 ```text
 驱逐决策（当缓存满时选择要移除的条目）：
 
@@ -1330,6 +1344,8 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
 
 **图 6-34: LRU vs LIRS 对比——扫描抗性演示**
 
+![图 6-34: LRU vs LIRS 对比——扫描抗性演示](assets/diagrams/fig-6-34.svg)
+<!-- ascii-fallback -->
 ```text
 顺序扫描抗性对比：LRU vs LIRS
 
@@ -1894,6 +1910,8 @@ first-fit、best-fit、next-fit 三种策略在同一碎片场景下的行为差
 
 **图 6-40: BitSet 空闲/占用位图**
 
+![图 6-40: BitSet 空闲/占用位图](assets/diagrams/fig-6-40.svg)
+<!-- ascii-fallback -->
 ```text
 FreeSpaceBitSet 内部结构可视化:
 
@@ -1976,6 +1994,8 @@ occupiedCount()       | Long.bitCount() 统计             | O(N)       | 计算
 
 **图 6-41: 分配扫描算法流程**
 
+![图 6-41: 分配扫描算法流程](assets/diagrams/fig-6-41.svg)
+<!-- ascii-fallback -->
 ```text
 特性                  | first-fit            | best-fit              | next-fit
 ──────────────────────┼──────────────────────┼──────────────────────┼──────────────────────
@@ -2144,6 +2164,8 @@ first-fit 分配扫描过程:
 
 **图 6-44: 碎片检测状态机**
 
+![图 6-44: 碎片检测状态机](assets/diagrams/fig-6-44.svg)
+<!-- ascii-fallback -->
 ```text
 FreeSpaceBitSet 碎片检测状态转换:
 
@@ -2721,6 +2743,8 @@ H2 选 first-fit：后台压缩（`compactMoveChunks`）会合并碎片区域，
 
 **图 6-50: Tokenizer/Parser 两阶段架构的职责分离**
 
+![图 6-50: Tokenizer/Parser 两阶段架构的职责分离](assets/diagrams/fig-6-50.svg)
+<!-- ascii-fallback -->
 ```text
 两阶段设计的详细职责和数据流转:
 
@@ -3178,6 +3202,8 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
 
 **图 6-54: 叶子页面分裂前后对比**
 
+![图 6-54: 叶子页面分裂前后对比](assets/diagrams/fig-6-54.svg)
+<!-- ascii-fallback -->
 ```text
 分裂前 (叶子页面存储 5 个键值对):
 
@@ -3275,6 +3301,8 @@ split at = keyCount >> 1 的中位数分裂效果：
 
 **图 6-55: 根节点分裂创建新层**
 
+![图 6-55: 根节点分裂创建新层](assets/diagrams/fig-6-55.svg)
+<!-- ascii-fallback -->
 ```text
 树高度随数据量增加的渐进变化（keysPerPage=48）:
 
@@ -4198,6 +4226,8 @@ keysPerPage    树高度(100万记录)    页面缓存占用        二分查找
 图 6-64 看参数调优如何同时改变分裂与合并的频率。
 **图 6-64: 参数调优对分裂/合并行为的影响**
 
+![图 6-64: 参数调优对分裂/合并行为的影响](assets/diagrams/fig-6-64.svg)
+<!-- ascii-fallback -->
 ```text
                               │
                    ┌──────────┴──────────┐

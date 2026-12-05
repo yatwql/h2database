@@ -1174,6 +1174,8 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 
 **图 4-33: B-Tree 读写轨迹**
 
+![图 4-33: B-Tree 读写轨迹](assets/diagrams/fig-4-33.svg)
+<!-- ascii-fallback -->
 ```text
   读操作:
   get(key) → root.get() → Page.get()
@@ -1570,6 +1572,8 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 
 **图 4-43: commit vs rollback 对比**
 
+![图 4-43: commit vs rollback 对比](assets/diagrams/fig-4-43.svg)
+<!-- ascii-fallback -->
 ```text
   初始状态:
   VersionedBitSet v1 = { bit[0]=1, bit[1]=0, bit[2]=0 }
@@ -3392,6 +3396,8 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 
 **图 5-30: Undo Log 遍历方向**
 
+![图 5-30: Undo Log 遍历方向](assets/diagrams/fig-5-30.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │

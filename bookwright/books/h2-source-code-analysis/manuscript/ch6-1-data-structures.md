@@ -269,6 +269,8 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 **图 6-1: 三层 B-Tree 完整结构示意图**
 
+![图 6-1: 三层 B-Tree 完整结构示意图](assets/diagrams/fig-6-1.svg)
+<!-- ascii-fallback -->
 ```text
                          ┌─────────────────────────────────┐
                          │       Root (NonLeaf)            │
@@ -352,6 +354,8 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 **图 6-2: 页面分裂过程（前 → 中 → 后）**
 
+![图 6-2: 页面分裂过程·前 → 中 → 后·](assets/diagrams/fig-6-2.svg)
+<!-- ascii-fallback -->
 ```text
 分裂前 - 叶子页面已满（keysPerPage = 4，现有 5 个键）：
 
@@ -431,6 +435,8 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 **图 6-3: 二分查找下降过程**
 
+![图 6-3: 二分查找下降过程](assets/diagrams/fig-6-3.svg)
+<!-- ascii-fallback -->
 ```text
 查找 key = "search" 在 B-Tree 中的路径：
 
@@ -518,6 +524,8 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之�
 
 **图 6-4: COW 写路径传播示意图**
 
+![图 6-4: COW 写路径传播示意图](assets/diagrams/fig-6-4.svg)
+<!-- ascii-fallback -->
 ```text
 写操作：put("search", new_value)
 
@@ -1085,6 +1093,8 @@ Page 的生命周期中的两种状态:
 
 **图 6-5: COW 更新前后对比**
 
+![图 6-5: COW 更新前后对比](assets/diagrams/fig-6-5.svg)
+<!-- ascii-fallback -->
 ```text
 场景：更新键 "k" 的值（从 v_old 改为 v_new）
 
@@ -1167,6 +1177,8 @@ COW 产生的页面间引用关系示例：
 
 **图 6-6: RootReference CAS 更新序列**
 
+![图 6-6: RootReference CAS 更新序列](assets/diagrams/fig-6-6.svg)
+<!-- ascii-fallback -->
 ```text
 CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
@@ -1242,6 +1254,8 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 **图 6-7: 读写路径对比**
 
+![图 6-7: 读写路径对比](assets/diagrams/fig-6-7.svg)
+<!-- ascii-fallback -->
 ```text
 读路径（完全无锁）：
 
@@ -1412,6 +1426,8 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 **图 6-9: 写放大与内存开销示意图**
 
+![图 6-9: 写放大与内存开销示意图](assets/diagrams/fig-6-9.svg)
+<!-- ascii-fallback -->
 ```text
 写放大因子 (每次 put 的页面复制数) 与 B-Tree 深度的关系:
 
@@ -1611,6 +1627,8 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 
 **图 6-12: COW 写操作的完整调用链**
 
+![图 6-12: COW 写操作的完整调用链](assets/diagrams/fig-6-12.svg)
+<!-- ascii-fallback -->
 ```text
 COW 写入从上层到底层的完整方法调用链：
 
@@ -2045,6 +2063,8 @@ VersionedValue<T>（位于 value/VersionedValue.java:14-43）
 
 **图 6-15: VersionedValue 详细结构**
 
+![图 6-15: VersionedValue 详细结构](assets/diagrams/fig-6-15.svg)
+<!-- ascii-fallback -->
 ```text
 VersionedValue 的内存布局和状态转换：
 
@@ -2136,6 +2156,8 @@ tx3 读 (隔离级别 REPEATABLE_READ):
 
 **图 6-16: 快照隔离可见性决策树**
 
+![图 6-16: 快照隔离可见性决策树](assets/diagrams/fig-6-16.svg)
+<!-- ascii-fallback -->
 ```text
 TransactionMap.get(key) 的决策逻辑：
 
@@ -2278,6 +2300,8 @@ tx2: BEGIN (新事务)
 
 **图 6-18: 写冲突时间线**
 
+![图 6-18: 写冲突时间线](assets/diagrams/fig-6-18.svg)
+<!-- ascii-fallback -->
 ```text
 场景：事务 tx1 和 tx2 同时修改同一个键 "k"
 
@@ -2428,6 +2452,8 @@ TxDecisionMaker 的冲突检测与解决流程：
 
 **图 6-20: 隔离级别对比**
 
+![图 6-20: 隔离级别对比](assets/diagrams/fig-6-20.svg)
+<!-- ascii-fallback -->
 ```text
 H2 支持的四种事务隔离级别及其行为对比：
 

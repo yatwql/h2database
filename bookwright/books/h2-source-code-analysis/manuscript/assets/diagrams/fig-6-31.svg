@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="872" viewBox="0 0 720 872">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="76" y="10" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="24">┼──────────┼──────────────────────────────┤</text>
+<rect x="76" y="36" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="50">┴──────────┴──────────────────────────────┘</text>
+<rect x="76" y="62" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="76">┼──────────┼──────────────────────────────┤</text>
+<rect x="76" y="88" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="102">┴──────────┴──────────────────────────────┘</text>
+<rect x="104" y="114" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">segmentCount = 16  (默认)</text>
+<rect x="104" y="140" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="154">segmentShift       (hash 移位)</text>
+<rect x="104" y="166" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">segmentMask        (分段掩码)</text>
+<rect x="104" y="192" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">segments[]</text>
+<rect x="160" y="218" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="232">Segment[0]: 独立的 LIRS 实例</text>
+<rect x="160" y="244" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="258">Segment[1]: 独立的 LIRS 实例</text>
+<rect x="160" y="270" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="284">...</text>
+<rect x="160" y="296" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="310">Segment[15]: 独立的 LIRS 实例</text>
+<rect x="104" y="322" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="336">Stack: Entry[]    (LIRS 栈)</text>
+<rect x="104" y="348" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="362">Queue: Entry[]    (LIRS 队列)</text>
+<rect x="104" y="374" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="388">maxMemory: long   (段的最大内存)</text>
+<rect x="104" y="400" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="414">map: HashMap&lt;Long, Entry&gt;  (键到条目的映射)</text>
+</g>
+</svg>

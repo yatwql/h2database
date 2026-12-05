@@ -503,6 +503,8 @@ canStop() 判定流程与效果
 
 **图 8-11: Optimizer 及其核心协作对象的完整关系网络**
 
+![图 8-11: Optimizer 及其核心协作对象的完整关系网络](assets/diagrams/fig-8-11.svg)
+<!-- ascii-fallback -->
 ```text
 Optimizer 核心对象关系图:
 
@@ -641,6 +643,8 @@ Optimizer 核心对象关系图:
 
 **图 8-14: 三种策略在 `calculateBestPlan()` 中的协作关系**
 
+![图 8-14: 三种策略在 `calculateBestPlan··` 中的协作关系](assets/diagrams/fig-8-14.svg)
+<!-- ascii-fallback -->
 ```text
   │
   ├── 输入: filters[] (长度 n)
@@ -724,6 +728,8 @@ Optimizer 核心对象关系图:
 
 **图 8-17: `canStop()` 方法的完整决策过程及其对搜索行为的影响**
 
+![图 8-17: `canStop··` 方法的完整决策过程及其对搜索行为的影响](assets/diagrams/fig-8-17.svg)
+<!-- ascii-fallback -->
 ```text
 canStop(x) 决策树                     x = 迭代次数
                                          │
@@ -1297,6 +1303,8 @@ calculateBestPlan()
 
 **图 8-25: 以 4 表连接为例，`calculateBruteForceAll()` 生成和评估所有排列的过程**
 
+![图 8-25: 以 4 表连接为例，`calculateBruteForceAll··` 生成和评估所有排列的过程](assets/diagrams/fig-8-25.svg)
+<!-- ascii-fallback -->
 ```text
                      │
                      ▼
@@ -1337,6 +1345,8 @@ calculateBestPlan()
 
 **图 8-26: 暴力枚举排列生成可视化**
 
+![图 8-26: 暴力枚举排列生成可视化](assets/diagrams/fig-8-26.svg)
+<!-- ascii-fallback -->
 ```text
 暴力枚举代价分布与搜索效率
                         │
@@ -1437,6 +1447,8 @@ calculateBestPlan()
 
 **图 8-29: 以 10 表连接为例，混合策略 `calculateBruteForceSome()` 的执行过程**
 
+![图 8-29: 以 10 表连接为例，混合策略 `calculateBruteForceSome··` 的执行过程](assets/diagrams/fig-8-29.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   getMaxBruteForceFilters(10) 计算:
@@ -1519,6 +1531,8 @@ calculateBestPlan()
 
 **图 8-32: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹**
 
+![图 8-32: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹](assets/diagrams/fig-8-32.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   初始: [T1, T2, T3, T4, T5, T6, T7, T8]  cost = 850
@@ -1564,6 +1578,8 @@ calculateBestPlan()
 
 **图 8-33: 遗传算法进化过程可视化**
 
+![图 8-33: 遗传算法进化过程可视化](assets/diagrams/fig-8-33.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   8 表连接: 暴力枚举 40320 种 vs 遗传算法 500 种
@@ -2017,6 +2033,8 @@ Plan.calculateCost()
 
 **图 8-42: `Plan.calculateCost()` 的复合乘法公式展开为逐步累加的树形图**
 
+![图 8-42: `Plan.calculateCost··` 的复合乘法公式展开为逐步累加的树形图](assets/diagrams/fig-8-42.svg)
+<!-- ascii-fallback -->
 ```text
 复合乘法公式推导与可视化
 
@@ -2119,6 +2137,8 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 
 **图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系**（字段与访问器见 `PlanItem.java:19-38`）
 
+![图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系](assets/diagrams/fig-8-45.svg)
+<!-- ascii-fallback -->
 ```text
 PlanItem 对象结构:
 
@@ -2215,6 +2235,8 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 **图 8-48: `calculateCost()` 中判定计划有效性的完整流程**
 
+![图 8-48: `calculateCost··` 中判定计划有效性的完整流程](assets/diagrams/fig-8-48.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   输入: Plan 对象 (包含 filters 排列顺序和 condition)
@@ -2759,6 +2781,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 **图 8-59: `masks` 数组与索引列的匹配过程**
 
+![图 8-59: `masks` 数组与索引列的匹配过程](assets/diagrams/fig-8-59.svg)
+<!-- ascii-fallback -->
 ```text
 索引条件掩码匹配过程
 
@@ -2861,6 +2885,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 **图 8-62: 在多种查询条件下，不同索引的代价对比**
 
+![图 8-62: 在多种查询条件下，不同索引的代价对比](assets/diagrams/fig-8-62.svg)
+<!-- ascii-fallback -->
 ```text
 索引代价比较 (表 TEST, 10000 行)
                         │
@@ -2951,6 +2977,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 **图 8-65: 索引覆盖扫描与普通索引访问的执行路径差异**
 
+![图 8-65: 索引覆盖扫描与普通索引访问的执行路径差异](assets/diagrams/fig-8-65.svg)
+<!-- ascii-fallback -->
 ```text
 索引覆盖扫描 vs 回表访问
 
@@ -3300,6 +3328,8 @@ TableFilter JOIN 链表结构与执行模型
 
 **图 8-71: 以状态机形式展示 TableFilter 的生命周期**
 
+![图 8-71: 以状态机形式展示 TableFilter 的生命周期](assets/diagrams/fig-8-71.svg)
+<!-- ascii-fallback -->
 ```text
                         │
                         ▼
@@ -3436,6 +3466,8 @@ TableFilter JOIN 链表结构与执行模型
 
 **图 8-74: 3 表嵌套循环连接的物理执行过程**
 
+![图 8-74: 3 表嵌套循环连接的物理执行过程](assets/diagrams/fig-8-74.svg)
+<!-- ascii-fallback -->
 ```text
 3 表 Nested Loop Join 执行模型 (T1 → T2 → T3)
                         │
@@ -3509,6 +3541,8 @@ TableFilter JOIN 链表结构与执行模型
 
 **图 8-75: Nested Loop Join 3 表执行模型**
 
+![图 8-75: Nested Loop Join 3 表执行模型](assets/diagrams/fig-8-75.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   3 表连接 (T1 → T2 → T3), 每表 10000 行
@@ -3565,6 +3599,8 @@ TableFilter JOIN 链表结构与执行模型
 
 **图 8-77: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异**
 
+![图 8-77: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异](assets/diagrams/fig-8-77.svg)
+<!-- ascii-fallback -->
 ```text
 INNER JOIN vs LEFT JOIN 处理路径对比
 
@@ -4042,6 +4078,8 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 **图 8-88: 基于查询模式的索引设计决策流程**
 
+![图 8-88: 基于查询模式的索引设计决策流程](assets/diagrams/fig-8-88.svg)
+<!-- ascii-fallback -->
 ```text
 索引设计决策树
                         │
@@ -4106,6 +4144,8 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 **图 8-89: 索引设计完整决策树**
 
+![图 8-89: 索引设计完整决策树](assets/diagrams/fig-8-89.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -4149,6 +4189,8 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 **图 8-91: 通过 EXPLAIN 输出的注释解读 H2 的执行计划**
 
+![图 8-91: 通过 EXPLAIN 输出的注释解读 H2 的执行计划](assets/diagrams/fig-8-91.svg)
+<!-- ascii-fallback -->
 ```text
 EXPLAIN 输出解读
 
@@ -4267,6 +4309,8 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 
 **图 8-94: 查询优化器的完整工作流总结为从 SQL 到执行计划的流水线**
 
+![图 8-94: 查询优化器的完整工作流总结为从 SQL 到执行计划的流水线](assets/diagrams/fig-8-94.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   ┌────────────────────────────────────────────────────────────┐
@@ -4355,6 +4399,8 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 
 **图 8-96: 优化效果量化对比**
 
+![图 8-96: 优化效果量化对比](assets/diagrams/fig-8-96.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   输入: SQL 查询
@@ -4493,6 +4539,8 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 
 **图 8-98: 第 8 章讨论的所有优化器组件集成为一个完整的架构视图，展示从查询接收到执行计划产出的完整数据流**
 
+![图 8-98: 第 8 章讨论的所有优化器组件集成为一个完整的架构视图，展示从查询接收到执行计划产出的完整数据流](assets/diagrams/fig-8-98.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   SQL 查询 ──→ Parser 解析

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1184" viewBox="0 0 720 1184">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="48" y="10" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">深度 1: tokenize(sql)</text>
+<rect x="104" y="36" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">深度 2: readToken()       ← 逐 token 读取</text>
+<rect x="160" y="62" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="76">深度 3: 字符判断    ← 区分关键字/标识符/运算符</text>
+<rect x="48" y="88" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="102">深度 1: parseQuery()</text>
+<rect x="104" y="114" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">深度 2: parseSelect()</text>
+<rect x="160" y="140" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="154">深度 3: readColumnName()</text>
+<rect x="216" y="166" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="180">深度 4: readTerm()    ← 消费 token 序列</text>
+<rect x="160" y="192" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="206">深度 3: readAlias()</text>
+<rect x="160" y="218" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="232">深度 3: 循环 addColumn()</text>
+<rect x="104" y="244" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="258">深度 2: parseFrom()</text>
+<rect x="160" y="270" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="284">深度 3: readTableName()</text>
+<rect x="160" y="296" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="310">深度 3: readAlias()</text>
+<rect x="160" y="322" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="336">深度 3: 处理 JOIN (递归)</text>
+<rect x="216" y="348" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="362">深度 4: parseJoin()</text>
+<rect x="272" y="374" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="280" y="388">深度 5: parseCondition()</text>
+<rect x="104" y="400" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="414">深度 2: parseWhere()</text>
+<rect x="160" y="426" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="440">深度 3: parseCondition()    ← 递归处理 AND/OR</text>
+<rect x="216" y="452" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="466">深度 4: parseAnd()</text>
+<rect x="216" y="478" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="492">深度 4: parseOr()</text>
+<rect x="104" y="504" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="518">深度 2: parseOrder()</text>
+<rect x="160" y="530" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="544">深度 3: readOrderItem()</text>
+<rect x="48" y="556" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="570">深度 1: new CommandContainer()</text>
+</g>
+</svg>

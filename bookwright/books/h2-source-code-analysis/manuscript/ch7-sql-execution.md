@@ -376,6 +376,8 @@ JdbcStatement.executeQuery(sql)
 
 **图 7-6: JDBC 层与内核通信架构分层图**
 
+![图 7-6: JDBC 层与内核通信架构分层图](assets/diagrams/fig-7-6.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   ┌──────────────────────┴──────────────────────┐
@@ -584,6 +586,8 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 ```
 **图 7-12: Session 锁机制与并发控制示意图**
 
+![图 7-12: Session 锁机制与并发控制示意图](assets/diagrams/fig-7-12.svg)
+<!-- ascii-fallback -->
 ```text
 锁可重入性在子查询中的应用:
 
@@ -817,6 +821,8 @@ prepareLocal() 的两种执行路径
 ```
 **图 7-16: prepareLocal 快慢路径对比**
 
+![图 7-16: prepareLocal 快慢路径对比](assets/diagrams/fig-7-16.svg)
+<!-- ascii-fallback -->
 ```text
 Parser.prepareCommand(sql)
   │
@@ -1086,6 +1092,8 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 ```
 **图 7-21: 递归下降解析器调用栈结构**
 
+![图 7-21: 递归下降解析器调用栈结构](assets/diagrams/fig-7-21.svg)
+<!-- ascii-fallback -->
 ```text
 递归下降解析方法嵌套深度 (以 SELECT 为例)
 
@@ -1208,6 +1216,8 @@ nextToken() 循环:
 ```
 **图 7-24: 词法分析器 Tokenizer 工作流程**
 
+![图 7-24: 词法分析器 Tokenizer 工作流程](assets/diagrams/fig-7-24.svg)
+<!-- ascii-fallback -->
 ```text
 Token 生成示例: 输入 SQL → Token 流
 
@@ -1325,6 +1335,8 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
 ```
 **图 7-27: 抽象语法树（AST）构建过程**
 
+![图 7-27: 抽象语法树·AST·构建过程](assets/diagrams/fig-7-27.svg)
+<!-- ascii-fallback -->
 ```text
 SQL 到执行计划的对象变换链
                         │
@@ -1771,6 +1783,8 @@ moveToHead(node):
 
 **图 7-37: `prepareLocal()` 中的缓存逻辑展开为完整的决策流程**
 
+![图 7-37: `prepareLocal··` 中的缓存逻辑展开为完整的决策流程](assets/diagrams/fig-7-37.svg)
+<!-- ascii-fallback -->
 ```text
   │
   ├─ 1. queryCacheSize > 0 ?
@@ -1830,6 +1844,8 @@ moveToHead(node):
 
 **图 7-38: 缓存完整决策流程图**
 
+![图 7-38: 缓存完整决策流程图](assets/diagrams/fig-7-38.svg)
+<!-- ascii-fallback -->
 ```text
 缓存决策关键检查点总结
 
@@ -1886,6 +1902,8 @@ moveToHead(node):
 
 **图 7-40: DDL 操作从执行到缓存失效的完整传播路径**
 
+![图 7-40: DDL 操作从执行到缓存失效的完整传播路径](assets/diagrams/fig-7-40.svg)
+<!-- ascii-fallback -->
 ```text
 DDL 操作执行路径:
                       SessionLocal                       Database
@@ -1932,6 +1950,8 @@ DDL 操作执行路径:
 
 **图 7-41: DDL 操作传播与缓存失效时序**
 
+![图 7-41: DDL 操作传播与缓存失效时序](assets/diagrams/fig-7-41.svg)
+<!-- ascii-fallback -->
 ```text
 modificationMetaID 版本号生命周期
                         │
@@ -1985,6 +2005,8 @@ modificationMetaID 版本号生命周期
 
 **图 7-42: modificationMetaID 版本号生命周期**
 
+![图 7-42: modificationMetaID 版本号生命周期](assets/diagrams/fig-7-42.svg)
+<!-- ascii-fallback -->
 ```text
 CommandContainer
   │
@@ -2324,6 +2346,8 @@ Command 执行框架中 query 和 update 方法在整个调用链中的位置和
 
 **图 7-49: Command 框架中各个类的继承与组合关系**
 
+![图 7-49: Command 框架中各个类的继承与组合关系](assets/diagrams/fig-7-49.svg)
+<!-- ascii-fallback -->
 ```text
 Command (接口, command/Command.java)
   │   接口方法: query(), update(), canReuse(), isCacheable(), ...
@@ -2379,6 +2403,8 @@ Command 的继承层次与执行路径，由这三张图共同刻画：图 7-50�
 
 **图 7-50: Command 类继承层次结构图**
 
+![图 7-50: Command 类继承层次结构图](assets/diagrams/fig-7-50.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   ┌─────────────────────┬──────────┬──────────┬──────────┬──────────┐
@@ -2427,6 +2453,8 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 
 **图 7-52: `CommandContainer.query()` 的完整内部执行路径**
 
+![图 7-52: `CommandContainer.query··` 的完整内部执行路径](assets/diagrams/fig-7-52.svg)
+<!-- ascii-fallback -->
 ```text
   │
   ├── 1. recompileIfRequired()
@@ -2557,6 +2585,8 @@ query() 五阶段耗时与风险分析
 
 **图 7-55: `recompileIfRequired()` 的完整决策逻辑**
 
+![图 7-55: `recompileIfRequired··` 的完整决策逻辑](assets/diagrams/fig-7-55.svg)
+<!-- ascii-fallback -->
 ```text
   │
   ├── 触发条件: needRecompile()
@@ -2752,6 +2782,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 **图 7-58: 上述序列图按组件划分为五个泳道，展示每个阶段的参与者和数据流动**
 
+![图 7-58: 上述序列图按组件划分为五个泳道，展示每个阶段的参与者和数据流动](assets/diagrams/fig-7-58.svg)
+<!-- ascii-fallback -->
 ```text
                           准备阶段                          执行阶段
   ┌─────────────┐  ┌──────────────────────┐  ┌──────────────────────────┐
@@ -2810,6 +2842,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 **图 7-59: SQL 全链路执行阶段泳道图**
 
+![图 7-59: SQL 全链路执行阶段泳道图](assets/diagrams/fig-7-59.svg)
+<!-- ascii-fallback -->
 ```text
                         │
   ┌──────────────┬───────────────────┬───────────────────────┐
@@ -2855,6 +2889,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 **图 7-61: 准备阶段和执行阶段之间的数据依赖关系**
 
+![图 7-61: 准备阶段和执行阶段之间的数据依赖关系](assets/diagrams/fig-7-61.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────┐               ┌────────────────────────────┐
 │  CommandContainer     │               │                            │
@@ -2925,6 +2961,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 **图 7-63: 准备产物到执行消费映射表**
 
+![图 7-63: 准备产物到执行消费映射表](assets/diagrams/fig-7-63.svg)
+<!-- ascii-fallback -->
 ```text
 执行阶段性能热点分析
                         │
@@ -3644,6 +3682,8 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 
 **图 7-76: 表达式树递归求值过程**
 
+![图 7-76: 表达式树递归求值过程](assets/diagrams/fig-7-76.svg)
+<!-- ascii-fallback -->
 ```text
 表达式树递归求值的深度优先遍历过程
                         │
@@ -3710,6 +3750,8 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 
 **图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用**
 
+![图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用](assets/diagrams/fig-7-78.svg)
+<!-- ascii-fallback -->
 ```text
 短路求值控制流:
 
@@ -3781,6 +3823,8 @@ ConditionAndOr.getValue(session)    ← AND 节点入口
 
 **图 7-79: 短路求值与类型转换机制**
 
+![图 7-79: 短路求值与类型转换机制](assets/diagrams/fig-7-79.svg)
+<!-- ascii-fallback -->
 ```text
 DataType.compareWithConversion() 类型转换矩阵
                         │

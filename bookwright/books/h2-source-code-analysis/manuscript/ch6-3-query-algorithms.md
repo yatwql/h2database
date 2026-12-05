@@ -209,6 +209,8 @@
 
 **图 6-68: 策略选择决策树**
 
+![图 6-68: 策略选择决策树](assets/diagrams/fig-6-68.svg)
+<!-- ascii-fallback -->
 ```text
 Optimizer.calculateBestPlan() 决策树：
 
@@ -460,6 +462,8 @@ Optimizer.calculateBestPlan() 决策树：
 
 **图 6-71: 贪心选择流程（Hybrid 策略的剩余部分）**
 
+![图 6-71: 贪心选择流程·Hybrid 策略的剩余部分·](assets/diagrams/fig-6-71.svg)
+<!-- ascii-fallback -->
 ```text
 贪心选择填充流程 (以 N=10, m=2 为例):
 
@@ -516,6 +520,8 @@ Optimizer.calculateBestPlan() 决策树：
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
 
+![图 6-72b: 贪心 vs 全局最优路径对比](assets/diagrams/fig-6-72b.svg)
+<!-- ascii-fallback -->
 ```text
 贪心选择过程与全局最优的路径对比:
 
@@ -1459,6 +1465,8 @@ Spatial (default: 2D rectangle)
 
 **图 6-81: 2D R-Tree 空间结构示意**
 
+![图 6-81: 2D R-Tree 空间结构示意](assets/diagrams/fig-6-81.svg)
+<!-- ascii-fallback -->
 ```text
 2D 空间中的 R-Tree 划分:
 
@@ -1526,6 +1534,8 @@ Spatial (default: 2D rectangle)
 
 **图 6-82: 线性分裂 vs 二次分裂对比**
 
+![图 6-82: 线性分裂 vs 二次分裂对比](assets/diagrams/fig-6-82.svg)
+<!-- ascii-fallback -->
 ```text
 R-Tree 分裂算法的两种策略：
 
@@ -1610,6 +1620,8 @@ R-Tree 分裂算法的两种策略：
 图 6-83 把两种种子选择放在同一组对象上：Linear 只扫一遍挑最远的两个，Quadratic 反复挑使重叠面积增长最小的那一对。图 6-84 则比较两者分出来的页面质量。
 **图 6-84: 分裂结果的质量差异**
 
+![图 6-84: 分裂结果的质量差异](assets/diagrams/fig-6-84.svg)
+<!-- ascii-fallback -->
 ```text
       ┌─────────────────────────────────────┐
     0 │ A A A A                             │
@@ -1724,6 +1736,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 **图 6-85: 空间查询遍历路径**
 
+![图 6-85: 空间查询遍历路径](assets/diagrams/fig-6-85.svg)
+<!-- ascii-fallback -->
 ```text
 范围查询的遍历路径和剪枝效果：
 
@@ -2433,6 +2447,8 @@ Tokenizer (词法分析) vs Parser (语法分析) 的职责边界
 
 **图 6-91: Tokenizer 字符分派图**
 
+![图 6-91: Tokenizer 字符分派图](assets/diagrams/fig-6-91.svg)
+<!-- ascii-fallback -->
 ```text
 Tokenizer 字符级状态分派：
 
@@ -2533,6 +2549,8 @@ Tokenizer 字符级状态分派：
   4. 找到则返回关键字 Token, 否则返回 IDENTIFIER Token
 **图 6-92: Tokenizer 扫描过程的字符级状态转换**
 
+![图 6-92: Tokenizer 扫描过程的字符级状态转换](assets/diagrams/fig-6-92.svg)
+<!-- ascii-fallback -->
 ```text
   Token 1: 扫描字符 S→E→L→E→C→T → keywordMap.get("SELECT") = KEYWORD_SELECT
            ┌─ scanIdentifierOrKeyword()
@@ -2597,6 +2615,8 @@ SELECT 的解析是一条递归下降链：每个子句一个 `parseXxx`，谁�
 
 **图 6-93: 递归下降调用树——SELECT 解析**
 
+![图 6-93: 递归下降调用树——SELECT 解析](assets/diagrams/fig-6-93.svg)
+<!-- ascii-fallback -->
 ```text
 SELECT 语句的完整递归下降解析调用树：
 
@@ -2809,6 +2829,8 @@ SHOW 显示            | parseShow()                            | SHOW
 
 **图 6-95: 表达式解析层次结构**
 
+![图 6-95: 表达式解析层次结构](assets/diagrams/fig-6-95.svg)
+<!-- ascii-fallback -->
 ```text
 SQL 表达式的解析层次和优先级：
 
@@ -3520,6 +3542,8 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 
 **图 6-104: 手工 vs ANTLR 解析器对比**
 
+![图 6-104: 手工 vs ANTLR 解析器对比](assets/diagrams/fig-6-104.svg)
+<!-- ascii-fallback -->
 ```text
 手工递归下降解析器与 ANTLR 生成解析器的选择决策:
 

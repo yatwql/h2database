@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="132" y="10" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="24">┘</text>
+<rect x="76" y="36" width="88" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="50">1 → 虚拟输入行</text>
+<rect x="76" y="62" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="76">10 → T1 的扫描代价 (全表扫描或索引扫描)</text>
+<rect x="76" y="88" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="102">11 → T1 返回的行数</text>
+<rect x="76" y="114" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="128">5 → T2 的查找代价 (对 T1 的每一行, 在 T2 中查找)</text>
+<rect x="76" y="140" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="154">66 → T1 与 T2 连接后的行数</text>
+<rect x="76" y="166" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="180">2 → T3 的查找代价</text>
+<rect x="76" y="192" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="206">读取初始数据: 10 (T1)</text>
+<rect x="76" y="218" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="232">第一次连接: 11 × 5 = 55 (T1 结果驱动的 T2 查找)</text>
+<rect x="76" y="244" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="258">第二次连接: 66 × 2 = 132 (中间结果驱动的 T3 查找)</text>
+<rect x="76" y="270" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="284">总代价: 10 + 55 + 132 = 197 ≈ 198 (含初始 1)</text>
+<rect x="76" y="296" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="310">[T1, T2, T3] cost = 198  (T1 驱动, 先连接 T2)</text>
+<rect x="76" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="336">[T3, T2, T1] cost = 2 + 2×5 + 12×10 = 2+10+120</text>
+<rect x="76" y="348" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="362">最佳顺序: 选择性最高的表在先, 最小化中间结果</text>
+</g>
+</svg>

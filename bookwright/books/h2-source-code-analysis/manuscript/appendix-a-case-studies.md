@@ -33,6 +33,8 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 
 **图 A-1: 串联 SELECT 八泳道执行轨迹**
 
+![图 A-1: 串联 SELECT 八泳道执行轨迹](assets/diagrams/fig-A-1.svg)
+<!-- ascii-fallback -->
 ```text
   时间轴 ──►       准备阶段                     执行阶段
   ┌──────────┐  ┌────────────────────┐  ┌───────────────────────┐
@@ -145,6 +147,8 @@ return p;
 
 **图 A-2: 展示等值点查的表达式树骨架**
 
+![图 A-2: 展示等值点查的表达式树骨架](assets/diagrams/fig-A-2.svg)
+<!-- ascii-fallback -->
 ```text
                   Select(root)
                     │
@@ -214,6 +218,8 @@ for (int i = 0; i < indexes.size(); i++) {
 
 **图 A-3: 对比三种候选索引在等值点查下的代价矩阵**
 
+![图 A-3: 对比三种候选索引在等值点查下的代价矩阵](assets/diagrams/fig-A-3.svg)
+<!-- ascii-fallback -->
 ```text
   候选计划             掩码      选择率    代价     被选中
   ────────────────────────────────────────────────────────
@@ -280,6 +286,8 @@ B-Tree 上至多触发三次 Page 解码（详见 §6.1.2）。
 
 **图 A-4: 刻画三层 B-Tree 在等值点查下的路径下降**
 
+![图 A-4: 刻画三层 B-Tree 在等值点查下的路径下降](assets/diagrams/fig-A-4.svg)
+<!-- ascii-fallback -->
 ```text
        Root (NonLeaf, level 2)
        ┌─────────────────────────┐
@@ -313,6 +321,8 @@ B-Tree 上至多触发三次 Page 解码（详见 §6.1.2）。
 
 **图 A-5: 拆解 Page Pointer 64 位字段布局**
 
+![图 A-5: 拆解 Page Pointer 64 位字段布局](assets/diagrams/fig-A-5.svg)
+<!-- ascii-fallback -->
 ```text
   bit  63        32 31      8 7      1 0
        ┌───────────┬──────────┬───────┬─┐
@@ -355,6 +365,8 @@ return e.value;
 
 **图 A-6: 归纳 LIRS 在等值点查下热/冷队列的状态转移**
 
+![图 A-6: 归纳 LIRS 在等值点查下热/冷队列的状态转移](assets/diagrams/fig-A-6.svg)
+<!-- ascii-fallback -->
 ```text
   访问序列：Root → Inner → Leaf （三次 get）
   ─────────────────────────────────────────────────────────
@@ -511,6 +523,8 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
 ```
 **图 A-7: 描绘 begin 对全局事务表的三项写入**
 
+![图 A-7: 描绘 begin 对全局事务表的三项写入](assets/diagrams/fig-A-7.svg)
+<!-- ascii-fallback -->
 ```text
    Insert.update()
         │
@@ -565,6 +579,8 @@ Log（保证回滚可逆），再写数据（保证读取可见性）。这与�
 
 **图 A-8: 拆解 INSERT 的"先日志后数据"两次写**
 
+![图 A-8: 拆解 INSERT 的"先日志后数据"两次写](assets/diagrams/fig-A-8.svg)
+<!-- ascii-fallback -->
 ```text
    UPDATE 触发后 TxDecisionMaker.decide(existing) 决策树:
 
@@ -624,6 +640,8 @@ id=101` 同样路由到 `TransactionMap.put(101, newRow)`。但这一次
 
 **图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径**
 
+![图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径](assets/diagrams/fig-A-9.svg)
+<!-- ascii-fallback -->
 ```text
    SessionLocal.commit(false)
         │
@@ -686,6 +704,8 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 
 **图 A-10: 列出 COMMIT 五步内部时序**
 
+![图 A-10: 列出 COMMIT 五步内部时序](assets/diagrams/fig-A-10.svg)
+<!-- ascii-fallback -->
 ```text
    CommitDecisionMaker.decide(existing):
 
@@ -797,6 +817,8 @@ synchronized wait）。
 ```
 **图 A-11: 对比 CAS 提交前后的可见性翻转时刻**
 
+![图 A-11: 对比 CAS 提交前后的可见性翻转时刻](assets/diagrams/fig-A-11.svg)
+<!-- ascii-fallback -->
 ```text
    BackgroundWriter tick:
    ┌──────────────────────────────────────────────────────┐
@@ -1017,6 +1039,8 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 ```
 **图 A-13: 对比崩溃前后内存与磁盘状态**
 
+![图 A-13: 对比崩溃前后内存与磁盘状态](assets/diagrams/fig-A-13.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────┐
 │  阶段 1: FileStore 重新打开                              │
@@ -1059,6 +1083,8 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 **图 A-14: 追踪 FileStore 重启与锁获取顺序**
 
+![图 A-14: 追踪 FileStore 重启与锁获取顺序](assets/diagrams/fig-A-14.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │        磁盘文件字节布局（运行示例：3 个完整 Chunk + 1 个半 Chunk）         │
@@ -1157,6 +1183,8 @@ if (h0.valid && h1.valid) {
 ```
 **图 A-16: 描绘 next 链扫描决策路径**
 
+![图 A-16: 描绘 next 链扫描决策路径](assets/diagrams/fig-A-16.svg)
+<!-- ascii-fallback -->
 ```text
 chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ```
@@ -1206,6 +1234,8 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ```
 **图 A-17: 拆解 Chunk Footer 校验与分支收敛**
 
+![图 A-17: 拆解 Chunk Footer 校验与分支收敛](assets/diagrams/fig-A-17.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                       │
@@ -1247,6 +1277,8 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 
 **图 A-18: 演示 layoutMap 驱动的 root 回填**
 
+![图 A-18: 演示 layoutMap 驱动的 root 回填](assets/diagrams/fig-A-18.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
 │        恢复期未完成事务处理时序图                                     │
@@ -1301,6 +1333,8 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 **图 A-19: 追踪未完成事务的回滚序列**
 
+![图 A-19: 追踪未完成事务的回滚序列](assets/diagrams/fig-A-19.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │   阶段 6: FreeSpaceBitSet 重算                              │
