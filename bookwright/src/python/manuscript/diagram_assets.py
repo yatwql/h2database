@@ -167,6 +167,36 @@ def gaps(limit: int = 20) -> int:
     return 0
 
 
+def decide(limit: int = 80) -> int:
+    """What a caption with no fence actually is: a table figure, or prose wearing a title.
+
+    The two need different treatment and the text says which: a markdown table under the
+    caption *is* the figure, so the caption stays; prose under it means nothing was ever
+    drawn, and the honest fix is to demote the caption to a heading — a numbering decision
+    the caller makes after seeing the list, not something a script should do silently.
+    """
+    table: list[str] = []
+    prose: list[str] = []
+    for chapter in manuscript_files():
+        lines = _fsutil.read_text(chapter).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if not match or _picture_follows(lines, index):
+                continue
+            offset = index + 1
+            while offset < len(lines) and not lines[offset].strip():
+                offset += 1
+            window = [text.strip() for text in lines[offset : offset + 12] if text.strip()]
+            if any(text.startswith("```") for text in window):
+                continue  # a drawing is there, just not paired
+            label = f"{match.group(1):<7}{os.path.basename(chapter)}"
+            (table if any(text.startswith("|") for text in window) else prose).append(label)
+    print(f"table figure {len(table)} · prose figure {len(prose)}")
+    for label in (table + prose)[:limit]:
+        print("  " + label)
+    return 0
+
+
 def plan(limit: int = 20) -> int:
     """Rank the pictures by what a structural redraw would save, and say why.
 
@@ -351,6 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
     parser.add_argument("--gaps", action="store_true", help="figures without a picture, and why")
+    parser.add_argument("--decide", action="store_true", help="table figure vs prose figure")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -376,6 +407,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.decide:
+        return decide()
     if args.gaps:
         return gaps()
     if args.plan:
