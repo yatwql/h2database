@@ -90,6 +90,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "quality": [
         ("1", "check", "全部质量门禁"),
         ("2", "test", "测试套件（快档）"),
+        ("3", "content-audit", "内容自查（图号顺序 / 图注与图源 / 未被引用）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [

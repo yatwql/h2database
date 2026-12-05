@@ -131,6 +131,12 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 延伸思考 | 12 章全部含 `## N.X 延伸思考`；每章与全书的题量达下限（取值见配置）；每题含难度/题型 emoji + 提示行 + 含锚点的回顾行 | `structure.py`、`exercises.py` | P2 |
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
+| 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；每条图有正文引用（advisory） | `content_contract.py` | P2 |
+
+> **边界**：手稿内容（图号顺序、图注与图源是否配对、有没有图没人引用）由**内容门禁**判定，
+> 不写进 `src/test/`——工具链的单测只回答「工具对不对」，一本书的正文状态不该让工具链的套件变红。
+> 检查器本身有单测，且都跑在夹具手稿上（见 `folder.md` 的测试清单）：检查器对不对是工具的事，
+> 本书的图号是多少是内容的事。
 | 计划覆盖 | 每个 `docs/plan/<主题>/` 恰好被一个计划项或待归档行认领；计划项齐备现状/动作/验收/事实位；`plan-N` 唯一且 `plan-next` 递增；概述的在办项数与分档数字与实际一致；`review-findings.md` 里「待处理」的行不得自称已修复、「已修复」的行必须写明证据 | `plan_coverage.py` | P1 |
 | 版本归档 | 已发布版本的台账与完成的迭代设计只在版本目录里：三份归档文件与头行齐备、主文档索引可打开、已归档版本不再留在主文档；迭代目录名不含追踪编号 | `doc_archive.py` | P1 |
 | 源码坐标 | `Class.java:行号` 可解析、行号在文件长度内、方法存在；摘录按 `文件:起-止` 逐行核对，有 `// ...` 时按顺序子序列核对（跳过行未标注即漂移）；已知漂移进基线，仅"新增漂移"阻塞 | `source_refs.py`、`content_depth.py`、`bookwright/books/<书标识>/baselines/source-symbols.json` | P1 |

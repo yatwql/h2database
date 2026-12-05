@@ -53,6 +53,7 @@ ACTIONS = {
     "llm-ask": "用配置的 provider 回答一个问题",
     "doctor": "依赖与环境自检",
     "settings": "查看可修改的配置项",
+    "content-audit": "内容自查：图号顺序、图注与图源、未被引用的图",
 }
 
 
@@ -320,6 +321,16 @@ def check(on_line=None) -> tuple[int, str]:
     return _make("check", on_line=on_line)
 
 
+def content_audit(on_line=None) -> tuple[int, str]:
+    """手稿自己的契约：图号顺序、图注与图源是否配对、有没有图没人引用。
+
+    Advisory on purpose: the manuscript belongs to the author, and the fixes (a mass
+    renumber, re-pairing a figure with its source) are review decisions. The operator
+    sees the counts here, and decides.
+    """
+    return _make("check", "--only", "content_contract", on_line=on_line)
+
+
 def test(on_line=None) -> tuple[int, str]:
     return _make("test", on_line=on_line)
 
@@ -422,6 +433,7 @@ DISPATCH = {
     "analyze-refresh": lambda: analyze(refresh=True),
     "build": build,
     "check": check,
+    "content-audit": content_audit,
     "test": test,
     "deliver": deliver,
     "deliver-all": deliver_all,

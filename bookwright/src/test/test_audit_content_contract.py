@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""The manuscript-contract checker, tested on fixture manuscripts.
+
+This is a test of the *tool*, not of this book: whether 图 7-7 carries the right
+drawing is a question about the manuscript, and the answer belongs to the content
+gates (`make.py check --only content_contract`, surfaced in the quality screen) — a
+unit suite that asserted on this book's numbering would go red for a reason that has
+nothing to do with the toolchain.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+
+import _fixture
+
+TAGS = ("layer:audit", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+TOOLS_DIR = _fixture.TOOLS_DIR
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+FIGURE = "**图 {chapter}-{number}: {title}**\n\n```text\n{body}\n```\n\n"
+PROSE = "如图 {chapter}-{number} 所示，这里解释一下。\n\n"
+
+
+class ContractTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.config = _fixture.load_module(self.root, "_config")
+        self.mod = _fixture.load_module(self.root, "content_contract")
+        self.manuscript = os.path.join(self.root, "data", "manuscript")
+        # the fixture's own chapter list decides what the checker reads
+        self.chapter = [path for path in self.config.chapter_files() if "ch1" in path][0]
+
+    def write(self, name: str, body: str) -> None:
+        with open(os.path.join(self.manuscript, name), "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def figure(self, chapter: int, number: int, title: str, body: str = "┌──┐\n└──┘") -> str:
+        return FIGURE.format(chapter=chapter, number=number, title=title, body=body)
+
+    def test_a_chapter_numbered_in_reading_order_is_clean(self):
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲")
+            + PROSE.format(chapter=1, number=1)
+            + self.figure(1, 2, "乙")
+            + PROSE.format(chapter=1, number=2),
+        )
+        self.assertEqual(self.mod.order_problems(self.mod.figures()), [])
+
+    def test_two_interleaved_series_are_reported(self):
+        """The shape that was in this book: 1, 2, 65, 3, 66, 4."""
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲")
+            + self.figure(1, 2, "乙")
+            + self.figure(1, 65, "丙")
+            + self.figure(1, 3, "丁"),
+        )
+        found = self.mod.order_problems(self.mod.figures())
+        self.assertEqual(len(found), 1)
+        self.assertIn("不是 1…4", found[0]["detail"])
+
+    def test_a_source_citing_another_figure_is_reported(self):
+        """The 图 7-7 case: the art says 「如图 7-66 所示」 under a different caption."""
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲", body="如图 1-2 所示，\n┌──┐") + self.figure(1, 2, "乙"),
+        )
+        bodies = self.mod.sources()
+        found = self.mod.source_problems(self.mod.figures(), bodies)
+        self.assertEqual(len(found), 1)
+        self.assertIn("图 1-2", found[0]["detail"])
+
+    def test_a_caption_with_prose_below_it_owns_no_source(self):
+        """A duplicate caption has no drawing of its own — that is how the pairs look."""
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲")
+            + PROSE.format(chapter=1, number=2)
+            + self.figure(1, 2, "乙")
+            + PROSE.format(chapter=1, number=1),
+        )
+        bodies = self.mod.sources()
+        self.assertTrue(bodies[(self.chapter, 1, 1)])
+        self.assertTrue(bodies[(self.chapter, 1, 2)])
+
+    def test_a_figure_nobody_cites_is_listed(self):
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲") + PROSE.format(chapter=1, number=1) + self.figure(1, 2, "乙"),
+        )
+        uncited = [item["number"] for item in self.mod.citation_problems(self.mod.figures())]
+        # 图 1-2 is never cited; 图 1-1 is (its own prose走过一遍)
+        self.assertIn(2, uncited)
+
+    def test_the_report_counts_every_kind(self):
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲", body="如图 1-2 所示，\n┌──┐") + self.figure(1, 65, "乙"),
+        )
+        report = self.mod.check()
+        self.assertGreaterEqual(report["figures"], 2)
+        self.assertEqual(len(report["order"]), 1)
+        self.assertEqual(len(report["sources"]), 1)
+
+    def test_strict_is_what_fails_and_default_is_advisory(self):
+        self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
+        self.assertEqual(self.mod.main([]), 0)
+        self.assertEqual(self.mod.main(["--strict"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

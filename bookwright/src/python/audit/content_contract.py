@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""The manuscript's own contract: figure numbers, sources, and citations.
+
+A chapter's figures are numbered in reading order, a figure's source says what its
+caption says, and every figure is cited somewhere. None of that was checked, and the
+result was found by reading a rendered chapter: 图 7-7 carried 图 7-66's drawing, and
+four chapters ran two interleaved number series (7-1…7-5, 7-65, 7-6, 7-66, 7-8…).
+
+Advisory by default — the manuscript is the author's, and a mass renumber is a review
+decision. `--strict` turns the same findings into a failure for whoever is doing that
+review.
+
+Usage:
+  python audit/content_contract.py            # report
+  python audit/content_contract.py --json
+  python audit/content_contract.py --strict   # exit 1 when anything is found
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _config, _errors, _fsutil
+
+CAPTION_RE = re.compile(r"^\*\*图 (\d+)-(\d+)[:：]\s*(.*?)\*\*\s*$")
+REFERENCE_RE = re.compile(r"图 (\d+)-(\d+)")
+FENCE_RE = re.compile(r"^```")
+Figure = tuple[str, int, int, str]  # path, chapter, number, title
+
+
+def _markdown_in(folder: str) -> list[str]:
+    """The markdown files in one folder, sorted; an unreadable folder contributes none."""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    return [os.path.join(folder, name) for name in names if name.endswith(".md")]
+
+
+def chapters_in_order() -> list[str]:
+    """The manuscript files in reading order (front, chapters, back)."""
+    ordered = _markdown_in(os.path.join(_config.MANUSCRIPT_DIR, "front"))
+    ordered += [path for path in _config.chapter_files() if os.path.isfile(path)]
+    ordered += _markdown_in(os.path.join(_config.MANUSCRIPT_DIR, "back"))
+    return ordered
+
+
+def figures() -> list[Figure]:
+    """Every caption outside a fence, in reading order."""
+    found: list[Figure] = []
+    for path in chapters_in_order():
+        in_fence = False
+        for line in _fsutil.read_lines(path):
+            if FENCE_RE.match(line):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            match = CAPTION_RE.match(line.strip())
+            if match:
+                found.append((path, int(match.group(1)), int(match.group(2)), match.group(3)))
+    return found
+
+
+def sources() -> dict[tuple[str, int, int], str]:
+    """The fenced block a caption *owns*: the next non-blank line has to be a fence.
+
+    A caption followed by prose does not own the fence further down — that fence
+    belongs to whatever comes next, and pairing across a paragraph is how a figure
+    ended up being judged against another figure's drawing.
+    """
+    out: dict[tuple[str, int, int], str] = {}
+    for path in chapters_in_order():
+        lines = _fsutil.read_lines(path)
+        for index, line in enumerate(lines):
+            match = CAPTION_RE.match(line.strip())
+            if not match:
+                continue
+            key = (path, int(match.group(1)), int(match.group(2)))
+            start = index + 1
+            # the pair form: picture, marker, then the fence
+            while start < len(lines) and not lines[start].strip():
+                start += 1
+            if start < len(lines) and lines[start].startswith("!["):
+                start += 1
+                while start < len(lines) and not lines[start].strip():
+                    start += 1
+                if start < len(lines) and lines[start].strip().startswith("<!--"):
+                    start += 1
+            while start < len(lines) and not lines[start].strip():
+                start += 1
+            if start >= len(lines) or not FENCE_RE.match(lines[start]):
+                out[key] = ""
+                continue
+            body: list[str] = []
+            for follow in lines[start + 1 :]:
+                if FENCE_RE.match(follow):
+                    break
+                body.append(follow)
+            out[key] = "\n".join(body)
+    return out
+
+
+def order_problems(found: list[Figure]) -> list[dict]:
+    """A chapter's figures must read 1…N across all of its files."""
+    by_chapter: dict[int, list[int]] = {}
+    for _path, chapter, number, _title in found:
+        by_chapter.setdefault(chapter, []).append(number)
+    problems: list[dict] = []
+    for chapter, numbers in sorted(by_chapter.items()):
+        expected = list(range(1, len(numbers) + 1))
+        if numbers != expected:
+            problems.append(
+                {
+                    "kind": "ORDER",
+                    "chapter": chapter,
+                    "detail": f"图号不是 1…{len(numbers)} 的阅读顺序：{numbers[:12]}…",
+                    "count": sum(1 for a, b in zip(numbers, expected, strict=False) if a != b),
+                }
+            )
+    return problems
+
+
+def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
+    """A figure's own source must not cite a different figure."""
+    problems: list[dict] = []
+    for path, chapter, number, _title in found:
+        body = bodies.get((path, chapter, number), "")
+        for match in REFERENCE_RE.finditer(body):
+            other = (int(match.group(1)), int(match.group(2)))
+            if other != (chapter, number):
+                problems.append(
+                    {
+                        "kind": "SOURCE_CITES_OTHER",
+                        "chapter": chapter,
+                        "number": number,
+                        "detail": f"图 {chapter}-{number} 的图源里写着「图 {other[0]}-{other[1]}」",
+                    }
+                )
+                break
+    return problems
+
+
+def citation_problems(found: list[Figure]) -> list[dict]:
+    """Every figure should be cited at least once, outside fences."""
+    text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
+    uncited: list[dict] = []
+    for _path, chapter, number, title in found:
+        pattern = re.compile(rf"图 {chapter}-{number}(?!\d)")
+        if len(pattern.findall(text)) <= 1:  # the caption itself is one
+            uncited.append(
+                {"kind": "UNCITED", "chapter": chapter, "number": number, "detail": title[:40]}
+            )
+    return uncited
+
+
+def check() -> dict:
+    found = figures()
+    bodies = sources()
+    return {
+        "figures": len(found),
+        "order": order_problems(found),
+        "sources": source_problems(found, bodies),
+        "uncited": citation_problems(found),
+    }
+
+
+def render(report: dict) -> None:
+    total = len(report["order"]) + len(report["sources"])
+    print("=" * 72)
+    print(
+        f"手稿契约审计  图 {report['figures']} 条："
+        f"图号顺序 {len(report['order'])} 章 · 图源错配 {len(report['sources'])} 处 · "
+        f"未被引用 {len(report['uncited'])} 处"
+    )
+    print("=" * 72)
+    for item in report["order"]:
+        print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
+    for item in report["sources"]:
+        print(f"  [SOURCE] {item['detail']}")
+    for item in report["uncited"][:10]:
+        print(f"  [UNCITED] 图 {item['chapter']}-{item['number']} {item['detail']}")
+    if total == 0:
+        print("✅ 图号顺序、图注与图源、引用都一致")
+
+
+def main(argv: list[str] | None = None) -> int:
+    _fsutil.pin_stdout_utf8()
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--strict", action="store_true", help="exit 1 on any finding")
+    args = parser.parse_args(argv)
+
+    report = check()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        render(report)
+    found = len(report["order"]) + len(report["sources"])
+    return 1 if (args.strict and found) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(_errors.run(main))

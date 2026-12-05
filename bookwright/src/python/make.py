@@ -199,6 +199,7 @@ STEPS: list[Step] = [
     ("llm_policy", "audit/llm_policy.py", (), "verify"),
     ("gate_trace", "audit/gate_trace.py", (), "verify"),
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
+    ("content_contract", "audit/content_contract.py", (), "verify"),
     ("versions", "audit/version_consistency.py", (), "verify"),
     ("typecheck", "audit/typecheck.py", (), "verify"),
     ("portability", "audit/portability.py", (), "verify"),
