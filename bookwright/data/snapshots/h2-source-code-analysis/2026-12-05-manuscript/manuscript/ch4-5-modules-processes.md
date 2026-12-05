@@ -1174,13 +1174,6 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 
 **图 4-33: B-Tree 读写轨迹**
 
-| 操作 | 读 (get) | 写 (put/remove) |
-|------|---------|----------------|
-| 锁   | 无锁    | CAS + 自旋 → 锁升级 |
-| Page | 直接读  | COW 复制修改路径 |
-| CAS  | 不涉及  | CAS 更新 RootReference |
-| 重试 | 不重试  | CAS 失败 → 自旋重试 |
-
 ```text
   读操作:
   get(key) → root.get() → Page.get()
@@ -1208,9 +1201,18 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
   返回旧值或 null
 ```
 
+**图 4-34: 读写决策流程**
+
+| 操作 | 读 (get) | 写 (put/remove) |
+|------|---------|----------------|
+| 锁   | 无锁    | CAS + 自旋 → 锁升级 |
+| Page | 直接读  | COW 复制修改路径 |
+| CAS  | 不涉及  | CAS 更新 RootReference |
+| 重试 | 不重试  | CAS 失败 → 自旋重试 |
+
+
 图 4-34 是读写路径的决策流程。
 
-**图 4-34: 读写决策流程**
 
 ---
 
@@ -1453,11 +1455,11 @@ oldValue = VersionedValue<Object>
 void commit(Transaction t, boolean recovery) {
     int transactionId = t.transactionId;
     // 1. 原子地将事务标记为"提交中" (CAS 更新 VersionedBitSet)
-    VersionedBitSet commitingTx = flipCommittingTransactionsBit(transactionId, true);
+    VersionedBitSet committingTx = flipCommittingTransactionsBit(transactionId, true);
     t.notifyAllWaitingTransactions();
     t.markStatementStart(null);
     // 2. 将 undo log 标记为已提交
-    markUndoLogAsCommitted(transactionId, commitingTx.getVersion());
+    markUndoLogAsCommitted(transactionId, committingTx.getVersion());
     // 3. 遍历 undo log，使用 CommitDecisionMaker 让每个变更可见
     Cursor<Long,Record<?,?>> cursor = undoLog.cursor(null);
     while (cursor.hasNext()) {
@@ -1568,17 +1570,6 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 
 **图 4-43: commit vs rollback 对比**
 
-> **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#mvcc`)
-> 描述了 MVCC 模式下插入/更新操作只使用共享锁，仅 DDL 使用排他锁的行为。
-
-### 4.5.4 VersionedBitSet
-
-`VersionedBitSet` 用不可变长数组追踪提交状态，换位图即换版本。
-`VersionedBitSet` (VersionedBitSet.java:14) 是不可变的 BitSet：
-- 每个更新操作创建新副本（COW）
-- `flipCommittingTransactionsBit()` 使用 CAS 原子更新
-- 读事务获取快照时可保证一致性
-
 ```text
   初始状态:
   VersionedBitSet v1 = { bit[0]=1, bit[1]=0, bit[2]=0 }
@@ -1602,6 +1593,18 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   │   ↑ CAS 更新 AtomicRef     │
   └─────────────────────────────┘
 ```
+
+> **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#mvcc`)
+> 描述了 MVCC 模式下插入/更新操作只使用共享锁，仅 DDL 使用排他锁的行为。
+
+### 4.5.4 VersionedBitSet
+
+`VersionedBitSet` 用不可变长数组追踪提交状态，换位图即换版本。
+`VersionedBitSet` (VersionedBitSet.java:14) 是不可变的 BitSet：
+- 每个更新操作创建新副本（COW）
+- `flipCommittingTransactionsBit()` 使用 CAS 原子更新
+- 读事务获取快照时可保证一致性
+
 
 图 4-44 是 `VersionedBitSet` 的 COW 机制。
 
@@ -3389,16 +3392,6 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 
 **图 5-30: Undo Log 遍历方向**
 
-> **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#transactions`)
-> 描述了 TransactionStore 的事务机制：使用单独 map 存储旧版本，支持 savepoint 和两阶段提交。
-
----
-
-## 5.7 空间整理 (Compaction)
-
-### 5.7.1 流程图
-
-七张图按「触发判断、执行整理、回收空间」三组排。
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │
@@ -3441,6 +3434,17 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 │ 5. 更新 FreeSpaceBit │   │ 5. truncate() 缩短文件       │
 └──────────────────────┘   └──────────────────────────────┘
 ```
+
+> **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#transactions`)
+> 描述了 TransactionStore 的事务机制：使用单独 map 存储旧版本，支持 savepoint 和两阶段提交。
+
+---
+
+## 5.7 空间整理 (Compaction)
+
+### 5.7.1 流程图
+
+七张图按「触发判断、执行整理、回收空间」三组排。
 ```text
        │
        ▼

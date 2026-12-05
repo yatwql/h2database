@@ -2,7 +2,7 @@
   "label": "2026-12-05-manuscript",
   "date": "2026-12-05",
   "source_archive": "books/h2-source-code-analysis/manuscript",
-  "archive_sha256": "b699af50278578e4f0de744b307d6edabe55b37efb35ce09b0f83f1821d5ecc6",
+  "archive_sha256": "87f94c8b7abd22fd2fec1998afef41d4ce18b032b60c2e9baeb0aa7223850687",
   "edition": "",
   "identity": {
     "book": {
@@ -22,15 +22,15 @@
     },
     "tool": {
       "version": "0.6",
-      "config": "b46cfde82b18"
+      "config": "d8e675b0c466"
     },
     "language": "zh"
   },
   "files": {
     "appendix-a-case-studies.md": {
-      "bytes": 105470,
-      "lines": 1462,
-      "sha256": "de1209d55e030b15d8481d6d88d4e51438c78c29beacb3adeffde278fe70882c"
+      "bytes": 105481,
+      "lines": 1473,
+      "sha256": "7322b81cb6c48096b2cd4fb06a5ade7ef20250c12a385b4b99b0026484022573"
     },
     "appendix-b-version-changes.md": {
       "bytes": 7528,
@@ -68,39 +68,39 @@
       "sha256": "2eb62d0456c5f713a46d6d051bfa473a8918dfbbd8e8672d0bafa4c1bf07194c"
     },
     "ch4-5-modules-processes.md": {
-      "bytes": 236320,
-      "lines": 4279,
-      "sha256": "4d8c4e42ab8ae99dd7bb8c0f3404734d315f56776558d6704947a21c0c43d986"
+      "bytes": 236326,
+      "lines": 4283,
+      "sha256": "2ce8e5ff3bea9f8b9464b8e4b5d358aaae4a3e7b5041b1ff90d6094fa75fafe4"
     },
     "ch6-1-data-structures.md": {
-      "bytes": 157965,
-      "lines": 3046,
-      "sha256": "7084a6c95d6a6a3b66f61d4309aa31a906bec01bd8c3c3dca64c8d23b7b2f541"
+      "bytes": 157966,
+      "lines": 3047,
+      "sha256": "c1b6b09eec7eacdc637fe7c92d0ea53832c8ae0c2e510e006bcedb872ee3a206"
     },
     "ch6-2-storage-algorithms.md": {
-      "bytes": 237668,
-      "lines": 4722,
-      "sha256": "2ee20850daef87ea62e80ee29eadb5bb47da7730899bc2480a6d5680ac50d27c"
+      "bytes": 237628,
+      "lines": 4726,
+      "sha256": "3fe16e1135472547d549bd1ee1c2b9f1941f3ff03185f91777127ed5098b2ba8"
     },
     "ch6-3-query-algorithms.md": {
-      "bytes": 190658,
-      "lines": 3602,
-      "sha256": "ddcb4d6719d31955f48747e73f95ba0d962f11ca25c71ae43daac7e271e66c34"
+      "bytes": 190660,
+      "lines": 3606,
+      "sha256": "97895aafcbe429384afd3629bd52293f813ec468683eb8622a9a7f0037219907"
     },
     "ch7-sql-execution.md": {
-      "bytes": 254822,
-      "lines": 3864,
-      "sha256": "5dc601edaec4c2e7ab267d6b67e8bfb49c5c39818b22b14fafc661b19d116b02"
+      "bytes": 254830,
+      "lines": 3889,
+      "sha256": "093611ff7b857b8a1280e0ce58da9289870d0b1efdccc4e477bc90325cbda56e"
     },
     "ch8-query-optimizer.md": {
-      "bytes": 273014,
-      "lines": 4670,
-      "sha256": "34dcffde5fc0d31c32d3947ce33b0a1787ee50457aa664d34d92ccd2e97cb0ec"
+      "bytes": 273021,
+      "lines": 4677,
+      "sha256": "315422161ab6f6b5e7cdaf5f14d47e031da026ae403224fa6faffb501c9df511"
     },
     "ch9-10-persistence-locking.md": {
-      "bytes": 463130,
-      "lines": 6698,
-      "sha256": "b76cdc385699adc6ae050636d9dc73035a00bbfc1d50453ce195f187b0ba5e48"
+      "bytes": 463135,
+      "lines": 6703,
+      "sha256": "3c352f11dedba2b0c9dd1e00a46cff2d1712afb96133525074197a6e385bb77b"
     },
     "cover.md": {
       "bytes": 963,
@@ -126,14 +126,14 @@
   "totals": {
     "files": 19,
     "bytes": 2526015,
-    "lines": 41524
+    "lines": 41585
   },
   "companions": [
     "2026-12-05"
   ],
   "batch": {
-    "id": "58062ac8ba30",
-    "manuscript_sha256": "b699af50278578e4f0de744b307d6edabe55b37efb35ce09b0f83f1821d5ecc6",
-    "merged_sha256": "774ab3988fd47e82e223cab90a06f0f67749f1a85d4e81f722d1b6639920f9b8"
+    "id": "66ac0b245fbf",
+    "manuscript_sha256": "87f94c8b7abd22fd2fec1998afef41d4ce18b032b60c2e9baeb0aa7223850687",
+    "merged_sha256": "0a07fabfc00fa05711c446d5ac0ccc71f073ad3ca3244edbb982ef165b066d83"
   }
 }
