@@ -185,6 +185,8 @@ class StaleBaselineNoticeTest(unittest.TestCase):
             )
         code, out = _fixture.run_inproc(self.root, "captions.py")
         self.assertIn("基线中有", out)
+
+
 class BaselineIdentityTest(unittest.TestCase):
     """The baseline key names the kind: a new kind of problem is not "already recorded"."""
 

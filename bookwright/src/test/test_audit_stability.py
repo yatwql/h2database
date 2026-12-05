@@ -230,6 +230,8 @@ class MainTest(StabilityCase):
         payload = json.loads(printed.call_args[0][0])
         self.assertEqual(payload["artifacts"]["md"]["bytes"], 400)
         self.assertEqual(len(payload["problems"]), 1)
+
+
 class MovingArtifactTest(StabilityCase):
     """An artifact being written while it is measured is skipped, not reported as drift."""
 
