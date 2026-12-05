@@ -54,8 +54,10 @@ KNOWN_TOP = {
     "generation",
     "limits",
     "thresholds",
+    "repetition",
 }
 REQUIRED = {
+    "repetition": ("max_same_shape",),
     "captions": ("leading_verbs", "vague_trailing", "presets"),
     "clusters": ("min_figures", "window_lines"),
     "quality": (

@@ -73,6 +73,21 @@ class MakeDriverTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.make._select(self.args(only="nopy"))
 
+    def test_a_check_tier_step_gets_pointed_at_its_own_runner(self):
+        # `make check --only lint` reads as a typo, but lint is a step of the check tiers:
+        # the message has to say where it does live, or the reader goes looking for a typo
+        with self.assertRaises(SystemExit) as caught:
+            self.make._select(self.args(only="lint"))
+        message = str(caught.exception)
+        self.assertIn("lint", message)
+        self.assertIn("check 档", message)
+        self.assertIn("scripts/check", message)
+
+    def test_a_name_that_is_nowhere_is_still_unknown(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.make._select(self.args(only="nopy"))
+        self.assertIn("既不是", str(caught.exception))
+
     def test_test_command_runs_the_suite(self):
         steps = self.make._select(self.args(command="test"))
         self.assertEqual(steps[0][0], "unittest")

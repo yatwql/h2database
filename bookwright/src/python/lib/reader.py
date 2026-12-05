@@ -272,7 +272,6 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             continue
         seen += 1
         defined += 1 if any(marker in paragraph for marker in config["definition_markers"]) else 0
-
     # 5. paragraphs carry one topic: they rarely open with a bare pronoun
     paragraphs: list[str] = []
     buffer: list[str] = []
@@ -307,6 +306,30 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
         "single_topic_rate": _rate(focused, len(paragraphs)),
         "prerequisite_rate": _rate(prerequisite, 1),
     }
+
+
+def term_details(lines: list[str], config: dict) -> list[dict]:
+    """Every glossary term this chapter meets, and whether its first paragraph defines it.
+
+    The rate alone says something fell; this says which term and what its first paragraph
+    reads like, which is what a rewrite needs. The first paragraph is the whole judgement:
+    a term whose later paragraphs define it still counts as undefined, because a reader
+    meets the first one.
+    """
+    markers = config["definition_markers"]
+    out: list[dict] = []
+    for term in _glossary_terms():
+        paragraph = _first_paragraph_with(lines, term)
+        if paragraph is None:
+            continue
+        out.append(
+            {
+                "term": term,
+                "defined": any(marker in paragraph for marker in markers),
+                "paragraph": paragraph[:120],
+            }
+        )
+    return out
 
 
 def _figure_referenced(figure_id: str, lines: list[str]) -> bool:

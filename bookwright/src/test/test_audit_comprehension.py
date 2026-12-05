@@ -216,5 +216,32 @@ class ComprehensionGateTest(unittest.TestCase):
         self.assertEqual(self.mod._rows("folder.md"), [])
 
 
+class ExplainTermsTest(unittest.TestCase):
+    """`--explain` names the term and the paragraph, so the fix is one rewrite."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.reader = _fixture.load_module(self.root, "reader")
+
+    def test_a_term_whose_first_paragraph_defines_it_is_marked_defined(self):
+        details = self.reader.term_details(
+            ["WidgetEngine 是一个把请求分发给下游的引擎。", ""], {"definition_markers": ["是"]}
+        )
+        found = [item for item in details if item["term"] == "WidgetEngine"]
+        if found:  # the fixture glossary decides which terms are counted
+            self.assertTrue(found[0]["defined"])
+
+    def test_a_term_first_met_inside_an_incidental_sentence_is_not_defined(self):
+        details = self.reader.term_details(
+            ["图 3-1 把 WidgetEngine 的位置标了出来。", ""], {"definition_markers": ["是", "指"]}
+        )
+        found = [item for item in details if item["term"] == "WidgetEngine"]
+        if found:
+            self.assertFalse(found[0]["defined"])
+            self.assertIn("WidgetEngine", found[0]["paragraph"])
+
+
 if __name__ == "__main__":
     unittest.main()

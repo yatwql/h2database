@@ -478,6 +478,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
 | `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度（`style_rules.py`） |
 | `content_depth` | `glossary_min_uses`、`glossary_ignore`、`excerpt_lines` | 术语覆盖下限与白名单、代码摘录比对行数（`content_depth.py`） |
+| `repetition` | `max_same_shape` | 同形句上限：把图号、标识符、代码片段与数字遮掉后，**独句段落**的形状在全书出现超过该次数即判为模板句（`audit/editorial.py`，默认 20） |
 | `limits` | `sources`、`tests`、`docs`、`manuscript` 各自的 `limit`/`warn` | 文件长度预算（四档都要显式声明） |
 | `_note` | — | 说明性键，列在登记表的 `ignored` 里、不参与判据；其余未知顶层键由 `style_schema.py` 判红 |
 

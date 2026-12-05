@@ -43,5 +43,22 @@ class TestCaptionClassifier(unittest.TestCase):
         self.assertIsNone(self.classify("展示 MVStore 四层架构与写入路径对比"))
 
 
+class TestCaptionLineShape(unittest.TestCase):
+    """A caption line carries the caption and nothing else."""
+
+    def test_a_caption_alone_has_no_trailing_text(self):
+        self.assertEqual(_audit_captions.trailing_text("**图 6-84: 对比两种种子选择**"), "")
+
+    def test_prose_after_the_closing_bold_is_trailing_text(self):
+        # the shape rf-200 was filed for: the citation ended up on the caption's line,
+        # where neither the caption checks nor the figure audits can see it
+        line = "**图 6-84: 对比两种种子选择** 如图 6-85 所示。"
+        self.assertEqual(_audit_captions.trailing_text(line), "如图 6-85 所示。")
+
+    def test_a_line_that_is_not_a_caption_has_no_trailing_text(self):
+        self.assertEqual(_audit_captions.trailing_text("如图 6-84 所示。"), "")
+        self.assertEqual(_audit_captions.trailing_text("## 6.7 小结"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

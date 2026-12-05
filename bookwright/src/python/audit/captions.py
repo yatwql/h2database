@@ -134,6 +134,17 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
     return None, ""
 
 
+def trailing_text(raw: str) -> str:
+    """The prose a caption line carries after its closing bold, '' when there is none.
+
+    A caption line is the caption and nothing else: text written after the closing `**`
+    is part of the line a reader sees but outside the span every caption reader keys on,
+    so it is invisible to the length and verb checks and to the figure audits.
+    """
+    match = FIG_RE.match(raw.rstrip("\n"))
+    return ((match.groups()[-1] if match else "") or "").strip()
+
+
 def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
     """Walk every .md file under bookwright/ and return ordered violations."""
     paths: list[str] = []
@@ -161,6 +172,22 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
             if not m:
                 continue
             fig_id, title = m.group(1), m.group(2)
+            trailing = trailing_text(raw)
+            if trailing:
+                # a caption line is the caption and nothing else: prose written after the
+                # closing bold is invisible to the caption readers and to the figure
+                # audits, which key on the caption's own span
+                out.append(
+                    Violation(
+                        file=path,
+                        line=idx + 1,
+                        fig_id=fig_id,
+                        title=title,
+                        kind="TRAILING",
+                        suggestion=f"把图注后的「{trailing[:12]}…」另起一段",
+                    )
+                )
+                continue
             kind, hint = _classify(title, threshold)
             if kind:
                 out.append(

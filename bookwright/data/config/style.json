@@ -242,5 +242,8 @@
     "excerpt_explained_rate": 89,
     "figure_referenced_rate": 99,
     "summary_sentence_chars": 70
+  },
+  "repetition": {
+    "max_same_shape": 20
   }
 }

@@ -293,8 +293,30 @@ def _select(args: argparse.Namespace) -> list[Step]:
     steps = [s for s in STEPS if s[0] in wanted and s[0] not in skip]
     unknown = wanted - {s[0] for s in STEPS}
     if unknown:
-        raise SystemExit(f"error: unknown step(s): {sorted(unknown)}")
+        raise SystemExit(_unknown_steps(unknown))
     return steps
+
+
+def _unknown_steps(unknown: set[str]) -> str:
+    """The message for a name this table does not carry.
+
+    `make check --only lint` reads as if lint were a step of this table, and it is not:
+    lint lives in a check tier (`check_runner.TIERS`), which the tier scripts run. Saying
+    "unknown step" for a name the project does use sends the reader looking for a typo,
+    so the message names the tier and the script that runs it.
+    """
+    try:
+        from check_runner import MODES  # noqa: PLC0415 - only needed on the error path
+    except ImportError:  # pragma: no cover - the module sits next to this one
+        return f"error: unknown step(s): {sorted(unknown)}"
+    hints = []
+    for name in sorted(unknown):
+        modes = [mode for mode, (_label, members) in MODES.items() if name in members]
+        if modes:
+            hints.append(f"{name} 属于 check 档步骤（{', '.join(modes)}），用 scripts/check-<档>.sh 跑")
+        else:
+            hints.append(f"{name} 既不是 make 步骤也不是 check 档步骤")
+    return "error: " + "；".join(hints)
 
 
 def run_step(

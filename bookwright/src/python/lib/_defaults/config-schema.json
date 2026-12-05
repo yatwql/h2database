@@ -256,6 +256,7 @@
       "diagrams",
       "prose.forbid_phrases",
       "prose.sections",
+      "repetition.max_same_shape",
       "style_rules"
     ]
   }

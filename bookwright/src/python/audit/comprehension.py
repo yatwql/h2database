@@ -62,9 +62,49 @@ def _rows(target: str | None) -> list[dict]:
     return rows
 
 
+def explain_terms(target: str | None) -> int:
+    """Print, per chapter, the terms whose first paragraph does not define them.
+
+    The rate says a chapter fell below its record; it does not say which term to look at.
+    This does: the term, and the paragraph a reader meets it in, so the fix is a rewrite
+    of one paragraph rather than a hunt through the chapter.
+    """
+    config = settings()
+    paths = (
+        sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, target)))
+        if target
+        else _config.chapter_files(include_cover=False)
+    )
+    total = 0
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        lines = _fsutil.read_lines(path)
+        for title, block in chapter_blocks(lines):
+            details = reader.term_details(block, config)
+            missing = [item for item in details if not item["defined"]]
+            total += len(missing)
+            if not missing:
+                continue
+            print(
+                f"{title}（{os.path.basename(path)}）：{len(missing)}/{len(details)} "
+                "个术语的首现段落没有定义标记"
+            )
+            for item in missing:
+                print(f"  - {item['term']}：{item['paragraph']}")
+    if not total:
+        print("每个术语的首现段落都带定义标记")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--explain",
+        action="store_true",
+        help="print the terms whose first paragraph does not define them",
+    )
     parser.add_argument(
         "--check",
         action="store_true",
@@ -77,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching manuscript files")
     args = parser.parse_args(argv)
+
+    if args.explain:
+        return explain_terms(args.target)
 
     rows = _rows(args.target)
 
