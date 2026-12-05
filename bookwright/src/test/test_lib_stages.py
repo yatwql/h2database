@@ -9,6 +9,8 @@ the phases accountable for the step's own total.
 from __future__ import annotations
 
 import io
+import os
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -171,6 +173,42 @@ class SkipLineTest(unittest.TestCase):
     def test_only_a_delivery_says_whether_the_epub_was_read(self):
         self.assertEqual(_stages.delivery_summary("print", ["[skip] x"]), [])
         self.assertEqual(_stages.delivery_summary("check", []), [])
+
+
+class ArtifactLinesTest(unittest.TestCase):
+    """The delivery ends with what was produced, not with how long each step took."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def dist(self, *names: str) -> str:
+        for name in names:
+            with open(os.path.join(self.tmp.name, name), "wb") as handle:
+                handle.write(b"x" * 2048)
+        return self.tmp.name
+
+    def test_a_delivery_lists_its_artifacts_with_size_and_pages(self):
+        folder = self.dist("book.pdf", "book.epub", "book-print.pdf")
+        lines = _stages.artifact_lines("deliver", folder, pages=lambda _p: 850)
+        self.assertTrue(any("book.pdf" in line and "850 页" in line for line in lines))
+        self.assertTrue(any("book.epub" in line for line in lines))
+        # the print edition is its own delivery, not part of the standard one
+        self.assertFalse(any("book-print.pdf" in line for line in lines))
+
+    def test_a_print_run_lists_only_the_print_edition(self):
+        folder = self.dist("book.pdf", "book-print.pdf")
+        lines = _stages.artifact_lines("print", folder, pages=lambda _p: 822)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("book-print.pdf", lines[0])
+        self.assertIn("822 页", lines[0])
+
+    def test_any_other_command_lists_nothing(self):
+        folder = self.dist("book.pdf")
+        self.assertEqual(_stages.artifact_lines("check", folder), [])
+
+    def test_a_missing_dist_directory_is_not_an_error(self):
+        self.assertEqual(_stages.artifact_lines("deliver", os.path.join(self.tmp.name, "nope")), [])
 
 
 if __name__ == "__main__":

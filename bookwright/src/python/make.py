@@ -843,6 +843,13 @@ def _run_steps(args) -> int:
         print(f"  {line}")
     for line in _stages.delivery_summary(args.command, notes):
         print(f"  {line}")
+    # the last thing on the screen is what was produced, not how long each step took:
+    # the timings above (and in the log) explain the run, the artifacts are its result
+    artifacts = _stages.artifact_lines(args.command)
+    if artifacts and not failures:
+        print(f"=== 产物（{len(artifacts)}） ===")
+        for line in artifacts:
+            print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:

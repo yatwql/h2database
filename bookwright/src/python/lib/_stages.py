@@ -156,6 +156,58 @@ def stage_table(stages: list[tuple[str, float]]) -> list[str]:
     return lines
 
 
+def artifact_lines(
+    command: str, dist_dir: str | None = None, pages=None
+) -> list[str]:
+    """What a delivery produced, in the words a reader of the screen cares about.
+
+    Printed last, because that is what the person who pressed the key is looking for:
+    which files exist, how big they are, how many pages. The per-step timings are logged
+    (and printed above this block) — they explain the run, they are not its result.
+    `pages` is injectable so a case can count pages without a PDF reader.
+    """
+    if command not in DELIVERY_COMMANDS:
+        return []
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    folder = dist_dir or _config.DIST_DIR
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    wanted = {"deliver": (".pdf", ".epub", ".html", ".md"), "print": ("-print.pdf",)}
+    lines: list[str] = []
+    for name in names:
+        suffix = wanted[command]
+        if command == "deliver" and name.endswith("-print.pdf"):
+            continue
+        if not name.endswith(suffix):
+            continue
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            continue
+        size = os.path.getsize(path) / (1024 * 1024)
+        line = f"{name}  {size:.2f} MB"
+        if name.endswith(".pdf"):
+            count = (pages or _pdf_pages)(path)
+            if count:
+                line += f"  {count} 页"
+        lines.append(line)
+    return lines
+
+
+def _pdf_pages(path: str) -> int:
+    """Pages in a PDF, 0 when the file cannot be read (the size line still prints)."""
+    try:
+        from pypdf import PdfReader  # noqa: PLC0415 - only needed for a PDF artifact
+    except ImportError:
+        return 0
+    try:
+        return len(PdfReader(path).pages)
+    except Exception:  # a damaged file is reported by verify_pdf, not here
+        return 0
+
+
 def delivery_summary(command: str, notes: list[str]) -> list[str]:
     """The closing lines a delivery prints about gates that may have judged nothing.
 
