@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, svgfigures
+from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
 
 # The caption line, then the image reference, then the marker, then the fence. Both
 # the marker and the fence are required: a picture with no ASCII source cannot be
@@ -40,6 +40,59 @@ PAIR_RE = re.compile(
     r"```text\n(?P<body>.*?)```",
     re.S,
 )
+
+
+# Characters that end the alt text early: the image syntax is `![alt](src)`, so a
+# parenthesis in the title truncates it and the picture silently disappears.
+ALT_UNSAFE = {"(": "·", ")": "·", "（": "·", "）": "·"}
+
+
+def alt_text(title: str) -> str:
+    """The alt text for a figure title, safe inside `![alt](src)`.
+
+    `图 7-9: 查询（含 JOIN）` would close the alt early and the reference would render as
+    text. One function decides this, so a writer, `--apply` and `--check` cannot disagree.
+    """
+    return "".join(ALT_UNSAFE.get(char, char) for char in title.strip())
+
+
+def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[int, str]:
+    """Insert the image line and the fallback marker under one caption; (code, message).
+
+    Writing the picture reference is the other half of writing the asset: the row is
+    `caption · blank · ![alt](asset) · <!-- ascii-fallback --> · fence`, and the alt has
+    to be escaped. Doing it by hand is how two figures in `ch1-2` ended up with a
+    parenthesis in their alt and no picture on the page (rf-205).
+    """
+    path = os.path.join(root or _config.MANUSCRIPT_DIR, chapter)
+    try:
+        text = _fsutil.read_text(path)
+    except OSError as exc:
+        return 2, f"error: cannot read {path}: {exc}"
+    lines = text.split("\n")
+    wanted = figure.strip()
+    at = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if (match := _mdutil.FIGURE_CAPTION_RE.match(line.strip()))
+            and f"图 {match.group(1)}" == wanted
+        ),
+        None,
+    )
+    if at is None:
+        return 2, f"error: {wanted} not found in {chapter}"
+    found = _mdutil.FIGURE_CAPTION_RE.match(lines[at].strip())
+    if found is None:  # the caption matched a moment ago; a rewrite between the two reads
+        return 2, f"error: {wanted} is not a caption line any more"
+    fid, title = found.group(1), found.group(2)
+    asset = f"assets/diagrams/fig-{fid}.svg"
+    reference = f"![图 {fid}: {alt_text(title)}]({asset})"
+    if any(line.startswith(f"![图 {fid}:") for line in lines):
+        return 0, f"{wanted} already carries an image line"
+    lines[at + 2:at + 2] = [reference, _mdfigures.ASCII_MARK]
+    _fsutil.write_text(path, "\n".join(lines))
+    return 0, f"applied: {reference}"
 
 
 def manuscript_files(pattern: str | None = None) -> list[str]:

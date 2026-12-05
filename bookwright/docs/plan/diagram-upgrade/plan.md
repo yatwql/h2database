@@ -86,6 +86,18 @@
 **通过条件**：`verify_epub.py` 绿；删除一张图后能报红；EPUB 体积在阈值内。
 **回退**：回退 `--resource-path` 与判据即可，源图不动。
 
+### 阶段 5b：按章推进的批次规程（rf-206）
+
+每一章一个批次，批次可再拆小，但顺序按章。一批的收尾动作固定为三步：
+
+1. 动手前 `make.py snapshot --snapshot-date <日期> --snapshot-label <标签>-before`，收工后同法取 `-after`；
+2. `make.py compare --artifacts <after> --manuscript <before>` 出增量表，只认三项：HTML 字节、
+   标准版与印刷版页数、EPUB 字节；`ch7` 一批是 +2.15%，`ch1-2` 一批是 +11.6%；
+3. 三项都在预算内才提交；`stability` 的形状重记与批次号绑在一起写进提交说明，不单独重记。
+
+写图引用一律走 `manuscript/diagram_assets.py --apply`（alt 的括号会被换成 `·`，rf-205），
+不再手写 `![…](…)` 行。
+
 ### 阶段 5：试点铺开判定
 
 **动作**
