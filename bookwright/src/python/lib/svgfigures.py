@@ -53,6 +53,16 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _num(value: float) -> str:
+    """A coordinate with the trailing zeros taken off: `12.0` is `12`.
+
+    Below one decimal is below a pixel at any print resolution, so the precision the
+    layout needs is exactly one decimal — the rest is bytes (plan-41 lever B).
+    """
+    text = f"{value:.1f}"
+    return text[:-2] if text.endswith(".0") else text
+
+
 def from_text(body: str) -> str:
     """Render an ASCII block as SVG text. Same rows, same columns, no image bytes."""
     lines = body.rstrip("\n").split("\n")
@@ -70,7 +80,8 @@ def from_text(body: str) -> str:
         baseline = PADDING + (row + 1) * LINE_HEIGHT - 4
         for run in _RUN_RE.finditer(line):
             out.append(
-                f'<text x="{x_of(line, run.start()):.1f}" y="{baseline}">{_escape(run.group(0))}</text>'
+                f'<text x="{_num(x_of(line, run.start()))}" y="{_num(baseline)}">'
+                f"{_escape(run.group(0))}</text>"
             )
     out.append("</g></svg>")
     return "\n".join(out) + "\n"
