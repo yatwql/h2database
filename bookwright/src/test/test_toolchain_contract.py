@@ -243,7 +243,9 @@ class StepCategoryTest(unittest.TestCase):
             problems = architecture._category_problems()
         finally:
             self.make.CATEGORIES["content"] = original
-        self.assertTrue(any(dropped in problem and "no category" in problem for problem in problems))
+        self.assertTrue(
+            any(dropped in problem and "no category" in problem for problem in problems)
+        )
 
     def test_a_step_named_by_two_categories_is_reported(self):
         architecture = tool("check_architecture")
@@ -254,7 +256,9 @@ class StepCategoryTest(unittest.TestCase):
             problems = architecture._category_problems()
         finally:
             self.make.CATEGORIES["artifact"] = original
-        self.assertTrue(any(doubled in problem and "2 categories" in problem for problem in problems))
+        self.assertTrue(
+            any(doubled in problem and "2 categories" in problem for problem in problems)
+        )
 
     def test_the_live_table_is_clean(self):
         self.assertEqual(tool("check_architecture")._category_problems(), [])

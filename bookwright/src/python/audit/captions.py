@@ -39,6 +39,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import argparse
 import json
 import os
+import re
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -134,6 +135,9 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
     return None, ""
 
 
+PARENTHETICAL_RE = re.compile(r"^[（(][^（()）]*[）)]$")
+
+
 def trailing_text(raw: str) -> str:
     """The prose a caption line carries after its closing bold, '' when there is none.
 
@@ -142,7 +146,10 @@ def trailing_text(raw: str) -> str:
     so it is invisible to the length and verb checks and to the figure audits.
     """
     match = FIG_RE.match(raw.rstrip("\n"))
-    return ((match.groups()[-1] if match else "") or "").strip()
+    text = ((match.groups()[-1] if match else "") or "").strip()
+    if text and PARENTHETICAL_RE.match(text):
+        return ""  # （字段与访问器见 …）belongs to the caption; a sentence does not
+    return text
 
 
 def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
@@ -270,7 +277,13 @@ def _manuscript_rel(path: str) -> str:
 
 
 def _violation_keys(violations) -> set[str]:
-    return {f"{_manuscript_rel(v.file)}:{v.fig_id}" for v in violations}
+    """Baseline identity: which figure, in which file, with which kind of problem.
+
+    The kind is part of the identity. Keyed without it, a figure already in the backlog
+    for a length problem could grow a *new* kind of problem — prose after the caption, say
+    — and the run would call it recorded and pass.
+    """
+    return {f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" for v in violations}
 
 
 def _json_report(args, threshold: dict, violations) -> int:
@@ -329,7 +342,9 @@ def main(argv: list[str]) -> int:
         return _diff_report(args, violations)
 
     new, stale = _baseline.split("captions", keys)
-    violations = [v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}" in new]
+    violations = [
+        v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new
+    ]
     total = render_report(violations, threshold)
     if stale:
         print(f"  基线中有 {len(stale)} 项已不再出现（可用 --update-baseline 收缩）")

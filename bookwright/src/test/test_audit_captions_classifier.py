@@ -55,6 +55,15 @@ class TestCaptionLineShape(unittest.TestCase):
         line = "**图 6-84: 对比两种种子选择** 如图 6-85 所示。"
         self.assertEqual(_audit_captions.trailing_text(line), "如图 6-85 所示。")
 
+    def test_a_parenthetical_annotation_belongs_to_the_caption(self):
+        # 图 8-45 carries （字段与访问器见 …）: an annotation, not prose after the caption
+        line = "**图 8-45: `PlanItem` 结构**（字段与访问器见 `PlanItem.java:19-38`）"
+        self.assertEqual(_audit_captions.trailing_text(line), "")
+
+    def test_prose_after_a_parenthetical_is_still_trailing(self):
+        line = "**图 8-45: `PlanItem` 结构**（注释）如图 8-46 所示。"
+        self.assertNotEqual(_audit_captions.trailing_text(line), "")
+
     def test_a_line_that_is_not_a_caption_has_no_trailing_text(self):
         self.assertEqual(_audit_captions.trailing_text("如图 6-84 所示。"), "")
         self.assertEqual(_audit_captions.trailing_text("## 6.7 小结"), "")

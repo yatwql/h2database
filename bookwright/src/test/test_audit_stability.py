@@ -230,6 +230,49 @@ class MainTest(StabilityCase):
         payload = json.loads(printed.call_args[0][0])
         self.assertEqual(payload["artifacts"]["md"]["bytes"], 400)
         self.assertEqual(len(payload["problems"]), 1)
+class MovingArtifactTest(StabilityCase):
+    """An artifact being written while it is measured is skipped, not reported as drift."""
+
+    def test_a_file_that_changes_during_the_measurement_is_named_and_left_out(self):
+        path = self.artifact("book.md")
+        calls = {"n": 0}
+
+        def growing(_path):
+            calls["n"] += 1
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write("x" * 10)
+            return {"lines": 4, "bytes": 12, "chars": 6, "cjk": 0}
+
+        moving: list[str] = []
+        with mock.patch.object(self.stability.metrics, "artifact", side_effect=growing):
+            found = self.stability.measure(moving)
+        self.assertTrue(calls["n"])
+        self.assertEqual(found, {})
+        self.assertEqual(moving, ["md"])
+
+    def test_a_settled_file_is_measured_normally(self):
+        self.artifact("book.md")
+        moving: list[str] = []
+        with mock.patch.object(
+            self.stability.metrics,
+            "artifact",
+            return_value={"lines": 4, "bytes": 12, "chars": 6, "cjk": 0},
+        ):
+            found = self.stability.measure(moving)
+        self.assertIn("md", found)
+        self.assertEqual(moving, [])
+
+    def test_a_file_that_vanishes_mid_measurement_is_not_a_drift(self):
+        path = self.artifact("book.md")
+
+        def vanishing(_path):
+            os.remove(path)
+            return {"lines": 4, "bytes": 12, "chars": 6, "cjk": 0}
+
+        moving: list[str] = []
+        with mock.patch.object(self.stability.metrics, "artifact", side_effect=vanishing):
+            found = self.stability.measure(moving)
+        self.assertEqual(found, {})
 
 
 if __name__ == "__main__":

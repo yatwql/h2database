@@ -185,6 +185,34 @@ class StaleBaselineNoticeTest(unittest.TestCase):
             )
         code, out = _fixture.run_inproc(self.root, "captions.py")
         self.assertIn("基线中有", out)
+class BaselineIdentityTest(unittest.TestCase):
+    """The baseline key names the kind: a new kind of problem is not "already recorded"."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.captions = _fixture.load_module(self.root, "captions")
+
+    def violation(self, fig_id: str, kind: str):
+        return self.captions.Violation(
+            file=os.path.join(self.captions._config.MANUSCRIPT_DIR, "ch1-test.md"),
+            line=1,
+            fig_id=fig_id,
+            title="t",
+            kind=kind,
+            suggestion="",
+        )
+
+    def test_two_kinds_on_one_figure_are_two_keys(self):
+        keys = self.captions._violation_keys(
+            [self.violation("8-45", "TOO_LONG"), self.violation("8-45", "TRAILING")]
+        )
+        self.assertEqual(len(keys), 2)
+
+    def test_the_kind_is_in_the_key(self):
+        keys = self.captions._violation_keys([self.violation("8-45", "TRAILING")])
+        self.assertEqual(next(iter(keys)).rsplit(":", 1)[-1], "TRAILING")
 
 
 if __name__ == "__main__":

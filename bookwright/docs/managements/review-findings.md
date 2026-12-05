@@ -4,7 +4,7 @@
 > 版本：v0.6
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 202`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 204`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -44,6 +44,8 @@
 | rf-199 | **模板句全门禁放行**：`rf-195` 的修复一度把 315 条引子落成 271 个只写「如图 X-Y 所示。」的段落，`claims`/`readability`/`comprehension`/`structure` 全部通过——单句都合规，重复只存在于全书尺度 | **判据**：把号码、标识符、代码片段、数字遮掉之后，句子剩下的是形状；同一形状在全书出现超过阈值即为模板 | **已修复**：`audit/editorial.py` 新增 `sentence_shape()` 与 `repeated_shapes()`，阈值取 `style.json [repetition] max_same_shape`（20，`style_schema` 已登记），步骤挂在既有 `editorial` 上，判红时给出同形句数与首例位置 | `editorial` 在现书上 0 处（`--json` 的 `repeated_shapes` 为空）；判定只统计**独句段落**，段落里的「如图 X 所示。」不算——把 271 条模板段落放回去会立刻判红 |
 | rf-200 | **图注行可以带尾随正文**：形如 `**图 6-84: 标题** 如图 6-85 所示。` 的 8 行由 `rf-195` 的改写引入，`captions` 只校验标题本身的长度与动词，尾随内容对图注读者与图号检查都不可见 | **判据**：图注行是图注本身加上行尾空白，闭合加粗之后不得再有正文 | **已修复**：`audit/captions.py` 在标题判定之前先判 `TRAILING`，命中即报并把尾随内容写进建议 | `captions` 现书 0 处；构造一条带尾随正文的图注即判红 |
 | rf-201 | **`make.py check --only lint` 报 `unknown step(s)`**：`lint` 是 `check_runner.MODES` 里的档步骤（p0/p1/p2 都有），不在 make 的步骤表里，于是照着门禁日志里的步骤名去单跑会得到「未知步骤」，看起来像拼错而不是跑错入口 | **判据**：名字不属于本表时，若它属于某个 check 档，就要指向那个档与它的脚本 | **已修复**：`make.py` 的 `_select` 走 `_unknown_steps()`，从 `check_runner.MODES` 反查档位并给出 `用 scripts/check-<档>.sh 跑`；两者都不属于时才说未知 | `make.py check --only lint` 现在输出 `lint 属于 check 档步骤（p0, p1, p2），用 scripts/check-<档>.sh 跑` |
+| rf-202 | **`stability` 把「正在被写入的产物」读成漂移**：push 钩子先 `build` 再跑门禁，若另一个进程正在写 `dist/` 里的 PDF，`pdf-print` 会被量到半成品的体积（实测 6.34MB → 9.79MB，报 +54.5%、容差 8%），于是推送被一个测量竞态挡下；同一次读数重跑即绿 | **判据**：门禁只判「稳定的产物」——测量前后大小与 mtime 不变才采样，变了就是还在写，跳过并说明 | **已修复**：`audit/stability.py` 的 `measure()` 在采样前后各取一次 `(size, mtime_ns)`，不一致就跳过并把该类产物记进 `moving`，`main()` 打印「在测量期间仍在变化，跳过（不是漂移）」；采样期间文件消失（正在被替换）按同一规则跳过，不判失败 | **证据**：`test_audit_stability.py` 新增三条（写入中跳过并具名、稳定文件照常测量、中途消失不算漂移），23 passed；`make print` 与门禁并发时不再报 `pdf-print` 漂移 |
+| rf-203 | **`captions` 的基线键不带违规类型，新问题会被当成「已记录」**：`_violation_keys` 只拼 `文件:图号`，于是一张已因长度进过基线的图，后来在图注行尾多了正文（`TRAILING`）也算「已记录」，门禁照绿、CLI 报 TOTAL 0——这条判据与它要抓的问题互相抵消；同时 `TRAILING` 把图注后的括注（`**图 8-45: …**（字段与访问器见 \`PlanItem.java:19-38\`）`）误判成正文 | **判据**：基线的身份是「哪个文件、哪张图、哪一类问题」；图注后的括注属于图注，正文才是尾随 | **已修复**：`_violation_keys` 改为 `文件:图号:kind`，报告侧同步按三键过滤；`trailing_text()` 允许整段括注（`（…）` / `(…)`），括注之后还有正文仍判 `TRAILING`；基线按新键重记（仍 579 项，同一批待改图注） | **证据**：`test_audit_captions_baseline.py` 新增两条（同一张图两类问题 = 两个键、键里含 kind），`test_audit_captions_classifier.py` 新增两条（括注不算尾随、括注后正文仍算），24 passed；`captions` 现书 0 新增 |
 
 ### H3 — 持续监控：兼容残留
 
