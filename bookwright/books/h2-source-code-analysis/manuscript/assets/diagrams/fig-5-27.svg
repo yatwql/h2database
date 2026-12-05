@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="144" viewBox="0 0 720 144">
-<desc>Generated from the manuscript figure: structural layered.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="20" y="32" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
-<text x="32" y="54">旧值 = null (原 INSERT)</text>
-<rect x="20" y="116" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
-<text x="32" y="138">旧值 = "old_value" (原 UPDATE)</text>
-</g>
-</svg>

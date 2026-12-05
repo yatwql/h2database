@@ -2018,8 +2018,6 @@ occupiedCount()       | Long.bitCount() 统计             | O(N)       | 计算
 
 **图 6-41: 分配扫描算法流程**
 
-![图 6-41: 分配扫描算法流程](assets/diagrams/fig-6-41.svg)
-<!-- ascii-fallback -->
 ```text
 特性                  | first-fit            | best-fit              | next-fit
 ──────────────────────┼──────────────────────┼──────────────────────┼──────────────────────
@@ -3040,8 +3038,6 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
 **图 6-53: 树高度与数据量的关系及 keysPerPage 的影响**
 
 
-![图 6-53: 树高度与数据量的关系及 keysPerPage 的影响](assets/diagrams/fig-6-53.svg)
-<!-- ascii-fallback -->
 
 ```text
     │
@@ -3765,8 +3761,6 @@ H2 保守合并策略 vs 提前合并策略在各维度的详细对比:
 totalCount == 1 触发条件在不同数据量下的触发概率:
 **图 6-61: 合并触发条件概率分析**
 
-![图 6-61: 合并触发条件概率分析](assets/diagrams/fig-6-61.svg)
-<!-- ascii-fallback -->
 
 ```text
   ┌───────────────────────────────────────────────────────────────┐
@@ -4300,8 +4294,6 @@ keysPerPage    树高度(100万记录)    页面缓存占用        二分查找
 
 **图 6-63: 不同负载下分裂/合并的行为模式**
 
-![图 6-63: 不同负载下分裂/合并的行为模式](assets/diagrams/fig-6-63.svg)
-<!-- ascii-fallback -->
 
 ```text
                               │

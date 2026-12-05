@@ -160,8 +160,6 @@ private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 **图 9-2: MVStore 构造与初始化流程**
 
 
-![图 9-2: MVStore 构造与初始化流程](assets/diagrams/fig-9-2.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.1.1 MVStore 内部组件的关系
@@ -231,8 +229,6 @@ private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 **图 9-3: MVStore 内部组件关系图**
 
 
-![图 9-3: MVStore 内部组件关系图](assets/diagrams/fig-9-3.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.1.2 MVStore 生命周期状态机
@@ -376,8 +372,6 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
 ```
 **图 9-5: MVStore 写入缓冲管理图**
 
-![图 9-5: MVStore 写入缓冲管理图](assets/diagrams/fig-9-5.svg)
-<!-- ascii-fallback -->
 ```text
 本节速览：9.1.4 版本控制机制
 
@@ -440,8 +434,6 @@ MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 
 ```
 **图 9-6: MVStore 版本控制图**
 
-![图 9-6: MVStore 版本控制图](assets/diagrams/fig-9-6.svg)
-<!-- ascii-fallback -->
 ```text
 本节速览：9.2.1 Page 字段设计
 
@@ -536,8 +528,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 **图 9-7: Page 对象字段内存布局及状态转换**
 
 
-![图 9-7: Page 对象字段内存布局及状态转换](assets/diagrams/fig-9-7.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.2.2 序列化格式
@@ -573,8 +563,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-8: Page 磁盘序列化格式 (H2 使用大端序 big-endian)**
 
-![图 9-8: Page 磁盘序列化格式 ·H2 使用大端序 big-endian·](assets/diagrams/fig-9-8.svg)
-<!-- ascii-fallback -->
 ```text
 本节速览：9.2.3 压缩写入的决策逻辑
 
@@ -710,8 +698,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 **图 9-10: B-Tree 分裂示意图**
 
 
-![图 9-10: B-Tree 分裂示意图](assets/diagrams/fig-9-10.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.2.5 Leaf 与 NonLeaf 节点对比
@@ -777,8 +763,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 **图 9-11: Leaf vs NonLeaf 节点对比图**
 
 
-![图 9-11: Leaf vs NonLeaf 节点对比图](assets/diagrams/fig-9-11.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.2.6 Page 反序列化流程 (read)
@@ -866,8 +850,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 **图 9-12: Page.read() 反序列化流程图**
 
 
-![图 9-12: Page.read·· 反序列化流程图](assets/diagrams/fig-9-12.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.2.7 Page 序列化流程 (write)
@@ -946,8 +928,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 **图 9-13: Page.write() 序列化流程图**
 
 
-![图 9-13: Page.write·· 序列化流程图](assets/diagrams/fig-9-13.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.2.8 内存管理与 Page 驱逐
@@ -1012,8 +992,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-14: Page 内存生命周期与驱逐流程**
 
-![图 9-14: Page 内存生命周期与驱逐流程](assets/diagrams/fig-9-14.svg)
-<!-- ascii-fallback -->
 ```text
 本节速览：9.3.1 Chunk 字段
 
@@ -1112,8 +1090,6 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 **图 9-15: Chunk 核心字段分类与关系图**
 
 
-![图 9-15: Chunk 核心字段分类与关系图](assets/diagrams/fig-9-15.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.3.2 文件布局
@@ -1166,8 +1142,6 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 ```
 **图 9-16: MVStore 文件布局**
 
-![图 9-16: MVStore 文件布局](assets/diagrams/fig-9-16.svg)
-<!-- ascii-fallback -->
 ```text
 chunk:3,len:47,version:42,fletcher:0x12345678
 ```
@@ -1283,8 +1257,6 @@ Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 b
 **图 9-17: Store Header 详细格式**
 
 
-![图 9-17: Store Header 详细格式](assets/diagrams/fig-9-17.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.3.4 Chunk 生命周期
@@ -1360,8 +1332,6 @@ Chunk 从创建到回收经历多个阶段。每个 Chunk 的 `collectPriority` 
 **图 9-18: Chunk 生命周期状态图**
 
 
-![图 9-18: Chunk 生命周期状态图](assets/diagrams/fig-9-18.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.3.5 Chunk 分配策略
@@ -1429,8 +1399,6 @@ Chunk 从创建到回收经历多个阶段。每个 Chunk 的 `collectPriority` 
 **图 9-19: Chunk 空间分配与回收策略**
 
 
-![图 9-19: Chunk 空间分配与回收策略](assets/diagrams/fig-9-19.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.4.1 工作原理
@@ -1482,8 +1450,6 @@ MVStore 的崩溃安全机制体现在以下方面：
 **图 9-20: MVStore 写入路径（事务层 + MVStore 层）**
 
 
-![图 9-20: MVStore 写入路径·事务层 + MVStore 层·](assets/diagrams/fig-9-20.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.4.2 为什么不需要 WAL
@@ -1581,8 +1547,6 @@ MVStore 的崩溃安全机制体现在以下方面：
 **图 9-21: 传统 WAL 与 MVStore 隐式日志对比**
 
 
-![图 9-21: 传统 WAL 与 MVStore 隐式日志对比](assets/diagrams/fig-9-21.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.4.4 原子提交与 Crash Safety
@@ -1672,8 +1636,6 @@ MVStore 的崩溃安全机制体现在以下方面：
 **图 9-22: MVStore 原子提交流程与崩溃安全**
 
 
-![图 9-22: MVStore 原子提交流程与崩溃安全](assets/diagrams/fig-9-22.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.4.5 Undo Log 的 Crash Recov
@@ -1735,8 +1697,6 @@ MVStore 的崩溃安全机制体现在以下方面：
 **图 9-23: Undo Log 在崩溃恢复中的角色**
 
 
-![图 9-23: Undo Log 在崩溃恢复中的角色](assets/diagrams/fig-9-23.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.5.1 触发条件
@@ -1814,8 +1774,6 @@ MVStore 的崩溃安全机制体现在以下方面：
 **图 9-24: 后台自动提交流程**
 
 
-![图 9-24: 后台自动提交流程](assets/diagrams/fig-9-24.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.5.2 store() 方法的详细流程
@@ -1982,8 +1940,6 @@ private long store(boolean syncWrite) {
 **图 9-25: 检查点触发条件与决策逻辑**
 
 
-![图 9-25: 检查点触发条件与决策逻辑](assets/diagrams/fig-9-25.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.5.5 检查点前后状态对比
@@ -2051,8 +2007,6 @@ private long store(boolean syncWrite) {
 **图 9-26: 检查点执行前后状态对比**
 
 
-![图 9-26: 检查点执行前后状态对比](assets/diagrams/fig-9-26.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.5.6 脏页收集 (Dirty Page Colle
@@ -2125,8 +2079,6 @@ private long store(boolean syncWrite) {
 **图 9-27: 脏页收集流程图**
 
 
-![图 9-27: 脏页收集流程图](assets/diagrams/fig-9-27.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.5.7 后台写入线程调度时间线
@@ -2198,8 +2150,6 @@ private long store(boolean syncWrite) {
 **图 9-28: 后台线程调度时间线**
 
 
-![图 9-28: 后台线程调度时间线](assets/diagrams/fig-9-28.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.6.1 文件整体布局
@@ -2222,8 +2172,6 @@ private long store(boolean syncWrite) {
 
 **图 9-29: MVStore 文件三级层次结构**
 
-![图 9-29: MVStore 文件三级层次结构](assets/diagrams/fig-9-29.svg)
-<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                    MVStore 文件 (.mv.db)                           │
@@ -2598,8 +2546,6 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
 **图 9-33: 崩溃恢复流程**
 
 
-![图 9-33: 崩溃恢复流程](assets/diagrams/fig-9-33.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.7.2 Store Header 读取
@@ -2779,8 +2725,6 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 **图 9-34: MVStore 恢复流程详细步骤与代码路径**
 
 
-![图 9-34: MVStore 恢复流程详细步骤与代码路径](assets/diagrams/fig-9-34.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.7.5 事务恢复决策树
@@ -2855,8 +2799,6 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 **图 9-35: 事务恢复决策树**
 
 
-![图 9-35: 事务恢复决策树](assets/diagrams/fig-9-35.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.7.6 VersionedBitSet 恢复状态机
@@ -2930,8 +2872,6 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 **图 9-36: VersionedBitSet 恢复状态机**
 
 
-![图 9-36: VersionedBitSet 恢复状态机](assets/diagrams/fig-9-36.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.7.7 崩溃场景与恢复策略矩阵
@@ -3006,8 +2946,6 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 **图 9-37: 崩溃场景与恢复策略矩阵**
 
 
-![图 9-37: 崩溃场景与恢复策略矩阵](assets/diagrams/fig-9-37.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.8.1 压缩
@@ -3203,8 +3141,6 @@ MVStore 的压缩发生在 Page 序列化的最后阶段。以下流程图展示
 **图 9-38: MVStore 压缩流水线**
 
 
-![图 9-38: MVStore 压缩流水线](assets/diagrams/fig-9-38.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.8.4 XTS-AES 加密/解密流程
@@ -3300,8 +3236,6 @@ MVStore 的压缩发生在 Page 序列化的最后阶段。以下流程图展示
 **图 9-39: XTS-AES 加密/解密流程**
 
 
-![图 9-39: XTS-AES 加密/解密流程](assets/diagrams/fig-9-39.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：9.8.5 性能权衡分析
@@ -3610,8 +3544,6 @@ private final ArrayDeque<SessionLocal> waitingSessions = new ArrayDeque<>();
 **图 10-2: MVTable 锁状态机**
 
 
-![图 10-2: MVTable 锁状态机](assets/diagrams/fig-10-2.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.1.3 lock() 方法的快速路径
@@ -3878,8 +3810,6 @@ wait(sleep);
 **图 10-3: 共享锁获取流程**
 
 
-![图 10-3: 共享锁获取流程](assets/diagrams/fig-10-3.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.1.8 排他锁竞争流程
@@ -3983,8 +3913,6 @@ wait(sleep);
 **图 10-4: 排他锁竞争流程**
 
 
-![图 10-4: 排他锁竞争流程](assets/diagrams/fig-10-4.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.1.9 锁超时处理
@@ -4062,8 +3990,6 @@ wait(sleep);
 **图 10-5: 锁超时处理流程**
 
 
-![图 10-5: 锁超时处理流程](assets/diagrams/fig-10-5.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.1.10 锁升级流程 (共享锁 到 排他锁)
@@ -4140,8 +4066,6 @@ wait(sleep);
 **图 10-6: 锁升级流程**
 
 
-![图 10-6: 锁升级流程](assets/diagrams/fig-10-6.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.2.1 VersionedValue 结构
@@ -4219,8 +4143,6 @@ VersionedValue<V>:
 **图 10-7: VersionedValue 结构与 operationId 编码**
 
 
-![图 10-7: VersionedValue 结构与 operationId 编码](assets/diagrams/fig-10-7.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.2.2 快照隔离 (Snapshot Isolat
@@ -4270,8 +4192,6 @@ VersionedValue<V>:
 **图 10-8: 行级数据可见性判断**
 
 
-![图 10-8: 行级数据可见性判断](assets/diagrams/fig-10-8.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.2.3 useSnapshot() 无锁快照
@@ -4510,8 +4430,6 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 **图 10-9: useSnapshot() 原子对捕获机制**
 
 
-![图 10-9: useSnapshot·· 原子对捕获机制](assets/diagrams/fig-10-9.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.2.7 TxDecisionMaker.decid
@@ -4595,8 +4513,6 @@ MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测�
 **图 10-10: TxDecisionMaker.decide() 完整决策树**
 
 
-![图 10-10: TxDecisionMaker.decide·· 完整决策树](assets/diagrams/fig-10-10.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.3.1 算法原理
@@ -4706,8 +4622,6 @@ public ArrayList<SessionLocal> checkDeadlock(SessionLocal session,
 ### 10.3.2 死锁检测示例
 **图 10-11: DFS 死锁检测算法执行流程**
 
-![图 10-11: DFS 死锁检测算法执行流程](assets/diagrams/fig-10-11.svg)
-<!-- ascii-fallback -->
 
 ```text
 线程 A 持有表 T1 的排他锁，等待表 T2 的排他锁
@@ -4759,8 +4673,6 @@ ASCII 死锁链:
 **图 10-12: 死锁检测示例**
 
 
-![图 10-12: 死锁检测示例](assets/diagrams/fig-10-12.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.3.3 死锁解除
@@ -4878,8 +4790,6 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 **图 10-13: DFS 锁等待图遍历 — 3 个 Session 死锁**
 
 
-![图 10-13: DFS 锁等待图遍历 — 3 个 Session 死锁](assets/diagrams/fig-10-13.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.3.5 死锁解除流程
@@ -4963,8 +4873,6 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 **图 10-14: 死锁解除与事务回滚流程**
 
 
-![图 10-14: 死锁解除与事务回滚流程](assets/diagrams/fig-10-14.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.4.1 隔离级别对比
@@ -5006,8 +4914,6 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 **图 10-15: 隔离级别实现对比**
 
 
-![图 10-15: 隔离级别实现对比](assets/diagrams/fig-10-15.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.4.2 TransactionMap 的迭代器实现
@@ -5107,8 +5013,6 @@ void promoteSnapshot() {
 **图 10-16: TransactionMap 迭代器实现对比**
 
 
-![图 10-16: TransactionMap 迭代器实现对比](assets/diagrams/fig-10-16.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.4.3 语句快照与事务快照
@@ -5241,8 +5145,6 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 **图 10-17: TransactionMap 迭代器选择决策树**
 
 
-![图 10-17: TransactionMap 迭代器选择决策树](assets/diagrams/fig-10-17.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.4.5 隔离级别对比: 读现象
@@ -5318,8 +5220,6 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 **图 10-18: 隔离级别对比实验**
 
 
-![图 10-18: 隔离级别对比实验](assets/diagrams/fig-10-18.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.4.6 快照创建时机
@@ -5389,8 +5289,6 @@ MVMap 的根节点使用 `AtomicReference<RootReference>` 管理，这是 MVStor
 **图 10-19: 快照创建时机（按隔离级别）**
 
 
-![图 10-19: 快照创建时机·按隔离级别·](assets/diagrams/fig-10-19.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.5.1 RootReference 的不可变性
@@ -5491,8 +5389,6 @@ public final class RootReference<K,V> {
 **图 10-20: RootReference 不可变对象结构**
 
 
-![图 10-20: RootReference 不可变对象结构](assets/diagrams/fig-10-20.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.5.2 CAS 更新机制
@@ -5544,8 +5440,6 @@ private final AtomicReference<RootReference<K,V>> root;
 **图 10-21: 无锁写入流程 (CAS 循环)**
 
 
-![图 10-21: 无锁写入流程 ·CAS 循环·](assets/diagrams/fig-10-21.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.5.3 三级退避策略
@@ -5752,8 +5646,6 @@ CAS 失败时的退避策略是 MVStore 无锁并发性能的关键。以下展�
 **图 10-22: CAS 重试循环与三级退避策略**
 
 
-![图 10-22: CAS 重试循环与三级退避策略](assets/diagrams/fig-10-22.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.5.7 读路径 vs 写路径
@@ -5839,8 +5731,6 @@ CAS 失败时的退避策略是 MVStore 无锁并发性能的关键。以下展�
 **图 10-23: 读路径 vs 写路径对比**
 
 
-![图 10-23: 读路径 vs 写路径对比](assets/diagrams/fig-10-23.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.5.8 RootReference 锁状态
@@ -5935,8 +5825,6 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 **图 10-24: RootReference 锁状态与转换**
 
 
-![图 10-24: RootReference 锁状态与转换](assets/diagrams/fig-10-24.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.1 锁模式
@@ -6029,8 +5917,6 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 **图 10-25: 文件锁四种模式选择决策树**
 
 
-![图 10-25: 文件锁四种模式选择决策树](assets/diagrams/fig-10-25.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.2 FILE 模式的工作原理
@@ -6079,8 +5965,6 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 **图 10-26: FILE 模式锁流程**
 
 
-![图 10-26: FILE 模式锁流程](assets/diagrams/fig-10-26.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.3 SOCKET 模式
@@ -6120,8 +6004,6 @@ SOCKET 模式创建一个 ServerSocket 监听端口，当另一个进程尝试�
 **图 10-27: SOCKET 模式锁验证**
 
 
-![图 10-27: SOCKET 模式锁验证](assets/diagrams/fig-10-27.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.4 看门狗 (Watchdog)
@@ -6265,8 +6147,6 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 **图 10-28: 文件锁心跳机制**
 
 
-![图 10-28: 文件锁心跳机制](assets/diagrams/fig-10-28.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.7 SOCKET 与 FILE 模式对比
@@ -6340,8 +6220,6 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 **图 10-29: SOCKET 锁 vs FILE 锁对比**
 
 
-![图 10-29: SOCKET 锁 vs FILE 锁对比](assets/diagrams/fig-10-29.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.6.8 锁文件格式详解
@@ -6554,8 +6432,6 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 **图 10-32: 五层并发控制请求处理路径**
 
 
-![图 10-32: 五层并发控制请求处理路径](assets/diagrams/fig-10-32.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.7.1 各层冲突预防矩阵
@@ -6627,8 +6503,6 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 **图 10-33: 各层冲突预防矩阵**
 
 
-![图 10-33: 各层冲突预防矩阵](assets/diagrams/fig-10-33.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.7.2 性能权衡分析
@@ -6732,8 +6606,6 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 **图 10-34: 并发控制各层性能权衡分析**
 
 
-![图 10-34: 并发控制各层性能权衡分析](assets/diagrams/fig-10-34.svg)
-<!-- ascii-fallback -->
 
 ```text
 本节速览：10.7.3 并发控制架构总结
@@ -6826,8 +6698,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 **图 10-35: 五层并发控制总结**
 
-![图 10-35: 五层并发控制总结](assets/diagrams/fig-10-35.svg)
-<!-- ascii-fallback -->
 
 ```text
 ┌─────────────────┬──────────┬─────────────────────────────────────────────────┐

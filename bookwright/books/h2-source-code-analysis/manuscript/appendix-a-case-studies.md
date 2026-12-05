@@ -147,8 +147,6 @@ return p;
 
 **图 A-2: 展示等值点查的表达式树骨架**
 
-![图 A-2: 展示等值点查的表达式树骨架](assets/diagrams/fig-A-2.svg)
-<!-- ascii-fallback -->
 ```text
                   Select(root)
                     │
@@ -218,8 +216,6 @@ for (int i = 0; i < indexes.size(); i++) {
 
 **图 A-3: 对比三种候选索引在等值点查下的代价矩阵**
 
-![图 A-3: 对比三种候选索引在等值点查下的代价矩阵](assets/diagrams/fig-A-3.svg)
-<!-- ascii-fallback -->
 ```text
   候选计划             掩码      选择率    代价     被选中
   ────────────────────────────────────────────────────────
@@ -321,8 +317,6 @@ B-Tree 上至多触发三次 Page 解码（详见 §6.1.2）。
 
 **图 A-5: 拆解 Page Pointer 64 位字段布局**
 
-![图 A-5: 拆解 Page Pointer 64 位字段布局](assets/diagrams/fig-A-5.svg)
-<!-- ascii-fallback -->
 ```text
   bit  63        32 31      8 7      1 0
        ┌───────────┬──────────┬───────┬─┐
@@ -365,8 +359,6 @@ return e.value;
 
 **图 A-6: 归纳 LIRS 在等值点查下热/冷队列的状态转移**
 
-![图 A-6: 归纳 LIRS 在等值点查下热/冷队列的状态转移](assets/diagrams/fig-A-6.svg)
-<!-- ascii-fallback -->
 ```text
   访问序列：Root → Inner → Leaf （三次 get）
   ─────────────────────────────────────────────────────────
@@ -1183,8 +1175,6 @@ if (h0.valid && h1.valid) {
 ```
 **图 A-16: 描绘 next 链扫描决策路径**
 
-![图 A-16: 描绘 next 链扫描决策路径](assets/diagrams/fig-A-16.svg)
-<!-- ascii-fallback -->
 ```text
 chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ```
@@ -1333,8 +1323,6 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 **图 A-19: 追踪未完成事务的回滚序列**
 
-![图 A-19: 追踪未完成事务的回滚序列](assets/diagrams/fig-A-19.svg)
-<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │   阶段 6: FreeSpaceBitSet 重算                              │

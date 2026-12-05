@@ -249,8 +249,6 @@ PreparedStatement 执行路径 (仅执行):
 **图 7-3: Statement 与 PreparedStatement 执行路径对比**
 
 
-![图 7-3: Statement 与 PreparedStatement 执行路径对比](assets/diagrams/fig-7-3.svg)
-<!-- ascii-fallback -->
 
 ```text
 JdbcStatement.executeQuery(sql)
@@ -519,8 +517,6 @@ JDBC 层从 Statement 生命周期排到会话锁，四张图分别覆盖：图 
 **图 7-9: Statement 与 PreparedStatement 生命周期对比**
 
 
-![图 7-9: Statement 与 PreparedStatement 生命周期对比](assets/diagrams/fig-7-9.svg)
-<!-- ascii-fallback -->
 
 ```text
 执行 N 次相同查询的开销对比:
@@ -845,8 +841,6 @@ prepareLocal() 的两种执行路径
 ```
 **图 7-16: prepareLocal 快慢路径对比**
 
-![图 7-16: prepareLocal 快慢路径对比](assets/diagrams/fig-7-16.svg)
-<!-- ascii-fallback -->
 ```text
 Parser.prepareCommand(sql)
   │
@@ -917,8 +911,6 @@ SQL 关键字分发树
 **图 7-17: Parser.prepareCommand SQL 关键字分发结构**
 
 
-![图 7-17: Parser.prepareCommand SQL 关键字分发结构](assets/diagrams/fig-7-17.svg)
-<!-- ascii-fallback -->
 
 ```text
 SQL: "SELECT t.name FROM test t WHERE t.id = ? ORDER BY t.name"
@@ -1585,8 +1577,6 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 **图 7-30: SmallLRUCache 驱逐过程示例 (maxSize=4)**
 
 
-![图 7-30: SmallLRUCache 驱逐过程示例 ·maxSize=4·](assets/diagrams/fig-7-30.svg)
-<!-- ascii-fallback -->
 
 ```text
 缓存失效的三种场景
@@ -1666,8 +1656,6 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 **图 7-32: DDL 缓存失效跨 Session 传播流程**
 
 
-![图 7-32: DDL 缓存失效跨 Session 传播流程](assets/diagrams/fig-7-32.svg)
-<!-- ascii-fallback -->
 
 ```text
 prepareLocal(sql)
@@ -2078,8 +2066,6 @@ modificationMetaID 版本号生命周期
 
 **图 7-42: modificationMetaID 版本号生命周期**
 
-![图 7-42: modificationMetaID 版本号生命周期](assets/diagrams/fig-7-42.svg)
-<!-- ascii-fallback -->
 ```text
 CommandContainer
   │
@@ -2353,8 +2339,6 @@ private void recompileIfRequired() {
 **图 7-47: 重新编译七步流程**
 
 
-![图 7-47: 重新编译七步流程](assets/diagrams/fig-7-47.svg)
-<!-- ascii-fallback -->
 
 ```text
 JDBC 层
@@ -2487,8 +2471,6 @@ Command 的继承层次与执行路径，由这三张图共同刻画：图 7-50�
 
 **图 7-50: Command 类继承层次结构图**
 
-![图 7-50: Command 类继承层次结构图](assets/diagrams/fig-7-50.svg)
-<!-- ascii-fallback -->
 ```text
                         │
   ┌─────────────────────┬──────────┬──────────┬──────────┬──────────┐
@@ -3700,8 +3682,6 @@ Expression 家族的层次、特征与一次递归求值，三张图分别展开
 **图 7-73: Expression 类继承层次结构图**
 
 
-![图 7-73: Expression 类继承层次结构图](assets/diagrams/fig-7-73.svg)
-<!-- ascii-fallback -->
 
 ```text
 ConditionAndOr(AND)

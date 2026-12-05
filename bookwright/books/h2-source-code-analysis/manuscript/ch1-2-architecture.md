@@ -34,8 +34,6 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-1: H2 数据库版本演进时间线**
 
-![图 1-1: H2 数据库版本演进时间线](assets/diagrams/fig-1-1.svg)
-<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                       H2 Database 版本演进里程碑                              │
@@ -57,8 +55,6 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-2: H2 与同类嵌入式数据库特性对比**
 
-![图 1-2: H2 与同类嵌入式数据库特性对比](assets/diagrams/fig-1-2.svg)
-<!-- ascii-fallback -->
 ```text
 ┌──────────────────┬──────────┬──────────┬──────────┬──────────┐
 │     特性维度      │   H2     │  HSQLDB  │  Derby   │  SQLite  │

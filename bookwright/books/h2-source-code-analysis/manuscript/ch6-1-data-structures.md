@@ -2630,8 +2630,6 @@ t8    SELECT balance → 100
 
 **图 6-22: 隔离级别选择决策流程**
 
-![图 6-22: 隔离级别选择决策流程](assets/diagrams/fig-6-22.svg)
-<!-- ascii-fallback -->
 
 ```text
                             │

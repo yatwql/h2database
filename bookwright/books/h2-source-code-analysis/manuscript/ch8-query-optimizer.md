@@ -1260,8 +1260,6 @@ private void calculateGenetic(boolean isSelectCommand) {
 图 8-23 是遗传算法的决策流程：初始化种群、评估、选择、交叉、突变，循环到收敛。
 
 **图 8-23: 遗传算法决策流程图**
-![图 8-23: 遗传算法决策流程图](assets/diagrams/fig-8-23.svg)
-<!-- ascii-fallback -->
 
 ```text
 遗传算法示例 (5 表):
@@ -2227,9 +2225,6 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 
 **图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系**（字段与访问器见 `PlanItem.java:19-38`）
 
-![图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系](assets/diagrams/fig-8-45.svg)
-<!-- ascii-fallback -->
-
 **图 8-44: 复合乘法公式展开与物理含义**
 
 ![图 8-44: 复合乘法公式展开与物理含义](assets/diagrams/fig-8-44.svg)
@@ -2488,8 +2483,6 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 **图 8-50: 依赖关系与搜索空间缩减**
 
 
-![图 8-50: 依赖关系与搜索空间缩减](assets/diagrams/fig-8-50.svg)
-<!-- ascii-fallback -->
 
 ```text
 TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCommand)
@@ -2637,8 +2630,6 @@ IndexCondition 类型与掩码取值
 **图 8-53: IndexCondition 类型与掩码取值**
 
 
-![图 8-53: IndexCondition 类型与掩码取值](assets/diagrams/fig-8-53.svg)
-<!-- ascii-fallback -->
 
 ```text
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
@@ -2854,8 +2845,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 **图 8-57: 索引选择决策流程**
 
 
-![图 8-57: 索引选择决策流程](assets/diagrams/fig-8-57.svg)
-<!-- ascii-fallback -->
 
 ```text
 查询: SELECT name FROM test WHERE name = 'John'
@@ -3350,8 +3339,6 @@ TableFilter.next() 完整执行流程
 **图 8-68: TableFilter.next() 完整执行流程**
 
 
-![图 8-68: TableFilter.next·· 完整执行流程](assets/diagrams/fig-8-68.svg)
-<!-- ascii-fallback -->
 
 ```text
 TableFilter 链:
@@ -3427,8 +3414,6 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-69: TableFilter JOIN 链表结构与执行模型**
 
 
-![图 8-69: TableFilter JOIN 链表结构与执行模型](assets/diagrams/fig-8-69.svg)
-<!-- ascii-fallback -->
 
 ```text
 表 TEST: 10000 行, 索引 IDX_NAME(name)
@@ -3895,8 +3880,6 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 **图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例**
 
 
-![图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例](assets/diagrams/fig-8-79.svg)
-<!-- ascii-fallback -->
 
 ```text
 等值条件优先

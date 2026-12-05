@@ -472,8 +472,6 @@ Optimizer.calculateBestPlan() 决策树：
 
 **图 6-71: 贪心选择流程（Hybrid 策略的剩余部分）**
 
-![图 6-71: 贪心选择流程·Hybrid 策略的剩余部分·](assets/diagrams/fig-6-71.svg)
-<!-- ascii-fallback -->
 ```text
 贪心选择填充流程 (以 N=10, m=2 为例):
 
@@ -529,9 +527,6 @@ Optimizer.calculateBestPlan() 决策树：
 换起手表并不会更好：从 t3 起手的 `[t3, t2, t1, t4]` 算出 396396，`[t3, t4, t2, t1]` 算出 6.6M，都远高于 726。在这个简单的代价模型下贪心结果已经接近最优；差距出现在选择性估算更复杂的查询上，那时遗传算法的随机搜索才可能找到更好的计划。
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
-
-![图 6-72b: 贪心 vs 全局最优路径对比](assets/diagrams/fig-6-72b.svg)
-<!-- ascii-fallback -->
 ```text
 贪心选择过程与全局最优的路径对比:
 
@@ -1117,8 +1112,6 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
 
 **图 6-78: 优化器策略选择流程**
 
-![图 6-78: 优化器策略选择流程](assets/diagrams/fig-6-78.svg)
-<!-- ascii-fallback -->
 
 ```text
                            │
@@ -1658,8 +1651,6 @@ R-Tree 分裂算法的两种策略：
 
 **图 6-83: Linear vs Quadratic 种子选择对比**
 
-![图 6-83: Linear vs Quadratic 种子选择对比](assets/diagrams/fig-6-83.svg)
-<!-- ascii-fallback -->
 
 ```text
       ┌─────────────────────────────────────┐
@@ -1984,8 +1975,6 @@ R-Tree 在不同维度数和查询类型下的性能评分 (6.1-10):
 **图 6-88: R-Tree 适用场景评分矩阵**
 
 
-![图 6-88: R-Tree 适用场景评分矩阵](assets/diagrams/fig-6-88.svg)
-<!-- ascii-fallback -->
 
 ```text
   ─────────────────────────────────────────────────────────────────
@@ -2607,8 +2596,6 @@ Tokenizer 字符级状态分派：
   4. 找到则返回关键字 Token, 否则返回 IDENTIFIER Token
 **图 6-92: Tokenizer 扫描过程的字符级状态转换**
 
-![图 6-92: Tokenizer 扫描过程的字符级状态转换](assets/diagrams/fig-6-92.svg)
-<!-- ascii-fallback -->
 ```text
   Token 1: 扫描字符 S→E→L→E→C→T → keywordMap.get("SELECT") = KEYWORD_SELECT
            ┌─ scanIdentifierOrKeyword()
@@ -2798,8 +2785,6 @@ SHOW 显示            | parseShow()                            | SHOW
 
 **图 6-94: INSERT/UPDATE/DELETE 的递归下降解析对比**
 
-![图 6-94: INSERT/UPDATE/DELETE 的递归下降解析对比](assets/diagrams/fig-6-94.svg)
-<!-- ascii-fallback -->
 
 ```text
       ├─ read("INSERT")
@@ -3061,8 +3046,6 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 **图 6-97: 两遍解析错误报告的完整调用流程**
 
 
-![图 6-97: 两遍解析错误报告的完整调用流程](assets/diagrams/fig-6-97.svg)
-<!-- ascii-fallback -->
 
 ```text
                 解析错误
@@ -3588,8 +3571,6 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 **图 6-103: Tokenizer/Parser 两阶段架构**
 
 
-![图 6-103: Tokenizer/Parser 两阶段架构](assets/diagrams/fig-6-103.svg)
-<!-- ascii-fallback -->
 
 ```text
   ┌─────────────────────────────────────────────────────────────┐

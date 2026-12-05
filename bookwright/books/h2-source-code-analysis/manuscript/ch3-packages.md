@@ -87,8 +87,6 @@
 **图 3-2: 核心包编译期依赖关系矩阵**
 
 
-![图 3-2: 核心包编译期依赖关系矩阵](assets/diagrams/fig-3-2.svg)
-<!-- ascii-fallback -->
 
 ```text
 ┌─────────────────┬─────────────────────────────────────────────────────────────────────────────┐
@@ -215,8 +213,6 @@
 
 **图 3-4: JDBC 全调用栈（关注调用链的宏观阶段：连接→编译→执行→结果）**
 
-![图 3-4: JDBC 全调用栈·关注调用链的宏观阶段：连接→编译→执行→结果·](assets/diagrams/fig-3-4.svg)
-<!-- ascii-fallback -->
 ```text
 JdbcConnection.prepareStatement(sql)
     │
@@ -322,8 +318,6 @@ engine 包的这三张图：图 3-6「engine 包内类关系」、图 3-7「Data
 
 **图 3-6: engine 包内类关系**
 
-![图 3-6: engine 包内类关系](assets/diagrams/fig-3-6.svg)
-<!-- ascii-fallback -->
 ```text
 Engine (全局入口)
    │
@@ -501,8 +495,6 @@ command 包的解析执行链拆成四张图分别看：图 3-9「SQL 解析与�
 
 **图 3-9: SQL 解析与执行流程**
 
-![图 3-9: SQL 解析与执行流程](assets/diagrams/fig-3-9.svg)
-<!-- ascii-fallback -->
 ```text
 SQL文本 "SELECT * FROM t WHERE id=?"
     │
@@ -526,8 +518,6 @@ TableFilter / IndexCursor (执行)
 
 **图 3-10: Parser 命令树层次结构**
 
-![图 3-10: Parser 命令树层次结构](assets/diagrams/fig-3-10.svg)
-<!-- ascii-fallback -->
 ```text
 Parser
   │
@@ -549,8 +539,6 @@ Parser
 
 **图 3-11: DML / DDL / Query 执行路径对比**
 
-![图 3-11: DML / DDL / Query 执行路径对比](assets/diagrams/fig-3-11.svg)
-<!-- ascii-fallback -->
 ```text
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
@@ -736,8 +724,6 @@ table 包的三张图分别给出类层次、连接时序与策略选择：图 3
 
 **图 3-15: Table 类层次结构**
 
-![图 3-15: Table 类层次结构](assets/diagrams/fig-3-15.svg)
-<!-- ascii-fallback -->
 ```text
 Table (抽象)
    ├── TableBase (存储表基类)
@@ -796,8 +782,6 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-17: H2 支持的连接策略对比**
 
-![图 3-17: H2 支持的连接策略对比](assets/diagrams/fig-3-17.svg)
-<!-- ascii-fallback -->
 ```text
 连接类型         实现方式                         适用场景              代价特征
 ─────────────────────────────────────────────────────────────────────────────────
@@ -969,8 +953,6 @@ mvstore 包的一条写入路径由四张图分别承接：图 3-20「MVMap 写�
 
 **图 3-20: MVMap 写入流程**
 
-![图 3-20: MVMap 写入流程](assets/diagrams/fig-3-20.svg)
-<!-- ascii-fallback -->
 ```text
 MVMap.put(key, value)
     │
@@ -1143,8 +1125,6 @@ Background Writer (后台 writer 线程):
 
 **图 3-24: 关系模型到 MVMap 的映射**
 
-![图 3-24: 关系模型到 MVMap 的映射](assets/diagrams/fig-3-24.svg)
-<!-- ascii-fallback -->
 ```text
 关系模型                          MVMap 表示
 ─────────────────────────────────────────────────────────────────
@@ -1224,8 +1204,6 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
 **图 3-26: TransactionMap 可见性判断流程**
 
-![图 3-26: TransactionMap 可见性判断流程](assets/diagrams/fig-3-26.svg)
-<!-- ascii-fallback -->
 ```text
 TransactionMap.get(key)
     │
@@ -1369,8 +1347,6 @@ T2: ──────BEGIN───────────R.update()───�
 **图 3-30: LRU vs LIRS 缓存策略对比**
 
 
-![图 3-30: LRU vs LIRS 缓存策略对比](assets/diagrams/fig-3-30.svg)
-<!-- ascii-fallback -->
 
 ```text
 LRU 行为:
@@ -1556,8 +1532,6 @@ R-Tree (阶数=2, 空间维度=2):
 
 **图 3-33: FilePath 文件系统栈**
 
-![图 3-33: FilePath 文件系统栈](assets/diagrams/fig-3-33.svg)
-<!-- ascii-fallback -->
 ```text
 FilePathDisk / FileMem / FileEncrypt
         │
@@ -1622,8 +1596,6 @@ java.nio.channels.FileChannel
 
 **图 3-35: 多协议服务器架构**
 
-![图 3-35: 多协议服务器架构](assets/diagrams/fig-3-35.svg)
-<!-- ascii-fallback -->
 ```text
 Client Application
     │
@@ -1700,8 +1672,6 @@ TcpServer 请求处理流程:
 
 **图 3-37: 数据类型自动转换流程**
 
-![图 3-37: 数据类型自动转换流程](assets/diagrams/fig-3-37.svg)
-<!-- ascii-fallback -->
 ```text
 ValueString → ValueNumeric:  "123.45" → 123.45
 ValueInteger → ValueVarchar: 42 → "42"
@@ -1773,8 +1743,6 @@ Value (抽象基类)
 
 **图 3-39: 常见类型转换矩阵**
 
-![图 3-39: 常见类型转换矩阵](assets/diagrams/fig-3-39.svg)
-<!-- ascii-fallback -->
 ```text
 源类型 \ 目标类型    INTEGER   VARCHAR   DECIMAL   TIMESTAMP   BOOLEAN
 ─────────────────────────────────────────────────────────────────────────
@@ -1883,8 +1851,6 @@ LocalResult 迭代:
 
 **图 3-41: 加密与认证全流程**
 
-![图 3-41: 加密与认证全流程](assets/diagrams/fig-3-41.svg)
-<!-- ascii-fallback -->
 ```text
 密码短语 → SHA256(password) → AES 密钥
     │
@@ -2356,8 +2322,6 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-51: 层间依赖矩阵统计**
 
-![图 3-51: 层间依赖矩阵统计](assets/diagrams/fig-3-51.svg)
-<!-- ascii-fallback -->
 ```text
 ┌─────────────────────┬─────────────────────────────────────────────┐
 │ 层                  │ 包含包                                      │
