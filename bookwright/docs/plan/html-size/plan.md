@@ -15,7 +15,7 @@
 | A | ~~`render/to_html.py`：图片改内联 `<svg>`~~ **已实测否决**：焊接放弃，PDF +39%（见 `design.md` §2.6） | — |
 | B | `lib/svgfigures.py`：去 `<desc>`、坐标 1 位小数、合并空白 | 资产缩 20–40%；逐像素比对无差 |
 | C | ~~共享 `font-family`/`font-size`/`fill`~~ **无收益**：已在根 `<g>` 上（实测，见 `design.md` §2.7） | — |
-| D | 同上：重复字形运行/列片段走 `<defs>`+`<use>` | 重复度越高降得越多；显示不变 |
+| D | ~~按行合并 `<text>`~~ **实测不成立**：空格 0.6021 em vs CJK 1.0 em，合并即错位（`design.md` §2.8） | — |
 | E | `[render] html_assets` 开关（默认 `inline`） | `external` 时 HTML 近无图，单文件离线特性让位，需在手册写明 |
 
 ## 3. 基准与记账
