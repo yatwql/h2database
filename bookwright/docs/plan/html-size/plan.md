@@ -12,7 +12,7 @@
 
 | 档 | 动作 | 通过条件 |
 | --- | --- | --- |
-| A | `render/to_html.py`：图片改内联 `<svg>`，不再 base64 | HTML 该部分 −25%；`verify_pdf` 文本层不退化 |
+| A | ~~`render/to_html.py`：图片改内联 `<svg>`~~ **已实测否决**：焊接放弃，PDF +39%（见 `design.md` §2.6） | — |
 | B | `lib/svgfigures.py`：去 `<desc>`、坐标 1 位小数、合并空白 | 资产缩 20–40%；逐像素比对无差 |
 | C | 同上：共享 `font-family`/`font-size`/`fill` 到根 `<g>` 或 `<style>` | 与元素数成比例的下降；显示不变 |
 | D | 同上：重复字形运行/列片段走 `<defs>`+`<use>` | 重复度越高降得越多；显示不变 |
