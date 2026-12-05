@@ -33,14 +33,14 @@ PDF 生成较慢；日常编辑只要求 `make.py check` + `make.py build` 通�
 python bookwright/src/python/test_report.py run     # 跑快档并写 bookwright/test-reports/<时间戳>/
 python bookwright/src/python/test_report.py last    # 解出最新报告的失败用例 + 只重跑这些模块的命令
 python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与回退提示
-```CI（`.github/workflows/book.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
+```CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
 `dev` 推送也触发 lint／fast／windows 三个 job（重活仍在 master 与标签上）；
 另有一个 `windows-latest` job 实跑 `scripts/bookctl.ps1` 与 `scripts/check.ps1 p0`——`.ps1`
 包装器不执行就没有证据，它与 `.sh` 的等价性只能靠这一步验。
 
 ## 1.2 交付分档
 
-同一套门禁按"什么时候跑"分三档，本地脚本与 CI 一致（`.github/workflows/book.yml`）。
+同一套门禁按"什么时候跑"分三档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
 档位由 check_runner.py 的 `--mode` 给出（`fast`/`full`/`release` 是 `p0`/`p1`/`p2` 的
 alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，级别决定某一项检查是否阻塞。
 
@@ -123,7 +123,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 编码 | 合并稿与 HTML 均为有效 UTF-8 | `structure.py`（UTF-8 encoding） | P0 |
 | 链接与锚点 | 所有相对链接指向存在的文件；`#anchor` 命中真实标题；代码围栏内不检查 | `links.py` | P0 |
 | 配置结构 | `book.toml` 各章节键都在阅读顺序里、列出的章节都存在且无重复；`style.json` 只含已知顶层键、阈值区间合理；每个键在登记表（`lib/_defaults/config-schema.json`）里都有读者，且不在两个文件里重复声明 | `config_schema.py`、`doc_drift.py`（CONFIG）、`style_schema.py`、`test_config` 用例 | P0 |
-| 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/book.yml` | P0 |
+| 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/bookwright.yml` | P0 |
 | 索引完整性 | 索引条目总数、每章条数、主条目/子条目/see-also 各自有下限（取值见配置）；条目与 see-also 全部可解析；子条目章节 ∈ 1-12 | `structure.py`、`index_xrefs.py` | P1 |
 | 术语完整性 | 术语条数达下限（取值见配置）；每条有对应章节引用；引用章节号 ∈ 1-12 | `structure.py`（glossary content） | P1 |
 | 图注动宾结构 | 全书图注以批准动词起首；长度 ∈ [8, 30] 字；无模糊后缀；**图注行闭合加粗之后不得再有正文**（尾随文字既不在长度/动词判定里，也不在图号检查的跨度内）；strict 阈值下违规 = 0 | `captions.py --threshold strict` | P2 |
@@ -274,7 +274,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | IR-08 | 耗时步骤打印阶段，失败不吞掉已有结果 | `src/python/check_runner.py`、`src/test/test_logging.py` |
 | IR-09 | 已接受问题可读，消失条目提示收缩 | `src/python/lib/_baseline.py` |
 | NFR-01 | 逐章体量与交付页数不低于基线 | `content_volume.py` |
-| NFR-02 | 连续两次构建的 HTML 逐字节一致 | `.github/workflows/book.yml` |
+| NFR-02 | 连续两次构建的 HTML 逐字节一致 | `.github/workflows/bookwright.yml` |
 | NFR-03 | 依赖版本固定，交付只用项目解释器 | `make.py`、`bootstrap.sh` |
 | NFR-04 | 存量入基线，新增同类问题失败 | `src/python/lib/_baseline.py` |
 | NFR-05 | 四档耗时在预算内（性能门禁为 advisory：对比评审基线给提示，硬预算由 CI 墙钟记录） | `perf_baseline.py` |

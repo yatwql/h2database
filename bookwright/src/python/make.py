@@ -250,6 +250,43 @@ STEPS: list[Step] = [
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
 ]
 
+# What a step is responsible for: the toolchain's own health, the book's content, or the
+# artifacts a delivery produces. One table, because two lists drift: the toolchain's CI
+# runs `toolchain`, a book's CI runs `content`, and a delivery runs `artifact` — and the
+# architecture gate refuses a step that is in no category or in two.
+CATEGORIES: dict[str, str] = {
+    "toolchain": (
+        "architecture,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
+        "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
+        "traces,doc_drift,doc_archive,plan_coverage"
+    ),
+    "content": (
+        "content_contract,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
+        "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
+        "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
+        "content_depth,structure,content_volume"
+    ),
+    # artifact judges what a delivery produced; deliver builds it. A content check in the
+    # menu wants the first without paying for the second.
+    "artifact": "verify_pdf,verify_epub,epub_check,verify_print",
+    "deliver": "to_pdf,to_epub,print_pdf,archive_release",
+    "build": "cover_stats,rebuild_merged,to_html,archive,baselines",
+}
+CATEGORY_NAMES = tuple(CATEGORIES)
+
+
+def steps_in(category: str) -> tuple[str, ...]:
+    """The steps of one category, in the order they run. Raises for an unknown name."""
+    if category not in CATEGORIES:
+        raise SystemExit(f"error: unknown category {category!r}; expected {'|'.join(CATEGORY_NAMES)}")
+    return tuple(name for name in CATEGORIES[category].split(",") if name)
+
+
+def category_of(step: str) -> list[str]:
+    """Every category naming this step: the gate refuses anything but exactly one."""
+    return [name for name in CATEGORY_NAMES if step in steps_in(name)]
+
+
 # Literals: `declared_steps()` parses them. The label-vs-group direction is pinned by
 # `test_toolchain_contract`, which is how a relabelled step falling out of both lanes
 # was caught.
@@ -283,7 +320,11 @@ OPTIONAL_TOOLS = {
 
 
 def _select(args: argparse.Namespace) -> list[Step]:
-    if args.only:
+    if getattr(args, "category", None):
+        wanted = set(steps_in(args.category))
+        if args.only:  # both narrow: the category says where to look, --only says what
+            wanted &= {n.strip() for n in args.only.split(",") if n.strip()}
+    elif args.only:
         wanted = {n.strip() for n in args.only.split(",") if n.strip()}
     else:
         wanted = set(GROUPS[args.command])
@@ -313,7 +354,9 @@ def _unknown_steps(unknown: set[str]) -> str:
     for name in sorted(unknown):
         modes = [mode for mode, (_label, members) in MODES.items() if name in members]
         if modes:
-            hints.append(f"{name} 属于 check 档步骤（{', '.join(modes)}），用 scripts/check-<档>.sh 跑")
+            hints.append(
+                f"{name} 属于 check 档步骤（{', '.join(modes)}），用 scripts/check-<档>.sh 跑"
+            )
         else:
             hints.append(f"{name} 既不是 make 步骤也不是 check 档步骤")
     return "error: " + "；".join(hints)
@@ -574,6 +617,11 @@ def _parser() -> argparse.ArgumentParser:
         ],
     )
     parser.add_argument("--only", help="comma-separated step names")
+    parser.add_argument(
+        "--category",
+        choices=CATEGORY_NAMES,
+        help="run one class of step: toolchain, content, artifact or build",
+    )
     parser.add_argument("--skip", help="comma-separated step names to skip")
     parser.add_argument(
         "--timings",

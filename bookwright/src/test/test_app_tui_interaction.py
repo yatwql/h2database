@@ -123,9 +123,9 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("按任意键回到菜单", out)
 
     def test_escape_under_a_finished_result_does_not_leave_the_screen(self):
-        code, out = self.press("9", "1", self.keys.KEY_ESC, "0", "q")
+        code, out = self.press("9", "2", self.keys.KEY_ESC, "0", "q")
         self.assertEqual(code, 0)
-        self.assertEqual(self.calls, ["check"])  # the second `0` left the category
+        self.assertEqual(self.calls, ["content-check"])  # the second `0` left the category
         self.assertIn("质量", out)
 
     def test_the_main_screen_reads_as_three_groups(self):
@@ -167,12 +167,12 @@ class TuiInteractionTest(unittest.TestCase):
     def test_enter_inside_a_category_runs_its_default_entry(self):
         code, out = self.press("9", self.keys.KEY_ENTER, "q")
         self.assertEqual(code, 0)
-        self.assertEqual(self.calls, ["check"])
-        self.assertIn("正在执行 全部质量门禁", out)
+        self.assertEqual(self.calls, ["content-audit"])
+        self.assertIn("内容自查", out)
 
     def test_digit_key_runs_immediately_without_enter(self):
         self.press("9", "1")
-        self.assertEqual(self.calls, ["check"])
+        self.assertEqual(self.calls, ["content-audit"])
 
     def test_the_config_screen_offers_the_fact_refresh(self):
         keys = [row[0] for row in self.tui.screen_rows("config")]
@@ -249,8 +249,8 @@ class TuiInteractionTest(unittest.TestCase):
 
     # -- reporting --------------------------------------------------------
     def test_each_run_reports_timing_exit_code_and_output_tail(self):
-        _code, out = self.press("9", "1")
-        self.assertIn("输出-check-第二行", out)
+        _code, out = self.press("9", "2")
+        self.assertIn("输出-content-check-第二行", out)
         self.assertIn("退出码 0", out)
         self.assertIn("用时", out)
         self.assertIn("✓ 完成", out)

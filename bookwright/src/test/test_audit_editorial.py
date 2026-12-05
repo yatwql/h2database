@@ -745,7 +745,9 @@ class RepeatShapeTest(FixtureCase):
         return self.write(os.path.join("manuscript", name), body)
 
     def test_the_shape_keeps_the_frame_and_drops_the_specifics(self):
-        shape = self.module("editorial").sentence_shape("图 6-84 是 `Linear` 与 `Quadratic` 的对比。")
+        shape = self.module("editorial").sentence_shape(
+            "图 6-84 是 `Linear` 与 `Quadratic` 的对比。"
+        )
         other = self.module("editorial").sentence_shape("图 7-3 是 `A` 与 `B` 的对比。")
         self.assertEqual(shape, other)
 

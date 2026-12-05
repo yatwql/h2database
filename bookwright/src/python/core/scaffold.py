@@ -383,6 +383,94 @@ def set_source(book_root: str, source: str) -> str:
     return f"{key} = {value}"
 
 
+CONTENT_WORKFLOW = """# One book's content gates, in its own job.
+#
+# Separate from the toolchain's own workflow on purpose: its release is judged by the
+# toolchain's own gates, and a book that reads badly must not block it. This job is
+# scoped to one book's files and runs `scripts/check-book.sh`, the same command a writer
+# runs locally \u2014 so a red here says something about this manuscript and nothing else.
+name: Book content ({slug})
+
+on:
+  push:
+    branches: [master, dev]
+    paths:
+      - "{tool}/books/{slug}/**"
+      - "{tool}/src/python/audit/**"
+      - "{tool}/src/python/manuscript/**"
+      - "{tool}/src/python/lib/**"
+      - "{tool}/data/config/**"
+  pull_request:
+    paths:
+      - "{tool}/books/{slug}/**"
+      - "{tool}/src/python/audit/**"
+      - "{tool}/src/python/manuscript/**"
+      - "{tool}/src/python/lib/**"
+      - "{tool}/data/config/**"
+  workflow_dispatch:
+
+concurrency:
+  group: content-{slug}-${{{{ github.ref }}}}
+  cancel-in-progress: false
+
+jobs:
+  content:
+    name: Content gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOOK_ALLOW_SYSTEM_PYTHON: \"1\"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: \"3.13\"
+          cache: pip
+          cache-dependency-path: {tool}/requirements-dev.txt
+      - run: python -m pip install -r {tool}/requirements-dev.txt
+      - name: content gates
+        working-directory: {tool}
+        run: ./scripts/check-book.sh
+"""
+
+
+def content_workflow_path(book_root: str) -> str:
+    """Where a book's content job lives: the repository's workflow directory.
+
+    A book outside a repository has no workflow directory, and then there is nothing to
+    write: the file would be a YAML nobody runs.
+    """
+    probe = os.path.abspath(book_root)
+    while True:
+        candidate = os.path.join(probe, ".github", "workflows")
+        if os.path.isdir(candidate):
+            return os.path.join(candidate, f"book-{os.path.basename(book_root)}-content.yml")
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return ""
+        probe = parent
+
+
+def write_content_workflow(book_root: str) -> str:
+    """Give a new book its own content job; returns the path written, '' when none.
+
+    Written once and never overwritten: the job is the book's own file to edit, and a
+    scaffold run must not throw away the paths someone narrowed by hand.
+    """
+    slug = os.path.basename(os.path.abspath(book_root))
+    path = content_workflow_path(book_root)
+    if not path or os.path.exists(path):
+        return ""
+    _fsutil.ensure_dir(path)
+    # the toolchain's own directory name, never a literal: the same template scaffolds a
+    # checkout that renamed it
+    tool = os.path.basename(_config.TOOLCHAIN_ROOT.rstrip(os.sep))
+    _fsutil.write_text(path, CONTENT_WORKFLOW.format(slug=slug, tool=tool))
+    return path
+
+
 def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, list[str]]:
     """Create a book under ``<base>/<slug>``; returns (root, created files).
 
@@ -394,6 +482,9 @@ def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, l
     base = base_dir or os.path.join(_config.current().book_dir(), "")
     target = os.path.abspath(os.path.join(base, slug))
     created = scaffold(target, name.strip() or slug, "zh", copy_manuscript=False)
+    workflow = write_content_workflow(target)
+    if workflow:
+        created.append(workflow)
     recorded = set_source(target, source)
     if recorded:
         created.append(recorded)

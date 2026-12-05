@@ -1,4 +1,4 @@
-name: Book
+name: bookwright
 
 # Gate tiers (mirrored by scripts/check.sh so local and CI agree):
 #   fast   — every push / PR: lint, unit suite, structural + contract gates
@@ -12,10 +12,10 @@ on:
     # The heavy jobs stay gated on master/tags.
     branches: [master, dev]
     tags: ['v*']
-    paths: ['bookwright/**', '.github/workflows/book.yml']
+    paths: ['bookwright/**', '.github/workflows/bookwright.yml']
   pull_request:
     branches: [master]
-    paths: ['bookwright/**', '.github/workflows/book.yml']
+    paths: ['bookwright/**', '.github/workflows/bookwright.yml']
   # A run can also be asked for by hand: a push cancels the previous run of the same
   # ref (`concurrency` below), so a slow windows job is easily cancelled by the next
   # commit before it reports. Dispatching against a commit gives it the time.

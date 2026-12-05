@@ -684,6 +684,33 @@ def check_wiring(
         for member in members:
             if member not in steps:
                 problems.append(f'make.py: group "{group}" names unknown step "{member}"')
+    problems.extend(_category_problems())
+    return problems
+
+
+def _category_problems() -> list[str]:
+    """Every step belongs to exactly one category, and every name in a category is a step.
+
+    The categories are what decide who runs what: the toolchain's CI takes `toolchain`, a
+    book's CI takes `content`, a delivery takes `artifact`. A step in no category is never
+    run by any of them; a step in two makes the split meaningless.
+    """
+    import make  # noqa: PLC0415 - the step table lives in the module that runs it
+
+    problems: list[str] = []
+    names = {name for name, *_rest in make.STEPS}
+    seen: dict[str, list[str]] = {}
+    for category in make.CATEGORY_NAMES:
+        for step in make.steps_in(category):
+            if step not in names:
+                problems.append(f'make.py: category "{category}" names unknown step "{step}"')
+            seen.setdefault(step, []).append(category)
+    for step in sorted(names):
+        where = seen.get(step, [])
+        if not where:
+            problems.append(f'make.py: step "{step}" is in no category (toolchain/content/artifact/build)')
+        elif len(where) > 1:
+            problems.append(f'make.py: step "{step}" is in {len(where)} categories: {where}')
     return problems
 
 
