@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="508" viewBox="0 0 720 508">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="48" y="10" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">1. 构建 masks 数组</text>
+<rect x="48" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="50">2. 调用 table.getBestPlanItem(session, masks, fi</text>
+<rect x="104" y="62" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="76">对每个索引，根据 masks 判断适用性</text>
+<rect x="104" y="88" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">调用 index.getCost() 估算代价</text>
+<rect x="104" y="114" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">选取最低代价索引</text>
+<rect x="48" y="140" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="154">3. 代价调整</text>
+<rect x="48" y="166" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="180">4. 处理嵌套连接和普通连接</text>
+<rect x="104" y="192" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">nestedJoinPlan: 递归计算</text>
+<rect x="104" y="218" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="232">joinPlan: 递归计算</text>
+</g>
+</svg>

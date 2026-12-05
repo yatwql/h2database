@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="452" height="136" viewBox="0 0 452 136">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<text x="12" y="24">undoLog</text>
+<text x="79.2" y="24">key:</text>
+<text x="138" y="24">opId</text>
+<text x="180" y="24">=</text>
+<text x="196.8" y="24">(transactionId</text>
+<text x="322.8" y="24">&lt;&lt;</text>
+<text x="348" y="24">40)</text>
+<text x="381.6" y="24">|</text>
+<text x="398.4" y="24">logId</text>
+<text x="12" y="40">undoLog</text>
+<text x="79.2" y="40">value:</text>
+<text x="138" y="40">Record(mapId,</text>
+<text x="255.6" y="40">key,</text>
+<text x="297.6" y="40">oldValue)</text>
+<text x="12" y="72">oldValue</text>
+<text x="87.6" y="72">=</text>
+<text x="104.4" y="72">VersionedValue&lt;Object&gt;</text>
+<text x="28.8" y="88">├</text>
+<text x="45.6" y="88">operationId:</text>
+<text x="154.8" y="88">long</text>
+<text x="196.8" y="88">(由哪个事务修改的)</text>
+<text x="28.8" y="104">├</text>
+<text x="45.6" y="104">committedValue:</text>
+<text x="180" y="104">Object</text>
+<text x="238.8" y="104">(已提交版本)</text>
+<text x="28.8" y="120">└</text>
+<text x="45.6" y="120">currentValue:</text>
+<text x="163.2" y="120">Object</text>
+<text x="222" y="120">(当前/未提交版本)</text>
+</g></svg>

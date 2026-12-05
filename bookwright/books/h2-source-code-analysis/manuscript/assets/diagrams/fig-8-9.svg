@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="104" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="24">threshold = 10 × 100μs = 1ms                  </text>
+<rect x="104" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">搜索约 240 种排列后停止 (第 1/3 处)                      </text>
+<rect x="104" y="62" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="76">如果前 240 种排列已包含最优, 则无质量损失                   │</text>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">threshold = 50 × 100μs = 5ms                  </text>
+<rect x="104" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">搜索约 600 种排列后停止 (接近全部)                         </text>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="154">基本完成全部 720 种排列的评估                             </text>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">threshold = 100 × 100μs = 10ms                </text>
+<rect x="104" y="192" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">10ms 远超评估全部 720 种排列所需时间                       </text>
+<rect x="104" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="232">搜索全部 720 种排列, canStop() 不会被触发                 </text>
+<rect x="48" y="244" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="258">┘</text>
+<rect x="76" y="270" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="284">高选择性查询: 快速找到好计划, 立即停止, 节省 CPU</text>
+<rect x="76" y="296" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="310">低选择性查询: 搜索全部排列, 不会过早停止</text>
+<rect x="76" y="322" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="336">自动适应: 无需人工配置阈值参数</text>
+<rect x="76" y="348" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="362">如果好计划出现在搜索空间的末尾 (例如第 700 种排列)</text>
+</g>
+</svg>

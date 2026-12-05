@@ -125,11 +125,12 @@ Optimizer 类的核心字段及其在优化过程中的作用：
 
 图 8-2 是 Optimizer 各字段在运行时的相互关系，`filters`、`condition`、`best` 三个字段贯穿整个搜索。
 
-**图 8-2: Optimizer 字段的运行时关系**
-
 ### 8.1.2 构造与入口
 
 构造只做一件事：把表和条件接过来，代价计算留到 `optimize()` 再做。
+
+**图 8-2: Optimizer 字段的运行时关系**
+
 
 ```java
 Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
@@ -209,13 +210,14 @@ Optimizer 对象生命周期
           topFilter.addJoin(optimizer.getTopFilter())
           (将优化后的计划挂载到 Select 的 topFilter 下)
 ```
-**图 8-4: Optimizer 构造与 Select.preparePlan() 的交互**
-
 ### 8.1.3 `optimize()` 主方法
 
 `optimize()` 分两段：先按表数选策略生成候选计划，再取代价最低者返回。
 
 如图 8-4 所示，源码位置：`Optimizer.java:237`
+
+**图 8-4: Optimizer 构造与 Select.preparePlan() 的交互**
+
 
 ```java
 void optimize(boolean parse, boolean isSelectCommand) {
@@ -320,11 +322,12 @@ optimize() 方法的 parse 参数影响
     │
     └── getTopFilter() → 两种模式都返回配置好的 topFilter
 ```
-**图 8-6: optimize() parse 参数的作用**
-
 ### 8.1.4 三种策略的调度
 
 策略只由表数量决定：1 张表直接试、不超过 7 张全排列、再多就用贪心加遗传。
+
+**图 8-6: optimize() parse 参数的作用**
+
 
 ```java
 // Optimizer.java:78
@@ -468,11 +471,15 @@ canStop() 判定流程与效果
 从三个视角看 canStop() 的提前终止：图 8-9「canStop() 判定流程与效果」、图 8-10「canStop() 在实际搜索中的表现分析」、图 8-11「Optimizer 及其核心协作对象的完整关系网络」。判定流程说明它依据什么返回真，实际搜索中的表现说明这个判定省下多少分支，关系网络说明它在 Optimizer 的协作对象里处在哪一环。
 
 
-**图 8-9: canStop() 判定流程与效果**
-
 如图 8-9 所示，提前终止机制的核心思想是"收益递减"：如果在当前最优计划的代价对应的搜索时间内没有找到更好的计划，那么继续搜索也不太可能找到显著更优的解。`cost * 100μs` 这个公式的含义是：搜索时间与当前最优计划的代价成正比——代价越高的查询（通常是全表扫描类型的查询），搜索空间越大，但优化器愿意为之付出的搜索时间也越多。
 
 如图 8-10 所示，不同代价阈值下 canStop() 的触发时机和搜索范围有显著差异：
+
+**图 8-9: canStop() 判定流程与效果**
+
+
+![图 8-9: canStop·· 判定流程与效果](assets/diagrams/fig-8-9.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -506,8 +513,6 @@ canStop() 判定流程与效果
          则搜索会在 1ms 后停止, 错过末尾更好的计划
          → 但在实际中, 搜索空间是随机分布的, 好计划在各处均可能出现
 ```
-**图 8-10: canStop() 在实际搜索中的表现分析**
-
 ### 8.1.6 Optimizer 整体架构与对象关系
 
 图 8-11 铺开 Optimizer 与协作对象的完整关系网络，看懂它就知道优化器向谁要条件、向谁要代价。
@@ -517,6 +522,12 @@ canStop() 判定流程与效果
 
 ![图 8-11: Optimizer 及其核心协作对象的完整关系网络](assets/diagrams/fig-8-11.svg)
 <!-- ascii-fallback -->
+
+**图 8-10: canStop() 在实际搜索中的表现分析**
+
+![图 8-10: canStop·· 在实际搜索中的表现分析](assets/diagrams/fig-8-10.svg)
+<!-- ascii-fallback -->
+
 ```text
 Optimizer 核心对象关系图:
 
@@ -646,8 +657,6 @@ Optimizer 核心对象关系图:
 
 图 8-13 用时序图展开 Optimizer 运行时的协作过程：谁先调用谁、产出的计划怎么返回。
 
-**图 8-13: Optimizer 运行时协作时序**
-
 1. **Optimizer** 是策略调度器，持有完整的 TableFilter 数组和 WHERE 条件，负责根据表数量选择合适的连接顺序策略。通过 `calculateBestPlan()` 方法生成候选 Plan，并在所有 Plan 中选择代价最低的。最终通过 `getTopFilter()` 返回最优计划的头节点。
 
 2. **Plan** 是一个候选执行计划，包含表的访问顺序（filters 数组）和每个表对应的 PlanItem。`calculateCost()` 方法计算该计划的总体代价，采用复合乘法公式逐步累加。无效计划（join condition 引用了尚未出现的表）的代价为无穷大。
@@ -660,6 +669,12 @@ Optimizer 核心对象关系图:
 
 ![图 8-14: 三种策略在 `calculateBestPlan··` 中的协作关系](assets/diagrams/fig-8-14.svg)
 <!-- ascii-fallback -->
+
+**图 8-13: Optimizer 运行时协作时序**
+
+![图 8-13: Optimizer 运行时协作时序](assets/diagrams/fig-8-13.svg)
+<!-- ascii-fallback -->
+
 ```text
   │
   ├── 输入: filters[] (长度 n)
@@ -737,8 +752,6 @@ Optimizer 核心对象关系图:
   │    表数 ≥8  → 同时运行混合 + 遗传, 取最优                              │
   └────────────────────────────────────────────────────────────────────────┘
 ```
-**图 8-16: 三种策略特性对比表**
-
 ### 8.1.8 提前终止机制决策树
 
 图 8-17 拆开 `canStop()` 的决策过程，并说明它如何影响搜索的深度。
@@ -748,6 +761,12 @@ Optimizer 核心对象关系图:
 
 ![图 8-17: `canStop··` 方法的完整决策过程及其对搜索行为的影响](assets/diagrams/fig-8-17.svg)
 <!-- ascii-fallback -->
+
+**图 8-16: 三种策略特性对比表**
+
+![图 8-16: 三种策略特性对比表](assets/diagrams/fig-8-16.svg)
+<!-- ascii-fallback -->
+
 ```text
 canStop(x) 决策树                     x = 迭代次数
                                          │
@@ -881,8 +900,6 @@ canStop(x) 决策树                     x = 迭代次数
 
 图 8-19 对比 `canStop()` 在不同查询类型下的效果：表多的时候省下的枚举量最多。
 
-**图 8-19: canStop() 在不同查询类型中的效果对比**
-
 1. **频率控制**：`(x & 127) == 0` 确保检查操作每 128 次迭代才执行一次，避免高频率的 `System.nanoTime()` 调用影响性能。
 
 2. **可行性检查**：`cost >= 0` 确保至少已找到一个可行计划。如果在第 128 次迭代时尚未找到任何有效计划（所有候选计划均为无效），则继续搜索。
@@ -900,6 +917,9 @@ canStop(x) 决策树                     x = 迭代次数
 ### 8.2.1 暴力枚举 — `calculateBruteForceAll()`
 
 源码位置：`Optimizer.java:107`
+
+**图 8-19: canStop() 在不同查询类型中的效果对比**
+
 
 ```java
 private void calculateBruteForceAll(boolean isSelectCommand) {
@@ -1023,13 +1043,14 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 
 图 8-21 跟踪排列生成器的内部状态变化，看它如何在原地把下一个排列换出来。
 
-**图 8-21: 排列生成迭代过程 — Permutations 内部状态变化**
-
 ### 8.2.2 混合策略 — `calculateBruteForceSome()`
 
 混合策略先穷举前几位、再用贪心补齐：表多时把搜索空间砍到可算。
 
 源码位置：`Optimizer.java:115`
+
+**图 8-21: 排列生成迭代过程 — Permutations 内部状态变化**
+
 
 ```java
 private void calculateBruteForceSome(boolean isSelectCommand) {
@@ -1139,13 +1160,14 @@ calculateBruteForceSome() 执行流程 (以 10 表为例)
   对比: 10! = 3,628,800  vs  混合策略 ≈ 450 次评估
   加速比: ≈ 8,064 倍
 ```
-**图 8-22: 混合策略执行流程图**
-
 ### 8.2.3 遗传算法 — `calculateGenetic()`
 
 遗传算法最贵也最会兜底：大表连接靠随机搜索跳出局部最优。
 
 如图 8-22 所示，源码位置：`Optimizer.java:153`
+
+**图 8-22: 混合策略执行流程图**
+
 
 ```java
 private void calculateGenetic(boolean isSelectCommand) {
@@ -1321,8 +1343,6 @@ calculateBestPlan()
 策略选择的三张图分别给示例、枚举过程与排列可视化：图 8-24「策略选择场景示例图」、图 8-25「以 4 表连接为例，`calculateBruteForceAll()` 生成和评估所有排列的过程」、图 8-26「暴力枚举排列生成可视化」。示例给的是选择结果，calculateBruteForceAll() 的过程与可视化给的是结果背后的枚举量——表数一多，暴力枚举的上限就由排列数决定。
 
 
-**图 8-24: 策略选择场景示例图**
-
 ### 8.2.5 暴力枚举排列生成可视化
 
 图 8-25 以 4 表连接为例，把 `calculateBruteForceAll()` 生成并评估全部排列的过程走一遍。
@@ -1332,6 +1352,12 @@ calculateBestPlan()
 
 ![图 8-25: 以 4 表连接为例，`calculateBruteForceAll··` 生成和评估所有排列的过程](assets/diagrams/fig-8-25.svg)
 <!-- ascii-fallback -->
+
+**图 8-24: 策略选择场景示例图**
+
+![图 8-24: 策略选择场景示例图](assets/diagrams/fig-8-24.svg)
+<!-- ascii-fallback -->
+
 ```text
                      │
                      ▼
@@ -1468,8 +1494,6 @@ calculateBestPlan()
     最优: 小表驱动大表, 中间结果持续减小
     最差: 大表驱动小表, 中间结果爆炸增长
 ```
-**图 8-28: 头表选择对查询效率的影响 — 行传递量对比**
-
 ### 8.2.6 混合策略算法流程详图
 
 图 8-29 以 10 表连接为例走一遍混合策略 `calculateBruteForceSome()` 的执行过程。
@@ -1479,6 +1503,12 @@ calculateBestPlan()
 
 ![图 8-29: 以 10 表连接为例，混合策略 `calculateBruteForceSome··` 的执行过程](assets/diagrams/fig-8-29.svg)
 <!-- ascii-fallback -->
+
+**图 8-28: 头表选择对查询效率的影响 — 行传递量对比**
+
+![图 8-28: 头表选择对查询效率的影响 — 行传递量对比](assets/diagrams/fig-8-28.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   getMaxBruteForceFilters(10) 计算:
@@ -1521,13 +1551,17 @@ calculateBestPlan()
 混合策略可以从流程、搜索空间与进化轨迹三个视角看：图 8-30「混合策略算法流程详图」、图 8-31「暴力枚举 vs 混合策略搜索空间对比」、图 8-32「遗传算法在搜索最优连接顺序时，解空间中的进化轨迹」。详图给出每一步做什么，搜索空间对比给出它相对暴力枚举省下的枚举量，进化轨迹给出遗传算法在解空间里怎样收敛。如图 8-30 所示。
 
 
-**图 8-30: 混合策略算法流程详图**
-
 混合策略是 H2 在处理 8 表以上连接时的关键技术，其核心思想是"部分暴力 + 剩余贪心"。`getMaxBruteForceFilters()` 方法动态计算有多少个位置值得暴力搜索——在 `MAX_BRUTE_FORCE = 2000` 的约束下，找到使 `P(n,m) × C(n-m, 2)` 不超过 2000 的最大 m 值。
 
 对于 10 表连接，m=1 意味着暴力枚举第 1 个位置（10 种可能），剩余的 9 个位置用贪心算法填充。贪心算法的每一步都尝试所有未使用的表，选择使当前局部代价最低的表。这种贪心策略虽然不能保证全局最优，但在表数较多时能快速找到可接受的计划。
 
 混合策略将评估次数从 10! ≈ 360 万次降低到约 450 次，加速比超过 8000 倍，而计划质量通常只比全局最优差 10-20%。如图 8-31 所示，不同表数下暴力枚举与混合策略的搜索空间呈现截然不同的增长曲线。
+
+**图 8-30: 混合策略算法流程详图**
+
+
+![图 8-30: 混合策略算法流程详图](assets/diagrams/fig-8-30.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -1552,8 +1586,6 @@ calculateBestPlan()
     └── 混合策略的评估次数在表数增长时保持稳定 (约 400-500 次)
          这是因为 getMaxBruteForceFilters() 自动调整暴力位置数
 ```
-**图 8-31: 暴力枚举 vs 混合策略搜索空间对比**
-
 ### 8.2.7 遗传算法进化过程可视化
 
 图 8-32 把遗传算法在解空间里的进化轨迹画出来，每一代都在朝更低的代价移动。
@@ -1563,6 +1595,12 @@ calculateBestPlan()
 
 ![图 8-32: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹](assets/diagrams/fig-8-32.svg)
 <!-- ascii-fallback -->
+
+**图 8-31: 暴力枚举 vs 混合策略搜索空间对比**
+
+![图 8-31: 暴力枚举 vs 混合策略搜索空间对比](assets/diagrams/fig-8-31.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   初始: [T1, T2, T3, T4, T5, T6, T7, T8]  cost = 850
@@ -1723,8 +1761,6 @@ calculateBestPlan()
 
 图 8-35 对比交换与洗牌两个算子：前者做局部微调，后者把排列打散重来。
 
-**图 8-35: 遗传算法操作算子 — 交换与洗牌对比**
-
 ---
 
 ## 8.3 代价模型
@@ -1734,6 +1770,9 @@ calculateBestPlan()
 ### 8.3.1 `Plan` 类
 
 源码位置：`org/h2/table/Plan.java`
+
+**图 8-35: 遗传算法操作算子 — 交换与洗牌对比**
+
 
 ```java
 public class Plan {
@@ -1819,13 +1858,14 @@ Plan 对象的创建 → 评估 → 选择完整流程
 
 图 8-37 是 Plan 的一生：创建、评估、被选中或被丢弃。
 
-**图 8-37: Plan 对象的创建 → 评估 → 选择完整流程**
-
 ### 8.3.2 `calculateCost()` — 代价计算
 
 代价是复合乘法：每加一张表，就把当前代价乘上它的访问代价。
 
 源码位置：`Plan.java:103`
+
+**图 8-37: Plan 对象的创建 → 评估 → 选择完整流程**
+
 
 ```java
 public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSet,
@@ -1949,11 +1989,12 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 
 图 8-39 判定无效计划：连接条件在当前排列下不可求值时，这个计划直接作废。
 
-**图 8-39: 无效计划判定 — Join Condition 不可求值检测**
-
 ### 8.3.3 `PlanItem` 结构
 
 源码位置：`org/h2/table/PlanItem.java`
+
+**图 8-39: 无效计划判定 — Join Condition 不可求值检测**
+
 
 ```java
 public class PlanItem {
@@ -1999,13 +2040,17 @@ public class PlanItem {
 
 图 8-40 是 PlanItem 与 Plan、TableFilter 三者的关系，优化搜索就在这三层之间进行。
 
-**图 8-40: PlanItem 与 Plan、TableFilter 的关系**
-
 三个对象的引用关系可以一句话说完：计划持有表的顺序，表项持有选中的索引与子计划。
 
 ### 8.3.4 代价模型工作图
 
 如图 8-41 所示，H2 的代价模型通过复合乘法公式逐步累加各表的访问代价：
+
+**图 8-40: PlanItem 与 Plan、TableFilter 的关系**
+
+
+![图 8-40: PlanItem 与 Plan、TableFilter 的关系](assets/diagrams/fig-8-40.svg)
+<!-- ascii-fallback -->
 
 ```text
 Plan.calculateCost()
@@ -2064,8 +2109,6 @@ Plan.calculateCost()
     ├── 中间结果行数影响后续查找的重复次数
     └── 索引条件掩码匹配在不同顺序下效果不同
 ```
-**图 8-41: 代价模型核心公式对比**
-
 ### 8.3.5 代价复合乘法公式可视化
 
 如图 8-44 所示，复合乘法公式的展开揭示了不同连接顺序下代价差异的根本来源。如图 8-42 所示。
@@ -2074,6 +2117,12 @@ Plan.calculateCost()
 
 ![图 8-42: `Plan.calculateCost··` 的复合乘法公式展开为逐步累加的树形图](assets/diagrams/fig-8-42.svg)
 <!-- ascii-fallback -->
+
+**图 8-41: 代价模型核心公式对比**
+
+![图 8-41: 代价模型核心公式对比](assets/diagrams/fig-8-41.svg)
+<!-- ascii-fallback -->
+
 ```text
 复合乘法公式推导与可视化
 
@@ -2126,13 +2175,17 @@ Plan.calculateCost()
 
 图 8-43 把代价的复合乘法公式画出来，指数关系是代价随表数暴涨的原因。
 
-**图 8-43: 代价复合乘法公式可视化**
-
 复合乘法的本质是**中间结果行数的乘积和**。设第 i 个表的扫描代价为 c_i，总代价可展开为：
 
 total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + c_1 + c_0c_1 + c_2 + c_0c_2 + c_1c_2 + c_0c_1c_2 + ...
 
 展开后可以看到，总代价是所有可能连接路径的代价之和。低代价表先扫描的优势在于：其较小的中间结果作为后续连接的输入，大幅降低了连接的总代价。这就是为什么优化器总是倾向于将选择性高（过滤后行数少）的表放在连接顺序的前面。例如在 3 表连接中，如果将 T3（代价最低的表）放在前面，总代价从 198 降低到 132，优化了 33%。
+
+**图 8-43: 代价复合乘法公式可视化**
+
+
+![图 8-43: 代价复合乘法公式可视化](assets/diagrams/fig-8-43.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -2168,8 +2221,6 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
     [T3,T2,T1]: c_0·c_1 = 2,  c_0·c_2 = 10, c_1·c_2 = 5   → 二阶项=17
     ↑ 因为 T3 代价最小, 作为驱动表产生的中间结果也最小
 ```
-**图 8-44: 复合乘法公式展开与物理含义**
-
 ### 8.3.6 PlanItem 结构详细图
 
 如图 8-47 所示，PlanItem 的执行路径揭示了代价在嵌套连接中的递归分配过程。如图 8-45 所示。
@@ -2178,6 +2229,12 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 
 ![图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系](assets/diagrams/fig-8-45.svg)
 <!-- ascii-fallback -->
+
+**图 8-44: 复合乘法公式展开与物理含义**
+
+![图 8-44: 复合乘法公式展开与物理含义](assets/diagrams/fig-8-44.svg)
+<!-- ascii-fallback -->
+
 ```text
 PlanItem 对象结构:
 
@@ -2268,8 +2325,6 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
                总执行代价 ≈ 10 + 50 + 100 = 160
                (与优化器估计的 198 略有差异, 因不含初始值)
 ```
-**图 8-47: PlanItem 执行路径与代价分配**
-
 ### 8.3.7 无效计划判定流程
 
 图 8-48 是 `calculateCost()` 里判定计划有效性的完整流程。
@@ -2279,6 +2334,12 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 ![图 8-48: `calculateCost··` 中判定计划有效性的完整流程](assets/diagrams/fig-8-48.svg)
 <!-- ascii-fallback -->
+
+**图 8-47: PlanItem 执行路径与代价分配**
+
+![图 8-47: PlanItem 执行路径与代价分配](assets/diagrams/fig-8-47.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   输入: Plan 对象 (包含 filters 排列顺序和 condition)
@@ -2359,13 +2420,17 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 图 8-49 是无效计划的判定流程，先查条件能否求值，再看依赖顺序。
 
-**图 8-49: 无效计划判定流程**
-
 `setEvaluatable()` 机制是 H2 保证连接顺序合法性的核心约束。在 `calculateCost()` 循环中，每当处理一个 TableFilter 后，就将其标记为"可求值"。后续表的 join condition 引用的表必须已被标记为可求值，否则计划无效。
 
 这种约束反映了 Nested Loop Join 的物理执行模型：驱动表（外循环）必须先出现，内层循环的表才能引用驱动表的列值。如果 join condition 引用了尚未出现的表，意味着在执行当前表时无法计算该条件——因为它需要的数据尚未被读取。
 
 图中所示的示例展示了 3 表连接的搜索空间约束：在 6 种排列中，只有那些满足"被引用表先于引用表出现"约束的排列才是有效的。这种约束大幅缩小了搜索空间，减少了需要评估的排列数量。在真实场景中，多表连接通常包含多个交叉引用的 join condition，实际有效的排列数远小于 n!。
+
+**图 8-49: 无效计划判定流程**
+
+
+![图 8-49: 无效计划判定流程](assets/diagrams/fig-8-49.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -2408,8 +2473,6 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 图 8-50 说明依赖关系如何缩减搜索空间：能确定的顺序不必再枚举。
 
-**图 8-50: 依赖关系与搜索空间缩减**
-
 ---
 
 ## 8.4 索引选择机制
@@ -2421,6 +2484,12 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 源码位置：`org/h2/table/TableFilter.java:209`
 
 为当前表从所有候选索引中选出代价最低的一个：
+
+**图 8-50: 依赖关系与搜索空间缩减**
+
+
+![图 8-50: 依赖关系与搜索空间缩减](assets/diagrams/fig-8-50.svg)
+<!-- ascii-fallback -->
 
 ```text
 TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCommand)
@@ -2515,11 +2584,12 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 
 图 8-52 对比嵌套连接与普通连接的递归计算路径，前者多一层递归。
 
-**图 8-52: 嵌套连接与普通连接的递归计算路径**
-
 ### 8.4.2 `IndexCondition` 类型
 
 源码位置：`org/h2/index/IndexCondition.java`
+
+**图 8-52: 嵌套连接与普通连接的递归计算路径**
+
 
 ```java
 public class IndexCondition {
@@ -2560,11 +2630,15 @@ IndexCondition 类型与掩码取值
           masks 数组的长度 = 表的总列数
           masks[column_id] = 该列上的条件掩码 (多个条件按位或)
 ```
-**图 8-53: IndexCondition 类型与掩码取值**
-
 ### 8.4.3 条件提取过程
 
 如图 8-53 所示，在 `Select.preparePlan()` 阶段，`TableFilter.createIndexConditions()`（`TableFilter.java:209` 一带）将 WHERE 条件拆解为与当前表相关的 `IndexCondition`：
+
+**图 8-53: IndexCondition 类型与掩码取值**
+
+
+![图 8-53: IndexCondition 类型与掩码取值](assets/diagrams/fig-8-53.svg)
+<!-- ascii-fallback -->
 
 ```text
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
@@ -2771,13 +2845,17 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 图 8-57 是索引选择的决策流程，从可用索引一路筛到最终选中的那个。
 
-**图 8-57: 索引选择决策流程**
-
 ### 8.4.6 索引覆盖扫描
 
 索引覆盖扫描的前提是索引里已经含有查询要的全部列。
 
 如图 8-58 所示，当索引包含了查询所需的所有列时，H2 可以使用索引覆盖扫描（Index-Only Scan），跳过表数据访问：
+
+**图 8-57: 索引选择决策流程**
+
+
+![图 8-57: 索引选择决策流程](assets/diagrams/fig-8-57.svg)
+<!-- ascii-fallback -->
 
 ```text
 查询: SELECT name FROM test WHERE name = 'John'
@@ -2824,8 +2902,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
     ├── 索引包含 WHERE 所有条件列
     └── 无需访问表数据即可完成查询
 ```
-**图 8-58: 索引覆盖扫描 vs 非覆盖扫描对比**
-
 ### 8.4.7 索引条件掩码匹配过程详细图
 
 如图 8-61 所示，不同查询条件下掩码匹配的效率决定了索引的实际可用性。如图 8-59 所示。
@@ -2834,6 +2910,12 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ![图 8-59: `masks` 数组与索引列的匹配过程](assets/diagrams/fig-8-59.svg)
 <!-- ascii-fallback -->
+
+**图 8-58: 索引覆盖扫描 vs 非覆盖扫描对比**
+
+![图 8-58: 索引覆盖扫描 vs 非覆盖扫描对比](assets/diagrams/fig-8-58.svg)
+<!-- ascii-fallback -->
+
 ```text
 索引条件掩码匹配过程
 
@@ -2931,8 +3013,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
   │                              (缺少前缀列 a, 无法利用索引)          │
   └────────────────────────────────────────────────────────────────────┘
 ```
-**图 8-61: 索引掩码匹配效率分析**
-
 ### 8.4.8 索引选择代价比较图
 
 如图 8-64 所示，不同索引在不同查询条件下的代价差异显著，选择合适的索引对查询性能至关重要。如图 8-62 所示。
@@ -2941,6 +3021,12 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ![图 8-62: 在多种查询条件下，不同索引的代价对比](assets/diagrams/fig-8-62.svg)
 <!-- ascii-fallback -->
+
+**图 8-61: 索引掩码匹配效率分析**
+
+![图 8-61: 索引掩码匹配效率分析](assets/diagrams/fig-8-61.svg)
+<!-- ascii-fallback -->
+
 ```text
 索引代价比较 (表 TEST, 10000 行)
                         │
@@ -3025,8 +3111,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
   最差选择: 全表扫描
     └── cost = 10000 (读全部 10000 行)
 ```
-**图 8-64: 索引代价选择案例分析**
-
 ### 8.4.9 索引覆盖扫描与回表访问对比
 
 图 8-65 对比索引覆盖扫描与普通索引访问的执行路径，差别是要不要回表。
@@ -3036,6 +3120,12 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ![图 8-65: 索引覆盖扫描与普通索引访问的执行路径差异](assets/diagrams/fig-8-65.svg)
 <!-- ascii-fallback -->
+
+**图 8-64: 索引代价选择案例分析**
+
+![图 8-64: 索引代价选择案例分析](assets/diagrams/fig-8-64.svg)
+<!-- ascii-fallback -->
+
 ```text
 索引覆盖扫描 vs 回表访问
 
@@ -3141,8 +3231,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 图 8-67 判断一次查询能否走覆盖扫描，并算清这样省下的开销。
 
-**图 8-67: 索引覆盖扫描判断与收益分析**
-
 ---
 
 ## 8.5 TableFilter 与条件求值
@@ -3152,6 +3240,9 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 源码位置：`org/h2/table/TableFilter.java:439`
 
 `TableFilter.next()`（`TableFilter.java:439`）是整个查询执行的核心循环：
+
+**图 8-67: 索引覆盖扫描判断与收益分析**
+
 
 ```java
 public boolean next() {
@@ -3252,11 +3343,15 @@ TableFilter.next() 完整执行流程
           │
           └── AFTER_LAST → return false (行耗尽)
 ```
-**图 8-68: TableFilter.next() 完整执行流程**
-
 ### 8.5.2 JOIN 处理
 
 如图 8-68 所示，`TableFilter` 用 `join` 字段串成链表（`TableFilter.java:492-499` 是外层是否补空值的判断），外层驱动内层。内表扫完时外连接补一行 NULL，不外连接就结束这一层。
+
+**图 8-68: TableFilter.next() 完整执行流程**
+
+
+![图 8-68: TableFilter.next·· 完整执行流程](assets/diagrams/fig-8-68.svg)
+<!-- ascii-fallback -->
 
 ```text
 TableFilter 链:
@@ -3321,8 +3416,6 @@ TableFilter JOIN 链表结构与执行模型
     T1_row2 → T2_row1 → T3_row1 (输出)
     ...
 ```
-**图 8-69: TableFilter JOIN 链表结构与执行模型**
-
 ### 8.5.3 条件求值阶段
 
 条件分两类：能走索引的先去定位，剩下的逐行求值。
@@ -3330,6 +3423,12 @@ TableFilter JOIN 链表结构与执行模型
 如图 8-69 所示，条件分为两类：
 1. **Index Conditions** — 用于索引定位（start/end），在 `cursor.find()` 阶段使用
 2. **Filter Condition** — 索引无法处理的条件，在 `isOk()` 阶段逐行过滤
+
+**图 8-69: TableFilter JOIN 链表结构与执行模型**
+
+
+![图 8-69: TableFilter JOIN 链表结构与执行模型](assets/diagrams/fig-8-69.svg)
+<!-- ascii-fallback -->
 
 ```text
 表 TEST: 10000 行, 索引 IDX_NAME(name)
@@ -3380,8 +3479,6 @@ TableFilter JOIN 链表结构与执行模型
     10000 行 → 索引定位到 50 行 → 过滤到 30 行
     效率提升: 10000/30 ≈ 333 倍
 ```
-**图 8-70: 两阶段条件求值效率分析**
-
 ### 8.5.4 TableFilter 状态机增强版
 
 如图 8-73 所示，TableFilter 在不同状态间的转移决定了查询执行的下一步行为。如图 8-71 所示。
@@ -3390,6 +3487,12 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-71: 以状态机形式展示 TableFilter 的生命周期](assets/diagrams/fig-8-71.svg)
 <!-- ascii-fallback -->
+
+**图 8-70: 两阶段条件求值效率分析**
+
+![图 8-70: 两阶段条件求值效率分析](assets/diagrams/fig-8-70.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
                         ▼
@@ -3519,8 +3622,6 @@ TableFilter JOIN 链表结构与执行模型
     ▼
   AFTER_LAST → return false
 ```
-**图 8-73: TableFilter 状态转移场景示例**
-
 如图 8-73 所示，这些场景展示了 TableFilter 在不同查询条件下的完整行为模式。
 
 ### 8.5.5 Nested Loop Join 执行模型
@@ -3531,6 +3632,12 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-74: 3 表嵌套循环连接的物理执行过程](assets/diagrams/fig-8-74.svg)
 <!-- ascii-fallback -->
+
+**图 8-73: TableFilter 状态转移场景示例**
+
+![图 8-73: TableFilter 状态转移场景示例](assets/diagrams/fig-8-73.svg)
+<!-- ascii-fallback -->
+
 ```text
 3 表 Nested Loop Join 执行模型 (T1 → T2 → T3)
                         │
@@ -3641,8 +3748,6 @@ TableFilter JOIN 链表结构与执行模型
         内表连接列必须有索引!
 ```
 
-**图 8-76: Nested Loop Join 索引 vs 全表扫描代价对比**
-
 嵌套循环连接是 H2 唯一的连接算法。外层循环每行触发中层循环完整扫描，中层循环每行触发内层循环完整扫描，依此类推。执行顺序如同三层嵌套 for 循环：
 
 执行顺序是三层嵌套：
@@ -3664,6 +3769,12 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-77: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异](assets/diagrams/fig-8-77.svg)
 <!-- ascii-fallback -->
+
+**图 8-76: Nested Loop Join 索引 vs 全表扫描代价对比**
+
+![图 8-76: Nested Loop Join 索引 vs 全表扫描代价对比](assets/diagrams/fig-8-76.svg)
+<!-- ascii-fallback -->
+
 ```text
 INNER JOIN vs LEFT JOIN 处理路径对比
 
@@ -3727,11 +3838,15 @@ LEFT JOIN (左外连接):
 图 8-78 对比内外连接的处理路径，外连接要为不匹配的行补空值。
 
 
-**图 8-78: 内外连接处理路径对比**
-
 INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要求内表必须有匹配行，无匹配时丢弃外层行（`continue`）。LEFT JOIN 则保证左表所有行都出现在结果中——即使内表无匹配，左表行也保留，内表列填充 NULL 值。
 
 `setNullRow()` 方法是 LEFT JOIN 实现的关键。当 `nestedJoin.next()` 返回 false 且 `joinOuter=true` 且 `foundOne=false` 时，`setNullRow()` 将当前 TableFilter 的行数据全部置为 NULL，但外层的 `currentSearchRow` 保持不变。这样返回给上层的结果行中，左表列包含真实值，右表列全是 NULL。
+
+**图 8-78: 内外连接处理路径对比**
+
+
+![图 8-78: 内外连接处理路径对比](assets/diagrams/fig-8-78.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -3771,13 +3886,17 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 
 图 8-79 用一组数据对比 INNER JOIN 与 LEFT JOIN 的结果差异。
 
-**图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例**
-
 ---
 
 ## 8.6 优化实践建议
 
 ### 8.6.1 索引设计原则
+
+**图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例**
+
+
+![图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例](assets/diagrams/fig-8-79.svg)
+<!-- ascii-fallback -->
 
 ```text
 等值条件优先
@@ -3822,13 +3941,17 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 
 图 8-80 把索引设计的原则逐条展开，列顺序与选择性是最常被忽略的两条。
 
-**图 8-80: 索引设计原则详解**
-
 ### 8.6.2 LIKE 与索引
 
 LIKE 'prefix%'  → 可使用索引 (转为 START/END 条件)
 LIKE '%suffix'  → 无法使用索引 (需要全扫描)
 LIKE '%mid%'    → 无法使用索引 (需要全扫描)
+
+**图 8-80: 索引设计原则详解**
+
+
+![图 8-80: 索引设计原则详解](assets/diagrams/fig-8-80.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -3910,11 +4033,12 @@ JOIN 顺序优化可视化
     └── order_items 无过滤条件
         最后执行, 通过索引连接
 ```
-**图 8-82: JOIN 顺序优化可视化**
-
 ### 8.6.4 IN 列表优化
 
 如图 8-82 所示，对于 `IN` 常量列表，H2 使用 `ConditionInConstantSet` 转化为哈希集合：
+
+**图 8-82: JOIN 顺序优化可视化**
+
 
 ```sql
 WHERE id IN (1, 2, 3, 100, 200)
@@ -3952,11 +4076,12 @@ IN 列表优化原理
     WHERE id IN (1, 2, 3) → 索引范围扫描
     WHERE name IN ('a', 'b') → 非唯一索引 + 哈希过滤
 ```
-**图 8-83: IN 列表优化原理**
-
 ### 8.6.5 EXPLAIN PLAN
 
 如图 8-83 所示，使用 `EXPLAIN` 查看执行计划：
+
+**图 8-83: IN 列表优化原理**
+
 
 ```sql
 EXPLAIN SELECT t.name FROM test t WHERE t.id = 1;
@@ -4139,8 +4264,6 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
     4. 分析覆盖索引的收益是否大于额外存储开销
     5. 定期复查索引使用情况, 移除未使用的索引
 ```
-**图 8-87: 优化优先级排序 — 不同优化手段的性价比**
-
 ### 8.6.7 索引设计完整决策树
 
 如图 8-90 所示，合理的索引设计需要综合考虑查询模式、列选择性和维护成本。如图 8-88 所示。
@@ -4149,6 +4272,12 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 ![图 8-88: 基于查询模式的索引设计决策流程](assets/diagrams/fig-8-88.svg)
 <!-- ascii-fallback -->
+
+**图 8-87: 优化优先级排序 — 不同优化手段的性价比**
+
+![图 8-87: 优化优先级排序 — 不同优化手段的性价比](assets/diagrams/fig-8-87.svg)
+<!-- ascii-fallback -->
+
 ```text
 索引设计决策树
                         │
@@ -4241,8 +4370,6 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
           → 改为 INDEX(a, b) 实现覆盖扫描
 ```
 
-**图 8-90: 索引设计决策速查表**
-
 该图提供了从查询模式到索引设计的完整决策路径。核心原则：
 
 1. **等值条件列优先放在索引最左列**：等值条件可以将 B-Tree定位到精确的叶子节点，过滤效果最好
@@ -4260,6 +4387,12 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 ![图 8-91: 通过 EXPLAIN 输出的注释解读 H2 的执行计划](assets/diagrams/fig-8-91.svg)
 <!-- ascii-fallback -->
+
+**图 8-90: 索引设计决策速查表**
+
+![图 8-90: 索引设计决策速查表](assets/diagrams/fig-8-90.svg)
+<!-- ascii-fallback -->
+
 ```text
 EXPLAIN 输出解读
 
@@ -4370,8 +4503,6 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
   │  → 建议: 增加额外条件或创建复合索引                                │
   └─────────────────────────────────────────────────────────────────────┘
 ```
-**图 8-93: EXPLAIN 输出快速解读卡**
-
 如图 8-93 所示，EXPLAIN 输出的解读方法对理解优化器决策至关重要。
 
 ### 8.6.9 优化器工作流与调优总结
@@ -4383,6 +4514,12 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 
 ![图 8-94: 查询优化器的完整工作流总结为从 SQL 到执行计划的流水线](assets/diagrams/fig-8-94.svg)
 <!-- ascii-fallback -->
+
+**图 8-93: EXPLAIN 输出快速解读卡**
+
+![图 8-93: EXPLAIN 输出快速解读卡](assets/diagrams/fig-8-93.svg)
+<!-- ascii-fallback -->
+
 ```text
                         │
   ┌────────────────────────────────────────────────────────────┐

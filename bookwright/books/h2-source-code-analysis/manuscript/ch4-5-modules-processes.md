@@ -134,11 +134,15 @@ schemas ────→ Schema (main/info/pg_catalog)
 
 图 4-4 画出字段之间的依赖关系：谁初始化谁、谁持有谁的引用。
 
-**图 4-4: 字段依赖关系**
-
 ### 4.1.3 架构图
 
 七张图按「数据流、调用链、加锁点」三组排，看图比读代码快。
+
+**图 4-4: 字段依赖关系**
+
+
+![图 4-4: 字段依赖关系](assets/diagrams/fig-4-4.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
@@ -190,8 +194,6 @@ schemas ────→ Schema (main/info/pg_catalog)
 本组图从 Database 的数据流一路排到 SessionLocal：图 4-5「Database 数据流」、图 4-6「关键方法调用链路」、图 4-7「方法调用层次」、图 4-8「Meta Lock 获取流程」、图 4-9「Meta Lock 调试信息流」、图 4-10「核心职责层次」、图 4-11「SessionLocal 数据流」。中途经过方法调用的层次、Meta Lock 的获取流程与调试信息流，以及 Database 的核心职责分层。
 
 
-**图 4-5: Database 数据流**
-
 ### 4.1.4 关键方法
 如图 4-5 所示，**`open()`**: 初始化存储引擎、注册内置 Schema、加载系统表、恢复事务。
 
@@ -204,6 +206,12 @@ schemas ────→ Schema (main/info/pg_catalog)
 **`addTable(Table table)`**: 将表注册到对应的 Schema 中，更新 modificationMetaId。
 
 **`getTable(String name)`**: 遍历所有 Schema 查找表。
+
+**图 4-5: Database 数据流**
+
+
+![图 4-5: Database 数据流](assets/diagrams/fig-4-5.svg)
+<!-- ascii-fallback -->
 
 ```text
   open()
@@ -253,11 +261,15 @@ schemas ────→ Schema (main/info/pg_catalog)
   │Table │
   └───────┘
 ```
-**图 4-7: 方法调用层次**
 ### 4.1.5 元数据锁 (Meta Lock)
 
 元数据变更是串行的：改 schema 前后都要过同一把 Meta Lock。
 如图 4-7 所示，Database 内部维护了一个用于元数据并发控制的锁机制，通过 `META_LOCK_DEBUGGING` ThreadLocal 调试跟踪。
+
+**图 4-7: 方法调用层次**
+
+![图 4-7: 方法调用层次](assets/diagrams/fig-4-7.svg)
+<!-- ascii-fallback -->
 
 ```text
       │
@@ -298,8 +310,6 @@ schemas ────→ Schema (main/info/pg_catalog)
 
 图 4-9 是 Meta Lock 的调试信息流，持锁与等待的双方都能在输出里看到。
 
-**图 4-9: Meta Lock 调试信息流**
-
 ---
 
 ## 4.2 SessionLocal — 会话管理
@@ -317,6 +327,12 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 - 管理 LOB、临时表、锁
 - 包装 TransactionStore.Transaction
 - 缓存查询计划（queryCache）
+
+**图 4-9: Meta Lock 调试信息流**
+
+
+![图 4-9: Meta Lock 调试信息流](assets/diagrams/fig-4-9.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌────────────────────────────────────────────┐
@@ -488,12 +504,13 @@ private SmallLRUCache<String, Command> queryCache;
          │              RUNNING                │
          └─────────────────────────────────────┘
 ```
-**图 4-14: SessionLocal 状态机详细**
-
 ### 4.2.4 关键方法
 
 `commit(boolean ddl)` 是会话的主入口：先刷 undo log，再交给事务层提交。
 如图 4-14 所示，**`commit(boolean ddl)`** (SessionLocal.java:686):
+
+**图 4-14: SessionLocal 状态机详细**
+
 
 ```java
 public void commit(boolean ddl) {
@@ -566,8 +583,6 @@ public void rollback() {
 │  (ddl? 清理: 跳过)  │  (始终清理临时表)           │
 └─────────────────────┴─────────────────────────────┘
 ```
-**图 4-16: commit vs rollback 对比**
-
 ---
 
 ## 4.3 MVStore — 存储引擎核心
@@ -585,6 +600,12 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 - **B-Tree 映射**: 每个 MVMap 是一棵 COW (Copy-on-Write) B-Tree
 - **后台线程**: 周期性执行写操作和 compact
 - **写前日志**: 对 undo log 的操作先于数据变更
+
+**图 4-16: commit vs rollback 对比**
+
+
+![图 4-16: commit vs rollback 对比](assets/diagrams/fig-4-16.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
@@ -717,11 +738,15 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 
 图 4-20 是字段之间的数据流：文件、Chunk、页三层如何互相指向。
 
-**图 4-20: 字段间数据流**
-
 ### 4.3.3 架构图
 
 五张图分三组：写入路径、读取路径、两者共用的结构。
+
+**图 4-20: 字段间数据流**
+
+
+![图 4-20: 字段间数据流](assets/diagrams/fig-4-20.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
@@ -784,14 +809,18 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：图 4-21「MVStore 写入流程」、图 4-22「关键方法流程对比」、图 4-23「方法调用层次」、图 4-24「Chunk 生命周期」、图 4-25「Chunk 状态与空间管理」。前两张给动作，第三张给调用栈的深度，后两张给同一块空间从分配到回收的生命周期。
 
 
-**图 4-21: MVStore 写入流程**
-
 ### 4.3.4 关键方法
 如图 4-21 所示，**`commit()`**: 将当前版本的所有变更写入新 Chunk，更新 store header。
 
 **`compact()`**: 委托给 `FileStore.compactStore()`，重写低填充率 Chunk，回收空间。
 
 **`rollbackTo(long targetVersion)`**: 回滚到指定版本，丢弃 targetVersion 之后的所有变更。
+
+**图 4-21: MVStore 写入流程**
+
+
+![图 4-21: MVStore 写入流程](assets/diagrams/fig-4-21.svg)
+<!-- ascii-fallback -->
 
 ```text
   commit()                           compact()
@@ -887,8 +916,6 @@ MVStore          FileStore
 │ 指向    │ 指向    │ page   │BitSet  │        │        │
 └────────┴────────┴────────┴────────┴────────┴────────┘
 ```
-**图 4-25: Chunk 状态与空间管理**
-
 ---
 
 ## 4.4 MVMap — 并发 B-Tree 映射
@@ -905,6 +932,12 @@ MVStore          FileStore
 - **无锁读**: 读操作无需加锁，通过 `RootReference` 原子引用保证一致性
 - **COW 写**: 写操作复制被修改的 page，不阻塞读线程
 - **CAS 循环**: `operate()` 使用 CAS + 自旋的重试机制
+
+**图 4-25: Chunk 状态与空间管理**
+
+
+![图 4-25: Chunk 状态与空间管理](assets/diagrams/fig-4-25.svg)
+<!-- ascii-fallback -->
 
 ```text
      │                      │
@@ -1055,8 +1088,6 @@ private final AtomicReference<RootReference<K,V>> root;
   读: root.get() → RootReference → root.Page → 遍历
   写: CAS(root, oldRef, newRef) → 原子切换
 ```
-**图 4-30: RootReference 内存布局**
-
 ### 4.4.3 读写修改核心方法
 
 读写都从 `operate()` 进：它负责重试，判断交给 DecisionMaker。
@@ -1064,6 +1095,9 @@ private final AtomicReference<RootReference<K,V>> root;
 **源码位置**: `org/h2/mvstore/MVMap.java:1874-1928`
 
 如图 4-30 所示，`operate()` 是 MVMap 的读写修改核心，使用自旋 + 锁升级的 CAS 循环：
+
+**图 4-30: RootReference 内存布局**
+
 ```java
 public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
     CursorPos<K,V> tip = null;
@@ -1377,11 +1411,15 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 
 图 4-37 是事务生命周期与 BitSet 状态变化的对应。
 
-**图 4-37: 事务生命周期与 BitSet 状态变化**
-
 ### 4.5.2 Undo Log 结构
 
 undo log 是事务的回滚依据：每条记录存旧值，按提交顺序落盘。
+
+**图 4-37: 事务生命周期与 BitSet 状态变化**
+
+
+![图 4-37: 事务生命周期与 BitSet 状态变化](assets/diagrams/fig-4-37.svg)
+<!-- ascii-fallback -->
 
 ```text
 undoLog key:   opId = (transactionId << 40) | logId
@@ -1512,12 +1550,13 @@ oldValue = VersionedValue<Object>
 
 图 4-40 是 `TransactionStore` 里事务的生命周期。
 
-**图 4-40: TransactionStore 事务生命周期**
-
 ### 4.5.3 关键方法
 
 `commit` 与 `rollbackTo` 是这一层的两个动词：一个前推，一个倒带。
 **`commit(Transaction t, boolean recovery)`** (TransactionStore.java:579-633):
+
+**图 4-40: TransactionStore 事务生命周期**
+
 
 ```java
 void commit(Transaction t, boolean recovery) {
@@ -1706,8 +1745,6 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 
 图 4-45 说明快照一致性是如何保证的。
 
-**图 4-45: 快照一致性保证**
-
 ---
 
 ## 4.6 MVTable — 表与锁管理
@@ -1719,6 +1756,9 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 MVTable 是基于 MVStore 的表实现，管理表级共享/排他锁。
 
 ### 4.6.1 锁模型
+
+**图 4-45: 快照一致性保证**
+
 ```java
 // MVTable.java:114 — 排他锁持有者
 private volatile SessionLocal lockExclusiveSession;
@@ -1837,8 +1877,6 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 图 4-49 是锁兼容性矩阵：哪种请求能拿到、哪种只能等。
 
-**图 4-49: 锁兼容性矩阵**
-
 ### 4.6.3 死锁检测
 
 死锁检测靠一次 DFS：从等锁的会话出发找环路，找到就回滚一方。
@@ -1849,6 +1887,12 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
      → B 等待 表 T2 (被 A 锁住)
        → 检测到环路: A → T1 → B → T2 → A
          → 回滚 victim (根据优先级/时间戳选择)
+
+**图 4-49: 锁兼容性矩阵**
+
+![图 4-49: 锁兼容性矩阵](assets/diagrams/fig-4-49.svg)
+<!-- ascii-fallback -->
+
 ```text
   输入: 当前会话 session, 等待的表 table
   输出: 是否检测到死锁
@@ -1963,12 +2007,13 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
     → 遍历所有索引 add/remove
     → registerTableAsUpdated()
 ```
-**图 4-52: MVTable 锁定与索引更新流程**
-
 ### 4.6.5 关键方法
 
 加锁只有一个入口 `lock()`：先试表锁，再按行版本判冲突。
 **`lock(SessionLocal session, int lockType)`** (MVTable.java:167):
+
+**图 4-52: MVTable 锁定与索引更新流程**
+
 
 ```java
 public boolean lock(SessionLocal session, int lockType) {
@@ -2223,11 +2268,15 @@ public void removeRow(SessionLocal session, Row row) {
 
 图 5-1 是 SELECT 查询类型的分发树，语句形状决定了走哪条执行路径。
 
-**图 5-1: SELECT 查询类型分发树**
-
 ### 5.1.2 核心逻辑阐述
 
 一条 SELECT 经过五个阶段：解析、优化、执行、取数、返回。
+
+**图 5-1: SELECT 查询类型分发树**
+
+
+![图 5-1: SELECT 查询类型分发树](assets/diagrams/fig-5-1.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.1.2 核心逻辑阐述
@@ -2319,13 +2368,14 @@ Parser.parse(sql) → Select
 
 图 5-3 是优化器与执行计划的衔接关系。
 
-**图 5-3: 优化器与执行计划**
-
 ### 5.1.4 查询调度流程
 
 `Select.queryWithoutCache()` 负责调度：先建计划，再按计划拉行。
 
 **源码位置**: `org/h2/command/query/Select.java:806`
+
+**图 5-3: 优化器与执行计划**
+
 
 ```java
 protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
@@ -2390,13 +2440,17 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 图 5-5 讲 `LazyResultQueryFlat` 的工作原理：只有取下一行时才真正驱动执行。
 
-**图 5-5: LazyResultQueryFlat 工作原理**
-
 ---
 
 ## 5.2 INSERT 写入流程
 
 ### 5.2.1 流程图
+
+**图 5-5: LazyResultQueryFlat 工作原理**
+
+![图 5-5: LazyResultQueryFlat 工作原理](assets/diagrams/fig-5-5.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
@@ -2542,13 +2596,14 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 
 图 5-8 是触发器的执行顺序。
 
-**图 5-8: 触发器执行顺序**
-
 ### 5.2.4 行插入执行流程
 
 插入分两步：先定位目标页并复制，再提交新版本。
 
 **源码位置**: `org/h2/command/dml/Insert.java:142`
+
+**图 5-8: 触发器执行顺序**
+
 
 ```java
 private long insertRows() {
@@ -2648,13 +2703,17 @@ private long insertRows() {
 
 图 5-10 跟 INSERT 过程中的状态变化。
 
-**图 5-10: INSERT 状态变化**
-
 ---
 
 ## 5.3 UPDATE 更新流程
 
 ### 5.3.1 流程图
+
+**图 5-10: INSERT 状态变化**
+
+![图 5-10: INSERT 状态变化](assets/diagrams/fig-5-10.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
@@ -2796,13 +2855,14 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 
 图 5-13 对比 UPDATE 前后的行状态。
 
-**图 5-13: UPDATE 前后行状态**
-
 ### 5.3.4 行更新执行流程
 
 更新不就地改行：它复制出新版本，再替换索引里的引用。
 
 **源码位置**: `org/h2/mvstore/db/MVTable.java:535`
+
+**图 5-13: UPDATE 前后行状态**
+
 
 ```java
 public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
@@ -2863,13 +2923,17 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 图 5-15 是索引更新策略的选择。
 
-**图 5-15: 索引更新策略**
-
 ---
 
 ## 5.4 DELETE 删除流程
 
 ### 5.4.1 流程图
+
+**图 5-15: 索引更新策略**
+
+![图 5-15: 索引更新策略](assets/diagrams/fig-5-15.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
@@ -3034,12 +3098,16 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 
 图 5-19 是 DELETE 的完整调用链。
 
-**图 5-19: DELETE 完整调用链**
-
 #### 5.4.3.1 注意: 空间回收
 行标记为删除后，在 MVMap 中并不立即回收空间。实际的物理删除发生在：
 1. MVStore 的 compact 阶段（重写 Chunk 时跳过已删除数据）
 2. 新 Chunk 写入时，旧 Chunk 中的已删除数据不再被引用
+
+**图 5-19: DELETE 完整调用链**
+
+
+![图 5-19: DELETE 完整调用链](assets/diagrams/fig-5-19.svg)
+<!-- ascii-fallback -->
 
 ```text
   DELETE 语句
@@ -3085,13 +3153,17 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 
 图 5-21 对比逻辑删除与物理删除。
 
-**图 5-21: 逻辑删除 vs 物理删除**
-
 ---
 
 ## 5.5 事务提交 (COMMIT)
 
 ### 5.5.1 流程图
+
+**图 5-21: 逻辑删除 vs 物理删除**
+
+![图 5-21: 逻辑删除 vs 物理删除](assets/diagrams/fig-5-21.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update()                                     │
@@ -3174,12 +3246,16 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 
 图 5-22 是 COMMIT 的三阶段。
 
-**图 5-22: COMMIT 三阶段**
-
 ### 5.5.2 核心逻辑阐述
 COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 TransactionStore.commit()，核心分为三个阶段。标记阶段：将事务 ID 在 VersionedBitSet 中标记为"正在提交"(flipCommittingTransactionsBit)，同时唤醒等待该事务的等待队列，确保并发提交的顺序性。应用阶段：遍历 undo log 中的每一条变更记录，通过 CommitDecisionMaker 将 VersionedValue.operationId 清零（设为 NO_OPERATION_ID），使当前事务写入的新值对所有事务可见——此即 MVCC 中"提交即可见"的实现。清理阶段：清除 undo log 内容并从 committing 位图中移除标记。整个流程不涉及磁盘刷写（由独立 checkpoint 负责），保证 COMMIT 操作的高效性。
 
 #### 5.5.2.1 VersionedValue 提交前后状态
+
+**图 5-22: COMMIT 三阶段**
+
+![图 5-22: COMMIT 三阶段](assets/diagrams/fig-5-22.svg)
+<!-- ascii-fallback -->
+
 ```text
 提交前:
   VersionedValue {
@@ -3245,9 +3321,10 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 图 5-24 列出 MVCC 的可见性规则，按事务版本判断这条值能不能看见。
 
 ### 5.5.3 关键代码引用
+#### 5.5.3.1 CommitDecisionMaker 关键代码
+
 **图 5-24: MVCC 可见性规则**
 
-#### 5.5.3.1 CommitDecisionMaker 关键代码
 ```java
 // CommitDecisionMaker.java:25
 final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>> {
@@ -3310,13 +3387,17 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 图 5-26 走一遍 CDM 的执行过程。
 
-**图 5-26: CDM 执行过程**
-
 ---
 
 ## 5.6 事务回滚 (ROLLBACK)
 
 ### 5.6.1 流程图
+
+**图 5-26: CDM 执行过程**
+
+![图 5-26: CDM 执行过程](assets/diagrams/fig-5-26.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update() → session.rollback()                │
@@ -3616,12 +3697,13 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 compaction 的触发、选块与效果由七张图共同展示：图 5-31「Compaction 触发决策树」、图 5-32「FreeSpaceBitSet 位图示意」、图 5-33「填充率与压缩决策」、图 5-34「Chunk 填充率与 compact 选择」、图 5-35「Compaction 类层次结构」、图 5-36「关键文件调用链」、图 5-37「空间整理效果指标」。决策树与两张填充率图回答什么时候该整理，位图与类层次回答整理动的是哪些对象，调用链回答谁发起，效果指标回答整理完空间省了多少。压缩整理与空闲空间回收的算法原理详见第6章《H2 数据库核心算法分析》。如图 5-31 所示。
 
 
-**图 5-31: Compaction 触发决策树**
-
 ### 5.7.2 核心逻辑阐述
 空间整理 (Compaction) 的核心目标是回收碎片空间、降低文件大小，分为两阶段执行。Phase 1 (compact)：扫描所有 Chunk，识别填充率低于阈值的低效 Chunk，将其中的存活 page 复制到新 Chunk 后释放旧 Chunk 空间。Phase 2 (compactMoveChunks)：扫描文件头部区域的碎片化空间，将散落的 Chunk 按优先级排序并重写到文件尾部，最后通过 truncate 缩短文件。填充率计算由 FreeSpaceBitSet 基于位图实现：`fillRate = (usedBlocks * 100) / totalBlocks`，低于 autoCompactFillRate (默认 50%) 即触发整理。后台线程 writeBackground() 周期性地通过 doHousekeeping() 执行此流程。
 
 #### 5.7.2.1 FreeSpaceBitSet 填充率计算
+
+**图 5-31: Compaction 触发决策树**
+
 ```java
 // FreeSpaceBitSet.java:222
 int getFillRate() {
@@ -3794,13 +3876,17 @@ Phase 2: compactMoveChunks() — 合并 + truncate
 
 图 5-37 列出衡量空间整理效果的指标。
 
-**图 5-37: 空间整理效果指标**
-
 ---
 
 ## 5.8 Chunk 压缩整理流程
 
 ### 5.8.1 流程图
+
+**图 5-37: 空间整理效果指标**
+
+![图 5-37: 空间整理效果指标](assets/diagrams/fig-5-37.svg)
+<!-- ascii-fallback -->
+
 ```text
 Step 1: 识别死 Chunk
   └ chunk.pageCountLive == 0 → 该 Chunk 所有 page 都已删除
@@ -3885,11 +3971,15 @@ Step 6: 截断文件
 
 图 5-39 是 Chunk 选择的优先级顺序。
 
-**图 5-39: Chunk 选择优先级**
-
 ### 5.8.2 核心逻辑阐述
 
 Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chunk。
+
+**图 5-39: Chunk 选择优先级**
+
+
+![图 5-39: Chunk 选择优先级](assets/diagrams/fig-5-39.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.8.2 核心逻辑阐述
@@ -3973,13 +4063,17 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
 
 图 5-41 对比两种整理策略的取舍。
 
-**图 5-41: 两种整理策略对比**
-
 ---
 
 ## 5.9 数据读取流程
 
 ### 5.9.1 流程图
+
+**图 5-41: 两种整理策略对比**
+
+![图 5-41: 两种整理策略对比](assets/diagrams/fig-5-41.svg)
+<!-- ascii-fallback -->
+
 ```text
 TransactionMap.get(key)
   [TransactionMap.java:511-520]
@@ -4154,12 +4248,16 @@ TransactionMap.get(key)
 
 图 5-45 示意读已提交这一隔离级别下每次读取看到的数据；隔离级别指的是并发事务之间互相看见对方修改的约定。
 
-**图 5-45: 读已提交隔离级别示意图**
-
 ### 5.9.3 关键代码引用
 
 两张图分别给出 B-Tree 的搜索路径与页内结构。
 #### 5.9.3.1 MVMap.get() — B-Tree 读取路径
+
+**图 5-45: 读已提交隔离级别示意图**
+
+![图 5-45: 读已提交隔离级别示意图](assets/diagrams/fig-5-45.svg)
+<!-- ascii-fallback -->
+
 ```text
 MVMap.get(key)
   → get(root, key)
@@ -4324,11 +4422,12 @@ MVSecondaryIndex.find(session, searchRow)
 
 图 5-49 对比主索引与二级索引的读取路径，后者多一次回表。
 
-**图 5-49: 主索引 vs 二级索引读取路径**
-
 #### 5.9.3.3 一致性快照读取
 
 **源码位置**: `org/h2/mvstore/tx/TransactionMap.java:560`
+
+**图 5-49: 主索引 vs 二级索引读取路径**
+
 
 ```java
 <R> R useSnapshot(BiFunction<RootReference<K,VersionedValue<V>>, long[], R> snapshotConsumer) {

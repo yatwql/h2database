@@ -78,12 +78,13 @@ def lead_in_kind(text: str) -> str:
     return "neutral"
 
 
-def normalise(chapter: str) -> tuple[int, str]:
-    """Move a single lead-in line so the caption and its fence become a pair.
+def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
+    """Move the prose between a caption and its fence so the two become a pair.
 
-    `caption · blank · prose · blank · fence` is the shape that keeps 96 figures from
-    getting a picture. Moving the prose to the side it points at (see `lead_in_kind`)
-    leaves the sentence true and lets the picture sit under the caption.
+    The block can be one sentence or a whole paragraph — both were keeping figures from
+    taking a picture. It goes to the side the words point at (`lead_in_kind`), so nothing
+    is reworded: 「以下/下图」 keeps pointing forward from above the picture, 「上图/上述」
+    keeps pointing back from below it.
     """
     path = os.path.join(_config.MANUSCRIPT_DIR, chapter)
     lines = _fsutil.read_text(path).split("\n")
@@ -100,19 +101,31 @@ def normalise(chapter: str) -> tuple[int, str]:
         fence = offset
         while fence < len(lines) and not lines[fence].strip().startswith("```"):
             fence += 1
-        if fence >= len(lines) or fence - offset > 3:
+        if fence >= len(lines) or fence - offset > limit:
             continue
-        sentence = lines.pop(offset)
-        kind = lead_in_kind(sentence)
+        block = lines[offset:fence]
+        while block and not block[-1].strip():
+            block.pop()
+        if not block or any(line.strip().startswith("|") for line in block):
+            continue  # a table is not a lead-in
+        del lines[offset : offset + len(block)]
+        kind = lead_in_kind(" ".join(block))
         if kind == "back":
-            lines.insert(fence, sentence)  # after the fence that closed where it was
+            at = offset
+            while at < len(lines) and not lines[at].strip().startswith("```"):
+                at += 1
+            at += 1
+            while at < len(lines) and not lines[at].strip().startswith("```"):
+                at += 1
+            insert_at = min(at + 1, len(lines))
+            lines[insert_at:insert_at] = [""] + block
             back += 1
         else:
-            lines.insert(index, sentence)
+            lines[index:index] = block + [""]
             forward += kind == "forward"
         moved += 1
     _fsutil.write_text(path, "\n".join(lines))
-    return moved, f"{chapter}: 移动 {moved} 句（向前引用 {forward}、向后引用 {back}）"
+    return moved, f"{chapter}: 搬走 {moved} 段（向前 {forward}、向后 {back}）"
 
 
 def gaps(limit: int = 20) -> int:

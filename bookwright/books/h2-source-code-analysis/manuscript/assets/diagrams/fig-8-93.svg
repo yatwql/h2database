@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1392" viewBox="0 0 720 1392">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="48" y="10" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">┬─────────────────────────────────┘</text>
+<rect x="104" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">expandSelectList()   ← 展开 SELECT *            </text>
+<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="76">mapColumns()         ← 列名绑定到 TableFilter      </text>
+<rect x="104" y="88" width="376" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">resolveTypes()       ← 确定每列的数据类型            │</text>
+<rect x="104" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">createIndexConditions() ← 提取索引可用条件           │</text>
+<rect x="48" y="140" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="154">┬─────────────────────────────────┘</text>
+<rect x="104" y="166" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">连接顺序选择: 暴力/贪心/遗传                          │</text>
+<rect x="104" y="192" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">索引选择: 掩码匹配 → 代价最小化                       │</text>
+<rect x="104" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="232">计划组装: topFilter 链 + PlanItem 配置               </text>
+<rect x="48" y="244" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="258">┬─────────────────────────────────┘</text>
+<rect x="104" y="270" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="284">topTableFilter.next() 循环                      </text>
+<rect x="104" y="296" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="310">cursor.find() → cursor.next() → 索引驱动扫描        </text>
+<rect x="104" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="336">isOk(filterCondition) → 过滤条件检查                </text>
+<rect x="104" y="348" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="362">isOk(joinCondition) → 连接条件检查                  </text>
+<rect x="104" y="374" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="388">join.next() → 内表嵌套循环                          </text>
+<rect x="104" y="400" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="414">expressions.getValue() → 列值求值                 </text>
+<rect x="48" y="426" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="440">┬─────────────────────────────────┘</text>
+<rect x="76" y="452" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="466">[ ] 检查 EXPLAIN 输出, 确认使用了预期索引</text>
+<rect x="76" y="478" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="492">[ ] 将等值条件列放在复合索引的最左列</text>
+<rect x="76" y="504" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="518">[ ] 将选择性高的表的条件放在 WHERE 前面</text>
+<rect x="76" y="530" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="544">[ ] JOIN 连接列是否有索引? (内表必须有索引)</text>
+<rect x="76" y="556" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="570">[ ] ORDER BY 是否能利用索引排序? (避免文件排序)</text>
+<rect x="76" y="582" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="596">[ ] 子查询能否改写为 JOIN? (通常更高效)</text>
+<rect x="76" y="608" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="622">[ ] 是否使用了 SELECT *? (仅选择需要的列)</text>
+<rect x="76" y="634" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="648">[ ] LIKE 是否以前缀开头? ('prefix%' 可用索引)</text>
+<rect x="76" y="660" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="674">[ ] 索引列是否过多? (维护成本 vs 查询收益)</text>
+</g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="132" y="10" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="24">内循环: 遍历 T2 (受 T1 当前行约束)</text>
+<rect x="160" y="36" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="50">内循环: 遍历 T3 (受 T1, T2 当前行约束)</text>
+<rect x="76" y="62" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="76">嵌套循环连接 (Nested Loop Join)</text>
+</g>
+</svg>
