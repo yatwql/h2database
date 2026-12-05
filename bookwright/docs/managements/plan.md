@@ -61,8 +61,8 @@
 `verify_epub` 的 `IMAGES` 全绿；HTML 与 PDF 的渲染对照用同一页截图比对（`pdftoppm` 或 Playwright 截图，
 逐像素差为 0）。每档单独提交，任一档让显示发生变化即回退该档。
 
-**事实位**：设计与测量方案在 `docs/plan/html-size/design.md`（图形态与开关的设计理由仍归 `docs/plan/diagram-upgrade/`）；
-渲染入口 `render/to_html.py`，资产生成 `lib/svgfigures.py` 与 `manuscript/diagram_assets.py`。
+**事实位**：设计与测量方案在 `docs/plan/html-size/design.md`；渲染入口 `render/to_html.py`，
+资产生成 `lib/svgfigures.py` 与 `manuscript/diagram_assets.py`。
 
 ### P3 — 预期实施，有空时安排
 
