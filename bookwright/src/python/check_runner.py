@@ -150,7 +150,10 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         (
             rel(_config.MANUSCRIPT_DIR),
             "docs",
-            "structure,captions,content_volume,audit_exercises,content_depth,style_rules",
+            # editing prose is where a figure loses its drawing and where a lead-in turns
+            # into a template: both have a gate, so an edit to the manuscript runs them
+            "structure,content_contract,captions,editorial,content_volume,"
+            "audit_exercises,content_depth,style_rules",
         ),
         (rel(_config.CONFIG_DIR), "docs", "style_schema,style_rules,content_volume"),
         (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),

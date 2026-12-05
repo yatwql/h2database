@@ -7,7 +7,8 @@ Rules (all opt-in via config):
   HEADING   headings carry no trailing punctuation and are not bare labels
   CJK_SPACE a space is required between CJK and Latin/digits
   LIST      list items end consistently (all with 。 or all without)
-  PARA      paragraphs stay under max_paragraph_chars
+  PARA      paragraphs stay under max_paragraph_chars (and over min_paragraph_chars,
+            when the book sets one: a one-line paragraph is usually a fragment)
 
 Usage:
   python style_rules.py
@@ -73,15 +74,26 @@ def _line_findings(
 
 
 def _paragraph_findings(lines: list[str]) -> list[str]:
-    """Paragraphs past the configured character limit."""
+    """Paragraphs outside the configured character range.
+
+    `min_paragraph_chars` is off by default and a book turns it on to say what a fragment
+    is for it: a paragraph of one short sentence — 「如图 4-28 所示。」 — reads as filler,
+    and the only moment that is cheap to notice is while writing, not after the audit
+    finds the same shape 271 times.
+    """
     limit = RULES.get("max_paragraph_chars")
-    if not limit:
+    lowest = RULES.get("min_paragraph_chars")
+    if not limit and not lowest:
         return []
     problems = []
     for block in re.split(r"\n\s*\n", "\n".join(lines)):
         text = block.strip()
-        if text and not text.startswith(("#", "|", "```", ">")) and len(text) > int(limit):
+        if not text or text.startswith(("#", "|", "```", ">")):
+            continue
+        if limit and len(text) > int(limit):
             problems.append(f"paragraph {len(text)} chars > {limit}")
+        if lowest and len(text) < int(lowest):
+            problems.append(f"paragraph {len(text)} chars < {lowest}")
     return problems
 
 

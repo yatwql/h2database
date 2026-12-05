@@ -476,7 +476,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的字数上限（默认 40，引用出处不计入） |
 | `evidence` | `min_coords_per_1000_lines`、`min_symbols_per_1000_lines`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限；`0` 表示只报数，正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
-| `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度（`style_rules.py`） |
+| `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars`、`min_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度上下限（`style_rules.py`；`min_paragraph_chars` 默认 `0` = 关闭，开启后「如图 X 所示。」这类独句短段在写作时就会被点出来） |
 | `content_depth` | `glossary_min_uses`、`glossary_ignore`、`excerpt_lines` | 术语覆盖下限与白名单、代码摘录比对行数（`content_depth.py`） |
 | `repetition` | `max_same_shape` | 同形句上限：把图号、标识符、代码片段与数字遮掉后，**独句段落**的形状在全书出现超过该次数即判为模板句（`audit/editorial.py`，默认 20） |
 | `limits` | `sources`、`tests`、`docs`、`manuscript` 各自的 `limit`/`warn` | 文件长度预算（四档都要显式声明） |

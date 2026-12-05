@@ -181,7 +181,8 @@
     },
     "cjk_latin_spacing": true,
     "list_punctuation": "consistent",
-    "max_paragraph_chars": 420
+    "max_paragraph_chars": 420,
+    "min_paragraph_chars": 0
   },
   "content_depth": {
     "glossary_min_uses": 60,
