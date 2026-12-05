@@ -106,8 +106,10 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
         block = lines[offset:fence]
         while block and not block[-1].strip():
             block.pop()
-        if not block or any(line.strip().startswith("|") for line in block):
-            continue  # a table is not a lead-in
+        if not block:
+            continue
+        # a table inside the block moves with it: the table belongs to the prose that
+        # introduces it, and splitting the two is what kept these figures pictureless
         del lines[offset : offset + len(block)]
         kind = lead_in_kind(" ".join(block))
         if kind == "back":

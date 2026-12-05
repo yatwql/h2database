@@ -488,6 +488,10 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
+    "figure": "4-47",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
     "figure": "4-48",
     "file": "ch4-5-modules-processes.md"
    },
@@ -620,6 +624,10 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
+    "figure": "5-34",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
     "figure": "5-35",
     "file": "ch4-5-modules-processes.md"
    },
@@ -649,6 +657,10 @@
    },
    {
     "figure": "5-42",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-43",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -1108,6 +1120,10 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-10",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-11",
     "file": "ch7-sql-execution.md"
    },
@@ -1148,11 +1164,19 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-22",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-24",
     "file": "ch7-sql-execution.md"
    },
    {
     "figure": "7-26",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-25",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1233,6 +1257,10 @@
    },
    {
     "figure": "7-52",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-51",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1460,11 +1488,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-45",
+    "figure": "8-44",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-44",
+    "figure": "8-45",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1493,6 +1521,10 @@
    },
    {
     "figure": "8-53",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-54",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1597,6 +1629,10 @@
    },
    {
     "figure": "8-84",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-85",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2096,6 +2132,10 @@
     "file": "appendix-a-case-studies.md"
    },
    {
+    "figure": "A-12",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
     "figure": "A-13",
     "file": "appendix-a-case-studies.md"
    },
@@ -2143,6 +2183,10 @@
    },
    {
     "figure": "4-30",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-34",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -2215,6 +2259,14 @@
    },
    {
     "figure": "7-15",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-28",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-35",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -2318,44 +2370,6 @@
     "file": "appendix-a-case-studies.md"
    }
   ],
-  "table-figure": [
-   {
-    "figure": "4-34",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-47",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-34",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "7-22",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-25",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-35",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-51",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "8-54",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-85",
-    "file": "ch8-query-optimizer.md"
-   }
-  ],
   "demote": [
    {
     "figure": "4-54",
@@ -2364,14 +2378,6 @@
    {
     "figure": "5-51",
     "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "7-10",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-28",
-    "file": "ch7-sql-execution.md"
    },
    {
     "figure": "7-80",
@@ -2386,18 +2392,8 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "A-12",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
     "figure": "A-20",
     "file": "appendix-a-case-studies.md"
-   }
-  ],
-  "prose-figure": [
-   {
-    "figure": "5-43",
-    "file": "ch4-5-modules-processes.md"
    }
   ]
  }
