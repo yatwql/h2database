@@ -282,6 +282,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `glossary.py` | Glossary builder: scans the book's chapter files for bold terms. |
 | `index.py` | Index builder: scans the book's chapter files for index entries. |
 | `renumber.py` | Renumber an edition's chapters and keep the cross-references in step. |
+| `renumber_figures.py` | 图号按阅读顺序重排：默认只报计划（图号/引用/围栏引子/资产名），`--write` 先自校验再落盘，校验不过不写。 |
 | `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
 | `terms.py` | Add glossary reference note to each chapter's guide block. |
@@ -382,6 +383,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_content_parsers.py` | Branch coverage for the audit/report paths. |
 | `test_audit_content_volume_baseline.py` | The volume baseline: who may record one, what counts as a shrink, and how an |
 | `test_audit_content_volume_branches.py` | content_volume: what it reads, what it refuses, and how it reports. |
+| `test_manuscript_renumber_figures.py` | 图号重排工具：按阅读顺序改正图号与引用、不碰图形里的数字、校验不过就不写。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |

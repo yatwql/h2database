@@ -26,12 +26,20 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil
+from lib import _config, _errors, _fsutil, _mdutil
 
-CAPTION_RE = re.compile(r"^\*\*图 (\d+)-(\d+)[:：]\s*(.*?)\*\*\s*$")
-REFERENCE_RE = re.compile(r"图 (\d+)-(\d+)")
-FENCE_RE = re.compile(r"^```")
+CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
+REFERENCE_RE = _mdutil.FIGURE_REF_RE
+FENCE_RE = _mdutil.FENCE_LINE_RE
 Figure = tuple[str, int, int, str]  # path, chapter, number, title
+
+
+def _split_id(figure_id: str) -> tuple[int, int]:
+    """`7-9` -> (7, 9); an appendix id is not this book's numbering and is skipped."""
+    chapter, _, number = figure_id.partition("-")
+    if not chapter.isdigit() or not number.isdigit():
+        return -1, -1
+    return int(chapter), int(number)
 
 
 def _markdown_in(folder: str) -> list[str]:
@@ -64,7 +72,10 @@ def figures() -> list[Figure]:
                 continue
             match = CAPTION_RE.match(line.strip())
             if match:
-                found.append((path, int(match.group(1)), int(match.group(2)), match.group(3)))
+                chapter, number = _split_id(match.group(1))
+                if chapter < 0:  # an appendix figure has its own sequence
+                    continue
+                found.append((path, chapter, number, match.group(2).strip()))
     return found
 
 
@@ -82,7 +93,10 @@ def sources() -> dict[tuple[str, int, int], str]:
             match = CAPTION_RE.match(line.strip())
             if not match:
                 continue
-            key = (path, int(match.group(1)), int(match.group(2)))
+            chapter, number = _split_id(match.group(1))
+            if chapter < 0:
+                continue
+            key = (path, chapter, number)
             start = index + 1
             # the pair form: picture, marker, then the fence
             while start < len(lines) and not lines[start].strip():
@@ -128,12 +142,21 @@ def order_problems(found: list[Figure]) -> list[dict]:
 
 
 def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
-    """A figure's own source must not cite a different figure."""
+    """A figure's own source must not cite a different figure.
+
+    The fence's first line is often a lead-in written by the section above it
+    (「如图 5-12 所示，」 immediately followed by that figure's art); a citation there
+    belongs to the prose before the figure, so the source starts on the second line.
+    """
     problems: list[dict] = []
     for path, chapter, number, _title in found:
         body = bodies.get((path, chapter, number), "")
+        lines = body.split("\n")
+        if lines and REFERENCE_RE.search(lines[0]):
+            lines = lines[1:]
+        body = "\n".join(lines)
         for match in REFERENCE_RE.finditer(body):
-            other = (int(match.group(1)), int(match.group(2)))
+            other = _split_id(match.group(1))
             if other != (chapter, number):
                 problems.append(
                     {

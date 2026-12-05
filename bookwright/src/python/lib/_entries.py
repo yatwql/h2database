@@ -19,7 +19,8 @@ STANDALONE = frozenset(
         "manuscript/terms.py",  # annotate chapter lead-ins
         "manuscript/case_studies.py",  # build the appendix outline from case-studies.toml
         "manuscript/snapshot.py",  # import and verify read-only snapshots
-        "manuscript/diagram_assets.py",  # write/verify picture assets from their ASCII fences
+        "manuscript/diagram_assets.py",
+        "manuscript/renumber_figures.py",  # write/verify picture assets from their ASCII fences
         "manuscript/renumber.py",  # per-edition chapter renumbering
         # rendering on demand
         "render/print_pdf.py",  # render the print edition alone

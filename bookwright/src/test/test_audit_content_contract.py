@@ -74,7 +74,7 @@ class ContractTest(unittest.TestCase):
         """The 图 7-7 case: the art says 「如图 7-66 所示」 under a different caption."""
         self.write(
             os.path.basename(self.chapter),
-            self.figure(1, 1, "甲", body="如图 1-2 所示，\n┌──┐") + self.figure(1, 2, "乙"),
+            self.figure(1, 1, "甲", body="┌──┐\n如图 1-2 所示，\n└──┘") + self.figure(1, 2, "乙"),
         )
         bodies = self.mod.sources()
         found = self.mod.source_problems(self.mod.figures(), bodies)
@@ -106,7 +106,7 @@ class ContractTest(unittest.TestCase):
     def test_the_report_counts_every_kind(self):
         self.write(
             os.path.basename(self.chapter),
-            self.figure(1, 1, "甲", body="如图 1-2 所示，\n┌──┐") + self.figure(1, 65, "乙"),
+            self.figure(1, 1, "甲", body="┌──┐\n如图 1-2 所示，\n└──┘") + self.figure(1, 65, "乙"),
         )
         report = self.mod.check()
         self.assertGreaterEqual(report["figures"], 2)

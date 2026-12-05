@@ -46,7 +46,7 @@ FIGURE_LABEL = "图"
 FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
-FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID}):\s*(.+?)\*\*\s*$")
+FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID})[:：]\s*(.+?)\*\*\s*$")
 FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # The same prefix, scanned across a whole document: the counters work on the file,
 # the caption audits work on one line, so both shapes come from one definition.
@@ -56,6 +56,8 @@ FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILIN
 # the writing guide is "如图 X-Y 所示", but "见图 X-Y" and "（图 X-Y）" cite a figure just
 # as clearly: a gate that only accepts one phrase measures the template, not the prose.
 FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
+# A fence line: its own shape, because two readers need to know where art starts.
+FENCE_LINE_RE = re.compile(r"^```")
 
 
 # Source coordinates are written `Widget.java:12`. The shape lives here for the
