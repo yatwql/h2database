@@ -529,7 +529,6 @@ Parser
 **图 3-11: DML / DDL / Query 执行路径对比**
 
 ```text
-如图 3-12 所示，DML (Insert/Update/Delete)     DDL (Create/Alter/Drop)           Query (Select)
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
        │                              │                                 │
@@ -548,6 +547,9 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
        ▼                              ▼                                 ▼
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
+
+如图 3-12 所示。
+
 **图 3-12: 命令缓存与重新编译机制**
 
   JdbcConnection.prepareStatement(sql)
@@ -715,8 +717,11 @@ Table (抽象)
    ├── FunctionTable (表值函数)
    └── DualTable (虚拟双表, SELECT 1+1)
 
-如图 3-16 所示，TableFilter ──→ PlanItem ──→ Plan (查询计划)
+TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ```
+
+如图 3-16 所示。
+
 
 **图 3-16: TableFilter 连接执行时序**
 
