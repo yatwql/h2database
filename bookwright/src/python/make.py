@@ -594,6 +594,38 @@ def _edition_error() -> str:
     return ""
 
 
+def snapshot_pair(label: str = "", date: str = "") -> int:
+    """Freeze this book's manuscript and its artifacts as one linked pair.
+
+    One command because the two halves are only worth keeping together: each manifest
+    records the other (`companions`) and both carry one `batch` block — a digest of the
+    manuscript's files and of the merged markdown the artifacts hold. A rebuild between
+    the two imports shows up as a batch that does not verify, which a shared date in two
+    directory names cannot say.
+
+    Every step is the snapshot tool's own CLI: this module runs tools, it does not import
+    the manuscript layer.
+    """
+    day = date or datetime.date.today().isoformat()
+    prefix = label or day
+    manuscript_label = f"{prefix}-manuscript"
+    artifacts_label = prefix
+    steps = (
+        ("manuscript", ["import", _config.MANUSCRIPT_DIR, manuscript_label, "--date", day]),
+        ("artifacts", ["import-artifacts", _config.DIST_DIR, artifacts_label, "--date", day]),
+        ("link", ["link", manuscript_label, artifacts_label]),
+        ("verify manuscript", ["verify", manuscript_label]),
+        ("verify artifacts", ["verify", artifacts_label]),
+    )
+    for name, argv in steps:
+        code = _run_tool("manuscript/snapshot.py", argv)
+        if code:
+            print(f"error: snapshot step '{name}' failed (rc={code})")
+            return code
+    print(f"snapshot pair ready: {manuscript_label} + {artifacts_label}")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -614,9 +646,14 @@ def _parser() -> argparse.ArgumentParser:
             "doctor",
             "mutation",
             "ledger",
+            "snapshot",
         ],
     )
     parser.add_argument("--only", help="comma-separated step names")
+    parser.add_argument(
+        "--snapshot-label", default="", help="snapshot label prefix (default: today's date)"
+    )
+    parser.add_argument("--snapshot-date", default="", help="snapshot date (default: today)")
     parser.add_argument(
         "--category",
         choices=CATEGORY_NAMES,
@@ -847,6 +884,8 @@ def main(argv: list[str] | None = None) -> int:
             update_baseline=args.update_baseline,
             timeout=coverage_timeout(args.full),
         )
+    if args.command == "snapshot":
+        return snapshot_pair(args.snapshot_label, args.snapshot_date)
     if args.command == "mutation":
         return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
     if args.command == "report":

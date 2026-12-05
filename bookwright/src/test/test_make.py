@@ -88,6 +88,28 @@ class MakeDriverTest(unittest.TestCase):
             self.make._select(self.args(only="nopy"))
         self.assertIn("既不是", str(caught.exception))
 
+    def test_the_snapshot_command_pairs_the_manuscript_with_its_artifacts(self):
+        # one command, because the two halves are only worth keeping together: import each,
+        # link them (that is where the batch block is written), then verify both
+        calls: list[list[str]] = []
+        with mock.patch.object(
+            self.make, "_run_tool", lambda script, extra=None: calls.append([script, *(extra or [])]) or 0
+        ):
+            code = self.make.snapshot_pair("2026-12-05", "2026-12-05")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [argv[1] for argv in calls], ["import", "import-artifacts", "link", "verify", "verify"]
+        )
+        self.assertTrue(all(argv[0] == "manuscript/snapshot.py" for argv in calls))
+        self.assertEqual(calls[0][3], "2026-12-05-manuscript")
+        self.assertEqual(calls[1][3], "2026-12-05")
+        self.assertEqual(calls[2][1:], ["link", "2026-12-05-manuscript", "2026-12-05"])
+        self.assertEqual([argv[2] for argv in calls[3:]], ["2026-12-05-manuscript", "2026-12-05"])
+
+    def test_a_failing_snapshot_step_stops_the_pair(self):
+        with mock.patch.object(self.make, "_run_tool", lambda script, extra=None: 2):
+            self.assertEqual(self.make.snapshot_pair("x", "2026-12-05"), 2)
+
     def test_test_command_runs_the_suite(self):
         steps = self.make._select(self.args(command="test"))
         self.assertEqual(steps[0][0], "unittest")
