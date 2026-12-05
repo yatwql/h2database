@@ -47,6 +47,45 @@ PAIR_RE = re.compile(
 ALT_UNSAFE = {"(": "·", ")": "·", "（": "·", "）": "·"}
 
 
+def gaps(limit: int = 20) -> int:
+    """Figures without a picture, and why — the input a next batch is chosen from.
+
+    Three reasons, and they decide different actions: `ready` (the fence follows the
+    caption directly, so `--apply` + `--svg` is all it takes), `lead-in` (one or two lines
+    of prose sit between the caption and its fence, so the pair has to be normalised
+    first), `no-fence` (no drawing at all — nothing to picture). Reported rather than
+    silently skipped: a roll-out that cannot say why the rest are missing stalls.
+    """
+    counts = {"ready": 0, "lead-in": 0, "no-fence": 0}
+    rows: list[tuple[str, str, str]] = []
+    for chapter in manuscript_files():
+        lines = _fsutil.read_text(chapter).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if not match:
+                continue
+            if index + 2 < len(lines) and lines[index + 2].startswith("!["):
+                continue
+            offset = index + 1
+            while offset < len(lines) and not lines[offset].strip():
+                offset += 1
+            if offset < len(lines) and lines[offset].strip().startswith("```text"):
+                reason = "ready"
+            elif any(
+                lines[k].strip().startswith("```text")
+                for k in range(offset, min(offset + 4, len(lines)))
+            ):
+                reason = "lead-in"
+            else:
+                reason = "no-fence"
+            counts[reason] += 1
+            rows.append((reason, f"图 {match.group(1)}", os.path.basename(chapter)))
+    print(f"ready {counts['ready']} · lead-in {counts['lead-in']} · no-fence {counts['no-fence']}")
+    for reason, figure, name in rows[:limit]:
+        print(f"{reason:<9}{figure:<9}{name}")
+    return 0
+
+
 def plan(limit: int = 20) -> int:
     """Rank the pictures by what a structural redraw would save, and say why.
 
@@ -225,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         help="draw the labels as outlines instead of <text> (no font needed at render time)",
     )
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
+    parser.add_argument("--gaps", action="store_true", help="figures without a picture, and why")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -250,6 +290,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.gaps:
+        return gaps()
     if args.plan:
         return plan()
 
