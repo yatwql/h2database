@@ -34,6 +34,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-1: H2 数据库版本演进时间线**
 
+![图 1-1: H2 数据库版本演进时间线](assets/diagrams/fig-1-1.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                       H2 Database 版本演进里程碑                              │
@@ -55,6 +57,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-2: H2 与同类嵌入式数据库特性对比**
 
+![图 1-2: H2 与同类嵌入式数据库特性对比](assets/diagrams/fig-1-2.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────┬──────────┬──────────┬──────────┬──────────┐
 │     特性维度      │   H2     │  HSQLDB  │  Derby   │  SQLite  │
@@ -92,6 +96,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-3: 三种部署模式架构对比**
 
+![图 1-3: 三种部署模式架构对比](assets/diagrams/fig-1-3.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─ Embedded 模式 ─────────────────────────────────────────┐
 │                                                          │
@@ -153,6 +159,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-4: 架构分层总览（含子层细化）**
 
+![图 1-4: 架构分层总览·含子层细化·](assets/diagrams/fig-1-4.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                    接入层 (Access Layer)                           │
@@ -249,6 +257,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 **图 1-5: SQL 查询跨层数据流**
 
+![图 1-5: SQL 查询跨层数据流](assets/diagrams/fig-1-5.svg)
+<!-- ascii-fallback -->
 ```text
 SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
        ON t.id = m.team_id WHERE m.active = TRUE
@@ -309,6 +319,8 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 
 **图 1-6: SQL 执行全流程层间交互矩阵**
 
+![图 1-6: SQL 执行全流程层间交互矩阵](assets/diagrams/fig-1-6.svg)
+<!-- ascii-fallback -->
 ```text
          ┌──────┬──────┬──────┬──────┬──────┬──────┬──────┬──────┐
          │ JDBC │Engine│Cmd   │Expr  │Tbl/Idx│MVStor│FS    │Server│
@@ -341,6 +353,8 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 
 **图 1-7: 各层内部组件与接口模式**
 
+![图 1-7: 各层内部组件与接口模式](assets/diagrams/fig-1-7.svg)
+<!-- ascii-fallback -->
 ```text
 ┌───────────────┬────────────────────┬────────────────────┬─────────────────┐
 │       层       │  入口类/接口         │  核心抽象/接口       │  设计模式         │
@@ -405,6 +419,8 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 **图 1-8: "小而全"设计权衡对比**
 
+![图 1-8: "小而全"设计权衡对比](assets/diagrams/fig-1-8.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  功能完整度 vs 资源占用的设计权衡                       │
@@ -436,6 +452,8 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 **图 1-9: 各设计决策间的依赖与影响**
 
+![图 1-9: 各设计决策间的依赖与影响](assets/diagrams/fig-1-9.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │              设计决策之间的相互作用网络                            │
@@ -577,6 +595,8 @@ JDBC 层是 H2 对标准 JDBC 接口的实现，是用户与数据库交互的�
 
 **图 2-1: JDBC 层入口类调用关系**
 
+![图 2-1: JDBC 层入口类调用关系](assets/diagrams/fig-2-1.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                    JDBC 入口类调用链                              │
@@ -620,6 +640,8 @@ JDBC 层是 H2 对标准 JDBC 接口的实现，是用户与数据库交互的�
 
 **图 2-2: JDBC 层接口实现层次**
 
+![图 2-2: JDBC 层接口实现层次](assets/diagrams/fig-2-2.svg)
+<!-- ascii-fallback -->
 ```text
 java.sql (标准接口)
   │
@@ -681,6 +703,8 @@ Server 层提供多协议的网络访问能力，使 H2 可以作为独立的数
 
 **图 2-3: Server 层多协议架构**
 
+![图 2-3: Server 层多协议架构](assets/diagrams/fig-2-3.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              Server 层多协议架构                                  │
@@ -750,6 +774,8 @@ Server 层提供多协议的网络访问能力，使 H2 可以作为独立的数
 
 **图 2-4: Service 接口与实现层次**
 
+![图 2-4: Service 接口与实现层次](assets/diagrams/fig-2-4.svg)
+<!-- ascii-fallback -->
 ```text
 Service (接口)
   │  init(Service, String[] args)
@@ -849,6 +875,8 @@ public final class Engine {
 
 **图 2-5: Engine 层对象生命周期**
 
+![图 2-5: Engine 层对象生命周期](assets/diagrams/fig-2-5.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                  Engine 层对象生命周期                             │
@@ -907,6 +935,8 @@ public final class Engine {
 
 **图 2-6: Engine 层类层次结构**
 
+![图 2-6: Engine 层类层次结构](assets/diagrams/fig-2-6.svg)
+<!-- ascii-fallback -->
 ```text
 Engine (final, 全局单例)
   │  static: ENGINE_LOCK, databaseMap (HashMap<String, DatabaseHolder>)
@@ -984,6 +1014,8 @@ Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本�
 
 **图 2-7: Parser 解析流程与 SQL 语法树**
 
+![图 2-7: Parser 解析流程与 SQL 语法树](assets/diagrams/fig-2-7.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                  Parser 递归下降解析流程                           │
@@ -1040,6 +1072,8 @@ Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本�
 
 **图 2-8: Command 层类继承层次**
 
+![图 2-8: Command 层类继承层次](assets/diagrams/fig-2-8.svg)
+<!-- ascii-fallback -->
 ```text
 CommandInterface (接口)
   │  executeQuery() / executeUpdate() / getMetaData() / close()
@@ -1135,6 +1169,8 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 
 **图 2-9: Expression 核心接口与三层求值流程**
 
+![图 2-9: Expression 核心接口与三层求值流程](assets/diagrams/fig-2-9.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              Expression 三层接口与方法契约                         │
@@ -1194,6 +1230,8 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 
 **图 2-10: Expression 完整类继承层次**
 
+![图 2-10: Expression 完整类继承层次](assets/diagrams/fig-2-10.svg)
+<!-- ascii-fallback -->
 ```text
 Expression (抽象基类)
   │  implements HasSQL, Typed
@@ -1277,6 +1315,8 @@ Expression (抽象基类)
 
 **图 2-11: Table 类完整继承层次**
 
+![图 2-11: Table 类完整继承层次](assets/diagrams/fig-2-11.svg)
+<!-- ascii-fallback -->
 ```text
   │
   ├── Table (抽象基类)
@@ -1370,6 +1410,8 @@ Expression (抽象基类)
 
 **图 2-12: Index 条件匹配与索引选择流程**
 
+![图 2-12: Index 条件匹配与索引选择流程](assets/diagrams/fig-2-12.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                  TableFilter.getBestPlanItem() 流程                │
@@ -1451,6 +1493,8 @@ MVStore 是 H2 v2.x 的存储引擎核心，实现了多版本并发控制（MVC
 
 **图 2-13: MVStore 核心架构与数据流**
 
+![图 2-13: MVStore 核心架构与数据流](assets/diagrams/fig-2-13.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              MVStore 内部架构与数据流                              │
@@ -1513,6 +1557,8 @@ MVStore 是 H2 v2.x 的存储引擎核心，实现了多版本并发控制（MVC
 
 **图 2-14: Page (B-Tree 节点) 内部结构**
 
+![图 2-14: Page ·B-Tree 节点· 内部结构](assets/diagrams/fig-2-14.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              Page (B-Tree 节点) 内部结构                         │
@@ -1630,6 +1676,8 @@ store.close();
 
 **图 2-15: FilePath 策略模式实现**
 
+![图 2-15: FilePath 策略模式实现](assets/diagrams/fig-2-15.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              FilePath 策略模式注册与查找                          │
@@ -1688,6 +1736,8 @@ store.close();
 
 **图 2-16: FilePath 类继承层次**
 
+![图 2-16: FilePath 类继承层次](assets/diagrams/fig-2-16.svg)
+<!-- ascii-fallback -->
 ```text
 FilePath (抽象基类)
   │  abstract: newChannel(boolean), size(), moveTo(), ...
@@ -1782,6 +1832,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 **图 2-17: 完整包间依赖图（含所有主要子包）**
 
+![图 2-17: 完整包间依赖图·含所有主要子包·](assets/diagrams/fig-2-17.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                   H2 完整包间依赖关系图                            │
@@ -1864,6 +1916,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 **图 2-18: 包间依赖检测规则**
 
+![图 2-18: 包间依赖检测规则](assets/diagrams/fig-2-18.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │              包间依赖检测与约束规则                               │
@@ -1983,6 +2037,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 **图 2-19: 关键接口与实现类的映射关系**
 
+![图 2-19: 关键接口与实现类的映射关系](assets/diagrams/fig-2-19.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
 │             接口/抽象类                 实现类                    │
@@ -2055,6 +2111,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 **图 2-20: 接口继承层次总览**
 
+![图 2-20: 接口继承层次总览](assets/diagrams/fig-2-20.svg)
+<!-- ascii-fallback -->
 ```text
                          ┌──────────────────────┐
                          │   DbObject (接口)     │
@@ -2153,6 +2211,8 @@ public class MVTable extends TableBase {
 
 **图 2-21: PageStore 与 MVStore 架构对比**
 
+![图 2-21: PageStore 与 MVStore 架构对比](assets/diagrams/fig-2-21.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │          PageStore (v1.x)          vs      MVStore (v2.x)        │
@@ -2199,6 +2259,8 @@ public class MVTable extends TableBase {
 
 **图 2-22: MVStore 替换 PageStore — 迁移影响范围**
 
+![图 2-22: MVStore 替换 PageStore — 迁移影响范围](assets/diagrams/fig-2-22.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │              存储引擎替换影响范围分析                              │
@@ -2249,6 +2311,8 @@ public class MVTable extends TableBase {
 
 **图 2-23: MVStore 性能特征对比 (并发读写场景)**
 
+![图 2-23: MVStore 性能特征对比 ·并发读写场景·](assets/diagrams/fig-2-23.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │               MVStore vs PageStore 并发性能对比                    │

@@ -3,13 +3,13 @@
   "gate": "stability",
   "kind": "records",
   "keyed_by": "artifact-kind",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
   "artifacts": {
     "pdf-print": {
-      "pages": 821,
-      "bytes": 6336148,
-      "chars": 1867775,
+      "pages": 823,
+      "bytes": 6274821,
+      "chars": 1902776,
       "cjk": 0,
       "lines": 52.0,
       "prose_pt": 9.7,
@@ -17,39 +17,39 @@
     },
     "epub": {
       "pages": 0.0,
-      "bytes": 701336.0,
-      "chars": 938098.0,
-      "cjk": 212282.0,
+      "bytes": 759331.0,
+      "chars": 901158.0,
+      "cjk": 212606.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "html": {
       "pages": 0.0,
-      "bytes": 2881542.0,
-      "chars": 906184.0,
-      "cjk": 215273.0,
+      "bytes": 3260004.0,
+      "chars": 872124.0,
+      "cjk": 215252.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 2516418.0,
+      "bytes": 2393915.0,
       "chars": 0.0,
-      "cjk": 209072.0,
-      "lines": 40928.0,
+      "cjk": 209416.0,
+      "lines": 39910.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "pdf": {
-      "pages": 848,
-      "bytes": 6158084,
-      "chars": 1834224,
+      "pages": 855,
+      "bytes": 9053906,
+      "chars": 1325250,
       "cjk": 0,
-      "lines": 54.0,
+      "lines": 50.0,
       "prose_pt": 12.0,
-      "pitch": 1.38
+      "pitch": 1.54
     }
   }
 }
