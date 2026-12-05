@@ -6,7 +6,7 @@ Verifies every chapter ends with a `## N.X 延伸思考` sub-section that meets
 how-to-write §12 minimums:
 
   R1. The section exists once per chapter (or once per chapter-pair for files
-      that combine two chapters such as `ch1-2-architecture.md`).
+      that combine two chapters such as `ch1-overview.md`).
   R2. The section sits between `## N.X 本章小结` and `## N.X+1 延展阅读`.
   R3. Contains ≥ 3 numbered exercise blocks. An exercise block is a paragraph
       led by `**N. <emoji><star> 题干**` and immediately followed by

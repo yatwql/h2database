@@ -18,7 +18,7 @@ chapter files; running the script merely linearises them into a writing
 template — it does NOT verify anchor freshness. The pipeline is responsible
 for that via structure.py cross-reference checks.
 
-Output is markdown ready to paste into appendix-a-case-studies.md as a draft.
+Output is markdown ready to paste into the book's appendix file as a draft.
 """
 
 import os as _os

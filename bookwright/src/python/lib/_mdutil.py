@@ -46,7 +46,8 @@ FIGURE_LABEL = "图"
 FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
-# A caption may carry a parenthetical *after* the bold title (`**图 8-38: …**（见 PlanItem.java:19-38）`), so the tail is part of the shape.
+# A caption may carry a parenthetical *after* the bold title
+# (`**图 1-1: 标题**（见 Widget.java:12-34）`), so the tail is part of the shape.
 FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID})[:：]\s*(.+?)\*\*(.*)$")
 FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # The same prefix, scanned across a whole document: the counters work on the file,

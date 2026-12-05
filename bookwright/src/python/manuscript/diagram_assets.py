@@ -8,7 +8,7 @@ from the fence it belongs to, and it reports any asset whose bytes no longer mat
 fence it was made from.
 
 Usage:
-  python manuscript/diagram_assets.py --chapter ch7-sql-execution.md --figure "图 7-9" --svg
+  python manuscript/diagram_assets.py --chapter ch1-overview.md --figure "图 1-1" --svg
   python manuscript/diagram_assets.py --check          # every pair in the manuscript
   python manuscript/diagram_assets.py --check --json
 
