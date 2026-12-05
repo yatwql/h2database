@@ -126,6 +126,57 @@ class ContractTest(unittest.TestCase):
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
+class DetachedSourceTest(unittest.TestCase):
+    """A caption whose drawing sits far away reads as a caption with no figure."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+
+    def figure(self, body: str, name: str = "ch1-test.md"):
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return self.cc.figures()
+
+    def mine(self, found, chapter: int, number: int):
+        """Only this case's own figure: the fixture book has figures of its own."""
+        return [
+            item
+            for item in self.cc.detached_problems(found, 6)
+            if (item["chapter"], item["number"]) == (chapter, number)
+        ]
+
+    def test_a_drawing_right_below_the_caption_is_attached(self):
+        found = self.figure("**图 1-1: 说明**\n\n```text\n图\n```\n")
+        self.assertEqual(self.mine(found, 1, 1), [])
+
+    def test_a_drawing_far_below_the_caption_is_reported(self):
+        body = "**图 1-1: 说明**\n\n" + "正文。\n\n" * 5 + "```text\n图\n```\n"
+        found = self.figure(body)
+        problems = self.mine(found, 1, 1)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("图源在", problems[0]["detail"])
+
+    def test_a_drawing_above_its_caption_is_attached(self):
+        # art first, caption underneath is a legitimate order
+        found = self.figure("```text\n图\n```\n\n**图 1-1: 说明**\n")
+        self.assertEqual(self.mine(found, 1, 1), [])
+
+    def test_adjacent_captions_share_the_drawing_below_the_last_of_them(self):
+        body = "**图 1-1: 说明**\n**图 1-2: 另一面**\n\n```text\n图\n```\n"
+        found = self.figure(body)
+        self.assertEqual(self.mine(found, 1, 1), [])
+        self.assertEqual(self.mine(found, 1, 2), [])
+
+    def test_a_caption_with_no_drawing_at_all_is_reported(self):
+        found = self.figure("**图 1-1: 说明**\n\n只有正文，没有图。\n")
+        problems = self.mine(found, 1, 1)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("附近没有图源", problems[0]["detail"])
 
 
 if __name__ == "__main__":

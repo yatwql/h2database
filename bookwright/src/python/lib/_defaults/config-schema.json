@@ -31,6 +31,7 @@
       "toolchain.function_length_warn": "audit/health.py",
       "toolchain.optional_imports": "audit/typecheck.py",
       "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
+      "toolchain.figure_source_max_gap": "audit/content_contract.py",
       "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",
       "toolchain.pdf_cjk_spacing_tolerance": "render/verify_pdf.py",
       "toolchain.pdf_font_merge": "render/pdf_font_merge.py",

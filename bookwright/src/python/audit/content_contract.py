@@ -170,6 +170,91 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
     return problems
 
 
+def figure_gap() -> int:
+    """`[toolchain] figure_source_max_gap`: how far below its caption a drawing may sit."""
+    try:
+        return int(_config.THRESHOLDS.get("figure_source_max_gap", 6) or 6)
+    except (TypeError, ValueError):
+        return 6
+
+
+def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
+    """Figures whose drawing sits too far from the caption that names it.
+
+    `sources()` pairs a caption with a fence that follows it immediately, so a drawing
+    pushed down by two paragraphs and a table is not paired at all — the figure reads as
+    a caption and an explanation, and the audit sees nothing to complain about. This
+    closes that hole from the other side: a figure's drawing may sit just below the
+    caption or just above it (art first is a legitimate order), but it has to be near.
+    The search stops at the next caption or heading, whose drawing a fence beyond it is.
+    """
+    problems: list[dict] = []
+    for path, chapter, number, title in found:
+        lines = _fsutil.read_lines(path)
+        caption_at = None
+        for index, line in enumerate(lines):
+            match = CAPTION_RE.match(line.strip())
+            if match and _split_id(match.group(1)) == (chapter, number):
+                caption_at = index
+                break
+        if caption_at is None:
+            continue
+        gap = _attachment_gap(lines, caption_at)
+        if gap is None or gap > max_gap:
+            problems.append(
+                {
+                    "kind": "SOURCE_FAR",
+                    "chapter": chapter,
+                    "number": number,
+                    "detail": (
+                        f"图 {chapter}-{number} 的图源在 {gap} 行之外"
+                        if gap is not None
+                        else f"图 {chapter}-{number} 附近没有图源"
+                    ),
+                    "title": title,
+                    "path": path,
+                }
+            )
+    return problems
+
+
+def _attachment_gap(lines: list[str], caption_at: int) -> int | None:
+    """Lines from the caption to its nearest drawing, below or above; None if neither.
+
+    Below: the first fence that opens before the next caption or heading. Above: a fence
+    that closes before the previous caption or heading — a drawing may legitimately be
+    placed first, with its caption underneath.
+    """
+    offset = caption_at + 1
+    below: int | None = None
+    # adjacent captions are one block: this book pairs a normal number with a descriptive
+    # one over a single drawing, and the drawing below the last of them is both of theirs
+    while offset < len(lines) and not lines[offset].strip():
+        offset += 1
+    while offset < len(lines) and CAPTION_RE.match(lines[offset].strip()):
+        offset += 1
+    while offset < len(lines):
+        stripped = lines[offset].strip()
+        if CAPTION_RE.match(stripped) or stripped.startswith("#"):
+            break
+        if FENCE_RE.match(lines[offset]):
+            below = offset - caption_at
+            break
+        offset += 1
+    offset = caption_at - 1
+    above: int | None = None
+    while offset >= 0:
+        stripped = lines[offset].strip()
+        if CAPTION_RE.match(stripped) or stripped.startswith("#"):
+            break
+        if FENCE_RE.match(lines[offset]):
+            above = caption_at - offset
+            break
+        offset -= 1
+    candidates = [gap for gap in (below, above) if gap is not None]
+    return min(candidates) if candidates else None
+
+
 def citation_problems(found: list[Figure]) -> list[dict]:
     """Every figure should be cited at least once, outside fences."""
     text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
@@ -217,17 +302,19 @@ def check() -> dict:
         "figures": len(found),
         "order": order_problems(found),
         "sources": source_problems(found, bodies),
+        "detached": detached_problems(found, figure_gap()),
         "uncited": citation_problems(found),
         "dangling": dangling_problems(found),
     }
 
 
 def render(report: dict) -> None:
-    total = len(report["order"]) + len(report["sources"])
+    total = len(report["order"]) + len(report["sources"]) + len(report["detached"])
     print("=" * 72)
     print(
         f"手稿契约审计  图 {report['figures']} 条："
         f"图号顺序 {len(report['order'])} 章 · 图源错配 {len(report['sources'])} 处 · "
+        f"图源过远 {len(report['detached'])} 处 · "
         f"未被引用 {len(report['uncited'])} 处 · 悬空引用 {len(report['dangling'])} 处"
     )
     print("=" * 72)
@@ -235,6 +322,8 @@ def render(report: dict) -> None:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
+    for item in report["detached"][:10]:
+        print(f"  [SOURCE_FAR] {item['detail']}")
     for item in report["dangling"][:10]:
         print(f"  [DANGLING] {item['detail']}")
     for item in report["uncited"][:10]:
@@ -257,7 +346,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         render(report)
-    found = len(report["order"]) + len(report["sources"]) + len(report["dangling"])
+    found = (
+        len(report["order"])
+        + len(report["sources"])
+        + len(report["detached"])
+        + len(report["dangling"])
+    )
     return 1 if (args.strict and found) else 0
 
 

@@ -368,16 +368,6 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
 ```
 **图 9-5: MVStore 写入缓冲管理图**
 
-如图 9-5 所示，`unsavedMemory` 计数器在 `MVStore.java` 第 1198-1215 行的 `accountForWrittenPage()` 中更新。每当一个 Page 被修改时，其内存占用量累加到 `unsavedMemory` 上。当 `isSaveNeeded()` 返回 true 时（第 1418-1424 行），后台线程唤醒并执行 store 操作。
-
-这种积累型写入策略的设计目标是：
-1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
-2. **顺序写入优化**：Chunk 是连续写入的，可以利用磁盘的顺序写入性能
-3. **减少写放大**：单次大写入比多次小写入的写放大更低
-4. **原子性保障**：整个 Chunk 作为一个原子单位写入，要么全部成功要么全部失败
-
-### 9.1.4 版本控制机制
-
 ```text
 本节速览：9.1.4 版本控制机制
 
@@ -391,6 +381,17 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
   └────────────┘
 
 ```
+
+如图 9-5 所示，`unsavedMemory` 计数器在 `MVStore.java` 第 1198-1215 行的 `accountForWrittenPage()` 中更新。每当一个 Page 被修改时，其内存占用量累加到 `unsavedMemory` 上。当 `isSaveNeeded()` 返回 true 时（第 1418-1424 行），后台线程唤醒并执行 store 操作。
+
+这种积累型写入策略的设计目标是：
+1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
+2. **顺序写入优化**：Chunk 是连续写入的，可以利用磁盘的顺序写入性能
+3. **减少写放大**：单次大写入比多次小写入的写放大更低
+4. **原子性保障**：整个 Chunk 作为一个原子单位写入，要么全部成功要么全部失败
+
+### 9.1.4 版本控制机制
+
 
 
 MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 行）来管理 MVCC。每次 store 操作都会递增版本号，每个 Chunk 关联一个版本号，每个 RootReference 也关联一个版本号。
@@ -429,18 +430,6 @@ MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 
 ```
 **图 9-6: MVStore 版本控制图**
 
-如图 9-6 所示，版本控制的核心作用是支持 MVCC 快照读取。当一个事务开始时，它记录当前的 `currentVersion`。在整个事务期间，它读取的 B-Tree 页面都是基于这个版本（或更早版本的）快照。即使有别的事务提交了新的修改（创建了新的 RootReference），当前事务仍然可以看到一致的旧版本数据，因为旧版本的 RootReference 仍然保留在版本链中。
-
-## 9.2 B-Tree 与 Page 结构
-
-MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义，包含两种具体子类：`NonLeaf`（内部节点）和 `Leaf`（叶子节点）。
-
-**核心文件**: `org/h2/mvstore/Page.java`
-
-Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，包含一个键数组和值数组（叶子节点）或子节点引用数组（内部节点）。
-
-### 9.2.1 Page 字段设计
-
 ```text
 本节速览：9.2.1 Page 字段设计
 
@@ -454,6 +443,19 @@ Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，�
   └────────────┘
 
 ```
+
+如图 9-6 所示，版本控制的核心作用是支持 MVCC 快照读取。当一个事务开始时，它记录当前的 `currentVersion`。在整个事务期间，它读取的 B-Tree 页面都是基于这个版本（或更早版本的）快照。即使有别的事务提交了新的修改（创建了新的 RootReference），当前事务仍然可以看到一致的旧版本数据，因为旧版本的 RootReference 仍然保留在版本链中。
+
+## 9.2 B-Tree 与 Page 结构
+
+MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义，包含两种具体子类：`NonLeaf`（内部节点）和 `Leaf`（叶子节点）。
+
+**核心文件**: `org/h2/mvstore/Page.java`
+
+Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，包含一个键数组和值数组（叶子节点）或子节点引用数组（内部节点）。
+
+### 9.2.1 Page 字段设计
+
 
 `Page.java` 第 37-80 行定义了页面的核心字段：
 
@@ -556,16 +558,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-8: Page 磁盘序列化格式 (H2 使用大端序 big-endian)**
 
-如图 9-8 所示，反序列化的核心流程（`Page.read()` 第 594-675 行）：
-1. 读取 `pageLength` 并校验是否超出 buffer 剩余空间
-2. 读取 `check` 短整数，计算校验值 `chunkId ^ offset ^ pageLength` 并对比验证
-3. 解析 `pageNo`、`mapId`、`keyCount`、`type` 等元数据
-4. 对压缩页面（`type & PAGE_COMPRESSED`），使用 LZF 或 Deflate 解压
-5. 调用 `map.getKeyType().read()` 读出键数组
-6. 叶子节点调用 `readPayLoad()` 读取值数组
-
-### 9.2.3 压缩写入的决策逻辑
-
 ```text
 本节速览：9.2.3 压缩写入的决策逻辑
 
@@ -579,6 +571,17 @@ private int diskSpaceUsed;            // 磁盘空间占用
   └────────────┘
 
 ```
+
+如图 9-8 所示，反序列化的核心流程（`Page.read()` 第 594-675 行）：
+1. 读取 `pageLength` 并校验是否超出 buffer 剩余空间
+2. 读取 `check` 短整数，计算校验值 `chunkId ^ offset ^ pageLength` 并对比验证
+3. 解析 `pageNo`、`mapId`、`keyCount`、`type` 等元数据
+4. 对压缩页面（`type & PAGE_COMPRESSED`），使用 LZF 或 Deflate 解压
+5. 调用 `map.getKeyType().read()` 读出键数组
+6. 叶子节点调用 `readPayLoad()` 读取值数组
+
+### 9.2.3 压缩写入的决策逻辑
+
 
 `Page.write()` 方法（第 723-793 行）在序列化到 buffer 后，会尝试压缩：
 
@@ -975,16 +978,6 @@ private int diskSpaceUsed;            // 磁盘空间占用
 ```
 **图 9-14: Page 内存生命周期与驱逐流程**
 
-如图 9-14 所示，MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。
-
-## 9.3 Chunk 文件布局
-
-Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 调用会产生一个新的 Chunk，其中包含所有脏页面的序列化数据。
-
-**核心文件**: `org/h2/mvstore/Chunk.java`, `mvstore/SFChunk.java`, `mvstore/FileStore.java`
-
-### 9.3.1 Chunk 字段
-
 ```text
 本节速览：9.3.1 Chunk 字段
 
@@ -998,6 +991,17 @@ Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 
   └────────────┘
 
 ```
+
+如图 9-14 所示，MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。
+
+## 9.3 Chunk 文件布局
+
+Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 调用会产生一个新的 Chunk，其中包含所有脏页面的序列化数据。
+
+**核心文件**: `org/h2/mvstore/Chunk.java`, `mvstore/SFChunk.java`, `mvstore/FileStore.java`
+
+### 9.3.1 Chunk 字段
+
 
 `Chunk.java` 第 26-148 行定义了 chunk 的关键属性：
 
@@ -1123,6 +1127,10 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 ```
 **图 9-16: MVStore 文件布局**
 
+```text
+chunk:3,len:47,version:42,fletcher:0x12345678
+```
+
 如图 9-16 所示，**Store Header**（写两遍到 block 0 和 block 1，崩溃安全）：
 
 H:2,blockSize:4096,format:3,created:1712345678,
@@ -1139,9 +1147,6 @@ version:42,next:0,toc:65432
 
 **Chunk Footer**（`Chunk.java` 第 44 行：`FOOTER_LENGTH = 128`）：
 
-```text
-chunk:3,len:47,version:42,fletcher:0x12345678
-```
 
 Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `SingleFileStore` 中，写入 chunk 的流程（`FileStore.java` 第 1467-1517 行 `serializeToBuffer()`）为：
 

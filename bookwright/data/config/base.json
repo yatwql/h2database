@@ -54,6 +54,7 @@
     "pdf_text_layer_min_hits": 100,
     "pdf_cjk_spacing_max": 0.042,
     "pdf_cjk_spacing_tolerance": 0.002,
+    "figure_source_max_gap": 6,
     "pdf_leading_ratio_min": 1.15,
     "pdf_leading_ratio_max": 1.75,
     "pdf_type3_max": 50,
