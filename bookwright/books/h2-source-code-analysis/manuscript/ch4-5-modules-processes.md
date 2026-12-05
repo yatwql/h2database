@@ -68,9 +68,9 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 
 图 4-2 是 `Database` 的职责时序：元数据登记、生命周期管理与锁控制按什么顺序发生。
 
+### 4.1.2 关键字段
 **图 4-2: 核心职责时序**
 
-### 4.1.2 关键字段
 
 ```java
 // Database.java:137-141 — 元数据容器
@@ -366,9 +366,9 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 
 图 4-11 跟 `SessionLocal` 的数据流：命令从会话进来，结果从这里出去。
 
+### 4.2.2 关键字段
 **图 4-11: SessionLocal 数据流**
 
-### 4.2.2 关键字段
 
 ```java
 // SessionLocal.java:222 — 事务对象
@@ -436,9 +436,12 @@ private SmallLRUCache<String, Command> queryCache;
 
 图 4-13 是 `SessionLocal` 字段之间的依赖关系。
 
+### 4.2.3 架构图
 **图 4-13: SessionLocal 字段依赖**
 
-### 4.2.3 架构图
+
+![图 4-13: SessionLocal 字段依赖](assets/diagrams/fig-4-13.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
@@ -642,9 +645,9 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 
 图 4-18 走写前日志（WAL）的流程：改页之前先把意图落到日志里。
 
+### 4.3.2 关键字段
 **图 4-18: 写前日志 (WAL) 流程**
 
-### 4.3.2 关键字段
 
 ```java
 // MVStore.java:188 — 元数据映射 (name -> id, id -> metadata)
@@ -833,9 +836,12 @@ MVStore          FileStore
 
 图 4-23 是方法调用的层次结构。
 
+### 4.3.5 Chunk 生命周期图
 **图 4-23: 方法调用层次**
 
-### 4.3.5 Chunk 生命周期图
+![图 4-23: 方法调用层次](assets/diagrams/fig-4-23.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────┐
   │  创建     │ ← 写入新 page → 分配新 Chunk → 序列化到文件
@@ -981,9 +987,9 @@ MVStore          FileStore
 
 图 4-28 是 CAS 重试循环：替换根引用失败就重读重算，直到成功。
 
+### 4.4.2 RootReference 结构
 **图 4-28: CAS 重试循环**
 
-### 4.4.2 RootReference 结构
 
 ```java
 // MVMap.java:45 — 根 page 原子引用
@@ -1900,9 +1906,12 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 图 4-51 是一张死锁等待图，环就是死锁。
 
+### 4.6.4 架构图
 **图 4-51: 死锁等待图**
 
-### 4.6.4 架构图
+![图 4-51: 死锁等待图](assets/diagrams/fig-4-51.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────────────────────────────────────────────┐
 │  MVTable extends TableBase                           │
@@ -2446,9 +2455,12 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 图 5-6 对比 INSERT VALUES 与 INSERT SELECT 两种写法在执行路径上的差别。
 
+### 5.2.2 核心逻辑阐述
 **图 5-6: INSERT VALUES vs INSERT SELECT 对比**
 
-### 5.2.2 核心逻辑阐述
+
+![图 5-6: INSERT VALUES vs INSERT SELECT 对比](assets/diagrams/fig-5-6.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.2.2 核心逻辑阐述
@@ -2696,9 +2708,12 @@ private long insertRows() {
 
 图 5-11 说明 UPDATE 的两阶段执行：先定位旧行，再写入新行。
 
+### 5.3.2 核心逻辑阐述
 **图 5-11: UPDATE 两阶段执行**
 
-### 5.3.2 核心逻辑阐述
+
+![图 5-11: UPDATE 两阶段执行](assets/diagrams/fig-5-11.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.3.2 核心逻辑阐述
@@ -2905,9 +2920,12 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 图 5-16 是 DELETE 的两阶段执行，与 UPDATE 是同一套模式。
 
+### 5.4.2 核心逻辑阐述
 **图 5-16: DELETE 两阶段执行 (与 UPDATE 同模式)**
 
-### 5.4.2 核心逻辑阐述
+
+![图 5-16: DELETE 两阶段执行 ·与 UPDATE 同模式·](assets/diagrams/fig-5-16.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.4.2 核心逻辑阐述
@@ -3226,9 +3244,9 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 
 图 5-24 列出 MVCC 的可见性规则，按事务版本判断这条值能不能看见。
 
+### 5.5.3 关键代码引用
 **图 5-24: MVCC 可见性规则**
 
-### 5.5.3 关键代码引用
 #### 5.5.3.1 CommitDecisionMaker 关键代码
 ```java
 // CommitDecisionMaker.java:25
@@ -3413,9 +3431,12 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 图 5-28 是 `rollbackTo` 的恢复策略。
 
+### 5.6.2 核心逻辑阐述
 **图 5-28: rollbackTo 恢复策略**
 
-### 5.6.2 核心逻辑阐述
+
+![图 5-28: rollbackTo 恢复策略](assets/diagrams/fig-5-28.svg)
+<!-- ascii-fallback -->
 
 ```text
 本节速览：5.6.2 核心逻辑阐述
@@ -3728,9 +3749,12 @@ int getFillRate() {
 
 图 5-36 是整理流程的关键文件调用链。
 
+#### 5.7.3.1 文件空间布局示意图
 **图 5-36: 关键文件调用链**
 
-#### 5.7.3.1 文件空间布局示意图
+![图 5-36: 关键文件调用链](assets/diagrams/fig-5-36.svg)
+<!-- ascii-fallback -->
+
 ```text
 压缩前:
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
@@ -4216,9 +4240,12 @@ MVMap.get(key)
 
 图 5-47 是 Page 结构的层级关系。
 
+#### 5.9.3.2 读取完整调用链
 **图 5-47: Page 结构层级**
 
-#### 5.9.3.2 读取完整调用链
+![图 5-47: Page 结构层级](assets/diagrams/fig-5-47.svg)
+<!-- ascii-fallback -->
+
 ```text
 JdbcResultSet.next()
   → 遍历 ResultInterface

@@ -142,9 +142,12 @@ JdbcStatement.executeQuery(sql)
   │
   └── session.unlock()                        ← 释放锁
 ```
+如图 7-1 所示，该图展示了 `executeQuery` 方法的完整执行路径。锁的获取和释放在方法的入口和出口处，中间的全部操作（包括 SQL 解析、查询执行和结果包装）都在锁保护下完成。这种粗粒度加锁策略简化了并发控制，但要求解析和执行阶段的耗时尽量短——这正是查询缓存存在的重要原因之一。
 **图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期**
 
-如图 7-1 所示，该图展示了 `executeQuery` 方法的完整执行路径。锁的获取和释放在方法的入口和出口处，中间的全部操作（包括 SQL 解析、查询执行和结果包装）都在锁保护下完成。这种粗粒度加锁策略简化了并发控制，但要求解析和执行阶段的耗时尽量短——这正是查询缓存存在的重要原因之一。
+
+![图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期](assets/diagrams/fig-7-1.svg)
+<!-- ascii-fallback -->
 
 ```text
 JDBC 层各组件职责与调用关系
@@ -718,9 +721,12 @@ prepareCommand(sql) 执行流程
   │         └── ReentrantLock 释放            │
   └───────────────────────────────────────────┘
 ```
+如图 7-14 所示，该方法由三阶段组成：加锁、编译、解锁。`prepareLocal(sql)` 是核心编译逻辑的委托方法，包含缓存检查和实际解析。
 **图 7-14: prepareCommand 方法执行流程**
 
-如图 7-14 所示，该方法由三阶段组成：加锁、编译、解锁。`prepareLocal(sql)` 是核心编译逻辑的委托方法，包含缓存检查和实际解析。
+
+![图 7-14: prepareCommand 方法执行流程](assets/diagrams/fig-7-14.svg)
+<!-- ascii-fallback -->
 
 ```text
 锁在 Session 方法调用链中的传递路径
@@ -1046,9 +1052,12 @@ parseQuery() 内部方法调用与对象创建时序
 
 ### 7.2.6 递归下降解析器调用栈
 
+如图 7-20 所示，H2 的 Parser 采用经典的手写递归下降解析方式，每个 SQL 语法规则对应一个独立的解析方法，方法之间通过相互调用来模拟语法树的递归下降过程。
 **图 7-20: 解析器内部的方法调用链**
 
-如图 7-20 所示，H2 的 Parser 采用经典的手写递归下降解析方式，每个 SQL 语法规则对应一个独立的解析方法，方法之间通过相互调用来模拟语法树的递归下降过程。
+
+![图 7-20: 解析器内部的方法调用链](assets/diagrams/fig-7-20.svg)
+<!-- ascii-fallback -->
 
 ```text
 Parser.prepareCommand(sql)                                    ← 入口方法
@@ -1154,9 +1163,12 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 
 如图 7-22 所示，该图从调用栈深度的角度展示了递归下降解析的层次结构。最大嵌套深度通常不超过 5 层——即使在处理 JOIN 和嵌套条件时，递归深度也是有限的。这种浅层递归保证了调用栈不会溢出，同时也说明了解析器的控制流是扁平的（相比于表达式求值的深层递归）。每个解析方法的职责边界清晰，方法的返回即为对应语法元素的解析完成时刻。
 
+如图 7-23 所示，在递归下降解析之前，Parser 需要先将原始 SQL 文本转换为 Token 流。H2 的 `Parser` 内部集成了手写的词法分析器，`nextToken()` 方法负责从当前位置读取下一个 Token。
 **图 7-23: 词法分析器 Token 流生成过程**
 
-如图 7-23 所示，在递归下降解析之前，Parser 需要先将原始 SQL 文本转换为 Token 流。H2 的 `Parser` 内部集成了手写的词法分析器，`nextToken()` 方法负责从当前位置读取下一个 Token。
+
+![图 7-23: 词法分析器 Token 流生成过程](assets/diagrams/fig-7-23.svg)
+<!-- ascii-fallback -->
 
 ```text
 原始 SQL 字符串: "SELECT t.name FROM test t WHERE t.id = ?"
@@ -1290,9 +1302,12 @@ SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入
 图 7-25 以逐字符方式展示了词法分析器如何处理一条具体的 SQL 语句。位置指针从 0 开始顺序扫描字符，对每个字符判断其类型（字母→标识符/关键字、数字→数值、运算符→运算符等），然后累积字符直到无法继续匹配为止。关键字识别的关键步骤是查表：累积的字符串先与关键字表比较，匹配则返回关键字类型，不匹配则作为普通标识符。这种设计使得 `SELECT` 作为关键字返回 `KEYWORD_SELECT`，而 `test` 这样的表名则返回 `IDENTIFIER`。整个扫描过程是 O(n) 的，每个字符只被读取一次。
 
 ### 7.2.7 抽象语法树构建过程
+如图 7-26 所示，通过词法分析和语法分析后，Parser 将 SQL 文本转化为面向对象的抽象语法树（AST）。
 **图 7-26: 从 SQL 文本到 AST 的完整构建过程**
 
-如图 7-26 所示，通过词法分析和语法分析后，Parser 将 SQL 文本转化为面向对象的抽象语法树（AST）。
+
+![图 7-26: 从 SQL 文本到 AST 的完整构建过程](assets/diagrams/fig-7-26.svg)
+<!-- ascii-fallback -->
 
 ```text
 SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
@@ -1492,9 +1507,12 @@ if (queryCacheSize > 0) {
   │                    └──────────────┘                       │
   └──────────────────────────────────────────────────────────┘
 ```
+如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例，以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段，与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中，缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
 **图 7-29: 查询缓存结构及在 Session 中的位置**
 
-如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例，以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段，与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中，缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
+
+![图 7-29: 查询缓存结构及在 Session 中的位置](assets/diagrams/fig-7-29.svg)
+<!-- ascii-fallback -->
 
 ```text
 SmallLRUCache 驱逐过程 (maxSize = 4)
@@ -1558,9 +1576,12 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
   影响范围: 所有 Session  │             影响范围: 仅当前语句     影响范围: 仅当前语句
   开销: 全缓存遍历 O(n)   │             开销: 几乎为零          开销: 一次额外检查
 ```
+如图 7-31 所示，三种失效场景的严重程度不同：DDL 导致的全部缓存清空影响最大，但发生频率最低（仅在表结构变更时）。非缓存语句和命令不可复用是局部影响，只涉及当前语句。失效策略的设计目标是正确性高于性能——宁可多失效也不能返回过时的查询计划。
 **图 7-31: 缓存失效的三种场景**
 
-如图 7-31 所示，三种失效场景的严重程度不同：DDL 导致的全部缓存清空影响最大，但发生频率最低（仅在表结构变更时）。非缓存语句和命令不可复用是局部影响，只涉及当前语句。失效策略的设计目标是正确性高于性能——宁可多失效也不能返回过时的查询计划。
+
+![图 7-31: 缓存失效的三种场景](assets/diagrams/fig-7-31.svg)
+<!-- ascii-fallback -->
 
 ```text
                         │
@@ -1610,9 +1631,12 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 
 图 7-32 跟踪 DDL 引起的缓存失效如何跨 Session 传播：一个 Session 改了元数据，别人的预编译命令随之失效。
 
+### 7.3.3 缓存关键路径
 **图 7-32: DDL 缓存失效跨 Session 传播流程**
 
-### 7.3.3 缓存关键路径
+
+![图 7-32: DDL 缓存失效跨 Session 传播流程](assets/diagrams/fig-7-32.svg)
+<!-- ascii-fallback -->
 
 ```text
 prepareLocal(sql)
@@ -1669,9 +1693,12 @@ prepareLocal 三路分支决策
 
 ### 7.3.4 SmallLRUCache 内部结构
 
+查询缓存使用 `SmallLRUCache` 实现，这是一种基于双向链表 + 哈希表的 LRU 缓存结构。
 **图 7-34: SmallLRUCache 内部数据结构**
 
-查询缓存使用 `SmallLRUCache` 实现，这是一种基于双向链表 + 哈希表的 LRU 缓存结构。
+
+![图 7-34: SmallLRUCache 内部数据结构](assets/diagrams/fig-7-34.svg)
+<!-- ascii-fallback -->
 
 ```text
 SmallLRUCache<String, Command> 内部结构:
@@ -2112,9 +2139,9 @@ CommandContainer.query() 执行阶段
           ├── Update.query()     → 一般不使用
           └── Delete.query()     → 一般不使用
 ```
+### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
 **图 7-44: CommandContainer.query() 执行阶段**
 
-### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
 
 ```java
 // CommandContainer.java:124
@@ -2164,9 +2191,12 @@ update 与 query 的执行路径对比
           │                  │    │  GeneratedKeys()     │
           └──────────────────┘    └──────────────────────┘
 ```
+如图 7-45 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑，区别仅在于最终分发的 Prepared 子类方法和返回值处理方式。
 **图 7-45: update 与 query 执行路径对比**
 
-如图 7-45 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑，区别仅在于最终分发的 Prepared 子类方法和返回值处理方式。
+
+![图 7-45: update 与 query 执行路径对比](assets/diagrams/fig-7-45.svg)
+<!-- ascii-fallback -->
 
 ```text
 ResultWithGeneratedKeys 内部结构
@@ -2206,9 +2236,9 @@ ResultWithGeneratedKeys 内部结构
                       └── JdbcResultSet(generatedKeys)
                             └── 用户通过 getGeneratedKeys() 获取
 ```
+### 7.4.4 重新编译机制
 **图 7-46: ResultWithGeneratedKeys 内部结构**
 
-### 7.4.4 重新编译机制
 
 ```java
 // CommandContainer.java:107
@@ -2275,9 +2305,12 @@ private void recompileIfRequired() {
 
 图 7-47 是重新编译的七步流程，从判定失效到换上新命令对象。
 
+### 7.4.5 Command 执行框架总览
 **图 7-47: 重新编译七步流程**
 
-### 7.4.5 Command 执行框架总览
+
+![图 7-47: 重新编译七步流程](assets/diagrams/fig-7-47.svg)
+<!-- ascii-fallback -->
 
 ```text
 JDBC 层
@@ -3499,9 +3532,12 @@ fetchNextRow()
 
 ### 7.6.7 Expression 类继承层次结构
 
+如图 7-72 所示，所有表达式都继承自抽象基类 `Expression`。
 **图 7-72: Expression 类体系全貌**
 
-如图 7-72 所示，所有表达式都继承自抽象基类 `Expression`。
+
+![图 7-72: Expression 类体系全貌](assets/diagrams/fig-7-72.svg)
+<!-- ascii-fallback -->
 
 ```text
 Expression (抽象基类, expression/Expression.java)
@@ -3574,9 +3610,9 @@ Expression (抽象基类, expression/Expression.java)
 Expression 家族的层次、特征与一次递归求值，三张图分别展开：图 7-73「Expression 类继承层次结构图」、图 7-74「Expression 子类求值特征对比」、图 7-75「一条复杂 WHERE 条件的递归求值完整过程」。继承层次定下家族边界，求值特征对比说明各子类凭什么被选中，递归求值过程把选择与求值串成一次完整的下降。
 
 
+如图 7-73 所示，该图展示了 H2 表达系统的完整类型层次。`Expression` 是所有表达式节点的共同抽象基类，定义了一组核心方法契约。从列引用 (`ExpressionColumn`) 到常量 (`ValueExpression`)，从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)，每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
 **图 7-73: Expression 类继承层次结构图**
 
-如图 7-73 所示，该图展示了 H2 表达系统的完整类型层次。`Expression` 是所有表达式节点的共同抽象基类，定义了一组核心方法契约。从列引用 (`ExpressionColumn`) 到常量 (`ValueExpression`)，从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)，每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
 
 表达式树的节点组合方式与 SQL 语法直接对应。例如，`WHERE t.id = 1 AND t.name IS NOT NULL` 会被解析为：
 ```text

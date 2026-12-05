@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="612" viewBox="0 0 720 612">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="76" y="10" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="24">1. 创建 Optimizer</text>
+<rect x="132" y="36" width="104" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="50">filters 来源:</text>
+<rect x="188" y="62" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="76">FROM user u               → TableFilter(u)</text>
+<rect x="188" y="88" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="102">JOIN orders o             → TableFilter(o)</text>
+<rect x="188" y="114" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="128">JOIN order_items i        → TableFilter(i)</text>
+<rect x="76" y="140" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="154">2. 调用 optimize(true)  ← 初次优化</text>
+<rect x="132" y="166" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="180">内部: calculateBestPlan(true)</text>
+<rect x="188" y="192" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="206">评估每个候选排列</text>
+<rect x="188" y="218" width="88" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="232">找到最优 Plan</text>
+<rect x="76" y="244" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="258">3. 获取结果</text>
+<rect x="76" y="270" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="284">4. 设置链接</text>
+</g>
+</svg>

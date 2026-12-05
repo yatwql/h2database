@@ -1849,8 +1849,11 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 图 6-86 铺开 MVStore 里空间索引相关类的继承与协作关系。
 
-**图 6-86: MVRTreeMap 在 MVStore 中的完整类关系**
 MVStore 存储引擎中空间索引相关类的完整继承与协作关系:
+**图 6-86: MVRTreeMap 在 MVStore 中的完整类关系**
+
+![图 6-86: MVRTreeMap 在 MVStore 中的完整类关系](assets/diagrams/fig-6-86.svg)
+<!-- ascii-fallback -->
 
 ```text
     ┌─────────────────────────────────────────────────────────────┐
@@ -3022,8 +3025,11 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 **图 6-97: 两遍解析错误报告的完整调用流程**
 
 图 6-98 列出语法错误类型与对应期望 Token 的生成决策。
-**图 6-98: 解析错误类型与期望 Token 生成决策**
 解析错误分两类，各自的「期望 Token 列表」来源不同。
+**图 6-98: 解析错误类型与期望 Token 生成决策**
+
+![图 6-98: 解析错误类型与期望 Token 生成决策](assets/diagrams/fig-6-98.svg)
+<!-- ascii-fallback -->
 
 ```text
                 解析错误
@@ -3189,8 +3195,11 @@ Tokenizer.java:1-             Parser.java:~
 
 图 6-99 给 Parser 类的内部结构分组，方法按语句类型聚成几簇。
 
-**图 6-99: Parser 类的整体结构与内部协作**
 Parser 类的整体结构、内部类及方法的分组:
+**图 6-99: Parser 类的整体结构与内部协作**
+
+![图 6-99: Parser 类的整体结构与内部协作](assets/diagrams/fig-6-99.svg)
+<!-- ascii-fallback -->
 
 ```text
   ┌─────────────────────────────────────────────────────────────┐
@@ -3534,9 +3543,12 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 如图 6-103 所示，分离词法分析和语法分析，使 Parser 的处理更清晰。Tokenizer 在字符级别工作（大 switch），Parser 在 Token 级别工作，专注于"消费 token 并构建 AST"。
 
 
+两阶段设计的职责和数据流转:
 **图 6-103: Tokenizer/Parser 两阶段架构**
 
-两阶段设计的职责和数据流转:
+
+![图 6-103: Tokenizer/Parser 两阶段架构](assets/diagrams/fig-6-103.svg)
+<!-- ascii-fallback -->
 
 ```text
   ┌─────────────────────────────────────────────────────────────┐

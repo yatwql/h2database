@@ -1132,9 +1132,9 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 `readStoreHeader()` 是恢复流程的第一个关键决策点。它读取文件的前两个 4 KB 块（Block 0、Block 1），分别解析为 key-value 文本格式的 File Header，再分别校验 Fletcher-32（详见 §9.6.2）。两份 header 的存在不是为了多版本，而是为了防止"写 Header 过程中崩溃"导致两份都损坏的概率被压缩到可忽略。
 
+如图 A-15 所示，本案例中两份 File Header 的字节内容完全一致，因为最近一次成功的 commit（即提交 T3 时）已把"指向 Chunk 3"这一信息写入了双副本，且后续的"乐观跳过"机制让它们保持稳定。仲裁规则在 `FileStore.parseStoreHeader()` 中实现：
 **图 A-15: 标注磁盘字节布局与末尾损坏 Chunk**
 
-如图 A-15 所示，本案例中两份 File Header 的字节内容完全一致，因为最近一次成功的 commit（即提交 T3 时）已把"指向 Chunk 3"这一信息写入了双副本，且后续的"乐观跳过"机制让它们保持稳定。仲裁规则在 `FileStore.parseStoreHeader()` 中实现：
 
 ```java
 // 仲裁逻辑（伪代码，详见 FileStore.java 内 parseStoreHeader / selectBestHeader）

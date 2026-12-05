@@ -60,6 +60,61 @@ def _picture_follows(lines: list[str], index: int) -> bool:
     return offset < len(lines) and lines[offset].startswith("![")
 
 
+BACKWARD = ("上图", "上表", "上述", "前一图")
+FORWARD = ("以下", "下图", "下面", "下列", "下方")
+
+
+def lead_in_kind(text: str) -> str:
+    """Which way a lead-in points: `back` (上图), `forward` (以下), or `neutral`.
+
+    It decides where the sentence goes when the picture moves under the caption: a
+    forward-looking sentence stays valid above the picture, a backward-looking one is
+    still valid *after* it. No human review needed — the words say which.
+    """
+    if any(word in text for word in BACKWARD):
+        return "back"
+    if any(word in text for word in FORWARD):
+        return "forward"
+    return "neutral"
+
+
+def normalise(chapter: str) -> tuple[int, str]:
+    """Move a single lead-in line so the caption and its fence become a pair.
+
+    `caption · blank · prose · blank · fence` is the shape that keeps 96 figures from
+    getting a picture. Moving the prose to the side it points at (see `lead_in_kind`)
+    leaves the sentence true and lets the picture sit under the caption.
+    """
+    path = os.path.join(_config.MANUSCRIPT_DIR, chapter)
+    lines = _fsutil.read_text(path).split("\n")
+    moved = back = forward = 0
+    for index in range(len(lines) - 1, -1, -1):
+        match = _mdutil.FIGURE_CAPTION_RE.match(lines[index].strip())
+        if not match or _picture_follows(lines, index):
+            continue
+        offset = index + 1
+        while offset < len(lines) and not lines[offset].strip():
+            offset += 1
+        if offset >= len(lines) or lines[offset].strip().startswith("```"):
+            continue
+        fence = offset
+        while fence < len(lines) and not lines[fence].strip().startswith("```"):
+            fence += 1
+        if fence >= len(lines) or fence - offset > 3:
+            continue
+        sentence = lines.pop(offset)
+        kind = lead_in_kind(sentence)
+        if kind == "back":
+            lines.insert(fence, sentence)  # after the fence that closed where it was
+            back += 1
+        else:
+            lines.insert(index, sentence)
+            forward += kind == "forward"
+        moved += 1
+    _fsutil.write_text(path, "\n".join(lines))
+    return moved, f"{chapter}: 移动 {moved} 句（向前引用 {forward}、向后引用 {back}）"
+
+
 def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 

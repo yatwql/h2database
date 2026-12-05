@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="560" viewBox="0 0 720 560">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="104" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="24">SELECT 列: a, b                                </text>
+<rect x="104" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">WHERE 条件列: a, c                               </text>
+<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="76">全部所需列: {a, b, c}                              </text>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">IDX_A(a): 包含 {a} → 缺少 b, c → 需回表              </text>
+<rect x="104" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="128">IDX_A_B(a, b): 包含 {a, b} → 缺少 c → 需回表         </text>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="154">IDX_A_C(a, c): 包含 {a, c} → 缺少 b → 需回表         </text>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">IDX_A_B_C(a, b, c): 包含 {a, b, c} → 覆盖扫描!      </text>
+<rect x="48" y="192" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="206">┘</text>
+<rect x="48" y="218" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="232">┤</text>
+<rect x="48" y="244" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="258">┘</text>
+</g>
+</svg>

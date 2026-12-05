@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="456" viewBox="0 0 720 456">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="188" y="10" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="24">对每行, 通过索引查找 T2.ref_id → 平均 1 行          │</text>
+<rect x="132" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="50">对每对 (T1, T2), 通过索引查找 T3.ref_id → 平均 0.1 行    │</text>
+<rect x="132" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="76">对每对 (T1, T2, T3), 通过索引查找 T4.ref_id → 平均 0.01行│</text>
+<rect x="48" y="88" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="102">┘</text>
+<rect x="188" y="114" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="128">对每行, 全表扫描 T3 (无索引可用) → 10000 行/次      │</text>
+<rect x="132" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="154">对每对 (T4, T3), 全表扫描 T2 → 1000 行/次              </text>
+<rect x="132" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="180">对每对 (T4, T3, T2), 全表扫描 T1 → 100 行/次           </text>
+<rect x="48" y="192" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="206">┘</text>
+</g>
+</svg>

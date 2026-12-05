@@ -83,9 +83,12 @@
 
 > 如图 3-1 所示，**说明**：Server层与JDBC层同属接入层，是两种并行的外部访问入口。JDBC层处理标准JDBC协议调用，Server层处理TCP/PostgreSQL/Web协议请求，二者均直接依赖engine层，不存在先后依赖关系。
 
+如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
 **图 3-2: 核心包编译期依赖关系矩阵**
 
-如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
+
+![图 3-2: 核心包编译期依赖关系矩阵](assets/diagrams/fig-3-2.svg)
+<!-- ascii-fallback -->
 
 ```text
 ┌─────────────────┬─────────────────────────────────────────────────────────────────────────────┐
@@ -570,9 +573,12 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 图 3-12 讲 `commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令，只有参数或结构变化才触发重新编译。
 
+  JdbcConnection.prepareStatement(sql)
 **图 3-12: 命令缓存与重新编译机制**
 
-  JdbcConnection.prepareStatement(sql)
+
+![图 3-12: 命令缓存与重新编译机制](assets/diagrams/fig-3-12.svg)
+<!-- ascii-fallback -->
 
 ```text
        │
@@ -1359,9 +1365,12 @@ T2: ──────BEGIN───────────R.update()───�
     优先淘汰 Q 队尾的 HIR → 缓存未命中时, 加载到 Q 队首
 ```
 
+如图 3-30 所示，访问序列: A, B, C, D, E, F, A, G, H, I, J, K, A  (缓存容量=4)
 **图 3-30: LRU vs LIRS 缓存策略对比**
 
-如图 3-30 所示，访问序列: A, B, C, D, E, F, A, G, H, I, J, K, A  (缓存容量=4)
+
+![图 3-30: LRU vs LIRS 缓存策略对比](assets/diagrams/fig-3-30.svg)
+<!-- ascii-fallback -->
 
 ```text
 LRU 行为:
@@ -2244,9 +2253,12 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 
+  系统启动时:
 **图 3-49: 模式函数注册与运行时解析**
 
-  系统启动时:
+
+![图 3-49: 模式函数注册与运行时解析](assets/diagrams/fig-3-49.svg)
+<!-- ascii-fallback -->
 
 ```text
   ┌─────────────────────────────────────────────┐
