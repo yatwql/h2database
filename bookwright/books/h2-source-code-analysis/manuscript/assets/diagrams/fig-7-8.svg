@@ -74,11 +74,11 @@
 <text x="558.0" y="328">command.query(maxRows)</text>
 <text x="37.2" y="344">│←──────────────────────────────────────────────────────────│</text>
 <text x="12.0" y="376">如图</text>
-<text x="54.0" y="376">7-66</text>
-<text x="96.0" y="376">所示，PreparedStatement</text>
-<text x="297.6" y="376">生命周期</text>
-<text x="373.2" y="376">(一次编译,</text>
-<text x="465.6" y="376">多次执行):</text>
+<text x="54.0" y="376">7-9</text>
+<text x="87.6" y="376">所示，PreparedStatement</text>
+<text x="289.2" y="376">生命周期</text>
+<text x="364.8" y="376">(一次编译,</text>
+<text x="457.2" y="376">多次执行):</text>
 <text x="20.4" y="392">客户端</text>
 <text x="516.0" y="392">H2</text>
 <text x="541.2" y="392">内核</text>
