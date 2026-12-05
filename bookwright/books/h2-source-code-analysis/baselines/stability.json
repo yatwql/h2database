@@ -7,9 +7,9 @@
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
   "artifacts": {
     "pdf-print": {
-      "pages": 830,
-      "bytes": 6223507,
-      "chars": 1330490,
+      "pages": 825,
+      "bytes": 6226242,
+      "chars": 1338150,
       "cjk": 0,
       "lines": 48.0,
       "prose_pt": 9.7,
@@ -17,7 +17,7 @@
     },
     "epub": {
       "pages": 0.0,
-      "bytes": 759073.0,
+      "bytes": 752644.0,
       "chars": 901154.0,
       "cjk": 212606.0,
       "lines": 0.0,
@@ -26,8 +26,8 @@
     },
     "html": {
       "pages": 0.0,
-      "bytes": 3254438.0,
-      "chars": 872120.0,
+      "bytes": 3191888.0,
+      "chars": 872118.0,
       "cjk": 215252.0,
       "lines": 0.0,
       "prose_pt": 0.0,
@@ -43,13 +43,13 @@
       "pitch": 0.0
     },
     "pdf": {
-      "pages": 855,
-      "bytes": 6153248,
-      "chars": 1326105,
+      "pages": 853,
+      "bytes": 6156173,
+      "chars": 1282912,
       "cjk": 0,
-      "lines": 50.0,
+      "lines": 49.0,
       "prose_pt": 12.0,
-      "pitch": 1.54
+      "pitch": 1.55
     }
   }
 }
