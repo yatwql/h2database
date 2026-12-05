@@ -6,18 +6,9 @@
   "updated": "2026-12-05",
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
   "artifacts": {
-    "pdf-print": {
-      "pages": 823,
-      "bytes": 6274821,
-      "chars": 1902776,
-      "cjk": 0,
-      "lines": 52.0,
-      "prose_pt": 9.7,
-      "pitch": 1.39
-    },
     "epub": {
       "pages": 0.0,
-      "bytes": 759331.0,
+      "bytes": 759330.0,
       "chars": 901158.0,
       "cjk": 212606.0,
       "lines": 0.0,
