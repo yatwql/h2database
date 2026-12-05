@@ -548,7 +548,7 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
 
-如图 3-12 所示。
+图 3-12 讲 `commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令，只有参数或结构变化才触发重新编译。
 
 **图 3-12: 命令缓存与重新编译机制**
 
@@ -720,7 +720,7 @@ Table (抽象)
 TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ```
 
-如图 3-16 所示。
+图 3-16 以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描，内层按索引逐行探测。
 
 
 **图 3-16: TableFilter 连接执行时序**
