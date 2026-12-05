@@ -126,6 +126,8 @@ class ContractTest(unittest.TestCase):
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
+
+
 class DetachedSourceTest(unittest.TestCase):
     """A caption whose drawing sits far away reads as a caption with no figure."""
 

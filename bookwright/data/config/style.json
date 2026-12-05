@@ -246,5 +246,8 @@
   },
   "repetition": {
     "max_same_shape": 20
+  },
+  "figures": {
+    "source_max_gap": 6
   }
 }

@@ -171,9 +171,14 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
 
 
 def figure_gap() -> int:
-    """`[toolchain] figure_source_max_gap`: how far below its caption a drawing may sit."""
+    """`style.json [figures] source_max_gap`: how far from its caption a drawing may sit.
+
+    A book's setting, not the toolchain's: how tightly a figure is bound to its caption is
+    a judgement about this manuscript's prose, and another book may want a looser one.
+    """
+    value = (_config.STYLE_POLICY.get("figures") or {}).get("source_max_gap", 6)
     try:
-        return int(_config.THRESHOLDS.get("figure_source_max_gap", 6) or 6)
+        return int(value or 0) or 6
     except (TypeError, ValueError):
         return 6
 
