@@ -376,8 +376,6 @@ Optimizer.calculateBestPlan() 决策树：
 图 6-70 用 3 表查询列出全部 6 个排列及各自成本，暴力枚举的代价一目了然。
 
 
-**图 6-70: 暴力枚举排列示意图**
-
 场景: 3 表查询 (t1, t2, t3)，3! = 6 个排列
 
   FROM t1, t2, t3 WHERE t1.a = t2.b AND t2.c = t3.d
@@ -424,6 +422,12 @@ Optimizer.calculateBestPlan() 决策树：
   采用经典算法：从右向左找第一个降序对，交换并反转后缀
 
 **排列枚举的剪枝优化：**
+
+**图 6-70: 暴力枚举排列示意图**
+
+
+![图 6-70: 暴力枚举排列示意图](assets/diagrams/fig-6-70.svg)
+<!-- ascii-fallback -->
 
 ```text
 暴力枚举中的隐式剪枝——通过 cost early stop:
@@ -1971,12 +1975,16 @@ R-Tree 在不同维度数和查询类型下的性能评分 (6.1-10):
 
   维度      范围查询    最近邻     空间连接     kNN       适用场景
 
-**图 6-88: R-Tree 适用场景评分矩阵**
-
 **图 6-87: R-Tree 范围查询与最近邻查询路径**
 
 
 ![图 6-87: R-Tree 范围查询与最近邻查询路径](assets/diagrams/fig-6-87.svg)
+<!-- ascii-fallback -->
+
+**图 6-88: R-Tree 适用场景评分矩阵**
+
+
+![图 6-88: R-Tree 适用场景评分矩阵](assets/diagrams/fig-6-88.svg)
 <!-- ascii-fallback -->
 
 ```text

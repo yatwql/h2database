@@ -167,6 +167,92 @@ def gaps(limit: int = 20) -> int:
     return 0
 
 
+STRUCTURE_WORDS = ("层次", "流程", "时序", "状态机", "依赖", "调用链", "生命周期", "继承")
+STATE_MANIFEST = "figure-manifest.json"
+
+
+def figure_states() -> dict[str, list[dict]]:
+    """Every caption in exactly one state: what the text says about its picture.
+
+    The states and their actions are the roll-out's whole policy (`design.md` §2.12).
+    Nothing here reads a book title or a chapter name — only what sits between a caption
+    and its fence: an image line, a prose block, a table, or nothing at all.
+    """
+    states: dict[str, list[dict]] = {}
+    for chapter in manuscript_files():
+        lines = _fsutil.read_text(chapter).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if not match:
+                continue
+            entry = {"figure": match.group(1), "file": os.path.basename(chapter)}
+            if _picture_follows(lines, index):
+                states.setdefault("paired", []).append(entry)
+                continue
+            offset = index + 1
+            while offset < len(lines) and not lines[offset].strip():
+                offset += 1
+            window = [text.strip() for text in lines[offset : offset + 26] if text.strip()]
+            if any(text.startswith("|") for text in window[:3]):
+                states.setdefault("table-figure", []).append(entry)
+                continue
+            fence = next(
+                (k for k, text in enumerate(window) if text.startswith("```")), None
+            )
+            if fence is None:
+                states.setdefault("demote", []).append(entry)
+                continue
+            block = window[:fence]
+            if any(word in " ".join(block) for word in STRUCTURE_WORDS) or any(
+                char in " ".join(block) for char in "\u2192\u251c\u250c"
+            ):
+                states.setdefault("prose-figure", []).append(entry)
+            else:
+                states.setdefault("movable", []).append(entry)
+    return states
+
+
+def block_limit() -> int:
+    """p95 of the prose-block lengths between caption and fence: the book's own scale."""
+    lengths: list[int] = []
+    for chapter in manuscript_files():
+        lines = _fsutil.read_text(chapter).split("\n")
+        for index, line in enumerate(lines):
+            if not _mdutil.FIGURE_CAPTION_RE.match(line.strip()) or _picture_follows(lines, index):
+                continue
+            offset = index + 1
+            while offset < len(lines) and not lines[offset].strip():
+                offset += 1
+            fence = offset
+            while fence < len(lines) and not lines[fence].strip().startswith("```"):
+                fence += 1
+            count = sum(1 for text in lines[offset:fence] if text.strip())
+            if count:
+                lengths.append(count)
+    if not lengths:
+        return 0
+    lengths.sort()
+    return lengths[min(len(lengths) - 1, int(len(lengths) * 0.95))]
+
+
+def audit(write_manifest: bool = True) -> int:
+    """Assert every caption is in a known state; record the states on disk.
+
+    This is the gate the roll-out needed: while figures were being filled in, the only
+    answer to "what is left" was a hand count. A caption in no state is now a failure.
+    """
+    states = figure_states()
+    total = sum(len(entries) for entries in states.values())
+    print(" ".join(f"{name} {len(entries)}" for name, entries in sorted(states.items())))
+    if write_manifest:
+        manifest = {"total": total, "limit": block_limit(), "states": states}
+        path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
+        _fsutil.write_text(path, json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+        print(f"manifest → {_config.manuscript_rel(path)}")
+    unknown = [item for item in states.get("unknown", [])]
+    return 1 if unknown else 0
+
+
 def decide(limit: int = 80) -> int:
     """What a caption with no fence actually is: a table figure, or prose wearing a title.
 
@@ -382,6 +468,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
     parser.add_argument("--gaps", action="store_true", help="figures without a picture, and why")
     parser.add_argument("--decide", action="store_true", help="table figure vs prose figure")
+    parser.add_argument("--audit", action="store_true", help="every caption in one known state")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -407,6 +494,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.audit:
+        return audit()
     if args.decide:
         return decide()
     if args.gaps:

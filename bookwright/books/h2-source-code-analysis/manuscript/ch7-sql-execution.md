@@ -430,8 +430,6 @@ JdbcStatement.executeQuery(sql)
   └─────────────────────────────────────────────┘
 ```
 
-**图 7-7: 各层间数据传递与格式转换**
-
 该图展示了 H2 数据库的经典分层架构。SQL 请求从最上层的应用层发起，依次穿透 Session 层、Command 层、Engine 层，最终到达底层的 Store 存储层。每一层都具有明确的职责边界和稳定的接口契约，层与层之间通过方法调用传递数据，体现了关注点分离的设计原则。
 
 各层职责详述如下：
@@ -458,6 +456,12 @@ JdbcStatement.executeQuery(sql)
 
 ![图 7-8: 两种 JDBC 语句的内部处理差异](assets/diagrams/fig-7-8.svg)
 <!-- ascii-fallback -->
+
+**图 7-7: 各层间数据传递与格式转换**
+
+![图 7-7: 各层间数据传递与格式转换](assets/diagrams/fig-7-7.svg)
+<!-- ascii-fallback -->
+
 ```text
 Statement 生命周期 (每次执行独立):
                                                      H2 内核
@@ -649,8 +653,6 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
     └─────────────────────────────────────────────────────┘
 ```
 
-**图 7-13: 锁可重入性在子查询中的应用**
-
 H2 采用 session 级互斥锁来保证线程安全，这一设计在简单性和并发性之间做出了明确的取舍：
 
 1. **锁的范围**：锁定粒度为单个 `SessionLocal` 实例。同一个 session 内的 SQL 执行是串行化的，但不同 session 之间的执行完全并行。这意味着如果应用使用连接池处理多个并发请求，每个请求使用不同的连接（即不同的 Session），则锁竞争几乎为零。
@@ -680,6 +682,9 @@ H2 的解析器（`Parser`）采用手写递归下降方式，没有使用 ANTLR
 ### 7.2.1 `SessionLocal.prepareCommand(String sql)`
 
 源码位置：`org/h2/engine/SessionLocal.java:560`
+
+**图 7-13: 锁可重入性在子查询中的应用**
+
 
 ```java
 public CommandInterface prepareCommand(String sql) {
@@ -3854,8 +3859,6 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
     └── 根节点: 返回最终布尔结果
 ```
 
-**图 7-77: 表达式树深度优先遍历求值**
-
 该图以具体示例展示了 `ConditionAndOr.getValue()` 如何递归驱动整个表达式树的求值。求值过程遵循深度优先、自底向上的策略：
 
 1. 根节点 `ConditionAndOr(AND)` 首先对左子树 `Comparison(BIGGER)` 求值。`Comparison.getValue()` 先对左右子表达式递归求值，然后执行比较操作。左子表达式 `ExpressionColumn(t.age)` 从当前行的 `TableFilter` 读取列值（25），右子表达式 `ValueExpression(18)` 直接返回常量值，比较结果为 TRUE。
@@ -3884,6 +3887,12 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 
 ![图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用](assets/diagrams/fig-7-78.svg)
 <!-- ascii-fallback -->
+
+**图 7-77: 表达式树深度优先遍历求值**
+
+![图 7-77: 表达式树深度优先遍历求值](assets/diagrams/fig-7-77.svg)
+<!-- ascii-fallback -->
+
 ```text
 短路求值控制流:
 

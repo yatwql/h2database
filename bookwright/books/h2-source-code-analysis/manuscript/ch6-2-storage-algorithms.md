@@ -3032,11 +3032,15 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
 
   树高度
 
-**图 6-53: 树高度与数据量的关系及 keysPerPage 的影响**
-
 **图 6-52: 分裂与合并的非对称性对比**
 
 ![图 6-52: 分裂与合并的非对称性对比](assets/diagrams/fig-6-52.svg)
+<!-- ascii-fallback -->
+
+**图 6-53: 树高度与数据量的关系及 keysPerPage 的影响**
+
+
+![图 6-53: 树高度与数据量的关系及 keysPerPage 的影响](assets/diagrams/fig-6-53.svg)
 <!-- ascii-fallback -->
 
 ```text
