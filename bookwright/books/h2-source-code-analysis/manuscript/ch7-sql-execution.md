@@ -299,6 +299,8 @@ JdbcStatement.executeQuery(sql)
 
 **图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构**
 
+![图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构](assets/diagrams/fig-7-5.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                          应用层 (客户端代码)                               │
@@ -3568,6 +3570,8 @@ Expression 子类求值特征对比
 
 **图 7-75: 一条复杂 WHERE 条件的递归求值完整过程**
 
+![图 7-75: 一条复杂 WHERE 条件的递归求值完整过程](assets/diagrams/fig-7-75.svg)
+<!-- ascii-fallback -->
 ```text
 表达式树递归求值示例
 

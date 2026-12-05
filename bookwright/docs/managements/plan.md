@@ -69,7 +69,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 
 **现状**：未开始，且前置是一个产品决策——把复杂流程从 ASCII 换成分层结构化表达，要先决定载体（SVG / 位图 / 布局引擎自绘）与随之而来的验证方式（`verify_pdf` 目前只认文字层与字体），这两条不定，写再多生成器也只是换一种 ASCII。已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
-**已落地**：阶段 1–4 判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧新增 `IMAGES` 判据——图片资源数 == 合并稿图片引用数，并且 `to_epub.py` 补了 `--resource-path`，此前 EPUB 只写引用不打包图）；阶段 5 把两张图以图片形态入书出货：HTML +1.32%、EPUB −0.11%、标准版 PDF −1 页、印刷版 0 页，PDF 与 EPUB 两个出口校验、`diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。**剩余**：铺开范围与节奏。
+**已落地**：阶段 1–4 判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧新增 `IMAGES` 判据——图片资源数 == 合并稿图片引用数，并且 `to_epub.py` 补了 `--resource-path`，此前 EPUB 只写引用不打包图）；阶段 5 把两张图以图片形态入书出货：HTML +1.32%、EPUB −0.11%、标准版 PDF −1 页、印刷版 0 页，PDF 与 EPUB 两个出口校验、`diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。**第一批已铺开**：`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB/850 页、印刷版 +1 页（823），`diagram_assets.py --check` 逐字节一致。**剩余**：按画法（结构重画 vs 逐字矢量化）决定后续铺开的规模上限。
 **动作**：按 `docs/plan/diagram-upgrade/plan.md` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），
 先挑 2 张最拥挤的流程图改为 SVG，验证三个出口与既有门禁后再决定是否铺开。**前置评估已记**：收益与代价的五个实测读数（930 个 ```text 围栏、24,727 行、599 条图注、848 页 / 6.16 MB / 上限 12 MB）与「四项读数不过就停在试点」的判据见 `docs/plan/diagram-upgrade/design.md` §6.5。
 **验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
