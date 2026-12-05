@@ -103,6 +103,15 @@ class ContractTest(unittest.TestCase):
         # 图 1-2 is never cited; 图 1-1 is (its own prose走过一遍)
         self.assertIn(2, uncited)
 
+    def test_a_reference_to_a_figure_that_does_not_exist_is_reported(self):
+        """Renumbering rewrites prose but not the numbers drawn inside an art block."""
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲") + PROSE.format(chapter=1, number=1) + "如图 1-9 所示，乙。\n\n",
+        )
+        found = self.mod.dangling_problems(self.mod.figures())
+        self.assertEqual([(item["chapter"], item["number"]) for item in found], [(1, 9)])
+
     def test_the_report_counts_every_kind(self):
         self.write(
             os.path.basename(self.chapter),

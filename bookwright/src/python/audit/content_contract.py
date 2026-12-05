@@ -183,6 +183,33 @@ def citation_problems(found: list[Figure]) -> list[dict]:
     return uncited
 
 
+def dangling_problems(found: list[Figure]) -> list[dict]:
+    """A reference to a figure that does not exist.
+
+    Renumbering rewrites prose but deliberately leaves the numbers drawn *inside* an
+    ASCII block alone — they are part of the picture. A citation there can therefore
+    outlive the figure it named, which is exactly the case a renumber has to report.
+    """
+    known = {(chapter, number) for _path, chapter, number, _title in found}
+    out: list[dict] = []
+    seen: set[tuple[int, int]] = set()
+    for path in chapters_in_order():
+        for match in REFERENCE_RE.finditer(_fsutil.read_text(path)):
+            key = _split_id(match.group(1))
+            if key[0] < 0 or key in known or key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                {
+                    "kind": "DANGLING",
+                    "chapter": key[0],
+                    "number": key[1],
+                    "detail": f"{os.path.basename(path)} 引用了不存在的图 {key[0]}-{key[1]}",
+                }
+            )
+    return out
+
+
 def check() -> dict:
     found = figures()
     bodies = sources()
@@ -191,6 +218,7 @@ def check() -> dict:
         "order": order_problems(found),
         "sources": source_problems(found, bodies),
         "uncited": citation_problems(found),
+        "dangling": dangling_problems(found),
     }
 
 
@@ -200,13 +228,15 @@ def render(report: dict) -> None:
     print(
         f"手稿契约审计  图 {report['figures']} 条："
         f"图号顺序 {len(report['order'])} 章 · 图源错配 {len(report['sources'])} 处 · "
-        f"未被引用 {len(report['uncited'])} 处"
+        f"未被引用 {len(report['uncited'])} 处 · 悬空引用 {len(report['dangling'])} 处"
     )
     print("=" * 72)
     for item in report["order"]:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
+    for item in report["dangling"][:10]:
+        print(f"  [DANGLING] {item['detail']}")
     for item in report["uncited"][:10]:
         print(f"  [UNCITED] 图 {item['chapter']}-{item['number']} {item['detail']}")
     if total == 0:
@@ -227,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         render(report)
-    found = len(report["order"]) + len(report["sources"])
+    found = len(report["order"]) + len(report["sources"]) + len(report["dangling"])
     return 1 if (args.strict and found) else 0
 
 

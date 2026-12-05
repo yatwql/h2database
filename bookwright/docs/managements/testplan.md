@@ -131,7 +131,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 延伸思考 | 12 章全部含 `## N.X 延伸思考`；每章与全书的题量达下限（取值见配置）；每题含难度/题型 emoji + 提示行 + 含锚点的回顾行 | `structure.py`、`exercises.py` | P2 |
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
-| 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；每条图有正文引用（advisory） | `content_contract.py` | P2 |
+| 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；引用必须指向存在的图；每条图有正文引用（advisory） | `content_contract.py` | P2 |
 
 > **边界**：手稿内容（图号顺序、图注与图源是否配对、有没有图没人引用）由**内容门禁**判定，
 > 不写进 `src/test/`——工具链的单测只回答「工具对不对」，一本书的正文状态不该让工具链的套件变红。
