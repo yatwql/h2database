@@ -1,196 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="552" viewBox="0 0 612 552">
-<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="872" viewBox="0 0 720 872">
+<desc>Generated from the manuscript figure: structural flow.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
-<text x="12" y="40">│</text>
-<text x="171.6" y="40">TableFilter.getBestPlanItem()</text>
-<text x="423.6" y="40">流程</text>
-<text x="591.6" y="40">│</text>
-<text x="12" y="56">│</text>
-<text x="574.8" y="56">│</text>
-<text x="12" y="72">│</text>
-<text x="37.2" y="72">SQL:</text>
-<text x="79.2" y="72">SELECT</text>
-<text x="138" y="72">*</text>
-<text x="154.8" y="72">FROM</text>
-<text x="196.8" y="72">t</text>
-<text x="213.6" y="72">WHERE</text>
-<text x="264" y="72">a</text>
-<text x="280.8" y="72">=</text>
-<text x="297.6" y="72">10</text>
-<text x="322.8" y="72">AND</text>
-<text x="356.4" y="72">b</text>
-<text x="373.2" y="72">&gt;</text>
-<text x="390" y="72">5</text>
-<text x="406.8" y="72">ORDER</text>
-<text x="457.2" y="72">BY</text>
-<text x="482.4" y="72">c</text>
-<text x="566.4" y="72">│</text>
-<text x="12" y="88">│</text>
-<text x="574.8" y="88">│</text>
-<text x="12" y="104">│</text>
-<text x="37.2" y="104">TableFilter.findBestIndex(session)</text>
-<text x="574.8" y="104">│</text>
-<text x="12" y="120">│</text>
-<text x="62.4" y="120">│</text>
-<text x="566.4" y="120">│</text>
-<text x="12" y="136">│</text>
-<text x="62.4" y="136">①</text>
-<text x="79.2" y="136">获取表的所有索引</text>
-<text x="574.8" y="136">│</text>
-<text x="12" y="152">│</text>
-<text x="62.4" y="152">│</text>
-<text x="87.6" y="152">table.getIndexes()</text>
-<text x="247.2" y="152">→</text>
-<text x="264" y="152">[PRIMARY(a),</text>
-<text x="373.2" y="152">IDX_B(b),</text>
-<text x="457.2" y="152">IDX_C(c)]</text>
-<text x="558" y="152">│</text>
-<text x="12" y="168">│</text>
-<text x="62.4" y="168">│</text>
-<text x="566.4" y="168">│</text>
-<text x="12" y="184">│</text>
-<text x="62.4" y="184">②</text>
-<text x="79.2" y="184">对每个索引,</text>
-<text x="180" y="184">评估</text>
-<text x="222" y="184">WHERE</text>
-<text x="272.4" y="184">条件中可用的</text>
-<text x="381.6" y="184">IndexCondition</text>
-<text x="566.4" y="184">│</text>
-<text x="12" y="200">│</text>
-<text x="62.4" y="200">│</text>
-<text x="566.4" y="200">│</text>
-<text x="12" y="216">│</text>
-<text x="62.4" y="216">│</text>
-<text x="87.6" y="216">PRIMARY(a):</text>
-<text x="188.4" y="216">a</text>
-<text x="205.2" y="216">=</text>
-<text x="222" y="216">10</text>
-<text x="247.2" y="216">→</text>
-<text x="264" y="216">EQUALITY</text>
-<text x="339.6" y="216">→</text>
-<text x="356.4" y="216">cost</text>
-<text x="398.4" y="216">=</text>
-<text x="415.2" y="216">1</text>
-<text x="432" y="216">行</text>
-<text x="566.4" y="216">│</text>
-<text x="12" y="232">│</text>
-<text x="62.4" y="232">│</text>
-<text x="87.6" y="232">IDX_B(b):</text>
-<text x="188.4" y="232">b</text>
-<text x="205.2" y="232">&gt;</text>
-<text x="222" y="232">5</text>
-<text x="247.2" y="232">→</text>
-<text x="264" y="232">RANGE</text>
-<text x="331.2" y="232">→</text>
-<text x="348" y="232">cost</text>
-<text x="390" y="232">=</text>
-<text x="406.8" y="232">50</text>
-<text x="432" y="232">行</text>
-<text x="457.2" y="232">(估算)</text>
-<text x="558" y="232">│</text>
-<text x="12" y="248">│</text>
-<text x="62.4" y="248">│</text>
-<text x="87.6" y="248">IDX_C(c):</text>
-<text x="188.4" y="248">无匹配</text>
-<text x="247.2" y="248">→</text>
-<text x="264" y="248">SCAN</text>
-<text x="331.2" y="248">→</text>
-<text x="348" y="248">cost</text>
-<text x="390" y="248">=</text>
-<text x="406.8" y="248">1000</text>
-<text x="448.8" y="248">行</text>
-<text x="474" y="248">(全表)</text>
-<text x="566.4" y="248">│</text>
-<text x="12" y="264">│</text>
-<text x="62.4" y="264">│</text>
-<text x="566.4" y="264">│</text>
-<text x="12" y="280">│</text>
-<text x="62.4" y="280">③</text>
-<text x="79.2" y="280">选择代价最小的索引</text>
-<text x="574.8" y="280">│</text>
-<text x="12" y="296">│</text>
-<text x="62.4" y="296">│</text>
-<text x="87.6" y="296">选</text>
-<text x="112.8" y="296">PRIMARY(a),</text>
-<text x="213.6" y="296">cost</text>
-<text x="255.6" y="296">=</text>
-<text x="272.4" y="296">1</text>
-<text x="574.8" y="296">│</text>
-<text x="12" y="312">│</text>
-<text x="62.4" y="312">│</text>
-<text x="566.4" y="312">│</text>
-<text x="12" y="328">│</text>
-<text x="62.4" y="328">④</text>
-<text x="79.2" y="328">创建</text>
-<text x="121.2" y="328">PlanItem:</text>
-<text x="205.2" y="328">PRIMARY(a)</text>
-<text x="297.6" y="328">+</text>
-<text x="314.4" y="328">condition(a=10)</text>
-<text x="566.4" y="328">│</text>
-<text x="12" y="344">│</text>
-<text x="62.4" y="344">│</text>
-<text x="566.4" y="344">│</text>
-<text x="12" y="360">│</text>
-<text x="62.4" y="360">⑤</text>
-<text x="79.2" y="360">剩余的</text>
-<text x="138" y="360">WHERE</text>
-<text x="188.4" y="360">条件</text>
-<text x="230.4" y="360">(b</text>
-<text x="255.6" y="360">&gt;</text>
-<text x="272.4" y="360">5)</text>
-<text x="297.6" y="360">作为</text>
-<text x="339.6" y="360">filter</text>
-<text x="398.4" y="360">保留</text>
-<text x="566.4" y="360">│</text>
-<text x="12" y="376">│</text>
-<text x="62.4" y="376">│</text>
-<text x="566.4" y="376">│</text>
-<text x="12" y="392">│</text>
-<text x="37.2" y="392">执行时:</text>
-<text x="574.8" y="392">│</text>
-<text x="12" y="408">│</text>
-<text x="62.4" y="408">IndexCursor.find(session,</text>
-<text x="280.8" y="408">indexConditions)</text>
-<text x="574.8" y="408">│</text>
-<text x="12" y="424">│</text>
-<text x="87.6" y="424">→</text>
-<text x="104.4" y="424">MVMap.get(10)</text>
-<text x="222" y="424">→</text>
-<text x="238.8" y="424">Row</text>
-<text x="566.4" y="424">│</text>
-<text x="12" y="440">│</text>
-<text x="87.6" y="440">→</text>
-<text x="104.4" y="440">检查</text>
-<text x="146.4" y="440">Row.b</text>
-<text x="196.8" y="440">&gt;</text>
-<text x="213.6" y="440">5</text>
-<text x="230.4" y="440">?</text>
-<text x="247.2" y="440">返回</text>
-<text x="289.2" y="440">:</text>
-<text x="306" y="440">跳过</text>
-<text x="574.8" y="440">│</text>
-<text x="12" y="456">│</text>
-<text x="574.8" y="456">│</text>
-<text x="12" y="472">│</text>
-<text x="37.2" y="472">源码参考:</text>
-<text x="583.2" y="472">│</text>
-<text x="12" y="488">│</text>
-<text x="37.2" y="488">org/h2/table/TableFilter.java</text>
-<text x="306" y="488">(约</text>
-<text x="339.6" y="488">1300</text>
-<text x="381.6" y="488">行)</text>
-<text x="574.8" y="488">│</text>
-<text x="12" y="504">│</text>
-<text x="37.2" y="504">org/h2/table/Plan.java</text>
-<text x="306" y="504">(约</text>
-<text x="339.6" y="504">150</text>
-<text x="373.2" y="504">行)</text>
-<text x="566.4" y="504">│</text>
-<text x="12" y="520">│</text>
-<text x="37.2" y="520">org/h2/index/IndexCondition.java(约</text>
-<text x="339.6" y="520">650</text>
-<text x="373.2" y="520">行)</text>
-<text x="566.4" y="520">│</text>
-<text x="12" y="536">└─────────────────────────────────────────────────────────────────┘</text>
-</g></svg>
+<rect x="20" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="28" y="52">┌───────────────</text>
+<rect x="170" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="178" y="52">[PRIMARY(a), IDX</text>
+<line x1="150" y1="47" x2="166" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="320" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="328" y="52">EQUALITY</text>
+<line x1="300" y1="47" x2="316" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="470" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="478" y="52">cost = 1 行      </text>
+<line x1="450" y1="47" x2="466" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="620" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="628" y="52">RANGE</text>
+<line x1="600" y1="47" x2="616" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="770" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="778" y="52">cost = 50 行 (估算)</text>
+<line x1="750" y1="47" x2="766" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="920" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="928" y="52">SCAN</text>
+<line x1="900" y1="47" x2="916" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1070" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1078" y="52">cost = 1000 行 (全</text>
+<line x1="1050" y1="47" x2="1066" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1220" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1228" y="52">MVMap.get(10)</text>
+<line x1="1200" y1="47" x2="1216" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1370" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1378" y="52">Row             </text>
+<line x1="1350" y1="47" x2="1366" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<rect x="1520" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<text x="1528" y="52">检查 Row.b &gt; 5 ? 返</text>
+<line x1="1500" y1="47" x2="1516" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+</g>
+</svg>

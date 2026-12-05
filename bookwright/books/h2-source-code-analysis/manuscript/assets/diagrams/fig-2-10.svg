@@ -1,204 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="620" height="744" viewBox="0 0 620 744">
-<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1860" viewBox="0 0 720 1860">
+<desc>Generated from the manuscript figure: structural tree.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<text x="12" y="24">Expression</text>
-<text x="104.4" y="24">(抽象基类)</text>
-<text x="28.8" y="40">│</text>
-<text x="54" y="40">implements</text>
-<text x="146.4" y="40">HasSQL,</text>
-<text x="213.6" y="40">Typed</text>
-<text x="28.8" y="56">│</text>
-<text x="28.8" y="72">├──</text>
-<text x="62.4" y="72">Operation1</text>
-<text x="154.8" y="72">(一元运算基类)</text>
-<text x="28.8" y="88">│</text>
-<text x="79.2" y="88">├──</text>
-<text x="112.8" y="88">UnaryOperation</text>
-<text x="297.6" y="88">──</text>
-<text x="322.8" y="88">负号(-),</text>
-<text x="398.4" y="88">NOT</text>
-<text x="28.8" y="104">│</text>
-<text x="79.2" y="104">├──</text>
-<text x="112.8" y="104">TableFunction</text>
-<text x="297.6" y="104">──</text>
-<text x="322.8" y="104">TABLE(...)</text>
-<text x="415.2" y="104">表值函数</text>
-<text x="28.8" y="120">│</text>
-<text x="79.2" y="120">└──</text>
-<text x="112.8" y="120">...</text>
-<text x="28.8" y="136">│</text>
-<text x="28.8" y="152">├──</text>
-<text x="62.4" y="152">Operation2</text>
-<text x="154.8" y="152">(二元运算基类)</text>
-<text x="28.8" y="168">│</text>
-<text x="79.2" y="168">├──</text>
-<text x="112.8" y="168">BinaryOperation</text>
-<text x="289.2" y="168">──</text>
-<text x="314.4" y="168">+,</text>
-<text x="339.6" y="168">-,</text>
-<text x="364.8" y="168">*,</text>
-<text x="390" y="168">/,</text>
-<text x="415.2" y="168">%</text>
-<text x="28.8" y="184">│</text>
-<text x="79.2" y="184">├──</text>
-<text x="112.8" y="184">CompareLike</text>
-<text x="289.2" y="184">──</text>
-<text x="314.4" y="184">LIKE/REGEXP</text>
-<text x="28.8" y="200">│</text>
-<text x="79.2" y="200">├──</text>
-<text x="112.8" y="200">BetweenPredicate</text>
-<text x="289.2" y="200">──</text>
-<text x="314.4" y="200">BETWEEN</text>
-<text x="28.8" y="216">│</text>
-<text x="79.2" y="216">└──</text>
-<text x="112.8" y="216">...</text>
-<text x="28.8" y="232">│</text>
-<text x="28.8" y="248">├──</text>
-<text x="62.4" y="248">OperationN</text>
-<text x="154.8" y="248">(N元运算基类)</text>
-<text x="28.8" y="264">│</text>
-<text x="79.2" y="264">├──</text>
-<text x="112.8" y="264">ConditionAndOrN</text>
-<text x="289.2" y="264">──</text>
-<text x="314.4" y="264">AND</text>
-<text x="348" y="264">/</text>
-<text x="364.8" y="264">OR</text>
-<text x="390" y="264">(短路求值)</text>
-<text x="28.8" y="280">│</text>
-<text x="79.2" y="280">├──</text>
-<text x="112.8" y="280">ConditionIn</text>
-<text x="289.2" y="280">──</text>
-<text x="314.4" y="280">IN</text>
-<text x="339.6" y="280">谓词</text>
-<text x="28.8" y="296">│</text>
-<text x="79.2" y="296">└──</text>
-<text x="112.8" y="296">Case</text>
-<text x="280.8" y="296">──</text>
-<text x="306" y="296">CASE</text>
-<text x="348" y="296">WHEN</text>
-<text x="390" y="296">...</text>
-<text x="423.6" y="296">THEN</text>
-<text x="465.6" y="296">...</text>
-<text x="499.2" y="296">END</text>
-<text x="28.8" y="312">│</text>
-<text x="28.8" y="328">├──</text>
-<text x="62.4" y="328">ValueExpression</text>
-<text x="196.8" y="328">(叶子节点)</text>
-<text x="28.8" y="344">│</text>
-<text x="79.2" y="344">└──</text>
-<text x="112.8" y="344">常量值,</text>
-<text x="180" y="344">如</text>
-<text x="205.2" y="344">NULL</text>
-<text x="247.2" y="344">/</text>
-<text x="264" y="344">1</text>
-<text x="280.8" y="344">/</text>
-<text x="297.6" y="344">'text'</text>
-<text x="28.8" y="360">│</text>
-<text x="28.8" y="376">├──</text>
-<text x="62.4" y="376">ExpressionColumn</text>
-<text x="205.2" y="376">(叶子节点)</text>
-<text x="28.8" y="392">│</text>
-<text x="79.2" y="392">└──</text>
-<text x="112.8" y="392">列引用:</text>
-<text x="180" y="392">t.column_name</text>
-<text x="28.8" y="408">│</text>
-<text x="28.8" y="424">├──</text>
-<text x="62.4" y="424">Parameter</text>
-<text x="146.4" y="424">(叶子节点)</text>
-<text x="28.8" y="440">│</text>
-<text x="79.2" y="440">└──</text>
-<text x="112.8" y="440">?</text>
-<text x="129.6" y="440">占位符,</text>
-<text x="196.8" y="440">执行时由</text>
-<text x="272.4" y="440">setXxx()</text>
-<text x="348" y="440">赋值</text>
-<text x="28.8" y="456">│</text>
-<text x="28.8" y="472">├──</text>
-<text x="62.4" y="472">Function</text>
-<text x="138" y="472">(函数基类)</text>
-<text x="28.8" y="488">│</text>
-<text x="79.2" y="488">├──</text>
-<text x="112.8" y="488">BuiltinFunctions</text>
-<text x="289.2" y="488">──</text>
-<text x="314.4" y="488">所有内置函数的注册入口</text>
-<text x="28.8" y="504">│</text>
-<text x="79.2" y="504">├──</text>
-<text x="112.8" y="504">CastSpecification</text>
-<text x="289.2" y="504">──</text>
-<text x="314.4" y="504">CAST</text>
-<text x="356.4" y="504">/</text>
-<text x="373.2" y="504">CONVERT</text>
-<text x="28.8" y="520">│</text>
-<text x="79.2" y="520">├──</text>
-<text x="112.8" y="520">StringFunction</text>
-<text x="289.2" y="520">──</text>
-<text x="314.4" y="520">字符串函数</text>
-<text x="28.8" y="536">│</text>
-<text x="79.2" y="536">├──</text>
-<text x="112.8" y="536">DateTimeFunction</text>
-<text x="289.2" y="536">──</text>
-<text x="314.4" y="536">日期时间函数</text>
-<text x="28.8" y="552">│</text>
-<text x="79.2" y="552">├──</text>
-<text x="112.8" y="552">MathFunction</text>
-<text x="289.2" y="552">──</text>
-<text x="314.4" y="552">数学函数</text>
-<text x="28.8" y="568">│</text>
-<text x="79.2" y="568">└──</text>
-<text x="112.8" y="568">...</text>
-<text x="28.8" y="584">│</text>
-<text x="28.8" y="600">└──</text>
-<text x="62.4" y="600">DataAnalysisOperation</text>
-<text x="247.2" y="600">(分析函数基类)</text>
-<text x="79.2" y="616">├──</text>
-<text x="112.8" y="616">AbstractAggregate</text>
-<text x="264" y="616">(聚合基类)</text>
-<text x="79.2" y="632">│</text>
-<text x="129.6" y="632">├──</text>
-<text x="163.2" y="632">Aggregate</text>
-<text x="339.6" y="632">──</text>
-<text x="364.8" y="632">COUNT</text>
-<text x="415.2" y="632">/</text>
-<text x="432" y="632">SUM</text>
-<text x="465.6" y="632">/</text>
-<text x="482.4" y="632">AVG</text>
-<text x="516" y="632">/</text>
-<text x="532.8" y="632">MIN</text>
-<text x="566.4" y="632">/</text>
-<text x="583.2" y="632">MAX</text>
-<text x="79.2" y="648">│</text>
-<text x="129.6" y="648">└──</text>
-<text x="163.2" y="648">AggregateData*</text>
-<text x="339.6" y="648">──</text>
-<text x="364.8" y="648">各聚合的中间数据收集器</text>
-<text x="79.2" y="664">├──</text>
-<text x="112.8" y="664">WindowFunction</text>
-<text x="289.2" y="664">──</text>
-<text x="314.4" y="664">ROW_NUMBER</text>
-<text x="406.8" y="664">/</text>
-<text x="423.6" y="664">RANK</text>
-<text x="465.6" y="664">/</text>
-<text x="482.4" y="664">DENSE_RANK</text>
-<text x="79.2" y="680">├──</text>
-<text x="112.8" y="680">LeadLagFunction</text>
-<text x="289.2" y="680">──</text>
-<text x="314.4" y="680">LEAD</text>
-<text x="356.4" y="680">/</text>
-<text x="373.2" y="680">LAG</text>
-<text x="79.2" y="696">├──</text>
-<text x="112.8" y="696">FirstLastValueFunction</text>
-<text x="306" y="696">──</text>
-<text x="331.2" y="696">FIRST_VALUE</text>
-<text x="432" y="696">/</text>
-<text x="448.8" y="696">LAST_VALUE</text>
-<text x="79.2" y="712">├──</text>
-<text x="112.8" y="712">NTileFunction</text>
-<text x="289.2" y="712">──</text>
-<text x="314.4" y="712">NTILE</text>
-<text x="79.2" y="728">└──</text>
-<text x="112.8" y="728">Window</text>
-<text x="171.6" y="728">/</text>
-<text x="188.4" y="728">WindowFrame</text>
-<text x="289.2" y="728">──</text>
-<text x="314.4" y="728">窗口帧定义</text>
-</g></svg>
+<rect x="48" y="10" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">Operation1 (一元运算基类)</text>
+<rect x="104" y="36" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="50">UnaryOperation        ── 负号(-), NOT</text>
+<rect x="104" y="62" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="76">TableFunction         ── TABLE(...) 表值函数</text>
+<rect x="104" y="88" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="102">...</text>
+<rect x="48" y="114" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="128">Operation2 (二元运算基类)</text>
+<rect x="104" y="140" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="154">BinaryOperation      ── +, -, *, /, %</text>
+<rect x="104" y="166" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="180">CompareLike          ── LIKE/REGEXP</text>
+<rect x="104" y="192" width="264" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="206">BetweenPredicate     ── BETWEEN</text>
+<rect x="104" y="218" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="232">...</text>
+<rect x="48" y="244" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="258">OperationN (N元运算基类)</text>
+<rect x="104" y="270" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="284">ConditionAndOrN      ── AND / OR (短路求值)</text>
+<rect x="104" y="296" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="310">ConditionIn          ── IN 谓词</text>
+<rect x="104" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="336">Case                ── CASE WHEN ... THEN ... </text>
+<rect x="48" y="348" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="362">ValueExpression (叶子节点)</text>
+<rect x="104" y="374" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="388">常量值, 如 NULL / 1 / 'text'</text>
+<rect x="48" y="400" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="414">ExpressionColumn (叶子节点)</text>
+<rect x="104" y="426" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="440">列引用: t.column_name</text>
+<rect x="48" y="452" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="466">Parameter (叶子节点)</text>
+<rect x="104" y="478" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="492">? 占位符, 执行时由 setXxx() 赋值</text>
+<rect x="48" y="504" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="518">Function (函数基类)</text>
+<rect x="104" y="530" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="544">BuiltinFunctions     ── 所有内置函数的注册入口</text>
+<rect x="104" y="556" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="570">CastSpecification    ── CAST / CONVERT</text>
+<rect x="104" y="582" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="596">StringFunction       ── 字符串函数</text>
+<rect x="104" y="608" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="622">DateTimeFunction     ── 日期时间函数</text>
+<rect x="104" y="634" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="648">MathFunction         ── 数学函数</text>
+<rect x="104" y="660" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="674">...</text>
+<rect x="48" y="686" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="700">DataAnalysisOperation (分析函数基类)</text>
+<rect x="104" y="712" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="726">AbstractAggregate (聚合基类)</text>
+<rect x="160" y="738" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="752">Aggregate            ── COUNT / SUM / AVG / MI</text>
+<rect x="160" y="764" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="168" y="778">AggregateData*       ── 各聚合的中间数据收集器</text>
+<rect x="104" y="790" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="804">WindowFunction       ── ROW_NUMBER / RANK / DE</text>
+<rect x="104" y="816" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="830">LeadLagFunction      ── LEAD / LAG</text>
+<rect x="104" y="842" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="856">FirstLastValueFunction ── FIRST_VALUE / LAST_V</text>
+<rect x="104" y="868" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="882">NTileFunction        ── NTILE</text>
+<rect x="104" y="894" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="908">Window / WindowFrame ── 窗口帧定义</text>
+</g>
+</svg>

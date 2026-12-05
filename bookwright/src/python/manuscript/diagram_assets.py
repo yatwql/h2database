@@ -167,12 +167,17 @@ def pairs(pattern: str | None = None) -> list[dict]:
 
 
 def expected_body(item: dict, paths: bool = False) -> str:
-    """The SVG this figure's fence should have produced."""
-    return (
-        svgfigures.from_text_with_paths(item["body"])
-        if paths
-        else svgfigures.from_text(item["body"])
-    )
+    """The SVG this figure's fence should have produced.
+
+    A shape the generator can derive (tree, layered stack, chain) is drawn as structure:
+    boxes and connectors cost a fraction of the per-run `<text>` elements a vectorised
+    copy needs. Everything else keeps the vectorised form, so the picture is still a
+    faithful rendering of the fence it belongs to.
+    """
+    if paths:
+        return svgfigures.from_text_with_paths(item["body"])
+    structural = svgfigures.structural_from_text(item["body"])
+    return structural or svgfigures.from_text(item["body"])
 
 
 def drift(pattern: str | None = None) -> list[dict]:

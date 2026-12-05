@@ -1,216 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="553" height="776" viewBox="0 0 553 776">
-<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1756" viewBox="0 0 720 1756">
+<desc>Generated from the manuscript figure: structural tree.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<text x="12" y="24">CommandInterface</text>
-<text x="154.8" y="24">(接口)</text>
-<text x="28.8" y="40">│</text>
-<text x="54" y="40">executeQuery()</text>
-<text x="180" y="40">/</text>
-<text x="196.8" y="40">executeUpdate()</text>
-<text x="331.2" y="40">/</text>
-<text x="348" y="40">getMetaData()</text>
-<text x="465.6" y="40">/</text>
-<text x="482.4" y="40">close()</text>
-<text x="28.8" y="56">│</text>
-<text x="28.8" y="72">├──</text>
-<text x="62.4" y="72">CommandContainer</text>
-<text x="28.8" y="88">│</text>
-<text x="87.6" y="88">│</text>
-<text x="112.8" y="88">包装</text>
-<text x="154.8" y="88">Prepared,</text>
-<text x="238.8" y="88">支持重编译</text>
-<text x="28.8" y="104">│</text>
-<text x="87.6" y="104">└──</text>
-<text x="121.2" y="104">prepared:</text>
-<text x="205.2" y="104">Prepared</text>
-<text x="28.8" y="120">│</text>
-<text x="28.8" y="136">└──</text>
-<text x="62.4" y="136">CommandRemote</text>
-<text x="180" y="136">(C/S</text>
-<text x="222" y="136">模式下远程命令代理)</text>
-<text x="12" y="168">Prepared</text>
-<text x="87.6" y="168">(抽象基类)</text>
-<text x="28.8" y="184">│</text>
-<text x="54" y="184">query()</text>
-<text x="121.2" y="184">/</text>
-<text x="138" y="184">update()</text>
-<text x="213.6" y="184">/</text>
-<text x="230.4" y="184">isQuery()</text>
-<text x="314.4" y="184">/</text>
-<text x="331.2" y="184">checkRights()</text>
-<text x="28.8" y="200">│</text>
-<text x="54" y="200">fields:</text>
-<text x="121.2" y="200">session,</text>
-<text x="196.8" y="200">command,</text>
-<text x="272.4" y="200">sql,</text>
-<text x="314.4" y="200">masks...</text>
-<text x="28.8" y="216">│</text>
-<text x="28.8" y="232">├──</text>
-<text x="62.4" y="232">Select</text>
-<text x="121.2" y="232">(2000+</text>
-<text x="180" y="232">行)</text>
-<text x="264" y="232">──</text>
-<text x="289.2" y="232">SELECT</text>
-<text x="348" y="232">查询</text>
-<text x="28.8" y="248">├──</text>
-<text x="62.4" y="248">SelectUnion</text>
-<text x="264" y="248">──</text>
-<text x="289.2" y="248">UNION</text>
-<text x="339.6" y="248">/</text>
-<text x="356.4" y="248">INTERSECT</text>
-<text x="440.4" y="248">/</text>
-<text x="457.2" y="248">EXCEPT</text>
-<text x="28.8" y="264">├──</text>
-<text x="62.4" y="264">Insert</text>
-<text x="264" y="264">──</text>
-<text x="289.2" y="264">INSERT</text>
-<text x="348" y="264">语句</text>
-<text x="28.8" y="280">├──</text>
-<text x="62.4" y="280">Update</text>
-<text x="264" y="280">──</text>
-<text x="289.2" y="280">UPDATE</text>
-<text x="348" y="280">语句</text>
-<text x="28.8" y="296">├──</text>
-<text x="62.4" y="296">Delete</text>
-<text x="264" y="296">──</text>
-<text x="289.2" y="296">DELETE</text>
-<text x="348" y="296">语句</text>
-<text x="28.8" y="312">├──</text>
-<text x="62.4" y="312">Merge</text>
-<text x="264" y="312">──</text>
-<text x="289.2" y="312">MERGE</text>
-<text x="339.6" y="312">语句</text>
-<text x="28.8" y="328">├──</text>
-<text x="62.4" y="328">MergeUsing</text>
-<text x="264" y="328">──</text>
-<text x="289.2" y="328">MERGE</text>
-<text x="339.6" y="328">USING</text>
-<text x="28.8" y="344">├──</text>
-<text x="62.4" y="344">Explain</text>
-<text x="264" y="344">──</text>
-<text x="289.2" y="344">EXPLAIN</text>
-<text x="356.4" y="344">PLAN</text>
-<text x="28.8" y="360">├──</text>
-<text x="62.4" y="360">Set</text>
-<text x="264" y="360">──</text>
-<text x="289.2" y="360">SET</text>
-<text x="322.8" y="360">语句</text>
-<text x="28.8" y="376">├──</text>
-<text x="62.4" y="376">TransactionCommand</text>
-<text x="264" y="376">──</text>
-<text x="289.2" y="376">COMMIT</text>
-<text x="348" y="376">/</text>
-<text x="364.8" y="376">ROLLBACK</text>
-<text x="440.4" y="376">/</text>
-<text x="457.2" y="376">SAVEPOINT</text>
-<text x="28.8" y="392">├──</text>
-<text x="62.4" y="392">Call</text>
-<text x="264" y="392">──</text>
-<text x="289.2" y="392">CALL</text>
-<text x="331.2" y="392">语句</text>
-<text x="28.8" y="408">├──</text>
-<text x="62.4" y="408">ExecuteImmediate</text>
-<text x="264" y="408">──</text>
-<text x="289.2" y="408">EXECUTE</text>
-<text x="356.4" y="408">IMMEDIATE</text>
-<text x="440.4" y="408">(动态</text>
-<text x="490.8" y="408">SQL)</text>
-<text x="28.8" y="424">│</text>
-<text x="28.8" y="440">├──</text>
-<text x="62.4" y="440">CreateTable</text>
-<text x="264" y="440">──</text>
-<text x="289.2" y="440">CREATE</text>
-<text x="348" y="440">TABLE</text>
-<text x="28.8" y="456">├──</text>
-<text x="62.4" y="456">CreateIndex</text>
-<text x="264" y="456">──</text>
-<text x="289.2" y="456">CREATE</text>
-<text x="348" y="456">INDEX</text>
-<text x="28.8" y="472">├──</text>
-<text x="62.4" y="472">CreateView</text>
-<text x="264" y="472">──</text>
-<text x="289.2" y="472">CREATE</text>
-<text x="348" y="472">VIEW</text>
-<text x="28.8" y="488">├──</text>
-<text x="62.4" y="488">CreateSchema</text>
-<text x="264" y="488">──</text>
-<text x="289.2" y="488">CREATE</text>
-<text x="348" y="488">SCHEMA</text>
-<text x="28.8" y="504">├──</text>
-<text x="62.4" y="504">CreateSequence</text>
-<text x="264" y="504">──</text>
-<text x="289.2" y="504">CREATE</text>
-<text x="348" y="504">SEQUENCE</text>
-<text x="28.8" y="520">├──</text>
-<text x="62.4" y="520">CreateTrigger</text>
-<text x="264" y="520">──</text>
-<text x="289.2" y="520">CREATE</text>
-<text x="348" y="520">TRIGGER</text>
-<text x="28.8" y="536">├──</text>
-<text x="62.4" y="536">CreateUser</text>
-<text x="264" y="536">──</text>
-<text x="289.2" y="536">CREATE</text>
-<text x="348" y="536">USER</text>
-<text x="28.8" y="552">├──</text>
-<text x="62.4" y="552">CreateRole</text>
-<text x="264" y="552">──</text>
-<text x="289.2" y="552">CREATE</text>
-<text x="348" y="552">ROLE</text>
-<text x="28.8" y="568">│</text>
-<text x="28.8" y="584">├──</text>
-<text x="62.4" y="584">AlterTable</text>
-<text x="264" y="584">──</text>
-<text x="289.2" y="584">ALTER</text>
-<text x="339.6" y="584">TABLE</text>
-<text x="28.8" y="600">├──</text>
-<text x="62.4" y="600">AlterTableAddConstraint</text>
-<text x="264" y="600">──</text>
-<text x="289.2" y="600">ALTER</text>
-<text x="339.6" y="600">TABLE</text>
-<text x="390" y="600">ADD</text>
-<text x="423.6" y="600">CONSTRAINT</text>
-<text x="28.8" y="616">├──</text>
-<text x="62.4" y="616">AlterIndexRename</text>
-<text x="264" y="616">──</text>
-<text x="289.2" y="616">ALTER</text>
-<text x="339.6" y="616">INDEX</text>
-<text x="390" y="616">RENAME</text>
-<text x="28.8" y="632">│</text>
-<text x="28.8" y="648">├──</text>
-<text x="62.4" y="648">DropTable</text>
-<text x="264" y="648">──</text>
-<text x="289.2" y="648">DROP</text>
-<text x="331.2" y="648">TABLE</text>
-<text x="28.8" y="664">├──</text>
-<text x="62.4" y="664">DropIndex</text>
-<text x="264" y="664">──</text>
-<text x="289.2" y="664">DROP</text>
-<text x="331.2" y="664">INDEX</text>
-<text x="28.8" y="680">├──</text>
-<text x="62.4" y="680">DropView</text>
-<text x="264" y="680">──</text>
-<text x="289.2" y="680">DROP</text>
-<text x="331.2" y="680">VIEW</text>
-<text x="28.8" y="696">│</text>
-<text x="28.8" y="712">├──</text>
-<text x="62.4" y="712">GrantRevoke</text>
-<text x="264" y="712">──</text>
-<text x="289.2" y="712">GRANT</text>
-<text x="339.6" y="712">/</text>
-<text x="356.4" y="712">REVOKE</text>
-<text x="28.8" y="728">├──</text>
-<text x="62.4" y="728">Analyze</text>
-<text x="264" y="728">──</text>
-<text x="289.2" y="728">ANALYZE</text>
-<text x="356.4" y="728">(统计信息收集)</text>
-<text x="28.8" y="744">├──</text>
-<text x="62.4" y="744">TruncateTable</text>
-<text x="264" y="744">──</text>
-<text x="289.2" y="744">TRUNCATE</text>
-<text x="364.8" y="744">TABLE</text>
-<text x="28.8" y="760">└──</text>
-<text x="62.4" y="760">CommentOn</text>
-<text x="264" y="760">──</text>
-<text x="289.2" y="760">COMMENT</text>
-<text x="356.4" y="760">ON</text>
-</g></svg>
+<rect x="48" y="10" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="24">CommandContainer</text>
+<rect x="132" y="36" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="50">prepared: Prepared</text>
+<rect x="48" y="62" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="76">CommandRemote (C/S 模式下远程命令代理)</text>
+<rect x="48" y="88" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="102">Select (2000+ 行)       ── SELECT 查询</text>
+<rect x="48" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="128">SelectUnion             ── UNION / INTERSECT /</text>
+<rect x="48" y="140" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="154">Insert                  ── INSERT 语句</text>
+<rect x="48" y="166" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="180">Update                  ── UPDATE 语句</text>
+<rect x="48" y="192" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="206">Delete                  ── DELETE 语句</text>
+<rect x="48" y="218" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="232">Merge                   ── MERGE 语句</text>
+<rect x="48" y="244" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="258">MergeUsing              ── MERGE USING</text>
+<rect x="48" y="270" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="284">Explain                 ── EXPLAIN PLAN</text>
+<rect x="48" y="296" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="310">Set                     ── SET 语句</text>
+<rect x="48" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="336">TransactionCommand      ── COMMIT / ROLLBACK /</text>
+<rect x="48" y="348" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="362">Call                    ── CALL 语句</text>
+<rect x="48" y="374" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="388">ExecuteImmediate        ── EXECUTE IMMEDIATE (</text>
+<rect x="48" y="400" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="414">CreateTable             ── CREATE TABLE</text>
+<rect x="48" y="426" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="440">CreateIndex             ── CREATE INDEX</text>
+<rect x="48" y="452" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="466">CreateView              ── CREATE VIEW</text>
+<rect x="48" y="478" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="492">CreateSchema            ── CREATE SCHEMA</text>
+<rect x="48" y="504" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="518">CreateSequence          ── CREATE SEQUENCE</text>
+<rect x="48" y="530" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="544">CreateTrigger           ── CREATE TRIGGER</text>
+<rect x="48" y="556" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="570">CreateUser              ── CREATE USER</text>
+<rect x="48" y="582" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="596">CreateRole              ── CREATE ROLE</text>
+<rect x="48" y="608" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="622">AlterTable              ── ALTER TABLE</text>
+<rect x="48" y="634" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="648">AlterTableAddConstraint ── ALTER TABLE ADD CON</text>
+<rect x="48" y="660" width="376" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="674">AlterIndexRename        ── ALTER INDEX RENAME</text>
+<rect x="48" y="686" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="700">DropTable               ── DROP TABLE</text>
+<rect x="48" y="712" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="726">DropIndex               ── DROP INDEX</text>
+<rect x="48" y="738" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="752">DropView                ── DROP VIEW</text>
+<rect x="48" y="764" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="778">GrantRevoke             ── GRANT / REVOKE</text>
+<rect x="48" y="790" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="804">Analyze                 ── ANALYZE (统计信息收集)</text>
+<rect x="48" y="816" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="830">TruncateTable           ── TRUNCATE TABLE</text>
+<rect x="48" y="842" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="56" y="856">CommentOn               ── COMMENT ON</text>
+</g>
+</svg>

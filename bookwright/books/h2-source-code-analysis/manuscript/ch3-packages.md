@@ -41,6 +41,8 @@
 
 **图 3-1: org.h2 包分层依赖关系图**
 
+![图 3-1: org.h2 包分层依赖关系图](assets/diagrams/fig-3-1.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────┐  ┌──────────────────┐
                     │    org.h2.jdbc       │  │ org.h2.server    │
@@ -106,6 +108,8 @@
 
 **图 3-3: H2 五层体系架构分层**
 
+![图 3-3: H2 五层体系架构分层](assets/diagrams/fig-3-3.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                      接入层 (Access Layer)                        │
@@ -208,6 +212,8 @@
 
 **图 3-4: JDBC 全调用栈（关注调用链的宏观阶段：连接→编译→执行→结果）**
 
+![图 3-4: JDBC 全调用栈·关注调用链的宏观阶段：连接→编译→执行→结果·](assets/diagrams/fig-3-4.svg)
+<!-- ascii-fallback -->
 ```text
 JdbcConnection.prepareStatement(sql)
     │
@@ -232,6 +238,8 @@ JdbcResultSet (游标遍历)
 
 **图 3-5: JDBC 方法到引擎层的完整委托链（图3-4的细化展开，遍历每个 JDBC 方法的内部委托路径）**
 
+![图 3-5: JDBC 方法到引擎层的完整委托链·图3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
+<!-- ascii-fallback -->
 ```text
 用户代码                                   内部委托链
 ───────────────────────────────            ─────────────────────────────────
@@ -311,6 +319,8 @@ engine 包的这三张图：图 3-6「engine 包内类关系」、图 3-7「Data
 
 **图 3-6: engine 包内类关系**
 
+![图 3-6: engine 包内类关系](assets/diagrams/fig-3-6.svg)
+<!-- ascii-fallback -->
 ```text
 Engine (全局入口)
    │
@@ -327,6 +337,8 @@ Engine (全局入口)
 
 **图 3-7: Database 生命周期状态图**
 
+![图 3-7: Database 生命周期状态图](assets/diagrams/fig-3-7.svg)
+<!-- ascii-fallback -->
 ```text
                       ┌──────────────┐
                       │  未初始化     │
@@ -362,6 +374,8 @@ Engine (全局入口)
 
 **图 3-8: Session 状态与事务协调**
 
+![图 3-8: Session 状态与事务协调](assets/diagrams/fig-3-8.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────┐
                     │  SessionLocal       │
@@ -484,6 +498,8 @@ command 包的解析执行链拆成四张图分别看：图 3-9「SQL 解析与�
 
 **图 3-9: SQL 解析与执行流程**
 
+![图 3-9: SQL 解析与执行流程](assets/diagrams/fig-3-9.svg)
+<!-- ascii-fallback -->
 ```text
 SQL文本 "SELECT * FROM t WHERE id=?"
     │
@@ -507,6 +523,8 @@ TableFilter / IndexCursor (执行)
 
 **图 3-10: Parser 命令树层次结构**
 
+![图 3-10: Parser 命令树层次结构](assets/diagrams/fig-3-10.svg)
+<!-- ascii-fallback -->
 ```text
 Parser
   │
@@ -528,6 +546,8 @@ Parser
 
 **图 3-11: DML / DDL / Query 执行路径对比**
 
+![图 3-11: DML / DDL / Query 执行路径对比](assets/diagrams/fig-3-11.svg)
+<!-- ascii-fallback -->
 ```text
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
@@ -610,6 +630,8 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 **图 3-13: expression 子包结构**
 
+![图 3-13: expression 子包结构](assets/diagrams/fig-3-13.svg)
+<!-- ascii-fallback -->
 ```text
 org.h2.expression
    ├── condition/         条件表达式
@@ -641,6 +663,8 @@ org.h2.expression
 
 **图 3-14: Expression 求值流程与类型提升**
 
+![图 3-14: Expression 求值流程与类型提升](assets/diagrams/fig-3-14.svg)
+<!-- ascii-fallback -->
 ```text
 SQL: (price * 1.08) + CAST(shipping AS DECIMAL(10,2))
 
@@ -706,6 +730,8 @@ table 包的三张图分别给出类层次、连接时序与策略选择：图 3
 
 **图 3-15: Table 类层次结构**
 
+![图 3-15: Table 类层次结构](assets/diagrams/fig-3-15.svg)
+<!-- ascii-fallback -->
 ```text
 Table (抽象)
    ├── TableBase (存储表基类)
@@ -725,6 +751,8 @@ TableFilter ──→ PlanItem ──→ Plan (查询计划)
 
 **图 3-16: TableFilter 连接执行时序**
 
+![图 3-16: TableFilter 连接执行时序](assets/diagrams/fig-3-16.svg)
+<!-- ascii-fallback -->
 ```text
 多表连接查询: SELECT * FROM orders o JOIN customers c ON o.cid=c.id
 
@@ -762,6 +790,8 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-17: H2 支持的连接策略对比**
 
+![图 3-17: H2 支持的连接策略对比](assets/diagrams/fig-3-17.svg)
+<!-- ascii-fallback -->
 ```text
 连接类型         实现方式                         适用场景              代价特征
 ─────────────────────────────────────────────────────────────────────────────────
@@ -803,6 +833,8 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-18: 索引扫描策略决策树**
 
+![图 3-18: 索引扫描策略决策树](assets/diagrams/fig-3-18.svg)
+<!-- ascii-fallback -->
 ```text
 查询条件到达: WHERE id=100 AND status='ACTIVE'
 
@@ -842,6 +874,8 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-19: 主键索引与二级索引的数据流向**
 
+![图 3-19: 主键索引与二级索引的数据流向](assets/diagrams/fig-3-19.svg)
+<!-- ascii-fallback -->
 ```text
 主键索引 (MVPrimaryIndex):
   MVMap<Long, Row>
@@ -929,6 +963,8 @@ mvstore 包的一条写入路径由四张图分别承接：图 3-20「MVMap 写�
 
 **图 3-20: MVMap 写入流程**
 
+![图 3-20: MVMap 写入流程](assets/diagrams/fig-3-20.svg)
+<!-- ascii-fallback -->
 ```text
 MVMap.put(key, value)
     │
@@ -952,6 +988,8 @@ MVStore.store() (序列化脏页面到新 chunk 并更新 header)
 
 **图 3-21: B-Tree 结构与页分裂**
 
+![图 3-21: B-Tree 结构与页分裂](assets/diagrams/fig-3-21.svg)
+<!-- ascii-fallback -->
 ```text
 B-Tree (阶数=192, 即每节点最多192个子节点):
 
@@ -988,6 +1026,8 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 
 **图 3-22: Chunk 磁盘布局**
 
+![图 3-22: Chunk 磁盘布局](assets/diagrams/fig-3-22.svg)
+<!-- ascii-fallback -->
 ```text
 MVStore 文件 (.mv.db)
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -1024,6 +1064,8 @@ MVStore 文件 (.mv.db)
 
 **图 3-23: Checkpoint 与 Background Writer 流程**
 
+![图 3-23: Checkpoint 与 Background Writer 流程](assets/diagrams/fig-3-23.svg)
+<!-- ascii-fallback -->
 ```text
 时间线:
 ──────────────────────────────────────────────────────────────────────→
@@ -1095,6 +1137,8 @@ Background Writer (后台 writer 线程):
 
 **图 3-24: 关系模型到 MVMap 的映射**
 
+![图 3-24: 关系模型到 MVMap 的映射](assets/diagrams/fig-3-24.svg)
+<!-- ascii-fallback -->
 ```text
 关系模型                          MVMap 表示
 ─────────────────────────────────────────────────────────────────
@@ -1108,6 +1152,8 @@ MVTable.rowLock        →  MVMap<Long, Long>  (行ID→会话ID, 行锁)
 
 **图 3-25: SQL INSERT 到 MVMap 的完整映射链**
 
+![图 3-25: SQL INSERT 到 MVMap 的完整映射链](assets/diagrams/fig-3-25.svg)
+<!-- ascii-fallback -->
 ```text
 SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
@@ -1172,6 +1218,8 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
 **图 3-26: TransactionMap 可见性判断流程**
 
+![图 3-26: TransactionMap 可见性判断流程](assets/diagrams/fig-3-26.svg)
+<!-- ascii-fallback -->
 ```text
 TransactionMap.get(key)
     │
@@ -1190,6 +1238,8 @@ TransactionMap.get(key)
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
+![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图4-38的详细版本·](assets/diagrams/fig-3-27.svg)
+<!-- ascii-fallback -->
 ```text
                   ┌────────────┐
                   │   OPEN     │  ← 事务创建时的初始状态
@@ -1223,6 +1273,8 @@ TransactionMap.get(key)
 
 **图 3-28: 并发事务冲突检测**
 
+![图 3-28: 并发事务冲突检测](assets/diagrams/fig-3-28.svg)
+<!-- ascii-fallback -->
 ```text
 场景: 事务 T1 和 T2 同时修改同一行 R
 
@@ -1272,6 +1324,8 @@ T2: ──────BEGIN───────────R.update()───�
 
 **图 3-29: CacheLongKeyLIRS 内部数据结构**
 
+![图 3-29: CacheLongKeyLIRS 内部数据结构](assets/diagrams/fig-3-29.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────────────────────┐
                     │         CacheLongKeyLIRS             │
@@ -1364,6 +1418,8 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 
 **图 3-31: R-Tree 空间索引结构**
 
+![图 3-31: R-Tree 空间索引结构](assets/diagrams/fig-3-31.svg)
+<!-- ascii-fallback -->
 ```text
 R-Tree (阶数=2, 空间维度=2):
 
@@ -1409,6 +1465,8 @@ R-Tree (阶数=2, 空间维度=2):
 
 **图 3-32: R-Tree 空间查询与 MBR 剪枝流程**
 
+![图 3-32: R-Tree 空间查询与 MBR 剪枝流程](assets/diagrams/fig-3-32.svg)
+<!-- ascii-fallback -->
 ```text
 空间范围查询: SELECT * FROM geom WHERE SHAPE && 'RECT(10,10,30,30)'
 
@@ -1489,6 +1547,8 @@ R-Tree (阶数=2, 空间维度=2):
 
 **图 3-33: FilePath 文件系统栈**
 
+![图 3-33: FilePath 文件系统栈](assets/diagrams/fig-3-33.svg)
+<!-- ascii-fallback -->
 ```text
 FilePathDisk / FileMem / FileEncrypt
         │
@@ -1501,6 +1561,8 @@ java.nio.channels.FileChannel
 
 **图 3-34: FilePath 装饰器模式层次**
 
+![图 3-34: FilePath 装饰器模式层次](assets/diagrams/fig-3-34.svg)
+<!-- ascii-fallback -->
 ```text
                         ┌──────────────┐
                         │  FilePath     │  ← 抽象基类
@@ -1551,6 +1613,8 @@ java.nio.channels.FileChannel
 
 **图 3-35: 多协议服务器架构**
 
+![图 3-35: 多协议服务器架构](assets/diagrams/fig-3-35.svg)
+<!-- ascii-fallback -->
 ```text
 Client Application
     │
@@ -1565,6 +1629,8 @@ Client Application
 
 **图 3-36: TcpServer 线程模型与请求处理流程**
 
+![图 3-36: TcpServer 线程模型与请求处理流程](assets/diagrams/fig-3-36.svg)
+<!-- ascii-fallback -->
 ```text
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
@@ -1625,6 +1691,8 @@ TcpServer 请求处理流程:
 
 **图 3-37: 数据类型自动转换流程**
 
+![图 3-37: 数据类型自动转换流程](assets/diagrams/fig-3-37.svg)
+<!-- ascii-fallback -->
 ```text
 ValueString → ValueNumeric:  "123.45" → 123.45
 ValueInteger → ValueVarchar: 42 → "42"
@@ -1643,6 +1711,8 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
 
 **图 3-38: Value 类型层次结构**
 
+![图 3-38: Value 类型层次结构](assets/diagrams/fig-3-38.svg)
+<!-- ascii-fallback -->
 ```text
 Value (抽象基类)
   │
@@ -1694,6 +1764,8 @@ Value (抽象基类)
 
 **图 3-39: 常见类型转换矩阵**
 
+![图 3-39: 常见类型转换矩阵](assets/diagrams/fig-3-39.svg)
+<!-- ascii-fallback -->
 ```text
 源类型 \ 目标类型    INTEGER   VARCHAR   DECIMAL   TIMESTAMP   BOOLEAN
 ─────────────────────────────────────────────────────────────────────────
@@ -1739,6 +1811,8 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 
 **图 3-40: LocalResult 结果集构造与迭代**
 
+![图 3-40: LocalResult 结果集构造与迭代](assets/diagrams/fig-3-40.svg)
+<!-- ascii-fallback -->
 ```text
 LocalResult 构造过程:
   SELECT id, name FROM users ORDER BY name LIMIT 10
@@ -1800,6 +1874,8 @@ LocalResult 迭代:
 
 **图 3-41: 加密与认证全流程**
 
+![图 3-41: 加密与认证全流程](assets/diagrams/fig-3-41.svg)
+<!-- ascii-fallback -->
 ```text
 密码短语 → SHA256(password) → AES 密钥
     │
@@ -1813,6 +1889,8 @@ FilePathEncrypt 在每次 I/O 操作时
 
 **图 3-42: 认证与加密的安全架构**
 
+![图 3-42: 认证与加密的安全架构](assets/diagrams/fig-3-42.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     安全架构层次                                      │
@@ -1873,6 +1951,8 @@ FilePathEncrypt 在每次 I/O 操作时
 
 **图 3-43: tools 包工具分类与用途**
 
+![图 3-43: tools 包工具分类与用途](assets/diagrams/fig-3-43.svg)
+<!-- ascii-fallback -->
 ```text
 org.h2.tools 工具分类:
 ┌────────────────────────────────────────────────────────────┐
@@ -1915,6 +1995,8 @@ org.h2.tools 工具分类:
 
 **图 3-44: Recover 工具数据恢复流程**
 
+![图 3-44: Recover 工具数据恢复流程](assets/diagrams/fig-3-44.svg)
+<!-- ascii-fallback -->
 ```text
 Recover 工具由损坏文件重建数据库的完整流程:
 
@@ -1969,6 +2051,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-45: util 工具类分类与用途**
 
+![图 3-45: util 工具类分类与用途](assets/diagrams/fig-3-45.svg)
+<!-- ascii-fallback -->
 ```text
                         org.h2.util
                             │
@@ -2020,6 +2104,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-46: 压缩在写入路径中的位置**
 
+![图 3-46: 压缩在写入路径中的位置](assets/diagrams/fig-3-46.svg)
+<!-- ascii-fallback -->
 ```text
   SQL 写入
      │
@@ -2062,6 +2148,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-47: LZF 与 Deflate 压缩算法特性对比**
 
+![图 3-47: LZF 与 Deflate 压缩算法特性对比](assets/diagrams/fig-3-47.svg)
+<!-- ascii-fallback -->
 ```text
 LZF vs Deflate 压缩算法特性对比:
 
@@ -2102,6 +2190,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-48: SQL 兼容模式架构**
 
+![图 3-48: SQL 兼容模式架构](assets/diagrams/fig-3-48.svg)
+<!-- ascii-fallback -->
 ```text
   用户连接 ──→ SET MODE MySQL/Oracle/PostgreSQL
                     │
@@ -2203,6 +2293,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-50: 包间完整依赖关系图**
 
+![图 3-50: 包间完整依赖关系图](assets/diagrams/fig-3-50.svg)
+<!-- ascii-fallback -->
 ```text
                    用户应用程序
                        │
@@ -2252,6 +2344,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-51: 层间依赖矩阵统计**
 
+![图 3-51: 层间依赖矩阵统计](assets/diagrams/fig-3-51.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────┬─────────────────────────────────────────────┐
 │ 层                  │ 包含包                                      │
@@ -2283,6 +2377,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-52: 包间依赖中的设计模式分布**
 
+![图 3-52: 包间依赖中的设计模式分布](assets/diagrams/fig-3-52.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
 │ 包                    │ 主要设计模式                                │
@@ -2371,6 +2467,8 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 **图 3-53: 各包源码规模统计**
 
+![图 3-53: 各包源码规模统计](assets/diagrams/fig-3-53.svg)
+<!-- ascii-fallback -->
 ```text
 包名                    │ 文件数 │ 核心文件行数 (估算)
 ─────────────────────────────────────────────────────
