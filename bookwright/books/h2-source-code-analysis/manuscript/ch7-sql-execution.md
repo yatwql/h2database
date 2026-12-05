@@ -304,7 +304,6 @@ JdbcStatement.executeQuery(sql)
 **图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构**
 
 ![图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构](assets/diagrams/fig-7-5.svg)
-<!-- ascii-fallback -->
 
 **图 7-4: 入口调用链的层次职责划分**
 
@@ -453,7 +452,6 @@ JdbcStatement.executeQuery(sql)
 **图 7-8: 两种 JDBC 语句的内部处理差异**
 
 ![图 7-8: 两种 JDBC 语句的内部处理差异](assets/diagrams/fig-7-8.svg)
-<!-- ascii-fallback -->
 
 **图 7-7: 各层间数据传递与格式转换**
 
@@ -1070,7 +1068,6 @@ parseQuery() 内部方法调用与对象创建时序
 
 
 ![图 7-20: 解析器内部的方法调用链](assets/diagrams/fig-7-20.svg)
-<!-- ascii-fallback -->
 
 **图 7-19: parseQuery 内部方法调用与对象创建时序**
 
@@ -1715,7 +1712,6 @@ prepareLocal 三路分支决策
 
 
 ![图 7-34: SmallLRUCache 内部数据结构](assets/diagrams/fig-7-34.svg)
-<!-- ascii-fallback -->
 
 **图 7-33: prepareLocal 三路分支决策与耗时占比**
 
@@ -1835,7 +1831,6 @@ moveToHead(node):
 **图 7-37: `prepareLocal()` 中的缓存逻辑展开为完整的决策流程**
 
 ![图 7-37: `prepareLocal··` 中的缓存逻辑展开为完整的决策流程](assets/diagrams/fig-7-37.svg)
-<!-- ascii-fallback -->
 
 **图 7-36: SmallLRUCache get/put 操作流程**
 
@@ -1958,7 +1953,6 @@ moveToHead(node):
 **图 7-40: DDL 操作从执行到缓存失效的完整传播路径**
 
 ![图 7-40: DDL 操作从执行到缓存失效的完整传播路径](assets/diagrams/fig-7-40.svg)
-<!-- ascii-fallback -->
 
 **图 7-39: 缓存决策关键检查点总结**
 
@@ -2409,7 +2403,6 @@ Command 执行框架中 query 和 update 方法在整个调用链中的位置和
 **图 7-49: Command 框架中各个类的继承与组合关系**
 
 ![图 7-49: Command 框架中各个类的继承与组合关系](assets/diagrams/fig-7-49.svg)
-<!-- ascii-fallback -->
 
 **图 7-48: Command 执行框架方法调用全景**
 
@@ -2654,7 +2647,6 @@ query() 五阶段耗时与风险分析
 **图 7-55: `recompileIfRequired()` 的完整决策逻辑**
 
 ![图 7-55: `recompileIfRequired··` 的完整决策逻辑](assets/diagrams/fig-7-55.svg)
-<!-- ascii-fallback -->
 
 **图 7-54: query() 五阶段耗时与风险分析**
 
@@ -2970,7 +2962,6 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 **图 7-61: 准备阶段和执行阶段之间的数据依赖关系**
 
 ![图 7-61: 准备阶段和执行阶段之间的数据依赖关系](assets/diagrams/fig-7-61.svg)
-<!-- ascii-fallback -->
 
 **图 7-60: 组件在准备/执行阶段中的角色定位**
 
@@ -3597,7 +3588,6 @@ fetchNextRow()
 
 
 ![图 7-72: Expression 类体系全貌](assets/diagrams/fig-7-72.svg)
-<!-- ascii-fallback -->
 
 **图 7-71: 表达式求值三阶段**
 
@@ -3720,7 +3710,6 @@ Expression 子类求值特征对比
 **图 7-75: 一条复杂 WHERE 条件的递归求值完整过程**
 
 ![图 7-75: 一条复杂 WHERE 条件的递归求值完整过程](assets/diagrams/fig-7-75.svg)
-<!-- ascii-fallback -->
 
 **图 7-74: Expression 子类求值特征对比**
 
@@ -3866,7 +3855,6 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 **图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用**
 
 ![图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用](assets/diagrams/fig-7-78.svg)
-<!-- ascii-fallback -->
 
 **图 7-77: 表达式树深度优先遍历求值**
 

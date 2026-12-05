@@ -521,7 +521,6 @@ canStop() 判定流程与效果
 **图 8-11: Optimizer 及其核心协作对象的完整关系网络**
 
 ![图 8-11: Optimizer 及其核心协作对象的完整关系网络](assets/diagrams/fig-8-11.svg)
-<!-- ascii-fallback -->
 
 **图 8-10: canStop() 在实际搜索中的表现分析**
 
@@ -668,7 +667,6 @@ Optimizer 核心对象关系图:
 **图 8-14: 三种策略在 `calculateBestPlan()` 中的协作关系**
 
 ![图 8-14: 三种策略在 `calculateBestPlan··` 中的协作关系](assets/diagrams/fig-8-14.svg)
-<!-- ascii-fallback -->
 
 **图 8-13: Optimizer 运行时协作时序**
 
@@ -760,7 +758,6 @@ Optimizer 核心对象关系图:
 **图 8-17: `canStop()` 方法的完整决策过程及其对搜索行为的影响**
 
 ![图 8-17: `canStop··` 方法的完整决策过程及其对搜索行为的影响](assets/diagrams/fig-8-17.svg)
-<!-- ascii-fallback -->
 
 **图 8-16: 三种策略特性对比表**
 
@@ -1349,7 +1346,6 @@ calculateBestPlan()
 **图 8-25: 以 4 表连接为例，`calculateBruteForceAll()` 生成和评估所有排列的过程**
 
 ![图 8-25: 以 4 表连接为例，`calculateBruteForceAll··` 生成和评估所有排列的过程](assets/diagrams/fig-8-25.svg)
-<!-- ascii-fallback -->
 
 **图 8-24: 策略选择场景示例图**
 
@@ -1500,7 +1496,6 @@ calculateBestPlan()
 **图 8-29: 以 10 表连接为例，混合策略 `calculateBruteForceSome()` 的执行过程**
 
 ![图 8-29: 以 10 表连接为例，混合策略 `calculateBruteForceSome··` 的执行过程](assets/diagrams/fig-8-29.svg)
-<!-- ascii-fallback -->
 
 **图 8-28: 头表选择对查询效率的影响 — 行传递量对比**
 
@@ -1592,7 +1587,6 @@ calculateBestPlan()
 **图 8-32: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹**
 
 ![图 8-32: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹](assets/diagrams/fig-8-32.svg)
-<!-- ascii-fallback -->
 
 **图 8-31: 暴力枚举 vs 混合策略搜索空间对比**
 
@@ -2114,7 +2108,6 @@ Plan.calculateCost()
 **图 8-42: `Plan.calculateCost()` 的复合乘法公式展开为逐步累加的树形图**
 
 ![图 8-42: `Plan.calculateCost··` 的复合乘法公式展开为逐步累加的树形图](assets/diagrams/fig-8-42.svg)
-<!-- ascii-fallback -->
 
 **图 8-41: 代价模型核心公式对比**
 
@@ -2328,7 +2321,6 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 **图 8-48: `calculateCost()` 中判定计划有效性的完整流程**
 
 ![图 8-48: `calculateCost··` 中判定计划有效性的完整流程](assets/diagrams/fig-8-48.svg)
-<!-- ascii-fallback -->
 
 **图 8-47: PlanItem 执行路径与代价分配**
 
@@ -2898,7 +2890,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 **图 8-59: `masks` 数组与索引列的匹配过程**
 
 ![图 8-59: `masks` 数组与索引列的匹配过程](assets/diagrams/fig-8-59.svg)
-<!-- ascii-fallback -->
 
 **图 8-58: 索引覆盖扫描 vs 非覆盖扫描对比**
 
@@ -3009,7 +3000,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 **图 8-62: 在多种查询条件下，不同索引的代价对比**
 
 ![图 8-62: 在多种查询条件下，不同索引的代价对比](assets/diagrams/fig-8-62.svg)
-<!-- ascii-fallback -->
 
 **图 8-61: 索引掩码匹配效率分析**
 
@@ -3108,7 +3098,6 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 **图 8-65: 索引覆盖扫描与普通索引访问的执行路径差异**
 
 ![图 8-65: 索引覆盖扫描与普通索引访问的执行路径差异](assets/diagrams/fig-8-65.svg)
-<!-- ascii-fallback -->
 
 **图 8-64: 索引代价选择案例分析**
 
@@ -3471,7 +3460,6 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-71: 以状态机形式展示 TableFilter 的生命周期**
 
 ![图 8-71: 以状态机形式展示 TableFilter 的生命周期](assets/diagrams/fig-8-71.svg)
-<!-- ascii-fallback -->
 
 **图 8-70: 两阶段条件求值效率分析**
 
@@ -3616,7 +3604,6 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-74: 3 表嵌套循环连接的物理执行过程**
 
 ![图 8-74: 3 表嵌套循环连接的物理执行过程](assets/diagrams/fig-8-74.svg)
-<!-- ascii-fallback -->
 
 **图 8-73: TableFilter 状态转移场景示例**
 
@@ -3753,7 +3740,6 @@ TableFilter JOIN 链表结构与执行模型
 **图 8-77: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异**
 
 ![图 8-77: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异](assets/diagrams/fig-8-77.svg)
-<!-- ascii-fallback -->
 
 **图 8-76: Nested Loop Join 索引 vs 全表扫描代价对比**
 
@@ -4254,7 +4240,6 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 **图 8-88: 基于查询模式的索引设计决策流程**
 
 ![图 8-88: 基于查询模式的索引设计决策流程](assets/diagrams/fig-8-88.svg)
-<!-- ascii-fallback -->
 
 **图 8-87: 优化优先级排序 — 不同优化手段的性价比**
 
@@ -4369,7 +4354,6 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 **图 8-91: 通过 EXPLAIN 输出的注释解读 H2 的执行计划**
 
 ![图 8-91: 通过 EXPLAIN 输出的注释解读 H2 的执行计划](assets/diagrams/fig-8-91.svg)
-<!-- ascii-fallback -->
 
 **图 8-90: 索引设计决策速查表**
 
@@ -4496,7 +4480,6 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 **图 8-94: 查询优化器的完整工作流总结为从 SQL 到执行计划的流水线**
 
 ![图 8-94: 查询优化器的完整工作流总结为从 SQL 到执行计划的流水线](assets/diagrams/fig-8-94.svg)
-<!-- ascii-fallback -->
 
 **图 8-93: EXPLAIN 输出快速解读卡**
 

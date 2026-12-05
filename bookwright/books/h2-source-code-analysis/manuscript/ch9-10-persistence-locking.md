@@ -6694,7 +6694,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 **图 10-36: H2 ACID 特性支持矩阵**
 
 ![图 10-36: H2 ACID 特性支持矩阵](assets/diagrams/fig-10-36.svg)
-<!-- ascii-fallback -->
 
 **图 10-35: 五层并发控制总结**
 

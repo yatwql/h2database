@@ -1647,7 +1647,6 @@ R-Tree 分裂算法的两种策略：
 **图 6-84: 分裂结果的质量差异**
 
 ![图 6-84: 分裂结果的质量差异](assets/diagrams/fig-6-84.svg)
-<!-- ascii-fallback -->
 
 **图 6-83: Linear vs Quadratic 种子选择对比**
 
@@ -1970,7 +1969,6 @@ R-Tree 在不同维度数和查询类型下的性能评分 (6.1-10):
 
 
 ![图 6-87: R-Tree 范围查询与最近邻查询路径](assets/diagrams/fig-6-87.svg)
-<!-- ascii-fallback -->
 
 **图 6-88: R-Tree 适用场景评分矩阵**
 
@@ -2124,7 +2122,6 @@ R-Tree 在不同查询类型下的遍历路径和剪枝效果:
 图 6-90 把不同维度下 MBR 的重叠画出来，重叠越少查询越省。
 **图 6-90: R-Tree 不同维度的 MBR 重叠可视化**
 ![图 6-90: R-Tree 不同维度的 MBR 重叠可视化](assets/diagrams/fig-6-90.svg)
-<!-- ascii-fallback -->
 
 **图 6-89: R-Tree 各维度性能衰减与替代方案**
 
@@ -3041,7 +3038,6 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 **图 6-98: 解析错误类型与期望 Token 生成决策**
 
 ![图 6-98: 解析错误类型与期望 Token 生成决策](assets/diagrams/fig-6-98.svg)
-<!-- ascii-fallback -->
 
 **图 6-97: 两遍解析错误报告的完整调用流程**
 
@@ -3439,7 +3435,6 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 图 6-102 把两种解析器方案的取舍压成一张决策矩阵。
 **图 6-102: 手工解析器 vs ANTLR 生成解析器决策矩阵**
 ![图 6-102: 手工解析器 vs ANTLR 生成解析器决策矩阵](assets/diagrams/fig-6-102.svg)
-<!-- ascii-fallback -->
 
 **图 6-101: 手工解析器 vs ANTLR 生成解析器对比**
 
