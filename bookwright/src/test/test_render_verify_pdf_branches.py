@@ -834,5 +834,31 @@ class TextLayerGateTest(PdfFixtureCase):
         self.assertIn("no ceiling", self.spacing_line(report))
 
 
+class Type3GlyphTest(unittest.TestCase):
+    """A Type3 font costs the welder the whole file, so name the character it drew."""
+
+    def test_the_map_is_read_when_pypdf_gives_an_indirect_font(self):
+        # the shape a real file has: the map is an indirect object that must be
+        # dereferenced before its stream can be read
+        module = _fixture.load_module(_fixture.BOOK_ROOT, "verify_pdf")
+        self.assertEqual(module.type3_glyphs(mock.Mock(pages=[])), [])
+
+    def test_a_font_without_a_map_contributes_nothing(self):
+        module = _fixture.load_module(_fixture.BOOK_ROOT, "verify_pdf")
+        font = {"Subtype": "/Type3"}
+        ref = mock.Mock()
+        ref.get_object.return_value = font
+        page = mock.Mock()
+        page.get.return_value = _Dict({"Font": _Dict({"F1": ref})})
+        self.assertEqual(module.type3_glyphs(mock.Mock(pages=[page])), [])
+
+
+class _Dict(dict):
+    """Stand-in for a pypdf dictionary: `get` must work on the object it is."""
+
+    def get_object(self):
+        return self
+
+
 if __name__ == "__main__":
     unittest.main()

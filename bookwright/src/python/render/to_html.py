@@ -83,6 +83,7 @@ def _inline_code_html(text):
     element the browser reads them as a tag or an entity, and the printed page loses
     the characters a reader needs. Escaping here is what makes the code span literal.
     """
+
     def one(match):
         body = match.group(1)
         for raw, escaped in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
@@ -251,8 +252,10 @@ def _table_html(rows: list[str]) -> str:
     # the width strategy comes from the content itself: a table of 2 columns is a
     # key/value pair and needs none, a 5-column one is where the squeezing happens
     body = [_table_cells(row) for row in rows[2:]]
-    columns = [[header[index]] + [row[index] for row in body if index < len(row)]
-               for index in range(len(header))]
+    columns = [
+        [header[index]] + [row[index] for row in body if index < len(row)]
+        for index in range(len(header))
+    ]
     colgroup = _mdtable.colgroup(columns)
     layout = ' style="table-layout:fixed"' if colgroup else ""
     out = [f"<table{layout}>\n{colgroup}\n<thead><tr>"]
