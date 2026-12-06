@@ -205,6 +205,11 @@ def figure_states() -> dict[str, list[dict]]:
             if fence is None:
                 states.setdefault("demote", []).append(entry)
                 continue
+            fence_line = window[fence].strip()
+            if not fence_line.startswith("```text"):
+                # a code listing under a caption is not a drawing: nothing to picture
+                states.setdefault("code-fence", []).append(entry)
+                continue
             height = 0
             for text in lines[offset + fence + 1 :]:
                 if text.strip().startswith("```"):

@@ -88,10 +88,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-2",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-3",
     "file": "ch4-5-modules-processes.md"
    },
@@ -112,15 +108,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-11",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-12",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-14",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -129,10 +117,6 @@
    },
    {
     "figure": "4-17",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-18",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -156,19 +140,11 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-28",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-29",
     "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "4-32",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-34",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -188,19 +164,11 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-41",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-42",
     "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "4-44",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-45",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -220,19 +188,11 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-52",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-53",
     "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "5-1",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-3",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -253,10 +213,6 @@
    },
    {
     "figure": "5-12",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-13",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -284,10 +240,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-24",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-25",
     "file": "ch4-5-modules-processes.md"
    },
@@ -301,10 +253,6 @@
    },
    {
     "figure": "5-29",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-31",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -360,10 +308,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-49",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-50",
     "file": "ch4-5-modules-processes.md"
    },
@@ -384,7 +328,7 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-63",
+    "figure": "6-64",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
@@ -396,7 +340,7 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-83",
+    "figure": "6-84",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -412,16 +356,12 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-97",
+    "figure": "6-98",
     "file": "ch6-3-query-algorithms.md"
    },
    {
     "figure": "6-103",
     "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "7-2",
-    "file": "ch7-sql-execution.md"
    },
    {
     "figure": "7-3",
@@ -432,23 +372,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-13",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-15",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-16",
     "file": "ch7-sql-execution.md"
    },
    {
     "figure": "7-17",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-28",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -464,18 +392,6 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-43",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-44",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-46",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-47",
     "file": "ch7-sql-execution.md"
    },
@@ -484,63 +400,15 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-64",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-66",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-68",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-69",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-73",
     "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "8-2",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-4",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-6",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-8",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-19",
-    "file": "ch8-query-optimizer.md"
    },
    {
     "figure": "8-23",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-35",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-39",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-50",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-52",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -564,31 +432,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-81",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-82",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-83",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "9-1",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-2",
     "file": "ch9-10-persistence-locking.md"
    },
    {
     "figure": "9-3",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-4",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -844,7 +692,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-35",
+    "figure": "10-36",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -869,10 +717,6 @@
    },
    {
     "figure": "A-12",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-15",
     "file": "appendix-a-case-studies.md"
    },
    {
@@ -1470,15 +1314,11 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-57",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
     "figure": "6-56",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-60",
+    "figure": "6-57",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
@@ -1486,15 +1326,19 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-64",
+    "figure": "6-60",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-66",
+    "figure": "6-63",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
     "figure": "6-65",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-66",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
@@ -1511,10 +1355,6 @@
    },
    {
     "figure": "6-70",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "6-72b",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1554,7 +1394,7 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-84",
+    "figure": "6-83",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1570,11 +1410,11 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-90",
+    "figure": "6-89",
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-89",
+    "figure": "6-90",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1590,7 +1430,7 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-98",
+    "figure": "6-97",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1602,11 +1442,11 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-102",
+    "figure": "6-101",
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-101",
+    "figure": "6-102",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1618,11 +1458,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-5",
+    "figure": "7-4",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-4",
+    "figure": "7-5",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1630,11 +1470,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-8",
+    "figure": "7-7",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-7",
+    "figure": "7-8",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1658,11 +1498,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-20",
+    "figure": "7-19",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-19",
+    "figure": "7-20",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1670,11 +1510,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-23",
+    "figure": "7-22",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-22",
+    "figure": "7-23",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1682,11 +1522,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-26",
+    "figure": "7-25",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-25",
+    "figure": "7-26",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1702,15 +1542,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-34",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-33",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-37",
+    "figure": "7-34",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1718,15 +1554,19 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-37",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-38",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-40",
+    "figure": "7-39",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-39",
+    "figure": "7-40",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1738,15 +1578,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-49",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-48",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-52",
+    "figure": "7-49",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1754,15 +1590,19 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-52",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-53",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-55",
+    "figure": "7-54",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-54",
+    "figure": "7-55",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1782,11 +1622,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-61",
+    "figure": "7-60",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-60",
+    "figure": "7-61",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1810,15 +1650,11 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-72",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-71",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-75",
+    "figure": "7-72",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1826,15 +1662,19 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-75",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-76",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-78",
+    "figure": "7-77",
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-77",
+    "figure": "7-78",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1862,11 +1702,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-11",
+    "figure": "8-10",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-10",
+    "figure": "8-11",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1874,11 +1714,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-14",
+    "figure": "8-13",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-13",
+    "figure": "8-14",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1886,11 +1726,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-17",
+    "figure": "8-16",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-16",
+    "figure": "8-17",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1902,11 +1742,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-25",
+    "figure": "8-24",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-24",
+    "figure": "8-25",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1918,11 +1758,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-29",
+    "figure": "8-28",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-28",
+    "figure": "8-29",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1930,11 +1770,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-32",
+    "figure": "8-31",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-31",
+    "figure": "8-32",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1958,11 +1798,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-42",
+    "figure": "8-41",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-41",
+    "figure": "8-42",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1974,19 +1814,15 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-45",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-46",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-48",
+    "figure": "8-47",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-47",
+    "figure": "8-48",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2010,11 +1846,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-59",
+    "figure": "8-58",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-58",
+    "figure": "8-59",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2022,11 +1858,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-62",
+    "figure": "8-61",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-61",
+    "figure": "8-62",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2034,11 +1870,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-65",
+    "figure": "8-64",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-64",
+    "figure": "8-65",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2046,11 +1882,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-71",
+    "figure": "8-70",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-70",
+    "figure": "8-71",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2058,11 +1894,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-74",
+    "figure": "8-73",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-73",
+    "figure": "8-74",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2070,11 +1906,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-77",
+    "figure": "8-76",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-76",
+    "figure": "8-77",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2098,11 +1934,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-88",
+    "figure": "8-87",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-87",
+    "figure": "8-88",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2110,11 +1946,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-91",
+    "figure": "8-90",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-90",
+    "figure": "8-91",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2122,11 +1958,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-94",
+    "figure": "8-93",
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-93",
+    "figure": "8-94",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2178,7 +2014,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-36",
+    "figure": "10-35",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -2250,11 +2086,11 @@
     "file": "ch11-12-guide-summary.md"
    },
    {
-    "figure": "12-9",
+    "figure": "12-8",
     "file": "ch11-12-guide-summary.md"
    },
    {
-    "figure": "12-8",
+    "figure": "12-9",
     "file": "ch11-12-guide-summary.md"
    },
    {
@@ -2326,9 +2162,33 @@
     "file": "appendix-a-case-studies.md"
    }
   ],
-  "movable": [
+  "code-fence": [
+   {
+    "figure": "4-2",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-11",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-14",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-18",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-28",
+    "file": "ch4-5-modules-processes.md"
+   },
    {
     "figure": "4-30",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-34",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -2336,7 +2196,39 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
+    "figure": "4-41",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-45",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-52",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-3",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
     "figure": "5-8",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-13",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-24",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-31",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-49",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -2360,8 +2252,72 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
+    "figure": "7-2",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-13",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-15",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-28",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-35",
     "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-43",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-44",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-46",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-64",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-66",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-68",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-69",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "8-2",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-4",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-6",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-8",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-19",
+    "file": "ch8-query-optimizer.md"
    },
    {
     "figure": "8-21",
@@ -2372,12 +2328,48 @@
     "file": "ch8-query-optimizer.md"
    },
    {
+    "figure": "8-35",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
     "figure": "8-37",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-39",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-52",
     "file": "ch8-query-optimizer.md"
    },
    {
     "figure": "8-67",
     "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-81",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-82",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-83",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "9-1",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-4",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "A-15",
+    "file": "appendix-a-case-studies.md"
    }
   ],
   "demote": [
@@ -2396,6 +2388,16 @@
    {
     "figure": "A-20",
     "file": "appendix-a-case-studies.md"
+   }
+  ],
+  "movable": [
+   {
+    "figure": "6-72b",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "8-45",
+    "file": "ch8-query-optimizer.md"
    }
   ]
  }
