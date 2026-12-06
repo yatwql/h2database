@@ -600,6 +600,37 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 **图 7-11: H2 的 session 级锁竞争机制**
 
 ![图 7-11: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-11.svg)
+<!-- ascii-fallback -->
+```text
+线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
+      │                                    │                            │
+      │                                    │                            │
+      │  session.lock()                    │                            │
+      │    │                               │                            │
+      │    │ 获取锁成功                     │                            │
+      │    │                               │                            │
+      │    │ 执行 SQL 处理:                │  session.lock()            │
+      │    │  ├─ Parser 解析               │    │                       │
+      │    │  ├─ Optimizer 优化            │    │ 等待锁 (BLOCKED)       │
+      │    │  ├─ TableFilter 迭代          │    │                       │
+      │    │  └─ 表达式求值                 │    │                       │
+      │    │                               │    │                       │
+      │    │  (处理中... 约 5ms)           │    │ (等待中... 约 5ms)    │
+      │    │                               │    │                       │
+      │  session.unlock() ──────────────────┼───→│                       │
+      │                                    │    │                       │
+      │                                    │◄───┘ 获取锁成功           │
+      │                                    │    │                       │
+      │                                    │    │ 执行 SQL 处理         │
+      │                                    │    │  (约 3ms)             │
+      │                                    │    │                       │
+      │                                    │  session.unlock()          │
+      │                                    │                            │
+      │                                    │                            │  session.lock()
+      │  (线程 A 可继续执行其他工作)        │                            │    │
+      │                                    │                            │  (无需等待,             )
+      │                                    │                            │  (不同 Session 完全并行)
+```
 **图 7-12: Session 锁机制与并发控制示意图**
 
 ![图 7-12: Session 锁机制与并发控制示意图](assets/diagrams/fig-7-12.svg)
