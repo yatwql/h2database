@@ -169,10 +169,20 @@ class DetachedSourceTest(unittest.TestCase):
         self.assertEqual(self.mine(found, 1, 1), [])
 
     def test_adjacent_captions_share_the_drawing_below_the_last_of_them(self):
+        # the first caption is followed by the second, not by a drawing of its own
         body = "**图 1-1: 说明**\n**图 1-2: 另一面**\n\n```text\n图\n```\n"
         found = self.figure(body)
+        # a caption run counts as attached when the run's drawing follows it
         self.assertEqual(self.mine(found, 1, 1), [])
         self.assertEqual(self.mine(found, 1, 2), [])
+
+    def test_a_picture_line_is_a_drawing(self):
+        body = "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/x.svg)\n"
+        self.assertEqual(self.mine(self.figure(body), 1, 1), [])
+
+    def test_a_lead_in_between_caption_and_drawing_is_fine(self):
+        body = "**图 1-1: 说明**\n\n如图 1-1 所示，看下面。\n\n```text\n图\n```\n"
+        self.assertEqual(self.mine(self.figure(body), 1, 1), [])
 
     def test_a_caption_with_no_drawing_at_all_is_reported(self):
         found = self.figure("**图 1-1: 说明**\n\n只有正文，没有图。\n")

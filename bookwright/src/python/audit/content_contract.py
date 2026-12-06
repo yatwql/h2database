@@ -226,38 +226,54 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
 def _attachment_gap(lines: list[str], caption_at: int) -> int | None:
     """Lines from the caption to its nearest drawing, below or above; None if neither.
 
-    Below: the first fence that opens before the next caption or heading. Above: a fence
-    that closes before the previous caption or heading — a drawing may legitimately be
-    placed first, with its caption underneath.
+    "Drawing" is either form this book uses: a fenced block, or an `![](...)` picture
+    line (which may be followed by its ASCII fallback). Prose in between does not stop
+    the search — a lead-in sentence between a caption and its picture is normal — so the
+    scan runs to the first drawing, the next caption or the next heading, whichever
+    comes first. A picture whose alt names a *different* figure belongs to its neighbour
+    and is skipped: adjacent captions share the drawing below them.
     """
+    limit = caption_at + 40
     offset = caption_at + 1
-    below: int | None = None
-    # adjacent captions are one block: this book pairs a normal number with a descriptive
-    # one over a single drawing, and the drawing below the last of them is both of theirs
-    while offset < len(lines) and not lines[offset].strip():
-        offset += 1
-    while offset < len(lines) and CAPTION_RE.match(lines[offset].strip()):
-        offset += 1
-    while offset < len(lines):
+    seen_content = False
+    while offset < min(len(lines), limit):
         stripped = lines[offset].strip()
-        if CAPTION_RE.match(stripped) or stripped.startswith("#"):
+        if CAPTION_RE.match(stripped):
+            # a run of adjacent captions shares the drawing below the last of them
+            if seen_content:
+                break
+            offset += 1
+            continue
+        if stripped.startswith("#"):
             break
+        if stripped:
+            seen_content = True
+        if stripped.startswith("!["):
+            if _names_another_figure(stripped, lines[caption_at]):
+                offset += 1
+                continue
+            return offset - caption_at
         if FENCE_RE.match(lines[offset]):
-            below = offset - caption_at
-            break
+            return offset - caption_at
         offset += 1
     offset = caption_at - 1
-    above: int | None = None
-    while offset >= 0:
+    while offset >= max(0, caption_at - 40):
         stripped = lines[offset].strip()
         if CAPTION_RE.match(stripped) or stripped.startswith("#"):
             break
         if FENCE_RE.match(lines[offset]):
-            above = caption_at - offset
-            break
+            return caption_at - offset
         offset -= 1
-    candidates = [gap for gap in (below, above) if gap is not None]
-    return min(candidates) if candidates else None
+    return None
+
+
+def _names_another_figure(image_line: str, caption_line: str) -> bool:
+    """Whether a picture line's alt names a figure other than `caption_line` does."""
+    here = CAPTION_RE.match(caption_line.strip())
+    there = _mdutil.FIGURE_REF_RE.search(image_line)
+    if not here or not there:
+        return False
+    return here.group(1) != there.group(1)
 
 
 def citation_problems(found: list[Figure]) -> list[dict]:
