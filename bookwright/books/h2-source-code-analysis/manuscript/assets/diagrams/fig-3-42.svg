@@ -1,33 +1,186 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="637" height="504" viewBox="0 0 637 504">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┤</text>
-<rect x="132" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">SHA256(password + salt) → 密码哈希                </text>
-<rect x="132" y="62" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="76">与存储的哈希值比对                                    │</text>
-<rect x="76" y="88" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">┘   │</text>
-<rect x="48" y="114" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="128">┤</text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="154">┘      └──────────┘      └──────────┘         </text>
-<rect x="76" y="166" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="180">┘   │</text>
-<rect x="48" y="192" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="206">┤</text>
-<rect x="104" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="232">启动时: 用户提供密码 → SHA256 → AES-128/256 密钥       │ </text>
-<rect x="104" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="258">文件头: 存储加密盐 (salt) 和校验和                      │ </text>
-<rect x="104" y="270" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="284">读路径: 128-bit 密文块 → AES/CBC 解密 → 明文块         │ </text>
-<rect x="104" y="296" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="310">写路径: 明文块 → AES/CBC 加密 → 128-bit 密文块         │ </text>
-<rect x="76" y="322" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="336">┘   │</text>
-<rect x="48" y="348" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="362">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌─────────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="196.8" y="40">安全架构层次</text>
+<text x="616.8" y="40">│</text>
+<text x="12" y="56">├─────────────────────────────────────────────────────────────────────┤</text>
+<text x="12" y="72">│</text>
+<text x="28.8" y="72">认证层</text>
+<text x="87.6" y="72">(Authentication)</text>
+<text x="608.4" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="37.2" y="88">┌──────────────────────────────────────────────────────────────┐</text>
+<text x="600" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="37.2" y="104">│</text>
+<text x="54" y="104">Authenticator</text>
+<text x="171.6" y="104">(接口)</text>
+<text x="230.4" y="104">←</text>
+<text x="247.2" y="104">DefaultAuthenticator</text>
+<text x="423.6" y="104">(默认实现)</text>
+<text x="574.8" y="104">│</text>
+<text x="608.4" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="37.2" y="120">│</text>
+<text x="70.8" y="120">authenticate(name,</text>
+<text x="230.4" y="120">password)</text>
+<text x="314.4" y="120">→</text>
+<text x="331.2" y="120">User</text>
+<text x="566.4" y="120">│</text>
+<text x="600" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="37.2" y="136">│</text>
+<text x="87.6" y="136">├──</text>
+<text x="121.2" y="136">SHA256(password</text>
+<text x="255.6" y="136">+</text>
+<text x="272.4" y="136">salt)</text>
+<text x="322.8" y="136">→</text>
+<text x="339.6" y="136">密码哈希</text>
+<text x="566.4" y="136">│</text>
+<text x="600" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="37.2" y="152">│</text>
+<text x="87.6" y="152">└──</text>
+<text x="121.2" y="152">与存储的哈希值比对</text>
+<text x="574.8" y="152">│</text>
+<text x="608.4" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="37.2" y="168">└──────────────────────────────────────────────────────────────┘</text>
+<text x="600" y="168">│</text>
+<text x="12" y="184">├─────────────────────────────────────────────────────────────────────┤</text>
+<text x="12" y="200">│</text>
+<text x="28.8" y="200">授权层</text>
+<text x="87.6" y="200">(Authorization)</text>
+<text x="600" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="37.2" y="216">┌──────────────────────────────────────────────────────────────┐</text>
+<text x="600" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="37.2" y="232">│</text>
+<text x="54" y="232">User</text>
+<text x="96" y="232">/</text>
+<text x="112.8" y="232">Role</text>
+<text x="154.8" y="232">/</text>
+<text x="171.6" y="232">Right</text>
+<text x="222" y="232">(权限模型)</text>
+<text x="583.2" y="232">│</text>
+<text x="616.8" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="37.2" y="248">│</text>
+<text x="70.8" y="248">┌──────────┐</text>
+<text x="222" y="248">┌──────────┐</text>
+<text x="373.2" y="248">┌──────────┐</text>
+<text x="558" y="248">│</text>
+<text x="591.6" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="37.2" y="264">│</text>
+<text x="70.8" y="264">│</text>
+<text x="87.6" y="264">User</text>
+<text x="163.2" y="264">│──────│</text>
+<text x="238.8" y="264">Role</text>
+<text x="314.4" y="264">│──────│</text>
+<text x="390" y="264">Right</text>
+<text x="465.6" y="264">│</text>
+<text x="558" y="264">│</text>
+<text x="591.6" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="37.2" y="280">│</text>
+<text x="70.8" y="280">│</text>
+<text x="87.6" y="280">(用户)</text>
+<text x="163.2" y="280">│</text>
+<text x="222" y="280">│</text>
+<text x="238.8" y="280">(角色)</text>
+<text x="314.4" y="280">│</text>
+<text x="373.2" y="280">│</text>
+<text x="390" y="280">(权限)</text>
+<text x="465.6" y="280">│</text>
+<text x="558" y="280">│</text>
+<text x="591.6" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="37.2" y="296">│</text>
+<text x="70.8" y="296">└──────────┘</text>
+<text x="222" y="296">└──────────┘</text>
+<text x="373.2" y="296">└──────────┘</text>
+<text x="558" y="296">│</text>
+<text x="591.6" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="37.2" y="312">│</text>
+<text x="54" y="312">Right:</text>
+<text x="112.8" y="312">SELECT/INSERT/UPDATE/DELETE</text>
+<text x="348" y="312">on</text>
+<text x="373.2" y="312">Table/Schema/Global</text>
+<text x="566.4" y="312">│</text>
+<text x="600" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="37.2" y="328">└──────────────────────────────────────────────────────────────┘</text>
+<text x="600" y="328">│</text>
+<text x="12" y="344">├─────────────────────────────────────────────────────────────────────┤</text>
+<text x="12" y="360">│</text>
+<text x="28.8" y="360">加密层</text>
+<text x="87.6" y="360">(Encryption</text>
+<text x="188.4" y="360">at</text>
+<text x="213.6" y="360">Rest)</text>
+<text x="608.4" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="37.2" y="376">┌──────────────────────────────────────────────────────────────┐</text>
+<text x="600" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="37.2" y="392">│</text>
+<text x="54" y="392">FilePathEncrypt</text>
+<text x="188.4" y="392">(装饰器模式)</text>
+<text x="583.2" y="392">│</text>
+<text x="616.8" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="37.2" y="408">│</text>
+<text x="70.8" y="408">├──</text>
+<text x="104.4" y="408">启动时:</text>
+<text x="171.6" y="408">用户提供密码</text>
+<text x="280.8" y="408">→</text>
+<text x="297.6" y="408">SHA256</text>
+<text x="356.4" y="408">→</text>
+<text x="373.2" y="408">AES-128/256</text>
+<text x="474" y="408">密钥</text>
+<text x="566.4" y="408">│</text>
+<text x="600" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="37.2" y="424">│</text>
+<text x="70.8" y="424">├──</text>
+<text x="104.4" y="424">文件头:</text>
+<text x="171.6" y="424">存储加密盐</text>
+<text x="264" y="424">(salt)</text>
+<text x="322.8" y="424">和校验和</text>
+<text x="574.8" y="424">│</text>
+<text x="608.4" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="37.2" y="440">│</text>
+<text x="70.8" y="440">├──</text>
+<text x="104.4" y="440">读路径:</text>
+<text x="171.6" y="440">128-bit</text>
+<text x="238.8" y="440">密文块</text>
+<text x="297.6" y="440">→</text>
+<text x="314.4" y="440">AES/CBC</text>
+<text x="381.6" y="440">解密</text>
+<text x="423.6" y="440">→</text>
+<text x="440.4" y="440">明文块</text>
+<text x="566.4" y="440">│</text>
+<text x="600" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="37.2" y="456">│</text>
+<text x="70.8" y="456">└──</text>
+<text x="104.4" y="456">写路径:</text>
+<text x="171.6" y="456">明文块</text>
+<text x="230.4" y="456">→</text>
+<text x="247.2" y="456">AES/CBC</text>
+<text x="314.4" y="456">加密</text>
+<text x="356.4" y="456">→</text>
+<text x="373.2" y="456">128-bit</text>
+<text x="440.4" y="456">密文块</text>
+<text x="566.4" y="456">│</text>
+<text x="600" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="37.2" y="472">└──────────────────────────────────────────────────────────────┘</text>
+<text x="600" y="472">│</text>
+<text x="12" y="488">└─────────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

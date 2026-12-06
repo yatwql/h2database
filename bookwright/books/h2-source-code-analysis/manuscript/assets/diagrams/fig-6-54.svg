@@ -1,9 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="144" viewBox="0 0 720 144">
-<desc>Generated from the manuscript figure: structural layered.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="662" height="488" viewBox="0 0 662 488">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="44" width="680" height="34" rx="6" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="32" y="66">Leaf Page:</text>
-<rect x="20" y="152" width="680" height="34" rx="6" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="32" y="174">[apple→v1]    │       (提升到父节点)               │</text>
-</g>
-</svg>
+<text x="12" y="24">分裂前</text>
+<text x="70.8" y="24">(叶子页面存储</text>
+<text x="188.4" y="24">5</text>
+<text x="205.2" y="24">个键值对):</text>
+<text x="28.8" y="56">┌─────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="72">│</text>
+<text x="45.6" y="72">Leaf</text>
+<text x="87.6" y="72">Page:</text>
+<text x="490.8" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="54" y="88">[apple→v1]</text>
+<text x="146.4" y="88">[banana→v2]</text>
+<text x="247.2" y="88">[cherry→v3]</text>
+<text x="348" y="88">[date→v4]</text>
+<text x="432" y="88">[elderberry→v5]│</text>
+<text x="28.8" y="104">│</text>
+<text x="54" y="104">keyCount=5</text>
+<text x="154.8" y="104">size&gt;keysPerPage(4)</text>
+<text x="322.8" y="104">→</text>
+<text x="339.6" y="104">需要分裂</text>
+<text x="482.4" y="104">│</text>
+<text x="28.8" y="120">└─────────────────────────────────────────────────────┘</text>
+<text x="12" y="152">分裂</text>
+<text x="54" y="152">(取中位数</text>
+<text x="138" y="152">at=2):</text>
+<text x="62.4" y="184">左半部分</text>
+<text x="280.8" y="184">中位键</text>
+<text x="499.2" y="184">右半部分</text>
+<text x="28.8" y="200">┌───────────────┐</text>
+<text x="272.4" y="200">"cherry"</text>
+<text x="465.6" y="200">┌───────────────────┐</text>
+<text x="28.8" y="216">│</text>
+<text x="45.6" y="216">[apple→v1]</text>
+<text x="163.2" y="216">│</text>
+<text x="230.4" y="216">(提升到父节点)</text>
+<text x="474" y="216">│</text>
+<text x="490.8" y="216">[date→v4]</text>
+<text x="642" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="45.6" y="232">[banana→v2]</text>
+<text x="163.2" y="232">│</text>
+<text x="188.4" y="232">──────────────────────────────▶</text>
+<text x="465.6" y="232">│</text>
+<text x="482.4" y="232">[elderberry→v5]</text>
+<text x="633.6" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="45.6" y="248">keyCount=2</text>
+<text x="163.2" y="248">│</text>
+<text x="474" y="248">│</text>
+<text x="490.8" y="248">keyCount=2</text>
+<text x="642" y="248">│</text>
+<text x="28.8" y="264">└───────────────┘</text>
+<text x="474" y="264">└───────────────────┘</text>
+<text x="12" y="296">分裂后父节点的变化:</text>
+<text x="28.8" y="328">父节点</text>
+<text x="87.6" y="328">(NonLeaf)</text>
+<text x="171.6" y="328">分裂前:</text>
+<text x="45.6" y="344">keys:</text>
+<text x="138" y="344">["blueberry"]</text>
+<text x="45.6" y="360">children:</text>
+<text x="138" y="360">[LeftPage(direct)]</text>
+<text x="28.8" y="392">父节点</text>
+<text x="87.6" y="392">(NonLeaf)</text>
+<text x="171.6" y="392">分裂后:</text>
+<text x="45.6" y="408">keys:</text>
+<text x="138" y="408">["blueberry",</text>
+<text x="255.6" y="408">"cherry"]</text>
+<text x="45.6" y="424">children:</text>
+<text x="138" y="424">[LeftPage,</text>
+<text x="230.4" y="424">RightPage]</text>
+<text x="129.6" y="440">(通过</text>
+<text x="180" y="440">setChild</text>
+<text x="255.6" y="440">+</text>
+<text x="272.4" y="440">insertNode</text>
+<text x="364.8" y="440">插入)</text>
+<text x="12" y="472">分裂传播:</text>
+<text x="96" y="472">如果父节点也满了</text>
+<text x="238.8" y="472">→</text>
+<text x="255.6" y="472">继续向上分裂</text>
+<text x="364.8" y="472">→</text>
+<text x="381.6" y="472">直到根节点</text>
+</g></svg>

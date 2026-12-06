@@ -487,8 +487,13 @@ def expected_body(item: dict, paths: bool = False) -> str:
     """
     if paths:
         return svgfigures.from_text_with_paths(item["body"])
-    structural = svgfigures.structural_from_text(item["body"])
-    return structural or svgfigures.from_text(item["body"])
+    body = item["body"]
+    structural = svgfigures.structural_from_text(body)
+    # only keep the cheap form when it carries the same information: a picture that
+    # silently drops half the labels is worse than the text it replaces
+    if structural and svgfigures.text_coverage(body) >= svgfigures.MIN_COVERAGE:
+        return structural
+    return svgfigures.from_text(body)
 
 
 def drift(pattern: str | None = None) -> list[dict]:

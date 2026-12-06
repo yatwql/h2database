@@ -140,6 +140,28 @@ def structural_elements(body: str, shape: str) -> int:
     return 0
 
 
+def text_coverage(body: str) -> float:
+    """Share of the fence's own words a structural drawing would keep.
+
+    The structural renderers read a tree's labels or a stack's titles; the ASCII also
+    carries field lists, method names and side notes. A picture that drops them is worse
+    than the text it replaces — measured once on 图 1-3/1-4, where whole annotation
+    columns vanished. Anything under `MIN_COVERAGE` stays vectorised: fewer bytes is
+    never worth losing the content.
+    """
+    words = [part for part in re.split(r"[^\w\u4e00-\u9fff]+", body) if len(part) > 1]
+    if not words:
+        return 1.0
+    structural = structural_from_text(body)
+    if not structural:
+        return 0.0
+    kept = sum(1 for word in words if word in structural)
+    return kept / len(words)
+
+
+MIN_COVERAGE = 0.98  # 允许的漏字上限：结构图只在该图几乎逐字保留时才用
+
+
 def structural_bytes(body: str, shape: str) -> int:
     """Expected size of the structural picture, from its element count."""
     return STRUCT_K + STRUCT_PER * structural_elements(body, shape)

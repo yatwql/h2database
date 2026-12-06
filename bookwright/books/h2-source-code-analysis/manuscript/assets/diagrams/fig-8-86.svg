@@ -1,33 +1,177 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="662" height="552" viewBox="0 0 662 552">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">JOIN 内表连接列缺少索引          10-1000×   低 (CREATE I</text>
-<rect x="104" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="50">WHERE 条件列无索引               5-100×     低       </text>
-<rect x="104" y="62" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="76">全表扫描大表                     10-100×   低        </text>
-<rect x="104" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="102">索引列顺序不匹配 WHERE 条件       2-10×     低           </text>
-<rect x="104" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">ORDER BY 无索引覆盖              2-5×      低       </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="154">GROUP BY 无索引覆盖              2-5×      低       </text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="180">子查询可改写为 JOIN              1.5-3×    中 (SQL 改写)</text>
-<rect x="104" y="192" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="206">IN 列表过长 (改为临时表 JOIN)    1.5-2×    中           </text>
-<rect x="104" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="232">LIKE 前缀通配符 ('%abc')          2-5×     低 (SQL 改</text>
-<rect x="104" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="258">函数/类型转换阻止索引            1.5-3×    低 (SQL 改写)   </text>
-<rect x="104" y="270" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="284">SELECT * 可改为列清单             1.2-1.5×  低       </text>
-<rect x="104" y="296" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="310">创建覆盖索引 (含 SELECT 列)       1.2-2×    中 (更大索引)  </text>
-<rect x="104" y="322" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="336">表分区 (超大型表)                 1.5-3×    高 (架构变更) </text>
-<rect x="48" y="348" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="362">┘</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">┌──────────────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="56">│</text>
+<text x="54" y="56">优先级</text>
+<text x="381.6" y="56">预期效果</text>
+<text x="482.4" y="56">实施成本</text>
+<text x="642" y="56">│</text>
+<text x="28.8" y="72">│</text>
+<text x="54" y="72">──────────────────────────────────────</text>
+<text x="390" y="72">────────</text>
+<text x="474" y="72">────────</text>
+<text x="633.6" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="625.2" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="54" y="104">P0</text>
+<text x="79.2" y="104">—</text>
+<text x="96" y="104">紧急</text>
+<text x="138" y="104">(必须立即修复)</text>
+<text x="642" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="70.8" y="120">├──</text>
+<text x="104.4" y="120">JOIN</text>
+<text x="146.4" y="120">内表连接列缺少索引</text>
+<text x="381.6" y="120">10-1000×</text>
+<text x="474" y="120">低</text>
+<text x="499.2" y="120">(CREATE</text>
+<text x="566.4" y="120">INDEX)</text>
+<text x="625.2" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="70.8" y="136">├──</text>
+<text x="104.4" y="136">WHERE</text>
+<text x="154.8" y="136">条件列无索引</text>
+<text x="381.6" y="136">5-100×</text>
+<text x="474" y="136">低</text>
+<text x="625.2" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="70.8" y="152">└──</text>
+<text x="104.4" y="152">全表扫描大表</text>
+<text x="381.6" y="152">10-100×</text>
+<text x="465.6" y="152">低</text>
+<text x="616.8" y="152">│</text>
+<text x="28.8" y="168">│</text>
+<text x="625.2" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="54" y="184">P1</text>
+<text x="79.2" y="184">—</text>
+<text x="96" y="184">重要</text>
+<text x="138" y="184">(应尽快优化)</text>
+<text x="642" y="184">│</text>
+<text x="28.8" y="200">│</text>
+<text x="70.8" y="200">├──</text>
+<text x="104.4" y="200">索引列顺序不匹配</text>
+<text x="247.2" y="200">WHERE</text>
+<text x="297.6" y="200">条件</text>
+<text x="390" y="200">2-10×</text>
+<text x="474" y="200">低</text>
+<text x="625.2" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="70.8" y="216">├──</text>
+<text x="104.4" y="216">ORDER</text>
+<text x="154.8" y="216">BY</text>
+<text x="180" y="216">无索引覆盖</text>
+<text x="381.6" y="216">2-5×</text>
+<text x="465.6" y="216">低</text>
+<text x="616.8" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="70.8" y="232">├──</text>
+<text x="104.4" y="232">GROUP</text>
+<text x="154.8" y="232">BY</text>
+<text x="180" y="232">无索引覆盖</text>
+<text x="381.6" y="232">2-5×</text>
+<text x="465.6" y="232">低</text>
+<text x="616.8" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="70.8" y="248">└──</text>
+<text x="104.4" y="248">子查询可改写为</text>
+<text x="230.4" y="248">JOIN</text>
+<text x="381.6" y="248">1.5-3×</text>
+<text x="465.6" y="248">中</text>
+<text x="490.8" y="248">(SQL</text>
+<text x="532.8" y="248">改写)</text>
+<text x="616.8" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="625.2" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="54" y="280">P2</text>
+<text x="79.2" y="280">—</text>
+<text x="96" y="280">建议</text>
+<text x="138" y="280">(性能调优)</text>
+<text x="642" y="280">│</text>
+<text x="28.8" y="296">│</text>
+<text x="70.8" y="296">├──</text>
+<text x="104.4" y="296">IN</text>
+<text x="129.6" y="296">列表过长</text>
+<text x="205.2" y="296">(改为临时表</text>
+<text x="306" y="296">JOIN)</text>
+<text x="381.6" y="296">1.5-2×</text>
+<text x="465.6" y="296">中</text>
+<text x="616.8" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="70.8" y="312">├──</text>
+<text x="104.4" y="312">LIKE</text>
+<text x="146.4" y="312">前缀通配符</text>
+<text x="238.8" y="312">('%abc')</text>
+<text x="390" y="312">2-5×</text>
+<text x="465.6" y="312">低</text>
+<text x="490.8" y="312">(SQL</text>
+<text x="532.8" y="312">改写)</text>
+<text x="616.8" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="70.8" y="328">├──</text>
+<text x="104.4" y="328">函数/类型转换阻止索引</text>
+<text x="381.6" y="328">1.5-3×</text>
+<text x="465.6" y="328">低</text>
+<text x="490.8" y="328">(SQL</text>
+<text x="532.8" y="328">改写)</text>
+<text x="616.8" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="70.8" y="344">└──</text>
+<text x="104.4" y="344">SELECT</text>
+<text x="163.2" y="344">*</text>
+<text x="180" y="344">可改为列清单</text>
+<text x="390" y="344">1.2-1.5×</text>
+<text x="474" y="344">低</text>
+<text x="625.2" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="625.2" y="360">│</text>
+<text x="28.8" y="376">│</text>
+<text x="54" y="376">P3</text>
+<text x="79.2" y="376">—</text>
+<text x="96" y="376">高级</text>
+<text x="138" y="376">(覆盖扫描优化)</text>
+<text x="642" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="70.8" y="392">├──</text>
+<text x="104.4" y="392">创建覆盖索引</text>
+<text x="213.6" y="392">(含</text>
+<text x="247.2" y="392">SELECT</text>
+<text x="306" y="392">列)</text>
+<text x="390" y="392">1.2-2×</text>
+<text x="474" y="392">中</text>
+<text x="499.2" y="392">(更大索引)</text>
+<text x="625.2" y="392">│</text>
+<text x="28.8" y="408">│</text>
+<text x="70.8" y="408">└──</text>
+<text x="104.4" y="408">表分区</text>
+<text x="163.2" y="408">(超大型表)</text>
+<text x="390" y="408">1.5-3×</text>
+<text x="474" y="408">高</text>
+<text x="499.2" y="408">(架构变更)</text>
+<text x="625.2" y="408">│</text>
+<text x="28.8" y="424">└──────────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="440">│</text>
+<text x="28.8" y="456">诊断工作流建议:</text>
+<text x="45.6" y="472">1.</text>
+<text x="70.8" y="472">EXPLAIN</text>
+<text x="138" y="472">查看所有慢查询的执行计划</text>
+<text x="45.6" y="488">2.</text>
+<text x="70.8" y="488">优先修复</text>
+<text x="146.4" y="488">P0</text>
+<text x="171.6" y="488">问题</text>
+<text x="213.6" y="488">(JOIN</text>
+<text x="264" y="488">和</text>
+<text x="289.2" y="488">WHERE</text>
+<text x="339.6" y="488">的索引缺失)</text>
+<text x="45.6" y="504">3.</text>
+<text x="70.8" y="504">检查索引列顺序是否匹配查询模式</text>
+<text x="45.6" y="520">4.</text>
+<text x="70.8" y="520">分析覆盖索引的收益是否大于额外存储开销</text>
+<text x="45.6" y="536">5.</text>
+<text x="70.8" y="536">定期复查索引使用情况,</text>
+<text x="255.6" y="536">移除未使用的索引</text>
+</g></svg>

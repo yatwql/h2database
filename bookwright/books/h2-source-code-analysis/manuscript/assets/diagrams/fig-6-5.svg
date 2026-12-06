@@ -1,19 +1,181 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="404" viewBox="0 0 720 404">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="738" height="680" viewBox="0 0 738 680">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="356" y="10" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="364" y="24">▶ LeafJ: [j: v_j]</text>
-<rect x="356" y="36" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="364" y="50">▶ LeafL: [l: v_l]</text>
-<rect x="468" y="62" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="476" y="76">▶ LeafJ (共享，未修改)</text>
-<rect x="468" y="88" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="476" y="102">▶ LeafL (共享，未修改)</text>
-<rect x="48" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="128">┘     └──────────┘     └──────────┘     └─────</text>
-<rect x="48" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="154">┘     └──────────┘     └──────────┘     └─────</text>
-<rect x="216" y="166" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="180">┘     └──────────┘</text>
-</g>
-</svg>
+<text x="12" y="24">场景：更新键</text>
+<text x="121.2" y="24">"k"</text>
+<text x="154.8" y="24">的值（从</text>
+<text x="230.4" y="24">v_old</text>
+<text x="280.8" y="24">改为</text>
+<text x="322.8" y="24">v_new）</text>
+<text x="12" y="56">更新前（所有页面不可变）：</text>
+<text x="28.8" y="88">RootReference</text>
+<text x="146.4" y="88">──▶</text>
+<text x="180" y="88">Root</text>
+<text x="222" y="88">──▶</text>
+<text x="255.6" y="88">NodeA</text>
+<text x="306" y="88">──▶</text>
+<text x="339.6" y="88">LeafK:</text>
+<text x="398.4" y="88">[k:</text>
+<text x="432" y="88">v_old]</text>
+<text x="297.6" y="104">│</text>
+<text x="297.6" y="120">└──▶</text>
+<text x="339.6" y="120">LeafJ:</text>
+<text x="398.4" y="120">[j:</text>
+<text x="432" y="120">v_j]</text>
+<text x="297.6" y="136">└──▶</text>
+<text x="339.6" y="136">LeafL:</text>
+<text x="398.4" y="136">[l:</text>
+<text x="432" y="136">v_l]</text>
+<text x="12" y="168">更新后（COW</text>
+<text x="112.8" y="168">沿路径复制）：</text>
+<text x="28.8" y="200">RootReference</text>
+<text x="146.4" y="200">──▶</text>
+<text x="180" y="200">Root</text>
+<text x="230.4" y="200">(旧，仍可被旧快照读取)</text>
+<text x="180" y="216">NodeA</text>
+<text x="230.4" y="216">(旧)</text>
+<text x="180" y="232">LeafK</text>
+<text x="230.4" y="232">(旧,</text>
+<text x="272.4" y="232">v_old)</text>
+<text x="28.8" y="264">RootReference'</text>
+<text x="154.8" y="264">──▶</text>
+<text x="188.4" y="264">Root'</text>
+<text x="238.8" y="264">(新副本)</text>
+<text x="314.4" y="264">──▶</text>
+<text x="348" y="264">NodeA'</text>
+<text x="406.8" y="264">(新副本)</text>
+<text x="482.4" y="264">──▶</text>
+<text x="516" y="264">LeafK'</text>
+<text x="574.8" y="264">(新副本,</text>
+<text x="650.4" y="264">k:</text>
+<text x="675.6" y="264">v_new)</text>
+<text x="398.4" y="280">│</text>
+<text x="398.4" y="296">└──▶</text>
+<text x="440.4" y="296">LeafJ</text>
+<text x="490.8" y="296">(共享，未修改)</text>
+<text x="398.4" y="312">└──▶</text>
+<text x="440.4" y="312">LeafL</text>
+<text x="490.8" y="312">(共享，未修改)</text>
+<text x="28.8" y="344">共享页面图示：</text>
+<text x="28.8" y="360">┌──────────┐</text>
+<text x="171.6" y="360">┌──────────┐</text>
+<text x="314.4" y="360">┌──────────┐</text>
+<text x="457.2" y="360">┌──────────────────┐</text>
+<text x="28.8" y="376">│</text>
+<text x="45.6" y="376">旧</text>
+<text x="70.8" y="376">Root</text>
+<text x="121.2" y="376">│</text>
+<text x="171.6" y="376">│</text>
+<text x="188.4" y="376">旧</text>
+<text x="213.6" y="376">NodeA</text>
+<text x="264" y="376">│</text>
+<text x="314.4" y="376">│</text>
+<text x="331.2" y="376">旧</text>
+<text x="356.4" y="376">LeafK</text>
+<text x="406.8" y="376">│</text>
+<text x="457.2" y="376">│</text>
+<text x="474" y="376">v_old</text>
+<text x="524.4" y="376">(被</text>
+<text x="558" y="376">GC)</text>
+<text x="616.8" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="121.2" y="392">│</text>
+<text x="171.6" y="392">│</text>
+<text x="264" y="392">│</text>
+<text x="314.4" y="392">│</text>
+<text x="406.8" y="392">│</text>
+<text x="457.2" y="392">│</text>
+<text x="616.8" y="392">│</text>
+<text x="28.8" y="408">│</text>
+<text x="45.6" y="408">不可变</text>
+<text x="121.2" y="408">│</text>
+<text x="171.6" y="408">│</text>
+<text x="188.4" y="408">不可变</text>
+<text x="264" y="408">│</text>
+<text x="314.4" y="408">│</text>
+<text x="331.2" y="408">不可变</text>
+<text x="406.8" y="408">│</text>
+<text x="457.2" y="408">│</text>
+<text x="474" y="408">无引用</text>
+<text x="532.8" y="408">→</text>
+<text x="549.6" y="408">回收</text>
+<text x="616.8" y="408">│</text>
+<text x="28.8" y="424">└──────────┘</text>
+<text x="171.6" y="424">└──────────┘</text>
+<text x="314.4" y="424">└──────────┘</text>
+<text x="457.2" y="424">└──────────────────┘</text>
+<text x="28.8" y="440">┌──────────┐</text>
+<text x="171.6" y="440">┌──────────┐</text>
+<text x="314.4" y="440">┌──────────┐</text>
+<text x="457.2" y="440">┌──────────────────┐</text>
+<text x="28.8" y="456">│</text>
+<text x="45.6" y="456">新</text>
+<text x="70.8" y="456">Root'</text>
+<text x="121.2" y="456">│</text>
+<text x="171.6" y="456">│</text>
+<text x="188.4" y="456">新</text>
+<text x="213.6" y="456">NodeA'│</text>
+<text x="314.4" y="456">│</text>
+<text x="331.2" y="456">新</text>
+<text x="356.4" y="456">LeafK'│</text>
+<text x="457.2" y="456">│</text>
+<text x="474" y="456">v_new</text>
+<text x="524.4" y="456">(新值)</text>
+<text x="616.8" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="121.2" y="472">│</text>
+<text x="171.6" y="472">│</text>
+<text x="264" y="472">│</text>
+<text x="314.4" y="472">│</text>
+<text x="406.8" y="472">│</text>
+<text x="457.2" y="472">│</text>
+<text x="616.8" y="472">│</text>
+<text x="28.8" y="488">│</text>
+<text x="45.6" y="488">可变→发布│</text>
+<text x="171.6" y="488">│</text>
+<text x="188.4" y="488">可变→发布│</text>
+<text x="314.4" y="488">│</text>
+<text x="331.2" y="488">可变→发布│</text>
+<text x="457.2" y="488">│</text>
+<text x="474" y="488">可被访问</text>
+<text x="616.8" y="488">│</text>
+<text x="28.8" y="504">└──────────┘</text>
+<text x="171.6" y="504">└──────────┘</text>
+<text x="314.4" y="504">└──────────┘</text>
+<text x="457.2" y="504">└──────────────────┘</text>
+<text x="180" y="520">┌──────────┐</text>
+<text x="322.8" y="520">┌──────────┐</text>
+<text x="180" y="536">│</text>
+<text x="196.8" y="536">LeafJ</text>
+<text x="272.4" y="536">│</text>
+<text x="322.8" y="536">│</text>
+<text x="339.6" y="536">LeafL</text>
+<text x="415.2" y="536">│</text>
+<text x="180" y="552">│</text>
+<text x="272.4" y="552">│</text>
+<text x="322.8" y="552">│</text>
+<text x="415.2" y="552">│</text>
+<text x="180" y="568">│</text>
+<text x="196.8" y="568">共享！</text>
+<text x="272.4" y="568">│</text>
+<text x="322.8" y="568">│</text>
+<text x="339.6" y="568">共享！</text>
+<text x="415.2" y="568">│</text>
+<text x="180" y="584">│</text>
+<text x="196.8" y="584">新旧引用</text>
+<text x="272.4" y="584">│</text>
+<text x="322.8" y="584">│</text>
+<text x="339.6" y="584">新旧引用</text>
+<text x="415.2" y="584">│</text>
+<text x="180" y="600">└──────────┘</text>
+<text x="322.8" y="600">└──────────┘</text>
+<text x="28.8" y="632">COW</text>
+<text x="62.4" y="632">的关键洞察：</text>
+<text x="45.6" y="648">虽然每个写操作创建了</text>
+<text x="222" y="648">d</text>
+<text x="238.8" y="648">个新页面，但大多数子页面（NodeA</text>
+<text x="507.6" y="648">的</text>
+<text x="532.8" y="648">2/3</text>
+<text x="566.4" y="648">子节点）</text>
+<text x="45.6" y="664">被新旧版本共享——实际新增的内存远小于整棵树的大小。</text>
+</g></svg>

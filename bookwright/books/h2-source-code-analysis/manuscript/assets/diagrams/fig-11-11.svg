@@ -1,11 +1,103 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="528" height="520" viewBox="0 0 528 520">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┘</text>
-<rect x="48" y="36" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┘</text>
-<rect x="48" y="62" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┘</text>
-</g>
-</svg>
+<text x="12" y="24">============================================================</text>
+<text x="28.8" y="56">第</text>
+<text x="54" y="56">1</text>
+<text x="70.8" y="56">步:</text>
+<text x="104.4" y="56">设置条件断点</text>
+<text x="28.8" y="72">┌──────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="88">│</text>
+<text x="45.6" y="88">在</text>
+<text x="70.8" y="88">JdbcStatement.executeQuery(String</text>
+<text x="356.4" y="88">sql)</text>
+<text x="398.4" y="88">设置断点</text>
+<text x="499.2" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="45.6" y="104">条件:</text>
+<text x="96" y="104">sql.contains("SELECT")</text>
+<text x="297.6" y="104">只中断</text>
+<text x="356.4" y="104">SELECT</text>
+<text x="415.2" y="104">查询</text>
+<text x="499.2" y="104">│</text>
+<text x="28.8" y="120">└──────────────────────────────────────────────────────┘</text>
+<text x="28.8" y="152">第</text>
+<text x="54" y="152">2</text>
+<text x="70.8" y="152">步:</text>
+<text x="104.4" y="152">使用</text>
+<text x="146.4" y="152">Evaluate</text>
+<text x="222" y="152">Expression</text>
+<text x="28.8" y="168">┌──────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="184">│</text>
+<text x="45.6" y="184">断点暂停时,</text>
+<text x="146.4" y="184">通过</text>
+<text x="188.4" y="184">Evaluate</text>
+<text x="264" y="184">Expression</text>
+<text x="356.4" y="184">可以:</text>
+<text x="499.2" y="184">│</text>
+<text x="28.8" y="200">│</text>
+<text x="490.8" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="45.6" y="216">&gt;</text>
+<text x="62.4" y="216">session.getTransaction()</text>
+<text x="314.4" y="216">查看当前事务</text>
+<text x="499.2" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="45.6" y="232">&gt;</text>
+<text x="62.4" y="232">database.getSettings()</text>
+<text x="322.8" y="232">查看配置参数</text>
+<text x="507.6" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="45.6" y="248">&gt;</text>
+<text x="62.4" y="248">database.getTableOrView(...)</text>
+<text x="322.8" y="248">查看表元数据</text>
+<text x="507.6" y="248">│</text>
+<text x="28.8" y="264">└──────────────────────────────────────────────────────┘</text>
+<text x="28.8" y="296">第</text>
+<text x="54" y="296">3</text>
+<text x="70.8" y="296">步:</text>
+<text x="104.4" y="296">跟踪关键变量</text>
+<text x="28.8" y="312">┌──────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="328">│</text>
+<text x="45.6" y="328">Optimizer.optimize()</text>
+<text x="222" y="328">中的关键变量:</text>
+<text x="499.2" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="490.8" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="54" y="360">filters:</text>
+<text x="146.4" y="360">当前查询涉及的所有</text>
+<text x="306" y="360">TableFilter</text>
+<text x="499.2" y="360">│</text>
+<text x="28.8" y="376">│</text>
+<text x="54" y="376">bestPlan:</text>
+<text x="146.4" y="376">当前最优执行计划</text>
+<text x="507.6" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="54" y="392">plan.cost:</text>
+<text x="146.4" y="392">各计划的估算代价</text>
+<text x="507.6" y="392">│</text>
+<text x="28.8" y="408">│</text>
+<text x="490.8" y="408">│</text>
+<text x="28.8" y="424">│</text>
+<text x="45.6" y="424">TransactionMap.get()</text>
+<text x="222" y="424">中的关键变量:</text>
+<text x="499.2" y="424">│</text>
+<text x="28.8" y="440">│</text>
+<text x="490.8" y="440">│</text>
+<text x="28.8" y="456">│</text>
+<text x="54" y="456">vv.versionChain:</text>
+<text x="247.2" y="456">版本链长度</text>
+<text x="499.2" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="54" y="472">transaction.status:</text>
+<text x="247.2" y="472">事务提交状态</text>
+<text x="507.6" y="472">│</text>
+<text x="28.8" y="488">│</text>
+<text x="54" y="488">opId</text>
+<text x="96" y="488">&lt;</text>
+<text x="112.8" y="488">snapshot:</text>
+<text x="247.2" y="488">可见性判断条件</text>
+<text x="507.6" y="488">│</text>
+<text x="28.8" y="504">└──────────────────────────────────────────────────────┘</text>
+</g></svg>

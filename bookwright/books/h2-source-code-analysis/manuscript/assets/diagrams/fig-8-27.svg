@@ -1,21 +1,211 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="456" viewBox="0 0 720 456">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="654" height="616" viewBox="0 0 654 616">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="188" y="10" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="24">对每行, 通过索引查找 T2.ref_id → 平均 1 行          │</text>
-<rect x="132" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">对每对 (T1, T2), 通过索引查找 T3.ref_id → 平均 0.1 行    │</text>
-<rect x="132" y="62" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="76">对每对 (T1, T2, T3), 通过索引查找 T4.ref_id → 平均 0.01行│</text>
-<rect x="48" y="88" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">┘</text>
-<rect x="188" y="114" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="128">对每行, 全表扫描 T3 (无索引可用) → 10000 行/次      │</text>
-<rect x="132" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="154">对每对 (T4, T3), 全表扫描 T2 → 1000 行/次              </text>
-<rect x="132" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="180">对每对 (T4, T3, T2), 全表扫描 T1 → 100 行/次           </text>
-<rect x="48" y="192" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="206">┘</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">SQL:</text>
+<text x="70.8" y="40">SELECT</text>
+<text x="129.6" y="40">*</text>
+<text x="146.4" y="40">FROM</text>
+<text x="188.4" y="40">T1,</text>
+<text x="222" y="40">T2,</text>
+<text x="255.6" y="40">T3,</text>
+<text x="289.2" y="40">T4</text>
+<text x="70.8" y="56">WHERE</text>
+<text x="121.2" y="56">T1.id</text>
+<text x="171.6" y="56">=</text>
+<text x="188.4" y="56">T2.ref_id</text>
+<text x="87.6" y="72">AND</text>
+<text x="121.2" y="72">T2.id</text>
+<text x="171.6" y="72">=</text>
+<text x="188.4" y="72">T3.ref_id</text>
+<text x="87.6" y="88">AND</text>
+<text x="121.2" y="88">T3.id</text>
+<text x="171.6" y="88">=</text>
+<text x="188.4" y="88">T4.ref_id</text>
+<text x="213.6" y="104">│</text>
+<text x="28.8" y="120">假设各表行数:</text>
+<text x="146.4" y="120">T1=100,</text>
+<text x="213.6" y="120">T2=1000,</text>
+<text x="289.2" y="120">T3=10000,</text>
+<text x="373.2" y="120">T4=100000</text>
+<text x="213.6" y="136">│</text>
+<text x="28.8" y="152">┌─────────────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="168">│</text>
+<text x="54" y="168">最优头表</text>
+<text x="129.6" y="168">T1</text>
+<text x="154.8" y="168">(最小表):</text>
+<text x="625.2" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="616.8" y="184">│</text>
+<text x="28.8" y="200">│</text>
+<text x="54" y="200">步骤</text>
+<text x="104.4" y="200">├──</text>
+<text x="138" y="200">扫描</text>
+<text x="180" y="200">T1</text>
+<text x="213.6" y="200">(100</text>
+<text x="255.6" y="200">行)</text>
+<text x="616.8" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="104.4" y="216">│</text>
+<text x="146.4" y="216">└──</text>
+<text x="180" y="216">对每行,</text>
+<text x="247.2" y="216">通过索引查找</text>
+<text x="356.4" y="216">T2.ref_id</text>
+<text x="440.4" y="216">→</text>
+<text x="457.2" y="216">平均</text>
+<text x="499.2" y="216">1</text>
+<text x="516" y="216">行</text>
+<text x="616.8" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="104.4" y="232">│</text>
+<text x="180" y="232">总行:</text>
+<text x="230.4" y="232">T1(100)</text>
+<text x="297.6" y="232">×</text>
+<text x="314.4" y="232">T2(1)</text>
+<text x="364.8" y="232">=</text>
+<text x="381.6" y="232">100</text>
+<text x="616.8" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="104.4" y="248">├──</text>
+<text x="138" y="248">对每对</text>
+<text x="196.8" y="248">(T1,</text>
+<text x="238.8" y="248">T2),</text>
+<text x="280.8" y="248">通过索引查找</text>
+<text x="390" y="248">T3.ref_id</text>
+<text x="474" y="248">→</text>
+<text x="490.8" y="248">平均</text>
+<text x="532.8" y="248">0.1</text>
+<text x="566.4" y="248">行</text>
+<text x="616.8" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="104.4" y="264">│</text>
+<text x="180" y="264">总行:</text>
+<text x="230.4" y="264">100</text>
+<text x="264" y="264">×</text>
+<text x="280.8" y="264">0.1</text>
+<text x="314.4" y="264">=</text>
+<text x="331.2" y="264">10</text>
+<text x="616.8" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="104.4" y="280">└──</text>
+<text x="138" y="280">对每对</text>
+<text x="196.8" y="280">(T1,</text>
+<text x="238.8" y="280">T2,</text>
+<text x="272.4" y="280">T3),</text>
+<text x="314.4" y="280">通过索引查找</text>
+<text x="423.6" y="280">T4.ref_id</text>
+<text x="507.6" y="280">→</text>
+<text x="524.4" y="280">平均</text>
+<text x="566.4" y="280">0.01行│</text>
+<text x="28.8" y="296">│</text>
+<text x="180" y="296">总行:</text>
+<text x="230.4" y="296">10</text>
+<text x="255.6" y="296">×</text>
+<text x="272.4" y="296">0.01</text>
+<text x="314.4" y="296">=</text>
+<text x="331.2" y="296">0.1</text>
+<text x="616.8" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="54" y="312">总中间行数:</text>
+<text x="154.8" y="312">100</text>
+<text x="188.4" y="312">+</text>
+<text x="205.2" y="312">10</text>
+<text x="230.4" y="312">+</text>
+<text x="247.2" y="312">0.1</text>
+<text x="280.8" y="312">≈</text>
+<text x="297.6" y="312">110</text>
+<text x="616.8" y="312">│</text>
+<text x="28.8" y="328">└─────────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="344">│</text>
+<text x="28.8" y="360">┌─────────────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="376">│</text>
+<text x="54" y="376">最差头表</text>
+<text x="129.6" y="376">T4</text>
+<text x="154.8" y="376">(最大表):</text>
+<text x="625.2" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="616.8" y="392">│</text>
+<text x="28.8" y="408">│</text>
+<text x="54" y="408">步骤</text>
+<text x="104.4" y="408">├──</text>
+<text x="138" y="408">扫描</text>
+<text x="180" y="408">T4</text>
+<text x="213.6" y="408">(100000</text>
+<text x="280.8" y="408">行)</text>
+<text x="616.8" y="408">│</text>
+<text x="28.8" y="424">│</text>
+<text x="104.4" y="424">│</text>
+<text x="146.4" y="424">└──</text>
+<text x="180" y="424">对每行,</text>
+<text x="247.2" y="424">全表扫描</text>
+<text x="322.8" y="424">T3</text>
+<text x="348" y="424">(无索引可用)</text>
+<text x="457.2" y="424">→</text>
+<text x="474" y="424">10000</text>
+<text x="524.4" y="424">行/次</text>
+<text x="616.8" y="424">│</text>
+<text x="28.8" y="440">│</text>
+<text x="104.4" y="440">│</text>
+<text x="180" y="440">总行:</text>
+<text x="230.4" y="440">100000</text>
+<text x="289.2" y="440">×</text>
+<text x="306" y="440">10000</text>
+<text x="356.4" y="440">=</text>
+<text x="373.2" y="440">1e9</text>
+<text x="616.8" y="440">│</text>
+<text x="28.8" y="456">│</text>
+<text x="104.4" y="456">├──</text>
+<text x="138" y="456">对每对</text>
+<text x="196.8" y="456">(T4,</text>
+<text x="238.8" y="456">T3),</text>
+<text x="280.8" y="456">全表扫描</text>
+<text x="356.4" y="456">T2</text>
+<text x="381.6" y="456">→</text>
+<text x="398.4" y="456">1000</text>
+<text x="440.4" y="456">行/次</text>
+<text x="616.8" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="104.4" y="472">│</text>
+<text x="180" y="472">总行:</text>
+<text x="230.4" y="472">1e9</text>
+<text x="264" y="472">×</text>
+<text x="280.8" y="472">1000</text>
+<text x="322.8" y="472">=</text>
+<text x="339.6" y="472">1e12</text>
+<text x="616.8" y="472">│</text>
+<text x="28.8" y="488">│</text>
+<text x="104.4" y="488">└──</text>
+<text x="138" y="488">对每对</text>
+<text x="196.8" y="488">(T4,</text>
+<text x="238.8" y="488">T3,</text>
+<text x="272.4" y="488">T2),</text>
+<text x="314.4" y="488">全表扫描</text>
+<text x="390" y="488">T1</text>
+<text x="415.2" y="488">→</text>
+<text x="432" y="488">100</text>
+<text x="465.6" y="488">行/次</text>
+<text x="616.8" y="488">│</text>
+<text x="28.8" y="504">│</text>
+<text x="180" y="504">总行:</text>
+<text x="230.4" y="504">1e12</text>
+<text x="272.4" y="504">×</text>
+<text x="289.2" y="504">100</text>
+<text x="322.8" y="504">=</text>
+<text x="339.6" y="504">1e14</text>
+<text x="625.2" y="504">│</text>
+<text x="28.8" y="520">│</text>
+<text x="54" y="520">总中间行数:</text>
+<text x="154.8" y="520">天文数字,</text>
+<text x="238.8" y="520">不可执行</text>
+<text x="633.6" y="520">│</text>
+<text x="28.8" y="536">└─────────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="552">│</text>
+<text x="28.8" y="568">结论:</text>
+<text x="79.2" y="568">头表选择决定连接查询的可行性</text>
+<text x="45.6" y="584">最优:</text>
+<text x="96" y="584">小表驱动大表,</text>
+<text x="213.6" y="584">中间结果持续减小</text>
+<text x="45.6" y="600">最差:</text>
+<text x="96" y="600">大表驱动小表,</text>
+<text x="213.6" y="600">中间结果爆炸增长</text>
+</g></svg>

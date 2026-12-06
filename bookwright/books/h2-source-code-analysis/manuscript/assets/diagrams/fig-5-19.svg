@@ -1,11 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="360" height="360" viewBox="0 0 360 360">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┘</text>
-<rect x="48" y="36" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┘</text>
-<rect x="48" y="62" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┘</text>
-</g>
-</svg>
+<text x="28.8" y="24">DELETE</text>
+<text x="87.6" y="24">语句</text>
+<text x="54" y="40">│</text>
+<text x="54" y="56">▼</text>
+<text x="28.8" y="72">┌────────────────────────────────────┐</text>
+<text x="28.8" y="88">│</text>
+<text x="45.6" y="88">MVMap.markRemoved(key)</text>
+<text x="331.2" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="45.6" y="104">VersionedValue</text>
+<text x="171.6" y="104">标记为已删除</text>
+<text x="339.6" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="45.6" y="120">(逻辑删除,</text>
+<text x="138" y="120">空间未回收)</text>
+<text x="339.6" y="120">│</text>
+<text x="28.8" y="136">└────────────────────────────────────┘</text>
+<text x="54" y="152">│</text>
+<text x="54" y="168">▼</text>
+<text x="70.8" y="168">(等待</text>
+<text x="121.2" y="168">compact</text>
+<text x="188.4" y="168">触发)</text>
+<text x="28.8" y="184">┌────────────────────────────────────┐</text>
+<text x="28.8" y="200">│</text>
+<text x="45.6" y="200">MVStore</text>
+<text x="112.8" y="200">compact</text>
+<text x="180" y="200">阶段:</text>
+<text x="331.2" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="45.6" y="216">Chunk</text>
+<text x="96" y="216">扫描</text>
+<text x="138" y="216">→</text>
+<text x="154.8" y="216">识别已删除</text>
+<text x="247.2" y="216">page</text>
+<text x="331.2" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="45.6" y="232">跳过已删除数据</text>
+<text x="171.6" y="232">→</text>
+<text x="188.4" y="232">不写入新</text>
+<text x="264" y="232">Chunk</text>
+<text x="331.2" y="232">│</text>
+<text x="28.8" y="248">└────────────────────────────────────┘</text>
+<text x="54" y="264">│</text>
+<text x="54" y="280">▼</text>
+<text x="28.8" y="296">┌────────────────────────────────────┐</text>
+<text x="28.8" y="312">│</text>
+<text x="45.6" y="312">旧</text>
+<text x="70.8" y="312">Chunk</text>
+<text x="121.2" y="312">释放</text>
+<text x="163.2" y="312">→</text>
+<text x="180" y="312">FreeSpaceBitSet</text>
+<text x="322.8" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="45.6" y="328">空间可被新写入重用</text>
+<text x="339.6" y="328">│</text>
+<text x="28.8" y="344">└────────────────────────────────────┘</text>
+</g></svg>

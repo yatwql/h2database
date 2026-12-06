@@ -1,16 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="326" viewBox="0 0 720 326">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="310" height="376" viewBox="0 0 310 376">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">自旋次数     操作   ──</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">阻塞等待            </text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">尝试 1~5: ╭───────</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">尝试 6+: ╭────────</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="28.8" y="24">自旋次数</text>
+<text x="138" y="24">操作</text>
+<text x="28.8" y="40">─────────</text>
+<text x="112.8" y="40">──────────────────────</text>
+<text x="28.8" y="56">0</text>
+<text x="112.8" y="56">flushAndGetRoot</text>
+<text x="247.2" y="56">(无锁)</text>
+<text x="28.8" y="72">1~5</text>
+<text x="112.8" y="72">beforeWrite</text>
+<text x="213.6" y="72">+</text>
+<text x="230.4" y="72">自旋重试</text>
+<text x="28.8" y="88">6+</text>
+<text x="112.8" y="88">lockRoot()</text>
+<text x="205.2" y="88">→</text>
+<text x="222" y="88">阻塞等待</text>
+<text x="121.2" y="104">(ReentrantLock)</text>
+<text x="28.8" y="136">尝试</text>
+<text x="70.8" y="136">0:</text>
+<text x="104.4" y="136">╭────────────────╮</text>
+<text x="104.4" y="152">│</text>
+<text x="121.2" y="152">无锁快速路径</text>
+<text x="255.6" y="152">│</text>
+<text x="104.4" y="168">╰──────┬─────────╯</text>
+<text x="163.2" y="184">│</text>
+<text x="180" y="184">CAS</text>
+<text x="213.6" y="184">失败</text>
+<text x="163.2" y="200">▼</text>
+<text x="28.8" y="216">尝试</text>
+<text x="70.8" y="216">1~5:</text>
+<text x="112.8" y="216">╭────────────────╮</text>
+<text x="112.8" y="232">│</text>
+<text x="129.6" y="232">自旋重试</text>
+<text x="205.2" y="232">(忙等)</text>
+<text x="264" y="232">│</text>
+<text x="112.8" y="248">╰──────┬─────────╯</text>
+<text x="171.6" y="264">│</text>
+<text x="188.4" y="264">超过</text>
+<text x="230.4" y="264">5</text>
+<text x="247.2" y="264">次</text>
+<text x="171.6" y="280">▼</text>
+<text x="28.8" y="296">尝试</text>
+<text x="70.8" y="296">6+:</text>
+<text x="104.4" y="296">╭────────────────╮</text>
+<text x="104.4" y="312">│</text>
+<text x="121.2" y="312">锁升级</text>
+<text x="247.2" y="312">│</text>
+<text x="104.4" y="328">│</text>
+<text x="121.2" y="328">ReentrantLock</text>
+<text x="238.8" y="328">│</text>
+<text x="104.4" y="344">│</text>
+<text x="121.2" y="344">(线程阻塞)</text>
+<text x="247.2" y="344">│</text>
+<text x="104.4" y="360">╰────────────────╯</text>
+</g></svg>

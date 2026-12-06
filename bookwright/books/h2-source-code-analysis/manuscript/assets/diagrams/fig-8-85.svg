@@ -1,49 +1,128 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1184" viewBox="0 0 720 1184">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="570" height="472" viewBox="0 0 570 472">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">显示 tableScan?</text>
-<rect x="132" y="36" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">YES → WHERE 条件有索引吗?</text>
-<rect x="188" y="62" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="76">NO  → 创建索引</text>
-<rect x="188" y="88" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="102">YES → 索引列顺序匹配吗?</text>
-<rect x="244" y="114" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="128">YES → 索引选择性高吗?</text>
-<rect x="300" y="140" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="154">YES → 检查是否被函数/类型转换阻止</text>
-<rect x="300" y="166" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="180">NO  → 考虑复合索引</text>
-<rect x="244" y="192" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="206">NO  → 调整索引列顺序</text>
-<rect x="132" y="218" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="232">NO → 索引扫描但慢?</text>
-<rect x="188" y="244" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="258">YES → 检查索引选择性</text>
-<rect x="188" y="270" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="284">NO  → 检查 JOIN 条件和 WHERE 过滤</text>
-<rect x="76" y="296" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="310">JOIN 查询慢?</text>
-<rect x="132" y="322" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="336">内表连接列有索引吗?</text>
-<rect x="188" y="348" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="362">NO  → 立即创建索引! (紧急)</text>
-<rect x="188" y="374" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="388">YES → 驱动表选择是否最优?</text>
-<rect x="244" y="400" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="414">将选择性高的表前置</text>
-<rect x="76" y="426" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="440">ORDER BY 慢?</text>
-<rect x="132" y="452" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="466">ORDER BY 列在索引中吗?</text>
-<rect x="132" y="478" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="492">NO → 创建包含排序列的复合索引</text>
-<rect x="76" y="504" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="518">GROUP BY 慢?</text>
-<rect x="132" y="530" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="544">GROUP BY 列在索引中吗?</text>
-<rect x="132" y="556" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="570">NO → 创建包含分组列的复合索引</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">查询慢?</text>
+<text x="96" y="40">→</text>
+<text x="112.8" y="40">EXPLAIN</text>
+<text x="180" y="40">查看执行计划</text>
+<text x="45.6" y="56">│</text>
+<text x="45.6" y="72">├──</text>
+<text x="79.2" y="72">显示</text>
+<text x="121.2" y="72">tableScan?</text>
+<text x="45.6" y="88">│</text>
+<text x="96" y="88">├──</text>
+<text x="129.6" y="88">YES</text>
+<text x="163.2" y="88">→</text>
+<text x="180" y="88">WHERE</text>
+<text x="230.4" y="88">条件有索引吗?</text>
+<text x="45.6" y="104">│</text>
+<text x="96" y="104">│</text>
+<text x="146.4" y="104">├──</text>
+<text x="180" y="104">NO</text>
+<text x="213.6" y="104">→</text>
+<text x="230.4" y="104">创建索引</text>
+<text x="45.6" y="120">│</text>
+<text x="96" y="120">│</text>
+<text x="146.4" y="120">└──</text>
+<text x="180" y="120">YES</text>
+<text x="213.6" y="120">→</text>
+<text x="230.4" y="120">索引列顺序匹配吗?</text>
+<text x="45.6" y="136">│</text>
+<text x="96" y="136">│</text>
+<text x="196.8" y="136">├──</text>
+<text x="230.4" y="136">YES</text>
+<text x="264" y="136">→</text>
+<text x="280.8" y="136">索引选择性高吗?</text>
+<text x="45.6" y="152">│</text>
+<text x="96" y="152">│</text>
+<text x="196.8" y="152">│</text>
+<text x="247.2" y="152">├──</text>
+<text x="280.8" y="152">YES</text>
+<text x="314.4" y="152">→</text>
+<text x="331.2" y="152">检查是否被函数/类型转换阻止</text>
+<text x="45.6" y="168">│</text>
+<text x="96" y="168">│</text>
+<text x="196.8" y="168">│</text>
+<text x="247.2" y="168">└──</text>
+<text x="280.8" y="168">NO</text>
+<text x="314.4" y="168">→</text>
+<text x="331.2" y="168">考虑复合索引</text>
+<text x="45.6" y="184">│</text>
+<text x="96" y="184">│</text>
+<text x="196.8" y="184">└──</text>
+<text x="230.4" y="184">NO</text>
+<text x="264" y="184">→</text>
+<text x="280.8" y="184">调整索引列顺序</text>
+<text x="45.6" y="200">│</text>
+<text x="96" y="200">└──</text>
+<text x="129.6" y="200">NO</text>
+<text x="154.8" y="200">→</text>
+<text x="171.6" y="200">索引扫描但慢?</text>
+<text x="45.6" y="216">│</text>
+<text x="146.4" y="216">├──</text>
+<text x="180" y="216">YES</text>
+<text x="213.6" y="216">→</text>
+<text x="230.4" y="216">检查索引选择性</text>
+<text x="45.6" y="232">│</text>
+<text x="146.4" y="232">└──</text>
+<text x="180" y="232">NO</text>
+<text x="213.6" y="232">→</text>
+<text x="230.4" y="232">检查</text>
+<text x="272.4" y="232">JOIN</text>
+<text x="314.4" y="232">条件和</text>
+<text x="373.2" y="232">WHERE</text>
+<text x="423.6" y="232">过滤</text>
+<text x="45.6" y="248">│</text>
+<text x="45.6" y="264">├──</text>
+<text x="79.2" y="264">JOIN</text>
+<text x="121.2" y="264">查询慢?</text>
+<text x="45.6" y="280">│</text>
+<text x="96" y="280">├──</text>
+<text x="129.6" y="280">内表连接列有索引吗?</text>
+<text x="45.6" y="296">│</text>
+<text x="96" y="296">│</text>
+<text x="146.4" y="296">├──</text>
+<text x="180" y="296">NO</text>
+<text x="213.6" y="296">→</text>
+<text x="230.4" y="296">立即创建索引!</text>
+<text x="348" y="296">(紧急)</text>
+<text x="45.6" y="312">│</text>
+<text x="96" y="312">│</text>
+<text x="146.4" y="312">└──</text>
+<text x="180" y="312">YES</text>
+<text x="213.6" y="312">→</text>
+<text x="230.4" y="312">驱动表选择是否最优?</text>
+<text x="45.6" y="328">│</text>
+<text x="96" y="328">│</text>
+<text x="196.8" y="328">└──</text>
+<text x="230.4" y="328">将选择性高的表前置</text>
+<text x="45.6" y="344">│</text>
+<text x="45.6" y="360">├──</text>
+<text x="79.2" y="360">ORDER</text>
+<text x="129.6" y="360">BY</text>
+<text x="154.8" y="360">慢?</text>
+<text x="45.6" y="376">│</text>
+<text x="96" y="376">├──</text>
+<text x="129.6" y="376">ORDER</text>
+<text x="180" y="376">BY</text>
+<text x="205.2" y="376">列在索引中吗?</text>
+<text x="45.6" y="392">│</text>
+<text x="96" y="392">└──</text>
+<text x="129.6" y="392">NO</text>
+<text x="154.8" y="392">→</text>
+<text x="171.6" y="392">创建包含排序列的复合索引</text>
+<text x="45.6" y="408">│</text>
+<text x="45.6" y="424">└──</text>
+<text x="79.2" y="424">GROUP</text>
+<text x="129.6" y="424">BY</text>
+<text x="154.8" y="424">慢?</text>
+<text x="96" y="440">├──</text>
+<text x="129.6" y="440">GROUP</text>
+<text x="180" y="440">BY</text>
+<text x="205.2" y="440">列在索引中吗?</text>
+<text x="96" y="456">└──</text>
+<text x="129.6" y="456">NO</text>
+<text x="154.8" y="456">→</text>
+<text x="171.6" y="456">创建包含分组列的复合索引</text>
+</g></svg>

@@ -1,13 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="654" height="376" viewBox="0 0 654 376">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">================</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">② 实现聚合函数        </text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">④ 修改缓存策略        </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">========================================================================</text>
+<text x="28.8" y="56">练习编号</text>
+<text x="146.4" y="56">难度</text>
+<text x="230.4" y="56">练习名称</text>
+<text x="423.6" y="56">涉及模块</text>
+<text x="574.8" y="56">预计时间</text>
+<text x="28.8" y="72">────────────────────────────────────────────────────────────────────────</text>
+<text x="28.8" y="88">①</text>
+<text x="146.4" y="88">★☆☆</text>
+<text x="213.6" y="88">添加新的</text>
+<text x="289.2" y="88">SQL</text>
+<text x="322.8" y="88">关键字</text>
+<text x="415.2" y="88">Tokenizer+Parser</text>
+<text x="583.2" y="88">~2</text>
+<text x="608.4" y="88">小时</text>
+<text x="28.8" y="104">②</text>
+<text x="146.4" y="104">★★☆</text>
+<text x="213.6" y="104">实现新的聚合函数</text>
+<text x="406.8" y="104">Expression+Aggregate</text>
+<text x="583.2" y="104">~3</text>
+<text x="608.4" y="104">小时</text>
+<text x="28.8" y="120">③</text>
+<text x="146.4" y="120">★★☆</text>
+<text x="213.6" y="120">追踪</text>
+<text x="255.6" y="120">B-Tree</text>
+<text x="314.4" y="120">页分裂</text>
+<text x="406.8" y="120">MVMap+Page</text>
+<text x="574.8" y="120">~2</text>
+<text x="600" y="120">小时</text>
+<text x="28.8" y="136">④</text>
+<text x="146.4" y="136">★★★</text>
+<text x="213.6" y="136">修改</text>
+<text x="255.6" y="136">LIRS</text>
+<text x="297.6" y="136">缓存策略</text>
+<text x="406.8" y="136">CacheLongKeyLIRS</text>
+<text x="574.8" y="136">~4</text>
+<text x="600" y="136">小时</text>
+<text x="28.8" y="152">⑤</text>
+<text x="146.4" y="152">★★★</text>
+<text x="213.6" y="152">添加新的</text>
+<text x="289.2" y="152">JDBC</text>
+<text x="331.2" y="152">方法</text>
+<text x="406.8" y="152">JdbcStatement+Jdbc</text>
+<text x="574.8" y="152">~4</text>
+<text x="600" y="152">小时</text>
+<text x="28.8" y="184">练习依赖关系:</text>
+<text x="28.8" y="200">┌──────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="216">│</text>
+<text x="54" y="216">①</text>
+<text x="70.8" y="216">添加关键字</text>
+<text x="163.2" y="216">──────→</text>
+<text x="230.4" y="216">②</text>
+<text x="247.2" y="216">实现聚合函数</text>
+<text x="549.6" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">(理解词法/语法)</text>
+<text x="238.8" y="232">(理解</text>
+<text x="289.2" y="232">Expression</text>
+<text x="381.6" y="232">框架)</text>
+<text x="558" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="558" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="54" y="264">③</text>
+<text x="70.8" y="264">追踪页分裂</text>
+<text x="163.2" y="264">──────→</text>
+<text x="230.4" y="264">④</text>
+<text x="247.2" y="264">修改缓存策略</text>
+<text x="549.6" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="54" y="280">(理解</text>
+<text x="104.4" y="280">B-Tree</text>
+<text x="163.2" y="280">结构)</text>
+<text x="238.8" y="280">(理解缓存算法)</text>
+<text x="558" y="280">│</text>
+<text x="28.8" y="296">│</text>
+<text x="558" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="54" y="312">⑤</text>
+<text x="70.8" y="312">添加</text>
+<text x="112.8" y="312">JDBC</text>
+<text x="154.8" y="312">方法</text>
+<text x="196.8" y="312">(独立练习,</text>
+<text x="289.2" y="312">需要理解</text>
+<text x="364.8" y="312">Jdbc</text>
+<text x="406.8" y="312">层)</text>
+<text x="549.6" y="312">│</text>
+<text x="28.8" y="328">└──────────────────────────────────────────────────────────────┘</text>
+<text x="28.8" y="360">难度说明:</text>
+<text x="112.8" y="360">★☆☆</text>
+<text x="146.4" y="360">基础</text>
+<text x="196.8" y="360">★★☆</text>
+<text x="230.4" y="360">入门</text>
+<text x="280.8" y="360">★★★</text>
+<text x="314.4" y="360">进阶</text>
+</g></svg>

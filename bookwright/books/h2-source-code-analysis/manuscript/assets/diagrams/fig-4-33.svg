@@ -1,28 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="638" viewBox="0 0 720 638">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="343" height="408" viewBox="0 0 343 408">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">读操作:   get(key)</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">root.get()</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">Page.get()      </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">internal</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">leaf        ↓   </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">operate()       </text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">阻塞      │   │  B</text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">重试              </text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="28.8" y="24">读操作:</text>
+<text x="28.8" y="40">get(key)</text>
+<text x="104.4" y="40">→</text>
+<text x="121.2" y="40">root.get()</text>
+<text x="213.6" y="40">→</text>
+<text x="230.4" y="40">Page.get()</text>
+<text x="70.8" y="56">↓</text>
+<text x="28.8" y="72">无锁,</text>
+<text x="79.2" y="72">直接读取当前</text>
+<text x="188.4" y="72">RootReference</text>
+<text x="70.8" y="88">↓</text>
+<text x="28.8" y="104">B-Tree</text>
+<text x="87.6" y="104">遍历:</text>
+<text x="138" y="104">root</text>
+<text x="180" y="104">→</text>
+<text x="196.8" y="104">internal</text>
+<text x="272.4" y="104">→</text>
+<text x="289.2" y="104">leaf</text>
+<text x="70.8" y="120">↓</text>
+<text x="28.8" y="136">返回</text>
+<text x="70.8" y="136">values[index]</text>
+<text x="188.4" y="136">或</text>
+<text x="213.6" y="136">null</text>
+<text x="28.8" y="168">put(key,</text>
+<text x="104.4" y="168">value)</text>
+<text x="163.2" y="168">→</text>
+<text x="180" y="168">operate()</text>
+<text x="70.8" y="184">↓</text>
+<text x="28.8" y="200">CAS</text>
+<text x="62.4" y="200">自旋循环:</text>
+<text x="28.8" y="216">┌──────────────────────────────────┐</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">flushAndGetRoot()</text>
+<text x="322.8" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="54" y="248">if</text>
+<text x="79.2" y="248">未锁定:</text>
+<text x="146.4" y="248">attempt++</text>
+<text x="322.8" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="70.8" y="264">if</text>
+<text x="96" y="264">&gt;5:</text>
+<text x="129.6" y="264">lockRoot()</text>
+<text x="222" y="264">→</text>
+<text x="238.8" y="264">阻塞</text>
+<text x="322.8" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="54" y="280">B-Tree</text>
+<text x="112.8" y="280">降序遍历</text>
+<text x="322.8" y="280">│</text>
+<text x="28.8" y="296">│</text>
+<text x="54" y="296">DecisionMaker.decide()</text>
+<text x="322.8" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="54" y="312">COW</text>
+<text x="87.6" y="312">复制修改路径</text>
+<text x="196.8" y="312">Page</text>
+<text x="322.8" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="54" y="328">CAS</text>
+<text x="87.6" y="328">更新</text>
+<text x="129.6" y="328">RootReference</text>
+<text x="322.8" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="54" y="344">if</text>
+<text x="79.2" y="344">失败</text>
+<text x="121.2" y="344">→</text>
+<text x="138" y="344">重试</text>
+<text x="322.8" y="344">│</text>
+<text x="28.8" y="360">└──────────────────────────────────┘</text>
+<text x="70.8" y="376">↓</text>
+<text x="28.8" y="392">返回旧值或</text>
+<text x="121.2" y="392">null</text>
+</g></svg>

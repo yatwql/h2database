@@ -1,25 +1,248 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="560" viewBox="0 0 720 560">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="494" height="952" viewBox="0 0 494 952">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="40" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">▶ X</text>
-<rect x="104" y="36" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="50">ObjA: (1,1)       // 点对象</text>
-<rect x="104" y="62" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="76">ObjB: (2,4)       // 点对象</text>
-<rect x="104" y="88" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="102">ObjE: (4,5,5,6)  // 小矩形</text>
-<rect x="104" y="114" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">ObjF: (0,0,5,2)  // 宽矩形</text>
-<rect x="104" y="140" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="154">ObjC: (6,1,8,3)  // 窄矩形</text>
-<rect x="104" y="166" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="180">ObjD: (9,2,10,5) // 窄矩形</text>
-<rect x="104" y="192" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="206">ObjG: (6,1,8,5)  // 中等矩形</text>
-<rect x="104" y="218" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="232">ObjH: (7,6,10,10) // 大矩形</text>
-<rect x="104" y="244" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="258">┘</text>
-</g>
-</svg>
+<text x="12" y="24">2D</text>
+<text x="37.2" y="24">空间中的</text>
+<text x="112.8" y="24">R-Tree</text>
+<text x="171.6" y="24">划分:</text>
+<text x="28.8" y="56">Y</text>
+<text x="28.8" y="72">↑</text>
+<text x="28.8" y="88">10│</text>
+<text x="121.2" y="88">┌───────────┐</text>
+<text x="45.6" y="104">│</text>
+<text x="121.2" y="104">│</text>
+<text x="146.4" y="104">Node</text>
+<text x="188.4" y="104">B</text>
+<text x="222" y="104">│</text>
+<text x="45.6" y="120">│</text>
+<text x="121.2" y="120">│</text>
+<text x="146.4" y="120">┌──────┐</text>
+<text x="222" y="120">│</text>
+<text x="37.2" y="136">8│</text>
+<text x="121.2" y="136">│</text>
+<text x="146.4" y="136">│</text>
+<text x="163.2" y="136">ObjH</text>
+<text x="205.2" y="136">│</text>
+<text x="222" y="136">│</text>
+<text x="45.6" y="152">│</text>
+<text x="121.2" y="152">│</text>
+<text x="146.4" y="152">│(7,6)</text>
+<text x="205.2" y="152">│</text>
+<text x="222" y="152">│</text>
+<text x="45.6" y="168">│</text>
+<text x="70.8" y="168">Node</text>
+<text x="112.8" y="168">A│</text>
+<text x="146.4" y="168">└──────┘</text>
+<text x="222" y="168">│</text>
+<text x="37.2" y="184">6│</text>
+<text x="70.8" y="184">┌─────┤</text>
+<text x="222" y="184">│</text>
+<text x="45.6" y="200">│</text>
+<text x="70.8" y="200">│ObjF</text>
+<text x="121.2" y="200">│</text>
+<text x="138" y="200">┌────────┐│</text>
+<text x="45.6" y="216">│</text>
+<text x="70.8" y="216">│(5,5)│</text>
+<text x="138" y="216">│ObjG</text>
+<text x="213.6" y="216">││</text>
+<text x="37.2" y="232">4│</text>
+<text x="70.8" y="232">│</text>
+<text x="121.2" y="232">│</text>
+<text x="138" y="232">│(6,1)</text>
+<text x="213.6" y="232">││</text>
+<text x="45.6" y="248">│</text>
+<text x="70.8" y="248">│ObjB</text>
+<text x="121.2" y="248">│</text>
+<text x="138" y="248">└────────┘│</text>
+<text x="45.6" y="264">│</text>
+<text x="70.8" y="264">│(2,4)│</text>
+<text x="222" y="264">│</text>
+<text x="37.2" y="280">2│</text>
+<text x="70.8" y="280">│</text>
+<text x="87.6" y="280">┌───┤</text>
+<text x="222" y="280">│</text>
+<text x="45.6" y="296">│</text>
+<text x="70.8" y="296">│</text>
+<text x="87.6" y="296">│</text>
+<text x="121.2" y="296">│</text>
+<text x="222" y="296">│</text>
+<text x="45.6" y="312">│</text>
+<text x="70.8" y="312">│</text>
+<text x="87.6" y="312">│Obj│</text>
+<text x="180" y="312">┌───┐│</text>
+<text x="37.2" y="328">0│</text>
+<text x="70.8" y="328">└─┴───┴──────┴───┴┘</text>
+<text x="45.6" y="344">└──────────────────────────▶</text>
+<text x="289.2" y="344">X</text>
+<text x="45.6" y="360">0</text>
+<text x="70.8" y="360">2</text>
+<text x="96" y="360">4</text>
+<text x="121.2" y="360">6</text>
+<text x="146.4" y="360">8</text>
+<text x="171.6" y="360">10</text>
+<text x="28.8" y="392">空间划分:</text>
+<text x="45.6" y="424">Root</text>
+<text x="87.6" y="424">MBR:</text>
+<text x="129.6" y="424">(0,0,10,10)</text>
+<text x="238.8" y="424">//</text>
+<text x="264" y="424">整个空间</text>
+<text x="45.6" y="456">Node</text>
+<text x="87.6" y="456">A</text>
+<text x="104.4" y="456">MBR:</text>
+<text x="146.4" y="456">(0,0,5,6)</text>
+<text x="247.2" y="456">//</text>
+<text x="272.4" y="456">左下区域</text>
+<text x="62.4" y="472">├──</text>
+<text x="96" y="472">ObjA:</text>
+<text x="146.4" y="472">(1,1)</text>
+<text x="247.2" y="472">//</text>
+<text x="272.4" y="472">点对象</text>
+<text x="62.4" y="488">├──</text>
+<text x="96" y="488">ObjB:</text>
+<text x="146.4" y="488">(2,4)</text>
+<text x="247.2" y="488">//</text>
+<text x="272.4" y="488">点对象</text>
+<text x="62.4" y="504">├──</text>
+<text x="96" y="504">ObjE:</text>
+<text x="146.4" y="504">(4,5,5,6)</text>
+<text x="238.8" y="504">//</text>
+<text x="264" y="504">小矩形</text>
+<text x="62.4" y="520">└──</text>
+<text x="96" y="520">ObjF:</text>
+<text x="146.4" y="520">(0,0,5,2)</text>
+<text x="238.8" y="520">//</text>
+<text x="264" y="520">宽矩形</text>
+<text x="45.6" y="552">Node</text>
+<text x="87.6" y="552">B</text>
+<text x="104.4" y="552">MBR:</text>
+<text x="146.4" y="552">(6,0,10,10)</text>
+<text x="247.2" y="552">//</text>
+<text x="272.4" y="552">右上区域</text>
+<text x="62.4" y="568">├──</text>
+<text x="96" y="568">ObjC:</text>
+<text x="146.4" y="568">(6,1,8,3)</text>
+<text x="238.8" y="568">//</text>
+<text x="264" y="568">窄矩形</text>
+<text x="62.4" y="584">├──</text>
+<text x="96" y="584">ObjD:</text>
+<text x="146.4" y="584">(9,2,10,5)</text>
+<text x="238.8" y="584">//</text>
+<text x="264" y="584">窄矩形</text>
+<text x="62.4" y="600">├──</text>
+<text x="96" y="600">ObjG:</text>
+<text x="146.4" y="600">(6,1,8,5)</text>
+<text x="238.8" y="600">//</text>
+<text x="264" y="600">中等矩形</text>
+<text x="62.4" y="616">└──</text>
+<text x="96" y="616">ObjH:</text>
+<text x="146.4" y="616">(7,6,10,10)</text>
+<text x="247.2" y="616">//</text>
+<text x="272.4" y="616">大矩形</text>
+<text x="28.8" y="648">空间查询示例:</text>
+<text x="45.6" y="680">查询:</text>
+<text x="96" y="680">findIntersectingKeys(rect=(3,3,7,7))</text>
+<text x="62.4" y="696">┌────────────────────────────────────────────────┐</text>
+<text x="62.4" y="712">│</text>
+<text x="79.2" y="712">Root</text>
+<text x="121.2" y="712">MBR(0,0,10,10)</text>
+<text x="247.2" y="712">→</text>
+<text x="264" y="712">overlap?</text>
+<text x="339.6" y="712">YES</text>
+<text x="465.6" y="712">│</text>
+<text x="62.4" y="728">│</text>
+<text x="96" y="728">├─</text>
+<text x="121.2" y="728">NodeA</text>
+<text x="171.6" y="728">MBR(0,0,5,6)</text>
+<text x="280.8" y="728">→</text>
+<text x="297.6" y="728">overlap?</text>
+<text x="373.2" y="728">YES</text>
+<text x="465.6" y="728">│</text>
+<text x="62.4" y="744">│</text>
+<text x="96" y="744">│</text>
+<text x="129.6" y="744">├─</text>
+<text x="154.8" y="744">ObjA(1,1)</text>
+<text x="238.8" y="744">→</text>
+<text x="255.6" y="744">overlap?</text>
+<text x="331.2" y="744">NO</text>
+<text x="465.6" y="744">│</text>
+<text x="62.4" y="760">│</text>
+<text x="96" y="760">│</text>
+<text x="129.6" y="760">├─</text>
+<text x="154.8" y="760">ObjB(2,4)</text>
+<text x="238.8" y="760">→</text>
+<text x="255.6" y="760">overlap?</text>
+<text x="331.2" y="760">YES</text>
+<text x="364.8" y="760">←</text>
+<text x="381.6" y="760">返回</text>
+<text x="465.6" y="760">│</text>
+<text x="62.4" y="776">│</text>
+<text x="96" y="776">│</text>
+<text x="129.6" y="776">├─</text>
+<text x="154.8" y="776">ObjE(4,5,5,6)</text>
+<text x="272.4" y="776">→</text>
+<text x="289.2" y="776">overlap?</text>
+<text x="364.8" y="776">YES</text>
+<text x="398.4" y="776">←</text>
+<text x="415.2" y="776">返回</text>
+<text x="465.6" y="776">│</text>
+<text x="62.4" y="792">│</text>
+<text x="96" y="792">│</text>
+<text x="129.6" y="792">└─</text>
+<text x="154.8" y="792">ObjF(0,0,5,2)</text>
+<text x="272.4" y="792">→</text>
+<text x="289.2" y="792">overlap?</text>
+<text x="364.8" y="792">NO</text>
+<text x="465.6" y="792">│</text>
+<text x="62.4" y="808">│</text>
+<text x="96" y="808">└─</text>
+<text x="121.2" y="808">NodeB</text>
+<text x="171.6" y="808">MBR(6,0,10,10)</text>
+<text x="297.6" y="808">→</text>
+<text x="314.4" y="808">overlap?</text>
+<text x="390" y="808">YES</text>
+<text x="465.6" y="808">│</text>
+<text x="62.4" y="824">│</text>
+<text x="129.6" y="824">├─</text>
+<text x="154.8" y="824">ObjC(6,1,8,3)</text>
+<text x="272.4" y="824">→</text>
+<text x="289.2" y="824">overlap?</text>
+<text x="364.8" y="824">YES</text>
+<text x="398.4" y="824">←</text>
+<text x="415.2" y="824">返回</text>
+<text x="465.6" y="824">│</text>
+<text x="62.4" y="840">│</text>
+<text x="129.6" y="840">├─</text>
+<text x="154.8" y="840">ObjD(9,2,10,5)</text>
+<text x="280.8" y="840">→</text>
+<text x="297.6" y="840">overlap?</text>
+<text x="373.2" y="840">NO</text>
+<text x="474" y="840">│</text>
+<text x="62.4" y="856">│</text>
+<text x="129.6" y="856">├─</text>
+<text x="154.8" y="856">ObjG(6,1,8,5)</text>
+<text x="272.4" y="856">→</text>
+<text x="289.2" y="856">overlap?</text>
+<text x="364.8" y="856">YES</text>
+<text x="398.4" y="856">←</text>
+<text x="415.2" y="856">返回</text>
+<text x="465.6" y="856">│</text>
+<text x="62.4" y="872">│</text>
+<text x="129.6" y="872">└─</text>
+<text x="154.8" y="872">ObjH(7,6,10,10)</text>
+<text x="289.2" y="872">→</text>
+<text x="306" y="872">overlap?</text>
+<text x="381.6" y="872">YES</text>
+<text x="415.2" y="872">←</text>
+<text x="432" y="872">返回│</text>
+<text x="62.4" y="888">└────────────────────────────────────────────────┘</text>
+<text x="45.6" y="920">访问节点:</text>
+<text x="129.6" y="920">Root</text>
+<text x="171.6" y="920">→</text>
+<text x="188.4" y="920">NodeA</text>
+<text x="238.8" y="920">→</text>
+<text x="255.6" y="920">NodeB</text>
+<text x="306" y="920">(2/2</text>
+<text x="348" y="920">子节点)</text>
+<text x="45.6" y="936">剪枝:</text>
+<text x="96" y="936">无（本次查询两个子树都需要访问）</text>
+</g></svg>

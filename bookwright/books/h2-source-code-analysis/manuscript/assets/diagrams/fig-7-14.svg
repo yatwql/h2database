@@ -1,33 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="768" viewBox="0 0 720 768">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="629" height="504" viewBox="0 0 629 504">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">prepareLocal(sql)                     (同一线程, 重</text>
-<rect x="160" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="50">queryCache.get(sql)              ← 读缓存        </text>
-<rect x="160" y="62" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="76">parser.prepareCommand(sql)       ← 解析         </text>
-<rect x="216" y="88" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="102">Parser 内部可能触发:                            │</text>
-<rect x="272" y="114" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="128">SessionLocal.getSchema()    (重入 ✓)      │</text>
-<rect x="272" y="140" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="154">SessionLocal.findTable()   (重入 ✓)      │</text>
-<rect x="272" y="166" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="180">Database.getMetaData()     (无需锁)      │</text>
-<rect x="216" y="192" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="206">解析完成, 返回 Command 对象                    │</text>
-<rect x="160" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="232">queryCache.put(sql, cmd)          ← 写缓存       </text>
-<rect x="160" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="258">return command                                </text>
-<rect x="48" y="270" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="284">┘</text>
-<rect x="76" y="296" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="310">ReentrantLock: 同一线程可多次 lock() 而不死锁</text>
-<rect x="76" y="322" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="336">重入计数: 每次 lock() +1, unlock() -1, 归零时释放</text>
-<rect x="76" y="348" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="362">适用范围: 仅保护 Session 内部状态 (缓存 + 上下文)</text>
-</g>
-</svg>
+<text x="12" y="24">锁在</text>
+<text x="54" y="24">Session</text>
+<text x="121.2" y="24">方法调用链中的传递路径</text>
+<text x="213.6" y="40">│</text>
+<text x="28.8" y="56">┌───────────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="72">│</text>
+<text x="54" y="72">prepareCommand(sql)</text>
+<text x="600" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="70.8" y="88">lock()</text>
+<text x="600" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="70.8" y="104">│</text>
+<text x="600" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="70.8" y="120">└──</text>
+<text x="104.4" y="120">prepareLocal(sql)</text>
+<text x="423.6" y="120">(同一线程,</text>
+<text x="516" y="120">重入)</text>
+<text x="608.4" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="121.2" y="136">│</text>
+<text x="600" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="121.2" y="152">├──</text>
+<text x="154.8" y="152">queryCache.get(sql)</text>
+<text x="432" y="152">←</text>
+<text x="448.8" y="152">读缓存</text>
+<text x="608.4" y="152">│</text>
+<text x="28.8" y="168">│</text>
+<text x="121.2" y="168">│</text>
+<text x="600" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="121.2" y="184">├──</text>
+<text x="154.8" y="184">parser.prepareCommand(sql)</text>
+<text x="432" y="184">←</text>
+<text x="448.8" y="184">解析</text>
+<text x="600" y="184">│</text>
+<text x="28.8" y="200">│</text>
+<text x="121.2" y="200">│</text>
+<text x="171.6" y="200">│</text>
+<text x="600" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="121.2" y="216">│</text>
+<text x="171.6" y="216">├──</text>
+<text x="205.2" y="216">Parser</text>
+<text x="264" y="216">内部可能触发:</text>
+<text x="608.4" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="121.2" y="232">│</text>
+<text x="171.6" y="232">│</text>
+<text x="222" y="232">├──</text>
+<text x="255.6" y="232">SessionLocal.getSchema()</text>
+<text x="490.8" y="232">(重入</text>
+<text x="541.2" y="232">✓)</text>
+<text x="608.4" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="121.2" y="248">│</text>
+<text x="171.6" y="248">│</text>
+<text x="222" y="248">├──</text>
+<text x="255.6" y="248">SessionLocal.findTable()</text>
+<text x="482.4" y="248">(重入</text>
+<text x="532.8" y="248">✓)</text>
+<text x="600" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="121.2" y="264">│</text>
+<text x="171.6" y="264">│</text>
+<text x="222" y="264">└──</text>
+<text x="255.6" y="264">Database.getMetaData()</text>
+<text x="482.4" y="264">(无需锁)</text>
+<text x="600" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="121.2" y="280">│</text>
+<text x="171.6" y="280">│</text>
+<text x="600" y="280">│</text>
+<text x="28.8" y="296">│</text>
+<text x="121.2" y="296">│</text>
+<text x="171.6" y="296">└──</text>
+<text x="205.2" y="296">解析完成,</text>
+<text x="289.2" y="296">返回</text>
+<text x="331.2" y="296">Command</text>
+<text x="398.4" y="296">对象</text>
+<text x="600" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="121.2" y="312">│</text>
+<text x="600" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="121.2" y="328">├──</text>
+<text x="154.8" y="328">queryCache.put(sql,</text>
+<text x="322.8" y="328">cmd)</text>
+<text x="440.4" y="328">←</text>
+<text x="457.2" y="328">写缓存</text>
+<text x="608.4" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="121.2" y="344">│</text>
+<text x="600" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="121.2" y="360">└──</text>
+<text x="154.8" y="360">return</text>
+<text x="213.6" y="360">command</text>
+<text x="600" y="360">│</text>
+<text x="28.8" y="376">│</text>
+<text x="70.8" y="376">│</text>
+<text x="600" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="70.8" y="392">unlock()</text>
+<text x="600" y="392">│</text>
+<text x="28.8" y="408">└───────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="424">│</text>
+<text x="28.8" y="440">锁特性说明:</text>
+<text x="45.6" y="456">├──</text>
+<text x="79.2" y="456">ReentrantLock:</text>
+<text x="205.2" y="456">同一线程可多次</text>
+<text x="331.2" y="456">lock()</text>
+<text x="390" y="456">而不死锁</text>
+<text x="45.6" y="472">├──</text>
+<text x="79.2" y="472">重入计数:</text>
+<text x="163.2" y="472">每次</text>
+<text x="205.2" y="472">lock()</text>
+<text x="264" y="472">+1,</text>
+<text x="297.6" y="472">unlock()</text>
+<text x="373.2" y="472">-1,</text>
+<text x="406.8" y="472">归零时释放</text>
+<text x="45.6" y="488">└──</text>
+<text x="79.2" y="488">适用范围:</text>
+<text x="163.2" y="488">仅保护</text>
+<text x="222" y="488">Session</text>
+<text x="289.2" y="488">内部状态</text>
+<text x="364.8" y="488">(缓存</text>
+<text x="415.2" y="488">+</text>
+<text x="432" y="488">上下文)</text>
+</g></svg>

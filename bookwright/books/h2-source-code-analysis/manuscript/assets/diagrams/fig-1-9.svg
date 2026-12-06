@@ -1,27 +1,164 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="612" viewBox="0 0 720 612">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="629" height="472" viewBox="0 0 629 472">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">► 手写 Parser (无 ANTLR) ──► 可嵌入性提高              </text>
-<rect x="188" y="36" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="50">► 递归下降解析 ──► 兼容模式易于实现             │ │</text>
-<rect x="104" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="76">► 自定义序列化 ──► 无外部依赖 ──► 跨平台一致性            │ │</text>
-<rect x="104" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="102">► 自实现网络栈 ──► 减少依赖 ──► 部署简化                  │ </text>
-<rect x="104" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">► 无锁读取 ──► 高并发读取性能                            </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="154">► COW 写入 ──► 原子提交 ──► 无需 WAL                  </text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="180">► CAS 根引用 ──► 无锁数据结构                          </text>
-<rect x="104" y="192" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="206">► Table/Index 抽象 ──► 存储引擎可替换                  </text>
-<rect x="104" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="232">► CommandInterface ──► JDBC 与引擎解耦             </text>
-<rect x="104" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="258">► Service 接口 ──► 多协议统一管理                      </text>
-<rect x="48" y="270" width="40" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="284">┘ │</text>
-</g>
-</svg>
+<text x="12" y="24">┌──────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="138" y="40">设计决策之间的相互作用网络</text>
+<text x="591.6" y="40">│</text>
+<text x="12" y="56">│</text>
+<text x="574.8" y="56">│</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">纯</text>
+<text x="62.4" y="72">Java</text>
+<text x="104.4" y="72">零依赖</text>
+<text x="163.2" y="72">◄──────────────────────────────────────────────┐</text>
+<text x="574.8" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="70.8" y="88">│</text>
+<text x="558" y="88">│</text>
+<text x="574.8" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="70.8" y="104">├──►</text>
+<text x="112.8" y="104">手写</text>
+<text x="154.8" y="104">Parser</text>
+<text x="213.6" y="104">(无</text>
+<text x="247.2" y="104">ANTLR)</text>
+<text x="306" y="104">──►</text>
+<text x="339.6" y="104">可嵌入性提高</text>
+<text x="566.4" y="104">│</text>
+<text x="583.2" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="70.8" y="120">│</text>
+<text x="154.8" y="120">│</text>
+<text x="566.4" y="120">│</text>
+<text x="583.2" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="70.8" y="136">│</text>
+<text x="154.8" y="136">└──►</text>
+<text x="196.8" y="136">递归下降解析</text>
+<text x="306" y="136">──►</text>
+<text x="339.6" y="136">兼容模式易于实现</text>
+<text x="583.2" y="136">│</text>
+<text x="600" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="70.8" y="152">│</text>
+<text x="566.4" y="152">│</text>
+<text x="583.2" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="70.8" y="168">├──►</text>
+<text x="112.8" y="168">自定义序列化</text>
+<text x="222" y="168">──►</text>
+<text x="255.6" y="168">无外部依赖</text>
+<text x="348" y="168">──►</text>
+<text x="381.6" y="168">跨平台一致性</text>
+<text x="583.2" y="168">│</text>
+<text x="600" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="70.8" y="184">│</text>
+<text x="566.4" y="184">│</text>
+<text x="583.2" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="70.8" y="200">└──►</text>
+<text x="112.8" y="200">自实现网络栈</text>
+<text x="222" y="200">──►</text>
+<text x="255.6" y="200">减少依赖</text>
+<text x="331.2" y="200">──►</text>
+<text x="364.8" y="200">部署简化</text>
+<text x="583.2" y="200">│</text>
+<text x="600" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="507.6" y="216">│</text>
+<text x="566.4" y="216">│</text>
+<text x="583.2" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="37.2" y="232">MVCC</text>
+<text x="79.2" y="232">+</text>
+<text x="96" y="232">COW</text>
+<text x="129.6" y="232">B-Tree</text>
+<text x="188.4" y="232">◄────────────────────────────────────┘</text>
+<text x="558" y="232">│</text>
+<text x="574.8" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="70.8" y="248">│</text>
+<text x="566.4" y="248">│</text>
+<text x="583.2" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="70.8" y="264">├──►</text>
+<text x="112.8" y="264">无锁读取</text>
+<text x="188.4" y="264">──►</text>
+<text x="222" y="264">高并发读取性能</text>
+<text x="574.8" y="264">│</text>
+<text x="591.6" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="70.8" y="280">├──►</text>
+<text x="112.8" y="280">COW</text>
+<text x="146.4" y="280">写入</text>
+<text x="188.4" y="280">──►</text>
+<text x="222" y="280">原子提交</text>
+<text x="297.6" y="280">──►</text>
+<text x="331.2" y="280">无需</text>
+<text x="373.2" y="280">WAL</text>
+<text x="574.8" y="280">│</text>
+<text x="591.6" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="70.8" y="296">└──►</text>
+<text x="112.8" y="296">CAS</text>
+<text x="146.4" y="296">根引用</text>
+<text x="205.2" y="296">──►</text>
+<text x="238.8" y="296">无锁数据结构</text>
+<text x="574.8" y="296">│</text>
+<text x="591.6" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="574.8" y="312">│</text>
+<text x="591.6" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="37.2" y="328">分层接口隔离</text>
+<text x="146.4" y="328">◄─────────────────────────────────────────────────┘</text>
+<text x="583.2" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="70.8" y="344">│</text>
+<text x="574.8" y="344">│</text>
+<text x="591.6" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="70.8" y="360">├──►</text>
+<text x="112.8" y="360">Table/Index</text>
+<text x="213.6" y="360">抽象</text>
+<text x="255.6" y="360">──►</text>
+<text x="289.2" y="360">存储引擎可替换</text>
+<text x="583.2" y="360">│</text>
+<text x="600" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="70.8" y="376">├──►</text>
+<text x="112.8" y="376">CommandInterface</text>
+<text x="255.6" y="376">──►</text>
+<text x="289.2" y="376">JDBC</text>
+<text x="331.2" y="376">与引擎解耦</text>
+<text x="583.2" y="376">│</text>
+<text x="600" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="70.8" y="392">└──►</text>
+<text x="112.8" y="392">Service</text>
+<text x="180" y="392">接口</text>
+<text x="222" y="392">──►</text>
+<text x="255.6" y="392">多协议统一管理</text>
+<text x="583.2" y="392">│</text>
+<text x="600" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="574.8" y="408">│</text>
+<text x="591.6" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="37.2" y="424">影响关系:</text>
+<text x="121.2" y="424">──►</text>
+<text x="154.8" y="424">表示</text>
+<text x="196.8" y="424">"驱动/导致"</text>
+<text x="591.6" y="424">│</text>
+<text x="608.4" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="121.2" y="440">◄──</text>
+<text x="154.8" y="440">表示</text>
+<text x="196.8" y="440">"受益于/被使能"</text>
+<text x="591.6" y="440">│</text>
+<text x="608.4" y="440">│</text>
+<text x="12" y="456">└──────────────────────────────────────────────────────────────────┘</text>
+<text x="591.6" y="456">│</text>
+</g></svg>

@@ -1,28 +1,169 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="638" viewBox="0 0 720 638">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="797" height="648" viewBox="0 0 797 648">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">first-fit、best-f</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">1(已用)</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">2(空闲)</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">3(已用)</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">4(空闲,但不够3)</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">hits block 10</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">12: 连续 3 个空闲    </text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">恰好找到 10-12     结</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">first-fit、best-fit、next-fit</text>
+<text x="264" y="24">三种策略在同一碎片场景下的行为差异：</text>
+<text x="28.8" y="56">碎片场景:</text>
+<text x="112.8" y="56">已分配块</text>
+<text x="188.4" y="56">+</text>
+<text x="205.2" y="56">空闲块混合分布</text>
+<text x="45.6" y="88">blocks:</text>
+<text x="121.2" y="88">0</text>
+<text x="146.4" y="88">1</text>
+<text x="171.6" y="88">2</text>
+<text x="196.8" y="88">3</text>
+<text x="222" y="88">4</text>
+<text x="247.2" y="88">5</text>
+<text x="272.4" y="88">6</text>
+<text x="297.6" y="88">7</text>
+<text x="322.8" y="88">8</text>
+<text x="348" y="88">9</text>
+<text x="373.2" y="88">10</text>
+<text x="398.4" y="88">11</text>
+<text x="423.6" y="88">12</text>
+<text x="448.8" y="88">13</text>
+<text x="474" y="88">14</text>
+<text x="499.2" y="88">15</text>
+<text x="45.6" y="104">────────</text>
+<text x="121.2" y="104">██</text>
+<text x="146.4" y="104">██</text>
+<text x="171.6" y="104">░░</text>
+<text x="196.8" y="104">██</text>
+<text x="222" y="104">░░</text>
+<text x="247.2" y="104">░░</text>
+<text x="272.4" y="104">██</text>
+<text x="297.6" y="104">██</text>
+<text x="322.8" y="104">██</text>
+<text x="348" y="104">██</text>
+<text x="373.2" y="104">░░</text>
+<text x="398.4" y="104">░░</text>
+<text x="423.6" y="104">░░</text>
+<text x="448.8" y="104">██</text>
+<text x="474" y="104">██</text>
+<text x="499.2" y="104">░░</text>
+<text x="121.2" y="120">使用</text>
+<text x="163.2" y="120">使用</text>
+<text x="205.2" y="120">空闲</text>
+<text x="247.2" y="120">使用</text>
+<text x="289.2" y="120">空闲</text>
+<text x="331.2" y="120">空闲</text>
+<text x="373.2" y="120">使用</text>
+<text x="415.2" y="120">使用</text>
+<text x="457.2" y="120">使用</text>
+<text x="499.2" y="120">使用</text>
+<text x="541.2" y="120">空闲</text>
+<text x="583.2" y="120">空闲</text>
+<text x="625.2" y="120">空闲</text>
+<text x="667.2" y="120">使用</text>
+<text x="709.2" y="120">使用</text>
+<text x="751.2" y="120">空闲</text>
+<text x="28.8" y="152">allocate(3)</text>
+<text x="129.6" y="152">需要</text>
+<text x="171.6" y="152">3</text>
+<text x="188.4" y="152">个连续空闲块:</text>
+<text x="28.8" y="184">first-fit</text>
+<text x="112.8" y="184">(H2</text>
+<text x="146.4" y="184">使用):</text>
+<text x="45.6" y="200">扫描:</text>
+<text x="96" y="200">block</text>
+<text x="146.4" y="200">0→1(已用)</text>
+<text x="230.4" y="200">→</text>
+<text x="247.2" y="200">2(空闲)</text>
+<text x="314.4" y="200">→</text>
+<text x="331.2" y="200">3(已用)</text>
+<text x="398.4" y="200">→</text>
+<text x="415.2" y="200">4(空闲,但不够3)</text>
+<text x="45.6" y="216">→</text>
+<text x="62.4" y="216">hits</text>
+<text x="104.4" y="216">block</text>
+<text x="154.8" y="216">10→12:</text>
+<text x="213.6" y="216">连续</text>
+<text x="255.6" y="216">3</text>
+<text x="272.4" y="216">个空闲</text>
+<text x="45.6" y="232">结果:</text>
+<text x="96" y="232">分配</text>
+<text x="138" y="232">block</text>
+<text x="188.4" y="232">10-12</text>
+<text x="238.8" y="232">(文件中部)</text>
+<text x="45.6" y="248">剩余碎片:</text>
+<text x="129.6" y="248">blocks</text>
+<text x="188.4" y="248">2,</text>
+<text x="213.6" y="248">4-5</text>
+<text x="247.2" y="248">仍空闲</text>
+<text x="306" y="248">(未合并)</text>
+<text x="28.8" y="280">best-fit:</text>
+<text x="45.6" y="296">扫描所有空闲区域:</text>
+<text x="62.4" y="312">区域</text>
+<text x="104.4" y="312">1:</text>
+<text x="129.6" y="312">blocks</text>
+<text x="188.4" y="312">2</text>
+<text x="205.2" y="312">(大小=1)</text>
+<text x="280.8" y="312">不够</text>
+<text x="62.4" y="328">区域</text>
+<text x="104.4" y="328">2:</text>
+<text x="129.6" y="328">blocks</text>
+<text x="188.4" y="328">4-5</text>
+<text x="222" y="328">(大小=2)</text>
+<text x="297.6" y="328">不够</text>
+<text x="62.4" y="344">区域</text>
+<text x="104.4" y="344">3:</text>
+<text x="129.6" y="344">blocks</text>
+<text x="188.4" y="344">10-12</text>
+<text x="238.8" y="344">(大小=3)</text>
+<text x="314.4" y="344">正好!</text>
+<text x="45.6" y="360">结果:</text>
+<text x="96" y="360">分配</text>
+<text x="138" y="360">block</text>
+<text x="188.4" y="360">10-12</text>
+<text x="238.8" y="360">(精确匹配,</text>
+<text x="331.2" y="360">无浪费)</text>
+<text x="28.8" y="392">next-fit:</text>
+<text x="45.6" y="408">从上次分配位置开始扫描</text>
+<text x="45.6" y="424">起始:</text>
+<text x="96" y="424">block</text>
+<text x="146.4" y="424">10</text>
+<text x="171.6" y="424">(上次分配后)</text>
+<text x="280.8" y="424">→</text>
+<text x="297.6" y="424">恰好找到</text>
+<text x="373.2" y="424">10-12</text>
+<text x="45.6" y="440">结果:</text>
+<text x="96" y="440">分配</text>
+<text x="138" y="440">block</text>
+<text x="188.4" y="440">10-12</text>
+<text x="238.8" y="440">(但文件尾部可能增长)</text>
+<text x="28.8" y="472">碎片产生对比</text>
+<text x="138" y="472">(10</text>
+<text x="171.6" y="472">次分配释放循环后):</text>
+<text x="45.6" y="504">策略</text>
+<text x="146.4" y="504">碎片块数</text>
+<text x="247.2" y="504">平均空闲块大小</text>
+<text x="398.4" y="504">最大连续空闲</text>
+<text x="532.8" y="504">分配速度</text>
+<text x="45.6" y="520">────────────────────────────────────────────────────────────────</text>
+<text x="45.6" y="536">first-fit</text>
+<text x="146.4" y="536">12</text>
+<text x="247.2" y="536">2.3</text>
+<text x="390" y="536">5</text>
+<text x="516" y="536">最快</text>
+<text x="45.6" y="552">best-fit</text>
+<text x="146.4" y="552">8</text>
+<text x="247.2" y="552">3.5</text>
+<text x="390" y="552">8</text>
+<text x="516" y="552">最慢</text>
+<text x="558" y="552">(全扫描)</text>
+<text x="45.6" y="568">next-fit</text>
+<text x="146.4" y="568">10</text>
+<text x="247.2" y="568">2.8</text>
+<text x="390" y="568">6</text>
+<text x="516" y="568">最快</text>
+<text x="45.6" y="600">实现简单</text>
+<text x="121.2" y="600">(只需</text>
+<text x="171.6" y="600">nextClearBit</text>
+<text x="280.8" y="600">+</text>
+<text x="297.6" y="600">nextSetBit)</text>
+<text x="45.6" y="616">配合后台压缩处理碎片</text>
+<text x="222" y="616">(compactMoveChunks)</text>
+<text x="45.6" y="632">嵌入式数据库文件通常不大,</text>
+<text x="264" y="632">O(N)</text>
+<text x="306" y="632">扫描成本可接受</text>
+</g></svg>

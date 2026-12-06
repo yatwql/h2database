@@ -1,11 +1,121 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="553" height="488" viewBox="0 0 553 488">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="160" y="10" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="24">┬──────────┬────────────┘</text>
-<rect x="76" y="36" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="50">┬─────┬───────┘       └───┬────────┬───────┘</text>
-<rect x="48" y="62" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┘ └────┘        └─────┘  └────────┘</text>
-</g>
-</svg>
+<text x="12" y="24">B-Tree</text>
+<text x="70.8" y="24">(阶数=192,</text>
+<text x="163.2" y="24">即每节点最多192个子节点):</text>
+<text x="121.2" y="56">┌─────────────────────────────┐</text>
+<text x="121.2" y="72">│</text>
+<text x="146.4" y="72">根节点</text>
+<text x="205.2" y="72">(Root</text>
+<text x="255.6" y="72">Page)</text>
+<text x="381.6" y="72">│</text>
+<text x="121.2" y="88">│</text>
+<text x="146.4" y="88">[key_50]</text>
+<text x="222" y="88">[key_150]</text>
+<text x="381.6" y="88">│</text>
+<text x="121.2" y="104">└──────┬──────────┬────────────┘</text>
+<text x="180" y="120">│</text>
+<text x="272.4" y="120">│</text>
+<text x="112.8" y="136">┌───────┘</text>
+<text x="272.4" y="136">└───────┐</text>
+<text x="112.8" y="152">│</text>
+<text x="339.6" y="152">│</text>
+<text x="37.2" y="168">┌────────▼────────┐</text>
+<text x="255.6" y="168">┌─────────▼─────────┐</text>
+<text x="37.2" y="184">│</text>
+<text x="54" y="184">内部节点</text>
+<text x="196.8" y="184">│</text>
+<text x="264" y="184">│</text>
+<text x="280.8" y="184">内部节点</text>
+<text x="448.8" y="184">│</text>
+<text x="37.2" y="200">│</text>
+<text x="54" y="200">[key_10][key_30]</text>
+<text x="196.8" y="200">│</text>
+<text x="264" y="200">│</text>
+<text x="280.8" y="200">[key_80][key_120]</text>
+<text x="440.4" y="200">│</text>
+<text x="37.2" y="216">└───┬─────┬───────┘</text>
+<text x="255.6" y="216">└───┬────────┬───────┘</text>
+<text x="70.8" y="232">│</text>
+<text x="121.2" y="232">│</text>
+<text x="289.2" y="232">│</text>
+<text x="364.8" y="232">│</text>
+<text x="37.2" y="248">┌───┘</text>
+<text x="96" y="248">┌──┘</text>
+<text x="238.8" y="248">┌─────┘</text>
+<text x="322.8" y="248">┌───┘</text>
+<text x="37.2" y="264">│</text>
+<text x="96" y="264">│</text>
+<text x="238.8" y="264">│</text>
+<text x="322.8" y="264">│</text>
+<text x="12" y="280">┌──▼──┐</text>
+<text x="79.2" y="280">┌─▼──┐</text>
+<text x="196.8" y="280">┌───▼──┐</text>
+<text x="280.8" y="280">┌───▼───┐</text>
+<text x="12" y="296">│Leaf</text>
+<text x="62.4" y="296">│</text>
+<text x="79.2" y="296">│Leaf│</text>
+<text x="196.8" y="296">│Leaf</text>
+<text x="255.6" y="296">│</text>
+<text x="280.8" y="296">│Leaf</text>
+<text x="348" y="296">│</text>
+<text x="12" y="312">│1-10</text>
+<text x="62.4" y="312">│</text>
+<text x="79.2" y="312">│11-30│</text>
+<text x="196.8" y="312">│51-80</text>
+<text x="255.6" y="312">│</text>
+<text x="280.8" y="312">│81-120</text>
+<text x="348" y="312">│</text>
+<text x="12" y="328">└─────┘</text>
+<text x="79.2" y="328">└────┘</text>
+<text x="196.8" y="328">└─────┘</text>
+<text x="272.4" y="328">└────────┘</text>
+<text x="12" y="360">页分裂示例:</text>
+<text x="112.8" y="360">向已满的叶子页插入</text>
+<text x="272.4" y="360">key=25</text>
+<text x="12" y="392">分裂前:</text>
+<text x="87.6" y="392">[11,</text>
+<text x="129.6" y="392">13,</text>
+<text x="163.2" y="392">15,</text>
+<text x="196.8" y="392">17,</text>
+<text x="230.4" y="392">19,</text>
+<text x="264" y="392">21,</text>
+<text x="297.6" y="392">23,</text>
+<text x="331.2" y="392">27,</text>
+<text x="364.8" y="392">29,</text>
+<text x="398.4" y="392">31,</text>
+<text x="432" y="392">...]</text>
+<text x="474" y="392">(已满)</text>
+<text x="12" y="408">分裂后:</text>
+<text x="87.6" y="408">[11,</text>
+<text x="129.6" y="408">13,</text>
+<text x="163.2" y="408">15,</text>
+<text x="196.8" y="408">17,</text>
+<text x="230.4" y="408">19,</text>
+<text x="264" y="408">21,</text>
+<text x="297.6" y="408">23]</text>
+<text x="339.6" y="408">|</text>
+<text x="364.8" y="408">[25,</text>
+<text x="406.8" y="408">27,</text>
+<text x="440.4" y="408">29,</text>
+<text x="474" y="408">31,</text>
+<text x="507.6" y="408">...]</text>
+<text x="96" y="424">↑</text>
+<text x="112.8" y="424">原页</text>
+<text x="154.8" y="424">(左半)</text>
+<text x="373.2" y="424">↑</text>
+<text x="390" y="424">新页</text>
+<text x="432" y="424">(右半)</text>
+<text x="12" y="456">父节点更新:</text>
+<text x="112.8" y="456">在父节点中插入</text>
+<text x="238.8" y="456">key=25</text>
+<text x="297.6" y="456">作为分隔键</text>
+<text x="12" y="472">若父节点也满了</text>
+<text x="138" y="472">→</text>
+<text x="154.8" y="472">递归分裂</text>
+<text x="230.4" y="472">→</text>
+<text x="247.2" y="472">根节点分裂</text>
+<text x="339.6" y="472">→</text>
+<text x="356.4" y="472">树高度+1</text>
+</g></svg>

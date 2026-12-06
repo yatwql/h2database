@@ -1,28 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="638" viewBox="0 0 720 638">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="504" viewBox="0 0 587 504">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">多表连接查询: SELECT *</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">Step 2: cursor =</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">Step 3: while cu</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">│  Step 4: Table</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">│  Step 5: 使用 In</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">│  Step 6: while</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">Step 7: 返回 Local</text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">JdbcResultSet</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">多表连接查询:</text>
+<text x="129.6" y="24">SELECT</text>
+<text x="188.4" y="24">*</text>
+<text x="205.2" y="24">FROM</text>
+<text x="247.2" y="24">orders</text>
+<text x="306" y="24">o</text>
+<text x="322.8" y="24">JOIN</text>
+<text x="364.8" y="24">customers</text>
+<text x="448.8" y="24">c</text>
+<text x="465.6" y="24">ON</text>
+<text x="490.8" y="24">o.cid=c.id</text>
+<text x="12" y="56">Optimizer</text>
+<text x="96" y="56">选择的执行计划:</text>
+<text x="12" y="72">外层驱动表:</text>
+<text x="112.8" y="72">customers</text>
+<text x="196.8" y="72">(全表扫描代价低)</text>
+<text x="12" y="88">内层被驱动表:</text>
+<text x="129.6" y="88">orders</text>
+<text x="188.4" y="88">(通过</text>
+<text x="238.8" y="88">cid</text>
+<text x="272.4" y="88">索引查找)</text>
+<text x="12" y="120">执行时序:</text>
+<text x="12" y="136">Step</text>
+<text x="54" y="136">1:</text>
+<text x="79.2" y="136">TableFilter(outer)</text>
+<text x="238.8" y="136">=</text>
+<text x="255.6" y="136">customers</text>
+<text x="104.4" y="152">│</text>
+<text x="104.4" y="168">▼</text>
+<text x="12" y="184">Step</text>
+<text x="54" y="184">2:</text>
+<text x="79.2" y="184">cursor</text>
+<text x="138" y="184">=</text>
+<text x="154.8" y="184">index.find(filterCondition)</text>
+<text x="104.4" y="200">│</text>
+<text x="129.6" y="200">returns</text>
+<text x="196.8" y="200">Cursor</text>
+<text x="255.6" y="200">over</text>
+<text x="297.6" y="200">customer</text>
+<text x="373.2" y="200">rows</text>
+<text x="104.4" y="216">▼</text>
+<text x="12" y="232">Step</text>
+<text x="54" y="232">3:</text>
+<text x="79.2" y="232">while</text>
+<text x="129.6" y="232">cursor.next():</text>
+<text x="104.4" y="248">│</text>
+<text x="129.6" y="248">row</text>
+<text x="163.2" y="248">=</text>
+<text x="180" y="248">cursor.get()</text>
+<text x="104.4" y="264">│</text>
+<text x="129.6" y="264">┌─</text>
+<text x="154.8" y="264">c</text>
+<text x="171.6" y="264">=</text>
+<text x="188.4" y="264">current</text>
+<text x="255.6" y="264">customer</text>
+<text x="331.2" y="264">row</text>
+<text x="104.4" y="280">│</text>
+<text x="129.6" y="280">▼</text>
+<text x="104.4" y="296">│</text>
+<text x="129.6" y="296">Step</text>
+<text x="171.6" y="296">4:</text>
+<text x="196.8" y="296">TableFilter(inner)</text>
+<text x="356.4" y="296">=</text>
+<text x="373.2" y="296">orders</text>
+<text x="104.4" y="312">│</text>
+<text x="213.6" y="312">│</text>
+<text x="104.4" y="328">│</text>
+<text x="213.6" y="328">▼</text>
+<text x="104.4" y="344">│</text>
+<text x="129.6" y="344">Step</text>
+<text x="171.6" y="344">5:</text>
+<text x="196.8" y="344">使用</text>
+<text x="238.8" y="344">IndexCondition(EQUALITY,</text>
+<text x="448.8" y="344">cid=c.id)</text>
+<text x="104.4" y="360">│</text>
+<text x="213.6" y="360">│</text>
+<text x="238.8" y="360">orders.index.find(cid=c.id)</text>
+<text x="104.4" y="376">│</text>
+<text x="213.6" y="376">▼</text>
+<text x="104.4" y="392">│</text>
+<text x="129.6" y="392">Step</text>
+<text x="171.6" y="392">6:</text>
+<text x="196.8" y="392">while</text>
+<text x="247.2" y="392">innerCursor.next():</text>
+<text x="104.4" y="408">│</text>
+<text x="222" y="408">row</text>
+<text x="255.6" y="408">=</text>
+<text x="272.4" y="408">innerCursor.get()</text>
+<text x="104.4" y="424">│</text>
+<text x="222" y="424">构建连接行</text>
+<text x="314.4" y="424">(o.*</text>
+<text x="356.4" y="424">+</text>
+<text x="373.2" y="424">c.*)</text>
+<text x="104.4" y="440">│</text>
+<text x="222" y="440">添加到</text>
+<text x="280.8" y="440">LocalResult</text>
+<text x="104.4" y="456">│</text>
+<text x="104.4" y="472">▼</text>
+<text x="12" y="488">Step</text>
+<text x="54" y="488">7:</text>
+<text x="79.2" y="488">返回</text>
+<text x="121.2" y="488">LocalResult</text>
+<text x="222" y="488">→</text>
+<text x="238.8" y="488">JdbcResultSet</text>
+</g></svg>

@@ -1,43 +1,244 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1028" viewBox="0 0 720 1028">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="824" viewBox="0 0 612 824">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">③ Engine 查找 databaseName→Database 映射          </text>
-<rect x="160" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="50">未找到: new Database(connInfo)                   </text>
-<rect x="216" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="76">④ 创建 MVStore (FileStore.open)              │</text>
-<rect x="216" y="88" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="102">⑤ 恢复/初始化系统表                           │</text>
-<rect x="216" y="114" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="128">⑥ 初始化 Schema/User/Role                    │</text>
-<rect x="216" y="140" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="154">⑦ 注册到 Engine.databaseMap                  │</text>
-<rect x="160" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="180">已找到: 复用现有 Database                            </text>
-<rect x="160" y="192" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="206">分配 sessionId (递增计数器)                          </text>
-<rect x="160" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="232">初始化 Transaction (mvstore.tx)                  </text>
-<rect x="160" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="258">注册到 Database.activeSessions                   </text>
-<rect x="104" y="270" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="284">SessionLocal.close()                          </text>
-<rect x="160" y="296" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="310">提交/回滚未完成的事务                                │</text>
-<rect x="160" y="322" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="336">释放锁集合                                         </text>
-<rect x="160" y="348" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="362">从 Database.activeSessions 移除                  </text>
-<rect x="104" y="374" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="388">Database.dispose() (最后一个 Session 关闭时)         </text>
-<rect x="160" y="400" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="414">MVStore.close() (flush + checkpoint)          </text>
-<rect x="160" y="426" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="440">关闭 FileStore                                  </text>
-<rect x="160" y="452" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="466">从 Engine.databaseMap 移除                       </text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="492">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="171.6" y="40">Engine</text>
+<text x="230.4" y="40">层对象生命周期</text>
+<text x="591.6" y="40">│</text>
+<text x="12" y="56">│</text>
+<text x="574.8" y="56">│</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">JVM</text>
+<text x="70.8" y="72">启动</text>
+<text x="574.8" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="62.4" y="88">│</text>
+<text x="574.8" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="62.4" y="104">①</text>
+<text x="79.2" y="104">首次</text>
+<text x="121.2" y="104">connect()</text>
+<text x="583.2" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="62.4" y="120">│</text>
+<text x="574.8" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="62.4" y="136">▼</text>
+<text x="574.8" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="37.2" y="152">Driver.connect(url)</text>
+<text x="583.2" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="62.4" y="168">│</text>
+<text x="574.8" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="62.4" y="184">②</text>
+<text x="79.2" y="184">Engine.openSession(connInfo)</text>
+<text x="574.8" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="62.4" y="200">│</text>
+<text x="574.8" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="62.4" y="216">├──</text>
+<text x="96" y="216">③</text>
+<text x="112.8" y="216">Engine</text>
+<text x="171.6" y="216">查找</text>
+<text x="213.6" y="216">databaseName→Database</text>
+<text x="398.4" y="216">映射</text>
+<text x="583.2" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="62.4" y="232">│</text>
+<text x="112.8" y="232">│</text>
+<text x="583.2" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="62.4" y="248">│</text>
+<text x="112.8" y="248">├──</text>
+<text x="146.4" y="248">未找到:</text>
+<text x="213.6" y="248">new</text>
+<text x="247.2" y="248">Database(connInfo)</text>
+<text x="591.6" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="62.4" y="264">│</text>
+<text x="112.8" y="264">│</text>
+<text x="171.6" y="264">│</text>
+<text x="591.6" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="62.4" y="280">│</text>
+<text x="112.8" y="280">│</text>
+<text x="171.6" y="280">├──</text>
+<text x="205.2" y="280">④</text>
+<text x="222" y="280">创建</text>
+<text x="264" y="280">MVStore</text>
+<text x="331.2" y="280">(FileStore.open)</text>
+<text x="583.2" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="62.4" y="296">│</text>
+<text x="112.8" y="296">│</text>
+<text x="171.6" y="296">├──</text>
+<text x="205.2" y="296">⑤</text>
+<text x="222" y="296">恢复/初始化系统表</text>
+<text x="591.6" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="62.4" y="312">│</text>
+<text x="112.8" y="312">│</text>
+<text x="171.6" y="312">├──</text>
+<text x="205.2" y="312">⑥</text>
+<text x="222" y="312">初始化</text>
+<text x="280.8" y="312">Schema/User/Role</text>
+<text x="583.2" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="62.4" y="328">│</text>
+<text x="112.8" y="328">│</text>
+<text x="171.6" y="328">└──</text>
+<text x="205.2" y="328">⑦</text>
+<text x="222" y="328">注册到</text>
+<text x="280.8" y="328">Engine.databaseMap</text>
+<text x="583.2" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="62.4" y="344">│</text>
+<text x="112.8" y="344">│</text>
+<text x="583.2" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="62.4" y="360">│</text>
+<text x="112.8" y="360">└──</text>
+<text x="146.4" y="360">已找到:</text>
+<text x="213.6" y="360">复用现有</text>
+<text x="289.2" y="360">Database</text>
+<text x="591.6" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="62.4" y="376">│</text>
+<text x="574.8" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="62.4" y="392">⑧</text>
+<text x="79.2" y="392">new</text>
+<text x="112.8" y="392">SessionLocal(database,</text>
+<text x="306" y="392">connInfo)</text>
+<text x="574.8" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="62.4" y="408">│</text>
+<text x="112.8" y="408">│</text>
+<text x="583.2" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="62.4" y="424">│</text>
+<text x="112.8" y="424">├──</text>
+<text x="146.4" y="424">分配</text>
+<text x="188.4" y="424">sessionId</text>
+<text x="272.4" y="424">(递增计数器)</text>
+<text x="591.6" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="62.4" y="440">│</text>
+<text x="112.8" y="440">├──</text>
+<text x="146.4" y="440">初始化</text>
+<text x="205.2" y="440">Transaction</text>
+<text x="306" y="440">(mvstore.tx)</text>
+<text x="583.2" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="62.4" y="456">│</text>
+<text x="112.8" y="456">└──</text>
+<text x="146.4" y="456">注册到</text>
+<text x="205.2" y="456">Database.activeSessions</text>
+<text x="583.2" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="62.4" y="472">│</text>
+<text x="574.8" y="472">│</text>
+<text x="12" y="488">│</text>
+<text x="62.4" y="488">⑨</text>
+<text x="79.2" y="488">new</text>
+<text x="112.8" y="488">JdbcConnection(session)</text>
+<text x="314.4" y="488">→</text>
+<text x="331.2" y="488">return</text>
+<text x="574.8" y="488">│</text>
+<text x="12" y="504">│</text>
+<text x="574.8" y="504">│</text>
+<text x="12" y="520">│</text>
+<text x="37.2" y="520">Session</text>
+<text x="104.4" y="520">关闭</text>
+<text x="583.2" y="520">│</text>
+<text x="12" y="536">│</text>
+<text x="62.4" y="536">│</text>
+<text x="574.8" y="536">│</text>
+<text x="12" y="552">│</text>
+<text x="62.4" y="552">├──</text>
+<text x="96" y="552">SessionLocal.close()</text>
+<text x="583.2" y="552">│</text>
+<text x="12" y="568">│</text>
+<text x="62.4" y="568">│</text>
+<text x="112.8" y="568">├──</text>
+<text x="146.4" y="568">提交/回滚未完成的事务</text>
+<text x="591.6" y="568">│</text>
+<text x="12" y="584">│</text>
+<text x="62.4" y="584">│</text>
+<text x="112.8" y="584">├──</text>
+<text x="146.4" y="584">释放锁集合</text>
+<text x="583.2" y="584">│</text>
+<text x="12" y="600">│</text>
+<text x="62.4" y="600">│</text>
+<text x="112.8" y="600">└──</text>
+<text x="146.4" y="600">从</text>
+<text x="171.6" y="600">Database.activeSessions</text>
+<text x="373.2" y="600">移除</text>
+<text x="583.2" y="600">│</text>
+<text x="12" y="616">│</text>
+<text x="62.4" y="616">│</text>
+<text x="574.8" y="616">│</text>
+<text x="12" y="632">│</text>
+<text x="62.4" y="632">└──</text>
+<text x="96" y="632">Database.dispose()</text>
+<text x="255.6" y="632">(最后一个</text>
+<text x="339.6" y="632">Session</text>
+<text x="406.8" y="632">关闭时)</text>
+<text x="591.6" y="632">│</text>
+<text x="12" y="648">│</text>
+<text x="112.8" y="648">├──</text>
+<text x="146.4" y="648">MVStore.close()</text>
+<text x="280.8" y="648">(flush</text>
+<text x="339.6" y="648">+</text>
+<text x="356.4" y="648">checkpoint)</text>
+<text x="583.2" y="648">│</text>
+<text x="12" y="664">│</text>
+<text x="112.8" y="664">├──</text>
+<text x="146.4" y="664">关闭</text>
+<text x="188.4" y="664">FileStore</text>
+<text x="583.2" y="664">│</text>
+<text x="12" y="680">│</text>
+<text x="112.8" y="680">└──</text>
+<text x="146.4" y="680">从</text>
+<text x="171.6" y="680">Engine.databaseMap</text>
+<text x="331.2" y="680">移除</text>
+<text x="583.2" y="680">│</text>
+<text x="12" y="696">│</text>
+<text x="574.8" y="696">│</text>
+<text x="12" y="712">│</text>
+<text x="37.2" y="712">源码参考:</text>
+<text x="583.2" y="712">│</text>
+<text x="12" y="728">│</text>
+<text x="37.2" y="728">org/h2/engine/Engine.java</text>
+<text x="314.4" y="728">(约</text>
+<text x="348" y="728">411</text>
+<text x="381.6" y="728">行)</text>
+<text x="574.8" y="728">│</text>
+<text x="12" y="744">│</text>
+<text x="37.2" y="744">org/h2/engine/Database.java</text>
+<text x="314.4" y="744">(2520</text>
+<text x="364.8" y="744">行)</text>
+<text x="541.2" y="744">│</text>
+<text x="12" y="760">│</text>
+<text x="37.2" y="760">org/h2/engine/SessionLocal.java</text>
+<text x="314.4" y="760">(约</text>
+<text x="348" y="760">2150</text>
+<text x="390" y="760">行)</text>
+<text x="574.8" y="760">│</text>
+<text x="12" y="776">│</text>
+<text x="37.2" y="776">org/h2/engine/ConnectionInfo.java(约</text>
+<text x="348" y="776">750</text>
+<text x="381.6" y="776">行)</text>
+<text x="574.8" y="776">│</text>
+<text x="12" y="792">│</text>
+<text x="37.2" y="792">org/h2/engine/Mode.java</text>
+<text x="314.4" y="792">(约</text>
+<text x="348" y="792">800</text>
+<text x="381.6" y="792">行)</text>
+<text x="574.8" y="792">│</text>
+<text x="12" y="808">└─────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

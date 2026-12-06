@@ -1,11 +1,103 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="410" height="424" viewBox="0 0 410 424">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="216" y="10" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="24">┬───────────┘</text>
-<rect x="216" y="36" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="50">┘</text>
-<rect x="48" y="62" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┘</text>
-</g>
-</svg>
+<text x="54" y="24">│</text>
+<text x="247.2" y="24">│</text>
+<text x="54" y="40">│</text>
+<text x="79.2" y="40">get(key)</text>
+<text x="247.2" y="40">│</text>
+<text x="272.4" y="40">put(key,</text>
+<text x="348" y="40">value)</text>
+<text x="54" y="56">│</text>
+<text x="79.2" y="56">│</text>
+<text x="247.2" y="56">│</text>
+<text x="54" y="72">│</text>
+<text x="79.2" y="72">│</text>
+<text x="247.2" y="72">▼</text>
+<text x="54" y="88">│</text>
+<text x="79.2" y="88">│</text>
+<text x="163.2" y="88">┌────────────────────┐</text>
+<text x="54" y="104">│</text>
+<text x="79.2" y="104">│</text>
+<text x="163.2" y="104">│</text>
+<text x="188.4" y="104">COW</text>
+<text x="222" y="104">复制修改路径</text>
+<text x="348" y="104">│</text>
+<text x="54" y="120">│</text>
+<text x="79.2" y="120">│</text>
+<text x="163.2" y="120">│</text>
+<text x="188.4" y="120">Page[Root]</text>
+<text x="280.8" y="120">→</text>
+<text x="297.6" y="120">Page'│</text>
+<text x="54" y="136">│</text>
+<text x="79.2" y="136">│</text>
+<text x="163.2" y="136">│</text>
+<text x="188.4" y="136">Page[Int]</text>
+<text x="280.8" y="136">→</text>
+<text x="297.6" y="136">Page'│</text>
+<text x="54" y="152">│</text>
+<text x="79.2" y="152">│</text>
+<text x="163.2" y="152">│</text>
+<text x="188.4" y="152">Page[Leaf]</text>
+<text x="280.8" y="152">→</text>
+<text x="297.6" y="152">Page'│</text>
+<text x="54" y="168">│</text>
+<text x="79.2" y="168">│</text>
+<text x="163.2" y="168">└────────┬───────────┘</text>
+<text x="54" y="184">│</text>
+<text x="79.2" y="184">│</text>
+<text x="238.8" y="184">│</text>
+<text x="54" y="200">│</text>
+<text x="79.2" y="200">│</text>
+<text x="238.8" y="200">▼</text>
+<text x="54" y="216">│</text>
+<text x="79.2" y="216">│</text>
+<text x="163.2" y="216">┌────────────────────┐</text>
+<text x="54" y="232">│</text>
+<text x="79.2" y="232">│</text>
+<text x="163.2" y="232">│</text>
+<text x="180" y="232">CAS</text>
+<text x="213.6" y="232">更新</text>
+<text x="331.2" y="232">│</text>
+<text x="54" y="248">│</text>
+<text x="79.2" y="248">│</text>
+<text x="163.2" y="248">│</text>
+<text x="180" y="248">RootReference</text>
+<text x="331.2" y="248">│</text>
+<text x="54" y="264">│</text>
+<text x="79.2" y="264">│</text>
+<text x="163.2" y="264">│</text>
+<text x="180" y="264">root:</text>
+<text x="230.4" y="264">Page'</text>
+<text x="331.2" y="264">│</text>
+<text x="54" y="280">│</text>
+<text x="79.2" y="280">│</text>
+<text x="163.2" y="280">│</text>
+<text x="180" y="280">version:</text>
+<text x="255.6" y="280">v+1</text>
+<text x="331.2" y="280">│</text>
+<text x="54" y="296">│</text>
+<text x="79.2" y="296">│</text>
+<text x="163.2" y="296">└────────────────────┘</text>
+<text x="54" y="312">│</text>
+<text x="79.2" y="312">│</text>
+<text x="238.8" y="312">│</text>
+<text x="54" y="328">│</text>
+<text x="79.2" y="328">▼</text>
+<text x="238.8" y="328">│</text>
+<text x="28.8" y="344">┌────────────┐</text>
+<text x="238.8" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="45.6" y="360">读取旧</text>
+<text x="104.4" y="360">root</text>
+<text x="146.4" y="360">│</text>
+<text x="163.2" y="360">←────────┘</text>
+<text x="28.8" y="376">│</text>
+<text x="45.6" y="376">Page</text>
+<text x="138" y="376">│</text>
+<text x="171.6" y="376">(写不阻塞读)</text>
+<text x="28.8" y="392">│</text>
+<text x="45.6" y="392">(旧版本)</text>
+<text x="138" y="392">│</text>
+<text x="28.8" y="408">└────────────┘</text>
+</g></svg>

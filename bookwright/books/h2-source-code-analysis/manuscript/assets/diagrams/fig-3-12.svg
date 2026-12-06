@@ -1,25 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="560" viewBox="0 0 720 560">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="570" height="456" viewBox="0 0 570 456">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="48" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">┘  │</text>
-<rect x="48" y="36" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┬──────────────────┘</text>
-<rect x="48" y="62" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┬──────────────────┘</text>
-<rect x="76" y="88" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">版本检测: schemaVersion           │</text>
-<rect x="132" y="114" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="128">匹配 → 直接执行              │</text>
-<rect x="132" y="140" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="154">不匹配 → Parser 重编译       │</text>
-<rect x="76" y="166" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="180">参数绑定                          │</text>
-<rect x="76" y="192" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="206">权限验证                          │</text>
-<rect x="76" y="218" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="232">执行 DDL/DML/DQL → 返回结果       │</text>
-<rect x="48" y="244" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="258">┘</text>
-</g>
-</svg>
+<text x="70.8" y="24">│</text>
+<text x="70.8" y="40">▼</text>
+<text x="28.8" y="56">┌─────────────────────────────┐</text>
+<text x="28.8" y="72">│</text>
+<text x="54" y="72">commandMap</text>
+<text x="146.4" y="72">缓存</text>
+<text x="289.2" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="54" y="88">┌───────────────────────┐</text>
+<text x="280.8" y="88">│──</text>
+<text x="314.4" y="88">命中</text>
+<text x="356.4" y="88">→</text>
+<text x="373.2" y="88">返回已缓存的</text>
+<text x="28.8" y="104">│</text>
+<text x="54" y="104">│</text>
+<text x="70.8" y="104">SQL</text>
+<text x="104.4" y="104">→</text>
+<text x="121.2" y="104">Command</text>
+<text x="255.6" y="104">│</text>
+<text x="280.8" y="104">│</text>
+<text x="322.8" y="104">Command</text>
+<text x="390" y="104">对象</text>
+<text x="28.8" y="120">│</text>
+<text x="54" y="120">│</text>
+<text x="70.8" y="120">SELECT</text>
+<text x="129.6" y="120">*</text>
+<text x="146.4" y="120">→</text>
+<text x="163.2" y="120">Cmd#1</text>
+<text x="255.6" y="120">│</text>
+<text x="280.8" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="54" y="136">│</text>
+<text x="70.8" y="136">INSERT</text>
+<text x="138" y="136">→</text>
+<text x="154.8" y="136">Cmd#2</text>
+<text x="255.6" y="136">│</text>
+<text x="280.8" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="54" y="152">└───────────────────────┘</text>
+<text x="280.8" y="152">│</text>
+<text x="28.8" y="168">└──────────┬──────────────────┘</text>
+<text x="121.2" y="184">│</text>
+<text x="138" y="184">未命中</text>
+<text x="196.8" y="184">→</text>
+<text x="213.6" y="184">编译</text>
+<text x="121.2" y="200">▼</text>
+<text x="28.8" y="216">┌─────────────────────────────┐</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">Parser</text>
+<text x="112.8" y="232">递归下降解析</text>
+<text x="289.2" y="232">│──→</text>
+<text x="331.2" y="232">Prepared</text>
+<text x="406.8" y="232">→</text>
+<text x="423.6" y="232">CommandContainer</text>
+<text x="28.8" y="248">└──────────┬──────────────────┘</text>
+<text x="121.2" y="264">│</text>
+<text x="121.2" y="280">▼</text>
+<text x="28.8" y="296">┌────────────────────────────────────────┐</text>
+<text x="28.8" y="312">│</text>
+<text x="54" y="312">CommandContainer.update()</text>
+<text x="272.4" y="312">/</text>
+<text x="289.2" y="312">query()</text>
+<text x="373.2" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="373.2" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="54" y="344">├──</text>
+<text x="87.6" y="344">版本检测:</text>
+<text x="171.6" y="344">schemaVersion</text>
+<text x="373.2" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="54" y="360">│</text>
+<text x="96" y="360">├──</text>
+<text x="129.6" y="360">匹配</text>
+<text x="171.6" y="360">→</text>
+<text x="188.4" y="360">直接执行</text>
+<text x="373.2" y="360">│</text>
+<text x="28.8" y="376">│</text>
+<text x="54" y="376">│</text>
+<text x="96" y="376">└──</text>
+<text x="129.6" y="376">不匹配</text>
+<text x="188.4" y="376">→</text>
+<text x="205.2" y="376">Parser</text>
+<text x="264" y="376">重编译</text>
+<text x="373.2" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="54" y="392">├──</text>
+<text x="87.6" y="392">参数绑定</text>
+<text x="373.2" y="392">│</text>
+<text x="28.8" y="408">│</text>
+<text x="54" y="408">├──</text>
+<text x="87.6" y="408">权限验证</text>
+<text x="373.2" y="408">│</text>
+<text x="28.8" y="424">│</text>
+<text x="54" y="424">└──</text>
+<text x="87.6" y="424">执行</text>
+<text x="129.6" y="424">DDL/DML/DQL</text>
+<text x="230.4" y="424">→</text>
+<text x="247.2" y="424">返回结果</text>
+<text x="373.2" y="424">│</text>
+<text x="28.8" y="440">└────────────────────────────────────────┘</text>
+</g></svg>

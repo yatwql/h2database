@@ -1,16 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="326" viewBox="0 0 720 326">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="511" height="504" viewBox="0 0 511 504">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">Step 1: 识别死 Chun</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">该 Chunk 所有 page </text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">计算实际使用长度   └ tru</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">缩短文件</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">Step</text>
+<text x="54" y="24">1:</text>
+<text x="79.2" y="24">识别死</text>
+<text x="138" y="24">Chunk</text>
+<text x="28.8" y="40">└</text>
+<text x="45.6" y="40">chunk.pageCountLive</text>
+<text x="213.6" y="40">==</text>
+<text x="238.8" y="40">0</text>
+<text x="255.6" y="40">→</text>
+<text x="272.4" y="40">该</text>
+<text x="297.6" y="40">Chunk</text>
+<text x="348" y="40">所有</text>
+<text x="390" y="40">page</text>
+<text x="432" y="40">都已删除</text>
+<text x="28.8" y="56">└</text>
+<text x="45.6" y="56">直接释放空间到</text>
+<text x="171.6" y="56">FreeSpaceBitSet</text>
+<text x="12" y="88">Step</text>
+<text x="54" y="88">2:</text>
+<text x="79.2" y="88">识别部分死亡</text>
+<text x="188.4" y="88">Chunk</text>
+<text x="28.8" y="104">└</text>
+<text x="45.6" y="104">0</text>
+<text x="62.4" y="104">&lt;</text>
+<text x="79.2" y="104">chunk.pageCountLive</text>
+<text x="247.2" y="104">&lt;</text>
+<text x="264" y="104">chunk.pageCount</text>
+<text x="28.8" y="120">└</text>
+<text x="45.6" y="120">需要将存活</text>
+<text x="138" y="120">page</text>
+<text x="180" y="120">复制到新</text>
+<text x="255.6" y="120">Chunk</text>
+<text x="12" y="152">Step</text>
+<text x="54" y="152">3:</text>
+<text x="79.2" y="152">计算压缩优先级</text>
+<text x="28.8" y="168">└</text>
+<text x="45.6" y="168">collectPriority</text>
+<text x="180" y="168">=</text>
+<text x="196.8" y="168">f(填充率,</text>
+<text x="280.8" y="168">Chunk</text>
+<text x="331.2" y="168">大小,</text>
+<text x="381.6" y="168">位置)</text>
+<text x="28.8" y="184">└</text>
+<text x="45.6" y="184">低填充率</text>
+<text x="121.2" y="184">+</text>
+<text x="138" y="184">大</text>
+<text x="163.2" y="184">Chunk</text>
+<text x="213.6" y="184">=</text>
+<text x="230.4" y="184">高优先级</text>
+<text x="12" y="216">Step</text>
+<text x="54" y="216">4:</text>
+<text x="79.2" y="216">重写存活</text>
+<text x="154.8" y="216">page</text>
+<text x="28.8" y="232">└</text>
+<text x="45.6" y="232">for</text>
+<text x="79.2" y="232">each</text>
+<text x="121.2" y="232">selected</text>
+<text x="196.8" y="232">Chunk:</text>
+<text x="45.6" y="248">for</text>
+<text x="79.2" y="248">each</text>
+<text x="121.2" y="248">live</text>
+<text x="163.2" y="248">page:</text>
+<text x="62.4" y="264">copy</text>
+<text x="104.4" y="264">page</text>
+<text x="146.4" y="264">content</text>
+<text x="213.6" y="264">to</text>
+<text x="238.8" y="264">new</text>
+<text x="272.4" y="264">Chunk</text>
+<text x="62.4" y="280">update</text>
+<text x="121.2" y="280">MVMap</text>
+<text x="171.6" y="280">root</text>
+<text x="213.6" y="280">reference</text>
+<text x="28.8" y="296">└</text>
+<text x="45.6" y="296">释放旧</text>
+<text x="104.4" y="296">Chunk</text>
+<text x="154.8" y="296">空间</text>
+<text x="12" y="328">Step</text>
+<text x="54" y="328">5:</text>
+<text x="79.2" y="328">移动</text>
+<text x="121.2" y="328">Chunk</text>
+<text x="171.6" y="328">(compactMoveChunks)</text>
+<text x="28.8" y="344">└</text>
+<text x="45.6" y="344">扫描文件从</text>
+<text x="138" y="344">firstFreeBlock</text>
+<text x="264" y="344">开始</text>
+<text x="28.8" y="360">└</text>
+<text x="45.6" y="360">findChunksToMove(startBlock,</text>
+<text x="289.2" y="360">maxBlocksToMove)</text>
+<text x="45.6" y="376">└</text>
+<text x="62.4" y="376">优先选择</text>
+<text x="138" y="376">collectPriority</text>
+<text x="272.4" y="376">高的</text>
+<text x="314.4" y="376">Chunk</text>
+<text x="45.6" y="392">└</text>
+<text x="62.4" y="392">受</text>
+<text x="87.6" y="392">maxWriteSize</text>
+<text x="196.8" y="392">限制</text>
+<text x="28.8" y="408">└</text>
+<text x="45.6" y="408">重写选中</text>
+<text x="121.2" y="408">Chunk</text>
+<text x="171.6" y="408">到文件尾部</text>
+<text x="28.8" y="424">└</text>
+<text x="45.6" y="424">释放原位置空间</text>
+<text x="12" y="456">Step</text>
+<text x="54" y="456">6:</text>
+<text x="79.2" y="456">截断文件</text>
+<text x="28.8" y="472">└</text>
+<text x="45.6" y="472">getFileLengthInUse()</text>
+<text x="222" y="472">→</text>
+<text x="238.8" y="472">计算实际使用长度</text>
+<text x="28.8" y="488">└</text>
+<text x="45.6" y="488">truncate(end)</text>
+<text x="163.2" y="488">→</text>
+<text x="180" y="488">缩短文件</text>
+</g></svg>

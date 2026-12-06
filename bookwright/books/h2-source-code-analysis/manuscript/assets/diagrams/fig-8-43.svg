@@ -1,15 +1,182 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="300" viewBox="0 0 720 300">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="536" viewBox="0 0 604 536">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">c_1 = 5           ← 第一次连接的 T2 查找代价</text>
-<rect x="76" y="36" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="50">c_2 = 2           ← 第二次连接的 T3 查找代价</text>
-<rect x="76" y="62" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="76">c_0·c_2 = 10×2 = 20    ← T1 驱动 T3 的中间结果代价</text>
-<rect x="76" y="88" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">c_1·c_2 = 5×2 = 10     ← T2 驱动 T3 的中间结果代价</text>
-<rect x="76" y="114" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="128">c_0·c_1·c_2 = 100      ← T1→T2→T3 全连接代价</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">公式展开:</text>
+<text x="112.8" y="40">total</text>
+<text x="163.2" y="40">=</text>
+<text x="180" y="40">∏(1</text>
+<text x="213.6" y="40">+</text>
+<text x="230.4" y="40">c_i)</text>
+<text x="272.4" y="40">-</text>
+<text x="289.2" y="40">1</text>
+<text x="154.8" y="56">=</text>
+<text x="171.6" y="56">c_0</text>
+<text x="205.2" y="56">+</text>
+<text x="222" y="56">c_1</text>
+<text x="255.6" y="56">+</text>
+<text x="272.4" y="56">c_2</text>
+<text x="154.8" y="72">+</text>
+<text x="171.6" y="72">c_0·c_1</text>
+<text x="238.8" y="72">+</text>
+<text x="255.6" y="72">c_0·c_2</text>
+<text x="322.8" y="72">+</text>
+<text x="339.6" y="72">c_1·c_2</text>
+<text x="154.8" y="88">+</text>
+<text x="171.6" y="88">c_0·c_1·c_2</text>
+<text x="213.6" y="104">│</text>
+<text x="28.8" y="120">3</text>
+<text x="45.6" y="120">表示例</text>
+<text x="104.4" y="120">(T1=10,</text>
+<text x="171.6" y="120">T2=5,</text>
+<text x="222" y="120">T3=2):</text>
+<text x="213.6" y="136">│</text>
+<text x="28.8" y="152">一阶项</text>
+<text x="87.6" y="152">(单表扫描代价):</text>
+<text x="45.6" y="168">┌──</text>
+<text x="79.2" y="168">c_0</text>
+<text x="112.8" y="168">=</text>
+<text x="129.6" y="168">10</text>
+<text x="230.4" y="168">←</text>
+<text x="247.2" y="168">读取</text>
+<text x="289.2" y="168">T1</text>
+<text x="314.4" y="168">的代价</text>
+<text x="45.6" y="184">├──</text>
+<text x="79.2" y="184">c_1</text>
+<text x="112.8" y="184">=</text>
+<text x="129.6" y="184">5</text>
+<text x="230.4" y="184">←</text>
+<text x="247.2" y="184">第一次连接的</text>
+<text x="356.4" y="184">T2</text>
+<text x="381.6" y="184">查找代价</text>
+<text x="45.6" y="200">└──</text>
+<text x="79.2" y="200">c_2</text>
+<text x="112.8" y="200">=</text>
+<text x="129.6" y="200">2</text>
+<text x="230.4" y="200">←</text>
+<text x="247.2" y="200">第二次连接的</text>
+<text x="356.4" y="200">T3</text>
+<text x="381.6" y="200">查找代价</text>
+<text x="213.6" y="216">│</text>
+<text x="28.8" y="232">二阶项</text>
+<text x="87.6" y="232">(中间结果代价):</text>
+<text x="45.6" y="248">┌──</text>
+<text x="79.2" y="248">c_0·c_1</text>
+<text x="146.4" y="248">=</text>
+<text x="163.2" y="248">10×5</text>
+<text x="205.2" y="248">=</text>
+<text x="222" y="248">50</text>
+<text x="272.4" y="248">←</text>
+<text x="289.2" y="248">T1</text>
+<text x="314.4" y="248">驱动</text>
+<text x="356.4" y="248">T2</text>
+<text x="381.6" y="248">的中间结果代价</text>
+<text x="45.6" y="264">├──</text>
+<text x="79.2" y="264">c_0·c_2</text>
+<text x="146.4" y="264">=</text>
+<text x="163.2" y="264">10×2</text>
+<text x="205.2" y="264">=</text>
+<text x="222" y="264">20</text>
+<text x="272.4" y="264">←</text>
+<text x="289.2" y="264">T1</text>
+<text x="314.4" y="264">驱动</text>
+<text x="356.4" y="264">T3</text>
+<text x="381.6" y="264">的中间结果代价</text>
+<text x="45.6" y="280">└──</text>
+<text x="79.2" y="280">c_1·c_2</text>
+<text x="146.4" y="280">=</text>
+<text x="163.2" y="280">5×2</text>
+<text x="196.8" y="280">=</text>
+<text x="213.6" y="280">10</text>
+<text x="272.4" y="280">←</text>
+<text x="289.2" y="280">T2</text>
+<text x="314.4" y="280">驱动</text>
+<text x="356.4" y="280">T3</text>
+<text x="381.6" y="280">的中间结果代价</text>
+<text x="213.6" y="296">│</text>
+<text x="28.8" y="312">三阶项</text>
+<text x="87.6" y="312">(全连接代价):</text>
+<text x="45.6" y="328">└──</text>
+<text x="79.2" y="328">c_0·c_1·c_2</text>
+<text x="180" y="328">=</text>
+<text x="196.8" y="328">100</text>
+<text x="272.4" y="328">←</text>
+<text x="289.2" y="328">T1→T2→T3</text>
+<text x="364.8" y="328">全连接代价</text>
+<text x="213.6" y="344">│</text>
+<text x="28.8" y="360">总代价</text>
+<text x="87.6" y="360">=</text>
+<text x="104.4" y="360">10</text>
+<text x="129.6" y="360">+</text>
+<text x="146.4" y="360">5</text>
+<text x="163.2" y="360">+</text>
+<text x="180" y="360">2</text>
+<text x="196.8" y="360">+</text>
+<text x="213.6" y="360">50</text>
+<text x="238.8" y="360">+</text>
+<text x="255.6" y="360">20</text>
+<text x="280.8" y="360">+</text>
+<text x="297.6" y="360">10</text>
+<text x="322.8" y="360">+</text>
+<text x="339.6" y="360">100</text>
+<text x="373.2" y="360">=</text>
+<text x="390" y="360">197</text>
+<text x="423.6" y="360">(+1</text>
+<text x="457.2" y="360">初始</text>
+<text x="499.2" y="360">=</text>
+<text x="516" y="360">198)</text>
+<text x="213.6" y="376">│</text>
+<text x="28.8" y="392">物理含义:</text>
+<text x="45.6" y="408">总代价</text>
+<text x="104.4" y="408">=</text>
+<text x="121.2" y="408">所有表扫描代价</text>
+<text x="247.2" y="408">+</text>
+<text x="264" y="408">所有中间结果连接代价</text>
+<text x="104.4" y="424">=</text>
+<text x="121.2" y="424">17</text>
+<text x="146.4" y="424">+</text>
+<text x="163.2" y="424">80</text>
+<text x="188.4" y="424">+</text>
+<text x="205.2" y="424">100</text>
+<text x="238.8" y="424">=</text>
+<text x="255.6" y="424">197</text>
+<text x="104.4" y="440">≈</text>
+<text x="121.2" y="440">1</text>
+<text x="138" y="440">+</text>
+<text x="154.8" y="440">c_0</text>
+<text x="188.4" y="440">+</text>
+<text x="205.2" y="440">c_0(1+c_1)</text>
+<text x="297.6" y="440">+</text>
+<text x="314.4" y="440">c_0(1+c_1)(1+c_2)</text>
+<text x="213.6" y="456">│</text>
+<text x="28.8" y="472">不同顺序下二阶项差异:</text>
+<text x="45.6" y="488">[T1,T2,T3]:</text>
+<text x="146.4" y="488">c_0·c_1</text>
+<text x="213.6" y="488">=</text>
+<text x="230.4" y="488">50,</text>
+<text x="264" y="488">c_0·c_2</text>
+<text x="331.2" y="488">=</text>
+<text x="348" y="488">20,</text>
+<text x="381.6" y="488">c_1·c_2</text>
+<text x="448.8" y="488">=</text>
+<text x="465.6" y="488">10</text>
+<text x="499.2" y="488">→</text>
+<text x="516" y="488">二阶项=80</text>
+<text x="45.6" y="504">[T3,T2,T1]:</text>
+<text x="146.4" y="504">c_0·c_1</text>
+<text x="213.6" y="504">=</text>
+<text x="230.4" y="504">2,</text>
+<text x="264" y="504">c_0·c_2</text>
+<text x="331.2" y="504">=</text>
+<text x="348" y="504">10,</text>
+<text x="381.6" y="504">c_1·c_2</text>
+<text x="448.8" y="504">=</text>
+<text x="465.6" y="504">5</text>
+<text x="499.2" y="504">→</text>
+<text x="516" y="504">二阶项=17</text>
+<text x="45.6" y="520">↑</text>
+<text x="62.4" y="520">因为</text>
+<text x="104.4" y="520">T3</text>
+<text x="129.6" y="520">代价最小,</text>
+<text x="213.6" y="520">作为驱动表产生的中间结果也最小</text>
+</g></svg>

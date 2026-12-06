@@ -1,13 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="427" height="424" viewBox="0 0 427 424">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┘</text>
-<rect x="48" y="36" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┬────────────────────────────────────┘</text>
-<rect x="48" y="62" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┬────────────────────────────────────┘</text>
-<rect x="48" y="88" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌─</text>
+<text x="37.2" y="24">RootReference</text>
+<text x="154.8" y="24">─────────────────────────────┐</text>
+<text x="28.8" y="40">│</text>
+<text x="54" y="40">root:</text>
+<text x="104.4" y="40">Page&lt;K,V&gt;</text>
+<text x="188.4" y="40">(根)</text>
+<text x="406.8" y="40">│</text>
+<text x="28.8" y="56">│</text>
+<text x="54" y="56">version:</text>
+<text x="129.6" y="56">long</text>
+<text x="406.8" y="56">│</text>
+<text x="28.8" y="72">└────────────────────────────────────────────┘</text>
+<text x="87.6" y="88">│</text>
+<text x="87.6" y="104">▼</text>
+<text x="28.8" y="120">┌─</text>
+<text x="54" y="120">Internal</text>
+<text x="129.6" y="120">Page</text>
+<text x="171.6" y="120">────────────────────────────┐</text>
+<text x="28.8" y="136">│</text>
+<text x="54" y="136">keys:</text>
+<text x="104.4" y="136">[10,</text>
+<text x="146.4" y="136">30,</text>
+<text x="180" y="136">50,</text>
+<text x="213.6" y="136">80]</text>
+<text x="398.4" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="54" y="152">children:</text>
+<text x="138" y="152">[P0,</text>
+<text x="180" y="152">P1,</text>
+<text x="213.6" y="152">P2,</text>
+<text x="247.2" y="152">P3,</text>
+<text x="280.8" y="152">P4]</text>
+<text x="398.4" y="152">│</text>
+<text x="28.8" y="168">│</text>
+<text x="54" y="168">mapRef</text>
+<text x="112.8" y="168">→</text>
+<text x="129.6" y="168">RootReference</text>
+<text x="398.4" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="54" y="184">isLeaf</text>
+<text x="112.8" y="184">=</text>
+<text x="129.6" y="184">false</text>
+<text x="398.4" y="184">│</text>
+<text x="28.8" y="200">└──────┬────────────────────────────────────┘</text>
+<text x="87.6" y="216">│</text>
+<text x="104.4" y="216">child[2]</text>
+<text x="87.6" y="232">▼</text>
+<text x="28.8" y="248">┌─</text>
+<text x="54" y="248">Internal</text>
+<text x="129.6" y="248">Page</text>
+<text x="171.6" y="248">────────────────────────────┐</text>
+<text x="28.8" y="264">│</text>
+<text x="54" y="264">keys:</text>
+<text x="104.4" y="264">[35,</text>
+<text x="146.4" y="264">40,</text>
+<text x="180" y="264">45]</text>
+<text x="398.4" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="54" y="280">children:</text>
+<text x="138" y="280">[P0,</text>
+<text x="180" y="280">P1,</text>
+<text x="213.6" y="280">P2,</text>
+<text x="247.2" y="280">P3]</text>
+<text x="390" y="280">│</text>
+<text x="28.8" y="296">└──────┬────────────────────────────────────┘</text>
+<text x="87.6" y="312">│</text>
+<text x="104.4" y="312">child[2]</text>
+<text x="87.6" y="328">▼</text>
+<text x="28.8" y="344">┌─</text>
+<text x="54" y="344">Leaf</text>
+<text x="96" y="344">Page</text>
+<text x="138" y="344">───────────────────────────────┐</text>
+<text x="28.8" y="360">│</text>
+<text x="54" y="360">keys:</text>
+<text x="104.4" y="360">[41,</text>
+<text x="146.4" y="360">42,</text>
+<text x="180" y="360">43]</text>
+<text x="390" y="360">│</text>
+<text x="28.8" y="376">│</text>
+<text x="54" y="376">values:</text>
+<text x="121.2" y="376">[v41,</text>
+<text x="171.6" y="376">v42,</text>
+<text x="213.6" y="376">v43]</text>
+<text x="390" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="54" y="392">isLeaf</text>
+<text x="112.8" y="392">=</text>
+<text x="129.6" y="392">true</text>
+<text x="398.4" y="392">│</text>
+<text x="28.8" y="408">└───────────────────────────────────────────┘</text>
+</g></svg>

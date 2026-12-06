@@ -1,11 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="196" viewBox="0 0 720 196">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="377" height="360" viewBox="0 0 377 360">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">┘  └──────────────┘ │</text>
-<rect x="76" y="36" width="240" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="50">┬──────┘  └──────────────┘ │</text>
-<rect x="48" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┼───────────────────────────┘</text>
-</g>
-</svg>
+<text x="54" y="24">│</text>
+<text x="54" y="40">▼</text>
+<text x="28.8" y="56">SessionLocal</text>
+<text x="28.8" y="72">┌─────────────────────────────────────┐</text>
+<text x="28.8" y="88">│</text>
+<text x="348" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="54" y="104">┌─────────────┐</text>
+<text x="196.8" y="104">┌──────────────┐</text>
+<text x="339.6" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="54" y="120">│</text>
+<text x="70.8" y="120">事务状态管理</text>
+<text x="188.4" y="120">│</text>
+<text x="213.6" y="120">│</text>
+<text x="238.8" y="120">锁管理</text>
+<text x="339.6" y="120">│</text>
+<text x="356.4" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="54" y="136">│</text>
+<text x="70.8" y="136">state:</text>
+<text x="171.6" y="136">│</text>
+<text x="196.8" y="136">│</text>
+<text x="222" y="136">locks:</text>
+<text x="322.8" y="136">│</text>
+<text x="339.6" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="54" y="152">│</text>
+<text x="70.8" y="152">AtomicRef</text>
+<text x="171.6" y="152">│</text>
+<text x="196.8" y="152">│</text>
+<text x="222" y="152">ArrayList</text>
+<text x="322.8" y="152">│</text>
+<text x="339.6" y="152">│</text>
+<text x="28.8" y="168">│</text>
+<text x="54" y="168">│</text>
+<text x="70.8" y="168">→</text>
+<text x="87.6" y="168">State枚举</text>
+<text x="171.6" y="168">│</text>
+<text x="196.8" y="168">│</text>
+<text x="222" y="168">→</text>
+<text x="238.8" y="168">Table锁</text>
+<text x="322.8" y="168">│</text>
+<text x="339.6" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="54" y="184">└─────────────┘</text>
+<text x="196.8" y="184">└──────────────┘</text>
+<text x="339.6" y="184">│</text>
+<text x="28.8" y="200">│</text>
+<text x="348" y="200">│</text>
+<text x="28.8" y="216">│</text>
+<text x="54" y="216">┌─────────────┐</text>
+<text x="196.8" y="216">┌──────────────┐</text>
+<text x="339.6" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">│</text>
+<text x="70.8" y="232">Transaction</text>
+<text x="171.6" y="232">│</text>
+<text x="196.8" y="232">│</text>
+<text x="222" y="232">queryCache</text>
+<text x="322.8" y="232">│</text>
+<text x="339.6" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="54" y="248">│</text>
+<text x="70.8" y="248">(MVCC事务)</text>
+<text x="171.6" y="248">│</text>
+<text x="196.8" y="248">│</text>
+<text x="222" y="248">sql→Command</text>
+<text x="322.8" y="248">│</text>
+<text x="339.6" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="54" y="264">└──────┬──────┘</text>
+<text x="196.8" y="264">└──────────────┘</text>
+<text x="339.6" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="112.8" y="280">│</text>
+<text x="348" y="280">│</text>
+<text x="28.8" y="296">└─────────┼───────────────────────────┘</text>
+<text x="112.8" y="312">│</text>
+<text x="129.6" y="312">委托</text>
+<text x="112.8" y="328">▼</text>
+<text x="28.8" y="344">TransactionStore</text>
+<text x="171.6" y="344">→</text>
+<text x="188.4" y="344">MVMap.operate()</text>
+</g></svg>

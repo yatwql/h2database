@@ -1,17 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="352" viewBox="0 0 720 352">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="568" viewBox="0 0 587 568">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">┬────────────────────────────────┘   │</text>
-<rect x="48" y="36" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┼────────────────────────────────────┘</text>
-<rect x="76" y="62" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="76">┬────────────────────────────────┘   │</text>
-<rect x="48" y="88" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">┼────────────────────────────────────┘</text>
-<rect x="76" y="114" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="128">┘   │</text>
-<rect x="48" y="140" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="154">┘</text>
-</g>
-</svg>
+<text x="12" y="24">JDBC</text>
+<text x="54" y="24">层各组件职责与调用关系</text>
+<text x="213.6" y="40">│</text>
+<text x="28.8" y="56">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="72">│</text>
+<text x="54" y="72">JdbcStatement</text>
+<text x="171.6" y="72">(JDBC</text>
+<text x="222" y="72">标准接口实现)</text>
+<text x="566.4" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="558" y="88">│</text>
+<text x="28.8" y="104">│</text>
+<text x="54" y="104">职责:</text>
+<text x="104.4" y="104">SQL</text>
+<text x="138" y="104">文本入口</text>
+<text x="558" y="104">│</text>
+<text x="28.8" y="120">│</text>
+<text x="54" y="120">┌───────────────────────────────────────────────────────┐</text>
+<text x="558" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="54" y="136">│</text>
+<text x="79.2" y="136">executeQuery(String</text>
+<text x="247.2" y="136">sql)</text>
+<text x="524.4" y="136">│</text>
+<text x="558" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="54" y="152">│</text>
+<text x="79.2" y="152">executeUpdate(String</text>
+<text x="255.6" y="152">sql)</text>
+<text x="524.4" y="152">│</text>
+<text x="558" y="152">│</text>
+<text x="28.8" y="168">│</text>
+<text x="54" y="168">│</text>
+<text x="79.2" y="168">execute(String</text>
+<text x="205.2" y="168">sql)</text>
+<text x="524.4" y="168">│</text>
+<text x="558" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="54" y="184">└──────────────────────┬────────────────────────────────┘</text>
+<text x="558" y="184">│</text>
+<text x="28.8" y="200">└─────────────────────────┼────────────────────────────────────┘</text>
+<text x="247.2" y="216">│</text>
+<text x="264" y="216">委托</text>
+<text x="247.2" y="232">▼</text>
+<text x="28.8" y="248">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="264">│</text>
+<text x="54" y="264">JdbcConnection</text>
+<text x="180" y="264">(连接管理)</text>
+<text x="566.4" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="558" y="280">│</text>
+<text x="28.8" y="296">│</text>
+<text x="54" y="296">职责:</text>
+<text x="104.4" y="296">管理</text>
+<text x="146.4" y="296">Session、创建</text>
+<text x="264" y="296">Command</text>
+<text x="558" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="54" y="312">┌───────────────────────────────────────────────────────┐</text>
+<text x="558" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="54" y="328">│</text>
+<text x="79.2" y="328">prepareCommand()</text>
+<text x="280.8" y="328">→</text>
+<text x="297.6" y="328">SessionLocal.prepare()</text>
+<text x="524.4" y="328">│</text>
+<text x="558" y="328">│</text>
+<text x="28.8" y="344">│</text>
+<text x="54" y="344">│</text>
+<text x="79.2" y="344">prepareAutoCloseZap()</text>
+<text x="280.8" y="344">→</text>
+<text x="297.6" y="344">自动关闭包装</text>
+<text x="524.4" y="344">│</text>
+<text x="558" y="344">│</text>
+<text x="28.8" y="360">│</text>
+<text x="54" y="360">└──────────────────────┬────────────────────────────────┘</text>
+<text x="558" y="360">│</text>
+<text x="28.8" y="376">└─────────────────────────┼────────────────────────────────────┘</text>
+<text x="247.2" y="392">│</text>
+<text x="264" y="392">委托</text>
+<text x="247.2" y="408">▼</text>
+<text x="28.8" y="424">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="440">│</text>
+<text x="54" y="440">JdbcResultSet</text>
+<text x="171.6" y="440">(结果集包装)</text>
+<text x="566.4" y="440">│</text>
+<text x="28.8" y="456">│</text>
+<text x="558" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="54" y="472">职责:</text>
+<text x="104.4" y="472">包装</text>
+<text x="146.4" y="472">ResultInterface</text>
+<text x="280.8" y="472">为</text>
+<text x="306" y="472">JDBC</text>
+<text x="348" y="472">标准</text>
+<text x="558" y="472">│</text>
+<text x="28.8" y="488">│</text>
+<text x="54" y="488">┌───────────────────────────────────────────────────────┐</text>
+<text x="558" y="488">│</text>
+<text x="28.8" y="504">│</text>
+<text x="54" y="504">│</text>
+<text x="79.2" y="504">构造时绑定:</text>
+<text x="180" y="504">conn,</text>
+<text x="230.4" y="504">command,</text>
+<text x="306" y="504">result,</text>
+<text x="373.2" y="504">id</text>
+<text x="524.4" y="504">│</text>
+<text x="558" y="504">│</text>
+<text x="28.8" y="520">│</text>
+<text x="54" y="520">│</text>
+<text x="79.2" y="520">生命周期:</text>
+<text x="163.2" y="520">与</text>
+<text x="188.4" y="520">Command</text>
+<text x="255.6" y="520">绑定,</text>
+<text x="306" y="520">close</text>
+<text x="356.4" y="520">时释放</text>
+<text x="524.4" y="520">│</text>
+<text x="558" y="520">│</text>
+<text x="28.8" y="536">│</text>
+<text x="54" y="536">└───────────────────────────────────────────────────────┘</text>
+<text x="558" y="536">│</text>
+<text x="28.8" y="552">└─────────────────────────────────────────────────────────────┘</text>
+</g></svg>

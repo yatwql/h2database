@@ -1,41 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="976" viewBox="0 0 720 976">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="620" height="600" viewBox="0 0 620 600">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">openSession(ConnectionInfo) → SessionLocal</text>
-<rect x="48" y="36" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">closeDatabase(String databaseName)</text>
-<rect x="48" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">createSession(ConnectionInfo) → SessionLocal</text>
-<rect x="48" y="88" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">getSchema(String) / createSchema(...)</text>
-<rect x="48" y="114" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="128">getTableOrViewByName(...)</text>
-<rect x="48" y="140" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="154">prepareCommand(String) → CommandInterface</text>
-<rect x="48" y="166" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="180">getStore() → Store (MVStore 桥接)</text>
-<rect x="48" y="192" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="206">lock() / unlock() (全局意向锁)</text>
-<rect x="48" y="218" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="232">close() (checkpoint + 清理)</text>
-<rect x="48" y="244" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="258">prepareCommand(sql) → CommandInterface</text>
-<rect x="48" y="270" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="284">commit() / rollback()</text>
-<rect x="48" y="296" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="310">addLock() / removeLock() (行锁管理)</text>
-<rect x="48" y="322" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="336">getTransaction() → Transaction</text>
-<rect x="48" y="348" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="362">Schema (命名空间容器)</text>
-<rect x="48" y="374" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="388">User / Role / Right (权限对象)</text>
-<rect x="48" y="400" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="414">Table / Index / Constraint (存储对象)</text>
-<rect x="48" y="426" width="240" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="440">Sequence / Synonym / Trigger</text>
-<rect x="48" y="452" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="466">Aggregate / Function / Constant</text>
-</g>
-</svg>
+<text x="12" y="24">Engine</text>
+<text x="70.8" y="24">(final,</text>
+<text x="138" y="24">全局单例)</text>
+<text x="28.8" y="40">│</text>
+<text x="54" y="40">static:</text>
+<text x="121.2" y="40">ENGINE_LOCK,</text>
+<text x="230.4" y="40">databaseMap</text>
+<text x="331.2" y="40">(HashMap&lt;String,</text>
+<text x="474" y="40">DatabaseHolder&gt;)</text>
+<text x="28.8" y="56">│</text>
+<text x="28.8" y="72">├──</text>
+<text x="62.4" y="72">openSession(ConnectionInfo)</text>
+<text x="297.6" y="72">→</text>
+<text x="314.4" y="72">SessionLocal</text>
+<text x="28.8" y="88">│</text>
+<text x="28.8" y="104">└──</text>
+<text x="62.4" y="104">closeDatabase(String</text>
+<text x="238.8" y="104">databaseName)</text>
+<text x="12" y="136">Database</text>
+<text x="87.6" y="136">(核心上帝对象)</text>
+<text x="28.8" y="152">│</text>
+<text x="54" y="152">fields:</text>
+<text x="121.2" y="152">schemaMap,</text>
+<text x="213.6" y="152">userMap,</text>
+<text x="289.2" y="152">roleMap,</text>
+<text x="364.8" y="152">sessionMap</text>
+<text x="28.8" y="168">│</text>
+<text x="121.2" y="168">store</text>
+<text x="171.6" y="168">(MVStore),</text>
+<text x="264" y="168">mainLock,</text>
+<text x="348" y="168">systemTables</text>
+<text x="28.8" y="184">│</text>
+<text x="28.8" y="200">├──</text>
+<text x="62.4" y="200">createSession(ConnectionInfo)</text>
+<text x="314.4" y="200">→</text>
+<text x="331.2" y="200">SessionLocal</text>
+<text x="28.8" y="216">├──</text>
+<text x="62.4" y="216">getSchema(String)</text>
+<text x="213.6" y="216">/</text>
+<text x="230.4" y="216">createSchema(...)</text>
+<text x="28.8" y="232">├──</text>
+<text x="62.4" y="232">getTableOrViewByName(...)</text>
+<text x="28.8" y="248">├──</text>
+<text x="62.4" y="248">prepareCommand(String)</text>
+<text x="255.6" y="248">→</text>
+<text x="272.4" y="248">CommandInterface</text>
+<text x="28.8" y="264">├──</text>
+<text x="62.4" y="264">getStore()</text>
+<text x="154.8" y="264">→</text>
+<text x="171.6" y="264">Store</text>
+<text x="222" y="264">(MVStore</text>
+<text x="297.6" y="264">桥接)</text>
+<text x="28.8" y="280">├──</text>
+<text x="62.4" y="280">lock()</text>
+<text x="121.2" y="280">/</text>
+<text x="138" y="280">unlock()</text>
+<text x="213.6" y="280">(全局意向锁)</text>
+<text x="28.8" y="296">└──</text>
+<text x="62.4" y="296">close()</text>
+<text x="129.6" y="296">(checkpoint</text>
+<text x="230.4" y="296">+</text>
+<text x="247.2" y="296">清理)</text>
+<text x="12" y="328">SessionLocal</text>
+<text x="121.2" y="328">(会话上下文)</text>
+<text x="28.8" y="344">│</text>
+<text x="54" y="344">fields:</text>
+<text x="121.2" y="344">database,</text>
+<text x="205.2" y="344">transaction,</text>
+<text x="314.4" y="344">locks,</text>
+<text x="373.2" y="344">undoLog</text>
+<text x="28.8" y="360">│</text>
+<text x="121.2" y="360">sessionId,</text>
+<text x="213.6" y="360">currentCommand,</text>
+<text x="348" y="360">temporaryTables</text>
+<text x="28.8" y="376">│</text>
+<text x="28.8" y="392">├──</text>
+<text x="62.4" y="392">prepareCommand(sql)</text>
+<text x="230.4" y="392">→</text>
+<text x="247.2" y="392">CommandInterface</text>
+<text x="28.8" y="408">├──</text>
+<text x="62.4" y="408">commit()</text>
+<text x="138" y="408">/</text>
+<text x="154.8" y="408">rollback()</text>
+<text x="28.8" y="424">├──</text>
+<text x="62.4" y="424">addLock()</text>
+<text x="146.4" y="424">/</text>
+<text x="163.2" y="424">removeLock()</text>
+<text x="272.4" y="424">(行锁管理)</text>
+<text x="28.8" y="440">└──</text>
+<text x="62.4" y="440">getTransaction()</text>
+<text x="205.2" y="440">→</text>
+<text x="222" y="440">Transaction</text>
+<text x="12" y="472">DbObject</text>
+<text x="87.6" y="472">(接口)</text>
+<text x="154.8" y="472">←──</text>
+<text x="188.4" y="472">SchemaObject</text>
+<text x="297.6" y="472">(抽象)</text>
+<text x="28.8" y="488">│</text>
+<text x="54" y="488">getCreateSQL()</text>
+<text x="180" y="488">/</text>
+<text x="196.8" y="488">getChildren()</text>
+<text x="314.4" y="488">/</text>
+<text x="331.2" y="488">getSQL()</text>
+<text x="28.8" y="504">│</text>
+<text x="28.8" y="520">├──</text>
+<text x="62.4" y="520">Schema</text>
+<text x="121.2" y="520">(命名空间容器)</text>
+<text x="28.8" y="536">├──</text>
+<text x="62.4" y="536">User</text>
+<text x="104.4" y="536">/</text>
+<text x="121.2" y="536">Role</text>
+<text x="163.2" y="536">/</text>
+<text x="180" y="536">Right</text>
+<text x="230.4" y="536">(权限对象)</text>
+<text x="28.8" y="552">├──</text>
+<text x="62.4" y="552">Table</text>
+<text x="112.8" y="552">/</text>
+<text x="129.6" y="552">Index</text>
+<text x="180" y="552">/</text>
+<text x="196.8" y="552">Constraint</text>
+<text x="289.2" y="552">(存储对象)</text>
+<text x="28.8" y="568">├──</text>
+<text x="62.4" y="568">Sequence</text>
+<text x="138" y="568">/</text>
+<text x="154.8" y="568">Synonym</text>
+<text x="222" y="568">/</text>
+<text x="238.8" y="568">Trigger</text>
+<text x="28.8" y="584">└──</text>
+<text x="62.4" y="584">Aggregate</text>
+<text x="146.4" y="584">/</text>
+<text x="163.2" y="584">Function</text>
+<text x="238.8" y="584">/</text>
+<text x="255.6" y="584">Constant</text>
+</g></svg>

@@ -1,53 +1,248 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1288" viewBox="0 0 720 1288">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="578" height="936" viewBox="0 0 578 936">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">WHERE 条件分析:</text>
-<rect x="132" y="36" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">是否有等值条件 (col = value)?</text>
-<rect x="188" y="62" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="76">YES → 将等值列放在索引最左前缀</text>
-<rect x="188" y="88" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="102">NO  → 考虑范围条件列</text>
-<rect x="132" y="114" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="128">是否有范围条件 (col &gt; value, col BETWEEN)?</text>
-<rect x="188" y="140" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="154">YES → 放在等值列之后</text>
-<rect x="188" y="166" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="180">NO  → 考虑排序列</text>
-<rect x="132" y="192" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="206">是否有排序条件 (ORDER BY col)?</text>
-<rect x="188" y="218" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="232">YES → 如果索引已包含排序列, 避免文件排序</text>
-<rect x="188" y="244" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="258">NO  → 考虑 SELECT 列</text>
-<rect x="76" y="270" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="284">SELECT 列分析:</text>
-<rect x="132" y="296" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="310">SELECT 列是否都在索引中?</text>
-<rect x="188" y="322" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="336">YES → 索引覆盖扫描 (Index-Only Scan)</text>
-<rect x="188" y="348" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="362">NO  → 需要回表访问</text>
-<rect x="76" y="374" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="388">决策结果:</text>
-<rect x="76" y="400" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="414">a: 等值条件 → 索引最左列                               </text>
-<rect x="76" y="426" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="440">c: 排序列 → 索引第二列 (避免文件排序)                   │</text>
-<rect x="76" y="452" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="466">b: 范围条件 → 索引第三列 (范围扫描)                     │</text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="492">┘</text>
-<rect x="76" y="504" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="518">status: 等值条件, 过滤大量行, 可大幅缩小范围           │</text>
-<rect x="76" y="530" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="544">created_at: 范围条件, 进一步缩小                       </text>
-<rect x="76" y="556" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="570">amount: 包含在索引中, 实现覆盖扫描                     │</text>
-<rect x="48" y="582" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="596">┘</text>
-<rect x="48" y="608" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="622">┘</text>
-</g>
-</svg>
+<text x="12" y="24">索引设计决策树</text>
+<text x="213.6" y="40">│</text>
+<text x="28.8" y="56">查询模式分析</text>
+<text x="45.6" y="72">│</text>
+<text x="45.6" y="88">├──</text>
+<text x="79.2" y="88">WHERE</text>
+<text x="129.6" y="88">条件分析:</text>
+<text x="45.6" y="104">│</text>
+<text x="96" y="104">│</text>
+<text x="45.6" y="120">│</text>
+<text x="96" y="120">├──</text>
+<text x="129.6" y="120">是否有等值条件</text>
+<text x="255.6" y="120">(col</text>
+<text x="297.6" y="120">=</text>
+<text x="314.4" y="120">value)?</text>
+<text x="45.6" y="136">│</text>
+<text x="96" y="136">│</text>
+<text x="146.4" y="136">├──</text>
+<text x="180" y="136">YES</text>
+<text x="213.6" y="136">→</text>
+<text x="230.4" y="136">将等值列放在索引最左前缀</text>
+<text x="45.6" y="152">│</text>
+<text x="96" y="152">│</text>
+<text x="146.4" y="152">└──</text>
+<text x="180" y="152">NO</text>
+<text x="213.6" y="152">→</text>
+<text x="230.4" y="152">考虑范围条件列</text>
+<text x="45.6" y="168">│</text>
+<text x="96" y="168">│</text>
+<text x="45.6" y="184">│</text>
+<text x="96" y="184">├──</text>
+<text x="129.6" y="184">是否有范围条件</text>
+<text x="255.6" y="184">(col</text>
+<text x="297.6" y="184">&gt;</text>
+<text x="314.4" y="184">value,</text>
+<text x="373.2" y="184">col</text>
+<text x="406.8" y="184">BETWEEN)?</text>
+<text x="45.6" y="200">│</text>
+<text x="96" y="200">│</text>
+<text x="146.4" y="200">├──</text>
+<text x="180" y="200">YES</text>
+<text x="213.6" y="200">→</text>
+<text x="230.4" y="200">放在等值列之后</text>
+<text x="45.6" y="216">│</text>
+<text x="96" y="216">│</text>
+<text x="146.4" y="216">└──</text>
+<text x="180" y="216">NO</text>
+<text x="213.6" y="216">→</text>
+<text x="230.4" y="216">考虑排序列</text>
+<text x="45.6" y="232">│</text>
+<text x="96" y="232">│</text>
+<text x="45.6" y="248">│</text>
+<text x="96" y="248">└──</text>
+<text x="129.6" y="248">是否有排序条件</text>
+<text x="255.6" y="248">(ORDER</text>
+<text x="314.4" y="248">BY</text>
+<text x="339.6" y="248">col)?</text>
+<text x="45.6" y="264">│</text>
+<text x="146.4" y="264">├──</text>
+<text x="180" y="264">YES</text>
+<text x="213.6" y="264">→</text>
+<text x="230.4" y="264">如果索引已包含排序列,</text>
+<text x="415.2" y="264">避免文件排序</text>
+<text x="45.6" y="280">│</text>
+<text x="146.4" y="280">└──</text>
+<text x="180" y="280">NO</text>
+<text x="213.6" y="280">→</text>
+<text x="230.4" y="280">考虑</text>
+<text x="272.4" y="280">SELECT</text>
+<text x="331.2" y="280">列</text>
+<text x="45.6" y="296">│</text>
+<text x="45.6" y="312">├──</text>
+<text x="79.2" y="312">SELECT</text>
+<text x="138" y="312">列分析:</text>
+<text x="45.6" y="328">│</text>
+<text x="96" y="328">│</text>
+<text x="45.6" y="344">│</text>
+<text x="96" y="344">└──</text>
+<text x="129.6" y="344">SELECT</text>
+<text x="188.4" y="344">列是否都在索引中?</text>
+<text x="45.6" y="360">│</text>
+<text x="146.4" y="360">├──</text>
+<text x="180" y="360">YES</text>
+<text x="213.6" y="360">→</text>
+<text x="230.4" y="360">索引覆盖扫描</text>
+<text x="339.6" y="360">(Index-Only</text>
+<text x="440.4" y="360">Scan)</text>
+<text x="45.6" y="376">│</text>
+<text x="146.4" y="376">└──</text>
+<text x="180" y="376">NO</text>
+<text x="213.6" y="376">→</text>
+<text x="230.4" y="376">需要回表访问</text>
+<text x="45.6" y="392">│</text>
+<text x="45.6" y="408">└──</text>
+<text x="79.2" y="408">决策结果:</text>
+<text x="28.8" y="440">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="456">│</text>
+<text x="54" y="456">WHERE</text>
+<text x="104.4" y="456">a=1</text>
+<text x="138" y="456">AND</text>
+<text x="171.6" y="456">b&gt;10</text>
+<text x="213.6" y="456">ORDER</text>
+<text x="264" y="456">BY</text>
+<text x="289.2" y="456">c</text>
+<text x="549.6" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="549.6" y="472">│</text>
+<text x="28.8" y="488">│</text>
+<text x="54" y="488">最优:</text>
+<text x="104.4" y="488">复合索引(a,</text>
+<text x="205.2" y="488">c,</text>
+<text x="230.4" y="488">b)</text>
+<text x="255.6" y="488">或</text>
+<text x="280.8" y="488">(a,</text>
+<text x="314.4" y="488">b,</text>
+<text x="339.6" y="488">c)</text>
+<text x="549.6" y="488">│</text>
+<text x="28.8" y="504">│</text>
+<text x="54" y="504">├──</text>
+<text x="87.6" y="504">a:</text>
+<text x="112.8" y="504">等值条件</text>
+<text x="188.4" y="504">→</text>
+<text x="205.2" y="504">索引最左列</text>
+<text x="549.6" y="504">│</text>
+<text x="28.8" y="520">│</text>
+<text x="54" y="520">├──</text>
+<text x="87.6" y="520">c:</text>
+<text x="112.8" y="520">排序列</text>
+<text x="171.6" y="520">→</text>
+<text x="188.4" y="520">索引第二列</text>
+<text x="280.8" y="520">(避免文件排序)</text>
+<text x="558" y="520">│</text>
+<text x="28.8" y="536">│</text>
+<text x="54" y="536">└──</text>
+<text x="87.6" y="536">b:</text>
+<text x="112.8" y="536">范围条件</text>
+<text x="188.4" y="536">→</text>
+<text x="205.2" y="536">索引第三列</text>
+<text x="297.6" y="536">(范围扫描)</text>
+<text x="558" y="536">│</text>
+<text x="28.8" y="552">│</text>
+<text x="549.6" y="552">│</text>
+<text x="28.8" y="568">│</text>
+<text x="54" y="568">备选:</text>
+<text x="104.4" y="568">索引(a)</text>
+<text x="171.6" y="568">+</text>
+<text x="188.4" y="568">文件排序</text>
+<text x="558" y="568">│</text>
+<text x="28.8" y="584">│</text>
+<text x="54" y="584">备选:</text>
+<text x="104.4" y="584">单独索引(b)</text>
+<text x="205.2" y="584">(不推荐,</text>
+<text x="280.8" y="584">范围扫描代价高)</text>
+<text x="558" y="584">│</text>
+<text x="28.8" y="600">└─────────────────────────────────────────────────────────────┘</text>
+<text x="28.8" y="632">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="648">│</text>
+<text x="54" y="648">WHERE</text>
+<text x="104.4" y="648">status='PAID'</text>
+<text x="222" y="648">AND</text>
+<text x="255.6" y="648">created_at</text>
+<text x="348" y="648">&gt;</text>
+<text x="364.8" y="648">'2024-01-01'</text>
+<text x="541.2" y="648">│</text>
+<text x="28.8" y="664">│</text>
+<text x="54" y="664">SELECT</text>
+<text x="112.8" y="664">id,</text>
+<text x="146.4" y="664">status,</text>
+<text x="213.6" y="664">amount</text>
+<text x="549.6" y="664">│</text>
+<text x="28.8" y="680">│</text>
+<text x="549.6" y="680">│</text>
+<text x="28.8" y="696">│</text>
+<text x="54" y="696">最优:</text>
+<text x="104.4" y="696">索引(status,</text>
+<text x="213.6" y="696">created_at,</text>
+<text x="314.4" y="696">amount)</text>
+<text x="549.6" y="696">│</text>
+<text x="28.8" y="712">│</text>
+<text x="54" y="712">├──</text>
+<text x="87.6" y="712">status:</text>
+<text x="154.8" y="712">等值条件,</text>
+<text x="238.8" y="712">过滤大量行,</text>
+<text x="339.6" y="712">可大幅缩小范围</text>
+<text x="549.6" y="712">│</text>
+<text x="28.8" y="728">│</text>
+<text x="54" y="728">├──</text>
+<text x="87.6" y="728">created_at:</text>
+<text x="188.4" y="728">范围条件,</text>
+<text x="272.4" y="728">进一步缩小</text>
+<text x="549.6" y="728">│</text>
+<text x="28.8" y="744">│</text>
+<text x="54" y="744">└──</text>
+<text x="87.6" y="744">amount:</text>
+<text x="154.8" y="744">包含在索引中,</text>
+<text x="272.4" y="744">实现覆盖扫描</text>
+<text x="549.6" y="744">│</text>
+<text x="28.8" y="760">│</text>
+<text x="549.6" y="760">│</text>
+<text x="28.8" y="776">│</text>
+<text x="54" y="776">次优:</text>
+<text x="104.4" y="776">单独索引(status)</text>
+<text x="247.2" y="776">+</text>
+<text x="264" y="776">回表读取</text>
+<text x="339.6" y="776">created_at</text>
+<text x="432" y="776">和</text>
+<text x="457.2" y="776">amount</text>
+<text x="549.6" y="776">│</text>
+<text x="28.8" y="792">└─────────────────────────────────────────────────────────────┘</text>
+<text x="12" y="824">┌─────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="840">│</text>
+<text x="54" y="840">JOIN</text>
+<text x="96" y="840">orders</text>
+<text x="154.8" y="840">ON</text>
+<text x="180" y="840">orders.customer_id</text>
+<text x="339.6" y="840">=</text>
+<text x="356.4" y="840">customers.id</text>
+<text x="549.6" y="840">│</text>
+<text x="28.8" y="856">│</text>
+<text x="549.6" y="856">│</text>
+<text x="28.8" y="872">│</text>
+<text x="54" y="872">必须:</text>
+<text x="104.4" y="872">orders.customer_id</text>
+<text x="264" y="872">上有索引</text>
+<text x="549.6" y="872">│</text>
+<text x="28.8" y="888">│</text>
+<text x="54" y="888">原因:</text>
+<text x="104.4" y="888">对</text>
+<text x="129.6" y="888">customers</text>
+<text x="213.6" y="888">的每行,</text>
+<text x="280.8" y="888">需要在</text>
+<text x="339.6" y="888">orders</text>
+<text x="398.4" y="888">中快速查找</text>
+<text x="549.6" y="888">│</text>
+<text x="28.8" y="904">│</text>
+<text x="54" y="904">无索引时:</text>
+<text x="138" y="904">对每行</text>
+<text x="196.8" y="904">customer,</text>
+<text x="280.8" y="904">全表扫描</text>
+<text x="356.4" y="904">orders</text>
+<text x="415.2" y="904">→</text>
+<text x="432" y="904">性能灾难</text>
+<text x="541.2" y="904">│</text>
+<text x="28.8" y="920">└─────────────────────────────────────────────────────────────┘</text>
+</g></svg>

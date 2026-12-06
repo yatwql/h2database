@@ -1,46 +1,273 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1106" viewBox="0 0 720 1106">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="452" height="632" viewBox="0 0 452 632">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">连续分配和释放操作对 BitSe</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">分配 block 0-4    </text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">分配 block 5-7    </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">释放 block 0-2    </text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">需要 4 个连续空闲块     </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">nextClearBit(0) </text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">nextSetBit(1) = </text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">不够       继续从 blo</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">且之后全是空闲</text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1378" y="52">够!</text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1528" y="52">分配 block 8-11 (扩</text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1678" y="52">释放 block 3-4    </text>
-<line x1="1650" y1="47" x2="1666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1828" y="52">释放</text>
-<line x1="1800" y1="47" x2="1816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1978" y="52">再分配会导致文件前部的小空闲区域</text>
-<line x1="1950" y1="47" x2="1966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">连续分配和释放操作对</text>
+<text x="188.4" y="24">BitSet</text>
+<text x="247.2" y="24">位图的动态影响：</text>
+<text x="28.8" y="56">初始状态:</text>
+<text x="112.8" y="56">文件空</text>
+<text x="171.6" y="56">(所有</text>
+<text x="222" y="56">bit</text>
+<text x="255.6" y="56">=</text>
+<text x="272.4" y="56">0)</text>
+<text x="45.6" y="72">bits:</text>
+<text x="129.6" y="72">0</text>
+<text x="146.4" y="72">0</text>
+<text x="163.2" y="72">0</text>
+<text x="180" y="72">0</text>
+<text x="196.8" y="72">0</text>
+<text x="213.6" y="72">0</text>
+<text x="230.4" y="72">0</text>
+<text x="247.2" y="72">0</text>
+<text x="264" y="72">0</text>
+<text x="280.8" y="72">0</text>
+<text x="297.6" y="72">...</text>
+<text x="45.6" y="88">blocks:</text>
+<text x="129.6" y="88">0</text>
+<text x="146.4" y="88">1</text>
+<text x="163.2" y="88">2</text>
+<text x="180" y="88">3</text>
+<text x="196.8" y="88">4</text>
+<text x="213.6" y="88">5</text>
+<text x="230.4" y="88">6</text>
+<text x="247.2" y="88">7</text>
+<text x="264" y="88">8</text>
+<text x="280.8" y="88">9</text>
+<text x="297.6" y="88">...</text>
+<text x="28.8" y="120">步骤</text>
+<text x="70.8" y="120">1:</text>
+<text x="96" y="120">allocate(5)</text>
+<text x="196.8" y="120">→</text>
+<text x="213.6" y="120">分配</text>
+<text x="255.6" y="120">block</text>
+<text x="306" y="120">0-4</text>
+<text x="45.6" y="136">bits:</text>
+<text x="129.6" y="136">1</text>
+<text x="146.4" y="136">1</text>
+<text x="163.2" y="136">1</text>
+<text x="180" y="136">1</text>
+<text x="196.8" y="136">1</text>
+<text x="213.6" y="136">0</text>
+<text x="230.4" y="136">0</text>
+<text x="247.2" y="136">0</text>
+<text x="264" y="136">0</text>
+<text x="280.8" y="136">0</text>
+<text x="297.6" y="136">...</text>
+<text x="45.6" y="152">blocks:</text>
+<text x="129.6" y="152">█</text>
+<text x="146.4" y="152">█</text>
+<text x="163.2" y="152">█</text>
+<text x="180" y="152">█</text>
+<text x="196.8" y="152">█</text>
+<text x="213.6" y="152">░</text>
+<text x="230.4" y="152">░</text>
+<text x="247.2" y="152">░</text>
+<text x="264" y="152">░</text>
+<text x="280.8" y="152">░</text>
+<text x="297.6" y="152">...</text>
+<text x="28.8" y="184">步骤</text>
+<text x="70.8" y="184">2:</text>
+<text x="96" y="184">allocate(3)</text>
+<text x="196.8" y="184">→</text>
+<text x="213.6" y="184">分配</text>
+<text x="255.6" y="184">block</text>
+<text x="306" y="184">5-7</text>
+<text x="45.6" y="200">bits:</text>
+<text x="129.6" y="200">1</text>
+<text x="146.4" y="200">1</text>
+<text x="163.2" y="200">1</text>
+<text x="180" y="200">1</text>
+<text x="196.8" y="200">1</text>
+<text x="213.6" y="200">1</text>
+<text x="230.4" y="200">1</text>
+<text x="247.2" y="200">1</text>
+<text x="264" y="200">0</text>
+<text x="280.8" y="200">0</text>
+<text x="297.6" y="200">...</text>
+<text x="45.6" y="216">blocks:</text>
+<text x="129.6" y="216">█</text>
+<text x="146.4" y="216">█</text>
+<text x="163.2" y="216">█</text>
+<text x="180" y="216">█</text>
+<text x="196.8" y="216">█</text>
+<text x="213.6" y="216">█</text>
+<text x="230.4" y="216">█</text>
+<text x="247.2" y="216">█</text>
+<text x="264" y="216">░</text>
+<text x="280.8" y="216">░</text>
+<text x="297.6" y="216">...</text>
+<text x="28.8" y="248">步骤</text>
+<text x="70.8" y="248">3:</text>
+<text x="96" y="248">free(0,</text>
+<text x="163.2" y="248">3)</text>
+<text x="188.4" y="248">→</text>
+<text x="205.2" y="248">释放</text>
+<text x="247.2" y="248">block</text>
+<text x="297.6" y="248">0-2</text>
+<text x="45.6" y="264">bits:</text>
+<text x="129.6" y="264">0</text>
+<text x="146.4" y="264">0</text>
+<text x="163.2" y="264">0</text>
+<text x="180" y="264">1</text>
+<text x="196.8" y="264">1</text>
+<text x="213.6" y="264">1</text>
+<text x="230.4" y="264">1</text>
+<text x="247.2" y="264">1</text>
+<text x="264" y="264">0</text>
+<text x="280.8" y="264">0</text>
+<text x="297.6" y="264">...</text>
+<text x="45.6" y="280">blocks:</text>
+<text x="129.6" y="280">░</text>
+<text x="146.4" y="280">░</text>
+<text x="163.2" y="280">░</text>
+<text x="180" y="280">█</text>
+<text x="196.8" y="280">█</text>
+<text x="213.6" y="280">█</text>
+<text x="230.4" y="280">█</text>
+<text x="247.2" y="280">█</text>
+<text x="264" y="280">░</text>
+<text x="280.8" y="280">░</text>
+<text x="297.6" y="280">...</text>
+<text x="129.6" y="296">碎片!</text>
+<text x="180" y="296">block</text>
+<text x="230.4" y="296">0-2</text>
+<text x="264" y="296">空闲,</text>
+<text x="314.4" y="296">block</text>
+<text x="364.8" y="296">3-4</text>
+<text x="398.4" y="296">占用</text>
+<text x="28.8" y="328">步骤</text>
+<text x="70.8" y="328">4:</text>
+<text x="96" y="328">allocate(4)</text>
+<text x="196.8" y="328">→</text>
+<text x="213.6" y="328">需要</text>
+<text x="255.6" y="328">4</text>
+<text x="272.4" y="328">个连续空闲块</text>
+<text x="45.6" y="344">first-fit</text>
+<text x="129.6" y="344">扫描:</text>
+<text x="62.4" y="360">block</text>
+<text x="112.8" y="360">0:</text>
+<text x="138" y="360">空闲</text>
+<text x="180" y="360">→</text>
+<text x="196.8" y="360">nextClearBit(0)</text>
+<text x="331.2" y="360">=</text>
+<text x="348" y="360">0</text>
+<text x="62.4" y="376">block</text>
+<text x="112.8" y="376">3:</text>
+<text x="138" y="376">占用</text>
+<text x="180" y="376">→</text>
+<text x="196.8" y="376">nextSetBit(1)</text>
+<text x="314.4" y="376">=</text>
+<text x="331.2" y="376">3</text>
+<text x="62.4" y="392">空闲大小</text>
+<text x="138" y="392">=</text>
+<text x="154.8" y="392">3</text>
+<text x="171.6" y="392">-</text>
+<text x="188.4" y="392">0</text>
+<text x="205.2" y="392">=</text>
+<text x="222" y="392">3</text>
+<text x="238.8" y="392">&lt;</text>
+<text x="255.6" y="392">4</text>
+<text x="272.4" y="392">→</text>
+<text x="289.2" y="392">不够</text>
+<text x="62.4" y="408">继续从</text>
+<text x="121.2" y="408">block</text>
+<text x="171.6" y="408">3</text>
+<text x="188.4" y="408">之后扫描...</text>
+<text x="62.4" y="424">block</text>
+<text x="112.8" y="424">8:</text>
+<text x="138" y="424">空闲</text>
+<text x="180" y="424">→</text>
+<text x="196.8" y="424">且之后全是空闲</text>
+<text x="322.8" y="424">→</text>
+<text x="339.6" y="424">够!</text>
+<text x="45.6" y="440">→</text>
+<text x="62.4" y="440">分配</text>
+<text x="104.4" y="440">block</text>
+<text x="154.8" y="440">8-11</text>
+<text x="196.8" y="440">(扩展到文件末尾)</text>
+<text x="45.6" y="456">bits:</text>
+<text x="129.6" y="456">0</text>
+<text x="146.4" y="456">0</text>
+<text x="163.2" y="456">0</text>
+<text x="180" y="456">1</text>
+<text x="196.8" y="456">1</text>
+<text x="213.6" y="456">1</text>
+<text x="230.4" y="456">1</text>
+<text x="247.2" y="456">1</text>
+<text x="264" y="456">1</text>
+<text x="280.8" y="456">1</text>
+<text x="297.6" y="456">1</text>
+<text x="314.4" y="456">1</text>
+<text x="331.2" y="456">0</text>
+<text x="348" y="456">0</text>
+<text x="364.8" y="456">...</text>
+<text x="45.6" y="472">blocks:</text>
+<text x="129.6" y="472">░</text>
+<text x="146.4" y="472">░</text>
+<text x="163.2" y="472">░</text>
+<text x="180" y="472">█</text>
+<text x="196.8" y="472">█</text>
+<text x="213.6" y="472">█</text>
+<text x="230.4" y="472">█</text>
+<text x="247.2" y="472">█</text>
+<text x="264" y="472">█</text>
+<text x="280.8" y="472">█</text>
+<text x="297.6" y="472">█</text>
+<text x="314.4" y="472">█</text>
+<text x="331.2" y="472">░</text>
+<text x="348" y="472">░</text>
+<text x="364.8" y="472">...</text>
+<text x="28.8" y="504">步骤</text>
+<text x="70.8" y="504">5:</text>
+<text x="96" y="504">free(3,</text>
+<text x="163.2" y="504">2)</text>
+<text x="188.4" y="504">→</text>
+<text x="205.2" y="504">释放</text>
+<text x="247.2" y="504">block</text>
+<text x="297.6" y="504">3-4</text>
+<text x="45.6" y="520">bits:</text>
+<text x="129.6" y="520">0</text>
+<text x="146.4" y="520">0</text>
+<text x="163.2" y="520">0</text>
+<text x="180" y="520">0</text>
+<text x="196.8" y="520">0</text>
+<text x="213.6" y="520">1</text>
+<text x="230.4" y="520">1</text>
+<text x="247.2" y="520">1</text>
+<text x="264" y="520">1</text>
+<text x="280.8" y="520">1</text>
+<text x="297.6" y="520">1</text>
+<text x="314.4" y="520">1</text>
+<text x="331.2" y="520">0</text>
+<text x="348" y="520">0</text>
+<text x="364.8" y="520">...</text>
+<text x="45.6" y="536">blocks:</text>
+<text x="129.6" y="536">░</text>
+<text x="146.4" y="536">░</text>
+<text x="163.2" y="536">░</text>
+<text x="180" y="536">░</text>
+<text x="196.8" y="536">░</text>
+<text x="213.6" y="536">█</text>
+<text x="230.4" y="536">█</text>
+<text x="247.2" y="536">█</text>
+<text x="264" y="536">█</text>
+<text x="280.8" y="536">█</text>
+<text x="297.6" y="536">█</text>
+<text x="314.4" y="536">█</text>
+<text x="331.2" y="536">░</text>
+<text x="348" y="536">░</text>
+<text x="364.8" y="536">...</text>
+<text x="129.6" y="552">现在</text>
+<text x="171.6" y="552">block</text>
+<text x="222" y="552">0-4</text>
+<text x="255.6" y="552">连续空闲!</text>
+<text x="339.6" y="552">(大小为</text>
+<text x="406.8" y="552">5)</text>
+<text x="45.6" y="584">连续分配→释放→再分配会导致文件前部的小空闲区域</text>
+<text x="45.6" y="600">这些小区域无法被大分配使用,</text>
+<text x="280.8" y="600">形成外部碎片</text>
+<text x="45.6" y="616">compactMoveChunks()</text>
+<text x="213.6" y="616">通过移动</text>
+<text x="289.2" y="616">Chunk</text>
+<text x="339.6" y="616">合并这些碎片</text>
+</g></svg>

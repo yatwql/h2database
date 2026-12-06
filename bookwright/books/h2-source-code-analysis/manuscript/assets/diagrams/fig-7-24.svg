@@ -1,184 +1,262 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="4694" viewBox="0 0 720 4694">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="595" height="696" viewBox="0 0 595 696">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">Token 生成示例: 输入 S</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">Token 流  输入: "SE</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">位置 0: 'S' ─</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">字母</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">累积: "SELECT"</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">查关键字表</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">KEYWORD_SELECT  </text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">空白</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">跳过   位置 7: 't'  </text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1378" y="52">字母</text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1528" y="52">累积: "t"</text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1678" y="52">查关键字表</text>
-<line x1="1650" y1="47" x2="1666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1828" y="52">IDENTIFIER   位置 </text>
-<line x1="1800" y1="47" x2="1816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1978" y="52">分隔符</text>
-<line x1="1950" y1="47" x2="1966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2120" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2128" y="52">DOT   位置 9: 'n' </text>
-<line x1="2100" y1="47" x2="2116" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2270" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2278" y="52">字母</text>
-<line x1="2250" y1="47" x2="2266" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2420" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2428" y="52">累积: "name"</text>
-<line x1="2400" y1="47" x2="2416" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2570" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2578" y="52">查关键字表</text>
-<line x1="2550" y1="47" x2="2566" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2720" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2728" y="52">IDENTIFIER   位置 </text>
-<line x1="2700" y1="47" x2="2716" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="2870" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="2878" y="52">空白</text>
-<line x1="2850" y1="47" x2="2866" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3020" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3028" y="52">跳过   位置 14: 'F' </text>
-<line x1="3000" y1="47" x2="3016" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3178" y="52">字母</text>
-<line x1="3150" y1="47" x2="3166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3328" y="52">累积: "FROM"</text>
-<line x1="3300" y1="47" x2="3316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3478" y="52">查关键字表</text>
-<line x1="3450" y1="47" x2="3466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3628" y="52">KEYWORD_FROM   位</text>
-<line x1="3600" y1="47" x2="3616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3778" y="52">空白</text>
-<line x1="3750" y1="47" x2="3766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="3920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="3928" y="52">跳过   位置 19: 't' </text>
-<line x1="3900" y1="47" x2="3916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4078" y="52">字母</text>
-<line x1="4050" y1="47" x2="4066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4228" y="52">累积: "test"</text>
-<line x1="4200" y1="47" x2="4216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4378" y="52">查关键字表</text>
-<line x1="4350" y1="47" x2="4366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4528" y="52">IDENTIFIER   位置 </text>
-<line x1="4500" y1="47" x2="4516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4678" y="52">空白</text>
-<line x1="4650" y1="47" x2="4666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4828" y="52">跳过   位置 24: 't' </text>
-<line x1="4800" y1="47" x2="4816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="4970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="4978" y="52">字母</text>
-<line x1="4950" y1="47" x2="4966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5120" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5128" y="52">累积: "t"</text>
-<line x1="5100" y1="47" x2="5116" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5270" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5278" y="52">查关键字表</text>
-<line x1="5250" y1="47" x2="5266" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5420" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5428" y="52">IDENTIFIER   位置 </text>
-<line x1="5400" y1="47" x2="5416" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5570" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5578" y="52">空白</text>
-<line x1="5550" y1="47" x2="5566" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5720" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5728" y="52">跳过   位置 26: 'W' </text>
-<line x1="5700" y1="47" x2="5716" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="5870" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="5878" y="52">字母</text>
-<line x1="5850" y1="47" x2="5866" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6020" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6028" y="52">累积: "WHERE"</text>
-<line x1="6000" y1="47" x2="6016" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6178" y="52">查关键字表</text>
-<line x1="6150" y1="47" x2="6166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6328" y="52">KEYWORD_WHERE   </text>
-<line x1="6300" y1="47" x2="6316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6478" y="52">空白</text>
-<line x1="6450" y1="47" x2="6466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6628" y="52">跳过   位置 32: 't' </text>
-<line x1="6600" y1="47" x2="6616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6778" y="52">字母</text>
-<line x1="6750" y1="47" x2="6766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="6920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="6928" y="52">累积: "t"</text>
-<line x1="6900" y1="47" x2="6916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7078" y="52">IDENTIFIER   位置 </text>
-<line x1="7050" y1="47" x2="7066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7228" y="52">DOT   位置 34: 'i'</text>
-<line x1="7200" y1="47" x2="7216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7378" y="52">字母</text>
-<line x1="7350" y1="47" x2="7366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7528" y="52">累积: "id"</text>
-<line x1="7500" y1="47" x2="7516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7678" y="52">IDENTIFIER   位置 </text>
-<line x1="7650" y1="47" x2="7666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7828" y="52">空白</text>
-<line x1="7800" y1="47" x2="7816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="7970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="7978" y="52">跳过   位置 37: '=' </text>
-<line x1="7950" y1="47" x2="7966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8120" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8128" y="52">运算符</text>
-<line x1="8100" y1="47" x2="8116" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8270" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8278" y="52">EQUAL   位置 38: '</text>
-<line x1="8250" y1="47" x2="8266" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8420" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8428" y="52">空白</text>
-<line x1="8400" y1="47" x2="8416" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8570" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8578" y="52">跳过   位置 39: '?' </text>
-<line x1="8550" y1="47" x2="8566" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8720" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8728" y="52">参数占位符</text>
-<line x1="8700" y1="47" x2="8716" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="8870" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="8878" y="52">PARAMETER   位置 4</text>
-<line x1="8850" y1="47" x2="8866" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">Token</text>
+<text x="62.4" y="24">生成示例:</text>
+<text x="146.4" y="24">输入</text>
+<text x="188.4" y="24">SQL</text>
+<text x="222" y="24">→</text>
+<text x="238.8" y="24">Token</text>
+<text x="289.2" y="24">流</text>
+<text x="12" y="56">输入:</text>
+<text x="62.4" y="56">"SELECT</text>
+<text x="129.6" y="56">t.name</text>
+<text x="188.4" y="56">FROM</text>
+<text x="230.4" y="56">test</text>
+<text x="272.4" y="56">t</text>
+<text x="289.2" y="56">WHERE</text>
+<text x="339.6" y="56">t.id</text>
+<text x="381.6" y="56">=</text>
+<text x="398.4" y="56">?"</text>
+<text x="213.6" y="72">│</text>
+<text x="213.6" y="88">▼</text>
+<text x="28.8" y="104">位置</text>
+<text x="70.8" y="104">0:</text>
+<text x="96" y="104">'S'</text>
+<text x="129.6" y="104">─→</text>
+<text x="154.8" y="104">字母</text>
+<text x="196.8" y="104">→</text>
+<text x="213.6" y="104">累积:</text>
+<text x="264" y="104">"SELECT"</text>
+<text x="339.6" y="104">→</text>
+<text x="356.4" y="104">查关键字表</text>
+<text x="448.8" y="104">→</text>
+<text x="465.6" y="104">KEYWORD_SELECT</text>
+<text x="28.8" y="120">位置</text>
+<text x="70.8" y="120">6:</text>
+<text x="96" y="120">'</text>
+<text x="112.8" y="120">'</text>
+<text x="138" y="120">─→</text>
+<text x="163.2" y="120">空白</text>
+<text x="205.2" y="120">→</text>
+<text x="222" y="120">跳过</text>
+<text x="28.8" y="136">位置</text>
+<text x="70.8" y="136">7:</text>
+<text x="96" y="136">'t'</text>
+<text x="138" y="136">─→</text>
+<text x="163.2" y="136">字母</text>
+<text x="205.2" y="136">→</text>
+<text x="222" y="136">累积:</text>
+<text x="272.4" y="136">"t"</text>
+<text x="339.6" y="136">→</text>
+<text x="356.4" y="136">查关键字表</text>
+<text x="448.8" y="136">→</text>
+<text x="465.6" y="136">IDENTIFIER</text>
+<text x="28.8" y="152">位置</text>
+<text x="70.8" y="152">8:</text>
+<text x="96" y="152">'.'</text>
+<text x="138" y="152">─→</text>
+<text x="163.2" y="152">分隔符</text>
+<text x="222" y="152">→</text>
+<text x="238.8" y="152">DOT</text>
+<text x="28.8" y="168">位置</text>
+<text x="70.8" y="168">9:</text>
+<text x="96" y="168">'n'</text>
+<text x="138" y="168">─→</text>
+<text x="163.2" y="168">字母</text>
+<text x="205.2" y="168">→</text>
+<text x="222" y="168">累积:</text>
+<text x="272.4" y="168">"name"</text>
+<text x="339.6" y="168">→</text>
+<text x="356.4" y="168">查关键字表</text>
+<text x="448.8" y="168">→</text>
+<text x="465.6" y="168">IDENTIFIER</text>
+<text x="28.8" y="184">位置</text>
+<text x="70.8" y="184">13:</text>
+<text x="104.4" y="184">'</text>
+<text x="121.2" y="184">'</text>
+<text x="138" y="184">─→</text>
+<text x="163.2" y="184">空白</text>
+<text x="205.2" y="184">→</text>
+<text x="222" y="184">跳过</text>
+<text x="28.8" y="200">位置</text>
+<text x="70.8" y="200">14:</text>
+<text x="104.4" y="200">'F'</text>
+<text x="138" y="200">─→</text>
+<text x="163.2" y="200">字母</text>
+<text x="205.2" y="200">→</text>
+<text x="222" y="200">累积:</text>
+<text x="272.4" y="200">"FROM"</text>
+<text x="339.6" y="200">→</text>
+<text x="356.4" y="200">查关键字表</text>
+<text x="448.8" y="200">→</text>
+<text x="465.6" y="200">KEYWORD_FROM</text>
+<text x="28.8" y="216">位置</text>
+<text x="70.8" y="216">18:</text>
+<text x="104.4" y="216">'</text>
+<text x="121.2" y="216">'</text>
+<text x="138" y="216">─→</text>
+<text x="163.2" y="216">空白</text>
+<text x="205.2" y="216">→</text>
+<text x="222" y="216">跳过</text>
+<text x="28.8" y="232">位置</text>
+<text x="70.8" y="232">19:</text>
+<text x="104.4" y="232">'t'</text>
+<text x="138" y="232">─→</text>
+<text x="163.2" y="232">字母</text>
+<text x="205.2" y="232">→</text>
+<text x="222" y="232">累积:</text>
+<text x="272.4" y="232">"test"</text>
+<text x="339.6" y="232">→</text>
+<text x="356.4" y="232">查关键字表</text>
+<text x="448.8" y="232">→</text>
+<text x="465.6" y="232">IDENTIFIER</text>
+<text x="28.8" y="248">位置</text>
+<text x="70.8" y="248">23:</text>
+<text x="104.4" y="248">'</text>
+<text x="121.2" y="248">'</text>
+<text x="138" y="248">─→</text>
+<text x="163.2" y="248">空白</text>
+<text x="205.2" y="248">→</text>
+<text x="222" y="248">跳过</text>
+<text x="28.8" y="264">位置</text>
+<text x="70.8" y="264">24:</text>
+<text x="104.4" y="264">'t'</text>
+<text x="138" y="264">─→</text>
+<text x="163.2" y="264">字母</text>
+<text x="205.2" y="264">→</text>
+<text x="222" y="264">累积:</text>
+<text x="272.4" y="264">"t"</text>
+<text x="339.6" y="264">→</text>
+<text x="356.4" y="264">查关键字表</text>
+<text x="448.8" y="264">→</text>
+<text x="465.6" y="264">IDENTIFIER</text>
+<text x="28.8" y="280">位置</text>
+<text x="70.8" y="280">25:</text>
+<text x="104.4" y="280">'</text>
+<text x="121.2" y="280">'</text>
+<text x="138" y="280">─→</text>
+<text x="163.2" y="280">空白</text>
+<text x="205.2" y="280">→</text>
+<text x="222" y="280">跳过</text>
+<text x="28.8" y="296">位置</text>
+<text x="70.8" y="296">26:</text>
+<text x="104.4" y="296">'W'</text>
+<text x="138" y="296">─→</text>
+<text x="163.2" y="296">字母</text>
+<text x="205.2" y="296">→</text>
+<text x="222" y="296">累积:</text>
+<text x="272.4" y="296">"WHERE"</text>
+<text x="339.6" y="296">→</text>
+<text x="356.4" y="296">查关键字表</text>
+<text x="448.8" y="296">→</text>
+<text x="465.6" y="296">KEYWORD_WHERE</text>
+<text x="28.8" y="312">位置</text>
+<text x="70.8" y="312">31:</text>
+<text x="104.4" y="312">'</text>
+<text x="121.2" y="312">'</text>
+<text x="138" y="312">─→</text>
+<text x="163.2" y="312">空白</text>
+<text x="205.2" y="312">→</text>
+<text x="222" y="312">跳过</text>
+<text x="28.8" y="328">位置</text>
+<text x="70.8" y="328">32:</text>
+<text x="104.4" y="328">'t'</text>
+<text x="138" y="328">─→</text>
+<text x="163.2" y="328">字母</text>
+<text x="205.2" y="328">→</text>
+<text x="222" y="328">累积:</text>
+<text x="272.4" y="328">"t"</text>
+<text x="339.6" y="328">→</text>
+<text x="356.4" y="328">IDENTIFIER</text>
+<text x="28.8" y="344">位置</text>
+<text x="70.8" y="344">33:</text>
+<text x="104.4" y="344">'.'</text>
+<text x="138" y="344">─→</text>
+<text x="163.2" y="344">DOT</text>
+<text x="28.8" y="360">位置</text>
+<text x="70.8" y="360">34:</text>
+<text x="104.4" y="360">'i'</text>
+<text x="138" y="360">─→</text>
+<text x="163.2" y="360">字母</text>
+<text x="205.2" y="360">→</text>
+<text x="222" y="360">累积:</text>
+<text x="272.4" y="360">"id"</text>
+<text x="339.6" y="360">→</text>
+<text x="356.4" y="360">IDENTIFIER</text>
+<text x="28.8" y="376">位置</text>
+<text x="70.8" y="376">36:</text>
+<text x="104.4" y="376">'</text>
+<text x="121.2" y="376">'</text>
+<text x="138" y="376">─→</text>
+<text x="163.2" y="376">空白</text>
+<text x="205.2" y="376">→</text>
+<text x="222" y="376">跳过</text>
+<text x="28.8" y="392">位置</text>
+<text x="70.8" y="392">37:</text>
+<text x="104.4" y="392">'='</text>
+<text x="138" y="392">─→</text>
+<text x="163.2" y="392">运算符</text>
+<text x="222" y="392">→</text>
+<text x="238.8" y="392">EQUAL</text>
+<text x="28.8" y="408">位置</text>
+<text x="70.8" y="408">38:</text>
+<text x="104.4" y="408">'</text>
+<text x="121.2" y="408">'</text>
+<text x="138" y="408">─→</text>
+<text x="163.2" y="408">空白</text>
+<text x="205.2" y="408">→</text>
+<text x="222" y="408">跳过</text>
+<text x="28.8" y="424">位置</text>
+<text x="70.8" y="424">39:</text>
+<text x="104.4" y="424">'?'</text>
+<text x="138" y="424">─→</text>
+<text x="163.2" y="424">参数占位符</text>
+<text x="255.6" y="424">→</text>
+<text x="272.4" y="424">PARAMETER</text>
+<text x="28.8" y="440">位置</text>
+<text x="70.8" y="440">40:</text>
+<text x="104.4" y="440">结束</text>
+<text x="12" y="472">输出</text>
+<text x="54" y="472">Token</text>
+<text x="104.4" y="472">流:</text>
+<text x="28.8" y="488">0:</text>
+<text x="54" y="488">KEYWORD_SELECT</text>
+<text x="188.4" y="488">"SELECT"</text>
+<text x="28.8" y="504">1:</text>
+<text x="54" y="504">IDENTIFIER</text>
+<text x="188.4" y="504">"t"</text>
+<text x="28.8" y="520">2:</text>
+<text x="54" y="520">DOT</text>
+<text x="188.4" y="520">"."</text>
+<text x="28.8" y="536">3:</text>
+<text x="54" y="536">IDENTIFIER</text>
+<text x="188.4" y="536">"name"</text>
+<text x="28.8" y="552">4:</text>
+<text x="54" y="552">KEYWORD_FROM</text>
+<text x="188.4" y="552">"FROM"</text>
+<text x="28.8" y="568">5:</text>
+<text x="54" y="568">IDENTIFIER</text>
+<text x="188.4" y="568">"test"</text>
+<text x="28.8" y="584">6:</text>
+<text x="54" y="584">IDENTIFIER</text>
+<text x="188.4" y="584">"t"</text>
+<text x="28.8" y="600">7:</text>
+<text x="54" y="600">KEYWORD_WHERE</text>
+<text x="188.4" y="600">"WHERE"</text>
+<text x="28.8" y="616">8:</text>
+<text x="54" y="616">IDENTIFIER</text>
+<text x="188.4" y="616">"t"</text>
+<text x="28.8" y="632">9:</text>
+<text x="54" y="632">DOT</text>
+<text x="188.4" y="632">"."</text>
+<text x="28.8" y="648">10:</text>
+<text x="62.4" y="648">IDENTIFIER</text>
+<text x="196.8" y="648">"id"</text>
+<text x="28.8" y="664">11:</text>
+<text x="62.4" y="664">EQUAL</text>
+<text x="196.8" y="664">"="</text>
+<text x="28.8" y="680">12:</text>
+<text x="62.4" y="680">PARAMETER</text>
+<text x="196.8" y="680">"?"</text>
+</g></svg>

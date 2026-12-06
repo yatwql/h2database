@@ -1,13 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="503" height="520" viewBox="0 0 503 520">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┼─────────────────────────┤</text>
-<rect x="48" y="36" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┴─────────────────────────┘</text>
-<rect x="48" y="62" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="76">┼────────┤</text>
-<rect x="48" y="88" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">┴────────┘</text>
-</g>
-</svg>
+<text x="12" y="24">主键索引</text>
+<text x="87.6" y="24">(MVPrimaryIndex):</text>
+<text x="28.8" y="40">MVMap&lt;Long,</text>
+<text x="129.6" y="40">Row&gt;</text>
+<text x="28.8" y="56">┌────────┬─────────────────────────┐</text>
+<text x="28.8" y="72">│</text>
+<text x="45.6" y="72">Key</text>
+<text x="104.4" y="72">│</text>
+<text x="121.2" y="72">Value</text>
+<text x="322.8" y="72">│</text>
+<text x="28.8" y="88">│</text>
+<text x="45.6" y="88">(行ID)</text>
+<text x="104.4" y="88">│</text>
+<text x="121.2" y="88">(完整行数据:</text>
+<text x="230.4" y="88">所有列)</text>
+<text x="322.8" y="88">│</text>
+<text x="28.8" y="104">├────────┼─────────────────────────┤</text>
+<text x="28.8" y="120">│</text>
+<text x="45.6" y="120">1</text>
+<text x="104.4" y="120">│</text>
+<text x="121.2" y="120">{id=1,</text>
+<text x="180" y="120">name='Alice'}</text>
+<text x="322.8" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="45.6" y="136">2</text>
+<text x="104.4" y="136">│</text>
+<text x="121.2" y="136">{id=2,</text>
+<text x="180" y="136">name='Bob'}</text>
+<text x="322.8" y="136">│</text>
+<text x="28.8" y="152">│</text>
+<text x="45.6" y="152">3</text>
+<text x="104.4" y="152">│</text>
+<text x="121.2" y="152">{id=3,</text>
+<text x="180" y="152">name='Charlie'}</text>
+<text x="322.8" y="152">│</text>
+<text x="28.8" y="168">└────────┴─────────────────────────┘</text>
+<text x="12" y="200">二级索引</text>
+<text x="87.6" y="200">(MVSecondaryIndex):</text>
+<text x="28.8" y="216">MVMap&lt;Value,</text>
+<text x="138" y="216">Long&gt;</text>
+<text x="28.8" y="232">┌──────────────┬────────┐</text>
+<text x="28.8" y="248">│</text>
+<text x="45.6" y="248">Key</text>
+<text x="154.8" y="248">│</text>
+<text x="171.6" y="248">Value</text>
+<text x="230.4" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="45.6" y="264">(索引列值)</text>
+<text x="154.8" y="264">│</text>
+<text x="171.6" y="264">(行ID)</text>
+<text x="230.4" y="264">│</text>
+<text x="28.8" y="280">├──────────────┼────────┤</text>
+<text x="28.8" y="296">│</text>
+<text x="45.6" y="296">'Alice'</text>
+<text x="154.8" y="296">│</text>
+<text x="171.6" y="296">1</text>
+<text x="230.4" y="296">│</text>
+<text x="28.8" y="312">│</text>
+<text x="45.6" y="312">'Bob'</text>
+<text x="154.8" y="312">│</text>
+<text x="171.6" y="312">2</text>
+<text x="230.4" y="312">│</text>
+<text x="28.8" y="328">│</text>
+<text x="45.6" y="328">'Charlie'</text>
+<text x="154.8" y="328">│</text>
+<text x="171.6" y="328">3</text>
+<text x="230.4" y="328">│</text>
+<text x="28.8" y="344">└──────────────┴────────┘</text>
+<text x="12" y="376">查找</text>
+<text x="54" y="376">name='Bob'</text>
+<text x="146.4" y="376">的完整行:</text>
+<text x="28.8" y="392">1.</text>
+<text x="54" y="392">二级索引:</text>
+<text x="138" y="392">'Bob'</text>
+<text x="188.4" y="392">→</text>
+<text x="205.2" y="392">行ID=2</text>
+<text x="306" y="392">(1次</text>
+<text x="348" y="392">B-Tree</text>
+<text x="406.8" y="392">查找)</text>
+<text x="28.8" y="408">2.</text>
+<text x="54" y="408">回表:</text>
+<text x="104.4" y="408">行ID=2</text>
+<text x="163.2" y="408">→</text>
+<text x="180" y="408">{id=2,name='Bob'}</text>
+<text x="331.2" y="408">(1次</text>
+<text x="373.2" y="408">B-Tree</text>
+<text x="432" y="408">查找)</text>
+<text x="28.8" y="424">3.</text>
+<text x="54" y="424">返回完整行数据</text>
+<text x="12" y="456">插入新行</text>
+<text x="87.6" y="456">(id=4,</text>
+<text x="146.4" y="456">name='David'):</text>
+<text x="28.8" y="472">1.</text>
+<text x="54" y="472">MVPrimaryIndex:</text>
+<text x="188.4" y="472">行ID=4</text>
+<text x="247.2" y="472">→</text>
+<text x="264" y="472">完整行</text>
+<text x="339.6" y="472">(1次</text>
+<text x="381.6" y="472">B-Tree</text>
+<text x="440.4" y="472">写入)</text>
+<text x="28.8" y="488">2.</text>
+<text x="54" y="488">MVSecondaryIndex:</text>
+<text x="205.2" y="488">'David'</text>
+<text x="272.4" y="488">→</text>
+<text x="289.2" y="488">4</text>
+<text x="348" y="488">(1次</text>
+<text x="390" y="488">B-Tree</text>
+<text x="448.8" y="488">写入)</text>
+<text x="28.8" y="504">3.</text>
+<text x="54" y="504">若还有更多索引,</text>
+<text x="188.4" y="504">重复步骤2</text>
+</g></svg>

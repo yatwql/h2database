@@ -1,37 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="872" viewBox="0 0 720 872">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="662" height="600" viewBox="0 0 662 600">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">step 1: flushAndGetRoot()           MVMap.java</text>
-<rect x="216" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="50">MVMap.root.get()           AtomicReference vol</text>
-<rect x="104" y="62" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="76">step 2: traverseDown(root, key)      记录查找路径</text>
-<rect x="216" y="88" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="102">Page.getChildPage()         沿路径下降</text>
-<rect x="104" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">step 3: decisionMaker.decide()        MVMap.ja</text>
-<rect x="216" y="140" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="154">返回 PUT / ABORT / REMOVE</text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="180">step 4: decision.apply(tip)          执行 COW 路径</text>
-<rect x="216" y="192" width="376" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="206">Page.copy()                 Page.java:380-385</text>
-<rect x="272" y="218" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="232">clone() 浅拷贝        Page.java:389-397</text>
-<rect x="216" y="244" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="258">Page.split(at)(可选)        Page.java:424</text>
-<rect x="104" y="270" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="284">step 5: while page is full            分裂传播</text>
-<rect x="216" y="296" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="310">Page.split(at)</text>
-<rect x="216" y="322" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="336">newRoot() / insertNode()</text>
-<rect x="216" y="348" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="362">page = parent</text>
-<rect x="104" y="374" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="388">step 6: compareAndSetRoot()           MVMap.ja</text>
-<rect x="216" y="400" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="414">root.compareAndSet(oldRef, newRef)</text>
-</g>
-</svg>
+<text x="12" y="24">COW</text>
+<text x="45.6" y="24">写入从上层到底层的完整方法调用链：</text>
+<text x="28.8" y="56">应用程序</text>
+<text x="104.4" y="56">/</text>
+<text x="121.2" y="56">JDBC</text>
+<text x="62.4" y="72">│</text>
+<text x="62.4" y="88">▼</text>
+<text x="28.8" y="104">MVMap.put(key,</text>
+<text x="154.8" y="104">value)</text>
+<text x="62.4" y="120">│</text>
+<text x="62.4" y="136">▼</text>
+<text x="28.8" y="152">MVMap.operate(key,</text>
+<text x="188.4" y="152">value,</text>
+<text x="247.2" y="152">decisionMaker)</text>
+<text x="62.4" y="168">│</text>
+<text x="62.4" y="184">├────</text>
+<text x="112.8" y="184">step</text>
+<text x="154.8" y="184">1:</text>
+<text x="180" y="184">flushAndGetRoot()</text>
+<text x="415.2" y="184">MVMap.java:839-845</text>
+<text x="62.4" y="200">│</text>
+<text x="163.2" y="200">│</text>
+<text x="62.4" y="216">│</text>
+<text x="163.2" y="216">└──</text>
+<text x="196.8" y="216">MVMap.root.get()</text>
+<text x="423.6" y="216">AtomicReference</text>
+<text x="558" y="216">volatile</text>
+<text x="633.6" y="216">读</text>
+<text x="62.4" y="232">│</text>
+<text x="62.4" y="248">├────</text>
+<text x="112.8" y="248">step</text>
+<text x="154.8" y="248">2:</text>
+<text x="180" y="248">traverseDown(root,</text>
+<text x="339.6" y="248">key)</text>
+<text x="423.6" y="248">记录查找路径</text>
+<text x="62.4" y="264">│</text>
+<text x="163.2" y="264">│</text>
+<text x="62.4" y="280">│</text>
+<text x="163.2" y="280">└──</text>
+<text x="196.8" y="280">Page.getChildPage()</text>
+<text x="432" y="280">沿路径下降</text>
+<text x="62.4" y="296">│</text>
+<text x="62.4" y="312">├────</text>
+<text x="112.8" y="312">step</text>
+<text x="154.8" y="312">3:</text>
+<text x="180" y="312">decisionMaker.decide()</text>
+<text x="432" y="312">MVMap.java:1724-1813</text>
+<text x="62.4" y="328">│</text>
+<text x="163.2" y="328">│</text>
+<text x="62.4" y="344">│</text>
+<text x="163.2" y="344">└──</text>
+<text x="196.8" y="344">返回</text>
+<text x="238.8" y="344">PUT</text>
+<text x="272.4" y="344">/</text>
+<text x="289.2" y="344">ABORT</text>
+<text x="339.6" y="344">/</text>
+<text x="356.4" y="344">REMOVE</text>
+<text x="62.4" y="360">│</text>
+<text x="62.4" y="376">├────</text>
+<text x="112.8" y="376">step</text>
+<text x="154.8" y="376">4:</text>
+<text x="180" y="376">decision.apply(tip)</text>
+<text x="423.6" y="376">执行</text>
+<text x="465.6" y="376">COW</text>
+<text x="499.2" y="376">路径复制</text>
+<text x="62.4" y="392">│</text>
+<text x="163.2" y="392">│</text>
+<text x="62.4" y="408">│</text>
+<text x="163.2" y="408">├──</text>
+<text x="196.8" y="408">Page.copy()</text>
+<text x="432" y="408">Page.java:380-385</text>
+<text x="62.4" y="424">│</text>
+<text x="163.2" y="424">│</text>
+<text x="213.6" y="424">└──</text>
+<text x="247.2" y="424">clone()</text>
+<text x="314.4" y="424">浅拷贝</text>
+<text x="432" y="424">Page.java:389-397</text>
+<text x="62.4" y="440">│</text>
+<text x="163.2" y="440">└──</text>
+<text x="196.8" y="440">Page.split(at)(可选)</text>
+<text x="432" y="440">Page.java:424</text>
+<text x="62.4" y="456">│</text>
+<text x="62.4" y="472">├────</text>
+<text x="112.8" y="472">step</text>
+<text x="154.8" y="472">5:</text>
+<text x="180" y="472">while</text>
+<text x="230.4" y="472">page</text>
+<text x="272.4" y="472">is</text>
+<text x="297.6" y="472">full</text>
+<text x="432" y="472">分裂传播</text>
+<text x="62.4" y="488">│</text>
+<text x="163.2" y="488">├──</text>
+<text x="196.8" y="488">Page.split(at)</text>
+<text x="62.4" y="504">│</text>
+<text x="163.2" y="504">├──</text>
+<text x="196.8" y="504">newRoot()</text>
+<text x="280.8" y="504">/</text>
+<text x="297.6" y="504">insertNode()</text>
+<text x="62.4" y="520">│</text>
+<text x="163.2" y="520">└──</text>
+<text x="196.8" y="520">page</text>
+<text x="238.8" y="520">=</text>
+<text x="255.6" y="520">parent</text>
+<text x="62.4" y="536">│</text>
+<text x="62.4" y="552">└────</text>
+<text x="112.8" y="552">step</text>
+<text x="154.8" y="552">6:</text>
+<text x="180" y="552">compareAndSetRoot()</text>
+<text x="432" y="552">MVMap.java:864-867</text>
+<text x="180" y="568">│</text>
+<text x="180" y="584">└──</text>
+<text x="213.6" y="584">root.compareAndSet(oldRef,</text>
+<text x="440.4" y="584">newRef)</text>
+</g></svg>

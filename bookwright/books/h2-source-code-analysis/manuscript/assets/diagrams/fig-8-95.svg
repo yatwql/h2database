@@ -1,17 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="352" viewBox="0 0 720 352">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="629" height="392" viewBox="0 0 629 392">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┤</text>
-<rect x="48" y="36" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┘</text>
-<rect x="76" y="62" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="76">索引优化: 从 30 秒到 500 毫秒 (60x)</text>
-<rect x="76" y="88" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">复合索引: 从 500 到 10 毫秒 (50x)</text>
-<rect x="76" y="114" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="128">覆盖索引: 从 10 到 2 毫秒 (5x)</text>
-<rect x="76" y="140" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="154">总优化: 从 30 秒到 2 毫秒 (15000x)</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">以一个典型</text>
+<text x="121.2" y="40">Web</text>
+<text x="154.8" y="40">查询为例:</text>
+<text x="45.6" y="56">SELECT</text>
+<text x="104.4" y="56">o.*,</text>
+<text x="146.4" y="56">c.name,</text>
+<text x="213.6" y="56">i.product_name</text>
+<text x="45.6" y="72">FROM</text>
+<text x="87.6" y="72">orders</text>
+<text x="146.4" y="72">o</text>
+<text x="62.4" y="88">JOIN</text>
+<text x="104.4" y="88">customers</text>
+<text x="188.4" y="88">c</text>
+<text x="205.2" y="88">ON</text>
+<text x="230.4" y="88">o.customer_id</text>
+<text x="348" y="88">=</text>
+<text x="364.8" y="88">c.id</text>
+<text x="62.4" y="104">JOIN</text>
+<text x="104.4" y="104">order_items</text>
+<text x="205.2" y="104">i</text>
+<text x="222" y="104">ON</text>
+<text x="247.2" y="104">o.id</text>
+<text x="289.2" y="104">=</text>
+<text x="306" y="104">i.order_id</text>
+<text x="45.6" y="120">WHERE</text>
+<text x="96" y="120">c.email</text>
+<text x="163.2" y="120">=</text>
+<text x="180" y="120">'user@example.com'</text>
+<text x="62.4" y="136">AND</text>
+<text x="96" y="136">o.status</text>
+<text x="171.6" y="136">=</text>
+<text x="188.4" y="136">'PAID'</text>
+<text x="213.6" y="152">│</text>
+<text x="28.8" y="168">┌────────────────────────────────────────────────────────────────────┐</text>
+<text x="28.8" y="184">│</text>
+<text x="54" y="184">优化级别</text>
+<text x="205.2" y="184">执行方式</text>
+<text x="465.6" y="184">响应时间</text>
+<text x="600" y="184">│</text>
+<text x="28.8" y="200">├────────────────────────────────────────────────────────────────────┤</text>
+<text x="28.8" y="216">│</text>
+<text x="54" y="216">无优化</text>
+<text x="205.2" y="216">全表扫描全部表</text>
+<text x="474" y="216">30</text>
+<text x="499.2" y="216">秒+</text>
+<text x="600" y="216">│</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">基本索引</text>
+<text x="205.2" y="232">内表连接列建索引</text>
+<text x="474" y="232">500</text>
+<text x="507.6" y="232">毫秒</text>
+<text x="600" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="54" y="248">复合索引</text>
+<text x="205.2" y="248">等值列复合索引</text>
+<text x="474" y="248">10</text>
+<text x="499.2" y="248">毫秒</text>
+<text x="600" y="248">│</text>
+<text x="28.8" y="264">│</text>
+<text x="54" y="264">覆盖索引</text>
+<text x="205.2" y="264">SELECT</text>
+<text x="264" y="264">列在索引中</text>
+<text x="474" y="264">2</text>
+<text x="490.8" y="264">毫秒</text>
+<text x="600" y="264">│</text>
+<text x="28.8" y="280">└────────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="296">│</text>
+<text x="28.8" y="312">优化收益总结:</text>
+<text x="45.6" y="328">├──</text>
+<text x="79.2" y="328">索引优化:</text>
+<text x="163.2" y="328">从</text>
+<text x="188.4" y="328">30</text>
+<text x="213.6" y="328">秒到</text>
+<text x="255.6" y="328">500</text>
+<text x="289.2" y="328">毫秒</text>
+<text x="331.2" y="328">(60x)</text>
+<text x="45.6" y="344">├──</text>
+<text x="79.2" y="344">复合索引:</text>
+<text x="163.2" y="344">从</text>
+<text x="188.4" y="344">500</text>
+<text x="222" y="344">到</text>
+<text x="247.2" y="344">10</text>
+<text x="272.4" y="344">毫秒</text>
+<text x="314.4" y="344">(50x)</text>
+<text x="45.6" y="360">├──</text>
+<text x="79.2" y="360">覆盖索引:</text>
+<text x="163.2" y="360">从</text>
+<text x="188.4" y="360">10</text>
+<text x="213.6" y="360">到</text>
+<text x="238.8" y="360">2</text>
+<text x="255.6" y="360">毫秒</text>
+<text x="297.6" y="360">(5x)</text>
+<text x="45.6" y="376">└──</text>
+<text x="79.2" y="376">总优化:</text>
+<text x="146.4" y="376">从</text>
+<text x="171.6" y="376">30</text>
+<text x="196.8" y="376">秒到</text>
+<text x="238.8" y="376">2</text>
+<text x="255.6" y="376">毫秒</text>
+<text x="297.6" y="376">(15000x)</text>
+</g></svg>

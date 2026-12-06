@@ -1,29 +1,167 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="664" viewBox="0 0 720 664">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="584" viewBox="0 0 604 584">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="24">Engine.openSession(ConnectionInfo)            </text>
-<rect x="160" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="50">Database.createSession(connInfo)              </text>
-<rect x="216" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="76">new SessionLocal(this, connInfo)           │</text>
-<rect x="160" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="102">return SessionLocal                           </text>
-<rect x="104" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">new JdbcConnection(sessionLocal)              </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="154">return JdbcConnection (implements java.sql.Con</text>
-<rect x="300" y="166" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="180">prepareCommand() │                 │</text>
-<rect x="300" y="192" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="206">getUser()        ├── getSchema()   │</text>
-<rect x="300" y="218" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="232">getTransaction() ├── getStore()    │</text>
-<rect x="300" y="244" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="258">getLobSession()  └── getLock()     │</text>
-<rect x="104" y="270" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="284">JdbcPreparedStatement ──── CommandInterface   </text>
-<rect x="48" y="296" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="310">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="188.4" y="40">JDBC</text>
+<text x="230.4" y="40">入口类调用链</text>
+<text x="583.2" y="40">│</text>
+<text x="12" y="56">│</text>
+<text x="574.8" y="56">│</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">org.h2.Driver</text>
+<text x="574.8" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="62.4" y="88">│</text>
+<text x="87.6" y="88">connect(String</text>
+<text x="213.6" y="88">url,</text>
+<text x="255.6" y="88">Properties</text>
+<text x="348" y="88">info)</text>
+<text x="574.8" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="62.4" y="104">│</text>
+<text x="566.4" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="62.4" y="120">├──</text>
+<text x="96" y="120">Engine.openSession(ConnectionInfo)</text>
+<text x="574.8" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="62.4" y="136">│</text>
+<text x="121.2" y="136">│</text>
+<text x="574.8" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="62.4" y="152">│</text>
+<text x="121.2" y="152">├──</text>
+<text x="154.8" y="152">Database.createSession(connInfo)</text>
+<text x="566.4" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="62.4" y="168">│</text>
+<text x="121.2" y="168">│</text>
+<text x="180" y="168">│</text>
+<text x="574.8" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="62.4" y="184">│</text>
+<text x="121.2" y="184">│</text>
+<text x="180" y="184">└──</text>
+<text x="213.6" y="184">new</text>
+<text x="247.2" y="184">SessionLocal(this,</text>
+<text x="406.8" y="184">connInfo)</text>
+<text x="574.8" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="62.4" y="200">│</text>
+<text x="121.2" y="200">│</text>
+<text x="574.8" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="62.4" y="216">│</text>
+<text x="121.2" y="216">└──</text>
+<text x="154.8" y="216">return</text>
+<text x="213.6" y="216">SessionLocal</text>
+<text x="574.8" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="62.4" y="232">│</text>
+<text x="574.8" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="62.4" y="248">├──</text>
+<text x="96" y="248">new</text>
+<text x="129.6" y="248">JdbcConnection(sessionLocal)</text>
+<text x="574.8" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="62.4" y="264">│</text>
+<text x="574.8" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="62.4" y="280">└──</text>
+<text x="96" y="280">return</text>
+<text x="154.8" y="280">JdbcConnection</text>
+<text x="280.8" y="280">(implements</text>
+<text x="381.6" y="280">java.sql.Connection)</text>
+<text x="566.4" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="574.8" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="37.2" y="312">关键引用关系:</text>
+<text x="583.2" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="37.2" y="328">JdbcConnection</text>
+<text x="163.2" y="328">────→</text>
+<text x="213.6" y="328">SessionLocal</text>
+<text x="322.8" y="328">────→</text>
+<text x="373.2" y="328">Database</text>
+<text x="574.8" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="79.2" y="344">│</text>
+<text x="255.6" y="344">│</text>
+<text x="432" y="344">│</text>
+<text x="583.2" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="79.2" y="360">│</text>
+<text x="255.6" y="360">├──</text>
+<text x="289.2" y="360">prepareCommand()</text>
+<text x="432" y="360">│</text>
+<text x="583.2" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="79.2" y="376">│</text>
+<text x="255.6" y="376">├──</text>
+<text x="289.2" y="376">getUser()</text>
+<text x="432" y="376">├──</text>
+<text x="465.6" y="376">getSchema()</text>
+<text x="583.2" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="79.2" y="392">│</text>
+<text x="255.6" y="392">├──</text>
+<text x="289.2" y="392">getTransaction()</text>
+<text x="432" y="392">├──</text>
+<text x="465.6" y="392">getStore()</text>
+<text x="583.2" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="79.2" y="408">│</text>
+<text x="255.6" y="408">└──</text>
+<text x="289.2" y="408">getLobSession()</text>
+<text x="432" y="408">└──</text>
+<text x="465.6" y="408">getLock()</text>
+<text x="583.2" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="79.2" y="424">│</text>
+<text x="574.8" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="79.2" y="440">└──</text>
+<text x="112.8" y="440">JdbcPreparedStatement</text>
+<text x="297.6" y="440">────</text>
+<text x="339.6" y="440">CommandInterface</text>
+<text x="574.8" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="574.8" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="37.2" y="472">源码参考:</text>
+<text x="583.2" y="472">│</text>
+<text x="12" y="488">│</text>
+<text x="37.2" y="488">org/h2/jdbc/JdbcConnection.java</text>
+<text x="331.2" y="488">(约</text>
+<text x="364.8" y="488">1950</text>
+<text x="406.8" y="488">行)</text>
+<text x="574.8" y="488">│</text>
+<text x="12" y="504">│</text>
+<text x="37.2" y="504">org/h2/jdbc/JdbcStatement.java</text>
+<text x="331.2" y="504">(约</text>
+<text x="364.8" y="504">1500</text>
+<text x="406.8" y="504">行)</text>
+<text x="583.2" y="504">│</text>
+<text x="12" y="520">│</text>
+<text x="37.2" y="520">org/h2/jdbc/JdbcPreparedStatement.java</text>
+<text x="364.8" y="520">(约</text>
+<text x="398.4" y="520">1650</text>
+<text x="440.4" y="520">行)</text>
+<text x="583.2" y="520">│</text>
+<text x="12" y="536">│</text>
+<text x="37.2" y="536">org/h2/jdbc/JdbcResultSet.java</text>
+<text x="331.2" y="536">(约</text>
+<text x="364.8" y="536">4300</text>
+<text x="406.8" y="536">行)</text>
+<text x="574.8" y="536">│</text>
+<text x="12" y="552">│</text>
+<text x="37.2" y="552">org/h2/jdbcx/JdbcDataSource.java</text>
+<text x="331.2" y="552">(约</text>
+<text x="364.8" y="552">400</text>
+<text x="398.4" y="552">行)</text>
+<text x="574.8" y="552">│</text>
+<text x="12" y="568">└─────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

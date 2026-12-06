@@ -1,46 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1106" viewBox="0 0 720 1106">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="456" viewBox="0 0 604 456">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">UPDATE 触发后 TxDec</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">情况 1: 直接 PUT (不应</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">getOperationId(e</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">情况 1: PUT       </text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">blockingId == th</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">情况 2: 自写覆盖      </text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">logAndDecideToPu</text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">追加 Undo Log entr</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">情况 3: 已提交,可写    </text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1378" y="52">existsBlockingTx</text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1528" y="52">情况 4: ABORT,等待  </text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1678" y="52">isRepeatedOperat</text>
-<line x1="1650" y1="47" x2="1666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1828" y="52">情况 5: 残留覆盖      </text>
-<line x1="1800" y1="47" x2="1816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1978" y="52">情况 6: REPEAT 重试</text>
-<line x1="1950" y1="47" x2="1966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="37.2" y="24">UPDATE</text>
+<text x="96" y="24">触发后</text>
+<text x="154.8" y="24">TxDecisionMaker.decide(existing)</text>
+<text x="432" y="24">决策树:</text>
+<text x="37.2" y="56">existing</text>
+<text x="112.8" y="56">==</text>
+<text x="138" y="56">null</text>
+<text x="180" y="56">?</text>
+<text x="196.8" y="56">─────</text>
+<text x="247.2" y="56">YES</text>
+<text x="280.8" y="56">──▶</text>
+<text x="314.4" y="56">情况</text>
+<text x="356.4" y="56">1:</text>
+<text x="381.6" y="56">直接</text>
+<text x="423.6" y="56">PUT</text>
+<text x="457.2" y="56">(不应出现)</text>
+<text x="112.8" y="72">│</text>
+<text x="112.8" y="88">NO</text>
+<text x="112.8" y="104">▼</text>
+<text x="37.2" y="120">getOperationId(existing)</text>
+<text x="247.2" y="120">==</text>
+<text x="272.4" y="120">NO_OPERATION_ID</text>
+<text x="406.8" y="120">?</text>
+<text x="423.6" y="120">─</text>
+<text x="440.4" y="120">YES</text>
+<text x="474" y="120">─▶</text>
+<text x="499.2" y="120">情况</text>
+<text x="541.2" y="120">1:</text>
+<text x="566.4" y="120">PUT</text>
+<text x="112.8" y="136">│</text>
+<text x="112.8" y="152">NO</text>
+<text x="112.8" y="168">▼</text>
+<text x="37.2" y="184">blockingId</text>
+<text x="129.6" y="184">==</text>
+<text x="154.8" y="184">thisTxId</text>
+<text x="230.4" y="184">?</text>
+<text x="247.2" y="184">───</text>
+<text x="280.8" y="184">YES</text>
+<text x="314.4" y="184">──▶</text>
+<text x="348" y="184">情况</text>
+<text x="390" y="184">2:</text>
+<text x="415.2" y="184">自写覆盖</text>
+<text x="112.8" y="200">│</text>
+<text x="390" y="200">│</text>
+<text x="112.8" y="216">NO</text>
+<text x="390" y="216">▼</text>
+<text x="406.8" y="216">logAndDecideToPut</text>
+<text x="112.8" y="232">▼</text>
+<text x="339.6" y="232">追加</text>
+<text x="381.6" y="232">Undo</text>
+<text x="423.6" y="232">Log</text>
+<text x="457.2" y="232">entry</text>
+<text x="507.6" y="232">#2</text>
+<text x="37.2" y="248">isCommitted(blockingId)</text>
+<text x="238.8" y="248">?</text>
+<text x="255.6" y="248">──</text>
+<text x="280.8" y="248">YES</text>
+<text x="314.4" y="248">─▶</text>
+<text x="339.6" y="248">情况</text>
+<text x="381.6" y="248">3:</text>
+<text x="406.8" y="248">已提交,可写</text>
+<text x="112.8" y="264">│</text>
+<text x="112.8" y="280">NO</text>
+<text x="112.8" y="296">▼</text>
+<text x="37.2" y="312">existsBlockingTx</text>
+<text x="180" y="312">?</text>
+<text x="196.8" y="312">─────</text>
+<text x="247.2" y="312">YES</text>
+<text x="280.8" y="312">──▶</text>
+<text x="314.4" y="312">情况</text>
+<text x="356.4" y="312">4:</text>
+<text x="381.6" y="312">ABORT,等待</text>
+<text x="112.8" y="328">│</text>
+<text x="112.8" y="344">NO</text>
+<text x="112.8" y="360">▼</text>
+<text x="37.2" y="376">isRepeatedOperation</text>
+<text x="205.2" y="376">?</text>
+<text x="222" y="376">──</text>
+<text x="247.2" y="376">YES</text>
+<text x="280.8" y="376">──▶</text>
+<text x="314.4" y="376">情况</text>
+<text x="356.4" y="376">5:</text>
+<text x="381.6" y="376">残留覆盖</text>
+<text x="112.8" y="392">│</text>
+<text x="112.8" y="408">NO</text>
+<text x="112.8" y="424">▼</text>
+<text x="37.2" y="440">情况</text>
+<text x="79.2" y="440">6:</text>
+<text x="104.4" y="440">REPEAT</text>
+<text x="163.2" y="440">重试</text>
+</g></svg>

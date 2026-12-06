@@ -1,27 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="612" viewBox="0 0 720 612">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="545" height="408" viewBox="0 0 545 408">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">1. 创建 Optimizer</text>
-<rect x="132" y="36" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">filters 来源:</text>
-<rect x="188" y="62" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="76">FROM user u               → TableFilter(u)</text>
-<rect x="188" y="88" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="102">JOIN orders o             → TableFilter(o)</text>
-<rect x="188" y="114" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="128">JOIN order_items i        → TableFilter(i)</text>
-<rect x="76" y="140" width="240" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="154">2. 调用 optimize(true)  ← 初次优化</text>
-<rect x="132" y="166" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="180">内部: calculateBestPlan(true)</text>
-<rect x="188" y="192" width="80" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="206">评估每个候选排列</text>
-<rect x="188" y="218" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="232">找到最优 Plan</text>
-<rect x="76" y="244" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="258">3. 获取结果</text>
-<rect x="76" y="270" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="284">4. 设置链接</text>
-</g>
-</svg>
+<text x="12" y="24">构造方法与</text>
+<text x="104.4" y="24">Select.preparePlan()</text>
+<text x="280.8" y="24">的交互</text>
+<text x="213.6" y="40">│</text>
+<text x="28.8" y="56">Select.preparePlan()</text>
+<text x="45.6" y="72">│</text>
+<text x="45.6" y="88">├──</text>
+<text x="79.2" y="88">1.</text>
+<text x="104.4" y="88">创建</text>
+<text x="146.4" y="88">Optimizer</text>
+<text x="45.6" y="104">│</text>
+<text x="96" y="104">new</text>
+<text x="129.6" y="104">Optimizer(filters,</text>
+<text x="289.2" y="104">condition,</text>
+<text x="381.6" y="104">session)</text>
+<text x="45.6" y="120">│</text>
+<text x="96" y="120">│</text>
+<text x="45.6" y="136">│</text>
+<text x="96" y="136">└──</text>
+<text x="129.6" y="136">filters</text>
+<text x="196.8" y="136">来源:</text>
+<text x="45.6" y="152">│</text>
+<text x="146.4" y="152">├──</text>
+<text x="180" y="152">FROM</text>
+<text x="222" y="152">user</text>
+<text x="264" y="152">u</text>
+<text x="398.4" y="152">→</text>
+<text x="415.2" y="152">TableFilter(u)</text>
+<text x="45.6" y="168">│</text>
+<text x="146.4" y="168">├──</text>
+<text x="180" y="168">JOIN</text>
+<text x="222" y="168">orders</text>
+<text x="280.8" y="168">o</text>
+<text x="398.4" y="168">→</text>
+<text x="415.2" y="168">TableFilter(o)</text>
+<text x="45.6" y="184">│</text>
+<text x="146.4" y="184">└──</text>
+<text x="180" y="184">JOIN</text>
+<text x="222" y="184">order_items</text>
+<text x="322.8" y="184">i</text>
+<text x="398.4" y="184">→</text>
+<text x="415.2" y="184">TableFilter(i)</text>
+<text x="45.6" y="200">│</text>
+<text x="45.6" y="216">├──</text>
+<text x="79.2" y="216">2.</text>
+<text x="104.4" y="216">调用</text>
+<text x="146.4" y="216">optimize(true)</text>
+<text x="280.8" y="216">←</text>
+<text x="297.6" y="216">初次优化</text>
+<text x="45.6" y="232">│</text>
+<text x="96" y="232">│</text>
+<text x="45.6" y="248">│</text>
+<text x="96" y="248">└──</text>
+<text x="129.6" y="248">内部:</text>
+<text x="180" y="248">calculateBestPlan(true)</text>
+<text x="45.6" y="264">│</text>
+<text x="146.4" y="264">├──</text>
+<text x="180" y="264">评估每个候选排列</text>
+<text x="45.6" y="280">│</text>
+<text x="146.4" y="280">└──</text>
+<text x="180" y="280">找到最优</text>
+<text x="255.6" y="280">Plan</text>
+<text x="45.6" y="296">│</text>
+<text x="45.6" y="312">├──</text>
+<text x="79.2" y="312">3.</text>
+<text x="104.4" y="312">获取结果</text>
+<text x="45.6" y="328">│</text>
+<text x="96" y="328">topTableFilter</text>
+<text x="222" y="328">=</text>
+<text x="238.8" y="328">optimizer.getTopFilter()</text>
+<text x="45.6" y="344">│</text>
+<text x="45.6" y="360">└──</text>
+<text x="79.2" y="360">4.</text>
+<text x="104.4" y="360">设置链接</text>
+<text x="96" y="376">topFilter.addJoin(optimizer.getTopFilter())</text>
+<text x="96" y="392">(将优化后的计划挂载到</text>
+<text x="280.8" y="392">Select</text>
+<text x="339.6" y="392">的</text>
+<text x="364.8" y="392">topFilter</text>
+<text x="448.8" y="392">下)</text>
+</g></svg>

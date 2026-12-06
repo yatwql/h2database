@@ -1,49 +1,168 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1184" viewBox="0 0 720 1184">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="562" height="568" viewBox="0 0 562 568">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">深度 1: tokenize(sql)</text>
-<rect x="104" y="36" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="50">深度 2: readToken()       ← 逐 token 读取</text>
-<rect x="160" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="76">深度 3: 字符判断    ← 区分关键字/标识符/运算符</text>
-<rect x="48" y="88" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">深度 1: parseQuery()</text>
-<rect x="104" y="114" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="128">深度 2: parseSelect()</text>
-<rect x="160" y="140" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="154">深度 3: readColumnName()</text>
-<rect x="216" y="166" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="180">深度 4: readTerm()    ← 消费 token 序列</text>
-<rect x="160" y="192" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="206">深度 3: readAlias()</text>
-<rect x="160" y="218" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="232">深度 3: 循环 addColumn()</text>
-<rect x="104" y="244" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="258">深度 2: parseFrom()</text>
-<rect x="160" y="270" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="284">深度 3: readTableName()</text>
-<rect x="160" y="296" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="310">深度 3: readAlias()</text>
-<rect x="160" y="322" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="336">深度 3: 处理 JOIN (递归)</text>
-<rect x="216" y="348" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="362">深度 4: parseJoin()</text>
-<rect x="272" y="374" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="388">深度 5: parseCondition()</text>
-<rect x="104" y="400" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="414">深度 2: parseWhere()</text>
-<rect x="160" y="426" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="440">深度 3: parseCondition()    ← 递归处理 AND/OR</text>
-<rect x="216" y="452" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="466">深度 4: parseAnd()</text>
-<rect x="216" y="478" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="492">深度 4: parseOr()</text>
-<rect x="104" y="504" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="518">深度 2: parseOrder()</text>
-<rect x="160" y="530" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="544">深度 3: readOrderItem()</text>
-<rect x="48" y="556" width="240" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="570">深度 1: new CommandContainer()</text>
-</g>
-</svg>
+<text x="12" y="24">递归下降解析方法嵌套深度</text>
+<text x="222" y="24">(以</text>
+<text x="255.6" y="24">SELECT</text>
+<text x="314.4" y="24">为例)</text>
+<text x="12" y="56">深度</text>
+<text x="54" y="56">0:</text>
+<text x="79.2" y="56">Parser.prepareCommand(sql)</text>
+<text x="28.8" y="72">│</text>
+<text x="28.8" y="88">├──</text>
+<text x="62.4" y="88">深度</text>
+<text x="104.4" y="88">1:</text>
+<text x="129.6" y="88">tokenize(sql)</text>
+<text x="28.8" y="104">│</text>
+<text x="79.2" y="104">└──</text>
+<text x="112.8" y="104">深度</text>
+<text x="154.8" y="104">2:</text>
+<text x="180" y="104">readToken()</text>
+<text x="331.2" y="104">←</text>
+<text x="348" y="104">逐</text>
+<text x="373.2" y="104">token</text>
+<text x="423.6" y="104">读取</text>
+<text x="28.8" y="120">│</text>
+<text x="129.6" y="120">└──</text>
+<text x="163.2" y="120">深度</text>
+<text x="205.2" y="120">3:</text>
+<text x="230.4" y="120">字符判断</text>
+<text x="331.2" y="120">←</text>
+<text x="348" y="120">区分关键字/标识符/运算符</text>
+<text x="28.8" y="136">│</text>
+<text x="28.8" y="152">├──</text>
+<text x="62.4" y="152">深度</text>
+<text x="104.4" y="152">1:</text>
+<text x="129.6" y="152">parseQuery()</text>
+<text x="28.8" y="168">│</text>
+<text x="79.2" y="168">│</text>
+<text x="28.8" y="184">│</text>
+<text x="79.2" y="184">├──</text>
+<text x="112.8" y="184">深度</text>
+<text x="154.8" y="184">2:</text>
+<text x="180" y="184">parseSelect()</text>
+<text x="28.8" y="200">│</text>
+<text x="79.2" y="200">│</text>
+<text x="129.6" y="200">├──</text>
+<text x="163.2" y="200">深度</text>
+<text x="205.2" y="200">3:</text>
+<text x="230.4" y="200">readColumnName()</text>
+<text x="28.8" y="216">│</text>
+<text x="79.2" y="216">│</text>
+<text x="129.6" y="216">│</text>
+<text x="180" y="216">└──</text>
+<text x="213.6" y="216">深度</text>
+<text x="255.6" y="216">4:</text>
+<text x="280.8" y="216">readTerm()</text>
+<text x="398.4" y="216">←</text>
+<text x="415.2" y="216">消费</text>
+<text x="457.2" y="216">token</text>
+<text x="507.6" y="216">序列</text>
+<text x="28.8" y="232">│</text>
+<text x="79.2" y="232">│</text>
+<text x="129.6" y="232">├──</text>
+<text x="163.2" y="232">深度</text>
+<text x="205.2" y="232">3:</text>
+<text x="230.4" y="232">readAlias()</text>
+<text x="28.8" y="248">│</text>
+<text x="79.2" y="248">│</text>
+<text x="129.6" y="248">└──</text>
+<text x="163.2" y="248">深度</text>
+<text x="205.2" y="248">3:</text>
+<text x="230.4" y="248">循环</text>
+<text x="272.4" y="248">addColumn()</text>
+<text x="28.8" y="264">│</text>
+<text x="79.2" y="264">│</text>
+<text x="28.8" y="280">│</text>
+<text x="79.2" y="280">├──</text>
+<text x="112.8" y="280">深度</text>
+<text x="154.8" y="280">2:</text>
+<text x="180" y="280">parseFrom()</text>
+<text x="28.8" y="296">│</text>
+<text x="79.2" y="296">│</text>
+<text x="129.6" y="296">├──</text>
+<text x="163.2" y="296">深度</text>
+<text x="205.2" y="296">3:</text>
+<text x="230.4" y="296">readTableName()</text>
+<text x="28.8" y="312">│</text>
+<text x="79.2" y="312">│</text>
+<text x="129.6" y="312">├──</text>
+<text x="163.2" y="312">深度</text>
+<text x="205.2" y="312">3:</text>
+<text x="230.4" y="312">readAlias()</text>
+<text x="28.8" y="328">│</text>
+<text x="79.2" y="328">│</text>
+<text x="129.6" y="328">└──</text>
+<text x="163.2" y="328">深度</text>
+<text x="205.2" y="328">3:</text>
+<text x="230.4" y="328">处理</text>
+<text x="272.4" y="328">JOIN</text>
+<text x="314.4" y="328">(递归)</text>
+<text x="28.8" y="344">│</text>
+<text x="79.2" y="344">│</text>
+<text x="180" y="344">└──</text>
+<text x="213.6" y="344">深度</text>
+<text x="255.6" y="344">4:</text>
+<text x="280.8" y="344">parseJoin()</text>
+<text x="28.8" y="360">│</text>
+<text x="79.2" y="360">│</text>
+<text x="230.4" y="360">└──</text>
+<text x="264" y="360">深度</text>
+<text x="306" y="360">5:</text>
+<text x="331.2" y="360">parseCondition()</text>
+<text x="28.8" y="376">│</text>
+<text x="79.2" y="376">│</text>
+<text x="28.8" y="392">│</text>
+<text x="79.2" y="392">├──</text>
+<text x="112.8" y="392">深度</text>
+<text x="154.8" y="392">2:</text>
+<text x="180" y="392">parseWhere()</text>
+<text x="28.8" y="408">│</text>
+<text x="79.2" y="408">│</text>
+<text x="129.6" y="408">└──</text>
+<text x="163.2" y="408">深度</text>
+<text x="205.2" y="408">3:</text>
+<text x="230.4" y="408">parseCondition()</text>
+<text x="398.4" y="408">←</text>
+<text x="415.2" y="408">递归处理</text>
+<text x="490.8" y="408">AND/OR</text>
+<text x="28.8" y="424">│</text>
+<text x="79.2" y="424">│</text>
+<text x="180" y="424">├──</text>
+<text x="213.6" y="424">深度</text>
+<text x="255.6" y="424">4:</text>
+<text x="280.8" y="424">parseAnd()</text>
+<text x="28.8" y="440">│</text>
+<text x="79.2" y="440">│</text>
+<text x="180" y="440">└──</text>
+<text x="213.6" y="440">深度</text>
+<text x="255.6" y="440">4:</text>
+<text x="280.8" y="440">parseOr()</text>
+<text x="28.8" y="456">│</text>
+<text x="79.2" y="456">│</text>
+<text x="28.8" y="472">│</text>
+<text x="79.2" y="472">└──</text>
+<text x="112.8" y="472">深度</text>
+<text x="154.8" y="472">2:</text>
+<text x="180" y="472">parseOrder()</text>
+<text x="28.8" y="488">│</text>
+<text x="129.6" y="488">└──</text>
+<text x="163.2" y="488">深度</text>
+<text x="205.2" y="488">3:</text>
+<text x="230.4" y="488">readOrderItem()</text>
+<text x="28.8" y="504">│</text>
+<text x="28.8" y="520">└──</text>
+<text x="62.4" y="520">深度</text>
+<text x="104.4" y="520">1:</text>
+<text x="129.6" y="520">new</text>
+<text x="163.2" y="520">CommandContainer()</text>
+<text x="28.8" y="552">最大嵌套深度:</text>
+<text x="146.4" y="552">5</text>
+<text x="163.2" y="552">(当</text>
+<text x="196.8" y="552">FROM</text>
+<text x="238.8" y="552">包含</text>
+<text x="280.8" y="552">JOIN</text>
+<text x="322.8" y="552">且</text>
+<text x="348" y="552">WHERE</text>
+<text x="398.4" y="552">包含嵌套条件时)</text>
+</g></svg>

@@ -1,17 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="352" viewBox="0 0 720 352">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="520" height="440" viewBox="0 0 520 440">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="48" y="10" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="24">┬─────┘</text>
-<rect x="48" y="36" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="50">┬─────┘</text>
-<rect x="104" y="62" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="112" y="76">压缩触发 ──────────────────────────────┐</text>
-<rect x="48" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="102">┬─────┘                           └───────────</text>
-<rect x="48" y="114" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="128">┬─────┘    FreeSpaceBitSet 记录可重用空间</text>
-<rect x="48" y="140" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="154">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌──────────┐</text>
+<text x="28.8" y="40">│</text>
+<text x="54" y="40">创建</text>
+<text x="129.6" y="40">│</text>
+<text x="146.4" y="40">←</text>
+<text x="163.2" y="40">写入新</text>
+<text x="222" y="40">page</text>
+<text x="264" y="40">→</text>
+<text x="280.8" y="40">分配新</text>
+<text x="339.6" y="40">Chunk</text>
+<text x="390" y="40">→</text>
+<text x="406.8" y="40">序列化到文件</text>
+<text x="28.8" y="56">└────┬─────┘</text>
+<text x="70.8" y="72">│</text>
+<text x="70.8" y="88">▼</text>
+<text x="28.8" y="104">┌──────────┐</text>
+<text x="28.8" y="120">│</text>
+<text x="54" y="120">存活</text>
+<text x="129.6" y="120">│</text>
+<text x="146.4" y="120">←</text>
+<text x="163.2" y="120">包含可读数据，被</text>
+<text x="306" y="120">root</text>
+<text x="348" y="120">reference</text>
+<text x="432" y="120">引用</text>
+<text x="28.8" y="136">└────┬─────┘</text>
+<text x="70.8" y="152">│</text>
+<text x="70.8" y="168">├──</text>
+<text x="104.4" y="168">压缩触发</text>
+<text x="180" y="168">──────────────────────────────┐</text>
+<text x="70.8" y="184">│</text>
+<text x="432" y="184">│</text>
+<text x="70.8" y="200">▼</text>
+<text x="432" y="200">▼</text>
+<text x="28.8" y="216">┌──────────┐</text>
+<text x="356.4" y="216">┌──────────────┐</text>
+<text x="28.8" y="232">│</text>
+<text x="54" y="232">压缩</text>
+<text x="129.6" y="232">│</text>
+<text x="364.8" y="232">│</text>
+<text x="381.6" y="232">保持存活</text>
+<text x="490.8" y="232">│</text>
+<text x="28.8" y="248">│</text>
+<text x="45.6" y="248">(低填充率)│</text>
+<text x="364.8" y="248">│</text>
+<text x="381.6" y="248">(高填充率)</text>
+<text x="490.8" y="248">│</text>
+<text x="28.8" y="264">└────┬─────┘</text>
+<text x="356.4" y="264">└──────────────┘</text>
+<text x="70.8" y="280">│</text>
+<text x="70.8" y="296">▼</text>
+<text x="28.8" y="312">┌──────────┐</text>
+<text x="28.8" y="328">│</text>
+<text x="54" y="328">回收</text>
+<text x="129.6" y="328">│</text>
+<text x="146.4" y="328">←</text>
+<text x="163.2" y="328">Chunk</text>
+<text x="213.6" y="328">标记为</text>
+<text x="272.4" y="328">free</text>
+<text x="28.8" y="344">└────┬─────┘</text>
+<text x="163.2" y="344">FreeSpaceBitSet</text>
+<text x="297.6" y="344">记录可重用空间</text>
+<text x="70.8" y="360">│</text>
+<text x="70.8" y="376">▼</text>
+<text x="28.8" y="392">┌──────────┐</text>
+<text x="28.8" y="408">│</text>
+<text x="45.6" y="408">空间重用</text>
+<text x="129.6" y="408">│</text>
+<text x="146.4" y="408">←</text>
+<text x="163.2" y="408">新写入复盖该区域</text>
+<text x="28.8" y="424">└──────────┘</text>
+</g></svg>

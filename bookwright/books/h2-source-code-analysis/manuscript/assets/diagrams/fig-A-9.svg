@@ -1,40 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="950" viewBox="0 0 720 950">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="646" height="408" viewBox="0 0 646 408">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">SessionLocal.com</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">transaction.comm</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">TransactionStore</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">① flip bit commi</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">② notifyAllWaiti</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">唤醒 §10.2.4 中 ABO</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">③ markUndoLogAsC</text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">".undoLog-7"    </text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">④ for each Recor</text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1378" y="52">⑤ undoLogs[txId]</text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1528" y="52">返回 SessionLocal</text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1678" y="52">endTransaction()</text>
-<line x1="1650" y1="47" x2="1666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="37.2" y="24">SessionLocal.commit(false)</text>
+<text x="79.2" y="40">│</text>
+<text x="79.2" y="56">▼</text>
+<text x="37.2" y="72">transaction.commit()</text>
+<text x="222" y="72">──▶</text>
+<text x="264" y="72">TransactionStore.commit(t,</text>
+<text x="490.8" y="72">recovery=false)</text>
+<text x="339.6" y="88">│</text>
+<text x="339.6" y="104">▼</text>
+<text x="37.2" y="120">①</text>
+<text x="54" y="120">flip</text>
+<text x="96" y="120">bit</text>
+<text x="129.6" y="120">committingTransactions[txId]=1</text>
+<text x="390" y="120">(CAS</text>
+<text x="432" y="120">over</text>
+<text x="474" y="120">VersionedBitSet)</text>
+<text x="339.6" y="136">│</text>
+<text x="339.6" y="152">▼</text>
+<text x="37.2" y="168">②</text>
+<text x="54" y="168">notifyAllWaitingTransactions()</text>
+<text x="322.8" y="168">→</text>
+<text x="339.6" y="168">唤醒</text>
+<text x="381.6" y="168">§10.2.4</text>
+<text x="448.8" y="168">中</text>
+<text x="474" y="168">ABORT</text>
+<text x="524.4" y="168">的写者</text>
+<text x="339.6" y="184">│</text>
+<text x="339.6" y="200">▼</text>
+<text x="37.2" y="216">③</text>
+<text x="54" y="216">markUndoLogAsCommitted(txId,</text>
+<text x="297.6" y="216">version)</text>
+<text x="381.6" y="216">//</text>
+<text x="406.8" y="216">".undoLog.7"</text>
+<text x="516" y="216">→</text>
+<text x="532.8" y="216">".undoLog-7"</text>
+<text x="339.6" y="232">│</text>
+<text x="339.6" y="248">▼</text>
+<text x="37.2" y="264">④</text>
+<text x="54" y="264">for</text>
+<text x="87.6" y="264">each</text>
+<text x="129.6" y="264">Record</text>
+<text x="188.4" y="264">in</text>
+<text x="213.6" y="264">undoLogs[txId]:</text>
+<text x="79.2" y="280">map</text>
+<text x="112.8" y="280">=</text>
+<text x="129.6" y="280">openMap(mapId)</text>
+<text x="79.2" y="296">map.operate(key,</text>
+<text x="222" y="296">null,</text>
+<text x="272.4" y="296">CommitDecisionMaker)</text>
+<text x="465.6" y="296">◀──</text>
+<text x="499.2" y="296">§A.2.5</text>
+<text x="339.6" y="312">│</text>
+<text x="339.6" y="328">▼</text>
+<text x="37.2" y="344">⑤</text>
+<text x="54" y="344">undoLogs[txId].clear()</text>
+<text x="247.2" y="344">+</text>
+<text x="264" y="344">flip</text>
+<text x="306" y="344">committingTransactions[txId]=0</text>
+<text x="339.6" y="360">│</text>
+<text x="339.6" y="376">▼</text>
+<text x="37.2" y="392">返回</text>
+<text x="79.2" y="392">SessionLocal</text>
+<text x="188.4" y="392">→</text>
+<text x="205.2" y="392">endTransaction()</text>
+<text x="348" y="392">释放表锁与</text>
+<text x="440.4" y="392">LOB</text>
+</g></svg>

@@ -1,22 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="482" viewBox="0 0 720 482">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="528" height="440" viewBox="0 0 528 440">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">BackgroundWriter</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">continue sleep (</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">│    │  storeLoc</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">留给下一个 tick      </text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">│    │  store(sy</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">│    │  storeLoc</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="37.2" y="24">BackgroundWriter</text>
+<text x="180" y="24">tick:</text>
+<text x="37.2" y="40">┌──────────────────────────────────────────────────────┐</text>
+<text x="37.2" y="56">│</text>
+<text x="62.4" y="56">hasUnsavedChanges()?</text>
+<text x="499.2" y="56">│</text>
+<text x="37.2" y="72">│</text>
+<text x="87.6" y="72">│</text>
+<text x="499.2" y="72">│</text>
+<text x="37.2" y="88">│</text>
+<text x="87.6" y="88">├─</text>
+<text x="112.8" y="88">NO</text>
+<text x="146.4" y="88">→</text>
+<text x="163.2" y="88">continue</text>
+<text x="238.8" y="88">sleep</text>
+<text x="289.2" y="88">(autoCommitDelay)</text>
+<text x="499.2" y="88">│</text>
+<text x="37.2" y="104">│</text>
+<text x="87.6" y="104">│</text>
+<text x="499.2" y="104">│</text>
+<text x="37.2" y="120">│</text>
+<text x="87.6" y="120">└─</text>
+<text x="112.8" y="120">YES</text>
+<text x="499.2" y="120">│</text>
+<text x="37.2" y="136">│</text>
+<text x="121.2" y="136">│</text>
+<text x="499.2" y="136">│</text>
+<text x="37.2" y="152">│</text>
+<text x="121.2" y="152">▼</text>
+<text x="499.2" y="152">│</text>
+<text x="37.2" y="168">│</text>
+<text x="62.4" y="168">storeLock.tryLock()</text>
+<text x="238.8" y="168">(非阻塞)</text>
+<text x="499.2" y="168">│</text>
+<text x="37.2" y="184">│</text>
+<text x="121.2" y="184">│</text>
+<text x="499.2" y="184">│</text>
+<text x="37.2" y="200">│</text>
+<text x="121.2" y="200">├─</text>
+<text x="146.4" y="200">FAIL</text>
+<text x="188.4" y="200">→</text>
+<text x="205.2" y="200">留给下一个</text>
+<text x="297.6" y="200">tick</text>
+<text x="507.6" y="200">│</text>
+<text x="37.2" y="216">│</text>
+<text x="121.2" y="216">│</text>
+<text x="499.2" y="216">│</text>
+<text x="37.2" y="232">│</text>
+<text x="121.2" y="232">└─</text>
+<text x="146.4" y="232">OK</text>
+<text x="499.2" y="232">│</text>
+<text x="37.2" y="248">│</text>
+<text x="154.8" y="248">│</text>
+<text x="499.2" y="248">│</text>
+<text x="37.2" y="264">│</text>
+<text x="154.8" y="264">▼</text>
+<text x="499.2" y="264">│</text>
+<text x="37.2" y="280">│</text>
+<text x="62.4" y="280">store(syncWrite=false)</text>
+<text x="499.2" y="280">│</text>
+<text x="37.2" y="296">│</text>
+<text x="87.6" y="296">├─</text>
+<text x="112.8" y="296">collectDirtyPages()</text>
+<text x="331.2" y="296">──</text>
+<text x="356.4" y="296">§9.5.6</text>
+<text x="499.2" y="296">│</text>
+<text x="37.2" y="312">│</text>
+<text x="87.6" y="312">├─</text>
+<text x="112.8" y="312">buildChunk(pages,</text>
+<text x="264" y="312">version)</text>
+<text x="499.2" y="312">│</text>
+<text x="37.2" y="328">│</text>
+<text x="87.6" y="328">├─</text>
+<text x="112.8" y="328">allocateBlocks(FreeSpaceBitSet)</text>
+<text x="390" y="328">──</text>
+<text x="415.2" y="328">§6.10</text>
+<text x="507.6" y="328">│</text>
+<text x="37.2" y="344">│</text>
+<text x="87.6" y="344">├─</text>
+<text x="112.8" y="344">FileChannel.write(chunkBytes)</text>
+<text x="499.2" y="344">│</text>
+<text x="37.2" y="360">│</text>
+<text x="87.6" y="360">└─</text>
+<text x="112.8" y="360">updateChunkRegistry()</text>
+<text x="499.2" y="360">│</text>
+<text x="37.2" y="376">│</text>
+<text x="154.8" y="376">│</text>
+<text x="499.2" y="376">│</text>
+<text x="37.2" y="392">│</text>
+<text x="154.8" y="392">▼</text>
+<text x="499.2" y="392">│</text>
+<text x="37.2" y="408">│</text>
+<text x="62.4" y="408">storeLock.unlock()</text>
+<text x="499.2" y="408">│</text>
+<text x="37.2" y="424">└──────────────────────────────────────────────────────┘</text>
+</g></svg>

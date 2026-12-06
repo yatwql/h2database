@@ -1,37 +1,157 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="872" viewBox="0 0 720 872">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="600" viewBox="0 0 612 600">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">│   3 表连接示例: T1,</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">T2 ✓, T1</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">T3 ✓            </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">T3 ✓, T1</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">T2 ✓            </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">T2 ✓, T1</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">T3 ✓   │     │  </text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">T1 未标记 ✗       │</text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">T1 未标记 ✗       │</text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1378" y="52">T1 未标记 ✗       │</text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1528" y="52">3 (减少 50%)      </text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">3</text>
+<text x="45.6" y="40">表连接示例:</text>
+<text x="146.4" y="40">T1,</text>
+<text x="180" y="40">T2,</text>
+<text x="213.6" y="40">T3</text>
+<text x="28.8" y="56">连接条件:</text>
+<text x="112.8" y="56">T1.a</text>
+<text x="154.8" y="56">=</text>
+<text x="171.6" y="56">T3.b,</text>
+<text x="222" y="56">T1.c</text>
+<text x="264" y="56">=</text>
+<text x="280.8" y="56">T2.d</text>
+<text x="213.6" y="72">│</text>
+<text x="28.8" y="88">依赖关系图:</text>
+<text x="45.6" y="104">T1</text>
+<text x="70.8" y="104">←──</text>
+<text x="104.4" y="104">T3</text>
+<text x="138" y="104">(T3</text>
+<text x="171.6" y="104">需要</text>
+<text x="213.6" y="104">T1</text>
+<text x="238.8" y="104">已标记)</text>
+<text x="45.6" y="120">T1</text>
+<text x="70.8" y="120">←──</text>
+<text x="104.4" y="120">T2</text>
+<text x="138" y="120">(T2</text>
+<text x="171.6" y="120">需要</text>
+<text x="213.6" y="120">T1</text>
+<text x="238.8" y="120">已标记)</text>
+<text x="45.6" y="136">│</text>
+<text x="45.6" y="152">关键词:</text>
+<text x="112.8" y="152">T1</text>
+<text x="138" y="152">必须先于</text>
+<text x="213.6" y="152">T2</text>
+<text x="238.8" y="152">和</text>
+<text x="264" y="152">T3</text>
+<text x="289.2" y="152">出现</text>
+<text x="213.6" y="168">│</text>
+<text x="28.8" y="184">搜索空间缩减:</text>
+<text x="213.6" y="200">│</text>
+<text x="28.8" y="216">全部</text>
+<text x="70.8" y="216">6</text>
+<text x="87.6" y="216">种排列:</text>
+<text x="45.6" y="232">┌────────────────────────────────────────────────────────────────┐</text>
+<text x="45.6" y="248">│</text>
+<text x="70.8" y="248">排列</text>
+<text x="222" y="248">有效性</text>
+<text x="306" y="248">原因</text>
+<text x="591.6" y="248">│</text>
+<text x="45.6" y="264">├────────────────────────────────────────────────────────────────┤</text>
+<text x="45.6" y="280">│</text>
+<text x="70.8" y="280">[T1,</text>
+<text x="112.8" y="280">T2,</text>
+<text x="146.4" y="280">T3]</text>
+<text x="213.6" y="280">有效</text>
+<text x="297.6" y="280">T1→T2</text>
+<text x="348" y="280">✓,</text>
+<text x="373.2" y="280">T1→T3</text>
+<text x="423.6" y="280">✓</text>
+<text x="558" y="280">│</text>
+<text x="45.6" y="296">│</text>
+<text x="70.8" y="296">[T1,</text>
+<text x="112.8" y="296">T3,</text>
+<text x="146.4" y="296">T2]</text>
+<text x="213.6" y="296">有效</text>
+<text x="297.6" y="296">T1→T3</text>
+<text x="348" y="296">✓,</text>
+<text x="373.2" y="296">T1→T2</text>
+<text x="423.6" y="296">✓</text>
+<text x="558" y="296">│</text>
+<text x="45.6" y="312">│</text>
+<text x="70.8" y="312">[T2,</text>
+<text x="112.8" y="312">T1,</text>
+<text x="146.4" y="312">T3]</text>
+<text x="213.6" y="312">有效</text>
+<text x="297.6" y="312">T2</text>
+<text x="322.8" y="312">无条件,</text>
+<text x="390" y="312">T1→T2</text>
+<text x="440.4" y="312">✓,</text>
+<text x="465.6" y="312">T1→T3</text>
+<text x="516" y="312">✓</text>
+<text x="549.6" y="312">│</text>
+<text x="45.6" y="328">│</text>
+<text x="70.8" y="328">[T2,</text>
+<text x="112.8" y="328">T3,</text>
+<text x="146.4" y="328">T1]</text>
+<text x="213.6" y="328">无效</text>
+<text x="297.6" y="328">T3</text>
+<text x="322.8" y="328">需要</text>
+<text x="364.8" y="328">T1</text>
+<text x="390" y="328">→</text>
+<text x="406.8" y="328">T1</text>
+<text x="432" y="328">未标记</text>
+<text x="490.8" y="328">✗</text>
+<text x="558" y="328">│</text>
+<text x="45.6" y="344">│</text>
+<text x="70.8" y="344">[T3,</text>
+<text x="112.8" y="344">T1,</text>
+<text x="146.4" y="344">T2]</text>
+<text x="213.6" y="344">无效</text>
+<text x="297.6" y="344">T3</text>
+<text x="322.8" y="344">需要</text>
+<text x="364.8" y="344">T1</text>
+<text x="390" y="344">→</text>
+<text x="406.8" y="344">T1</text>
+<text x="432" y="344">未标记</text>
+<text x="490.8" y="344">✗</text>
+<text x="558" y="344">│</text>
+<text x="45.6" y="360">│</text>
+<text x="70.8" y="360">[T3,</text>
+<text x="112.8" y="360">T2,</text>
+<text x="146.4" y="360">T1]</text>
+<text x="213.6" y="360">无效</text>
+<text x="297.6" y="360">T3</text>
+<text x="322.8" y="360">需要</text>
+<text x="364.8" y="360">T1</text>
+<text x="390" y="360">→</text>
+<text x="406.8" y="360">T1</text>
+<text x="432" y="360">未标记</text>
+<text x="490.8" y="360">✗</text>
+<text x="558" y="360">│</text>
+<text x="45.6" y="376">└────────────────────────────────────────────────────────────────┘</text>
+<text x="213.6" y="392">│</text>
+<text x="28.8" y="408">有效排列:</text>
+<text x="112.8" y="408">[T1,T2,T3],</text>
+<text x="213.6" y="408">[T1,T3,T2],</text>
+<text x="314.4" y="408">[T2,T1,T3]</text>
+<text x="28.8" y="424">搜索空间缩减:</text>
+<text x="146.4" y="424">6</text>
+<text x="163.2" y="424">→</text>
+<text x="180" y="424">3</text>
+<text x="196.8" y="424">(减少</text>
+<text x="247.2" y="424">50%)</text>
+<text x="213.6" y="440">│</text>
+<text x="28.8" y="456">多表场景</text>
+<text x="104.4" y="456">(n</text>
+<text x="129.6" y="456">表,</text>
+<text x="163.2" y="456">全连接):</text>
+<text x="45.6" y="472">如果所有表之间都有连接,</text>
+<text x="247.2" y="472">有效排列数</text>
+<text x="339.6" y="472">=</text>
+<text x="356.4" y="472">n!</text>
+<text x="45.6" y="488">(因为任何表都可以引用已出现的表)</text>
+<text x="213.6" y="504">│</text>
+<text x="28.8" y="520">实际场景:</text>
+<text x="45.6" y="536">连接条件通常是星型或雪花型</text>
+<text x="45.6" y="552">事实表引用维度表</text>
+<text x="45.6" y="568">有效排列数通常介于</text>
+<text x="205.2" y="568">n!/2</text>
+<text x="247.2" y="568">到</text>
+<text x="272.4" y="568">n!</text>
+<text x="297.6" y="568">之间</text>
+<text x="45.6" y="584">具体取决于依赖关系图的拓扑结构</text>
+</g></svg>

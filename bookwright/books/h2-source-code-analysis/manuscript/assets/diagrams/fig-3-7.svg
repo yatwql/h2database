@@ -1,15 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="300" viewBox="0 0 720 300">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="620" height="472" viewBox="0 0 620 472">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="244" y="10" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="24">┬───────┘</text>
-<rect x="244" y="36" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="50">┬───────┘</text>
-<rect x="244" y="62" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="76">┬───────┘</text>
-<rect x="244" y="88" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="102">┬───────┘</text>
-<rect x="244" y="114" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="128">┘</text>
-</g>
-</svg>
+<text x="196.8" y="24">┌──────────────┐</text>
+<text x="196.8" y="40">│</text>
+<text x="222" y="40">未初始化</text>
+<text x="331.2" y="40">│</text>
+<text x="196.8" y="56">│</text>
+<text x="222" y="56">(尚未创建)</text>
+<text x="331.2" y="56">│</text>
+<text x="196.8" y="72">└──────┬───────┘</text>
+<text x="255.6" y="88">│</text>
+<text x="272.4" y="88">Engine.init()</text>
+<text x="255.6" y="104">▼</text>
+<text x="196.8" y="120">┌──────────────┐</text>
+<text x="196.8" y="136">│</text>
+<text x="222" y="136">初始化中</text>
+<text x="331.2" y="136">│</text>
+<text x="196.8" y="152">│</text>
+<text x="222" y="152">init()</text>
+<text x="322.8" y="152">│─────────</text>
+<text x="415.2" y="152">若失败</text>
+<text x="474" y="152">→</text>
+<text x="490.8" y="152">抛出异常并回滚</text>
+<text x="196.8" y="168">└──────┬───────┘</text>
+<text x="255.6" y="184">│</text>
+<text x="272.4" y="184">init()</text>
+<text x="331.2" y="184">完成</text>
+<text x="255.6" y="200">▼</text>
+<text x="196.8" y="216">┌──────────────┐</text>
+<text x="196.8" y="232">│</text>
+<text x="222" y="232">运行中</text>
+<text x="331.2" y="232">│</text>
+<text x="196.8" y="248">│</text>
+<text x="222" y="248">open</text>
+<text x="322.8" y="248">│─────────</text>
+<text x="415.2" y="248">接受连接和</text>
+<text x="507.6" y="248">SQL</text>
+<text x="541.2" y="248">请求</text>
+<text x="196.8" y="264">└──────┬───────┘</text>
+<text x="255.6" y="280">│</text>
+<text x="272.4" y="280">Database.close()</text>
+<text x="255.6" y="296">▼</text>
+<text x="196.8" y="312">┌──────────────┐</text>
+<text x="196.8" y="328">│</text>
+<text x="222" y="328">关闭中</text>
+<text x="331.2" y="328">│</text>
+<text x="196.8" y="344">│</text>
+<text x="222" y="344">close()</text>
+<text x="322.8" y="344">│─────────</text>
+<text x="415.2" y="344">刷写</text>
+<text x="457.2" y="344">MVStore</text>
+<text x="524.4" y="344">→</text>
+<text x="541.2" y="344">释放资源</text>
+<text x="196.8" y="360">└──────┬───────┘</text>
+<text x="255.6" y="376">│</text>
+<text x="272.4" y="376">close()</text>
+<text x="339.6" y="376">完成</text>
+<text x="255.6" y="392">▼</text>
+<text x="196.8" y="408">┌──────────────┐</text>
+<text x="196.8" y="424">│</text>
+<text x="222" y="424">已关闭</text>
+<text x="331.2" y="424">│</text>
+<text x="196.8" y="440">│</text>
+<text x="222" y="440">closed</text>
+<text x="322.8" y="440">│─────────</text>
+<text x="415.2" y="440">不可再使用</text>
+<text x="196.8" y="456">└──────────────┘</text>
+</g></svg>

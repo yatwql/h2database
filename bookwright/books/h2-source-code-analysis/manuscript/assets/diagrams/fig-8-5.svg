@@ -1,39 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="924" viewBox="0 0 720 924">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="504" viewBox="0 0 612 504">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">parse = true (视图解析阶段)</text>
-<rect x="132" y="36" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">calculateBestPlan(true)</text>
-<rect x="188" y="62" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="76">testPlan(list, true)</text>
-<rect x="244" y="88" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="102">Plan.calculateCost(session, ..., true)</text>
-<rect x="300" y="114" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="128">isSelectCommand = true</text>
-<rect x="188" y="140" width="80" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="154">正常选择最优计划</text>
-<rect x="132" y="166" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="180">用途: 创建视图或子查询时的初始化</text>
-<rect x="76" y="192" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="206">parse = false (真实查询优化)</text>
-<rect x="132" y="218" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="232">calculateBestPlan(false)</text>
-<rect x="188" y="244" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="258">testPlan(list, false)</text>
-<rect x="244" y="270" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="284">Plan.calculateCost(session, ..., false)</text>
-<rect x="300" y="296" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="310">isSelectCommand = false</text>
-<rect x="132" y="322" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="336">后续操作:</text>
-<rect x="188" y="348" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="362">bestPlan.removeUnusableIndexConditions()</text>
-<rect x="188" y="374" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="388">linkJoin(topFilter, ...)</text>
-<rect x="188" y="400" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="414">设置 PlanItem</text>
-<rect x="76" y="426" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="440">getTopFilter() → 两种模式都返回配置好的 topFilter</text>
-</g>
-</svg>
+<text x="12" y="24">optimize()</text>
+<text x="104.4" y="24">方法的</text>
+<text x="163.2" y="24">parse</text>
+<text x="213.6" y="24">参数影响</text>
+<text x="213.6" y="40">│</text>
+<text x="28.8" y="56">optimize(boolean</text>
+<text x="171.6" y="56">parse)</text>
+<text x="45.6" y="72">│</text>
+<text x="45.6" y="88">├──</text>
+<text x="79.2" y="88">parse</text>
+<text x="129.6" y="88">=</text>
+<text x="146.4" y="88">true</text>
+<text x="188.4" y="88">(视图解析阶段)</text>
+<text x="45.6" y="104">│</text>
+<text x="96" y="104">│</text>
+<text x="45.6" y="120">│</text>
+<text x="96" y="120">├──</text>
+<text x="129.6" y="120">calculateBestPlan(true)</text>
+<text x="45.6" y="136">│</text>
+<text x="96" y="136">│</text>
+<text x="146.4" y="136">├──</text>
+<text x="180" y="136">testPlan(list,</text>
+<text x="306" y="136">true)</text>
+<text x="45.6" y="152">│</text>
+<text x="96" y="152">│</text>
+<text x="146.4" y="152">│</text>
+<text x="196.8" y="152">└──</text>
+<text x="230.4" y="152">Plan.calculateCost(session,</text>
+<text x="465.6" y="152">...,</text>
+<text x="507.6" y="152">true)</text>
+<text x="45.6" y="168">│</text>
+<text x="96" y="168">│</text>
+<text x="146.4" y="168">│</text>
+<text x="247.2" y="168">└──</text>
+<text x="280.8" y="168">isSelectCommand</text>
+<text x="415.2" y="168">=</text>
+<text x="432" y="168">true</text>
+<text x="45.6" y="184">│</text>
+<text x="96" y="184">│</text>
+<text x="146.4" y="184">│</text>
+<text x="289.2" y="184">→</text>
+<text x="306" y="184">跳过更新操作的代价检查</text>
+<text x="45.6" y="200">│</text>
+<text x="96" y="200">│</text>
+<text x="146.4" y="200">└──</text>
+<text x="180" y="200">正常选择最优计划</text>
+<text x="45.6" y="216">│</text>
+<text x="96" y="216">│</text>
+<text x="45.6" y="232">│</text>
+<text x="96" y="232">└──</text>
+<text x="129.6" y="232">用途:</text>
+<text x="180" y="232">创建视图或子查询时的初始化</text>
+<text x="45.6" y="248">│</text>
+<text x="146.4" y="248">只需生成基础计划结构,</text>
+<text x="331.2" y="248">不涉及实际执行</text>
+<text x="45.6" y="264">│</text>
+<text x="45.6" y="280">├──</text>
+<text x="79.2" y="280">parse</text>
+<text x="129.6" y="280">=</text>
+<text x="146.4" y="280">false</text>
+<text x="196.8" y="280">(真实查询优化)</text>
+<text x="45.6" y="296">│</text>
+<text x="96" y="296">│</text>
+<text x="45.6" y="312">│</text>
+<text x="96" y="312">├──</text>
+<text x="129.6" y="312">calculateBestPlan(false)</text>
+<text x="45.6" y="328">│</text>
+<text x="96" y="328">│</text>
+<text x="146.4" y="328">└──</text>
+<text x="180" y="328">testPlan(list,</text>
+<text x="306" y="328">false)</text>
+<text x="45.6" y="344">│</text>
+<text x="96" y="344">│</text>
+<text x="196.8" y="344">└──</text>
+<text x="230.4" y="344">Plan.calculateCost(session,</text>
+<text x="465.6" y="344">...,</text>
+<text x="507.6" y="344">false)</text>
+<text x="45.6" y="360">│</text>
+<text x="96" y="360">│</text>
+<text x="247.2" y="360">└──</text>
+<text x="280.8" y="360">isSelectCommand</text>
+<text x="415.2" y="360">=</text>
+<text x="432" y="360">false</text>
+<text x="45.6" y="376">│</text>
+<text x="96" y="376">│</text>
+<text x="289.2" y="376">→</text>
+<text x="306" y="376">考虑更新操作</text>
+<text x="415.2" y="376">(如</text>
+<text x="448.8" y="376">SELECT</text>
+<text x="507.6" y="376">FOR</text>
+<text x="541.2" y="376">UPDATE)</text>
+<text x="45.6" y="392">│</text>
+<text x="96" y="392">│</text>
+<text x="45.6" y="408">│</text>
+<text x="96" y="408">└──</text>
+<text x="129.6" y="408">后续操作:</text>
+<text x="45.6" y="424">│</text>
+<text x="146.4" y="424">├──</text>
+<text x="180" y="424">bestPlan.removeUnusableIndexConditions()</text>
+<text x="45.6" y="440">│</text>
+<text x="146.4" y="440">├──</text>
+<text x="180" y="440">linkJoin(topFilter,</text>
+<text x="348" y="440">...)</text>
+<text x="45.6" y="456">│</text>
+<text x="146.4" y="456">└──</text>
+<text x="180" y="456">设置</text>
+<text x="222" y="456">PlanItem</text>
+<text x="45.6" y="472">│</text>
+<text x="45.6" y="488">└──</text>
+<text x="79.2" y="488">getTopFilter()</text>
+<text x="205.2" y="488">→</text>
+<text x="222" y="488">两种模式都返回配置好的</text>
+<text x="415.2" y="488">topFilter</text>
+</g></svg>

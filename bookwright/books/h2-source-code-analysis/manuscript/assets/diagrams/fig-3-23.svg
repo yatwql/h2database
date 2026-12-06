@@ -1,17 +1,121 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="352" viewBox="0 0 720 352">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="620" height="712" viewBox="0 0 620 712">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">┘  └─────────┘  └─────────┘  └──────────┘</text>
-<rect x="216" y="36" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="50">┬───────┘</text>
-<rect x="216" y="62" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="76">┬───────┘</text>
-<rect x="216" y="88" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="102">┬───────┘</text>
-<rect x="216" y="114" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="128">┬───────┘</text>
-<rect x="216" y="140" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="224" y="154">┘</text>
-</g>
-</svg>
+<text x="12" y="24">时间线:</text>
+<text x="12" y="40">──────────────────────────────────────────────────────────────────────→</text>
+<text x="112.8" y="56">│</text>
+<text x="222" y="56">│</text>
+<text x="331.2" y="56">│</text>
+<text x="440.4" y="56">│</text>
+<text x="62.4" y="72">Commit</text>
+<text x="121.2" y="72">1</text>
+<text x="180" y="72">Commit</text>
+<text x="238.8" y="72">2</text>
+<text x="297.6" y="72">Commit</text>
+<text x="356.4" y="72">3</text>
+<text x="398.4" y="72">Checkpoint</text>
+<text x="87.6" y="88">│</text>
+<text x="205.2" y="88">│</text>
+<text x="322.8" y="88">│</text>
+<text x="432" y="88">│</text>
+<text x="87.6" y="104">▼</text>
+<text x="205.2" y="104">▼</text>
+<text x="322.8" y="104">▼</text>
+<text x="432" y="104">▼</text>
+<text x="37.2" y="120">┌─────────┐</text>
+<text x="146.4" y="120">┌─────────┐</text>
+<text x="255.6" y="120">┌─────────┐</text>
+<text x="364.8" y="120">┌──────────┐</text>
+<text x="37.2" y="136">│Chunk</text>
+<text x="96" y="136">A</text>
+<text x="121.2" y="136">│</text>
+<text x="146.4" y="136">│Chunk</text>
+<text x="205.2" y="136">B</text>
+<text x="230.4" y="136">│</text>
+<text x="255.6" y="136">│Chunk</text>
+<text x="314.4" y="136">C</text>
+<text x="339.6" y="136">│</text>
+<text x="364.8" y="136">│Chunk</text>
+<text x="423.6" y="136">D</text>
+<text x="457.2" y="136">│</text>
+<text x="37.2" y="152">│(commit</text>
+<text x="112.8" y="152">1)</text>
+<text x="138" y="152">│</text>
+<text x="163.2" y="152">│(commit</text>
+<text x="238.8" y="152">2)</text>
+<text x="264" y="152">│</text>
+<text x="289.2" y="152">│(commit</text>
+<text x="364.8" y="152">3)</text>
+<text x="390" y="152">│</text>
+<text x="415.2" y="152">│(元数据)</text>
+<text x="516" y="152">│</text>
+<text x="37.2" y="168">└─────────┘</text>
+<text x="146.4" y="168">└─────────┘</text>
+<text x="255.6" y="168">└─────────┘</text>
+<text x="364.8" y="168">└──────────┘</text>
+<text x="390" y="184">│</text>
+<text x="390" y="200">▼</text>
+<text x="331.2" y="216">更新</text>
+<text x="373.2" y="216">Meta</text>
+<text x="415.2" y="216">Root</text>
+<text x="331.2" y="232">Chunk</text>
+<text x="381.6" y="232">空间回收</text>
+<text x="12" y="264">Background</text>
+<text x="104.4" y="264">Writer</text>
+<text x="163.2" y="264">(后台</text>
+<text x="213.6" y="264">writer</text>
+<text x="272.4" y="264">线程):</text>
+<text x="163.2" y="280">┌──────────────┐</text>
+<text x="163.2" y="296">│</text>
+<text x="180" y="296">休眠</text>
+<text x="222" y="296">500ms</text>
+<text x="297.6" y="296">│</text>
+<text x="163.2" y="312">└──────┬───────┘</text>
+<text x="222" y="328">│</text>
+<text x="222" y="344">▼</text>
+<text x="163.2" y="360">┌──────────────┐</text>
+<text x="163.2" y="376">│</text>
+<text x="180" y="376">检查未提交的</text>
+<text x="306" y="376">│</text>
+<text x="163.2" y="392">│</text>
+<text x="180" y="392">变更数量</text>
+<text x="306" y="392">│────</text>
+<text x="356.4" y="392">若无</text>
+<text x="398.4" y="392">→</text>
+<text x="415.2" y="392">继续休眠</text>
+<text x="163.2" y="408">└──────┬───────┘</text>
+<text x="222" y="424">│</text>
+<text x="238.8" y="424">超过阈值</text>
+<text x="222" y="440">▼</text>
+<text x="163.2" y="456">┌──────────────┐</text>
+<text x="163.2" y="472">│</text>
+<text x="180" y="472">触发自动提交</text>
+<text x="306" y="472">│</text>
+<text x="163.2" y="488">│</text>
+<text x="180" y="488">(autoCommit)</text>
+<text x="297.6" y="488">│</text>
+<text x="163.2" y="504">└──────┬───────┘</text>
+<text x="222" y="520">│</text>
+<text x="222" y="536">▼</text>
+<text x="163.2" y="552">┌──────────────┐</text>
+<text x="163.2" y="568">│</text>
+<text x="180" y="568">写入变更到</text>
+<text x="272.4" y="568">Chunk│</text>
+<text x="163.2" y="584">│</text>
+<text x="180" y="584">标记</text>
+<text x="222" y="584">Pos=Last</text>
+<text x="297.6" y="584">│</text>
+<text x="163.2" y="600">└──────┬───────┘</text>
+<text x="222" y="616">│</text>
+<text x="222" y="632">▼</text>
+<text x="163.2" y="648">┌──────────────┐</text>
+<text x="163.2" y="664">│</text>
+<text x="180" y="664">定期</text>
+<text x="222" y="664">Checkpoint│</text>
+<text x="163.2" y="680">│</text>
+<text x="180" y="680">(每</text>
+<text x="213.6" y="680">30</text>
+<text x="238.8" y="680">秒)</text>
+<text x="306" y="680">│</text>
+<text x="163.2" y="696">└──────────────┘</text>
+</g></svg>

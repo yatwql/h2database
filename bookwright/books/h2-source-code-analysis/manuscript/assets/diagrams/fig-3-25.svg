@@ -1,13 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="679" height="552" viewBox="0 0 679 552">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="300" y="10" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="24">分配行ID (递增 long)</text>
-<rect x="300" y="36" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="50">MVPrimaryIndex.add(row)</text>
-<rect x="300" y="62" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="76">MVSecondaryIndex.add(row)</text>
-<rect x="300" y="88" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="102">获取行锁 (若启用了行锁)</text>
-</g>
-</svg>
+<text x="12" y="24">SQL:</text>
+<text x="54" y="24">INSERT</text>
+<text x="112.8" y="24">INTO</text>
+<text x="154.8" y="24">users</text>
+<text x="205.2" y="24">(id,</text>
+<text x="247.2" y="24">name,</text>
+<text x="297.6" y="24">email)</text>
+<text x="356.4" y="24">VALUES</text>
+<text x="415.2" y="24">(1,</text>
+<text x="448.8" y="24">'Alice',</text>
+<text x="524.4" y="24">'alice@test.com')</text>
+<text x="196.8" y="56">Parser.parseInsert()</text>
+<text x="247.2" y="72">│</text>
+<text x="247.2" y="88">▼</text>
+<text x="196.8" y="104">Insert.update()</text>
+<text x="247.2" y="120">│</text>
+<text x="247.2" y="136">▼</text>
+<text x="196.8" y="152">MVTable.addRow(row)</text>
+<text x="247.2" y="168">│</text>
+<text x="247.2" y="184">├──</text>
+<text x="280.8" y="184">分配行ID</text>
+<text x="356.4" y="184">(递增</text>
+<text x="406.8" y="184">long)</text>
+<text x="247.2" y="200">│</text>
+<text x="247.2" y="216">├──</text>
+<text x="280.8" y="216">MVPrimaryIndex.add(row)</text>
+<text x="247.2" y="232">│</text>
+<text x="297.6" y="232">│</text>
+<text x="247.2" y="248">│</text>
+<text x="297.6" y="248">▼</text>
+<text x="247.2" y="264">│</text>
+<text x="280.8" y="264">MVMap&lt;Long,</text>
+<text x="381.6" y="264">Row&gt;.put(1,</text>
+<text x="482.4" y="264">rowData)</text>
+<text x="247.2" y="280">│</text>
+<text x="297.6" y="280">│</text>
+<text x="247.2" y="296">│</text>
+<text x="297.6" y="296">▼</text>
+<text x="247.2" y="312">│</text>
+<text x="280.8" y="312">Row</text>
+<text x="314.4" y="312">→</text>
+<text x="331.2" y="312">RowDataType.write(row)</text>
+<text x="524.4" y="312">→</text>
+<text x="541.2" y="312">字节数组</text>
+<text x="247.2" y="328">│</text>
+<text x="297.6" y="328">│</text>
+<text x="247.2" y="344">│</text>
+<text x="297.6" y="344">▼</text>
+<text x="247.2" y="360">│</text>
+<text x="280.8" y="360">MVStore</text>
+<text x="348" y="360">写流程</text>
+<text x="406.8" y="360">(COW</text>
+<text x="448.8" y="360">+</text>
+<text x="465.6" y="360">Chunk</text>
+<text x="516" y="360">追加)</text>
+<text x="247.2" y="376">│</text>
+<text x="247.2" y="392">├──</text>
+<text x="280.8" y="392">MVSecondaryIndex.add(row)</text>
+<text x="247.2" y="408">│</text>
+<text x="297.6" y="408">│</text>
+<text x="247.2" y="424">│</text>
+<text x="297.6" y="424">▼</text>
+<text x="247.2" y="440">│</text>
+<text x="280.8" y="440">MVMap&lt;Value,</text>
+<text x="390" y="440">Long&gt;.put('Alice',</text>
+<text x="549.6" y="440">1)</text>
+<text x="247.2" y="456">│</text>
+<text x="280.8" y="456">MVMap&lt;Value,</text>
+<text x="390" y="456">Long&gt;.put('alice@test.com',</text>
+<text x="625.2" y="456">1)</text>
+<text x="247.2" y="472">│</text>
+<text x="247.2" y="488">└──</text>
+<text x="280.8" y="488">获取行锁</text>
+<text x="356.4" y="488">(若启用了行锁)</text>
+<text x="297.6" y="504">│</text>
+<text x="297.6" y="520">▼</text>
+<text x="280.8" y="536">MVMap&lt;Long,</text>
+<text x="381.6" y="536">Long&gt;.put(1,</text>
+<text x="490.8" y="536">sessionId)</text>
+</g></svg>

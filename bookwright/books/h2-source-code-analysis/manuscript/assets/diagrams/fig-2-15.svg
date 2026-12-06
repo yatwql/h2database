@@ -1,19 +1,197 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="404" viewBox="0 0 720 404">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="654" height="824" viewBox="0 0 654 824">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">┌───────────────</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">FilePathEncrypt.</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">│ │  FilePathEnc</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">│ │  FilePathDis</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">│ │  OS File Sys</text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="138" y="40">FilePath</text>
+<text x="213.6" y="40">策略模式注册与查找</text>
+<text x="583.2" y="40">│</text>
+<text x="12" y="56">│</text>
+<text x="574.8" y="56">│</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">注册机制</text>
+<text x="112.8" y="72">(静态初始化):</text>
+<text x="583.2" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="574.8" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="37.2" y="104">static</text>
+<text x="96" y="104">{</text>
+<text x="566.4" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="70.8" y="120">FilePath.register("file",</text>
+<text x="322.8" y="120">FilePathDisk.class);</text>
+<text x="574.8" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="70.8" y="136">FilePath.register("mem",</text>
+<text x="322.8" y="136">FilePathMem.class);</text>
+<text x="574.8" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="70.8" y="152">FilePath.register("nioMem",</text>
+<text x="322.8" y="152">FilePathNioMem.class);</text>
+<text x="574.8" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="70.8" y="168">FilePath.register("encrypt",</text>
+<text x="322.8" y="168">FilePathEncrypt.class);</text>
+<text x="574.8" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="70.8" y="184">FilePath.register("nioMapped",FilePathNioMapped.class);</text>
+<text x="574.8" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="70.8" y="200">FilePath.register("split",</text>
+<text x="322.8" y="200">FilePathSplit.class);</text>
+<text x="574.8" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="70.8" y="216">FilePath.register("async",</text>
+<text x="322.8" y="216">FilePathAsync.class);</text>
+<text x="574.8" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="70.8" y="232">FilePath.register("zip",</text>
+<text x="322.8" y="232">FilePathZip.class);</text>
+<text x="574.8" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="37.2" y="248">}</text>
+<text x="574.8" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="574.8" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="37.2" y="280">查找流程:</text>
+<text x="574.8" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="574.8" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="37.2" y="312">FilePath.get("encrypt://aes:password@file://./test.db")</text>
+<text x="574.8" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="62.4" y="328">│</text>
+<text x="574.8" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="62.4" y="344">①</text>
+<text x="79.2" y="344">解析</text>
+<text x="121.2" y="344">URL</text>
+<text x="154.8" y="344">scheme:</text>
+<text x="222" y="344">"encrypt"</text>
+<text x="574.8" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="62.4" y="360">②</text>
+<text x="79.2" y="360">从注册表查找:</text>
+<text x="196.8" y="360">encrypt</text>
+<text x="264" y="360">→</text>
+<text x="280.8" y="360">FilePathEncrypt.class</text>
+<text x="574.8" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="62.4" y="376">③</text>
+<text x="79.2" y="376">创建</text>
+<text x="121.2" y="376">FilePathEncrypt</text>
+<text x="255.6" y="376">实例</text>
+<text x="574.8" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="62.4" y="392">④</text>
+<text x="79.2" y="392">递归调用</text>
+<text x="154.8" y="392">FilePath.get("file://./test.db")</text>
+<text x="566.4" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="62.4" y="408">⑤</text>
+<text x="79.2" y="408">创建</text>
+<text x="121.2" y="408">FilePathDisk</text>
+<text x="230.4" y="408">实例作为底层</text>
+<text x="574.8" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="62.4" y="424">⑥</text>
+<text x="79.2" y="424">FilePathEncrypt</text>
+<text x="213.6" y="424">包装</text>
+<text x="255.6" y="424">FilePathDisk</text>
+<text x="574.8" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="62.4" y="440">│</text>
+<text x="574.8" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="62.4" y="456">返回:</text>
+<text x="112.8" y="456">FilePathEncrypt(FilePathDisk(test.db))</text>
+<text x="574.8" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="574.8" y="472">│</text>
+<text x="12" y="488">│</text>
+<text x="37.2" y="488">文件读写的装饰器链:</text>
+<text x="583.2" y="488">│</text>
+<text x="12" y="504">│</text>
+<text x="574.8" y="504">│</text>
+<text x="12" y="520">│</text>
+<text x="37.2" y="520">应用代码</text>
+<text x="583.2" y="520">│</text>
+<text x="12" y="536">│</text>
+<text x="62.4" y="536">│</text>
+<text x="574.8" y="536">│</text>
+<text x="12" y="552">│</text>
+<text x="62.4" y="552">▼</text>
+<text x="574.8" y="552">│</text>
+<text x="12" y="568">│</text>
+<text x="37.2" y="568">FilePathEncrypt.newChannel()</text>
+<text x="583.2" y="568">│</text>
+<text x="12" y="584">│</text>
+<text x="62.4" y="584">│</text>
+<text x="87.6" y="584">读写操作自动进行</text>
+<text x="230.4" y="584">AES</text>
+<text x="264" y="584">加解密</text>
+<text x="583.2" y="584">│</text>
+<text x="12" y="600">│</text>
+<text x="62.4" y="600">▼</text>
+<text x="574.8" y="600">│</text>
+<text x="12" y="616">│</text>
+<text x="37.2" y="616">FilePathDisk.newChannel()</text>
+<text x="583.2" y="616">│</text>
+<text x="12" y="632">│</text>
+<text x="62.4" y="632">│</text>
+<text x="87.6" y="632">java.nio.channels.FileChannel</text>
+<text x="574.8" y="632">│</text>
+<text x="12" y="648">│</text>
+<text x="62.4" y="648">▼</text>
+<text x="574.8" y="648">│</text>
+<text x="12" y="664">│</text>
+<text x="37.2" y="664">OS</text>
+<text x="62.4" y="664">File</text>
+<text x="104.4" y="664">System</text>
+<text x="574.8" y="664">│</text>
+<text x="12" y="680">│</text>
+<text x="574.8" y="680">│</text>
+<text x="12" y="696">│</text>
+<text x="37.2" y="696">关键类文件大小:</text>
+<text x="583.2" y="696">│</text>
+<text x="12" y="712">│</text>
+<text x="37.2" y="712">org/h2/store/fs/FilePath.java</text>
+<text x="364.8" y="712">(约</text>
+<text x="398.4" y="712">350</text>
+<text x="432" y="712">行)</text>
+<text x="566.4" y="712">│</text>
+<text x="12" y="728">│</text>
+<text x="37.2" y="728">org/h2/store/fs/disk/FilePathDisk.java</text>
+<text x="406.8" y="728">(约</text>
+<text x="440.4" y="728">500</text>
+<text x="474" y="728">行)</text>
+<text x="608.4" y="728">│</text>
+<text x="12" y="744">│</text>
+<text x="37.2" y="744">org/h2/store/fs/encrypt/FilePathEncrypt.java</text>
+<text x="432" y="744">(约</text>
+<text x="465.6" y="744">100</text>
+<text x="499.2" y="744">行)</text>
+<text x="633.6" y="744">│</text>
+<text x="12" y="760">│</text>
+<text x="37.2" y="760">org/h2/store/fs/FileBase.java</text>
+<text x="364.8" y="760">(约</text>
+<text x="398.4" y="760">100</text>
+<text x="432" y="760">行)</text>
+<text x="566.4" y="760">│</text>
+<text x="12" y="776">│</text>
+<text x="37.2" y="776">org/h2/store/FileStore.java</text>
+<text x="364.8" y="776">(约</text>
+<text x="398.4" y="776">500</text>
+<text x="432" y="776">行)</text>
+<text x="566.4" y="776">│</text>
+<text x="12" y="792">│</text>
+<text x="37.2" y="792">org/h2/store/FileLock.java</text>
+<text x="364.8" y="792">(约</text>
+<text x="398.4" y="792">500</text>
+<text x="432" y="792">行)</text>
+<text x="566.4" y="792">│</text>
+<text x="12" y="808">└─────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

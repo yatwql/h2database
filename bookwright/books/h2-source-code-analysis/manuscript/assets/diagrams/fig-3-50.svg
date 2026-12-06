@@ -1,23 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="508" viewBox="0 0 720 508">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="461" height="728" viewBox="0 0 461 728">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="160" y="10" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="24">┬────────┘</text>
-<rect x="160" y="36" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="50">┬────────┘</text>
-<rect x="160" y="62" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="168" y="76">┬────────┘</text>
-<rect x="76" y="88" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">┬─────┘ └────┬────┘  └──────┬──────┘</text>
-<rect x="76" y="114" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="128">┘ └────┬────┘        │</text>
-<rect x="132" y="140" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="154">┬──────────┘</text>
-<rect x="132" y="166" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="180">┬──────────┘</text>
-<rect x="132" y="192" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="206">┬──────────┘</text>
-<rect x="48" y="218" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="56" y="232">┘ └─────────┘ └─────┘</text>
-</g>
-</svg>
+<text x="171.6" y="24">用户应用程序</text>
+<text x="205.2" y="40">│</text>
+<text x="129.6" y="56">┌────────┴────────┐</text>
+<text x="129.6" y="72">│</text>
+<text x="163.2" y="72">org.h2.jdbc</text>
+<text x="280.8" y="72">│</text>
+<text x="306" y="72">JDBC</text>
+<text x="348" y="72">标准接口实现</text>
+<text x="129.6" y="88">└────────┬────────┘</text>
+<text x="205.2" y="104">│</text>
+<text x="129.6" y="120">┌────────┴────────┐</text>
+<text x="129.6" y="136">│</text>
+<text x="146.4" y="136">org.h2.server</text>
+<text x="280.8" y="136">│</text>
+<text x="306" y="136">多协议服务器</text>
+<text x="129.6" y="152">└────────┬────────┘</text>
+<text x="205.2" y="168">│</text>
+<text x="129.6" y="184">┌────────┴────────┐</text>
+<text x="129.6" y="200">│</text>
+<text x="146.4" y="200">org.h2.engine</text>
+<text x="280.8" y="200">│</text>
+<text x="306" y="200">引擎核心</text>
+<text x="129.6" y="216">└────────┬────────┘</text>
+<text x="205.2" y="232">│</text>
+<text x="87.6" y="248">┌─────────────┼──────────────┐</text>
+<text x="87.6" y="264">│</text>
+<text x="205.2" y="264">│</text>
+<text x="331.2" y="264">│</text>
+<text x="37.2" y="280">┌─────┴─────┐</text>
+<text x="154.8" y="280">┌────┴────┐</text>
+<text x="264" y="280">┌──────┴──────┐</text>
+<text x="37.2" y="296">│</text>
+<text x="54" y="296">command</text>
+<text x="138" y="296">│</text>
+<text x="154.8" y="296">│</text>
+<text x="180" y="296">table</text>
+<text x="238.8" y="296">│</text>
+<text x="264" y="296">│</text>
+<text x="280.8" y="296">constraint</text>
+<text x="381.6" y="296">│</text>
+<text x="37.2" y="312">└─────┬─────┘</text>
+<text x="154.8" y="312">└────┬────┘</text>
+<text x="264" y="312">└──────┬──────┘</text>
+<text x="87.6" y="328">│</text>
+<text x="196.8" y="328">│</text>
+<text x="322.8" y="328">│</text>
+<text x="37.2" y="344">┌─────┴─────┐</text>
+<text x="154.8" y="344">┌────┴────┐</text>
+<text x="314.4" y="344">│</text>
+<text x="37.2" y="360">│expression</text>
+<text x="138" y="360">│</text>
+<text x="154.8" y="360">│</text>
+<text x="180" y="360">index</text>
+<text x="238.8" y="360">│</text>
+<text x="314.4" y="360">│</text>
+<text x="37.2" y="376">└───────────┘</text>
+<text x="154.8" y="376">└────┬────┘</text>
+<text x="314.4" y="376">│</text>
+<text x="196.8" y="392">│</text>
+<text x="314.4" y="392">│</text>
+<text x="129.6" y="408">┌───────┴──────────────┘</text>
+<text x="129.6" y="424">│</text>
+<text x="87.6" y="440">┌────┴──────────┐</text>
+<text x="87.6" y="456">│</text>
+<text x="104.4" y="456">mvstore.tx</text>
+<text x="222" y="456">│</text>
+<text x="247.2" y="456">事务引擎</text>
+<text x="87.6" y="472">└────┬──────────┘</text>
+<text x="129.6" y="488">│</text>
+<text x="87.6" y="504">┌────┴──────────┐</text>
+<text x="87.6" y="520">│</text>
+<text x="104.4" y="520">mvstore.db</text>
+<text x="222" y="520">│</text>
+<text x="247.2" y="520">关系→键值桥接</text>
+<text x="87.6" y="536">└────┬──────────┘</text>
+<text x="129.6" y="552">│</text>
+<text x="87.6" y="568">┌────┴──────────┐</text>
+<text x="87.6" y="584">│</text>
+<text x="104.4" y="584">mvstore</text>
+<text x="222" y="584">│</text>
+<text x="247.2" y="584">键值存储引擎</text>
+<text x="87.6" y="600">└────┬──────────┘</text>
+<text x="129.6" y="616">│</text>
+<text x="37.2" y="632">┌──────────┼──────────┐</text>
+<text x="37.2" y="648">│</text>
+<text x="129.6" y="648">│</text>
+<text x="222" y="648">│</text>
+<text x="12" y="664">┌──┴──┐</text>
+<text x="87.6" y="664">┌────┴────┐</text>
+<text x="188.4" y="664">┌──┴──┐</text>
+<text x="12" y="680">│value│</text>
+<text x="87.6" y="680">│</text>
+<text x="104.4" y="680">store</text>
+<text x="171.6" y="680">│</text>
+<text x="188.4" y="680">│</text>
+<text x="205.2" y="680">util│</text>
+<text x="12" y="696">│result│</text>
+<text x="87.6" y="696">│</text>
+<text x="104.4" y="696">store.fs│</text>
+<text x="188.4" y="696">│</text>
+<text x="238.8" y="696">│</text>
+<text x="12" y="712">└──────┘</text>
+<text x="87.6" y="712">└─────────┘</text>
+<text x="188.4" y="712">└─────┘</text>
+</g></svg>

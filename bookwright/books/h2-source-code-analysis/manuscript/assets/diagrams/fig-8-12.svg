@@ -1,51 +1,151 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1236" viewBox="0 0 720 1236">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="562" height="600" viewBox="0 0 562 600">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">1. 构造 Optimizer 对象</text>
-<rect x="132" y="36" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">filters[]: 参与连接的所有 TableFilter</text>
-<rect x="132" y="62" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="76">condition: 完整 WHERE 表达式树</text>
-<rect x="132" y="88" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="102">session: 会话上下文 (含统计信息)</text>
-<rect x="76" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="128">2. optimizer.optimize()  →  calculateBestPlan(</text>
-<rect x="188" y="140" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="154">单表  → testPlan()</text>
-<rect x="244" y="166" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="180">Plan.calculateCost() → PlanItem 填充</text>
-<rect x="188" y="192" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="206">2-7表 → calculateBruteForceAll()</text>
-<rect x="244" y="218" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="232">Permutations 生成 n! 种排列</text>
-<rect x="272" y="244" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="280" y="258">每排列: new Plan → calculateCost()</text>
-<rect x="188" y="270" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="284">≥8表 → 混合 + 遗传算法</text>
-<rect x="244" y="296" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="310">calculateBruteForceSome()</text>
-<rect x="244" y="322" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="336">calculateGenetic()</text>
-<rect x="132" y="348" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="362">结果: bestPlan (代价最低)</text>
-<rect x="76" y="374" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="388">3. 计划落地</text>
-<rect x="132" y="400" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="414">topFilter = bestPlan.filters[0]</text>
-<rect x="132" y="426" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="440">linkJoin(topFilter, bestPlan.filters[1..n])</text>
-<rect x="132" y="452" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="466">设置每个 TableFilter 的 PlanItem</text>
-<rect x="76" y="478" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="492">4. 执行阶段</text>
-<rect x="132" y="504" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="518">topFilter.next() 循环</text>
-<rect x="188" y="530" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="544">cursor.find() → 索引定位</text>
-<rect x="188" y="556" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="570">cursor.next() → 行迭代</text>
-<rect x="188" y="582" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="596">join.next() → 内表嵌套循环</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">Select.preparePlan()</text>
+<text x="45.6" y="56">│</text>
+<text x="45.6" y="72">├──</text>
+<text x="79.2" y="72">1.</text>
+<text x="104.4" y="72">构造</text>
+<text x="146.4" y="72">Optimizer</text>
+<text x="230.4" y="72">对象</text>
+<text x="45.6" y="88">│</text>
+<text x="104.4" y="88">new</text>
+<text x="138" y="88">Optimizer(filters,</text>
+<text x="297.6" y="88">condition,</text>
+<text x="390" y="88">session)</text>
+<text x="45.6" y="104">│</text>
+<text x="104.4" y="104">│</text>
+<text x="45.6" y="120">│</text>
+<text x="104.4" y="120">├──</text>
+<text x="138" y="120">filters[]:</text>
+<text x="230.4" y="120">参与连接的所有</text>
+<text x="356.4" y="120">TableFilter</text>
+<text x="45.6" y="136">│</text>
+<text x="104.4" y="136">├──</text>
+<text x="138" y="136">condition:</text>
+<text x="230.4" y="136">完整</text>
+<text x="272.4" y="136">WHERE</text>
+<text x="322.8" y="136">表达式树</text>
+<text x="45.6" y="152">│</text>
+<text x="104.4" y="152">└──</text>
+<text x="138" y="152">session:</text>
+<text x="213.6" y="152">会话上下文</text>
+<text x="306" y="152">(含统计信息)</text>
+<text x="45.6" y="168">│</text>
+<text x="45.6" y="184">├──</text>
+<text x="79.2" y="184">2.</text>
+<text x="104.4" y="184">optimizer.optimize()</text>
+<text x="289.2" y="184">→</text>
+<text x="314.4" y="184">calculateBestPlan()</text>
+<text x="45.6" y="200">│</text>
+<text x="104.4" y="200">│</text>
+<text x="45.6" y="216">│</text>
+<text x="104.4" y="216">│</text>
+<text x="129.6" y="216">策略选择</text>
+<text x="205.2" y="216">(根据表数量):</text>
+<text x="45.6" y="232">│</text>
+<text x="104.4" y="232">│</text>
+<text x="146.4" y="232">├──</text>
+<text x="180" y="232">单表</text>
+<text x="230.4" y="232">→</text>
+<text x="247.2" y="232">testPlan()</text>
+<text x="45.6" y="248">│</text>
+<text x="104.4" y="248">│</text>
+<text x="146.4" y="248">│</text>
+<text x="196.8" y="248">└──</text>
+<text x="230.4" y="248">Plan.calculateCost()</text>
+<text x="406.8" y="248">→</text>
+<text x="423.6" y="248">PlanItem</text>
+<text x="499.2" y="248">填充</text>
+<text x="45.6" y="264">│</text>
+<text x="104.4" y="264">│</text>
+<text x="146.4" y="264">│</text>
+<text x="45.6" y="280">│</text>
+<text x="104.4" y="280">│</text>
+<text x="146.4" y="280">├──</text>
+<text x="180" y="280">2-7表</text>
+<text x="230.4" y="280">→</text>
+<text x="247.2" y="280">calculateBruteForceAll()</text>
+<text x="45.6" y="296">│</text>
+<text x="104.4" y="296">│</text>
+<text x="146.4" y="296">│</text>
+<text x="196.8" y="296">└──</text>
+<text x="230.4" y="296">Permutations</text>
+<text x="339.6" y="296">生成</text>
+<text x="381.6" y="296">n!</text>
+<text x="406.8" y="296">种排列</text>
+<text x="45.6" y="312">│</text>
+<text x="104.4" y="312">│</text>
+<text x="146.4" y="312">│</text>
+<text x="230.4" y="312">└──</text>
+<text x="264" y="312">每排列:</text>
+<text x="331.2" y="312">new</text>
+<text x="364.8" y="312">Plan</text>
+<text x="406.8" y="312">→</text>
+<text x="423.6" y="312">calculateCost()</text>
+<text x="45.6" y="328">│</text>
+<text x="104.4" y="328">│</text>
+<text x="146.4" y="328">│</text>
+<text x="45.6" y="344">│</text>
+<text x="104.4" y="344">│</text>
+<text x="146.4" y="344">└──</text>
+<text x="180" y="344">≥8表</text>
+<text x="222" y="344">→</text>
+<text x="238.8" y="344">混合</text>
+<text x="280.8" y="344">+</text>
+<text x="297.6" y="344">遗传算法</text>
+<text x="45.6" y="360">│</text>
+<text x="104.4" y="360">│</text>
+<text x="196.8" y="360">├──</text>
+<text x="230.4" y="360">calculateBruteForceSome()</text>
+<text x="45.6" y="376">│</text>
+<text x="104.4" y="376">│</text>
+<text x="196.8" y="376">└──</text>
+<text x="230.4" y="376">calculateGenetic()</text>
+<text x="45.6" y="392">│</text>
+<text x="104.4" y="392">│</text>
+<text x="45.6" y="408">│</text>
+<text x="104.4" y="408">└──</text>
+<text x="138" y="408">结果:</text>
+<text x="188.4" y="408">bestPlan</text>
+<text x="264" y="408">(代价最低)</text>
+<text x="45.6" y="424">│</text>
+<text x="45.6" y="440">├──</text>
+<text x="79.2" y="440">3.</text>
+<text x="104.4" y="440">计划落地</text>
+<text x="45.6" y="456">│</text>
+<text x="104.4" y="456">├──</text>
+<text x="138" y="456">topFilter</text>
+<text x="222" y="456">=</text>
+<text x="238.8" y="456">bestPlan.filters[0]</text>
+<text x="45.6" y="472">│</text>
+<text x="104.4" y="472">├──</text>
+<text x="138" y="472">linkJoin(topFilter,</text>
+<text x="306" y="472">bestPlan.filters[1..n])</text>
+<text x="45.6" y="488">│</text>
+<text x="104.4" y="488">└──</text>
+<text x="138" y="488">设置每个</text>
+<text x="213.6" y="488">TableFilter</text>
+<text x="314.4" y="488">的</text>
+<text x="339.6" y="488">PlanItem</text>
+<text x="45.6" y="504">│</text>
+<text x="45.6" y="520">└──</text>
+<text x="79.2" y="520">4.</text>
+<text x="104.4" y="520">执行阶段</text>
+<text x="104.4" y="536">└──</text>
+<text x="138" y="536">topFilter.next()</text>
+<text x="280.8" y="536">循环</text>
+<text x="154.8" y="552">├──</text>
+<text x="188.4" y="552">cursor.find()</text>
+<text x="306" y="552">→</text>
+<text x="322.8" y="552">索引定位</text>
+<text x="154.8" y="568">├──</text>
+<text x="188.4" y="568">cursor.next()</text>
+<text x="306" y="568">→</text>
+<text x="322.8" y="568">行迭代</text>
+<text x="154.8" y="584">└──</text>
+<text x="188.4" y="584">join.next()</text>
+<text x="289.2" y="584">→</text>
+<text x="306" y="584">内表嵌套循环</text>
+</g></svg>

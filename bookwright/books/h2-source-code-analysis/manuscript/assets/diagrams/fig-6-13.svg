@@ -1,31 +1,187 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="716" viewBox="0 0 720 716">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="712" viewBox="0 0 587 712">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">写线程执行 put() 操作时类</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">│               </text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">│               </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">│ 二分查找下降        </text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">│ 创建可变副本        </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="778" y="52">│ 分裂为中位键+左右页  │ </text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="928" y="52">│ 封装新根引用      │ </text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1078" y="52">│ 原子提交          </text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="1228" y="52">│     │         </text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">写线程执行</text>
+<text x="104.4" y="24">put()</text>
+<text x="154.8" y="24">操作时类之间的交互时序：</text>
+<text x="28.8" y="56">MVMap</text>
+<text x="188.4" y="56">Page</text>
+<text x="348" y="56">RootReference</text>
+<text x="516" y="56">MVStore</text>
+<text x="45.6" y="72">│</text>
+<text x="205.2" y="72">│</text>
+<text x="390" y="72">│</text>
+<text x="549.6" y="72">│</text>
+<text x="45.6" y="88">│</text>
+<text x="70.8" y="88">flushAndGetRoot</text>
+<text x="205.2" y="88">│</text>
+<text x="390" y="88">│</text>
+<text x="549.6" y="88">│</text>
+<text x="45.6" y="104">│</text>
+<text x="62.4" y="104">────────────────▶│</text>
+<text x="390" y="104">│</text>
+<text x="549.6" y="104">│</text>
+<text x="45.6" y="120">│</text>
+<text x="205.2" y="120">│</text>
+<text x="390" y="120">│</text>
+<text x="549.6" y="120">│</text>
+<text x="45.6" y="136">│</text>
+<text x="70.8" y="136">getRoot()</text>
+<text x="205.2" y="136">│</text>
+<text x="390" y="136">│</text>
+<text x="549.6" y="136">│</text>
+<text x="45.6" y="152">│</text>
+<text x="62.4" y="152">─────────────────────────────────────▶│</text>
+<text x="541.2" y="152">│</text>
+<text x="45.6" y="168">│</text>
+<text x="70.8" y="168">return</text>
+<text x="129.6" y="168">oldRef</text>
+<text x="205.2" y="168">│</text>
+<text x="390" y="168">│</text>
+<text x="549.6" y="168">│</text>
+<text x="45.6" y="184">│</text>
+<text x="62.4" y="184">◀─────────────────────────────────────│</text>
+<text x="541.2" y="184">│</text>
+<text x="45.6" y="200">│</text>
+<text x="205.2" y="200">│</text>
+<text x="390" y="200">│</text>
+<text x="549.6" y="200">│</text>
+<text x="45.6" y="216">│</text>
+<text x="70.8" y="216">traverseDown</text>
+<text x="205.2" y="216">│</text>
+<text x="390" y="216">│</text>
+<text x="549.6" y="216">│</text>
+<text x="45.6" y="232">│</text>
+<text x="62.4" y="232">────────────────▶│</text>
+<text x="222" y="232">二分查找下降</text>
+<text x="398.4" y="232">│</text>
+<text x="558" y="232">│</text>
+<text x="45.6" y="248">│</text>
+<text x="62.4" y="248">return</text>
+<text x="121.2" y="248">CursorPos</text>
+<text x="205.2" y="248">│</text>
+<text x="390" y="248">│</text>
+<text x="549.6" y="248">│</text>
+<text x="45.6" y="264">│</text>
+<text x="62.4" y="264">◀───────────────</text>
+<text x="205.2" y="264">│</text>
+<text x="390" y="264">│</text>
+<text x="549.6" y="264">│</text>
+<text x="45.6" y="280">│</text>
+<text x="205.2" y="280">│</text>
+<text x="390" y="280">│</text>
+<text x="549.6" y="280">│</text>
+<text x="45.6" y="296">│</text>
+<text x="70.8" y="296">copy()</text>
+<text x="205.2" y="296">│</text>
+<text x="390" y="296">│</text>
+<text x="549.6" y="296">│</text>
+<text x="45.6" y="312">│</text>
+<text x="62.4" y="312">────────────────▶│</text>
+<text x="222" y="312">创建可变副本</text>
+<text x="398.4" y="312">│</text>
+<text x="558" y="312">│</text>
+<text x="45.6" y="328">│</text>
+<text x="62.4" y="328">◀───</text>
+<text x="104.4" y="328">Page'</text>
+<text x="154.8" y="328">─────│</text>
+<text x="381.6" y="328">│</text>
+<text x="541.2" y="328">│</text>
+<text x="45.6" y="344">│</text>
+<text x="205.2" y="344">│</text>
+<text x="390" y="344">│</text>
+<text x="549.6" y="344">│</text>
+<text x="45.6" y="360">│</text>
+<text x="70.8" y="360">[split()</text>
+<text x="146.4" y="360">可选]</text>
+<text x="205.2" y="360">│</text>
+<text x="390" y="360">│</text>
+<text x="549.6" y="360">│</text>
+<text x="45.6" y="376">│</text>
+<text x="62.4" y="376">────────────────▶│</text>
+<text x="222" y="376">分裂为中位键+左右页</text>
+<text x="398.4" y="376">│</text>
+<text x="558" y="376">│</text>
+<text x="45.6" y="392">│</text>
+<text x="62.4" y="392">◀───</text>
+<text x="104.4" y="392">split</text>
+<text x="154.8" y="392">─────│</text>
+<text x="381.6" y="392">│</text>
+<text x="541.2" y="392">│</text>
+<text x="45.6" y="408">│</text>
+<text x="205.2" y="408">│</text>
+<text x="390" y="408">│</text>
+<text x="549.6" y="408">│</text>
+<text x="45.6" y="424">│</text>
+<text x="70.8" y="424">newRootRef()</text>
+<text x="205.2" y="424">│</text>
+<text x="390" y="424">│</text>
+<text x="549.6" y="424">│</text>
+<text x="45.6" y="440">│</text>
+<text x="62.4" y="440">─────────────────────────────────────▶│</text>
+<text x="398.4" y="440">封装新根引用</text>
+<text x="549.6" y="440">│</text>
+<text x="45.6" y="456">│</text>
+<text x="62.4" y="456">◀──</text>
+<text x="96" y="456">newRef</text>
+<text x="154.8" y="456">─────│</text>
+<text x="381.6" y="456">│</text>
+<text x="541.2" y="456">│</text>
+<text x="45.6" y="472">│</text>
+<text x="205.2" y="472">│</text>
+<text x="390" y="472">│</text>
+<text x="549.6" y="472">│</text>
+<text x="45.6" y="488">│</text>
+<text x="70.8" y="488">CAS(root,oldRef,newRef)</text>
+<text x="390" y="488">│</text>
+<text x="549.6" y="488">│</text>
+<text x="45.6" y="504">│</text>
+<text x="62.4" y="504">─────────────────────────────────────▶│</text>
+<text x="398.4" y="504">原子提交</text>
+<text x="549.6" y="504">│</text>
+<text x="45.6" y="520">│</text>
+<text x="205.2" y="520">│</text>
+<text x="390" y="520">│</text>
+<text x="549.6" y="520">│</text>
+<text x="45.6" y="536">│</text>
+<text x="70.8" y="536">[commit()</text>
+<text x="154.8" y="536">可选]</text>
+<text x="205.2" y="536">│</text>
+<text x="390" y="536">│</text>
+<text x="549.6" y="536">│</text>
+<text x="45.6" y="552">│</text>
+<text x="62.4" y="552">───────────────────────────────────────────────────────▶│</text>
+<text x="45.6" y="568">│</text>
+<text x="205.2" y="568">│</text>
+<text x="390" y="568">│</text>
+<text x="549.6" y="568">│</text>
+<text x="45.6" y="584">│</text>
+<text x="70.8" y="584">return</text>
+<text x="205.2" y="584">│</text>
+<text x="390" y="584">│</text>
+<text x="549.6" y="584">│</text>
+<text x="45.6" y="600">│</text>
+<text x="62.4" y="600">◀────</text>
+<text x="112.8" y="600">完成</text>
+<text x="154.8" y="600">─────│</text>
+<text x="381.6" y="600">│</text>
+<text x="541.2" y="600">│</text>
+<text x="28.8" y="632">关键点:</text>
+<text x="45.6" y="648">-</text>
+<text x="62.4" y="648">Page</text>
+<text x="104.4" y="648">负责数据存储和</text>
+<text x="230.4" y="648">COW</text>
+<text x="264" y="648">副本创建</text>
+<text x="45.6" y="664">-</text>
+<text x="62.4" y="664">RootReference</text>
+<text x="180" y="664">封装不可变根引用</text>
+<text x="45.6" y="680">-</text>
+<text x="62.4" y="680">MVMap</text>
+<text x="112.8" y="680">协调整个流程并执行</text>
+<text x="272.4" y="680">CAS</text>
+<text x="45.6" y="696">-</text>
+<text x="62.4" y="696">MVStore</text>
+<text x="129.6" y="696">在</text>
+<text x="154.8" y="696">commit()</text>
+<text x="230.4" y="696">时最终持久化到磁盘</text>
+</g></svg>

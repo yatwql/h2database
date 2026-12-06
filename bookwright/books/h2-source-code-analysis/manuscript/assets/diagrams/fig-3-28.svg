@@ -1,19 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="404" viewBox="0 0 720 404">
-<desc>Generated from the manuscript figure: structural flow.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="472" viewBox="0 0 604 472">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="28" y="52">场景: 事务 T1 和 T2 同</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="178" y="52">│          T1 提交</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="328" y="52">│          TxDec</text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="478" y="52">写写冲突！           </text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
-<text x="628" y="52">T2 抛出异常:        </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
-</g>
-</svg>
+<text x="12" y="24">场景:</text>
+<text x="62.4" y="24">事务</text>
+<text x="104.4" y="24">T1</text>
+<text x="129.6" y="24">和</text>
+<text x="154.8" y="24">T2</text>
+<text x="180" y="24">同时修改同一行</text>
+<text x="306" y="24">R</text>
+<text x="12" y="56">时间线:</text>
+<text x="12" y="72">T1:</text>
+<text x="45.6" y="72">──────BEGIN──────R.update()──────COMMIT──────</text>
+<text x="196.8" y="88">│</text>
+<text x="331.2" y="88">│</text>
+<text x="196.8" y="104">│</text>
+<text x="331.2" y="104">▼</text>
+<text x="196.8" y="120">│</text>
+<text x="289.2" y="120">T1</text>
+<text x="314.4" y="120">提交成功</text>
+<text x="196.8" y="136">│</text>
+<text x="289.2" y="136">(写入</text>
+<text x="339.6" y="136">version_R_v2)</text>
+<text x="196.8" y="152">│</text>
+<text x="12" y="168">T2:</text>
+<text x="45.6" y="168">──────BEGIN───────────R.update()──────COMMIT──────</text>
+<text x="230.4" y="184">│</text>
+<text x="364.8" y="184">│</text>
+<text x="230.4" y="200">│</text>
+<text x="364.8" y="200">▼</text>
+<text x="230.4" y="216">│</text>
+<text x="322.8" y="216">TxDecisionMaker</text>
+<text x="457.2" y="216">检测:</text>
+<text x="230.4" y="232">│</text>
+<text x="322.8" y="232">version_R_v2.ownerTxnId</text>
+<text x="230.4" y="248">│</text>
+<text x="322.8" y="248">=</text>
+<text x="339.6" y="248">T1</text>
+<text x="364.8" y="248">≠</text>
+<text x="381.6" y="248">T2</text>
+<text x="230.4" y="264">│</text>
+<text x="322.8" y="264">v2.committed</text>
+<text x="432" y="264">=</text>
+<text x="448.8" y="264">true</text>
+<text x="230.4" y="280">│</text>
+<text x="322.8" y="280">v2.commitTimestamp</text>
+<text x="482.4" y="280">&gt;</text>
+<text x="499.2" y="280">T2.snapshot</text>
+<text x="230.4" y="296">│</text>
+<text x="322.8" y="296">→</text>
+<text x="339.6" y="296">写写冲突！</text>
+<text x="230.4" y="312">│</text>
+<text x="230.4" y="328">▼</text>
+<text x="180" y="344">T2</text>
+<text x="205.2" y="344">抛出异常:</text>
+<text x="180" y="360">"Concurrent</text>
+<text x="280.8" y="360">update</text>
+<text x="339.6" y="360">to</text>
+<text x="364.8" y="360">table</text>
+<text x="415.2" y="360">xxx"</text>
+<text x="180" y="376">事务</text>
+<text x="222" y="376">T2</text>
+<text x="247.2" y="376">必须回滚重试</text>
+<text x="12" y="408">避免冲突的策略:</text>
+<text x="28.8" y="424">1.</text>
+<text x="54" y="424">SELECT</text>
+<text x="112.8" y="424">...</text>
+<text x="146.4" y="424">FOR</text>
+<text x="180" y="424">UPDATE</text>
+<text x="238.8" y="424">(悲观锁)</text>
+<text x="28.8" y="440">2.</text>
+<text x="54" y="440">使用可串行化隔离级别</text>
+<text x="230.4" y="440">(SI</text>
+<text x="264" y="440">+</text>
+<text x="280.8" y="440">冲突检测)</text>
+<text x="28.8" y="456">3.</text>
+<text x="54" y="456">应用层重试机制</text>
+</g></svg>
