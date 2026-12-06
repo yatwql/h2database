@@ -623,7 +623,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | `books/<书标识>/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
 | `books/<书标识>/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
 | `books/<书标识>/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
-| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希）+ 只读正文；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
+| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希 + `companions` 与 `batch`）+ 只读正文；`batch` 记手稿摘要与合并稿摘要，两半靠它证明出自同一次构建，`verify` 会重算并拒绝指向另一批的伙伴；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
 | `logs/check-<档位>-<YYYY-MM-DD>.{log,jsonl}` | 当天的运行日记（每次追加一段带表头的输出）与同名摘要行（`git{commit,dirty}`、每步 `argv`、pytest 计数、`log_offset/log_len`） | 按 `logging.retention_days` 整日清理 |
 | `books/<书标识>/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
 | `dist/pdf-font-merge.json` | 字体焊接的判决：逐版 PDF 的「是否生效 / 原因 / 用到的 Type3 码位」。`render/pdf_font_merge.record()` 每跑一遍（开关关闭时也一样）写在自己那份 PDF 旁边，`lib/_stages.weld_lines()` 读它在产物块里打印「焊接：…」一行——焊接跑在渲染步骤里，而产物块在 `lib`，`lib` 又不 import 渲染器，所以判决只能以文件跨层，不做第二次判断 | 同一版 PDF 每次交付重写自己那一条，旧条目留着（读取时按产物名取）；删 `dist/` 即清 |

@@ -370,6 +370,7 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | `make.py ledger [--dry-run]` | 把 `review-findings.md` 里登记的源文件行数写回为实测值，并记下基线（`books/<书标识>/state/file-length.json`）。测量在 `lib/_file_length.py`、判定在 `audit/file_length.py`，写文档这一步归 `core/ledger.py`——门禁不写管理文档 |
 | `make.py deliver\|print [--no-font-merge] [--no-weld-cache] [--preview]` | 一次运行的三个开关：`--no-font-merge` 跳过字体焊接（每版约半分钟，换来 31% 的体积）；`--no-weld-cache` 本次不用上次的焊接结果（对照组用；命中缓存实测只省 2–10 秒——这一阶段贵在逐页改写与全文抽取，不在焊字）；`--preview` 把产物写到 `dist/preview/`，不进 `versions`／`stability`／`content_volume` 三项产物门禁 |
 | `make.py compare [--manuscript <快照>] [--artifacts <快照>] [--between <前> <后>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章/语篇形态与版面预算），产物侧按产物分组——MD（规模、正文与语篇、列表与标记、表格、图示与代码宽度、可核验性）、HTML（样式与脚本、导航与锚点、表格与代码、媒体与可达性）、EPUB（分卷、样式与字体、内容）、PDF（页面与版心、正文、文本层、字体、排版、交互）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。`--between <前> <后>` 是另一个问题：两份快照之间的四项增量（HTML 字节、标准版与印刷版页数、EPUB 字节），即一批改动的验收读数，只打印不写报告；配 `--json` 印出同一份读数的结构（人看的表由它渲染，`batch` 段即表里的四行）。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件；测量在 `lib/metrics.py`，PDF 排版读数来自 `lib/pdf_layout.py`（与 `render/pdf_metrics.py` 同一套判据） |
+| `make.py snapshot [--snapshot-date <date>] [--snapshot-label <label>]` | 冻结这一版：手稿与产物各存一份快照，`link` 写同一个 `batch` 块（手稿摘要 + 合并稿摘要 + id），两侧各自 `verify`；任一步失败即停并报步骤名 |
 | `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
 | `audit/font_coverage.py` | 候选字体是否覆盖本书字符（缺哪些字），换字体前先问它 |
