@@ -4,7 +4,7 @@
 > 版本：v0.6
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 221`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 222`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -60,6 +60,7 @@
 | rf-218 | **`--apply` 静默忽略 `--svg`，而文档示例正是这么写**：`--apply` 分支直接返回，组合参数里另一个动作不执行也不报错 | **判据**：互斥动作同时给出应报 usage 错误，而不是丢掉一个 | **已修复**：`_conflicting()` 在 `main()` 入口检查动作互斥，同时给出两个动作即报 usage 错误（退出码 2）；`scripts-and-reference.md` 的示例改为「配 `--svg` 或 `--apply`（两者互斥）」；用例 `test_two_action_flags_at_once_are_a_usage_error` 钉住 | 判据缺口见该行的判据栏 |
 | rf-219 | **Type3 码位列表不设上限**：`_stages` 把缺字形字符全部拼进产物块结尾一行，字体异常时可能刷屏 | **判据**：面向人的一行输出要有长度上限，其余进日志 | **已修复**：`_stages._weld_line()` 用 `WELD_GLYPHS_MAX = 6` 截断并追加「等 N 个」；两条用例（超长被截断并计数、短列表整串输出）钉住 | 判据缺口见该行的判据栏 |
 | rf-220 | **两个报告类指标把阈值写死在代码里**：`audit/book_quality.py:90` 用 `> 160` 判超长行，`audit/prose_quality.py:89` 用 `> 60` 判长句，都不经 `base.json`/`style.json`——换一本书这两个读数就失去可比性，而仓库的约定是阈值只能来自配置或基线 | **判据**：阈值来自配置或基线，代码里只出现读取与比较 | **待处理**：两处改为读 `[toolchain]`/`[style]` 的键（缺省时给出默认值并在报告里注明用的是默认），登记 `config-schema`，补一条用例：配置改了读数随之变化 | 实测：`grep -nE \"(>=|<=|<|>) ?[0-9]{2,}\" src/python/audit/*.py` 中仅这两处是判定用的裸阈值（其余是格式化宽度与文案） |
+| rf-221 | **`book_vocabulary` 是书的事实，却没有书的家**：它由 `check_architecture.book_vocabulary()` 从 `THRESHOLDS` 读，而 `THRESHOLDS` 是 `base.json [toolchain]` 与 `style.json [thresholds]` 的合并（`_config.py:226-228`、`:315-317`），两份都在树级 `data/config/`；`book.toml` 的 `[thresholds]` 被明确拒绝。对照 `sources`：`_config.py:323` 让 `book.toml [sources]` 覆盖 `base.json [sources]`，所以包前缀本来就有书的家。结果是一棵树里两本书只能共用一份禁用词表——先立的书目决定了后一本书哪些词不能出现在代码里 | **判据**：凡描述「这本书」的事实都应能在 `book.toml` 覆盖，树级配置只作缺省 | **待处理**：给 `book.toml` 开一个 `[toolchain]`（或允许 `[thresholds]` 里的白名单键）承载 `book_vocabulary`，读取顺序改为 树级缺省 ← 书级覆盖；`config_schema` 登记该键，补一条用例：两本书各自的词表互不影响 | 实测：`data/config/` 与 `books/<书>/meta/` 分居两级，`book_vocabulary` 只在前者 |
 
 ### H3 — 持续监控：兼容残留
 
