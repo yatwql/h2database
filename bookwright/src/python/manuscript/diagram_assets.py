@@ -443,7 +443,7 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     offset = at + 1
     while offset < len(lines) and not lines[offset].strip():
         offset += 1
-    lines[offset:offset] = [reference, _mdfigures.ASCII_MARK, ""]
+    lines[offset:offset] = [reference, _mdfigures.ASCII_MARK]
     _fsutil.write_text(path, "\n".join(lines))
     return 0, f"applied: {reference}"
 

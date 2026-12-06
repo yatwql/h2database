@@ -59,7 +59,14 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
 
 
 def _fence_end(lines: list[str], start: int) -> int | None:
-    """Index just past the fenced block that begins at `start`, or None."""
+    """Index just past the fenced block that begins at `start`, or None.
+
+    Blank lines between the marker and the fence are skipped: a rewritten figure often
+    leaves one, and treating that as "no fallback" kept the image in `ascii` form —
+    the same content, twice the bytes (measured: 206 images shipped in ascii mode).
+    """
+    while start < len(lines) and not lines[start].strip():
+        start += 1
     if start >= len(lines) or not lines[start].lstrip().startswith("```"):
         return None
     fence = lines[start].lstrip()[:3]
