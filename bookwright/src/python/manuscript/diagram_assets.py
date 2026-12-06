@@ -617,6 +617,14 @@ def write_asset(item: dict, paths: bool = False) -> str:
     return path
 
 
+ACTIONS = ("svg", "paths", "check", "apply", "plan", "gaps", "decide", "audit", "switch", "contrast", "gate")
+
+
+def _conflicting(args) -> list[str]:
+    """The action flags asked for at once; one run does one thing."""
+    return [name for name in ACTIONS if getattr(args, name, False)]
+
+
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
     parser = argparse.ArgumentParser(
@@ -654,6 +662,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
+    chosen = _conflicting(args)
+    if len(chosen) > 1:
+        print(f"error: 一次只做一件事，收到 {', '.join('--' + name for name in chosen)}", file=sys.stderr)
+        return 2
 
     if args.apply:
         if not (args.chapter and args.figure):

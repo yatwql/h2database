@@ -132,6 +132,11 @@ class DiagramAssetTest(unittest.TestCase):
                 self.mod.main(["--apply", "--chapter", "ch1-test.md"])
         self.assertEqual(caught.exception.code, 2)
 
+    def test_two_action_flags_at_once_are_a_usage_error(self):
+        # one run does one thing: --apply with --svg would silently drop one of them
+        code = self.mod.main(["--apply", "--chapter", "ch1-test.md", "--figure", "图 1-1", "--svg"])
+        self.assertEqual(code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -238,13 +238,22 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     return lines
 
 
+WELD_GLYPHS_MAX = 6
+
+
 def _weld_line(entry: dict) -> str:
     """The weld's verdict in one line: applied, or skipped with the reason."""
     if entry.get("applied"):
         return "焊接：生效"
     reason = str(entry.get("reason") or "").strip() or "原因未记"
-    glyphs = "".join(str(char) for char in entry.get("type3") or [])
-    return f"焊接：跳过（{reason}：{glyphs}）" if glyphs else f"焊接：跳过（{reason}）"
+    characters = [str(char) for char in entry.get("type3") or []]
+    if not characters:
+        return f"焊接：跳过（{reason}）"
+    # a line for a person: six characters, then the count; the full list is in the log
+    shown = "".join(characters[:WELD_GLYPHS_MAX])
+    if len(characters) > WELD_GLYPHS_MAX:
+        shown += f" 等 {len(characters)} 个"
+    return f"焊接：跳过（{reason}：{shown}）"
 
 
 def _pdf_pages(path: str) -> int:

@@ -176,6 +176,21 @@ class SkipLineTest(unittest.TestCase):
         self.assertEqual(_stages.delivery_summary("check", []), [])
 
 
+class WeldGlyphCutTest(unittest.TestCase):
+    """The weld line names at most six characters and counts the rest."""
+
+    def test_a_long_glyph_list_is_cut_to_six_and_counted(self):
+        # a line for a person: six characters, then the count
+        line = _stages._weld_line({"applied": False, "reason": "缺字形", "type3": list("abcdefghij")})
+        self.assertIn("abcdef", line)
+        self.assertIn("等 10 个", line)
+
+    def test_a_short_glyph_list_is_printed_whole(self):
+        line = _stages._weld_line({"applied": False, "reason": "缺字形", "type3": list("ab")})
+        self.assertIn("ab", line)
+        self.assertNotIn("等", line)
+
+
 class ArtifactLinesTest(unittest.TestCase):
     """The delivery ends with what was produced, not with how long each step took."""
 
