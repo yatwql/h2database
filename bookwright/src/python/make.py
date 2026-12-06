@@ -517,7 +517,9 @@ def compare(extra: list[str] | None = None) -> int:
     """Quality comparison against a snapshot: print it, then save markdown + JSON.
 
     The measurement lives in `audit/compare.py` (a reader: it prints and decides
-    nothing); saving the report is this layer's job, into `[reports].dir`.
+    nothing); saving the report is this layer's job, into `[reports].dir`. `--between
+    <before> <after>` is the other question: the four readings two snapshots moved,
+    which is a batch's acceptance and needs no report file.
     """
     import importlib.util
 
@@ -532,7 +534,12 @@ def compare(extra: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manuscript", metavar="SNAPSHOT")
     parser.add_argument("--artifacts", metavar="SNAPSHOT")
+    parser.add_argument("--between", nargs=2, metavar=("BEFORE", "AFTER"))
     args = parser.parse_args(extra or [])
+
+    if args.between:
+        print(module.batch_table(*args.between))
+        return 0
 
     old_manuscript = (
         module.snapshot_root(args.manuscript, "manuscript")
@@ -850,6 +857,8 @@ def _run_steps(args) -> int:
     if artifacts and not failures:
         print(f"=== 产物（{len(artifacts)}） ===")
         for line in artifacts:
+            print(f"  {line}")
+        for line in _stages.weld_lines(args.command):
             print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")

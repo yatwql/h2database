@@ -12,6 +12,7 @@ instead of guessing. The switch itself is read through `lib._config`, never at i
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -24,6 +25,9 @@ TAGS = ("layer:render", "tier:fast")
 TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
+
+from lib import _stages  # noqa: E402 - after the path insert
+from render import verify_pdf  # noqa: E402 - the Type3 reader the weld reuses
 
 font_merge = importlib.import_module("render.pdf_font_merge")
 
@@ -359,6 +363,70 @@ class AdoptionTest(unittest.TestCase):
 
     def test_a_rewrite_that_is_not_smaller_is_not_adopted(self) -> None:
         self.assertEqual(font_merge.adoption_problem(["甲"], ["甲"], 60, 60), "没有更小")
+
+
+class RecordTest(unittest.TestCase):
+    """What one pass leaves beside the artifact: the block reads that file, not the log.
+
+    The artifact block lives in `lib/_stages`, which may not import a renderer, so the
+    decision has to survive as data — and the characters that stopped the pass have to
+    come from the verifier's own Type3 scan rather than a second walk.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def pdf(self, name: str = "book.pdf") -> str:
+        from pypdf import PdfWriter
+
+        path = os.path.join(self.tmp.name, name)
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        with open(path, "wb") as handle:
+            writer.write(handle)
+        return path
+
+    def written(self, path: str) -> dict:
+        summary = os.path.join(os.path.dirname(path), _stages.WELD_SUMMARY)
+        with open(summary, encoding="utf-8") as handle:
+            return json.load(handle)["editions"]
+
+    def test_an_applied_pass_is_recorded_without_a_character_scan(self) -> None:
+        path = self.pdf()
+        with mock.patch.object(font_merge, "_type3_characters") as scan:
+            font_merge.record(path, {"applied": True, "reason": ""})
+        scan.assert_not_called()
+        self.assertEqual(
+            self.written(path), {"book.pdf": {"applied": True, "reason": "", "type3": []}}
+        )
+
+    def test_two_editions_keep_their_own_entry(self) -> None:
+        first = self.pdf("book.pdf")
+        second = self.pdf("book-print.pdf")
+        font_merge.record(first, {"applied": True, "reason": ""})
+        font_merge.record(second, font_merge.disabled_result())
+        editions = self.written(first)
+        self.assertTrue(editions["book.pdf"]["applied"])
+        self.assertFalse(editions["book-print.pdf"]["applied"])
+        self.assertIn(font_merge.SWITCH, editions["book-print.pdf"]["reason"])
+
+    def test_a_refused_pass_names_the_characters_the_verifier_found(self) -> None:
+        path = self.pdf()
+        refused = {"applied": False, "reason": "有字体没有嵌入 TrueType 程序"}
+        with (
+            mock.patch.object(font_merge, "_weld_document", return_value=refused),
+            mock.patch.object(verify_pdf, "type3_glyphs", return_value=["⑪", "⑫"]) as scan,
+        ):
+            font_merge.merge_fonts(path, [], [""])
+        scan.assert_called_once()
+        entry = self.written(path)["book.pdf"]
+        self.assertFalse(entry["applied"])
+        self.assertEqual(entry["type3"], ["⑪", "⑫"])
+
+    def test_a_summary_that_cannot_be_written_is_not_a_failed_build(self) -> None:
+        missing = os.path.join(self.tmp.name, "nope", "book.pdf")
+        self.assertEqual(font_merge.record(missing, {"applied": False}), "")
 
 
 class SwitchTest(unittest.TestCase):

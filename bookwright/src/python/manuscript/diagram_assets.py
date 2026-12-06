@@ -590,6 +590,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--chapter", help="manuscript file the figure lives in")
     parser.add_argument("--figure", help="labelled 图 N-M to (re)write")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="insert the picture line and the fallback marker under one caption",
+    )
     parser.add_argument("--svg", action="store_true", help="write the asset from its fence")
     parser.add_argument(
         "--paths",
@@ -611,6 +616,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
+
+    if args.apply:
+        if not (args.chapter and args.figure):
+            parser.error("--apply needs --chapter and --figure")
+        code, message = apply_figure(args.chapter, args.figure)
+        print(message, file=sys.stderr if code else sys.stdout)
+        return code
 
     if args.svg:
         if not (args.chapter and args.figure):

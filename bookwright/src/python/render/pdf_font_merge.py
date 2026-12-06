@@ -41,6 +41,7 @@ import contextlib
 import copy
 import hashlib
 import io
+import json
 import os
 from collections.abc import Callable
 from typing import Any
@@ -239,6 +240,58 @@ def summary_line(name: str, result: dict) -> str:
     return line
 
 
+def disabled_result() -> dict:
+    """What a build that never ran the pass reports: the switch, not a failure."""
+    return {"applied": False, "reason": f"{SWITCH} 关闭"}
+
+
+def record(pdf_path: str, result: dict) -> str:
+    """Write what one pass decided, beside the PDF it welded; returns that path.
+
+    A delivery closes with its artifact block (`lib/_stages.artifact_lines`), and the
+    reason the weld gave up is a log line: the block could show a PDF that grew and no
+    cause. The block sits in `lib`, which may not import a renderer, so the decision
+    travels as a file. Every build of the artifact rewrites its own entry, so a run can
+    never inherit the previous build's answer.
+    """
+    path = os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            editions = json.load(handle).get("editions") or {}
+    except (OSError, ValueError):
+        editions = {}
+    if not isinstance(editions, dict):
+        editions = {}
+    editions[os.path.basename(pdf_path)] = {
+        "applied": bool(result.get("applied")),
+        "reason": str(result.get("reason") or ""),
+        "type3": [str(char) for char in result.get("type3") or []],
+    }
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except OSError:
+        return ""  # no summary is a missing line in the block, not a failed build
+    return path
+
+
+def _type3_characters(pdf_path: str) -> list[str]:
+    """The characters the file had to draw with a Type3 font, best effort.
+
+    One scan serves both readers: `render/verify_pdf.type3_glyphs` already walks every
+    Type3 font's `/ToUnicode` for the FONTS reading, so a second walk here would be a
+    copy that can disagree with it. Only a refused pass pays for it, and a file this
+    cannot open costs the line its characters rather than the pass its report.
+    """
+    try:
+        from render import verify_pdf  # noqa: PLC0415 - only a refused pass reads this
+
+        return verify_pdf.type3_glyphs(PdfReader(pdf_path))
+    except Exception:  # a damaged file is `verify_pdf`'s finding, not this report's
+        return []
+
+
 def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> dict:
     """Weld the merged file's per-part programs into one per face, in place.
 
@@ -253,7 +306,19 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
     count, keeps every page's text and is smaller (`adoption_problem`); otherwise the
     merged bytes stay and the result says why. Never raises: a failed pass must not fail a
     build.
+
+    The decision is recorded beside the artifact (`record`) either way, so the block a
+    delivery closes with can state it without reading the log.
     """
+    result = _weld_document(pdf_path, tables, before_texts)
+    if not result.get("applied"):
+        result["type3"] = _type3_characters(pdf_path)
+    record(pdf_path, result)
+    return result
+
+
+def _weld_document(pdf_path: str, tables: list[dict], before_texts: list[str]) -> dict:
+    """The pass itself; `merge_fonts` records what it decided and for what reason."""
     result: dict[str, Any] = {
         "applied": False,
         "reason": "",

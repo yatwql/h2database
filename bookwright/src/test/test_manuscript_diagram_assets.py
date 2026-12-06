@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import io
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -90,6 +92,21 @@ class DiagramAssetTest(unittest.TestCase):
         text = open(path, encoding="utf-8").read()
         self.assertIn("![图 1-1: 查询·含 JOIN·](assets/diagrams/fig-1-1.svg)", text)
         self.assertIn("<!-- ascii-fallback -->", text)
+
+    def test_apply_is_reachable_from_the_command_line(self):
+        # the picture line is written by a person running a command, not by a script of
+        # their own: an `apply_figure` nobody can reach is how the row was written by hand
+        path = self.write("**图 1-1: 查询（含 JOIN）**\n\n```text\n图\n```\n")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.main(["--apply", "--chapter", "ch1-test.md", "--figure", "图 1-1"])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("![图 1-1: 查询·含 JOIN·]", open(path, encoding="utf-8").read())
+
+    def test_apply_without_a_figure_is_a_usage_error(self):
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit) as caught:
+                self.mod.main(["--apply", "--chapter", "ch1-test.md"])
+        self.assertEqual(caught.exception.code, 2)
 
 
 if __name__ == "__main__":

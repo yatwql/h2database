@@ -223,6 +223,10 @@ def merge(
     if pdf_font_merge.enabled():
         pdf_font_merge.merge_fonts(pdf_path, tables, before_texts)
         timer.step("weld")
+    else:
+        # the artifact block reads the weld's summary, so a run that did not weld says
+        # so instead of leaving the previous build's answer beside this one
+        pdf_font_merge.record(pdf_path, pdf_font_merge.disabled_result())
     return len(writer.pages)
 
 

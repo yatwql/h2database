@@ -23,6 +23,7 @@ simply vanish from the readings.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import sys
@@ -156,6 +157,22 @@ def stage_table(stages: list[tuple[str, float]]) -> list[str]:
     return lines
 
 
+def _produced(command: str, folder: str) -> list[str]:
+    """The files this command produced, in the order the artifact block lists them."""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    suffix = {"deliver": (".pdf", ".epub", ".html", ".md"), "print": ("-print.pdf",)}[command]
+    return [
+        name
+        for name in names
+        if name.endswith(suffix)
+        and not (command == "deliver" and name.endswith("-print.pdf"))
+        and os.path.isfile(os.path.join(folder, name))
+    ]
+
+
 def artifact_lines(
     command: str, dist_dir: str | None = None, pages=None
 ) -> list[str]:
@@ -171,21 +188,9 @@ def artifact_lines(
     from lib import _config  # noqa: PLC0415 - importing the config loads a book
 
     folder = dist_dir or _config.DIST_DIR
-    try:
-        names = sorted(os.listdir(folder))
-    except OSError:
-        return []
-    wanted = {"deliver": (".pdf", ".epub", ".html", ".md"), "print": ("-print.pdf",)}
     lines: list[str] = []
-    for name in names:
-        suffix = wanted[command]
-        if command == "deliver" and name.endswith("-print.pdf"):
-            continue
-        if not name.endswith(suffix):
-            continue
+    for name in _produced(command, folder):
         path = os.path.join(folder, name)
-        if not os.path.isfile(path):
-            continue
         size = os.path.getsize(path) / (1024 * 1024)
         line = f"{name}  {size:.2f} MB"
         if name.endswith(".pdf"):
@@ -194,6 +199,53 @@ def artifact_lines(
                 line += f"  {count} 页"
         lines.append(line)
     return lines
+
+
+WELD_SUMMARY = "pdf-font-merge.json"
+"""What the font welder decided, beside the artifact it welded.
+
+Written by `render/pdf_font_merge.py`, read here: the weld runs inside a render step and
+its reason is a log line, so the artifact block could show a PDF that grew without
+saying why. A file, because this layer may not import the renderer.
+"""
+
+
+def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
+    """One line per PDF artifact: whether the font weld took, and if not, why.
+
+    The welder refuses the whole document over one character no embedded face covers,
+    and the file then keeps every part's font subset — the size column shows that cost,
+    this line names its cause down to the characters. Those come from
+    `render/verify_pdf.type3_glyphs`, the same scan the FONTS reading uses, so the two
+    answers cannot disagree.
+    """
+    if command not in DELIVERY_COMMANDS:
+        return []
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    folder = dist_dir or _config.DIST_DIR
+    try:
+        with open(os.path.join(folder, WELD_SUMMARY), encoding="utf-8") as handle:
+            editions = json.load(handle).get("editions") or {}
+    except (OSError, ValueError):
+        return []
+    if not isinstance(editions, dict):
+        return []
+    lines: list[str] = []
+    for name in _produced(command, folder):
+        entry = editions.get(name) if name.endswith(".pdf") else None
+        if isinstance(entry, dict):
+            lines.append(_weld_line(entry))
+    return lines
+
+
+def _weld_line(entry: dict) -> str:
+    """The weld's verdict in one line: applied, or skipped with the reason."""
+    if entry.get("applied"):
+        return "焊接：生效"
+    reason = str(entry.get("reason") or "").strip() or "原因未记"
+    glyphs = "".join(str(char) for char in entry.get("type3") or [])
+    return f"焊接：跳过（{reason}：{glyphs}）" if glyphs else f"焊接：跳过（{reason}）"
 
 
 def _pdf_pages(path: str) -> int:
