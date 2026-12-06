@@ -1259,8 +1259,6 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
   返回旧值或 null
 ```
 
-**图 4-34: 读写决策流程**
-
 | 操作 | 读 (get) | 写 (put/remove) |
 |------|---------|----------------|
 | 锁   | 无锁    | CAS + 自旋 → 锁升级 |
@@ -1288,6 +1286,9 @@ TransactionStore 实现了 MVCC 读提交 (read-committed) 事务的支持。
 ### 4.5.1 核心数据结构
 
 事务状态集中在三张表：活跃事务、undo log 映射、提交位图。
+
+**图 4-34: 读写决策流程**
+
 ```java
 // TransactionStore.java:87 — 打开事务 BitSet (COW 版本化)
 private final AtomicReference<VersionedBitSet> openTransactions;
@@ -1778,8 +1779,6 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 图 4-47 是锁的获取与释放流程。
 
-**图 4-47: 锁获取/释放流程**
-
 ### 4.6.2 锁升级规则
 
 | 当前锁状态 | 请求读锁 | 请求写锁 |
@@ -1787,6 +1786,9 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 | 无锁       | 直接获得 | 直接获得 |
 | 共享锁(S)  | +1       | 等待排他 |
 | 排他锁(X)  | 被阻塞   | 被阻塞 |
+
+**图 4-47: 锁获取/释放流程**
+
 
 ```text
 ┌─────────────────────────┐
@@ -2037,8 +2039,6 @@ public void removeRow(SessionLocal session, Row row) {
 
 图 4-54 标出索引更新的方向：主索引与二级索引向哪一侧传播。
 
-**图 4-54: 索引更新方向**
-
 ---
 
 ## 4.7 本章小结
@@ -2128,6 +2128,12 @@ public void removeRow(SessionLocal session, Row row) {
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
 
 ### 5.1.1 流程图
+
+**图 4-54: 索引更新方向**
+
+![图 4-54: 索引更新方向](assets/diagrams/fig-4-54.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐
 │ JDBC Client │────→│  JdbcStatement   │────→│  Command         │
@@ -3686,8 +3692,6 @@ int getFillRate() {
 
 图 5-34 是 Chunk 填充率与 compact 选择的对应关系。
 
-**图 5-34: Chunk 填充率与 compact 选择**
-
 ### 5.7.3 关键代码引用
 
 | 文件 | 行号 | 方法 |
@@ -3700,6 +3704,9 @@ int getFillRate() {
 | `RandomAccessStore.java` | 487 | `findChunksToMove()` |
 | `RandomAccessStore.java` | 529 | `compactMoveChunks(Iterable)` |
 | `FreeSpaceBitSet.java` | 222 | `getFillRate()` |
+
+**图 5-34: Chunk 填充率与 compact 选择**
+
 
 ```text
     │ 包含
@@ -4077,8 +4084,6 @@ TransactionMap.get(key)
 
 图 5-43 是 `useSnapshot` 的一致性自旋：读到的版本对不上就重试。
 
-**图 5-43: useSnapshot 一致性自旋**
-
 ### 5.9.2 核心逻辑阐述
 数据读取流程从 TransactionMap.get(key) 入口，核心在于 MVCC 可见性判断与 B-Tree 索引查找的协同。流程分四步：快照获取 — useSnapshot() 通过自旋等待获得一致的 (RootReference, committingTransactions) 快照，保证读取时点的一致性；B-Tree 查找 — MVMap.get(root, key) 通过 Page.get() 在 B-Tree 中执行二分查找降序到叶子节点；可见性判断 — 对返回的 VersionedValue 检查 operationId，NO_OPERATION_ID 直接返回 currentValue（已提交），属于当前事务则返回 currentValue（自身修改可见），其他事务未提交则返回 committedValue（隐藏未提交变更）；结果返回 — 主索引直接返回行数据，二级索引需额外回表查询主索引。
 
@@ -4091,6 +4096,12 @@ TransactionMap.get(key)
 | getTransactionId(opId) == 当前事务 | currentValue | 自身未提交变更 |
 | 其他事务且 not committing | committedValue | 其他事务未提交，不可见 |
 | 其他事务且 committing | currentValue | 其他事务已提交（或正在提交） |
+
+**图 5-43: useSnapshot 一致性自旋**
+
+
+![图 5-43: useSnapshot 一致性自旋](assets/diagrams/fig-5-43.svg)
+<!-- ascii-fallback -->
 
 ```text
        │

@@ -932,8 +932,6 @@ A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
    │        (详见 §9.7 TransactionStore 的恢复)                       │
    └─────────────────────────────────────────────────────────────────┘
 ```
-**图 A-12: 展示 TransactionStore 状态迁移与回滚分支**
-
 `COMMITTED` 不是终态：当 `transactions[id]` 槽被 `null` 化、
 `undoLogs[id]` 子映射被 `clear()` 后，事务对象就被回收，`txId` 可能
 被未来的新事务重用（详见 §4.5 数组索引映射关系）。这是 H2 把
@@ -1007,6 +1005,9 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 ### A.3.1 崩溃发生场景：第 4 个事务写到一半
 
 在崩溃发生时，进程内存中存在 4 个 Transaction 对象：T1、T2、T3 已经依次调用 `TransactionStore.commit()` 完成提交（详见 §4.5），它们的 undo log map 后缀已从 `.undoLog.<id>` 重命名为 `.undoLog-<id>` 或被 `clear()`；T4 调用了 `MVMap.put()` 写入了若干 VersionedValueUncommitted 节点，并通过 `MVStore.commit()` 触发了一次检查点（详见 §9.5）。检查点逻辑把 T4 的事务变更打包成 Chunk 4，连同最新的 layoutMap、metaMap root 一起 append 到文件末尾。崩溃恰好发生在 `serializeToBuffer()` 执行到末尾 Footer 写入阶段，但磁盘扇区原子写入边界尚未跨越。
+
+**图 A-12: 展示 TransactionStore 状态迁移与回滚分支**
+
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐

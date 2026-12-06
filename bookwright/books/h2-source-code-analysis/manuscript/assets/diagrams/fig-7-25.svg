@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="664" viewBox="0 0 720 664">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<rect x="188" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="24">ExpressionColumn (table=t, col=name)│      │  </text>
+<rect x="188" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="50">ExpressionColumn (table=t, col=id)  │      │  </text>
+<rect x="188" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="76">TableFilter (table=test, alias=t)    │      │ </text>
+<rect x="188" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="102">Comparison (type=EQUAL)              │      │ </text>
+<rect x="216" y="114" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="128">left: ExpressionColumn (t.id)   │      │   │</text>
+<rect x="216" y="140" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="224" y="154">right: ValueExpression (1)     │      │   │</text>
+<rect x="188" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="196" y="180">OrderItem (expr=t.name, type=ASC)   │      │  </text>
+<rect x="132" y="192" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="140" y="206">┘      │   │</text>
+<rect x="104" y="218" width="56" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="232">┘   │</text>
+<rect x="76" y="244" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="258">┘</text>
+<rect x="104" y="270" width="56" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="112" y="284">┘   │</text>
+<rect x="76" y="296" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<text x="84" y="310">┘</text>
+</g>
+</svg>

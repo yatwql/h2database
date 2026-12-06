@@ -169,6 +169,7 @@ def gaps(limit: int = 20) -> int:
     return 0
 
 
+PAGE_GUARD_LINES = 20  # below this, a picture occupies more page than the block did
 STRUCTURE_WORDS = ("层次", "流程", "时序", "状态机", "依赖", "调用链", "生命周期", "继承")
 STATE_MANIFEST = "figure-manifest.json"
 
@@ -203,6 +204,15 @@ def figure_states() -> dict[str, list[dict]]:
             )
             if fence is None:
                 states.setdefault("demote", []).append(entry)
+                continue
+            height = 0
+            for text in lines[offset + fence + 1 :]:
+                if text.strip().startswith("```"):
+                    break
+                height += 1
+            if height < PAGE_GUARD_LINES:
+                # a short block costs more page as a picture than it does as ASCII
+                states.setdefault("short-fence", []).append(entry)
                 continue
             block = window[:fence]
             if any(word in " ".join(block) for word in STRUCTURE_WORDS) or any(

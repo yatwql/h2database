@@ -2,7 +2,7 @@
  "total": 597,
  "limit": 89,
  "states": {
-  "paired": [
+  "short-fence": [
    {
     "figure": "1-1",
     "file": "ch1-2-architecture.md"
@@ -11,6 +11,880 @@
     "figure": "1-2",
     "file": "ch1-2-architecture.md"
    },
+   {
+    "figure": "3-2",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-4",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-6",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-9",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-10",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-11",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-15",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-17",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-20",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-24",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-26",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-30",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-33",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-35",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-37",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-39",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-41",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-51",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "4-1",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-2",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-3",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-6",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-7",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-8",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-9",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-11",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-12",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-14",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-15",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-17",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-18",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-19",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-21",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-22",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-24",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-26",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-28",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-29",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-32",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-34",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-35",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-36",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-37",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-38",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-41",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-42",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-44",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-45",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-46",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-47",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-48",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-50",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-52",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-53",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-1",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-3",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-4",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-6",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-7",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-11",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-12",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-13",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-14",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-16",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-17",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-20",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-22",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-23",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-24",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-25",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-27",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-28",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-29",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-31",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-32",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-33",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-34",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-35",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-36",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-38",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-39",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-40",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-42",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-44",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-45",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-47",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-48",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-49",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-50",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "6-22",
+    "file": "ch6-1-data-structures.md"
+   },
+   {
+    "figure": "6-41",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-53",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-61",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-63",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-71",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-78",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-83",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-88",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-92",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-94",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-97",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-103",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "7-2",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-3",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-9",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-13",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-15",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-16",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-17",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-28",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-30",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-32",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-42",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-43",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-44",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-46",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-47",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-50",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-64",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-66",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-68",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-69",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-73",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "8-2",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-4",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-6",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-8",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-19",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-23",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-35",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-39",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-50",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-52",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-53",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-57",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-68",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-69",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-79",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-81",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-82",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-83",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "9-1",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-2",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-3",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-4",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-5",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-6",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-7",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-8",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-10",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-11",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-12",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-13",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-14",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-15",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-16",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-17",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-18",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-19",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-20",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-21",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-22",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-23",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-24",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-25",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-26",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-27",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-28",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-29",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-33",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-34",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-35",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-36",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-37",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-38",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-39",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-40",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-2",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-3",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-4",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-5",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-6",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-7",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-8",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-9",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-10",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-11",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-12",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-13",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-14",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-15",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-16",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-17",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-18",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-19",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-20",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-21",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-22",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-23",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-24",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-25",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-26",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-27",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-28",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-29",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-32",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-33",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-34",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-35",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "12-7",
+    "file": "ch11-12-guide-summary.md"
+   },
+   {
+    "figure": "A-2",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-3",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-5",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-6",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-12",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-15",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-16",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-19",
+    "file": "appendix-a-case-studies.md"
+   }
+  ],
+  "paired": [
    {
     "figure": "1-3",
     "file": "ch1-2-architecture.md"
@@ -136,23 +1010,11 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-2",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-3",
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-4",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-5",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-6",
     "file": "ch3-packages.md"
    },
    {
@@ -161,18 +1023,6 @@
    },
    {
     "figure": "3-8",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-9",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-10",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-11",
     "file": "ch3-packages.md"
    },
    {
@@ -188,15 +1038,7 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-15",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-16",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-17",
     "file": "ch3-packages.md"
    },
    {
@@ -205,10 +1047,6 @@
    },
    {
     "figure": "3-19",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-20",
     "file": "ch3-packages.md"
    },
    {
@@ -224,15 +1062,7 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-24",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-25",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-26",
     "file": "ch3-packages.md"
    },
    {
@@ -248,10 +1078,6 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-30",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-31",
     "file": "ch3-packages.md"
    },
@@ -260,15 +1086,7 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-33",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-34",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-35",
     "file": "ch3-packages.md"
    },
    {
@@ -276,23 +1094,11 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-37",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-38",
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-39",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-40",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-41",
     "file": "ch3-packages.md"
    },
    {
@@ -332,24 +1138,12 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-51",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-52",
     "file": "ch3-packages.md"
    },
    {
     "figure": "3-53",
     "file": "ch3-packages.md"
-   },
-   {
-    "figure": "4-1",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-3",
-    "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "4-4",
@@ -360,27 +1154,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-6",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-7",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-8",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-9",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-10",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-12",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -388,19 +1162,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-15",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-16",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-17",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-19",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -408,19 +1170,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-21",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-22",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-23",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-24",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -428,15 +1178,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-26",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-27",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-29",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -444,27 +1186,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-32",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-33",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-35",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-36",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-37",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-38",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -472,27 +1194,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-42",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-43",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-44",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-46",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-47",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-48",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -500,19 +1202,11 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-50",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-51",
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-53",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-1",
+    "figure": "4-54",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -520,19 +1214,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-4",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-5",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-6",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-7",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -544,27 +1226,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-11",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-12",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-14",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-15",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-16",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-17",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -576,23 +1238,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-20",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-21",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-22",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-23",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-25",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -600,39 +1246,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-27",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-28",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-29",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-30",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-32",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-33",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-34",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-35",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-36",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -640,23 +1254,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-38",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-39",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-40",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-41",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-42",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -664,27 +1262,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-44",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-45",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-46",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-47",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-48",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-50",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -772,10 +1350,6 @@
     "file": "ch6-1-data-structures.md"
    },
    {
-    "figure": "6-22",
-    "file": "ch6-1-data-structures.md"
-   },
-   {
     "figure": "6-23",
     "file": "ch6-1-data-structures.md"
    },
@@ -848,10 +1422,6 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-41",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
     "figure": "6-42",
     "file": "ch6-2-storage-algorithms.md"
    },
@@ -892,10 +1462,6 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-53",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
     "figure": "6-54",
     "file": "ch6-2-storage-algorithms.md"
    },
@@ -920,15 +1486,7 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-61",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
     "figure": "6-64",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
-    "figure": "6-63",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
@@ -956,10 +1514,6 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-71",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-72b",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -984,10 +1538,6 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-78",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-79",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -1008,10 +1558,6 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-83",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-85",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -1021,10 +1567,6 @@
    },
    {
     "figure": "6-87",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "6-88",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1040,15 +1582,7 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-92",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-93",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "6-94",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1057,10 +1591,6 @@
    },
    {
     "figure": "6-98",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "6-97",
     "file": "ch6-3-query-algorithms.md"
    },
    {
@@ -1080,19 +1610,11 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "6-103",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-104",
     "file": "ch6-3-query-algorithms.md"
    },
    {
     "figure": "7-1",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-3",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1116,10 +1638,6 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-9",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-10",
     "file": "ch7-sql-execution.md"
    },
@@ -1133,14 +1651,6 @@
    },
    {
     "figure": "7-14",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-16",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-17",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1188,15 +1698,7 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-30",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-31",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-32",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1232,15 +1734,7 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-42",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-45",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-47",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1249,10 +1743,6 @@
    },
    {
     "figure": "7-48",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-50",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1325,10 +1815,6 @@
    },
    {
     "figure": "7-71",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-73",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -1413,10 +1899,6 @@
    },
    {
     "figure": "8-20",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-23",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1512,15 +1994,7 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-50",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-51",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-53",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1533,10 +2007,6 @@
    },
    {
     "figure": "8-56",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-57",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1576,14 +2046,6 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-68",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-69",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-71",
     "file": "ch8-query-optimizer.md"
    },
@@ -1617,10 +2079,6 @@
    },
    {
     "figure": "8-78",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-79",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -1692,111 +2150,7 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "9-2",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-3",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-5",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-6",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-7",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-8",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-9",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-10",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-11",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-12",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-13",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-14",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-15",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-16",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-17",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-18",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-19",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-20",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-21",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-22",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-23",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-24",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-25",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-26",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-27",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-28",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-29",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -1812,147 +2166,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-33",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-34",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-35",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-36",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-37",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-38",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-39",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "10-1",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-2",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-3",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-4",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-5",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-6",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-7",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-8",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-9",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-10",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-11",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-12",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-13",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-14",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-15",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-16",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-17",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-18",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-19",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-20",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-21",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-22",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-23",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-24",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-25",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-26",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-27",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-28",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-29",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -1964,23 +2178,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-32",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-33",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-34",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "10-36",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-35",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -2052,10 +2250,6 @@
     "file": "ch11-12-guide-summary.md"
    },
    {
-    "figure": "12-7",
-    "file": "ch11-12-guide-summary.md"
-   },
-   {
     "figure": "12-9",
     "file": "ch11-12-guide-summary.md"
    },
@@ -2092,23 +2286,7 @@
     "file": "appendix-a-case-studies.md"
    },
    {
-    "figure": "A-2",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-3",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
     "figure": "A-4",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-5",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-6",
     "file": "appendix-a-case-studies.md"
    },
    {
@@ -2132,19 +2310,11 @@
     "file": "appendix-a-case-studies.md"
    },
    {
-    "figure": "A-12",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
     "figure": "A-13",
     "file": "appendix-a-case-studies.md"
    },
    {
     "figure": "A-14",
-    "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-16",
     "file": "appendix-a-case-studies.md"
    },
    {
@@ -2154,39 +2324,11 @@
    {
     "figure": "A-18",
     "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-19",
-    "file": "appendix-a-case-studies.md"
    }
   ],
   "movable": [
    {
-    "figure": "4-2",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-11",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-14",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-18",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-28",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-30",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-34",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -2194,39 +2336,7 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-41",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-45",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-52",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-3",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-8",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-13",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-24",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-31",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-49",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -2250,72 +2360,8 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "7-2",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-13",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-15",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-28",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-35",
     "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-43",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-44",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-46",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-64",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-66",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-68",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-69",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "8-2",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-4",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-6",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-8",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-19",
-    "file": "ch8-query-optimizer.md"
    },
    {
     "figure": "8-21",
@@ -2326,55 +2372,15 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-35",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-37",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-39",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-52",
     "file": "ch8-query-optimizer.md"
    },
    {
     "figure": "8-67",
     "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-81",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-82",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "8-83",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "9-1",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-4",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "A-15",
-    "file": "appendix-a-case-studies.md"
    }
   ],
   "demote": [
-   {
-    "figure": "4-54",
-    "file": "ch4-5-modules-processes.md"
-   },
    {
     "figure": "5-51",
     "file": "ch4-5-modules-processes.md"
@@ -2386,10 +2392,6 @@
    {
     "figure": "8-100",
     "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "9-40",
-    "file": "ch9-10-persistence-locking.md"
    },
    {
     "figure": "A-20",

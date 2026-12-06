@@ -538,35 +538,9 @@ PreparedStatement 模式:
 
 **图 7-10: 执行次数增长下的开销对比**
 
-上图展示了两种 JDBC 语句执行方式的本质差异，核心区别在于"解析与执行是否分离"：
-
-Statement 的特点是**每次调用 executeQuery 都走完整的编译-执行流程**。每次请求中，H2 内核都要重新执行词法分析、语法分析、语义分析、查询优化和计划生成。即使多次发送完全相同的 SQL 文本，解析和优化阶段也会重复执行。对于 OLTP 场景中高频执行的查询（例如在循环中反复执行相同 SQL），Statement 模式的解析开销会显著影响系统吞吐量。
-
-PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `prepareStatement()` 阶段，内核完成所有的解析、优化和计划生成工作，生成 `CommandContainer` 对象，并由客户端持有该对象的引用（通过 JDBC 驱动封装在 `JdbcPreparedStatement` 中）。后续每次调用 `executeQuery()`，客户端仅需通过 `setXxx()` 方法绑定参数，然后直接触发已编译计划的执行。内核无需重新解析 SQL，也无需重新选择执行计划。
-
-| 维度 | Statement | PreparedStatement |
-| --- | --- | --- |
-| 编译时机 | 每次 `executeQuery()` 都重新解析、优化、生成计划 | `prepareStatement()` 一次编译，后续只绑定参数 |
-| 执行 N 次的开销 | O(N ×（解析 + 执行）) | O(解析 + N × 执行) |
-| 参数传递 | 值拼进 SQL 文本，参与语法解析 | `setXxx()` 绑定，值不参与 SQL 文本 |
-| SQL 注入面 | 拼接即语法，需调用方自行转义 | 计划固定，值作为数据绑定 |
-| 适用场景 | 一次性的 DDL、管理语句 | OLTP 高频同构查询、循环内调用 |
-
-两者的性能差异随执行次数增加而放大：对于执行 N 次的查询，Statement 的解析开销约为 O(N)，而 PreparedStatement 约为 O(1)。在高并发 OLTP 系统中，这一差异使 PreparedStatement 的收益尤为突出。此外，PreparedStatement 天然防止 SQL 注入攻击，因为参数值在编译后作为数据安全地绑定到查询计划中，不会参与 SQL 文本拼接，从根源上消除了恶意 SQL 片段被解释为语法结构的可能性。
-
-从执行时间的构成看，两种模式的开销差异随执行次数增长而急剧拉大：
-
-
-图 7-10 对比执行次数增长后的开销：编译成本被缓存摊薄，执行成本才随次数线性上升。
-
-
-如图 7-11 所示，该图从执行时间构成的角度量化了两种模式的差异。Statement 在每次执行时都在解析阶段付出额外代价，该代价占总执行时间的 30%-60%。PreparedStatement 仅在第一次编译时付出解析代价，后续的执行仅包含实际查询开销。在循环执行或高频调用的 OLTP 场景中，PreparedStatement 的性能优势随执行次数线性增长——执行 N 次时，Statement 的开销约为 O(N×P)（P 为解析开销），而 PreparedStatement 仅为 O(P)。
-
-### 7.1.5 Session 锁机制与并发控制
-**图 7-11: H2 的 session 级锁竞争机制**
-
-![图 7-11: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-11.svg)
+![图 7-10: 执行次数增长下的开销对比](assets/diagrams/fig-7-10.svg)
 <!-- ascii-fallback -->
+
 ```text
 线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
       │                                    │                            │
@@ -597,6 +571,36 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
       │                                    │                            │  (无需等待,             )
       │                                    │                            │  (不同 Session 完全并行)
 ```
+
+上图展示了两种 JDBC 语句执行方式的本质差异，核心区别在于"解析与执行是否分离"：
+
+Statement 的特点是**每次调用 executeQuery 都走完整的编译-执行流程**。每次请求中，H2 内核都要重新执行词法分析、语法分析、语义分析、查询优化和计划生成。即使多次发送完全相同的 SQL 文本，解析和优化阶段也会重复执行。对于 OLTP 场景中高频执行的查询（例如在循环中反复执行相同 SQL），Statement 模式的解析开销会显著影响系统吞吐量。
+
+PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `prepareStatement()` 阶段，内核完成所有的解析、优化和计划生成工作，生成 `CommandContainer` 对象，并由客户端持有该对象的引用（通过 JDBC 驱动封装在 `JdbcPreparedStatement` 中）。后续每次调用 `executeQuery()`，客户端仅需通过 `setXxx()` 方法绑定参数，然后直接触发已编译计划的执行。内核无需重新解析 SQL，也无需重新选择执行计划。
+
+| 维度 | Statement | PreparedStatement |
+| --- | --- | --- |
+| 编译时机 | 每次 `executeQuery()` 都重新解析、优化、生成计划 | `prepareStatement()` 一次编译，后续只绑定参数 |
+| 执行 N 次的开销 | O(N ×（解析 + 执行）) | O(解析 + N × 执行) |
+| 参数传递 | 值拼进 SQL 文本，参与语法解析 | `setXxx()` 绑定，值不参与 SQL 文本 |
+| SQL 注入面 | 拼接即语法，需调用方自行转义 | 计划固定，值作为数据绑定 |
+| 适用场景 | 一次性的 DDL、管理语句 | OLTP 高频同构查询、循环内调用 |
+
+两者的性能差异随执行次数增加而放大：对于执行 N 次的查询，Statement 的解析开销约为 O(N)，而 PreparedStatement 约为 O(1)。在高并发 OLTP 系统中，这一差异使 PreparedStatement 的收益尤为突出。此外，PreparedStatement 天然防止 SQL 注入攻击，因为参数值在编译后作为数据安全地绑定到查询计划中，不会参与 SQL 文本拼接，从根源上消除了恶意 SQL 片段被解释为语法结构的可能性。
+
+从执行时间的构成看，两种模式的开销差异随执行次数增长而急剧拉大：
+
+
+图 7-10 对比执行次数增长后的开销：编译成本被缓存摊薄，执行成本才随次数线性上升。
+
+
+如图 7-11 所示，该图从执行时间构成的角度量化了两种模式的差异。Statement 在每次执行时都在解析阶段付出额外代价，该代价占总执行时间的 30%-60%。PreparedStatement 仅在第一次编译时付出解析代价，后续的执行仅包含实际查询开销。在循环执行或高频调用的 OLTP 场景中，PreparedStatement 的性能优势随执行次数线性增长——执行 N 次时，Statement 的开销约为 O(N×P)（P 为解析开销），而 PreparedStatement 仅为 O(P)。
+
+### 7.1.5 Session 锁机制与并发控制
+**图 7-11: H2 的 session 级锁竞争机制**
+
+![图 7-11: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-11.svg)
+<!-- ascii-fallback -->
 **图 7-12: Session 锁机制与并发控制示意图**
 
 ![图 7-12: Session 锁机制与并发控制示意图](assets/diagrams/fig-7-12.svg)
@@ -1159,8 +1163,6 @@ Parser.prepareCommand(sql)                                    ← 入口方法
   最大嵌套深度: 5 (当 FROM 包含 JOIN 且 WHERE 包含嵌套条件时)
 ```
 
-**图 7-22: 递归下降解析方法嵌套深度**
-
 如图 7-21 所示，该图揭示了递归下降解析的核心运作方式：`prepareCommand` 作为唯一的入口方法，首先调用 `tokenize` 将原始 SQL 文本切分为 token 流，然后分发到 `parseQuery` 方法。`parseQuery` 根据 SQL 类型（本例中为 SELECT）将控制权转交给 `parseSelect`。在 `parseSelect` 内部，解析过程按照 SQL 语法规则逐层深入：先解析 SELECT 列表中的列名和别名，再解析 FROM 子句中的表名和连接关系，接着解析 WHERE 子句中的条件表达式，最后处理 ORDER BY、GROUP BY 等排序和分组子句。
 
 这种设计模式的核心优点在于：
@@ -1184,6 +1186,12 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 
 
 ![图 7-23: 词法分析器 Token 流生成过程](assets/diagrams/fig-7-23.svg)
+<!-- ascii-fallback -->
+
+**图 7-22: 递归下降解析方法嵌套深度**
+
+
+![图 7-22: 递归下降解析方法嵌套深度](assets/diagrams/fig-7-22.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1294,8 +1302,6 @@ Token 生成示例: 输入 SQL → Token 流
   12: PARAMETER       "?"
 ```
 
-**图 7-25: Token 生成示例 — 从 SQL 文本到 Token 流**
-
 如图 7-24 所示，词法分析是 SQL 解析的第一阶段，其核心任务是将字符序列转换为有意义的 Token 序列。H2 的词法分析器嵌入在 `Parser.java` 中，没有独立的 Tokenizer 类，这种设计在减少对象创建开销的同时，也使得解析器的代码组织更紧凑。
 
 Token 的类型包括：
@@ -1323,6 +1329,12 @@ SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入
 
 
 ![图 7-26: 从 SQL 文本到 AST 的完整构建过程](assets/diagrams/fig-7-26.svg)
+<!-- ascii-fallback -->
+
+**图 7-25: Token 生成示例 — 从 SQL 文本到 Token 流**
+
+
+![图 7-25: Token 生成示例 — 从 SQL 文本到 Token 流](assets/diagrams/fig-7-25.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1426,8 +1438,6 @@ SQL 到执行计划的对象变换链
     结果集:     ~N 行 × M 列
 ```
 
-**图 7-28: SQL 到执行计划的对象变换链**
-
 如图 7-27 所示，该图展示了从 SQL 文本到内存对象结构的两个阶段：
 
 **第一阶段：Parser 构建原始 AST**
@@ -1460,6 +1470,9 @@ SQL 到执行计划的对象变换链
 ### 7.3.1 缓存结构
 
 `SessionLocal` 内部维护一个 `SmallLRUCache`（LRU 策略），大小由 `queryCacheSize` 控制：
+
+**图 7-28: SQL 到执行计划的对象变换链**
+
 
 ```java
 // SessionLocal.java:658-674
@@ -1762,8 +1775,6 @@ SmallLRUCache<String, Command> 内部结构:
 
 图 7-35 是 `SmallLRUCache` 内部的双向链表：最近使用的条目挂在表头，淘汰从表尾走。
 
-**图 7-35: SmallLRUCache 内部双向链表结构**
-
 `SmallLRUCache` 是 H2 针对查询缓存场景专门优化的 LRU 实现，结合了哈希表的快速查找和双向链表的顺序维护能力：
 
 | 要素 | 承担的作用 |
@@ -1776,6 +1787,9 @@ SmallLRUCache<String, Command> 内部结构:
 LRU 策略的有效性基于"访问局部性"原理：同一个 session 中，刚刚执行过的 SQL 往往会在短时间内再次执行。将最近使用的缓存项保留在链表头部，确保它们不会被过早淘汰。
 
 SmallLRUCache 的 get/put 操作在哈希表和双向链表上的协作流程如下：
+
+**图 7-35: SmallLRUCache 内部双向链表结构**
+
 
 ```java
 SmallLRUCache.get(key) 和 put(key, value) 的操作流程
@@ -2486,8 +2500,6 @@ Command 的继承层次与执行路径，由这三张图共同刻画：图 7-50�
   └─────────────────────┴──────────┴──────────┴──────────────────────┘
 ```
 
-**图 7-51: Command/Prepared 方法实现矩阵**
-
 该图揭示了 H2 Command 框架的完整类型层次。设计上采用**组合优于继承**的原则：`CommandContainer` 通过组合方式持有一个 `Prepared` 对象，将"命令执行"与"查询计划"两个概念解耦：
 
 | 类型 | 职责 |
@@ -2514,6 +2526,12 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 
 ![图 7-52: `CommandContainer.query··` 的完整内部执行路径](assets/diagrams/fig-7-52.svg)
 <!-- ascii-fallback -->
+
+**图 7-51: Command/Prepared 方法实现矩阵**
+
+![图 7-51: Command/Prepared 方法实现矩阵](assets/diagrams/fig-7-51.svg)
+<!-- ascii-fallback -->
+
 ```text
   │
   ├── 1. recompileIfRequired()
