@@ -51,7 +51,9 @@ class DiagramAssetTest(unittest.TestCase):
         return path
 
     def test_a_caption_with_a_picture_is_paired(self):
-        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
         states = self.mod.figure_states()
         self.assertEqual([e["figure"] for e in states.get("paired", [])], ["1-1"])
 
@@ -65,11 +67,15 @@ class DiagramAssetTest(unittest.TestCase):
         self.assertIn("code-fence", self.mod.figure_states())
 
     def test_a_picture_that_can_fall_back_switches(self):
-        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
         self.assertEqual(self.mod.switch_problems(), [])
 
     def test_a_light_asset_is_reported_by_the_contrast_gate(self):
-        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
         asset = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
         os.makedirs(os.path.dirname(asset), exist_ok=True)
         with open(asset, "w", encoding="utf-8") as handle:
