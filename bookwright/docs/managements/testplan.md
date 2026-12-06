@@ -244,7 +244,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | --- | --- | --- |
 | FR-01 | 12 章 H1 唯一、顺序稳定、层级连续 | `structure.py` |
 | FR-02 | 每小节图数达标，图号唯一且有图注 | `smart.py`、`figures.py` |
-| FR-03 | 源码引用写成 `org/h2/...` 且可解析 | `source_refs.py` |
+| FR-03 | 源码引用写成 `[sources] package_prefix` 之下的路径且可解析 | `source_refs.py` |
 | FR-04 | 章间引用指向真实章节 | `crossrefs.py` |
 | FR-05 | 术语表覆盖高频术语并有章节指引 | `src/python/manuscript/glossary.py` |
 | FR-06 | 索引三档条目均指回真实章节 | `index_xrefs.py` |

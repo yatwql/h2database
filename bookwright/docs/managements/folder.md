@@ -466,7 +466,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_gate_entrypoints.py` | Exercise every gate's command-line surface (argparse, output, exit codes). |
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
 | `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |
-| `test_generic_source.py` | Genericity regression: stage 1 must work on a non-H2 source tree. |
+| `test_generic_source.py` | Genericity regression: stage 1 must work on a source tree the book does not name. |
 | `test_ingest_analysis.py` | Branch coverage for the audit/report paths. |
 | `test_ingest_chapters_appendix.py` | Appendix rendering: coordinates table, exercises and summary from the inventory. |
 | `test_ingest_chapters_cli.py` | The ingest run as the operator drives it: dry runs over marked files, the |

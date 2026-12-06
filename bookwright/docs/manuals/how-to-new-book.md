@@ -86,6 +86,6 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 | 书的身份、章节顺序、包归属 | `books/<书标识>/meta/book.toml`（`[book]`、`[chapters]`） |
 | 分析口径（源码树、包前缀、语言） | `books/<书标识>/meta/book.toml`（`[sources]`） |
 | 已写成的手稿：章节、附录、前件后件 | `books/<书标识>/manuscript/` |
-| 交付产物长什么样 | `bookwright/dist/h2-source-code-analysis.{md,html,pdf,epub}` 与 `-print.pdf` |
+| 交付产物长什么样 | `<工具链目录>/dist/<书标识>.{md,html,pdf,epub}` 与 `-print.pdf` |
 
 这一份是**示例**，不是工具链的依赖：删掉它、换一棵源码树，命令与检查都不变。

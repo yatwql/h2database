@@ -156,7 +156,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 **验收**：`make.py check --category content|artifact|toolchain` 各自跑对应步骤；`check_architecture` 能判出「某步骤不属于任何类别」与「属于多个类别」；`scripts/check-book.sh` 一条命令跑完一本书的内容门禁；每本书有独立 CI 作业；TUI 菜单 9 只剩内容自查 / 内容门禁 / 产物判据。
 
-**落地**：`CATEGORIES` + `steps_in()`/`category_of()` 与 `--category`（与 `--only` 取交集）；`check_architecture._category_problems()`；`scripts/check-book.sh|ps1`；`core/actions.content_check`/`artifact_check`；`core/menu` 的 quality 屏重排；`core/scaffold.write_content_workflow()`（新建书籍时生成该书的 CI 作业）；现有书籍补 `.github/workflows/book-h2-source-code-analysis-content.yml`；工具链作业更名为 `bookwright`（`.github/workflows/bookwright.yml`）。
+**落地**：`CATEGORIES` + `steps_in()`/`category_of()` 与 `--category`（与 `--only` 取交集）；`check_architecture._category_problems()`；`scripts/check-book.sh|ps1`；`core/actions.content_check`/`artifact_check`；`core/menu` 的 quality 屏重排；`core/scaffold.write_content_workflow()`（新建书籍时生成该书的 CI 作业）；现有书籍补一份 `.github/workflows/book-<书标识>-content.yml`；工具链作业更名为 `bookwright`（`.github/workflows/bookwright.yml`）。
 
 
 ## 归档
