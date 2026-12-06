@@ -47,6 +47,7 @@
     "function_length_warn": 60,
     "long_line_chars": 160,
     "long_sentence_chars": 60,
+    "thin_section_chars": 200,
     "pdf_split_by_chapter": true,
     "pdf_bytes_per_page": 30000.0,
     "pdf_text_layer_min_hits": 100,

@@ -549,7 +549,11 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
             )
         )
         lines.append(
-            _row("单薄小节（<200 字）", left.get("thin_sections", 0), right.get("thin_sections", 0))
+            _row(
+                f"单薄小节（<{metrics.thin_section_chars()} 字）",
+                left.get("thin_sections", 0),
+                right.get("thin_sections", 0),
+            )
         )
         lines += [
             "",

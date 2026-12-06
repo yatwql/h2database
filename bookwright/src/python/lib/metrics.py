@@ -187,8 +187,19 @@ def _chapter_rows(lines: list[str], mask: list[bool], ref_re) -> list[dict]:
     return rows
 
 
+# How short a section's own prose must be to count as thin when `[toolchain]` says
+# nothing: the reading is a judgement about this book, so the number is a knob.
+THIN_SECTION_CHARS = 200
+
+
+def thin_section_chars() -> int:
+    """`[toolchain] thin_section_chars`, or the fallback above when it is unset."""
+    return _int_threshold("thin_section_chars", THIN_SECTION_CHARS)
+
+
 def _thin_sections(lines: list[str], mask: list[bool], titles: list[tuple[int, str]]) -> int:
-    """Count of h2/h3 sections whose own prose is under 200 characters."""
+    """Count of h2/h3 sections whose own prose is under the configured length."""
+    budget = thin_section_chars()
     positions = [i for i, raw in enumerate(lines) if not mask[i] and HEADING_RE.match(raw)]
     thin = 0
     for order, (index, level) in enumerate(zip(positions, (t[0] for t in titles), strict=False)):
@@ -204,7 +215,7 @@ def _thin_sections(lines: list[str], mask: list[bool], titles: list[tuple[int, s
             for i in range(index + 1, end)
             if not mask[i] and lines[i].strip() and not lines[i].lstrip().startswith(("#", "|"))
         )
-        if chars < 200:
+        if chars < budget:
             thin += 1
     return thin
 

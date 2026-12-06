@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ import zipfile
 from unittest import mock
 
 import _fixture
+from _cases import FixtureCase
 
 TAGS = ("layer:lib", "tier:fast")
 
@@ -244,6 +246,31 @@ class ManuscriptEdgesTest(unittest.TestCase):
         long_prose = "这是一段足够长的正文。" * 30
         text = f"# 第1章 测试\n\n## 1.1 甲\n\n{long_prose}\n\n## 1.2 乙\n\n短。\n"
         self.assertEqual(self.measure(text)["thin_sections"], 1)
+
+
+class ThinSectionThresholdTest(FixtureCase):
+    """How short a section counts as thin is configured, not compiled in."""
+
+    # 84 字的正文：缺省 200 字算单薄，阈值调小之后同一段就不再算
+    SECTION = "# 第1章 测试\n\n## 1.1 甲\n\n" + "这是一段正文。" * 12 + "\n"
+
+    def set_thin_section_chars(self, value: int) -> None:
+        """Write one number into the fixture book's `[toolchain]`."""
+        rel = os.path.join("data", "config", "base.json")
+        payload = json.loads(self.read(os.path.join(self.root, rel)))
+        payload["toolchain"]["thin_section_chars"] = value
+        self.write(rel, json.dumps(payload, ensure_ascii=False))
+
+    def measure(self) -> int:
+        _fixture.refresh_config(self.root)
+        metrics = importlib.import_module("lib.metrics")
+        path = self.write(os.path.join("data", "manuscript", "ch1-thin.md"), self.SECTION)
+        return metrics.manuscript(path)["thin_sections"]
+
+    def test_the_reading_moves_when_the_configured_length_moves(self):
+        self.assertEqual(self.measure(), 1)
+        self.set_thin_section_chars(50)
+        self.assertEqual(self.measure(), 0)
 
 
 class ArtifactTreeTest(unittest.TestCase):

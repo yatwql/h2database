@@ -52,6 +52,7 @@
       "toolchain.step_timeout_s": "make.py",
       "toolchain.test_timeout_s": "make.py",
       "toolchain.test_workers": "check_runner.py",
+      "toolchain.thin_section_chars": "lib/metrics.py",
       "paths.books": "lib/_books.py",
       "toolchain.diagram_form": "render/merge.py"
     },
