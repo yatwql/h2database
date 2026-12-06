@@ -1,6 +1,7 @@
 {
  "total": 593,
  "limit": 0,
+ "diagram_form": "ascii",
  "states": {
   "short-fence": [
    {

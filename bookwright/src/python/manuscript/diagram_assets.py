@@ -315,7 +315,12 @@ def audit(write_manifest: bool = True) -> int:
     total = sum(len(entries) for entries in states.values())
     print(" ".join(f"{name} {len(entries)}" for name, entries in sorted(states.items())))
     if write_manifest:
-        manifest = {"total": total, "limit": block_limit(), "states": states}
+        manifest = {
+            "total": total,
+            "limit": block_limit(),
+            "diagram_form": _config.current().cfg.get("book", {}).get("diagram_form", "ascii"),
+            "states": states,
+        }
         path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
         _fsutil.write_text(path, json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
         print(f"manifest → {_config.manuscript_rel(path)}")
@@ -379,6 +384,29 @@ def switch_problems() -> list[str]:
         if ascii_counts["without_fallback"]:
             print(f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片")
     return problems
+
+
+def gate() -> int:
+    """The three picture judgements as one gate step.
+
+    Contrast, switchability and the manifest's own consistency were manual
+    commands: in ascii form no picture reaches the delivery, so a regression in any of
+    them would be invisible. They run together here, and the last check compares the
+    recorded form with the one in force — a manifest that describes the other form is a
+    statement nobody can trust (rf-212).
+    """
+    problems = list(contrast_problems()) + list(switch_problems())
+    audit(write_manifest=True)
+    manifest = _fsutil.load_json(os.path.join(_config.current().book_dir(), STATE_MANIFEST))
+    in_force = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "ascii")
+    recorded = str(manifest.get("diagram_form") or "")
+    if recorded and recorded != in_force:
+        problems.append(f"figure-manifest 记的是 {recorded} 形态，配置是 {in_force}")
+    if problems:
+        print("\n".join(problems))
+        return 1
+    print(f"✅ 图片判据通过（形态 {in_force}；{len(manifest.get('states', {}))} 类状态）")
+    return 0
 
 
 def plan(limit: int = 20) -> int:
@@ -574,6 +602,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--audit", action="store_true", help="every caption in one known state")
     parser.add_argument("--contrast", action="store_true", help="assets readable on paper")
     parser.add_argument("--switch", action="store_true", help="both forms reachable from the manuscript")
+    parser.add_argument("--gate", action="store_true", help="contrast + switch + manifest consistency")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -599,6 +628,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.gate:
+        return gate()
     if args.switch:
         problems = switch_problems()
         print("\n".join(problems) if problems else "✅ ascii 与 image 两种形态都能从同一份手稿生成")
