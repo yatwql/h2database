@@ -1,6 +1,6 @@
 {
- "total": 597,
- "limit": 89,
+ "total": 593,
+ "limit": 0,
  "states": {
   "short-fence": [
    {
@@ -1358,6 +1358,10 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
+    "figure": "6-72b",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
     "figure": "6-73",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -1811,6 +1815,10 @@
    },
    {
     "figure": "8-44",
+    "file": "ch8-query-optimizer.md"
+   },
+   {
+    "figure": "8-45",
     "file": "ch8-query-optimizer.md"
    },
    {
@@ -2370,34 +2378,6 @@
    {
     "figure": "A-15",
     "file": "appendix-a-case-studies.md"
-   }
-  ],
-  "demote": [
-   {
-    "figure": "5-51",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "7-80",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "8-100",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "A-20",
-    "file": "appendix-a-case-studies.md"
-   }
-  ],
-  "movable": [
-   {
-    "figure": "6-72b",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "8-45",
-    "file": "ch8-query-optimizer.md"
    }
   ]
  }

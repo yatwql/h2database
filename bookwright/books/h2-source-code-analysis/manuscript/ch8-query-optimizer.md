@@ -2224,6 +2224,9 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 
 
 
+![图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系](assets/diagrams/fig-8-45.svg)
+<!-- ascii-fallback -->
+
 ```text
 PlanItem 对象结构:
 
@@ -4850,13 +4853,13 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
     └── canStop(): 搜索是否已产生足够好的计划?
 ```
 
-**图 8-100: 优化器核心数据流**
+**优化器核心数据流**
 
 ---
 
 ## 8.8 本章小结
 
-如图 8-100 所示，前面第7章完整追踪了一条 SQL 从 JDBC 到存储层的全部流程。核心链路由三个阶段组成：
+如「优化器核心数据流」 所示，前面第7章完整追踪了一条 SQL 从 JDBC 到存储层的全部流程。核心链路由三个阶段组成：
 
 1. **准备阶段**：`JdbcStatement` 发起 `prepareCommand()`，经 `SessionLocal.prepareLocal()` 到 `Parser` 解析为语法树，再通过 `Select.init()` 和 `Select.prepare()` 完成语义分析和计划生成
 2. **缓存复用**：`queryCache`（`SmallLRUCache`）对相同 SQL 文本缓存已编译的 `CommandContainer`，减少重复解析代价

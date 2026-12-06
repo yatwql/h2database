@@ -3982,7 +3982,7 @@ DataType.compareWithConversion() 类型转换矩阵
   └──────────────────────────────────────────────────────────┘
 ```
 
-**图 7-80: DataType.compareWithConversion 类型转换矩阵**
+**DataType.compareWithConversion 类型转换矩阵**
 
 该图揭示了表达式求值中的两个关键技术细节：
 
@@ -3993,7 +3993,7 @@ DataType.compareWithConversion() 类型转换矩阵
 类型转换发生的时机和方向可以通过以下类型转换矩阵总结：
 
 
-图 7-80 是 `DataType.compareWithConversion` 的类型转换矩阵，哪两种类型能直接比、哪两种要先转。
+「DataType.compareWithConversion 类型转换矩阵」 是 `DataType.compareWithConversion` 的类型转换矩阵，哪两种类型能直接比、哪两种要先转。
 
 
 该图总结了 H2 隐式类型转换的所有组合。核心原则：比较操作中类型不匹配时，优先级较低的类型向优先级较高的类型转换（数值优先级：INTEGER < BIGINT < DECIMAL < DOUBLE）。字符串和数字的比较是隐式转换中最常见的场景——字符串 '123' 被解析为数字 123 后参与比较。需要注意的是，对索引列应用隐式类型转换可能导致索引失效：例如 `WHERE varchar_col = 123` 实际执行的是 `WHERE CAST(varchar_col AS INTEGER) = 123`，CAST 函数阻止了索引的使用。最佳实践是保证查询中的字面量类型与列定义类型一致，避免隐式转换。

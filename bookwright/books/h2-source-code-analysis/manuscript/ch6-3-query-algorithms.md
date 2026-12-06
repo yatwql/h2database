@@ -528,6 +528,9 @@ Optimizer.calculateBestPlan() 决策树：
 
 **图 6-72b: 贪心 vs 全局最优路径对比**
 
+![图 6-72b: 贪心 vs 全局最优路径对比](assets/diagrams/fig-6-72b.svg)
+<!-- ascii-fallback -->
+
 ```text
 贪心选择过程与全局最优的路径对比:
 
