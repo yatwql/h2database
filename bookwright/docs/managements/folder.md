@@ -336,7 +336,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 240 个测试模块、8 个夹具/工具模块。
+共 244 个测试模块、9 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -346,6 +346,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_cases.py` | Shared test bases: a fixture book, and a runner for scripts in-process. |
 | `_fixture.py` | Build a miniature but structurally complete book for integration tests. |
 | `_isolation.py` | What the suite may not change: a snapshot of the production directories. |
+| `_make_cases.py` | Shared seams for the `make.py` suites: the toolchain path, the gates, a finished child. |
 | `_netguard.py` | Block every non-loopback network call for the whole test session. |
 | `_tags.py` | Test taxonomy: every suite declares what it covers and how expensive it is. |
 | `__init__.py` | Example package used by the language-analyzer tests. |
@@ -372,6 +373,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
 | `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
 | `test_app_tui_keys_platform.py` | Platform key readers: POSIX cbreak path and the Windows msvcrt path. |
+| `test_app_tui_reporting.py` | Progress and timing: the stage lines a run streams, and the wait the menu promises. |
+| `test_app_tui_settings.py` | The settings prompt: values and provider order change, or are refused without raising. |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
@@ -518,8 +521,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_llm_offline.py` | LLM providers offline: key resolution, mock provider and the Messages API. |
 | `test_logging.py` | Tests for the logging layer: level control, file output, rotation config. |
 | `test_make_stages.py` | The runner's stage and switch plumbing: timings, skip notes, per-run switches. |
-| `test_make.py` | Tests for the make.py driver (steps, doctor, coverage gate, CLI). |
+| `test_make.py` | The make.py driver: step selection, `run_step`, doctor, the coverage gate, dispatch. |
+| `test_make_commands.py` | The make.py sub-commands: the stale build before delivery, compare, forwarded tools. |
 | `test_make_entrypoint.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_make_failure_paths.py` | The make.py driver's failure paths: timeouts, the bound a run gets, drift, ratchet drops. |
 | `test_manuscript_archive.py` | Archive: one dated copy per run, and old copies aged out. |
 | `test_manuscript_baselines.py` | The baseline inventory: what each accepted-state file records, and what is stale. |
 | `test_manuscript_builders.py` | Glossary and index builders: parsing, validation and generated output. |
@@ -763,7 +768,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 - **工具链只在 `src/python/`**：正式交付脚本；临时脚本不得入库。
 - **测试只在 `src/test/`**：`make.py test` 跑全部；`make.py cover` 带覆盖率棘轮。
   共享的 fixture 基类（`Base`、`ScriptTestBase`、`FixtureCase`、`TempFile`）只在 `_cases.py`，
-  夹具书与进程内脚本运行器在 `_fixture.py`——各 suite 不再自带副本。
+  夹具书与进程内脚本运行器在 `_fixture.py`，`make.py` 各 suite 共用的门禁接缝与成品子进程在
+  `_make_cases.py`——各 suite 不再自带副本。
 - **管理文档只在 `docs/managements/`**：要求、判定、做法各一份，互不重复；总索引在
   `bookwright/README.md` 的「文档总索引」，本文只管位置。
 - **怎么用、怎么写只在 `docs/manuals/`**：每份手册声明自己的「维度」，不引用管理文档；
