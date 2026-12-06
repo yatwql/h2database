@@ -17,8 +17,9 @@
 ## 仓库范围
 
 1. 上游源码树 —— 被分析的那棵树，与工具链目录平级，只是输入、不是工具链的一部分。
-   它的路径、包前缀、文件后缀一律由 `data/config/base.json [sources]` 指明：本文件不记它的名字，
-   换一本书就是把这份配置指向另一棵树，这里没有一行需要改。
+   它的路径、包前缀与分析哪些语言由 `books/<书标识>/meta/book.toml [sources]` 指明，文件后缀表由
+   `data/config/base.json [sources]` 指明：本文件不记它的名字，换一本书就是把这份配置指向另一棵树，
+   这里没有一行需要改。
 2. 本目录 —— **通用的源码分析成书工具链**，外加它当前正在服务的那本书。
    语言适配器在 `src/python/ingest/languages/`，
    这门书用哪一个由 `base.json` 的 `suffixes` 决定；新书用 `bookctl new <目录>` 由脚手架生成。
@@ -26,9 +27,9 @@
 ### 边界：通用工具链，不绑定任何一本书、任何一棵源码树
 
 - **工具链不认识具体书**。`src/python/` 里不得出现书籍专名、章节名、包前缀或源码仓专名：
-  这些只是当前配置的值。词表由 `base.json [toolchain] book_vocabulary` 声明，`check_architecture.py`
+  这些只是当前配置的值。词表由 `book.toml [toolchain] book_vocabulary` 声明，`check_architecture.py`
   按它逐文件判红；新增一句书名或包前缀的硬编码就是把通用工具链降级成一次性脚本。
-- **工具链不认识具体源码树**。读取源码只经 `src/python/ingest/` 与 `base.json [sources]`；
+- **工具链不认识具体源码树**。读取源码只经 `src/python/ingest/` 与 `book.toml [sources]`；
   换一本书 = 改配置 + `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
 - 判据三层与三个版本各有权威：归属见 `docs/managements/testplan.md` §2.1.1，
   版本事实位与命名规则见 `docs/managements/technical.md` 的「通用性」与 §9.x。

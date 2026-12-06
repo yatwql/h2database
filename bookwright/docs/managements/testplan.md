@@ -153,7 +153,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 发布评分 | 六维评分（功能/稳定/交互/代码/文档风格/文档质量）作为整改视图；测试与结构健康视图给出覆盖率读数、低于基线的文件、半分支 Top-N、松散断言数与超长函数清单 | `make.py report`、`make.py report health` | 报告类（不计级别） |
 | 历史快照完整性 | 快照文件与 manifest 记录的哈希一致；快照不参与构建、不被门禁扫描 | `manuscript/snapshot.py verify` | P1 |
 | 归档可用 | 每次构建与交付各存一份手稿与产物的日期副本；保留窗口取自配置（默认 45 天），过期目录被清理；归档只进不进、不被构建读取 | `manuscript/archive.py` | P2 |
-| 架构约束 | 分层依赖方向、门禁只读、不硬编码路径、命名不遮蔽标准库、入口脚本均接入 make.py 步骤、语言适配器不得出现 `[sources]` 之外的标识符（含 `com.example`／`com\\.example`／`com/example` 三种写法，前缀取自配置）；控制台入口的导入闭包内不得有模块级配置读取（由架构层的用例钉住）；代码里不得出现本书专有词（词表由 `base.json [toolchain] book_vocabulary` 声明） | `check_architecture.py` | P0 |
+| 架构约束 | 分层依赖方向、门禁只读、不硬编码路径、命名不遮蔽标准库、入口脚本均接入 make.py 步骤、语言适配器不得出现 `[sources]` 之外的标识符（含 `com.example`／`com\\.example`／`com/example` 三种写法，前缀取自配置）；控制台入口的导入闭包内不得有模块级配置读取（由架构层的用例钉住）；代码里不得出现本书专有词（词表由 `book.toml [toolchain] book_vocabulary` 声明） | `check_architecture.py` | P0 |
 | 章节均衡 | 正文各章节文件的行数/图数/坐标分布（比值超目标即失败） | `balance.py` | P2 |
 | 产物稳定性 | 每份产物的页数/字节/字数/汉字数，以及 PDF 的每页行数/正文 pt/行距系数（排版读数，5% 容差），与上一次被接受的构建记录逐项比较，落在配置比例之外即报告（页数是派生量，小幅变动正常，同一手稿落到六十页之外却是没人做过的决定） | `audit/stability.py`、`bookwright/books/<书标识>/baselines/stability.json` | P1 |
 | 基线清单 | `books/<书标识>/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |

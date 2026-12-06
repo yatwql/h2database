@@ -362,12 +362,12 @@ class TwoBooksTest(unittest.TestCase):
     def test_the_packaged_defaults_carry_no_book_vocabulary(self):
         """A packaged default is a general value; a book's terms live in the book's files.
 
-        The words come from `base.json [toolchain].book_vocabulary`, the list the
+        The words come from the book's own `[toolchain] book_vocabulary`, the list the
         architecture gate also uses, so this case names no book either. The source
         prefix is the case that made it explicit: a default carrying one book's package
         name is read by every book that opts into the defaults.
         """
-        words = [str(word) for word in (_config.THRESHOLDS.get("book_vocabulary") or ())]
+        words = [str(word) for word in _config.BOOK_VOCABULARY]
         self.assertTrue(words)
         offenders: list[str] = []
         for folder, _dirs, files in os.walk(_config.default_path("")):
@@ -464,7 +464,7 @@ class ContainerTest(unittest.TestCase):
         ) as fh:
             json.dump({"thresholds": {"index_total_min": 7}}, fh)
 
-    def container_book(self, name: str) -> str:
+    def container_book(self, name: str, extra: str = "") -> str:
         """A book in the container layout: `data/books/<name>/book/book.toml`."""
         root = os.path.join(self.tree, "data", "books", name)
         os.makedirs(os.path.join(root, "book"), exist_ok=True)
@@ -489,6 +489,9 @@ files = ["ch1.md"]
 [chapters.packages]
 "ch1.md" = ["org.example"]
 ''')
+        if extra:
+            with open(os.path.join(root, "book", "book.toml"), "a", encoding="utf-8") as fh:
+                fh.write("\n" + extra.strip("\n") + "\n")
         return root
 
     def test_a_single_book_in_the_container_is_the_book(self):
@@ -530,6 +533,35 @@ files = ["ch1.md"]
         root = self.container_book("alpha")
         deep = os.path.join(root, "manuscript")
         self.assertEqual(_config.discover_root(deep), root)
+
+    # ---- facts one book states and its neighbour must not inherit ---------
+    def test_two_books_keep_their_own_forbidden_words(self):
+        alpha = self.container_book(
+            "alpha", '[toolchain]\nbook_vocabulary = ["Alpha 内建类型", "AlphaStore"]'
+        )
+        beta = self.container_book("beta", '[toolchain]\nbook_vocabulary = ["Beta 内建类型"]')
+        self.assertEqual(_config.Config(alpha).book_vocabulary, ("Alpha 内建类型", "AlphaStore"))
+        self.assertEqual(_config.Config(beta).book_vocabulary, ("Beta 内建类型",))
+
+    def test_a_book_without_a_vocabulary_reads_the_tree_default(self):
+        path = pathlib.Path(self.tree, "data", "config", "base.json")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["toolchain"] = {"book_vocabulary": ["树级词"]}
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        root = self.container_book("alpha")
+        self.assertEqual(_config.Config(root).book_vocabulary, ("树级词",))
+
+    def test_a_book_states_what_it_digests_and_the_tree_supplies_the_rest(self):
+        alpha = self.container_book(
+            "alpha", '[sources]\npackage_prefix = "com.alpha"\nlanguages = []'
+        )
+        beta = self.container_book("beta")
+        first, second = _config.Config(alpha), _config.Config(beta)
+        self.assertEqual(first.sources["package_prefix"], "com.alpha")
+        self.assertEqual(first.source_languages(), [])
+        self.assertNotIn("package_prefix", second.sources)
+        self.assertEqual(second.source_languages(), ["java"])
+
     def test_the_pickers_see_the_container_books(self):
         alpha = self.container_book("alpha")
         self.container_book("beta")
@@ -544,7 +576,9 @@ files = ["ch1.md"]
         self.container_book("alpha")
         active = os.path.join(self.tree, "data", "books", "alpha")
         with mock.patch.dict(os.environ, {"BOOK_ROOT": active}):
-            target, created = scaffold.create_book("beta", "", os.path.join(self.tree, "data", "books"))
+            target, created = scaffold.create_book(
+                "beta", "", os.path.join(self.tree, "data", "books")
+            )
         self.assertEqual(target, os.path.join(self.tree, "data", "books", "beta"))
         self.assertTrue(os.path.isfile(os.path.join(target, "book", "book.toml")), created)
         config = _config.Config(target)

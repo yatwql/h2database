@@ -119,12 +119,15 @@
       "project.running_head": "audit/version_consistency.py",
       "project.source_upstream": "lib/_facts.py",
       "sections.per_chapter": "lib/_config.py",
+      "sources.languages": "lib/_config.py",
+      "sources.package_prefix": "audit/doc_drift.py",
       "sources.pom_root": "lib/_book_versions.py",
       "sources.ref": "lib/_config.py",
       "sources.repo": "lib/_config.py",
       "sources.src_main": "lib/_config.py",
       "sources.test_root": "manuscript/cover.py",
       "sources.version": "lib/_config.py",
+      "toolchain.book_vocabulary": "audit/check_architecture.py",
       "book.diagram_form": "render/merge.py"
     },
     "llm_provider.json": {

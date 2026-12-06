@@ -206,11 +206,11 @@ def book_vocabulary() -> tuple[str, ...]:
     """Words that belong to one book, declared by that book's own configuration.
 
     The toolchain must not know any book: a term that names this manuscript's subject
-    (a type, a component, a product) is content, and content lives in `data/`. The list
-    is configured rather than inferred, so a false positive is a configuration edit, not
-    a code change.
+    (a type, a component, a product) is content, and content lives in the book's own
+    files. The list is configured rather than inferred, so a false positive is a
+    configuration edit, not a code change.
     """
-    return tuple(str(item) for item in (_config.THRESHOLDS.get("book_vocabulary") or ()))
+    return _config.BOOK_VOCABULARY
 
 
 def vocabulary_pattern(word: str) -> re.Pattern[str]:
@@ -708,7 +708,9 @@ def _category_problems() -> list[str]:
     for step in sorted(names):
         where = seen.get(step, [])
         if not where:
-            problems.append(f'make.py: step "{step}" is in no category (toolchain/content/artifact/build)')
+            problems.append(
+                f'make.py: step "{step}" is in no category (toolchain/content/artifact/build)'
+            )
         elif len(where) > 1:
             problems.append(f'make.py: step "{step}" is in {len(where)} categories: {where}')
     return problems

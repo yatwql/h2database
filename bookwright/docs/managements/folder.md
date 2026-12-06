@@ -18,7 +18,7 @@ bookwright/
       # 书级策略不另开文件：`book.toml [editing]`（编辑风格档）与
       # `[llm_tasks]`（LLM 起草契约）；缺表即用工具链默认值
     config/                  # 工具链策略：换一本书也照用
-      base.json              # 配置·基础：分析口径（语言、后缀、包前缀）、基线路径、预算、日志；
+      base.json              # 配置·基础：语言后缀表、基线路径、预算、日志；
                              #   它的 [sources] 与 book.toml [sources] 合并，后者优先
       style.json             # 配置·规则：图注词表、质量/文风阈值、禁用语、必备段落、预算上限
       llm_provider.json      # 配置·LLM：provider、路由与回退优先级
@@ -97,7 +97,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 ## 2.1 配置分四层
 
 四个文件各管一段，**合并顺序、读取入口与别名在 `technical.md` §3.1**，本文只记归属：
-`books/<书标识>/meta/book.toml`（数据组织与本书读哪棵源树）、`data/config/base.json`（基础配置与分析口径）、
+`books/<书标识>/meta/book.toml`（数据组织、本书读哪棵源树与分析口径）、`data/config/base.json`（基础配置与语言后缀表）、
 `data/config/style.json`（书籍风格）、`data/language/zh.json`（语言资源）。
 
 ## 2.2 `src/python/` 逐文件
@@ -751,8 +751,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   由 `make.py build` / `make.py deliver` 重新生成。
 - **被分析的源码是外部输入，但归书声明**：书读哪棵源树写在 `books/<书标识>/meta/book.toml [sources]`
   （`src_main`/`pom_root`/`roots[]`/`version`）——换一本书就是换一棵树，这是书的身份而非工具链
-  策略；分析口径（`languages`、`suffixes`、`package_prefix`）留在 `base.json [sources]`，两处按
-  书级覆盖共享合并。源码本身仍在书根之外，仓库里不需要它。
+  策略；分析口径里的 `languages` 与 `package_prefix` 同样写在 `[sources]`，留在 `base.json [sources]`
+  的只有后缀表 `suffixes`，两处按书级覆盖共享合并。书级禁用词表同理，写 `book.toml [toolchain]`。
+  源码本身仍在书根之外，仓库里不需要它。
 - **工具链只在 `src/python/`**：正式交付脚本；临时脚本不得入库。
 - **测试只在 `src/test/`**：`make.py test` 跑全部；`make.py cover` 带覆盖率棘轮。
   共享的 fixture 基类（`Base`、`ScriptTestBase`、`FixtureCase`、`TempFile`）只在 `_cases.py`，
