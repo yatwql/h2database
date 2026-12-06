@@ -2219,13 +2219,10 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 **图 8-44: 复合乘法公式展开与物理含义**
 
 ![图 8-44: 复合乘法公式展开与物理含义](assets/diagrams/fig-8-44.svg)
-<!-- ascii-fallback -->
 
 **图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系**（字段与访问器见 `PlanItem.java:19-38`）
 
 
-![图 8-45: `PlanItem` 对象的完整结构及其在嵌套连接中的递归关系](assets/diagrams/fig-8-45.svg)
-<!-- ascii-fallback -->
 
 ```text
 PlanItem 对象结构:

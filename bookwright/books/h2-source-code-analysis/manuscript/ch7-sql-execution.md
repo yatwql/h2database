@@ -600,7 +600,6 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 **图 7-11: H2 的 session 级锁竞争机制**
 
 ![图 7-11: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-11.svg)
-<!-- ascii-fallback -->
 **图 7-12: Session 锁机制与并发控制示意图**
 
 ![图 7-12: Session 锁机制与并发控制示意图](assets/diagrams/fig-7-12.svg)
@@ -1186,7 +1185,6 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 
 
 ![图 7-23: 词法分析器 Token 流生成过程](assets/diagrams/fig-7-23.svg)
-<!-- ascii-fallback -->
 
 **图 7-22: 递归下降解析方法嵌套深度**
 
@@ -1329,7 +1327,6 @@ SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入
 
 
 ![图 7-26: 从 SQL 文本到 AST 的完整构建过程](assets/diagrams/fig-7-26.svg)
-<!-- ascii-fallback -->
 
 **图 7-25: Token 生成示例 — 从 SQL 文本到 Token 流**
 
@@ -2525,7 +2522,6 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 **图 7-52: `CommandContainer.query()` 的完整内部执行路径**
 
 ![图 7-52: `CommandContainer.query··` 的完整内部执行路径](assets/diagrams/fig-7-52.svg)
-<!-- ascii-fallback -->
 
 **图 7-51: Command/Prepared 方法实现矩阵**
 
