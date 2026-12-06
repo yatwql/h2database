@@ -176,6 +176,22 @@ class DetachedSourceTest(unittest.TestCase):
         self.assertEqual(self.mine(found, 1, 1), [])
         self.assertEqual(self.mine(found, 1, 2), [])
 
+    def chapter(self, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def test_two_figures_named_twice_in_one_sentence_are_reported(self):
+        # moving a lead-in above its caption can leave both references in the sentence
+        self.chapter("如图 1-1 所示，如图 1-2 所示，每层都做同一件事。\n")
+        problems = self.cc.lead_dup_problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("1-1", problems[0]["detail"])
+
+    def test_a_combined_reference_is_not_reported(self):
+        self.chapter("如图 1-1、图 1-2 所示，每层都做同一件事。\n")
+        self.assertEqual(self.cc.lead_dup_problems(), [])
     def test_a_picture_line_is_a_drawing(self):
         body = "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/x.svg)\n"
         self.assertEqual(self.mine(self.figure(body), 1, 1), [])

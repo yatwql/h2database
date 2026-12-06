@@ -276,6 +276,31 @@ def _names_another_figure(image_line: str, caption_line: str) -> bool:
     return here.group(1) != there.group(1)
 
 
+LEAD_DUP_RE = re.compile(r"如图\s*([0-9A-Z]+-\d+)\s*所示[，,]\s*如图\s*([0-9A-Z]+-\d+)\s*所示")
+
+
+def lead_dup_problems() -> list[dict]:
+    """A sentence that introduces two figures twice — 「如图 3-11 所示，如图 3-10 所示，…」.
+
+    Moving a lead-in paragraph above its caption can leave the paragraph's own opening
+    reference in front of the one it now carries: the sentence then names two figures in
+    two clauses and the reader cannot tell which one it is about. The two agree as
+    「如图 A、图 B 所示」.
+    """
+    problems: list[dict] = []
+    for path in chapters_in_order():
+        for number, line in enumerate(_fsutil.read_lines(path), start=1):
+            for match in LEAD_DUP_RE.finditer(line):
+                problems.append(
+                    {
+                        "kind": "LEAD_DUP",
+                        "detail": f"{os.path.basename(path)}:{number} 同时写了图 {match.group(1)} 与图 {match.group(2)}",
+                        "path": path,
+                    }
+                )
+    return problems
+
+
 def citation_problems(found: list[Figure]) -> list[dict]:
     """Every figure should be cited at least once, outside fences."""
     text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
@@ -324,13 +349,19 @@ def check() -> dict:
         "order": order_problems(found),
         "sources": source_problems(found, bodies),
         "detached": detached_problems(found, figure_gap()),
+        "lead_dup": lead_dup_problems(),
         "uncited": citation_problems(found),
         "dangling": dangling_problems(found),
     }
 
 
 def render(report: dict) -> None:
-    total = len(report["order"]) + len(report["sources"]) + len(report["detached"])
+    total = (
+        len(report["order"])
+        + len(report["sources"])
+        + len(report["detached"])
+        + len(report["lead_dup"])
+    )
     print("=" * 72)
     print(
         f"手稿契约审计  图 {report['figures']} 条："
@@ -343,6 +374,8 @@ def render(report: dict) -> None:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
+    for item in report["lead_dup"][:10]:
+        print(f"  [LEAD_DUP] {item['detail']}")
     for item in report["detached"][:10]:
         print(f"  [SOURCE_FAR] {item['detail']}")
     for item in report["dangling"][:10]:
