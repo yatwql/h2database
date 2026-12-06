@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 
@@ -40,6 +41,49 @@ class DiagramAssetTest(unittest.TestCase):
 
     def test_the_block_limit_comes_from_the_book_itself(self):
         self.assertIsInstance(self.mod.block_limit(), int)
+
+    # ── 状态机、切换、可读性、写图片行：都有判据，都得有用例 ──────────────
+    def write(self, body: str, name: str = "ch1-test.md") -> str:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_a_caption_with_a_picture_is_paired(self):
+        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("paired", [])], ["1-1"])
+
+    def test_a_short_fence_is_skipped_by_the_page_guard(self):
+        self.write("**图 1-1: 说明**\n\n```text\n一行\n```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("short-fence", [])], ["1-1"])
+
+    def test_a_code_listing_is_not_a_drawing(self):
+        self.write("**图 1-1: 说明**\n\n```java\nint a;\n```\n")
+        self.assertIn("code-fence", self.mod.figure_states())
+
+    def test_a_picture_that_can_fall_back_switches(self):
+        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        self.assertEqual(self.mod.switch_problems(), [])
+
+    def test_a_light_asset_is_reported_by_the_contrast_gate(self):
+        self.write("**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n")
+        asset = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
+        os.makedirs(os.path.dirname(asset), exist_ok=True)
+        with open(asset, "w", encoding="utf-8") as handle:
+            handle.write('<svg><text fill="#e6edf3">浅色</text></svg>')
+        problems = self.mod.contrast_problems()
+        self.assertTrue(any("1-1" in problem for problem in problems), problems)
+
+    def test_apply_writes_the_picture_line_under_the_caption(self):
+        path = self.write("**图 1-1: 查询（含 JOIN）**\n\n\n```text\n图\n```\n")
+        code, message = self.mod.apply_figure("ch1-test.md", "图 1-1")
+        self.assertEqual(code, 0, message)
+        text = open(path, encoding="utf-8").read()
+        self.assertIn("![图 1-1: 查询·含 JOIN·](assets/diagrams/fig-1-1.svg)", text)
+        self.assertIn("<!-- ascii-fallback -->", text)
 
 
 if __name__ == "__main__":
