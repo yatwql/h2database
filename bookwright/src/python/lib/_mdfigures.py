@@ -17,6 +17,7 @@ from lib import _mdutil
 # What counts as a picture figure is one rule, in `_mdutil`: the renderer and the
 # diagram gate read it from there.
 IMAGE_FIGURE_RE = _mdutil.IMAGE_FIGURE_RE
+CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 ASCII_MARK = "<!-- ascii-fallback -->"
 
 
@@ -40,10 +41,24 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
             if fallback_start < len(lines) and lines[fallback_start].strip() == ASCII_MARK:
                 fallback_start += 1
             fence_end = _fence_end(lines, fallback_start)
+            if fence_end is None:
+                # the fence may sit behind a lead-in paragraph: look for it, stopping at
+                # the next caption, so the switch still works on a manuscript whose
+                # prose was rearranged after the picture was drawn
+                probe = fallback_start
+                while probe < len(lines) and probe - fallback_start < 200:
+                    if CAPTION_RE.match(lines[probe].strip()):
+                        break
+                    if lines[probe].lstrip().startswith("```"):
+                        fence_end = _fence_end(lines, probe)
+                        break
+                    probe += 1
             if fence_end is not None:
                 counts["fallbacks"] += 1
                 if form == "ascii":
-                    out.extend(lines[fallback_start:fence_end])
+                    for keep in lines[index + 1 : fence_end]:
+                        if keep.strip() != ASCII_MARK:
+                            out.append(keep)
                 else:
                     out.append(line)
                 index = fence_end

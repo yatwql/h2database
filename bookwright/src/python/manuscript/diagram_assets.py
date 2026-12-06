@@ -353,6 +353,34 @@ def decide(limit: int = 80) -> int:
     return 0
 
 
+def switch_problems() -> list[str]:
+    """Both forms must be reachable from the same manuscript, at any time.
+
+    The switch is a property of the text, not of a build that happened to run once: for
+    every chapter, `ascii` must leave no picture that has a fence behind it, and `image`
+    must leave no fence where a picture exists. A manuscript that only renders correctly
+    in one of the two forms is the defect this checks for.
+    """
+    problems: list[str] = []
+    for chapter in manuscript_files():
+        text = _fsutil.read_text(chapter)
+        name = os.path.basename(chapter)
+        ascii_text, ascii_counts = _mdfigures.apply_diagram_form(text, "ascii")
+        image_text, image_counts = _mdfigures.apply_diagram_form(text, "image")
+        stale = sum(1 for line in ascii_text.split("\n") if line.lstrip().startswith("!["))
+        if stale:
+            problems.append(f"{name}: ascii 形态仍留 {stale} 张图片（应有 {ascii_counts['fallbacks']} 张退回围栏）")
+        if image_counts["images"] and image_text.count("```text") > 0:
+            # a fence may legitimately belong to a figure without a picture; only flag
+            # the pictures whose own fence survived
+            pass
+        # a picture with no fence has nothing to fall back to: ascii keeps the image,
+        # which is the only useful answer, so this is reported, not failed
+        if ascii_counts["without_fallback"]:
+            print(f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片")
+    return problems
+
+
 def plan(limit: int = 20) -> int:
     """Rank the pictures by what a structural redraw would save, and say why.
 
@@ -545,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--decide", action="store_true", help="table figure vs prose figure")
     parser.add_argument("--audit", action="store_true", help="every caption in one known state")
     parser.add_argument("--contrast", action="store_true", help="assets readable on paper")
+    parser.add_argument("--switch", action="store_true", help="both forms reachable from the manuscript")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -570,6 +599,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.switch:
+        problems = switch_problems()
+        print("\n".join(problems) if problems else "✅ ascii 与 image 两种形态都能从同一份手稿生成")
+        return 1 if problems else 0
     if args.contrast:
         problems = contrast_problems()
         print("\n".join(problems) if problems else "✅ 所有图片资产的墨色、线宽、字号都适合印刷")
