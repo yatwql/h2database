@@ -21,6 +21,28 @@ CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 ASCII_MARK = "<!-- ascii-fallback -->"
 
 
+def _ascii_only(text: str) -> tuple[str, dict[str, int]]:
+    """`ascii` form: no picture line survives, and nothing else is touched.
+
+    Pairing a picture with "its" fence is only needed when choosing *between* the two —
+    and that is where the switch kept failing: a caption run shares one drawing, the
+    picture's own fence is therefore behind another caption, and the image stayed. In
+    ascii form the answer is simpler and always faithful: drop the picture line and its
+    marker, keep every other line, and let the fence (wherever it is) be the figure.
+    """
+    lines = text.split("\n")
+    out: list[str] = []
+    counts = {"images": 0, "fallbacks": 0, "without_fallback": 0}
+    for line in lines:
+        if IMAGE_FIGURE_RE.match(line):
+            counts["images"] += 1
+            continue
+        if line.strip() == ASCII_MARK:
+            continue
+        out.append(line)
+    return "\n".join(out), counts
+
+
 def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
     """Keep one figure source per figure; returns (text, counts).
 
@@ -29,6 +51,8 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
     counted: refusing to render it would be a worse answer than rendering what the
     book has.
     """
+    if form == "ascii":
+        return _ascii_only(text)
     lines = text.split("\n")
     out: list[str] = []
     counts = {"images": 0, "fallbacks": 0, "without_fallback": 0}
