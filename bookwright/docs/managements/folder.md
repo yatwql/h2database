@@ -300,7 +300,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `html_shell.py` | HTML shell pieces for the single-file renderer: the stylesheet first. |
 | `merge.py` | Rebuild the merged Markdown from chapter files. |
 | `pdf_font_map.py` | Read every part's font space while the split renderer writes it. |
-| `pdf_font_merge.py` | Give each face one font program, by welding the parts' subsets into one code space. |
+| `pdf_font_merge.py` | Spend the weld on the document: one Type0 dictionary per face, every page re-spelled, and the verdict recorded beside the artifact. |
+| `pdf_font_plan.py` | Which old font code becomes which new code: one plan per face, before any program exists. |
+| `pdf_font_program.py` | Weld the parts' font subsets into one program per face, and cache it by its inputs. |
 | `pdf_from_html.py` | Generate the PDF from the existing HTML (no HTML rebuild). |
 | `pdf_markers.py` | The invisible markers that map a rendered PDF back to its headings. |
 | `pdf_metrics.py` | Report the layout metrics of a built PDF, and compare two of them. |
@@ -334,7 +336,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 223 个测试模块、8 个夹具/工具模块。
+共 240 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -556,7 +558,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_html_anchors.py` | Anchor uniqueness in the assembled document, and which definition a repeated link names. |
 | `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
 | `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
-| `test_render_pdf_font_merge.py` | The weld's plan and its per-face dictionaries, without a PDF in the way. |
+| `test_render_pdf_font_merge.py` | The weld's rewrite: one dictionary per face, the text it reads back, the verdict. |
+| `test_render_pdf_font_program.py` | The weld's plan and its program: the new code space, and the cache keyed by its inputs. |
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |
 | `test_render_pdf_shared_forms.py` | One repeated Form XObject, referenced by every page that draws it. |
 | `test_render_pdf_size.py` | The structure pass: a compactor may shrink the file, never change the document. |
