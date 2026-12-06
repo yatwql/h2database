@@ -237,7 +237,7 @@ JdbcResultSet (游标遍历)
 
 **图 3-5: JDBC 方法到引擎层的完整委托链（图3-4的细化展开，遍历每个 JDBC 方法的内部委托路径）**
 
-![图 3-5: JDBC 方法到引擎层的完整委托链·图3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
+![图 3-5: JDBC 方法到引擎层的完整委托链·图 3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
 <!-- ascii-fallback -->
 ```text
 用户代码                                   内部委托链
@@ -1222,7 +1222,7 @@ TransactionMap.get(key)
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
-![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图4-38的详细版本·](assets/diagrams/fig-3-27.svg)
+![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图 4-38的详细版本·](assets/diagrams/fig-3-27.svg)
 <!-- ascii-fallback -->
 ```text
                   ┌────────────┐
