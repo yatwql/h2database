@@ -279,7 +279,9 @@ CATEGORY_NAMES = tuple(CATEGORIES)
 def steps_in(category: str) -> tuple[str, ...]:
     """The steps of one category, in the order they run. Raises for an unknown name."""
     if category not in CATEGORIES:
-        raise SystemExit(f"error: unknown category {category!r}; expected {'|'.join(CATEGORY_NAMES)}")
+        raise SystemExit(
+            f"error: unknown category {category!r}; expected {'|'.join(CATEGORY_NAMES)}"
+        )
     return tuple(name for name in CATEGORIES[category].split(",") if name)
 
 

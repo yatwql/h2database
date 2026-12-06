@@ -224,8 +224,9 @@ class WeldLinesTest(unittest.TestCase):
             with open(os.path.join(self.tmp.name, name), "wb") as handle:
                 handle.write(b"x" * 2048)
         if editions is not None:
-            with open(os.path.join(self.tmp.name, _stages.WELD_SUMMARY), "w", encoding="utf-8") as f:
-                json.dump({"editions": editions}, f)
+            summary = os.path.join(self.tmp.name, _stages.WELD_SUMMARY)
+            with open(summary, "w", encoding="utf-8") as handle:
+                json.dump({"editions": editions}, handle)
         return self.tmp.name
 
     def test_an_applied_weld_is_one_line_next_to_the_artifact(self):

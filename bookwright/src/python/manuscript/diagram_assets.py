@@ -134,10 +134,10 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
 # be dark and its strokes thick enough to survive 300 dpi. Light-on-dark colours (a dark
 # theme's near-white text) are invisible here — measured once in a real PDF, where every
 # figure was unreadable ().
-MIN_LUMINANCE = 0.55      # 0 = black, 1 = white; lighter than this is not ink
+MIN_LUMINANCE = 0.55  # 0 = black, 1 = white; lighter than this is not ink
 MIN_STROKE = 1.2
 MIN_FONT = 11
-COLOR_RE = re.compile(r'#([0-9a-fA-F]{6})')
+COLOR_RE = re.compile(r"#([0-9a-fA-F]{6})")
 STROKE_RE = re.compile(r'stroke-width="([0-9.]+)"')
 FONT_RE = re.compile(r'font-size="([0-9.]+)"')
 
@@ -227,6 +227,24 @@ STRUCTURE_WORDS = ("层次", "流程", "时序", "状态机", "依赖", "调用�
 STATE_MANIFEST = "figure-manifest.json"
 
 
+def _configured_form() -> str:
+    """The diagram form in force: `book.toml` above `base.json`, per the config merge."""
+    return str((_config.current().cfg.get("book") or {}).get("diagram_form") or "ascii")
+
+
+def _recorded_form(path: str) -> str:
+    """The `diagram_form` the manifest on disk was written under, or "" if it has none."""
+    if not os.path.isfile(path):
+        return ""
+    try:
+        payload = _fsutil.load_json(path)
+    except (_errors.ToolError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    return str(payload.get("diagram_form") or "")
+
+
 def figure_states() -> dict[str, list[dict]]:
     """Every caption in exactly one state: what the text says about its picture.
 
@@ -252,9 +270,7 @@ def figure_states() -> dict[str, list[dict]]:
             if any(text.startswith("|") for text in window[:3]):
                 states.setdefault("table-figure", []).append(entry)
                 continue
-            fence = next(
-                (k for k, text in enumerate(window) if text.startswith("```")), None
-            )
+            fence = next((k for k, text in enumerate(window) if text.startswith("```")), None)
             if fence is None:
                 states.setdefault("demote", []).append(entry)
                 continue
@@ -318,7 +334,7 @@ def audit(write_manifest: bool = True) -> int:
         manifest = {
             "total": total,
             "limit": block_limit(),
-            "diagram_form": _config.current().cfg.get("book", {}).get("diagram_form", "ascii"),
+            "diagram_form": _configured_form(),
             "states": states,
         }
         path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
@@ -363,26 +379,35 @@ def switch_problems() -> list[str]:
 
     The switch is a property of the text, not of a build that happened to run once: for
     every chapter, `ascii` must leave no picture that has a fence behind it, and `image`
-    must leave no fence where a picture exists. A manuscript that only renders correctly
-    in one of the two forms is the defect this checks for.
+    must leave every picture a picture, whatever it removes around it. A manuscript that
+    only renders correctly in one of the two forms is the defect this checks for.
     """
     problems: list[str] = []
     for chapter in manuscript_files():
         text = _fsutil.read_text(chapter)
         name = os.path.basename(chapter)
         ascii_text, ascii_counts = _mdfigures.apply_diagram_form(text, "ascii")
-        image_text, image_counts = _mdfigures.apply_diagram_form(text, "image")
+        image_text, _ = _mdfigures.apply_diagram_form(text, "image")
         stale = sum(1 for line in ascii_text.split("\n") if line.lstrip().startswith("!["))
         if stale:
-            problems.append(f"{name}: ascii 形态仍留 {stale} 张图片（应有 {ascii_counts['fallbacks']} 张退回围栏）")
-        if image_counts["images"] and image_text.count("```text") > 0:
-            # a fence may legitimately belong to a figure without a picture; only flag
-            # the pictures whose own fence survived
-            pass
+            problems.append(
+                f"{name}: ascii 形态仍留 {stale} 张图片（应有 {ascii_counts['fallbacks']} 张退回围栏）"
+            )
+        # a fence may legitimately belong to a figure without a picture, so the fences
+        # are not counted; `ascii` visits every picture line, `image` skips whole spans,
+        # and a picture inside such a span is one this form silently loses
+        kept = sum(1 for line in image_text.split("\n") if line.lstrip().startswith("!["))
+        if kept < ascii_counts["images"]:
+            problems.append(
+                f"{name}: image 形态少 {ascii_counts['images'] - kept} 张图片"
+                f"（手稿有 {ascii_counts['images']} 张）"
+            )
         # a picture with no fence has nothing to fall back to: ascii keeps the image,
         # which is the only useful answer, so this is reported, not failed
         if ascii_counts["without_fallback"]:
-            print(f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片")
+            print(
+                f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片"
+            )
     return problems
 
 
@@ -391,15 +416,18 @@ def gate() -> int:
 
     Contrast, switchability and the manifest's own consistency were manual
     commands: in ascii form no picture reaches the delivery, so a regression in any of
-    them would be invisible. They run together here, and the last check compares the
-    recorded form with the one in force — a manifest that describes the other form is a
-    statement nobody can trust (rf-212).
+    them would be invisible. They run together here, and the last check compares the form
+    the manifest was written under with the one in force — a manifest that describes the
+    other form is a statement nobody can trust (rf-212).
     """
+    path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
+    # the previous value, not the one this run is about to write: `audit()` records the
+    # form in force, so a comparison after the rewrite can never fail
+    recorded = _recorded_form(path)
     problems = list(contrast_problems()) + list(switch_problems())
     audit(write_manifest=True)
-    manifest = _fsutil.load_json(os.path.join(_config.current().book_dir(), STATE_MANIFEST))
-    in_force = str((_config.current().cfg.get("book") or {}).get("diagram_form") or "ascii")
-    recorded = str(manifest.get("diagram_form") or "")
+    manifest = _fsutil.load_json(path)
+    in_force = _configured_form()
     if recorded and recorded != in_force:
         problems.append(f"figure-manifest 记的是 {recorded} 形态，配置是 {in_force}")
     if problems:
@@ -437,8 +465,14 @@ def plan(limit: int = 20) -> int:
             saving = size - svgfigures.structural_bytes(body, shape)
             if saving > 0:
                 rows.append(
-                    (saving, os.path.basename(chapter), figure, shape, size,
-                     svgfigures.structural_bytes(body, shape))
+                    (
+                        saving,
+                        os.path.basename(chapter),
+                        figure,
+                        shape,
+                        size,
+                        svgfigures.structural_bytes(body, shape),
+                    )
                 )
     rows.sort(reverse=True)
     if not rows:
@@ -570,7 +604,7 @@ def drift(pattern: str | None = None) -> list[dict]:
             continue
         # either rendering is acceptable, as long as the file is one of them
         if payload not in (expected_body(item), expected_body(item, paths=True)):
-                out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})
+            out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})
     return out
 
 
@@ -606,8 +640,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--decide", action="store_true", help="table figure vs prose figure")
     parser.add_argument("--audit", action="store_true", help="every caption in one known state")
     parser.add_argument("--contrast", action="store_true", help="assets readable on paper")
-    parser.add_argument("--switch", action="store_true", help="both forms reachable from the manuscript")
-    parser.add_argument("--gate", action="store_true", help="contrast + switch + manifest consistency")
+    parser.add_argument(
+        "--switch", action="store_true", help="both forms reachable from the manuscript"
+    )
+    parser.add_argument(
+        "--gate", action="store_true", help="contrast + switch + manifest consistency"
+    )
     parser.add_argument(
         "--plan",
         action="store_true",

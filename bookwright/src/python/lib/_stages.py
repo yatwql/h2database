@@ -173,9 +173,7 @@ def _produced(command: str, folder: str) -> list[str]:
     ]
 
 
-def artifact_lines(
-    command: str, dist_dir: str | None = None, pages=None
-) -> list[str]:
+def artifact_lines(command: str, dist_dir: str | None = None, pages=None) -> list[str]:
     """What a delivery produced, in the words a reader of the screen cares about.
 
     Printed last, because that is what the person who pressed the key is looking for:
@@ -226,9 +224,10 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     folder = dist_dir or _config.DIST_DIR
     try:
         with open(os.path.join(folder, WELD_SUMMARY), encoding="utf-8") as handle:
-            editions = json.load(handle).get("editions") or {}
+            payload = json.load(handle)
     except (OSError, ValueError):
         return []
+    editions = payload.get("editions") if isinstance(payload, dict) else None
     if not isinstance(editions, dict):
         return []
     lines: list[str] = []

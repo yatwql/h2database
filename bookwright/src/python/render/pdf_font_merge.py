@@ -257,9 +257,10 @@ def record(pdf_path: str, result: dict) -> str:
     path = os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
     try:
         with open(path, encoding="utf-8") as handle:
-            editions = json.load(handle).get("editions") or {}
+            payload = json.load(handle)
     except (OSError, ValueError):
-        editions = {}
+        payload = {}
+    editions = payload.get("editions") if isinstance(payload, dict) else None
     if not isinstance(editions, dict):
         editions = {}
     editions[os.path.basename(pdf_path)] = {

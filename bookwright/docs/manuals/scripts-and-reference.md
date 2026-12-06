@@ -261,7 +261,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码）。校验规则与 `audit/content_depth.py` 一致 |
 | `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
 | `renumber_figures.py [--write]` | 图号按阅读顺序重排：默认只报会改多少（图号/引用/围栏引子/资产名），`--write` 先自校验（1…N、引用可解析）再写。 |
-| `diagram_assets.py --chapter <文件> --figure "图 N-M" --svg` / `--check` | 图片型图源：从图注下的 ASCII 围栏生成 SVG 资产，或逐个核对资产是否仍等于它那张围栏（`--check --json`） |
+| `diagram_assets.py --chapter <文件> --figure "图 N-M" --svg` / `--apply` / `--check` | 图片型图源：从图注下的 ASCII 围栏生成 SVG 资产；在该图注下插入图片行与 `<!-- ascii-fallback -->` 标记（alt 走同一个清洗函数，见 `alt_text()`）；或逐个核对资产是否仍等于它那张围栏（`--check --json`） |
 | `snapshot.py` | 历史稿只读快照：`import <zip 或目录> <label> --date`（目录来源无需重新打包）、`list`、`verify <label>`、`link <label>…`（把属于同一次定稿的几份快照记成互助关联）、`adopt <label>`（给旧快照补身份并归位）、`diff <a> <b> [--cross]`。快照落在 `data/snapshots/<书 slug>/<日期>-<标签>/`，`manifest.json` 自带身份段与逐文件 bytes/lines/hash，体积下限由 `content_volume.py --from-snapshot` 直接读它 |
 
 ## 8. 质量门禁 `src/python/audit/`
@@ -369,7 +369,7 @@ LLM 客户端、版式与字体、基线与快照的存储。脚本一律经 `_c
 | `core/review_merge.py --chapter <文件> \| --weakest [--review <评审.json>] [--json]` | 只读合并：把上一行的评审结论与脚本判红项并排。两条按行定位的判据（`claims.py`、`content_depth.py`）以子进程跑 `--json`，findings 的行号映射到所在小节；评审的 findings 按章重新校验引用，引用不到即丢弃。两边都点名的节是**交集（必修）**，只有一边的是**差集（语义判断或计数属性，只作建议）**；结论写 `books/<书标识>/tmp/llm/review/<文件>.<章>.merged.json`（一章一份；旧的无章名报告仍可被 `audit/scorecard.py` 读到）；评审声明的章与选章时的章不一致时，摘要点明两者、报告里 `chapter_source` 记下是谁定的，手稿、基线、门禁退出码都不动 |
 | `make.py ledger [--dry-run]` | 把 `review-findings.md` 里登记的源文件行数写回为实测值，并记下基线（`books/<书标识>/state/file-length.json`）。测量在 `lib/_file_length.py`、判定在 `audit/file_length.py`，写文档这一步归 `core/ledger.py`——门禁不写管理文档 |
 | `make.py deliver\|print [--no-font-merge] [--no-weld-cache] [--preview]` | 一次运行的三个开关：`--no-font-merge` 跳过字体焊接（每版约半分钟，换来 31% 的体积）；`--no-weld-cache` 本次不用上次的焊接结果（对照组用；命中缓存实测只省 2–10 秒——这一阶段贵在逐页改写与全文抽取，不在焊字）；`--preview` 把产物写到 `dist/preview/`，不进 `versions`／`stability`／`content_volume` 三项产物门禁 |
-| `make.py compare [--manuscript <快照>] [--artifacts <快照>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章/语篇形态与版面预算），产物侧按产物分组——MD（规模、正文与语篇、列表与标记、表格、图示与代码宽度、可核验性）、HTML（样式与脚本、导航与锚点、表格与代码、媒体与可达性）、EPUB（分卷、样式与字体、内容）、PDF（页面与版心、正文、文本层、字体、排版、交互）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件；测量在 `lib/metrics.py`，PDF 排版读数来自 `lib/pdf_layout.py`（与 `render/pdf_metrics.py` 同一套判据） |
+| `make.py compare [--manuscript <快照>] [--artifacts <快照>] [--between <前> <后>]` | 同一本书两个状态的质量比对：手稿侧（规模/结构/坐标/密度/逐章/语篇形态与版面预算），产物侧按产物分组——MD（规模、正文与语篇、列表与标记、表格、图示与代码宽度、可核验性）、HTML（样式与脚本、导航与锚点、表格与代码、媒体与可达性）、EPUB（分卷、样式与字体、内容）、PDF（页面与版心、正文、文本层、字体、排版、交互）；缺省取最新快照，报告与 JSON 写到 `[reports].dir`。`--between <前> <后>` 是另一个问题：两份快照之间的四项增量（HTML 字节、标准版与印刷版页数、EPUB 字节），即一批改动的验收读数，只打印不写报告。底层 `audit/compare.py` 只测量并打印（`--json` 出结构），不写文件；测量在 `lib/metrics.py`，PDF 排版读数来自 `lib/pdf_layout.py`（与 `render/pdf_metrics.py` 同一套判据） |
 | `audit/pdf_invariants.py <PDF> [--merged <合并稿>] [--json]` | 不依赖参照版本的 PDF 不变量：文字越界、Type3 超限、大纲条目与前 N 级标题数是否相等 |
 | `audit/epub_diff.py --compare 旧.epub 新.epub` / `--check 新.epub --merged 合并稿` | EPUB 比对与自检：体积、章节文件数、字符数、位图、字体栈/字号/行高；只比「首位字体族」，回退候选增加不算漂移 |
 | `audit/font_coverage.py` | 候选字体是否覆盖本书字符（缺哪些字），换字体前先问它 |

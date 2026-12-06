@@ -159,7 +159,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 基线清单 | `books/<书标识>/baselines/` 每个文件的形态、条数、更新时间、归属门禁；`--check` 报空账本、无法读取、无门禁认领 | `manuscript/baselines.py` | P3 |
 | 断言依据 | 强断言（总是/绝不/唯一…）句内必须带依据：`path:行号`、`Class.method(` 或反引号类名；按章计数走基线棘轮，新增即失败 | `audit/claims.py` | P1 |
 | 依据密度 | 按章算坐标/千行、符号/千行、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
-| 图片资产 | 每个图片资产的墨色亮度 ≤0.55、线宽 ≥1.2px、字号 ≥11pt；`ascii` 与 `image` 两种形态都能从同一份手稿生成；`meta/figure-manifest.json` 记录的形态与 `book.toml` 一致 | `manuscript/diagram_assets.py`（`--gate`） | P2 |
+| 图片资产 | 每个图片资产的墨色亮度 ≤0.55、线宽 ≥1.2px、字号 ≥11pt；`ascii` 形态不留下配了围栏的图片、`image` 形态不丢一张图片；`meta/figure-manifest.json` 上一次记录的形态必须是 `book.toml` 的形态（清单由本步重写，换过形态后第一次判红） | `manuscript/diagram_assets.py`（`--gate`） | P2 |
 | 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
 | 编辑要素 | 学习目标、要点回顾、常见误区、代码清单、术语中英对照、提示类区块、表格密度按风格档判定：必选元素低于下限、或必选元素的计数低于记录基线、或记录基线是在另一档下量的（先 `--update-baseline` 重记）即失败；未启用的元素只报告；另有**同形句**判定——把号码、标识符、代码片段与数字遮掉之后，独句段落的形状在全书出现超过配置阈值即失败（模板句的痕迹） | `audit/editorial.py` | P2 |
 | 类型检查 | pyright 可用时检查工具链类型（缺失则跳过） | `typecheck.py` | P1 |

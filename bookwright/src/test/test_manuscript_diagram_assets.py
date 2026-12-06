@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -84,6 +85,29 @@ class DiagramAssetTest(unittest.TestCase):
             handle.write('<svg><text fill="#e6edf3">浅色</text></svg>')
         problems = self.mod.contrast_problems()
         self.assertTrue(any("1-1" in problem for problem in problems), problems)
+
+    def test_a_manifest_left_by_another_form_fails_the_gate(self):
+        # the gate rewrites the manifest, so the form it compares has to be the one on
+        # disk *before* the rewrite: read after it and the judgement always passes
+        self.write("**图 1-1: 说明**\n\n```text\n图\n```\n")
+        manifest = os.path.join(self.root, "data", "book", "figure-manifest.json")
+        with open(manifest, "w", encoding="utf-8") as handle:
+            json.dump({"total": 0, "diagram_form": "image", "states": {}}, handle)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.gate()
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("figure-manifest 记的是 image 形态", out.getvalue())
+
+    def test_image_form_that_swallows_a_picture_is_reported(self):
+        # the picture below sits inside the span the first one's fence removal covers:
+        # the image form then renders neither its `![…]` nor its drawing
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n![图 1-1 附图](assets/diagrams/fig-1-1b.svg)\n\n"
+            "```text\n图\n```\n"
+        )
+        problems = self.mod.switch_problems()
+        self.assertTrue(any("image 形态少 1 张图片" in problem for problem in problems), problems)
 
     def test_apply_writes_the_picture_line_under_the_caption(self):
         path = self.write("**图 1-1: 查询（含 JOIN）**\n\n\n```text\n图\n```\n")

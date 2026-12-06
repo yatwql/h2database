@@ -91,9 +91,9 @@
 每一章一个批次，批次可再拆小，但顺序按章。一批的收尾动作固定为三步：
 
 1. 动手前 `make.py snapshot --snapshot-date <日期> --snapshot-label <标签>-before`，收工后同法取 `-after`；
-2. `make.py compare --artifacts <after> --manuscript <before>` 出增量表，只认三项：HTML 字节、
+2. `make.py compare --between <before> <after>` 出增量表，只认四项：HTML 字节、
    标准版与印刷版页数、EPUB 字节；`ch7` 一批是 +2.15%，`ch1-2` 一批是 +11.6%；
-3. 三项都在预算内才提交；`stability` 的形状重记与批次号绑在一起写进提交说明，不单独重记。
+3. 四项都在预算内才提交；`stability` 的形状重记与批次号绑在一起写进提交说明，不单独重记。
 
 写图引用一律走 `manuscript/diagram_assets.py --apply`（alt 的括号会被换成 `·`，rf-205），
 不再手写 `![…](…)` 行。

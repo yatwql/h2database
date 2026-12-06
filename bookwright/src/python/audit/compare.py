@@ -138,11 +138,17 @@ def _count(value: float) -> str:
 
 
 def batch_deltas(before: dict[str, dict], after: dict[str, dict]) -> list[str]:
-    """`BATCH_ROWS` side by side: old → new and the change, one line each."""
+    """`BATCH_ROWS` side by side: old → new and the change, one line each.
+
+    A kind one snapshot does not hold is left out rather than read as zero: a missing
+    measurement is not a reading of nothing, and `batch_table` names it separately.
+    """
     lines: list[str] = []
     for label, kind, key in BATCH_ROWS:
-        old = float((before.get(kind) or {}).get(key) or 0)
-        new = float((after.get(kind) or {}).get(key) or 0)
+        if kind not in before or kind not in after:
+            continue
+        old = float(before[kind].get(key) or 0)
+        new = float(after[kind].get(key) or 0)
         lines.append(f"{label}：{_count(old)} → {_count(new)}（{_pct(old, new)}）")
     return lines
 
