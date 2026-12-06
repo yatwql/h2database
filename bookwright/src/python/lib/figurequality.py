@@ -243,6 +243,52 @@ def block_limit() -> int:
     return lengths[min(len(lengths) - 1, int(len(lengths) * 0.95))]
 
 
+def adjacent_pairs() -> list[dict]:
+    """Captions that are immediately followed by another caption, with both titles.
+
+    This shape is *legitimate* in this book: a normal number and a descriptive one may
+    share a single drawing. It is also the shape a lost drawing leaves behind — 图 7-7
+    and 图 7-11 both read this way after their blocks were damaged. Shape alone cannot
+    tell the two apart, so this reports the pairs and their titles for a reader (or a
+    cross-check against an earlier snapshot) to judge; it is not a verdict.
+    """
+    found: list[dict] = []
+    for chapter in manuscript_files():
+        lines = _fsutil.read_lines(chapter)
+        mask = _mdutil.fence_mask(lines)
+        captions: list[tuple[int, str, str]] = []
+        for index, line in enumerate(lines):
+            if mask[index]:
+                continue
+            caption = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if caption:
+                captions.append((index, caption.group(1), caption.group(2).strip()))
+        for index, figure, title in captions[:-1]:
+            cursor = index + 1
+            while cursor < len(lines) and (
+                not lines[cursor].strip()
+                or lines[cursor].lstrip().startswith("![")
+                or lines[cursor].strip() == _mdfigures.ASCII_MARK
+            ):
+                cursor += 1
+            if cursor >= len(lines):
+                continue
+            following = _mdutil.FIGURE_CAPTION_RE.match(lines[cursor].strip())
+            if not following:
+                continue
+            found.append(
+                {
+                    "file": os.path.basename(chapter),
+                    "line": index + 1,
+                    "figure": figure,
+                    "title": title,
+                    "next_figure": following.group(1),
+                    "next_title": following.group(2).strip(),
+                }
+            )
+    return found
+
+
 def switch_problems() -> list[str]:
     """Both forms must be reachable from the same manuscript, at any time.
 

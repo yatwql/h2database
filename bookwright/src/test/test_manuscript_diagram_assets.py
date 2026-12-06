@@ -25,6 +25,7 @@ class DiagramAssetTest(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.mod = _fixture.load_module(self.root, "diagram_assets")
         self.svg = _fixture.load_module(self.root, "svgfigures")
+        self.fq = _fixture.load_module(self.root, "figurequality")
 
     def test_alt_text_replaces_the_characters_that_end_the_syntax(self):
         self.assertEqual(self.mod.alt_text("查询（含 JOIN）"), "查询·含 JOIN·")
@@ -214,6 +215,16 @@ class DiagramAssetTest(unittest.TestCase):
         # one run does one thing: --apply with --svg would silently drop one of them
         code = self.mod.main(["--apply", "--chapter", "ch1-test.md", "--figure", "图 1-1", "--svg"])
         self.assertEqual(code, 2)
+
+    def test_a_caption_followed_by_another_caption_is_reported_as_a_pair(self):
+        # the shape a shared drawing leaves behind — and the shape a lost drawing leaves
+        self.write("**图 1-1: 甲**\n\n**图 1-2: 乙**\n\n```text\n图\n```\n")
+        pairs = self.fq.adjacent_pairs()
+        self.assertEqual([(p["figure"], p["next_figure"]) for p in pairs], [("1-1", "1-2")])
+
+    def test_a_caption_with_its_own_drawing_is_not_a_pair(self):
+        self.write("**图 1-1: 甲**\n\n```text\n图\n```\n\n**图 1-2: 乙**\n\n```text\n图\n```\n")
+        self.assertEqual(self.fq.adjacent_pairs(), [])
 
 
 if __name__ == "__main__":

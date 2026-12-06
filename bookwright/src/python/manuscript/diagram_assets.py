@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
+from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, figurequality, svgfigures
 
 # The judgements and the manuscript enumeration live in `lib/figurequality.py`; this
 # module is the command that reaches them, so they are imported back under the names
@@ -215,6 +215,12 @@ def gate() -> int:
     in_force = configured_form()
     if recorded and recorded != in_force:
         problems.append(f"figure-manifest 记的是 {recorded} 形态，配置是 {in_force}")
+    pairs = figurequality.adjacent_pairs()
+    if pairs:
+        # not a verdict: a caption followed by another caption is this book's own shape
+        print(f"  {len(pairs)} 处图注紧邻（共用一张图或是丢了图，需对照标题判断），例如：")
+        for item in pairs[:3]:
+            print(f"    图 {item['figure']}「{item['title']}」→ 图 {item['next_figure']}「{item['next_title']}」")
     if problems:
         print("\n".join(problems))
         return 1
