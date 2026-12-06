@@ -220,7 +220,9 @@ def gate() -> int:
         # not a verdict: a caption followed by another caption is this book's own shape
         print(f"  {len(pairs)} 处图注紧邻（共用一张图或是丢了图，需对照标题判断），例如：")
         for item in pairs[:3]:
-            print(f"    图 {item['figure']}「{item['title']}」→ 图 {item['next_figure']}「{item['next_title']}」")
+            print(
+                f"    图 {item['figure']}「{item['title']}」→ 图 {item['next_figure']}「{item['next_title']}」"
+            )
     if problems:
         print("\n".join(problems))
         return 1
@@ -379,7 +381,19 @@ def write_asset(item: dict, paths: bool = False) -> str:
     return path
 
 
-ACTIONS = ("svg", "paths", "check", "apply", "plan", "gaps", "decide", "audit", "switch", "contrast", "gate")
+ACTIONS = (
+    "svg",
+    "paths",
+    "check",
+    "apply",
+    "plan",
+    "gaps",
+    "decide",
+    "audit",
+    "switch",
+    "contrast",
+    "gate",
+)
 
 
 def _conflicting(args) -> list[str]:
@@ -426,7 +440,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     chosen = _conflicting(args)
     if len(chosen) > 1:
-        print(f"error: 一次只做一件事，收到 {', '.join('--' + name for name in chosen)}", file=sys.stderr)
+        print(
+            f"error: 一次只做一件事，收到 {', '.join('--' + name for name in chosen)}",
+            file=sys.stderr,
+        )
         return 2
 
     if args.apply:
