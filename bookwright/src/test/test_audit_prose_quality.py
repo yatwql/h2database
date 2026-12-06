@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import io
+import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
+from _cases import FixtureCase
 
 TAGS = ("layer:audit", "tier:fast")
 
@@ -20,6 +23,7 @@ BOOK_ROOT = _fixture.BOOK_ROOT
 TOTALS = {
     "avg_sentence": 20.0,
     "long_sentence_ratio": 5.0,
+    "long_sentence_chars": 60,
     "avg_paragraph": 200.0,
     "bullet_ratio": 10.0,
     "coords_per_file": 25.0,
@@ -82,6 +86,40 @@ class ProseQualitySurfacesTest(unittest.TestCase):
         self.assertIn("未达目标", buffer.getvalue())
 
 
+class ProseLongSentenceThresholdTest(FixtureCase):
+    """The length that makes a sentence long is configured, not compiled in."""
+
+    def set_toolchain(self, key: str, value: int) -> None:
+        """Write one number into the fixture book's `[toolchain]`."""
+        rel = os.path.join("data", "config", "base.json")
+        payload = json.loads(self.read(os.path.join(self.root, rel)))
+        payload["toolchain"][key] = value
+        self.write(rel, json.dumps(payload, ensure_ascii=False))
+
+    def test_the_reading_moves_when_the_configured_length_moves(self):
+        module = self.module("prose_quality")
+        self.assertEqual(module.long_sentence_chars(), module.LONG_SENTENCE_CHARS)
+        self.assertLess(module.measure()["totals"]["long_sentence_ratio"], 100)
+
+        self.set_toolchain("long_sentence_chars", 5)
+        module = self.module("prose_quality")
+        totals = module.measure()["totals"]
+        self.assertEqual(totals["long_sentence_chars"], 5)
+        self.assertEqual(totals["long_sentence_ratio"], 100.0)
+
+    def test_the_report_names_the_number_that_counted_and_says_if_it_is_the_default(self):
+        module = self.module("prose_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn(f">{module.LONG_SENTENCE_CHARS} 字（默认值）", buffer.getvalue())
+
+        self.set_toolchain("long_sentence_chars", 30)
+        module = self.module("prose_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn(">30 字）", buffer.getvalue())
 
 
 class ProseTableEdgesTest(unittest.TestCase):

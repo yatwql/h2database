@@ -360,6 +360,9 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
         )
     if bool(_config.THRESHOLDS.get("pdf_shrink", True)):
         pdf_size.shrink(pdf_path)
+    # this is the last writer, so it is also the place the weld's verdict stops describing
+    # the file it was reached on and starts describing the artifact that ships
+    pdf_font_merge.restamp(pdf_path)
 
 
 def render_html(

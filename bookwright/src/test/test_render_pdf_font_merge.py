@@ -397,9 +397,15 @@ class RecordTest(unittest.TestCase):
         with mock.patch.object(font_merge, "_type3_characters") as scan:
             font_merge.record(path, {"applied": True, "reason": ""})
         scan.assert_not_called()
+        entry = self.written(path)["book.pdf"]
         self.assertEqual(
-            self.written(path), {"book.pdf": {"applied": True, "reason": "", "type3": []}}
+            {key: entry[key] for key in ("applied", "reason", "type3")},
+            {"applied": True, "reason": "", "type3": []},
         )
+        # the verdict names the file it is about: a later build that rewrites the PDF
+        # changes both numbers, which is what makes the verdict read as stale
+        info = os.stat(path)
+        self.assertEqual((entry["size"], entry["mtime_ns"]), (info.st_size, info.st_mtime_ns))
 
     def test_two_editions_keep_their_own_entry(self) -> None:
         first = self.pdf("book.pdf")
@@ -427,6 +433,26 @@ class RecordTest(unittest.TestCase):
     def test_a_summary_that_cannot_be_written_is_not_a_failed_build(self) -> None:
         missing = os.path.join(self.tmp.name, "nope", "book.pdf")
         self.assertEqual(font_merge.record(missing, {"applied": False}), "")
+
+    def test_the_last_writer_redates_the_verdict_it_did_not_reach(self) -> None:
+        # the weld runs mid-pipeline; the outline, the links and the compression pass
+        # all rewrite the file afterwards, so the verdict has to be re-dated or it
+        # would never match the artifact the block reads
+        path = self.pdf()
+        font_merge.record(path, {"applied": True, "reason": ""})
+        with open(path, "ab") as handle:
+            handle.write(b"% rewrite\n")
+        font_merge.restamp(path)
+        entry = self.written(path)["book.pdf"]
+        info = os.stat(path)
+        self.assertEqual((entry["size"], entry["mtime_ns"]), (info.st_size, info.st_mtime_ns))
+        self.assertTrue(entry["applied"])
+
+    def test_restamping_a_file_nobody_welded_records_nothing(self) -> None:
+        path = self.pdf()
+        font_merge.restamp(path)
+        summary = os.path.join(os.path.dirname(path), _stages.WELD_SUMMARY)
+        self.assertFalse(os.path.exists(summary))
 
 
 class SwitchTest(unittest.TestCase):

@@ -93,7 +93,9 @@ class MakeDriverTest(unittest.TestCase):
         # link them (that is where the batch block is written), then verify both
         calls: list[list[str]] = []
         with mock.patch.object(
-            self.make, "_run_tool", lambda script, extra=None: calls.append([script, *(extra or [])]) or 0
+            self.make,
+            "_run_tool",
+            lambda script, extra=None: calls.append([script, *(extra or [])]) or 0,
         ):
             code = self.make.snapshot_pair("2026-12-05", "2026-12-05")
         self.assertEqual(code, 0)
@@ -929,6 +931,22 @@ class CompareCommandTest(unittest.TestCase):
         names = self.reports()
         self.assertTrue(any(name.endswith(".md") for name in names), names)
         self.assertTrue(any(name.endswith(".json") for name in names), names)
+
+    def test_between_json_prints_the_structure_the_table_renders(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.compare(["--between", "2026-01-01", "2026-01-01", "--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        batch = json.loads(buffer.getvalue())["batch"]
+        self.assertEqual(batch["labels"], {"before": "2026-01-01", "after": "2026-01-01"})
+        # this snapshot carries no artifacts, so every reading is named as missing
+        self.assertEqual(len(batch["missing"]), 4)
+        self.assertEqual(batch["rows"], [])
+
+    def test_json_without_a_pair_of_snapshots_is_a_usage_error(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            self.mod.compare(["--json"])
+        self.assertEqual(raised.exception.code, 2)
 
 
 class ForwardedCommandTest(unittest.TestCase):

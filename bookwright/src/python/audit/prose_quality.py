@@ -7,7 +7,8 @@ list/bullet ratio, example density, section depth, table hygiene, terminology
 linkage, navigation and uniqueness.
 
 Each dimension scores 0-100; the report prints the composite and the weakest
-dimensions. Thresholds live in style.json -> [prose].
+dimensions. Thresholds live in style.json -> [prose]; the length above which a sentence
+counts as long is a reading of its own and lives in base.json -> [toolchain].
 
 Usage:
   python prose_quality.py            # report + exit code
@@ -28,6 +29,19 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _fsutil, _mdutil
 
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
+
+# A sentence this long reads as a run-on. The bounded reading is the same for every book,
+# but the boundary is a property of the book's prose, so `[toolchain] long_sentence_chars`
+# decides it and this literal is only the fallback a book that does not set the key gets.
+LONG_SENTENCE_CHARS = 60
+
+
+def long_sentence_chars() -> int:
+    """Chars above which a sentence counts as long (config first, declared fallback)."""
+    try:
+        return int(_config.THRESHOLDS.get("long_sentence_chars", LONG_SENTENCE_CHARS))
+    except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
+        return LONG_SENTENCE_CHARS
 
 
 def _score(value: float, good: float, bad: float, *, higher_is_better: bool = True) -> float:
@@ -83,10 +97,12 @@ def _table_metrics(text: str) -> tuple[int, int, int]:
 def _sentence_counts(sentences: list[str]) -> dict:
     """The four sentence-level numbers one file contributes."""
     count = max(1, len(sentences))
+    limit = long_sentence_chars()
     return {
         "sentences": len(sentences),
         "avg_sentence": round(sum(map(len, sentences)) / count, 1),
-        "long_sentence_ratio": round(100 * sum(1 for s in sentences if len(s) > 60) / count, 1),
+        "long_sentence_chars": limit,
+        "long_sentence_ratio": round(100 * sum(1 for s in sentences if len(s) > limit) / count, 1),
     }
 
 
@@ -147,6 +163,8 @@ def _totals(
         "long_sentence_ratio": round(
             sum(v["long_sentence_ratio"] for v in body_metrics.values()) / body_count, 1
         ),
+        # the length that counted as long, so the ratio above has a stated boundary
+        "long_sentence_chars": long_sentence_chars(),
         "avg_paragraph": round(sum(v["avg_paragraph"] for v in per_file.values()) / count, 1),
         "bullet_ratio": round(sum(v["bullet_ratio"] for v in per_file.values()) / count, 1),
         "duplicate_ratio": dupe_ratio,
@@ -252,8 +270,10 @@ def main(argv: list[str] | None = None) -> int:
         bar = "#" * int(value / 5)
         print(f"  {name:<22} {value:>5.1f}  {bar}")
     t = report["totals"]
+    configured = "" if "long_sentence_chars" in _config.THRESHOLDS else "（默认值）"
     print(
-        f"\n平均句长 {t['avg_sentence']} 字 | 长句比 {t['long_sentence_ratio']}% | "
+        f"\n平均句长 {t['avg_sentence']} 字 | 长句比 {t['long_sentence_ratio']}%"
+        f"（>{t['long_sentence_chars']} 字{configured}）| "
         f"段长 {t['avg_paragraph']} 字 | 列表占比 {t['bullet_ratio']}% | "
         f"每章坐标 {t['coords_per_file']} | 每章小节 {t['h3_per_file']} | "
         f"重复句 {t['duplicate_ratio']}%"

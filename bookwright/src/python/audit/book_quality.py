@@ -6,7 +6,8 @@ manuscript reads like a technical book: boilerplate duplication across
 chapters, fact density, the four-layer information ladder, table size, sentence
 length, terminology linkage, cross references and exercise spread.
 
-Thresholds live in bookwright/data/config/base.json -> [quality].
+Thresholds live in bookwright/data/config/base.json -> [quality]; the length above which
+a line counts as overlong is a reading of its own and lives in [toolchain].
 
 Usage:
   python book_quality.py            # report + exit code
@@ -31,6 +32,20 @@ EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
 
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
+
+# A line this long reads as a wall of characters rather than a sentence. The bounded
+# reading is the same one for every book, but the boundary is a property of the book's
+# typography, so `[toolchain] long_line_chars` decides it and this literal is only the
+# fallback a book that does not set the key gets.
+LONG_LINE_CHARS = 160
+
+
+def long_line_chars() -> int:
+    """Chars above which a line counts as overlong (config first, declared fallback)."""
+    try:
+        return int(_config.THRESHOLDS.get("long_line_chars", LONG_LINE_CHARS))
+    except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
+        return LONG_LINE_CHARS
 
 
 def _sentences(text: str) -> list[str]:
@@ -81,13 +96,15 @@ def measure() -> dict:
         }
 
     duplicated = sum(1 for key, files in dup_index.items() if len(files) > 1)
+    limit = long_line_chars()
     return {
         "totals": {
             "files": len(per_file),
             "lines": len(lines),
             "sentences": len(sentences),
             "avg_sentence_chars": round(sum(map(len, sentences)) / max(1, len(sentences)), 1),
-            "long_lines": sum(1 for line in lines if len(line) > 160),
+            "long_line_chars": limit,
+            "long_lines": sum(1 for line in lines if len(line) > limit),
             "coords": sum(v["coords"] for v in per_file.values()),
             "duplicate_sentences": duplicated,
             "duplicate_ratio": round(100 * duplicated / max(1, len(dup_index)), 1),
@@ -185,11 +202,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if (not problems or args.warn_only) else 1
 
     t = report["totals"]
+    configured = "" if "long_line_chars" in _config.THRESHOLDS else "（默认值）"
     print("=" * 72)
     print(
         f"技术图书质量度量  文件 {t['files']}  行 {t['lines']}  坐标 {t['coords']}  "
         f"重复句 {t['duplicate_sentences']}（{t['duplicate_ratio']}%）"
     )
+    print(f"超长行 > {t['long_line_chars']} 字{configured}，共 {t['long_lines']} 行")
     print("=" * 72)
     for name, v in report["per_file"].items():
         print(

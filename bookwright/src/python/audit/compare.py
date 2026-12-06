@@ -17,6 +17,7 @@ command.
 Usage:
   python audit/compare.py --manuscript 2026-06-11 --artifacts 2026-06-15
   python audit/compare.py --between 2026-06-11 2026-06-15   # 两份快照的批次增量
+  python audit/compare.py --between 2026-06-11 2026-06-15 --json   # 同一份读数的结构
   python audit/compare.py --json            # 只输出两份测量
 
 Writing the report is `make.py compare` — the audit layer measures and prints, it does
@@ -33,7 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, metrics
+from lib import _artifacts, _config, _errors, metrics
 
 
 def snapshot_root(label: str, kind: str) -> str:
@@ -70,7 +71,6 @@ def measure_side(manuscript_root: str | None, artifact_root: str | None) -> dict
     return side
 
 
-PRINT_MARK = "print"
 ARTIFACT_ORDER = (
     ("md", "MD"),
     ("html", "HTML"),
@@ -85,12 +85,12 @@ def _artifact_key(name: str, data: dict) -> str:
 
     Two editions name their outputs differently (`<date>.pdf` in one snapshot,
     `<book>.pdf` in the next), and a comparison keyed on the file name silently prints
-    nothing. The kind comes from the measurer; a print file is told
-    apart from the standard one by the word in its name.
+    nothing. The kind comes from the measurer; whether the file is the print edition is
+    `lib/_artifacts.artifact_kind`'s answer, so this report and the artifact block read
+    the same name the same way.
     """
     kind = str(data.get("kind") or os.path.splitext(name)[1].lstrip(".").lower())
-    printed = PRINT_MARK in os.path.basename(name).lower()
-    return f"{kind}-print" if printed and kind == "pdf" else kind
+    return _artifacts.artifact_kind(name, kind)
 
 
 def _artifact_pairs(old_art: dict, new_art: dict) -> list[tuple[str, tuple[dict, dict]]]:
@@ -137,37 +137,57 @@ def _count(value: float) -> str:
     return f"{value:,.0f}"
 
 
-def batch_deltas(before: dict[str, dict], after: dict[str, dict]) -> list[str]:
-    """`BATCH_ROWS` side by side: old → new and the change, one line each.
+def batch_report(first: str, second: str) -> dict:
+    """The batch's four readings as one structure: values, change, and what is missing.
 
-    A kind one snapshot does not hold is left out rather than read as zero: a missing
-    measurement is not a reading of nothing, and `batch_table` names it separately.
+    The single exit for a batch comparison: `batch_table` renders this and `--json`
+    prints it, so the table a person reads and the numbers a tool reads cannot disagree.
+    A kind one snapshot does not hold is named in `missing` rather than read as zero —
+    a missing measurement is not a reading of nothing.
     """
-    lines: list[str] = []
+    before, after = batch_side(first), batch_side(second)
+    rows: list[dict] = []
+    missing: list[dict] = []
     for label, kind, key in BATCH_ROWS:
         if kind not in before or kind not in after:
+            missing.append(
+                {"label": label, "kind": kind, "snapshot": first if kind not in before else second}
+            )
             continue
         old = float(before[kind].get(key) or 0)
         new = float(after[kind].get(key) or 0)
-        lines.append(f"{label}：{_count(old)} → {_count(new)}（{_pct(old, new)}）")
-    return lines
+        rows.append(
+            {
+                "label": label,
+                "kind": kind,
+                "key": key,
+                "before": old,
+                "after": new,
+                "change": _pct(old, new),
+            }
+        )
+    return {"labels": {"before": first, "after": second}, "rows": rows, "missing": missing}
 
 
 def batch_table(first: str, second: str) -> str:
-    """The batch's four readings between two snapshot labels, as printed text.
+    """The batch between two snapshot labels, as text rendered from `batch_report`.
 
     `report` compares a snapshot against the working tree; a batch is judged between the
     snapshot taken before it and the one taken after, and only these four readings are
-    stated. An artifact a snapshot does not carry is named: silence there would read as
-    "no change" for a file nobody measured.
+    stated. Nothing here computes a reading of its own: an artifact a snapshot does not
+    carry is named, because silence there would read as "no change" for a file nobody
+    measured.
     """
-    before, after = batch_side(first), batch_side(second)
-    missing = [
-        f"{label}：{(first if kind not in before else second)} 的快照里没有这项读数"
-        for label, kind, _key in BATCH_ROWS
-        if kind not in before or kind not in after
+    batch = batch_report(first, second)
+    lines = [f"批次增量：{batch['labels']['before']} → {batch['labels']['after']}"]
+    lines += [
+        f"{row['label']}：{_count(row['before'])} → {_count(row['after'])}（{row['change']}）"
+        for row in batch["rows"]
     ]
-    return "\n".join([f"批次增量：{first} → {second}", *batch_deltas(before, after), *missing])
+    lines += [
+        f"{item['label']}：{item['snapshot']} 的快照里没有这项读数" for item in batch["missing"]
+    ]
+    return "\n".join(lines)
 
 
 def _pct(old: float, new: float) -> str:
@@ -615,7 +635,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.between:
-        print(batch_table(*args.between))
+        if args.json:
+            print(json.dumps({"batch": batch_report(*args.between)}, ensure_ascii=False, indent=2))
+        else:
+            print(batch_table(*args.between))
         return 0
 
     old_manuscript = (

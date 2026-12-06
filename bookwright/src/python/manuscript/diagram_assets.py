@@ -20,62 +20,36 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
 
-# The caption line, then the image reference, then the marker, then the fence. Both
-# the marker and the fence are required: a picture with no ASCII source cannot be
-# regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
-# What the generator writes into `<desc>`; an asset without it was drawn by hand.
-GENERATED_MARK = "Generated from the manuscript figure"
-
-PAIR_RE = re.compile(
-    r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
-    r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
-    r"<!-- ascii-fallback -->[ \t]*\n+)?"
-    r"```text\n(?P<body>.*?)```",
-    re.S,
+# The judgements and the manuscript enumeration live in `lib/figurequality.py`; this
+# module is the command that reaches them, so they are imported back under the names
+# its entry points call.
+from lib.figurequality import (
+    PAIR_RE,
+    STATE_MANIFEST,
+    block_limit,
+    configured_form,
+    contrast_problems,
+    figure_states,
+    lead_in_kind,
+    manuscript_files,
+    pairs,
+    picture_follows,
+    recorded_form,
+    switch_problems,
 )
 
+# What the generator writes into `<desc>`; an asset without it was drawn by hand.
+GENERATED_MARK = "Generated from the manuscript figure"
 
 # Characters that end the alt text early: the image syntax is `![alt](src)`, so a
 # parenthesis in the title truncates it and the picture silently disappears.
 ALT_UNSAFE = {"(": "·", ")": "·", "（": "·", "）": "·"}
-
-
-def _picture_follows(lines: list[str], index: int) -> bool:
-    """Whether this caption already has its picture, whatever its blank spacing is.
-
-    A caption may be followed by one blank line or by several; a fixed `index + 2` only
-    sees the first, which made the batch disagree with the tool about what was still
-    missing (rf-209).
-    """
-    offset = index + 1
-    while offset < len(lines) and not lines[offset].strip():
-        offset += 1
-    return offset < len(lines) and lines[offset].startswith("![")
-
-
-BACKWARD = ("上图", "上表", "上述", "前一图")
-FORWARD = ("以下", "下图", "下面", "下列", "下方")
-
-
-def lead_in_kind(text: str) -> str:
-    """Which way a lead-in points: `back` (上图), `forward` (以下), or `neutral`.
-
-    It decides where the sentence goes when the picture moves under the caption: a
-    forward-looking sentence stays valid above the picture, a backward-looking one is
-    still valid *after* it. No human review needed — the words say which.
-    """
-    if any(word in text for word in BACKWARD):
-        return "back"
-    if any(word in text for word in FORWARD):
-        return "forward"
-    return "neutral"
 
 
 def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
@@ -91,7 +65,7 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
     moved = back = forward = 0
     for index in range(len(lines) - 1, -1, -1):
         match = _mdutil.FIGURE_CAPTION_RE.match(lines[index].strip())
-        if not match or _picture_follows(lines, index):
+        if not match or picture_follows(lines, index):
             continue
         offset = index + 1
         while offset < len(lines) and not lines[offset].strip():
@@ -130,59 +104,6 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
     return moved, f"{chapter}: 搬走 {moved} 段（向前 {forward}、向后 {back}）"
 
 
-# Print readability: the figures are printed on white paper, so an asset's ink has to
-# be dark and its strokes thick enough to survive 300 dpi. Light-on-dark colours (a dark
-# theme's near-white text) are invisible here — measured once in a real PDF, where every
-# figure was unreadable ().
-MIN_LUMINANCE = 0.55  # 0 = black, 1 = white; lighter than this is not ink
-MIN_STROKE = 1.2
-MIN_FONT = 11
-COLOR_RE = re.compile(r"#([0-9a-fA-F]{6})")
-STROKE_RE = re.compile(r'stroke-width="([0-9.]+)"')
-FONT_RE = re.compile(r'font-size="([0-9.]+)"')
-
-
-def _luminance(hex_colour: str) -> float:
-    """Relative luminance; anything that is not a six-digit hex is treated as white."""
-    digits = hex_colour.lstrip("#")
-    if len(digits) != 6:
-        return 1.0
-    try:
-        r, g, b = (int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4))
-    except ValueError:
-        return 1.0
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast_problems(pattern: str | None = None) -> list[str]:
-    """Assets whose ink would be invisible or too thin on paper."""
-    problems: list[str] = []
-    for chapter in manuscript_files(pattern):
-        for item in pairs(os.path.basename(chapter)):
-            path = _config.current().diagram_asset(item["asset"])
-            if path is None or not os.path.isfile(path):
-                continue
-            markup = _fsutil.read_text(path)
-            # ink is what is *drawn*: text (the `<g fill>`) and lines (`stroke=`). A
-            # rectangle's fill is a background, and a light one is correct.
-            inks = re.findall(r'<(?:text|g)[^>]*fill="(#[0-9a-fA-F]{6})"', markup)
-            inks += re.findall(r'stroke="(#[0-9a-fA-F]{6})"', markup)
-            inks = [c for c in inks if c.lower() != svgfigures.FILL.lower()]
-            light = [c for c in inks if _luminance(c) > MIN_LUMINANCE]
-            if light:
-                problems.append(
-                    f"{item['figure']}: {item['asset']} 用了浅色 {light[0]}"
-                    f"（亮度 {_luminance(light[0]):.2f} > {MIN_LUMINANCE}），纸上不可读"
-                )
-            thin = [float(v) for v in STROKE_RE.findall(markup) if float(v) < MIN_STROKE]
-            if thin:
-                problems.append(f"{item['figure']}: 线宽 {min(thin)} < {MIN_STROKE}，印刷会断线")
-            small = [float(v) for v in FONT_RE.findall(markup) if float(v) < MIN_FONT]
-            if small:
-                problems.append(f"{item['figure']}: 字号 {min(small)} < {MIN_FONT}，纸上偏小")
-    return problems
-
-
 def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 
@@ -200,7 +121,7 @@ def gaps(limit: int = 20) -> int:
             match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
             if not match:
                 continue
-            if _picture_follows(lines, index):
+            if picture_follows(lines, index):
                 continue
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
@@ -222,105 +143,6 @@ def gaps(limit: int = 20) -> int:
     return 0
 
 
-PAGE_GUARD_LINES = 20  # below this, a picture occupies more page than the block did
-STRUCTURE_WORDS = ("层次", "流程", "时序", "状态机", "依赖", "调用链", "生命周期", "继承")
-STATE_MANIFEST = "figure-manifest.json"
-
-
-def _configured_form() -> str:
-    """The diagram form in force: `book.toml` above `base.json`, per the config merge."""
-    return str((_config.current().cfg.get("book") or {}).get("diagram_form") or "ascii")
-
-
-def _recorded_form(path: str) -> str:
-    """The `diagram_form` the manifest on disk was written under, or "" if it has none."""
-    if not os.path.isfile(path):
-        return ""
-    try:
-        payload = _fsutil.load_json(path)
-    except (_errors.ToolError, ValueError):
-        return ""
-    if not isinstance(payload, dict):
-        return ""
-    return str(payload.get("diagram_form") or "")
-
-
-def figure_states() -> dict[str, list[dict]]:
-    """Every caption in exactly one state: what the text says about its picture.
-
-    The states and their actions are the roll-out's whole policy (`design.md` §2.12).
-    Nothing here reads a book title or a chapter name — only what sits between a caption
-    and its fence: an image line, a prose block, a table, or nothing at all.
-    """
-    states: dict[str, list[dict]] = {}
-    for chapter in manuscript_files():
-        lines = _fsutil.read_text(chapter).split("\n")
-        for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
-            if not match:
-                continue
-            entry = {"figure": match.group(1), "file": os.path.basename(chapter)}
-            if _picture_follows(lines, index):
-                states.setdefault("paired", []).append(entry)
-                continue
-            offset = index + 1
-            while offset < len(lines) and not lines[offset].strip():
-                offset += 1
-            window = [text.strip() for text in lines[offset : offset + 26] if text.strip()]
-            if any(text.startswith("|") for text in window[:3]):
-                states.setdefault("table-figure", []).append(entry)
-                continue
-            fence = next((k for k, text in enumerate(window) if text.startswith("```")), None)
-            if fence is None:
-                states.setdefault("demote", []).append(entry)
-                continue
-            fence_line = window[fence].strip()
-            if not fence_line.startswith("```text"):
-                # a code listing under a caption is not a drawing: nothing to picture
-                states.setdefault("code-fence", []).append(entry)
-                continue
-            height = 0
-            for text in lines[offset + fence + 1 :]:
-                if text.strip().startswith("```"):
-                    break
-                height += 1
-            if height < PAGE_GUARD_LINES:
-                # a short block costs more page as a picture than it does as ASCII
-                states.setdefault("short-fence", []).append(entry)
-                continue
-            block = window[:fence]
-            if any(word in " ".join(block) for word in STRUCTURE_WORDS) or any(
-                char in " ".join(block) for char in "\u2192\u251c\u250c"
-            ):
-                states.setdefault("prose-figure", []).append(entry)
-            else:
-                states.setdefault("movable", []).append(entry)
-    return states
-
-
-def block_limit() -> int:
-    """p95 of the prose-block lengths between caption and fence: the book's own scale."""
-    lengths: list[int] = []
-    for chapter in manuscript_files():
-        lines = _fsutil.read_text(chapter).split("\n")
-        for index, line in enumerate(lines):
-            if not _mdutil.FIGURE_CAPTION_RE.match(line.strip()) or _picture_follows(lines, index):
-                continue
-            offset = index + 1
-            while offset < len(lines) and not lines[offset].strip():
-                offset += 1
-            fence = offset
-            while fence < len(lines) and not lines[fence].strip().startswith("```"):
-                fence += 1
-            count = sum(1 for text in lines[offset:fence] if text.strip())
-            if count:
-                lengths.append(count)
-    if not lengths:
-        return 0
-    lengths.sort()
-    return lengths[min(len(lengths) - 1, int(len(lengths) * 0.95))]
-
-
 def audit(write_manifest: bool = True) -> int:
     """Assert every caption is in a known state; record the states on disk.
 
@@ -334,7 +156,7 @@ def audit(write_manifest: bool = True) -> int:
         manifest = {
             "total": total,
             "limit": block_limit(),
-            "diagram_form": _configured_form(),
+            "diagram_form": configured_form(),
             "states": states,
         }
         path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
@@ -358,7 +180,7 @@ def decide(limit: int = 80) -> int:
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
             match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
-            if not match or _picture_follows(lines, index):
+            if not match or picture_follows(lines, index):
                 continue
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
@@ -374,43 +196,6 @@ def decide(limit: int = 80) -> int:
     return 0
 
 
-def switch_problems() -> list[str]:
-    """Both forms must be reachable from the same manuscript, at any time.
-
-    The switch is a property of the text, not of a build that happened to run once: for
-    every chapter, `ascii` must leave no picture that has a fence behind it, and `image`
-    must leave every picture a picture, whatever it removes around it. A manuscript that
-    only renders correctly in one of the two forms is the defect this checks for.
-    """
-    problems: list[str] = []
-    for chapter in manuscript_files():
-        text = _fsutil.read_text(chapter)
-        name = os.path.basename(chapter)
-        ascii_text, ascii_counts = _mdfigures.apply_diagram_form(text, "ascii")
-        image_text, _ = _mdfigures.apply_diagram_form(text, "image")
-        stale = sum(1 for line in ascii_text.split("\n") if line.lstrip().startswith("!["))
-        if stale:
-            problems.append(
-                f"{name}: ascii 形态仍留 {stale} 张图片（应有 {ascii_counts['fallbacks']} 张退回围栏）"
-            )
-        # a fence may legitimately belong to a figure without a picture, so the fences
-        # are not counted; `ascii` visits every picture line, `image` skips whole spans,
-        # and a picture inside such a span is one this form silently loses
-        kept = sum(1 for line in image_text.split("\n") if line.lstrip().startswith("!["))
-        if kept < ascii_counts["images"]:
-            problems.append(
-                f"{name}: image 形态少 {ascii_counts['images'] - kept} 张图片"
-                f"（手稿有 {ascii_counts['images']} 张）"
-            )
-        # a picture with no fence has nothing to fall back to: ascii keeps the image,
-        # which is the only useful answer, so this is reported, not failed
-        if ascii_counts["without_fallback"]:
-            print(
-                f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片"
-            )
-    return problems
-
-
 def gate() -> int:
     """The three picture judgements as one gate step.
 
@@ -423,11 +208,11 @@ def gate() -> int:
     path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
     # the previous value, not the one this run is about to write: `audit()` records the
     # form in force, so a comparison after the rewrite can never fail
-    recorded = _recorded_form(path)
+    recorded = recorded_form(path)
     problems = list(contrast_problems()) + list(switch_problems())
     audit(write_manifest=True)
     manifest = _fsutil.load_json(path)
-    in_force = _configured_form()
+    in_force = configured_form()
     if recorded and recorded != in_force:
         problems.append(f"figure-manifest 记的是 {recorded} 形态，配置是 {in_force}")
     if problems:
@@ -536,35 +321,6 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     lines[offset:offset] = [reference, _mdfigures.ASCII_MARK]
     _fsutil.write_text(path, "\n".join(lines))
     return 0, f"applied: {reference}"
-
-
-def manuscript_files(pattern: str | None = None) -> list[str]:
-    """Every manuscript file, or the ones a glob selects."""
-    import glob
-
-    if pattern:
-        return sorted(glob.glob(os.path.join(_config.MANUSCRIPT_DIR, pattern)))
-    return [path for path in _config.all_manuscript_files() if path.endswith(".md")]
-
-
-def pairs(pattern: str | None = None) -> list[dict]:
-    """Every figure in the manuscript, with the fence and the asset path if any."""
-    found: list[dict] = []
-    for path in manuscript_files(pattern):
-        text = _fsutil.read_text(path)
-        for match in PAIR_RE.finditer(text):
-            label = match.group(1)
-            title = match.group("title").strip()
-            found.append(
-                {
-                    "file": path,
-                    "figure": label,
-                    "title": f"{label}:{title}" if title else label,
-                    "asset": (match.group("asset") or "").strip(),
-                    "body": match.group("body"),
-                }
-            )
-    return found
 
 
 def expected_body(item: dict, paths: bool = False) -> str:

@@ -25,7 +25,7 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, metrics  # noqa: E402
+from lib import _artifacts, _baseline, _config, _errors, metrics  # noqa: E402
 
 BASELINE = "stability.json"
 # Pages, bytes, text volume, and — for a PDF — the typography that decides them: a
@@ -98,9 +98,7 @@ def measure(moving: list[str] | None = None) -> dict[str, dict]:
         extension = os.path.splitext(name)[1].lower()
         if not os.path.isfile(path) or extension not in (".pdf", ".md", ".html", ".epub"):
             continue
-        kind = extension.lstrip(".")
-        if "print" in name.lower() and kind == "pdf":
-            kind = "pdf-print"
+        kind = _artifacts.artifact_kind(name, extension.lstrip("."))
         try:
             before = _stamp(path)
             if extension == ".pdf":

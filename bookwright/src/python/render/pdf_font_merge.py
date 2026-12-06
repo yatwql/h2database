@@ -245,36 +245,83 @@ def disabled_result() -> dict:
     return {"applied": False, "reason": f"{SWITCH} 关闭"}
 
 
+def signature(pdf_path: str) -> dict:
+    """Size and modification time: what makes a verdict belong to one file.
+
+    A verdict is written while the build is still rewriting the artifact (the outline,
+    the TOC links, the text-layer repair and the compression pass all write after the
+    weld), so the file it describes has to be named by numbers and not by its name
+    alone: the next build that touches the file changes both.
+    """
+    try:
+        info = os.stat(pdf_path)
+    except OSError:
+        return {}
+    return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
+
+
+def _summary_path(pdf_path: str) -> str:
+    return os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
+
+
+def _read_editions(path: str) -> dict:
+    """The entries on disk; a missing or unreadable summary holds none."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    editions = payload.get("editions") if isinstance(payload, dict) else None
+    return editions if isinstance(editions, dict) else {}
+
+
+def _write_editions(path: str, editions: dict) -> bool:
+    """Store the entries; a summary that cannot be written is not a failed build."""
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except OSError:
+        return False
+    return True
+
+
 def record(pdf_path: str, result: dict) -> str:
     """Write what one pass decided, beside the PDF it welded; returns that path.
 
     A delivery closes with its artifact block (`lib/_stages.artifact_lines`), and the
     reason the weld gave up is a log line: the block could show a PDF that grew and no
     cause. The block sits in `lib`, which may not import a renderer, so the decision
-    travels as a file. Every build of the artifact rewrites its own entry, so a run can
-    never inherit the previous build's answer.
+    travels as a file. Every build of the artifact rewrites its own entry — and the
+    entry carries the file's size and modification time, so a verdict cannot be shown
+    for a PDF it was not written about.
     """
-    path = os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
-    try:
-        with open(path, encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, ValueError):
-        payload = {}
-    editions = payload.get("editions") if isinstance(payload, dict) else None
-    if not isinstance(editions, dict):
-        editions = {}
+    path = _summary_path(pdf_path)
+    editions = _read_editions(path)
     editions[os.path.basename(pdf_path)] = {
         "applied": bool(result.get("applied")),
         "reason": str(result.get("reason") or ""),
         "type3": [str(char) for char in result.get("type3") or []],
+        **signature(pdf_path),
     }
-    try:
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-    except OSError:
-        return ""  # no summary is a missing line in the block, not a failed build
-    return path
+    return path if _write_editions(path, editions) else ""
+
+
+def restamp(pdf_path: str) -> None:
+    """Re-date the verdict after the passes that rewrite the file in place.
+
+    The last writer calls this (`render/pdf_split.compress_artifact`): the verdict was
+    reached mid-pipeline, and what changes afterwards is the file, not the decision —
+    the fonts it welded are the fonts it still ships. Without this, the fingerprint
+    written at weld time would never match the artifact the block reads.
+    """
+    path = _summary_path(pdf_path)
+    editions = _read_editions(path)
+    entry = editions.get(os.path.basename(pdf_path))
+    if not isinstance(entry, dict):
+        return  # nothing was recorded for this file: there is nothing to re-date
+    entry.update(signature(pdf_path))
+    _write_editions(path, editions)
 
 
 def _type3_characters(pdf_path: str) -> list[str]:

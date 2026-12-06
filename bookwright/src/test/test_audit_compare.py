@@ -365,6 +365,49 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("批次增量：", buffer.getvalue())
 
+    def test_json_carries_the_four_readings(self):
+        self.two_snapshots()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.compare.main(["--between", "2026-01-01", "2026-01-02", "--json"])
+        self.assertEqual(code, 0)
+        batch = json.loads(buffer.getvalue())["batch"]
+        self.assertEqual(batch["labels"], {"before": "2026-01-01", "after": "2026-01-02"})
+        readings = {row["label"]: (row["before"], row["after"]) for row in batch["rows"]}
+        self.assertEqual(sorted(readings), ["EPUB 字节", "HTML 字节", "印刷版页数", "标准版页数"])
+        self.assertEqual(readings["标准版页数"], (2.0, 3.0))
+        self.assertEqual(readings["印刷版页数"], (3.0, 4.0))
+        self.assertEqual(batch["missing"], [])
+
+    def test_the_table_is_rendered_from_that_structure(self):
+        self.two_snapshots()
+        batch = self.compare.batch_report("2026-01-01", "2026-01-02")
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        self.assertTrue(batch["rows"])
+        for row in batch["rows"]:
+            self.assertIn(
+                f"{row['label']}：{row['before']:,.0f} → {row['after']:,.0f}（{row['change']}）",
+                text,
+            )
+
+    def test_a_missing_reading_is_in_the_structure_it_is_printed_from(self):
+        before = self.artifacts("2026-01-01")
+        after = self.artifacts("2026-01-02")
+        self.text_file(before, "book.html", "<p>甲</p>")
+        self.text_file(after, "book.html", "<p>甲</p>")
+        self.pdf(after, "book.pdf", 2)
+        batch = self.compare.batch_report("2026-01-01", "2026-01-02")
+        self.assertEqual(
+            [item["label"] for item in batch["missing"]], ["标准版页数", "印刷版页数", "EPUB 字节"]
+        )
+        self.assertEqual(
+            {item["label"]: item["snapshot"] for item in batch["missing"]},
+            {"标准版页数": "2026-01-01", "印刷版页数": "2026-01-01", "EPUB 字节": "2026-01-01"},
+        )
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        for item in batch["missing"]:
+            self.assertIn(f"{item['label']}：{item['snapshot']} 的快照里没有这项读数", text)
+
 
 if __name__ == "__main__":
     unittest.main()

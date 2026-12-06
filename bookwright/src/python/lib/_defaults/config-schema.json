@@ -29,6 +29,8 @@
       "toolchain.font_stack_mono": "render/html_shell.py",
       "toolchain.font_stack_sans": "render/html_shell.py",
       "toolchain.function_length_warn": "audit/health.py",
+      "toolchain.long_line_chars": "audit/book_quality.py",
+      "toolchain.long_sentence_chars": "audit/prose_quality.py",
       "toolchain.optional_imports": "audit/typecheck.py",
       "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
       "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",

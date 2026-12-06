@@ -350,6 +350,8 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
 | `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
 | `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
+| `long_line_chars` | `160` | 手稿里多长的一行算「超长行」（`audit/book_quality.py` 的读数按它计数） | 换字号或版心宽度后重调；改小会把表格行也算进来 |
+| `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
 | `step_timeout_s` | `900` | `make.py` 单个步骤的超时 | 写死字面量会被 `check_architecture` 的 `WAIT` 判据拦住 |
 | `test_timeout_s` | `300` | 单个测试进程的超时 | 同上 |
 | `pdf_max_mb` / `epub_max_mb` | `12` / `10` | 交付产物的体积上限 | 超出即失败；改版式或加内容后先看体积 |

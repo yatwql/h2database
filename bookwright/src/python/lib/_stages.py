@@ -29,6 +29,8 @@ import re
 import sys
 import time
 
+from lib import _artifacts
+
 STAGE_RE = re.compile(r"^\s*stage\s+(\S+)\s+([0-9]+(?:\.[0-9]+)?)s\s*$")
 """`  stage <name> <seconds>s`, the one line `Timer.step` prints."""
 
@@ -158,18 +160,20 @@ def stage_table(stages: list[tuple[str, float]]) -> list[str]:
 
 
 def _produced(command: str, folder: str) -> list[str]:
-    """The files this command produced, in the order the artifact block lists them."""
+    """The files this command produced, in the order the artifact block lists them.
+
+    Which edition is which comes from `lib/_artifacts.artifact_kind`, so the block, the
+    comparison report and the stability gate cannot disagree about a name.
+    """
     try:
         names = sorted(os.listdir(folder))
     except OSError:
         return []
-    suffix = {"deliver": (".pdf", ".epub", ".html", ".md"), "print": ("-print.pdf",)}[command]
+    kinds = {"deliver": ("md", "html", "epub", "pdf"), "print": ("pdf-print",)}[command]
     return [
         name
         for name in names
-        if name.endswith(suffix)
-        and not (command == "deliver" and name.endswith("-print.pdf"))
-        and os.path.isfile(os.path.join(folder, name))
+        if _artifacts.artifact_kind(name) in kinds and os.path.isfile(os.path.join(folder, name))
     ]
 
 
@@ -215,7 +219,9 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     and the file then keeps every part's font subset — the size column shows that cost,
     this line names its cause down to the characters. Those come from
     `render/verify_pdf.type3_glyphs`, the same scan the FONTS reading uses, so the two
-    answers cannot disagree.
+    answers cannot disagree. A summary entry carries the PDF's size and mtime: when they
+    do not match the file on disk, the entry belongs to another build and the line says
+    so instead of showing that build's verdict.
     """
     if command not in DELIVERY_COMMANDS:
         return []
@@ -233,12 +239,29 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     lines: list[str] = []
     for name in _produced(command, folder):
         entry = editions.get(name) if name.endswith(".pdf") else None
-        if isinstance(entry, dict):
-            lines.append(_weld_line(entry))
+        if not isinstance(entry, dict):
+            continue
+        path = os.path.join(folder, name)
+        lines.append(_weld_line(entry) if _describes(entry, path) else WELD_UNRECORDED)
     return lines
 
 
 WELD_GLYPHS_MAX = 6
+WELD_UNRECORDED = "焊接：未记录"
+"""Said instead of a verdict the summary cannot prove belongs to the file in `dist/`."""
+
+
+def _describes(entry: dict, path: str) -> bool:
+    """Whether the entry was written for this file as it stands: size and mtime agree.
+
+    A build that did not rewrite the PDF leaves the previous entry beside it, and the
+    verdict would then read as this build's. The numbers are what tell the two apart.
+    """
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    return entry.get("size") == info.st_size and entry.get("mtime_ns") == info.st_mtime_ns
 
 
 def _weld_line(entry: dict) -> str:

@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -521,7 +522,8 @@ def compare(extra: list[str] | None = None) -> int:
     The measurement lives in `audit/compare.py` (a reader: it prints and decides
     nothing); saving the report is this layer's job, into `[reports].dir`. `--between
     <before> <after>` is the other question: the four readings two snapshots moved,
-    which is a batch's acceptance and needs no report file.
+    which is a batch's acceptance and needs no report file; `--json` prints that same
+    structure instead of the table rendered from it.
     """
     import importlib.util
 
@@ -537,11 +539,23 @@ def compare(extra: list[str] | None = None) -> int:
     parser.add_argument("--manuscript", metavar="SNAPSHOT")
     parser.add_argument("--artifacts", metavar="SNAPSHOT")
     parser.add_argument("--between", nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument(
+        "--json", action="store_true", help="machine-readable batch readings (with --between)"
+    )
     args = parser.parse_args(extra or [])
 
     if args.between:
-        print(module.batch_table(*args.between))
+        if args.json:
+            print(
+                json.dumps(
+                    {"batch": module.batch_report(*args.between)}, ensure_ascii=False, indent=2
+                )
+            )
+        else:
+            print(module.batch_table(*args.between))
         return 0
+    if args.json:
+        parser.error("--json 只与 --between 一起用；报告本身另存 JSON 到 [reports].dir")
 
     old_manuscript = (
         module.snapshot_root(args.manuscript, "manuscript")

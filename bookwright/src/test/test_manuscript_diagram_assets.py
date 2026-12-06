@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import io
 import json
 import os
@@ -30,8 +31,33 @@ class DiagramAssetTest(unittest.TestCase):
         self.assertEqual(self.mod.alt_text("plain"), "plain")
 
     def test_a_light_ink_is_not_printable(self):
-        self.assertGreater(self.mod._luminance("#e6edf3"), self.mod.MIN_LUMINANCE)
-        self.assertLess(self.mod._luminance("#1f2328"), self.mod.MIN_LUMINANCE)
+        quality = importlib.import_module("lib.figurequality")
+        self.assertGreater(quality.luminance("#e6edf3"), quality.MIN_LUMINANCE)
+        self.assertLess(quality.luminance("#1f2328"), quality.MIN_LUMINANCE)
+
+    def test_a_colour_that_is_not_six_hex_digits_is_treated_as_white(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.luminance("#abc"), 1.0)
+        self.assertEqual(quality.luminance("#zzzzzz"), 1.0)
+
+    def test_the_judgements_are_the_ones_the_library_owns(self):
+        # the command imports them back, so a judgement reaches the entry points and a
+        # case can still patch it on the CLI module
+        for name in (
+            "figure_states",
+            "block_limit",
+            "contrast_problems",
+            "switch_problems",
+            "lead_in_kind",
+            "manuscript_files",
+        ):
+            self.assertEqual(getattr(self.mod, name).__module__, "lib.figurequality", name)
+
+    def test_a_lead_in_says_which_way_it_points(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.lead_in_kind("上图展示了三层结构"), "back")
+        self.assertEqual(quality.lead_in_kind("以下按调用顺序列出"), "forward")
+        self.assertEqual(quality.lead_in_kind("这张图画的是三层结构"), "neutral")
 
     def test_a_structural_drawing_that_drops_words_is_not_used(self):
         # a tree label set keeps no field or method words, so coverage is low
@@ -65,9 +91,48 @@ class DiagramAssetTest(unittest.TestCase):
         states = self.mod.figure_states()
         self.assertEqual([e["figure"] for e in states.get("short-fence", [])], ["1-1"])
 
+    def at(self, rel: str, body: str) -> str:
+        """Write one file at its path inside the fixture book and return it."""
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
     def test_a_code_listing_is_not_a_drawing(self):
         self.write("**图 1-1: 说明**\n\n```java\nint a;\n```\n")
         self.assertIn("code-fence", self.mod.figure_states())
+
+    def test_a_table_under_the_caption_is_the_figure(self):
+        self.write("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("table-figure", [])], ["1-1"])
+
+    def test_a_long_block_that_names_a_structure_is_a_prose_figure(self):
+        drawing = "".join(f"行{i}\n" for i in range(25))
+        self.write(f"**图 1-1: 说明**\n\n这一段讲层次。\n```text\n{drawing}```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("prose-figure", [])], ["1-1"])
+
+    def test_a_long_block_without_a_structure_is_only_movable(self):
+        drawing = "".join(f"行{i}\n" for i in range(25))
+        self.write(f"**图 1-1: 说明**\n\n这一段说一句话。\n```text\n{drawing}```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("movable", [])], ["1-1"])
+
+    def test_a_manuscript_without_captions_has_no_block_limit(self):
+        self.write("# 第1章 无图\n\n正文一段。\n")
+        self.write("# 第2章 无图\n\n正文一段。\n", "ch2-test.md")
+        self.assertEqual(self.mod.block_limit(), 0)
+
+    def test_a_manifest_that_cannot_be_read_is_the_same_as_none(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.recorded_form(os.path.join(self.root, "nope.json")), "")
+        self.assertEqual(
+            quality.recorded_form(self.at("data/book/figure-manifest.json", "{not json")), ""
+        )
+        listed = self.at("data/book/figure-manifest.json", "[1, 2]")
+        self.assertEqual(quality.recorded_form(listed), "")
 
     def test_a_picture_that_can_fall_back_switches(self):
         self.write(
@@ -85,6 +150,19 @@ class DiagramAssetTest(unittest.TestCase):
             handle.write('<svg><text fill="#e6edf3">浅色</text></svg>')
         problems = self.mod.contrast_problems()
         self.assertTrue(any("1-1" in problem for problem in problems), problems)
+
+    def test_a_thin_stroke_or_a_small_font_is_not_printable(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
+        self.at(
+            "data/manuscript/assets/diagrams/fig-1-1.svg",
+            '<svg><g stroke-width="0.5"/><text font-size="9" fill="#1f2328">甲</text></svg>',
+        )
+        problems = self.mod.contrast_problems()
+        self.assertTrue(any("线宽" in problem for problem in problems), problems)
+        self.assertTrue(any("字号" in problem for problem in problems), problems)
 
     def test_a_manifest_left_by_another_form_fails_the_gate(self):
         # the gate rewrites the manifest, so the form it compares has to be the one on

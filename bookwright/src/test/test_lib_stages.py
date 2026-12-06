@@ -181,7 +181,9 @@ class WeldGlyphCutTest(unittest.TestCase):
 
     def test_a_long_glyph_list_is_cut_to_six_and_counted(self):
         # a line for a person: six characters, then the count
-        line = _stages._weld_line({"applied": False, "reason": "缺字形", "type3": list("abcdefghij")})
+        line = _stages._weld_line(
+            {"applied": False, "reason": "缺字形", "type3": list("abcdefghij")}
+        )
         self.assertIn("abcdef", line)
         self.assertIn("等 10 个", line)
 
@@ -235,14 +237,27 @@ class WeldLinesTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def dist(self, *names: str, editions: dict | None = None) -> str:
+        """The files and the summary; every entry carries the file's own size+mtime.
+
+        The welder records what it welded, so a case that wants a verdict shown has to
+        give the entry the fingerprint of the file that sits next to it.
+        """
         for name in names:
             with open(os.path.join(self.tmp.name, name), "wb") as handle:
                 handle.write(b"x" * 2048)
         if editions is not None:
+            stamped = {
+                name: {**entry, **self.fingerprint(name)} for name, entry in editions.items()
+            }
             summary = os.path.join(self.tmp.name, _stages.WELD_SUMMARY)
             with open(summary, "w", encoding="utf-8") as handle:
-                json.dump({"editions": editions}, handle)
+                json.dump({"editions": stamped}, handle)
         return self.tmp.name
+
+    def fingerprint(self, name: str) -> dict:
+        """Size and mtime of a written file, as the welder records them."""
+        info = os.stat(os.path.join(self.tmp.name, name))
+        return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
 
     def test_an_applied_weld_is_one_line_next_to_the_artifact(self):
         folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True, "reason": ""}})
@@ -284,6 +299,21 @@ class WeldLinesTest(unittest.TestCase):
     def test_only_a_delivery_reports_a_weld(self):
         folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True}})
         self.assertEqual(_stages.weld_lines("check", folder), [])
+
+    def test_a_verdict_written_for_another_file_is_not_shown(self):
+        # the PDF was rewritten after the summary: the verdict belongs to the build that
+        # wrote it, not to this artifact
+        folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True}})
+        with open(os.path.join(folder, "book.pdf"), "wb") as handle:
+            handle.write(b"y" * 4096)
+        self.assertEqual(_stages.weld_lines("deliver", folder), [_stages.WELD_UNRECORDED])
+
+    def test_a_summary_without_a_fingerprint_is_not_a_verdict(self):
+        folder = self.dist("book.pdf")
+        summary = os.path.join(folder, _stages.WELD_SUMMARY)
+        with open(summary, "w", encoding="utf-8") as handle:
+            json.dump({"editions": {"book.pdf": {"applied": True}}}, handle)
+        self.assertEqual(_stages.weld_lines("deliver", folder), [_stages.WELD_UNRECORDED])
 
 
 if __name__ == "__main__":

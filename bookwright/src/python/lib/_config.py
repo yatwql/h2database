@@ -28,6 +28,7 @@ import os
 import tomllib
 from collections.abc import Iterator
 
+from lib._artifacts import PRINT_SUFFIX
 from lib._book_versions import BookVersions
 from lib._paths import PathError, PathPlan
 
@@ -658,7 +659,7 @@ class Config(BookVersions, PathPlan):
         return self.dist(f"{self.merged_name}.pdf")
 
     def merged_print_pdf(self) -> str:
-        return self.dist(f"{self.merged_name}-print.pdf")
+        return self.dist(f"{self.merged_name}{PRINT_SUFFIX}.pdf")
 
     def merged_epub(self) -> str:
         return self.dist(f"{self.merged_name}.epub")
