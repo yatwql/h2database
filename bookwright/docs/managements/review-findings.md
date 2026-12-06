@@ -4,7 +4,7 @@
 > 版本：v0.6
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 213`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 214`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -55,6 +55,7 @@
 | rf-210 | **三个图片门禁只靠手工跑**：`diagram_assets.py --contrast`（印刷可读性）、`--switch`（两形态可切换）、`--audit`（每张图注处于已知状态）都不在 `make.py check` 里，只有人想起来才跑一次——`ascii` 形态下图片不进产物，这三条一旦回退没有任何门禁会发现 | **判据**：会随内容漂移的判断必须在 check 里跑，不能只存在于一条手动命令 | **已修复**：`diagram_assets.py --gate` 把三条判据合成一步，`make.py` 新增 `figure_assets` 步骤并归入 `content` 类别，40 步门禁里现在会跑它；另加「manifest 记录的形态 ≠ 配置形态」判红 | 实测：`make.py check` 40 步里 `grep diagram_assets` 为 0 条 |
 | rf-211 | **手稿里留着 360 行图片引用与 3.2 MB 资产，但产物一张图都不出**：`diagram_form = "ascii"` 下合并稿 0 图片、931 个围栏，而这些引用与资产只在切换形态时才有用；它们让手稿本身变吵（每张图多两行），也让仓库多带 3.2 MB 二进制 | **判据**：形态开关是属性，数据可以保留；但「保留的数据有没有代价、代价是否值得」要有一句明确的话，而不是默认留着 | **已决定（理由在案）**：保留——①保留（切换一行即可用，代价是手稿噪音与仓库体积）；②移出到 `data/tmp`/单独分支（手稿回到纯净 ASCII，切回时由 `plan-42` 的 `--regenerate` 重建） | 实测：图片行 360、标记 314、资产 3,224 KB、合并稿图片 0 |
 | rf-212 | **`figure-manifest.json` 描述的是没发货的那个形态**：它记着 `paired 360 / short-fence 181 / code-fence 52`，是 image 形态下的账；书现在发 ascii，manifest 只在手工跑 `--audit` 时更新，容易让后来者以为书里有 360 张图 | **判据**：落盘的状态要么反映发货形态，要么明确标注它描述的是哪种形态 | **已修复**：`figure-manifest.json` 增加 `diagram_form` 字段（`--audit` 从配置读入），`--gate` 断言它与配置一致 | 实测：manifest 无 `diagram_form` 字段，`--audit` 需手工触发 |
+| rf-213 | **`gate_trace` 把「工具链步骤」当成「质量判据」**：它用一个正则扫 `make.py` 里所有 `(name, "layer/script.py", …)` 元组，凡出现即要求 `testplan.md` 提到脚本名——于是 `testplan.md`（执行判据的手册）兼做了 step 注册表；本次新增 `figure_assets` 时被迫在质量表里加一行，而它若是个构建/导出步骤，同样会被要求 | **判据**：谁该登记看「这一步是否在判定」，不是看「它是否被 make.py 调用」；判据行归 `testplan.md`，步骤归属归 `folder.md` 与 `scripts-and-reference.md` | **待处理**：`gate_trace` 的 `STEP_RE` 增加分组捕获，只对 `verify` 组的步骤要求 testplan 行；反向检查（testplan 里点名的脚本必须存在且已接线）保持不变；加一条用例：build 组步骤缺登记不判红、verify 组步骤缺登记判红 | 实测：`gate_trace.py` 现报「54 个 make.py 门禁全部在 testplan 中登记」，其 `STEP_RE` 无分组信息 |
 
 ### H3 — 持续监控：兼容残留
 
