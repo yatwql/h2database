@@ -1,7 +1,7 @@
 # HTML 体积压缩：不减显示的分档方案
 
-> 软件：bookwright — 源码分析成书工具 v0.6
-> 版本：v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
+> 版本：v0.7
 > 定位：**HTML 体积压缩的设计与测量方案**——每一档手段、量级、显示风险与验收读数。
 > 计划与状态只在 `docs/managements/plan.md`，图片形态本身见
 > `docs/plan/diagram-upgrade/design.md`。
