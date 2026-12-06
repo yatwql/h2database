@@ -50,6 +50,10 @@ class TestFullDeliveryPipeline(SharedBookCase):
         # run, or without a browser, they must not happen at all
         if not SLOW:
             raise unittest.SkipTest("slow suite: set BOOK_SLOW=1")
+        if os.environ.get("BOOK_TEST_GUARD"):
+            # these renders write the checked-out book's dist/ on purpose; under the
+            # commit hook that is a guarded path, and the slow lane is where they belong
+            raise unittest.SkipTest("guarded tree: delivery renders would write production dist")
         super().setUpClass()
         for step in ("merge.py", "to_html.py"):
             cls.run_class_script(step)
