@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="408" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="408" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="24">m=2: P(10,2)=90, C(8,2)=28, 90×28=2520 &gt; 2000 </text>
-<rect x="76" y="36" width="408" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="36" width="408" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="50">m=1: P(10,1)=10, C(9,2)=36, 10×36=360 &lt; 2000  </text>
-<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="76">位置 2: 尝试 {T1, T2, T3, T4, T6, T7, T8, T9, T10}</text>
-<rect x="48" y="88" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="88" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="102">┘</text>
 </g>
 </svg>

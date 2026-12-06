@@ -1,37 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="872" viewBox="0 0 720 872">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">┬────┘                                        </text>
-<rect x="104" y="36" width="432" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="432" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="50">MVMap&lt;String, Object&gt; metaMap (元数据)           </text>
-<rect x="160" y="62" width="432" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="62" width="432" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="76">MVMap&lt;Long, Chunk&gt; chunkMap (chunk 元数据)       </text>
-<rect x="104" y="88" width="432" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="432" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="102">MVMap&lt;K, V&gt; dataMap (用户数据)                    </text>
-<rect x="160" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="128">MVMap.put(key, value)                         </text>
-<rect x="160" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="154">MVMap.get(key)                                </text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="180">backgroundWriter 线程                           </text>
-<rect x="160" y="192" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="192" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="206">减少崩溃恢复时间                                   │</text>
-<rect x="104" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="232">Chunk 管理                                      </text>
-<rect x="160" y="244" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="244" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="258">Chunk (新数据) ─→ FreeSpaceBitSet (空间回收)      │</text>
-<rect x="160" y="270" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="270" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="284">合并小 chunk → 压缩 → 标记旧 chunk 为可回收       │</text>
-<rect x="440" y="296" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="440" y="296" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="448" y="310">下次重启时, chunk   │</text>
-<rect x="328" y="322" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="328" y="322" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="336" y="336">WriteBuffer → Chunk → FileChannel│</text>
-<rect x="216" y="348" width="376" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="348" width="376" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="362">RootReference CAS (无锁)                      │</text>
-<rect x="104" y="374" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">生成新 Page (COW)                                </text>
-<rect x="48" y="400" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="400" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="414">┘</text>
 </g>
 </svg>

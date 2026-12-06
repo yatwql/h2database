@@ -1,47 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1132" viewBox="0 0 720 1132">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">评估 left (Comparison BIGGER)</text>
-<rect x="132" y="36" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="36" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="50">left.getValue()  → ExpressionColumn(t.age)</text>
-<rect x="188" y="62" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="76">TableFilter.get() → Value(25)</text>
-<rect x="132" y="88" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="88" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="102">right.getValue() → ValueExpression(18)</text>
-<rect x="188" y="114" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="114" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="128">return Value(18)</text>
-<rect x="132" y="140" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="140" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="154">compare(25, 18, BIGGER) → TRUE</text>
-<rect x="76" y="166" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="166" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="180">AND 短路检查: left=TRUE, 需要继续评估 right</text>
-<rect x="76" y="192" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="192" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="206">评估 right (ConditionAndOr → OR)</text>
-<rect x="132" y="218" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="218" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="232">评估 left (Comparison EQUAL)</text>
-<rect x="188" y="244" width="376" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="244" width="376" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="258">left.getValue()  → ExpressionColumn(t.status)</text>
-<rect x="244" y="270" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="270" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="284">TableFilter.get() → Value('INACTIVE')</text>
-<rect x="188" y="296" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="296" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="310">right.getValue() → ValueExpression('ACTIVE')</text>
-<rect x="188" y="322" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="322" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="336">compare('INACTIVE', 'ACTIVE', EQUAL) → FALSE</text>
-<rect x="132" y="348" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="348" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="362">OR 短路检查: left=FALSE, 需要继续评估 right</text>
-<rect x="132" y="374" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="374" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="388">评估 right (Comparison BIGGER_EQUAL)</text>
-<rect x="188" y="400" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="400" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="414">left.getValue() → ExpressionColumn(t.score)</text>
-<rect x="244" y="426" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="426" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="440">TableFilter.get() → Value(85)</text>
-<rect x="188" y="452" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="452" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="466">right.getValue() → ValueExpression(60)</text>
-<rect x="188" y="478" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="478" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="492">compare(85, 60, BIGGER_EQUAL) → TRUE</text>
-<rect x="132" y="504" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="504" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="518">OR 结果: left=FALSE, right=TRUE → TRUE</text>
-<rect x="76" y="530" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="530" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="544">AND 结果: left=TRUE, right=TRUE → TRUE</text>
 </g>
 </svg>

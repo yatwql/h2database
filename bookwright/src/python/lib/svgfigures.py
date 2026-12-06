@@ -53,6 +53,15 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+# 参照印刷技术书的图形语言（白底、近黑文字、灰色框线、单一冷色强调，虚线表示辅助关系）：
+# 颜色用来区分语义层次，不是用来装饰；框只在承载分组时出现，文字永远最高对比。
+INK = "#1f2328"       # 文字与主线条
+FRAME = "#6e7781"     # 结构框线，弱于文字
+ACCENT = "#2f6f9f"    # 单一强调色：关键节点/主路径
+MUTED = "#8c959f"     # 辅助连线（虚线）
+FILL = "#f6f8fa"      # 分组底色，白纸上仍可分辨
+
+
 def _num(value: float) -> str:
     """A coordinate with the trailing zeros taken off: `12.0` is `12`.
 
@@ -74,7 +83,7 @@ def from_text(body: str) -> str:
         f'width="{box_w:.0f}" height="{box_h:.0f}" '
         f'viewBox="0 0 {box_w:.0f} {box_h:.0f}">',
         "<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>",
-        f'<g font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="#e6edf3">',
+        f'<g font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="{INK}">',
     ]
     for row, line in enumerate(lines):
         baseline = PADDING + (row + 1) * LINE_HEIGHT - 4
@@ -164,7 +173,7 @@ def structural_from_text(body: str) -> str:
 
 
 def _group_attrs() -> str:
-    return f'font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="#e6edf3"'
+    return f'font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="#1f2328"'
 
 
 def _tree_parts(lines: list[str]) -> list[str]:
@@ -178,7 +187,7 @@ def _tree_parts(lines: list[str]) -> list[str]:
         x = 20 + depth * 28
         y = 24 + row * 26
         label = _escape(match.group(1).strip()[:46])
-        parts.append(f'<rect x="{x}" y="{y - 14}" width="{min(700 - x, 8 * len(label) + 16)}" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>')
+        parts.append(f'<rect x="{x}" y="{y - 14}" width="{min(700 - x, 8 * len(label) + 16)}" height="20" rx="4" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>')
         parts.append(f'<text x="{x + 8}" y="{y}">{label}</text>')
         row += 1
     return parts
@@ -196,7 +205,7 @@ def _layered_parts(lines: list[str]) -> list[str]:
                 label = _escape(inner[:46])
                 break
         y = 20 + index * 12
-        parts.append(f'<rect x="20" y="{y}" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>')
+        parts.append(f'<rect x="20" y="{y}" width="680" height="34" rx="6" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>')
         parts.append(f'<text x="32" y="{y + 22}">{label}</text>')
     return parts
 
@@ -206,10 +215,10 @@ def _flow_parts(lines: list[str]) -> list[str]:
     parts: list[str] = []
     for index, node in enumerate(nodes):
         x = 20 + index * 150
-        parts.append(f'<rect x="{x}" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>')
+        parts.append(f'<rect x="{x}" y="30" width="130" height="34" rx="6" fill="{FILL}" stroke="{ACCENT}" stroke-width="1.6"/>')
         parts.append(f'<text x="{x + 8}" y="52">{_escape(node[:16])}</text>')
         if index:
-            parts.append(f'<line x1="{x - 20}" y1="47" x2="{x - 4}" y2="47" stroke="#8b949e" stroke-width="1.3"/>')
+            parts.append(f'<line x1="{x - 20}" y1="47" x2="{x - 4}" y2="47" stroke="{ACCENT}" stroke-width="1.6"/>')
     return parts
 
 
@@ -294,7 +303,7 @@ def from_text_with_paths(body: str) -> str:
         f'width="{box_w:.0f}" height="{box_h:.0f}" '
         f'viewBox="0 0 {box_w:.0f} {box_h:.0f}">',
         "<desc>Generated from the manuscript figure: labels are outlines, no font required.</desc>",
-        '<g fill="#e6edf3">',
+        f'<g fill="{INK}">',
     ]
     for row, line in enumerate(lines):
         baseline = PADDING + (row + 1) * LINE_HEIGHT - 4

@@ -1,49 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1184" viewBox="0 0 720 1184">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">Step 1: 为当前 TableFilter 选择最佳单表访问路径</text>
-<rect x="132" y="36" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="36" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="50">构建 masks → table.getBestPlanItem()</text>
-<rect x="132" y="62" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="62" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="76">返回 PlanItem (含 selectedIndex, cost, masks)</text>
-<rect x="76" y="88" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="88" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="102">Step 2: 检查是否有嵌套连接 (nestedJoin)</text>
-<rect x="132" y="114" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="114" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="128">nestedJoin != null?</text>
-<rect x="188" y="140" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="140" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="154">YES → 递归计算嵌套连接</text>
-<rect x="244" y="166" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="166" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="180">nestedJoin.getBestPlanItem(session, ...)</text>
-<rect x="300" y="192" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="300" y="192" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="206">递归调用自身</text>
-<rect x="300" y="218" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="300" y="218" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="232">为嵌套子查询选择最佳索引</text>
-<rect x="300" y="244" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="300" y="244" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="258">返回子 PlanItem (含子代价)</text>
-<rect x="244" y="270" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="270" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="284">item.nestedJoinPlan = subPlanItem</text>
-<rect x="188" y="296" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="296" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="310">NO → 跳过</text>
-<rect x="132" y="322" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="322" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="336">检查是否有普通连接 (join)</text>
-<rect x="188" y="348" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="348" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="362">join != null?</text>
-<rect x="244" y="374" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="374" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="388">YES → 递归计算连接子表</text>
-<rect x="300" y="400" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="300" y="400" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="414">join.getBestPlanItem(session, ...)</text>
-<rect x="356" y="426" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="356" y="426" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="364" y="440">递归到 join 链的下一节点</text>
-<rect x="356" y="452" width="56" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="356" y="452" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="364" y="466">累加子代价</text>
-<rect x="300" y="478" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="300" y="478" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="492">item.joinPlan = subPlanItem</text>
-<rect x="244" y="504" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="244" y="504" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="252" y="518">NO → 完成</text>
-<rect x="188" y="530" width="416" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="530" width="416" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="544">递归终止条件: join == null &amp;&amp; nestedJoin == null</text>
-<rect x="76" y="556" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="556" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="570">return item (含完整子树 PlanItem 链)</text>
 </g>
 </svg>

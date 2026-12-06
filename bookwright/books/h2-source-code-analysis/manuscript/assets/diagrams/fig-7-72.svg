@@ -1,95 +1,95 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="2380" viewBox="0 0 720 2380">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="24">ExpressionColumn                    ← 列引用 (如 t</text>
-<rect x="104" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="50">columnResolver: ColumnResolver ← 指向所属 TableFil</text>
-<rect x="104" y="62" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="76">column: Column                ← 列元数据</text>
-<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="102">getValue(session)             ← 从 TableFilter </text>
-<rect x="104" y="114" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="128">getType()                     ← 返回列的数据类型</text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="154">mapColumns(resolver)          ← 绑定到 TableFilte</text>
-<rect x="48" y="166" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="166" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="180">ValueExpression                     ← 常量值</text>
-<rect x="104" y="192" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="192" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="206">getValue(session)             ← 直接返回内部 Value</text>
-<rect x="48" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="232">Parameter                           ← 参数占位符 (?</text>
-<rect x="104" y="244" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="244" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="258">index: int                    ← 参数序号</text>
-<rect x="104" y="270" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="270" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="284">setValue(value)               ← 绑定时设置值</text>
-<rect x="104" y="296" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="296" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="310">getValue(session)             ← 返回已绑定的值</text>
-<rect x="48" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="322" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="336">Comparison                          ← 比较表达式 (=</text>
-<rect x="104" y="348" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="348" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="362">compareType: int              ← 比较类型 (EQUAL, B</text>
-<rect x="104" y="374" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">left: Expression              ← 左操作数</text>
-<rect x="104" y="400" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="400" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="414">right: Expression             ← 右操作数</text>
-<rect x="104" y="426" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="426" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="440">getValue(session)             ← 左右求值 → 执行比较</text>
-<rect x="48" y="452" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="452" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="466">ConditionAndOr                      ← 逻辑运算 (AN</text>
-<rect x="104" y="478" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="478" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="492">and: boolean                  ← true=AND, fals</text>
-<rect x="104" y="504" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="504" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="518">left: Expression              ← 左条件</text>
-<rect x="104" y="530" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="530" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="544">right: Expression             ← 右条件</text>
-<rect x="104" y="556" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="556" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="570">getValue(session)             ← 短路求值</text>
-<rect x="48" y="582" width="376" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="582" width="376" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="596">ConditionInConstantSet              ← IN 常量集合</text>
-<rect x="104" y="608" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="608" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="622">valueSet: HashSet&lt;Value&gt;      ← 常量哈希集合</text>
-<rect x="104" y="634" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="634" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="648">getValue(session)             ← 哈希查找 O(1)</text>
-<rect x="48" y="660" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="660" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="674">ConditionIn                         ← IN 子查询</text>
-<rect x="104" y="686" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="686" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="700">left: Expression</text>
-<rect x="104" y="712" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="712" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="726">right: Query                   ← 子查询</text>
-<rect x="104" y="738" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="738" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="752">getValue(session)             ← 执行子查询并匹配</text>
-<rect x="48" y="764" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="764" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="778">Subquery                            ← 子查询表达式</text>
-<rect x="104" y="790" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="790" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="804">query: Query                   ← 子查询对象</text>
-<rect x="104" y="816" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="816" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="830">getValue(session)             ← query.query(0)</text>
-<rect x="48" y="842" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="842" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="856">JavaFunction                        ← Java 内置函</text>
-<rect x="104" y="868" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="868" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="882">function: FunctionInfo</text>
-<rect x="104" y="894" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="894" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="908">args: Expression[]            ← 函数参数</text>
-<rect x="104" y="920" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="920" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="934">getValue(session)             ← 计算参数 → 调用 Java</text>
-<rect x="48" y="946" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="946" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="960">Aggregate                           ← 聚合函数 (CO</text>
-<rect x="104" y="972" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="972" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="986">aggregateType: int</text>
-<rect x="104" y="998" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="998" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="1012">on: Expression                ← 聚合列</text>
-<rect x="104" y="1024" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="1024" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="1038">getValue(session)             ← 从 GroupData 读取</text>
-<rect x="104" y="1050" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="1050" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="1064">Stage: INIT → PREPARE → AGGREGATE → FINAL</text>
-<rect x="48" y="1076" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="1076" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="1090">Selectivity                         ← 选择率估计</text>
-<rect x="104" y="1102" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="1102" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="1116">getSelectivity()              ← 返回 0~1 的选择率</text>
-<rect x="48" y="1128" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="1128" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="1142">Alias                               ← 别名表达式</text>
-<rect x="104" y="1154" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="1154" width="352" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="1168">getValue(session)             ← 委托给被包裹的表达式</text>
 </g>
 </svg>

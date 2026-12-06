@@ -1,27 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="612" viewBox="0 0 720 612">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="24">► 手写 Parser (无 ANTLR) ──► 可嵌入性提高              </text>
-<rect x="188" y="36" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="36" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="50">► 递归下降解析 ──► 兼容模式易于实现             │ │</text>
-<rect x="104" y="62" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="76">► 自定义序列化 ──► 无外部依赖 ──► 跨平台一致性            │ │</text>
-<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="102">► 自实现网络栈 ──► 减少依赖 ──► 部署简化                  │ </text>
-<rect x="104" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="128">► 无锁读取 ──► 高并发读取性能                            </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="154">► COW 写入 ──► 原子提交 ──► 无需 WAL                  </text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="180">► CAS 根引用 ──► 无锁数据结构                          </text>
-<rect x="104" y="192" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="192" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="206">► Table/Index 抽象 ──► 存储引擎可替换                  </text>
-<rect x="104" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="232">► CommandInterface ──► JDBC 与引擎解耦             </text>
-<rect x="104" y="244" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="258">► Service 接口 ──► 多协议统一管理                      </text>
-<rect x="48" y="270" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="270" width="40" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="284">┘ │</text>
 </g>
 </svg>

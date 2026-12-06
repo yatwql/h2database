@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="508" viewBox="0 0 720 508">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="176" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="24">输入: filters[] (长度 n)</text>
-<rect x="48" y="36" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="36" width="112" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="50">步骤 1: 判断 n 值</text>
-<rect x="104" y="62" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="72" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="76">n == 1:</text>
-<rect x="104" y="88" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="160" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="102">2 &lt;= n &lt;= 7:</text>
-<rect x="104" y="114" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="96" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="128">n &gt;= 8:</text>
-<rect x="160" y="140" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="140" width="280" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="154">calculateBruteForceSome()  ← 混合策略</text>
-<rect x="160" y="166" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="166" width="280" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="180">calculateGenetic()         ← 遗传算法</text>
-<rect x="48" y="192" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="192" width="96" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="206">步骤 2: 汇总结果</text>
-<rect x="48" y="218" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="218" width="304" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="232">输出: topTableFilter (已设置索引和 PlanItem)</text>
 </g>
 </svg>

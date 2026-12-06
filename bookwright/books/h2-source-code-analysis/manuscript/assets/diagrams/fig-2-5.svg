@@ -1,43 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1028" viewBox="0 0 720 1028">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="104" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="104" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="24">③ Engine 查找 databaseName→Database 映射          </text>
-<rect x="160" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="36" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="50">未找到: new Database(connInfo)                   </text>
-<rect x="216" y="62" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="62" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="76">④ 创建 MVStore (FileStore.open)              │</text>
-<rect x="216" y="88" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="88" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="102">⑤ 恢复/初始化系统表                           │</text>
-<rect x="216" y="114" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="114" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="128">⑥ 初始化 Schema/User/Role                    │</text>
-<rect x="216" y="140" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="140" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="154">⑦ 注册到 Engine.databaseMap                  │</text>
-<rect x="160" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="166" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="180">已找到: 复用现有 Database                            </text>
-<rect x="160" y="192" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="192" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="206">分配 sessionId (递增计数器)                          </text>
-<rect x="160" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="218" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="232">初始化 Transaction (mvstore.tx)                  </text>
-<rect x="160" y="244" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="244" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="258">注册到 Database.activeSessions                   </text>
-<rect x="104" y="270" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="270" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="284">SessionLocal.close()                          </text>
-<rect x="160" y="296" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="296" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="310">提交/回滚未完成的事务                                │</text>
-<rect x="160" y="322" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="322" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="336">释放锁集合                                         </text>
-<rect x="160" y="348" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="348" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="362">从 Database.activeSessions 移除                  </text>
-<rect x="104" y="374" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">Database.dispose() (最后一个 Session 关闭时)         </text>
-<rect x="160" y="400" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="400" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="414">MVStore.close() (flush + checkpoint)          </text>
-<rect x="160" y="426" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="426" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="440">关闭 FileStore                                  </text>
-<rect x="160" y="452" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="452" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="466">从 Engine.databaseMap 移除                       </text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="478" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="492">┘</text>
 </g>
 </svg>

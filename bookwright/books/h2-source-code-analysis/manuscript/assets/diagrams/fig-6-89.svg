@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="508" viewBox="0 0 720 508">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="24">┘     └─────┘     └─────┘      └─────┘      └─</text>
-<rect x="48" y="36" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="36" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="50">┘</text>
-<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="76">┘     │     └─────┘     │  D  │               </text>
-<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="102">┘     │     MBR 开始显著重叠                        </text>
-<rect x="76" y="114" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="114" width="360" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="128">┘    剪枝效率下降到 ~10-25%                      │</text>
-<rect x="48" y="140" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="140" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="154">┘</text>
-<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="166" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="180">┘  └─────┘  └─────┘  └─────┘  └─────┘  └─────┘</text>
-<rect x="76" y="192" width="48" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="192" width="48" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="206">┘  │</text>
-<rect x="48" y="218" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="218" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="232">┘</text>
 </g>
 </svg>

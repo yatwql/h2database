@@ -1,61 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1496" viewBox="0 0 720 1496">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="24">1. recompileIfRequired()</text>
-<rect x="104" y="36" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="50">prepared.needRecompile() ?</text>
-<rect x="160" y="62" width="48" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="62" width="48" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="76">YES:</text>
-<rect x="160" y="88" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="88" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="102">NO: 跳过</text>
-<rect x="104" y="114" width="48" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="48" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="128">(继续)</text>
-<rect x="48" y="140" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="140" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="154">2. start()</text>
-<rect x="104" y="166" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="166" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="180">session.checkCommit()        ← 检查事务提交</text>
-<rect x="104" y="192" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="192" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="206">session.setCurrentCommand()  ← 设置当前命令上下文</text>
-<rect x="104" y="218" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="218" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="232">trace 日志记录</text>
-<rect x="48" y="244" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="244" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="258">3. prepared.checkParameters()</text>
-<rect x="104" y="270" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="270" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="284">遍历所有 Parameter 对象</text>
-<rect x="104" y="296" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="296" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="310">检查每个参数是否已设置值</text>
-<rect x="104" y="322" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="322" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="336">未设置的参数抛出 SQLException</text>
-<rect x="48" y="348" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="348" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="362">4. prepared.query(maxRows)</text>
-<rect x="104" y="374" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">Select.query()</text>
-<rect x="160" y="400" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="400" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="414">queryCacheHash != null ?</text>
-<rect x="216" y="426" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="426" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="440">YES → 尝试结果集缓存 (queryCache.find())</text>
-<rect x="216" y="452" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="452" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="466">NO  → queryWithoutCache(maxRows)</text>
-<rect x="160" y="478" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="478" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="492">queryWithoutCache(maxRows)</text>
-<rect x="216" y="504" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="504" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="518">startQuery(session)          ← TableFilter 初始化</text>
-<rect x="216" y="530" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="530" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="544">reset()                      ← 游标重置</text>
-<rect x="216" y="556" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="556" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="570">行迭代循环:</text>
-<rect x="216" y="582" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="582" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="596">result = new PseudoResultSet(rows)</text>
-<rect x="216" y="608" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="608" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="622">return result</text>
-<rect x="160" y="634" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="634" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="648">结果集缓存 (如果启用)</text>
-<rect x="104" y="660" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="660" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="674">return ResultInterface</text>
-<rect x="48" y="686" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="686" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="700">5. stop()                            ← 清理资源</text>
-<rect x="48" y="712" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="712" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="726">return result</text>
 </g>
 </svg>

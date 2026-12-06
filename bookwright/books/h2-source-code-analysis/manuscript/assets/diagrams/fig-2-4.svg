@@ -1,41 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="976" viewBox="0 0 720 976">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="24">TcpServer (H2 原生 TCP 协议)</text>
-<rect x="104" y="36" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="50">启动: ServerSocket.bind(port) + accept loop</text>
-<rect x="104" y="62" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="62" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="76">连接: TcpServerThread (每个连接独立线程)</text>
-<rect x="104" y="88" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="88" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="102">认证: 用户名 + 密码 SHA-256 验证</text>
-<rect x="104" y="114" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="128">协议: H2 自定义 TCP 协议 (紧凑二进制)</text>
-<rect x="48" y="140" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="140" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="154">PgServer (PostgreSQL 协议兼容)</text>
-<rect x="104" y="166" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="166" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="180">启动: ServerSocket.bind(port) + accept loop</text>
-<rect x="104" y="192" width="248" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="192" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="206">连接: PgServerThread (每个连接独立线程)</text>
-<rect x="104" y="218" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="218" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="232">协议: PostgreSQL v3 线协议</text>
-<rect x="160" y="244" width="264" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="244" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="258">StartupMessage → Authentication</text>
-<rect x="160" y="270" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="270" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="284">Query → RowDescription + DataRow</text>
-<rect x="160" y="296" width="232" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="296" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="310">Parse/Bind/Execute → 扩展查询协议</text>
-<rect x="104" y="322" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="322" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="336">限制: 不支持 PG 复制协议和 LISTEN/NOTIFY</text>
-<rect x="48" y="348" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="348" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="362">WebServer (HTTP Console)</text>
-<rect x="104" y="374" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">启动: ServerSocket.bind(port) + accept loop</text>
-<rect x="104" y="400" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="400" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="414">请求: 简单的 HTTP 解析器 (自实现, 无 Servlet 容器)</text>
-<rect x="104" y="426" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="426" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="440">页面: WebApp 动态生成 HTML (内嵌 CSS/JS)</text>
-<rect x="104" y="452" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="452" width="184" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="466">工具: 表数据编辑、SQL 历史、自动补全</text>
 </g>
 </svg>

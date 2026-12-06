@@ -1,58 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1418" viewBox="0 0 720 1418">
 <desc>Generated from the manuscript figure: structural flow.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="20" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="20" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="28" y="52">查找 key = "search</text>
-<rect x="170" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<rect x="170" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="178" y="52">"index" &gt; "searc</text>
-<line x1="150" y1="47" x2="166" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="320" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="150" y1="47" x2="166" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="320" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="328" y="52">hi=0      lo=0, </text>
-<line x1="300" y1="47" x2="316" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="470" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="300" y1="47" x2="316" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="470" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="478" y="52">"data" &lt; "search</text>
-<line x1="450" y1="47" x2="466" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="620" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="450" y1="47" x2="466" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="620" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="628" y="52">lo=1      lo=1, </text>
-<line x1="600" y1="47" x2="616" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="770" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="600" y1="47" x2="616" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="770" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="778" y="52">未找到，返回 -1 (inser</text>
-<line x1="750" y1="47" x2="766" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="920" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="750" y1="47" x2="766" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="920" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="928" y="52">"lock" &lt; "search</text>
-<line x1="900" y1="47" x2="916" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1070" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="900" y1="47" x2="916" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1070" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1078" y="52">lo=2      lo=2, </text>
-<line x1="1050" y1="47" x2="1066" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1220" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1050" y1="47" x2="1066" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1220" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1228" y="52">"page" &lt; "search</text>
-<line x1="1200" y1="47" x2="1216" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1370" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1200" y1="47" x2="1216" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1370" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1378" y="52">lo=3      lo=3, </text>
-<line x1="1350" y1="47" x2="1366" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1520" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1350" y1="47" x2="1366" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1520" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1528" y="52">"search" == "sea</text>
-<line x1="1500" y1="47" x2="1516" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1670" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1500" y1="47" x2="1516" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1670" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1678" y="52">返回 3      取 chil</text>
-<line x1="1650" y1="47" x2="1666" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1820" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1650" y1="47" x2="1666" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1820" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1828" y="52">"select" &gt; "sear</text>
-<line x1="1800" y1="47" x2="1816" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="1970" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1800" y1="47" x2="1816" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="1970" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="1978" y="52">hi=0      lo=0, </text>
-<line x1="1950" y1="47" x2="1966" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="2120" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="1950" y1="47" x2="1966" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="2120" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="2128" y="52">"search" == "sea</text>
-<line x1="2100" y1="47" x2="2116" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="2270" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="2100" y1="47" x2="2116" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="2270" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="2278" y="52">返回 0</text>
-<line x1="2250" y1="47" x2="2266" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="2420" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="2250" y1="47" x2="2266" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="2420" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="2428" y="52">isLeaf() 为 true</text>
-<line x1="2400" y1="47" x2="2416" y2="47" stroke="#8b949e" stroke-width="1.3"/>
-<rect x="2570" y="30" width="130" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<line x1="2400" y1="47" x2="2416" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
+<rect x="2570" y="30" width="130" height="34" rx="6" fill="#f6f8fa" stroke="#2f6f9f" stroke-width="1.6"/>
 <text x="2578" y="52">返回 values[0]    </text>
-<line x1="2550" y1="47" x2="2566" y2="47" stroke="#8b949e" stroke-width="1.3"/>
+<line x1="2550" y1="47" x2="2566" y2="47" stroke="#2f6f9f" stroke-width="1.6"/>
 </g>
 </svg>

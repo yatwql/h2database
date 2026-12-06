@@ -1,63 +1,63 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1548" viewBox="0 0 720 1548">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">拆解为 Comparison、ConditionAndOr 等表达式树</text>
-<rect x="76" y="36" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="36" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="50">mapColumns() 将列引用绑定到 TableFilter</text>
-<rect x="76" y="62" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="62" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="76">createIndexConditions() 提取索引可用条件</text>
-<rect x="76" y="88" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="88" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="102">WHERE T1.a=1 AND T1.b&gt;5 AND T2.c='x'</text>
-<rect x="76" y="114" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="114" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="128">T1.indexConditions:</text>
-<rect x="132" y="140" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="140" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="154">[a, EQUALITY, value=1]</text>
-<rect x="132" y="166" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="166" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="180">[b, START, value=5]</text>
-<rect x="76" y="192" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="192" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="206">T2.indexConditions:</text>
-<rect x="132" y="218" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="218" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="232">[c, EQUALITY, value='x']</text>
-<rect x="76" y="244" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="244" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="258">┘</text>
-<rect x="76" y="270" width="96" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="270" width="96" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="284">1 个表: 直接评估</text>
-<rect x="76" y="296" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="296" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="310">≤7 个表: 暴力枚举 O(n!)</text>
-<rect x="132" y="322" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="322" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="336">生成所有排列</text>
-<rect x="132" y="348" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="348" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="362">计算每个 Plan 的代价</text>
-<rect x="132" y="374" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="374" width="80" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="388">选择总代价最低的</text>
-<rect x="76" y="400" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="400" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="414">≥8 个表: 混合 + 遗传</text>
-<rect x="132" y="426" width="176" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="426" width="176" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="440">混合: 暴力前 m 个 + 贪心填充剩余</text>
-<rect x="132" y="452" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="452" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="466">遗传: 随机变异 × 500 轮</text>
-<rect x="132" y="478" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="478" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="492">取两者中的最优</text>
-<rect x="76" y="504" width="272" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="504" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="518">topTableFilter = plan.filters[0]</text>
-<rect x="76" y="530" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="530" width="224" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="544">链接 TableFilter 链 (addJoin)</text>
-<rect x="76" y="556" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="556" width="312" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="570">设置每个 TableFilter 的 PlanItem (索引 + 掩码)</text>
-<rect x="132" y="582" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="582" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="596">cursor.find()  → 索引定位             │</text>
-<rect x="132" y="608" width="296" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="608" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="622">cursor.next()  → 读取下一行            │</text>
-<rect x="132" y="634" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="634" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="648">isOk(filterCondition) → 过滤           │</text>
-<rect x="132" y="660" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="660" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="674">isOk(joinCondition)  → 连接条件        │</text>
-<rect x="132" y="686" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="686" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="700">join.next()       → 内表迭代           │</text>
-<rect x="132" y="712" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="712" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="726">row[i] = expressions[i].getValue()   │</text>
-<rect x="76" y="738" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="738" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="752">┘</text>
 </g>
 </svg>

@@ -1,43 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1028" viewBox="0 0 720 1028">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="24">cost: double                      ← 当前表的估计扫描代价</text>
-<rect x="76" y="36" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="36" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="50">index: Index                       ← 选中的最优索引  </text>
-<rect x="76" y="62" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="62" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="76">masks: int[]                       ← 索引条件掩码   </text>
-<rect x="76" y="88" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="88" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="102">joinPlan: PlanItem                 ← 普通连接的子计划 </text>
-<rect x="76" y="114" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="114" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="84" y="128">nestedJoinPlan: PlanItem           ← 嵌套连接的子计划 </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="154">planItem                                      </text>
-<rect x="160" y="166" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="166" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="180">index: PK_T1                                  </text>
-<rect x="160" y="192" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="192" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="206">cost: 10                                      </text>
-<rect x="160" y="218" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="218" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="232">masks: [1, 0, 0]                              </text>
-<rect x="160" y="244" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="244" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="258">joinPlan → T2 的 PlanItem                      </text>
-<rect x="216" y="270" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="270" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="224" y="284">index: IDX_T2_C1                           │</text>
-<rect x="216" y="296" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="296" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="224" y="310">cost: 5                                    │</text>
-<rect x="216" y="322" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="322" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="224" y="336">masks: [0, 2, 0]                           │</text>
-<rect x="216" y="348" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="348" width="360" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="224" y="362">joinPlan → T3 的 PlanItem                  │</text>
-<rect x="272" y="374" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="272" y="374" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="280" y="388">index: IDX_T3_C2                     │</text>
-<rect x="272" y="400" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="272" y="400" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="280" y="414">cost: 2                              │</text>
-<rect x="272" y="426" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="272" y="426" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="280" y="440">masks: [0, 0, 1]                     │</text>
-<rect x="160" y="452" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="452" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="466">nestedJoinPlan: null                          </text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="478" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="492">┘</text>
 </g>
 </svg>

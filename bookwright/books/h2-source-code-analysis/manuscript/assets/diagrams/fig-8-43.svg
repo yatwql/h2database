@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="300" viewBox="0 0 720 300">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">c_1 = 5           ← 第一次连接的 T2 查找代价</text>
-<rect x="76" y="36" width="288" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="36" width="288" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="50">c_2 = 2           ← 第二次连接的 T3 查找代价</text>
-<rect x="76" y="62" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="62" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="76">c_0·c_2 = 10×2 = 20    ← T1 驱动 T3 的中间结果代价</text>
-<rect x="76" y="88" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="88" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="102">c_1·c_2 = 5×2 = 10     ← T2 驱动 T3 的中间结果代价</text>
-<rect x="76" y="114" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="114" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="128">c_0·c_1·c_2 = 100      ← T1→T2→T3 全连接代价</text>
 </g>
 </svg>

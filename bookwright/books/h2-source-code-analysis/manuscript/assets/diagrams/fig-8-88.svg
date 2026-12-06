@@ -1,53 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1288" viewBox="0 0 720 1288">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="76" y="10" width="104" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">WHERE 条件分析:</text>
-<rect x="132" y="36" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="36" width="192" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="50">是否有等值条件 (col = value)?</text>
-<rect x="188" y="62" width="160" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="62" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="76">YES → 将等值列放在索引最左前缀</text>
-<rect x="188" y="88" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="88" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="102">NO  → 考虑范围条件列</text>
-<rect x="132" y="114" width="320" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="114" width="320" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="128">是否有范围条件 (col &gt; value, col BETWEEN)?</text>
-<rect x="188" y="140" width="120" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="140" width="120" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="154">YES → 放在等值列之后</text>
-<rect x="188" y="166" width="104" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="166" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="180">NO  → 考虑排序列</text>
-<rect x="132" y="192" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="192" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="206">是否有排序条件 (ORDER BY col)?</text>
-<rect x="188" y="218" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="218" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="232">YES → 如果索引已包含排序列, 避免文件排序</text>
-<rect x="188" y="244" width="152" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="244" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="258">NO  → 考虑 SELECT 列</text>
-<rect x="76" y="270" width="104" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="270" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="284">SELECT 列分析:</text>
-<rect x="132" y="296" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="132" y="296" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="310">SELECT 列是否都在索引中?</text>
-<rect x="188" y="322" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="322" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="336">YES → 索引覆盖扫描 (Index-Only Scan)</text>
-<rect x="188" y="348" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="188" y="348" width="112" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="196" y="362">NO  → 需要回表访问</text>
-<rect x="76" y="374" width="56" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="374" width="56" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="388">决策结果:</text>
-<rect x="76" y="400" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="400" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="414">a: 等值条件 → 索引最左列                               </text>
-<rect x="76" y="426" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="426" width="360" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="440">c: 排序列 → 索引第二列 (避免文件排序)                   │</text>
-<rect x="76" y="452" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="452" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="466">b: 范围条件 → 索引第三列 (范围扫描)                     │</text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="478" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="492">┘</text>
-<rect x="76" y="504" width="336" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="504" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="518">status: 等值条件, 过滤大量行, 可大幅缩小范围           │</text>
-<rect x="76" y="530" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="530" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="544">created_at: 范围条件, 进一步缩小                       </text>
-<rect x="76" y="556" width="368" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="556" width="368" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="570">amount: 包含在索引中, 实现覆盖扫描                     │</text>
-<rect x="48" y="582" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="582" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="596">┘</text>
-<rect x="48" y="608" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="608" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="622">┘</text>
 </g>
 </svg>

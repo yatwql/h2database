@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="629" height="744" viewBox="0 0 629 744">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">根节点分裂触发的树高度增长和数据容量关系:</text>
 <text x="28.8" y="56">根节点分裂触发流程:</text>
 <text x="28.8" y="88">┌─────────────────────────────────────────────────────────────────┐</text>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="688" height="520" viewBox="0 0 688 520">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">TcpServer</text>
 <text x="96" y="24">线程模型:</text>
 <text x="12" y="40">┌───────────────────────────────────────────────────────────┐</text>

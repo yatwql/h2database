@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="144" viewBox="0 0 720 144">
 <desc>Generated from the manuscript figure: structural layered.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="20" y="68" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="20" y="68" width="680" height="34" rx="6" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="32" y="90">for each holder in table 的锁持有者:</text>
-<rect x="20" y="176" width="680" height="34" rx="6" fill="none" stroke="#58a6ff" stroke-width="1.2"/>
+<rect x="20" y="176" width="680" height="34" rx="6" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="32" y="198">A 等待 T1 (被 B 持有 X 锁)</text>
 </g>
 </svg>

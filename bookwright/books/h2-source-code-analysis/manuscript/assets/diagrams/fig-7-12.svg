@@ -1,39 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="924" viewBox="0 0 720 924">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="384" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="24">session.lock()                     ← 第一次获取锁 (计</text>
-<rect x="104" y="36" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="50">执行外层查询</text>
-<rect x="160" y="62" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="62" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="76">TableFilter 迭代</text>
-<rect x="216" y="88" width="136" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="88" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="102">遇到 Subquery 表达式</text>
-<rect x="272" y="114" width="168" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="272" y="114" width="168" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="280" y="128">Subquery.getValue()</text>
-<rect x="328" y="140" width="240" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="328" y="140" width="240" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="336" y="154">query.query(0)       ← 执行子查询</text>
-<rect x="384" y="166" width="216" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="384" y="166" width="216" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="392" y="180">prepareCommand() ← 需要获取锁!</text>
-<rect x="440" y="192" width="128" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="440" y="192" width="128" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="448" y="206">session.lock()</text>
-<rect x="496" y="218" width="144" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="496" y="218" width="144" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="504" y="232">ReentrantLock 允许</text>
-<rect x="440" y="244" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="440" y="244" width="80" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="448" y="258">子查询解析与执行</text>
-<rect x="440" y="270" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="440" y="270" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="448" y="284">session.unlock() (计数=1)</text>
-<rect x="384" y="296" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="384" y="296" width="72" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="392" y="310">返回子查询结果</text>
-<rect x="216" y="322" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="216" y="322" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="224" y="336">继续外层迭代</text>
-<rect x="160" y="348" width="64" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="348" width="64" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="168" y="362">外层查询完成</text>
-<rect x="104" y="374" width="344" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="344" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="112" y="388">session.unlock()           ← 真正释放锁 (计数=0)</text>
-<rect x="48" y="400" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="400" width="80" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="56" y="414">(继续其他工作)</text>
-<rect x="76" y="426" width="24" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="76" y="426" width="24" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="440">┘</text>
 </g>
 </svg>

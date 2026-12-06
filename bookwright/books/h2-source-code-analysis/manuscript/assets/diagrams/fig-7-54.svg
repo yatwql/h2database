@@ -1,49 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1184" viewBox="0 0 720 1184">
 <desc>Generated from the manuscript figure: structural tree.</desc>
-<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#e6edf3">
-<rect x="48" y="10" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="48" y="10" width="184" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="24">触发条件: needRecompile()</text>
-<rect x="104" y="36" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="36" width="224" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="50">alwaysRecompile 标志为 true ?</text>
-<rect x="160" y="62" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="62" width="112" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="76">YES → 需要重新编译</text>
-<rect x="160" y="88" width="112" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="88" width="112" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="102">NO → 检查元数据版本</text>
-<rect x="104" y="114" width="352" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="114" width="352" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="128">当前 modificationMetaId != prepared 编译时的版本 ?</text>
-<rect x="160" y="140" width="184" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="140" width="184" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="154">YES → DDL 已发生, 需要重新编译</text>
-<rect x="160" y="166" width="104" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="166" width="104" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="180">NO → 无需重新编译</text>
-<rect x="104" y="192" width="40" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="192" width="40" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="206">结果:</text>
-<rect x="160" y="218" width="312" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="218" width="312" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="232">needRecompile == false → 直接跳过, 使用现有计划</text>
-<rect x="160" y="244" width="280" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="160" y="244" width="280" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="168" y="258">needRecompile == true  → 进入重新编译流程</text>
-<rect x="48" y="270" width="72" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="270" width="72" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="284">重新编译流程:</text>
-<rect x="104" y="296" width="304" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="296" width="304" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="310">1. prepared.setModificationMetaId(0)</text>
-<rect x="104" y="322" width="224" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="322" width="224" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="336">2. sql = prepared.getSQL()</text>
-<rect x="104" y="348" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="348" width="192" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="362">3. new Parser(session)</text>
-<rect x="104" y="374" width="328" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="374" width="328" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="388">4. parser.setSuppliedParameters(params)</text>
-<rect x="104" y="400" width="264" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="400" width="264" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="414">5. prepared = parser.parse(sql)</text>
-<rect x="104" y="426" width="208" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="426" width="208" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="440">6. newPrepared.prepare()</text>
-<rect x="104" y="452" width="256" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="452" width="256" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="466">7. this.prepared = newPrepared</text>
-<rect x="48" y="478" width="80" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="48" y="478" width="80" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="56" y="492">重新编译的影响:</text>
-<rect x="104" y="504" width="200" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="504" width="200" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="518">性能开销: 完整的解析 + 优化 + 计划生成</text>
-<rect x="104" y="530" width="192" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="530" width="192" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="544">触发频率: 仅在 DDL 后第一次执行时触发</text>
-<rect x="104" y="556" width="360" height="20" rx="4" fill="none" stroke="#58a6ff" stroke-width="1"/>
+<rect x="104" y="556" width="360" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
 <text x="112" y="570">对比缓存: 与 queryCache 不同, 这里重新生成的是 Prepared 对象</text>
 </g>
 </svg>

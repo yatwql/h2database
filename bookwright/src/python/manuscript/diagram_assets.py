@@ -130,6 +130,59 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
     return moved, f"{chapter}: 搬走 {moved} 段（向前 {forward}、向后 {back}）"
 
 
+# Print readability: the figures are printed on white paper, so an asset's ink has to
+# be dark and its strokes thick enough to survive 300 dpi. Light-on-dark colours (a dark
+# theme's near-white text) are invisible here — measured once in a real PDF, where every
+# figure was unreadable ().
+MIN_LUMINANCE = 0.55      # 0 = black, 1 = white; lighter than this is not ink
+MIN_STROKE = 1.2
+MIN_FONT = 11
+COLOR_RE = re.compile(r'#([0-9a-fA-F]{6})')
+STROKE_RE = re.compile(r'stroke-width="([0-9.]+)"')
+FONT_RE = re.compile(r'font-size="([0-9.]+)"')
+
+
+def _luminance(hex_colour: str) -> float:
+    """Relative luminance; anything that is not a six-digit hex is treated as white."""
+    digits = hex_colour.lstrip("#")
+    if len(digits) != 6:
+        return 1.0
+    try:
+        r, g, b = (int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return 1.0
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_problems(pattern: str | None = None) -> list[str]:
+    """Assets whose ink would be invisible or too thin on paper."""
+    problems: list[str] = []
+    for chapter in manuscript_files(pattern):
+        for item in pairs(os.path.basename(chapter)):
+            path = _config.current().diagram_asset(item["asset"])
+            if path is None or not os.path.isfile(path):
+                continue
+            markup = _fsutil.read_text(path)
+            # ink is what is *drawn*: text (the `<g fill>`) and lines (`stroke=`). A
+            # rectangle's fill is a background, and a light one is correct.
+            inks = re.findall(r'<(?:text|g)[^>]*fill="(#[0-9a-fA-F]{6})"', markup)
+            inks += re.findall(r'stroke="(#[0-9a-fA-F]{6})"', markup)
+            inks = [c for c in inks if c.lower() != svgfigures.FILL.lower()]
+            light = [c for c in inks if _luminance(c) > MIN_LUMINANCE]
+            if light:
+                problems.append(
+                    f"{item['figure']}: {item['asset']} 用了浅色 {light[0]}"
+                    f"（亮度 {_luminance(light[0]):.2f} > {MIN_LUMINANCE}），纸上不可读"
+                )
+            thin = [float(v) for v in STROKE_RE.findall(markup) if float(v) < MIN_STROKE]
+            if thin:
+                problems.append(f"{item['figure']}: 线宽 {min(thin)} < {MIN_STROKE}，印刷会断线")
+            small = [float(v) for v in FONT_RE.findall(markup) if float(v) < MIN_FONT]
+            if small:
+                problems.append(f"{item['figure']}: 字号 {min(small)} < {MIN_FONT}，纸上偏小")
+    return problems
+
+
 def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 
@@ -486,6 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gaps", action="store_true", help="figures without a picture, and why")
     parser.add_argument("--decide", action="store_true", help="table figure vs prose figure")
     parser.add_argument("--audit", action="store_true", help="every caption in one known state")
+    parser.add_argument("--contrast", action="store_true", help="assets readable on paper")
     parser.add_argument(
         "--plan",
         action="store_true",
@@ -511,6 +565,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"written: {_config.manuscript_rel(path)}")
         return 0
 
+    if args.contrast:
+        problems = contrast_problems()
+        print("\n".join(problems) if problems else "✅ 所有图片资产的墨色、线宽、字号都适合印刷")
+        return 1 if problems else 0
     if args.audit:
         return audit()
     if args.decide:
