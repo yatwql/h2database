@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 45`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-39，
+> **编号源**：`plan-next = 51`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-39，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 8 项：P2 3 项（**plan-41**、**plan-42**、**plan-44**）、P3 2 项（**plan-35**、**plan-43**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）。
+在办 13 项：P1 2 项（**plan-45**、**plan-46**）、P2 4 项（**plan-42**、**plan-44**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-49**）、P4 4 项（**plan-4**、**plan-6**、**plan-12**、**plan-50**）。
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -35,36 +35,30 @@
 
 入选标准：不做就让门禁或文档事实失去意义。
 
+#### `plan-45` 图的内容保真：出处、省略行与逐章开启
+
+**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **529 张图 0 张有出处**，所以这道门禁暂时只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
+
+**动作**：①ascii 图渲染路径（`manuscript/diagram_assets.py`）生成时自动写 `<!-- 源：file:start-end -->`；②故意不画的成员写 `省略：…` 行；③历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
+
+**验收**：`figure_facts --require-provenance` 在补齐的章上判红改为判绿；新生成图 100% 自带出处与省略行。
+
+**事实位**：`docs/plan/figure-provenance/design.md`、`audit/figure_facts.py`、`manuscript/diagram_assets.py`、`testplan.md` 的「图内容」行。
+
+#### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
+
+**现状**：全书长句比 26%，`prose_quality` 只给全书总分（77.3 < 80），于是**附录 A 63.2%**、`ch1-2` 39.2%、`ch3` 35.9% 被平均掉，看不到。
+
+**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，从附录 A（63.2%）与 `ch1-2`（39.2%）开始，逐章改完复跑。
+
+**验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
+
+**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
+
+
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-41` HTML 体积：在不改显示的前提下压回增量
-
-**现状**：`plan-6` 铺开图片后，HTML 一路变胖——`ch7` 四张 +2.15%，`ch1-2` 三十二张 +11.6%（2.90 → 3.23 MB）。
-增长来自三处可分离的浪费，与显示效果无关：①`<img src="data:image/svg+xml;base64,…">` 把字节膨胀 4/3；
-②SVG 里每行一个 `<text>`、每个元素重复 `font-family`/`fill`，同一段字符串（`│`、`Session`）重复几十次；
-③生成器保留 `<desc>`、完整精度坐标与空白。
-
-**动作**（每一档都单独可测、可回退，显示不变是前置判据）：
-
-| 手段 | 量级（估） | 显示风险 |
-| --- | --- | --- |
-| 以 `<svg>` 直接内联替代 base64 `data:` | 该图字节 −25% | 无（省掉的是编码开销） |
-| SVG 压缩：去 `<desc>`/注释、坐标取 1 位小数、合并空白 | −20…40% | 无（精度仍高于一个像素） |
-| 共享属性：`font-family`/`font-size`/`fill` 提到根 `<g>` 或一条 `<style>` | 与元素数成正比 | 无 |
-| 重复片段复用：同一字形运行/同一 ASCII 列片段 → `<defs>` + `<use>` | 与重复度成正比（`│` 列、表格边框） | 无 |
-| `[render] html_assets = "external"`（可选开关，默认 inline） | HTML 接近无图 | 失去「单文件可离线」特性，只作选项 |
-
-**进度**（详表与读数在 `docs/plan/html-size/design.md` §2.6–2.10）：A 档内联 `<svg>` **否决**（PDF +39%，焊接放弃）；B 档坐标降精度**已采用**（资产 424→420 KB、HTML −1.0%、PDF −4.7%）；C 档共享属性**无收益**（属性自始在根 `<g>` 上）；D 档按行合并**不成立**（空格 0.6021 em vs CJK 1.0 em，合并即错位）；**重画是三张实测**：25.0→2.95 KB、8.9→2.49 KB、9.5→2.85 KB（HTML −1.9%、标准版 −2 页），并已工具化——`svgfigures.classify_shape()` 分 `tree/layered/flow/free`、`structural_from_text()` 直接画前三类、`diagram_assets.py --plan` 按 `B = V − (K + k·E)` 排序，现书 **31 张可重画、合计可省 197,253 B**。**因此 −40% 的原始目标在“逐字矢量化 + 内联”框架内不可达，改由重画达成（每张 1/3–1/8 体积）；剩余工作是把 `--plan` 的候选做成批次并复测三项读数。**
-**验收**（已按实测改写，原定「HTML −40%」作废）：①HTML 不再随图增长——当前 3.66 MB、350 张图，较铺开前的 3.23 MB 只涨 13%，而全量 529 张时是 3.92 MB；②结构生成成为默认（`expected_body` 先试 `structural_from_text`，只有 `free` 回落逐字矢量化），单张资产 2–4 KB（逐字矢量化 6–25 KB）；③版面闸门生效——围栏 <20 行不配图，交付读数稳定在标准版 975 页 / 印刷版 949 页，三个出口校验全绿；④每张图注处于 `figure-manifest.json` 的已知状态，`--audit` 判红未知状态。**原定「HTML −40%」作废**：实测证明在「内联 + 逐字矢量化」框架内不可达（85% 资产字节是 `<text>` 标记，按行合并会因 0.6021 em vs 1.0 em 的步进差而错位），只能靠重画，而重画受版面与人力约束，不作为全体铺开的前提。
-**原始验收原文**（存档，已被上面取代）：同一批图在三项读数上：HTML 字节降 ≥40%（3.23 MB → ≤1.94 MB）、
-标准版与印刷版 PDF 页数与字节不变（±0.5%）、EPUB 字节不变；`verify_pdf` 的 `TEXT_LAYER`/`CJK_SPACING` 与
-`verify_epub` 的 `IMAGES` 全绿；HTML 与 PDF 的渲染对照用同一页截图比对（`pdftoppm` 或 Playwright 截图，
-逐像素差为 0）。每档单独提交，任一档让显示发生变化即回退该档。
-
-**事实位**：设计与测量方案在 `docs/plan/html-size/design.md`；渲染入口 `render/to_html.py`，
-资产生成 `lib/svgfigures.py` 与 `manuscript/diagram_assets.py`。
 
 #### `plan-42` 图片资产批量重生成：改一次生成器，全量重写
 
@@ -85,6 +79,27 @@
 **验收**：各章 `NO_VERB`/`TOO_LONG` 归零；`editorial` 同形句不增；`comprehension` 图示引用率不降；每批单独提交、可单独回退。
 
 **事实位**：规范与批次计划在 `docs/plan/caption-style/`。
+
+#### `plan-47` 代码密度：算法章要落到真实符号上
+
+**现状**：全书代码占行比 **7.0%**；标识符密度每千字 `ch6-2` **2.4**、`ch6-1`/`ch6-3` 4.9，而 `ch3` 11.7、`ch8` 10.4。三个算法章讲得抽象、几乎不点真实类/方法/字段名，读者无法对照源码。
+
+**动作**：①新增 `audit/code_density.py`：逐章判「代码行占比」「标识符/千字」两条下限（阈值进配置，按当前读数设棘轮）；②`core/draft_paragraph.py` 的输入改为 AST 事实包，回稿须带坐标的代码摘录。
+
+**验收**：三条读数进报告；`ch6-1/6-2/6-3` 不低于设定下限，且不靠贴大段代码凑数（代码块行数上限同时判）。
+
+**事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`core/draft_paragraph.py`、`base.json [toolchain]`。
+
+#### `plan-48` 图引用只剩一种写法，且每张图都有正文引导
+
+**现状**：574 张图、339 处「如图…所示」，另有 **337 处**「图 X-M 所示」变体与 1 处「（图 X-M）」；近四成图在正文里没有引导句。
+
+**动作**：①`content_contract` 增一项：图引用只允许 `如图 X-M 所示`；②逐章为无引导的图补一句结论式引导（与 `rf-225` 的改法同源）。
+
+**验收**：变体引用 0 处；未被正文引导的图 0 张。
+
+**事实位**：`docs/plan/figure-refs/design.md`、`audit/content_contract.py`、手稿各章。
+
 
 ### P3 — 预期实施，有空时安排
 
@@ -107,6 +122,17 @@
 **验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
 
 **事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
+
+#### `plan-49` 923 条绘图瑕疵逐文件清零
+
+**现状**：`readability` 报 **923 条 box-drawing 闭合警告**，全部计入 `accepted`——边框不闭合、列宽不齐、表格被劈开这类肉眼可见的缺陷被写成了基线。
+
+**动作**：按文件当工单修（`ch3`、`ch1-2` 各 52 处起），每修完一个文件把该文件的 `accepted` 降到 0，并让门禁只减不增。
+
+**验收**：`readability` 的 box-drawing 警告总数归零；`accepted` 表收缩到空。
+
+**事实位**：`docs/plan/drawing-defects/design.md`、`audit/readability.py`、`books/<书标识>/baselines/`。
+
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -146,7 +172,21 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
 后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
+#### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
+
+**现状**：`rf-211` 保留 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产以便「一行切换」，代价是任何文本重复度/密度指标都被它污染（重复 16-gram 的 1957 条几乎全来自这些路径），读者也看不到它们。
+
+**动作**：把图片引用与 ascii 备选体分文件存放（或在构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
+
+**验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；重复度读数不再被路径污染。
+
+**事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
+
 ## 已完成
+
+| # | 完成内容 | 证据 |
+| --- | --- | --- |
+| plan-41 | HTML 体积压回：内联 `<svg>` 否决（PDF +39%）、坐标 1 位小数采用（HTML −1.0%、PDF −4.7%）、重画三图（25.0→2.95KB 等，HTML −1.9%、−2 页）；结论与读数在 `docs/plan/html-size/design.md` §2.6–2.10 | `make.py check` 42 步绿；`make.py deliver` 全绿 |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
