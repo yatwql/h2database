@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 13 项：P1 2 项（**plan-45**、**plan-46**）、P2 4 项（**plan-42**、**plan-44**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-49**）、P4 4 项（**plan-4**、**plan-6**、**plan-12**、**plan-50**）。
+在办 13 项：P1 3 项（**plan-42**、**plan-46**、**plan-49**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -23,42 +23,9 @@
 
 ## 当前迭代待办
 
-> **P1** = 当前待办（立即执行） · **P2** = 下一阶段就绪（条件满足即开工） ·
-> **P3** = 预期实施，有空时安排 · **P4** = 先决门槛未过，暂缓。
->
-> 分档表达时机，不改变编号；一项完成后从表中删除，摘要写进 `changelog.md` 对应版本段。
-
-> **归档放弃项边界（禁止重提）**：不做通用静态站点生成器、不追求门禁的语义智能、
-> 不做多书合一构建、不替代版本控制（理由见 `technical.md` §10）。
-
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-45` 图的内容保真：出处、省略行与逐章开启
-
-**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **529 张图 0 张有出处**，所以这道门禁暂时只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
-
-**动作**：①生成侧由 `plan-42` 的 `--regenerate --form ascii` 负责，写围栏正文时一并写出处与省略行，本项不另造重写逻辑；②历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
-
-**验收**：`figure_facts --require-provenance` 在补齐的章上判红改为判绿；新生成图 100% 自带出处与省略行。
-
-**事实位**：`docs/plan/figure-provenance/design.md`、`audit/figure_facts.py`、`manuscript/diagram_assets.py`、`testplan.md` 的「图内容」行。
-
-#### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
-
-**现状**：全书长句比 26%，`prose_quality` 只给全书总分（77.3 < 80），于是**附录 A 63.2%**、`ch1-2` 39.2%、`ch3` 35.9% 被平均掉，看不到。
-
-**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，从附录 A（63.2%）与 `ch1-2`（39.2%）开始，逐章改完复跑。
-
-**验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
-
-**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
-
-
-### P2 — 下一阶段就绪（条件满足即开工）
-
-入选标准：价值明确、成本可控，前置条件可判定。
 
 #### `plan-42` 图片资产批量重生成：改一次生成器，全量重写
 
@@ -68,7 +35,37 @@
 
 **验收**：`svgfigures` 或 ascii 渲染器任一常量改动后一条命令重写对应形态的全部图，`--check` 全绿；ASCII 侧跳过项带原因且重写后出处标记齐全；SVG 侧 `--contrast` 全绿；两种形态都在 10 秒内完成。
 
+**前置**：无（本项是图出处与隐藏引用两项的使能件）
+
 **事实位**：设计与计划在 `docs/plan/asset-pipeline/`。
+
+#### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
+
+**现状**：全书长句比 26%，`prose_quality` 只给全书总分（77.3 < 80），于是**附录 A 63.2%**、`ch1-2` 39.2%、`ch3` 35.9% 被平均掉，看不到。
+
+**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，从附录 A（63.2%）与 `ch1-2`（39.2%）开始，逐章改完复跑。
+
+**验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
+
+**前置**：无
+
+**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
+
+#### `plan-49` 923 条绘图瑕疵逐文件清零
+
+**现状**：`readability` 报 **923 条 box-drawing 闭合警告**，全部计入 `accepted`——边框不闭合、列宽不齐、表格被劈开这类肉眼可见的缺陷被写成了基线。
+
+**动作**：按文件当工单修（`ch3`、`ch1-2` 各 52 处起），每修完一个文件把该文件的 `accepted` 降到 0，并让门禁只减不增。
+
+**验收**：`readability` 的 box-drawing 警告总数归零；`accepted` 表收缩到空。
+
+**前置**：无
+
+**事实位**：`docs/plan/drawing-defects/design.md`、`audit/readability.py`、`books/<书标识>/baselines/`。
+
+### P2 — 下一阶段就绪（条件满足即开工）
+
+入选标准：价值明确、成本可控，前置条件可判定。
 
 #### `plan-44` 图注动词化：把名词短语改成一句话
 
@@ -78,7 +75,21 @@
 
 **验收**：各章 `NO_VERB`/`TOO_LONG` 归零；`editorial` 同形句不增；`comprehension` 图示引用率不降；改动可独立提交与回退。
 
+**前置**：`plan-48`：先统一引用形式，再改图注动词
+
 **事实位**：规范与分步计划在 `docs/plan/caption-style/`。
+
+#### `plan-45` 图的内容保真：出处、省略行与逐章开启
+
+**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **529 张图 0 张有出处**，所以这道门禁暂时只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
+
+**动作**：①生成侧由 `plan-42` 的 `--regenerate --form ascii` 负责，写围栏正文时一并写出处与省略行，本项不另造重写逻辑；②历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
+
+**验收**：`figure_facts --require-provenance` 在补齐的章上判红改为判绿；新生成图 100% 自带出处与省略行。
+
+**前置**：`plan-42` 的 `--regenerate --form ascii`（历史图可先手工补）
+
+**事实位**：`docs/plan/figure-provenance/design.md`、`audit/figure_facts.py`、`manuscript/diagram_assets.py`、`testplan.md` 的「图内容」行。
 
 #### `plan-47` 代码密度：算法章要落到真实符号上
 
@@ -87,6 +98,8 @@
 **动作**：①新增 `audit/code_density.py`：逐章判「代码行占比」「标识符/千字」两条下限（阈值进配置，按当前读数设棘轮）；②`core/draft_paragraph.py` 的输入改为 AST 事实包，回稿须带坐标的代码摘录。
 
 **验收**：三条读数进报告；`ch6-1/6-2/6-3` 不低于设定下限，且不靠贴大段代码凑数（代码块行数上限同时判）。
+
+**前置**：无（门禁部分可先落地，起草改造等事实包就绪）
 
 **事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`core/draft_paragraph.py`、`base.json [toolchain]`。
 
@@ -98,20 +111,11 @@
 
 **验收**：变体引用 0 处；未被正文引导的图 0 张。
 
+**前置**：`plan-44` 与本项改同一批图注行，一次改完
+
 **事实位**：`docs/plan/figure-refs/design.md`、`audit/content_contract.py`、手稿各章。
 
-
 ### P3 — 预期实施，有空时安排
-
-#### `plan-43` 图的版式、线条与字体：按印刷技术书重做
-
-**现状**：可读性底线已修（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；但标签仍是等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分，与已出版技术书的插图规范仍有明显差距。
-
-**动作**：标签改用无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`/`Noto Sans CJK SC`，生成时用 `fc-match` 探测并回落报告）；标签按字数换行、框宽自适应、框内留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只保留给 ASCII 派生图。
-
-**验收**：结构图标签无衬线、不截断、最小 11pt；`--contrast` 绿；逐页位图比对显示层级可辨；矢量逐字图列对齐不变。
-
-**事实位**：设计与计划在 `docs/plan/figure-design/`。
 
 #### `plan-35` 减表：把表格总量压回提出时的量级
 
@@ -121,18 +125,33 @@
 
 **验收**：表格总数与表行数各 ≤ 90 张 / ≤ 700 行，或逐章写明不减的理由；`max_table_rows` 超限表归零；标准版 ≤ 855 页、印刷版 ≤ 800 页；`structure`／`smart`／`readability` 绿。
 
+**前置**：无
+
 **事实位**：设计与逐章清单在 `docs/plan/table-volume/design.md` 与 `docs/plan/table-volume/plan.md`；读数来自 `make.py compare --artifacts <快照>`，表格判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
-#### `plan-49` 923 条绘图瑕疵逐文件清零
+#### `plan-43` 图的版式、线条与字体：按印刷技术书重做
 
-**现状**：`readability` 报 **923 条 box-drawing 闭合警告**，全部计入 `accepted`——边框不闭合、列宽不齐、表格被劈开这类肉眼可见的缺陷被写成了基线。
+**现状**：可读性底线已修（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；但标签仍是等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分，与已出版技术书的插图规范仍有明显差距。
 
-**动作**：按文件当工单修（`ch3`、`ch1-2` 各 52 处起），每修完一个文件把该文件的 `accepted` 降到 0，并让门禁只减不增。
+**动作**：标签改用无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`/`Noto Sans CJK SC`，生成时用 `fc-match` 探测并回落报告）；标签按字数换行、框宽自适应、框内留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只保留给 ASCII 派生图。
 
-**验收**：`readability` 的 box-drawing 警告总数归零；`accepted` 表收缩到空。
+**验收**：结构图标签无衬线、不截断、最小 11pt；`--contrast` 绿；逐页位图比对显示层级可辨；矢量逐字图列对齐不变。
 
-**事实位**：`docs/plan/drawing-defects/design.md`、`audit/readability.py`、`books/<书标识>/baselines/`。
+**前置**：无
 
+**事实位**：设计与计划在 `docs/plan/figure-design/`。
+
+#### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
+
+**现状**：`rf-211` 保留 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产以便「一行切换」，代价是任何文本重复度/密度指标都被它污染（重复 16-gram 的 1957 条几乎全来自这些路径），读者也看不到它们。
+
+**动作**：把图片引用与 ascii 备选体分文件存放（或在构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
+
+**验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；重复度读数不再被路径污染。
+
+**前置**：`plan-42` 的 ascii 重写
+
+**事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -146,6 +165,8 @@
 零变化，再上第二语种。
 **验收**：第二语种可构建；章节数与图号与中文版逐一对应；`structure.py` 绿；判据脚本里
 不出现语种字面量，缺字段回退可见且有断言。
+**前置**：第二语种的源码树与读者需求
+
 **事实位**：设计与计划在 `docs/plan/language-pack/design.md` 与 `docs/plan/language-pack/plan.md`；
 语言资源在 `data/language/`；读取入口见 `technical.md` §3.3。
 
@@ -157,6 +178,8 @@
 试点范围是 2 张最拥挤的流程图；三个出口与既有门禁通过后才铺开。**前置评估**：收益与代价的五个读数（930 个 ```text 围栏、24,727 行、599 条图注、848 页 / 6.16 MB / 上限 12 MB）与「四项读数不过就停在试点」的判据见 `docs/plan/diagram-upgrade/design.md` §6.5。
 **验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
 每条新判据都有能红的用例；图号引用不变；`make.py check` 与 `deliver` 全绿。
+**前置**：重返条件：结构化渲染在抽检章上 `text_coverage ≥ 0.98` 且不丢字段/方法/旁注
+
 **事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
 图注体例与图号规则在 `../manuals/how-to-write.md` §14，图号唯一与连续由 `audit/structure.py` 判定、
 图注词表与长度由 `audit/captions.py` 判定。
@@ -168,19 +191,11 @@
 chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 **验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常
 且每包有章归属；`structure.py` 与 `source_refs.py` 绿，手稿里至少 20 处 `.c:` 坐标通过核验。
+**前置**：C 源码树接入与语言包
+
 **事实位**：设计与计划在 `docs/plan/c-language/design.md` 与 `docs/plan/c-language/plan.md`；
 分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，
 后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
-
-#### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
-
-**现状**：`rf-211` 保留 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产以便「一行切换」，代价是任何文本重复度/密度指标都被它污染（重复 16-gram 的 1957 条几乎全来自这些路径），读者也看不到它们。
-
-**动作**：把图片引用与 ascii 备选体分文件存放（或在构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
-
-**验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；重复度读数不再被路径污染。
-
-**事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
 

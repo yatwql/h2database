@@ -28,12 +28,14 @@ PLAN = """# 实施与维护计划
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
+**前置**：无。
 **事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。
 ### P2 — 下一阶段就绪（条件满足即开工）
 #### `plan-4` 语言包
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
+**前置**：无。
 **事实位**：见 `docs/plan/language-pack/design.md`。
 ## 已完成
 | 迭代目录 | 结论出处 |
@@ -246,6 +248,37 @@ class LedgerStatusTest(unittest.TestCase):
             fixed_rows="| rf-8 | 某问题 | **已修复**：改了用例 |\n",
         )
         self.assertEqual(found, [])
+
+
+class PrerequisiteTest(unittest.TestCase):
+    """A P1 item that waits on a later tier is a schedule that cannot start."""
+
+    def build(self, prereq: str) -> str:
+        return PLAN.replace(
+            "**前置**：无。\n**事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。",
+            f"**前置**：{prereq}。\n**事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。",
+        )
+
+    def problems(self, text: str) -> list[str]:
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        docs = os.path.join(tmp, "docs")
+        os.makedirs(os.path.join(docs, "managements"))
+        for slug in ("multi-book", "language-pack"):
+            os.makedirs(os.path.join(docs, "plan", slug))
+            for name in ("design.md", "plan.md"):
+                open(os.path.join(docs, "plan", slug, name), "w", encoding="utf-8").close()
+        with open(os.path.join(docs, "managements", "plan.md"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return importlib.import_module("audit.plan_coverage").check(docs)
+
+    def test_a_p1_item_waiting_on_p2_is_reported(self):
+        found = self.problems(self.build("`plan-4` 先落地"))
+        self.assertTrue([p for p in found if "plan-11" in p and "P2" in p], found)
+
+    def test_a_same_tier_prerequisite_is_allowed(self):
+        found = self.problems(self.build("`plan-11` 的产物"))
+        self.assertFalse([p for p in found if "排在 P1" in p], found)
 
 
 if __name__ == "__main__":

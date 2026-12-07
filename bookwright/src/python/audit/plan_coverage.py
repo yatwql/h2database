@@ -103,6 +103,46 @@ def tier_counts(text: str) -> dict[str, int]:
     return counts
 
 
+PREREQ_RE = re.compile(r"\*\*前置\*\*[:：]([^\n]*)")
+
+
+def _tier_of(text: str) -> dict[str, str]:
+    """plan-N -> the P tier its heading sits under."""
+    section = own_section(text, "## 当前迭代待办")
+    out: dict[str, str] = {}
+    tier = ""
+    for line in section.split("\n"):
+        heading = re.match(r"^### (P\d) — ", line)
+        if heading:
+            tier = heading.group(1)
+        item = ITEM_RE.match(line)
+        if item:
+            out[f"plan-{item.group(1)}"] = tier
+    return out
+
+
+def _dependency_problems(text: str, items: dict) -> list[str]:
+    """A P1 item may not wait on work filed under a later tier.
+
+    The tiers are a schedule, and a schedule whose first row waits for its third row
+    is not a schedule: the work sits in P1 looking urgent and cannot start. Each item
+    states its prerequisite in a 前置 line for exactly this check.
+    """
+    problems: list[str] = []
+    tiers = _tier_of(text)
+    for name, item in items.items():
+        found = PREREQ_RE.search(item["body"])
+        if not found:
+            problems.append(f"{name}：缺少「前置」行")
+            continue
+        if tiers.get(name) != "P1":
+            continue
+        for other in re.findall(r"plan-\d+", found.group(1)):
+            if other in tiers and tiers[other] != "P1":
+                problems.append(f"{name}：排在 P1，前置 {other} 却在 {tiers[other]}")
+    return problems
+
+
 def _item_problems(items: dict, on_disk: list[str]):
     """One entry per plan item: it points at a directory, and has the four blocks."""
     problems: list[str] = []
@@ -254,6 +294,7 @@ def check(docs: str | None = None) -> list[str]:
     problems += _numbering_problems(text, os.path.join(base, "archive"))
     problems += _count_problems(text, items)
     problems += _ledger_status_problems(base)
+    problems += _dependency_problems(text, items)
     return problems
 
 
