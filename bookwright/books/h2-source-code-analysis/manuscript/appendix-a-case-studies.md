@@ -6,7 +6,7 @@
 > 案例 C 演示崩溃后恢复启动的决策路径，包括正常分支与异常分支。
 > 每个步骤均给出 §X.Y 回指，便于读者按需深入原章节。
 
-本附录不引入新的源码论断——所有事实都来自正文章节，
+本附录不引入新的源码论断——所有事实都来自正文章节。
 附录的价值在于把按主题切分的章节重新拼成按时间切分的故事，
 让读者获得完整的端到端心智模型。
 
@@ -23,12 +23,12 @@ SELECT * FROM users WHERE id = 42;
 调用方拿到结果用了不到十毫秒，但这十毫秒里 H2 引擎穿过了 JDBC、Session、
 Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层次。
 本案例以这条等值点查为主线，把分散在第 4、6、7、8、9 章的关键节点重新
-串接成一条端到端的执行轨迹，并在每一步给出 §X.Y 回指，便于读者按图索骥。
+串接成一条端到端的执行轨迹。每一步都给出 §X.Y 回指，便于读者按图索骥。
 本节不复述原文段落，只做"叙事重组"——把固定步骤按时间顺序压扁成一根
 单线，再以子流程图刻画其内部决策。
 
 如图 A-1 所示，全链路泳道图给出整体形貌；后续 A-2 至 A-6 各自聚焦一个
-子阶段。读者若只想了解整体，可只读 §A.1.1 与 §A.1.8；若想深入某一步，
+子阶段。读者若只想了解整体，可只读 §A.1.1 与 §A.1.8。若想深入某一步，
 可沿 `详见 §X.Y` 跳转回原章节。
 
 **图 A-1: 串联 SELECT 八泳道执行轨迹**
@@ -98,9 +98,9 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 
 ### A.1.1 JDBC 入口与 SessionLocal 路由
 
-应用线程调用 `Statement.executeQuery(String)` 后，控制权落入 H2 的
-`org/h2/jdbc/JdbcStatement.java`。该方法不直接执行 SQL，而是先把当前
-连接绑定的 `SessionLocal` 取出，再以 `session.prepareCommand(sql, fetch)`
+应用线程调用 `Statement.executeQuery(String)`。此时，控制权落入 H2 的
+`org/h2/jdbc/JdbcStatement.java`。该方法不直接执行 SQL。它先把当前
+连接绑定的 `SessionLocal` 取出。它再以 `session.prepareCommand(sql, fetch)`
 进入引擎层。这条边界把"网络/JDBC 协议"与"SQL 引擎"切开：JDBC 层只关心
 ResultSet 包装、超时取消与生成键回传；SQL 引擎层只关心解析、优化与执行。
 等值点查 `WHERE id = 42` 在此处仍以原始字符串形式存在，没有任何编译动作。
@@ -122,10 +122,10 @@ synchronized (session) {
 
 ### A.1.2 Parser 词法切分与递归下降
 
-`SessionLocal.prepareLocal(sql)` 在缓存未命中时构造 `Parser` 实例，调用
+`SessionLocal.prepareLocal(sql)` 在缓存未命中时构造 `Parser` 实例。它随即调用
 `Parser.prepareCommand(sql)`。Parser 的工作分两步：先由内置 Tokenizer
-按字符流扫出 token 序列；再由 `parseSelect()` 等手写递归下降函数把 token
-组装成 AST。H2 的特别之处在于：解析器直接构造可执行的 `Expression` 树，
+按字符流扫出 token 序列。第二步由 `parseSelect()` 等手写递归下降函数把
+token 组装成 AST。H2 的特别之处在于：解析器直接构造可执行的 `Expression` 树，
 而非先构造抽象 AST 再翻译。这种"AST 即执行计划"的紧耦合简化了内存模型。
 但这也要求重写阶段必须就地变换原树（详见 §7.2.3）。
 
@@ -142,7 +142,7 @@ return p;
 `Select` 根节点、一个 `TableFilter` 引用和一棵 `Comparison` 子树组成。
 `Comparison` 的左子树是 `ExpressionColumn(id)`。它的右子树是 `ValueInteger(42)`。
 这棵树在后续阶段被反复访问：Optimizer 用它估算选择率，TableFilter 用它
-抽取索引条件，最终在执行阶段由 `Comparison.evaluate()` 完成行级判定
+抽取索引条件。它最终在执行阶段由 `Comparison.evaluate()` 完成行级判定
 （详见 §7.6.3）。
 
 **图 A-2: 展示等值点查的表达式树骨架**
@@ -186,17 +186,17 @@ if (command == null || !command.canReuse()) {
 }
 ```
 
-`Command.canReuse()` 检查参数是否仍可绑定、Schema 是否未变更，
+`Command.canReuse()` 检查参数是否仍可绑定、Schema 是否未变更。
 两者皆通过则跳过整个 Parser 与 Optimizer 阶段，直接进入执行（详见 §7.4.4）。
 本案例首次执行走完整路径，第二次起直接在 `CommandContainer.query()` 处分叉。
 
 ### A.1.4 Optimizer 代价模型与计划选择
 
 `Prepared.prepare()` 触发 `Optimizer.optimize()`。对单表查询，Optimizer
-跳过连接顺序枚举，仅遍历 `users` 表的所有索引，为每个候选生成一个
+跳过连接顺序枚举，仅遍历 `users` 表的所有索引。它为每个候选生成一个
 `PlanItem`，调用 `index.getCost(...)` 估算代价。对 `WHERE id = 42`：
 
-- 主键索引上，`id` 是首列，匹配等值条件，代价模型给出 `cost ≈ 3 + lookupCost`，等于一次 B-Tree 路径下降。
+- 主键索引上，`id` 是首列，匹配等值条件。代价模型给出 `cost ≈ 3 + lookupCost`，等于一次 B-Tree 路径下降。
 - 非主键的二级索引若不包含 `id`，则代价为全索引扫描的 `rowCount * STEP_COST`。
 - 全表顺序扫描代价为 `rowCount * 10`。
 
@@ -210,7 +210,7 @@ for (int i = 0; i < indexes.size(); i++) {
 ```
 
 如图 A-3 所示，三种候选的代价矩阵呈数量级差距。代价模型是乘法复合：
-`rowCount × selectivity × ioWeight + lookupCost`，其中 `selectivity` 由
+`rowCount × selectivity × ioWeight + lookupCost`。其中 `selectivity` 由
 `IndexCondition` 的掩码决定（详见 §8.3.2、§8.4.4）。等值条件在主键上
 返回最小可能选择率 `1/rowCount`，因此主键索引必然胜出。
 
@@ -256,9 +256,9 @@ session.getDatabase().getCompareMode();
 
 ### A.1.6 B-Tree 路径下降与 Page Pointer 解码
 
-`MVPrimaryIndex.find()` 委托给 `MVMap.get(42L)`，后者从 `RootReference`
+`MVPrimaryIndex.find()` 委托给 `MVMap.get(42L)`。后者从 `RootReference`
 拿到当前根 `Page`，再沿 B-Tree 自顶向下做二分查找。每一层都执行一次
-`Page.binarySearch(key)`：在键数组上做经典二分，定位下一层子页指针，
+`Page.binarySearch(key)`：在键数组上做经典二分。这次二分定位下一层子页指针，
 直到落入叶节点（详见 §6.1.4）。
 
 ```java
@@ -340,9 +340,9 @@ return -(low + 1);
 
 每次解码出 Page Pointer，`MVMap` 都先调用 `cache.get(pos)` 询问 LIRS
 缓存。`CacheLongKeyLIRS` 维护两条链表：Stack 记录"近期被访问且预计仍
-热"的页，Queue 记录"冷页候选"。命中分两类：在 Stack 上命中只把节点
+热"的页。Queue 记录"冷页候选"。命中分两类：在 Stack 上命中只把节点
 提升到栈顶；在 Queue 上命中则进一步看节点是否曾在 Stack 上出现过——
-若是，则提升为"重用热页"，挤出栈底冷页（详见 §6.9.3）。
+若是，则提升为"重用热页"。这一提升会挤出栈底冷页（详见 §6.9.3）。
 
 ```java
 // org/h2/mvstore/cache/CacheLongKeyLIRS.java:get
@@ -401,7 +401,7 @@ while (topTableFilter.next()) {
 }
 ```
 
-`LocalResult` 经 `Command.executeQuery()` 上抛，被 `JdbcResultSet`
+`LocalResult` 经 `Command.executeQuery()` 上抛。它被 `JdbcResultSet`
 重新包装为 JDBC 协议层对象。应用线程在 `rs.next()` 返回 `true` 后调用
 `rs.getInt("id")`，触发 `ValueInt.getInt()`——这是整个链路最后一次
 类型转换。会话锁在结果集闭合时释放（详见 §7.4.2、§4.2.4）。至此，
@@ -420,7 +420,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 
 **1. 🟢★ 叙述等值点查下 Optimizer 为何能在第一次循环就调用 `canStop()` 提前终止？换成范围查询 `id BETWEEN 100 AND 200` 时这一终止条件是否仍然成立？**
 
-> 提示：从代价矩阵的"理论下界"与索引选择率的关系入手，比较等值与范围两种 IndexCondition 的代价复合公式。
+> 提示：从代价矩阵的"理论下界"与索引选择率的关系入手。读者可比较等值与范围两种 IndexCondition 的代价复合公式。
 > 回顾：§8.1.3、§8.4.4
 
 **2. 🔵★★ 若把 H2 的 LIRS 缓存替换为简单 LRU，本案例的三次 Page 访问延迟会如何变化？再设想一个并发的全表扫描线程同时运行，两种缓存策略在工作集保持上的差异会落在哪一步？**
@@ -445,7 +445,7 @@ TableFilter 把过滤条件下推给索引。B-Tree 的 Page Pointer 把逻辑�
 ## A.2 案例 B：一次 INSERT+UPDATE+COMMIT 事务的全链路
 
 本案例承接案例 A 的"读路径"叙事，转入 H2 的"写—提交路径"。读路径关心的是
-"在某一刻看到了什么"，写路径关心的则是"如何让一组修改原子地变成所有事务都
+"在某一刻看到了什么"。写路径关心的则是"如何让一组修改原子地变成所有事务都
 能看到的事实"。两者在 H2 内部由同一套 MVCC 机制串联——`VersionedValue`、
 `TransactionStore`、`RootReference`——但在写入侧增加了 Undo Log、
 `TxDecisionMaker`、`CommitDecisionMaker`、后台 Chunk 落盘与 Checkpoint
@@ -470,7 +470,7 @@ UPDATE users SET email = 'alice@h2.local'
 COMMIT;                                             -- 步骤 ④
 ```
 
-预期外部行为是：在步骤 ④ 之前，S2 看到的是"键 101 不存在"；步骤 ④ 完成后，
+预期外部行为是：在步骤 ④ 之前，S2 看到的是"键 101 不存在"。步骤 ④ 完成后，
 S2 看到的是 `(101, 'Alice', 'alice@h2.local')`。本案例要回答的问题是：
 **"步骤 ④ 之中，到底哪一行 Java 代码使得 S2 的观感发生了瞬时翻转？"**
 答案被分散在 `org/h2/engine/SessionLocal.java`、
@@ -547,8 +547,8 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
 
 注册完成后，会话拿到一个尚未关联任何变更的 `Transaction` 句柄。其
 `status` 字段固定为 `OPEN`（详见 §4.5 状态机定义）。在第一次写操作触达
-之前，`undoLogs[txId]` 是空的子映射，对其他事务而言这条事务"在场但无
-影响"。这种"先注册后写入"的次序是 H2 在崩溃恢复中识别 in-flight 事务的
+之前，`undoLogs[txId]` 是空的子映射。此时对其他事务而言，这条事务"在场但
+无影响"。这种"先注册后写入"的次序是 H2 在崩溃恢复中识别 in-flight 事务的
 必要前提（详见 §9.7 TransactionStore 的恢复）。
 
 ### A.2.2 INSERT：TransactionMap.put 写入未提交 VersionedValue 与 Undo Log
@@ -604,8 +604,8 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
 ```
 
 `VersionedValue` 的三个字段对应三种事务视角：`operationId` 标识"谁在
-写"，`committedValue` 标识"全局已提交版本"（INSERT 阶段为 `null`，
-因为之前不存在），`currentValue` 标识"当前事务可见的最新值"（详见 §10.2
+写"。`committedValue` 标识"全局已提交版本"（INSERT 阶段为 `null`，因为之前
+不存在）。`currentValue` 标识"当前事务可见的最新值"（详见 §10.2
 VersionedValue 结构）。其他事务此刻读取 `key=101` 时，通过
 `TransactionMap.get()` 内部分支会判断 `operationId` 不属于自己且事务未
 提交，于是返回 `committedValue=null`，即"看不到这行"。
@@ -680,7 +680,7 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 执行三步：`beforeCommitOrRollback()` 做 LOB 与触发器准备；
 `transaction.commit()` 委派给 `TransactionStore.commit()`；
 `endTransaction()` 释放表锁与会话级状态。COMMIT 是**纯内存操作**，
-不调用 `FileChannel.force()`，磁盘可见性由独立的 Checkpoint 负责
+不调用 `FileChannel.force()`。磁盘可见性由独立的 Checkpoint 负责
 （详见 §5.5 COMMIT 流程总览与 §9.5 Checkpoint 触发条件）。
 
 `TransactionStore.commit(Transaction t, boolean recovery)`
@@ -763,8 +763,8 @@ B-Tree 上 CAS 写入；否则返回 `ABORT`，跳过该键。
 →看见"瞬间发生**的硬件级原子操作，是 `MVMap.operate` 内部对
 `AtomicReference<RootReference>` 的 `compareAndSet` 调用
 （`MVMap.java:45`、详见 §10.5 CAS 更新机制）。每一次 PUT 都会创建一
-条新版本链 `v_new → v_old → ...`，并通过 CAS 把 `root` 指向
-`v_new`；CAS 失败时进入 §10.5.3 的三级退避（spin-wait → yield →
+条新版本链 `v_new → v_old → ...`。它通过 CAS 把 `root` 指向
+`v_new`。CAS 失败时进入 §10.5.3 的三级退避（spin-wait → yield →
 synchronized wait）。
 
 如图 A-11 所示，写者线程 W、读者线程 R 与 BackgroundWriter 线程 B
@@ -841,7 +841,7 @@ synchronized wait）。
 ```
 
 图中 `t4` 是本案例最重要的"时间锚点"：在 `t4` 之前的任意纳秒，R 读到
-的都是 `null`；在 `t4` 之后的任意纳秒，R 读到的都是新行。Java 内存模
+的都是 `null`。在 `t4` 之后的任意纳秒，R 读到的都是新行。Java 内存模
 型对 `AtomicReference.compareAndSet` 的 happens-before 规约保证了
 这一点（详见 §10.5.6 CAS 重试循环与退避策略）。值得注意的是：
 BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性翻转无
@@ -851,12 +851,12 @@ BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性�
 
 `MVStore` 在构造时通过 `setAutoCommitDelay()`（`MVStore.java:310`
 附近）启动后台写入线程，默认周期 1 秒。每个 tick 它执行
-`writeOrClose()`：检查 `hasUnsavedChanges()`，若 true 则尝试取得
-非阻塞 `storeLock`，调用 `store(false)`，进入 §9.5.6 的脏页收集与
+`writeOrClose()`：检查 `hasUnsavedChanges()`。若 true 则尝试取得
+非阻塞 `storeLock`，调用 `store(false)`。此时便进入 §9.5.6 的脏页收集与
 §9.5.2 的 `store()` 完整流程。脏页来自 §A.2.5 中 CommitDecisionMaker
 留下的所有"新 RootReference 链"。
 
-`store()` 的输出是一段连续的字节，写入到下一个空闲块，对应一个新的
+`store()` 的输出是一段连续的字节，写入到下一个空闲块。它对应一个新的
 `Chunk` 对象（详见 §6.8 Chunk 压缩整理与 §9.3.4 Chunk 生命周期）。
 该 Chunk 中包含本事务两次 PUT 产生的全部新页，以及由其它并发事务在该
 间隔内产生的页。一个 Chunk 不专属于一个事务——这与传统 WAL "事务一
@@ -874,7 +874,7 @@ BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性�
 ### A.2.8 Checkpoint：File Header 同步与版本提升
 
 `store()` 的尾部会更新 `Store Header`：把"最新有效版本"指向刚写入的
-Chunk 起始块，同时把 `currentVersion` 提升到该 Chunk 对应的全局版本
+Chunk 起始块。它同时把 `currentVersion` 提升到该 Chunk 对应的全局版本
 号（详见 §9.3.3 Store Header 详细格式与 §9.6.2 File Header 格式）。
 H2 在文件起始与中段保留**两份** Store Header，按版本号选取较新者。
 两份副本保证即使一份 header 写入过程中崩溃，另一份依然指向上一个完整版本。
@@ -883,7 +883,7 @@ H2 在文件起始与中段保留**两份** Store Header，按版本号选取较
 如图 A-12 所示（本案例第六张图），TransactionStore 的状态机视角把
 A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
 两阶段提交场景）、COMMITTED、ROLLED\_BACK。本案例没有进入 PREPARED
-分支（详见 §4.5 二阶段提交支持），但状态机把它列出便于读者把握全貌。
+分支（详见 §4.5 二阶段提交支持）。但状态机把它列出便于读者把握全貌。
 
 ```text
    ┌─────────────────────────────────────────────────────────────────┐
@@ -957,7 +957,7 @@ BackgroundWriter 写入。要到下一次显式 `sync()` 或关闭，它才进�
 | ⑧ Header 同步 | Store Header 双写 | currentVersion 提升 | 详见 §9.6 |
 
 ⑥ 是"逻辑可见性"边界，⑧ 是"物理持久性"边界。两者在源码中由不同子系
-统拥有，由 BackgroundWriter 这条无锁后台线程把它们桥接为最终一致的
+统拥有。BackgroundWriter 这条无锁后台线程把它们桥接为最终一致的
 状态。这种**"内存提交—后台落盘"**的两段式设计，是 MVStore 与 H2
 SQL 引擎组合时性能特征的根本来源（详见 §9.4 Crash Safety 与 §9.5.4
 检查点触发条件详解）。
@@ -965,7 +965,7 @@ SQL 引擎组合时性能特征的根本来源（详见 §9.4 Crash Safety 与 �
 值得指出的是，本案例没有讨论 `SET LOCK_MODE`、`SET WRITE_DELAY` 等
 影响默认行为的会话级开关——它们会改变 ⑥ 与 ⑧ 之间的"窗口宽度"，但不
 改变责任划分。在工程部署中，关键决策是：是否允许出现"已 commit 但
-未持久化"的窗口；H2 的默认答案是"是"，为此提供了 `SET WRITE_DELAY 0`
+未持久化"的窗口。H2 的默认答案是"是"，为此提供了 `SET WRITE_DELAY 0`
 等显式收紧选项。
 
 ### A.2.10 思考小结
@@ -998,13 +998,13 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 ## A.3 案例 C：一次崩溃后的恢复启动
 
-本案例展示 H2 在进程被强制终止之后再次打开数据库时，MVStore 如何利用双副本 File Header、Chunk Footer 中的 Fletcher-32 校验和以及 Undo Log 的命名约定，把磁盘上的字节流恢复到一个一致的运行时状态。与案例 A 的"读路径"和案例 B 的"写路径"不同，本案例关注的是"启动路径"：从 `MVStore.open()` 到对外开放写入之间，恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策，而决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
+本案例展示 H2 在进程被强制终止之后再次打开数据库时，MVStore 如何利用双副本 File Header、Chunk Footer 中的 Fletcher-32 校验和以及 Undo Log 的命名约定，把磁盘上的字节流恢复到一个一致的运行时状态。与案例 A 的"读路径"和案例 B 的"写路径"不同，本案例关注的是"启动路径"：从 `MVStore.open()` 到对外开放写入之间，恢复子系统经过的 8 个流水线步骤。每一步都需要在"前向推进"与"回退到上一已知良好状态"之间做出明确决策。决策依据则来自磁盘上的校验信息以及 Undo Log map 名后缀（详见 §9.7.1）。
 
 为了让讨论具体化，本案例使用如下运行示例：一个 H2 数据库在崩溃前已经成功提交了 3 个事务（生成 Chunk 1、Chunk 2、Chunk 3），最新的 File Header 双副本指向 Chunk 3。第 4 个事务正在写入：Chunk 4 的 Header 与若干 Page 已经落盘，但写到 Chunk 4 Footer 的最后 64 字节时操作系统断电，Footer 中的 Fletcher-32 字段尚未更新；同时 File Header 副本仍然停留在指向 Chunk 3 的旧版本上。我们将以这一实例贯穿全篇，明确每个分支的决策点。
 
 ### A.3.1 崩溃发生场景：第 4 个事务写到一半
 
-在崩溃发生时，进程内存中存在 4 个 Transaction 对象：T1、T2、T3 已经依次调用 `TransactionStore.commit()` 完成提交（详见 §4.5），它们的 undo log map 后缀已从 `.undoLog.<id>` 重命名为 `.undoLog-<id>` 或被 `clear()`；T4 调用了 `MVMap.put()` 写入了若干 VersionedValueUncommitted 节点，并通过 `MVStore.commit()` 触发了一次检查点（详见 §9.5）。检查点逻辑把 T4 的事务变更打包成 Chunk 4。它再连同最新的 layoutMap、metaMap root 一起 append 到文件末尾。崩溃恰好发生在 `serializeToBuffer()` 执行到末尾 Footer 写入阶段。但磁盘扇区原子写入边界尚未跨越。
+在崩溃发生时，进程内存中存在 4 个 Transaction 对象：T1、T2、T3 已经依次调用 `TransactionStore.commit()` 完成提交（详见 §4.5），它们的 undo log map 后缀已从 `.undoLog.<id>` 重命名为 `.undoLog-<id>` 或被 `clear()`；T4 调用了 `MVMap.put()` 写入了若干 VersionedValueUncommitted 节点。它再通过 `MVStore.commit()` 触发了一次检查点（详见 §9.5）。检查点逻辑把 T4 的事务变更打包成 Chunk 4。它再连同最新的 layoutMap、metaMap root 一起 append 到文件末尾。崩溃恰好发生在 `serializeToBuffer()` 执行到末尾 Footer 写入阶段。但磁盘扇区原子写入边界尚未跨越。
 
 **图 A-12: 展示 TransactionStore 状态迁移与回滚分支**
 
@@ -1059,7 +1059,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 如图 A-13 所示，进程内存中的 `committingTransactions` BitSet、`undoLogs[]` 数组、所有 RootReference 链以及 dirty page 表都被无差别清除；恢复子系统能够利用的输入只有磁盘上残留的字节流（详见 §9.7.6）。Chunk 4 的"半成品"特征是本案例两个分支的分水岭：File Header 仍然指向 Chunk 3。因此正常路径会先把 Chunk 3 当作起点；而 Chunk 4 的 Header 已经落盘，但 Footer 校验失败。因此异常路径会被触发——后续步骤将在同一棵决策树上把这两条分支收敛回一致状态。
 
-需要强调的一点是：H2 不依赖传统 WAL 进行重做，而是依赖"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。但这并不违反 ACID——T4 在 SQL 客户端那一侧从未收到 `COMMIT OK` 响应。
+需要强调的一点是：H2 不依赖传统 WAL 进行重做。它依赖的是"最新一个完整 Chunk"的快照语义（详见 §9.4.2）。这意味着崩溃后丢失的最大粒度是"一个 Chunk 中所有 commit 的变更"。本案例中第 4 个事务的所有效果都将被丢弃。但这并不违反 ACID——T4 在 SQL 客户端那一侧从未收到 `COMMIT OK` 响应。
 
 为了让恢复决策更清晰，下面把崩溃发生前后磁盘上的"承诺位"摘录如下。承诺位即决定一段字节是否被恢复流程视为"已存在"的关键校验字段：
 
@@ -1068,11 +1068,11 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 - metaMap 中的 `chunk.<id>` 条目：决定 chunk 是否被纳入 FreeSpaceBitSet 的 used 区间；
 - undo log map 名后缀（`.` 或 `-`）：决定事务在恢复期是 rollback 还是 commit-redo
 
-这些承诺位之间的语义优先级是从外向内的：File Header → Chunk Footer → metaMap chunk 条目 → undo log 名后缀。前一级失败会让后一级的所有信息被丢弃，这是 ACID 原子性"全有或全无"的物理体现（详见 §9.4.4）。
+这些承诺位之间的语义优先级是从外向内的：File Header → Chunk Footer → metaMap chunk 条目 → undo log 名后缀。前一级失败会让后一级的所有信息被丢弃。这是 ACID 原子性"全有或全无"的物理体现（详见 §9.4.4）。
 
 ### A.3.2 进程重启与 FileStore 重新打开
 
-操作员重新启动 JVM，应用层调用 `DriverManager.getConnection()`，最终进入 `MVStore.open()`（`org/h2/mvstore/MVStore.java`）。该方法首先构造 `SingleFileStore`，调用 `FileStore.open(fileName, readOnly)` 打开底层 `FileChannel`，并尝试获取文件锁（默认 `FileLockMethod.FS`）。文件锁的目的是防止两个 JVM 同时执行恢复流程造成状态分裂。
+操作员重新启动 JVM，应用层调用 `DriverManager.getConnection()`。它最终进入 `MVStore.open()`（`org/h2/mvstore/MVStore.java`）。该方法首先构造 `SingleFileStore`，调用 `FileStore.open(fileName, readOnly)` 打开底层 `FileChannel`，并尝试获取文件锁（默认 `FileLockMethod.FS`）。文件锁的目的是防止两个 JVM 同时执行恢复流程造成状态分裂。
 
 **图 A-14: 追踪 FileStore 重启与锁获取顺序**
 
@@ -1146,7 +1146,7 @@ if (h0.valid && h1.valid) {
 }
 ```
 
-决策点在于：两份均有效时取版本号大的；其一损坏时取另一份；两份均损坏时回退到末尾扫描（详见 §9.6.2）。本案例命中第一条分支：`best = h0`，`best.chunk = 3`，`best.block = N3`。注意 `block` 字段并不一定指向"绝对最新"的 chunk——为了减少对 File Header 的写放大，MVStore 允许 `next` 链跳转最多 20 跳后才回写 header（详见 §9.6.3）。
+决策点在于：两份均有效时取版本号大的。其一损坏时，恢复流程取另一份；两份均损坏时，恢复流程回退到末尾扫描（详见 §9.6.2）。本案例命中第一条分支：`best = h0`，`best.chunk = 3`，`best.block = N3`。注意 `block` 字段并不一定指向"绝对最新"的 chunk——为了减少对 File Header 的写放大，MVStore 允许 `next` 链跳转最多 20 跳后才回写 header（详见 §9.6.3）。
 
 ### A.3.4 沿 next 链定位最新 Chunk
 
@@ -1182,14 +1182,14 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 
 如图 A-16 所示，恢复流程沿着 Chunk 3 → Chunk 4 的 next 链前进。Chunk 3 的 footer 写道 `next = N4`。于是引擎读取 offset `0xF000` 处的字节，尝试解析 Chunk 4 的 footer。如果 Chunk 4 footer 的 Fletcher-32 校验失败（本案例的异常分支），整个 next 链立即截断。最近一次"已 accept"的 chunk（即 Chunk 3）被定为 lastChunk。这个决策的本质是：**Footer 的 Fletcher 校验是 Chunk 完整写入的"提交位"**——一旦校验失败，恢复子系统就把这个 chunk 当作从未存在过来处理（详见 §9.7.7 的"写入 Chunk 数据中崩溃"行）。
 
-如果换成"正常路径"——即 Chunk 4 的 footer 已经完整落盘——next 链会成功 accept Chunk 4，再尝试沿 Chunk 4 的 next 字段继续，直到遇到无效 footer 或越过 20 跳上限为止。两种路径在此步骤的输出虽然不同（lastChunk = Chunk 3 vs Chunk 4），但后续步骤对它们的处理方式是同构的：都是"以 lastChunk 为根重建状态"。
+如果换成"正常路径"——即 Chunk 4 的 footer 已经完整落盘——next 链会成功 accept Chunk 4，再尝试沿 Chunk 4 的 next 字段继续，直到遇到无效 footer 或越过 20 跳上限为止。两种路径在此步骤的输出虽然不同（lastChunk = Chunk 3 vs Chunk 4）。但后续步骤对它们的处理方式是同构的：都是"以 lastChunk 为根重建状态"。
 
 ### A.3.5 Chunk Footer 校验：正常分支与异常分支
 
 本节单独把 Footer 校验抽出来分析，因为它是整个恢复流程中唯一一个"产生分支"的决策点。Footer 长度固定 128 字节（详见 §9.3.2），格式为：
 
 
-引擎读取 footer 后，先按文本协议解析得到 `chunk`、`block`、`version`，再对 footer 自身（除 fletcher 字段外）计算 Fletcher-32 并与字段值比较。任一不一致都视为校验失败。
+引擎读取 footer 后，先按文本协议解析得到 `chunk`、`block`、`version`。它再对 footer 自身（除 fletcher 字段外）计算 Fletcher-32 并与字段值比较。任一不一致都视为校验失败。
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
@@ -1258,7 +1258,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 如图 A-17 所示，正常分支与异常分支在此处分流，但都会回到同一棵后续流程上：
 
 - **正常分支（footer 完整）**：Chunk 4 被 accept，root、layoutMap 字段从 Chunk 4 header 中读出。后续 B-Tree 重建会以 Chunk 4 中的 root 为入口，T4 的修改对客户端可见——这要求 T4 在崩溃前已经走完了 `TransactionStore.commit()` 的全部三阶段（详见 §9.7.3）。
-- **异常分支（footer Fletcher 不一致或字段缺失）**：Chunk 4 被 reject，恢复子系统回到 Chunk 3 作为 lastChunk。T4 的所有修改（无论它的 undo log 标记了什么）都被视为"从未发生"。这正是 H2 不需要 redo 的原因：**没有 footer，就没有 commit**。
+- **异常分支（footer Fletcher 不一致或字段缺失）**：Chunk 4 被 reject。恢复子系统回到 Chunk 3 作为 lastChunk。T4 的所有修改（无论它的 undo log 标记了什么）都被视为"从未发生"。这正是 H2 不需要 redo 的原因：**没有 footer，就没有 commit**。
 
 本案例命中异常分支：Chunk 4 footer 缺少 fletcher 字段或字段值与重新计算的 Fletcher-32 不匹配，恢复子系统选择 Chunk 3。
 
@@ -1311,7 +1311,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 A-18 所示，layoutMap 的存在让恢复流程不需要扫描整个文件来寻找 page 边界——它一次性给出了所有"活根"的位置。但要注意：异常分支下 lastChunk 是 Chunk 3，因此 layoutMap 自身也来自 Chunk 3。这意味着**T4 引入的任何新建 map（例如新建表带来的索引）都不会出现在 layoutMap 里**。它们随同 Chunk 4 一并消失（详见 §6.2 中 mapId 单调递增的描述）。这是 ACID 中的 A（原子性）在 MVStore 上的具体落地：要么整个 Chunk 生效，要么完全不生效。
+如图 A-18 所示，layoutMap 的存在让恢复流程不需要扫描整个文件来寻找 page 边界——它一次性给出了所有"活根"的位置。但要注意：异常分支下 lastChunk 是 Chunk 3。因此 layoutMap 自身也来自 Chunk 3。这意味着**T4 引入的任何新建 map（例如新建表带来的索引）都不会出现在 layoutMap 里**。它们随同 Chunk 4 一并消失（详见 §6.2 中 mapId 单调递增的描述）。这是 ACID 中的 A（原子性）在 MVStore 上的具体落地：要么整个 Chunk 生效，要么完全不生效。
 
 ### A.3.7 Undo Log 扫描与未完成事务回滚
 
@@ -1358,7 +1358,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 
 完成 BitSet 重建后，`MVStore.open()` 把状态机推进到 `STATE_OPEN`（详见 §9.1 状态机定义），背景写入线程（BackgroundWriterThread）启动，定时检查点开始运行。此时数据库才真正可以接受新的写入请求——任何新提交的事务会从下一个 chunk id（本例中是 4，注意 Chunk 4 的字节虽然存在但未被记录在 metaMap 里，它的 block 区间属于 free space，会被新 chunk 覆盖）开始递增（详见 §9.6.3 中"chunk id 单调递增"的说明）。
 
-值得详细说明的是 FreeSpaceBitSet 的"重算而非加载"策略。MVStore 没有把 BitSet 持久化到文件，原因有三：第一，BitSet 是高频更新的内存结构，每次 commit 都会变化，持久化会引入新的写放大；第二，从 metaMap 中的 chunk 列表出发，可以严格、确定地重算出 BitSet。不存在"持久化 BitSet 与磁盘真实占用不一致"的可能；第三，重算过程的复杂度是 O(C)。C 为 chunk 数，对常见数据库通常在 10⁴ 量级，恢复期内可以在毫秒级完成（详见 §6.8.5 状态转换图）。
+值得详细说明的是 FreeSpaceBitSet 的"重算而非加载"策略。MVStore 没有把 BitSet 持久化到文件，原因有三：第一，BitSet 是高频更新的内存结构，每次 commit 都会变化，持久化会引入新的写放大；第二，从 metaMap 中的 chunk 列表出发，可以严格、确定地重算出 BitSet。不存在"持久化 BitSet 与磁盘真实占用不一致"的可能；第三，重算过程的复杂度是 O(C)。C 为 chunk 数，对常见数据库通常在 10⁴ 量级。恢复期内可以在毫秒级完成（详见 §6.8.5 状态转换图）。
 
 另一个值得展开的设计细节是"Chunk 4 的字节并没有被物理覆盖"。在异常分支下，恢复流程把 Chunk 4 占用的 block 区间标记为 free。但恢复流程并不会主动 zero-fill 这些字节。这意味着如果进一步发生第二次崩溃，磁盘上仍然存在三类数据：完整的 File Header 双副本、Chunk 1～3 的有效字节、Chunk 4 的"幽灵字节"。第二次重启时，next 链扫描会再次拒绝 Chunk 4。恢复结果与本次相同——这种**确定性 + 幂等性**的组合是 H2 恢复机制最重要的工程性质（详见 §9.7.5 决策树）。
 
@@ -1414,7 +1414,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 | t11 | `BackgroundWriterThread` 启动 | INFO log |
 | t12 | 数据库就绪，开始服务新连接 | 外部可见 |
 
-如果换成正常分支（Chunk 4 footer 完好但 commit() 中途崩溃），t8 行会变为"undoLog.* count = 1, suffix=`-`, redo commit"，t9 之后的 BitSet 中 Chunk 4 区间会变成 used 而非 free。两条路径的可观测差异恰好对应它们的语义差异，运维人员可据此精准定位崩溃发生的物理位置（详见 §9.7.4 阶段对照）。
+如果换成正常分支（Chunk 4 footer 完好但 commit() 中途崩溃），t8 行会变为"undoLog.* count = 1, suffix=`-`, redo commit"。在这种情况下，t9 之后的 BitSet 中 Chunk 4 区间会变成 used 而非 free。两条路径的可观测差异恰好对应它们的语义差异。运维人员可据此精准定位崩溃发生的物理位置（详见 §9.7.4 阶段对照）。
 
 ### A.3.9 思考小结
 
