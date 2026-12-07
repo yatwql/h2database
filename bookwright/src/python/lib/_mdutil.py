@@ -253,6 +253,9 @@ IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]*\)$")
 # a standalone label line: `**关键类**：` or `**层定位**:`
 LABEL_ONLY_RE = re.compile(r"^\*\*[^*]{1,20}\*\*\s*[:：]?\s*$")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
+# a line that is one list item or one blockquote line: each is a unit of its own
+LIST_OR_QUOTE_RE = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>)")
+TERMINALS = ("。", "！", "？", "；", "：", "…", "」", "）", "、", ".", "!", "?", ";", ":")
 
 
 def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
@@ -281,6 +284,10 @@ def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
             continue
         if not keep_blockquotes and line.lstrip().startswith(">"):
             continue
+        # a list item or a blockquote line is its own unit: its soft line break is a
+        # boundary, and without a terminator a whole bullet run reads as one sentence
+        if LIST_OR_QUOTE_RE.match(line) and not line.rstrip().endswith(TERMINALS):
+            line = line.rstrip() + _conf().sentence_endings()[0]
         out.append(line)
     return "\n".join(out)
 
