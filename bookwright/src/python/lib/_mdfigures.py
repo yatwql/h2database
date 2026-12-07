@@ -123,6 +123,22 @@ def statement_row(line: str) -> bool:
     return source_range(line) is not None or carries_omission(line)
 
 
+COMMENT_ROW_RE = re.compile(r"^\s*<!--\s*(.*?)\s*-->\s*$")
+
+
+def declared_row(line: str) -> str | None:
+    """A statement row as a reader should meet it, or None if `line` is not one.
+
+    The row is authored inside an HTML comment so Markdown hides it, but a fence prints
+    its contents literally: without this the reader meets `<!-- 源：A.java:1-2 -->` in the
+    middle of a drawing. The unwrapped text is what the writer meant to show.
+    """
+    if not statement_row(line):
+        return None
+    found = COMMENT_ROW_RE.match(line)
+    return found.group(1) if found else line.strip()
+
+
 def provenance_row(body: list[str]) -> tuple[str, int, int] | None:
     """The range a fence body declares, or None: the first `源：…` row it carries."""
     for row in body:

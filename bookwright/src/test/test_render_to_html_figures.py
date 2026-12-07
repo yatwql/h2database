@@ -59,6 +59,14 @@ class FigureRenderTest(unittest.TestCase):
         html = self.mod.md_to_html("![图 1-3](assets/diagrams/fig.png)")
         self.assertIn("缺图：", html)
 
+    def test_a_provenance_row_is_shown_without_its_comment_markers(self):
+        line = self.mod._escaped_code_line("<!-- 源：A.java:1-2 -->")
+        self.assertIn("源：A.java:1-2", line)
+        self.assertNotIn("&lt;!--", line)
+
+    def test_a_drawing_row_is_escaped_as_before(self):
+        self.assertEqual(self.mod._escaped_code_line("┌──┐"), "┌──┐\n")
+
     def test_an_ordinary_link_still_renders_as_a_link(self):
         html = self.mod.md_to_html("见[术语表](back/glossary.md)。")
         self.assertIn('<a href="back/glossary.md">术语表</a>', html)
