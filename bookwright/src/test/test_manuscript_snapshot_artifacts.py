@@ -13,9 +13,7 @@ TAGS = ("layer:manuscript", "tier:fast")
 
 _fixture.ensure_tools_path()
 
-_snapshot = __import__(
-    "manuscript.snapshot", fromlist=["import_artifacts", "link", "verify"]
-)
+_snapshot = __import__("manuscript.snapshot", fromlist=["import_artifacts", "link", "verify"])
 import_artifacts = _snapshot.import_artifacts
 import_snapshot = _snapshot.import_snapshot
 link = _snapshot.link

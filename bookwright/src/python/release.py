@@ -116,12 +116,25 @@ def sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def release_version() -> str:
-    """The toolchain version this release is named after."""
+DEV_SUFFIX = "-dev"
+
+
+def declared_version() -> str:
+    """`TOOL_VERSION` exactly as the tree declares it, `-dev` suffix included."""
     version = _config.versions().get("tool") or ""
     if not version:
         raise _errors.ToolError("无法确定工具链版本：lib/_version.py 里的 TOOL_VERSION 为空")
     return str(version).replace("/", "-")
+
+
+def release_version() -> str:
+    """The version this release is named after — the tree's own declaration.
+
+    Stripping the `-dev` suffix is part of the release commit (dev keeps `X.Y-dev`,
+    master carries `X.Y`), so by the time publish runs on master there is nothing to
+    strip, and a manifest always records the version its tree declares.
+    """
+    return declared_version()
 
 
 # Release records are evidence, not deliverables: `dist/` is regenerable and gitignored,
@@ -216,9 +229,39 @@ def cmd_manifest(args: argparse.Namespace) -> int:
     return 0
 
 
+def current_branch() -> str:
+    """The branch this checkout is on, '' when it is not a git checkout."""
+    try:
+        return git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    except _errors.ToolError:
+        return ""
+
+
+def version_problems(branch: str, version: str) -> list[str]:
+    """The release naming rule, enforced where the release happens.
+
+    `dev` carries the next version with a `-dev` suffix and `master` carries the release
+    without it, so a build from dev can never be mistaken for the released one. The rule
+    lives in a script because a rule that only lives in a document is a rule nobody runs.
+    """
+    problems: list[str] = []
+    if branch == "dev" and not version.endswith(DEV_SUFFIX):
+        problems.append(
+            f"dev 分支的 TOOL_VERSION 必须是下一版的 {version}-dev 形式；发布时去掉 -dev 再合并到 master"
+        )
+    if branch == "master" and version.endswith(DEV_SUFFIX):
+        problems.append(f"master 分支的 TOOL_VERSION 不能带 {DEV_SUFFIX}（{version}）")
+    return problems
+
+
 def cmd_publish(args: argparse.Namespace) -> int:
     if tree_is_dirty() and not args.allow_dirty:
         print("error: working tree is dirty; commit first or pass --allow-dirty", file=sys.stderr)
+        return 2
+    problems = version_problems(current_branch(), declared_version())
+    if problems:
+        for problem in problems:
+            print(f"error: {problem}", file=sys.stderr)
         return 2
     code = run_runner("p2")
     if code != 0:
