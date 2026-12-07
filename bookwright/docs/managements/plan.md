@@ -76,9 +76,9 @@
 
 **动作**：按章推进，单章一批，把图注改成「动词 + 对象 + 关键限定」（≤35 字、不用模糊后缀）；同一章内动词分散，避免整章统一为「展示 X」（`editorial` 的同形句判据兜底）；每批复跑 `captions`、`editorial`、`comprehension` 并重记该批基线。
 
-**验收**：各章 `NO_VERB`/`TOO_LONG` 归零；`editorial` 同形句不增；`comprehension` 图示引用率不降；每批单独提交、可单独回退。
+**验收**：各章 `NO_VERB`/`TOO_LONG` 归零；`editorial` 同形句不增；`comprehension` 图示引用率不降；改动可独立提交与回退。
 
-**事实位**：规范与批次计划在 `docs/plan/caption-style/`。
+**事实位**：规范与分步计划在 `docs/plan/caption-style/`。
 
 #### `plan-47` 代码密度：算法章要落到真实符号上
 
@@ -152,9 +152,9 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 
 **现状**：未开始，且前置是一个产品决策——把复杂流程从 ASCII 换成分层结构化表达，要先决定载体（SVG / 位图 / 布局引擎自绘）与随之而来的验证方式（`verify_pdf` 目前只认文字层与字体），这两条不定，写再多生成器也只是换一种 ASCII。已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
-**已落地**：阶段 1–4 判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧新增 `IMAGES` 判据——图片资源数 == 合并稿图片引用数，并且 `to_epub.py` 补了 `--resource-path`，此前 EPUB 只写引用不打包图）；阶段 5 把两张图以图片形态入书出货：HTML +1.32%、EPUB −0.11%、标准版 PDF −1 页、印刷版 0 页，PDF 与 EPUB 两个出口校验、`diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。**第一批已铺开**：`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB/850 页、印刷版 +1 页（823），`diagram_assets.py --check` 逐字节一致。**剩余**：按画法（结构重画 vs 逐字矢量化）决定后续铺开的规模上限。
+**现状**：阶段 1–4 判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧新增 `IMAGES` 判据——图片资源数 == 合并稿图片引用数，并且 `to_epub.py` 补了 `--resource-path`，EPUB 资源随包打入）；阶段 5 把两张图以图片形态入书出货：HTML +1.32%、EPUB −0.11%、标准版 PDF −1 页、印刷版 0 页，PDF 与 EPUB 两个出口校验、`diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。**第一批已铺开**：`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB/850 页、印刷版 +1 页（823），`diagram_assets.py --check` 逐字节一致。**剩余**：按画法（结构重画 vs 逐字矢量化）决定后续铺开的规模上限。
 **动作**：按 `docs/plan/diagram-upgrade/plan.md` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），
-先挑 2 张最拥挤的流程图改为 SVG，验证三个出口与既有门禁后再决定是否铺开。**前置评估已记**：收益与代价的五个实测读数（930 个 ```text 围栏、24,727 行、599 条图注、848 页 / 6.16 MB / 上限 12 MB）与「四项读数不过就停在试点」的判据见 `docs/plan/diagram-upgrade/design.md` §6.5。
+试点范围是 2 张最拥挤的流程图；三个出口与既有门禁通过后才铺开。**前置评估**：收益与代价的五个读数（930 个 ```text 围栏、24,727 行、599 条图注、848 页 / 6.16 MB / 上限 12 MB）与「四项读数不过就停在试点」的判据见 `docs/plan/diagram-upgrade/design.md` §6.5。
 **验收**：换图后 `diagrams.py`、`figures.py`、`verify_pdf.py`、`verify_epub.py` 均绿且
 每条新判据都有能红的用例；图号引用不变；`make.py check` 与 `deliver` 全绿。
 **事实位**：设计与计划在 `docs/plan/diagram-upgrade/design.md` 与 `docs/plan/diagram-upgrade/plan.md`；
@@ -163,7 +163,7 @@
 
 #### `plan-12` C 语言源码解析（源码树 → 书）
 
-**现状**：阶段 1–4 已落地（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）。**未做**阶段 5，而阶段 5 的门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑；`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程，否则只能拿合成样例自证，那正是验收要防的。
+**现状**：阶段 1–4 完成（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）。**未做**阶段 5，而阶段 5 的门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑；`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程，否则只能拿合成样例自证，那正是验收要防的。
 **动作**：还剩阶段 5：按 `docs/plan/c-language/plan.md` 用一棵真实 C 树跑 `digest.py → outline.py →
 chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 **验收**：`digest.py` 产出的 inventory 行数与 `cloc` 同档、包数与目录结构一致；`outline.py` 无异常
