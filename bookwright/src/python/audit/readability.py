@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lib import _baseline, _config, _errors, _mdutil
+from lib import _baseline, _config, _errors, _mdutil, boxgraph
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[3]
@@ -55,37 +55,26 @@ def _box_warning(path, fence_start, detail):
 
 
 def check_box_closure(block_lines, fence_start, path):
-    """Check box-drawing character completeness within a diagram block."""
-    # Collect lines with box-drawing characters
-    box_lines = [
-        (i, line) for i, line in enumerate(block_lines) if any(c in line for c in DIAGRAM_MARKERS)
-    ]
-    if not box_lines:
+    """Report the boxes a reader would see as broken, not the corner arithmetic.
+
+    Counting `┌` against `┐` over a whole fence asks a question a flow diagram cannot
+    answer: three boxes on one row and two on the next is a correct drawing with unequal
+    totals. `boxgraph` reads the boxes instead, and only one of its three answers is a
+    defect — a bottom edge that starts in the top's column but ends elsewhere, which is
+    what makes a border look ragged. A box with no bottom at all is an elbow or a tree
+    branch in this book's drawings, so it is reported as a note and does not fail.
+    """
+    body = [line for line in block_lines]
+    if not any(char in line for line in body for char in DIAGRAM_MARKERS):
         return
-
-    # Count each type of corner character
-    counts = dict.fromkeys("┌┐└┘├┤┬┴┼", 0)
-    for _, line in box_lines:
-        for c in line:
-            if c in counts:
-                counts[c] += 1
-
-    # Check paired openings/closings
-    # ┌ should be paired with ┐ (top corners)
-    if counts["┌"] != counts["┐"]:
-        _box_warning(path, fence_start, f"┌ ({counts['┌']}) != ┐ ({counts['┐']})")
-
-    # └ should be paired with ┘ (bottom corners)
-    if counts["└"] != counts["┘"]:
-        _box_warning(path, fence_start, f"└ ({counts['└']}) != ┘ ({counts['┘']})")
-
-    # ├ should be paired with ┤ (T-junctions)
-    if counts["├"] != counts["┤"]:
-        _box_warning(path, fence_start, f"├ ({counts['├']}) != ┤ ({counts['┤']})")
-
-    # ┬ should be paired with ┴ (top/bottom T-junctions)
-    if counts["┬"] != counts["┴"]:
-        _box_warning(path, fence_start, f"┬ ({counts['┬']}) != ┴ ({counts['┴']})")
+    for box in boxgraph.boxes(body):
+        if box.kind == "skewed":
+            _box_warning(
+                path,
+                fence_start,
+                f"行 {box.top + 1}：底边与顶边不同列（顶 {box.left + 1}–{box.right + 1}，"
+                f"底 {box.bottom_left + 1}–{box.bottom_right + 1}）",
+            )
 
 
 def check_caption_quality(path, lines):

@@ -41,12 +41,20 @@ class ReadabilityRulesTest(unittest.TestCase):
         self.mod.check_box_closure(["┌──┐", "│  │", "└──┘"], 5, "x.md")
         self.assertEqual(self.mod.warnings, [])
 
-    def test_each_unpaired_corner_is_named(self):
-        self.mod.check_box_closure(["┌──┐", "│  │", "└──┤", "┬──┴", "┌──┐"], 5, "x.md")
+    def test_a_bottom_that_ends_elsewhere_is_named(self):
+        self.mod.check_box_closure(["┌────┐", "│    │", "└───┘"], 5, "x.md")
         text = "\n".join(self.mod.warnings)
-        self.assertIn("└", text)  # └ != ┘
-        self.assertIn("├", text)  # ├ != ┤
-        self.assertTrue(self.mod.warnings)
+        self.assertIn("不同列", text)
+        self.assertEqual(len(self.mod.warnings), 1)
+
+    def test_three_boxes_above_two_is_not_a_warning(self):
+        drawn = ["┌──┐ ┌──┐ ┌──┐", "└──┘ └──┘ └──┘", "┌──────┐", "└──────┘"]
+        self.mod.check_box_closure(drawn, 5, "x.md")
+        self.assertEqual(self.mod.warnings, [])
+
+    def test_an_elbow_without_a_bottom_is_not_a_warning(self):
+        self.mod.check_box_closure(["    ┌──", " A ─┘  ", "    ▼"], 5, "x.md")
+        self.assertEqual(self.mod.warnings, [])
 
     def test_a_block_without_box_characters_is_ignored(self):
         self.mod.check_box_closure(["plain text", "more text"], 5, "x.md")
@@ -117,8 +125,8 @@ class ReadabilityRulesTest(unittest.TestCase):
 
     def test_box_counts_group_warnings_per_manuscript_file(self):
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
-        self.mod.check_box_closure(["┌──┐", "└──┤"], 3, path)
-        self.mod.check_box_closure(["┬──┴"], 9, path)
+        self.mod.check_box_closure(["┌────┐", "└───┘"], 3, path)
+        self.mod.check_box_closure(["┌────┐", "│    │", "└──────┘"], 9, path)
         self.mod.warnings.append("not a box warning")
         counts = self.mod.box_closure_counts(self.mod.warnings)
         self.assertEqual(counts, {"ch1-test.md": 2})
@@ -139,8 +147,8 @@ class ReadabilityRulesTest(unittest.TestCase):
     def test_a_rising_count_is_reported_and_fails(self):
         self._write_baseline({"ch1-test.md": 1})
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
-        self.mod.check_box_closure(["┌──┐", "└──┤"], 3, path)
-        self.mod.check_box_closure(["┬──┴"], 9, path)
+        self.mod.check_box_closure(["┌────┐", "└───┘"], 3, path)
+        self.mod.check_box_closure(["┌────┐", "│    │", "└──────┘"], 9, path)
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = self.mod.main([])
@@ -150,7 +158,7 @@ class ReadabilityRulesTest(unittest.TestCase):
     def test_a_warning_the_baseline_never_saw_fails(self):
         self._write_baseline({"other.md": 3})
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
-        self.mod.check_box_closure(["┌──┐", "└──┤"], 3, path)
+        self.mod.check_box_closure(["┌────┐", "└───┘"], 3, path)
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             self.assertEqual(self.mod.main([]), 1)
@@ -166,12 +174,12 @@ class ReadabilityRulesTest(unittest.TestCase):
 
     def test_update_baseline_records_the_current_counts(self):
         path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
-        self.mod.check_box_closure(["┌──┐", "└──┤"], 3, path)
+        self.mod.check_box_closure(["┌────┐", "└───┘"], 3, path)
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = self.mod.main(["--update-baseline"])
         self.assertEqual(code, 0, buffer.getvalue())
-        self.assertEqual(self.mod.load_box_baseline(), {"ch1-test.md": 2})
+        self.assertEqual(self.mod.load_box_baseline(), {"ch1-test.md": 1})
 
     def test_json_mode_carries_the_box_drawing_tally(self):
         buffer = io.StringIO()

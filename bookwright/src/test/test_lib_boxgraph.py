@@ -61,7 +61,9 @@ class BoxParseTest(unittest.TestCase):
         self.assertEqual(found[0].bottom_right, 4)
 
     def test_a_drawing_without_boxes_has_nothing_to_report(self):
-        self.assertEqual(self.mod.summary(["  A ──► B", "  │", "  ▼"]), {"closed": 0, "open": 0, "skewed": 0})
+        self.assertEqual(
+            self.mod.summary(["  A ──► B", "  │", "  ▼"]), {"closed": 0, "open": 0, "skewed": 0}
+        )
 
 
 if __name__ == "__main__":

@@ -91,9 +91,7 @@ def boxes(body: list[str]) -> list[Box]:
 
 def _has_bottom_at(body: list[str], box: Box) -> bool:
     """A bottom edge somewhere below in the same column, whatever its width."""
-    return any(
-        box.left < len(line) and line[box.left] in BOTTOMS for line in body[box.top + 1 :]
-    )
+    return any(box.left < len(line) and line[box.left] in BOTTOMS for line in body[box.top + 1 :])
 
 
 def defects(body: list[str]) -> list[Box]:
