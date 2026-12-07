@@ -114,7 +114,7 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
     """
     text = _fsutil.read_text(path)
     name = os.path.basename(path)
-    prose = _mdutil.strip_fences(text)
+    prose = _mdutil.prose_only(text)
     prose_lines = [line for line in prose.split("\n") if line.strip()]
     sentences = [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 6]
     paragraphs = [b for b in re.split(r"\n\s*\n", prose) if b.strip()]

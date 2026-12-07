@@ -162,6 +162,26 @@ class ProseShapeTest(unittest.TestCase):
         self.assertIn("后面。", stripped)
         self.assertNotIn("class A", stripped)
 
+    def test_prose_only_drops_the_lines_that_are_not_sentences(self):
+        text = (
+            "# 第1章 标题\n\n"
+            "正文一句。正文二句。\n\n"
+            "| 变更点 | 之前 → 现在 |\n|---|---|\n| a | b；c 与 d |\n\n"
+            "**图 1-1: 图注说明。**\n\n"
+            "<!-- 源：A.java:1-2 -->\n\n"
+            "> 引用的一句。\n"
+        )
+        prose = self.mdutil.prose_only(text)
+        self.assertIn("正文一句。", prose)
+        self.assertIn("引用的一句。", prose)
+        for absent in ("变更点", "图 1-1", "源：", "# 第1章"):
+            self.assertNotIn(absent, prose, absent)
+
+    def test_prose_only_can_drop_blockquotes_too(self):
+        prose = self.mdutil.prose_only("> 引用。\n\n正文。", keep_blockquotes=False)
+        self.assertNotIn("引用", prose)
+        self.assertIn("正文。", prose)
+
     def test_a_sentence_split_keeps_no_leading_space(self):
         parts = self.mdutil.sentence_split_re().split("第一句。 第二句！")
         self.assertEqual([part.strip() for part in parts if part.strip()], ["第一句。", "第二句！"])

@@ -249,6 +249,32 @@ def strip_fences(text: str) -> str:
     return FENCE_BLOCK_RE.sub("", text)
 
 
+def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
+    """The text reduced to prose paragraphs, for sentence-level measurement.
+
+    A sentence counter that reads table rows, headings, figure captions or HTML comments
+    is measuring the layout, not the writing: a version-change table with 45 rows reports
+    as dozens of "sentences", and one glued heading adds a long one for free. Those lines
+    stay in the file (they are read as a table, a heading or a caption, never as a
+    sentence), so they are removed here before anything is split.
+    """
+    out: list[str] = []
+    for line in strip_fences(text).split("\n"):
+        if not line.strip():
+            out.append("")
+            continue
+        if HEADING_PREFIX_RE.match(line) or TABLE_PREFIX_RE.match(line):
+            continue
+        if line.lstrip().startswith("<!--") or line.lstrip().startswith("-->"):
+            continue
+        if FIGURE_CAPTION_RE.match(line.strip()):
+            continue
+        if not keep_blockquotes and line.lstrip().startswith(">"):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def table_start(lines: list[str], index: int) -> bool:
     """Whether `lines[index]` opens a table: a header row followed by its separator."""
     return (

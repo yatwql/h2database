@@ -59,8 +59,13 @@ class CannotCompare(RuntimeError):
 
 
 def fence_stripped(text: str) -> str:
-    """Prose only: fenced blocks carry code, and code is not what this compares."""
-    return _mdutil.strip_fences(text)
+    """Prose only: the same reduction the prose gate measures sentences on.
+
+    One authority for "what is a sentence here" — `lib._mdutil.prose_only` drops fenced
+    blocks, table rows, headings, captions and HTML comments, so the before/after ratio
+    this tool prints is the ratio `prose_quality` reports, not a second definition of it.
+    """
+    return _mdutil.prose_only(text)
 
 
 def sentences(text: str) -> list[str]:
