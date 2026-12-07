@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 224`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 226`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -56,6 +56,8 @@
 | rf-219 | **Type3 码位列表不设上限**：`_stages` 把缺字形字符全部拼进产物块结尾一行，字体异常时可能刷屏 | **判据**：面向人的一行输出要有长度上限，其余进日志 | **已修复**：`_stages._weld_line()` 用 `WELD_GLYPHS_MAX = 6` 截断并追加「等 N 个」；两条用例（超长被截断并计数、短列表整串输出）钉住 | 判据缺口见该行的判据栏 |
 | rf-222 | **五个源文件越过 `file_length` 的提醒线，台账里没有对应说明**：`render/pdf_font_merge.py` 997、`lib/_config.py` 975、`audit/doc_drift.py` 925、`render/verify_pdf.py` 854、`render/to_html.py` 807；两份测试也越过 900（`test_make.py` 1053、`test_app_tui_interaction.py` 968）。门禁只告警不判红，于是「为什么长、要不要拆」没有留下判断 | **判据**：越过提醒线的文件要么拆分，要么在台账写明保留理由（同 `rf-216` 对 `diagram_assets.py` 的处理） | **已修复**：`_config`、`doc_drift`、`verify_pdf`、`to_html` 四个记录保留理由（见 `technical.md` 的「文件长度的保留理由」）；`render/pdf_font_merge.py` 已拆（997 → 650，另出 `pdf_font_plan.py` 121 与 `pdf_font_program.py` 268，用例迁到 `test_render_pdf_font_program.py`）；两份超 900 行的测试模块也已拆：`test_make.py` 1053 → 573（另出 `test_make_failure_paths.py` 302、`test_make_commands.py` 201、`_make_cases.py` 31）、`test_app_tui_interaction.py` 968 → 717（另出 `test_app_tui_reporting.py` 155、`test_app_tui_settings.py` 137），类块逐字节迁移、`TAGS` 与守卫不变 | 实测：拆分后 `src/test` 最长 717 行、`src/python` 最长 975（`_config`）；`pytest` 两份合计 87 + 98 passed；`make.py check` 40 步 OK
 | rf-223 | **`lib/metrics.py:207` 的「单薄小节」阈值 200 字写在代码里**：`thin_sections` 这个读数用它判定，而它不经配置——与 `rf-220` 同一类问题，换一本书「多短算单薄」就无从调整 | **判据**：读数用的阈值来自配置或基线，代码里只出现读取与比较 | **已修复**：`lib/metrics.py` 新增 `THIN_SECTION_CHARS = 200` 与 `thin_section_chars()`（读 `[toolchain] thin_section_chars`，缺省走同一常量），`_thin_sections()` 改为比较该读数；`base.json` 声明键、`config-schema` 登记、`how-to-config.md` §2.4 一行说明；`audit/compare.py` 的表头不再写死 200，改为打印同一读数；用例 `ThinSectionThresholdTest` 在把比较改回字面量时失败（反向验证过） | 实测：`grep -nE \"< ?[0-9]{3,}\" src/python/lib/*.py` 命中该行；同批扫到的 `render/to_html.py:736` 的 `rect.top <= 120` 是版式常量、`lib/_mdtable.py` 的 0–100 是取值范围校验，二者不属于此类 |
+| rf-224 | **产物就地写入，任何读者都可能读到半个文件**：`to_pdf`/`print_pdf` 直接写 `dist/<名>.pdf`，焊接器再在它旁边放一个 `.merged-fonts.tmp`；一次 `ls` 就看到 print PDF 是 9.78 MB、旁边躺着 6.29 MB 的临时文件，而它其实正在写——门禁、快照、`verify_pdf` 若在此刻读，量到的是半成品（此前的 `stability` 假漂移、8.63 MB 误报都属同一形状） | **判据**：产物要么完整存在，要么不存在；中间态只允许出现在临时名上 | **待处理**：`render/` 的两条 PDF 路径改为写 `<名>.pdf.tmp` 后 `os.replace` 落位，焊接器同样只对临时名操作；`verify_pdf`/`stability` 遇到 `.tmp` 一律忽略；补一条用例：写入过程中目标名不存在 | 实测：10:08 的 `ls` 读数与 10:09 的 `verify_print` 读数（6.27 MB）相差 3.5 MB |
+| rf-225 | **四章的「首句结论率」停在重记后的低位**：第4章 97.3、第5章 91.4、第9章 53.4、第10章 43.3（第9、10 两章尤其低），原因是此前把图注上方的引子段搬到图注之上，段落首句成了指路句而非结论句；读数已按当时状态重记，所以门禁是绿的 | **判据**：章节正文的首句应当是结论，图注引子属于图，不该占据段首 | **待处理**：逐章把「如图 X 所示，……」类引子改写成「结论先行、图作佐证」的句子（第9、10 两章优先），改完复跑 `comprehension` 并把基线按新读数收紧（棘轮只许升） | 实测：`baselines/comprehension.json` 上述四章的首句结论率与术语定义率 |
 
 ### H3 — 持续监控：兼容残留
 
