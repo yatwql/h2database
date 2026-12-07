@@ -24,6 +24,7 @@
       "toolchain.content_profile": "audit/content_volume.py",
       "toolchain.coverage_fail_under": "audit/health.py",
       "toolchain.coverage_min_per_file": "lib/_coverage.py",
+      "toolchain.coverage_file_tolerance": "lib/_coverage.py",
       "toolchain.epub_max_mb": "render/verify_epub.py",
       "toolchain.epub_size_ratio": "audit/content_volume.py",
       "toolchain.font_stack_mono": "render/html_shell.py",

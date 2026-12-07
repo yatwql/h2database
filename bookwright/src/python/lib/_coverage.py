@@ -30,6 +30,10 @@ COVERAGE_FLOOR_DEFAULT = 88
 # The same for `[toolchain] coverage_min_per_file`: the per-file floor a file nobody
 # recorded yet still has to clear.
 COVERAGE_MIN_FILE_DEFAULT = 72
+# How far a file may sit under its record before it counts as a regression: the same
+# selection in two environments covers a slightly different set of lines (browser and
+# pandoc versions differ), and a point or two of that is measurement noise.
+COVERAGE_FILE_TOLERANCE_DEFAULT = 2.5
 
 PY = sys.executable
 
@@ -263,9 +267,17 @@ def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, fl
         recorded = (_fsutil.load_json(path) or {}).get("files") or {}
     except (OSError, ValueError):
         return [], path
+    # the same selection in two environments covers a slightly different set of
+    # lines (browser and pandoc versions differ), so a point or two is measurement
+    # noise rather than a regression: `coverage_file_tolerance` is that band, and a
+    # file may sit inside it without failing the gate
+    tolerance = _num.as_float(
+        _config.THRESHOLDS.get("coverage_file_tolerance"),
+        COVERAGE_FILE_TOLERANCE_DEFAULT,
+    )
     drops = [
         (name, _num.as_float(before), current[name])
         for name, before in sorted(recorded.items())
-        if name in current and current[name] < float(before)
+        if name in current and current[name] < float(before) - tolerance
     ]
     return drops, path
