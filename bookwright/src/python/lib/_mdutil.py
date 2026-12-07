@@ -254,6 +254,8 @@ IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]*\)$")
 LABEL_ONLY_RE = re.compile(r"^\*\*[^*]{1,20}\*\*\s*[:：]?\s*$")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 # a line that is one list item or one blockquote line: each is a unit of its own
+# four or more leading spaces: a Markdown indented code block
+INDENTED_CODE_RE = re.compile(r"^(?: {4,}|\t)")
 LIST_OR_QUOTE_RE = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>)")
 TERMINALS = ("。", "！", "？", "；", "：", "…", "」", "）", "、", ".", "!", "?", ";", ":")
 
@@ -271,6 +273,10 @@ def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
     for line in strip_fences(text).split("\n"):
         if not line.strip():
             out.append("")
+            continue
+        # an indented line is a code block in Markdown, not prose: an ASCII diagram ladder
+        # drawn at 20 spaces of indent is measured as a sentence otherwise
+        if INDENTED_CODE_RE.match(line) and not LIST_OR_QUOTE_RE.match(line):
             continue
         if HEADING_PREFIX_RE.match(line) or TABLE_PREFIX_RE.match(line):
             continue
@@ -399,11 +405,11 @@ def fence_mask(lines: list[str]) -> list[bool]:
     return mask
 
 
-
 # A figure source written as a picture: `![alt](path)` on a line of its own. The
 # renderer and the diagram gate read the same rule, so neither can drift from the
 # other about what counts as an image figure.
 IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
+
 
 def display_width(text: str) -> int:
     """Print width in columns: East-Asian wide/fullwidth characters take two.

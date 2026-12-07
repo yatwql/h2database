@@ -31,7 +31,7 @@
 
 **现状**：逐章读数已进 `prose_quality`（每章一行），红线取 `style.json [prose] chapter_long_ratio_max`，各章记录在 `books/<书标识>/baselines/prose_chapters.json` 且只许降。已完成首批拆句（`ch6-2`，读数与改动见该章 long-ratio 记录），全书综合仍低于目标，其余章按门禁的逐章表排序推进
 
-**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，逐章目标 ≤ 22%。目标之所以不看“红线达标”：综合分把长句比线性映射到 0–100（`style.json [prose] long_ratio_good/bad` = 8/30），24% 的长句比只值约 28 分，因此每章都要下移到 18% 以下，分数才会动；③每次改完过 `scripts/check-content-edit.sh`（事实比对 + 术语定义 + 图注引用 + 论断），并用 `prose_quality --update-baseline` 收紧逐章棘轮
+**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，逐章目标 ≤ 22%。分数只对正文章（文件名 `ch*`）取平均，附录不在关键路径上，先做正文；目标之所以不看“红线达标”：综合分把长句比线性映射到 0–100（`style.json [prose] long_ratio_good/bad` = 8/30），24% 的长句比只值约 28 分，因此每章都要下移到 18% 以下，分数才会动；③每次改完过 `scripts/check-content-edit.sh`（事实比对 + 术语定义 + 图注引用 + 论断），并用 `prose_quality --update-baseline` 收紧逐章棘轮
 
 **验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
 
