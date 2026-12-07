@@ -150,6 +150,7 @@ JdbcStatement.executeQuery(sql)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：jdbc/JdbcStatement.java:82-82 -->
 JDBC 层各组件职责与调用关系
                         │
   ┌──────────────────────────────────────────────────────────────┐
@@ -771,6 +772,7 @@ prepareCommand(sql) 执行流程
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/engine/SessionLocal.java:560-560 -->
 锁在 Session 方法调用链中的传递路径
                         │
   ┌───────────────────────────────────────────────────────────────────┐
@@ -874,6 +876,7 @@ prepareLocal() 的两种执行路径
 **图 7-16: prepareLocal 快慢路径对比**
 
 ```text
+<!-- 源：org/h2/engine/SessionLocal.java:622-622 -->
 Parser.prepareCommand(sql)
   │
   ├─ SELECT / TABLE / VALUES / WITH → parseQuery()  → Select
@@ -3289,6 +3292,7 @@ public Value getValue(SessionLocal session) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/expression/ExpressionColumn.java:272-272 -->
                         │
   阶段 1: 编译期 — ExpressionColumn.mapColumns()
                         │

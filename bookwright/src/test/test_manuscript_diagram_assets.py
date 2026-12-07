@@ -328,11 +328,17 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual(self.read(), before)
         self.assertIn("写 0 / 移动 0", out)
 
-    def test_a_citation_in_the_prose_is_not_promoted_to_the_figures_provenance(self):
-        # a per-row citation answers "where is this one line", not "what does this figure
-        # render": stamped into the tag it becomes a claim `figure_facts` trusts and
-        # nobody checked, so the figure is skipped and the file is not touched
-        before = "**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 一段。\n\n```text\n┌───┐\n└───┘\n```\n"
+    def test_the_ascii_form_writes_the_range_the_lead_in_names(self):
+        # a fence that declares nothing takes the one range the paragraph above it names:
+        # a figure rewritten by this command must not come back untraced (plan-45)
+        self.write("**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 一段。\n\n```text\n┌───┐\n└───┘\n```\n")
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 1", out)
+        self.assertIn("<!-- 源：pkg/A.java:4-9 -->", self.read())
+
+    def test_the_ascii_form_refuses_a_lead_in_that_names_two_ranges(self):
+        before = "**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 与 `pkg/B.java:1-2`。\n\n```text\n┌───┐\n└───┘\n```\n"
         self.write(before)
         code, out = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out)

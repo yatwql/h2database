@@ -153,6 +153,12 @@ version = "2.5.259-SNAPSHOT"
 package_prefix = "org.h2"
 languages = ["java"]
 
+[figures]
+# 图出处棘轮：列在这里的章，缺 `源：` 行的图判红（`figure_facts --require-provenance`）。
+# 一章的图全部标好才加进来，没加进来的章只报读数；判据与补齐命令见
+# `docs/plan/figure-provenance/plan.md`。
+provenance_required = []
+
 [toolchain]
 # 禁用词表：凡只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
 book_vocabulary = [

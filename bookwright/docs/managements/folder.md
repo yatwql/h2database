@@ -223,6 +223,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
 | `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
+| `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人） |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
@@ -392,6 +393,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_content_volume_branches.py` | content_volume: what it reads, what it refuses, and how it reports. |
 | `test_manuscript_renumber_figures.py` | 图号重排工具：按阅读顺序改正图号与引用、不碰图形里的数字、校验不过就不写。 |
 | `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
+| `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |

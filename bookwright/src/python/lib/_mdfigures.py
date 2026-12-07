@@ -123,6 +123,142 @@ def statement_row(line: str) -> bool:
     return source_range(line) is not None or carries_omission(line)
 
 
+def provenance_row(body: list[str]) -> tuple[str, int, int] | None:
+    """The range a fence body declares, or None: the first `源：…` row it carries."""
+    for row in body:
+        declared = source_range(row)
+        if declared:
+            return declared
+    return None
+
+
+def figure_blocks(lines: list[str]) -> list[dict]:
+    """Every captioned drawing in one file: its label, its caption and its fence body.
+
+    The two sides of provenance ask the same question — *which fence is this figure* —
+    so they get one answer: `owned_fence`, the ownership the asset writer already uses.
+    A block whose caption owns no `text` fence is not a figure here, and that is the
+    point: a caption over a `java` listing owns a quotation, not a drawing, and a `源：`
+    row written into it would change the code the book prints. `audit/figure_facts.py`
+    judges these blocks and `manuscript/figure_provenance.py` writes into them, so the
+    row lands in the fence the gate reads it back from. `caption`/`fence` are 0-based.
+    """
+    out: list[dict] = []
+    for index, line in enumerate(lines):
+        found = CAPTION_RE.match(line.strip())
+        if found is None:
+            continue
+        fence, _reason = owned_fence(lines, index)
+        if fence is None:
+            continue
+        start, _end, body = fence
+        out.append({"figure": found.group(1), "caption": index, "fence": start, "body": body})
+    return out
+
+
+# Why the text around a figure does not name one range: two coordinates is a choice a
+# writer makes, none is nothing to write. The words are the report's words.
+CANDIDATE_MANY = "多候选"
+CANDIDATE_NONE = "无候选"
+
+
+def candidate_range(
+    lines: list[str], caption: int, fence: int, suffixes: tuple[str, ...]
+) -> tuple[tuple[str, int, int] | None, str]:
+    """The one source range the text around a figure states, or why there is none.
+
+    Three places are read, in the order a writer would look: the caption (it often
+    carries `（见 Widget.java:12-34）`), the paragraph immediately above the fence (the
+    lead-in), and — only when those name no range — the `###` section the figure sits
+    in. A place that names two coordinates is reported as `多候选`: which one the
+    drawing renders is a decision, and a tag invented from a coin flip is a claim
+    `audit/figure_facts.py` would then trust. One coordinate is enough to write a tag;
+    a single-line citation becomes the one-line range it is, not the declaration it
+    happens to sit in.
+
+    `suffixes` is the book's `[sources].suffixes`: a coordinate is what the book
+    analyses, so a book that declares no language has no coordinate to read.
+    """
+    if not suffixes:
+        return None, CANDIDATE_NONE
+    pattern = _mdutil.source_span_re(tuple(suffixes))
+    near = _distinct(
+        [
+            *_coordinates(lines[caption], pattern),
+            *_coordinates(_lead_in(lines, caption, fence), pattern),
+        ]
+    )
+    if len(near) > 1:
+        return None, CANDIDATE_MANY
+    if near:
+        return near[0], ""
+    far = _distinct(_coordinates(_section_prose(lines, caption), pattern))
+    if len(far) > 1:
+        return None, CANDIDATE_MANY
+    if far:
+        return far[0], ""
+    return None, CANDIDATE_NONE
+
+
+def _coordinates(text: str, pattern: re.Pattern[str]) -> list[tuple[str, int, int]]:
+    """Every `Widget.java:12`/`Widget.java:12-20` in a piece of text, in reading order."""
+    out: list[tuple[str, int, int]] = []
+    for found in pattern.finditer(text):
+        start = int(found.group("start"))
+        end = int(found.group("end") or start)
+        out.append((found.group("path"), start, end))
+    return out
+
+
+def _distinct(ranges: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
+    """The ranges in order, without repeats: the same citation twice is one candidate."""
+    out: list[tuple[str, int, int]] = []
+    for item in ranges:
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def _lead_in(lines: list[str], caption: int, fence: int) -> str:
+    """The paragraph immediately above the fence: the prose the drawing follows."""
+    rows: list[str] = []
+    for index in range(fence - 1, caption, -1):
+        if not lines[index].strip():
+            if rows:
+                break
+            continue
+        rows.append(lines[index])
+    rows.reverse()
+    return "\n".join(rows)
+
+
+def _section_prose(lines: list[str], caption: int) -> str:
+    """The prose of the `###` section a figure sits in, its fenced blocks left out.
+
+    The section scope is the last resort of `candidate_range`, so it is read as prose
+    only: a coordinate inside a listing or a drawing says where *that row* came from,
+    which is not what the figure renders.
+    """
+    headings = _mdutil.heading_lines(lines)
+    enclosing = None
+    for index, level, _title in headings:
+        if index >= caption:
+            break
+        enclosing = (index, level)
+    if enclosing is None or enclosing[1] != 3:
+        return ""
+    start = enclosing[0]
+    end = len(lines)
+    for index, level, _title in headings:
+        if index > start and level <= 3:
+            end = index
+            break
+    mask = _mdutil.fence_mask(lines)
+    return "\n".join(
+        row for index, row in enumerate(lines[start + 1 : end], start + 1) if not mask[index]
+    )
+
+
 def _ascii_only(text: str) -> tuple[str, dict[str, int]]:
     """`ascii` form: no picture line survives, and nothing else is touched.
 

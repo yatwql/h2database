@@ -100,6 +100,7 @@
       "editing.elements.term_pairs.min_items": "audit/editorial.py",
       "editing.elements.term_pairs.section": "lib/_editorial.py",
       "editing.profile.name": "lib/_editorial.py",
+      "figures.provenance_required": "lib/_config.py",
       "llm.ingest_prose": "lib/_config.py",
       "paths.baselines": "lib/_config.py",
       "paths.book": "lib/_config.py",

@@ -421,21 +421,24 @@ def states_by_figure() -> dict[tuple[str, str], str]:
     }
 
 
-def provenance_of(body: list[str]) -> tuple[str, int, int] | None:
-    """The source range the figure's fence already declares, or None.
+def figure_range(
+    lines: list[str], caption: int, start: int, body: list[str]
+) -> tuple[str, int, int] | None:
+    """The range to write into a fence: the row it declares, else the one it is given.
 
-    One place counts: a `<!-- 源：File.java:12-20 -->` row the fence carries, so a second
-    run keeps it and a range a person wrote by hand is honoured. A `File.java:12-20`
-    citation in the lead-in prose or in the drawing is *not* provenance: it answers
-    "where is this one line", not "what does this figure render". `audit/figure_facts.py`
-    trusts the tag to judge the figure's contents, so promoting a per-row citation would
-    make a claim nobody checked — the figure is skipped instead.
+    A fence that already carries `<!-- 源：… -->` keeps it, so a second run is a no-op and
+    a range a person wrote by hand is honoured. A fence without one takes the range its
+    caption, lead-in or section names — never a per-row citation out of the drawing:
+    those say where one row came from, and `audit/figure_facts.py` trusts a tag as "what
+    this figure renders".
     """
-    for row in body:
-        found = _mdfigures.source_range(row)
-        if found:
-            return found
-    return None
+    declared = _mdfigures.provenance_row(body)
+    if declared is not None:
+        return declared
+    candidate, _reason = _mdfigures.candidate_range(
+        lines, caption, start, tuple(_config.source_suffixes())
+    )
+    return candidate
 
 
 def ascii_body(body: list[str], provenance: tuple[str, int, int]) -> list[str]:
@@ -531,15 +534,17 @@ def regenerate_ascii(target: str | None = None) -> int:
     """Rewrite every fence body in place, and move the drawings a reader cannot find.
 
     Two things happen per caption, and both are stated rather than invented: the body is
-    re-emitted with the source range its fence already declares, and a drawing the state
-    machine calls `movable` is moved up under its caption so a reader meets the picture
-    where the numbering says it is. A figure whose fence declares no range is left
-    untouched and reported — a remainder is not a failure, and a `File.java:12-20` cited
-    in the prose is not a range this command may promote into the tag. Only the prose
-    changes place: the picture line and the fallback marker above the fence travel with
-    the drawing, untouched. A block the machine calls something else (a bridge paragraph,
-    a listing) is never restructured: the prose says which way it points, and a rewrite
-    that guesses is worse than the shape it found.
+    re-emitted with the source range it declares, and a drawing the state machine calls
+    `movable` is moved up under its caption so a reader meets the picture where the
+    numbering says it is. A fence that declares no range takes the one its caption or
+    lead-in names (`_mdfigures.candidate_range`), so a rewritten figure is never born
+    untraced; a figure whose surroundings name none, or name two, is left untouched and
+    reported — a remainder is not a failure, and a coordinate drawn from an ambiguous
+    paragraph is a claim nobody checked. Only the prose changes place: the picture line
+    and the fallback marker above the fence travel with the drawing, untouched. A block
+    the machine calls something else (a bridge paragraph, a listing) is never
+    restructured: the prose says which way it points, and a rewrite that guesses is worse
+    than the shape it found.
     """
     states = states_by_figure()
     written = moved = failed = 0
@@ -560,7 +565,7 @@ def regenerate_ascii(target: str | None = None) -> int:
                 skips.append((reason, figure, name))
                 continue
             start, end, body = fence
-            provenance = provenance_of(body)
+            provenance = figure_range(lines, index, start, body)
             if provenance is None:
                 skips.append(("no-source-range", figure, name))
             else:

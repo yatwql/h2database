@@ -202,7 +202,7 @@ STEPS: list[Step] = [
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
     ("content_contract", "audit/content_contract.py", (), "verify"),
     ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
-    ("figure_facts", "audit/figure_facts.py", (), "verify"),
+    ("figure_facts", "audit/figure_facts.py", ("--require-provenance",), "verify"),
     ("versions", "audit/version_consistency.py", (), "verify"),
     ("typecheck", "audit/typecheck.py", (), "verify"),
     ("portability", "audit/portability.py", (), "verify"),
