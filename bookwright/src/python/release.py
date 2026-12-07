@@ -254,6 +254,33 @@ def version_problems(branch: str, version: str) -> list[str]:
     return problems
 
 
+ARCHIVE_SCRIPT = os.path.join("core", "docs_archive.py")
+
+
+def changelog_section(version: str) -> bool:
+    """Whether the changelog carries the `## [X.Y]` section archiving will file away."""
+    path = os.path.join(_config.DOCS_DIR, "managements", "changelog.md")
+    try:
+        text = _fsutil.read_text(path)
+    except OSError:
+        return False
+    return f"## [{version}]" in text
+
+
+def archive_release(version: str) -> int:
+    """File the released version's ledger, plans and changelog into docs/archive.
+
+    A release that leaves them in the live documents is half done: the next cycle reads
+    a backlog that has already shipped. The step is part of publish, not a note in a
+    manual, because a step that only exists in a manual is a step that gets skipped.
+    """
+    script = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python", ARCHIVE_SCRIPT)
+    proc = subprocess.run(
+        [PY, script, "--version", version], cwd=repo_root(), check=False
+    )
+    return proc.returncode
+
+
 def cmd_publish(args: argparse.Namespace) -> int:
     if tree_is_dirty() and not args.allow_dirty:
         print("error: working tree is dirty; commit first or pass --allow-dirty", file=sys.stderr)
@@ -267,9 +294,18 @@ def cmd_publish(args: argparse.Namespace) -> int:
     if code != 0:
         print("error: the release gate failed; nothing was recorded", file=sys.stderr)
         return code
-    target = write_manifest(args.title)
     version = release_version()
+    if not changelog_section(version):
+        print(
+            f"error: 变更日志缺少 `## [{version}]` 段；归档无从迁出，先写发布说明", file=sys.stderr
+        )
+        return 2
+    target = write_manifest(args.title)
     print(f"manifest : {os.path.relpath(target, repo_root())}")
+    if archive_release(version) != 0:
+        print("error: 归档失败；标签提示不给，免得台账留在在办", file=sys.stderr)
+        return 1
+    print('archived : docs/archive/')
     print(f'next     : git tag -a v{version} -m "{args.title or "release"}" && git push --tags')
     return 0
 
