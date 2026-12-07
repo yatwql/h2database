@@ -529,7 +529,7 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
         ▼
    MVMap.operate(101, value, TxDecisionMaker)
         │
-   ┌────┴──────────────────────────────────────┐
+   ┌────┴───────────────────────────────────────┐
    ▼ 1. logAndDecideToPut                       │
  Undo Log 子映射 undoLogs[txId]:                │
    key   = (txId << 40) | logId=0               │

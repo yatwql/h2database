@@ -22,6 +22,7 @@ STANDALONE = frozenset(
         "manuscript/diagram_assets.py",
         "manuscript/renumber_figures.py",  # write/verify picture assets from their ASCII fences
         "manuscript/renumber.py",  # per-edition chapter renumbering
+        "manuscript/repair_boxes.py",  # push a ragged box edge back onto its own wall
         # rendering on demand
         "render/print_pdf.py",  # render the print edition alone
         "render/pdf_from_html.py",  # HTML -> PDF without rebuilding the HTML

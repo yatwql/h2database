@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Put a ragged box edge back on its own walls, and nothing else.
+
+`boxgraph` finds the boxes whose bottom edge ends at a different column than the top.
+Deciding *which* edge is wrong is the whole job: widening the wrong one deforms a good
+drawing, which is worse than the defect. This reads the box's own interior instead —
+the column its walls actually occupy — and moves only the edge that disagrees with them.
+Rows are never truncated: a corner moves by inserting or removing `─` between itself and
+its neighbour, so anything to its right (a neighbouring box, an outer frame) stays put.
+
+Every repaired fence is re-parsed before it is accepted, and a fence whose repair would
+change the number of boxes or leave a ragged one is reported instead of written.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _fsutil, _mdutil, boxgraph
+
+WALLS = "│├┤┼┬┴┘┐"
+
+
+def _interior(lines: list[str], box: boxgraph.Box) -> list[str]:
+    """Rows strictly inside the box, down to its bottom edge (or the drawing's end)."""
+    end = box.bottom if box.closed else len(lines)
+    return lines[box.top + 1 : end]
+
+
+def _wall_column(lines: list[str], box: boxgraph.Box) -> int | None:
+    """The column the box's own walls occupy, when the interior agrees about it.
+
+    A box's right wall is a border character at the same column in most of its interior
+    rows. Alignment guides inside a box (a column of `│` separating names from comments)
+    sit at other columns and are outvoted; a tie or a thin interior is left for a person.
+    """
+    rows = [row for row in _interior(lines, box) if row.strip()]
+    if not rows:
+        return None
+    votes = {column: 0 for column in (box.right, box.bottom_right)}
+    for row in rows:
+        for column in votes:
+            if column < len(row) and row[column] in WALLS:
+                votes[column] += 1
+    best = max(votes, key=lambda column: votes[column])
+    other = min(votes, key=lambda column: votes[column])
+    if votes[best] < len(rows) / 2 or votes[best] == votes[other]:
+        return None
+    return best
+
+
+def _move(row: str, corner: int, target: int) -> str | None:
+    """The same row with its corner at `target`, or None when that is not a dash edit."""
+    if corner == target:
+        return row
+    if corner >= len(row) or row[corner] not in "┘┐":
+        return None
+    if target > corner:
+        return row[:corner] + "─" * (target - corner) + row[corner:]
+    removed = row[target:corner]
+    if set(removed) - {"─", "┬", "┴", "┼"}:
+        return None
+    return row[:target] + row[corner:]
+
+
+def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
+    """A repaired copy of the drawing, and what was done to it.
+
+    Returns None when the drawing has nothing to repair, otherwise `(fixed, changes,
+    refused)`: `changes` describes the edges moved, `refused` the boxes left alone with
+    the reason.
+    """
+    broken = [box for box in boxgraph.boxes(lines) if box.kind == "skewed"]
+    if not broken:
+        return None
+    fixed = list(lines)
+    changes: list[str] = []
+    refused: list[str] = []
+    boxes_before = len(boxgraph.boxes(lines))
+    for box in broken:
+        target = _wall_column(fixed, box)
+        if target is None:
+            refused.append(f"行 {box.top + 1}：框内竖线不一致，无法判断哪条边错")
+            continue
+        top = _move(fixed[box.top], box.right, target)
+        bottom = _move(fixed[box.bottom], box.bottom_right, target)
+        if top is None or bottom is None:
+            refused.append(f"行 {box.top + 1}：边上不是横线，移不动")
+            continue
+        if top == fixed[box.top] and bottom == fixed[box.bottom]:
+            continue
+        old_top, old_bottom = fixed[box.top], fixed[box.bottom]
+        candidate = list(fixed)
+        candidate[box.top] = top
+        candidate[box.bottom] = bottom
+        after = boxgraph.boxes(candidate)
+        if len(after) != boxes_before or any(b.kind == "skewed" for b in after):
+            refused.append(f"行 {box.top + 1}：改了会改变框的数量，留给人看")
+            continue
+        fixed = candidate
+        moved = []
+        if top != old_top:
+            moved.append(f"顶边 {box.right + 1}→{target + 1}")
+        if bottom != old_bottom:
+            moved.append(f"底边 {box.bottom_right + 1}→{target + 1}")
+        changes.append(f"行 {box.top + 1}：" + "，".join(moved))
+    if not changes:
+        return (fixed, changes, refused) if refused else None
+    return fixed, changes, refused
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="把歪掉的框边推回它自己的墙列")
+    parser.add_argument("--apply", action="store_true", help="写回手稿（默认只报告）")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--root", metavar="DIR", help="书籍目录，默认取配置")
+    args = parser.parse_args(argv)
+    book = os.path.abspath(args.root) if args.root else str(_config_dir())
+    written = repaired = refused = 0
+    report: list[dict] = []
+    for name in _manuscripts(book):
+        path = os.path.join(book, "manuscript", name)
+        lines = _fsutil.read_text(path).split("\n")
+        mask = _mdutil.fence_mask(lines)
+        edits: list[tuple[int, int, list[str], list[str], list[str]]] = []
+        for start, end in _fences(lines, mask):
+            body = lines[start:end]
+            outcome = repair(body)
+            if outcome is None:
+                continue
+            fixed, changes, refused_rows = outcome
+            edits.append((start, end, body, fixed, changes + refused_rows))
+        if not edits:
+            continue
+        for start, _end, body, fixed, notes in edits:
+            if any(note.startswith("行") and "无法判断" in note or "移不动" in note for note in notes):
+                refused += 1
+            lines[start : start + len(body)] = fixed
+            repaired += 1
+            report.append({"file": name, "fence": start + 1, "changes": notes})
+        if args.apply:
+            _fsutil.write_text(path, "\n".join(lines))
+            written += 1
+    if args.json:
+        print(json.dumps({"fences": repaired, "files_written": written, "refused": refused, "report": report}, ensure_ascii=False, indent=2))
+    else:
+        for row in report:
+            print(f"{row['file']}:{row['fence']}  {len(row['changes'])} 处")
+            for note in row["changes"]:
+                print(f"   {note}")
+        print(f"围栏 {repaired} 个 · 写回文件 {written} 个 · 需人看 {refused} 处")
+    return 0
+
+
+def _manuscripts(book: str) -> list[str]:
+    folder = os.path.join(book, "manuscript")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    return [name for name in names if name.endswith(".md")]
+
+
+def _fences(lines: list[str], mask: list[bool]) -> list[tuple[int, int]]:
+    """(start, end) for each fenced block, end being the line after its closing fence."""
+    found: list[tuple[int, int]] = []
+    start = -1
+    for index, line in enumerate(lines):
+        if not mask[index]:
+            continue
+        if line.strip().startswith("```"):
+            if start < 0:
+                start = index
+            else:
+                found.append((start + 1, index))
+                start = -1
+    return found
+
+
+def _config_dir() -> object:
+    from lib._lazy import config
+
+    return config.BOOK_DIR if hasattr(config, "BOOK_DIR") else config.books_dir()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

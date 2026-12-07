@@ -284,7 +284,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
    │ Node A (NonLeaf)     │                     │ Node B (NonLeaf)     │
    │ keys: ["d","g","j"]  │                     │ keys: ["p","r"]      │
    │ children: 4 subtrees │                     │ children: 3 subtrees │
-   └──┬─────┬─────┬─────┬─┘                     └──┬─────┬─────┬──────┘
+   └──┬─────┬─────┬─────┬─┘                     └──┬─────┬─────┬───────┘
       │     │     │     │                          │     │     │
       ▼     ▼     ▼     ▼                          ▼     ▼     ▼
    ┌────┐ ┌────┐ ┌────┐ ┌────┐                  ┌────┐ ┌────┐ ┌────┐
@@ -2179,7 +2179,7 @@ TransactionMap.get(key) 的决策逻辑：
   读取 VersionedValue vv
           │
           ▼
-  ┌─ vv.operationId == 0? ──┐
+  ┌─ vv.operationId == 0? ─┐
   │         YES              │ NO
   │         │                │
   │         ▼                ▼
