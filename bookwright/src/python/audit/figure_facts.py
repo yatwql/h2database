@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Does a figure still show what its source declares?
+
+A figure is a rendering of declarations that live in the source tree, and every
+rendering is lossy in the same way: a column of annotations, a field, a method.
+Shape gates cannot see that — they check where the figure sits, not what it says —
+so a figure can lose half its source and still pass every check. This one answers
+the content question:
+
+    <!-- 源：pkg/Type.java:1234-1290 -->
+
+The tag names the exact line range the figure renders. Every field and method
+declared in that range must appear in the figure text, or be listed on an
+``省略：`` line inside the same figure (a deliberate omission is a decision someone
+made and can be reviewed; a silent one is the defect this gate exists for).
+
+The provenance tag is what makes the check possible, so a figure without one is
+reported as untraced rather than silently passed: ``--require-provenance`` turns
+that report into a failure for a book that has finished tagging its figures.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _fsutil
+from lib._lazy import config as _config
+
+TOOLCHAIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+CAPTION = re.compile(r"^\*\*(图|Figure)\s*([0-9]+-[0-9]+)")
+PROVENANCE = re.compile(r"<!--\s*源[:：]\s*([^\s:：]+?\.(?:java|kt|py|go|rs|c|cs|ts)):(\d+)-(\d+)\s*-->")
+OMISSION = re.compile(r"省略[:：]\s*(.+)")
+DECLARED_CLASS = re.compile(r"\b(?:class|interface|enum|record)\s+([A-Z]\w*)")
+# a declaration line ends in one of these after its name
+FIELD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*(?:=|;)")
+METHOD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*\(")
+KEYWORDS = {
+    "if", "for", "while", "switch", "catch", "return", "new", "else", "try",
+    "synchronized", "assert", "throw", "case", "do", "super", "this",
+}
+
+
+def declarations(lines: list[str]) -> set[str]:
+    """Field and method names declared in a range of source lines."""
+    names: set[str] = set()
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("//", "*", "/*", "#")):
+            continue
+        found = DECLARED_CLASS.search(stripped)
+        if found:
+            names.add(found.group(1))
+        for pattern in (METHOD, FIELD):
+            m = pattern.match(stripped)
+            if m and m.group(1) not in KEYWORDS and not m.group(1).startswith(("0", "1")):
+                names.add(m.group(1))
+                break
+    return names
+
+
+def figures(text: str, path: str) -> list[dict]:
+    """Every captioned figure block in one manuscript file, with its source tag."""
+    out: list[dict] = []
+    lines = text.split("\n")
+    pending: str | None = None
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m = CAPTION.match(line.strip())
+        if m:
+            pending = m.group(2)
+        if line.strip().startswith("```") and pending:
+            j = i + 1
+            block: list[str] = []
+            while j < len(lines) and not lines[j].strip().startswith("```"):
+                block.append(lines[j])
+                j += 1
+            if block:
+                body = "\n".join(block)
+                tag = PROVENANCE.search(body)
+                out.append(
+                    {
+                        "figure": pending,
+                        "path": path,
+                        "line": i + 1,
+                        "body": body,
+                        "source": tag.group(1) if tag else None,
+                        "range": (int(tag.group(2)), int(tag.group(3))) if tag else None,
+                    }
+                )
+            pending = None
+            i = j
+        i += 1
+    return out
+
+
+def omissions(body: str) -> str:
+    """The text of the figure's 省略 line, which names what it chose to leave out."""
+    for line in body.split("\n"):
+        m = OMISSION.search(line)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def check(roots: list[str], manuscripts: list[str]) -> dict:
+    traced: list[dict] = []
+    missing: list[dict] = []
+    untraced: list[dict] = []
+    unreadable: list[dict] = []
+    total = 0
+    for path in manuscripts:
+        for fig in figures(_fsutil.read_text(path), os.path.basename(path)):
+            total += 1
+            if not fig["source"]:
+                untraced.append({"figure": fig["figure"], "path": fig["path"], "line": fig["line"]})
+                continue
+            located = None
+            for root in roots:
+                candidate = os.path.join(root, fig["source"])
+                if os.path.exists(candidate):
+                    located = candidate
+                    break
+            if not located:
+                unreadable.append(
+                    {"figure": fig["figure"], "path": fig["path"], "source": fig["source"]}
+                )
+                continue
+            start, end = fig["range"]
+            lines = _fsutil.read_text(located).split("\n")[start - 1 : end]
+            absent = sorted(
+                name
+                for name in declarations(lines)
+                if name not in fig["body"] and name not in omissions(fig["body"])
+            )
+            traced.append({"figure": fig["figure"], "path": fig["path"], "members": len(absent)})
+            if absent:
+                missing.append(
+                    {
+                        "figure": fig["figure"],
+                        "path": fig["path"],
+                        "line": fig["line"],
+                        "source": fig["source"],
+                        "missing": absent,
+                    }
+                )
+    return {
+        "figures": total,
+        "traced": traced,
+        "missing": missing,
+        "untraced": untraced,
+        "unreadable": unreadable,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="图的内容是否仍等于它声称的源码声明")
+    parser.add_argument("--root", metavar="DIR", help="工具链目录，默认由本文件位置推出")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--require-provenance",
+        action="store_true",
+        help="没有出处标记的图也算失败（书籍标注完成后开启）",
+    )
+    args = parser.parse_args(argv)
+    root = os.path.abspath(args.root or TOOLCHAIN)
+    roots = [
+        os.path.abspath(os.path.join(root, entry.get("path") or ""))
+        for entry in _config.source_roots()
+        if entry.get("path")
+    ]
+
+    books = os.path.join(root, "books")
+    manuscripts: list[str] = []
+    try:
+        entries = sorted(os.listdir(books)) if os.path.isdir(books) else []
+    except OSError:
+        entries = []
+    for name in entries:
+        folder = os.path.join(books, name, "manuscript")
+        if not os.path.isdir(folder):
+            continue
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        manuscripts += [os.path.join(folder, f) for f in names if f.endswith(".md")]
+
+    report = check(roots, manuscripts)
+    failed = bool(report["missing"] or report["unreadable"])
+    if args.require_provenance and report["untraced"]:
+        failed = True
+    if args.json:
+        print(json.dumps({**report, "ok": not failed}, ensure_ascii=False, indent=2))
+    else:
+        print(f"图 {report['figures']} 张 · 有出处 {len(report['traced'])} · 无出处 {len(report['untraced'])}")
+        for row in report["missing"][:10]:
+            print(f"  丢内容 {row['path']}:{row['line']} 图 {row['figure']} 缺 {row['missing']}")
+        for row in report["unreadable"][:5]:
+            print(f"  源不可读 {row['path']} 图 {row['figure']}: {row['source']}")
+        if report["untraced"] and args.require_provenance:
+            print(f"  未标出处：{len(report['untraced'])} 张")
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

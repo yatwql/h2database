@@ -202,6 +202,7 @@ STEPS: list[Step] = [
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
     ("content_contract", "audit/content_contract.py", (), "verify"),
     ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
+    ("figure_facts", "audit/figure_facts.py", (), "verify"),
     ("versions", "audit/version_consistency.py", (), "verify"),
     ("typecheck", "audit/typecheck.py", (), "verify"),
     ("portability", "audit/portability.py", (), "verify"),
@@ -263,7 +264,7 @@ CATEGORIES: dict[str, str] = {
         "traces,doc_drift,doc_archive,plan_coverage"
     ),
     "content": (
-        "content_contract,figure_assets,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
+        "content_contract,figure_assets,figure_facts,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
         "content_depth,structure,content_volume"
