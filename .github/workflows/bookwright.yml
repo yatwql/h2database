@@ -140,8 +140,10 @@ jobs:
       - name: build artifacts
         # structure and doc_drift judge bookwright/dist; a fresh checkout has none
         run: python bookwright/src/python/make.py build --timings
-      - name: every gate
-        run: python bookwright/src/python/make.py check --keep-going --timings
+      - name: every toolchain gate
+        # the content category judges a manuscript, not this toolchain: a book runs it
+        # through its own workflow (check-book.sh), so it stays out of this run
+        run: python bookwright/src/python/make.py check --category toolchain --keep-going --timings
 
   slow:
     name: Slow tier (browser + pandoc)

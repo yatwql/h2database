@@ -32,18 +32,36 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _fsutil
 from lib._lazy import config as _config
 
-TOOLCHAIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+TOOLCHAIN = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 CAPTION = re.compile(r"^\*\*(图|Figure)\s*([0-9]+-[0-9]+)")
-PROVENANCE = re.compile(r"<!--\s*源[:：]\s*([^\s:：]+?\.(?:java|kt|py|go|rs|c|cs|ts)):(\d+)-(\d+)\s*-->")
+PROVENANCE = re.compile(
+    r"<!--\s*源[:：]\s*([^\s:：]+?\.(?:java|kt|py|go|rs|c|cs|ts)):(\d+)-(\d+)\s*-->"
+)
 OMISSION = re.compile(r"省略[:：]\s*(.+)")
 DECLARED_CLASS = re.compile(r"\b(?:class|interface|enum|record)\s+([A-Z]\w*)")
 # a declaration line ends in one of these after its name
 FIELD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*(?:=|;)")
 METHOD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*\(")
 KEYWORDS = {
-    "if", "for", "while", "switch", "catch", "return", "new", "else", "try",
-    "synchronized", "assert", "throw", "case", "do", "super", "this",
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "return",
+    "new",
+    "else",
+    "try",
+    "synchronized",
+    "assert",
+    "throw",
+    "case",
+    "do",
+    "super",
+    "this",
 }
 
 
@@ -200,7 +218,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps({**report, "ok": not failed}, ensure_ascii=False, indent=2))
     else:
-        print(f"图 {report['figures']} 张 · 有出处 {len(report['traced'])} · 无出处 {len(report['untraced'])}")
+        print(
+            f"图 {report['figures']} 张 · 有出处 {len(report['traced'])} · 无出处 {len(report['untraced'])}"
+        )
         for row in report["missing"][:10]:
             print(f"  丢内容 {row['path']}:{row['line']} 图 {row['figure']} 缺 {row['missing']}")
         for row in report["unreadable"][:5]:
