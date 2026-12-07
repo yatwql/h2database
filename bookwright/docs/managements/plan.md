@@ -39,7 +39,7 @@
 
 **现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **529 张图 0 张有出处**，所以这道门禁暂时只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
 
-**动作**：①ascii 图渲染路径（`manuscript/diagram_assets.py`）生成时自动写 `<!-- 源：file:start-end -->`；②故意不画的成员写 `省略：…` 行；③历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
+**动作**：①生成侧由 `plan-42` 的 `--regenerate --form ascii` 负责，写围栏正文时一并写出处与省略行，本项不另造重写逻辑；②历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
 
 **验收**：`figure_facts --require-provenance` 在补齐的章上判红改为判绿；新生成图 100% 自带出处与省略行。
 
@@ -62,11 +62,11 @@
 
 #### `plan-42` 图片资产批量重生成：改一次生成器，全量重写
 
-**现状**：`--svg` 以「图注 → 图片行 → 兜底标记 → 围栏」为入口，资产已存在或配对形状稍异就报「没有图片引用」，一次 360 张只成功 24 张，于是「改生成器常量后全量重生成」并不可靠。
+**现状**：`--svg` 靠「图注 → 图片行 → 兜底标记 → 围栏」找入口，资产已存在或配对形状稍异就报「没有图片引用」（360 张只成 24 张），改一次生成器后无法可靠地全量重生成。同样的定位问题在 ASCII 侧更尖锐：围栏正文没有图片行，`--regenerate` 要重写的就是围栏本身，而这正是写入图出处与省略行的位置。
 
-**动作**：抽出 `owned_fence(caption)`（不依赖图片行）；新增 `--regenerate [--target]` 遍历图注写资产并汇总「写 N / 跳过 M（原因）」；写完自带 `--check` 对账；与状态机对齐跳过 `code-fence` 与 `table-figure`。
+**动作**：①在 `lib/_mdfigures.py` 抽 `owned_fence(caption)`（只按图注判定所属围栏，不依赖图片行），SVG 资产与 ASCII 围栏共用这一份；②新增 `--regenerate [--target] [--form svg|ascii]`：SVG 侧重写资产，ASCII 侧重写围栏正文（含 `<!-- 源：file:start-end -->` 与 `省略：…`），统一汇总「写 N / 跳过 M（原因）」；③写完自带 `--check` 对账，与状态机对齐跳过 `code-fence` 与 `table-figure`。
 
-**验收**：`svgfigures` 任一常量改动后一条命令重写全部资产，`--check` 与 `--contrast` 全绿，批量 < 10 秒，跳过项带原因。
+**验收**：`svgfigures` 或 ascii 渲染器任一常量改动后一条命令重写对应形态的全部图，`--check` 全绿；ASCII 侧跳过项带原因且重写后出处标记齐全；SVG 侧 `--contrast` 全绿；两种形态都在 10 秒内完成。
 
 **事实位**：设计与计划在 `docs/plan/asset-pipeline/`。
 
