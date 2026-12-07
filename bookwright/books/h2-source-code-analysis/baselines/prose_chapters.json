@@ -6,17 +6,17 @@
   "updated": "2026-12-07",
   "note": "Per-chapter long-sentence ratio. Only review raises these numbers.",
   "chapters": {
-    "appendix-a-case-studies.md": 19.3,
-    "appendix-b-version-changes.md": 17.6,
-    "ch1-2-architecture.md": 26.6,
-    "ch11-12-guide-summary.md": 21.2,
-    "ch3-packages.md": 17.4,
-    "ch4-5-modules-processes.md": 16.2,
-    "ch6-1-data-structures.md": 24.8,
-    "ch6-2-storage-algorithms.md": 29.5,
-    "ch6-3-query-algorithms.md": 21.0,
-    "ch7-sql-execution.md": 19.4,
-    "ch8-query-optimizer.md": 19.3,
-    "ch9-10-persistence-locking.md": 20.9
+    "appendix-a-case-studies.md": 30.6,
+    "appendix-b-version-changes.md": 18.8,
+    "ch1-2-architecture.md": 38.5,
+    "ch11-12-guide-summary.md": 35.9,
+    "ch3-packages.md": 28.2,
+    "ch4-5-modules-processes.md": 24.0,
+    "ch6-1-data-structures.md": 32.5,
+    "ch6-2-storage-algorithms.md": 31.0,
+    "ch6-3-query-algorithms.md": 30.7,
+    "ch7-sql-execution.md": 28.9,
+    "ch8-query-optimizer.md": 29.2,
+    "ch9-10-persistence-locking.md": 29.9
   }
 }

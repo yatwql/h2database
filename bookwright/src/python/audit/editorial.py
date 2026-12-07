@@ -516,7 +516,7 @@ def shrink(metrics: dict, baseline: dict) -> list[str]:
 
 SHAPE_MASKS = (
     (re.compile(rf"{_mdutil.FIGURE_LABEL}\s*[A-Z0-9]+-\d+[a-z]*"), "\u56fe\u00b7"),
-    (re.compile(r"`[^`]*`"), "\u00b7"),
+    (_mdutil.INLINE_CODE_RE, "\u00b7"),
     (re.compile(r"[A-Za-z][A-Za-z0-9_.]{2,}"), "\u00b7"),
     (_mdutil.NUMBER_RE, "\u00b7"),
 )

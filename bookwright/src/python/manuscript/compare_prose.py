@@ -72,7 +72,7 @@ def sentences(text: str) -> list[str]:
     """The sentences the reading is measured in: split and filtered as the gate does."""
     return [
         piece.strip()
-        for piece in _mdutil.sentence_split_re().split(fence_stripped(text))
+        for piece in _mdutil.split_sentences(fence_stripped(text))
         if len(piece.strip()) > 6
     ]
 

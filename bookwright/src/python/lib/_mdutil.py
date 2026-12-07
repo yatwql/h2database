@@ -249,6 +249,12 @@ def strip_fences(text: str) -> str:
     return FENCE_BLOCK_RE.sub("", text)
 
 
+IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]*\)$")
+# a standalone label line: `**关键类**：` or `**层定位**:`
+LABEL_ONLY_RE = re.compile(r"^\*\*[^*]{1,20}\*\*\s*[:：]?\s*$")
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
+
+
 def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
     """The text reduced to prose paragraphs, for sentence-level measurement.
 
@@ -267,12 +273,34 @@ def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
             continue
         if line.lstrip().startswith("<!--") or line.lstrip().startswith("-->"):
             continue
+        # a line that is only an image or only a label is not a sentence: glued to the
+        # paragraph below it, the label becomes part of that paragraph's first sentence
+        if IMAGE_ONLY_RE.match(line.strip()) or LABEL_ONLY_RE.match(line.strip()):
+            continue
         if FIGURE_CAPTION_RE.match(line.strip()):
             continue
         if not keep_blockquotes and line.lstrip().startswith(">"):
             continue
         out.append(line)
     return "\n".join(out)
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split `text` into sentences, never inside an inline code span.
+
+    A dotted name inside a code span carries dots that are not sentence ends; splitting
+    there invents a boundary inside a name and shortens both halves. Code spans are masked
+    at equal length before the split, so the returned sentences are slices of the original
+    text and their lengths are unchanged.
+    """
+    masked = INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
+    limit = sentence_split_re()
+    out: list[str] = []
+    cursor = 0
+    for piece in limit.split(masked):
+        out.append(text[cursor : cursor + len(piece)])
+        cursor += len(piece)
+    return out
 
 
 def table_start(lines: list[str], index: int) -> bool:
