@@ -241,11 +241,14 @@ class ExplainTermsTest(unittest.TestCase):
         if found:
             self.assertFalse(found[0]["defined"])
             self.assertIn("WidgetEngine", found[0]["paragraph"])
+
+
 class ComprehensionCliTest(unittest.TestCase):
     """Each CLI mode answers without a traceback; the report is stable."""
 
     def setUp(self):
         import tempfile
+
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
