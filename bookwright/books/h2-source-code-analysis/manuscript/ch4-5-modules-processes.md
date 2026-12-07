@@ -258,7 +258,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 ### 4.1.5 元数据锁 (Meta Lock)
 
 元数据变更是串行的：改 schema 前后都要过同一把 Meta Lock。
-如图 4-7 所示，Database 内部维护了一个用于元数据并发控制的锁机制，通过 `META_LOCK_DEBUGGING` ThreadLocal 调试跟踪。
+Database 内部维护了一个用于元数据并发控制的锁机制，通过 `META_LOCK_DEBUGGING` ThreadLocal 调试跟踪。（如图 4-7 所示）
 
 **图 4-7: 方法调用层次**
 
@@ -493,7 +493,7 @@ private SmallLRUCache<String, Command> queryCache;
 ### 4.2.4 关键方法
 
 `commit(boolean ddl)` 是会话的主入口：先刷 undo log，再交给事务层提交。
-如图 4-14 所示，**`commit(boolean ddl)`** (SessionLocal.java:686):
+**`commit(boolean ddl)`** (SessionLocal.java:686):。（如图 4-14 所示）
 
 **图 4-14: SessionLocal 状态机详细**
 
@@ -575,7 +575,7 @@ public void rollback() {
 
 **路径**: `org/h2/mvstore/MVStore.java` (2213 行)
 
-如图 4-16 所示，MVStore 是一个基于 Chunk 的持久化 key-value 存储引擎，使用 B-Tree 映射 (MVMap) 和 undo log。Chunk 的文件布局、检查点与崩溃恢复详见第9章《持久化引擎深度解析》。
+MVStore 是一个基于 Chunk 的持久化 key-value 存储引擎，使用 B-Tree 映射 (MVMap) 和 undo log。Chunk 的文件布局、检查点与崩溃恢复详见第9章《持久化引擎深度解析》。（如图 4-16 所示）
 
 ### 4.3.1 核心设计
 
@@ -898,7 +898,7 @@ MVStore          FileStore
 
 **路径**: `org/h2/mvstore/MVMap.java` (2170 行)
 
-如图 4-25 所示，MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的并发 B-Tree。
+MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的并发 B-Tree。（如图 4-25 所示）
 
 ### 4.4.1 核心设计
 
@@ -1064,7 +1064,7 @@ private final AtomicReference<RootReference<K,V>> root;
 
 **源码位置**: `org/h2/mvstore/MVMap.java:1874-1928`
 
-如图 4-30 所示，`operate()` 是 MVMap 的读写修改核心，使用自旋 + 锁升级的 CAS 循环：
+`operate()` 是 MVMap 的读写修改核心，使用自旋 + 锁升级的 CAS 循环：。（如图 4-30 所示）
 
 **图 4-30: RootReference 内存布局**
 
@@ -1981,7 +1981,7 @@ public boolean lock(SessionLocal session, int lockType) {
 }
 ```
 
-如图 4-52 所示，**`addRow(SessionLocal session, Row row)`** (MVTable.java:515):
+**`addRow(SessionLocal session, Row row)`** (MVTable.java:515):。（如图 4-52 所示）
 ```java
 public void addRow(SessionLocal session, Row row) {
     Transaction t = session.getTransaction();
