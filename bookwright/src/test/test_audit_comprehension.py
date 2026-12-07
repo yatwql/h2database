@@ -243,5 +243,34 @@ class ExplainTermsTest(unittest.TestCase):
             self.assertIn("WidgetEngine", found[0]["paragraph"])
 
 
+class ComprehensionCliTest(unittest.TestCase):
+    """Each CLI mode answers without a traceback; the report is stable."""
+
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+
+    def run_cli(self, *argv):
+        return _fixture.run_inproc(self.root, "comprehension.py", *argv)
+
+    def test_the_plain_report_names_the_metrics(self):
+        code, out = self.run_cli()
+        self.assertEqual(code, 0, out[-300:])
+        self.assertIn("首句结论率", out)
+
+    def test_the_json_mode_carries_chapters(self):
+        code, out = self.run_cli("--json")
+        self.assertIn(code, (0, 1), out[-300:])
+        self.assertIn("chapters", json.loads(out))
+
+    def test_explain_prints_something_for_a_book_without_terms(self):
+        code, out = self.run_cli("--explain")
+        self.assertEqual(code, 0, out[-300:])
+        self.assertTrue(out.strip())
+
+
 if __name__ == "__main__":
     unittest.main()
