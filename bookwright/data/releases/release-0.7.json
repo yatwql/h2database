@@ -1,0 +1,33 @@
+{
+  "title": "0.7 交付",
+  "release_version": "0.7",
+  "context": {
+    "tool": "0.7",
+    "source": "2.5.259-SNAPSHOT",
+    "doc": "6.6"
+  },
+  "commit": "fc3ebb07cb",
+  "generated": "2026-12-07T07:44:40",
+  "artifacts": {
+    "h2-source-code-analysis.md": {
+      "bytes": 2531675,
+      "sha256": "c93db9ed34e9f19d01505ee28b7912c773b767a2e4063f12a7cd3f00b63adcf0"
+    },
+    "h2-source-code-analysis.html": {
+      "bytes": 2926476,
+      "sha256": "1fee960493ddc2e016bc6555a56a3630ee299878a06e1871b78dcbbb3b298928"
+    },
+    "h2-source-code-analysis.pdf": {
+      "bytes": 6199705,
+      "sha256": "1dd226ea7588239e788ec0c9e43d45325bccd923724c57e463b97f0f6db33e95"
+    },
+    "h2-source-code-analysis-print.pdf": {
+      "bytes": 6274176,
+      "sha256": "6b9bf85ac748a9ec80452987a566e862eb58ff52fcd1eaaa159eaf0a34eef545"
+    },
+    "h2-source-code-analysis.epub": {
+      "bytes": 709009,
+      "sha256": "4fba97ef72592151ba170faecfc34f52d36591a624a1d1bb78bb96ff57af78a0"
+    }
+  }
+}
