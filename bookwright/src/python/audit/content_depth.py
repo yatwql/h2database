@@ -126,6 +126,27 @@ def check_glossary(
     ]
 
 
+COUNT_RE = re.compile(r"used \d+x")
+
+
+def _without_count(entry: str) -> str:
+    """One baseline entry with its use count taken out — the identity, not the reading."""
+    return COUNT_RE.sub("used ·x", entry)
+
+
+def _key(item: dict) -> str:
+    """The baseline identity of one finding: file, kind and what it is about.
+
+    A detail may carry a reading — GLOSSARY says how often the term appears — and a
+    reading moves whenever the prose around it does. Keyed by the raw detail, the same
+    term leaves a stale entry and arrives as a new one on every content edit, which
+    fails the gate for a change that fixed nothing and broke nothing. The count is
+    normalised out here and still printed in the report.
+    """
+    detail = COUNT_RE.sub("used ·x", str(item["detail"]))
+    return f"{item['file']}:{item['kind']}:{detail}"
+
+
 def _span_matches(body: list[str], source: list[str]) -> bool:
     """Whether the body honestly shows the span it cites (`_mdutil.excerpt_span_matches`)."""
     return _mdutil.excerpt_span_matches(body, source)
@@ -267,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Key by detail, not by line: inserting a section shifts every line number
     # below it and would resurrect a whole baseline as "new" findings.
-    keys = {f"{item['file']}:{item['kind']}:{item['detail']}" for item in findings}
+    keys = {_key(item) for item in findings}
     if args.update_baseline:
         path = _baseline.save(
             "content-depth",
@@ -276,10 +297,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"内容深度基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
-    new, stale = _baseline.split("content-depth", keys)
-    findings = [
-        item for item in findings if f"{item['file']}:{item['kind']}:{item['detail']}" in new
-    ]
+    # the recorded side carries the count it was written with: normalise it the same
+    # way *before* the diff, or every reading that moved shows up as one stale entry
+    # plus one new one
+    new, stale = _baseline.split("content-depth", keys, normalise=_without_count)
+    findings = [item for item in findings if _key(item) in new]
 
     if args.json:
         print(

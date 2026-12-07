@@ -79,7 +79,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("6", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
         ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增"),
         ("8", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
-        ("9", OPEN_PREFIX + "quality", "质量：门禁与测试"),
+        ("9", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
         (BACK_KEY, QUIT_ACTION, "退出"),
     ],
     "library": [
@@ -87,9 +87,12 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("2", NEW_BOOK_ACTION, "新增书籍"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
+    # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
+    # 流程负责，把它放进作者面前的菜单，等于让作者为工具的发布签字。
     "quality": [
-        ("1", "check", "全部质量门禁"),
-        ("2", "test", "测试套件（快档）"),
+        ("1", "content-audit", "内容自查（图号顺序 / 图注与图源 / 未被引用）"),
+        ("2", "content-check", "内容门禁（本书 content 类全量，用当前合并稿）"),
+        ("3", "artifact-check", "产物判据（已生成的 PDF / EPUB / 印刷版）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [

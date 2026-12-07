@@ -1,7 +1,7 @@
 # 常见问题
 
 > 维度：**排障——出了问题按症状查原因与处理动作**
-> 软件：bookwright — 源码分析成书工具 v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
 
 ## 运行环境
 
@@ -35,13 +35,14 @@
 `bookwright/src/python/lib/_defaults/config-schema.json`。
 
 **Q：阈值/预算/词表在哪改？**
-`data/config/style.json`（风格与质量阈值）与 `data/config/base.json`（分析口径、门禁预算、
-版式、日志保留期）。**读哪棵源码树不在这里**——那是书的身份，写 `book.toml [sources]`。
+`data/config/style.json`（风格与质量阈值）与 `data/config/base.json`（门禁预算、版式、日志保留期）。
+**读哪棵源码树、分析哪些语言、包前缀是什么不在这里**——那是书的身份，写 `book.toml [sources]`；
+书级禁用词表写 `book.toml [toolchain]`。
 改完跑 `make.py check`。
 
 **Q：新增一门语言要改哪里？**
 `ingest/languages/` 里加一个分析器模块并在 `__init__.py` 注册，然后在
-`base.json [sources].languages` 加上它。其余阶段无需改动。
+`book.toml [sources].languages` 加上它。其余阶段无需改动。
 
 ## 质量门禁
 
@@ -154,5 +155,6 @@ WARNING 以上，避免刷屏。
 ## 被分析的源码路径在哪配？换书会不会换源？
 
 在 `books/<书标识>/meta/book.toml [sources]`（`src_main` 或 `roots[]`），路径相对书根、可以指向书外。
-换书就换源——「读哪棵树」属于书的身份；语言与后缀这类分析口径留在 `base.json [sources]`。
+换书就换源——「读哪棵树」属于书的身份；`languages` 与 `package_prefix` 这类分析口径也写在 `book.toml [sources]`，
+`base.json [sources]` 只留后缀表 `suffixes`。
 

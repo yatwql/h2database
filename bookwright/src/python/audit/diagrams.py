@@ -56,6 +56,56 @@ display_width = _mdutil.display_width  # the rule lives in lib/_mdutil now
 _IMAGE_RE = _mdutil.IMAGE_FIGURE_RE
 
 
+_ALT_FORBIDDEN = "()[]"
+_FALLBACK_MARK = "<!-- ascii-fallback -->"
+
+
+def misplaced_markers(pattern: str | None = None) -> list[Violation]:
+    """A fallback marker that does not sit directly above an ASCII fence.
+
+    The pair form is `![alt](asset)` / `<!-- ascii-fallback -->` / fence, in that
+    order. A marker somewhere else means the wrong fence is paired with the picture —
+    that is how one figure ended up drawing another figure's content, twice.
+    """
+    problems: list[Violation] = []
+    for path in target_files(pattern):
+        lines = _fsutil.read_lines(path)
+        for index, line in enumerate(lines):
+            if line.strip() != _FALLBACK_MARK:
+                continue
+            following = [item for item in lines[index + 1 : index + 4] if item.strip()]
+            if not following or not following[0].startswith("```text"):
+                problems.append(
+                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记后面不是 ```text 围栏")
+                )
+                continue
+            above = [item for item in lines[max(0, index - 3) : index] if item.strip()]
+            if not above or not _IMAGE_RE.match(above[-1]):
+                problems.append(
+                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记上面不是图片引用")
+                )
+    return problems
+
+
+def image_figure_problems(pattern: str | None = None) -> list[Violation]:
+    """Picture figures whose alt text would break the parser.
+
+    `alt` has to survive the inline-image regex; a `(` or `[` inside it truncates the
+    match and the picture renders as text. The rule is cheap and the failure is silent,
+    which is exactly the pair a gate is for.
+    """
+    problems: list[Violation] = []
+    for path, lineno in image_figures(pattern):
+        line = _fsutil.read_lines(path)[lineno - 1]
+        label = line.split("](")[0].lstrip("![").strip()
+        bad = [ch for ch in _ALT_FORBIDDEN if ch in label]
+        if bad:
+            problems.append(
+                (path, lineno, "ALT_CHARSET", f"alt 含 {''.join(bad)}：会把图片语法截断")
+            )
+    return problems
+
+
 def image_figures(pattern: str | None = None) -> list[tuple[str, int]]:
     """Figure sources this gate does not judge: `![alt](path)` lines.
 
@@ -170,7 +220,9 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    violations = scan(args.target)
+    violations = (
+        scan(args.target) + image_figure_problems(args.target) + misplaced_markers(args.target)
+    )
     pictures = image_figures(args.target)
 
     if args.update_baseline:

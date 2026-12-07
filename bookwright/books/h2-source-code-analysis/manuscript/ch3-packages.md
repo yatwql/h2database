@@ -41,6 +41,8 @@
 
 **图 3-1: org.h2 包分层依赖关系图**
 
+![图 3-1: org.h2 包分层依赖关系图](assets/diagrams/fig-3-1.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────┐  ┌──────────────────┐
                     │    org.h2.jdbc       │  │ org.h2.server    │
@@ -81,9 +83,10 @@
 
 > 如图 3-1 所示，**说明**：Server层与JDBC层同属接入层，是两种并行的外部访问入口。JDBC层处理标准JDBC协议调用，Server层处理TCP/PostgreSQL/Web协议请求，二者均直接依赖engine层，不存在先后依赖关系。
 
+如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
 **图 3-2: 核心包编译期依赖关系矩阵**
 
-如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
+
 
 ```text
 ┌─────────────────┬─────────────────────────────────────────────────────────────────────────────┐
@@ -106,6 +109,8 @@
 
 **图 3-3: H2 五层体系架构分层**
 
+![图 3-3: H2 五层体系架构分层](assets/diagrams/fig-3-3.svg)
+<!-- ascii-fallback -->
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                      接入层 (Access Layer)                        │
@@ -232,6 +237,8 @@ JdbcResultSet (游标遍历)
 
 **图 3-5: JDBC 方法到引擎层的完整委托链（图3-4的细化展开，遍历每个 JDBC 方法的内部委托路径）**
 
+![图 3-5: JDBC 方法到引擎层的完整委托链·图 3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
+<!-- ascii-fallback -->
 ```text
 用户代码                                   内部委托链
 ───────────────────────────────            ─────────────────────────────────
@@ -323,10 +330,12 @@ Engine (全局入口)
    └── ConnectionInfo → Mode (连接参数 + 兼容模式)
 ```
 
-如图 3-7 所示，如图 3-6 所示，`Engine` 是单例入口，按数据库名称查找或创建 `Database` 实例。`Database` 是整个系统的上帝对象（God Object），几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、锁持有和本地临时数据。
+如图 3-7、图 3-6 所示，`Engine` 是单例入口，按数据库名称查找或创建 `Database` 实例。`Database` 是整个系统的上帝对象（God Object），几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、锁持有和本地临时数据。
 
 **图 3-7: Database 生命周期状态图**
 
+![图 3-7: Database 生命周期状态图](assets/diagrams/fig-3-7.svg)
+<!-- ascii-fallback -->
 ```text
                       ┌──────────────┐
                       │  未初始化     │
@@ -362,6 +371,8 @@ Engine (全局入口)
 
 **图 3-8: Session 状态与事务协调**
 
+![图 3-8: Session 状态与事务协调](assets/diagrams/fig-3-8.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────┐
                     │  SessionLocal       │
@@ -524,12 +535,11 @@ Parser
   └── parseSet()        ───→ Set (dml包)
 ```
 
-如图 3-11 所示，如图 3-10 所示，每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，然后递归调用子解析器读取表名、列名、表达式等子结构，最后构造对应的 `Prepared` 子类实例。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，而 `Prepared` 子类负责"执行"语义。
+如图 3-11、图 3-10 所示，每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，然后递归调用子解析器读取表名、列名、表达式等子结构，最后构造对应的 `Prepared` 子类实例。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，而 `Prepared` 子类负责"执行"语义。
 
 **图 3-11: DML / DDL / Query 执行路径对比**
 
 ```text
-如图 3-12 所示，DML (Insert/Update/Delete)     DDL (Create/Alter/Drop)           Query (Select)
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
        │                              │                                 │
@@ -548,9 +558,15 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
        ▼                              ▼                                 ▼
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
-**图 3-12: 命令缓存与重新编译机制**
+
+图 3-12 讲 `commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令，只有参数或结构变化才触发重新编译。
 
   JdbcConnection.prepareStatement(sql)
+**图 3-12: 命令缓存与重新编译机制**
+
+
+![图 3-12: 命令缓存与重新编译机制](assets/diagrams/fig-3-12.svg)
+<!-- ascii-fallback -->
 
 ```text
        │
@@ -608,6 +624,8 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 **图 3-13: expression 子包结构**
 
+![图 3-13: expression 子包结构](assets/diagrams/fig-3-13.svg)
+<!-- ascii-fallback -->
 ```text
 org.h2.expression
    ├── condition/         条件表达式
@@ -635,10 +653,12 @@ org.h2.expression
         └── WindowFunction.java  ROW_NUMBER / RANK / LEAD / LAG
 ```
 
-如图 3-14 所示，如图 3-13 所示，表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，`optimize()` 执行常量折叠和类型推导，`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。
+如图 3-14、图 3-13 所示，表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，`optimize()` 执行常量折叠和类型推导，`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。
 
 **图 3-14: Expression 求值流程与类型提升**
 
+![图 3-14: Expression 求值流程与类型提升](assets/diagrams/fig-3-14.svg)
+<!-- ascii-fallback -->
 ```text
 SQL: (price * 1.08) + CAST(shipping AS DECIMAL(10,2))
 
@@ -715,11 +735,16 @@ Table (抽象)
    ├── FunctionTable (表值函数)
    └── DualTable (虚拟双表, SELECT 1+1)
 
-如图 3-16 所示，TableFilter ──→ PlanItem ──→ Plan (查询计划)
+TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ```
+
+图 3-16 以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描，内层按索引逐行探测。
+
 
 **图 3-16: TableFilter 连接执行时序**
 
+![图 3-16: TableFilter 连接执行时序](assets/diagrams/fig-3-16.svg)
+<!-- ascii-fallback -->
 ```text
 多表连接查询: SELECT * FROM orders o JOIN customers c ON o.cid=c.id
 
@@ -798,6 +823,8 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-18: 索引扫描策略决策树**
 
+![图 3-18: 索引扫描策略决策树](assets/diagrams/fig-3-18.svg)
+<!-- ascii-fallback -->
 ```text
 查询条件到达: WHERE id=100 AND status='ACTIVE'
 
@@ -833,10 +860,12 @@ Step 7: 返回 LocalResult → JdbcResultSet
                 需要回表查询主键 → O(logN) 额外代价
 ```
 
-如图 3-19 所示，如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
+如图 3-19、图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
 
 **图 3-19: 主键索引与二级索引的数据流向**
 
+![图 3-19: 主键索引与二级索引的数据流向](assets/diagrams/fig-3-19.svg)
+<!-- ascii-fallback -->
 ```text
 主键索引 (MVPrimaryIndex):
   MVMap<Long, Row>
@@ -943,10 +972,12 @@ Chunk (追加写入文件)
 MVStore.store() (序列化脏页面到新 chunk 并更新 header)
 ```
 
-如图 3-21 所示，如图 3-20 所示，`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，写操作创建新的节点路径，然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。
+如图 3-21、图 3-20 所示，`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，写操作创建新的节点路径，然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。
 
 **图 3-21: B-Tree 结构与页分裂**
 
+![图 3-21: B-Tree 结构与页分裂](assets/diagrams/fig-3-21.svg)
+<!-- ascii-fallback -->
 ```text
 B-Tree (阶数=192, 即每节点最多192个子节点):
 
@@ -979,10 +1010,12 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 若父节点也满了 → 递归分裂 → 根节点分裂 → 树高度+1
 ```
 
-如图 3-22 所示，如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径，通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。
+如图 3-22、图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径，通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。
 
 **图 3-22: Chunk 磁盘布局**
 
+![图 3-22: Chunk 磁盘布局](assets/diagrams/fig-3-22.svg)
+<!-- ascii-fallback -->
 ```text
 MVStore 文件 (.mv.db)
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -1015,10 +1048,12 @@ MVStore 文件 (.mv.db)
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-23 所示，如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk，compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。
+如图 3-23、图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk，compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。
 
 **图 3-23: Checkpoint 与 Background Writer 流程**
 
+![图 3-23: Checkpoint 与 Background Writer 流程](assets/diagrams/fig-3-23.svg)
+<!-- ascii-fallback -->
 ```text
 时间线:
 ──────────────────────────────────────────────────────────────────────→
@@ -1099,10 +1134,12 @@ MVSecondaryIndex (二级) →  MVMap<Value, Long> (索引键→主键)
 MVTable.rowLock        →  MVMap<Long, Long>  (行ID→会话ID, 行锁)
 ```
 
-如图 3-25 所示，如图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。
+如图 3-25、图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。
 
 **图 3-25: SQL INSERT 到 MVMap 的完整映射链**
 
+![图 3-25: SQL INSERT 到 MVMap 的完整映射链](assets/diagrams/fig-3-25.svg)
+<!-- ascii-fallback -->
 ```text
 SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
@@ -1161,7 +1198,7 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 | `TxDecisionMaker.java` | 冲突检测器，写操作时检查是否与其他事务冲突 |
 
 **事务数据模型**:
-从三个视角读 mvstore.tx 的事务引擎：图 3-26「TransactionMap 可见性判断流程」、图 3-27「事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）」、图 3-28「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
+从三个视角读 mvstore.tx 的事务引擎：图 3-26「TransactionMap 可见性判断流程」、图 3-27「事务状态机（详见第4章《核心模块深度解读》图 4-40的详细版本）」、图 3-28「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
 
 
 
@@ -1181,10 +1218,12 @@ TransactionMap.get(key)
     └── 其他                                          → 不可见 → 跳过
 ```
 
-如图 3-27 所示，如图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**，在此基础上通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
+如图 3-27、图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**，在此基础上通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
+![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图 4-38的详细版本·](assets/diagrams/fig-3-27.svg)
+<!-- ascii-fallback -->
 ```text
                   ┌────────────┐
                   │   OPEN     │  ← 事务创建时的初始状态
@@ -1218,6 +1257,8 @@ TransactionMap.get(key)
 
 **图 3-28: 并发事务冲突检测**
 
+![图 3-28: 并发事务冲突检测](assets/diagrams/fig-3-28.svg)
+<!-- ascii-fallback -->
 ```text
 场景: 事务 T1 和 T2 同时修改同一行 R
 
@@ -1267,6 +1308,8 @@ T2: ──────BEGIN───────────R.update()───�
 
 **图 3-29: CacheLongKeyLIRS 内部数据结构**
 
+![图 3-29: CacheLongKeyLIRS 内部数据结构](assets/diagrams/fig-3-29.svg)
+<!-- ascii-fallback -->
 ```text
                     ┌─────────────────────────────────────┐
                     │         CacheLongKeyLIRS             │
@@ -1300,9 +1343,10 @@ T2: ──────BEGIN───────────R.update()───�
     优先淘汰 Q 队尾的 HIR → 缓存未命中时, 加载到 Q 队首
 ```
 
+如图 3-30 所示，访问序列: A, B, C, D, E, F, A, G, H, I, J, K, A  (缓存容量=4)
 **图 3-30: LRU vs LIRS 缓存策略对比**
 
-如图 3-30 所示，访问序列: A, B, C, D, E, F, A, G, H, I, J, K, A  (缓存容量=4)
+
 
 ```text
 LRU 行为:
@@ -1359,6 +1403,8 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 
 **图 3-31: R-Tree 空间索引结构**
 
+![图 3-31: R-Tree 空间索引结构](assets/diagrams/fig-3-31.svg)
+<!-- ascii-fallback -->
 ```text
 R-Tree (阶数=2, 空间维度=2):
 
@@ -1400,10 +1446,12 @@ R-Tree (阶数=2, 空间维度=2):
     空间查询复杂度: O(logN) 平均, 最坏 O(N)
 ```
 
-如图 3-32 所示，如图 3-31 所示，R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle），该矩形包围了其子节点所覆盖的所有空间数据。查询时，从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用，H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。
+如图 3-32、图 3-31 所示，R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle），该矩形包围了其子节点所覆盖的所有空间数据。查询时，从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用，H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。
 
 **图 3-32: R-Tree 空间查询与 MBR 剪枝流程**
 
+![图 3-32: R-Tree 空间查询与 MBR 剪枝流程](assets/diagrams/fig-3-32.svg)
+<!-- ascii-fallback -->
 ```text
 空间范围查询: SELECT * FROM geom WHERE SHAPE && 'RECT(10,10,30,30)'
 
@@ -1496,6 +1544,8 @@ java.nio.channels.FileChannel
 
 **图 3-34: FilePath 装饰器模式层次**
 
+![图 3-34: FilePath 装饰器模式层次](assets/diagrams/fig-3-34.svg)
+<!-- ascii-fallback -->
 ```text
                         ┌──────────────┐
                         │  FilePath     │  ← 抽象基类
@@ -1556,10 +1606,12 @@ Client Application
     └── http://localhost:8082        → WebServer → WebApp (H2 Console)
 ```
 
-如图 3-36 所示，如图 3-35 所示，所有服务器在接收到请求后，最终都在本地创建 `SessionLocal` 实例，走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。
+如图 3-36、图 3-35 所示，所有服务器在接收到请求后，最终都在本地创建 `SessionLocal` 实例，走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。
 
 **图 3-36: TcpServer 线程模型与请求处理流程**
 
+![图 3-36: TcpServer 线程模型与请求处理流程](assets/diagrams/fig-3-36.svg)
+<!-- ascii-fallback -->
 ```text
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
@@ -1634,10 +1686,12 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
         目标类型的 Value 子类构造函数
 ```
 
-如图 3-38 所示，如图 3-37 所示，`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。
+如图 3-38、图 3-37 所示，`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。
 
 **图 3-38: Value 类型层次结构**
 
+![图 3-38: Value 类型层次结构](assets/diagrams/fig-3-38.svg)
+<!-- ascii-fallback -->
 ```text
 Value (抽象基类)
   │
@@ -1734,6 +1788,8 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 
 **图 3-40: LocalResult 结果集构造与迭代**
 
+![图 3-40: LocalResult 结果集构造与迭代](assets/diagrams/fig-3-40.svg)
+<!-- ascii-fallback -->
 ```text
 LocalResult 构造过程:
   SELECT id, name FROM users ORDER BY name LIMIT 10
@@ -1804,10 +1860,12 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42 所示，如图 3-41 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，在 I/O 通道层面完成加解密，存储层和引擎层无需任何修改。
+如图 3-42、图 3-41 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，在 I/O 通道层面完成加解密，存储层和引擎层无需任何修改。
 
 **图 3-42: 认证与加密的安全架构**
 
+![图 3-42: 认证与加密的安全架构](assets/diagrams/fig-3-42.svg)
+<!-- ascii-fallback -->
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     安全架构层次                                      │
@@ -1868,6 +1926,8 @@ FilePathEncrypt 在每次 I/O 操作时
 
 **图 3-43: tools 包工具分类与用途**
 
+![图 3-43: tools 包工具分类与用途](assets/diagrams/fig-3-43.svg)
+<!-- ascii-fallback -->
 ```text
 org.h2.tools 工具分类:
 ┌────────────────────────────────────────────────────────────┐
@@ -1906,10 +1966,12 @@ org.h2.tools 工具分类:
   Csv     ──→ value (CSV 类型转换)
 ```
 
-如图 3-44 所示，如图 3-43 所示，`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，`Recover` 可以直接扫描 MVStore 文件的 chunk 结构，提取所有可读的页数据，并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、解析页结构和反序列化行数据，绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句，可以在不同版本的 H2 之间迁移数据。
+如图 3-44、图 3-43 所示，`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，`Recover` 可以直接扫描 MVStore 文件的 chunk 结构，提取所有可读的页数据，并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、解析页结构和反序列化行数据，绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句，可以在不同版本的 H2 之间迁移数据。
 
 **图 3-44: Recover 工具数据恢复流程**
 
+![图 3-44: Recover 工具数据恢复流程](assets/diagrams/fig-3-44.svg)
+<!-- ascii-fallback -->
 ```text
 Recover 工具由损坏文件重建数据库的完整流程:
 
@@ -1964,6 +2026,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-45: util 工具类分类与用途**
 
+![图 3-45: util 工具类分类与用途](assets/diagrams/fig-3-45.svg)
+<!-- ascii-fallback -->
 ```text
                         org.h2.util
                             │
@@ -2015,6 +2079,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-46: 压缩在写入路径中的位置**
 
+![图 3-46: 压缩在写入路径中的位置](assets/diagrams/fig-3-46.svg)
+<!-- ascii-fallback -->
 ```text
   SQL 写入
      │
@@ -2057,6 +2123,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 **图 3-47: LZF 与 Deflate 压缩算法特性对比**
 
+![图 3-47: LZF 与 Deflate 压缩算法特性对比](assets/diagrams/fig-3-47.svg)
+<!-- ascii-fallback -->
 ```text
 LZF vs Deflate 压缩算法特性对比:
 
@@ -2097,6 +2165,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-48: SQL 兼容模式架构**
 
+![图 3-48: SQL 兼容模式架构](assets/diagrams/fig-3-48.svg)
+<!-- ascii-fallback -->
 ```text
   用户连接 ──→ SET MODE MySQL/Oracle/PostgreSQL
                     │
@@ -2149,9 +2219,12 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 
+  系统启动时:
 **图 3-49: 模式函数注册与运行时解析**
 
-  系统启动时:
+
+![图 3-49: 模式函数注册与运行时解析](assets/diagrams/fig-3-49.svg)
+<!-- ascii-fallback -->
 
 ```text
   ┌─────────────────────────────────────────────┐
@@ -2198,6 +2271,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-50: 包间完整依赖关系图**
 
+![图 3-50: 包间完整依赖关系图](assets/diagrams/fig-3-50.svg)
+<!-- ascii-fallback -->
 ```text
                    用户应用程序
                        │
@@ -2278,6 +2353,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 **图 3-52: 包间依赖中的设计模式分布**
 
+![图 3-52: 包间依赖中的设计模式分布](assets/diagrams/fig-3-52.svg)
+<!-- ascii-fallback -->
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
 │ 包                    │ 主要设计模式                                │
@@ -2366,6 +2443,8 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 **图 3-53: 各包源码规模统计**
 
+![图 3-53: 各包源码规模统计](assets/diagrams/fig-3-53.svg)
+<!-- ascii-fallback -->
 ```text
 包名                    │ 文件数 │ 核心文件行数 (估算)
 ─────────────────────────────────────────────────────

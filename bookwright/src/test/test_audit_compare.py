@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -279,6 +280,133 @@ class CompareReportTest(unittest.TestCase):
         old["manuscript"]["chapters"] = new["manuscript"]["chapters"] = {}
         text = self.compare.report(old, new, {"old": "old"})
         self.assertNotIn("## 4. 逐章", text)
+
+
+class BatchTest(unittest.TestCase):
+    """A batch of work, judged between the snapshot before it and the one after.
+
+    The four readings are what a stretch of manuscript work moves while every baseline
+    stays green, so the question is not `how does this compare to the record` but `how
+    far did these two snapshots move it` — and the answer has to name an artifact a
+    snapshot does not carry instead of reading it as zero.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        config = __import__("lib._config", fromlist=["current"])
+        previous = config.current()
+        self.addCleanup(lambda: __import__("lib._config", fromlist=["reset"]).reset(previous))
+        self.compare = _fixture.load_module(self.root, "compare")
+
+    def artifacts(self, label: str) -> str:
+        folder = os.path.join(self.root, "data", "snapshots", "test-book", label, "artifacts")
+        os.makedirs(folder, exist_ok=True)
+        return folder
+
+    def pdf(self, folder: str, name: str, pages: int) -> None:
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        for _ in range(pages):
+            writer.add_blank_page(width=595, height=842)
+        with open(os.path.join(folder, name), "wb") as handle:
+            writer.write(handle)
+
+    def text_file(self, folder: str, name: str, body: str) -> None:
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def epub(self, folder: str, name: str, body: str) -> None:
+        with zipfile.ZipFile(os.path.join(folder, name), "w") as archive:
+            archive.writestr("content.opf", "<package><spine/></package>")
+            archive.writestr("text/chapter.xhtml", f"<html><body>{body}</body></html>")
+
+    def two_snapshots(self) -> tuple[str, str]:
+        before, after = self.artifacts("2026-01-01"), self.artifacts("2026-01-02")
+        self.pdf(before, "book.pdf", 2)
+        self.pdf(after, "book.pdf", 3)
+        self.pdf(before, "book-print.pdf", 3)
+        self.pdf(after, "book-print.pdf", 4)
+        self.text_file(before, "book.html", "<p>甲</p>" * 10)
+        self.text_file(after, "book.html", "<p>甲</p>" * 20)
+        self.epub(before, "book.epub", "甲" * 10)
+        self.epub(after, "book.epub", "甲" * 20)
+        return before, after
+
+    def test_a_batch_states_the_four_readings_two_snapshots_moved(self):
+        self.two_snapshots()
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        self.assertIn("批次增量：2026-01-01 → 2026-01-02", text)
+        self.assertIn("标准版页数：2 → 3", text)
+        self.assertIn("印刷版页数：3 → 4", text)
+        self.assertIn("HTML 字节：", text)
+        self.assertIn("+100.0%", text)
+
+    def test_an_artifact_a_snapshot_does_not_carry_is_named(self):
+        before = self.artifacts("2026-01-01")
+        after = self.artifacts("2026-01-02")
+        self.text_file(before, "book.html", "<p>甲</p>")
+        self.text_file(after, "book.html", "<p>甲</p>")
+        self.pdf(after, "book.pdf", 2)
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        # a reading one snapshot lacks is named, not read as zero
+        self.assertIn("HTML 字节：10 → 10", text)
+        self.assertIn("标准版页数：2026-01-01 的快照里没有这项读数", text)
+        self.assertIn("EPUB 字节：2026-01-01 的快照里没有这项读数", text)
+        self.assertNotIn("标准版页数：0 → 2", text)
+
+    def test_the_flag_prints_the_batch_and_writes_no_report(self):
+        self.two_snapshots()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.compare.main(["--between", "2026-01-01", "2026-01-02"])
+        self.assertEqual(code, 0)
+        self.assertIn("批次增量：", buffer.getvalue())
+
+    def test_json_carries_the_four_readings(self):
+        self.two_snapshots()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.compare.main(["--between", "2026-01-01", "2026-01-02", "--json"])
+        self.assertEqual(code, 0)
+        batch = json.loads(buffer.getvalue())["batch"]
+        self.assertEqual(batch["labels"], {"before": "2026-01-01", "after": "2026-01-02"})
+        readings = {row["label"]: (row["before"], row["after"]) for row in batch["rows"]}
+        self.assertEqual(sorted(readings), ["EPUB 字节", "HTML 字节", "印刷版页数", "标准版页数"])
+        self.assertEqual(readings["标准版页数"], (2.0, 3.0))
+        self.assertEqual(readings["印刷版页数"], (3.0, 4.0))
+        self.assertEqual(batch["missing"], [])
+
+    def test_the_table_is_rendered_from_that_structure(self):
+        self.two_snapshots()
+        batch = self.compare.batch_report("2026-01-01", "2026-01-02")
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        self.assertTrue(batch["rows"])
+        for row in batch["rows"]:
+            self.assertIn(
+                f"{row['label']}：{row['before']:,.0f} → {row['after']:,.0f}（{row['change']}）",
+                text,
+            )
+
+    def test_a_missing_reading_is_in_the_structure_it_is_printed_from(self):
+        before = self.artifacts("2026-01-01")
+        after = self.artifacts("2026-01-02")
+        self.text_file(before, "book.html", "<p>甲</p>")
+        self.text_file(after, "book.html", "<p>甲</p>")
+        self.pdf(after, "book.pdf", 2)
+        batch = self.compare.batch_report("2026-01-01", "2026-01-02")
+        self.assertEqual(
+            [item["label"] for item in batch["missing"]], ["标准版页数", "印刷版页数", "EPUB 字节"]
+        )
+        self.assertEqual(
+            {item["label"]: item["snapshot"] for item in batch["missing"]},
+            {"标准版页数": "2026-01-01", "印刷版页数": "2026-01-01", "EPUB 字节": "2026-01-01"},
+        )
+        text = self.compare.batch_table("2026-01-01", "2026-01-02")
+        for item in batch["missing"]:
+            self.assertIn(f"{item['label']}：{item['snapshot']} 的快照里没有这项读数", text)
 
 
 if __name__ == "__main__":

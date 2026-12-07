@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1444" viewBox="0 0 720 1444">
+<desc>Generated from the manuscript figure: structural tree.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<rect x="76" y="10" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="84" y="24">left = leftExpr.getValue(session)</text>
+<rect x="132" y="36" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="50">正常值 (ValueInt, ValueString, ...)</text>
+<rect x="132" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="76">ValueNull (NULL 字面量或 NULL 列值)</text>
+<rect x="76" y="88" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="84" y="102">right = rightExpr.getValue(session)</text>
+<rect x="132" y="114" width="40" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="128">正常值</text>
+<rect x="132" y="140" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="154">ValueNull</text>
+<rect x="76" y="166" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="84" y="180">compare(left, right, compareType)</text>
+<rect x="132" y="192" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="206">left == ValueNull OR right == ValueNull?</text>
+<rect x="188" y="218" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="196" y="232">YES → return ValueNull.UNKNOWN</text>
+<rect x="244" y="244" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="252" y="258">SQL 语义: NULL 与任何值比较结果为 UNKNOWN</text>
+<rect x="300" y="270" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="284">WHERE 子句中 → 行被过滤 (不满足条件)</text>
+<rect x="300" y="296" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="310">CHECK 约束中 → 视为通过 (不违反约束)</text>
+<rect x="300" y="322" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="336">JOIN 条件中 → 不匹配任何行</text>
+<rect x="188" y="348" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="196" y="362">NO → 执行实际比较</text>
+<rect x="244" y="374" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="252" y="388">类型相同 → 直接比较</text>
+<rect x="300" y="400" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="414">EQUAL       → left == right</text>
+<rect x="300" y="426" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="440">BIGGER      → left &gt; right</text>
+<rect x="300" y="452" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="466">SMALLER     → left &lt; right</text>
+<rect x="300" y="478" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="492">BIGGER_EQUAL → left &gt;= right</text>
+<rect x="300" y="504" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="518">SMALLER_EQUAL → left &lt;= right</text>
+<rect x="300" y="530" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="544">NOT_EQUAL   → left != right</text>
+<rect x="300" y="556" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="570">IS_NULL     → false (值非 NULL)</text>
+<rect x="300" y="582" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="596">IS_NOT_NULL → true</text>
+<rect x="244" y="608" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="252" y="622">类型不同 → DataType.compareWithConversion()</text>
+<rect x="300" y="634" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="648">VARCHAR vs INT → 尝试类型转换</text>
+<rect x="300" y="660" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="308" y="674">转换失败 → 按类型优先级比较</text>
+<rect x="132" y="686" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="700">return ValueBoolean(TRUE/FALSE) / ValueNull.UN</text>
+</g>
+</svg>

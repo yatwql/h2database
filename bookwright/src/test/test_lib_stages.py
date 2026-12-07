@@ -9,6 +9,9 @@ the phases accountable for the step's own total.
 from __future__ import annotations
 
 import io
+import json
+import os
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -171,6 +174,146 @@ class SkipLineTest(unittest.TestCase):
     def test_only_a_delivery_says_whether_the_epub_was_read(self):
         self.assertEqual(_stages.delivery_summary("print", ["[skip] x"]), [])
         self.assertEqual(_stages.delivery_summary("check", []), [])
+
+
+class WeldGlyphCutTest(unittest.TestCase):
+    """The weld line names at most six characters and counts the rest."""
+
+    def test_a_long_glyph_list_is_cut_to_six_and_counted(self):
+        # a line for a person: six characters, then the count
+        line = _stages._weld_line(
+            {"applied": False, "reason": "缺字形", "type3": list("abcdefghij")}
+        )
+        self.assertIn("abcdef", line)
+        self.assertIn("等 10 个", line)
+
+    def test_a_short_glyph_list_is_printed_whole(self):
+        line = _stages._weld_line({"applied": False, "reason": "缺字形", "type3": list("ab")})
+        self.assertIn("ab", line)
+        self.assertNotIn("等", line)
+
+
+class ArtifactLinesTest(unittest.TestCase):
+    """The delivery ends with what was produced, not with how long each step took."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def dist(self, *names: str) -> str:
+        for name in names:
+            with open(os.path.join(self.tmp.name, name), "wb") as handle:
+                handle.write(b"x" * 2048)
+        return self.tmp.name
+
+    def test_a_delivery_lists_its_artifacts_with_size_and_pages(self):
+        folder = self.dist("book.pdf", "book.epub", "book-print.pdf")
+        lines = _stages.artifact_lines("deliver", folder, pages=lambda _p: 850)
+        self.assertTrue(any("book.pdf" in line and "850 页" in line for line in lines))
+        self.assertTrue(any("book.epub" in line for line in lines))
+        # the print edition is its own delivery, not part of the standard one
+        self.assertFalse(any("book-print.pdf" in line for line in lines))
+
+    def test_a_print_run_lists_only_the_print_edition(self):
+        folder = self.dist("book.pdf", "book-print.pdf")
+        lines = _stages.artifact_lines("print", folder, pages=lambda _p: 822)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("book-print.pdf", lines[0])
+        self.assertIn("822 页", lines[0])
+
+    def test_any_other_command_lists_nothing(self):
+        folder = self.dist("book.pdf")
+        self.assertEqual(_stages.artifact_lines("check", folder), [])
+
+    def test_a_missing_dist_directory_is_not_an_error(self):
+        self.assertEqual(_stages.artifact_lines("deliver", os.path.join(self.tmp.name, "nope")), [])
+
+
+class WeldLinesTest(unittest.TestCase):
+    """What the size column cannot say: the weld's verdict, beside the PDF it welded."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def dist(self, *names: str, editions: dict | None = None) -> str:
+        """The files and the summary; every entry carries the file's own size+mtime.
+
+        The welder records what it welded, so a case that wants a verdict shown has to
+        give the entry the fingerprint of the file that sits next to it.
+        """
+        for name in names:
+            with open(os.path.join(self.tmp.name, name), "wb") as handle:
+                handle.write(b"x" * 2048)
+        if editions is not None:
+            stamped = {
+                name: {**entry, **self.fingerprint(name)} for name, entry in editions.items()
+            }
+            summary = os.path.join(self.tmp.name, _stages.WELD_SUMMARY)
+            with open(summary, "w", encoding="utf-8") as handle:
+                json.dump({"editions": stamped}, handle)
+        return self.tmp.name
+
+    def fingerprint(self, name: str) -> dict:
+        """Size and mtime of a written file, as the welder records them."""
+        info = os.stat(os.path.join(self.tmp.name, name))
+        return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
+
+    def test_an_applied_weld_is_one_line_next_to_the_artifact(self):
+        folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True, "reason": ""}})
+        self.assertEqual(_stages.weld_lines("deliver", folder), ["焊接：生效"])
+
+    def test_a_skipped_weld_names_the_characters_that_stopped_it(self):
+        folder = self.dist(
+            "book.pdf",
+            editions={
+                "book.pdf": {
+                    "applied": False,
+                    "reason": "有字体没有嵌入 TrueType 程序",
+                    "type3": ["⑪"],
+                }
+            },
+        )
+        self.assertEqual(
+            _stages.weld_lines("deliver", folder),
+            ["焊接：跳过（有字体没有嵌入 TrueType 程序：⑪）"],
+        )
+
+    def test_a_skip_without_a_reason_still_reads_as_a_skip(self):
+        folder = self.dist("book.pdf", editions={"book.pdf": {"applied": False}})
+        self.assertEqual(_stages.weld_lines("deliver", folder), ["焊接：跳过（原因未记）"])
+
+    def test_the_print_run_reads_only_its_own_edition(self):
+        folder = self.dist(
+            "book.pdf",
+            "book-print.pdf",
+            editions={"book.pdf": {"applied": True}, "book-print.pdf": {"applied": False}},
+        )
+        self.assertEqual(_stages.weld_lines("print", folder), ["焊接：跳过（原因未记）"])
+        self.assertEqual(_stages.weld_lines("deliver", folder), ["焊接：生效"])
+
+    def test_no_summary_is_no_line(self):
+        folder = self.dist("book.pdf")
+        self.assertEqual(_stages.weld_lines("deliver", folder), [])
+
+    def test_only_a_delivery_reports_a_weld(self):
+        folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True}})
+        self.assertEqual(_stages.weld_lines("check", folder), [])
+
+    def test_a_verdict_written_for_another_file_is_not_shown(self):
+        # the PDF was rewritten after the summary: the verdict belongs to the build that
+        # wrote it, not to this artifact
+        folder = self.dist("book.pdf", editions={"book.pdf": {"applied": True}})
+        with open(os.path.join(folder, "book.pdf"), "wb") as handle:
+            handle.write(b"y" * 4096)
+        self.assertEqual(_stages.weld_lines("deliver", folder), [_stages.WELD_UNRECORDED])
+
+    def test_a_summary_without_a_fingerprint_is_not_a_verdict(self):
+        folder = self.dist("book.pdf")
+        summary = os.path.join(folder, _stages.WELD_SUMMARY)
+        with open(summary, "w", encoding="utf-8") as handle:
+            json.dump({"editions": {"book.pdf": {"applied": True}}}, handle)
+        self.assertEqual(_stages.weld_lines("deliver", folder), [_stages.WELD_UNRECORDED])
 
 
 if __name__ == "__main__":

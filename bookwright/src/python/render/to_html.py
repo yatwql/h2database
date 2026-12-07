@@ -8,6 +8,7 @@ import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -82,6 +83,7 @@ def _inline_code_html(text):
     element the browser reads them as a tag or an entity, and the printed page loses
     the characters a reader needs. Escaping here is what makes the code span literal.
     """
+
     def one(match):
         body = match.group(1)
         for raw, escaped in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
@@ -117,6 +119,18 @@ def _inline_asset(src: str) -> str:
     except OSError:
         return ""
     return f"data:image/svg+xml;base64,{payload}"
+
+
+def _assets_digest(text: str) -> str:
+    """Digest of the picture bytes this chunk inlines, for the fragment key.
+
+    The markdown is unchanged when an asset is redrawn, so the key has to see the
+    bytes: otherwise the cache serves the previous picture under the same key.
+    """
+    digest = hashlib.sha256()
+    for match in IMAGE_RE.finditer(text):
+        digest.update(_inline_asset(match.group(2)).encode("ascii"))
+    return digest.hexdigest()[:16] if digest.digest() != hashlib.sha256().digest() else ""
 
 
 def _figure_html(match: re.Match) -> str:
@@ -238,8 +252,10 @@ def _table_html(rows: list[str]) -> str:
     # the width strategy comes from the content itself: a table of 2 columns is a
     # key/value pair and needs none, a 5-column one is where the squeezing happens
     body = [_table_cells(row) for row in rows[2:]]
-    columns = [[header[index]] + [row[index] for row in body if index < len(row)]
-               for index in range(len(header))]
+    columns = [
+        [header[index]] + [row[index] for row in body if index < len(row)]
+        for index in range(len(header))
+    ]
     colgroup = _mdtable.colgroup(columns)
     layout = ' style="table-layout:fixed"' if colgroup else ""
     out = [f"<table{layout}>\n{colgroup}\n<thead><tr>"]
@@ -424,7 +440,7 @@ in_pre = False
 reused = rendered = 0
 chunk_keys: set[str] = set()
 for chunk in html_cache.chunk_lines(content_lines):
-    key = html_cache.key_for(chunk, renderer_fingerprint)
+    key = html_cache.key_for(chunk, renderer_fingerprint, _assets_digest("".join(chunk)))
     chunk_keys.add(key)
     entry = None if FULL_REBUILD else html_cache.load(key)
     if entry is None:

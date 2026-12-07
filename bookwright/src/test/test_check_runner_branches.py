@@ -142,7 +142,7 @@ class ScopingTest(unittest.TestCase):
     def test_a_path_is_classified_by_its_prefix(self):
         self.assertEqual(self.runner.domain_of(self.fragment("docs")), "docs")
         self.assertEqual(self.runner.domain_of(self.fragment("code")), "code")
-        self.assertEqual(self.runner.domain_of(".github/workflows/book.yml"), "infra")
+        self.assertEqual(self.runner.domain_of(".github/workflows/bookwright.yml"), "infra")
 
     def test_scoping_filters_the_changed_set(self):
         changed = [self.fragment("docs"), self.fragment("code")]

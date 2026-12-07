@@ -25,10 +25,13 @@ class GateTraceTest(unittest.TestCase):
         # gate_trace inspects the real testplan and make.py, not a fixture book
         self.trace = _fixture.load_module(BOOK_ROOT, "gate_trace")
 
-    def test_gate_scripts_reads_the_step_table(self):
-        gates = self.trace.gate_scripts()
-        self.assertIn("architecture", gates)
-        self.assertTrue(gates["architecture"].endswith("check_architecture.py"))
+    def test_steps_reads_the_step_table_with_its_group(self):
+        wired = self.trace.steps()
+        self.assertIn("architecture", wired)
+        script, group = wired["architecture"]
+        self.assertTrue(script.endswith("check_architecture.py"))
+        self.assertEqual(group, "verify")
+        self.assertEqual(wired["to_html"][1], "build")
 
     def test_testplan_scripts_lists_documented_names(self):
         documented = self.trace.testplan_scripts()
@@ -72,7 +75,7 @@ class GateTraceTest(unittest.TestCase):
 
     def test_a_documented_gate_missing_from_make_is_reported(self):
         with (
-            mock.patch.object(self.trace, "gate_scripts", return_value={}),
+            mock.patch.object(self.trace, "steps", return_value={}),
             mock.patch.object(
                 self.trace,
                 "testplan_scripts",
@@ -90,10 +93,49 @@ class GateTraceTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("make.py does not run it", buffer.getvalue())
 
+    def test_a_build_step_without_a_testplan_row_is_not_a_finding(self):
+        # a build step is a place in the pipeline, not a judgement: the quality manual
+        # carries only the steps that answer a quality question
+        with (
+            mock.patch.object(
+                self.trace, "steps", return_value={"to_html": ("render/to_html.py", "build")}
+            ),
+            mock.patch.object(self.trace, "testplan_scripts", return_value=set()),
+            mock.patch.object(self.trace, "available", return_value={"render/to_html.py"}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.trace.main([]), 0)
+
+    def test_a_verify_step_without_a_testplan_row_is_a_finding(self):
+        with (
+            mock.patch.object(
+                self.trace, "steps", return_value={"structure": ("audit/structure.py", "verify")}
+            ),
+            mock.patch.object(self.trace, "testplan_scripts", return_value=set()),
+            mock.patch.object(self.trace, "available", return_value={"audit/structure.py"}),
+        ):
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = self.trace.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("is not described in testplan.md", buffer.getvalue())
+
+    def test_every_judging_step_of_the_real_tree_is_documented(self):
+        judging = [
+            name for name, (_script, group) in self.trace.steps().items() if group == "verify"
+        ]
+        documented = {os.path.basename(path) for path in self.trace.testplan_scripts()}
+        undocumented = [
+            name
+            for name in judging
+            if os.path.basename(self.trace.steps()[name][0]) not in documented
+        ]
+        self.assertEqual(undocumented, [])
+
     def test_a_missing_script_is_reported(self):
         ghost = os.path.join(BOOK_ROOT, "src/python/audit/ghost.py")
         with (
-            mock.patch.object(self.trace, "gate_scripts", return_value={"ghost": ghost}),
+            mock.patch.object(self.trace, "steps", return_value={"ghost": (ghost, "verify")}),
             mock.patch.object(self.trace, "testplan_scripts", return_value=set()),
             mock.patch.object(self.trace, "available", return_value=set()),
         ):
@@ -107,7 +149,7 @@ class GateTraceTest(unittest.TestCase):
         present = os.path.join(BOOK_ROOT, "src/python/audit/traces.py")
         ghost = os.path.join(BOOK_ROOT, "src/python/audit/ghost.py")
         with (
-            mock.patch.object(self.trace, "gate_scripts", return_value={"traces": present}),
+            mock.patch.object(self.trace, "steps", return_value={"traces": (present, "verify")}),
             mock.patch.object(self.trace, "testplan_scripts", return_value={ghost}),
             mock.patch.object(self.trace, "available", return_value={present}),
         ):
@@ -134,7 +176,7 @@ class ReportToolTraceTest(unittest.TestCase):
     def test_a_report_tool_is_not_reported_as_untraceable(self):
         report = sorted(self.mod._entries.REPORT_TOOLS)[0]
         with (
-            mock.patch.object(self.mod, "gate_scripts", return_value={"demo": "audit/demo.py"}),
+            mock.patch.object(self.mod, "steps", return_value={"demo": ("audit/demo.py", "build")}),
             mock.patch.object(self.mod, "testplan_scripts", return_value={report, "audit/demo.py"}),
             mock.patch.object(self.mod, "available", return_value={report, "audit/demo.py"}),
             mock.patch("builtins.print"),

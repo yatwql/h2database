@@ -72,7 +72,8 @@ def identity() -> dict:
 
 def snapshot_dir(date: str, label: str) -> str:
     """Where a new snapshot goes: under this book's slug, so days never collide."""
-    return os.path.join(SNAPSHOT_ROOT, identity()["book"]["slug"], f"{date}-{label}")
+    name = label if label.startswith(f"{date}-") or label == date else f"{date}-{label}"
+    return os.path.join(SNAPSHOT_ROOT, identity()["book"]["slug"], name)
 
 
 def sha256_file(path: str) -> str:
@@ -441,6 +442,53 @@ def label_of(target: str) -> str:
     return str(manifest.get("label") or os.path.basename(target))
 
 
+def _files_digest(files: dict[str, dict]) -> str:
+    """One digest over a file set: the same manifest, the same hash, from any machine."""
+    digest = hashlib.sha256()
+    for rel in sorted(files):
+        digest.update(rel.encode("utf-8"))
+        digest.update(str(files[rel].get("sha256") or "").encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _merged_digest(target: str) -> str:
+    """The merged markdown an artifacts snapshot carries, hashed — the build's own text.
+
+    The artifacts hold the markdown the renderers were handed, so its hash says which
+    document the PDFs and the EPUB were made from; the manuscript snapshot's file digest
+    says which chapters produced that document. Recording both in one batch is what lets
+    a later reader check the pair instead of trusting the date in two directory names.
+    """
+    folder = os.path.join(target, "artifacts")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return ""  # a snapshot without its artifacts directory has no merged text to name
+    for name in names:
+        if name.endswith(".md"):
+            return sha256_file(os.path.join(folder, name))
+    return ""
+
+
+def batch_record(found: list[tuple[str, str]]) -> dict:
+    """The shared facts of a manuscript/artifacts pair; {} when they cannot be computed."""
+    manuscript = artifacts = ""
+    for _name, target in found:
+        manifest = _fsutil.load_json(os.path.join(target, MANIFEST))
+        if manifest.get("kind") == "artifacts":
+            artifacts = _merged_digest(target)
+        else:
+            manuscript = _files_digest(manifest.get("files") or {})
+    if not manuscript or not artifacts:
+        return {}
+    digest = hashlib.sha256(f"{manuscript}:{artifacts}".encode())
+    return {
+        "id": digest.hexdigest()[:12],
+        "manuscript_sha256": manuscript,
+        "merged_sha256": artifacts,
+    }
+
+
 def link(*labels: str) -> int:
     """Record that these snapshots belong to one edition, mutually.
 
@@ -461,11 +509,21 @@ def link(*labels: str) -> int:
     if len(found) < 2:
         print("error: link needs at least two snapshots", file=sys.stderr)
         return 2
+    batch = batch_record(found)
     for name, target in found:
         manifest_path = os.path.join(target, "manifest.json")
         manifest = _fsutil.load_json(manifest_path)
         manifest["companions"] = [other for other, _ in found if other != name]
+        if batch:
+            # the same block in both manifests: the link is checkable from either side and
+            # does not depend on the date in the directory name
+            manifest["batch"] = batch
         _fsutil.dump_json(manifest_path, manifest)
+    if batch:
+        print(f"batch {batch['id']}: manuscript {batch['manuscript_sha256'][:12]}, "
+              f"merged {batch['merged_sha256'][:12]}")
+    else:
+        print("warning: no merged markdown in the artifacts snapshot; batch not recorded")
     print(f"linked: {', '.join(name for name, _ in found)}")
     return 0
 
@@ -492,6 +550,16 @@ def verify(label: str) -> int:
         digest = sha256_file(path) if kind == "artifacts" else facts(path)["sha256"]
         if digest != recorded["sha256"]:
             problems.append(f"{rel}: content changed since the snapshot")
+    batch = manifest.get("batch") or {}
+    if batch:
+        if kind == "artifacts":
+            measured = _merged_digest(target)
+            if measured and measured != batch.get("merged_sha256"):
+                problems.append("batch: the merged markdown is not the one this batch names")
+        else:
+            measured = _files_digest(manifest.get("files") or {})
+            if measured != batch.get("manuscript_sha256"):
+                problems.append("batch: the manuscript files changed since the batch was recorded")
     for other in manifest.get("companions") or []:
         other_path = resolve(str(other))
         if other_path is None:
@@ -500,6 +568,8 @@ def verify(label: str) -> int:
         recorded = _fsutil.load_json(os.path.join(other_path, "manifest.json"))
         if label_of(target) not in (recorded.get("companions") or []):
             problems.append(f"companion {other}: does not record {label_of(target)} back")
+        if batch and (recorded.get("batch") or {}).get("id") not in (None, batch.get("id")):
+            problems.append(f"companion {other}: belongs to another batch")
     if problems:
         print(f"snapshot {label} FAILED verification:")
         for problem in problems:

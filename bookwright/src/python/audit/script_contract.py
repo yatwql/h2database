@@ -54,6 +54,10 @@ def scripts() -> list[str]:
         os.sep + "render" + os.sep + "pdf_split.py",
         # what each part's font codes meant, read off the part pdf_split just wrote
         os.sep + "render" + os.sep + "pdf_font_map.py",
+        # which old font code becomes which new one, before any program is built
+        os.sep + "render" + os.sep + "pdf_font_plan.py",
+        # the welded program itself, and the cache that spares a re-weld
+        os.sep + "render" + os.sep + "pdf_font_program.py",
         # the weld that turns those tables into one font program per face
         os.sep + "render" + os.sep + "pdf_font_merge.py",
         # the marker pair the two PDF renderers inject into a heading

@@ -68,6 +68,28 @@ class ScaffoldGeneratorTest(unittest.TestCase):
         self.module.scaffold(target, "书", "zh", False)
         self.assertEqual(self.module.scaffold(target, "书", "zh", False), [])
 
+    def test_a_new_book_states_what_it_digests(self):
+        """What one book analyses is the book's fact: `book.toml`, not the tree's files."""
+        target = os.path.join(self.tmp.name, "own-facts")
+        self.module.scaffold(target, "新书", "zh", False)
+        with open(os.path.join(target, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            book = fh.read()
+        self.assertIn("[sources]", book)
+        self.assertIn('package_prefix = ""', book)
+        self.assertIn("languages = []", book)
+        self.assertIn("book_vocabulary = []", book)
+        with open(os.path.join(target, "data", "config", "base.json"), encoding="utf-8") as fh:
+            base = json.load(fh)
+        self.assertEqual(list(base["sources"]), ["suffixes"])
+        self.assertNotIn("book_vocabulary", base.get("toolchain") or {})
+
+    def test_the_new_book_supplies_the_forbidden_word_list(self):
+        """The gate reads the book's own `[toolchain]`; an empty list forbids nothing."""
+        target = os.path.join(self.tmp.name, "vocabulary")
+        self.module.scaffold(target, "新书", "zh", False)
+        architecture = _fixture.load_module(target, "check_architecture")
+        self.assertEqual(architecture.book_vocabulary(), ())
+
     def test_scaffold_can_copy_manuscript(self):
         target = os.path.join(self.tmp.name, "copy")
         created = self.module.scaffold(target, "书", "zh", True)

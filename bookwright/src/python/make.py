@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -199,6 +200,8 @@ STEPS: list[Step] = [
     ("llm_policy", "audit/llm_policy.py", (), "verify"),
     ("gate_trace", "audit/gate_trace.py", (), "verify"),
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
+    ("content_contract", "audit/content_contract.py", (), "verify"),
+    ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
     ("versions", "audit/version_consistency.py", (), "verify"),
     ("typecheck", "audit/typecheck.py", (), "verify"),
     ("portability", "audit/portability.py", (), "verify"),
@@ -249,6 +252,45 @@ STEPS: list[Step] = [
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
 ]
 
+# What a step is responsible for: the toolchain's own health, the book's content, or the
+# artifacts a delivery produces. One table, because two lists drift: the toolchain's CI
+# runs `toolchain`, a book's CI runs `content`, and a delivery runs `artifact` — and the
+# architecture gate refuses a step that is in no category or in two.
+CATEGORIES: dict[str, str] = {
+    "toolchain": (
+        "architecture,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
+        "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
+        "traces,doc_drift,doc_archive,plan_coverage"
+    ),
+    "content": (
+        "content_contract,figure_assets,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
+        "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
+        "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
+        "content_depth,structure,content_volume"
+    ),
+    # artifact judges what a delivery produced; deliver builds it. A content check in the
+    # menu wants the first without paying for the second.
+    "artifact": "verify_pdf,verify_epub,epub_check,verify_print",
+    "deliver": "to_pdf,to_epub,print_pdf,archive_release",
+    "build": "cover_stats,rebuild_merged,to_html,archive,baselines",
+}
+CATEGORY_NAMES = tuple(CATEGORIES)
+
+
+def steps_in(category: str) -> tuple[str, ...]:
+    """The steps of one category, in the order they run. Raises for an unknown name."""
+    if category not in CATEGORIES:
+        raise SystemExit(
+            f"error: unknown category {category!r}; expected {'|'.join(CATEGORY_NAMES)}"
+        )
+    return tuple(name for name in CATEGORIES[category].split(",") if name)
+
+
+def category_of(step: str) -> list[str]:
+    """Every category naming this step: the gate refuses anything but exactly one."""
+    return [name for name in CATEGORY_NAMES if step in steps_in(name)]
+
+
 # Literals: `declared_steps()` parses them. The label-vs-group direction is pinned by
 # `test_toolchain_contract`, which is how a relabelled step falling out of both lanes
 # was caught.
@@ -282,7 +324,11 @@ OPTIONAL_TOOLS = {
 
 
 def _select(args: argparse.Namespace) -> list[Step]:
-    if args.only:
+    if getattr(args, "category", None):
+        wanted = set(steps_in(args.category))
+        if args.only:  # both narrow: the category says where to look, --only says what
+            wanted &= {n.strip() for n in args.only.split(",") if n.strip()}
+    elif args.only:
         wanted = {n.strip() for n in args.only.split(",") if n.strip()}
     else:
         wanted = set(GROUPS[args.command])
@@ -292,8 +338,32 @@ def _select(args: argparse.Namespace) -> list[Step]:
     steps = [s for s in STEPS if s[0] in wanted and s[0] not in skip]
     unknown = wanted - {s[0] for s in STEPS}
     if unknown:
-        raise SystemExit(f"error: unknown step(s): {sorted(unknown)}")
+        raise SystemExit(_unknown_steps(unknown))
     return steps
+
+
+def _unknown_steps(unknown: set[str]) -> str:
+    """The message for a name this table does not carry.
+
+    `make check --only lint` reads as if lint were a step of this table, and it is not:
+    lint lives in a check tier (`check_runner.TIERS`), which the tier scripts run. Saying
+    "unknown step" for a name the project does use sends the reader looking for a typo,
+    so the message names the tier and the script that runs it.
+    """
+    try:
+        from check_runner import MODES  # noqa: PLC0415 - only needed on the error path
+    except ImportError:  # pragma: no cover - the module sits next to this one
+        return f"error: unknown step(s): {sorted(unknown)}"
+    hints = []
+    for name in sorted(unknown):
+        modes = [mode for mode, (_label, members) in MODES.items() if name in members]
+        if modes:
+            hints.append(
+                f"{name} 属于 check 档步骤（{', '.join(modes)}），用 scripts/check-<档>.sh 跑"
+            )
+        else:
+            hints.append(f"{name} 既不是 make 步骤也不是 check 档步骤")
+    return "error: " + "；".join(hints)
 
 
 def run_step(
@@ -450,7 +520,10 @@ def compare(extra: list[str] | None = None) -> int:
     """Quality comparison against a snapshot: print it, then save markdown + JSON.
 
     The measurement lives in `audit/compare.py` (a reader: it prints and decides
-    nothing); saving the report is this layer's job, into `[reports].dir`.
+    nothing); saving the report is this layer's job, into `[reports].dir`. `--between
+    <before> <after>` is the other question: the four readings two snapshots moved,
+    which is a batch's acceptance and needs no report file; `--json` prints that same
+    structure instead of the table rendered from it.
     """
     import importlib.util
 
@@ -465,7 +538,24 @@ def compare(extra: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manuscript", metavar="SNAPSHOT")
     parser.add_argument("--artifacts", metavar="SNAPSHOT")
+    parser.add_argument("--between", nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument(
+        "--json", action="store_true", help="machine-readable batch readings (with --between)"
+    )
     args = parser.parse_args(extra or [])
+
+    if args.between:
+        if args.json:
+            print(
+                json.dumps(
+                    {"batch": module.batch_report(*args.between)}, ensure_ascii=False, indent=2
+                )
+            )
+        else:
+            print(module.batch_table(*args.between))
+        return 0
+    if args.json:
+        parser.error("--json 只与 --between 一起用；报告本身另存 JSON 到 [reports].dir")
 
     old_manuscript = (
         module.snapshot_root(args.manuscript, "manuscript")
@@ -528,6 +618,38 @@ def _edition_error() -> str:
     return ""
 
 
+def snapshot_pair(label: str = "", date: str = "") -> int:
+    """Freeze this book's manuscript and its artifacts as one linked pair.
+
+    One command because the two halves are only worth keeping together: each manifest
+    records the other (`companions`) and both carry one `batch` block — a digest of the
+    manuscript's files and of the merged markdown the artifacts hold. A rebuild between
+    the two imports shows up as a batch that does not verify, which a shared date in two
+    directory names cannot say.
+
+    Every step is the snapshot tool's own CLI: this module runs tools, it does not import
+    the manuscript layer.
+    """
+    day = date or datetime.date.today().isoformat()
+    prefix = label or day
+    manuscript_label = f"{prefix}-manuscript"
+    artifacts_label = prefix
+    steps = (
+        ("manuscript", ["import", _config.MANUSCRIPT_DIR, manuscript_label, "--date", day]),
+        ("artifacts", ["import-artifacts", _config.DIST_DIR, artifacts_label, "--date", day]),
+        ("link", ["link", manuscript_label, artifacts_label]),
+        ("verify manuscript", ["verify", manuscript_label]),
+        ("verify artifacts", ["verify", artifacts_label]),
+    )
+    for name, argv in steps:
+        code = _run_tool("manuscript/snapshot.py", argv)
+        if code:
+            print(f"error: snapshot step '{name}' failed (rc={code})")
+            return code
+    print(f"snapshot pair ready: {manuscript_label} + {artifacts_label}")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -548,9 +670,19 @@ def _parser() -> argparse.ArgumentParser:
             "doctor",
             "mutation",
             "ledger",
+            "snapshot",
         ],
     )
     parser.add_argument("--only", help="comma-separated step names")
+    parser.add_argument(
+        "--snapshot-label", default="", help="snapshot label prefix (default: today's date)"
+    )
+    parser.add_argument("--snapshot-date", default="", help="snapshot date (default: today)")
+    parser.add_argument(
+        "--category",
+        choices=CATEGORY_NAMES,
+        help="run one class of step: toolchain, content, artifact or build",
+    )
     parser.add_argument("--skip", help="comma-separated step names to skip")
     parser.add_argument(
         "--timings",
@@ -735,6 +867,15 @@ def _run_steps(args) -> int:
         print(f"  {line}")
     for line in _stages.delivery_summary(args.command, notes):
         print(f"  {line}")
+    # the last thing on the screen is what was produced, not how long each step took:
+    # the timings above (and in the log) explain the run, the artifacts are its result
+    artifacts = _stages.artifact_lines(args.command)
+    if artifacts and not failures:
+        print(f"=== 产物（{len(artifacts)}） ===")
+        for line in artifacts:
+            print(f"  {line}")
+        for line in _stages.weld_lines(args.command):
+            print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")
     if failures:
@@ -776,6 +917,8 @@ def main(argv: list[str] | None = None) -> int:
             update_baseline=args.update_baseline,
             timeout=coverage_timeout(args.full),
         )
+    if args.command == "snapshot":
+        return snapshot_pair(args.snapshot_label, args.snapshot_date)
     if args.command == "mutation":
         return mutation(limit=args.mutation_limit, strict=args.mutation_strict)
     if args.command == "report":

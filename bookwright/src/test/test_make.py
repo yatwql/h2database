@@ -1,44 +1,26 @@
 #!/usr/bin/env python3
-"""Tests for the make.py driver (steps, doctor, coverage gate, CLI)."""
+"""The make.py driver: step selection, `run_step`, doctor, the coverage gate, dispatch.
+
+The failure paths live next door in `test_make_failure_paths.py`, the sub-commands in
+`test_make_commands.py`.
+"""
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import io
 import json
 import os
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import _fixture
+from _make_cases import _coverage, _proc, completed
 
 TAGS = ("layer:infra", "tier:fast")
-
-TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
-if TOOLS_DIR not in sys.path:
-    sys.path.insert(0, TOOLS_DIR)
-
-# The coverage gate measures and ratchets in `lib/_coverage`; `make` re-exports its
-# names, so a test that patches one of the gate's own seams patches it there.
-_coverage = importlib.import_module("lib._coverage")
-# The measured run is a bounded child of its own session (`lib/_proc`), not a
-# `subprocess.run` call: the seam to patch is there.
-_proc = importlib.import_module("lib._proc")
-# `cover` is bounded by the verification runner's own per-step allowance for a full run.
-_runner = importlib.import_module("check_runner")
-
-
-def completed(code: int = 0, out: str = "", err: str = ""):
-    result = mock.Mock()
-    result.returncode = code
-    result.stdout = out
-    result.stderr = err
-    return result
 
 
 class MakeDriverTest(unittest.TestCase):
@@ -72,6 +54,45 @@ class MakeDriverTest(unittest.TestCase):
     def test_unknown_step_is_rejected(self):
         with self.assertRaises(SystemExit):
             self.make._select(self.args(only="nopy"))
+
+    def test_a_check_tier_step_gets_pointed_at_its_own_runner(self):
+        # `make check --only lint` reads as a typo, but lint is a step of the check tiers:
+        # the message has to say where it does live, or the reader goes looking for a typo
+        with self.assertRaises(SystemExit) as caught:
+            self.make._select(self.args(only="lint"))
+        message = str(caught.exception)
+        self.assertIn("lint", message)
+        self.assertIn("check 档", message)
+        self.assertIn("scripts/check", message)
+
+    def test_a_name_that_is_nowhere_is_still_unknown(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.make._select(self.args(only="nopy"))
+        self.assertIn("既不是", str(caught.exception))
+
+    def test_the_snapshot_command_pairs_the_manuscript_with_its_artifacts(self):
+        # one command, because the two halves are only worth keeping together: import each,
+        # link them (that is where the batch block is written), then verify both
+        calls: list[list[str]] = []
+        with mock.patch.object(
+            self.make,
+            "_run_tool",
+            lambda script, extra=None: calls.append([script, *(extra or [])]) or 0,
+        ):
+            code = self.make.snapshot_pair("2026-12-05", "2026-12-05")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [argv[1] for argv in calls], ["import", "import-artifacts", "link", "verify", "verify"]
+        )
+        self.assertTrue(all(argv[0] == "manuscript/snapshot.py" for argv in calls))
+        self.assertEqual(calls[0][3], "2026-12-05-manuscript")
+        self.assertEqual(calls[1][3], "2026-12-05")
+        self.assertEqual(calls[2][1:], ["link", "2026-12-05-manuscript", "2026-12-05"])
+        self.assertEqual([argv[2] for argv in calls[3:]], ["2026-12-05-manuscript", "2026-12-05"])
+
+    def test_a_failing_snapshot_step_stops_the_pair(self):
+        with mock.patch.object(self.make, "_run_tool", lambda script, extra=None: 2):
+            self.assertEqual(self.make.snapshot_pair("x", "2026-12-05"), 2)
 
     def test_test_command_runs_the_suite(self):
         steps = self.make._select(self.args(command="test"))
@@ -428,287 +449,6 @@ class MakeDriverTest(unittest.TestCase):
         self.assertIn(code, (0, 1))
 
 
-class MakeEdgePathsTest(unittest.TestCase):
-    """The driver's failure paths: timeouts, drift, ratchet drops, dispatch."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        self.make = _fixture.load_module(self.root, "make")
-
-    def args(self, **kwargs) -> argparse.Namespace:
-        base = {
-            "command": "check",
-            "only": None,
-            "skip": None,
-            "timings": False,
-            "keep_going": False,
-            "full": False,
-            "update_baseline": False,
-        }
-        base.update(kwargs)
-        return argparse.Namespace(**base)
-
-    def test_pin_drift_names_every_disagreement(self):
-        import importlib.metadata
-
-        def version(name):
-            if name == "ruff":
-                raise importlib.metadata.PackageNotFoundError(name)
-            return "9.9"
-
-        with (
-            mock.patch.object(
-                self.make, "pinned_versions", return_value={"ruff": "1.0", "pytest": "2.0"}
-            ),
-            mock.patch("importlib.metadata.version", side_effect=version),
-        ):
-            drift = self.make.pin_drift()
-        self.assertTrue(any("missing" in item for item in drift), drift)
-        self.assertTrue(any("pytest 9.9" in item for item in drift), drift)
-
-    def test_a_bad_timeout_setting_falls_back_to_the_default(self):
-        with mock.patch.dict(self.make._config.POLICY, {"toolchain": {"step_timeout_s": "soon"}}):
-            self.assertEqual(self.make.step_timeout("to_html"), float(self.make.STEP_TIMEOUT_S))
-
-    def test_the_suite_steps_take_the_suite_key_and_a_gate_takes_the_gate_key(self):
-        """Two meanings, two keys: the coverage gate measures the suite, so it is suite-shaped."""
-        with mock.patch.dict(
-            self.make._config.POLICY,
-            {"toolchain": {"test_timeout_s": 120, "step_timeout_s": 900}},
-        ):
-            self.assertEqual(self.make.step_timeout("coverage"), 120.0)
-            self.assertEqual(self.make.step_timeout("unittest"), 120.0)
-            self.assertEqual(self.make.step_timeout("to_html"), 900.0)
-
-    def test_a_full_cover_takes_the_runner_allowance_and_the_fast_one_the_suite_key(self):
-        """`--full` measures the slow tier too, and `test_timeout_s` never bounded that."""
-        with mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}):
-            fast = self.make.coverage_timeout(False)
-            full = self.make.coverage_timeout(True)
-        self.assertEqual(fast, 120.0)
-        self.assertEqual(full, _runner.DEFAULT_STEP_TIMEOUT_S)
-        self.assertGreater(full, fast)
-
-    def test_the_slow_flag_alone_moves_the_bound_too(self):
-        """`BOOK_SLOW=1` measures the same slow tier as `--full`, so it gets the same bound."""
-        with (
-            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
-            mock.patch.dict(os.environ, {"BOOK_SLOW": "1"}),
-        ):
-            self.assertEqual(self.make.coverage_timeout(False), _runner.DEFAULT_STEP_TIMEOUT_S)
-
-    def test_the_measured_run_carries_the_bound_the_caller_gave(self):
-        """The gate owns no bound: the runner's budget is the one the measured run sees."""
-        proc = mock.Mock(pid=1, returncode=0)
-        proc.communicate.return_value = ("", "")
-        with (
-            mock.patch.object(self.make.importlib.util, "find_spec", return_value=True),
-            mock.patch.object(_proc.subprocess, "Popen", return_value=proc),
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0, out="{}")),
-            redirect_stdout(io.StringIO()),
-        ):
-            self.make.coverage(timeout=180)
-        self.assertEqual(proc.communicate.call_args.kwargs["timeout"], 180)
-
-    def test_the_coverage_floor_fallbacks_are_the_packaged_defaults(self):
-        """A book that declares no floor gets the packaged default, not a third number."""
-        with open(self.make._config.default_path("base.json"), encoding="utf-8") as fh:
-            packaged = json.load(fh)["toolchain"]
-        self.assertEqual(_coverage.COVERAGE_FLOOR_DEFAULT, packaged["coverage_fail_under"])
-        self.assertEqual(_coverage.COVERAGE_MIN_FILE_DEFAULT, packaged["coverage_min_per_file"])
-
-    def test_a_timed_out_step_kills_the_group_and_reraises(self):
-        proc = mock.Mock(pid=4321, returncode=0)
-        proc.communicate.side_effect = [self.make.subprocess.TimeoutExpired("cmd", 1), ("", "")]
-        with (
-            mock.patch.object(_proc.subprocess, "Popen", return_value=proc),
-            mock.patch.object(_proc.os, "killpg", side_effect=OSError("gone")),
-            self.assertRaises(self.make.subprocess.TimeoutExpired),
-        ):
-            self.make._step_process(["demo"], 1)
-        proc.kill.assert_called_once()
-
-    def test_the_suite_step_falls_back_to_unittest_discovery(self):
-        with (
-            mock.patch.object(self.make.importlib.util, "find_spec", return_value=None),
-            mock.patch.object(self.make, "_step_process", return_value=completed(0)) as step,
-        ):
-            name, code, _elapsed = self.make.run_step(("unittest", None, (), "test"))
-        self.assertEqual((name, code), ("unittest", 0))
-        self.assertIn("unittest", step.call_args[0][0])
-
-    def test_a_step_that_times_out_fails_with_124(self):
-        step = ("demo", "render/to_html.py", (), "build")
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(
-                self.make,
-                "_step_process",
-                side_effect=self.make.subprocess.TimeoutExpired("cmd", 1),
-            ),
-            redirect_stdout(buffer),
-        ):
-            name, code, _elapsed = self.make.run_step(step)
-        self.assertEqual((name, code), ("demo", 124))
-        self.assertIn("timeout", buffer.getvalue())
-
-    def test_mutation_is_advisory_unless_strict(self):
-        with mock.patch.object(self.make.subprocess, "run", return_value=completed(1)):
-            self.assertEqual(self.make.mutation(2, strict=False), 0)
-            self.assertEqual(self.make.mutation(2, strict=True), 1)
-
-    def test_a_mutation_run_that_killed_every_mutant_is_quiet_about_survivors(self):
-        stderr = io.StringIO()
-        with (
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
-            redirect_stdout(io.StringIO()),
-            redirect_stderr(stderr),
-        ):
-            self.assertEqual(self.make.mutation(2, strict=True), 0)
-        self.assertNotIn("advisory", stderr.getvalue())
-
-    def test_doctor_flags_a_missing_chapter(self):
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(self.make, "pin_drift", return_value=[]),
-            mock.patch.dict(self.make.OPTIONAL_TOOLS, {}, clear=True),
-            mock.patch.object(self.make._config, "missing_files", return_value=["ch9.md"]),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make.doctor(), 1)
-        self.assertIn("chapter gap", buffer.getvalue())
-
-    def test_report_health_runs_the_debt_reader(self):
-        with mock.patch.object(self.make.subprocess, "run", return_value=completed(0)) as run:
-            self.assertEqual(self.make.report(["health"]), 0)
-        self.assertIn("health.py", run.call_args[0][0][-1])
-
-    def test_coverage_reports_a_timeout_and_a_failed_run(self):
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
-            mock.patch.object(
-                _proc,
-                "run_in_own_group",
-                side_effect=self.make.subprocess.TimeoutExpired("c", 1),
-            ),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make.coverage(), 2)
-        with (
-            mock.patch.object(_proc, "run_in_own_group", return_value=completed(1, out="boom")),
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make.coverage(), 1)
-
-    def test_coverage_records_and_enforces_the_baseline(self):
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(_coverage, "thin_files", return_value=[]),
-            mock.patch.object(_coverage, "coverage_ratchet", return_value=([], "coverage.json")),
-            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make.coverage(update_baseline=True), 0)
-        self.assertIn("coverage baseline written", buffer.getvalue())
-        with (
-            mock.patch.object(_coverage, "thin_files", return_value=[]),
-            mock.patch.object(
-                _coverage,
-                "coverage_ratchet",
-                return_value=([("src/a.py", 90.0, 80.0)], "coverage.json"),
-            ),
-            mock.patch.object(_proc, "run_in_own_group", return_value=completed(0)),
-            mock.patch.object(self.make.subprocess, "run", return_value=completed(0)),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make.coverage(), 1)
-        self.assertIn("per-file coverage dropped", buffer.getvalue())
-
-    def test_thin_files_survives_a_broken_coverage_json(self):
-        with mock.patch.object(self.make.subprocess, "run", side_effect=OSError("nope")):
-            self.assertEqual(self.make.thin_files(50), [])
-
-    def test_the_coverage_payload_defaults_to_empty(self):
-        with mock.patch.object(
-            self.make.subprocess, "run", return_value=completed(0, out="not json")
-        ):
-            self.assertEqual(_coverage._coverage_json(), {})
-
-    def test_percentages_skip_a_module_too_small_to_judge(self):
-        payload = {
-            "files": {
-                "a.py": {"summary": {"num_statements": 3, "percent_covered": 0.0}},
-                "b.py": {"summary": {"num_statements": 30, "percent_covered": 91.27}},
-            }
-        }
-        self.assertEqual(_coverage._percentages(payload), {"b.py": 91.3})
-
-    def test_a_missing_baseline_file_is_not_a_drop(self):
-        """Nothing recorded yet: the first run records, it does not fail."""
-        absent = os.path.join(self.tmp.name, "no-such-baseline.json")
-        with mock.patch.object(_coverage, "coverage_baseline_path", return_value=absent):
-            self.assertEqual(self.make.coverage_ratchet(), ([], absent))
-
-    def test_an_unreadable_baseline_file_is_not_a_drop(self):
-        path = self.make.coverage_baseline_path()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write('{"files": {}}')
-        with (
-            mock.patch.object(_coverage, "_coverage_json", return_value={}),
-            mock.patch.object(self.make._fsutil, "load_json", side_effect=ValueError("rot")),
-        ):
-            drops, reported = self.make.coverage_ratchet()
-        self.assertEqual(drops, [])
-        self.assertEqual(reported, path)
-
-    def test_a_finished_step_is_reported_without_asking_for_timings(self):
-        # a step that starts and never reports finishing reads as a hang to whoever is
-        # watching, so the completion line is not a --timings extra
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
-            mock.patch.object(self.make, "run_step", return_value=("demo", 0, 1.5)),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make._run_steps(self.args(timings=False)), 0)
-        self.assertIn("ok   demo (1.50s)", buffer.getvalue())
-
-    def test_timings_adds_the_total(self):
-        buffer = io.StringIO()
-        with (
-            mock.patch.object(self.make, "_select", return_value=[("demo", "x", (), "build")]),
-            mock.patch.object(self.make, "run_step", return_value=("demo", 0, 1.5)),
-            redirect_stdout(buffer),
-        ):
-            self.assertEqual(self.make._run_steps(self.args(timings=True)), 0)
-        self.assertIn("total 1.50s", buffer.getvalue())
-
-    def test_main_dispatches_cover_and_mutation(self):
-        with (
-            mock.patch.dict(self.make._config.POLICY, {"toolchain": {"test_timeout_s": 120}}),
-            mock.patch.dict(os.environ),
-            mock.patch.object(self.make, "coverage", return_value=0) as covered,
-            mock.patch.object(self.make, "mutation", return_value=0) as mutated,
-        ):
-            self.assertEqual(self.make.main(["cover"]), 0)
-            self.assertEqual(self.make.main(["cover", "--full"]), 0)
-            self.assertEqual(self.make.main(["mutation"]), 0)
-        # the bound goes with the call: the coverage gate declares none itself, and the
-        # full half is the one step, not the suite's key
-        self.assertEqual(
-            [call.kwargs["timeout"] for call in covered.call_args_list],
-            [120.0, _runner.DEFAULT_STEP_TIMEOUT_S],
-        )
-        self.assertEqual([call.kwargs["full"] for call in covered.call_args_list], [False, True])
-        mutated.assert_called_once()
-
-
 class MakeEnvironmentTest(unittest.TestCase):
     """The interpreter guard, the pins and the CLI's remaining edges."""
 
@@ -803,170 +543,6 @@ class MakeEnvironmentTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"BOOK_ALLOW_SYSTEM_PYTHON": "1"}):
             code, out = _fixture.run_inproc(self.root, "make.py", "--help")
         self.assertEqual(code, 0, out[-300:])
-
-
-class StaleBuildBeforeDeliveryTest(unittest.TestCase):
-    """`deliver` renders from `dist/`: a manuscript edit must not be delivered stale."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        self.mod = _fixture.load_module(self.root, "make")
-
-    def dist(self, name: str) -> str:
-        path = os.path.join(self.root, "dist", name)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return path
-
-    def stamp_dist(self, stamp: float) -> None:
-        for name in ("test-book.md", "test-book.html"):
-            path = self.dist(name)
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write("x")
-            os.utime(path, (stamp, stamp))
-
-    def stamp_cover(self, stamp: float) -> None:
-        cover = os.path.join(self.root, "data", "manuscript", "cover.md")
-        os.utime(cover, (stamp, stamp))
-
-    def test_a_newer_manuscript_asks_for_the_build_steps(self):
-        now = time.time()
-        self.stamp_dist(now - 60)
-        self.stamp_cover(now)
-        self.assertEqual(self.mod.stale_build_steps(), ("cover_stats", "rebuild_merged", "to_html"))
-
-    def test_a_built_manuscript_needs_no_build(self):
-        # every manuscript file carries the fixture's own mtime, so the build has to
-        # sit after them; a fixed past timestamp would be stale by construction
-        now = time.time()
-        self.stamp_cover(now - 60)
-        self.stamp_dist(now)
-        self.assertEqual(self.mod.stale_build_steps(), ())
-
-    def test_missing_artifacts_always_ask_for_the_build(self):
-        self.assertEqual(self.mod.stale_build_steps(), ("cover_stats", "rebuild_merged", "to_html"))
-
-    def test_an_explicit_only_list_is_left_alone(self):
-        steps = [("to_pdf", "render/to_pdf.py", (), "deliver")]
-        self.assertEqual(self.mod._with_stale_build(steps, "deliver", True), steps)
-
-    def test_a_delivery_run_gains_the_build_it_depends_on(self):
-        steps = [("to_pdf", "render/to_pdf.py", (), "deliver")]
-        out = self.mod._with_stale_build(steps, "deliver", False)
-        self.assertEqual(
-            [step[0] for step in out][:3], ["cover_stats", "rebuild_merged", "to_html"]
-        )
-        self.assertEqual(out[-1][0], "to_pdf")
-
-    def test_a_check_run_is_not_prepended(self):
-        steps = [("structure", "audit/structure.py", (), "verify")]
-        self.assertEqual(self.mod._with_stale_build(steps, "check", False), steps)
-
-
-class CompareCommandTest(unittest.TestCase):
-    """`make.py compare` measures a snapshot and saves the report; the audit script only prints."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        snapshot = os.path.join(self.root, "data", "snapshots", "test-book", "2026-01-01")
-        os.makedirs(os.path.join(snapshot, "manuscript"), exist_ok=True)
-        os.makedirs(os.path.join(snapshot, "artifacts"), exist_ok=True)
-        with open(os.path.join(snapshot, "manuscript", "ch1-test.md"), "w", encoding="utf-8") as fh:
-            fh.write("# 第1章 样例\n\n正文一段，见 `A.java:1`。\n")
-        self.mod = _fixture.load_module(self.root, "make")
-
-    def reports(self) -> list[str]:
-        folder = os.path.join(self.root, "test-reports")
-        if not os.path.isdir(folder):
-            return []
-        return sorted(os.listdir(folder))
-
-    def test_it_saves_markdown_and_json(self):
-        buffer = io.StringIO()
-        with redirect_stdout(buffer):
-            code = self.mod.compare([])
-        self.assertEqual(code, 0, buffer.getvalue()[-300:])
-        names = self.reports()
-        self.assertTrue(any(name.endswith(".md") for name in names), names)
-        self.assertTrue(any(name.endswith(".json") for name in names), names)
-
-
-class ForwardedCommandTest(unittest.TestCase):
-    """The commands that hand their flags to another entry point."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        self.mod = _fixture.load_module(self.root, "make")
-
-    def test_a_tool_runs_in_a_child_process_and_its_code_is_the_answer(self):
-        with mock.patch.object(self.mod.subprocess, "run", return_value=completed(3)) as run:
-            self.assertEqual(self.mod._run_tool("core/ledger.py", ["--x"]), 3)
-        self.assertEqual(run.call_args.args[0][-1], "--x")
-
-    def test_the_draft_and_ledger_commands_run_their_tool(self):
-        for command, script in (("draft", "core/draft_paragraph.py"), ("ledger", "core/ledger.py")):
-            with mock.patch.object(self.mod, "_run_tool", return_value=0) as run:
-                self.assertEqual(self.mod.main([command, "--x"]), 0)
-            self.assertEqual(run.call_args.args[0], script)
-
-    def test_the_compare_command_forwards_its_flags(self):
-        with mock.patch.object(self.mod, "compare", return_value=0) as compare:
-            self.assertEqual(self.mod.main(["compare", "--manuscript", "old"]), 0)
-        self.assertEqual(compare.call_args.args[0], ["--manuscript", "old"])
-
-    def test_a_delivery_with_nothing_stale_keeps_its_steps(self):
-        steps = [("to_pdf",)]
-        with mock.patch.object(self.mod, "stale_build_steps", return_value=()):
-            self.assertIs(self.mod._with_stale_build(steps, "deliver", False), steps)
-
-    def test_a_report_folder_that_cannot_be_created_stops_the_run(self):
-        blocker = os.path.join(self.tmp.name, "blocker")
-        with open(blocker, "w", encoding="utf-8") as fh:
-            fh.write("not a directory\n")
-        spec = mock.Mock()
-        stub = mock.Mock()
-        stub.snapshot_root.return_value = "/nowhere/manuscript"
-        stub.measure_side.return_value = {}
-        stub.report.return_value = "报告"
-        stderr = io.StringIO()
-        with (
-            mock.patch.object(
-                self.mod.importlib.util, "spec_from_file_location", return_value=spec
-            ),
-            mock.patch.object(self.mod.importlib.util, "module_from_spec", return_value=stub),
-            # the reports directory is the book's own policy value, so the seam is
-            # the live Config rather than the module-level proxy
-            mock.patch.object(
-                self.mod._config.current(), "base_policy", {"reports": {"dir": "blocker/sub"}}
-            ),
-            redirect_stdout(io.StringIO()),
-            redirect_stderr(stderr),
-        ):
-            code = self.mod.compare(["--manuscript", "old"])
-        self.assertEqual(code, 1)
-        self.assertIn("报告未保存", stderr.getvalue())
-
-
-class StaleBuildPrefixTest(unittest.TestCase):
-    """The prefix is the stale steps the selected run does not already carry."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        self.mod = _fixture.load_module(self.root, "make")
-
-    def test_stale_steps_already_selected_add_no_prefix(self):
-        steps = [("cover_stats",), ("to_html",)]
-        with mock.patch.object(
-            self.mod, "stale_build_steps", return_value=("cover_stats", "to_html")
-        ):
-            self.assertEqual(self.mod._with_stale_build(steps, "deliver", False), steps)
 
 
 class StepSkipNotesTest(unittest.TestCase):

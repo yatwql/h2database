@@ -1,27 +1,18 @@
 #!/usr/bin/env python3
-"""Give each face one font program, by welding the parts' subsets into one code space.
+"""Give each face one program: rewrite the merged file, and record the verdict.
 
-Why this exists: the split renderer cuts every face once per part and each cut renumbers
-its glyphs, so the merged file carries one program per part — 152 programs of six faces on
-this book, and 71% of that is the fallback face which Chromium barely subsets at all. The
-parts' codes mean different glyphs, so sharing a program is not a dictionary edit: every
-page's content stream has to be re-spelled in the merged code space first. That is what
-this module does, and it is the one thing pypdf's merge path never did.
+Why the rewrite is needed: the split renderer cuts every face once per part and each cut
+renumbers its glyphs, so the merged file carries one program per part — 152 programs of six
+faces on this book, and 71% of that is the fallback face which Chromium barely subsets at
+all. The parts' codes mean different glyphs, so sharing a program is not a dictionary edit:
+every page's content stream has to be re-spelled in the merged code space first. That is
+what this module does, and it is the one thing pypdf's merge path never did.
 
-Where the numbers come from: `render/pdf_font_map.py` recorded, per part and per face,
-what each code draws (the outline's identity), its width and its character. Those tables
-travel from `render_parts` to `merge`, which hands them here. Identity is the outline, so
-two parts' codes for the same shape land on one new code whatever they were numbered; the
-width and the character are compared too, and a shape that two parts describe differently
-abandons the pass rather than picking a winner (`design.md` §R5).
-
-How the program is built, and why welding instead of subsetting: the glyph bytes are
-copied out of the parts' own programs — the outlines Chromium drew — into a new program
-whose header tables come from one part (that face's first). Composite glyphs have their
-component ids rewritten; `hmtx` is rebuilt from the widths the parts stated; `loca` and
-`maxp` are recomputed by the writer. No source font file is needed, and no glyph is
-re-chosen: re-subsetting from the font file would have to guess which variant Chromium
-picked, which no gate could see.
+What lives beside it: `render/pdf_font_plan.py` decides which old code becomes which new
+one (`design.md` §R5), and `render/pdf_font_program.py` turns those plans plus the parts'
+programs into one program per face, cache included. Both are pure over their inputs; this
+module spends them — one Type0 dictionary per face, every page and every form re-spelled —
+and states whether the rewrite was adopted.
 
 What is said about a pass: the switch is `pdf_font_merge` (off by default, so no book gets
 this unless it asks). With it on, a rewrite replaces the merged file only when the page
@@ -37,10 +28,8 @@ that line rather than a line of its own.
 
 from __future__ import annotations
 
-import contextlib
-import copy
 import hashlib
-import io
+import json
 import os
 from collections.abc import Callable
 from typing import Any
@@ -48,43 +37,11 @@ from typing import Any
 from lib import _config, _log, _stages
 from lib import pdf_pages as _pdf_pages
 from pypdf import PdfReader
-from render import pdf_font_map, pdf_size
+from render import pdf_font_map, pdf_font_plan, pdf_font_program, pdf_size
 
 SWITCH = "pdf_font_merge"
-# CID 0 is `.notdef`: Identity-H codes and TrueType glyph ids are both 16 bits wide, so
-# one past this cannot be spelled in a content stream at all
-MAX_CODES = 0xFFFF
 # a CMap block states at most 100 entries; the spec's limit, not ours
 CMAP_BLOCK = 100
-# The one code a reader is entitled to read as a word gap. A face whose `/ToUnicode` has
-# no space leaves the reader's space code at `" "`, and every glyph spelled 0x20 then
-# takes that reader's own space width instead of the `/W` entry — pypdf's gap test counts
-# the glyph as 1/5 em wide and inserts a space after it wherever the run moves further.
-# So the code is only ever given to the character it names; otherwise it stays unassigned.
-SPACE_CODE = 0x20
-SPACE = " "
-# tables that name glyphs: a welded program has a different glyph set, so any table
-# written against the part's numbering is dropped rather than left to disagree with it
-_GLYPH_TABLES = (
-    "cmap",
-    "post",
-    "kern",
-    "hdmx",
-    "LTSH",
-    "VDMX",
-    "vmtx",
-    "VORG",
-    "GSUB",
-    "GPOS",
-    "GDEF",
-    "MATH",
-    "JSTF",
-    "morx",
-    "kerx",
-    "gvar",
-    "HVAR",
-    "MVAR",
-)
 
 
 def enabled() -> bool:
@@ -102,122 +59,6 @@ def enabled() -> bool:
     return bool(_config.THRESHOLDS.get(SWITCH, False))
 
 
-CACHE_DIR = "weld"
-PROGRAM_MAGIC = (b"\x00\x01\x00\x00", b"true", b"OTTO", b"ttcf")
-
-
-def cache_enabled() -> bool:
-    """Whether a welded program may be reused; `BOOK_WELD_CACHE=0` forces the weld.
-
-    The variable is read by name rather than through a constant: `test_env_registry`
-    scans the sources for `BOOK_*` reads to keep every switch documented, and a name
-    behind a constant is a switch that scan cannot see.
-    """
-    return os.environ.get("BOOK_WELD_CACHE", "").strip().lower() not in (
-        "0",
-        "false",
-        "no",
-        "off",
-    )
-
-
-def weld_key(plan: dict) -> str:
-    """What one welded program is a function of: the parts' programs and the template.
-
-    The plan's cid table already names, for every new code, which (program digest, glyph
-    id) it draws; the widths and the characters are the rest of what `_weld` reads, and the
-    template is the program whose header tables are copied. Nothing else goes in, so only
-    a change to one of the parts' programs — or to the template — moves the key.
-    """
-    lines = [f"template {plan['template']}"]
-    for index, source in enumerate(plan["sources"]):
-        if not index:
-            continue  # cid 0 is the template's own `.notdef`
-        lines.append("-" if source is None else f"{source[0]} {source[1]}")
-    lines.append("widths " + " ".join(repr(width) for width in plan["widths"]))
-    lines.append("text " + " ".join(repr(char) for char in plan["text"]))
-    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
-
-
-def cache_path(key: str) -> str:
-    """Where the welded program for `key` lives: scratch, so losing it costs a weld."""
-    return os.path.join(_config.tmp_dir(), CACHE_DIR, f"{key}.ttf")
-
-
-def looks_like_program(data: bytes) -> bool:
-    """Whether these bytes could be an sfnt program at all.
-
-    The check is the signature, not the contents: a truncated or half-written entry is
-    what a cache goes wrong as, and embedding one would put a broken font in the PDF.
-    """
-    return len(data) >= 4 and data[:4] in PROGRAM_MAGIC
-
-
-def cached_program(key: str) -> bytes | None:
-    """The stored program for `key`, or None when there is no usable entry."""
-    try:
-        with open(cache_path(key), "rb") as handle:
-            data = handle.read()
-    except OSError:
-        return None
-    return data if looks_like_program(data) else None
-
-
-def store_program(key: str, data: bytes) -> None:
-    """Keep one welded program for the next run; a cache it cannot write is no failure."""
-    path = cache_path(key)
-    tmp = path + ".tmp"
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(tmp, "wb") as handle:
-            handle.write(data)
-        os.replace(tmp, path)
-    except OSError:
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
-
-
-def _face_program(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, str, bool]:
-    """One face's welded program: from the cache when the inputs are unchanged.
-
-    `_weld` is a pure function of the plan and the parts' programs, and it is nearly the
-    whole cost of the pass (61s of `to_pdf`'s 152s on this book). A hit skips it and hands
-    back the very bytes a weld would have produced, so the pass writes what it wrote last
-    time rather than something merely equivalent.
-    """
-    key = weld_key(plan)
-    if cache_enabled():
-        cached = cached_program(key)
-        if cached is not None:
-            return cached, "", True
-    program_bytes, problem = _weld(plan, program)
-    if not problem and cache_enabled():
-        store_program(key, program_bytes)
-    return program_bytes, problem, False
-
-
-def _weld_all(plans: dict, program, log, name: str, result: dict) -> dict | None:
-    """Every face's program, or None when one of them cannot be welded.
-
-    Says nothing here: the cache is consulted per face *inside* one pass, so a hit count
-    said at this point reads as a pass of its own and the artifact then looks welded
-    twice. The count travels in `result` and is said once, in `summary_line`.
-    """
-    welded: dict[str, bytes] = {}
-    reused = 0
-    for face, plan in plans.items():
-        program_bytes, face_problem, hit = _face_program(plan, program)
-        if face_problem:
-            result["reason"] = f"面 {face} 焊接失败（{face_problem}）"
-            log.info("字体合并放弃：%s（%s）", name, result["reason"])
-            return None
-        reused += int(hit)
-        welded[face] = program_bytes
-    result["reused"] = reused
-    result["reused_of"] = len(plans)
-    return welded
-
-
 def summary_line(name: str, result: dict) -> str:
     """The one line one pass says about itself, whichever way its programs arrived.
 
@@ -232,11 +73,111 @@ def summary_line(name: str, result: dict) -> str:
         "逐页文本相同"
     )
     if result.get("reused"):
-        line += (
-            f"（{result['reused']}/{result['reused_of']} 面直接取自 "
-            f"{os.path.relpath(os.path.join(_config.tmp_dir(), CACHE_DIR), _config.TOOLCHAIN_ROOT)}）"
+        cache = os.path.relpath(
+            os.path.join(_config.tmp_dir(), pdf_font_program.CACHE_DIR), _config.TOOLCHAIN_ROOT
         )
+        line += f"（{result['reused']}/{result['reused_of']} 面直接取自 {cache}）"
     return line
+
+
+def disabled_result() -> dict:
+    """What a build that never ran the pass reports: the switch, not a failure."""
+    return {"applied": False, "reason": f"{SWITCH} 关闭"}
+
+
+def signature(pdf_path: str) -> dict:
+    """Size and modification time: what makes a verdict belong to one file.
+
+    A verdict is written while the build is still rewriting the artifact (the outline,
+    the TOC links, the text-layer repair and the compression pass all write after the
+    weld), so the file it describes has to be named by numbers and not by its name
+    alone: the next build that touches the file changes both.
+    """
+    try:
+        info = os.stat(pdf_path)
+    except OSError:
+        return {}
+    return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
+
+
+def _summary_path(pdf_path: str) -> str:
+    return os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
+
+
+def _read_editions(path: str) -> dict:
+    """The entries on disk; a missing or unreadable summary holds none."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    editions = payload.get("editions") if isinstance(payload, dict) else None
+    return editions if isinstance(editions, dict) else {}
+
+
+def _write_editions(path: str, editions: dict) -> bool:
+    """Store the entries; a summary that cannot be written is not a failed build."""
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except OSError:
+        return False
+    return True
+
+
+def record(pdf_path: str, result: dict) -> str:
+    """Write what one pass decided, beside the PDF it welded; returns that path.
+
+    A delivery closes with its artifact block (`lib/_stages.artifact_lines`), and the
+    reason the weld gave up is a log line: the block could show a PDF that grew and no
+    cause. The block sits in `lib`, which may not import a renderer, so the decision
+    travels as a file. Every build of the artifact rewrites its own entry — and the
+    entry carries the file's size and modification time, so a verdict cannot be shown
+    for a PDF it was not written about.
+    """
+    path = _summary_path(pdf_path)
+    editions = _read_editions(path)
+    editions[os.path.basename(pdf_path)] = {
+        "applied": bool(result.get("applied")),
+        "reason": str(result.get("reason") or ""),
+        "type3": [str(char) for char in result.get("type3") or []],
+        **signature(pdf_path),
+    }
+    return path if _write_editions(path, editions) else ""
+
+
+def restamp(pdf_path: str) -> None:
+    """Re-date the verdict after the passes that rewrite the file in place.
+
+    The last writer calls this (`render/pdf_split.compress_artifact`): the verdict was
+    reached mid-pipeline, and what changes afterwards is the file, not the decision —
+    the fonts it welded are the fonts it still ships. Without this, the fingerprint
+    written at weld time would never match the artifact the block reads.
+    """
+    path = _summary_path(pdf_path)
+    editions = _read_editions(path)
+    entry = editions.get(os.path.basename(pdf_path))
+    if not isinstance(entry, dict):
+        return  # nothing was recorded for this file: there is nothing to re-date
+    entry.update(signature(pdf_path))
+    _write_editions(path, editions)
+
+
+def _type3_characters(pdf_path: str) -> list[str]:
+    """The characters the file had to draw with a Type3 font, best effort.
+
+    One scan serves both readers: `render/verify_pdf.type3_glyphs` already walks every
+    Type3 font's `/ToUnicode` for the FONTS reading, so a second walk here would be a
+    copy that can disagree with it. Only a refused pass pays for it, and a file this
+    cannot open costs the line its characters rather than the pass its report.
+    """
+    try:
+        from render import verify_pdf  # noqa: PLC0415 - only a refused pass reads this
+
+        return verify_pdf.type3_glyphs(PdfReader(pdf_path))
+    except Exception:  # a damaged file is `verify_pdf`'s finding, not this report's
+        return []
 
 
 def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> dict:
@@ -253,7 +194,19 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
     count, keeps every page's text and is smaller (`adoption_problem`); otherwise the
     merged bytes stay and the result says why. Never raises: a failed pass must not fail a
     build.
+
+    The decision is recorded beside the artifact (`record`) either way, so the block a
+    delivery closes with can state it without reading the log.
     """
+    result = _weld_document(pdf_path, tables, before_texts)
+    if not result.get("applied"):
+        result["type3"] = _type3_characters(pdf_path)
+    record(pdf_path, result)
+    return result
+
+
+def _weld_document(pdf_path: str, tables: list[dict], before_texts: list[str]) -> dict:
+    """The pass itself; `merge_fonts` records what it decided and for what reason."""
     result: dict[str, Any] = {
         "applied": False,
         "reason": "",
@@ -274,7 +227,7 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
         result["reason"] = "缺 pikepdf 或 fontTools"
         log.info("字体合并跳过：%s 需要 pikepdf 与 fontTools（%s）", name, result["reason"])
         return result
-    plans, problem = _plan(tables)
+    plans, problem = pdf_font_plan.face_plans(tables)
     unmapped = sum(plan.get("unmapped", 0) for plan in plans.values())
     if unmapped:
         log.info("字体合并：跳过 %d 个码，其字符不在该部分的字形程序里（%s）", unmapped, name)
@@ -294,7 +247,7 @@ def merge_fonts(pdf_path: str, tables: list[dict], before_texts: list[str]) -> d
                 result["reason"] = found_problem(result, plans)
                 log.info("字体合并放弃：%s（%s）", name, result["reason"])
                 return result
-            welded = _weld_all(plans, program, log, name, result)
+            welded = pdf_font_program.weld_all(plans, program, log, name, result)
             if welded is None:
                 return result
             merged = _write(document, plans, welded, found, result)
@@ -341,193 +294,6 @@ def _backend():
 def found_problem(result: dict, plans: dict) -> str:
     """Why the document could not be read as one program per face (or `""`)."""
     return result.get("reason") or "没有可焊接的字体程序"
-
-
-# ---- the plan: which old code becomes which new code -----------------------
-
-
-def _plan(tables: list[dict]) -> tuple[dict, str]:
-    """One plan per face: its template, its code translation and its new code table."""
-    faces: dict[str, list[tuple[str, dict]]] = {}
-    for table in tables:
-        for digest, record in table.items():
-            if record.get("skip"):
-                return {}, f"面 {record['face']} 未采集（{record['skip']}）"
-            faces.setdefault(record["face"], []).append((digest, record))
-    plans: dict[str, dict] = {}
-    for face, entries in faces.items():
-        plan = _face_plan(face, entries)
-        if isinstance(plan, str):
-            return {}, plan
-        plans[face] = plan
-    return plans, ""
-
-
-def _face_plan(face: str, entries: list[tuple[str, dict]]) -> dict | str:
-    """The union of one face's parts, or the reason there is none.
-
-    A new code is allocated per (outline, width, character): the outline says which shape
-    is drawn, the other two say that the code means the same thing in every part that
-    uses it. Two parts describing one outline differently is the conflict the design
-    refuses to vote on.
-    """
-    first = entries[0][1]
-    plan: dict[str, Any] = {
-        "face": face,
-        "template": entries[0][0],
-        "records": {digest: record for digest, record in entries},
-        "cid_of": {},
-        "sources": [None],  # cid → (program digest, glyph id); cid 0 is the template's notdef
-        "widths": [first["widths"][0] if len(first["widths"]) else 1000.0],
-        "text": [None],
-        "codes": {},
-        "unmapped": 0,
-    }
-    for digest, record in entries:
-        mapping = plan["codes"].setdefault(digest, {})
-        mapping.setdefault(0, 0)  # `.notdef` keeps its reserved code
-        for code in sorted(record["unicode"]):
-            if code >= len(record["glyphs"]) or code >= len(record["widths"]):
-                # A code the subset has no glyph (or no width) for cannot be merged: the
-                # part's CMap names a character its program does not draw. Skipping it is
-                # the same refusal as a face we cannot describe -- a fabricated width
-                # would be a guess -- and it must not take the whole weld down.
-                plan["unmapped"] += 1
-                continue
-            identity = record["glyphs"][code]
-            key = (identity, record["widths"][code], record["unicode"][code])
-            cid = plan["cid_of"].get(key)
-            if cid is None:
-                cid = _allocate(plan, key, digest, code)
-                if cid is None:
-                    return f"面 {face} 的字形超过 {MAX_CODES}"
-            mapping[code] = cid
-    return plan
-
-
-def _allocate(plan: dict, key: tuple, digest: str, gid: int) -> int | None:
-    """Give one (outline, width, character) its new code; None past the two-byte limit."""
-    if len(plan["sources"]) > MAX_CODES:
-        return None
-    if len(plan["sources"]) == SPACE_CODE and key[2] != SPACE:
-        _unassigned(plan)
-    cid = len(plan["sources"])
-    plan["cid_of"][key] = cid
-    plan["sources"].append((digest, gid))
-    plan["widths"].append(key[1])
-    plan["text"].append(key[2])
-    return cid
-
-
-def _unassigned(plan: dict) -> None:
-    """Leave one code drawing nothing but its `.notdef` placeholder (see `SPACE_CODE`).
-
-    The code keeps the face's default width, which `/W` therefore does not state, and no
-    `/ToUnicode` entry — so a reader that asks what the code says finds a gap, never a
-    glyph it would measure as one.
-    """
-    plan["sources"].append(None)
-    plan["widths"].append(plan["widths"][0])
-    plan["text"].append(None)
-
-
-# ---- the weld: one program per face ---------------------------------------
-
-
-def _weld(plan: dict, program: Callable[[str], bytes]) -> tuple[bytes, str]:
-    """The face's glyphs, copied out of the parts' programs in the new code order."""
-    from fontTools.ttLib import TTFont  # noqa: PLC0415 - optional dependency
-
-    fonts: dict[str, Any] = {}
-
-    def font_for(digest: str):
-        if digest not in fonts:
-            fonts[digest] = TTFont(io.BytesIO(program(digest)), lazy=True)
-        return fonts[digest]
-
-    try:
-        template = font_for(plan["template"])
-        glyphs: dict[str, Any] = {
-            ".notdef": copy.deepcopy(template["glyf"][template.getGlyphOrder()[0]])
-        }
-        names = [".notdef"]
-        index = 0
-        while index < len(plan["sources"]):
-            if index:
-                origin = plan["sources"][index]
-                if origin is None:  # an unassigned code draws the placeholder
-                    glyph = copy.deepcopy(glyphs[".notdef"])
-                else:
-                    digest, gid = origin
-                    source = font_for(digest)
-                    glyph = copy.deepcopy(source["glyf"][source.getGlyphOrder()[gid]])
-                    if glyph.isComposite():
-                        for component in glyph.components:
-                            component.glyphName = (
-                                f"c{_component_cid(plan, digest, component, source)}"
-                            )
-                glyphs[f"c{index}"] = glyph
-                names.append(f"c{index}")
-            index += 1
-        upem = template["head"].unitsPerEm
-        metrics = {
-            name: _metric(glyphs[name], round(plan["widths"][index] * upem / 1000), upem)
-            for index, name in enumerate(names)
-        }
-        return _program(template, names, glyphs, metrics), ""
-    except Exception as error:  # a program the writer cannot read cannot be welded
-        return b"", str(error)
-    finally:
-        for font in fonts.values():
-            font.close()
-
-
-def _component_cid(plan: dict, digest: str, component: Any, source: Any) -> int:
-    """The new code of one composite glyph's component.
-
-    A component is a glyph nothing spells: the part's subset still embeds it so the
-    outline can be drawn. It gets a code of its own, from the same identity table, the
-    first time a composite points at it.
-    """
-    record = plan["records"][digest]
-    order = {name: gid for gid, name in enumerate(source.getGlyphOrder())}
-    gid = order[component.glyphName]
-    key = (record["glyphs"][gid], record["widths"][gid], None)
-    cid = plan["cid_of"].get(key)
-    if cid is None:
-        cid = _allocate(plan, key, digest, gid)
-        if cid is None:
-            raise ValueError(f"面 {plan['face']} 的字形超过 {MAX_CODES}")
-    return cid
-
-
-def _metric(glyph: Any, advance: int, upem: int) -> tuple[int, int]:
-    """(advance, left side bearing) for `hmtx`, in the program's own units."""
-    try:
-        left = int(glyph.xMin)
-    except (AttributeError, TypeError, ValueError):
-        left = 0
-    return (min(advance, 0xFFFF), min(max(left, -0x8000), 0x7FFF))
-
-
-def _program(template: Any, names: list[str], glyphs: dict, metrics: dict) -> bytes:
-    """The welded program: a part's header, the union's outlines, recomputed `loca`."""
-    from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x  # noqa: PLC0415 - optional
-
-    welded = copy.deepcopy(template)
-    welded.setGlyphOrder(names)
-    table = welded["glyf"]
-    table.glyphOrder = names
-    table.glyphs = glyphs
-    hmtx = table__h_m_t_x()
-    hmtx.metrics = metrics
-    welded["hmtx"] = hmtx
-    for tag in _GLYPH_TABLES:
-        if tag in welded:
-            del welded[tag]
-    out = io.BytesIO()
-    welded.save(out)
-    return out.getvalue()
 
 
 # ---- the rewrite: one dictionary per face, every page re-spelled ----------

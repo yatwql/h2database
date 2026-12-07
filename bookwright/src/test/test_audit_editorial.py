@@ -738,5 +738,45 @@ class EditorialInventoryEdgesTest(FixtureCase):
         self.assertEqual(self.module("editorial").blockquote_items(text, "学习目标"), 2)
 
 
+class RepeatShapeTest(FixtureCase):
+    """Sentences that share one shape are templates, and only a book-wide count shows it."""
+
+    def write_chapter(self, name: str, body: str) -> str:
+        return self.write(os.path.join("manuscript", name), body)
+
+    def test_the_shape_keeps_the_frame_and_drops_the_specifics(self):
+        shape = self.module("editorial").sentence_shape(
+            "图 6-84 是 `Linear` 与 `Quadratic` 的对比。"
+        )
+        other = self.module("editorial").sentence_shape("图 7-3 是 `A` 与 `B` 的对比。")
+        self.assertEqual(shape, other)
+
+    def test_two_different_frames_are_two_shapes(self):
+        left = self.module("editorial").sentence_shape("图 6-84 是两种种子选择的对比。")
+        right = self.module("editorial").sentence_shape("这一节解释 `Page` 如何保留旧版本。")
+        self.assertNotEqual(left, right)
+
+    def test_a_shape_over_the_limit_is_reported_with_its_first_site(self):
+        body = "".join(f"如图 6-{index} 所示。\n\n" for index in range(1, 26))
+        path = self.write_chapter("ch1-test.md", body)
+        problems = self.module("editorial").repeated_shapes([path], 20)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("25 句同形", problems[0])
+        self.assertIn("ch1-test.md:1", problems[0])
+
+    def test_a_shape_under_the_limit_is_silent(self):
+        body = "".join(f"如图 6-{index} 所示。\n\n" for index in range(1, 6))
+        path = self.write_chapter("ch1-test.md", body)
+        self.assertEqual(self.module("editorial").repeated_shapes([path], 20), [])
+
+    def test_the_limit_comes_from_style_with_a_default(self):
+        module = self.module("editorial")
+        with mock.patch.object(module, "_config") as config:
+            config.STYLE_POLICY = {"repetition": {"max_same_shape": 5}}
+            self.assertEqual(module.repetition_limit(), 5)
+            config.STYLE_POLICY = {}
+            self.assertEqual(module.repetition_limit(), 20)
+
+
 if __name__ == "__main__":
     unittest.main()

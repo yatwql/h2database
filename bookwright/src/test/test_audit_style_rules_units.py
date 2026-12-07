@@ -162,5 +162,36 @@ class StyleRulesCliTest(unittest.TestCase):
         self.assertIn("风格规则通过", buffer.getvalue())
 
 
+class ParagraphRangeTest(unittest.TestCase):
+    """`min_paragraph_chars` is how a book says what a fragment looks like."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.module = _fixture.load_module(self.root, "style_rules")
+
+    def rules(self, **overrides) -> dict:
+        merged = dict(self.module.RULES)
+        merged.update(overrides)
+        return merged
+
+    def test_a_short_paragraph_is_ignored_unless_the_book_sets_a_floor(self):
+        with mock.patch.object(self.module, "RULES", self.rules(min_paragraph_chars=0)):
+            self.assertEqual(self.module._paragraph_findings(["如图 1-1 所示。", ""]), [])
+
+    def test_a_short_paragraph_is_reported_under_the_floor(self):
+        with mock.patch.object(self.module, "RULES", self.rules(min_paragraph_chars=20)):
+            problems = self.module._paragraph_findings(["如图 1-1 所示。", ""])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("< 20", problems[0])
+
+    def test_a_normal_paragraph_passes(self):
+        with mock.patch.object(self.module, "RULES", self.rules(min_paragraph_chars=20)):
+            self.assertEqual(
+                self.module._paragraph_findings(["这一段有足够的长度，说明了一个完整的判断。", ""]), []
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

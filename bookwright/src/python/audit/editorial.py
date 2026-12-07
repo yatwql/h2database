@@ -514,6 +514,103 @@ def shrink(metrics: dict, baseline: dict) -> list[str]:
     return regressions(metrics, baseline)
 
 
+SHAPE_MASKS = (
+    (re.compile(rf"{_mdutil.FIGURE_LABEL}\s*[A-Z0-9]+-\d+[a-z]*"), "\u56fe\u00b7"),
+    (re.compile(r"`[^`]*`"), "\u00b7"),
+    (re.compile(r"[A-Za-z][A-Za-z0-9_.]{2,}"), "\u00b7"),
+    (re.compile(r"\d+(?:\.\d+)?"), "\u00b7"),
+)
+SHAPE_MIN_CHARS = 5
+
+
+def repetition_limit() -> int:
+    """`style.json [repetition] max_same_shape`, the count at which a shape is a template."""
+    value = (_config.STYLE_POLICY.get("repetition") or {}).get("max_same_shape", 20)
+    try:
+        return max(1, int(value))
+    except (TypeError, ValueError):
+        return 20
+
+
+def sentence_shape(sentence: str) -> str:
+    """A sentence with its specifics taken out: what is left is the shape it was written from.
+
+    Figure numbers, identifiers, code spans and numbers are what changes between two
+    mechanically-written sentences; the frame around them is what repeats.
+    """
+    for pattern, replacement in SHAPE_MASKS:
+        sentence = pattern.sub(replacement, sentence)
+    return re.sub(r"\s+", "", sentence)
+
+
+def _count_paragraph(
+    paragraph: list[tuple[int, str]], seen: dict[str, list[str]], name: str
+) -> None:
+    """Record the shape of a paragraph that is one sentence long.
+
+    A one-sentence paragraph is the shape a template takes: the sentence stands alone in
+    the text, so nothing around it varies the frame, and the reader meets the same line
+    again and again. The same wording inside a longer paragraph is an ordinary reference
+    and is left alone.
+    """
+    if len(paragraph) != 1:
+        return
+    index, stripped = paragraph[0]
+    sentences = [part for part in re.split(r"(?<=[\u3002\uff01\uff1f])", stripped) if part]
+    if len(sentences) != 1 or not sentences[0].endswith("\u3002") or len(sentences[0]) < SHAPE_MIN_CHARS:
+        return
+    shape = sentence_shape(sentences[0])
+    if len(shape) < SHAPE_MIN_CHARS or not re.search(r"[\u4e00-\u9fff]", shape):
+        return
+    seen.setdefault(shape, []).append(f"{name}:{index + 1}")
+
+
+def repeated_shapes(paths: list[str], limit: int) -> list[str]:
+    """Sentences sharing one shape more often than `limit` across the whole book.
+
+    Mechanical prose passes every other gate: each sentence reads fine alone, refers to
+    its figure, and its terms are defined. What it does not do is say anything the last
+    one did not, and the only place that shows is a count across the book. A shape seen
+    once is a sentence; seen fifty times it is a template, and the reader notices.
+    """
+    seen: dict[str, list[str]] = {}
+    for path in paths:
+        text = _fsutil.read_text(path)
+        lines = text.splitlines()
+        mask = _mdutil.fence_mask(lines)
+        paragraph: list[tuple[int, str]] = []
+        for index, raw in enumerate(lines):
+            stripped = raw.strip()
+            starts_over = (
+                mask[index]
+                or not stripped
+                or stripped[0] in "#|->*!`"
+                or _mdutil.FIGURE_CAPTION_RE.match(stripped) is not None
+            )
+            if starts_over:
+                _count_paragraph(paragraph, seen, _os.path.basename(path))
+                paragraph = []
+                continue
+            paragraph.append((index, stripped))
+        _count_paragraph(paragraph, seen, _os.path.basename(path))
+    problems = [
+        f"{len(places)} 句同形（首例 {places[0]}）：{shape}"
+        for shape, places in sorted(seen.items(), key=lambda item: -len(item[1]))
+        if len(places) > limit
+    ]
+    return problems
+
+
+def _judged_paths() -> list[str]:
+    """The chapter files the editorial floors judge: reference matter is listed, not judged."""
+    coverage = _config.chapter_coverage()
+    return [
+        path
+        for path in _config.chapter_files(include_cover=False)
+        if coverage.get(_os.path.basename(path))
+    ]
+
+
 def render(metrics: dict, baseline: dict | None = None) -> str:
     rules = metrics["rules"]
     lines = [f"# 编辑要素度量（风格档：{metrics['profile']}）", ""]
@@ -616,6 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     # speak for another, so a recording from elsewhere fails loudly instead of quietly
     short = [] if mismatch else shortfalls(metrics, baseline)
     regress = [] if mismatch else regressions(metrics, baseline)
+    repeat = repeated_shapes(_judged_paths(), repetition_limit()) if not mismatch else []
     if "--json" in args:
         # the machine-readable view mirrors the human one: same verdict, same exit code
         print(
@@ -629,13 +727,14 @@ def main(argv: list[str] | None = None) -> int:
                     "shortfalls": short,
                     "unratcheted": unratcheted(metrics, baseline),
                     "regressions": regress,
+                    "repeated_shapes": repeat,
                     "has_baseline": bool(baseline),
                 },
                 ensure_ascii=False,
                 indent=2,
             )
         )
-        return 1 if mismatch or regress or (not baseline and short) else 0
+        return 1 if mismatch or regress or repeat or (not baseline and short) else 0
     print(render(metrics, baseline))
     for problem in metrics["problems"]:
         print(f"  configuration: {problem}")
@@ -675,6 +774,13 @@ def main(argv: list[str] | None = None) -> int:
     if regress:
         for problem in regress:
             print(f"  FAIL {problem}")
+        return 1
+    if repeat:
+        for problem in repeat:
+            print(f"  FAIL {problem}")
+        print(
+            "    同形句是模板的痕迹：改写成说明该图/该段内容的句子，或合并进相邻段落。"
+        )
         return 1
     print("OK: nothing fell below the baseline")
     return 0

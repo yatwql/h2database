@@ -193,6 +193,43 @@ def _type3_fonts(reader) -> set[int]:
     return seen
 
 
+def type3_glyphs(reader) -> list[str]:
+    """The characters a Type3 font had to draw, one entry per codepoint.
+
+    A Type3 font is Chromium's last resort for a character no embeddable face covers,
+    and the font welder refuses the whole document over one of them — so the useful
+    message is not "there is a Type3 font" but "this character has no glyph" (rf-207:
+    one circled eleven cost 39% of the file). Best effort: a font without a
+    `/ToUnicode` map contributes nothing rather than a guess.
+    """
+    found: list[str] = []
+    seen: set[int] = set()
+    for page in reader.pages:
+        resources = page.get("/Resources")
+        if not resources:
+            continue
+        fonts = resources.get_object().get("/Font")
+        if not fonts:
+            continue
+        for ref in fonts.get_object().values():
+            try:
+                font = ref.get_object()
+                if font.get("/Subtype") != "/Type3" or getattr(ref, "idnum", 0) in seen:
+                    continue
+                seen.add(getattr(ref, "idnum", 0))
+                mapping = font.get("/ToUnicode")
+                if not mapping:
+                    continue
+                data = mapping.get_object().get_data().decode("latin-1")
+                for _src, code in re.findall(r"<([0-9A-Fa-f]{2,4})>\s*<([0-9A-Fa-f]{4,8})>", data):
+                    char = chr(int(code, 16))
+                    if char not in found:
+                        found.append(char)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+    return found
+
+
 def _size_budget(pages: int) -> float:
     """Size budget that tracks page count.
 
@@ -222,12 +259,15 @@ def _open_inputs(report: Report, pdf_path: str, html_path: str):
     reader = PdfReader(pdf_path)
     type3 = _type3_fonts(reader)
     limit = _as_float(_config.THRESHOLDS.get("pdf_type3_max"), 50.0)
-    report.add(
-        "FONTS",
-        len(type3) <= limit,
+    characters = type3_glyphs(reader) if type3 else []
+    detail = (
         f"{len(type3)} Type3 font(s) (limit {int(limit)}) — a high count means "
-        "the font stack resolved to something Chromium cannot embed",
+        "the font stack resolved to something Chromium cannot embed"
     )
+    if characters:
+        # the welder refuses the whole file over one of these, so name the character
+        detail += "；缺字形的字符：" + "、".join(characters[:6])
+    report.add("FONTS", len(type3) <= limit, detail)
     size_mb = os.path.getsize(pdf_path) / (1024 * 1024)
     budget = _size_budget(len(reader.pages))
     report.add("SIZE", size_mb <= budget, f"{size_mb:.2f} MB (budget {budget:.1f} MB)")
@@ -365,9 +405,29 @@ def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False
     # CJK_SPACING: the space between two Chinese characters is the extractor's, not
     # the file's (`lib.metrics.cjk_spacing`); reported because real spaces would show.
     limit, why = spacing_limit("pdf-print" if print_edition else "pdf")
+    band = spacing_tolerance()
     spaced = f"{spacing:.3f} of CJK pairs come back space-separated"
     detail = f"{spaced} ({why})" if why else f"{spaced} (no ceiling)"
-    report.add("CJK_SPACING", not limit or spacing <= limit, detail)
+    if why and limit < spacing <= limit + band:
+        detail = f"{spaced} ({why}, 噪聲帶內)"
+    report.add("CJK_SPACING", not limit or spacing <= limit + band, detail)
+
+
+def spacing_tolerance() -> float:
+    """The noise band around the recorded ratio, from `pdf_cjk_spacing_tolerance`.
+
+    The ratio is a reading of the extractor over the whole file, so pagination alone
+    moves it: a text edit that reflows a table can shift the ratio by a few pairs in a
+    thousand while the justification the metric tracks is unchanged. Rounding to three
+    decimals then flips the verdict on that noise, which asks for a reviewed re-record
+    on every content commit. The band keeps the ratchet about justification and off the
+    reflow; it is an absolute share, deliberately not a percentage, because the metric
+    itself is already a share.
+    """
+    try:
+        return float(_config.THRESHOLDS.get("pdf_cjk_spacing_tolerance", 0.002) or 0.0)
+    except (TypeError, ValueError):
+        return 0.002
 
 
 def _check_outline(report: Report, reader, headings) -> list:
@@ -540,7 +600,9 @@ def spacing_limit(kind: str) -> tuple[float, str]:
 
     Two limits, one decision: the configured ceiling is what a reader must not see,
     the recorded ratio is what this book already reaches. The tighter one wins, so a
-    value that drifts from 0.017 to 0.049 under an unchanged ceiling still fails.
+    value that drifts from 0.017 to 0.049 under an unchanged ceiling still fails. The
+    caller compares against `spacing_tolerance()` above the recorded value, so reflow
+    noise does not read as a regression.
 
     The ceiling is one number for both editions and the record is per edition, so the
     recorded value is what binds the print edition: 0.019 there against 0.028 for the

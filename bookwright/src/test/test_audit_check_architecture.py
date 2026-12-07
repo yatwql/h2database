@@ -117,7 +117,7 @@ class ArchitectureRulesTest(unittest.TestCase):
     def test_book_identity_literal_is_reported_by_the_vocabulary_rule(self):
         """The identity strings live in the book's vocabulary; one rule covers them."""
         with mock.patch.object(self.mod, "_config") as config:
-            config.THRESHOLDS = {"book_vocabulary": ["h2-source-code-analysis"]}
+            config.BOOK_VOCABULARY = ("h2-source-code-analysis",)
             problems = self.mod._book_literal_problems(
                 "render/x.py", "x", 'MERGED = "h2-source-code-analysis.md"'
             )
@@ -126,7 +126,7 @@ class ArchitectureRulesTest(unittest.TestCase):
 
     def test_a_generic_name_passes(self):
         with mock.patch.object(self.mod, "_config") as config:
-            config.THRESHOLDS = {"book_vocabulary": ["h2-source-code-analysis"]}
+            config.BOOK_VOCABULARY = ("h2-source-code-analysis",)
             self.assertEqual(
                 self.mod._book_literal_problems("render/y.py", "y", "MERGED = _config.MERGED_NAME"),
                 [],
@@ -135,10 +135,7 @@ class ArchitectureRulesTest(unittest.TestCase):
     # -- adapters name no tree ---------------------------------------------
     def test_an_adapter_that_spells_the_package_prefix_is_reported(self):
         """The escaped spelling (`com\\.example`) is what the plain vocabulary match cannot see."""
-        body = (
-            '"""d"""\n'
-            'PATTERN = r"^\\s*import\\s+(?:static\\s+)?(com\\.example\\.[\\w.]+?)"\n'
-        )
+        body = '"""d"""\nPATTERN = r"^\\s*import\\s+(?:static\\s+)?(com\\.example\\.[\\w.]+?)"\n'
         with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "com.example"}):
             found = self.problems("ingest/languages/java.py", body)
             self.assertTrue(any("adapter names the analysed tree" in p for p in found), found)
@@ -151,7 +148,9 @@ class ArchitectureRulesTest(unittest.TestCase):
         with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "org.example"}):
             self.assertEqual(self.mod._adapter_name_problems("ingest/languages/c.py", body), [])
             self.assertEqual(
-                len(self.mod._adapter_name_problems("ingest/languages/c.py", 'X = "org.example"\n')),
+                len(
+                    self.mod._adapter_name_problems("ingest/languages/c.py", 'X = "org.example"\n')
+                ),
                 1,
             )
 
@@ -281,9 +280,7 @@ class ArchitectureRulesTest(unittest.TestCase):
 
     # -- the real tree ----------------------------------------------------
     def test_the_real_toolchain_satisfies_every_rule(self):
-        code, out = _fixture.run_inproc(
-            _fixture.BOOK_ROOT, "check_architecture.py"
-        )
+        code, out = _fixture.run_inproc(_fixture.BOOK_ROOT, "check_architecture.py")
         self.assertEqual(code, 0, out[-600:])
 
 
@@ -467,29 +464,39 @@ class BookVocabularyTest(unittest.TestCase):
 
     def test_a_book_term_in_the_source_is_reported(self):
         with mock.patch.object(self.arch, "_config") as config:
-            config.THRESHOLDS = {"book_vocabulary": ["MVStore"]}
+            config.BOOK_VOCABULARY = ("MVStore",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'MVStore'\n")
         self.assertTrue(any("MVStore" in problem for problem in problems), problems)
 
     def test_a_substring_of_a_longer_identifier_is_not_a_match(self):
         with mock.patch.object(self.arch, "_config") as config:
-            config.THRESHOLDS = {"book_vocabulary": ["Store"]}
+            config.BOOK_VOCABULARY = ("Store",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'StoreHouse'\n")
         self.assertEqual(problems, [])
 
     def test_no_declared_vocabulary_reports_nothing(self):
         with mock.patch.object(self.arch, "_config") as config:
-            config.THRESHOLDS = {}
+            config.BOOK_VOCABULARY = ()
             self.assertEqual(self.arch._book_literal_problems("x.py", "x", "MVStore"), [])
 
     def test_a_cjk_term_is_found_inside_ordinary_prose(self):
         r"""`\w` is Unicode-aware, so a word boundary would miss CJK terms in a sentence."""
         with mock.patch.object(self.arch, "_config") as config:
-            config.THRESHOLDS = {"book_vocabulary": ["数据库引擎"]}
+            config.BOOK_VOCABULARY = ("数据库引擎",)
             problems = self.arch._book_literal_problems(
                 "x.py", "widgets", "# 数据库引擎的实现要点\n"
             )
         self.assertTrue(any("数据库引擎" in problem for problem in problems), problems)
+
+    def test_the_list_comes_from_this_books_own_configuration(self):
+        """Not from the tree's thresholds: the book's `[toolchain]` table is the home."""
+        book_toml = os.path.join(self.root, "data", "book", "book.toml")
+        with open(book_toml, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(book_toml, "w", encoding="utf-8") as fh:
+            fh.write(text + '\n[toolchain]\nbook_vocabulary = ["Fixture词", "Widget"]\n')
+        self.arch = _fixture.load_module(self.root, "check_architecture")
+        self.assertEqual(self.arch.book_vocabulary(), ("Fixture词", "Widget"))
 
 
 class ImportTimeConfigReadTest(unittest.TestCase):

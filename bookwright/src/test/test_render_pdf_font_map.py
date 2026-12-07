@@ -30,6 +30,8 @@ if TOOLS_DIR not in sys.path:
 
 font_map = importlib.import_module("render.pdf_font_map")
 split = importlib.import_module("render.pdf_split")
+font_plan = importlib.import_module("render.pdf_font_plan")
+font_program = importlib.import_module("render.pdf_font_program")
 
 HAS_FONTTOOLS = importlib.util.find_spec("fontTools") is not None
 SKIP_REASON = "fontTools is the collector's only dependency; without it there is nothing to read"
@@ -274,7 +276,9 @@ class CollectTest(unittest.TestCase):
         rendered, entries, tables = split.render_parts(FixturePage(first, second), work, {}, [])
         merged = os.path.join(self.tmp.name, "merged.pdf")
         self.assertEqual(len(tables), len(rendered))
-        self.assertEqual(font_map.unaccounted(tables, [path for path, _keep, _pages in rendered]), [])
+        self.assertEqual(
+            font_map.unaccounted(tables, [path for path, _keep, _pages in rendered]), []
+        )
         self.assertEqual(split.merge(rendered, merged, entries, tables), 2)
 
     @unittest.skipUnless(HAS_FONTTOOLS, SKIP_REASON)
@@ -290,7 +294,10 @@ class CollectTest(unittest.TestCase):
             for index, tables in enumerate((self.book.tables, [{}, {}])):
                 path = os.path.join(self.tmp.name, f"merged-{index}.pdf")
                 split.merge(
-                    [(part, [0], split._page_texts(part)) for part in self.book.parts], path, [], tables
+                    [(part, [0], split._page_texts(part)) for part in self.book.parts],
+                    path,
+                    [],
+                    tables,
                 )
                 merged.append(hashlib.sha256(open(path, "rb").read()).hexdigest())
         self.assertEqual(merged[0], merged[1])
@@ -344,15 +351,17 @@ class OneExtractionTest(unittest.TestCase):
     def test_only_the_rewritten_file_is_extracted(self):
         font_merge = importlib.import_module("render.pdf_font_merge")
         tables = [{"part": "part-000.pdf", "faces": {}}]
-        with mock.patch.object(font_merge.pdf_size, "available", return_value=True), \
-             mock.patch.object(font_merge.pdf_font_map, "available", return_value=True), \
-             mock.patch.object(font_merge, "_plan", return_value=({}, "")), \
-             mock.patch.object(font_merge, "_backend") as backend, \
-             mock.patch.object(font_merge, "_fonts", return_value=(True, {})), \
-             mock.patch.object(font_merge, "_weld_all", return_value={}), \
-             mock.patch.object(font_merge, "_write", return_value=""), \
-             mock.patch.object(font_merge, "_texts", wraps=font_merge._texts) as texts, \
-             mock.patch.object(font_merge.os.path, "getsize", return_value=10):
+        with (
+            mock.patch.object(font_merge.pdf_size, "available", return_value=True),
+            mock.patch.object(font_merge.pdf_font_map, "available", return_value=True),
+            mock.patch.object(font_plan, "face_plans", return_value=({}, "")),
+            mock.patch.object(font_merge, "_backend") as backend,
+            mock.patch.object(font_merge, "_fonts", return_value=(True, {})),
+            mock.patch.object(font_program, "weld_all", return_value={}),
+            mock.patch.object(font_merge, "_write", return_value=""),
+            mock.patch.object(font_merge, "_texts", wraps=font_merge._texts) as texts,
+            mock.patch.object(font_merge.os.path, "getsize", return_value=10),
+        ):
             document = mock.MagicMock()
             document.__enter__.return_value = document
             backend.return_value.open.return_value = document

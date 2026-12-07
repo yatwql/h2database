@@ -19,7 +19,7 @@ module decides what to build, rewrites what is already there, and reports.
 
 Usage:
   python chapters.py                 # regenerate every mapped chapter
-  python chapters.py --only ch3-packages.md
+  python chapters.py --only ch1-overview.md
   python chapters.py --dry-run       # print, do not write
 """
 

@@ -106,11 +106,50 @@ def verify(epub_path: str) -> Report:
         _check_resolution(report, manifest, spine, names, opf_dir)
         _check_navigation(report, archive, manifest, names, opf_dir)
         _check_chapters(report, archive, names)
+        _check_images(report, names, manifest, opf_dir)
     return report
 
 
 CHAPTER_FILE = _epub.CHAPTER_FILE_RE
 H1 = re.compile(r"<h1[\s>]")
+
+
+IMAGE_REF = re.compile(r"!\[[^\]]*\]\(([^)\s]+)")
+
+
+def _check_images(report: Report, names: list[str], manifest: dict, opf_dir: str) -> None:
+    """Every picture the merged document references is inside the archive.
+
+    Pandoc writes the reference and, without a resource path that reaches the images,
+    ships no file for it: the EPUB then opens with a broken image and every structural
+    check still passes. The count is the point — one reference per resource.
+    """
+    merged = _config.merged_md()
+    try:
+        with open(merged, encoding="utf-8") as handle:
+            references = [m.group(1) for m in IMAGE_REF.finditer(handle.read())]
+    except OSError:
+        report.add("IMAGES", True, "no merged document to compare against")
+        return
+    if not references:
+        report.add("IMAGES", True, "the book ships no pictures")
+        return
+    resources = [
+        str(item.get("href") or "")
+        for item in manifest.values()
+        if str(item.get("media_type") or "").startswith("image/")
+    ]
+    missing = [
+        href
+        for href in resources
+        if posixpath.normpath(posixpath.join(opf_dir, href)) not in names
+    ]
+    problems = []
+    if len(resources) != len(references):
+        problems.append(f"{len(resources)} picture resource(s) for {len(references)} reference(s)")
+    if missing:
+        problems.append("missing from the archive: " + ", ".join(sorted(missing)[:3]))
+    report.add("IMAGES", not problems, "；".join(problems) if problems else f"{len(resources)} picture(s)")
 
 
 def _check_chapters(report: Report, archive: zipfile.ZipFile, names: list[str]) -> None:

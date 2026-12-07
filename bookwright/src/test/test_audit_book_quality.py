@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -100,6 +101,42 @@ class BookQualityTest(unittest.TestCase):
         code, output = _fixture.run_inproc(self.root, "book_quality.py")
         self.assertEqual(code, 1, output[-300:])
         self.assertIn("未达标", output)
+
+
+class LongLineThresholdTest(FixtureCase):
+    """The length that makes a line overlong is configured, not compiled in."""
+
+    def set_toolchain(self, key: str, value: int) -> None:
+        """Write one number into the fixture book's `[toolchain]`."""
+        rel = os.path.join("data", "config", "base.json")
+        payload = json.loads(self.read(os.path.join(self.root, rel)))
+        payload["toolchain"][key] = value
+        self.write(rel, json.dumps(payload, ensure_ascii=False))
+
+    def test_the_reading_moves_when_the_configured_length_moves(self):
+        module = self.module("book_quality")
+        self.assertEqual(module.long_line_chars(), module.LONG_LINE_CHARS)
+        self.assertEqual(module.measure()["totals"]["long_lines"], 0)
+
+        self.set_toolchain("long_line_chars", 5)
+        module = self.module("book_quality")
+        totals = module.measure()["totals"]
+        self.assertEqual(totals["long_line_chars"], 5)
+        self.assertGreater(totals["long_lines"], 0)
+
+    def test_the_report_names_the_number_that_counted_and_says_if_it_is_the_default(self):
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn(f"超长行 > {module.LONG_LINE_CHARS} 字（默认值）", buffer.getvalue())
+
+        self.set_toolchain("long_line_chars", 40)
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("超长行 > 40 字，", buffer.getvalue())
 
 
 class ExerciseFloorTest(FixtureCase):

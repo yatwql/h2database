@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="494" height="344" viewBox="0 0 494 344">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<text x="12" y="24">Parser.parse(sql)</text>
+<text x="163.2" y="24">→</text>
+<text x="180" y="24">Select</text>
+<text x="70.8" y="40">│</text>
+<text x="70.8" y="56">▼</text>
+<text x="28.8" y="72">Select.prepare()</text>
+<text x="70.8" y="88">│</text>
+<text x="70.8" y="104">├──</text>
+<text x="104.4" y="104">prepareExpressions()</text>
+<text x="280.8" y="104">←</text>
+<text x="297.6" y="104">解析</text>
+<text x="339.6" y="104">SELECT</text>
+<text x="398.4" y="104">列/WHERE</text>
+<text x="70.8" y="120">│</text>
+<text x="70.8" y="136">└──</text>
+<text x="104.4" y="136">preparePlan()</text>
+<text x="121.2" y="152">└──</text>
+<text x="154.8" y="152">Optimizer.optimize()</text>
+<text x="171.6" y="168">┌──────────────────────────────────┐</text>
+<text x="171.6" y="184">│</text>
+<text x="188.4" y="184">优化器决策:</text>
+<text x="474" y="184">│</text>
+<text x="171.6" y="200">│</text>
+<text x="188.4" y="200">├</text>
+<text x="205.2" y="200">选择最优索引</text>
+<text x="474" y="200">│</text>
+<text x="171.6" y="216">│</text>
+<text x="188.4" y="216">├</text>
+<text x="205.2" y="216">决定</text>
+<text x="247.2" y="216">JOIN</text>
+<text x="289.2" y="216">顺序</text>
+<text x="474" y="216">│</text>
+<text x="171.6" y="232">│</text>
+<text x="188.4" y="232">├</text>
+<text x="205.2" y="232">谓词下推</text>
+<text x="474" y="232">│</text>
+<text x="171.6" y="248">│</text>
+<text x="188.4" y="248">└</text>
+<text x="205.2" y="248">确定扫描方向</text>
+<text x="474" y="248">│</text>
+<text x="171.6" y="264">└──────────────────────────────────┘</text>
+<text x="222" y="280">│</text>
+<text x="222" y="296">▼</text>
+<text x="171.6" y="312">TableFilter</text>
+<text x="272.4" y="312">链</text>
+<text x="171.6" y="328">(执行计划)</text>
+</g></svg>

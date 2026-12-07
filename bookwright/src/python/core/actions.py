@@ -53,6 +53,9 @@ ACTIONS = {
     "llm-ask": "用配置的 provider 回答一个问题",
     "doctor": "依赖与环境自检",
     "settings": "查看可修改的配置项",
+    "content-audit": "内容自查：图号顺序、图注与图源、未被引用的图",
+    "content-check": "内容门禁：本书 content 类全量（用当前合并稿）",
+    "artifact-check": "产物判据：已生成的 PDF / EPUB / 印刷版",
 }
 
 
@@ -320,6 +323,30 @@ def check(on_line=None) -> tuple[int, str]:
     return _make("check", on_line=on_line)
 
 
+def content_check(on_line=None) -> tuple[int, str]:
+    """这本书的内容门禁：`make.py check --category content`。
+
+    内容属于书、不属于工具链：工具链的发布由 `scripts/check-*.sh` 判定，一本书写得好
+    不好由这里判定，也因此每本书有自己的 CI 任务跑同一条命令。
+    """
+    return _make("check", "--category", "content", "--keep-going", on_line=on_line)
+
+
+def artifact_check(on_line=None) -> tuple[int, str]:
+    """现成产物的判据：`make.py check --category artifact`（不重建，只判既有产物）。"""
+    return _make("check", "--category", "artifact", "--keep-going", on_line=on_line)
+
+
+def content_audit(on_line=None) -> tuple[int, str]:
+    """手稿自己的契约：图号顺序、图注与图源是否配对、有没有图没人引用。
+
+    Advisory on purpose: the manuscript belongs to the author, and the fixes (a mass
+    renumber, re-pairing a figure with its source) are review decisions. The operator
+    sees the counts here, and decides.
+    """
+    return _make("check", "--only", "content_contract", on_line=on_line)
+
+
 def test(on_line=None) -> tuple[int, str]:
     return _make("test", on_line=on_line)
 
@@ -422,6 +449,9 @@ DISPATCH = {
     "analyze-refresh": lambda: analyze(refresh=True),
     "build": build,
     "check": check,
+    "content-audit": content_audit,
+    "content-check": content_check,
+    "artifact-check": artifact_check,
     "test": test,
     "deliver": deliver,
     "deliver-all": deliver_all,

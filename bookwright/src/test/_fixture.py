@@ -485,6 +485,7 @@ BOOK_STATE_MODULES = (
     "_editorial",
     "_excerpt",
     "_snapshot",
+    "figurequality",
     "metrics",
     "status",
 )

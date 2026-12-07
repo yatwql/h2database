@@ -1,7 +1,7 @@
 # 图示升级实施计划：ASCII → 结构化图
 
-> 软件：bookwright — 源码分析成书工具 v0.6
-> 版本：v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
+> 版本：v0.7
 > 定位：**图示升级的动作与判据**——分几个阶段做、每阶段的产物与通过条件、成本与回退。
 > 设计理由看同目录 `design.md`，全书门禁与阈值归属看 `testplan.md` /
 > `technical.md` §3.2。追踪编号只在 `plan.md` 的计划项里。
@@ -85,6 +85,18 @@
 
 **通过条件**：`verify_epub.py` 绿；删除一张图后能报红；EPUB 体积在阈值内。
 **回退**：回退 `--resource-path` 与判据即可，源图不动。
+
+### 阶段 5b：按章推进的批次规程（rf-206）
+
+每一章一个批次，批次可再拆小，但顺序按章。一批的收尾动作固定为三步：
+
+1. 动手前 `make.py snapshot --snapshot-date <日期> --snapshot-label <标签>-before`，收工后同法取 `-after`；
+2. `make.py compare --between <before> <after>` 出增量表，只认四项：HTML 字节、
+   标准版与印刷版页数、EPUB 字节；`ch7` 一批是 +2.15%，`ch1-2` 一批是 +11.6%；
+3. 四项都在预算内才提交；`stability` 的形状重记与批次号绑在一起写进提交说明，不单独重记。
+
+写图引用一律走 `manuscript/diagram_assets.py --apply`（alt 的括号会被换成 `·`，rf-205），
+不再手写 `![…](…)` 行。
 
 ### 阶段 5：试点铺开判定
 

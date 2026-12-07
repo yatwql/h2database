@@ -29,9 +29,12 @@
       "toolchain.font_stack_mono": "render/html_shell.py",
       "toolchain.font_stack_sans": "render/html_shell.py",
       "toolchain.function_length_warn": "audit/health.py",
+      "toolchain.long_line_chars": "audit/book_quality.py",
+      "toolchain.long_sentence_chars": "audit/prose_quality.py",
       "toolchain.optional_imports": "audit/typecheck.py",
       "toolchain.pdf_bytes_per_page": "render/verify_pdf.py",
       "toolchain.pdf_cjk_spacing_max": "render/verify_pdf.py",
+      "toolchain.pdf_cjk_spacing_tolerance": "render/verify_pdf.py",
       "toolchain.pdf_font_merge": "render/pdf_font_merge.py",
       "toolchain.pdf_leading_ratio_max": "render/verify_pdf.py",
       "toolchain.pdf_leading_ratio_min": "render/verify_pdf.py",
@@ -49,6 +52,7 @@
       "toolchain.step_timeout_s": "make.py",
       "toolchain.test_timeout_s": "make.py",
       "toolchain.test_workers": "check_runner.py",
+      "toolchain.thin_section_chars": "lib/metrics.py",
       "paths.books": "lib/_books.py",
       "toolchain.diagram_form": "render/merge.py"
     },
@@ -118,12 +122,15 @@
       "project.running_head": "audit/version_consistency.py",
       "project.source_upstream": "lib/_facts.py",
       "sections.per_chapter": "lib/_config.py",
+      "sources.languages": "lib/_config.py",
+      "sources.package_prefix": "audit/doc_drift.py",
       "sources.pom_root": "lib/_book_versions.py",
       "sources.ref": "lib/_config.py",
       "sources.repo": "lib/_config.py",
       "sources.src_main": "lib/_config.py",
       "sources.test_root": "manuscript/cover.py",
       "sources.version": "lib/_config.py",
+      "toolchain.book_vocabulary": "audit/check_architecture.py",
       "book.diagram_form": "render/merge.py"
     },
     "llm_provider.json": {
@@ -157,6 +164,7 @@
       "comprehension.first_sentence_rate": "audit/comprehension.py",
       "comprehension.summary_sentence_chars": "audit/comprehension.py",
       "evidence.min_coords_per_1000_lines": "audit/style_schema.py",
+      "figures.source_max_gap": "audit/content_contract.py",
       "evidence.min_paragraph_coverage_pct": "audit/style_schema.py",
       "evidence.min_symbols_per_1000_lines": "audit/style_schema.py",
       "generation.checklist_items": "audit/style_schema.py",
@@ -255,6 +263,7 @@
       "diagrams",
       "prose.forbid_phrases",
       "prose.sections",
+      "repetition.max_same_shape",
       "style_rules"
     ]
   }

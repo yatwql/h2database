@@ -375,8 +375,19 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
             if outcome.ok
             else f"失败（退出码 {outcome.code}）：{rewritten} 未更新"
         ) + f"，{spent}"
+    # `make.py` prints the artifact block as its last lines; on this screen it belongs
+    # *below* the verdict, so it is lifted out of the tail and printed once, at the end,
+    # where the person who pressed the key is looking
+    tail = outcome.tail or ""
+    marker = "=== 产物（"
+    if marker in tail:
+        tail = tail[: tail.index(marker)].rstrip()
+    sizes = actions.artifact_sizes() if menu.ORDERED_ARTIFACTS.get(action) else []
+    got = ""
+    if sizes:
+        got = "".join(f"      {label:<10} {detail}\n" for label, detail in sizes)
     return (
-        f"\n{outcome.tail}\n{verdict}\n{summary}\n"
+        f"\n{tail}\n{verdict}\n{summary}\n{got}"
         f"{_c('详情见 ' + menu.log_location() + '/', PALETTE['hint'])}"
     )
 

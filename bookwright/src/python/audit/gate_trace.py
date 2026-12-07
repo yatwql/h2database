@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Traceability between the gate table in testplan.md and make.py.
 
-Every gate that `make.py` runs must be described in the testplan, and every
-script named there must exist and be wired into `make.py`. This keeps the
-quality manual and the toolchain from drifting apart.
+Every step that `make.py` runs *to judge* must be described in the testplan, and every
+script named there must exist and be wired into `make.py`. The group is what decides
+that: a `verify` step answers a quality question and belongs in the testplan, while a
+build, delivery or report step is a place in the pipeline — its order is
+`technical.md`'s business, so the quality manual does not become a step registry by
+the back door.
 
 Usage:
   python gate_trace.py
@@ -28,18 +31,21 @@ PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAKE_PY = os.path.join(PY_ROOT, "make.py")
 SCRIPT_RE = re.compile(r"`((?:" + _layers.alternation(_layers.SCRIPT_DIRS) + r"/)?[a-z_]+\.py)`")
 # Quote-agnostic on purpose: a formatter that rewrites `'x'` to "x" once emptied this
-# table and the gate passed silently for a week (the failure surfaced in the tests).
+# table and the gate passed silently for a week (the failure surfaced in the tests). The
+# group is captured because it says whether the step judges (see `steps`).
 STEP_RE = re.compile(
     r"[(\[]['\"]([a-z_]+)['\"],\s*['\"]("
     + _layers.alternation(_layers.SIBLINGS)
-    + r"/[a-z_]+\.py)['\"]"
+    + r"/[a-z_]+\.py)['\"],\s*\([^)]*\),\s*['\"]([a-z]+)['\"]"
 )
+# The one group whose steps the quality manual has to carry: the rest are pipeline.
+JUDGING_GROUP = "verify"
 
 
-def gate_scripts() -> dict[str, str]:
-    """make.py: gate name -> script path."""
+def steps() -> dict[str, tuple[str, str]]:
+    """make.py: step name -> (script path, group)."""
     text = _fsutil.read_text(MAKE_PY)
-    return dict(STEP_RE.findall(text))
+    return {name: (script, group) for name, script, group in STEP_RE.findall(text)}
 
 
 def testplan_scripts() -> set[str]:
@@ -62,16 +68,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
-    gates = gate_scripts()
+    wired = steps()
     documented_paths = testplan_scripts()
     documented = {os.path.basename(p) for p in documented_paths}
     present_paths = available()
     present = {os.path.basename(p) for p in present_paths}
-    gate_basenames = {os.path.basename(p) for p in gates.values()}
+    wired_basenames = {os.path.basename(script) for script, _group in wired.values()}
     problems: list[str] = []
 
-    for name, script in sorted(gates.items()):
-        if os.path.basename(script) not in documented:
+    for name, (script, group) in sorted(wired.items()):
+        if group == JUDGING_GROUP and os.path.basename(script) not in documented:
             problems.append(f'make.py gate "{name}" ({script}) is not described in testplan.md')
         if script not in present_paths:
             problems.append(f'make.py gate "{name}" points at a missing script: {script}')
@@ -83,14 +89,16 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(f"testplan.md names a missing script: {script}")
         elif script in _entries.REPORT_TOOLS:
             continue  # a measurement tool: documented where it lives, no gate to trace
-        elif base not in gate_basenames:
+        elif base not in wired_basenames:
             problems.append(f"testplan.md names {script} but make.py does not run it")
 
+    judging = sum(1 for _script, group in wired.values() if group == JUDGING_GROUP)
     if args.json:
         print(
             json.dumps(
                 {
-                    "gates": len(gates),
+                    "gates": judging,
+                    "wired": len(wired),
                     "documented": len(documented),
                     "count": len(problems),
                     "problems": problems,
@@ -102,7 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if not problems else 1
 
     if not problems:
-        print(f"✅ 门禁可追溯（{len(gates)} 个 make.py 门禁全部在 testplan 中登记）")
+        print(
+            f"✅ 门禁可追溯（{judging} 个判定步骤全部在 testplan 中登记，{len(wired)} 个步骤接线齐全）"
+        )
         return 0
     print(f"门禁可追溯性问题 {len(problems)} 处：")
     for problem in problems:

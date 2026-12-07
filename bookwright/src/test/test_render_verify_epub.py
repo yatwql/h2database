@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 TAGS = ('layer:render', 'tier:fast')
 
@@ -28,6 +29,14 @@ class TestEpubVerification(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        # these packages are built here, not delivered from the book: the picture check
+        # compares them with the merged document, so point it at one with no pictures
+        plain = os.path.join(self.tmp.name, 'merged.md')
+        with open(plain, 'w', encoding='utf-8') as handle:
+            handle.write('# 一\n\n正文。\n')
+        patcher = mock.patch.object(verify_epub._config, 'merged_md', lambda: plain)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def build_epub(self, *, omit_nav: bool = False, bad_mimetype: bool = False) -> str:
         path = os.path.join(self.tmp.name, 'book.epub')

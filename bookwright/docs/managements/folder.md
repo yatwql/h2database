@@ -1,7 +1,7 @@
 # 目录结构（bookwright/）
 
-> 软件：bookwright — 源码分析成书工具 v0.6
-> 版本：v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
+> 版本：v0.7
 > 定位：**目录与文件归属的唯一说明**——哪里放什么、什么不入库；不重复命令清单（看
 > `testplan.md` §1）、不重复配置合并规则（看 `technical.md` §3.1）。`CLAUDE.md` 只保留指向本文的链接，
 > 结构与归属变更时只改这一份。
@@ -18,7 +18,7 @@ bookwright/
       # 书级策略不另开文件：`book.toml [editing]`（编辑风格档）与
       # `[llm_tasks]`（LLM 起草契约）；缺表即用工具链默认值
     config/                  # 工具链策略：换一本书也照用
-      base.json              # 配置·基础：分析口径（语言、后缀、包前缀）、基线路径、预算、日志；
+      base.json              # 配置·基础：语言后缀表、基线路径、预算、日志；
                              #   它的 [sources] 与 book.toml [sources] 合并，后者优先
       style.json             # 配置·规则：图注词表、质量/文风阈值、禁用语、必备段落、预算上限
       llm_provider.json      # 配置·LLM：provider、路由与回退优先级
@@ -97,7 +97,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 ## 2.1 配置分四层
 
 四个文件各管一段，**合并顺序、读取入口与别名在 `technical.md` §3.1**，本文只记归属：
-`books/<书标识>/meta/book.toml`（数据组织与本书读哪棵源树）、`data/config/base.json`（基础配置与分析口径）、
+`books/<书标识>/meta/book.toml`（数据组织、本书读哪棵源树与分析口径）、`data/config/base.json`（基础配置与语言后缀表）、
 `data/config/style.json`（书籍风格）、`data/language/zh.json`（语言资源）。
 
 ## 2.2 `src/python/` 逐文件
@@ -219,11 +219,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `__init__.py` | Shared infrastructure for the books toolchain. |
+| `svgfigures.py` | 图的第二个渲染器：把 ASCII 图渲染成自足的 SVG 文本（一行一个 `<text>` 运行，CJK 记两格）。 |
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
+| `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
+| `_artifacts.py` | 产物种类从文件名读：哪一份是印刷版只在这里判（`-print` 后缀），artifact 块、对比报告与稳定性门禁共用。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
@@ -281,6 +284,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `glossary.py` | Glossary builder: scans the book's chapter files for bold terms. |
 | `index.py` | Index builder: scans the book's chapter files for index entries. |
 | `renumber.py` | Renumber an edition's chapters and keep the cross-references in step. |
+| `renumber_figures.py` | 图号按阅读顺序重排：默认只报计划（图号/引用/围栏引子/资产名），`--write` 先自校验再落盘，校验不过不写。 |
+| `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
 | `terms.py` | Add glossary reference note to each chapter's guide block. |
 
@@ -295,7 +300,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `html_shell.py` | HTML shell pieces for the single-file renderer: the stylesheet first. |
 | `merge.py` | Rebuild the merged Markdown from chapter files. |
 | `pdf_font_map.py` | Read every part's font space while the split renderer writes it. |
-| `pdf_font_merge.py` | Give each face one font program, by welding the parts' subsets into one code space. |
+| `pdf_font_merge.py` | Spend the weld on the document: one Type0 dictionary per face, every page re-spelled, and the verdict recorded beside the artifact. |
+| `pdf_font_plan.py` | Which old font code becomes which new code: one plan per face, before any program exists. |
+| `pdf_font_program.py` | Weld the parts' font subsets into one program per face, and cache it by its inputs. |
 | `pdf_from_html.py` | Generate the PDF from the existing HTML (no HTML rebuild). |
 | `pdf_markers.py` | The invisible markers that map a rendered PDF back to its headings. |
 | `pdf_metrics.py` | Report the layout metrics of a built PDF, and compare two of them. |
@@ -329,7 +336,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 223 个测试模块、8 个夹具/工具模块。
+共 244 个测试模块、9 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -339,6 +346,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_cases.py` | Shared test bases: a fixture book, and a runner for scripts in-process. |
 | `_fixture.py` | Build a miniature but structurally complete book for integration tests. |
 | `_isolation.py` | What the suite may not change: a snapshot of the production directories. |
+| `_make_cases.py` | Shared seams for the `make.py` suites: the toolchain path, the gates, a finished child. |
 | `_netguard.py` | Block every non-loopback network call for the whole test session. |
 | `_tags.py` | Test taxonomy: every suite declares what it covers and how expensive it is. |
 | `__init__.py` | Example package used by the language-analyzer tests. |
@@ -356,6 +364,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_pdf_font_merge_switch.py` | The weld's switch: the book decides, `BOOK_PDF_FONT_MERGE` overrides one run. |
 | `test_render_pdf_spacing_ratchet.py` | `CJK_SPACING`: the configured ceiling against the ratio accepted per edition. |
 | `test_render_to_html_figures.py` | 图片型图源：内联成一张自足的 `<img>`，缺图在页面上点名而不是渲染成坏图，资产查找只认手稿内的相对引用。 |
+| `test_lib_paths_plan.py` | `[paths]` 的规则：必填键无值是错误、有默认的用默认、绝对路径照用、离开树即拒绝；并行数的三种愿望。 |
+| `test_lib_svgfigures.py` | 图片生成器：同一份 ASCII 源与同一份字节、每串一个 `<text>`、无时间戳/外部引用；资产与围栏对账。 |
 | `test_render_merge.py` | 合并稿的图源形态：一张图两种写法（图片 + ASCII 回退）由 `[toolchain] diagram_form` 选一个。 |
 | `test_render_pdf_toc_links.py` | The TOC-link pass replaces its own annotations instead of stacking a second copy. |
 | `test_render_table_widths.py` | Table column shares: weighted by the widest cell, clamped to the configured band. |
@@ -363,6 +373,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_interaction.py` | Interactive menu: arrows navigate, one key runs, every run reports back. |
 | `test_app_tui_keys.py` | Key decoding: one press per event, arrows recognised, line mode for pipes. |
 | `test_app_tui_keys_platform.py` | Platform key readers: POSIX cbreak path and the Windows msvcrt path. |
+| `test_app_tui_reporting.py` | Progress and timing: the stage lines a run streams, and the wait the menu promises. |
+| `test_app_tui_settings.py` | The settings prompt: values and provider order change, or are refused without raising. |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
@@ -378,6 +390,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_content_parsers.py` | Branch coverage for the audit/report paths. |
 | `test_audit_content_volume_baseline.py` | The volume baseline: who may record one, what counts as a shrink, and how an |
 | `test_audit_content_volume_branches.py` | content_volume: what it reads, what it refuses, and how it reports. |
+| `test_manuscript_renumber_figures.py` | 图号重排工具：按阅读顺序改正图号与引用、不碰图形里的数字、校验不过就不写。 |
+| `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
+| `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
 | `test_audit_doc_archive.py` | Docs archive gate: layout, headers, index and stale live sections. |
@@ -456,7 +471,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_gate_entrypoints.py` | Exercise every gate's command-line surface (argparse, output, exit codes). |
 | `test_gate_error_branches.py` | Error and edge branches of the volume, settings and version gates. |
 | `test_gate_structural_branches.py` | Branches of the structure and source-reference gates that a healthy book skips. |
-| `test_generic_source.py` | Genericity regression: stage 1 must work on a non-H2 source tree. |
+| `test_generic_source.py` | Genericity regression: stage 1 must work on a source tree the book does not name. |
 | `test_ingest_analysis.py` | Branch coverage for the audit/report paths. |
 | `test_ingest_chapters_appendix.py` | Appendix rendering: coordinates table, exercises and summary from the inventory. |
 | `test_ingest_chapters_cli.py` | The ingest run as the operator drives it: dry runs over marked files, the |
@@ -471,6 +486,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |
 | `test_isolation.py` | The suite runs offline and never touches the checked-out book. |
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |
+| `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
 | `test_lib_baselines.py` | Baseline files: the configured path, the edition scope, and the fallback. |
 | `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
@@ -505,8 +521,10 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_llm_offline.py` | LLM providers offline: key resolution, mock provider and the Messages API. |
 | `test_logging.py` | Tests for the logging layer: level control, file output, rotation config. |
 | `test_make_stages.py` | The runner's stage and switch plumbing: timings, skip notes, per-run switches. |
-| `test_make.py` | Tests for the make.py driver (steps, doctor, coverage gate, CLI). |
+| `test_make.py` | The make.py driver: step selection, `run_step`, doctor, the coverage gate, dispatch. |
+| `test_make_commands.py` | The make.py sub-commands: the stale build before delivery, compare, forwarded tools. |
 | `test_make_entrypoint.py` | End-to-end tests: run the delivery scripts against a fixture book. |
+| `test_make_failure_paths.py` | The make.py driver's failure paths: timeouts, the bound a run gets, drift, ratchet drops. |
 | `test_manuscript_archive.py` | Archive: one dated copy per run, and old copies aged out. |
 | `test_manuscript_baselines.py` | The baseline inventory: what each accepted-state file records, and what is stale. |
 | `test_manuscript_builders.py` | Glossary and index builders: parsing, validation and generated output. |
@@ -545,7 +563,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_html_anchors.py` | Anchor uniqueness in the assembled document, and which definition a repeated link names. |
 | `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
 | `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
-| `test_render_pdf_font_merge.py` | The weld's plan and its per-face dictionaries, without a PDF in the way. |
+| `test_render_pdf_font_merge.py` | The weld's rewrite: one dictionary per face, the text it reads back, the verdict. |
+| `test_render_pdf_font_program.py` | The weld's plan and its program: the new code space, and the cache keyed by its inputs. |
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |
 | `test_render_pdf_shared_forms.py` | One repeated Form XObject, referenced by every page that draws it. |
 | `test_render_pdf_size.py` | The structure pass: a compactor may shrink the file, never change the document. |
@@ -743,12 +762,14 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   由 `make.py build` / `make.py deliver` 重新生成。
 - **被分析的源码是外部输入，但归书声明**：书读哪棵源树写在 `books/<书标识>/meta/book.toml [sources]`
   （`src_main`/`pom_root`/`roots[]`/`version`）——换一本书就是换一棵树，这是书的身份而非工具链
-  策略；分析口径（`languages`、`suffixes`、`package_prefix`）留在 `base.json [sources]`，两处按
-  书级覆盖共享合并。源码本身仍在书根之外，仓库里不需要它。
+  策略；分析口径里的 `languages` 与 `package_prefix` 同样写在 `[sources]`，留在 `base.json [sources]`
+  的只有后缀表 `suffixes`，两处按书级覆盖共享合并。书级禁用词表同理，写 `book.toml [toolchain]`。
+  源码本身仍在书根之外，仓库里不需要它。
 - **工具链只在 `src/python/`**：正式交付脚本；临时脚本不得入库。
 - **测试只在 `src/test/`**：`make.py test` 跑全部；`make.py cover` 带覆盖率棘轮。
   共享的 fixture 基类（`Base`、`ScriptTestBase`、`FixtureCase`、`TempFile`）只在 `_cases.py`，
-  夹具书与进程内脚本运行器在 `_fixture.py`——各 suite 不再自带副本。
+  夹具书与进程内脚本运行器在 `_fixture.py`，`make.py` 各 suite 共用的门禁接缝与成品子进程在
+  `_make_cases.py`——各 suite 不再自带副本。
 - **管理文档只在 `docs/managements/`**：要求、判定、做法各一份，互不重复；总索引在
   `bookwright/README.md` 的「文档总索引」，本文只管位置。
 - **怎么用、怎么写只在 `docs/manuals/`**：每份手册声明自己的「维度」，不引用管理文档；

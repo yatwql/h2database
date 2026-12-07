@@ -3,7 +3,7 @@
   "gate": "comprehension",
   "kind": "records",
   "keyed_by": "chapter",
-  "updated": "2026-11-29",
+  "updated": "2026-12-06",
   "note": "Recorded reader-side rates. The ratchet only rises.",
   "chapters": {
     "第1章 总体架构": {
@@ -11,7 +11,7 @@
       "excerpt_explained_rate": 0.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 61.3,
-      "single_topic_rate": 98.0,
+      "single_topic_rate": 98.3,
       "prerequisite_rate": 100.0
     },
     "第2章 分层模块划分": {
@@ -19,19 +19,19 @@
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 68.6,
-      "single_topic_rate": 99.1,
+      "single_topic_rate": 99.3,
       "prerequisite_rate": 100.0
     },
     "第3章 核心包结构详解": {
-      "first_sentence_rate": 46.7,
+      "first_sentence_rate": 50.0,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 66.7,
-      "single_topic_rate": 99.2,
+      "single_topic_rate": 99.3,
       "prerequisite_rate": 100.0
     },
     "第4章 核心模块深度解读": {
-      "first_sentence_rate": 100.0,
+      "first_sentence_rate": 97.3,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 82.4,
@@ -39,51 +39,51 @@
       "prerequisite_rate": 100.0
     },
     "第5章 核心流程解读": {
-      "first_sentence_rate": 100.0,
+      "first_sentence_rate": 91.4,
       "excerpt_explained_rate": 0.0,
-      "figure_referenced_rate": 98.0,
-      "term_defined_rate": 95.6,
-      "single_topic_rate": 99.0,
+      "figure_referenced_rate": 100.0,
+      "term_defined_rate": 97.8,
+      "single_topic_rate": 99.4,
       "prerequisite_rate": 100.0
     },
     "第6章 H2 数据库核心算法分析": {
-      "first_sentence_rate": 62.5,
+      "first_sentence_rate": 71.9,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 74.2,
+      "term_defined_rate": 77.4,
       "single_topic_rate": 100.0,
       "prerequisite_rate": 100.0
     },
     "第7章 SQL 执行全流程": {
-      "first_sentence_rate": 17.8,
+      "first_sentence_rate": 46.7,
       "excerpt_explained_rate": 100.0,
-      "figure_referenced_rate": 97.5,
-      "term_defined_rate": 63.8,
-      "single_topic_rate": 92.7,
+      "figure_referenced_rate": 100.0,
+      "term_defined_rate": 66.0,
+      "single_topic_rate": 94.7,
       "prerequisite_rate": 100.0
     },
     "第8章 查询优化器深度解读": {
-      "first_sentence_rate": 67.3,
+      "first_sentence_rate": 72.7,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 80.6,
-      "single_topic_rate": 95.5,
+      "single_topic_rate": 96.7,
       "prerequisite_rate": 100.0
     },
     "第9章 持久化引擎深度解析": {
-      "first_sentence_rate": 67.2,
+      "first_sentence_rate": 53.4,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 74.3,
-      "single_topic_rate": 98.8,
+      "single_topic_rate": 98.9,
       "prerequisite_rate": 100.0
     },
     "第10章 锁实现与并发控制": {
-      "first_sentence_rate": 50.0,
+      "first_sentence_rate": 43.3,
       "excerpt_explained_rate": 100.0,
-      "figure_referenced_rate": 100.0,
+      "figure_referenced_rate": 97.3,
       "term_defined_rate": 83.3,
-      "single_topic_rate": 97.2,
+      "single_topic_rate": 97.4,
       "prerequisite_rate": 100.0
     },
     "第11章 核心源代码导读指引": {
@@ -95,11 +95,11 @@
       "prerequisite_rate": 100.0
     },
     "第12章 总结": {
-      "first_sentence_rate": 61.5,
+      "first_sentence_rate": 76.9,
       "excerpt_explained_rate": 0.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 92.9,
-      "single_topic_rate": 99.3,
+      "single_topic_rate": 99.4,
       "prerequisite_rate": 100.0
     },
     "附录 A：端到端案例研究": {
@@ -107,7 +107,7 @@
       "excerpt_explained_rate": 0.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 71.6,
-      "single_topic_rate": 97.9,
+      "single_topic_rate": 98.1,
       "prerequisite_rate": 0.0
     },
     "附录 B：源码版本变更说明": {

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="368" height="200" viewBox="0 0 368 200">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
+<g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
+<text x="146.4" y="24">解析错误</text>
+<text x="171.6" y="40">│</text>
+<text x="70.8" y="56">┌───────────┴────────────┐</text>
+<text x="70.8" y="72">│</text>
+<text x="280.8" y="72">│</text>
+<text x="28.8" y="88">语法错误</text>
+<text x="238.8" y="88">词法错误</text>
+<text x="70.8" y="104">│</text>
+<text x="280.8" y="104">│</text>
+<text x="28.8" y="120">┌────┴────────┐</text>
+<text x="280.8" y="120">│</text>
+<text x="28.8" y="136">│</text>
+<text x="146.4" y="136">│</text>
+<text x="280.8" y="136">│</text>
+<text x="12" y="152">关键字错误</text>
+<text x="121.2" y="152">表达式错误</text>
+<text x="247.2" y="152">非法字符错误</text>
+<text x="12" y="168">(FROM</text>
+<text x="62.4" y="168">写成</text>
+<text x="121.2" y="168">(缺少括号)</text>
+<text x="247.2" y="168">(出现</text>
+<text x="297.6" y="168">@#$</text>
+<text x="331.2" y="168">等)</text>
+<text x="20.4" y="184">FORM)</text>
+</g></svg>

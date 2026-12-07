@@ -43,11 +43,28 @@ class DiagramFormTest(unittest.TestCase):
         self.mod = _fixture.load_module(self.root, "merge")
 
     def test_ascii_keeps_the_fence_and_drops_the_image(self):
+        # ascii form pairs nothing: it drops the picture line and its marker, and keeps
+        # every other line, so the fence is the figure whatever sits between them
         text, counts = self.mod.apply_diagram_form(self.PAIR, "ascii")
         self.assertNotIn("![", text)
         self.assertIn("┌──┐", text)
         self.assertNotIn("ascii-fallback", text)
-        self.assertEqual(counts, {"images": 1, "fallbacks": 1, "without_fallback": 0})
+        self.assertEqual(counts["images"], 1)
+
+    def test_ascii_drops_the_image_even_when_its_fence_is_far_away(self):
+        # a caption run shares one drawing, so the fence can sit behind another caption;
+        # the switch must not depend on finding it
+        text = "**图 1-1**\n\n![图 1-1 x](a.svg)\n<!-- ascii-fallback -->\n\n正文。\n\n**图 1-2**\n\n```text\n┌──┐\n```\n"
+        out, counts = self.mod.apply_diagram_form(text, "ascii")
+        self.assertNotIn("![", out)
+        self.assertIn("正文。", out)
+        self.assertIn("┌──┐", out)
+        self.assertEqual(counts["images"], 1)
+
+    def test_ascii_keeps_a_picture_line_that_is_not_a_figure_reference(self):
+        text = "普通链接：![截图](shot.png)\n"
+        out, _counts = self.mod.apply_diagram_form(text, "ascii")
+        self.assertIn("![截图]", out)
 
     def test_image_keeps_the_picture_and_drops_the_fence(self):
         text, counts = self.mod.apply_diagram_form(self.PAIR, "image")
@@ -56,12 +73,14 @@ class DiagramFormTest(unittest.TestCase):
         self.assertNotIn("ascii-fallback", text)
         self.assertEqual(counts["fallbacks"], 1)
 
-    def test_a_picture_with_no_fallback_survives_ascii_mode_and_is_counted(self):
-        """Rendering what the book has beats refusing to render it."""
-        picture = "![图 2-1 只有图](assets/diagrams/fig-2-1.svg)\n"
-        text, counts = self.mod.apply_diagram_form(picture, "ascii")
-        self.assertIn("![图 2-1 只有图]", text)
-        self.assertEqual(counts["without_fallback"], 1)
+    def test_a_picture_with_no_fallback_is_still_dropped_in_ascii_mode(self):
+        # there is nothing to fall back to, and a picture is not an ascii figure: the
+        # image line goes, the caption and the prose around it stay
+        text = "**图 1-1**\n\n![图 1-1 x](a.svg)\n\n正文。\n"
+        out, counts = self.mod.apply_diagram_form(text, "ascii")
+        self.assertNotIn("![", out)
+        self.assertIn("正文。", out)
+        self.assertEqual(counts["images"], 1)
 
     def test_ascii_only_figures_are_untouched(self):
         fence = "**图 3-1: 文本图**\n\n```text\n┌──┐\n└──┘\n```\n"

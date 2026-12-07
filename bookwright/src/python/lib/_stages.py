@@ -23,10 +23,13 @@ simply vanish from the readings.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import sys
 import time
+
+from lib import _artifacts
 
 STAGE_RE = re.compile(r"^\s*stage\s+(\S+)\s+([0-9]+(?:\.[0-9]+)?)s\s*$")
 """`  stage <name> <seconds>s`, the one line `Timer.step` prints."""
@@ -154,6 +157,138 @@ def stage_table(stages: list[tuple[str, float]]) -> list[str]:
         phases = " ".join(f"{phase} {seconds:.2f}s" for phase, seconds in entries)
         lines.append(f"{step}: {phases}（阶段合计 {sum(s for _, s in entries):.2f}s）")
     return lines
+
+
+def _produced(command: str, folder: str) -> list[str]:
+    """The files this command produced, in the order the artifact block lists them.
+
+    Which edition is which comes from `lib/_artifacts.artifact_kind`, so the block, the
+    comparison report and the stability gate cannot disagree about a name.
+    """
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    kinds = {"deliver": ("md", "html", "epub", "pdf"), "print": ("pdf-print",)}[command]
+    return [
+        name
+        for name in names
+        if _artifacts.artifact_kind(name) in kinds and os.path.isfile(os.path.join(folder, name))
+    ]
+
+
+def artifact_lines(command: str, dist_dir: str | None = None, pages=None) -> list[str]:
+    """What a delivery produced, in the words a reader of the screen cares about.
+
+    Printed last, because that is what the person who pressed the key is looking for:
+    which files exist, how big they are, how many pages. The per-step timings are logged
+    (and printed above this block) — they explain the run, they are not its result.
+    `pages` is injectable so a case can count pages without a PDF reader.
+    """
+    if command not in DELIVERY_COMMANDS:
+        return []
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    folder = dist_dir or _config.DIST_DIR
+    lines: list[str] = []
+    for name in _produced(command, folder):
+        path = os.path.join(folder, name)
+        size = os.path.getsize(path) / (1024 * 1024)
+        line = f"{name}  {size:.2f} MB"
+        if name.endswith(".pdf"):
+            count = (pages or _pdf_pages)(path)
+            if count:
+                line += f"  {count} 页"
+        lines.append(line)
+    return lines
+
+
+WELD_SUMMARY = "pdf-font-merge.json"
+"""What the font welder decided, beside the artifact it welded.
+
+Written by `render/pdf_font_merge.py`, read here: the weld runs inside a render step and
+its reason is a log line, so the artifact block could show a PDF that grew without
+saying why. A file, because this layer may not import the renderer.
+"""
+
+
+def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
+    """One line per PDF artifact: whether the font weld took, and if not, why.
+
+    The welder refuses the whole document over one character no embedded face covers,
+    and the file then keeps every part's font subset — the size column shows that cost,
+    this line names its cause down to the characters. Those come from
+    `render/verify_pdf.type3_glyphs`, the same scan the FONTS reading uses, so the two
+    answers cannot disagree. A summary entry carries the PDF's size and mtime: when they
+    do not match the file on disk, the entry belongs to another build and the line says
+    so instead of showing that build's verdict.
+    """
+    if command not in DELIVERY_COMMANDS:
+        return []
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    folder = dist_dir or _config.DIST_DIR
+    try:
+        with open(os.path.join(folder, WELD_SUMMARY), encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    editions = payload.get("editions") if isinstance(payload, dict) else None
+    if not isinstance(editions, dict):
+        return []
+    lines: list[str] = []
+    for name in _produced(command, folder):
+        entry = editions.get(name) if name.endswith(".pdf") else None
+        if not isinstance(entry, dict):
+            continue
+        path = os.path.join(folder, name)
+        lines.append(_weld_line(entry) if _describes(entry, path) else WELD_UNRECORDED)
+    return lines
+
+
+WELD_GLYPHS_MAX = 6
+WELD_UNRECORDED = "焊接：未记录"
+"""Said instead of a verdict the summary cannot prove belongs to the file in `dist/`."""
+
+
+def _describes(entry: dict, path: str) -> bool:
+    """Whether the entry was written for this file as it stands: size and mtime agree.
+
+    A build that did not rewrite the PDF leaves the previous entry beside it, and the
+    verdict would then read as this build's. The numbers are what tell the two apart.
+    """
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    return entry.get("size") == info.st_size and entry.get("mtime_ns") == info.st_mtime_ns
+
+
+def _weld_line(entry: dict) -> str:
+    """The weld's verdict in one line: applied, or skipped with the reason."""
+    if entry.get("applied"):
+        return "焊接：生效"
+    reason = str(entry.get("reason") or "").strip() or "原因未记"
+    characters = [str(char) for char in entry.get("type3") or []]
+    if not characters:
+        return f"焊接：跳过（{reason}）"
+    # a line for a person: six characters, then the count; the full list is in the log
+    shown = "".join(characters[:WELD_GLYPHS_MAX])
+    if len(characters) > WELD_GLYPHS_MAX:
+        shown += f" 等 {len(characters)} 个"
+    return f"焊接：跳过（{reason}：{shown}）"
+
+
+def _pdf_pages(path: str) -> int:
+    """Pages in a PDF, 0 when the file cannot be read (the size line still prints)."""
+    try:
+        from pypdf import PdfReader  # noqa: PLC0415 - only needed for a PDF artifact
+    except ImportError:
+        return 0
+    try:
+        return len(PdfReader(path).pages)
+    except Exception:  # a damaged file is reported by verify_pdf, not here
+        return 0
 
 
 def delivery_summary(command: str, notes: list[str]) -> list[str]:

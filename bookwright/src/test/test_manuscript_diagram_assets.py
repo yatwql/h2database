@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""diagram_assets: the judgements it makes about pictures, on fixture text."""
+
+from __future__ import annotations
+
+import importlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import _fixture
+
+TAGS = ("layer:manuscript", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+
+class DiagramAssetTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "diagram_assets")
+        self.svg = _fixture.load_module(self.root, "svgfigures")
+        self.fq = _fixture.load_module(self.root, "figurequality")
+
+    def test_alt_text_replaces_the_characters_that_end_the_syntax(self):
+        self.assertEqual(self.mod.alt_text("查询（含 JOIN）"), "查询·含 JOIN·")
+        self.assertEqual(self.mod.alt_text("plain"), "plain")
+
+    def test_a_light_ink_is_not_printable(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertGreater(quality.luminance("#e6edf3"), quality.MIN_LUMINANCE)
+        self.assertLess(quality.luminance("#1f2328"), quality.MIN_LUMINANCE)
+
+    def test_a_colour_that_is_not_six_hex_digits_is_treated_as_white(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.luminance("#abc"), 1.0)
+        self.assertEqual(quality.luminance("#zzzzzz"), 1.0)
+
+    def test_the_judgements_are_the_ones_the_library_owns(self):
+        # the command imports them back, so a judgement reaches the entry points and a
+        # case can still patch it on the CLI module
+        for name in (
+            "figure_states",
+            "block_limit",
+            "contrast_problems",
+            "switch_problems",
+            "lead_in_kind",
+            "manuscript_files",
+        ):
+            self.assertEqual(getattr(self.mod, name).__module__, "lib.figurequality", name)
+
+    def test_a_lead_in_says_which_way_it_points(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.lead_in_kind("上图展示了三层结构"), "back")
+        self.assertEqual(quality.lead_in_kind("以下按调用顺序列出"), "forward")
+        self.assertEqual(quality.lead_in_kind("这张图画的是三层结构"), "neutral")
+
+    def test_a_structural_drawing_that_drops_words_is_not_used(self):
+        # a tree label set keeps no field or method words, so coverage is low
+        body = "├── Table\n│   fields: schema, id\n└── MVTable\n│   基于 TransactionMap 行存储\n"
+        self.assertLess(self.svg.text_coverage(body), 0.98)
+
+    def test_a_verbatim_tree_has_full_coverage(self):
+        body = "├── Table\n├── TableBase\n└── MVTable\n"
+        self.assertGreaterEqual(self.svg.text_coverage(body), 0.98)
+
+    def test_the_block_limit_comes_from_the_book_itself(self):
+        self.assertIsInstance(self.mod.block_limit(), int)
+
+    # ── 状态机、切换、可读性、写图片行：都有判据，都得有用例 ──────────────
+    def write(self, body: str, name: str = "ch1-test.md") -> str:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_a_caption_with_a_picture_is_paired(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("paired", [])], ["1-1"])
+
+    def test_a_short_fence_is_skipped_by_the_page_guard(self):
+        self.write("**图 1-1: 说明**\n\n```text\n一行\n```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("short-fence", [])], ["1-1"])
+
+    def at(self, rel: str, body: str) -> str:
+        """Write one file at its path inside the fixture book and return it."""
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def test_a_code_listing_is_not_a_drawing(self):
+        self.write("**图 1-1: 说明**\n\n```java\nint a;\n```\n")
+        self.assertIn("code-fence", self.mod.figure_states())
+
+    def test_a_table_under_the_caption_is_the_figure(self):
+        self.write("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("table-figure", [])], ["1-1"])
+
+    def test_a_long_block_that_names_a_structure_is_a_prose_figure(self):
+        drawing = "".join(f"行{i}\n" for i in range(25))
+        self.write(f"**图 1-1: 说明**\n\n这一段讲层次。\n```text\n{drawing}```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("prose-figure", [])], ["1-1"])
+
+    def test_a_long_block_without_a_structure_is_only_movable(self):
+        drawing = "".join(f"行{i}\n" for i in range(25))
+        self.write(f"**图 1-1: 说明**\n\n这一段说一句话。\n```text\n{drawing}```\n")
+        states = self.mod.figure_states()
+        self.assertEqual([e["figure"] for e in states.get("movable", [])], ["1-1"])
+
+    def test_a_manuscript_without_captions_has_no_block_limit(self):
+        self.write("# 第1章 无图\n\n正文一段。\n")
+        self.write("# 第2章 无图\n\n正文一段。\n", "ch2-test.md")
+        self.assertEqual(self.mod.block_limit(), 0)
+
+    def test_a_manifest_that_cannot_be_read_is_the_same_as_none(self):
+        quality = importlib.import_module("lib.figurequality")
+        self.assertEqual(quality.recorded_form(os.path.join(self.root, "nope.json")), "")
+        self.assertEqual(
+            quality.recorded_form(self.at("data/book/figure-manifest.json", "{not json")), ""
+        )
+        listed = self.at("data/book/figure-manifest.json", "[1, 2]")
+        self.assertEqual(quality.recorded_form(listed), "")
+
+    def test_a_picture_that_can_fall_back_switches(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
+        self.assertEqual(self.mod.switch_problems(), [])
+
+    def test_a_light_asset_is_reported_by_the_contrast_gate(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
+        asset = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
+        os.makedirs(os.path.dirname(asset), exist_ok=True)
+        with open(asset, "w", encoding="utf-8") as handle:
+            handle.write('<svg><text fill="#e6edf3">浅色</text></svg>')
+        problems = self.mod.contrast_problems()
+        self.assertTrue(any("1-1" in problem for problem in problems), problems)
+
+    def test_a_thin_stroke_or_a_small_font_is_not_printable(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n图\n```\n"
+        )
+        self.at(
+            "data/manuscript/assets/diagrams/fig-1-1.svg",
+            '<svg><g stroke-width="0.5"/><text font-size="9" fill="#1f2328">甲</text></svg>',
+        )
+        problems = self.mod.contrast_problems()
+        self.assertTrue(any("线宽" in problem for problem in problems), problems)
+        self.assertTrue(any("字号" in problem for problem in problems), problems)
+
+    def test_a_manifest_left_by_another_form_fails_the_gate(self):
+        # the gate rewrites the manifest, so the form it compares has to be the one on
+        # disk *before* the rewrite: read after it and the judgement always passes
+        self.write("**图 1-1: 说明**\n\n```text\n图\n```\n")
+        manifest = os.path.join(self.root, "data", "book", "figure-manifest.json")
+        with open(manifest, "w", encoding="utf-8") as handle:
+            json.dump({"total": 0, "diagram_form": "image", "states": {}}, handle)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.gate()
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("figure-manifest 记的是 image 形态", out.getvalue())
+
+    def test_image_form_that_swallows_a_picture_is_reported(self):
+        # the picture below sits inside the span the first one's fence removal covers:
+        # the image form then renders neither its `![…]` nor its drawing
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n![图 1-1 附图](assets/diagrams/fig-1-1b.svg)\n\n"
+            "```text\n图\n```\n"
+        )
+        problems = self.mod.switch_problems()
+        self.assertTrue(any("image 形态少 1 张图片" in problem for problem in problems), problems)
+
+    def test_apply_writes_the_picture_line_under_the_caption(self):
+        path = self.write("**图 1-1: 查询（含 JOIN）**\n\n\n```text\n图\n```\n")
+        code, message = self.mod.apply_figure("ch1-test.md", "图 1-1")
+        self.assertEqual(code, 0, message)
+        text = open(path, encoding="utf-8").read()
+        self.assertIn("![图 1-1: 查询·含 JOIN·](assets/diagrams/fig-1-1.svg)", text)
+        self.assertIn("<!-- ascii-fallback -->", text)
+
+    def test_apply_is_reachable_from_the_command_line(self):
+        # the picture line is written by a person running a command, not by a script of
+        # their own: an `apply_figure` nobody can reach is how the row was written by hand
+        path = self.write("**图 1-1: 查询（含 JOIN）**\n\n```text\n图\n```\n")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.main(["--apply", "--chapter", "ch1-test.md", "--figure", "图 1-1"])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("![图 1-1: 查询·含 JOIN·]", open(path, encoding="utf-8").read())
+
+    def test_apply_without_a_figure_is_a_usage_error(self):
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit) as caught:
+                self.mod.main(["--apply", "--chapter", "ch1-test.md"])
+        self.assertEqual(caught.exception.code, 2)
+
+    def test_two_action_flags_at_once_are_a_usage_error(self):
+        # one run does one thing: --apply with --svg would silently drop one of them
+        code = self.mod.main(["--apply", "--chapter", "ch1-test.md", "--figure", "图 1-1", "--svg"])
+        self.assertEqual(code, 2)
+
+    def test_a_caption_followed_by_another_caption_is_reported_as_a_pair(self):
+        # the shape a shared drawing leaves behind — and the shape a lost drawing leaves
+        self.write("**图 1-1: 甲**\n\n**图 1-2: 乙**\n\n```text\n图\n```\n")
+        pairs = self.fq.adjacent_pairs()
+        self.assertEqual([(p["figure"], p["next_figure"]) for p in pairs], [("1-1", "1-2")])
+
+    def test_a_caption_with_its_own_drawing_is_not_a_pair(self):
+        self.write("**图 1-1: 甲**\n\n```text\n图\n```\n\n**图 1-2: 乙**\n\n```text\n图\n```\n")
+        self.assertEqual(self.fq.adjacent_pairs(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

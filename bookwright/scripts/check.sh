@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local gate runner, mirroring CI (.github/workflows/book.yml). Thin wrapper:
+# Local gate runner, mirroring CI (.github/workflows/bookwright.yml). Thin wrapper:
 # the orchestration lives in check_runner.py, so local and CI share one place.
 #
 #   scripts/check-docs.sh       docs  ~0.2s only documentation/manuscript changes

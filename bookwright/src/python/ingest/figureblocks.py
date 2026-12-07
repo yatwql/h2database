@@ -11,9 +11,9 @@ The caption and the bridging sentence stay in the manuscript: a generated block 
 the edges, not the prose that explains them.
 
 Usage:
-  python ingest/figureblocks.py --chapter ch3-packages.md          # print the block
-  python ingest/figureblocks.py --chapter ch3-packages.md --write  # place it
-  python ingest/figureblocks.py --chapter ch3-packages.md --write --json
+  python ingest/figureblocks.py --chapter ch1-overview.md         # print the block
+  python ingest/figureblocks.py --chapter ch1-overview.md --write # place it
+  python ingest/figureblocks.py --chapter ch1-overview.md --write --json
 """
 
 from __future__ import annotations

@@ -1,0 +1,51 @@
+# One book's content gates, in its own job.
+#
+# Separate from `bookwright.yml` on purpose: the toolchain's release is judged by the
+# toolchain's own gates, and a book that reads badly must not block it. This job is
+# scoped to one book's files and runs `scripts/check-book.sh`, the same command a writer
+# runs locally — so a red here says something about this manuscript and nothing else.
+name: Book content (h2-source-code-analysis)
+
+on:
+  push:
+    branches: [master, dev]
+    paths:
+      - "bookwright/books/h2-source-code-analysis/**"
+      - "bookwright/src/python/audit/**"
+      - "bookwright/src/python/manuscript/**"
+      - "bookwright/src/python/lib/**"
+      - "bookwright/data/config/**"
+  pull_request:
+    paths:
+      - "bookwright/books/h2-source-code-analysis/**"
+      - "bookwright/src/python/audit/**"
+      - "bookwright/src/python/manuscript/**"
+      - "bookwright/src/python/lib/**"
+      - "bookwright/data/config/**"
+  workflow_dispatch:
+
+concurrency:
+  group: book-content-h2-source-code-analysis-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  content:
+    name: Content gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # CI installs into the runner's interpreter; there is no .venv to find.
+      BOOK_ALLOW_SYSTEM_PYTHON: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: bookwright/requirements-dev.txt
+      - run: python -m pip install -r bookwright/requirements-dev.txt
+      - name: content gates
+        working-directory: bookwright
+        run: ./scripts/check-book.sh

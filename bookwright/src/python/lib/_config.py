@@ -28,6 +28,7 @@ import os
 import tomllib
 from collections.abc import Iterator
 
+from lib._artifacts import PRINT_SUFFIX
 from lib._book_versions import BookVersions
 from lib._paths import PathError, PathPlan
 
@@ -321,6 +322,9 @@ class Config(BookVersions, PathPlan):
         # shared analysis defaults from base.json, with this book's own trees on top:
         # which source a book digests is part of the book, not of the toolchain
         self.sources = {**(self.policy.get("sources") or {}), **(self.cfg.get("sources") or {})}
+        # Same shape for the forbidden-word list — the tree may state a default, the
+        # book replaces it wholesale (`_declared_vocabulary`).
+        self.book_vocabulary = self._declared_vocabulary()
         self.captions = dict(self.policy.get("captions", {}))
         self.diagrams = dict(self.policy.get("diagrams", {}))
         self.baselines = dict(self.policy.get("baselines", {}))
@@ -358,6 +362,18 @@ class Config(BookVersions, PathPlan):
         """
         self._derive()
         return self
+
+    def _declared_vocabulary(self) -> tuple[str, ...]:
+        """Words that name this book's subject: the book's list, else the tree's.
+
+        A list is replaced, never merged: one book's terms say nothing about another's,
+        so `book.toml [toolchain]` wins wholesale and only an absent key falls back to
+        `base.json [toolchain]`.
+        """
+        words = (self.cfg.get("toolchain") or {}).get("book_vocabulary")
+        if words is None:
+            words = (self.policy.get("toolchain") or {}).get("book_vocabulary")
+        return tuple(str(word) for word in (words or ()))
 
     def _pick_edition(self, explicit: str | None) -> str:
         """The edition this Config reads: explicit, then BOOK_EDITION, then default.
@@ -643,7 +659,7 @@ class Config(BookVersions, PathPlan):
         return self.dist(f"{self.merged_name}.pdf")
 
     def merged_print_pdf(self) -> str:
-        return self.dist(f"{self.merged_name}-print.pdf")
+        return self.dist(f"{self.merged_name}{PRINT_SUFFIX}.pdf")
 
     def merged_epub(self) -> str:
         return self.dist(f"{self.merged_name}.epub")
@@ -822,7 +838,7 @@ class Config(BookVersions, PathPlan):
         return os.path.normpath(os.path.join(self.tree_root, rel))
 
     def source_languages(self) -> list[str]:
-        """Source languages to digest (base.json [sources].languages).
+        """Source languages to digest (`[sources].languages`, the book's over the tree's).
 
         No default language: a book that names none has not said what to analyse, and
         guessing one would make every unconfigured book claim that ecosystem — the
@@ -935,6 +951,7 @@ _ALIASES = {
     "THRESHOLDS": lambda c: c.thresholds,
     "SECTIONS": lambda c: c.sections,
     "SOURCES": lambda c: c.sources,
+    "BOOK_VOCABULARY": lambda c: c.book_vocabulary,
     "CAPTIONS": lambda c: c.captions,
     "DIAGRAMS": lambda c: c.diagrams,
     "BASELINES": lambda c: c.baselines,

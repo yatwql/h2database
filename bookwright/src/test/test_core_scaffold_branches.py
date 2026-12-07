@@ -130,6 +130,22 @@ class ScaffoldBranchesTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(root, "data", "book", "book.toml")))
         self.assertTrue(any("book.toml" in name for name in created))
 
+    def test_a_book_scaffolded_before_the_toolchain_table_uses_the_tree_default(self):
+        """A book with no `[toolchain] book_vocabulary` is not broken: the tree states it."""
+        older = self.target("older-book")
+        legacy = self.mod.BOOK_TOML_TEMPLATE.split("[toolchain]")[0]
+        with mock.patch.object(self.mod, "BOOK_TOML_TEMPLATE", legacy):
+            self.mod.scaffold(older, "旧书", "zh", False)
+        path = os.path.join(older, "data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["toolchain"] = {**(payload.get("toolchain") or {}), "book_vocabulary": ["旧书词"]}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False)
+        with open(os.path.join(older, "data", "book", "book.toml"), encoding="utf-8") as fh:
+            self.assertNotIn("book_vocabulary", fh.read())
+        self.assertEqual(self.mod._config.Config(older).book_vocabulary, ("旧书词",))
+
     def test_the_entry_point_creates_a_book_and_says_what_is_next(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
@@ -163,7 +179,7 @@ class ScaffoldBranchesTest(unittest.TestCase):
         root, created = self.mod.create_book("Bare Book", base_dir=base)
         self.assertFalse([name for name in created if "=" in name], created)
         with open(os.path.join(root, "data", "book", "book.toml"), encoding="utf-8") as fh:
-            self.assertNotIn("[sources]", fh.read())
+            self.assertIn('src_main = ""', fh.read())
 
     def test_the_script_entry_point_scaffolds_a_book(self):
         target = self.target("script-book")
@@ -182,7 +198,8 @@ class NewBookDefaultsTest(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.mod = _fixture.load_module(self.root, "scaffold")
         self.book, _created = self.mod.create_book(
-            "示例新书", base_dir=os.path.join(self.tmp.name, "library"))
+            "示例新书", base_dir=os.path.join(self.tmp.name, "library")
+        )
 
     def read(self, *parts: str) -> str:
         with open(os.path.join(self.book, *parts), encoding="utf-8") as fh:
@@ -200,16 +217,21 @@ class NewBookDefaultsTest(unittest.TestCase):
         self.assertIn("[chapters.blurbs]", book)
 
     def test_no_source_is_recorded_yet_but_the_cover_still_builds(self):
-        self.assertNotIn("[sources]", self.read("data", "book", "book.toml"))
+        book = self.read("data", "book", "book.toml")
+        self.assertIn("[sources]", book)
+        self.assertIn('src_main = ""', book)
         code, out = _fixture.run_inproc(self.book, "manuscript/cover.py")
         self.assertEqual(code, 0, out[-300:])
         # nothing measured yet: the placeholder must survive instead of a zero
-        self.assertIn("配置 `[sources]` 后由 cover_stats 写入", self.read("data", "manuscript", "cover.md"))
+        self.assertIn(
+            "配置 `[sources]` 后由 cover_stats 写入", self.read("data", "manuscript", "cover.md")
+        )
 
     def test_the_llm_prompts_come_from_the_language_pack(self):
         book = self.read("data", "book", "book.toml")
         self.assertNotIn("[llm.prompts]", book)  # unset means "use the pack", by design
         import importlib
+
         prompt = importlib.import_module("lib._llm_prompts")
         previous = importlib.import_module("lib._config").current()
         try:

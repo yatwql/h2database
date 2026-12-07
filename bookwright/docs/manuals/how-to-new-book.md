@@ -1,7 +1,7 @@
 # 新建一本书（含翻译版）
 
 > 维度：**换项目——用同一套工具做另一本书或另一个语言版本**
-> 软件：bookwright — 源码分析成书工具 v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
 
 一条命令搭好骨架，再按四份文件的职责分别填内容。
 
@@ -15,11 +15,11 @@ bookwright/scripts/bookctl new ../copy --title "副本" --from-manuscript   # �
 
 | 文件 | 回答的问题 | 内容 | 新建/翻译时怎么改 |
 | ------ | ----------- | ------ | ------------------ |
-| `book.toml` | 这本书**是什么、怎么组织** | 书名/版本/产物名、展示文案、目录、章节清单与顺序、每条 H1 标题、H1 编号、覆盖归属、包→章节映射 | 保留结构，把 `titles`、`[project]` 换成新语言；`version` 从 0.1 起 |
+| `book.toml` | 这本书**是什么、怎么组织** | 书名/版本/产物名、展示文案、分析口径（源码树、`languages`、`package_prefix`）、禁用词表、目录、章节清单与顺序、每条 H1 标题、H1 编号、覆盖归属、包→章节映射 | 保留结构，把 `titles`、`[project]` 换成新语言；`version` 从 0.1 起 |
 | `templates.toml` | 这本书**怎么表述** | 章节文案模板：版图/类型/入口/路径引言、深读要点、章首「学习目标」条目、源码围栏导语、术语对照行；`[tokens]` 表另放整段通稿（致谢工具署名、文末免责声明） | 逐条翻译；**占位符（`{num} {pkgs} {top} {dep} {share} {pkg} {files} {cls} {term}` 等）必须原样保留** |
 | `language/<code>.json` | 章节与练习的**名词与提示语** | 本章导读/小结/延伸思考/延展阅读的名字、`提示`/`回顾` 前缀、术语行 | 翻译成目标语言；用 `BOOK_LANGUAGE=en` 选中 |
 | `config/style.json` | **判定规则与阈值** | 图注词表与预设、图示标记、质量/文风阈值、禁用语、篇幅预算、生成数量上限 | 一般整份复用；目标语言不同时只调整词表与阈值 |
-| `config/base.json` | **工具链按什么口径跑** | 分析口径（`languages`/`suffixes`/`package_prefix`）、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志保留期 | 整份复用；换语言体系时改 `languages` 与 `suffixes`，换源码树时**不改这里**（树在 `book.toml [sources]`） |
+| `config/base.json` | **工具链按什么口径跑** | 语言后缀表（`suffixes`）、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志保留期 | 整份复用；换语言体系时改 `suffixes`，换源码树或换语言时**不改这里**（那些是 `book.toml [sources]`） |
 
 一句话记法：**结构看 `book.toml`，说法看 `templates.toml`，名词看语言包，判分看 `style.json`，
 口径看 `base.json`。** 前两份加语言包属于这本书，后两份是工具链策略——换书只换前三份。
@@ -41,8 +41,8 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 ## 脚手架之后
 
 1. 指源码树：`[sources].src_main` 写在 `books/<书标识>/meta/book.toml`（书身份，当前这本书就是这样）；
-   `data/config/base.json [sources]` 只放与书无关的分析口径——`languages`（`java|python|rust|kotlin|go|c`）、
-   `suffixes`、`package_prefix`。两处同名键以 book.toml 为准。
+   同一张表里也写 `languages`（`java|python|rust|kotlin|go|c`）与 `package_prefix`。`data/config/base.json [sources]`
+   只留与书无关的后缀表 `suffixes`。两处同名键以 book.toml 为准。
    在此之前 `version_consistency` 会报一条 `[sources] is not configured`（干净的可执行提示，不是崩溃）。
 2. `bookctl analyze` 生成版图与章节；`bookctl check` 跑全部门禁。
 3. 手写正文仍是人最值钱的部分：`books/<书标识>/manuscript/ch*.md`。
@@ -84,8 +84,8 @@ bookwright/scripts/new-book.sh ../copy --from-manuscript   # 连章节一起复�
 | 想看什么 | 看哪里 |
 | --- | --- |
 | 书的身份、章节顺序、包归属 | `books/<书标识>/meta/book.toml`（`[book]`、`[chapters]`） |
-| 分析口径（源码树、包前缀、语言） | `data/config/base.json`（`[sources]`） |
+| 分析口径（源码树、包前缀、语言） | `books/<书标识>/meta/book.toml`（`[sources]`） |
 | 已写成的手稿：章节、附录、前件后件 | `books/<书标识>/manuscript/` |
-| 交付产物长什么样 | `bookwright/dist/h2-source-code-analysis.{md,html,pdf,epub}` 与 `-print.pdf` |
+| 交付产物长什么样 | `<工具链目录>/dist/<书标识>.{md,html,pdf,epub}` 与 `-print.pdf` |
 
 这一份是**示例**，不是工具链的依赖：删掉它、换一棵源码树，命令与检查都不变。

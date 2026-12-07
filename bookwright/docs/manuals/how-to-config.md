@@ -1,14 +1,14 @@
 # 配置指南
 
 > 维度：**配置——改哪个文件、改了生效在哪里、改错会怎样**
-> 软件：bookwright — 源码分析成书工具 v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
 
 所有可调项都在 `bookwright/data/` 下的配置文件里，程序只通过配置取值，改配置不需要改代码。
 配置分**两种身份**，这是本文的主轴：
 
 - **书籍配置**（`books/<书标识>/meta/*.toml`）——这份稿子**是什么**：书名、版本、章节顺序、读哪棵源码树、
   封面行名、编辑风格档、书级 LLM 开关。换一本书，整份替换。
-- **基础配置**（`data/config/base.json`）——工具链**按什么口径跑**：分析口径、基线路径、
+- **基础配置**（`data/config/base.json`）——工具链**按什么口径跑**：语言后缀、基线路径、
   门禁阈值与预算、版式与字体、并发与超时、日志与归档。换一本书通常原样照用。
 
 风格与文案另有三处：`style.json`（写作与质量阈值）、`data/language/<code>.json`（骨架名与提示语）、
@@ -18,21 +18,23 @@
 
 | 文件 | 管什么 | 换一本书 | 谁判它 |
 | ---- | ------ | -------- | ------ |
-| `books/<书标识>/meta/book.toml` | 身份、路径、源码树、章节结构、H1 编号、包归属、封面行名、版本、编辑风格档、书级 LLM 开关与契约 | 整份替换 | `config_schema.py`、`version_consistency.py` |
+| `books/<书标识>/meta/book.toml` | 身份、路径、源码树与分析口径（语言、包前缀）、禁用词表、章节结构、H1 编号、包归属、封面行名、版本、编辑风格档、书级 LLM 开关与契约 | 整份替换 | `config_schema.py`、`version_consistency.py` |
 | `books/<书标识>/meta/case-studies.toml`、`glossary.toml`（可选） | 案例流水线与附录开篇、术语中英别名 | 按需 | `structure.py`、`content_depth.py` |
-| `data/config/base.json` | 分析口径、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志/归档/报告保留期 | 通常照用 | `config_schema.py`、各门禁 |
+| `data/config/base.json` | 语言后缀表、基线路径、门禁阈值与预算、版式与字体、并发与超时、日志/归档/报告保留期 | 通常照用 | `config_schema.py`、各门禁 |
 | `data/config/style.json` | 写作与质量阈值、图注词表、生成容量、文件长度预算 | 通常照用，可调 | `style_schema.py`、各门禁 |
 | `data/language/<code>.json` | 章节骨架名、练习提示语、术语提示行 | 按语种换 | `structure.py` |
 | `data/templates/templates.toml` | 叙述模板（引言、深读要点、学习目标行） | 按书调文案 | `check-docs`、生成器 |
 | `data/config/llm_*.json` | provider、路由、生成参数、单价 | 通常照用 | `llm_policy.py` |
 
-**两处跨文件的合并**，只有这两处：
+**三处跨文件的合并**，只有这三处：
 
 1. `[sources]`：`base.json [sources]` 与 `book.toml [sources]` 合并，**书里的同名键覆盖前者**。
-   分析口径（`languages`、`suffixes`、`package_prefix`）放基础配置；读哪棵树（`src_main`、`roots`、
-   `repo`、`version`）属于书身份，放书籍配置。
+   读哪棵树（`src_main`、`roots`、`repo`、`version`）与分析口径（`languages`、`package_prefix`）
+   都是这本书的事实，放书籍配置；`suffixes`（哪种后缀算哪种语言）是工具链知识，留基础配置。
 2. 阈值：风格阈值读 `style.json`，工具链阈值读 `base.json [toolchain]`；同一键两边都写时
    `style.json` 覆盖。**`book.toml` 里不写阈值**——写了不会被读取。
+3. 禁用词表：`book.toml [toolchain] book_vocabulary` 整份覆盖 `base.json [toolchain]` 的同名列表，
+   列表不合并；书里没写才用树级缺省。
 
 **键的存在性不靠读代码确认**：`lib/_defaults/config-schema.json` 为每个键登记「文件 → 键 → 读者」，
 `audit/config_schema.py` 判三种问题——配了没人认识的键、登记行没有读者、同一键在 `book.toml` 与
@@ -122,8 +124,11 @@ ref = "main"                                # 可选：分支/标签/提交
 | `pom_root` | 版本与依赖清单的位置（Java 用 `pom.xml`） | 缺省时按语言适配器探测；探不到则 `[sources].version` 兜底 |
 | `test_root` | 测试树，仅用于封面「测试文件数/测试行数」 | 缺省时这两行留空 |
 | `version` | 被分析源码的版本，清单解析失败时的兜底 | 影响封面版本行与 `versions` 门禁的「源码版本」一项 |
+| `languages` | 分析哪些语言（`java` / `python` / `rust` / `kotlin` / `go` / `c`，可多选） | 多语言时 inventory 的包键加语言前缀（`java:<包前缀>`）；写不支持的语言直接报错 |
+| `package_prefix` | 包前缀：坐标、包归属、`<包前缀>` 匹配都以它为基准 | 改它等于换一棵树的口径；`doc_drift` 也会按它判文档里的包名 |
 
-分析口径（`languages`、`suffixes`、`package_prefix`）**不在这里**，见 §2.1；书里写同名键会覆盖它。
+`languages` 与 `package_prefix` 是分析口径中属于书的那一半，和「读哪棵树」一样写在这里；`suffixes`
+属于工具链知识，见 §2.1，书里写同名键仍会覆盖它。
 
 ### 1.5 `[chapters]` 章节结构与 H1
 
@@ -274,16 +279,26 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 
 `[headers.<scenario>]` 可以只给部分键；缺的键回落到语言包。
 
+### 1.13 `[toolchain]` 本书的禁用词表
+
+```toml
+[toolchain]
+book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
+```
+
+只在本书语境里才有意义的词（类型名、组件名、产品名、书名）不得出现在 `src/python/` 的代码里，
+`audit/check_architecture.py` 按这张表判。词表是书的事实：一首清单一个文件，两本书各写各的；整份
+覆盖 `base.json [toolchain]` 的同名列表（列表不合并），不写的书才用树级缺省。
+
 ## 2. 基础配置（`data/config/base.json`）
 
-这一份是**工具链口径**：同一份配置可以服务不同的书（`[sources]` 里与书无关的那几个键、阈值、
-版式、并发、保留期都在这里）。本书的 `[toolchain]` 只写与打包默认值不同的键。
+这一份是**工具链口径**：同一份配置可以服务不同的书（`[sources]` 里的后缀表、阈值、版式、并发、
+保留期都在这里）。本书的 `[toolchain]` 只写与打包默认值不同的键。
 
 ```json
 {
   "paths": {"snapshots": "data/snapshots"},
-  "sources": {"package_prefix": "<包前缀>", "languages": ["java"],
-              "suffixes": {"java": ".java"}},
+  "sources": {"suffixes": {"java": ".java"}},
   "baselines": {"coverage": "books/<书标识>/baselines/coverage.json"},
   "toolchain": {"coverage_fail_under": 90, "pdf_max_mb": 12, "epub_max_mb": 10},
   "logging": {"level": "INFO", "dir": "logs", "retention_days": 14},
@@ -292,15 +307,13 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 }
 ```
 
-### 2.1 `[sources]` 分析口径
+### 2.1 `[sources]` 语言后缀
 
 | 键 | 决定什么 | 改错会怎样 |
 | --- | --- | --- |
-| `languages` | 分析哪些语言（`java` / `python` / `rust` / `kotlin` / `go` / `c`，可多选） | 多语言时 inventory 的包键加语言前缀（`java:<包前缀>`）；写不支持的语言直接报错 |
 | `suffixes` | 语言 → 文件后缀，**唯一来源**（开放表，可加自定后缀） | 缺一门语言的后缀时适配器挑不到文件，清单为 0 |
-| `package_prefix` | 包前缀：坐标、包归属、`<包前缀>` 匹配都以它为基准 | 改它等于换一棵树的口径；`doc_drift` 也会按它判文档里的包名 |
 
-`src_main`、`version` 等「读哪棵树」的键属于书身份，见 §1.4；两边同名时书里覆盖这里。
+「读哪棵树」与分析口径（`languages`、`package_prefix`）是书的事实，见 §1.4；两边同名时书里覆盖这里。
 
 ### 2.2 `[baselines]` 基线路径
 
@@ -337,6 +350,9 @@ python bookwright/src/python/audit/editorial.py --update-baseline  # 审过之�
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
 | `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
 | `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
+| `long_line_chars` | `160` | 手稿里多长的一行算「超长行」（`audit/book_quality.py` 的读数按它计数） | 换字号或版心宽度后重调；改小会把表格行也算进来 |
+| `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
+| `thin_section_chars` | `200` | h2/h3 小节**自身的正文**多短算「单薄」（`lib/metrics.py` 的 `thin_sections` 读数；`audit/compare.py` 的两版对比表按它印出数字） | 换版心宽度或章节粒度后重调；调大只改判定，不改读数口径——列表、表格、围栏都不计进小节正文 |
 | `step_timeout_s` | `900` | `make.py` 单个步骤的超时 | 写死字面量会被 `check_architecture` 的 `WAIT` 判据拦住 |
 | `test_timeout_s` | `300` | 单个测试进程的超时 | 同上 |
 | `pdf_max_mb` / `epub_max_mb` | `12` / `10` | 交付产物的体积上限 | 超出即失败；改版式或加内容后先看体积 |
@@ -440,7 +456,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 
 | 键 | 作用 | 注意 |
 | --- | --- | --- |
-| `book_vocabulary` | 本书专有词表（类名、包名、产品名）：工具链代码里出现即失败（`audit/check_architecture.py`） | 通用工具链不得硬编码某一本书的词，这张表就是那条规则的执行面 |
+| `book_vocabulary` | 树级缺省词表（类名、包名、产品名）：书里没写 `[toolchain] book_vocabulary` 时用它（`audit/check_architecture.py`） | 书的词表整份覆盖它，不合并；两本书各自写自己的，两边互不影响（§1.13） |
 | `balance_max_min_ratio` | 正文各章节文件篇幅比上限（`audit/balance.py` 超限即失败） | 与 `[chapters.coverage]` 的重复覆盖配合使用 |
 | `optional_imports` | 允许延迟导入的可选依赖（`audit/typecheck.py` 据此放过） | 只登记真的可选、缺席时自动降级的包 |
 | `pdf_shrink` / `pdf_optimize` / `pdf_font_merge` | 见 §2.5 | 体积三件事，各管各的 |
@@ -476,8 +492,10 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的字数上限（默认 40，引用出处不计入） |
 | `evidence` | `min_coords_per_1000_lines`、`min_symbols_per_1000_lines`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限；`0` 表示只报数，正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
-| `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度（`style_rules.py`） |
+| `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars`、`min_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度上下限（`style_rules.py`；`min_paragraph_chars` 默认 `0` = 关闭，开启后「如图 X 所示。」这类独句短段在写作时就会被点出来） |
 | `content_depth` | `glossary_min_uses`、`glossary_ignore`、`excerpt_lines` | 术语覆盖下限与白名单、代码摘录比对行数（`content_depth.py`） |
+| `figures` | `source_max_gap` | 图源与图注的距离上限（行）：图可先于注也可后于注，但不得被正文或表格隔开；相邻图注共用下方同一张图（`audit/content_contract.py`，默认 6）。**书自己的判据**：换一本书可以给不同的值 |
+| `repetition` | `max_same_shape` | 同形句上限：把图号、标识符、代码片段与数字遮掉后，**独句段落**的形状在全书出现超过该次数即判为模板句（`audit/editorial.py`，默认 20） |
 | `limits` | `sources`、`tests`、`docs`、`manuscript` 各自的 `limit`/`warn` | 文件长度预算（四档都要显式声明） |
 | `_note` | — | 说明性键，列在登记表的 `ignored` 里、不参与判据；其余未知顶层键由 `style_schema.py` 判红 |
 
@@ -623,7 +641,7 @@ python bookwright/src/python/make.py doctor   # 依赖与环境
 ## 7. 三个版本
 
 - **工具版本**：`lib/_version.py` 的 `TOOL_VERSION`（可被 `base.json [sources].tool_version` 临时覆盖）。
-- **源码版本**：`base.json [sources].version` 优先，否则读源码清单（pom / pyproject / Cargo）。
+- **源码版本**：`book.toml [sources].version` 优先，否则读源码清单（pom / pyproject / Cargo）。
 - **书籍版本**：`book.toml [book].version`；封面版本行回写自它。
 
 管理文档与用户文档写的是**软件版本**（`lib/_version.py`），与书籍版本不混用。`bookctl status`

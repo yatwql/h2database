@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 from contextlib import redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -74,6 +75,14 @@ class EpubVerifySyntheticTest(unittest.TestCase):
         self.mod = _fixture.load_module(
             _fixture.BOOK_ROOT, "verify_epub"
         )
+        # a synthetic package is not this book's output: the picture check counts
+        # references in the merged document, and these packages carry none
+        plain = os.path.join(self.tmp.name, "merged.md")
+        with open(plain, "w", encoding="utf-8") as handle:
+            handle.write("# 一\n\n正文。\n")
+        patcher = mock.patch.object(self.mod._config, "merged_md", lambda: plain)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def build(
         self,
@@ -235,6 +244,63 @@ class EpubVerifySyntheticTest(unittest.TestCase):
             code = self.mod.main(["--epub", self.build(ncx_text=ncx())])
         self.assertEqual(code, 0, buffer.getvalue()[-300:])
         self.assertIn("EPUB 结构校验通过", buffer.getvalue())
+
+
+class ImageResourceTest(unittest.TestCase):
+    """A picture the merged document references must be a file in the archive.
+
+    Pandoc writes the reference and, without a resource path reaching the images, ships
+    no file for it: the EPUB opens with a broken picture and every structural check
+    still passes. Counting both sides is what catches that.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "verify_epub")
+
+    def merged(self, refs: int) -> str:
+        path = os.path.join(self.tmp.name, "merged.md")
+        body = "".join(f"![图 1-{i}](assets/diagrams/fig-1-{i}.svg)\n\n" for i in range(refs))
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def manifest(self, images: int) -> dict:
+        out = {"ch1": {"href": "text/ch1.xhtml", "media_type": "application/xhtml+xml"}}
+        for index in range(images):
+            out[f"img{index}"] = {
+                "href": f"media/file{index}.svg",
+                "media_type": "image/svg+xml",
+            }
+        return out
+
+    def test_one_reference_one_resource_passes(self):
+        names = ["OEBPS/media/file0.svg"]
+        report = self.mod.Report()
+        with mock.patch.object(self.mod._config, "merged_md", lambda: self.merged(1)):
+            self.mod._check_images(report, names, self.manifest(1), "OEBPS")
+        self.assertTrue(report.to_dict()["ok"], report.to_dict())
+
+    def test_a_reference_without_a_resource_fails(self):
+        report = self.mod.Report()
+        with mock.patch.object(self.mod._config, "merged_md", lambda: self.merged(2)):
+            self.mod._check_images(report, ["OEBPS/media/file0.svg"], self.manifest(1), "OEBPS")
+        detail = report.to_dict()
+        self.assertFalse(detail["ok"])
+        self.assertIn("1 picture resource", str(detail))
+
+    def test_a_resource_missing_from_the_archive_fails(self):
+        report = self.mod.Report()
+        with mock.patch.object(self.mod._config, "merged_md", lambda: self.merged(1)):
+            self.mod._check_images(report, [], self.manifest(1), "OEBPS")
+        self.assertFalse(report.to_dict()["ok"])
+
+    def test_a_book_without_pictures_passes(self):
+        report = self.mod.Report()
+        with mock.patch.object(self.mod._config, "merged_md", lambda: self.merged(0)):
+            self.mod._check_images(report, [], self.manifest(0), "OEBPS")
+        self.assertTrue(report.to_dict()["ok"])
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ _snapshot = __import__(
     "manuscript.snapshot", fromlist=["import_artifacts", "link", "verify"]
 )
 import_artifacts = _snapshot.import_artifacts
+import_snapshot = _snapshot.import_snapshot
 link = _snapshot.link
 verify = _snapshot.verify
 
@@ -117,6 +118,40 @@ class CompanionsTest(unittest.TestCase):
         self.assertEqual(self.manifest("manuscript")["companions"], ["accepted"])
         self.assertEqual(verify("accepted"), 0)
         self.assertEqual(verify("manuscript"), 0)
+
+    def manuscript_snapshot(self, label: str = "manuscript") -> str:
+        """A real manuscript snapshot: the pair needs chapters on one side and built files
+        on the other, and the batch digest of each is computed from those two shapes."""
+        folder = os.path.join(self.tmp.name, "chapters")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "ch1-test.md"), "w", encoding="utf-8") as handle:
+            handle.write("# 一\n\n正文。\n")
+        self.assertEqual(import_snapshot(folder, label, "2026-12-04"), 0)
+        return label
+
+    def test_the_pair_records_one_batch_id_on_both_sides(self):
+        # the date in two directory names is not evidence that they came from one build;
+        # the batch block is: a manuscript digest and the digest of the merged markdown
+        import_artifacts(self.source, "accepted", "2026-12-04")
+        self.manuscript_snapshot()
+        self.assertEqual(link("accepted", "manuscript"), 0)
+        left = self.manifest("accepted")["batch"]
+        right = self.manifest("manuscript")["batch"]
+        self.assertEqual(left["id"], right["id"])
+        self.assertEqual(left["merged_sha256"], right["merged_sha256"])
+        self.assertEqual(verify("accepted"), 0)
+
+    def test_a_snapshot_from_another_batch_fails_verification(self):
+        import_artifacts(self.source, "accepted", "2026-12-04")
+        self.manuscript_snapshot()
+        self.assertEqual(link("accepted", "manuscript"), 0)
+        path = os.path.join(_snapshot.snapshot_dir("2026-12-04", "manuscript"), "manifest.json")
+        with open(path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        manifest["batch"]["id"] = "anotherbatch"
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, ensure_ascii=False)
+        self.assertEqual(verify("accepted"), 1)
 
     def test_a_missing_companion_fails_verification(self):
         import_artifacts(self.source, "alone", "2026-12-04")

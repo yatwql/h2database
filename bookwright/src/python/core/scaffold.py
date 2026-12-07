@@ -9,7 +9,7 @@ division of responsibility:
   data/templates/templates.toml   prose: narrative templates (placeholders kept)
   data/language/<code>.json    labels: section names, exercise hints, term line
   data/config/style.json       rules: thresholds and vocabulary (starting point)
-  data/config/base.json        infrastructure: source tree, logging, budgets
+  data/config/base.json        infrastructure: language suffixes, logging, budgets
 
 Usage:
   python core/scaffold.py ../my-book --title "My Book"
@@ -71,6 +71,18 @@ back_glob = "back/*.md"
 [chapters.blurbs]
 # 前言「内容概要」表的第三列，一行一章；键是章号（"1"..）或附录字母（"A"..）
 "1" = "本书第一章的说明"
+
+[sources]
+# 这本书读哪棵树、以哪个包前缀认坐标、收录哪些语言：都是书自己的事实，所以写在这里。
+# `bookctl analyze` 填 src_main；换一本书就换这一段，树级 base.json 只留后缀表。
+src_main = ""
+languages = []
+package_prefix = ""
+
+[toolchain]
+# 禁用词表：只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
+# 留空表示本书暂无词表；树级 base.json [toolchain] 里写的值可作缺省。
+book_vocabulary = []
 
 [cover]
 # 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后写回。
@@ -209,11 +221,9 @@ def _base_config() -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f"error: invalid base config {source}: {exc}") from exc
     current["sources"] = {
-        # a new book declares its own language: defaulting to one would make every
-        # scaffolded book claim to analyze that ecosystem, and `languages` drives which
-        # files the digest even looks at
-        "src_main": "",
-        "languages": [],
+        # Which tree a book analyses and what it digests are the book's own facts
+        # (`book.toml [sources]`); what stays here is the toolchain's knowledge of which
+        # extension is which language. A book may still override the map.
         "suffixes": {
             "java": ".java",
             "python": ".py",
@@ -222,7 +232,6 @@ def _base_config() -> dict:
             "go": ".go",
             "c": ".c",
         },
-        "package_prefix": "",
     }
     current.setdefault("logging", {"level": "INFO", "dir": "logs", "retention_days": 14})
     return current
@@ -374,13 +383,119 @@ def set_source(book_root: str, source: str) -> str:
     rel = rel_paths(book_root)
     path = os.path.join(book_root, rel["book"], "book.toml")
     text = _fsutil.read_text(path)
-    line = f"{key} = {json.dumps(value)}"
-    if "[sources]" in text:
-        text = text.replace("[sources]", f"[sources]\n{line}", 1)
-    else:
-        text = text.rstrip("\n") + f"\n\n[sources]\n{line}\n"
-    _fsutil.write_text(path, text)
+    _fsutil.write_text(path, _with_source_line(text, key, f"{key} = {json.dumps(value)}"))
     return f"{key} = {value}"
+
+
+def _with_source_line(text: str, key: str, line: str) -> str:
+    """Set one key inside `[sources]`, replacing a placeholder rather than doubling it.
+
+    The scaffold writes `[sources]` with empty values, and TOML refuses the same key
+    twice, so recording a tree has to overwrite the line that is already there.
+    """
+    lines = text.splitlines()
+    header = next((i for i, row in enumerate(lines) if row.strip() == "[sources]"), -1)
+    if header < 0:
+        return text.rstrip("\n") + f"\n\n[sources]\n{line}\n"
+    end = next(
+        (i for i in range(header + 1, len(lines)) if lines[i].lstrip().startswith("[")),
+        len(lines),
+    )
+    for index in range(header + 1, end):
+        if lines[index].split("=", 1)[0].strip() == key:
+            lines[index] = line
+            break
+    else:
+        lines.insert(header + 1, line)
+    return "\n".join(lines) + "\n"
+
+
+CONTENT_WORKFLOW = """# One book's content gates, in its own job.
+#
+# Separate from the toolchain's own workflow on purpose: its release is judged by the
+# toolchain's own gates, and a book that reads badly must not block it. This job is
+# scoped to one book's files and runs `scripts/check-book.sh`, the same command a writer
+# runs locally \u2014 so a red here says something about this manuscript and nothing else.
+name: Book content ({slug})
+
+on:
+  push:
+    branches: [master, dev]
+    paths:
+      - "{tool}/books/{slug}/**"
+      - "{tool}/src/python/audit/**"
+      - "{tool}/src/python/manuscript/**"
+      - "{tool}/src/python/lib/**"
+      - "{tool}/data/config/**"
+  pull_request:
+    paths:
+      - "{tool}/books/{slug}/**"
+      - "{tool}/src/python/audit/**"
+      - "{tool}/src/python/manuscript/**"
+      - "{tool}/src/python/lib/**"
+      - "{tool}/data/config/**"
+  workflow_dispatch:
+
+concurrency:
+  group: content-{slug}-${{{{ github.ref }}}}
+  cancel-in-progress: false
+
+jobs:
+  content:
+    name: Content gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOOK_ALLOW_SYSTEM_PYTHON: \"1\"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: \"3.13\"
+          cache: pip
+          cache-dependency-path: {tool}/requirements-dev.txt
+      - run: python -m pip install -r {tool}/requirements-dev.txt
+      - name: content gates
+        working-directory: {tool}
+        run: ./scripts/check-book.sh
+"""
+
+
+def content_workflow_path(book_root: str) -> str:
+    """Where a book's content job lives: the repository's workflow directory.
+
+    A book outside a repository has no workflow directory, and then there is nothing to
+    write: the file would be a YAML nobody runs.
+    """
+    probe = os.path.abspath(book_root)
+    while True:
+        candidate = os.path.join(probe, ".github", "workflows")
+        if os.path.isdir(candidate):
+            return os.path.join(candidate, f"book-{os.path.basename(book_root)}-content.yml")
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            return ""
+        probe = parent
+
+
+def write_content_workflow(book_root: str) -> str:
+    """Give a new book its own content job; returns the path written, '' when none.
+
+    Written once and never overwritten: the job is the book's own file to edit, and a
+    scaffold run must not throw away the paths someone narrowed by hand.
+    """
+    slug = os.path.basename(os.path.abspath(book_root))
+    path = content_workflow_path(book_root)
+    if not path or os.path.exists(path):
+        return ""
+    _fsutil.ensure_dir(path)
+    # the toolchain's own directory name, never a literal: the same template scaffolds a
+    # checkout that renamed it
+    tool = os.path.basename(_config.TOOLCHAIN_ROOT.rstrip(os.sep))
+    _fsutil.write_text(path, CONTENT_WORKFLOW.format(slug=slug, tool=tool))
+    return path
 
 
 def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, list[str]]:
@@ -394,6 +509,9 @@ def create_book(name: str, source: str = "", base_dir: str = "") -> tuple[str, l
     base = base_dir or os.path.join(_config.current().book_dir(), "")
     target = os.path.abspath(os.path.join(base, slug))
     created = scaffold(target, name.strip() or slug, "zh", copy_manuscript=False)
+    workflow = write_content_workflow(target)
+    if workflow:
+        created.append(workflow)
     recorded = set_source(target, source)
     if recorded:
         created.append(recorded)
@@ -422,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in created:
         print(f"  {name}")
     print(
-        "\nnext: point base.json [sources].src_main at your source tree, then run bookctl analyze"
+        "\nnext: point book.toml [sources].src_main at your source tree, then run bookctl analyze"
     )
     return 0
 

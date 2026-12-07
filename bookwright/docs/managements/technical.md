@@ -1,7 +1,7 @@
 # 技术设计
 
-> 软件：bookwright — 源码分析成书工具 v0.6
-> 版本：v0.6
+> 软件：bookwright — 源码分析成书工具 v0.7
+> 版本：v0.7
 > 定位：**系统怎么划分与约束**——分层、依赖矩阵、配置合并、关键决策、扩展点；
 > 不写使用步骤（看 `docs/manuals/`），也不写写作规则（看 `../manuals/how-to-write.md`）。
 
@@ -148,18 +148,18 @@
 
 | 文件 | 管什么 | 谁读 |
 | --- | --- | --- |
-| `books/<书标识>/meta/book.toml`（或书根的 `book.toml`，扁平布局） | 这本书的身份：标题、版本、路径、章节清单、包归属、必备段落 | `lib/_config.py` 直接解析 |
-| `data/config/base.json` | 基础设施与**分析口径**：源码语言与后缀、包前缀、路径映射、基线路径、工具链预算、日志 | 合并进 `POLICY`；`[sources]` 与书级的同名键合并，书级优先 |
+| `books/<书标识>/meta/book.toml`（或书根的 `book.toml`，扁平布局） | 这本书的身份：标题、版本、路径、源码树与分析口径、禁用词表、章节清单、包归属、必备段落 | `lib/_config.py` 直接解析 |
+| `data/config/base.json` | 基础设施与工具链知识：语言后缀表、路径映射、基线路径、工具链预算、日志 | 合并进 `POLICY`；`[sources]` 与书级的同名键合并，书级优先 |
 | `data/config/style.json` | 写作与形态规则：阈值、词表、图注规则、篇幅预算、语言骨架 | 合并进 `POLICY` |
 | `data/language/zh.json` | 语言资源：章节骨架名、练习提示语、术语行 | `_config.language()` |
 | `data/config/llm_pricing.json` | 各模型单价（每百万 token，provider 货币）；缺表即“未定价” | `_llm.pricing()` |
 
 ```text
-  book.toml（身份/章节/包归属）─┐
-  base.json（分析口径/预算）   ─┼─► Config(root) ─┬─► POLICY/thresholds ─► 各层脚本
+  book.toml（身份/章节/包归属/源码口径）─┐
+  base.json（后缀表/预算）      ─┼─► Config(root) ─┬─► POLICY/thresholds ─► 各层脚本
   style.json（写作/形态规则）  ─┤                 └─► 路径解析
   language/<语种>.json（文案）  ─┘                      state/cache/tmp/dist/baselines
-  同名键：base.json < style.json；书级 [sources] 覆盖 base.json
+  同名键：base.json < style.json；书级 [sources] 与 [toolchain] 覆盖 base.json
 ```
 
 合并顺序固定：`base.json` → `style.json`，同名字典逐键覆盖；`toolchain` 段的预算
@@ -186,7 +186,20 @@
 退出即还原，异常也不漏。同一进程要读多本书时用 `Config(root)` 或 `for_root(root)`，
 不要改环境变量再重导入。
 
-### 3.2 阈值归属
+### 3.1 修一次，进工具：缺陷的处理方式
+
+一个缺陷修完之后，要问一句「这条判断是谁做的」。如果它来自对文本、产物或配置的**可测量性质**，那它就是工具的能力，不是当次操作的技巧——把判据、阈值与动作一起放进工具链，让下一次由工具自动判定：
+
+| 当次做法 | 应收敛成 |
+| --- | --- |
+| 人工扫 PDF 找出缺字形的字符 | `verify_pdf` 的 `FONTS` 判据点名码位 |
+| 手工统计「还剩多少张图没配图」 | `diagram_assets.py --gaps/--decide/--audit` + `figure-manifest.json` |
+| 逐张判断哪张图值得重画 | `--plan` 的 `B = V − (K + k·E)` 与本书 p95 阈值 |
+| 手工改 ⑪…⑳ 让焊接不再放弃 | 缺字形即判红，并把码位写进报告 |
+
+阈值一律取自配置或本书自身分布（`base.json`／`style.json`／`baselines/`），不写死在脚本里；判据只读文本、产物与配置，不出现书名、章节名或包前缀——这样换一本书、换一棵源码树，能力仍在。
+
+## 3.2 阈值归属
 
 阈值只允许出现在配置里，代码里不得内联。已知归属：
 
@@ -216,7 +229,7 @@
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
-  后者还有一层棘轮——`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入。
+  后者还有一层棘轮——`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入；记录值之上还留一条噪声带 `pdf_cjk_spacing_tolerance`（绝对份额），因为该比值是对整份文件的读数，分页重排本身就会挪动它，带内只标注「噪聲帶內」不判红。
 - 基线评审：每条基线记录 `reviewed.by`（承接责任的人）与可选的 `generated_by`（`worker`／`ci` 等自动化）。判据在 `lib/_baseline.reviewer_problem()` 一处：空值、机器名与 `*[bot]` 一律拒绝——机器照常跑、照常写数，但「接受这个数」必须落到一个人。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
 - 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值。覆盖率门禁自己不带上限，上限由 `make.py cover` 交过去，两半各一个：**快档**就是 `test_timeout_s`（实测约 98 秒）；**满档**（`--full` 或 `BOOK_SLOW=1`）连慢档一起量（实测快档约 98 秒 + 慢档约 137 秒），那个键盖不住它，因此取校验运行器的每步上限 `check_runner.DEFAULT_STEP_TIMEOUT_S`（1800 秒）——`cover --full` 本来就是运行器里的一个步骤，取那一层的数，不为它另立一个数。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）；跑套件的子进程由 `lib/_proc.run_in_own_group` 自建 session，超时按进程组 SIGKILL，xdist worker 与 chromium 不会留在机器上。取值是“谨注定能跑完”的上限而非预算。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，只有满档覆盖率与它同值，因为那是同一件事。
@@ -296,7 +309,7 @@
 
 把外部源码树变成可写作的手稿骨架与状态：
 
-1. 读取源码位置（`base.json [sources] src_main` 等），扫描包与文件，落 `books/<书标识>/state/source-inventory.json`。
+1. 读取源码位置（`book.toml [sources] src_main` 等），扫描包与文件，落 `books/<书标识>/state/source-inventory.json`。
 2. 按章节的包归属（`book.toml [chapters.packages]`）切分主题，落 `books/<书标识>/state/outline.json`。
 3. 语言适配器（`ingest/languages/`）提供按语言解析符号的能力：现支持 java / python / rust /
    kotlin / go / c，新增一门语言＝加一个模块 + 注册表一行，`detect()` 的后缀映射从注册表推导。
@@ -373,7 +386,7 @@
 | `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
-| `pdf_font_map.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
+| `pdf_font_map.py` / `pdf_font_plan.py` / `pdf_font_program.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
 | `print_pdf.py` | HTML → 印刷版 PDF | 与标准版同一分章渲染器与同一页框，只额外注入 `print_profile`（章首横幅、点线目录）；渲染后用暂存 HTML 写回目录链接目标（分章拼接会让跨部分锚点只剩无目标矩形），无 playwright 时降级为警告；不带自己的边距/缩放 |
 | `print_profile.py` | 印刷版专属样式 | 全部长度用 `em`、颜色取书目的主色；只影响 `@media print`，不改磁盘上供屏幕阅读的那份 HTML |
@@ -482,6 +495,17 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `book.toml [chapters.coverage]` 推导。「这一行是代码还是正文」同样只定义一次：
 `fence_mask()` 给出逐行掩码，需要逐行扫描的门禁取掩码，只保留自己的散文逻辑。
 
+「哪一份是印刷版」与「一张图注有没有自己的图」也各只有一个出处：
+`lib/_artifacts.py` 的 `artifact_kind()` 是唯一写 `-print` 后缀的地方，产物列表、批次对比、形状基线都向它取结论；
+`lib/figurequality.py` 承担图的判据（状态机、块长阈值、印刷可读性、两形态可切换），
+`manuscript/diagram_assets.py` 只保留 CLI 与调度——用 `--gate` 一次跑完，归 content 类别，
+工具链 CI 不读这本书的手稿。
+
+**文件长度的保留理由**（越 700 行提醒线但不再拆的三个，其余按台账拆分）：
+`lib/_config.py` 是配置的唯一入口——书的标识、路径、阈值、语言包都从这一处解析，拆开会让“配置从哪来”出现第二个答案；
+`audit/doc_drift.py` 是一张规则表加一个比对循环，行数来自条目数量而不是逻辑分支，拆表反而把同一规则分到两处；
+`render/verify_pdf.py` 的每一项校验都要读同一份 PDF 与同一份 HTML，拆文件会把这两次昂贵的读取复制成多次；`render/to_html.py` 是单趟 markdown 走查，块、表格、图与内联代码共用一个游标与一段状态。
+
 **基线机制**：可枚举的存量问题允许登记（`books/<书标识>/baselines/*.json`），登记项不判失败，
 但同类别的新问题必须失败；登记项消失时报告 `stale`，提示收缩。基线键按内容而非
 行号生成，插入小节不会把旧账重算成新账。
@@ -574,7 +598,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-09 | 报告类脚本支持 `--json`，退出码语义固定 | 机器消费与人工阅读都需要稳定契约 | `script_contract`、`check_architecture` |
 | C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围） |
 | C-11 | 文档引用的路径、脚本、版本必须与仓库一致 | 文档漂移比缺文档更有害 | `doc_drift`、`version_consistency` |
-| C-12 | 编排层每个步骤都要在质量清单登记，反向亦然 | 未登记的门禁等于不存在 | `gate_trace` |
+| C-12 | 编排层每个判定步骤（`verify` 组）都要在质量清单登记；清单点名的脚本必须在编排层接线 | 未登记的判据等于不存在；build/deliver/report 组是流水线位置，不占质量表 | `gate_trace` |
 
 ## 6. 关键设计决策
 
@@ -599,9 +623,10 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | `books/<书标识>/state/outline.json` | 章节与主题的派生大纲 | 每次 ingest 重建 |
 | `books/<书标识>/baselines/*.json` | 已评审问题清单：`accepted` 数组、生成方式、备注 | 只在评审后重设，收缩优先 |
 | `books/<书标识>/baselines/content-volume.json` | 逐章字节/行数、手稿总量、交付页数与体积；`reviewed` 记评审人 / 提交 / 时间 / 理由，`source.snapshot` 记它取自哪份历史快照，`accepted_shrinks` 记每次经批准的收缩 | 定稿评审后重设；要求稿子已提交、有人具名、不降低下限 |
-| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希）+ 只读正文；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
+| `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希 + `companions` 与 `batch`）+ 只读正文；`batch` 记手稿摘要与合并稿摘要，两半靠它证明出自同一次构建，`verify` 会重算并拒绝指向另一批的伙伴；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
 | `logs/check-<档位>-<YYYY-MM-DD>.{log,jsonl}` | 当天的运行日记（每次追加一段带表头的输出）与同名摘要行（`git{commit,dirty}`、每步 `argv`、pytest 计数、`log_offset/log_len`） | 按 `logging.retention_days` 整日清理 |
 | `books/<书标识>/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
+| `dist/pdf-font-merge.json` | 字体焊接的判决：逐版 PDF 的「是否生效 / 原因 / 用到的 Type3 码位」。`render/pdf_font_merge.record()` 每跑一遍（开关关闭时也一样）写在自己那份 PDF 旁边，`lib/_stages.weld_lines()` 读它在产物块里打印「焊接：…」一行——焊接跑在渲染步骤里，而产物块在 `lib`，`lib` 又不 import 渲染器，所以判决只能以文件跨层，不做第二次判断 | 同一版 PDF 每次交付重写自己那一条，旧条目留着（读取时按产物名取）；删 `dist/` 即清 |
 
 ```text
   可随时重建 ──► books/<书标识>/state/*、books/<书标识>/cache/*、dist/*、logs/*、test-reports/*

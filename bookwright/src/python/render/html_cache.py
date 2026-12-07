@@ -88,10 +88,18 @@ def chunk_lines(lines: list[str]) -> list[list[str]]:
     return chunks
 
 
-def key_for(chunk: list[str], renderer: str) -> str:
-    """Content-addressed key for one fragment."""
+def key_for(chunk: list[str], renderer: str, assets: str = "") -> str:
+    """Content-addressed key for one fragment.
+
+    `assets` is the digest of the picture bytes the fragment inlines. A chapter's
+    markdown does not change when its SVG is redrawn, so without this a stale inline
+    image stayed in the cache and the rebuilt page carried the old picture with the
+    same key.
+    """
     digest = hashlib.sha256(renderer.encode("utf-8"))
     digest.update("".join(chunk).encode("utf-8"))
+    if assets:
+        digest.update(assets.encode("utf-8"))
     return digest.hexdigest()[:32]
 
 

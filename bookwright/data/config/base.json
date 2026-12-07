@@ -1,14 +1,10 @@
 {
-  "_note": "Infrastructure: where the source tree lives, where state/baselines go, toolchain budgets. Layout defaults belong to the profile in lib/_defaults/layout.json; [toolchain] here writes only the keys this book sets differently.",
+  "_note": "Infrastructure: the toolchain's shared knowledge — which suffix is which language, where state and baselines go, toolchain budgets. What one book analyses and which words name it are the book's own facts (`book.toml [sources]` and `[toolchain] book_vocabulary`), never defaults here. Layout defaults belong to the profile in lib/_defaults/layout.json.",
   "paths": {
     "snapshots": "data/snapshots",
     "books": "books"
   },
   "sources": {
-    "package_prefix": "org.h2",
-    "languages": [
-      "java"
-    ],
     "suffixes": {
       "java": ".java",
       "python": ".py",
@@ -49,10 +45,14 @@
     "test_workers": 0,
     "coverage_min_per_file": 90,
     "function_length_warn": 60,
+    "long_line_chars": 160,
+    "long_sentence_chars": 60,
+    "thin_section_chars": 200,
     "pdf_split_by_chapter": true,
     "pdf_bytes_per_page": 30000.0,
     "pdf_text_layer_min_hits": 100,
     "pdf_cjk_spacing_max": 0.042,
+    "pdf_cjk_spacing_tolerance": 0.002,
     "pdf_leading_ratio_min": 1.15,
     "pdf_leading_ratio_max": 1.75,
     "pdf_type3_max": 50,
@@ -66,18 +66,6 @@
     "balance_max_min_ratio": 3.0,
     "optional_imports": [
       "fontTools"
-    ],
-    "book_vocabulary": [
-      "MVStore",
-      "TransactionStore",
-      "JdbcStatement",
-      "SessionLocal",
-      "H2 Console",
-      "H2 source",
-      "H2 数据库引擎",
-      "h2-source-code-analysis",
-      "org.h2",
-      "org/h2"
     ],
     "layout_print_lead_target": 0.34,
     "layout_print_chars_per_line": 18,

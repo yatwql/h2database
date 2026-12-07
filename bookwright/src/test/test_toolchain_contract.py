@@ -13,6 +13,7 @@ Three properties this suite pins, none of them visible to a per-script test:
 
 import os
 import sys
+import tempfile
 import unittest
 
 import _fixture
@@ -205,6 +206,62 @@ class WiringCase(unittest.TestCase):
         broken = dict(groups, deliver=(*groups["deliver"], "no_such_step"))
         problems = tool("check_architecture").check_wiring(steps, broken)
         self.assertTrue(any("no_such_step" in problem for problem in problems), problems)
+
+
+class StepCategoryTest(unittest.TestCase):
+    """Every step names one category, and the categories are who-runs-what.
+
+    The toolchain's CI takes `toolchain`, a book's CI takes `content`, a delivery takes
+    `artifact` and `deliver`. A step in none is never run; a step in two makes the split
+    meaningless — so the wiring rule keeps both from happening silently.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.make = _fixture.load_module(self.root, "make")
+
+    def test_every_step_is_in_exactly_one_category(self):
+        for name, *_rest in self.make.STEPS:
+            self.assertEqual(len(self.make.category_of(name)), 1, name)
+
+    def test_an_unknown_category_is_refused_by_name(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.make.steps_in("nope")
+        self.assertIn("unknown category", str(caught.exception))
+
+    def test_a_step_missing_from_every_category_is_reported(self):
+        # the rule reads the live table, so a mutation is how the failure path is proven
+        architecture = tool("check_architecture")
+        original = self.make.CATEGORIES["content"]
+        dropped = original.split(",")[0]
+        self.make.CATEGORIES["content"] = ",".join(
+            name for name in original.split(",") if name != dropped
+        )
+        try:
+            problems = architecture._category_problems()
+        finally:
+            self.make.CATEGORIES["content"] = original
+        self.assertTrue(
+            any(dropped in problem and "no category" in problem for problem in problems)
+        )
+
+    def test_a_step_named_by_two_categories_is_reported(self):
+        architecture = tool("check_architecture")
+        original = self.make.CATEGORIES["artifact"]
+        doubled = self.make.steps_in("content")[0]
+        self.make.CATEGORIES["artifact"] = original + "," + doubled
+        try:
+            problems = architecture._category_problems()
+        finally:
+            self.make.CATEGORIES["artifact"] = original
+        self.assertTrue(
+            any(doubled in problem and "2 categories" in problem for problem in problems)
+        )
+
+    def test_the_live_table_is_clean(self):
+        self.assertEqual(tool("check_architecture")._category_problems(), [])
 
 
 if __name__ == "__main__":

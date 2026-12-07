@@ -25,7 +25,7 @@ import sys
 _sys = sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, metrics  # noqa: E402
+from lib import _artifacts, _baseline, _config, _errors, metrics  # noqa: E402
 
 BASELINE = "stability.json"
 # Pages, bytes, text volume, and — for a PDF — the typography that decides them: a
@@ -74,8 +74,20 @@ def _pdf_row(path: str) -> dict:
     }
 
 
-def measure() -> dict[str, dict]:
-    """Each artifact in dist, keyed by kind, with the metrics this gate tracks."""
+def _stamp(path: str) -> tuple[int, int]:
+    """Size and modification time: two readings that differ mean someone is writing it."""
+    info = os.stat(path)
+    return info.st_size, info.st_mtime_ns
+
+
+def measure(moving: list[str] | None = None) -> dict[str, dict]:
+    """Each artifact in dist, keyed by kind, with the metrics this gate tracks.
+
+    An artifact that changes while it is being measured is left out and named in
+    `moving`: a half-written PDF reads as a shape that left its band, which is a
+    measurement race, not a regression. The push hook builds and checks in parallel, so
+    this is the normal way to meet a file that is being written (rf-202).
+    """
     found: dict[str, dict] = {}
     try:
         names = sorted(os.listdir(_config.DIST_DIR))
@@ -86,14 +98,24 @@ def measure() -> dict[str, dict]:
         extension = os.path.splitext(name)[1].lower()
         if not os.path.isfile(path) or extension not in (".pdf", ".md", ".html", ".epub"):
             continue
-        kind = extension.lstrip(".")
-        if "print" in name.lower() and kind == "pdf":
-            kind = "pdf-print"
-        if extension == ".pdf":
-            found[kind] = _pdf_row(path)
+        kind = _artifacts.artifact_kind(name, extension.lstrip("."))
+        try:
+            before = _stamp(path)
+            if extension == ".pdf":
+                row = _pdf_row(path)
+            else:
+                row = metrics.artifact(path)
+                row = {metric: round(float(row.get(metric) or 0), 2) for metric in TRACKED}
+            after = _stamp(path)
+        except OSError:
+            # the artifact a delivery was replacing is gone: there is nothing to measure,
+            # and calling that a drift would fail a build for finishing its own write
             continue
-        row = metrics.artifact(path)
-        found[kind] = {metric: round(float(row.get(metric) or 0), 2) for metric in TRACKED}
+        if after != before:
+            if moving is not None:
+                moving.append(kind)
+            continue
+        found[kind] = row
     return found
 
 
@@ -162,8 +184,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv if argv is not None else sys.argv[1:])
 
-    current = measure()
+    moving: list[str] = []
+    current = measure(moving)
     recorded = read_baseline()
+    if moving:
+        print(f"注意：{('、'.join(sorted(moving)))} 在测量期间仍在变化，本轮跳过（不是漂移）")
     if args.update_baseline or not recorded:
         # a book that has never recorded a shape has nothing to be judged against: the
         # first run records one, so a new book is never blocked for being new

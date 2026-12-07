@@ -206,11 +206,11 @@ def book_vocabulary() -> tuple[str, ...]:
     """Words that belong to one book, declared by that book's own configuration.
 
     The toolchain must not know any book: a term that names this manuscript's subject
-    (a type, a component, a product) is content, and content lives in `data/`. The list
-    is configured rather than inferred, so a false positive is a configuration edit, not
-    a code change.
+    (a type, a component, a product) is content, and content lives in the book's own
+    files. The list is configured rather than inferred, so a false positive is a
+    configuration edit, not a code change.
     """
-    return tuple(str(item) for item in (_config.THRESHOLDS.get("book_vocabulary") or ()))
+    return _config.BOOK_VOCABULARY
 
 
 def vocabulary_pattern(word: str) -> re.Pattern[str]:
@@ -684,6 +684,35 @@ def check_wiring(
         for member in members:
             if member not in steps:
                 problems.append(f'make.py: group "{group}" names unknown step "{member}"')
+    problems.extend(_category_problems())
+    return problems
+
+
+def _category_problems() -> list[str]:
+    """Every step belongs to exactly one category, and every name in a category is a step.
+
+    The categories are what decide who runs what: the toolchain's CI takes `toolchain`, a
+    book's CI takes `content`, a delivery takes `artifact`. A step in no category is never
+    run by any of them; a step in two makes the split meaningless.
+    """
+    import make  # noqa: PLC0415 - the step table lives in the module that runs it
+
+    problems: list[str] = []
+    names = {name for name, *_rest in make.STEPS}
+    seen: dict[str, list[str]] = {}
+    for category in make.CATEGORY_NAMES:
+        for step in make.steps_in(category):
+            if step not in names:
+                problems.append(f'make.py: category "{category}" names unknown step "{step}"')
+            seen.setdefault(step, []).append(category)
+    for step in sorted(names):
+        where = seen.get(step, [])
+        if not where:
+            problems.append(
+                f'make.py: step "{step}" is in no category (toolchain/content/artifact/build)'
+            )
+        elif len(where) > 1:
+            problems.append(f'make.py: step "{step}" is in {len(where)} categories: {where}')
     return problems
 
 

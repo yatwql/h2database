@@ -1,7 +1,7 @@
 # 本书的身份、章节结构与书级策略。换一本书就换这一份。
 
 [book]
-diagram_form = "image"
+diagram_form = "ascii"
 title = "H2 数据库引擎源码剖析"
 version = "6.6"
 merged_name = "h2-source-code-analysis"
@@ -149,6 +149,24 @@ src_main = "../h2/src/main"
 pom_root = "../h2/pom.xml"
 test_root = "../h2/src/test"
 version = "2.5.259-SNAPSHOT"
+# 分析口径属于这本书：读哪棵树、以哪个包前缀认坐标、收录哪些语言。
+package_prefix = "org.h2"
+languages = ["java"]
+
+[toolchain]
+# 禁用词表：凡只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
+book_vocabulary = [
+    "MVStore",
+    "TransactionStore",
+    "JdbcStatement",
+    "SessionLocal",
+    "H2 Console",
+    "H2 source",
+    "H2 数据库引擎",
+    "h2-source-code-analysis",
+    "org.h2",
+    "org/h2",
+]
 
 [cover]
 # 封面「源代码信息」表的行名。数值不写在这里：cover_stats 从源清单与两棵树测量后

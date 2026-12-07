@@ -1,0 +1,18 @@
+{
+  "editions": {
+    "h2-source-code-analysis.pdf": {
+      "applied": true,
+      "reason": "",
+      "type3": [],
+      "size": 6199705,
+      "mtime_ns": 1796579604167479911
+    },
+    "h2-source-code-analysis-print.pdf": {
+      "applied": true,
+      "reason": "",
+      "type3": [],
+      "size": 6279902,
+      "mtime_ns": 1796579705891944833
+    }
+  }
+}

@@ -16,6 +16,8 @@ command.
 
 Usage:
   python audit/compare.py --manuscript 2026-06-11 --artifacts 2026-06-15
+  python audit/compare.py --between 2026-06-11 2026-06-15   # 两份快照的批次增量
+  python audit/compare.py --between 2026-06-11 2026-06-15 --json   # 同一份读数的结构
   python audit/compare.py --json            # 只输出两份测量
 
 Writing the report is `make.py compare` — the audit layer measures and prints, it does
@@ -32,7 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, metrics
+from lib import _artifacts, _config, _errors, metrics
 
 
 def snapshot_root(label: str, kind: str) -> str:
@@ -69,7 +71,6 @@ def measure_side(manuscript_root: str | None, artifact_root: str | None) -> dict
     return side
 
 
-PRINT_MARK = "print"
 ARTIFACT_ORDER = (
     ("md", "MD"),
     ("html", "HTML"),
@@ -84,12 +85,12 @@ def _artifact_key(name: str, data: dict) -> str:
 
     Two editions name their outputs differently (`<date>.pdf` in one snapshot,
     `<book>.pdf` in the next), and a comparison keyed on the file name silently prints
-    nothing. The kind comes from the measurer; a print file is told
-    apart from the standard one by the word in its name.
+    nothing. The kind comes from the measurer; whether the file is the print edition is
+    `lib/_artifacts.artifact_kind`'s answer, so this report and the artifact block read
+    the same name the same way.
     """
     kind = str(data.get("kind") or os.path.splitext(name)[1].lstrip(".").lower())
-    printed = PRINT_MARK in os.path.basename(name).lower()
-    return f"{kind}-print" if printed and kind == "pdf" else kind
+    return _artifacts.artifact_kind(name, kind)
 
 
 def _artifact_pairs(old_art: dict, new_art: dict) -> list[tuple[str, tuple[dict, dict]]]:
@@ -106,6 +107,87 @@ def _artifact_pairs(old_art: dict, new_art: dict) -> list[tuple[str, tuple[dict,
         (labels.get(key, key.upper()), (grouped[key].get("old", {}), grouped[key].get("new", {})))
         for key in keys
     ]
+
+
+BATCH_ROWS = (
+    ("HTML 字节", "html", "bytes"),
+    ("标准版页数", "pdf", "pages"),
+    ("印刷版页数", "pdf-print", "pages"),
+    ("EPUB 字节", "epub", "bytes"),
+)
+"""The readings one batch of manuscript work is allowed to move: the PDF by edition.
+
+Everything else the report measures has a baseline of its own (`stability`, the content
+gates); these four are what a stretch of work moves while every one of those stays green,
+so they are judged between two snapshots of the same book rather than against a record.
+"""
+
+
+def batch_side(label: str) -> dict[str, dict]:
+    """One snapshot's artifacts, keyed by artifact kind rather than by file name."""
+    measured = measure_side(None, snapshot_root(label, "artifacts")).get("artifacts") or {}
+    by_kind: dict[str, dict] = {}
+    for name, data in measured.items():
+        by_kind.setdefault(_artifact_key(name, data), data)
+    return by_kind
+
+
+def _count(value: float) -> str:
+    """A measured count as a reader writes it: no trailing `.0`, thousands grouped."""
+    return f"{value:,.0f}"
+
+
+def batch_report(first: str, second: str) -> dict:
+    """The batch's four readings as one structure: values, change, and what is missing.
+
+    The single exit for a batch comparison: `batch_table` renders this and `--json`
+    prints it, so the table a person reads and the numbers a tool reads cannot disagree.
+    A kind one snapshot does not hold is named in `missing` rather than read as zero —
+    a missing measurement is not a reading of nothing.
+    """
+    before, after = batch_side(first), batch_side(second)
+    rows: list[dict] = []
+    missing: list[dict] = []
+    for label, kind, key in BATCH_ROWS:
+        if kind not in before or kind not in after:
+            missing.append(
+                {"label": label, "kind": kind, "snapshot": first if kind not in before else second}
+            )
+            continue
+        old = float(before[kind].get(key) or 0)
+        new = float(after[kind].get(key) or 0)
+        rows.append(
+            {
+                "label": label,
+                "kind": kind,
+                "key": key,
+                "before": old,
+                "after": new,
+                "change": _pct(old, new),
+            }
+        )
+    return {"labels": {"before": first, "after": second}, "rows": rows, "missing": missing}
+
+
+def batch_table(first: str, second: str) -> str:
+    """The batch between two snapshot labels, as text rendered from `batch_report`.
+
+    `report` compares a snapshot against the working tree; a batch is judged between the
+    snapshot taken before it and the one taken after, and only these four readings are
+    stated. Nothing here computes a reading of its own: an artifact a snapshot does not
+    carry is named, because silence there would read as "no change" for a file nobody
+    measured.
+    """
+    batch = batch_report(first, second)
+    lines = [f"批次增量：{batch['labels']['before']} → {batch['labels']['after']}"]
+    lines += [
+        f"{row['label']}：{_count(row['before'])} → {_count(row['after'])}（{row['change']}）"
+        for row in batch["rows"]
+    ]
+    lines += [
+        f"{item['label']}：{item['snapshot']} 的快照里没有这项读数" for item in batch["missing"]
+    ]
+    return "\n".join(lines)
 
 
 def _pct(old: float, new: float) -> str:
@@ -467,7 +549,11 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
             )
         )
         lines.append(
-            _row("单薄小节（<200 字）", left.get("thin_sections", 0), right.get("thin_sections", 0))
+            _row(
+                f"单薄小节（<{metrics.thin_section_chars()} 字）",
+                left.get("thin_sections", 0),
+                right.get("thin_sections", 0),
+            )
         )
         lines += [
             "",
@@ -543,8 +629,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--artifacts", metavar="SNAPSHOT", help="快照名（含 artifacts/ 的那份）；缺省取最新"
     )
+    parser.add_argument(
+        "--between",
+        nargs=2,
+        metavar=("BEFORE", "AFTER"),
+        help="两份快照之间的批次增量（HTML 字节、标准版/印刷版页数、EPUB 字节）",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.between:
+        if args.json:
+            print(json.dumps({"batch": batch_report(*args.between)}, ensure_ascii=False, indent=2))
+        else:
+            print(batch_table(*args.between))
+        return 0
 
     old_manuscript = (
         snapshot_root(args.manuscript, "manuscript") if args.manuscript else _newest("manuscript")
