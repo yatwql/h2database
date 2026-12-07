@@ -723,10 +723,6 @@
    {
     "figure": "A-16",
     "file": "appendix-a-case-studies.md"
-   },
-   {
-    "figure": "A-19",
-    "file": "appendix-a-case-studies.md"
    }
   ],
   "paired": [
@@ -2378,6 +2374,12 @@
    },
    {
     "figure": "A-15",
+    "file": "appendix-a-case-studies.md"
+   }
+  ],
+  "movable": [
+   {
+    "figure": "A-19",
     "file": "appendix-a-case-studies.md"
    }
   ]

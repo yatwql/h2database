@@ -518,6 +518,8 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
 ![图 A-7: 描绘 begin 对全局事务表的三项写入](assets/diagrams/fig-A-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/TxDecisionMaker.java:162-166 -->
+省略：setDecision（其余环节见 Insert.java、MVTable.java、TransactionMap.java、Transaction.java）
    Insert.update()
         │
         ▼
@@ -574,6 +576,8 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
 ![图 A-8: 拆解 INSERT 的"先日志后数据"两次写](assets/diagrams/fig-A-8.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/TxDecisionMaker.java:73-116 -->
+省略：committedValue、currentValue、decision
    UPDATE 触发后 TxDecisionMaker.decide(existing) 决策树:
 
    existing == null ? ───── YES ──▶ 情况 1: 直接 PUT (不应出现)
@@ -635,6 +639,8 @@ id=101` 同样路由到 `TransactionMap.put(101, newRow)`。但这一次
 ![图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径](assets/diagrams/fig-A-9.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/TransactionStore.java:589-642 -->
+省略：commitDecisionMaker、committingTx、cursor、entryId、record、transactionId、undoKey
    SessionLocal.commit(false)
         │
         ▼
@@ -699,6 +705,8 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 ![图 A-10: 列出 COMMIT 五步内部时序](assets/diagrams/fig-A-10.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/CommitDecisionMaker.java:137-155 -->
+省略：decision（VersionedValue 的翻转在同类 selectValue）
    CommitDecisionMaker.decide(existing):
 
        existing == null ?
@@ -1271,6 +1279,8 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ![图 A-18: 演示 layoutMap 驱动的 root 回填](assets/diagrams/fig-A-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/TransactionStore.java:834-845 -->
+省略：decisionMaker、transactionId（Transaction.rollback、RollbackDecisionMaker.decide 各见其文件）
 ┌────────────────────────────────────────────────────────────────────┐
 │        恢复期未完成事务处理时序图                                     │
 ├────────────────────────────────────────────────────────────────────┤
@@ -1325,6 +1335,8 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 **图 A-19: 追踪未完成事务的回滚序列**
 
 ```text
+<!-- 源：org/h2/mvstore/RandomAccessStore.java:348-384 -->
+省略：deadChunks、start、length、validateFileLength
 ┌────────────────────────────────────────────────────────────┐
 │   阶段 6: FreeSpaceBitSet 重算                              │
 ├────────────────────────────────────────────────────────────┤

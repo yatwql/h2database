@@ -224,6 +224,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
 | `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
 | `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人） |
+| `audit/figure_members.py` | 图点名的标识符在源码树里存在吗：`name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表；报告按章计数。排行工具，不是门禁 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
@@ -410,6 +411,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_figure_clusters.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_figure_clusters_modes.py` | Figure clusters: cluster detection, bridging and the report modes. |
 | `test_audit_figure_facts.py` | 图内容门禁：逐章棘轮（`[figures].provenance_required`）只判列出的章、清单外的章豁免、清单指向不存在的章判红、空清单仍核对已有出处。 |
+| `test_audit_figure_members.py` | 图点名的名字查树：`name(`、`Type.member` 算声明断言，概念图不误判，树的词表来自它自己拼过的标识符。 |
 | `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
 | `test_audit_file_length.py` | The file-length budget gate and the ledger writer it points at: budgets, growth rows, |
 | `test_audit_gate_trace.py` | Gate trace: the testplan and make.py must name the same gates. |
