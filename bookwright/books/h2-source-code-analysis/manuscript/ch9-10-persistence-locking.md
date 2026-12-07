@@ -10,7 +10,7 @@
 > - 掌握 MVStore 文件的三级布局（File Header/Chunk/Page）
 {{glossary_ref_chapter}}
 
-H2 Database 从 1.4.x 版本开始实验性支持 MVStore，在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发。但与 LSM-Tree 不同的是，MVStore 不使用单独的写前日志（WAL）。它转而通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
+H2 Database 从 1.4.x 版本开始实验性支持 MVStore，在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发，但与 LSM-Tree 不同的是，MVStore 不使用单独的写前日志（WAL），而是通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
 
 本章内容与第6章《H2 数据库核心算法分析》中的 B-Tree 索引、Copy-on-Write 版本管理及 MVCC 多版本控制等算法紧密关联（详见第6章《H2 数据库核心算法分析》第6.1-6.3节）。同时，第5章第5.5节（事务提交/回滚流程）与本章的 Undo Log 机制直接相关（详见第5章《核心流程解读》第5.5-5.6节）。锁与并发控制部分可结合第7章§7.1.5 的 Session 锁机制与线程模型理解。
 
@@ -21,7 +21,7 @@ H2 Database 从 1.4.x 版本开始实验性支持 MVStore，在 v2.0 中取代 P
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#overview`)
 > 官方概述指出 MVStore 是"持久化、日志结构的键值存储"，支持并发读写和事务。
 
-MVStore 的核心架构分为三个主要层次。这三个层次分别是 MVMap（B-Tree 映射层）、Chunk（存储单元层）和 FileStore（I/O 层）。此外还有后台线程负责自动提交和压缩。
+MVStore 的核心架构分为三个主要层次：MVMap（B-Tree 映射层）、Chunk（存储单元层）和 FileStore（I/O 层）。此外还有后台线程负责自动提交和压缩。
 
 **核心文件**: `org/h2/mvstore/MVStore.java`
 
@@ -86,7 +86,7 @@ MVStore 本身是一个顶层容器，管理着多个 MVMap 实例。每个 MVMa
 3. 从 store header 中恢复元数据 map（`meta` MVMap）
 4. 启动后台自动提交线程
 
-MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`）保护主要的 store 操作（store()、close()），使用原子变量控制并发写入**。store lock 是一个公平锁（`new ReentrantLock(true)`）。它确保长时间运行的后台操作不会饥饿前台线程。
+MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`）保护主要的 store 操作（store()、close()），使用原子变量控制并发写入**。store lock 是一个公平锁（`new ReentrantLock(true)`），确保长时间运行的后台操作不会饥饿前台线程。
 
 **图 9-1: MVStore 整体架构图**
 
@@ -99,7 +99,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
-`storeOperationInProgress` 标志防止 `store()` 的重入。原因是 meta map 的修改会触发 `beforeWrite()` 回调，有可能导致递归调用 `store()`。
+`storeOperationInProgress` 标志防止 `store()` 的重入——因为 meta map 的修改会触发 `beforeWrite()` 回调，有可能导致递归调用 `store()`。
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -222,7 +222,7 @@ MVStore 的内部架构包含一系列协同工作的子系统。以下组件图
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-MVStore 的设计遵循**外观模式（Facade Pattern）**：对外暴露统一的读写接口，对内协调各个子系统。FileStore 负责实际的磁盘 I/O。MVMap 负责 B-Tree 的内存操作，后台线程负责异步持久化和空间回收。这种分离使得每个组件的职责单一，并且可以独立测试和优化。（如图 9-3 所示）
+MVStore 的设计遵循**外观模式（Facade Pattern）**：对外暴露统一的读写接口，对内协调各个子系统。FileStore 负责实际的磁盘 I/O，MVMap 负责 B-Tree 的内存操作，后台线程负责异步持久化和空间回收。这种分离使得每个组件的职责单一，并且可以独立测试和优化。（如图 9-3 所示）
 
 ### 9.1.2 MVStore 生命周期状态机
 
@@ -386,7 +386,7 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
 
 ```
 
-`unsavedMemory` 计数器在 `MVStore.java` 第 1198-1215 行的 `accountForWrittenPage()` 中更新。每当一个 Page 被修改时，其内存占用量累加到 `unsavedMemory` 上。当 `isSaveNeeded()` 返回 true 时（第 1418-1424 行），后台线程唤醒。此时，它执行 store 操作。（如图 9-5 所示）
+`unsavedMemory` 计数器在 `MVStore.java` 第 1198-1215 行的 `accountForWrittenPage()` 中更新。每当一个 Page 被修改时，其内存占用量累加到 `unsavedMemory` 上。当 `isSaveNeeded()` 返回 true 时（第 1418-1424 行），后台线程唤醒并执行 store 操作。（如图 9-5 所示）
 
 这种积累型写入策略的设计目标是：
 1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
@@ -398,7 +398,7 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
 
 
 
-MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 行）来管理 MVCC。每次 store 操作都会递增版本号。每个 Chunk 关联一个版本号，每个 RootReference 也关联一个版本号。
+MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 行）来管理 MVCC。每次 store 操作都会递增版本号，每个 Chunk 关联一个版本号，每个 RootReference 也关联一个版本号。
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -448,11 +448,11 @@ MVStore 使用全局递增版本号（`currentVersion`，`MVStore.java` 第 184 
 
 ```
 
-版本控制的核心作用是支持 MVCC 快照读取。当一个事务开始时，它记录当前的 `currentVersion`。在整个事务期间，它读取的 B-Tree 页面都是基于这个版本（或更早版本的）快照。即使有别的事务提交了新的修改（创建了新的 RootReference），当前事务仍然可以看到一致的旧版本数据。原因是旧版本的 RootReference 仍然保留在版本链中。（如图 9-6 所示）
+版本控制的核心作用是支持 MVCC 快照读取。当一个事务开始时，它记录当前的 `currentVersion`。在整个事务期间，它读取的 B-Tree 页面都是基于这个版本（或更早版本的）快照。即使有别的事务提交了新的修改（创建了新的 RootReference），当前事务仍然可以看到一致的旧版本数据，因为旧版本的 RootReference 仍然保留在版本链中。（如图 9-6 所示）
 
 ## 9.2 B-Tree 与 Page 结构
 
-MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义。`Page<K,V>` 有两种具体子类：`NonLeaf`（内部节点）和 `Leaf`（叶子节点）。
+MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义，包含两种具体子类：`NonLeaf`（内部节点）和 `Leaf`（叶子节点）。
 
 **核心文件**: `org/h2/mvstore/Page.java`
 
@@ -472,7 +472,7 @@ private int memory;                   // 内存占用估计
 private int diskSpaceUsed;            // 磁盘空间占用
 ```
 
-`pos` 字段使用 `AtomicLongFieldUpdater` 更新（第 89-91 行）。这是为了在页面被保存线程写入位置信息的同时，其他线程可能并发地将页面标记为"已删除"。这种无锁并发更新是 MVStore 的经典模式。
+`pos` 字段使用 `AtomicLongFieldUpdater` 更新（第 89-91 行），这是为了在页面被保存线程写入位置信息的同时，其他线程可能并发地将页面标记为"已删除"。这种无锁并发更新是 MVStore 的经典模式。
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -843,7 +843,7 @@ B-Tree 的平衡通过 `split()` 和 `merge()` 实现。当页面键数超过 `k
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-反序列化过程中最关键的校验是 `check` 值。它使用 chunkId、页面偏移量和 pageLength 三个独立来源的信息计算校验和。校验和确保页面数据的三个维度（属于哪个 chunk、在文件中的位置、大小）与写入时一致。这种校验机制可以在页面级别检测数据损坏。（如图 9-12 所示）
+反序列化过程中最关键的校验是 `check` 值。它使用 chunkId、页面偏移量和 pageLength 三个独立来源的信息计算校验和，确保页面数据的三个维度（属于哪个 chunk、在文件中的位置、大小）与写入时一致。这种校验机制可以在页面级别检测数据损坏。（如图 9-12 所示）
 
 ### 9.2.7 Page 序列化流程 (write)
 
@@ -1152,7 +1152,7 @@ H:2,blockSize:4096,format:3,created:1712345678,
 formatRead:3,chunk:5,block:12,version:42,clean:1,
 fletcher:0xABCD1234
 
-Store header 中记录了最后一个有效 chunk 的位置（`chunk` + `block` 字段）。这是崩溃恢复的起点。
+Store header 中记录了最后一个有效 chunk 的位置（`chunk` + `block` 字段），这是崩溃恢复的起点。
 
 **Chunk Header**（`Chunk.java` 第 38 行：`MAX_HEADER_LENGTH = 1024`）：
 
@@ -1172,7 +1172,7 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 5. 追加 footer 并校验
 6. 对齐到 block 边界
 
-**Table of Content（ToC）** 是 Chunk 中所有页面的索引。每个页面对应一个 `long` 值，编码了 `mapId + offset + length + type`。ToC 的作用是在崩溃恢复时快速枚举和校验所有页面。
+**Table of Content（ToC）** 是 Chunk 中所有页面的索引，每个页面对应一个 `long` 值，编码了 `mapId + offset + length + type`。ToC 的作用是在崩溃恢复时快速枚举和校验所有页面。
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 > 详细说明了 file header 双副本设计、chunk 的 header/footer 字段定义和 checksum 机制。
@@ -1250,7 +1250,7 @@ Store header 是 MVStore 文件的"超级块"，位于文件最开头的两个 b
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-`clean` 字段是一个重要的恢复提示。当 MVStore 正常关闭时（`close()` 成功完成），`clean` 被设置为 1。如果进程崩溃，`clean` 保持为 0，表示恢复时需要额外的校验步骤。但即使 `clean == 1`，MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示，不是可靠性的唯一保证。（如图 9-17 所示）
+`clean` 字段是一个重要的恢复提示。当 MVStore 正常关闭时（`close()` 成功完成），`clean` 被设置为 1。如果进程崩溃，`clean` 保持为 0，表示恢复时需要额外的校验步骤。但即使 `clean == 1`，MVStore 仍然会执行完整的校验流程——`clean` 字段只是一个提示，不是可靠性的唯一保证。（如图 9-17 所示）
 
 ### 9.3.4 Chunk 生命周期
 
@@ -1392,7 +1392,7 @@ MVStore 的文件是追加写入的，但文件大小是有限的。当文件增
 ```
 ## 9.4 Undo Log 与崩溃安全
 
-MVStore 不使用传统数据库意义上的独立 WAL 文件。它采用了一种"隐式日志"策略。**B-Tree 的版本化根指针 + 原子性 Chunk 写入** 的组合提供了崩溃安全保证。（如图 9-19 所示）
+MVStore 不使用传统数据库意义上的独立 WAL 文件。它采用了一种"隐式日志"策略：**B-Tree 的版本化根指针 + 原子性 Chunk 写入** 的组合提供了崩溃安全保证。（如图 9-19 所示）
 
 ### 9.4.1 工作原理
 
@@ -1481,7 +1481,7 @@ MVStore 不需要传统 WAL，三条原因逐条对得上源码。（如图 9-20
 | 根指针原子更新 | store header 记录最新 Chunk 的位置，Chunk 完全写入后才更新 header |
 | undo log 只用于事务回滚 | 崩溃时找到最后一个完整写入的 Chunk，从那里重建 B-Tree 即可 |
 
-这种设计借鉴了 log-structured 存储的思想：**将随机小写入转换为顺序大写入**。这一做法同时天然支持 MVCC（多版本并发控制）。
+这种设计借鉴了 log-structured 存储的思想：**将随机小写入转换为顺序大写入**，同时天然支持 MVCC（多版本并发控制）。
 
 ### 9.4.3 传统 WAL 与 MVStore 隐式日志对比
 
@@ -1651,7 +1651,7 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 
 ```
 
-虽然 undo log 主要用于事务回滚，但它在崩溃恢复中也扮演着重要角色。当系统崩溃后重启，MVStore 可以恢复到最后一个完整的 Chunk。此时，事务表中的 undo log 可能包含已提交但未清理或未提交但部分写入的记录：。（如图 9-22 所示）
+虽然 undo log 主要用于事务回滚，但它在崩溃恢复中也扮演着重要角色。当系统崩溃后重启，MVStore 可以恢复到最后一个完整的 Chunk，但事务表中的 undo log 可能包含已提交但未清理或未提交但部分写入的记录：。（如图 9-22 所示）
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -1832,7 +1832,7 @@ private long store(boolean syncWrite) {
 | `dropUnusedChunks()` | 写入新数据前先回收不再使用的旧 chunk 空间 |
 | CAS 防重入 | `storeOperationInProgress` 确保不会同时执行两个 store 操作 |
 
-`collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap，找出自上次 store 后有变化的 root page。这些 root page 被收集到一个列表中，然后一起序列化到新 chunk 中。
+`collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap，找出自上次 store 后有变化的 root page，将它们收集到一个列表中，然后一起序列化到新 chunk 中。
 
 ### 9.5.3 后台写入线程
 
@@ -1864,7 +1864,7 @@ private long store(boolean syncWrite) {
 3. 调用 `store(false)` 写入新 chunk
 4. 执行可选的紧缩操作
 
-后台写入使用 `non-sync` 写入（`syncWrite=false`），这意味着它不会强制刷盘（不调用 `FileChannel.force()`）。性能因此更好。显式的 `sync()` 调用或关闭时的最后提交使用同步写入。
+后台写入使用 `non-sync` 写入（`syncWrite=false`），这意味着它不会强制刷盘（不调用 `FileChannel.force()`），从而获得更好的性能。显式的 `sync()` 调用或关闭时的最后提交使用同步写入。
 
 ### 9.5.4 检查点触发条件详解
 
@@ -2137,7 +2137,7 @@ MVStore 的后台写入线程和可能的紧缩线程以特定的调度方式运
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-后台写入与文件结构由三张图分别交代：图 9-28「后台线程调度时间线」、图 9-29「MVStore 文件三级层次结构」、图 9-30「文件打开与最新 Chunk 定位流程」。时间线给出后台线程什么时候醒，三级层次结构给出醒来之后往哪一级写。Chunk 定位流程给出进程重启时怎样从文件里找回最后一块。如图 9-28 所示。
+后台写入与文件结构由三张图分别交代：图 9-28「后台线程调度时间线」、图 9-29「MVStore 文件三级层次结构」、图 9-30「文件打开与最新 Chunk 定位流程」。时间线给出后台线程什么时候醒，三级层次结构给出醒来之后往哪一级写，Chunk 定位流程给出进程重启时怎样从文件里找回最后一块。如图 9-28 所示。
 
 
 ## 9.6 MVStore 文件格式详解
@@ -2468,7 +2468,7 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
         │ 键空间: map.<id> → map 元数据 (name/version/type)
 ```
 
-每个 chunk 的最后一页是元数据 map 的 root page。它的位置记录在 chunk header 的 `root` 字段中。
+每个 chunk 的最后一页是元数据 map 的 root page，其位置记录在 chunk header 的 `root` 字段中。
 元数据 map 存储以下信息：
 
 - `chunk.<id>`: chunk 元数据（同上 header 内容 + live page 数 + live 最大长度）
@@ -2487,7 +2487,7 @@ Chunk N 的元数据 root page（chunk header 的 root 字段指向这里）
 
 ## 9.7 恢复机制
 
-MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）。它还用到 chunk footer 中的 fletcher 校验和。恢复过程不需要 replay undo log，而是直接从最新的完整 chunk 重建 B-Tree。详细流程见图 9-33 至图 9-35。
+MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）和 chunk footer 中的 fletcher 校验和。恢复过程不需要 replay undo log，而是直接从最新的完整 chunk 重建 B-Tree（详细流程见图 9-33 至图 9-35）。
 
 ### 9.7.1 恢复流程
 
@@ -3014,7 +3014,7 @@ MVStore 支持可选的页面级压缩和文件级加密。（如图 9-33 所示
 加密粒度:     页面级
 密钥来源:     char[] encryptionKey (使用后立即清除: Arrays.fill(encryptionKey, (char) 0))
 
-XTS 模式是存储加密的标准模式（IEEE 1619），它将数据划分为固定大小的块，每个块使用不同的 tweak key 加密。这样就能随机访问解密，而无需解密整个文件。
+XTS 模式是存储加密的标准模式（IEEE 1619），它将数据划分为固定大小的块，每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
 ```java
 // MVStore.java:288-303
@@ -3309,7 +3309,7 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 
 ## 9.9 本章小结
 
-本章从存储引擎的视角，深入剖析了 H2 Database 的 MVStore 持久化机制。它涵盖文件结构、数据组织、事务保证、崩溃恢复及安全存储等核心议题。（如图 9-36 所示）
+本章从存储引擎的视角，深入剖析了 H2 Database 的 MVStore 持久化机制，涵盖文件结构、数据组织、事务保证、崩溃恢复及安全存储等核心议题。（如图 9-36 所示）
 
 - MVStore 采用 MVMap (B-Tree)、Chunk 与 FileStore 三层架构，以无锁数据结构（AtomicReference + CAS）实现高效的并发读取，同时通过版本化根指针支持 MVCC 语义。
 - B-Tree 实现区分 Leaf 与 NonLeaf 两类页面，页面通过 `pos` 字段的状态转变（0 未持久化、1 已删除、>1 已持久化）实现精细化的生命周期管理。
@@ -3378,7 +3378,7 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 > - 了解锁超时、死锁检测等实用机制
 {{glossary_ref_chapter}}
 
-H2 Database 的 MVStore 引擎实现了多层次的并发控制机制。表级锁、行级 MVCC、CAS 无锁读和文件级锁，共同构成了完整的并发控制体系。
+H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁，共同构成了完整的并发控制体系。
 
 ## 10.1 MVTable 表级锁
 
@@ -3593,7 +3593,7 @@ public boolean lock(SessionLocal session, int lockType) {
 }
 ```
 
-**双重检查锁定（Double-checked locking）**：在进入同步块前后都检查条件。这是为了在无竞争的情况下避免进入同步块，提高性能。（如图 10-1 所示）
+**双重检查锁定（Double-checked locking）**：在进入同步块前后都检查条件，这是为了在无竞争的情况下避免进入同步块，提高性能。（如图 10-1 所示）
 
 ### 10.1.4 doLock1() 的等待循环
 
@@ -3675,7 +3675,7 @@ wait(sleep);
                     }
 ```
 
-解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`。原因是可能同时有读锁和写锁等待者需要竞争。
+解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
 
 ### 10.1.6 调试支持
 
@@ -4060,7 +4060,7 @@ MVTable 支持锁升级——同一个 session 可以从共享锁升级为排他
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `mvstore/tx/TxDecisionMaker.java`。（如图 10-6 所示）
 
-`TransactionMap` 是 `MVMap` 的事务性包装器，提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
+`TransactionMap` 是 `MVMap` 的事务性包装器，提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本：`VersionedValue` 即带版本标记的值记录，记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
 ### 10.2.1 VersionedValue 结构
 
@@ -4710,7 +4710,7 @@ ASCII 死锁链:
             } else {
 ```
 
-选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚）。锁释放后，线程死锁链得以解除，等待中的 session 可以继续执行。（如图 10-11 所示）
+选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除，等待中的 session 可以继续执行。（如图 10-11 所示）
 
 ### 10.3.4 DFS 锁等待图遍历
 
@@ -4865,7 +4865,7 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 ```
 ## 10.4 隔离级别实现
 
-H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别。此外还支持 SNAPSHOT 隔离级别。（如图 10-14 所示）
+H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别，外加 SNAPSHOT 隔离级别。（如图 10-14 所示）
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `org/h2/engine/IsolationLevel.java`
 
@@ -5283,7 +5283,7 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 
 **核心文件**: `org/h2/mvstore/RootReference.java`, `mvstore/MVMap.java`。（如图 10-19 所示）
 
-MVMap 的根节点使用 `AtomicReference<RootReference>` 管理。这是 MVStore 无锁并发读的核心机制。
+MVMap 的根节点使用 `AtomicReference<RootReference>` 管理，这是 MVStore 无锁并发读的核心机制。
 
 ### 10.5.1 RootReference 的不可变性
 
@@ -6375,7 +6375,7 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-这种分层设计使得 MVStore 同时保持数据一致性的同时，实现高吞吐量的读写操作。读操作为无锁（Lock-Free），写操作通过 CAS + 退避策略减少冲突。事务通过 MVCC 实现隔离性，文件锁则保持跨进程的安全性。（如图 10-31 所示）
+这种分层设计使得 MVStore 同时保持数据一致性的同时，实现高吞吐量的读写操作。读操作为无锁（Lock-Free），写操作通过 CAS + 退避策略减少冲突，事务通过 MVCC 实现隔离性，文件锁则保持跨进程的安全性。（如图 10-31 所示）
 **图 10-31: 并发控制层次结构**
 
 
@@ -6718,7 +6718,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 └─────────────────┴──────────┴─────────────────────────────────────────────────┘
 ```
 
-**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入。所有变更页序列化到一个 chunk 中，最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
+**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入：所有变更页序列化到一个 chunk 中，最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
 
 **一致性（Consistency）：** H2 在执行 DML 时检查所有约束条件（FOREIGN KEY、CHECK、NOT NULL 等）。MVStore 的版本机制确保任何读取操作看到的都是一致的 B-Tree 快照。即使发生崩溃，恢复时 meta map 只指向完整的 chunk，无法读到半写的数据。
 
@@ -6731,7 +6731,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 ## 10.9 本章小结
 
-本章围绕 H2 Database MVStore 存储引擎的并发控制体系展开深入分析。这一体系从表级锁到文件级锁，构建了完整的五层并发控制模型。
+本章围绕 H2 Database MVStore 存储引擎的并发控制体系展开深入分析，从表级锁到文件级锁构建了完整的五层并发控制模型。
 
 - 表级锁（MVTable）采用共享/排他锁配合 FIFO 等待队列，并通过基于 DFS 的死锁检测算法解决 DDL 与 DML 之间的互斥问题，是并发控制体系的最上层。
 - 行级 MVCC（TransactionMap）基于 VersionedValue 与 TxDecisionMaker 实现快照隔离，有效防止脏写、脏读、不可重复读和幻读等并发异常，为事务提供隔离性保障。
@@ -6741,7 +6741,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 - 文件级锁通过锁文件心跳机制或 TCP Socket 连接保证多进程互斥访问，阻止第二个进程打开同一数据库文件，从根本上防止数据损坏。
 - 五层并发控制架构体现了关注点分离的设计原则，各层专注于解决特定粒度的并发问题，层次叠加提供了从进程级到行级的多重保护，是 H2 在高并发 OLTP 场景下保证 ACID 语义的关键所在。
 
-至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发。它提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，帮助读者将前10章的知识转化为实际的源码分析能力。
+至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发，提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，帮助读者将前10章的知识转化为实际的源码分析能力。
 
 ## 10.10 常见误区
 
@@ -6794,6 +6794,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、事务子系统 11 条。
 
-差异集中在四个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化。它重写填充率低的 Chunk 回收磁盘空间，语义接近 LSM-Tree 的 compaction。不过它作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
+差异集中在四个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器：事务提交时按页批量把 Undo Log 里的记录从 uncommitted 转成 committed，使变更对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间，语义接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
 
 同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。
