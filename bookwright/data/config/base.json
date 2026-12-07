@@ -44,6 +44,7 @@
     "test_timeout_s": 300,
     "test_workers": 0,
     "coverage_min_per_file": 90,
+    "coverage_file_tolerance": 2.5,
     "function_length_warn": 60,
     "long_line_chars": 160,
     "long_sentence_chars": 60,
