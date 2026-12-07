@@ -3,7 +3,7 @@
   "gate": "comprehension",
   "kind": "records",
   "keyed_by": "chapter",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "note": "Recorded reader-side rates. The ratchet only rises.",
   "chapters": {
     "第1章 总体架构": {
@@ -67,11 +67,11 @@
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 80.6,
-      "single_topic_rate": 96.7,
+      "single_topic_rate": 96.8,
       "prerequisite_rate": 100.0
     },
     "第9章 持久化引擎深度解析": {
-      "first_sentence_rate": 53.4,
+      "first_sentence_rate": 63.8,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 74.3,
@@ -79,11 +79,11 @@
       "prerequisite_rate": 100.0
     },
     "第10章 锁实现与并发控制": {
-      "first_sentence_rate": 43.3,
+      "first_sentence_rate": 60.0,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 97.3,
       "term_defined_rate": 83.3,
-      "single_topic_rate": 97.4,
+      "single_topic_rate": 96.1,
       "prerequisite_rate": 100.0
     },
     "第11章 核心源代码导读指引": {
