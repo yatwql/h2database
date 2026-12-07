@@ -507,6 +507,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
+| `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄，以及无框图形。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
 | `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
