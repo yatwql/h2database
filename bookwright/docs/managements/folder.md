@@ -835,3 +835,5 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 源树根与源版本、工具版本、配置指纹、语种）与逐文件 bytes/lines/hash，体积下限直接读它：
 `content_volume.py --from-snapshot <标签>`。`snapshot.py list` 一行给出「名称／书／源版本／工具／配置／文件／字节」，
 `snapshot.py diff A B` 跨书或跨源默认拒绝（`--cross` 才比，并声明不是退化）。快照只读，门禁不扫描它。
+
+| `check-content-edit.sh` | 改手稿后、提交前跑的四问：`compare_prose`（没丢事实）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`。 |

@@ -36,6 +36,7 @@
 | `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的四份配置 + 派生 `style.json` |
 | `scripts/check-fast.sh` | 封装 | P0：ruff + 结构门禁 + 单元套件，每次提交跑 |
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
+| `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
 | `scripts/check-full.sh` | 封装 | P1：全部门禁 |
 | `scripts/check-release.sh` | 封装 | P2：完整档 + 慢档 + 顺序依赖 + `deliver` |
 | `scripts/check-quick.sh` | 封装 | 只判当前 diff 能坏什么（~3 秒） |
@@ -119,6 +120,7 @@
 | `check-docs.sh` / `.ps1` | 只跑了文档/手稿该跑的门禁（<1 秒） |
 | `check-tests.sh` / `.ps1` | 只跑了测试源码该跑的门禁（<1 秒） |
 | `check-churn.sh` / `.ps1` | 列出被格式化器改过、`git diff -w` 后差异消失的文件，用于提交前复原 |
+| `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 收人 |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |
 | `release.sh` / `.ps1` | 发布流程：`status` / `gate`（P2）/ `publish --title`（P2 + 写发布清单）/ `manifest` |
