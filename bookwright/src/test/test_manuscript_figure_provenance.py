@@ -60,6 +60,30 @@ def _chapter(caption_lead: str, drawing: str = "┌──┐\n└──┘") -> 
     ]
 
 
+def _pictured_chapter(above: str) -> list[str]:
+    """A chapter whose prose sits above the caption, a picture line and marker below it.
+
+    This is the shape the manuscript has: the sentence introducing the figure is the
+    paragraph above the caption, and the gap under the caption holds the picture, not
+    prose.
+    """
+    return [
+        "# 第1章 测试",
+        "",
+        above,
+        "",
+        "**图 1-1: 一张图**",
+        "",
+        "![图 1-1: 一张图](assets/diagrams/fig-1-1.svg)",
+        "<!-- ascii-fallback -->",
+        "",
+        "```text",
+        "┌──┐",
+        "└──┘",
+        "```",
+    ]
+
+
 class CandidateRangeTest(unittest.TestCase):
     """What the tool is willing to infer from the prose around a figure."""
 
@@ -74,6 +98,63 @@ class CandidateRangeTest(unittest.TestCase):
         found, reason = self._candidate(text)
         self.assertEqual(reason, "")
         self.assertEqual(found, ("Widget.java", 12, 34))
+
+    def test_the_paragraph_above_the_caption_is_read(self):
+        # a picture line stands between the caption and the fence, so the sentence that
+        # introduces the figure can only be the paragraph above it
+        text = "\n".join(_pictured_chapter("这个方法见 `Widget.java:12-34`。"))
+        found, reason = self._candidate(text)
+        self.assertEqual(reason, "")
+        self.assertEqual(found, ("Widget.java", 12, 34))
+
+    def test_the_same_range_twice_is_one_candidate(self):
+        lines = _chapter("如图 1-1 所示，`Widget.java:12-34` 是两个入口。")
+        lines[2] = "**图 1-1: `Widget.java:12-34` 一张图**"
+        found, reason = self._candidate("\n".join(lines))
+        self.assertEqual(reason, "")
+        self.assertEqual(found, ("Widget.java", 12, 34))
+
+    def test_two_places_that_name_different_ranges_are_left_to_a_human(self):
+        lines = _pictured_chapter("见 `Gadget.java:7-9`。")
+        lines[4] = "**图 1-1: `Widget.java:12-34` 一张图**"
+        found, reason = self._candidate("\n".join(lines))
+        self.assertIsNone(found)
+        self.assertEqual(reason, _mdfigures.CANDIDATE_MANY)
+
+    def test_a_coordinate_elsewhere_in_the_section_is_not_read(self):
+        # another sentence of the same `###` section cites another figure's range: it is
+        # not this figure's, and a tag taken from it would be a claim nobody checked
+        text = "\n".join(
+            [
+                "# 第1章 测试",
+                "",
+                "### 1.1 小节",
+                "",
+                "本节的另一张图渲染 `Other.java:3-9`。",
+                "",
+                "这一段讲的是结构。",
+                "",
+                "**图 1-1: 一张图**",
+                "",
+                "```text",
+                "┌──┐",
+                "└──┘",
+                "```",
+            ]
+        )
+        found, reason = self._candidate(text)
+        self.assertIsNone(found)
+        self.assertEqual(reason, _mdfigures.CANDIDATE_NONE)
+
+    def test_a_book_that_declares_no_source_language_has_no_candidate(self):
+        text = "\n".join(_chapter("这个方法见 `Widget.java:12-34`。"))
+        lines = text.split("\n")
+        caption = next(i for i, line in enumerate(lines) if line.startswith("**图 "))
+        fence = next(i for i in range(caption, len(lines)) if lines[i].startswith("```"))
+        self.assertEqual(
+            _mdfigures.candidate_range(lines, caption, fence, ()),
+            (None, _mdfigures.CANDIDATE_NONE),
+        )
 
     def test_two_coordinates_in_the_lead_in_are_left_to_a_human(self):
         text = "\n".join(_chapter("见 `Widget.java:12-34` 与 `Gadget.java:7-9`。"))

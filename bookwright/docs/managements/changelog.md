@@ -14,6 +14,11 @@
 - 图的重生成：`manuscript/diagram_assets.py --regenerate [--target] [--form svg|ascii]`，两种形态共用
   `lib/_mdfigures.owned_fence(caption)` 定位围栏；ascii 侧把图重锚回图注之下并保留图片行与兜底标记，
   改动一次生成器即可整批重写，跳过项带原因（`plan-42`）。
+- 图的出处：`audit/figure_facts.py` 按 `<!-- 源：file:start-end -->` 逐成员核对图与源码——声明的
+  字段与方法要么在图里，要么在该图的 `省略：` 行上；`--require-provenance` 依
+  `book.toml [figures].provenance_required` 逐章收紧（清单为空 = 没有章被判，已有出处的图照常
+  核对）。`manuscript/figure_provenance.py --report|--propose|--apply` 数出处、列每张图能推出的
+  候选、只写唯一的那些；候选只读图注、图注上方那段与图注下的导语（`plan-45`）。
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1

@@ -6,9 +6,11 @@
 无出处图能推出的候选，`--apply` 只把唯一的那些写进围栏。围栏归属与标记形状都来自
 `lib/_mdfigures.py`——门禁读的是同一个函数，所以写进去的行不会被读成别的图。
 
-候选只从三处读（`_mdfigures.candidate_range`）：图注、紧邻围栏的上一段导语、以及图所在
-的 `###` 小节。任一处出现两个坐标就报 `多候选`：哪一个是这张图渲染的范围是人的决定，猜
-一个会让门禁去信一条没人核过的声明。没有再跑一次仍然写 0：已有的出处行不覆盖。
+候选只从三处读（`_mdfigures.candidate_range`）：图注、图注上方那一段、以及图注与围栏之间的
+导语。任一处出现两个坐标就报 `多候选`：哪一个是这张图渲染的范围是人的决定，猜一个会让门禁
+去信一条没人核过的声明。所在 `###` 小节里别的句子的坐标不在读的范围里——那是别的图的出处，
+拿它来写就是给这道门禁递一条假声明；因而有疑问一律往「不写」倒：`无候选` 由人补，不猜。
+没有再跑一次仍然写 0：已有的出处行不覆盖。
 
 Usage:
   python manuscript/figure_provenance.py --report [--chapter NAME]
@@ -161,18 +163,9 @@ def apply(selected: list[str]) -> int:
         except (_errors.ToolError, OSError) as exc:
             failed += 1
             print(f"error: {name}: {exc}", file=sys.stderr)
-    print(f"写 {written} / 跳过 {len(skips)}{_skip_counts(skips)}")
+    counts = _mdfigures.skip_counts(skips)
+    print(f"写 {written} / 跳过 {len(skips)}" + (f"（{counts}）" if counts else ""))
     return 1 if failed else 0
-
-
-def _skip_counts(skips: list[tuple[str, str, str]]) -> str:
-    """`（reason count）` for each reason, alphabetically: the skips as one phrase."""
-    tally: dict[str, int] = {}
-    for reason, _figure, _name in skips:
-        tally[reason] = tally.get(reason, 0) + 1
-    if not tally:
-        return ""
-    return "（" + "、".join(f"{reason} {count}" for reason, count in sorted(tally.items())) + "）"
 
 
 def main(argv: list[str] | None = None) -> int:

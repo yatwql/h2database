@@ -428,9 +428,9 @@ def figure_range(
 
     A fence that already carries `<!-- 源：… -->` keeps it, so a second run is a no-op and
     a range a person wrote by hand is honoured. A fence without one takes the range its
-    caption, lead-in or section names — never a per-row citation out of the drawing:
-    those say where one row came from, and `audit/figure_facts.py` trusts a tag as "what
-    this figure renders".
+    caption, the paragraph above it or the lead-in names — never a per-row citation out
+    of the drawing: those say where one row came from, and `audit/figure_facts.py` trusts
+    a tag as "what this figure renders".
     """
     declared = _mdfigures.provenance_row(body)
     if declared is not None:
@@ -457,14 +457,6 @@ def ascii_body(body: list[str], provenance: tuple[str, int, int]) -> list[str]:
     return [_mdfigures.source_tag(*provenance), *drawing, *omissions]
 
 
-def _skip_counts(skips: list[tuple[str, str, str]]) -> str:
-    """`reason count` for each reason, alphabetically: the skips as one phrase."""
-    counts: dict[str, int] = {}
-    for reason, _figure, _name in skips:
-        counts[reason] = counts.get(reason, 0) + 1
-    return "、".join(f"{reason} {count}" for reason, count in sorted(counts.items()))
-
-
 def _report(written: int, moved: int | None, skips: list[tuple[str, str, str]]) -> None:
     """One summary line, then the skips themselves: a skip is a statement, not a failure.
 
@@ -472,7 +464,7 @@ def _report(written: int, moved: int | None, skips: list[tuple[str, str, str]]) 
     body that named no range, and a fence that may not be moved).
     """
     parts = [f"写 {written}"] + ([f"移动 {moved}"] if moved is not None else [])
-    counts = _skip_counts(skips)
+    counts = _mdfigures.skip_counts(skips)
     parts.append(f"跳过 {len(skips)}" + (f"（{counts}）" if counts else ""))
     print(" / ".join(parts))
     for reason, figure, name in skips[:SKIP_DETAIL_LIMIT]:
@@ -536,12 +528,13 @@ def regenerate_ascii(target: str | None = None) -> int:
     Two things happen per caption, and both are stated rather than invented: the body is
     re-emitted with the source range it declares, and a drawing the state machine calls
     `movable` is moved up under its caption so a reader meets the picture where the
-    numbering says it is. A fence that declares no range takes the one its caption or
-    lead-in names (`_mdfigures.candidate_range`), so a rewritten figure is never born
-    untraced; a figure whose surroundings name none, or name two, is left untouched and
-    reported — a remainder is not a failure, and a coordinate drawn from an ambiguous
-    paragraph is a claim nobody checked. Only the prose changes place: the picture line
-    and the fallback marker above the fence travel with the drawing, untouched. A block
+    numbering says it is. A fence that declares no range takes the one its caption, the
+    paragraph above it or its lead-in names (`_mdfigures.candidate_range`), so a rewritten
+    figure is never born untraced; a figure whose surroundings name none, or name two, is
+    left untouched and reported — a remainder is not a failure, and a coordinate drawn
+    from an ambiguous paragraph is a claim nobody checked. Only the prose changes place:
+    the picture line and the fallback marker above the fence travel with the drawing,
+    untouched. A block
     the machine calls something else (a bridge paragraph, a listing) is never
     restructured: the prose says which way it points, and a rewrite that guesses is worse
     than the shape it found.

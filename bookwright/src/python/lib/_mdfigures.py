@@ -162,19 +162,39 @@ CANDIDATE_MANY = "多候选"
 CANDIDATE_NONE = "无候选"
 
 
+def skip_counts(skips: list[tuple[str, str, str]]) -> str:
+    """`reason count` for each reason, alphabetically: the skips as one phrase.
+
+    Two commands leave figure fences alone for reasons this module names — the
+    regenerate path and the provenance campaign — and they report it in one shape, so a
+    reader comparing their output is not comparing two vocabularies. A skip is one
+    statement about one action, so a figure can appear under two reasons.
+    """
+    tally: dict[str, int] = {}
+    for reason, _figure, _name in skips:
+        tally[reason] = tally.get(reason, 0) + 1
+    return "、".join(f"{reason} {count}" for reason, count in sorted(tally.items()))
+
+
 def candidate_range(
     lines: list[str], caption: int, fence: int, suffixes: tuple[str, ...]
 ) -> tuple[tuple[str, int, int] | None, str]:
     """The one source range the text around a figure states, or why there is none.
 
-    Three places are read, in the order a writer would look: the caption (it often
-    carries `（见 Widget.java:12-34）`), the paragraph immediately above the fence (the
-    lead-in), and — only when those name no range — the `###` section the figure sits
-    in. A place that names two coordinates is reported as `多候选`: which one the
-    drawing renders is a decision, and a tag invented from a coin flip is a claim
-    `audit/figure_facts.py` would then trust. One coordinate is enough to write a tag;
-    a single-line citation becomes the one-line range it is, not the declaration it
-    happens to sit in.
+    Three places are read, and only these: the caption (it often carries
+    `（见 Widget.java:12-34）`), the paragraph immediately above the caption (where a
+    writer puts "…见 `Widget.java:12-34`。" — the picture line and its marker leave no
+    prose between the caption and the fence), and the prose between the caption and the
+    fence. A place that names two coordinates is reported as `多候选`, and so are two
+    places that name different ones: which range the drawing renders is a decision, and
+    a tag invented from a coin flip is a claim `audit/figure_facts.py` would then trust.
+    One coordinate is enough to write a tag; a single-line citation becomes the one-line
+    range it is, not the declaration it happens to sit in.
+
+    Nothing else is read. The rest of the `###` section is not a place: a coordinate in
+    another sentence of it belongs to another figure, and writing it here would make the
+    gate compare a drawing against source it never rendered. Ambiguity therefore resolves
+    toward **no tag** — `无候选` is a figure a person writes, not one to guess at.
 
     `suffixes` is the book's `[sources].suffixes`: a coordinate is what the book
     analyses, so a book that declares no language has no coordinate to read.
@@ -182,21 +202,17 @@ def candidate_range(
     if not suffixes:
         return None, CANDIDATE_NONE
     pattern = _mdutil.source_span_re(tuple(suffixes))
-    near = _distinct(
+    found = _distinct(
         [
             *_coordinates(lines[caption], pattern),
+            *_coordinates(_above_caption(lines, caption), pattern),
             *_coordinates(_lead_in(lines, caption, fence), pattern),
         ]
     )
-    if len(near) > 1:
+    if len(found) > 1:
         return None, CANDIDATE_MANY
-    if near:
-        return near[0], ""
-    far = _distinct(_coordinates(_section_prose(lines, caption), pattern))
-    if len(far) > 1:
-        return None, CANDIDATE_MANY
-    if far:
-        return far[0], ""
+    if found:
+        return found[0], ""
     return None, CANDIDATE_NONE
 
 
@@ -220,7 +236,7 @@ def _distinct(ranges: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
 
 
 def _lead_in(lines: list[str], caption: int, fence: int) -> str:
-    """The paragraph immediately above the fence: the prose the drawing follows."""
+    """The prose between the caption and the fence: the sentence the drawing follows."""
     rows: list[str] = []
     for index in range(fence - 1, caption, -1):
         if not lines[index].strip():
@@ -232,31 +248,30 @@ def _lead_in(lines: list[str], caption: int, fence: int) -> str:
     return "\n".join(rows)
 
 
-def _section_prose(lines: list[str], caption: int) -> str:
-    """The prose of the `###` section a figure sits in, its fenced blocks left out.
+def _above_caption(lines: list[str], caption: int) -> str:
+    """The paragraph immediately above the caption: the sentence that introduces it.
 
-    The section scope is the last resort of `candidate_range`, so it is read as prose
-    only: a coordinate inside a listing or a drawing says where *that row* came from,
-    which is not what the figure renders.
+    Reading is upward, and stops at the first blank line after prose and at anything
+    that is not prose — a heading, a fence, a picture line or another caption. A range
+    two paragraphs up introduces something else, and one inside a fence is what that
+    drawing renders, not this one.
     """
-    headings = _mdutil.heading_lines(lines)
-    enclosing = None
-    for index, level, _title in headings:
-        if index >= caption:
+    rows: list[str] = []
+    for index in range(caption - 1, -1, -1):
+        line = lines[index]
+        if not line.strip():
+            if rows:
+                break
+            continue
+        if (
+            _ends_the_caption(line)
+            or line.lstrip().startswith("```")
+            or IMAGE_FIGURE_RE.match(line)
+        ):
             break
-        enclosing = (index, level)
-    if enclosing is None or enclosing[1] != 3:
-        return ""
-    start = enclosing[0]
-    end = len(lines)
-    for index, level, _title in headings:
-        if index > start and level <= 3:
-            end = index
-            break
-    mask = _mdutil.fence_mask(lines)
-    return "\n".join(
-        row for index, row in enumerate(lines[start + 1 : end], start + 1) if not mask[index]
-    )
+        rows.append(line)
+    rows.reverse()
+    return "\n".join(rows)
 
 
 def _ascii_only(text: str) -> tuple[str, dict[str, int]]:

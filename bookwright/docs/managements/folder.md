@@ -409,6 +409,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_failure_extract.py` | Failure extraction: a long run log becomes a short failure list. |
 | `test_audit_figure_clusters.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_figure_clusters_modes.py` | Figure clusters: cluster detection, bridging and the report modes. |
+| `test_audit_figure_facts.py` | 图内容门禁：逐章棘轮（`[figures].provenance_required`）只判列出的章、清单外的章豁免、清单指向不存在的章判红、空清单仍核对已有出处。 |
 | `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
 | `test_audit_file_length.py` | The file-length budget gate and the ledger writer it points at: budgets, growth rows, |
 | `test_audit_gate_trace.py` | Gate trace: the testplan and make.py must name the same gates. |

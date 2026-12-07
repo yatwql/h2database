@@ -132,7 +132,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
 | 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；引用必须指向存在的图；**图源与图注的距离**受约束——图可先于注也可后于注，但不得被正文或表格隔开，相邻图注共用下方同一张图；每条图有正文引用（advisory） | `content_contract.py` | P2 |
-| 图内容 | 带出处标记的图，其声明的字段与方法必须出现在图内或该图的「省略」行里；没有出处标记的图记为「未标注」，`--require-provenance` 时判红 | `audit/figure_facts.py` | 内容 |
+| 图内容 | 带出处标记的图，其声明的字段与方法必须出现在图内或该图的「省略」行里；没有出处标记的图记为「未标注」，只有 `book.toml [figures].provenance_required` 列出的章在 `--require-provenance` 时判红——清单为空（或没有 `[figures]` 表）时没有章被判，已有出处的图仍逐张核对；清单里列了不存在的章判红（棘轮指着没人读的章）；图里丢了声明成员不看清单，任何时候都判红 | `audit/figure_facts.py` | 内容 |
 
 > **边界（两条，都硬性）**：其一，**书的检查不进工具链**——`content` 类的每一条判定（图号、图注、
 > 术语、可读性、论断、图内容保真）只由这本书自己的入口跑：`scripts/check-book.sh` 与

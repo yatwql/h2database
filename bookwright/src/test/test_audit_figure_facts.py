@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""The figure-content gate: what it compares, and which chapters the ratchet reaches.
+
+Two questions are asked here and they are separate. *Is a traced figure still equal to
+the source it names* is always asked, over every manuscript. *Must this chapter's figures
+be traced at all* is asked only for the chapters `book.toml [figures].provenance_required`
+names, so a book mid-campaign cannot fail a run over a chapter nobody has reached yet.
+
+Each case builds the tree `figure_facts` reads — `books/<id>/manuscript` beside a source
+root — because the gate compares a drawing against a file, and the shared fixture book
+carries no source tree.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+
+import _fixture
+
+TAGS = ("layer:audit", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+SOURCE = "public class Widget {\n  private int count;\n  void run() {}\n}\n"
+# A drawing that carries every name the range declares, and one that has lost a field:
+# the second is the defect the gate exists for.
+DRAWN = "┌─────────────┐\n│ Widget      │\n│ count       │\n│ run()       │\n└─────────────┘"
+LOST = "┌─────────────┐\n│ Widget      │\n│ run()       │\n└─────────────┘"
+
+
+def chapter(figure: str, drawing: str, tag: str | None = None) -> str:
+    """One captioned `text` figure, traced when `tag` names a range."""
+    rows = [f"**图 {figure}: 一张图**", "", "```text"]
+    if tag:
+        rows.append(f"<!-- 源：{tag} -->")
+    rows += [*drawing.split("\n"), "```", ""]
+    return "\n".join(rows)
+
+
+class FigureFactsCase(unittest.TestCase):
+    """A two-chapter book over one source file; the ratchet list is the class's."""
+
+    required: list[str] | None = None
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        self.write("src/main/pkg/Widget.java", SOURCE)
+        self.write_book(self.required)
+
+    def write(self, rel: str, text: str) -> None:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def write_book(self, required: list[str] | None) -> None:
+        """The book the gate loads: no `[figures]` table when nothing is required."""
+        rows = [
+            "[book]",
+            'title = "测试之书"',
+            'version = "0.1"',
+            'merged_name = "test-book"',
+            "",
+            "[paths]",
+            'manuscript = "data/manuscript"',
+            'dist = "dist"',
+            'docs = "docs"',
+            'tools = "tools"',
+            "",
+            "[chapters]",
+            'files = ["ch1-test.md", "ch2-test.md"]',
+            "",
+            "[sources]",
+            'src_main = "src/main"',
+            'languages = ["java"]',
+            "",
+        ]
+        if required is not None:
+            listed = ", ".join(f'"{name}"' for name in required)
+            rows += ["[figures]", f"provenance_required = [{listed}]", ""]
+        self.write("data/book/book.toml", "\n".join(rows))
+
+    def manuscript(self, name: str, *figures: str) -> None:
+        self.write(f"books/test-book/manuscript/{name}", "\n".join(figures))
+
+    def gate(self, *args: str) -> tuple[int, dict]:
+        """Run `figure_facts` over this tree; returns (exit code, parsed report)."""
+        proc = _fixture.run(self.root, "figure_facts.py", "--root", self.root, "--json", *args)
+        self.assertEqual(proc.stderr, "", proc.stderr)
+        return proc.returncode, json.loads(proc.stdout)
+
+
+class UntracedChapterTest(FigureFactsCase):
+    """The ratchet: a chapter on the list must be traced, and one off it must not."""
+
+    required = ["ch1-test.md"]
+
+    def test_a_listed_chapter_with_an_untraced_figure_fails(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 1)
+        self.assertFalse(report["ok"])
+        self.assertEqual([row["path"] for row in report["required_untraced"]], ["ch1-test.md"])
+
+    def test_the_same_figure_passes_when_the_flag_is_not_given(self):
+        # the list is the whole of the requirement, and the flag is what asks it
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        code, report = self.gate()
+        self.assertEqual(code, 0)
+        self.assertTrue(report["ok"])
+        self.assertEqual(len(report["untraced"]), 2)
+
+    def test_a_chapter_off_the_list_is_exempt(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN, "pkg/Widget.java:1-4"))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["required_untraced"], [])
+        self.assertEqual([row["path"] for row in report["untraced"]], ["ch2-test.md"])
+
+    def test_a_listed_chapter_that_does_not_exist_is_stale_and_fails(self):
+        # a gate nothing can reach: the chapter was renamed, and the ratchet would
+        # otherwise report green over a chapter it never read
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN, "pkg/Widget.java:1-4"))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        self.write_book(["gone-test.md"])
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 1)
+        self.assertEqual(report["stale_chapters"], ["gone-test.md"])
+
+
+class TraceStillCheckedTest(FigureFactsCase):
+    """No list is not no check: a traced drawing is compared either way."""
+
+    required = []
+
+    def test_an_empty_list_requires_nothing(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["required"], [])
+        self.assertEqual(len(report["untraced"]), 2)
+
+    def test_a_traced_figure_that_lost_a_field_still_fails(self):
+        self.manuscript("ch1-test.md", chapter("1-1", LOST, "pkg/Widget.java:1-4"))
+        self.manuscript("ch2-test.md", chapter("2-1", DRAWN))
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 1)
+        self.assertEqual([row["missing"] for row in report["missing"]], [["count"]])
+
+
+class NoListTest(FigureFactsCase):
+    """An absent list is the same answer as an empty one: nothing is required."""
+
+    required = None
+
+    def test_a_book_without_the_table_requires_nothing_and_still_checks(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN))
+        self.manuscript("ch2-test.md", chapter("2-1", LOST, "pkg/Widget.java:1-4"))
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(code, 1)
+        self.assertEqual(report["required"], [])
+        self.assertEqual([row["path"] for row in report["untraced"]], ["ch1-test.md"])
+        self.assertEqual([row["path"] for row in report["missing"]], ["ch2-test.md"])
+
+
+if __name__ == "__main__":
+    unittest.main()

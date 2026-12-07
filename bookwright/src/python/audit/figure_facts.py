@@ -218,8 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--require-provenance",
         action="store_true",
-        help="按 book.toml [figures].provenance_required 的章节名判定：列在前面的章，"
-        "没有出处标记的图算失败",
+        help="只判 book.toml [figures].provenance_required 列出的章：这些章里没有出处标记的图"
+        "算失败；清单为空或没有该表时没有章被判，仍逐图核对已有出处的图",
     )
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root or TOOLCHAIN)
