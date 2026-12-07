@@ -1211,13 +1211,13 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
   读路径 (get):
   ┌─── root ──→ internal ──→ internal ──→ leaf ──┐
   │  二分查找   二分查找     二分查找    取值      │
-  └───────────────────────────────────────────────┘
+  └──────────────────────────────────────────────┘
   沿途 Page 全部共享, 不加锁
 
   写路径 (put):
   ┌─── root ──→ internal ──→ internal ──→ leaf ──┐
   │  COW 复制   COW 复制     COW 复制    修改     │
-  └───────────────────────────────────────────────┘
+  └──────────────────────────────────────────────┘
   所有修改路径上的 Page 被复制, 生成新版本
 
   旧 root ──→ 旧 internal ──→ 旧 internal ──→ 旧 leaf

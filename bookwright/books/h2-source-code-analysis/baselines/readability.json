@@ -6,14 +6,10 @@
   "updated": "2026-12-07",
   "note": "Accepted box-drawing warnings per file. A count may fall, never rise.",
   "files": {
-    "ch1-2-architecture.md": 6,
-    "ch3-packages.md": 11,
-    "ch4-5-modules-processes.md": 2,
-    "ch6-1-data-structures.md": 6,
-    "ch6-2-storage-algorithms.md": 8,
-    "ch6-3-query-algorithms.md": 4,
-    "ch7-sql-execution.md": 8,
-    "ch8-query-optimizer.md": 1,
-    "ch9-10-persistence-locking.md": 7
+    "ch3-packages.md": 4,
+    "ch6-1-data-structures.md": 2,
+    "ch6-2-storage-algorithms.md": 1,
+    "ch6-3-query-algorithms.md": 1,
+    "ch9-10-persistence-locking.md": 1
   }
 }

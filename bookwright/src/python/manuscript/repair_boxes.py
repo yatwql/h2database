@@ -32,26 +32,35 @@ def _interior(lines: list[str], box: boxgraph.Box) -> list[str]:
     return lines[box.top + 1 : end]
 
 
-def _wall_column(lines: list[str], box: boxgraph.Box) -> int | None:
-    """The column the box's own walls occupy, when the interior agrees about it.
+def _candidates(lines: list[str], box: boxgraph.Box) -> list[int]:
+    """Every right-edge column this box could plausibly want, best guess first.
 
-    A box's right wall is a border character at the same column in most of its interior
-    rows. Alignment guides inside a box (a column of `│` separating names from comments)
-    sit at other columns and are outvoted; a tie or a thin interior is left for a person.
+    The interior is the witness but not the only one: a box whose rows are mostly text
+    leaves few wall votes, while the columns where its content stops and where its
+    neighbouring boxes begin still bound the edge. Offering the move as a small search
+    over these candidates lets the fence itself say which one leaves no ragged box —
+    that verdict is checkable, so the tool does not have to be told the answer.
     """
     rows = [row for row in _interior(lines, box) if row.strip()]
-    if not rows:
-        return None
-    votes = {column: 0 for column in (box.right, box.bottom_right)}
+    votes: dict[int, int] = {}
     for row in rows:
-        for column in votes:
-            if column < len(row) and row[column] in WALLS:
-                votes[column] += 1
-    best = max(votes, key=lambda column: votes[column])
-    other = min(votes, key=lambda column: votes[column])
-    if votes[best] < len(rows) / 2 or votes[best] == votes[other]:
-        return None
-    return best
+        for column, char in enumerate(row):
+            if char in WALLS and column > box.left:
+                votes[column] = votes.get(column, 0) + 1
+    ranked = sorted(votes, key=lambda column: (-votes[column], abs(column - box.right)))
+    here = [column for column in (box.right, box.bottom_right)]
+    bounds = {box.left, box.right, box.bottom_right, *ranked}
+    return [column for column in [*here, *ranked] if column > box.left and column in bounds]
+
+
+def _fits(row: str, corner: int, target: int) -> bool:
+    """A corner may not be moved onto another box's corner or wall on the same row."""
+    if target >= len(row):
+        return True
+    if target > corner:
+        between = row[corner + 1 : target]
+        return not (set(between) & set("┌┐└┘│├┤"))
+    return True
 
 
 def _move(row: str, corner: int, target: int) -> str | None:
@@ -71,9 +80,11 @@ def _move(row: str, corner: int, target: int) -> str | None:
 def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
     """A repaired copy of the drawing, and what was done to it.
 
-    Returns None when the drawing has nothing to repair, otherwise `(fixed, changes,
-    refused)`: `changes` describes the edges moved, `refused` the boxes left alone with
-    the reason.
+    Each ragged box gets a small search over the columns its own rows suggest, and a
+    candidate is accepted only when the fence confirms it: fewer ragged boxes than
+    before, no box that was aligned turning ragged, and the same number of boxes. The
+    search is what makes this general — no rule about which edge is "usually" wrong, just
+    the drawing's own verdict on each possibility.
     """
     broken = [box for box in boxgraph.boxes(lines) if box.kind == "skewed"]
     if not broken:
@@ -81,34 +92,46 @@ def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
     fixed = list(lines)
     changes: list[str] = []
     refused: list[str] = []
-    boxes_before = len(boxgraph.boxes(lines))
     for box in broken:
-        target = _wall_column(fixed, box)
-        if target is None:
-            refused.append(f"行 {box.top + 1}：框内竖线不一致，无法判断哪条边错")
+        best: tuple[tuple[int, int], int, list[str], str] | None = None
+        for target in _candidates(fixed, box):
+            if target == box.right and target == box.bottom_right:
+                continue
+            if not _fits(fixed[box.top], box.right, target):
+                continue
+            if not _fits(fixed[box.bottom], box.bottom_right, target):
+                continue
+            top = _move(fixed[box.top], box.right, target)
+            bottom = _move(fixed[box.bottom], box.bottom_right, target)
+            if top is None or bottom is None:
+                continue
+            candidate = list(fixed)
+            candidate[box.top] = top
+            candidate[box.bottom] = bottom
+            before = boxgraph.boxes(fixed)
+            after = boxgraph.boxes(candidate)
+            ragged_before = sum(1 for item in before if item.kind == "skewed")
+            ragged_after = sum(1 for item in after if item.kind == "skewed")
+            aligned_before = sum(1 for item in before if item.kind == "closed")
+            aligned_after = sum(1 for item in after if item.kind == "closed")
+            if len(after) != len(before) or ragged_after >= ragged_before:
+                continue
+            if aligned_after < aligned_before:
+                continue
+            moved = []
+            if top != fixed[box.top]:
+                moved.append(f"顶边 {box.right + 1}→{target + 1}")
+            if bottom != fixed[box.bottom]:
+                moved.append(f"底边 {box.bottom_right + 1}→{target + 1}")
+            score = (ragged_before - ragged_after, -abs(target - box.right))
+            if best is None or score > best[0]:
+                best = (score, target, candidate, "，".join(moved))
+        if best is None:
+            refused.append(f"行 {box.top + 1}：没有任何一种边改动能消掉这个歪框")
             continue
-        top = _move(fixed[box.top], box.right, target)
-        bottom = _move(fixed[box.bottom], box.bottom_right, target)
-        if top is None or bottom is None:
-            refused.append(f"行 {box.top + 1}：边上不是横线，移不动")
-            continue
-        if top == fixed[box.top] and bottom == fixed[box.bottom]:
-            continue
-        old_top, old_bottom = fixed[box.top], fixed[box.bottom]
-        candidate = list(fixed)
-        candidate[box.top] = top
-        candidate[box.bottom] = bottom
-        after = boxgraph.boxes(candidate)
-        if len(after) != boxes_before or any(b.kind == "skewed" for b in after):
-            refused.append(f"行 {box.top + 1}：改了会改变框的数量，留给人看")
-            continue
+        _, target, candidate, note = best
         fixed = candidate
-        moved = []
-        if top != old_top:
-            moved.append(f"顶边 {box.right + 1}→{target + 1}")
-        if bottom != old_bottom:
-            moved.append(f"底边 {box.bottom_right + 1}→{target + 1}")
-        changes.append(f"行 {box.top + 1}：" + "，".join(moved))
+        changes.append(f"行 {box.top + 1}：{note}")
     if not changes:
         return (fixed, changes, refused) if refused else None
     return fixed, changes, refused
@@ -134,11 +157,15 @@ def main(argv: list[str] | None = None) -> int:
             if outcome is None:
                 continue
             fixed, changes, refused_rows = outcome
+            if not changes:
+                continue            # nothing moved: a refusal is a report, not an edit
             edits.append((start, end, body, fixed, changes + refused_rows))
         if not edits:
             continue
         for start, _end, body, fixed, notes in edits:
-            if any(note.startswith("行") and "无法判断" in note or "移不动" in note for note in notes):
+            if any(
+                note.startswith("行") and "无法判断" in note or "移不动" in note for note in notes
+            ):
                 refused += 1
             lines[start : start + len(body)] = fixed
             repaired += 1
@@ -147,7 +174,18 @@ def main(argv: list[str] | None = None) -> int:
             _fsutil.write_text(path, "\n".join(lines))
             written += 1
     if args.json:
-        print(json.dumps({"fences": repaired, "files_written": written, "refused": refused, "report": report}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {
+                    "fences": repaired,
+                    "files_written": written,
+                    "refused": refused,
+                    "report": report,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     else:
         for row in report:
             print(f"{row['file']}:{row['fence']}  {len(row['changes'])} 处")

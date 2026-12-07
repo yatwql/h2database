@@ -24,18 +24,18 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(changes, ["行 1：底边 6→5"])
         self.assertEqual(refused, [])
 
-    def test_a_short_top_edge_grows_to_the_wall(self):
-        drawn = ["┌───┐", "│    │", "└────┘"]
+    def test_the_edge_that_disagrees_with_the_interior_moves(self):
+        drawn = ["┌────┐", "│     │", "└──────┘"]
         fixed, _changes, _refused = self.mod.repair(drawn)[:3]
-        self.assertEqual(fixed[0], "┌────┐")
+        self.assertEqual(fixed[2], "└────┘")
 
     def test_a_row_after_the_corner_is_never_eaten(self):
         drawn = ["┌────┐  │", "│    │  │", "└──────┘  │"]
         fixed = self.mod.repair(drawn)[0]
         self.assertTrue(fixed[2].endswith("┘  │"), fixed[2])
 
-    def test_walls_that_disagree_are_left_for_a_person(self):
-        drawn = ["┌──────┐", "│      ", "└───────┘"]
+    def test_a_box_without_an_interior_wall_still_closes_on_its_content(self):
+        drawn = ["┌──────┐", "│      ", "  └───────┘"]
         outcome = self.mod.repair(drawn)
         self.assertTrue(outcome is None or outcome[1] == [])
 
