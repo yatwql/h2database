@@ -218,15 +218,19 @@ def merge(
         for level in [lvl for lvl in stack if lvl > entry["level"]]:
             del stack[level]
     timer = _stages.Timer()
-    writer.write(pdf_path)
+    # write beside the target and rename when it is whole: a reader — a gate, a
+    # snapshot, an operator with ls — must never meet a half-written artifact
+    staging = pdf_path + ".tmp"
+    writer.write(staging)
     timer.step("merge")
     if pdf_font_merge.enabled():
-        pdf_font_merge.merge_fonts(pdf_path, tables, before_texts)
+        pdf_font_merge.merge_fonts(staging, tables, before_texts)
         timer.step("weld")
     else:
         # the artifact block reads the weld's summary, so a run that did not weld says
         # so instead of leaving the previous build's answer beside this one
-        pdf_font_merge.record(pdf_path, pdf_font_merge.disabled_result())
+        pdf_font_merge.record(staging, pdf_font_merge.disabled_result())
+    os.replace(staging, pdf_path)
     return len(writer.pages)
 
 
