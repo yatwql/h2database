@@ -1,7 +1,7 @@
 # 书籍相关目录布局：实施计划
 
-> 软件：bookwright — 源码分析成书工具 v0.7
-> 版本：v0.7
+> 软件：bookwright — 源码分析成书工具 v0.8-dev
+> 版本：v0.8-dev
 > 定位：本项的推进步骤与通过条件；设计取舍见同目录 `design.md`，排期与验收摘要见
 > `docs/managements/plan.md`。
 

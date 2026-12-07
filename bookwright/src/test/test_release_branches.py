@@ -201,6 +201,36 @@ class ReleaseTest(unittest.TestCase):
             code, out, _err = self.run_main("publish", "--allow-dirty")
         self.assertEqual(code, 0, out[-400:])
 
+class DevSuffixTest(unittest.TestCase):
+    """The release naming rule is enforced by the publish script, not only by a document."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp()), "release")
+
+    def tmp(self):
+        import tempfile
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        return holder.name
+
+    def test_dev_must_carry_the_suffix(self):
+        self.assertEqual(len(self.mod.version_problems("dev", "0.8")), 1)
+        self.assertEqual(self.mod.version_problems("dev", "0.8-dev"), [])
+
+    def test_master_must_not_carry_the_suffix(self):
+        self.assertEqual(len(self.mod.version_problems("master", "0.8-dev")), 1)
+        self.assertEqual(self.mod.version_problems("master", "0.8"), [])
+
+    def test_any_other_branch_is_not_judged(self):
+        self.assertEqual(self.mod.version_problems("", "0.8"), [])
+        self.assertEqual(self.mod.version_problems("feature/x", "0.8-dev"), [])
+
+    def test_the_release_name_is_the_declared_version(self):
+        # the suffix is removed by the release commit, not by the script: a manifest
+        # records what its tree says
+        with mock.patch.object(self.mod, "declared_version", lambda: "0.9-dev"):
+            self.assertEqual(self.mod.release_version(), "0.9-dev")
+
 
 if __name__ == "__main__":
     unittest.main()
