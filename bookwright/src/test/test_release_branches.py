@@ -173,6 +173,8 @@ class ReleaseTest(unittest.TestCase):
         with (
             mock.patch.object(self.mod, "tree_is_dirty", return_value=False),
             mock.patch.object(self.mod, "run_runner", return_value=0),
+            mock.patch.object(self.mod, "changelog_section", return_value=True),
+            mock.patch.object(self.mod, "archive_release", return_value=0),
         ):
             code, out, _err = self.run_main("publish", "--title", "定版")
         self.assertEqual(code, 0, out[-400:])
@@ -185,6 +187,7 @@ class ReleaseTest(unittest.TestCase):
         with (
             mock.patch.object(self.mod, "tree_is_dirty", return_value=False),
             mock.patch.object(self.mod, "run_runner", return_value=0),
+            mock.patch.object(self.mod, "changelog_section", return_value=True),
         ):
             with self.assertRaises(self.mod._errors.ToolError) as caught:
                 self.run_main("publish", "--title", "定版")
@@ -197,6 +200,8 @@ class ReleaseTest(unittest.TestCase):
         with (
             mock.patch.object(self.mod, "tree_is_dirty", return_value=True),
             mock.patch.object(self.mod, "run_runner", return_value=0),
+            mock.patch.object(self.mod, "changelog_section", return_value=True),
+            mock.patch.object(self.mod, "archive_release", return_value=0),
         ):
             code, out, _err = self.run_main("publish", "--allow-dirty")
         self.assertEqual(code, 0, out[-400:])
@@ -230,6 +235,39 @@ class DevSuffixTest(unittest.TestCase):
         # records what its tree says
         with mock.patch.object(self.mod, "declared_version", lambda: "0.9-dev"):
             self.assertEqual(self.mod.release_version(), "0.9-dev")
+
+class PublishArchiveTest(unittest.TestCase):
+    """publish files the release away; a manual step would be a skipped step."""
+
+    def setUp(self):
+        import argparse
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(root, "release")
+        self.args = argparse.Namespace(title="t", allow_dirty=True)
+
+    def test_a_missing_changelog_section_stops_publish_before_anything_is_written(self):
+        with mock.patch.object(self.mod, "declared_version", lambda: "9.9"), \
+             mock.patch.object(self.mod, "current_branch", lambda: "master"), \
+             mock.patch.object(self.mod, "changelog_section", lambda _v: False), \
+             mock.patch.object(self.mod, "run_runner", lambda _m: 0):
+            self.assertEqual(self.mod.cmd_publish(self.args), 2)
+
+    def test_a_failed_archive_withholds_the_tag_hint(self):
+        import contextlib
+        import io
+        buffer = io.StringIO()
+        with mock.patch.object(self.mod, "declared_version", lambda: "9.9"), \
+             mock.patch.object(self.mod, "current_branch", lambda: "master"), \
+             mock.patch.object(self.mod, "changelog_section", lambda _v: True), \
+             mock.patch.object(self.mod, "run_runner", lambda _m: 0), \
+             mock.patch.object(self.mod, "write_manifest", lambda _t: "m.json"), \
+             mock.patch.object(self.mod, "archive_release", lambda _v: 1), \
+             contextlib.redirect_stdout(buffer):
+            self.assertEqual(self.mod.cmd_publish(self.args), 1)
+        self.assertNotIn("git tag", buffer.getvalue())
 
 
 if __name__ == "__main__":

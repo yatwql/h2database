@@ -134,6 +134,8 @@ class ReleaseFlowTest(unittest.TestCase):
             mock.patch.object(
                 self.release, "write_manifest", return_value=os.path.join(self.root, "release.json")
             ),
+            mock.patch.object(self.release, "changelog_section", return_value=True),
+            mock.patch.object(self.release, "archive_release", return_value=0),
             redirect_stdout(io.StringIO()),
         ):
             code = self.release.main(["publish", "--title", "6.5"])
