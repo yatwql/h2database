@@ -77,6 +77,25 @@ def _move(row: str, corner: int, target: int) -> str | None:
     return row[:target] + row[corner:]
 
 
+def _rebuild_bottom(top: str, bottom: str, left: int, right: int) -> str | None:
+    """The bottom edge a top edge implies: same ends, a junction under each junction.
+
+    A box's bottom edge is not free text — it mirrors the top edge's columns. When it
+    disagrees, the top says what it should be, and this rebuilds it (padding with spaces
+    so nothing to its right moves). Only a row made of border characters is rebuilt: a
+    row with text in it is somebody's content and is left alone.
+    """
+    if set(bottom.strip()) - set("─┴┬┼└┘│ "):
+        return None
+    width = max(len(top), len(bottom))
+    row = list(bottom.ljust(width))
+    for column in range(left + 1, right):
+        row[column] = "┴" if top[column] in "┬┼┴" else "─"
+    row[left] = "└"
+    row[right] = "┘"
+    return "".join(row).rstrip()
+
+
 def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
     """A repaired copy of the drawing, and what was done to it.
 
@@ -103,6 +122,10 @@ def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
                 continue
             top = _move(fixed[box.top], box.right, target)
             bottom = _move(fixed[box.bottom], box.bottom_right, target)
+            if (top is None or bottom is None) and target == box.right:
+                top, bottom = fixed[box.top], _rebuild_bottom(
+                    fixed[box.top], fixed[box.bottom], box.left, box.right
+                )
             if top is None or bottom is None:
                 continue
             candidate = list(fixed)

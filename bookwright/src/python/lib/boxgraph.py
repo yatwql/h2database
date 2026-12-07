@@ -70,7 +70,11 @@ def boxes(body: list[str]) -> list[Box]:
         for left, right in _pairs(line, BOTTOMS, BOTTOMS_RIGHT)
     ]
     for box in tops:
-        below = [b for b in bottoms if b[0] > box.top and b[1] == box.left]
+        # a bottom edge at the top's own two columns is this box's own edge; only when
+        # no such edge exists is the nearest one sharing its left column taken, which is
+        # what makes a genuinely ragged box visible instead of silently mispaired
+        same = [b for b in bottoms if b[0] > box.top and b[1] == box.left and b[2] == box.right]
+        below = same or [b for b in bottoms if b[0] > box.top and b[1] == box.left]
         if below:
             row, left, right = below[0]
             box.bottom, box.bottom_left, box.bottom_right = row, left, right
