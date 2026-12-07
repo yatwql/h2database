@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num
 
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 
@@ -238,12 +238,48 @@ def score(report: dict) -> tuple[float, dict[str, float]]:
     return round(sum(dims.values()) / len(dims), 1), {k: round(v, 1) for k, v in dims.items()}
 
 
+BASELINE = "prose_chapters"  # base.json [baselines]; one long-sentence ratio per chapter
+
+
+def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
+    """Chapters that read longer than their own record; `--update-baseline` records.
+
+    A single cap for every chapter hides the one that is worst: at 20% the appendix and
+    chapter 1-2 fail together with chapters a point over. Recording each chapter's ratio
+    makes the worst one visible and keeps the rest from drifting back up, so the number
+    only ever moves down — the same ratchet the other readings use.
+    """
+    current = {
+        name: row["long_sentence_ratio"]
+        for name, row in (report.get("per_file") or {}).items()
+        if "long_sentence_ratio" in row
+    }
+    path = _baseline.path_for(BASELINE)
+    if update:
+        _baseline.save_at(
+            path,
+            {"chapters": dict(sorted(current.items()))},
+            note="Per-chapter long-sentence ratio. Only review raises these numbers.",
+            gate="prose_quality",
+            kind="counts",
+            keyed_by="manuscript-file",
+        )
+        return []
+    recorded = (_baseline.load_at(path).get("chapters") or {})
+    return [
+        f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%"
+        for name, value in sorted(current.items())
+        if name in recorded and value > float(recorded[name])
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--warn-only", action="store_true")
+    parser.add_argument("--update-baseline", action="store_true")
     args = parser.parse_args(argv)
 
     report = measure()
@@ -278,6 +314,27 @@ def main(argv: list[str] | None = None) -> int:
         f"每章坐标 {t['coords_per_file']} | 每章小节 {t['h3_per_file']} | "
         f"重复句 {t['duplicate_ratio']}%"
     )
+    if args.update_baseline:
+        chapter_ratchet(report, update=True)
+    cap = _num.as_float(_config.STYLE_POLICY.get("prose", {}).get("chapter_long_ratio_max"), 20)
+    per_file = report.get("per_file") or {}
+    over = sorted(
+        (name, row.get("long_sentence_ratio", 0.0))
+        for name, row in per_file.items()
+        if row.get("long_sentence_ratio", 0.0) > cap
+    )
+    print(f"\n逐章长句比（上限 {cap:g}%）：")
+    for name, row in sorted(per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)):
+        mark = "FAIL" if row["long_sentence_ratio"] > cap else "  ok"
+        print(f"  {mark} {name:<34} {row['long_sentence_ratio']:>5.1f}%")
+    drops = chapter_ratchet(report)
+    for line in drops:
+        print(f"  FAIL {line}")
+    if drops and not args.warn_only:
+        return 1
+    if over and not args.warn_only:
+        print(f"\n{len(over)} 章超过长句比上限：{', '.join(name for name, _ in over)}")
+        return 1
     if composite < target and not args.warn_only:
         print(f"\n未达目标（{composite} < {target}）")
         return 1

@@ -192,6 +192,7 @@
       "prose.h3_bad": "audit/prose_quality.py",
       "prose.h3_good": "audit/prose_quality.py",
       "prose.long_ratio_bad": "audit/prose_quality.py",
+      "prose.chapter_long_ratio_max": "audit/prose_quality.py",
       "prose.long_ratio_good": "audit/prose_quality.py",
       "prose.min_composite": "audit/prose_quality.py",
       "prose.paragraph_good_max": "audit/prose_quality.py",
