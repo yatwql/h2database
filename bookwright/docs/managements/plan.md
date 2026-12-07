@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 13 项：P1 3 项（**plan-42**、**plan-46**、**plan-49**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 12 项：P1 2 项（**plan-46**、**plan-49**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -26,18 +26,6 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-42` 图片资产批量重生成：改一次生成器，全量重写
-
-**现状**：`--svg` 靠「图注 → 图片行 → 兜底标记 → 围栏」找入口，资产已存在或配对形状稍异就报「没有图片引用」（360 张只成 24 张），改一次生成器后无法可靠地全量重生成。同样的定位问题在 ASCII 侧更尖锐：围栏正文没有图片行，`--regenerate` 要重写的就是围栏本身，而这正是写入图出处与省略行的位置。
-
-**动作**：①在 `lib/_mdfigures.py` 抽 `owned_fence(caption)`（只按图注判定所属围栏，不依赖图片行），SVG 资产与 ASCII 围栏共用这一份；②新增 `--regenerate [--target] [--form svg|ascii]`：SVG 侧重写资产，ASCII 侧重写围栏正文（含 `<!-- 源：file:start-end -->` 与 `省略：…`），统一汇总「写 N / 跳过 M（原因）」；③写完自带 `--check` 对账，与状态机对齐跳过 `code-fence` 与 `table-figure`。
-
-**验收**：`svgfigures` 或 ascii 渲染器任一常量改动后一条命令重写对应形态的全部图，`--check` 全绿；ASCII 侧跳过项带原因且重写后出处标记齐全；SVG 侧 `--contrast` 全绿；两种形态都在 10 秒内完成。
-
-**前置**：无（本项是图出处与隐藏引用两项的使能件）
-
-**事实位**：设计与计划在 `docs/plan/asset-pipeline/`。
 
 #### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
 
@@ -198,6 +186,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 ## 已完成
+
+| plan-42 | 图的重生成：`owned_fence(caption)` 在 `lib/_mdfigures.py` 一处（图注→围栏，越不过标题与下一条图注，reason 复用状态机词表）；`--regenerate [--target] [--form svg\|ascii]` 两种形态共用（ascii 侧重写时把图片行与兜底标记一并带过去，导语仍在），跳过项带原因、退出码 0；出处只认图内已有的 `<!-- 源：… -->`，散文里的坐标不提升（`no-source-range` 跳过）；语句行（`源：`/`省略：`）由 `statement_row` 一处判定，`expected_body`/`drift` 只比绘图，ascii 重写后 `--check` 仍绿 | `pytest src/test -m tier_fast` 3877 passed；`make.py check` 42 步绿；56 条相关用例，两轮 P1 修复各带回归用例（撤掉修复即红）。设计与计划在 `docs/plan/asset-pipeline/` |
 
 | # | 完成内容 | 证据 |
 | --- | --- | --- |

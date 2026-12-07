@@ -7,10 +7,13 @@ that cannot take SVG is answered by one key instead of a re-edit of every figure
 
 The rule lives here rather than in the renderer because the structure gate has to
 count the same lines the renderer would emit: `audit` may not import `render`, and
-both need this.
+both need this. It also says which fence a caption owns and what the provenance row of
+a figure reads, so a writer and a gate cannot disagree about either.
 """
 
 from __future__ import annotations
+
+import re
 
 from lib import _mdutil
 
@@ -19,6 +22,105 @@ from lib import _mdutil
 IMAGE_FIGURE_RE = _mdutil.IMAGE_FIGURE_RE
 CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 ASCII_MARK = "<!-- ascii-fallback -->"
+
+# A figure's provenance line, `<!-- 源：pkg/Type.java:1234-1290 -->`: the source range the
+# drawing renders. The figure gate judges it and the asset writer emits it, so the shape
+# has one home — here, beside the other lines a figure is made of.
+SOURCE_TAG_RE = re.compile(
+    r"<!--\s*源\s*[:：]\s*(?P<path>[^\s:：]+?):(?P<start>\d+)-(?P<end>\d+)\s*-->"
+)
+# The word an `省略：…` line starts with: an omission someone decided, not one to invent.
+OMISSION_MARK = "省略"
+
+# How many content lines a caption may own before its drawing: a caption with a lead-in
+# paragraph still owns the fence under it, a caption whose drawing never arrived does not
+# own the next figure's.
+FENCE_WINDOW = 26
+# How many lines under a caption may hold a table before it is the figure itself.
+TABLE_WINDOW = 3
+
+
+def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]] | None, str]:
+    """The `text` fence the caption on `lines[index]` owns, or `(None, reason)`.
+
+    The picture line is an index, not a precondition: a caption, its blank lines, the
+    `![…](…)` reference and the `<!-- ascii-fallback -->` marker turn up in as many
+    shapes as the manuscript has accumulated, and the drawing still belongs to the
+    caption above it. So the fence is found by what the caption owns, not by a pairing.
+
+    `(start, end, body)` is the opening fence line, one line past the closing fence, and
+    the rows between them: what the SVG writer draws from and what the ASCII writer
+    replaces. `(None, reason)` says why a caption has no drawing: `table-figure` (the
+    table under it is the figure), `code-fence` (a listing is not a drawing), `no-fence`
+    (nothing was drawn, or a heading or the next caption ends the block), `not-a-caption`.
+
+    The search stops at a heading and at the next caption: a fence under either belongs
+    to something else, and a drawing taken from the next section would be written into
+    this figure's asset — and compared against it — while looking correct.
+    """
+    if index >= len(lines) or not CAPTION_RE.match(lines[index].strip()):
+        return None, "not-a-caption"
+    offset = index + 1
+    content = 0
+    for _ in range(FENCE_WINDOW):
+        while offset < len(lines) and _not_the_drawing(lines[offset]):
+            offset += 1
+        if offset >= len(lines) or _ends_the_caption(lines[offset]):
+            break
+        text = lines[offset].strip()
+        content += 1
+        if content <= TABLE_WINDOW and _mdutil.TABLE_ROW_RE.match(lines[offset]):
+            return None, "table-figure"
+        if text.startswith("```"):
+            opening = _mdutil.FENCE_OPEN_RE.match(text)
+            if opening is None or opening.group(1) != "text":
+                return None, "code-fence"
+            end = _fence_end(lines, offset)
+            if end is None:
+                return None, "no-fence"
+            return (offset, end, lines[offset + 1 : end - 1]), ""
+        offset += 1
+    return None, "no-fence"
+
+
+def _not_the_drawing(line: str) -> bool:
+    """Blank lines, the picture reference and the fallback marker: not the fence."""
+    return not line.strip() or bool(IMAGE_FIGURE_RE.match(line)) or line.strip() == ASCII_MARK
+
+
+def _ends_the_caption(line: str) -> bool:
+    """A heading or the next caption: the block under either belongs to something else."""
+    return bool(CAPTION_RE.match(line.strip())) or bool(_mdutil.HEADING_PREFIX_RE.match(line))
+
+
+def source_tag(path: str, start: int, end: int) -> str:
+    """The provenance line a figure carries: the range of source it renders."""
+    return f"<!-- 源：{path}:{start}-{end} -->"
+
+
+def source_range(line: str) -> tuple[str, int, int] | None:
+    """The `(path, start, end)` an existing provenance line names, or None."""
+    found = SOURCE_TAG_RE.search(line)
+    if found is None:
+        return None
+    return found.group("path"), int(found.group("start")), int(found.group("end"))
+
+
+def carries_omission(line: str) -> bool:
+    """Whether a row is an `省略：…` line: a drop that was decided and can be reviewed."""
+    return line.strip().startswith((f"{OMISSION_MARK}：", f"{OMISSION_MARK}:"))
+
+
+def statement_row(line: str) -> bool:
+    """Whether a fence row states something about the figure instead of drawing it.
+
+    The provenance tag and the `省略：…` line sit inside the fence so a reader meets them
+    beside the drawing, but they are not part of the picture: rendered into an asset they
+    become a label that says `源：pkg/A.java:4-9` in the middle of the figure. Both sides
+    of the asset comparison drop these rows, so a rewrite of the block cannot put them
+    out of step with the asset drawn from it.
+    """
+    return source_range(line) is not None or carries_omission(line)
 
 
 def _ascii_only(text: str) -> tuple[str, dict[str, int]]:

@@ -227,5 +227,226 @@ class DiagramAssetTest(unittest.TestCase):
         self.assertEqual(self.fq.adjacent_pairs(), [])
 
 
+class RegenerateTest(unittest.TestCase):
+    """`--regenerate`: one command per form, and every skip says why."""
+
+    PICTURE = "![图 1-1: 甲](assets/diagrams/fig-1-1.svg)"
+    MARKER = "<!-- ascii-fallback -->"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "diagram_assets")
+        self.chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        # the second chapter carries no caption, so a count is the first one's figures
+        self.at("ch2-test.md", "# 第2章 测试章节\n\n正文一段。\n")
+
+    def at(self, name: str, body: str) -> str:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def write(self, body: str) -> str:
+        return self.at("ch1-test.md", body)
+
+    def read(self) -> str:
+        with open(self.chapter, encoding="utf-8") as handle:
+            return handle.read()
+
+    def run_cli(self, *args: str) -> tuple[int, str]:
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.main([*args])
+        return code, out.getvalue()
+
+    def asset(self) -> str:
+        """The file that holds the SVG asset of 图 1-1 in the fixture book."""
+        return os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
+
+    def movable_figure(self) -> str:
+        """A caption whose drawing sits under its lead-in, picture and marker above it.
+
+        The state machine calls this figure `movable` — the drawing is long enough and
+        the lead-in names no structure — so `--form ascii` re-anchors the block. No
+        blank line inside it: the machine measures the drawing's height from
+        `offset + fence`, so a blank line there reads as a one-row drawing.
+        """
+        drawing = "".join(f"行{index}\n" for index in range(24))
+        return (
+            f"**图 1-1: 甲**\n这一段说明读法。\n{self.PICTURE}\n{self.MARKER}\n"
+            f"```text\n<!-- 源：pkg/A.java:1-2 -->\n{drawing}```\n"
+        )
+
+    def test_the_svg_form_writes_the_asset_of_a_caption_that_has_a_picture(self):
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n│ A │\n└───┘\n```\n"
+        )
+        code, out = self.run_cli("--regenerate")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(os.path.isfile(self.asset()), out)
+        self.assertIn("写 1 / 跳过 0", out)
+
+    def test_the_svg_form_reports_the_state_machine_skips_instead_of_failing(self):
+        self.write(
+            "**图 1-1: 表**\n\n| a | b |\n| --- | --- |\n\n"
+            "**图 1-2: 代码**\n\n```java\nint a;\n```\n\n"
+            "**图 1-3: 无图**\n\n正文一段。\n\n"
+            "**图 1-4: 没图片行**\n\n```text\n图\n```\n"
+        )
+        code, out = self.run_cli("--regenerate", "--form", "svg")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 0", out)
+        for reason in ("table-figure", "code-fence", "no-fence", "no-image-line"):
+            self.assertIn(reason, out)
+
+    def test_the_svg_form_skips_a_drawing_that_belongs_to_the_next_section(self):
+        # the fence under the heading is the next section's drawing: writing it into this
+        # figure's asset is the one mistake a re-check cannot catch, because it compares
+        # against the same wrong body
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n## 下一节\n\n```text\n┌───┐\n└───┘\n```\n"
+        )
+        code, out = self.run_cli("--regenerate", "--form", "svg")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.isfile(self.asset()), out)
+        self.assertIn("写 0", out)
+        self.assertIn("no-fence", out)
+
+    def test_the_ascii_form_adds_the_provenance_line_and_keeps_the_drawing(self):
+        before = (
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n<!-- 源：pkg/A.java:4-9 -->\n┌───┐\n│ A │\n└───┘\n"
+            "省略：字段 x\n```\n"
+        )
+        self.write(before)
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        # already normalised: neither statement is invented and nothing is reordered
+        self.assertEqual(self.read(), before)
+        self.assertIn("写 0 / 移动 0", out)
+
+    def test_a_citation_in_the_prose_is_not_promoted_to_the_figures_provenance(self):
+        # a per-row citation answers "where is this one line", not "what does this figure
+        # render": stamped into the tag it becomes a claim `figure_facts` trusts and
+        # nobody checked, so the figure is skipped and the file is not touched
+        before = "**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 一段。\n\n```text\n┌───┐\n└───┘\n```\n"
+        self.write(before)
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("no-source-range", out)
+        self.assertIn("写 0", out)
+        self.assertEqual(self.read(), before)
+
+    def test_the_ascii_form_moves_a_movable_drawing_under_its_caption(self):
+        drawing = "".join(f"行{index}\n" for index in range(24))
+        neighbour = f"**图 1-2: 乙**\n以下是调用顺序。\n```text\n{drawing}```\n"
+        self.write(
+            f"**图 1-1: 甲**\n这一段说明读法，见 `pkg/A.java:1-2`。\n```text\n<!-- 源：pkg/A.java:1-2 -->\n{drawing}```\n\n"
+            + neighbour
+        )
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("移动 1", out)
+        lines = self.read().split("\n")
+        first = lines.index("**图 1-1: 甲**")
+        self.assertEqual(lines[first + 1], "")
+        self.assertEqual(lines[first + 2], "```text")
+        # the lead-in is preserved below the drawing, and the neighbour is untouched
+        self.assertIn("这一段说明读法，见 `pkg/A.java:1-2`。", self.read())
+        self.assertTrue(self.read().endswith(neighbour), self.read())
+        # a forward-looking sentence keeps the drawing below it: moving it would invert
+        # the reference the prose makes
+        self.assertIn("anchored", out)
+
+    def test_the_ascii_form_reanchor_keeps_the_picture_line_and_its_marker(self):
+        # the two rows are what `diagram_form = "image"` renders: a re-anchor that drops
+        # them leaves the picture unreachable from the manuscript
+        self.write(self.movable_figure())
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("移动 1", out)
+        text = self.read()
+        self.assertEqual(text.count(self.PICTURE), 1, text)
+        self.assertEqual(text.count(self.MARKER), 1, text)
+        lines = text.split("\n")
+        first = lines.index("**图 1-1: 甲**")
+        self.assertEqual(
+            lines[first + 1 : first + 6],
+            ["", self.PICTURE, self.MARKER, "", "```text"],
+            text,
+        )
+        # the lead-in is still the sentence that introduces the drawing, now below it
+        self.assertGreater(text.index("这一段说明读法。"), text.index("```text"))
+
+    def test_a_check_after_the_ascii_reanchor_is_still_in_step(self):
+        self.write(self.movable_figure())
+        code, out = self.run_cli("--regenerate")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("移动 1", out)
+        # caption, picture, marker and fence read as one block again, so the asset is
+        # still found from the caption: without the pair the check has nothing to compare
+        # and is green for the wrong reason
+        code, out = self.run_cli("--check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 个带资产", out)
+
+    def test_a_check_after_an_ascii_rewrite_of_a_tagged_fence_is_still_in_step(self):
+        # the asset is written first, from the drawing alone, the way the book has them;
+        # then the fence is tagged and one omission row is written into the middle of the
+        # drawing, so the rewrite actually moves the statement rows. The statement rows
+        # are not drawing: the asset keeps matching, and no `源：`/`省略：` text is drawn
+        # into the picture as a label.
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n│ A │\n└───┘\n```\n"
+        )
+        code, out = self.run_cli("--regenerate")
+        self.assertEqual(code, 0, out)
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n<!-- 源：pkg/A.java:4-9 -->\n┌───┐\n│ A │\n"
+            "省略：字段 x\n└───┘\n```\n"
+        )
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 1", out)
+        self.assertIn("省略：字段 x\n```", self.read())
+        code, out = self.run_cli("--check")
+        self.assertEqual(code, 0, out)
+        with open(self.asset(), encoding="utf-8") as handle:
+            payload = handle.read()
+        self.assertNotIn("源：", payload)
+        self.assertNotIn("省略：", payload)
+
+    def test_a_second_ascii_run_after_a_move_changes_nothing(self):
+        self.write(self.movable_figure())
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("移动 1", out)
+        moved = self.read()
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 0 / 移动 0", out)
+        self.assertEqual(self.read(), moved)
+
+    def test_a_figure_whose_text_names_no_range_is_skipped_and_left_alone(self):
+        before = "**图 1-1: 说明**\n\n```text\n┌───┐\n└───┘\n```\n"
+        self.write(before)
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("no-source-range", out)
+        self.assertEqual(self.read(), before)
+
+    def test_form_without_regenerate_is_a_usage_error(self):
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            code, _out = self.run_cli("--form", "ascii")
+        self.assertEqual(code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

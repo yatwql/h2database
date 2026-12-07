@@ -9,10 +9,12 @@ fence it was made from.
 
 Usage:
   python manuscript/diagram_assets.py --chapter ch1-overview.md --figure "图 1-1" --svg
+  python manuscript/diagram_assets.py --regenerate [--target GLOB] [--form svg|ascii]
   python manuscript/diagram_assets.py --check          # every pair in the manuscript
   python manuscript/diagram_assets.py --check --json
 
-Exit codes: 0 in step, 1 drift found, 2 usage or unreadable input.
+Exit codes: 0 in step, or a batch whose remaining figures are reported as skips;
+1 drift found or a fence/asset that could not be written; 2 usage or unreadable input.
 """
 
 from __future__ import annotations
@@ -338,16 +340,26 @@ def expected_body(item: dict, paths: bool = False) -> str:
     boxes and connectors cost a fraction of the per-run `<text>` elements a vectorised
     copy needs. Everything else keeps the vectorised form, so the picture is still a
     faithful rendering of the fence it belongs to.
+
+    The fence is read for its drawing only: the provenance and `省略：…` rows a reader
+    sees beside it are statements about the figure, not parts of it, and `--form ascii`
+    writes them into that same fence — drawing them would both label the picture wrong
+    and report every rewritten figure as stale.
     """
+    body = drawing_body(item["body"])
     if paths:
-        return svgfigures.from_text_with_paths(item["body"])
-    body = item["body"]
+        return svgfigures.from_text_with_paths(body)
     structural = svgfigures.structural_from_text(body)
     # only keep the cheap form when it carries the same information: a picture that
     # silently drops half the labels is worse than the text it replaces
     if structural and svgfigures.text_coverage(body) >= svgfigures.MIN_COVERAGE:
         return structural
     return svgfigures.from_text(body)
+
+
+def drawing_body(body: str) -> str:
+    """A fence body without its statement rows: what a reader sees as a picture."""
+    return "\n".join(row for row in body.split("\n") if not _mdfigures.statement_row(row))
 
 
 def drift(pattern: str | None = None) -> list[dict]:
@@ -381,6 +393,215 @@ def write_asset(item: dict, paths: bool = False) -> str:
     return path
 
 
+# ── 批量重生成：一条命令写一种形态 ────────────────────────────────────────────
+# The two forms are one pipeline with one entry point (`design.md`): the caption finds
+# the fence it owns (`_mdfigures.owned_fence`), and what differs is only the product —
+# a second rendering of the block, or the block itself, re-anchored under its caption.
+FORMS = ("svg", "ascii")
+SKIP_DETAIL_LIMIT = 20
+
+
+def picture_asset(lines: list[str], index: int, stop: int) -> str:
+    """The asset path the caption's picture line names, or "" when it carries none."""
+    for row in lines[index + 1 : stop]:
+        if not _mdfigures.IMAGE_FIGURE_RE.match(row):
+            continue
+        found = _mdutil.LINK_RE.search(row)
+        if found:
+            return found.group(2).strip()
+    return ""
+
+
+def states_by_figure() -> dict[tuple[str, str], str]:
+    """Each caption's state, keyed by (chapter, figure): the machine, looked up."""
+    return {
+        (entry["file"], entry["figure"]): state
+        for state, entries in figure_states().items()
+        for entry in entries
+    }
+
+
+def provenance_of(body: list[str]) -> tuple[str, int, int] | None:
+    """The source range the figure's fence already declares, or None.
+
+    One place counts: a `<!-- 源：File.java:12-20 -->` row the fence carries, so a second
+    run keeps it and a range a person wrote by hand is honoured. A `File.java:12-20`
+    citation in the lead-in prose or in the drawing is *not* provenance: it answers
+    "where is this one line", not "what does this figure render". `audit/figure_facts.py`
+    trusts the tag to judge the figure's contents, so promoting a per-row citation would
+    make a claim nobody checked — the figure is skipped instead.
+    """
+    for row in body:
+        found = _mdfigures.source_range(row)
+        if found:
+            return found
+    return None
+
+
+def ascii_body(body: list[str], provenance: tuple[str, int, int]) -> list[str]:
+    """The rows a rewritten fence carries: provenance, then the drawing, then omissions.
+
+    The drawing is the source of truth and stays as it is; only the two statement lines
+    move to where a reader looks for them. Over a body this function already produced it
+    returns the same rows, which is what makes a second pass a no-op rather than a churn.
+    """
+    drawing = [row for row in body if not _mdfigures.statement_row(row)]
+    while drawing and not drawing[0].strip():
+        drawing.pop(0)
+    while drawing and not drawing[-1].strip():
+        drawing.pop()
+    omissions = [row for row in body if _mdfigures.carries_omission(row)]
+    return [_mdfigures.source_tag(*provenance), *drawing, *omissions]
+
+
+def _skip_counts(skips: list[tuple[str, str, str]]) -> str:
+    """`reason count` for each reason, alphabetically: the skips as one phrase."""
+    counts: dict[str, int] = {}
+    for reason, _figure, _name in skips:
+        counts[reason] = counts.get(reason, 0) + 1
+    return "、".join(f"{reason} {count}" for reason, count in sorted(counts.items()))
+
+
+def _report(written: int, moved: int | None, skips: list[tuple[str, str, str]]) -> None:
+    """One summary line, then the skips themselves: a skip is a statement, not a failure.
+
+    A skip is one statement about one action, so a figure can appear in two counts (a
+    body that named no range, and a fence that may not be moved).
+    """
+    parts = [f"写 {written}"] + ([f"移动 {moved}"] if moved is not None else [])
+    counts = _skip_counts(skips)
+    parts.append(f"跳过 {len(skips)}" + (f"（{counts}）" if counts else ""))
+    print(" / ".join(parts))
+    for reason, figure, name in skips[:SKIP_DETAIL_LIMIT]:
+        print(f"  跳过 图 {figure} {name} — {reason}")
+    if len(skips) > SKIP_DETAIL_LIMIT:
+        print(f"  …… 另有 {len(skips) - SKIP_DETAIL_LIMIT} 条在汇总里计数，未逐条列出")
+
+
+def regenerate_svg(target: str | None = None, paths: bool = False) -> int:
+    """Write every figure's asset from the fence its caption owns; count the skips.
+
+    The fence is found by ownership rather than by the picture pairing: an asset already
+    present, or a row whose spacing has moved since the figure was written, no longer
+    hides the drawing from the writer. The asset path still comes from the picture line
+    as it always has — a figure without one is written by `--apply` first, not guessed
+    here — and those labels are reported as skips instead of failing the run.
+    """
+    written = failed = 0
+    skips: list[tuple[str, str, str]] = []
+    for chapter in manuscript_files(target):
+        name = os.path.basename(chapter)
+        lines = _fsutil.read_text(chapter).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if match is None:
+                continue
+            figure = match.group(1)
+            fence, reason = _mdfigures.owned_fence(lines, index)
+            if fence is None:
+                skips.append((reason, figure, name))
+                continue
+            asset = picture_asset(lines, index, fence[0])
+            if not asset:
+                skips.append(("no-image-line", figure, name))
+                continue
+            item = {"figure": figure, "asset": asset, "body": "\n".join(fence[2])}
+            try:
+                write_asset(item, paths=paths)
+            except (_errors.ToolError, OSError) as exc:
+                failed += 1
+                print(f"error: 图 {figure}: {exc}", file=sys.stderr)
+                continue
+            written += 1
+    _report(written, None, skips)
+    return 1 if failed else 0
+
+
+def _switches_form(row: str) -> bool:
+    """Whether the row is the picture line or its fallback marker: the `diagram_form` switch.
+
+    These two rows are the whole of the "switch form with one config line" contract: with
+    `diagram_form = "image"` the picture lives only here, so a rewrite of the fence below
+    them carries them along instead of dropping them.
+    """
+    return bool(_mdfigures.IMAGE_FIGURE_RE.match(row)) or row.strip() == _mdfigures.ASCII_MARK
+
+
+def regenerate_ascii(target: str | None = None) -> int:
+    """Rewrite every fence body in place, and move the drawings a reader cannot find.
+
+    Two things happen per caption, and both are stated rather than invented: the body is
+    re-emitted with the source range its fence already declares, and a drawing the state
+    machine calls `movable` is moved up under its caption so a reader meets the picture
+    where the numbering says it is. A figure whose fence declares no range is left
+    untouched and reported — a remainder is not a failure, and a `File.java:12-20` cited
+    in the prose is not a range this command may promote into the tag. Only the prose
+    changes place: the picture line and the fallback marker above the fence travel with
+    the drawing, untouched. A block the machine calls something else (a bridge paragraph,
+    a listing) is never restructured: the prose says which way it points, and a rewrite
+    that guesses is worse than the shape it found.
+    """
+    states = states_by_figure()
+    written = moved = failed = 0
+    skips: list[tuple[str, str, str]] = []
+    for chapter in manuscript_files(target):
+        name = os.path.basename(chapter)
+        lines = _fsutil.read_text(chapter).split("\n")
+        before = "\n".join(lines)
+        # bottom-up: every edit lands below the caption it belongs to, so the indexes of
+        # the captions still to visit stay valid
+        for index in range(len(lines) - 1, -1, -1):
+            match = _mdutil.FIGURE_CAPTION_RE.match(lines[index].strip())
+            if match is None:
+                continue
+            figure = match.group(1)
+            fence, reason = _mdfigures.owned_fence(lines, index)
+            if fence is None:
+                skips.append((reason, figure, name))
+                continue
+            start, end, body = fence
+            provenance = provenance_of(body)
+            if provenance is None:
+                skips.append(("no-source-range", figure, name))
+            else:
+                rows = ascii_body(body, provenance)
+                if rows != body:
+                    lines[start + 1 : end] = [*rows, lines[end - 1]]
+                    end = start + len(rows) + 2
+                    written += 1
+            prefix = lines[index + 1 : start]
+            anchor = [row for row in prefix if _switches_form(row)]
+            between = [row for row in prefix if not _switches_form(row)]
+            while between and not between[0].strip():
+                between.pop(0)
+            while between and not between[-1].strip():
+                between.pop()
+            if not between:
+                continue
+            movable = states.get((name, figure), "") == "movable"
+            if not movable or lead_in_kind(" ".join(between)) == "forward":
+                skips.append(("anchored", figure, name))
+                continue
+            head = ["", *anchor, ""] if anchor else [""]
+            lines[index + 1 : end] = [*head, *lines[start:end], "", *between]
+            moved += 1
+        if "\n".join(lines) != before:
+            try:
+                _fsutil.write_text(chapter, "\n".join(lines))
+            except (_errors.ToolError, OSError) as exc:
+                failed += 1
+                print(f"error: {name}: {exc}", file=sys.stderr)
+    _report(written, moved, skips)
+    return 1 if failed else 0
+
+
+def regenerate(target: str | None = None, form: str = "svg", paths: bool = False) -> int:
+    """Rewrite every figure in one form: SVG assets, or the ASCII blocks themselves."""
+    if form == "ascii":
+        return regenerate_ascii(target)
+    return regenerate_svg(target, paths=paths)
+
+
 ACTIONS = (
     "svg",
     "paths",
@@ -393,6 +614,7 @@ ACTIONS = (
     "switch",
     "contrast",
     "gate",
+    "regenerate",
 )
 
 
@@ -435,9 +657,22 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="rank the pictures a structural redraw would shrink, by bytes saved",
     )
+    parser.add_argument(
+        "--regenerate",
+        action="store_true",
+        help="rewrite every figure in one form (see --form), skip reasons included",
+    )
+    parser.add_argument(
+        "--form",
+        choices=FORMS,
+        help="what --regenerate writes: svg assets (default) or ascii fence bodies",
+    )
     parser.add_argument("--target", metavar="GLOB", help="restrict to matching files")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
+    if args.form and not args.regenerate:
+        print("error: --form 只与 --regenerate 一起用", file=sys.stderr)
+        return 2
     chosen = _conflicting(args)
     if len(chosen) > 1:
         print(
@@ -471,6 +706,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.gate:
         return gate()
+    if args.regenerate:
+        return regenerate(args.target, args.form or "svg", paths=args.paths)
     if args.switch:
         problems = switch_problems()
         print("\n".join(problems) if problems else "✅ ascii 与 image 两种形态都能从同一份手稿生成")

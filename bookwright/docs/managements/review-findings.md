@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 228`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 232`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -32,6 +32,10 @@
 
 | # | 问题 | 修复方向 |
 | --- | --- | --- |
+| rf-228 | **图出处标记有两套解析**：写入侧 `lib/_mdfigures.source_tag/source_range`，读取侧 `audit/figure_facts.py` 自己的 `PROVENANCE` 正则；同一标记两种拼写，迟早一处认一处不认 | 两处共用一个解析器（下层在 `lib/`）（依据：实读：两处正则形状不同，尚未出现判据分歧） |
+| rf-229 | **`--regenerate --target` 没有用例，且 glob 无匹配时静默成功**：传错的模式会得到「写 0 / 跳过 0」而不是报错 | 增加一条用例；无匹配时报出模式并退出非零（依据：读 `diagram_assets.py` 的 `--target` 分支与测试清单所得） |
+| rf-230 | **`owned_fence` 重抄了状态机的窗口阈值**：`_mdfigures.FENCE_WINDOW=26`、`TABLE_WINDOW=3` 与 `lib/figurequality.py` 的同名常量各写一遍 | 阈值只留一处，另一处引用（依据：两处常量值相同、来源不同） |
+| rf-231 | **`--paths` 是互斥动作，而 `paths=` 参数在 `--regenerate` 路径上永远为假**：线程化进去的分支不可达 | 要么让 `--regenerate` 支持 `--paths`，要么删掉该参数并在文档写明（依据：读 `ACTIONS`/`_conflicting` 与 `expected_body(paths=…)` 的调用点所得） |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑时，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过| **调查计划**（需要一台 Windows，CI 或本机）：①先量串行全套在该 runner 上的真实耗时（够不够 30 分钟）；②以 `-n 2` 跑一层用例子集并开 `-v --timeout`，定位停在哪个用例；③重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块；对照项 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 都是 POSIX-only。**候选修法**（不必等 Windows 就能做）：在 xdist worker 里（环境变量 `PYTEST_XDIST_WORKER` 存在时）把页文本的并行数降到 1，让 worker 内不再派生子进程；验收是在 Windows 上 `-n 2` 跑完整套不再挂起，且 `page_workers()` 的现有用例仍绿；**候选修法已落地**：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时直接返回 1——分片进程内部不再派生进程池（spawn 平台上子进程会重新 import worker 模块，那正是挂起的形状）；用例 `XdistWorkerTest` 两条（分片内恒为 1、分片外仍按机器决定）。**待验**：Windows 上 `-n 2` 跑完整套不再挂起 |
 
 

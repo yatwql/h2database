@@ -70,5 +70,78 @@ class FigureFormTest(unittest.TestCase):
         self.assertEqual(counts["images"], 0)
 
 
+class OwnedFenceTest(unittest.TestCase):
+    """`owned_fence` finds a drawing by the caption that owns it, not by a pairing."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "_mdfigures")
+
+    def fence(self, text: str, index: int = 0):
+        return self.mod.owned_fence(text.split("\n"), index)
+
+    def test_a_caption_owns_the_fence_under_its_blank_line(self):
+        found, reason = self.fence("**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n")
+        self.assertEqual(reason, "")
+        self.assertEqual(found[0], 2)
+        self.assertEqual(found[1], 6)
+        self.assertEqual(found[2], ["┌──┐", "└──┘"])
+
+    def test_the_picture_line_and_its_marker_are_an_index_not_a_precondition(self):
+        text = (
+            "**图 1-1: 甲**\n\n![图 1-1: 甲](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌──┐\n└──┘\n```\n"
+        )
+        found, reason = self.fence(text)
+        self.assertEqual(reason, "")
+        self.assertEqual(found[2], ["┌──┐", "└──┘"])
+
+    def test_a_drawing_behind_a_lead_in_belongs_to_the_caption_above_it(self):
+        found, reason = self.fence("**图 1-1: 甲**\n\n这一段说明读法。\n\n```text\n图\n```\n")
+        self.assertEqual(reason, "")
+        self.assertEqual(found[2], ["图"])
+
+    def test_a_table_under_the_caption_is_the_figure(self):
+        found, reason = self.fence("**图 1-1: 甲**\n\n| a | b |\n| --- | --- |\n")
+        self.assertIsNone(found)
+        self.assertEqual(reason, "table-figure")
+
+    def test_a_listing_under_the_caption_is_not_a_drawing(self):
+        found, reason = self.fence("**图 1-1: 甲**\n\n```java\nint a;\n```\n")
+        self.assertIsNone(found)
+        self.assertEqual(reason, "code-fence")
+
+    def test_a_caption_with_nothing_drawn_owns_nothing(self):
+        found, reason = self.fence("**图 1-1: 甲**\n\n正文一段。\n")
+        self.assertIsNone(found)
+        self.assertEqual(reason, "no-fence")
+
+    def test_the_neighbours_drawing_is_not_stolen(self):
+        # two captions over one drawing: this book's own shape, and the first one owns
+        # nothing rather than reaching past its neighbour for the fence
+        text = "**图 1-1: 甲**\n**图 1-2: 乙**\n\n```text\n图\n```\n"
+        found, reason = self.mod.owned_fence(text.split("\n"), 0)
+        self.assertIsNone(found)
+        self.assertEqual(reason, "no-fence")
+        found, reason = self.mod.owned_fence(text.split("\n"), 1)
+        self.assertEqual(reason, "")
+        self.assertEqual(found[2], ["图"])
+
+    def test_a_heading_ends_the_block_a_caption_owns(self):
+        # the fence under the next heading is the next section's drawing: taking it would
+        # write it into this figure's asset and compare it against it, green either way
+        found, reason = self.fence("**图 1-1: 甲**\n\n## 下一节\n\n```text\n图\n```\n")
+        self.assertIsNone(found)
+        self.assertEqual(reason, "no-fence")
+
+    def test_a_provenance_line_reads_back_as_the_range_it_was_written_from(self):
+        # the writer and the figure-content gate meet on this one shape
+        tag = self.mod.source_tag("pkg/Type.java", 1234, 1290)
+        self.assertEqual(tag, "<!-- 源：pkg/Type.java:1234-1290 -->")
+        self.assertEqual(self.mod.source_range(tag), ("pkg/Type.java", 1234, 1290))
+        self.assertIsNone(self.mod.source_range("<!-- 源：pkg/Type.java:12 -->"))
+        self.assertTrue(self.mod.carries_omission("省略：private 字段"))
+        self.assertFalse(self.mod.carries_omission("└── Table"))
+
+
 if __name__ == "__main__":
     unittest.main()
