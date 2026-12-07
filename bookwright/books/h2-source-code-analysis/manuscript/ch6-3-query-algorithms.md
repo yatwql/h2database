@@ -131,7 +131,7 @@
                  估算成本 = ∏(500) = 3.1*10^13
                  偏差约 32 倍
 
-    如图 6-67 所示，虽然绝对值偏差大, 但不同排列的相对排序通常是正确的
+虽然绝对值偏差大, 但不同排列的相对排序通常是正确的。（如图 6-67 所示）
     因此优化器仍能选择最优(或接近最优)的计划
 ```
 **图 6-67: 三层优化策略的适用区间可视化**
@@ -1942,7 +1942,7 @@ R-Tree 只在空间查询上划算，二维以上的数据才用得上。
 
 **R-Tree 在不同领域中的空间查询示例：**
 
-如图 6-87 所示，范围查询和最近邻查询是 R-Tree 最常见的两种应用模式:
+范围查询和最近邻查询是 R-Tree 最常见的两种应用模式:。（如图 6-87 所示）
 
 ```text
 GIS 系统:
@@ -2097,7 +2097,7 @@ R-Tree 在不同查询类型下的遍历路径和剪枝效果:
 
 ### 6.9.7 优缺点
 
-如图 6-90 所示，R-Tree 在多维空间查询中优势显著，但高维场景下存在"维度诅咒"的局限:
+R-Tree 在多维空间查询中优势显著，但高维场景下存在"维度诅咒"的局限:。（如图 6-90 所示）
 
 **优势：**
 - 范围查询高效（AABB 剪枝大幅减少检查量）
@@ -2589,7 +2589,7 @@ Tokenizer 字符级状态分派：
 | 连接 | LEFT, RIGHT, INNER, OUTER, CROSS, JOIN, ON, USING | KEYWORD_LEFT |
 | 控制 | IF, CASE, WHEN, THEN, ELSE, END, FIRST, LAST | KEYWORD_IF |
 
-如图 6-92 所示，keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字
+keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字。（如图 6-92 所示）
 每个关键字→TokenType 映射在扫描 identifier 时查找:
   1. scanIdentifierOrKeyword() 获取标识符字符串
   2. 转为大写
@@ -2650,7 +2650,7 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
     skipWhitespace           5    ~0.2 μs  忽略
 ```
 
-  如图 6-93 所示，性能特征:
+性能特征:。（如图 6-93 所示）
     整个 SQL 解析的 Tokenize 阶段通常 < 10 μs
     Tokenizer 是纯字符操作， 无内存分配(使用预分配数组)
     关键字查找使用 HashMap<String, TokenType>, O(1) 时间
@@ -2865,7 +2865,7 @@ SHOW 显示            | parseShow()                            | SHOW
 ```text
     ────────────────────────────────────────────────────────────
 ```
-    如图 6-95 所示，关键字           INSERT        UPDATE        DELETE
+关键字           INSERT        UPDATE        DELETE。（如图 6-95 所示）
     目标表           INTO table    table         FROM table
     列列表           (col1,col2)   SET col=expr  (无)
     值               VALUES(...)   (SET 中)      (无)
@@ -3019,7 +3019,7 @@ readIf(tokenType):  if currentToken == tokenType → consume & return true
 
 **错误恢复策略总结:**
 
-如图 6-98 所示，H2 的两遍解析机制通过错误恢复策略为高质量的错误报告提供了基础:
+H2 的两遍解析机制通过错误恢复策略为高质量的错误报告提供了基础:。（如图 6-98 所示）
 
 ```text
 恢复策略              | 实现方式                                     | 适用场景
@@ -3412,7 +3412,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 
 ### 6.10.8 优缺点
 
-如图 6-102 所示，H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学上各有利弊:
+H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学上各有利弊:。（如图 6-102 所示）
 
 **优势：**
 - 支持复杂的 SQL 语法（CTE、窗口函数、递归查询）
@@ -3563,7 +3563,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 
 **两阶段设计（Tokenizer + Parser）：**
 
-如图 6-103 所示，分离词法分析和语法分析，使 Parser 的处理更清晰。Tokenizer 在字符级别工作（大 switch），Parser 在 Token 级别工作，专注于"消费 token 并构建 AST"。
+分离词法分析和语法分析，使 Parser 的处理更清晰。Tokenizer 在字符级别工作（大 switch），Parser 在 Token 级别工作，专注于"消费 token 并构建 AST"。（如图 6-103 所示）
 
 
 两阶段设计的职责和数据流转:
