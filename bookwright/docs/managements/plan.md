@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 12 项：P1 2 项（**plan-46**、**plan-49**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 11 项：P1 1 项（**plan-46**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -38,18 +38,6 @@
 **前置**：无
 
 **事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
-
-#### `plan-49` 绘图瑕疵：先把判据换成结构式的，再逐文件清零
-
-**现状**：`readability` 报 923 条 box-drawing 警告并全部计入 `accepted`，但实测这 923 条来自「整个围栏内角字号计数差」，多框流程图天然不等；逐行核对，同一行内角字不配对的有 **0 处**。按结构判（开框须同列收框、上下边框列宽一致）得到 139 + 91 处候选。判据不改就清零，只能靠改坏图达成（`rf-232`）。
-
-**动作**：①`check_box_closure` 换成结构式两条：同行 `┌`/`┐`、`└`/`┘` 必须成对，每个 `┌…┐` 必须有同列的 `└…┘` 且右边界列一致；②按新判据逐文件修真实缺陷（列宽不齐优先），每修完一个文件把该文件 `accepted` 降到 0；③`accepted` 只减不增。
-
-**验收**：新判据下所有章节 0 处；`accepted` 表收缩到空。
-
-**前置**：无。
-
-**事实位**：`docs/plan/drawing-defects/design.md`、`audit/readability.py`、`books/<书标识>/baselines/`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -186,6 +174,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
 
 ## 已完成
+
+| plan-49 | 绘图瑕疵：判据从「角字号总数」换成结构判（`lib/boxgraph.py`：同一行配对、顶边须有同列底边），修复器 `manuscript/repair_boxes.py` 由整幅图裁决边改动（歪框数必须下降、对齐框不得变歪、框数不变），底边按顶边的接点列重建；`readability` 的 `accepted` 从 923 降到 8 | `readability` 8 条（4 文件），其余全部消解；手稿改动 0 行落在非边框行；剩余 8 条的边行内嵌标题，加宽会破坏同行框对齐、截短会丢信息，按「记录在案」收口（`rf-232` 记录判据问题）。设计与读数在 `docs/plan/drawing-defects/` |
 
 | plan-42 | 图的重生成：`owned_fence(caption)` 在 `lib/_mdfigures.py` 一处（图注→围栏，越不过标题与下一条图注，reason 复用状态机词表）；`--regenerate [--target] [--form svg\|ascii]` 两种形态共用（ascii 侧重写时把图片行与兜底标记一并带过去，导语仍在），跳过项带原因、退出码 0；出处只认图内已有的 `<!-- 源：… -->`，散文里的坐标不提升（`no-source-range` 跳过）；语句行（`源：`/`省略：`）由 `statement_row` 一处判定，`expected_body`/`drift` 只比绘图，ascii 重写后 `--check` 仍绿 | `pytest src/test -m tier_fast` 3877 passed；`make.py check` 42 步绿；56 条相关用例，两轮 P1 修复各带回归用例（撤掉修复即红）。设计与计划在 `docs/plan/asset-pipeline/` |
 
