@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Prove a prose edit did not cost the book anything it had.
+
+Rewriting sentences is the one edit where a gate that only measures readability rewards
+damage: split enough clauses, drop the hedges and the identifiers that made a sentence
+long, and the ratio improves while the book gets vaguer. This compares the manuscript on
+disk against a git revision and refuses the edit when anything the prose carried —
+backticked identifiers, numbers, source coordinates, figure references, hedge words — came
+out shorter, or when a paragraph came out with fewer sentences than it went in with and no
+paragraph split accounts for it.
+
+The hedge list errs toward false alarms on purpose: refusing a good edit costs a paragraph
+of reading, letting a dropped qualifier through costs the claim. `约` is the one entry that
+needed a guard, because it is also the tail of 约束 / 约定 / 制约 / 契约.
+
+It reports the reading that prompted the edit too (long-sentence ratio before and after,
+measured the way `audit/prose_quality.py` measures it), so the improvement and its price
+are on the same screen.
+
+Exit codes: 0 nothing lost, 1 facts lost, 2 the comparison could not run (no git, an
+unknown revision, or a root that is not a book) — a check that did not run is not a pass.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from lib import _config, _fsutil, _mdutil
+
+IDENT = re.compile(r"`([^`\n]{2,})`")
+NUMBER = _mdutil.NUMBER_RE
+COORD = re.compile(r"[A-Za-z_][\w.]*\.(?:java|kt|py|go|rs|c|cs|ts):\d+(?:-\d+)?")
+FIGURE = re.compile(r"图\s*\d+-\d+")
+# A qualifier a rewrite must not quietly drop: dropping one turns a bounded claim into a
+# general one, which is the failure mode a readability score cannot see. The list errs
+# toward false alarms — a word listed here that was not a qualifier refuses one good edit,
+# a qualifier left out passes one bad one. `约` only counts before a quantity, because it
+# is also the tail of 约束 / 约定 / 制约 / 契约.
+HEDGE = re.compile(
+    r"一般来说|基本上|绝大多数|通常|往往|多数|大致|大概|一般"
+    r"|约(?=\s*[\d一二三四五六七八九十百千万亿两半几])"
+    r"|可能|应当|建议|只|仅|都|一律|所有"
+)
+# git is a local child process; a hung `git show` must not hold the gate open
+GIT_TIMEOUT_S = 60
+GIT_QUERY_TIMEOUT_S = 30
+
+
+class CannotCompare(RuntimeError):
+    """The comparison could not run: no git, an unknown revision, or a root that is no book."""
+
+
+def fence_stripped(text: str) -> str:
+    """Prose only: fenced blocks carry code, and code is not what this compares."""
+    return _mdutil.strip_fences(text)
+
+
+def sentences(text: str) -> list[str]:
+    """The sentences the reading is measured in: split and filtered as the gate does."""
+    return [
+        piece.strip()
+        for piece in _mdutil.sentence_split_re().split(fence_stripped(text))
+        if len(piece.strip()) > 6
+    ]
+
+
+def inventory(text: str) -> dict[str, collections.Counter]:
+    """What this prose carries, as counts, so a loss shows as a count that fell."""
+    prose = fence_stripped(text)
+    return {
+        "identifiers": collections.Counter(IDENT.findall(prose)),
+        "numbers": collections.Counter(NUMBER.findall(prose)),
+        "coordinates": collections.Counter(COORD.findall(prose)),
+        "figures": collections.Counter(FIGURE.findall(prose)),
+        "hedges": collections.Counter(HEDGE.findall(prose)),
+    }
+
+
+def long_ratio(text: str) -> tuple[float, int, int]:
+    """(ratio, long sentences, sentences) measured the way prose_quality measures it."""
+    found = sentences(text)
+    limit = int(_config.THRESHOLDS.get("long_sentence_chars", 60))
+    long_sentences = sum(1 for sentence in found if len(sentence) > limit)
+    return (100.0 * long_sentences / max(1, len(found)), long_sentences, len(found))
+
+
+def paragraphs(text: str) -> list[str]:
+    """Prose paragraphs, fenced blocks and their blank lines left out."""
+    return [p for p in re.split(r"\n\s*\n", fence_stripped(text)) if p.strip()]
+
+
+def _stderr(result: subprocess.CompletedProcess) -> str:
+    """What git said, on one line, or its exit code when it said nothing."""
+    return " ".join(result.stderr.split()) or f"退出码 {result.returncode}"
+
+
+def repo_root() -> str:
+    """The git root above the toolchain; the book lives somewhere below it."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", _config.TOOLCHAIN_ROOT, "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            timeout=GIT_QUERY_TIMEOUT_S,
+        )
+    except OSError as exc:
+        raise CannotCompare(f"无法执行 git（{exc}）") from exc
+    except subprocess.SubprocessError as exc:
+        raise CannotCompare(f"git rev-parse 超时（{GIT_QUERY_TIMEOUT_S} 秒）") from exc
+    root = result.stdout.strip()
+    if result.returncode != 0 or not root:
+        raise CannotCompare(f"「{_config.TOOLCHAIN_ROOT}」不在 git 仓库里：{_stderr(result)}")
+    return root
+
+
+def _git(*args: str, timeout: int = GIT_QUERY_TIMEOUT_S) -> str:
+    """git's standard output, or CannotCompare carrying what git said."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", repo_root(), *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except OSError as exc:
+        raise CannotCompare(f"无法执行 git（{exc}）") from exc
+    except subprocess.SubprocessError as exc:
+        raise CannotCompare(f"git {' '.join(args)} 超时（{timeout} 秒）") from exc
+    if result.returncode != 0:
+        raise CannotCompare(f"git {' '.join(args)} 失败：{_stderr(result)}")
+    return result.stdout
+
+
+def at_revision(path: str, revision: str) -> str | None:
+    """The file as it stood at `revision`, or None when it did not exist there.
+
+    `changed_manuscripts` has already made git read `revision`, so a revision git cannot
+    resolve is refused before this point: what is left is a path that commit does not
+    hold, which is exactly the new-file case.
+    """
+    try:
+        _git("cat-file", "-e", f"{revision}:{path}")
+    except CannotCompare:
+        return None
+    return _git("show", f"{revision}:{path}", timeout=GIT_TIMEOUT_S)
+
+
+def manuscript_pathspec(root: str | None) -> str:
+    """The manuscript to compare, as a path git accepts: `--root` names a book, not a repo.
+
+    The manuscript comes from the book's own `[paths]`, the way every other script reads
+    it, so a `--root` that is not a book is refused here instead of quietly diffing a
+    directory that holds no manuscript and reporting "nothing changed".
+    """
+    if root:
+        book = os.path.abspath(root)
+        if os.path.basename(book) == "meta":  # a book keeps its identity in `meta/`
+            book = os.path.dirname(book)
+        try:
+            manuscript = _config.Config(book).manuscript_dir
+        except _config.ConfigError as exc:
+            raise CannotCompare(f"「{book}」不是一本书：{exc}") from exc
+    else:
+        manuscript = _config.MANUSCRIPT_DIR
+    if not os.path.isdir(manuscript):
+        raise CannotCompare(f"「{manuscript}」不是手稿目录")
+    top = repo_root()
+    try:
+        inside = os.path.commonpath([top, os.path.abspath(manuscript)]) == top
+    except ValueError:  # different drives or anchors: nothing to compare it against
+        inside = False
+    if not inside:
+        raise CannotCompare(f"「{manuscript}」不在 git 仓库「{top}」里，没有可比对的版本")
+    return os.path.relpath(manuscript, top)
+
+
+def losses(
+    before: dict[str, collections.Counter], after: dict[str, collections.Counter]
+) -> list[str]:
+    """Facts that were there and are not any more."""
+    out: list[str] = []
+    for kind, counts in before.items():
+        missing = counts - after[kind]
+        for token, count in sorted(missing.items()):
+            out.append(f"{kind} 减少：{token}（少 {count}）")
+    return out
+
+
+def paragraph_losses(before: str, after: str) -> list[str]:
+    """Paragraphs that came out with fewer sentences than they went in with.
+
+    Paired by position, and only while the two sides hold the same number of paragraphs:
+    a split adds one and a merge drops one, and either shifts every position after it, so
+    reading the shift as a loss would refuse the edit that lost nothing.
+    """
+    was, now = paragraphs(before), paragraphs(after)
+    if len(was) != len(now):
+        return []
+    out: list[str] = []
+    for index, (old, new) in enumerate(zip(was, now, strict=True), start=1):
+        missing = len(sentences(old)) - len(sentences(new))
+        if missing > 0:
+            lead = " ".join(new.split())[:30]
+            out.append(f"第 {index} 段少了 {missing} 句（现在开头是「{lead}」）")
+    return out
+
+
+def compare(repo_path: str, disk_path: str, revision: str) -> dict:
+    """One file's before/after: the reading, and anything it lost."""
+    old = at_revision(repo_path, revision)
+    new = _fsutil.read_text(disk_path)
+    if old is None:
+        return {"path": repo_path, "new": True}
+    before, after = inventory(old), inventory(new)
+    old_ratio, old_long, old_total = long_ratio(old)
+    new_ratio, new_long, new_total = long_ratio(new)
+    return {
+        "path": repo_path,
+        "long_before": round(old_ratio, 1),
+        "long_after": round(new_ratio, 1),
+        "sentences_before": old_total,
+        "sentences_after": new_total,
+        "paragraphs_before": len(paragraphs(old)),
+        "paragraphs_after": len(paragraphs(new)),
+        "lost": losses(before, after) + paragraph_losses(old, new),
+    }
+
+
+def changed_manuscripts(manuscript: str, revision: str) -> list[str]:
+    """Manuscript files that differ from `revision`, relative to the toolchain root."""
+    out = _git("diff", "--name-only", revision, "--", manuscript, timeout=GIT_TIMEOUT_S)
+    return [line.strip() for line in out.splitlines() if line.strip().endswith(".md")]
+
+
+def _repo_path(path: str) -> str:
+    """`path` as git prints it (from the repo root) turned into a filesystem path."""
+    return path if os.path.isabs(path) else os.path.join(repo_root(), path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="内容改写的前后比对：读数涨了，事实有没有掉")
+    parser.add_argument(
+        "--since", default="HEAD", metavar="REV", help="对照的 git 版本（默认 HEAD）"
+    )
+    parser.add_argument("--root", metavar="DIR", help="书籍目录，默认取配置")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        paths = changed_manuscripts(manuscript_pathspec(args.root), args.since)
+        if not paths:
+            print(f"自 {args.since} 起没有手稿改动")
+            return 0
+        rows = [compare(path, _repo_path(path), args.since) for path in paths]
+    except CannotCompare as exc:
+        print(f"error: {exc}")
+        return 2
+    failed = [row for row in rows if row.get("lost")]
+    if args.json:
+        print(json.dumps({"rows": rows, "ok": not failed}, ensure_ascii=False, indent=2))
+    else:
+        for row in rows:
+            name = os.path.basename(row["path"])
+            if row.get("new"):
+                print(f"{name}：新文件")
+                continue
+            print(
+                f"{name}：长句比 {row['long_before']}% → {row['long_after']}%"
+                f"（{row['sentences_before']} → {row['sentences_after']} 句，"
+                f"{row['paragraphs_before']} → {row['paragraphs_after']} 段）"
+            )
+            for line in row["lost"]:
+                print(f"   LOST {line}")
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

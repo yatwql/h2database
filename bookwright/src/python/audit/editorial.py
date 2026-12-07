@@ -518,7 +518,7 @@ SHAPE_MASKS = (
     (re.compile(rf"{_mdutil.FIGURE_LABEL}\s*[A-Z0-9]+-\d+[a-z]*"), "\u56fe\u00b7"),
     (re.compile(r"`[^`]*`"), "\u00b7"),
     (re.compile(r"[A-Za-z][A-Za-z0-9_.]{2,}"), "\u00b7"),
-    (re.compile(r"\d+(?:\.\d+)?"), "\u00b7"),
+    (_mdutil.NUMBER_RE, "\u00b7"),
 )
 SHAPE_MIN_CHARS = 5
 

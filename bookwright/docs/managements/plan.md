@@ -29,15 +29,15 @@
 
 #### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
 
-**现状**：全书长句比 26%，`prose_quality` 只给全书总分（77.3 < 80），于是**附录 A 63.2%**、`ch1-2` 39.2%、`ch3` 35.9% 被平均掉，看不到。
+**现状**：逐章读数已进 `prose_quality`（每章一行），红线取 `style.json [prose] chapter_long_ratio_max`，各章记录在 `books/<书标识>/baselines/prose_chapters.json` 且只许降。已完成首批拆句（`ch6-2`，读数与改动见该章 long-ratio 记录），全书综合仍低于目标，其余章按门禁的逐章表排序推进
 
-**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，从附录 A（63.2%）与 `ch1-2`（39.2%）开始，逐章改完复跑。
+**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，每次从门禁排名最差的章开始（今日是 `ch6-2`），改完复跑。
 
 **验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
 
 **前置**：无
 
-**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
+**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、`baselines/prose_chapters.json`、手稿（逐章读数最差的那一章）。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 

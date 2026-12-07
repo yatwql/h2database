@@ -509,6 +509,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
 | `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄，以及无框图形。 |
 | `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作。 |
+| `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
 | `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |

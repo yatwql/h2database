@@ -216,6 +216,8 @@ TABLE_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
 # copy left the other reading the old convention.
 LIST_ITEM_PREFIX_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
 SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
+# a number, before anything counts them: one definition for the whole toolchain
+NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 FENCE_OPEN_RE = re.compile(r"^\s*```(\w*)\s*$")
 GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
 CHAPTER_REF_RE = re.compile(r"第(\d+)章")

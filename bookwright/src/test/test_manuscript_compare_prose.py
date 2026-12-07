@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""compare_prose: a rewrite may lower the reading, it may not lower what the prose says."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import _fixture
+
+TAGS = ("layer:manuscript", "tier:fast")
+
+_fixture.ensure_tools_path()
+
+# The chapter a run is judged on, in the fixture book and in the real one: a case that
+# touches prose writes the copy under a temp root and reads the real file only to prove
+# it was left alone.
+FIXTURE_CHAPTER = os.path.join("data", "manuscript", "ch1-test.md")
+REAL_CHAPTER = os.path.join(_fixture.BOOK_ROOT, "manuscript", "ch6-2-storage-algorithms.md")
+
+# A paragraph of the fixture chapter, and the same paragraph with one sentence gone.
+TWO_SENTENCES = "正文一段。详见第2章《测试章节》。"
+ONE_SENTENCE = "正文一段。"
+
+
+def git(root: str, *args: str) -> None:
+    """One git call in the fixture repository; a failure is a case failure, not a skip."""
+    done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise AssertionError(f"git {' '.join(args)} 失败：{done.stderr.strip()}")
+
+
+class InventoryTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "compare_prose")
+
+    def test_a_split_sentence_keeps_everything_it_carried(self):
+        before = (
+            "`MVStore.commit` 在 `MVStore.java:412-460` 写入 3 个 chunk，通常一次提交只落一个版本。"
+        )
+        after = (
+            "`MVStore.commit` 在 `MVStore.java:412-460` 写入 3 个 chunk。通常一次提交只落一个版本。"
+        )
+        self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
+
+    def test_a_dropped_hedge_is_a_loss(self):
+        before = "写入通常只有一次。"
+        after = "写入只有一次。"
+        self.assertTrue(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)))
+
+    def test_a_dropped_identifier_is_a_loss(self):
+        before = "`MVStore` 与 `MVMap` 都写入同一文件。"
+        after = "两者都写入同一文件。"
+        lost = self.mod.losses(self.mod.inventory(before), self.mod.inventory(after))
+        self.assertEqual(len(lost), 2, lost)
+
+    def test_code_fences_are_not_part_of_the_comparison(self):
+        before = "正文。\n\n```java\n`Only.In.Code`\n```\n"
+        after = "正文。\n"
+        self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
+
+    def test_the_reading_matches_the_gate_measure(self):
+        ratio, long_sentences, total = self.mod.long_ratio("短句。" + "很长的句子" * 20 + "。")
+        self.assertEqual(long_sentences, 1)
+        self.assertEqual(total, 1)
+        self.assertAlmostEqual(ratio, 100.0)
+
+    def test_splitting_a_long_sentence_lowers_the_reading(self):
+        before = "这一段由两个分句组成" + "，" + "很长" * 25 + "。"
+        after = "这一段由两个分句组成。很长的第二个分句。"
+        self.assertLess(self.mod.long_ratio(after)[0], self.mod.long_ratio(before)[0])
+
+
+class QualifierTest(unittest.TestCase):
+    """`约` is a hedge only before a quantity; 约束 and its relatives are not hedges at all."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "compare_prose")
+
+    def test_a_constraint_is_not_a_hedge(self):
+        self.assertEqual(self.mod.HEDGE.findall("约束、约定、制约、契约"), [])
+        before = "写入顺序受约束。"
+        after = "写入顺序受限制。"
+        self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
+
+    def test_an_approximation_is_still_a_hedge(self):
+        self.assertIn("约", self.mod.HEDGE.findall("约 30 行"))
+        self.assertIn("约", self.mod.HEDGE.findall("约30块"))
+
+    def test_a_dropped_strength_word_is_a_loss(self):
+        before = "所有块分配都要经过它。"
+        after = "块分配要经过它。"
+        self.assertTrue(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)))
+
+
+class ParagraphTest(unittest.TestCase):
+    """The loss a sentence count cannot show: the paragraph came back shorter."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "compare_prose")
+
+    def test_a_paragraph_that_lost_a_sentence_is_reported(self):
+        before = "第一句写在这里。第二句写在这里。\n\n第三句写在这里。\n"
+        after = "第一句写在这里。\n\n第三句写在这里。\n"
+        lost = self.mod.paragraph_losses(before, after)
+        self.assertEqual(len(lost), 1, lost)
+        self.assertIn("第 1 段少了 1 句", lost[0])
+
+    def test_a_paragraph_split_in_two_is_not_a_loss(self):
+        before = "第一句写在这里。第二句写在这里。\n\n第三句写在这里。\n"
+        after = "第一句写在这里。\n\n第二句写在这里。\n\n第三句写在这里。\n"
+        self.assertEqual(self.mod.paragraph_losses(before, after), [])
+
+
+class ComparisonRunTest(unittest.TestCase):
+    """`main()`'s verdict on a book in a throwaway repository, never on the real manuscript."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="compare-prose-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.root = _fixture.build_book(self.tmp)
+        git(self.root, "init", "-q")
+        git(self.root, "add", "-A")
+        git(
+            self.root,
+            "-c",
+            "user.name=compare-prose",
+            "-c",
+            "user.email=compare-prose@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-q",
+            "-m",
+            "fixture book",
+        )
+        self.chapter = os.path.join(self.root, FIXTURE_CHAPTER)
+
+    def rewrite(self, old: str, new: str) -> None:
+        """Edit the fixture chapter the way a prose rewrite would, and nothing else."""
+        with open(self.chapter, encoding="utf-8") as fh:
+            text = fh.read()
+        assert old in text, old
+        with open(self.chapter, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(old, new, 1))
+
+    def run_main(self, *args: str) -> tuple[int, str]:
+        return _fixture.run_inproc(self.root, "compare_prose.py", *args)
+
+    def test_an_untouched_book_says_nothing_changed(self):
+        code, out = self.run_main("--root", self.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("没有手稿改动", out)
+        self.assertNotIn("error:", out)
+
+    def test_an_unknown_revision_is_not_a_pass(self):
+        code, out = self.run_main("--root", self.root, "--since", "no-such-revision")
+        self.assertEqual(code, 2, out)
+        self.assertIn("error:", out)
+        self.assertNotIn("没有手稿改动", out)
+
+    def test_a_root_that_is_not_a_book_is_not_a_pass(self):
+        empty = os.path.join(self.tmp, "not-a-book")
+        os.makedirs(empty, exist_ok=True)
+        code, out = self.run_main("--root", empty)
+        self.assertEqual(code, 2, out)
+        self.assertIn("error:", out)
+        self.assertNotIn("没有手稿改动", out)
+
+    def test_a_book_from_another_tree_has_no_revision_to_compare(self):
+        elsewhere = tempfile.mkdtemp(prefix="compare-prose-elsewhere-")
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        other = _fixture.build_book(os.path.join(elsewhere, "book"))
+        code, out = self.run_main("--root", other)
+        self.assertEqual(code, 2, out)
+        self.assertIn("不在 git 仓库", out)
+        self.assertNotIn("没有手稿改动", out)
+
+    def test_a_relative_root_is_read_from_the_callers_directory(self):
+        self.rewrite(TWO_SENTENCES, TWO_SENTENCES + "这一句是新加的观察。")
+        untouched = _fixture.digest(REAL_CHAPTER)
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(os.path.dirname(self.root))
+        code, out = self.run_main("--root", os.path.basename(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("ch1-test.md", out)
+        self.assertNotIn(os.path.basename(REAL_CHAPTER), out)
+        self.assertEqual(_fixture.digest(REAL_CHAPTER), untouched)
+
+    def test_a_paragraph_that_lost_a_sentence_stops_the_run(self):
+        self.rewrite(TWO_SENTENCES, ONE_SENTENCE)
+        code, out = self.run_main("--root", self.root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("LOST", out)
+        self.assertIn("段少了 1 句", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
