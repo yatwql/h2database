@@ -39,15 +39,15 @@
 
 **事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、手稿附录 A 与 `ch1-2`。
 
-#### `plan-49` 923 条绘图瑕疵逐文件清零
+#### `plan-49` 绘图瑕疵：先把判据换成结构式的，再逐文件清零
 
-**现状**：`readability` 报 **923 条 box-drawing 闭合警告**，全部计入 `accepted`——边框不闭合、列宽不齐、表格被劈开这类肉眼可见的缺陷被写成了基线。
+**现状**：`readability` 报 923 条 box-drawing 警告并全部计入 `accepted`，但实测这 923 条来自「整个围栏内角字号计数差」，多框流程图天然不等；逐行核对，同一行内角字不配对的有 **0 处**。按结构判（开框须同列收框、上下边框列宽一致）得到 139 + 91 处候选。判据不改就清零，只能靠改坏图达成（`rf-232`）。
 
-**动作**：按文件当工单修（`ch3`、`ch1-2` 各 52 处起），每修完一个文件把该文件的 `accepted` 降到 0，并让门禁只减不增。
+**动作**：①`check_box_closure` 换成结构式两条：同行 `┌`/`┐`、`└`/`┘` 必须成对，每个 `┌…┐` 必须有同列的 `└…┘` 且右边界列一致；②按新判据逐文件修真实缺陷（列宽不齐优先），每修完一个文件把该文件 `accepted` 降到 0；③`accepted` 只减不增。
 
-**验收**：`readability` 的 box-drawing 警告总数归零；`accepted` 表收缩到空。
+**验收**：新判据下所有章节 0 处；`accepted` 表收缩到空。
 
-**前置**：无
+**前置**：无。
 
 **事实位**：`docs/plan/drawing-defects/design.md`、`audit/readability.py`、`books/<书标识>/baselines/`。
 
