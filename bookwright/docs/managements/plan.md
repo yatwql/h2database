@@ -148,17 +148,6 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
 ## 已完成
 
-#### `plan-40` 门禁按职责分组：工具链的健康归工具链，书的内容归书
-
-**问题**：40 个门禁步骤只有「build / verify / deliver / print」这一维度，`make check` 一次跑完全部；于是内容门禁在工具链 CI 与 pre-commit 里一次都不跑，只能由作者在 TUI 里按一次键——书的内容是否正确，落在了用户身上。
-
-**动作**：`make.py` 增加 `CATEGORIES`（`toolchain` / `content` / `artifact` / `deliver` / `build`）与 `--category`；`check_architecture` 增加判据——每个步骤**必须且只能**属于一个类别；新增 `scripts/check-book.sh|ps1`（`build` 后跑 `content` 类别）与每本书自己的 CI 作业（`bookctl new` 生成 `.github/workflows/book-<书标识>-content.yml`）；TUI 的 `9` 改为「本书内容与产物」，工具链门禁交回 `scripts/check-*.sh` 与交付流程。
-
-**验收**：`make.py check --category content|artifact|toolchain` 各自跑对应步骤；`check_architecture` 能判出「某步骤不属于任何类别」与「属于多个类别」；`scripts/check-book.sh` 一条命令跑完一本书的内容门禁；每本书有独立 CI 作业；TUI 菜单 9 只剩内容自查 / 内容门禁 / 产物判据。
-
-**落地**：`CATEGORIES` + `steps_in()`/`category_of()` 与 `--category`（与 `--only` 取交集）；`check_architecture._category_problems()`；`scripts/check-book.sh|ps1`；`core/actions.content_check`/`artifact_check`；`core/menu` 的 quality 屏重排；`core/scaffold.write_content_workflow()`（新建书籍时生成该书的 CI 作业）；现有书籍补一份 `.github/workflows/book-<书标识>-content.yml`；工具链作业更名为 `bookwright`（`.github/workflows/bookwright.yml`）。
-
-
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
@@ -166,3 +155,4 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 - [`archived_plan.0.4.md`](../archive/v0.4/archived_plan.0.4.md) — 0.4
 - [`archived_plan.0.5.md`](../archive/v0.5/archived_plan.0.5.md) — 0.5
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
+- [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
