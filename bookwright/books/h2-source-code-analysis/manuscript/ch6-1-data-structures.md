@@ -29,7 +29,7 @@
 
 ## 6.1 B-Tree 索引
 
-本篇两个主责包的条件都写在源码里。`org.h2.result` 用 `assert` 守住行与列的数量，`org.h2.value` 把类型约束写成注释；下面这张表把它们一并列出，读实现时对照。
+本篇两个主责包的条件都写在源码里。`org.h2.result` 用 `assert` 守住行与列的数量。`org.h2.value` 把类型约束写成注释；下面这张表把它们一并列出，读实现时对照。
 
 <!-- generated:invariants -->
 
@@ -57,7 +57,7 @@
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
 <!-- /generated -->
 
-断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上，`LocalResult` 与 `SimpleResult` 当场停下，而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度，`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
+断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上。`LocalResult` 与 `SimpleResult` 当场停下，而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度。`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
 
 本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
@@ -73,7 +73,7 @@
 
 <!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条），其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条）。其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
 
 | 入口 | 源码坐标 |
 | --- | --- |
@@ -135,7 +135,7 @@ B+Tree 相比普通 B-Tree 的区别在于：所有数据仅在叶子节点存�
 2. 叶子节点可通过链表顺序遍历——范围查询只需一次找到起始叶子，然后沿链表遍历
 3. 缓存效率更高——内部节点更小，更多的路由信息可驻留缓存
 
-H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制使之适应 MVStore 的 append-only 存储模型。
+H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这一机制使之适应 MVStore 的 append-only 存储模型。
 
 **为什么使用二分查找定位键：**
 
@@ -522,7 +522,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
 
 ### 6.1.5 COW 写路径传播
 
-图 6-4 画出 COW 的写路径：`put` 只改叶子，改动沿父链逐层复制，最后一步才替换 RootReference。
+图 6-4 画出 COW 的写路径：`put` 只改叶子，改动沿父链逐层复制。最后一步才替换 RootReference。
 
 
 **图 6-4: COW 写路径传播示意图**
@@ -942,7 +942,7 @@ H2 选择 COW 的核心理由:
 
 **中位数分裂 vs. 其他分裂策略：**
 
-二分法分裂（`keyCount >> 1`）是最简单且最有效的策略。理论上 B-Tree 有多种分裂策略（如 5-5 分裂、百分比分裂），但中位数分裂保证了分裂后两端键数最多相差 1，树高度始终最优。
+二分法分裂（`keyCount >> 1`）是最简单且最有效的策略。理论上 B-Tree 有多种分裂策略（如 5-5 分裂、百分比分裂），但中位数分裂保证了分裂后两端键数最多相差 1。树高度始终最优。
 
 ```text
 分裂策略对比：
@@ -1252,7 +1252,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 单线程时 `N = 1`，公式退化为 `P(0) = 100%`，不存在重试。
 
-可伸缩性上限写在表里：`MVMap` 只有一个 CAS 点，写吞吐量因此受限。所有写线程竞争同一个 `AtomicReference<RootReference>`，MVStore 只能用批量提交压低 CAS 的频率来缓解，无法把这一点拆开。
+可伸缩性上限写在表里：`MVMap` 只有一个 CAS 点，写吞吐量因此受限。所有写线程竞争同一个 `AtomicReference<RootReference>`。MVStore 只能用批量提交压低 CAS 的频率来缓解，无法把这一点拆开。
 
 读侧不受这个上限影响：读线程拿的是 volatile 快照，不需要 CAS，两条路径的对比见图 6-7 与 §6.2.4。
 
@@ -1431,7 +1431,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 ### 6.2.5 写放大与内存开销
 
-图 6-9 把一次 `put` 在深度 3 的树里的内存开销逐项列开：每层各造一个新页，克隆的键值数组才是写放大的主要来源。
+图 6-9 把一次 `put` 在深度 3 的树里的内存开销逐项列开：每层各造一个新页。克隆的键值数组才是写放大的主要来源。
 
 
 **图 6-9: 写放大与内存开销示意图**
@@ -1633,7 +1633,7 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 
 ### 6.2.6 实现位置
 
-图 6-12 是 COW 写操作的完整调用链：`Page.copy()` 造副本、`compareAndSetRoot()` 换根，每一步都能对着源码坐标核。
+图 6-12 是 COW 写操作的完整调用链：`Page.copy()` 造副本、`compareAndSetRoot()` 换根。每一步都能对着源码坐标核。
 
 | 文件 | 类/方法 | 行号 | 职责 |
 |------|---------|------|------|
@@ -1741,7 +1741,7 @@ COW 写入从上层到底层的完整方法调用链：
     - MVStore 在 commit() 时最终持久化到磁盘
 ```
 
-表里 `compareAndSetRoot()` 那一行就是 COW 的原子提交点，整个方法只有一句 `compareAndSet`：
+表里 `compareAndSetRoot()` 那一行就是 COW 的原子提交点。整个方法只有一句 `compareAndSet`：
 
 ```java
 // MVMap.java:857-867
@@ -2030,7 +2030,7 @@ t4     put(k, v4):                         put(k, v4):
 
 MVCC（Multi-Version Concurrency Control）允许事务看到一致性快照，读写互不阻塞。H2 的实现基于 `VersionedValue` 包装器和 undo log，提供完整的 ACID 事务隔离。
 
-> **隔离级别说明**：TransactionStore 的默认隔离级别为 **READ_COMMITTED**，但 MVCC 实现同时提供了快照隔离（Snapshot Isolation）能力。在 READ_COMMITTED 级别下，每次 SQL 语句执行时创建新快照；在 REPEATABLE_READ 级别下，事务开始时创建快照，整个事务使用同一快照。因此，H2 的 MVCC 架构既支持标准的 READ_COMMITTED 语义，也具备 SI 的一致性读能力。
+> **隔离级别说明**：TransactionStore 的默认隔离级别为 **READ_COMMITTED**。但 MVCC 实现同时提供了快照隔离（Snapshot Isolation）能力。在 READ_COMMITTED 级别下，每次 SQL 语句执行时创建新快照；在 REPEATABLE_READ 级别下，事务开始时创建快照，整个事务使用同一快照。因此，H2 的 MVCC 架构既支持标准的 READ_COMMITTED 语义，也具备 SI 的一致性读能力。
 
 **MVCC 的设计目标：**
 
@@ -2415,7 +2415,7 @@ tx2: BEGIN (新事务)
 
 缓解手段有四条：缩短事务持有时间，压缩写操作与提交之间的间隔；批量写入，减少 CAS 次数；交给 `TxDecisionMaker` 自动重试；把热点键拆成多个子键。
 
-冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`，其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
+冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`。其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
 **图 6-19: 事务冲突检测与解决流程**
 ![图 6-19: 事务冲突检测与解决流程](assets/diagrams/fig-6-19.svg)
 <!-- ascii-fallback -->
@@ -2761,7 +2761,7 @@ public abstract class VersionedValue<T> {
     protected VersionedValue() {}
 ```
 
-两个哨兵常量代表“没有条目”与“没有操作”，子类要做的只有存值，并覆盖 `isCommitted()` 与 `getOperationId()` 两处判断。
+两个哨兵常量代表“没有条目”与“没有操作”。子类要做的只有存值，并覆盖 `isCommitted()` 与 `getOperationId()` 两处判断。
 
 **MVCC 事务操作的核心调用链：**
 
@@ -3066,7 +3066,7 @@ undo log vs. 多版本存储 (MVTO) 对比：
 本章讲了三个基础算法，它们是后面存储与查询算法的共同前提：
 
 - **B-Tree**：靠多路分支与平衡策略实现高效的键值查找和范围扫描，是索引结构的骨架。
-- **Copy-on-Write**：与 B-Tree 结合，使 MVStore 在无锁读的同时管理版本，这是高并发读性能的来源。
+- **Copy-on-Write**：与 B-Tree 结合，使 MVStore 在无锁读的同时管理版本。这是高并发读性能的来源。
 - **MVCC**：在事务层面提供读写不互斥的隔离保证，行级版本链是它的实现形式。
 
 - 理解这三者，才能读懂后续章节里「为什么读不需要锁」和「旧版本什么时候清」这类设计。
@@ -3080,7 +3080,7 @@ undo log vs. 多版本存储 (MVTO) 对比：
 
 - **误区**：COW 的复制代价等于树高，所以备份与压缩这类「复制整棵树」的操作也按 O(log N) 估算。
   **为什么**：按路径复制只属于单键写入那一类；`MVStore.compact` 调 `MVMap.copyFrom` 逐层复制全部页面（`MVMap.java:1171`），耗时随数据量走。
-  它还依赖「incomplete 页面不落盘」的取巧：复制过程中产生的 chunk 一个都回收不得，否则目标库会引用到已删的页（`MVStore.java:419`）。
+  它还依赖「incomplete 页面不落盘」的取巧：复制过程中产生的 chunk 一个都回收不得。否则目标库会引用到已删的页（`MVStore.java:419`）。
 
 - **误区**：快照读不占资源，拿到根引用之后放多久都能继续读。
   **为什么**：MVStore 对版本记帐——`MVStore.registerVersionUsage()` 给当前版本挂一个使用者计数（`MVStore.java:1814`），计数归零之后该版本的页面才会被判为可丢。

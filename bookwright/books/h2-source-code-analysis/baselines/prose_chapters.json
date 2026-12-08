@@ -8,11 +8,11 @@
   "chapters": {
     "appendix-a-case-studies.md": 22.4,
     "appendix-b-version-changes.md": 16.7,
-    "ch1-2-architecture.md": 25.6,
+    "ch1-2-architecture.md": 17.8,
     "ch11-12-guide-summary.md": 21.9,
     "ch3-packages.md": 21.3,
     "ch4-5-modules-processes.md": 21.5,
-    "ch6-1-data-structures.md": 23.9,
+    "ch6-1-data-structures.md": 17.1,
     "ch6-2-storage-algorithms.md": 19.6,
     "ch6-3-query-algorithms.md": 20.8,
     "ch7-sql-execution.md": 21.8,
