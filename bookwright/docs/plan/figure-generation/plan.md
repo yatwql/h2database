@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：本主题的分步实施与验收；设计与取舍见同目录 `design.md`
 
-状态：待排期（对应 `docs/managements/plan.md` 的 `plan-53`）
+状态：已完成（`plan-53`；验收见 `docs/managements/plan.md` 的已完成表）
 
 ## 动作
 

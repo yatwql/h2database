@@ -57,6 +57,10 @@ KNOWN = {
         "audit/figure_facts.py",
         "跨类型却带单文件出处的图为存量，每文件计数（棘轮，只许降）",
     ),
+    "figure-citations.json": (
+        "audit/content_contract.py",
+        "正文没有提到图的存量，每文件计数（棘轮，只许降）",
+    ),
     "figure-refs.json": (
         "audit/content_contract.py",
         "正文图引用不写「如图 X-M 所示」的存量，每文件计数（棘轮，只许降）",

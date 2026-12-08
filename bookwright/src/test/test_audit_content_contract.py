@@ -30,6 +30,19 @@ FIGURE = "**图 {chapter}-{number}: {title}**\n\n```text\n{body}\n```\n\n"
 PROSE = "如图 {chapter}-{number} 所示，这里解释一下。\n\n"
 
 
+def write_citation_baseline(root: str, cc, files: dict[str, int] | None = None) -> None:
+    """Record the figure-citation ratchet: the state the checks below must not trip over."""
+    counts = cc.citation_counts(cc.citation_problems(cc.figures())) if files is None else files
+    path = os.path.join(root, "data", "baselines", "figure-citations.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(
+            {"schema": 1, "gate": "content_contract", "kind": "counts", "files": counts},
+            handle,
+            ensure_ascii=False,
+        )
+
+
 class ContractTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -125,6 +138,9 @@ class ContractTest(unittest.TestCase):
 
     def test_strict_is_what_fails_and_default_is_advisory(self):
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
+        # the citation ratchet is what fails on its own; with it recorded, every other
+        # finding waits for --strict
+        write_citation_baseline(self.root, self.mod)
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
 
@@ -302,12 +318,72 @@ class ReferenceFormTest(unittest.TestCase):
     def test_a_count_equal_to_the_baseline_passes(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         self.write_baseline(self.cc.reference_counts(self.cc.reference_form_problems()))
+        write_citation_baseline(self.root, self.cc)  # this case is about the other ratchet
         self.assertEqual(self.cc.main([]), 0)
 
     def test_a_count_above_the_baseline_fails(self):
         self.chapter("图 1-1 所示，这里解释一下。\n")
         counts = self.cc.reference_counts(self.cc.reference_form_problems())
         counts[self.name] -= 1  # the baseline was written before the prose added a variant
+        self.write_baseline(counts)
+        self.assertEqual(self.cc.main([]), 1)
+
+
+class CitationTest(unittest.TestCase):
+    """A figure the prose never names is reported, counted per manuscript file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        self.name = os.path.basename(
+            [path for path in self.config.chapter_files() if "ch1" in path][0]
+        )
+
+    def chapter(self, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def picture(self, number: int = 1) -> str:
+        """A caption with its picture line: two mentions of the number, neither prose."""
+        return (
+            f"**图 1-{number}: 甲**\n\n"
+            f"![图 1-{number}: 甲](assets/fig-1-{number}.svg)\n"
+            "<!-- ascii-fallback -->\n```text\n图\n```\n\n"
+        )
+
+    def uncited(self) -> list[int]:
+        return [
+            item["number"]
+            for item in self.cc.citation_problems(self.cc.figures())
+            if os.path.basename(item["path"]) == self.name
+        ]
+
+    def write_baseline(self, files: dict[str, int]) -> None:
+        write_citation_baseline(self.root, self.cc, files)
+
+    def test_a_pictured_figure_nobody_mentions_is_reported(self):
+        # the picture line repeats the caption, so counting the file never saw this
+        self.chapter(self.picture())
+        self.assertEqual(self.uncited(), [1])
+
+    def test_a_pictured_figure_the_prose_names_once_passes(self):
+        self.chapter(self.picture() + "分界键把键空间切成叶子区段，如图 1-1 所示。\n")
+        self.assertEqual(self.uncited(), [])
+
+    def test_a_count_equal_to_the_baseline_passes(self):
+        self.chapter(self.picture())
+        self.write_baseline(self.cc.citation_counts(self.cc.citation_problems(self.cc.figures())))
+        self.assertEqual(self.cc.main([]), 0)
+
+    def test_a_count_above_the_baseline_fails(self):
+        self.chapter(self.picture())
+        counts = self.cc.citation_counts(self.cc.citation_problems(self.cc.figures()))
+        counts[self.name] -= 1  # the baseline was written before the figure lost its lead
         self.write_baseline(counts)
         self.assertEqual(self.cc.main([]), 1)
 

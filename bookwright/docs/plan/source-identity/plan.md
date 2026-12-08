@@ -3,7 +3,7 @@
 > 软件：bookwright — 源码分析成书工具 v0.8-dev
 > 版本：v0.8-dev
 > 定位：本主题的动作与验收；论证与取法见同目录的 `design.md`
-> **状态：待排期**——只有设计与台账（`plan-52`）；代码、配置与 `source-inventory.json` 均未改动
+> **状态：已完成**——摘要、带戳读数与用例均已落地；验收见 `docs/managements/plan.md` 的已完成表
 
 ## 1. 动作
 

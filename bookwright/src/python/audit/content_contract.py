@@ -10,6 +10,12 @@ A reference in prose has one accepted form, `如图 X-M 所示`. Every other spe
 finding, and the count is a ratchet over `baselines/figure-refs.json`: reviewing a
 chapter lowers its number, prose that adds a variant raises it and fails the run.
 
+A figure counts as cited when a prose sentence names it, not when the file does: its
+caption and the picture line under it both read `图 N-M`, so counting the file made every
+pictured figure look cited and only an ASCII-only one could ever be reported. The count
+is a ratchet over `baselines/figure-citations.json` too — a chapter's number may fall,
+never rise.
+
 Advisory by default — the manuscript is the author's, and a mass renumber is a review
 decision. `--strict` turns the same findings into a failure for whoever is doing that
 review; the reference-form ratchet fails on its own, because a rise is new prose and
@@ -400,13 +406,23 @@ def _clause(text: str, at: int) -> str:
     return " ".join(sentence.split())[:60]
 
 
-def reference_counts(rows: list[dict]) -> dict[str, int]:
-    """Variant references per manuscript file: the key the baseline records."""
+def _per_file(rows: list[dict]) -> dict[str, int]:
+    """Findings per manuscript file, keyed by the name a baseline records."""
     counts: dict[str, int] = {}
     for row in rows:
         name = os.path.basename(row["path"])
         counts[name] = counts.get(name, 0) + 1
     return counts
+
+
+def reference_counts(rows: list[dict]) -> dict[str, int]:
+    """Variant references per manuscript file: the key the baseline records."""
+    return _per_file(rows)
+
+
+def citation_counts(rows: list[dict]) -> dict[str, int]:
+    """Uncited figures per manuscript file: the key the citation baseline records."""
+    return _per_file(rows)
 
 
 def accepted_references() -> dict[str, int]:
@@ -424,16 +440,55 @@ def reference_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[st
     ]
 
 
+# ── 每张图都要有一句正文引导 ─────────────────────────────────────────────
+# A figure nobody mentions in prose is a drawing the reader arrives at without being told
+# what to look for. The count is a ratchet over `baselines/figure-citations.json`, the
+# same shape the reference form uses: a chapter's number may fall, never rise.
+CITATION_BASELINE = "figure-citations"
+
+
+def accepted_citations() -> dict[str, int]:
+    """The uncited figures this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(CITATION_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def citation_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose uncited figures exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 张 > 已接受 {accepted.get(name, 0)} 张"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
+
+
 def citation_problems(found: list[Figure]) -> list[dict]:
-    """Every figure should be cited at least once, outside fences."""
-    text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
+    """Every figure whose prose never names it, one finding each.
+
+    The prose view, not the file: a caption and the picture line under it each read
+    `图 N-M`, so counting the raw text made every pictured figure look cited — 572 of 573
+    were exempt by construction, and only an ASCII-only figure could be reported at all.
+    What this asks is the reader's question: is there a sentence that introduces it. The
+    reference is `REFERENCE_RE`, the same pattern the form and dangling checks read, so
+    the three cannot disagree about what naming a figure is.
+    """
+    prose = "\n".join(
+        text for path in chapters_in_order() for _first, text in prose_paragraphs(path)
+    )
+    named = {_split_id(match.group(1)) for match in REFERENCE_RE.finditer(prose)}
     uncited: list[dict] = []
-    for _path, chapter, number, title in found:
-        pattern = re.compile(rf"图 {chapter}-{number}(?!\d)")
-        if len(pattern.findall(text)) <= 1:  # the caption itself is one
-            uncited.append(
-                {"kind": "UNCITED", "chapter": chapter, "number": number, "detail": title[:40]}
-            )
+    for path, chapter, number, title in found:
+        if (chapter, number) in named:
+            continue
+        uncited.append(
+            {
+                "kind": "UNCITED",
+                "path": path,
+                "chapter": chapter,
+                "number": number,
+                "detail": title[:40],
+            }
+        )
     return uncited
 
 
@@ -470,13 +525,19 @@ def check() -> dict:
     references = reference_form_problems()
     counts = reference_counts(references)
     accepted = accepted_references()
+    uncited = citation_problems(found)
+    citation_rows = citation_counts(uncited)
+    accepted_citations_rows = accepted_citations()
     return {
         "figures": len(found),
         "order": order_problems(found),
         "sources": source_problems(found, bodies),
         "detached": detached_problems(found, figure_gap()),
         "lead_dup": lead_dup_problems(),
-        "uncited": citation_problems(found),
+        "uncited": uncited,
+        "citation_counts": citation_rows,
+        "accepted_citations": accepted_citations_rows,
+        "citation_rises": citation_rises(citation_rows, accepted_citations_rows),
         "dangling": dangling_problems(found),
         "references": references,
         "reference_counts": counts,
@@ -505,6 +566,11 @@ def render(report: dict) -> None:
         f"图引用形式  变体 {len(report['references'])} 处"
         f"（已接受 {sum(accepted.values())} 处，分章见 baselines/{REFERENCE_BASELINE}.json）"
     )
+    print(
+        f"正文引导    无引导句的图 {len(report['uncited'])} 张"
+        f"（已接受 {sum(report['accepted_citations'].values())} 张，"
+        f"分章见 baselines/{CITATION_BASELINE}.json）"
+    )
     print("=" * 72)
     for item in report["order"]:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
@@ -514,6 +580,8 @@ def render(report: dict) -> None:
         print(f"  [REFERENCE_FORM] {item['detail']}")
     for name in report["reference_rises"]:
         print(f"  图引用变体超出已接受：{name}")
+    for name in report["citation_rises"]:
+        print(f"  无引导句的图超出已接受：{name}")
     for item in report["lead_dup"][:10]:
         print(f"  [LEAD_DUP] {item['detail']}")
     for item in report["detached"][:10]:
@@ -540,9 +608,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         render(report)
-    # A rise is new prose that broke the one form, so it fails the run on its own; the
-    # other findings stay advisory until a review says `--strict`.
-    if report["reference_rises"]:
+    # A rise is new prose that broke the one form, or a figure nobody introduced, so it
+    # fails the run on its own; the other findings stay advisory until a review says
+    # `--strict`.
+    if report["reference_rises"] or report["citation_rises"]:
         return 1
     found = (
         len(report["order"])
