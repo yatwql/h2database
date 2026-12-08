@@ -317,7 +317,7 @@ optimize() 方法的 parse 参数影响
     │     │
     │     └── 后续操作:
     │           ├── bestPlan.removeUnusableIndexConditions()
-    │           ├── linkJoin(topFilter, ...)
+    │           ├── f2[i].addJoin(f2[i + 1], ...)
     │           └── 设置 PlanItem
     │
     └── getTopFilter() → 两种模式都返回配置好的 topFilter
@@ -392,6 +392,7 @@ TableFilter 数量
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:78-92 -->
                         │
   calculateBestPlan(isSelectCommand)
     │
@@ -543,26 +544,26 @@ Optimizer 核心对象关系图:
 │    │      │  │    bestPlan: Plan              ← 当前最优计划         │  │
 │    │      │  │    topFilter: TableFilter      ← 最优计划的头节点     │  │
 │    │      │  │    cost: double                ← 最优计划代价         │  │
-│    │      │  │                                 │                      │  │
-│    │      │  │  constants:                    │                      │  │
-│    │      │  │    MAX_BRUTE_FORCE_FILTERS = 7 │                      │  │
-│    │      │  │    MAX_BRUTE_FORCE        = 2000│                      │  │
-│    │      │  │    MAX_GENETIC            = 500│                      │  │
-│    │      │  └────────────────────────────────┼───────────────────────┘  │
-│    │      │                                   │                         │
-│    │      │  Optimizer.optimize()             │                         │
-│    │      │    │                              │                         │
-│    │      │    ├── calculateBestPlan()        │                         │
-│    │      │    │    │                         │                         │
-│    │      │    │    ├── 单表: testPlan()      │                         │
-│    │      │    │    ├── ≤7 表: bruteForceAll()│                         │
-│    │      │    │    └── ≥8 表: bruteForceSome │                         │
-│    │      │    │              + genetic()     │                         │
-│    │      │    │                              │                         │
-│    │      │    ├── 设置 topFilter 链          │                         │
-│    │      │    └── 设置 planItem              │                         │
-│    │      │                                   │                         │
-│    │      └───────────────────────────────────┘                         │
+│    │      │  │                                          │            │  │
+│    │      │  │  constants:                              │            │  │
+│    │      │  │    MAX_BRUTE_FORCE_FILTERS = 7           │            │  │
+│    │      │  │    MAX_BRUTE_FORCE        = 2000         │            │  │
+│    │      │  │    MAX_GENETIC            = 500          │            │  │
+│    │      │  └──────────────────────────────────────────┼─────────────┘ │
+│    │      │                                             │               │
+│    │      │  Optimizer.optimize()                       │               │
+│    │      │    │                                        │               │
+│    │      │    ├── calculateBestPlan()                  │               │
+│    │      │    │    │                                   │               │
+│    │      │    │    ├── 单表: testPlan()                │               │
+│    │      │    │    ├── ≤7 表: calculateBruteForceAll() │               │
+│    │      │    │    └── ≥8 表: calculateBruteForceSome()│               │
+│    │      │    │              + calculateGenetic()      │               │
+│    │      │    │                                        │               │
+│    │      │    ├── 设置 topFilter 链                    │               │
+│    │      │    └── 设置 planItem                        │               │
+│    │      │                                             │               │
+│    │      └─────────────────────────────────────────────┘               │
 │    │                                                                     │
 │    ├── optimizer.getTopFilter()  ← 获取最优计划头节点                   │
 │    │                                                                     │
@@ -644,7 +645,7 @@ Optimizer 核心对象关系图:
     │
     ├── 3. 计划落地
     │      ├── topFilter = bestPlan.filters[0]
-    │      ├── linkJoin(topFilter, bestPlan.filters[1..n])
+    │      ├── f2[i].addJoin(f2[i + 1], false, null)
     │      └── 设置每个 TableFilter 的 PlanItem
     │
     └── 4. 执行阶段
@@ -708,7 +709,7 @@ Optimizer 核心对象关系图:
   ├── 步骤 2: 汇总结果
   │     bestPlan = 代价最低的 Plan
   │     topFilter = bestPlan.filters[0]    ← 头节点
-  │     linkJoin(topFilter, ...)           ← 连接 TableFilter 链
+  │     f2[i].addJoin(f2[i + 1], ...)      ← 连接 TableFilter 链
   │     for each f in bestPlan.filters:
   │         f.setPlanItem(bestPlan.getItem(f))  ← 设置索引选择
   │
@@ -726,29 +727,29 @@ Optimizer 核心对象关系图:
 
 ```text
                         │
-  ┌────────────────────────────────────────────────────────────────────────┐
-  │  维度            暴力枚举             混合策略             遗传算法    │
-  ├────────────────────────────────────────────────────────────────────────┤
-  │  适用表数        ≤7                   ≥8                  ≥8          │
-  │  方法名          bruteForceAll()      bruteForceSome()    genetic()   │
-  │  搜索方式        完全枚举             部分枚举+贪心        随机变异     │
-  │  完备性          100%                 部分完备             不完备      │
-  │  时间复杂度      O(n!)               O(P(n,m)×n²)        O(500)      │
-  │  空间复杂度      O(n)                O(n)                O(n)        │
-  │  计划质量        全局最优             近似最优             近似最优    │
-  │  可提前终止      支持 (canStop)       支持 (canStop)       支持       │
-  ├────────────────────────────────────────────────────────────────────────┤
-  │                                                                        │
-  │  阈值控制:                                                              │
-  │    MAX_BRUTE_FORCE_FILTERS = 7   → 暴力枚举的最大表数                   │
-  │    MAX_BRUTE_FORCE        = 2000 → 混合策略的最大评估次数               │
-  │    MAX_GENETIC            = 500  → 遗传算法的最大迭代轮数               │
-  │                                                                        │
-  │  选择逻辑:                                                              │
-  │    表数 1   → 直接评估, 无排列组合                                      │
-  │    表数 2-7 → 暴力枚举全部排列                                          │
-  │    表数 ≥8  → 同时运行混合 + 遗传, 取最优                              │
-  └────────────────────────────────────────────────────────────────────────┘
+  ┌──────────────────────────────────────────────────────────────────────────────────────────┐
+  │  维度          暴力枚举                  混合策略                   遗传算法             │
+  ├──────────────────────────────────────────────────────────────────────────────────────────┤
+  │  适用表数      ≤7                        ≥8                         ≥8                   │
+  │  方法名        calculateBruteForceAll()  calculateBruteForceSome()  calculateGenetic()   │
+  │  搜索方式      完全枚举                  部分枚举+贪心              随机变异             │
+  │  完备性        100%                      部分完备                   不完备               │
+  │  时间复杂度    O(n!)                     O(P(n,m)×n²)               O(500)               │
+  │  空间复杂度    O(n)                      O(n)                       O(n)                 │
+  │  计划质量      全局最优                  近似最优                   近似最优             │
+  │  可提前终止    支持 (canStop)            支持 (canStop)             支持                 │
+  ├──────────────────────────────────────────────────────────────────────────────────────────┤
+  │                                                                                          │
+  │  阈值控制:                                                                               │
+  │    MAX_BRUTE_FORCE_FILTERS = 7   → 暴力枚举的最大表数                                    │
+  │    MAX_BRUTE_FORCE        = 2000 → 混合策略的最大评估次数                                │
+  │    MAX_GENETIC            = 500  → 遗传算法的最大迭代轮数                                │
+  │                                                                                          │
+  │  选择逻辑:                                                                               │
+  │    表数 1   → 直接评估, 无排列组合                                                       │
+  │    表数 2-7 → 暴力枚举全部排列                                                           │
+  │    表数 ≥8  → 同时运行混合 + 遗传, 取最优                                                │
+  └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 ### 8.1.8 提前终止机制决策树
 
@@ -765,6 +766,7 @@ Optimizer 核心对象关系图:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:99-105 -->
 canStop(x) 决策树                     x = 迭代次数
                                          │
   canStop(x)                             │
@@ -1450,6 +1452,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：T1–T4 假设表的连接顺序代价对比（示例 SQL 与行数，不对应源码声明） -->
                         │
   SQL: SELECT * FROM T1, T2, T3, T4
        WHERE T1.id = T2.ref_id
@@ -1503,6 +1506,8 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:115-151 -->
+省略：calculateBruteForceSome 自身与它的局部变量（bestPart、costNow、costPart、list）
                         │
   getMaxBruteForceFilters(10) 计算:
     │
@@ -1700,6 +1705,8 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:191-229 -->
+省略：shuffleAll 与两个方法的局部变量（a、j、s、temp）及返回的 true/false
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
   │  算子 1: shuffleTwo() — 随机交换两个位置                             │
@@ -1820,9 +1827,9 @@ Plan 对象的创建 → 评估 → 选择完整流程
   │  Optimizer.optimize()                                           │
   │    │                                                             │
   │    ├── 阶段 1: 策略选择                                            │
-  │    │     ├── tryBruteForce()     ← 表数 ≤7                       │
-  │    │     ├── tryBruteForceSome() ← 表数 8-10                    │
-  │    │     └── tryGenetic()        ← 表数 ≥11                     │
+  │    │     ├── calculateBruteForceAll()  ← 表数 ≤7                 │
+  │    │     ├── calculateBruteForceSome() ← 表数 8-10              │
+  │    │     └── calculateGenetic()        ← 表数 ≥11               │
   │    │                                                             │
   │    └── 阶段 2: 排列生成与 Plan 创建                                │
   │          │                                                       │
@@ -1947,6 +1954,8 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/Plan.java:106-152 -->
+省略：invalidPlan、tableFilter
                         │
   Plan 排列: [T3, T1, T2]  (假设 3 表连接)
                         │
@@ -2045,6 +2054,8 @@ public class PlanItem {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/Plan.java:106-152 -->
+省略：invalidPlan
 Plan.calculateCost()
   │
   ├── cost = 1
@@ -2228,6 +2239,7 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/PlanItem.java:19-24 -->
 PlanItem 对象结构:
 
 ┌─────────────────────────────────────────────────────────────────┐
@@ -2293,7 +2305,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
                         │
   执行顺序 (自上而下):
                         │
-  TopFilter (驱动表 T1)
+  topFilter (驱动表 T1)
     │
     ├── PlanItem: cost=10, index=IDX_T1_A
     │     └── cursor.find() → 使用 IDX_T1_A 定位
@@ -2332,6 +2344,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/Plan.java:106-152 -->
                         │
   输入: Plan 对象 (包含 filters 排列顺序和 condition)
                         │
@@ -2481,6 +2494,8 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 
 ```text
+<!-- 源：org/h2/table/TableFilter.java:212-281 -->
+省略：局部变量（columns、id、item1、len、sortOrder）
 TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCommand)
   │
   ├── 1. 构建 masks 数组
@@ -2530,6 +2545,8 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/TableFilter.java:212-281 -->
+省略：局部变量（columns、id、item1、len、sortOrder）
                         │
   TableFilter.getBestPlanItem(session, filters, filterIndex, ...)
     │
@@ -2628,6 +2645,8 @@ IndexCondition 类型与掩码取值
 
 
 ```text
+<!-- 源：org/h2/index/IndexCondition.java:44-68 -->
+省略：END、RANGE、ALWAYS_FALSE（本图只用到等值与范围起始两个掩码）
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
   │
   ├── T1 的 IndexConditions:
@@ -2691,6 +2710,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例表上各类索引的代价估算（表与索引名为示例） -->
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
   │  索引类型           查询条件                  代价估算              │
@@ -2722,6 +2742,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例表 TEST 的值分布与选择率 -->
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
   │  表 TEST (10000 行)                                                  │
@@ -2768,6 +2789,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例表 TEST 上的一次索引选择（索引名为示例） -->
 索引选择过程
   │
   Table: TEST (10000 行)
@@ -2847,6 +2869,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 
 ```text
+<!-- 示意：覆盖扫描免回表的示例查询 -->
 查询: SELECT name FROM test WHERE name = 'John'
 索引: IDX_NAME(name)        ← name 列在索引中
       └── 无需回表，直接从索引读取
@@ -2905,6 +2928,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例表上的掩码算术（IDX_* 为示例索引，掩码值取自 IndexCondition 常量） -->
 索引条件掩码匹配过程
 
                         │
@@ -2974,6 +2998,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：条件类型与掩码值的对应关系（掩码值取自 IndexCondition 常量） -->
                         │
   不同条件类型的匹配效果排序:
                         │
@@ -3015,6 +3040,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例索引的代价比较（索引名与代价为示例） -->
 索引代价比较 (表 TEST, 10000 行)
                         │
   ┌───────────────────────────────────────────────────────────┐
@@ -3069,6 +3095,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：示例订单查询的索引选择（表、索引与代价为示例） -->
                         │
   案例: 订单查询
     SELECT * FROM orders
@@ -3113,6 +3140,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三种数据访问方式的 I/O 对比（示例查询） -->
 索引覆盖扫描 vs 回表访问
 
 场景 1: 索引覆盖扫描 (无需回表)
@@ -3184,6 +3212,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：覆盖索引判定与收益量化（示例查询与示例索引） -->
                         │
   查询: SELECT a, b FROM test WHERE a = 1 AND c > 5
                         │
@@ -3413,6 +3442,7 @@ TableFilter JOIN 链表结构与执行模型
 
 
 ```text
+<!-- 示意：索引条件与过滤条件的分工（示例表 TEST） -->
 表 TEST: 10000 行, 索引 IDX_NAME(name)
 查询: SELECT * FROM TEST WHERE name = 'John' AND status = 'ACTIVE'
   │
@@ -3475,6 +3505,8 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/TableFilter.java:442-527 -->
+省略：joinConditionOk
                         │
                         ▼
   ┌────────────────┐
@@ -3553,6 +3585,8 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/TableFilter.java:442-527 -->
+省略：joinConditionOk
                         │
   场景 1: 正常扫描 (有数据)
                         │
@@ -3619,6 +3653,8 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/table/TableFilter.java:442-527 -->
+省略：joinConditionOk
 3 表 Nested Loop Join 执行模型 (T1 → T2 → T3)
                         │
   外层循环 (T1):        │   中层循环 (T2):        │   内层循环 (T3):
@@ -4114,6 +4150,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：EXPLAIN 输出格式解读（示例查询，idx_ref 为示例索引名） -->
                         │
   EXPLAIN SELECT t.name FROM test t WHERE t.id = 1;
                         │
@@ -4373,6 +4410,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：EXPLAIN 输出与索引注释解读（示例表与示例索引） -->
 EXPLAIN 输出解读
 
 示例 1: 全表扫描
@@ -4447,6 +4485,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：EXPLAIN 索引注释的常见场景（示例表与示例索引） -->
                         │
   输出格式: /* schema.table.索引名 */
                         │
@@ -4509,9 +4548,8 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
   ┌──────────────────────────▼─────────────────────────────────┐
   │  阶段 2: 语义分析                                           │
   │  Select.init()                                              │
-  │    ├── expandSelectList()   ← 展开 SELECT *                 │
+  │    ├── expandColumnList()   ← 展开 SELECT *                 │
   │    ├── mapColumns()         ← 列名绑定到 TableFilter        │
-  │    ├── resolveTypes()       ← 确定每列的数据类型            │
   │    └── createIndexConditions() ← 提取索引可用条件           │
   └──────────────────────────┬─────────────────────────────────┘
                              │
@@ -4790,7 +4828,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
   │  ┌────────────────────────────────────────────────────────┐  │
   │  │  Step 6: 结果组装                                      │  │
   │  │    topFilter = bestPlan.filters[0]                     │  │
-  │  │    linkJoin(topFilter, T2, T3)                         │  │
+  │  │    f2[i].addJoin(f2[i + 1], false, null)              │  │
   │  │    for each f: f.setPlanItem(planItem)                 │  │
   │  │    输出: topFilter → T2 → T3 (已配置索引和条件)        │  │
   │  └────────────────────────────────────────────────────────┘  │
@@ -4827,7 +4865,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
     │ Parser 解析
     ▼
   抽象语法树 (AST)
-    │ Select.init() → mapColumns() → resolveTypes()
+    │ Select.init() → mapColumns()
     ▼
   Prepared Select 对象
     │ createIndexConditions()
@@ -4839,7 +4877,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
     │ plan.calculateCost() → 遍历 allFilters
     ▼
   PlanItem[] (每个表的最优索引和代价)
-    │ setPlanItem() + linkJoin()
+    │ setPlanItem() + addJoin(...)
     ▼
   可执行计划 (topFilter → T2 → T3 ...)
     │ Select.queryWithoutCache()

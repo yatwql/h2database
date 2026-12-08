@@ -409,10 +409,6 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "8-50",
-    "file": "ch8-query-optimizer.md"
-   },
-   {
     "figure": "8-53",
     "file": "ch8-query-optimizer.md"
    },
@@ -2378,6 +2374,10 @@
    }
   ],
   "movable": [
+   {
+    "figure": "8-50",
+    "file": "ch8-query-optimizer.md"
+   },
    {
     "figure": "A-19",
     "file": "appendix-a-case-studies.md"
