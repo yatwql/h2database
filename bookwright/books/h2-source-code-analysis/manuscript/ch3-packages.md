@@ -1136,15 +1136,14 @@ Background Writer (后台 writer 线程):
 
 **图 3-24: 关系模型到 MVMap 的映射**
 
-```text
 <!-- 示意：关系模型到 MVMap 表示的对应（映射对照） -->
-关系模型                          MVMap 表示
-─────────────────────────────────────────────────────────────────
-MVTable (表)          →  一组命名前缀的 MVMap
-MVPrimaryIndex (主键)  →  MVMap<Long, Row>  (主键→行数据)
-MVSecondaryIndex (二级) →  MVMap<Value, Long> (索引键→主键)
-MVTable.lockRow        →  TransactionMap<Long, SearchRow>  (行ID→版本值, 行锁)
-```
+
+| 关系模型 | MVMap 表示 |
+| --- | --- |
+| MVTable (表) | 一组命名前缀的 MVMap |
+| MVPrimaryIndex (主键) | `MVMap<Long, Row>` (主键→行数据) |
+| MVSecondaryIndex (二级) | `MVMap<Value, Long>` (索引键→主键) |
+| MVTable.lockRow | `TransactionMap<Long, SearchRow>` (行ID→版本值, 行锁) |
 
 如图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。SQL INSERT 到 MVMap 的完整映射链如图 3-25 所示。
 
@@ -1768,27 +1767,28 @@ Value (抽象基类)
 
 **图 3-39: 常见类型转换矩阵**
 
-```text
 <!-- 示意：源类型到目标类型的转换矩阵（对照表） -->
-源类型 \ 目标类型    INTEGER   VARCHAR   DECIMAL   TIMESTAMP   BOOLEAN
-─────────────────────────────────────────────────────────────────────────
-INTEGER            ────     '42'      42.00    异常         42≠0→TRUE
-VARCHAR            parseInt  ────     新DECIMAL  parseTS     'true'→TRUE
-DECIMAL            longValue toString ────      异常        非0→TRUE
-TIMESTAMP          ｜       格式化    ｜        ────        异常
-BOOLEAN            1/0     'TRUE'    1.00      异常         ────
+
+| 源类型 \ 目标类型 | INTEGER | VARCHAR | DECIMAL | TIMESTAMP | BOOLEAN |
+| --- | --- | --- | --- | --- | --- |
+| INTEGER | ──── | '42' | 42.00 | 异常 | 42≠0→TRUE |
+| VARCHAR | parseInt | ──── | 新DECIMAL | parseTS | 'true'→TRUE |
+| DECIMAL | longValue | toString | ──── | 异常 | 非0→TRUE |
+| TIMESTAMP | ｜ | 格式化 | ｜ | ──── | 异常 |
+| BOOLEAN | 1/0 | 'TRUE' | 1.00 | 异常 | ──── |
 
 典型转换逻辑 (在 Value.convertTo 中实现):
-  INTEGER → VARCHAR:  ValueVarchar.get(stringCache = String.valueOf(integer))
-  VARCHAR → INTEGER:  ValueInteger.get(Integer.parseInt(string))
-  DECIMAL → INTEGER:  ValueInteger.get(bigDecimal.longValue())
-  BOOLEAN → INTEGER:  ValueInteger.get(boolean ? 1 : 0)
+
+- INTEGER → VARCHAR:  ValueVarchar.get(stringCache = String.valueOf(integer))
+- VARCHAR → INTEGER:  ValueInteger.get(Integer.parseInt(string))
+- DECIMAL → INTEGER:  ValueInteger.get(bigDecimal.longValue())
+- BOOLEAN → INTEGER:  ValueInteger.get(boolean ? 1 : 0)
 
 异常情况:
-  VARCHAR → INTEGER:  "abc" → NumberFormatException
-  TIMESTAMP → BOOLEAN: 语义不兼容, 抛出异常
-  NULL → ANY:  直接返回 ValueNull (空值传播)
-```
+
+- VARCHAR → INTEGER:  "abc" → NumberFormatException
+- TIMESTAMP → BOOLEAN: 语义不兼容, 抛出异常
+- NULL → ANY:  直接返回 ValueNull (空值传播)
 
 如图 3-39 所示，类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 

@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 10 项：P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-51**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 9 项：P2 3 项（**plan-44**、**plan-45**、**plan-47**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,26 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-51` 表格类图：表格就是表格，不再画成 ASCII 围栏
-
-**现状**：扫描类/评分类图（如 `ch6-3` 的适用场景评分矩阵）领在图注下，图的体是列对齐的 ASCII
-表格；放进 ```text 围栏后，表头里的「范围查询（Range Query）」这类术语不再计入 `editorial` 的
-`term_pairs`，一张图的排版选择可以压低一个内容读数。`_mdfigures.owned_fence` 已有
-`table-figure` 状态（图注下的 markdown 表格照旧算图），但本书绝大多数表格图仍是围栏。
-
-**动作**：逐章判断「图的体是表格还是画」：表格改 markdown 表格（图注、图号、每行值不变），
-画（框线、梯线、连线）继续留围栏；同时让 `figure_states`/`figure_manifest` 的 `table-figure`
-进入统计口径，并在 `docs/manuals/how-to-write.md` 写一句判据（什么算表格图）。
-
-**验收**：改动过的章 `editorial` 各元素不降、`term_pairs` 不因表格入围栏而下降；
-`captions`/`figure_facts`/`audit_ascii` 均绿；`src/python/manuscript/diagram_assets.py --regenerate`
-不会把表格图改回围栏。
-
-**前置**：无（`ch6-3` 的两张已按此改完，可当样本）
-
-**事实位**：`docs/plan/table-figures/`（本项判据与逐章清单）、`lib/_mdfigures.py`（`table-figure`）、`lib/figurequality.py`（`figure_states`）、
-`books/<书标识>/meta/figure-manifest.json`、`ch6-3` 的图 6-88 与图 6-90
 
 #### `plan-44` 图注动词化：把名词短语改成一句话
 
@@ -184,6 +164,8 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | plan-52 | 源码树的内容身份：`lib/_source_digest.py`（`路径:大小:内容sha256` 排序取 8 位，不依赖 git/mtime/遍历顺序）、`ingest/digest.py` 写 `source_digest`、`_source_state` 优先比内容身份并回落旧比较、`versions()` 与 `source_stamp()` 产出 `source=<版本>@<digest8>`、`status` 显示该戳、`version_consistency` 缺戳只报告 | 实测 `1a960c35`；用例钉住「声明版本不变而内容变了」（普通目录、无 git）、两次 digest 相同、缺戳不判红；93 passed，`architecture/script_contract/versions/file_length/content_depth/source_refs` 绿。设计在 `docs/plan/source-identity/` |
 
 | plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`，与两道审计同一份词汇）、生成器自写 `源：`/`示意：` 行（`lib/_mdfigures.figure_rows`，按 `ascii_max_cols` 折行）、插删图经 `lib/figurenumbers.py` 自动重编号并改引用 | 用例：编造成员被拒写并报名字、跨类图必得 `示意：`、声明行不超预算、删图后无悬空引用；83 passed，`figure_assets/figure_facts/audit_ascii/structure` 绿。设计与计划在 `docs/plan/figure-generation/` |
+
+| plan-51 | 表格图就是表格：`table-figure` 成为独立状态（`gaps()`/`--decide`/manifest 三处同口径，`content_contract` 不再向表格图索要图源），判据写进 `docs/manuals/how-to-write.md` §6.2；逐章把「表头 + 列对齐取值」的图改成 markdown 表，混合体（表 + 扫描轨迹）与流程图按判据留下并逐条记录理由 | `table-figure` 2 → 8（`3-17`、`3-24`、`3-39`、`3-53`、`6-37`、`6-41`、`6-71`、`6-88`）；`editorial` 未低于基线、`captions`/`figure_facts`/`audit_ascii`/`structure`/`content_volume`/`content_contract` 全绿；`--regenerate` 不把表格图改回围栏（用例钉住）；留下的 6-9、6-21、6-39、A-3 等混合体与 3-11/3-37 流程图的理由在 `docs/plan/table-figures/design.md` |
 | # | 完成内容 | 证据 |
 | plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；正文章全部 ≤22%，全书 21.1% 长句比、均句 47.9 字，综合 80.1 / 80（旧口径下的读数被断句缺陷抬高，已按新口径重记） | `prose_quality` 逐章表、`baselines/prose_chapters.json`、`lib/_mdutil.prose_only`/`split_sentences`、`docs/plan/sentence-budget/` |
 | --- | --- | --- |

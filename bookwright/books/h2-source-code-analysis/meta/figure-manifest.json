@@ -37,10 +37,6 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-24",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-26",
     "file": "ch3-packages.md"
    },
@@ -58,10 +54,6 @@
    },
    {
     "figure": "3-37",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-39",
     "file": "ch3-packages.md"
    },
    {
@@ -2172,6 +2164,14 @@
   "table-figure": [
    {
     "figure": "3-17",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-24",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-39",
     "file": "ch3-packages.md"
    },
    {
