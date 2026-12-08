@@ -27,7 +27,7 @@ TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
-from lib import _stages  # noqa: E402 - after the path insert
+from lib import _config, _stages  # noqa: E402 - after the path insert
 from render import verify_pdf  # noqa: E402 - the Type3 reader the weld reuses
 
 font_merge = importlib.import_module("render.pdf_font_merge")
@@ -173,6 +173,12 @@ class RecordTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        # the verdict lives in the book's state, not beside the PDF: read it from there
+        patcher = mock.patch.object(
+            _config, "state_path", side_effect=lambda name: os.path.join(self.tmp.name, name)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def pdf(self, name: str = "book.pdf") -> str:
         from pypdf import PdfWriter
@@ -184,8 +190,8 @@ class RecordTest(unittest.TestCase):
             writer.write(handle)
         return path
 
-    def written(self, path: str) -> dict:
-        summary = os.path.join(os.path.dirname(path), _stages.WELD_SUMMARY)
+    def written(self) -> dict:
+        summary = os.path.join(self.tmp.name, _stages.WELD_SUMMARY)
         with open(summary, encoding="utf-8") as handle:
             return json.load(handle)["editions"]
 
@@ -194,7 +200,7 @@ class RecordTest(unittest.TestCase):
         with mock.patch.object(font_merge, "_type3_characters") as scan:
             font_merge.record(path, {"applied": True, "reason": ""})
         scan.assert_not_called()
-        entry = self.written(path)["book.pdf"]
+        entry = self.written()["book.pdf"]
         self.assertEqual(
             {key: entry[key] for key in ("applied", "reason", "type3")},
             {"applied": True, "reason": "", "type3": []},
@@ -209,7 +215,7 @@ class RecordTest(unittest.TestCase):
         second = self.pdf("book-print.pdf")
         font_merge.record(first, {"applied": True, "reason": ""})
         font_merge.record(second, font_merge.disabled_result())
-        editions = self.written(first)
+        editions = self.written()
         self.assertTrue(editions["book.pdf"]["applied"])
         self.assertFalse(editions["book-print.pdf"]["applied"])
         self.assertIn(font_merge.SWITCH, editions["book-print.pdf"]["reason"])
@@ -223,13 +229,18 @@ class RecordTest(unittest.TestCase):
         ):
             font_merge.merge_fonts(path, [], [""])
         scan.assert_called_once()
-        entry = self.written(path)["book.pdf"]
+        entry = self.written()["book.pdf"]
         self.assertFalse(entry["applied"])
         self.assertEqual(entry["type3"], ["⑪", "⑫"])
 
     def test_a_summary_that_cannot_be_written_is_not_a_failed_build(self) -> None:
-        missing = os.path.join(self.tmp.name, "nope", "book.pdf")
-        self.assertEqual(font_merge.record(missing, {"applied": False}), "")
+        blocked = os.path.join(self.tmp.name, "blocked")
+        with open(blocked, "wb") as handle:
+            handle.write(b"not a directory")
+        with mock.patch.object(
+            _config, "state_path", side_effect=lambda name: os.path.join(blocked, name)
+        ):
+            self.assertEqual(font_merge.record(self.pdf(), {"applied": False}), "")
 
     def test_the_last_writer_redates_the_verdict_it_did_not_reach(self) -> None:
         # the weld runs mid-pipeline; the outline, the links and the compression pass
@@ -240,7 +251,7 @@ class RecordTest(unittest.TestCase):
         with open(path, "ab") as handle:
             handle.write(b"% rewrite\n")
         font_merge.restamp(path)
-        entry = self.written(path)["book.pdf"]
+        entry = self.written()["book.pdf"]
         info = os.stat(path)
         self.assertEqual((entry["size"], entry["mtime_ns"]), (info.st_size, info.st_mtime_ns))
         self.assertTrue(entry["applied"])
@@ -248,7 +259,7 @@ class RecordTest(unittest.TestCase):
     def test_restamping_a_file_nobody_welded_records_nothing(self) -> None:
         path = self.pdf()
         font_merge.restamp(path)
-        summary = os.path.join(os.path.dirname(path), _stages.WELD_SUMMARY)
+        summary = os.path.join(self.tmp.name, _stages.WELD_SUMMARY)
         self.assertFalse(os.path.exists(summary))
 
 

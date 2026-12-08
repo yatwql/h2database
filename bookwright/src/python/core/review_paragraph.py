@@ -12,7 +12,7 @@ It is read-only by construction: the manuscript is only read, findings go to
 file may hold several H1 chapters — and no gate verdict or baseline is touched. A finding
 is kept only when its `quote` appears verbatim in the chapter text, so a claim about a
 sentence nobody wrote is dropped instead of reported; every call is recorded in the ledger
-`data/state/llm-ledger.jsonl`, accepted or not.
+`state/llm-ledger.jsonl`, accepted or not.
 
 Usage:
   python core/review_paragraph.py --weakest

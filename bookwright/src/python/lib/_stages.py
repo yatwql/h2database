@@ -222,6 +222,10 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     answers cannot disagree. A summary entry carries the PDF's size and mtime: when they
     do not match the file on disk, the entry belongs to another build and the line says
     so instead of showing that build's verdict.
+
+    The summary is read from the book's state, not from `dist/`: it is a record of what
+    a build decided, and `dist/` holds deliverables. Entries are keyed by artifact name,
+    so one file serves both editions.
     """
     if command not in DELIVERY_COMMANDS:
         return []
@@ -229,7 +233,7 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
 
     folder = dist_dir or _config.DIST_DIR
     try:
-        with open(os.path.join(folder, WELD_SUMMARY), encoding="utf-8") as handle:
+        with open(_config.state_path(WELD_SUMMARY), encoding="utf-8") as handle:
             payload = json.load(handle)
     except (OSError, ValueError):
         return []

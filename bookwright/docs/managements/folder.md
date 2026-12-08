@@ -40,7 +40,12 @@ bookwright/
       source-inventory.json    # 被分析源码的快照事实；事实类门禁与渲染都读它
       outline.json             # 章节与主题的派生大纲；只有渲染器读它
       file-length.json         # 文件长度台账的上次实测值（lib/_file_length 测量，audit 判，core/ledger 写回）
+      pdf-font-merge.json      # 字体焊接的判决（逐版 PDF：生效/原因/码位 + size/mtime 指纹）；渲染写，产物块读
       source-inventory.prev.json  # 上一次清单（只为告知“源码是否变化”，不入库）
+      # 判据：state 是**书级**的——换一本书就整份换掉的东西放这里；多本书共用的
+      # 只有 data/config、data/language、data/templates。容器布局下本目录即
+      # books/<书标识>/state/，data/state/ 只是铺平布局的缺省，代码一律经
+      # `_config.state_path()` 取路径，不拼目录名
     releases/                  # 发布清单 release-<工具链版本>.json（证据，入库；dist/ 可再生、logs/ 会被清掉）
     archive/                   # 本书手稿与产物的滚动副本（自动、保留窗口取配置、gitignored）
     tmp/                       # 一次性脚本与临时文件（不入库）；weld/ 存焊好的字体程序（按输入摘要做键，下次直接复用）；build/ 存本次构建的封面统计

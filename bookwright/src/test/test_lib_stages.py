@@ -8,6 +8,7 @@ the phases accountable for the step's own total.
 
 from __future__ import annotations
 
+import importlib
 import io
 import json
 import os
@@ -23,6 +24,7 @@ TAGS = ("layer:lib", "tier:fast")
 _fixture.ensure_tools_path()
 
 _stages = __import__("lib._stages", fromlist=["stages"])
+_config = __import__("lib._config", fromlist=["config"])
 
 
 class StageLineTest(unittest.TestCase):
@@ -230,11 +232,21 @@ class ArtifactLinesTest(unittest.TestCase):
 
 
 class WeldLinesTest(unittest.TestCase):
-    """What the size column cannot say: the weld's verdict, beside the PDF it welded."""
+    """What the size column cannot say: the weld's verdict, read from the book's state."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        # the verdict is state, not a deliverable: it is read through `state_path`.
+        # `weld_lines` imports `lib._config` when it runs, so the module to patch is the
+        # one bound now — a `from lib import _config` taken at import time can be the
+        # copy the fixture dropped when it switched books
+        current = importlib.import_module("lib._config")
+        patcher = mock.patch.object(
+            current, "state_path", side_effect=lambda name: os.path.join(self.tmp.name, name)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def dist(self, *names: str, editions: dict | None = None) -> str:
         """The files and the summary; every entry carries the file's own size+mtime.

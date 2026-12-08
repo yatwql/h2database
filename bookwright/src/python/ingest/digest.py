@@ -6,7 +6,7 @@ from ``data/config/base.json [sources].languages``; with more than one language
 the package keys are prefixed with the language (``java:<package>``) and ``by_language`` carries the
 per-language totals.
 
-Produces ``bookwright/data/state/source-inventory.json`` for the later stages
+Produces ``state/source-inventory.json`` in the book's state for the later stages
 (outline planning, chapter rendering, coverage audits).
 
 Usage:

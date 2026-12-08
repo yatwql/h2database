@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Plan the manuscript outline from the source inventory (stage 1).
 
-Reads ``bookwright/data/state/source-inventory.json`` (produced by
+Reads ``state/source-inventory.json`` from the book's state (produced by
 ``digest.py``) plus the chapter -> package mapping in
-``bookwright/data/book/book.toml`` and writes ``bookwright/data/state/outline.json``:
+``book.toml`` and writes ``state/outline.json``:
 per chapter, the packages it must cover with their size and key classes.
 
 This module is the inventory's only reader downstream of the digest: the outline carries

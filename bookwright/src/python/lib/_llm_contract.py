@@ -7,7 +7,8 @@ mechanisms keep that honest:
                digits from outside the supplied facts are allowed. A draft that breaks the
                contract is rejected, and the deterministic text stands in for it.
     ledger     every attempt — accepted or rejected — appends one line to
-               `data/state/llm-ledger.jsonl` with the prompt digest, the response digest,
+               `state/llm-ledger.jsonl` in the book's state with the prompt digest, the
+               response digest,
                the model and a fingerprint of the resolved configuration. Same inputs give
                the same digests, so a run can be reproduced or explained later.
 

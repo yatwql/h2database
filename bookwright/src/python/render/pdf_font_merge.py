@@ -100,8 +100,15 @@ def signature(pdf_path: str) -> dict:
     return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
 
 
-def _summary_path(pdf_path: str) -> str:
-    return os.path.join(os.path.dirname(pdf_path), _stages.WELD_SUMMARY)
+def _summary_path() -> str:
+    """Where the verdicts live: the book's derived state, not the artifact folder.
+
+    The file records what a build decided, so it belongs with the rest of the evidence
+    (`state/`, beside `file-length.json` and `print-calibration.json`), and `dist/`
+    keeps to deliverables. `_config.state_path` resolves per layout, so a flattened
+    book keeps it under `data/state/` without this having to know.
+    """
+    return _config.state_path(_stages.WELD_SUMMARY)
 
 
 def _read_editions(path: str) -> dict:
@@ -118,6 +125,7 @@ def _read_editions(path: str) -> dict:
 def _write_editions(path: str, editions: dict) -> bool:
     """Store the entries; a summary that cannot be written is not a failed build."""
     try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
@@ -127,16 +135,16 @@ def _write_editions(path: str, editions: dict) -> bool:
 
 
 def record(pdf_path: str, result: dict) -> str:
-    """Write what one pass decided, beside the PDF it welded; returns that path.
+    """Write what one pass decided into the book's state; returns that path.
 
     A delivery closes with its artifact block (`lib/_stages.artifact_lines`), and the
     reason the weld gave up is a log line: the block could show a PDF that grew and no
     cause. The block sits in `lib`, which may not import a renderer, so the decision
-    travels as a file. Every build of the artifact rewrites its own entry — and the
-    entry carries the file's size and modification time, so a verdict cannot be shown
-    for a PDF it was not written about.
+    travels as a file — one file for every edition, keyed by artifact name. Every build
+    of the artifact rewrites its own entry, and the entry carries the file's size and
+    modification time, so a verdict cannot be shown for a PDF it was not written about.
     """
-    path = _summary_path(pdf_path)
+    path = _summary_path()
     editions = _read_editions(path)
     editions[os.path.basename(pdf_path)] = {
         "applied": bool(result.get("applied")),
@@ -155,7 +163,7 @@ def restamp(pdf_path: str) -> None:
     the fonts it welded are the fonts it still ships. Without this, the fingerprint
     written at weld time would never match the artifact the block reads.
     """
-    path = _summary_path(pdf_path)
+    path = _summary_path()
     editions = _read_editions(path)
     entry = editions.get(os.path.basename(pdf_path))
     if not isinstance(entry, dict):
