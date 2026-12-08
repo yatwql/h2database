@@ -313,10 +313,6 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
-    "figure": "6-71",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
     "figure": "6-84",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -2380,6 +2376,10 @@
    }
   ],
   "table-figure": [
+   {
+    "figure": "6-71",
+    "file": "ch6-3-query-algorithms.md"
+   },
    {
     "figure": "6-88",
     "file": "ch6-3-query-algorithms.md"

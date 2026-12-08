@@ -31,7 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
 CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 REFERENCE_RE = _mdutil.FIGURE_REF_RE
@@ -197,6 +197,8 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
     closes that hole from the other side: a figure's drawing may sit just below the
     caption or just above it (art first is a legitimate order), but it has to be near.
     The search stops at the next caption or heading, whose drawing a fence beyond it is.
+    A figure whose state is `table-figure` is not asked at all: the table under its caption
+    *is* the figure (`lib/_mdfigures.py`), so there is no drawing that could sit too far.
     """
     problems: list[dict] = []
     for path, chapter, number, title in found:
@@ -208,6 +210,9 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
                 caption_at = index
                 break
         if caption_at is None:
+            continue
+        _fence, reason = _mdfigures.owned_fence(lines, caption_at)
+        if reason == "table-figure":
             continue
         gap = _attachment_gap(lines, caption_at)
         if gap is None or gap > max_gap:

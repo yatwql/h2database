@@ -126,11 +126,13 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
 def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 
-    Three reasons, and they decide different actions: `ready` (the fence follows the
+    Four reasons, and they decide different actions: `ready` (the fence follows the
     caption directly, so `--apply` + `--svg` is all it takes), `lead-in` (the caption owns
     a fence but prose sits between them, so the pair has to be normalised first),
-    `no-fence` (no drawing under the caption — nothing to picture). Reported rather than
-    silently skipped: a roll-out that cannot say why the rest are missing stalls.
+    `table-figure` (the table under the caption *is* the figure: no asset to draw, and
+    nothing missing) and `no-fence` (no drawing under the caption — nothing to picture).
+    Reported rather than silently skipped: a roll-out that cannot say why the rest are
+    missing stalls.
 
     One caption has one drawing, so the question is asked of `_mdfigures.owned_fence` and
     answered with its window (`FENCE_WINDOW`): a four-line look-ahead here used to call a
@@ -139,7 +141,7 @@ def gaps(limit: int = 20) -> int:
     derived from where that fence starts: anything between the caption and the fence is
     prose to move.
     """
-    counts = {"ready": 0, "lead-in": 0, "no-fence": 0}
+    counts = {"ready": 0, "lead-in": 0, "table-figure": 0, "no-fence": 0}
     rows: list[tuple[str, str, str]] = []
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
@@ -152,16 +154,17 @@ def gaps(limit: int = 20) -> int:
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
                 offset += 1
-            owned, _reason = _mdfigures.owned_fence(lines, index)
+            owned, owned_reason = _mdfigures.owned_fence(lines, index)
             if owned is None:
-                reason = "no-fence"
+                # the machine's own word for a table figure, not the missing-drawing bucket
+                reason = "table-figure" if owned_reason == "table-figure" else "no-fence"
             elif owned[0] == offset:
                 reason = "ready"
             else:
                 reason = "lead-in"
             counts[reason] += 1
             rows.append((reason, f"图 {match.group(1)}", os.path.basename(chapter)))
-    print(f"ready {counts['ready']} · lead-in {counts['lead-in']} · no-fence {counts['no-fence']}")
+    print(" · ".join(f"{reason} {count}" for reason, count in counts.items()))
     for reason, figure, name in rows[:limit]:
         print(f"{reason:<9}{figure:<9}{name}")
     return 0
@@ -197,6 +200,9 @@ def decide(limit: int = 80) -> int:
     caption *is* the figure, so the caption stays; prose under it means nothing was ever
     drawn, and the honest fix is to demote the caption to a heading — a numbering decision
     the caller makes after seeing the list, not something a script should do silently.
+
+    The window is `_mdfigures.owned_fence`'s, so this reading counts the same `table-figure`
+    bucket the manifest records instead of re-deriving it three lines further out.
     """
     table: list[str] = []
     prose: list[str] = []
@@ -206,14 +212,11 @@ def decide(limit: int = 80) -> int:
             match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
             if not match or picture_follows(lines, index):
                 continue
-            offset = index + 1
-            while offset < len(lines) and not lines[offset].strip():
-                offset += 1
-            window = [text.strip() for text in lines[offset : offset + 12] if text.strip()]
-            if any(text.startswith("```") for text in window):
-                continue  # a drawing is there, just not paired
+            _fence, reason = _mdfigures.owned_fence(lines, index)
+            if reason not in ("table-figure", "no-fence"):
+                continue  # a drawing is there, or a listing: not this question
             label = f"{match.group(1):<7}{os.path.basename(chapter)}"
-            (table if any(text.startswith("|") for text in window) else prose).append(label)
+            (table if reason == "table-figure" else prose).append(label)
     print(f"table figure {len(table)} · prose figure {len(prose)}")
     for label in (table + prose)[:limit]:
         print("  " + label)
@@ -476,9 +479,7 @@ def source_tree() -> figurenames.SourceTree | None:
     return tree
 
 
-def unknown_members(
-    tree: figurenames.SourceTree | None, figure: str, body: list[str]
-) -> bool:
+def unknown_members(tree: figurenames.SourceTree | None, figure: str, body: list[str]) -> bool:
     """Whether the fence names a member this tree never declares; reports it when it does."""
     absent = tree.absent(body) if tree else []
     if not absent:

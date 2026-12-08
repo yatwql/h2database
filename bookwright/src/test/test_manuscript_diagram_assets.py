@@ -109,6 +109,36 @@ class DiagramAssetTest(unittest.TestCase):
         states = self.mod.figure_states()
         self.assertEqual([e["figure"] for e in states.get("table-figure", [])], ["1-1"])
 
+    def test_a_table_figure_is_not_a_gap_a_drawing_would_fill(self):
+        self.table_book("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.mod.gaps()
+        self.assertIn("table-figure 1", out.getvalue())
+        self.assertIn("no-fence 0", out.getvalue())
+
+    def table_book(self, chapter: str) -> None:
+        """One chapter with the given body, and a second one with no caption at all."""
+        self.write(chapter)
+        self.write("# 第2章 测试章节\n\n正文一段。\n", "ch2-test.md")
+
+    def test_the_decide_reading_counts_the_state_machines_table_figure(self):
+        self.table_book("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.mod.decide()
+        self.assertIn("table figure 1 · prose figure 0", out.getvalue())
+
+    def test_the_decide_reading_uses_the_state_machines_window(self):
+        # four prose lines under the caption put the table past `TABLE_WINDOW`, so the
+        # machine reads the caption as pictureless prose; a reading with a wider window
+        # of its own would still call it a table figure here
+        lines = ["**图 1-1: 说明**", ""] + [f"第{step}句导语。" for step in range(4)]
+        lines += ["", "| a | b |", "| --- | --- |", "| 1 | 2 |", ""]
+        self.table_book("\n".join(lines))
+        self.assertNotIn("table-figure", self.mod.figure_states())
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.mod.decide()
+        self.assertIn("table figure 0 · prose figure 1", out.getvalue())
+
     def test_a_caption_and_its_fence_are_read_with_one_window(self):
         # five prose lines between the caption and its drawing: past the four-line
         # look-ahead this count used to give it, inside the window a fence is owned by
@@ -340,6 +370,17 @@ class RegenerateTest(unittest.TestCase):
         self.assertIn("写 0", out)
         self.assertIn("no-fence", out)
 
+    def test_the_ascii_form_leaves_a_table_figure_a_table(self):
+        # a converted table figure has no fence to rewrite: --regenerate names the skip
+        # and writes nothing, which is what keeps a conversion from being undone
+        body = "**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"
+        path = self.write(body)
+        code, out = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("table-figure 1", out)
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), body)
+
     def test_the_ascii_form_adds_the_provenance_line_and_keeps_the_drawing(self):
         before = (
             "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
@@ -365,7 +406,9 @@ class RegenerateTest(unittest.TestCase):
     def test_a_lead_in_that_names_two_ranges_leaves_the_figure_a_sketch(self):
         # two coordinates is a choice nobody made, so no range is written; the figure is
         # still given its statement — the one thing it may not come back without
-        self.write("**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 与 `pkg/B.java:1-2`。\n\n```text\n┌───┐\n└───┘\n```\n")
+        self.write(
+            "**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 与 `pkg/B.java:1-2`。\n\n```text\n┌───┐\n└───┘\n```\n"
+        )
         code, out = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out)
         self.assertIn("写 1", out)
@@ -390,9 +433,14 @@ class RegenerateTest(unittest.TestCase):
         # the lead-in is preserved below the drawing, and the neighbour keeps its own
         # rows; it gains the statement every regenerated figure is given
         self.assertIn("这一段说明读法，见 `pkg/A.java:1-2`。", self.read())
-        self.assertTrue(self.read().endswith(neighbour.replace(
-            "```text\n", "```text\n<!-- 示意：乙（示意画法，不渲染单一源码声明） -->\n"
-        )), self.read())
+        self.assertTrue(
+            self.read().endswith(
+                neighbour.replace(
+                    "```text\n", "```text\n<!-- 示意：乙（示意画法，不渲染单一源码声明） -->\n"
+                )
+            ),
+            self.read(),
+        )
         # a forward-looking sentence keeps the drawing below it: moving it would invert
         # the reference the prose makes
         self.assertIn("anchored", out)
@@ -577,8 +625,13 @@ class RegenerateTest(unittest.TestCase):
             code, _out = self.run_cli("--form", "ascii")
         self.assertEqual(code, 2)
 
-class _TreeBook:
+
+class _TreeBook(unittest.TestCase):
     """A fixture book with a source tree beside it, as a real book has.
+
+    A mixin: its cases put `unittest.TestCase` last in their bases as well, and saying it
+    here is what makes the cleanup this `setUp` registers visible — to a reader and to a
+    checker — instead of relying on the class it is mixed into.
 
     `[sources].src_main` is `../h2/src/main`, resolved against the book root, so a book
     built in a subdirectory of the temp dir has its tree in the temp dir too. Nothing is
@@ -643,7 +696,9 @@ class SourceCheckedWriteTest(_TreeBook, unittest.TestCase):
     # ── ① 分不清的名字，先问源码 ─────────────────────────────────────────────
     def test_a_body_naming_a_member_the_tree_lacks_is_refused(self):
         # the defect of the 13 `figures:` commits: a name nobody could have read here
-        before = self.figure("职责", "┌─────────────────────┐\n│ collectDirtyPages() │\n└─────────────────────┘")
+        before = self.figure(
+            "职责", "┌─────────────────────┐\n│ collectDirtyPages() │\n└─────────────────────┘"
+        )
         self.write(before)
         code, out, err = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 1, out + err)
@@ -663,7 +718,11 @@ class SourceCheckedWriteTest(_TreeBook, unittest.TestCase):
 
     def test_a_name_the_tree_spells_is_written(self):
         self.write(
-            self.figure("职责", "┌──────────────┐\n│ Widget.run() │\n└──────────────┘", "见 `Widget.java:1-3` 一段。")
+            self.figure(
+                "职责",
+                "┌──────────────┐\n│ Widget.run() │\n└──────────────┘",
+                "见 `Widget.java:1-3` 一段。",
+            )
         )
         code, out, err = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out + err)
@@ -672,7 +731,11 @@ class SourceCheckedWriteTest(_TreeBook, unittest.TestCase):
     # ── ② 出处由生成器给出 ──────────────────────────────────────────────────
     def test_a_traced_drawing_states_its_range_and_nothing_else(self):
         self.write(
-            self.figure("职责", "┌──────────────┐\n│ Widget.run() │\n└──────────────┘", "见 `Widget.java:1-3` 一段。")
+            self.figure(
+                "职责",
+                "┌──────────────┐\n│ Widget.run() │\n└──────────────┘",
+                "见 `Widget.java:1-3` 一段。",
+            )
         )
         code, out, err = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out + err)

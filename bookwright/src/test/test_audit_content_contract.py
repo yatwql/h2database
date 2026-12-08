@@ -157,6 +157,12 @@ class DetachedSourceTest(unittest.TestCase):
         found = self.figure("**图 1-1: 说明**\n\n```text\n图\n```\n")
         self.assertEqual(self.mine(found, 1, 1), [])
 
+    def test_a_table_figure_is_not_asked_for_a_drawing(self):
+        # the table under the caption is the figure: a caption with no drawing beside it
+        # is not a caption whose drawing went missing
+        found = self.figure("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        self.assertEqual(self.mine(found, 1, 1), [])
+
     def test_a_drawing_far_below_the_caption_is_reported(self):
         body = "**图 1-1: 说明**\n\n" + "正文。\n\n" * 5 + "```text\n图\n```\n"
         found = self.figure(body)
