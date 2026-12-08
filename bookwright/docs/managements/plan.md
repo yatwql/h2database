@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 11 项：P1 1 项（**plan-46**）、P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 10 项：P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -26,18 +26,6 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-46` 逐章句长红线，先拆附录 A 与 `ch1-2`
-
-**现状**：逐章读数已进 `prose_quality`（每章一行），红线取 `style.json [prose] chapter_long_ratio_max`，各章记录在 `books/<书标识>/baselines/prose_chapters.json` 且只许降。已完成首批拆句（`ch6-2`，读数与改动见该章 long-ratio 记录），全书综合仍低于目标，其余章按门禁的逐章表排序推进
-
-**动作**：①`prose_quality` 增加逐章长句比读数与红线（阈值进 `style.json`）；②按章拆句，逐章目标 ≤ 22%。分数只对正文章（文件名 `ch*`）取平均，附录不在关键路径上，先做正文；目标之所以不看“红线达标”：综合分把长句比线性映射到 0–100（`style.json [prose] long_ratio_good/bad` = 8/30），24% 的长句比只值约 28 分，因此每章都要下移到 18% 以下，分数才会动；③每次改完过 `scripts/check-content-edit.sh`（事实比对 + 术语定义 + 图注引用 + 论断），并用 `prose_quality --update-baseline` 收紧逐章棘轮
-
-**验收**：每章长句比 ≤ 红线；全书 `prose_quality` ≥ 80；`claims`/`content_contract` 不退化。
-
-**前置**：无
-
-**事实位**：`docs/plan/sentence-budget/design.md`、`audit/prose_quality.py`、`style.json [prose]`、`baselines/prose_chapters.json`、手稿（逐章读数最差的那一章）。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -180,6 +168,7 @@ chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 | plan-42 | 图的重生成：`owned_fence(caption)` 在 `lib/_mdfigures.py` 一处（图注→围栏，越不过标题与下一条图注，reason 复用状态机词表）；`--regenerate [--target] [--form svg\|ascii]` 两种形态共用（ascii 侧重写时把图片行与兜底标记一并带过去，导语仍在），跳过项带原因、退出码 0；出处只认图内已有的 `<!-- 源：… -->`，散文里的坐标不提升（`no-source-range` 跳过）；语句行（`源：`/`省略：`）由 `statement_row` 一处判定，`expected_body`/`drift` 只比绘图，ascii 重写后 `--check` 仍绿 | `pytest src/test -m tier_fast` 3877 passed；`make.py check` 42 步绿；56 条相关用例，两轮 P1 修复各带回归用例（撤掉修复即红）。设计与计划在 `docs/plan/asset-pipeline/` |
 
 | # | 完成内容 | 证据 |
+| plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；正文章全部 ≤22%，全书 21.1% 长句比、均句 47.9 字，综合 80.1 / 80（旧口径下的读数被断句缺陷抬高，已按新口径重记） | `prose_quality` 逐章表、`baselines/prose_chapters.json`、`lib/_mdutil.prose_only`/`split_sentences`、`docs/plan/sentence-budget/` |
 | --- | --- | --- |
 | plan-41 | HTML 体积压回：内联 `<svg>` 否决（PDF +39%）、坐标 1 位小数采用（HTML −1.0%、PDF −4.7%）、重画三图（25.0→2.95KB 等，HTML −1.9%、−2 页）；结论与读数在 `docs/plan/html-size/design.md` §2.6–2.10 | `make.py check` 42 步绿；`make.py deliver` 全绿 |
 
