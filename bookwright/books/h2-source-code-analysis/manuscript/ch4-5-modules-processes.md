@@ -2163,7 +2163,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.command` | 12 | 15,038 | This package contains the parser and the base classes for prepared SQL statements. |
+| `org.h2.command` | 12 | 15,032 | This package contains the parser and the base classes for prepared SQL statements. |
 <!-- /generated -->
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。

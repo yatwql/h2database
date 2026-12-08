@@ -66,14 +66,14 @@
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
 | `org.h2.value` | 56 | 15,512 | Data type and value implementations. |
-| `org.h2.result` | 22 | 3,688 | Implementation of row and internal result sets. |
+| `org.h2.result` | 22 | 3,698 | Implementation of row and internal result sets. |
 <!-- /generated -->
 
 包内公开入口的行号按类聚簇列在下面，可以直接跳到读源码的位置。
 
 <!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条）。其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条），其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
 
 | 入口 | 源码坐标 |
 | --- | --- |

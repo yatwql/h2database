@@ -89,7 +89,7 @@
 | --- | --- | --- | --- |
 | `org.h2.expression.function` | 51 | 9,524 | Functions. |
 | `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
-| `org.h2.expression` | 36 | 5,843 | Expressions include mathematical operations, simple values, and others. |
+| `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
 | `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
 <!-- /generated -->
 

@@ -23,8 +23,8 @@
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.table` | 32 | 13,412 | Classes related to a table and table meta data. |
-| `org.h2.expression.analysis` | 11 | 2,878 | Base classes for data analysis operations and implementations of window functions. |
+| `org.h2.table` | 32 | 13,458 | Classes related to a table and table meta data. |
+| `org.h2.expression.analysis` | 11 | 2,881 | Base classes for data analysis operations and implementations of window functions. |
 <!-- /generated -->
 
 `org.h2.table` 的 `TableFilter` 与 `Table` 是 §8.3 代价模型和 §8.5 条件求值的输入，`org.h2.expression.analysis` 则给出窗口函数的基类。
