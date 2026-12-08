@@ -13,10 +13,12 @@ Whether *this* book's figures are traced is a content question, answered by
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 import _fixture
 
@@ -268,6 +270,105 @@ class ApplyTest(unittest.TestCase):
         text = _read(self.path)
         self.assertEqual(text.count("<!-- 源："), 1)
         self.assertIn("Widget.java:12-34", text)
+
+
+class LedgerCheckTest(unittest.TestCase):
+    """The ledger's `caption_line`/`fence_line` are a copy of the manuscript's — copies drift.
+
+    A campaign document records where each figure's caption and fence sat when the tables
+    were written. A paragraph added above them moves every line under it and nothing in the
+    document notices, so the recorded number reads like a measurement long after it stopped
+    being one. `--check` measures; `--write` rewrites both halves of the document from that
+    one measurement.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.ledger = os.path.join(self.root, "docs", "plan", "figure-provenance", "README.md")
+        self.mod = _fixture.load_module(self.root, "figure_provenance")
+
+    def chapter(self, above: int = 0) -> None:
+        """The chapter, with `above` paragraphs inserted over the figure."""
+        rows = ["# 第1章 测试", "", "**图 1-1: 一张图**", "", "```text", "┌──┐", "└──┘", "```"]
+        rows[2:2] = ["空行。", ""] * above
+        _write(os.path.join(self.root, "data", "manuscript", "ch1-test.md"), "\n".join(rows))
+
+    def recorded(self, caption: int, fence: int, table_caption: int | None = None) -> None:
+        """A ledger in the campaign's shape: one table row and the json copy at the end."""
+        os.makedirs(os.path.dirname(self.ledger), exist_ok=True)
+        _write(
+            self.ledger,
+            "\n".join(
+                [
+                    "# 台账",
+                    "",
+                    "### ch1-test.md",
+                    "",
+                    "| 图 | 类 |",
+                    "| --- | --- |",
+                    f"| 1-1（L{table_caption if table_caption is not None else caption}） | 示意/示例 |",
+                    "",
+                    "```json",
+                    "{",
+                    ' "entries": [',
+                    f'  {{"chapter": "ch1-test.md", "figure": "1-1", "caption_line": {caption},'
+                    f' "fence_line": {fence}, "class": "示意/示例"}}',
+                    " ]",
+                    "}",
+                    "```",
+                    "",
+                ]
+            ),
+        )
+
+    def run_action(self, *args: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(list(args))
+        return code, buffer.getvalue()
+
+    def test_a_ledger_that_matches_the_manuscript_passes(self):
+        self.chapter()
+        self.recorded(3, 5)
+        code, output = self.run_action("--check")
+        self.assertEqual(code, 0, output)
+        self.assertIn("一致", output)
+
+    def test_a_shifted_caption_is_reported_with_both_numbers(self):
+        self.chapter(above=1)
+        self.recorded(3, 5)
+        code, output = self.run_action("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("图 1-1: caption 记 L3 实测 L5", output)
+        self.assertIn("图 1-1: fence 记 L5 实测 L7", output)
+
+    def test_the_table_cell_is_a_record_too(self):
+        # the json copy agreeing does not excuse a `（L####）` cell that does not
+        self.chapter(above=1)
+        self.recorded(5, 7, table_caption=3)
+        code, output = self.run_action("--check")
+        self.assertEqual(code, 1, output)
+        self.assertIn("图 1-1: caption 记 L3 实测 L5", output)
+
+    def test_write_then_check_is_clean_and_both_halves_move(self):
+        self.chapter(above=1)
+        self.recorded(3, 5)
+        self.assertEqual(self.run_action("--write")[0], 0)
+        text = _read(self.ledger)
+        self.assertIn("| 1-1（L5）", text)
+        self.assertIn('"caption_line": 5, "fence_line": 7', text)
+        code, output = self.run_action("--check")
+        self.assertEqual(code, 0, output)
+
+    def test_a_figure_the_manuscript_no_longer_has_is_not_given_a_number(self):
+        self.chapter()
+        self.recorded(3, 5)
+        _write(os.path.join(self.root, "data", "manuscript", "ch1-test.md"), "# 第1章 测试\n")
+        code, output = self.run_action("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("手稿里没有这张图", output)
 
 
 if __name__ == "__main__":

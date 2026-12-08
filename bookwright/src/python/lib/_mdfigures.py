@@ -198,6 +198,65 @@ def figure_blocks(lines: list[str]) -> list[dict]:
     return out
 
 
+# What a drawing asserts about the codebase, as opposed to what it merely says: a call
+# `name(`, a qualified `Type.member`, and a backticked identifier of at least eight
+# camelCase characters. A drawing that says `YES` or `Java` asserts nothing about this tree,
+# and a conceptual diagram naming `COW` or `Derby` is not wrong for it. Two gates read this
+# — `audit/figure_members.py` for the names, `audit/figure_facts.py` for the types a `源：`
+# row claims — so it lives here, beside the other shapes a figure is made of, and neither
+# has to import the other to ask what the drawing says.
+CALL_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+DOTTED_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\.([a-z_][A-Za-z0-9_]*)")
+CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+WORD_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
+MEMBER_RE = re.compile(r"\b[a-z][A-Za-z0-9_]*[A-Z][A-Za-z0-9_]*\b")
+NOT_A_NAME = {
+    "YES",
+    "NO",
+    "TRUE",
+    "FALSE",
+    "NULL",
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "WHERE",
+    "FROM",
+    "JOIN",
+    "ORDER",
+    "GROUP",
+    "BY",
+    "LIMIT",
+    "AND",
+    "OR",
+    "NOT",
+}
+
+
+def asserted_names(body: list[str]) -> set[str]:
+    """The names one drawing asserts are declarations of this codebase.
+
+    Only three shapes count, because only these are claims about the API: a call
+    `name(`, a member `Type.member`, and a backticked identifier that is at least eight
+    characters of camelCase. A drawing that says `YES` or `Java` asserts nothing about
+    this tree, and a conceptual diagram naming `COW` or `Derby` is not wrong for it.
+
+    Statement rows are not drawn (`statement_row`), so they are not read either: a name
+    inside the `源：` row would be the tag vouching for its own claim.
+    """
+    text = "\n".join(row for row in body if not statement_row(row))
+    found: set[str] = set()
+    found |= set(CALL_RE.findall(text))
+    for owner, member in DOTTED_RE.findall(text):
+        found.add(owner)
+        found.add(member)
+    for span in CODE_SPAN_RE.findall(text):
+        for word in WORD_RE.findall(span):
+            if len(word) >= 8 and MEMBER_RE.fullmatch(word):
+                found.add(word)
+    return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
+
+
 # Why the text around a figure does not name one range: two coordinates is a choice a
 # writer makes, none is nothing to write. The words are the report's words.
 CANDIDATE_MANY = "多候选"

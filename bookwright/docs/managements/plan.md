@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 52`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-51，
+> **编号源**：`plan-next = 54`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-53，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 11 项：P2 5 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**、**plan-51**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 13 项：P2 5 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**、**plan-51**）、P3 5 项（**plan-35**、**plan-43**、**plan-50**、**plan-52**、**plan-53**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -65,7 +65,7 @@
 
 #### `plan-45` 图的内容保真：出处、省略行与逐章开启
 
-**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **506 张图只有 49 张有出处**（`src/python/manuscript/figure_provenance.py --report`；`src/python/audit/figure_members.py` 的图块计数同值），其余图这道门禁仍只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
+**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **507 张图只有 48 张有出处**（`src/python/manuscript/figure_provenance.py --report`；`src/python/audit/figure_members.py` 的图块计数同值），其余图这道门禁仍只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
 
 **动作**：①生成侧由 `plan-42` 的 `--regenerate --form ascii` 负责，写围栏正文时一并写出处与省略行，本项不另造重写逻辑；②历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
 
@@ -136,6 +136,30 @@
 **前置**：`plan-42` 的 ascii 重写
 
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
+
+#### `plan-52` 给源码树记内容身份：`source_digest` 与带戳读数
+
+**现状**：工具链靠*声明*的版本识别被分析的那棵源码树——`lib/_book_versions.py` 的 `source_version()` 读 `source-inventory.json` 里的 `source_version`（今天是 `2.5.259-SNAPSHOT`）。这串字符不随树的内容变：2026-12-08 源码树更新后版本号未变，台账里按旧树记的读数（图张数、摘录行区间、各门禁读数）静默变成陈述旧的，而台账里没有任何一处记录这个数字取自哪棵树。git 不是答案：被分析的树不必是自己的仓库（本书的 `h2/` 是外层书仓里跟踪的普通目录），提交号也对未提交的工作树一无所知。
+
+**动作**：给 digest 一步记内容身份——`ingest/digest.py` 在 `source-inventory.json` 写 `source_digest`（该次读到的文件按 `路径:大小:内容哈希` 排序后取 sha256，截前 8 位，与 git 无关）；`lib/_source_state.py` 的「源码是否变化」改以它为准（当前它比较两份 inventory，只能看见被 digest 记录的字段）；`status` 与台账里成段读数统一带戳，形如 `source=2.5.259-SNAPSHOT@3f9a1c2e`；树另有 git 仓时，把短号作为附注追加（`git:37281d4`），只供人肉对照、不参与判据。
+
+**验收**：无 git 的普通目录下改一个被分析的 `.java` 文件，`status` 与下一次 digest 的读数带出不同的 `source_digest`；不改文件时两次 digest 的 `source_digest` 相同；`version_consistency` 认这枚戳（缺戳只报告、不判红）；有一份用例钉住「声明版本不变但内容变了」这个组合。
+
+**前置**：无
+
+**事实位**：`docs/plan/source-identity/design.md`、`src/python/ingest/digest.py`（写 inventory 的唯一处）、`src/python/lib/_source_state.py`（变化判定）、`src/python/lib/_book_versions.py`（`versions()` 的三版本）、`books/h2-source-code-analysis/state/source-inventory.json`（戳落在哪）
+
+#### `plan-53` 图的生成侧：写的时候就不出错
+
+**现状**：2026-12-08 的 13 个 `figures:` 提交都在做同一件事——把图里编出来的方法名换成真名。根因不是笔误，而是生成路径允许编名：`manuscript/diagram_assets.py --regenerate` 由围栏正文反过来写资产，正文是自由文本，没有一步问过「这个名字在树里存在吗」；`源：` 声明行由人手写，于是 7-2 挂了一条与本图无关的 `JdbcStatement.java:82-82` 却能靠一个标签碰巧存在而全员放行；声明行不受宽度预算约束，2026-12-08 那三条 `示意：` 行直接撑爆 `ascii_max_cols`；插删图后全书重编号靠人手改（`ef921d71d2` 一次 11 个文件）。
+
+**动作**：①`--regenerate` 写正文前按源码校验点名的成员，不存在的名字拒写并报出（与 `audit/figure_members.py` 共用词表）；②声明行由生成器给出——能渲染出声明区间的写 `源：<file>:<start>-<end>`，跨类的写 `示意：<一句话>`；③声明行按 `ascii_max_cols` 折行后再落盘；④插删图后自动重编号并同步全书引用（把 `manuscript/renumber_figures.py` 提为被调用的库）。
+
+**验收**：对改过的源码树重生成图，围栏里不存在树中没有的成员名（用例构造「编出来的方法」验拒写）；重生成的图 100% 自带声明行且无跨类图挂 `源：`（`UNRELATED_RANGE` 为重生成后为 0）；任一张图围栏内每行 ≤ `ascii_max_cols`；删图重生成后无悬空引用，`structure`/`content_contract` 均绿。
+
+**前置**：`plan-52`（读数带戳，重生成前后才能证明「同名不同树」）
+
+**事实位**：`docs/plan/figure-generation/design.md`、`src/python/manuscript/diagram_assets.py`、`src/python/manuscript/renumber_figures.py`、`src/python/lib/_mdfigures.py`、`src/python/audit/figure_members.py`
 
 ### P4 — 先决门槛未过，暂缓
 

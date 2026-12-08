@@ -711,6 +711,10 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
+    "figure": "7-2",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-43",
     "file": "ch7-sql-execution.md"
    },
@@ -2273,10 +2277,6 @@
    {
     "figure": "6-96",
     "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "7-2",
-    "file": "ch7-sql-execution.md"
    },
    {
     "figure": "7-13",

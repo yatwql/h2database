@@ -123,6 +123,10 @@ public ResultSet executeQuery(String sql) throws SQLException {
 
 方法执行流程中的锁生命周期如下所示：
 
+**图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期**
+
+![图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期](assets/diagrams/fig-7-1.svg)
+<!-- ascii-fallback -->
 ```text
 JdbcStatement.executeQuery(sql)
   │
@@ -143,14 +147,11 @@ JdbcStatement.executeQuery(sql)
   └── session.unlock()                        ← 释放锁
 ```
 如图 7-1 所示，该图展示了 `executeQuery` 方法的完整执行路径。锁的获取和释放在方法的入口和出口处，中间的全部操作（包括 SQL 解析、查询执行和结果包装）都在锁保护下完成。这种粗粒度加锁策略简化了并发控制，但要求解析和执行阶段的耗时尽量短——这正是查询缓存存在的重要原因之一。
-**图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期**
 
-
-![图 7-1: JdbcStatement.executeQuery 执行流程与锁生命周期](assets/diagrams/fig-7-1.svg)
-<!-- ascii-fallback -->
+**图 7-2: JDBC 层各组件职责与调用关系**
 
 ```text
-<!-- 源：jdbc/JdbcStatement.java:82-82 -->
+<!-- 示意：JDBC 三个组件的职责与委派关系 -->
 JDBC 层各组件职责与调用关系
                         │
   ┌──────────────────────────────────────────────────────────────┐
@@ -191,10 +192,7 @@ JDBC 层各组件职责与调用关系
 
 ### 7.1.2 `JdbcPreparedStatement.executeQuery()`
 
-如图 7-2 所示，源码位置：`jdbc/JdbcPreparedStatement.java:115`
-
-**图 7-2: JDBC 层各组件职责与调用关系**
-
+下面这段代码，源码位置：`jdbc/JdbcPreparedStatement.java:115`
 
 ```java
 public ResultSet executeQuery() throws SQLException {

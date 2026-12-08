@@ -228,7 +228,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_paths.py` | `[paths]` 的解析与越界判定（书根内或树内），`PathPlan` 由 `Config` 继承。 |
 | `figurekit.py` | 确定性图示文本：由测量值画出 ASCII 框线与节点，可 diff、可门禁。 |
 | `figurequality.py` | 图片判据：图注状态、块长阈值、印刷可读性、两形态可切换，以及手稿的图注/围栏配对；`manuscript/diagram_assets.py` 只是它们的命令。 |
-| `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人） |
+| `manuscript/figure_provenance.py` | 图出处的战役工具：`--report` 逐章数有/无出处，`--propose` 列出能从图注/导语/小节推出的候选，`--apply` 只写唯一的那些（多候选留给人），`--check`/`--write` 核并重写台账里的图注行/围栏行号 |
 | `audit/figure_members.py` | 图点名的标识符在源码树里存在吗：`name(`、`Type.member`、八字符以上的驼峰名，逐个查树的标识符词表；报告按章计数。排行工具，不是门禁 |
 | `pdf_layout.py` | 从 PDF 量版式：正文字号、行距、栏宽与密度，与产出方无关。 |
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |

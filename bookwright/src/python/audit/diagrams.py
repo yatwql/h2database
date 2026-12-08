@@ -4,6 +4,8 @@
 Checks that no other gate covers:
 
   WIDE_LINE    rendered width (CJK counts as 2 columns) exceeds the print budget
+               (a figure's `源：`/`省略：`/`示意：` rows are annotations, not art:
+               they are exempt from the budget, and judged by every other check)
   TRAILING_WS  trailing whitespace inside a diagram (invisible in editors,
                visible in print when the block wraps)
   TAB_CHAR     a tab inside a diagram (breaks column alignment)
@@ -174,9 +176,13 @@ def audit_file(path: str, max_cols: int) -> list[Violation]:
                 out.append((path, lineno, "TRAILING_WS", "trailing whitespace inside diagram"))
             if "\t" in line:
                 out.append((path, lineno, "TAB_CHAR", "tab character inside diagram"))
-            width = display_width(line)
-            if width > max_cols:
-                out.append((path, lineno, "WIDE_LINE", f"width {width} > {max_cols} columns"))
+            if not _mdfigures.statement_row(line):
+                # A `源：`/`省略：`/`示意：` row states something about the drawing, it
+                # does not draw: a long annotation is not a wide picture, and failing it
+                # here would push a writer to under-declare rather than to redraw.
+                width = display_width(line)
+                if width > max_cols:
+                    out.append((path, lineno, "WIDE_LINE", f"width {width} > {max_cols} columns"))
     return out
 
 

@@ -24,6 +24,7 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
+from audit import figure_facts  # noqa: E402
 from lib import _mdfigures  # noqa: E402
 
 SOURCE = "public class Widget {\n  private int count;\n  void run() {}\n}\n"
@@ -31,6 +32,16 @@ SOURCE = "public class Widget {\n  private int count;\n  void run() {}\n}\n"
 # the second is the defect the gate exists for.
 DRAWN = "┌─────────────┐\n│ Widget      │\n│ count       │\n│ run()       │\n└─────────────┘"
 LOST = "┌─────────────┐\n│ Widget      │\n│ run()       │\n└─────────────┘"
+# One class, drawn: the range and the picture are about the same declaration.
+DRAWN_ONE_CLASS = "┌─────────────────┐\n│ Widget.run()    │\n└─────────────────┘"
+# A responsibility map across three classes: what `示意：` is for.
+MAP = (
+    "┌────────────────┐\n│ Widget.run()   │\n│ count          │\n├────────────────┤\n"
+    "│ Gadget.open()  │\n├────────────────┤\n│ Sprocket.close │\n└────────────────┘"
+)
+SKETCH = "<!-- 示意：三个组件的职责与委派关系 -->\n"
+# The 6-68 shape: one class's method, whose printed signature mentions another type.
+SIGNATURE = "┌──────────────────────────────┐\n│ run(Filter[] filters)        │\n└──────────────────────────────┘"
 
 
 def chapter(figure: str, drawing: str, tag: str | None = None) -> str:
@@ -87,6 +98,7 @@ class FigureFactsCase(unittest.TestCase):
             "[sources]",
             'src_main = "src/main"',
             'languages = ["java"]',
+            'suffixes = {java = ".java"}',
             "",
         ]
         if required is not None:
@@ -179,6 +191,108 @@ class NoListTest(FigureFactsCase):
         self.assertEqual(report["required"], [])
         self.assertEqual([row["path"] for row in report["untraced"]], ["ch1-test.md"])
         self.assertEqual([row["path"] for row in report["missing"]], ["ch2-test.md"])
+
+
+class OneDrawingManyTypesTest(FigureFactsCase):
+    """A `源：` row speaks for the drawing: one file's range, or a sketch, not both.
+
+    The content check above asks whether the members a figure names still exist. This one
+    asks the other half of the same question: does the range the figure declares have
+    anything to do with it? A responsibility map across three classes renders no range of
+    the source, so it carries `示意：` — a single range on such a map is a fact about one
+    box that reads as a fact about the whole figure.
+
+    The accepted counts are a baseline (`baselines/figure-ranges.json`), so a case that
+    expects a finding writes the book's own accepted table; a book with none accepts 0.
+    """
+
+    required = []
+
+    def setUp(self):
+        super().setUp()
+        self.write("src/main/pkg/Gadget.java", SOURCE.replace("Widget", "Gadget"))
+        self.write("src/main/pkg/Sprocket.java", SOURCE.replace("Widget", "Sprocket"))
+        # a type the 6-68 shape only mentions: `Filter[]` is a signature, not a box
+        self.write("src/main/pkg/Filter.java", "public class Filter {\n  int size;\n}\n")
+
+    def accept(self, counts: dict[str, int]) -> None:
+        """The book's accepted multi-type tags, in the shape the baseline file holds."""
+        self.write(
+            "data/baselines/figure-ranges.json",
+            json.dumps(
+                {
+                    "schema": 1,
+                    "gate": "figure_facts",
+                    "kind": "counts",
+                    "keyed_by": "manuscript-path",
+                    "files": counts,
+                },
+                ensure_ascii=False,
+            ),
+        )
+
+    def test_a_range_that_declares_what_the_drawing_shows_passes(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN_ONE_CLASS, "pkg/Widget.java:3-3"))
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["unrelated"], [])
+
+    def test_a_single_range_on_a_three_class_map_fails_for_the_multi_type_reason(self):
+        # the 7-2 shape: one `源：` row on a map of three classes. The range does declare a
+        # name the drawing shows, so the floor is satisfied — the failure has to come from
+        # the drawing spanning files, not from a missing member.
+        self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
+        code, report = self.gate()
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            [row["reason"] for row in report["unrelated"]],
+            [figure_facts.TAG_SPANS_TYPES],
+        )
+        self.assertEqual(report["missing"], [])
+
+    def test_a_range_that_declares_nothing_the_drawing_names_fails_the_floor(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN_ONE_CLASS, "pkg/Widget.java:2-2"))
+        code, report = self.gate()
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            [row["reason"] for row in report["unrelated"]], [figure_facts.TAG_IS_ANOTHER_FIGURE]
+        )
+
+    def test_a_declared_sketch_is_not_judged(self):
+        self.manuscript("ch1-test.md", chapter("1-1", SKETCH + MAP, "pkg/Widget.java:1-2"))
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["unrelated"], [])
+        self.assertEqual(len(report["sketches"]), 1)
+
+    def test_one_type_mentioned_in_a_signature_is_not_a_second_drawing(self):
+        # 6-68's shape, pinned: the range renders one class's method and the signature it
+        # prints mentions another type. A mention is not a drawing, and calling it one
+        # would demand `示意：` of a figure that is a faithful single-class rendering.
+        self.manuscript("ch1-test.md", chapter("1-1", SIGNATURE, "pkg/Widget.java:3-3"))
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["unrelated"], [])
+
+    def test_the_accepted_count_is_what_passes_and_a_rise_is_what_fails(self):
+        self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
+        self.accept({})
+        code, report = self.gate()
+        self.assertEqual(code, 1)
+        self.assertEqual(report["range_rises"], ["ch1-test.md 1 张 > 已接受 0 张"])
+        self.accept({"ch1-test.md": 1})
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["range_rises"], [])
+        self.assertEqual(len(report["unrelated"]), 1)
+
+    def test_accepting_more_than_was_found_passes(self):
+        # a count may fall and never rise: the recorded number is a ceiling, so fixing a
+        # figure and leaving the baseline alone cannot turn the gate red
+        self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
+        self.accept({"ch1-test.md": 4})
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
 
 
 if __name__ == "__main__":

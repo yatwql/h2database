@@ -53,6 +53,10 @@ KNOWN = {
         "audit/editorial.py",
         "编辑要素计数：学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度",
     ),
+    "figure-ranges.json": (
+        "audit/figure_facts.py",
+        "跨类型却带单文件出处的图为存量，每文件计数（棘轮，只许降）",
+    ),
     "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),

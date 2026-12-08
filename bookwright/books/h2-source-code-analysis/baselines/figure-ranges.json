@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "gate": "figure_facts",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-09",
+  "note": "Accepted 源： tags on drawings that span several types, per file. A count may fall, never rise: the only way this shrinks is a reviewed pass that lowers the number, after the figure gets a 示意： row (or a range that speaks for it).",
+  "files": {
+    "appendix-a-case-studies.md": 4,
+    "ch1-2-architecture.md": 1,
+    "ch4-5-modules-processes.md": 5,
+    "ch7-sql-execution.md": 9,
+    "ch8-query-optimizer.md": 1
+  },
+  "figures": [
+    "A-7",
+    "A-9",
+    "A-10",
+    "A-18",
+    "2-4",
+    "4-44",
+    "4-51",
+    "5-5",
+    "5-10",
+    "5-41",
+    "7-14",
+    "7-18",
+    "7-20",
+    "7-21",
+    "7-37",
+    "7-45",
+    "7-52",
+    "7-65",
+    "7-67",
+    "8-51"
+  ]
+}

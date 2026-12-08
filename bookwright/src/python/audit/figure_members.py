@@ -34,32 +34,10 @@ from lib import _config, _errors, _fsutil, _mdfigures
 
 # What counts as a name the drawing points at: a capitalised type, a camelCase member,
 # a dotted `Type.member`, or anything in a code span. Words a drawing uses for layout
-# (YES, NO, TRUE) and the language's own keywords are not names of anything.
+# (YES, NO, TRUE) and the language's own keywords are not names of anything. The shapes
+# themselves live in `_mdfigures`, beside the other lines a figure is made of.
 TYPE_RE = re.compile(r"\b[A-Z][A-Za-z0-9_]{2,}\b")
-MEMBER_RE = re.compile(r"\b[a-z][A-Za-z0-9_]*[A-Z][A-Za-z0-9_]*\b")
-CODE_SPAN_RE = re.compile(r"`([^`]+)`")
-WORD_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
-NOT_A_NAME = {
-    "YES",
-    "NO",
-    "TRUE",
-    "FALSE",
-    "NULL",
-    "SELECT",
-    "INSERT",
-    "UPDATE",
-    "DELETE",
-    "WHERE",
-    "FROM",
-    "JOIN",
-    "ORDER",
-    "GROUP",
-    "BY",
-    "LIMIT",
-    "AND",
-    "OR",
-    "NOT",
-}
+WORD_RE = _mdfigures.WORD_RE
 
 
 def source_names(roots: list[str]) -> set[str]:
@@ -86,29 +64,14 @@ def source_names(roots: list[str]) -> set[str]:
     return names
 
 
-CALL_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
-DOTTED_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\.([a-z_][A-Za-z0-9_]*)")
-
-
 def figure_names(body: list[str]) -> set[str]:
     """The names one drawing asserts are declarations of this codebase.
 
-    Only three shapes count, because only these are claims about the API: a call
-    `name(`, a member `Type.member`, and a backticked identifier that is at least eight
-    characters of camelCase. A drawing that says `YES` or `Java` asserts nothing about
-    this tree, and a conceptual diagram naming `COW` or `Derby` is not wrong for it.
+    The rule is `_mdfigures.asserted_names`, which lives in `lib` because two gates read it:
+    this one for the names, and `audit/figure_facts.py` for the types a `源：` row claims.
+    Two spellings of "what the drawing says" are two answers waiting to disagree.
     """
-    text = "\n".join(row for row in body if not _mdfigures.statement_row(row))
-    found: set[str] = set()
-    found |= set(CALL_RE.findall(text))
-    for owner, member in DOTTED_RE.findall(text):
-        found.add(owner)
-        found.add(member)
-    for span in CODE_SPAN_RE.findall(text):
-        for word in WORD_RE.findall(span):
-            if len(word) >= 8 and MEMBER_RE.fullmatch(word):
-                found.add(word)
-    return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
+    return _mdfigures.asserted_names(body)
 
 
 def check(roots: list[str], manuscripts: list[str], known: set[str]) -> dict:
@@ -161,9 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     # `source_tree` resolves a declared path against the tree root, so the audit gives
     # the same answer from any working directory (raw `path` values are relative)
     roots = [
-        _config.source_tree(root["label"])
-        for root in _config.source_roots()
-        if root.get("path")
+        _config.source_tree(root["label"]) for root in _config.source_roots() if root.get("path")
     ]
     if not roots:
         print("error: 这本书没有声明源码树", file=sys.stderr)

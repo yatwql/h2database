@@ -18,6 +18,15 @@ The provenance tag is what makes the check possible, so a figure without one is
 reported as untraced rather than silently passed. Which chapters must carry one is the
 book's decision, taken one chapter at a time: `book.toml [figures].provenance_required`
 names them, and `--require-provenance` fails only for those.
+
+A tag is also a claim that the range has something to do with the drawing, and that is a
+second question. `UNRELATED_RANGE` reports two ways it can be false: nothing the range
+declares is named by the fence (the range could belong to any figure), and the drawing
+spans declared types from two or more files while the tag claims one file's range — a
+responsibility map across classes renders no range of the source, and `示意：` is what says
+so. A drawing that only *mentions* another type (a signature it prints) is one drawing,
+not two. Counts of accepted tags live in `baselines/figure-ranges.json`: a count may fall
+and never rise, and the reading is printed either way.
 """
 
 from __future__ import annotations
@@ -30,7 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _fsutil, _mdfigures
+from lib import _baseline, _fsutil, _mdfigures
 from lib._lazy import config as _config
 
 TOOLCHAIN = os.path.dirname(
@@ -95,6 +104,7 @@ def figures(text: str, path: str) -> list[dict]:
                 "path": path,
                 "line": block["fence"] + 1,
                 "body": "\n".join(block["body"]),
+                "rows": block["body"],
                 "source": declared[0] if declared else None,
                 "range": (declared[1], declared[2]) if declared else None,
             }
@@ -115,7 +125,9 @@ def file_index(roots: list[str]) -> dict[str, list[str]]:
 
     A tag names a file the way the prose does (`Plan.java:22`), so the gate has to turn
     that name into a path; the walk happens once per run because every untraced figure
-    would otherwise repeat it.
+    would otherwise repeat it. The same index answers the other half of the question —
+    which type a name is and what file declares it (`named_types`) — because two walks of
+    one tree are two chances to disagree about it.
     """
     index: dict[str, list[str]] = {}
     for root in roots:
@@ -123,6 +135,68 @@ def file_index(roots: list[str]) -> dict[str, list[str]]:
             for name in files:
                 index.setdefault(name, []).append(os.path.join(folder, name))
     return index
+
+
+def named_types(
+    body: list[str],
+    index: dict[str, list[str]],
+    suffixes: tuple[str, ...],
+    cache: dict[str, str],
+) -> dict[str, set[str]]:
+    """The declared types a fence names, and the files that declare each one.
+
+    A fence names a type by writing it in one of the shapes `_mdfigures.asserted_names`
+    collects — a call, a qualified `Type.member`, a backticked camelCase name — and the
+    declaration index says whether the name is a type at all: `Widget` is looked up as
+    `Widget.java` in the index, and that file is read for its
+    `class`/`interface`/`enum`/`record` line. A name with no such file, or one whose file
+    declares something else, is not a declared type: a page label, a column header and an
+    example object are not, and counting them would invent a finding. A type that is only
+    *mentioned* — `TableFilter[] filters` in a rendered signature — is not one of those
+    shapes either, which is the difference between a drawing that spans two types and a
+    drawing of one type that cites another.
+
+    `cache` holds file text across figures: one tree, one read.
+    """
+    out: dict[str, set[str]] = {}
+    for found in _mdfigures.asserted_names(body):
+        for suffix in suffixes:
+            for path in index.get(f"{found}{suffix}") or []:
+                text = cache.get(path)
+                if text is None:
+                    text = cache[path] = _fsutil.read_text(path)
+                if any(match.group(1) == found for match in DECLARED_CLASS.finditer(text)):
+                    out.setdefault(found, set()).add(path)
+    return out
+
+
+# Why a `源：` row does not speak for the drawing. Two ways, and the words are the report's.
+TAG_IS_ANOTHER_FIGURE = "区间里没有一个是图里点到的成员"
+TAG_SPANS_TYPES = "画出多个类型，出处声明只能是其中一个文件的一段；跨类型的图请写 示意："
+
+
+def unrelated_tag(fig: dict, declared: set[str], types: dict[str, set[str]]) -> str:
+    """Why the declared range has nothing to do with the drawing, or "" when it has.
+
+    A tag earns its place two ways. The floor: something the range declares must be named
+    by the fence, or the range could belong to any other figure. The stronger one, and the
+    one this check was added for: a drawing that spans several types from different files
+    renders no single file's range, and a tag that picks one of them states a fact about
+    one box while reading as a fact about the figure — `示意：` is what says otherwise
+    (`_mdfigures.carries_conceptual` writes that claim, and a fence carrying it is not
+    judged here at all). A fence naming no declared type cannot be judged this way: silence
+    is the honest answer, and a judgement invented from it is not.
+
+    The multi-type reason comes first because it names the fix: a reader who wrote one
+    range on a responsibility map needs to hear that the map has no range, not that this
+    particular one missed.
+    """
+    files = {path for paths in types.values() for path in paths}
+    if len(files) > 1:
+        return TAG_SPANS_TYPES
+    if not any(name in fig["body"] for name in declared):
+        return TAG_IS_ANOTHER_FIGURE
+    return ""
 
 
 def locate(source: str, roots: list[str], index: dict[str, list[str]]) -> str | None:
@@ -148,12 +222,15 @@ def check(roots: list[str], manuscripts: list[str]) -> dict:
     untraced: list[dict] = []
     unreadable: list[dict] = []
     sketches: list[dict] = []
+    unrelated: list[dict] = []
     index = file_index(roots)
+    suffixes = tuple(_config.source_suffixes())
+    cache: dict[str, str] = {}
     total = 0
     for path in manuscripts:
         for fig in figures(_fsutil.read_text(path), os.path.basename(path)):
             total += 1
-            if _mdfigures.conceptual_row(fig["body"]) is not None:
+            if _mdfigures.conceptual_row(fig["rows"]) is not None:
                 sketches.append({"figure": fig["figure"], "path": fig["path"]})
                 continue
             if not fig["source"]:
@@ -167,9 +244,10 @@ def check(roots: list[str], manuscripts: list[str]) -> dict:
                 continue
             start, end = fig["range"]
             lines = _fsutil.read_text(located).split("\n")[start - 1 : end]
+            declared = declarations(lines)
             absent = sorted(
                 name
-                for name in declarations(lines)
+                for name in declared
                 if name not in fig["body"] and name not in omissions(fig["body"])
             )
             traced.append({"figure": fig["figure"], "path": fig["path"], "members": len(absent)})
@@ -183,14 +261,66 @@ def check(roots: list[str], manuscripts: list[str]) -> dict:
                         "missing": absent,
                     }
                 )
+            types = named_types(fig["rows"], index, suffixes, cache)
+            reason = unrelated_tag(fig, declared, types)
+            if reason:
+                unrelated.append(
+                    {
+                        "kind": "UNRELATED_RANGE",
+                        "figure": fig["figure"],
+                        "path": fig["path"],
+                        "line": fig["line"],
+                        "source": fig["source"],
+                        "types": sorted(types),
+                        "reason": reason,
+                    }
+                )
     return {
         "figures": total,
         "traced": traced,
         "missing": missing,
         "untraced": untraced,
         "unreadable": unreadable,
+        "unrelated": unrelated,
         "sketches": sketches,
     }
+
+
+# The accepted multi-type tags. A drawing that spans several types has to state that it is
+# a sketch (`示意：`), which is a content pass, not a gate run — so the count is what is
+# accepted, a chapter at a time, in `baselines/figure-ranges.json` (the shape
+# `readability.json` uses). A count may fall and never rise: the only way the acceptance
+# shrinks is a reviewed pass lowering the number, and the reading is printed either way, so
+# the backlog stays on screen instead of turning into a green light.
+RANGE_BASELINE = "figure-ranges"
+
+
+def range_counts(rows: list[dict]) -> dict[str, int]:
+    """Multi-type tags per manuscript file: the key the baseline records."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["path"]] = counts.get(row["path"], 0) + 1
+    return counts
+
+
+def accepted_ranges() -> dict[str, int]:
+    """The multi-type tags this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(RANGE_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def accepted_range_figures() -> set[str]:
+    """The figures the baseline was written from: what a new one is measured against."""
+    return {str(item) for item in _baseline.load_raw(RANGE_BASELINE).get("figures") or []}
+
+
+def range_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose multi-type tags exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 张 > 已接受 {accepted.get(name, 0)} 张"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
 
 
 def required_chapters() -> list[str]:
@@ -214,6 +344,43 @@ def stale_chapters(required: list[str], manuscripts: list[str]) -> list[str]:
     """Configured chapters that are not manuscripts here: a gate nothing can reach."""
     seen = {os.path.basename(path) for path in manuscripts}
     return sorted(name for name in required if name not in seen)
+
+
+def report_lines(report: dict, failing: list[dict], stale: list[str]) -> list[str]:
+    """The reading a person gets: what the figures are, and every defect by its kind."""
+    out = [
+        f"图 {report['figures']} 张 · 有出处 {len(report['traced'])} · "
+        f"无出处 {len(report['untraced'])}"
+    ]
+    if report["required"]:
+        out.append(f"  出处必填章节：{'、'.join(sorted(report['required']))}")
+    for row in report["missing"][:10]:
+        out.append(f"  丢内容 {row['path']}:{row['line']} 图 {row['figure']} 缺 {row['missing']}")
+    for row in report["unreadable"][:5]:
+        out.append(f"  源不可读 {row['path']} 图 {row['figure']}: {row['source']}")
+    for row in report["unrelated"][:10]:
+        out.append(f"  出处无关 {row['path']}:{row['line']} 图 {row['figure']}: {row['reason']}")
+    if report["unrelated"]:
+        accepted = report["accepted_ranges"]
+        out.append(
+            f"  多类型出处 {len(report['unrelated'])} 张"
+            f"（已接受 {sum(accepted.values())} 张，分章见 baselines/figure-ranges.json）"
+        )
+        new = sorted(
+            {row["figure"] for row in report["unrelated"]} - set(report["accepted_figures"])
+        )
+        if new:
+            out.append(f"  这轮新出现的多类型出处：{'、'.join(new[:10])}")
+        for name in report["range_rises"]:
+            out.append(f"  多类型出处超出已接受：{name}")
+    for name in stale:
+        out.append(f"  配置的章节不在手稿里：{name}")
+    counts: dict[str, int] = {}
+    for row in failing:
+        counts[row["path"]] = counts.get(row["path"], 0) + 1
+    for name, count in sorted(counts.items()):
+        out.append(f"  未标出处（要求）：{name} {count} 张")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -254,30 +421,24 @@ def main(argv: list[str] | None = None) -> int:
     report = check(roots, manuscripts)
     failing = blame(report, required)
     stale = stale_chapters(required, manuscripts)
-    failed = bool(report["missing"] or report["unreadable"] or stale)
+    rises = range_rises(range_counts(report["unrelated"]), accepted_ranges())
+    failed = bool(report["missing"] or report["unreadable"] or rises or stale)
     if args.require_provenance and failing:
         failed = True
-    report.update({"required": required, "required_untraced": failing, "stale_chapters": stale})
+    report.update(
+        {
+            "required": required,
+            "required_untraced": failing,
+            "stale_chapters": stale,
+            "range_rises": rises,
+            "accepted_ranges": accepted_ranges(),
+            "accepted_figures": sorted(accepted_range_figures()),
+        }
+    )
     if args.json:
         print(json.dumps({**report, "ok": not failed}, ensure_ascii=False, indent=2))
     else:
-        print(
-            f"图 {report['figures']} 张 · 有出处 {len(report['traced'])} · 无出处 {len(report['untraced'])}"
-        )
-        if required:
-            print(f"  出处必填章节：{'、'.join(sorted(required))}")
-        for row in report["missing"][:10]:
-            print(f"  丢内容 {row['path']}:{row['line']} 图 {row['figure']} 缺 {row['missing']}")
-        for row in report["unreadable"][:5]:
-            print(f"  源不可读 {row['path']} 图 {row['figure']}: {row['source']}")
-        for name in stale:
-            print(f"  配置的章节不在手稿里：{name}")
-        if failing:
-            counts: dict[str, int] = {}
-            for row in failing:
-                counts[row["path"]] = counts.get(row["path"], 0) + 1
-            for name, count in sorted(counts.items()):
-                print(f"  未标出处（要求）：{name} {count} 张")
+        print("\n".join(report_lines(report, failing, stale)))
     return 0 if not failed else 1
 
 
