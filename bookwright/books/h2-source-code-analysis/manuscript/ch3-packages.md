@@ -795,23 +795,14 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 **图 3-17: H2 支持的连接策略对比**
 
-```text
 <!-- 示意：四种连接策略的代价对照（对照表） -->
-连接类型         实现方式                         适用场景              代价特征
-─────────────────────────────────────────────────────────────────────────────────
-嵌套循环连接      TableFilter 嵌套迭代            小表驱动大表          O(n*m)
-(Nested Loop)     outer.next() → inner.find()     内层表有索引可用
-─────────────────────────────────────────────────────────────────────────────────
-哈希连接         构建哈希表 → 探测匹配            大表无索引           O(n+m) 构建
-(Hash Join)      Select 中通过条件判断启用         等值连接              O(m) 探测
-─────────────────────────────────────────────────────────────────────────────────
-排序归并连接     双方排序 → 归并                   排序好的结果集        O(n log n + m)
-(Sort Merge)     通常用于 ORDER BY 场景            或需要有序输出
-─────────────────────────────────────────────────────────────────────────────────
-复合范围连接      多个 IndexCondition 组合         多列复合索引          取决于索引
-(Multi-Range)    IndexCursor 多条件联合扫描        的范围查询            选择性
-─────────────────────────────────────────────────────────────────────────────────
-```
+
+| 连接类型 | 实现方式 | 适用场景 | 代价特征 |
+| --- | --- | --- | --- |
+| 嵌套循环连接 (Nested Loop) | TableFilter 嵌套迭代 outer.next() → inner.find() | 小表驱动大表 内层表有索引可用 | O(n*m) |
+| 哈希连接 (Hash Join) | 构建哈希表 → 探测匹配 Select 中通过条件判断启用 | 大表无索引 等值连接 | O(n+m) 构建 O(m) 探测 |
+| 排序归并连接 (Sort Merge) | 双方排序 → 归并 通常用于 ORDER BY 场景 | 排序好的结果集 或需要有序输出 | O(n log n + m) |
+| 复合范围连接 (Multi-Range) | 多个 IndexCondition 组合 IndexCursor 多条件联合扫描 | 多列复合索引的范围查询 | 取决于索引选择性 |
 
 如图 3-17 所示，H2 的优化器在选择连接策略时，会综合考虑表大小、索引可用性、WHERE 条件类型和 ORDER BY 需求。对于 OLTP 场景，嵌套循环连接是最常用的策略，因为它能充分利用索引精确定位数据行。哈希连接在处理大表无索引的等值连接时表现更好，但需要额外的内存来构建哈希表。
 
@@ -2487,31 +2478,27 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 **图 3-53: 各包源码规模统计**
 
-![图 3-53: 各包源码规模统计](assets/diagrams/fig-3-53.svg)
-<!-- ascii-fallback -->
-```text
 <!-- 示意：各包的规模统计（文件数与核心文件行数） -->
-包名                    │ 文件数 │ 核心文件行数 (估算)
-─────────────────────────────────────────────────────
-org.h2.engine           │ ~45   │ Database(2500+), SessionLocal(2100+)
-org.h2.command          │ ~104  │ Parser(9300+), Select(2000+)
-org.h2.expression       │ ~146  │ 20+ 子类, 每个 200-800 行
-org.h2.table            │ ~50   │ Table(1000+), TableFilter(1500+)
-org.h2.index            │ ~20   │ Index, IndexCondition
-org.h2.mvstore          │ ~30   │ MVStore(2000+), MVMap(2170)
-org.h2.mvstore.db       │ ~25   │ MVTable(1012), Store(384)
-org.h2.mvstore.tx       │ ~15   │ Transaction, TransactionMap
-org.h2.store            │ ~40   │ FileStore, Data
-org.h2.store.fs         │ ~25   │ 15+ FilePath 实现
-org.h2.value            │ ~60   │ 20+ Value 子类 + DataType
-org.h2.result           │ ~20   │ LocalResult, SortOrder
-org.h2.jdbc             │ ~20   │ JdbcConnection(1900+)
-org.h2.server           │ ~20   │ TcpServer, PgServer
-org.h2.security         │ ~15   │ AES, SHA256
-org.h2.tools            │ ~20   │ Server, Shell, Recover
-─────────────────────────────────────────────────────
-总计                    │ ~545  │ (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等)
-```
+
+| 包名 | 文件数 | 核心文件行数 (估算) |
+| --- | --- | --- |
+| org.h2.engine | ~45 | Database(2500+), SessionLocal(2100+) |
+| org.h2.command | ~104 | Parser(9300+), Select(2000+) |
+| org.h2.expression | ~146 | 20+ 子类, 每个 200-800 行 |
+| org.h2.table | ~50 | Table(1000+), TableFilter(1500+) |
+| org.h2.index | ~20 | Index, IndexCondition |
+| org.h2.mvstore | ~30 | MVStore(2000+), MVMap(2170) |
+| org.h2.mvstore.db | ~25 | MVTable(1012), Store(384) |
+| org.h2.mvstore.tx | ~15 | Transaction, TransactionMap |
+| org.h2.store | ~40 | FileStore, Data |
+| org.h2.store.fs | ~25 | 15+ FilePath 实现 |
+| org.h2.value | ~60 | 20+ Value 子类 + DataType |
+| org.h2.result | ~20 | LocalResult, SortOrder |
+| org.h2.jdbc | ~20 | JdbcConnection(1900+) |
+| org.h2.server | ~20 | TcpServer, PgServer |
+| org.h2.security | ~15 | AES, SHA256 |
+| org.h2.tools | ~20 | Server, Shell, Recover |
+| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等) |
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 

@@ -1,6 +1,6 @@
 {
  "total": 593,
- "limit": 43,
+ "limit": 58,
  "diagram_form": "ascii",
  "states": {
   "short-fence": [
@@ -30,10 +30,6 @@
    },
    {
     "figure": "3-15",
-    "file": "ch3-packages.md"
-   },
-   {
-    "figure": "3-17",
     "file": "ch3-packages.md"
    },
    {
@@ -295,10 +291,6 @@
    {
     "figure": "6-22",
     "file": "ch6-1-data-structures.md"
-   },
-   {
-    "figure": "6-41",
-    "file": "ch6-2-storage-algorithms.md"
    },
    {
     "figure": "6-53",
@@ -1001,10 +993,6 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-53",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "4-4",
     "file": "ch4-5-modules-processes.md"
    },
@@ -1262,10 +1250,6 @@
    },
    {
     "figure": "6-36",
-    "file": "ch6-2-storage-algorithms.md"
-   },
-   {
-    "figure": "6-37",
     "file": "ch6-2-storage-algorithms.md"
    },
    {
@@ -2185,6 +2169,32 @@
     "file": "appendix-a-case-studies.md"
    }
   ],
+  "table-figure": [
+   {
+    "figure": "3-17",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "3-53",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "6-37",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-41",
+    "file": "ch6-2-storage-algorithms.md"
+   },
+   {
+    "figure": "6-71",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
+    "figure": "6-88",
+    "file": "ch6-3-query-algorithms.md"
+   }
+  ],
   "code-fence": [
    {
     "figure": "4-2",
@@ -2373,16 +2383,6 @@
    {
     "figure": "A-15",
     "file": "appendix-a-case-studies.md"
-   }
-  ],
-  "table-figure": [
-   {
-    "figure": "6-71",
-    "file": "ch6-3-query-algorithms.md"
-   },
-   {
-    "figure": "6-88",
-    "file": "ch6-3-query-algorithms.md"
    }
   ]
  }
