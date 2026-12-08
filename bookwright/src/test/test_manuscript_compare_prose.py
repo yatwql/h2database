@@ -80,7 +80,7 @@ class InventoryTest(unittest.TestCase):
 
 
 class QualifierTest(unittest.TestCase):
-    """`约` is a hedge only before a quantity; 约束 and its relatives are not hedges at all."""
+    """`约` is a hedge only as a word of its own before a quantity; 约束 and 节约 are not."""
 
     def setUp(self):
         self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "compare_prose")
@@ -94,6 +94,37 @@ class QualifierTest(unittest.TestCase):
     def test_an_approximation_is_still_a_hedge(self):
         self.assertIn("约", self.mod.HEDGE.findall("约 30 行"))
         self.assertIn("约", self.mod.HEDGE.findall("约30块"))
+        self.assertIn("约", self.mod.HEDGE.findall("约 10 块"))
+
+    def test_a_word_that_carries_yue_is_not_an_approximation(self):
+        # 节约 10 度 is a saving and 合约 10 条 is a contract: the 约 belongs to the word in
+        # front of it, not to the number behind it, so rewriting one away lost nothing
+        self.assertEqual(self.mod.HEDGE.findall("节约 10 度、合约 10 条"), [])
+        self.assertEqual(self.mod.HEDGE.findall("约 10 块，节约 10 度"), ["约"])
+        lost = self.mod.losses(
+            self.mod.inventory("节约 10 度电。"), self.mod.inventory("省下 10 度电。")
+        )
+        self.assertEqual(lost, [])
+
+    def test_every_word_that_ends_in_yue_is_read_as_a_word(self):
+        # the guard names these words, so each has to hold: a quantity behind any of them
+        # is the word's own, not an approximation the gate would miss being dropped
+        words = (
+            "节约",
+            "合约",
+            "违约",
+            "契约",
+            "条约",
+            "租约",
+            "续约",
+            "解约",
+            "履约",
+            "规约",
+            "制约",
+        )
+        for word in words:
+            self.assertEqual(self.mod.HEDGE.findall(f"{word} 10 条"), [], word)
+        self.assertEqual(self.mod.HEDGE.findall("规约一致"), [])
 
     def test_a_dropped_strength_word_is_a_loss(self):
         before = "所有块分配都要经过它。"

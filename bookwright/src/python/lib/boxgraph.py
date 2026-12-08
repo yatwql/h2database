@@ -10,12 +10,28 @@ boxes exist, and does each one close where it opened — so a gate can be built 
 
 Pairing is LIFO within a row (`┌─┌─┐─┐` opens an outer box around an inner one), and a
 top edge closes at the first bottom edge below it that starts in the same column.
+
+Two junction glyphs decide whether a row is a box edge at all, and they run in opposite
+directions:
+
+- `┌───┴───┐` carries a `┴`, so a stem arrives from above and splits into the two
+  verticals below: the row is a fork, its `┌`/`┐` are elbows turning downward, and it opens
+  no box unless a bottom edge below closes its own columns. Read as a top it pairs with
+  whatever bottom sits further down in that column and reports a skewed box in a drawing
+  that is correct; dropped outright, a box whose top carries an incoming stem and whose
+  bottom disagrees with it is a real ragged border that would go unreported.
+- `└───┬───┘` carrying a `┬` is a real bottom edge: the box closes and the `┬` is a stem
+  leaving it downward towards the next stage. Such rows must stay bottoms — skipping them
+  strips closed boxes of their own edge and mispairs the rest of the fence. A merge row
+  (two branch verticals meeting an edge above) has the same glyphs, so it is not told
+  apart by shape; it is told apart by which box owns it, see `_claimed`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+FORK = "┴"
 TOPS = ("┌", "╔")
 TOPS_RIGHT = ("┐", "╗")
 BOTTOMS = ("└", "╚")
@@ -58,29 +74,64 @@ def _pairs(line: str, left: tuple[str, ...], right: tuple[str, ...]) -> list[tup
     return found
 
 
+def _claimed(tops: list[Box], box: Box, bottom: tuple[int, int, int]) -> bool:
+    """Whether a nearer box's own edge is this bottom: that box closes here, not this one."""
+    row, left, right = bottom
+    return any(
+        box.top < other.top < row and (other.left, other.right) == (left, right)
+        for other in tops
+        if other is not box
+    )
+
+
+def _bottom_edge(
+    tops: list[Box], box: Box, bottoms: list[tuple[int, int, int]], *, fork: bool = False
+) -> tuple[int, int, int] | None:
+    """The bottom edge that closes this box, or None when its column carries none.
+
+    A bottom edge at the top's own two columns is the box's own edge; only when no such
+    edge exists is the nearest one below sharing its left column taken, which is what makes
+    a genuinely ragged box visible instead of silently unpaired. An edge that is a nearer
+    box's own bottom closes that nearer box, not this one; when the column carries nothing
+    else, the nearest such edge is still reported, so a box that did not close in its own
+    columns stays visible rather than vanishing from the count.
+
+    A fork row stops one step short of that last fallback (`fork=True`): its corners turn
+    down into columns that another box fills further down, so an edge a nearer box already
+    owns is that box's bottom, and taking it reports a skewed box in a drawing that is
+    correct. A fork whose own columns are closed still gets its edge, which is how a box
+    that receives a stem and closes at a different column stays reported.
+    """
+    own = [b for b in bottoms if b[0] > box.top and b[1] == box.left and b[2] == box.right]
+    column = [b for b in bottoms if b[0] > box.top and b[1] == box.left]
+    unclaimed = [b for b in column if not _claimed(tops, box, b)]
+    if fork:
+        return (own or unclaimed or [None])[0]
+    return (own or unclaimed or column or [None])[0]
+
+
 def boxes(body: list[str]) -> list[Box]:
     """Every box a drawing opens, with its bottom edge matched where one exists."""
     tops: list[Box] = []
+    forks: list[Box] = []
     for row, line in enumerate(body):
         for left, right in _pairs(line, TOPS, TOPS_RIGHT):
-            tops.append(Box(top=row, left=left, right=right))
+            box = Box(top=row, left=left, right=right)
+            (forks if FORK in line[left + 1 : right] else tops).append(box)
     bottoms: list[tuple[int, int, int]] = [
         (row, left, right)
         for row, line in enumerate(body)
         for left, right in _pairs(line, BOTTOMS, BOTTOMS_RIGHT)
     ]
     for box in tops:
-        # a bottom edge at the top's own two columns is this box's own edge; only when
-        # no such edge exists is the nearest one sharing its left column taken, which is
-        # what makes a genuinely ragged box visible instead of silently mispaired
-        same = [b for b in bottoms if b[0] > box.top and b[1] == box.left and b[2] == box.right]
-        below = same or [b for b in bottoms if b[0] > box.top and b[1] == box.left]
-        if below:
-            row, left, right = below[0]
-            box.bottom, box.bottom_left, box.bottom_right = row, left, right
-            box.kind = "closed" if box.aligned else "skewed"
-        elif not _has_bottom_at(body, box):
-            box.kind = "open"
+        _close(tops, box, bottoms, body)
+    # a fork row opens a box only where a bottom edge below closes its own columns: the
+    # branching row of a flow diagram owns none, while a top that receives a stem does
+    kept: list[Box] = []
+    for box in forks:
+        if _close(tops, box, bottoms, body, fork=True):
+            kept.append(box)
+    tops.extend(kept)
     for box in tops:
         for other in tops:
             if (
@@ -91,6 +142,25 @@ def boxes(body: list[str]) -> list[Box]:
             ):
                 box.children.append(other)
     return tops
+
+
+def _close(
+    tops: list[Box],
+    box: Box,
+    bottoms: list[tuple[int, int, int]],
+    body: list[str],
+    fork: bool = False,
+) -> bool:
+    """Pair a top with the bottom edge that closes it; False when it owns no edge at all."""
+    edge = _bottom_edge(tops, box, bottoms, fork=fork)
+    if edge is None:
+        if not _has_bottom_at(body, box):
+            box.kind = "open"
+        return False
+    row, left, right = edge
+    box.bottom, box.bottom_left, box.bottom_right = row, left, right
+    box.kind = "closed" if box.aligned else "skewed"
+    return True
 
 
 def _has_bottom_at(body: list[str], box: Box) -> bool:

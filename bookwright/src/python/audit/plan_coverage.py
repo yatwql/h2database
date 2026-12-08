@@ -37,6 +37,11 @@ COUNT_RE = re.compile(r"在办 (\d+) 项：(.+)$", re.M)
 NEXT_RE = re.compile(r"`plan-next = (\d+)`")
 DIR_REF_RE = re.compile(r"`(docs/plan/[a-z0-9][a-z0-9-]*)(?:/[^`]*)?`")
 PENDING_HEADING = "## 已完成"
+# The ledger's three status words, as `docs/managements/review-findings.md` states them.
+# The last cell of a row carries one of these: it is the status column of the 待处理
+# tables, and the evidence cell of 已修复 (which opens with 「已修复」).
+LEDGER_STATUSES = ("待处理", "已修复", "归档")
+LEDGER_CLOSED = ("已修复", "归档")
 
 
 def plan_dir() -> str:
@@ -242,13 +247,35 @@ def _count_problems(text: str, items: dict) -> list[str]:
     return problems
 
 
+def _cell_text(cell: str) -> str:
+    """A cell's leading word, with the bold markers around it dropped.
+
+    The status is written both ways — `已修复` and `**已修复**` — and a reader that knows
+    only one spelling reports the other as declaring nothing.
+    """
+    return cell.strip().strip("*").strip()
+
+
+def _declared_status(cell: str) -> str:
+    """The status word this cell declares, or ``""`` when it declares none."""
+    text = _cell_text(cell)
+    for status in LEDGER_STATUSES:
+        if text.startswith(status):
+            return status
+    return ""
+
+
 def _ledger_status_problems(docs: str) -> list[str]:
     """A row's own words must agree with the section it sits in.
 
     The failure this catches is the one that keeps happening: work is done, the cell
     is rewritten to 「已修复」, and the row stays under 待处理 — so the queue says
     the debt is still open while the row says it is closed. Both directions are
-    errors, and the fix is always the same: move the row.
+    errors, and the fix is always the same: move the row. The status is read from
+    both places it can hide: the problem description as well as the row's status
+    column, because a row can be closed in the column and still read as open in its
+    text — and a queue that trusts only one of the two reports a finished item as
+    outstanding work.
     """
     path = os.path.join(docs, "managements", "review-findings.md")
     if not os.path.isfile(path):
@@ -266,10 +293,16 @@ def _ledger_status_problems(docs: str) -> list[str]:
         if len(cells) < 2:
             continue
         identifier, question = cells[0], cells[1]
-        if section == "open" and question.startswith(("**已修复", "**已核销")):
-            problems.append(
-                f"review-findings.md: {identifier} 在待处理里，正文却写「已修复／已核销」——把这一行移进已修复"
-            )
+        status = _declared_status(cells[-1])
+        if section == "open":
+            if _cell_text(question).startswith(("已修复", "已核销")):
+                problems.append(
+                    f"review-findings.md: {identifier} 在待处理里，正文却写「已修复／已核销」——把这一行移进已修复"
+                )
+            elif status in LEDGER_CLOSED:
+                problems.append(
+                    f"review-findings.md: {identifier} 在待处理里，状态栏却写「{status}」——把这一行移进已修复"
+                )
         if section == "fixed":
             # the evidence lives in the row's last cell ("修复与证据"), not in the
             # problem description: it has to say what landed

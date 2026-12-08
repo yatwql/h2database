@@ -4,16 +4,18 @@
 Usage:
   python readability.py                   # Default: fence/width/box-drawing checks
   python readability.py --figures         # Also run caption quality
-  python readability.py --update-baseline # Record the current box-drawing count
+  python readability.py --update-baseline # Record the current box-drawing counts
 
 Exit codes:
   0  no failures, and no file exceeds its accepted box-drawing warning count
   1  a failure, or a file whose box-drawing warnings grew past the baseline
 
-The box-drawing closure rule counts corner glyphs per fence, so a diagram whose
-bottom border merges columns trips it even though it renders as intended. The
-stock is therefore recorded per file in a baseline: it may only shrink, and a
-file that gains a warning fails the run.
+The box-drawing rule reads the drawing as boxes (`lib/boxgraph`), not as corner glyphs:
+a `┌` pairs with the `┐` that closes it on the same row, and the box it opens needs a
+`└…┘` in its own columns. Counting corners over a whole fence asked a question no
+correct multi-box diagram can answer, so it reported a whole book. What is left is
+recorded per file in a baseline — it may only shrink, and a file that gains a warning
+fails the run.
 """
 
 import os as _os
@@ -41,8 +43,6 @@ DOCS = [Path(p) for p in _config.chapter_files(include_cover=False)]
 CAPTION_RE = _mdutil.FIGURE_PREFIX_RE
 CAPTION_FULL_RE = _mdutil.FIGURE_CAPTION_RE
 DIAGRAM_MARKERS = set("┌┐└┘├┤│┬┴┼")
-# Box-drawing corner pairs for closure checking
-
 BOX_CLOSURE = "box-drawing closure"
 BOX_BASELINE = "readability_box"  # base.json [baselines].readability_box
 
@@ -261,6 +261,9 @@ def save_box_baseline(counts: dict[str, int]) -> str:
         box_baseline_path(),
         {"files": dict(sorted(counts.items()))},
         note="Accepted box-drawing warnings per file. A count may fall, never rise.",
+        gate="readability",
+        kind="counts",
+        keyed_by="manuscript-path",
     )
 
 

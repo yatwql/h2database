@@ -25,6 +25,21 @@
 - 图的出处工具不再写到书里没打开的文件（`chapters()` 只取章节），`--target` 零匹配报出模式并
   退出非零，`--paths` 从动作变成 SVG 写法的选项并补上空图拒不落盘的边界。
 
+### 修复
+
+- 限定词表不再把 `节约`「`合约`」尾部的 `约` 当成近似：紧跟在它后面的数量不再凭空多出一个限定词，
+  改写掉这类词也不再报「丢了限定词」（`manuscript/compare_prose.py`）。
+- `manuscript/diagram_assets.py --gaps` 与配对状态机用同一个窗口判「图注下方多远算它的图」
+  （`lib/_mdfigures.FENCE_WINDOW` 与 `owned_fence`）：同一张图不会再在 `--gaps` 里报「没有围栏」
+  而在 `--check` 里已经配对；一次能搬多少行散文仍由 `normalise` 自己的上限决定。
+- `audit/plan_coverage.py` 也读问题台账的状态栏：行还在待处理表里、状态却写着「已修复」即判红，
+  不再只看正文是否以「已修复」开头。
+- `readability` 的框线判据量的是「框是否闭合」而不是角字号总数（`lib/boxgraph.py`）：`┌` 与同一行
+  闭合它的 `┐` 配对，开出的框要在自己的列上找到 `└…┘`，列宽不一致才计入警告。顶边带 `┴` 的行是
+  分支行的肘部，只有当底边闭合它自己转下的列时才算框顶——顶边收竖线、底边却宽出一列的真框照旧
+  报出。存量由 923 收到 7 条（3 文件），框线基线的信封补上 `gate`/`kind=counts`/`keyed_by`，
+  基线清单不再把它读成「accepted 0 条」。
+
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1
 - [`archived_changelog.0.2.md`](../archive/v0.2/archived_changelog.0.2.md) — 0.2

@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 51`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-39，
+> **编号源**：`plan-next = 52`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-51，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 10 项：P2 4 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 11 项：P2 5 项（**plan-44**、**plan-45**、**plan-47**、**plan-48**、**plan-51**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,6 +31,26 @@
 
 入选标准：价值明确、成本可控，前置条件可判定。
 
+#### `plan-51` 表格类图：表格就是表格，不再画成 ASCII 围栏
+
+**现状**：扫描类/评分类图（如 `ch6-3` 的适用场景评分矩阵）领在图注下，图的体是列对齐的 ASCII
+表格；放进 ```text 围栏后，表头里的「范围查询（Range Query）」这类术语不再计入 `editorial` 的
+`term_pairs`，一张图的排版选择可以压低一个内容读数。`_mdfigures.owned_fence` 已有
+`table-figure` 状态（图注下的 markdown 表格照旧算图），但本书绝大多数表格图仍是围栏。
+
+**动作**：逐章判断「图的体是表格还是画」：表格改 markdown 表格（图注、图号、每行值不变），
+画（框线、梯线、连线）继续留围栏；同时让 `figure_states`/`figure_manifest` 的 `table-figure`
+进入统计口径，并在 `docs/manuals/how-to-write.md` 写一句判据（什么算表格图）。
+
+**验收**：改动过的章 `editorial` 各元素不降、`term_pairs` 不因表格入围栏而下降；
+`captions`/`figure_facts`/`audit_ascii` 均绿；`src/python/manuscript/diagram_assets.py --regenerate`
+不会把表格图改回围栏。
+
+**前置**：无（`ch6-3` 的两张已按此改完，可当样本）
+
+**事实位**：`docs/plan/table-figures/`（本项判据与逐章清单）、`lib/_mdfigures.py`（`table-figure`）、`lib/figurequality.py`（`figure_states`）、
+`books/<书标识>/meta/figure-manifest.json`、`ch6-3` 的图 6-88 与图 6-90
+
 #### `plan-44` 图注动词化：把名词短语改成一句话
 
 **现状**：`captions` 的 normal 档判出 574 条不符合图注规范——`NO_VERB` 553、`TOO_LONG` 14、`VAGUE` 4、`TOO_SHORT` 3。它们是已接受的积压（基线记录、只在增长时判红），但读者看到「RootReference 不可变对象结构」这样的名词短语，读不出这张图做了什么。
@@ -45,7 +65,7 @@
 
 #### `plan-45` 图的内容保真：出处、省略行与逐章开启
 
-**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **529 张图 0 张有出处**，所以这道门禁暂时只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
+**现状**：`audit/figure_facts.py` 已能判「图里声明的成员是否还在」，但全书 **506 张图只有 49 张有出处**（`src/python/manuscript/figure_provenance.py --report`；`src/python/audit/figure_members.py` 的图块计数同值），其余图这道门禁仍只能报「未标注」。SVG 那版丢字段、丢整列注解时，形状门禁全部放行——同样的风险现在存在于 ascii 图。
 
 **动作**：①生成侧由 `plan-42` 的 `--regenerate --form ascii` 负责，写围栏正文时一并写出处与省略行，本项不另造重写逻辑；②历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
 

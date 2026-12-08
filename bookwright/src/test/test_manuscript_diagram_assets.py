@@ -109,6 +109,19 @@ class DiagramAssetTest(unittest.TestCase):
         states = self.mod.figure_states()
         self.assertEqual([e["figure"] for e in states.get("table-figure", [])], ["1-1"])
 
+    def test_a_caption_and_its_fence_are_read_with_one_window(self):
+        # five prose lines between the caption and its drawing: past the four-line
+        # look-ahead this count used to give it, inside the window a fence is owned by
+        lines = ["**图 1-1: 说明**", ""] + [f"第{step}句导语。" for step in range(5)]
+        lines += ["", "```text", "┌──┐", "└──┘", "```", ""]
+        self.write("\n".join(lines))
+        mdfigures = importlib.import_module("lib._mdfigures")
+        owned, reason = mdfigures.owned_fence(lines, 0)
+        self.assertIsNotNone(owned, reason)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.mod.gaps()
+        self.assertRegex(out.getvalue(), r"lead-in +图 1-1 +ch1-test\.md")
+
     def test_a_long_block_that_names_a_structure_is_a_prose_figure(self):
         drawing = "".join(f"行{i}\n" for i in range(25))
         self.write(f"**图 1-1: 说明**\n\n这一段讲层次。\n```text\n{drawing}```\n")

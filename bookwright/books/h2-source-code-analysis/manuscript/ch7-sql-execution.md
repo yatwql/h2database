@@ -1025,7 +1025,7 @@ SQL 解析三阶段管道
     ▼
   CommandContainer (session, sql, select)
 ```
-如图 7-18 所示，该图将解析过程抽象为三个转换阶段：词法分析将字符序列转换为 Token 序列。语法分析将 Token 序列转换为面向对象的 AST（抽象语法树）。最后的包装阶段将 AST 嵌入 Command 框架。每一阶段的输出是下一阶段的输入，形成了清晰的转换流水线。这种管道设计使得每一阶段可以独立优化——例如，词法分析器可以缓存 Token 流以实现快速重解析。语法分析器可以增量更新 AST。
+如图 7-18 所示，该图将解析过程抽象为三个转换阶段：词法分析将字符序列转换为 Token 序列。语法分析将 Token 序列转换为面向对象的 AST（抽象语法树）。最后的包装阶段将 AST 嵌入 Command 框架。每一阶段的输出是下一阶段的输入，形成了清晰的转换流水线。这种管道设计使得每一阶段可以独立优化。Token 一经切出便随命令对象留下：`Parser.setSQL()` 把当前语句的 Token 切片交给 Prepared。命令重新编译时，`CommandContainer.recompileIfRequired()` 把它交回 `Parser.parse(sql, tokens)`。`ParserBase.initialize()` 见 Token 非空即跳过 `Tokenizer.tokenize()`，省掉一次分词。语法分析这一阶段没有增量机制，每次重新编译都从同一份 Token 流重建 AST。
 
 ### 7.2.5 解析阶段序列图
 
@@ -1115,7 +1115,7 @@ parseQuery() 内部方法调用与对象创建时序
     │                   │                         │
     └── return Select   │                         │  Select
 ```
-如图 7-20 所示，该图详细展开了解析器在 parseQuery 方法内部的调用链和对象创建过程。每个 parse 方法都对应 SQL 语法中的一个产生式：parseSelect 对应 SELECT 列表。parseFrom 对应 FROM 子句，parseWhere 对应 WHERE 条件。每个 parse 方法内部调用 read* 系列方法来消费 Token 流并创建相应的表达式对象。这种"一个方法对应一个语法规则"的设计使得代码结构与 SQL 语法高度对应，便于维护和扩展。
+如图 7-20 所示，该图详细展开了解析器在 parseQuery 方法内部的调用链和对象创建过程。每个方法对应一条 SQL 语法规则：parseSelectExpressions 负责 SELECT 列表，parseSelectFromPart 负责 FROM 子句，readConditionWithoutWindowFunctions 负责 WHERE 条件。这些方法内部调用 read* 系列方法来消费 Token 流并创建相应的表达式对象。这种"一个方法对应一个语法规则"的设计使得代码结构与 SQL 语法高度对应，便于维护和扩展。
 
 
 ### 7.2.6 递归下降解析器调用栈
@@ -1741,46 +1741,9 @@ prepareLocal(sql)
   └─ queryCache.put(sql, command)  ← 缓存新语句
 ```
 
-在 prepareLocal 中，缓存决策路径可以分为三种情况：
+在 prepareLocal 中，缓存决策路径可以分为三种情况：缓存被禁用（`queryCacheSize == 0`）时每次都完整解析；命中缓存且命令可复用时直接复用已编译的命令，耗时 ≈ 0.01ms；缓存未命中或不可复用时重新编译，耗时 ≈ 1-10ms。
 
-```text
-prepareLocal 三路分支决策
-                        │
-  prepareLocal(sql)
-    │
-    ├── 1. queryCacheSize == 0?
-    │     └── YES → 缓存已禁用
-    │           └── parser.prepareCommand(sql)    ← 每次都完整解析
-    │                 └── return command
-    │
-    ├── 2. queryCache.get(sql) 命中 + canReuse()?
-    │     └── YES → 缓存命中
-    │           ├── command.reuse()               ← 重置执行状态
-    │           └── return command                ← 耗时 ≈ 0.01ms
-    │
-    └── 3. 缓存未命中 / 不可复用
-          │
-          ├── new Parser(session)                 ← 创建解析器
-          ├── parser.prepareCommand(sql)          ← 完整编译
-          │     └── 耗时 ≈ 1-10ms
-          │
-          └── isCacheable()?
-                ├── YES → queryCache.put(sql, cmd)  ← 入缓存
-                └── NO  → 跳过缓存
-                      └── return command
-
-  ┌──────────────────┬────────────┬────────────┬─────────────┐
-  │ 分支              │ 耗时       │ 占比       │ 优化建议     │
-  ├──────────────────┼────────────┼────────────┼─────────────┤
-  │ 缓存命中          │ 0.01ms     │ <1%        │ 无 (已达最优) │
-  │ 缓存未命中 + 解析  │ 1-10ms    │ 99%+       │ 扩大缓存     │
-  │ 缓存禁用          │ 1-10ms    │ 99%+       │ 启用缓存     │
-  └──────────────────┴────────────┴────────────┴─────────────┘
-```
-
-图 7-34 是 `prepareLocal` 的三路分支：命中缓存、需重新编译、全新编译，各自的耗时占比也标在图上。
-
-如图 7-33 所示，该图将 `prepareLocal` 的缓存逻辑总结为三个清晰的分支。对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中，生产环境应确保 `queryCacheSize > 0`。
+对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中，生产环境应确保 `queryCacheSize > 0`。
 
 ### 7.3.4 SmallLRUCache 内部结构
 
@@ -1789,11 +1752,6 @@ prepareLocal 三路分支决策
 
 
 ![图 7-33: SmallLRUCache 内部数据结构](assets/diagrams/fig-7-33.svg)
-
-**图 7-34: prepareLocal 三路分支决策与耗时占比**
-
-
-![图 7-34: prepareLocal 三路分支决策与耗时占比](assets/diagrams/fig-7-34.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1836,6 +1794,49 @@ SmallLRUCache<String, Command> 内部结构:
    └──────┘    └──────┘    └──────┘
       ↑                       ↑
     head                    tail  (cmd3 已被移除)
+```
+
+图 7-34 是 `prepareLocal` 的三路分支：命中缓存、需重新编译、全新编译，各自的耗时占比也标在图上。
+
+**图 7-34: prepareLocal 三路分支决策与耗时占比**
+
+
+![图 7-34: prepareLocal 三路分支决策与耗时占比](assets/diagrams/fig-7-34.svg)
+<!-- ascii-fallback -->
+
+```text
+prepareLocal 三路分支决策
+                        │
+  prepareLocal(sql)
+    │
+    ├── 1. queryCacheSize == 0?
+    │     └── YES → 缓存已禁用
+    │           └── parser.prepareCommand(sql)    ← 每次都完整解析
+    │                 └── return command
+    │
+    ├── 2. queryCache.get(sql) 命中 + canReuse()?
+    │     └── YES → 缓存命中
+    │           ├── command.reuse()               ← 重置执行状态
+    │           └── return command                ← 耗时 ≈ 0.01ms
+    │
+    └── 3. 缓存未命中 / 不可复用
+          │
+          ├── new Parser(session)                 ← 创建解析器
+          ├── parser.prepareCommand(sql)          ← 完整编译
+          │     └── 耗时 ≈ 1-10ms
+          │
+          └── isCacheable()?
+                ├── YES → queryCache.put(sql, cmd)  ← 入缓存
+                └── NO  → 跳过缓存
+                      └── return command
+
+  ┌──────────────────┬────────────┬────────────┬─────────────┐
+  │ 分支              │ 耗时       │ 占比       │ 优化建议     │
+  ├──────────────────┼────────────┼────────────┼─────────────┤
+  │ 缓存命中          │ 0.01ms     │ <1%        │ 无 (已达最优) │
+  │ 缓存未命中 + 解析  │ 1-10ms    │ 99%+       │ 扩大缓存     │
+  │ 缓存禁用          │ 1-10ms    │ 99%+       │ 启用缓存     │
+  └──────────────────┴────────────┴────────────┴─────────────┘
 ```
 
 图 7-35 是 `SmallLRUCache` 内部的双向链表：最近使用的条目挂在表头，淘汰从表尾走。
@@ -2173,6 +2174,8 @@ CommandContainer
 
 CommandContainer 在 Command 接口实现层次中的位置如下：
 
+**图 7-43: CommandContainer 结构**
+
 ```text
                         │
   ┌─────────────────────────────────────────────────────────────┐
@@ -2203,9 +2206,6 @@ CommandContainer 在 Command 接口实现层次中的位置如下：
 
 ### 7.4.2 `CommandContainer.query(long maxRows)`
 
-**图 7-43: CommandContainer 结构**
-
-
 ```java
 // CommandContainer.java:216
 public ResultInterface query(long maxrows) {
@@ -2217,7 +2217,9 @@ public ResultInterface query(long maxrows) {
 }
 ```
 
-如图 7-32 所示，query 方法的执行路径包含三个阶段——防御性检查、执行前准备和实际查询：
+如图 7-44 所示，query 方法的执行路径包含三个阶段——防御性检查、执行前准备和实际查询：
+
+**图 7-44: CommandContainer.query() 执行阶段**
 
 ```text
 CommandContainer.query() 执行阶段
@@ -2254,8 +2256,6 @@ CommandContainer.query() 执行阶段
           └── Delete.query()     → 一般不使用
 ```
 ### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
-**图 7-44: CommandContainer.query() 执行阶段**
-
 
 ```java
 // CommandContainer.java:124
@@ -2274,7 +2274,7 @@ public ResultWithGeneratedKeys update(Object generatedKeysRequest) {
 }
 ```
 
-如图 7-44 所示，update 方法与 query 方法共享前三个阶段，差异在于最后的分发路径：
+如图 7-45 所示，update 方法与 query 方法共享前三个阶段，差异在于最后的分发路径：
 
 ```text
 update 与 query 的执行路径对比
@@ -2453,41 +2453,6 @@ CommandContainer
 
 Command 执行框架中 query 和 update 方法在整个调用链中的位置和作用范围如下：
 
-```text
-                        │
-  JdbcStatement         │  JdbcPreparedStatement
-    executeQuery(sql)   │    executeQuery()
-    executeUpdate(sql)  │    executeUpdate()
-        │               │        │
-        └───────────────┼────────┘
-                        │
-                        ▼
-  JdbcConnection
-    prepareCommand(sql)          ← 首次编译
-        │
-        ▼
-  CommandContainer               ← 已编译命令
-        │
-        ├── query(maxRows)       ← SELECT 统一入口
-        │     ├── recompileIfRequired()
-        │     ├── start()
-        │     ├── checkParameters()
-        │     └── prepared.query()
-        │           └── Select.query() → 行迭代
-        │
-        └── update(request)      ← DML 统一入口
-              ├── recompileIfRequired()
-              ├── start()
-              ├── checkParameters()
-              └── prepared.update()
-                    ├── Insert.update() → addRow()
-                    ├── Update.update() → updateRow()
-                    └── Delete.update() → removeRow()
-                        │
-                        ▼
-              ResultWithGeneratedKeys
-```
-
 图 7-49 是 Command 执行框架的方法调用全景。`executeQuery` 与 `executeUpdate` 在这里分叉。
 
 如图 7-48 所示，该图展示了从 JDBC 层到 Command 层再到 Prepared 层的完整调用链。`CommandContainer` 作为 JDBC 层和 Engine 层之间的桥梁。其 `query()` 和 `update()` 两个方法屏蔽了底层 Prepared 子类的复杂分发逻辑。它们为上层提供了统一的执行入口。
@@ -2498,10 +2463,6 @@ Command 执行框架中 query 和 update 方法在整个调用链中的位置和
 **图 7-48: Command 框架中各个类的继承与组合关系**
 
 ![图 7-48: Command 框架中各个类的继承与组合关系](assets/diagrams/fig-7-48.svg)
-
-**图 7-49: Command 执行框架方法调用全景**
-
-![图 7-49: Command 执行框架方法调用全景](assets/diagrams/fig-7-49.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2553,6 +2514,47 @@ Prepared (抽象基类, command/Prepared.java)
 
        │
        └── 缓存键: SQL 文本 → 缓存值: CommandContainer
+```
+
+
+**图 7-49: Command 执行框架方法调用全景**
+
+![图 7-49: Command 执行框架方法调用全景](assets/diagrams/fig-7-49.svg)
+<!-- ascii-fallback -->
+
+```text
+                        │
+  JdbcStatement         │  JdbcPreparedStatement
+    executeQuery(sql)   │    executeQuery()
+    executeUpdate(sql)  │    executeUpdate()
+        │               │        │
+        └───────────────┼────────┘
+                        │
+                        ▼
+  JdbcConnection
+    prepareCommand(sql)          ← 首次编译
+        │
+        ▼
+  CommandContainer               ← 已编译命令
+        │
+        ├── query(maxRows)       ← SELECT 统一入口
+        │     ├── recompileIfRequired()
+        │     ├── start()
+        │     ├── checkParameters()
+        │     └── prepared.query()
+        │           └── Select.query() → 行迭代
+        │
+        └── update(request)      ← DML 统一入口
+              ├── recompileIfRequired()
+              ├── start()
+              ├── checkParameters()
+              └── prepared.update()
+                    ├── Insert.update() → addRow()
+                    ├── Update.update() → updateRow()
+                    └── Delete.update() → removeRow()
+                        │
+                        ▼
+              ResultWithGeneratedKeys
 ```
 Command 的继承层次与执行路径，由这三张图共同刻画：图 7-50「Command 类继承层次结构图」、图 7-52「Command/Prepared 方法实现矩阵」、图 7-51「`CommandContainer.query()` 的完整内部执行路径」。继承层次与实现矩阵是静态的两面——谁继承谁、谁实现了哪个方法；query() 的内部执行路径是这两面在运行时的展开。如图 7-50 所示。
 
@@ -3221,6 +3223,8 @@ Expression.getValue(session)  (多态分发)
 
 表达式求值采用**策略模式**——每个 Expression 子类实现独立的求值策略，通过 Java 虚方法分派在运行时选择正确的实现：
 
+**图 7-64: 表达式多态分发机制详解**
+
 ```text
 多态分发机制详解
                         │
@@ -3259,9 +3263,6 @@ Expression.getValue(session)  (多态分发)
 ### 7.6.2 `ExpressionColumn.getValue(session)`
 
 源码位置：`org/h2/expression/ExpressionColumn.java:272`
-
-**图 7-64: 表达式多态分发机制详解**
-
 
 ```java
 public Value getValue(SessionLocal session) {
@@ -3386,7 +3387,7 @@ public Value getValue(SessionLocal session) {
 }
 ```
 
-如图 7-65 所示，Comparison 求值的数据流和执行路径如下：
+如图 7-67 所示，Comparison 求值的数据流和执行路径如下：
 
 ```text
                         │
@@ -3504,7 +3505,9 @@ public Value getValue(SessionLocal session) {
 }
 ```
 
-如图 7-67 所示，短路求值的四种可能路径可以用真值表完整描述：
+如图 7-69 所示，短路求值的四种可能路径可以用真值表完整描述：
+
+**图 7-69: 短路求值真值表**
 
 ```text
 短路求值真值表
@@ -3537,9 +3540,6 @@ public Value getValue(SessionLocal session) {
 ### 7.6.5 `Subquery` — 嵌套查询
 
 子查询 Expression 内部持有一个 `Query` 对象，求值时递归执行：
-
-**图 7-69: 短路求值真值表**
-
 
 ```java
 public Value getValue(SessionLocal session) {
@@ -3626,48 +3626,6 @@ fetchNextRow()
 
 在 `fetchNextRow()` 的完整流程中，表达式求值分为三个阶段，每个阶段处理不同类型的表达式：
 
-```text
-表达式求值三阶段
-                        │
-  fetchNextRow() 中的求值顺序
-    │
-    阶段 1: 索引条件求值 (cursor.find)
-    │   在 cursor.find() 时使用
-    │   条件类型: IndexCondition (EQUALITY / START / END)
-    │   求值结果: 设置索引游标的起始/结束位置
-    │   调用链: cursor.find(session, indexConditions)
-    │            → IndexCondition.getValue() → 获取比较值
-    │
-    阶段 2: 过滤条件求值 (isOk)
-    │   在 cursor.next() 后对每行执行
-    │   条件类型: filterCondition (Expression 树)
-    │   求值结果: TRUE(接纳) / FALSE(跳过) / NULL(跳过)
-    │   调用链: isOk(filterCondition)
-    │            → filterCondition.getValue(session)
-    │              → 递归求值整个表达式树
-    │               ├── Comparison.getValue()
-    │               ├── ConditionAndOr.getValue()
-    │               └── Subquery.getValue()
-    │
-    阶段 3: 输出列求值 (row[i])
-    │   在行被接纳后对每列执行
-    │   表达式类型: selectList 中的 Expression
-    │   求值结果: 列值 (Value 类型)
-    │   调用链: expressions[i].getValue(session)
-    │            ├── ExpressionColumn.getValue() → 列值
-    │            ├── JavaFunction.getValue()    → 函数结果
-    │            ├── Aggregate.getValue()       → 聚合值
-    │            └── ...
-    │
-    三阶段执行时间占比 (典型查询):
-    ┌──────────────┬──────────┬─────────────────────────────────┐
-    │ 阶段          │ 占比     │ 说明                            │
-    ├──────────────┼──────────┼─────────────────────────────────┤
-    │ 索引条件求值  │ <1%     │ 仅执行一次, 用于游标定位          │
-    │ 过滤条件求值  │ 10-30%  │ 每行执行, 复杂度取决于条件树深度  │
-    │ 输出列求值    │ 5-15%   │ 每行执行, 复杂度取决于列数        │
-    └──────────────┴──────────┴─────────────────────────────────┘
-```
 如图 7-72 所示，该图将 `fetchNextRow()` 中的表达式求值活动划分为三个按顺序执行的阶段。阶段 1 在游标定位时执行，产生索引的起始/结束位置；阶段 2 在每行读取后执行，判断过滤条件是否接纳该行；阶段 3 在接纳的行上执行，计算 SELECT 列表中的每个列值。理解这三个阶段有助于定位查询性能问题：如果过滤条件求值占比过高，说明索引过滤不足，大量行在阶段 2 被舍弃；如果输出列求值占比过高，意味着 SELECT 列太多或求值开销大。
 
 ### 7.6.7 Expression 类继承层次结构
@@ -3677,11 +3635,6 @@ fetchNextRow()
 
 
 ![图 7-71: Expression 类体系全貌](assets/diagrams/fig-7-71.svg)
-
-**图 7-72: 表达式求值三阶段**
-
-
-![图 7-72: 表达式求值三阶段](assets/diagrams/fig-7-72.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3752,13 +3705,63 @@ Expression (抽象基类, expression/Expression.java)
   └── Alias                               ← 别名表达式
         └── getValue(session)             ← 委托给被包裹的表达式
 ```
-Expression 家族的层次、特征与一次递归求值，三张图分别展开：图 7-73「Expression 类继承层次结构图」、图 7-75「Expression 子类求值特征对比」、图 7-74「一条复杂 WHERE 条件的递归求值完整过程」。继承层次定下家族边界，求值特征对比说明各子类凭什么被选中，递归求值过程把选择与求值串成一次完整的下降。
 
 
-如图 7-73 所示，该图展示了 H2 表达系统的完整类型层次。`Expression` 是所有表达式节点的共同抽象基类，定义了一组核心方法契约。从列引用 (`ExpressionColumn`) 到常量 (`ValueExpression`)，从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)，每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
-表达式树的节点组合方式与 SQL 语法直接对应。例如，`WHERE t.id = 1 AND t.name IS NOT NULL` 会被解析为：
+**图 7-72: 表达式求值三阶段**
 
-**图 7-73: Expression 类继承层次结构图**
+
+![图 7-72: 表达式求值三阶段](assets/diagrams/fig-7-72.svg)
+<!-- ascii-fallback -->
+
+```text
+表达式求值三阶段
+                        │
+  fetchNextRow() 中的求值顺序
+    │
+    阶段 1: 索引条件求值 (cursor.find)
+    │   在 cursor.find() 时使用
+    │   条件类型: IndexCondition (EQUALITY / START / END)
+    │   求值结果: 设置索引游标的起始/结束位置
+    │   调用链: cursor.find(session, indexConditions)
+    │            → IndexCondition.getValue() → 获取比较值
+    │
+    阶段 2: 过滤条件求值 (isOk)
+    │   在 cursor.next() 后对每行执行
+    │   条件类型: filterCondition (Expression 树)
+    │   求值结果: TRUE(接纳) / FALSE(跳过) / NULL(跳过)
+    │   调用链: isOk(filterCondition)
+    │            → filterCondition.getValue(session)
+    │              → 递归求值整个表达式树
+    │               ├── Comparison.getValue()
+    │               ├── ConditionAndOr.getValue()
+    │               └── Subquery.getValue()
+    │
+    阶段 3: 输出列求值 (row[i])
+    │   在行被接纳后对每列执行
+    │   表达式类型: selectList 中的 Expression
+    │   求值结果: 列值 (Value 类型)
+    │   调用链: expressions[i].getValue(session)
+    │            ├── ExpressionColumn.getValue() → 列值
+    │            ├── JavaFunction.getValue()    → 函数结果
+    │            ├── Aggregate.getValue()       → 聚合值
+    │            └── ...
+    │
+    三阶段执行时间占比 (典型查询):
+    ┌──────────────┬──────────┬─────────────────────────────────┐
+    │ 阶段          │ 占比     │ 说明                            │
+    ├──────────────┼──────────┼─────────────────────────────────┤
+    │ 索引条件求值  │ <1%     │ 仅执行一次, 用于游标定位          │
+    │ 过滤条件求值  │ 10-30%  │ 每行执行, 复杂度取决于条件树深度  │
+    │ 输出列求值    │ 5-15%   │ 每行执行, 复杂度取决于列数        │
+    └──────────────┴──────────┴─────────────────────────────────┘
+```
+Expression 家族的层次、特征与一次递归求值，三张图分别展开：图 7-71「Expression 类体系全貌」、图 7-75「Expression 子类求值特征对比」、图 7-74「一条复杂 WHERE 条件的递归求值完整过程」。继承层次定下家族边界，求值特征对比说明各子类凭什么被选中，递归求值过程把选择与求值串成一次完整的下降。
+
+图 7-71 展示了 H2 表达系统的完整类型层次。`Expression` 是所有表达式节点的共同抽象基类，定义了一组核心方法契约。从列引用 (`ExpressionColumn`) 到常量 (`ValueExpression`)，从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)，每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
+表达式树的节点组合方式与 SQL 语法直接对应。例如，`WHERE t.id = 1 AND t.name IS NOT NULL` 会被解析为图 7-73 这样的表达式树：
+
+
+**图 7-73: 拆解一条 WHERE 条件对应的表达式树**
 
 
 
@@ -3774,25 +3777,6 @@ ConditionAndOr(AND)
 
 不同 Expression 子类的 `getValue()` 方法在求值深度和资源消耗方面有显著差异：
 
-```text
-Expression 子类求值特征对比
-                        │
-  ┌──────────────────┬──────────┬──────────┬─────────────────────────────┐
-  │ 子类              │ 求值深度  │ 资源消耗  │ 典型场景                    │
-  ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
-  │ ValueExpression  │ O(1)     │ 几乎为零 │ 常量 1, 'ACTIVE'           │
-  │ Parameter        │ O(1)     │ 几乎为零 │ 参数 ?                     │
-  │ ExpressionColumn │ O(1)     │ 低       │ t.name, t.age              │
-  │ JavaFunction     │ O(k)     │ 中       │ LENGTH(t.name)             │
-  │ Comparison       │ O(k)     │ 中       │ t.age > 18                 │
-  │ ConditionAndOr   │ O(k)     │ 中       │ t.age > 18 AND status=1    │
-  │ ConditionIn      │ O(k+m)   │ 中-高    │ t.id IN (子查询)           │
-  │ Aggregate        │ O(1)     │ 低       │ COUNT(*), SUM(amount)      │
-  │ Subquery         │ O(复杂)  │ 很高     │ (SELECT MAX(p) FROM t2)    │
-  ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
-  │ 注: k = 子表达式数量, m = 集合大小                                   │
-  └──────────────────────────────────────────────────────────────────────┘
-```
 如图 7-74、图 7-75 所示，各子类的求值特征差异决定了查询优化的方向：`Subquery` 和 `ConditionIn` 是最昂贵的表达式类型，应尽可能避免在 WHERE 条件中使用子查询；`ExpressionColumn` 的求值开销虽然低，但调用频次极高（每行每列各一次），应通过减少 SELECT 列数来优化。
 
 ### 7.6.8 表达式树递归求值过程
@@ -3800,10 +3784,6 @@ Expression 子类求值特征对比
 **图 7-74: 一条复杂 WHERE 条件的递归求值完整过程**
 
 ![图 7-74: 一条复杂 WHERE 条件的递归求值完整过程](assets/diagrams/fig-7-74.svg)
-
-**图 7-75: Expression 子类求值特征对比**
-
-![图 7-75: Expression 子类求值特征对比](assets/diagrams/fig-7-75.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3872,6 +3852,32 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
             │
             ▼
         行被接纳 (返回当前行)
+```
+
+
+**图 7-75: Expression 子类求值特征对比**
+
+![图 7-75: Expression 子类求值特征对比](assets/diagrams/fig-7-75.svg)
+<!-- ascii-fallback -->
+
+```text
+Expression 子类求值特征对比
+                        │
+  ┌──────────────────┬──────────┬──────────┬─────────────────────────────┐
+  │ 子类              │ 求值深度  │ 资源消耗  │ 典型场景                    │
+  ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
+  │ ValueExpression  │ O(1)     │ 几乎为零 │ 常量 1, 'ACTIVE'           │
+  │ Parameter        │ O(1)     │ 几乎为零 │ 参数 ?                     │
+  │ ExpressionColumn │ O(1)     │ 低       │ t.name, t.age              │
+  │ JavaFunction     │ O(k)     │ 中       │ LENGTH(t.name)             │
+  │ Comparison       │ O(k)     │ 中       │ t.age > 18                 │
+  │ ConditionAndOr   │ O(k)     │ 中       │ t.age > 18 AND status=1    │
+  │ ConditionIn      │ O(k+m)   │ 中-高    │ t.id IN (子查询)           │
+  │ Aggregate        │ O(1)     │ 低       │ COUNT(*), SUM(amount)      │
+  │ Subquery         │ O(复杂)  │ 很高     │ (SELECT MAX(p) FROM t2)    │
+  ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
+  │ 注: k = 子表达式数量, m = 集合大小                                   │
+  └──────────────────────────────────────────────────────────────────────┘
 ```
 
 图 7-76 走表达式树的递归求值：每个节点先取子节点的值，再算自己的。

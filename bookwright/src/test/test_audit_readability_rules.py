@@ -56,6 +56,30 @@ class ReadabilityRulesTest(unittest.TestCase):
         self.mod.check_box_closure(["    ┌──", " A ─┘  ", "    ▼"], 5, "x.md")
         self.assertEqual(self.mod.warnings, [])
 
+    def test_a_fork_row_is_not_reported_as_a_box(self):
+        drawn = [
+            "    N ≤ 10?",
+            " ┌────┴────┐",
+            " │         │",
+            "YES        NO",
+            " ▼         ▼",
+            "┌──────┐  ┌──────┐",
+            "└──────┘  └──────┘",
+        ]
+        self.mod.check_box_closure(drawn, 5, "x.md")
+        self.assertEqual(self.mod.warnings, [])
+        # a silent gate does not prove the row was read as an elbow: a box opened here and
+        # left without a bottom is silent too, so the count has to show the fork carried no
+        # box of its own
+        self.assertEqual(self.mod.boxgraph.summary(drawn), {"closed": 2, "open": 0, "skewed": 0})
+
+    def test_a_ragged_box_whose_top_carries_a_stem_is_reported(self):
+        # the other direction: dropping every `┴` row as an elbow hides a real border
+        drawn = ["┌──┴──┐", "│     │", "└───────┘"]
+        self.mod.check_box_closure(drawn, 5, "x.md")
+        self.assertEqual(len(self.mod.warnings), 1)
+        self.assertIn("不同列", self.mod.warnings[0])
+
     def test_a_block_without_box_characters_is_ignored(self):
         self.mod.check_box_closure(["plain text", "more text"], 5, "x.md")
         self.assertEqual(self.mod.warnings, [])
@@ -143,6 +167,17 @@ class ReadabilityRulesTest(unittest.TestCase):
     def test_a_recorded_baseline_round_trips(self):
         self.mod.save_box_baseline({"ch1-test.md": 4})
         self.assertEqual(self.mod.load_box_baseline(), {"ch1-test.md": 4})
+
+    def test_the_recorded_baseline_names_what_it_counts(self):
+        """The inventory reads per-file counts, not an acceptance list that is empty."""
+        import json
+
+        self.mod.save_box_baseline({"ch1-test.md": 4})
+        with open(self._box_path(), encoding="utf-8") as fh:
+            payload = json.load(fh)
+        self.assertEqual(payload["gate"], "readability")
+        self.assertEqual(payload["kind"], "counts")
+        self.assertEqual(payload["keyed_by"], "manuscript-path")
 
     def test_a_rising_count_is_reported_and_fails(self):
         self._write_baseline({"ch1-test.md": 1})

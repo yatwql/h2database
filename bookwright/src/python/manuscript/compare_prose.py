@@ -11,7 +11,9 @@ paragraph split accounts for it.
 
 The hedge list errs toward false alarms on purpose: refusing a good edit costs a paragraph
 of reading, letting a dropped qualifier through costs the claim. `约` is the one entry that
-needed a guard, because it is also the tail of 约束 / 约定 / 制约 / 契约.
+needed a guard: it is the second half of 节约 / 合约 / 违约 / 契约 / 条约 / 租约 / 续约 /
+解约 / 履约 / 规约 / 制约, where the quantity behind it belongs to the word — `节约 10 度`
+is a saving, not an approximation.
 
 The comparison is of what the prose says, not of how it spelled it: a quantity counts by its
 value (`10` and `十` are one quantity) and an approximation under one token (`约 10 块` bounds
@@ -46,11 +48,13 @@ FIGURE = re.compile(r"图\s*\d+-\d+")
 # A qualifier a rewrite must not quietly drop: dropping one turns a bounded claim into a
 # general one, which is the failure mode a readability score cannot see. The list errs
 # toward false alarms — a word listed here that was not a qualifier refuses one good edit,
-# a qualifier left out passes one bad one. `约` only counts before a quantity, because it
-# is also the tail of 约束 / 约定 / 制约 / 契约.
+# a qualifier left out passes one bad one. `约` only counts before a quantity, so 约束 and
+# 约定 never qualify (`定` and `束` are not numbers). It also has to be the whole word: it
+# is the second half of 节约 / 合约 / 违约 / 契约 / 条约 / 租约 / 续约 / 解约 / 履约 /
+# 规约 / 制约, and the quantity behind any of them belongs to the word.
 HEDGE = re.compile(
     r"一般来说|基本上|绝大多数|通常|往往|多数|大致|大概|一般"
-    r"|约(?=\s*[\d一二三四五六七八九十百千万亿两半几])"
+    r"|(?<![节合违契条租续解履规制])约(?=\s*[\d一二三四五六七八九十百千万亿两半几])"
     r"|可能|应当|建议|只|仅|都|一律|所有"
 )
 

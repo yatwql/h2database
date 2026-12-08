@@ -3,7 +3,7 @@
   "gate": "",
   "kind": "accepted",
   "keyed_by": "",
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "note": "Accepted style-rule findings. Refresh with --update-baseline.",
   "accepted": [
     "ch1-2-architecture.md::CJK_SPACE::missing space between CJK and Latin",
@@ -14,7 +14,7 @@
     "ch11-12-guide-summary.md::PARA::paragraph 481 chars > 420",
     "ch11-12-guide-summary.md::PARA::paragraph 494 chars > 420",
     "ch11-12-guide-summary.md::PARA::paragraph 506 chars > 420",
-    "ch11-12-guide-summary.md::PARA::paragraph 532 chars > 420",
+    "ch11-12-guide-summary.md::PARA::paragraph 641 chars > 420",
     "ch3-packages.md::CJK_SPACE::missing space between CJK and Latin",
     "ch6-1-data-structures.md::CJK_SPACE::missing space between CJK and Latin",
     "ch6-2-storage-algorithms.md::CJK_SPACE::missing space between CJK and Latin",

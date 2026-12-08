@@ -242,6 +242,29 @@ class LedgerStatusTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("证据栏", found[0])
 
+    def test_a_status_cell_that_says_fixed_while_the_row_stays_is_reported(self):
+        # the cell can say 已修复 while the problem text still reads as open, and a queue
+        # that only reads the text would report finished work as outstanding
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 已修复 |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-9", found[0])
+        self.assertIn("移进已修复", found[0])
+
+    def test_an_open_row_whose_status_says_open_is_clean(self):
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 待处理 |\n")
+        self.assertEqual(found, [])
+
+    def test_a_bolded_status_cell_is_read_the_same_way(self):
+        # the column is written both ways; a reader that knows only the plain spelling
+        # lets a closed row sit in the queue unnoticed
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | **已修复** |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-9", found[0])
+        self.assertIn("移进已修复", found[0])
+        self.assertEqual(
+            self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | **待处理** |\n"), []
+        )
+
     def test_a_consistent_ledger_is_clean(self):
         found = self.problems(
             open_rows="| rf-9 | **某问题**：待处理 |\n",

@@ -55,6 +55,67 @@ class BoxParseTest(unittest.TestCase):
         found = self.mod.defects(["┌────┐", "│    │", " └────┘"])
         self.assertEqual([b.kind for b in found], ["open"])
 
+    def test_a_fork_row_opens_no_box(self):
+        drawn = [
+            "    N ≤ 10?",
+            " ┌────┴────┐",
+            " │         │",
+            "YES        NO",
+            " │         │",
+            " ▼         ▼",
+            "┌──────┐  ┌──────┐",
+            "│      │  │      │",
+            "└──────┘  └──────┘",
+        ]
+        found = self.mod.boxes(drawn)
+        self.assertEqual([(b.top, b.left, b.right) for b in found], [(6, 0, 7), (6, 10, 17)])
+        self.assertEqual(self.mod.defects(drawn), [])
+
+    def test_a_fork_row_that_closes_on_its_own_columns_is_a_box(self):
+        found = self.mod.boxes(["┌──┴──┐", "│     │", "└─────┘"])
+        self.assertEqual([b.kind for b in found], ["closed"])
+        self.assertEqual((found[0].bottom_left, found[0].bottom_right), (0, 6))
+
+    def test_a_skewed_box_whose_top_carries_a_stem_is_still_reported(self):
+        # a `┴` on a top edge is where a stem arrives; it does not make the row an elbow,
+        # so a bottom that disagrees with it is a ragged border and not a correct drawing
+        found = self.mod.defects(["┌───┴───┐", "│       │", "└─────────┘"])
+        self.assertEqual([b.kind for b in found], ["skewed"])
+        self.assertEqual((found[0].left, found[0].right), (0, 8))
+        self.assertEqual((found[0].bottom_left, found[0].bottom_right), (0, 10))
+
+    def test_a_bottom_that_carries_a_downward_stem_is_still_a_bottom(self):
+        found = self.mod.boxes(["┌────────────┐", "│ N ≤ 20?    │", "└────┬───────┘", "     │"])
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].aligned)
+        self.assertEqual((found[0].bottom_left, found[0].bottom_right), (0, 13))
+
+    def test_a_fork_row_does_not_borrow_the_bottom_of_the_box_below_it(self):
+        # a branching row turns down into columns a later box fills, and that box's own
+        # bottom is not this row's edge: taking it reports a skewed box in a correct drawing
+        drawn = ["┌──┴──┐", "│     │", "┌──────┐", "│      │", "└──────┘"]
+        found = self.mod.boxes(drawn)
+        self.assertEqual([(b.top, b.kind) for b in found], [(2, "closed")])
+
+    def test_a_ragged_box_without_junctions_is_still_reported(self):
+        found = self.mod.defects(["┌───┐", "│   │", "└────┘"])
+        self.assertEqual([b.kind for b in found], ["skewed"])
+        self.assertEqual((found[0].bottom_left, found[0].bottom_right), (0, 5))
+
+    def test_a_bottom_a_nearer_box_owns_is_not_borrowed(self):
+        drawn = [
+            "┌──────────┐",
+            "│          │",
+            "┌───────┐",
+            "│       │",
+            "└───────┘",
+            "└────────────┘",
+        ]
+        outer, inner = self.mod.boxes(drawn)
+        self.assertEqual((inner.bottom_left, inner.bottom_right), (0, 8))
+        self.assertEqual(outer.kind, "skewed")
+        self.assertEqual((outer.bottom_left, outer.bottom_right), (0, 13))
+
     def test_a_narrower_bottom_is_skewed(self):
         found = self.mod.defects(["┌────┐", "│    │", "└───┘"])
         self.assertEqual([b.kind for b in found], ["skewed"])

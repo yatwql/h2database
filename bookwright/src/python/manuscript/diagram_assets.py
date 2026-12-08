@@ -62,6 +62,10 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
     taking a picture. It goes to the side the words point at (`lead_in_kind`), so nothing
     is reworded: 「以下/下图」 keeps pointing forward from above the picture, 「上图/上述」
     keeps pointing back from below it.
+
+    `limit` is not the ownership window (`_mdfigures.FENCE_WINDOW`): it bounds how much
+    prose this command is willing to relocate in one edit, which is a question about the
+    paragraph, not about which fence belongs to which caption.
     """
     path = os.path.join(_config.MANUSCRIPT_DIR, chapter)
     lines = _fsutil.read_text(path).split("\n")
@@ -111,10 +115,17 @@ def gaps(limit: int = 20) -> int:
     """Figures without a picture, and why — the input a next batch is chosen from.
 
     Three reasons, and they decide different actions: `ready` (the fence follows the
-    caption directly, so `--apply` + `--svg` is all it takes), `lead-in` (one or two lines
-    of prose sit between the caption and its fence, so the pair has to be normalised
-    first), `no-fence` (no drawing at all — nothing to picture). Reported rather than
+    caption directly, so `--apply` + `--svg` is all it takes), `lead-in` (the caption owns
+    a fence but prose sits between them, so the pair has to be normalised first),
+    `no-fence` (no drawing under the caption — nothing to picture). Reported rather than
     silently skipped: a roll-out that cannot say why the rest are missing stalls.
+
+    One caption has one drawing, so the question is asked of `_mdfigures.owned_fence` and
+    answered with its window (`FENCE_WINDOW`): a four-line look-ahead here used to call a
+    caption pictureless while the state machine pairing it found the fence. That function
+    reports no 「has a lead-in」 reason — its answer is the fence itself — so `lead-in` is
+    derived from where that fence starts: anything between the caption and the fence is
+    prose to move.
     """
     counts = {"ready": 0, "lead-in": 0, "no-fence": 0}
     rows: list[tuple[str, str, str]] = []
@@ -129,15 +140,13 @@ def gaps(limit: int = 20) -> int:
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
                 offset += 1
-            if offset < len(lines) and _mdfigures.drawing_fence(lines[offset]):
-                reason = "ready"
-            elif any(
-                _mdfigures.drawing_fence(lines[k])
-                for k in range(offset, min(offset + 4, len(lines)))
-            ):
-                reason = "lead-in"
-            else:
+            owned, _reason = _mdfigures.owned_fence(lines, index)
+            if owned is None:
                 reason = "no-fence"
+            elif owned[0] == offset:
+                reason = "ready"
+            else:
+                reason = "lead-in"
             counts[reason] += 1
             rows.append((reason, f"图 {match.group(1)}", os.path.basename(chapter)))
     print(f"ready {counts['ready']} · lead-in {counts['lead-in']} · no-fence {counts['no-fence']}")

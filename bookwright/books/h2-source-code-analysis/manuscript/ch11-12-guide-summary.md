@@ -2359,7 +2359,7 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 
 **路径 B 详解 —— 功能扩展路径**：
 
-以 SQL 词法分析为起点，逐步深入语法解析和命令执行。先从阅读 `Tokenizer.java` 开始，理解 `readToken()` 方法如何将 `SELECT * FROM t WHERE id = 1` 分解为 10 个 Token：`SELECT`、`*`、`FROM`、`t`、`WHERE`、`id`、`=`、`1`。接着深入 `Parser.java` 的 `parseSelect()` 方法，理解递归下降解析的过程——`parseSelect()` 调用 `parseFrom()`，`parseFrom()` 调用 `parseWhere()`，`parseWhere()` 调用 `parseExpression()`，形成层层嵌套的调用链。然后研究 `Command.java` 及其子类的 `update()` 和 `query()` 方法，理解解析后的 AST 如何转换为可执行的数据库操作。最后分析 `expression/Expression.java` 及其子类。由此理解条件表达式如何在 WHERE、HAVING、ON 子句中递归求值。这条路径可以帮助你在 5 天内完成第一个 SQL 功能扩展——例如添加一个新的内置函数。
+以 SQL 词法分析为起点，逐步深入语法解析和命令执行。先从阅读 `Tokenizer.java` 开始，理解 `tokenize()` 方法如何将 `SELECT * FROM t WHERE id = 1` 分解为 8 个 Token：`SELECT`、`*`、`FROM`、`t`、`WHERE`、`id`、`=`、`1`。接着深入 `Parser.java` 的 `parseSelect()` 方法，理解递归下降解析的过程——`parseSelect()` 依次调用 `parseSelectExpressions()`、`parseSelectFromPart()` 和 `readConditionWithoutWindowFunctions()`，分别解析 SELECT 列表、FROM 子句与 WHERE 条件。最后一环再经 `readExpressionWithGlobalConditions()` 进入 `readCondition()`，形成层层嵌套的调用链。然后研究 `Command.java` 及其子类的 `update()` 和 `query()` 方法，理解解析后的 AST 如何转换为可执行的数据库操作。最后分析 `expression/Expression.java` 及其子类。由此理解条件表达式如何在 WHERE、HAVING、ON 子句中递归求值。这条路径可以帮助你在 5 天内完成第一个 SQL 功能扩展——例如添加一个新的内置函数。
 
 **路径 C 详解 —— 问题排查方向**：
 
