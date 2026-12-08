@@ -82,6 +82,7 @@ Chunk 元数据（mvstore/Chunk.java:26-）:
 ![图 6-24: Chunk 在文件中的布局·压缩前·](assets/diagrams/fig-6-24.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：MVStore 文件的分块布局与 Chunk 内的 live/dead 页面（块号与填充率为示例） -->
 MVStore 文件的物理布局：
 
   ┌──────┬──────┬──────┬──────┬──────┬──────┬──────┬──────┬──────┬──────┬──────┐
@@ -102,7 +103,7 @@ MVStore 文件的物理布局：
   Chunk 6 (blocks 35-39): 填充率 40%  ── 需要 Phase 1 压缩
   Chunk 7 (blocks 40-44): 填充率 20%  ── 低填充率，高压缩优先级
   Chunk 8 (blocks 45-49): 填充率 50%  ── 中等碎片
-  FreeSpace (blocks 50-55): 空闲区域
+  FreeSpaceBitSet (blocks 50-55): 空闲区域
 
   Chunk 内部结构（以 Chunk 2 为例）：
 
@@ -164,6 +165,7 @@ Chunk 元数据中的关键字段:
 ![图 6-25: Phase 1 压缩——重写低填充率 Chunk](assets/diagrams/fig-6-25.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Phase 1 压缩的三步：挑低填充率 Chunk、搬存活页、旧 Chunk 标记 rewritable -->
 Phase 1 压缩过程：
 
   步骤 1: 识别低填充率 Chunk（填充率 < 80%）
@@ -271,6 +273,7 @@ thresholdFillRate = 80% 的选择理由：
 ![图 6-26: Phase 2 压缩——移动 Chunk + 截断文件](assets/diagrams/fig-6-26.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：碎片率与压缩动作的对应关系，以及 isFragmented() 背后的 4 位失败寄存器 -->
 碎片率计算:
   碎片率 = 1 - (最大连续空闲块 / 总空闲块数)
 
@@ -382,6 +385,7 @@ Phase 2 压缩过程：
 ![图 6-27: FreeSpaceBitSet 状态转换](assets/diagrams/fig-6-27.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：FreeSpaceBitSet 位图随 Chunk 写入、回收、再分配的变化（块号与位串为示例） -->
 Chunk 生命周期在 FreeSpaceBitSet 中的表示：
 
   ┌─────────────────────────────────────────────────────────────────┐
@@ -457,6 +461,7 @@ insert 序列导致碎片:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：外部碎片与内部碎片的成因，以及两者各自由 Phase 2 与 Phase 1 消除 -->
 两种碎片类型的产生原因与 Chunk 压缩的消除方式：
 
   外部碎片: 空闲块分散在文件各处
@@ -736,6 +741,7 @@ Phase 2 压缩 (compactMoveChunks):
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：写入速率与压缩频率、文件增长的平衡（频率为经验值，非源码常量） -->
 写入速率对压缩行为和文件增长的影响曲线：
 
   写入速率 (MB/s)     压缩频率       文件增长趋势        I/O 开销
@@ -1005,6 +1011,7 @@ LIRS 两种数据结构 (Stack S + Queue Q) 的协同工作:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：一次命中在 LIRS 栈与队列上的状态流转（分支为归纳） -->
               ┌──────────────────────────────────────────────┐
               │              访问缓存中条目                    │
               │                      │                       │
@@ -1085,6 +1092,7 @@ LIR → HIR:  栈中 LIR 超出上限时, 栈底最旧 LIR 被降级
 ![图 6-31: LIRS Stack + Queue 稳态结构](assets/diagrams/fig-6-31.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：LIRS 稳态的 Stack 与 Queue 及分段结构（entry 名为示例条目） -->
 LIRS 缓存稳态（经过充分访问后的典型状态）：
 
   缓存大小 = 8 个条目，其中 LIR 目标数 = 4
@@ -1186,6 +1194,7 @@ lirRatio (LIR 条目比例) 的影响:
 ![图 6-32: 缓存访问流程](assets/diagrams/fig-6-32.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：缓存命中与未命中两条访问流程（类型判断与调整步骤为归纳） -->
 访问流程（缓存命中 vs. 缓存未命中）：
 
   访问 key=X
@@ -1276,9 +1285,10 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
 ![图 6-33: 缓存驱逐决策树](assets/diagrams/fig-6-33.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：缓存满时的驱逐决策路径（分支为简化，实际淘汰见 evictBlock） -->
 驱逐决策（当缓存满时选择要移除的条目）：
 
-  onCacheMiss(key):
+  put(key, value):
        │
        ▼
   ┌─ Stack 底部是 HIR Resident? ──┐
@@ -1356,6 +1366,7 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
 ![图 6-34: LRU vs LIRS 对比——扫描抗性演示](assets/diagrams/fig-6-34.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：顺序扫描下 LRU 与 LIRS 的行为对照（条目名与命中率为示例） -->
 顺序扫描抗性对比：LRU vs LIRS
 
   场景：
@@ -1559,6 +1570,7 @@ MVStore 中的缓存使用层次:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：LRU/LIRS/LFU 在六种负载下的命中率对照（数值为示意） -->
 三种缓存算法在不同负载模式下的命中率对比:
 
   负载类型          LRU        LIRS       LFU        胜出
@@ -1637,6 +1649,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：按负载特征选择缓存算法的判据链与参数调优方向 -->
 根据工作负载特征选择最适合的缓存算法:
 
                       负载包含顺序扫描?
@@ -1684,6 +1697,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三种缓存算法在七类场景下的适用性评分（评分为编者给出） -->
 三种缓存算法在不同场景下的适用性评分 (6.1-10):
 
                               LRU        LIRS       LFU
@@ -1820,6 +1834,7 @@ LIRS vs LRU vs LFU 在不同负载下的命中率:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：FreeSpaceBitSet 在 MVStore→FileStore→磁盘写入路径上的位置 -->
 FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
 
                  MVStore.store() (提交)
@@ -1886,6 +1901,7 @@ FreeSpaceBitSet 在 MVStore I/O 路径中的位置：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三种分配策略在同一片碎片上的分配位置差异（块号为示例） -->
 first-fit、best-fit、next-fit 三种策略在同一碎片场景下的行为差异：
 
   碎片场景: 已分配块 + 空闲块混合分布
@@ -1937,6 +1953,7 @@ first-fit、best-fit、next-fit 三种策略在同一碎片场景下的行为差
 ![图 6-40: BitSet 空闲/占用位图](assets/diagrams/fig-6-40.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：位图与文件块的对应关系，以及若干次 allocate/free 后的位模式 -->
 FreeSpaceBitSet 内部结构可视化:
 
   FileStore 的块布局:
@@ -2019,6 +2036,7 @@ occupiedCount()       | Long.bitCount() 统计             | O(N)       | 计算
 **图 6-41: 分配扫描算法流程**
 
 ```text
+<!-- 示意：first-fit、best-fit、next-fit 三种扫描策略的维度对照（H2 采用 first-fit） -->
 特性                  | first-fit            | best-fit              | next-fit
 ──────────────────────┼──────────────────────┼──────────────────────┼──────────────────────
 扫描起点              | 文件开头              | 文件开头               | 上次分配位置
@@ -2092,6 +2110,7 @@ first-fit 分配扫描过程:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：连续 allocate/free 对位图的影响与位扫描（块号为示例） -->
 连续分配和释放操作对 BitSet 位图的动态影响：
 
   初始状态: 文件空 (所有 bit = 0)
@@ -2139,6 +2158,7 @@ first-fit 分配扫描过程:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三种策略在同一张位图上的扫描路径与开销（扫描次数为示例） -->
 三种分配策略在相同碎片环境下的扫描路径可视化:
 
   当前位图:
@@ -2195,6 +2215,7 @@ first-fit 分配扫描过程:
 ![图 6-44: 碎片检测状态机](assets/diagrams/fig-6-44.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：failureFlags 驱动的碎片检测状态机与 isFragmented() 触发的压缩 -->
 FreeSpaceBitSet 碎片检测状态转换:
 
                          allocate 成功
@@ -2284,6 +2305,7 @@ FreeSpaceBitSet 碎片检测状态转换:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：failureFlags 4 位移位寄存器在连续分配中的演变（位串为示例） -->
 failureFlags 4 位移位寄存器在连续分配操作中的演变:
 
   操作序列                   failureFlags     bitCount    isFragmented?
@@ -2426,6 +2448,7 @@ getMovePriority 的计算原理和示例：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：四种 Chunk 分布的移动优先级与收益（occupied/freeBefore 为示例取值） -->
 四种 Chunk 分布场景的移动优先级和压缩收益对比:
 
   场景 1: 孤立小 Chunk (高优先级)
@@ -2524,6 +2547,7 @@ getMovePriority 的计算原理和示例：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：FreeSpaceBitSet 在 MVStore 架构中的位置与它的五个方法 -->
 空闲空间管理在整个存储引擎 I/O 流程中的协作关系:
 
     ┌─────────────────────────────────────────────────────────────┐
@@ -2678,6 +2702,7 @@ getMovePriority 的计算原理和示例：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：位图、空闲链表、伙伴系统三种空间管理方案的适用性对照 -->
 三种空闲空间管理方案在不同文件大小下的表现:
 
   位图 (BitSet) - H2 选择:
@@ -2786,6 +2811,7 @@ H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域，
 ![图 6-50: Tokenizer/Parser 两阶段架构的职责分离](assets/diagrams/fig-6-50.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Tokenizer 与 Parser 两阶段的分工（跨两个文件） -->
 两阶段设计的详细职责和数据流转:
 
   ┌──────────────────────────────────────────────────────────────────┐
@@ -2795,12 +2821,13 @@ H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域，
   │  │                                                          │   │
   │  │ 处理过程:                                                 │   │
   │  │   skipWhitespace() -> 忽略空格/制表符/换行                 │   │
-  │  │   skipComments()   -> 忽略 -- 和 /* */ 注释               │   │
+  │  │   skipSimpleComment()    -> 忽略 -- 注释                  │   │
+  │  │   skipBracketedComment() -> 忽略 /* */ 注释               │   │
   │  │   字符分派 -> 选择扫描方法                                 │   │
-  │  │     'S' -> scanIdentifierOrKeyword() -> SELECT -> KEYWORD │   │
+  │  │     'S' -> readIdentifierOrKeyword() -> SELECT -> KEYWORD │   │
   │  │     '*' -> ASTERISK                                       │   │
-  │  │     'u' -> scanIdentifierOrKeyword() -> users -> IDENTIFIER│  │
-  │  │     '1' -> scanNumber() -> 1 -> INT                       │   │
+  │  │     'u' -> readIdentifierOrKeyword() -> users -> IDENTIFIER│  │
+  │  │     '1' -> readIntegerNumber() -> 1 -> INT                │   │
   │  │     ';' -> SEMICOLON                                      │   │
   │  │                                                          │   │
   │  │ 输出: Token 流 [SELECT, *, FROM, users, WHERE, id, =, 1, ;] │  │
@@ -2813,13 +2840,13 @@ H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域，
   │  │ 输入: Token 流                                           │   │
   │  │                                                          │   │
   │  │ parsePrepared():                                          │   │
-  │  │   switch(firstToken.type):                                │   │
-  │  │     SELECT -> parseQuery()                                │   │
-  │  │       selectExpressions() -> Column(*)                     │   │
-  │  │       parseTableReference()   -> Table(users)             │   │
-  │  │       parseExpression()       -> Compare(=, id, 1)        │   │
+  │  │    switch(currentTokenType):                              │   │
+  │  │      SELECT -> parseQuery()                               │   │
+  │  │        parseSelectExpressions() -> Column(*)              │   │
+  │  │        readTableReference()     -> Table(users)           │   │
+  │  │        parseExpression()        -> Compare(=, id, 1)      │   │
   │  │                                                          │   │
-  │  │ 输出: ParsedStatement (Query/Insert/Update/...)           │   │
+  │  │ 输出: Prepared (Query/Insert/Update/...)                 │   │
   │  │      包含已解析的 AST, 列引用, 表引用                     │   │
   │  └──────────────────────────────────────────────────────────┘   │
   └──────────────────────────────────────────────────────────────────┘
@@ -2841,6 +2868,7 @@ H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域，
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：手工递归下降解析器的长期技术债务评估（评分为编者给出） -->
 H2 选择手工递归下降解析器的长期影响分析:
 
   技术债务维度:
@@ -3254,6 +3282,7 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
 ![图 6-54: 叶子页面分裂前后对比](assets/diagrams/fig-6-54.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：叶子页按中位数分裂的前后对比与父节点的 setChild/insertNode 更新 -->
 分裂前 (叶子页面存储 5 个键值对):
 
   ┌─────────────────────────────────────────────────────┐
@@ -3275,11 +3304,11 @@ B-Tree 高度随数据量增长的变化 (不同 keysPerPage 配置):
 
   父节点 (NonLeaf) 分裂前:
     keys:      ["blueberry"]
-    children:  [LeftPage(direct)]
+    children:  [getChildPage(0)]
 
   父节点 (NonLeaf) 分裂后:
     keys:      ["blueberry", "cherry"]
-    children:  [LeftPage, RightPage]
+    children:  [getChildPage(0), getChildPage(1)]
               (通过 setChild + insertNode 插入)
 
 分裂传播: 如果父节点也满了 → 继续向上分裂 → 直到根节点
@@ -3353,6 +3382,7 @@ split at = keyCount >> 1 的中位数分裂效果：
 ![图 6-55: 根节点分裂创建新层](assets/diagrams/fig-6-55.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：根节点分裂引起的树高增长与 keysPerPage 决定的容量上限 -->
 树高度随数据量增加的渐进变化（keysPerPage=48）:
 
   阶段   | 数据量    | 树高度 | 结构示意
@@ -3456,6 +3486,7 @@ split at = keyCount >> 1 的中位数分裂效果：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：根节点分裂自底向上传播的步骤与容量增长（步骤取自 MVMap） -->
 根节点分裂触发的树高度增长和数据容量关系:
 
   根节点分裂触发流程:
@@ -3714,6 +3745,7 @@ H2 的保守设计的合理性:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：H2 保守合并与提前合并两种策略的维度对照 -->
 H2 保守合并策略 vs 提前合并策略在各维度的详细对比:
 
   ┌──────────────────────────────────────────────────────────────────┐
@@ -3760,6 +3792,7 @@ totalCount == 1 触发条件在不同数据量下的触发概率:
 
 
 ```text
+<!-- 示意：totalCount == 1 在不同剩余条目数下的触发概率（概率为估算） -->
   ┌───────────────────────────────────────────────────────────────┐
   │  剩余条目  │  触发概率  │  典型场景         │  合并是否触发    │
   ├────────────┼────────────┼───────────────────┼─────────────────┤
@@ -4546,6 +4579,7 @@ H2 策略的典型表现:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：MVStore B-Tree 平衡策略的评分与场景推荐（评分为编者给出） -->
 H2 MVStore B-Tree 平衡策略的各项评估指标评分 (6.1-10):
 
   ┌─────────────────────────────────────────────────────────────────┐

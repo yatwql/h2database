@@ -272,6 +272,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
 ![图 6-1: 三层 B-Tree 完整结构示意图](assets/diagrams/fig-6-1.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：三层 B-Tree 的分界键把键空间切成叶子区段，键为示例数据 -->
                          ┌─────────────────────────────────┐
                          │       Root (NonLeaf)            │
                          │  keys: [ "m", "t" ]             │
@@ -357,6 +358,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
 ![图 6-2: 页面分裂过程·前 → 中 → 后·](assets/diagrams/fig-6-2.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：满页分裂的前、中、后三态，中位键上推到父节点 -->
 分裂前 - 叶子页面已满（keysPerPage = 4，现有 5 个键）：
 
   父节点 (NonLeaf):
@@ -438,6 +440,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
 ![图 6-3: 二分查找下降过程](assets/diagrams/fig-6-3.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：二分查找每层丢掉一半分支，键为示例数据 -->
 查找 key = "search" 在 B-Tree 中的路径：
 
                       Root (NonLeaf)
@@ -527,6 +530,7 @@ H2 选择 B+Tree 的核心收益：。（如图 6-1 所示）
 ![图 6-4: COW 写路径传播示意图](assets/diagrams/fig-6-4.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：COW 写路径沿查找路径复制到根，再由 CAS 换掉根引用 -->
 写操作：put("search", new_value)
 
 步骤 1: 读取 RootReference（volatile read）
@@ -1096,6 +1100,7 @@ Page 的生命周期中的两种状态:
 ![图 6-5: COW 更新前后对比](assets/diagrams/fig-6-5.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：一次更新后新旧页面共存，未改动的子页由两者共享 -->
 场景：更新键 "k" 的值（从 v_old 改为 v_new）
 
 更新前（所有页面不可变）：
@@ -1180,6 +1185,7 @@ COW 产生的页面间引用关系示例：
 ![图 6-6: RootReference CAS 更新序列](assets/diagrams/fig-6-6.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：CAS 成功与失败重试两条时间线，变量名仅供说明 -->
 CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
   MVMap.root: AtomicReference<RootReference>
@@ -1359,6 +1365,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：读线程与写线程在根引用上的争用差异，延迟为估算 -->
 多线程并发场景下读写操作的资源使用差异：
 
                 ┌──────────────────────────────────────┐
@@ -1432,6 +1439,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 ![图 6-9: 写放大与内存开销示意图](assets/diagrams/fig-6-9.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：写放大随树深度线性增长，数值为估算 -->
 写放大因子 (每次 put 的页面复制数) 与 B-Tree 深度的关系:
 
       B-Tree     O(log_k N)    深度 d    写放大因子   实际复制的
@@ -1513,6 +1521,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：一次 COW 写入的对象分配、发布与回收生命周期 -->
 一次 COW 写入操作中 Java 对象的创建与回收生命周期：
 
   时间线 ───────────────────────────────────────────────────────▶
@@ -1581,6 +1590,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：COW 与原地写入的延迟分解，数值为估算 -->
 COW 写入与 In-place 写入在不同负载下的延迟分解：
 
   COW 写入 (H2)                In-place 写入 (传统 B-Tree)
@@ -1669,7 +1679,7 @@ COW 写入从上层到底层的完整方法调用链：
       │
       ├──── step 5: while page is full            分裂传播
       │           ├── Page.split(at)
-      │           ├── newRoot() / insertNode()
+      │           ├── Page.createNode() / insertNode()
       │           └── page = parent
       │
       └──── step 6: compareAndSetRoot()           MVMap.java:864-867
@@ -1685,6 +1695,7 @@ COW 写入从上层到底层的完整方法调用链：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：MVMap、Page、RootReference、MVStore 的协作时序 -->
 写线程执行 put() 操作时类之间的交互时序：
 
   MVMap              Page               RootReference       MVStore
@@ -1710,7 +1721,7 @@ COW 写入从上层到底层的完整方法调用链：
     │ ────────────────▶│ 分裂为中位键+左右页  │                  │
     │ ◀─── split ─────│                     │                  │
     │                  │                     │                  │
-    │  newRootRef()    │                     │                  │
+    │ updateRootPage() │                     │                  │
     │ ─────────────────────────────────────▶│ 封装新根引用      │
     │ ◀── newRef ─────│                     │                  │
     │                  │                     │                  │
@@ -1960,6 +1971,7 @@ COW 写入从上层到底层的完整方法调用链：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：同一键连续改写时 COW 与原地写入的磁盘行为差异 -->
 COW (H2) 和 In-place 在同一数据修改序列下的磁盘行为对比：
 
 场景: 连续修改同一个键 "k" 的值 (v0 → v1 → v2 → v3 → v4)
@@ -2081,6 +2093,9 @@ VersionedValue<T>（位于 value/VersionedValue.java:14-43）
 ![图 6-15: VersionedValue 详细结构](assets/diagrams/fig-6-15.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/value/VersionedValue.java:25-41 -->
+省略：NO_OPERATION_ID、NO_ENTRY_ID、getOperationId、getEntryId、getCurrentValue、getCommittedValue
+省略：图中四个属性按访问器名画出，字段在 VersionedValueCommitted 与 VersionedValueUncommitted
 VersionedValue 的内存布局和状态转换：
 
   ┌─────────────────────────────────────────────────────────┐
@@ -2261,6 +2276,7 @@ tx2: BEGIN (新事务)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三种隔离级别各自创建快照的时机 -->
 三种隔离级别的快照创建时机和可见数据范围：
 
 事务 tx1 的时间线:
@@ -2476,6 +2492,7 @@ TxDecisionMaker 的冲突检测与解决流程：
 ![图 6-20: 隔离级别对比](assets/diagrams/fig-6-20.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：四种隔离级别的可见性与冲突检测对比，SQL 与账户为示例 -->
 H2 支持的四种事务隔离级别及其行为对比：
 
   ┌──────────────────┬──────────┬──────────┬──────────────┬──────────────┐
@@ -2535,7 +2552,7 @@ H2 支持的四种事务隔离级别及其行为对比：
   MVMap 隔离级别实现：
     - TransactionMap.get() 中根据 isolationLevel 选择可见性规则
     - RepeatableReadLockDecisionMaker 扩展 TxDecisionMaker
-    - addLockedPoint() 记录快照值用于冲突检测
+    - logAndDecideToPut() 记录快照值用于冲突检测
 ```
 
 **各隔离级别的可见性规则总结：**
@@ -2576,6 +2593,7 @@ t8    SELECT balance → 100
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：四种隔离级别对脏读、不可重复读、幻读、写偏斜的防护矩阵 -->
 四种隔离级别对不同并发问题的防护能力：
 
   并发问题类型              脏读      不可重复读    幻读      写偏斜
@@ -2919,6 +2937,7 @@ SERIALIZABLE             中 (快照创建)   高 (冲突检测)   关键事务
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：MVCC 在六个维度上的评分，评分为作者的评估 -->
 MVCC 在六个关键维度上的表现评估：
 
                         读并发
