@@ -217,6 +217,7 @@ for (int i = 0; i < indexes.size(); i++) {
 **图 A-3: 对比三种候选索引在等值点查下的代价矩阵**
 
 ```text
+<!-- 示意：等值点查下三种候选计划的代价对照（表名、索引名、N 与代价数值均为示例） -->
   候选计划             掩码      选择率    代价     被选中
   ────────────────────────────────────────────────────────
   PK_USERS (id) ─────  EQUALITY  1/N       3.0      ★
@@ -837,11 +838,11 @@ synchronized wait）。
    │             │                                        │
    │             ▼                                        │
    │  store(syncWrite=false)                              │
-   │     ├─ collectDirtyPages()       ── §9.5.6           │
-   │     ├─ buildChunk(pages, version)                    │
-   │     ├─ allocateBlocks(FreeSpaceBitSet)  ── §6.10      │
-   │     ├─ FileChannel.write(chunkBytes)                 │
-   │     └─ updateChunkRegistry()                         │
+   │     ├─ collectChangedMapRoots(version)  ── §9.5.6    │
+   │     ├─ createChunk(time, version)                    │
+   │     ├─ allocateChunkSpace(chunk, buff)  ── §6.10     │
+   │     ├─ writeFully(chunk, pos, buffer)                │
+   │     └─ saveChunkMetadataChanges(chunk)               │
    │             │                                        │
    │             ▼                                        │
    │  storeLock.unlock()                                  │
@@ -1052,9 +1053,9 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 │       ├─ new SingleFileStore(this, config)             │
 │       │   └─ FileChannel.open(path, READ, WRITE)       │
 │       │                                                │
-│       ├─ acquireFileLock()                             │
-│       │   ├─ 成功 → 进入恢复流程                          │
-│       │   └─ 失败 → 抛 DbException(FILE_LOCKED_1)       │
+│       ├─ lockFileChannel(fileChannel, ...)             │
+│       │   ├─ 成功 → 进入恢复流程                       │
+│       │   └─ 失败 → 抛 MVStoreException（锁已占用）    │
 │       │                                                │
 │       ├─ readStoreHeader()                             │
 │       │   └─ 见 A.3.3                                   │
@@ -1250,9 +1251,9 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │              │                                                    │
 │              ▼                                                    │
 │   for each (mapId, rootPos):                                     │
-│      page = Page.read(rootPos)                                    │
-│      MVMap m = openMap(mapId)                                     │
-│      m.setRootReference(new RootReference(page))                  │
+│      MVMap m = openMap(mapId)                                    │
+│      m.setRootPos(getRootPos(mapId), version)                    │
+│         └─ readOrCreateRootPage → readPage → Page.read           │
 │              │                                                    │
 │              ▼                                                    │
 │   metaMap 中扫描 "undoLog.*" 名前缀                               │
@@ -1290,7 +1291,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │        ├─ 扫描 metaMap → 发现 ".undoLog.4"                          │
 │        │     suffix = "."  → T4 = OPEN                              │
 │        │                                                           │
-│        ├─ openTransaction(id=4, status=OPEN)                       │
+│        ├─ registerTransaction(id=4, status=OPEN)                   │
 │        │     └─ 重建 Transaction 对象, status = STATUS_OPEN         │
 │        │                                                           │
 │        ├─ 调用 t4.rollback()                                       │

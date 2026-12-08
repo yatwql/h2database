@@ -1647,17 +1647,18 @@ Client Application
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
 │ TcpServer (主线程)                                         │
-│  while(true) {                                            │
+│  while (!stop) {                                          │
 │    clientSocket = serverSocket.accept()  ← 阻塞等待连接    │
-│    new Thread(new ClientHandler(clientSocket)).start()    │
+│    new Thread(new TcpServerThread(s, this, id)).start()   │
 │  }                                                        │
 ├───────────────────────────────────────────────────────────┤
-│ ClientHandler 1 (线程)     │  ClientHandler 2 (线程)      │
-│ while(true) {              │  while(true) {               │
-│   request = readRequest()  │    request = readRequest()   │
-│   session = getSession()   │    session = getSession()    │
-│   result = session.exec()  │    result = session.exec()   │
-│   writeResponse(result)    │    writeResponse(result)     │
+│ TcpServerThread 1 (线程)   │  TcpServerThread 2 (线程)    │
+│ run() {                    │  run() {                     │
+│   transfer.init()          │    transfer.init()           │
+│   Engine.createSession()   │    Engine.createSession()    │
+│   while (!stop) {          │    while (!stop) {           │
+│     process()              │      process()               │
+│   }                        │    }                         │
 │ }                          │  }                           │
 └────────────────────────────┴──────────────────────────────┘
 
@@ -2269,22 +2270,22 @@ LZF 压缩示例 ("ABCABCABCD"):
 
 ```text
   ┌─────────────────────────────────────────────┐
-  │  Function.addFunction() 注册模式特有函数      │
-  │  FunctionsMySQL   → NOW, IFNULL, ...        │
-  │  FunctionsOracle  → NVL, DECODE, ...        │
-  │  FunctionsPostgreSQL → ...                   │
+  │  Parser.readFunction() 未命中内置分支       │
+  │     └─ ModeFunction.getFunction(database,   │
+  │           name) 按 ModeEnum 分派            │
+  │  各 Functions* 类自带 FUNCTIONS 表          │
   └──────────────────┬──────────────────────────┘
                      │
                      ▼
   ┌─────────────────────────────────────────────┐
-  │  全局函数表                                   │
+  │  各 Functions* 类的 FUNCTIONS 表            │
   │  ┌───────────┬──────────────────────────┐   │
-  │  │ 函数名     │ 可用模式                  │   │
+  │  │ 函数名    │ 所属类                   │   │
   │  ├───────────┼──────────────────────────┤   │
-  │  │ NOW()     │ 默认, MySQL              │   │
-  │  │ NVL()     │ Oracle                   │   │
-  │  │ IFNULL()  │ MySQL                    │   │
-  │  │ DECODE()  │ Oracle                   │   │
+  │  │ TO_DATE   │ FunctionsOracle          │   │
+  │  │ CHARINDEX │ FunctionsMSSQLServer     │   │
+  │  │ LASTVAL   │ FunctionsPostgreSQL      │   │
+  │  │ IDENTITY  │ FunctionsLegacy          │   │
   │  └───────────┴──────────────────────────┘   │
   └──────────────────┬──────────────────────────┘
                      │
@@ -2293,16 +2294,16 @@ LZF 压缩示例 ("ABCABCABCD"):
   运行时:
 
 ```text
-  SET MODE Oracle → SELECT NVL(col, 0) FROM t
+  SET MODE MSSQLServer → SELECT GETDATE()
        │
        ▼
   ┌─────────────────────────────────────────────┐
-  │  Parser 解析函数调用 NVL()                    │
+  │  Parser.readFunction() 读入 GETDATE         │
   │                                             │
-  │  1. Function.getFunction("NVL", mode)       │
-  │  2. 查找函数表 → 存在                        │
-  │  3. mode=Oracle 匹配 → 返回 Oracle 实现      │
-  │  4. 执行: OracleNVL.getValue(col, 0)         │
+  │  1. 固定分支未命中 → 交给 ModeFunction      │
+  │  2. mode=MSSQLServer → FunctionsMSSQLServer │
+  │  3. 命中 FUNCTIONS 表 → readParameters()    │
+  │  4. 得到 FunctionsMSSQLServer 表达式        │
   └─────────────────────────────────────────────┘
 ```
 

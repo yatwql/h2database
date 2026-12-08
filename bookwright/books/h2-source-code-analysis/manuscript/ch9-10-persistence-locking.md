@@ -4433,7 +4433,7 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 
 ```text
-本节速览：10.2.7 TxDecisionMaker.decid
+本节速览：10.2.7 TxDecisionMaker.decide()
 
   ┌────────────┐
   │ 关注对象   │

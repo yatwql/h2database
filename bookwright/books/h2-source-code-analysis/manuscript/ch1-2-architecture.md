@@ -1341,16 +1341,12 @@ Expression (抽象基类)
   │     │
   │     ├── TableBase (存储表基类)
   │     │     │
-  │     │     ├── MVTable (MVCC 存储表实现, 位于 mvstore.db)
-  │     │     │     │  基于 TransactionMap 的行存储
-  │     │     │     │  支持行级锁和 MVCC 可见性检测
-  │     │     │     │
-  │     │     │     ├── primaryIndex: MVPrimaryIndex
-  │     │     │     └── secondaryIndexes: ArrayList<MVSecondaryIndex>
-  │     │     │
-  │     │     ├── PageStoreTable (v1.x, 位于 store, 已废弃)
-  │     │     │
-  │     │     └── SingleColumnResolver (单列表的特殊实现)
+  │     │     └── MVTable (MVCC 存储表实现, 位于 mvstore.db)
+  │     │           │  基于 TransactionMap 的行存储
+  │     │           │  支持行级锁和 MVCC 可见性检测
+  │     │           │
+  │     │           ├── primaryIndex: MVPrimaryIndex
+  │     │           └── secondaryIndexes: ArrayList<MVSecondaryIndex>
   │     │
   │     ├── TableView (SQL 视图)
   │     │     │  包装一个 Select 查询对象
@@ -1393,7 +1389,7 @@ Expression (抽象基类)
   │     │
   │     ├── MetaIndex (系统表索引)
   │     ├── LinkedIndex (链接表索引)
-  │     └── PageIndex (v1.x 索引, 已废弃)
+  │     └── MVDelegateIndex (委托索引, 主键由独立索引承担)
   │
   ├── Column (列定义)
   │     └── name, type, nullable, default, precision, scale, collation
@@ -1409,7 +1405,7 @@ Expression (抽象基类)
   │     │
   │     ├── getBestPlanItem(SessionLocal) → 索引选择和代价估算
   │     ├── next() → 逐行遍历
-  │     └── getTable() / getIndex() / getPlanItem()
+  │     └── getTable() / getIndex() / setPlanItem()
   │
   ├── IndexCursor (游标, 维护当前扫描位置)
   │
@@ -1522,7 +1518,7 @@ MVStore 是 H2 v2.x 的存储引擎核心，实现了多版本并发控制（MVC
 │       │                                                           │
 │       ├── MVMap<String, Object> metaMap (元数据)                  │
 │       │     │  存储: map 名称列表、数据类型、chunk 位置            │
-│       │     └── MVMap<Long, Chunk> chunkMap (chunk 元数据)       │
+│       │     └── MVMap<String, String> layoutMap (chunk 元数据)   │
 │       │                                                           │
 │       ├── MVMap<K, V> dataMap (用户数据)                          │
 │       │     │                                                     │
