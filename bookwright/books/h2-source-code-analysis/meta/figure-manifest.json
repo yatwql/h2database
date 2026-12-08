@@ -13,10 +13,6 @@
     "file": "ch3-packages.md"
    },
    {
-    "figure": "3-4",
-    "file": "ch3-packages.md"
-   },
-   {
     "figure": "3-6",
     "file": "ch3-packages.md"
    },
@@ -169,14 +165,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-46",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "4-47",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-48",
     "file": "ch4-5-modules-processes.md"
    },
@@ -298,10 +286,6 @@
    },
    {
     "figure": "5-47",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "5-48",
     "file": "ch4-5-modules-processes.md"
    },
    {
@@ -713,6 +697,22 @@
    {
     "figure": "1-2",
     "file": "ch1-2-architecture.md"
+   },
+   {
+    "figure": "3-4",
+    "file": "ch3-packages.md"
+   },
+   {
+    "figure": "4-46",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "4-47",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
+    "figure": "5-48",
+    "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "7-47",

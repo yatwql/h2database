@@ -44,6 +44,7 @@
 ![图 3-1: org.h2 包分层依赖关系图](assets/diagrams/fig-3-1.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：org.h2 一级包的分层依赖（包级视图，跨十余个包） -->
                     ┌─────────────────────┐  ┌──────────────────┐
                     │    org.h2.jdbc       │  │ org.h2.server    │
                     │    org.h2.jdbcx      │  │ (tcp/pg/web)     │
@@ -89,6 +90,7 @@
 
 
 ```text
+<!-- 示意：各一级包之间的编译期依赖矩阵（包间关系汇总） -->
 ┌─────────────────┬─────────────────────────────────────────────────────────────────────────────┐
 │  被依赖 \ 依赖方 │ engine command table index expression mvstore value store store.fs jdbc    │
 ├─────────────────┼─────────────────────────────────────────────────────────────────────────────┤
@@ -214,6 +216,7 @@
 **图 3-4: JDBC 全调用栈（关注调用链的宏观阶段：连接→编译→执行→结果）**
 
 ```text
+<!-- 示意：一条 JDBC 调用从接口层走到结果集的跨层路径（跨 jdbc、engine、command、result） -->
 JdbcConnection.prepareStatement(sql)
     │
     ▼
@@ -240,6 +243,7 @@ JdbcResultSet (游标遍历)
 ![图 3-5: JDBC 方法到引擎层的完整委托链·图 3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：每个 JDBC 方法在引擎内部的委托链（跨包调用序列） -->
 用户代码                                   内部委托链
 ───────────────────────────────            ─────────────────────────────────
 conn = DriverManager.getUrl()   →  Engine.createSession() → SessionLocal
@@ -248,7 +252,7 @@ conn.prepareStatement(sql)      →  SessionLocal.prepareCommand()
                                         → CommandContainer
 stmt.setInt(1, 100)            →  Parameter.setValue(ValueInteger(100))
 stmt.executeQuery()             →  Prepared.query()
-                                        → Optimizer.findBestPlan()
+                                        → Optimizer.optimize()
                                         → TableFilter 遍历行
                                         → LocalResult
 rs = stmt.getResultSet()        →  JdbcResultSet(LocalResult)
@@ -319,6 +323,7 @@ engine 包的这三张图：图 3-6「engine 包内类关系」、图 3-7「Data
 **图 3-6: engine 包内类关系**
 
 ```text
+<!-- 示意：engine 包内各类的持有关系（类关系图，不是某个类的成员） -->
 Engine (全局入口)
    │
    ├── Database (数据库实例)
@@ -337,6 +342,7 @@ Engine (全局入口)
 ![图 3-7: Database 生命周期状态图](assets/diagrams/fig-3-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Database 的生命周期状态与触发方法（状态图） -->
                       ┌──────────────┐
                       │  未初始化     │
                       │  (尚未创建)   │
@@ -496,6 +502,7 @@ command 包的解析执行链拆成四张图分别看：图 3-9「SQL 解析与�
 **图 3-9: SQL 解析与执行流程**
 
 ```text
+<!-- 示意：一条 SQL 从词法分析到执行的阶段划分（跨 Parser、Select、Optimizer、index） -->
 SQL文本 "SELECT * FROM t WHERE id=?"
     │
     ▼
@@ -540,6 +547,7 @@ Parser
 **图 3-11: DML / DDL / Query 执行路径对比**
 
 ```text
+<!-- 示意：DML、DDL、Query 三条执行路径的并排对照（跨 Prepared、Table、Schema、Optimizer） -->
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
        │                              │                                 │
@@ -547,7 +555,7 @@ Prepared.update()              Prepared.update()                  Prepared.query
 权限检查                         权限检查                          权限检查
        │                              │                                 │
        ▼                              ▼                                 ▼
-Table.addRow() / removeRow()     metaData.update()                Optimizer.findBestPlan()
+Table.addRow() / removeRow()     metaData.update()                Optimizer.optimize()
        │                              │                                 │
        ▼                              ▼                                 ▼
 MVTable 版本写                    Schema 元数据修改                 TableFilter 迭代行
@@ -569,6 +577,7 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：命令缓存的命中与重编译分支（运行时行为） -->
        │
        ▼
   ┌─────────────────────────────┐
@@ -627,6 +636,7 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 ![图 3-13: expression 子包结构](assets/diagrams/fig-3-13.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：expression 各子包的类目录（包内文件清单） -->
 org.h2.expression
    ├── condition/         条件表达式
    │    ├── Comparison.java      =, <>, <, >, <=, >=
@@ -660,26 +670,27 @@ org.h2.expression
 ![图 3-14: Expression 求值流程与类型提升](assets/diagrams/fig-3-14.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：表达式树的求值顺序与类型提升（跨 BinaryOperation、CastSpecification、Value） -->
 SQL: (price * 1.08) + CAST(shipping AS DECIMAL(10,2))
 
 表达式树:
-           ┌───────────┐
-           │   加法     │  BinaryOperation(PLUS)
-           └─────┬─────┘
-                 │
-       ┌─────────┴─────────┐
-       │                   │
-┌──────▼──────┐    ┌───────▼────────┐
-│   乘法       │    │   CAST          │
-│ BinaryOp(*) │    │ CastSpecification│
-└──────┬──────┘    └───────┬────────┘
-       │                   │
-  ┌────┴────┐          ┌───┴───┐
-  │         │          │       │
-┌─▼──┐  ┌──▼───┐  ┌───▼──┐  ┌─▼────────┐
-│price│  │1.08  │  │shipping│ │DECIMAL  │
-│Col  │  │Value │  │Column │ │(10,2)   │
-└─────┘  └──────┘  └──────┘  └─────────┘
+                     ┌─────────┐
+                     │  加法   │ BinaryOperation(PLUS)
+                     └────┬────┘
+                          │
+           ┌──────────────┴──────────────┐
+           │                             │
+┌──────────▼──────────┐       ┌──────────▼──────────┐
+│        乘法         │       │        CAST         │
+│ BinaryOperation(*)  │       │  CastSpecification  │
+└──────────┬──────────┘       └──────────┬──────────┘
+           │                             │
+      ┌────┴────┐                ┌───────┴───────┐
+      │         │                │               │
+   ┌──▼──┐   ┌──▼──┐        ┌────▼────┐      ┌───▼───┐
+   │price│   │1.08 │        │shipping │      │DECIMAL│
+   │ Col │   │Value│        │ Column  │      │(10,2) │
+   └─────┘   └─────┘        └─────────┘      └───────┘
 
 求值过程 (自底向上):
 Step 1: price.getValue() → ValueInteger(100)
@@ -725,6 +736,7 @@ table 包的三张图分别给出类层次、连接时序与策略选择：图 3
 **图 3-15: Table 类层次结构**
 
 ```text
+<!-- 示意：Table 类层次与查询计划三件套的关系（类关系图） -->
 Table (抽象)
    ├── TableBase (存储表基类)
    │     └── MVTable (MVCC 存储表实现)
@@ -746,6 +758,7 @@ TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ![图 3-16: TableFilter 连接执行时序](assets/diagrams/fig-3-16.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：一条两表 join 的 TableFilter 执行时序（跨 Optimizer、index、LocalResult） -->
 多表连接查询: SELECT * FROM orders o JOIN customers c ON o.cid=c.id
 
 Optimizer 选择的执行计划:
@@ -783,6 +796,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 **图 3-17: H2 支持的连接策略对比**
 
 ```text
+<!-- 示意：四种连接策略的代价对照（对照表） -->
 连接类型         实现方式                         适用场景              代价特征
 ─────────────────────────────────────────────────────────────────────────────────
 嵌套循环连接      TableFilter 嵌套迭代            小表驱动大表          O(n*m)
@@ -826,6 +840,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 ![图 3-18: 索引扫描策略决策树](assets/diagrams/fig-3-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：索引选择的分支判断（示例查询与样例索引名） -->
 查询条件到达: WHERE id=100 AND status='ACTIVE'
 
 可用索引: PK(id 主键), IDX_STATUS(status 二级索引)
@@ -867,6 +882,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 ![图 3-19: 主键索引与二级索引的数据流向](assets/diagrams/fig-3-19.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：主键索引与二级索引的键值布局（样例数据） -->
 主键索引 (MVPrimaryIndex):
   MVMap<Long, Row>
   ┌────────┬─────────────────────────┐
@@ -954,13 +970,14 @@ mvstore 包的一条写入路径由四张图分别承接：图 3-20「MVMap 写�
 **图 3-20: MVMap 写入流程**
 
 ```text
+<!-- 示意：一次 MVMap 写入的 COW 与落盘链路（跨 Page、RootReference、Chunk、MVStore） -->
 MVMap.put(key, value)
     │
     ▼
 Page 生成新版本 (COW, 沿路径复制节点)
     │
     ▼
-RootReference.compareAndSet (原子切换根引用)
+MVMap.compareAndSetRoot (原子切换根引用)
     │
     ▼
 WriteBuffer (序列化到缓冲区)
@@ -979,6 +996,7 @@ MVStore.store() (序列化脏页面到新 chunk 并更新 header)
 ![图 3-21: B-Tree 结构与页分裂](assets/diagrams/fig-3-21.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：B-Tree 的节点形状与页分裂（结构示意） -->
 B-Tree (阶数=192, 即每节点最多192个子节点):
 
              ┌─────────────────────────────┐
@@ -1017,6 +1035,7 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 ![图 3-22: Chunk 磁盘布局](assets/diagrams/fig-3-22.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：.mv.db 文件的 chunk 与 page 字节布局（文件格式示意） -->
 MVStore 文件 (.mv.db)
 ┌─────────────────────────────────────────────────────────────────────┐
 │ 文件头 (Header Block)                                                │
@@ -1055,6 +1074,7 @@ MVStore 文件 (.mv.db)
 ![图 3-23: Checkpoint 与 Background Writer 流程](assets/diagrams/fig-3-23.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：commit 与 checkpoint 的时间线（把时间轴摊开） -->
 时间线:
 ──────────────────────────────────────────────────────────────────────→
             │            │            │            │
@@ -1126,12 +1146,13 @@ Background Writer (后台 writer 线程):
 **图 3-24: 关系模型到 MVMap 的映射**
 
 ```text
+<!-- 示意：关系模型到 MVMap 表示的对应（映射对照） -->
 关系模型                          MVMap 表示
 ─────────────────────────────────────────────────────────────────
 MVTable (表)          →  一组命名前缀的 MVMap
 MVPrimaryIndex (主键)  →  MVMap<Long, Row>  (主键→行数据)
 MVSecondaryIndex (二级) →  MVMap<Value, Long> (索引键→主键)
-MVTable.rowLock        →  MVMap<Long, Long>  (行ID→会话ID, 行锁)
+MVTable.lockRow        →  TransactionMap<Long, SearchRow>  (行ID→版本值, 行锁)
 ```
 
 如图 3-25、图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。
@@ -1141,6 +1162,7 @@ MVTable.rowLock        →  MVMap<Long, Long>  (行ID→会话ID, 行锁)
 ![图 3-25: SQL INSERT 到 MVMap 的完整映射链](assets/diagrams/fig-3-25.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：一条 INSERT 从解析到写入 MVMap 的分支（跨 Parser、Insert、MVTable、index） -->
 SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
                       Parser.parseInsert()
@@ -1205,6 +1227,7 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 **图 3-26: TransactionMap 可见性判断流程**
 
 ```text
+<!-- 示意：TransactionMap 的可见性判断（分支判断） -->
 TransactionMap.get(key)
     │
     ▼
@@ -1225,6 +1248,7 @@ TransactionMap.get(key)
 ![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图 4-38的详细版本·](assets/diagrams/fig-3-27.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：事务状态机的转换条件（状态图） -->
                   ┌────────────┐
                   │   OPEN     │  ← 事务创建时的初始状态
                   └──────┬─────┘
@@ -1250,7 +1274,7 @@ TransactionMap.get(key)
   OPEN → ROLLEDBACK: rollback(), 撤销所有变更
   OPEN → PREPARED:   prepareCommit(), 两阶段提交准备
   PREPARED → COMMITTED: 完成二阶段提交
-  PREPARED → ROLLEDBACK: prepareRollback(), 中止准备
+  PREPARED → ROLLEDBACK: rollback(), 中止准备
 ```
 
 如图 3-27 和 3-28 所示，Transaction 的状态转换是线性的。一旦转换到终态（COMMITTED 或 ROLLEDBACK），它就不会再改变。`VersionedValue` 记录了每个键值对的版本链——每个版本都关联了一个事务 ID 和提交时间戳。当 `TransactionMap.get()` 被调用时，它会沿着版本链查找对当前事务可见的最新版本。可见性规则的核心是快照隔离：一个事务只能看到该事务的快照时间戳之前已提交的更改，以及自己所做的未提交更改。
@@ -1260,6 +1284,7 @@ TransactionMap.get(key)
 ![图 3-28: 并发事务冲突检测](assets/diagrams/fig-3-28.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：两个事务并发写同一行的冲突检测时序（样例时间线） -->
 场景: 事务 T1 和 T2 同时修改同一行 R
 
 时间线:
@@ -1311,6 +1336,7 @@ T2: ──────BEGIN───────────R.update()───�
 ![图 3-29: CacheLongKeyLIRS 内部数据结构](assets/diagrams/fig-3-29.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：CacheLongKeyLIRS 的 LIR、HIR、PR 三个队列（结构示意） -->
                     ┌─────────────────────────────────────┐
                     │         CacheLongKeyLIRS             │
                     │         (org.h2.mvstore.cache)        │
@@ -1349,6 +1375,7 @@ T2: ──────BEGIN───────────R.update()───�
 
 
 ```text
+<!-- 示意：LRU 淘汰的访问序列（样例序列） -->
 LRU 行为:
   访问: A → [A]        (缓存未命中, 加载A)
   访问: B → [B, A]      (缓存未命中, 加载B)
@@ -1406,6 +1433,7 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 ![图 3-31: R-Tree 空间索引结构](assets/diagrams/fig-3-31.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：R-Tree 的节点形状与 MBR 范围（结构示意） -->
 R-Tree (阶数=2, 空间维度=2):
 
                      ┌──────────────────────┐
@@ -1453,6 +1481,7 @@ R-Tree (阶数=2, 空间维度=2):
 ![图 3-32: R-Tree 空间查询与 MBR 剪枝流程](assets/diagrams/fig-3-32.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：R-Tree 范围查询的剪枝路径（样例几何字面量） -->
 空间范围查询: SELECT * FROM geom WHERE SHAPE && 'RECT(10,10,30,30)'
 
                     ┌──────────────────────────────┐
@@ -1533,6 +1562,7 @@ R-Tree (阶数=2, 空间维度=2):
 **图 3-33: FilePath 文件系统栈**
 
 ```text
+<!-- 示意：FilePath 实现到 FileChannel 的调用层（跨实现类与 NIO） -->
 FilePathDisk / FileMem / FileEncrypt
         │
         ▼
@@ -1597,6 +1627,7 @@ java.nio.channels.FileChannel
 **图 3-35: 多协议服务器架构**
 
 ```text
+<!-- 示意：三种协议各自的接入路径（跨 server 与 engine） -->
 Client Application
     │
     ├── jdbc:h2:tcp://localhost:9092 → TcpServer → SessionRemote → SessionLocal
@@ -1673,6 +1704,7 @@ TcpServer 请求处理流程:
 **图 3-37: 数据类型自动转换流程**
 
 ```text
+<!-- 示意：类型转换的分派链（样例转换） -->
 ValueString → ValueNumeric:  "123.45" → 123.45
 ValueInteger → ValueVarchar: 42 → "42"
 ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
@@ -1680,7 +1712,7 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
 调用链: Value.convertTo(TypeInfo)
            │
            ▼
-        DataType.getTypeForTypeInfo()
+        TypeInfo.getValueType()
            │
            ▼
         目标类型的 Value 子类构造函数
@@ -1693,6 +1725,7 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
 ![图 3-38: Value 类型层次结构](assets/diagrams/fig-3-38.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Value 的子类族（跨 org.h2.value 全部文件，含 v2.x 已移除的 ValueMap） -->
 Value (抽象基类)
   │
   ├── ValueNull          SQL NULL 的单例表示
@@ -1744,6 +1777,7 @@ Value (抽象基类)
 **图 3-39: 常见类型转换矩阵**
 
 ```text
+<!-- 示意：源类型到目标类型的转换矩阵（对照表） -->
 源类型 \ 目标类型    INTEGER   VARCHAR   DECIMAL   TIMESTAMP   BOOLEAN
 ─────────────────────────────────────────────────────────────────────────
 INTEGER            ────     '42'      42.00    异常         42≠0→TRUE
@@ -1791,6 +1825,7 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 ![图 3-40: LocalResult 结果集构造与迭代](assets/diagrams/fig-3-40.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：LocalResult 的构造与迭代（跨 TableFilter、SortOrder、JdbcResultSet） -->
 LocalResult 构造过程:
   SELECT id, name FROM users ORDER BY name LIMIT 10
 
@@ -1852,6 +1887,7 @@ LocalResult 迭代:
 **图 3-41: 加密与认证全流程**
 
 ```text
+<!-- 示意：加密读写的路径（跨 FilePathEncrypt、FileChannel、AES） -->
 密码短语 → SHA256(password) → AES 密钥
     │
     ▼
@@ -1867,6 +1903,7 @@ FilePathEncrypt 在每次 I/O 操作时
 ![图 3-42: 认证与加密的安全架构](assets/diagrams/fig-3-42.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：认证、授权、加密三层的构件（跨 security 与 store.fs） -->
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     安全架构层次                                      │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -1973,6 +2010,7 @@ org.h2.tools 工具分类:
 ![图 3-44: Recover 工具数据恢复流程](assets/diagrams/fig-3-44.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Recover 的五步恢复流程（工具流程，跨 mvstore 与 store） -->
 Recover 工具由损坏文件重建数据库的完整流程:
 
     损坏的 .mv.db 文件
@@ -2029,6 +2067,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-45: util 工具类分类与用途](assets/diagrams/fig-3-45.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：util 包的工具分类（包内文件清单） -->
                         org.h2.util
                             │
            ┌────────────────┼──────────────────┐
@@ -2082,6 +2121,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-46: 压缩在写入路径中的位置](assets/diagrams/fig-3-46.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：压缩在写入路径上的选择（跨 Page、CompressLZF、store） -->
   SQL 写入
      │
      ▼
@@ -2104,7 +2144,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
   └──────────────┬──────────────────────┘
                  │
                  ▼
-  Chunk 追加写入文件 (SingleFileStore.write)
+  Chunk 追加写入文件 (SingleFileStore.writeFully)
      │
      ▼
   文件系统 (FileChannel / FilePathDisk)
@@ -2126,6 +2166,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-47: LZF 与 Deflate 压缩算法特性对比](assets/diagrams/fig-3-47.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：LZF 与 Deflate 的特性对照（对照表，含样例数据） -->
 LZF vs Deflate 压缩算法特性对比:
 
 ┌──────────────────┬─────────────────────┬─────────────────────┐
@@ -2274,6 +2315,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 ![图 3-50: 包间完整依赖关系图](assets/diagrams/fig-3-50.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：包间完整依赖链（跨全部包的汇总图） -->
                    用户应用程序
                        │
               ┌────────┴────────┐
@@ -2323,6 +2365,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 **图 3-51: 层间依赖矩阵统计**
 
 ```text
+<!-- 示意：五层与各包的对应（层次对照表） -->
 ┌─────────────────────┬─────────────────────────────────────────────┐
 │ 层                  │ 包含包                                      │
 ├─────────────────────┼─────────────────────────────────────────────┤
@@ -2446,6 +2489,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 ![图 3-53: 各包源码规模统计](assets/diagrams/fig-3-53.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：各包的规模统计（文件数与核心文件行数） -->
 包名                    │ 文件数 │ 核心文件行数 (估算)
 ─────────────────────────────────────────────────────
 org.h2.engine           │ ~45   │ Database(2500+), SessionLocal(2100+)
