@@ -215,6 +215,13 @@
 ![图 6-68: 策略选择决策树](assets/diagrams/fig-6-68.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:23-219 -->
+省略：calculateFakePlan、canStop、MAX_BRUTE_FORCE、testPlan 的 return true/false、方法内局部变量
+（图中的名称按盒宽缩写：BruteForceAll 即 calculateBruteForceAll，Hybrid Strategy 即
+ calculateBruteForceSome，getMaxBruteForce 即 getMaxBruteForceFilters，Genetic 即 calculateGenetic；
+ 7 与 500 即 MAX_BRUTE_FORCE_FILTERS 与 MAX_GENETIC；未画出的局部变量有 list、best、part、
+ costNow、costPart、bruteForce、generateRandom、random、switched、startNs、session、condition、
+ allColumnsSet、topFilter、bestPlan、bestPart、temp）
 Optimizer.calculateBestPlan() 决策树：
 
   输入: TableFilter[] filters (N 张表)
@@ -230,7 +237,7 @@ Optimizer.calculateBestPlan() 决策树：
   │  │     ▼                  │    │
   │  │  枚举 N! 个排列        │    │
   │  │  for each perm:        │    │
-  │  │    cost = calc(perm)   │    │
+  │  │    cost = testPlan(perm)│    │
   │  │    if cost < best:     │    │
   │  │      best = perm       │    │
   │  │                        │    │
@@ -259,14 +266,14 @@ Optimizer.calculateBestPlan() 决策树：
   └──────────────────────────┘
                                     │
   ┌──────────────────────────────┐  │
-  │  Genetic Algorithm (并行)    │  │
+  │  Genetic Algorithm（并行）   │  │
   │                             │  │
   │  for i in 0..500:           │  │
   │    if i % 128 == 0:         │  │
   │      shuffleAll()           │  │
   │    else:                    │  │
   │      shuffleTwo()           │  │
-  │    cost = calc(plan)        │  │
+  │    cost = testPlan(plan)    │  │
   │    if better: update        │  │
   │                             │  │
   └──────────────────────────────┘  │
@@ -743,7 +750,7 @@ Optimizer.calculateBestPlan() 决策树：
   阶段 1: 快速下降 (0-50 代)
     ┌──────────────────────────────────────────────────────┐
     │  · 从贪心结果开始, 初始成本已经较好 (top 20%)         │
-    │  · swapTwo 交换突变快速找到更好的邻居                 │
+    │  · shuffleTwo 交换突变快速找到更好的邻居                │
     │  · 每代成本下降明显                                   │
     │  · 典型: 成本下降 40-60%                              │
     └──────────────────────────────────────────────────────┘
@@ -751,7 +758,7 @@ Optimizer.calculateBestPlan() 决策树：
   阶段 2: 缓慢改进 (50-200 代)
     ┌──────────────────────────────────────────────────────┐
     │  · 已进入局部最优区域                                  │
-    │  · 一次 swapTwo 难以大幅改进                         │
+    │  · 一次 shuffleTwo 难以大幅改进                      │
     │  · shuffleAll 每 128 代提供新的搜索方向               │
     │  · 典型: 成本下降 10-20%                              │
     └──────────────────────────────────────────────────────┘
@@ -777,9 +784,11 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/query/Optimizer.java:191-219 -->
+省略：两个方法内的局部变量（a、b、i、s、temp）与 switched 位集的下标计算
 两种变异策略的搜索效率：
 
-  swapTwo (交换突变):
+  shuffleTwo (交换突变):
   ┌─────────────────────────────────────────────────────────────┐
   │  操作: 随机选择两个位置, 交换它们的元素                       │
   │                                                            │
@@ -813,21 +822,21 @@ Optimizer.calculateBestPlan() 决策树：
 
   触发时机             操作          目的
   ──────────────────────────────────────────────────
-  每代 (6.1-500)         swapTwo       局部搜索优化
+  每代 (6.1-500)         shuffleTwo    局部搜索优化
   每 128 代            shuffleAll    跳出局部最优
 
   如果没有 shuffleAll:
     算法很容易在早期就收敛到局部最优
-    因为 swapTwo 只在当前排列附近搜索
+    因为 shuffleTwo 只在当前排列附近搜索
     无法探索远离当前解的新区域
 
-  如果没有 swapTwo:
+  如果没有 shuffleTwo:
     算法退化为纯随机搜索
     每 128 代尝试一个全新的随机排列
     浪费了"好排列共享良好顺序结构"的信息
 
   协作效果:
-    大多数代: swapTwo 精细调节
+    大多数代: shuffleTwo 精细调节
     偶尔:     shuffleAll 大范围跳跃
     最优解通常在多个"探索-利用"周期后找到
 ```
@@ -1266,6 +1275,7 @@ System R 的动态规划算法复杂度约 O(3^N)，对 10+ 张表仍然过大�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：System R 动态规划与 H2 混合/遗传策略的代价对比（计划数与代价为示例数值） -->
 System R 动态规划 vs H2 混合策略的实现细节对比:
 
   动态规划 (System R):
@@ -1500,6 +1510,7 @@ Spatial (default: 2D rectangle)
 ![图 6-81: 2D R-Tree 空间结构示意](assets/diagrams/fig-6-81.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：2D 空间里 R-Tree 的分区与一次范围查询的命中（ObjA–ObjH 为示例对象，坐标为示例数据） -->
 2D 空间中的 R-Tree 划分:
 
   Y
@@ -1569,6 +1580,7 @@ Spatial (default: 2D rectangle)
 ![图 6-82: 线性分裂 vs 二次分裂对比](assets/diagrams/fig-6-82.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：R-Tree 线性/二次分裂的步骤（ObjA–ObjF 为示例对象，getAreaIncrease 为真方法） -->
 R-Tree 分裂算法的两种策略：
 
   节点已满（超过 maxEntries），需要分裂为两个节点
@@ -1772,6 +1784,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 ![图 6-85: 空间查询遍历路径](assets/diagrams/fig-6-85.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：范围查询在示例 R-Tree 上的遍历与剪枝（Obj1–Obj6 与各层 MBR 为示例数据） -->
 范围查询的遍历路径和剪枝效果：
 
   查询矩形: Q = (2,2,6,6) (2D 空间中的正方形)
@@ -2504,34 +2517,34 @@ Tokenizer 字符级状态分派：
        │
        ▼
   ┌────────────────────────────────────────────────────────────────┐
-  │                        Tokenizer.next()                        │
+  │                        Tokenizer.tokenize()                    │
   │                                                                 │
   │  1. skipWhitespace() — 跳过空格、制表符、换行                     │
   │                                                                 │
   │  2. 根据第一个字符分派:                                           │
   │                                                                 │
-  │     ┌─ 'a'-'z', 'A'-'Z', '_', '$' ────▶ scanIdentifierOrKeyword()│
+  │     ┌─ 'a'-'z', 'A'-'Z', '_', '$' ────▶ readIdentifierOrKeyword()│
   │     │                                      │                    │
   │     │                                      ├─ 关键字? → 返回关键字 Token│
   │     │                                      │   例: SELECT, FROM, WHERE│
   │     │                                      └─ 标识符 → 返回 IDENTIFIER │
   │     │                                                                 │
-  │     ├─ '0'-'9' ────────────────────────▶ scanNumber()                │
+  │     ├─ '0'-'9' ────────────────────────▶ readNumeric()               │
   │     │                                      ├─ 整数 → 返回 INT        │
   │     │                                      ├─ 浮点 → 返回 DECIMAL    │
   │     │                                      └─ 科学计数法 → 返回 DOUBLE│
   │     │                                                                 │
-  │     ├─ '\'' ────────────────────────────▶ scanString()                │
+  │     ├─ '\'' ────────────────────────────▶ readCharacterString()       │
   │     │     │                                                           │
   │     │     └─ 直到下一个 '\''（支持 '' 转义） → 返回 STRING           │
   │     │                                                                 │
-  │     ├─ '"' ────────────────────────────▶ scanQuotedIdentifier()      │
+  │     ├─ '"' ────────────────────────────▶ readQuotedIdentifier()      │
   │     │     │                                                           │
   │     │     └─ 返回带引号的标识符                                       │
   │     │                                                                 │
   │     ├─ '=' ────────────────────────────▶ EQUAL (0x3C0)               │
-  │     ├─ '<' ──────────────────┬─────────▶ LESS (0x360)                │
-  │     │                        ├─ '=' ──▶ LESS_EQUAL (0x361)          │
+  │     ├─ '<' ──────────────────┬─────────▶ SMALLER (0x360)             │
+  │     │                        ├─ '=' ──▶ SMALLER_EQUAL (0x361)       │
   │     │                        └─ '>' ──▶ NOT_EQUAL (0x362)           │
   │     ├─ '>' ──────────────────┬─────────▶ BIGGER (0x3E0)              │
   │     │                        └─ '=' ──▶ BIGGER_EQUAL (0x3E1)        │
@@ -2540,13 +2553,13 @@ Tokenizer 字符级状态分派：
   │     ├─ ',' ────────────────────────────▶ COMMA                       │
   │     ├─ ';' ────────────────────────────▶ SEMICOLON                   │
   │     ├─ '.' ────────────────────────────▶ DOT                         │
-  │     ├─ '+' ────────────────────────────▶ PLUS                        │
-  │     ├─ '-' ────────────────────────────▶ MINUS (或 → 负号)          │
+  │     ├─ '+' ────────────────────────────▶ PLUS_SIGN                   │
+  │     ├─ '-' ────────────────────────────▶ MINUS_SIGN (或 → 负号)     │
   │     ├─ '*' ────────────────────────────▶ ASTERISK                    │
   │     ├─ '/' ────────────────────────────▶ SLASH                       │
-  │     ├─ '|' ──────────────────┬─────────▶ CONCAT (||)                 │
+  │     ├─ '|' ──────────────────┬─────────▶ CONCATENATION (||)          │
   │     │                        └─ ...                                  │
-  │     ├─ '&' ────────────────────────────▶ AMPERSAND                   │
+  │     ├─ '&' ────────────────────────────▶ SPATIAL_INTERSECTS          │
   │     ├─ ':' ────────────────────────────▶ COLON                       │
   │     ├─ '?' ────────────────────────────▶ PARAMETER (?)               │
   │     └─ 其他 ──────────────────────────▶ 抛出 ParseException          │
@@ -2554,13 +2567,11 @@ Tokenizer 字符级状态分派：
   │  3. 返回 Token (type, value, start, end)                             │
   └────────────────────────────────────────────────────────────────┘
 
-  scanIdentifierOrKeyword 的详细逻辑:
+  readIdentifierOrKeyword 的详细逻辑:
 
-    scanIdentifierOrKeyword():
-        start = pos
-        while isIdentifierPart(currentChar()):
-            pos++
-        word = sql.substring(start, pos).toUpperCase()
+    readIdentifierOrKeyword():
+        endIndex = findIdentifierEnd(sql, end, pos)
+        word = extractIdentifier(sql, pos, endIndex)
 
         // 检查是否是关键字
         tokenType = keywordMap.get(word)
@@ -2599,7 +2610,7 @@ keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字�
 
 ```text
   Token 1: 扫描字符 S→E→L→E→C→T → keywordMap.get("SELECT") = KEYWORD_SELECT
-           ┌─ scanIdentifierOrKeyword()
+           ┌─ readIdentifierOrKeyword()
            │   pos 0→6, word="SELECT"
            │   keywordMap 命中 → 返回 KEYWORD_SELECT 类型
            └─ Token(type=KEYWORD_SELECT, value="SELECT", start=0, end=6)
@@ -2612,7 +2623,7 @@ keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字�
   Token 7: 跳过空格 → keywordMap.get("WHERE") = KEYWORD_WHERE
   Token 8: 跳过空格 → 扫描 a→g→e → IDENTIFIER
   Token 9: 扫描 > → BIGGER
-  Token 10: 扫描 1→8 → scanNumber() → INT(18)
+  Token 10: 扫描 1→8 → readNumeric() → INT(18)
   Token 11: 扫描 ; → SEMICOLON
 ```
 
@@ -2664,6 +2675,7 @@ SELECT 的解析是一条递归下降链：每个子句一个 `parseXxx`，谁�
 ![图 6-93: 递归下降调用树——SELECT 解析](assets/diagrams/fig-6-93.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：SELECT 的递归下降路径（跨 parsePrepared、parseQuery、parseSelect、readExpression） -->
 SELECT 语句的完整递归下降解析调用树：
 
   parsePrepared()
@@ -2675,75 +2687,75 @@ SELECT 语句的完整递归下降解析调用树：
          ├─ read("SELECT")        // 消费 SELECT 关键字
          │
          ├─ parseSelectExpressions()
-         │    ├─ parseExpression()     // 第一个列表达式
-         │    │    ├─ parseAnd()
-         │    │    │    └─ parseCondition()
-         │    │    │         └─ parseConcat()
-         │    │    │              └─ parseSum()
-         │    │    │                   └─ parseTerm()
-         │    │    │                        └─ parseFactor()
-         │    │    │                             └─ parseColumnOrFunction()
+         │    ├─ readExpression()     // 第一个列表达式
+         │    │    ├─ readAnd()
+         │    │    │    └─ readCondition()
+         │    │    │         └─ readConcat()
+         │    │    │              └─ readSum()
+         │    │    │                   └─ readFactor()
+         │    │    │                        └─ readTerm()
+         │    │    │                             └─ readTermWithIdentifier()
          │    │    │                                  ├─ 识别: a.name
          │    │    │                                  │   → Column("a","name")
          │    │    │                                  └─ 或识别: COUNT(*)
          │    │    │                                      → Function("COUNT")
          │    │    └─ (循环) readIf(",") → 解析下一个表达式
-         │    │         └─ parseExpression()
+         │    │         └─ readExpression()
          │    │              └─ ...
          │    └─ (继续直到没有更多逗号)
          │
          ├─ read("FROM")
          │
-         ├─ parseTableReference()
-         │    ├─ parseTable()     // 基础表名
+         ├─ readTableReference()
+         │    ├─ readTablePrimary()     // 基础表名
          │    │    └─ 识别: "users" → Table("users", "a")
          │    │
          │    ├─ (可选) readIf("JOIN")
-         │    │    └─ parseJoin()
-         │    │         ├─ parseTable()  // JOIN 的表
+         │    │    └─ readJoinSpecification()
+         │    │         ├─ readTablePrimary()  // JOIN 的表
          │    │         ├─ read("ON")
-         │    │         └─ parseExpression()  // JOIN 条件
+         │    │         └─ readExpression()  // JOIN 条件
          │    │              └─ ...
          │    │
          │    └─ (可选) readIf("LEFT"|"RIGHT"|"INNER"|"OUTER")
          │         └─ ...
          │
-         ├─ (可选) readIf("WHERE") → parseExpression()
-         │    └─ parseAnd()
-         │         └─ parseCondition()
-         │              └─ parseConcat()
-         │                   └─ parseSum()
-         │                        └─ parseTerm()
-         │                             └─ parseFactor()
+         ├─ (可选) readIf("WHERE") → readExpression()
+         │    └─ readAnd()
+         │         └─ readCondition()
+         │              └─ readConcat()
+         │                   └─ readSum()
+         │                        └─ readFactor()
+         │                             └─ readTerm()
          │                                  └─ 识别: o.amount > 100
          │                                      → Compare(>,
          │                                         Column(o.amount),
          │                                         100)
          │
-         ├─ (可选) readIf("GROUP") → read("BY") → parseExpressionList()
+         ├─ (可选) readIf(GROUP, "BY") → readExpression()（列表循环）
          │
-         ├─ (可选) readIf("HAVING") → parseExpression()
+         ├─ (可选) readIf("HAVING") → readExpression()
          │
-         ├─ (可选) readIf("ORDER") → read("BY") → parseOrderList()
+         ├─ (可选) readIf(ORDER, "BY") → readExpression()（列表循环）
          │
-         └─ (可选) readIf("LIMIT") → parseLimit()
+         └─ (可选) readIf("LIMIT") → readFetchOrLimit()
               │
-              └─ (可选) readIf("OFFSET") → parseOffset()
+              └─ (可选) readIf(OFFSET) → readExpression()
 
   递归深度:
-    最坏情况: parseExpression → parseAnd → parseCondition → parseConcat
-              → parseSum → parseTerm → parseFactor
+    最坏情况: readExpression → readAnd → readCondition → readConcat
+              → readSum → readFactor → readTerm
     最大深度: 7 层 (不包含嵌套子查询)
     嵌套子查询: 递归深度可达到任意深度（但 SQL 通常不超过 10 层）
 
   左递归处理:
     SQL 语法中的左递归（如 expression ::= expression '+' term）
     通过循环而非递归处理:
-      parseSum():
-          left = parseTerm()
+      readSum():
+          left = readFactor()
           while readIf("+"):
-              right = parseTerm()
-              left = new Plus(left, right)
+              right = readFactor()
+              left = new BinaryOperation(OpType.PLUS, left, right)
           return left
     这样避免了无限递归。
 ```
@@ -2788,17 +2800,18 @@ SHOW 显示            | parseShow()                            | SHOW
 
 
 ```text
+<!-- 示意：三种 DML 的递归下降步骤与示例语句的 AST（示例表 users、值 Alice） -->
       ├─ read("INSERT")
       ├─ read("INTO")
-      ├─ parseTableReference()     → Table("users")
+      ├─ readTableOrView()         → Table("users")
       ├─ read("(")
       ├─ parseColumnList()         → [Column("id"), Column("name")]
       ├─ read(")")
       ├─ read("VALUES")
       ├─ read("(")
-      ├─ parseExpression()         → 1
+      ├─ readExpression()          → 1
       ├─ read(",")
-      ├─ parseExpression()         → 'Alice'
+      ├─ readExpression()          → 'Alice'
       ├─ read(")")
       └─ return Insert object
 ```
@@ -2818,13 +2831,13 @@ SHOW 显示            | parseShow()                            | SHOW
 
 ```text
       ├─ read("UPDATE")
-      ├─ parseTableReference()     → Table("users")
+      ├─ readTableOrView()         → Table("users")
       ├─ read("SET")
       ├─ parseColumn()             → Column("name")
       ├─ read("=")
-      ├─ parseExpression()         → 'Bob'
+      ├─ readExpression()          → 'Bob'
       ├─ readIf("WHERE")
-      │   └─ parseExpression()     → Compare(=, Column("id"), 1)
+      │   └─ readExpression()      → Compare(=, Column("id"), 1)
       └─ return Update object
 ```
 
@@ -2844,9 +2857,9 @@ SHOW 显示            | parseShow()                            | SHOW
 ```text
       ├─ read("DELETE")
       ├─ read("FROM")
-      ├─ parseTableReference()     → Table("users")
+      ├─ readTableOrView()         → Table("users")
       ├─ readIf("WHERE")
-      │   └─ parseExpression()     → Compare(=, Column("id"), 1)
+      │   └─ readExpression()      → Compare(=, Column("id"), 1)
       └─ return Delete object
 ```
 
@@ -2886,7 +2899,7 @@ SQL 表达式的解析层次和优先级：
       │
       ▼
   ┌────────────────────────────────────────────────────────────────┐
-  │  parseFactor()                  值、函数、列、子查询          │
+  │  readTerm()                  值、函数、列、子查询             │
   │    ├─ NUMBER/STRING → ValueExpression                         │
   │    ├─ IDENTIFIER → ColumnExpression / FunctionExpression      │
   │    ├─ "(" expression ")" → 括号内的子表达式                   │
@@ -2896,14 +2909,14 @@ SQL 表达式的解析层次和优先级：
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  parseTerm()                   乘除、取模                      │
+  │  readFactor()                   乘除、取模                     │
   │    ├─ factor "*" factor → MultiplicationExpression             │
   │    ├─ factor "/" factor → DivisionExpression                   │
   │    └─ factor "%" factor → ModulusExpression                    │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  parseSum()                     加减、位运算                   │
+  │  readSum()                     加减、位运算                    │
   │    ├─ term "+" term → PlusExpression                           │
   │    ├─ term "-" term → MinusExpression                          │
   │    ├─ term "&" term → BitwiseAnd                               │
@@ -2911,12 +2924,12 @@ SQL 表达式的解析层次和优先级：
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  parseConcat()                  字符串连接                     │
+  │  readConcat()                  字符串连接                      │
   │    └─ sum "||" sum → ConcatenationExpression                    │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  parseCondition()               比较运算                       │
+  │  readCondition()               比较运算                        │
   │    ├─ concat "=" concat → Compare(=)                          │
   │    ├─ concat "<>" concat → Compare(<>)                        │
   │    ├─ concat "<" concat → Compare(<)                           │
@@ -2928,7 +2941,7 @@ SQL 表达式的解析层次和优先级：
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  parseAnd()                      逻辑与                        │
+  │  readAnd()                      逻辑与                         │
   │    └─ condition AND condition → CompareAnd                      │
   └───────────────────────┬────────────────────────────────────────┘
                           │
@@ -2936,7 +2949,7 @@ SQL 表达式的解析层次和优先级：
       │
       ▼
   ┌────────────────────────────────────────────────────────────────┐
-  │  parseExpression()              逻辑或                         │
+  │  readExpression()              逻辑或                          │
   │    └─ and OR and → CompareOr                                    │
   └────────────────────────────────────────────────────────────────┘
 
@@ -2947,12 +2960,12 @@ SQL 表达式的解析层次和优先级：
       CompareOr
         ├─ CompareAnd
         │   ├─ Compare(>)
-        │   │   ├─ Plus(a, Multiply(b, c))
+        │   │   ├─ BinaryOperation(PLUS, a, Multiply(b, c))
         │   │   └─ 10
         │   └─ Compare(=)
         │       ├─ Column(d)
         │       └─ 'x'
-        └─ IsNull(Column(e))
+        └─ NullPredicate(Column(e))
 
     注意: AND 优先级高于 OR
           a OR b AND c 解析为 a OR (b AND c)
@@ -3218,6 +3231,7 @@ Parser 类的整体结构、内部类及方法的分组:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：Parser 类的整体结构与分组（跨整个类的成员与返回值层次，给不出只含所画声明的区间） -->
   ┌─────────────────────────────────────────────────────────────┐
   │                    Parser (解析器)                           │
   │  文件: command/Parser.java (~1 万行)                        │
@@ -3242,7 +3256,7 @@ Parser 类的整体结构、内部类及方法的分组:
   │  │  DML 组: parseInsert, parseUpdate, parseDelete      │   │
   │  │  查询组: parseQuery, parseSelectExpression, ...     │   │
   │  │  表达式组: parseExpression → ... → parseFactor      │   │
-  │  │  辅助组: parseTableReference, parseColumn, ...     │   │
+  │  │  辅助组: readTableReference, parseColumn, ...     │    │
   │  └──────────────────────────────────────────────────────┘   │
   │                                                              │
   │  ┌──────────────────────────────────────────────────────┐   │
@@ -3256,7 +3270,7 @@ Parser 类的整体结构、内部类及方法的分组:
   │  └──────────────────────────────────────────────────────┘   │
   │                                                              │
   │  ┌──────────────────────────────────────────────────────┐   │
-  │  │ ParsedStatement (返回值层次):                       │   │
+  │  │  Prepared (返回值层次):                                │   │
   │  │  Query          — SELECT 查询                       │   │
   │  │  Insert         — INSERT 语句                       │   │
   │  │  Update         — UPDATE 语句                       │   │
@@ -3304,7 +3318,7 @@ Parser 类的整体结构、内部类及方法的分组:
 JDBC 调用解析器的完整路径:
 
     │
-    ├── Session.prepare(sql)
+    ├── SessionLocal.prepare(sql)
     │     └── Parser.parsePrepared()
     │           ├── Tokenizer 初始化
     │           ├── firstToken = tokenizer.next()
@@ -3334,6 +3348,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：SELECT 从 JDBC 到 Parser 到执行（跨 JdbcConnection、SessionLocal、Parser） -->
       │
       │  "SELECT * FROM users WHERE id = 1"
       ▼
@@ -3353,7 +3368,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
   │    1. 锁定 Session (synchronized)                           │
   │    2. 创建 Parser 实例                                       │
   │    3. parser.parsePrepared()                                │
-  │    4. 返回 ParsedStatement → 封装为 PreparedStatement       │
+  │    4. 返回 Prepared → 封装为 PreparedStatement              │
   └────────────────────────┬────────────────────────────────────┘
                            │
                            ▼
@@ -3361,17 +3376,17 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
   │  org.h2.command.Parser                                     │
   │  parsePrepared()                                            │
   │    │                                                         │
-  │    ├── Tokenizer.next() → 获取第一个 Token                  │
+  │    ├── Tokenizer.tokenize() → 获取第一个 Token              │
   │    │                                                         │
   │    ├── switch (firstToken.type):                             │
   │    │     SELECT → parseQuery()                               │
   │    │       ├── parseSelectExpressions()                     │
-  │    │       ├── parseTableReference()                        │
+  │    │       ├── readTableReference()                         │
   │    │       └── readIf("WHERE") → parseExpression()          │
   │    │                                                         │
-  │    └── return Query (ParsedStatement 子类)                  │
+  │    └── return Query (Prepared 子类)                         │
   │                                                              │
-  │  ParsedStatement 包含:                                      │
+  │  Prepared 包含:                                             │
   │    - 预编译的表达式树 (已解析列引用、表引用)                 │
   │    - 参数占位符列表 (Parameter 对象)                         │
   │    - 类型检查信息                                           │
@@ -3382,7 +3397,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
   │  PreparedStatement.execute()                                │
   │    │                                                         │
   │    ├── 绑定参数 (setInt, setString, ...)                    │
-  │    ├── 执行 ParsedStatement.update() / query()              │
+  │    ├── 执行 Prepared.update() / query()                     │
   │    │     ├── 查询优化器 (Join 顺序, 索引选择)               │
   │    │     ├── Transaction 提交 (MVCC)                        │
   │    │     └── 返回 ResultSet (查询) / updateCount (更新)     │
@@ -3447,6 +3462,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：手工递归下降与 ANTLR 生成解析器的取舍矩阵（经验数值与对比项，不渲染源码声明） -->
 手工解析器和 ANTLR 生成解析器的优劣决策矩阵:
 
   ┌────────────────────────┬────────────────────┬──────────────────────┐
@@ -3572,6 +3588,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 
 
 ```text
+<!-- 示意：Tokenizer 与 Parser 两阶段的分工（跨两个类的入口方法与输入输出，不渲染某一段声明） -->
   ┌─────────────────────────────────────────────────────────────┐
   │  Tokenizer (词法分析)                                       │
   │  输入: SQL 字符流                                           │
@@ -3583,8 +3600,8 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
   ┌─────────────────────────────────────────────────────────────┐
   │  Parser (语法分析)                                          │
   │  输入: Token 流                                              │
-  │  处理: parsePrepared() -> switch(firstToken) -> parseXxx()  │
-  │  输出: ParsedStatement (AST + 列引用 + 表引用)               │
+  │  处理: parsePrepared() -> 按 currentTokenType 分派             │
+  │  输出: Prepared (AST + 列引用 + 表引用)                      │
   └─────────────────────────────────────────────────────────────┘
 ```
 
