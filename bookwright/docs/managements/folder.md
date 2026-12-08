@@ -415,6 +415,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_failure_extract.py` | Failure extraction: a long run log becomes a short failure list. |
 | `test_audit_figure_clusters.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_figure_clusters_modes.py` | Figure clusters: cluster detection, bridging and the report modes. |
+| `test_audit_prose_view_selfcheck.py` | 「结构不算内容」的自我检查：只有图注、图片行与围栏、没有正文的夹具手稿上，四个取正文读数的门禁必须同时看到「什么都没有」。 |
 | `test_audit_figure_facts.py` | 图内容门禁：逐章棘轮（`[figures].provenance_required`）只判列出的章、清单外的章豁免、清单指向不存在的章判红、空清单仍核对已有出处。 |
 | `test_audit_figure_members.py` | 图点名的名字查树：`name(`、`Type.member` 算声明断言，概念图不误判，树的词表来自它自己拼过的标识符。 |
 | `test_audit_figures_audit.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
