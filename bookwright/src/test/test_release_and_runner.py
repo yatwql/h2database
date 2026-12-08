@@ -180,8 +180,12 @@ class HookWiringTest(unittest.TestCase):
         self.assertIn("--mode p0", text)
         self.assertIn("check_runner.py", text)
 
-    def test_pre_push_runs_the_p1_tier(self):
-        self.assertIn("--mode p1", self.hook("pre-push"))
+    def test_pre_push_runs_the_tier_the_change_set_needs(self):
+        # not p1 unconditionally: a manuscript-only push is judged by the content gates,
+        # and the classification lives in the runner so local and CI cannot disagree
+        text = self.hook("pre-push")
+        self.assertIn("--mode auto", text)
+        self.assertIn("check_runner.py", text)
 
     def test_installer_points_git_at_the_tracked_hooks(self):
         installer = os.path.join(

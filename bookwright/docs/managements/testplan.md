@@ -46,9 +46,24 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 
 | 档 | 触发 | 内容 | 本地命令 |
 | --- | --- | --- | --- |
-| fast | 每次提交 / PR（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
-| full | 合入 master / 发布前（`pre-push` 钩子） | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
+| fast | 每次提交（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
+| full | 合入 master / 发布前 | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
 | release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
+
+推送时由 `--mode auto` 按**变更类别**选档（`pre-push` 钩子调它），四类变更各自失败在不同处，
+所以控制不同：
+
+| 变更类别 | 路径 | 跑什么 | 量级 |
+| --- | --- | --- | --- |
+| 管理/用户文档 | `docs/`、`README.md`、`CLAUDE.md` | 文档与仓库一致性：漂移、归档布局、迭代覆盖、过程痕迹、链接 | 秒级 |
+| 书籍内容 | `books/<书标识>/manuscript/` | 内容门禁：结构完整、图注与引用、篇幅与术语、编辑要素、练习指向 | 秒级 |
+| 配置 | `data/config/`、`book.toml`、`language/`、`templates/` | 常设门禁 + 配置类门禁：阈值仍然生效、规则仍然可读、篇幅读数随配置走 | 十秒级 |
+| 工具链代码 | `src/python/` | p0（ruff + 结构门禁 + 单元套件） | ~30s |
+| 测试代码 | `src/test/` | 只跑改动涉及的测试模块 | 秒级 |
+| 混合 / 基础设施 | 其余（`.github/`、`scripts/`、依赖） | p1（全部门禁 + 单元套件） | ~70s |
+
+判据取向：**跑这份 diff 能弄坏的最宽一档，不多跑一档**；认不出或混了就退回 p1——
+几分钟门禁远比猜错工具链便宜。分类只有一处（`check_runner.auto_mode()`），本地钩子与 CI 共用。
 
 `tests` 步（三档共用）按机器自适应并行：可用 CPU 4 个以上、装了 `pytest-xdist`、且
 `test_workers` 没有把它钉成 1 时，pytest 按**文件**分派到 `min(CPU−1, 4)` 个进程

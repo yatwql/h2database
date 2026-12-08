@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 256`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-255，
+> **编号源**：`rf-next = 257`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-256，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -70,6 +70,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-256 | **推送钩子不区分变更类别，只改手稿的推送也跑全链路**：`.githooks/pre-push` 无条件 `--mode p1`（全部门禁 + 单元套件，实测 60–70s），而变更类别不同、失败位置也不同——管理文档会坏 `doc_drift`/`plan_coverage`，手稿会坏内容门禁，配置会挪阈值，只有工具链代码才会坏单元套件；一次四章手稿的提交因此白等了两次 p1 | 推送前按 diff 分类选档：文档 / 书籍内容 / 配置 / 测试 / 工具链 / 混合，跑「这份 diff 能弄坏的最宽一档」，认不出或混合退回 p1 | **已修复 2026-12-08**：`check_runner.auto_mode()` 是唯一分类处（`pushed_files()` 取 `@{u}...HEAD` 的改动集，加未提交改动），域表新增 `manuscript` 与 `config` 两档（原先都并进 `docs`），新模式 `manuscript`＝`lint-changed,gates-changed`（内容门禁，不跑单元套件）、`config`＝`lint-changed,fast-gates,gates-changed`；`code`→p0、`tests`→只跑改动涉及的模块、混合/基础设施→p1。`--mode auto` 由 `.githooks/pre-push` 调用，`install-hooks.sh` 与 `testplan.md §1.2`、`CLAUDE.md` 同步。用例 `AutoModeTest` 六条（逐域选档、手稿档不含 `tests`、混合与基础设施退回 p1、`auto` 解析成真档位、未知档位列出可选档） |
 | rf-254 | **图 6-87 与 Join 树仍带着空白折叠后的残形**：`NodeA [MBR=(0,0,5,6)]    NodeB …` 停在 0 列、`/` 在 21 列，`/       \   /   NodeR1 NodeR2 …` 一行里挂了两层树，读者按图读会串行 | 按 6-87 的其余部分同样的折行规则重新排一次（每行一个节点、父子连线单独一行），不改图的语义 | **已修复 2026-12-08**：图 6-87 的两处残形按「每行一个节点、父子连线单独一行」重排——范围查询的节点树四个叶节点各自成行、两处父节点居中于子节点之上；空间连接的两棵树由「一行挂两层」拆成 `Root → Node → Leaf` 三行、两组各带自己的连线行。语义未改（对象编号、MBR、剪枝步骤原样）。`structure` 重建后判绿（42035 = 42030 + 5 行新增），框线警告仍 7 = 已登记 7 | 依据：复审对 `ch6-3` 图 6-87 逐行核对所得 | 已修复 |
 | rf-253 | **分叉行升为框顶时有一段旁路**：`_bottom_edge(..., fork=True)` 里 `own` 先短路，若肘行两角恰好与下方某框同列，肘会被当成一个「已闭合」的框，真实歪框的邻居反而被它借走底边 | 给 `own` 也加「更近的框已认领则不算」的判断，或者在文档里写清这条旁路为什么不会藏缺陷，并用一条用例钉住 | **已修复 2026-12-08**：`own` 也问 `_claimed`，肘行两角与下方某框同列时不再把那个框的底边当成自己的（`fork=True` 走 `own or unclaimed or [None]`，于是肘不再成框）；模块说明写明这条判据对 `own` 同样适用。用例 `test_a_fork_row_over_a_box_of_its_own_width_is_no_box` 钉住，改回旧写法即红（反向验证过）。顺带查出它遮住的真缺陷：`ch9-10` 的 MVStore 图里 Leaf Page 底边比顶边宽两列（`└────────────┘`），修正后全书框线警告 8 → 7，仍等于已登记的 7 | 依据：复审读 `lib/boxgraph.py` 的 `_claimed`/`_bottom_edge` 两条取边路径所得 | 已修复 |
 | rf-255 | **发版时文档标题里的版本号没人改**：`README.md` 的 H1 停在 `# bookwright v0.5 — 源码分析成书工具`，而同一文件头部写的是 `> 版本：v0.8-dev`，差了三个次版本；`version_consistency` 只解析 `> 版本：` 这一行并拿它与 `TOOL_VERSION` 比，标题里的第二份版本没有读者，于是发散也无人判红 | 版本只声明一次：标题不带版本，改用 `> 版本：` 那一行；门禁补一条「带版本头的文档里，标题不得再写一份版本」（`changelog.md` 例外——它记的就是历史版本） | 已修复 · `version_consistency.heading_version_problems()` 扫 `management_docs()` 的每个 Markdown 标题，命中 `v0.5` 这类版本即判红并指出「`> 版本：` 是唯一声明处」，`changelog.md` 按文件名豁免；README 的 H1 改为 `# bookwright — 源码分析成书工具`。用例 `test_a_version_in_a_heading_is_a_second_declaration`、`test_a_heading_that_names_no_version_passes`、`test_the_version_history_may_name_versions_in_its_headings` |

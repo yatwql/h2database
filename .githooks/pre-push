@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# P1 gate before a push: every quality gate + unit suite.
+# The gate a push needs, chosen from what the pushed commits touch.
+#
+#   docs only        -> doc gates                     (seconds)
+#   manuscript only  -> the content gates             (seconds)
+#   config only      -> standing gates + config gates (seconds)
+#   tests only       -> the touched test modules      (seconds)
+#   toolchain only   -> p0: lint + fast gates + suite  (~30s)
+#   mixed / infra    -> p1: every gate + the suite     (~70s)
 #
 # Installed by bookwright/scripts/install-hooks.sh. Bypass with: git push --no-verify
-# The tier list is shared with CI (bookwright/src/python/check_runner.py --mode p1).
+# The classification lives in the runner (`--mode auto`), so local and CI share it.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNNER="$REPO_ROOT/bookwright/src/python/check_runner.py"
@@ -10,5 +17,5 @@ PYTHON="${PYTHON:-$REPO_ROOT/bookwright/.venv/bin/python}"
 [ -x "$PYTHON" ] || PYTHON="$(command -v python3)"
 [ -f "$RUNNER" ] || { echo "pre-push: runner not found, skipping" >&2; exit 0; }
 
-echo "pre-push: P1 tier (full gates) …"
-exec "$PYTHON" "$RUNNER" --mode p1
+echo "pre-push: the tier this change set needs …"
+exec "$PYTHON" "$RUNNER" --mode auto
