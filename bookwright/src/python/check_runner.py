@@ -67,9 +67,9 @@ def src_rel() -> str:
 
 def test_rel() -> str:
     # The suite belongs to the toolchain tree, not to the book it happens to serve.
-    return os.path.relpath(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()).replace(
-        os.sep, "/"
-    )
+    return os.path.relpath(
+        os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()
+    ).replace(os.sep, "/")
 
 
 # This script only ever runs verification, so its log directory is decided before the
@@ -359,9 +359,7 @@ def tests_command(marker: str = "") -> list[str]:
         # `BOOK_TEST_WORKERS` overrides the configured count for one run: Windows CI
         # deadlocked with xdist workers (the job produced no output for 30 minutes and
         # was cancelled by the ceiling), while the same suite is fine serially.
-        setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get(
-            "test_workers", 0
-        )
+        setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get("test_workers", 0)
         workers = _parallel.test_workers(setting)
         if workers > 1 and importlib.util.find_spec("xdist") is not None:
             command += ["-n", str(workers), "--dist", "loadfile"]
