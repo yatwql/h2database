@@ -8,13 +8,14 @@ from the fence it belongs to, and it reports any asset whose bytes no longer mat
 fence it was made from.
 
 Usage:
-  python manuscript/diagram_assets.py --chapter ch1-overview.md --figure "图 1-1" --svg
-  python manuscript/diagram_assets.py --regenerate [--target GLOB] [--form svg|ascii]
+  python manuscript/diagram_assets.py --chapter ch1-overview.md --figure "图 1-1" --svg [--paths]
+  python manuscript/diagram_assets.py --regenerate [--target GLOB] [--form svg|ascii] [--paths]
   python manuscript/diagram_assets.py --check          # every pair in the manuscript
   python manuscript/diagram_assets.py --check --json
 
 Exit codes: 0 in step, or a batch whose remaining figures are reported as skips;
-1 drift found or a fence/asset that could not be written; 2 usage or unreadable input.
+1 drift found or a fence/asset that could not be written; 2 usage or unreadable input —
+including a `--target` glob that selects no manuscript.
 """
 
 from __future__ import annotations
@@ -128,10 +129,10 @@ def gaps(limit: int = 20) -> int:
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
                 offset += 1
-            if offset < len(lines) and lines[offset].strip().startswith("```text"):
+            if offset < len(lines) and _mdfigures.drawing_fence(lines[offset]):
                 reason = "ready"
             elif any(
-                lines[k].strip().startswith("```text")
+                _mdfigures.drawing_fence(lines[k])
                 for k in range(offset, min(offset + 4, len(lines)))
             ):
                 reason = "lead-in"
@@ -388,9 +389,33 @@ def write_asset(item: dict, paths: bool = False) -> str:
     path = _config.current().diagram_asset(item["asset"])
     if path is None:
         raise _errors.ToolError(f"error: {item['figure']}: 资产路径不可用：{item['asset']}")
+    payload = expected_body(item, paths=paths)
+    if not carries_drawing(payload):
+        # an asset nothing was drawn into is not a picture: refusing it here names the
+        # figure in the batch report, where overwriting a good asset with an empty box
+        # would name nothing at all
+        raise _errors.ToolError(f"渲染结果没有画出任何内容：{item['asset']}")
     _fsutil.ensure_dir(path)
-    _fsutil.write_text(path, expected_body(item, paths=paths))
+    _fsutil.write_text(path, payload)
     return path
+
+
+# The elements the two renderers draw with: an asset holding none of them is an empty
+# frame — its `<svg>`, its `<desc>` and the ink colour, and nothing a reader can see.
+DRAWN_ELEMENTS = ("<path ", "<text ", "<rect ", "<line ")
+
+
+def carries_drawing(svg: str) -> bool:
+    """Whether an asset holds a drawn element at all, or only its empty frame.
+
+    Asked of the rendered text, not of the fence, because `--paths` draws each run's
+    outlines and `from_text_with_paths` skips a run whose face or glyph it cannot read:
+    fontTools is optional and the two faces are files on the machine, so without them
+    every label disappears. Both checks that look at an asset then agree with it —
+    `--check` compares it against the renderer that produced it, and the contrast gate
+    finds no `font-size` to judge — which is why the writer asks before it writes.
+    """
+    return any(tag in svg for tag in DRAWN_ELEMENTS)
 
 
 # ── 批量重生成：一条命令写一种形态 ────────────────────────────────────────────
@@ -602,7 +627,6 @@ def regenerate(target: str | None = None, form: str = "svg", paths: bool = False
 
 ACTIONS = (
     "svg",
-    "paths",
     "check",
     "apply",
     "plan",
@@ -621,6 +645,11 @@ def _conflicting(args) -> list[str]:
     return [name for name in ACTIONS if getattr(args, name, False)]
 
 
+def _writes_svg(args) -> bool:
+    """Whether this run writes SVG assets: the only thing `--paths` changes."""
+    return bool(args.svg or (args.regenerate and (args.form or "svg") == "svg"))
+
+
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
     parser = argparse.ArgumentParser(
@@ -637,7 +666,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--paths",
         action="store_true",
-        help="draw the labels as outlines instead of <text> (no font needed at render time)",
+        help="draw the labels as outlines instead of <text> (no font needed at render time);"
+        " an option of --svg and --regenerate --form svg, not an action of its own",
     )
     parser.add_argument("--check", action="store_true", help="report stale or missing assets")
     parser.add_argument("--gaps", action="store_true", help="figures without a picture, and why")
@@ -677,6 +707,20 @@ def main(argv: list[str] | None = None) -> int:
             f"error: 一次只做一件事，收到 {', '.join('--' + name for name in chosen)}",
             file=sys.stderr,
         )
+        return 2
+    # `--paths` is an option of the SVG writer, not an action: it changes how an asset is
+    # drawn, so asking for it beside a run that writes no asset is a usage error rather
+    # than a flag silently ignored.
+    if args.paths and not _writes_svg(args):
+        print(
+            "error: --paths 只用在写 SVG 资产时：--svg，或 --regenerate（--form svg）",
+            file=sys.stderr,
+        )
+        return 2
+    # A glob that selects no manuscript is a typo, not an empty batch: reporting "wrote 0"
+    # for it would read as a clean run over a target that does not exist.
+    if args.target and not manuscript_files(args.target):
+        print(f"error: --target {args.target} 没有匹配的手稿文件", file=sys.stderr)
         return 2
 
     if args.apply:

@@ -224,11 +224,10 @@ CHAPTER_REF_RE = re.compile(r"第(\d+)章")
 CROSS_REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
 HEADING_PREFIX_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_PREFIX_RE = re.compile(r"^\s*\|")
-# A line that opens a table, a whole fenced block, and the two normalisations the prose
-# audits measure text with. Each of these lived in two or three audit modules at once:
-# a shape that changes when the convention changes belongs next to the convention.
+# A line that opens a table, and the two normalisations the prose audits measure text
+# with. Each of these lived in two or three audit modules at once: a shape that changes
+# when the convention changes belongs next to the convention.
 TABLE_LINE_RE = re.compile(r"^\|", re.MULTILINE)
-FENCE_BLOCK_RE = re.compile(r"```[\s\S]*?```")
 TERM_KEY_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
 HEADING_LEVEL_RE = {level: re.compile(rf"^{level * '#'} ", re.MULTILINE) for level in (2, 3)}
 
@@ -245,8 +244,26 @@ def sentence_split_re() -> re.Pattern[str]:
 
 
 def strip_fences(text: str) -> str:
-    """The text with every fenced block removed, for prose measurement."""
-    return FENCE_BLOCK_RE.sub("", text)
+    """The text with every fenced block removed, for prose measurement.
+
+    `fence_mask` decides which lines are a fence, not a pairing of ``` marks: a fence the
+    author left open runs to the end of the file, and a regex that only strips a closed
+    block left its body in the prose — half a listing measured as sentences, and compared
+    token by token against the other revision. A block leaves a blank line behind, so the
+    prose above it and the prose below it stay two paragraphs rather than one sentence.
+    """
+    lines = text.split("\n")
+    kept: list[str] = []
+    inside = False
+    for line, fenced in zip(lines, fence_mask(lines), strict=True):
+        if fenced:
+            if not inside:
+                kept.append("")
+            inside = True
+        else:
+            kept.append(line)
+            inside = False
+    return "\n".join(kept)
 
 
 IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]*\)$")

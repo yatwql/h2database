@@ -41,7 +41,7 @@ import os
 import re
 import sys
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
 _ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
 _ASCII_EDGE_RE = _mdutil.TABLE_ROW_RE
@@ -74,15 +74,25 @@ def misplaced_markers(pattern: str | None = None) -> list[Violation]:
             if line.strip() != _FALLBACK_MARK:
                 continue
             following = [item for item in lines[index + 1 : index + 4] if item.strip()]
-            if not following or not following[0].startswith("```text"):
+            if not following or not _mdfigures.drawing_fence(following[0]):
                 problems.append(
-                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记后面不是 ```text 围栏")
+                    (
+                        path,
+                        index + 1,
+                        "MISPLACED_MARKER",
+                        f"第 {index + 1} 行：标记后面不是 ```text 围栏",
+                    )
                 )
                 continue
             above = [item for item in lines[max(0, index - 3) : index] if item.strip()]
             if not above or not _IMAGE_RE.match(above[-1]):
                 problems.append(
-                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记上面不是图片引用")
+                    (
+                        path,
+                        index + 1,
+                        "MISPLACED_MARKER",
+                        f"第 {index + 1} 行：标记上面不是图片引用",
+                    )
                 )
     return problems
 

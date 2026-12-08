@@ -264,6 +264,18 @@ class RegenerateTest(unittest.TestCase):
         """The file that holds the SVG asset of 图 1-1 in the fixture book."""
         return os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
 
+    def asset_text(self) -> str:
+        with open(self.asset(), encoding="utf-8") as handle:
+            return handle.read()
+
+    def outline_faces(self) -> bool:
+        """Whether the two faces the outline renderer names are files on this machine."""
+        svg = self.mod.svgfigures
+        return bool(
+            svg._first_existing(svg.LATIN_FACE_CANDIDATES)
+            and svg._first_existing(svg.CJK_FACE_CANDIDATES)
+        )
+
     def movable_figure(self) -> str:
         """A caption whose drawing sits under its lead-in, picture and marker above it.
 
@@ -447,6 +459,99 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("no-source-range", out)
         self.assertEqual(self.read(), before)
+
+    def test_a_target_pattern_writes_only_the_files_it_selects(self):
+        picture = (
+            "**图 {n}: 说明**\n\n![图 {n}: 说明](assets/diagrams/fig-{slug}.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n│ A │\n└───┘\n```\n"
+        )
+        self.write(picture.format(n="1-1", slug="1-1"))
+        self.at("ch2-test.md", picture.format(n="2-1", slug="2-1"))
+        code, out = self.run_cli("--regenerate", "--target", "ch2-test.md")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 1", out)
+        second = self.asset().replace("fig-1-1.svg", "fig-2-1.svg")
+        self.assertTrue(os.path.isfile(second), out)
+        self.assertFalse(os.path.isfile(self.asset()), out)
+
+    def test_a_target_that_selects_no_manuscript_names_the_pattern_and_fails(self):
+        # a mistyped pattern used to report "写 0 / 跳过 0": a clean-looking batch over a
+        # target that does not exist, which is the one answer a reader cannot question
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n└───┘\n```\n"
+        )
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            code, out = self.run_cli("--regenerate", "--target", "ch9-*.md")
+        self.assertEqual(code, 2, out)
+        self.assertIn("ch9-*.md", err.getvalue())
+        self.assertNotIn("写 0", out)
+        self.assertFalse(os.path.isfile(self.asset()), out)
+
+    def test_paths_is_an_option_of_the_writer_it_changes_the_asset_of(self):
+        # `--paths` used to be an action, so `--svg --paths` was rejected as two actions
+        # and the `paths=` it threads into the writer could never be true
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n│ A │\n└───┘\n```\n"
+        )
+        # without the flag the asset is the text rendering, whatever the machine has
+        code, out = self.run_cli("--regenerate")
+        self.assertEqual(code, 0, out)
+        self.assertIn("<text", self.asset_text())
+        if not self.outline_faces():
+            # the outlines read two faces off the machine; without them the writer refuses
+            # the empty asset (`test_the_writer_refuses_an_asset_nothing_was_drawn_into`)
+            self.skipTest("描边渲染要读本机的两个字体文件")
+        code, out = self.run_cli(
+            "--svg", "--chapter", "ch1-test.md", "--figure", "图 1-1", "--paths"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("<text", self.asset_text())
+        # `<path` is the drawn case: the absence of `<text` alone is also true of an asset
+        # with nothing in it at all
+        self.assertIn("<path", self.asset_text())
+        # the batch writer takes the same flag
+        os.remove(self.asset())
+        code, out = self.run_cli("--regenerate", "--paths")
+        self.assertEqual(code, 0, out)
+        self.assertIn("写 1", out)
+        self.assertNotIn("<text", self.asset_text())
+        self.assertIn("<path", self.asset_text())
+
+    def test_the_writer_refuses_an_asset_nothing_was_drawn_into(self):
+        # `from_text_with_paths` drops a run whose face it cannot read and fontTools is
+        # optional, so without a face every label goes and the asset is an empty `<g>`:
+        # `--check` agrees with it (it is what the renderer produces) and the contrast gate
+        # finds no `font-size` to judge, so neither can refuse it. The writer does.
+        self.write(
+            "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            "<!-- ascii-fallback -->\n\n```text\n┌───┐\n│ A │\n└───┘\n```\n"
+        )
+        code, out = self.run_cli("--regenerate")
+        self.assertEqual(code, 0, out)
+        good = self.asset_text()
+        with mock.patch.object(self.mod.svgfigures, "_face", return_value=None):
+            # the premise: without a face the renderer emits nothing it drew
+            empty = self.mod.expected_body(self.mod.pairs("ch1-test.md")[0], paths=True)
+            self.assertNotIn("<path", empty)
+            self.assertNotIn("<text", empty)
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                code, out = self.run_cli("--regenerate", "--paths")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("写 1", out)
+        self.assertIn("图 1-1", err.getvalue())
+        self.assertIn("没有画出任何内容", err.getvalue())
+        # refused, not overwritten: the good asset is still the text rendering it was
+        self.assertEqual(self.asset_text(), good)
+
+    def test_paths_beside_a_run_that_writes_no_svg_asset_is_a_usage_error(self):
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            code, _out = self.run_cli("--paths")
+        self.assertEqual(code, 2)
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            code, _out = self.run_cli("--regenerate", "--form", "ascii", "--paths")
+        self.assertEqual(code, 2)
 
     def test_form_without_regenerate_is_a_usage_error(self):
         with mock.patch("sys.stderr", new_callable=io.StringIO):

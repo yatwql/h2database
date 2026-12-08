@@ -24,11 +24,13 @@ from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
 # The caption line, then the image reference, then the marker, then the fence. Both
 # the marker and the fence are required: a picture with no ASCII source cannot be
 # regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
+# The fence language comes from `_mdfigures.FIGURE_FENCE`, the constant ownership and the
+# form switch read: a caption over any other fence owns a listing, not a drawing.
 PAIR_RE = re.compile(
     r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
     r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
     r"<!-- ascii-fallback -->[ \t]*\n+)?"
-    r"```text\n(?P<body>.*?)```",
+    rf"```{_mdfigures.FIGURE_FENCE}\n(?P<body>.*?)```",
     re.S,
 )
 
@@ -188,16 +190,21 @@ def figure_states() -> dict[str, list[dict]]:
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
                 offset += 1
-            window = [text.strip() for text in lines[offset : offset + 26] if text.strip()]
-            if any(text.startswith("|") for text in window[:3]):
+            # the same windows `owned_fence` reads a caption with: how far under a caption
+            # a drawing may sit, and how many of those lines may hold a table
+            window = [
+                text.strip()
+                for text in lines[offset : offset + _mdfigures.FENCE_WINDOW]
+                if text.strip()
+            ]
+            if any(text.startswith("|") for text in window[: _mdfigures.TABLE_WINDOW]):
                 states.setdefault("table-figure", []).append(entry)
                 continue
             fence = next((k for k, text in enumerate(window) if text.startswith("```")), None)
             if fence is None:
                 states.setdefault("demote", []).append(entry)
                 continue
-            fence_line = window[fence].strip()
-            if not fence_line.startswith("```text"):
+            if not _mdfigures.drawing_fence(window[fence]):
                 # a code listing under a caption is not a drawing: nothing to picture
                 states.setdefault("code-fence", []).append(entry)
                 continue

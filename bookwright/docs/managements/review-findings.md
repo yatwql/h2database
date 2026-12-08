@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 248`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-191，
+> **编号源**：`rf-next = 251`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-250，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -28,15 +28,13 @@
 | rf-246 | **图注与围栏配对系统性错位，并有未配图的围栏**：`ch7` 里有 18 个 ```text 围栏没有图注，某个图注正下方是别人的图；门禁按「图注拥有哪块围栏」配对，配错时不报错 | 用 `_mdfigures.owned_fence` 出一份逐章错位清单（图注下方围栏与图注内容不符、无主围栏），错位处补图注或补图；错位属于内容缺陷，不是排版偏好 | 依据：重画 `ch7` 四图时逐块核对所得 | 待处理 |
 | rf-247 | **正文与源码不一致的断言**：如「词法分析器可以缓存 Token 流」、`parseFrom`/`parseWhere` 这类并不存在的方法名仍出现在散文里 | 以 `audit/figure_members.py` 的判据扩展到散文段落，或在逐章重画时同步核对图注与相邻散文 | 依据：`ch7` 重画时核出的散文断言与源码不符 | 待处理 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：`appendix-a` 18 张图里 12 张无法给出可信出处，其中 `acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`，示例字节布局是编的；全书按同一判据有 126 张图点名了不存在的标识符（`audit/figure_members.py` 逐章读数） | 先构图库的分类：画的不是本树 API 的图（示意/示例）与画错 API 的图分开；后者按源码重画，前者不再要求出处。出处的补齐以图忠实为前提 | 依据：`audit/figure_members.py` 的逐章表与 `appendix-a` 的逐图核对 | 待处理 |
-| rf-242 | **出处行会被印进书里**：`<!-- 源：… -->` 写在 ```text 围栏内，Markdown 里围栏内是字面文本，读者看到的图里多一行注释 | 渲染时从围栏里剥掉声明行（`_mdfigures.statement_row` 已有判据，`drawing_body` 已在资源侧这么做），或把出处移到围栏外由图注承载 | 依据：复审指出该行在本书中可见；试点 `ch7` 已写 4 行 | 待处理 |
-| rf-243 | **“哪一块围栏算图”有两套定义**：`_mdfigures.owned_fence` 只认 ```text，而渲染与图片资产侧的判据更宽 | 两处收敛到同一判据，或明确记录只认 `text` 的理由 | 依据：复审对照 `lib/_mdfigures.py` 与渲染路径所得 | 待处理 |
-| rf-244 | **`--apply` 会写进书里没打开的文件**：候选扫描取 `all_manuscript_files()`，含前言与后记，而这些文件不参与图的检查 | 限定为章节集合，或与门禁读的同一集合 | 依据：复审对照 `figure_provenance.chapters()` 与 `figure_facts` 的文件集合所得 | 待处理 |
 | rf-240 | **图 6-78 一类流程图被图注切断、部分行落在围栏外**：`**图 N-M: …**` 图注插在 ASCII 图中间，围栏在单行括号内提前闭合，梯线（`N ≤ 10?`、`YES NO`）成了正文段落，渲染时按散文换行 | 图注统一放在整幅图之上，图体（含梯线与连线）在一对围栏内；`diagram_assets.py --regenerate` 的锚回逻辑需覆盖这类手绘图 | 依据：`ch6-3` 第 1113-1180、1215-1270、1690-1720 行 | 待处理 |
 | rf-241 | **缩进代码块被当成正文**：`prose_only` 只剥三反引号围栏，Markdown 语义下的四空格缩进代码（手绘 ASCII 图）被逐行当句子统计 | 剥掉缩进代码行（`INDENTED_CODE_RE`），列表项除外 | 依据：`lib/_mdutil.py` | 已修复 |
 | rf-239 | **列表项与引用行没有句末标点，整串被读成一句**：一串 `- ` 条目或 `> **章节要点**` 块之间只有软换行，句读把它们连成一个「句子」（实测有 538 字的条目串），长句比因此虚高 | 列表项与引用行各自成句：`lib/_mdutil.prose_only` 在这些行末补上语言包的句末标点 | 依据：补上后逐章读数整体下移，`prose_only` 的 `LIST_OR_QUOTE_RE`/`TERMINALS` | 已修复 |
 | rf-237 | **标签行与图片行被当成句子**：`**关键类**：` 这类独立的标签行、`![图 N-M](…)` 图片行与下面的段落之间没有空行，句读把它们粘成一段的第一句，读数里凭空多出一个长句 | 句级读数前先丢这两类行（`lib/_mdutil.prose_only`） | 依据：`prose_only` 的 `IMAGE_ONLY_RE`/`LABEL_ONLY_RE` 与 `test_lib_mdutil.py` 用例 | 已修复 |
 | rf-238 | **句读在标识符的点处断句**：`SessionLocal.java`、`org.h2.mvstore.MVStore` 里的 `.` 被当作句末，把一句切成两个假句，两侧长度都变短，逐章长句比因此被系统性低估 | 断句前把行内代码按等长掩码，`lib/_mdutil.split_sentences` 返回原文切片，长度不变 | 依据：`split_sentences` 与 `prose_quality` 逐章读数在新口径下的整体上移 | 已修复 |
 | rf-236 | **句长统计把版式当句子数**：`prose_quality` 只剥代码块，表格行、标题、图注、HTML 注释都被切进句子里（一本 45 行的版本变更表因此报出几十个「长句」，一个粘连的标题还白送一个长句），读数指向改写表格而不是改写散文 | 句级读数只取自正文段落：`lib/_mdutil.prose_only` 剥代码块、表格行、标题、图注、HTML 注释，`prose_quality` 与 `compare_prose` 都经它 | 依据：`lib/_mdutil.py` 的 `prose_only` 与 `test_lib_mdutil.py` 两条用例 | 已修复 |
+| rf-250 | **五条已修好的问题还挂在「待处理」的 H1 表里**：rf-236、rf-237、rf-238、rf-239、rf-241 的状态列写「已修复」，行却留在待处理表，也没有证据栏 | 按台账自己的约定移进「已修复」并补证据；`plan_coverage` 要能看到「状态列说已修复但行还在待处理」（它现在只比对问题描述是否以「已修复」开头） | 依据：复审对照台账三节结构与状态词所得 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -45,13 +43,8 @@
 | # | 问题 | 修复方向 |
 | rf-232 | **`readability` 的 box-drawing 判据量的是角字号总数，不是框是否闭合**：923 条「警告」全部来自 `┌`/`┐` 等在全 fence 内的计数差，而多框流程图本来就会让两侧角字计数不等。逐行实测：同一行内 `┌` 缺 `┐`、`└` 缺 `┘` 的行 **0 处**；改按结构判（开框需同列收框、上下边框列宽一致）得到 **139 + 91 处候选**，而非 923。判据不改，`accepted` 清零只能靠改坏图来达成 | 判据换成结构式的两种：同行配对必须闭合；`┌…┐` 必须有同列的 `└…┘` 且列宽一致。替换后重新登记存量，逐文件清零 | 依据：逐行与同列配对的脚本实测（角字同行 0 违例；开框无同列收框 139、列宽不一致 91） | 待处理 |
 | rf-233 | **拆句会把条件从句的作用域切掉**：`ch6-2` 一处「若…，每段空闲都小于 10 块。任何 10 块以上的分配都要靠扩展文件满足。」里，第三句脱离 `若` 后成了无条件断言，而它并不总成立（空闲块可复用） | 拆句后若原句带条件或让步，新句必须显式承接（`此时，…`），否则不许拆；语义这一层比对工具判不了，只能靠审查读 | 依据：审查者逐句对照 HEAD 版本所得 | 待处理 |
-| rf-234 | **`compare_prose` 的围栏边界不对称**：剥离只认成对的 ``` 起止，未收尾的围栏会被当成正文参与比对 | 剥离与 `fence_mask` 用同一判据 | 读 `lib/_mdutil.py` 的 `FENCE_BLOCK_RE` 与 `strip_fences` 所得 | 待处理 |
-| rf-235 | **`compare_prose` 逐 token 严格减法会误报同义改写**：把「约 10 块」改成「十块左右」就被判成丢 token | 允许登记同义替换，或把这类误报降为报告项 | 读 `losses()` 的实现所得 | 待处理 |
-| --- | --- | --- |
-| rf-228 | **图出处标记有两套解析**：写入侧 `lib/_mdfigures.source_tag/source_range`，读取侧 `audit/figure_facts.py` 自己的 `PROVENANCE` 正则；同一标记两种拼写，迟早一处认一处不认 | 两处共用一个解析器（下层在 `lib/`）（依据：实读：两处正则形状不同，尚未出现判据分歧） |
-| rf-229 | **`--regenerate --target` 没有用例，且 glob 无匹配时静默成功**：传错的模式会得到「写 0 / 跳过 0」而不是报错 | 增加一条用例；无匹配时报出模式并退出非零（依据：读 `diagram_assets.py` 的 `--target` 分支与测试清单所得） |
-| rf-230 | **`owned_fence` 重抄了状态机的窗口阈值**：`_mdfigures.FENCE_WINDOW=26`、`TABLE_WINDOW=3` 与 `lib/figurequality.py` 的同名常量各写一遍 | 阈值只留一处，另一处引用（依据：两处常量值相同、来源不同） |
-| rf-231 | **`--paths` 是互斥动作，而 `paths=` 参数在 `--regenerate` 路径上永远为假**：线程化进去的分支不可达 | 要么让 `--regenerate` 支持 `--paths`，要么删掉该参数并在文档写明（依据：读 `ACTIONS`/`_conflicting` 与 `expected_body(paths=…)` 的调用点所得） |
+| rf-248 | **`约` 只在后方有数量时算限定词，于是“节约 10 度”“合约 10 条”也被算成限定词**：改写掉这个词就报「丢了限定词」，正是 `rf-235` 关闭的那类误报，只是另一条边 | `HEDGE` 的 `约` 分支补前方否定（`(?<![节合])约`），或登记同义替换；`QualifierTest` 补一条 | 依据：复审请出该分支只看后方，与 HEAD 同形，未被这九项修复碰到 | 待处理 |
+| rf-249 | **`gaps()` 与 `owned_fence` 对「图注下方多远算这块围栏的图」给两个窗口**：`gaps()` 用 4 行判 `no-fence`，`owned_fence` 用 `FENCE_WINDOW=26` | `gaps()` 的分类改调 `_mdfigures.drawing_fence` 并在 `FENCE_WINDOW` 内找围栏（现行判据没有「有导语」这个原因码，需从「窗口内有围栏但不在图注紧下方」推出），`normalise` 的 `limit=24` 若确为另一件事则留 | 依据：复审读 `diagram_assets.py` 的 `range(offset, min(offset + 4, …))` 与 `_mdfigures.FENCE_WINDOW` 所得 | 待处理 |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑时，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过| **调查计划**（需要一台 Windows，CI 或本机）：①先量串行全套在该 runner 上的真实耗时（够不够 30 分钟）；②以 `-n 2` 跑一层用例子集并开 `-v --timeout`，定位停在哪个用例；③重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块；对照项 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 都是 POSIX-only。**候选修法**（不必等 Windows 就能做）：在 xdist worker 里（环境变量 `PYTEST_XDIST_WORKER` 存在时）把页文本的并行数降到 1，让 worker 内不再派生子进程；验收是在 Windows 上 `-n 2` 跑完整套不再挂起，且 `page_workers()` 的现有用例仍绿；**候选修法已落地**：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时直接返回 1——分片进程内部不再派生进程池（spawn 平台上子进程会重新 import worker 模块，那正是挂起的形状）；用例 `XdistWorkerTest` 两条（分片内恒为 1、分片外仍按机器决定）。**待验**：Windows 上 `-n 2` 跑完整套不再挂起 |
 
 
@@ -75,6 +68,7 @@
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
+| `src/python/manuscript/diagram_assets.py` 792 行 | 占比 79%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG/ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。剩余方向是把「动作分发与批处理」留在原文件、把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
 | `src/python/ingest/chapter_body.py` 775 行 | 占比 77%，由 `ingest/chapters.py` 拆分而来：正文的九组小节、习题与术语块、`render_chapter` 都在这里，驱动那半（生成哪些章、何时重写、报告什么）留在原文件，现已降到 340 行以内。剩余方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 68%，句式规则已按规则族拆开（单调 / 重复 / 段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
 | `src/python/lib/_config.py` 1000 行 | 占比 89%，版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现 / 配置加载」与「路径与策略」两段。**这个文件贴着上限，不得整文件重排**：一次格式化就曾把它从 896 行推到 916 行、越过当时的 900 行预算而判红；上限改成 1000 之后余量是 100 行，抽取后也要留出同样的余量。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入（试过整体抽取，14 个用例导入失败） |
@@ -84,7 +78,16 @@
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
-| rf-222 | **五个源文件越过 `file_length` 的提醒线，台账里没有对应说明**：`render/pdf_font_merge.py` 997、`lib/_config.py` 975、`audit/doc_drift.py` 925、`render/verify_pdf.py` 854、`render/to_html.py` 807；两份测试也越过 900（`test_make.py` 1053、`test_app_tui_interaction.py` 968）。门禁只告警不判红，于是「为什么长、要不要拆」没有留下判断 | **判据**：越过提醒线的文件要么拆分，要么在台账写明保留理由（同 `rf-216` 对 `diagram_assets.py` 的处理） | **已修复**：`_config`、`doc_drift`、`verify_pdf`、`to_html` 四个记录保留理由（见 `technical.md` 的「文件长度的保留理由」）；`render/pdf_font_merge.py` 已拆（997 → 650，另出 `pdf_font_plan.py` 121 与 `pdf_font_program.py` 268，用例迁到 `test_render_pdf_font_program.py`）；两份超 900 行的测试模块也已拆：`test_make.py` 1053 → 573（另出 `test_make_failure_paths.py` 302、`test_make_commands.py` 201、`_make_cases.py` 31）、`test_app_tui_interaction.py` 968 → 717（另出 `test_app_tui_reporting.py` 155、`test_app_tui_settings.py` 137），类块逐字节迁移、`TAGS` 与守卫不变 · 实测：拆分后 `src/test` 最长 717 行、`src/python` 最长 975（`_config`）；`pytest` 两份合计 87 + 98 passed；`make.py check` 40 步 OK |
+| rf-242 | **出处行会被印进书里**：`<!-- 源：… -->` 写在 ```text 围栏内，Markdown 里围栏内是字面文本，读者看到的图里多一行注释 | 渲染时从围栏里剥掉声明行，或把出处移到围栏外由图注承载 | 已修复 · 剥离放进 merge 的唯一一处（`_mdfigures.strip_statement_rows` 由 `apply_diagram_form` 调用，`render/merge.py` 与 `audit/structure.py` 共用），`to_html._escaped_code_line` 的解包分支删掉；实测 merge→HTML 的 `<!-- 源：` 行 51 → 0（余下 2 处命中是散文「来源：」）。用例 `test_lib_num_and_mdfigures`、`test_render_to_html_figures` |
+| rf-243 | **“哪一块围栏算图”有两套定义**：`owned_fence` 只认 ```text，渲染与图片资产侧的判据更宽 | 收敛到同一判据 | 已修复 · `_mdfigures.FIGURE_FENCE` + `drawing_fence()` 是唯一判据：`figure_states`、`audit/diagrams` 问谓词，`PAIR_RE` 与 `diagram_assets.gaps` 由同一常量拼出，`owned_fence` 用同一个 `_fence_end`；`src/python` 里不再有手写的 `startswith("```text")`；实测 933 个 ```text 开头全部被该判据接受，今日内容不受影响 |
+| rf-244 | **`--apply` 会写进书里没打开的文件**：候选扫描含前言与后记，这些文件不参与图的检查 | 限定为章节集合 | 已修复 · `chapters()` 改走 `_config.chapter_files(include_cover=False)`；`--report` 的文件数 19 → 12；用例 `ChaptersTest` 证明前言里的候选写不进去（改写后前言逐字节不变） |
+| rf-234 | **`compare_prose` 的围栏边界不对称**：剥离只认成对的 ``` 起止，未收尾的围栏会被当成正文参与比对 | 剥离与 `fence_mask` 用同一判据 | 已修复 · `strip_fences` 逐行问 `fence_mask`（未闭合围栏跑到文件尾），并留下空行保住段落边界；用例 `test_an_unclosed_fence_is_not_part_of_the_comparison_either`（把实现改回 `FENCE_BLOCK_RE` 即红，反向验证过） |
+| rf-235 | **`compare_prose` 逐 token 严格减法会误报同义改写**：把「约 10 块」改成「十块左右」就被判成丢 token | 允许登记同义替换 | 已修复 · 数量按值计数（`quantities()`：`10`、`十`、`50 万` 同值同键，量词限定下才算数量，`一般`/`一致`/`上下文` 不算），近似限定词按令牌归一（`hedges()`：`约`/`大约`/`左右` → 一个令牌，`左右子树` 不算）；改值仍判丢（`共三人`→`共四人`、`占二十五块`→`占二十块`），丢数量、丢限定词、丢整句各有正反用例 |
+| rf-230 | **`owned_fence` 重抄了状态机的窗口阈值**：`FENCE_WINDOW=26`、`TABLE_WINDOW=3` 与 `lib/figurequality.py` 的同名常量各写一遍 | 阈值只留一处 | 已修复 · 两个常量只在 `_mdfigures` 定义，`figurequality` 读它们；`grep` 两处字面量均已无第二份（`gaps()` 的窗口是另一个数，另立 `rf-249`） |
+| rf-228 | **图出处标记有两套解析**：写入侧 `lib/_mdfigures.source_tag/source_range`，读取侧 `audit/figure_facts.py` 自己的 `PROVENANCE` 正则 | 两处共用一个解析器（下层在 `lib/`） | 已修复 · 读取侧的正则已不存在（`audit/figure_facts.py` 读 `_mdfigures.provenance_row`），`SOURCE_TAG_RE` 是树里唯一一处该形状；残留的第二份拼写是读取侧的**用例**，已改为 `_mdfigures.source_tag(...)` 生成标记，两处拼写分家时用例即红 |
+| rf-229 | **`--regenerate --target` 没有用例，且 glob 无匹配时静默成功**：传错的模式会得到「写 0 / 跳过 0」而不是报错 | 增加一条用例；无匹配时报出模式并退出非零 | 已修复 · 零匹配报出模式并退出 2；两条用例覆盖「只选命中文件」与「零匹配报错」 |
+| rf-231 | **`--paths` 是互斥动作，而 `paths=` 参数在 `--regenerate` 路径上永远为假**：线程化进去的分支不可达 | 让 `--regenerate` 支持 `--paths` | 已修复 · `paths` 移出 `ACTIONS`（它是 SVG 写法的选项而非动作），写资产的运行都认它，不写资产却带 `--paths` 是用法错误；同时补上它变可达后的安全边界：渲染没画出任何内容（`DRAWN_ELEMENTS` 一个都不含）时拒不落盘、退出 1，两种形态的用例都断言 `<path` 存在 |
+| rf-222 | **五个源文件越过 `file_length` 的提醒线，台账里没有对应说明**：`render/pdf_font_merge.py` 997、`lib/_config.py` 975、`audit/doc_drift.py` 925、`render/verify_pdf.py` 854、`render/to_html.py` 807；两份测试也越过 900（`test_make.py` 1053、`test_app_tui_interaction.py` 968）。门禁只告警不判红，于是「为什么长、要不要拆」没有留下判断 | **判据**：越过提醒线的文件要么拆分，要么在台账写明保留理由（同 `rf-216` 对 `diagram_assets.py` 的处理） | **已修复**：`_config`、`doc_drift`、`verify_pdf`、`to_html` 五个记录保留理由（见 `technical.md` 的「文件长度的保留理由」）；`render/pdf_font_merge.py` 已拆（997 → 650，另出 `pdf_font_plan.py` 121 与 `pdf_font_program.py` 268，用例迁到 `test_render_pdf_font_program.py`）；两份超 900 行的测试模块也已拆：`test_make.py` 1053 → 573（另出 `test_make_failure_paths.py` 302、`test_make_commands.py` 201、`_make_cases.py` 31）、`test_app_tui_interaction.py` 968 → 717（另出 `test_app_tui_reporting.py` 155、`test_app_tui_settings.py` 137），类块逐字节迁移、`TAGS` 与守卫不变 · 实测：拆分后 `src/test` 最长 717 行、`src/python` 最长 975（`_config`）；`pytest` 两份合计 87 + 98 passed；`make.py check` 40 步 OK |
 | rf-223 | **`lib/metrics.py:207` 的「单薄小节」阈值 200 字写在代码里**：`thin_sections` 这个读数用它判定，而它不经配置——与 `rf-220` 同一类问题，换一本书「多短算单薄」就无从调整 | **判据**：读数用的阈值来自配置或基线，代码里只出现读取与比较 | **已修复**：`lib/metrics.py` 新增 `THIN_SECTION_CHARS = 200` 与 `thin_section_chars()`（读 `[toolchain] thin_section_chars`，缺省走同一常量），`_thin_sections()` 改为比较该读数；`base.json` 声明键、`config-schema` 登记、`how-to-config.md` §2.4 一行说明；`audit/compare.py` 的表头不再写死 200，改为打印同一读数；用例 `ThinSectionThresholdTest` 在把比较改回字面量时失败（反向验证过） · 实测：`grep -nE \"< ?[0-9]{3,}\" src/python/lib/*.py` 命中该行；同批扫到的 `render/to_html.py:736` 的 `rect.top <= 120` 是版式常量、`lib/_mdtable.py` 的 0–100 是取值范围校验，二者不属于此类 |
 | rf-224 | **产物就地写入，任何读者都可能读到半个文件**：`to_pdf`/`print_pdf` 直接写 `dist/<名>.pdf`，焊接器再在它旁边放一个 `.merged-fonts.tmp`；成品与临时文件并存，读到的可能是半成品（print PDF 9.78 MB 与 6.29 MB 临时文件同现），而它其实正在写——门禁、快照、`verify_pdf` 若在此刻读，量到的是半成品 | **判据**：产物要么完整存在，要么不存在；中间态只允许出现在临时名上 | 已修复 · `render/pdf_split.py` 先写 `<名>.pdf.tmp`，焊接（或未焊接的记录）都在临时名上完成，最后 `os.replace` 落位；目标名在产物完整之前不存在，`verify_pdf` 与 `stability` 按扩展名只认成品名 |
 | rf-225 | **四章的「首句结论率」停在重记后的低位**：第4章 97.3、第5章 91.4、第9章 53.4、第10章 43.3（第9、10 两章尤其低），段落首句是指路句而非结论句；基线按重记后的读数登记，门禁通过 | **判据**：章节正文的首句应当是结论，图注引子属于图，不该占据段首 | 已修复 · `ch9-10` 的 67 段、`ch6` 的 10 段、`ch4-5` 的 6 段改为「结论 + （如图 X 所示）」；首句结论率 第9章 53.4 → 64.0、第10章 43.3 → 60.0。第10章段落单一主题率 97.4 → 96.1，基线按净收益重记。其余 178 段的引子就是小节首句，须逐段改写：整段套用会掉术语首现或段落主题读数 |

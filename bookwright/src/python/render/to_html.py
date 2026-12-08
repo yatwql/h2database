@@ -16,7 +16,7 @@ import re
 import html_anchors
 import html_cache
 import html_shell
-from lib import _config, _fsutil, _mdfigures, _mdtable, _mdutil
+from lib import _config, _fsutil, _mdtable, _mdutil
 from lib import frontmatter as _frontmatter
 
 _fsutil.pin_stdout_utf8()
@@ -207,16 +207,11 @@ def _heading_html(stripped: str) -> str | None:
 def _escaped_code_line(stripped: str) -> str:
     """One line inside a code block, escaped for HTML.
 
-    A figure's provenance row is authored as an HTML comment so Markdown hides it, but
-    inside a fence the comment syntax is literal text: the reader would meet
-    `<!-- 源：A.java:1-2 -->` in the middle of the drawing. The row is shown, without the
-    comment markers, as the one line the writer meant to put beside the figure.
+    A figure's statement rows (`源：…`, `省略：…`) never reach this: they are dropped from
+    the fence before the delivery copy is written (`_mdfigures.strip_statement_rows`), so
+    a row met here is ordinary drawing text and is escaped like any other.
     """
-    text = stripped
-    declared = _mdfigures.declared_row(text)
-    if declared is not None:
-        text = declared
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "\n"
+    return stripped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "\n"
 
 
 def _inline_html(stripped: str) -> str:

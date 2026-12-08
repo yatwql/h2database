@@ -188,12 +188,21 @@ class ProseShapeTest(unittest.TestCase):
 
 
 class UnclosedFenceTest(unittest.TestCase):
+    """A fence the author forgot to close is a fence to the end of the file, everywhere."""
+
     def setUp(self):
         self.mdutil = importlib.import_module("lib._mdutil")
 
     def test_a_fence_left_open_hides_its_body_and_keeps_the_prose_before_it(self):
         self.assertEqual(self.mdutil.split_fences("intro\n```"), ["intro"])
         self.assertEqual(self.mdutil.split_fences("```"), [])
+
+    def test_prose_measurement_hides_an_unclosed_fence_too(self):
+        text = "引入。\n\n```text\n写入 10 块，见 A.java:12\n"
+        stripped = self.mdutil.strip_fences(text)
+        self.assertIn("引入。", stripped)
+        for inside in ("A.java:12", "10 块"):
+            self.assertNotIn(inside, stripped, inside)
 
 
 if __name__ == "__main__":

@@ -55,11 +55,11 @@ def _escape(text: str) -> str:
 
 # 参照印刷技术书的图形语言（白底、近黑文字、灰色框线、单一冷色强调，虚线表示辅助关系）：
 # 颜色用来区分语义层次，不是用来装饰；框只在承载分组时出现，文字永远最高对比。
-INK = "#1f2328"       # 文字与主线条
-FRAME = "#6e7781"     # 结构框线，弱于文字
-ACCENT = "#2f6f9f"    # 单一强调色：关键节点/主路径
-MUTED = "#8c959f"     # 辅助连线（虚线）
-FILL = "#f6f8fa"      # 分组底色，白纸上仍可分辨
+INK = "#1f2328"  # 文字与主线条
+FRAME = "#6e7781"  # 结构框线，弱于文字
+ACCENT = "#2f6f9f"  # 单一强调色：关键节点/主路径
+MUTED = "#8c959f"  # 辅助连线（虚线）
+FILL = "#f6f8fa"  # 分组底色，白纸上仍可分辨
 
 
 def _num(value: float) -> str:
@@ -106,8 +106,8 @@ TREE_RE = re.compile(r"^\s*[\u2502\u2503 ]*[\u251c\u2514]\u2500{2,}\s*(.+)$")
 BOX_RE = re.compile(r"^\s*\u250c[\u2500\u252c]+\u2510")
 ARROW_CHARS = "\u2192\u25b6\u25bc\u21d2"
 
-STRUCT_K = 60      # fixed cost of an `svg` wrapper + `<g>` per picture
-STRUCT_PER = 90    # bytes per element (rect/text/line), measured on three redrawn files
+STRUCT_K = 60  # fixed cost of an `svg` wrapper + `<g>` per picture
+STRUCT_PER = 90  # bytes per element (rect/text/line), measured on three redrawn files
 
 
 def classify_shape(body: str) -> str:
@@ -132,7 +132,7 @@ def structural_elements(body: str, shape: str) -> int:
         return sum(1 for line in lines if TREE_RE.match(line)) * 2  # node + its connector
     if shape == "layered":
         boxes = sum(1 for line in lines if BOX_RE.match(line))
-        return boxes * 2 + boxes                                 # box + label + arrow
+        return boxes * 2 + boxes  # box + label + arrow
     if shape == "flow":
         segments = re.split(r"\u2192|\u25b6|\u25bc|-->", body)
         nodes = [part for part in segments if part.strip()]
@@ -190,7 +190,9 @@ def structural_from_text(body: str) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="{height}" '
         f'viewBox="0 0 720 {height}">\n<desc>Generated from the manuscript figure: '
-        f'structural {shape}.</desc>\n<g {_group_attrs()}>\n' + "\n".join(parts) + "\n</g>\n</svg>\n"
+        f"structural {shape}.</desc>\n<g {_group_attrs()}>\n"
+        + "\n".join(parts)
+        + "\n</g>\n</svg>\n"
     )
 
 
@@ -209,7 +211,9 @@ def _tree_parts(lines: list[str]) -> list[str]:
         x = 20 + depth * 28
         y = 24 + row * 26
         label = _escape(match.group(1).strip()[:46])
-        parts.append(f'<rect x="{x}" y="{y - 14}" width="{min(700 - x, 8 * len(label) + 16)}" height="20" rx="4" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>')
+        parts.append(
+            f'<rect x="{x}" y="{y - 14}" width="{min(700 - x, 8 * len(label) + 16)}" height="20" rx="4" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>'
+        )
         parts.append(f'<text x="{x + 8}" y="{y}">{label}</text>')
         row += 1
     return parts
@@ -227,20 +231,30 @@ def _layered_parts(lines: list[str]) -> list[str]:
                 label = _escape(inner[:46])
                 break
         y = 20 + index * 12
-        parts.append(f'<rect x="20" y="{y}" width="680" height="34" rx="6" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>')
+        parts.append(
+            f'<rect x="20" y="{y}" width="680" height="34" rx="6" fill="{FILL}" stroke="{FRAME}" stroke-width="1.2"/>'
+        )
         parts.append(f'<text x="32" y="{y + 22}">{label}</text>')
     return parts
 
 
 def _flow_parts(lines: list[str]) -> list[str]:
-    nodes = [part.strip() for part in re.split(r"\u2192|\u25b6|\u25bc|-->", " ".join(lines)) if part.strip()]
+    nodes = [
+        part.strip()
+        for part in re.split(r"\u2192|\u25b6|\u25bc|-->", " ".join(lines))
+        if part.strip()
+    ]
     parts: list[str] = []
     for index, node in enumerate(nodes):
         x = 20 + index * 150
-        parts.append(f'<rect x="{x}" y="30" width="130" height="34" rx="6" fill="{FILL}" stroke="{ACCENT}" stroke-width="1.6"/>')
+        parts.append(
+            f'<rect x="{x}" y="30" width="130" height="34" rx="6" fill="{FILL}" stroke="{ACCENT}" stroke-width="1.6"/>'
+        )
         parts.append(f'<text x="{x + 8}" y="52">{_escape(node[:16])}</text>')
         if index:
-            parts.append(f'<line x1="{x - 20}" y1="47" x2="{x - 4}" y2="47" stroke="{ACCENT}" stroke-width="1.6"/>')
+            parts.append(
+                f'<line x1="{x - 20}" y1="47" x2="{x - 4}" y2="47" stroke="{ACCENT}" stroke-width="1.6"/>'
+            )
     return parts
 
 

@@ -13,6 +13,7 @@ Whether *this* book's figures are traced is a content question, answered by
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -82,6 +83,27 @@ def _pictured_chapter(above: str) -> list[str]:
         "└──┘",
         "```",
     ]
+
+
+class ChaptersTest(unittest.TestCase):
+    """The sweep is the book's chapter list: the set the provenance ratchet can name."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "figure_provenance")
+
+    def test_the_book_sweep_skips_front_matter_the_cover_and_back_matter(self):
+        # a `源：` row written outside the chapter list is a claim no ratchet entry started
+        names = [os.path.basename(path) for path in self.mod.chapters()]
+        self.assertEqual(names, ["ch1-test.md", "ch2-test.md"])
+
+    def test_a_named_file_is_read_even_outside_the_chapter_list(self):
+        self.assertEqual(
+            [os.path.basename(path) for path in self.mod.chapters("front/reading-guide.md")],
+            ["reading-guide.md"],
+        )
 
 
 class CandidateRangeTest(unittest.TestCase):

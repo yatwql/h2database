@@ -9,6 +9,12 @@ The rule lives here rather than in the renderer because the structure gate has t
 count the same lines the renderer would emit: `audit` may not import `render`, and
 both need this. It also says which fence a caption owns and what the provenance row of
 a figure reads, so a writer and a gate cannot disagree about either.
+
+Which fence is a drawing is one constant (`FIGURE_FENCE`) and one predicate
+(`drawing_fence`): a caption's `java` listing is a quotation, and both sides of the
+switch answer that question the same way. The statements a fence carries about itself
+(`源：…`, `省略：…`) are dropped from the copy the book prints — the reader meets the
+drawing, not the labels (`strip_statement_rows`).
 """
 
 from __future__ import annotations
@@ -32,9 +38,23 @@ SOURCE_TAG_RE = re.compile(
 # The word an `省略：…` line starts with: an omission someone decided, not one to invent.
 OMISSION_MARK = "省略"
 
+# The one fence that draws a figure: a `text` fence. Ownership (`owned_fence`), the form
+# switch's fallback and the delivery copy all ask the same question — is this fence a
+# drawing? — and answer it here: a `java` fence under a caption is a quotation, which the
+# book prints in either form and which no asset is drawn from.
+FIGURE_FENCE = "text"
+
+
+def drawing_fence(line: str) -> bool:
+    """Whether a fence line opens a figure drawing rather than a listing."""
+    opening = _mdutil.FENCE_OPEN_RE.match(line.strip())
+    return opening is not None and opening.group(1) == FIGURE_FENCE
+
+
 # How many content lines a caption may own before its drawing: a caption with a lead-in
 # paragraph still owns the fence under it, a caption whose drawing never arrived does not
-# own the next figure's.
+# own the next figure's. `figurequality.figure_states` judges the same window, so the two
+# numbers are defined here and read from here.
 FENCE_WINDOW = 26
 # How many lines under a caption may hold a table before it is the figure itself.
 TABLE_WINDOW = 3
@@ -72,10 +92,9 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
         if content <= TABLE_WINDOW and _mdutil.TABLE_ROW_RE.match(lines[offset]):
             return None, "table-figure"
         if text.startswith("```"):
-            opening = _mdutil.FENCE_OPEN_RE.match(text)
-            if opening is None or opening.group(1) != "text":
+            if not drawing_fence(text):
                 return None, "code-fence"
-            end = _fence_end(lines, offset)
+            end = _figure_fence_end(lines, offset)
             if end is None:
                 return None, "no-fence"
             return (offset, end, lines[offset + 1 : end - 1]), ""
@@ -120,11 +139,7 @@ def statement_row(line: str) -> bool:
     of the asset comparison drop these rows, so a rewrite of the block cannot put them
     out of step with the asset drawn from it.
     """
-    return (
-        source_range(line) is not None
-        or carries_omission(line)
-        or carries_conceptual(line)
-    )
+    return source_range(line) is not None or carries_omission(line) or carries_conceptual(line)
 
 
 CONCEPTUAL_RE = re.compile(r"<!--\s*示意：\s*(.+?)\s*-->")
@@ -148,22 +163,6 @@ def conceptual_row(body: list[str]) -> str | None:
         if found:
             return found.group(1)
     return None
-
-
-COMMENT_ROW_RE = re.compile(r"^\s*<!--\s*(.*?)\s*-->\s*$")
-
-
-def declared_row(line: str) -> str | None:
-    """A statement row as a reader should meet it, or None if `line` is not one.
-
-    The row is authored inside an HTML comment so Markdown hides it, but a fence prints
-    its contents literally: without this the reader meets `<!-- 源：A.java:1-2 -->` in the
-    middle of a drawing. The unwrapped text is what the writer meant to show.
-    """
-    if not statement_row(line):
-        return None
-    found = COMMENT_ROW_RE.match(line)
-    return found.group(1) if found else line.strip()
 
 
 def provenance_row(body: list[str]) -> tuple[str, int, int] | None:
@@ -346,9 +345,16 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
     marker and the fence (the image stays). A picture with no fallback is kept and
     counted: refusing to render it would be a worse answer than rendering what the
     book has.
+
+    What reaches the book is the drawing, not the statements about it: the `源：…` and
+    `省略：…` rows of a figure fence are dropped here (`strip_statement_rows`), because a
+    fence prints its contents literally and a reader would meet them as a label inside
+    the picture. The asset writer drops the same rows, so the picture on the page and the
+    picture the figure gate compares against are made of the same lines.
     """
     if form == "ascii":
-        return _ascii_only(text)
+        kept, counts = _ascii_only(text)
+        return strip_statement_rows(kept), counts
     lines = text.split("\n")
     out: list[str] = []
     counts = {"images": 0, "fallbacks": 0, "without_fallback": 0}
@@ -360,7 +366,7 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
             fallback_start = index + 1
             if fallback_start < len(lines) and lines[fallback_start].strip() == ASCII_MARK:
                 fallback_start += 1
-            fence_end = _fence_end(lines, fallback_start)
+            fence_end = _figure_fence_end(lines, fallback_start)
             if fence_end is None:
                 # the fence may sit behind a lead-in paragraph: look for it, stopping at
                 # the next caption, so the switch still works on a manuscript whose
@@ -370,7 +376,7 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
                     if CAPTION_RE.match(lines[probe].strip()):
                         break
                     if lines[probe].lstrip().startswith("```"):
-                        fence_end = _fence_end(lines, probe)
+                        fence_end = _figure_fence_end(lines, probe)
                         break
                     probe += 1
             if fence_end is not None:
@@ -390,19 +396,47 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
             continue
         out.append(line)
         index += 1
-    return "\n".join(out), counts
+    return strip_statement_rows("\n".join(out)), counts
 
 
-def _fence_end(lines: list[str], start: int) -> int | None:
-    """Index just past the fenced block that begins at `start`, or None.
+def strip_statement_rows(text: str) -> str:
+    """The text without the statement rows its figure fences carry.
+
+    A fence prints its contents literally, so a `源：…` row written there reaches the
+    reader as a label in the middle of the drawing. The rows are what the writer and the
+    gates read, not what a picture is made of; dropping them here is the one place the
+    delivery copy of every figure passes through (`render/merge.py`), so the HTML, the
+    PDF and the EPUB cannot disagree with the asset about it.
+    """
+    lines = text.split("\n")
+    mask = _mdutil.fence_mask(lines)
+    out: list[str] = []
+    in_figure = False
+    for index, line in enumerate(lines):
+        if mask[index] and line.strip().startswith("```"):
+            in_figure = drawing_fence(line)
+            out.append(line)
+            continue
+        if in_figure and statement_row(line):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
+def _figure_fence_end(lines: list[str], start: int) -> int | None:
+    """Index just past the figure fence that begins at `start`, or None.
 
     Blank lines between the marker and the fence are skipped: a rewritten figure often
     leaves one, and treating that as "no fallback" kept the image in `ascii` form —
     the same content, twice the bytes (measured: 206 images shipped in ascii mode).
+
+    Only a figure fence ends here: a `java` listing under a picture line is a quotation
+    the book prints in either form, so the picture keeps its own fallback question open
+    rather than adopting the listing.
     """
     while start < len(lines) and not lines[start].strip():
         start += 1
-    if start >= len(lines) or not lines[start].lstrip().startswith("```"):
+    if start >= len(lines) or not drawing_fence(lines[start]):
         return None
     fence = lines[start].lstrip()[:3]
     for index in range(start + 1, len(lines)):

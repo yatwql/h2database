@@ -24,6 +24,8 @@ TAGS = ("layer:audit", "tier:fast")
 
 _fixture.ensure_tools_path()
 
+from lib import _mdfigures  # noqa: E402
+
 SOURCE = "public class Widget {\n  private int count;\n  void run() {}\n}\n"
 # A drawing that carries every name the range declares, and one that has lost a field:
 # the second is the defect the gate exists for.
@@ -32,10 +34,17 @@ LOST = "┌─────────────┐\n│ Widget      │\n│ 
 
 
 def chapter(figure: str, drawing: str, tag: str | None = None) -> str:
-    """One captioned `text` figure, traced when `tag` names a range."""
+    """One captioned `text` figure, traced when `tag` names a range.
+
+    The row is written by `_mdfigures.source_tag`, not spelled out here: the gate has to
+    read the line the writer emits, and a case that typed the marker itself would go on
+    passing after the two spellings parted.
+    """
     rows = [f"**图 {figure}: 一张图**", "", "```text"]
     if tag:
-        rows.append(f"<!-- 源：{tag} -->")
+        path, span = tag.split(":")
+        start, end = span.split("-")
+        rows.append(_mdfigures.source_tag(path, int(start), int(end)))
     rows += [*drawing.split("\n"), "```", ""]
     return "\n".join(rows)
 

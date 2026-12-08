@@ -13,6 +13,11 @@ The hedge list errs toward false alarms on purpose: refusing a good edit costs a
 of reading, letting a dropped qualifier through costs the claim. `约` is the one entry that
 needed a guard, because it is also the tail of 约束 / 约定 / 制约 / 契约.
 
+The comparison is of what the prose says, not of how it spelled it: a quantity counts by its
+value (`10` and `十` are one quantity) and an approximation under one token (`约 10 块` bounds
+the number the way `十块左右` does). Subtracting spellings refused a synonym rewrite that lost
+nothing; dropping the quantity or the bound still loses the token.
+
 It reports the reading that prompted the edit too (long-sentence ratio before and after,
 measured the way `audit/prose_quality.py` measures it), so the improvement and its price
 are on the same screen.
@@ -36,7 +41,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _fsutil, _mdutil
 
 IDENT = re.compile(r"`([^`\n]{2,})`")
-NUMBER = _mdutil.NUMBER_RE
 COORD = re.compile(r"[A-Za-z_][\w.]*\.(?:java|kt|py|go|rs|c|cs|ts):\d+(?:-\d+)?")
 FIGURE = re.compile(r"图\s*\d+-\d+")
 # A qualifier a rewrite must not quietly drop: dropping one turns a bounded claim into a
@@ -49,6 +53,46 @@ HEDGE = re.compile(
     r"|约(?=\s*[\d一二三四五六七八九十百千万亿两半几])"
     r"|可能|应当|建议|只|仅|都|一律|所有"
 )
+
+# A quantity and an approximation are facts however they are spelled: `约 10 块` and
+# `十块左右` bound the same number the same way. The tables below let a numeral state its
+# value, which is what a digit already states.
+NUMERAL_CHARS = "零一二三四五六七八九十百千万亿两"
+NUMERAL_DIGITS = {
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+NUMERAL_UNITS = {"十": 10, "百": 100, "千": 1000}
+NUMERAL_SECTIONS = {"万": 10**4, "亿": 10**8}
+SECTION_CHARS = "".join(NUMERAL_SECTIONS)
+# What makes a numeral run a quantity rather than the first character of a word: a measure
+# word behind it (十块, 五行, 三次), without which 一般, 一致, 一起 and 上下文 read as numbers.
+MEASURE_WORDS = "块个行条张页次层位秒份种段章节处点倍成天年月日字列项句组套批篇根支只件台步轮类元人"
+# A measure word behind the numeral, whitespace allowed: the digits branch already keeps
+# the space a rewrite can put between value and word (`50 万`), and reading `十 块` as no
+# quantity at all reported a notation rewrite as a lost one.
+MEASURE_RE = re.compile(rf"\s*[{MEASURE_WORDS}]")
+# A quantity is written as digits, as a numeral, or as digits scaled by a section word —
+# `50 万` is one quantity and not fifty plus ten thousand.
+QUANTITY_RE = re.compile(
+    rf"(?P<digits>\d+(?:\.\d+)?)(?:\s*(?P<section>[{SECTION_CHARS}]))?"
+    rf"|(?P<numeral>[{NUMERAL_CHARS}]+)"
+)
+# An approximation a rewrite may respell; the token the inventory counts is what it states.
+APPROXIMATION = "≈"
+APPROXIMATION_SPELLINGS = ("约", "大约", "大概", "大致")
+# `左右` states an approximation only behind a quantity; on its own it is a left/right pair
+# (左右子树), so it is read with the quantity in front of it.
+SUFFIX_APPROXIMATION = re.compile(rf"(?<=[{NUMERAL_CHARS}\d])[^\s，。；：、！？]{{0,3}}\s*左右")
 # git is a local child process; a hung `git show` must not hold the gate open
 GIT_TIMEOUT_S = 60
 GIT_QUERY_TIMEOUT_S = 30
@@ -77,15 +121,75 @@ def sentences(text: str) -> list[str]:
     ]
 
 
+def chinese_number(run: str) -> int:
+    """The value a Chinese numeral states: 十 is 10, 二十五 is 25, 三千二百 is 3200."""
+    total = section = digit = 0
+    for char in run:
+        if char in NUMERAL_DIGITS:
+            digit = NUMERAL_DIGITS[char]
+        elif char in NUMERAL_UNITS:
+            # a bare 十 / 百 / 千 is one of them: 十五 is fifteen, not zero fifteen
+            section += (digit or 1) * NUMERAL_UNITS[char]
+            digit = 0
+        elif char in NUMERAL_SECTIONS:
+            section = (section + digit) or 1
+            if char == "万":
+                total += section * NUMERAL_SECTIONS[char]
+            else:
+                total = (total + section) * NUMERAL_SECTIONS[char]
+            section = digit = 0
+    return total + section + digit
+
+
+def _scaled(digits: str, section: str | None) -> str:
+    """The value a digit string states, scaled when a section word follows it."""
+    if not section:
+        return digits
+    value = float(digits) * NUMERAL_SECTIONS[section]
+    return str(int(value)) if value.is_integer() else str(value)
+
+
+def quantities(prose: str) -> collections.Counter:
+    """Every quantity the prose states, counted by value.
+
+    A digit states its value and a numeral states the same one, so both are counted under
+    the value: a rewrite that swaps the notation kept the quantity. A numeral is a quantity
+    only in front of a measure word, which is what keeps 一般, 一致 and 一起 out of the count.
+    """
+    counts: collections.Counter = collections.Counter()
+    for match in QUANTITY_RE.finditer(prose):
+        digits, section, numeral = match.group("digits", "section", "numeral")
+        if digits is not None:
+            counts[_scaled(digits, section)] += 1
+        elif MEASURE_RE.match(prose, match.end()):
+            counts[str(chinese_number(numeral))] += 1
+    return counts
+
+
+def hedges(prose: str) -> collections.Counter:
+    """Every qualifier the prose states, the spellings of an approximation as one token.
+
+    `约` before a quantity and `左右` behind one bound it the same way; counting their
+    spellings apart reported a rewrite that moved the bound as a lost qualifier, while a
+    rewrite that dropped it still loses the token here.
+    """
+    tokens = [
+        APPROXIMATION if token in APPROXIMATION_SPELLINGS else token
+        for token in HEDGE.findall(prose)
+    ]
+    tokens += [APPROXIMATION] * len(SUFFIX_APPROXIMATION.findall(prose))
+    return collections.Counter(tokens)
+
+
 def inventory(text: str) -> dict[str, collections.Counter]:
     """What this prose carries, as counts, so a loss shows as a count that fell."""
     prose = fence_stripped(text)
     return {
         "identifiers": collections.Counter(IDENT.findall(prose)),
-        "numbers": collections.Counter(NUMBER.findall(prose)),
+        "numbers": quantities(prose),
         "coordinates": collections.Counter(COORD.findall(prose)),
         "figures": collections.Counter(FIGURE.findall(prose)),
-        "hedges": collections.Counter(HEDGE.findall(prose)),
+        "hedges": hedges(prose),
     }
 
 

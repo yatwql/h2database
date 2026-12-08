@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -96,6 +97,41 @@ class DiagramAssetTest(unittest.TestCase):
         with open(os.path.join(self.manuscript, "ch1.md"), "w", encoding="utf-8") as handle:
             handle.write(self.CHAPTER.replace("│ 解析 │", "│ 编译 │"))
         self.assertEqual([item["reason"] for item in self.mod.drift("ch1.md")], ["stale"])
+
+
+class OutlineRenderingTest(unittest.TestCase):
+    """The font-free rendering: every label is an outline, and a missing face draws none."""
+
+    def setUp(self):
+        self.svg = _fixture.load_module(_fixture.BOOK_ROOT, "svgfigures")
+
+    def faces_present(self) -> bool:
+        """Whether the two faces the renderer names are files on this machine."""
+        return bool(
+            self.svg._first_existing(self.svg.LATIN_FACE_CANDIDATES)
+            and self.svg._first_existing(self.svg.CJK_FACE_CANDIDATES)
+        )
+
+    def test_the_labels_are_drawn_as_paths_rather_than_text(self):
+        if not self.faces_present():
+            self.skipTest("描边渲染要读本机的两个字体文件")
+        payload = self.svg.from_text_with_paths(FIGURE)
+        self.assertNotIn("<text", payload)
+        # one `<path` per drawn run at least: a payload with no outline at all is the
+        # failure mode this case exists for, and the absence of `<text` says nothing about it
+        self.assertGreaterEqual(payload.count("<path"), 4)
+        self.assertEqual(payload, self.svg.from_text_with_paths(FIGURE))
+
+    def test_without_a_face_no_label_is_drawn(self):
+        # fontTools is optional and the faces are files: an unreadable one takes every label
+        # with it, which is why the asset writer refuses a rendering that drew nothing
+        with mock.patch.object(self.svg, "_face", return_value=None):
+            payload = self.svg.from_text_with_paths(FIGURE)
+        self.assertNotIn("<path", payload)
+        self.assertNotIn("<text", payload)
+        self.assertIn("<svg", payload)
+
+
 class StructuralShapeTest(unittest.TestCase):
     """Only the shapes a script can honestly draw get drawn; the rest stay vectorised."""
 

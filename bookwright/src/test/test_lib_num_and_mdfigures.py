@@ -57,6 +57,26 @@ class FigureFormTest(unittest.TestCase):
         self.assertIn("![图 1-1]", out)
         self.assertNotIn("┌──┐", out)
 
+    def test_a_listing_under_the_picture_is_not_read_as_its_fallback(self):
+        # a `java` fence is a quotation the book prints in either form: the picture
+        # replaced the drawing, not the listing, and only one fence is a figure
+        text = "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n```java\nint a;\n```\n"
+        out, counts = self.mod.apply_diagram_form(text, "image")
+        self.assertIn("int a;", out)
+        self.assertEqual(counts["fallbacks"], 0)
+
+    def test_the_statement_rows_of_a_fence_do_not_reach_the_delivery(self):
+        # a fence prints its contents literally, so the rows a writer and the gates read
+        # would reach the reader as labels in the middle of the drawing
+        text = (
+            "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n"
+            "```text\n<!-- 源：pkg/A.java:4-9 -->\n┌──┐\n省略：内部字段\n```\n"
+        )
+        out, _counts = self.mod.apply_diagram_form(text, "ascii")
+        self.assertIn("┌──┐", out)
+        self.assertNotIn("源：", out)
+        self.assertNotIn("省略：", out)
+
     def test_a_line_that_is_not_a_figure_picture_is_left_alone(self):
         text = "普通链接：![截图](shot.png)\n"
         out, counts = self.mod.apply_diagram_form(text, "ascii")

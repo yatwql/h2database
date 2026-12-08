@@ -36,10 +36,19 @@ ALREADY_TRACED = "已有出处"
 
 
 def chapters(name: str | None = None) -> list[str]:
-    """The chapters this command reads: the one it was given, or every one of the book."""
+    """The chapters this command reads: the one it was given, or every one of the book.
+
+    A book run sweeps the chapter list (`[chapters] files`), because that list is the set
+    the provenance ratchet can name: `[figures] provenance_required` opens one chapter at
+    a time, so a `源：` row written anywhere else is a claim no entry started. Front and back
+    matter sit in their own files under `front`/`back` and are not entries of that list;
+    `cover.md` is one, and is dropped on purpose — a title page built from placeholders has
+    no captioned figure, so a row in it would belong to nothing. A file named on the
+    command line is taken as it is — there a person has already said which file they mean.
+    """
     if name:
         return [_config.manuscript(name)]
-    return [path for path in _config.all_manuscript_files() if path.endswith(".md")]
+    return _config.chapter_files(include_cover=False)
 
 
 def survey(lines: list[str], name: str) -> list[dict]:

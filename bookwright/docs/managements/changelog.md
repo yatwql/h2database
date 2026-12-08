@@ -19,6 +19,11 @@
   `book.toml [figures].provenance_required` 逐章收紧（清单为空 = 没有章被判，已有出处的图照常
   核对）。`manuscript/figure_provenance.py --report|--propose|--apply` 数出处、列每张图能推出的
   候选、只写唯一的那些；候选只读图注、图注上方那段与图注下的导语（`plan-45`）。
+- 交付的图不再多一行注释：出处/省略/示意声明行在 merge 的唯一一处剥掉
+  （`lib/_mdfigures.strip_statement_rows`），图形资产与印刷版由同一判据决定哪些行是图；
+  图注下方的围栏判定只剩 `FIGURE_FENCE` + `drawing_fence()` 一处。
+- 图的出处工具不再写到书里没打开的文件（`chapters()` 只取章节），`--target` 零匹配报出模式并
+  退出非零，`--paths` 从动作变成 SVG 写法的选项并补上空图拒不落盘的边界。
 
 ## 归档
 - [`archived_changelog.0.1.md`](../archive/v0.1/archived_changelog.0.1.md) — 0.1

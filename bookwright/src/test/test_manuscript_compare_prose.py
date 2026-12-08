@@ -62,6 +62,11 @@ class InventoryTest(unittest.TestCase):
         after = "正文。\n"
         self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
 
+    def test_an_unclosed_fence_is_not_part_of_the_comparison_either(self):
+        before = "正文。\n\n```java\n`Only.In.Code` 写入 10 块\n"
+        after = "正文。\n"
+        self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
+
     def test_the_reading_matches_the_gate_measure(self):
         ratio, long_sentences, total = self.mod.long_ratio("短句。" + "很长的句子" * 20 + "。")
         self.assertEqual(long_sentences, 1)
@@ -93,6 +98,74 @@ class QualifierTest(unittest.TestCase):
     def test_a_dropped_strength_word_is_a_loss(self):
         before = "所有块分配都要经过它。"
         after = "块分配要经过它。"
+        self.assertTrue(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)))
+
+
+class SpellingTest(unittest.TestCase):
+    """A rewrite may spell one fact another way; the gate compares what the prose says."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "compare_prose")
+
+    def test_a_quantity_written_in_numerals_is_the_same_quantity(self):
+        before = "每一段空闲都约 10 块。"
+        after = "每一段空闲都十块左右。"
+        self.assertEqual(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)), [])
+
+    def test_a_composite_numeral_reads_as_its_value(self):
+        self.assertEqual(dict(self.mod.quantities("占二十五块。")), {"25": 1})
+
+    def test_digits_scaled_by_a_section_word_are_one_quantity(self):
+        self.assertEqual(dict(self.mod.quantities("共 50 万条记录。")), {"500000": 1})
+        lost = self.mod.losses(
+            self.mod.inventory("共 50 万条记录。"),
+            self.mod.inventory("共五十万条记录。"),
+        )
+        self.assertEqual(lost, [])
+
+    def test_a_numeral_in_front_of_a_word_is_not_a_quantity(self):
+        self.assertEqual(dict(self.mod.quantities("一般情况一致，上下文也一样。")), {})
+
+    def test_a_space_before_the_measure_word_keeps_the_quantity(self):
+        # the digits branch already reads `10 块`; a numeral with the same space is the
+        # rewrite a notation swap leaves behind, and reading `十 块` as no quantity
+        # reported that swap as a lost one
+        self.assertEqual(dict(self.mod.quantities("占十 块。")), {"10": 1})
+        lost = self.mod.losses(
+            self.mod.inventory("占 25 块。"), self.mod.inventory("占二十五 块。")
+        )
+        self.assertEqual(lost, [])
+
+    def test_a_changed_value_is_still_a_loss(self):
+        # the other direction of the swap: both sides are numerals the measure word accepts,
+        # so only the value tells them apart — a `chinese_number` that lost a composite or a
+        # digit would read this rewrite as clean
+        lost = self.mod.losses(self.mod.inventory("共三人。"), self.mod.inventory("共四人。"))
+        self.assertTrue(any("3" in line for line in lost), lost)
+        lost = self.mod.losses(self.mod.inventory("占二十五块。"), self.mod.inventory("占二十块。"))
+        self.assertTrue(any("25" in line for line in lost), lost)
+
+    def test_a_left_right_pair_is_not_an_approximation(self):
+        self.assertEqual(dict(self.mod.hedges("左右子树与上下文")), {})
+        self.assertEqual(dict(self.mod.hedges("十块左右")), {"≈": 1})
+
+    def test_a_dropped_quantity_is_still_a_loss(self):
+        lost = self.mod.losses(
+            self.mod.inventory("每一段空闲都约 10 块。"),
+            self.mod.inventory("每一段空闲都约块。"),
+        )
+        self.assertTrue(any("10" in line for line in lost), lost)
+
+    def test_a_dropped_approximation_is_still_a_loss(self):
+        lost = self.mod.losses(
+            self.mod.inventory("每一段空闲大约 10 块。"),
+            self.mod.inventory("每一段空闲有 10 块。"),
+        )
+        self.assertTrue(any("≈" in line for line in lost), lost)
+
+    def test_a_sentence_that_is_gone_still_loses_what_it_carried(self):
+        before = "空闲块都小于 10 块。任何 10 块以上的分配都要扩展文件。"
+        after = "空闲块都小于 10 块。"
         self.assertTrue(self.mod.losses(self.mod.inventory(before), self.mod.inventory(after)))
 
 
