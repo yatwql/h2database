@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""The manuscript's own contract: figure numbers, sources, and citations.
+"""The manuscript's own contract: figure numbers, sources, citations, and one spelling.
 
 A chapter's figures are numbered in reading order, a figure's source says what its
 caption says, and every figure is cited somewhere. None of that was checked, and the
 result was found by reading a rendered chapter: 图 7-7 carried 图 7-66's drawing, and
 four chapters ran two interleaved number series (7-1…7-5, 7-65, 7-6, 7-66, 7-8…).
 
+A reference in prose has one accepted form, `如图 X-M 所示`. Every other spelling is a
+finding, and the count is a ratchet over `baselines/figure-refs.json`: reviewing a
+chapter lowers its number, prose that adds a variant raises it and fails the run.
+
 Advisory by default — the manuscript is the author's, and a mass renumber is a review
 decision. `--strict` turns the same findings into a failure for whoever is doing that
-review.
+review; the reference-form ratchet fails on its own, because a rise is new prose and
+not a backlog being worked through.
 
 Usage:
   python audit/content_contract.py            # report
@@ -26,7 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 REFERENCE_RE = _mdutil.FIGURE_REF_RE
@@ -301,6 +306,119 @@ def lead_dup_problems() -> list[dict]:
     return problems
 
 
+# ── 图引用只剩一种写法 ──────────────────────────────────────────────────────
+# A reference in prose is one form — `如图 X-M 所示` — because a reader should not have to
+# tell 「图 7-6 是…」 from 「如图 7-6 所示」 to know a sentence points at a drawing. There
+# are hundreds of the other spellings in this book, so the count is a ratchet over
+# `baselines/figure-refs.json` (the shape `figure-ranges.json` uses for `figure_facts`):
+# a count may fall, never rise. An enumeration is a finding too — a list joined by `、`
+# whose last element carries `所示` names several figures in one reference, and the
+# accepted form names one; `如图 3-20 与 3-21 所示` is the same problem one 与 later, so the
+# rewrite splits the sentence rather than joining the numbers.
+REFERENCE_BASELINE = "figure-refs"
+# What follows the figure number in the accepted form. `\s*` takes the line wrap: the
+# manuscript is hard-wrapped, and a reference split across two lines is still one phrase.
+ACCEPTED_FORM_TAIL = re.compile(r"^\s*所示")
+
+
+def prose_paragraphs(path: str) -> list[tuple[int, str]]:
+    """One file's prose as paragraphs, wrapped lines joined, with the first line's number.
+
+    A fence, a caption, a picture line and a heading are not prose: a drawing that names
+    another figure is quoting, not citing, and the caption is the figure rather than a
+    sentence about it. Lines are joined because a reference split by the manuscript's
+    line wrap (`如图 7-9` ending a line, `所示` opening the next) is one phrase to the
+    reader, and judging it per physical line would report the accepted form as a variant.
+    """
+    lines = _fsutil.read_lines(path)
+    mask = _mdutil.fence_mask(lines)
+    blocks: list[tuple[int, str]] = []
+    kept: list[str] = []
+    first = 0
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        prose = (
+            not mask[index]
+            and stripped
+            and not CAPTION_RE.match(stripped)
+            and not _mdutil.IMAGE_FIGURE_RE.match(line)
+            and not _mdutil.HEADING_PREFIX_RE.match(stripped)
+        )
+        if not prose:
+            if kept:
+                blocks.append((first, "\n".join(kept)))
+                kept = []
+            continue
+        if not kept:
+            first = index + 1
+        kept.append(stripped)
+    if kept:
+        blocks.append((first, "\n".join(kept)))
+    return blocks
+
+
+def reference_form_problems() -> list[dict]:
+    """Every prose reference not written `如图 X-M 所示`, one finding each.
+
+    The reference itself is `REFERENCE_RE` — the same pattern the citation and dangling
+    checks read — so this rule cannot disagree with them about what a reference is; what
+    it adds is the two ends of it: `如` in front, `所示` behind. `图 7-6 是…`, `见图 7-6`,
+    `图 7-6 中`, `（图 7-6）` and `图 3-20、图 3-21 所示` all fail the same test.
+    """
+    problems: list[dict] = []
+    for path in chapters_in_order():
+        for first, text in prose_paragraphs(path):
+            for match in REFERENCE_RE.finditer(text):
+                if text[: match.start()].endswith("如") and ACCEPTED_FORM_TAIL.match(
+                    text[match.end() :]
+                ):
+                    continue
+                line = first + text.count("\n", 0, match.start())
+                problems.append(
+                    {
+                        "kind": "REFERENCE_FORM",
+                        "path": path,
+                        "line": line,
+                        "detail": (
+                            f"{os.path.basename(path)}:{line} 「{_clause(text, match.start())}」"
+                        ),
+                    }
+                )
+    return problems
+
+
+def _clause(text: str, at: int) -> str:
+    """The sentence around one reference, as one line and no longer than a report row."""
+    start = max(text.rfind(mark, 0, at) + 1 for mark in ("。", "\n"))
+    end = text.find("。", at)
+    sentence = text[start : end + 1 if end >= 0 else len(text)]
+    return " ".join(sentence.split())[:60]
+
+
+def reference_counts(rows: list[dict]) -> dict[str, int]:
+    """Variant references per manuscript file: the key the baseline records."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        name = os.path.basename(row["path"])
+        counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def accepted_references() -> dict[str, int]:
+    """The variant references this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(REFERENCE_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def reference_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose variant references exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 处 > 已接受 {accepted.get(name, 0)} 处"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
+
+
 def citation_problems(found: list[Figure]) -> list[dict]:
     """Every figure should be cited at least once, outside fences."""
     text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
@@ -344,6 +462,9 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
 def check() -> dict:
     found = figures()
     bodies = sources()
+    references = reference_form_problems()
+    counts = reference_counts(references)
+    accepted = accepted_references()
     return {
         "figures": len(found),
         "order": order_problems(found),
@@ -352,16 +473,22 @@ def check() -> dict:
         "lead_dup": lead_dup_problems(),
         "uncited": citation_problems(found),
         "dangling": dangling_problems(found),
+        "references": references,
+        "reference_counts": counts,
+        "accepted_references": accepted,
+        "reference_rises": reference_rises(counts, accepted),
     }
 
 
 def render(report: dict) -> None:
+    """Print the reading: the four finding kinds, the reference-form count and any rise."""
     total = (
         len(report["order"])
         + len(report["sources"])
         + len(report["detached"])
         + len(report["lead_dup"])
     )
+    accepted = report["accepted_references"]
     print("=" * 72)
     print(
         f"手稿契约审计  图 {report['figures']} 条："
@@ -369,11 +496,19 @@ def render(report: dict) -> None:
         f"图源过远 {len(report['detached'])} 处 · "
         f"未被引用 {len(report['uncited'])} 处 · 悬空引用 {len(report['dangling'])} 处"
     )
+    print(
+        f"图引用形式  变体 {len(report['references'])} 处"
+        f"（已接受 {sum(accepted.values())} 处，分章见 baselines/{REFERENCE_BASELINE}.json）"
+    )
     print("=" * 72)
     for item in report["order"]:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
+    for item in report["references"][:10]:
+        print(f"  [REFERENCE_FORM] {item['detail']}")
+    for name in report["reference_rises"]:
+        print(f"  图引用变体超出已接受：{name}")
     for item in report["lead_dup"][:10]:
         print(f"  [LEAD_DUP] {item['detail']}")
     for item in report["detached"][:10]:
@@ -400,6 +535,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         render(report)
+    # A rise is new prose that broke the one form, so it fails the run on its own; the
+    # other findings stay advisory until a review says `--strict`.
+    if report["reference_rises"]:
+        return 1
     found = (
         len(report["order"])
         + len(report["sources"])

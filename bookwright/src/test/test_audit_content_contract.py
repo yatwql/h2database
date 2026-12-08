@@ -10,6 +10,7 @@ nothing to do with the toolchain.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -192,6 +193,7 @@ class DetachedSourceTest(unittest.TestCase):
     def test_a_combined_reference_is_not_reported(self):
         self.chapter("如图 1-1、图 1-2 所示，每层都做同一件事。\n")
         self.assertEqual(self.cc.lead_dup_problems(), [])
+
     def test_a_picture_line_is_a_drawing(self):
         body = "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/x.svg)\n"
         self.assertEqual(self.mine(self.figure(body), 1, 1), [])
@@ -205,6 +207,103 @@ class DetachedSourceTest(unittest.TestCase):
         problems = self.mine(found, 1, 1)
         self.assertEqual(len(problems), 1)
         self.assertIn("附近没有图源", problems[0]["detail"])
+
+
+class ReferenceFormTest(unittest.TestCase):
+    """Prose cites a figure one way: `如图 X-M 所示`, counted against a per-file ratchet."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        # the fixture's own chapter list decides what the checker reads; the ratchet is
+        # keyed by which of those files the prose is in
+        self.name = os.path.basename(
+            [path for path in self.config.chapter_files() if "ch1" in path][0]
+        )
+
+    def chapter(self, body: str, name: str | None = None) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name or self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def problems(self) -> list[dict]:
+        return [
+            item
+            for item in self.cc.reference_form_problems()
+            if os.path.basename(item["path"]) == self.name
+        ]
+
+    def write_baseline(self, files: dict[str, int]) -> None:
+        path = os.path.join(self.root, "data", "baselines", "figure-refs.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"schema": 1, "gate": "content_contract", "kind": "counts", "files": files},
+                handle,
+                ensure_ascii=False,
+            )
+
+    def test_the_accepted_form_is_clean(self):
+        self.chapter("如图 1-1 所示，这里解释一下。\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_reference_split_by_the_line_wrap_is_clean(self):
+        # the manuscript is hard-wrapped: the phrase, not the line, is what a reader sees
+        self.chapter(
+            "每条路径上的子指针均需先经 Page Pointer 解码才能加载下一层。如图 1-1\n所示，这一层只留 64 位。\n"
+        )
+        self.assertEqual(self.problems(), [])
+
+    def test_a_reference_without_ru_is_reported(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_reference_with_jian_tu_is_reported(self):
+        self.chapter("见图 1-1，这里解释一下。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_reference_with_zhong_is_reported(self):
+        self.chapter("图 1-1 中的核心调用顺序说明：先取命令，再初始化。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_parenthetical_reference_is_reported(self):
+        self.chapter("下面是分层（图 1-1）。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_an_enumeration_is_reported_one_finding_per_figure(self):
+        # a joined list names several figures; the accepted form names one
+        self.chapter("图 1-1、图 1-2 所示，两层各做一件事。\n")
+        self.assertEqual(len(self.problems()), 2)
+
+    def test_two_numbers_joined_by_yu_are_not_the_accepted_form(self):
+        # 如图 1-1 与 1-2 所示 is the same problem one character later: the sentence splits
+        self.chapter("如图 1-1 与 1-2 所示，两层各做一件事。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_drawing_naming_another_figure_is_not_prose(self):
+        # inside a fence the reference is quoted art, which is what SOURCE_CITES_OTHER judges
+        self.chapter("**图 1-1: 说明**\n\n```text\n图 1-2 所示\n```\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_caption_is_a_figure_not_a_reference(self):
+        self.chapter("**图 1-1: 说明**\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_count_equal_to_the_baseline_passes(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        self.write_baseline(self.cc.reference_counts(self.cc.reference_form_problems()))
+        self.assertEqual(self.cc.main([]), 0)
+
+    def test_a_count_above_the_baseline_fails(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        counts = self.cc.reference_counts(self.cc.reference_form_problems())
+        counts[self.name] -= 1  # the baseline was written before the prose added a variant
+        self.write_baseline(counts)
+        self.assertEqual(self.cc.main([]), 1)
 
 
 if __name__ == "__main__":

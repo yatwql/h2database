@@ -54,9 +54,11 @@ FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # the caption audits work on one line, so both shapes come from one definition.
 FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
 FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILINE)
-# Any explicit mention of a figure number counts as a reference. The preferred form in
-# the writing guide is "如图 X-Y 所示", but "见图 X-Y" and "（图 X-Y）" cite a figure just
-# as clearly: a gate that only accepts one phrase measures the template, not the prose.
+# Any explicit mention of a figure number counts as a reference. Counting references is
+# not judging their form: "见图 X-Y" and "（图 X-Y）" cite a figure just as clearly as
+# "如图 X-Y 所示", and a counter that only matched one phrase would miss the others. The
+# form is a separate question with its own answer (`content_contract.reference_form_
+# problems`), which reads the same pattern and judges both ends of the match.
 FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
 # A fence line: its own shape, because two readers need to know where art starts.
 FENCE_LINE_RE = re.compile(r"^```")
