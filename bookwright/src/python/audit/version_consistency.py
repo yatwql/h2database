@@ -43,6 +43,11 @@ from lib import _config, _errors, _facts, _fsutil, _source_state
 
 DOC_HEAD_RE = re.compile(r"^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)", re.MULTILINE)
 MANIFEST_RE = re.compile(r"<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->")
+# A heading that names a version is a declaration nothing compares. The `> 版本：` header
+# is read; the version history is the one document whose headings are versions on purpose.
+HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
+HEADING_VERSION_RE = re.compile(r"\bv\d+\.\d+(?:\.\d+)?(?:-dev)?\b|\b\d+\.\d+(?:\.\d+)?-dev\b")
+VERSION_HISTORY_DOC = "changelog.md"
 
 
 def management_docs() -> list[str]:
@@ -71,6 +76,29 @@ def doc_versions() -> list[dict]:
             }
         )
     return findings
+
+
+def heading_version_problems() -> list[str]:
+    """A version in a heading is a second declaration that nothing reads.
+
+    `> 版本：vX` is parsed and compared against `TOOL_VERSION`, so it cannot drift
+    unnoticed; a title that repeats the version is a copy with no such reader. README's
+    title sat at `v0.5` while the header said `v0.8-dev` for exactly this reason. The
+    changelog is exempt: naming past versions in its headings is what it is for.
+    """
+    problems: list[str] = []
+    for path in management_docs():
+        if os.path.basename(path) == VERSION_HISTORY_DOC:
+            continue
+        rel = os.path.relpath(path, _config.TOOLCHAIN_ROOT)
+        for heading in HEADING_RE.findall(_fsutil.read_text(path)):
+            match = HEADING_VERSION_RE.search(heading)
+            if match:
+                problems.append(
+                    f"{rel}: heading {heading.strip()!r} states a version "
+                    f"({match.group(0)}); the '> 版本：' header is the only declaration"
+                )
+    return problems
 
 
 # Documents of the toolchain itself. They describe the tool, so they must not
@@ -439,6 +467,7 @@ def main(argv: list[str] | None = None) -> int:
         warnings.append("source version could not be determined (set [sources].version)")
 
     problems += title_problems()
+    problems += heading_version_problems()
     problems += software_problems()
     problems += cover_problems()
     problems += identity_page_problems()

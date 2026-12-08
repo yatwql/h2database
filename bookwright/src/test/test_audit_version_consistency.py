@@ -65,6 +65,33 @@ class VersionConsistencyTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('版本', out)
 
+    def test_a_version_in_a_heading_is_a_second_declaration(self):
+        # README's title sat at v0.5 while its header said v0.8-dev: the header is read
+        # and compared, a heading is not, so the heading is where the drift hides
+        self.doc(f'> 版本：v{self.mod._config.versions()["tool"]}\n\n# bookwright v0.5 — 工具\n')
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn('heading', out)
+
+    def test_a_heading_that_names_no_version_passes(self):
+        self.doc(f'> 版本：v{self.mod._config.versions()["tool"]}\n\n# bookwright — 工具\n')
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_the_version_history_may_name_versions_in_its_headings(self):
+        # past versions are what a changelog is made of; the rule is about the documents
+        # that declare the *current* one
+        self.doc(f'> 版本：v{self.mod._config.versions()["tool"]}\n')
+        names = (
+            f'> 软件：{self.mod._config.app_name()} — {self.mod._config.app_name_zh()}\n'
+            f'> 版本：v{self.mod._config.versions()["tool"]}\n'
+        )
+        path = os.path.join(self.root, 'docs', 'managements', 'changelog.md')
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(names + '\n## [0.7] — 上一版\n')
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
     def test_a_stale_merged_manifest_fails(self):
         versions = self.mod._config.versions()
         self.merged(f'<!-- versions: tool=0.0 source={versions["source"]} doc={versions["doc"]} -->')

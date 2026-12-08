@@ -1,4 +1,4 @@
-# bookwright v0.5 — 源码分析成书工具
+# bookwright — 源码分析成书工具
 
 > 软件：bookwright — 源码分析成书工具 v0.8-dev
 > 版本：v0.8-dev

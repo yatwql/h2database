@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 255`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-254，
+> **编号源**：`rf-next = 256`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-255，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有三个**：`待处理`（含 H1/H2/H3 分档与文件膨胀登记）、`已修复`
@@ -72,6 +72,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-255 | **发版时文档标题里的版本号没人改**：`README.md` 的 H1 停在 `# bookwright v0.5 — 源码分析成书工具`，而同一文件头部写的是 `> 版本：v0.8-dev`，差了三个次版本；`version_consistency` 只解析 `> 版本：` 这一行并拿它与 `TOOL_VERSION` 比，标题里的第二份版本没有读者，于是发散也无人判红 | 版本只声明一次：标题不带版本，改用 `> 版本：` 那一行；门禁补一条「带版本头的文档里，标题不得再写一份版本」（`changelog.md` 例外——它记的就是历史版本） | 已修复 · `version_consistency.heading_version_problems()` 扫 `management_docs()` 的每个 Markdown 标题，命中 `v0.5` 这类版本即判红并指出「`> 版本：` 是唯一声明处」，`changelog.md` 按文件名豁免；README 的 H1 改为 `# bookwright — 源码分析成书工具`。用例 `test_a_version_in_a_heading_is_a_second_declaration`、`test_a_heading_that_names_no_version_passes`、`test_the_version_history_may_name_versions_in_its_headings` |
 | rf-252 | **`doc_drift` 把 `README.md` 永远挡在 `docs/plan/<主题>/` 外**：`PLAN_ALLOWED_FILES` 明明列了 `README.md`，但 slug 测试（`^[a-z0-9]+(-[a-z0-9]+)*$`）先跑，大写名永远到不了放行分支——该豁免是死代码，且没有任何 `docs/plan/*/` 真的存在 README 过，所以一直没暴露 | 放行名单先判、slug 后判；补一条「主题下的 README 通过」与一条「编号/驼峰名仍判红」 | 已修复 · `_plan_topic_findings` 先判放行名单（`design.md`/`plan.md`/`README.md`）、再判 slug，死代码变成可达；用例补「主题下的 README 通过」与「编号/驼峰名仍判红」两向；`docs/plan/figure-provenance/README.md` 因而已能落地 |
 | rf-247 | **正文与源码不一致的断言**：如「词法分析器可以缓存 Token 流」、`parseFrom`/`parseWhere` 这类并不存在的方法名仍出现在散文里 | 以 `audit/figure_members.py` 的判据扩展到散文段落，或在逐章重画时同步核对图注与相邻散文 | 已修复 · 逐条对照 `../h2` 源码改写散文：`parseFrom`/`parseWhere` 在 `Parser` 里根本不存在（真链是 `parseSelect` → `parseSelectExpressions`/`parseSelectFromPart` → `readConditionWithoutWindowFunctions`，Parser.java:2918/2847/2925/2815/2928/3089），改为真名；「词法分析器可以缓存 Token 流」改写为「Token 随命令留下、重编译时 `ParserBase.initialize` 跳过 `Tokenizer.tokenize()`」（Parser.setSQL:3048→3079、Prepared.sqlTokens、CommandContainer.recompileIfRequired:107-115），并点明没有增量 AST；`readToken()` 改为真实入口、示例语句 token 数 8 而非 10；`ch11-12` 的同名断言一并改掉。段落长度变化使 `style-rules` 的一个接受键失效，按工具重登（仅该键） |
 | rf-251 | **分支框被当成框顶**：`boxgraph` 把 `┌────┴────┐` 这类分叉行当成框顶，再用「最近的同左列底边」配上别人的框，于是 `readability` 报出假「歪框」（ch6-3 图 6-78 一处报 3 处）；分支行不是框边，`┬` 底边则是真框边（有向下的竖线），两者不能一起排除 | 分叉行（`┴`）只当候选：底边闭合它自己转下的列才算框顶，否则只报不配；框顶不得抢更近的框已认领的底边，并把「`┬` 底边是真框边」写进模块说明；正反两向用例 | 已修复 · 分叉行（行内含 `┴`）不再当框顶：ch6-3 图 6-78 的框 10 → 7（多出的 3 个是分叉行假框）；「一个框顶不得抢同左列更近的框已拥有的底边」作为兜底条款，本书实测 0 处改判；`┬` 底边确认为真框边（向下的竖线），已写进模块说明并有用例挡住回退；真实歪框照旧报出（`N ≤ BRUTE_FORCE?` 顶 28–49 / 底 29–50，仍报 1 处），基线按实登记 ch3 4→3、ch6-1 2、ch6-3 2（合计 8 → 7），`readability` 判绿（分支行改为「有底边闭合才算框顶」后，ch3 的 `value/result` 框——顶 `┌──┴──┐` 七列、底 `└──────┘` 八列——重新报出，现为 7 条／3 文件，见 `changelog.md`） |
