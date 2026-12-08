@@ -313,8 +313,8 @@ def lead_dup_problems() -> list[dict]:
 
 # ── 图引用只剩一种写法 ──────────────────────────────────────────────────────
 # A reference in prose is one form — `如图 X-M 所示` — because a reader should not have to
-# tell 「图 7-6 是…」 from 「如图 7-6 所示」 to know a sentence points at a drawing. There
-# are hundreds of the other spellings in this book, so the count is a ratchet over
+# tell 「图 7-6 是…」 from 「如图 7-6 所示」 to know a sentence points at a drawing. This book
+# carried hundreds of the other spellings, so the count is a ratchet over
 # `baselines/figure-refs.json` (the shape `figure-ranges.json` uses for `figure_facts`):
 # a count may fall, never rise. An enumeration is a finding too — a list joined by `、`
 # whose last element carries `所示` names several figures in one reference, and the
