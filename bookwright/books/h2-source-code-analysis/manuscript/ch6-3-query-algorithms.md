@@ -2302,7 +2302,7 @@ SQL 解析只有两遍：第一遍按 token 分派建语句对象，出错再跑
 语法分析的入口按当前 token 分派，`switch` 的每个分支对应一类语句：
 
 ```java
-// Parser.java:593-605
+// Parser.java:600-612
     private Prepared parsePrepared() {
         int start = tokenIndex;
         Prepared c = null;

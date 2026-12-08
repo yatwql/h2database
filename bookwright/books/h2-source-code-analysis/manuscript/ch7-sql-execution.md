@@ -3329,8 +3329,8 @@ public Value getValue(SessionLocal session) {
 ```text
 <!-- 源：org/h2/expression/ExpressionColumn.java:193-359 -->
 省略：mapColumns 内的局部变量（columns、commonJoinColumns、tableFilter）、constant、
-getColumnException、name、optimize、optimizeOther、replacement、schema、select、
-updateAggregate、value
+getColumnException、isCommonJoinColumn、name、optimize、optimizeOther、replacement、
+schema、select、toSynonymTarget、updateAggregate、value、false、true
                         │
   阶段 1: 编译期 — ExpressionColumn.mapColumns()
                         │
