@@ -158,7 +158,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapter", help="只判一个手稿文件（文件名）")
     args = parser.parse_args(argv)
 
-    roots = [root["path"] for root in _config.source_roots() if root.get("path")]
+    # `source_tree` resolves a declared path against the tree root, so the audit gives
+    # the same answer from any working directory (raw `path` values are relative)
+    roots = [
+        _config.source_tree(root["label"])
+        for root in _config.source_roots()
+        if root.get("path")
+    ]
     if not roots:
         print("error: 这本书没有声明源码树", file=sys.stderr)
         return 2

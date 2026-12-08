@@ -1036,33 +1036,41 @@ SQL 解析三阶段管道
 <!-- ascii-fallback -->
 
 ```text
-Parser
-  │
-  │──nextToken()──────────────────────────────→ 词法分析
-  │
-  │──parseSelect()
-  │    │
-  │    ├──readColumnName()                    → 识别 "t.name"
-  │    ├──readAlias()                         → 识别别名
-  │    └──expressions.add(expr)              → 加入 SELECT 列表
-  │
-  │──parseFrom()
-  │    │
-  │    ├──readTableName()                    → 识别 "test"
-  │    ├──readAlias()                        → 识别 "t"
-  │    └──new TableFilter(session, table, alias, ...)
-  │
-  │──parseWhere()
-  │    │
-  │    ├──readColumnName()                   → "t.id"
-  │    ├──readOperator()                     → "="
-  │    ├──readParameter()                    → "?"
-  │    └──new Comparison(EQUAL, exprCol, param)
-  │
-  │──parseOrder()
-  │    └──sort.add(orderItem)
-  │
-  └──→ Select 对象
+<!-- 源：org/h2/command/Parser.java:487-506 -->
+省略：局部变量 p、c、offset、sqlIndex 与方法 prepareCommandList、getSyntaxError
+  Parser.prepareCommand(sql)                                        Parser.java:487
+                                              │
+                                              ▼
+    ┌─────────────────────────────────────────┴────────────────────────────────────────┐
+    │ 阶段 1  字符序列 → Token 序列                                                    │
+    │   initialize(sql, null, false)                            ParserBase.java:285    │
+    │   Tokenizer.tokenize(sql, stopOnCloseParen, parameters)   Tokenizer.java:162     │
+    │     → ArrayList<Token> tokens                             ParserBase.java:292    │
+    │   read() 按 tokenIndex 取走当前 token                     ParserBase.java:600    │
+    └─────────────────────────────────────────┬────────────────────────────────────────┘
+                                              │
+                                              ▼
+    ┌─────────────────────────────────────────┴────────────────────────────────────────┐
+    │ 阶段 2  Token 序列 → AST                                                         │
+    │   parse(sql, tokens)                                      Parser.java:574        │
+    │     parse(false) → read() → parsePrepared()               :583 :593              │
+    │       parseQuery()                                        :2587                  │
+    │         parseQueryExpression()                            :2596                  │
+    │           parseQueryExpressionBodyAndEndOfQuery()         :2628                  │
+    │             parseQueryPrimary()                           :2793                  │
+    │               parseSelect()                               :2911                  │
+    │                 parseSelectExpressions()                  :2847                  │
+    │                 parseSelectFromPart()                     :2815                  │
+    │                 readConditionWithoutWindowFunctions()     :3089                  │
+    │         parseEndOfQuery()  ORDER BY / OFFSET / FETCH      :2664                  │
+    └─────────────────────────────────────────┬────────────────────────────────────────┘
+                                              │
+                                              ▼
+    ┌─────────────────────────────────────────┴────────────────────────────────────────┐
+    │ 阶段 3  AST → Command                                                            │
+    │   p.prepare()                                             Parser.java:493        │
+    │   new CommandContainer(session, sql, p)                   Parser.java:497        │
+    └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 解析器内部各方法之间的调用关系及与表达式的交互可以进一步展开如下：
@@ -1125,87 +1133,91 @@ parseQuery() 内部方法调用与对象创建时序
 <!-- ascii-fallback -->
 
 ```text
-Parser.prepareCommand(sql)                                    ← 入口方法
+<!-- 源：org/h2/command/Parser.java:2911-2931 -->
+省略：command、oldSelect、oldPrepared、outerUsedParameters、filter
+parseQuery() 内部的调用与对象创建
+Parser.prepareCommand(sql)                                   :487
   │
-  ├─ tokenize(sql) → tokens[]                                ← 词法分析
-  │     │
-  │     ├─ readToken() → 识别 "SELECT" 关键字
-  │     ├─ readToken() → 识别 "T" 标识符
-  │     ├─ readToken() → 识别 "." 分隔符
-  │     ├─ readToken() → 识别 "NAME" 标识符
-  │     ├─ readToken() → 识别 "FROM" 关键字
-  │     ├─ readToken() → 识别 "TEST" 标识符
-  │     ├─ readToken() → 识别 "T" 标识符
-  │     ├─ readToken() → 识别 "WHERE" 关键字
-  │     └─ ...              继续处理剩余 token
+  ├─ parse(sql, null)                                        :489
+  │    ├─ initialize(sql, null, false)         ParserBase.java:285
+  │    │    └─ Tokenizer.tokenize(...)  → tokens[]  ParserBase.java:292
+  │    └─ parse(false) → read() → parsePrepared()      :583 :593
+  │         ├─ parseQuery()                                    :2587
+  │         │    ├─ parseQueryExpression()                     :2596
+  │         │    │    └─ parseQueryExpressionBodyAndEndOfQuery() :2628
+  │         │    │         ├─ parseQueryExpressionBody() :2635
+  │         │    │         │    └─ parseQueryTerm()      :2656
+  │         │    │         │         └─ parseQueryPrimary() :2793
+  │         │    │         │              └─ parseSelect()  :2911
+  │         │    │         │                   ├─ new Select(session, ...) :2912
+  │         │    │         │                   │        → Select 对象
+  │         │    │         │                   ├─ parseSelectExpressions() :2847
+  │         │    │         │                   │    └─ new Alias(expr, ...) :2902
+  │         │    │         │                   │        → Alias 对象
+  │         │    │         │                   ├─ parseSelectFromPart() :2815
+  │         │    │         │                   │    └─ readTableReference() :2271
+  │         │    │         │                   │         └─ buildTableFilter() :1854
+  │         │    │         │                   │              → TableFilter :1863
+  │         │    │         │                   ├─ readConditionWithoutWindowFunctions()
+  │         │    │         │                   │    └─ readExpressionWithGlobalConditions()
+  │         │    │         │                   │         └─ readComparison() :3370
+  │         │    │         │                   │              → Comparison :3384
+  │         │    │         │                   └─ GROUP BY :2933 / HAVING :2969 /
+  │         │    │         │                      WINDOW :2973 / QUALIFY :2984
+  │         │    │         └─ parseEndOfQuery() :2664
+  │         │    │              └─ new QueryOrderBy() :2673 → QueryOrderBy
+  │         │    └─ query.init()                               :2593
+  │         └─ 其他语句  parseInsert() :1527 / parseUpdate() :994
+  │                     parseDelete() :1082 / parseDrop() :2112
   │
-  ├─ parseQuery()                                            ← 语法分析入口
-  │     │
-  │     ├─ parseSelect()                                     ← 解析 SELECT 列表
-  │     │     │
-  │     │     ├─ readColumnName()  → ExpressionColumn("T.NAME")
-  │     │     ├─ readAlias()       → null
-  │     │     └─ select.addColumn(expr)
-  │     │
-  │     ├─ parseFrom()                                       ← 解析 FROM 子句
-  │     │     │
-  │     │     ├─ readTableName()  → "TEST"
-  │     │     ├─ readAlias()      → "T"
-  │     │     └─ new TableFilter(session, table, alias)
-  │     │
-  │     ├─ parseWhere()                                      ← 解析 WHERE 子句
-  │     │     │
-  │     │     ├─ readColumnName()  → ExpressionColumn("T.ID")
-  │     │     ├─ readOperator()    → Comparison.EQUAL
-  │     │     ├─ readParameter()   → Parameter(?)
-  │     │     └─ new Comparison(EQUAL, left, right)
-  │     │
-  │     ├─ parseOrder()                                      ← 解析 ORDER BY
-  │     │     └─ orderList.add(OrderItem("T.NAME", ASC))
-  │     │
-  │     └─ return Select对象
-  │
-  └─ return new CommandContainer(sql, select)                ← 包装返回
+  └─ new CommandContainer(session, sql, p)         :497 → CommandContainer
 ```
 **图 7-21: 递归下降解析器调用栈结构**
 
 ![图 7-21: 递归下降解析器调用栈结构](assets/diagrams/fig-7-21.svg)
 <!-- ascii-fallback -->
 ```text
-递归下降解析方法嵌套深度 (以 SELECT 为例)
+<!-- 源：org/h2/command/Parser.java:3109-3155 -->
+省略：ConditionAndOr/ConditionAndOrN 的构造，局部变量 expr2、r1、r2、expressions
+递归下降的调用深度（第 0 层 = Parser.prepareCommand）
 
-深度 0: Parser.prepareCommand(sql)
-  │
-  ├── 深度 1: tokenize(sql)
-  │     └── 深度 2: readToken()       ← 逐 token 读取
-  │           └── 深度 3: 字符判断    ← 区分关键字/标识符/运算符
-  │
-  ├── 深度 1: parseQuery()
-  │     │
-  │     ├── 深度 2: parseSelect()
-  │     │     ├── 深度 3: readColumnName()
-  │     │     │     └── 深度 4: readTerm()    ← 消费 token 序列
-  │     │     ├── 深度 3: readAlias()
-  │     │     └── 深度 3: 循环 addColumn()
-  │     │
-  │     ├── 深度 2: parseFrom()
-  │     │     ├── 深度 3: readTableName()
-  │     │     ├── 深度 3: readAlias()
-  │     │     └── 深度 3: 处理 JOIN (递归)
-  │     │           └── 深度 4: parseJoin()
-  │     │                 └── 深度 5: parseCondition()
-  │     │
-  │     ├── 深度 2: parseWhere()
-  │     │     └── 深度 3: parseCondition()    ← 递归处理 AND/OR
-  │     │           ├── 深度 4: parseAnd()
-  │     │           └── 深度 4: parseOr()
-  │     │
-  │     └── 深度 2: parseOrder()
-  │           └── 深度 3: readOrderItem()
-  │
-  └── 深度 1: new CommandContainer()
+ 0  Parser.prepareCommand(sql)                                Parser.java:487
+ 1  ├─ parse(sql, null)                                         :489
+ 2  │   ├─ initialize(sql, null, false)                ParserBase.java:285
+ 3  │   │   └─ Tokenizer.tokenize(...) → tokens[]     Tokenizer.java:162
+ 2  │   └─ parse(false)                                         :583
+ 3  │        ├─ read() 取第一个 token                  ParserBase.java:600
+ 3  │        └─ parsePrepared() 按 currentTokenType 分发        :593
+ 4  │             └─ parseQuery()                               :2587
+ 5  │                  └─ parseQueryExpression()                :2596
+ 6  │                       └─ parseQueryExpressionBodyAndEndOfQuery() :2628
+ 7  │                            ├─ parseQueryExpressionBody()  :2635
+ 8  │                            │    └─ parseQueryTerm()       :2656
+ 9  │                            │         └─ parseQueryPrimary() :2793
+10  │                            │              └─ parseSelect() :2911
+ 7  │                            └─ parseEndOfQuery() :2664
+ 8  │                                 └─ readExpression() :3109 / parseSortType() :1137
+ 1  └─ new CommandContainer(session, sql, p)                    :497
 
-  最大嵌套深度: 5 (当 FROM 包含 JOIN 且 WHERE 包含嵌套条件时)
+parseSelect() 在第 10 层往下的三条分支：
+11  parseSelectExpressions()                      :2847
+11  parseSelectFromPart() → readTableReference()  :2815 :2271
+12       ├─ readTablePrimary()                    :1709
+12       └─ readJoinSpecification()               :2397
+11  readConditionWithoutWindowFunctions() → readExpressionWithGlobalConditions()
+                                                 :3089 :3099
+12       这两条 11 层的分支都在 readCondition() :3155 处汇合
+
+表达式一路的下降顺序：
+12  readExpression()                              :3109
+13      └─ readExpressionPart2()   处理 OR        :3113
+14             └─ readAnd()        处理 AND       :3134
+15                    └─ readCondition()          :3155
+16                           └─ readConcat()       :3399
+17                                  └─ readSum()   :3434
+18                                        └─ readFactor() :3447
+19                                              └─ readTerm() :4968
+（括号里的子表达式会再次落回 readExpression()，深度随嵌套继续增加）
 ```
 
 如图 7-21 所示，该图揭示了递归下降解析的核心运作方式：`prepareCommand` 作为唯一的入口方法，首先调用 `tokenize` 将原始 SQL 文本切分为 token 流，然后分发到 `parseQuery` 方法。`parseQuery` 根据 SQL 类型（本例中为 SELECT）将控制权转交给 `parseSelect`。在 `parseSelect` 内部，解析过程按照 SQL 语法规则逐层深入：先解析 SELECT 列表中的列名和别名，再解析 FROM 子句中的表名和连接关系，接着解析 WHERE 子句中的条件表达式，最后处理 ORDER BY、GROUP BY 等排序和分组子句。
@@ -2602,63 +2614,37 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/CommandContainer.java:216-226 -->
+省略：局部变量 maxrows、database、result
+Command.executeQuery()                                    Command.java:188
+  │  session.lock() + startStatementWithinTransaction()
+  ├─ CommandContainer.query(maxrows)          CommandContainer.java:216
+  │    │
+  │    ├─ 1. recompileIfRequired()                           :217
+  │    │     ├─ prepared.needRecompile()                     :108
+  │    │     │    ├─ prepared.getSQL() / getSQLTokens()      :111 :112
+  │    │     │    ├─ new Parser(session) + setSuppliedParameters()
+  │    │     │    │                                     :113 :114
+  │    │     │    ├─ prepared = parser.parse(sql, tokens)    :115
+  │    │     │    └─ prepared.prepare()                      :118
+  │    │     └─ 无需重编译时整段跳过
+  │    │
+  │    ├─ 2. setProgress(STATE_STATEMENT_START) + start()    :219 :220
+  │    │     start() 只在跟踪或查询统计打开时读时钟  Command.java:137
+  │    │
+  │    ├─ 3. prepared.checkParameters()                      :221
+  │    │     未绑定的 ? 在这里抛异常  Prepared.java:checkParameters
+  │    │
+  │    ├─ 4. prepared.query(maxrows)                         :222
+  │    │     SELECT 时进 Select.queryWithoutCache() 的 TableFilter 行迭代
+  │    │
+  │    └─ 5. prepared.trace(...) + setProgress(STATE_STATEMENT_END)
+  │                                                    :223 :224
   │
-  ├── 1. recompileIfRequired()
-  │     │
-  │     ├── prepared.needRecompile() ?
-  │     │     │
-  │     │     ├── YES:
-  │     │     │     prepared.setModificationMetaId(0)
-  │     │     │     sql = prepared.getSQL()
-  │     │     │     parser = new Parser(session)
-  │     │     │     parser.setSuppliedParameters(params)
-  │     │     │     prepared = parser.parse(sql)   ← 重新解析
-  │     │     │     prepared.prepare()             ← 重新准备
-  │     │     │
-  │     │     └── NO: 跳过
-  │     │
-  │     └── (继续)
+  ├─ return ResultInterface                                  :225
   │
-  ├── 2. start()
-  │     │
-  │     ├── session.checkCommit()        ← 检查事务提交
-  │     ├── session.setCurrentCommand()  ← 设置当前命令上下文
-  │     └── trace 日志记录
-  │
-  ├── 3. prepared.checkParameters()
-  │     │
-  │     ├── 遍历所有 Parameter 对象
-  │     ├── 检查每个参数是否已设置值
-  │     └── 未设置的参数抛出 SQLException
-  │
-  ├── 4. prepared.query(maxRows)
-  │     │
-  │     ├── Select.query()
-  │     │     │
-  │     │     ├── queryCacheHash != null ?
-  │     │     │     ├── YES → 尝试结果集缓存 (queryCache.find())
-  │     │     │     └── NO  → queryWithoutCache(maxRows)
-  │     │     │
-  │     │     ├── queryWithoutCache(maxRows)
-  │     │     │     │
-  │     │     │     ├── startQuery(session)          ← TableFilter 初始化
-  │     │     │     ├── reset()                      ← 游标重置
-  │     │     │     │
-  │     │     │     ├── 行迭代循环:
-  │     │     │     │     while (topTableFilter.next())
-  │     │     │     │         row = 构建结果行
-  │     │     │     │         addRow(row)
-  │     │     │     │
-  │     │     │     ├── result = new LocalResult(rows)
-  │     │     │     └── return result
-  │     │     │
-  │     │     └── 结果集缓存 (如果启用)
-  │     │
-  │     └── return ResultInterface
-  │
-  ├── 5. stop()                            ← 清理资源
-  │
-  └── return result
+  └─ finally: if (callStop) stop(true)               Command.java:238
+        stop() 不在 query() 里：提交与慢查询日志由调用方收尾   :160
 ```
 
 图 7-53 跟完 `CommandContainer.query()` 的内部执行路径：取命令、初始化、迭代结果。
