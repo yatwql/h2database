@@ -393,14 +393,6 @@
     "file": "ch7-sql-execution.md"
    },
    {
-    "figure": "7-47",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-50",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-73",
     "file": "ch7-sql-execution.md"
    },
@@ -2374,6 +2366,14 @@
    }
   ],
   "movable": [
+   {
+    "figure": "7-47",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-50",
+    "file": "ch7-sql-execution.md"
+   },
    {
     "figure": "8-50",
     "file": "ch8-query-optimizer.md"

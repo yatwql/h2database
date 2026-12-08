@@ -171,7 +171,7 @@ JDBC 层各组件职责与调用关系
   │  职责: 管理 Session、创建 Command                            │
   │  ┌───────────────────────────────────────────────────────┐   │
   │  │  prepareCommand()        → SessionLocal.prepare()     │   │
-  │  │  prepareAutoCloseZap()   → 自动关闭包装               │   │
+  │  │  closeOld()              → 自动关闭包装               │   │
   │  └──────────────────────┬────────────────────────────────┘   │
   └─────────────────────────┼────────────────────────────────────┘
                             │ 委托
@@ -252,6 +252,7 @@ PreparedStatement 执行路径 (仅执行):
 
 
 ```text
+<!-- 示意：Statement 与 PreparedStatement 两条执行路径上的调用顺序（跨 JDBC 与内核多层） -->
 JdbcStatement.executeQuery(sql)
   │
   ├─ session.lock()
@@ -312,6 +313,7 @@ JdbcStatement.executeQuery(sql)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：入口调用链上各层的职责划分（跨应用层、Session、Command、Engine、Store） -->
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                          应用层 (客户端代码)                               │
 │    ┌────────────────────────┐    ┌──────────────────────────────┐        │
@@ -389,6 +391,7 @@ JdbcStatement.executeQuery(sql)
 ![图 7-6: JDBC 层与内核通信架构分层图](assets/diagrams/fig-7-6.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：四层之间传递的数据与格式 -->
                         │
   ┌──────────────────────┴──────────────────────┐
   │  应用层 (JDBC)  格式: JDBC 标准接口          │
@@ -460,6 +463,7 @@ JdbcStatement.executeQuery(sql)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：两种 Statement 生命周期里客户端与内核的消息往返 -->
 Statement 生命周期 (每次执行独立):
                                                      H2 内核
  客户端                                                     │
@@ -518,6 +522,7 @@ JDBC 层从 Statement 生命周期排到会话锁，四张图分别覆盖：图 
 
 
 ```text
+<!-- 示意：解析次数随执行次数增长的代价对比（示意数值） -->
 执行 N 次相同查询的开销对比:
 
 Statement 模式:
@@ -543,6 +548,7 @@ PreparedStatement 模式:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：三个线程在 session 锁上的等待与释放时序（示例耗时） -->
 线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
       │                                    │                            │
       │                                    │                            │
@@ -603,6 +609,7 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 ![图 7-11: H2 的 session 级锁竞争机制](assets/diagrams/fig-7-11.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：session 级锁竞争的时间顺序（与上一张同一场景） -->
 线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
       │                                    │                            │
       │                                    │                            │
@@ -637,6 +644,7 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 ![图 7-12: Session 锁机制与并发控制示意图](assets/diagrams/fig-7-12.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：子查询在同一线程内重入 session 锁的调用深度 -->
 锁可重入性在子查询中的应用:
 
 线程 T (持有 Session S1)
@@ -772,7 +780,9 @@ prepareCommand(sql) 执行流程
 <!-- ascii-fallback -->
 
 ```text
-<!-- 源：org/h2/engine/SessionLocal.java:560-560 -->
+<!-- 源：org/h2/engine/SessionLocal.java:590-692 -->
+省略：prepare 的两个重载、prepareQueryExpression、newModificationMetaID
+（图只画 prepareCommand 与 prepareLocal 两条）
 锁在 Session 方法调用链中的传递路径
                         │
   ┌───────────────────────────────────────────────────────────────────┐
@@ -787,7 +797,7 @@ prepareCommand(sql) 执行流程
   │          │     │                                                  │
   │          │     ├── Parser 内部可能触发:                            │
   │          │     │     ├── SessionLocal.getSchema()    (重入 ✓)      │
-  │          │     │     ├── SessionLocal.findTable()   (重入 ✓)      │
+  │          │     │     ├── Schema.findTableOrView()   (重入 ✓)      │
   │          │     │     └── Database.getMetaData()     (无需锁)      │
   │          │     │                                                  │
   │          │     └── 解析完成, 返回 Command 对象                    │
@@ -876,7 +886,8 @@ prepareLocal() 的两种执行路径
 **图 7-16: prepareLocal 快慢路径对比**
 
 ```text
-<!-- 源：org/h2/engine/SessionLocal.java:622-622 -->
+<!-- 源：org/h2/command/Parser.java:593-785 -->
+省略：parsePrepared 与它内部的局部变量（c、p、start、index、expr）、getSyntaxError、withParamValues
 Parser.prepareCommand(sql)
   │
   ├─ SELECT / TABLE / VALUES / WITH → parseQuery()  → Select
@@ -948,6 +959,7 @@ SQL 关键字分发树
 
 
 ```text
+<!-- 示意：识别 SELECT 之后的解析阶段顺序（跨 parseQuery、parseSelect 等多个方法） -->
 SQL: "SELECT t.name FROM test t WHERE t.id = ? ORDER BY t.name"
   │
   ▼
@@ -958,9 +970,9 @@ Parser.parse(sql)
   ├─ 识别关键字 "SELECT" → parseQuery()
   │     │
   │     ├─ parseSelect(): 解析 SELECT 列表
-  │     ├─ parseFrom():   解析 FROM 子句 → 创建 TableFilter
-  │     ├─ parseWhere():  解析 WHERE 子句 → 创建 Expression 树
-  │     └─ parseOrder():  解析 ORDER BY
+  │     ├─ parseSelectFromPart():   解析 FROM 子句 → 创建 TableFilter
+  │     ├─ readConditionWithoutWindowFunctions():  解析 WHERE 子句 → 创建 Expression 树
+  │     └─ parseSortSpecification():  解析 ORDER BY
   │
   ├─ 返回 Select 对象（Prepared 的子类）
   │
@@ -1227,6 +1239,7 @@ Parser.prepareCommand(sql)                                    ← 入口方法
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：字符状态机把一条 SQL 切成 token 的分支 -->
 原始 SQL 字符串: "SELECT t.name FROM test t WHERE t.id = ?"
                         │
                         ▼
@@ -1290,6 +1303,7 @@ nextToken() 循环:
 ![图 7-24: 词法分析器 Tokenizer 工作流程](assets/diagrams/fig-7-24.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：一条示例 SQL 逐位置的 token 生成过程 -->
 Token 生成示例: 输入 SQL → Token 流
 
 输入: "SELECT t.name FROM test t WHERE t.id = ?"
@@ -1369,6 +1383,7 @@ SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：一条示例 SQL 落到 Select 对象各字段上的样子 -->
 SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
                         │
                         ▼
@@ -1389,8 +1404,8 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
      │  │  │        ├── left: ExpressionColumn (t.id)   │      │   │
      │  │  │        └── right: ValueExpression (1)     │      │   │
      │  │  │                                            │      │   │
-     │  │  │  orderList: OrderItem[]                    │      │   │
-     │  │  │   └── OrderItem (expr=t.name, type=ASC)   │      │   │
+     │  │  │  orderList: QueryOrderBy[]                 │      │   │
+     │  │  │   └── QueryOrderBy (expr=t.name, type=ASC)│      │   │
      │  │  └──────────────────────────────────────────┘      │   │
      │  └───────────────────────────────────────────────────┘   │
      └─────────────────────────────────────────────────────────┘
@@ -1402,7 +1417,7 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
      ┌─────────────────────────────────────────────────────────┐
      │  Select (已准备)                                         │
      │  ┌───────────────────────────────────────────────────┐   │
-     │  │  expandSelectList() → 展开 * 为具体列名            │   │
+     │  │  expandColumnList() → 展开 * 为具体列名            │   │
      │  │  mapColumns()       → 列引用绑定到 TableFilter    │   │
      │  │  init()             → 初始化子查询, 聚合函数        │   │
      │  │  preparePlan()      → Optimizer 生成执行计划        │   │
@@ -1415,6 +1430,7 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
 ![图 7-27: 抽象语法树·AST·构建过程](assets/diagrams/fig-7-27.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：一条示例 SQL 到执行计划的对象变换步骤 -->
 SQL 到执行计划的对象变换链
                         │
   步骤 1: SQL 文本
@@ -1448,8 +1464,8 @@ SQL 到执行计划的对象变换链
     ┌──────────────────────────────────────────┐
     │  Select (已优化)                          │
     │  ├── topTableFilter: T1 → T2 (连接顺序)   │
-    │  ├── T1.planItem: {index: PK, cost:1}    │
-    │  ├── T2.planItem: {index: IDX, cost:5}   │
+    │  ├── T1.PlanItem: {index: PK, cost:1}    │
+    │  ├── T2.PlanItem: {index: IDX, cost:5}   │
     │  └── indexConditions 已设置               │
     └──────────────────────────────────────────┘
                         │
@@ -1457,7 +1473,7 @@ SQL 到执行计划的对象变换链
                         ▼
   步骤 5: 结果集 (ResultInterface)
     ┌──────────────────────────────────────────┐
-    │  PseudoResultSet 或 LocalResult           │
+    │  LocalResult                             │
     │  ├── rows: Value[][]                     │
     │  └── rowCount: int                       │
     └──────────────────────────────────────────┘
@@ -1575,6 +1591,7 @@ if (queryCacheSize > 0) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：SmallLRUCache 在 maxSize=4 时的驱逐顺序（示例键值） -->
 SmallLRUCache 驱逐过程 (maxSize = 4)
                         │
   初始状态: 缓存为空
@@ -1620,6 +1637,7 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 
 
 ```text
+<!-- 示意：缓存失效的三种场景及其影响范围 -->
 缓存失效的三种场景
                         │
   场景 1: DDL 操作                     场景 2: 非缓存语句         场景 3: 命令不可复用
@@ -1646,6 +1664,7 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：DDL 改动 meta 版本后两个 Session 的缓存失效与旧计划风险 -->
                         │
   ┌─────────────────────────────────────────────────────────────────┐
   │  Session A                        Session B                      │
@@ -1675,7 +1694,7 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
   │  Session A (执行 DDL 的 Session):                                 │
   │    1. DDL 直接写库, 修改 meta                                      │
   │    2. Database.modificationMetaID++                               │
-  │    3. SessionA.queryCache 在 prepareLocal() 开始时检测:            │
+  │    3. SessionLocal.queryCache 在 prepareLocal() 开始时检测:        │
   │       newID != localCachedID  →  clear() + 更新本地 ID            │
   │                                                                  │
   │  Session B (其他 Session):                                        │
@@ -1699,6 +1718,8 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 
 
 ```text
+<!-- 源：org/h2/engine/SessionLocal.java:652-692 -->
+省略：newModificationMetaID（prepareLocal 内的版本比较局部变量）
 prepareLocal(sql)
   │
   ├─ queryCache.get(sql)
@@ -1764,6 +1785,7 @@ prepareLocal 三路分支决策
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：SmallLRUCache 的哈希桶与 LRU 链表结构（示例键值） -->
 SmallLRUCache<String, Command> 内部结构:
 
  ┌─────────────────────────────────────────────────────────────────┐
@@ -1883,6 +1905,8 @@ moveToHead(node):
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/engine/SessionLocal.java:652-692 -->
+省略：prepareLocal、newModificationMetaID
   │
   ├─ 1. queryCacheSize > 0 ?
   │     │
@@ -1944,6 +1968,7 @@ moveToHead(node):
 ![图 7-38: 缓存完整决策流程图](assets/diagrams/fig-7-38.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：缓存决策的四个检查点及其通过条件 -->
 缓存决策关键检查点总结
 
 检查点 1: queryCacheSize > 0?
@@ -2005,6 +2030,7 @@ moveToHead(node):
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：DDL 与下一次查询在两个 Session 之间的时序 -->
 DDL 操作执行路径:
                       SessionLocal                       Database
   CommandContainer        │                                │
@@ -2017,7 +2043,7 @@ DDL 操作执行路径:
        │                  │     ├── table.addColumn()      │
        │                  │     └── ...                    │
        │                  │                                │
-       │                  │── database.nextModificationMetaId()
+       │                  │── database.getNextModificationMetaId()
        │                  │     │                          │
        │                  │     └── modificationMetaID++   │
        │                  │         (版本号递增)             │
@@ -2053,6 +2079,7 @@ DDL 操作执行路径:
 ![图 7-41: DDL 操作传播与缓存失效时序](assets/diagrams/fig-7-41.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：modificationMetaID 的版本推进与 Session 侧同步 -->
 modificationMetaID 版本号生命周期
                         │
   ┌────────────────────────────────────────────────────────────┐
@@ -2106,6 +2133,12 @@ modificationMetaID 版本号生命周期
 **图 7-42: modificationMetaID 版本号生命周期**
 
 ```text
+<!-- 源：org/h2/command/CommandContainer.java:78-228 -->
+省略：本类其余成员与两个方法内的局部变量（getParameters、isTransactional、isQuery、
+recompileIfRequired、executeUpdateWithGeneratedKeys、readOnly、readOnlyKnown、
+database、db、cnt、column、columnCount、columns、expressionColumns、expressions、
+indexes、mod、names、parameters、parser、primaryKey、result、search、settings、sql、
+table、tokens）
 CommandContainer
   │
   ├─ prepared: Prepared        ← Select / Insert / Update 等
@@ -2268,6 +2301,10 @@ update 与 query 的执行路径对比
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/command/CommandContainer.java:124-215 -->
+省略：update 与 executeUpdateWithGeneratedKeys 的方法内局部变量（cnt、column、columnCount、
+columns、database、expressionColumns、expressions、indexes、names、primaryKey、
+result、search、settings、table）
 ResultWithGeneratedKeys 内部结构
                         │
   ResultWithGeneratedKeys
@@ -2380,6 +2417,7 @@ private void recompileIfRequired() {
 
 
 ```text
+<!-- 示意：一次 query 从 JDBC 层到 ResultInterface 的方法序列 -->
 JDBC 层
   │
   ▼
@@ -2510,6 +2548,7 @@ Command 的继承层次与执行路径，由这三张图共同刻画：图 7-50�
 **图 7-50: Command 类继承层次结构图**
 
 ```text
+<!-- 示意：四个类在方法实现上的对照矩阵 -->
                         │
   ┌─────────────────────┬──────────┬──────────┬──────────┬──────────┐
   │ 方法                 │ Command  │ Prepared │ Select   │ Insert   │
@@ -2610,7 +2649,7 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
   │     │     │     │         row = 构建结果行
   │     │     │     │         addRow(row)
   │     │     │     │
-  │     │     │     ├── result = new PseudoResultSet(rows)
+  │     │     │     ├── result = new LocalResult(rows)
   │     │     │     └── return result
   │     │     │
   │     │     └── 结果集缓存 (如果启用)
@@ -2635,6 +2674,7 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：query() 五阶段的典型耗时与异常风险（经验估计） -->
 query() 五阶段耗时与风险分析
                         │
   ┌─────────────────────────────────────────────────────────────┐
@@ -2702,6 +2742,7 @@ query() 五阶段耗时与风险分析
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：needRecompile 的判定条件与七步重编译流程 -->
   │
   ├── 触发条件: needRecompile()
   │     │
@@ -2766,6 +2807,7 @@ query() 五阶段耗时与风险分析
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：重编译与查询缓存在层级、时机、目的上的对照 -->
                         │
   CommandContainer.query() / update()
     │
@@ -2823,9 +2865,10 @@ query() 五阶段耗时与风险分析
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：七个参与者之间一次 SELECT 的消息序列 -->
 JdbcStatement    SessionLocal     Parser         Select        Optimizer     TableFilter     MVStore
       │               │             │              │              │              │              │
-      │──prepareCmd()─→             │              │              │              │              │
+      │──prepareCommand()→          │              │              │              │              │
       │               │             │              │              │              │              │
       │               │──parse()───→              │              │              │              │
       │               │             │              │              │              │              │
@@ -2840,7 +2883,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
       │               │             │              │              │              │              │
       │               │             │              │──preparePlan()              │              │
       │               │             │              │              │              │              │
-      │               │             │              │──optimizePlan()────────────→              │
+      │               │             │              │──optimize()────────────────→              │
       │               │             │              │              │              │              │
       │               │             │              │              │──getBestPlanItem()─────────→ │
       │               │             │              │              │              │              │
@@ -2907,6 +2950,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 ![图 7-58: 上述序列图按组件划分为五个泳道，展示每个阶段的参与者和数据流动](assets/diagrams/fig-7-58.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：准备与执行两阶段的泳道划分 -->
                           准备阶段                          执行阶段
   ┌─────────────┐  ┌──────────────────────┐  ┌──────────────────────────┐
   │  JDBC 层    │  │ prepareCommand       │  │ executeQuery             │
@@ -2967,6 +3011,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 ![图 7-59: SQL 全链路执行阶段泳道图](assets/diagrams/fig-7-59.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：各组件在准备、执行两阶段扮演的角色 -->
                         │
   ┌──────────────┬───────────────────┬───────────────────────┐
   │ 组件          │ 准备阶段角色       │ 执行阶段角色           │
@@ -3017,6 +3062,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：准备产物的字段到执行期消费点的依赖关系 -->
 ┌──────────────────────┐               ┌────────────────────────────┐
 │  CommandContainer     │               │                            │
 │  ┌────────────────┐   │               │  query(maxRows)            │
@@ -3055,6 +3101,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：准备阶段产物与执行阶段消费位置的映射 -->
 准备产物 → 执行消费映射表
                         │
   ┌──────────────────────────┬──────────────────────────┬────────────────┐
@@ -3093,6 +3140,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 ![图 7-63: 准备产物到执行消费映射表](assets/diagrams/fig-7-63.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：执行阶段四个性能热点的调用次数与相对占比（经验值） -->
 执行阶段性能热点分析
                         │
   ┌─────────────────────────────────────────────────────────────┐
@@ -3292,13 +3340,16 @@ public Value getValue(SessionLocal session) {
 <!-- ascii-fallback -->
 
 ```text
-<!-- 源：org/h2/expression/ExpressionColumn.java:272-272 -->
+<!-- 源：org/h2/expression/ExpressionColumn.java:193-359 -->
+省略：mapColumns 内的局部变量（columns、commonJoinColumns、tableFilter）、constant、
+getColumnException、name、optimize、optimizeOther、replacement、schema、select、
+updateAggregate、value
                         │
   阶段 1: 编译期 — ExpressionColumn.mapColumns()
                         │
     ExpressionColumn("t.age")
       │
-      ├── columnResolver = resolveColumnResolver(tableFilter)
+      ├── columnResolver = resolver.findColumn(columnName)
       │     │
       │     ├── 遍历 Session 中的 resolveQueue
       │     ├── 查找列名 "age" 并匹配表名 "t"
@@ -3320,7 +3371,7 @@ public Value getValue(SessionLocal session) {
             │
             ├── columnResolver → TableFilter
             │
-            └── TableFilter.getCurrentRow()
+            └── TableFilter.get()
                   │
                   └── currentRow.getValue(columnId)
                         │
@@ -3328,7 +3379,7 @@ public Value getValue(SessionLocal session) {
                         ├── row = [101, 'John', 25, ...]
                         │                   ↑
                         │              columnId=3 → 25
-                        └── return ValueInt(25)
+                        └── return ValueInteger(25)
 ```
 
 图 7-66 是列解析器的绑定链：从列名一路绑到具体的值来源。
@@ -3398,6 +3449,8 @@ public Value getValue(SessionLocal session) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 源：org/h2/expression/condition/Comparison.java:225-340 -->
+省略：cmp、result（compare 的两个局部变量）、getWhenValue
                         │
   Comparison.getValue(session)
     │
@@ -3435,7 +3488,7 @@ public Value getValue(SessionLocal session) {
           │           │     ├── IS_NULL     → false (值非 NULL)
           │           │     └── IS_NOT_NULL → true
           │           │
-          │           └── 类型不同 → DataType.compareWithConversion()
+          │           └── 类型不同 → Value.compareTo()
           │                 ├── VARCHAR vs INT → 尝试类型转换
           │                 └── 转换失败 → 按类型优先级比较
           │
@@ -3561,6 +3614,7 @@ Subquery.getValue() 递归执行过程
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：fetchNextRow 一次取行经过的调用路径 -->
 fetchNextRow()
   │
   ├── topTableFilter.next()
@@ -3723,6 +3777,7 @@ Expression 家族的层次、特征与一次递归求值，三张图分别展开
 
 
 ```text
+<!-- 示意：一条 WHERE 条件对应的表达式树结构（示例值） -->
 ConditionAndOr(AND)
   ├── Comparison(EQUAL)
   │     ├── ExpressionColumn(t.id)
@@ -3766,6 +3821,7 @@ Expression 子类求值特征对比
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：表达式树递归求值的一次完整示例（示例列值） -->
 表达式树递归求值示例
 
 SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
@@ -3840,6 +3896,7 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 ![图 7-76: 表达式树递归求值过程](assets/diagrams/fig-7-76.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：同一棵表达式树深度优先遍历的求值顺序（示例列值） -->
 表达式树递归求值的深度优先遍历过程
                         │
   WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
@@ -3911,6 +3968,7 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：短路求值的控制流与类型转换分支 -->
 短路求值控制流:
 
 ConditionAndOr.getValue(session)    ← AND 节点入口
@@ -3963,7 +4021,7 @@ ConditionAndOr.getValue(session)    ← AND 节点入口
   │     │           ├── INTEGER → BIGINT: 提升到更宽类型
   │     │           └── ... (其他类型组合)
   │     │
-  │     └── DataType.compareWithConversion(leftVal, rightVal, ...)
+  │     └── Value.compareTo(rightVal, ...)
   │
   └── compare(leftVal, rightVal, compareType)
         │
@@ -3984,7 +4042,8 @@ ConditionAndOr.getValue(session)    ← AND 节点入口
 ![图 7-79: 短路求值与类型转换机制](assets/diagrams/fig-7-79.svg)
 <!-- ascii-fallback -->
 ```text
-DataType.compareWithConversion() 类型转换矩阵
+<!-- 示意：隐式类型转换矩阵与转换代价排序（示例组合） -->
+Value.compareTo() 类型转换矩阵
                         │
   左值 \ 右值    │  INTEGER   │  VARCHAR   │  DATE      │  DECIMAL
   ──────────────┼────────────┼────────────┼────────────┼────────────
