@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, _mdfigures, _mdutil
 
 HEADING_RE = _mdutil.HEADING_PREFIX_RE
 TABLE_RE = _mdutil.TABLE_PREFIX_RE
@@ -78,7 +78,11 @@ def measured(path: str) -> dict:
     """
     target = path if os.path.isabs(path) else os.path.join(_config.TOOLCHAIN_ROOT, path)
     text = _fsutil.read_text(target)
-    lines = max(len(text.splitlines()), 1)
+    # a figure's statement rows (源 / 省略 / 示意) are metadata the book now carries: they
+    # add lines without adding prose or symbols, so counting them as body text would make
+    # a chapter's density fall as its figures become honest
+    body_lines = [row for row in text.splitlines() if not _mdfigures.statement_row(row)]
+    lines = max(len(body_lines), 1)
     coords = len(_mdutil.source_ref_re(tuple(_config.source_suffixes())).findall(text))
     symbols = len(_mdutil.SYMBOL_RE.findall(text))
     bodies = paragraphs(text)
