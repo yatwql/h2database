@@ -10,6 +10,7 @@ book records, and when the toolchain and the manuscript were last touched.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import subprocess
 
@@ -34,6 +35,8 @@ class BookVersions:
     _change_stamps: dict[str, str]
 
     def source_roots(self) -> list[dict[str, str]]: ...
+
+    def state_path(self, name: str) -> str: ...
 
     def _last_change(self, rel_path: str) -> str:
         """ISO date of the last change under ``rel_path`` (git first, then mtime)."""
@@ -118,15 +121,51 @@ class BookVersions:
                 return detail
         return "unknown"
 
+    def source_digest(self) -> str:
+        """The content identity of the digested tree, as the inventory recorded it.
+
+        Empty when the inventory is absent or predates the record: the digest is an
+        additive field, so an older state file answers "not known" instead of raising.
+        """
+        try:
+            with open(self.state_path("source-inventory.json"), encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError):
+            return ""
+        return str((payload or {}).get("source_digest") or "")
+
     def versions(self) -> dict:
-        """The three versions the toolchain tracks.
+        """The three versions the toolchain tracks, plus the tree's content identity.
 
         ``source`` is a string while one tree is digested and a label -> version map
         once several are, which is what the callers that print it already handle.
+        ``source_digest`` names the bytes that reading saw; it is empty for several
+        trees (there is no single identity to print) and for an inventory that predates
+        the record.
         """
         roots = self.source_roots()
-        source = self.source_version() if len(roots) == 1 else self.source_versions()
-        return {"tool": self.tool_version(), "source": source, "doc": self.doc_version()}
+        single = len(roots) == 1
+        return {
+            "tool": self.tool_version(),
+            "source": self.source_version() if single else self.source_versions(),
+            "doc": self.doc_version(),
+            "source_digest": self.source_digest() if single else "",
+        }
+
+
+def source_stamp(version: str, digest: str = "") -> str:
+    """`source=<version>@<digest8>`: which tree one reading was taken against.
+
+    The version is the tree's own label and does not move when its files do; the digest
+    is what makes two readings under the same label distinguishable. Without a digest
+    the stamp still names the version — a reading taken before the tree had an identity
+    is labelled, not unlabelled — and with neither the answer is ''. Also empty for
+    several trees: there is no single identity to name.
+    """
+    if not isinstance(version, str) or not version.strip():
+        return ""
+    version = version.strip()
+    return f"source={version}@{digest}" if digest else f"source={version}"
 
 
 def _source_version_from(path: str, pattern: str) -> str:

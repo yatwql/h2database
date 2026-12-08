@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 
 from lib import _mdutil
+from lib._lazy import config as _config
 
 # What counts as a picture figure is one rule, in `_mdutil`: the renderer and the
 # diagram gate read it from there.
@@ -502,3 +503,104 @@ def _figure_fence_end(lines: list[str], start: int) -> int | None:
         if lines[index].lstrip().startswith(fence):
             return index + 1
     return None
+
+
+# ── 写围栏：声明行由生成器给出，不靠人写对 ────────────────────────────────────
+# A row a person writes about a figure is a claim nobody re-derives: a drawing once
+# carried a `源：A.java:82-82` that rendered no part of it and passed every gate, because a
+# tag on it only had to *exist*. The writer now states the row from what it knows
+# and the two shapes it knows are these.
+SKETCH_NOTE = "（示意画法，不渲染单一源码声明）"
+ELLIPSIS = "…"
+
+
+def column_budget() -> int:
+    """The fence's column budget: `[thresholds].ascii_max_cols`, the width gate's number."""
+    raw = _config.THRESHOLDS.get("ascii_max_cols", 100)
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return 100
+
+
+def figure_range(
+    lines: list[str], caption: int, fence: int, body: list[str]
+) -> tuple[str, int, int] | None:
+    """The range to write into a fence: the row it declares, else the one it is given.
+
+    A fence that already carries `源：…` keeps its range, which is what makes a second run
+    a no-op; whether that range speaks for the drawing at all is `figure_rows`' question.
+    A fence without one takes the range its caption, the paragraph above it or the lead-in
+    names — never a per-row citation out of the drawing: those say where one row came
+    from, and `audit/figure_facts.py` trusts a tag as "what this figure renders".
+    """
+    declared = provenance_row(body)
+    if declared is not None:
+        return declared
+    candidate, _reason = candidate_range(lines, caption, fence, tuple(_config.source_suffixes()))
+    return candidate
+
+
+def sketch_tag(title: str, budget: int) -> str:
+    """The statement of a drawing that renders no single declaration range.
+
+    The caption's own words say what the drawing shows; the clause says why there is no
+    `源：` row. A statement row is not prose — no reader meets it (`strip_statement_rows`
+    drops it from the book) — so a title long enough to push the row past the column
+    budget is shortened with an ellipsis instead of folded: a `示意：` row is one HTML
+    comment, and a newline inside it is a row no gate reads back.
+    """
+    head, tail = "<!-- 示意：", " -->"
+    room = budget - _mdutil.display_width(head + tail)
+    for note in (SKETCH_NOTE, ""):
+        fitted = _fit(title.strip(), room - _mdutil.display_width(note))
+        if fitted is not None:
+            return f"{head}{fitted}{note}{tail}"
+    return f"{head}{ELLIPSIS}{tail}"
+
+
+def _fit(text: str, room: int) -> str | None:
+    """The text as far as it fits in `room` columns, an ellipsis where it was cut.
+
+    None when not even one character and the ellipsis fit: the caller then drops the
+    longest thing it was carrying (the clause, then the title) and tries again.
+    """
+    if _mdutil.display_width(text) <= room:
+        return text
+    kept = ""
+    for char in text:
+        if _mdutil.display_width(kept + char + ELLIPSIS) > room:
+            break
+        kept += char
+    return f"{kept}{ELLIPSIS}" if kept else None
+
+
+def figure_rows(
+    lines: list[str], caption: int, fence: int, body: list[str], spans_types: bool
+) -> list[str]:
+    """The rows a generated fence carries: its statement, then its drawing, then omissions.
+
+    Provenance is written by construction: a drawing the writer can anchor to one
+    declaration range states that range, and every other drawing states that it is a
+    sketch. So a `源：`/`示意：` row a person wrote is replaced rather than preserved — that
+    row is the one thing about a figure nobody could check (`plan-53`) — while `省略：`
+    rows are decisions, and they move below the drawing instead of being dropped.
+
+    A drawing that names declared types living in several files is a sketch whatever
+    range its surroundings name: one file's range cannot speak for a map across classes,
+    and `audit/figure_facts.py` reports exactly that (`UNRELATED_RANGE`). The caption is
+    read for its title, which is the one honest sentence the writer has about a sketch.
+    """
+    provenance = None if spans_types else figure_range(lines, caption, fence, body)
+    if provenance is None:
+        found = CAPTION_RE.match(lines[caption].strip())
+        statement = sketch_tag(found.group(2) if found else "", column_budget())
+    else:
+        statement = source_tag(*provenance)
+    drawing = [row for row in body if not statement_row(row)]
+    while drawing and not drawing[0].strip():
+        drawing.pop(0)
+    while drawing and not drawing[-1].strip():
+        drawing.pop()
+    omissions = [row for row in body if carries_omission(row)]
+    return [statement, *drawing, *omissions]

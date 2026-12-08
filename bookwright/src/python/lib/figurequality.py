@@ -331,3 +331,23 @@ def switch_problems() -> list[str]:
                 f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片"
             )
     return problems
+
+
+def states_by_figure() -> dict[tuple[str, str], str]:
+    """Each caption's state, keyed by (chapter, figure): the machine, looked up."""
+    return {
+        (entry["file"], entry["figure"]): state
+        for state, entries in figure_states().items()
+        for entry in entries
+    }
+
+
+def picture_asset(lines: list[str], index: int, stop: int) -> str:
+    """The asset path the caption's picture line names, or "" when it carries none."""
+    for row in lines[index + 1 : stop]:
+        if not _mdfigures.IMAGE_FIGURE_RE.match(row):
+            continue
+        found = _mdutil.LINK_RE.search(row)
+        if found:
+            return found.group(2).strip()
+    return ""

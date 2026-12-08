@@ -22,6 +22,8 @@ Checks
   BOOKNAME  the two names stay apart: the tool documents never name one book,
             and the book never names the tool
   MANIFEST  the merged Markdown manifest line matches the current trio
+  STAMP     each reading says which bytes it was taken against
+            (`source=<version>@<digest8>`): a missing or stale one is reported, not red
 
 Usage:
   python version_consistency.py
@@ -40,6 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _facts, _fsutil, _source_state
+from lib._book_versions import source_stamp
 
 DOC_HEAD_RE = re.compile(r"^\s*>?\s*版本\s*[:：]\s*v?([\d.]+(?:-dev)?)", re.MULTILINE)
 MANIFEST_RE = re.compile(r"<!-- versions: tool=(\S+) source=(\S+) doc=(\S+) -->")
@@ -443,6 +446,42 @@ def merged_manifest() -> tuple[str, str, str] | None:
     return (match.group(1), match.group(2), match.group(3)) if match else None
 
 
+def _manifest_source(field: str) -> tuple[str, str]:
+    """The manifest's source field as (version, digest): the digest is '' when unstamped."""
+    version, _, digest = field.partition("@")
+    return version, digest
+
+
+def stamp_findings(versions: dict) -> list[str]:
+    """Readings carry `source=<version>@<digest8>`; a missing or stale one is reported only.
+
+    The declared version does not move when the tree's files do, so a reading without
+    the digest cannot say which bytes it was taken against — that is worth saying and
+    is not worth failing: an inventory written before the record existed has no digest,
+    and a gate that went red on that would block a book until it re-digested. A book
+    with no inventory at all is not missing a stamp, it has nothing digested yet.
+    """
+    source = versions.get("source")
+    if not isinstance(source, str) or not source or source == "unknown":
+        return []  # several trees, or none: there is no single tree to stamp
+    if not os.path.isfile(_config.state_path("source-inventory.json")):
+        return []
+    digest = str(versions.get("source_digest") or "")
+    stamp = source_stamp(source, digest)
+    if not digest:
+        return [f"缺戳：清单没有 source_digest，读数只能记到 {stamp}（重跑 digest 补记）"]
+    manifest = merged_manifest()
+    if manifest is None:
+        return []  # nothing rendered: there is no reading to compare the stamp with
+    recorded = _manifest_source(manifest[1])[1]
+    if recorded and recorded != digest:
+        return [
+            f"戳不一致：dist 的清单记的是 source={manifest[1]}，当前树是 {stamp}"
+            "（读数取自另一棵树，重新渲染后再引用）"
+        ]
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -465,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(f"{name} version is not set")
     if versions.get("source") in (None, "", "unknown"):
         warnings.append("source version could not be determined (set [sources].version)")
+    warnings += stamp_findings(versions)
 
     problems += title_problems()
     problems += heading_version_problems()
@@ -492,10 +532,13 @@ def main(argv: list[str] | None = None) -> int:
     manifest = merged_manifest()
     if manifest:
         # the analysed source is external input: when its version cannot be
-        # determined, compare only the components the book owns
+        # determined, compare only the components the book owns. The source field may
+        # carry the stamp's `@digest`; which bytes that digest names is what
+        # `stamp_findings` reports, so only the version part is compared here.
         expected = (versions["tool"], versions["source"], versions["doc"])
         known = [index for index, value in enumerate(expected) if value and value != "unknown"]
-        mismatch = [index for index in known if manifest[index] != expected[index]]
+        shown = (manifest[0], _manifest_source(manifest[1])[0], manifest[2])
+        mismatch = [index for index in known if shown[index] != expected[index]]
         if mismatch:
             problems.append(f"merged Markdown manifest {manifest} != {tuple(expected)}")
 

@@ -34,58 +34,25 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _fsutil, _mdfigures
+from lib import _baseline, _fsutil, _mdfigures, figurenames
 from lib._lazy import config as _config
 
 TOOLCHAIN = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
 
-DECLARED_CLASS = re.compile(r"\b(?:class|interface|enum|record)\s+([A-Z]\w*)")
-# a declaration line ends in one of these after its name
-FIELD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*(?:=|;)")
-METHOD = re.compile(r"^\s*(?:@\w+\s*)*(?:[\w<>\[\],.?\s]+?)\s+([A-Za-z_]\w*)\s*\(")
-KEYWORDS = {
-    "if",
-    "for",
-    "while",
-    "switch",
-    "catch",
-    "return",
-    "new",
-    "else",
-    "try",
-    "synchronized",
-    "assert",
-    "throw",
-    "case",
-    "do",
-    "super",
-    "this",
-}
-
-
-def declarations(lines: list[str]) -> set[str]:
-    """Field and method names declared in a range of source lines."""
-    names: set[str] = set()
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith(("//", "*", "/*", "#")):
-            continue
-        found = DECLARED_CLASS.search(stripped)
-        if found:
-            names.add(found.group(1))
-        for pattern in (METHOD, FIELD):
-            m = pattern.match(stripped)
-            if m and m.group(1) not in KEYWORDS and not m.group(1).startswith(("0", "1")):
-                names.add(m.group(1))
-                break
-    return names
+# What a declaration line looks like, and the index that turns a name into the file that
+# declares it, live in `lib/figurenames.py`: the writer asks the same two questions before
+# it writes a figure, and a drawing may not be judged by one vocabulary and written by
+# another.
+DECLARED_CLASS = figurenames.DECLARED_CLASS
+declarations = figurenames.declarations
+file_index = figurenames.file_index
+named_types = figurenames.named_types
 
 
 def figures(text: str, path: str) -> list[dict]:
@@ -118,56 +85,6 @@ def omissions(body: str) -> str:
         if _mdfigures.carries_omission(line):
             return line.strip()[len(_mdfigures.OMISSION_MARK) :].lstrip("：: ").strip()
     return ""
-
-
-def file_index(roots: list[str]) -> dict[str, list[str]]:
-    """Basename -> every file one of the source roots carries under it.
-
-    A tag names a file the way the prose does (`Plan.java:22`), so the gate has to turn
-    that name into a path; the walk happens once per run because every untraced figure
-    would otherwise repeat it. The same index answers the other half of the question —
-    which type a name is and what file declares it (`named_types`) — because two walks of
-    one tree are two chances to disagree about it.
-    """
-    index: dict[str, list[str]] = {}
-    for root in roots:
-        for folder, _dirs, files in os.walk(root):
-            for name in files:
-                index.setdefault(name, []).append(os.path.join(folder, name))
-    return index
-
-
-def named_types(
-    body: list[str],
-    index: dict[str, list[str]],
-    suffixes: tuple[str, ...],
-    cache: dict[str, str],
-) -> dict[str, set[str]]:
-    """The declared types a fence names, and the files that declare each one.
-
-    A fence names a type by writing it in one of the shapes `_mdfigures.asserted_names`
-    collects — a call, a qualified `Type.member`, a backticked camelCase name — and the
-    declaration index says whether the name is a type at all: `Widget` is looked up as
-    `Widget.java` in the index, and that file is read for its
-    `class`/`interface`/`enum`/`record` line. A name with no such file, or one whose file
-    declares something else, is not a declared type: a page label, a column header and an
-    example object are not, and counting them would invent a finding. A type that is only
-    *mentioned* — `TableFilter[] filters` in a rendered signature — is not one of those
-    shapes either, which is the difference between a drawing that spans two types and a
-    drawing of one type that cites another.
-
-    `cache` holds file text across figures: one tree, one read.
-    """
-    out: dict[str, set[str]] = {}
-    for found in _mdfigures.asserted_names(body):
-        for suffix in suffixes:
-            for path in index.get(f"{found}{suffix}") or []:
-                text = cache.get(path)
-                if text is None:
-                    text = cache[path] = _fsutil.read_text(path)
-                if any(match.group(1) == found for match in DECLARED_CLASS.finditer(text)):
-                    out.setdefault(found, set()).add(path)
-    return out
 
 
 # Why a `源：` row does not speak for the drawing. Two ways, and the words are the report's.

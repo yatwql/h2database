@@ -362,14 +362,16 @@ class RegenerateTest(unittest.TestCase):
         self.assertIn("写 1", out)
         self.assertIn("<!-- 源：pkg/A.java:4-9 -->", self.read())
 
-    def test_the_ascii_form_refuses_a_lead_in_that_names_two_ranges(self):
-        before = "**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 与 `pkg/B.java:1-2`。\n\n```text\n┌───┐\n└───┘\n```\n"
-        self.write(before)
+    def test_a_lead_in_that_names_two_ranges_leaves_the_figure_a_sketch(self):
+        # two coordinates is a choice nobody made, so no range is written; the figure is
+        # still given its statement — the one thing it may not come back without
+        self.write("**图 1-1: 说明**\n\n见 `pkg/A.java:4-9` 与 `pkg/B.java:1-2`。\n\n```text\n┌───┐\n└───┘\n```\n")
         code, out = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out)
-        self.assertIn("no-source-range", out)
-        self.assertIn("写 0", out)
-        self.assertEqual(self.read(), before)
+        self.assertIn("写 1", out)
+        text = self.read()
+        self.assertIn("<!-- 示意：说明（示意画法，不渲染单一源码声明） -->", text)
+        self.assertNotIn("源：", text)
 
     def test_the_ascii_form_moves_a_movable_drawing_under_its_caption(self):
         drawing = "".join(f"行{index}\n" for index in range(24))
@@ -385,9 +387,12 @@ class RegenerateTest(unittest.TestCase):
         first = lines.index("**图 1-1: 甲**")
         self.assertEqual(lines[first + 1], "")
         self.assertEqual(lines[first + 2], "```text")
-        # the lead-in is preserved below the drawing, and the neighbour is untouched
+        # the lead-in is preserved below the drawing, and the neighbour keeps its own
+        # rows; it gains the statement every regenerated figure is given
         self.assertIn("这一段说明读法，见 `pkg/A.java:1-2`。", self.read())
-        self.assertTrue(self.read().endswith(neighbour), self.read())
+        self.assertTrue(self.read().endswith(neighbour.replace(
+            "```text\n", "```text\n<!-- 示意：乙（示意画法，不渲染单一源码声明） -->\n"
+        )), self.read())
         # a forward-looking sentence keeps the drawing below it: moving it would invert
         # the reference the prose makes
         self.assertIn("anchored", out)
@@ -465,13 +470,14 @@ class RegenerateTest(unittest.TestCase):
         self.assertIn("写 0 / 移动 0", out)
         self.assertEqual(self.read(), moved)
 
-    def test_a_figure_whose_text_names_no_range_is_skipped_and_left_alone(self):
-        before = "**图 1-1: 说明**\n\n```text\n┌───┐\n└───┘\n```\n"
-        self.write(before)
+    def test_a_figure_whose_text_names_no_range_is_written_as_a_sketch(self):
+        # no range anywhere around it: the figure still says what it is, because a
+        # regenerated figure must never come back without a statement row (plan-53)
+        self.write("**图 1-1: 说明**\n\n```text\n┌───┐\n└───┘\n```\n")
         code, out = self.run_cli("--regenerate", "--form", "ascii")
         self.assertEqual(code, 0, out)
-        self.assertIn("no-source-range", out)
-        self.assertEqual(self.read(), before)
+        self.assertIn("写 1", out)
+        self.assertIn("<!-- 示意：说明（示意画法，不渲染单一源码声明） -->", self.read())
 
     def test_a_target_pattern_writes_only_the_files_it_selects(self):
         picture = (
@@ -570,6 +576,194 @@ class RegenerateTest(unittest.TestCase):
         with mock.patch("sys.stderr", new_callable=io.StringIO):
             code, _out = self.run_cli("--form", "ascii")
         self.assertEqual(code, 2)
+
+class _TreeBook:
+    """A fixture book with a source tree beside it, as a real book has.
+
+    `[sources].src_main` is `../h2/src/main`, resolved against the book root, so a book
+    built in a subdirectory of the temp dir has its tree in the temp dir too. Nothing is
+    mocked: the writer's own walk of that tree is what the cases judge.
+    """
+
+    TREE = ("class Widget {\n  private int count;\n  void run() {}\n}\n",)
+    PICTURE = "![图 1-1: 甲](assets/diagrams/fig-1-1.svg)"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(os.path.join(self.tmp.name, "book"))
+        self.mod = _fixture.load_module(self.root, "diagram_assets")
+        self.tree = os.path.join(self.tmp.name, "h2", "src", "main", "org", "example")
+        self.java("Widget.java", self.TREE[0])
+        self.chapter = self.at("data/manuscript/ch1-test.md", "# 第1章 测试章节\n")
+        # a second chapter without captions, so a renumbering count is the first one's
+        self.at("data/manuscript/ch2-test.md", "# 第2章 测试章节\n\n正文一段。\n")
+
+    def at(self, rel: str, body: str) -> str:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def java(self, name: str, body: str) -> str:
+        """One source file of the analysed tree: a class the writer may find or fail to."""
+        path = os.path.join(self.tree, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def figure(self, title: str, drawing: str, lead_in: str = "") -> str:
+        """One captioned fence, with the sentence a writer puts above it when they cite one."""
+        prose = f"{lead_in}\n\n" if lead_in else "\n"
+        return f"**图 1-1: {title}**\n{prose}```text\n{drawing}\n```\n"
+
+    def write(self, body: str) -> None:
+        with open(self.chapter, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def read(self) -> str:
+        with open(self.chapter, encoding="utf-8") as handle:
+            return handle.read()
+
+    def run_cli(self, *args: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.stdout", out), mock.patch("sys.stderr", err):
+            code = self.mod.main([*args])
+        return code, out.getvalue(), err.getvalue()
+
+    def asset(self) -> str:
+        return os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
+
+
+class SourceCheckedWriteTest(_TreeBook, unittest.TestCase):
+    """What `--regenerate` asks the source tree before it writes (`plan-53`①②③)."""
+
+    # ── ① 分不清的名字，先问源码 ─────────────────────────────────────────────
+    def test_a_body_naming_a_member_the_tree_lacks_is_refused(self):
+        # the defect of the 13 `figures:` commits: a name nobody could have read here
+        before = self.figure("职责", "┌─────────────────────┐\n│ collectDirtyPages() │\n└─────────────────────┘")
+        self.write(before)
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("collectDirtyPages", err)
+        self.assertIn("图 1-1", err)
+        self.assertEqual(self.read(), before)
+
+    def test_the_svg_form_refuses_the_same_body_instead_of_drawing_it(self):
+        self.write(
+            f"**图 1-1: 职责**\n\n{self.PICTURE}\n<!-- ascii-fallback -->\n\n"
+            "```text\n┌─────────────────────┐\n│ collectDirtyPages() │\n└─────────────────────┘\n```\n"
+        )
+        code, out, err = self.run_cli("--regenerate")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("collectDirtyPages", err)
+        self.assertFalse(os.path.isfile(self.asset()), out)
+
+    def test_a_name_the_tree_spells_is_written(self):
+        self.write(
+            self.figure("职责", "┌──────────────┐\n│ Widget.run() │\n└──────────────┘", "见 `Widget.java:1-3` 一段。")
+        )
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("点名了树里没有的成员", err)
+
+    # ── ② 出处由生成器给出 ──────────────────────────────────────────────────
+    def test_a_traced_drawing_states_its_range_and_nothing_else(self):
+        self.write(
+            self.figure("职责", "┌──────────────┐\n│ Widget.run() │\n└──────────────┘", "见 `Widget.java:1-3` 一段。")
+        )
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        text = self.read()
+        self.assertIn("<!-- 源：Widget.java:1-3 -->", text)
+        self.assertEqual(text.count("源：") + text.count("示意："), 1, text)
+
+    def test_a_drawing_that_spans_classes_is_written_as_a_sketch(self):
+        # one file's range cannot speak for a map across classes: the caption's lead-in
+        # names Widget.java, but the drawing is about two files
+        self.java("Gadget.java", "class Gadget {\n  void open() {}\n}\n")
+        self.write(
+            self.figure(
+                "两个组件的协作",
+                "┌────────────────┐\n│ Widget.run()   │\n│ Gadget.open()  │\n└────────────────┘",
+                "见 `Widget.java:1-3` 一段。",
+            )
+        )
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        text = self.read()
+        self.assertEqual(text.count("源：") + text.count("示意："), 1, text)
+        self.assertIn("示意：两个组件的协作", text)
+        self.assertNotIn("源：", text)
+
+    def test_a_statement_row_a_person_wrote_is_replaced(self):
+        # 7-2 carried a `源：` row rendering no part of it; the writer states the source
+        # from what it knows, so the row a person guessed does not survive a regeneration
+        self.java("Gadget.java", "class Gadget {\n  void open() {}\n}\n")
+        self.write(
+            self.figure(
+                "两个组件的协作",
+                "┌────────────────┐\n│ Widget.run()   │\n│ Gadget.open()  │\n└────────────────┘",
+                "见 `Widget.java:1-3` 一段。",
+            ).replace(
+                "```text\n",
+                "```text\n<!-- 源：Gadget.java:82-82 -->\n",
+            )
+        )
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("Gadget.java:82-82", self.read())
+
+    # ── ③ 声明行也受列宽预算约束 ──────────────────────────────────────────
+    def test_a_statement_row_is_shortened_to_the_column_budget(self):
+        mdutil = importlib.import_module("lib._mdutil")
+        # the gate's own number, read the way the gate reads it
+        budget = int(importlib.import_module("lib._config").THRESHOLDS["ascii_max_cols"])
+        title = "很长的图题" * 12  # 120 columns as a title: the row would be twice the budget
+        self.write(self.figure(title, "┌───┐\n└───┘"))
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        text = self.read()
+        self.assertIn("示意：", text)
+        rows = text.split("```text\n", 1)[1].split("\n```", 1)[0].split("\n")
+        over = [row for row in rows if mdutil.display_width(row) > budget]
+        self.assertEqual(over, [], text)
+
+
+class GeneratedNumberingTest(_TreeBook, unittest.TestCase):
+    """④ 插删一张图之后，编号与引用由工具接手，不靠人手改."""
+
+    def test_deleting_a_figure_renumbers_the_rest_and_its_references(self):
+        three = (
+            "**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n\n"
+            "**图 1-2: 乙**\n\n```text\n┌──┐\n└──┘\n```\n\n"
+            "**图 1-3: 丙**\n\n```text\n┌──┐\n└──┘\n```\n\n如图 1-3 所示，丙。\n"
+        )
+        self.write(three)
+        # the author deletes the middle figure and its drawing; every number after it
+        # shifts, and the prose that pointed at 1-3 now points at 1-2
+        self.write(three.replace("**图 1-2: 乙**\n\n```text\n┌──┐\n└──┘\n```\n\n", ""))
+        code, out, err = self.run_cli("--regenerate", "--form", "ascii")
+        self.assertEqual(code, 0, out + err)
+        text = self.read()
+        self.assertIn("**图 1-2: 丙**", text)
+        self.assertIn("如图 1-2 所示，丙。", text)
+        self.assertNotIn("图 1-3", text)
+        # nothing is left pointing at a figure the chapter no longer has
+        self.assertEqual(sorted(_captions(text)), ["1-1", "1-2"], text)
+
+
+def _captions(text: str) -> set[str]:
+    """The figure numbers a chapter's captions carry: the reading the numbering is about."""
+    util = importlib.import_module("lib._mdutil")
+    found = set()
+    for line in text.split("\n"):
+        match = util.FIGURE_CAPTION_RE.match(line.strip())
+        if match:
+            found.add(match.group(1))
+    return found
 
 
 if __name__ == "__main__":

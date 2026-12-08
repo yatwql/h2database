@@ -171,6 +171,124 @@ class DocsArchiveCliTest(unittest.TestCase):
         self.assertIn("error:", buffer.getvalue())
 
 
+JAVA_WIDGET = """package org.example;
+
+/**
+ * A tiny widget with a name.
+ */
+public class Widget {
+    public String describe() {
+        return "widget";
+    }
+}
+"""
+
+JAVA_ENGINE = """package org.example.core;
+
+/**
+ * The engine that drives the widget.
+ */
+public class Engine {
+    public int run() {
+        return 1;
+    }
+}
+"""
+
+
+class SourceDigestTest(unittest.TestCase):
+    """What the digest read, not the version it was told: plain directory, no git."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.tree = os.path.join(self.tmp.name, "src-tree")
+        for rel, text in (
+            ("org/example/Widget.java", JAVA_WIDGET),
+            ("org/example/core/Engine.java", JAVA_ENGINE),
+        ):
+            self.rewrite(rel, text)
+        self.declare(version="2.5.259-SNAPSHOT")
+        self.digest = _fixture.load_module(self.root, "digest")
+        self.state = _fixture.load_module(self.root, "_source_state")
+
+    def declare(self, **sources) -> None:
+        """Point the book at this tree before the modules read the policy."""
+        path = os.path.join(self.root, "data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["sources"].update({"src_main": self.tree, **sources})
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+
+    def rewrite(self, rel: str, text: str) -> None:
+        path = os.path.join(self.tree, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def identity(self) -> str:
+        return self.digest.digest(self.tree)["source_digest"]
+
+    def test_one_changed_file_changes_the_digest(self):
+        # a plain directory: no repository to believe, the bytes are the identity
+        self.assertFalse(os.path.isdir(os.path.join(self.tree, ".git")))
+        first = self.identity()
+        self.assertRegex(first, r"^[0-9a-f]{8}$")
+        self.rewrite("org/example/Widget.java", JAVA_WIDGET.replace('"widget"', '"gadget"'))
+        self.assertNotEqual(first, self.identity())
+
+    def test_two_runs_without_an_edit_agree_even_when_the_mtimes_move(self):
+        first = self.identity()
+        for base, _dirs, files in os.walk(self.tree):
+            for name in files:
+                os.utime(os.path.join(base, name), (1_000_000, 1_000_000))
+        self.assertEqual(first, self.identity())
+
+    def test_the_rows_are_sorted_not_taken_in_the_order_they_come(self):
+        module = _fixture.load_module(self.root, "_source_digest")
+        paths = [
+            os.path.join(base, name) for base, _dirs, files in os.walk(self.tree) for name in files
+        ]
+        self.assertEqual(
+            module.tree_digest(self.tree, paths),
+            module.tree_digest(self.tree, list(reversed(paths))),
+        )
+
+    def test_a_tree_with_nothing_read_is_not_given_an_identity(self):
+        module = _fixture.load_module(self.root, "_source_digest")
+        self.assertEqual(module.tree_digest(self.tree, []), "")
+        # a file the walk listed but the read failed on was not read
+        self.assertEqual(
+            module.tree_digest(self.tree, [os.path.join(self.tree, "org/gone.java")]), ""
+        )
+
+    def test_a_declared_version_that_never_moves_still_reports_the_tree_as_moved(self):
+        current = os.path.join(self.root, "data", "state", "source-inventory.json")
+        previous = os.path.join(self.root, "data", "state", "source-inventory.prev.json")
+        os.makedirs(os.path.dirname(current), exist_ok=True)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.digest.main(["--root", self.tree, "--out", current]), 0)
+        with open(current, encoding="utf-8") as fh:
+            before = json.load(fh)
+        self.assertEqual(before["source_version"], "2.5.259-SNAPSHOT")
+        self.rewrite("org/example/Widget.java", JAVA_WIDGET.replace('"widget"', '"gadget"'))
+        with redirect_stdout(buffer):
+            self.assertEqual(self.digest.main(["--root", self.tree, "--out", current]), 0)
+        with open(current, encoding="utf-8") as fh:
+            after = json.load(fh)
+        # the declaration and every total the older comparison reads stay put
+        self.assertEqual(after["source_version"], before["source_version"])
+        self.assertEqual(after["totals"], before["totals"])
+        self.assertNotEqual(after["source_digest"], before["source_digest"])
+        line, changed = self.state.change_line(current, previous)
+        self.assertTrue(changed)
+        self.assertIn(before["source_digest"], line)
+        self.assertIn(after["source_digest"], line)
+
+
 class WordUnionTest(unittest.TestCase):
     """The union of several word lists, in order and without repeats."""
 

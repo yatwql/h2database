@@ -4,8 +4,9 @@
 `digest.py` keeps the previous inventory beside the current one. Comparing the two
 answers two different questions:
 
-* did anything change at all — a byte comparison is enough for that, and it is what
-  the chapter renderer asks before refreshing fact blocks;
+* did anything change at all — the inventory's recorded content identity
+  (`source_digest`) answers that, and it is what the chapter renderer asks before
+  refreshing fact blocks;
 * what changed — added and removed packages, and how the totals moved. That is the
   part a person needs before deciding to re-run the analysis: "the source tree
   changed" says nothing about whether it was one file or one subsystem.
@@ -55,6 +56,11 @@ def source_version() -> str:
     except _config.ConfigError:
         return ""
     return resolved if isinstance(resolved, str) and resolved != "unknown" else ""
+
+
+def content_identity(payload: dict[str, Any]) -> str:
+    """The content identity an inventory records, '' for one that predates the record."""
+    return str(payload.get("source_digest") or "")
 
 
 def diff(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -115,6 +121,12 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
 
     Both paths are arguments on purpose: this module must not hold a configuration of
     its own, or a caller that switched books would read the previous one's state.
+
+    The verdict is the recorded content identity (`source_digest`) when both
+    inventories carry one: it moves when the bytes move, and stays put when only an
+    mtime or the tool version did. An inventory written before that record existed has
+    none, so the older comparison stands — byte equality first, then the fields the
+    digest wrote (packages, files, lines) — and both are reported the same way.
     """
 
     if not os.path.isfile(previous):
@@ -123,9 +135,16 @@ def change_line(current: str, previous: str) -> tuple[str, bool]:
         same = _fsutil.read_text(previous) == _fsutil.read_text(current)
     except OSError:
         return "源码清单：上次记录不可读，按已变化处理", True
-    if same:
-        return "源码清单：与上次一致（源码树无变化，事实块不应变）", False
-    moved = diff(load(previous), load(current))
+    old, new = load(previous), load(current)
     when = _stamp(previous)
     tail = f"，上次分析 {when}" if when else ""
-    return f"源码清单：已变化（{summary(moved)}{tail}）", True
+    before, after = content_identity(old), content_identity(new)
+    if before and after:
+        if before == after:
+            return f"源码清单：与上次一致（内容身份 {after} 未变，事实块不应变）", False
+        moved = summary(diff(old, new))
+        return f"源码清单：已变化（内容身份 {before} → {after}，{moved}{tail}）", True
+    if same:
+        return "源码清单：与上次一致（源码树无变化，事实块不应变）", False
+    moved = summary(diff(old, new))
+    return f"源码清单：已变化（{moved}{tail}）", True

@@ -149,6 +149,85 @@ class VersionConsistencyTest(unittest.TestCase):
             self.assertIn(key, payload)
 
 
+class SourceStampTest(unittest.TestCase):
+    """The readings say which bytes they were taken against; a miss is reported, not red."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        # a declared version is the item's premise: it stays put while the tree moves
+        self.declare("2.5.259-SNAPSHOT")
+        self.mod = _fixture.load_module(self.root, "version_consistency")
+
+    def declare(self, version: str) -> None:
+        path = os.path.join(self.root, "data", "config", "base.json")
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["sources"]["version"] = version
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+
+    def inventory(self, payload: dict) -> None:
+        path = os.path.join(self.root, "data", "state", "source-inventory.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def merged(self, manifest: str) -> None:
+        path = os.path.join(self.root, "dist", "test-book.md")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(manifest + "\n\n# 第1章 测试\n")
+
+    def run_main(self, *args: str):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(list(args))
+        return code, buffer.getvalue()
+
+    def test_an_inventory_without_the_stamp_is_reported_and_does_not_fail(self):
+        self.inventory({"source_version": "2.5.259-SNAPSHOT"})
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out[-400:])
+        self.assertIn("缺戳", out)
+        self.assertIn("warn", out)
+        self.assertIn("三个版本一致", out)
+
+    def test_an_inventory_with_the_stamp_is_not_reported(self):
+        self.inventory({"source_version": "2.5.259-SNAPSHOT", "source_digest": "3f9a1c2e"})
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out[-400:])
+        self.assertNotIn("缺戳", out)
+        self.assertNotIn("戳不一致", out)
+
+    def test_a_book_with_no_inventory_is_not_missing_a_stamp(self):
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out[-400:])
+        self.assertNotIn("缺戳", out)
+
+    def test_a_reading_taken_from_another_tree_is_reported_not_failed(self):
+        self.inventory({"source_version": "2.5.259-SNAPSHOT", "source_digest": "3f9a1c2e"})
+        self.merged(
+            f"<!-- versions: tool={self.mod._config.versions()['tool']} "
+            f"source=2.5.259-SNAPSHOT@8a1b2c3d doc={self.mod._config.versions()['doc']} -->"
+        )
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out[-400:])
+        self.assertIn("戳不一致", out)
+
+    def test_a_stamped_reading_of_the_same_tree_passes_silently(self):
+        self.inventory({"source_version": "2.5.259-SNAPSHOT", "source_digest": "3f9a1c2e"})
+        self.merged(
+            f"<!-- versions: tool={self.mod._config.versions()['tool']} "
+            f"source=2.5.259-SNAPSHOT@3f9a1c2e doc={self.mod._config.versions()['doc']} -->"
+        )
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out[-400:])
+        self.assertNotIn("戳不一致", out)
+        self.assertNotIn("manifest", out)
+
+
 class RenderedCoverTest(unittest.TestCase):
     """The cover names the version by token; the number judged is the rendered one."""
 

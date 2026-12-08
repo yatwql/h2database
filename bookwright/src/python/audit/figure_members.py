@@ -29,8 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from audit import figure_facts
-from lib import _config, _errors, _fsutil, _mdfigures
+from lib import _config, _errors, _fsutil, _mdfigures, figurenames
 
 # What counts as a name the drawing points at: a capitalised type, a camelCase member,
 # a dotted `Type.member`, or anything in a code span. Words a drawing uses for layout
@@ -43,25 +42,10 @@ WORD_RE = _mdfigures.WORD_RE
 def source_names(roots: list[str]) -> set[str]:
     """Every identifier the source tree spells anywhere: declarations, calls, imports.
 
-    The vocabulary, not the declaration table. A drawing naming `FileChannel` is claiming
-    the book's code uses it, and the code does — the question here is whether a name
-    exists in this tree at all, not where it is declared.
+    The vocabulary is `lib/figurenames.source_names`, so the audit and the writer
+    (`manuscript/diagram_assets.py --regenerate`) ask one tree what it spells.
     """
-    names: set[str] = set()
-    for root in roots:
-        for folder, _dirs, files in os.walk(root):
-            for name in files:
-                if not name.endswith(".java"):
-                    continue
-                path = os.path.join(folder, name)
-                try:
-                    with open(path, encoding="utf-8", errors="replace") as handle:
-                        text = handle.read()
-                except OSError:
-                    continue
-                names |= set(WORD_RE.findall(text))
-                names |= figure_facts.declarations(text.split("\n"))
-    return names
+    return figurenames.source_names(roots)
 
 
 def figure_names(body: list[str]) -> set[str]:

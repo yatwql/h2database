@@ -27,7 +27,17 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, figurequality, svgfigures
+from lib import (
+    _config,
+    _errors,
+    _fsutil,
+    _mdfigures,
+    _mdutil,
+    figurenames,
+    figurenumbers,
+    figurequality,
+    svgfigures,
+)
 
 # The judgements and the manuscript enumeration live in `lib/figurequality.py`; this
 # module is the command that reaches them, so they are imported back under the names
@@ -42,8 +52,10 @@ from lib.figurequality import (
     lead_in_kind,
     manuscript_files,
     pairs,
+    picture_asset,
     picture_follows,
     recorded_form,
+    states_by_figure,
     switch_problems,
 )
 
@@ -435,67 +447,11 @@ FORMS = ("svg", "ascii")
 SKIP_DETAIL_LIMIT = 20
 
 
-def picture_asset(lines: list[str], index: int, stop: int) -> str:
-    """The asset path the caption's picture line names, or "" when it carries none."""
-    for row in lines[index + 1 : stop]:
-        if not _mdfigures.IMAGE_FIGURE_RE.match(row):
-            continue
-        found = _mdutil.LINK_RE.search(row)
-        if found:
-            return found.group(2).strip()
-    return ""
-
-
-def states_by_figure() -> dict[tuple[str, str], str]:
-    """Each caption's state, keyed by (chapter, figure): the machine, looked up."""
-    return {
-        (entry["file"], entry["figure"]): state
-        for state, entries in figure_states().items()
-        for entry in entries
-    }
-
-
-def figure_range(
-    lines: list[str], caption: int, start: int, body: list[str]
-) -> tuple[str, int, int] | None:
-    """The range to write into a fence: the row it declares, else the one it is given.
-
-    A fence that already carries `<!-- 源：… -->` keeps it, so a second run is a no-op and
-    a range a person wrote by hand is honoured. A fence without one takes the range its
-    caption, the paragraph above it or the lead-in names — never a per-row citation out
-    of the drawing: those say where one row came from, and `audit/figure_facts.py` trusts
-    a tag as "what this figure renders".
-    """
-    declared = _mdfigures.provenance_row(body)
-    if declared is not None:
-        return declared
-    candidate, _reason = _mdfigures.candidate_range(
-        lines, caption, start, tuple(_config.source_suffixes())
-    )
-    return candidate
-
-
-def ascii_body(body: list[str], provenance: tuple[str, int, int]) -> list[str]:
-    """The rows a rewritten fence carries: provenance, then the drawing, then omissions.
-
-    The drawing is the source of truth and stays as it is; only the two statement lines
-    move to where a reader looks for them. Over a body this function already produced it
-    returns the same rows, which is what makes a second pass a no-op rather than a churn.
-    """
-    drawing = [row for row in body if not _mdfigures.statement_row(row)]
-    while drawing and not drawing[0].strip():
-        drawing.pop(0)
-    while drawing and not drawing[-1].strip():
-        drawing.pop()
-    omissions = [row for row in body if _mdfigures.carries_omission(row)]
-    return [_mdfigures.source_tag(*provenance), *drawing, *omissions]
-
-
 def _report(written: int, moved: int | None, skips: list[tuple[str, str, str]]) -> None:
     """One summary line, then the skips themselves: a skip is a statement, not a failure.
 
-    A skip is one statement about one action, so a figure can appear in two counts (a
-    body that named no range, and a fence that may not be moved).
+    A skip is one statement about one action, so a figure can appear in two counts (a body
+    the state machine calls a table or a listing, and a fence that may not be moved).
     """
     parts = [f"写 {written}"] + ([f"移动 {moved}"] if moved is not None else [])
     counts = _mdfigures.skip_counts(skips)
@@ -505,6 +461,30 @@ def _report(written: int, moved: int | None, skips: list[tuple[str, str, str]]) 
         print(f"  跳过 图 {figure} {name} — {reason}")
     if len(skips) > SKIP_DETAIL_LIMIT:
         print(f"  …… 另有 {len(skips) - SKIP_DETAIL_LIMIT} 条在汇总里计数，未逐条列出")
+
+
+def source_tree() -> figurenames.SourceTree | None:
+    """The book's tree, or None when it declares none a run can read — and said out loud.
+
+    A writer with no tree has nothing to refuse a name with; a run that kept quiet about
+    it would read as a clean check, which is how the figures naming members the tree never
+    had got written (`rf-245`). What a refusal means is `lib/figurenames.py`'s.
+    """
+    tree = figurenames.SourceTree.of_book()
+    if tree is None:
+        print("  成员名校验跳过：这本书没有可读的源码树")
+    return tree
+
+
+def unknown_members(
+    tree: figurenames.SourceTree | None, figure: str, body: list[str]
+) -> bool:
+    """Whether the fence names a member this tree never declares; reports it when it does."""
+    absent = tree.absent(body) if tree else []
+    if not absent:
+        return False
+    print(f"error: 图 {figure}: 正文点名了树里没有的成员：{'、'.join(absent)}", file=sys.stderr)
+    return True
 
 
 def regenerate_svg(target: str | None = None, paths: bool = False) -> int:
@@ -518,6 +498,7 @@ def regenerate_svg(target: str | None = None, paths: bool = False) -> int:
     """
     written = failed = 0
     skips: list[tuple[str, str, str]] = []
+    tree = source_tree()
     for chapter in manuscript_files(target):
         name = os.path.basename(chapter)
         lines = _fsutil.read_text(chapter).split("\n")
@@ -533,6 +514,9 @@ def regenerate_svg(target: str | None = None, paths: bool = False) -> int:
             asset = picture_asset(lines, index, fence[0])
             if not asset:
                 skips.append(("no-image-line", figure, name))
+                continue
+            if unknown_members(tree, figure, fence[2]):
+                failed += 1
                 continue
             item = {"figure": figure, "asset": asset, "body": "\n".join(fence[2])}
             try:
@@ -562,11 +546,10 @@ def regenerate_ascii(target: str | None = None) -> int:
     Two things happen per caption, and both are stated rather than invented: the body is
     re-emitted with the source range it declares, and a drawing the state machine calls
     `movable` is moved up under its caption so a reader meets the picture where the
-    numbering says it is. A fence that declares no range takes the one its caption, the
-    paragraph above it or its lead-in names (`_mdfigures.candidate_range`), so a rewritten
-    figure is never born untraced; a figure whose surroundings name none, or name two, is
-    left untouched and reported — a remainder is not a failure, and a coordinate drawn
-    from an ambiguous paragraph is a claim nobody checked. Only the prose changes place:
+    numbering says it is. The statement row is written here rather than kept from the
+    manuscript (`_mdfigures.figure_rows`): the range the fence declares, the one its
+    surroundings name, or the sketch it is when neither speaks for the drawing. Only the
+    prose changes place:
     the picture line and the fallback marker above the fence travel with the drawing,
     untouched. A block
     the machine calls something else (a bridge paragraph, a listing) is never
@@ -576,6 +559,7 @@ def regenerate_ascii(target: str | None = None) -> int:
     states = states_by_figure()
     written = moved = failed = 0
     skips: list[tuple[str, str, str]] = []
+    tree = source_tree()
     for chapter in manuscript_files(target):
         name = os.path.basename(chapter)
         lines = _fsutil.read_text(chapter).split("\n")
@@ -592,15 +576,15 @@ def regenerate_ascii(target: str | None = None) -> int:
                 skips.append((reason, figure, name))
                 continue
             start, end, body = fence
-            provenance = figure_range(lines, index, start, body)
-            if provenance is None:
-                skips.append(("no-source-range", figure, name))
-            else:
-                rows = ascii_body(body, provenance)
-                if rows != body:
-                    lines[start + 1 : end] = [*rows, lines[end - 1]]
-                    end = start + len(rows) + 2
-                    written += 1
+            if unknown_members(tree, figure, body):
+                failed += 1
+                continue
+            across = bool(tree and tree.spans_types(body))
+            rows = _mdfigures.figure_rows(lines, index, start, body, across)
+            if rows != body:
+                lines[start + 1 : end] = [*rows, lines[end - 1]]
+                end = start + len(rows) + 2
+                written += 1
             prefix = lines[index + 1 : start]
             anchor = [row for row in prefix if _switches_form(row)]
             between = [row for row in prefix if not _switches_form(row)]
@@ -628,10 +612,22 @@ def regenerate_ascii(target: str | None = None) -> int:
 
 
 def regenerate(target: str | None = None, form: str = "svg", paths: bool = False) -> int:
-    """Rewrite every figure in one form: SVG assets, or the ASCII blocks themselves."""
+    """Rewrite every figure in one form, then keep the book's numbering honest.
+
+    A figure inserted or deleted shifts every number after it, and the references to them
+    are prose in whichever chapter quotes them — `ef921d71d2` edited eleven files by hand
+    for one figure. The pass is `lib/figurenumbers.py`, the one `renumber_figures.py` runs,
+    and it is book-wide: the reference that has to follow a renumbered figure is in the
+    chapter quoting it, not in the one this run rewrote. A book already numbered 1…N is
+    written to nowhere.
+    """
     if form == "ascii":
-        return regenerate_ascii(target)
-    return regenerate_svg(target, paths=paths)
+        code = regenerate_ascii(target)
+    else:
+        code = regenerate_svg(target, paths=paths)
+    report = figurenumbers.renumber(write=True)
+    print(figurenumbers.summary(report, True))
+    return code or (0 if report["verified"] else 1)
 
 
 ACTIONS = (

@@ -9,6 +9,10 @@ per-language totals.
 Produces ``state/source-inventory.json`` in the book's state for the later stages
 (outline planning, chapter rendering, coverage audits).
 
+``source_digest`` is the content identity of what this run read
+(`lib/_source_digest.py`): ``source_version`` is the tree's own label and stays put
+while its files change, that value does not.
+
 Usage:
   python digest.py                       # digest the configured tree
   python digest.py --language python     # force one language
@@ -25,7 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ingest import languages
-from lib import _config, _errors, _fsutil, _log, _source_state
+from lib import _config, _errors, _fsutil, _log, _source_digest, _source_state
 
 LOG = _log.get_logger("ingest")
 
@@ -51,6 +55,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
     merged: dict = {
         "root": os.path.abspath(root),
         "source_version": _config.source_version(root),
+        "source_digest": "",
         "tool_version": _config.tool_version(),
         "languages": langs,
         "invariant_words": [],
@@ -59,9 +64,13 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
         "packages": {},
     }
     multi = len(langs) > 1
+    # what the analyzers below actually read: two languages never share a suffix, and
+    # the set keeps one file from entering the identity twice if they ever do
+    read: set[str] = set()
     for lang in langs:
         analyzer = languages.get(lang)
         inventory = analyzer.analyze(root)
+        read.update(analyzer.discover(root))
         merged["by_language"][lang] = inventory["totals"]
         merged["invariant_words"] = _words(
             [merged["invariant_words"], inventory.get("invariant_words") or []]
@@ -79,6 +88,7 @@ def digest(root: str, selected: list[str] | None = None) -> dict:
             inventory["totals"]["files"],
             inventory["totals"]["lines"],
         )
+    merged["source_digest"] = _source_digest.tree_digest(root, read)
     return merged
 
 
