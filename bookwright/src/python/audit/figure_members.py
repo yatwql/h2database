@@ -40,8 +40,25 @@ MEMBER_RE = re.compile(r"\b[a-z][A-Za-z0-9_]*[A-Z][A-Za-z0-9_]*\b")
 CODE_SPAN_RE = re.compile(r"`([^`]+)`")
 WORD_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 NOT_A_NAME = {
-    "YES", "NO", "TRUE", "FALSE", "NULL", "SELECT", "INSERT", "UPDATE", "DELETE",
-    "WHERE", "FROM", "JOIN", "ORDER", "GROUP", "BY", "LIMIT", "AND", "OR", "NOT",
+    "YES",
+    "NO",
+    "TRUE",
+    "FALSE",
+    "NULL",
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "WHERE",
+    "FROM",
+    "JOIN",
+    "ORDER",
+    "GROUP",
+    "BY",
+    "LIMIT",
+    "AND",
+    "OR",
+    "NOT",
 }
 
 
@@ -98,12 +115,17 @@ def check(roots: list[str], manuscripts: list[str], known: set[str]) -> dict:
     """Per figure: the names it points at that the tree never declares."""
     rows: list[dict] = []
     missing: dict[str, list[str]] = {}
+    sketches: dict[str, str] = {}
     figures = 0
     for path in manuscripts:
         name = _config.manuscript_rel(path)
         lines = _fsutil.read_text(path).split("\n")
         for block in _mdfigures.figure_blocks(lines):
             figures += 1
+            stated = _mdfigures.conceptual_row(block["body"])
+            if stated is not None:
+                sketches[block["figure"]] = stated
+                continue
             absent = sorted(figure_names(block["body"]) - known)
             if absent:
                 missing[block["figure"]] = absent
@@ -121,7 +143,13 @@ def check(roots: list[str], manuscripts: list[str], known: set[str]) -> dict:
         total = len(_mdfigures.figure_blocks(_fsutil.read_text(path).split("\n")))
         if total:
             chapters[name] = {"figures": total, "with_absent": 0, "names": 0}
-    return {"figures": figures, "rows": rows, "missing": missing, "chapters": chapters}
+    return {
+        "figures": figures,
+        "rows": rows,
+        "missing": missing,
+        "sketches": sketches,
+        "chapters": chapters,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -143,7 +171,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1 if report["rows"] else 0
-    print(f"图 {report['figures']} 张 · 点名了树里不存在标识符的 {len(report['rows'])} 张")
+    print(
+        f"图 {report['figures']} 张 · 点名了树里不存在标识符的 {len(report['rows'])} 张"
+        f" · 声明为示意 {len(report['sketches'])} 张"
+    )
     for name in sorted(report["chapters"]):
         entry = report["chapters"][name]
         print(f"  {name:38} 图 {entry['figures']:3} · 有不存在名 {entry['with_absent']:3}")

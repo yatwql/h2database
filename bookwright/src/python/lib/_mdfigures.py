@@ -120,7 +120,34 @@ def statement_row(line: str) -> bool:
     of the asset comparison drop these rows, so a rewrite of the block cannot put them
     out of step with the asset drawn from it.
     """
-    return source_range(line) is not None or carries_omission(line)
+    return (
+        source_range(line) is not None
+        or carries_omission(line)
+        or carries_conceptual(line)
+    )
+
+
+CONCEPTUAL_RE = re.compile(r"<!--\s*示意：\s*(.+?)\s*-->")
+
+
+def carries_conceptual(line: str) -> bool:
+    """Whether a row says the drawing is a sketch, not a rendering of some declarations.
+
+    A sequence diagram across eight classes, or a byte layout written to explain an idea,
+    renders no range of the source — demanding a `源：` row of it produces a wrong one. The
+    row is written by a person who checked the drawing, and it is a claim like any other:
+    `示意：` plus what the drawing explains.
+    """
+    return bool(CONCEPTUAL_RE.search(line))
+
+
+def conceptual_row(body: list[str]) -> str | None:
+    """The sketch statement a fence body carries, or None."""
+    for row in body:
+        found = CONCEPTUAL_RE.search(row)
+        if found:
+            return found.group(1)
+    return None
 
 
 COMMENT_ROW_RE = re.compile(r"^\s*<!--\s*(.*?)\s*-->\s*$")

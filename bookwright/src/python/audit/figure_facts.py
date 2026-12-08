@@ -147,11 +147,15 @@ def check(roots: list[str], manuscripts: list[str]) -> dict:
     missing: list[dict] = []
     untraced: list[dict] = []
     unreadable: list[dict] = []
+    sketches: list[dict] = []
     index = file_index(roots)
     total = 0
     for path in manuscripts:
         for fig in figures(_fsutil.read_text(path), os.path.basename(path)):
             total += 1
+            if _mdfigures.conceptual_row(fig["body"]) is not None:
+                sketches.append({"figure": fig["figure"], "path": fig["path"]})
+                continue
             if not fig["source"]:
                 untraced.append({"figure": fig["figure"], "path": fig["path"], "line": fig["line"]})
                 continue
@@ -185,6 +189,7 @@ def check(roots: list[str], manuscripts: list[str]) -> dict:
         "missing": missing,
         "untraced": untraced,
         "unreadable": unreadable,
+        "sketches": sketches,
     }
 
 
