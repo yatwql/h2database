@@ -97,6 +97,14 @@ class BoxParseTest(unittest.TestCase):
         found = self.mod.boxes(drawn)
         self.assertEqual([(b.top, b.kind) for b in found], [(2, "closed")])
 
+    def test_a_fork_row_over_a_box_of_its_own_width_is_no_box(self):
+        # the corners of an elbow row can land exactly on the columns of the box below it;
+        # that box's bottom is still its own, so the elbow closes on nothing (rf-253)
+        drawn = ["┌──┴──┐", "│     │", "┌─────┐", "│     │", "└─────┘"]
+        found = self.mod.boxes(drawn)
+        self.assertEqual([(b.top, b.kind) for b in found], [(2, "closed")])
+        self.assertEqual(self.mod.defects(drawn), [])
+
     def test_a_ragged_box_without_junctions_is_still_reported(self):
         found = self.mod.defects(["┌───┐", "│   │", "└────┘"])
         self.assertEqual([b.kind for b in found], ["skewed"])

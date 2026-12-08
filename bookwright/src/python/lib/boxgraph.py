@@ -101,8 +101,16 @@ def _bottom_edge(
     owns is that box's bottom, and taking it reports a skewed box in a drawing that is
     correct. A fork whose own columns are closed still gets its edge, which is how a box
     that receives a stem and closes at a different column stays reported.
+
+    The same ownership test applies to `own`: an elbow row whose two corners happen to sit
+    on the columns of a box further down would otherwise read as closed on that box's
+    bottom, and the elbow would stop looking like what it is.
     """
-    own = [b for b in bottoms if b[0] > box.top and b[1] == box.left and b[2] == box.right]
+    own = [
+        b
+        for b in bottoms
+        if b[0] > box.top and b[1] == box.left and b[2] == box.right and not _claimed(tops, box, b)
+    ]
     column = [b for b in bottoms if b[0] > box.top and b[1] == box.left]
     unclaimed = [b for b in column if not _claimed(tops, box, b)]
     if fork:

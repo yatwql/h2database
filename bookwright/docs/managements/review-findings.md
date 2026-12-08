@@ -19,7 +19,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 6 项：H1 4 项（**rf-246**、**rf-245**、**rf-253**、**rf-254**）、
+现在在办 4 项：H1 2 项（**rf-246**、**rf-245**）、
 H2 2 项（**rf-193**、**rf-186**，都卡在外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -32,8 +32,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-246 | **图注与围栏配对系统性错位，并有未配图的围栏**：`ch7` 里有 18 个 ```text 围栏没有图注，某个图注正下方是别人的图；门禁按「图注拥有哪块围栏」配对，配错时不报错 | 用 `_mdfigures.owned_fence` 出一份逐章错位清单（图注下方围栏与图注内容不符、无主围栏），错位处补图注或补图；错位属于内容缺陷，不是排版偏好。【进展】ch7 的 79 个图注已配对 52 → 60；`code-fence` 12 → 8、`no-fence` 15 → 11：7-33/48/71/74 认回自己的图，7-43/44/64/69 的图注提到图上方。余下 11+8 个图注与 15 个含框线的无主围栏对不上号，属「补图或重画」的内容决策，与 rf-245 同一类 | 依据：重画 `ch7` 四图时逐块核对所得 | 待处理 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：`appendix-a` 18 张图里 12 张无法给出可信出处，其中 `acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`，示例字节布局是编的；全书放宽到「围栏内任意驼峰词」有 125 张图点名了不存在的标识符（门禁判据本身 45 张）（`audit/figure_members.py` 逐章读数） | 先构图库的分类：画的不是本树 API 的图（示意/示例）与画错 API 的图分开；后者按源码重画，前者不再要求出处。出处的补齐以图忠实为前提。【进展】分类已完成（`docs/plan/figure-provenance/README.md`，133 张：示意/示例 58、画错 API 62、待判 9、忠实缺出处 4；门禁 45 张、放宽到「围栏内任意驼峰词」125 张）；`appendix-a` 12 张无出处的已逐张定性并给出真名与 file:line（如 `IndexCond`→`IndexCondition`）。余下是 62 张「画错 API」的按源重画与 9 张待判，逐章分批 | 依据：`audit/figure_members.py` 的逐章表与 `appendix-a` 的逐图核对 | 待处理 |
 
-| rf-253 | **分叉行升为框顶时有一段旁路**：`_bottom_edge(..., fork=True)` 里 `own` 先短路，若肘行两角恰好与下方某框同列，肘会被当成一个「已闭合」的框，真实歪框的邻居反而被它借走底边 | 给 `own` 也加「更近的框已认领则不算」的判断，或者在文档里写清这条旁路为什么不会藏缺陷，并用一条用例钉住 | 依据：复审读 `lib/boxgraph.py` 的 `_claimed`/`_bottom_edge` 两条取边路径所得 | 待处理 |
-| rf-254 | **图 6-87 与 Join 树仍带着空白折叠后的残形**：`NodeA [MBR=(0,0,5,6)]    NodeB …` 停在 0 列、`/` 在 21 列，`/       \   /   NodeR1 NodeR2 …` 一行里挂了两层树，读者按图读会串行 | 按 6-87 的其余部分同样的折行规则重新排一次（每行一个节点、父子连线单独一行），不改图的语义 | 依据：复审对 `ch6-3` 图 6-87 逐行核对所得 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -72,6 +70,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-254 | **图 6-87 与 Join 树仍带着空白折叠后的残形**：`NodeA [MBR=(0,0,5,6)]    NodeB …` 停在 0 列、`/` 在 21 列，`/       \   /   NodeR1 NodeR2 …` 一行里挂了两层树，读者按图读会串行 | 按 6-87 的其余部分同样的折行规则重新排一次（每行一个节点、父子连线单独一行），不改图的语义 | **已修复 2026-12-08**：图 6-87 的两处残形按「每行一个节点、父子连线单独一行」重排——范围查询的节点树四个叶节点各自成行、两处父节点居中于子节点之上；空间连接的两棵树由「一行挂两层」拆成 `Root → Node → Leaf` 三行、两组各带自己的连线行。语义未改（对象编号、MBR、剪枝步骤原样）。`structure` 重建后判绿（42035 = 42030 + 5 行新增），框线警告仍 7 = 已登记 7 | 依据：复审对 `ch6-3` 图 6-87 逐行核对所得 | 已修复 |
+| rf-253 | **分叉行升为框顶时有一段旁路**：`_bottom_edge(..., fork=True)` 里 `own` 先短路，若肘行两角恰好与下方某框同列，肘会被当成一个「已闭合」的框，真实歪框的邻居反而被它借走底边 | 给 `own` 也加「更近的框已认领则不算」的判断，或者在文档里写清这条旁路为什么不会藏缺陷，并用一条用例钉住 | **已修复 2026-12-08**：`own` 也问 `_claimed`，肘行两角与下方某框同列时不再把那个框的底边当成自己的（`fork=True` 走 `own or unclaimed or [None]`，于是肘不再成框）；模块说明写明这条判据对 `own` 同样适用。用例 `test_a_fork_row_over_a_box_of_its_own_width_is_no_box` 钉住，改回旧写法即红（反向验证过）。顺带查出它遮住的真缺陷：`ch9-10` 的 MVStore 图里 Leaf Page 底边比顶边宽两列（`└────────────┘`），修正后全书框线警告 8 → 7，仍等于已登记的 7 | 依据：复审读 `lib/boxgraph.py` 的 `_claimed`/`_bottom_edge` 两条取边路径所得 | 已修复 |
 | rf-255 | **发版时文档标题里的版本号没人改**：`README.md` 的 H1 停在 `# bookwright v0.5 — 源码分析成书工具`，而同一文件头部写的是 `> 版本：v0.8-dev`，差了三个次版本；`version_consistency` 只解析 `> 版本：` 这一行并拿它与 `TOOL_VERSION` 比，标题里的第二份版本没有读者，于是发散也无人判红 | 版本只声明一次：标题不带版本，改用 `> 版本：` 那一行；门禁补一条「带版本头的文档里，标题不得再写一份版本」（`changelog.md` 例外——它记的就是历史版本） | 已修复 · `version_consistency.heading_version_problems()` 扫 `management_docs()` 的每个 Markdown 标题，命中 `v0.5` 这类版本即判红并指出「`> 版本：` 是唯一声明处」，`changelog.md` 按文件名豁免；README 的 H1 改为 `# bookwright — 源码分析成书工具`。用例 `test_a_version_in_a_heading_is_a_second_declaration`、`test_a_heading_that_names_no_version_passes`、`test_the_version_history_may_name_versions_in_its_headings` |
 | rf-252 | **`doc_drift` 把 `README.md` 永远挡在 `docs/plan/<主题>/` 外**：`PLAN_ALLOWED_FILES` 明明列了 `README.md`，但 slug 测试（`^[a-z0-9]+(-[a-z0-9]+)*$`）先跑，大写名永远到不了放行分支——该豁免是死代码，且没有任何 `docs/plan/*/` 真的存在 README 过，所以一直没暴露 | 放行名单先判、slug 后判；补一条「主题下的 README 通过」与一条「编号/驼峰名仍判红」 | 已修复 · `_plan_topic_findings` 先判放行名单（`design.md`/`plan.md`/`README.md`）、再判 slug，死代码变成可达；用例补「主题下的 README 通过」与「编号/驼峰名仍判红」两向；`docs/plan/figure-provenance/README.md` 因而已能落地 |
 | rf-247 | **正文与源码不一致的断言**：如「词法分析器可以缓存 Token 流」、`parseFrom`/`parseWhere` 这类并不存在的方法名仍出现在散文里 | 以 `audit/figure_members.py` 的判据扩展到散文段落，或在逐章重画时同步核对图注与相邻散文 | 已修复 · 逐条对照 `../h2` 源码改写散文：`parseFrom`/`parseWhere` 在 `Parser` 里根本不存在（真链是 `parseSelect` → `parseSelectExpressions`/`parseSelectFromPart` → `readConditionWithoutWindowFunctions`，Parser.java:2918/2847/2925/2815/2928/3089），改为真名；「词法分析器可以缓存 Token 流」改写为「Token 随命令留下、重编译时 `ParserBase.initialize` 跳过 `Tokenizer.tokenize()`」（Parser.setSQL:3048→3079、Prepared.sqlTokens、CommandContainer.recompileIfRequired:107-115），并点明没有增量 AST；`readToken()` 改为真实入口、示例语句 token 数 8 而非 10；`ch11-12` 的同名断言一并改掉。段落长度变化使 `style-rules` 的一个接受键失效，按工具重登（仅该键） |

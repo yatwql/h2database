@@ -1974,13 +1974,16 @@ R-Tree 在不同查询类型下的遍历路径和剪枝效果:
      查询: 查找所有与 Q=(2,2,6,6) 重叠的对象
 
      节点树:
-                      Root [MBR=(0,0,10,10)]
-                     /
-NodeA [MBR=(0,0,5,6)]    NodeB [MBR=(6,0,10,10)]
-             /           \              /
-LeafA1(0,0,2,6)  LeafA2(3,0,5,6)  LeafB1(6,0,8,3)  LeafB2(7,5,10,10)
-     [Obj1(1,1)]      [Obj3(2,4)]      [Obj5(6,1)]      [Obj7(7,5)]
-     [Obj2(1,4)]      [Obj4(3,5)]      [Obj6(7,2)]      [Obj8(8,7)]
+
+                Root [MBR=(0,0,10,10)]
+                   /              \
+                  /                \
+        NodeA [MBR=(0,0,5,6)]   NodeB [MBR=(6,0,10,10)]
+             /        \                 /          \
+            /          \               /            \
+     LeafA1(0,0,2,6) LeafA2(3,0,5,6) LeafB1(6,0,8,3) LeafB2(7,5,10,10)
+       [Obj1(1,1)]      [Obj3(2,4)]     [Obj5(6,1)]     [Obj7(7,5)]
+       [Obj2(1,4)]      [Obj4(3,5)]     [Obj6(7,2)]     [Obj8(8,7)]
 
      遍历路径:
 
@@ -2017,10 +2020,12 @@ LeafA1(0,0,2,6)  LeafA2(3,0,5,6)  LeafB1(6,0,8,3)  LeafB2(7,5,10,10)
      查询: 查找所有道路和地块的空间交集
 
         Roads R-Tree                   Parcels R-Tree
-        [Root_R]                       [Root_P]
-        /       \                      /             NodeR1   NodeR2              NodeP1   NodeP2
-      /    \    /    \             /    \    /
-L1   L2  L3   L4           P1L1  P1L2 P2L1 P2L2
+
+          Root_R                          Root_P
+         /      \                        /      \
+     NodeR1    NodeR2              NodeP1      NodeP2
+      /   \     /   \               /   \       /   \
+     L1   L2   L3   L4           P1L1  P1L2  P2L1  P2L2
 
      Join 算法:
 
