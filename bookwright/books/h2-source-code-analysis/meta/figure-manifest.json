@@ -703,6 +703,10 @@
     "file": "ch7-sql-execution.md"
    },
    {
+    "figure": "7-46",
+    "file": "ch7-sql-execution.md"
+   },
+   {
     "figure": "7-47",
     "file": "ch7-sql-execution.md"
    },
@@ -2298,10 +2302,6 @@
    },
    {
     "figure": "7-35",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-46",
     "file": "ch7-sql-execution.md"
    },
    {

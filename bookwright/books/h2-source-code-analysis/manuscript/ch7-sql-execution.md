@@ -263,6 +263,11 @@ JdbcStatement.executeQuery(sql)
 
 调用链中各组件所属层次和职责划分：
 
+**图 7-4: 入口调用链的层次职责划分**
+
+![图 7-4: 入口调用链的层次职责划分](assets/diagrams/fig-7-4.svg)
+<!-- ascii-fallback -->
+
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
 │  JDBC 层 (JdbcStatement / JdbcPreparedStatement)                 │
@@ -297,17 +302,13 @@ JdbcStatement.executeQuery(sql)
 │  └────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-如图 7-4 所示，跟踪一次 `executeQuery` 调用，可以看到它穿透了 H2 内核的四个层次。各层的职责划分如图 7-5 所示：JDBC 接口层负责标准协议适配，Session 层负责并发控制和缓存，Command 层提供统一的命令执行抽象，Engine 层负责实际的查询执行和优化。每一层在调用链中都有明确的职责边界，调用链的方向也是单向的——上层调用下层，下层不反向依赖上层。
+如图 7-4 所示，跟踪一次 `executeQuery` 调用，可以看到它穿透了 H2 内核的四个层次，每一层各承担一组方法职责：JDBC 接口层负责标准协议适配，Session 层负责并发控制和缓存，Command 层提供统一的命令执行抽象，Engine 层负责实际的查询执行和优化。调用链的方向是单向的，上层调用下层，下层不反向依赖上层。如图 7-5 所示，同一条调用链从 JDBC 客户端接口一直落到 Store 存储引擎，持久化的 B-Tree 与行数据由 MVStore、MVTable 与 Index 承担。
 
 ### 7.1.4 JDBC 层架构分层详解
 
-**图 7-4: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构**
+**图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构**
 
-![图 7-4: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构](assets/diagrams/fig-7-4.svg)
-
-**图 7-5: 入口调用链的层次职责划分**
-
-![图 7-5: 入口调用链的层次职责划分](assets/diagrams/fig-7-5.svg)
+![图 7-5: 从 JDBC 客户端接口到 Store 存储引擎的完整分层架构](assets/diagrams/fig-7-5.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -449,7 +450,7 @@ JdbcStatement.executeQuery(sql)
 如图 7-8 所示，一条数据在各层之间的格式变化：SQL 文本进去，命令对象与结果集出来。
 
 
-如图 7-7 所示，该图补充了如图 7-4 所示的静态结构视图。该图从动态数据流的角度展示了 SQL 请求在各层之间传递时的格式转换。在每个层边界上，数据的表示形式都发生了改变：从应用层的 SQL 文本，到 Session 层的 Command 对象，再到 Command 层的内部结果表示，最后到 Store 层的行数据。每一层都加工和转换输入数据，然后传递给下一层——这是典型的分层架构数据流模式。
+如图 7-7 所示，该图补充了如图 7-5 所示的静态结构视图。该图从动态数据流的角度展示了 SQL 请求在各层之间传递时的格式转换。在每个层边界上，数据的表示形式都发生了改变：从应用层的 SQL 文本，到 Session 层的 Command 对象，再到 Command 层的内部结果表示，最后到 Store 层的行数据。每一层都加工和转换输入数据，然后传递给下一层——这是典型的分层架构数据流模式。
 
 **图 7-7: 两种 JDBC 语句的内部处理差异**
 
@@ -732,7 +733,7 @@ public CommandInterface prepareCommand(String sql) {
 }
 ```
 
-如图 7-4 所示，该方法是 SQL 编译的入口，执行流程从加锁开始到释放锁结束：
+如图 7-14 所示，该方法是 SQL 编译的入口，执行流程从加锁开始到释放锁结束：
 
 ```text
 prepareCommand(sql) 执行流程
@@ -2274,6 +2275,11 @@ public ResultWithGeneratedKeys update(Object generatedKeysRequest) {
 
 如图 7-45 所示，update 方法与 query 方法共享前三个阶段，差异在于最后的分发路径：
 
+**图 7-45: update 与 query 执行路径对比**
+
+![图 7-45: update 与 query 执行路径对比](assets/diagrams/fig-7-45.svg)
+<!-- ascii-fallback -->
+
 ```text
 update 与 query 的执行路径对比
                         │
@@ -2304,11 +2310,9 @@ update 与 query 的执行路径对比
           └──────────────────┘    └──────────────────────┘
 ```
 如图 7-45 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑。区别仅在于最终分发的 Prepared 子类方法和返回值处理方式。
-**图 7-45: update 与 query 执行路径对比**
 
-
-![图 7-45: update 与 query 执行路径对比](assets/diagrams/fig-7-45.svg)
-<!-- ascii-fallback -->
+批量插入经 `executeUpdateWithGeneratedKeys` 返回时，还要把生成的主键与受影响列一起带回来：`ResultWithGeneratedKeys` 的内部结构如图 7-46 所示。
+**图 7-46: ResultWithGeneratedKeys 内部结构**
 
 ```text
 <!-- 源：org/h2/command/CommandContainer.java:124-215 -->
@@ -2353,8 +2357,6 @@ ResultWithGeneratedKeys 内部结构
                             └── 用户通过 getGeneratedKeys() 获取
 ```
 ### 7.4.4 重新编译机制
-**图 7-46: ResultWithGeneratedKeys 内部结构**
-
 
 ```java
 // CommandContainer.java:107
@@ -2370,9 +2372,11 @@ private void recompileIfRequired() {
 }
 ```
 
-如图 7-46 所示，当表结构发生变化（如添加索引）且语句设置了 `alwaysRecompile` 标志时触发。
+如图 7-47 所示，当表结构发生变化（如添加索引）且语句设置了 `alwaysRecompile` 标志时触发。
 
 重新编译机制的执行过程可以分为七个步骤：
+
+**图 7-47: 重新编译七步流程**
 
 ```text
 重新编译七步流程
@@ -2422,9 +2426,6 @@ private void recompileIfRequired() {
 如图 7-47 所示，重新编译的七步流程从判定失效到换上新命令对象。
 
 ### 7.4.5 Command 执行框架总览
-**图 7-47: 重新编译七步流程**
-
-
 
 ```text
 <!-- 示意：一次 query 从 JDBC 层到 ResultInterface 的方法序列 -->
@@ -3205,7 +3206,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 public abstract Value getValue(SessionLocal session);
 ```
 
-如图 7-47 所示，`Expression.getValue(session)` 是虚方法，具体行为由子类实现：
+如图 7-64 所示，`Expression.getValue(session)` 是虚方法，具体行为由子类实现：
 
 ```text
 Expression.getValue(session)  (多态分发)
