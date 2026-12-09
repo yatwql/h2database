@@ -2565,7 +2565,7 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
     │     │     │     │     ├── 为嵌套子查询选择最佳索引
     │     │     │     │     └── 返回子 PlanItem (含子代价)
     │     │     │     │
-    │     │     │     └── item.nestedJoinPlan = subPlanItem
+    │     │     │     └── item.setNestedJoinPlan(subPlanItem)
     │     │     │
     │     │     └── NO → 跳过
     │     │
@@ -2579,7 +2579,7 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
     │           │     │     │     ├── 递归到 join 链的下一节点
     │           │     │     │     └── 累加子代价
     │           │     │     │
-    │           │     │     └── item.joinPlan = subPlanItem
+    │           │     │     └── item.setJoinPlan(subPlanItem)
     │           │     │
     │           │     └── NO → 完成
     │           │

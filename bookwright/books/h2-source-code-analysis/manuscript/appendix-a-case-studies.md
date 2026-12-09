@@ -148,16 +148,16 @@ return p;
 **图 A-2: 展示等值点查的表达式树骨架**
 
 ```text
-                  Select(root)
-                    │
-        ┌───────────┼─────────────┐
-        ▼           ▼             ▼
-   visibleCols  filterList   condition
-   ['*' 展开]  [TableFilter] Comparison(=)
-                    │           │   │
-                    ▼           ▼   ▼
-                MVTable     ExpCol  ValInt
-                 users      id      42
+                               Select(root)
+                                     │
+           ┌─────────────────────────┼────────────────────────┐
+           ▼                         ▼                        ▼
+Query.visibleColumnCount   Select.topTableFilter          condition
+['*' 展开]                 [TableFilter]                Comparison(=)
+                                     │                        │
+                                     ▼                        ▼
+                                  MVTable        left:  ExpressionColumn(id)
+                                   users         right: ValueInteger(42)
 ```
 
 
@@ -589,7 +589,7 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
             │
             NO
             ▼
-   blockingId == thisTxId ? ─── YES ──▶ 情况 2: 自写覆盖
+   isThisTransaction(blockingId) ? ── YES ──▶ 情况 2: 自写覆盖
             │                                │
             NO                               ▼ logAndDecideToPut
             ▼                          追加 Undo Log entry #2
@@ -597,7 +597,7 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
             │
             NO
             ▼
-   existsBlockingTx ? ───── YES ──▶ 情况 4: ABORT,等待
+   getBlockingTransaction() != null ? ── YES ──▶ 情况 4: ABORT,等待
             │
             NO
             ▼
@@ -1342,7 +1342,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 │   阶段 6: FreeSpaceBitSet 重算                              │
 ├────────────────────────────────────────────────────────────┤
 │                                                            │
-│   freeSpace = new FreeSpaceBitSet(reservedBlocks=2)        │
+│   freeSpace = new FreeSpaceBitSet(2, BLOCK_SIZE)           │
 │   // block 0,1 被 File Header 双副本永久占用                │
 │                                                            │
 │   for chunk in metaMap.chunks:                             │

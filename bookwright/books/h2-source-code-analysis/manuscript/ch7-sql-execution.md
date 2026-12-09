@@ -3332,7 +3332,7 @@ schema、select、toSynonymTarget、updateAggregate、value、false、true
       │
       ├── columnResolver = resolver.findColumn(columnName)
       │     │
-      │     ├── 遍历 Session 中的 resolveQueue
+      │     ├── resolver 逐个 TableFilter 代入（TableFilter.findColumn :1059）
       │     ├── 查找列名 "age" 并匹配表名 "t"
       │     └── 绑定: columnResolver → TableFilter(test)
       │
@@ -3435,12 +3435,12 @@ public Value getValue(SessionLocal session) {
                         │
   Comparison.getValue(session)
     │
-    ├── left = leftExpr.getValue(session)
+    ├── left = left.getValue(session)
     │     │
-    │     ├── 正常值 (ValueInteger, ValueString, ...)
+    │     ├── 正常值 (ValueInteger, ValueVarchar, ...)
     │     └── ValueNull (NULL 字面量或 NULL 列值)
     │
-    ├── right = rightExpr.getValue(session)
+    ├── right = right.getValue(session)
     │     │
     │     ├── 正常值
     │     └── ValueNull
@@ -3466,8 +3466,8 @@ public Value getValue(SessionLocal session) {
           │           │     ├── BIGGER_EQUAL → left >= right
           │           │     ├── SMALLER_EQUAL → left <= right
           │           │     ├── NOT_EQUAL   → left != right
-          │           │     ├── IS_NULL     → false (值非 NULL)
-          │           │     └── IS_NOT_NULL → true
+          │           │     ├── EQUAL_NULL_SAFE     → true/false (IS NOT DISTINCT FROM)
+          │           │     └── NOT_EQUAL_NULL_SAFE → true/false (IS DISTINCT FROM)
           │           │
           │           └── 类型不同 → Value.compareTo()
           │                 ├── VARCHAR vs INT → 尝试类型转换
@@ -3691,7 +3691,7 @@ Expression (抽象基类, expression/Expression.java)
   │     ├── aggregateType: int
   │     ├── on: Expression                ← 聚合列
   │     ├── getValue(session)             ← 从 AggregateData 读取聚合结果
-  │     └── Stage: INIT → PREPARE → AGGREGATE → FINAL
+  │     └── Stage: STAGE_RESET → STAGE_GROUP → STAGE_WINDOW
   │
   ├── Selectivity                         ← 选择率估计
   │     └── getSelectivity()              ← 返回 0~1 的选择率
@@ -3732,7 +3732,7 @@ Expression (抽象基类, expression/Expression.java)
     │
     阶段 3: 输出列求值 (row[i])
     │   在行被接纳后对每列执行
-    │   表达式类型: selectList 中的 Expression
+    │   表达式类型: Select.expressions 中的 Expression
     │   求值结果: 列值 (Value 类型)
     │   调用链: expressions[i].getValue(session)
     │            ├── ExpressionColumn.getValue() → 列值

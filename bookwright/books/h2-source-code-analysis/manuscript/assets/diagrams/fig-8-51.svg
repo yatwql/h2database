@@ -87,9 +87,7 @@
 <text x="96" y="312">│</text>
 <text x="146.4" y="312">│</text>
 <text x="196.8" y="312">└──</text>
-<text x="230.4" y="312">item.nestedJoinPlan</text>
-<text x="398.4" y="312">=</text>
-<text x="415.2" y="312">subPlanItem</text>
+<text x="230.4" y="312">item.setNestedJoinPlan(subPlanItem)</text>
 <text x="45.6" y="328">│</text>
 <text x="96" y="328">│</text>
 <text x="146.4" y="328">│</text>
@@ -153,9 +151,7 @@
 <text x="146.4" y="536">│</text>
 <text x="196.8" y="536">│</text>
 <text x="247.2" y="536">└──</text>
-<text x="280.8" y="536">item.joinPlan</text>
-<text x="398.4" y="536">=</text>
-<text x="415.2" y="536">subPlanItem</text>
+<text x="280.8" y="536">item.setJoinPlan(subPlanItem)</text>
 <text x="45.6" y="552">│</text>
 <text x="146.4" y="552">│</text>
 <text x="196.8" y="552">│</text>

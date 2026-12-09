@@ -1,59 +1,204 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1444" viewBox="0 0 720 1444">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="755" height="696" viewBox="0 0 755 696">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="24">left = leftExpr.getValue(session)</text>
-<rect x="132" y="36" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">正常值 (ValueInteger, ValueString, ...)</text>
-<rect x="132" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="76">ValueNull (NULL 字面量或 NULL 列值)</text>
-<rect x="76" y="88" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="102">right = rightExpr.getValue(session)</text>
-<rect x="132" y="114" width="40" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="128">正常值</text>
-<rect x="132" y="140" width="88" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="154">ValueNull</text>
-<rect x="76" y="166" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="84" y="180">compare(left, right, compareType)</text>
-<rect x="132" y="192" width="336" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="206">left == ValueNull OR right == ValueNull?</text>
-<rect x="188" y="218" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="232">YES → return ValueNull.UNKNOWN</text>
-<rect x="244" y="244" width="256" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="258">SQL 语义: NULL 与任何值比较结果为 UNKNOWN</text>
-<rect x="300" y="270" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="284">WHERE 子句中 → 行被过滤 (不满足条件)</text>
-<rect x="300" y="296" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="310">CHECK 约束中 → 视为通过 (不违反约束)</text>
-<rect x="300" y="322" width="152" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="336">JOIN 条件中 → 不匹配任何行</text>
-<rect x="188" y="348" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="196" y="362">NO → 执行实际比较</text>
-<rect x="244" y="374" width="104" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="388">类型相同 → 直接比较</text>
-<rect x="300" y="400" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="414">EQUAL       → left == right</text>
-<rect x="300" y="426" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="440">BIGGER      → left &gt; right</text>
-<rect x="300" y="452" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="466">SMALLER     → left &lt; right</text>
-<rect x="300" y="478" width="264" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="492">BIGGER_EQUAL → left &gt;= right</text>
-<rect x="300" y="504" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="518">SMALLER_EQUAL → left &lt;= right</text>
-<rect x="300" y="530" width="232" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="544">NOT_EQUAL   → left != right</text>
-<rect x="300" y="556" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="570">IS_NULL     → false (值非 NULL)</text>
-<rect x="300" y="582" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="596">IS_NOT_NULL → true</text>
-<rect x="244" y="608" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="622">类型不同 → Value.compareTo()</text>
-<rect x="300" y="634" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="648">VARCHAR vs INT → 尝试类型转换</text>
-<rect x="300" y="660" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="308" y="674">转换失败 → 按类型优先级比较</text>
-<rect x="132" y="686" width="384" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="700">return ValueBoolean(TRUE/FALSE) / ValueNull.UN</text>
-</g>
-</svg>
+<text x="213.6" y="24">│</text>
+<text x="28.8" y="40">Comparison.getValue(session)</text>
+<text x="45.6" y="56">│</text>
+<text x="45.6" y="72">├──</text>
+<text x="79.2" y="72">left</text>
+<text x="121.2" y="72">=</text>
+<text x="138" y="72">left.getValue(session)</text>
+<text x="45.6" y="88">│</text>
+<text x="96" y="88">│</text>
+<text x="45.6" y="104">│</text>
+<text x="96" y="104">├──</text>
+<text x="129.6" y="104">正常值</text>
+<text x="188.4" y="104">(ValueInteger,</text>
+<text x="314.4" y="104">ValueVarchar,</text>
+<text x="432" y="104">...)</text>
+<text x="45.6" y="120">│</text>
+<text x="96" y="120">└──</text>
+<text x="129.6" y="120">ValueNull</text>
+<text x="213.6" y="120">(NULL</text>
+<text x="264" y="120">字面量或</text>
+<text x="339.6" y="120">NULL</text>
+<text x="381.6" y="120">列值)</text>
+<text x="45.6" y="136">│</text>
+<text x="45.6" y="152">├──</text>
+<text x="79.2" y="152">right</text>
+<text x="129.6" y="152">=</text>
+<text x="146.4" y="152">right.getValue(session)</text>
+<text x="45.6" y="168">│</text>
+<text x="96" y="168">│</text>
+<text x="45.6" y="184">│</text>
+<text x="96" y="184">├──</text>
+<text x="129.6" y="184">正常值</text>
+<text x="45.6" y="200">│</text>
+<text x="96" y="200">└──</text>
+<text x="129.6" y="200">ValueNull</text>
+<text x="45.6" y="216">│</text>
+<text x="45.6" y="232">└──</text>
+<text x="79.2" y="232">compare(left,</text>
+<text x="196.8" y="232">right,</text>
+<text x="255.6" y="232">compareType)</text>
+<text x="96" y="248">│</text>
+<text x="96" y="264">├──</text>
+<text x="129.6" y="264">left</text>
+<text x="171.6" y="264">==</text>
+<text x="196.8" y="264">ValueNull</text>
+<text x="280.8" y="264">OR</text>
+<text x="306" y="264">right</text>
+<text x="356.4" y="264">==</text>
+<text x="381.6" y="264">ValueNull?</text>
+<text x="96" y="280">│</text>
+<text x="146.4" y="280">│</text>
+<text x="96" y="296">│</text>
+<text x="146.4" y="296">├──</text>
+<text x="180" y="296">YES</text>
+<text x="213.6" y="296">→</text>
+<text x="230.4" y="296">return</text>
+<text x="289.2" y="296">ValueNull.UNKNOWN</text>
+<text x="96" y="312">│</text>
+<text x="146.4" y="312">│</text>
+<text x="196.8" y="312">│</text>
+<text x="96" y="328">│</text>
+<text x="146.4" y="328">│</text>
+<text x="196.8" y="328">└──</text>
+<text x="230.4" y="328">SQL</text>
+<text x="264" y="328">语义:</text>
+<text x="314.4" y="328">NULL</text>
+<text x="356.4" y="328">与任何值比较结果为</text>
+<text x="516" y="328">UNKNOWN</text>
+<text x="96" y="344">│</text>
+<text x="146.4" y="344">│</text>
+<text x="247.2" y="344">│</text>
+<text x="96" y="360">│</text>
+<text x="146.4" y="360">│</text>
+<text x="247.2" y="360">├──</text>
+<text x="280.8" y="360">WHERE</text>
+<text x="331.2" y="360">子句中</text>
+<text x="390" y="360">→</text>
+<text x="406.8" y="360">行被过滤</text>
+<text x="482.4" y="360">(不满足条件)</text>
+<text x="96" y="376">│</text>
+<text x="146.4" y="376">│</text>
+<text x="247.2" y="376">├──</text>
+<text x="280.8" y="376">CHECK</text>
+<text x="331.2" y="376">约束中</text>
+<text x="390" y="376">→</text>
+<text x="406.8" y="376">视为通过</text>
+<text x="482.4" y="376">(不违反约束)</text>
+<text x="96" y="392">│</text>
+<text x="146.4" y="392">│</text>
+<text x="247.2" y="392">└──</text>
+<text x="280.8" y="392">JOIN</text>
+<text x="322.8" y="392">条件中</text>
+<text x="381.6" y="392">→</text>
+<text x="398.4" y="392">不匹配任何行</text>
+<text x="96" y="408">│</text>
+<text x="146.4" y="408">│</text>
+<text x="96" y="424">│</text>
+<text x="146.4" y="424">└──</text>
+<text x="180" y="424">NO</text>
+<text x="205.2" y="424">→</text>
+<text x="222" y="424">执行实际比较</text>
+<text x="96" y="440">│</text>
+<text x="196.8" y="440">│</text>
+<text x="96" y="456">│</text>
+<text x="196.8" y="456">├──</text>
+<text x="230.4" y="456">类型相同</text>
+<text x="306" y="456">→</text>
+<text x="322.8" y="456">直接比较</text>
+<text x="96" y="472">│</text>
+<text x="196.8" y="472">│</text>
+<text x="247.2" y="472">├──</text>
+<text x="280.8" y="472">EQUAL</text>
+<text x="381.6" y="472">→</text>
+<text x="398.4" y="472">left</text>
+<text x="440.4" y="472">==</text>
+<text x="465.6" y="472">right</text>
+<text x="96" y="488">│</text>
+<text x="196.8" y="488">│</text>
+<text x="247.2" y="488">├──</text>
+<text x="280.8" y="488">BIGGER</text>
+<text x="381.6" y="488">→</text>
+<text x="398.4" y="488">left</text>
+<text x="440.4" y="488">&gt;</text>
+<text x="457.2" y="488">right</text>
+<text x="96" y="504">│</text>
+<text x="196.8" y="504">│</text>
+<text x="247.2" y="504">├──</text>
+<text x="280.8" y="504">SMALLER</text>
+<text x="381.6" y="504">→</text>
+<text x="398.4" y="504">left</text>
+<text x="440.4" y="504">&lt;</text>
+<text x="457.2" y="504">right</text>
+<text x="96" y="520">│</text>
+<text x="196.8" y="520">│</text>
+<text x="247.2" y="520">├──</text>
+<text x="280.8" y="520">BIGGER_EQUAL</text>
+<text x="390" y="520">→</text>
+<text x="406.8" y="520">left</text>
+<text x="448.8" y="520">&gt;=</text>
+<text x="474" y="520">right</text>
+<text x="96" y="536">│</text>
+<text x="196.8" y="536">│</text>
+<text x="247.2" y="536">├──</text>
+<text x="280.8" y="536">SMALLER_EQUAL</text>
+<text x="398.4" y="536">→</text>
+<text x="415.2" y="536">left</text>
+<text x="457.2" y="536">&lt;=</text>
+<text x="482.4" y="536">right</text>
+<text x="96" y="552">│</text>
+<text x="196.8" y="552">│</text>
+<text x="247.2" y="552">├──</text>
+<text x="280.8" y="552">NOT_EQUAL</text>
+<text x="381.6" y="552">→</text>
+<text x="398.4" y="552">left</text>
+<text x="440.4" y="552">!=</text>
+<text x="465.6" y="552">right</text>
+<text x="96" y="568">│</text>
+<text x="196.8" y="568">│</text>
+<text x="247.2" y="568">├──</text>
+<text x="280.8" y="568">EQUAL_NULL_SAFE</text>
+<text x="448.8" y="568">→</text>
+<text x="465.6" y="568">true/false</text>
+<text x="558" y="568">(IS</text>
+<text x="591.6" y="568">NOT</text>
+<text x="625.2" y="568">DISTINCT</text>
+<text x="700.8" y="568">FROM)</text>
+<text x="96" y="584">│</text>
+<text x="196.8" y="584">│</text>
+<text x="247.2" y="584">└──</text>
+<text x="280.8" y="584">NOT_EQUAL_NULL_SAFE</text>
+<text x="448.8" y="584">→</text>
+<text x="465.6" y="584">true/false</text>
+<text x="558" y="584">(IS</text>
+<text x="591.6" y="584">DISTINCT</text>
+<text x="667.2" y="584">FROM)</text>
+<text x="96" y="600">│</text>
+<text x="196.8" y="600">│</text>
+<text x="96" y="616">│</text>
+<text x="196.8" y="616">└──</text>
+<text x="230.4" y="616">类型不同</text>
+<text x="306" y="616">→</text>
+<text x="322.8" y="616">Value.compareTo()</text>
+<text x="96" y="632">│</text>
+<text x="247.2" y="632">├──</text>
+<text x="280.8" y="632">VARCHAR</text>
+<text x="348" y="632">vs</text>
+<text x="373.2" y="632">INT</text>
+<text x="406.8" y="632">→</text>
+<text x="423.6" y="632">尝试类型转换</text>
+<text x="96" y="648">│</text>
+<text x="247.2" y="648">└──</text>
+<text x="280.8" y="648">转换失败</text>
+<text x="356.4" y="648">→</text>
+<text x="373.2" y="648">按类型优先级比较</text>
+<text x="96" y="664">│</text>
+<text x="96" y="680">└──</text>
+<text x="129.6" y="680">return</text>
+<text x="188.4" y="680">ValueBoolean(TRUE/FALSE)</text>
+<text x="398.4" y="680">/</text>
+<text x="415.2" y="680">ValueNull.UNKNOWN</text>
+</g></svg>
