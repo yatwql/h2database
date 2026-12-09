@@ -410,7 +410,7 @@ while (topTableFilter.next()) {
 
 `LocalResult` 经 `Command.executeQuery()` 上抛。它被 `JdbcResultSet`
 重新包装为 JDBC 协议层对象。应用线程在 `rs.next()` 返回 `true` 后调用
-`rs.getInt("id")`，触发 `ValueInt.getInt()`——这是整个链路最后一次
+`rs.getInt("id")`，触发 `ValueInteger.getInt()`——这是整个链路最后一次
 类型转换。会话锁在结果集闭合时释放（详见 §7.4.2、§4.2.4）。至此，
 "SELECT 42" 完成从 SQL 文本到磁盘字节再返回到 Java 整数的完整往返。
 
