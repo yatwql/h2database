@@ -202,9 +202,12 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
     a caption and an explanation, and the audit sees nothing to complain about. This
     closes that hole from the other side: a figure's drawing may sit just below the
     caption or just above it (art first is a legitimate order), but it has to be near.
-    The search stops at the next caption or heading, whose drawing a fence beyond it is.
-    A figure whose state is `table-figure` is not asked at all: the table under its caption
-    *is* the figure (`lib/_mdfigures.py`), so there is no drawing that could sit too far.
+    Which drawing that is comes from `_mdfigures.owned_fence`, the one answer to "which
+    fence does this caption own" that the state machine and the asset writer read too.
+
+    Two captions are not asked, because the block under them is the figure rather than a
+    drawing that could sit too far: a table figure (`table-figure`), and a caption over a
+    listing (`code-fence`), which owns a quotation the book prints in either form.
     """
     problems: list[dict] = []
     for path, chapter, number, title in found:
@@ -218,7 +221,7 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
         if caption_at is None:
             continue
         _fence, reason = _mdfigures.owned_fence(lines, caption_at)
-        if reason == "table-figure":
+        if reason in ("table-figure", "code-fence"):
             continue
         gap = _attachment_gap(lines, caption_at)
         if gap is None or gap > max_gap:
@@ -240,46 +243,53 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
 
 
 def _attachment_gap(lines: list[str], caption_at: int) -> int | None:
-    """Lines from the caption to its nearest drawing, below or above; None if neither.
+    """Lines from the caption to its drawing, below or above; None if there is none.
 
-    "Drawing" is either form this book uses: a fenced block, or an `![](...)` picture
-    line (which may be followed by its ASCII fallback). Prose in between does not stop
-    the search — a lead-in sentence between a caption and its picture is normal — so the
-    scan runs to the first drawing, the next caption or the next heading, whichever
-    comes first. A picture whose alt names a *different* figure belongs to its neighbour
-    and is skipped: adjacent captions share the drawing below them.
+    The drawing is the fence the caption's block owns (`_run_fence`) or the picture line
+    it carries — a picture with no ASCII fallback owns no fence and is still the figure,
+    which `switch_problems` reports separately. Whichever is nearer is the answer: the
+    picture row is the first thing a reader meets, and counting only the fence behind it
+    measured blank lines as distance.
+
+    Which picture line is the caption's own is a question the file answers: one whose alt
+    names a *different* figure belongs to its neighbour.
     """
-    limit = caption_at + 40
-    offset = caption_at + 1
-    seen_content = False
-    while offset < min(len(lines), limit):
+    gaps = [_picture_gap(lines, caption_at)]
+    fence = _run_fence(lines, caption_at)
+    if fence is not None:
+        gaps.append(abs(fence[0] - caption_at))
+    near = [gap for gap in gaps if gap is not None]
+    return min(near) if near else None
+
+
+def _run_fence(lines: list[str], caption_at: int) -> tuple[int, int, list[str]] | None:
+    """The drawing the caption's block owns: its own, or the one a run of captions shares.
+
+    A normal number and a descriptive one over a single drawing is this book's own shape
+    (`图 7-7`/`图 7-8`), and the drawing is the last caption's — the predicate's answer,
+    not a second pairing rule. A run is what the file shows: captions stacked with
+    nothing between them but blank lines and picture lines, so a block that ends at a
+    caption continues into it.
+    """
+    fence, _reason = _mdfigures.owned_fence(lines, caption_at)
+    last = caption_at
+    while fence is None:
+        end = _mdfigures.caption_block_end(lines, last)
+        if end >= len(lines) or not CAPTION_RE.match(lines[end].strip()):
+            return None
+        last = end
+        fence, _reason = _mdfigures.owned_fence(lines, last)
+    return fence
+
+
+def _picture_gap(lines: list[str], caption_at: int) -> int | None:
+    """Lines from the caption to the picture line it carries, or None if it carries none."""
+    end = _mdfigures.caption_block_end(lines, caption_at)
+    for offset in range(caption_at + 1, end):
         stripped = lines[offset].strip()
-        if CAPTION_RE.match(stripped):
-            # a run of adjacent captions shares the drawing below the last of them
-            if seen_content:
-                break
-            offset += 1
+        if not stripped.startswith("![") or _names_another_figure(stripped, lines[caption_at]):
             continue
-        if stripped.startswith("#"):
-            break
-        if stripped:
-            seen_content = True
-        if stripped.startswith("!["):
-            if _names_another_figure(stripped, lines[caption_at]):
-                offset += 1
-                continue
-            return offset - caption_at
-        if FENCE_RE.match(lines[offset]):
-            return offset - caption_at
-        offset += 1
-    offset = caption_at - 1
-    while offset >= max(0, caption_at - 40):
-        stripped = lines[offset].strip()
-        if CAPTION_RE.match(stripped) or stripped.startswith("#"):
-            break
-        if FENCE_RE.match(lines[offset]):
-            return caption_at - offset
-        offset -= 1
+        return offset - caption_at
     return None
 
 

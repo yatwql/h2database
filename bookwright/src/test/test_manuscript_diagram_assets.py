@@ -626,6 +626,103 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+class AssetDriftRatchetTest(unittest.TestCase):
+    """The gate fails on a stale asset the baseline never accepted, and only on that.
+
+    The stale assets are a backlog one pass cannot clear (110 of them when the ratchet was
+    recorded), so the count is kept per file and may fall; a drawing that goes out of step
+    with its fence from now on is new and fails here.
+    """
+
+    STALE = "<svg><desc>Generated from the manuscript figure</desc><text>旧</text></svg>"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "diagram_assets")
+        self.at("ch2-test.md", "# 第2章 测试章节\n\n正文一段。\n")
+        # the fixture book ships a chapter of its own under this name: this class writes
+        # the file it judges instead of adding figures to it
+        self.body = ""
+
+    def at(self, name: str, body: str) -> str:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def figure(self, number: int, stale: bool = False) -> None:
+        """One captioned picture and its asset, in step unless `stale`."""
+        body = f"第{number}图"
+        self.body += (
+            f"**图 1-{number}: 说明**\n\n"
+            f"![图 1-{number}: 说明](assets/diagrams/fig-1-{number}.svg)\n"
+            "<!-- ascii-fallback -->\n\n"
+            f"```text\n{body}\n```\n\n"
+        )
+        self.at("ch1-test.md", self.body)
+        item = [row for row in self.mod.pairs("ch1-test.md") if row["figure"] == f"图 1-{number}"][
+            0
+        ]
+        payload = self.STALE if stale else self.mod.expected_body(item)
+        asset = os.path.join(self.root, "data", "manuscript", item["asset"])
+        os.makedirs(os.path.dirname(asset), exist_ok=True)
+        with open(asset, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+
+    def path(self) -> str:
+        return os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def read(self) -> str:
+        with open(self.path(), encoding="utf-8") as handle:
+            return handle.read()
+
+    def record(self) -> dict[str, int]:
+        """Take the stale count as measured, and write it where the gate reads it."""
+        counts = self.mod.stale_counts(self.mod.drift())
+        baseline = os.path.join(self.root, "data", "baselines", "figure-assets.json")
+        os.makedirs(os.path.dirname(baseline), exist_ok=True)
+        with open(baseline, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"schema": 1, "gate": "figure_assets", "kind": "counts", "files": counts},
+                handle,
+                ensure_ascii=False,
+            )
+        return counts
+
+    def run_gate(self) -> tuple[int, str]:
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.gate()
+        return code, out.getvalue()
+
+    def test_a_count_equal_to_the_recorded_one_passes(self):
+        self.figure(1, stale=True)
+        self.assertEqual(self.record(), {"ch1-test.md": 1})
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("资产与围栏不一致 1 张", out)
+
+    def test_one_more_stale_asset_fails_the_gate(self):
+        self.figure(1, stale=True)
+        self.record()
+        self.figure(2, stale=True)
+        code, out = self.run_gate()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ch1-test.md 2 张资产与围栏不一致 > 已接受 1 张", out)
+
+    def test_a_count_below_the_recorded_one_passes(self):
+        # the ratchet holds a backlog, not a floor: re-rendering a figure lowers the count
+        self.figure(1, stale=True)
+        self.figure(2, stale=True)
+        counts = self.record()
+        self.assertEqual(counts, {"ch1-test.md": 2})
+        self.figure(1)
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+
+
 class _TreeBook(unittest.TestCase):
     """A fixture book with a source tree beside it, as a real book has.
 

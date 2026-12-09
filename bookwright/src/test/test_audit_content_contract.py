@@ -231,6 +231,60 @@ class DetachedSourceTest(unittest.TestCase):
         self.assertIn("附近没有图源", problems[0]["detail"])
 
 
+class PairingAgreementTest(unittest.TestCase):
+    """One fixture, three readers: the owner they name has to be the same drawing.
+
+    This is the case rf-259 was: the predicate read downward only, the asset pairing read
+    adjacency, and the audit read either direction — so one file could satisfy one reader
+    and violate another, and nothing failed.
+    """
+
+    CAPTION = "**图 1-1: 说明**"
+    DRAWING = "┌──┐\n└──┘"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.fq = _fixture.load_module(self.root, "figurequality")
+        self.md = _fixture.load_module(self.root, "_mdfigures")
+        self.name = "ch1-test.md"
+
+    def chapter(self, body: str) -> list[str]:
+        path = os.path.join(self.root, "data", "manuscript", self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return body.split("\n")
+
+    def test_a_caption_under_an_ascii_only_drawing_is_paired_by_all_three(self):
+        lines = self.chapter(f"```text\n{self.DRAWING}\n```\n\n{self.CAPTION}\n")
+        caption = lines.index(self.CAPTION)
+        fence, reason = self.md.owned_fence(lines, caption)
+        self.assertEqual(reason, "")
+        self.assertEqual(fence[2], self.DRAWING.split("\n"))
+        # the audit's distance is the distance to that fence
+        self.assertEqual(self.cc._attachment_gap(lines, caption), caption - fence[0])
+        # and the asset pairing is the same drawing, not the next one
+        paired = self.fq.pairs(self.name)
+        self.assertEqual([item["figure"] for item in paired], ["图 1-1"])
+        self.assertEqual(paired[0]["body"], "".join(row + "\n" for row in fence[2]))
+
+    def test_the_pairing_is_the_asset_row_under_the_caption(self):
+        # a figure that carries a picture line is paired with the fence it owns and the
+        # asset row it names: the two are one answer, so they cannot name different figures
+        lines = self.chapter(
+            f"{self.CAPTION}\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            f"<!-- ascii-fallback -->\n\n```text\n{self.DRAWING}\n```\n"
+        )
+        fence, _reason = self.md.owned_fence(lines, 0)
+        paired = self.fq.pairs(self.name)
+        self.assertEqual(len(paired), 1)
+        self.assertEqual(paired[0]["asset"], "assets/diagrams/fig-1-1.svg")
+        self.assertEqual(paired[0]["body"], "".join(row + "\n" for row in fence[2]))
+
+
 class ReferenceFormTest(unittest.TestCase):
     """Prose cites a figure one way: `如图 X-M 所示`, counted against a per-file ratchet."""
 

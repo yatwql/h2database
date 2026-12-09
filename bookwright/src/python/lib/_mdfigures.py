@@ -19,9 +19,10 @@ drawing, not the labels (`strip_statement_rows`).
 
 from __future__ import annotations
 
+import os
 import re
 
-from lib import _mdutil
+from lib import _fsutil, _mdutil, svgfigures
 from lib._lazy import config as _config
 
 # What counts as a picture figure is one rule, in `_mdutil`: the renderer and the
@@ -63,6 +64,12 @@ FENCE_WINDOW = 26
 # How many lines under a caption may hold a table before it is the figure itself.
 TABLE_WINDOW = 3
 
+# What the generator writes into an asset's `<desc>`: an asset without it was drawn by
+# hand, and hand-drawn bytes are reviewed like prose instead of derived from a fence. The
+# ownership predicate reads it too — bytes that were never derived from a fence say
+# nothing about which fence they belong to.
+GENERATED_MARK = "Generated from the manuscript figure"
+
 
 def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]] | None, str]:
     """The `text` fence the caption on `lines[index]` owns, or `(None, reason)`.
@@ -72,11 +79,22 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
     shapes as the manuscript has accumulated, and the drawing still belongs to the
     caption above it. So the fence is found by what the caption owns, not by a pairing.
 
+    Reading runs downward first and upward only when nothing was drawn below: a caption
+    that owns a drawing below it never reaches for the one above its neighbour. Upward is
+    bounded by the same window and the same two stops (a heading, the caption above), and
+    it answers only for a fence no other caption owns — a drawing above two captions is
+    the one below the nearest caption the downward search reaches. The picture's own
+    bytes are the last question: a caption that carries a picture line owns the drawing
+    above it only when that asset renders this fence (`renders_fence`), so moving a
+    caption onto a drawing its asset does not draw is not something this can say yes to.
+
     `(start, end, body)` is the opening fence line, one line past the closing fence, and
     the rows between them: what the SVG writer draws from and what the ASCII writer
     replaces. `(None, reason)` says why a caption has no drawing: `table-figure` (the
     table under it is the figure), `code-fence` (a listing is not a drawing), `no-fence`
-    (nothing was drawn, or a heading or the next caption ends the block), `not-a-caption`.
+    (nothing was drawn, or a heading, the next caption or the caption above ends the
+    block), `asset-elsewhere` (its picture line's asset renders a different fence, so the
+    drawing above belongs to somebody else), `not-a-caption`.
 
     The search stops at a heading and at the next caption: a fence under either belongs
     to something else, and a drawing taken from the next section would be written into
@@ -84,6 +102,14 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
     """
     if index >= len(lines) or not CAPTION_RE.match(lines[index].strip()):
         return None, "not-a-caption"
+    found, reason = _owned_below(lines, index)
+    if found is not None or reason != "no-fence":
+        return found, reason
+    return _owned_above(lines, index)
+
+
+def _owned_below(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]] | None, str]:
+    """The fence a caption owns by reading downward, or why there is none below it."""
     offset = index + 1
     content = 0
     for _ in range(FENCE_WINDOW):
@@ -104,6 +130,163 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
             return (offset, end, lines[offset + 1 : end - 1]), ""
         offset += 1
     return None, "no-fence"
+
+
+def _owned_above(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]] | None, str]:
+    """The drawing above a caption that owns nothing below it, or why it owns none.
+
+    The first fence line met reading upward decides: the fence it closes is the candidate,
+    and it has to be a drawing (`drawing_fence`) with a closing fence of its own. Blank
+    lines and the rows a caption carries are passed over; a heading or the caption above
+    ends the block, exactly as they do below.
+    """
+    offset = index - 1
+    content = 0
+    while offset >= 0 and content < FENCE_WINDOW:
+        strip = lines[offset].strip()
+        if _ends_the_caption(lines[offset]):
+            break
+        if strip.startswith("```"):
+            start = _fence_open_above(lines, offset)
+            if start is None or not drawing_fence(lines[start]):
+                break
+            return _claim_above(lines, index, start)
+        if strip:
+            content += 1
+        offset -= 1
+    return None, "no-fence"
+
+
+def _fence_open_above(lines: list[str], close: int) -> int | None:
+    """Index of the fence line that opens the block `close` ends, or None if unpaired."""
+    for offset in range(close - 1, -1, -1):
+        if lines[offset].strip().startswith("```"):
+            return offset
+    return None
+
+
+def _claim_above(
+    lines: list[str], index: int, start: int
+) -> tuple[tuple[int, int, list[str]] | None, str]:
+    """Own the fence above, unless another caption owns it or the asset draws another one."""
+    end = _figure_fence_end(lines, start)
+    if end is None:
+        return None, "no-fence"
+    above = _caption_above(lines, start)
+    if above is not None:
+        taken, _reason = _owned_below(lines, above)
+        if taken is not None and taken[0] == start:
+            return None, "no-fence"
+    picture = picture_asset(lines, index, caption_block_end(lines, index))
+    if picture:
+        payload = asset_payload(picture)
+        if payload is None or not renders_fence(payload, _body_text(lines, start, end)):
+            return None, "asset-elsewhere"
+    return (start, end, lines[start + 1 : end - 1]), ""
+
+
+def _caption_above(lines: list[str], start: int) -> int | None:
+    """The caption nearest above a fence, when it sits within one block of it.
+
+    Only that caption can own the fence by reading downward; a caption further up stops
+    at this one, and one below the fence reads past it.
+    """
+    content = 0
+    for offset in range(start - 1, -1, -1):
+        row = lines[offset]
+        if CAPTION_RE.match(row.strip()):
+            return offset
+        if _mdutil.HEADING_PREFIX_RE.match(row) or content > FENCE_WINDOW:
+            return None
+        if row.strip():
+            content += 1
+    return None
+
+
+def _body_text(lines: list[str], start: int, end: int) -> str:
+    """A fence's rows as the text an asset of it was rendered from."""
+    return "".join(row + "\n" for row in lines[start + 1 : end - 1])
+
+
+def caption_block_end(lines: list[str], index: int) -> int:
+    """Index of the first line under a caption that belongs to something else.
+
+    What a caption can carry is under it: a picture line, its marker and the prose written
+    there. A heading, the next caption and a fence opening each begin something else, and
+    a picture line beyond one of them is that other figure's.
+    """
+    for offset in range(index + 1, len(lines)):
+        row = lines[offset]
+        if _ends_the_caption(row) or row.lstrip().startswith("```"):
+            return offset
+    return len(lines)
+
+
+def picture_asset(lines: list[str], index: int, stop: int) -> str:
+    """The asset path the picture line under a caption names, or "" when it carries none."""
+    for row in lines[index + 1 : stop]:
+        if not IMAGE_FIGURE_RE.match(row):
+            continue
+        found = _mdutil.LINK_RE.search(row)
+        if found:
+            return found.group(2).strip()
+    return ""
+
+
+def asset_payload(asset: str) -> str | None:
+    """The bytes of the SVG an asset path names, or None when no such asset is on disk."""
+    path = _config.current().diagram_asset(asset)
+    if path is None or not os.path.isfile(path):
+        return None
+    return _fsutil.read_text(path)
+
+
+def renders_fence(payload: str, body: str) -> bool:
+    """Whether an asset's bytes are the rendering of this fence body.
+
+    One comparison, read by both sides: the drift report asks whether an asset still
+    matches the fence it was drawn from, and ownership asks whether the bytes say which
+    fence that is. Either rendering the writer produces is accepted. A file without
+    `GENERATED_MARK` was drawn by hand — a person is accountable for its content, and
+    bytes never derived from a fence are no evidence about which one it belongs to.
+    """
+    if GENERATED_MARK not in payload:
+        return False
+    if payload == rendered_body(body):
+        return True
+    # the outline rendering is the expensive one: only an asset that is not the text form
+    # can still be in step, so the second comparison is asked of those only
+    return payload == rendered_body(body, paths=True)
+
+
+def drawing_body(body: str) -> str:
+    """A fence body without its statement rows: what a reader sees as a picture."""
+    return "\n".join(row for row in body.split("\n") if not statement_row(row))
+
+
+def rendered_body(body: str, paths: bool = False) -> str:
+    """The SVG a fence body renders to: what an asset of it has to equal, byte for byte.
+
+    A shape the generator can derive (tree, layered stack, chain) is drawn as structure:
+    boxes and connectors cost a fraction of the per-run `<text>` elements a vectorised
+    copy needs. Everything else keeps the vectorised form, so the picture is still a
+    faithful rendering of the fence it belongs to. `paths` draws the labels as outlines,
+    the other rendering the writer can produce, and either one matches.
+
+    The fence is read for its drawing only: the provenance and `省略：…` rows a reader
+    sees beside it are statements about the figure, not parts of it, and `--form ascii`
+    writes them into that same fence — drawing them would both label the picture wrong
+    and report every rewritten figure as stale.
+    """
+    drawing = drawing_body(body)
+    if paths:
+        return svgfigures.from_text_with_paths(drawing)
+    structural = svgfigures.structural_from_text(drawing)
+    # only keep the cheap form when it carries the same information: a picture that
+    # silently drops half the labels is worse than the text it replaces
+    if structural and svgfigures.text_coverage(drawing) >= svgfigures.MIN_COVERAGE:
+        return structural
+    return svgfigures.from_text(drawing)
 
 
 def _not_the_drawing(line: str) -> bool:

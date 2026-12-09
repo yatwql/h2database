@@ -28,6 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import (
+    _baseline,
     _config,
     _errors,
     _fsutil,
@@ -59,8 +60,10 @@ from lib.figurequality import (
     switch_problems,
 )
 
-# What the generator writes into `<desc>`; an asset without it was drawn by hand.
-GENERATED_MARK = "Generated from the manuscript figure"
+# What the generator writes into `<desc>`; an asset without it was drawn by hand. The
+# constant lives beside the comparison that reads it (`lib/_mdfigures.py`), so ownership
+# and drift ask the same thing of the same bytes.
+GENERATED_MARK = _mdfigures.GENERATED_MARK
 
 # Characters that end the alt text early: the image syntax is `![alt](src)`, so a
 # parenthesis in the title truncates it and the picture silently disappears.
@@ -224,13 +227,18 @@ def decide(limit: int = 80) -> int:
 
 
 def gate() -> int:
-    """The three picture judgements as one gate step.
+    """The four picture judgements as one gate step.
 
     Contrast, switchability and the manifest's own consistency were manual
     commands: in ascii form no picture reaches the delivery, so a regression in any of
     them would be invisible. They run together here, and the last check compares the form
     the manifest was written under with the one in force — a manifest that describes the
     other form is a statement nobody can trust (rf-212).
+
+    Drift is the fourth: an asset's bytes are a statement about which fence the figure
+    is, and 110 of them disagreed with their fence while no gate looked. It is a ratchet
+    over `baselines/figure-assets.json` — a file's count may fall, never rise — because
+    a backlog of drawings to re-render is not something one pass can clear.
     """
     path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
     # the previous value, not the one this run is about to write: `audit()` records the
@@ -242,6 +250,13 @@ def gate() -> int:
     in_force = configured_form()
     if recorded and recorded != in_force:
         problems.append(f"figure-manifest 记的是 {recorded} 形态，配置是 {in_force}")
+    stale = drift()
+    accepted = accepted_drift()
+    problems.extend(drift_rises(stale_counts(stale), accepted))
+    print(
+        f"  资产与围栏不一致 {len(stale)} 张"
+        f"（已接受 {sum(accepted.values())} 张，分章见 baselines/{ASSET_BASELINE}.json）"
+    )
     pairs = figurequality.adjacent_pairs()
     if pairs:
         # not a verdict: a caption followed by another caption is this book's own shape
@@ -361,52 +376,75 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
 def expected_body(item: dict, paths: bool = False) -> str:
     """The SVG this figure's fence should have produced.
 
-    A shape the generator can derive (tree, layered stack, chain) is drawn as structure:
-    boxes and connectors cost a fraction of the per-run `<text>` elements a vectorised
-    copy needs. Everything else keeps the vectorised form, so the picture is still a
-    faithful rendering of the fence it belongs to.
-
-    The fence is read for its drawing only: the provenance and `省略：…` rows a reader
-    sees beside it are statements about the figure, not parts of it, and `--form ascii`
-    writes them into that same fence — drawing them would both label the picture wrong
-    and report every rewritten figure as stale.
+    The rendering is `_mdfigures.rendered_body`, which ownership reads as well: an asset
+    that is the rendering of another fence is evidence about which fence this caption
+    owns, and a second renderer here would make that evidence a third opinion.
     """
-    body = drawing_body(item["body"])
-    if paths:
-        return svgfigures.from_text_with_paths(body)
-    structural = svgfigures.structural_from_text(body)
-    # only keep the cheap form when it carries the same information: a picture that
-    # silently drops half the labels is worse than the text it replaces
-    if structural and svgfigures.text_coverage(body) >= svgfigures.MIN_COVERAGE:
-        return structural
-    return svgfigures.from_text(body)
-
-
-def drawing_body(body: str) -> str:
-    """A fence body without its statement rows: what a reader sees as a picture."""
-    return "\n".join(row for row in body.split("\n") if not _mdfigures.statement_row(row))
+    return _mdfigures.rendered_body(item["body"], paths=paths)
 
 
 def drift(pattern: str | None = None) -> list[dict]:
-    """Pairs whose asset is missing or no longer the rendering of its fence."""
+    """Pairs whose asset is missing or no longer the rendering of its fence.
+
+    The comparison is `_mdfigures.renders_fence`, the same bytes test the ownership
+    predicate uses to say a caption whose drawing is above it is still its own. A
+    hand-drawn asset is reviewed like prose, not derived from the fence: only the
+    generated ones have to match their source byte for byte.
+    """
     out: list[dict] = []
     for item in pairs(pattern):
         if not item["asset"]:
             continue
-        path = _config.current().diagram_asset(item["asset"])
-        if path is None or not os.path.isfile(path):
-            out.append({"figure": item["figure"], "asset": item["asset"], "reason": "missing"})
+        payload = _mdfigures.asset_payload(item["asset"])
+        if payload is None:
+            out.append(_drift_row(item, "missing"))
             continue
-        # `read_text` turns an unreadable asset into one message instead of a traceback
-        payload = _fsutil.read_text(path)
+        if _mdfigures.renders_fence(payload, item["body"]):
+            continue
         if GENERATED_MARK not in payload:
-            # A hand-drawn asset is reviewed like prose, not derived from the fence:
-            # only the generated ones have to match their source byte for byte.
             continue
-        # either rendering is acceptable, as long as the file is one of them
-        if payload not in (expected_body(item), expected_body(item, paths=True)):
-            out.append({"figure": item["figure"], "asset": item["asset"], "reason": "stale"})
+        out.append(_drift_row(item, "stale"))
     return out
+
+
+def _drift_row(item: dict, reason: str) -> dict:
+    """One drift finding, keyed by the manuscript file the baseline counts."""
+    return {
+        "file": os.path.basename(item["file"]),
+        "figure": item["figure"],
+        "asset": item["asset"],
+        "reason": reason,
+    }
+
+
+# ── 资产字节的存量：不一致的图记成棘轮 ───────────────────────────
+# 110 个资产的字节与它们的围栏不一致，而没有一个门禁因此判红：字节是第四种「配对意见」，
+# 不记进棘轮就只能靠人再数一次。每文件的存量记在 baselines/figure-assets.json，
+# 只许降不许升。
+ASSET_BASELINE = "figure-assets"
+
+
+def stale_counts(rows: list[dict]) -> dict[str, int]:
+    """Stale or missing assets per manuscript file: the key the baseline records."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["file"]] = counts.get(row["file"], 0) + 1
+    return counts
+
+
+def accepted_drift() -> dict[str, int]:
+    """The stale assets this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(ASSET_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def drift_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose stale assets exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 张资产与围栏不一致 > 已接受 {accepted.get(name, 0)} 张"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
 
 
 def write_asset(item: dict, paths: bool = False) -> str:
@@ -684,7 +722,9 @@ def main(argv: list[str] | None = None) -> int:
         "--switch", action="store_true", help="both forms reachable from the manuscript"
     )
     parser.add_argument(
-        "--gate", action="store_true", help="contrast + switch + manifest consistency"
+        "--gate",
+        action="store_true",
+        help="contrast + switch + manifest consistency + asset drift (ratcheted)",
     )
     parser.add_argument(
         "--plan",

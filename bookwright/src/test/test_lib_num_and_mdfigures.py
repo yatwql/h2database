@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 import unittest
 
 import _fixture
@@ -161,6 +163,67 @@ class OwnedFenceTest(unittest.TestCase):
         self.assertIsNone(self.mod.source_range("<!-- 源：pkg/Type.java:12 -->"))
         self.assertTrue(self.mod.carries_omission("省略：private 字段"))
         self.assertFalse(self.mod.carries_omission("└── Table"))
+
+
+class OwnedFenceAboveTest(unittest.TestCase):
+    """A caption under its drawing owns it only when the fence is free and the bytes agree.
+
+    The fixture is a book of its own: the asset is the evidence here, and writing one into
+    the checkout's manuscript is what the suite's isolation guard forbids.
+    """
+
+    DRAWING = "┌──┐\n└──┘"
+    FENCE = f"```text\n{DRAWING}\n```\n"
+    PICTURE = "![图 1-1: 甲](assets/diagrams/fig-1-1.svg)\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "_mdfigures")
+
+    def asset(self, body: str, name: str = "fig-1-1.svg") -> None:
+        """Write an asset the way the generator would: its rendering of `body`."""
+        path = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(self.mod.rendered_body(body))
+
+    def owned(self, text: str, index: int):
+        return self.mod.owned_fence(text.split("\n"), index)
+
+    def test_a_caption_under_its_drawing_owns_it_when_the_fence_is_free(self):
+        found, reason = self.owned(self.FENCE + "\n**图 1-1: 甲**\n", 5)
+        self.assertEqual(reason, "")
+        self.assertEqual(found[0], 0)
+        self.assertEqual(found[2], self.DRAWING.split("\n"))
+
+    def test_a_picture_that_renders_the_fence_above_proves_the_caption_owns_it(self):
+        self.asset(self.DRAWING)
+        found, reason = self.owned(self.FENCE + "\n**图 1-1: 甲**\n\n" + self.PICTURE, 5)
+        self.assertEqual(reason, "")
+        self.assertEqual(found[0], 0)
+
+    def test_a_picture_that_renders_another_fence_leaves_the_caption_owning_nothing(self):
+        # the asset is the fourth opinion, and it is the one that can be checked: moving a
+        # caption onto the drawing above it is a claim about which fence that drawing is
+        self.asset("另一张图\n")
+        found, reason = self.owned(self.FENCE + "\n**图 1-1: 甲**\n\n" + self.PICTURE, 5)
+        self.assertIsNone(found)
+        self.assertEqual(reason, "asset-elsewhere")
+
+    def test_a_fence_another_caption_already_owns_is_not_taken(self):
+        text = "**图 1-1: 甲**\n\n" + self.FENCE + "\n**图 1-2: 乙**\n"
+        found, reason = self.owned(text, 7)
+        self.assertIsNone(found)
+        self.assertEqual(reason, "no-fence")
+
+    def test_a_caption_above_the_fence_is_still_read_downward_first(self):
+        # the caption nearest the drawing is the one that owns it, whichever way it reads
+        text = self.FENCE + "\n**图 1-1: 甲**\n"
+        found, _reason = self.owned(text, 5)
+        self.assertEqual(found[0], 0)
+        self.assertIsNone(self.owned(text, 0)[0])
 
 
 class OmissionRowTest(unittest.TestCase):

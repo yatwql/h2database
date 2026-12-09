@@ -21,11 +21,12 @@ import re
 
 from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
 
-# The caption line, then the image reference, then the marker, then the fence. Both
-# the marker and the fence are required: a picture with no ASCII source cannot be
-# regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
-# The fence language comes from `_mdfigures.FIGURE_FENCE`, the constant ownership and the
-# form switch read: a caption over any other fence owns a listing, not a drawing.
+# The caption line, then the image reference, then the marker, then the fence, adjacent.
+# Both the marker and the fence are required. This is the shape `--plan` measures a
+# redraw of, one caption standing next to one fence — not who owns which drawing, which
+# is `pairs()` and `_mdfigures.owned_fence`. The fence language comes from
+# `_mdfigures.FIGURE_FENCE`, the constant ownership and the form switch read: a caption
+# over any other fence owns a listing, not a drawing.
 PAIR_RE = re.compile(
     r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
     r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
@@ -74,20 +75,36 @@ def manuscript_files(pattern: str | None = None) -> list[str]:
 
 
 def pairs(pattern: str | None = None) -> list[dict]:
-    """Every figure in the manuscript, with the fence and the asset path if any."""
+    """Every caption that owns a drawing, with its fence body and the asset path if any.
+
+    Ownership is `_mdfigures.owned_fence`, the one answer to "which fence does this
+    caption own": a caption under its drawing is paired with the fence above it exactly
+    when that fence is its own and its asset renders it, and a caption whose neighbour
+    owns the drawing is not paired at all. Reading the same question off adjacency —
+    caption, picture, marker, fence — paired `图 7-5` with the fence under `图 7-4`'s
+    caption, and nothing in the file said so (rf-259).
+    """
     found: list[dict] = []
     for path in manuscript_files(pattern):
-        text = _fsutil.read_text(path)
-        for match in PAIR_RE.finditer(text):
-            label = match.group(1)
-            title = match.group("title").strip()
+        lines = _fsutil.read_text(path).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if match is None:
+                continue
+            fence, _reason = _mdfigures.owned_fence(lines, index)
+            if fence is None:
+                continue
+            start, _end, body = fence
+            label = f"图 {match.group(1)}"
+            title = match.group(2).strip()
+            stop = start if start > index else _mdfigures.caption_block_end(lines, index)
             found.append(
                 {
                     "file": path,
                     "figure": label,
                     "title": f"{label}:{title}" if title else label,
-                    "asset": (match.group("asset") or "").strip(),
-                    "body": match.group("body"),
+                    "asset": picture_asset(lines, index, stop),
+                    "body": "".join(row + "\n" for row in body),
                 }
             )
     return found
@@ -343,11 +360,10 @@ def states_by_figure() -> dict[tuple[str, str], str]:
 
 
 def picture_asset(lines: list[str], index: int, stop: int) -> str:
-    """The asset path the caption's picture line names, or "" when it carries none."""
-    for row in lines[index + 1 : stop]:
-        if not _mdfigures.IMAGE_FIGURE_RE.match(row):
-            continue
-        found = _mdutil.LINK_RE.search(row)
-        if found:
-            return found.group(2).strip()
-    return ""
+    """The asset path the caption's picture line names, or "" when it carries none.
+
+    The scan itself is `_mdfigures.picture_asset`: ownership reads the same row to ask
+    whether the asset renders the fence above the caption, and a second reader of
+    `![…](…)` is how the three pairing rules of rf-259 came apart.
+    """
+    return _mdfigures.picture_asset(lines, index, stop)

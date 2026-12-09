@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "gate": "figure_assets",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-09",
+  "note": "Accepted pictures whose asset bytes are no longer the rendering of the fence their caption owns, per file. A count may fall, never rise: it shrinks as figures are re-rendered from their fence in a reviewed pass. Measured with `manuscript/diagram_assets.py --check`, the same comparison the ownership predicate reads.",
+  "files": {
+    "appendix-a-case-studies.md": 5,
+    "ch1-2-architecture.md": 16,
+    "ch11-12-guide-summary.md": 5,
+    "ch3-packages.md": 11,
+    "ch4-5-modules-processes.md": 11,
+    "ch6-1-data-structures.md": 7,
+    "ch6-2-storage-algorithms.md": 9,
+    "ch6-3-query-algorithms.md": 14,
+    "ch7-sql-execution.md": 23,
+    "ch8-query-optimizer.md": 11
+  }
+}
