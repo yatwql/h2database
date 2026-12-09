@@ -163,5 +163,40 @@ class OwnedFenceTest(unittest.TestCase):
         self.assertFalse(self.mod.carries_omission("└── Table"))
 
 
+class OmissionRowTest(unittest.TestCase):
+    """The `省略：` row: every omitted name, on rows the fence's column budget can hold."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "_mdfigures")
+
+    def names_of(self, rows: list[str]) -> list[str]:
+        """The names a set of rows carries, in order — what the gate reads back."""
+        joined = "、".join(row[len("省略：") :] for row in rows)
+        return [name for name in joined.split("、") if name]
+
+    def test_a_range_with_nothing_omitted_gets_no_row(self):
+        self.assertEqual(self.mod.omission_rows([], 100), [])
+
+    def test_the_row_names_every_omitted_member(self):
+        self.assertEqual(self.mod.omission_rows(["count", "run"], 100), ["省略：count、run"])
+
+    def test_a_list_too_long_for_the_budget_wraps_instead_of_losing_a_name(self):
+        # a truncated list is exactly the silent omission the row exists to make visible, so
+        # the name that does not fit opens the next row rather than disappearing
+        names = [f"member{index:02d}Name" for index in range(12)]
+        rows = self.mod.omission_rows(names, 40)
+        self.assertGreater(len(rows), 1)
+        self.assertEqual(self.names_of(rows), names)
+        for row in rows:
+            self.assertTrue(self.mod.carries_omission(row), row)
+            self.assertLessEqual(self.mod._mdutil.display_width(row), 40, row)
+
+    def test_a_sketch_row_is_a_statement_row_and_the_drawing_keeps_its_own(self):
+        # a continuation line without the mark would print inside the picture: the gate
+        # strips a row because it starts with the mark, so the wrap repeats the mark
+        rows = self.mod.omission_rows([f"member{index:02d}Name" for index in range(6)], 40)
+        self.assertTrue(all(self.mod.statement_row(row) for row in rows))
+
+
 if __name__ == "__main__":
     unittest.main()

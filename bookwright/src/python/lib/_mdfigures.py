@@ -38,6 +38,9 @@ SOURCE_TAG_RE = re.compile(
 )
 # The word an `省略：…` line starts with: an omission someone decided, not one to invent.
 OMISSION_MARK = "省略"
+# What separates the names inside one `省略：…` row. A name list carries no other
+# punctuation, so one separator is the whole of its grammar on either side of a wrap.
+OMISSION_SEP = "、"
 
 # The one fence that draws a figure: a `text` fence. Ownership (`owned_fence`), the form
 # switch's fallback and the delivery copy all ask the same question — is this fence a
@@ -573,6 +576,35 @@ def _fit(text: str, room: int) -> str | None:
             break
         kept += char
     return f"{kept}{ELLIPSIS}" if kept else None
+
+
+def omission_rows(names: list[str], budget: int) -> list[str]:
+    """The `省略：…` rows naming the declared members a drawing leaves out.
+
+    The omission of a range is the longest statement a fence carries — a span can leave out a
+    dozen fields and methods — so it is wrapped to the fence's column budget instead of run
+    past it, and no name is dropped to make it fit: a truncated list is exactly the silent
+    omission the row exists to make visible, so the name that does not fit opens the next row.
+
+    Every row starts with the mark. That is what makes the line a statement row
+    (`carries_omission`), so `strip_statement_rows` drops each of them from the book and
+    `audit/figure_facts.py` reads the names back from the whole fence body: an indented
+    continuation line would be neither — it would print inside the picture.
+
+    An empty list is no row at all: a range with nothing omitted has nothing to state.
+    """
+    rows: list[str] = []
+    current = ""
+    for name in names:
+        piece = f"{OMISSION_SEP}{name}" if current else name
+        if current and _mdutil.display_width(f"{OMISSION_MARK}：{current}{piece}") > budget:
+            rows.append(f"{OMISSION_MARK}：{current}")
+            current = name
+            continue
+        current += piece
+    if current:
+        rows.append(f"{OMISSION_MARK}：{current}")
+    return rows
 
 
 def figure_rows(

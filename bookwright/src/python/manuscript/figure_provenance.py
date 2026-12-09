@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""图的内容保真：逐章数出处，把唯一能推的候选写成 `源：` 行。
+"""图的内容保真：逐章数出处，把围栏自己点名的声明区间写成 `源：` 与 `省略：` 两行。
 
 `audit/figure_facts.py` 判「有出处的图是否还等于它声称的源码」，而没有一条 `源：` 行时
 它只能报「未标注」。这个命令负责补上那一条行：`--report` 逐章数，`--propose` 列出每张
 无出处图能推出的候选，`--apply` 只把唯一的那些写进围栏。围栏归属与标记形状都来自
 `lib/_mdfigures.py`——门禁读的是同一个函数，所以写进去的行不会被读成别的图。
 
-候选只从三处读（`_mdfigures.candidate_range`）：图注、图注上方那一段、以及图注与围栏之间的
-导语。任一处出现两个坐标就报 `多候选`：哪一个是这张图渲染的范围是人的决定，猜一个会让门禁
-去信一条没人核过的声明。所在 `###` 小节里别的句子的坐标不在读的范围里——那是别的图的出处，
-拿它来写就是给这道门禁递一条假声明；因而有疑问一律往「不写」倒：`无候选` 由人补，不猜。
-没有再跑一次仍然写 0：已有的出处行不覆盖。
+候选从**围栏自己点名的成员**读，不从图注的散文读。`_mdfigures.asserted_names` 给出这张图
+点到的名字（门禁 `audit/figure_members.py` 读的就是它），`lib/figurenames.py` 的
+`declarations` 与 `file_index` 把每个名字落回声明它的文件与行，候选就是这些声明行在同一个
+文件里的首尾。图注、图注上方那段、图注与围栏之间的导语都不是候选来源：它们写出的坐标常常
+属于别的图，照抄就是给门禁递一条没人核过的声明。只有两个文件各自同样可能时才报 `多候选`；
+围栏一个已声明成员都不点（`无候选`），或点的类型分属两个文件（那张图画的是一张跨类关系，
+`audit/figure_facts.py` 要的是 `示意：`）时同样不猜。有疑问一律往「不写」倒。
+
+写 `源：` 的同时写 `省略：`：区间里声明了、图上没画的成员，就是门禁要求列在 `省略：` 行里的
+那串名字，所以两行从同一个区间算一次、写一次。已有 `源：` 或 `示意：` 的图不动——前者是已经
+作过的声明，后者说的是这张图不渲染任何一段声明，再写一条 `源：` 只会自相矛盾；因而再跑一次
+仍然写 0。
 
 `docs/plan/figure-provenance/README.md` 那类台账把每张图的图注行与围栏行抄了一份（文末 json 围栏，
 外加表里的 `（L####）`）：手稿上面一改，抄的那份就静默地过期。`--check` 按手稿实测比一遍，报
@@ -37,11 +44,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdfigures
+from lib import _config, _errors, _fsutil, _mdfigures, figurenames
 
-# Why a figure is skipped by `--apply`: the two answers `candidate_range` gives, and the
-# one a figure that is already tagged earns. The words are the report's words.
+# Why a figure is skipped by `--apply`: the two statements a fence may already carry, and
+# the two answers `span_candidate` gives. The words are the report's words.
 ALREADY_TRACED = "已有出处"
+# A fence stating it draws no single declaration range (`示意：`) is answered: a `源：` row
+# beside it would say the opposite of what the fence says, and `audit/figure_facts.py`
+# reads the sketch claim first and skips the figure it applies to.
+ALREADY_SKETCH = "已有示意"
 
 # The ledger a campaign keeps: a document under the docs tree that records, per figure, the
 # line its caption and its fence had. That copy is what a `--check` protects — the
@@ -78,28 +89,193 @@ def chapters(name: str | None = None) -> list[str]:
     return _config.chapter_files(include_cover=False)
 
 
-def survey(lines: list[str], name: str) -> list[dict]:
-    """Every figure in one chapter, with its declared range or the range it states.
+class SourceDeclarations:
+    """Where the source tree declares the names one drawing points at.
 
-    `candidate` and `reason` are filled only for a figure without a tag: a tagged figure
-    is asked nothing, which is why a second `--apply` writes nothing.
+    The proposal has two halves and this is the join between them: `asserted_names` says
+    what a fence names (`Type.member`, a call, a backticked name — the vocabulary
+    `audit/figure_members.py` already reads), and `figurenames.declarations` says which of
+    those names one source line declares. One walk of the tree answers both, so a figure
+    is traced to declaration lines it actually names rather than to a coordinate found in
+    the prose beside it.
+
+    `files` is `figurenames.file_index` (basename -> paths) and `text` is the one read per
+    file: `figurenames.named_types` — the question `audit/figure_facts.py` asks to decide
+    whether a drawing spans several types — needs exactly those two.
     """
-    suffixes = tuple(_config.source_suffixes())
+
+    def __init__(self, roots: list[str], suffixes: tuple[str, ...]) -> None:
+        self.roots = roots
+        self.suffixes = suffixes
+        self.files = figurenames.file_index(roots)
+        self.text: dict[str, str] = {}
+        self.declared: dict[str, list[tuple[str, int]]] = {}
+        for path in self._source_files():
+            for number, line in enumerate(self.read(path).split("\n"), 1):
+                for name in figurenames.declarations([line]):
+                    self.declared.setdefault(name, []).append((path, number))
+
+    @classmethod
+    def of_book(cls) -> SourceDeclarations | None:
+        """The tree this book declares, or None when this run can read none.
+
+        A book that declares no `[sources]` — and every fixture book — has nothing to
+        trace a drawing to, and `无候选` is the honest answer for it: an empty index would
+        make every name look undeclared.
+        """
+        try:
+            roots = [
+                _config.source_tree(root["label"])
+                for root in _config.source_roots()
+                if root.get("path")
+            ]
+        except (_config.ConfigError, KeyError, TypeError):
+            return None
+        readable = [root for root in roots if os.path.isdir(root)]
+        if not readable:
+            return None
+        return cls(readable, tuple(_config.source_suffixes()))
+
+    def _source_files(self) -> list[str]:
+        """Every file of the tree in a language the book analyses, once each."""
+        return sorted(
+            {
+                path
+                for paths in self.files.values()
+                for path in paths
+                if path.endswith(self.suffixes)
+            }
+        )
+
+    def read(self, path: str) -> str:
+        """One file's text, read once per run."""
+        text = self.text.get(path)
+        if text is None:
+            text = self.text[path] = _fsutil.read_text(path)
+        return text
+
+    def lines(self, path: str, start: int, end: int) -> list[str]:
+        """The source lines a range names, as the gate slices them."""
+        return self.read(path).split("\n")[start - 1 : end]
+
+    def relative(self, path: str) -> str:
+        """The path a `源：` row writes: relative to the root that holds the file.
+
+        `audit/figure_facts.py` reads a tag by joining it to each source root, so a path
+        relative to its root is the one spelling both sides agree on.
+        """
+        for root in self.roots:
+            found = os.path.relpath(path, root)
+            if not found.startswith(".."):
+                return found.replace(os.sep, "/")
+        return os.path.basename(path)
+
+    def absolute(self, relative: str) -> str | None:
+        """The file a written path names, or None when no root has it."""
+        for root in self.roots:
+            candidate = os.path.join(root, relative)
+            if os.path.isfile(candidate):
+                return candidate
+        return None
+
+
+def span_candidate(
+    body: list[str], tree: SourceDeclarations | None
+) -> tuple[tuple[str, int, int] | None, str]:
+    """The declaration range a fence names, or why there is no single one.
+
+    The fence is asked because it is the only text that is about this drawing: the members
+    it writes are what the drawing puts on the page, so a range containing their
+    declarations is a range `audit/figure_facts.py` can compare it against. Each name is
+    looked up in the declaration index and grouped by the file declaring it; the file
+    declaring the most of them is the candidate and their first and last declaration lines
+    are the span. Two files declaring as many names each is `多候选`: picking one would
+    make the gate trust a coin flip.
+
+    Two shapes are unwritable for reasons the gate states and this function honours. A fence
+    naming no declared member is `无候选` — there is nothing to anchor a range to, and the
+    prose beside it names another figure's range often enough that reading it is how a tag
+    nobody checked got written. A drawing whose named types live in two files is a map
+    across classes: no single file's range speaks for it, `audit/figure_facts.py` reports
+    any tag on it (`UNRELATED_RANGE`), and the row it asks for instead is `示意：`.
+
+    A book with no readable source tree (`tree is None`) has no range to offer either.
+    """
+    if tree is None:
+        return None, _mdfigures.CANDIDATE_NONE
+    by_file: dict[str, dict[str, list[int]]] = {}
+    for name in _mdfigures.asserted_names(body):
+        for path, line in tree.declared.get(name, ()):
+            by_file.setdefault(path, {}).setdefault(name, []).append(line)
+    if not by_file:
+        return None, _mdfigures.CANDIDATE_NONE
+    types = figurenames.named_types(body, tree.files, tree.suffixes, tree.text)
+    if len({path for paths in types.values() for path in paths}) > 1:
+        return None, _mdfigures.CANDIDATE_MANY
+    deepest = max(len(names) for names in by_file.values())
+    best = sorted(path for path, names in by_file.items() if len(names) == deepest)
+    if len(best) > 1:
+        return None, _mdfigures.CANDIDATE_MANY
+    numbers = [line for lines in by_file[best[0]].values() for line in lines]
+    return (tree.relative(best[0]), min(numbers), max(numbers)), ""
+
+
+def omitted_names(
+    body: list[str], span: tuple[str, int, int], tree: SourceDeclarations | None
+) -> list[str]:
+    """The members the range declares that the drawing does not show, by name.
+
+    This is exactly the list `audit/figure_facts.py` demands an `省略：` row for: every field,
+    method and type declared between the two lines and absent from the drawing. It is
+    computed from the same span the `源：` row will state, so the two rows written together
+    describe one range; the search is a substring one for the same reason the gate's is —
+    a name the drawing prints inside a longer word is drawn, not omitted.
+    """
+    if tree is None:
+        return []
+    path = tree.absolute(span[0])
+    if path is None:
+        return []
+    declared = figurenames.declarations(tree.lines(path, span[1], span[2]))
+    drawing = "\n".join(row for row in body if not _mdfigures.statement_row(row))
+    return sorted(name for name in declared if name not in drawing)
+
+
+def survey(lines: list[str], name: str, tree: SourceDeclarations | None = None) -> list[dict]:
+    """Every figure in one chapter, with the range it declares or the one it can state.
+
+    `candidate` and `reason` are filled only for a figure without a statement: a fence that
+    carries `源：` or `示意：` is asked nothing, which is why a second `--apply` writes nothing.
+    `omitted` is the range's other half — the declared members the drawing leaves out, the
+    names the `省略：` row has to list — and is computed from the same candidate the `源：`
+    row will state, so the two rows cannot describe different ranges.
+
+    `tree` is the source tree the candidates are read from; None is a run that has none
+    (a book with no `[sources]`), where every figure without a row is `无候选`.
+    """
     out: list[dict] = []
     for block in _mdfigures.figure_blocks(lines):
-        declared = _mdfigures.provenance_row(block["body"])
-        candidate, reason = (None, ALREADY_TRACED)
-        if declared is None:
-            candidate, reason = _mdfigures.candidate_range(
-                lines, block["caption"], block["fence"], suffixes
-            )
+        body = block["body"]
+        declared = _mdfigures.provenance_row(body)
+        candidate: tuple[str, int, int] | None = None
+        omitted: list[str] = []
+        if declared is not None:
+            reason = ALREADY_TRACED
+        elif _mdfigures.conceptual_row(body) is not None:
+            reason = ALREADY_SKETCH
+        else:
+            candidate, reason = span_candidate(body, tree)
+            if candidate is not None:
+                omitted = omitted_names(body, candidate, tree)
         out.append(
             {
                 "chapter": name,
                 "figure": block["figure"],
                 "line": block["fence"] + 1,
+                "close": block["fence"] + len(body) + 1,
                 "declared": declared,
                 "candidate": candidate,
+                "omitted": omitted,
                 "reason": reason,
             }
         )
@@ -107,11 +283,13 @@ def survey(lines: list[str], name: str) -> list[dict]:
 
 
 def counts(rows: list[dict]) -> dict[str, int]:
-    """`writable` / `多候选` / `无候选` / `已有出处` for a set of figures."""
-    tally = {"writable": 0, "traced": 0}
+    """`writable` / `多候选` / `无候选` / `已有示意` / `已有出处` for a set of figures."""
+    tally: dict[str, int] = {"writable": 0, "traced": 0}
     for row in rows:
         if row["declared"] is not None:
             tally["traced"] += 1
+        elif row["reason"] == ALREADY_SKETCH:
+            tally["sketches"] = tally.get("sketches", 0) + 1
         elif row["candidate"] is not None:
             tally["writable"] += 1
         else:
@@ -120,50 +298,67 @@ def counts(rows: list[dict]) -> dict[str, int]:
 
 
 def report(selected: list[str]) -> int:
-    """Per chapter: figures total, traced, untraced. A reading, never a verdict."""
-    total = traced = 0
+    """Per chapter: figures total, traced, sketches, and the ones with neither.
+
+    A reading, never a verdict. `未标注` is the figures carrying no statement at all — the
+    ones the per-chapter ratchet (`book.toml [figures].provenance_required`) would fail —
+    while `示意` is a statement too, so a chapter whose sketches are written but whose
+    ranges are not yet traced reads as what it is instead of as a hole.
+    """
+    total = traced = sketches = 0
     rows: list[str] = []
     for path in selected:
         name = _config.manuscript_rel(path)
         found = survey(_fsutil.read_text(path).split("\n"), name)
         with_tag = sum(1 for row in found if row["declared"] is not None)
+        with_sketch = sum(1 for row in found if row["reason"] == ALREADY_SKETCH)
         total += len(found)
         traced += with_tag
+        sketches += with_sketch
         rows.append(
-            f"{name} · 图 {len(found)} · 有出处 {with_tag} · 无出处 {len(found) - with_tag}"
+            f"{name} · 图 {len(found)} · 有出处 {with_tag} · 示意 {with_sketch}"
+            f" · 未标注 {len(found) - with_tag - with_sketch}"
         )
     print("\n".join(rows))
-    print(f"合计 · 图 {total} · 有出处 {traced} · 无出处 {total - traced}")
+    print(
+        f"合计 · 图 {total} · 有出处 {traced} · 示意 {sketches}"
+        f" · 未标注 {total - traced - sketches}"
+    )
     return 0
 
 
 def propose(selected: list[str]) -> int:
-    """每张无出处的图一行：唯一的候选，或为什么没有。"""
+    """每张无出处的图一行：唯一的候选与它的省略数，或为什么没有。"""
+    tree = SourceDeclarations.of_book()
     tally: dict[str, int] = {"writable": 0, "traced": 0}
     for path in selected:
         name = _config.manuscript_rel(path)
-        found = survey(_fsutil.read_text(path).split("\n"), name)
+        found = survey(_fsutil.read_text(path).split("\n"), name, tree)
         mine = counts(found)
         for key, value in mine.items():
             tally[key] = tally.get(key, 0) + value
-        lines = [
-            f"  图 {row['figure']} {_describe(row)}" for row in found if row["declared"] is None
-        ]
+        lines = [f"  图 {row['figure']} {_describe(row)}" for row in found if _open(row)]
         if lines:
             print(name)
             print("\n".join(lines))
     print(
         f"候选 {tally['writable']} · 多候选 {tally.get(_mdfigures.CANDIDATE_MANY, 0)} · "
-        f"无候选 {tally.get(_mdfigures.CANDIDATE_NONE, 0)}"
+        f"无候选 {tally.get(_mdfigures.CANDIDATE_NONE, 0)} · 已有示意 {tally.get('sketches', 0)}"
     )
     return 0
 
 
+def _open(row: dict) -> bool:
+    """Whether this figure can still take a row: no `源：` and no `示意：` yet."""
+    return row["declared"] is None and row["reason"] != ALREADY_SKETCH
+
+
 def _describe(row: dict) -> str:
-    """One figure's line in `--propose`: the range it names, or the reason it names none."""
+    """One figure's line in `--propose`: the range it names, and what that range omits."""
     if row["candidate"] is None:
         return row["reason"]
-    return f"候选 {_tag(row['candidate'])}"
+    tail = f" · 省略 {len(row['omitted'])}" if row["omitted"] else " · 无省略"
+    return f"候选 {_tag(row['candidate'])}{tail}"
 
 
 def _tag(found: tuple[str, int, int]) -> str:
@@ -174,22 +369,34 @@ def _tag(found: tuple[str, int, int]) -> str:
 def apply(selected: list[str]) -> int:
     """Write the one candidate each untraced figure states, and count what was skipped.
 
-    One figure is one edit: the row goes in as the first line inside the fence the gate
-    reads. Figures are visited bottom-up, so an inserted row never invalidates the line
-    numbers of a figure still to be written. Nothing else in the file is touched, and a
-    chapter that writes nothing is not rewritten at all.
+    Two rows go in, never one: the `源：` row states the range and the `省略：` row states
+    what that range declares and the drawing leaves out — the two things
+    `audit/figure_facts.py` compares a figure against. Both are computed from one span
+    (`survey`), so the rows written together cannot describe different ranges; a span with
+    nothing omitted gets no `省略：` row at all, and a row a person already wrote about the
+    same drawing is replaced rather than kept beside the computed one.
+
+    One figure is one edit: the `源：` row goes in as the first line inside the fence the
+    gate reads, the `省略：` rows at its end, below the drawing. Figures are visited
+    bottom-up, so an inserted row never invalidates the line numbers of a figure still to
+    be written. Nothing else in the file is touched, and a chapter that writes nothing is
+    not rewritten at all.
     """
+    tree = SourceDeclarations.of_book()
     written = failed = 0
     skips: list[tuple[str, str, str]] = []
     for path in selected:
         name = _config.manuscript_rel(path)
         lines = _fsutil.read_text(path).split("\n")
-        rows = survey(lines, name)
+        rows = survey(lines, name, tree)
         before = len(lines)
         for row in reversed(rows):
             if row["candidate"] is None:
                 skips.append((row["reason"], row["figure"], name))
                 continue
+            close = _drop_omissions(lines, row)
+            omissions = _mdfigures.omission_rows(row["omitted"], _mdfigures.column_budget())
+            lines[close:close] = omissions
             lines.insert(row["line"], _mdfigures.source_tag(*row["candidate"]))
             written += 1
         if len(lines) == before:
@@ -202,6 +409,24 @@ def apply(selected: list[str]) -> int:
     counts = _mdfigures.skip_counts(skips)
     print(f"写 {written} / 跳过 {len(skips)}" + (f"（{counts}）" if counts else ""))
     return 1 if failed else 0
+
+
+def _drop_omissions(lines: list[str], row: dict) -> int:
+    """Remove the `省略：` rows this figure already carries; returns its closing fence.
+
+    The computed row replaces what a person wrote about the same drawing instead of sitting
+    beside it: two omission rows make one figure state two different lists, and the gate
+    reads both. The closing fence comes back one line closer for each row taken out, which
+    is where the new rows go.
+    """
+    dropped = [
+        index
+        for index in range(row["line"], row["close"])
+        if _mdfigures.carries_omission(lines[index])
+    ]
+    for index in reversed(dropped):
+        del lines[index]
+    return row["close"] - len(dropped)
 
 
 def ledger_path(given: str | None = None) -> str:
@@ -450,9 +675,13 @@ def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     actions = parser.add_mutually_exclusive_group(required=True)
-    actions.add_argument("--report", action="store_true", help="逐章数有出处与无出处的图")
-    actions.add_argument("--propose", action="store_true", help="列出每张无出处图能推出的候选")
-    actions.add_argument("--apply", action="store_true", help="把唯一的候选写成 `源：` 行")
+    actions.add_argument("--report", action="store_true", help="逐章数有出处、示意与未标注的图")
+    actions.add_argument(
+        "--propose", action="store_true", help="列出每张未标注的图：围栏点名的声明区间与省略数"
+    )
+    actions.add_argument(
+        "--apply", action="store_true", help="把唯一的候选写成 `源：` 行与 `省略：` 行"
+    )
     actions.add_argument(
         "--check", action="store_true", help="台账记的图注/围栏行号与手稿实测是否一致"
     )

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The figure-provenance campaign tool, on fixture chapters.
+"""The figure-provenance campaign tool, on fixture chapters and a fixture source tree.
 
 The tool writes a claim: `<!-- 源：file:start-end -->` says this drawing renders that
-range. A gate later trusts the claim and compares the drawing against the source, so the
-cases here are about the two ways it could lie — writing a tag where the text states no
-range, and writing one where the text states several — plus the promise that a second run
-writes nothing.
+range, and `省略：…` says which members of the range it chose to leave out. A gate later
+trusts both and compares the figure against the source, so the cases here are about where
+the range comes from — the members the fence itself names, in the file that declares them —
+where it must refuse to guess, and the two rows `--apply` writes together.
 
 Whether *this* book's figures are traced is a content question, answered by
 `audit/figure_facts.py`.
@@ -14,6 +14,7 @@ Whether *this* book's figures are traced is a content question, answered by
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
 import tempfile
@@ -37,6 +38,7 @@ SUFFIXES = (".java",)
 
 
 def _write(path: str, text: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
 
@@ -44,6 +46,52 @@ def _write(path: str, text: str) -> None:
 def _read(path: str) -> str:
     with open(path, encoding="utf-8") as fh:
         return fh.read()
+
+
+# A book whose only source tree is the one a case writes, and whose only chapter is the one
+# it composes: the proposal reads a fence and a tree, so the fixture has to have both.
+BOOK_TOML = """
+[book]
+title = "测试之书"
+version = "0.1"
+merged_name = "test-book"
+
+[paths]
+manuscript = "books/test-book/manuscript"
+dist = "dist"
+docs = "docs"
+
+[chapters]
+files = ["ch1-test.md"]
+
+[sources]
+src_main = "src/main"
+languages = ["java"]
+suffixes = { java = ".java" }
+"""
+
+
+def _book(root: str) -> None:
+    """Materialise the book `figure_provenance` reads: config, manifest, empty manuscript."""
+    os.makedirs(os.path.join(root, "data", "book"), exist_ok=True)
+    os.makedirs(os.path.join(root, "books", "test-book", "manuscript"), exist_ok=True)
+    os.makedirs(os.path.join(root, "data", "config"), exist_ok=True)
+    _write(os.path.join(root, "data", "book", "book.toml"), BOOK_TOML)
+    for name, payload in (("base.json", _fixture.BASE_JSON), ("style.json", _fixture.STYLE_JSON)):
+        _write(
+            os.path.join(root, "data", "config", name),
+            json.dumps(payload, ensure_ascii=False, indent=2),
+        )
+
+
+# One class, two methods and a field between them: the span a drawing of both methods names.
+WIDGET = "public class Widget {\n  private int count;\n\n  void run() {}\n\n  void stop() {}\n}\n"
+DRAWN = "┌──────────────┐\n│ Widget.run() │\n│ Widget.stop()│\n└──────────────┘"
+# A second class, drawn beside the first: a responsibility map, not one file's range.
+GADGET = "public class Gadget {\n  void open() {}\n}\n"
+MAP = "┌──────────────┐\n│ Widget.run() │\n├──────────────┤\n│ Gadget.open()│\n└──────────────┘"
+# A class whose every declaration the drawing shows: nothing to omit.
+NODE = "class Node {\n  void link() {}\n}\n"
 
 
 def _chapter(caption_lead: str, drawing: str = "┌──┐\n└──┘") -> list[str]:
@@ -109,7 +157,13 @@ class ChaptersTest(unittest.TestCase):
 
 
 class CandidateRangeTest(unittest.TestCase):
-    """What the tool is willing to infer from the prose around a figure."""
+    """The prose range `_mdfigures.candidate_range` reads, on the shapes it reads.
+
+    This is not where the campaign's candidates come from (`--propose` reads the members the
+    fence names): it is the range a *generated* fence may adopt
+    (`_mdfigures.figure_range`), and it is kept here because a writer and a gate that read
+    different shapes of the same claim would disagree about the same figure.
+    """
 
     def _candidate(self, text: str):
         lines = text.split("\n")
@@ -199,7 +253,7 @@ class CandidateRangeTest(unittest.TestCase):
 
 
 class SurveyTest(unittest.TestCase):
-    """A tagged figure is asked nothing, which is what makes a second run a no-op."""
+    """A stated figure is asked nothing, which is what makes a second run a no-op."""
 
     def test_a_tagged_figure_reports_declared_and_no_candidate(self):
         lines = _chapter("见 `Widget.java:12-34`。")
@@ -211,15 +265,25 @@ class SurveyTest(unittest.TestCase):
         self.assertIsNone(rows[0]["candidate"])
         self.assertEqual(rows[0]["reason"], figure_provenance.ALREADY_TRACED)
 
-    def test_counts_separate_writable_traced_and_unresolved(self):
+    def test_a_sketch_is_not_offered_a_range(self):
+        # `示意：` says the drawing renders no single declaration range: a `源：` row beside
+        # it would contradict the fence, and the gate reads the sketch claim and skips it
+        lines = _chapter("什么都没有。", drawing="<!-- 示意：跨类的责任图 -->\n┌──┐\n└──┘")
+        rows = figure_provenance.survey(lines, "ch1.md")
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], figure_provenance.ALREADY_SKETCH)
+
+    def test_counts_separate_writable_traced_sketches_and_unresolved(self):
         rows = [
             {"declared": ("A.java", 1, 2), "candidate": None, "reason": "已有出处"},
             {"declared": None, "candidate": ("B.java", 3, 4), "reason": ""},
             {"declared": None, "candidate": None, "reason": _mdfigures.CANDIDATE_MANY},
+            {"declared": None, "candidate": None, "reason": figure_provenance.ALREADY_SKETCH},
         ]
         tally = figure_provenance.counts(rows)
         self.assertEqual(tally["traced"], 1)
         self.assertEqual(tally["writable"], 1)
+        self.assertEqual(tally["sketches"], 1)
         self.assertEqual(tally[_mdfigures.CANDIDATE_MANY], 1)
 
     def test_every_figure_gets_a_row_even_without_prose(self):
@@ -228,48 +292,158 @@ class SurveyTest(unittest.TestCase):
         self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_NONE)
 
 
-class ApplyTest(unittest.TestCase):
-    """`--apply` writes the candidate inside the fence, and writes it only once."""
+class SourceCase(unittest.TestCase):
+    """A book with one source file and one chapter: the two halves a proposal joins.
+
+    The proposal reads what the fence names and where the tree declares it, so a case needs
+    both. The tree is written by the case, one file per test, because the answer depends on
+    *which* file declares a name and on nothing else.
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.path = f"{self.tmp.name}/ch1.md"
-        _write(self.path, "\n".join(_chapter("见 `Widget.java:12-34`。")))
+        self.root = self.tmp.name
+        _book(self.root)
+        self.mod = _fixture.load_module(self.root, "figure_provenance")
 
-    def _apply(self) -> int:
-        return figure_provenance.apply([self.path])
+    def source(self, rel: str, text: str) -> None:
+        _write(os.path.join(self.root, "src", "main", rel), text)
 
-    def test_the_tag_lands_on_the_first_line_inside_the_fence(self):
-        self.assertEqual(self._apply(), 0)
-        lines = _read(self.path).split("\n")
-        fence = lines.index("```text")
-        self.assertEqual(lines[fence + 1].strip(), "<!-- 源：Widget.java:12-34 -->")
-        self.assertEqual(lines[fence + 2], "┌──┐")
+    def chapter(self, drawing: str, above: str = "") -> str:
+        """The chapter with one captioned drawing; returns its path."""
+        rows = ["# 第1章 测试", ""]
+        if above:
+            rows += [above, ""]
+        rows += ["**图 1-1: 一张图**", "", "```text", *drawing.split("\n"), "```", ""]
+        path = os.path.join(self.root, "books", "test-book", "manuscript", "ch1-test.md")
+        _write(path, "\n".join(rows))
+        return path
+
+    def survey(self, path: str) -> list[dict]:
+        lines = _read(path).split("\n")
+        return self.mod.survey(lines, "ch1-test.md", self.mod.SourceDeclarations.of_book())
+
+
+class DeclarationSpanTest(SourceCase):
+    """The candidate is the span of the declarations the fence names, in one file."""
+
+    def test_two_members_of_one_file_are_the_span_between_their_declarations(self):
+        self.source("pkg/Widget.java", WIDGET)
+        rows = self.survey(self.chapter(DRAWN))
+        self.assertEqual(rows[0]["reason"], "")
+        self.assertEqual(rows[0]["candidate"], ("pkg/Widget.java", 1, 6))
+
+    def test_a_member_declared_in_two_files_is_left_to_a_human(self):
+        # one name each, in two files: nothing about the drawing says which file it renders
+        self.source("pkg/First.java", "class First {\n  void run() {}\n}\n")
+        self.source("pkg/Second.java", "class Second {\n  void stop() {}\n}\n")
+        rows = self.survey(
+            self.chapter(
+                "┌────────────────┐\n│ First.run()    │\n│ Second.stop()  │\n└────────────────┘"
+            )
+        )
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_MANY)
+
+    def test_a_drawing_that_names_no_declared_member_has_no_candidate(self):
+        self.source("pkg/Widget.java", WIDGET)
+        rows = self.survey(self.chapter("┌──────┐\n│ 甲   │\n└──────┘"))
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_NONE)
+
+    def test_a_drawing_across_two_classes_is_not_given_one_files_range(self):
+        # a responsibility map renders no single file's range: the gate reports any tag on
+        # it, and the row a person writes instead is `示意：`
+        self.source("pkg/Widget.java", WIDGET)
+        self.source("pkg/Gadget.java", GADGET)
+        rows = self.survey(self.chapter(MAP))
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_MANY)
+
+
+class ApplyTest(SourceCase):
+    """`--apply` writes both rows the gate compares a figure against, and writes once."""
+
+    def _apply(self, path: str) -> int:
+        return self.mod.apply([path])
+
+    def body(self, path: str) -> list[str]:
+        """The rows between the figure's fences."""
+        lines = _read(path).split("\n")
+        start = lines.index("```text")
+        end = lines.index("```", start + 1)
+        return lines[start + 1 : end]
+
+    def test_the_range_and_its_omission_are_written_together(self):
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        self.assertEqual(self._apply(path), 0)
+        self.assertEqual(
+            self.body(path),
+            ["<!-- 源：pkg/Widget.java:1-6 -->", *DRAWN.split("\n"), "省略：count"],
+        )
+
+    def test_the_omission_row_names_exactly_the_members_the_drawing_leaves_out(self):
+        # the span declares Widget, count, run, stop; the drawing shows Widget, run, stop
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        self.assertEqual(self._apply(path), 0)
+        omissions = [row for row in self.body(path) if _mdfigures.carries_omission(row)]
+        self.assertEqual(omissions, ["省略：count"])
+
+    def test_a_range_with_nothing_omitted_gets_no_omission_row(self):
+        self.source("pkg/Node.java", NODE)
+        path = self.chapter("┌──────────────┐\n│ Node.link()  │\n└──────────────┘")
+        self.assertEqual(self._apply(path), 0)
+        rows = self.body(path)
+        self.assertEqual(rows[0], "<!-- 源：pkg/Node.java:1-2 -->")
+        self.assertFalse([row for row in rows if _mdfigures.carries_omission(row)])
+
+    def test_the_figure_gate_passes_the_rows_this_wrote(self):
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        self.assertEqual(self._apply(path), 0)
+        proc = _fixture.run(self.root, "figure_facts.py", "--root", self.root, "--json")
+        self.assertEqual(proc.stderr, "", proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(report["missing"], [])
+        self.assertEqual(report["unrelated"], [])
+        self.assertEqual(report["untraced"], [])
+        self.assertEqual(len(report["traced"]), 1)
+
+    def test_a_stale_omission_row_is_refreshed_not_duplicated(self):
+        # a row someone wrote before the tag existed says nothing about the range now chosen
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter("省略：一个早就会变的列表\n" + DRAWN)
+        self.assertEqual(self._apply(path), 0)
+        omissions = [row for row in self.body(path) if _mdfigures.carries_omission(row)]
+        self.assertEqual(omissions, ["省略：count"])
 
     def test_a_second_run_writes_nothing(self):
-        self.assertEqual(self._apply(), 0)
-        first = _read(self.path)
-        self.assertEqual(self._apply(), 0)
-        self.assertEqual(_read(self.path), first)
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        self.assertEqual(self._apply(path), 0)
+        first = _read(path)
+        self.assertEqual(self._apply(path), 0)
+        self.assertEqual(_read(path), first)
 
-    def test_an_ambiguous_figure_is_left_untouched(self):
-        _write(
-            self.path,
-            "\n".join(_chapter("见 `Widget.java:12-34` 与 `Gadget.java:7-9`。")),
-        )
-        before = _read(self.path)
-        self.assertEqual(self._apply(), 0)
-        self.assertEqual(_read(self.path), before)
+    def test_a_sketch_is_not_written_into(self):
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter("<!-- 示意：一张示意图 -->\n" + DRAWN)
+        before = _read(path)
+        self.assertEqual(self._apply(path), 0)
+        self.assertEqual(_read(path), before)
 
     def test_only_the_figures_that_can_be_inferred_are_written(self):
-        lines = _chapter("见 `Widget.java:12-34`。")
-        lines += ["", "**图 1-2: 无出处的一张图**", "", "```text", "┌──┐", "└──┘", "```"]
-        _write(self.path, "\n".join(lines))
-        self.assertEqual(self._apply(), 0)
-        text = _read(self.path)
+        self.source("pkg/Widget.java", WIDGET)
+        path = self.chapter(DRAWN)
+        _write(path, _read(path) + "\n**图 1-2: 无出处的一张图**\n\n```text\n┌──┐\n└──┘\n```\n")
+        self.assertEqual(self._apply(path), 0)
+        text = _read(path)
         self.assertEqual(text.count("<!-- 源："), 1)
-        self.assertIn("Widget.java:12-34", text)
+        self.assertIn("pkg/Widget.java:1-6", text)
 
 
 class LedgerCheckTest(unittest.TestCase):

@@ -785,8 +785,7 @@ Server 层提供多协议的网络访问能力。这使得 H2 可以作为独立
 ![图 2-4: Service 接口与实现层次](assets/diagrams/fig-2-4.svg)
 <!-- ascii-fallback -->
 ```text
-<!-- 源：org/h2/server/Service.java:16-94 -->
-省略：listen、getAllowOthers、getName、getType、isDaemon（本图只画六个方法）
+<!-- 示意：Service 接口的方法面与 TCP、PG、HTTP 三种协议服务（示意画法，不渲染单一源码声明） -->
 Service (接口)
   │  init(String[] args)
   │  start()
@@ -1334,6 +1333,7 @@ Expression (抽象基类)
 ![图 2-11: Table 类完整继承层次](assets/diagrams/fig-2-11.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：Table 与 Index 两条继承链，以及每个实现的存储归属（示意画法，不渲染单一源码声明） -->
   │
   ├── Table (抽象基类)
   │     │  fields: schema, id, name, columns, createSQL
@@ -1509,6 +1509,7 @@ MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（
 ![图 2-13: MVStore 核心架构与数据流](assets/diagrams/fig-2-13.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：MVStore 的三个映射、写提交路径与 Chunk 管理（示意画法，不渲染单一源码声明） -->
 ┌─────────────────────────────────────────────────────────────────┐
 │              MVStore 内部架构与数据流                              │
 │                                                                  │
