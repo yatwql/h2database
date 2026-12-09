@@ -787,8 +787,8 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
-<!-- 源：org/h2/command/query/Optimizer.java:191-219 -->
-省略：两个方法内的局部变量（a、b、i、s、temp）与 switched 位集的下标计算
+<!-- 源：org/h2/command/query/Optimizer.java:191-229 -->
+省略：两个方法的局部变量与返回值（a、b、i、j、s、temp，以及 return true/false）
 两种变异策略的搜索效率：
 
   shuffleTwo (交换突变):

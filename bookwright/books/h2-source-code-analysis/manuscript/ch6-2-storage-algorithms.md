@@ -263,15 +263,8 @@ thresholdFillRate = 80% 的选择理由：
     每次 compact 最多处理 maxWriteSize 的数据
 ```
 
-### 6.4.4 Phase 2 压缩——移动 Chunk + 截断文件
+**压缩触发的判据（碎片率与 isFragmented）：**
 
-如图 6-26 所示，第二阶段：按 `getMovePriority()` 的优先级移动 Chunk，末尾的空闲区随之被截断。
-
-
-**图 6-26: Phase 2 压缩——移动 Chunk + 截断文件**
-
-![图 6-26: Phase 2 压缩——移动 Chunk + 截断文件](assets/diagrams/fig-6-26.svg)
-<!-- ascii-fallback -->
 ```text
 <!-- 示意：碎片率与压缩动作的对应关系，以及 isFragmented() 背后的 4 位失败寄存器 -->
 碎片率计算:
@@ -302,6 +295,17 @@ thresholdFillRate = 80% 的选择理由：
     这对应碎片率约 > 60% 的状态
 ```
 
+### 6.4.4 Phase 2 压缩——移动 Chunk + 截断文件
+
+如图 6-26 所示，第二阶段：先按移动优先级（FreeSpaceBitSet.getMovePriority）挑出要搬走的 Chunk 重写，再把末尾连续的空闲区截断。
+
+
+**图 6-26: Phase 2 压缩——移动 Chunk + 截断文件**
+
+![图 6-26: Phase 2 压缩——移动 Chunk + 截断文件](assets/diagrams/fig-6-26.svg)
+<!-- ascii-fallback -->
+```text
+<!-- 示意：Phase 2 的四步——算移动优先级、挑要移动的 Chunk、重写、截断文件（块号与优先级为示例） -->
 Phase 2 压缩过程：
 
   步骤 1: 计算移动优先级（getMovePriority）
@@ -359,9 +363,7 @@ Phase 2 压缩过程：
     - Phase 2 可能暂时增加文件大小（重写过程中新旧 Chunk 并存）
     - truncate 只有在尾部连续空闲时才有效
     - 频繁的 Phase 2 压缩会引发大量 I/O，所以仅在碎片严重时触发
-
-**Phase 2 压缩前后的碎片对比：**
-
+```
 
 ### 6.4.5 FreeSpaceBitSet 状态转换
 

@@ -239,6 +239,12 @@ def gate() -> int:
     is, and 110 of them disagreed with their fence while no gate looked. It is a ratchet
     over `baselines/figure-assets.json` — a file's count may fall, never rise — because
     a backlog of drawings to re-render is not something one pass can clear.
+
+    The captions `drift()` cannot reach are reported beside it: a caption whose own picture
+    line renders a different fence owns no fence at all, so there is nothing to compare and
+    the pair that disagrees most loudly stayed silent. They are printed by figure and
+    counted on their own line, never added into the ratchet's number: one total would let a
+    fall among the stale assets hide a rise among these (`elsewhere`).
     """
     path = os.path.join(_config.current().book_dir(), STATE_MANIFEST)
     # the previous value, not the one this run is about to write: `audit()` records the
@@ -253,10 +259,14 @@ def gate() -> int:
     stale = drift()
     accepted = accepted_drift()
     problems.extend(drift_rises(stale_counts(stale), accepted))
+    mismatched = elsewhere()
     print(
         f"  资产与围栏不一致 {len(stale)} 张"
         f"（已接受 {sum(accepted.values())} 张，分章见 baselines/{ASSET_BASELINE}.json）"
+        f" + 图注与其资产不符 {len(mismatched)} 张（单独计数，逐条见下）"
     )
+    for row in mismatched:
+        print(f"    图注与资产不符 {row['figure']} {row['file']} — {row['asset']}")
     pairs = figurequality.adjacent_pairs()
     if pairs:
         # not a verdict: a caption followed by another caption is this book's own shape
@@ -415,6 +425,42 @@ def _drift_row(item: dict, reason: str) -> dict:
         "asset": item["asset"],
         "reason": reason,
     }
+
+
+def elsewhere(pattern: str | None = None) -> list[dict]:
+    """Captions whose own picture line renders a different fence than the one above them.
+
+    Ownership refuses an upward claim when the caption's asset draws another fence, and
+    that refusal was the one judgement nothing read: `drift()` compares an asset only
+    against the fence its caption *owns*, so a caption that owns none — because its asset
+    says the drawing above is somebody else's — disappeared from the reading entirely.
+    These are the pairs whose two statements provably disagree, and a reader can name them
+    without opening a single file, so the gate reports every one of them.
+
+    They are not stale assets: nothing can be re-rendered until the caption or the drawing
+    moves, and the fix is an editorial decision about which of the two is right. They are
+    therefore counted beside the ratchet rather than in it — one number holding both would
+    let a fall among the stale assets hide a rise among these.
+    """
+    rows: list[dict] = []
+    for path in manuscript_files(pattern):
+        lines = _fsutil.read_text(path).split("\n")
+        for index, line in enumerate(lines):
+            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            if match is None:
+                continue
+            _fence, reason = _mdfigures.owned_fence(lines, index)
+            if reason != _mdfigures.OWNED_ELSEWHERE:
+                continue
+            stop = _mdfigures.caption_block_end(lines, index)
+            rows.append(
+                {
+                    "file": os.path.basename(path),
+                    "figure": f"图 {match.group(1)}",
+                    "asset": picture_asset(lines, index, stop),
+                }
+            )
+    return rows
 
 
 # ── 资产字节的存量：不一致的图记成棘轮 ───────────────────────────

@@ -49,6 +49,12 @@ OMISSION_SEP = "、"
 # book prints in either form and which no asset is drawn from.
 FIGURE_FENCE = "text"
 
+# Why a caption above a drawing owns nothing: the picture line it carries names an asset
+# whose bytes render a different fence. Two readers name this answer — ownership makes it,
+# and `manuscript/diagram_assets.py` reports the captions it applies to — so it is spelled
+# once here rather than once per reader.
+OWNED_ELSEWHERE = "asset-elsewhere"
+
 
 def drawing_fence(line: str) -> bool:
     """Whether a fence line opens a figure drawing rather than a listing."""
@@ -93,8 +99,8 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
     replaces. `(None, reason)` says why a caption has no drawing: `table-figure` (the
     table under it is the figure), `code-fence` (a listing is not a drawing), `no-fence`
     (nothing was drawn, or a heading, the next caption or the caption above ends the
-    block), `asset-elsewhere` (its picture line's asset renders a different fence, so the
-    drawing above belongs to somebody else), `not-a-caption`.
+    block), `asset-elsewhere` (`OWNED_ELSEWHERE`: its picture line's asset renders a
+    different fence, so the drawing above belongs to somebody else), `not-a-caption`.
 
     The search stops at a heading and at the next caption: a fence under either belongs
     to something else, and a drawing taken from the next section would be written into
@@ -181,7 +187,7 @@ def _claim_above(
     if picture:
         payload = asset_payload(picture)
         if payload is None or not renders_fence(payload, _body_text(lines, start, end)):
-            return None, "asset-elsewhere"
+            return None, OWNED_ELSEWHERE
     return (start, end, lines[start + 1 : end - 1]), ""
 
 

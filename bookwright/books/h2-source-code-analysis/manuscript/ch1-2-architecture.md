@@ -948,7 +948,7 @@ public final class Engine {
 ![图 2-6: Engine 层类层次结构](assets/diagrams/fig-2-6.svg)
 <!-- ascii-fallback -->
 ```text
-<!-- 示意：Engine、Database、SessionLocal、DbObject 的成员与继承（跨四个文件） -->
+<!-- 示意：Engine、Database、SessionLocal、DbObject 的成员与继承（跨四个文件；字段为归纳，按源码重画待做） -->
 Engine (final, 全局单例)
   │  static: ENGINE_LOCK, DATABASES (HashMap<String, DatabaseHolder>)
   │
@@ -1134,7 +1134,7 @@ Prepared (抽象基类)
   ├── GrantRevoke             ── GRANT / REVOKE
   ├── Analyze                 ── ANALYZE (统计信息收集)
   ├── TruncateTable           ── TRUNCATE TABLE
-  └── CommentOn               ── COMMENT ON
+  └── SetComment              ── COMMENT ON
 ```
 
 H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有解析逻辑手写在 Java 代码中，这使得代码完全可控且易于调试。每个 SQL 语法结构对应一个独立的 `parseXxx()` 方法。方法内部通过 `readXXXX()` 系列工具方法读取 token 并构建对应的 `Prepared` 子类。这种手写方式的缺点是代码量大（9300+ 行）。但优点是灵活性极高——任何 SQL 扩展只需要在一个地方添加解析逻辑即可。

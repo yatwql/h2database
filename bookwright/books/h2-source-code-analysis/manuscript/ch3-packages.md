@@ -1555,14 +1555,16 @@ R-Tree (阶数=2, 空间维度=2):
 **图 3-33: FilePath 文件系统栈**
 
 ```text
-<!-- 示意：FilePath 实现到 FileChannel 的调用层（跨实现类与 NIO） -->
-FilePathDisk / FileMem / FileEncrypt
+<!-- 示意：FilePath 实现、承载 FileChannel 的 FileBase 家族，与 NIO/系统调用三层 -->
+FilePathDisk / FilePathMem / FilePathEncrypt  （FilePath 实现，open() 返回 FileChannel）
         │
         ▼
-java.nio.channels.FileChannel
+FileBase (abstract, extends FileChannel)
+  ├── FileBaseDefault ── FileMem / FileEncrypt / FileSplit / FileNioMapped
+  └── FileZip / FileRec / FileRetryOnInterrupt
         │
         ▼
-操作系统 VFS
+java.nio.channels.FileChannel → 操作系统 VFS
 ```
 
 **图 3-34: FilePath 装饰器模式层次**

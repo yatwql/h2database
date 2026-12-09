@@ -18,6 +18,13 @@ TAGS = ("layer:manuscript", "tier:fast")
 _fixture.ensure_tools_path()
 
 
+def caption_block(prose: int) -> str:
+    """A caption, a lead-in of `prose` lines, and the drawing it owns."""
+    rows = ["**图 1-1: 说明**", ""] + [f"第{step}句导语。" for step in range(prose)]
+    rows += ["", "```text", "┌──┐", "└──┘", "```", ""]
+    return "\n".join(rows)
+
+
 class DiagramAssetTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -70,7 +77,17 @@ class DiagramAssetTest(unittest.TestCase):
         self.assertGreaterEqual(self.svg.text_coverage(body), 0.98)
 
     def test_the_block_limit_comes_from_the_book_itself(self):
-        self.assertIsInstance(self.mod.block_limit(), int)
+        # p95 of the prose blocks this book puts between a caption and its fence: a
+        # measurement of the manuscript, so two different manuscripts give two different
+        # limits — a constant in the toolchain cannot answer both. Patched where the
+        # function reads it (`block_limit`'s own module), not on an import of the module.
+        short = self.at("data/manuscript/ch1-test.md", caption_block(2))
+        long = self.at("data/manuscript/ch2-test.md", caption_block(6))
+        reading = self.mod.block_limit.__globals__
+        with mock.patch.dict(reading, {"manuscript_files": lambda: [short]}):
+            self.assertEqual(self.mod.block_limit(), 2)
+        with mock.patch.dict(reading, {"manuscript_files": lambda: [short, long]}):
+            self.assertEqual(self.mod.block_limit(), 6)
 
     # ── 状态机、切换、可读性、写图片行：都有判据，都得有用例 ──────────────
     def write(self, body: str, name: str = "ch1-test.md") -> str:
@@ -721,6 +738,63 @@ class AssetDriftRatchetTest(unittest.TestCase):
         self.figure(1)
         code, out = self.run_gate()
         self.assertEqual(code, 0, out)
+
+
+class AssetElsewhereTest(unittest.TestCase):
+    """The caption whose asset draws another fence is named, and counted apart.
+
+    `drift()` compares an asset with the fence its caption owns, so a caption that owns
+    none — because its own picture line renders a different drawing — was invisible to the
+    gate: the one pair that provably disagrees was the one nothing read.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "diagram_assets")
+        self.write("ch2-test.md", "# 第2章 测试章节\n\n正文一段。\n")
+
+    def write(self, name: str, body: str) -> str:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return path
+
+    def caption_under_a_drawing(self) -> None:
+        """A drawing, then a caption below it carrying a picture of another figure."""
+        self.write(
+            "ch1-test.md",
+            "```text\n┌──┐\n└──┘\n```\n\n**图 1-1: 说明**\n\n"
+            "![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n",
+        )
+        asset = os.path.join(self.root, "data", "manuscript", "assets", "diagrams", "fig-1-1.svg")
+        os.makedirs(os.path.dirname(asset), exist_ok=True)
+        with open(asset, "w", encoding="utf-8") as handle:
+            handle.write(self.mod.expected_body({"body": "另一张图\n"}))
+
+    def run_gate(self) -> tuple[int, str]:
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = self.mod.gate()
+        return code, out.getvalue()
+
+    def test_the_figure_is_reported_by_name(self):
+        self.caption_under_a_drawing()
+        rows = self.mod.elsewhere()
+        self.assertEqual(
+            [(row["file"], row["figure"]) for row in rows], [("ch1-test.md", "图 1-1")]
+        )
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("图注与资产不符 图 1-1 ch1-test.md", out)
+
+    def test_the_reading_keeps_it_out_of_the_drift_count(self):
+        # one number over both reasons would let a fall among the stale assets hide these
+        self.caption_under_a_drawing()
+        _code, out = self.run_gate()
+        self.assertIn("资产与围栏不一致 0 张", out)
+        self.assertIn("图注与其资产不符 1 张", out)
 
 
 class _TreeBook(unittest.TestCase):

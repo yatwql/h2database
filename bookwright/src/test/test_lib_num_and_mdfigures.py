@@ -46,12 +46,32 @@ class FigureFormTest(unittest.TestCase):
         self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "_mdfigures")
 
     def test_ascii_keeps_prose_that_sat_between_picture_and_fence(self):
-        text = "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n\n正文。\n\n```text\n图\n```\n"
+        # the paragraph between the picture line and its drawing is not a layout accident:
+        # the fallback form drops the picture and the marker and must leave both the
+        # paragraph and the fence it introduced
+        text = (
+            "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n\n正文。\n\n"
+            "```text\n┌──┐\n└──┘\n```\n"
+        )
         out, counts = self.mod.apply_diagram_form(text, "ascii")
         self.assertNotIn("![", out)
         self.assertIn("正文。", out)
-        self.assertIn("┌", out.replace("图", "图") + "┌")
+        self.assertIn("┌──┐", out)
+        self.assertIn("```text", out)
         self.assertEqual(counts["images"], 1)
+
+    def test_image_form_finds_the_fence_behind_a_lead_in_paragraph(self):
+        # the same text in the other form: the picture replaces the drawing, so the window
+        # that looks past the paragraph for the fence is what keeps the reader from
+        # getting both. Without it the fence stays and the figure is drawn twice.
+        text = (
+            "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n\n正文。\n\n"
+            "```text\n┌──┐\n└──┘\n```\n"
+        )
+        out, counts = self.mod.apply_diagram_form(text, "image")
+        self.assertIn("![图 1-1]", out)
+        self.assertNotIn("┌──┐", out)
+        self.assertEqual(counts["fallbacks"], 1)
 
     def test_image_form_drops_the_fence_and_keeps_the_picture(self):
         text = "**图 1-1**\n\n![图 1-1](a.svg)\n<!-- ascii-fallback -->\n```text\n┌──┐\n```\n"

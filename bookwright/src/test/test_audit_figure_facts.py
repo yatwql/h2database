@@ -6,9 +6,10 @@ the source it names* is always asked, over every manuscript. *Must this chapter'
 be traced at all* is asked only for the chapters `book.toml [figures].provenance_required`
 names, so a book mid-campaign cannot fail a run over a chapter nobody has reached yet.
 
-Each case builds the tree `figure_facts` reads — `books/<id>/manuscript` beside a source
-root — because the gate compares a drawing against a file, and the shared fixture book
-carries no source tree.
+Each case builds the tree `figure_facts` reads — the book's own `data/manuscript` beside a
+source root — because the gate compares a drawing against a file, and the shared fixture
+book carries no source tree. A case with two books in one container pins the other half:
+the gate reads the active book only, with that book's ratchet list and that book's tree.
 """
 
 from __future__ import annotations
@@ -71,6 +72,11 @@ class FigureFactsCase(unittest.TestCase):
         self.root = self.tmp.name
         self.write("src/main/pkg/Widget.java", SOURCE)
         self.write_book(self.required)
+        # every chapter the book lists exists, as it does in a real book: the gate reads
+        # the book's files, and a case that writes only the one it is about must not be
+        # judged on a file that is missing by construction
+        for name in ("ch1-test.md", "ch2-test.md"):
+            self.manuscript(name, "# 一章\n\n正文。\n")
 
     def write(self, rel: str, text: str) -> None:
         path = os.path.join(self.root, rel)
@@ -107,11 +113,11 @@ class FigureFactsCase(unittest.TestCase):
         self.write("data/book/book.toml", "\n".join(rows))
 
     def manuscript(self, name: str, *figures: str) -> None:
-        self.write(f"books/test-book/manuscript/{name}", "\n".join(figures))
+        self.write(f"data/manuscript/{name}", "\n".join(figures))
 
     def gate(self, *args: str) -> tuple[int, dict]:
         """Run `figure_facts` over this tree; returns (exit code, parsed report)."""
-        proc = _fixture.run(self.root, "figure_facts.py", "--root", self.root, "--json", *args)
+        proc = _fixture.run(self.root, "figure_facts.py", "--json", *args)
         self.assertEqual(proc.stderr, "", proc.stderr)
         return proc.returncode, json.loads(proc.stdout)
 
@@ -292,6 +298,102 @@ class OneDrawingManyTypesTest(FigureFactsCase):
         self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
         self.accept({"ch1-test.md": 4})
         code, report = self.gate()
+        self.assertEqual(code, 0, report)
+
+
+class TwoBooksInOneContainerTest(unittest.TestCase):
+    """Two books in one container: the reading is the active book's, and only its.
+
+    The gate used to collect `books/*/manuscript` off the toolchain directory and judge
+    every book it found against one book's `[figures].provenance_required` and one book's
+    source tree: the second book's drawings were compared against files it never cites,
+    and its chapters were required or exempt by another book's decision. Both halves are
+    pinned here — the two books differ in what they require *and* in what their trees
+    declare — and the run is the second book, so a leak of either would show.
+    """
+
+    # One `Widget.java` per book, and the two disagree about `size`: read against the
+    # first book's tree, the second book's traced figure has lost a member it never drew.
+    FIRST = "public class Widget {\n  int count;\n  void run() {}\n}\n"
+    SECOND = "public class Widget {\n  int size;\n}\n"
+    SIZE = "┌─────────────┐\n│ Widget      │\n│ size        │\n└─────────────┘"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        self.book("book-a", tree="src-a", source=self.FIRST, required="ch1.md")
+        self.manuscript("book-a", "ch1.md", chapter("1-1", DRAWN))
+        self.book("book-b", tree="src-b", source=self.SECOND, required=None)
+        self.manuscript("book-b", "ch1.md", chapter("1-1", DRAWN))
+        self.manuscript("book-b", "ch2.md", chapter("2-1", self.SIZE, "pkg/Widget.java:1-2"))
+
+    def write(self, rel: str, text: str) -> str:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def book(self, name: str, tree: str, source: str, required: str | None) -> None:
+        """One book of the container: its identity, its own tree, its own ratchet."""
+        rows = [
+            "[book]",
+            f'title = "{name}"',
+            'version = "0.1"',
+            f'merged_name = "{name}"',
+            "",
+            "[paths]",
+            'manuscript = "manuscript"',
+            'dist = "dist"',
+            'docs = "docs"',
+            "",
+            "[chapters]",
+            'files = ["ch1.md", "ch2.md"]',
+            "",
+            "[sources]",
+            f'src_main = "{tree}"',
+            'languages = ["java"]',
+            'suffixes = {java = ".java"}',
+            "",
+        ]
+        if required:
+            rows += ["[figures]", f'provenance_required = ["{required}"]', ""]
+        self.write(f"books/{name}/meta/book.toml", "\n".join(rows))
+        self.write(f"books/{name}/{tree}/pkg/Widget.java", source)
+
+    def manuscript(self, book: str, name: str, *figures: str) -> None:
+        self.write(f"books/{book}/manuscript/{name}", "\n".join(figures))
+
+    def gate(self, *args: str) -> tuple[int, dict]:
+        """Run `figure_facts` on the second book, as a process bound to it would."""
+        proc = _fixture.run(
+            os.path.join(self.root, "books", "book-b"), "figure_facts.py", "--json", *args
+        )
+        self.assertEqual(proc.stderr, "", proc.stderr)
+        return proc.returncode, json.loads(proc.stdout)
+
+    def test_only_the_active_books_manuscripts_are_read(self):
+        # the first book's chapter is a figure too, and it must not be counted here
+        _code, report = self.gate()
+        self.assertEqual(report["figures"], 2)
+        self.assertEqual([row["path"] for row in report["untraced"]], ["ch1.md"])
+
+    def test_the_ratchet_list_is_the_active_books(self):
+        # the first book requires `ch1.md`, which is exactly the chapter that is untraced
+        # here; the second book requires nothing, so the flag has nothing to fail
+        code, report = self.gate("--require-provenance")
+        self.assertEqual(report["required"], [])
+        self.assertEqual(report["required_untraced"], [])
+        self.assertEqual(code, 0, report)
+
+    def test_a_traced_figure_is_judged_against_the_active_books_tree(self):
+        # `size` is declared in the second book's tree and nowhere in the first's: the
+        # same range read against the first book would report the drawing as incomplete
+        code, report = self.gate()
+        self.assertEqual(len(report["traced"]), 1)
+        self.assertEqual(report["missing"], [])
+        self.assertEqual(report["unreadable"], [])
         self.assertEqual(code, 0, report)
 
 

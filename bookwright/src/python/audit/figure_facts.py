@@ -41,10 +41,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _fsutil, _mdfigures, figurenames
 from lib._lazy import config as _config
 
-TOOLCHAIN = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-)
-
 # What a declaration line looks like, and the index that turns a name into the file that
 # declares it, live in `lib/figurenames.py`: the writer asks the same two questions before
 # it writes a figure, and a drawing may not be judged by one vocabulary and written by
@@ -302,8 +298,12 @@ def report_lines(report: dict, failing: list[dict], stale: list[str]) -> list[st
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="图的内容是否仍等于它声称的源码声明")
-    parser.add_argument("--root", metavar="DIR", help="工具链目录，默认由本文件位置推出")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--root",
+        metavar="DIR",
+        help="把本书换到 DIR 再判（夹具与多书场景用）；缺省用当前生效的书",
+    )
     parser.add_argument(
         "--require-provenance",
         action="store_true",
@@ -311,28 +311,21 @@ def main(argv: list[str] | None = None) -> int:
         "算失败；清单为空或没有该表时没有章被判，仍逐图核对已有出处的图",
     )
     args = parser.parse_args(argv)
-    root = os.path.abspath(args.root or TOOLCHAIN)
-    roots = [
-        os.path.abspath(os.path.join(root, entry.get("path") or ""))
-        for entry in _config.source_roots()
-        if entry.get("path")
-    ]
+    if args.root:
+        # the fixtures and the multi-book cases name the book they mean; everything below
+        # reads the active book, so the switch happens once, here
+        os.environ["BOOK_ROOT"] = os.path.abspath(args.root)
+        _config.reset()
 
-    books = os.path.join(root, "books")
-    manuscripts: list[str] = []
-    try:
-        entries = sorted(os.listdir(books)) if os.path.isdir(books) else []
-    except OSError:
-        entries = []
-    for name in entries:
-        folder = os.path.join(books, name, "manuscript")
-        if not os.path.isdir(folder):
-            continue
-        try:
-            names = sorted(os.listdir(folder))
-        except OSError:
-            continue
-        manuscripts += [os.path.join(folder, f) for f in names if f.endswith(".md")]
+    # One book at a time: what is judged is the active book's manuscripts, against the
+    # active book's tree and its own ratchet list. Reading `books/*/manuscript` off the
+    # toolchain instead judged every book in the container by one book's list and one
+    # book's source tree — the second book's drawings were compared against files it
+    # never cites, and its chapters were required or exempt by somebody else's decision.
+    roots = [
+        _config.source_tree(entry["label"]) for entry in _config.source_roots() if entry.get("path")
+    ]
+    manuscripts = [path for path in _config.all_manuscript_files() if path.endswith(".md")]
 
     required = required_chapters()
     report = check(roots, manuscripts)
