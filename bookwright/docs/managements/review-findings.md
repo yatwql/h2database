@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 260`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-259，
+> **编号源**：`rf-next = 261`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-259，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -14,13 +14,25 @@
 
 ---
 
+## 处理顺序
+
+同一时刻只有一个写者，在办项按下面的顺序推进；每项后面是它的进入条件，条件未满足就停在原地，
+不在两件互相依赖的事之间反复横跳。
+
+1. `rf-259`（进行中）——判据未统一之前，下面两项改的都是猜测。
+2. `rf-246`（等 `rf-259`）——判据统一后由工具判定「图注拥有哪块围栏」，人只做两件事：
+   确认判定、给真正的无主围栏补图注。
+3. `rf-245`（等 `rf-246`）——与上一条改同一批图（图体与图注），并到一遍改完，不来回走两趟。
+
+不在上表的事项（`plan-*`）由 `plan.md` 排期；两套编号不互相排队。
+
 ## 待处理
 
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 5 项：H1 3 项（**rf-246**、**rf-245**、**rf-259**）、
+现在在办 4 项：H1 2 项（**rf-246**、**rf-245**）、
 H2 2 项（**rf-193**、**rf-186**，都卡在外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -30,7 +42,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-259 | **图的配对有三套判据，同一份手稿可以同时满足一个、违反另一个**：`lib/_mdfigures.owned_fence` 只向下找围栏；`audit/content_contract._attachment_gap` 明确接受「先画后注」；`lib/figurequality.pairs()` 按「图注 → 图片行 → 兜底标记 → 围栏」邻接配对。第三方是图片资产的字节：`diagram_assets --check` 报 110 个 stale 资产而无门禁因此判红，所以「挪图注」今天无法被验证。`ch7` 的 14 个无主 `text` 围栏全是画、没有一个是清单，其中 12 个有图注但图注在画下方，而把图注上移会挂上错的图：`fig-7-5.svg` 逐字节渲染的是 L313 那块围栏（不是 L266），`fig-7-19.svg` 渲染的是 L959（不是 L1076），标题相同只是措辞巧合 | 把方向纳入同一判据：`owned_fence` 在「该图注不带图片行，或它的图片资产渲染的就是上方那块围栏」时向上认领，窗口与阈值沿用现有常量；把资产字节作为配对的证据之一（`drift()` 已有比较，只是没进档位）；三处读者共用一个「谁拥有哪块围栏」的答案，而不是各写一套 | 逐围栏核对与资产字节比对见 rf-246 的类 A／类 B；`diagram_assets.py --check` | **待处理** |
+| rf-260 | **提案取的是「声明行的外壳」，运用于调用散落全文件的图时会得到整文件区间**：`--propose` 以「声明了最多被点名成员的那个文件」为准，区间取这些声明行的最小外壳。图里点的是若干次调用、散在整个文件里时，外壳就是整文件，而 `省略：` 行随后把几百个成员逐一列出——看似满足门禁，实则一条出处什么也没说。实测 11 条候选里 10 条被人工否掉：`FileStore.java:474-2340` 带 218 条省略（A-11 只画一次后台写）、`MVMap.java:827-1940` 带 113 条（4-31 画自旋/升级梯）、`TransactionMap.java:41-248` 带 26 条（5-19 画三段删除），另有三条落在单行注释或单行字段上（`Optimizer.java:99-99`、`Page.java:39-39`、`TransactionMap.java:573-573`） | 给候选加两道否决：一是省略数与图上点名数之比（或绝对上限）超过阈值就不算候选；二是外壳宽度超过被点名声明自身跨度的倍数就不算候选。两者都不满足时退回 `示意：`，而不是拿整文件区间交差；阈值进配置，与 `--propose` 同处，`--apply` 只接受通过的候选 | 依据：2026-12-09 逐章应用提案时的人工复核（11 条候选，保留 1 条） | 待处理 |
 | rf-246 | **图注与围栏配对系统性错位，并有未配图的围栏**：`ch7` 有 18 个 `text` 围栏没有图注，也有图注正下方是别人的图；门禁按「图注拥有哪块围栏」配对，配错时不报错。两个读数各数一边：18 数围栏侧（按 `_mdfigures.figure_blocks` 的归属重数是 14 个；`ch7` 共 79 条图注、89 个围栏＝75 个 `text` + 14 个 `java` 清单），`--gaps` 数图注侧（不带图片行的图注：`ch7` 22 条＝15 `ready` + 7 `no-fence`；`--gaps` 默认只列前 20 行，取数须 `limit=100000`）。三处判据与资产字节见 rf-259 | 用 `_mdfigures.owned_fence` 出一份逐章错位清单（图注下方围栏与图注内容不符、无主围栏），错位处补图注或补图——错位属于内容缺陷，不是排版偏好。`ch7` 的 14 个无主围栏已逐条读正文归类：A 类 9 个（同一成员的 `源：`／`示意：` 重画并存：L266、L737、L914、L982、L1076、L2277、L3210、L3284、L3390），B 类 5 个（图注比图低一格、名下没有别的图注可让：L213、L845、L1557、L2377、L3551）；另有 61 条图注拥有 `text` 围栏、7 条底下是 `java` 清单、11 条底下没有围栏。两条规则：A 类只能用资产**字节**定谁是谁（资产渲染哪块围栏就保留那块，删重复围栏仅在正文是保留者的严格子集时；标题措辞相同从不算证据——7-18 的资产字节等于 L1036，标题写的却是 L982 的主题），B 类只有图注不带图片行、或它的图片资产的字节正好渲染上方那块围栏时才能上移，否则给尾巴那块围栏补作者图注并同时补一句正文引用（否则 `content_contract` 的「未被引用」从 0 起涨）；图号一律交给 `lib/figurenumbers.py`，不手改。读数：`diagram_assets.py --audit` → `code-fence 47 movable 15 paired 358 short-fence 165 table-figure 8`；`--gaps` → `ready 180 · lead-in 0 · table-figure 8 · no-fence 47`。剩下的错位要么先有图号、要么重画那一张才能收口，属内容决策，与 rf-245 同一类 | 逐块读 `ch7` 正文与图注归属（`_mdfigures.owned_fence`）、资产按 `diagram_assets.py --check` 的字节比对 | **进行中**：7-1、7-2 的图注已按标题摆到自己那张图上方（7-2 由图注下方是 `java` 清单变为拥有图块），`ch7` 的 14 个无主围栏已按类 A／类 B 归类；余下 12 块要等 rf-259 的判据统一后才能动 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：`appendix-a` 18 张图里 12 张无法给出可信出处，其中 `acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`，示例字节布局是编的；全书放宽到「围栏内任意驼峰词」有 125 张点名了不存在的标识符 | 先构图库的分类：画的不是本树 API 的图（示意／示例）与画错 API 的图分开，后者按源码重画，前者不再要求出处；出处补齐以图忠实为前提。分类在 `docs/plan/figure-provenance/README.md`：133 张＝示意／示例 58、画错 API 62、待判 9、忠实缺出处 4；`appendix-a` 的 12 张已逐张定性并给出真名与 file:line，6-83、6-87 已补 `示意：` 行。余下是 62 张按源重画与 9 张待判，逐章分批 | `audit/figure_members.py` 的逐章表与 `appendix-a` 的逐图核对 | **进行中**：门禁读数已降到 1 张（500 张图里只剩 7-44 的 `checkCommit`），258 张已声明为示意；62 张画错 API 与 9 张待判仍开，逐章分批 |
 
@@ -58,7 +70,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/manuscript/diagram_assets.py` 798 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。剩余方向是把「动作分发与批处理」留在原文件、把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
+| `src/python/manuscript/diagram_assets.py` 838 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。剩余方向是把「动作分发与批处理」留在原文件、把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
 | `src/python/ingest/chapter_body.py` 775 行 | 占比 78%，由 `ingest/chapters.py` 拆分而来：正文的九组小节、习题与术语块、`render_chapter` 都在这里，驱动那半（生成哪些章、何时重写、报告什么）留在原文件。剩余方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线：句式规则已按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定已上提到 `lib/_mdutil`（`fence_mask()`），剩余方向是句切分 |
 | `src/python/lib/_config.py` 986 行 | 占比 99%，**余量只有 14 行，不得整文件重排**：一次格式化就能越过上限。版本与最后改动日期已抽到 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变），剩余方向是「书目发现／配置加载」与「路径与策略」两段。拆分时的三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入 |
@@ -67,6 +79,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-259 | **图的配对有三套判据，同一份手稿可以同时满足一个、违反另一个**：`lib/_mdfigures.owned_fence` 只向下找围栏；`audit/content_contract._attachment_gap` 明确接受「先画后注」；`lib/figurequality.pairs()` 按「图注 → 图片行 → 兜底标记 → 围栏」邻接配对。第三方是图片资产的字节：`diagram_assets --check` 报 110 个 stale 资产而无门禁因此判红，所以「挪图注」今天无法被验证。`ch7` 的 14 个无主 `text` 围栏全是画、没有一个是清单，其中 12 个有图注但图注在画下方，而把图注上移会挂上错的图：`fig-7-5.svg` 逐字节渲染的是 L313 那块围栏（不是 L266），`fig-7-19.svg` 渲染的是 L959（不是 L1076），标题相同只是措辞巧合 | 把方向纳入同一判据：`owned_fence` 在「该图注不带图片行，或它的图片资产渲染的就是上方那块围栏」时向上认领，窗口与阈值沿用现有常量；把资产字节作为配对的证据之一（`drift()` 已有比较，只是没进档位）；三处读者共用一个「谁拥有哪块围栏」的答案，而不是各写一套 | 逐围栏核对与资产字节比对见 rf-246 的类 A／类 B；`diagram_assets.py --check` | **已修复**：`owned_fence` 双向认领（向上只在向下无果、且上方围栏未被别的图注认领、且图注无图片行或其资产渲染的就是上方那块时成立），`content_contract._attachment_gap` 与 `figurequality.pairs()` 都改问这一个谓词；`figure_assets --gate` 接入 `drift()`，存量按 `baselines/figure-assets.json` 逐文件棘轮 |
 | rf-258 | **`citation_problems()` 数的是文件里出现几次 `图 N-M`，而图片行 `![图 N-M: …](…)` 本身就是其中一次**：判据把「图注自身算一次」当作未被引用，于是每一张带图片行的图都天然满两次，对 572/573 张图结构性失效，只有纯 ASCII 的那一张可能被报出；按散文重数（围栏、图注、图片行、标题都不算散文）只报到 4 张：图 6-1、6-67、6-93、7-33 | 判据改读散文视图（本模块既有的 `prose_paragraphs()`），并按既有棘轮写法新增 `baselines/figure-citations.json`（每文件计数，只许降），`manuscript/baselines.py` 的 `KNOWN` 登记归属 `audit/content_contract.py` | 已修复 · 散文重数 4 → 0，11 个章节文件的基线全 0；`content_contract` 与 `test_audit_content_contract`（`CitationTest` 四条） |
 | rf-257 | **内容门禁的三处盲区**：①`audit/diagrams` 的 `WIDE_LINE` 把 `示意：`／`源：`／`省略：` 声明行也当图量宽度；②`manuscript/figure_provenance.py` 记录的 `caption_line`／`fence_line` 漂移无人判（`ch7` 20 条里 16 条错、`ch6-3` 5 条错 7 行）；③`audit/figure_facts` 只判图点名的成员是否存在，不判声明的区间里有没有它画的成员，跨类示意图挂一个单一区间出处因此全员放行 | ①声明行用 `_mdfigures` 的既有谓词摘出宽度判据；②新增 `--check`（实测 vs 记录）与 `--write`（表与 json 一次写回）；③声明区间内没有图所画成员时判 `UNRELATED_RANGE`，只判未声明 `示意：` 的图 | 已修复 · 三项各带用例：`figure_assets`、`figure_facts` 与 `test_audit_diagrams`、`test_manuscript_figure_provenance`、`test_audit_figure_facts` |
 | rf-256 | **推送钩子不区分变更类别，只改手稿的推送也跑全链路**：`.githooks/pre-push` 无条件跑 `--mode p1`（全部门禁 + 单元套件，60–70s），而变更类别不同、失败位置也不同——文档会坏 `doc_drift`／`plan_coverage`，手稿会坏内容门禁，配置会挪阈值，只有工具链代码才会坏单元套件 | 推送前按 diff 分类选档：文档／书籍内容／配置／测试／工具链／混合，跑「这份 diff 能弄坏的最宽一档」，认不出或混合退回 p1。`check_runner.auto_mode()` 是唯一分类处（`pushed_files()` 取 `@{u}...HEAD` 的改动集加未提交改动），域表新增 `manuscript` 与 `config` 两档，新模式 `manuscript`＝`lint-changed,gates-changed`（不跑单元套件）、`config`＝`lint-changed,fast-gates,gates-changed`；`code`→p0、`tests`→只跑改动涉及的模块 | 已修复 · `.githooks/pre-push` 调 `--mode auto`；`test_check_runner_branches` 的 `AutoModeTest` 六条钉住逐域选档；`testplan.md` §1.2 与 `CLAUDE.md` 同步 |

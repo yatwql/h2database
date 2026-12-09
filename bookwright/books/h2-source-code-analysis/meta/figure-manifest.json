@@ -125,10 +125,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "4-32",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "4-35",
     "file": "ch4-5-modules-processes.md"
    },
@@ -673,6 +669,10 @@
    {
     "figure": "3-4",
     "file": "ch3-packages.md"
+   },
+   {
+    "figure": "4-32",
+    "file": "ch4-5-modules-processes.md"
    },
    {
     "figure": "4-46",

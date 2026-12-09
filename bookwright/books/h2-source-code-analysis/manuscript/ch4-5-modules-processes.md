@@ -213,6 +213,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：Database 的 open() 与 close() 各自内部步骤，以及提交与建表两条数据流（步骤为归纳） -->
   open()
   ┌─────────────────────────────────────────────────┐
   │  new Store() → 初始化存储引擎                   │
@@ -241,6 +242,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 **图 4-6: 关键方法调用链路**
 
 ```text
+<!-- 示意：Database 的 open、close、checkpoint、addTable、getTable 五条入口调用链（链路为归纳） -->
   外部调用层
       │
   ┌───┴───┐
@@ -602,6 +604,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：MVStore 的存储模型、映射与并发结构、后台线程职责三段总览（对应关系为归纳） -->
 ┌────────────────────────────────────────────────────────────┐
 │                     MVStore 存储引擎                        │
 │                                                            │
@@ -1062,6 +1065,7 @@ private final AtomicReference<RootReference<K,V>> root;
 **图 4-29: RootReference 版本链**
 
 ```text
+<!-- 示意：MVMap.root 指向的 RootReference 字段与读写两条访问路径（字段为归纳） -->
   MVMap
   ┌────────────────────────────────────┐
   │ root: AtomicReference<RootRef>    │
@@ -1176,6 +1180,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：operate() 自旋 0 次走无锁、1-5 次忙等、超过 5 次升级为 ReentrantLock（阈值为归纳） -->
   自旋次数     操作
   ───────── ──────────────────────
   0         flushAndGetRoot (无锁)
@@ -1205,6 +1210,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 **图 4-32: operate() 锁升级策略**
 
 ```text
+<!-- 示意：MVMap 的 root 到 RootReference 字段与写时复制的三层页面结构（结构为归纳） -->
      MVMap<K,V> (ConcurrentMap)
      ┌─────────────────────────────────────┐
      │  root (AtomicReference)             │
@@ -1672,6 +1678,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 ![图 4-43: commit vs rollback 对比](assets/diagrams/fig-4-43.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 源：org/h2/mvstore/tx/VersionedBitSet.java:14-24 -->
   初始状态:
   VersionedBitSet v1 = { bit[0]=1, bit[1]=0, bit[2]=0 }
   (事务 0 打开)
@@ -1693,6 +1700,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   │ v3 (新) { bit[1]=1 }       │
   │   ↑ CAS 更新 AtomicRef     │
   └─────────────────────────────┘
+省略：bits、version
 ```
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#mvcc`)
@@ -2573,6 +2581,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 **图 5-7: INSERT 关键调用链**
 
 ```text
+<!-- 示意：INSERT 逐行执行时 BEFORE/AFTER 行级触发器的触发顺序（顺序为归纳） -->
        │
        ▼
   ┌─────────────────────────────────────────┐
@@ -2926,6 +2935,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：DELETE 从 JDBC 入口到 MVTable.removeRow 的路径与逆序删索引的顺序（步骤为归纳） -->
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
 │             │     │  .executeUpdate()     │     │  .executeUpdate() │
@@ -3056,6 +3066,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：DELETE 从解析 WHERE 到逆序遍历索引删除、再到 AFTER 触发器的流程（顺序为归纳） -->
        │
        ▼
   ┌────────────────────────────────────┐
@@ -3098,6 +3109,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：DELETE 的逻辑删除、compact 跳过已删页、旧 Chunk 空间可重用三个阶段（顺序为归纳） -->
   DELETE 语句
      │
      ▼
@@ -3152,6 +3164,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：提交从 update 到 TransactionStore.commit 的调用链与七步动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update()                                     │
 │    → session.commit(false)                                       │
@@ -3242,6 +3255,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 
 
 ```text
+<!-- 示意：VersionedValue 在提交前、提交中、提交后三个时点的三个字段取值（取值为示例） -->
 提交前:
   VersionedValue {
     operationId = (3 << 40) | 5  (事务3, logId 5)
@@ -3285,6 +3299,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 **图 5-23: VersionedValue 状态变迁**
 
 ```text
+<!-- 示意：VersionedValue 的字段与 Tx2 按 operationId 分四种情况选值的规则（规则为归纳） -->
   ┌────────────────────────────────────────────┐
   │ VersionedValue {                           │
   │   operationId = (Tx1<<40)|0               │
@@ -3381,6 +3396,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：从 SessionLocal.rollback 到 RollbackDecisionMaker 的调用链与恢复动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update() → session.rollback()                │
 │    → SessionLocal.rollback()  [SessionLocal.java:815]           │
@@ -3596,6 +3612,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 ![图 5-30: Undo Log 遍历方向](assets/diagrams/fig-5-30.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：压缩的两条触发路径与 compact、compactMoveChunks 两阶段各自的动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │
 │  ├ 后台线程: FileStore.writeInBackground() → compact()          │
@@ -3931,6 +3948,7 @@ Step 6: 截断文件
 **图 5-38: Chunk 压缩 6 步流程概览**
 
 ```text
+<!-- 示意：四个 Chunk 的填充率、大小与压缩优先级，以及三项权重占比（权重为编者给出） -->
   低填充率 + 大 Chunk = 高优先级
   ┌─────┬──────┬──────────┬────────┐
   │Chunk│填充率 │ 大小(MB) │优先级  │
@@ -4130,6 +4148,7 @@ TransactionMap.get(key)
 **图 5-42: MVCC 可见性判断流程**
 
 ```text
+<!-- 示意：两个线程并发提交时 root 与 committingTransactions 的读取与重试过程（时序为归纳） -->
   场景: 并发提交导致 root 和 committingTransactions 不一致
 
   线程 A (读):                   线程 B (提交):
@@ -4234,6 +4253,7 @@ TransactionMap.get(key)
 
 
 ```text
+<!-- 示意：MVMap.get 沿 Page 二分查找的读取路径与 Page 的字段结构（结构为归纳） -->
 MVMap.get(key)
   → get(root, key)
     → Page.get(key, ...)
@@ -4284,6 +4304,7 @@ MVMap.get(key)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：从 RootReference 经两层内部页到叶子页的查找路径（键值为示例） -->
 ┌─ RootReference ─────────────────────────────┐
   │  root: Page<K,V> (根)                      │
   │  version: long                             │
@@ -4447,6 +4468,7 @@ MVSecondaryIndex.find(session, searchRow)
 **图 5-50: useSnapshot 自旋锁原理**
 
 ```text
+<!-- 示意：useSnapshot 在三种并发时序下读取 CT 与 root 并判断是否重试的过程（时序为示例） -->
   场景 1: 并发提交未干扰
   CT:   ──v1──────v1──────→ (无变化)
   root: ──r1──────r1──────→ (无变化)

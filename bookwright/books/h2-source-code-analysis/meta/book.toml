@@ -157,7 +157,14 @@ languages = ["java"]
 # 图出处棘轮：列在这里的章，缺 `源：` 行的图判红（`figure_facts --require-provenance`）。
 # 一章的图全部标好才加进来，没加进来的章只报读数；判据与补齐命令见
 # `docs/plan/figure-provenance/plan.md`。
-provenance_required = ["ch1-2-architecture.md"]
+provenance_required = [
+    "ch1-2-architecture.md",
+    "ch3-packages.md",
+    "ch6-1-data-structures.md",
+    "ch6-2-storage-algorithms.md",
+    "ch6-3-query-algorithms.md",
+    "ch11-12-guide-summary.md",
+]
 
 [toolchain]
 # 禁用词表：凡只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。

@@ -114,6 +114,7 @@
 ![图 3-3: H2 五层体系架构分层](assets/diagrams/fig-3-3.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：从接入层到 I/O 层的分包分层图，及各层主要类（分层为编者归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │                      接入层 (Access Layer)                        │
 │  ┌─────────────────────┐  ┌──────────────────────────────────┐   │
@@ -380,6 +381,7 @@ Engine (全局入口)
 ![图 3-8: Session 状态与事务协调](assets/diagrams/fig-3-8.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：SessionLocal 的字段构成，以及事务开始、SQL 执行、事务结束三段职责（字段为归纳） -->
                     ┌─────────────────────┐
                     │  SessionLocal       │
                     │  ┌───────────────┐  │
@@ -526,6 +528,7 @@ TableFilter / IndexCursor (执行)
 **图 3-10: Parser 命令树层次结构**
 
 ```text
+<!-- 示意：Parser 的 parse 入口与它产出的语句类及其所属包（归类为编者归纳） -->
 Parser
   │
   ├── parseSelect()     ───→ Select (query包, 2000+行)
@@ -1567,6 +1570,7 @@ java.nio.channels.FileChannel
 ![图 3-34: FilePath 装饰器模式层次](assets/diagrams/fig-3-34.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：FilePath 抽象基类与磁盘、内存、加密、分片等实现的继承与装饰关系（类名为归纳） -->
                         ┌──────────────┐
                         │  FilePath     │  ← 抽象基类
                         │  (abstract)   │
@@ -1634,6 +1638,7 @@ Client Application
 ![图 3-36: TcpServer 线程模型与请求处理流程](assets/diagrams/fig-3-36.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：TcpServer 的线程模型，以及一次请求从 Client 到 MVStore 的时序（步骤为归纳） -->
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
 │ TcpServer (主线程)                                         │
@@ -1958,6 +1963,7 @@ FilePathEncrypt 在每次 I/O 操作时
 ![图 3-43: tools 包工具分类与用途](assets/diagrams/fig-3-43.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：org.h2.tools 运维工具按用途分类，及各工具依赖的包（依赖关系为归纳） -->
 org.h2.tools 工具分类:
 ┌────────────────────────────────────────────────────────────┐
 │             运维工具分类                                      │
@@ -2201,6 +2207,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 ![图 3-48: SQL 兼容模式架构](assets/diagrams/fig-3-48.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：SET MODE 如何经 Mode 规则矩阵影响 Functions* 与 Parser 的语法解析（流程为归纳） -->
   用户连接 ──→ SET MODE MySQL/Oracle/PostgreSQL
                     │
                     ▼
@@ -2260,6 +2267,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：Parser.readFunction 未命中内置分支后按 Mode 分派到各 Functions* 的 FUNCTIONS 表 -->
   ┌─────────────────────────────────────────────┐
   │  Parser.readFunction() 未命中内置分支       │
   │     └─ ModeFunction.getFunction(database,   │
@@ -2391,6 +2399,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 ![图 3-52: 包间依赖中的设计模式分布](assets/diagrams/fig-3-52.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：九个包各自使用的主要设计模式对照（归类为编者归纳） -->
 ┌────────────────────────────────────────────────────────────────────┐
 │ 包                    │ 主要设计模式                                │
 ├────────────────────────────────────────────────────────────────────┤

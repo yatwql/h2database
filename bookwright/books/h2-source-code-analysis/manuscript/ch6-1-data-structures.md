@@ -1260,6 +1260,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 ![图 6-7: 读写路径对比](assets/diagrams/fig-6-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：MVMap 读路径与写路径（CAS + COW）的调用步骤与开销量级（耗时与对象数为估算） -->
 读路径（完全无锁）：
 
   调用者
@@ -1646,6 +1647,7 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 ![图 6-12: COW 写操作的完整调用链](assets/diagrams/fig-6-12.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：从 MVMap.put 到 compareAndSetRoot 的 COW 调用链，逐条标出各步的源码行段 -->
 COW 写入从上层到底层的完整方法调用链：
 
   应用程序 / JDBC
@@ -2186,6 +2188,7 @@ tx3 读 (隔离级别 REPEATABLE_READ):
 ![图 6-16: 快照隔离可见性决策树](assets/diagrams/fig-6-16.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：TransactionMap.get 按 operationId、事务归属与隔离级别分支的决策树（分支为归纳） -->
 TransactionMap.get(key) 的决策逻辑：
 
   读取 VersionedValue vv
@@ -2334,6 +2337,7 @@ tx2: BEGIN (新事务)
 ![图 6-18: 写冲突时间线](assets/diagrams/fig-6-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 示意：两个事务对同一个键的写冲突时间线，以及 decide 的判定分支（伪码为归纳） -->
 场景：事务 tx1 和 tx2 同时修改同一个键 "k"
 
   tx1                          tx2                      时间
@@ -2418,6 +2422,7 @@ tx2: BEGIN (新事务)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 示意：TxDecisionMaker 按 operationId 归属与其他事务状态给出 PUT/ABORT 的决策树 -->
 TxDecisionMaker 的冲突检测与解决流程：
 
                     事务 tx2 尝试写入键 "k"
@@ -2647,6 +2652,7 @@ t8    SELECT balance → 100
 
 
 ```text
+<!-- 示意：按一致性要求、资金操作与报表统计选择隔离级别的决策流程（分支为编者归纳） -->
                             │
                 ┌───────────┴───────────┐
                 │                       │

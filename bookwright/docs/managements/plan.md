@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P2 3 项（**plan-44**、**plan-45**、**plan-47**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
+在办 8 项：P2 2 项（**plan-45**、**plan-47**）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,19 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-44` 图注动词化：把名词短语改成一句话
-**状态**：待办。
-
-**现状**：`captions` 的 normal 档判出 574 条不合规图注（`NO_VERB` 553、`TOO_LONG` 14、`VAGUE` 4、`TOO_SHORT` 3），是基线记录的已接受积压，只在增长时判红；读者看到「RootReference 不可变对象结构」这样的名词短语，读不出这张图做了什么。
-
-**动作**：按章推进，单章一批，改成「动词 + 对象 + 关键限定」（≤35 字、不用模糊后缀），章内动词分散；每批复跑 `captions`／`editorial`／`comprehension` 并重记该批基线。
-
-**验收**：各章 `NO_VERB`／`TOO_LONG` 归零；`editorial` 同形句不增、`comprehension` 图示引用率不降；改动可独立提交与回退。
-
-**前置**：无（`plan-48` 的引用形式统一已完成）
-
-**事实位**：规范与分步计划在 `docs/plan/caption-style/`。
 
 #### `plan-45` 图的内容保真：出处、省略行与逐章开启
 **状态**：进行中——`propose` 改从图本身点名的成员出发（候选 5 → 33 个），`--apply` 一并写 `省略：` 行，`ch1-2` 全章 32 张图各自声明为示意、未标注 0，已开 `provenance_required`；余下是 195 张未标注的逐章补标记。
@@ -158,6 +145,7 @@
 
 | 项 | 完成内容 | 证据 |
 | --- | --- | --- |
+| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不再作标题。判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀）。 | 全书 `NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0（`captions` normal 档 0 违规，`editorial`、`comprehension` 同批复跑均绿）；strict 档的 66 条是另一套阈值（8–30 字）下的读数，不在本项判据内。规范与分步清单在 `docs/plan/caption-style/` |
 | plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`），生成器自写 `源：`／`示意：` 行（`lib/_mdfigures.figure_rows`），插删图经 `lib/figurenumbers.py` 重编号并改引用 | `figure_assets`、`figure_facts`、`audit_ascii`、`structure` 全绿；`docs/plan/figure-generation/` |
 | plan-52 | 源码树的内容身份：`lib/_source_digest.py` 取内容 sha256 前 8 位，`status` 显示 `source=<版本>@<digest8>`，`version_consistency` 缺戳只报告 | `versions`／`source_refs`／`architecture` 绿，用例钉住「声明版本不变而内容变了」；`docs/plan/source-identity/` |
 | plan-51 | 表格图就是表格：`table-figure` 是独立状态（`gaps()`／`--decide`／manifest 同口径），现有 8 张（3-17、3-24、3-39、3-53、6-37、6-41、6-71、6-88） | `captions`／`structure`／`content_contract` 全绿；`--regenerate` 不把它改回围栏（用例钉住）；`docs/plan/table-figures/` |
