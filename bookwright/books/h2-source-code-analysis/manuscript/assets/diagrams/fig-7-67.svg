@@ -3,8 +3,8 @@
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <rect x="76" y="10" width="280" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="84" y="24">left = leftExpr.getValue(session)</text>
-<rect x="132" y="36" width="272" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="140" y="50">正常值 (ValueInt, ValueString, ...)</text>
+<rect x="132" y="36" width="304" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="140" y="50">正常值 (ValueInteger, ValueString, ...)</text>
 <rect x="132" y="62" width="248" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="140" y="76">ValueNull (NULL 字面量或 NULL 列值)</text>
 <rect x="76" y="88" width="296" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
@@ -47,8 +47,8 @@
 <text x="308" y="570">IS_NULL     → false (值非 NULL)</text>
 <rect x="300" y="582" width="160" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="596">IS_NOT_NULL → true</text>
-<rect x="244" y="608" width="328" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
-<text x="252" y="622">类型不同 → DataType.compareWithConversion()</text>
+<rect x="244" y="608" width="208" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
+<text x="252" y="622">类型不同 → Value.compareTo()</text>
 <rect x="300" y="634" width="200" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>
 <text x="308" y="648">VARCHAR vs INT → 尝试类型转换</text>
 <rect x="300" y="660" width="136" height="20" rx="4" fill="#f6f8fa" stroke="#6e7781" stroke-width="1.2"/>

@@ -1638,7 +1638,7 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 
 
 ```text
-本节速览：9.4.5 Undo Log 的 Crash Recov
+本节速览：9.4.5 Undo Log 的 Crash Recovery
 
   ┌────────────┐
   │ 关注对象   │
@@ -2009,7 +2009,7 @@ private long store(boolean syncWrite) {
 
 
 ```text
-本节速览：9.5.6 脏页收集 (Dirty Page Colle
+本节速览：9.5.6 脏页收集 (Dirty Page Collection)
 
   ┌────────────┐
   │ 关注对象   │
@@ -4146,7 +4146,7 @@ VersionedValue<V>:
 
 
 ```text
-本节速览：10.2.2 快照隔离 (Snapshot Isolat
+本节速览：10.2.2 快照隔离 (Snapshot Isolation)
 
   ┌────────────┐
   │ 关注对象   │

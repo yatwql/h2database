@@ -63,11 +63,11 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
   └────┬─────┘  └──────────┬─────────┘              │
        │                   │                        │
        ▼                   ▼                        │
-  ┌──────────┐                      ┌──────────────────────────┐
-  │TableFiltr│◄─── plan ────────────│ topTableFilter.next()    │
-  │          │                      │  cursor.find(SearchRow)  │
-  │          │                      │  isOk(filterCondition)   │
-  └────┬─────┘                      └────────────┬─────────────┘
+  ┌───────────┐                     ┌──────────────────────────┐
+  │TableFilter│◄─── plan ───────────│ topTableFilter.next()    │
+  │           │                     │  cursor.find(SearchRow)  │
+  │           │                     │  isOk(filterCondition)   │
+  └────┬──────┘                     └────────────┬─────────────┘
        │                                         │
        ▼                                         ▼
   ┌──────────┐                      ┌──────────────────────────┐
@@ -76,10 +76,10 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
   └────┬─────┘                      └────────────┬─────────────┘
        │                                         │
        ▼                                         ▼
-  ┌──────────┐                      ┌──────────────────────────┐
-  │PageCache │                      │ CacheLongKeyLIRS.get(pos)│
-  │  LIRS    │                      │  hot/cold 队列状态变更    │
-  └────┬─────┘                      └────────────┬─────────────┘
+  ┌────────────────┐                ┌──────────────────────────┐
+  │CacheLongKeyLIRS│                │ CacheLongKeyLIRS.get(pos)│
+  │                │                │  hot/cold 队列状态变更    │
+  └────┬───────────┘                └────────────┬─────────────┘
        │ miss                                    │ hit
        ▼                                         ▼
   ┌──────────┐                      ┌──────────────────────────┐
@@ -821,7 +821,7 @@ synchronized wait）。
 ![图 A-11: 对比 CAS 提交前后的可见性翻转时刻](assets/diagrams/fig-A-11.svg)
 <!-- ascii-fallback -->
 ```text
-   BackgroundWriter tick:
+   BackgroundWriterThread tick:
    ┌──────────────────────────────────────────────────────┐
    │  hasUnsavedChanges()?                                │
    │     │                                                │

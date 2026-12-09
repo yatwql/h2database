@@ -23,7 +23,7 @@
 <text x="28.8" y="168">│</text>
 <text x="45.6" y="168">operationId</text>
 <text x="146.4" y="168">==</text>
-<text x="171.6" y="168">NO_OP?</text>
+<text x="171.6" y="168">NO_OPERATION_ID?</text>
 <text x="348" y="168">│</text>
 <text x="28.8" y="184">│</text>
 <text x="45.6" y="184">YES</text>

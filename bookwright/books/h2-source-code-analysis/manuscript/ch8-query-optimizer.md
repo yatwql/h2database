@@ -2548,11 +2548,11 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 <!-- 源：org/h2/table/TableFilter.java:212-281 -->
 省略：局部变量（columns、id、item1、len、sortOrder）
                         │
-  TableFilter.getBestPlanItem(session, filters, filterIndex, ...)
+  TableFilter.getBestPlanItem(session, filters, filter, ...)
     │
     ├── Step 1: 为当前 TableFilter 选择最佳单表访问路径
     │     ├── 构建 masks → table.getBestPlanItem()
-    │     └── 返回 PlanItem (含 selectedIndex, cost, masks)
+    │     └── 返回 PlanItem (含 index, cost, masks)
     │
     ├── Step 2: 检查是否有嵌套连接 (nestedJoin)
     │     │
@@ -2649,11 +2649,11 @@ IndexCondition 类型与掩码取值
 省略：END、RANGE、ALWAYS_FALSE（本图只用到等值与范围起始两个掩码）
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
   │
-  ├── T1 的 IndexConditions:
+  ├── T1 的 IndexCondition:
   │     ├── [a EQUALITY 10]     掩码: 1
   │     └── [b START 5]        掩码: 2
   │
-  └── T2 的 IndexConditions:
+  └── T2 的 IndexCondition:
         └── [c EQUALITY 'x']    掩码: 1
 ```
 
@@ -4692,7 +4692,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
     └── createIndexConditions() 提取索引可用条件
     │
     ▼
-  每个 TableFilter 提取 IndexConditions:
+  每个 TableFilter 提取 indexConditions:
     │
     ├── WHERE T1.a=1 AND T1.b>5 AND T2.c='x'
     │
@@ -4705,21 +4705,21 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
     │
     ▼
   对每个表遍历索引:
-    ┌─────────────────────────────────────────────┐
-    │ TableFilter.getBestPlanItem()               │
-    │                                             │
-    │  1. 构建 masks 数组                          │
-    │     mask[columnId] |= condition.getMask()   │
-    │                                             │
-    │  2. 对每个索引:                              │
-    │     a. 比对 masks 与索引列                    │
-    │     b. 调用 index.getCost() 估算代价          │
-    │     c. 选择最低代价索引                       │
-    │                                             │
-    │  3. 代价调整:                                │
-    │     cost -= cost × conditionsCount / 100    │
-    │     / (filter + 1)                          │
-    └─────────────────────────────────────────────┘
+    ┌─────────────────────────────────────────────────────┐
+    │ TableFilter.getBestPlanItem()                       │
+    │                                                     │
+    │  1. 构建 masks 数组                                 │
+    │     mask[columnId] |= condition.getMask()           │
+    │                                                     │
+    │  2. 对每个索引:                                     │
+    │     a. 比对 masks 与索引列                          │
+    │     b. 调用 index.getCost() 估算代价                │
+    │     c. 选择最低代价索引                             │
+    │                                                     │
+    │  3. 代价调整:                                       │
+    │     cost -= cost × indexConditions.size() / 100     │
+    │     / (filter + 1)                                  │
+    └─────────────────────────────────────────────────────┘
     │
     ▼
   枚举连接顺序:

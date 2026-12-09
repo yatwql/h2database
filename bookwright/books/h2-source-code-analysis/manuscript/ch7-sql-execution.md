@@ -3437,7 +3437,7 @@ public Value getValue(SessionLocal session) {
     │
     ├── left = leftExpr.getValue(session)
     │     │
-    │     ├── 正常值 (ValueInt, ValueString, ...)
+    │     ├── 正常值 (ValueInteger, ValueString, ...)
     │     └── ValueNull (NULL 字面量或 NULL 列值)
     │
     ├── right = rightExpr.getValue(session)
@@ -3639,7 +3639,7 @@ Expression (抽象基类, expression/Expression.java)
   │    getType() : int                   ← 返回数据类型
   │    getCost() : int                   ← 估计表达式计算代价
   │    isEverything(ExpressionVisitor)   ← 特性检查
-  │    mapColumns(ColverResolver, int)   ← 列名解析绑定
+  │    mapColumns(ColumnResolver, int) ← 列名解析绑定
   │    optimize(SessionLocal)            ← 常量折叠优化
   │
   ├── ExpressionColumn                    ← 列引用 (如 t.name)
@@ -3690,7 +3690,7 @@ Expression (抽象基类, expression/Expression.java)
   ├── Aggregate                           ← 聚合函数 (COUNT, SUM, AVG, ...)
   │     ├── aggregateType: int
   │     ├── on: Expression                ← 聚合列
-  │     ├── getValue(session)             ← 从 GroupData 读取聚合结果
+  │     ├── getValue(session)             ← 从 AggregateData 读取聚合结果
   │     └── Stage: INIT → PREPARE → AGGREGATE → FINAL
   │
   ├── Selectivity                         ← 选择率估计

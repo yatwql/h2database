@@ -4,8 +4,8 @@
 <text x="213.6" y="24">│</text>
 <text x="28.8" y="40">TableFilter.getBestPlanItem(session,</text>
 <text x="339.6" y="40">filters,</text>
-<text x="415.2" y="40">filterIndex,</text>
-<text x="524.4" y="40">...)</text>
+<text x="415.2" y="40">filter,</text>
+<text x="482.4" y="40">...)</text>
 <text x="45.6" y="56">│</text>
 <text x="45.6" y="72">├──</text>
 <text x="79.2" y="72">Step</text>
@@ -24,9 +24,9 @@
 <text x="129.6" y="104">返回</text>
 <text x="171.6" y="104">PlanItem</text>
 <text x="247.2" y="104">(含</text>
-<text x="280.8" y="104">selectedIndex,</text>
-<text x="406.8" y="104">cost,</text>
-<text x="457.2" y="104">masks)</text>
+<text x="280.8" y="104">index,</text>
+<text x="339.6" y="104">cost,</text>
+<text x="390" y="104">masks)</text>
 <text x="45.6" y="120">│</text>
 <text x="45.6" y="136">├──</text>
 <text x="79.2" y="136">Step</text>

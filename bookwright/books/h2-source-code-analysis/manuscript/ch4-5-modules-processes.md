@@ -4199,7 +4199,7 @@ TransactionMap.get(key)
                  │ NO
                  ▼
   ┌─────────────────────────────────────┐
-  │ operationId == NO_OP?               │
+  │ operationId == NO_OPERATION_ID?     │
   │ YES → currentValue (已提交)          │
   └──────────────┬──────────────────────┘
                  │ NO
