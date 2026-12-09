@@ -198,7 +198,7 @@ def type3_glyphs(reader) -> list[str]:
 
     A Type3 font is Chromium's last resort for a character no embeddable face covers,
     and the font welder refuses the whole document over one of them — so the useful
-    message is not "there is a Type3 font" but "this character has no glyph" (rf-207:
+    message is not "there is a Type3 font" but "this character has no glyph" (
     one circled eleven cost 39% of the file). Best effort: a font without a
     `/ToUnicode` map contributes nothing rather than a guess.
     """

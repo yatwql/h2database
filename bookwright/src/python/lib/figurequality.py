@@ -41,7 +41,7 @@ def picture_follows(lines: list[str], index: int) -> bool:
 
     A caption may be followed by one blank line or by several; a fixed `index + 2` only
     sees the first, which made the batch disagree with the tool about what was still
-    missing (rf-209).
+    missing.
     """
     offset = index + 1
     while offset < len(lines) and not lines[offset].strip():
@@ -82,7 +82,7 @@ def pairs(pattern: str | None = None) -> list[dict]:
     when that fence is its own and its asset renders it, and a caption whose neighbour
     owns the drawing is not paired at all. Reading the same question off adjacency —
     caption, picture, marker, fence — paired `图 7-5` with the fence under `图 7-4`'s
-    caption, and nothing in the file said so (rf-259).
+    caption, and nothing in the file said so.
     """
     found: list[dict] = []
     for path in manuscript_files(pattern):
@@ -364,6 +364,6 @@ def picture_asset(lines: list[str], index: int, stop: int) -> str:
 
     The scan itself is `_mdfigures.picture_asset`: ownership reads the same row to ask
     whether the asset renders the fence above the caption, and a second reader of
-    `![…](…)` is how the three pairing rules of rf-259 came apart.
+    `![…](…)` is how the three pairing rules came apart.
     """
     return _mdfigures.picture_asset(lines, index, stop)

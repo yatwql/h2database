@@ -66,7 +66,7 @@ def _num(value: float) -> str:
     """A coordinate with the trailing zeros taken off: `12.0` is `12`.
 
     Below one decimal is below a pixel at any print resolution, so the precision the
-    layout needs is exactly one decimal — the rest is bytes (plan-41 lever B).
+    layout needs is exactly one decimal — the rest is bytes.
     """
     text = f"{value:.1f}"
     return text[:-2] if text.endswith(".0") else text

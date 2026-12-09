@@ -48,6 +48,9 @@
 
 ### 修复
 
+- `audit/traces.py` 的注释读数改读 tokenizer 与 AST docstring：docstring 正文整块漏读，工具链里 14 处
+  追踪编号因此一直绿着；这 14 处已改写为描述当前状态的句子。
+
 - `audit/figure_facts.py` 会报基线自身的前后矛盾：分章计数与 `figures` 名单合计不等时判红，
   不再让一份重编图后只对一半的账本当绿。
 - `lib/fenceids` 按 id 找围栏时删掉一个与 `full_id()` 重复的条件。

@@ -845,7 +845,7 @@ def figure_rows(
     Provenance is written by construction: a drawing the writer can anchor to one
     declaration range states that range, and every other drawing states that it is a
     sketch. So a `源：`/`示意：` row a person wrote is replaced rather than preserved — that
-    row is the one thing about a figure nobody could check (`plan-53`) — while `省略：`
+    row is the one thing about a figure nobody could check — while `省略：`
     rows are decisions, and they move below the drawing instead of being dropped.
 
     A drawing that names declared types living in several files is a sketch whatever

@@ -7,7 +7,7 @@ width and font size all landed inside 725–754 pages whatever the value, and a
 *larger* body font produced *fewer* pages (impossible without a hidden scale).
 Rendering each chapter into its own page box keeps every chapter at 1:1, so the
 typography decides pagination again, and the outline is computed from chapter
-page offsets instead of searching layout-dependent markers (see rf-44).
+page offsets instead of searching layout-dependent markers.
 """
 
 from __future__ import annotations

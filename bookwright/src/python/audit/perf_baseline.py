@@ -103,7 +103,7 @@ def record(summary: dict) -> str:
     """Append one run to the rolling window and return its path.
 
     The format and the writer live in `lib._perfhistory`, so the delivery steps
-    `make.py` records land in the same log this gate reads (`rf-140`).
+    `make.py` records land in the same log this gate reads.
     """
     _perfhistory.record(
         str(summary.get("mode", "")),

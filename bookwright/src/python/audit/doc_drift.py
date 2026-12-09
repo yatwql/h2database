@@ -127,7 +127,7 @@ def check_plan_tree(book_root: str | None = None) -> list[dict]:
     """Iteration designs live under docs/plan/<topic>/ with semantic names.
 
     The tracker number is a key in `plan.md`, not a file name: a directory called
-    `plan-6` says which ticket it belongs to but nothing about what it argues, and
+    the ticket number says which item it belongs to but nothing about what it argues, and
     it stops being findable the moment the ticket closes. Every topic is one
     directory whose name is a lowercase hyphenated slug of the subject, holding
     `design.md` and/or `plan.md`. A `review-findings.md` item that needs detail

@@ -86,7 +86,7 @@ def measure(moving: list[str] | None = None) -> dict[str, dict]:
     An artifact that changes while it is being measured is left out and named in
     `moving`: a half-written PDF reads as a shape that left its band, which is a
     measurement race, not a regression. The push hook builds and checks in parallel, so
-    this is the normal way to meet a file that is being written (rf-202).
+    this is the normal way to meet a file that is being written.
     """
     found: dict[str, dict] = {}
     try:

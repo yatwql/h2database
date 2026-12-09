@@ -233,7 +233,7 @@ def gate() -> int:
     commands: in ascii form no picture reaches the delivery, so a regression in any of
     them would be invisible. They run together here, and the last check compares the form
     the manifest was written under with the one in force — a manifest that describes the
-    other form is a statement nobody can trust (rf-212).
+    other form is a statement nobody can trust.
 
     Drift is the fourth: an asset's bytes are a statement about which fence the figure
     is, and 110 of them disagreed with their fence while no gate looked. It is a ratchet
@@ -345,7 +345,7 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     Writing the picture reference is the other half of writing the asset: the row is
     `caption · blank · ![alt](asset) · <!-- ascii-fallback --> · fence`, and the alt has
     to be escaped. Doing it by hand is how two figures in `ch1-2` ended up with a
-    parenthesis in their alt and no picture on the page (rf-205).
+    parenthesis in their alt and no picture on the page.
     """
     path = os.path.join(root or _config.MANUSCRIPT_DIR, chapter)
     try:
@@ -555,7 +555,7 @@ def source_tree() -> figurenames.SourceTree | None:
 
     A writer with no tree has nothing to refuse a name with; a run that kept quiet about
     it would read as a clean check, which is how the figures naming members the tree never
-    had got written (`rf-245`). What a refusal means is `lib/figurenames.py`'s.
+    had got written. What a refusal means is `lib/figurenames.py`'s.
     """
     tree = figurenames.SourceTree.of_book()
     if tree is None:
