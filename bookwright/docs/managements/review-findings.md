@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 266`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-265，
+> **编号源**：`rf-next = 267`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-266，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -31,7 +31,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 4 项：H1 2 项（**rf-263**、**rf-245**）、
+现在在办 5 项：H1 3 项（**rf-263**、**rf-245**、**rf-266**）、
 H2 2 项（**rf-193**、**rf-186**，都卡在外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -43,6 +43,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | --- | --- | --- | --- | --- |
 | rf-263 | **图里被框宽切断的名字，只有人工判据能看见**：`ValueInt`、`ColverResolver`、`TableFiltr`、`Colle`、`Isolat` 这类是盒子比名字窄、把标识符切掉半截，读者看到一个源码里不存在的名字；`audit/figure_members.py` 的正式判据只认「调用／成员／长反引号」三种形状，切半截的名字三种都不算，门禁一直绿着。本书当前宽判据（围栏里任一驼峰词不在树中）55 张图 113 个名字，其中 16 个是真错、10 张需重画，都是靠人工扫出来的 | 把宽判据做成门禁：`figure_members --wide` 判「围栏里任一驼峰词不在树中」，配 `baselines/figure-wide.json` 棘轮（只许降）；并对「盒宽切断」单独报一类（同一行里前缀在树中存在、整词不存在），生成侧写图时按整词宽度定盒宽 | 依据：rf-245 收口时逐名核对，`ValueInteger`/`ColumnResolver`/`TableFilter` 与 `ValueInt`/`ColverResolver`/`TableFiltr` 成对出现 | 待处理 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：`appendix-a` 18 张图里 12 张无法给出可信出处，其中 `acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`，示例字节布局是编的；全书放宽到「围栏内任意驼峰词」有 125 张点名了不存在的标识符 | 余下两项：62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`。分类表在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住，不再靠人工扫 | 依据：`docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4），`audit/figure_members.py` 现行窄判据 0 张 | 进行中：已落地的是图库分类、`appendix-a` 12 张逐张定性、6-83／6-87 补 `示意：` 行、7-44 与 7-45 重画；仍开放的是 62 张画错 API 的重画与 9 张待判的定性 |
+
+| rf-266 | **工具链的注释里能写被分析源码树的专名，架构门禁看不见**：`book_vocabulary` 只声明书与包前缀，`check_architecture` 判的是这两类词；而「工具链不认识具体源码树」的约束同样落在注释上——本次 rf-260 的注释一句话里点了三个上游文件名与行号，门禁全绿。后果是通用工具链的说明开始只对一棵树成立，换一本书这句话就是错的 | 在 `book.toml [toolchain]` 之外补一档判据：`check_architecture` 扫 `src/python/` 的注释与 docstring，命中源码树里的文件专名（`.java`／`.py` 等后缀的字面量，取自 `[sources]` 的后缀表）即判红，只允许出现在 `sources`／`ingest` 的适配器里 | 依据：rf-260 的注释曾写「某文件:行号」三处，`check_architecture`、`doc_drift`、`traces` 全绿 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 

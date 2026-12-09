@@ -455,25 +455,6 @@ def asserted_names(body: list[str]) -> set[str]:
     return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
 
 
-# The wider shape `figure_members --wide` reads: any word that carries an inner capital,
-# backticked or not, called or not. A box drawn one column too narrow cuts an identifier
-# in half — `ValueInteger` becomes `ValueInt`, `ColumnResolver` becomes `ColverResolver` —
-# and the three shapes above cannot see it: a half name is neither a call nor a dotted
-# member, and a backticked one is rare in a box. This is the shape that catches it.
-HUMPED_RE = re.compile(r"\b[A-Za-z_$][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*\b")
-
-
-def wide_names(body: list[str]) -> set[str]:
-    """Every humped name a drawing names, backticked or not — the wide criterion.
-
-    The same statement rows are not read, for the same reason: a name inside `源：` is
-    the tag vouching for itself. Layout words (`YES`, `NO`) carry no inner capital and
-    never reach the result.
-    """
-    text = "\n".join(row for row in body if not statement_row(row))
-    found = set(HUMPED_RE.findall(text))
-    return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
-
 
 # Why the text around a figure does not name one range: two coordinates is a choice a
 # writer makes, none is nothing to write. The words are the report's words.

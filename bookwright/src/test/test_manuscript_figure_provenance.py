@@ -557,11 +557,7 @@ class VetoTest(SourceCase):
     def wide_file(self) -> str:
         """Two methods declared far apart: the hull between them is most of the file."""
         filler = "\n".join(f"  // filler {index}" for index in range(40))
-        return (
-            "public class Filer {\n  void read() {}\n"
-            + filler
-            + "\n\n  void write() {}\n}\n"
-        )
+        return "public class Filer {\n  void read() {}\n" + filler + "\n\n  void write() {}\n}\n"
 
     def sparse_file(self) -> str:
         """Twenty fields, one method: a drawing of that method omits the other twenty."""
@@ -594,11 +590,11 @@ class VetoTest(SourceCase):
         before = policy.get("provenance_span_stretch_max")
         policy["provenance_span_stretch_max"] = 1000
         self.addCleanup(
-            lambda: policy.update(
-                {"provenance_span_stretch_max": before}
+            lambda: (
+                policy.update({"provenance_span_stretch_max": before})
+                if before is not None
+                else policy.pop("provenance_span_stretch_max", None)
             )
-            if before is not None
-            else policy.pop("provenance_span_stretch_max", None)
         )
         rows = self.survey(
             self.chapter("┌────────────┐\n│ Filer.read()│\n│ Filer.write()│\n└────────────┘")

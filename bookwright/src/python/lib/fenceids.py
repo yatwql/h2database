@@ -184,7 +184,7 @@ def problems(paths: list[str]) -> list[dict]:
 def _block_by_id(lines: list[str], chapter: str, wanted: str) -> tuple[dict | None, str]:
     """The fence a `chapter:id` (or bare `id`) names, or the reason it names none."""
     for block in fences(lines):
-        if wanted in (full_id(chapter, block), ident(block), f"{chapter}:{ident(block)}"):
+        if wanted in (full_id(chapter, block), ident(block)):
             return block, ""
     return None, f"没有 id 为 {wanted} 的围栏"
 

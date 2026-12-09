@@ -236,6 +236,24 @@ def range_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
     ]
 
 
+def baseline_drift(accepted: dict[str, int], figures: set[str]) -> str:
+    """A baseline whose two halves disagree, as one sentence; `""` when they agree.
+
+    The file records the backlog twice — a count per manuscript file, and the figure ids
+    those counts were taken from. Only the counts drive the gate, so a stale id list is
+    invisible until someone reads it: after a renumbering the two halves named different
+    figures and nothing said so. The ids are what a reviewer looks at to decide whether a
+    fall is real, so a list that contradicts the counts is a defect in the ledger itself.
+    A baseline with no id list at all (an older file) is not drift.
+    """
+    if not figures:
+        return ""
+    total = sum(accepted.values())
+    if total == len(figures):
+        return ""
+    return f"基线自相矛盾：分章合计 {total} 张，figures 列了 {len(figures)} 个"
+
+
 def required_chapters() -> list[str]:
     """The chapters whose figures must carry a provenance row, as the book lists them.
 
@@ -286,6 +304,8 @@ def report_lines(report: dict, failing: list[dict], stale: list[str]) -> list[st
             out.append(f"  这轮新出现的多类型出处：{'、'.join(new[:10])}")
         for name in report["range_rises"]:
             out.append(f"  多类型出处超出已接受：{name}")
+    if report.get("baseline_drift"):
+        out.append(f"  {report['baseline_drift']}")
     for name in stale:
         out.append(f"  配置的章节不在手稿里：{name}")
     counts: dict[str, int] = {}
@@ -333,7 +353,8 @@ def main(argv: list[str] | None = None) -> int:
     failing = blame(report, required)
     stale = stale_chapters(required, manuscripts)
     rises = range_rises(range_counts(report["unrelated"]), accepted_ranges())
-    failed = bool(report["missing"] or report["unreadable"] or rises or stale)
+    drift = baseline_drift(accepted_ranges(), accepted_range_figures())
+    failed = bool(report["missing"] or report["unreadable"] or rises or stale or drift)
     if args.require_provenance and failing:
         failed = True
     report.update(
@@ -342,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
             "required_untraced": failing,
             "stale_chapters": stale,
             "range_rises": rises,
+            "baseline_drift": drift,
             "accepted_ranges": accepted_ranges(),
             "accepted_figures": sorted(accepted_range_figures()),
         }

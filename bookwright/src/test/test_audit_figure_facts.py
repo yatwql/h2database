@@ -221,20 +221,19 @@ class OneDrawingManyTypesTest(FigureFactsCase):
         # a type the 6-68 shape only mentions: `Filter[]` is a signature, not a box
         self.write("src/main/pkg/Filter.java", "public class Filter {\n  int size;\n}\n")
 
-    def accept(self, counts: dict[str, int]) -> None:
+    def accept(self, counts: dict[str, int], figures: list[str] | None = None) -> None:
         """The book's accepted multi-type tags, in the shape the baseline file holds."""
+        payload = {
+            "schema": 1,
+            "gate": "figure_facts",
+            "kind": "counts",
+            "keyed_by": "manuscript-path",
+            "files": counts,
+        }
+        if figures is not None:
+            payload["figures"] = figures
         self.write(
-            "data/baselines/figure-ranges.json",
-            json.dumps(
-                {
-                    "schema": 1,
-                    "gate": "figure_facts",
-                    "kind": "counts",
-                    "keyed_by": "manuscript-path",
-                    "files": counts,
-                },
-                ensure_ascii=False,
-            ),
+            "data/baselines/figure-ranges.json", json.dumps(payload, ensure_ascii=False)
         )
 
     def test_a_range_that_declares_what_the_drawing_shows_passes(self):
@@ -299,6 +298,22 @@ class OneDrawingManyTypesTest(FigureFactsCase):
         self.accept({"ch1-test.md": 4})
         code, report = self.gate()
         self.assertEqual(code, 0, report)
+
+    def test_a_baseline_whose_halves_disagree_is_reported(self):
+        # the counts drive the gate while the id list is what a reviewer reads: after a
+        # renumbering the two named different figures and nothing said so
+        self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
+        self.accept({"ch1-test.md": 1}, ["1-1", "1-2"])
+        code, report = self.gate()
+        self.assertEqual(code, 1)
+        self.assertIn("基线自相矛盾", report["baseline_drift"])
+
+    def test_halves_that_agree_are_not_drift(self):
+        self.manuscript("ch1-test.md", chapter("1-1", MAP, "pkg/Widget.java:1-2"))
+        self.accept({"ch1-test.md": 1}, ["1-1"])
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["baseline_drift"], "")
 
 
 class TwoBooksInOneContainerTest(unittest.TestCase):

@@ -31,6 +31,11 @@
 
 ### 修复
 
+- 删掉一段没人读的判据：`lib/_mdfigures` 里提前写下的宽形式读音（`HUMPED_RE`、`wide_names`）
+  已从工具链移除，它与使用它的门禁同一次改动再进来。
+- `audit/figure_facts.py` 会报基线自身的前后矛盾：分章计数与 `figures` 名单合计不等时判红，
+  不再让一份重编图后只对一半的账本当绿。
+- `lib/fenceids` 按 id 找围栏时删掉一个与 `full_id()` 重复的条件。
 - `--propose` 不再拿「整文件区间」充数：一个候选若省略数超过它所点名数量的
   `provenance_omit_ratio_max`（默认 1.5），或外壳宽度超过点名数量的
   `provenance_span_stretch_max`（默认 10）倍，就不算候选，分别报「省略过多」「跨度过宽」，

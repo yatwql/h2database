@@ -223,9 +223,8 @@ def span_candidate(
 # A candidate is a range that speaks for the drawing. Two shapes name a figure without
 # speaking for it, and both were found by reading real proposals and keeping one: a hull
 # over declarations scattered across a file omits hundreds of members the drawing never
-# members the drawing never shows (`FileStore.java:474-2340`, 218 omissions for a
-# one-write figure), and a hull far wider than the declarations it encloses is the whole
-# file wearing a tag (`TransactionMap.java:41-248`, 26 omissions). The numbers are
+# shows (a whole file's range for a drawing of one write), and a hull far wider than the
+# declarations it encloses is the file wearing a tag. The numbers are
 # `base.json [toolchain]`; the defaults are the calibration of that review.
 DEFAULT_OMIT_RATIO_MAX = 1.5
 DEFAULT_SPAN_STRETCH_MAX = 10.0
