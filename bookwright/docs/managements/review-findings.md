@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 269`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-268，
+> **编号源**：`rf-next = 273`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-272，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -31,8 +31,9 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 3 项：H1 1 项（**rf-245**）、
-H2 2 项（**rf-193**、**rf-186**，都卡在外部条件：一台 Windows runner、本机的 java 运行时）。
+现在在办 8 项：H1 3 项（**rf-245**、**rf-268**、**rf-269**）、
+H2 5 项（**rf-193**、**rf-186** 卡在外部条件：一台 Windows runner、本机的 java 运行时；
+**rf-270**、**rf-271**、**rf-272** 待开工）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,6 +47,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | rf-268 | **框墙列错位判不出来：一行的墙挪了一列，其余判据全绿**：把 `JdbcPreparedStmt` 改成真实名 `JdbcPreparedStatement` 后，那行内侧宽了一列、右墙压到相邻单元格的位置，而整行显示宽度不变——`audit/diagrams.py` 只看行宽与框线混用、`readability` 只看框是否闭合，两者都判不到「同一个框的墙不在同一列」。后果是重画类内容改动无法靠门禁自证 | 在 `lib/boxgraph.py` 补一条列对齐读数：以顶边的显示列为准，比框体各行首尾墙的列；接进 `readability` 作为读数（先只报数，不进失败判定），实测存量后再决定是否按文件棘轮。初版实现（凡首尾墙不在框列即报）在本树上误报 9k 行：兄弟框、连接行、树形图都不是「一个框的体」，需要按框的从属关系判——这一条尚未落地，`rf-245` 的重画在它可用之前不改手稿 | 依据：`rf-245` 的 ch1-2 批次改坏图 1-3 的一行，`diagrams`／`readability`／`content_contract` 全部 exit 0；初版判据在同树上报 9153 行、肉眼抽查多为兄弟框行 | 待处理 |
 
+| rf-269 | **交付的排版与已接受记录不符，推送被挡住**：TUI 全量重生成后 PDF 正文 **12.0→11.1 pt**（−7.5%）、行距比 **1.375→1.559**（+13%）、行/页 **58→66**，页数不变（845→841）；12-06／12-08 的归档产物都是 12.0 pt，而 `html_shell`／`layout` 自 12-08 起没有改动，原因尚未定位（字体栈与打印缩放两条路径都未排除）。`stability` 因此判红，`dev` 的两次提交推不上去 | 先目视三页确认 11.1 pt 是否可接受：可接受就 `stability.py --update-baseline` 重记并在台账写明理由；不可接受就比对 `baselines/pdf-fonts.json` 与 `--record-fonts` 的字体集，再查 `apply_layout` 的 `body` 与 `@page` 缩放谁在起作用。在结论出来之前不改排版代码 | 依据：`metrics.artifact` 对 `data/archive/.../2026-12-06`、`2026-12-08` 与当前 dist 三份 PDF 的逐项读数；`stability` 报 `pdf: lines 56→66、prose_pt 12→11.1、pitch 1.38→1.56` | 待处理 |
+
 ### H2 — 价值明确、成本可控（下批排期）
 
 入选标准：收益明确、影响面可圈定，不涉及结构改动。
@@ -55,6 +58,10 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 调查计划（需要一台 Windows）：先量串行全套在该 runner 上的真实耗时，再以 `-n 2` 跑一层用例子集并开 `-v --timeout` 定位停在哪个用例；重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块，`lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 又都是 POSIX-only。候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时直接返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起 | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | **待处理** |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、解到临时目录、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`），该 job 的交付会真的跑一次阅读侧校验。本机仍缺 jar：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），且无 java 运行时、无 sudo 可装，所以本机的验收条件不变——装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | **待处理** |
 
+
+| rf-270 | **8 处图簇没有桥接句**：连续多张图前应有一句点名所有图的叙述，`audit/figure_clusters.py --needs-bridge` 列出 19 处图簇里的 8 处缺句，而该读数只进报告、不进任何档位，缺了也不会被判红 | 给这 8 处各补一句桥接（点名全部图号），并把 `--needs-bridge` 的空清单写进内容档位；图簇是读者的导航线索，一句桥接比多画一张图更能减少跳读 | 依据：`figure_clusters --needs-bridge` 的 8 处（如 5-42…5-45、7-61…7-63、9-28…9-30），`testplan.md` 该行只要求「前置一句」而无判据接线 | 待处理 |
+| rf-271 | **读者侧三处短板没有门禁**：附录 A 的摘录解释率 0%、前置知识点名率 0%，第 12 章摘录解释率 0%——三处都是「代码摘录贴上去但没说它在做什么」，而 `comprehension` 只对首句结论率等指标设下限，摘录解释率仅报数 | 先给这三处的每段摘录补一句「这段在做什么、对应哪个成员」；再把摘录解释率按章设下限（附录可另设档），否则同类缺口会随新摘录继续出现 | 依据：`audit/comprehension.py` 的逐章读数（附录 A 摘录解释率 0%、第 12 章 0%）与该门禁的下限清单 | 待处理 |
+| rf-272 | **ASCII 形态下 59 个图片资产与围栏不一致**：`diagram_assets.py --check` 报 59 处 stale（基线接受 112，故不判红），当前 `diagram_form=ascii` 时这些资产不参与渲染，但一旦切到 `image` 形态，59 处会同时可见 | 切形态之前先 `--regenerate` 清零；在那之前把这条读数写进切换清单，免得把「形态切换」与「资产过期」两件事混成一次排障 | 依据：`diagram_assets.py --check` 59 处、`baselines/figure-assets.json` 接受 112；`base.json [toolchain].diagram_form = ascii` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
