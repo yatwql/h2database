@@ -2208,10 +2208,14 @@ CommandContainer 在 Command 接口实现层次中的位置如下：
 ```java
 // CommandContainer.java:216
 public ResultInterface query(long maxrows) {
-    recompileIfRequired();      // 检查是否需要重新编译
-    start();                    // 事务/锁管理
-    prepared.checkParameters(); // 检查参数绑定
+    recompileIfRequired();
+    Database database = getDatabase();
+    setProgress(database, DatabaseEventListener.STATE_STATEMENT_START);
+    start();
+    prepared.checkParameters();
     ResultInterface result = prepared.query(maxrows);
+    prepared.trace(database, startTimeNanos, result.isLazy() ? 0 : result.getRowCount());
+    setProgress(database, DatabaseEventListener.STATE_STATEMENT_END);
     return result;
 }
 ```
@@ -2236,12 +2240,10 @@ CommandContainer.query() 执行阶段
 
   阶段 2: 执行前准备
     │
-    ├── start()
-    │     ├── session.checkCommit()
-    │     ├── session.setCurrentCommand(this)
-    │     └── trace 日志
+    ├── setProgress(STATE_STATEMENT_START)   → 通知 DatabaseEventListener
+    ├── start()                              → 仅在开启 trace 或统计时记录起始纳秒
     │
-    └── checkParameters()
+    └── prepared.checkParameters()
           ├── 遍历所有 Parameter
           ├── 检查每个参数值是否已设置
           └── 未设置的参数 → SQLException
@@ -2253,6 +2255,10 @@ CommandContainer.query() 执行阶段
           ├── Insert.query()     → 一般不使用
           ├── Update.query()     → 一般不使用
           └── Delete.query()     → 一般不使用
+
+  收尾
+    ├── prepared.trace(...)                  → 记录行数与耗时
+    └── setProgress(STATE_STATEMENT_END)     → 通知 DatabaseEventListener
 ```
 ### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
 
@@ -2299,15 +2305,16 @@ update 与 query 的执行路径对比
           │  prepared.query()│    │ prepared.update()    │
           │  → SELECT        │    │ → INSERT/UPDATE/DELETE│
           │  → 返回结果集    │    │ → 返回影响行数      │
-          │  → ResultInterface│    │ → ResultWithGenKeys │
+          │  → ResultInterface│    │ → 生成键 + 影响行数 │
           └──────────────────┘    └──────────────────────┘
                     │                         │
                     ▼                         ▼
           ┌──────────────────┐    ┌──────────────────────┐
-          │  JdbcResultSet   │    │ 批量执行时:           │
-          │  包装            │    │  executeUpdateWith   │
-          │                  │    │  GeneratedKeys()     │
+          │  JdbcResultSet   │    │ 批量执行时另走一路   │
+          │  包装            │    │ （见下方方法名）     │
+          │                  │    │                      │
           └──────────────────┘    └──────────────────────┘
+  批量插入走 executeUpdateWithGeneratedKeys()，返回 ResultWithGeneratedKeys。
 ```
 如图 7-45 所示，query 和 update 共享相同的防御性检查和执行前准备逻辑。区别仅在于最终分发的 Prepared 子类方法和返回值处理方式。
 
