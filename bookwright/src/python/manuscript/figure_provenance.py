@@ -220,6 +220,46 @@ def span_candidate(
     return (tree.relative(best[0]), min(numbers), max(numbers)), ""
 
 
+# A candidate is a range that speaks for the drawing. Two shapes name a figure without
+# speaking for it, and both were found by reading real proposals and keeping one: a hull
+# over declarations scattered across a file omits hundreds of members the drawing never
+# members the drawing never shows (`FileStore.java:474-2340`, 218 omissions for a
+# one-write figure), and a hull far wider than the declarations it encloses is the whole
+# file wearing a tag (`TransactionMap.java:41-248`, 26 omissions). The numbers are
+# `base.json [toolchain]`; the defaults are the calibration of that review.
+DEFAULT_OMIT_RATIO_MAX = 1.5
+DEFAULT_SPAN_STRETCH_MAX = 10.0
+
+
+def _limit(key: str, default: float) -> float:
+    """One threshold from `base.json [toolchain]`, or the calibrated default."""
+    raw = _config.THRESHOLDS.get(key, default)
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def veto_reason(body: list[str], span: tuple[str, int, int], omitted: list[str]) -> str:
+    """Why this candidate does not speak for the drawing, or `""` when it does.
+
+    Two readings, both relative to what the drawing itself names: the range may not omit
+    more than `provenance_omit_ratio_max` members per drawn name, and it may not be wider
+    than `provenance_span_stretch_max` lines per drawn name. A figure that names nothing
+    is not judged here — it has no candidate in the first place. A vetoed figure is one a
+    person writes `示意：` for, not one to trace against a range that says nothing.
+    """
+    named = len(_mdfigures.asserted_names(body))
+    if not named:
+        return ""
+    if len(omitted) > _limit("provenance_omit_ratio_max", DEFAULT_OMIT_RATIO_MAX) * named:
+        return _mdfigures.CANDIDATE_OMITTED
+    width = span[2] - span[1] + 1
+    if width > _limit("provenance_span_stretch_max", DEFAULT_SPAN_STRETCH_MAX) * named:
+        return _mdfigures.CANDIDATE_STRETCHED
+    return ""
+
+
 def omitted_names(
     body: list[str], span: tuple[str, int, int], tree: SourceDeclarations | None
 ) -> list[str]:
@@ -267,6 +307,9 @@ def survey(lines: list[str], name: str, tree: SourceDeclarations | None = None) 
             candidate, reason = span_candidate(body, tree)
             if candidate is not None:
                 omitted = omitted_names(body, candidate, tree)
+                veto = veto_reason(body, candidate, omitted)
+                if veto:
+                    candidate, omitted, reason = None, [], veto
         out.append(
             {
                 "chapter": name,
@@ -343,7 +386,10 @@ def propose(selected: list[str]) -> int:
             print("\n".join(lines))
     print(
         f"候选 {tally['writable']} · 多候选 {tally.get(_mdfigures.CANDIDATE_MANY, 0)} · "
-        f"无候选 {tally.get(_mdfigures.CANDIDATE_NONE, 0)} · 已有示意 {tally.get('sketches', 0)}"
+        f"无候选 {tally.get(_mdfigures.CANDIDATE_NONE, 0)} · "
+        f"省略过多 {tally.get(_mdfigures.CANDIDATE_OMITTED, 0)} · "
+        f"跨度过宽 {tally.get(_mdfigures.CANDIDATE_STRETCHED, 0)} · "
+        f"已有示意 {tally.get('sketches', 0)}"
     )
     return 0
 

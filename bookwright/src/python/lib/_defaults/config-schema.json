@@ -48,6 +48,8 @@
       "toolchain.pdf_page_workers": "lib/pdf_pages.py",
       "toolchain.pdf_shrink": "render/pdf_split.py",
       "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
+      "toolchain.provenance_omit_ratio_max": "manuscript/figure_provenance.py",
+      "toolchain.provenance_span_stretch_max": "manuscript/figure_provenance.py",
       "toolchain.pdf_text_layer_min_hits": "render/verify_pdf.py",
       "toolchain.pdf_type3_max": "render/verify_pdf.py",
       "toolchain.step_timeout_s": "make.py",

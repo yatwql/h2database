@@ -545,5 +545,73 @@ class LedgerCheckTest(unittest.TestCase):
         self.assertIn("手稿里没有这张图", output)
 
 
+class VetoTest(SourceCase):
+    """A range that names a figure without speaking for it is not a candidate (rf-260).
+
+    The review that produced these rules read 11 real proposals and kept one: a hull over
+    declarations scattered through a file omits hundreds of members the drawing never
+    shows, and a hull far wider than the declarations it encloses is the whole file
+    wearing a tag. Both are `示意：` figures, and `--apply` must leave them alone.
+    """
+
+    def wide_file(self) -> str:
+        """Two methods declared far apart: the hull between them is most of the file."""
+        filler = "\n".join(f"  // filler {index}" for index in range(40))
+        return (
+            "public class Filer {\n  void read() {}\n"
+            + filler
+            + "\n\n  void write() {}\n}\n"
+        )
+
+    def sparse_file(self) -> str:
+        """Twenty fields, one method: a drawing of that method omits the other twenty."""
+        fields = "\n".join(f"  int field{index};" for index in range(20))
+        return f"public class Baggage {{\n{fields}\n\n  void consume() {{}}\n}}\n"
+
+    def test_a_hull_far_wider_than_what_it_names_is_vetoed(self):
+        self.source("pkg/Filer.java", self.wide_file())
+        rows = self.survey(
+            self.chapter("┌────────────┐\n│ Filer.read()│\n│ Filer.write()│\n└────────────┘")
+        )
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_STRETCHED)
+
+    def test_a_hull_that_omits_far_more_than_it_draws_is_vetoed(self):
+        self.source("pkg/Baggage.java", self.sparse_file())
+        rows = self.survey(self.chapter("┌──────────────┐\n│ Baggage.consume()│\n└──────────────┘"))
+        self.assertIsNone(rows[0]["candidate"])
+        self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_OMITTED)
+
+    def test_a_range_the_drawing_fills_is_still_a_candidate(self):
+        # the veto is a ratio, not a size: a long method drawn in full says what it omits
+        self.source("pkg/Widget.java", WIDGET)
+        rows = self.survey(self.chapter(DRAWN))
+        self.assertEqual(rows[0]["candidate"], ("pkg/Widget.java", 1, 6))
+
+    def test_the_threshold_comes_from_the_policy_not_the_code(self):
+        self.source("pkg/Filer.java", self.wide_file())
+        policy = self.mod._config.THRESHOLDS
+        before = policy.get("provenance_span_stretch_max")
+        policy["provenance_span_stretch_max"] = 1000
+        self.addCleanup(
+            lambda: policy.update(
+                {"provenance_span_stretch_max": before}
+            )
+            if before is not None
+            else policy.pop("provenance_span_stretch_max", None)
+        )
+        rows = self.survey(
+            self.chapter("┌────────────┐\n│ Filer.read()│\n│ Filer.write()│\n└────────────┘")
+        )
+        self.assertIsNotNone(rows[0]["candidate"])
+
+    def test_apply_leaves_a_vetoed_figure_alone(self):
+        self.source("pkg/Filer.java", self.wide_file())
+        path = self.chapter("┌────────────┐\n│ Filer.read()│\n│ Filer.write()│\n└────────────┘")
+        before = _read(path)
+        self.assertEqual(self.mod.apply([path]), 0)
+        self.assertEqual(_read(path), before)
+
+
 if __name__ == "__main__":
     unittest.main()

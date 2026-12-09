@@ -479,6 +479,12 @@ def wide_names(body: list[str]) -> set[str]:
 # writer makes, none is nothing to write. The words are the report's words.
 CANDIDATE_MANY = "多候选"
 CANDIDATE_NONE = "无候选"
+# A range can name a figure without speaking for it: a hull over declarations scattered
+# through a file omits hundreds of members the drawing never shows, and a hull far wider
+# than the declarations it encloses is the whole file wearing a tag. Both are the `示意：`
+# case, so the reasons are words too — a writer reading `--propose` should see which one.
+CANDIDATE_OMITTED = "省略过多"
+CANDIDATE_STRETCHED = "跨度过宽"
 
 
 def skip_counts(skips: list[tuple[str, str, str]]) -> str:
