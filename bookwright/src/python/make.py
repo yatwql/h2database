@@ -882,7 +882,10 @@ def _run_steps(args) -> int:
         print(f"=== 产物（{len(artifacts)}） ===")
         for line in artifacts:
             print(f"  {line}")
-        for line in _stages.weld_lines(args.command):
+        # what the renderers decided about the file, in the block that says what it is:
+        # the font weld, then every part the page had to shrink to fit the column
+        decided = _stages.weld_lines(args.command) + _stages.scale_lines(args.command)
+        for line in decided:
             print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")

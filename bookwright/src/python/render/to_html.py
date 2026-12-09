@@ -435,10 +435,31 @@ def render_body(body_lines):
 
 
 # Fragments are cached per H1 chapter: the TOC, the anchors and the numbering are
-# already final here, so a fragment depends only on its own markdown and on the
-# renderer's source. `--full` ignores the cache and re-renders every chapter.
+# already final here, so a fragment depends only on its own markdown and on the inputs
+# its HTML is built from. Two of those inputs live outside this file: `_mdtable` decides
+# the table columns and `_mdutil` decides the heading ids, the slugs and the table cells
+# every fragment carries, so the key carries both modules' bytes plus the knobs
+# `_mdtable` resolves. `--full` ignores the cache and re-renders every chapter.
 FULL_REBUILD = "--full" in _sys.argv[1:]
-renderer_fingerprint = html_cache.fingerprint_for_module(__file__)
+
+
+def _table_settings() -> dict:
+    """The table knobs this render is built with, as `_mdtable` itself resolves them.
+
+    Read through `table_knobs` rather than off `STYLE_POLICY`, so a key this file spelled
+    differently cannot make the cache key describe a layout the renderer never used.
+    """
+    low, high, fixed_from = _mdtable.table_knobs()
+    return {
+        "table_col_min_pct": low,
+        "table_col_max_pct": high,
+        "table_fixed_from_cols": fixed_from,
+    }
+
+
+renderer_fingerprint = html_cache.input_fingerprint(
+    [__file__, _mdtable.__file__, _mdutil.__file__], _table_settings()
+)
 content_parts: list[str] = []
 fence_lines_found = 0
 in_pre = False

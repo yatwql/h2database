@@ -212,6 +212,43 @@ saying why. A file, because this layer may not import the renderer.
 """
 
 
+def _editions(name: str) -> dict:
+    """One state file's per-artifact entries; a missing or unreadable file holds none."""
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    try:
+        with open(_config.state_path(name), encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    entries = payload.get("editions") if isinstance(payload, dict) else None
+    return entries if isinstance(entries, dict) else {}
+
+
+def _stamp(path: str) -> dict:
+    """The artifact as it stands: the two numbers that say an entry describes it."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return {}
+    return {"size": info.st_size, "mtime_ns": info.st_mtime_ns}
+
+
+def _write_editions(name: str, editions: dict) -> str:
+    """Store the entries; a state file that cannot be written is not a failed build."""
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    path = _config.state_path(name)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"editions": editions}, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+    except OSError:
+        return ""
+    return path
+
+
 def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     """One line per PDF artifact: whether the font weld took, and if not, why.
 
@@ -232,14 +269,7 @@ def weld_lines(command: str, dist_dir: str | None = None) -> list[str]:
     from lib import _config  # noqa: PLC0415 - importing the config loads a book
 
     folder = dist_dir or _config.DIST_DIR
-    try:
-        with open(_config.state_path(WELD_SUMMARY), encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, ValueError):
-        return []
-    editions = payload.get("editions") if isinstance(payload, dict) else None
-    if not isinstance(editions, dict):
-        return []
+    editions = _editions(WELD_SUMMARY)
     lines: list[str] = []
     for name in _produced(command, folder):
         entry = editions.get(name) if name.endswith(".pdf") else None
@@ -281,6 +311,96 @@ def _weld_line(entry: dict) -> str:
     if len(characters) > WELD_GLYPHS_MAX:
         shown += f" 等 {len(characters)} 个"
     return f"焊接：跳过（{reason}：{shown}）"
+
+
+PART_SCALE_SUMMARY = "pdf-part-scale.json"
+# The only row shape reported: a scale read from the page transform, not predicted.
+# The renderer imports this string rather than repeating it: two copies drift, and a
+# drifted filter drops every real row in silence.
+MEASURED_FROM = "pdf-page-transform"
+"""How far each part of a produced PDF reads below 1:1 on the page.
+
+Written by `render/pdf_split.py`, read here for the same reason as `WELD_SUMMARY`: a part
+the printer shrank prints smaller type than the rest of the book, and nothing else on the
+screen says so. The numbers are measured off the artifact's own page transforms, not
+predicted from the content. A file, because this layer may not import the renderer.
+"""
+
+
+def record_part_scales(pdf_path: str, parts: list[dict]) -> str:
+    """Store the parts the produced file prints below 1:1; returns the summary path.
+
+    A render writes one entry per artifact, carrying the file's size and mtime, so a
+    reading cannot be shown for a PDF that another build wrote (`_describes`). The entry
+    lists the shrunk parts only: a render that needed no shrink stores an empty list, and
+    an empty list and a missing entry then read the same on screen — nothing to warn
+    about — while the log keeps the difference. Each row carries the pages that read at
+    that scale and the field that says it was measured from the PDF rather than computed.
+    """
+    editions = _editions(PART_SCALE_SUMMARY)
+    editions[os.path.basename(pdf_path)] = {"parts": list(parts), **_stamp(pdf_path)}
+    return _write_editions(PART_SCALE_SUMMARY, editions)
+
+
+def restamp_part_scales(pdf_path: str) -> None:
+    """Re-date the entry to the artifact as it now stands on disk.
+
+    The scales were read off the merged pages, not off the file: what changes afterwards
+    is the artifact's bytes and its mtime, and an entry whose mtime no longer matches
+    would be read as a reading about another build (`_describes`). The pipeline's last
+    writer calls this (`render/print_pdf.py`), which is the point where no further pass
+    can rewrite the artifact out from under the stamp.
+    """
+    editions = _editions(PART_SCALE_SUMMARY)
+    entry = editions.get(os.path.basename(pdf_path))
+    if not isinstance(entry, dict):
+        return
+    entry.update(_stamp(pdf_path))
+    _write_editions(PART_SCALE_SUMMARY, editions)
+
+
+def scale_line(part: dict) -> str:
+    """One shrunk part in one line: its name, the scale measured on the page, its pages."""
+    name = str(part.get("name") or "未命名")
+    scale = part.get("scale")
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)):
+        return f"缩放：{name} 读数不可用"
+    value = float(scale)
+    pages = part.get("pages")
+    extent = ""
+    if isinstance(pages, int) and not isinstance(pages, bool) and pages > 0:
+        extent = f"，{pages} 页"
+    return f"缩放：{name} {value:.3f}（{value * 100:.1f}%{extent}）"
+
+
+def scale_lines(command: str, dist_dir: str | None = None) -> list[str]:
+    """One warning line per part the artifact prints below 1:1.
+
+    A shrunk part prints its body smaller than the rest of the book — the columns here,
+    the leading and the lines per page follow from that one scale — and the renderer's
+    own output says nothing about it. Only shrunk parts are listed, so an all-1:1 render
+    adds no line to the artifact block.
+    """
+    if command not in DELIVERY_COMMANDS:
+        return []
+    from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+    folder = dist_dir or _config.DIST_DIR
+    editions = _editions(PART_SCALE_SUMMARY)
+    lines: list[str] = []
+    for name in _produced(command, folder):
+        entry = editions.get(name) if name.endswith(".pdf") else None
+        if not isinstance(entry, dict) or not _describes(entry, os.path.join(folder, name)):
+            continue
+        # Only a part whose scale was read off the page transform is reported: an entry
+        # written before the reading existed holds a prediction, and a prediction printed
+        # as a measurement is worse than silence.
+        lines.extend(
+            scale_line(part)
+            for part in entry.get("parts") or []
+            if isinstance(part, dict) and part.get("measured_from") == MEASURED_FROM
+        )
+    return lines
 
 
 def _pdf_pages(path: str) -> int:

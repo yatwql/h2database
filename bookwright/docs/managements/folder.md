@@ -583,6 +583,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_html_anchors.py` | Anchor uniqueness in the assembled document, and which definition a repeated link names. |
 | `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
 | `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
+| `test_render_part_scale.py` | 分片缩放读音：从产物 PDF 的页变换实测每章缩放、只报实测行、旧格式行丢弃、`pages` 只数被缩的页。 |
 | `test_render_pdf_font_merge.py` | The weld's rewrite: one dictionary per face, the text it reads back, the verdict. |
 | `test_render_pdf_font_program.py` | The weld's plan and its program: the new code space, and the cache keyed by its inputs. |
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |

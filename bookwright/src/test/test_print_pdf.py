@@ -107,6 +107,9 @@ class SplitPage:
     def set_viewport_size(self, size: dict) -> None:
         self.viewport = size
 
+    def emulate_media(self, **_kwargs) -> None:
+        return None
+
     def evaluate(self, script: str, _payload=None):
         if "holder" in script:  # the splitter's chapter split
             return self.parts
@@ -391,6 +394,68 @@ class PrintEditionTest(unittest.TestCase):
         self.assertIn("print-grade-css", seen["html"])
         self.assertFalse(os.path.exists(seen["path"]))
 
+    def test_the_block_lists_a_reading_that_the_last_rewrite_outlived(self):
+        """The shared-forms pass saves the file after the compression pass.
+
+        The scale entry carries the artifact's size and mtime, so an entry stamped before
+        that save describes bytes that no longer exist — `print` then listed nothing for
+        a part the page transform says prints smaller.
+        """
+        stages = importlib.import_module("lib._stages")
+        state = mock.patch.object(
+            importlib.import_module("lib._config"),
+            "state_path",
+            side_effect=lambda name: os.path.join(self.tmp.name, name),
+        )
+        state.start()
+        self.addCleanup(state.stop)
+        folder = os.path.join(self.root, "dist")
+        target = os.path.join(folder, "test-book-print.pdf")
+
+        def split_render(_html: str, pdf: str, **_kwargs) -> int:
+            write_text_pdf(pdf, [["__CONTENT__", "__hdr_0__Chapter One"]])
+            stages.record_part_scales(
+                pdf,
+                [
+                    {
+                        "name": "第7章 SQL 执行全流程",
+                        "scale": 0.667,
+                        "percent": 66.7,
+                        "pages": 3,
+                        "measured_from": stages.MEASURED_FROM,
+                    }
+                ],
+            )
+            return 1
+
+        def rewrite(pdf: str) -> dict:
+            """The pass writes the document anew: another size, another mtime."""
+            write_text_pdf(pdf, [["__CONTENT__", "__hdr_0__Chapter One"], ["又一段"]])
+            return {
+                "tool": True,
+                "applied": True,
+                "forms_before": 2,
+                "forms_after": 1,
+                "references": 1,
+                "objects_before": 4,
+                "objects_after": 3,
+                "before": 1024,
+                "after": 900,
+                "shared": 1,
+            }
+
+        with (
+            mock.patch.object(self.module.pdf_split, "render_html", side_effect=split_render),
+            mock.patch.object(self.module.pdf_shared_forms, "share", side_effect=rewrite),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.module.build(self.html, target, linker=None)
+
+        self.assertEqual(
+            stages.scale_lines("print", folder),
+            ["缩放：第7章 SQL 执行全流程 0.667（66.7%，3 页）"],
+        )
+
     def test_the_printed_toc_gets_its_link_targets_stamped(self):
         """Chromium's split render leaves TOC links without destinations."""
         seen: dict[str, object] = {}
@@ -576,6 +641,9 @@ class EmptyEdgeTest(unittest.TestCase):
             def set_viewport_size(self, _size):
                 pass
 
+            def emulate_media(self, **_kwargs):
+                pass
+
             def evaluate(self, script, _payload=None):
                 return [{"html": "x"}] if "holder" in script else None
 
@@ -593,7 +661,9 @@ class EmptyEdgeTest(unittest.TestCase):
             {"index": 0, "level": 1, "text": "Front"},
             {"index": 1, "level": 1, "text": "Chapter One"},
         ]
-        rendered, entries, tables = self.split.render_parts(SplitPdf(), self.tmp.name, {}, keep)
+        rendered, entries, tables, _shrunk = self.split.render_parts(
+            SplitPdf(), self.tmp.name, {}, keep
+        )
         merged = os.path.join(self.tmp.name, "merged.pdf")
         count = self.split.merge(rendered, merged, entries, tables)
 
@@ -617,6 +687,9 @@ class EmptyEdgeTest(unittest.TestCase):
             def set_viewport_size(self, _size):
                 pass
 
+            def emulate_media(self, **_kwargs):
+                pass
+
             def evaluate(self, script, _payload=None):
                 return [{"html": "x"}] if "holder" in script else None
 
@@ -625,7 +698,9 @@ class EmptyEdgeTest(unittest.TestCase):
                 pages = [["Front"]] if target.endswith("part-000.pdf") else [[], ["Chapter One"]]
                 write_text_pdf(target, pages)
 
-        rendered, entries, tables = self.split.render_parts(SplitPdf(), self.tmp.name, {}, [])
+        rendered, entries, tables, _shrunk = self.split.render_parts(
+            SplitPdf(), self.tmp.name, {}, []
+        )
         merged = os.path.join(self.tmp.name, "merged.pdf")
         with (
             mock.patch.object(self.split.pdf_font_merge, "enabled", return_value=True),

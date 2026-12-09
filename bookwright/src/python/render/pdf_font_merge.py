@@ -158,7 +158,8 @@ def record(pdf_path: str, result: dict) -> str:
 def restamp(pdf_path: str) -> None:
     """Re-date the verdict after the passes that rewrite the file in place.
 
-    The last writer calls this (`render/pdf_split.compress_artifact`): the verdict was
+    The last writer calls this (`render/print_pdf.py` after the final `share()`, and
+    `render/pdf_split.compress_artifact` on the delivery path): the verdict was
     reached mid-pipeline, and what changes afterwards is the file, not the decision —
     the fonts it welded are the fonts it still ships. Without this, the fingerprint
     written at weld time would never match the artifact the block reads.

@@ -3,10 +3,11 @@
 
 The cache sits at the chapter-fragment seam, not at the merge step: merging is
 pure concatenation, so a cache there would save nothing. A fragment depends on
-its own markdown and on the renderer's source text, and on nothing else — the
-TOC, the anchors and the cross-chapter numbering are computed before the seam —
-so reusing a fragment cannot change a byte of the output. Keys are content
-hashes; a changed chapter has a new key and only that fragment is re-rendered.
+its own markdown and on the inputs its HTML is built from — the renderer's source
+files and the resolved settings that steer them — and on nothing else: the TOC, the
+anchors and the cross-chapter numbering are computed before the seam, so reusing a
+fragment cannot change a byte of the output. Keys are content hashes; a changed
+chapter has a new key and only that fragment is re-rendered.
 """
 
 from __future__ import annotations
@@ -37,18 +38,36 @@ def cache_root() -> str:
     return os.path.join(_config.cache_dir(), CACHE_SUBDIR)
 
 
-def fingerprint_for_module(path: str) -> str:
-    """Hash of a renderer's whole source file, not of two named functions.
+def file_digest(path: str) -> str:
+    """Hash of one file's whole source, not of two named functions.
 
     Hashing `md_to_html` and `render_body` left every helper out: a change to the
     table, list or quote renderer produced new output under an unchanged key, and the
     cache served the old fragments. The unit of invalidation is the file that renders.
+    A file that cannot be read hashes a constant, so the key stays stable.
     """
     try:
         with open(path, "rb") as handle:
             return hashlib.sha256(handle.read()).hexdigest()[:16]
     except OSError:
         return hashlib.sha256(b"v1").hexdigest()[:16]
+
+
+def input_fingerprint(paths: list[str], settings: dict) -> str:
+    """Hash of every input a fragment's HTML is built from.
+
+    The renderer's own file was not the whole input: the table column strategy comes
+    from another module (`lib/_mdtable.py`) and from the configuration that module
+    reads, so a book that tuned `[quality] table_*` got its old fragments back under an
+    unchanged key. Files and resolved settings both go in, so neither a source edit nor
+    a config change can be served from the cache.
+    """
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(file_digest(path).encode("utf-8"))
+    for key in sorted(settings):
+        digest.update(f"{key}={settings[key]}\n".encode())
+    return digest.hexdigest()[:16]
 
 
 def fingerprint(*functions) -> str:

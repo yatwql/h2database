@@ -34,7 +34,7 @@ from typing import Any
 
 from lib import _config, _errors, _fsutil, _stages
 from lib import layout as _layout
-from render import pdf_shared_forms, pdf_split, print_profile
+from render import pdf_font_merge, pdf_shared_forms, pdf_split, print_profile
 
 _fsutil.pin_stdout_utf8()
 
@@ -312,8 +312,9 @@ def build(
         print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
     if layer["missing_after"]:
         print(f"  [WARN] 文本层缺少字符：{''.join(layer['missing_after'][:12])}")
-    # the one compression pass, after the last writer: a patched text layer skips it
-    # because ghostscript rebuilds `/ToUnicode` from the glyph and would undo the repair
+    # the one compression pass, after the writers whose rewrites would undo it: a patched
+    # text layer skips it because ghostscript rebuilds `/ToUnicode` from the glyph and
+    # would undo the repair
     pdf_split.compress_artifact(target, bool(layer["entries"]))
     timer.step("compress")
     # the decorations are drawn once per chapter by the renderer; one object each is what
@@ -330,6 +331,12 @@ def build(
         )
     elif not shared["tool"]:
         print("  [WARN] 装饰未共享（pikepdf 未安装）", flush=True)
+    # the summaries beside the artifact carry its size and mtime, and this pass rewrote the
+    # file after the compression pass re-dated them: the stamps are taken again here,
+    # because nothing below writes the artifact and a stamp taken earlier describes bytes
+    # that no longer exist
+    pdf_font_merge.restamp(target)
+    _stages.restamp_part_scales(target)
     print(f"  Rendered: {target}（{count} 页）")
     return count
 

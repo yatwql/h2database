@@ -273,7 +273,9 @@ class CollectTest(unittest.TestCase):
         work = os.path.join(self.tmp.name, "work")
         os.makedirs(work)
         first, second = self.book.parts
-        rendered, entries, tables = split.render_parts(FixturePage(first, second), work, {}, [])
+        rendered, entries, tables, _shrunk = split.render_parts(
+            FixturePage(first, second), work, {}, []
+        )
         merged = os.path.join(self.tmp.name, "merged.pdf")
         self.assertEqual(len(tables), len(rendered))
         self.assertEqual(
@@ -311,6 +313,9 @@ class FixturePage:
         self.written = 0
 
     def set_viewport_size(self, _size):
+        pass
+
+    def emulate_media(self, **_kwargs):
         pass
 
     def evaluate(self, script, _payload=None):

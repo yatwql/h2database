@@ -10,6 +10,8 @@ key/value pair) is left alone.
 
 from __future__ import annotations
 
+import json
+import re
 import unittest
 from importlib import import_module
 from unittest import mock
@@ -21,6 +23,9 @@ TAGS = ("layer:render", "tier:fast")
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = _fixture.BOOK_ROOT
+# the book's style, resolved once: a later case in the same process switches books, and the
+# declaration this case reads must be the one the run started on
+STYLE_PATH = import_module("lib._config").config_path("style.json")
 
 
 class ColumnSharesTest(unittest.TestCase):
@@ -69,6 +74,7 @@ class TableHtmlTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.table_module = import_module("lib._mdtable")
+        cls.config = import_module("lib._config")
 
     def table(self, columns: int) -> list[str]:
         header = "| " + " | ".join(f"列{index}" for index in range(columns)) + " |"
@@ -78,6 +84,40 @@ class TableHtmlTest(unittest.TestCase):
 
     def test_a_narrow_table_gets_no_strategy(self):
         self.assertEqual(self.table_module.colgroup([["a"], ["b"]]), "")
+
+    def declared_quality(self) -> dict:
+        """The table knobs the book declares, read from its own `style.json`."""
+        with open(STYLE_PATH, encoding="utf-8") as handle:
+            quality = json.load(handle)["quality"]
+        return {
+            key: quality[key]
+            for key in ("table_fixed_from_cols", "table_col_min_pct", "table_col_max_pct")
+            if key in quality
+        }
+
+    def test_the_declared_threshold_gives_a_wider_table_a_colgroup(self):
+        # the threshold is the book's, not the test's: read it from `style.json` and expect
+        # a table one column wider than it to get the strategy it turns on
+        declared = self.declared_quality()
+        self.assertGreater(declared["table_fixed_from_cols"], 0)
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": declared}):
+            low, high, fixed_from = self.table_module.table_knobs()
+            self.assertEqual(fixed_from, declared["table_fixed_from_cols"])
+            columns = [[f"列{index}", "内容" * index] for index in range(fixed_from + 1)]
+            out = self.table_module.colgroup(columns)
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(len(widths), len(columns))
+        self.assertAlmostEqual(sum(widths), 100.0, places=0)
+        self.assertGreaterEqual(min(widths), low - 0.1)
+        self.assertLessEqual(max(widths), high + 0.1)
+
+    def test_a_table_below_the_declared_threshold_is_left_alone(self):
+        _low, _high, fixed_from = self.table_module.table_knobs()
+        just_under = max(1, fixed_from - 1)
+        self.assertEqual(
+            self.table_module.colgroup([[f"列{index}", "内容"] for index in range(just_under)]),
+            "",
+        )
 
     def test_a_wide_table_gets_proportional_columns_when_asked_for(self):
         quality = {"table_fixed_from_cols": 3}
