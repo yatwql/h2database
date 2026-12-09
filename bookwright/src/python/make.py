@@ -61,9 +61,14 @@ LOG = _log.get_logger("make")
 
 
 def venv_python() -> str | None:
-    """Path to the project interpreter (bookwright/.venv), None when absent."""
+    """Path to the project interpreter (bookwright/.venv), None when absent.
+
+    The virtualenv belongs to the toolchain, not to a book: `book_root()` is the book
+    being built, so resolving `.venv` against it looked under `books/<id>/` and never
+    found the interpreter that is actually running.
+    """
     for rel in ((".venv", "bin", "python"), (".venv", "Scripts", "python.exe")):
-        candidate = os.path.normpath(os.path.join(book_root(), *rel))
+        candidate = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, *rel))
         if os.path.exists(candidate):
             return candidate
     return None
