@@ -117,7 +117,7 @@
 <text x="255.6" y="408">└──</text>
 <text x="289.2" y="408">getLobSession()</text>
 <text x="432" y="408">└──</text>
-<text x="465.6" y="408">getLock()</text>
+<text x="465.6" y="408">getLockMode()</text>
 <text x="583.2" y="408">│</text>
 <text x="12" y="424">│</text>
 <text x="79.2" y="424">│</text>

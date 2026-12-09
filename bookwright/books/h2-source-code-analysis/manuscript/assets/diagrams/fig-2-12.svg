@@ -29,7 +29,7 @@
 <text x="12" y="88">│</text>
 <text x="574.8" y="88">│</text>
 <text x="12" y="104">│</text>
-<text x="37.2" y="104">TableFilter.findBestIndex(session)</text>
+<text x="37.2" y="104">TableFilter.getBestPlanItem(session)</text>
 <text x="574.8" y="104">│</text>
 <text x="12" y="120">│</text>
 <text x="62.4" y="120">│</text>

@@ -154,9 +154,8 @@
 <text x="37.2" y="376">│</text>
 <text x="54" y="376">后台线程:</text>
 <text x="138" y="376">周期性</text>
-<text x="196.8" y="376">writeBackground()</text>
-<text x="490.8" y="376">│</text>
-<text x="516" y="376">│</text>
+<text x="196.8" y="376">writeInBackground()</text>
+<text x="507.6" y="376">││</text>
 <text x="12" y="392">│</text>
 <text x="37.2" y="392">│</text>
 <text x="54" y="392">┌──────────┐</text>

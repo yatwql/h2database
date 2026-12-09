@@ -37,8 +37,8 @@
 <text x="591.6" y="152">│</text>
 <text x="12" y="168">│</text>
 <text x="87.6" y="168">├─</text>
-<text x="112.8" y="168">openTransaction(id=4,</text>
-<text x="297.6" y="168">status=OPEN)</text>
+<text x="112.8" y="168">registerTransaction(id=4,</text>
+<text x="331.2" y="168">status=OPEN)</text>
 <text x="591.6" y="168">│</text>
 <text x="12" y="184">│</text>
 <text x="87.6" y="184">│</text>

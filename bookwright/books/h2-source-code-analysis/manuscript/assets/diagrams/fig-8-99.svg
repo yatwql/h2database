@@ -19,8 +19,6 @@
 <text x="62.4" y="152">Select.init()</text>
 <text x="180" y="152">→</text>
 <text x="196.8" y="152">mapColumns()</text>
-<text x="306" y="152">→</text>
-<text x="322.8" y="152">resolveTypes()</text>
 <text x="45.6" y="168">▼</text>
 <text x="28.8" y="184">Prepared</text>
 <text x="104.4" y="184">Select</text>
@@ -49,7 +47,7 @@
 <text x="45.6" y="344">│</text>
 <text x="62.4" y="344">setPlanItem()</text>
 <text x="180" y="344">+</text>
-<text x="196.8" y="344">linkJoin()</text>
+<text x="196.8" y="344">addJoin(...)</text>
 <text x="45.6" y="360">▼</text>
 <text x="28.8" y="376">可执行计划</text>
 <text x="121.2" y="376">(topFilter</text>

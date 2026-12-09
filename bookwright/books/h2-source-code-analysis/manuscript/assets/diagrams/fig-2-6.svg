@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="620" height="600" viewBox="0 0 620 600">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="600" viewBox="0 0 604 600">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">Engine</text>
@@ -7,9 +7,9 @@
 <text x="28.8" y="40">│</text>
 <text x="54" y="40">static:</text>
 <text x="121.2" y="40">ENGINE_LOCK,</text>
-<text x="230.4" y="40">databaseMap</text>
-<text x="331.2" y="40">(HashMap&lt;String,</text>
-<text x="474" y="40">DatabaseHolder&gt;)</text>
+<text x="230.4" y="40">DATABASES</text>
+<text x="314.4" y="40">(HashMap&lt;String,</text>
+<text x="457.2" y="40">DatabaseHolder&gt;)</text>
 <text x="28.8" y="56">│</text>
 <text x="28.8" y="72">├──</text>
 <text x="62.4" y="72">openSession(ConnectionInfo)</text>
@@ -17,8 +17,8 @@
 <text x="314.4" y="72">SessionLocal</text>
 <text x="28.8" y="88">│</text>
 <text x="28.8" y="104">└──</text>
-<text x="62.4" y="104">closeDatabase(String</text>
-<text x="238.8" y="104">databaseName)</text>
+<text x="62.4" y="104">close(String</text>
+<text x="171.6" y="104">name)</text>
 <text x="12" y="136">Database</text>
 <text x="87.6" y="136">(核心上帝对象)</text>
 <text x="28.8" y="152">│</text>
@@ -40,7 +40,7 @@
 <text x="28.8" y="216">├──</text>
 <text x="62.4" y="216">getSchema(String)</text>
 <text x="213.6" y="216">/</text>
-<text x="230.4" y="216">createSchema(...)</text>
+<text x="230.4" y="216">addSchemaObject(...)</text>
 <text x="28.8" y="232">├──</text>
 <text x="62.4" y="232">getTableOrViewByName(...)</text>
 <text x="28.8" y="248">├──</text>
@@ -85,10 +85,10 @@
 <text x="138" y="408">/</text>
 <text x="154.8" y="408">rollback()</text>
 <text x="28.8" y="424">├──</text>
-<text x="62.4" y="424">addLock()</text>
-<text x="146.4" y="424">/</text>
-<text x="163.2" y="424">removeLock()</text>
-<text x="272.4" y="424">(行锁管理)</text>
+<text x="62.4" y="424">registerTableAsLocked()</text>
+<text x="264" y="424">/</text>
+<text x="280.8" y="424">unlock(Table)</text>
+<text x="398.4" y="424">(行锁管理)</text>
 <text x="28.8" y="440">└──</text>
 <text x="62.4" y="440">getTransaction()</text>
 <text x="205.2" y="440">→</text>

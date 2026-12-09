@@ -27,7 +27,7 @@
 <text x="280.8" y="136">→</text>
 <text x="306" y="136">Prepared.query()</text>
 <text x="348" y="152">→</text>
-<text x="364.8" y="152">Optimizer.findBestPlan()</text>
+<text x="364.8" y="152">Optimizer.optimize()</text>
 <text x="348" y="168">→</text>
 <text x="364.8" y="168">TableFilter</text>
 <text x="465.6" y="168">遍历行</text>

@@ -294,6 +294,6 @@
 <text x="331.2" y="952">扩展</text>
 <text x="373.2" y="952">TxDecisionMaker</text>
 <text x="45.6" y="968">-</text>
-<text x="62.4" y="968">addLockedPoint()</text>
-<text x="205.2" y="968">记录快照值用于冲突检测</text>
+<text x="62.4" y="968">logAndDecideToPut()</text>
+<text x="230.4" y="968">记录快照值用于冲突检测</text>
 </g></svg>

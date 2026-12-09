@@ -2,7 +2,8 @@
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">驱逐决策（当缓存满时选择要移除的条目）：</text>
-<text x="28.8" y="56">onCacheMiss(key):</text>
+<text x="28.8" y="56">put(key,</text>
+<text x="104.4" y="56">value):</text>
 <text x="70.8" y="72">│</text>
 <text x="70.8" y="88">▼</text>
 <text x="28.8" y="104">┌─</text>
@@ -65,7 +66,7 @@
 <text x="272.4" y="344">继续检查新栈底</text>
 <text x="28.8" y="360">│</text>
 <text x="289.2" y="360">│</text>
-<text x="28.8" y="376">└──────────────┬───────────────┘</text>
+<text x="28.8" y="376">└──────────────┬─────────────┘</text>
 <text x="154.8" y="392">│</text>
 <text x="154.8" y="408">▼</text>
 <text x="104.4" y="424">加载新条目到缓存</text>

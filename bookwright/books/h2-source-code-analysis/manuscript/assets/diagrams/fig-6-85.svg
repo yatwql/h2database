@@ -5,9 +5,7 @@
 <text x="28.8" y="56">查询矩形:</text>
 <text x="112.8" y="56">Q</text>
 <text x="129.6" y="56">=</text>
-<text x="146.4" y="56">(2,2,6,6)</text>
-<text x="230.4" y="56">(2D</text>
-<text x="264" y="56">空间中的正方形)</text>
+<text x="146.4" y="56">(1,2,6,6)</text>
 <text x="28.8" y="88">树结构:</text>
 <text x="196.8" y="104">Root</text>
 <text x="154.8" y="120">MBR=(0,0,10,10)</text>
@@ -154,7 +152,7 @@
 <text x="616.8" y="456">│</text>
 <text x="28.8" y="472">│</text>
 <text x="96" y="472">与</text>
-<text x="121.2" y="472">Q=(2,2,6,6)</text>
+<text x="121.2" y="472">Q=(1,2,6,6)</text>
 <text x="222" y="472">不重叠</text>
 <text x="280.8" y="472">→</text>
 <text x="297.6" y="472">整棵子树</text>

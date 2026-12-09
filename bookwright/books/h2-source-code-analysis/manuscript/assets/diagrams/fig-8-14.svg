@@ -133,8 +133,10 @@
 <text x="373.2" y="552">←</text>
 <text x="390" y="552">头节点</text>
 <text x="28.8" y="568">│</text>
-<text x="79.2" y="568">linkJoin(topFilter,</text>
-<text x="247.2" y="568">...)</text>
+<text x="79.2" y="568">f2[i].addJoin(f2[i</text>
+<text x="238.8" y="568">+</text>
+<text x="255.6" y="568">1],</text>
+<text x="289.2" y="568">...)</text>
 <text x="373.2" y="568">←</text>
 <text x="390" y="568">连接</text>
 <text x="432" y="568">TableFilter</text>

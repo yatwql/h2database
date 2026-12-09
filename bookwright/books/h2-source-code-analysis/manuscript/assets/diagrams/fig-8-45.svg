@@ -1,43 +1,275 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="1028" viewBox="0 0 720 1028">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="792" viewBox="0 0 604 792">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="24">cost: double                      ← 当前表的估计扫描代价</text>
-<rect x="76" y="36" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="50">index: Index                       ← 选中的最优索引  </text>
-<rect x="76" y="62" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="76">masks: int[]                       ← 索引条件掩码   </text>
-<rect x="76" y="88" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="102">joinPlan: PlanItem                 ← 普通连接的子计划 </text>
-<rect x="76" y="114" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="128">nestedJoinPlan: PlanItem           ← 嵌套连接的子计划 </text>
-<rect x="104" y="140" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="112" y="154">planItem                                      </text>
-<rect x="160" y="166" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="168" y="180">index: PK_T1                                  </text>
-<rect x="160" y="192" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="168" y="206">cost: 10                                      </text>
-<rect x="160" y="218" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="168" y="232">masks: [1, 0, 0]                              </text>
-<rect x="160" y="244" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="168" y="258">joinPlan → T2 的 PlanItem                      </text>
-<rect x="216" y="270" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="224" y="284">index: IDX_T2_C1                           │</text>
-<rect x="216" y="296" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="224" y="310">cost: 5                                    │</text>
-<rect x="216" y="322" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="224" y="336">masks: [0, 2, 0]                           │</text>
-<rect x="216" y="348" width="360" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="224" y="362">joinPlan → T3 的 PlanItem                  │</text>
-<rect x="272" y="374" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="280" y="388">index: IDX_T3_C2                     │</text>
-<rect x="272" y="400" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="280" y="414">cost: 2                              │</text>
-<rect x="272" y="426" width="320" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="280" y="440">masks: [0, 0, 1]                     │</text>
-<rect x="160" y="452" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="168" y="466">nestedJoinPlan: null                          </text>
-<rect x="48" y="478" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="492">┘</text>
-</g>
-</svg>
+<text x="12" y="24">PlanItem</text>
+<text x="87.6" y="24">对象结构:</text>
+<text x="12" y="56">┌─────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">PlanItem</text>
+<text x="566.4" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="566.4" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="37.2" y="104">├──</text>
+<text x="70.8" y="104">cost:</text>
+<text x="121.2" y="104">double</text>
+<text x="356.4" y="104">←</text>
+<text x="373.2" y="104">当前表的估计扫描代价</text>
+<text x="566.4" y="104">│</text>
+<text x="12" y="120">│</text>
+<text x="37.2" y="120">│</text>
+<text x="87.6" y="120">该代价由</text>
+<text x="163.2" y="120">Index.getCost()</text>
+<text x="297.6" y="120">返回</text>
+<text x="566.4" y="120">│</text>
+<text x="12" y="136">│</text>
+<text x="37.2" y="136">│</text>
+<text x="87.6" y="136">物理含义:</text>
+<text x="171.6" y="136">扫描索引返回匹配行的估计代价</text>
+<text x="574.8" y="136">│</text>
+<text x="12" y="152">│</text>
+<text x="37.2" y="152">│</text>
+<text x="87.6" y="152">示例:</text>
+<text x="138" y="152">主键等值查找</text>
+<text x="247.2" y="152">cost≈1</text>
+<text x="566.4" y="152">│</text>
+<text x="12" y="168">│</text>
+<text x="37.2" y="168">│</text>
+<text x="138" y="168">非唯一索引</text>
+<text x="230.4" y="168">cost≈匹配行数</text>
+<text x="348" y="168">×</text>
+<text x="364.8" y="168">索引深度</text>
+<text x="574.8" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="37.2" y="184">│</text>
+<text x="138" y="184">全表扫描</text>
+<text x="213.6" y="184">cost≈表总行数</text>
+<text x="574.8" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="37.2" y="200">│</text>
+<text x="566.4" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="37.2" y="216">├──</text>
+<text x="70.8" y="216">index:</text>
+<text x="129.6" y="216">Index</text>
+<text x="364.8" y="216">←</text>
+<text x="381.6" y="216">选中的最优索引</text>
+<text x="566.4" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="37.2" y="232">│</text>
+<text x="87.6" y="232">类型:</text>
+<text x="138" y="232">B-Tree</text>
+<text x="196.8" y="232">索引</text>
+<text x="238.8" y="232">/</text>
+<text x="255.6" y="232">哈希索引</text>
+<text x="331.2" y="232">/</text>
+<text x="348" y="232">空间索引</text>
+<text x="423.6" y="232">/</text>
+<text x="440.4" y="232">无索引(全表扫描)</text>
+<text x="583.2" y="232">│</text>
+<text x="12" y="248">│</text>
+<text x="37.2" y="248">│</text>
+<text x="87.6" y="248">在</text>
+<text x="112.8" y="248">getBestPlanItem()</text>
+<text x="264" y="248">阶段确定</text>
+<text x="566.4" y="248">│</text>
+<text x="12" y="264">│</text>
+<text x="37.2" y="264">│</text>
+<text x="566.4" y="264">│</text>
+<text x="12" y="280">│</text>
+<text x="37.2" y="280">├──</text>
+<text x="70.8" y="280">masks:</text>
+<text x="129.6" y="280">int[]</text>
+<text x="364.8" y="280">←</text>
+<text x="381.6" y="280">索引条件掩码</text>
+<text x="566.4" y="280">│</text>
+<text x="12" y="296">│</text>
+<text x="37.2" y="296">│</text>
+<text x="87.6" y="296">掩码用于指示</text>
+<text x="196.8" y="296">IndexCondition</text>
+<text x="322.8" y="296">与索引列的匹配关系</text>
+<text x="574.8" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="37.2" y="312">│</text>
+<text x="87.6" y="312">每个索引列对应一个掩码值:</text>
+<text x="566.4" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="37.2" y="328">│</text>
+<text x="104.4" y="328">mask[i]</text>
+<text x="171.6" y="328">=</text>
+<text x="188.4" y="328">0</text>
+<text x="255.6" y="328">→</text>
+<text x="272.4" y="328">该列无匹配条件</text>
+<text x="566.4" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="37.2" y="344">│</text>
+<text x="104.4" y="344">mask[i]</text>
+<text x="171.6" y="344">=</text>
+<text x="188.4" y="344">EQUALITY</text>
+<text x="264" y="344">→</text>
+<text x="280.8" y="344">该列有等值匹配</text>
+<text x="566.4" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="37.2" y="360">│</text>
+<text x="104.4" y="360">mask[i]</text>
+<text x="171.6" y="360">=</text>
+<text x="188.4" y="360">START</text>
+<text x="255.6" y="360">→</text>
+<text x="272.4" y="360">该列有范围起始条件</text>
+<text x="566.4" y="360">│</text>
+<text x="12" y="376">│</text>
+<text x="37.2" y="376">│</text>
+<text x="104.4" y="376">mask[i]</text>
+<text x="171.6" y="376">=</text>
+<text x="188.4" y="376">END</text>
+<text x="255.6" y="376">→</text>
+<text x="272.4" y="376">该列有范围结束条件</text>
+<text x="566.4" y="376">│</text>
+<text x="12" y="392">│</text>
+<text x="37.2" y="392">│</text>
+<text x="566.4" y="392">│</text>
+<text x="12" y="408">│</text>
+<text x="37.2" y="408">├──</text>
+<text x="70.8" y="408">joinPlan:</text>
+<text x="154.8" y="408">PlanItem</text>
+<text x="364.8" y="408">←</text>
+<text x="381.6" y="408">普通连接的子计划</text>
+<text x="566.4" y="408">│</text>
+<text x="12" y="424">│</text>
+<text x="37.2" y="424">│</text>
+<text x="87.6" y="424">当</text>
+<text x="112.8" y="424">TableFilter</text>
+<text x="213.6" y="424">有</text>
+<text x="238.8" y="424">join</text>
+<text x="280.8" y="424">关系时,</text>
+<text x="348" y="424">joinPlan</text>
+<text x="423.6" y="424">描述右侧表的</text>
+<text x="558" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="37.2" y="440">│</text>
+<text x="87.6" y="440">最优访问路径。递归结构,</text>
+<text x="289.2" y="440">对应</text>
+<text x="331.2" y="440">Nested</text>
+<text x="390" y="440">Loop</text>
+<text x="432" y="440">Join</text>
+<text x="474" y="440">的内表</text>
+<text x="566.4" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="37.2" y="456">│</text>
+<text x="566.4" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="37.2" y="472">└──</text>
+<text x="70.8" y="472">nestedJoinPlan:</text>
+<text x="205.2" y="472">PlanItem</text>
+<text x="364.8" y="472">←</text>
+<text x="381.6" y="472">嵌套连接的子计划</text>
+<text x="566.4" y="472">│</text>
+<text x="12" y="488">│</text>
+<text x="87.6" y="488">当</text>
+<text x="112.8" y="488">TableFilter</text>
+<text x="213.6" y="488">有</text>
+<text x="238.8" y="488">nestedJoin</text>
+<text x="331.2" y="488">关系时,</text>
+<text x="398.4" y="488">描述嵌套连接内部的</text>
+<text x="566.4" y="488">│</text>
+<text x="12" y="504">│</text>
+<text x="87.6" y="504">最优计划。用于处理</text>
+<text x="247.2" y="504">LEFT</text>
+<text x="289.2" y="504">JOIN</text>
+<text x="331.2" y="504">等特殊连接类型</text>
+<text x="574.8" y="504">│</text>
+<text x="12" y="520">│</text>
+<text x="566.4" y="520">│</text>
+<text x="12" y="536">│</text>
+<text x="37.2" y="536">PlanItem</text>
+<text x="112.8" y="536">递归结构示例:</text>
+<text x="574.8" y="536">│</text>
+<text x="12" y="552">│</text>
+<text x="54" y="552">topFilter</text>
+<text x="138" y="552">(T1)</text>
+<text x="566.4" y="552">│</text>
+<text x="12" y="568">│</text>
+<text x="70.8" y="568">└──</text>
+<text x="104.4" y="568">planItem</text>
+<text x="566.4" y="568">│</text>
+<text x="12" y="584">│</text>
+<text x="121.2" y="584">├──</text>
+<text x="154.8" y="584">index:</text>
+<text x="213.6" y="584">PK_T1</text>
+<text x="566.4" y="584">│</text>
+<text x="12" y="600">│</text>
+<text x="121.2" y="600">├──</text>
+<text x="154.8" y="600">cost:</text>
+<text x="205.2" y="600">10</text>
+<text x="566.4" y="600">│</text>
+<text x="12" y="616">│</text>
+<text x="121.2" y="616">├──</text>
+<text x="154.8" y="616">masks:</text>
+<text x="213.6" y="616">[1,</text>
+<text x="247.2" y="616">0,</text>
+<text x="272.4" y="616">0]</text>
+<text x="566.4" y="616">│</text>
+<text x="12" y="632">│</text>
+<text x="121.2" y="632">├──</text>
+<text x="154.8" y="632">joinPlan</text>
+<text x="230.4" y="632">→</text>
+<text x="247.2" y="632">T2</text>
+<text x="272.4" y="632">的</text>
+<text x="297.6" y="632">PlanItem</text>
+<text x="566.4" y="632">│</text>
+<text x="12" y="648">│</text>
+<text x="121.2" y="648">│</text>
+<text x="171.6" y="648">├──</text>
+<text x="205.2" y="648">index:</text>
+<text x="264" y="648">IDX_T2_C1</text>
+<text x="566.4" y="648">│</text>
+<text x="12" y="664">│</text>
+<text x="121.2" y="664">│</text>
+<text x="171.6" y="664">├──</text>
+<text x="205.2" y="664">cost:</text>
+<text x="255.6" y="664">5</text>
+<text x="566.4" y="664">│</text>
+<text x="12" y="680">│</text>
+<text x="121.2" y="680">│</text>
+<text x="171.6" y="680">├──</text>
+<text x="205.2" y="680">masks:</text>
+<text x="264" y="680">[0,</text>
+<text x="297.6" y="680">2,</text>
+<text x="322.8" y="680">0]</text>
+<text x="566.4" y="680">│</text>
+<text x="12" y="696">│</text>
+<text x="121.2" y="696">│</text>
+<text x="171.6" y="696">└──</text>
+<text x="205.2" y="696">joinPlan</text>
+<text x="280.8" y="696">→</text>
+<text x="297.6" y="696">T3</text>
+<text x="322.8" y="696">的</text>
+<text x="348" y="696">PlanItem</text>
+<text x="566.4" y="696">│</text>
+<text x="12" y="712">│</text>
+<text x="121.2" y="712">│</text>
+<text x="222" y="712">├──</text>
+<text x="255.6" y="712">index:</text>
+<text x="314.4" y="712">IDX_T3_C2</text>
+<text x="566.4" y="712">│</text>
+<text x="12" y="728">│</text>
+<text x="121.2" y="728">│</text>
+<text x="222" y="728">├──</text>
+<text x="255.6" y="728">cost:</text>
+<text x="306" y="728">2</text>
+<text x="566.4" y="728">│</text>
+<text x="12" y="744">│</text>
+<text x="121.2" y="744">│</text>
+<text x="222" y="744">└──</text>
+<text x="255.6" y="744">masks:</text>
+<text x="314.4" y="744">[0,</text>
+<text x="348" y="744">0,</text>
+<text x="373.2" y="744">1]</text>
+<text x="566.4" y="744">│</text>
+<text x="12" y="760">│</text>
+<text x="121.2" y="760">└──</text>
+<text x="154.8" y="760">nestedJoinPlan:</text>
+<text x="289.2" y="760">null</text>
+<text x="566.4" y="760">│</text>
+<text x="12" y="776">└─────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

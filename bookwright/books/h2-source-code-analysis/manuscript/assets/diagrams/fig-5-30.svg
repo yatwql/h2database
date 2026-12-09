@@ -8,13 +8,13 @@
 <text x="12" y="56">│</text>
 <text x="37.2" y="56">├</text>
 <text x="54" y="56">后台线程:</text>
-<text x="138" y="56">MVStore.writeBackground()</text>
-<text x="356.4" y="56">→</text>
-<text x="373.2" y="56">compact()</text>
+<text x="138" y="56">FileStore.writeInBackground()</text>
+<text x="390" y="56">→</text>
+<text x="406.8" y="56">compact()</text>
 <text x="566.4" y="56">│</text>
 <text x="12" y="72">│</text>
 <text x="37.2" y="72">│</text>
-<text x="62.4" y="72">[MVStore.java:1112]</text>
+<text x="62.4" y="72">[FileStore.java:1937]</text>
 <text x="566.4" y="72">│</text>
 <text x="12" y="88">│</text>
 <text x="37.2" y="88">├</text>

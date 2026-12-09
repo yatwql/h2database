@@ -136,9 +136,8 @@
 <text x="37.2" y="408">│</text>
 <text x="62.4" y="408">└</text>
 <text x="79.2" y="408">Store</text>
-<text x="129.6" y="408">Header</text>
-<text x="188.4" y="408">(lastChunk位置)</text>
-<text x="507.6" y="408">│</text>
+<text x="129.6" y="408">Header（lastChunk位置）</text>
+<text x="516" y="408">│</text>
 <text x="532.8" y="408">│</text>
 <text x="12" y="424">│</text>
 <text x="37.2" y="424">└──────────────────────────────────────────────────────┘</text>

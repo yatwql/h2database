@@ -48,6 +48,11 @@
 
 ### 修复
 
+- 图簇的桥接句从建议变成判据：`figure_clusters.py` 增 `--gate`，`make.py` 的该步骤按待桥接非零退 1；
+  全书 8 处缺桥接的图簇各补了一句（只认 `如图 X-M 所示` 形式），19 簇全部已桥接。
+- 59 个与围栏不一致的图片资产按围栏重渲（`diagram_assets.py --regenerate --form svg`），
+  `--check` 归零——ascii 形态下看不见，切 image 形态前必须清的这一项已清。
+
 - `audit/traces.py` 的注释读数改读 tokenizer 与 AST docstring：docstring 正文整块漏读，工具链里 14 处
   追踪编号因此一直绿着；这 14 处已改写为描述当前状态的句子。
 

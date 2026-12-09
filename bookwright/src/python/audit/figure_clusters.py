@@ -173,6 +173,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--needs-bridge", action="store_true", help="only print clusters lacking a bridge"
     )
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help="judge: exit 1 while any cluster still lacks a bridge sentence",
+    )
     return parser
 
 
@@ -244,6 +249,8 @@ def main(argv: list[str]) -> int:
     if args.json:
         return _json_report(args, by_file, total, bridged)
     _print_clusters(args, by_file, total, bridged)
+    if args.gate and total != bridged:
+        return 1
     return 0
 
 

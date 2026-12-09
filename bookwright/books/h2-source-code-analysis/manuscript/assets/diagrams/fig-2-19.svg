@@ -223,7 +223,7 @@
 <text x="566.4" y="872">│</text>
 <text x="12" y="888">│</text>
 <text x="79.2" y="888">├──</text>
-<text x="112.8" y="888">newChannel()</text>
+<text x="112.8" y="888">open(mode)</text>
 <text x="356.4" y="888">FilePathEncrypt</text>
 <text x="566.4" y="888">│</text>
 <text x="12" y="904">│</text>

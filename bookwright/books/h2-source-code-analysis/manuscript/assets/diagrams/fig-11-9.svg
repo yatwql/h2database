@@ -122,7 +122,7 @@
 <text x="45.6" y="376">TransactionMap</text>
 <text x="222" y="376">│</text>
 <text x="264" y="376">│</text>
-<text x="280.8" y="376">Page.getLeaf()</text>
+<text x="280.8" y="376">Page.read(...)</text>
 <text x="457.2" y="376">│</text>
 <text x="28.8" y="392">│</text>
 <text x="45.6" y="392">get(Object)</text>

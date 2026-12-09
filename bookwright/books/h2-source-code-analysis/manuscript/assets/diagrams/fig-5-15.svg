@@ -83,12 +83,10 @@
 <text x="566.4" y="280">│</text>
 <text x="12" y="296">│</text>
 <text x="37.2" y="296">6.</text>
-<text x="62.4" y="296">doDelete(this,</text>
-<text x="188.4" y="296">session,</text>
-<text x="264" y="296">table,</text>
-<text x="322.8" y="296">rows)</text>
-<text x="381.6" y="296">←</text>
-<text x="398.4" y="296">批量执行删除</text>
+<text x="62.4" y="296">table.removeRow(session,</text>
+<text x="272.4" y="296">row)</text>
+<text x="322.8" y="296">←</text>
+<text x="339.6" y="296">批量执行删除</text>
 <text x="566.4" y="296">│</text>
 <text x="12" y="312">│</text>
 <text x="62.4" y="312">└</text>

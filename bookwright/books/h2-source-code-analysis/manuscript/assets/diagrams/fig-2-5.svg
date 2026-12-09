@@ -93,7 +93,7 @@
 <text x="171.6" y="328">└──</text>
 <text x="205.2" y="328">⑦</text>
 <text x="222" y="328">注册到</text>
-<text x="280.8" y="328">Engine.databaseMap</text>
+<text x="280.8" y="328">Engine.DATABASES</text>
 <text x="583.2" y="328">│</text>
 <text x="12" y="344">│</text>
 <text x="62.4" y="344">│</text>
@@ -137,7 +137,7 @@
 <text x="62.4" y="456">│</text>
 <text x="112.8" y="456">└──</text>
 <text x="146.4" y="456">注册到</text>
-<text x="205.2" y="456">Database.activeSessions</text>
+<text x="205.2" y="456">Database.userSessions</text>
 <text x="583.2" y="456">│</text>
 <text x="12" y="472">│</text>
 <text x="62.4" y="472">│</text>
@@ -176,8 +176,8 @@
 <text x="62.4" y="600">│</text>
 <text x="112.8" y="600">└──</text>
 <text x="146.4" y="600">从</text>
-<text x="171.6" y="600">Database.activeSessions</text>
-<text x="373.2" y="600">移除</text>
+<text x="171.6" y="600">Database.userSessions</text>
+<text x="356.4" y="600">移除</text>
 <text x="583.2" y="600">│</text>
 <text x="12" y="616">│</text>
 <text x="62.4" y="616">│</text>
@@ -204,8 +204,8 @@
 <text x="12" y="680">│</text>
 <text x="112.8" y="680">└──</text>
 <text x="146.4" y="680">从</text>
-<text x="171.6" y="680">Engine.databaseMap</text>
-<text x="331.2" y="680">移除</text>
+<text x="171.6" y="680">Engine.DATABASES</text>
+<text x="314.4" y="680">移除</text>
 <text x="583.2" y="680">│</text>
 <text x="12" y="696">│</text>
 <text x="574.8" y="696">│</text>

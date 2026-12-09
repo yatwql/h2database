@@ -231,7 +231,7 @@ STEPS: list[Step] = [
     ("audit_figures", "audit/figures.py", (), "verify"),
     ("crossrefs", "audit/crossrefs.py", (), "verify"),
     ("audit_exercises", "audit/exercises.py", (), "verify"),
-    ("figure_clusters", "audit/figure_clusters.py", (), "verify"),
+    ("figure_clusters", "audit/figure_clusters.py", ("--needs-bridge", "--gate"), "verify"),
     ("audit_index_xrefs", "audit/index_xrefs.py", (), "verify"),
     ("balance_check", "audit/balance.py", (), "verify"),
     ("claims", "audit/claims.py", (), "verify"),

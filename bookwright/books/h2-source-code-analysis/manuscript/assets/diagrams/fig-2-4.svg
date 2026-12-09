@@ -4,9 +4,8 @@
 <text x="12" y="24">Service</text>
 <text x="79.2" y="24">(接口)</text>
 <text x="28.8" y="40">│</text>
-<text x="54" y="40">init(Service,</text>
-<text x="171.6" y="40">String[]</text>
-<text x="247.2" y="40">args)</text>
+<text x="54" y="40">init(String[]</text>
+<text x="171.6" y="40">args)</text>
 <text x="28.8" y="56">│</text>
 <text x="54" y="56">start()</text>
 <text x="28.8" y="72">│</text>

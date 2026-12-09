@@ -80,9 +80,9 @@
 <text x="516" y="376">│</text>
 <text x="45.6" y="392">│</text>
 <text x="70.8" y="392">·</text>
-<text x="87.6" y="392">swapTwo</text>
-<text x="154.8" y="392">交换突变快速找到更好的邻居</text>
-<text x="516" y="392">│</text>
+<text x="87.6" y="392">shuffleTwo</text>
+<text x="180" y="392">交换突变快速找到更好的邻居</text>
+<text x="532.8" y="392">│</text>
 <text x="45.6" y="408">│</text>
 <text x="70.8" y="408">·</text>
 <text x="87.6" y="408">每代成本下降明显</text>
@@ -107,8 +107,8 @@
 <text x="45.6" y="520">│</text>
 <text x="70.8" y="520">·</text>
 <text x="87.6" y="520">一次</text>
-<text x="129.6" y="520">swapTwo</text>
-<text x="196.8" y="520">难以大幅改进</text>
+<text x="129.6" y="520">shuffleTwo</text>
+<text x="222" y="520">难以大幅改进</text>
 <text x="507.6" y="520">│</text>
 <text x="45.6" y="536">│</text>
 <text x="70.8" y="536">·</text>

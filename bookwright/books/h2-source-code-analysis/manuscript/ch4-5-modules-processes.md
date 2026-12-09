@@ -212,6 +212,8 @@ schemas ────→ Schema (main/info/pg_catalog)
 
 **`getTable(String name)`**: 遍历所有 Schema 查找表。
 
+Database 与 SessionLocal 的协作骨架由这几张图共同呈现：如图 4-5 所示的数据库数据流与如图 4-11 所示的会话数据流首尾相接，中间依次展开关键方法的调用链与层次、Meta Lock 的获取与调试信息，最后如图 4-10 所示归拢核心职责。
+
 **图 4-5: Database 数据流**
 
 
@@ -835,6 +837,8 @@ MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：如图 4
 **`compact()`**: 委托给 `FileStore.compactStore()`，重写低填充率 Chunk，回收空间。
 
 **`rollbackTo(long targetVersion)`**: 回滚到指定版本，丢弃 targetVersion 之后的所有变更。
+
+MVStore 的写入、Chunk 管理与并发控制由本组图共同呈现：如图 4-21 所示的写入流程与如图 4-22 所示的关键方法对比给出主线，Chunk 的生命周期与空间管理随后展开，COW 写、COW B-Tree 修改与 CAS 重试依次如图 4-26 所示、如图 4-27 所示、如图 4-28 所示。
 
 **图 4-21: MVStore 写入流程**
 
@@ -1766,6 +1770,8 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 
 
 如图 4-44 所示，`VersionedBitSet` 的 COW 机制。
+
+版本与锁的配合由这组图共同刻画：如图 4-44 所示的 VersionedBitSet COW 机制与如图 4-45 所示的快照一致性说明版本一侧，锁一侧依次是 MVTable 的锁模型、获取与释放流程、升级状态机、兼容性矩阵，以及如图 4-50 所示的死锁检测。
 
 **图 4-44: VersionedBitSet COW 机制**
 
@@ -3191,6 +3197,8 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 1. MVStore 的 compact 阶段（重写 Chunk 时跳过已删除数据）
 2. 新 Chunk 写入时，旧 Chunk 中的已删除数据不再被引用
 
+删除的三个阶段由这三张图分别说明：如图 5-19 所示的完整调用链、从删除标记到物理回收，以及如图 5-21 所示的逻辑删除与物理删除对比。
+
 **图 5-19: DELETE 完整调用链**
 
 
@@ -3803,6 +3811,8 @@ compaction 的触发、选块与效果由七张图共同展示：如图 5-31 所
 
 #### 5.7.2.1 FreeSpaceBitSet 填充率计算
 
+Compaction 的触发与选择由这组图共同说明：如图 5-31 所示的触发决策树起头，位图与填充率如何决定压缩随后展开，类层次与关键文件调用链收尾。
+
 **图 5-31: Compaction 触发决策树**
 
 ```java
@@ -4265,6 +4275,8 @@ TransactionMap.get(key)
 ```
 
 如图 5-42 所示，MVCC 的可见性判断流程。
+
+MVCC 的可见性判定由这四张图共同刻画：如图 5-42 所示的判断流程、useSnapshot 的一致性自旋、可见性决策树，最后如图 5-45 所示落到读已提交隔离级别。
 
 **图 5-42: MVCC 可见性判断流程**
 

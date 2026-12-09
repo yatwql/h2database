@@ -25,9 +25,9 @@
 <text x="574.8" y="152">│</text>
 <text x="12" y="168">│</text>
 <text x="37.2" y="168">2.</text>
-<text x="62.4" y="168">if</text>
-<text x="87.6" y="168">(hasTransaction()):</text>
-<text x="255.6" y="168">rollbackTo(null)</text>
+<text x="62.4" y="168">rollbackTo(null)</text>
+<text x="205.2" y="168">→</text>
+<text x="222" y="168">tx.rollback()</text>
 <text x="566.4" y="168">│</text>
 <text x="12" y="184">│</text>
 <text x="62.4" y="184">└</text>

@@ -79,6 +79,6 @@
 <text x="28.8" y="424">PREPARED</text>
 <text x="104.4" y="424">→</text>
 <text x="121.2" y="424">ROLLEDBACK:</text>
-<text x="222" y="424">prepareRollback(),</text>
-<text x="381.6" y="424">中止准备</text>
+<text x="222" y="424">rollback(),</text>
+<text x="322.8" y="424">中止准备</text>
 </g></svg>

@@ -110,8 +110,8 @@
 <text x="112.8" y="440">?</text>
 <text x="129.6" y="440">占位符,</text>
 <text x="196.8" y="440">执行时由</text>
-<text x="272.4" y="440">setXxx()</text>
-<text x="348" y="440">赋值</text>
+<text x="272.4" y="440">setValue()</text>
+<text x="364.8" y="440">赋值</text>
 <text x="28.8" y="456">│</text>
 <text x="28.8" y="472">├──</text>
 <text x="62.4" y="472">Function</text>

@@ -61,7 +61,7 @@
 <text x="45.6" y="344">keys:</text>
 <text x="138" y="344">["blueberry"]</text>
 <text x="45.6" y="360">children:</text>
-<text x="138" y="360">[LeftPage(direct)]</text>
+<text x="138" y="360">[getChildPage(0)]</text>
 <text x="28.8" y="392">父节点</text>
 <text x="87.6" y="392">(NonLeaf)</text>
 <text x="171.6" y="392">分裂后:</text>
@@ -69,8 +69,8 @@
 <text x="138" y="408">["blueberry",</text>
 <text x="255.6" y="408">"cherry"]</text>
 <text x="45.6" y="424">children:</text>
-<text x="138" y="424">[LeftPage,</text>
-<text x="230.4" y="424">RightPage]</text>
+<text x="138" y="424">[getChildPage(0),</text>
+<text x="289.2" y="424">getChildPage(1)]</text>
 <text x="129.6" y="440">(通过</text>
 <text x="180" y="440">setChild</text>
 <text x="255.6" y="440">+</text>

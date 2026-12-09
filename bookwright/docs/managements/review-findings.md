@@ -31,9 +31,9 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 8 项：H1 3 项（**rf-245**、**rf-268**、**rf-269**）、
-H2 5 项（**rf-193**、**rf-186** 卡在外部条件：一台 Windows runner、本机的 java 运行时；
-**rf-270**、**rf-271**、**rf-272** 待开工）。
+现在在办 6 项：H1 3 项（**rf-245**、**rf-268**、**rf-269**）、
+H2 3 项（**rf-193**、**rf-186** 卡在外部条件：一台 Windows runner、本机的 java 运行时；
+**rf-271** 待开工）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -59,9 +59,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、解到临时目录、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`），该 job 的交付会真的跑一次阅读侧校验。本机仍缺 jar：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），且无 java 运行时、无 sudo 可装，所以本机的验收条件不变——装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | **待处理** |
 
 
-| rf-270 | **8 处图簇没有桥接句**：连续多张图前应有一句点名所有图的叙述，`audit/figure_clusters.py --needs-bridge` 列出 19 处图簇里的 8 处缺句，而该读数只进报告、不进任何档位，缺了也不会被判红 | 给这 8 处各补一句桥接（点名全部图号），并把 `--needs-bridge` 的空清单写进内容档位；图簇是读者的导航线索，一句桥接比多画一张图更能减少跳读 | 依据：`figure_clusters --needs-bridge` 的 8 处（如 5-42…5-45、7-61…7-63、9-28…9-30），`testplan.md` 该行只要求「前置一句」而无判据接线 | 待处理 |
 | rf-271 | **读者侧三处短板没有门禁**：附录 A 的摘录解释率 0%、前置知识点名率 0%，第 12 章摘录解释率 0%——三处都是「代码摘录贴上去但没说它在做什么」，而 `comprehension` 只对首句结论率等指标设下限，摘录解释率仅报数 | 先给这三处的每段摘录补一句「这段在做什么、对应哪个成员」；再把摘录解释率按章设下限（附录可另设档），否则同类缺口会随新摘录继续出现 | 依据：`audit/comprehension.py` 的逐章读数（附录 A 摘录解释率 0%、第 12 章 0%）与该门禁的下限清单 | 待处理 |
-| rf-272 | **ASCII 形态下 59 个图片资产与围栏不一致**：`diagram_assets.py --check` 报 59 处 stale（基线接受 112，故不判红），当前 `diagram_form=ascii` 时这些资产不参与渲染，但一旦切到 `image` 形态，59 处会同时可见 | 切形态之前先 `--regenerate` 清零；在那之前把这条读数写进切换清单，免得把「形态切换」与「资产过期」两件事混成一次排障 | 依据：`diagram_assets.py --check` 59 处、`baselines/figure-assets.json` 接受 112；`base.json [toolchain].diagram_form = ascii` | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -86,6 +84,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-272 | **ASCII 形态下 59 个图片资产与围栏不一致**：`diagram_assets.py --check` 报 59 处 stale（基线接受 112，故不判红），当前 `diagram_form=ascii` 时这些资产不参与渲染，但一旦切到 `image` 形态，59 处会同时可见 | 切形态之前先 `--regenerate` 清零；在那之前把这条读数写进切换清单，免得把「形态切换」与「资产过期」两件事混成一次排障 | 依据：`diagram_assets.py --check` 59 处、`baselines/figure-assets.json` 接受 112；`base.json [toolchain].diagram_form = ascii` | 已修复：`diagram_assets.py --regenerate --form svg` 重渲 59 个 stale 资产，`--check` 归零（323 个带资产、181 个只有 ASCII）；切 image 形态的前提已满足 |
+| rf-270 | **8 处图簇没有桥接句**：连续多张图前应有一句点名所有图的叙述，`audit/figure_clusters.py --needs-bridge` 列出 19 处图簇里的 8 处缺句，而该读数只进报告、不进任何档位，缺了也不会被判红 | 给这 8 处各补一句桥接（点名全部图号），并把 `--needs-bridge` 的空清单写进内容档位；图簇是读者的导航线索，一句桥接比多画一张图更能减少跳读 | 依据：`figure_clusters --needs-bridge` 的 8 处（如 5-42…5-45、7-61…7-63、9-28…9-30），`testplan.md` 该行只要求「前置一句」而无判据接线 | 已修复：8 处图簇各补一句桥接（点名图号、只认 `如图 X-M 所示` 形式），`figure_clusters.py` 增 `--gate`（待桥接非零即退 1），`make.py` 的 `figure_clusters` 步骤改用 `--needs-bridge --gate`；`--needs-bridge` 读数 19 簇全部已桥接 |
 | rf-267 | **追踪编号出现在工具链源码里**：`src/python` 的 docstring 有 14 处 `rf-N`／`plan-N`（`manuscript/diagram_assets.py`、`render/pdf_split.py`、`render/verify_pdf.py`、`audit/perf_baseline.py`、`audit/stability.py`、`audit/doc_drift.py`、`audit/crossrefs.py`、`lib/svgfigures.py`、`lib/figurequality.py`、`lib/_mdfigures.py`），而 `CLAUDE.md` 规定编号只属于两份台账；`audit/traces.py` 没有这条模式，所以一直绿着 | 给 `traces.py` 加一条 `rf-\d+|plan-\d+` 判据（`docs/managements/` 的两份台账与归档豁免），再把 14 处改成描述当前状态的句子——先有判据再有清理，否则同一类注释会再长回来 | 依据：`grep -rn 'rf-[0-9]\|plan-[0-9]' src/python` 14 处，`traces.py` 全绿 | 已修复：`traces.py` 的注释读数改用 tokenizer + AST docstring（原先只认以 `#`／`*` 开头或含引号的行，docstring 正文整块漏读），14 处编号注释改写为描述当前状态的句子；`--kind code` 归零 |
 | --- | --- | --- | --- |
 | rf-263 | **图里被框宽切断的名字，只有人工判据能看见**：`ValueInt`、`ColverResolver`、`TableFiltr`、`Colle`、`Isolat` 这类是盒子比名字窄、把标识符切掉半截，读者看到一个源码里不存在的名字；`audit/figure_members.py` 的正式判据只认「调用／成员／长反引号」三种形状，切半截的名字三种都不算，门禁一直绿着。本书当前宽判据（围栏里任一驼峰词不在树中）55 张图 113 个名字，其中 16 个是真错、10 张需重画，都是靠人工扫出来的 | 把宽判据做成门禁：`figure_members --wide` 判「围栏里任一驼峰词不在树中」，配 `baselines/figure-wide.json` 棘轮（只许降）；并对「盒宽切断」单独报一类（同一行里前缀在树中存在、整词不存在），生成侧写图时按整词宽度定盒宽 | 依据：rf-245 收口时逐名核对，`ValueInteger`/`ColumnResolver`/`TableFilter` 与 `ValueInt`/`ColverResolver`/`TableFiltr` 成对出现 · 已修复：宽判据落地为门禁。`lib/_mdfigures.wide_names`（`HUMPED_RE`：带内大写的词，反引号与否都算；全大写的词是图的用词，不是名字）与它唯一的读者一起存在；`audit/figure_members.py --wide` 出每章读数与逐图行，并把树里没有的名字分成两类——树中有标识符以它开头（≥5 字、大小写敏感）的记 `truncated`，其余记 `absent`，`--json` 里两列分开；前缀读数（`figure_members.prefix_cuts`）补上驼峰形状看不见的那一类残片——凡 ≥5 字符、树不拼写、恰是树里某个标识符开头、且紧贴框墙的词都读作 `truncated`，与驼峰词取并集后再分类。`baselines/figure-wide.json` 按每文件 `{wide, truncated}` 棘轮，两项都只许降；`--wide --gate` 任一上涨即判红，`--wide --update-baseline` 写回（`_baseline.save_at`，`gate=figure_wide`、`kind=counts`、`keyed_by=manuscript-path`），已登记为内容门禁的 `figure_wide` 步骤，`manuscript/baselines.py` 认领该文件。实测量：504 张图 16 个名字、其中被盒宽切断 7 个（ch4-5 5/2、ch6-3 2/1、ch7 3/0、ch8 5/3、ch9-10 1/1），存量全部入账。前缀读数把「贴着框墙的残片」也读进来，并要求紧贴框墙，`FOOTER`、`Fletcher`、`Algorithm`、`Alter`、`customer` 这类完整标签不再误记为切断——`Colle`、`Isolat` 这类没有内层大写的残片原先既不在 `wide` 也不在 `truncated` 里，现在读作 `truncated`。能见度仍有下限，写在这里免得当成判全了：残片要≥5 字符、且必须是**树里有的**标识符的开头，所以全大写常量被切断（`BRUTE_FORCE` 切出的 `BRUTE`）仍看不见——树没拼过那个名字，就无从证明它被切过。生成侧：`manuscript/repair_boxes.py` 的候选列遇到词内列改取整词边界（`_cuts_word`：取候选列之后第一个不落在任何一行名字内部的词尾），ch6-3 图 6-78 那处落在 `BRUTE_FORCE` 中间的候选列 36 不再出现，改报 43（整词边界）；那处最终没有能消掉歪框的边，一列也不写回。用例：`test_audit_figure_members.py` 的宽判据一组（宽形状、截断与不存在分家、前缀读数看见没有内层大写的残片、前缀不中不报、全大写词只在真当前缀时才报、棘轮涨红跌绿、两类各自棘轮、空树拒入基线、无树不判、示意图不判）、`test_manuscript_repair_boxes.py` 一组（词内列不作候选、切名字的边推到整词边界、所选列不在任何一行的名字内部、干净且含名字的框不动、只报拒不修的围栏照样出行并计数） |

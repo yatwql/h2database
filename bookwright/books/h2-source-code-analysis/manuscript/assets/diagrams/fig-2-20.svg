@@ -131,7 +131,7 @@
 <text x="255.6" y="648">org.h2.store.fs</text>
 <text x="423.6" y="648">│</text>
 <text x="222" y="664">│</text>
-<text x="255.6" y="664">newChannel()</text>
+<text x="255.6" y="664">open(mode)</text>
 <text x="423.6" y="664">│</text>
 <text x="222" y="680">│</text>
 <text x="255.6" y="680">size()</text>

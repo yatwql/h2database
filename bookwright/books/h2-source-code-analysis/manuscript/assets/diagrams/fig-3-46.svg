@@ -64,7 +64,7 @@
 <text x="154.8" y="360">▼</text>
 <text x="28.8" y="376">Chunk</text>
 <text x="79.2" y="376">追加写入文件</text>
-<text x="188.4" y="376">(SingleFileStore.write)</text>
+<text x="188.4" y="376">(SingleFileStore.writeFully)</text>
 <text x="54" y="392">│</text>
 <text x="54" y="408">▼</text>
 <text x="28.8" y="424">文件系统</text>
