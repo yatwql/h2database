@@ -26,6 +26,7 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 - 持有 metadata lock 用于元数据并发控制
 
 ```text
+<!-- 围栏 ch4-5:Schema-00d479a1 -->
 ┌──────────────────────────────────────┐
 │  协调层                              │
 │  checkpoint 触发 / 后台任务调度      │
@@ -44,6 +45,7 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 **图 4-1: 核心职责层次**
 
 ```text
+<!-- 围栏 ch4-5:4-1 -->
 <!-- 示意：Database 从打开到关闭三个阶段各自要完成的事 -->
 外部请求 → Database
   │
@@ -91,6 +93,7 @@ private final Store store;
 private final Set<SessionLocal> userSessions;
 ```
 ```text
+<!-- 围栏 ch4-5:ConcurrentHashMap-1cd3ec17 -->
 ┌──────────────────────────────────────────────────┐
 │  元数据容器 (ConcurrentHashMap)                   │
 │  ┌──────────┬─────────┬──────────┬──────────────┐│
@@ -118,6 +121,7 @@ private final Set<SessionLocal> userSessions;
 **图 4-3: 关键字段分组**
 
 ```text
+<!-- 围栏 ch4-5:4-3 -->
 <!-- 示意：Database 的字段各自指向哪一类对象 -->
 schemas ────→ Schema (main/info/pg_catalog)
        │
@@ -143,6 +147,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-4 -->
 <!-- 示意：Database 与 Store、MVStore、会话之间的组成关系 -->
 ┌──────────────────────────────────────────────────────────────┐
 │                        Database                              │
@@ -171,6 +176,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 └──────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:SQL-7c62e48f -->
    SQL 请求
       │
       ▼
@@ -213,6 +219,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-5 -->
 <!-- 示意：Database 的 open() 与 close() 各自内部步骤，以及提交与建表两条数据流（步骤为归纳） -->
   open()
   ┌─────────────────────────────────────────────────┐
@@ -242,6 +249,7 @@ schemas ────→ Schema (main/info/pg_catalog)
 **图 4-6: 关键方法调用链路**
 
 ```text
+<!-- 围栏 ch4-5:4-6 -->
 <!-- 示意：Database 的 open、close、checkpoint、addTable、getTable 五条入口调用链（链路为归纳） -->
   外部调用层
       │
@@ -269,6 +277,7 @@ Database 内部维护了一个用于元数据并发控制的锁机制，通过 `
 
 
 ```text
+<!-- 围栏 ch4-5:4-7 -->
 <!-- 示意：元数据锁在空闲与占用两条路径上的走向 -->
       │
       ▼
@@ -295,6 +304,7 @@ Database 内部维护了一个用于元数据并发控制的锁机制，通过 `
 **图 4-8: Meta Lock 获取流程**
 
 ```text
+<!-- 围栏 ch4-5:4-8 -->
 <!-- 示意：元数据锁调试记录里出现的持有者与等待者 -->
   ┌──────────────────────────────────────────────┐
   │  持有者线程: Thread-1 (正在执行 addTable)    │
@@ -330,6 +340,7 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 
 
 ```text
+<!-- 围栏 ch4-5:4-9 -->
 <!-- 示意：SessionLocal 的四层职责划分 -->
 ┌────────────────────────────────────────────┐
 │  事务管理层                                 │
@@ -353,6 +364,7 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-10 -->
 <!-- 示意：SessionLocal 的字段分成事务、锁、缓存几块 -->
      │
      ▼
@@ -401,6 +413,7 @@ private final ArrayList<Table> locks = Utils.newSmallArrayList();
 private SmallLRUCache<String, Command> queryCache;
 ```
 ```text
+<!-- 围栏 ch4-5:Transaction-02985b8b -->
 ┌──────────────────────────────────────────┐
 │  事务相关                                │
 │  ┌────────────────┐  ┌─────────────────┐ │
@@ -428,6 +441,7 @@ private SmallLRUCache<String, Command> queryCache;
 **图 4-12: 关键字段分组**
 
 ```text
+<!-- 围栏 ch4-5:4-12 -->
 <!-- 示意：SessionLocal 的状态迁移与字段归属 -->
      │
      ├── INIT ──→ RUNNING ──→ BLOCKED
@@ -456,6 +470,7 @@ private SmallLRUCache<String, Command> queryCache;
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-13 -->
 <!-- 示意：SessionLocal 的字段与状态机 -->
 ┌─────────────────────────────────────────────────────────────┐
 │                   SessionLocal                               │
@@ -480,6 +495,7 @@ private SmallLRUCache<String, Command> queryCache;
 └─────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:INIT-1c393c50 -->
          ┌─────────────────────────────────────┐
          │              INIT                    │
          └──────────────┬──────────────────────┘
@@ -536,6 +552,7 @@ public void rollback() {
 **`prepareCommand(String sql)`**: 委托给 `Parser.prepareCommand(sql)`，解析 SQL 生成 Prepared 对象。
 
 ```text
+<!-- 围栏 ch4-5:beforeCommitOrRollback-961adf2e -->
   commit(boolean ddl)
   ┌─────────────────────────────────────────────────────┐
   │  beforeCommitOrRollback()                           │
@@ -567,6 +584,7 @@ public void rollback() {
 **图 4-15: 关键方法调用流**
 
 ```text
+<!-- 围栏 ch4-5:4-15 -->
 <!-- 示意：commit 与 rollback 两条路径的步骤对照 -->
 ┌─────────────────────┬─────────────────────────────┐
 │  commit(ddl)        │  rollback()                 │
@@ -604,6 +622,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-16 -->
 <!-- 示意：MVStore 的存储模型、映射与并发结构、后台线程职责三段总览（对应关系为归纳） -->
 ┌────────────────────────────────────────────────────────────┐
 │                     MVStore 存储引擎                        │
@@ -640,6 +659,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 **图 4-17: 核心设计概览**
 
 ```text
+<!-- 围栏 ch4-5:4-17 -->
 <!-- 示意：一次写入在 undo log 与 B-Tree 之间的三步 -->
      │
      ▼
@@ -683,6 +703,7 @@ private volatile long currentVersion;
 private final ReentrantLock storeLock = new ReentrantLock(true);
 ```
 ```text
+<!-- 围栏 ch4-5:MVMap-a8ff6f9e -->
 ┌──────────────────────────────────────────────┐
 │  元数据映射                                  │
 │  ┌──────────────────────────────────────────┐│
@@ -716,6 +737,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 **图 4-19: 关键字段分组**
 
 ```text
+<!-- 围栏 ch4-5:4-19 -->
 <!-- 示意：MVStore 的 maps、MVMap 根与 Chunk 的对应关系 -->
      │  name.1 → mapId=1
      │  root.1 → pagePos
@@ -744,6 +766,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-20 -->
 <!-- 源：org/h2/mvstore/MVStore.java:188-190 -->
 ┌────────────────────────────────────────────────────────────┐
 │                       MVStore                              │
@@ -779,6 +802,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 └────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:MVMap-c73a76a8 -->
   put(key, value)
      │
      ▼
@@ -817,6 +841,7 @@ MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：如图 4
 
 
 ```text
+<!-- 围栏 ch4-5:4-21 -->
 <!-- 示意：commit、compact、rollbackTo 三条路径各自做什么 -->
   commit()                           compact()
   ┌─────────────────────────┐        ┌───────────────────────────┐
@@ -838,6 +863,7 @@ MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：如图 4
 **图 4-22: 关键方法流程对比**
 
 ```text
+<!-- 围栏 ch4-5:4-22 -->
 <!-- 示意：MVStore 与 FileStore 的方法调用层次 -->
      │
   ┌──┴───────────────┐
@@ -866,6 +892,7 @@ MVStore          FileStore
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-23 -->
 <!-- 示意：Chunk 从创建到空间重用的生命周期 -->
 ┌──────────┐
   │  创建     │ ← 写入新 page → 分配新 Chunk → 序列化到文件
@@ -900,6 +927,7 @@ MVStore          FileStore
 **图 4-24: Chunk 生命周期**
 
 ```text
+<!-- 围栏 ch4-5:4-24 -->
 <!-- 示意：多个 Chunk 在同一时刻各自处于什么状态 -->
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
 │ 创建    │  存活  │ 压缩中  │ 已释放  │ 重用   │        │
@@ -934,6 +962,7 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-25 -->
 <!-- 示意：读走旧 root、写复制路径的两条并发路线 -->
      │                      │
      │  get(key)            │  put(key, value)
@@ -967,6 +996,7 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
 **图 4-26: 无锁读 + COW 写**
 
 ```text
+<!-- 围栏 ch4-5:4-26 -->
 <!-- 示意：修改一个叶子节点时 COW 复制到哪几个页面 -->
       [R]                          [R']
      /   \                        /   \
@@ -986,6 +1016,7 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-27 -->
 <!-- 源：org/h2/mvstore/MVMap.java:1884-1938 -->
 省略：局部变量 cp、index、locked、result、rootPage、rootReference、tip、unsavedMemoryHolder、version
   并发写入时 CAS 失败 → 自动重试
@@ -1031,6 +1062,7 @@ private final AtomicReference<RootReference<K,V>> root;
 // - lock: 写锁 (ReentrantLock)
 ```
 ```text
+<!-- 围栏 ch4-5:CAS-bc40f109 -->
      │
      │  CAS 更新
      ▼
@@ -1065,6 +1097,7 @@ private final AtomicReference<RootReference<K,V>> root;
 **图 4-29: RootReference 版本链**
 
 ```text
+<!-- 围栏 ch4-5:4-29 -->
 <!-- 示意：MVMap.root 指向的 RootReference 字段与读写两条访问路径（字段为归纳） -->
   MVMap
   ┌────────────────────────────────────┐
@@ -1116,6 +1149,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:flushAndGetRoot-ec97376b -->
      │
      ▼
   ┌─────────────────────────────────────────────┐
@@ -1180,6 +1214,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-31 -->
 <!-- 示意：operate() 自旋 0 次走无锁、1-5 次忙等、超过 5 次升级为 ReentrantLock（阈值为归纳） -->
   自旋次数     操作
   ───────── ──────────────────────
@@ -1210,6 +1245,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 **图 4-32: operate() 锁升级策略**
 
 ```text
+<!-- 围栏 ch4-5:4-32 -->
 <!-- 示意：MVMap 的 root 到 RootReference 字段与写时复制的三层页面结构（结构为归纳） -->
      MVMap<K,V> (ConcurrentMap)
      ┌─────────────────────────────────────┐
@@ -1235,6 +1271,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 ### 4.4.4 读写流程对比
 
 ```text
+<!-- 围栏 ch4-5:Page-bbeded18 -->
   读路径 (get):
   ┌─── root ──→ internal ──→ internal ──→ leaf ──┐
   │  二分查找   二分查找     二分查找    取值      │
@@ -1260,6 +1297,7 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 ![图 4-33: B-Tree 读写轨迹](assets/diagrams/fig-4-33.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch4-5:4-33 -->
 <!-- 示意：B-Tree 读与写两条轨迹的对照 -->
   读操作:
   get(key) → root.get() → Page.get()
@@ -1333,6 +1371,7 @@ private final AtomicReferenceArray<Transaction> transactions;
 // 常量: MAX_OPEN_TRANSACTIONS = 255
 ```
 ```text
+<!-- 围栏 ch4-5:openTransactions-0908dbb3 -->
   ┌────────────────────────────────────────────────┐
   │                                                │
   │  openTransactions (VersionedBitSet, COW)       │
@@ -1362,6 +1401,7 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 **图 4-35: 核心数据结构关系**
 
 ```text
+<!-- 围栏 ch4-5:4-35 -->
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:78-112 -->
 省略：committingTransactions、dataType、maxTransactionId、rollbackCounter、state、undoLogBuilder
   事务 ID = 1:
@@ -1384,6 +1424,7 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 **图 4-36: 数组索引映射关系**
 
 ```text
+<!-- 围栏 ch4-5:4-36 -->
 <!-- 示意：三个并发事务在各阶段的两个 BitSet 取值 -->
   并发事务在数据结构中的状态变迁:
 
@@ -1416,6 +1457,7 @@ undo log 是事务的回滚依据：每条记录存旧值，按提交顺序落�
 
 
 ```text
+<!-- 围栏 ch4-5:4-37 -->
 <!-- 示意：Undo Log 的键值结构与 VersionedValue 的构成 -->
 undoLog key:   opId = (transactionId << 40) | logId
 undoLog value: Record(mapId, key, oldValue)
@@ -1426,6 +1468,7 @@ oldValue = VersionedValue<Object>
   └ currentValue: Object (当前/未提交版本)
 ```
 ```text
+<!-- 围栏 ch4-5:Undo-c15017e9 -->
       │
       ▼
   ┌──────────────────────────────────────────────┐
@@ -1459,6 +1502,7 @@ oldValue = VersionedValue<Object>
 **图 4-38: Undo Log 与数据映射关系**
 
 ```text
+<!-- 围栏 ch4-5:4-38 -->
 <!-- 示意：opId 的位段划分与一个编码示例 -->
   opId (long, 64 bit)
   ┌──────────────┬────────────────────────────────┐
@@ -1485,6 +1529,7 @@ oldValue = VersionedValue<Object>
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-39 -->
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:78-112 -->
 省略：本范围内的 dataType、maxTransactionId、rollbackCounter、state、undoLogBuilder
 ┌──────────────────────────────────────────────────────────────┐
@@ -1517,6 +1562,7 @@ oldValue = VersionedValue<Object>
 └──────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:openTransactions-7de4d582 -->
      │
      ▼
   ┌──────────────────────────────────────┐
@@ -1577,6 +1623,7 @@ void commit(Transaction t, boolean recovery) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:Step-00a6faa9 -->
 Step 1 ┌──────────────────────────────────┐
          │ flipCommittingTransactionsBit    │
          │ CAS: 0→1, 标记"提交中"           │
@@ -1630,6 +1677,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:logId-0460627b -->
      │
      ▼
   ┌──────────────────────────────────────────────┐
@@ -1658,6 +1706,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 **图 4-42: rollbackTo 流程**
 
 ```text
+<!-- 围栏 ch4-5:4-42 -->
 <!-- 示意：commit 与 rollback 遍历 undo log 的方向差异 -->
 ┌─────────────────┬───────────────────────────┐
   │   COMMIT        │   ROLLBACK                │
@@ -1678,6 +1727,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 ![图 4-43: commit vs rollback 对比](assets/diagrams/fig-4-43.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch4-5:4-43 -->
 <!-- 源：org/h2/mvstore/tx/VersionedBitSet.java:14-24 -->
   初始状态:
   VersionedBitSet v1 = { bit[0]=1, bit[1]=0, bit[2]=0 }
@@ -1720,6 +1770,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 **图 4-44: VersionedBitSet COW 机制**
 
 ```text
+<!-- 围栏 ch4-5:4-44 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
 省略：useSnapshot 自身与方法内的局部变量 holder、prevCommittingTransactions（画中记作 prev、cur）
   while (true) {
@@ -1770,6 +1821,7 @@ private final ArrayDeque<SessionLocal> waitingSessions;
 表级锁之下的行级 MVCC（`TransactionMap`）与事务隔离级别的实现，详见第10章《锁实现与并发控制》。
 
 ```text
+<!-- 围栏 ch4-5:lockExclusiveSession-acd2e666 -->
   ┌──────────────────────────────────────────────┐
   │                                              │
   │  lockExclusiveSession (volatile)             │
@@ -1796,6 +1848,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 **图 4-46: MVTable 锁模型结构**
 
 ```text
+<!-- 围栏 ch4-5:4-46 -->
 <!-- 示意：共享锁与排他锁的获取、释放步骤 -->
   请求读锁:
   检查 lockExclusiveSession == null?
@@ -1832,6 +1885,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 
 ```text
+<!-- 围栏 ch4-5:4-47 -->
 <!-- 示意：无锁、共享锁、排他锁之间的升级与等待 -->
 ┌─────────────────────────┐
            │      无锁 (None)        │
@@ -1859,6 +1913,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 **图 4-48: 锁升级状态机**
 
 ```text
+<!-- 围栏 ch4-5:4-48 -->
 <!-- 示意：当前持有与请求之间的锁兼容矩阵 -->
          ┌─────┬─────┬─────┐
          │ 无  │  S  │  X  │
@@ -1891,6 +1946,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-49 -->
 <!-- 源：org/h2/mvstore/db/MVTable.java:867-913 -->
 省略：方法内的局部变量 copyOfLockExclusiveSession、error，以及直接返回的 null
   输入: 当前会话 session, 等待的表 table
@@ -1925,6 +1981,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 **图 4-50: 死锁检测 DFS 算法**
 
 ```text
+<!-- 围栏 ch4-5:4-50 -->
 <!-- 示意：死锁等待图的环路与受害者选择 -->
 ┌─────┐          ┌─────┐
   │ T1  │◄──等待───│  A  │
@@ -1955,6 +2012,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-51 -->
 <!-- 源：org/h2/mvstore/db/MVTable.java:114-126 -->
 省略：rowIdColumn
 ┌──────────────────────────────────────────────────────┐
@@ -1986,6 +2044,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 └──────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:lockType-0199ee46 -->
   lock(session, lockType)
     → synchronized(this)
       → waitingSessions.addLast()
@@ -2053,6 +2112,7 @@ public void removeRow(SessionLocal session, Row row) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:addRow-7c7eebe3 -->
   addRow()                          removeRow()
   ┌────────────────────┐            ┌────────────────────┐
   │ setSavepoint()     │            │ setSavepoint()     │
@@ -2078,6 +2138,7 @@ public void removeRow(SessionLocal session, Row row) {
 **图 4-53: 数据变更方法调用链对比**
 
 ```text
+<!-- 围栏 ch4-5:4-53 -->
 <!-- 示意：添加行与删除行在各索引上的遍历方向 -->
   添加行 (addRow):           删除行 (removeRow):
   主索引 → 二级索引 1 → 2    二级索引 N → ... → 1 → 主索引
@@ -2184,6 +2245,7 @@ public void removeRow(SessionLocal session, Row row) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:4-54 -->
 <!-- 示意：一条 SELECT 从 JDBC 到结果集的完整调用路径 -->
 ┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐
 │ JDBC Client │────→│  JdbcStatement   │────→│  Command         │
@@ -2245,6 +2307,7 @@ public void removeRow(SessionLocal session, Row row) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:LocalResult-7acc741d -->
         │
         ▼
   ┌──────────────────────────────────────────┐
@@ -2281,6 +2344,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 
 ```text
+<!-- 围栏 ch4-5:5-1 -->
 本节速览：5.1.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2321,6 +2385,7 @@ SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** 
 | `Optimizer.java` | — | `optimize()` |
 
 ```text
+<!-- 围栏 ch4-5:Parser-0f05d997 -->
 Parser.java:485 ──→ Select (对象)
        │
        ▼
@@ -2346,6 +2411,7 @@ Parser.java:485 ──→ Select (对象)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-2 -->
 <!-- 示意：查询从解析到优化之间的方法调用链 -->
 Parser.parse(sql) → Select
        │
@@ -2400,6 +2466,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:LocalResult-d7db7365 -->
   ┌──────────────────────────────────────────────────┐
   │  1. 解析 offset/fetch/limit                     │
   │  2. 创建 LocalResult (排序/去重/分组)            │
@@ -2419,6 +2486,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 **图 5-4: queryWithoutCache 执行上下文**
 
 ```text
+<!-- 围栏 ch4-5:5-4 -->
 <!-- 示意：惰性结果集逐行取数时表扫描与条件求值的循环 -->
        │
        ▼
@@ -2454,6 +2522,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-5 -->
 <!-- 源：org/h2/command/dml/Insert.java:131-220 -->
 省略：insertRows 内的局部变量 columnLen、expr、listSize、rowNumber、setRow
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
@@ -2491,6 +2560,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:INSERT-371d52c8 -->
   INSERT INTO t VALUES (...)
   ┌─────────────────────────────────────────┐
   │ for each VALUES 行:                     │
@@ -2519,6 +2589,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 
 ```text
+<!-- 围栏 ch4-5:5-6 -->
 本节速览：5.2.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2552,11 +2623,13 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 | `MVTable.java` | 515 | `addRow()` |
 
 ```text
+<!-- 围栏 ch4-5:MVPrimaryIndex-bc7f2cbb -->
 | `MVPrimaryIndex.java` | — | `add()` → `dataMap.put()` |
 ```
 | `MVMap.java` | 1874 | `operate()` |
 
 ```text
+<!-- 围栏 ch4-5:Insert-2b8cb401 -->
        │
        ▼
   Insert.insertRows()       [Insert.java:142]
@@ -2581,6 +2654,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
 **图 5-7: INSERT 关键调用链**
 
 ```text
+<!-- 围栏 ch4-5:5-7 -->
 <!-- 示意：INSERT 逐行执行时 BEFORE/AFTER 行级触发器的触发顺序（顺序为归纳） -->
        │
        ▼
@@ -2633,6 +2707,7 @@ private long insertRows() {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:insertRows-db15de9a -->
   insertRows()
        │
        ▼
@@ -2677,6 +2752,7 @@ private long insertRows() {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-9 -->
 <!-- 示意：insertRows 的分支与触发器时序 -->
 ┌─────────────┐
   │ 检查权限     │ → 用户无权限 → 抛出异常
@@ -2717,6 +2793,7 @@ private long insertRows() {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-10 -->
 <!-- 源：org/h2/command/dml/Update.java:49-101 -->
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
@@ -2748,6 +2825,7 @@ private long insertRows() {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:Collect-8a29930f -->
   阶段 1: 收集 (Collect)
   ┌─────────────────────────────────────────────┐
   │ startQuery → reset → lock(WRITE_LOCK)      │
@@ -2776,6 +2854,7 @@ private long insertRows() {
 
 
 ```text
+<!-- 围栏 ch4-5:5-11 -->
 本节速览：5.3.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2812,6 +2891,7 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 | `FilteredDataChangeStatement.java` | 18 | 抽象基类 |
 
 ```text
+<!-- 围栏 ch4-5:FilteredDataChangeStatement-c9f99ea1 -->
        │  extends
        ▼
   FilteredDataChangeStatement.java:18  (抽象基类)
@@ -2833,6 +2913,7 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
 **图 5-12: UPDATE 文件依赖关系**
 
 ```text
+<!-- 围栏 ch4-5:5-12 -->
 <!-- 示意：一次 UPDATE 前后行的 key 与 version 变化 -->
   更新前:
   Row (id=1, key=100, version=3)
@@ -2876,6 +2957,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:setKey-30159a2c -->
        │
        ▼
   setKey(oldRow.getKey()) ← 行 ID 不变
@@ -2903,6 +2985,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 **图 5-14: updateRow 索引更新细节**
 
 ```text
+<!-- 围栏 ch4-5:5-14 -->
 <!-- 源：org/h2/mvstore/db/MVTable.java:536-554 -->
 省略：updateRow 自身与它的局部变量 savepoint
   主索引 (Primary Index):
@@ -2935,6 +3018,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-15 -->
 <!-- 示意：DELETE 从 JDBC 入口到 MVTable.removeRow 的路径与逆序删索引的顺序（步骤为归纳） -->
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
 │ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
@@ -2966,6 +3050,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:Collect-dbae3137 -->
   阶段 1: 收集 (Collect)
   ┌─────────────────────────────────────────────┐
   │ startQuery → reset → lock(WRITE_LOCK)      │
@@ -2991,6 +3076,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 
 ```text
+<!-- 围栏 ch4-5:5-16 -->
 本节速览：5.4.2 核心逻辑阐述
 
   ┌────────────┐
@@ -3026,6 +3112,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 | `MVTable.java` | 480 | `removeRow()` |
 
 ```text
+<!-- 围栏 ch4-5:FilteredDataChangeStatement-2cc4354c -->
        │  extends
        ▼
   FilteredDataChangeStatement
@@ -3049,6 +3136,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 **图 5-17: DELETE 文件引用层级**
 
 ```text
+<!-- 围栏 ch4-5:5-17 -->
 <!-- 示意：添加与删除行时各索引的先后依赖 -->
   正向添加 (addRow):                 逆向删除 (removeRow):
   主索引 → 二级索引1 → 二级索引2    二级索引2 → 二级索引1 → 主索引
@@ -3066,6 +3154,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-18 -->
 <!-- 示意：DELETE 从解析 WHERE 到逆序遍历索引删除、再到 AFTER 触发器的流程（顺序为归纳） -->
        │
        ▼
@@ -3109,6 +3198,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-19 -->
 <!-- 示意：DELETE 的逻辑删除、compact 跳过已删页、旧 Chunk 空间可重用三个阶段（顺序为归纳） -->
   DELETE 语句
      │
@@ -3138,6 +3228,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 **图 5-20: 删除标记 → 物理回收**
 
 ```text
+<!-- 围栏 ch4-5:5-20 -->
 <!-- 示意：逻辑删除与物理回收在两个阶段的可见性差别 -->
 ┌──────────────┬──────────────────────────┬────────────────────┐
   │              │  逻辑删除                │  物理删除           │
@@ -3164,6 +3255,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-21 -->
 <!-- 示意：提交从 update 到 TransactionStore.commit 的调用链与七步动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update()                                     │
@@ -3218,6 +3310,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:Session-0278ef0d -->
 ┌────────────────────────────────────────────────────────────┐
   │  Session Layer: SessionLocal.commit()                     │
   │  ┌──────────────────────────────────────────────────────┐ │
@@ -3255,6 +3348,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 
 
 ```text
+<!-- 围栏 ch4-5:5-22 -->
 <!-- 示意：VersionedValue 在提交前、提交中、提交后三个时点的三个字段取值（取值为示例） -->
 提交前:
   VersionedValue {
@@ -3275,6 +3369,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
   → 直接返回 currentValue
 ```
 ```text
+<!-- 围栏 ch4-5:operationId-0d9cd5cb -->
   ┌──────────────────────────────────┐
   │ operationId = (tx<<40)|logId    │ ← 标识修改者
   │ committedValue = "old_value"    │ ← 全局已提交版本
@@ -3299,6 +3394,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 **图 5-23: VersionedValue 状态变迁**
 
 ```text
+<!-- 围栏 ch4-5:5-23 -->
 <!-- 示意：VersionedValue 的字段与 Tx2 按 operationId 分四种情况选值的规则（规则为归纳） -->
   ┌────────────────────────────────────────────┐
   │ VersionedValue {                           │
@@ -3341,6 +3437,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 }
 ```
 ```text
+<!-- 围栏 ch4-5:existingValue-3fd2fc03 -->
        │
        ▼
   existingValue == null?
@@ -3367,6 +3464,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 **图 5-25: CommitDecisionMaker 决策树**
 
 ```text
+<!-- 围栏 ch4-5:5-25 -->
 <!-- 示意：CommitDecisionMaker 的决策分支与执行顺序 -->
   ┌─────────────────────────────────────────────┐
   │ for each Record(mapId, key, oldValue):      │
@@ -3396,6 +3494,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-26 -->
 <!-- 示意：从 SessionLocal.rollback 到 RollbackDecisionMaker 的调用链与恢复动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update() → session.rollback()                │
@@ -3451,6 +3550,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:Session-8404eb12 -->
 ┌────────────────────────────────────────────────────────────┐
   │  Session Layer: SessionLocal.rollback()                   │
   │  ┌──────────────────────────────────────────────────────┐ │
@@ -3488,6 +3588,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 **图 5-27: ROLLBACK 三阶段**
 
 ```text
+<!-- 围栏 ch4-5:5-27 -->
 <!-- 示意：回滚时按旧值类型选择 REMOVE 或 PUT -->
   恢复前:
   ┌────────────────────────────────────────────┐
@@ -3515,6 +3616,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 
 ```text
+<!-- 围栏 ch4-5:5-28 -->
 本节速览：5.6.2 核心逻辑阐述
 
   ┌────────────┐
@@ -3557,6 +3659,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
     }
 ```
 ```text
+<!-- 围栏 ch4-5:existingValue-ae5ecd34 -->
        │
        ▼
   existingValue == null?
@@ -3591,6 +3694,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 **图 5-29: RDM 决策树**
 
 ```text
+<!-- 围栏 ch4-5:5-29 -->
 <!-- 示意：提交正序遍历与回滚逆序遍历的对照 -->
   正向遍历 (COMMIT):
   logId: 0 → 1 → 2 → ... → N
@@ -3612,6 +3716,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 ![图 5-30: Undo Log 遍历方向](assets/diagrams/fig-5-30.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch4-5:5-30 -->
 <!-- 示意：压缩的两条触发路径与 compact、compactMoveChunks 两阶段各自的动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │
@@ -3666,6 +3771,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 
 七张图按「触发判断、执行整理、回收空间」三组排。
 ```text
+<!-- 围栏 ch4-5:writeBackground-8bd1002e -->
        │
        ▼
   writeBackground()
@@ -3708,6 +3814,7 @@ int getFillRate() {
 }
 ```
 ```text
+<!-- 围栏 ch4-5:Bitset-f9bf2f77 -->
   Bitset: [1][1][0][1][1][0][0][1][0][0] ...
            ↑                          ↑
      firstFreeBlock              set.length()
@@ -3727,6 +3834,7 @@ int getFillRate() {
 **图 5-32: FreeSpaceBitSet 位图示意**
 
 ```text
+<!-- 围栏 ch4-5:5-32 -->
 <!-- 示意：填充率分档与 compact 触发的对应关系 -->
   填充率区间        操作
   ──────────── ────────────────────
@@ -3747,6 +3855,7 @@ int getFillRate() {
 **图 5-33: 填充率与压缩决策**
 
 ```text
+<!-- 围栏 ch4-5:5-33 -->
 <!-- 示意：各 Chunk 的填充率与是否被选中压缩 -->
   文件中的连续 Chunk 及其填充率:
 
@@ -3784,6 +3893,7 @@ int getFillRate() {
 
 
 ```text
+<!-- 围栏 ch4-5:5-34 -->
 <!-- 示意：compaction 相关类的层次与入口方法 -->
     │ 包含
     └── FileStore
@@ -3806,6 +3916,7 @@ int getFillRate() {
 **图 5-35: Compaction 类层次结构**
 
 ```text
+<!-- 围栏 ch4-5:5-35 -->
 <!-- 示意：compact 各入口方法的坐标层级 -->
        │
        ▼
@@ -3830,6 +3941,7 @@ int getFillRate() {
 
 
 ```text
+<!-- 围栏 ch4-5:5-36 -->
 <!-- 示意：两个压缩阶段对文件布局的影响 -->
 压缩前:
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
@@ -3850,6 +3962,7 @@ Phase 2: compactMoveChunks() — 合并 + truncate
 └────────┴────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:f9e44e2e -->
   ┌──────────────────────────────────────────────┐
   │  文件大小: 100 MB                            │
   │  存活数据: 45 MB                             │
@@ -3881,6 +3994,7 @@ Phase 2: compactMoveChunks() — 合并 + truncate
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-37 -->
 <!-- 示意：Chunk 压缩的六个步骤 -->
 Step 1: 识别死 Chunk
   └ chunk.pageCountLive == 0 → 该 Chunk 所有 page 都已删除
@@ -3914,6 +4028,7 @@ Step 6: 截断文件
   └ truncate(end) → 缩短文件
 ```
 ```text
+<!-- 围栏 ch4-5:Step-28c1d399 -->
 ┌─────────────────────────────────────────────┐
   │ Step 1: 识别死 Chunk                        │
   │   pageCountLive == 0 → 直接释放             │
@@ -3948,6 +4063,7 @@ Step 6: 截断文件
 **图 5-38: Chunk 压缩 6 步流程概览**
 
 ```text
+<!-- 围栏 ch4-5:5-38 -->
 <!-- 示意：四个 Chunk 的填充率、大小与压缩优先级，以及三项权重占比（权重为编者给出） -->
   低填充率 + 大 Chunk = 高优先级
   ┌─────┬──────┬──────────┬────────┐
@@ -3973,6 +4089,7 @@ Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chun
 
 
 ```text
+<!-- 围栏 ch4-5:5-39 -->
 本节速览：5.8.2 核心逻辑阐述
 
   ┌────────────┐
@@ -4011,6 +4128,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
     }
 ```
 ```text
+<!-- 围栏 ch4-5:fileFillRate-12e03fc8 -->
        │
        ▼
   fileFillRate = getFillRate()
@@ -4037,6 +4155,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
 **图 5-40: doHousekeeping 决策流程**
 
 ```text
+<!-- 围栏 ch4-5:5-40 -->
 <!-- 示意：两种整理策略的适用条件对照 -->
   ┌──────────────────┬─────────────────────┬────────────────────┐
   │ 策略             │ 条件                │ 操作               │
@@ -4065,6 +4184,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-41 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:564-580 -->
 省略：方法内的局部变量 prevCommittingTransactions（画中记作 prev）
 TransactionMap.get(key)
@@ -4112,6 +4232,7 @@ TransactionMap.get(key)
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:useSnapshot-97e54816 -->
        │
        ▼
   ┌──────────────────────────────────┐
@@ -4148,6 +4269,7 @@ TransactionMap.get(key)
 **图 5-42: MVCC 可见性判断流程**
 
 ```text
+<!-- 围栏 ch4-5:5-42 -->
 <!-- 示意：两个线程并发提交时 root 与 committingTransactions 的读取与重试过程（时序为归纳） -->
   场景: 并发提交导致 root 和 committingTransactions 不一致
 
@@ -4188,6 +4310,7 @@ TransactionMap.get(key)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-43 -->
 <!-- 源：org/h2/mvstore/tx/TransactionMap.java:497-513 -->
 省略：getFromSnapshot 自身与它的局部变量 id、tx
        │
@@ -4222,6 +4345,7 @@ TransactionMap.get(key)
 **图 5-44: 可见性决策树**
 
 ```text
+<!-- 围栏 ch4-5:5-44 -->
 <!-- 示意：读已提交隔离级别下两个事务各自读到的值 -->
   事务 Tx1:                      事务 Tx2:
   UPDATE t SET x=2                SELECT x FROM t
@@ -4253,6 +4377,7 @@ TransactionMap.get(key)
 
 
 ```text
+<!-- 围栏 ch4-5:5-45 -->
 <!-- 示意：MVMap.get 沿 Page 二分查找的读取路径与 Page 的字段结构（结构为归纳） -->
 MVMap.get(key)
   → get(root, key)
@@ -4273,6 +4398,7 @@ MVMap.get(key)
   └─────────────────────────────────┘
 ```
 ```text
+<!-- 围栏 ch4-5:Page-905a43e9 -->
   ┌─────────────────────────────────────────────┐
   │ 根 Page (内部节点):                         │
   │ keys=[10, 30, 50, 80]                       │
@@ -4304,6 +4430,7 @@ MVMap.get(key)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch4-5:5-46 -->
 <!-- 示意：从 RootReference 经两层内部页到叶子页的查找路径（键值为示例） -->
 ┌─ RootReference ─────────────────────────────┐
   │  root: Page<K,V> (根)                      │
@@ -4339,6 +4466,7 @@ MVMap.get(key)
 
 
 ```text
+<!-- 围栏 ch4-5:5-47 -->
 <!-- 示意：一次读取从结果集到页面的调用栈 -->
 JdbcResultSet.next()
   → 遍历 ResultInterface
@@ -4362,6 +4490,7 @@ MVSecondaryIndex.find(session, searchRow)
   → indexMap.map.get(key)    ← 二级索引读取
   → 获取主键后回表查询主索引
 ```text
+<!-- 围栏 ch4-5:JDBC-20d33b60 -->
 ┌────────────────────────────────────────────┐
   │  JDBC 层                                  │
   │  JdbcResultSet.next()                     │
@@ -4392,6 +4521,7 @@ MVSecondaryIndex.find(session, searchRow)
 **图 5-48: 读取调用栈层次**
 
 ```text
+<!-- 围栏 ch4-5:5-48 -->
 <!-- 示意：主索引与二级索引读取路径的层次差别 -->
   主索引读 (MVPrimaryIndex.find):
   ┌────────────────────────────────────────┐
@@ -4438,6 +4568,7 @@ MVSecondaryIndex.find(session, searchRow)
 }
 ```
 ```text
+<!-- 围栏 ch4-5:prevCT-ecaa620d -->
        │
        ▼
   ┌──────────────────────────────────────┐
@@ -4468,6 +4599,7 @@ MVSecondaryIndex.find(session, searchRow)
 **图 5-50: useSnapshot 自旋锁原理**
 
 ```text
+<!-- 围栏 ch4-5:5-50 -->
 <!-- 示意：useSnapshot 在三种并发时序下读取 CT 与 root 并判断是否重试的过程（时序为示例） -->
   场景 1: 并发提交未干扰
   CT:   ──v1──────v1──────→ (无变化)

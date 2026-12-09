@@ -112,6 +112,7 @@ MVMap 实现了一个 **B+Tree 变体**，采用 Copy-on-Write (COW) 页面管�
 **B-Tree 的核心数据结构：**
 
 ```text
+<!-- 围栏 ch6-1:Page-d47ea125 -->
 Page (抽象基类)
 ├── keys: Object[]          // 有序键数组（所有节点类型）
 ├── totalCount: long        // 子树中所有键的总数
@@ -246,6 +247,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 **B-Tree 变体对比概览：**
 
 ```text
+<!-- 围栏 ch6-1:Tree-97bdcc91 -->
            B-Tree              B+Tree (H2 选择)         B*Tree
     ┌──────────────────┐   ┌──────────────────┐   ┌──────────────────┐
     │ 所有节点存数据    │   │ 内部节点仅存键    │   │内部节点存键+数据 │
@@ -269,6 +271,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 ![图 6-1: 三层 B-Tree 完整结构示意图](assets/diagrams/fig-6-1.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-1 -->
 <!-- 示意：三层 B-Tree 的分界键把键空间切成叶子区段，键为示例数据 -->
                          ┌─────────────────────────────────┐
                          │       Root (NonLeaf)            │
@@ -313,6 +316,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 **查找路径与叶子链表示例：**
 
 ```text
+<!-- 围栏 ch6-1:Root-d9b786a5 -->
 范围查询 [g, o) 的叶子链表遍历路径：
 
            Root
@@ -355,6 +359,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 ![图 6-2: 页面分裂过程·前 → 中 → 后·](assets/diagrams/fig-6-2.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-2 -->
 <!-- 示意：满页分裂的前、中、后三态，中位键上推到父节点 -->
 分裂前 - 叶子页面已满（keysPerPage = 4，现有 5 个键）：
 
@@ -400,6 +405,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 **COW 模式下的连续插入触发级联分裂：**
 
 ```text
+<!-- 围栏 ch6-1:Leaf2-79a4b3a3 -->
 插入序列：put("p"), put("q"), put("s"), put("t"), put("u")
 
 步骤 1: Leaf2 已有 5 个键，插入 "p" 后键数=6
@@ -437,6 +443,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 ![图 6-3: 二分查找下降过程](assets/diagrams/fig-6-3.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-3 -->
 <!-- 示意：二分查找每层丢掉一半分支，键为示例数据 -->
 查找 key = "search" 在 B-Tree 中的路径：
 
@@ -477,6 +484,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 **二分查找的缓存层级与延迟分布：**
 
 ```text
+<!-- 围栏 ch6-1:Tree-1478a3c0 -->
 一次 B-Tree get("search") 操作的延迟分解：
 
                     CPU 寄存器 (≈1ns)
@@ -527,6 +535,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 ![图 6-4: COW 写路径传播示意图](assets/diagrams/fig-6-4.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-4 -->
 <!-- 示意：COW 写路径沿查找路径复制到根，再由 CAS 换掉根引用 -->
 写操作：put("search", new_value)
 
@@ -576,6 +585,7 @@ H2 的 B-Tree 实现了标准的 B+Tree 语义，但加入了 COW 机制。这�
 **多版本读一致性模型：**
 
 ```text
+<!-- 围栏 ch6-1:CAS-7954bb92 -->
 读线程在 CAS 发生前后的可见性：
 
 时间线 ─────────────────────────────────────────────────────▶
@@ -643,6 +653,7 @@ keysPerPage 的权衡：
 **内存占用与性能的量化关系：**
 
 ```text
+<!-- 围栏 ch6-1:keysPerPage-318d973f -->
 keysPerPage 选择对不同工作负载的影响：
 
                   内存占用 (per page)
@@ -682,6 +693,7 @@ keysPerPage 选择对不同工作负载的影响：
 **B-Tree 相关类的继承与协作关系：**
 
 ```text
+<!-- 围栏 ch6-1:MVStore-15b04a47 -->
                     MVStore (存储引擎)
                       │
                       ├── FileStore (文件 I/O)
@@ -712,6 +724,7 @@ keysPerPage 选择对不同工作负载的影响：
 **核心数据流（put 操作的方法间调用）：**
 
 ```text
+<!-- 围栏 ch6-1:MVMap-e817789e -->
 调用者
   │
   ▼
@@ -753,6 +766,7 @@ operate(key, value, decisionMaker)  ← MVMap.java:147-150
 关键行号：
 
 ```text
+<!-- 围栏 ch6-1:Page-6a7bc414 -->
 Page.get()（二分查找递归遍历）：Page.java:235-245
 MVMap.put() → operate()：MVMap.java:147-150
 分裂触发条件：MVMap.java:1776-1778
@@ -775,6 +789,7 @@ keysPerPage 获取：MVStore.getKeysPerPage() → 默认 48
 **B-Tree 在 MVStore 整体架构中的位置：**
 
 ```text
+<!-- 围栏 ch6-1:JDBC-42e5576c -->
 应用程序 (JDBC/API)
     │
     ▼
@@ -814,6 +829,7 @@ B-Tree 处于中间层，隔离了上层的 SQL 语义与下层的存储布局�
 **典型查询路径中 B-Tree 的使用：**
 
 ```text
+<!-- 围栏 ch6-1:SELECT-2a057216 -->
 SELECT * FROM users WHERE id = 42
 
 SQL 解析层
@@ -851,6 +867,7 @@ MVMap.get("users", "42")
 **优势/局限对比表：**
 
 ```text
+<!-- 围栏 ch6-1:COW-80815b94 -->
 ┌────────────────────────────────────────────────────────────────┐
 │  维度        │  优势                    │  局限                │
 ├──────────────┼──────────────────────────┼──────────────────────┤
@@ -868,6 +885,7 @@ MVMap.get("users", "42")
 
 ```
 ```text
+<!-- 围栏 ch6-1:Page-cda025a2 -->
               ┌─────────────────────────────────────┐
               │      对比维度（同数据集 1M 条记录）   │
               │                                     │
@@ -904,6 +922,7 @@ MVMap.get("users", "42")
 **COW vs. In-place 的决策树：**
 
 ```text
+<!-- 围栏 ch6-1:COW-a19ec360 -->
 问题: 选择 COW 还是 In-place 更新？
                     │
                     ▼
@@ -942,6 +961,7 @@ H2 选择 COW 的核心理由:
 二分法分裂（`keyCount >> 1`）是最简单且最有效的策略。理论上 B-Tree 有多种分裂策略（如 5-5 分裂、百分比分裂），但中位数分裂保证了分裂后两端键数最多相差 1。树高度始终最优。
 
 ```text
+<!-- 围栏 ch6-1:keyCount-585ae169 -->
 分裂策略对比：
 
   策略         分裂点选择        填充率保证        实现代价
@@ -1023,6 +1043,7 @@ COW 的主要代价是写放大——每次修改需要复制 O(log N) 个页面
 **COW 原理的层次抽象：**
 
 ```text
+<!-- 围栏 ch6-1:COW-eba9e390 -->
 COW 在 MVStore 中应用于三个不同层次：
 
   层次 1: Page 级 COW (最频繁)
@@ -1060,6 +1081,7 @@ COW 在 MVStore 中应用于三个不同层次：
 **Page 可变/不可变状态的转换模型：**
 
 ```text
+<!-- 围栏 ch6-1:Page-920efd2f -->
 Page 的生命周期中的两种状态:
 
                        Page.copy()
@@ -1097,6 +1119,7 @@ Page 的生命周期中的两种状态:
 ![图 6-5: COW 更新前后对比](assets/diagrams/fig-6-5.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-5 -->
 <!-- 示意：一次更新后新旧页面共存，未改动的子页由两者共享 -->
 场景：更新键 "k" 的值（从 v_old 改为 v_new）
 
@@ -1144,6 +1167,7 @@ Page 的生命周期中的两种状态:
 **共享页面的引用计数与 GC 回收：**
 
 ```text
+<!-- 围栏 ch6-1:COW-91d22f14 -->
 COW 产生的页面间引用关系示例：
 
   写操作前（单版本）:
@@ -1182,6 +1206,7 @@ COW 产生的页面间引用关系示例：
 ![图 6-6: RootReference CAS 更新序列](assets/diagrams/fig-6-6.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-6 -->
 <!-- 示意：CAS 成功与失败重试两条时间线，变量名仅供说明 -->
 CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
@@ -1260,6 +1285,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 ![图 6-7: 读写路径对比](assets/diagrams/fig-6-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-7 -->
 <!-- 示意：MVMap 读路径与写路径（CAS + COW）的调用步骤与开销量级（耗时与对象数为估算） -->
 读路径（完全无锁）：
 
@@ -1331,6 +1357,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 **读写路径的锁竞争对比：**
 
 ```text
+<!-- 围栏 ch6-1:CAS-da88b8d6 -->
              读操作 (get)                写操作 (put)
              ───────────                ───────────
   锁获取:    无                         无 (CAS 替代锁)
@@ -1363,6 +1390,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-8 -->
 <!-- 示意：读线程与写线程在根引用上的争用差异，延迟为估算 -->
 多线程并发场景下读写操作的资源使用差异：
 
@@ -1437,6 +1465,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 ![图 6-9: 写放大与内存开销示意图](assets/diagrams/fig-6-9.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-9 -->
 <!-- 示意：写放大随树深度线性增长，数值为估算 -->
 写放大因子 (每次 put 的页面复制数) 与 B-Tree 深度的关系:
 
@@ -1519,6 +1548,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-10 -->
 <!-- 示意：一次 COW 写入的对象分配、发布与回收生命周期 -->
 一次 COW 写入操作中 Java 对象的创建与回收生命周期：
 
@@ -1588,6 +1618,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-11 -->
 <!-- 示意：COW 与原地写入的延迟分解，数值为估算 -->
 COW 写入与 In-place 写入在不同负载下的延迟分解：
 
@@ -1647,6 +1678,7 @@ COW 写入与 In-place 写入在不同负载下的延迟分解：
 ![图 6-12: COW 写操作的完整调用链](assets/diagrams/fig-6-12.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-12 -->
 <!-- 示意：从 MVMap.put 到 compareAndSetRoot 的 COW 调用链，逐条标出各步的源码行段 -->
 COW 写入从上层到底层的完整方法调用链：
 
@@ -1694,6 +1726,7 @@ COW 写入从上层到底层的完整方法调用链：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-13 -->
 <!-- 示意：MVMap、Page、RootReference、MVStore 的协作时序 -->
 写线程执行 put() 操作时类之间的交互时序：
 
@@ -1770,6 +1803,7 @@ COW 写入从上层到底层的完整方法调用链：
 **COW 在不同场景中的使用方式：**
 
 ```text
+<!-- 围栏 ch6-1:COW-6c004842 -->
 场景 1: 单次插入
   put("k", "v")
     → COW 路径复制 (d=4)
@@ -1809,6 +1843,7 @@ COW 写入从上层到底层的完整方法调用链：
 **COW 在读写混合负载中的表现：**
 
 ```text
+<!-- 围栏 ch6-1:CAS-e7d963a6 -->
        写操作频率    读延迟(ns)   写延迟(ns)   CAS重试率
        ────────────────────────────────────────────────
        低 (<100/s)     50-100       500-1000      <0.1%
@@ -1839,6 +1874,7 @@ COW 写入从上层到底层的完整方法调用链：
 **COW 的四象限评估：**
 
 ```text
+<!-- 围栏 ch6-1:COW-753e1538 -->
                     低写负载                 高写负载
                     ──────────              ──────────
   读多        ┌────────────────────┐  ┌────────────────────┐
@@ -1861,6 +1897,7 @@ COW 写入从上层到底层的完整方法调用链：
 **优势/局限详细对比表：**
 
 ```text
+<!-- 围栏 ch6-1:CAS-74a23ed6 -->
 ┌────────────────────────────────────────────────────────────────────┐
 │  维度          │  优势                    │  局限                   │
 ├────────────────┼──────────────────────────┼────────────────────────┤
@@ -1947,6 +1984,7 @@ COW 写入从上层到底层的完整方法调用链：
 **COW vs. 就地更新：**
 
 ```text
+<!-- 围栏 ch6-1:COW-9363982a -->
 就地更新需要读写锁来保证一致性。H2 选择 COW 的核心原因：
 
   读多写少负载 vs. 写多读少负载:
@@ -1970,6 +2008,7 @@ COW 写入从上层到底层的完整方法调用链：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-14 -->
 <!-- 示意：同一键连续改写时 COW 与原地写入的磁盘行为差异 -->
 COW (H2) 和 In-place 在同一数据修改序列下的磁盘行为对比：
 
@@ -2040,6 +2079,7 @@ MVCC（Multi-Version Concurrency Control）允许事务看到一致性快照，�
 **VersionedValue 结构：**
 
 ```text
+<!-- 围栏 ch6-1:VersionedValue-cbdf653e -->
 VersionedValue<T>（位于 value/VersionedValue.java:14-43）
   │
   ├── currentValue: T       // 当前值（可能是未提交的事务写入）
@@ -2059,6 +2099,7 @@ VersionedValue<T>（位于 value/VersionedValue.java:14-43）
 **undo log 结构：**
 
 ```text
+<!-- 围栏 ch6-1:Transaction-a77c8602 -->
 每个事务维护一个 undo log（日志链），记录修改前的值：
 
   Transaction.undoLog:
@@ -2092,6 +2133,7 @@ VersionedValue<T>（位于 value/VersionedValue.java:14-43）
 ![图 6-15: VersionedValue 详细结构](assets/diagrams/fig-6-15.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-15 -->
 <!-- 源：org/h2/value/VersionedValue.java:25-41 -->
 省略：NO_OPERATION_ID、NO_ENTRY_ID、getOperationId、getEntryId、getCurrentValue、getCommittedValue
 省略：图中四个属性按访问器名画出，字段在 VersionedValueCommitted 与 VersionedValueUncommitted
@@ -2144,6 +2186,7 @@ VersionedValue 的内存布局和状态转换：
 **VersionedValue 多个事务间的交互示例：**
 
 ```text
+<!-- 围栏 ch6-1:VersionedValue-2989a9a6 -->
 三个事务并发操作同一个键 "k" 的 VersionedValue 演变：
 
 时间线 ───────────────────────────────────────────────────▶
@@ -2188,6 +2231,7 @@ tx3 读 (隔离级别 REPEATABLE_READ):
 ![图 6-16: 快照隔离可见性决策树](assets/diagrams/fig-6-16.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-16 -->
 <!-- 示意：TransactionMap.get 按 operationId、事务归属与隔离级别分支的决策树（分支为归纳） -->
 TransactionMap.get(key) 的决策逻辑：
 
@@ -2243,6 +2287,7 @@ TransactionMap.get(key) 的决策逻辑：
 **快照隔离的行为示例：**
 
 ```text
+<!-- 围栏 ch6-1:REPEATABLE_READ-81ce5639 -->
 事务 tx1 (REPEATABLE_READ)  事务 tx2 (READ_COMMITTED)
 
 tx1 BEGIN
@@ -2276,6 +2321,7 @@ tx2: BEGIN (新事务)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-17 -->
 <!-- 示意：三种隔离级别各自创建快照的时机 -->
 三种隔离级别的快照创建时机和可见数据范围：
 
@@ -2337,6 +2383,7 @@ tx2: BEGIN (新事务)
 ![图 6-18: 写冲突时间线](assets/diagrams/fig-6-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-18 -->
 <!-- 示意：两个事务对同一个键的写冲突时间线，以及 decide 的判定分支（伪码为归纳） -->
 场景：事务 tx1 和 tx2 同时修改同一个键 "k"
 
@@ -2422,6 +2469,7 @@ tx2: BEGIN (新事务)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-19 -->
 <!-- 示意：TxDecisionMaker 按 operationId 归属与其他事务状态给出 PUT/ABORT 的决策树 -->
 TxDecisionMaker 的冲突检测与解决流程：
 
@@ -2494,6 +2542,7 @@ TxDecisionMaker 的冲突检测与解决流程：
 ![图 6-20: 隔离级别对比](assets/diagrams/fig-6-20.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-1:6-20 -->
 <!-- 示意：四种隔离级别的可见性与冲突检测对比，SQL 与账户为示例 -->
 H2 支持的四种事务隔离级别及其行为对比：
 
@@ -2560,6 +2609,7 @@ H2 支持的四种事务隔离级别及其行为对比：
 **各隔离级别的可见性规则总结：**
 
 ```text
+<!-- 围栏 ch6-1:READ_UNCOMMITTED-0c6f3a18 -->
 隔离级别            读取策略            快照时机        写冲突检测
 ──────────────────────────────────────────────────────────────────
 READ_UNCOMMITTED  currentValue 直接读    无快照          无
@@ -2595,6 +2645,7 @@ t8    SELECT balance → 100
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-21 -->
 <!-- 示意：四种隔离级别对脏读、不可重复读、幻读、写偏斜的防护矩阵 -->
 四种隔离级别对不同并发问题的防护能力：
 
@@ -2652,6 +2703,7 @@ t8    SELECT balance → 100
 
 
 ```text
+<!-- 围栏 ch6-1:6-22 -->
 <!-- 示意：按一致性要求、资金操作与报表统计选择隔离级别的决策流程（分支为编者归纳） -->
                             │
                 ┌───────────┴───────────┐
@@ -2660,6 +2712,7 @@ t8    SELECT balance → 100
                YES                      NO
 
 ```text
+<!-- 围栏 ch6-1:32f8f52e -->
                 │                       │
                 ▼                       ▼
         ┌──────────────────┐   ┌────────────────────┐
@@ -2672,6 +2725,7 @@ t8    SELECT balance → 100
        YES        NO         YES        NO
 
 ```text
+<!-- 围栏 ch6-1:SERIALI-fbb2027c -->
         │         │           │         │
         ▼         ▼           ▼         ▼
     ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐
@@ -2686,6 +2740,7 @@ t8    SELECT balance → 100
              YES        NO
 
 ```text
+<!-- 围栏 ch6-1:REPEAT-f596491a -->
               │         │
               ▼         ▼
           ┌────────┐ ┌────────┐
@@ -2700,6 +2755,7 @@ t8    SELECT balance → 100
     场景                         隔离级别          原因
 
 ```text
+<!-- 围栏 ch6-1:fec9a4e8 -->
     ─────────────────────────────────────────────────────────────
 ```
     银行转账                    SERIALIZABLE     防止写偏斜和幻读
@@ -2717,6 +2773,7 @@ t8    SELECT balance → 100
 **MVCC 相关类的继承与协作关系：**
 
 ```text
+<!-- 围栏 ch6-1:TransactionStore-8f2fb8a4 -->
                     TransactionStore
                     (事务存储管理)
                     │
@@ -2769,6 +2826,7 @@ public abstract class VersionedValue<T> {
 **MVCC 事务操作的核心调用链：**
 
 ```text
+<!-- 围栏 ch6-1:TransactionStore-e078c257 -->
 事务开始:
   TransactionStore.begin()
     → new Transaction(transactionStore, transactionId)
@@ -2825,6 +2883,7 @@ public abstract class VersionedValue<T> {
 **MVCC 在典型 OLTP 场景中的应用：**
 
 ```text
+<!-- 围栏 ch6-1:Web-94652ea2 -->
 ┌──────────────────────────────────────────────────────────────┐
 │  Web 应用并发事务示例（购物车场景）                            │
 │                                                              │
@@ -2856,6 +2915,7 @@ public abstract class VersionedValue<T> {
 **不同隔离级别的典型使用场景：**
 
 ```text
+<!-- 围栏 ch6-1:READ_UNCOMMITTED-2f9ad096 -->
 隔离级别               适用场景                       风险
 ──────────────────────────────────────────────────────────
 READ_UNCOMMITTED   日志查看、非关键报告               脏读风险
@@ -2891,6 +2951,7 @@ SERIALIZABLE       资金转账、库存扣减                 性能开销大
 **MVCC 综合评估表：**
 
 ```text
+<!-- 围栏 ch6-1:COW-474b4c9e -->
 ┌─────────────────────────────────────────────────────────────────┐
 │  维度       │  优势                 │  局限                      │
 ├─────────────┼───────────────────────┼───────────────────────────┤
@@ -2907,6 +2968,7 @@ SERIALIZABLE       资金转账、库存扣减                 性能开销大
 **各隔离级别的性能开销对比：**
 
 ```text
+<!-- 围栏 ch6-1:READ_UNCOMMITTED-3fbfda73 -->
 隔离级别                   读开销         写开销         适用场景
 ───────────────────────────────────────────────────────────────
 READ_UNCOMMITTED         最低           最低           非关键查询
@@ -2940,6 +3002,7 @@ SERIALIZABLE             中 (快照创建)   高 (冲突检测)   关键事务
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-1:6-23 -->
 <!-- 示意：MVCC 在六个维度上的评分，评分为作者的评估 -->
 MVCC 在六个关键维度上的表现评估：
 
@@ -2993,6 +3056,7 @@ MVCC 在六个关键维度上的表现评估：
 H2 选择乐观并发。写入方在 `TxDecisionMaker` 检测到冲突后返回 `ABORT`，由上层 `waitFor()` + 重试。这种设计适合嵌入式场景下的低冲突负载。高冲突场景（如热点行更新）下乐观并发需要反复重试，悲观锁可能更优。
 
 ```text
+<!-- 围栏 ch6-1:YES-309091ba -->
 乐观并发 (H2) vs. 悲观锁决策框架：
 
                         ┌─ 冲突概率低? ──┐
@@ -3030,6 +3094,7 @@ H2 选择乐观并发。写入方在 `TxDecisionMaker` 检测到冲突后返回 
 H2 使用 undo log + VersionedValue 组合：VersionedValue 缓存最新提交值，无需遍历 undo log 就能读到旧值。
 
 ```text
+<!-- 围栏 ch6-1:MVTO-77d4eae5 -->
 undo log vs. 多版本存储 (MVTO) 对比：
 
                      Undo Log (H2)             MVTO (多版本)

@@ -36,6 +36,7 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 ![图 A-1: 串联 SELECT 八泳道执行轨迹](assets/diagrams/fig-A-1.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-1 -->
   时间轴 ──►       准备阶段                     执行阶段
   ┌──────────┐  ┌────────────────────┐  ┌───────────────────────┐
   │  JDBC    │  │ executeQuery(sql)  │  │ rs.next() / getInt()   │
@@ -148,6 +149,7 @@ return p;
 **图 A-2: 展示等值点查的表达式树骨架**
 
 ```text
+<!-- 围栏 appendix-a:A-2 -->
                                Select(root)
                                      │
            ┌─────────────────────────┼────────────────────────┐
@@ -217,6 +219,7 @@ for (int i = 0; i < indexes.size(); i++) {
 **图 A-3: 对比三种候选索引在等值点查下的代价矩阵**
 
 ```text
+<!-- 围栏 appendix-a:A-3 -->
 <!-- 示意：等值点查下三种候选计划的代价对照（表名、索引名、N 与代价数值均为示例） -->
   候选计划             掩码      选择率    代价     被选中
   ────────────────────────────────────────────────────────
@@ -286,6 +289,7 @@ return -(low + 1);
 ![图 A-4: 刻画三层 B-Tree 在等值点查下的路径下降](assets/diagrams/fig-A-4.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-4 -->
        Root (NonLeaf, level 2)
        ┌─────────────────────────┐
        │ keys: [200, 400, 600]   │
@@ -319,6 +323,7 @@ return -(low + 1);
 **图 A-5: 拆解 Page Pointer 64 位字段布局**
 
 ```text
+<!-- 围栏 appendix-a:A-5 -->
   bit  63        32 31      8 7      1 0
        ┌───────────┬──────────┬───────┬─┐
        │ chunkId   │  offset  │length │T│
@@ -361,6 +366,7 @@ return e.value;
 **图 A-6: 归纳 LIRS 在等值点查下热/冷队列的状态转移**
 
 ```text
+<!-- 围栏 appendix-a:A-6 -->
   访问序列：Root → Inner → Leaf （三次 get）
   ─────────────────────────────────────────────────────────
   初态       Stack: [P9, P8, P7]      Queue: [Q3, Q2, Q1]
@@ -495,6 +501,7 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
 而非就地修改来表达。
 
 ```text
+<!-- 围栏 appendix-a:SessionLocal-c8692ea9 -->
                         SessionLocal.beginTransaction()
                                  │
                                  ▼
@@ -519,6 +526,7 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
 ![图 A-7: 描绘 begin 对全局事务表的三项写入](assets/diagrams/fig-A-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-7 -->
 <!-- 源：org/h2/mvstore/tx/TxDecisionMaker.java:162-166 -->
 省略：setDecision（其余环节见 Insert.java、MVTable.java、TransactionMap.java、Transaction.java）
    Insert.update()
@@ -577,6 +585,7 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
 ![图 A-8: 拆解 INSERT 的"先日志后数据"两次写](assets/diagrams/fig-A-8.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-8 -->
 <!-- 源：org/h2/mvstore/tx/TxDecisionMaker.java:73-116 -->
 省略：committedValue、currentValue、decision
    UPDATE 触发后 TxDecisionMaker.decide(existing) 决策树:
@@ -640,6 +649,7 @@ id=101` 同样路由到 `TransactionMap.put(101, newRow)`。但这一次
 ![图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径](assets/diagrams/fig-A-9.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-9 -->
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:589-642 -->
 省略：commitDecisionMaker、committingTx、cursor、entryId、record、transactionId、undoKey
    SessionLocal.commit(false)
@@ -706,6 +716,7 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 ![图 A-10: 提交决策的三分支：ABORT、REMOVE、PUT](assets/diagrams/fig-A-10.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-10 -->
 <!-- 源：org/h2/mvstore/tx/CommitDecisionMaker.java:137-155 -->
 省略：decision 字段本身、assert 语句、providedValue 形参，以及注释里的
  “map entry was treated as already committed and then overwritten” 两种成因说明；
@@ -780,6 +791,7 @@ synchronized wait）。
 后台写入线程）。
 
 ```text
+<!-- 围栏 appendix-a:Insert-a9b7ef76 -->
    时间轴 ────────────────────────────────────────────────────────────────────────────▶
    ─────────────────────────────────────────────────────────────────────────────────
    W (writer S1) │
@@ -818,6 +830,7 @@ synchronized wait）。
 ![图 A-11: 对比 CAS 提交前后的可见性翻转时刻](assets/diagrams/fig-A-11.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-11 -->
    BackgroundWriterThread tick:
    ┌──────────────────────────────────────────────────────┐
    │  hasUnsavedChanges()?                                │
@@ -892,6 +905,7 @@ A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
 分支（详见 §4.5 二阶段提交支持）。但状态机把它列出便于读者把握全貌。
 
 ```text
+<!-- 围栏 appendix-a:TransactionStore-eb8f6785 -->
    ┌─────────────────────────────────────────────────────────────────┐
    │            TransactionStore Transaction 状态机                    │
    │  (注: 图中箭头标签标注触发动作 / 关键 BitSet 翻转)                  │
@@ -1016,6 +1030,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 
 ```text
+<!-- 围栏 appendix-a:A-12 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  崩溃前后进程内存与磁盘状态                                          │
 ├──────────────────────────────────────────────────────────────────┤
@@ -1041,6 +1056,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 ![图 A-13: 对比崩溃前后内存与磁盘状态](assets/diagrams/fig-A-13.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-13 -->
 ┌────────────────────────────────────────────────────────┐
 │  阶段 1: FileStore 重新打开                              │
 ├────────────────────────────────────────────────────────┤
@@ -1085,6 +1101,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 ![图 A-14: 追踪 FileStore 重启与锁获取顺序](assets/diagrams/fig-A-14.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-14 -->
 ┌─────────────────────────────────────────────────────────────────────────┐
 │        磁盘文件字节布局（运行示例：3 个完整 Chunk + 1 个半 Chunk）         │
 ├─────────────────────────────────────────────────────────────────────────┤
@@ -1159,6 +1176,7 @@ if (h0.valid && h1.valid) {
 拿到候选 chunk 之后，`FileStore.setLastChunk(Chunk c)` 会从 `c` 的 footer 出发沿 `next` 字段向前扫描，逐个尝试把 next 指向的 chunk 当作"更新的版本"。这个步骤的核心目的是：在 File Header 没有写入最新位置的场景下，仍能找到最新的有效 chunk。
 
 ```text
+<!-- 围栏 appendix-a:File-469f0ab3 -->
 ┌────────────────────────────────────────────────────────────┐
 │      next 链扫描（最多 20 跳）                               │
 ├────────────────────────────────────────────────────────────┤
@@ -1183,6 +1201,7 @@ if (h0.valid && h1.valid) {
 **图 A-16: 描绘 next 链扫描决策路径**
 
 ```text
+<!-- 围栏 appendix-a:A-16 -->
 chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ```
 
@@ -1198,6 +1217,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 引擎读取 footer 后，先按文本协议解析得到 `chunk`、`block`、`version`。它再对 footer 自身（除 fletcher 字段外）计算 Fletcher-32 并与字段值比较。任一不一致都视为校验失败。
 
 ```text
+<!-- 围栏 appendix-a:Chunk-c7cc824f -->
 ┌──────────────────────────────────────────────────────────────┐
 │   Chunk Footer 校验决策树                                     │
 ├──────────────────────────────────────────────────────────────┤
@@ -1234,6 +1254,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ![图 A-17: 拆解 Chunk Footer 校验与分支收敛](assets/diagrams/fig-A-17.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-17 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                       │
 ├──────────────────────────────────────────────────────────────────┤
@@ -1277,6 +1298,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ![图 A-18: 演示 layoutMap 驱动的 root 回填](assets/diagrams/fig-A-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 appendix-a:A-18 -->
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:834-845 -->
 省略：decisionMaker、transactionId（Transaction.rollback、RollbackDecisionMaker.decide 各见其文件）
 ┌────────────────────────────────────────────────────────────────────┐
@@ -1333,6 +1355,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 **图 A-19: 追踪未完成事务的回滚序列**
 
 ```text
+<!-- 围栏 appendix-a:A-19 -->
 <!-- 源：org/h2/mvstore/RandomAccessStore.java:348-384 -->
 省略：deadChunks、start、length、validateFileLength
 ┌────────────────────────────────────────────────────────────┐
@@ -1373,6 +1396,7 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 另一个值得展开的设计细节是"Chunk 4 的字节并没有被物理覆盖"。在异常分支下，恢复流程把 Chunk 4 占用的 block 区间标记为 free。但恢复流程并不会主动 zero-fill 这些字节。这意味着如果进一步发生第二次崩溃，磁盘上仍然存在三类数据：完整的 File Header 双副本、Chunk 1～3 的有效字节、Chunk 4 的"幽灵字节"。第二次重启时，next 链扫描会再次拒绝 Chunk 4。恢复结果与本次相同——这种**确定性 + 幂等性**的组合是 H2 恢复机制最重要的工程性质（详见 §9.7.5 决策树）。
 
 ```text
+<!-- 围栏 appendix-a:File-f3f88997 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │        恢复决策汇总矩阵                                            │
 ├──────────────────────────────────────────────────────────────────┤

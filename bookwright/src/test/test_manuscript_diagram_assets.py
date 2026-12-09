@@ -401,7 +401,7 @@ class RegenerateTest(unittest.TestCase):
     def test_the_ascii_form_adds_the_provenance_line_and_keeps_the_drawing(self):
         before = (
             "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
-            "<!-- ascii-fallback -->\n\n```text\n<!-- 源：pkg/A.java:4-9 -->\n┌───┐\n│ A │\n└───┘\n"
+            "<!-- ascii-fallback -->\n\n```text\n<!-- 围栏 ch1:1-1 -->\n<!-- 源：pkg/A.java:4-9 -->\n┌───┐\n│ A │\n└───┘\n"
             "省略：字段 x\n```\n"
         )
         self.write(before)
@@ -453,7 +453,9 @@ class RegenerateTest(unittest.TestCase):
         self.assertTrue(
             self.read().endswith(
                 neighbour.replace(
-                    "```text\n", "```text\n<!-- 示意：乙（示意画法，不渲染单一源码声明） -->\n"
+                    "```text\n",
+                    "```text\n<!-- 围栏 ch1:1-2 -->\n"
+                    "<!-- 示意：乙（示意画法，不渲染单一源码声明） -->\n",
                 )
             ),
             self.read(),

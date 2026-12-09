@@ -152,6 +152,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
 | 版本一致 | 工具/源码/书籍三版本可解析且各有唯一事实位；管理文档头齐全且取软件版本、标题不再另写一份版本；封面版本回写自 `book.toml`；合并稿 manifest 与三者一致 | `version_consistency.py`、`manuscript/cover.py` | P0 |
 | 手稿契约 | 图号在每章内按阅读顺序 1…N；图注的图源不得引用另一张图；引用必须指向存在的图；**图源与图注的距离**受约束——图可先于注也可后于注，但不得被正文或表格隔开，相邻图注共用下方同一张图；每条图有正文引用（advisory）；正文图引用只认 `如图 X-M 所示` 一种写法，枚举（`图 3-20、图 3-21 所示`）也算变体——这一项按 `baselines/figure-refs.json` 的每文件已接受数棘轮，只许降，升高即判红 | `content_contract.py` | P2 |
+| 围栏身份 | 每块 `text` 围栏在围栏内携带一行稳定 id：有图注的用图号，没有图注的用内容寻址 slug；每个 id 恰好出现一次，且与按图号或按内容推导的应该值一致（改写围栏内容或重编图号后未重写即判红）；搬动以 id 表达，源与目标都可寻址，且不改变 id 集合与图注归属 | `fence_ids.py`（`manuscript/fence_ids.py --check`） | P2 |
 | 图内容 | 带出处标记的图，其声明的字段与方法必须出现在图内或该图的「省略」行里；没有出处标记的图记为「未标注」，只有 `book.toml [figures].provenance_required` 列出的章在 `--require-provenance` 时判红——清单为空（或没有 `[figures]` 表）时没有章被判，已有出处的图仍逐张核对；清单里列了不存在的章判红（棘轮指着没人读的章）；图里丢了声明成员不看清单，任何时候都判红；`源：` 区间与图无关（区间里没有一个图里点到的成员，或图画的是两个以上不同文件里的类型却只声明一个文件的区间）判 `UNRELATED_RANGE`，跨类型的图应写 `示意：`——这一项按 `baselines/figure-ranges.json` 的每文件已接受数棘轮，只许降；带 `示意：` 的图不判 | `audit/figure_facts.py` | 内容 |
 
 图可以声明自己是示意，而不是某段源码的渲染：围栏里写 `<!-- 示意：… -->`。这类图不要求

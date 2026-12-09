@@ -665,7 +665,7 @@ def regenerate_ascii(target: str | None = None) -> int:
                 failed += 1
                 continue
             across = bool(tree and tree.spans_types(body))
-            rows = _mdfigures.figure_rows(lines, index, start, body, across)
+            rows = _mdfigures.figure_rows(lines, index, start, body, across, chapter=chapter)
             if rows != body:
                 lines[start + 1 : end] = [*rows, lines[end - 1]]
                 end = start + len(rows) + 2

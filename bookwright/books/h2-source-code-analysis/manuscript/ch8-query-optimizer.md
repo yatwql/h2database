@@ -50,7 +50,7 @@ class Optimizer {
 }
 ```
 
-如图 7-74 所示，三个常量划定了三条策略的适用区间：
+如图 7-75 所示，三个常量划定了三条策略的适用区间：
 
 | 常量 | 取值 | 约束的是什么 |
 | --- | --- | --- |
@@ -63,6 +63,7 @@ class Optimizer {
 Optimizer 类的核心字段及其在优化过程中的作用：
 
 ```text
+<!-- 围栏 ch8:Optimizer-ee95e5d1 -->
 如图 8-1 所示，Optimizer 核心字段与用途
                         │
   ┌────────────────────┬────────────────────────────────────────────┐
@@ -94,6 +95,7 @@ Optimizer 类的核心字段及其在优化过程中的作用：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-1 -->
                         │
   Select.preparePlan()
     │
@@ -148,6 +150,7 @@ Optimizer(TableFilter[] filters, Expression condition, SessionLocal session)
 Optimizer 对象从创建到产出最优计划的完整生命周期：
 
 ```text
+<!-- 围栏 ch8:Optimizer-304cb541 -->
 Optimizer 对象生命周期
                         │
   创建: new Optimizer(filters, condition, session)
@@ -185,6 +188,7 @@ Optimizer 对象生命周期
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-3 -->
 构造方法与 Select.preparePlan() 的交互
                         │
   Select.preparePlan()
@@ -244,6 +248,7 @@ void optimize(boolean parse, boolean isSelectCommand) {
 `optimize()` 方法包含两个主要阶段——计划生成和结果组装：
 
 ```text
+<!-- 围栏 ch8:YES-b776fad4 -->
 optimize() 两阶段流程
                         │
   ┌──────────────────────────────────────────────────────────────┐
@@ -291,6 +296,7 @@ optimize() 两阶段流程
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-5 -->
 optimize() 方法的 parse 参数影响
                         │
   optimize(boolean parse)
@@ -351,6 +357,7 @@ private void calculateBestPlan(boolean isSelectCommand) {
 如图 8-6 所示，决策树：
 
 ```text
+<!-- 围栏 ch8:TableFilter-3077cda7 -->
 TableFilter 数量
     │
     ├── 1 个 ─→ testPlan()：单表直接评估
@@ -371,6 +378,7 @@ TableFilter 数量
 每种策略的适用场景和性能特征可以通过以下对比表快速理解：
 
 ```text
+<!-- 围栏 ch8:testPlan-2acfdd09 -->
                         │
   ┌──────────────────┬────────────┬─────────────┬──────────────────────┐
   │ 策略              │ 适用表数   │ 时间复杂度  │ 计划质量              │
@@ -392,6 +400,7 @@ TableFilter 数量
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-7 -->
 <!-- 源：org/h2/command/query/Optimizer.java:78-92 -->
                         │
   calculateBestPlan(isSelectCommand)
@@ -440,6 +449,7 @@ private boolean canStop(int x) {
 `canStop()` 的检查频次和停止条件可以通过以下判定流程理解：
 
 ```text
+<!-- 围栏 ch8:canStop-fe6c8b0e -->
 canStop() 判定流程与效果
                         │
   每 128 次迭代调用一次 canStop(x)
@@ -483,6 +493,7 @@ canStop() 判定流程与效果
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-9 -->
                         │
   6 表连接: 6! = 720 种排列, 不同代价下的终止行为
                         │
@@ -529,6 +540,7 @@ canStop() 判定流程与效果
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-11 -->
 Optimizer 核心对象关系图:
 
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -617,6 +629,7 @@ Optimizer 核心对象关系图:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-12 -->
                         │
   Select.preparePlan()
     │
@@ -675,6 +688,7 @@ Optimizer 核心对象关系图:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-14 -->
   │
   ├── 输入: filters[] (长度 n)
   │         condition (WHERE 条件)
@@ -726,6 +740,7 @@ Optimizer 核心对象关系图:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-15 -->
                         │
   ┌──────────────────────────────────────────────────────────────────────────────────────────┐
   │  维度          暴力枚举                  混合策略                   遗传算法             │
@@ -766,6 +781,7 @@ Optimizer 核心对象关系图:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-17 -->
 <!-- 源：org/h2/command/query/Optimizer.java:99-105 -->
 canStop(x) 决策树                     x = 迭代次数
                                          │
@@ -834,6 +850,7 @@ canStop(x) 决策树                     x = 迭代次数
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-18 -->
                         │
   查询类型 A: 高选择性 (等值条件, 主键查找)
     │
@@ -948,6 +965,7 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 7! = 5040 仍在合理范围，8! = 40320 开始显著变慢，因此在 8 表及以上切换策略。
 
 ```text
+<!-- 围栏 ch8:TableFilter-aec9c816 -->
                         │
   输入: filters[] (n 个 TableFilter)
                         │
@@ -996,6 +1014,7 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-20 -->
                         │
   输入: filters = [T1, T2, T3, T4]  (4 个 TableFilter)
                         │
@@ -1115,6 +1134,7 @@ private static int getMaxBruteForceFilters(int filterCount) {
 因此 `getMaxBruteForceFilters(10)` = 1。这个 1 表示暴力枚举第 1 个位置，贪心选其余 9 个。
 
 ```text
+<!-- 围栏 ch8:calculateBruteForceSome-e438f39f -->
 calculateBruteForceSome() 执行流程 (以 10 表为例)
                         │
   输入: filters[] (10 个 TableFilter)
@@ -1207,6 +1227,7 @@ private void calculateGenetic(boolean isSelectCommand) {
 四条合起来是一次带记忆的局部搜索：探索与利用交替，且同一个交换对不会被评估两次。
 
 ```text
+<!-- 围栏 ch8:canStop-84c9312c -->
                         │
   进入循环: for (x = 0; x < 500; x++)
                         │
@@ -1261,6 +1282,7 @@ private void calculateGenetic(boolean isSelectCommand) {
 **图 8-23: 遗传算法决策流程图**
 
 ```text
+<!-- 围栏 ch8:8-23 -->
 遗传算法示例 (5 表):
   │
   初始: [T1, T2, T3, T4, T5]  (FROM 子句顺序)
@@ -1281,6 +1303,7 @@ private void calculateGenetic(boolean isSelectCommand) {
 如图 8-25 所示，针对不同数量的表，`calculateBestPlan()` 会选择不同的搜索策略：
 
 ```text
+<!-- 围栏 ch8:calculateBestPlan-27b6bc71 -->
 calculateBestPlan()
   │
   ├─ filters.length == 1?
@@ -1306,6 +1329,7 @@ calculateBestPlan()
 ```
 
 ```text
+<!-- 围栏 ch8:SELECT-3907dcd3 -->
                         │
   场景 1: 单表查询
     SELECT * FROM users WHERE id = 1
@@ -1355,6 +1379,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-25 -->
                      │
                      ▼
   Permutations.create(filters) 生成 4! = 24 种排列:
@@ -1397,6 +1422,7 @@ calculateBestPlan()
 ![图 8-26: 暴力枚举排列生成可视化](assets/diagrams/fig-8-26.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-26 -->
 暴力枚举代价分布与搜索效率
                         │
   4 表连接: 24 种排列的代价分布
@@ -1452,6 +1478,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-27 -->
 <!-- 示意：T1–T4 假设表的连接顺序代价对比（示例 SQL 与行数，不对应源码声明） -->
                         │
   SQL: SELECT * FROM T1, T2, T3, T4
@@ -1506,6 +1533,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-29 -->
 <!-- 源：org/h2/command/query/Optimizer.java:115-151 -->
 省略：calculateBruteForceSome 自身与它的局部变量（bestPart、costNow、costPart、list）
                         │
@@ -1562,6 +1590,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-30 -->
                         │
   不同表数下的搜索空间 (评估次数):
                         │
@@ -1599,6 +1628,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-32 -->
                         │
   初始: [T1, T2, T3, T4, T5, T6, T7, T8]  cost = 850
                         │
@@ -1646,6 +1676,7 @@ calculateBestPlan()
 ![图 8-33: 遗传算法进化过程可视化](assets/diagrams/fig-8-33.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-33 -->
                         │
   8 表连接: 暴力枚举 40320 种 vs 遗传算法 500 种
                         │
@@ -1705,6 +1736,7 @@ calculateBestPlan()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-34 -->
 <!-- 源：org/h2/command/query/Optimizer.java:191-229 -->
 省略：shuffleAll 与两个方法的局部变量（a、j、s、temp）及返回的 true/false
                         │
@@ -1785,6 +1817,7 @@ public class Plan {
 如图 8-23 所示，`Plan`（`Plan.java:22`）表示一个候选执行计划，包含表的访问顺序和使用的索引。
 
 ```text
+<!-- 围栏 ch8:Optimizer-367659c9 -->
                         │
   Optimizer.optimize()
     │
@@ -1821,6 +1854,7 @@ public class Plan {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-36 -->
 Plan 对象的创建 → 评估 → 选择完整流程
                         │
   ┌─────────────────────────────────────────────────────────────────┐
@@ -1908,6 +1942,7 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 **无效计划**：如果某个 join condition 引用了尚未出现在计划中的表（即条件不可求值），则该计划代价为 `Infinity`（`Plan.java:103` 的 `calculateCost()`），不会被选中。
 
 ```text
+<!-- 围栏 ch8:Plan-c1a774da -->
                         │
   Plan 排列: [T1, T2, T3]
                         │
@@ -1954,6 +1989,7 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-38 -->
 <!-- 源：org/h2/table/Plan.java:106-152 -->
 省略：invalidPlan、tableFilter
                         │
@@ -2010,6 +2046,7 @@ public class PlanItem {
 如图 8-38 所示，`PlanItem`（`PlanItem.java:14`）封装了一个表在特定连接顺序下的最佳索引选择和代价。
 
 ```text
+<!-- 围栏 ch8:Plan-0d5e8e20 -->
                         │
   Plan (一个候选执行计划)
     │
@@ -2054,6 +2091,7 @@ public class PlanItem {
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-40 -->
 <!-- 源：org/h2/table/Plan.java:106-152 -->
 省略：invalidPlan
 Plan.calculateCost()
@@ -2082,6 +2120,7 @@ Plan.calculateCost()
 ```
 
 ```text
+<!-- 围栏 ch8:c72cbde2 -->
                         │
   不同连接顺序下的代价差异 (3 表连接)
                         │
@@ -2126,6 +2165,7 @@ Plan.calculateCost()
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-42 -->
 复合乘法公式推导与可视化
 
 公式: total_cost = ∏(1 + item_cost[i]) - 1
@@ -2190,6 +2230,7 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-43 -->
                         │
   公式展开: total = ∏(1 + c_i) - 1
                  = c_0 + c_1 + c_2
@@ -2239,6 +2280,7 @@ total_cost = 1 + c_0 + (1+c_0) × c_1 + (1+c_0)(1+c_1) × c_2 + ... = 1 + c_0 + 
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-45 -->
 <!-- 源：org/h2/table/PlanItem.java:19-24 -->
 PlanItem 对象结构:
 
@@ -2300,6 +2342,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-46 -->
                         │
   Nested Loop Join 执行时, PlanItem 指导每个表的访问方式
                         │
@@ -2344,6 +2387,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-48 -->
 <!-- 源：org/h2/table/Plan.java:106-152 -->
                         │
   输入: Plan 对象 (包含 filters 排列顺序和 condition)
@@ -2437,6 +2481,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-49 -->
                         │
   3 表连接示例: T1, T2, T3
   连接条件: T1.a = T3.b, T1.c = T2.d
@@ -2494,6 +2539,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 
 ```text
+<!-- 围栏 ch8:8-50 -->
 <!-- 源：org/h2/table/TableFilter.java:212-281 -->
 省略：局部变量（columns、id、item1、len、sortOrder）
 TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCommand)
@@ -2517,6 +2563,7 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 ```
 
 ```text
+<!-- 围栏 ch8:2bf9195c -->
                         │
   代价调整公式:
     item.cost = item.cost - item.cost × n / 100 / (filter + 1)
@@ -2545,6 +2592,7 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-51 -->
 <!-- 源：org/h2/table/TableFilter.java:212-281 -->
 省略：局部变量（columns、id、item1、len、sortOrder）
                         │
@@ -2611,6 +2659,7 @@ public class IndexCondition {
 如图 8-40 所示，条件通过**掩码**与索引匹配。每个 `IndexCondition` 都绑定到一个特定的列和一个比较类型。掩码最终落到存储层的 B-Tree 区间查找上，其页结构与分裂合并详见第9章《持久化引擎深度解析》9.2 节。
 
 ```text
+<!-- 围栏 ch8:IndexCondition-daf78cd0 -->
 IndexCondition 类型与掩码取值
                         │
   ┌────────────────────────────────────────────────────────────────────┐
@@ -2645,6 +2694,7 @@ IndexCondition 类型与掩码取值
 
 
 ```text
+<!-- 围栏 ch8:8-53 -->
 <!-- 源：org/h2/index/IndexCondition.java:44-68 -->
 省略：END、RANGE、ALWAYS_FALSE（本图只用到等值与范围起始两个掩码）
 WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
@@ -2658,6 +2708,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 ```
 
 ```text
+<!-- 围栏 ch8:SQL-342cc3dd -->
 条件提取完整流程
                         │
   SQL: SELECT * FROM t1 JOIN t2 ON t1.id = t2.t1_id
@@ -2710,6 +2761,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-54 -->
 <!-- 示意：示例表上各类索引的代价估算（表与索引名为示例） -->
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -2742,6 +2794,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-55 -->
 <!-- 示意：示例表 TEST 的值分布与选择率 -->
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
@@ -2789,6 +2842,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-56 -->
 <!-- 示意：示例表 TEST 上的一次索引选择（索引名为示例） -->
 索引选择过程
   │
@@ -2824,6 +2878,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 ```
 
 ```text
+<!-- 围栏 ch8:EQUALITY-514a448e -->
                         │
   输入: masks = [name → EQUALITY, age → START]
                         │
@@ -2869,6 +2924,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 
 ```text
+<!-- 围栏 ch8:8-57 -->
 <!-- 示意：覆盖扫描免回表的示例查询 -->
 查询: SELECT name FROM test WHERE name = 'John'
 索引: IDX_NAME(name)        ← name 列在索引中
@@ -2876,6 +2932,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 ```
 
 ```text
+<!-- 围栏 ch8:John-218c62d6 -->
                         │
   场景: 查询 name 列, 条件 name = 'John'
                         │
@@ -2928,6 +2985,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-59 -->
 <!-- 示意：示例表上的掩码算术（IDX_* 为示例索引，掩码值取自 IndexCondition 常量） -->
 索引条件掩码匹配过程
 
@@ -2998,6 +3056,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-60 -->
 <!-- 示意：条件类型与掩码值的对应关系（掩码值取自 IndexCondition 常量） -->
                         │
   不同条件类型的匹配效果排序:
@@ -3040,6 +3099,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-62 -->
 <!-- 示意：示例索引的代价比较（索引名与代价为示例） -->
 索引代价比较 (表 TEST, 10000 行)
                         │
@@ -3095,6 +3155,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-63 -->
 <!-- 示意：示例订单查询的索引选择（表、索引与代价为示例） -->
                         │
   案例: 订单查询
@@ -3140,6 +3201,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-65 -->
 <!-- 示意：三种数据访问方式的 I/O 对比（示例查询） -->
 索引覆盖扫描 vs 回表访问
 
@@ -3212,6 +3274,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-66 -->
 <!-- 示意：覆盖索引判定与收益量化（示例查询与示例索引） -->
                         │
   查询: SELECT a, b FROM test WHERE a = 1 AND c > 5
@@ -3290,6 +3353,7 @@ public boolean next() {
 如图 8-55 所示，`TableFilter.next()`（`TableFilter.java:439`）的状态机：
 
 ```text
+<!-- 围栏 ch8:BEFORE_FIRST-bff1ad1e -->
 状态迁移:
           next() 首次调用
 BEFORE_FIRST ────────────────→ cursor.find() 初始化
@@ -3309,6 +3373,7 @@ BEFORE_FIRST ────────────────→ cursor.find() �
 ```
 
 ```text
+<!-- 围栏 ch8:TableFilter-53551431 -->
 TableFilter.next() 完整执行流程
                         │
   next() 调用
@@ -3367,6 +3432,7 @@ TableFilter.next() 完整执行流程
 
 
 ```text
+<!-- 围栏 ch8:8-68 -->
 TableFilter 链:
             join        join
   topFilter ────→ T2 ────→ T3
@@ -3395,6 +3461,7 @@ TableFilter 链:
 内表扫到末尾（`state == AFTER_LAST`）时，外连接不结束，而是先补一行全空值的扩展行——`setNullRow()` 把各列置空，让上层照常读行；只有已经补过（`foundOne` 为真）或本来就不是外连接时才 `break` 结束这一层。`joinOuter` 由 `addJoin()` 在构造 JOIN 链时置位。所以 LEFT/RIGHT OUTER JOIN 的补空值动作全部落在执行器的这一处判断上，执行计划里不需要额外算子。
 
 ```text
+<!-- 围栏 ch8:TableFilter-a52c0b9f -->
 TableFilter JOIN 链表结构与执行模型
                         │
   物理结构:
@@ -3442,6 +3509,7 @@ TableFilter JOIN 链表结构与执行模型
 
 
 ```text
+<!-- 围栏 ch8:8-69 -->
 <!-- 示意：索引条件与过滤条件的分工（示例表 TEST） -->
 表 TEST: 10000 行, 索引 IDX_NAME(name)
 查询: SELECT * FROM TEST WHERE name = 'John' AND status = 'ACTIVE'
@@ -3458,6 +3526,7 @@ TableFilter JOIN 链表结构与执行模型
 如图 8-71 所示，两阶段求值将条件分离为索引条件和过滤条件，显著提升了查询效率：
 
 ```text
+<!-- 围栏 ch8:Index-4a09e46d -->
                         │
   两阶段条件求值:
                         │
@@ -3505,6 +3574,7 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-71 -->
 <!-- 源：org/h2/table/TableFilter.java:442-527 -->
 省略：joinConditionOk
                         │
@@ -3585,6 +3655,7 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-72 -->
 <!-- 源：org/h2/table/TableFilter.java:442-527 -->
 省略：joinConditionOk
                         │
@@ -3653,6 +3724,7 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-74 -->
 <!-- 源：org/h2/table/TableFilter.java:442-527 -->
 省略：joinConditionOk
 3 表 Nested Loop Join 执行模型 (T1 → T2 → T3)
@@ -3730,6 +3802,7 @@ TableFilter JOIN 链表结构与执行模型
 ![图 8-75: Nested Loop Join 3 表执行模型](assets/diagrams/fig-8-75.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-75 -->
                         │
   3 表连接 (T1 → T2 → T3), 每表 10000 行
                         │
@@ -3791,6 +3864,7 @@ TableFilter JOIN 链表结构与执行模型
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-77 -->
 INNER JOIN vs LEFT JOIN 处理路径对比
 
 INNER JOIN (普通内连接):
@@ -3864,6 +3938,7 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-78 -->
                         │
   表数据:
     customers (左表):                orders (右表):
@@ -3912,6 +3987,7 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 
 
 ```text
+<!-- 围栏 ch8:8-79 -->
 等值条件优先
   │
   WHERE a = 1 AND b > 10
@@ -3926,6 +4002,7 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 ```
 
 ```text
+<!-- 围栏 ch8:WHERE-2bc83fe9 -->
                         │
   核心原则: 等值条件列放在索引最左列
                         │
@@ -3967,6 +4044,7 @@ LIKE '%mid%'    → 无法使用索引 (需要全扫描)。
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-80 -->
                         │
   LIKE 模式转换过程:
     LIKE 'prefix%' → START(prefix) + END(prefix )
@@ -4016,6 +4094,7 @@ WHERE c.country = 'CN'
 连接位置与选择性完全同向，这是代价模型比较驱动表行数之后的结果。
 
 ```text
+<!-- 围栏 ch8:JOIN-d064ffaa -->
 JOIN 顺序优化可视化
                         │
   查询:
@@ -4061,6 +4140,7 @@ WHERE id IN (1, 2, 3, 100, 200)
         └── 常量越多优势越大
 ```
 ```text
+<!-- 围栏 ch8:SQL-57757ec1 -->
 IN 列表优化原理
                         │
   SQL: WHERE id IN (1, 2, 3, 100, 200)
@@ -4119,6 +4199,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 此处显示使用了 `idx_name` 索引。
 
 ```text
+<!-- 围栏 ch8:tableScan-6bfc4f66 -->
                         │
   ┌────────────────────────────────────────────────────────────────────┐
   │  输出中的索引注释          含义                     建议           │
@@ -4150,6 +4231,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-84 -->
 <!-- 示意：EXPLAIN 输出格式解读（示例查询，idx_ref 为示例索引名） -->
                         │
   EXPLAIN SELECT t.name FROM test t WHERE t.id = 1;
@@ -4197,6 +4279,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-85 -->
                         │
   查询慢? → EXPLAIN 查看执行计划
     │
@@ -4248,6 +4331,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-86 -->
                         │
   ┌──────────────────────────────────────────────────────────────────────┐
   │  优先级                                 预期效果    实施成本           │
@@ -4296,6 +4380,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-88 -->
 索引设计决策树
                         │
   查询模式分析
@@ -4362,6 +4447,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 ![图 8-89: 索引设计完整决策树](assets/diagrams/fig-8-89.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-89 -->
                         │
   ┌─────────────────────────────────────────────────────────────────────┐
   │  查询模式                     推荐索引策略           覆盖列        │
@@ -4410,6 +4496,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-91 -->
 <!-- 示意：EXPLAIN 输出与索引注释解读（示例表与示例索引） -->
 EXPLAIN 输出解读
 
@@ -4485,6 +4572,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-92 -->
 <!-- 示意：EXPLAIN 索引注释的常见场景（示例表与示例索引） -->
                         │
   输出格式: /* schema.table.索引名 */
@@ -4538,6 +4626,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-94 -->
                         │
   ┌────────────────────────────────────────────────────────────┐
   │  阶段 1: 解析                                               │
@@ -4598,6 +4687,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-95 -->
                         │
   以一个典型 Web 查询为例:
     SELECT o.*, c.name, i.product_name
@@ -4630,6 +4720,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 ![图 8-96: 优化效果量化对比](assets/diagrams/fig-8-96.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-96 -->
                         │
   输入: SQL 查询
                         │
@@ -4682,6 +4773,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-97 -->
 
     │
     ▼
@@ -4773,6 +4865,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 ![图 8-98: 第 8 章讨论的所有优化器组件集成为一个完整的架构视图，展示从查询接收到执行计划产出的完整数据流](assets/diagrams/fig-8-98.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch8:8-98 -->
                         │
   SQL 查询 ──→ Parser 解析
                         │
@@ -4857,6 +4950,7 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch8:8-99 -->
 优化器核心数据流
                         │
   从 SQL 到执行计划的关键数据变换:

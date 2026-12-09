@@ -1,13 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="248" viewBox="0 0 720 248">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="461" height="520" viewBox="0 0 461 520">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="328" y="10" width="208" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="336" y="24">table.removeIndex()    │</text>
-<rect x="328" y="36" width="208" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="336" y="50">table.addColumn()      │</text>
-<rect x="328" y="62" width="208" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="336" y="76">...                    │</text>
-<rect x="328" y="88" width="208" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="336" y="102">modificationMetaID++   │</text>
-</g>
-</svg>
+<text x="12" y="24">缓存决策关键检查点总结</text>
+<text x="12" y="56">检查点</text>
+<text x="70.8" y="56">1:</text>
+<text x="96" y="56">queryCacheSize</text>
+<text x="222" y="56">&gt;</text>
+<text x="238.8" y="56">0?</text>
+<text x="28.8" y="72">├──</text>
+<text x="62.4" y="72">检查目的:</text>
+<text x="146.4" y="72">缓存是否启用</text>
+<text x="28.8" y="88">├──</text>
+<text x="62.4" y="88">配置来源:</text>
+<text x="146.4" y="88">Session</text>
+<text x="213.6" y="88">设置</text>
+<text x="255.6" y="88">(SET</text>
+<text x="297.6" y="88">QUERY_CACHE_SIZE)</text>
+<text x="28.8" y="104">└──</text>
+<text x="62.4" y="104">通过条件:</text>
+<text x="146.4" y="104">用户启用了缓存</text>
+<text x="12" y="136">检查点</text>
+<text x="70.8" y="136">2:</text>
+<text x="96" y="136">modificationMetaID</text>
+<text x="255.6" y="136">匹配?</text>
+<text x="28.8" y="152">├──</text>
+<text x="62.4" y="152">检查目的:</text>
+<text x="146.4" y="152">DDL</text>
+<text x="180" y="152">是否已发生</text>
+<text x="28.8" y="168">├──</text>
+<text x="62.4" y="168">比较双方:</text>
+<text x="28.8" y="184">│</text>
+<text x="79.2" y="184">├──</text>
+<text x="112.8" y="184">Session</text>
+<text x="180" y="184">缓存的</text>
+<text x="238.8" y="184">modificationMetaID</text>
+<text x="28.8" y="200">│</text>
+<text x="79.2" y="200">└──</text>
+<text x="112.8" y="200">Database</text>
+<text x="188.4" y="200">当前</text>
+<text x="230.4" y="200">modificationMetaID</text>
+<text x="28.8" y="216">├──</text>
+<text x="62.4" y="216">通过条件:</text>
+<text x="146.4" y="216">两者相等</text>
+<text x="222" y="216">(无</text>
+<text x="255.6" y="216">DDL)</text>
+<text x="28.8" y="232">└──</text>
+<text x="62.4" y="232">不一致后果:</text>
+<text x="163.2" y="232">queryCache.clear()</text>
+<text x="322.8" y="232">+</text>
+<text x="339.6" y="232">更新版本号</text>
+<text x="12" y="264">检查点</text>
+<text x="70.8" y="264">3:</text>
+<text x="96" y="264">queryCache.get(sql)</text>
+<text x="264" y="264">命中?</text>
+<text x="28.8" y="280">├──</text>
+<text x="62.4" y="280">检查目的:</text>
+<text x="146.4" y="280">相同</text>
+<text x="188.4" y="280">SQL</text>
+<text x="222" y="280">是否已编译</text>
+<text x="28.8" y="296">├──</text>
+<text x="62.4" y="296">匹配方式:</text>
+<text x="146.4" y="296">SQL</text>
+<text x="180" y="296">字符串精确匹配</text>
+<text x="28.8" y="312">├──</text>
+<text x="62.4" y="312">通过条件:</text>
+<text x="146.4" y="312">hashCode</text>
+<text x="222" y="312">和</text>
+<text x="247.2" y="312">equals</text>
+<text x="306" y="312">均相等</text>
+<text x="28.8" y="328">└──</text>
+<text x="62.4" y="328">命中后:</text>
+<text x="129.6" y="328">还需检查</text>
+<text x="205.2" y="328">canReuse()</text>
+<text x="12" y="360">检查点</text>
+<text x="70.8" y="360">4:</text>
+<text x="96" y="360">command.canReuse()?</text>
+<text x="28.8" y="376">├──</text>
+<text x="62.4" y="376">检查目的:</text>
+<text x="146.4" y="376">缓存的命令是否仍有效</text>
+<text x="28.8" y="392">├──</text>
+<text x="62.4" y="392">检查内容:</text>
+<text x="146.4" y="392">引用的表/列是否存在</text>
+<text x="28.8" y="408">├──</text>
+<text x="62.4" y="408">通过条件:</text>
+<text x="146.4" y="408">所有依赖对象均有效</text>
+<text x="28.8" y="424">└──</text>
+<text x="62.4" y="424">不通过:</text>
+<text x="129.6" y="424">降级到完整解析</text>
+<text x="28.8" y="456">├──</text>
+<text x="62.4" y="456">检查目的:</text>
+<text x="146.4" y="456">此类型语句是否可缓存</text>
+<text x="28.8" y="472">├──</text>
+<text x="62.4" y="472">不可缓存类型:</text>
+<text x="180" y="472">FOR</text>
+<text x="213.6" y="472">UPDATE,</text>
+<text x="280.8" y="472">非确定性函数,</text>
+<text x="398.4" y="472">临时表</text>
+<text x="28.8" y="488">├──</text>
+<text x="62.4" y="488">通过条件:</text>
+<text x="146.4" y="488">语句类型支持缓存</text>
+<text x="28.8" y="504">└──</text>
+<text x="62.4" y="504">不通过:</text>
+<text x="129.6" y="504">不入缓存,</text>
+<text x="213.6" y="504">下次仍完整解析</text>
+</g></svg>

@@ -86,7 +86,7 @@ def rewrite(text: str, mapping: dict) -> tuple[str, dict]:
     """Rewrite one file's text; returns (text, counts)."""
     lines = text.split("\n")
     mask = fence_mask(lines)
-    counts = {"captions": 0, "references": 0, "lead_ins": 0, "assets": []}
+    counts = {"captions": 0, "references": 0, "lead_ins": 0, "marks": 0, "assets": []}
     out: list[str] = []
     for index, line in enumerate(lines):
         match = CAPTION.match(line.strip())
@@ -103,7 +103,7 @@ def rewrite(text: str, mapping: dict) -> tuple[str, dict]:
             if LEAD_IN.match(line):
                 out.append(_references(line, mapping, counts, "lead_ins"))
             else:
-                out.append(line)
+                out.append(_marker(line, mapping, counts))
             continue
         line = _references(line, mapping, counts, "references")
         line = IMAGE.sub(lambda m: _image(m, mapping, counts), line)
@@ -122,6 +122,28 @@ def _references(line: str, mapping: dict, counts: dict, key: str) -> str:
         return f"图 {chapter}-{new}"
 
     return REFERENCE.sub(one, line)
+
+
+def _marker(line: str, mapping: dict, counts: dict) -> str:
+    """Keep a fence id in step with the figure number it names.
+
+    A captioned fence's id is its figure number, written inside the fence
+    (`_mdutil.fence_mark`). Renumbering a caption therefore has to renumber the fence's
+    own row too, or the id it is moved by goes stale the first time a figure is inserted.
+    An uncaptioned fence's content slug carries no number and is left alone.
+    """
+    found = _mdutil.fence_mark_of(line)
+    if found is None:
+        return line
+    chapter, ident = found
+    number, old = split_id(ident)
+    if number < 0:
+        return line
+    new = mapping.get((number, old), old)
+    if new == old:
+        return line
+    counts["marks"] += 1
+    return _mdutil.fence_mark(chapter, f"{number}-{new}")
 
 
 def _image(match: re.Match, mapping: dict, counts: dict) -> str:
@@ -174,14 +196,14 @@ def renumber(write: bool = False) -> dict:
     """
     files = manuscript_files()
     mapping = reading_order(files)
-    totals = {"captions": 0, "references": 0, "lead_ins": 0, "assets": []}
+    totals = {"captions": 0, "references": 0, "lead_ins": 0, "marks": 0, "assets": []}
     texts: dict[str, str] = {}
     rewritten: dict[str, str] = {}
     for path in files:
         texts[path] = _fsutil.read_text(path)
         text, counts = rewrite(texts[path], mapping)
         rewritten[path] = text
-        for key in ("captions", "references", "lead_ins"):
+        for key in ("captions", "references", "lead_ins", "marks"):
             totals[key] += counts[key]
         totals["assets"] += counts["assets"]
     problems = verify(rewritten)
@@ -219,7 +241,7 @@ def summary(report: dict, write: bool) -> str:
     lines = [
         f"图 {report['figures']} 条：{report['renumbered']} 个图号会改，"
         f"{report['references']} 处引用、{report['lead_ins']} 处围栏引子、"
-        f"{len(report['assets'])} 个资产名"
+        f"{report['marks']} 个围栏 id、{len(report['assets'])} 个资产名"
     ]
     lines += [f"  {problem}" for problem in report["problems"][:10]]
     if write:

@@ -99,6 +99,7 @@
 **连接顺序优化的复杂度增长：**
 
 ```text
+<!-- 围栏 ch6-3:JOIN-0fd0ea65 -->
 表数量 (N) 与优化复杂度增长曲线：
 
   N     N! 个排列    暴力枚举可行?    暴力枚举代价
@@ -139,6 +140,7 @@
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-67 -->
 <!-- 示意：表数从 1 增到 15 时暴力枚举、混合策略与遗传算法的主导区间与优化时间（时长为量级估算） -->
 策略选择随表数量 N 变化的适用区间：
 
@@ -216,6 +218,7 @@
 ![图 6-68: 策略选择决策树](assets/diagrams/fig-6-68.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-68 -->
 <!-- 源：org/h2/command/query/Optimizer.java:23-219 -->
 省略：calculateFakePlan、canStop、MAX_BRUTE_FORCE、testPlan 的 return true/false、方法内局部变量
 （图中的名称按盒宽缩写：BruteForceAll 即 calculateBruteForceAll，Hybrid Strategy 即
@@ -292,6 +295,7 @@ Optimizer.calculateBestPlan() 决策树：
 **各优化策略的时间复杂度对比：**
 
 ```text
+<!-- 围栏 ch6-3:getMaxBruteForceFilters-2b13b281 -->
 策略选择与表数量的关系 (N = 表数):
 
              暴力枚举 (N ≤ 7)       混合策略 (8 ≤ N ≤ 10)    遗传算法 (N > 7)
@@ -319,6 +323,7 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-69 -->
 <!-- 示意：暴力枚举、混合策略与遗传算法在 8 表查询下的搜索空间占比与质量权衡（数值为估算） -->
 暴力枚举、混合策略、遗传算法的搜索空间对比：
 
@@ -439,6 +444,7 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-70 -->
 <!-- 示意：暴力枚举一个 4 表排列时按 cost 提前剪枝的过程（cost 与排列为示例） -->
 暴力枚举中的隐式剪枝——通过 cost early stop:
 
@@ -540,6 +546,7 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-72b -->
 <!-- 示意：同一查询下贪心路径与全局最优路径的分步选择对比（表名与 cost 为示例） -->
 贪心选择过程与全局最优的路径对比:
 
@@ -729,6 +736,7 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-73 -->
 <!-- 示意：遗传算法 500 代进化中成本下降的三个阶段与不同表数的收敛代次（曲线为示意） -->
 遗传算法 500 代进化过程中成本变化的典型趋势：
 
@@ -787,6 +795,7 @@ Optimizer.calculateBestPlan() 决策树：
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-74 -->
 <!-- 源：org/h2/command/query/Optimizer.java:191-229 -->
 省略：两个方法的局部变量与返回值（a、b、i、j、s、temp，以及 return true/false）
 两种变异策略的搜索效率：
@@ -849,6 +858,7 @@ Optimizer.calculateBestPlan() 决策树：
 **优化器类结构：**
 
 ```text
+<!-- 围栏 ch6-3:Optimizer-fc13bf91 -->
                     Optimizer (优化器主类)
                     │
                     ├── calculateBestPlan()
@@ -878,6 +888,7 @@ Optimizer.calculateBestPlan() 决策树：
 **优化器调用链：**
 
 ```text
+<!-- 围栏 ch6-3:Session-5172115b -->
 查询执行中的优化器调用:
 
   Session.prepare()
@@ -950,6 +961,7 @@ Optimizer.calculateBestPlan() 决策树：
 **优化器对查询性能的实际影响：**
 
 ```text
+<!-- 围栏 ch6-3:JOIN-50088b2c -->
 M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 
   表数       最优计划耗时     最差计划耗时      差异倍数
@@ -971,6 +983,7 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-75 -->
 <!-- 示意：OLTP+OLAP 混合负载下表数分布占比与优化器采用的策略（占比为经验估算） -->
 实际工作负载中查询规模的分布及优化器策略：
 
@@ -1008,6 +1021,7 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-76 -->
 <!-- 示意：6 表 JOIN 在最优与最差排列下的执行计划与耗时差异（计划与耗时为示例） -->
 同样的 6 表 JOIN 在优化前(最差排列)和优化后(最优排列)的执行计划差异：
 
@@ -1068,6 +1082,7 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 - 缺乏动态规划中的"最优子结构"保证
 
 ```text
+<!-- 围栏 ch6-3:canStop-17339d14 -->
 ┌─────────────────────────────────────────────────────────────────┐
 │  维度        │  优势                  │  局限                    │
 ├──────────────┼────────────────────────┼─────────────────────────┤
@@ -1087,6 +1102,7 @@ M 表 JOIN 查询, 最优排列 vs 最差排列的性能差异:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-77 -->
 <!-- 示意：三种优化策略的优化质量与优化时间关系曲线（曲线为示意） -->
 暴力枚举 vs 混合策略 vs 遗传算法的质量-时间关系:
 
@@ -1130,6 +1146,7 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
 **图 6-78: 优化器策略选择流程**
 
 ```text
+<!-- 围栏 ch6-3:6-78 -->
 <!-- 示意：按表数 N 与 cost 预算选择暴力枚举、混合或遗传算法的决策流程（分支为归纳） -->
                     SQL 查询 (N 张表 JOIN)
                            │
@@ -1194,6 +1211,7 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
 System R 的动态规划算法复杂度约 O(3^N)，对 10+ 张表仍然过大。H2 的混合策略是"有限暴力 + 贪心 + 随机搜索"的务实选择。
 
 ```text
+<!-- 围栏 ch6-3:Brute-c12735d1 -->
 各算法复杂度对比 (N = 表数):
 
   算法               复杂度          N=10          N=20
@@ -1224,6 +1242,7 @@ System R 的动态规划算法复杂度约 O(3^N)，对 10+ 张表仍然过大�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-79 -->
 <!-- 示意：四种优化算法耗时随表数增长的对数坐标曲线（数值为量级估算） -->
 不同优化算法在 N 增长时的复杂度对比 (对数坐标):
 
@@ -1269,6 +1288,7 @@ System R 的动态规划算法复杂度约 O(3^N)，对 10+ 张表仍然过大�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-80 -->
 <!-- 示意：System R 动态规划与 H2 混合/遗传策略的代价对比（计划数与代价为示例数值） -->
 System R 动态规划 vs H2 混合策略的实现细节对比:
 
@@ -1347,6 +1367,7 @@ R-Tree 是一种**平衡树**，用于索引多维空间数据（如地理坐标
 **空间键（Spatial）：**
 
 ```text
+<!-- 围栏 ch6-3:Spatial-be22cb28 -->
 默认 2D 矩形，由最小/最大坐标定义：
 
 Spatial (default: 2D rectangle)
@@ -1376,6 +1397,7 @@ Spatial (default: 2D rectangle)
 **R-Tree 结构：**
 
 ```text
+<!-- 围栏 ch6-3:MBR-5c4a81d1 -->
 非叶子节点: 存储 MBR（Minimum Bounding Rectangle）
            每个子节点的最小外包矩形
 叶子节点:   存储实际空间对象（带坐标）
@@ -1504,6 +1526,7 @@ Spatial (default: 2D rectangle)
 ![图 6-81: 2D R-Tree 空间结构示意](assets/diagrams/fig-6-81.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-81 -->
 <!-- 示意：2D 空间里 R-Tree 的分区与一次范围查询的命中（ObjA–ObjH 为示例对象，坐标为示例数据） -->
 2D 空间中的 R-Tree 划分:
 
@@ -1574,6 +1597,7 @@ Spatial (default: 2D rectangle)
 ![图 6-82: 线性分裂 vs 二次分裂对比](assets/diagrams/fig-6-82.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-82 -->
 <!-- 示意：R-Tree 线性/二次分裂的步骤（ObjA–ObjF 为示例对象，getAreaIncrease 为真方法） -->
 R-Tree 分裂算法的两种策略：
 
@@ -1660,6 +1684,7 @@ R-Tree 分裂算法的两种策略：
 ![图 6-83: 分裂结果的质量差异](assets/diagrams/fig-6-83.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-83 -->
 <!-- 示意：R-Tree 两种分裂的分组结果（ObjA–ObjF 为示例对象） -->
       ┌─────────────────────────────────────┐
     0 │ A A A A                             │
@@ -1745,6 +1770,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 **图 6-84: Linear vs Quadratic 种子选择对比**
 
 ```text
+<!-- 围栏 ch6-3:6-84 -->
 <!-- 示意：两种分裂策略下二维数据点的分布与切分对比（点位为示例） -->
   y
   7 ┤                        F(8,7)
@@ -1778,6 +1804,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 ![图 6-85: 空间查询遍历路径](assets/diagrams/fig-6-85.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-85 -->
 <!-- 示意：范围查询在示例 R-Tree 上的遍历与剪枝（Obj1–Obj6 与各层 MBR 为示例数据） -->
 范围查询的遍历路径和剪枝效果：
 
@@ -1837,6 +1864,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 **MVRTreeMap 的类继承和方法关系：**
 
 ```text
+<!-- 围栏 ch6-3:MVMap-9e878b5f -->
 │
 ├── MVMap 继承的方法:
 │     ├── get() / put() / remove() (COW 路径)
@@ -1869,6 +1897,7 @@ MVStore 存储引擎中空间索引相关类的完整继承与协作关系:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-86 -->
 <!-- 示意：从 MVStore 经 MVMap 到 MVRTreeMap 的继承与开表关系（关系为归纳） -->
     ┌─────────────────────────────────────────────────────────────┐
     │                     MVStore (存储引擎)                       │
@@ -1953,6 +1982,7 @@ R-Tree 只在空间查询上划算，二维以上的数据才用得上。
 范围查询和最近邻查询是 R-Tree 最常见的两种应用模式（如图 6-87 所示）。
 
 ```text
+<!-- 围栏 ch6-3:GIS-ed88f77d -->
 GIS 系统:
   SELECT * FROM parks
   WHERE SHAPE && Geom(Envelope(116.3,39.9,116.5,40.0))
@@ -1978,6 +2008,7 @@ GIS 系统:
 ![图 6-87: R-Tree 范围查询与最近邻查询路径](assets/diagrams/fig-6-87.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-87 -->
 <!-- 示意：R-Tree 遍历与剪枝（示例树） -->
 R-Tree 在不同查询类型下的遍历路径和剪枝效果:
 
@@ -2115,6 +2146,7 @@ R-Tree 在多维空间查询中优势显著，但高维场景下存在"维度诅
 - 重叠可能导致多个子树都需要访问
 
 ```text
+<!-- 围栏 ch6-3:AABB-c36ca32f -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  维度          │  优势                   │  局限                  │
 ├────────────────┼─────────────────────────┼───────────────────────┤
@@ -2132,6 +2164,7 @@ R-Tree 在多维空间查询中优势显著，但高维场景下存在"维度诅
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-89 -->
 <!-- 示意：R-Tree 在 2、5、10 维下 MBR 重叠程度与剪枝效率的对比（重叠率为估算） -->
 R-Tree 在不同维度下 MBR 重叠率的直观对比:
 
@@ -2184,6 +2217,7 @@ R-Tree 在不同维度下 MBR 重叠率的直观对比:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-90 -->
 <!-- 示意：R-Tree 查询时间随维度增长而上升与全表扫描的交叉曲线（数值为示例） -->
 R-Tree 性能随维度增加而衰减的详细分析:
 
@@ -2247,6 +2281,7 @@ H2 的应对策略:
 | 查询性能 | 中等 | 更好 |
 
 ```text
+<!-- 围栏 ch6-3:Linear-b796c5c7 -->
 分裂策略选择决策:
 
                     数据重叠程度?
@@ -2281,6 +2316,7 @@ H2 默认使用 Linear 分裂，可通过 `quadraticSplit=true` 配置切换为 
 网格索引固定网格大小，适合均匀分布数据。R-Tree 自适应数据分布，适合非均匀数据。H2 选择 R-Tree 是因为空间索引的通用性需求。
 
 ```text
+<!-- 围栏 ch6-3:Tree-ac9eb842 -->
 R-Tree vs. Grid Index 对比:
 
   特征               R-Tree                  Grid Index
@@ -2337,6 +2373,7 @@ H2 的 SQL 解析器采用经典的两阶段架构：**Tokenizer（词法分析�
 **两阶段架构概览：**
 
 ```text
+<!-- 围栏 ch6-3:SQL-a114ce56 -->
 SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
 
   "SELECT a.id FROM users WHERE a.name = 'Alice'"
@@ -2439,6 +2476,7 @@ Token 编码不按字符分码，而是让关键字占住一段连续区间：`T
 **词法分析与语法分析的职责分工：**
 
 ```text
+<!-- 围栏 ch6-3:Tokenizer-18462a50 -->
 Tokenizer (词法分析) vs Parser (语法分析) 的职责边界
 
   SQL 输入: SELECT a.id FROM users WHERE a.name = 'Alice'
@@ -2490,6 +2528,7 @@ Tokenizer (词法分析) vs Parser (语法分析) 的职责边界
 ![图 6-91: Tokenizer 字符分派图](assets/diagrams/fig-6-91.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-91 -->
 <!-- 示意：Tokenizer.tokenize 按首字符分派到各 read 方法的完整分派图（分派为归纳） -->
 Tokenizer 字符级状态分派：
 
@@ -2589,6 +2628,7 @@ keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字�
 **图 6-92: Tokenizer 扫描过程的字符级状态转换**
 
 ```text
+<!-- 围栏 ch6-3:6-92 -->
 <!-- 示意：一条 SELECT 从左到右逐 Token 扫描的过程与每个 Token 的类型（语句为示例） -->
   Token 1: 扫描字符 S→E→L→E→C→T → keywordMap.get("SELECT") = KEYWORD_SELECT
            ┌─ readIdentifierOrKeyword()
@@ -2623,6 +2663,7 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
   最终 Token 序列:
 
 ```text
+<!-- 围栏 ch6-3:SELECT-3bd20060 -->
   ┌──────────┬──────────┬───────┬────────┬───────┬────────┬─────────┬──────┬──────┬───────┬──────────┐
   │  SELECT  │   id     │  ,    │  name  │ FROM  │ users  │  WHERE  │ age  │  >   │  18   │    ;     │
   │ KEYWORD  │IDENTIFIER│ COMMA │IDENTIFI│PREDICA│IDENTIFI│ PREDICA │IDENTIF│BIGGER│ INT   │SEMICOLON│
@@ -2632,6 +2673,7 @@ Tokenizer 在处理完整 SQL 语句时的状态流转和 Token 序列:
   扫描器分类统计:
 
 ```text
+<!-- 围栏 ch6-3:scanIdentifierOrKeyword-034afd17 -->
     扫描类型             调次数  处理时间    占比
     ─────────────────────────────────────────────
     scanIdentifierOrKeyword  4    ~2 μs    40%
@@ -2656,6 +2698,7 @@ SELECT 的解析是一条递归下降链：每个子句一个 `parseXxx`，谁�
 ![图 6-93: 递归下降调用树——SELECT 解析](assets/diagrams/fig-6-93.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-93 -->
 <!-- 示意：SELECT 的递归下降路径（跨 parsePrepared、parseQuery、parseSelect、readExpression） -->
 SELECT 语句的完整递归下降解析调用树：
 
@@ -2744,6 +2787,7 @@ SELECT 语句的完整递归下降解析调用树：
 **parseXxx 方法路由表:**
 
 ```text
+<!-- 围栏 ch6-3:SQL-0331601b -->
 SQL 语句类型         | 入口方法                               | 识别 Token
 ─────────────────────┼────────────────────────────────────────┼────────────────
 SELECT 查询          | parseQuery()                           | SELECT
@@ -2781,6 +2825,7 @@ SHOW 显示            | parseShow()                            | SHOW
 
 
 ```text
+<!-- 围栏 ch6-3:6-94 -->
 <!-- 示意：三种 DML 的递归下降步骤与示例语句的 AST（示例表 users、值 Alice） -->
       ├─ read("INSERT")
       ├─ read("INTO")
@@ -2801,6 +2846,7 @@ SHOW 显示            | parseShow()                            | SHOW
       Insert
 
 ```text
+<!-- 围栏 ch6-3:Table-398587e6 -->
         ├─ table: Table("users")
         ├─ columns: [Column("id"), Column("name")]
         └─ values: [[ValueExpression(1), ValueExpression('Alice')]]
@@ -2811,6 +2857,7 @@ SHOW 显示            | parseShow()                            | SHOW
     parseUpdate()
 
 ```text
+<!-- 围栏 ch6-3:UPDATE-df9ccd78 -->
       ├─ read("UPDATE")
       ├─ readTableOrView()         → Table("users")
       ├─ read("SET")
@@ -2826,6 +2873,7 @@ SHOW 显示            | parseShow()                            | SHOW
       Update
 
 ```text
+<!-- 围栏 ch6-3:Table-29d93926 -->
         ├─ table: Table("users")
         ├─ setClauses: [Set(Column("name"), ValueExpression('Bob'))]
         └─ where: Compare(=, Column("id"), ValueExpression(1))
@@ -2836,6 +2884,7 @@ SHOW 显示            | parseShow()                            | SHOW
     parseDelete()
 
 ```text
+<!-- 围栏 ch6-3:DELETE-dc5f394a -->
       ├─ read("DELETE")
       ├─ read("FROM")
       ├─ readTableOrView()         → Table("users")
@@ -2848,6 +2897,7 @@ SHOW 显示            | parseShow()                            | SHOW
       Delete
 
 ```text
+<!-- 围栏 ch6-3:Table-6be8ec0c -->
         ├─ table: Table("users")
         └─ where: Compare(=, Column("id"), ValueExpression(1))
 ```
@@ -2857,6 +2907,7 @@ SHOW 显示            | parseShow()                            | SHOW
     阶段             INSERT        UPDATE        DELETE
 
 ```text
+<!-- 围栏 ch6-3:8f52a8ca-1 -->
     ────────────────────────────────────────────────────────────
 ```
 关键字           INSERT        UPDATE        DELETE。（如图 6-95 所示）
@@ -2874,6 +2925,7 @@ SHOW 显示            | parseShow()                            | SHOW
 ![图 6-95: 表达式解析层次结构](assets/diagrams/fig-6-95.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-95 -->
 <!-- 示意：表达式解析各层的优先级与每层产出的节点类型（层次为归纳） -->
 SQL 表达式的解析层次和优先级：
 
@@ -2956,6 +3008,7 @@ SQL 表达式的解析层次和优先级：
 **运算符优先级和结合性总结:**
 
 ```text
+<!-- 围栏 ch6-3:parseFactor-f659f3e4 -->
 层级 | 方法              | 运算符                  | 结合性   | 优先级
 ─────┼───────────────────┼─────────────────────────┼─────────┼────────
 1    | parseFactor       | 括号,列,字面量,函数    | —        | 最高
@@ -3017,6 +3070,7 @@ readIf(tokenType):  if currentToken == tokenType → consume & return true
 H2 的两遍解析机制通过错误恢复策略为高质量的错误报告提供了基础（如图 6-98 所示）。
 
 ```text
+<!-- 围栏 ch6-3:Token-f39e7b6a -->
 恢复策略              | 实现方式                                     | 适用场景
 ──────────────────────┼──────────────────────────────────────────────┼─────────────────────────
 read() 抛出异常       | 检查当前 Token, 不匹配则抛出 ParseException  | 必须的语法部分(SELECT等)
@@ -3043,6 +3097,7 @@ readIfWithHint()      | readIf + 预期提示                             | 有�
 
 
 ```text
+<!-- 围栏 ch6-3:6-98 -->
 <!-- 示意：解析错误分为语法错误与词法错误后各自的报告路径（分支为归纳） -->
                 解析错误
                    │
@@ -3108,6 +3163,7 @@ H2 解析器从 SQL 输入到错误报告的完整流程:
                     用户输入: "SELECT * FORM users"
 
 ```text
+<!-- 围栏 ch6-3:Session-ddfa8bec -->
                             │
                             ▼
   ┌──────────────────────────────────────────────┐
@@ -3180,6 +3236,7 @@ H2 解析器从 SQL 输入到错误报告的完整流程:
 **解析器类的依赖与调用结构：**
 
 ```text
+<!-- 围栏 ch6-3:Tokenizer-04d9796d -->
 Tokenizer.java:1-             Parser.java:~
 │                              │
 │ nextToken() → Token         │
@@ -3214,6 +3271,7 @@ Parser 类的整体结构、内部类及方法的分组:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-99 -->
 <!-- 示意：Parser 类的整体结构与分组（跨整个类的成员与返回值层次，给不出只含所画声明的区间） -->
   ┌─────────────────────────────────────────────────────────────┐
   │                    Parser (解析器)                           │
@@ -3290,6 +3348,7 @@ Parser 类的整体结构、内部类及方法的分组:
 - **预处理语句（PreparedStatement）** 参数绑定
 
 ```text
+<!-- 围栏 ch6-3:parseCreate-05499456 -->
 - **视图定义解析**：`parseCreate()` → `parseCreateView()`
 ```
 - **DDL 解析**：CREATE TABLE, ALTER TABLE, CREATE INDEX 等
@@ -3298,6 +3357,7 @@ Parser 类的整体结构、内部类及方法的分组:
 **解析器的典型调用路径：**
 
 ```text
+<!-- 围栏 ch6-3:JDBC-ffb43da2 -->
 JDBC 调用解析器的完整路径:
 
     │
@@ -3331,6 +3391,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-100 -->
 <!-- 示意：SELECT 从 JDBC 到 Parser 到执行（跨 JdbcConnection、SessionLocal、Parser） -->
       │
       │  "SELECT * FROM users WHERE id = 1"
@@ -3394,6 +3455,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
     场景                   是否需要解析?    解析频次    缓存
 
 ```text
+<!-- 围栏 ch6-3:8f52a8ca-2 -->
     ────────────────────────────────────────────────────────────
 ```
     普通 SQL 执行          每次执行         高         无
@@ -3423,6 +3485,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 - 不支持语法驱动的自动解析，如 ANTLR
 
 ```text
+<!-- 围栏 ch6-3:Java-2ee4bbe7 -->
 ┌─────────────────────────────────────────────────────────────────┐
 │  维度       │  优势                  │  局限                    │
 ├─────────────┼────────────────────────┼─────────────────────────┤
@@ -3445,6 +3508,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch6-3:6-102 -->
 <!-- 示意：手工递归下降与 ANTLR 生成解析器的取舍矩阵（经验数值与对比项，不渲染源码声明） -->
 手工解析器和 ANTLR 生成解析器的优劣决策矩阵:
 
@@ -3494,11 +3558,13 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
   维度              H2 手工解析器                 ANTLR 生成解析器
 
 ```text
+<!-- 围栏 ch6-3:033e5451 -->
   ───────────────────────────────────────────────────────────────────
 ```
   代码行数          ~10,000 (Parser.java)         ~300 行文法文件
 
 ```text
+<!-- 围栏 ch6-3:76b8be86 -->
   生成方式          手动编码                     文法 → 代码生成
 ```
   学习成本          高 (需了解全部语法逻辑)        低 (声明式语法)
@@ -3515,6 +3581,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
     场景                   手工解析器       ANTLR         推荐
 
 ```text
+<!-- 围栏 ch6-3:8f52a8ca-3 -->
     ────────────────────────────────────────────────────────────
 ```
     嵌入式数据库            ✓ 最优          可接受        手工
@@ -3571,6 +3638,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 
 
 ```text
+<!-- 围栏 ch6-3:6-103 -->
 <!-- 示意：Tokenizer 与 Parser 两阶段的分工（跨两个类的入口方法与输入输出，不渲染某一段声明） -->
   ┌─────────────────────────────────────────────────────────────┐
   │  Tokenizer (词法分析)                                       │
@@ -3591,6 +3659,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
   分离架构的优点:
 
 ```text
+<!-- 围栏 ch6-3:Tokenizer-08e74486 -->
 ┌────────────────────────┬─────────────────┬──────────────────┐
   │ 维度                   │ 分离架构         │ 合一架构          │
   ├────────────────────────┼─────────────────┼──────────────────┤
@@ -3611,6 +3680,7 @@ H2 手工编写的递归下降解析器与 ANTLR 生成解析器在设计哲学�
 ![图 6-104: 手工 vs ANTLR 解析器对比](assets/diagrams/fig-6-104.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch6-3:6-104 -->
 <!-- 示意：手工解析器与 ANTLR 生成解析器在性能、代码规模等维度的对照（数值为量级估算） -->
 手工递归下降解析器与 ANTLR 生成解析器的选择决策:
 

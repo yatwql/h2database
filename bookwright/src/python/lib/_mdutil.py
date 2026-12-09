@@ -8,6 +8,8 @@ Keeping the anchor algorithm in one place is what makes ``to_html``'s
 from __future__ import annotations
 
 import functools
+import hashlib
+import os
 import re
 import unicodedata
 
@@ -428,6 +430,80 @@ def fence_mask(lines: list[str]) -> list[bool]:
 # renderer and the diagram gate read the same rule, so neither can drift from the
 # other about what counts as an image figure.
 IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
+
+# Every `text` fence carries one stable id, so reshaping a section can name the drawing
+# it moves instead of a line number. A captioned fence is named by its figure id
+# (`<!-- 围栏 ch7:7-36 -->`); a fence with no caption is named by what it draws
+# (`<!-- 围栏 ch6-2:Chunk-a1b2c3d4 -->`). The row is a statement about the figure, so
+# `_mdfigures.statement_row` keeps it out of the picture, and the merge drops it.
+FENCE_MARK_LABEL = "围栏"
+FENCE_MARK_RE = re.compile(r"<!--\s*" + FENCE_MARK_LABEL + r"\s+([^:\s>]+):([^\s>]+)\s*-->")
+# The words a fence-slug may be built from: an identifier, never a punctuation run.
+_SLUG_WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{2,}")
+
+
+def chapter_key(path: str) -> str:
+    """The namespace a fence id lives in: the manuscript file, shortened when it can be.
+
+    `ch7-sql-execution` is `ch7`, `ch6-1-data-structures` is `ch6-1`,
+    `appendix-a-case-studies` is `appendix-a` — the trailing words are the chapter's
+    title and cannot keep two files apart. A file whose name is not a chapter keeps its
+    whole stem (`cover`, `how-to-read`). Derived rather than configured: a fence id is
+    read where the file is read, so the two cannot disagree.
+    """
+    stem = os.path.splitext(os.path.basename(path))[0]
+    parts = stem.split("-")
+    if not parts[0].startswith(("ch", "appendix")):
+        return stem
+    key = parts[0]
+    for part in parts[1:]:
+        if part.isdigit() or (len(part) == 1 and part.isalpha()):
+            key += f"-{part}"
+            continue
+        break
+    return key
+
+
+def fence_mark(chapter: str, ident: str) -> str:
+    """The row that names one fence: its namespace and its id."""
+    return f"<!-- {FENCE_MARK_LABEL} {chapter}:{ident} -->"
+
+
+def fence_mark_of(line: str) -> tuple[str, str] | None:
+    """The `(chapter, ident)` a fence-mark row names, or None."""
+    found = FENCE_MARK_RE.search(line)
+    if found is None:
+        return None
+    return found.group(1), found.group(2)
+
+
+def carries_fence_mark(line: str) -> bool:
+    """Whether a row is the id of the fence it sits in."""
+    return FENCE_MARK_RE.search(line) is not None
+
+
+def _states_itself(row: str) -> bool:
+    """Rows that say something about the drawing instead of drawing: not its content."""
+    stripped = row.strip()
+    return (stripped.startswith("<!--") and stripped.endswith("-->")) or stripped.startswith(
+        ("省略:", "省略：")
+    )
+
+
+def fence_slug(body: str) -> str:
+    """A content-addressed id for a fence that has no caption.
+
+    The first identifier the drawing names makes the id readable; a short digest of the
+    drawing keeps two fences sharing that name apart and makes the id follow the content
+    it names. Statement rows (`源：`, `省略：`, the id itself) are not content: reading
+    them back into the id would change the id every time it was written.
+    """
+    drawing = "\n".join(row for row in body.split("\n") if not _states_itself(row))
+    digest = hashlib.sha256(drawing.encode("utf-8")).hexdigest()[:8]
+    for word in _SLUG_WORD_RE.findall(drawing):
+        if word[0].isupper() or any(char.isupper() for char in word[1:]):
+            return f"{word}-{digest}"
+    return digest
 
 
 def display_width(text: str) -> int:

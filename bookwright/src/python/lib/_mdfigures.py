@@ -130,7 +130,7 @@ def _owned_below(lines: list[str], index: int) -> tuple[tuple[int, int, list[str
         if text.startswith("```"):
             if not drawing_fence(text):
                 return None, "code-fence"
-            end = _figure_fence_end(lines, offset)
+            end = figure_fence_end(lines, offset)
             if end is None:
                 return None, "no-fence"
             return (offset, end, lines[offset + 1 : end - 1]), ""
@@ -175,10 +175,10 @@ def _claim_above(
     lines: list[str], index: int, start: int
 ) -> tuple[tuple[int, int, list[str]] | None, str]:
     """Own the fence above, unless another caption owns it or the asset draws another one."""
-    end = _figure_fence_end(lines, start)
+    end = figure_fence_end(lines, start)
     if end is None:
         return None, "no-fence"
-    above = _caption_above(lines, start)
+    above = caption_above(lines, start)
     if above is not None:
         taken, _reason = _owned_below(lines, above)
         if taken is not None and taken[0] == start:
@@ -191,7 +191,7 @@ def _claim_above(
     return (start, end, lines[start + 1 : end - 1]), ""
 
 
-def _caption_above(lines: list[str], start: int) -> int | None:
+def caption_above(lines: list[str], start: int) -> int | None:
     """The caption nearest above a fence, when it sits within one block of it.
 
     Only that caption can own the fence by reading downward; a caption further up stops
@@ -332,7 +332,12 @@ def statement_row(line: str) -> bool:
     of the asset comparison drop these rows, so a rewrite of the block cannot put them
     out of step with the asset drawn from it.
     """
-    return source_range(line) is not None or carries_omission(line) or carries_conceptual(line)
+    return (
+        source_range(line) is not None
+        or carries_omission(line)
+        or carries_conceptual(line)
+        or _mdutil.carries_fence_mark(line)
+    )
 
 
 CONCEPTUAL_RE = re.compile(r"<!--\s*示意：\s*(.+?)\s*-->")
@@ -447,6 +452,26 @@ def asserted_names(body: list[str]) -> set[str]:
         for word in WORD_RE.findall(span):
             if len(word) >= 8 and MEMBER_RE.fullmatch(word):
                 found.add(word)
+    return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
+
+
+# The wider shape `figure_members --wide` reads: any word that carries an inner capital,
+# backticked or not, called or not. A box drawn one column too narrow cuts an identifier
+# in half — `ValueInteger` becomes `ValueInt`, `ColumnResolver` becomes `ColverResolver` —
+# and the three shapes above cannot see it: a half name is neither a call nor a dotted
+# member, and a backticked one is rare in a box. This is the shape that catches it.
+HUMPED_RE = re.compile(r"\b[A-Za-z_$][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*\b")
+
+
+def wide_names(body: list[str]) -> set[str]:
+    """Every humped name a drawing names, backticked or not — the wide criterion.
+
+    The same statement rows are not read, for the same reason: a name inside `源：` is
+    the tag vouching for itself. Layout words (`YES`, `NO`) carry no inner capital and
+    never reach the result.
+    """
+    text = "\n".join(row for row in body if not statement_row(row))
+    found = set(HUMPED_RE.findall(text))
     return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
 
 
@@ -618,7 +643,7 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
             fallback_start = index + 1
             if fallback_start < len(lines) and lines[fallback_start].strip() == ASCII_MARK:
                 fallback_start += 1
-            fence_end = _figure_fence_end(lines, fallback_start)
+            fence_end = figure_fence_end(lines, fallback_start)
             if fence_end is None:
                 # the fence may sit behind a lead-in paragraph: look for it, stopping at
                 # the next caption, so the switch still works on a manuscript whose
@@ -628,7 +653,7 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
                     if CAPTION_RE.match(lines[probe].strip()):
                         break
                     if lines[probe].lstrip().startswith("```"):
-                        fence_end = _figure_fence_end(lines, probe)
+                        fence_end = figure_fence_end(lines, probe)
                         break
                     probe += 1
             if fence_end is not None:
@@ -675,7 +700,7 @@ def strip_statement_rows(text: str) -> str:
     return "\n".join(out)
 
 
-def _figure_fence_end(lines: list[str], start: int) -> int | None:
+def figure_fence_end(lines: list[str], start: int) -> int | None:
     """Index just past the figure fence that begins at `start`, or None.
 
     Blank lines between the marker and the fence are skipped: a rewritten figure often
@@ -797,7 +822,12 @@ def omission_rows(names: list[str], budget: int) -> list[str]:
 
 
 def figure_rows(
-    lines: list[str], caption: int, fence: int, body: list[str], spans_types: bool
+    lines: list[str],
+    caption: int,
+    fence: int,
+    body: list[str],
+    spans_types: bool,
+    chapter: str = "",
 ) -> list[str]:
     """The rows a generated fence carries: its statement, then its drawing, then omissions.
 
@@ -824,4 +854,10 @@ def figure_rows(
     while drawing and not drawing[-1].strip():
         drawing.pop()
     omissions = [row for row in body if carries_omission(row)]
-    return [statement, *drawing, *omissions]
+    rows = [statement, *drawing, *omissions]
+    if not chapter:
+        return rows
+    # the fence's id is written by the generator, so a move can name it instead of a line
+    found = CAPTION_RE.match(lines[caption].strip())
+    ident = found.group(1) if found else _mdutil.fence_slug("\n".join(drawing))
+    return [_mdutil.fence_mark(_mdutil.chapter_key(chapter), ident), *rows]

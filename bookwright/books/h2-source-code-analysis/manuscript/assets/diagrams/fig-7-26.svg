@@ -138,7 +138,7 @@
 <text x="79.2" y="344">│</text>
 <text x="104.4" y="344">│</text>
 <text x="129.6" y="344">orderList:</text>
-<text x="222" y="344">OrderItem[]</text>
+<text x="222" y="344">QueryOrderBy[]</text>
 <text x="482.4" y="344">│</text>
 <text x="541.2" y="344">│</text>
 <text x="574.8" y="344">│</text>
@@ -146,10 +146,9 @@
 <text x="79.2" y="360">│</text>
 <text x="104.4" y="360">│</text>
 <text x="138" y="360">└──</text>
-<text x="171.6" y="360">OrderItem</text>
-<text x="255.6" y="360">(expr=t.name,</text>
-<text x="373.2" y="360">type=ASC)</text>
-<text x="474" y="360">│</text>
+<text x="171.6" y="360">QueryOrderBy</text>
+<text x="280.8" y="360">(expr=t.name,</text>
+<text x="398.4" y="360">type=ASC)│</text>
 <text x="532.8" y="360">│</text>
 <text x="566.4" y="360">│</text>
 <text x="54" y="376">│</text>
@@ -180,7 +179,7 @@
 <text x="549.6" y="536">│</text>
 <text x="54" y="552">│</text>
 <text x="79.2" y="552">│</text>
-<text x="104.4" y="552">expandSelectList()</text>
+<text x="104.4" y="552">expandColumnList()</text>
 <text x="264" y="552">→</text>
 <text x="280.8" y="552">展开</text>
 <text x="322.8" y="552">*</text>
