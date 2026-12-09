@@ -146,7 +146,7 @@ try:
         timer.step("browser")
 
         # Print to PDF
-        if bool(_config.THRESHOLDS.get("pdf_split_by_chapter", False)):
+        if bool(_config.THRESHOLDS.get("pdf_split_by_chapter", True)):
             # the split renderer marks its own phases (parts, merge, weld): this timer
             # stands aside so the two sets of lines add up instead of overlapping
             with timer.paused():

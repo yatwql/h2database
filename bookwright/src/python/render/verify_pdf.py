@@ -239,7 +239,7 @@ def _size_budget(pages: int) -> float:
     `pdf_bytes_per_page` per page, whichever is larger.
     """
     floor = _as_float(_config.THRESHOLDS.get("pdf_max_mb"), 12.0)
-    per_page = _as_float(_config.THRESHOLDS.get("pdf_bytes_per_page"), 16384.0) / (1024 * 1024)
+    per_page = _as_float(_config.THRESHOLDS.get("pdf_bytes_per_page"), 30000.0) / (1024 * 1024)
     return max(floor, pages * per_page)
 
 
@@ -589,7 +589,7 @@ def _check_font_swap(report: Report, reader, kind: str) -> None:
     advice = (
         "pdf_optimize 关闭：换字体后重测一次 gs（打开开关构建，看 TEXT_LAYER 与修复映射条数），"
         "安全则打开并 --record-fonts"
-        if not bool(_config.THRESHOLDS.get("pdf_optimize", True))
+        if not bool(_config.THRESHOLDS.get("pdf_optimize", False))
         else "pdf_optimize 已开：确认新字体下 TEXT_LAYER 与体积收益，再 --record-fonts"
     )
     report.add("FONT_SWAP", True, f"字体集变了（{'；'.join(parts)}）：{advice}")

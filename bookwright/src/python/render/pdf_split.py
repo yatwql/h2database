@@ -349,7 +349,7 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
     compacted, which rewrites no font program and no content stream (`render/pdf_size.py`).
     """
     log = _log.get_logger("render.pdf_split")
-    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+    if bool(_config.THRESHOLDS.get("pdf_optimize", False)):
         if patched:
             log.info(
                 "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
