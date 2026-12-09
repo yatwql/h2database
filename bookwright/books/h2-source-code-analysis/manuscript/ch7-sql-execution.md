@@ -208,39 +208,6 @@ public ResultSet executeQuery() throws SQLException {
 
 `PreparedStatement` 的 `command` 在构造时已创建，此处直接复用，无需重复解析。
 
-Statement 与 PreparedStatement 的执行流程对比：
-
-```text
-Statement 执行路径 (每次完整编译):
-  executeQuery(sql)
-    ├── lock()
-    ├── conn.prepareCommand(sql)    ← 包含解析 + 优化 + 计划
-    │     ├── Parser 解析            (CPU 密集)
-    │     ├── Optimizer 优化         (CPU 密集)
-    │     └── 生成执行计划
-    ├── command.query()              ← 执行
-    ├── unlock()
-    └── 返回结果
-
-PreparedStatement 执行路径 (仅执行):
-  executeQuery()                    ← 无 SQL 参数
-    ├── lock()
-    ├── command.query()             ← 直接执行已编译计划
-    │     └── 跳过解析 + 优化      (零开销)
-    ├── unlock()
-    └── 返回结果
-
-  性能差异:
-  ┌──────────────────────────────┬───────────────┬──────────────────┐
-  │ 环节                         │ Statement     │ PreparedStatement │
-  ├──────────────────────────────┼───────────────┼──────────────────┤
-  │ 每次执行解析?                │ 是            │ 否 (一次编译)    │
-  │ 每次执行优化?                │ 是            │ 否 (一次优化)    │
-  │ 每次加锁/解锁?               │ 是            │ 是               │
-  │ 解析耗时占比 (典型查询)      │ 30%-60%      │ 0%               │
-  │ SQL 注入防护                 │ 无            │ 天然防御         │
-  └──────────────────────────────┴───────────────┴──────────────────┘
-```
 如图 7-3 所示，该图直观对比了两种语句类型在执行阶段的差异。Statement 在每次 `executeQuery()` 时都要经历完整的编译过程（解析、优化、计划生成）。而 PreparedStatement 的编译工作在 `prepareStatement()` 阶段已提前完成。后续的 `executeQuery()` 仅触发执行。对于高频执行的查询，PreparedStatement 可消除 30%-60% 的解析开销。它在执行路径中天然不具备 SQL 注入的风险——参数值在编译后作为数据绑定，不参与 SQL 文本拼接。
 
 ### 7.1.3 入口调用链
@@ -256,9 +223,22 @@ JdbcStatement.executeQuery(sql)
   ├─ session.lock()
   ├─ conn.prepareCommand(sql)    → SessionLocal.prepareCommand()
   │     └─ prepareLocal(sql)     → 解析 + 缓存
+  │           └─ 解析 + 优化 + 计划 (首次完整编译)
   ├─ command.executeQuery(...)    → CommandContainer.query()
   │     └─ prepared.query(...)   → Select.query()
   └─ new JdbcResultSet(...)      → 包装结果
+
+JdbcPreparedStatement.executeQuery()
+  │
+  ├─ session.lock()
+  ├─ command.executeQuery(...)    → CommandContainer.query()
+  │     └─ prepared.query(...)   → Select.query()
+  │           └─ 跳过解析 + 优化 (零开销)
+  └─ new JdbcResultSet(...)      → 包装结果
+
+  代价 (同一 SQL 执行 N 次):
+    Statement          每次解析, 解析占 30%-60%
+    PreparedStatement  解析一次, 后续 0%; 值不拼进 SQL 文本
 ```
 
 调用链中各组件所属层次和职责划分：
@@ -733,45 +713,8 @@ public CommandInterface prepareCommand(String sql) {
 }
 ```
 
-如图 7-14 所示，该方法是 SQL 编译的入口，执行流程从加锁开始到释放锁结束：
-
-```text
-prepareCommand(sql) 执行流程
-                        │
-  ┌─────────────────────┴─────────────────────┐
-  │  1. lock()                                │
-  │     └── session.lock()                    │
-  │         └── 获取 ReentrantLock            │
-  │              (同线程可重入)               │
-  └─────────────────────┬─────────────────────┘
-                        │
-                        ▼
-  ┌─────────────────────┴─────────────────────┐
-  │  2. prepareLocal(sql)                     │
-  │     │                                     │
-  │     ├── 查询缓存存在?                     │
-  │     │   ├── YES → queryCache.get(sql)     │
-  │     │   │    ├── 命中 → command.reuse()   │
-  │     │   │    └── 未命中 → 解析            │
-  │     │   └── NO → 直接解析                 │
-  │     │                                     │
-  │     ├── Parser.prepareCommand(sql)         │
-  │     │   └── 词法分析 → 语法分析 → Command │
-  │     │                                     │
-  │     └── 入缓存 (if cacheable)             │
-  │         └── queryCache.put(sql, command)  │
-  │                                           │
-  │     return command                        │
-  └─────────────────────┬─────────────────────┘
-                        │
-                        ▼
-  ┌─────────────────────┴─────────────────────┐
-  │  3. unlock()                              │
-  │     └── session.unlock()                  │
-  │         └── ReentrantLock 释放            │
-  └───────────────────────────────────────────┘
-```
 如图 7-14 所示，该方法由三阶段组成：加锁、编译、解锁。`prepareLocal(sql)` 是核心编译逻辑的委托方法，包含缓存检查和实际解析。
+
 **图 7-14: prepareCommand 方法执行流程**
 
 
@@ -791,6 +734,8 @@ prepareCommand(sql) 执行流程
   │    └── prepareLocal(sql)                     (同一线程, 重入)      │
   │          │                                                        │
   │          ├── queryCache.get(sql)              ← 读缓存             │
+  │          │     ├── 命中 → command.reuse()     ← 复用已编译命令    │
+  │          │     └── 未命中 → 继续解析                              │
   │          │                                                        │
   │          ├── parser.prepareCommand(sql)       ← 解析              │
   │          │     │                                                  │
@@ -799,9 +744,12 @@ prepareCommand(sql) 执行流程
   │          │     │     ├── Schema.findTableOrView()   (重入 ✓)      │
   │          │     │     └── Database.getMetaData()     (无需锁)      │
   │          │     │                                                  │
+  │          │     ├── 词法分析 → 语法分析 → Command                  │
+  │          │     │                                                  │
   │          │     └── 解析完成, 返回 Command 对象                    │
   │          │                                                        │
   │          ├── queryCache.put(sql, cmd)          ← 写缓存            │
+  │          │     └── 仅当 command.isCacheable()                     │
   │          │                                                        │
   │          └── return command                                       │
   │    │                                                              │
@@ -843,6 +791,8 @@ public Command prepareLocal(String sql) {
 
 方法内部包含两条执行路径——缓存命中时的快速路径和缓存未命中时的完整编译路径：
 
+**图 7-16: prepareLocal 快慢路径对比**
+
 ```text
 prepareLocal() 的两种执行路径
 
@@ -882,22 +832,6 @@ prepareLocal() 的两种执行路径
   │ CPU 消耗             │ 几乎为零      │ 解析 + 优化  │
   └──────────────────────┴──────────────┴──────────────┘
 ```
-**图 7-16: prepareLocal 快慢路径对比**
-
-```text
-<!-- 源：org/h2/command/Parser.java:593-785 -->
-省略：parsePrepared 与它内部的局部变量（c、p、start、index、expr）、getSyntaxError、withParamValues
-Parser.prepareCommand(sql)
-  │
-  ├─ SELECT / TABLE / VALUES / WITH → parseQuery()  → Select
-  ├─ INSERT                          → parseInsert() → Insert
-  ├─ UPDATE                          → parseUpdate() → Update
-  ├─ DELETE                          → parseDelete() → Delete
-  ├─ CREATE                          → parseCreate()  → Create*
-  ├─ ALTER                           → parseAlter()   → Alter*
-  ├─ DROP                            → parseDrop()    → Drop*
-  └─ ...其他                          → 对应 parse 方法
-```
 
 如图 7-16 所示，缓存命中的快路径比完整编译的慢路径快 100-1000 倍。对于 OLTP 场景中重复执行的查询（如 `SELECT * FROM users WHERE id = ?`），缓存命中率通常超过 99%。这意味着绝大部分 `prepareLocal` 调用在微秒级别完成。
 
@@ -912,13 +846,21 @@ Parser.prepareCommand(sql)
 
 Parser 根据 SQL 第一个关键字的分发结构可按语句类型分组如下：
 
+如图 7-17 所示，该图展示了 Parser 入口方法的分发逻辑。`prepareCommand` 读取 SQL 的第一个 token。随后它根据其类型将控制权转交给对应的 parse 方法。DML 类语句（SELECT/INSERT/UPDATE/DELETE/MERGE）和 DDL 类语句（CREATE/ALTER/DROP）分别由不同的 parse 方法族处理。这种基于关键字的分发模式是手写解析器的典型设计——每个 SQL 关键字对应一个解析方法。方法之间通过关键字识别切换，无需解析器生成器的辅助。对于多条语句（以 `;` 分隔），则使用 `CommandList` 包装为复合命令。
+
+### 7.2.4 解析流程
+
+**图 7-17: Parser.prepareCommand SQL 关键字分发结构**
+
 ```text
+<!-- 源：org/h2/command/Parser.java:593-785 -->
+省略：parsePrepared 与它内部的局部变量（c、p、start、index、expr）、getSyntaxError、withParamValues
 SQL 关键字分发树
                         │
       解析入口: prepareCommand(sql)
                         │
                         ▼
-             读取第一个 Token (关键字)
+             读取第一个 Token（关键字）
                         │
           ┌─────────────┴─────────────┐
           │                           │
@@ -948,82 +890,18 @@ SQL 关键字分发树
           ▼                                  ▼
    Prepared 子类对象                   Create*/Alter* 对象
    (Select/Insert/...)                (DDL 语句)
-```
-如图 7-17 所示，该图展示了 Parser 入口方法的分发逻辑。`prepareCommand` 读取 SQL 的第一个 token。随后它根据其类型将控制权转交给对应的 parse 方法。DML 类语句（SELECT/INSERT/UPDATE/DELETE/MERGE）和 DDL 类语句（CREATE/ALTER/DROP）分别由不同的 parse 方法族处理。这种基于关键字的分发模式是手写解析器的典型设计——每个 SQL 关键字对应一个解析方法。方法之间通过关键字识别切换，无需解析器生成器的辅助。对于多条语句（以 `;` 分隔），则使用 `CommandList` 包装为复合命令。
 
-### 7.2.4 解析流程
-
-**图 7-17: Parser.prepareCommand SQL 关键字分发结构**
-
-
-
-```text
-<!-- 示意：识别 SELECT 之后的解析阶段顺序（跨 parseQuery、parseSelect 等多个方法） -->
-SQL: "SELECT t.name FROM test t WHERE t.id = ? ORDER BY t.name"
-  │
-  ▼
-Parser.parse(sql)
-  │
-  ├─ 词法分析: tokenize → [SELECT, t, ., name, FROM, test, t, WHERE, ...]
-  │
-  ├─ 识别关键字 "SELECT" → parseQuery()
-  │     │
-  │     ├─ parseSelect(): 解析 SELECT 列表
-  │     ├─ parseSelectFromPart():   解析 FROM 子句 → 创建 TableFilter
-  │     ├─ readConditionWithoutWindowFunctions():  解析 WHERE 子句 → 创建 Expression 树
-  │     └─ parseSortSpecification():  解析 ORDER BY
-  │
-  ├─ 返回 Select 对象（Prepared 的子类）
-  │
-  └─ new CommandContainer(session, sql, select)
+  每个关键字落到哪一个 parse 方法 (Parser.prepareCommand(sql)):
+    SELECT / TABLE / VALUES / WITH → parseQuery()   → Select
+    INSERT                         → parseInsert()  → Insert
+    UPDATE                         → parseUpdate()  → Update
+    DELETE                         → parseDelete()  → Delete
+    CREATE                         → parseCreate()  → Create*
+    ALTER                          → parseAlter()   → Alter*
+    DROP                           → parseDrop()    → Drop*
+    其他                            → 对应的 parse 方法
 ```
 
-解析过程可以抽象为从原始 SQL 文本到内部对象的三阶段管道：
-
-```text
-SQL 解析三阶段管道
-
-阶段 1: 字符序列 → Token 序列
-  "SELECT t.name FROM test t WHERE t.id = ? ORDER BY t.name"
-    │
-    │  tokenize()  词法分析
-    │  ┌─────────────────────────────────────────────────────┐
-    │  │ 逐个字符扫描 → 识别关键字 / 标识符 / 运算符 / 常量  │
-    │  └─────────────────────────────────────────────────────┘
-    │
-    ▼
-  Token 流: [SELECT] [IDENTIFIER:t] [.] [IDENTIFIER:name] [FROM]
-            [IDENTIFIER:test] [IDENTIFIER:t] [WHERE] [IDENTIFIER:t]
-            [.] [IDENTIFIER:id] [=] [?] [ORDER] [BY] [IDENTIFIER:t]
-            [.] [IDENTIFIER:name]
-
-阶段 2: Token 序列 → AST
-  Token 流
-    │
-    │  parseQuery()  语法分析
-    │  ┌─────────────────────────────────────────────────────┐
-    │  │ 递归下降: 根据语法规则消费 Token, 构建对象结构      │
-    │  │ parseSelect() → 消费 SELECT 相关 Token              │
-    │  │ parseFrom()   → 消费 FROM 相关 Token                │
-    │  │ parseWhere()  → 消费 WHERE 相关 Token               │
-    │  │ parseOrder()  → 消费 ORDER BY 相关 Token            │
-    │  └─────────────────────────────────────────────────────┘
-    │
-    ▼
-  Select 对象 (包含 Expression 树, TableFilter 等)
-
-阶段 3: AST → 可执行 Command
-  Select 对象
-    │
-    │  new CommandContainer()
-    │  ┌─────────────────────────────────────────────────────┐
-    │  │ 将 Select 包装为 CommandContainer                   │
-    │  │ 如果 SQL 包含多条语句 → CommandList                 │
-    │  └─────────────────────────────────────────────────────┘
-    │
-    ▼
-  CommandContainer (session, sql, select)
-```
 如图 7-18 所示，该图将解析过程抽象为三个转换阶段：词法分析将字符序列转换为 Token 序列。语法分析将 Token 序列转换为面向对象的 AST（抽象语法树）。最后的包装阶段将 AST 嵌入 Command 框架。每一阶段的输出是下一阶段的输入，形成了清晰的转换流水线。这种管道设计使得每一阶段可以独立优化。Token 一经切出便随命令对象留下：`Parser.setSQL()` 把当前语句的 Token 切片交给 Prepared。命令重新编译时，`CommandContainer.recompileIfRequired()` 把它交回 `Parser.parse(sql, tokens)`。`ParserBase.initialize()` 见 Token 非空即跳过 `Tokenizer.tokenize()`，省掉一次分词。语法分析这一阶段没有增量机制，每次重新编译都从同一份 Token 流重建 AST。
 
 ### 7.2.5 解析阶段序列图
@@ -1035,7 +913,7 @@ SQL 解析三阶段管道
 <!-- ascii-fallback -->
 
 ```text
-<!-- 源：org/h2/command/Parser.java:487-506 -->
+<!-- 源：org/h2/command/Parser.java:487-511 -->
 省略：局部变量 p、c、offset、sqlIndex 与方法 prepareCommandList、getSyntaxError
   Parser.prepareCommand(sql)                                        Parser.java:487
                                               │
@@ -1069,51 +947,10 @@ SQL 解析三阶段管道
     │ 阶段 3  AST → Command                                                            │
     │   p.prepare()                                             Parser.java:493        │
     │   new CommandContainer(session, sql, p)                   Parser.java:497        │
+    │   若 SQL 还有后续语句 → CommandList                       Parser.java:511        │
     └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-解析器内部各方法之间的调用关系及与表达式的交互可以进一步展开如下：
-
-```text
-parseQuery() 内部方法调用与对象创建时序
-                        │
-  外层方法              │  内层方法               │  创建的对象
-                        │                         │
-  parseQuery()          │                         │
-    │                   │                         │
-    ├── parseSelect()   │                         │
-    │     │             │                         │
-    │     ├── readColumnName()                    │
-    │     │   └── readTerm()                      │
-    │     │        → 消费 IDENTIFIER 序列         │
-    │     │             │                         │  ExpressionColumn
-    │     │             │                         │  (table=t, col=name)
-    │     │             │                         │
-    │     └── 添加到 selectList                   │  Expression[]
-    │                   │                         │
-    ├── parseFrom()     │                         │
-    │     │             │                         │
-    │     ├── readTableName()                     │
-    │     │   → 消费 IDENTIFIER:test              │
-    │     ├── readAlias()                         │
-    │     │   → 消费 IDENTIFIER:t                 │
-    │     └── new TableFilter()                   │  TableFilter
-    │                   │                         │
-    ├── parseWhere()    │                         │
-    │     │             │                         │
-    │     ├── readColumnName()                    │  ExpressionColumn
-    │     ├── readOperator()                      │
-    │     │   → 消费 '='                          │
-    │     ├── readParameter()                     │  Parameter
-    │     │   → 消费 '?'                          │
-    │     └── new Comparison(EQUAL, ...)          │  Comparison
-    │                   │                         │
-    ├── parseOrder()    │                         │
-    │     └── readOrderItem()                     │
-    │         → 消费 ORDER BY 列和方向             │  OrderItem[]
-    │                   │                         │
-    └── return Select   │                         │  Select
-```
 如图 7-20 所示，该图详细展开了解析器在 parseQuery 方法内部的调用链和对象创建过程。每个方法对应一条 SQL 语法规则：parseSelectExpressions 负责 SELECT 列表，parseSelectFromPart 负责 FROM 子句，readConditionWithoutWindowFunctions 负责 WHERE 条件。这些方法内部调用 read* 系列方法来消费 Token 流并创建相应的表达式对象。这种"一个方法对应一个语法规则"的设计使得代码结构与 SQL 语法高度对应，便于维护和扩展。
 
 
@@ -1124,6 +961,27 @@ parseQuery() 内部方法调用与对象创建时序
 
 
 ![图 7-19: 解析器内部的方法调用链](assets/diagrams/fig-7-19.svg)
+
+```text
+<!-- 示意：识别 SELECT 之后的解析阶段顺序（跨 parseQuery、parseSelect 等多个方法） -->
+SQL: "SELECT t.name FROM test t WHERE t.id = ? ORDER BY t.name"
+  │
+  ▼
+Parser.parse(sql)
+  │
+  ├─ 词法分析: tokenize → [SELECT, t, ., name, FROM, test, t, WHERE, ...]
+  │
+  ├─ 识别关键字 "SELECT" → parseQuery()
+  │     │
+  │     ├─ parseSelect(): 解析 SELECT 列表
+  │     ├─ parseSelectFromPart():   解析 FROM 子句 → 创建 TableFilter
+  │     ├─ readConditionWithoutWindowFunctions():  解析 WHERE 子句 → 创建 Expression 树
+  │     └─ parseSortSpecification():  解析 ORDER BY
+  │
+  ├─ 返回 Select 对象（Prepared 的子类）
+  │
+  └─ new CommandContainer(session, sql, select)
+```
 
 **图 7-20: parseQuery 内部方法调用与对象创建时序**
 
@@ -1170,6 +1028,12 @@ Parser.prepareCommand(sql)                                   :487
   │                     parseDelete() :1082 / parseDrop() :2112
   │
   └─ new CommandContainer(session, sql, p)         :497 → CommandContainer
+
+  每条语法规则消费的 Token:
+    parseSelectExpressions()   IDENTIFIER 序列       → ExpressionColumn
+    parseSelectFromPart()      IDENTIFIER 表名/别名  → TableFilter
+    readCondition…()           IDENTIFIER + 运算符 + ?  → Comparison / Parameter
+    parseEndOfQuery()          ORDER BY 列与方向      → QueryOrderBy[]
 ```
 **图 7-21: 递归下降解析器调用栈结构**
 
@@ -1555,6 +1419,14 @@ if (queryCacheSize > 0) {
 
 缓存在整个 Session 中的位置和与周边组件的关系如下：
 
+如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例，以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段。它与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中，缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
+
+**图 7-29: 查询缓存结构及在 Session 中的位置**
+
+
+![图 7-29: 查询缓存结构及在 Session 中的位置](assets/diagrams/fig-7-29.svg)
+<!-- ascii-fallback -->
+
 ```text
 查询缓存在 Session 中的位置
                         │
@@ -1594,12 +1466,14 @@ if (queryCacheSize > 0) {
   │                    └──────────────┘                       │
   └──────────────────────────────────────────────────────────┘
 ```
-如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例，以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段。它与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中，缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
-**图 7-29: 查询缓存结构及在 Session 中的位置**
 
+缓存满 `maxSize` 时按最久未使用的顺序淘汰，如图 7-30 所示。
 
-![图 7-29: 查询缓存结构及在 Session 中的位置](assets/diagrams/fig-7-29.svg)
-<!-- ascii-fallback -->
+### 7.3.2 缓存失效
+
+如图 7-31 所示，缓存失效有三种触发场景，每种场景的处理方式不同：
+
+**图 7-30: SmallLRUCache 驱逐过程示例 (maxSize=4)**
 
 ```text
 <!-- 示意：SmallLRUCache 在 maxSize=4 时的驱逐顺序（示例键值） -->
@@ -1639,13 +1513,14 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
     └──────────────────────────────────┘
     驱逐 "SELECT 2" (最久未访问) ──────→ 丢弃
 ```
-### 7.3.2 缓存失效
 
-如图 7-30 所示，缓存失效有三种触发场景，每种场景的处理方式不同：
+如图 7-31 所示，三种失效场景的严重程度不同：DDL 导致的全部缓存清空影响最大，但发生频率最低（仅在表结构变更时）。非缓存语句和命令不可复用是局部影响，只涉及当前语句。失效策略的设计目标是正确性高于性能——宁可多失效也不能返回过时的查询计划。
 
-**图 7-30: SmallLRUCache 驱逐过程示例 (maxSize=4)**
+**图 7-31: 缓存失效的三种场景**
 
 
+![图 7-31: 缓存失效的三种场景](assets/diagrams/fig-7-31.svg)
+<!-- ascii-fallback -->
 
 ```text
 <!-- 示意：缓存失效的三种场景及其影响范围 -->
@@ -1667,12 +1542,13 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
   影响范围: 所有 Session  │             影响范围: 仅当前语句     影响范围: 仅当前语句
   开销: 全缓存遍历 O(n)   │             开销: 几乎为零          开销: 一次额外检查
 ```
-如图 7-31 所示，三种失效场景的严重程度不同：DDL 导致的全部缓存清空影响最大，但发生频率最低（仅在表结构变更时）。非缓存语句和命令不可复用是局部影响，只涉及当前语句。失效策略的设计目标是正确性高于性能——宁可多失效也不能返回过时的查询计划。
-**图 7-31: 缓存失效的三种场景**
+
+如图 7-32 所示，DDL 引起的缓存失效如何跨 Session 传播：一个 Session 改了元数据。别人的预编译命令随之失效。
+
+### 7.3.3 缓存关键路径
+**图 7-32: DDL 缓存失效跨 Session 传播流程**
 
 
-![图 7-31: 缓存失效的三种场景](assets/diagrams/fig-7-31.svg)
-<!-- ascii-fallback -->
 
 ```text
 <!-- 示意：DDL 改动 meta 版本后两个 Session 的缓存失效与旧计划风险 -->
@@ -1720,13 +1596,6 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
   │       → 重新解析, 使用新 Schema                                   │
   └─────────────────────────────────────────────────────────────────┘
 ```
-
-如图 7-32 所示，DDL 引起的缓存失效如何跨 Session 传播：一个 Session 改了元数据。别人的预编译命令随之失效。
-
-### 7.3.3 缓存关键路径
-**图 7-32: DDL 缓存失效跨 Session 传播流程**
-
-
 
 ```text
 <!-- 源：org/h2/engine/SessionLocal.java:652-692 -->
@@ -2434,29 +2303,6 @@ private void recompileIfRequired() {
 
 ### 7.4.5 Command 执行框架总览
 
-```text
-<!-- 示意：一次 query 从 JDBC 层到 ResultInterface 的方法序列 -->
-JDBC 层
-  │
-  ▼
-CommandContainer
-  │
-  ├─ recompileIfRequired()
-  │     └─ Parser.parse() + Prepared.prepare()
-  │
-  ├─ checkParameters()
-  │     └─ 验证所有参数已绑定
-  │
-  ├─ prepared.query(maxRows)
-  │     └─ 多态分发:
-  │           ├─ Select.query()    → 查询执行
-  │           ├─ Insert.query()    → 一般不调用
-  │           └─ ...
-  │
-  └─ ResultInterface
-        └─ JdbcResultSet 包装
-```
-
 Command 执行框架中 query 和 update 方法在整个调用链中的位置和作用范围如下：
 
 如图 7-49 所示，Command 执行框架的方法调用全景。`executeQuery` 与 `executeUpdate` 在这里分叉。
@@ -2545,10 +2391,34 @@ Prepared (抽象基类, command/Prepared.java)
         │
         ├── query(maxRows)       ← SELECT 统一入口
         │     ├── recompileIfRequired()
+        │     │     └── Parser.parse() + prepare()
         │     ├── start()
-        │     ├── checkParameters()
-        │     └── prepared.query()
-        │           └── Select.query() → 行迭代
+        │     ├── checkParameters()  ← 参数须已绑定
+        │     └── prepared.query()   ← 多态分发
+        │           ├── Select.query() → 行迭代
+        │           │     └── fetchNextRow()
+        │           │           ├── topTableFilter.next()
+        │           │           │     ├── cursor.find()         ← 索引定位
+        │           │           │     ├── cursor.next()         ← 下一条记录
+        │           │           │     └── isOk(filterCondition) ← 剩余条件过滤
+        │           │           ├── isConditionMet()
+        │           │           │     └── condition.getValue(session)
+        │           │           │           ├── Comparison.getValue()
+        │           │           │           │     ├── left.getValue()  → ExpressionColumn
+        │           │           │           │     │     └── TableFilter.get()
+        │           │           │           │     └── right.getValue() → Parameter/ValueExpression
+        │           │           │           └── ConditionAndOr.getValue()
+        │           │           │                 ├── left.getValue()  → 短路检查
+        │           │           │                 └── right.getValue() → 需要时求值
+        │           │           └── row[i] = expressions.get(i).getValue(session)
+        │           │                 ├── ExpressionColumn → 当前行的列值
+        │           │                 ├── JavaFunction     → 函数计算结果
+        │           │                 └── ...
+        │           └── Insert.query() → 一般不调用
+        │                 │
+        │                 ▼
+        │           ResultInterface   ← 查询结果
+        │                 └── JdbcResultSet 包装
         │
         └── update(request)      ← DML 统一入口
               ├── recompileIfRequired()
@@ -3275,44 +3145,6 @@ public Value getValue(SessionLocal session) {
 
 最终通过 `TableFilter.get()` 获取当前行，再按列索引取出 Value。
 
-该方法的执行路径包含两条分支——聚合缓存读取和当前行读取：
-
-```text
-                        │
-  ExpressionColumn.getValue(session)
-    │
-    ├── Step 1: 检查是否在聚合查询上下文中
-    │     │
-    │     ├── columnResolver.getSelect() != null?
-    │     │     │
-    │     │     └── YES → select.getGroupDataIfCurrent(false)
-    │     │           │
-    │     │           ├── groupData != null?
-    │     │           │     │
-    │     │           │     ├── YES → groupData.getCurrentGroupExprData(this)
-    │     │           │     │     │
-    │     │           │     │     ├── v != null? → return v  (聚合缓存命中)
-    │     │           │     │     └── v == null? → 降级到 Step 2
-    │     │           │     │
-    │     │           │     └── NO → 降级到 Step 2
-    │     │           │
-    │     │           └── (继续)
-    │     │
-    │     └── NO → 直接 Step 2
-    │
-    └── Step 2: 从当前行读取列值
-          │
-          └── columnResolver.getValue(column)
-                │
-                ├── ExpressionColumn.columnResolver
-                │     → 指向 TableFilter (在 mapColumns 阶段绑定)
-                │
-                ├── columnResolver.getCurrentRow()
-                │     → TableFilter.currentSearchRow
-                │
-                └── currentRow.getValue(column.getColumnId())
-                      → 返回列值 (Value 类型)
-```
 
 如图 7-65 所示，`ExpressionColumn.getValue()` 的执行路径：先解析列引用，再从当前行取值。
 
@@ -3347,6 +3179,12 @@ schema、select、toSynonymTarget、updateAggregate、value、false、true
     ExpressionColumn(t.age)
       │
       ├── (可选) 检查聚合缓存 groupData
+      │     ├── columnResolver.getSelect() != null?
+      │     │     └── select.getGroupDataIfCurrent(false)
+      │     │           ├── groupData != null?
+      │     │           │     └── getCurrentGroupExprData(this)
+      │     │           │           └── v != null → return v (命中)
+      │     └── 无 groupData 或 v == null → 落到下面取行
       │
       └── columnResolver.getValue(column)
             │
@@ -3381,47 +3219,6 @@ public Value getValue(SessionLocal session) {
 }
 ```
 
-如图 7-67 所示，Comparison 求值的数据流和执行路径如下：
-
-```text
-                        │
-  Comparison.getValue(session)
-    │
-    ├── left = leftExpr.getValue(session)
-    │     │
-    │     ├── leftExpr 类型示例:
-    │     │     ├── ExpressionColumn(t.age)    → 25
-    │     │     ├── ExpressionColumn(t.name)   → 'John'
-    │     │     ├── JavaFunction(LENGTH(t.n))  → 5
-    │     │     └── Subquery(...)              → 100
-    │     │
-    │     └── left 类型: ValueInt / ValueString / ValueNull / ...
-    │
-    ├── right = rightExpr.getValue(session)
-    │     │
-    │     ├── rightExpr 类型示例:
-    │     │     ├── ValueExpression(18)       → 18
-    │     │     ├── Parameter(?)              → 已绑定值
-    │     │     └── ExpressionColumn(t.flag)  → true
-    │     │
-    │     └── right 类型: ValueInt / ValueBoolean / ...
-    │
-    └── compare(left, right, compareType)
-          │
-          ├── 类型一致性处理:
-          │     ├── left 和 right 类型相同 → 直接比较
-          │     └── 类型不同 → DataType.compareWithConversion()
-          │
-          └── 比较操作:
-                ├── EQUAL      → left == right
-                ├── BIGGER     → left > right
-                ├── BIGGER_EQUAL → left >= right
-                ├── SMALLER    → left < right
-                └── SMALLER_EQUAL → left <= right
-                      │
-                      ▼
-                return ValueBoolean(TRUE/FALSE) / ValueNull.UNKNOWN
-```
 
 如图 7-67 所示，`Comparison.getValue()` 的数据流：两侧求值、按类型转换、再比较。
 
@@ -3438,11 +3235,18 @@ public Value getValue(SessionLocal session) {
     ├── left = left.getValue(session)
     │     │
     │     ├── 正常值 (ValueInteger, ValueVarchar, ...)
+    │     │     ├── ExpressionColumn(t.age)   → 25
+    │     │     ├── ExpressionColumn(t.name)  → 'John'
+    │     │     ├── JavaFunction(LENGTH(t.n)) → 5
+    │     │     └── Subquery(...)             → 100
     │     └── ValueNull (NULL 字面量或 NULL 列值)
     │
     ├── right = right.getValue(session)
     │     │
     │     ├── 正常值
+    │     │     ├── ValueExpression(18)      → 18
+    │     │     ├── Parameter(?)             → 已绑定值
+    │     │     └── ExpressionColumn(t.flag) → true
     │     └── ValueNull
     │
     └── compare(left, right, compareType)
@@ -3544,6 +3348,16 @@ public Value getValue(SessionLocal session) {
 
 Subquery 的递归执行涉及多个组件的协作：
 
+如图 7-70 所示，Subquery 求值的核心特点是**递归性**——它的 `getValue()` 方法会触发一次完整的子查询执行，包括子查询内部的解析（如果尚未编译）、优化和执行。此过程中，session 锁的可重入性至关重要：外层查询已经持有了 session 锁，子查询执行时再次获取同一把锁。`ReentrantLock` 的持有计数机制允许这种重入，避免了死锁。
+
+### 7.6.6 表达式求值流程图
+
+**图 7-70: Subquery.getValue() 递归执行过程**
+
+
+![图 7-70: Subquery.getValue·· 递归执行过程](assets/diagrams/fig-7-70.svg)
+<!-- ascii-fallback -->
+
 ```text
 Subquery.getValue() 递归执行过程
                         │
@@ -3582,40 +3396,6 @@ Subquery.getValue() 递归执行过程
   │ WHERE col IN (子查询)│ IN 子查询             │ boolean         │
   │ WHERE EXISTS (子查询)│ EXISTS 子查询          │ boolean         │
   └──────────────────────┴──────────────────────┴─────────────────┘
-```
-如图 7-70 所示，Subquery 求值的核心特点是**递归性**——它的 `getValue()` 方法会触发一次完整的子查询执行，包括子查询内部的解析（如果尚未编译）、优化和执行。此过程中，session 锁的可重入性至关重要：外层查询已经持有了 session 锁，子查询执行时再次获取同一把锁。`ReentrantLock` 的持有计数机制允许这种重入，避免了死锁。
-
-### 7.6.6 表达式求值流程图
-
-**图 7-70: Subquery.getValue() 递归执行过程**
-
-
-![图 7-70: Subquery.getValue·· 递归执行过程](assets/diagrams/fig-7-70.svg)
-<!-- ascii-fallback -->
-
-```text
-<!-- 示意：fetchNextRow 一次取行经过的调用路径 -->
-fetchNextRow()
-  │
-  ├── topTableFilter.next()
-  │     ├── cursor.find()        ← 索引定位
-  │     ├── cursor.next()         ← 下一条记录
-  │     └── isOk(filterCondition) ← 剩余条件过滤
-  │
-  ├── isConditionMet()
-  │     └── condition.getValue(session)
-  │           ├── Comparison.getValue()
-  │           │     ├── left.getValue()   → ExpressionColumn → TableFilter.get()
-  │           │     └── right.getValue()  → Parameter / ValueExpression
-  │           │
-  │           └── ConditionAndOr.getValue()
-  │                 ├── left.getValue()    → 短路检查
-  │                 └── right.getValue()   → 需要时求值
-  │
-  └── row[i] = expressions.get(i).getValue(session)
-        ├── ExpressionColumn → 当前行的列值
-        ├── JavaFunction     → 函数计算结果
-        └── ...
 ```
 
 在 `fetchNextRow()` 的完整流程中，表达式求值分为三个阶段，每个阶段处理不同类型的表达式：

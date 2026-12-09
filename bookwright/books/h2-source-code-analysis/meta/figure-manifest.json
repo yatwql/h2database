@@ -313,27 +313,7 @@
     "file": "ch6-3-query-algorithms.md"
    },
    {
-    "figure": "7-3",
-    "file": "ch7-sql-execution.md"
-   },
-   {
     "figure": "7-9",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-16",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-17",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-30",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-32",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -692,6 +672,26 @@
    },
    {
     "figure": "7-2",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-3",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-16",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-17",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-30",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-32",
     "file": "ch7-sql-execution.md"
    },
    {
