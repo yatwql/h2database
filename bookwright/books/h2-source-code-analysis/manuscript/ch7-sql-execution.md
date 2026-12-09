@@ -3208,18 +3208,6 @@ public abstract Value getValue(SessionLocal session);
 
 如图 7-64 所示，`Expression.getValue(session)` 是虚方法，具体行为由子类实现：
 
-```text
-Expression.getValue(session)  (多态分发)
-  │
-  ├─ ExpressionColumn  → 从当前行读取列值
-  ├─ Comparison        → 比较两个表达式值
-  ├─ ConditionAndOr    → 短路逻辑运算 (AND/OR)
-  ├─ JavaFunction      → 调用内置函数
-  ├─ Subquery          → 执行子查询
-  ├─ Aggregate         → 读取聚合结果
-  └─ ValueExpression   → 返回常量
-```
-
 表达式求值采用**策略模式**——每个 Expression 子类实现独立的求值策略，通过 Java 虚方法分派在运行时选择正确的实现：
 
 **图 7-64: 表达式多态分发机制详解**
