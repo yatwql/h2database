@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,12 +25,48 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _fsutil, _mdutil, boxgraph
 
 WALLS = "│├┤┼┬┴┘┐"
+WORD_RUN = re.compile(r"[A-Za-z0-9_$]+")
+# The one sentence that marks a box the search could not repair: `repair` writes it into the
+# note, `main` counts the notes carrying it. A refusal spelled two ways is a refusal counted
+# zero times.
+REFUSED = "没有任何一种边改动能消掉这个歪框"
 
 
 def _interior(lines: list[str], box: boxgraph.Box) -> list[str]:
     """Rows strictly inside the box, down to its bottom edge (or the drawing's end)."""
     end = box.bottom if box.closed else len(lines)
     return lines[box.top + 1 : end]
+
+
+def _word_ends(rows: list[str]) -> list[tuple[int, int]]:
+    """Every identifier run in the box's interior as `(start, end)` columns."""
+    return [(found.start(), found.end()) for row in rows for found in WORD_RUN.finditer(row)]
+
+
+def _cuts_word(rows: list[str], column: int) -> int | None:
+    """The column this edge has to stand at to hold every name whole, or None.
+
+    An edge is a wall, so a wall standing between two letters of one identifier renders
+    that identifier cut in half — the reader sees a name the codebase does not spell. A
+    repair that lands on such a column would manufacture that defect while fixing the
+    raggedness, so the column is not offered: a word's own end is.
+
+    One row's end is not enough. A name that stops before the candidate column can still
+    run past an end chosen for a name on another row, so every end is tested against
+    every name in the box: the answer is the smallest end that lands inside none of them,
+    which is also the first column clearing all the names the candidate cut. Such an end
+    always exists — the widest end past the column is inside no other name, since a name
+    running past it would have a wider end of its own.
+    """
+    words = _word_ends(rows)
+    if not any(start < column < end for start, end in words):
+        return None
+    safe = [
+        end
+        for end in sorted({end for _start, end in words})
+        if end > column and not any(start < end < stop for start, stop in words)
+    ]
+    return safe[0]
 
 
 def _candidates(lines: list[str], box: boxgraph.Box) -> list[int]:
@@ -49,8 +86,18 @@ def _candidates(lines: list[str], box: boxgraph.Box) -> list[int]:
                 votes[column] = votes.get(column, 0) + 1
     ranked = sorted(votes, key=lambda column: (-votes[column], abs(column - box.right)))
     here = [column for column in (box.right, box.bottom_right)]
-    bounds = {box.left, box.right, box.bottom_right, *ranked}
-    return [column for column in [*here, *ranked] if column > box.left and column in bounds]
+    offered: list[int] = []
+    for column in [*here, *ranked]:
+        # Both candidates and their word-boundary replacements sit right of the left wall:
+        # `_cuts_word` returns an end past the column it was asked about. Only the left
+        # wall has to be refused, so it is.
+        if column <= box.left:
+            continue
+        wider = _cuts_word(rows, column)
+        target = column if wider is None else wider
+        if target not in offered:
+            offered.append(target)
+    return offered
 
 
 def _fits(row: str, corner: int, target: int) -> bool:
@@ -123,8 +170,9 @@ def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
             top = _move(fixed[box.top], box.right, target)
             bottom = _move(fixed[box.bottom], box.bottom_right, target)
             if (top is None or bottom is None) and target == box.right:
-                top, bottom = fixed[box.top], _rebuild_bottom(
-                    fixed[box.top], fixed[box.bottom], box.left, box.right
+                top, bottom = (
+                    fixed[box.top],
+                    _rebuild_bottom(fixed[box.top], fixed[box.bottom], box.left, box.right),
                 )
             if top is None or bottom is None:
                 continue
@@ -150,7 +198,7 @@ def repair(lines: list[str]) -> tuple[list[str], list[str], list[str]] | None:
             if best is None or score > best[0]:
                 best = (score, target, candidate, "，".join(moved))
         if best is None:
-            refused.append(f"行 {box.top + 1}：没有任何一种边改动能消掉这个歪框")
+            refused.append(f"行 {box.top + 1}：{REFUSED}")
             continue
         _, target, candidate, note = best
         fixed = candidate
@@ -173,27 +221,28 @@ def main(argv: list[str] | None = None) -> int:
         path = os.path.join(book, "manuscript", name)
         lines = _fsutil.read_text(path).split("\n")
         mask = _mdutil.fence_mask(lines)
-        edits: list[tuple[int, int, list[str], list[str], list[str]]] = []
+        edits: list[tuple[int, int, list[str], list[str], list[str], list[str]]] = []
         for start, end in _fences(lines, mask):
             body = lines[start:end]
             outcome = repair(body)
             if outcome is None:
                 continue
             fixed, changes, refused_rows = outcome
-            if not changes:
-                continue            # nothing moved: a refusal is a report, not an edit
-            edits.append((start, end, body, fixed, changes + refused_rows))
+            edits.append((start, end, body, fixed, changes, refused_rows))
         if not edits:
             continue
-        for start, _end, body, fixed, notes in edits:
-            if any(
-                note.startswith("行") and "无法判断" in note or "移不动" in note for note in notes
-            ):
-                refused += 1
-            lines[start : start + len(body)] = fixed
-            repaired += 1
-            report.append({"file": name, "fence": start + 1, "changes": notes})
-        if args.apply:
+        moved = False
+        for start, _end, body, fixed, changes, refused_rows in edits:
+            # A refusal is a place a reader has to look at, so it is reported even when
+            # nothing was repaired — a fence that only refuses used to be dropped here,
+            # which is how the drawing the tool was written for reported nothing at all.
+            refused += sum(1 for note in refused_rows if REFUSED in note)
+            if changes:
+                lines[start : start + len(body)] = fixed
+                repaired += 1
+                moved = True
+            report.append({"file": name, "fence": start + 1, "changes": changes + refused_rows})
+        if args.apply and moved:
             _fsutil.write_text(path, "\n".join(lines))
             written += 1
     if args.json:

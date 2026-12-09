@@ -5,7 +5,7 @@
             chapter (forward reference with no signpost)
   GLOSSARY  a public type is used repeatedly in the manuscript but has no
             glossary entry
-  EXCERPT   a fenced code excerpt annotated with `File.java:LINE` no longer
+  EXCERPT   a fenced code excerpt annotated with `path:LINE` no longer
             matches the source at that line
   EXERCISE  an 延伸思考 item names neither a key type of its chapter nor a §anchor
 

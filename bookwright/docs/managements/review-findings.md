@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 267`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-266，
+> **编号源**：`rf-next = 268`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-267，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -19,9 +19,9 @@
 同一时刻只有一个写者，在办项按下面的顺序推进；每项后面是它的进入条件，条件未满足就停在原地，
 不在两件互相依赖的事之间反复横跳。
 
-1. `rf-263`（未开工）——宽判据与棘轮落地之前，图库的读数只靠人工扫。
-2. `rf-245`（`rf-246` 已核销，不再等）——余下 62 张「画错 API」按源重画、9 张待判逐章分批；
-   名字层面的读数由 `rf-263` 的宽判据接住，本项只剩画本身。
+1. `rf-245`（`rf-246`、`rf-263` 已核销，不再等）——余下 62 张「画错 API」按源重画、
+   9 张待判逐章分批；名字层面的读数已由宽判据（`figure_members --wide`，棘轮在
+   `baselines/figure-wide.json`）接住，本项只剩画本身。
 
 不在上表的事项（`plan-*`）由 `plan.md` 排期；两套编号不互相排队。
 
@@ -31,7 +31,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 5 项：H1 3 项（**rf-263**、**rf-245**、**rf-266**）、
+现在在办 3 项：H1 1 项（**rf-245**）、
 H2 2 项（**rf-193**、**rf-186**，都卡在外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -41,10 +41,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-263 | **图里被框宽切断的名字，只有人工判据能看见**：`ValueInt`、`ColverResolver`、`TableFiltr`、`Colle`、`Isolat` 这类是盒子比名字窄、把标识符切掉半截，读者看到一个源码里不存在的名字；`audit/figure_members.py` 的正式判据只认「调用／成员／长反引号」三种形状，切半截的名字三种都不算，门禁一直绿着。本书当前宽判据（围栏里任一驼峰词不在树中）55 张图 113 个名字，其中 16 个是真错、10 张需重画，都是靠人工扫出来的 | 把宽判据做成门禁：`figure_members --wide` 判「围栏里任一驼峰词不在树中」，配 `baselines/figure-wide.json` 棘轮（只许降）；并对「盒宽切断」单独报一类（同一行里前缀在树中存在、整词不存在），生成侧写图时按整词宽度定盒宽 | 依据：rf-245 收口时逐名核对，`ValueInteger`/`ColumnResolver`/`TableFilter` 与 `ValueInt`/`ColverResolver`/`TableFiltr` 成对出现 | 待处理 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：`appendix-a` 18 张图里 12 张无法给出可信出处，其中 `acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`，示例字节布局是编的；全书放宽到「围栏内任意驼峰词」有 125 张点名了不存在的标识符 | 余下两项：62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`。分类表在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住，不再靠人工扫 | 依据：`docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4），`audit/figure_members.py` 现行窄判据 0 张 | 进行中：已落地的是图库分类、`appendix-a` 12 张逐张定性、6-83／6-87 补 `示意：` 行、7-44 与 7-45 重画；仍开放的是 62 张画错 API 的重画与 9 张待判的定性 |
 
-| rf-266 | **工具链的注释里能写被分析源码树的专名，架构门禁看不见**：`book_vocabulary` 只声明书与包前缀，`check_architecture` 判的是这两类词；而「工具链不认识具体源码树」的约束同样落在注释上——本次 rf-260 的注释一句话里点了三个上游文件名与行号，门禁全绿。后果是通用工具链的说明开始只对一棵树成立，换一本书这句话就是错的 | 在 `book.toml [toolchain]` 之外补一档判据：`check_architecture` 扫 `src/python/` 的注释与 docstring，命中源码树里的文件专名（`.java`／`.py` 等后缀的字面量，取自 `[sources]` 的后缀表）即判红，只允许出现在 `sources`／`ingest` 的适配器里 | 依据：rf-260 的注释曾写「某文件:行号」三处，`check_architecture`、`doc_drift`、`traces` 全绿 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -54,6 +52,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0`（含三千余条单元用例）在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 调查计划（需要一台 Windows）：先量串行全套在该 runner 上的真实耗时，再以 `-n 2` 跑一层用例子集并开 `-v --timeout` 定位停在哪个用例；重点怀疑**嵌套进程池**——`lib/pdf_pages.py` 在 xdist worker 里再开 `ProcessPoolExecutor`，而 Windows 只有 spawn，worker 内部的池会重新导入主模块，`lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 又都是 POSIX-only。候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时直接返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起 | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | **待处理** |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、解到临时目录、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`），该 job 的交付会真的跑一次阅读侧校验。本机仍缺 jar：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），且无 java 运行时、无 sudo 可装，所以本机的验收条件不变——装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | **待处理** |
+
+| rf-267 | **追踪编号出现在工具链源码里**：`src/python` 的 docstring 有 14 处 `rf-N`／`plan-N`（`manuscript/diagram_assets.py`、`render/pdf_split.py`、`render/verify_pdf.py`、`audit/perf_baseline.py`、`audit/stability.py`、`audit/doc_drift.py`、`audit/crossrefs.py`、`lib/svgfigures.py`、`lib/figurequality.py`、`lib/_mdfigures.py`），而 `CLAUDE.md` 规定编号只属于两份台账；`audit/traces.py` 没有这条模式，所以一直绿着 | 给 `traces.py` 加一条 `rf-\d+|plan-\d+` 判据（`docs/managements/` 的两份台账与归档豁免），再把 14 处改成描述当前状态的句子——先有判据再有清理，否则同一类注释会再长回来 | 依据：`grep -rn 'rf-[0-9]\|plan-[0-9]' src/python` 14 处，`traces.py` 全绿 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -79,6 +79,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-263 | **图里被框宽切断的名字，只有人工判据能看见**：`ValueInt`、`ColverResolver`、`TableFiltr`、`Colle`、`Isolat` 这类是盒子比名字窄、把标识符切掉半截，读者看到一个源码里不存在的名字；`audit/figure_members.py` 的正式判据只认「调用／成员／长反引号」三种形状，切半截的名字三种都不算，门禁一直绿着。本书当前宽判据（围栏里任一驼峰词不在树中）55 张图 113 个名字，其中 16 个是真错、10 张需重画，都是靠人工扫出来的 | 把宽判据做成门禁：`figure_members --wide` 判「围栏里任一驼峰词不在树中」，配 `baselines/figure-wide.json` 棘轮（只许降）；并对「盒宽切断」单独报一类（同一行里前缀在树中存在、整词不存在），生成侧写图时按整词宽度定盒宽 | 依据：rf-245 收口时逐名核对，`ValueInteger`/`ColumnResolver`/`TableFilter` 与 `ValueInt`/`ColverResolver`/`TableFiltr` 成对出现 · 已修复：宽判据落地为门禁。`lib/_mdfigures.wide_names`（`HUMPED_RE`：带内大写的词，反引号与否都算；全大写的词是图的用词，不是名字）与它唯一的读者一起存在；`audit/figure_members.py --wide` 出每章读数与逐图行，并把树里没有的名字分成两类——树中有标识符以它开头（≥5 字、大小写敏感）的记 `truncated`，其余记 `absent`，`--json` 里两列分开；前缀读数（`figure_members.prefix_cuts`）补上驼峰形状看不见的那一类残片——凡 ≥5 字符、树不拼写、恰是树里某个标识符开头、且紧贴框墙的词都读作 `truncated`，与驼峰词取并集后再分类。`baselines/figure-wide.json` 按每文件 `{wide, truncated}` 棘轮，两项都只许降；`--wide --gate` 任一上涨即判红，`--wide --update-baseline` 写回（`_baseline.save_at`，`gate=figure_wide`、`kind=counts`、`keyed_by=manuscript-path`），已登记为内容门禁的 `figure_wide` 步骤，`manuscript/baselines.py` 认领该文件。实测量：504 张图 16 个名字、其中被盒宽切断 7 个（ch4-5 5/2、ch6-3 2/1、ch7 3/0、ch8 5/3、ch9-10 1/1），存量全部入账。前缀读数把「贴着框墙的残片」也读进来，并要求紧贴框墙，`FOOTER`、`Fletcher`、`Algorithm`、`Alter`、`customer` 这类完整标签不再误记为切断——`Colle`、`Isolat` 这类没有内层大写的残片原先既不在 `wide` 也不在 `truncated` 里，现在读作 `truncated`。能见度仍有下限，写在这里免得当成判全了：残片要≥5 字符、且必须是**树里有的**标识符的开头，所以全大写常量被切断（`BRUTE_FORCE` 切出的 `BRUTE`）仍看不见——树没拼过那个名字，就无从证明它被切过。生成侧：`manuscript/repair_boxes.py` 的候选列遇到词内列改取整词边界（`_cuts_word`：取候选列之后第一个不落在任何一行名字内部的词尾），ch6-3 图 6-78 那处落在 `BRUTE_FORCE` 中间的候选列 36 不再出现，改报 43（整词边界）；那处最终没有能消掉歪框的边，一列也不写回。用例：`test_audit_figure_members.py` 的宽判据一组（宽形状、截断与不存在分家、前缀读数看见没有内层大写的残片、前缀不中不报、全大写词只在真当前缀时才报、棘轮涨红跌绿、两类各自棘轮、空树拒入基线、无树不判、示意图不判）、`test_manuscript_repair_boxes.py` 一组（词内列不作候选、切名字的边推到整词边界、所选列不在任何一行的名字内部、干净且含名字的框不动、只报拒不修的围栏照样出行并计数） |
+| rf-266 | **工具链的注释里能写被分析源码树的专名，架构门禁看不见**：`book_vocabulary` 只声明书与包前缀，`check_architecture` 判的是这两类词；而「工具链不认识具体源码树」的约束同样落在注释上——本次 rf-260 的注释一句话里点了三个上游文件名与行号，门禁全绿。后果是通用工具链的说明开始只对一棵树成立，换一本书这句话就是错的 | 在 `book.toml [toolchain]` 之外补一档判据：`check_architecture` 扫 `src/python/` 的注释与 docstring，命中源码树里的文件专名（`.java`／`.py` 等后缀的字面量，取自 `[sources]` 的后缀表）即判红，只允许出现在 `sources`／`ingest` 的适配器里 | 依据：rf-260 的注释曾写「某文件:行号」三处，`check_architecture`、`doc_drift`、`traces` 全绿 · 已修复：`check_architecture` 新增 `SOURCEFILE` 判据（`source_file_problems`）：扫 `src/python` 每个文件的注释（tokenize）与 docstring（ast），命中带 `[sources].suffixes` 字面文件名的行即判红，后缀只算书在`[sources].languages` 里声明的语种（没声明语种的书一条也不禁）；`ingest/languages/` 的适配器读的就是那棵树，除外；仓库自己持有的同名文件不算（`.py` 语种的书不会把工具链模块名当成地名；自有文件按模块自身位置取 `src/`、`scripts/`、`.githooks/`，测试的样本树仍是别人的树，不在豁免内）。实测命中 28 处（`Widget.java`／`File.java`／`ClassName.java`／`A.java` 等占位名），逐条改写为不含文件名的写法（`<路径>:行` 形状），只有 `ingest/languages/` 两处保留。用例：`test_audit_check_architecture.py` 新增 `SourceFileNameTest` 六条（注释命中、docstring 命中、适配器放行、未声明后缀忽略、仓库自有文件不算、无声明语种不禁）、`ToolchainOwnFilesTest` 两条（`src/test/` 下独有的文件算自有、本仓库没有的名字照旧判红，均在夹具书上问）与 `check()` 接线一条；`testplan.md` 架构约束行与 `technical.md` C-13 同步登记 |
 | rf-260 | **提案取的是「声明行的外壳」，运用于调用散落全文件的图时会得到整文件区间**：`--propose` 以「声明了最多被点名成员的那个文件」为准，区间取这些声明行的最小外壳。图里点的是若干次调用、散在整个文件里时，外壳就是整文件，而 `省略：` 行随后把几百个成员逐一列出——看似满足门禁，实则一条出处什么也没说。实测 11 条候选里 10 条被人工否掉：`FileStore.java:474-2340` 带 218 条省略（A-11 只画一次后台写）、`MVMap.java:827-1940` 带 113 条（4-31 画自旋/升级梯）、`TransactionMap.java:41-248` 带 26 条（5-19 画三段删除），另有三条落在单行注释或单行字段上（`Optimizer.java:99-99`、`Page.java:39-39`、`TransactionMap.java:573-573`） | 给候选加两道否决：一是省略数与图上点名数之比（或绝对上限）超过阈值就不算候选；二是外壳宽度超过被点名声明自身跨度的倍数就不算候选。两者都不满足时退回 `示意：`，而不是拿整文件区间交差；阈值进配置，与 `--propose` 同处，`--apply` 只接受通过的候选 | 依据：2026-12-09 逐章应用提案时的人工复核（11 条候选，保留 1 条） | 已修复：`--propose` 的两道否决（省略数／点名数比、外壳宽度／点名数比）分别判 `省略过多`、`跨度过宽`，阈值取 `base.json [toolchain]` 的 1.5 与 10，`--apply` 只写通过的候选；实测 24 个候选降到 7 个，11 条人工复核样本全部落入否决类 |
 | rf-265 | **一块画没有任何图注，且它的事实是邻图的真子集**：`ch7` §7.3.3 的 `prepareLocal` 缓存决策草图（`源：SessionLocal.java:652-692`）没有图注点名，最近的是图 7-36「`prepareLocal()` 中的缓存逻辑展开为完整的决策流程」，而 7-36 的资产画的已是七步决策流（覆盖该草图的事实）| 二选一：删掉草图（事实是 7-36 的真子集，不丢信息），或给它一个新的图号并整章重编号；前者便宜、后者保住三层结构的画法 | 依据：`_mdfigures` 归属判定 + 7-36 资产逐行对照 | 已修复：草图取得图 7-33，其后整章 +1（现最大 7-80），48 图号/102 引用/38 围栏 id/36 资产随迁，ch7 stale 资产 23→0，内容门禁与 `figure_members` 全绿 |
 | rf-264 | **围栏没有稳定身份，重构只能按偏移量搬**：有图注的画能以「图 7-29」被指认，没有图注的围栏（`rf-246` 里那 11 块）只能靠行号与 `<!-- ascii-fallback -->` 这类共享标记定位，而该标记在 `ch7` 有 47 处——等于没有锚点。后果是每次搬动都让其余行号作废：四格轮转的脚本连续三次锚点失败，改法只能是逐块按内容定位、每步重读校验。位置身份没有与内容身份对称的东西：`plan-52` 给图内容做了 `source_digest`（按内容认身份），围栏的位置身份则缺 `rf-246` 那种多块搬动的可重放操作 | 给每块 `text` 围栏一个稳定 id：有图注的用图号，没有图注的由生成侧写入内容寻址标记（如 `<!-- 围栏 ch7:prepareLocal-决策 -->`），搬动、合并、删除都以 id 表达；配套一条校验「重构后每块 id 恰好出现一次」，并在 `manuscript/` 加一个只做搬动的工具动词（不碰内容），使这类操作可重放、可验证，不再写一次性偏移脚本 | 依据：`ch7` 无主围栏 11 → 1 的收口过程里，四格轮转脚本三次锚点失败；`<!-- ascii-fallback -->` 在 `ch7` 计 47 处 | 已修复：`fence_ids` 步骤进内容门禁（`manuscript/fence_ids.py --check`，每块恰好一行），`test_manuscript_fence_ids.py` 15 条（写入/校验/重编同步/按 id 搬动/命令行），手稿 19 个文件全绿 |

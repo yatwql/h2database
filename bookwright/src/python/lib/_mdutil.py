@@ -49,7 +49,7 @@ FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
 # A caption may carry a parenthetical *after* the bold title
-# (`**图 1-1: 标题**（见 Widget.java:12-34）`), so the tail is part of the shape.
+# (`**图 1-1: 标题**（见 <路径>:12-34）`), so the tail is part of the shape.
 FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID})[:：]\s*(.+?)\*\*(.*)$")
 FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
 # The same prefix, scanned across a whole document: the counters work on the file,
@@ -66,7 +66,7 @@ FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
 FENCE_LINE_RE = re.compile(r"^```")
 
 
-# Source coordinates are written `Widget.java:12`. The shape lives here for the
+# Source coordinates are written `<路径>:12`. The shape lives here for the
 # same reason the figure shape does: the counters in cover, balance, book_quality,
 # prose_quality and smart must not each keep matching one hard-coded suffix. The
 # three views of it are `source_ref_re` (prose), `source_span_re` (a cited span) and
@@ -83,7 +83,7 @@ def source_suffixes_re(suffixes: tuple[str, ...]) -> str:
 
 @functools.lru_cache(maxsize=8)
 def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
-    """`Class.java:12` shaped references, for the suffixes a book declares.
+    """`Class:12` shaped references, for the suffixes a book declares.
 
     Built from the configured suffixes rather than a literal: a gate must not
     keep counting `.java:` after the analysed tree became C or Rust.
@@ -93,7 +93,7 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 
 @functools.lru_cache(maxsize=8)
 def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
-    """A cited span: `path/File.java:12`, or `File.java:12-20` for a range.
+    """A cited span: `path/File:12`, or `File:12-20` for a range.
 
     A path is allowed here and not in `source_ref_re`, because a citation names the
     file it quotes while a coordinate in prose names the type; both end at the line
@@ -107,7 +107,7 @@ def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 
 @functools.lru_cache(maxsize=8)
 def excerpt_head_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
-    """The comment line that titles a quoted excerpt: `// File.java:12-20`.
+    """The comment line that titles a quoted excerpt: `// File:12-20`.
 
     `lib/_excerpt.py` writes this line into a generated chapter; the manuscript check
     and the depth audit read it back, so the writer and both readers share the shape.

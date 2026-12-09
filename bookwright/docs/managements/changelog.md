@@ -11,6 +11,23 @@
 
 ### 新增
 
+- 图的宽判据成门禁：`audit/figure_members.py --wide` 把围栏里的词按两条读法并起来查源码树的词表
+  （词表与文件后缀都读 `[sources]`，换一门语言的书不改代码）：其一是带内大写、不是全大写的词（反引
+  号与否、是不是调用都算；`MVCC`、`ACTIVE` 这类是图的用词，不是名字）；其二是前缀读数——围栏里任一个
+  ≥5 字符、树不拼写却恰好是树里某个标识符开头、且紧贴框墙的词（完整标签不算），`Colle` 切自 `Collection`、`Isolat` 切自
+  `Isolation` 这种没有内层大写的残片只有它看得见。减去树里已有的词后分两类：树中有标识符以它开头
+  的记 `truncated`（盒子比名字窄，读者看到源码里不存在的名字），其余记 `absent`；读数按
+  `baselines/figure-wide.json` 的每文件 `{wide, truncated}` 棘轮，两项都只许降，`--wide --gate`
+  任一上涨即判红（`figure_wide` 步骤进内容门禁，`--wide --update-baseline` 写回；两个开关都要
+  `--wide` 同行，且不能同时给；读不到源码树时不判——空词表会把图上每个名字都报成不存在）。
+  这本书重记后的读数是宽 21 个、其中被盒宽切断 12 个。
+- 修框不再造出半个名字：`manuscript/repair_boxes.py` 的候选列遇到词内列改取整词边界（`_cuts_word`，
+  取该列之后第一个不落在任何一行名字内部的词尾），会切断标识符的那种“修边”找不到可站列时不写回，
+  并在 `--json` 的 `refused` 里报出来。
+- 架构门禁看得见注释里的源码树文件名：`check_architecture` 的 `SOURCEFILE` 判据扫
+  `src/python` 全部注释与 docstring，命中带 `[sources].suffixes` 字面文件名的行即判红（后缀只算书
+  声明的语种，只有 `ingest/languages/` 的适配器例外；本仓库自己的文件不算——按模块自身位置取
+  `src/`、`scripts/`、`.githooks/`，测试用的样本树仍是别人的树，不在此列）。
 - 图的重生成：`manuscript/diagram_assets.py --regenerate [--target] [--form svg|ascii]`，两种形态共用
   `lib/_mdfigures.owned_fence(caption)` 定位围栏；ascii 侧把图重锚回图注之下并保留图片行与兜底标记，
   改动一次生成器即可整批重写，跳过项带原因（`plan-42`）。
@@ -31,8 +48,6 @@
 
 ### 修复
 
-- 删掉一段没人读的判据：`lib/_mdfigures` 里提前写下的宽形式读音（`HUMPED_RE`、`wide_names`）
-  已从工具链移除，它与使用它的门禁同一次改动再进来。
 - `audit/figure_facts.py` 会报基线自身的前后矛盾：分章计数与 `figures` 名单合计不等时判红，
   不再让一份重编图后只对一半的账本当绿。
 - `lib/fenceids` 按 id 找围栏时删掉一个与 `full_id()` 重复的条件。

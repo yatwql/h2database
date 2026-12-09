@@ -95,7 +95,7 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         known = set()
         for value in facts.values():
             known.update(DIGITS_RE.findall(str(value)))
-        # A digit inside a source coordinate is the anchor, not a claim: `Page.java:382`
+        # A digit inside a source coordinate is the anchor, not a claim: `Page:382`
         # carries 382 the facts never listed, and the manuscript is the reader's pointer to
         # the code. The anchor is checked where it belongs (the proposal valve).
         try:

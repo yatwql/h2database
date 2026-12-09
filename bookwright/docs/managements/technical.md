@@ -605,6 +605,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围） |
 | C-11 | 文档引用的路径、脚本、版本必须与仓库一致 | 文档漂移比缺文档更有害 | `doc_drift`、`version_consistency` |
 | C-12 | 编排层每个判定步骤（`verify` 组）都要在质量清单登记；清单点名的脚本必须在编排层接线 | 未登记的判据等于不存在；build/deliver/report 组是流水线位置，不占质量表 | `gate_trace` |
+| C-13 | 注释与 docstring 不得点出被分析源码树的文件名（后缀取自 `[sources]`，只算书声明的语种） | 一句话只对一棵树成立，换一本书就是错的；注释既不进标识符检查也不进词表检查 | `check_architecture` 的 `source_file_problems`（`ingest/languages/` 的适配器除外；仓库自己持有的同名文件不算） |
 
 ## 6. 关键设计决策
 

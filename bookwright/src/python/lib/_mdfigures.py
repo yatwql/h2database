@@ -31,7 +31,7 @@ IMAGE_FIGURE_RE = _mdutil.IMAGE_FIGURE_RE
 CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 ASCII_MARK = "<!-- ascii-fallback -->"
 
-# A figure's provenance line, `<!-- 源：pkg/Type.java:1234-1290 -->`: the source range the
+# A figure's provenance line, `<!-- 源：<路径>:1234-1290 -->`: the source range the
 # drawing renders. The figure gate judges it and the asset writer emits it, so the shape
 # has one home — here, beside the other lines a figure is made of.
 SOURCE_TAG_RE = re.compile(
@@ -328,7 +328,7 @@ def statement_row(line: str) -> bool:
 
     The provenance tag and the `省略：…` line sit inside the fence so a reader meets them
     beside the drawing, but they are not part of the picture: rendered into an asset they
-    become a label that says `源：pkg/A.java:4-9` in the middle of the figure. Both sides
+    become a label that says `源：<路径>:4-9` in the middle of the figure. Both sides
     of the asset comparison drop these rows, so a rewrite of the block cannot put them
     out of step with the asset drawn from it.
     """
@@ -455,6 +455,31 @@ def asserted_names(body: list[str]) -> set[str]:
     return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
 
 
+# The wider shape the box-width reading of `audit/figure_members.py --wide` looks for: any
+# word that carries an inner capital, backticked or not, called or not. A box drawn one
+# column too narrow cuts an identifier in half — a longer name loses its tail — and the
+# three shapes above cannot see it: a half name is neither a call nor a dotted member, and
+# a backticked one is rare in a box. This is the shape that catches it.
+HUMPED_RE = re.compile(r"\b[A-Za-z_$][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*\b")
+
+
+def wide_names(body: list[str]) -> set[str]:
+    """Every humped name a drawing names, backticked or not — the box-width criterion.
+
+    The same statement rows are not read, for the same reason: a name inside `源：` is the
+    tag vouching for itself. A humped word is not yet a name, and three filters are what
+    separate the two: an all-caps word is a word the drawing says (`MVCC`, `SQL`, `ACTIVE`)
+    rather than a declaration of the tree, a service word is layout, and a word of three
+    characters or less is no identifier. Only a mixed-case name survives all three — the
+    "inner capital" the criterion is named for.
+    """
+    text = "\n".join(row for row in body if not statement_row(row))
+    found = set(HUMPED_RE.findall(text))
+    return {
+        name for name in found if not name.isupper() and name not in NOT_A_NAME and len(name) > 3
+    }
+
+
 # Why the text around a figure does not name one range: two coordinates is a choice a
 # writer makes, none is nothing to write. The words are the report's words.
 CANDIDATE_MANY = "多候选"
@@ -487,8 +512,8 @@ def candidate_range(
     """The one source range the text around a figure states, or why there is none.
 
     Three places are read, and only these: the caption (it often carries
-    `（见 Widget.java:12-34）`), the paragraph immediately above the caption (where a
-    writer puts "…见 `Widget.java:12-34`。" — the picture line and its marker leave no
+    `（见 <路径>:12-34）`), the paragraph immediately above the caption (where a
+    writer puts "…见 `<路径>:12-34`。" — the picture line and its marker leave no
     prose between the caption and the fence), and the prose between the caption and the
     fence. A place that names two coordinates is reported as `多候选`, and so are two
     places that name different ones: which range the drawing renders is a decision, and
@@ -522,7 +547,7 @@ def candidate_range(
 
 
 def _coordinates(text: str, pattern: re.Pattern[str]) -> list[tuple[str, int, int]]:
-    """Every `Widget.java:12`/`Widget.java:12-20` in a piece of text, in reading order."""
+    """Every `<路径>:12`/`<路径>:12-20` in a piece of text, in reading order."""
     out: list[tuple[str, int, int]] = []
     for found in pattern.finditer(text):
         start = int(found.group("start"))
@@ -710,7 +735,7 @@ def figure_fence_end(lines: list[str], start: int) -> int | None:
 
 # ── 写围栏：声明行由生成器给出，不靠人写对 ────────────────────────────────────
 # A row a person writes about a figure is a claim nobody re-derives: a drawing once
-# carried a `源：A.java:82-82` that rendered no part of it and passed every gate, because a
+# carried a `源：<路径>:82-82` that rendered no part of it and passed every gate, because a
 # tag on it only had to *exist*. The writer now states the row from what it knows
 # and the two shapes it knows are these.
 SKETCH_NOTE = "（示意画法，不渲染单一源码声明）"

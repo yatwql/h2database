@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source freshness check — detect stale ClassName.java:lineno references in documentation.
+"""Source freshness check — detect stale source coordinates (`ClassName:lineno`) in documentation.
 
 Scans all bookwright/ch*.md files for source file references, resolves them against
 the configured source root, and reports:
@@ -84,10 +84,10 @@ def scanned_chapter_files() -> list[str]:
     return _config.chapter_names(include_cover=False)
 
 
-# Pattern: ClassName.java:lineno (also captures start of range ClassName.java:start-end)
+# Pattern: ClassName:lineno (also captures start of range ClassName:start-end)
 @functools.lru_cache(maxsize=4)
 def ref_re(source_suffixes: tuple[str, ...]) -> re.Pattern:
-    """`Class.java:12` shaped references, for the suffixes a book declares."""
+    """`Class:12` shaped references, for the suffixes a book declares."""
     return _mdutil.source_ref_re(source_suffixes)
 
 
@@ -95,7 +95,7 @@ def ref_re(source_suffixes: tuple[str, ...]) -> re.Pattern:
 # Data types
 # ---------------------------------------------------------------------------
 class Reference(NamedTuple):
-    """A single ClassName.java:lineno reference found in documentation."""
+    """A single source coordinate (`ClassName:lineno`) found in documentation."""
 
     doc_file: str  # e.g. 'ch1-overview.md'
     doc_line: int  # 1-based line number in the doc file
@@ -179,7 +179,7 @@ def build_class_index(source_dir: str | None = None) -> dict:
 
 
 def extract_references(chapter_files: list[str] | None = None, docs_dir: str | None = None) -> list:
-    """Parse all chapter files for ClassName.java:lineno refs outside code fences."""
+    """Parse all chapter files for source coordinates outside code fences."""
     refs: list = []
     for ch_name in chapter_files or scanned_chapter_files():
         ch_path = os.path.join(docs_dir or _config.MANUSCRIPT_DIR, ch_name)

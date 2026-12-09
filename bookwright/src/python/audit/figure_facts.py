@@ -7,7 +7,7 @@ Shape gates cannot see that — they check where the figure sits, not what it sa
 so a figure can lose half its source and still pass every check. This one answers
 the content question:
 
-    <!-- 源：pkg/Type.java:1234-1290 -->
+    <!-- 源：<路径>:1234-1290 -->
 
 The tag names the exact line range the figure renders. Every field and method
 declared in that range must appear in the figure text, or be listed on an

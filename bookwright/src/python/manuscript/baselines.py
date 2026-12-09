@@ -69,8 +69,14 @@ KNOWN = {
         "audit/content_contract.py",
         "正文图引用不写「如图 X-M 所示」的存量，每文件计数（棘轮，只许降）",
     ),
+    "figure-wide.json": (
+        "audit/figure_members.py",
+        "宽判据：图里树中没有的驼峰词，及其中被盒子切断的名字，每文件计数（棘轮，只许降）",
+    ),
     "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
+    "cjk-spacing.json": ("render/verify_pdf.py", "每版接受的 PDF 汉字间插空格比，棘轮只许收紧"),
+    "prose_chapters.json": ("audit/prose_quality.py", "每章长句比的记录值，用来发现一章突然变难读"),
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
@@ -102,26 +108,30 @@ def _stamp(value) -> str:
     return str(value or "?")
 
 
+def _sections(payload: dict) -> list[dict | list | None]:
+    """The containers a per-entry baseline may keep its rows in.
+
+    The shapes are flat on the surface and named by what the owning gate measures: a
+    volume ledger by manuscript file, a timing series by step, a reader-side ratchet by
+    chapter, a spacing record by edition. Reading only `files` reported three of them as
+    empty ledgers, so every reader counts from this one list.
+    """
+    return [
+        payload.get("files"),
+        (payload.get("manuscript") or {}).get("files"),
+        payload.get("steps"),
+        payload.get("chapters"),
+        payload.get("editions"),
+        payload.get("artifacts"),
+    ]
+
+
 def _count(payload: dict, shape: str) -> int | None:
     """Entry count for one shape: accepted keys, per-file counts, or measured records."""
     if shape == "accepted":
         return len(payload.get("accepted") or [])
-    if shape == "counts":
-        # a volume ledger keys its rows by manuscript file, one level down: the counts
-        # shape is not always flat, and reading only the top level reported a full
-        # ledger as empty
-        files = payload.get("files") or (payload.get("manuscript") or {}).get("files")
-        return len(files or {})
-    if shape == "records":
-        # a measured series names its rows by what the gate measures: a timing series by
-        # step, a volume ledger by file, a reader-side ratchet by chapter
-        for section in (
-            payload.get("steps"),
-            (payload.get("manuscript") or {}).get("files"),
-            payload.get("chapters"),
-            payload.get("editions"),
-            payload.get("artifacts"),
-        ):
+    if shape in ("counts", "records"):
+        for section in _sections(payload):
             if section:
                 return len(section)
         return 0
@@ -161,7 +171,15 @@ def _row(name: str, folder: str) -> dict:
 # A ratchet that starts clean is meant to stay clean: the file exists so the gate can
 # prove it was measured, not because it has something in it. "Empty; delete it" is the
 # right advice for an acceptance list nobody has filled in, and the wrong advice here.
-EMPTY_IS_CLEAN = {"coverage.json", "order.json", "source-symbols.json"}
+# A book whose manuscript draws no figure measures nothing at all, and `{"files": {}}` is
+# that book's correct reading, not a ledger somebody forgot to fill.
+EMPTY_IS_CLEAN = {
+    "coverage.json",
+    "order.json",
+    "source-symbols.json",
+    "test-redundancy.json",
+    "figure-wide.json",
+}
 
 
 def rows() -> list[dict]:

@@ -236,7 +236,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             index += 1
             continue
         # an excerpt announces itself either above the fence (prose line with a
-        # coordinate) or as the fence's first line (`// File.java:1-2`)
+        # coordinate) or as the fence's first line (`// File:1-2`)
         above = any(ref_re.search(raw) for raw in lines[max(0, index - 4) : index])
         inside = index + 1 < len(lines) and bool(ref_re.search(lines[index + 1]))
         header = above or inside

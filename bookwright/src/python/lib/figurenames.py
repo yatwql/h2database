@@ -69,12 +69,18 @@ def source_names(roots: list[str]) -> set[str]:
     The vocabulary, not the declaration table. A drawing naming `FileChannel` is claiming
     the book's code uses it, and the code does — the question here is whether a name
     exists in this tree at all, not where it is declared.
+
+    Which files are source files is what `[sources]` says: the suffixes of the languages
+    the book declares, read here rather than assumed. A module that decided one suffix was
+    *the* source suffix would read nothing in a tree of any other language, and an empty
+    vocabulary calls every name a drawing asserts absent.
     """
+    suffixes = tuple(_config.source_suffixes())
     names: set[str] = set()
     for root in roots:
         for folder, _dirs, files in os.walk(root):
             for name in files:
-                if not name.endswith(".java"):
+                if not name.endswith(suffixes):
                     continue
                 path = os.path.join(folder, name)
                 try:
@@ -90,7 +96,7 @@ def source_names(roots: list[str]) -> set[str]:
 def file_index(roots: list[str]) -> dict[str, list[str]]:
     """Basename -> every file one of the source roots carries under it.
 
-    A tag names a file the way the prose does (`Plan.java:22`), so a reader of a tag has
+    A tag names a file the way the prose does (`Plan:22`), so a reader of a tag has
     to turn that name into a path; the walk happens once per run because every untraced
     figure would otherwise repeat it. The same index answers the other half of the
     question — which type a name is and what file declares it (`named_types`) — because
@@ -115,10 +121,10 @@ def named_types(
     A fence names a type by writing it in one of the shapes `_mdfigures.asserted_names`
     collects — a call, a qualified `Type.member`, a backticked camelCase name — and the
     declaration index says whether the name is a type at all: `Widget` is looked up as
-    `Widget.java` in the index, and that file is read for its
-    `class`/`interface`/`enum`/`record` line. A name with no such file, or one whose file
-    declares something else, is not a declared type: a page label, a column header and an
-    example object are not, and counting them would invent a finding. A type that is only
+    that identifier plus one of the tree's suffixes, and the file carrying it is read for
+    its `class`/`interface`/`enum`/`record` line. A name with no such file, or one whose
+    file declares something else, is not a declared type: a page label, a column header and
+    an example object are not, and counting them would invent a finding. A type that is only
     *mentioned* — `TableFilter[] filters` in a rendered signature — is not one of those
     shapes either, which is the difference between a drawing that spans two types and a
     drawing of one type that cites another.
@@ -161,6 +167,10 @@ class SourceTree:
         check a name against, and an empty vocabulary would call every name absent. `None`
         says "no tree": each caller reports that in its own words instead of accusing the
         drawing of naming something that is not there.
+
+        A tree whose files the declared languages cannot read is the same case: it names
+        nothing, so there is nothing to check against. Returning it would let a `[sources]`
+        that matches no file accuse the manuscript of naming members the tree lacks.
         """
         try:
             roots = [
@@ -171,7 +181,10 @@ class SourceTree:
         except (_config.ConfigError, KeyError, TypeError):
             return None
         readable = [root for root in roots if os.path.isdir(root)]
-        return cls(readable) if readable else None
+        if not readable:
+            return None
+        tree = cls(readable)
+        return tree if tree.names else None
 
     def absent(self, body: list[str]) -> list[str]:
         """The names a drawing asserts that this tree never spells, in order.
