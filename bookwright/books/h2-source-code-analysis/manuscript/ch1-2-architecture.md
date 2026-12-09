@@ -940,7 +940,7 @@ public final class Engine {
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-如图 2-6 所示，Engine 这一层的类结构。唯一的 Engine 单例持有 `ENGINE_LOCK` 与 `databaseMap`。`openSession` 是打开数据库的入口。
+如图 2-6 所示，Engine 这一层的类结构。Engine 单例用它持有的 `DATABASES`（`HashMap<String, DatabaseHolder>`）登记每个打开的数据库。`openSession` 是打开数据库的入口。
 
 
 **图 2-6: Engine 层类层次结构**

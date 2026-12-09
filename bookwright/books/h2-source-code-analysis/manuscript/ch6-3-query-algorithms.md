@@ -825,7 +825,7 @@ Optimizer.calculateBestPlan() 决策树：
 
   触发时机             操作          目的
   ──────────────────────────────────────────────────
-  每代 (6.1-500)         shuffleTwo    局部搜索优化
+  每代（第 1–500 代）    shuffleTwo    局部搜索优化
   每 128 代            shuffleAll    跳出局部最优
 
   如果没有 shuffleAll:

@@ -572,7 +572,6 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 如图 3-12 所示，`commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
 
-  JdbcConnection.prepareStatement(sql)
 **图 3-12: 命令缓存与重新编译机制**
 
 
@@ -581,6 +580,7 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 ```text
 <!-- 示意：命令缓存的命中与重编译分支（运行时行为） -->
+  JdbcConnection.prepareStatement(sql)
        │
        ▼
   ┌─────────────────────────────┐

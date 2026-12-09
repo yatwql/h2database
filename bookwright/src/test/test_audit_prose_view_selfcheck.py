@@ -62,9 +62,7 @@ class ProseViewSelfCheckTest(unittest.TestCase):
     def test_a_caption_and_a_picture_line_are_not_a_citation(self):
         self.write_structure_only()
         # the fixture module is loaded dynamically, so its return type is widened here
-        findings: list[dict] = list(
-            self.contract.citation_problems(self.contract.figures())
-        )
+        findings: list[dict] = list(self.contract.citation_problems(self.contract.figures()))
         uncited = [(int(item["chapter"]), int(item["number"])) for item in findings]
         mine = sorted(pair for pair in uncited if pair[0] == 1)
         self.assertEqual(
@@ -84,7 +82,9 @@ class ProseViewSelfCheckTest(unittest.TestCase):
         self.write_structure_only()
         metrics = self.prose.measure()["per_file"]
         chapter = metrics[os.path.basename(self.chapter)]
-        self.assertEqual(chapter["sentences"], 0, "captions, picture lines and fences are not sentences")
+        self.assertEqual(
+            chapter["sentences"], 0, "captions, picture lines and fences are not sentences"
+        )
 
     def test_a_drawing_does_not_trip_the_style_rules(self):
         self.write_structure_only()

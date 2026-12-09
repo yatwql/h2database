@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 261`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-259，
+> **编号源**：`rf-next = 262`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-259，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -79,6 +79,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-261 | **图注把一幅图切成两半的第二种形态：入口行落在围栏外**：`ch3` 的图 3-12 首行 `JdbcConnection.prepareStatement(sql)` 停在图注上方两行，围栏从 `│`／`▼` 开始，于是成品图（`fig-3-12.svg`）从流程中间起画，入口当散文印出来；形状门禁看不见——资产正是与那块被截断的围栏比对的 | 判据补一层：图注与它认领的围栏之间若还有非空、非图片、非标记的正文行，且该行与围栏首行构成缩进连续的图形，即判「切图」；本例的修法是把入口行移进围栏并重渲资产 | 依据：复审对 `ch3` 图 3-12 逐行核对，并与 `fig-3-12.svg` 的首个文本块比对（`│`、`▼`、`┌…┐`） | 已修复 |
 | rf-259 | **图的配对有三套判据，同一份手稿可以同时满足一个、违反另一个**：`lib/_mdfigures.owned_fence` 只向下找围栏；`audit/content_contract._attachment_gap` 明确接受「先画后注」；`lib/figurequality.pairs()` 按「图注 → 图片行 → 兜底标记 → 围栏」邻接配对。第三方是图片资产的字节：`diagram_assets --check` 报 110 个 stale 资产而无门禁因此判红，所以「挪图注」今天无法被验证。`ch7` 的 14 个无主 `text` 围栏全是画、没有一个是清单，其中 12 个有图注但图注在画下方，而把图注上移会挂上错的图：`fig-7-5.svg` 逐字节渲染的是 L313 那块围栏（不是 L266），`fig-7-19.svg` 渲染的是 L959（不是 L1076），标题相同只是措辞巧合 | 把方向纳入同一判据：`owned_fence` 在「该图注不带图片行，或它的图片资产渲染的就是上方那块围栏」时向上认领，窗口与阈值沿用现有常量；把资产字节作为配对的证据之一（`drift()` 已有比较，只是没进档位）；三处读者共用一个「谁拥有哪块围栏」的答案，而不是各写一套 | 逐围栏核对与资产字节比对见 rf-246 的类 A／类 B；`diagram_assets.py --check` | **已修复**：`owned_fence` 双向认领（向上只在向下无果、且上方围栏未被别的图注认领、且图注无图片行或其资产渲染的就是上方那块时成立），`content_contract._attachment_gap` 与 `figurequality.pairs()` 都改问这一个谓词；`figure_assets --gate` 接入 `drift()`，存量按 `baselines/figure-assets.json` 逐文件棘轮 |
 | rf-258 | **`citation_problems()` 数的是文件里出现几次 `图 N-M`，而图片行 `![图 N-M: …](…)` 本身就是其中一次**：判据把「图注自身算一次」当作未被引用，于是每一张带图片行的图都天然满两次，对 572/573 张图结构性失效，只有纯 ASCII 的那一张可能被报出；按散文重数（围栏、图注、图片行、标题都不算散文）只报到 4 张：图 6-1、6-67、6-93、7-33 | 判据改读散文视图（本模块既有的 `prose_paragraphs()`），并按既有棘轮写法新增 `baselines/figure-citations.json`（每文件计数，只许降），`manuscript/baselines.py` 的 `KNOWN` 登记归属 `audit/content_contract.py` | 已修复 · 散文重数 4 → 0，11 个章节文件的基线全 0；`content_contract` 与 `test_audit_content_contract`（`CitationTest` 四条） |
 | rf-257 | **内容门禁的三处盲区**：①`audit/diagrams` 的 `WIDE_LINE` 把 `示意：`／`源：`／`省略：` 声明行也当图量宽度；②`manuscript/figure_provenance.py` 记录的 `caption_line`／`fence_line` 漂移无人判（`ch7` 20 条里 16 条错、`ch6-3` 5 条错 7 行）；③`audit/figure_facts` 只判图点名的成员是否存在，不判声明的区间里有没有它画的成员，跨类示意图挂一个单一区间出处因此全员放行 | ①声明行用 `_mdfigures` 的既有谓词摘出宽度判据；②新增 `--check`（实测 vs 记录）与 `--write`（表与 json 一次写回）；③声明区间内没有图所画成员时判 `UNRELATED_RANGE`，只判未声明 `示意：` 的图 | 已修复 · 三项各带用例：`figure_assets`、`figure_facts` 与 `test_audit_diagrams`、`test_manuscript_figure_provenance`、`test_audit_figure_facts` |

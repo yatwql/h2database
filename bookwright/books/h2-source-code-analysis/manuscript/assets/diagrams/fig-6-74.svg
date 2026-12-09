@@ -2,8 +2,8 @@
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">两种变异策略的搜索效率：</text>
-<text x="28.8" y="56">swapTwo</text>
-<text x="96" y="56">(交换突变):</text>
+<text x="28.8" y="56">shuffleTwo</text>
+<text x="121.2" y="56">(交换突变):</text>
 <text x="28.8" y="72">┌─────────────────────────────────────────────────────────────┐</text>
 <text x="28.8" y="88">│</text>
 <text x="54" y="88">操作:</text>
@@ -138,9 +138,10 @@
 <text x="205.2" y="568">操作</text>
 <text x="322.8" y="568">目的</text>
 <text x="28.8" y="584">──────────────────────────────────────────────────</text>
-<text x="28.8" y="600">每代</text>
-<text x="70.8" y="600">(6.1-500)</text>
-<text x="222" y="600">swapTwo</text>
+<text x="28.8" y="600">每代（第</text>
+<text x="104.4" y="600">1–500</text>
+<text x="154.8" y="600">代）</text>
+<text x="222" y="600">shuffleTwo</text>
 <text x="339.6" y="600">局部搜索优化</text>
 <text x="28.8" y="616">每</text>
 <text x="54" y="616">128</text>
@@ -151,11 +152,11 @@
 <text x="104.4" y="648">shuffleAll:</text>
 <text x="45.6" y="664">算法很容易在早期就收敛到局部最优</text>
 <text x="45.6" y="680">因为</text>
-<text x="87.6" y="680">swapTwo</text>
-<text x="154.8" y="680">只在当前排列附近搜索</text>
+<text x="87.6" y="680">shuffleTwo</text>
+<text x="180" y="680">只在当前排列附近搜索</text>
 <text x="45.6" y="696">无法探索远离当前解的新区域</text>
 <text x="28.8" y="728">如果没有</text>
-<text x="104.4" y="728">swapTwo:</text>
+<text x="104.4" y="728">shuffleTwo:</text>
 <text x="45.6" y="744">算法退化为纯随机搜索</text>
 <text x="45.6" y="760">每</text>
 <text x="70.8" y="760">128</text>
@@ -163,8 +164,8 @@
 <text x="45.6" y="776">浪费了"好排列共享良好顺序结构"的信息</text>
 <text x="28.8" y="808">协作效果:</text>
 <text x="45.6" y="824">大多数代:</text>
-<text x="129.6" y="824">swapTwo</text>
-<text x="196.8" y="824">精细调节</text>
+<text x="129.6" y="824">shuffleTwo</text>
+<text x="222" y="824">精细调节</text>
 <text x="45.6" y="840">偶尔:</text>
 <text x="129.6" y="840">shuffleAll</text>
 <text x="222" y="840">大范围跳跃</text>

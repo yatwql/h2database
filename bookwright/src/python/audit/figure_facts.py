@@ -312,10 +312,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.root:
-        # the fixtures and the multi-book cases name the book they mean; everything below
-        # reads the active book, so the switch happens once, here
+        # The fixtures and the multi-book cases name the book they mean. Binding the
+        # config explicitly is what makes the switch real: `reset(None)` only clears the
+        # active book and rebuilds it against the root discovered at import time.
         os.environ["BOOK_ROOT"] = os.path.abspath(args.root)
-        _config.reset()
+        _config.reset(_config.Config(os.path.abspath(args.root)))
 
     # One book at a time: what is judged is the active book's manuscripts, against the
     # active book's tree and its own ratchet list. Reading `books/*/manuscript` off the
