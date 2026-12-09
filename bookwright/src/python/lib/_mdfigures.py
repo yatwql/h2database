@@ -455,7 +455,6 @@ def asserted_names(body: list[str]) -> set[str]:
     return {name for name in found if name not in NOT_A_NAME and len(name) > 3}
 
 
-
 # Why the text around a figure does not name one range: two coordinates is a choice a
 # writer makes, none is nothing to write. The words are the report's words.
 CANDIDATE_MANY = "多候选"

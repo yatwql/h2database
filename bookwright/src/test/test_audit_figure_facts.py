@@ -232,9 +232,7 @@ class OneDrawingManyTypesTest(FigureFactsCase):
         }
         if figures is not None:
             payload["figures"] = figures
-        self.write(
-            "data/baselines/figure-ranges.json", json.dumps(payload, ensure_ascii=False)
-        )
+        self.write("data/baselines/figure-ranges.json", json.dumps(payload, ensure_ascii=False))
 
     def test_a_range_that_declares_what_the_drawing_shows_passes(self):
         self.manuscript("ch1-test.md", chapter("1-1", DRAWN_ONE_CLASS, "pkg/Widget.java:3-3"))
