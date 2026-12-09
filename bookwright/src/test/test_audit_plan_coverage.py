@@ -25,6 +25,7 @@ PLAN = """# 实施与维护计划
 ## 当前迭代待办
 ### P1 — 当前待办（立即执行）
 #### `plan-11` 多书并行维护
+**状态**：待办。
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
@@ -32,6 +33,7 @@ PLAN = """# 实施与维护计划
 **事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。
 ### P2 — 下一阶段就绪（条件满足即开工）
 #### `plan-4` 语言包
+**状态**：待办。
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
@@ -63,6 +65,21 @@ class PlanCoverageTest(unittest.TestCase):
 
     def test_a_consistent_plan_is_green(self):
         self.assertEqual(self.check(), [])
+
+    def test_an_item_marked_in_progress_is_clean(self):
+        # the fourth word: part of the work has landed, the rest is still open, and
+        # the row belongs in the queue either way
+        self.write_plan(PLAN.replace("**状态**：待办。", "**状态**：进行中。", 1))
+        self.assertEqual(self.check(), [])
+
+    def test_a_missing_status_line_is_reported(self):
+        self.write_plan(PLAN.replace("**状态**：待办。\n", "", 1))
+        self.assertTrue(any("缺少「状态」行" in p and "plan-11" in p for p in self.check()))
+
+    def test_a_completed_item_left_in_the_queue_is_reported(self):
+        found = PLAN.replace("**状态**：待办。", "**状态**：已完成。", 1)
+        self.write_plan(found)
+        self.assertTrue(any("plan-11" in p and "移进已完成" in p for p in self.check()))
 
     def test_a_design_directory_nobody_claims_is_reported(self):
         os.makedirs(os.path.join(self.tmp, "plan", "orphan-topic"))
@@ -253,6 +270,21 @@ class LedgerStatusTest(unittest.TestCase):
     def test_an_open_row_whose_status_says_open_is_clean(self):
         found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 待处理 |\n")
         self.assertEqual(found, [])
+
+    def test_an_open_row_marked_in_progress_is_clean(self):
+        # part of the work landed and the rest is open: the row stays in the queue, and
+        # reading 进行中 as a closed status would move a live finding out of it
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 进行中 |\n")
+        self.assertEqual(found, [])
+
+    def test_a_fixed_row_left_in_the_open_table_is_still_reported(self):
+        found = self.problems(
+            open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 进行中 |\n"
+            "| rf-8 | 某问题 | 改了 | 依据：读代码 | 已修复 |\n"
+        )
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-8", found[0])
+        self.assertIn("移进已修复", found[0])
 
     def test_a_bolded_status_cell_is_read_the_same_way(self):
         # the column is written both ways; a reader that knows only the plain spelling

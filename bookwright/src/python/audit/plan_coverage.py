@@ -14,7 +14,8 @@ What it enforces:
 * every directory named by an item or by 已完成 exists;
 * ``plan-N`` identifiers are unique and ``plan-next`` equals the largest one plus
   one, so the next item cannot collide;
-* every open item carries 现状 / 动作 / 验收 / 事实位, in that order;
+* every open item carries 现状 / 动作 / 验收 / 事实位, in that order, and a 状态 line
+  whose word says whether it has started (待办) or has work landed (进行中);
 * the 概述 line "在办 N 项" and its per-tier breakdown match the items present.
 """
 
@@ -37,11 +38,16 @@ COUNT_RE = re.compile(r"在办 (\d+) 项：(.+)$", re.M)
 NEXT_RE = re.compile(r"`plan-next = (\d+)`")
 DIR_REF_RE = re.compile(r"`(docs/plan/[a-z0-9][a-z0-9-]*)(?:/[^`]*)?`")
 PENDING_HEADING = "## 已完成"
-# The ledger's three status words, as `docs/managements/review-findings.md` states them.
+STATUS_RE = re.compile(r"\*\*状态\*\*[:：]\s*([^\n]*)")
+# The ledger's status words, as `docs/managements/review-findings.md` states them.
 # The last cell of a row carries one of these: it is the status column of the 待处理
 # tables, and the evidence cell of 已修复 (which opens with 「已修复」).
-LEDGER_STATUSES = ("待处理", "已修复", "归档")
+LEDGER_STATUSES = ("待处理", "进行中", "已修复", "归档")
 LEDGER_CLOSED = ("已修复", "归档")
+# The plan's own words: an item in 当前迭代待办 is either untouched or part-way, and a
+# finished one leaves the table for 已完成.
+PLAN_STATUSES = ("待办", "进行中", "已完成", "归档")
+PLAN_OPEN = ("待办", "进行中")
 
 
 def plan_dir() -> str:
@@ -145,6 +151,39 @@ def _dependency_problems(text: str, items: dict) -> list[str]:
         for other in re.findall(r"plan-\d+", found.group(1)):
             if other in tiers and tiers[other] != "P1":
                 problems.append(f"{name}：排在 P1，前置 {other} 却在 {tiers[other]}")
+    return problems
+
+
+def _item_status(text: str) -> str:
+    """The status word an item declares, or ``""`` when the line is missing or unreadable."""
+    found = STATUS_RE.search(text)
+    if not found:
+        return ""
+    cell = found.group(1).strip().strip("*").strip()
+    for status in PLAN_STATUSES:
+        if cell.startswith(status):
+            return status
+    return ""
+
+
+def _status_problems(items: dict) -> list[str]:
+    """An item says where it stands, and a finished one does not stay in the queue.
+
+    A tier list is a schedule, so every row in it is work still to do — but "still to
+    do" covers two very different states, and the reader who asks "is this open?" gets
+    a wrong answer from either silent reading: 待办 means nothing has started, 进行中
+    means part of it has landed. The status line is what separates them, and the failure
+    it prevents is the one that already happened — a row read as untouched while half of
+    it was done. The same rule as the ledger's: a row that says 已完成 while it sits in
+    the queue has not been moved out of it.
+    """
+    problems: list[str] = []
+    for name, item in items.items():
+        status = _item_status(item["body"])
+        if not status:
+            problems.append(f"{name}：缺少「状态」行（{'／'.join(PLAN_OPEN)}）")
+        elif status not in PLAN_OPEN:
+            problems.append(f"{name}：在待办表里写「{status}」——把这一项移进已完成")
     return problems
 
 
@@ -326,6 +365,7 @@ def check(docs: str | None = None) -> list[str]:
     problems += _unclaimed_problems(on_disk, claimed)
     problems += _numbering_problems(text, os.path.join(base, "archive"))
     problems += _count_problems(text, items)
+    problems += _status_problems(items)
     problems += _ledger_status_problems(base)
     problems += _dependency_problems(text, items)
     return problems
