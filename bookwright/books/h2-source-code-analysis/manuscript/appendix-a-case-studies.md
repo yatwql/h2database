@@ -701,61 +701,58 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 `map.operate(key, null, commitDecisionMaker)`；⑤
 `flipCommittingTransactionsBit(txId, false)` 清除提交位。
 
-**图 A-10: 列出 COMMIT 五步内部时序**
+**图 A-10: 提交决策的三分支：ABORT、REMOVE、PUT**
 
-![图 A-10: 列出 COMMIT 五步内部时序](assets/diagrams/fig-A-10.svg)
+![图 A-10: 提交决策的三分支：ABORT、REMOVE、PUT](assets/diagrams/fig-A-10.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 源：org/h2/mvstore/tx/CommitDecisionMaker.java:137-155 -->
-省略：decision（VersionedValue 的翻转在同类 selectValue）
-   CommitDecisionMaker.decide(existing):
+省略：decision 字段本身、assert 语句、providedValue 形参，以及注释里的
+ “map entry was treated as already committed and then overwritten” 两种成因说明；
+ 键值替换在同类 selectValue（:159-162，PUT 分支取 existingValue.getCurrentValue()）
+   CommitDecisionMaker.decide(existingValue):
 
-       existing == null ?
+       existingValue == null
+         || existingValue.operationId != undoKey ?
            │
-           ├─ YES → ABORT  (该键早已被同事务的另一条记录处理过)
+           ├─ YES → ABORT
+           │        (不是本事务这条 undo 记录的终态，或已被别的事务改写)
            │
            └─ NO
                 │
                 ▼
-       getTransactionId(existing.operationId) == thisTxId ?
+       existingValue.getCurrentValue() == null ?
                 │
-                ├─ NO → ABORT  (其他事务的修改, 不能覆盖)
+                ├─ YES → REMOVE  (终态 undo 记录里没有值，直接删掉该键)
                 │
-                └─ YES
-                     │
-                     ▼
-       构造 cleared = VersionedValue(
-                         operationId   = NO_OPERATION_ID,
-                         committedValue= existing.currentValue,
-                         currentValue  = existing.currentValue)
-                     │
-                     ▼
-       return MVMap.Decision.PUT  →  MVMap CAS 替换 B-Tree 节点
+                └─ NO → PUT      (交给 selectValue 换成 VersionedValueCommitted)
 ```
 
-如图 A-10 所示，第一步与第五步形成一个"夹住"的临界区：在两次 flip 之间，其他事务通过
-`isCommitted(txId)` 看到的是"提交中"，进而触发 §10.2.4 情况 3 的
-"视为已提交"分支。这是 MVCC 模式下"长链路提交期间不阻塞读"的关键——其
-他事务读取 `committedValue` 还是 `currentValue` 完全由 BitSet 当前
-状态决定，**不需要等待 commit 完成**（详见 §10.4 隔离级别与 §10.5
-RootReference 快照一致性）。
+如图 A-10 所示，`decide()` 对每个键只做一次三分支判断：`existingValue` 为空、或它的
+`operationId` 不等于本次扫描的 `undoKey`，返回 `ABORT`；是终态 undo 记录但
+`getCurrentValue() == null`，返回 `REMOVE`；其余返回 `PUT`，再由同类的 `selectValue()`
+换成 `VersionedValueCommitted`。注意这里的键位不是"本事务 id"而是这条 undo 记录的
+`operationId`——同一次提交里同一键可能有多条记录，只有最后一条才该生效。
+提交期间不阻塞读的性质由 BitSet 承担，见 §10.2.4 情况 3 与 §10.4 隔离级别
+（`isCommitted(txId)` 看到的是"提交中"，读者按"视为已提交"处理，不必等 commit 落地）。
 
 ### A.2.5 CommitDecisionMaker：Undo Log 扫描与 VersionedValue 翻转
 
-`CommitDecisionMaker.decide()`（`CommitDecisionMaker.java:25`）的工
-作是逐条把"未提交版本"翻转为"已提交版本"。对每个 `key`：若
-`existingValue.operationId` 属于本事务，构造一个新的 `VersionedValue`
-其中 `operationId=NO_OPERATION_ID`、`committedValue=currentValue`、
-`currentValue=currentValue`，然后返回 `Decision.PUT`，由 `MVMap` 在
-B-Tree 上 CAS 写入；否则返回 `ABORT`，跳过该键。
+`CommitDecisionMaker.decide()`（`CommitDecisionMaker.java:137`）的工
+作是逐条把"未提交版本"翻转为"已提交版本"。对每个 `key`，它只回一个
+`MVMap.Decision`：`existingValue == null || existingValue.getOperationId() != undoKey`
+时 `ABORT`；`existingValue.getCurrentValue() == null` 时 `REMOVE`；否则 `PUT`。
+`PUT` 分支不自己造值，真正的替换在 `selectValue()`（`:159-162`）里
+——它返回 `VersionedValueCommitted.getInstance(existingValue.getCurrentValue())`，
+由 `MVMap` 在 B-Tree 上 CAS 写入。
 
 回到运行实例：UPDATE 后 `key=101` 的 `VersionedValue` 是
 `{op=(txId<<40)|1, committed=null, current=Row{Alice,alice@h2.local}}`。
-扫描第一条 Undo Log（INSERT 那条）时，CommitDecisionMaker 会构造
-`{op=NO_OP, committed=current, current=current}` 并 PUT；扫描第二条
-（UPDATE 那条）时，由于此时 `operationId` 已经是 `NO_OP`，
-`decide()` 进入 `existingValue==null || op==NO_OP_ID` 的快路径，依然
-返回 PUT 但本质上是幂等覆盖——这正是为什么遍历顺序无关、且重复扫描安全
+扫描第一条 Undo Log（INSERT 那条）时，它的 `operationId` 与本次
+`undoKey` 相等、`currentValue` 非空，返回 PUT；扫描第二条（UPDATE 那条）时，
+该键已经换成 `VersionedValueCommitted`，`getOperationId()` 回
+`NO_OPERATION_ID`、不再等于 `undoKey`，于是第一条分支就返回 ABORT——
+不是幂等覆盖，而是根本不再触碰已提交的值。这正是为什么遍历顺序无关、且重复扫描安全
 的原因（详见 §10.2 VersionedValue 与 §5.5.3.1 CommitDecisionMaker
 关键代码）。
 
