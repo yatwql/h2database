@@ -135,5 +135,90 @@ class BoxParseTest(unittest.TestCase):
         )
 
 
+class WallRowTest(unittest.TestCase):
+    """A row of a box whose wall is not on the box's own column, judged per box."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "boxgraph")
+
+    def test_a_row_pushed_one_column_right_is_reported(self):
+        drawn = ["┌────┐", "│ ab │", "│ abc │", "└────┘"]
+        self.assertEqual(self.mod.wall_rows(drawn), [(self.mod.boxes(drawn)[0], 2)])
+        # the box still closes on its own columns: the slip is a row, not a skewed edge
+        self.assertEqual([box.kind for box in self.mod.boxes(drawn)], ["closed"])
+
+    def test_a_row_pushed_one_column_left_is_reported(self):
+        drawn = ["  ┌────┐", "  │ ab │", " │ abc │", "  └────┘"]
+        self.assertEqual([row for _box, row in self.mod.wall_rows(drawn)], [2])
+
+    def test_a_correct_multi_box_drawing_reads_nothing(self):
+        drawn = [
+            "┌────────┐   ┌──────────┐",
+            "│ a      │──→│ b        │",
+            "└────────┘   └──────────┘",
+        ]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_a_sibling_box_drawn_beside_a_taller_one_is_not_blamed(self):
+        # the short box's rows sit inside the tall box's own row band; its walls are on
+        # the short box's columns, so they are not the tall box's walls on the wrong one
+        drawn = [
+            "┌────────┐  ┌────────┐",
+            "│ tall   │  │ short  │",
+            "│        │  └────────┘",
+            "│        │",
+            "└────────┘",
+        ]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_a_nested_drawing_is_not_blamed(self):
+        drawn = [
+            "┌────────────┐",
+            "│ ┌────────┐ │",
+            "│ │ inner  │ │",
+            "│ └────────┘ │",
+            "└────────────┘",
+        ]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_a_connector_and_a_tree_row_are_not_blamed(self):
+        drawn = [
+            "┌──────────────┐",
+            "│    │         │",
+            "│    ▼         │",
+            "│    ├── a     │",
+            "│    └── b     │",
+            "└──────────────┘",
+        ]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_a_tree_drawing_without_boxes_reads_nothing(self):
+        drawn = ["    ├── a", "    └── b", "        │", "        ▼"]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_cjk_rows_are_judged_in_display_columns(self):
+        # `中` is two columns wide: a character-offset rule puts this wall two columns
+        # off its corner, a column rule puts it exactly on it
+        aligned = ["┌────────┐", "│ 中文   │", "└────────┘"]
+        self.assertEqual(self.mod.wall_rows(aligned), [])
+        self.assertEqual(self.mod.boxes(aligned)[0].right, 9)
+        pushed = ["┌────────┐", "│ 中文    │", "└────────┘"]
+        self.assertEqual([row for _box, row in self.mod.wall_rows(pushed)], [1])
+
+    def test_a_row_of_another_box_is_left_to_that_box(self):
+        # the naive reading (first and last non-space character of every row) reports the
+        # sibling's and the connector's rows against both boxes; ownership does not
+        drawn = [
+            "┌──────┐  ┌──────┐",
+            "│      │  │ b    │",
+            "│      │  └──────┘",
+            "└──────┘",
+        ]
+        self.assertEqual(self.mod.wall_rows(drawn), [])
+
+    def test_an_open_box_has_no_interior_to_judge(self):
+        self.assertEqual(self.mod.wall_rows(["┌────┐", "│ ab  │", "│ x    │"]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

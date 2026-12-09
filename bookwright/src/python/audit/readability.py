@@ -16,6 +16,12 @@ a `┌` pairs with the `┐` that closes it on the same row, and the box it open
 correct multi-box diagram can answer, so it reported a whole book. What is left is
 recorded per file in a baseline — it may only shrink, and a file that gains a warning
 fails the run.
+
+A box that closes can still be drawn wrong *inside*: one row's wall stands on the column
+beside the box's own edge, which no corner count and no width budget sees. `boxgraph`
+answers that per row too, but it is printed as a reading (`READ:`) and never as a
+failure: it is the input a re-drawing needs, and the accepted stock of it is not yet
+small or stable enough to ratchet per file.
 """
 
 import os as _os
@@ -45,9 +51,11 @@ CAPTION_FULL_RE = _mdutil.FIGURE_CAPTION_RE
 DIAGRAM_MARKERS = set("┌┐└┘├┤│┬┴┼")
 BOX_CLOSURE = "box-drawing closure"
 BOX_BASELINE = "readability_box"  # base.json [baselines].readability_box
+EDGE_ALIGN = "box edge alignment"
 
 failures = []
 warnings = []
+readings = []
 
 
 def _box_warning(path, fence_start, detail):
@@ -75,6 +83,31 @@ def check_box_closure(block_lines, fence_start, path):
                 f"行 {box.top + 1}：底边与顶边不同列（顶 {box.left + 1}–{box.right + 1}，"
                 f"底 {box.bottom_left + 1}–{box.bottom_right + 1}）",
             )
+
+
+def check_edge_alignment(block_lines, fence_start, path):
+    """Read the rows whose wall does not stand on their own box's column.
+
+    A name that grew by one character pushes a row's wall onto the column beside the
+    box's edge, and the row keeps the width its neighbour carries — so the corners still
+    pair and the fence still fits. `boxgraph.wall_rows` decides which box owns each row
+    before judging it, which is what keeps a sibling box, a nested cell, a connector and
+    a tree branch out of the count. The rows are a reading, not a failure: what to do
+    about them is a re-drawing, and the accepted stock is not yet ratable per file.
+    """
+    body = list(block_lines)
+    if not any(char in line for line in body for char in DIAGRAM_MARKERS):
+        return
+    for box, row in boxgraph.wall_rows(body):
+        left, right = boxgraph.edge_columns(body, box)
+        columns = boxgraph.wall_columns(body[row])
+        found_left = boxgraph.nearest_wall(columns, left)
+        found_right = boxgraph.nearest_wall(columns, right)
+        side, found = ("左墙", found_left) if found_left != left else ("右墙", found_right)
+        readings.append(
+            f"{path}:{fence_start} {EDGE_ALIGN}: 行 {row + 1}：{side}在第 {found} 列，"
+            f"框的边在第 {left}–{right} 列（顶边行 {box.top + 1}）"
+        )
 
 
 def check_caption_quality(path, lines):
@@ -186,6 +219,7 @@ def _scan_fences(path, lines) -> list[str]:
                         )
                     # Box-drawing closure check (always run)
                     check_box_closure(marker_lines, fence_start, path)
+                    check_edge_alignment(block_lines, fence_start, path)
                 in_fence = False
             continue
         if in_fence:
@@ -232,6 +266,19 @@ def _check_html() -> None:
 def box_closure_counts(items: list[str]) -> dict[str, int]:
     """Box-drawing warnings per manuscript file: the unit the baseline records."""
     marker = f" {BOX_CLOSURE}: "
+    counts: dict[str, int] = {}
+    for item in items:
+        head, found, _ = item.partition(marker)
+        if not found:
+            continue
+        name = _config.manuscript_rel(head.rsplit(":", 1)[0])
+        counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def edge_alignment_counts(items: list[str]) -> dict[str, int]:
+    """Rows with a wall off its box column, counted per manuscript file."""
+    marker = f" {EDGE_ALIGN}: "
     counts: dict[str, int] = {}
     for item in items:
         head, found, _ = item.partition(marker)
@@ -296,6 +343,16 @@ def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTal
     for item in warnings[:120]:
         print("WARN:", item)
     print(
+        "BOX EDGE ALIGNMENT:",
+        len(readings),
+        f"row(s) in {len(edge_alignment_counts(readings))} file(s)",
+        "(reading, not a failure)",
+    )
+    for name, count in sorted(edge_alignment_counts(readings).items()):
+        print(f"INFO: {name}: {count} row(s) with a wall off its box column")
+    for item in readings[:120]:
+        print("READ:", item)
+    print(
         "BOX-DRAWING CLOSURE:",
         sum(box.counts.values()),
         f"warning(s) in {len(box.counts)} file(s)",
@@ -314,6 +371,10 @@ def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTal
         payload: dict[str, Any] = {
             "failures": failures,
             "warnings": warnings,
+            "edge_alignment": {
+                "counts": edge_alignment_counts(readings),
+                "rows": readings,
+            },
             "box_drawing": {
                 "counts": box.counts,
                 "accepted": box.accepted,

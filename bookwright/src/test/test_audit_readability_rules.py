@@ -33,8 +33,10 @@ class ReadabilityRulesTest(unittest.TestCase):
         self.mod = _fixture.load_module(self.root, "readability")
         self.mod.warnings.clear()
         self.mod.failures.clear()
+        self.mod.readings.clear()
         self.addCleanup(self.mod.warnings.clear)
         self.addCleanup(self.mod.failures.clear)
+        self.addCleanup(self.mod.readings.clear)
 
     # -- box closure -----------------------------------------------------
     def test_a_balanced_box_draws_no_warning(self):
@@ -135,6 +137,56 @@ class ReadabilityRulesTest(unittest.TestCase):
         self.mod.failures.clear()
         self.mod._check_html()
         self.assertEqual(self.mod.failures, [])
+
+    # -- edge alignment reading ------------------------------------------
+    def test_a_row_pushed_one_column_is_read_and_does_not_fail(self):
+        self.mod.check_edge_alignment(["┌────┐", "│ ab │", "│ abc │", "└────┘"], 5, "x.md")
+        self.assertEqual(len(self.mod.readings), 1)
+        self.assertIn("行 3：右墙在第 6 列", self.mod.readings[0])
+        self.assertEqual(self.mod.warnings, [])
+        self.assertEqual(self.mod.failures, [])
+
+    def test_a_correct_multi_box_drawing_reads_no_row(self):
+        drawn = [
+            "┌──────┐   ┌──────┐",
+            "│ a    │──→│ b    │",
+            "└──────┘   └──────┘",
+        ]
+        self.mod.check_edge_alignment(drawn, 5, "x.md")
+        self.assertEqual(self.mod.readings, [])
+
+    def test_a_connector_row_is_not_read_as_a_wall_slip(self):
+        drawn = ["┌────────┐", "│   │    │", "│   ▼    │", "└────────┘"]
+        self.mod.check_edge_alignment(drawn, 5, "x.md")
+        self.assertEqual(self.mod.readings, [])
+
+    def test_cjk_rows_are_read_in_display_columns(self):
+        self.mod.check_edge_alignment(["┌────────┐", "│ 中文   │", "└────────┘"], 5, "x.md")
+        self.assertEqual(self.mod.readings, [])
+        self.mod.check_edge_alignment(["┌────────┐", "│ 中文    │", "└────────┘"], 5, "x.md")
+        self.assertEqual(len(self.mod.readings), 1)
+
+    def test_a_block_without_box_characters_is_not_read(self):
+        self.mod.check_edge_alignment(["a│b", "c"], 5, "x.md")
+        self.assertEqual(self.mod.readings, [])
+
+    def test_the_reading_is_counted_per_file(self):
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        self.mod.check_edge_alignment(["┌────┐", "│ abc │", "└────┘"], 3, path)
+        self.mod.warnings.append("not a reading")
+        self.assertEqual(self.mod.edge_alignment_counts(self.mod.readings), {"ch1-test.md": 1})
+
+    def test_the_json_report_carries_the_reading(self):
+        path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("\n```text\n┌────┐\n│ abc │\n└────┘\n```\n")
+        self.mod.readings.clear()
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main(["--json"])
+        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        self.assertIn('"edge_alignment"', buffer.getvalue())
+        self.assertIn("右墙在第 6 列", buffer.getvalue())
 
     # -- box-drawing baseline --------------------------------------------
     def _box_path(self):

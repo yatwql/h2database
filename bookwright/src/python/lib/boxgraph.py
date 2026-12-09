@@ -25,13 +25,30 @@ directions:
   strips closed boxes of their own edge and mispairs the rest of the fence. A merge row
   (two branch verticals meeting an edge above) has the same glyphs, so it is not told
   apart by shape; it is told apart by which box owns it, see `_claimed`.
+
+A box that closes can still be drawn one column wrong inside: a name that grew by one
+character pushes a row's wall onto the column beside the box's own edge, and the row's
+width is carried by whatever stands next to it, so no corner count and no width budget
+sees it. `wall_rows` answers that question per row, in display columns — the top corners
+are the columns the box claims, and a row whose wall stands beside them instead of on
+them is reported. Which box a row belongs to is decided by the walls themselves: a row
+is a cell row of the box only when a wall stands within one column of *both* its edges,
+so a sibling box's row, a nested cell, a connector and a tree branch — none of which
+carry this box's frame — are not blamed on it. The window is one column wide on purpose:
+a wall further away is another box's frame, not this box's wall on the wrong column.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from lib import _mdutil
+
 FORK = "┴"
+# Glyphs that draw a vertical stroke on the row they stand on. Corners and the horizontal
+# junctions `┬`/`┴` are left out: their stroke points at the next row, and a shifted corner
+# or edge row is what `aligned` already judges.
+WALLS = "│║┃├┤┼"
 TOPS = ("┌", "╔")
 TOPS_RIGHT = ("┐", "╗")
 BOTTOMS = ("└", "╚")
@@ -50,6 +67,7 @@ class Box:
     bottom_right: int = -1
     kind: str = "closed"
     children: list[Box] = field(default_factory=list)
+    wall_rows: list[int] = field(default_factory=list)  # interior rows off their wall column
 
     @property
     def closed(self) -> bool:
@@ -149,6 +167,8 @@ def boxes(body: list[str]) -> list[Box]:
                 and other.right < box.right
             ):
                 box.children.append(other)
+    for box in tops:
+        box.wall_rows = _slips(body, box)
     return tops
 
 
@@ -169,6 +189,50 @@ def _close(
     box.bottom, box.bottom_left, box.bottom_right = row, left, right
     box.kind = "closed" if box.aligned else "skewed"
     return True
+
+
+def wall_columns(line: str) -> list[int]:
+    """Display columns of the vertical strokes drawn on one row."""
+    return [_mdutil.display_width(line[:index]) for index, char in enumerate(line) if char in WALLS]
+
+
+def edge_columns(body: list[str], box: Box) -> tuple[int, int]:
+    """Display columns of the box's two top corners: the columns it claims as its own."""
+    top = body[box.top]
+    return _mdutil.display_width(top[: box.left]), _mdutil.display_width(top[: box.right])
+
+
+def nearest_wall(columns: list[int], edge: int) -> int | None:
+    """This box's wall on a row: the stroke closest to the edge, within one column."""
+    found = [column for column in columns if abs(column - edge) <= 1]
+    return min(found, key=lambda column: abs(column - edge)) if found else None
+
+
+def _slips(body: list[str], box: Box) -> list[int]:
+    """Interior rows whose own wall is not drawn on the column the box's edge claims.
+
+    A row is judged only when it carries a wall within one column of *both* edges — that
+    is the test of ownership. A row of a sibling box, of a nested cell, a connector or a
+    tree branch has no wall beside this box's edges, so it is left to whatever draws it.
+    """
+    if not box.closed:
+        return []
+    left, right = edge_columns(body, box)
+    rows: list[int] = []
+    for row in range(box.top + 1, box.bottom):
+        columns = wall_columns(body[row])
+        near_left = nearest_wall(columns, left)
+        near_right = nearest_wall(columns, right)
+        if near_left is None or near_right is None:
+            continue
+        if (near_left, near_right) != (left, right):
+            rows.append(row)
+    return rows
+
+
+def wall_rows(body: list[str]) -> list[tuple[Box, int]]:
+    """Every row drawn with a wall off its own box's column, with the box that owns it."""
+    return [(box, row) for box in boxes(body) for row in box.wall_rows]
 
 
 def _has_bottom_at(body: list[str], box: Box) -> bool:

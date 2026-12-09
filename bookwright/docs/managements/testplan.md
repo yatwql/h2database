@@ -177,6 +177,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | EPUB 生成 | pandoc 可用时由 `to_epub.py` 生成 EPUB（在 `deliver` 组内，生成后由 `verify_epub.py` 校验） | `render/to_epub.py` | P1 |
 | EPUB 阅读侧（`deliver` 组，跑在 `to_epub` 之后） | `dist/epubcheck.json` 里 `error`（含 `fatal`）为 0：warning 只记录，不阻塞；`epubcheck` 未安装或本次交付没有产出读数时跳过并说明（工具可选，缺失不判红） | `render/epubcheck.py` | P1 |
 | 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`books/<书标识>/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
+| 框墙列对齐 | 每个闭合框逐行比墙列（按显示列计，CJK 记 2 列）：一行只有在两侧都紧邻该框的墙时才算这个框的行，兄弟框、嵌套格、连接行、树形行因此不参与判定；输出是**读数**——`readability.py` 的 `READ:` 与 `--json` 的 `edge_alignment`（按文件计数 + 逐行位置），**不进失败判定、不设基线棘轮**（存量尚未小到可以记账） | `readability.py`（`check_edge_alignment`，读数取自 `boxgraph` 的 `wall_rows`） | 报告类（不计级别） |
 | 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
 | 内容深度 | 前向引用须点名主责章节；高频类型须入术语表；练习题须指向本章类型或 §锚点 | `content_depth.py` | P1 |
 | ASCII 图质量 | 图宽不超过配置的列数上限（CJK 记 2 列）；无行尾空格/制表符；单图不混用框线与 ASCII 边框；已知项走基线 | `diagrams.py`、`bookwright/books/<书标识>/baselines/diagrams.json` | P1 |
