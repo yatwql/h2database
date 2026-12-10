@@ -85,7 +85,7 @@
 <text x="70.8" y="456">CAS(rootRef,</text>
 <text x="180" y="456">R_old,</text>
 <text x="238.8" y="456">R_new)</text>
-<text x="541.2" y="456">│</text>
+<text x="549.6" y="456">│</text>
 <text x="28.8" y="472">│</text>
 <text x="70.8" y="472">-</text>
 <text x="87.6" y="472">如果</text>
@@ -102,13 +102,13 @@
 <text x="129.6" y="488">rootRef</text>
 <text x="196.8" y="488">已被其他线程修改:</text>
 <text x="348" y="488">重试整个流程</text>
-<text x="558" y="488">│</text>
+<text x="549.6" y="488">│</text>
 <text x="28.8" y="504">│</text>
 <text x="45.6" y="504">5.</text>
 <text x="70.8" y="504">旧</text>
 <text x="96" y="504">R_old</text>
 <text x="146.4" y="504">路径上的数据仍然可读</text>
-<text x="558" y="504">│</text>
+<text x="549.6" y="504">│</text>
 <text x="28.8" y="520">└─────────────────────────────────────────────────────────────┘</text>
 <text x="28.8" y="552">CAS</text>
 <text x="62.4" y="552">实现的关键代码</text>
