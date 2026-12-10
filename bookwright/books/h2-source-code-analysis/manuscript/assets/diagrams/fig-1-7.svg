@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="730" height="456" viewBox="0 0 730 456">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="671" height="456" viewBox="0 0 671 456">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌───────────────┬────────────────────┬────────────────────┬─────────────────┐</text>
@@ -10,14 +10,14 @@
 <text x="373.2" y="40">核心抽象/接口</text>
 <text x="541.2" y="40">│</text>
 <text x="566.4" y="40">设计模式</text>
-<text x="709.2" y="40">│</text>
+<text x="650.4" y="40">│</text>
 <text x="12" y="56">├───────────────┼────────────────────┼────────────────────┼─────────────────┤</text>
 <text x="12" y="72">│</text>
 <text x="28.8" y="72">接入层</text>
 <text x="146.4" y="72">│</text>
 <text x="331.2" y="72">│</text>
 <text x="507.6" y="72">│</text>
-<text x="658.8" y="72">│</text>
+<text x="650.4" y="72">│</text>
 <text x="12" y="88">│</text>
 <text x="37.2" y="88">├─</text>
 <text x="62.4" y="88">JDBC</text>
@@ -26,7 +26,7 @@
 <text x="322.8" y="88">│</text>
 <text x="339.6" y="88">java.sql.Connection│</text>
 <text x="516" y="88">适配器模式</text>
-<text x="658.8" y="88">│</text>
+<text x="650.4" y="88">│</text>
 <text x="12" y="104">│</text>
 <text x="146.4" y="104">│</text>
 <text x="163.2" y="104">→</text>
@@ -35,7 +35,7 @@
 <text x="339.6" y="104">java.sql.Statement</text>
 <text x="499.2" y="104">│</text>
 <text x="516" y="104">(JDBC标准→内部)</text>
-<text x="658.8" y="104">│</text>
+<text x="650.4" y="104">│</text>
 <text x="12" y="120">│</text>
 <text x="37.2" y="120">├─</text>
 <text x="62.4" y="120">Server</text>
@@ -45,7 +45,7 @@
 <text x="339.6" y="120">Service</text>
 <text x="499.2" y="120">│</text>
 <text x="516" y="120">多态服务</text>
-<text x="658.8" y="120">│</text>
+<text x="650.4" y="120">│</text>
 <text x="12" y="136">│</text>
 <text x="146.4" y="136">│</text>
 <text x="163.2" y="136">→</text>
@@ -64,7 +64,7 @@
 <text x="339.6" y="168">CastDataProvider</text>
 <text x="499.2" y="168">│</text>
 <text x="516" y="168">单例模式</text>
-<text x="658.8" y="168">│</text>
+<text x="650.4" y="168">│</text>
 <text x="12" y="184">│</text>
 <text x="146.4" y="184">│</text>
 <text x="163.2" y="184">→</text>
@@ -73,7 +73,7 @@
 <text x="339.6" y="184">DataHandler</text>
 <text x="499.2" y="184">│</text>
 <text x="516" y="184">(Engine)</text>
-<text x="658.8" y="184">│</text>
+<text x="650.4" y="184">│</text>
 <text x="12" y="200">├───────────────┼────────────────────┼────────────────────┼─────────────────┤</text>
 <text x="12" y="216">│</text>
 <text x="28.8" y="216">Command</text>
@@ -83,7 +83,7 @@
 <text x="339.6" y="216">CommandInterface</text>
 <text x="499.2" y="216">│</text>
 <text x="516" y="216">模板方法模式</text>
-<text x="667.2" y="216">│</text>
+<text x="650.4" y="216">│</text>
 <text x="12" y="232">│</text>
 <text x="146.4" y="232">│</text>
 <text x="163.2" y="232">→</text>
@@ -92,7 +92,7 @@
 <text x="339.6" y="232">Prepared</text>
 <text x="499.2" y="232">│</text>
 <text x="516" y="232">(Prepared)</text>
-<text x="658.8" y="232">│</text>
+<text x="650.4" y="232">│</text>
 <text x="12" y="248">├───────────────┼────────────────────┼────────────────────┼─────────────────┤</text>
 <text x="12" y="264">│</text>
 <text x="28.8" y="264">Expression</text>
@@ -103,7 +103,7 @@
 <text x="406.8" y="264">HasSQL</text>
 <text x="499.2" y="264">│</text>
 <text x="516" y="264">组合模式</text>
-<text x="658.8" y="264">│</text>
+<text x="650.4" y="264">│</text>
 <text x="12" y="280">│</text>
 <text x="146.4" y="280">│</text>
 <text x="163.2" y="280">()</text>
@@ -112,7 +112,7 @@
 <text x="339.6" y="280">ColumnResolver</text>
 <text x="499.2" y="280">│</text>
 <text x="516" y="280">(表达式树)</text>
-<text x="658.8" y="280">│</text>
+<text x="650.4" y="280">│</text>
 <text x="12" y="296">├───────────────┼────────────────────┼────────────────────┼─────────────────┤</text>
 <text x="12" y="312">│</text>
 <text x="28.8" y="312">Table</text>
@@ -126,7 +126,7 @@
 <text x="406.8" y="312">Cursor</text>
 <text x="499.2" y="312">│</text>
 <text x="516" y="312">策略模式</text>
-<text x="658.8" y="312">│</text>
+<text x="650.4" y="312">│</text>
 <text x="12" y="328">│</text>
 <text x="146.4" y="328">│</text>
 <text x="163.2" y="328">→</text>
@@ -135,7 +135,7 @@
 <text x="339.6" y="328">TableFilter</text>
 <text x="499.2" y="328">│</text>
 <text x="516" y="328">(索引选择)</text>
-<text x="658.8" y="328">│</text>
+<text x="650.4" y="328">│</text>
 <text x="12" y="344">├───────────────┼────────────────────┼────────────────────┼─────────────────┤</text>
 <text x="12" y="360">│</text>
 <text x="28.8" y="360">MVStore</text>
@@ -148,7 +148,7 @@
 <text x="499.2" y="360">│</text>
 <text x="516" y="360">无锁</text>
 <text x="558" y="360">CAS</text>
-<text x="658.8" y="360">│</text>
+<text x="650.4" y="360">│</text>
 <text x="12" y="376">│</text>
 <text x="146.4" y="376">│</text>
 <text x="163.2" y="376">→</text>
@@ -167,7 +167,7 @@
 <text x="339.6" y="408">FileBase</text>
 <text x="499.2" y="408">│</text>
 <text x="516" y="408">策略模式</text>
-<text x="658.8" y="408">│</text>
+<text x="650.4" y="408">│</text>
 <text x="12" y="424">│</text>
 <text x="146.4" y="424">│</text>
 <text x="163.2" y="424">→</text>

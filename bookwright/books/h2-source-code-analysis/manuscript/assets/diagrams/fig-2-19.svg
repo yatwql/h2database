@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="1048" viewBox="0 0 604 1048">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="1048" viewBox="0 0 587 1048">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
 <text x="12" y="40">│</text>
 <text x="129.6" y="40">接口/抽象类</text>
 <text x="364.8" y="40">实现类</text>
-<text x="583.2" y="40">│</text>
+<text x="566.4" y="40">│</text>
 <text x="12" y="56">│</text>
-<text x="574.8" y="56">│</text>
+<text x="566.4" y="56">│</text>
 <text x="12" y="72">│</text>
 <text x="37.2" y="72">java.sql.Connection</text>
 <text x="364.8" y="72">JdbcConnection</text>
-<text x="574.8" y="72">│</text>
+<text x="566.4" y="72">│</text>
 <text x="12" y="88">│</text>
 <text x="37.2" y="88">java.sql.Statement</text>
 <text x="356.4" y="88">JdbcStatement</text>
@@ -25,7 +25,7 @@
 <text x="356.4" y="120">JdbcResultSet</text>
 <text x="566.4" y="120">│</text>
 <text x="12" y="136">│</text>
-<text x="574.8" y="136">│</text>
+<text x="566.4" y="136">│</text>
 <text x="12" y="152">│</text>
 <text x="37.2" y="152">CommandInterface</text>
 <text x="356.4" y="152">CommandContainer</text>
@@ -47,7 +47,7 @@
 <text x="112.8" y="216">getMetaData()</text>
 <text x="566.4" y="216">│</text>
 <text x="12" y="232">│</text>
-<text x="574.8" y="232">│</text>
+<text x="566.4" y="232">│</text>
 <text x="12" y="248">│</text>
 <text x="37.2" y="248">Prepared</text>
 <text x="112.8" y="248">(抽象)</text>
@@ -78,9 +78,9 @@
 <text x="348" y="328">...</text>
 <text x="381.6" y="328">(50+</text>
 <text x="423.6" y="328">子类)</text>
-<text x="558" y="328">│</text>
+<text x="566.4" y="328">│</text>
 <text x="12" y="344">│</text>
-<text x="574.8" y="344">│</text>
+<text x="566.4" y="344">│</text>
 <text x="12" y="360">│</text>
 <text x="37.2" y="360">Expression</text>
 <text x="129.6" y="360">(抽象)</text>
@@ -114,7 +114,7 @@
 <text x="356.4" y="456">WindowFunction</text>
 <text x="566.4" y="456">│</text>
 <text x="12" y="472">│</text>
-<text x="574.8" y="472">│</text>
+<text x="566.4" y="472">│</text>
 <text x="12" y="488">│</text>
 <text x="37.2" y="488">Table</text>
 <text x="87.6" y="488">(抽象)</text>
@@ -138,9 +138,9 @@
 <text x="79.2" y="552">└──</text>
 <text x="112.8" y="552">getRowCount()</text>
 <text x="348" y="552">CTE</text>
-<text x="558" y="552">│</text>
+<text x="566.4" y="552">│</text>
 <text x="12" y="568">│</text>
-<text x="574.8" y="568">│</text>
+<text x="566.4" y="568">│</text>
 <text x="12" y="584">│</text>
 <text x="37.2" y="584">Index</text>
 <text x="87.6" y="584">(抽象)</text>
@@ -161,12 +161,12 @@
 <text x="356.4" y="632">MetaIndex</text>
 <text x="566.4" y="632">│</text>
 <text x="12" y="648">│</text>
-<text x="574.8" y="648">│</text>
+<text x="566.4" y="648">│</text>
 <text x="12" y="664">│</text>
 <text x="37.2" y="664">MVMap&lt;K,V&gt;</text>
 <text x="129.6" y="664">(核心类)</text>
 <text x="356.4" y="664">MVMap&lt;K,V&gt;</text>
-<text x="558" y="664">│</text>
+<text x="566.4" y="664">│</text>
 <text x="12" y="680">│</text>
 <text x="79.2" y="680">│</text>
 <text x="356.4" y="680">(自身即实现)</text>
@@ -185,12 +185,12 @@
 <text x="112.8" y="728">remove(key)</text>
 <text x="566.4" y="728">│</text>
 <text x="12" y="744">│</text>
-<text x="574.8" y="744">│</text>
+<text x="566.4" y="744">│</text>
 <text x="12" y="760">│</text>
 <text x="37.2" y="760">DataType&lt;T&gt;</text>
 <text x="138" y="760">(接口)</text>
 <text x="348" y="760">LongDataType</text>
-<text x="558" y="760">│</text>
+<text x="566.4" y="760">│</text>
 <text x="12" y="776">│</text>
 <text x="79.2" y="776">│</text>
 <text x="356.4" y="776">StringDataType</text>
@@ -211,7 +211,7 @@
 <text x="356.4" y="824">SpatialDataType</text>
 <text x="566.4" y="824">│</text>
 <text x="12" y="840">│</text>
-<text x="574.8" y="840">│</text>
+<text x="566.4" y="840">│</text>
 <text x="12" y="856">│</text>
 <text x="37.2" y="856">FilePath</text>
 <text x="112.8" y="856">(抽象)</text>
@@ -230,14 +230,14 @@
 <text x="79.2" y="904">├──</text>
 <text x="112.8" y="904">size()</text>
 <text x="356.4" y="904">FilePathNioMapped</text>
-<text x="583.2" y="904">│</text>
+<text x="566.4" y="904">│</text>
 <text x="12" y="920">│</text>
 <text x="79.2" y="920">└──</text>
 <text x="112.8" y="920">moveTo()</text>
 <text x="356.4" y="920">FilePathSplit</text>
 <text x="566.4" y="920">│</text>
 <text x="12" y="936">│</text>
-<text x="574.8" y="936">│</text>
+<text x="566.4" y="936">│</text>
 <text x="12" y="952">│</text>
 <text x="37.2" y="952">Service</text>
 <text x="104.4" y="952">(接口)</text>

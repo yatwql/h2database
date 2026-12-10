@@ -38,17 +38,17 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 <!-- 围栏 ch1-2:1-1 -->
 <!-- 示意：H2 版本演进的时间线与各阶段的代表性能力（里程碑表，不渲染源码声明） -->
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                       H2 Database 版本演进里程碑                              │
+│                       H2 Database 版本演进里程碑                            │
 ├─────────────┬──────────────┬──────────────┬──────────────┬──────────────────┤
-│  2005-2009  │  2010-2014   │  2015-2018   │  2019-2021   │   2022-至今       │
-│  v1.0-v1.3  │  v1.4        │  v1.4.200    │  v2.0-v2.1   │   v2.2+           │
-│  PageStore  │  PageStore   │  PageStore   │  MVStore     │   MVStore 2.x     │
-│  初创阶段   │  功能成熟     │  生态扩展     │  引擎重构     │   持续演进         │
+│  2005-2009  │  2010-2014   │  2015-2018   │  2019-2021   │   2022-至今      │
+│  v1.0-v1.3  │  v1.4        │  v1.4.200    │  v2.0-v2.1   │   v2.2+          │
+│  PageStore  │  PageStore   │  PageStore   │  MVStore     │   MVStore 2.x    │
+│  初创阶段   │  功能成熟     │  生态扩展     │  引擎重构     │   持续演进    │
 ├─────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│  ·基本SQL   │ ·完整事务支持 │ ·PG协议兼容  │ ·MVCC全面启用 │ ·性能再提升30%    │
-│  ·JDBC驱动  │ ·AES加密存储 │ ·空间数据    │ ·COW B-Tree  │ ·新数据类型       │
-│  ·嵌入式    │ ·集群模式    │ ·JSON支持    │ ·无锁读      │ ·NUMA感知优化     │
-│  ·简洁API   │ ·SQL窗口函数 │ ·CTE/递归    │ ·原子提交     │ ·增强工具链       │
+│  ·基本SQL   │ ·完整事务支持 │ ·PG协议兼容  │ ·MVCC全面启用 │ ·性能再提升30% │
+│  ·JDBC驱动  │ ·AES加密存储 │ ·空间数据    │ ·COW B-Tree  │ ·新数据类型      │
+│  ·嵌入式    │ ·集群模式    │ ·JSON支持    │ ·无锁读      │ ·NUMA感知优化    │
+│  ·简洁API   │ ·SQL窗口函数 │ ·CTE/递归    │ ·原子提交     │ ·增强工具链     │
 │  ·H2 Console│ ·Bulk导入   │ ·窗口函数    │ ·LSM风格合并 │ ·云存储适配       │
 └─────────────┴──────────────┴──────────────┴──────────────┴──────────────────┘
 ```
@@ -61,23 +61,23 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 <!-- 围栏 ch1-2:1-2 -->
 <!-- 示意：H2 与 HSQLDB、Derby、SQLite 的能力对照（口径来自官方文档，非源码声明） -->
 ┌──────────────────┬──────────┬──────────┬──────────┬──────────┐
-│     特性维度      │   H2     │  HSQLDB  │  Derby   │  SQLite  │
+│     特性维度      │   H2     │  HSQLDB  │  Derby   │  SQLite │
 ├──────────────────┼──────────┼──────────┼──────────┼──────────┤
-│  开发语言         │  Java    │  Java    │  Java    │  C       │
-│  JAR/二进制大小    │  ~2MB    │  ~1.5MB  │  ~3MB    │  ~600KB  │
-│  纯嵌入           │  ✅      │  ✅      │  ✅      │  ✅      │
-│  C/S 模式         │  ✅      │  ✅      │  ✅      │  ❌      │
-│  内存模式         │  ✅      │  ✅      │  ❌      │  ❌      │
-│  MVCC             │  ✅      │  ✅      │  ✅      │  ❌      │
-│  PostgreSQL 协议   │  ✅      │  ❌      │  ❌      │  ❌      │
-│  SQL 窗口函数      │  ✅      │  ⚠️部分  │  ❌      │  ❌      │
-│  JSON 支持         │  ✅      │  ❌      │  ❌      │  ✅      │
-│  空间数据(GIS)     │  ✅      │  ❌      │  ❌      │  ✅      │
-│  加密存储          │  ✅      │  ⚠️      │  ❌      │  ✅      │
-│  事务隔离级别       │  5级     │  3级     │  3级     │  1级     │
-│  集群/复制         │  ⚠️实验   │  ❌      │  ❌      │  ❌      │
-│  JDBC/ODBC        │  JDBC   │  JDBC   │  JDBC   │  ODBC   │
-│  兼容模式          │  4种     │  1种     │  无      │  无      │
+│  开发语言         │  Java    │  Java    │  Java    │  C      │
+│  JAR/二进制大小    │  ~2MB    │  ~1.5MB  │  ~3MB    │  ~600KB│
+│  纯嵌入           │  ✅      │  ✅      │  ✅      │  ✅     │
+│  C/S 模式         │  ✅      │  ✅      │  ✅      │  ❌     │
+│  内存模式         │  ✅      │  ✅      │  ❌      │  ❌     │
+│  MVCC             │  ✅      │  ✅      │  ✅      │  ❌     │
+│  PostgreSQL 协议   │  ✅      │  ❌      │  ❌      │  ❌    │
+│  SQL 窗口函数      │  ✅      │  ⚠️部分  │  ❌      │  ❌    │
+│  JSON 支持         │  ✅      │  ❌      │  ❌      │  ✅    │
+│  空间数据(GIS)     │  ✅      │  ❌      │  ❌      │  ✅    │
+│  加密存储          │  ✅      │  ⚠️      │  ❌      │  ✅    │
+│  事务隔离级别       │  5级     │  3级     │  3级     │  1级  │
+│  集群/复制         │  ⚠️实验   │  ❌      │  ❌      │  ❌   │
+│  JDBC/ODBC        │  JDBC   │  JDBC   │  JDBC   │  ODBC      │
+│  兼容模式          │  4种     │  1种     │  无      │  无    │
 └──────────────────┴──────────┴──────────┴──────────┴──────────┘
 ```
 
@@ -102,49 +102,49 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 <!-- 围栏 ch1-2:1-3 -->
 <!-- 示意：三种部署模式的进程边界与接入路径（跨 Engine、Database、MVStore） -->
 ┌─ Embedded 模式 ─────────────────────────────────────────┐
-│                                                          │
-│  Java Application                                        │
-│  ┌─────────────────────────────────────┐                 │
-│  │  JDBC API                            │                 │
-│  │  ┌──────────┐                       │                 │
-│  │  │ Connection│──→ Engine ─→ Database │                 │
-│  │  │Statement  │      │        │       │                 │
-│  │  │ResultSet  │      │        ▼       │                 │
-│  │  └──────────┘      │    MVStore      │                 │
-│  │                    │        │        │                 │
-│  │                    │        ▼        │                 │
-│  │                    │    FileSystem   │                 │
-│  │                    └──────────────── │                 │
-│  └─────────────────────────────────────┘                 │
-│  同一个 JVM 进程内，零网络开销                             │
-├─ Client-Server 模式 ──────────────────────────────────────┤
-│                                                          │
-│  App JVM                   Server JVM                    │
-│  ┌───────────┐            ┌──────────────────┐           │
-│  │ JDBC API  │───tcp──→   │  TcpServer        │           │
-│  │ (远程)     │           │  ┌──────────────┐ │           │
-│  └───────────┘           │  │ SessionRemote │ │           │
-│                           │  └──────┬───────┘ │           │
-│                           │         ▼         │           │
-│                           │  ┌──────────────┐ │           │
-│                           │  │ SessionLocal │ │           │
-│                           │  │ Database     │ │           │
-│                           │  │ MVStore      │ │           │
-│                           │  └──────────────┘ │           │
-│                           └──────────────────┘           │
-│  跨 JVM 进程，网络通信，支持多客户端并发                      │
-├─ In-Memory 模式 ──────────────────────────────────────────┤
-│                                                          │
-│  Java Application                                        │
-│  ┌─────────────────────────────────────┐                 │
-│  │  JDBC API ─→ Engine ─→ Database     │                 │
-│  │                    │                │                 │
-│  │                    ▼                │                 │
-│  │              FileMem (纯内存)        │                 │
-│  │              无持久化，断开即消失      │                 │
-│  └─────────────────────────────────────┘                 │
-│  URL: jdbc:h2:mem:test                                   │
-│  适用于测试/缓存/临时计算场景                               │
+│                                                         │
+│  Java Application                                       │
+│  ┌─────────────────────────────────────┐                │
+│  │  JDBC API                           │                │
+│  │  ┌──────────┐                       │                │
+│  │  │Connection│──→ Engine ─→ Database │                │
+│  │  │Statement │      │        │       │                │
+│  │  │ResultSet │      │        ▼       │                │
+│  │  └──────────┘      │    MVStore     │                │
+│  │                    │        │       │                │
+│  │                    │        ▼       │                │
+│  │                    │    FileSystem  │                │
+│  │                    └────────────────│                │
+│  └─────────────────────────────────────┘                │
+│  同一个 JVM 进程内，零网络开销                          │
+├─ Client-Server模式──────────────────────────────────────┤
+│                                                         │
+│  App JVM                   Server JVM                   │
+│  ┌───────────┐            ┌──────────────────┐          │
+│  │ JDBC API  │───tcp──→   │  TcpServer       │          │
+│  │ (远程)    │            │  ┌──────────────┐│          │
+│  └───────────┘            │  │ SessionRemote │ │        │
+│                           │  └──────┬───────┘│          │
+│                           │         ▼        │          │
+│                           │  ┌──────────────┐│          │
+│                           │  │ SessionLocal ││          │
+│                           │  │ Database     ││          │
+│                           │  │ MVStore      ││          │
+│                           │  └──────────────┘│          │
+│                           └──────────────────┘          │
+│  跨 JVM 进程，网络通信，支持多客户端并发                │
+├─ In-Memory模式──────────────────────────────────────────┤
+│                                                         │
+│  Java Application                                       │
+│  ┌─────────────────────────────────────┐                │
+│  │  JDBC API ─→ Engine ─→ Database     │                │
+│  │                    │                │                │
+│  │                    ▼                │                │
+│  │              FileMem (纯内存)       │                │
+│  │              无持久化，断开即消失   │                │
+│  └─────────────────────────────────────┘                │
+│  URL: jdbc:h2:mem:test                                  │
+│  适用于测试/缓存/临时计算场景                           │
 └───────────────────────────────────────────────────────┘
 ```
 
@@ -167,7 +167,7 @@ H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。
 <!-- 围栏 ch1-2:1-4 -->
 <!-- 示意：八层架构与各层的包名、核心类（跨全部层的汇总图） -->
 ┌──────────────────────────────────────────────────────────────────┐
-│                    接入层 (Access Layer)                           │
+│                    接入层 (Access Layer)                         │
 │  ┌────────────────────────┐  ┌────────────────────────────────┐  │
 │  │   JDBC Layer           │  │         Server Layer           │  │
 │  │   org.h2.jdbc          │  │   org.h2.server                │  │
@@ -178,79 +178,79 @@ H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。
 │  │  JdbcResultSet         │  │      SessionRemote             │  │
 │  │  JdbcPreparedStatement │  │                                │  │
 │  └─────────┬──────────────┘  └──────────┬─────────────────────┘  │
-│            │                              │                        │
+│            │                              │                      │
 └────────────┼──────────────────────────────┼──────────────────────┘
              │                              │
 ┌────────────┼──────────────────────────────┼────────────────────────┐
 │            ▼                              ▼                        │
-│                     引擎层 (Engine Layer)                           │
-│  ┌─────────────────────────────────────────────────────────┐      │
-│  │  org.h2.engine                                          │      │
-│  │  Engine (全局单例)  →  Database (2520行)               │      │
-│  │  SessionLocal / DbObject / Mode / User / Role / Right   │      │
-│  │  ConnectionInfo / DbSettings / CastDataProvider         │      │
-│  └──────────────────────┬──────────────────────────────────┘      │
-│                          │                                        │
-│  ┌───────────────────────┼───────────────────────────────────┐    │
-│  │        SQL 处理层 (SQL Processing Layer)                   │    │
-│  │                                                           │    │
-│  │  ┌──────────────────────────────────────────────┐        │    │
-│  │  │  Command Layer   org.h2.command              │        │    │
-│  │  │  Parser / Prepared / CommandInterface         │        │    │
-│  │  │  dml: Select/Insert/Update/Delete/Merge      │        │    │
-│  │  │  ddl: CreateTable/AlterTable/DropTable/...   │        │    │
-│  │  │  query: Optimizer/SelectUnion/SelectGroups   │        │    │
-│  │  └──────────────┬───────────────────────────────┘        │    │
-│  │                 │                                        │    │
-│  │  ┌──────────────▼───────────────────────────────┐        │    │
-│  │  │  Expression Layer   org.h2.expression         │        │    │
-│  │  │  Expression / Condition / Function /          │        │    │
-│  │  │  Aggregate / WindowFunction / analysis/       │        │    │
-│  │  └──────────────────────────────────────────────┘        │    │
-│  └───────────────────────┬───────────────────────────────────┘    │
-│                          │                                        │
-│  ┌───────────────────────┼───────────────────────────────────┐    │
-│  │     存储抽象层 (Storage Abstraction Layer)                  │    │
-│  │                                                           │    │
-│  │  ┌────────────────────┐  ┌────────────────────┐          │    │
-│  │  │  Table Layer        │  │  Index Layer        │          │    │
-│  │  │  org.h2.table       │  │  org.h2.index       │          │    │
-│  │  │  Table / MVTable    │  │  Index / Cursor     │          │    │
-│  │  │  TableFilter/Plan   │  │  IndexCondition     │          │    │
-│  │  │  Column/TableView   │  │  IndexCursor        │          │    │
-│  │  └──────────┬─────────┘  └──────────┬─────────┘          │    │
-│  └──────────────┼───────────────────────┼────────────────────┘    │
+│                     引擎层 (Engine Layer)                          │
+│  ┌─────────────────────────────────────────────────────────┐       │
+│  │  org.h2.engine                                          │       │
+│  │  Engine (全局单例)  →  Database (2520行)                │       │
+│  │  SessionLocal / DbObject / Mode / User / Role / Right   │       │
+│  │  ConnectionInfo / DbSettings / CastDataProvider         │       │
+│  └──────────────────────┬──────────────────────────────────┘       │
+│                          │                                         │
+│  ┌───────────────────────┼───────────────────────────────────┐     │
+│  │        SQL 处理层 (SQL Processing Layer)                  │     │
+│  │                                                           │     │
+│  │  ┌──────────────────────────────────────────────┐         │     │
+│  │  │  Command Layer   org.h2.command              │         │     │
+│  │  │  Parser / Prepared / CommandInterface        │         │     │
+│  │  │  dml: Select/Insert/Update/Delete/Merge      │         │     │
+│  │  │  ddl: CreateTable/AlterTable/DropTable/...   │         │     │
+│  │  │  query: Optimizer/SelectUnion/SelectGroups   │         │     │
+│  │  └──────────────┬───────────────────────────────┘         │     │
+│  │                 │                                         │     │
+│  │  ┌──────────────▼───────────────────────────────┐         │     │
+│  │  │  Expression Layer   org.h2.expression        │         │     │
+│  │  │  Expression / Condition / Function /         │         │     │
+│  │  │  Aggregate / WindowFunction / analysis/      │         │     │
+│  │  └──────────────────────────────────────────────┘         │     │
+│  └───────────────────────┬───────────────────────────────────┘     │
+│                          │                                         │
+│  ┌───────────────────────┼───────────────────────────────────┐     │
+│  │     存储抽象层 (Storage Abstraction Layer)                │     │
+│  │                                                           │     │
+│  │  ┌────────────────────┐  ┌────────────────────┐           │     │
+│  │  │  Table Layer       │  │  Index Layer       │           │     │
+│  │  │  org.h2.table      │  │  org.h2.index      │           │     │
+│  │  │  Table / MVTable   │  │  Index / Cursor    │           │     │
+│  │  │  TableFilter/Plan  │  │  IndexCondition    │           │     │
+│  │  │  Column/TableView  │  │  IndexCursor       │           │     │
+│  │  └──────────┬─────────┘  └──────────┬─────────┘           │     │
+│  └──────────────┼───────────────────────┼────────────────────┘     │
 │                 │                       │                          │
 └─────────────────┼───────────────────────┼──────────────────────────┘
                   │                       │
 ┌─────────────────┼───────────────────────┼──────────────────────────┐
 │                 ▼                       ▼                          │
-│              存储引擎层 (Storage Engine Layer)                      │
+│              存储引擎层 (Storage Engine Layer)                     │
 │                                                                    │
-│  ┌───────────────────────────────────────────────────────────┐    │
-│  │  MVStore Layer   org.h2.mvstore                           │    │
-│  │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │    │
-│  │  │ MVStore  │  │  MVMap   │  │  Page    │  │  Chunk   │  │    │
-│  │  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘  │    │
-│  │       │              │             │             │         │    │
-│  │  ┌────┴─────────────────┴─────────────┴──────────┴──┐    │    │
-│  │  │  mvstore.db: Store/MVTable/MVPrimaryIndex/...    │    │    │
-│  │  │  mvstore.tx:  TransactionStore/Transaction/      │    │    │
-│  │  │               TransactionMap/Snapshot             │    │    │
-│  │  │  mvstore.type: DataType/LongDataType/...         │    │    │
-│  │  │  mvstore.rtree: MVRTreeMap/Spatial               │    │    │
-│  │  │  mvstore.cache: CacheLongKeyLIRS                 │    │    │
-│  │  └──────────────────────────────────────────────────┘    │    │
-│  └───────────────────────────────────────────────────────────┘    │
+│  ┌───────────────────────────────────────────────────────────┐     │
+│  │  MVStore Layer   org.h2.mvstore                           │     │
+│  │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐   │     │
+│  │  │ MVStore  │  │  MVMap   │  │  Page    │  │  Chunk   │   │     │
+│  │  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘   │     │
+│  │       │              │             │             │        │     │
+│  │  ┌────┴─────────────────┴─────────────┴──────────┴──┐     │     │
+│  │  │  mvstore.db: Store/MVTable/MVPrimaryIndex/...    │     │     │
+│  │  │  mvstore.tx:  TransactionStore/Transaction/      │     │     │
+│  │  │               TransactionMap/Snapshot            │     │     │
+│  │  │  mvstore.type: DataType/LongDataType/...         │     │     │
+│  │  │  mvstore.rtree: MVRTreeMap/Spatial               │     │     │
+│  │  │  mvstore.cache: CacheLongKeyLIRS                 │     │     │
+│  │  └──────────────────────────────────────────────────┘     │     │
+│  └───────────────────────────────────────────────────────────┘     │
 │                                                                    │
-│  ┌───────────────────────────────────────────────────────────┐    │
-│  │  文件系统层 (FileSystem Layer)   org.h2.store /           │    │
-│  │                                   org.h2.store.fs         │    │
-│  │  FilePath(策略模式) → FileBase → FileChannel              │    │
-│  │  FilePathDisk / FilePathMem / FilePathEncrypt /           │    │
-│  │  FilePathNioMem / FilePathSplit / FilePathZip /           │    │
-│  │  FilePathAsync / FileLock / Data / LobStorageFrontend     │    │
-│  └───────────────────────────────────────────────────────────┘    │
+│  ┌───────────────────────────────────────────────────────────┐     │
+│  │  文件系统层 (FileSystem Layer)   org.h2.store /           │     │
+│  │                                   org.h2.store.fs         │     │
+│  │  FilePath(策略模式) → FileBase → FileChannel              │     │
+│  │  FilePathDisk / FilePathMem / FilePathEncrypt /           │     │
+│  │  FilePathNioMem / FilePathSplit / FilePathZip /           │     │
+│  │  FilePathAsync / FileLock / Data / LobStorageFrontend     │     │
+│  └───────────────────────────────────────────────────────────┘     │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -283,23 +283,23 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 └──────────┘     └──────────┘     └────┬─────┘     └──────────┘
                                        │
                               ┌────────┴────────┐
-                              │  Table / Index   │
-                              │  Layer           │
-                              │  ⑩select index   │
-                              │  11 scan rows      │
-                              │  12 apply filter   │
+                              │  Table / Index  │
+                              │  Layer          │
+                              │  ⑩select index  │
+                              │  11 scan rows   │
+                              │  12 apply filter│
                               └────────┬────────┘
                                        │
                               ┌────────┴────────┐
-                              │  MVStore Layer   │
-                              │  13 MVMap.get()   │
-                              │  14 Page traversal │
+                              │  MVStore Layer  │
+                              │  13 MVMap.get() │
+                              │  14Pagetraversal│
                               └────────┬────────┘
                                        │
                               ┌────────┴────────┐
-                              │  FileSystem      │
-                              │  15 FileChannel    │
-                              │  16 disk I/O       │
+                              │  FileSystem     │
+                              │  15 FileChannel │
+                              │  16 disk I/O    │
                               └─────────────────┘
 
 步骤说明:
@@ -367,30 +367,30 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 <!-- 围栏 ch1-2:1-7 -->
 <!-- 示意：各层的入口类、核心抽象与设计模式一览（跨全部层的对照表） -->
 ┌───────────────┬────────────────────┬────────────────────┬─────────────────┐
-│       层       │  入口类/接口         │  核心抽象/接口       │  设计模式         │
+│       层       │  入口类/接口         │  核心抽象/接口       │  设计模式  │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ 接入层        │                     │                    │                 │
-│  ├─ JDBC      │ Driver.connect()   │ java.sql.Connection│ 适配器模式       │
-│               │ → JdbcConnection   │ java.sql.Statement │ (JDBC标准→内部)  │
-│  ├─ Server    │ Server.main()      │ Service            │ 多态服务         │
+│ 接入层        │                     │                    │                │
+│  ├─ JDBC      │ Driver.connect()   │ java.sql.Connection│ 适配器模式      │
+│               │ → JdbcConnection   │ java.sql.Statement │ (JDBC标准→内部) │
+│  ├─ Server    │ Server.main()      │ Service            │ 多态服务        │
 │               │ → TcpServer等      │ (init/start/stop)  │ (Service接口)   │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ Engine        │ Engine.openSession │ CastDataProvider   │ 单例模式         │
-│               │ → Database         │ DataHandler        │ (Engine)         │
+│ Engine        │ Engine.openSession │ CastDataProvider   │ 单例模式        │
+│               │ → Database         │ DataHandler        │ (Engine)        │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ Command       │ Parser.parse()     │ CommandInterface   │ 模板方法模式      │
-│               │ → Prepared子类     │ Prepared           │ (Prepared)       │
+│ Command       │ Parser.parse()     │ CommandInterface   │ 模板方法模式    │
+│               │ → Prepared子类     │ Prepared           │ (Prepared)      │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ Expression    │ Expression.getValue│ Typed / HasSQL     │ 组合模式         │
-│               │ () 递归求值        │ ColumnResolver     │ (表达式树)       │
+│ Expression    │ Expression.getValue│ Typed / HasSQL     │ 组合模式        │
+│               │ () 递归求值        │ ColumnResolver     │ (表达式树)      │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ Table / Index │ Table.getIndexes() │ Index / Cursor     │ 策略模式         │
-│               │ → TableFilter      │ TableFilter        │ (索引选择)       │
+│ Table / Index │ Table.getIndexes() │ Index / Cursor     │ 策略模式        │
+│               │ → TableFilter      │ TableFilter        │ (索引选择)      │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ MVStore       │ MVStore.open()     │ MVMap / DataType   │ 无锁 CAS         │
+│ MVStore       │ MVStore.open()     │ MVMap / DataType   │ 无锁 CAS        │
 │               │ → MVMap            │ TransactionStore   │ MVMap.rootRef   │
 ├───────────────┼────────────────────┼────────────────────┼─────────────────┤
-│ FileSystem    │ FilePath.get()     │ FileBase           │ 策略模式         │
+│ FileSystem    │ FilePath.get()     │ FileBase           │ 策略模式        │
 │               │ → FileChannel      │ (FileChannel)      │ (URL scheme)    │
 └───────────────┴────────────────────┴────────────────────┴─────────────────┘
 ```
@@ -435,28 +435,28 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 <!-- 围栏 ch1-2:1-8 -->
 <!-- 示意：“小而全”的六项技术取舍及其代价（权衡表，不渲染源码声明） -->
 ┌─────────────────────────────────────────────────────────────────────┐
-│                  功能完整度 vs 资源占用的设计权衡                       │
+│                  功能完整度 vs 资源占用的设计权衡                   │
 │                                                                     │
-│  功能维度           H2 选择          取舍代价                         │
-│  ───────────────  ───────────────  ──────────────────────────────    │
+│  功能维度           H2 选择          取舍代价                       │
+│  ───────────────  ───────────────  ──────────────────────────────   │
 │                                                                     │
-│  SQL 解析器        手写递归下降      9300行Parser, 维护成本高          │
-│                    (无生成器)       但无外部依赖, 体积小               │
+│  SQL 解析器        手写递归下降      9300行Parser, 维护成本高       │
+│                    (无生成器)       但无外部依赖, 体积小            │
 │                                                                     │
-│  存储引擎          MVMap B-Tree     不支持分布式, 单机存储            │
-│                    无锁读取+CAS     但读写性能极高, 实现简洁           │
+│  存储引擎          MVMap B-Tree     不支持分布式, 单机存储          │
+│                    无锁读取+CAS     但读写性能极高, 实现简洁        │
 │                                                                     │
-│  序列化            自定义 DataType   需为每类型实现编解码              │
-│                    非标准序列化      效率远超 Java Serialization       │
+│  序列化            自定义 DataType   需为每类型实现编解码           │
+│                    非标准序列化      效率远超 Java Serialization    │
 │                                                                     │
-│  缓存              LIRS 算法         纯 Java 实现, 约 500 行          │
-│                    非 Caffeine       功能完备, 代码极简               │
+│  缓存              LIRS 算法         纯 Java 实现, 约 500 行        │
+│                    非 Caffeine       功能完备, 代码极简             │
 │                                                                     │
-│  网络协议          自实现 TCP 栈     不支持高级负载均衡                │
-│                    非 Netty         零依赖, 代码可读性强              │
+│  网络协议          自实现 TCP 栈     不支持高级负载均衡             │
+│                    非 Netty         零依赖, 代码可读性强            │
 │                                                                     │
-│  兼容模式          语法层适配        非完全兼容, 仅覆盖常用场景        │
-│                    非重写解析器       90% 以上的兼容度                │
+│  兼容模式          语法层适配        非完全兼容, 仅覆盖常用场景     │
+│                    非重写解析器       90% 以上的兼容度              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -470,32 +470,32 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 <!-- 围栏 ch1-2:1-9 -->
 <!-- 示意：核心设计决策之间的因果与使能关系（决策网络，不渲染源码声明） -->
 ┌──────────────────────────────────────────────────────────────────┐
-│              设计决策之间的相互作用网络                            │
+│              设计决策之间的相互作用网络                          │
 │                                                                  │
 │  纯 Java 零依赖 ◄──────────────────────────────────────────────┐ │
 │      │                                                         │ │
-│      ├──► 手写 Parser (无 ANTLR) ──► 可嵌入性提高               │ │
-│      │         │                                                │ │
-│      │         └──► 递归下降解析 ──► 兼容模式易于实现             │ │
-│      │                                                          │ │
-│      ├──► 自定义序列化 ──► 无外部依赖 ──► 跨平台一致性            │ │
-│      │                                                          │ │
-│      └──► 自实现网络栈 ──► 减少依赖 ──► 部署简化                  │ │
-│                                                          │      │ │
+│      ├──► 手写 Parser (无 ANTLR) ──► 可嵌入性提高                │ │
+│      │         │                                                 │ │
+│      │         └──► 递归下降解析 ──► 兼容模式易于实现            │ │
+│      │                                                           │ │
+│      ├──► 自定义序列化 ──► 无外部依赖 ──► 跨平台一致性           │ │
+│      │                                                           │ │
+│      └──► 自实现网络栈 ──► 减少依赖 ──► 部署简化                 │ │
+│                                                          │       │ │
 │  MVCC + COW B-Tree ◄────────────────────────────────────┘      │ │
-│      │                                                          │ │
+│      │                                                           │ │
 │      ├──► 无锁读取 ──► 高并发读取性能                            │ │
 │      ├──► COW 写入 ──► 原子提交 ──► 无需 WAL                     │ │
 │      └──► CAS 根引用 ──► 无锁数据结构                            │ │
 │                                                                  │ │
-│  分层接口隔离 ◄─────────────────────────────────────────────────┘ │
+│  分层接口隔离 ◄─────────────────────────────────────────────────┘│
 │      │                                                           │ │
-│      ├──► Table/Index 抽象 ──► 存储引擎可替换                     │ │
-│      ├──► CommandInterface ──► JDBC 与引擎解耦                    │ │
-│      └──► Service 接口 ──► 多协议统一管理                         │ │
+│      ├──► Table/Index 抽象 ──► 存储引擎可替换                    │ │
+│      ├──► CommandInterface ──► JDBC 与引擎解耦                   │ │
+│      └──► Service 接口 ──► 多协议统一管理                        │ │
 │                                                                  │ │
-│  影响关系: ──► 表示 "驱动/导致"                                    │ │
-│            ◄── 表示 "受益于/被使能"                                │ │
+│  影响关系: ──► 表示 "驱动/导致"                                  │ │
+│            ◄── 表示 "受益于/被使能"                              │ │
 └──────────────────────────────────────────────────────────────────┘ │
 ```
 
@@ -588,20 +588,20 @@ JDBC 层是 H2 对标准 JDBC 接口的实现。它是用户与数据库交互�
 **实现架构**
 
 ```text
-<!-- 围栏 ch1-2:JDBC-a160058e -->
+<!-- 围栏 ch1-2:JDBC-37f66a24 -->
 ┌─────────────────────────────────────────────────────────────┐
-│              JDBC Layer                                      │
-│                                                              │
-│  JdbcConnection ─── 实现 java.sql.Connection                 │
-│  JdbcStatement   ─── 实现 java.sql.Statement                 │
-│  JdbcPreparedStatement ── PreparedStatement                  │
-│  JdbcResultSet   ─── 实现 java.sql.ResultSet                 │
-│  JdbcCallableStatement ── CallableStatement                  │
-│  JdbcDatabaseMetaData ── DatabaseMetaData                    │
-│  JdbcSavepoint   ─── 实现 java.sql.Savepoint                 │
-│  JdbcBlob / JdbcClob / JdbcArray / JdbcSQLXML                │
-│                                                              │
-│  包: org.h2.jdbc.meta (DatabaseMeta*)                        │
+│              JDBC Layer                                     │
+│                                                             │
+│  JdbcConnection ─── 实现 java.sql.Connection                │
+│  JdbcStatement   ─── 实现 java.sql.Statement                │
+│  JdbcPreparedStatement ── PreparedStatement                 │
+│  JdbcResultSet   ─── 实现 java.sql.ResultSet                │
+│  JdbcCallableStatement ── CallableStatement                 │
+│  JdbcDatabaseMetaData ── DatabaseMetaData                   │
+│  JdbcSavepoint   ─── 实现 java.sql.Savepoint                │
+│  JdbcBlob / JdbcClob / JdbcArray / JdbcSQLXML               │
+│                                                             │
+│  包: org.h2.jdbc.meta (DatabaseMeta*)                       │
 │      org.h2.jdbcx (javax.sql 扩展)                          │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -616,39 +616,39 @@ JDBC 层是 H2 对标准 JDBC 接口的实现。它是用户与数据库交互�
 <!-- 围栏 ch1-2:2-1 -->
 <!-- 示意：一条连接的建立序列与关键引用（跨 Driver、Engine、Database、SessionLocal） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│                    JDBC 入口类调用链                              │
-│                                                                  │
-│  org.h2.Driver                                                   │
-│     │  connect(String url, Properties info)                      │
+│                    JDBC 入口类调用链                            │
+│                                                                 │
+│  org.h2.Driver                                                  │
+│     │  connect(String url, Properties info)                     │
 │     │                                                           │
-│     ├── Engine.openSession(ConnectionInfo)                       │
-│     │      │                                                     │
+│     ├── Engine.openSession(ConnectionInfo)                      │
+│     │      │                                                    │
 │     │      ├── Database.createSession(connInfo)                 │
-│     │      │      │                                              │
-│     │      │      └── new SessionLocal(this, connInfo)           │
-│     │      │                                                     │
-│     │      └── return SessionLocal                               │
-│     │                                                            │
-│     ├── new JdbcConnection(sessionLocal)                         │
-│     │                                                            │
+│     │      │      │                                             │
+│     │      │      └── new SessionLocal(this, connInfo)          │
+│     │      │                                                    │
+│     │      └── return SessionLocal                              │
+│     │                                                           │
+│     ├── new JdbcConnection(sessionLocal)                        │
+│     │                                                           │
 │     └── return JdbcConnection (implements java.sql.Connection)  │
-│                                                                  │
-│  关键引用关系:                                                    │
-│  JdbcConnection ────→ SessionLocal ────→ Database                │
-│       │                    │                    │                 │
-│       │                    ├── prepareCommand() │                 │
-│       │                    ├── getUser()        ├── getSchema()   │
-│       │                    ├── getTransaction() ├── getStore()    │
-│       │                    └── getLobSession()  └── getLockMode() │
-│       │                                                          │
-│       └── JdbcPreparedStatement ──── CommandInterface            │
-│                                                                  │
-│  源码参考:                                                        │
-│  org/h2/jdbc/JdbcConnection.java    (约 1950 行)                 │
-│  org/h2/jdbc/JdbcStatement.java     (约 1500 行)                  │
-│  org/h2/jdbc/JdbcPreparedStatement.java (约 1650 行)              │
-│  org/h2/jdbc/JdbcResultSet.java     (约 4300 行)                 │
-│  org/h2/jdbcx/JdbcDataSource.java   (约 400 行)                  │
+│                                                                 │
+│  关键引用关系:                                                  │
+│  JdbcConnection ────→ SessionLocal ────→ Database               │
+│       │                    │                    │               │
+│       │                    ├── prepareCommand() │               │
+│       │                    ├── getUser()        ├── getSchema() │
+│       │                    ├── getTransaction() ├── getStore()  │
+│       │                    └── getLobSession()  └──getLockMode()│
+│       │                                                         │
+│       └── JdbcPreparedStatement ──── CommandInterface           │
+│                                                                 │
+│  源码参考:                                                      │
+│  org/h2/jdbc/JdbcConnection.java    (约 1950 行)                │
+│  org/h2/jdbc/JdbcStatement.java     (约 1500 行)                │
+│  org/h2/jdbc/JdbcPreparedStatement.java (约 1650 行)            │
+│  org/h2/jdbc/JdbcResultSet.java     (约 4300 行)                │
+│  org/h2/jdbcx/JdbcDataSource.java   (约 400 行)                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -699,23 +699,23 @@ Server 层提供多协议的网络访问能力。这使得 H2 可以作为独立
 > **注意**：客户端代理类 `SessionRemote` 实际位于 `org.h2.engine` 包（而非 `org.h2.server`）。它在 C/S 模式下作为 `SessionLocal` 的远程代理。它在 C/S 模式下通过网络传输协议读写请求及响应。
 
 ```text
-<!-- 围栏 ch1-2:Server-d4ceb297 -->
+<!-- 围栏 ch1-2:Server-4f93e4e3 -->
 ┌──────────────────────────────────────────────────┐
-│            Server Layer                           │
-│                                                   │
-│  Service       ── 服务接口(init/start/stop)       │
-│                                                   │
-│  TcpServer     ── JDBC TCP 服务(协议H2)           │
-│    TcpServerThread ── 每个连接一个线程处理         │
-│                                                   │
-│  PgServer      ── PostgreSQL 线协议兼容            │
-│    PgServerThread ── PG 协议处理                  │
-│                                                   │
-│  WebServer     ── H2 Console Web 控制台           │
-│    WebApp      ── Web 应用逻辑                    │
-│    WebServlet  ── 嵌入 Servlet 容器的适配器       │
-│    WebSession  ── 会话管理                        │
-│    WebThread   ── HTTP 请求处理                   │
+│            Server Layer                          │
+│                                                  │
+│  Service       ── 服务接口(init/start/stop)      │
+│                                                  │
+│  TcpServer     ── JDBC TCP 服务(协议H2)          │
+│    TcpServerThread ── 每个连接一个线程处理       │
+│                                                  │
+│  PgServer      ── PostgreSQL 线协议兼容          │
+│    PgServerThread ── PG 协议处理                 │
+│                                                  │
+│  WebServer     ── H2 Console Web 控制台          │
+│    WebApp      ── Web 应用逻辑                   │
+│    WebServlet  ── 嵌入 Servlet 容器的适配器      │
+│    WebSession  ── 会话管理                       │
+│    WebThread   ── HTTP 请求处理                  │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -729,64 +729,64 @@ Server 层提供多协议的网络访问能力。这使得 H2 可以作为独立
 <!-- 围栏 ch1-2:2-3 -->
 <!-- 示意：三种协议服务的启动与连接处理流程（跨 Server 与三个 ServerThread 类） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              Server 层多协议架构                                  │
-│                                                                  │
-│  org.h2.tools.Server.main()                                      │
-│     │                                                            │
+│              Server 层多协议架构                                │
+│                                                                 │
+│  org.h2.tools.Server.main()                                     │
+│     │                                                           │
 │     ① 解析命令行参数 (-tcp, -pg, -web, -tcpPort, ...)           │
-│     ② 创建并启动各 Service 实例                                  │
-│                                                                  │
+│     ② 创建并启动各 Service 实例                                 │
+│                                                                 │
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │                    Server                                │    │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │    │
-│  │  │  TcpServer   │  │  PgServer    │  │  WebServer   │  │    │
-│  │  │  port: 9092  │  │  port: 5435  │  │  port: 8082  │  │    │
-│  │  │  protocol:H2 │  │  protocol:PG │  │  protocol:HTTP│  │    │
-│  │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  │    │
+│  │                    Server                               │    │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐   │    │
+│  │  │  TcpServer   │  │  PgServer    │  │  WebServer   │   │    │
+│  │  │  port: 9092  │  │  port: 5435  │  │  port: 8082  │   │    │
+│  │  │  protocol:H2 │  │  protocol:PG │  │ protocol:HTTP│   │    │
+│  │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘   │    │
 │  │         │                 │                  │          │    │
-│  │         └─── 每个 Service 在独立线程中运行 ───┘          │    │
+│  │         └─── 每个 Service 在独立线程中运行 ───┘         │    │
 │  └─────────────────────────────────────────────────────────┘    │
-│                                                                  │
-│  连接处理流程 (以 TcpServer 为例):                                │
-│                                                                  │
-│  客户端连接 tcp://host:9092                                      │
-│     │                                                            │
+│                                                                 │
+│  连接处理流程 (以 TcpServer 为例):                              │
+│                                                                 │
+│  客户端连接 tcp://host:9092                                     │
+│     │                                                           │
 │  TcpServer.accept() → TcpServerThread(conn)                     │
-│     │                                                            │
-│     ① 创建 SessionRemote (客户端代理)                            │
-│     ② 通过 TCP 协议发送握手包                                    │
-│     ③ 服务器端: 创建 SessionLocal                                │
+│     │                                                           │
+│     ① 创建 SessionRemote (客户端代理)                           │
+│     ② 通过 TCP 协议发送握手包                                   │
+│     ③ 服务器端: 创建 SessionLocal                               │
 │     ④ 客户端 → TCP 传输 → 服务器 → SessionLocal → Database      │
-│                                                                  │
-│  TcpServerThread.run() (每个连接一个线程):                        │
-│     │                                                            │
-│     loop:                                                        │
-│       ① transfer.readInt() → 读取客户端请求                      │
-│       ② process() → 调用 SessionLocal / Command                  │
-│       ③ transfer.writeValue() → 发送结果回客户端                 │
-│                                                                  │
-│  PgServer 处理流程:                                              │
-│     │                                                            │
-│    ① 解析 PostgreSQL 线协议报文                                  │
+│                                                                 │
+│  TcpServerThread.run() (每个连接一个线程):                      │
+│     │                                                           │
+│     loop:                                                       │
+│       ① transfer.readInt() → 读取客户端请求                     │
+│       ② process() → 调用 SessionLocal / Command                 │
+│       ③ transfer.writeValue() → 发送结果回客户端                │
+│                                                                 │
+│  PgServer 处理流程:                                             │
+│     │                                                           │
+│    ① 解析 PostgreSQL 线协议报文                                 │
 │    ② 映射 PG 数据类型 ↔ H2 Value 类型                           │
 │    ③ 映射 PG 系统函数 ↔ H2 内置函数                             │
-│    ④ 通过 SessionLocal 执行 SQL                                  │
-│    ⑤ 将结果编码为 PG 协议格式返回                                │
-│                                                                  │
-│  WebServer 处理流程:                                             │
-│     │                                                            │
-│    ① HTTP GET / → 返回 H2 Console 页面 (HTML+JS)               │
-│    ② HTTP POST /login → 验证 JDBC URL + 用户密码               │
+│    ④ 通过 SessionLocal 执行 SQL                                 │
+│    ⑤ 将结果编码为 PG 协议格式返回                               │
+│                                                                 │
+│  WebServer 处理流程:                                            │
+│     │                                                           │
+│    ① HTTP GET / → 返回 H2 Console 页面 (HTML+JS)                │
+│    ② HTTP POST /login → 验证 JDBC URL + 用户密码                │
 │    ③ AJAX POST /query → 执行 SQL 并返回 JSON                    │
-│    ④ 通过 SessionLocal 执行 SQL → WebApp 格式化                  │
-│                                                                  │
-│  源码参考:                                                        │
+│    ④ 通过 SessionLocal 执行 SQL → WebApp 格式化                 │
+│                                                                 │
+│  源码参考:                                                      │
 │  org/h2/server/TcpServer.java      (约 500 行)                  │
 │  org/h2/server/TcpServerThread.java(约 750 行)                  │
-│  org/h2/server/pg/PgServer.java      (约 500 行)                  │
-│  org/h2/server/pg/PgServerThread.java (约 1400 行)                  │
-│  org/h2/server/web/WebServer.java      (约 1000 行)                  │
-│  org/h2/server/web/WebApp.java         (约 1850 行)                  │
+│  org/h2/server/pg/PgServer.java      (约 500 行)                │
+│  org/h2/server/pg/PgServerThread.java (约 1400 行)              │
+│  org/h2/server/web/WebServer.java      (约 1000 行)             │
+│  org/h2/server/web/WebApp.java         (约 1850 行)             │
 │  org/h2/tools/Server.java          (约 800 行)                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -846,20 +846,20 @@ Server 层将所有网络协议统一到 `Service` 接口下。这使得生命�
 Engine 层是 H2 的核心中枢。它管理数据库生命周期、会话、权限和元数据。它是整个系统中职责最重的层，也是体量最大的层之一。
 
 ```text
-<!-- 围栏 ch1-2:Engine-7813e266 -->
+<!-- 围栏 ch1-2:Engine-d791030d -->
 ┌───────────────────────────────────────────────┐
-│              Engine Layer                      │
-│                                                │
-│  Engine        ── 全局单例，管理 Database 映射   │
-│  Database      ── 核心类(5000+行)：Schema/      │
-│                     Table/Index/Session 管理    │
-│  SessionLocal  ── 会话级状态：事务、锁、临时表   │
-│  DbObject      ── 所有数据库对象的基类接口       │
-│  Mode          ── 兼容模式(Oracle/MySQL/PG等)   │
-│  User / Role / Right ── 权限模型               │
-│  ConnectionInfo ── 连接参数解析                  │
-│  CastDataProvider ── 类型转换与比较的回调接口    │
-│  DbSettings / SysProperties ── 配置管理         │
+│              Engine Layer                     │
+│                                               │
+│  Engine        ── 全局单例，管理 Database 映射│
+│  Database      ── 核心类(5000+行)：Schema/    │
+│                     Table/Index/Session 管理  │
+│  SessionLocal  ── 会话级状态：事务、锁、临时表│
+│  DbObject      ── 所有数据库对象的基类接口    │
+│  Mode          ── 兼容模式(Oracle/MySQL/PG等) │
+│  User / Role / Right ── 权限模型              │
+│  ConnectionInfo ── 连接参数解析               │
+│  CastDataProvider ── 类型转换与比较的回调接口 │
+│  DbSettings / SysProperties ── 配置管理       │
 └───────────────────────────────────────────────┘
 ```
 
@@ -906,54 +906,54 @@ public final class Engine {
 <!-- 围栏 ch1-2:2-5 -->
 <!-- 示意：Engine 层对象的创建与销毁顺序（跨 Driver、Engine、Database、SessionLocal） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│                  Engine 层对象生命周期                             │
-│                                                                  │
-│  JVM 启动                                                        │
-│     │                                                            │
-│     ① 首次 connect()                                              │
-│     │                                                            │
-│     ▼                                                            │
-│  Driver.connect(url)                                              │
-│     │                                                            │
-│     ② Engine.openSession(connInfo)                               │
-│     │                                                            │
-│     ├── ③ Engine 查找 databaseName→Database 映射                  │
-│     │     │                                                       │
-│     │     ├── 未找到: new Database(connInfo)                       │
-│     │     │      │                                                 │
-│     │     │      ├── ④ 创建 MVStore (FileStore.open)              │
-│     │     │      ├── ⑤ 恢复/初始化系统表                           │
-│     │     │      ├── ⑥ 初始化 Schema/User/Role                    │
-│     │     │      └── ⑦ 注册到 Engine.DATABASES                    │
-│     │     │                                                       │
-│     │     └── 已找到: 复用现有 Database                            │
-│     │                                                            │
-│     ⑧ new SessionLocal(database, connInfo)                       │
-│     │     │                                                       │
-│     │     ├── 分配 sessionId (递增计数器)                          │
-│     │     ├── 初始化 Transaction (mvstore.tx)                     │
-│     │     └── 注册到 Database.userSessions                        │
-│     │                                                            │
-│     ⑨ new JdbcConnection(session) → return                       │
-│                                                                  │
-│  Session 关闭                                                     │
-│     │                                                            │
-│     ├── SessionLocal.close()                                      │
-│     │     ├── 提交/回滚未完成的事务                                │
-│     │     ├── 释放锁集合                                          │
-│     │     └── 从 Database.userSessions 移除                       │
-│     │                                                            │
-│     └── Database.dispose() (最后一个 Session 关闭时)               │
-│           ├── MVStore.close() (flush + checkpoint)                │
-│           ├── 关闭 FileStore                                      │
-│           └── 从 Engine.DATABASES 移除                            │
-│                                                                  │
-│  源码参考:                                                        │
-│  org/h2/engine/Engine.java        (约 411 行)                    │
-│  org/h2/engine/Database.java      (2520 行)                  │
-│  org/h2/engine/SessionLocal.java  (约 2150 行)                   │
-│  org/h2/engine/ConnectionInfo.java(约 750 行)                    │
-│  org/h2/engine/Mode.java          (约 800 行)                    │
+│                  Engine 层对象生命周期                          │
+│                                                                 │
+│  JVM 启动                                                       │
+│     │                                                           │
+│     ① 首次 connect()                                            │
+│     │                                                           │
+│     ▼                                                           │
+│  Driver.connect(url)                                            │
+│     │                                                           │
+│     ② Engine.openSession(connInfo)                              │
+│     │                                                           │
+│     ├── ③ Engine 查找 databaseName→Database 映射                │
+│     │     │                                                     │
+│     │     ├── 未找到: new Database(connInfo)                    │
+│     │     │      │                                              │
+│     │     │      ├── ④ 创建 MVStore (FileStore.open)            │
+│     │     │      ├── ⑤ 恢复/初始化系统表                        │
+│     │     │      ├── ⑥ 初始化 Schema/User/Role                  │
+│     │     │      └── ⑦ 注册到 Engine.DATABASES                  │
+│     │     │                                                     │
+│     │     └── 已找到: 复用现有 Database                         │
+│     │                                                           │
+│     ⑧ new SessionLocal(database, connInfo)                      │
+│     │     │                                                     │
+│     │     ├── 分配 sessionId (递增计数器)                       │
+│     │     ├── 初始化 Transaction (mvstore.tx)                   │
+│     │     └── 注册到 Database.userSessions                      │
+│     │                                                           │
+│     ⑨ new JdbcConnection(session) → return                      │
+│                                                                 │
+│  Session 关闭                                                   │
+│     │                                                           │
+│     ├── SessionLocal.close()                                    │
+│     │     ├── 提交/回滚未完成的事务                             │
+│     │     ├── 释放锁集合                                        │
+│     │     └── 从 Database.userSessions 移除                     │
+│     │                                                           │
+│     └── Database.dispose() (最后一个 Session 关闭时)            │
+│           ├── MVStore.close() (flush + checkpoint)              │
+│           ├── 关闭 FileStore                                    │
+│           └── 从 Engine.DATABASES 移除                          │
+│                                                                 │
+│  源码参考:                                                      │
+│  org/h2/engine/Engine.java        (约 411 行)                   │
+│  org/h2/engine/Database.java      (2520 行)                     │
+│  org/h2/engine/SessionLocal.java  (约 2150 行)                  │
+│  org/h2/engine/ConnectionInfo.java(约 750 行)                   │
+│  org/h2/engine/Mode.java          (约 800 行)                   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1012,30 +1012,30 @@ DbObject (抽象类)  ←── SchemaObject (抽象)       org/h2/engine/DbObje
 Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本到可执行对象的关键转换层。
 
 ```text
-<!-- 围栏 ch1-2:Command-da55a510 -->
+<!-- 围栏 ch1-2:Command-cd37fc2c -->
 ┌───────────────────────────────────────────────────┐
-│              Command Layer                         │
-│                                                    │
-│  Parser        ── SQL 解析器(9300+行)              │
-│  CommandInterface ── 命令接口 (executeQuery/       │
-│                      executeUpdate)                │
-│  Command       ── 服务器端命令抽象基类              │
-│  Prepared      ── 预处理语句抽象基类               │
-│                                                    │
-│  dml/          ── DML 实现                         │
-│    Select      ── SELECT 查询                      │
-│    Insert      ── INSERT 语句                      │
-│    Update      ── UPDATE 语句                      │
-│    Delete      ── DELETE 语句                      │
-│    Merge       ── MERGE 语句                       │
-│                                                    │
-│  ddl/          ── DDL 实现                         │
-│    CreateTable / DropTable / AlterTable            │
-│    CreateIndex / CreateView / CreateSchema  ...     │
-│                                                    │
-│  query/        ── 查询优化                         │
-│    Optimizer   ── 基于代价的优化器                  │
-│    SelectUnion ── UNION/INTERSECT/EXCEPT           │
+│              Command Layer                        │
+│                                                   │
+│  Parser        ── SQL 解析器(9300+行)             │
+│  CommandInterface ── 命令接口 (executeQuery/      │
+│                      executeUpdate)               │
+│  Command       ── 服务器端命令抽象基类            │
+│  Prepared      ── 预处理语句抽象基类              │
+│                                                   │
+│  dml/          ── DML 实现                        │
+│    Select      ── SELECT 查询                     │
+│    Insert      ── INSERT 语句                     │
+│    Update      ── UPDATE 语句                     │
+│    Delete      ── DELETE 语句                     │
+│    Merge       ── MERGE 语句                      │
+│                                                   │
+│  ddl/          ── DDL 实现                        │
+│    CreateTable / DropTable / AlterTable           │
+│    CreateIndex / CreateView / CreateSchema  ...   │
+│                                                   │
+│  query/        ── 查询优化                        │
+│    Optimizer   ── 基于代价的优化器                │
+│    SelectUnion ── UNION/INTERSECT/EXCEPT          │
 └───────────────────────────────────────────────────┘
 ```
 
@@ -1051,52 +1051,52 @@ Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本�
 <!-- 围栏 ch1-2:2-7 -->
 <!-- 示意：一条 INSERT 的解析步骤与 Prepared 的执行阶段（跨 Parser、Insert、Prepared） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│                  Parser 递归下降解析流程                           │
-│                                                                  │
-│  SQL 文本: INSERT INTO t (a, b) VALUES (1, 'x')                  │
-│                                                                  │
-│  Tokenizer.tokenize()                                            │
+│                  Parser 递归下降解析流程                        │
+│                                                                 │
+│  SQL 文本: INSERT INTO t (a, b) VALUES (1, 'x')                 │
+│                                                                 │
+│  Tokenizer.tokenize()                                           │
 │     │  识别关键字: INSERT, INTO, t, (, a, ,, b, ), VALUES...    │
 │     ▼                                                           │
 │  Parser.parse()                                                 │
 │     │                                                           │
-│     ├── Parser.parsePrepared()                                   │
-│     │     │                                                      │
-│     │     ├── 匹配 INSERT 关键字                                  │
-│     │     │     │                                                │
-│     │     │     ├── parseInsert()                                │
-│     │     │     │     │                                          │
-│     │     │     │     ├── readTableOrView() → tableName          │
-│     │     │     │     ├── parseColumnList() → columnList         │
-│     │     │     │     ├── parseValuesForCommand() → rows         │
-│     │     │     │     └── new Insert(session) → return           │
-│     │     │     │                                                │
-│     │     │     └── return Insert extends Prepared               │
-│     │     │                                                      │
-│     │     ├── 匹配 SELECT → parseSelect() → Select               │
+│     ├── Parser.parsePrepared()                                  │
+│     │     │                                                     │
+│     │     ├── 匹配 INSERT 关键字                                │
+│     │     │     │                                               │
+│     │     │     ├── parseInsert()                               │
+│     │     │     │     │                                         │
+│     │     │     │     ├── readTableOrView() → tableName         │
+│     │     │     │     ├── parseColumnList() → columnList        │
+│     │     │     │     ├── parseValuesForCommand() → rows        │
+│     │     │     │     └── new Insert(session) → return          │
+│     │     │     │                                               │
+│     │     │     └── return Insert extends Prepared              │
+│     │     │                                                     │
+│     │     ├── 匹配 SELECT → parseSelect() → Select              │
 │     │     ├── 匹配 CREATE → parseCreate() → CreateTable/Index   │
 │     │     ├── 匹配 ALTER  → parseAlter() → AlterTable/...       │
-│     │     └── 其他: UPDATE/DELETE/MERGE/CALL/...                 │
+│     │     └── 其他: UPDATE/DELETE/MERGE/CALL/...                │
 │     │                                                           │
-│  Prepared 对象的执行生命周期:                                     │
-│                                                                  │
-│  Prepared.update() (模板方法)                                     │
+│  Prepared 对象的执行生命周期:                                   │
+│                                                                 │
+│  Prepared.update() (模板方法)                                   │
 │     │                                                           │
-│     ① lock() → 获取需要的锁                                      │
-│     ② checkRights() → 权限检查                                   │
-│     ③ update() → 子类实现具体逻辑                                  │
-│     ④ 提交/回滚                                                  │
-│     ⑤ unlock() → 释放锁                                          │
-│                                                                  │
-│  关键解析器方法 (Parser 类, 9300+ 行):                            │
-│    parsePrepared()     ── 语句分派入口                            │
-│    parseSelect()       ── SELECT (~1000 行)                      │
-│    parseInsert()       ── INSERT                                 │
-│    parseCreate()       ── CREATE TABLE / INDEX / VIEW /...       │
-│    parseAlterTable()   ── ALTER TABLE                            │
-│    parseExpression()   ── 表达式解析                              │
-│    readCondition()     ── WHERE 条件                              │
-│    parseDataType()     ── 列类型定义                              │
+│     ① lock() → 获取需要的锁                                     │
+│     ② checkRights() → 权限检查                                  │
+│     ③ update() → 子类实现具体逻辑                               │
+│     ④ 提交/回滚                                                 │
+│     ⑤ unlock() → 释放锁                                         │
+│                                                                 │
+│  关键解析器方法 (Parser 类, 9300+ 行):                          │
+│    parsePrepared()     ── 语句分派入口                          │
+│    parseSelect()       ── SELECT (~1000 行)                     │
+│    parseInsert()       ── INSERT                                │
+│    parseCreate()       ── CREATE TABLE / INDEX / VIEW /...      │
+│    parseAlterTable()   ── ALTER TABLE                           │
+│    parseExpression()   ── 表达式解析                            │
+│    readCondition()     ── WHERE 条件                            │
+│    parseDataType()     ── 列类型定义                            │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1165,37 +1165,37 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 表达式层负责 SQL 表达式求值。求值包括运算、函数、条件、聚合和窗口函数。这是 H2 中类层次最丰富、多态运用最深入的一层。
 
 ```text
-<!-- 围栏 ch1-2:Expression-ab4890d2 -->
+<!-- 围栏 ch1-2:Expression-19f44321 -->
 ┌──────────────────────────────────────────────────┐
-│            Expression Layer                       │
-│                                                   │
-│  Expression    ── 表达式抽象基类                   │
-│    ValueExpression ── 常量值                       │
-│    ExpressionColumn ── 列引用                      │
-│    Parameter    ── ? 参数占位符                    │
-│    BinaryOperation ── 二元运算(+ - * /)           │
-│    UnaryOperation  ── 一元运算(NOT, -)            │
-│    CastSpecification ── CAST 类型转换              │
-│                                                   │
-│  condition/    ── 条件表达式                       │
-│    Comparison  ── =, <>, <, > 等比较              │
-│    ConditionIn ── IN 谓词                         │
-│    BetweenPredicate ── BETWEEN                    │
-│    CompareLike ── LIKE 模式匹配                   │
-│    ConditionAndOr/N ── AND/OR 逻辑                │
-│                                                   │
-│  function/     ── 内置函数                         │
-│    BuiltinFunctions ── 函数注册中心                │
-│    BitFunction / ConcatFunction / ...              │
-│                                                   │
-│  aggregate/    ── 聚合函数                         │
-│    Aggregate   ── COUNT/SUM/AVG/MIN/MAX           │
-│    AggregateData* ── 各聚合的数据收集器            │
-│                                                   │
-│  analysis/     ── 窗口函数                         │
-│    DataAnalysisOperation ── 分析函数基类            │
-│    WindowFunction ── ROW_NUMBER/RANK/DENSE_RANK等  │
-│    Window / WindowFrame ── 窗口定义                 │
+│            Expression Layer                      │
+│                                                  │
+│  Expression    ── 表达式抽象基类                 │
+│    ValueExpression ── 常量值                     │
+│    ExpressionColumn ── 列引用                    │
+│    Parameter    ── ? 参数占位符                  │
+│    BinaryOperation ── 二元运算(+ - * /)          │
+│    UnaryOperation  ── 一元运算(NOT, -)           │
+│    CastSpecification ── CAST 类型转换            │
+│                                                  │
+│  condition/    ── 条件表达式                     │
+│    Comparison  ── =, <>, <, > 等比较             │
+│    ConditionIn ── IN 谓词                        │
+│    BetweenPredicate ── BETWEEN                   │
+│    CompareLike ── LIKE 模式匹配                  │
+│    ConditionAndOr/N ── AND/OR 逻辑               │
+│                                                  │
+│  function/     ── 内置函数                       │
+│    BuiltinFunctions ── 函数注册中心              │
+│    BitFunction / ConcatFunction / ...            │
+│                                                  │
+│  aggregate/    ── 聚合函数                       │
+│    Aggregate   ── COUNT/SUM/AVG/MIN/MAX          │
+│    AggregateData* ── 各聚合的数据收集器          │
+│                                                  │
+│  analysis/     ── 窗口函数                       │
+│    DataAnalysisOperation ── 分析函数基类         │
+│    WindowFunction ── ROW_NUMBER/RANK/DENSE_RANK等│
+│    Window / WindowFrame ── 窗口定义              │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -1211,52 +1211,52 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 <!-- 围栏 ch1-2:2-9 -->
 <!-- 示意：Expression 的列绑定、优化、求值三层契约与一棵示例表达式树（Alice、30 为示例值） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              Expression 三层接口与方法契约                         │
-│                                                                  │
-│  Expression (抽象基类)                                            │
-│                                                                  │
-│  第1层: 列绑定 (编译期, 一次调用)                                 │
+│              Expression 三层接口与方法契约                      │
+│                                                                 │
+│  Expression (抽象基类)                                          │
+│                                                                 │
+│  第1层: 列绑定 (编译期, 一次调用)                               │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  mapColumns(ColumnResolver, int, int)                     │  │
-│  │    将 SQL 中的列名引用绑定到实际的 Column 对象              │  │
+│  │    将 SQL 中的列名引用绑定到实际的 Column 对象            │  │
 │  │    例如: t.name → Column(name, table=t, index=2)          │  │
 │  └───────────────────────────────────────────────────────────┘  │
 │         │                                                       │
 │         ▼                                                       │
-│  第2层: 优化 (编译期, 一次调用)                                  │
+│  第2层: 优化 (编译期, 一次调用)                                 │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  optimize(SessionLocal) → Expression                      │  │
 │  │    常量折叠: 1+1 → ValueExpression(2)                     │  │
-│  │    类型推导: 确定表达式结果的数据类型和精度                  │  │
-│  │    子查询优化: 将子查询展开为 JOIN 等                       │  │
+│  │    类型推导: 确定表达式结果的数据类型和精度               │  │
+│  │    子查询优化: 将子查询展开为 JOIN 等                     │  │
 │  └───────────────────────────────────────────────────────────┘  │
 │         │                                                       │
 │         ▼                                                       │
-│  第3层: 求值 (运行期, 每行调用)                                  │
+│  第3层: 求值 (运行期, 每行调用)                                 │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  getValue(SessionLocal) → Value                           │  │
-│  │    递归求值: BinaryOperation.getValue() =                   │  │
+│  │    递归求值: BinaryOperation.getValue() =                 │  │
 │  │      left.getValue() + right.getValue()                   │  │
-│  │    结果是不可变的 Value 子类实例                            │  │
+│  │    结果是不可变的 Value 子类实例                          │  │
 │  └───────────────────────────────────────────────────────────┘  │
-│                                                                  │
+│                                                                 │
 │  示例: SELECT t.name || ' (' || t.age || ')' FROM t             │
-│                                                                  │
-│  解析后的表达式树:                                                │
-│                                                                  │
-│  ConcatFunction                                                  │
+│                                                                 │
+│  解析后的表达式树:                                              │
+│                                                                 │
+│  ConcatFunction                                                 │
 │     ├── ConcatFunction                                          │
 │     │     ├── ConcatFunction                                    │
 │     │     │     ├── ExpressionColumn(t.name)                    │
-│     │     │     └── ValueExpression(' (')                      │
-│     │     └── ExpressionColumn(t.age)                          │
-│     └── ValueExpression(')')                                   │
-│                                                                  │
-│  getValue() 执行顺序:                                            │
-│    ExpressionColumn(t.name).getValue() = "Alice"                 │
+│     │     │     └── ValueExpression(' (')                       │
+│     │     └── ExpressionColumn(t.age)                           │
+│     └── ValueExpression(')')                                    │
+│                                                                 │
+│  getValue() 执行顺序:                                           │
+│    ExpressionColumn(t.name).getValue() = "Alice"                │
 │    ValueExpression(' (').getValue()  = " ("                     │
 │    ConcatFunction.getValue()         = "Alice ("                │
-│    ExpressionColumn(t.age).getValue()= 30 → "30"               │
+│    ExpressionColumn(t.age).getValue()= 30 → "30"                │
 │    ConcatFunction.getValue()         = "Alice (30"              │
 │    ValueExpression(')').getValue()   = ")"                      │
 │    ConcatFunction.getValue()         = "Alice (30)"             │
@@ -1331,29 +1331,29 @@ Expression (抽象基类)
 这是存储核心抽象层，定义统一接口规范表和索引，屏蔽底层存储引擎差异。该层是 H2 分层架构中最关键的抽象层——正是这一层使 v1.x PageStore 到 v2.x MVStore 的迁移成为可能。
 
 ```text
-<!-- 围栏 ch1-2:Table-4f6dc33a -->
+<!-- 围栏 ch1-2:Table-1179e2fe -->
 ┌──────────────────────────────────────────────────┐
-│        Table / Index Layer                        │
-│                                                   │
-│  Table         ── 表抽象基类                      │
-│    TableBase   ── 表基类                          │
-│      MVTable   ── MVStore 表实现                  │
-│    TableView   ── 视图                            │
-│    TableLink   ── 链接表(跨数据库访问)            │
-│    InformationSchemaTable ── 系统信息表            │
-│  Column        ── 列定义                          │
-│  ColumnResolver ── 列名解析接口                    │
-│  TableFilter   ── 表扫描过滤器(WHERE条件绑定)      │
-│  Plan          ── 查询计划                         │
-│  PlanItem      ── 计划项(索引+代价估算)           │
-│                                                   │
-│  Index         ── 索引抽象基类                    │
-│    MVPrimaryIndex   ── 主键索引(MVStore B-Tree)    │
-│    MVSecondaryIndex ── 二级索引(MVStore B-Tree)    │
-│    MVSpatialIndex   ── 空间索引(R-Tree)           │
-│    MetaIndex / LinkedIndex / ...                   │
-│  Cursor        ── 索引遍历游标接口                 │
-│  IndexType     ── 索引类型(主键/唯一/全文/空间)    │
+│        Table / Index Layer                       │
+│                                                  │
+│  Table         ── 表抽象基类                     │
+│    TableBase   ── 表基类                         │
+│      MVTable   ── MVStore 表实现                 │
+│    TableView   ── 视图                           │
+│    TableLink   ── 链接表(跨数据库访问)           │
+│    InformationSchemaTable ── 系统信息表          │
+│  Column        ── 列定义                         │
+│  ColumnResolver ── 列名解析接口                  │
+│  TableFilter   ── 表扫描过滤器(WHERE条件绑定)    │
+│  Plan          ── 查询计划                       │
+│  PlanItem      ── 计划项(索引+代价估算)          │
+│                                                  │
+│  Index         ── 索引抽象基类                   │
+│    MVPrimaryIndex   ── 主键索引(MVStore B-Tree)  │
+│    MVSecondaryIndex ── 二级索引(MVStore B-Tree)  │
+│    MVSpatialIndex   ── 空间索引(R-Tree)          │
+│    MetaIndex / LinkedIndex / ...                 │
+│  Cursor        ── 索引遍历游标接口               │
+│  IndexType     ── 索引类型(主键/唯一/全文/空间)  │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -1460,35 +1460,35 @@ Expression (抽象基类)
 <!-- 围栏 ch1-2:2-12 -->
 <!-- 示意：示例表 t 上三个索引的代价比较与索引选择（表名 t、索引名 IDX_B/IDX_C、行数为示例） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│                  TableFilter.getBestPlanItem() 流程                │
-│                                                                  │
+│                  TableFilter.getBestPlanItem() 流程             │
+│                                                                 │
 │  SQL: SELECT * FROM t WHERE a = 10 AND b > 5 ORDER BY c         │
-│                                                                  │
-│  TableFilter.getBestPlanItem(session)                            │
+│                                                                 │
+│  TableFilter.getBestPlanItem(session)                           │
 │     │                                                           │
-│     ① 获取表的所有索引                                           │
-│     │  table.getIndexes() → [PRIMARY(a), IDX_B(b), IDX_C(c)]   │
+│     ① 获取表的所有索引                                          │
+│     │  table.getIndexes() → [PRIMARY(a), IDX_B(b), IDX_C(c)]    │
 │     │                                                           │
 │     ② 对每个索引, 评估 WHERE 条件中可用的 IndexCondition        │
 │     │                                                           │
 │     │  PRIMARY(a): a = 10 → EQUALITY → cost = 1 行              │
-│     │  IDX_B(b):   b > 5  → RANGE   → cost = 50 行 (估算)      │
+│     │  IDX_B(b):   b > 5  → RANGE   → cost = 50 行 (估算)       │
 │     │  IDX_C(c):   无匹配 → SCAN    → cost = 1000 行 (全表)     │
 │     │                                                           │
-│     ③ 选择代价最小的索引                                         │
-│     │  选 PRIMARY(a), cost = 1                                   │
+│     ③ 选择代价最小的索引                                        │
+│     │  选 PRIMARY(a), cost = 1                                  │
 │     │                                                           │
 │     ④ 创建 PlanItem: PRIMARY(a) + condition(a=10)               │
 │     │                                                           │
 │     ⑤ 剩余的 WHERE 条件 (b > 5) 作为 filter 保留                │
 │     │                                                           │
-│  执行时:                                                         │
-│     IndexCursor.find(session, indexConditions)                   │
+│  执行时:                                                        │
+│     IndexCursor.find(session, indexConditions)                  │
 │        → MVMap.get(10) → Row                                    │
-│        → 检查 Row.b > 5 ? 返回 : 跳过                            │
-│                                                                  │
-│  源码参考:                                                        │
-│  org/h2/table/TableFilter.java   (约 1300 行)                    │
+│        → 检查 Row.b > 5 ? 返回 : 跳过                           │
+│                                                                 │
+│  源码参考:                                                      │
+│  org/h2/table/TableFilter.java   (约 1300 行)                   │
 │  org/h2/table/Plan.java          (约 150 行)                    │
 │  org/h2/index/IndexCondition.java(约 650 行)                    │
 └─────────────────────────────────────────────────────────────────┘
@@ -1500,37 +1500,37 @@ Table / Index 层的设计精髓在于**接口与实现完全分离**。`Table` 
 MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（MVCC）的 B-Tree 存储。它是一个嵌入式键值存储引擎。它对上层暴露简单的 `MVMap<K, V>` 接口，不感知任何 SQL 语义。
 
 ```text
-<!-- 围栏 ch1-2:MVStore-10795e57 -->
+<!-- 围栏 ch1-2:MVStore-3e9b631d -->
 ┌──────────────────────────────────────────────────┐
-│            MVStore Layer                          │
-│                                                   │
-│  MVStore       ── 存储引擎入口，管理 Chunk/Map    │
-│  MVMap<K,V>   ── 并发 B-Tree Map 实现             │
-│  Page          ── B-Tree 节点(内部节点/叶子节点)   │
-│  Chunk         ── 数据块(写前日志+数据存储)        │
-│  RootReference ── B-Tree 根页的原子引用            │
-│  FreeSpaceBitSet ── 空闲空间位图                   │
-│  FileStore     ── 文件 I/O 抽象                    │
-│                                                   │
-│  tx/           ── 事务层                           │
-│    TransactionStore ── MVCC 事务管理器             │
-│    Transaction ── 事务(READ_COMMITTED 级别)        │
-│    TransactionMap ── 事务化 Map 视图               │
-│                                                   │
-│  type/         ── 数据类型序列化                   │
-│    DataType<T> ── 序列化/比较/内存估算接口         │
-│    LongDataType / StringDataType / ...             │
-│                                                   │
-│  db/           ── 数据库层集成                     │
-│    Store       ── 表存储管理器(持有多表 Map)        │
-│    MVTable     ── 基于 MVMap 的表实现              │
-│    MVPrimaryIndex ── 基于 TransactionMap 的主索引   │
-│    MVSecondaryIndex ── 二级索引                     │
-│    ValueDataType ── Value 序列化                   │
-│    RowDataType  ── Row 序列化                      │
-│                                                   │
-│  rtree/        ── R-Tree 空间索引                  │
-│    MVRTreeMap  ── R-Tree 实现                      │
+│            MVStore Layer                         │
+│                                                  │
+│  MVStore       ── 存储引擎入口，管理 Chunk/Map   │
+│  MVMap<K,V>   ── 并发 B-Tree Map 实现            │
+│  Page          ── B-Tree 节点(内部节点/叶子节点) │
+│  Chunk         ── 数据块(写前日志+数据存储)      │
+│  RootReference ── B-Tree 根页的原子引用          │
+│  FreeSpaceBitSet ── 空闲空间位图                 │
+│  FileStore     ── 文件 I/O 抽象                  │
+│                                                  │
+│  tx/           ── 事务层                         │
+│    TransactionStore ── MVCC 事务管理器           │
+│    Transaction ── 事务(READ_COMMITTED 级别)      │
+│    TransactionMap ── 事务化 Map 视图             │
+│                                                  │
+│  type/         ── 数据类型序列化                 │
+│    DataType<T> ── 序列化/比较/内存估算接口       │
+│    LongDataType / StringDataType / ...           │
+│                                                  │
+│  db/           ── 数据库层集成                   │
+│    Store       ── 表存储管理器(持有多表 Map)     │
+│    MVTable     ── 基于 MVMap 的表实现            │
+│    MVPrimaryIndex ── 基于 TransactionMap 的主索引│
+│    MVSecondaryIndex ── 二级索引                  │
+│    ValueDataType ── Value 序列化                 │
+│    RowDataType  ── Row 序列化                    │
+│                                                  │
+│  rtree/        ── R-Tree 空间索引                │
+│    MVRTreeMap  ── R-Tree 实现                    │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -1546,56 +1546,56 @@ MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（
 <!-- 围栏 ch1-2:2-13 -->
 <!-- 示意：MVStore 的三个映射、写提交路径与 Chunk 管理（示意画法，不渲染单一源码声明） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              MVStore 内部架构与数据流                              │
-│                                                                  │
-│  ┌─────────┐                                                     │
-│  │ MVStore │──── MVMap 创建/打开/关闭管理                         │
-│  └────┬────┘                                                     │
-│       │                                                           │
-│       ├── MVMap<String, Object> metaMap (元数据)                  │
-│       │     │  存储: map 名称列表、数据类型、chunk 位置            │
-│       │     └── MVMap<String, String> layoutMap (chunk 元数据)   │
-│       │                                                           │
-│       ├── MVMap<K, V> dataMap (用户数据)                          │
-│       │     │                                                     │
-│       │     ├── MVMap.put(key, value)                             │
-│       │     │      │                                              │
-│       │     │      ① 创建新版 RootReference                       │
-│       │     │      ② CAS 原子替换 (无锁提交)                      │
-│       │     │      ③ 将修改追加到 WriteBuffer                     │
-│       │     │      ④ 写入 Chunk (追加式写入)                      │
-│       │     │      ⑤ 更新 metaMap 中的 chunk 引用                 │
-│       │     │                                                     │
-│       │     └── MVMap.get(key)                                    │
-│       │            │                                              │
-│       │            ① 从 RootReference 获取当前根 Page             │
-│       │            ② 二分查找 Page 中的 key                       │
-│       │            ③ 递归到叶子节点 → 返回 value                  │
-│       │            ④ 全程无锁, 读取稳定的 B-Tree 快照             │
-│       │                                                           │
-│       ├── backgroundWriterThread 线程                             │
-│       │     │  定期: flush → compress → checkpoint                │
-│       │     └── 减少崩溃恢复时间                                   │
-│       │                                                           │
-│       └── Chunk 管理                                              │
-│             │                                                     │
-│             ├── Chunk (新数据) ─→ FreeSpaceBitSet (空间回收)      │
-│             └── 合并小 chunk → 压缩 → 标记旧 chunk 为可回收       │
-│                                                                  │
-│  写提交 (无 WAL 设计):                                            │
-│                                                                  │
-│  put(k, v) → 内存 CAS → 异步刷盘 → metaMap 原子更新              │
-│      │          │             │           │                       │
-│      │          │             │           └── 下次重启时, chunk   │
-│      │          │             │               通过 metaMap 恢复   │
-│      │          │             └── WriteBuffer → Chunk → FileChannel│
-│      │          └── RootReference CAS (无锁)                      │
-│      └── 生成新 Page (COW)                                       │
-│                                                                  │
-│  源码参考:                                                        │
+│              MVStore 内部架构与数据流                           │
+│                                                                 │
+│  ┌─────────┐                                                    │
+│  │ MVStore │──── MVMap 创建/打开/关闭管理                       │
+│  └────┬────┘                                                    │
+│       │                                                         │
+│       ├── MVMap<String, Object> metaMap (元数据)                │
+│       │     │  存储: map 名称列表、数据类型、chunk 位置         │
+│       │     └── MVMap<String, String> layoutMap (chunk 元数据)  │
+│       │                                                         │
+│       ├── MVMap<K, V> dataMap (用户数据)                        │
+│       │     │                                                   │
+│       │     ├── MVMap.put(key, value)                           │
+│       │     │      │                                            │
+│       │     │      ① 创建新版 RootReference                     │
+│       │     │      ② CAS 原子替换 (无锁提交)                    │
+│       │     │      ③ 将修改追加到 WriteBuffer                   │
+│       │     │      ④ 写入 Chunk (追加式写入)                    │
+│       │     │      ⑤ 更新 metaMap 中的 chunk 引用               │
+│       │     │                                                   │
+│       │     └── MVMap.get(key)                                  │
+│       │            │                                            │
+│       │            ① 从 RootReference 获取当前根 Page           │
+│       │            ② 二分查找 Page 中的 key                     │
+│       │            ③ 递归到叶子节点 → 返回 value                │
+│       │            ④ 全程无锁, 读取稳定的 B-Tree 快照           │
+│       │                                                         │
+│       ├── backgroundWriterThread 线程                           │
+│       │     │  定期: flush → compress → checkpoint              │
+│       │     └── 减少崩溃恢复时间                                │
+│       │                                                         │
+│       └── Chunk 管理                                            │
+│             │                                                   │
+│             ├── Chunk (新数据) ─→ FreeSpaceBitSet (空间回收)    │
+│             └── 合并小 chunk → 压缩 → 标记旧 chunk 为可回收     │
+│                                                                 │
+│  写提交 (无 WAL 设计):                                          │
+│                                                                 │
+│  put(k, v) → 内存 CAS → 异步刷盘 → metaMap 原子更新             │
+│      │          │             │           │                     │
+│      │          │             │           └── 下次重启时, chunk │
+│      │          │             │               通过 metaMap 恢复 │
+│      │          │             └── WriteBuffer →Chunk→FileChannel│
+│      │          └── RootReference CAS (无锁)                    │
+│      └── 生成新 Page (COW)                                      │
+│                                                                 │
+│  源码参考:                                                      │
 │  org/h2/mvstore/MVStore.java       (约 2200 行)                 │
 │  org/h2/mvstore/MVMap.java         (约 2150 行)                 │
-│  org/h2/mvstore/Page.java          (约 1750 行)                  │
+│  org/h2/mvstore/Page.java          (约 1750 行)                 │
 │  org/h2/mvstore/Chunk.java         (约 600 行)                  │
 │  org/h2/mvstore/RootReference.java (约 250 行)                  │
 └─────────────────────────────────────────────────────────────────┘
@@ -1612,49 +1612,49 @@ MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（
 <!-- 围栏 ch1-2:2-14 -->
 <!-- 示意：Page 的页头、键数组、子指针三段布局与 COW 写入路径（LEAF/NODE 为页类型取值） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              Page (B-Tree 节点) 内部结构                         │
-│                                                                  │
-│  Page 对象类型:                                                   │
-│                                                                  │
+│              Page (B-Tree 节点) 内部结构                        │
+│                                                                 │
+│  Page 对象类型:                                                 │
+│                                                                 │
 │  ┌─── Page ─────────────────────────────────────────────────┐   │
-│  │   type: LEAF / NODE (叶子节点或内部节点)                  │   │
+│  │   type: LEAF / NODE (叶子节点或内部节点)                 │   │
 │  │   mapId: 所属 MVMap 的 ID                                │   │
-│  │   keys:  key 数组 (有序, 用于二分查找)                    │   │
+│  │   keys:  key 数组 (有序, 用于二分查找)                   │   │
 │  │   values: value 数组 (叶子节点) / child Page 指针 (内部) │   │
-│  │   totalCount: 子树中的条目数                              │   │
-│  │   version: 版本号 (用于 MVCC 可见性判断)                  │   │
+│  │   totalCount: 子树中的条目数                             │   │
+│  │   version: 版本号 (用于 MVCC 可见性判断)                 │   │
 │  └──────────────────────────────────────────────────────────┘   │
-│                                                                  │
-│  叶子节点 (Leaf Page):                                           │
+│                                                                 │
+│  叶子节点 (Leaf Page):                                          │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │  keys:   [1, 3, 5, 7, 9]                                │    │
 │  │  values: [Row(Alice), Row(Bob), Row(Charlie), ...]      │    │
-│  │  2.x 无叶子链表: 迭代经 PageReference 定位下一页         │    │
+│  │  2.x 无叶子链表: 迭代经 PageReference 定位下一页        │    │
 │  └─────────────────────────────────────────────────────────┘    │
-│                                                                  │
-│  内部节点 (Non-Leaf Page / Node Page):                           │
+│                                                                 │
+│  内部节点 (Non-Leaf Page / Node Page):                          │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │  keys:   [2, 5, 8]                                      │    │
-│  │  children: [P1, P2, P3, P4]                            │    │
+│  │  children: [P1, P2, P3, P4]                             │    │
 │  │  P1: keys < 2  ➔ 指向左子树                             │    │
-│  │  P2: 2 ≤ keys < 5                                      │    │
-│  │  P3: 5 ≤ keys < 8                                      │    │
+│  │  P2: 2 ≤ keys < 5                                       │    │
+│  │  P3: 5 ≤ keys < 8                                       │    │
 │  │  P4: keys ≥ 8  ➔ 指向右子树                             │    │
 │  └─────────────────────────────────────────────────────────┘    │
-│                                                                  │
-│  COW (Copy-on-Write) 写入流程:                                   │
-│                                                                  │
+│                                                                 │
+│  COW (Copy-on-Write) 写入流程:                                  │
+│                                                                 │
 │  put(6, Row(Eve))                                               │
-│                                                                  │
-│  原始树:        修改后:                                          │
-│  ┌──[5]──┐     ┌──[6]──┐ (新根)                                │
+│                                                                 │
+│  原始树:        修改后:                                         │
+│  ┌──[5]──┐     ┌──[6]──┐ (新根)                                 │
 │  │       │     │       │                                        │
-│  [1,3]  [7,9]  [1,3]  [7,9] (旧叶子, 共享)                    │
+│  [1,3]  [7,9]  [1,3]  [7,9] (旧叶子, 共享)                      │
 │                  │                                              │
 │                  └── [5, Row(Eve)] 新叶子 (仅修改路径)          │
-│                                                                  │
-│  仅复制从根到修改叶子的路径节点, 未修改的子树共享。               │
-│  通过 RootReference CAS 在新旧版本间原子切换。                   │
+│                                                                 │
+│  仅复制从根到修改叶子的路径节点, 未修改的子树共享。             │
+│  通过 RootReference CAS 在新旧版本间原子切换。                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1697,30 +1697,30 @@ store.close();
 文件系统层提供了可插拔的 I/O 抽象。它支持本地文件、内存文件、加密文件、压缩文件等多种后端。这是 H2 中设计模式应用最典型的一层——策略模式的完美范例。
 
 ```text
-<!-- 围栏 ch1-2:FileSystem-fe4cd2a5 -->
+<!-- 围栏 ch1-2:FileSystem-94c61a68 -->
 ┌──────────────────────────────────────────────────┐
-│           FileSystem Layer                        │
-│                                                   │
-│  FilePath      ── 可插拔路径抽象(类似 java.nio)    │
-│    FilePathDisk   ── 本地磁盘文件                  │
-│    FilePathMem    ── 内存文件(速度最快)            │
-│    FilePathNioMem ── NIO 内存文件                  │
-│    FilePathEncrypt ── AES 加密文件                 │
-│    FilePathNioMapped ── NIO Mmap 文件              │
-│    FilePathSplit ── 分片文件                       │
-│    FilePathAsync   ── 异步文件                     │
-│    FilePathZip     ── ZIP 压缩文件                 │
-│                                                   │
-│  FileBase      ── 文件通道基类(extends FileChannel)│
-│  FileUtils     ── 文件操作工具类                    │
-│  FileStore     ── 数据库文件存储                    │
-│  DataHandler   ── LOB 回调接口                      │
-│  FileLock      ── 文件锁管理                        │
-│  FreeSpaceBitSet ── 空闲空间管理                    │
-│                                                   │
-│  encrypt/      ── XTS-AES 加密                     │
-│    FileEncrypt ── 加密文件通道                      │
-│    XTS         ── XTS 模式加解密                    │
+│           FileSystem Layer                       │
+│                                                  │
+│  FilePath      ── 可插拔路径抽象(类似 java.nio)  │
+│    FilePathDisk   ── 本地磁盘文件                │
+│    FilePathMem    ── 内存文件(速度最快)          │
+│    FilePathNioMem ── NIO 内存文件                │
+│    FilePathEncrypt ── AES 加密文件               │
+│    FilePathNioMapped ── NIO Mmap 文件            │
+│    FilePathSplit ── 分片文件                     │
+│    FilePathAsync   ── 异步文件                   │
+│    FilePathZip     ── ZIP 压缩文件               │
+│                                                  │
+│  FileBase      ──文件通道基类(extendsFileChannel)│
+│  FileUtils     ── 文件操作工具类                 │
+│  FileStore     ── 数据库文件存储                 │
+│  DataHandler   ── LOB 回调接口                   │
+│  FileLock      ── 文件锁管理                     │
+│  FreeSpaceBitSet ── 空闲空间管理                 │
+│                                                  │
+│  encrypt/      ── XTS-AES 加密                   │
+│    FileEncrypt ── 加密文件通道                   │
+│    XTS         ── XTS 模式加解密                 │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -1734,10 +1734,10 @@ store.close();
 <!-- 围栏 ch1-2:2-15 -->
 <!-- 示意：FilePath 策略族的注册、查找与装饰链（跨 FilePath 与各 FilePath* 实现类） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              FilePath 策略模式注册与查找                          │
-│                                                                  │
-│  注册机制 (静态初始化):                                           │
-│                                                                  │
+│              FilePath 策略模式注册与查找                        │
+│                                                                 │
+│  注册机制 (静态初始化):                                         │
+│                                                                 │
 │  static 初始化 (FilePath.java:42-67):                           │
 │      FilePath p = new FilePathDisk();                           │
 │      map.put(p.getScheme(), p);   // "file", 另登记别名 "nio"   │
@@ -1762,37 +1762,37 @@ store.close();
 │      nioMemFS → FilePathNioMem     nioMapped → FilePathNioMapped│
 │      encrypt → FilePathEncrypt      split → FilePathSplit       │
 │      async → FilePathAsync          zip → FilePathZip           │
-│                                                                  │
-│  查找流程:                                                       │
-│                                                                  │
-│  FilePath.get("encrypt://aes:password@file://./test.db")         │
-│     │                                                            │
-│     ① 解析 URL scheme: "encrypt"                                 │
-│     ② 从注册表查找: encrypt → FilePathEncrypt.class              │
-│     ③ 创建 FilePathEncrypt 实例                                  │
+│                                                                 │
+│  查找流程:                                                      │
+│                                                                 │
+│  FilePath.get("encrypt://aes:password@file://./test.db")        │
+│     │                                                           │
+│     ① 解析 URL scheme: "encrypt"                                │
+│     ② 从注册表查找: encrypt → FilePathEncrypt.class             │
+│     ③ 创建 FilePathEncrypt 实例                                 │
 │     ④ 递归调用 FilePath.get("file://./test.db")                 │
-│     ⑤ 创建 FilePathDisk 实例作为底层                             │
-│     ⑥ FilePathEncrypt 包装 FilePathDisk                          │
-│     │                                                            │
-│     返回: FilePathEncrypt(FilePathDisk(test.db))                 │
-│                                                                  │
-│  文件读写的装饰器链:                                              │
-│                                                                  │
-│  应用代码                                                         │
-│     │                                                            │
-│     ▼                                                            │
-│  FilePathEncrypt.open(mode)                                       │
-│     │  读写操作自动进行 AES 加解密                                │
-│     ▼                                                            │
-│  FilePathDisk.open(mode)                                          │
-│     │  java.nio.channels.FileChannel                             │
-│     ▼                                                            │
-│  OS File System                                                  │
-│                                                                  │
-│  关键类文件大小:                                                  │
+│     ⑤ 创建 FilePathDisk 实例作为底层                            │
+│     ⑥ FilePathEncrypt 包装 FilePathDisk                         │
+│     │                                                           │
+│     返回: FilePathEncrypt(FilePathDisk(test.db))                │
+│                                                                 │
+│  文件读写的装饰器链:                                            │
+│                                                                 │
+│  应用代码                                                       │
+│     │                                                           │
+│     ▼                                                           │
+│  FilePathEncrypt.open(mode)                                     │
+│     │  读写操作自动进行 AES 加解密                              │
+│     ▼                                                           │
+│  FilePathDisk.open(mode)                                        │
+│     │  java.nio.channels.FileChannel                            │
+│     ▼                                                           │
+│  OS File System                                                 │
+│                                                                 │
+│  关键类文件大小:                                                │
 │  org/h2/store/fs/FilePath.java          (约 350 行)             │
-│  org/h2/store/fs/disk/FilePathDisk.java      (约 500 行)             │
-│  org/h2/store/fs/encrypt/FilePathEncrypt.java   (约 100 行)             │
+│  org/h2/store/fs/disk/FilePathDisk.java      (约 500 行)        │
+│  org/h2/store/fs/encrypt/FilePathEncrypt.java   (约 100 行)     │
 │  org/h2/store/fs/FileBase.java          (约 100 行)             │
 │  org/h2/store/FileStore.java            (约 500 行)             │
 │  org/h2/store/FileLock.java             (约 500 行)             │
@@ -1914,77 +1914,77 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 <!-- 围栏 ch1-2:2-17 -->
 <!-- 示意：主要子包之间的编译期与运行期依赖（包级汇总图） -->
 ┌──────────────────────────────────────────────────────────────────┐
-│                   H2 完整包间依赖关系图                            │
+│                   H2 完整包间依赖关系图                          │
 │                                                                  │
 │  图例:                                                           │
 │    ──→  = 编译期依赖 (import 引用)                               │
-│    - - →  = 运行期调用 (接口多态, 无编译期依赖)                   │
-│    ◆    = 存储引擎实现 (接口实现, 非直接依赖)                     │
+│    - - →  = 运行期调用 (接口多态, 无编译期依赖)                  │
+│    ◆    = 存储引擎实现 (接口实现, 非直接依赖)                    │
 │                                                                  │
-│  ┌──────────┐    ┌──────────┐    ┌──────────┐                   │
-│  │ jdbc     │    │ jdbcx    │    │ server   │                   │
-│  │ JdbcConn │    │ JdbcDS   │    │ Tcp/Pg   │                   │
-│  └────┬─────┘    └────┬─────┘    └────┬─────┘                   │
+│  ┌──────────┐    ┌──────────┐    ┌──────────┐                    │
+│  │ jdbc     │    │ jdbcx    │    │ server   │                    │
+│  │ JdbcConn │    │ JdbcDS   │    │ Tcp/Pg   │                    │
+│  └────┬─────┘    └────┬─────┘    └────┬─────┘                    │
 │       │               │               │                          │
 │       └───────┬───────┴───────┬───────┘                          │
 │               │               │                                  │
 │               ▼               │                                  │
-│          ┌────────┐          │                                  │
-│          │ engine │◄─────────┘                                  │
-│          │ Engine │                                             │
-│          │ DbObj  │                                             │
-│          │ Session│                                             │
-│          └───┬────┘                                             │
+│          ┌────────┐          │                                   │
+│          │ engine │◄─────────┘                                   │
+│          │ Engine │                                              │
+│          │ DbObj  │                                              │
+│          │ Session│                                              │
+│          └───┬────┘                                              │
 │               │                                                  │
-│      ┌────────┼─────────┬──────────┐                            │
-│      │        │         │          │                            │
-│      ▼        ▼         ▼          ▼                            │
-│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────────┐                      │
-│  │cmd   │ │table │ │const │ │security  │                      │
-│  │Parser│ │Table │ │raint │ │AES/SHA   │                      │
-│  │Prepar│ │Filter│ │      │ │Auth      │                      │
-│  └──┬───┘ └──┬───┘ └──────┘ └──────────┘                      │
-│     │        │                                                  │
-│     ▼        │                                                  │
-│  ┌──────┐    │                                                  │
-│  │expr  │    │                                                  │
-│  │ValueE│    │                                                  │
-│  │Condit│    │                                                  │
-│  └──────┘    │                                                  │
-│              │                                                  │
-│              ▼                                                  │
-│        ┌──────────┐                                             │
-│        │  index   │                                             │
-│        │  Index   │ ◄── 接口定义, 无存储引擎引用                │
-│        │  Cursor  │                                             │
-│        └────┬─────┘                                             │
-│             │                                                   │
+│      ┌────────┼─────────┬──────────┐                             │
+│      │        │         │          │                             │
+│      ▼        ▼         ▼          ▼                             │
+│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────────┐                         │
+│  │cmd   │ │table │ │const │ │security  │                         │
+│  │Parser│ │Table │ │raint │ │AES/SHA   │                         │
+│  │Prepar│ │Filter│ │      │ │Auth      │                         │
+│  └──┬───┘ └──┬───┘ └──────┘ └──────────┘                         │
+│     │        │                                                   │
+│     ▼        │                                                   │
+│  ┌──────┐    │                                                   │
+│  │expr  │    │                                                   │
+│  │ValueE│    │                                                   │
+│  │Condit│    │                                                   │
+│  └──────┘    │                                                   │
+│              │                                                   │
+│              ▼                                                   │
+│        ┌──────────┐                                              │
+│        │  index   │                                              │
+│        │  Index   │ ◄── 接口定义, 无存储引擎引用                 │
+│        │  Cursor  │                                              │
+│        └────┬─────┘                                              │
+│             │                                                    │
 │             │   ◆ mvstore.db 实现 index 接口                     │
-│             │                                                   │
-│      ┌──────┴──────────────────┐                                │
-│      │                         │                                │
-│      ▼                         ▼                                │
-│  ┌──────────┐           ┌──────────┐                            │
-│  │mvstore   │           │ store    │                            │
-│  │MVMap/Page│           │ FileStore│                            │
-│  │Chunk     │           │ LobStuff │                            │
-│  └────┬─────┘           └────┬─────┘                            │
+│             │                                                    │
+│      ┌──────┴──────────────────┐                                 │
+│      │                         │                                 │
+│      ▼                         ▼                                 │
+│  ┌──────────┐           ┌──────────┐                             │
+│  │mvstore   │           │ store    │                             │
+│  │MVMap/Page│           │ FileStore│                             │
+│  │Chunk     │           │ LobStuff │                             │
+│  └────┬─────┘           └────┬─────┘                             │
 │       │                     │                                    │
 │       │   ┌─────────────────┤                                    │
 │       │   │                 │                                    │
 │       ▼   ▼                 ▼                                    │
-│  ┌──────────┐          ┌──────────┐                             │
-│  │ value    │          │ store.fs │                             │
-│  │ Value    │          │ FilePath │                             │
-│  │ DataType │          │ FileBase │                             │
-│  └──────────┘          └──────────┘                             │
+│  ┌──────────┐          ┌──────────┐                              │
+│  │ value    │          │ store.fs │                              │
+│  │ Value    │          │ FilePath │                              │
+│  │ DataType │          │ FileBase │                              │
+│  └──────────┘          └──────────┘                              │
 │                                                                  │
-│  横向依赖:                                                        │
+│  横向依赖:                                                       │
 │    server ──→ engine (创建 SessionLocal)                         │
-│    server ──→ store.fs (访问数据库文件)                           │
-│    command ──→ constraint (DDL 中的约束定义)                      │
-│    table ───→ index (表持有索引列表)                              │
-│    mvstore ──→ value (数据类型序列化)                             │
+│    server ──→ store.fs (访问数据库文件)                          │
+│    command ──→ constraint (DDL 中的约束定义)                     │
+│    table ───→ index (表持有索引列表)                             │
+│    mvstore ──→ value (数据类型序列化)                            │
 │    mvstore ──→ store.fs (文件 I/O)                               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -2000,53 +2000,53 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 <!-- 围栏 ch1-2:2-18 -->
 <!-- 示意：包间依赖的禁止模式、已知环与依赖统计（规则整理，不渲染声明） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│              包间依赖检测与约束规则                               │
-│                                                                  │
-│  禁止的依赖模式:                                                  │
-│                                                                  │
-│  1. 反向依赖: 下层包 import 上层包                               │
-│     ✗  store.fs → server    (文件系统层不应依赖服务器层)         │
-│     ✗  mvstore → jdbc       (存储引擎不应依赖 JDBC 接口)         │
-│     ✗  value → engine       (值类型系统不应依赖引擎)             │
-│                                                                  │
-│  2. 跨层依赖: 跳过中间层直接依赖下层                              │
+│              包间依赖检测与约束规则                             │
+│                                                                 │
+│  禁止的依赖模式:                                                │
+│                                                                 │
+│  1. 反向依赖: 下层包 import 上层包                              │
+│     ✗  store.fs → server    (文件系统层不应依赖服务器层)        │
+│     ✗  mvstore → jdbc       (存储引擎不应依赖 JDBC 接口)        │
+│     ✗  value → engine       (值类型系统不应依赖引擎)            │
+│                                                                 │
+│  2. 跨层依赖: 跳过中间层直接依赖下层                            │
 │     ✗  jdbc → mvstore       (JDBC 直接调用存储引擎)             │
-│     ✗  command → store.fs   (命令层直接访问文件系统)             │
-│                                                                  │
+│     ✗  command → store.fs   (命令层直接访问文件系统)            │
+│                                                                 │
 │  3. 循环依赖: A import B 且 B import A                          │
 │     ✗  table ↔ index        (已经存在, 有历史原因)              │
 │     ✗  engine ↔ command     (Engine 创建 Command)               │
-│                                                                  │
-│  已知的循环依赖:                                                  │
-│                                                                  │
-│  table ↔ index:                                                  │
+│                                                                 │
+│  已知的循环依赖:                                                │
+│                                                                 │
+│  table ↔ index:                                                 │
 │    Table 拥有 List<Index>, Index 引用 Table                     │
-│    这是合理的双向关联, 因为 Table 和 Index 在逻辑上密不可分       │
-│    解决方案: 通过接口抽象避免包级别的耦合                         │
-│                                                                  │
+│    这是合理的双向关联, 因为 Table 和 Index 在逻辑上密不可分     │
+│    解决方案: 通过接口抽象避免包级别的耦合                       │
+│                                                                 │
 │  engine ↔ command:                                              │
-│    Engine 创建 Command, Command 回调 Engine 的 Session           │
-│    通过 CommandInterface 接口解耦                                │
-│                                                                  │
-│  依赖验证方法:                                                    │
-│  1. import 语句分析: 扫描所有 .java 文件的 import 语句           │
+│    Engine 创建 Command, Command 回调 Engine 的 Session          │
+│    通过 CommandInterface 接口解耦                               │
+│                                                                 │
+│  依赖验证方法:                                                  │
+│  1. import 语句分析: 扫描所有 .java 文件的 import 语句          │
 │  2. 字节码检查: 使用 javap 或 ASM 分析 class 引用               │
-│  3. 构建期检查: Maven Enforcer 插件 + 自定义规则                 │
-│                                                                  │
-│  当前依赖统计 (基于 import 分析):                                │
-│                                                                  │
-│  包名          入度  出度  总引用                                   │
-│  engine        4     6     10                                    │
-│  command       1     4     5                                     │
-│  table         2     4     6                                     │
-│  index         2     1     3                                     │
-│  expression    1     1     2                                     │
-│  mvstore       2     3     5                                     │
-│  store         2     2     4                                     │
-│  store.fs      4     1     5                                     │
-│  value         3     0     3                                     │
-│  jdbc          1     2     3                                     │
-│  server        2     2     4                                     │
+│  3. 构建期检查: Maven Enforcer 插件 + 自定义规则                │
+│                                                                 │
+│  当前依赖统计 (基于 import 分析):                               │
+│                                                                 │
+│  包名          入度  出度  总引用                               │
+│  engine        4     6     10                                   │
+│  command       1     4     5                                    │
+│  table         2     4     6                                    │
+│  index         2     1     3                                    │
+│  expression    1     1     2                                    │
+│  mvstore       2     3     5                                    │
+│  store         2     2     4                                    │
+│  store.fs      4     1     5                                    │
+│  value         3     0     3                                    │
+│  jdbc          1     2     3                                    │
+│  server        2     2     4                                    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -2123,26 +2123,26 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 <!-- 围栏 ch1-2:2-19 -->
 <!-- 示意：各层接口/抽象类与实现类的对应（跨全部层的映射表） -->
 ┌─────────────────────────────────────────────────────────────────┐
-│             接口/抽象类                 实现类                    │
-│                                                                  │
-│  java.sql.Connection                    JdbcConnection           │
+│             接口/抽象类                 实现类                  │
+│                                                                 │
+│  java.sql.Connection                    JdbcConnection          │
 │  java.sql.Statement                    JdbcStatement            │
 │  java.sql.PreparedStatement            JdbcPreparedStatement    │
 │  java.sql.ResultSet                    JdbcResultSet            │
-│                                                                  │
+│                                                                 │
 │  CommandInterface                      CommandContainer         │
 │       │                                CommandRemote            │
 │       ├── executeQuery()                                        │
 │       ├── executeUpdate()                                       │
 │       └── getMetaData()                                         │
-│                                                                  │
+│                                                                 │
 │  Prepared (抽象)                      Select                    │
 │       │                                Insert                   │
 │       ├── query()                      Update                   │
 │       ├── update()                     Delete                   │
 │       ├── isQuery()                    CreateTable              │
-│       └── checkRights()               ... (50+ 子类)           │
-│                                                                  │
+│       └── checkRights()               ... (50+ 子类)            │
+│                                                                 │
 │  Expression (抽象)                     ValueExpression          │
 │       │                                ExpressionColumn         │
 │       ├── getValue()                   BinaryOperation          │
@@ -2150,36 +2150,36 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 │       └── mapColumns()                 Aggregate (子类)         │
 │                                        ConditionAndOrN          │
 │                                        WindowFunction           │
-│                                                                  │
+│                                                                 │
 │  Table (抽象)                          MVTable                  │
 │       │                                TableView                │
 │       ├── addRow()                     MetaTable                │
 │       ├── getIndexes()                 TableLink                │
-│       └── getRowCount()               CTE                      │
-│                                                                  │
+│       └── getRowCount()               CTE                       │
+│                                                                 │
 │  Index (抽象)                          MVPrimaryIndex           │
 │       │                                MVSecondaryIndex         │
 │       ├── find()                       MVSpatialIndex           │
 │       └── next()                       MetaIndex                │
-│                                                                  │
-│  MVMap<K,V> (核心类)                   MVMap<K,V>              │
+│                                                                 │
+│  MVMap<K,V> (核心类)                   MVMap<K,V>               │
 │       │                                (自身即实现)             │
 │       ├── get(key)                                              │
 │       ├── put(key, value)                                       │
 │       └── remove(key)                                           │
-│                                                                  │
-│  DataType<T> (接口)                   LongDataType             │
+│                                                                 │
+│  DataType<T> (接口)                   LongDataType              │
 │       │                                StringDataType           │
 │       ├── read()                       ValueDataType            │
 │       ├── write()                      RowDataType              │
 │       └── compare()                    SpatialDataType          │
-│                                                                  │
+│                                                                 │
 │  FilePath (抽象)                       FilePathDisk             │
 │       │                                FilePathMem              │
 │       ├── open(mode)                   FilePathEncrypt          │
-│       ├── size()                       FilePathNioMapped          │
+│       ├── size()                       FilePathNioMapped        │
 │       └── moveTo()                     FilePathSplit            │
-│                                                                  │
+│                                                                 │
 │  Service (接口)                        TcpServer                │
 │       │                                PgServer                 │
 │       ├── init()                       WebServer                │
@@ -2199,15 +2199,15 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 <!-- 围栏 ch1-2:2-20 -->
 <!-- 示意：DbObject、Expression、FilePath 三系的接口继承（跨多个文件的汇总） -->
                          ┌──────────────────────┐
-                         │   DbObject (接口)     │
-                         │   org.h2.engine       │
-                         │   getCreateSQL()      │
-                         │   getChildren()       │
+                         │   DbObject (接口)    │
+                         │   org.h2.engine      │
+                         │   getCreateSQL()     │
+                         │   getChildren()      │
                          └──────────┬───────────┘
                                     │
                          ┌──────────┴───────────┐
-                         │ SchemaObject (抽象)   │
-                         │   getSchema()         │
+                         │ SchemaObject (抽象)  │
+                         │   getSchema()        │
                          └──────────┬───────────┘
                                     │
              ┌──────────────────────┼──────────────────────┐
@@ -2220,11 +2220,11 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
     └─────────────────┘   └─────────────────┘   └─────────────────┘
 
                          ┌──────────────────────┐
-                         │   Expression (抽象)   │
-                         │   org.h2.expression   │
-                         │   getValue()          │
-                         │   optimize()          │
-                         │   mapColumns()        │
+                         │   Expression (抽象)  │
+                         │   org.h2.expression  │
+                         │   getValue()         │
+                         │   optimize()         │
+                         │   mapColumns()       │
                          └──────────────────────┘
                               implements HasSQL, Typed
                                     │
@@ -2232,21 +2232,21 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
              │                      │                      │
     ┌────────┴────────┐   ┌────────┴────────┐   ┌────────┴────────┐
     │  Operation1     │   │  Operation2     │   │  OperationN     │
-    │  (一元)          │   │  (二元)          │   │  (N元)           │
+    │  (一元)         │   │  (二元)         │   │  (N元)          │
     └─────────────────┘   └─────────────────┘   └─────────────────┘
 
                          ┌──────────────────────┐
-                         │   FilePath (抽象)     │
-                         │   org.h2.store.fs     │
-                         │   open(mode)          │
-                         │   size()              │
+                         │   FilePath (抽象)    │
+                         │   org.h2.store.fs    │
+                         │   open(mode)         │
+                         │   size()             │
                          └──────────────────────┘
                               │
              ┌────────────────┼────────────────┬──────────────────┐
              │                │                │                  │
     ┌────────┴────────┐ ┌────┴──────┐  ┌──────┴──────┐  ┌───────┴──────┐
     │ FilePathDisk    │ │FileMem    │  │FileEncrypt  │  │FilePathSplit │
-    │ (本地文件)       │ │(内存)      │  │(加密)        │  │(分片)         │
+    │ (本地文件)      │ │ (内存)    │  │ (加密)      │  │ (分片)       │
     └─────────────────┘ └───────────┘  └─────────────┘  └──────────────┘
 ```
 
@@ -2303,40 +2303,40 @@ public class MVTable extends TableBase {
 ┌──────────────────────────────────────────────────────────────────┐
 │          PageStore (v1.x)          vs      MVStore (v2.x)        │
 │                                                                  │
-│  ┌──────────────────────┐    ┌──────────────────────────┐       │
-│  │    PageStore          │    │      MVStore              │       │
-│  │                       │    │                          │       │
-│  │  固定页 4KB           │    │  变长 Chunk (64KB-1MB)   │       │
-│  │  页 ID 线性寻址       │    │  追加式写入 (append)     │       │
-│  │  就地更新 (in-place)  │    │  COW (Copy-on-Write)    │       │
-│  │  写时锁定整个表        │    │  写时仅锁定 B-Tree 路径  │       │
-│  │  无 MVCC              │    │  MVCC (SI 隔离级别)      │       │
-│  │  读会被写阻塞          │    │  读永不阻塞              │       │
-│  │  表级锁                │    │  行级锁 + CAS           │       │
-│  │  独立 WAL 文件         │    │  无 WAL (Meta Chunk)    │       │
-│  │  崩溃恢复慢            │    │  崩溃恢复快 < 1s        │       │
-│  │                       │    │                          │       │
-│  │  架构:                                                  │       │
-│  │  PageStoreTable         │    │  MVTable (mvstore.db)   │       │
-│  │    ├── extends Table    │    │    ├── extends Table    │       │
-│  │    ├── Page             │    │    ├── MVPrimaryIndex   │       │
-│  │    │   └── 固定大小的页 │    │    │   └── TransactionMap│       │
-│  │    ├── PageIndex        │    │    └── MVSecondaryIndex │       │
-│  │    └── DataPage         │    │        └── TransactionMap│       │
-│  └──────────────────────┘    └──────────────────────────┘       │
+│  ┌────────────────────────┐  ┌───────────────────────────┐       │
+│  │    PageStore           │  │      MVStore              │       │
+│  │                        │  │                           │       │
+│  │  固定页 4KB            │  │  变长 Chunk (64KB-1MB)    │       │
+│  │  页 ID 线性寻址        │  │  追加式写入 (append)      │       │
+│  │  就地更新 (in-place)   │  │  COW (Copy-on-Write)      │       │
+│  │  写时锁定整个表        │  │  写时仅锁定 B-Tree 路径   │       │
+│  │  无 MVCC               │  │  MVCC (SI 隔离级别)       │       │
+│  │  读会被写阻塞          │  │  读永不阻塞               │       │
+│  │  表级锁                │  │  行级锁 + CAS             │       │
+│  │  独立 WAL 文件         │  │  无 WAL (Meta Chunk)      │       │
+│  │  崩溃恢复慢            │  │  崩溃恢复快 < 1s          │       │
+│  │                        │  │                           │       │
+│  │  架构:                                                │       │
+│  │  PageStoreTable        │  │  MVTable (mvstore.db)     │       │
+│  │    ├── extends Table   │  │    ├── extends Table      │       │
+│  │    ├── Page            │  │    ├── MVPrimaryIndex     │       │
+│  │    │   └── 固定大小的页│  │    │   └── TransactionMap │       │
+│  │    ├── PageIndex       │  │    └── MVSecondaryIndex   │       │
+│  │    └── DataPage        │  │        └── TransactionMap │       │
+│  └────────────────────────┘  └───────────────────────────┘       │
 │                                                                  │
-│  性能特征对比 (典型 OLTP 负载):                                   │
-│  ┌────────────────────┬──────────────┬──────────────┐           │
-│  │ 指标                │ PageStore    │ MVStore      │           │
-│  ├────────────────────┼──────────────┼──────────────┤           │
-│  │ 纯读 (SELECT)      │ 1x (基准)    │ 1.3x - 1.8x  │           │
-│  │ 纯写 (INSERT)      │ 1x (基准)    │ 2x - 4x      │           │
-│  │ 混合 (50:50)       │ 1x (基准)    │ 1.5x - 3x    │           │
-│  │ 高并发读 (32线程)   │ 1x (基准)    │ 3x - 5x      │           │
-│  │ 高并发写 (32线程)   │ 1x (基准)    │ 2x - 3x      │           │
-│  │ 数据库大小          │ 1x (基准)    │ 0.8x - 1.1x  │           │
-│  │ 启动恢复时间        │ 1x (基准)    │ 0.1x - 0.3x  │           │
-│  └────────────────────┴──────────────┴──────────────┘           │
+│  性能特征对比 (典型 OLTP 负载):                                  │
+│  ┌────────────────────┬──────────────┬──────────────┐            │
+│  │ 指标                │ PageStore    │ MVStore     │            │
+│  ├────────────────────┼──────────────┼──────────────┤            │
+│  │ 纯读 (SELECT)      │ 1x (基准)    │ 1.3x - 1.8x  │            │
+│  │ 纯写 (INSERT)      │ 1x (基准)    │ 2x - 4x      │            │
+│  │ 混合 (50:50)       │ 1x (基准)    │ 1.5x - 3x    │            │
+│  │ 高并发读 (32线程)   │ 1x (基准)    │ 3x - 5x     │            │
+│  │ 高并发写 (32线程)   │ 1x (基准)    │ 2x - 3x     │            │
+│  │ 数据库大小          │ 1x (基准)    │ 0.8x - 1.1x │            │
+│  │ 启动恢复时间        │ 1x (基准)    │ 0.1x - 0.3x │            │
+│  └────────────────────┴──────────────┴──────────────┘            │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -2351,41 +2351,41 @@ public class MVTable extends TableBase {
 <!-- 围栏 ch1-2:2-22 -->
 <!-- 示意：MVStore 替换 PageStore 的影响范围与文件数估算（迁移统计，不渲染声明） -->
 ┌──────────────────────────────────────────────────────────────────┐
-│              存储引擎替换影响范围分析                              │
+│              存储引擎替换影响范围分析                            │
 │                                                                  │
 │  变更层:                                                         │
-│  ┌─────────────────────────────────────────────────────────┐    │
-│  │  变更的包/类                             影响程度        │    │
-│  ├─────────────────────────────────────────────────────────┤    │
-│  │  org.h2.store (PageStore*)             完全移除          │    │
-│  │  org.h2.mvstore (全新)                  新增              │    │
-│  │  org.h2.mvstore.db (MVTable等)          新增              │    │
-│  │  org.h2.mvstore.tx (事务)               新增              │    │
-│  │  org.h2.mvstore.type (序列化)           新增              │    │
-│  │  org.h2.mvstore.rtree (空间索引)         新增              │    │
-│  │  org.h2.mvstore.cache (缓存)            新增              │    │
-│  └─────────────────────────────────────────────────────────┘    │
+│  ┌─────────────────────────────────────────────────────────┐     │
+│  │  变更的包/类                             影响程度       │     │
+│  ├─────────────────────────────────────────────────────────┤     │
+│  │  org.h2.store (PageStore*)             完全移除         │     │
+│  │  org.h2.mvstore (全新)                  新增            │     │
+│  │  org.h2.mvstore.db (MVTable等)          新增            │     │
+│  │  org.h2.mvstore.tx (事务)               新增            │     │
+│  │  org.h2.mvstore.type (序列化)           新增            │     │
+│  │  org.h2.mvstore.rtree (空间索引)         新增           │     │
+│  │  org.h2.mvstore.cache (缓存)            新增            │     │
+│  └─────────────────────────────────────────────────────────┘     │
 │                                                                  │
-│  未变更层 (上层代码, 90%+ 无需修改):                              │
-│  ┌─────────────────────────────────────────────────────────┐    │
-│  │  org.h2.jdbc / org.h2.jdbcx           完全不变           │    │
-│  │  org.h2.engine                         完全不变           │    │
-│  │  org.h2.command                       完全不变           │    │
-│  │  org.h2.expression                    完全不变           │    │
-│  │  org.h2.table (接口)                   接口不变           │    │
-│  │  org.h2.index (接口)                   接口不变           │    │
-│  │  org.h2.server                         完全不变           │    │
-│  │  org.h2.value                          完全不变           │    │
-│  └─────────────────────────────────────────────────────────┘    │
+│  未变更层 (上层代码, 90%+ 无需修改):                             │
+│  ┌─────────────────────────────────────────────────────────┐     │
+│  │  org.h2.jdbc / org.h2.jdbcx           完全不变          │     │
+│  │  org.h2.engine                         完全不变         │     │
+│  │  org.h2.command                       完全不变          │     │
+│  │  org.h2.expression                    完全不变          │     │
+│  │  org.h2.table (接口)                   接口不变         │     │
+│  │  org.h2.index (接口)                   接口不变         │     │
+│  │  org.h2.server                         完全不变         │     │
+│  │  org.h2.value                          完全不变         │     │
+│  └─────────────────────────────────────────────────────────┘     │
 │                                                                  │
 │  适配层:                                                         │
-│  ┌─────────────────────────────────────────────────────────┐    │
-│  │  Database: 初始化时选择 Store (MVStore 或 PageStore)    │    │
-│  │  Store: Database ↔ MVStore 的桥接 (org.h2.mvstore.db)  │    │
-│  │  RowFactory: 由 Store 提供行对象创建                      │    │
-│  └─────────────────────────────────────────────────────────┘    │
+│  ┌─────────────────────────────────────────────────────────┐     │
+│  │  Database: 初始化时选择 Store (MVStore 或 PageStore)    │     │
+│  │  Store: Database ↔ MVStore 的桥接 (org.h2.mvstore.db)   │     │
+│  │  RowFactory: 由 Store 提供行对象创建                    │     │
+│  └─────────────────────────────────────────────────────────┘     │
 │                                                                  │
-│  影响范围总结:                                                    │
+│  影响范围总结:                                                   │
 │                                                                  │
 │  总 Java 文件数: ~843                                            │
 │  变更文件数:      ~95  (新增 mvstore 包 + 移除 PageStore)        │
@@ -2405,9 +2405,9 @@ public class MVTable extends TableBase {
 <!-- 围栏 ch1-2:2-23 -->
 <!-- 示意：两种引擎在并发读写下的吞吐量曲线（示意图，数值为经验估计） -->
 ┌──────────────────────────────────────────────────────────────────┐
-│               MVStore vs PageStore 并发性能对比                    │
+│               MVStore vs PageStore 并发性能对比                  │
 │                                                                  │
-│  读吞吐量 (ops/s, 越高越好):                                      │
+│  读吞吐量 (ops/s, 越高越好):                                     │
 │                                                                  │
 │  20000 ┤                                                         │
 │        │                                    ┌──── MVStore        │
@@ -2419,9 +2419,9 @@ public class MVTable extends TableBase {
 │        │            ┌───┤   │   │   │   │   │                    │
 │      0 ┤───┬───┬───┬───┬───┬───┬───┬───┬───┬───                  │
 │          1   2   4   8  16  32  64  128 256                      │
-│                          并发线程数                               │
+│                          并发线程数                              │
 │                                                                  │
-│  写吞吐量 (ops/s, 越高越好):                                      │
+│  写吞吐量 (ops/s, 越高越好):                                     │
 │                                                                  │
 │  10000 ┤                                                         │
 │        │                                    ┌──── MVStore        │
@@ -2433,16 +2433,16 @@ public class MVTable extends TableBase {
 │        │        ┌───┤   │   │   │   │       │                    │
 │   2000 ┤    ┌───┤   │   │   │   │   │       │                    │
 │        │───┬───┬───┬───┬───┬───┬───┬───┬───┬───                  │
-│           1   2   4   8  16  32  64  128 256                      │
-│                          并发线程数                               │
+│           1   2   4   8  16  32  64  128 256                     │
+│                          并发线程数                              │
 │                                                                  │
-│  关键发现:                                                        │
-│  · MVStore 的读吞吐量随并发数线性增长 (无锁读的优势)               │
-│  · PageStore 的读吞吐量在高并发时趋于饱和 (表级锁导致竞争)         │
-│  · MVStore 的写吞吐量在 16 线程后趋于平稳 (CAS 争用)              │
-│  · PageStore 的写吞吐量在 4 线程后不再增长                        │
-│  · MVStore 在 256 线程并发下仍有 PageStore 在 32 线程下的性能     │
-│  · MVStore 的崩溃恢复速度约为 PageStore 的 3-10 倍                │
+│  关键发现:                                                       │
+│  · MVStore 的读吞吐量随并发数线性增长 (无锁读的优势)             │
+│  · PageStore 的读吞吐量在高并发时趋于饱和 (表级锁导致竞争)       │
+│  · MVStore 的写吞吐量在 16 线程后趋于平稳 (CAS 争用)             │
+│  · PageStore 的写吞吐量在 4 线程后不再增长                       │
+│  · MVStore 在 256 线程并发下仍有 PageStore 在 32 线程下的性能    │
+│  · MVStore 的崩溃恢复速度约为 PageStore 的 3-10 倍               │
 └──────────────────────────────────────────────────────────────────┘
 ```
 

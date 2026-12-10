@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="552" viewBox="0 0 612 552">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="552" viewBox="0 0 587 552">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌─────────────────────────────────────────────────────────────────┐</text>
 <text x="12" y="40">│</text>
 <text x="171.6" y="40">TableFilter.getBestPlanItem()</text>
 <text x="423.6" y="40">流程</text>
-<text x="591.6" y="40">│</text>
+<text x="566.4" y="40">│</text>
 <text x="12" y="56">│</text>
-<text x="574.8" y="56">│</text>
+<text x="566.4" y="56">│</text>
 <text x="12" y="72">│</text>
 <text x="37.2" y="72">SQL:</text>
 <text x="79.2" y="72">SELECT</text>
@@ -27,17 +27,17 @@
 <text x="482.4" y="72">c</text>
 <text x="566.4" y="72">│</text>
 <text x="12" y="88">│</text>
-<text x="574.8" y="88">│</text>
+<text x="566.4" y="88">│</text>
 <text x="12" y="104">│</text>
 <text x="37.2" y="104">TableFilter.getBestPlanItem(session)</text>
-<text x="574.8" y="104">│</text>
+<text x="566.4" y="104">│</text>
 <text x="12" y="120">│</text>
 <text x="62.4" y="120">│</text>
 <text x="566.4" y="120">│</text>
 <text x="12" y="136">│</text>
 <text x="62.4" y="136">①</text>
 <text x="79.2" y="136">获取表的所有索引</text>
-<text x="574.8" y="136">│</text>
+<text x="566.4" y="136">│</text>
 <text x="12" y="152">│</text>
 <text x="62.4" y="152">│</text>
 <text x="87.6" y="152">table.getIndexes()</text>
@@ -45,7 +45,7 @@
 <text x="264" y="152">[PRIMARY(a),</text>
 <text x="373.2" y="152">IDX_B(b),</text>
 <text x="457.2" y="152">IDX_C(c)]</text>
-<text x="558" y="152">│</text>
+<text x="566.4" y="152">│</text>
 <text x="12" y="168">│</text>
 <text x="62.4" y="168">│</text>
 <text x="566.4" y="168">│</text>
@@ -88,7 +88,7 @@
 <text x="406.8" y="232">50</text>
 <text x="432" y="232">行</text>
 <text x="457.2" y="232">(估算)</text>
-<text x="558" y="232">│</text>
+<text x="566.4" y="232">│</text>
 <text x="12" y="248">│</text>
 <text x="62.4" y="248">│</text>
 <text x="87.6" y="248">IDX_C(c):</text>
@@ -108,7 +108,7 @@
 <text x="12" y="280">│</text>
 <text x="62.4" y="280">③</text>
 <text x="79.2" y="280">选择代价最小的索引</text>
-<text x="574.8" y="280">│</text>
+<text x="566.4" y="280">│</text>
 <text x="12" y="296">│</text>
 <text x="62.4" y="296">│</text>
 <text x="87.6" y="296">选</text>
@@ -116,7 +116,7 @@
 <text x="213.6" y="296">cost</text>
 <text x="255.6" y="296">=</text>
 <text x="272.4" y="296">1</text>
-<text x="574.8" y="296">│</text>
+<text x="566.4" y="296">│</text>
 <text x="12" y="312">│</text>
 <text x="62.4" y="312">│</text>
 <text x="566.4" y="312">│</text>
@@ -148,11 +148,11 @@
 <text x="566.4" y="376">│</text>
 <text x="12" y="392">│</text>
 <text x="37.2" y="392">执行时:</text>
-<text x="574.8" y="392">│</text>
+<text x="566.4" y="392">│</text>
 <text x="12" y="408">│</text>
 <text x="62.4" y="408">IndexCursor.find(session,</text>
 <text x="280.8" y="408">indexConditions)</text>
-<text x="574.8" y="408">│</text>
+<text x="566.4" y="408">│</text>
 <text x="12" y="424">│</text>
 <text x="87.6" y="424">→</text>
 <text x="104.4" y="424">MVMap.get(10)</text>
@@ -169,18 +169,18 @@
 <text x="247.2" y="440">返回</text>
 <text x="289.2" y="440">:</text>
 <text x="306" y="440">跳过</text>
-<text x="574.8" y="440">│</text>
+<text x="566.4" y="440">│</text>
 <text x="12" y="456">│</text>
-<text x="574.8" y="456">│</text>
+<text x="566.4" y="456">│</text>
 <text x="12" y="472">│</text>
 <text x="37.2" y="472">源码参考:</text>
-<text x="583.2" y="472">│</text>
+<text x="566.4" y="472">│</text>
 <text x="12" y="488">│</text>
 <text x="37.2" y="488">org/h2/table/TableFilter.java</text>
 <text x="306" y="488">(约</text>
 <text x="339.6" y="488">1300</text>
 <text x="381.6" y="488">行)</text>
-<text x="574.8" y="488">│</text>
+<text x="566.4" y="488">│</text>
 <text x="12" y="504">│</text>
 <text x="37.2" y="504">org/h2/table/Plan.java</text>
 <text x="306" y="504">(约</text>
