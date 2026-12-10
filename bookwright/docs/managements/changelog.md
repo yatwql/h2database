@@ -56,6 +56,13 @@
 
 ### 修复
 
+- 交付版 PDF 的分片缩放读数改为在最后一次写盘后盖章：`render/pdf_split` 记的是合并后那个文件的
+  `size`/`mtime_ns`，而 `render/to_pdf` 之后还要写四次（大纲、目录链接、文本层修复、压缩），指纹因此
+  永远对不上 `dist/` 里的 PDF，`audit/pdf_part_scale.py` 把整版报成「未判」，主交付版里 7 个被缩的 part
+  一个也没判过。现在 `render/to_pdf.py` 在最后一次写盘之后、与印刷版同一处调用
+  `lib/_stages.restamp_part_scales()` 重打指纹（判定后再无写入者），`test_to_pdf_part_scale` 用注入的
+  流水线钉住这一点：记完读数再被追写一个字节时，条目仍要描述最终那个文件。
+
 - 按块自缩把单元格的固定盒也算了进去：表的内边距与边框是像素、不随字号缩小，原来只算文字，
   所以文字刚好填满栏宽的表仍被自己的 `padding: 8px 12px` 与 1px 边框顶出纸面。盒值从
   `render/html_shell.py` 的 `TABLE_CELL_*` 常量（与 `th, td` 规则同一处）读进

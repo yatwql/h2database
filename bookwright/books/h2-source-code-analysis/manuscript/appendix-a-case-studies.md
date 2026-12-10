@@ -132,14 +132,28 @@ token 组装成 AST。H2 的特别之处在于：解析器直接构造可执行�
 
 ```java
 // org/h2/command/Parser.java:prepareCommand
-read();
-Prepared p = parsePrepared();   // → parseSelect() → Select
-p.setSQL(sql);
-p.setParameterList(parameters);
-return p;
+public Command prepareCommand(String sql) {
+    try {
+        Prepared p = parse(sql, null);        // 手写递归下降，直接得可执行 Query
+        if (currentTokenType != SEMICOLON && currentTokenType != END_OF_INPUT) {
+            addExpected(SEMICOLON);
+            throw getSyntaxError();
+        }
+        p.prepare();                          // 就地补齐表达式，不另建执行计划
+        int sqlIndex = token.start();
+        if (sqlIndex < sql.length()) {
+            sql = sql.substring(0, sqlIndex);  // 截掉语句末尾的分号
+        }
+        CommandContainer c = new CommandContainer(session, sql, p);
+        // ...
+        return c;
+    } catch (DbException e) {
+        throw e.addSQL(sqlCommand);
+    }
+}
 ```
 
-`Parser.prepareCommand()` 的流程是：先 `read()` 取到首个 token，由 `parsePrepared()` 完成递归下降；它交回的 `Prepared` 即解析产物，原始 SQL 文本与参数表都挂在上面。
+`Parser.prepareCommand()` 的流程是：`parse(sql, null)` 完成递归下降，交回一个 `Prepared`；接着要求当前 token 是分号或输入结束，否则补报一次语法错误；`p.prepare()` 就地把表达式补全，再由 token 位置把语句末尾的分号从 SQL 文本里截掉。最后 `new CommandContainer(session, sql, p)` 把解析产物包成可执行命令。`// ...` 略去的是多语句分支：后面还有分号时跳过分号，仍有剩余输入就转 `prepareCommandList()` 逐条准备。
 
 如图 A-2 所示，对 `SELECT * FROM users WHERE id = 42` 的 AST 由一个
 `Select` 根节点、一个 `TableFilter` 引用和一棵 `Comparison` 子树组成。
@@ -358,14 +372,75 @@ return -(low + 1);
 
 ```java
 // org/h2/mvstore/cache/CacheLongKeyLIRS.java:get
-Entry<V> e = find(key);
-if (e == null) return null;             // miss
-if (e.isHot()) { hit++; access(e); }    // 直接命中
-else hitNonResident(e);                 // 历史栈命中 → 升级
-return e.value;
+public V get(long key) {
+    int hash = getHash(key);
+    Segment<V> s = getSegment(hash);      // 先按哈希取分片，段的锁比整张表细
+    Entry<V> e = s.find(key, hash);       // 分片内再用小哈希表定位条目
+    return s.get(e);
+}
+// ...
+    synchronized V get(Entry<V> e) {
+        V value = e == null ? null : e.getValue();
+        if (value == null) {
+            // the entry was not found
+            // or it was a non-resident entry
+            misses++;                     // 没条目，或值已被弱引用回收
+        } else {
+            access(e);                    // 取到值才动两条链表
+            hits++;
+        }
+        return value;
+    }
+// ...
+    private void access(Entry<V> e) {
+        if (e.isHot()) {
+            if (e != stack.stackNext && e.stackNext != null) {
+                if (stackMoveCounter - e.topMove > stackMoveDistance) {
+                    // move a hot entry to the top of the stack
+                    // unless it is already there
+                    boolean wasEnd = e == stack.stackPrev;
+                    removeFromStack(e);
+                    if (wasEnd) {
+                        // if moving the last entry, the last entry
+                        // could now be cold, which is not allowed
+                        pruneStack();
+                    }
+                    addToStack(e);        // 离栈顶超过 stackMoveDistance 才移回
+                }
+            }
+        } else {
+            V v = e.getValue();
+            if (v != null) {
+                removeFromQueue(e);
+                if (e.reference != null) {
+                    e.value = v;
+                    e.reference = null;
+                    usedMemory += e.memory;
+                }
+                if (e.stackNext != null) {
+                    // resident, or even non-resident (weak value reference),
+                    // cold entries become hot if they are on the stack
+                    removeFromStack(e);
+                    // which means a hot entry needs to become cold
+                    // (this entry is cold, that means there is at least one
+                    // more entry in the stack, which must be hot)
+                    convertOldestHotToCold();   // 栈底热条目降为冷，让出栈位
+                } else {
+                    // cold entries that are not on the stack
+                    // move to the front of the queue
+                    addToQueue(queue, e);
+                }
+                // in any case, the cold entry is moved to the top of the stack
+                addToStack(e);
+                // but if newly promoted cold/non-resident is the only entry on a stack now
+                // that means last one is cold, need to prune
+                pruneStack();
+            }
+        }
+    }
 ```
 
-`CacheLongKeyLIRS.get(long)` 先把 key 哈希到某个 `Segment`，用 `find(key, hash)` 取出条目，再交给 `Segment.get(e)`：条目不存在或已是非驻留、取不到值，就累加一次 `misses` 并返回 `null`；取到值则累加 `hits` 并调用 `access(e)`。`access()` 按 `isHot()` 分两路——热情条目离栈顶超过 `stackMoveDistance` 才被移回栈顶；冷条目若还在栈上，就此升级为热，`convertOldestHotToCold()` 把栈尾那条热情条目移下栈、放进队列降为冷。
+摘录把 `Segment<V>` 内部类的两个方法接在 `get(long)` 之后，两处 `// ...` 略去的是类体内其余成员。`CacheLongKeyLIRS.get(long)` 先 `getHash(key)` 算出哈希，`getSegment(hash)` 取到所属分片，再用 `find(key, hash)` 在分片的小哈希表里找条目，最后把条目交给 `Segment.get(e)`：条目为空或取不到值（已是非驻留，或弱引用已被回收），就累加 `misses` 并返回 `null`；取到值才累加 `hits` 并调用 `access(e)`。`access()` 按 `isHot()` 分两路——热条目不每次都动，只有距上次上移已隔了 `stackMoveDistance` 次其他条目的移动，才摘下来再压回栈顶；冷条目若还在栈上，就此升级为热，`convertOldestHotToCold()` 把栈底那条热条目移下栈、加进队列降为冷。
 
 如图 A-6 所示，等值点查只触碰三个 Page。它对扫描型负载常见的"短期高频
 访问无未来"模式天然抗污染——这正是 LIRS 相对 LRU 的核心优势

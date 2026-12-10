@@ -443,6 +443,13 @@ if _layer["missing_after"]:
 pdf_split.compress_artifact(pdf_path, bool(_layer["entries"]))
 timer.step("compress")
 
+# the summaries beside the artifact carry its size and mtime, and every pass above
+# rewrote the file after `pdf_split.render` recorded them: the stamps are taken again
+# here, at the last writer, because nothing below writes the artifact and an entry dated
+# to an earlier write describes bytes that no longer exist — which is how this edition's
+# shrunk parts came to go unjudged (`audit/pdf_part_scale.py`, 未判)
+_stages.restamp_part_scales(pdf_path)
+
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")
 print(f"Path: {pdf_path}")

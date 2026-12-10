@@ -376,9 +376,9 @@ def restamp_part_scales(pdf_path: str) -> None:
 
     The scales were read off the merged pages, not off the file: what changes afterwards
     is the artifact's bytes and its mtime, and an entry whose mtime no longer matches
-    would be read as a reading about another build (`_describes`). The pipeline's last
-    writer calls this (`render/print_pdf.py`), which is the point where no further pass
-    can rewrite the artifact out from under the stamp.
+    would be read as a reading about another build (`_describes`). Each edition's last
+    writer calls this — `render/to_pdf.py` and `render/print_pdf.py` — which is the point
+    where no further pass can rewrite the artifact out from under the stamp.
     """
     editions = _editions(PART_SCALE_SUMMARY)
     entry = editions.get(os.path.basename(pdf_path))
