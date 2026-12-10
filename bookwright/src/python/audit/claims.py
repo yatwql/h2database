@@ -120,6 +120,28 @@ def prose_sentences(text: str) -> list[tuple[int, str]]:
     return out
 
 
+def asserted_markers(sentence: str, words: tuple[str, ...]) -> list[str]:
+    """The markers a sentence really uses, with the book's known false positives masked.
+
+    Chinese is written without spaces, so a marker is a substring of longer words by
+    nature: `从不同层面` contains 从不, `不一定` contains 一定. Masking a short list of
+    compounds the book declares (`style.json [claims] false_positives`) keeps the check
+    from asking a plain sentence for evidence it does not owe, while `总是`/`唯一` in
+    ordinary prose stay counted — a word boundary rule would have dropped those too,
+    because the next character is a Chinese character in every real sentence.
+    """
+    text = sentence
+    for compound in false_positives():
+        text = text.replace(compound, "　" * len(compound))
+    return [word for word in words if word in text]
+
+
+def false_positives() -> tuple[str, ...]:
+    """Compounds that merely contain a marker, as the book declares them."""
+    table = _config.current().style_policy.get("claims") or {}
+    return tuple(str(word) for word in (table.get("false_positives") or ()))
+
+
 def has_evidence(sentence: str) -> bool:
     """Whether a sentence points at something the reader can look up."""
     return bool(
@@ -143,7 +165,7 @@ def findings() -> dict[str, list[dict]]:
             # next line corrects, so it is not the book asserting anything
             if "**误区**" in sentence:
                 continue
-            if not any(word in sentence for word in words):
+            if not asserted_markers(sentence, words):
                 continue
             if has_evidence(sentence):
                 continue

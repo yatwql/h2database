@@ -266,6 +266,7 @@
     "style.json": [
       "captions.presets",
       "claims.markers",
+      "claims.false_positives",
       "content_depth",
       "diagrams",
       "prose.forbid_phrases",

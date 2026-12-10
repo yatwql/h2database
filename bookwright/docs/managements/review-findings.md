@@ -30,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 2 项：H1 1 项（**rf-245**，图库重画收尾）、H2 1 项（**rf-278**，断言词子串误判）。
+现在在办 0 项（H1–H3 三张分档表都空）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
 `rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -40,7 +40,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-245 | **图里点名的标识符在源码树里不存在**：按「围栏内任意驼峰词」判，全书 125 张图点名了树里没有的名字，`appendix-a` 的 18 张里 12 张给不出可信出处（`acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`） | 62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`；分类表与逐章张数在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住 | `docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4）；`audit/figure_members.py` 现行窄判据 0 张 | 进行中：已落地的是图库分类、`appendix-a` 12 张逐张定性、6-83／6-87 补 `示意：` 行、7-44 与 7-45 重画；仍开放的是 `ch1-2` 与 `ch3` 的改标签条目、62 张画错 API 的重画与 9 张待判的定性 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -52,7 +51,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
 
-| rf-278 | **`claims` 按子串匹配断言词，`从不同层面` 被读成 `从不`**：断言的判据是「句子里含某个词即算强断言」，于是普通措辞（`从不同层面`、`必然性` 之外的巧合子串）会被要求补依据，一本正常的书写不出一句含「从」的句子；一句桥接句只因写着「从不同层面」就被判成没有依据的强断言 | 断言词改成词边界匹配（中文用「不在词中间」的边界，两侧不得紧邻汉字或标点组合），并把 `从不同`／`不一定` 这类已知假阳性写进用例；判据本身不动，只改匹配 | 依据：`audit/claims.py` 的 `markers()` 与 `findings()` 的 `any(word in sentence …)`；`ch4-5` 的桥接句 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -77,6 +75,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-245 | **图里点名的标识符在源码树里不存在**：按「围栏内任意驼峰词」判，全书 125 张图点名了树里没有的名字，`appendix-a` 的 18 张里 12 张给不出可信出处（`acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`） | 62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`；分类表与逐章张数在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住 | `docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4）；`audit/figure_members.py` 现行窄判据 0 张 | 已修复：62 张「画错 API」全部按源码改完、9 张「待判」全部定性（处置栏与 json 副本同步）；`figure_members --wide` 从 113 个名字降到 16 个、7 个疑似切断，剩余 10 张都不在本表内 |
+| rf-278 | **`claims` 按子串匹配断言词，`从不同层面` 被读成 `从不`**：断言的判据是「句子里含某个词即算强断言」，于是普通措辞（`从不同层面`、`必然性` 之外的巧合子串）会被要求补依据，一本正常的书写不出一句含「从」的句子；一句桥接句只因写着「从不同层面」就被判成没有依据的强断言 | 断言词改成词边界匹配（中文用「不在词中间」的边界，两侧不得紧邻汉字或标点组合），并把 `从不同`／`不一定` 这类已知假阳性写进用例；判据本身不动，只改匹配 | 依据：`audit/claims.py` 的 `markers()` 与 `findings()` 的 `any(word in sentence …)`；`ch4-5` 的桥接句 | 已修复：断言词匹配前先掩掉 `style.json [claims] false_positives` 列的复合词（从不同、不一定、必然性、唯一性、不一致），`asserted_markers()` 一处判据、带用例；全书未带依据的强断言 33 → 30，ch4-5 回到基线 1 |
 | rf-277 | **附录 A 六处摘录判出漂移**：`content_depth` 认得 `path:method` 头后，`JdbcStatement.executeQuery`（L110）、`SessionLocal.prepareLocal`（L196）、`TableFilter.getBestPlanItem`（L222）、`TableFilter.prepare`（L263）、`Page.binarySearch`（L287）、`Select.queryWithoutCache`（L486）六处正文与 v2.5.259 不符，已记入 `content-depth.json` 存量（56 项），判据本身不再红 | 逐处按 `../h2` 重写摘录正文，改写后 `--update-baseline` 收紧；同类问题在 `appendix-a` 还有多少，取决于这一批改完后的读数 | 依据：`audit/content_depth.py` 的六条 `EXCERPT … drifted from source`；读取侧形状扩展见 rf-275 | 已修复：六处摘录按 `../h2` 重写为真实方法体（`executeQuery` 28 行、`prepareLocal` 31 行、`getBestPlanItem` 44 行、`prepare` 21 行，其余两处同法），解释句同步；content-depth 存量 56 → 50 |
 | rf-275 | **附录类摘录的头行写成 `path:method`，于是既不计数也不校验**：`lib/_mdutil.source_ref_re` 与 `audit/content_depth.EXCERPT_HEAD_RE` 都要求 `File.java:NN`，而 `appendix-a` 的围栏头是 `// org/h2/jdbc/JdbcStatement.java:executeQuery`，该章摘录解释率恒为 0/0，摘录正文也从不与源码对照 | 两个读取侧都接受 `path:method` 头，`content_depth` 的漂移判据覆盖附录 | 已修复 · `_mdutil.excerpt_head_re` 接受 `路径:方法` 头；附录 A 摘录解释率 100%（8/8），全书 56 条，六处漂移另立 `rf-277` |
 | rf-276 | **附录 A 两处摘录正文与当前源码不符**：`CacheLongKeyLIRS.get` 的围栏写 `find(key)`／`isHot()`，`Parser.prepareCommand` 的围栏写 `read()`／`parsePrepared()`，v2.5.259 的这两处方法体都不是这些语句 | 按 `../h2` 逐处重写这两段摘录（不改围栏以外的散文），并把该章的摘录头改成可校验形状（见 `rf-275`） | 已修复 · 两块围栏按 `../h2` 重写、中间成员以 `// ...` 略去，`content_depth` 的摘录漂移判据对这两块通过 |
