@@ -440,7 +440,9 @@ public V get(long key) {
     }
 ```
 
-摘录把 `Segment<V>` 内部类的两个方法接在 `get(long)` 之后，两处 `// ...` 略去的是类体内其余成员。`CacheLongKeyLIRS.get(long)` 先 `getHash(key)` 算出哈希，`getSegment(hash)` 取到所属分片，再用 `find(key, hash)` 在分片的小哈希表里找条目，最后把条目交给 `Segment.get(e)`：条目为空或取不到值（已是非驻留，或弱引用已被回收），就累加 `misses` 并返回 `null`；取到值才累加 `hits` 并调用 `access(e)`。`access()` 按 `isHot()` 分两路——热条目不每次都动，只有距上次上移已隔了 `stackMoveDistance` 次其他条目的移动，才摘下来再压回栈顶；冷条目若还在栈上，就此升级为热，`convertOldestHotToCold()` 把栈底那条热条目移下栈、加进队列降为冷。
+摘录把 `Segment<V>` 内部类的两个方法接在 `get(long)` 之后，两处 `// ...` 略去的是类体内其余成员。`CacheLongKeyLIRS.get(long)` 先 `getHash(key)` 算出哈希，`getSegment(hash)` 取到所属分片，再用 `find(key, hash)` 在分片的小哈希表里找条目，最后把条目交给 `Segment.get(e)`。
+
+条目为空或取不到值（已是非驻留，或弱引用已被回收），就累加 `misses` 并返回 `null`；取到值才累加 `hits` 并调用 `access(e)`。`access()` 按 `isHot()` 分两路——热条目不每次都动，只有距上次上移已隔了 `stackMoveDistance` 次其他条目的移动，才摘下来再压回栈顶；冷条目若还在栈上，就此升级为热，`convertOldestHotToCold()` 把栈底那条热条目移下栈、加进队列降为冷。
 
 如图 A-6 所示，等值点查只触碰三个 Page。它对扫描型负载常见的"短期高频
 访问无未来"模式天然抗污染——这正是 LIRS 相对 LRU 的核心优势
