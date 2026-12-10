@@ -285,9 +285,12 @@ def _fit_declaration(size: float) -> str:
     return f"--print-fit:{size:g}px"
 
 
-def _fit_open_tag(tag: int, text: str) -> None:
+def _fit_open_tag(parts: list[str], tag: int, text: str) -> None:
     """Rewrite a `<pre>` opening tag with its print size; say so when the floor clamped it.
 
+    The list is passed in: `render_body` builds one per chunk while the module keeps one
+    for the assembled page, and writing a chunk's index into the page list raised
+    IndexError the first time a chunk opened more listings than the page held.
     A block that fits, and every block of a book that did not ask for fitting, keeps the
     tag it was opened with.
     """
@@ -296,7 +299,7 @@ def _fit_open_tag(tag: int, text: str) -> None:
     fit = _print_fit_text(text, PRINT_LISTING_PX)
     if fit is None:
         return
-    content_parts[tag] = f'<pre data-print-fit style="{_fit_declaration(fit)}"><code>\n'
+    parts[tag] = f'<pre data-print-fit style="{_fit_declaration(fit)}"><code>\n'
     if LAYOUT.print_text_fit_overflows(text, PRINT_LISTING_PX):
         _note_fit_at_floor(f"清单「{text.strip()[:32]}」")
 
@@ -495,7 +498,7 @@ def render_body(body_lines):
         tag, pre_open = pre_open, None
         widest, pre_widest, pre_em = pre_widest, "", 0.0
         if tag is not None:
-            _fit_open_tag(tag, widest)
+            _fit_open_tag(content_parts, tag, widest)
         return "</code></pre>\n"
 
     while index < len(lines):

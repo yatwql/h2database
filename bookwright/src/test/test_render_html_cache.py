@@ -265,6 +265,35 @@ class TableKnobCacheTest(unittest.TestCase):
         self.assertGreater(self.rendered(out), 0)
         self.assertIn("<colgroup>", self.html())
 
+    def test_a_chunk_with_many_listings_fits_them_in_their_own_list(self):
+        """The fit tag is written into the chunk's own list, not the page's.
+
+        `render_body` builds one list per chunk while the module keeps another for the
+        assembled page; writing a chunk index into the page list raised IndexError as
+        soon as a chunk opened more listings than the page had accumulated, and the
+        delivery build stopped. Three wide listings in one chunk pin it.
+        """
+        # the fixture book asks for per-block fitting, then `to_html` renders the merged
+        # page at import, so the merged file comes first
+        base = os.path.join(self.root, "data", "config", "base.json")
+        with open(base, encoding="utf-8") as handle:
+            policy = json.load(handle)
+        policy.setdefault("toolchain", {})["layout_print_fit_blocks"] = 1
+        with open(base, "w", encoding="utf-8") as handle:
+            json.dump(policy, handle, ensure_ascii=False, indent=2)
+        config = _fixture.load_module(self.root, "_config")
+        merged = config.merged_md()
+        os.makedirs(os.path.dirname(merged), exist_ok=True)
+        with open(merged, "w", encoding="utf-8") as handle:
+            handle.write("# 试书\n\n正文。\n")
+        to_html = _fixture.load_module(self.root, "to_html")
+        wide = "┌" + "─" * 96 + "┐"
+        chunk = []
+        for _ in range(3):
+            chunk += ["```text", wide, "```", ""]
+        html, _fences, _unclosed = to_html.render_body(chunk)
+        self.assertEqual(html.count("data-print-fit"), 3)
+
     def test_editing_the_markdown_helper_invalidates_every_fragment(self):
         """`_mdutil` builds the heading ids, the slugs and the table cells of a fragment.
 
