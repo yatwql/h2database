@@ -15,18 +15,18 @@
     }
   },
   "baselines": {
-    "ascii": "data/baselines/diagrams.json",
-    "captions": "data/baselines/captions.json",
-    "content_depth": "data/baselines/content-depth.json",
-    "content_volume": "data/baselines/content-volume.json",
-    "coverage": "data/baselines/coverage.json",
-    "editorial": "data/baselines/editorial.json",
-    "perf": "data/baselines/perf.json",
-    "readability_box": "data/baselines/readability.json",
-    "source_symbol": "data/baselines/source-symbols.json",
-    "style_rules": "data/baselines/style-rules.json",
-    "claims": "data/baselines/claims.json",
-    "comprehension": "data/baselines/comprehension.json"
+    "ascii": "diagrams.json",
+    "captions": "captions.json",
+    "content_depth": "content-depth.json",
+    "content_volume": "content-volume.json",
+    "coverage": "coverage.json",
+    "editorial": "editorial.json",
+    "perf": "perf.json",
+    "readability_box": "readability.json",
+    "source_symbol": "source-symbols.json",
+    "style_rules": "style-rules.json",
+    "claims": "claims.json",
+    "comprehension": "comprehension.json"
   },
   "toolchain": {
     "coverage_fail_under": 90,
