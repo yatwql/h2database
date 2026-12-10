@@ -559,6 +559,9 @@ class Config(BookVersions, PathPlan):
             self.reports_dir(),
             self.cache_dir(),
             self.tmp_dir(),
+            # the tree's own scratch: a session artifact (`data/tmp/…`) is not a document
+            # the gates judge, and a scratch markdown file must not turn a commit red
+            os.path.join(self.tree_root, "data", "tmp"),
         )
 
     # ---- policy values (read once, shared like the dicts callers patch) -----
