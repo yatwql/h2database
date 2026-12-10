@@ -205,5 +205,25 @@ class UnclosedFenceTest(unittest.TestCase):
             self.assertNotIn(inside, stripped, inside)
 
 
+class PrintWidthCountsTest(unittest.TestCase):
+    """Which glyphs a page draws at one em and which at the mono advance."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_a_drawing_glyph_and_an_ideograph_are_wide_and_ascii_is_narrow(self):
+        self.assertEqual(self.mdutil.print_width_counts("│─┌→▲中文ab"), (7, 2))
+
+    def test_the_counts_cover_every_character_once(self):
+        text = "mixed 混排 with 空格"
+        wide, narrow = self.mdutil.print_width_counts(text)
+        self.assertEqual(wide + narrow, len(text))
+
+    def test_a_column_budget_is_not_the_print_width(self):
+        """`display_width` budgets a diagram in columns; a box glyph prints one em."""
+        self.assertEqual(self.mdutil.display_width("││"), 2)
+        self.assertEqual(self.mdutil.print_width_counts("││"), (2, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

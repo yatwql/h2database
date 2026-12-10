@@ -72,6 +72,8 @@
     ],
     "layout_print_lead_target": 0.34,
     "layout_print_chars_per_line": 18,
+    "layout_print_wrap": 0,
+    "layout_print_fit_blocks": 1,
     "diagram_form": "ascii"
   },
   "logging": {

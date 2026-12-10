@@ -18,6 +18,7 @@ import html_cache
 import html_shell
 from lib import _config, _fsutil, _mdtable, _mdutil
 from lib import frontmatter as _frontmatter
+from lib import layout as _layout
 
 _fsutil.pin_stdout_utf8()
 
@@ -230,6 +231,45 @@ def _inline_html(stripped: str) -> str:
 _COMMENT_ONLY_RE = re.compile(r"^\s*<!--.*-->\s*$")
 TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
+# The print edition fits a block that is wider than the column by setting that block
+# smaller, so the prose around it keeps the size the layout gave it (see
+# `Layout.print_block_fit`). The two sizes below are what a block prints at when it fits:
+# a listing is set at the code size the width budget allows, a table inherits the body.
+LAYOUT, _layout_problems = _layout.Layout.from_mapping(_config.THRESHOLDS)
+FIT_BLOCKS = bool(_layout.print_knob(_config.THRESHOLDS, "layout_print_fit_blocks"))
+PRINT_LISTING_PX = LAYOUT.print_code_px(int(_config.THRESHOLDS.get("ascii_max_cols", 100)))
+
+
+def _print_fit(cells: float, size_px: float) -> float | None:
+    """The size a table has to print at to stay inside the column, or `None`.
+
+    `None` is the answer for every block that fits, and for every block of a book that
+    did not ask for fitting — an untouched block keeps the size the stylesheet gives it.
+    The table's `cells` come from `_mdtable.fit_cells`, which already counts both faces,
+    so the mono advance is the right per-cell width here.
+    """
+    return LAYOUT.print_block_fit(cells, size_px) if FIT_BLOCKS else None
+
+
+def _print_fit_text(text: str, size_px: float) -> float | None:
+    """The size a listing has to print at to stay inside the column, or `None`.
+
+    A listing is measured by its own widest line (`Layout.print_fit_for_text`), not by a
+    cell count: the fallback face draws a diagram's box-drawing glyphs and a CJK
+    character at about one em, and counting them as `0.6em` cells is what left the wide
+    diagrams untenured while they went on scaling their chapter.
+    """
+    return LAYOUT.print_fit_for_text(text, size_px) if FIT_BLOCKS else None
+
+
+def _fit_declaration(size: float) -> str:
+    """`--print-fit` for a block the renderer measured as too wide for the column.
+
+    A custom property rather than a size: it is inert until `@media print` reads it, so
+    the screen edition keeps the size it was designed at and its own horizontal scroll.
+    """
+    return f"--print-fit:{size:g}px"
+
 
 def _table_cells(row: str) -> list[str]:
     """The cells of one row; `\\|` inside a cell is a literal pipe, not a divider."""
@@ -261,9 +301,19 @@ def _table_html(rows: list[str]) -> str:
         [header[index]] + [row[index] for row in body if index < len(row)]
         for index in range(len(header))
     ]
+    shares = _mdtable.shares_for(columns)
     colgroup = _mdtable.colgroup(columns)
-    layout = ' style="table-layout:fixed"' if colgroup else ""
-    out = [f"<table{layout}>\n{colgroup}\n<thead><tr>"]
+    # a table with no colgroup has no share to check a printed one against, so it keeps
+    # the layout the browser gives it; one with shares is fitted by the same rule a
+    # listing is, and the width comes from the runs its columns cannot break
+    fit = _print_fit(_mdtable.fit_cells(columns, shares), LAYOUT.body_size_px()) if shares else None
+    declarations = ["table-layout:fixed"] if colgroup else []
+    if fit is not None:
+        declarations.append(_fit_declaration(fit))
+    style = "; ".join(declarations)
+    attributes = f' style="{style}"' if style else ""
+    attributes += " data-print-fit" if fit is not None else ""
+    out = [f"<table{attributes}>\n{colgroup}\n<thead><tr>"]
     out += [render_cell("th", text, index) for index, text in enumerate(header)]
     out.append("</tr></thead>\n<tbody>\n")
     for row in rows[2:]:
@@ -375,8 +425,31 @@ def render_body(body_lines):
     pre_lang = ""
     auto_exited = False
     fence_lines_found = 0
+    # the index of the `<pre>` tag in `content_parts`, and the widest line inside it:
+    # whether the block needs fitting is known only when it closes, and the attribute
+    # belongs on the opening tag, so the tag is rewritten in place rather than the
+    # whole listing being buffered
+    pre_open: int | None = None
+    pre_widest = ""
+    pre_em = 0.0
     lines = list(body_lines)
     index = 0
+
+    def closed_pre() -> str:
+        """The closing tag, with the opening one fitted to the printed column.
+
+        A listing wider than the column prints at the size that fits it, so one wide
+        listing cannot make Chromium scale the chapter it sits in; a block that fits,
+        or a book that did not ask for fitting, keeps the tag it was opened with.
+        """
+        nonlocal pre_open, pre_widest, pre_em
+        tag, pre_open = pre_open, None
+        widest, pre_widest, pre_em = pre_widest, "", 0.0
+        fit = None if tag is None else _print_fit_text(widest, PRINT_LISTING_PX)
+        if fit is not None and tag is not None:
+            content_parts[tag] = f'<pre data-print-fit style="{_fit_declaration(fit)}"><code>\n'
+        return "</code></pre>\n"
+
     while index < len(lines):
         line = lines[index]
         stripped = line.rstrip("\n")
@@ -406,11 +479,14 @@ def render_body(body_lines):
                 auto_exited = False  # ```text/```java starts fresh
                 in_pre = True
                 pre_lang = lang
+                pre_open = len(content_parts)
+                pre_widest = ""
+                pre_em = 0.0
                 content_parts.append("<pre><code>\n")
             else:
                 in_pre = False
                 pre_lang = ""
-                content_parts.append("</code></pre>\n")
+                content_parts.append(closed_pre())
             continue
 
         if in_pre:
@@ -418,8 +494,13 @@ def render_body(body_lines):
             if heading and pre_lang in ("", "text"):
                 in_pre = False
                 auto_exited = True
-                content_parts.append("</code></pre>\n")
+                content_parts.append(closed_pre())
             else:
+                # the widest line decides the fit, so only it is kept; charged as it
+                # prints — one em per wide glyph — because that is what paper shows
+                line_em = LAYOUT.print_text_em(stripped)
+                if line_em > pre_em:
+                    pre_widest, pre_em = stripped, line_em
                 content_parts.append(_escaped_code_line(stripped))
                 continue
 
@@ -430,7 +511,7 @@ def render_body(body_lines):
         content_parts.append(_inline_html(stripped))
 
     if in_pre:
-        content_parts.append("</code></pre>\n")
+        content_parts.append(closed_pre())
     return "".join(content_parts), fence_lines_found, in_pre
 
 
@@ -438,27 +519,36 @@ def render_body(body_lines):
 # already final here, so a fragment depends only on its own markdown and on the inputs
 # its HTML is built from. Two of those inputs live outside this file: `_mdtable` decides
 # the table columns and `_mdutil` decides the heading ids, the slugs and the table cells
-# every fragment carries, so the key carries both modules' bytes plus the knobs
-# `_mdtable` resolves. `--full` ignores the cache and re-renders every chapter.
+# every fragment carries, so the key carries both modules' bytes plus the numbers below.
+# The print fit is one of those inputs: a fitted tag carries a size measured against the
+# printed column, so a layout change has to re-render rather than serve the old size.
+# `--full` ignores the cache and re-renders every chapter.
 FULL_REBUILD = "--full" in _sys.argv[1:]
 
 
-def _table_settings() -> dict:
-    """The table knobs this render is built with, as `_mdtable` itself resolves them.
+def _render_settings() -> dict:
+    """The knobs this render is built with, as the modules that read them resolve them.
 
-    Read through `table_knobs` rather than off `STYLE_POLICY`, so a key this file spelled
-    differently cannot make the cache key describe a layout the renderer never used.
+    Read through `table_knobs` and `Layout` rather than off the raw config, so a key this
+    file spelled differently cannot make the cache key describe a layout the renderer
+    never used.
     """
     low, high, fixed_from = _mdtable.table_knobs()
     return {
         "table_col_min_pct": low,
         "table_col_max_pct": high,
         "table_fixed_from_cols": fixed_from,
+        "print_fit_blocks": int(FIT_BLOCKS),
+        "print_fit_column_px": LAYOUT.print_column(),
+        "print_fit_listing_px": PRINT_LISTING_PX,
+        "print_fit_body_px": LAYOUT.body_size_px(),
+        "print_fit_advance": LAYOUT.print_mono_advance,
+        "print_fit_floor_px": LAYOUT.print_code_min_px,
     }
 
 
 renderer_fingerprint = html_cache.input_fingerprint(
-    [__file__, _mdtable.__file__, _mdutil.__file__], _table_settings()
+    [__file__, _mdtable.__file__, _mdutil.__file__, _layout.__file__], _render_settings()
 )
 content_parts: list[str] = []
 fence_lines_found = 0

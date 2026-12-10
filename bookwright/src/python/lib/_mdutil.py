@@ -515,6 +515,43 @@ def display_width(text: str) -> int:
     return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
 
 
+def print_width_counts(text: str) -> tuple[int, int]:
+    """(wide, narrow) character counts: the two widths a glyph prints at.
+
+    `display_width` counts the columns a diagram is budgeted in; this counts what paper
+    charges for it. A glyph the mono face does not draw — a box-drawing character, an
+    arrow, a block, an ideograph — comes from the fallback face at about one em, while
+    the rest takes the mono advance. The two are not in a fixed ratio, so the count is a
+    classification and the multiplication stays where the column arithmetic lives.
+    """
+    wide = sum(
+        1
+        for char in text
+        if unicodedata.east_asian_width(char) in ("W", "F") or DRAWING_RE.match(char)
+    )
+    return wide, len(text) - wide
+
+
+def unbreakable_width(text: str) -> int:
+    """The widest run of `text` that has nowhere to break, in columns.
+
+    A line breaks at whitespace and on either side of an East-Asian character; anything
+    else stays together. That run — not the whole cell — is the width a column really
+    cannot go below, so it is what decides whether a table fits the printed column: the
+    cell's total width measures what it would like, and the tables that need fitting are
+    the ones holding an identifier or a dotted path that cannot be broken.
+    """
+    widest = run = 0
+    for char in text:
+        if char.isspace():
+            widest, run = max(widest, run), 0
+        elif unicodedata.east_asian_width(char) in ("W", "F"):
+            widest, run = max(widest, run, 2), 0
+        else:
+            run += 1
+    return max(widest, run)
+
+
 def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:
     """(0-based line, level, title) for every heading outside fenced blocks.
 

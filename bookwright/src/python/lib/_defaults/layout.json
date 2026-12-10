@@ -67,6 +67,7 @@
   },
   "print": {
     "layout_print_adaptive": false,
+    "layout_print_fit_blocks": false,
     "layout_print_lead_target": 0.4,
     "layout_print_code_lead_target": null
   }

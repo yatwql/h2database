@@ -23,7 +23,9 @@ def table_knobs() -> tuple[float, float, int]:
     Read from `style.json [quality]`, so a book tunes them and the toolchain keeps no
     opinion of its own; the defaults are the ones this book measured with.
     """
-    quality = (_config.STYLE_POLICY.get("quality") or {}) if hasattr(_config, "STYLE_POLICY") else {}
+    quality = (
+        (_config.STYLE_POLICY.get("quality") or {}) if hasattr(_config, "STYLE_POLICY") else {}
+    )
     try:
         low = float(quality.get("table_col_min_pct", 8))
         high = float(quality.get("table_col_max_pct", 45))
@@ -72,8 +74,7 @@ def column_shares(columns: list[list[str]], low: float, high: float) -> list[flo
             if (share < high_eff if drift > 0 else share > low_eff)
         ]
         headroom = sum(
-            (high_eff - shares[index]) if drift > 0 else (shares[index] - low_eff)
-            for index in room
+            (high_eff - shares[index]) if drift > 0 else (shares[index] - low_eff) for index in room
         )
         if not room or headroom <= 1e-9:
             break
@@ -87,11 +88,41 @@ def column_shares(columns: list[list[str]], low: float, high: float) -> list[flo
     return [round(share, 1) for share in shares]
 
 
-def colgroup(columns: list[list[str]]) -> str:
-    """`<colgroup>` hints, or '' when the table is too narrow to need a strategy."""
+def shares_for(columns: list[list[str]]) -> list[float]:
+    """The shares this table is laid out by, or `[]` when it needs no strategy.
+
+    A two-column key/value table and a table below the configured column count are laid
+    out by the browser, and the renderer reads the empty list as "no colgroup, no fit":
+    there is no share to check a printed table against, so it keeps the behaviour it has.
+    """
     low, high, fixed_from = table_knobs()
     if fixed_from <= 0 or len(columns) < fixed_from:
+        return []
+    return column_shares(columns, low, high)
+
+
+def fit_cells(columns: list[list[str]], shares: list[float]) -> float:
+    """How wide the table is in cells of the printed column, judged by its shares.
+
+    A column gets its share of the column, so a run that cannot break inside it needs
+    `run * 100 / share` cells of the whole table to stay on one line; the table is as
+    narrow as its greediest column asks for. The same number serves a listing's fit —
+    `cells * advance * size <= column` — so a table shrinks by the one rule a listing
+    does. Cell padding is fixed pixels inside that share and is left out of the budget:
+    a cell is charged for its text only, and `print_mono_advance` already errs towards
+    the wide side.
+    """
+    widest = 0.0
+    for column, share in zip(columns, shares, strict=False):
+        run = max((_mdutil.unbreakable_width(cell) for cell in column), default=1)
+        widest = max(widest, run * 100.0 / max(0.1, share))
+    return widest
+
+
+def colgroup(columns: list[list[str]]) -> str:
+    """`<colgroup>` hints, or '' when the table is too narrow to need a strategy."""
+    shares = shares_for(columns)
+    if not shares:
         return ""
-    shares = column_shares(columns, low, high)
     cols = "".join(f'<col style="width:{share}%">' for share in shares)
-    return f'<colgroup>{cols}</colgroup>'
+    return f"<colgroup>{cols}</colgroup>"

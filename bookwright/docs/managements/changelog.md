@@ -48,6 +48,27 @@
 
 ### 修复
 
+- 印刷版的超宽块改为**按块自缩**，换行退回可选：`layout_print_fit_blocks`（打包默认 `false`，
+  本书 `1`）让 `render/to_html.py` 为每个清单与每张带 colgroup 的表算出「块宽 × 字号 ≤ 印刷栏宽」
+  的字号（`lib/layout.py` 的 `print_fit_for_text`/`print_block_fit`、`lib/_mdtable.py` 的
+  `shares_for`/`fit_cells`、`lib/_mdutil.py` 的 `print_width_counts`/`unbreakable_width`），写成内联
+  `--print-fit`，由 `render/html_shell.py` 的 `PRINT_FIT_CSS` 在 `@media print` 内读取——屏幕侧的
+  字号与横向滚动不变。清单**按字形**计宽：框线、箭头、CJK 是一个 `em`（等宽字体没有这些字形，回退
+  字体把它们画满一格），ASCII 是一个等宽步距；按 `display_width` 的列数计会把 97 格的图算成 582px，
+  而纸上是 970px，`--print-fit` 于是永不触发。`layout_print_wrap` 本书写 `0`：它带来的 951 页里有
+  105 页字形断在词中间（`Embedde|d`、`DECIMA|L`）。实测（856 页 / 6.15 MB、265 个清单与 2 张表
+  带 fit 字号 6.32–11.16px）：词中断行（断片能拼回手稿里的一个词）主 PDF **2 处**、印刷版 0 处；
+  分片缩放 7 个 part 未降（32+62+183+54+29+32+7 = 399 页被缩），但第7章 0.463 → 0.667、第11章
+  0.922 → 0.923，印刷版从 1 行变 2 行（817 页、`前置` 0.8277、第7章 0.6667）——剩下的成因不是清单，
+  而是没有 colgroup 的 auto 布局表（第3章那张 2 列键值表 642.8px、附录 A 811.5px、附录 B 729px，
+  第6/7章 821.7/1383.3px 的是 3–4 列表），见 `rf-274`。
+- 表格列宽策略的覆盖范围留在 **5 列**：`style.json [quality] table_fixed_from_cols` 试过 5 → 3
+  （3 列与 4 列的表共 92 张从 auto 改为固定列宽，主 PDF 854 → 948 页、行距 1.375 → 1.56、每页
+  57 → 55 行，分片缩放 7 → 3 个 part），但页数 +11%、行距漂出 `stability` 的 5% 容差，因此回到 `5`
+  （本书 144 张表里 8 张带 colgroup）。散文里手画的 60 个 `=` 已换成 `---`（真的 `<hr>`，不会溢出）。
+  列数下限的代价与范围记在 `rf-274`。
+
+
 - 框墙错列有了读数：`lib/boxgraph.py` 的 `wall_rows` 以顶边两角的显示列为准，逐行比闭合框的墙列，并先定**这一行属于哪个框**——一行只有两侧都紧邻该框的墙（±1 列）时才算它的行，兄弟框、嵌套格、连接行、树形行因此不进判定。`readability.py` 把它印成 `READ:` 读数并进 `--json` 的 `edge_alignment`，不进失败判定、不设棘轮（本书实测 4488 行、917 个框、11 个文件）。
 - 图簇的桥接句从建议变成判据：`figure_clusters.py` 增 `--gate`，`make.py` 的该步骤按待桥接非零退 1；
   全书 8 处缺桥接的图簇各补了一句（只认 `如图 X-M 所示` 形式），19 簇全部已桥接。

@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass, fields
 from typing import Any
 
+from lib import _mdutil
+
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash
 LAYOUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_defaults", "layout.json")
 # the `[toolchain]` key that names a profile; the other profile keys are fields of `Layout`,
@@ -454,6 +456,62 @@ class Layout:
             ),
             2,
         )
+
+    def print_block_fit(self, cells: float, size_px: float) -> float | None:
+        """The print size that brings a block of `cells` cells inside the column.
+
+        `size_px` is what the block prints at when it fits — the code size for a listing,
+        the body size for a table — and `None` means it already fits: only the blocks that
+        would otherwise overflow are shrunk, so a book whose widest block fits prints at
+        one size throughout.
+
+        A block wider than the printed column used to make Chromium scale the whole
+        rendered part, and a part is a chapter: one wide listing printed its chapter's
+        prose smaller than the chapter next door. The block gives instead, by the same
+        arithmetic the column itself is built from — `cells * advance * size <= column` —
+        and never below the size at which code stops being readable, where the block is
+        left as it is and the part is scaled as before.
+        """
+        return self.print_fit_for_em(float(cells) * self._print_advance(), size_px)
+
+    def print_fit_for_text(self, text: str, size_px: float) -> float | None:
+        """The print size at which `text` fits the column, or `None` if it already does.
+
+        The measure here is the text itself, not the cell count derived from it. A
+        listing is charged per glyph because the mono face does not draw what a diagram
+        is drawn with: a box-drawing glyph, an arrow or an ideograph comes from the
+        fallback face at about one em, so charging it `0.6em` computes a block at 60% of
+        the width paper shows, and the block never gets the size that would have fitted.
+        """
+        return self.print_fit_for_em(self.print_text_em(text), size_px)
+
+    def print_text_em(self, text: str) -> float:
+        """The width `text` prints at, in em of its face.
+
+        One em per wide glyph (box drawing, arrow, block, ideograph) and
+        `print_mono_advance` per ASCII one; the classification is `_mdutil`'s, so the
+        renderer and the table fit charge a diagram by one rule.
+        """
+        wide, narrow = _mdutil.print_width_counts(text)
+        return float(wide) + narrow * self._print_advance()
+
+    def print_fit_for_em(self, em: float, size_px: float) -> float | None:
+        """The size at which `em` em of type fits the column, or `None` if `size_px` does.
+
+        The one place the fit is solved: a block is `em * size` pixels wide, so the size
+        that fills the column is the column over the width. Truncated rather than
+        rounded, because the product has to stay inside the column and a hundredth of a
+        pixel over is still over, and never below the readable floor — past it the block
+        stays as it is and the part is scaled as before.
+        """
+        fit = self.print_column() / max(1e-6, float(em))
+        if fit >= float(size_px):
+            return None
+        return max(float(self.print_code_min_px), int(fit * 100) / 100)
+
+    def _print_advance(self) -> float:
+        """The mono advance in em, floored so a malformed key cannot divide by zero."""
+        return max(0.1, float(self.print_mono_advance))
 
     def print_wraps(self, columns: int) -> bool:
         """Whether the printed code column wraps instead of shrinking further.

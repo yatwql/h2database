@@ -357,6 +357,69 @@ class PrintColumnTest(unittest.TestCase):
         layout = Layout.from_mapping({"layout_print_wrap": 1})[0]
         self.assertTrue(layout.print_wraps(10))
 
+    def test_the_wrap_knob_wraps_a_budget_line_that_otherwise_fits(self):
+        """The switch is about the block, not about the fit.
+
+        `print_wraps(100)` is False on the sheet alone; with the key set, the same
+        line wraps, because one wide block scales the whole part it is printed in.
+        """
+        self.assertFalse(Layout().print_wraps(100))
+        forced = Layout.from_mapping({"layout_print_wrap": 1})[0]
+        self.assertTrue(forced.print_wraps(100))
+
+    def test_a_wide_block_is_fitted_to_the_column_and_a_narrow_one_is_not(self):
+        """The block gives, not the chapter: `cells * advance * size <= column`."""
+        layout = Layout.from_mapping({"layout_code_px": 10})[0]
+        listing = layout.print_code_px(100)
+        self.assertIsNone(layout.print_block_fit(20, listing))
+        fitted = layout.print_block_fit(130, listing)
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, listing)
+        self.assertLessEqual(130 * layout.print_mono_advance * fitted, layout.print_column() + 0.01)
+
+    def test_a_block_is_never_fitted_below_the_readable_floor(self):
+        """Past the floor the block stays as it is: a size nobody can read is not a fit."""
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertEqual(layout.print_block_fit(10_000, 16), 6.0)
+
+    def test_a_table_is_fitted_against_the_body_size_it_inherits(self):
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        self.assertIsNone(layout.print_block_fit(10, layout.body_size_px()))
+        fitted = layout.print_block_fit(120, layout.body_size_px())
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, layout.body_size_px())
+
+    def test_a_diagram_of_box_glyphs_is_charged_one_em_a_cell(self):
+        """The face that draws `│` draws it as wide as `中`, not as wide as `x`.
+
+        Charging a box-drawing glyph the mono advance computes a 97-cell diagram at 582px
+        where paper shows 970px, so the fit never fires and the chapter it sits in is
+        scaled instead — the case this arithmetic exists to get right.
+        """
+        layout = Layout.from_mapping({"layout_code_px": 10})[0]
+        line = "│" * 97
+        listing = layout.print_code_px(97)
+        fitted = layout.print_fit_for_text(line, listing)
+        self.assertIsNotNone(fitted)
+        self.assertLessEqual(97 * fitted, layout.print_column() + 0.01)
+        # the cell count the old model used put the same diagram *under* the column, so
+        # it was never fitted while paper showed it overflowing
+        self.assertGreater(97 * listing, layout.print_column())
+        self.assertLess(97 * layout.print_mono_advance * listing, layout.print_column())
+
+    def test_a_hundred_ascii_columns_still_fit_without_a_fit(self):
+        """The line the width budget was solved for is not touched: it already fits."""
+        layout = Layout()
+        listing = layout.print_code_px(100)
+        self.assertIsNone(layout.print_fit_for_text("x" * 100, listing))
+
+    def test_a_cjk_cell_is_charged_one_em_and_an_ascii_cell_the_advance(self):
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        self.assertAlmostEqual(
+            layout.print_text_em("中文中文中" + "a" * 10),
+            5 + 10 * layout.print_mono_advance,
+        )
+
 
 class MeasureTest(unittest.TestCase):
     """The reading measure is `em` per line: font-, OS- and book-independent."""

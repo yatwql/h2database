@@ -119,12 +119,70 @@ class TableHtmlTest(unittest.TestCase):
             "",
         )
 
+    def test_the_declared_threshold_itself_is_where_the_colgroup_starts(self):
+        """A table of exactly the declared column count is fixed, one fewer is not.
+
+        The count is the book's: moving the threshold is a `style.json` edit, and this
+        case — and the one-column-narrower table it leaves alone — follow it without
+        being edited.
+        """
+        declared = self.declared_quality()
+        fixed_from = declared["table_fixed_from_cols"]
+        self.assertGreater(fixed_from, 1)
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": declared}):
+            low, high, _fixed = self.table_module.table_knobs()
+            at_threshold = [[f"列{index}", "内容" * index] for index in range(fixed_from)]
+            out = self.table_module.colgroup(at_threshold)
+            under = [[f"列{index}", "内容"] for index in range(fixed_from - 1)]
+            self.assertEqual(self.table_module.colgroup(under), "")
+            self.assertEqual(self.table_module.shares_for(under), [])
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(len(widths), fixed_from)
+        self.assertAlmostEqual(sum(widths), 100.0, places=0)
+        self.assertGreaterEqual(min(widths), low - 0.1)
+        self.assertLessEqual(max(widths), high + 0.1)
+
     def test_a_wide_table_gets_proportional_columns_when_asked_for(self):
         quality = {"table_fixed_from_cols": 3}
         with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
             out = self.table_module.colgroup([["列1"], ["列2"], ["列3"], ["列4"]])
         self.assertIn("<colgroup>", out)
         self.assertEqual(out.count("<col "), 4)
+
+    def test_a_table_with_a_colgroup_is_fitted_by_the_runs_it_cannot_break(self):
+        """A column's share of the column is what a run inside it has to fit in.
+
+        The whole cell is not the measure: prose in a cell wraps at its spaces, so only
+        the longest run that has nowhere to break decides whether the table is too wide.
+        The table is charged for what a greedier share would need — here a 37-cell
+        identifier in a 45% column asks for more of the printed column than the body
+        size can give it, so the table is fitted.
+        """
+        quality = {"table_fixed_from_cols": 3, "table_col_min_pct": 8, "table_col_max_pct": 45}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            columns = [
+                ["标识符", "a_very_long_identifier_that_cannot_break", "b"],
+                ["说明", "x", "y"],
+                ["类型", "y", "z"],
+            ]
+            shares = self.table_module.shares_for(columns)
+            cells = self.table_module.fit_cells(columns, shares)
+        self.assertEqual(len(shares), 3)
+        self.assertGreater(cells, 80.0)
+
+    def test_a_table_without_a_colgroup_has_no_share_to_be_fitted_against(self):
+        with mock.patch.object(
+            self.table_module._config, "STYLE_POLICY", {"quality": {"table_fixed_from_cols": 5}}
+        ):
+            self.assertEqual(self.table_module.shares_for([["a"], ["b"], ["c"]]), [])
+            self.assertEqual(self.table_module.colgroup([["a"], ["b"], ["c"]]), "")
+
+    def test_a_table_of_short_cells_asks_for_less_than_the_column(self):
+        quality = {"table_fixed_from_cols": 3, "table_col_min_pct": 8, "table_col_max_pct": 45}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            columns = [["a", "b"], ["x", "y"], ["z", "w"]]
+            cells = self.table_module.fit_cells(columns, self.table_module.shares_for(columns))
+        self.assertLess(cells, 20.0)
 
     def test_the_strategy_is_off_until_a_book_asks_for_it(self):
         # the page count it costs has to be measured by the book before it is switched on
