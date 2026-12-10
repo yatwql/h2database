@@ -129,6 +129,7 @@ public ResultSet executeQuery(String sql) throws SQLException {
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch7:7-1 -->
+<!-- 示意：executeQuery 一条调用链上锁的获取、嵌套与释放顺序（跨 JDBC 与内核多层） -->
 JdbcStatement.executeQuery(sql)
   │
   ├── session.lock()                          ← 获取锁
@@ -157,7 +158,7 @@ JdbcStatement.executeQuery(sql)
 JDBC 层各组件职责与调用关系
                         │
   ┌──────────────────────────────────────────────────────────────┐
-  │  JdbcStatement (JDBC 标准接口实现)                            │
+  │  JdbcStatement (JDBC 标准接口实现)                           │
   │                                                              │
   │  职责: SQL 文本入口                                          │
   │  ┌───────────────────────────────────────────────────────┐   │
@@ -169,7 +170,7 @@ JDBC 层各组件职责与调用关系
                             │ 委托
                             ▼
   ┌──────────────────────────────────────────────────────────────┐
-  │  JdbcConnection (连接管理)                                    │
+  │  JdbcConnection (连接管理)                                   │
   │                                                              │
   │  职责: 管理 Session、创建 Command                            │
   │  ┌───────────────────────────────────────────────────────┐   │
@@ -180,13 +181,13 @@ JDBC 层各组件职责与调用关系
                             │ 委托
                             ▼
   ┌─────────────────────────────────────────────────────────────┐
-  │  JdbcResultSet (结果集包装)                                   │
-  │                                                              │
-  │  职责: 包装 ResultInterface 为 JDBC 标准                     │
-  │  ┌───────────────────────────────────────────────────────┐   │
-  │  │  构造时绑定: conn, command, result, id                │   │
-  │  │  生命周期: 与 Command 绑定, close 时释放              │   │
-  │  └───────────────────────────────────────────────────────┘   │
+  │  JdbcResultSet (结果集包装)                                 │
+  │                                                             │
+  │  职责: 包装 ResultInterface 为 JDBC 标准                    │
+  │  ┌───────────────────────────────────────────────────────┐  │
+  │  │  构造时绑定: conn, command, result, id                │  │
+  │  │  生命周期: 与 Command 绑定, close 时释放              │  │
+  │  └───────────────────────────────────────────────────────┘  │
   └─────────────────────────────────────────────────────────────┘
 ```
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#result_sets`)
@@ -253,10 +254,11 @@ JdbcPreparedStatement.executeQuery()
 
 ```text
 <!-- 围栏 ch7:7-4 -->
+<!-- 示意：四层调用链上各层的方法入口与职责（跨 JDBC、Session、Command、Engine） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  JDBC 层 (JdbcStatement / JdbcPreparedStatement)                 │
 │  ┌────────────────────────────────────────────────────────────┐  │
-│  │  executeQuery(sql) → 标准 JDBC 接口入口                     │  │
+│  │  executeQuery(sql) → 标准 JDBC 接口入口                    │  │
 │  │  new JdbcResultSet() → 将内部结果包装为 JDBC ResultSet     │  │
 │  └───────────────────────┬────────────────────────────────────┘  │
 └──────────────────────────┼───────────────────────────────────────┘
@@ -264,8 +266,8 @@ JdbcPreparedStatement.executeQuery()
 ┌──────────────────────────┼───────────────────────────────────────┐
 │  Session 层 (SessionLocal)                                       │
 │  ┌───────────────────────┴────────────────────────────────────┐  │
-│  │  prepareCommand(sql)  ← 加锁 + 缓存检查                     │  │
-│  │  prepareLocal(sql)    ← 缓存命中直接返回, 未命中则解析      │  │
+│  │  prepareCommand(sql)  ← 加锁 + 缓存检查                    │  │
+│  │  prepareLocal(sql)    ← 缓存命中直接返回, 未命中则解析     │  │
 │  └───────────────────────┬────────────────────────────────────┘  │
 └──────────────────────────┼───────────────────────────────────────┘
                            │
@@ -280,8 +282,8 @@ JdbcPreparedStatement.executeQuery()
 ┌──────────────────────────┼───────────────────────────────────────┐
 │  Engine 层 (Select / Insert / Update / Delete)                   │
 │  ┌───────────────────────┴────────────────────────────────────┐  │
-│  │  query() / update()  ← 实际执行查询逻辑                     │  │
-│  │  preparePlan()       ← 调用 Optimizer 生成执行计划          │  │
+│  │  query() / update()  ← 实际执行查询逻辑                    │  │
+│  │  preparePlan()       ← 调用 Optimizer 生成执行计划         │  │
 │  │  TableFilter.next()  ← 行迭代循环                          │  │
 │  └────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────┘
@@ -299,20 +301,20 @@ JdbcPreparedStatement.executeQuery()
 <!-- 围栏 ch7:7-5 -->
 <!-- 示意：入口调用链上各层的职责划分（跨应用层、Session、Command、Engine、Store） -->
 ┌──────────────────────────────────────────────────────────────────────────┐
-│                          应用层 (客户端代码)                               │
+│                          应用层 (客户端代码)                             │
 │    ┌────────────────────────┐    ┌──────────────────────────────┐        │
-│    │  Statement             │    │  PreparedStatement            │        │
-│    │  executeQuery(sql)     │    │  executeQuery()               │        │
-│    │  executeUpdate(sql)    │    │  executeUpdate()              │        │
+│    │  Statement             │    │  PreparedStatement           │        │
+│    │  executeQuery(sql)     │    │  executeQuery()              │        │
+│    │  executeUpdate(sql)    │    │  executeUpdate()             │        │
 │    └───────────┬────────────┘    └─────────────┬────────────────┘        │
-│                │                               │                          │
-│                └───────────────┬───────────────┘                          │
-│                                │                                          │
-│                                ▼                                          │
-│                    ┌──────────────────────┐                               │
-│                    │  Connection           │                               │
-│                    │  prepareCommand(sql)  │                               │
-│                    └──────────┬───────────┘                               │
+│                │                               │                         │
+│                └───────────────┬───────────────┘                         │
+│                                │                                         │
+│                                ▼                                         │
+│                    ┌──────────────────────┐                              │
+│                    │  Connection          │                              │
+│                    │  prepareCommand(sql) │                              │
+│                    └──────────┬───────────┘                              │
 └───────────────────────────────┼──────────────────────────────────────────┘
                                 │
                                 ▼
@@ -322,12 +324,12 @@ JdbcPreparedStatement.executeQuery()
 │    │  SessionLocal                                                  │    │
 │    │  ┌──────────────────────────────────────────────────────────┐  │    │
 │    │  │ prepareCommand(sql)                                      │  │    │
-│    │  │  1. lock()                     ← 线程互斥锁             │  │    │
-│    │  │  2. prepareLocal(sql)          ← 缓存 + 解析            │  │    │
-│    │  │  3. unlock()                   ← 释放锁                 │  │    │
+│    │  │  1. lock()                     ← 线程互斥锁              │  │    │
+│    │  │  2. prepareLocal(sql)          ← 缓存 + 解析             │  │    │
+│    │  │  3. unlock()                   ← 释放锁                  │  │    │
 │    │  └──────────────────────────────────────────────────────────┘  │    │
 │    │  queryCache: SmallLRUCache<String, Command>                    │    │
-│    │  modificationMetaID: long (DDL 变更追踪)                      │    │
+│    │  modificationMetaID: long (DDL 变更追踪)                       │    │
 │    └────────────────────────────────────────────────────────────────┘    │
 └───────────────────────────────┼──────────────────────────────────────────┘
                                 │
@@ -336,12 +338,12 @@ JdbcPreparedStatement.executeQuery()
 │                          Command 层                                      │
 │    ┌────────────────────────────────┐  ┌──────────────────────────┐      │
 │    │  CommandContainer              │  │  CommandList             │      │
-│    │  ┌───────────────────────────┐ │  │  commands: Command[]    │      │
-│    │  │ prepared: Prepared       │ │  │  支持批处理执行         │      │
-│    │  │ query(maxRows)           │ │  └──────────────────────────┘      │
-│    │  │ update(genKeysRequest)   │ │                                     │
-│    │  └───────────────────────────┘ │                                     │
-│    └────────────────────────────────┘                                     │
+│    │  ┌───────────────────────────┐ │  │  commands: Command[]     │      │
+│    │  │ prepared: Prepared        │ │ │  支持批处理执行         │      │
+│    │  │ query(maxRows)            │ │  └──────────────────────────┘      │
+│    │  │ update(genKeysRequest)    │ │                                    │
+│    │  └───────────────────────────┘ │                                    │
+│    └────────────────────────────────┘                                    │
 └───────────────────────────────┼──────────────────────────────────────────┘
                                 │
                                 ▼
@@ -349,10 +351,10 @@ JdbcPreparedStatement.executeQuery()
 │                          Engine 层                                       │
 │    ┌────────────────────────────────────────────────────────────────┐    │
 │    │  Prepared (抽象基类)                                           │    │
-│    │   ├── Select   → 查询执行, 内部调用 Optimizer                 │    │
-│    │   ├── Insert   → 插入执行                                     │    │
-│    │   ├── Update   → 更新执行                                     │    │
-│    │   └── Delete   → 删除执行                                     │    │
+│    │   ├── Select   → 查询执行, 内部调用 Optimizer                  │    │
+│    │   ├── Insert   → 插入执行                                      │    │
+│    │   ├── Update   → 更新执行                                      │    │
+│    │   └── Delete   → 删除执行                                      │    │
 │    │                                                                │    │
 │    │  核心方法链路: init() → prepare() → preparePlan() → query()    │    │
 │    └────────────────────────────────────────────────────────────────┘    │
@@ -361,10 +363,10 @@ JdbcPreparedStatement.executeQuery()
                                 ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                          Store 层                                        │
-│    ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐     │
-│    │  MVStore         │  │  MVTable         │  │  Index           │     │
-│    │  持久化 B-Tree    │  │  行数据增删改查  │  │  B+Tree / Hash   │     │
-│    └──────────────────┘  └──────────────────┘  └──────────────────┘     │
+│    ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐      │
+│    │  MVStore         │  │  MVTable         │  │  Index           │      │
+│    │  持久化 B-Tree   │  │  行数据增删改查  │  │  B+Tree / Hash   │      │
+│    └──────────────────┘  └──────────────────┘  └──────────────────┘      │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -379,7 +381,7 @@ JdbcPreparedStatement.executeQuery()
 <!-- 示意：四层之间传递的数据与格式 -->
                         │
   ┌──────────────────────┴──────────────────────┐
-  │  应用层 (JDBC)  格式: JDBC 标准接口          │
+  │  应用层 (JDBC)  格式: JDBC 标准接口         │
   │                                             │
   │  输入: SQL 字符串                           │
   │   ┌─ Statement: "SELECT * FROM t WHERE id=1"│
@@ -743,16 +745,16 @@ public CommandInterface prepareCommand(String sql) {
   │  prepareCommand(sql)                                              │
   │    lock()                                                         │
   │    │                                                              │
-  │    └── prepareLocal(sql)                     (同一线程, 重入)      │
+  │    └── prepareLocal(sql)                     (同一线程, 重入)     │
   │          │                                                        │
-  │          ├── queryCache.get(sql)              ← 读缓存             │
+  │          ├── queryCache.get(sql)              ← 读缓存            │
   │          │     ├── 命中 → command.reuse()     ← 复用已编译命令    │
   │          │     └── 未命中 → 继续解析                              │
   │          │                                                        │
   │          ├── parser.prepareCommand(sql)       ← 解析              │
   │          │     │                                                  │
-  │          │     ├── Parser 内部可能触发:                            │
-  │          │     │     ├── SessionLocal.getSchema()    (重入 ✓)      │
+  │          │     ├── Parser 内部可能触发:                           │
+  │          │     │     ├── SessionLocal.getSchema()    (重入 ✓)     │
   │          │     │     ├── Schema.findTableOrView()   (重入 ✓)      │
   │          │     │     └── Database.getMetaData()     (无需锁)      │
   │          │     │                                                  │
@@ -760,7 +762,7 @@ public CommandInterface prepareCommand(String sql) {
   │          │     │                                                  │
   │          │     └── 解析完成, 返回 Command 对象                    │
   │          │                                                        │
-  │          ├── queryCache.put(sql, cmd)          ← 写缓存            │
+  │          ├── queryCache.put(sql, cmd)          ← 写缓存           │
   │          │     └── 仅当 command.isCacheable()                     │
   │          │                                                        │
   │          └── return command                                       │
@@ -807,6 +809,7 @@ public Command prepareLocal(String sql) {
 
 ```text
 <!-- 围栏 ch7:7-16 -->
+<!-- 示意：prepareLocal 命中与未命中的步骤与耗时（跨 Parser、Select，耗时为例估值） -->
 prepareLocal() 的两种执行路径
 
 快路径 (Cache Hit):
@@ -840,9 +843,9 @@ prepareLocal() 的两种执行路径
   │ 指标                 │ 快路径       │ 慢路径       │
   ├──────────────────────┼──────────────┼──────────────┤
   │ 典型耗时             │ 0.01ms       │ 1-10ms       │
-  │ 加速比               │ 100x-1000x  │ 1x           │
-  │ 触发条件             │ SQL 文本相同  │ 首次或 DDL 后 │
-  │ CPU 消耗             │ 几乎为零      │ 解析 + 优化  │
+  │ 加速比               │ 100x-1000x  │ 1x            │
+  │ 触发条件             │ SQL 文本相同  │ 首次或 DDL后│
+  │ CPU 消耗             │ 几乎为零      │ 解析 + 优化 │
   └──────────────────────┴──────────────┴──────────────┘
 ```
 
@@ -888,13 +891,13 @@ SQL 关键字分发树
      ├─ MERGE   │               └─ ...        │
      └────┬─────┘                              │
           │                           ┌─────┴──────┐
-          │                           │  其他类     │
-          │                           │             │
-          │                           ├─ CALL       │
-          │                           ├─ EXPLAIN    │
-          │                           ├─ SHOW       │
-          │                           ├─ HELP       │
-          │                           ├─ SCRIPT     │
+          │                           │  其他类    │
+          │                           │            │
+          │                           ├─ CALL      │
+          │                           ├─ EXPLAIN   │
+          │                           ├─ SHOW      │
+          │                           ├─ HELP      │
+          │                           ├─ SCRIPT    │
           │                           └─ ...        │
           │                           └─────┬──────┘
           │                                  │
@@ -1140,47 +1143,47 @@ parseSelect() 在第 10 层往下的三条分支：
 nextToken() 循环:
                         │
   ┌─────────────────────┴──────────────────────┐
-  │  字符类型判断                                │
+  │  字符类型判断                              │
   │                                            │
   │  当前字符 c = readChar()                   │
   │      │                                     │
-  │      ├─ c 是字母 ─→ 进入标识符/关键字状态    │
-  │      │     │                                │
-  │      │     ├─ 累积字符直到非字母数字         │
-  │      │     ├─ 查关键字表:                   │
+  │      ├─ c 是字母 ─→ 进入标识符/关键字状态  │
+  │      │     │                               │
+  │      │     ├─ 累积字符直到非字母数字       │
+  │      │     ├─ 查关键字表:                  │
   │      │     │   "SELECT" → KEYWORD_SELECT   │
   │      │     │   "FROM"   → KEYWORD_FROM     │
   │      │     │   "WHERE"  → KEYWORD_WHERE    │
-  │      │     │   其他     → IDENTIFIER        │
-  │      │     └─ 返回 Token(type, value)       │
+  │      │     │   其他     → IDENTIFIER       │
+  │      │     └─ 返回 Token(type, value)      │
   │      │                                     │
-  │      ├─ c 是数字 ─→ 进入数值常量状态          │
-  │      │     │                                │
-  │      │     ├─ 累积数字和小数点               │
-  │      │     └─ 返回 Token(NUMERIC, value)    │
+  │      ├─ c 是数字 ─→ 进入数值常量状态       │
+  │      │     │                               │
+  │      │     ├─ 累积数字和小数点             │
+  │      │     └─ 返回 Token(NUMERIC, value)   │
   │      │                                     │
-  │      ├─ c 是单引号 ─→ 进入字符串状态          │
-  │      │     │                                │
-  │      │     ├─ 累积直到下一个单引号           │
-  │      │     └─ 返回 Token(STRING, value)     │
+  │      ├─ c 是单引号 ─→ 进入字符串状态       │
+  │      │     │                               │
+  │      │     ├─ 累积直到下一个单引号         │
+  │      │     └─ 返回 Token(STRING, value)    │
   │      │                                     │
-  │      ├─ c 是运算符 ─→ 进入运算符状态          │
-  │      │     │                                │
+  │      ├─ c 是运算符 ─→ 进入运算符状态       │
+  │      │     │                               │
   │      │     ├─ '='  → 返回 Token(EQUAL)     │
-  │      │     ├─ '>'  → 检查下一个字符         │
-  │      │     │    ├─ '=' → Token(BIGGER_EQUAL)│
+  │      │     ├─ '>'  → 检查下一个字符        │
+  │      │     │    ├─ '='→ Token(BIGGER_EQUAL)│
   │      │     │    └─ else → Token(BIGGER)    │
-  │      │     ├─ '<'  → 检查下一个字符         │
+  │      │     ├─ '<'  → 检查下一个字符        │
   │      │     │    ├─ '=' → Token(SMALLER_EQUAL)
   │      │     │    ├─ '>' → Token(NOT_EQUAL)  │
   │      │     │    └─ else → Token(SMALLER)   │
-  │      │     └─ ...其他运算符                  │
+  │      │     └─ ...其他运算符                │
   │      │                                     │
-  │      ├─ c 是 '?' ─→ 返回 Token(PARAMETER)   │
+  │      ├─ c 是 '?' ─→ 返回 Token(PARAMETER)  │
   │      │                                     │
-  │      ├─ c 是 ';' ─→ 返回 Token(SEMICOLON)   │
+  │      ├─ c 是 ';' ─→ 返回 Token(SEMICOLON)  │
   │      │                                     │
-  │      └─ c 是空白 ─→ 跳过, 继续读下一个字符   │
+  │      └─ c 是空白 ─→ 跳过, 继续读下一个字符 │
   │                                            │
   └────────────────────────────────────────────┘
         │
@@ -1284,26 +1287,26 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
                         │
                         ▼
      ┌─────────────────────────────────────────────────────────┐
-     │  CommandContainer                                         │
-     │  ┌───────────────────────────────────────────────────┐   │
-     │  │  Select                                            │   │
-     │  │  ┌──────────────────────────────────────────┐      │   │
-     │  │  │  selectList: Expression[]                 │      │   │
-     │  │  │   ├── ExpressionColumn (table=t, col=name)│      │   │
-     │  │  │   └── ExpressionColumn (table=t, col=id)  │      │   │
+     │  CommandContainer                                       │
+     │  ┌───────────────────────────────────────────────────┐  │
+     │  │  Select                                           │  │
+     │  │  ┌──────────────────────────────────────────┐     │  │
+     │  │  │  selectList: Expression[]                │        │  │
+     │  │  │   ├── ExpressionColumn(table=t, col=name)│        │  │
+     │  │  │   └── ExpressionColumn (table=t, col=id) │        │  │
      │  │  │                                            │      │   │
-     │  │  │  from: TableFilter[]                      │      │   │
+     │  │  │  from: TableFilter[]                     │        │  │
      │  │  │   └── TableFilter (table=test, alias=t)    │      │   │
      │  │  │                                            │      │   │
-     │  │  │  whereCondition: Expression                 │      │   │
+     │  │  │  whereCondition: Expression                 │     │    │
      │  │  │   └── Comparison (type=EQUAL)              │      │   │
      │  │  │        ├── left: ExpressionColumn (t.id)   │      │   │
-     │  │  │        └── right: ValueExpression (1)     │      │   │
+     │  │  │        └── right: ValueExpression (1)    │        │  │
      │  │  │                                            │      │   │
      │  │  │  orderList: QueryOrderBy[]                 │      │   │
-     │  │  │   └── QueryOrderBy (expr=t.name, type=ASC)│      │   │
-     │  │  └──────────────────────────────────────────┘      │   │
-     │  └───────────────────────────────────────────────────┘   │
+     │  │  │  └── QueryOrderBy (expr=t.name, type=ASC)│        │  │
+     │  │  └──────────────────────────────────────────┘     │  │
+     │  └───────────────────────────────────────────────────┘  │
      └─────────────────────────────────────────────────────────┘
                         │
                         ▼
@@ -1311,14 +1314,14 @@ SQL: "SELECT t.name, t.id FROM test t WHERE t.id = 1 ORDER BY t.name"
                         │
                         ▼
      ┌─────────────────────────────────────────────────────────┐
-     │  Select (已准备)                                         │
-     │  ┌───────────────────────────────────────────────────┐   │
-     │  │  expandColumnList() → 展开 * 为具体列名            │   │
-     │  │  mapColumns()       → 列引用绑定到 TableFilter    │   │
-     │  │  init()             → 初始化子查询, 聚合函数        │   │
-     │  │  preparePlan()      → Optimizer 生成执行计划        │   │
-     │  │  createIndexConditions() → 提取索引可用条件         │   │
-     │  └───────────────────────────────────────────────────┘   │
+     │  Select (已准备)                                        │
+     │  ┌───────────────────────────────────────────────────┐  │
+     │  │  expandColumnList() → 展开 * 为具体列名           │  │
+     │  │  mapColumns()       → 列引用绑定到 TableFilter    │  │
+     │  │  init()             → 初始化子查询, 聚合函数         │  │
+     │  │  preparePlan()      → Optimizer 生成执行计划         │  │
+     │  │  createIndexConditions() → 提取索引可用条件          │  │
+     │  └───────────────────────────────────────────────────┘  │
      └─────────────────────────────────────────────────────────┘
 ```
 **图 7-27: 抽象语法树（AST）构建过程**
@@ -1348,22 +1351,22 @@ SQL 到执行计划的对象变换链
                         ▼
   步骤 3: 已准备 AST (带语义信息)
     ┌──────────────────────────────────────────┐
-    │  Select (已准备)                          │
-    │  ├── SELECT * 已展开为具体列              │
-    │  ├── 列引用已绑定到 TableFilter + 列序号   │
-    │  ├── 子查询已初始化                        │
-    │  └── 索引条件已提取                        │
+    │  Select (已准备)                         │
+    │  ├── SELECT * 已展开为具体列             │
+    │  ├── 列引用已绑定到 TableFilter + 列序号 │
+    │  ├── 子查询已初始化                      │
+    │  └── 索引条件已提取                      │
     └──────────────────────────────────────────┘
                         │
                         │ Select.preparePlan() → Optimizer  ← 查询优化
                         ▼
   步骤 4: 执行计划 (带 PlanItem)
     ┌──────────────────────────────────────────┐
-    │  Select (已优化)                          │
-    │  ├── topTableFilter: T1 → T2 (连接顺序)   │
+    │  Select (已优化)                         │
+    │  ├── topTableFilter: T1 → T2 (连接顺序)  │
     │  ├── T1.PlanItem: {index: PK, cost:1}    │
     │  ├── T2.PlanItem: {index: IDX, cost:5}   │
-    │  └── indexConditions 已设置               │
+    │  └── indexConditions 已设置              │
     └──────────────────────────────────────────┘
                         │
                         │ Select.query()  ← 执行查询
@@ -1451,42 +1454,43 @@ if (queryCacheSize > 0) {
 
 ```text
 <!-- 围栏 ch7:7-29 -->
+<!-- 示意：查询缓存在 Session 中的位置、键值与属性（跨 SessionLocal 与 Database） -->
 查询缓存在 Session 中的位置
                         │
   ┌──────────────────────────────────────────────────────────┐
-  │  SessionLocal                                             │
-  │                                                           │
-  │  ┌────────────────────────────────────────────────────┐   │
-  │  │  queryCache: SmallLRUCache<String, Command>         │   │
-  │  │  ┌──────────────────────────────────────────────┐  │   │
-  │  │  │  键 (K): SQL 文本                              │  │   │
-  │  │  │    "SELECT * FROM t WHERE id = ?"             │  │   │
-  │  │  │    "INSERT INTO t VALUES (?, ?)"              │  │   │
-  │  │  │    ...                                        │  │   │
-  │  │  ├──────────────────────────────────────────────┤  │   │
-  │  │  │  值 (V): Command 对象                          │  │   │
-  │  │  │    CommandContainer(prepared=Select)          │  │   │
-  │  │  │    CommandContainer(prepared=Insert)          │  │   │
-  │  │  │    ...                                        │  │   │
-  │  │  ├──────────────────────────────────────────────┤  │   │
-  │  │  │  属性:                                        │  │   │
-  │  │  │    maxSize: 8 (默认, 可通过 SQL 设置调整)     │  │   │
-  │  │  │    currentSize: 3                            │  │   │
-  │  │  └──────────────────────────────────────────────┘  │   │
-  │  │                                                      │   │
-  │  │  modificationMetaID: long                          │   │
-  │  │    └── 与 Database.modificationMetaID 比较          │   │
-  │  │        用于检测 DDL 变更                            │   │
-  │  └────────────────────────────────────────────────────┘   │
-  │                                                           │
-  │  prepareLocal(sql) 调用路径:                               │
-  │    ┌──────────┐    ┌──────────────┐    ┌─────────────┐    │
-  │    │ 缓存检查  │───→│ 缓存命中?    │───→│ command.    │    │
-  │    │ cache.get │    │  ├─ YES:    │    │ reuse()     │    │
-  │    │ (sql)     │    │  └─ NO:     │    │             │    │
-  │    └──────────┘    │     parser   │    │ return cmd  │    │
-  │                    │     .prepare │    └─────────────┘    │
-  │                    └──────────────┘                       │
+  │  SessionLocal                                            │
+  │                                                          │
+  │  ┌────────────────────────────────────────────────────┐  │
+  │  │  queryCache: SmallLRUCache<String, Command>        │  │
+  │  │  ┌──────────────────────────────────────────────┐  │  │
+  │  │  │  键 (K): SQL 文本                               │  │  │
+  │  │  │    "SELECT * FROM t WHERE id = ?"            │  │  │
+  │  │  │    "INSERT INTO t VALUES (?, ?)"             │  │  │
+  │  │  │    ...                                       │  │  │
+  │  │  ├──────────────────────────────────────────────┤  │  │
+  │  │  │  值 (V): Command 对象                           │  │  │
+  │  │  │    CommandContainer(prepared=Select)         │  │  │
+  │  │  │    CommandContainer(prepared=Insert)         │  │  │
+  │  │  │    ...                                       │  │  │
+  │  │  ├──────────────────────────────────────────────┤  │  │
+  │  │  │  属性:                                       │  │  │
+  │  │  │    maxSize: 8 (默认, 可通过 SQL 设置调整)    │  │  │
+  │  │  │    currentSize: 3                            │  │  │
+  │  │  └──────────────────────────────────────────────┘  │  │
+  │  │                                                       │  │
+  │  │  modificationMetaID: long                          │  │
+  │  │    └── 与 Database.modificationMetaID 比较         │  │
+  │  │        用于检测 DDL 变更                           │  │
+  │  └────────────────────────────────────────────────────┘  │
+  │                                                          │
+  │  prepareLocal(sql) 调用路径:                             │
+  │    ┌──────────┐    ┌──────────────┐    ┌─────────────┐   │
+  │    │ 缓存检查 │───→│ 缓存命中?    │───→│ command.    │   │
+  │    │ cache.get│    │   ├─ YES:    │    │ reuse()     │   │
+  │    │ (sql)    │    │  └─ NO:      │    │             │   │
+  │    └──────────┘    │     parser   │    │ return cmd  │   │
+  │                    │     .prepare │    └─────────────┘   │
+  │                    └──────────────┘                      │
   └──────────────────────────────────────────────────────────┘
 ```
 
@@ -1515,25 +1519,25 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
                         │
   INSERT 2 → 插入 "SELECT 2"
     ┌──────────────────────────────────┐
-    │  ["SELECT 2", "SELECT 1"]       │  最近使用
+    │  ["SELECT 2", "SELECT 1"]        │  最近使用
     └──────────────────────────────────┘
                         │
   INSERT 3, INSERT 4 (已满)
     ┌──────────────────────────────────┐
-    │  ["SELECT 4", "SELECT 3",       │  最近使用
-    │   "SELECT 2", "SELECT 1"]       │
+    │  ["SELECT 4", "SELECT 3",        │  最近使用
+    │   "SELECT 2", "SELECT 1"]        │
     └──────────────────────────────────┘
                         │
   ACCESS "SELECT 1" (命中, 移到头部)
     ┌──────────────────────────────────┐
-    │  ["SELECT 1", "SELECT 4",       │  最近使用
-    │   "SELECT 3", "SELECT 2"]       │
+    │  ["SELECT 1", "SELECT 4",        │  最近使用
+    │   "SELECT 3", "SELECT 2"]        │
     └──────────────────────────────────┘
                         │
   INSERT 5 (已满, 驱逐 SELECT 2)
     ┌──────────────────────────────────┐
-    │  ["SELECT 5", "SELECT 1",       │  最近使用
-    │   "SELECT 4", "SELECT 3"]       │
+    │  ["SELECT 5", "SELECT 1",        │  最近使用
+    │   "SELECT 4", "SELECT 3"]        │
     └──────────────────────────────────┘
     驱逐 "SELECT 2" (最久未访问) ──────→ 丢弃
 ```
@@ -1580,46 +1584,46 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 <!-- 示意：DDL 改动 meta 版本后两个 Session 的缓存失效与旧计划风险 -->
                         │
   ┌─────────────────────────────────────────────────────────────────┐
-  │  Session A                        Session B                      │
-  │  ┌───────────┐                    ┌───────────┐                  │
-  │  │ queryCache│                    │ queryCache│                  │
-  │  │ ┌───────┐ │                    │ ┌───────┐ │                  │
-  │  │ │SEL 1  │ │                    │ │SEL 2  │ │                  │
-  │  │ │SEL 2  │ │                    │ │SEL 3  │ │                  │
-  │  │ │INS 1  │ │                    │ │SEL 1  │ │                  │
-  │  │ └───────┘ │                    │ └───────┘ │                  │
-  │  └───────────┘                    └───────────┘                  │
+  │  Session A                        Session B                     │
+  │  ┌───────────┐                    ┌───────────┐                 │
+  │  │ queryCache│                    │ queryCache│                 │
+  │  │ ┌───────┐ │                    │ ┌───────┐ │                 │
+  │  │ │SEL 1  │ │                    │ │SEL 2  │ │                 │
+  │  │ │SEL 2  │ │                    │ │SEL 3  │ │                 │
+  │  │ │INS 1  │ │                    │ │SEL 1  │ │                 │
+  │  │ └───────┘ │                    │ └───────┘ │                 │
+  │  └───────────┘                    └───────────┘                 │
   └─────────────────────────────────────────────────────────────────┘
                               │
   ┌─────────────────────────────────────────────────────────────────┐
-  │  Database 层 (全局 meta 版本控制)                                 │
-  │                                                                  │
-  │  modificationMetaID (初始 = 0)                                    │
-  │                                                                  │
-  │  Session A 执行: ALTER TABLE t ADD COLUMN x INT                  │
-  │    ↓                                                              │
-  │  Database.modificationMetaID++  (1 → 2)                          │
-  │    ↓                                                              │
-  │  广播: 所有 Session 在下次 prepareLocal() 时检测                 │
+  │  Database 层 (全局 meta 版本控制)                               │
+  │                                                                 │
+  │  modificationMetaID (初始 = 0)                                  │
+  │                                                                 │
+  │  Session A 执行: ALTER TABLE t ADD COLUMN x INT                 │
+  │    ↓                                                            │
+  │  Database.modificationMetaID++  (1 → 2)                         │
+  │    ↓                                                            │
+  │  广播: 所有 Session 在下次 prepareLocal() 时检测                │
   └─────────────────────────────────────────────────────────────────┘
                               │
   ┌─────────────────────────────────────────────────────────────────┐
-  │  Session A (执行 DDL 的 Session):                                 │
-  │    1. DDL 直接写库, 修改 meta                                      │
-  │    2. Database.modificationMetaID++                               │
-  │    3. SessionLocal.queryCache 在 prepareLocal() 开始时检测:        │
-  │       newID != localCachedID  →  clear() + 更新本地 ID            │
-  │                                                                  │
-  │  Session B (其他 Session):                                        │
-  │    1. 下次 prepareLocal(sql) 时:                                  │
-  │       queryCache.get(sql) → 查询命中                              │
-  │       command.canReuse()  → true                                  │
-  │       command.reuse()     → 返回旧计划 (⚠ 仍使用旧 Schema!)       │
-  │                                                                  │
-  │    2. 在进入 prepareLocal 前检测:                                  │
-  │       newModificationMetaID != modificationMetaID                 │
-  │       → queryCache.clear()                                       │
-  │       → 重新解析, 使用新 Schema                                   │
+  │  Session A (执行 DDL 的 Session):                               │
+  │    1. DDL 直接写库, 修改 meta                                   │
+  │    2. Database.modificationMetaID++                             │
+  │    3. SessionLocal.queryCache 在 prepareLocal() 开始时检测:     │
+  │       newID != localCachedID  →  clear() + 更新本地 ID          │
+  │                                                                 │
+  │  Session B (其他 Session):                                      │
+  │    1. 下次 prepareLocal(sql) 时:                                │
+  │       queryCache.get(sql) → 查询命中                            │
+  │       command.canReuse()  → true                                │
+  │       command.reuse()     → 返回旧计划 (⚠ 仍使用旧 Schema!)     │
+  │                                                                 │
+  │    2. 在进入 prepareLocal 前检测:                               │
+  │       newModificationMetaID != modificationMetaID               │
+  │       → queryCache.clear()                                      │
+  │       → 重新解析, 使用新 Schema                                 │
   └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1665,22 +1669,22 @@ SmallLRUCache<String, Command> 内部结构:
  │  hashMap: HashMap<K, Node<K,V>>                                 │
  │  ┌─────────────────────────────────────────────────────────┐    │
  │  │  hash("SELECT * FROM test WHERE id = ?") → 0xA3F2       │    │
- │  │                                                          │    │
- │  │  bucket[0xA3F2 % n] → Node(key=sql1, value=cmd1)       │    │
- │  │  bucket[...]        → Node(key=sql2, value=cmd2)       │    │
- │  │  bucket[...]        → Node(key=sql3, value=cmd3)       │    │
+ │  │                                                         │    │
+ │  │  bucket[0xA3F2 % n] → Node(key=sql1, value=cmd1)        │    │
+ │  │  bucket[...]        → Node(key=sql2, value=cmd2)        │    │
+ │  │  bucket[...]        → Node(key=sql3, value=cmd3)        │    │
  │  └─────────────────────────────────────────────────────────┘    │
- │                                                                  │
- │  双向链表 (LRU 顺序):                                            │
- │                                                                  │
- │   最近使用 (链表头)             最近最少使用 (链表尾)            │
+ │                                                                 │
+ │  双向链表 (LRU 顺序):                                           │
+ │                                                                 │
+ │   最近使用 (链表头)             最近最少使用 (链表尾)           │
  │   ┌──────┐    ┌──────┐    ┌──────┐                              │
  │   │cmd2  │◄──►│cmd1  │◄──►│cmd3  │                              │
  │   │key=s2│    │key=s1│    │key=s3│                              │
  │   └──────┘    └──────┘    └──────┘                              │
  │      ↑           ↑            ↑                                 │
  │    head        mid          tail  ← 淘汰时从尾部移除            │
- │                                                                  │
+ │                                                                 │
  │  maxSize: 8 (默认)                                              │
  │  currentSize: 3                                                 │
  └─────────────────────────────────────────────────────────────────┘
@@ -1709,6 +1713,7 @@ SmallLRUCache<String, Command> 内部结构:
 
 ```text
 <!-- 围栏 ch7:7-35 -->
+<!-- 示意：prepareLocal 三路分支与耗时占比（经验估计，不出自单一方法） -->
 prepareLocal 三路分支决策
                         │
   prepareLocal(sql)
@@ -1735,11 +1740,11 @@ prepareLocal 三路分支决策
                       └── return command
 
   ┌──────────────────┬────────────┬────────────┬─────────────┐
-  │ 分支              │ 耗时       │ 占比       │ 优化建议     │
+  │ 分支              │ 耗时       │ 占比       │ 优化建议   │
   ├──────────────────┼────────────┼────────────┼─────────────┤
-  │ 缓存命中          │ 0.01ms     │ <1%        │ 无 (已达最优) │
-  │ 缓存未命中 + 解析  │ 1-10ms    │ 99%+       │ 扩大缓存     │
-  │ 缓存禁用          │ 1-10ms    │ 99%+       │ 启用缓存     │
+  │ 缓存命中          │ 0.01ms     │ <1%        │无(已达最优)│
+  │ 缓存未命中 + 解析  │ 1-10ms    │ 99%+       │ 扩大缓存   │
+  │ 缓存禁用          │ 1-10ms    │ 99%+       │ 启用缓存    │
   └──────────────────┴────────────┴────────────┴─────────────┘
 ```
 
@@ -1797,12 +1802,12 @@ moveToHead(node):
   7. head = node
 
   ┌────────────┬──────────┬──────────────────────┐
-  │ 操作        │ 复杂度   │ 说明                  │
+  │ 操作        │ 复杂度   │ 说明                │
   ├────────────┼──────────┼──────────────────────┤
-  │ get(key)   │ O(1)     │ 哈希查找 + 链表移动   │
-  │ put(key,v) │ O(1)     │ 哈希插入 + 链表操作   │
-  │ remove(k)  │ O(1)     │ 哈希删除 + 链表操作   │
-  │ clear()    │ O(n)     │ 清空哈希表和链表       │
+  │ get(key)   │ O(1)     │ 哈希查找 + 链表移动  │
+  │ put(key,v) │ O(1)     │ 哈希插入 + 链表操作  │
+  │ remove(k)  │ O(1)     │ 哈希删除 + 链表操作  │
+  │ clear()    │ O(n)     │ 清空哈希表和链表     │
   └────────────┴──────────┴──────────────────────┘
 ```
 
@@ -2004,16 +2009,16 @@ DDL 操作执行路径:
 modificationMetaID 版本号生命周期
                         │
   ┌────────────────────────────────────────────────────────────┐
-  │  Database.modificationMetaID (全局版本号)                   │
+  │  Database.modificationMetaID (全局版本号)                  │
   │                                                            │
   │  版本 0 ─── DDL ─→ 版本 1 ─── DDL ─→ 版本 2 ── ... ──→ 版本 N  │
   │      │              │              │                  │        │
   │      │              │              │                  │        │
   │      ▼              ▼              ▼                  ▼        │
-  │  ┌─────────┐  ┌─────────┐  ┌─────────┐           ┌─────────┐  │
-  │  │ 创建 DB  │  │ ALTER   │  │ CREATE  │           │ DROP    │  │
-  │  │ 初始状态 │  │ TABLE   │  │ INDEX   │           │ TABLE   │  │
-  │  └─────────┘  └─────────┘  └─────────┘           └─────────┘  │
+  │  ┌─────────┐  ┌─────────┐  ┌─────────┐         ┌─────────┐ │
+  │  │ 创建 DB │  │ ALTER   │  │ CREATE  │           │ DROP    │   │
+  │  │ 初始状态│  │ TABLE   │  │ INDEX   │           │ TABLE   │   │
+  │  └─────────┘  └─────────┘  └─────────┘         └─────────┘ │
   └────────────────────────────────────────────────────────────┘
                         │
   Session A 的视角:
@@ -2087,25 +2092,26 @@ CommandContainer 在 Command 接口实现层次中的位置如下：
 
 ```text
 <!-- 围栏 ch7:7-44 -->
+<!-- 示意：CommandContainer 的字段、方法与组合关系（选取核心成员） -->
                         │
   ┌─────────────────────────────────────────────────────────────┐
-  │  CommandContainer                                            │
-  │                                                              │
-  │  核心字段:                                                    │
-  │    ├── session: SessionLocal     ← 会话上下文                 │
-  │    ├── prepared: Prepared        ← 已编译的查询计划           │
-  │    └── sql: String               ← 原始 SQL 文本              │
-  │                                                              │
-  │  核心方法:                                                    │
-  │    ├── query(maxRows)            → prepared.query()          │
-  │    ├── update(request)           → prepared.update()         │
-  │    ├── recompileIfRequired()     → 按需重新编译               │
-  │    ├── canReuse()                → true (默认可复用)          │
-  │    ├── isCacheable()             → prepared.isCacheable()    │
-  │    └── reuse()                   → 重置参数绑定状态           │
-  │                                                              │
-  │  组合关系: CommandContainer ──1:1──→ Prepared                 │
-  │             一个 CommandContainer 包装一个 Prepared 对象      │
+  │  CommandContainer                                           │
+  │                                                             │
+  │  核心字段:                                                  │
+  │    ├── session: SessionLocal     ← 会话上下文               │
+  │    ├── prepared: Prepared        ← 已编译的查询计划         │
+  │    └── sql: String               ← 原始 SQL 文本            │
+  │                                                             │
+  │  核心方法:                                                  │
+  │    ├── query(maxRows)            → prepared.query()         │
+  │    ├── update(request)           → prepared.update()        │
+  │    ├── recompileIfRequired()     → 按需重新编译             │
+  │    ├── canReuse()                → true (默认可复用)        │
+  │    ├── isCacheable()             → prepared.isCacheable()   │
+  │    └── reuse()                   → 重置参数绑定状态         │
+  │                                                             │
+  │  组合关系: CommandContainer ──1:1──→ Prepared               │
+  │             一个 CommandContainer 包装一个 Prepared 对象    │
   └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -2137,6 +2143,7 @@ public ResultInterface query(long maxrows) {
 
 ```text
 <!-- 围栏 ch7:7-45 -->
+<!-- 示意：query() 三阶段与收尾的调用顺序（跨 CommandContainer 与四个子类） -->
 CommandContainer.query() 执行阶段
                         │
   阶段 1: 防御性检查
@@ -2200,10 +2207,11 @@ public ResultWithGeneratedKeys update(Object generatedKeysRequest) {
 
 ```text
 <!-- 围栏 ch7:7-46 -->
+<!-- 示意：query 与 update 的共享阶段与分发路径对照 -->
 update 与 query 的执行路径对比
                         │
                      ┌──────────────────────────────────────┐
-                     │  共享阶段:                            │
+                     │  共享阶段:                           │
                      │  ├── recompileIfRequired()           │
                      │  ├── start()                         │
                      │  └── checkParameters()               │
@@ -2213,12 +2221,12 @@ update 与 query 的执行路径对比
                     │                         │
                     ▼                         ▼
           ┌──────────────────┐    ┌──────────────────────┐
-          │  query(maxRows)  │    │ update(request)       │
+          │  query(maxRows)  │    │ update(request)      │
           │                  │    │                      │
           │  prepared.query()│    │ prepared.update()    │
-          │  → SELECT        │    │ → INSERT/UPDATE/DELETE│
-          │  → 返回结果集    │    │ → 返回影响行数      │
-          │  → ResultInterface│    │ → 生成键 + 影响行数 │
+          │  → SELECT        │    │→ INSERT/UPDATE/DELETE│
+          │  → 返回结果集    │    │ → 返回影响行数       │
+          │ → ResultInterface│    │ → 生成键 + 影响行数  │
           └──────────────────┘    └──────────────────────┘
                     │                         │
                     ▼                         ▼
@@ -2301,6 +2309,7 @@ private void recompileIfRequired() {
 
 ```text
 <!-- 围栏 ch7:7-48 -->
+<!-- 示意：needRecompile 触发后七步重编译的顺序与目的（跨两个类，注解为解释） -->
 重新编译七步流程
                         │
   触发: needRecompile() == true
@@ -2334,14 +2343,14 @@ private void recompileIfRequired() {
           旧的 Prepared 被 GC 回收
 
   ┌──────────────┬──────────────────┬──────────────────┐
-  │ 环节          │ 首次编译         │ 重新编译          │
+  │ 环节          │ 首次编译         │ 重新编译        │
   ├──────────────┼──────────────────┼──────────────────┤
   │ 创建 Parser  │ new Parser()     │ new Parser()     │
   │ 词法分析     │ tokenize(sql)    │ tokenize(sql)    │
   │ 语法分析     │ parseQuery()     │ parseQuery()     │
   │ 语义分析     │ init()           │ init()           │
   │ 优化         │ preparePlan()    │ preparePlan()    │
-  │ 参数传递     │ 客户端绑定       │ 自动传递已有参数  │
+  │ 参数传递     │ 客户端绑定       │ 自动传递已有参数 │
   └──────────────┴──────────────────┴──────────────────┘
 ```
 
@@ -2365,6 +2374,7 @@ Command 执行框架中 query 和 update 方法在整个调用链中的位置和
 
 ```text
 <!-- 围栏 ch7:7-49 -->
+<!-- 示意：Command 与 Prepared 两条继承线上的成员与组合关系（跨多个文件） -->
 Command (接口, command/Command.java)
   │   接口方法: query(), update(), canReuse(), isCacheable(), ...
   │
@@ -2423,6 +2433,7 @@ Prepared (抽象基类, command/Prepared.java)
 
 ```text
 <!-- 围栏 ch7:7-50 -->
+<!-- 示意：一次 SELECT 从 JDBC 入口到行迭代的方法调用全景（跨多个文件） -->
                         │
   JdbcStatement         │  JdbcPreparedStatement
     executeQuery(sql)   │    executeQuery()
@@ -2490,22 +2501,22 @@ Command 的继承层次与执行路径，由这三张图共同刻画。如图 7-
 <!-- 示意：四个类在方法实现上的对照矩阵 -->
                         │
   ┌─────────────────────┬──────────┬──────────┬──────────┬──────────┐
-  │ 方法                 │ Command  │ Prepared │ Select   │ Insert   │
+  │ 方法                 │ Command  │ Prepared │ Select   │ Insert  │
   │                     │ (接口)   │ (抽象类) │          │          │
   ├─────────────────────┼──────────┼──────────┼──────────┼──────────┤
-  │ query(maxRows)      │ 抽象     │ 默认空   │ 实现 ✓   │ 空      │
-  │ update(request)     │ 抽象     │ 默认空   │ 空       │ 实现 ✓  │
-  │ prepare()           │ -        │ 抽象     │ 实现 ✓   │ 实现 ✓  │
-  │ isCacheable()       │ 抽象     │ 默认:true│ true     │ true    │
-  │ canReuse()          │ 抽象     │ 默认:true│ true     │ true    │
-  │ needRecompile()     │ -        │ 默认     │ 版本检查 │ 版本检查│
-  │ getSQL()            │ 抽象     │ 抽象     │ 返回 SQL │ 返回 SQL│
+  │ query(maxRows)      │ 抽象     │ 默认空   │ 实现 ✓   │ 空       │
+  │ update(request)     │ 抽象     │ 默认空   │ 空       │ 实现 ✓   │
+  │ prepare()           │ -        │ 抽象     │ 实现 ✓   │ 实现 ✓   │
+  │ isCacheable()       │ 抽象     │ 默认:true│ true     │ true     │
+  │ canReuse()          │ 抽象     │ 默认:true│ true     │ true     │
+  │ needRecompile()     │ -        │ 默认     │ 版本检查 │ 版本检查 │
+  │ getSQL()            │ 抽象     │ 抽象     │ 返回 SQL │ 返回 SQL │
   ├─────────────────────┼──────────┼──────────┼──────────┴──────────┤
-  │                     │          │          │                      │
-  │ Select 特有方法:     │          │          │                     │
+  │                     │          │          │                     │
+  │ Select 特有方法:     │          │          │                    │
   │  preparePlan()      │ -        │ -        │ → Optimizer.optimize│
-  │  queryWithoutCache() │ -       │ -        │ → TableFilter 迭代   │
-  │  createIndexConditions│ -      │ -        │ 提取索引条件         │
+  │  queryWithoutCache() │ -       │ -        │ → TableFilter 迭代  │
+  │  createIndexConditions│ -      │ -        │ 提取索引条件        │
   └─────────────────────┴──────────┴──────────┴─────────────────────┘
 ```
 
@@ -2593,51 +2604,51 @@ Command.executeQuery()                                    Command.java:188
 query() 五阶段耗时与风险分析
                         │
   ┌─────────────────────────────────────────────────────────────┐
-  │  阶段 1: recompileIfRequired()                               │
-  │  ├── 典型耗时: 0.001ms (跳过) / 1-10ms (重新编译)            │
-  │  ├── 发生频率: 仅在 DDL 后第一次执行                          │
-  │  ├── 异常风险: 低 (解析异常已在首次编译时处理)                │
-  │  └── 优化建议: 避免频繁 DDL                                   │
+  │  阶段 1: recompileIfRequired()                              │
+  │  ├── 典型耗时: 0.001ms (跳过) / 1-10ms (重新编译)           │
+  │  ├── 发生频率: 仅在 DDL 后第一次执行                        │
+  │  ├── 异常风险: 低 (解析异常已在首次编译时处理)              │
+  │  └── 优化建议: 避免频繁 DDL                                 │
   └──────────────────────────┬──────────────────────────────────┘
                              │
   ┌──────────────────────────┴──────────────────────────────────┐
-  │  阶段 2: start()                                             │
-  │  ├── 典型耗时: < 0.01ms                                      │
-  │  ├── 发生频率: 每次执行                                      │
-  │  ├── 异常风险: 中 (事务冲突)                                  │
-  │  └── 优化建议: 缩短事务持有时间                               │
+  │  阶段 2: start()                                            │
+  │  ├── 典型耗时: < 0.01ms                                     │
+  │  ├── 发生频率: 每次执行                                     │
+  │  ├── 异常风险: 中 (事务冲突)                                │
+  │  └── 优化建议: 缩短事务持有时间                             │
   └──────────────────────────┬──────────────────────────────────┘
                              │
   ┌──────────────────────────┴──────────────────────────────────┐
-  │  阶段 3: checkParameters()                                   │
-  │  ├── 典型耗时: < 0.01ms (已绑定) / 抛出异常 (未绑定)         │
-  │  ├── 发生频率: 每次执行                                      │
-  │  ├── 异常风险: 高 (参数未绑定 → SQLException)                │
-  │  └── 优化建议: 确保所有参数已 setXxx()                        │
+  │  阶段 3: checkParameters()                                  │
+  │  ├── 典型耗时: < 0.01ms (已绑定) / 抛出异常 (未绑定)        │
+  │  ├── 发生频率: 每次执行                                     │
+  │  ├── 异常风险: 高 (参数未绑定 → SQLException)               │
+  │  └── 优化建议: 确保所有参数已 setXxx()                      │
   └──────────────────────────┬──────────────────────────────────┘
                              │
   ┌──────────────────────────┴──────────────────────────────────┐
-  │  阶段 4: prepared.query(maxRows)                             │
-  │  ├── 典型耗时: 0.1ms - 1000ms+ (数据量和索引决定)            │
-  │  ├── 发生频率: 每次执行                                      │
-  │  ├── 异常风险: 中 (数据约束、锁等待)                          │
-  │  └── 优化建议: 索引优化 → 减少扫描行数                       │
+  │  阶段 4: prepared.query(maxRows)                            │
+  │  ├── 典型耗时: 0.1ms - 1000ms+ (数据量和索引决定)           │
+  │  ├── 发生频率: 每次执行                                     │
+  │  ├── 异常风险: 中 (数据约束、锁等待)                        │
+  │  └── 优化建议: 索引优化 → 减少扫描行数                      │
   └──────────────────────────┬──────────────────────────────────┘
                              │
   ┌──────────────────────────┴──────────────────────────────────┐
-  │  阶段 5: stop()                                              │
-  │  ├── 典型耗时: < 0.01ms                                      │
-  │  ├── 发生频率: 每次执行                                      │
-  │  ├── 异常风险: 低                                            │
-  │  └── 优化建议: (无需优化)                                    │
+  │  阶段 5: stop()                                             │
+  │  ├── 典型耗时: < 0.01ms                                     │
+  │  ├── 发生频率: 每次执行                                     │
+  │  ├── 异常风险: 低                                           │
+  │  └── 优化建议: (无需优化)                                   │
   └─────────────────────────────────────────────────────────────┘
 
   ┌──────────────────────────────────────────────────────┐
-  │  总执行时间 ≈ 阶段 4 耗时 (99%+)                      │
-  │  阶段 4 的优化是查询性能调优的核心战场                  │
-  │  → 索引优化: 减少 TableFilter.next() 调用次数         │
-  │  → 查询改写: 减少中间结果行数                          │
-  │  → 列选择优化: 减少表达式求值次数                      │
+  │  总执行时间 ≈ 阶段 4 耗时 (99%+)                     │
+  │  阶段 4 的优化是查询性能调优的核心战场               │
+  │  → 索引优化: 减少 TableFilter.next() 调用次数        │
+  │  → 查询改写: 减少中间结果行数                        │
+  │  → 列选择优化: 减少表达式求值次数                    │
   └──────────────────────────────────────────────────────┘
 ```
 
@@ -2873,8 +2884,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
                           准备阶段                          执行阶段
   ┌─────────────┐  ┌──────────────────────┐  ┌──────────────────────────┐
   │  JDBC 层    │  │ prepareCommand       │  │ executeQuery             │
-  │             │  │  conn.prepare         │  │  command.query(maxRows)  │
-  │             │  │  → SessionLocal       │  │  → CommandContainer      │
+  │             │  │  conn.prepare        │  │  command.query(maxRows)  │
+  │             │  │  → SessionLocal      │  │  → CommandContainer      │
   │             │  │                      │  │                          │
   │             │  │ ▲                    │  │ ▲                        │
   └─────────────┘  └─┼────────────────────┘  └─┼────────────────────────┘
@@ -2882,9 +2893,9 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
                      │                          │
   ┌─────────────┐  ┌─┼────────────────────┐  ┌─┼────────────────────────┐
   │  Session 层 │  │ │                    │  │ │                        │
-  │             │  │ │ prepareLocal()     │  │ │ lock()                  │
-  │             │  │ │  查询缓存检查       │  │ │ checkParameters()       │
-  │             │  │ │  cache hit → return│  │ │ unlock()                │
+  │             │  │ │ prepareLocal()     │  │ │ lock()                 │
+  │             │  │ │  查询缓存检查      │  │  │ checkParameters()     │
+  │             │  │ │  cache hit → return│  │ │ unlock()               │
   │             │  │ │  cache miss → ↓    │  │ │                        │
   │             │  │ ▼                    │  │ │                        │
   └─────────────┘  └──────────────────────┘  └─┼────────────────────────┘
@@ -2893,11 +2904,11 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   ┌─────────────┐  ┌─┼────────────────────┐  ┌─┼────────────────────────┐
   │  Parser     │  │ │                    │  │ │                        │
   │  /Command   │  │ │ Parser.parse(sql)  │  │ │ CommandContainer.query │
-  │             │  │ │ 词法分析 → 语法分析  │  │ │  → prepared.query()   │
-  │             │  │ │ 创建 Select 对象    │  │ │  → Select.query()      │
+  │             │  │ │ 词法分析 → 语法分析   │ │ │  → prepared.query()  │
+  │             │  │ │ 创建 Select 对象   │  │  │  → Select.query()     │
   │             │  │ │                    │  │ │                        │
   │             │  │ │ prepared.prepare() │  │ │                        │
-  │             │  │ │ 列展开 → 类型解析   │  │ │                        │
+  │             │  │ │ 列展开 → 类型解析  │  │  │                       │
   │             │  │ │ preparePlan()      │  │ │                        │
   │             │  │ │ → Optimizer ↓      │  │ │                        │
   │             │  │ ▼                    │  │ ▼                        │
@@ -2907,10 +2918,10 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   ┌─────────────┐  ┌─┼────────────────────┐  ┌─┼────────────────────────┐
   │  Optimizer  │  │ │                    │  │ │                        │
   │  /TableFtr  │  │ │ optimize()         │  │ │ topTableFilter.next()  │
-  │             │  │ │ 暴力/贪心/遗传策略  │  │ │  cursor.find()         │
-  │             │  │ │ 代价计算 → 选择计划 │  │ │  cursor.next()         │
-  │             │  │ │ 设置 TableFilter链  │  │ │  isOk(filterCond)      │
-  │             │  │ │                    │  │ │  join.next()            │
+  │             │  │ │ 暴力/贪心/遗传策略 │  │  │  cursor.find()        │
+  │             │  │ │ 代价计算 → 选择计划│  │  │  cursor.next()        │
+  │             │  │ │ 设置 TableFilter链 │  │  │  isOk(filterCond)     │
+  │             │  │ │                    │  │ │  join.next()           │
   │             │  │ ▼                    │  │ │                        │
   └─────────────┘  └──────────────────────┘  └─┼────────────────────────┘
                                                 │
@@ -2918,7 +2929,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   │  Store 层   │                               │
   │             │                               │
   │  MVStore    │                               │
-  │   B-Tree     │◄──────────────────────────────┘
+  │   B-Tree    │◄──────────────────────────────┘
   │   索引      │    cursor.find() / cursor.next()
   └─────────────┘
 ```
@@ -2934,24 +2945,24 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 <!-- 示意：各组件在准备、执行两阶段扮演的角色 -->
                         │
   ┌──────────────┬───────────────────┬───────────────────────┐
-  │ 组件          │ 准备阶段角色       │ 执行阶段角色           │
+  │ 组件          │ 准备阶段角色       │ 执行阶段角色        │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ JDBC 层      │ 请求发起者         │ 结果集包装者           │
+  │ JDBC 层      │ 请求发起者         │ 结果集包装者         │
   │              │ prepareCommand()  │ JdbcResultSet         │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ Session 层   │ 缓存管理器         │ 锁管理器               │
+  │ Session 层   │ 缓存管理器         │ 锁管理器             │
   │              │ cache get/put     │ lock/unlock           │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ Parser       │ 编译器             │ 不参与                 │
-  │ /Command     │ SQL → AST         │ (仅按需重新编译)       │
+  │ Parser       │ 编译器             │ 不参与               │
+  │ /Command     │ SQL → AST         │ (仅按需重新编译)      │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ Optimizer    │ 优化器             │ 不参与                 │
-  │ /TableFilter │ 连接顺序 + 索引    │ (计划已固定)           │
+  │ Optimizer    │ 优化器             │ 不参与               │
+  │ /TableFilter │ 连接顺序 + 索引    │ (计划已固定)         │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ Select       │ 语义分析器         │ 执行引擎               │
+  │ Select       │ 语义分析器         │ 执行引擎             │
   │              │ init + prepare    │ queryWithoutCache()   │
   ├──────────────┼───────────────────┼───────────────────────┤
-  │ Store 层     │ 不参与             │ 数据提供者             │
+  │ Store 层     │ 不参与             │ 数据提供者           │
   │              │                   │ cursor.find/next      │
   └──────────────┴───────────────────┴───────────────────────┘
 ```
@@ -3029,16 +3040,16 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 准备产物 → 执行消费映射表
                         │
   ┌──────────────────────────┬──────────────────────────┬────────────────┐
-  │ 准备阶段产物              │ 执行阶段消费位置          │ 消费方式        │
+  │ 准备阶段产物              │ 执行阶段消费位置          │ 消费方式     │
   ├──────────────────────────┼──────────────────────────┼────────────────┤
-  │ selectList: Expression[] │ 行输出循环                │ getValue()     │
+  │ selectList: Expression[] │ 行输出循环                │ getValue()    │
   │                         │ row[i] = expr.getValue()  │ 多态求值       │
   ├──────────────────────────┼──────────────────────────┼────────────────┤
   │ topFilter: TableFilter   │ topTableFilter.next()    │ 状态机驱动     │
   │                         │ 最外层行迭代循环          │ next() 调用    │
   ├──────────────────────────┼──────────────────────────┼────────────────┤
   │ planItem.index: Index    │ cursor.find() / next()   │ 索引定位       │
-  │                         │ 游标初始化 + 遍历        │ B-Tree遍历     │
+  │                         │ 游标初始化 + 遍历        │ B-Tree遍历      │
   ├──────────────────────────┼──────────────────────────┼────────────────┤
   │ indexConditions          │ cursor.find(session,     │ 范围条件设置   │
   │                         │   indexConditions)        │ start/end      │
@@ -3073,31 +3084,31 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   │  ┌───────────────────────────────────────────────────────┐  │
   │  │  调用次数: 扫描行数 (N 行)                            │  │
   │  │  单次开销: ~0.1μs (状态机跳转)                        │  │
-  │  │  总开销: N × 0.1μs = N/10,000,000 秒                 │  │
-  │  │  优化手段: 索引过滤减少 N                              │  │
+  │  │  总开销: N × 0.1μs = N/10,000,000 秒                  │  │
+  │  │  优化手段: 索引过滤减少 N                             │  │
   │  └───────────────────────────────────────────────────────┘  │
   │                                                             │
   │  热点 2: cursor.find() / cursor.next()                      │
   │  ┌───────────────────────────────────────────────────────┐  │
   │  │  调用次数: 扫描行数 (N 行)                            │  │
-  │  │  单次开销: ~1-10μs (B-Tree页访问)                      │  │
+  │  │  单次开销: ~1-10μs (B-Tree页访问)                     │  │
   │  │  总开销: N × 5μs (典型值)                             │  │
-  │  │  优化手段: 覆盖索引减少回表                            │  │
+  │  │  优化手段: 覆盖索引减少回表                           │  │
   │  └───────────────────────────────────────────────────────┘  │
   │                                                             │
-  │  热点 3: isOk(filterCondition)                               │
+  │  热点 3: isOk(filterCondition)                              │
   │  ┌───────────────────────────────────────────────────────┐  │
   │  │  调用次数: 扫描行数 (N 行)                            │  │
   │  │  单次开销: ~0.5μs (表达式树遍历)                      │  │
-  │  │  总开销: N × 0.5μs                                   │  │
+  │  │  总开销: N × 0.5μs                                    │  │
   │  │  优化手段: 索引条件下推减少行数                       │  │
   │  └───────────────────────────────────────────────────────┘  │
   │                                                             │
   │  热点 4: expressions.getValue(session)                      │
   │  ┌───────────────────────────────────────────────────────┐  │
-  │  │  调用次数: 输出行数 × SELECT 列数 (M × K)            │  │
+  │  │  调用次数: 输出行数 × SELECT 列数 (M × K)             │  │
   │  │  单次开销: ~0.2μs (多态分发 + 类型转换)               │  │
-  │  │  总开销: M × K × 0.2μs                               │  │
+  │  │  总开销: M × K × 0.2μs                                │  │
   │  │  优化手段: 减少 SELECT 列, 使用覆盖索引               │  │
   │  └───────────────────────────────────────────────────────┘  │
   └─────────────────────────────────────────────────────────────┘
@@ -3105,7 +3116,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   ┌────────────────────┬───────────┬──────────┬───────────────┐
   │ 热点               │ 相对占比  │ 绝对耗时 │ 优化优先级    │
   ├────────────────────┼───────────┼──────────┼───────────────┤
-  │ cursor.next()      │ 50-70%    │ 5 秒     │ ★★★ 最高     │
+  │ cursor.next()      │ 50-70%    │ 5 秒     │ ★★★ 最高      │
   │ TableFilter.next() │ 5-10%     │ 0.5 秒   │ ★★            │
   │ isOk(filter)       │ 10-20%    │ 1 秒     │ ★★            │
   │ getValue()         │ 10-20%    │ 1 秒     │ ★             │
@@ -3374,12 +3385,13 @@ public Value getValue(SessionLocal session) {
 
 ```text
 <!-- 围栏 ch7:7-70 -->
+<!-- 示意：AND/OR 短路求值的真值表（按 isTrue 语义列出四种取值组合） -->
 短路求值真值表
                         │
   AND 操作 (and=true):
   ┌──────────┬──────────┬──────────┬──────────┬──────────────────┐
-  │ left     │ right    │ left     │ 是否求值 │ 结果              │
-  │ 值       │ 值       │ .isTrue()│ right?   │                   │
+  │ left     │ right    │ left     │ 是否求值 │ 结果             │
+  │ 值       │ 值       │ .isTrue()│ right?   │                  │
   ├──────────┼──────────┼──────────┼──────────┼──────────────────┤
   │ TRUE     │ TRUE     │ true     │ 是       │ TRUE             │
   │ TRUE     │ FALSE    │ true     │ 是       │ FALSE            │
@@ -3389,8 +3401,8 @@ public Value getValue(SessionLocal session) {
 
   OR 操作 (and=false):
   ┌──────────┬──────────┬──────────┬──────────┬──────────────────┐
-  │ left     │ right    │ left     │ 是否求值 │ 结果              │
-  │ 值       │ 值       │ .isTrue()│ right?   │                   │
+  │ left     │ right    │ left     │ 是否求值 │ 结果             │
+  │ 值       │ 值       │ .isTrue()│ right?   │                  │
   ├──────────┼──────────┼──────────┼──────────┼──────────────────┤
   │ TRUE     │ (未求值) │ true     │ **否**   │ TRUE   (短路)    │
   │ FALSE    │ TRUE     │ false    │ 是       │ TRUE             │
@@ -3426,6 +3438,7 @@ Subquery 的递归执行涉及多个组件的协作：
 
 ```text
 <!-- 围栏 ch7:7-71 -->
+<!-- 示意：Subquery.getValue 递归执行子查询的步骤与返回语义（跨多个类型） -->
 Subquery.getValue() 递归执行过程
                         │
   外层查询执行中:
@@ -3457,11 +3470,11 @@ Subquery.getValue() 递归执行过程
 
   子查询类型示例:
   ┌──────────────────────┬──────────────────────┬─────────────────┐
-  │ 子查询位置            │ 示例                  │ 返回值语义       │
+  │ 子查询位置            │ 示例                  │ 返回值语义    │
   ├──────────────────────┼──────────────────────┼─────────────────┤
-  │ WHERE col = (子查询) │ 标量子查询             │ 首行首列        │
-  │ WHERE col IN (子查询)│ IN 子查询             │ boolean         │
-  │ WHERE EXISTS (子查询)│ EXISTS 子查询          │ boolean         │
+  │ WHERE col = (子查询) │ 标量子查询             │ 首行首列      │
+  │ WHERE col IN (子查询)│ IN 子查询             │ boolean        │
+  │ WHERE EXISTS (子查询)│ EXISTS 子查询          │ boolean       │
   └──────────────────────┴──────────────────────┴─────────────────┘
 ```
 
@@ -3480,6 +3493,7 @@ Subquery.getValue() 递归执行过程
 
 ```text
 <!-- 围栏 ch7:7-72 -->
+<!-- 示意：Expression 基类与各子类的成员对照（跨多个文件） -->
 Expression (抽象基类, expression/Expression.java)
   │
   │  核心抽象方法:
@@ -3557,6 +3571,7 @@ Expression (抽象基类, expression/Expression.java)
 
 ```text
 <!-- 围栏 ch7:7-73 -->
+<!-- 示意：fetchNextRow 内索引、过滤、输出列三次求值的顺序（跨多个类型） -->
 表达式求值三阶段
                         │
   fetchNextRow() 中的求值顺序
@@ -3591,11 +3606,11 @@ Expression (抽象基类, expression/Expression.java)
     │
     三阶段执行时间占比 (典型查询):
     ┌──────────────┬──────────┬─────────────────────────────────┐
-    │ 阶段          │ 占比     │ 说明                            │
+    │ 阶段          │ 占比     │ 说明                           │
     ├──────────────┼──────────┼─────────────────────────────────┤
-    │ 索引条件求值  │ <1%     │ 仅执行一次, 用于游标定位          │
-    │ 过滤条件求值  │ 10-30%  │ 每行执行, 复杂度取决于条件树深度  │
-    │ 输出列求值    │ 5-15%   │ 每行执行, 复杂度取决于列数        │
+    │ 索引条件求值  │ <1%     │ 仅执行一次, 用于游标定位        │
+    │ 过滤条件求值  │ 10-30%  │ 每行执行, 复杂度取决于条件树深度│
+    │ 输出列求值    │ 5-15%   │ 每行执行, 复杂度取决于列数      │
     └──────────────┴──────────┴─────────────────────────────────┘
 ```
 Expression 家族的层次、特征与一次递归求值，三张图分别展开。如图 7-72 所示，「Expression 类体系全貌」；如图 7-76 所示，「Expression 子类求值特征对比」；如图 7-75 所示，「一条复杂 WHERE 条件的递归求值完整过程」。继承层次定下家族边界，求值特征对比说明各子类凭什么被选中，递归求值过程把选择与求值串成一次完整的下降。
@@ -3707,20 +3722,21 @@ SQL: WHERE t.age > 18 AND (t.status = 'ACTIVE' OR t.score >= 60)
 
 ```text
 <!-- 围栏 ch7:7-76 -->
+<!-- 示意：Expression 各子类求值深度、资源消耗与典型场景对照 -->
 Expression 子类求值特征对比
                         │
   ┌──────────────────┬──────────┬──────────┬─────────────────────────────┐
-  │ 子类              │ 求值深度  │ 资源消耗  │ 典型场景                    │
+  │ 子类              │ 求值深度  │ 资源消耗  │ 典型场景                 │
   ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
-  │ ValueExpression  │ O(1)     │ 几乎为零 │ 常量 1, 'ACTIVE'           │
-  │ Parameter        │ O(1)     │ 几乎为零 │ 参数 ?                     │
-  │ ExpressionColumn │ O(1)     │ 低       │ t.name, t.age              │
-  │ JavaFunction     │ O(k)     │ 中       │ LENGTH(t.name)             │
-  │ Comparison       │ O(k)     │ 中       │ t.age > 18                 │
-  │ ConditionAndOr   │ O(k)     │ 中       │ t.age > 18 AND status=1    │
-  │ ConditionIn      │ O(k+m)   │ 中-高    │ t.id IN (子查询)           │
-  │ Aggregate        │ O(1)     │ 低       │ COUNT(*), SUM(amount)      │
-  │ Subquery         │ O(复杂)  │ 很高     │ (SELECT MAX(p) FROM t2)    │
+  │ ValueExpression  │ O(1)     │ 几乎为零 │ 常量 1, 'ACTIVE'            │
+  │ Parameter        │ O(1)     │ 几乎为零 │ 参数 ?                      │
+  │ ExpressionColumn │ O(1)     │ 低       │ t.name, t.age               │
+  │ JavaFunction     │ O(k)     │ 中       │ LENGTH(t.name)              │
+  │ Comparison       │ O(k)     │ 中       │ t.age > 18                  │
+  │ ConditionAndOr   │ O(k)     │ 中       │ t.age > 18 AND status=1     │
+  │ ConditionIn      │ O(k+m)   │ 中-高    │ t.id IN (子查询)            │
+  │ Aggregate        │ O(1)     │ 低       │ COUNT(*), SUM(amount)       │
+  │ Subquery         │ O(复杂)  │ 很高     │ (SELECT MAX(p) FROM t2)     │
   ├──────────────────┼──────────┼──────────┼─────────────────────────────┤
   │ 注: k = 子表达式数量, m = 集合大小                                   │
   └──────────────────────────────────────────────────────────────────────┘
@@ -3905,15 +3921,15 @@ Value.compareTo() 类型转换矩阵
   6. 其他不兼容组合          ← 运行时错误
 
   ┌──────────────────────────────────────────────────────────┐
-  │  WHERE int_col = '123'   → 隐式转换 VARCHAR→INTEGER     │
+  │  WHERE int_col = '123'   → 隐式转换 VARCHAR→INTEGER      │
   │                            建议: int_col = 123           │
-  │                                                            │
-  │  WHERE varchar_col = 123 → 隐式转换 VARCHAR→INTEGER     │
+  │                                                          │
+  │  WHERE varchar_col = 123 → 隐式转换 VARCHAR→INTEGER      │
   │                            建议: varchar_col = '123'     │
-  │                                                            │
-  │  隐式转换的问题: 索引可能无法使用!                        │
-  │  (除非转换函数支持索引, 否则索引列上的类型转换会导致      │
-  │   全表扫描)                                               │
+  │                                                          │
+  │  隐式转换的问题: 索引可能无法使用!                       │
+  │  (除非转换函数支持索引, 否则索引列上的类型转换会导致     │
+  │   全表扫描)                                              │
   └──────────────────────────────────────────────────────────┘
 ```
 

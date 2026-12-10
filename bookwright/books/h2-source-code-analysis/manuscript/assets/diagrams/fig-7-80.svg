@@ -115,7 +115,7 @@
 <text x="255.6" y="360">→</text>
 <text x="272.4" y="360">隐式转换</text>
 <text x="348" y="360">VARCHAR→INTEGER</text>
-<text x="516" y="360">│</text>
+<text x="524.4" y="360">│</text>
 <text x="28.8" y="376">│</text>
 <text x="272.4" y="376">建议:</text>
 <text x="322.8" y="376">int_col</text>
@@ -123,7 +123,7 @@
 <text x="406.8" y="376">123</text>
 <text x="524.4" y="376">│</text>
 <text x="28.8" y="392">│</text>
-<text x="541.2" y="392">│</text>
+<text x="524.4" y="392">│</text>
 <text x="28.8" y="408">│</text>
 <text x="54" y="408">WHERE</text>
 <text x="104.4" y="408">varchar_col</text>
@@ -132,7 +132,7 @@
 <text x="255.6" y="408">→</text>
 <text x="272.4" y="408">隐式转换</text>
 <text x="348" y="408">VARCHAR→INTEGER</text>
-<text x="516" y="408">│</text>
+<text x="524.4" y="408">│</text>
 <text x="28.8" y="424">│</text>
 <text x="272.4" y="424">建议:</text>
 <text x="322.8" y="424">varchar_col</text>
@@ -140,17 +140,17 @@
 <text x="440.4" y="424">'123'</text>
 <text x="524.4" y="424">│</text>
 <text x="28.8" y="440">│</text>
-<text x="541.2" y="440">│</text>
+<text x="524.4" y="440">│</text>
 <text x="28.8" y="456">│</text>
 <text x="54" y="456">隐式转换的问题:</text>
 <text x="188.4" y="456">索引可能无法使用!</text>
-<text x="532.8" y="456">│</text>
+<text x="524.4" y="456">│</text>
 <text x="28.8" y="472">│</text>
 <text x="54" y="472">(除非转换函数支持索引,</text>
 <text x="247.2" y="472">否则索引列上的类型转换会导致</text>
-<text x="532.8" y="472">│</text>
+<text x="524.4" y="472">│</text>
 <text x="28.8" y="488">│</text>
 <text x="62.4" y="488">全表扫描)</text>
-<text x="532.8" y="488">│</text>
+<text x="524.4" y="488">│</text>
 <text x="28.8" y="504">└──────────────────────────────────────────────────────────┘</text>
 </g></svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="578" height="728" viewBox="0 0 578 728">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="570" height="728" viewBox="0 0 570 728">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">执行阶段性能热点分析</text>
@@ -37,15 +37,15 @@
 <text x="230.4" y="136">=</text>
 <text x="247.2" y="136">N/10,000,000</text>
 <text x="356.4" y="136">秒</text>
-<text x="516" y="136">│</text>
-<text x="541.2" y="136">│</text>
+<text x="524.4" y="136">│</text>
+<text x="549.6" y="136">│</text>
 <text x="28.8" y="152">│</text>
 <text x="54" y="152">│</text>
 <text x="79.2" y="152">优化手段:</text>
 <text x="163.2" y="152">索引过滤减少</text>
 <text x="272.4" y="152">N</text>
-<text x="532.8" y="152">│</text>
-<text x="558" y="152">│</text>
+<text x="524.4" y="152">│</text>
+<text x="549.6" y="152">│</text>
 <text x="28.8" y="168">│</text>
 <text x="54" y="168">└───────────────────────────────────────────────────────┘</text>
 <text x="549.6" y="168">│</text>
@@ -74,8 +74,8 @@
 <text x="79.2" y="248">单次开销:</text>
 <text x="163.2" y="248">~1-10μs</text>
 <text x="230.4" y="248">(B-Tree页访问)</text>
-<text x="532.8" y="248">│</text>
-<text x="558" y="248">│</text>
+<text x="524.4" y="248">│</text>
+<text x="549.6" y="248">│</text>
 <text x="28.8" y="264">│</text>
 <text x="54" y="264">│</text>
 <text x="79.2" y="264">总开销:</text>
@@ -89,8 +89,8 @@
 <text x="54" y="280">│</text>
 <text x="79.2" y="280">优化手段:</text>
 <text x="163.2" y="280">覆盖索引减少回表</text>
-<text x="532.8" y="280">│</text>
-<text x="558" y="280">│</text>
+<text x="524.4" y="280">│</text>
+<text x="549.6" y="280">│</text>
 <text x="28.8" y="296">│</text>
 <text x="54" y="296">└───────────────────────────────────────────────────────┘</text>
 <text x="549.6" y="296">│</text>
@@ -100,7 +100,7 @@
 <text x="54" y="328">热点</text>
 <text x="96" y="328">3:</text>
 <text x="121.2" y="328">isOk(filterCondition)</text>
-<text x="558" y="328">│</text>
+<text x="549.6" y="328">│</text>
 <text x="28.8" y="344">│</text>
 <text x="54" y="344">┌───────────────────────────────────────────────────────┐</text>
 <text x="549.6" y="344">│</text>
@@ -125,8 +125,8 @@
 <text x="146.4" y="392">N</text>
 <text x="163.2" y="392">×</text>
 <text x="180" y="392">0.5μs</text>
-<text x="516" y="392">│</text>
-<text x="541.2" y="392">│</text>
+<text x="524.4" y="392">│</text>
+<text x="549.6" y="392">│</text>
 <text x="28.8" y="408">│</text>
 <text x="54" y="408">│</text>
 <text x="79.2" y="408">优化手段:</text>
@@ -156,8 +156,8 @@
 <text x="356.4" y="488">(M</text>
 <text x="381.6" y="488">×</text>
 <text x="398.4" y="488">K)</text>
-<text x="516" y="488">│</text>
-<text x="541.2" y="488">│</text>
+<text x="524.4" y="488">│</text>
+<text x="549.6" y="488">│</text>
 <text x="28.8" y="504">│</text>
 <text x="54" y="504">│</text>
 <text x="79.2" y="504">单次开销:</text>
@@ -175,8 +175,8 @@
 <text x="180" y="520">K</text>
 <text x="196.8" y="520">×</text>
 <text x="213.6" y="520">0.2μs</text>
-<text x="516" y="520">│</text>
-<text x="541.2" y="520">│</text>
+<text x="524.4" y="520">│</text>
+<text x="549.6" y="520">│</text>
 <text x="28.8" y="536">│</text>
 <text x="54" y="536">│</text>
 <text x="79.2" y="536">优化手段:</text>
@@ -211,7 +211,7 @@
 <text x="398.4" y="648">│</text>
 <text x="415.2" y="648">★★★</text>
 <text x="448.8" y="648">最高</text>
-<text x="524.4" y="648">│</text>
+<text x="532.8" y="648">│</text>
 <text x="28.8" y="664">│</text>
 <text x="45.6" y="664">TableFilter.next()</text>
 <text x="205.2" y="664">│</text>
