@@ -420,6 +420,70 @@ class PrintColumnTest(unittest.TestCase):
             5 + 10 * layout.print_mono_advance,
         )
 
+    def test_a_tables_fixed_box_is_charged_against_the_column(self):
+        """Padding and border are pixels: the fit has to pay for them before the text.
+
+        `box` 26px is the printed cell's own horizontal padding and border. A table whose
+        text product equals the column *including* that box fits exactly — the case the
+        old arithmetic called a fit while the cell's own box left the page.
+        """
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        column = layout.print_column()
+        box = 26.0
+        em = 60.0
+        size = (column - box) / em  # text + box fills the column exactly
+        self.assertIsNone(layout.print_block_fit(em / layout.print_mono_advance, size, box))
+        # a hair wider than the same column and the block is fitted below the size
+        fitted = layout.print_block_fit(em / layout.print_mono_advance + 1, size, box)
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, size)
+        self.assertLessEqual((em + layout.print_mono_advance) * fitted + box, column + 0.01)
+
+    def test_a_fit_that_ignores_the_box_is_larger_than_the_column_allows(self):
+        """Without the box the same table resolves to a size that still overflows."""
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        column = layout.print_column()
+        cells, box = 124.0, 26.0
+        with_box = layout.print_block_fit(cells, 16, box)
+        without = layout.print_block_fit(cells, 16)
+        self.assertIsNotNone(with_box)
+        self.assertIsNotNone(without)
+        # the type alone fits at `without`; the cell box is what made it overflow
+        self.assertLessEqual(cells * layout.print_mono_advance * without, column + 0.01)
+        self.assertGreater(cells * layout.print_mono_advance * without + box, column)
+        self.assertLess(with_box, without)
+
+    def test_the_fit_never_goes_below_the_readable_floor(self):
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertEqual(layout.print_fit_for_em(10_000, 16), 6.0)
+
+    def test_a_block_the_floor_cannot_rescue_is_reported_as_still_overflowing(self):
+        """A clamped fit is emitted, and the caller is told it is still too wide.
+
+        It is not silent: the sheet prints that block at the readable minimum and the
+        renderer names it, because a block nobody can read is a redraw, not a fit.
+        """
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertTrue(layout.print_fit_overflows(10_000, 16))
+        self.assertTrue(layout.print_text_fit_overflows("│" * 4000, 16))
+        # a block that fits, and one already at or below the floor, are not overflows
+        self.assertFalse(layout.print_fit_overflows(10, 16))
+        self.assertFalse(layout.print_fit_overflows(10_000, 6))
+
+    def test_the_floor_is_the_one_base_json_and_the_layout_file_agree_on(self):
+        """One default: the key is read from `base.json [toolchain]`, and the packaged
+        layout file ships the same number instead of a second copy in the code."""
+        # the book-free import is deliberate: this is the one case that asks what the
+        # book actually declares, beside what the packaged file defaults to
+        from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+        thresholds = _config.THRESHOLDS
+        self.assertEqual(
+            float(thresholds["layout_print_code_min_px"]),
+            float(_layout.PRINT_DEFAULTS["layout_print_code_min_px"]),
+        )
+        self.assertEqual(Layout().print_code_min_px, int(thresholds["layout_print_code_min_px"]))
+
 
 class MeasureTest(unittest.TestCase):
     """The reading measure is `em` per line: font-, OS- and book-independent."""
@@ -495,10 +559,25 @@ class LayoutProfileTest(unittest.TestCase):
         self.assertEqual(named, Layout.from_mapping({})[0])
 
     def test_every_profile_declares_the_same_keys(self):
-        # a profile missing one key would raise a KeyError from the default lookup
-        # instead of rendering, so the table is complete or it is a broken install
+        # two profiles that drifted apart would render two different books from one
+        # name, so each carries every per-profile key or it is a broken install
         shapes = {tuple(sorted(profile)) for profile in _layout.PROFILES.values()}
-        self.assertEqual(shapes, {tuple(sorted(DEFAULTS))})
+        per_profile = tuple(sorted(set(DEFAULTS) - set(_layout.PRINT_ONLY_KEYS)))
+        self.assertEqual(shapes, {per_profile})
+
+    def test_a_print_only_key_is_defaulted_once_not_per_profile(self):
+        """The print-only defaults are the `print` block's, not one copy per profile.
+
+        Two copies of the same number are two places to edit and one to forget; the
+        default is resolved from the block and the profiles do not carry the key.
+        """
+        self.assertIn("layout_print_code_min_px", _layout.PRINT_ONLY_KEYS)
+        self.assertEqual(
+            DEFAULTS["layout_print_code_min_px"],
+            _layout.PRINT_DEFAULTS["layout_print_code_min_px"],
+        )
+        for profile in _layout.PROFILES.values():
+            self.assertNotIn("layout_print_code_min_px", profile)
 
     def test_an_explicit_key_beats_the_profile(self):
         layout, problems = Layout.from_mapping(

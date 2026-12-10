@@ -342,6 +342,20 @@ def measured_part_scales() -> dict[str, list[dict]]:
     return out
 
 
+def part_scale_entries() -> dict[str, dict]:
+    """Every artifact's part-scale entry as written, stamp included.
+
+    A gate that judges the rows has to know they describe the file on disk, and that is
+    what the stamp is for (`_describes`); the rows alone cannot say whether the PDF was
+    rebuilt afterwards.
+    """
+    return {
+        str(name): entry
+        for name, entry in _editions(PART_SCALE_SUMMARY).items()
+        if isinstance(entry, dict)
+    }
+
+
 def record_part_scales(pdf_path: str, parts: list[dict]) -> str:
     """Store the parts the produced file prints below 1:1; returns the summary path.
 

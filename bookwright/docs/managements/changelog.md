@@ -56,6 +56,23 @@
 
 ### 修复
 
+- 按块自缩把单元格的固定盒也算了进去：表的内边距与边框是像素、不随字号缩小，原来只算文字，
+  所以文字刚好填满栏宽的表仍被自己的 `padding: 8px 12px` 与 1px 边框顶出纸面。盒值从
+  `render/html_shell.py` 的 `TABLE_CELL_*` 常量（与 `th, td` 规则同一处）读进
+  `_mdtable.fit_box_px`，按决定拟合的那一列所占份额换算到整表宽度，再由
+  `Layout.print_block_fit` 从栏宽里先扣掉。
+- 自缩有了地板且不再静默：算出的字号低于 `layout_print_code_min_px` 就封底，封底后仍超宽的那一块
+  按地板印刷并在构建日志里以 `Print fit clamped to the readable floor` 点名（清单取最宽行前 32 字，
+  表取列数）；行为写在 `Layout.print_fit_for_em`/`print_fit_overflows` 的 docstring 与
+  `how-to-config.md` 里。该键的缺省只剩一份（`lib/_defaults/layout.json` 的 `print` 块），本书在
+  `base.json [toolchain]` 写同一个数，两条不一致由测试抓。
+- 分片缩放的读数与产物、覆盖绑在一起：`state/pdf-part-scale.json` 的每条要用 `_stages._describes`
+  对上 `dist/` 里当前 PDF 的 `size`/`mtime_ns` 才参与判定，对不上就整条不判并说明原因（原来是旧读数
+  替另一次构建通过或失败）；每版还报「记了 N 页 / 全 M 页 · 未归属 K 页」，K 由 PDF 自己的页数算出。
+  跳过行不再把「没有读数」写成「本书还没交付过」或任何健康结论；首行标题被两份手稿同时声明时点出
+  两个文件而不是静默丢章；`--update-baseline` 一条也没量到时拒绝写空棘轮；`pdf_part_scale_min` 的
+  缺省只剩打包 `base.json` 那一份，代码里的字面量已删。
+
 - 印刷版的超宽块改为**按块自缩**，换行退回可选：`layout_print_fit_blocks`（打包默认 `false`，
   本书 `1`）让 `render/to_html.py` 为每个清单与每张带 colgroup 的表算出「块宽 × 字号 ≤ 印刷栏宽」
   的字号（`lib/layout.py` 的 `print_fit_for_text`/`print_block_fit`、`lib/_mdtable.py` 的

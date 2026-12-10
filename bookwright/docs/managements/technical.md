@@ -447,7 +447,10 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
   代码：ascii_max_cols × 等宽步距 × 字号 ≤ 可印宽度 → 印刷代码字号
         低于可读下限则改换行（layout_print_wrap），或按块自缩到与栏宽相等
         （layout_print_fit_blocks：超宽的那一块交给 @media print 的 --print-fit；
-        清单按字形量，框线与 CJK 是一个 em，ASCII 是一个等宽步距）
+        清单按字形量，框线与 CJK 是一个 em，ASCII 是一个等宽步距；表还要额外交出
+        每列的单元格左右内边距与边框——它们是固定像素、不随字号缩小，从
+        render/html_shell.py 的 TABLE_CELL_* 常量读进算式）；缩到
+        layout_print_code_min_px 就封底，仍超宽的那一块在构建日志里点名报出
 ```
 
 没有一个是手填的：改字号、改字数、换纸张都只改一个入参，其余跟着走。`em` 是字体自己的单位，

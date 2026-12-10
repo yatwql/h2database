@@ -184,6 +184,23 @@ class TableHtmlTest(unittest.TestCase):
             cells = self.table_module.fit_cells(columns, self.table_module.shares_for(columns))
         self.assertLess(cells, 20.0)
 
+    def test_the_cell_box_is_charged_at_the_share_that_decides_the_fit(self):
+        """Padding and border sit inside a column's share, so the fit has to carry them.
+
+        The widest run is in the column that decides the fit, so that cell's box costs
+        `100 / share` of itself in table width — the same factor the run is scaled by.
+        """
+        quality = {"table_fixed_from_cols": 2, "table_col_min_pct": 8, "table_col_max_pct": 45}
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            columns = [["x" * 40], ["y"]]
+            shares = self.table_module.shares_for(columns)
+            box = self.table_module.fit_box_px(columns, shares, 26.0)
+        self.assertGreater(shares[0], shares[1])
+        self.assertAlmostEqual(box, 26.0 * 100.0 / shares[0], places=6)
+
+    def test_a_table_with_no_shares_charges_no_box(self):
+        self.assertEqual(self.table_module.fit_box_px([["a"], ["b"]], [], 26.0), 0.0)
+
     def test_the_strategy_is_off_until_a_book_asks_for_it(self):
         # the page count it costs has to be measured by the book before it is switched on
         with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": {}}):

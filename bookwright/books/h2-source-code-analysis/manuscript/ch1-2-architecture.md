@@ -970,13 +970,14 @@ public final class Engine {
 Engine (final, 全局单例)                      org/h2/engine/Engine.java:33
   │  static: DATABASES (Map<String, DatabaseHolder>)   :35
   │
-  ├── openSession(ConnectionInfo) → SessionLocal       :79
+  ├── openSession(ConnectionInfo) → SessionLocal       :242
   │
   └── close(String name)                               :357
 
 Database (final, 核心上帝对象)                org/h2/engine/Database.java:98
   │  fields: usersAndRoles, settings, schemas, rights, comments   :138-142
-  │          userSessions, store (MVStore), mainSchema  :148-151
+  │          userSessions, mainSchema (Schema)                    :146-151
+  │          store (Store)                                        :208
   │
   ├── createSession(User, NetworkConnectionInfo) → SessionLocal   :1066
   ├── getSchema(String) → Schema                       :1613
@@ -986,15 +987,16 @@ Database (final, 核心上帝对象)                org/h2/engine/Database.java:
 
 SessionLocal (final, extends Session)          org/h2/engine/SessionLocal.java:77
   │  fields: locks (ArrayList<Table>), updates, autoCommit   :151-153
-  │          currentCommand, queryCache (SmallLRUCache<String, Command>)   :188-190
-  │          localTempTables (HashMap<String, Table>)
+  │          localTempTables (HashMap<String, Table>)        :162
+  │          currentCommand                                  :167
+  │          queryCache (SmallLRUCache<String, Command>)     :190
   │
   ├── prepareCommand(sql) → CommandInterface           :590
   ├── commit(boolean ddl) / rollback()                 :716 / :854
   ├── registerTableAsLocked(Table) / unlock(Table)     :983 / :1019
   └── getTransaction() → Transaction                   :1670
 
-DbObject (接口)  ←── SchemaObject (抽象)       org/h2/engine/DbObject.java:20
+DbObject (抽象类)  ←── SchemaObject (抽象)       org/h2/engine/DbObject.java:20
   │  getCreateSQL() / getChildren()
   │
   ├── Schema (命名空间容器)
@@ -1316,7 +1318,7 @@ Expression (抽象基类)
         ├── WindowFunction       ── 全部窗口函数共用一个类
         │     │  type: WindowFunctionType (枚举)
         │     │  ROW_NUMBER / RANK / DENSE_RANK / PERCENT_RANK / CUME_DIST
-        │     │  NTILE / LEAD / LAG / FIRST_VALUE / LAST_VALUE / NTH_VALUE
+        │     │  NTILE / LEAD / LAG / FIRST_VALUE / LAST_VALUE / NTH_VALUE / RATIO_TO_REPORT
         │     │  (WindowFunction.java:29, WindowFunctionType.java:11)
         │     └── args: Expression[]
         │

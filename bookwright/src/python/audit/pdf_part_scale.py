@@ -52,9 +52,6 @@ KEYED_BY = "manuscript-path"
 FLOOR_KEY = "pdf_part_scale_min"
 """`base.json [toolchain]`: the scale every part has to print at."""
 
-FLOOR_FALLBACK = 0.95
-"""The floor a book that declares none gets: the value the packaged `base.json` ships."""
-
 SCALE_EPSILON = 0.0001
 """The recorded scales are rounded to four decimals, so "equal" is decided within that."""
 
@@ -80,14 +77,16 @@ def compact(title: str) -> str:
     return re.sub(r"\s+", "", title or "")
 
 
-def chapters() -> dict[str, str]:
-    """Chapter title -> manuscript file, for the parts a reading can be attributed to.
+def chapters() -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Chapter title -> manuscript file, and the titles more than one file claims.
 
     A part is named after the first H1 it holds, so the manuscript's own heading is the
     key that ties a reading to a file. Read from the chapter files rather than from a
     table: a renamed chapter then reports its part as unplaced instead of matching the
-    old name. A heading two files both declare is left out — picking one of them would
-    attribute a shrink to a chapter the reading may not describe.
+    old name. A heading two files both declare belongs to neither — picking one of them
+    would attribute a shrink to a chapter the reading may not describe — and it is
+    returned rather than dropped, because a reading nobody can place is a question for a
+    reader, not a row to forget.
     """
     found: dict[str, list[str]] = {}
     for name in _config.chapter_names():
@@ -97,31 +96,67 @@ def chapters() -> dict[str, str]:
         for level, title, _slug in _mdutil.iter_headings(_fsutil.read_text(path).split("\n")):
             if level == 1:
                 found.setdefault(compact(title), []).append(name)
-    return {key: names[0] for key, names in found.items() if len(names) == 1}
+    titles = {key: names[0] for key, names in found.items() if len(names) == 1}
+    ambiguous = {key: sorted(names) for key, names in found.items() if len(names) > 1}
+    return titles, ambiguous
+
+
+def _packaged_floor() -> float:
+    """The floor the packaged `base.json` ships: the key's one default.
+
+    Read from the file that declares it rather than repeated as a literal here, so a
+    book that names no floor and the toolchain cannot drift apart.
+    """
+    try:
+        with open(_config.default_path("base.json"), encoding="utf-8") as handle:
+            payload = json.load(handle)
+        return float((payload.get("toolchain") or {})[FLOOR_KEY])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1.0  # a floor of 1.0 fails every shrunk part: an unreadable default is loud
 
 
 def floor() -> float:
     """The scale a part must print at, from `base.json [toolchain]`."""
     toolchain = _config.POLICY.get("toolchain") or {}
+    raw = toolchain.get(FLOOR_KEY)
+    if raw in (None, ""):
+        return _packaged_floor()
     try:
-        return float(toolchain.get(FLOOR_KEY) or FLOOR_FALLBACK)
+        return float(raw)
     except (TypeError, ValueError):
-        return FLOOR_FALLBACK
+        return _packaged_floor()
 
 
-def readings(measured: dict[str, list[dict]] | None = None) -> list[dict]:
-    """Every part a delivered edition measured below 1:1, with the chapter it belongs to.
+def readings(
+    measured: dict[str, dict] | None = None,
+) -> tuple[list[dict], list[dict], list[str]]:
+    """The parts a delivered edition measured below 1:1, and what could not be judged.
 
     Both editions are read: the print sheet has its own margins, so the same chapter can
     be shrunk in one and not the other, and an accepted depth belongs to the manuscript
     file rather than to one artifact. Only rows read off the page transform count — a
     prediction is what the browser said it would do, and a gate that judged it would fail
     parts that print at 1:1.
+
+    An entry describes a PDF or it does not: `_stages._describes` compares the size and
+    mtime the renderer stamped with the file now in `dist/`, and an entry that does not
+    match is a reading of another build. Its rows are not judged (they would pass or fail
+    the wrong file) and the edition is returned with the reason, so the report can say
+    what went unjudged instead of looking green. The ambiguous headings are returned so a
+    part nobody can place is explained rather than silently dropped.
     """
-    titles = chapters()
+    titles, ambiguous = chapters()
+    entries = _stages.part_scale_entries() if measured is None else measured
     rows: list[dict] = []
-    for edition, parts in sorted((measured or _stages.measured_part_scales()).items()):
-        for part in parts:
+    undescribed: list[dict] = []
+    for edition, entry in sorted(entries.items()):
+        path = os.path.join(_config.DIST_DIR, edition)
+        if not _stages._describes(entry, path):
+            undescribed.append({"edition": edition, "path": path})
+            continue
+        for part in entry.get("parts") or []:
+            if not isinstance(part, dict):
+                continue
             scale = part.get("scale")
             if part.get("measured_from") != _stages.MEASURED_FROM:
                 continue
@@ -134,9 +169,38 @@ def readings(measured: dict[str, list[dict]] | None = None) -> list[dict]:
                     "part": name,
                     "file": titles.get(compact(name)),
                     "scale": round(float(scale), 4),
+                    "pages": part.get("pages") if _is_float(part.get("pages")) else 0,
                 }
             )
-    return rows
+    return (
+        rows,
+        undescribed,
+        [f"{key}（{'、'.join(names)}）" for key, names in sorted(ambiguous.items())],
+    )
+
+
+def page_coverage(rows: list[dict]) -> list[dict]:
+    """How many of each PDF's pages the readings account for.
+
+    A row counts the pages that read at its part's scale, so the readings of one edition
+    add up to part of the file: the rest print at 1:1, or had no readable transform. The
+    sum is compared with the artifact's own page count, which is the only number that
+    says how much of the file the judgement covered — and a sum larger than the file has
+    pages means the entry describes some other build.
+    """
+    out: list[dict] = []
+    for edition in sorted({row["edition"] for row in rows}):
+        reported = sum(int(row["pages"] or 0) for row in rows if row["edition"] == edition)
+        total = _stages._pdf_pages(os.path.join(_config.DIST_DIR, edition))
+        out.append(
+            {
+                "edition": edition,
+                "reported": reported,
+                "total": total,
+                "unattributed": max(0, total - reported),
+            }
+        )
+    return out
 
 
 def accepted_scales() -> dict[str, dict]:
@@ -240,8 +304,14 @@ def update_baseline(rows: list[dict], accepted: dict[str, dict]) -> tuple[str, l
     would fail that part anyway, and a baseline that quietly followed it would accept the
     regression the run just found. A reviewed decision to accept a deeper print is an
     edit to the file, where it shows in the diff.
+
+    A run that measured nothing is refused too: the payload would be an empty ratchet,
+    which reads as "this book has no backlog" while it is really "this run has no
+    reading". An empty entry would also drop every accepted file in one write.
     """
     payload = baseline_rows(rows)
+    if not payload:
+        return "", ["本次没有量到任何 part（读数不描述当前 PDF，或一页也没缩）：不写入空棘轮"]
     refusals = [
         f"{name} {row['worst']:.4f} < 已接受 {accepted[name]['worst']:.4f}：缺陷变重，不写入"
         for name, row in payload.items()
@@ -263,9 +333,7 @@ def update_baseline(rows: list[dict], accepted: dict[str, dict]) -> tuple[str, l
 def report_lines(report: dict, written: str = "") -> list[str]:
     """The reading a person gets: what was measured, what fell, what can tighten."""
     if not report["editions"]:
-        return [
-            "[skip] PDF 分片缩放：没有交付读数（state/pdf-part-scale.json 不存在），本书还没交付过"
-        ]
+        return _unjudged_lines(report)
     out = [
         f"PDF 分片缩放：{len(report['parts'])} 个 part（{len(report['editions'])} 个版本）"
         f" · 下限 {report['floor']:.2f}"
@@ -275,6 +343,8 @@ def report_lines(report: dict, written: str = "") -> list[str]:
         out.append(f"  低于下限未被接受：{line}")
     for line in report["tighten"]:
         out.append(f"  可收紧：{line}")
+    for row in report["undescribed"]:
+        out.append(f"  未判：{row['edition']} 的读数不描述 dist/ 里当前的 PDF（size/mtime 不符）")
     for line in report["stale"]:
         out.append(f"  存量已不再缩：{line}")
     for row in report["unplaced"]:
@@ -282,11 +352,36 @@ def report_lines(report: dict, written: str = "") -> list[str]:
             f"  未落到手稿文件：{row['part']} {row['scale']:.4f}（{row['edition']}）"
             "——不是章节正文，本门禁不判"
         )
+    for line in report["ambiguous"]:
+        out.append(f"  首行标题重名，无法归属：{line}")
+    for row in report["pages"]:
+        out.append(
+            f"  阅读覆盖：{row['edition']} 记了 {row['reported']} 页 / 全 {row['total']} 页"
+            f" · 未归属 {row['unattributed']} 页（按 1:1 印或变换读不出，本门禁不判）"
+        )
     for line in report["refusals"]:
         out.append(f"  未写入基线：{line}")
     if written:
         out.append(f"  已写入基线：{_relative(written)}（{len(report['files'])} 个文件）")
     return out
+
+
+def _unjudged_lines(report: dict) -> list[str]:
+    """Why nothing was judged — said without claiming the book is healthy.
+
+    A missing state file and an entry about another build both leave the gate with
+    nothing to judge, and neither is evidence that the parts print at 1:1.
+    """
+    if not report["undescribed"]:
+        return [
+            "[skip] PDF 分片缩放：没有交付读数（state/pdf-part-scale.json 不存在）"
+            "——本门禁没判，不等于每章都不缩"
+        ]
+    names = "、".join(row["edition"] for row in report["undescribed"])
+    return [
+        f"[skip] PDF 分片缩放：{len(report['undescribed'])} 条读数不描述 dist/ 里当前的 PDF"
+        f"（size/mtime 不符：{names}）——本门禁没判，不等于每章都不缩"
+    ]
 
 
 def _relative(path: str) -> str:
@@ -309,15 +404,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    measured = readings()
+    measured, undescribed, ambiguous = readings()
     at_least = floor()
     accepted = accepted_scales()
     files = baseline_rows(measured)
     report = {
         "floor": at_least,
         "editions": sorted({row["edition"] for row in measured}),
+        "undescribed": undescribed,
+        "ambiguous": ambiguous,
         "parts": measured,
         "unplaced": [row for row in measured if row["file"] is None],
+        "pages": page_coverage(measured),
         "accepted": accepted,
         "files": files,
         "falls": scale_falls(measured, accepted, at_least),

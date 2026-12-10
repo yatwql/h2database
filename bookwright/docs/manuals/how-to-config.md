@@ -365,7 +365,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `content_profile` | `baseline` | 内容量以哪一档口径比对 | 换档等于换一把尺子，先重记基线 |
 | `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
 | `ascii_max_cols` | `100` | ASCII 图宽度上限（CJK 记 2 列） | 超宽即失败（`audit/diagrams.py`） |
-| `pdf_part_scale_min` | `0.95` | 一个 chapter part 在交付 PDF 里被印到的最低缩放比例（`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`）；低于它又没记在 `books/<书标识>/baselines/pdf-part-scale.json` 里即失败 | 调高要求更多章节重排（表格是唯一会把整章缩下去的元素类）；调低等于放宽已接受的排版缺陷，棘轮不认 |
+| `pdf_part_scale_min` | `0.95` | 一个 chapter part 在交付 PDF 里被印到的最低缩放比例（`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`）；低于它又没记在 `books/<书标识>/baselines/pdf-part-scale.json` 里即失败。一条读数只对写它的那一版 PDF 有效：state 里的 `size`/`mtime_ns` 与 `dist/` 里当前文件不符时整条不判并说明原因（`_stages._describes`）；每版还会报「记了 N 页 / 全 M 页 · 未归属 K 页」，K 页是 1:1 印或变换读不出的页，本门禁不判 | 调高要求更多章节重排（表格是唯一会把整章缩下去的元素类）；调低等于放宽已接受的排版缺陷，棘轮不认。缺省只写在打包的 `base.json [toolchain]` 里，代码不留第二份字面量 |
 
 ### 2.5 `[toolchain]` PDF 侧开关
 
@@ -409,10 +409,10 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `layout_body_min_px` / `layout_body_max_px` | 推导出的正文字号的上下限（默认 14–16px）；先夹进这个区间，再受纸面约束 |
 | `layout_page_size` / `layout_page_margin` | 纸面尺寸与页边距：竖边距用于 `@page`，左右边距由栏宽反推 |
 | `layout_print_margin_min_mm` | 纸面最小左右边距（默认 16mm）；栏宽放不下时裁到它，不侵占页边 |
-| `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号） |
+| `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号）；该下限也是**按块自缩的地板**：算出来的字号低于它就封底，超宽的那一块按地板印刷，并在构建日志里以「Print fit clamped to the readable floor」点名。缺省只写一份（`lib/_defaults/layout.json` 的 `print` 块），本书在 `base.json [toolchain]` 里写同一个数，两者不一致由测试抓 |
 | `layout_code_min_ratio` | 印刷代码字号不得低于正文字号的这个比例（默认 0.55）；低于它就不缩字号，改为换行 |
 | `layout_print_cells` | 几何解算的目标每行字符数（默认 60）：正文字号由可印宽度 ÷（平均字宽 × 这个数）解出，不看稿件内容 |
-| `layout_print_fit_blocks` | 超宽块按印刷列自缩（打包默认 `false`）：渲染器为每个清单与每张带 colgroup 的表算出「块宽 × 字号 ≤ 印刷栏宽」的字号，以内联 `--print-fit` 交给`@media print`，屏幕侧的字号与横向滚动不变；只缩超宽的那一块，散文与整章保持原字号，不折行、不断词，到 `layout_print_code_min_px` 就不再缩。清单按**字形**量（`lib/_mdutil.py` 的 `print_width_counts`：框线、箭头、CJK 一个 `em`，ASCII 一个等宽步距），不按 `display_width` 的列数——等宽字体没有这些字形，回退字体把它们画成一个 `em` 宽，按列数量会把一张 97 格的图算成 582px 而纸上有 970px。本书写 `1`：主 PDF 856 页、265 个清单与 2 张表带 `--print-fit`（6.32–11.16px）、词中断行 2 处；印刷版 817 页、2 个 part 被缩 |
+| `layout_print_fit_blocks` | 超宽块按印刷列自缩（打包默认 `false`）：渲染器为每个清单与每张带 colgroup 的表算出「块宽 × 字号 + 固定盒 ≤ 印刷栏宽」的字号，以内联 `--print-fit` 交给`@media print`，屏幕侧的字号与横向滚动不变；只缩超宽的那一块，散文与整章保持原字号，不折行、不断词，到 `layout_print_code_min_px` 就封底（封底后仍超宽的那一块记在构建日志里，不静默）。清单按**字形**量（`lib/_mdutil.py` 的 `print_width_counts`：框线、箭头、CJK 一个 `em`，ASCII 一个等宽步距），不按 `display_width` 的列数——等宽字体没有这些字形，回退字体把它们画成一个 `em` 宽，按列数量会把一张 97 格的图算成 582px 而纸上有 970px。表在字形之外还要交出**每列的单元格左右内边距与边框**（`th, td` 的 `padding: 8px 12px` 加 1px 边框，共 26px，取值来自 `render/html_shell.py` 的 `TABLE_CELL_*` 常量并按该列所占份额换算到整表宽度）——不交这笔，文字刚好填满栏宽的表仍会被自己的内边距顶出纸面。本书写 `1`：主 PDF 856 页、265 个清单与 2 张表带 `--print-fit`（6.32–11.16px）、词中断行 2 处；印刷版 817 页、2 个 part 被缩（这些读数取自单元格盒宽计入算式之前，重建后需重记） |
 | `layout_print_wrap` | 超宽块换行（默认 `0` 关）：开启后清单按印刷列折行（`pre-wrap`），`#content` 上的 `overflow-wrap: anywhere` 让散文里的不可断行、表格单元格与内联名也向内断。本书写 `0`：换行把分片缩放从 7 个 part 压到 0，代价是 951 页里 105 页字形断在词中间（`Embedde|d`、`DECIMA|L`），而字形不该为版式让步；按块自缩（`layout_print_fit_blocks`）拿得到宽清单与带 colgroup 的表，拿不到的只剩 auto 布局的表与散文里的长串，本键仍留作清单宽到缩不下去时的退路 |
 | `layout_code_px` / `layout_code_line_height` | 代码块字号与行距；行距写 `0` 表示「与正文一致」 |
 | `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它 |

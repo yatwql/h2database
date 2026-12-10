@@ -238,17 +238,26 @@ TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 LAYOUT, _layout_problems = _layout.Layout.from_mapping(_config.THRESHOLDS)
 FIT_BLOCKS = bool(_layout.print_knob(_config.THRESHOLDS, "layout_print_fit_blocks"))
 PRINT_LISTING_PX = LAYOUT.print_code_px(int(_config.THRESHOLDS.get("ascii_max_cols", 100)))
+# a table cell's fixed horizontal box (padding and border), charged per column by the fit
+PRINT_CELL_BOX_PX = html_shell.TABLE_CELL_BOX_PX
+
+# The blocks that did not fit even at the readable floor: a fit cannot be honoured
+# without dropping below `layout_print_code_min_px`, so each is printed at the floor and
+# listed here. Clamping is the best a block can do on its own — refusing the fit would
+# scale the whole chapter instead — but it is not silent.
+FIT_AT_FLOOR: list[str] = []
 
 
-def _print_fit(cells: float, size_px: float) -> float | None:
+def _print_fit(cells: float, size_px: float, box_px: float = 0.0) -> float | None:
     """The size a table has to print at to stay inside the column, or `None`.
 
     `None` is the answer for every block that fits, and for every block of a book that
     did not ask for fitting — an untouched block keeps the size the stylesheet gives it.
     The table's `cells` come from `_mdtable.fit_cells`, which already counts both faces,
-    so the mono advance is the right per-cell width here.
+    so the mono advance is the right per-cell width here; `box_px` is the cell padding and
+    border the stylesheet adds, which the type size does not scale.
     """
-    return LAYOUT.print_block_fit(cells, size_px) if FIT_BLOCKS else None
+    return LAYOUT.print_block_fit(cells, size_px, box_px) if FIT_BLOCKS else None
 
 
 def _print_fit_text(text: str, size_px: float) -> float | None:
@@ -262,6 +271,11 @@ def _print_fit_text(text: str, size_px: float) -> float | None:
     return LAYOUT.print_fit_for_text(text, size_px) if FIT_BLOCKS else None
 
 
+def _note_fit_at_floor(label: str) -> None:
+    """Record a block the fit had to clamp to the readable floor."""
+    FIT_AT_FLOOR.append(label)
+
+
 def _fit_declaration(size: float) -> str:
     """`--print-fit` for a block the renderer measured as too wide for the column.
 
@@ -271,9 +285,45 @@ def _fit_declaration(size: float) -> str:
     return f"--print-fit:{size:g}px"
 
 
+def _fit_open_tag(tag: int, text: str) -> None:
+    """Rewrite a `<pre>` opening tag with its print size; say so when the floor clamped it.
+
+    A block that fits, and every block of a book that did not ask for fitting, keeps the
+    tag it was opened with.
+    """
+    if not FIT_BLOCKS:
+        return
+    fit = _print_fit_text(text, PRINT_LISTING_PX)
+    if fit is None:
+        return
+    content_parts[tag] = f'<pre data-print-fit style="{_fit_declaration(fit)}"><code>\n'
+    if LAYOUT.print_text_fit_overflows(text, PRINT_LISTING_PX):
+        _note_fit_at_floor(f"清单「{text.strip()[:32]}」")
+
+
 def _table_cells(row: str) -> list[str]:
     """The cells of one row; `\\|` inside a cell is a literal pipe, not a divider."""
     return _mdutil.table_cells(row)
+
+
+def _table_fit(columns: list[list[str]], shares: list[float]) -> tuple[float | None, str]:
+    """The print size this table needs, and the line naming a block the floor clamped.
+
+    A table with no colgroup has no share to check a printed one against, so it keeps the
+    layout the browser gives it; one with shares is fitted by the same rule a listing is,
+    and the width comes from the runs its columns cannot break, plus the fixed padding
+    and border each of those columns spends.
+    """
+    if not shares or not FIT_BLOCKS:
+        return None, ""
+    cells = _mdtable.fit_cells(columns, shares)
+    box = _mdtable.fit_box_px(columns, shares, PRINT_CELL_BOX_PX)
+    size = LAYOUT.body_size_px()
+    fit = _print_fit(cells, size, box)
+    em = cells * LAYOUT.print_mono_advance
+    if fit is None or not LAYOUT.print_fit_overflows(em, size, box):
+        return fit, ""
+    return fit, f"表格（{len(columns)} 列，{fit:g}px）"
 
 
 def _table_html(rows: list[str]) -> str:
@@ -303,10 +353,9 @@ def _table_html(rows: list[str]) -> str:
     ]
     shares = _mdtable.shares_for(columns)
     colgroup = _mdtable.colgroup(columns)
-    # a table with no colgroup has no share to check a printed one against, so it keeps
-    # the layout the browser gives it; one with shares is fitted by the same rule a
-    # listing is, and the width comes from the runs its columns cannot break
-    fit = _print_fit(_mdtable.fit_cells(columns, shares), LAYOUT.body_size_px()) if shares else None
+    fit, clamped = _table_fit(columns, shares)
+    if clamped:
+        _note_fit_at_floor(clamped)
     declarations = ["table-layout:fixed"] if colgroup else []
     if fit is not None:
         declarations.append(_fit_declaration(fit))
@@ -445,9 +494,8 @@ def render_body(body_lines):
         nonlocal pre_open, pre_widest, pre_em
         tag, pre_open = pre_open, None
         widest, pre_widest, pre_em = pre_widest, "", 0.0
-        fit = None if tag is None else _print_fit_text(widest, PRINT_LISTING_PX)
-        if fit is not None and tag is not None:
-            content_parts[tag] = f'<pre data-print-fit style="{_fit_declaration(fit)}"><code>\n'
+        if tag is not None:
+            _fit_open_tag(tag, widest)
         return "</code></pre>\n"
 
     while index < len(lines):
@@ -544,6 +592,7 @@ def _render_settings() -> dict:
         "print_fit_body_px": LAYOUT.body_size_px(),
         "print_fit_advance": LAYOUT.print_mono_advance,
         "print_fit_floor_px": LAYOUT.print_code_min_px,
+        "print_fit_cell_box_px": PRINT_CELL_BOX_PX,
     }
 
 
@@ -921,3 +970,7 @@ print(f"Fence lines: {fence_lines_found}")
 print(f"Unclosed pre at EOF: {in_pre}")
 print(f"Duplicate ids renamed: {renamed_ids}")
 print(f"Chapter fragments: {reused} reused / {rendered} rendered")
+# a block the fit had to clamp is a reading, not a failure: the sheet is asked to hold
+# more than the floor allows, and paper shows it. Named so a redraw can find it.
+for _block in FIT_AT_FLOOR:
+    print(f"Print fit clamped to the readable floor, still over the column: {_block}")

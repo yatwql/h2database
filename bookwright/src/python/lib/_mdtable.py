@@ -101,6 +101,23 @@ def shares_for(columns: list[list[str]]) -> list[float]:
     return column_shares(columns, low, high)
 
 
+def _widest_column(columns: list[list[str]], shares: list[float]) -> tuple[float, float]:
+    """(how wide the table is in cells, the share of the column that decides it).
+
+    Both numbers come from one pass so the fit and the box it charges are read off the
+    same column: `fit_cells` scales the run by `100 / share`, and `fit_box_px` has to
+    scale the cell's fixed box by the same factor.
+    """
+    widest = 0.0
+    deciding = 100.0
+    for column, share in zip(columns, shares, strict=False):
+        run = max((_mdutil.unbreakable_width(cell) for cell in column), default=1)
+        need = run * 100.0 / max(0.1, share)
+        if need > widest:
+            widest, deciding = need, share
+    return widest, deciding
+
+
 def fit_cells(columns: list[list[str]], shares: list[float]) -> float:
     """How wide the table is in cells of the printed column, judged by its shares.
 
@@ -108,15 +125,25 @@ def fit_cells(columns: list[list[str]], shares: list[float]) -> float:
     `run * 100 / share` cells of the whole table to stay on one line; the table is as
     narrow as its greediest column asks for. The same number serves a listing's fit —
     `cells * advance * size <= column` — so a table shrinks by the one rule a listing
-    does. Cell padding is fixed pixels inside that share and is left out of the budget:
-    a cell is charged for its text only, and `print_mono_advance` already errs towards
-    the wide side.
+    does. This is the text only: the cell box the stylesheet adds is `fit_box_px`, and
+    the fit charges the two together.
     """
-    widest = 0.0
-    for column, share in zip(columns, shares, strict=False):
-        run = max((_mdutil.unbreakable_width(cell) for cell in column), default=1)
-        widest = max(widest, run * 100.0 / max(0.1, share))
-    return widest
+    return _widest_column(columns, shares)[0]
+
+
+def fit_box_px(columns: list[list[str]], shares: list[float], cell_box_px: float) -> float:
+    """The fixed pixels the table spends on the column that decides the fit.
+
+    A padded cell is `run * advance * size + box` wide inside its share, so the table
+    needs `(run * advance * size + box) * 100 / share`; the box therefore reaches the
+    whole table's width scaled exactly as the cells are. Without it a table whose text
+    fills the column still overflowed by its padding — the fit said it fitted and the
+    cell left the page.
+    """
+    widest, share = _widest_column(columns, shares)
+    if not widest:
+        return 0.0
+    return float(cell_box_px) * 100.0 / max(0.1, share)
 
 
 def colgroup(columns: list[list[str]]) -> str:

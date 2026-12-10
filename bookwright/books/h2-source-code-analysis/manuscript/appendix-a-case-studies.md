@@ -213,7 +213,7 @@ for (int i = 0; i < indexes.size(); i++) {
 }
 ```
 
-`TableFilter.getBestPlanItem()` 管的是索引选择：逐个索引调 `getCost(session, masks, filters, …)`，把代价最小的那个与代价一起留在 `bestIndex`、`bestCost` 里。
+`TableFilter.getBestPlanItem()` 管的是索引选择：它先把 `indexConditions` 折算成每列一个掩码，再交给 `Table.getBestPlanItem()`。真正遍历 `getIndexes()`、逐个索引调 `index.getCost(session, masks, filters, filter, sortOrder, allColumnsSet, isSelectCommand)` 的是后者，它把最便宜的那份留在同一个 `PlanItem` 里（`item.cost` 配 `item.setIndex(index)`）。回到 `TableFilter` 之后，代价按 `indexConditions` 的条数打折；没有索引条件时，再与扫描索引候选 `item1` 比一轮；有 join 则把子计划代价乘进去。方法返回的就是这个 `PlanItem`。
 
 如图 A-3 所示，三种候选的代价矩阵呈数量级差距。代价模型是乘法复合：
 `rowCount × selectivity × ioWeight + lookupCost`。其中 `selectivity` 由
@@ -365,7 +365,7 @@ else hitNonResident(e);                 // 历史栈命中 → 升级
 return e.value;
 ```
 
-`CacheLongKeyLIRS.get()` 先用 `find(key)` 取条目，未命中直接返回 `null`，热条目计一次 hit 后 `access()` 提位，非热条目交给 `hitNonResident()` 判断能否升级。
+`CacheLongKeyLIRS.get(long)` 先把 key 哈希到某个 `Segment`，用 `find(key, hash)` 取出条目，再交给 `Segment.get(e)`：条目不存在或已是非驻留、取不到值，就累加一次 `misses` 并返回 `null`；取到值则累加 `hits` 并调用 `access(e)`。`access()` 按 `isHot()` 分两路——热情条目离栈顶超过 `stackMoveDistance` 才被移回栈顶；冷条目若还在栈上，就此升级为热，`convertOldestHotToCold()` 把栈尾那条热情条目移下栈、放进队列降为冷。
 
 如图 A-6 所示，等值点查只触碰三个 Page。它对扫描型负载常见的"短期高频
 访问无未来"模式天然抗污染——这正是 LIRS 相对 LRU 的核心优势

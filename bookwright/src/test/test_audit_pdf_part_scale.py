@@ -64,6 +64,18 @@ def part(name: str, scale: float, pages: int = 3) -> dict:
     }
 
 
+def write_pdf(path: str, pages: int) -> None:
+    """A real PDF of blank pages: the gate reads its page count off the file."""
+    from pypdf import PdfWriter  # noqa: PLC0415 - only a delivered fixture needs one
+
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=595, height=842)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        writer.write(handle)
+
+
 class PdfPartScaleCase(unittest.TestCase):
     """A two-chapter book whose state file records the parts the renderer shrank."""
 
@@ -81,10 +93,33 @@ class PdfPartScaleCase(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
 
-    def delivered(self, *parts: dict, edition: str = "test-book.pdf") -> None:
-        """Write the state entry one render leaves: only the parts it shrank."""
-        payload = {"editions": {edition: {"parts": list(parts)}}}
-        self.write("data/state/pdf-part-scale.json", json.dumps(payload, ensure_ascii=False))
+    def delivered(self, *parts: dict, edition: str = "test-book.pdf", pages: int = 10) -> None:
+        """Write the artifact and the state entry one render leaves for it.
+
+        The entry carries the PDF's size and mtime, because that is how the gate knows a
+        reading describes the file in `dist/`; a fixture without it would be a reading of
+        some other build.
+        """
+        write_pdf(os.path.join(self.root, "dist", edition), pages)
+        stamp = os.stat(os.path.join(self.root, "dist", edition))
+        path = "data/state/pdf-part-scale.json"
+        try:
+            with open(os.path.join(self.root, path), encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, ValueError):
+            payload = {"editions": {}}
+        payload["editions"][edition] = {
+            "parts": list(parts),
+            "size": stamp.st_size,
+            "mtime_ns": stamp.st_mtime_ns,
+        }
+        self.write(path, json.dumps(payload, ensure_ascii=False))
+
+    def rebuilt(self, *, edition: str = "test-book.pdf", pages: int = 10) -> None:
+        """A later build rewrote the PDF: the recorded reading is now about the old file."""
+        path = os.path.join(self.root, "dist", edition)
+        write_pdf(path, pages + 3)
+        os.utime(path, (1_000_000_000, 1_000_000_000))
 
     def accept(self, counts: dict[str, dict]) -> None:
         payload = {
@@ -208,6 +243,89 @@ class NeverDeliveredTest(PdfPartScaleCase):
         self.assertIn("[skip]", proc.stdout)
         self.assertIn("pdf-part-scale.json", proc.stdout)
 
+    def test_the_skip_does_not_read_as_health(self):
+        # no reading is not evidence that every chapter prints at 1:1
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertIn("本门禁没判", proc.stdout)
+        self.assertNotIn("本书还没交付过", proc.stdout)
+
+
+class DescribedArtifactTest(PdfPartScaleCase):
+    """A reading is judged only when it describes the PDF that is on disk now."""
+
+    def test_an_entry_the_current_pdf_does_not_describe_is_not_judged(self):
+        # the recorded part would fail the floor; the reading is of another build, so
+        # failing this one on it would judge a file nobody measured
+        self.delivered(part("第2章 乙", 0.6))
+        self.rebuilt()
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["falls"], [])
+        self.assertEqual(report["editions"], [])
+        self.assertEqual([row["edition"] for row in report["undescribed"]], ["test-book.pdf"])
+
+    def test_a_stale_reading_is_named_in_the_skip(self):
+        self.delivered(part("第2章 乙", 0.6))
+        self.rebuilt()
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("[skip]", proc.stdout)
+        self.assertIn("test-book.pdf", proc.stdout)
+        self.assertIn("size/mtime", proc.stdout)
+        self.assertIn("本门禁没判", proc.stdout)
+
+    def test_one_stale_edition_does_not_hide_the_one_that_describes(self):
+        # the print edition was rebuilt after its reading; the main edition's reading
+        # still describes its file and is judged — the stale one is said out loud
+        self.delivered(part("第2章 乙", 0.94), edition="test-book-print.pdf", pages=8)
+        self.delivered(part("第2章 乙", 0.99))
+        self.rebuilt(edition="test-book-print.pdf", pages=8)
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["editions"], ["test-book.pdf"])
+        self.assertEqual([row["edition"] for row in report["undescribed"]], ["test-book-print.pdf"])
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertNotIn("[skip]", proc.stdout)
+        self.assertIn("未判：test-book-print.pdf", proc.stdout)
+
+    def test_the_pages_the_readings_do_not_cover_are_counted(self):
+        # 3 of the file's 10 pages read at the recorded scale: the other 7 print at
+        # 1:1 or had no readable transform, and the gate has to say how many there are
+        self.delivered(part("第2章 乙", 0.94), pages=10)
+        code, report = self.gate()
+        self.assertEqual(code, 1, report)  # the part itself is below the floor
+        coverage = report["pages"][0]
+        self.assertEqual(coverage["reported"], 3)
+        self.assertEqual(coverage["total"], 10)
+        self.assertEqual(coverage["unattributed"], 7)
+
+    def test_the_coverage_line_names_the_unattributed_pages(self):
+        self.delivered(part("第2章 乙", 0.94), pages=10)
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertIn("未归属 7 页", proc.stdout)
+        self.assertIn("3 页 / 全 10 页", proc.stdout)
+
+
+class AmbiguousHeadingTest(PdfPartScaleCase):
+    """A first heading two files declare places no reading, and says so."""
+
+    def test_an_ambiguous_first_heading_is_reported(self):
+        self.write("data/manuscript/ch2-test.md", "# 第1章 甲\n\n另一章也叫这个名字。\n")
+        self.delivered(part("第1章 甲", 0.6))
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(len(report["ambiguous"]), 1)
+        self.assertIn("ch1-test.md", report["ambiguous"][0])
+        self.assertIn("ch2-test.md", report["ambiguous"][0])
+        # the reading is still reported, as one that could not be placed
+        self.assertEqual([row["part"] for row in report["unplaced"]], ["第1章 甲"])
+
+    def test_the_ambiguous_heading_is_named_in_the_reading(self):
+        self.write("data/manuscript/ch2-test.md", "# 第1章 甲\n\n另一章也叫这个名字。\n")
+        self.delivered(part("第1章 甲", 0.6))
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertIn("首行标题重名", proc.stdout)
+
 
 class BaselineWriteTest(PdfPartScaleCase):
     """`--update-baseline` records what was measured, and only in the tightening direction."""
@@ -237,6 +355,28 @@ class BaselineWriteTest(PdfPartScaleCase):
         self.assertIn("0.6667", report["refusals"][0])
         # the file on disk still holds the depth the book accepted
         self.assertEqual(self.recorded()["files"]["ch2-test.md"]["worst"], 0.8)
+
+    def test_it_refuses_to_write_an_empty_ratchet(self):
+        # nothing measured: every chapter prints at 1:1, or the reading describes
+        # another build. Either way an empty file says "no backlog", which this run
+        # does not know.
+        code, report = self.gate("--update-baseline")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["baseline_path"], "")
+        self.assertEqual(len(report["refusals"]), 1)
+        self.assertFalse(
+            os.path.isfile(os.path.join(self.root, "data/baselines/pdf-part-scale.json"))
+        )
+
+    def test_a_stale_reading_is_not_recorded_either(self):
+        self.delivered(part("第2章 乙", 0.6667))
+        self.rebuilt()
+        code, report = self.gate("--update-baseline")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["baseline_path"], "")
+        self.assertFalse(
+            os.path.isfile(os.path.join(self.root, "data/baselines/pdf-part-scale.json"))
+        )
 
 
 if __name__ == "__main__":

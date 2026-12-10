@@ -66,6 +66,14 @@ PRINT_FIT_CSS = (
     "  table[data-print-fit] th, table[data-print-fit] td { overflow-wrap: normal; }\n"
 )
 
+# One printed table cell's fixed horizontal box: the left and right padding below plus
+# the border on each side. It is pixels, not `em`, so it does not shrink with the type —
+# the print fit has to charge it separately from the text (`Layout.print_block_fit`),
+# and the number lives here, beside the rule that sets it, so the two cannot disagree.
+TABLE_CELL_PAD_X_PX = 12
+TABLE_CELL_BORDER_X_PX = 1
+TABLE_CELL_BOX_PX = 2 * (TABLE_CELL_PAD_X_PX + TABLE_CELL_BORDER_X_PX)
+
 STYLE = r"""
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { min-height: 100vh; }
@@ -325,7 +333,7 @@ pre code { background: none; padding: 0; color: inherit; display: block; }
 #chapter-nav .nav-title { font-weight: 500; }
 
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th, td { border: @TABLE_CELL_BORDER@; padding: 8px @TABLE_CELL_PAD_X@; text-align: left; }
 table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
 th { background: #1565C0; color: white; font-weight: 600; position: sticky; top: 0; }
 tr:nth-child(even) { background: #f9f9f9; }
@@ -416,7 +424,9 @@ li { margin: 0.3em 0; }
   pre { font-size: 10px; }
   @page { size: A4; margin: 24mm 20mm; }
 }
-"""
+""".replace("@TABLE_CELL_BORDER@", f"{TABLE_CELL_BORDER_X_PX}px solid #ddd").replace(
+    "@TABLE_CELL_PAD_X@", f"{TABLE_CELL_PAD_X_PX}px"
+)
 
 
 # The font stack is resolved from what this host actually has (see render/fonts):
