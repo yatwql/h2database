@@ -37,30 +37,31 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-1 -->
+<!-- 示意：一次等值点查跨 JDBC、Session、Parser、Optimizer、B-Tree、LIRS、FileStore 的执行轨迹汇总 -->
   时间轴 ──►       准备阶段                     执行阶段
   ┌──────────┐  ┌────────────────────┐  ┌───────────────────────┐
-  │  JDBC    │  │ executeQuery(sql)  │  │ rs.next() / getInt()   │
-  │          │  │  ↓ prepareCommand  │  │  ↑ JdbcResultSet 包装  │
+  │  JDBC    │  │ executeQuery(sql)  │  │ rs.next() / getInt()  │
+  │          │  │  ↓ prepareCommand  │  │  ↑ JdbcResultSet 包装 │
   └────┬─────┘  └──────────┬─────────┘  └───────────▲───────────┘
        │                   │                        │
        ▼                   ▼                        │
   ┌──────────┐  ┌────────────────────┐  ┌───────────┴───────────┐
-  │ Session  │  │ prepareLocal()     │  │ lock() / unlock()      │
-  │ Local    │  │  查询缓存检查       │  │ checkParameters()      │
+  │ Session  │  │ prepareLocal()     │  │ lock() / unlock()     │
+  │ Local    │  │  查询缓存检查      │  │ checkParameters()     │
   └────┬─────┘  └──────────┬─────────┘  └───────────▲───────────┘
        │                   │                        │
        ▼                   ▼                        │
   ┌──────────┐  ┌────────────────────┐              │
   │ Parser   │  │ tokenize()         │              │
   │          │  │  parseSelect()     │              │
-  │          │  │  → Select 节点      │              │
+  │          │  │  → Select 节点     │              │
   └────┬─────┘  └──────────┬─────────┘              │
        │                   │                        │
        ▼                   ▼                        │
   ┌──────────┐  ┌────────────────────┐              │
   │ Optimizer│  │ optimize()         │              │
-  │          │  │  cost = rows*N+...  │              │
-  │          │  │  PlanItem 选定      │              │
+  │          │  │  cost = rows*N+... │              │
+  │          │  │  PlanItem 选定     │              │
   └────┬─────┘  └──────────┬─────────┘              │
        │                   │                        │
        ▼                   ▼                        │
@@ -79,13 +80,13 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
        ▼                                         ▼
   ┌────────────────┐                ┌──────────────────────────┐
   │CacheLongKeyLIRS│                │ CacheLongKeyLIRS.get(pos)│
-  │                │                │  hot/cold 队列状态变更    │
+  │                │                │  hot/cold 队列状态变更   │
   └────┬───────────┘                └────────────┬─────────────┘
        │ miss                                    │ hit
        ▼                                         ▼
   ┌──────────┐                      ┌──────────────────────────┐
   │FileStore │                      │ readFully(ByteBuffer)    │
-  │          │                      │  Chunk 解压 → Page 反序列化│
+  │          │                      │Chunk 解压 → Page 反序列化│
   └──────────┘                      └──────────────────────────┘
 ```
 
@@ -191,6 +192,7 @@ public Command prepareCommand(String sql) {
 
 ```text
 <!-- 围栏 appendix-a:A-2 -->
+<!-- 示意：`id = 42` 在 Select 里的表达式树骨架（列引用、字面量、条件挂点），跨多个类型 -->
                                Select(root)
                                      │
            ┌─────────────────────────┼────────────────────────┐
@@ -419,6 +421,7 @@ int binarySearch(K key) {
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-4 -->
+<!-- 示意：键 42 在三层 B-Tree 中的下降路径（键值与页编号均为示例） -->
        Root (NonLeaf, level 2)
        ┌─────────────────────────┐
        │ keys: [200, 400, 600]   │
@@ -436,7 +439,7 @@ int binarySearch(K key) {
        Leaf (level 0)
        ┌─────────────────────────┐
        │ keys: [10,20,30,42,48]  │
-       │ values: [r10,r20,...,r48]│
+       │values: [r10,r20,...,r48]│
        └─────────────────────────┘
                 ▲
                 │ binarySearch → idx=3
@@ -453,10 +456,11 @@ int binarySearch(K key) {
 
 ```text
 <!-- 围栏 appendix-a:A-5 -->
+<!-- 示意：Page Pointer 64 位的字段位宽划分（chunkId、offset、length、type） -->
   bit  63        32 31      8 7      1 0
        ┌───────────┬──────────┬───────┬─┐
        │ chunkId   │  offset  │length │T│
-       │ 32 位     │   24 位   │  6 位 │1│
+       │ 32 位     │   24 位  │  6 位 │1│
        └─────┬─────┴────┬─────┴───┬───┴─┘
              │          │         │   └── type: 0=Leaf 1=NonLeaf
              │          │         └────── length: 解压后块长度桶号
@@ -561,6 +565,7 @@ public V get(long key) {
 
 ```text
 <!-- 围栏 appendix-a:A-6 -->
+<!-- 示意：三次 get 命中 LIRS 时栈与队列的迁移、降级与驱逐 -->
   访问序列：Root → Inner → Leaf （三次 get）
   ─────────────────────────────────────────────────────────
   初态       Stack: [P9, P8, P7]      Queue: [Q3, Q2, Q1]
@@ -1060,6 +1065,7 @@ synchronized wait）。
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-11 -->
+<!-- 示意：CAS 提交前后事务可见性翻转的时刻对照 -->
    BackgroundWriterThread tick:
    ┌──────────────────────────────────────────────────────┐
    │  hasUnsavedChanges()?                                │
@@ -1071,7 +1077,7 @@ synchronized wait）。
    │         ▼                                            │
    │  storeLock.tryLock()  (非阻塞)                       │
    │         │                                            │
-   │         ├─ FAIL → 留给下一个 tick                     │
+   │         ├─ FAIL → 留给下一个 tick                    │
    │         │                                            │
    │         └─ OK                                        │
    │             │                                        │
@@ -1134,9 +1140,9 @@ A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
 分支（详见 §4.5 二阶段提交支持）。但状态机把它列出便于读者把握全貌。
 
 ```text
-<!-- 围栏 appendix-a:TransactionStore-eb8f6785 -->
+<!-- 围栏 appendix-a:TransactionStore-eded47dd -->
    ┌─────────────────────────────────────────────────────────────────┐
-   │            TransactionStore Transaction 状态机                    │
+   │            TransactionStore Transaction 状态机                  │
    │  (注: 图中箭头标签标注触发动作 / 关键 BitSet 翻转)                  │
    ├─────────────────────────────────────────────────────────────────┤
    │                                                                 │
@@ -1164,11 +1170,11 @@ A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
    │        │   transactions[id]=null    transactions[id]=null       │
    │        │   undoLogs[id].clear()     undoLogs[id].clear()        │
    │        │                                                        │
-   │        │ commit (一阶段, 本案例路径)                              │
+   │        │ commit (一阶段, 本案例路径)                            │
    │        ▼                                                        │
    │   ┌─────────────────┐                                           │
    │   │ committingTx=1  │  ← flipCommittingTransactionsBit(true)    │
-   │   │ (临时子状态)    │                                            │
+   │   │ (临时子状态)    │                                           │
    │   └────────┬────────┘                                           │
    │            │ CommitDecisionMaker 扫完 + RootReference CAS       │
    │            ▼                                                    │
@@ -1177,8 +1183,8 @@ A.2.1 至 A.2.8 八个步骤压缩为四个宏观阶段：OPEN、PREPARED（仅
    │   │ + COMMITTED     │                                           │
    │   └─────────────────┘                                           │
    │                                                                 │
-   │  备注: PREPARED → ROLLED_BACK 在 XA recover 时也成立              │
-   │        (详见 §9.7 TransactionStore 的恢复)                       │
+   │  备注: PREPARED → ROLLED_BACK 在 XA recover 时也成立            │
+   │        (详见 §9.7 TransactionStore 的恢复)                      │
    └─────────────────────────────────────────────────────────────────┘
 ```
 `COMMITTED` 不是终态：当 `transactions[id]` 槽被 `null` 化、
@@ -1260,24 +1266,25 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 
 ```text
 <!-- 围栏 appendix-a:A-12 -->
+<!-- 示意：TransactionStore 事务状态机的状态迁移与回滚分支汇总，跨多个类型 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  崩溃前后进程内存与磁盘状态                                          │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│   崩溃前 (in-flight)            │   崩溃后 (on-disk reality)       │
-│   ─────────────────────────     │   ─────────────────────────       │
-│   内存:                          │   磁盘:                          │
-│     T1, T2, T3 = COMMITTED       │     File Header 0 → Chunk 3      │
-│     T4 = OPEN, 已写 4 条 undo    │     File Header 1 → Chunk 3      │
-│     committingTransactions       │     Chunk 1 (good footer)        │
-│       BitSet = {4}               │     Chunk 2 (good footer)        │
-│     dirty meta map root          │     Chunk 3 (good footer)        │
-│                                  │     Chunk 4 (header+pages,       │
-│   FileChannel 写指针位于         │             FOOTER 字节缺失)     │
-│     Chunk 4 footer 起始处        │                                  │
+│   崩溃前 (in-flight)            │   崩溃后 (on-disk reality)     │
+│   ─────────────────────────     │   ─────────────────────────    │
+│   内存:                          │   磁盘:                       │
+│     T1, T2, T3 = COMMITTED       │     File Header 0 → Chunk 3   │
+│     T4 = OPEN, 已写 4 条 undo    │     File Header 1 → Chunk 3   │
+│     committingTransactions       │     Chunk 1 (good footer)     │
+│       BitSet = {4}               │     Chunk 2 (good footer)     │
+│     dirty meta map root          │     Chunk 3 (good footer)     │
+│                                  │     Chunk 4 (header+pages,    │
+│   FileChannel 写指针位于         │             FOOTER 字节缺失)  │
+│     Chunk 4 footer 起始处        │                               │
 │                                  │   操作系统的 page cache 被丢弃     │
 │  ─────────  电源切断 / kill -9   │   只有 fsync 之前的字节才在盘上   │
-│                                  │                                  │
+│                                  │                               │
 └──────────────────────────────────────────────────────────────────┘
 ```
 **图 A-13: 对比崩溃前后内存与磁盘状态**
@@ -1286,8 +1293,9 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-13 -->
+<!-- 示意：崩溃前后内存状态与磁盘实际内容的对照（事务 T1–T4 为示例） -->
 ┌────────────────────────────────────────────────────────┐
-│  阶段 1: FileStore 重新打开                              │
+│  阶段 1: FileStore 重新打开                            │
 ├────────────────────────────────────────────────────────┤
 │                                                        │
 │   MVStore.open()                               │
@@ -1300,10 +1308,10 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 │       │   └─ 失败 → 抛 MVStoreException（锁已占用）    │
 │       │                                                │
 │       ├─ readStoreHeader()                             │
-│       │   └─ 见 A.3.3                                   │
+│       │   └─ 见 A.3.3                                  │
 │       │                                                │
 │       └─ setLastChunk(...)                             │
-│           └─ 见 A.3.4 / A.3.5                           │
+│           └─ 见 A.3.4 / A.3.5                          │
 │                                                        │
 └────────────────────────────────────────────────────────┘
 ```
@@ -1331,14 +1339,15 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-14 -->
+<!-- 示意：示例数据文件的磁盘字节布局与重启时的读取顺序（offset 与 Chunk 编号为示例） -->
 ┌─────────────────────────────────────────────────────────────────────────┐
-│        磁盘文件字节布局（运行示例：3 个完整 Chunk + 1 个半 Chunk）         │
+│        磁盘文件字节布局（运行示例：3 个完整 Chunk + 1 个半 Chunk）      │
 ├─────────────────────────────────────────────────────────────────────────┤
 │                                                                         │
 │  offset 0x00000000 ┌───────────────────────────────────────┐            │
 │                    │ File Header 0  (block 0, 4 KB)        │            │
 │                    │   H:2,block:N3,blockSize:1000,        │            │
-│                    │   chunk:3,version:3,fletcher:0x91A2..│            │
+│                    │   chunk:3,version:3,fletcher:0x91A2.. │            │
 │  offset 0x00001000 ├───────────────────────────────────────┤  ← 4096    │
 │                    │ File Header 1  (block 1, 4 KB)        │            │
 │                    │   H:2,block:N3,...,version:3,         │            │
@@ -1349,7 +1358,7 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 │                    │   footer fletcher = 0xAED9A4F6 (good) │            │
 │  offset 0x00006000 ├───────────────────────────────────────┤  ← 24576   │
 │                    │ Chunk 2   header | pages | footer ✓   │            │
-│                    │   chunk:2,version:2,fletcher=0x5C... │            │
+│                    │   chunk:2,version:2,fletcher=0x5C...  │            │
 │  offset 0x0000A000 ├───────────────────────────────────────┤  ← 40960   │
 │                    │ Chunk 3   header | pages | footer ✓   │            │
 │                    │   chunk:3,version:3,fletcher=0x91A2.. │            │
@@ -1357,14 +1366,14 @@ A.2 的"提交全链路"推广为"crash + recovery 全链路"。
 │  offset 0x0000F000 ├───────────────────────────────────────┤  ← 61440   │
 │                    │ Chunk 4   header ✓                    │            │
 │                    │ Chunk 4   pages  ✓ (部分写入)         │            │
-│                    │ Chunk 4   footer  ✗ (Fletcher 字段未写)│           │
+│                    │Chunk 4   footer  ✗ (Fletcher 字段未写)│            │
 │  offset 0x00012000 └───────────────────────────────────────┘  ← 73728   │
 │                                                                         │
-│  说明:                                                                   │
-│    * block size = 4096 字节（File Header 的 blockSize:1000_16）          │
+│  说明:                                                                  │
+│    * block size = 4096 字节（File Header 的 blockSize:1000_16）         │
 │    * File Header 双副本严格占据 block 0 / block 1                       │
 │    * Chunk N 的起点 = blockSize × Chunk.block 字段                      │
-│    * Footer 长度 = 128 字节，固定贴在 chunk 末尾                         │
+│    * Footer 长度 = 128 字节，固定贴在 chunk 末尾                        │
 │                                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -1405,24 +1414,24 @@ if (h0.valid && h1.valid) {
 拿到候选 chunk 之后，`FileStore.setLastChunk(Chunk c)` 会从 `c` 的 footer 出发沿 `next` 字段向前扫描，逐个尝试把 next 指向的 chunk 当作"更新的版本"。这个步骤的核心目的是：在 File Header 没有写入最新位置的场景下，仍能找到最新的有效 chunk。
 
 ```text
-<!-- 围栏 appendix-a:File-469f0ab3 -->
+<!-- 围栏 appendix-a:File-60841e1e -->
 ┌────────────────────────────────────────────────────────────┐
-│      next 链扫描（最多 20 跳）                               │
+│      next 链扫描（最多 20 跳）                             │
 ├────────────────────────────────────────────────────────────┤
 │                                                            │
 │   起点 = File Header.chunk = Chunk 3                       │
 │                                                            │
 │   loop ≤ 20:                                               │
-│      读取 candidate.footer                                  │
+│      读取 candidate.footer                                 │
 │        ├─ Fletcher-32 OK?                                  │
-│        │     │                                              │
+│        │     │                                             │
 │        │     ├── YES → accept candidate, 跳到 next         │
-│        │     │         如果 next 越界或 = 0 → 停止           │
-│        │     │                                              │
-│        │     └── NO  → reject candidate, 回退到上一已知好   │
-│        │                的 chunk，停止                      │
-│        │                                                    │
-│        └─ 跳数 == 20?                                       │
+│        │     │         如果 next 越界或 = 0 → 停止         │
+│        │     │                                             │
+│        │     └── NO  → reject candidate, 回退到上一已知好  │
+│        │                的 chunk，停止                     │
+│        │                                                   │
+│        └─ 跳数 == 20?                                      │
 │              └── YES → 强制停止（详见 §9.6.3 next 上限）   │
 │                                                            │
 └────────────────────────────────────────────────────────────┘
@@ -1431,6 +1440,7 @@ if (h0.valid && h1.valid) {
 
 ```text
 <!-- 围栏 appendix-a:A-16 -->
+<!-- 示意：Chunk footer 的文本协议格式（各字段值为示例占位） -->
 chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 ```
 
@@ -1446,35 +1456,35 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 引擎读取 footer 后，先按文本协议解析得到 `chunk`、`block`、`version`。它再对 footer 自身（除 fletcher 字段外）计算 Fletcher-32 并与字段值比较。任一不一致都视为校验失败。
 
 ```text
-<!-- 围栏 appendix-a:Chunk-c7cc824f -->
+<!-- 围栏 appendix-a:Chunk-84941c5a -->
 ┌──────────────────────────────────────────────────────────────┐
-│   Chunk Footer 校验决策树                                     │
+│   Chunk Footer 校验决策树                                    │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
-│   读取 footer (128 B, 末端贴齐 chunk 末尾)                    │
+│   读取 footer (128 B, 末端贴齐 chunk 末尾)                   │
 │         │                                                    │
 │         ▼                                                    │
-│   parseKeyValue("chunk:..,block:..,version:..,fletcher:..") │
+│   parseKeyValue("chunk:..,block:..,version:..,fletcher:..")  │
 │         │                                                    │
 │         ▼                                                    │
-│   字段缺失 / 非法整数?                                        │
+│   字段缺失 / 非法整数?                                       │
 │       ├── YES → REJECT (异常分支)                            │
 │       └── NO                                                 │
-│              │                                                │
-│              ▼                                                │
+│              │                                               │
+│              ▼                                               │
 │       computed = Fletcher32(footer 除 fletcher 字段外)       │
-│       claimed  = 解析得到的 fletcher                          │
-│              │                                                │
-│              ▼                                                │
-│       computed == claimed ?                                   │
-│              ├── YES → ACCEPT (正常分支)                      │
+│       claimed  = 解析得到的 fletcher                         │
+│              │                                               │
+│              ▼                                               │
+│       computed == claimed ?                                  │
+│              ├── YES → ACCEPT (正常分支)                     │
 │              │         lastChunk = this chunk                │
-│              │         读取 chunk header 中的 root, layout    │
-│              │                                                │
-│              └── NO  → REJECT (异常分支)                      │
+│              │         读取 chunk header 中的 root, layout   │
+│              │                                               │
+│              └── NO  → REJECT (异常分支)                     │
 │                        lastChunk = 前一已 accept 的 chunk    │
 │                        Chunk 4 的 header / pages 全部丢弃    │
-│                        (它们尚未提交)                          │
+│                        (它们尚未提交)                        │
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -1484,29 +1494,30 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-17 -->
+<!-- 示意：layoutMap 中 mapId → rootPos 的映射示例及其回填顺序，跨多个类型 -->
 ┌──────────────────────────────────────────────────────────────────┐
-│   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                       │
+│   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                     │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │   layoutMap (来自 Chunk 3 header)                                │
-│      ┌─────────────────────────────────┐                          │
-│      │ key=1  → rootPos(chunk=3, ...) │ metaMap                  │
-│      │ key=2  → rootPos(chunk=3, ...) │ users 表的主索引          │
-│      │ key=3  → rootPos(chunk=2, ...) │ users.idx_email         │
-│      │ key=N  → rootPos(chunk=K, ...) │ ...                       │
-│      └─────────────────────────────────┘                          │
-│              │                                                    │
-│              ▼                                                    │
+│      ┌─────────────────────────────────┐                         │
+│      │ key=1  → rootPos(chunk=3, ...)  │ metaMap                 │
+│      │ key=2  → rootPos(chunk=3, ...)  │ users 表的主索引        │
+│      │ key=3  → rootPos(chunk=2, ...)  │ users.idx_email         │
+│      │ key=N  → rootPos(chunk=K, ...)  │ ...                     │
+│      └─────────────────────────────────┘                         │
+│              │                                                   │
+│              ▼                                                   │
 │   for each (mapId, rootPos):                                     │
 │      MVMap m = openMap(mapId)                                    │
 │      m.setRootPos(getRootPos(mapId), version)                    │
 │         └─ readOrCreateRootPage → readPage → Page.read           │
-│              │                                                    │
-│              ▼                                                    │
-│   metaMap 中扫描 "undoLog.*" 名前缀                               │
-│      ├── 找到 ".undoLog.4"  → T4 状态 = OPEN                      │
-│      ├── 找到 ".undoLog.3"  → 不存在 (commit 后已清理)             │
-│      └── 找到 ".undoLog-X"  → COMMITTED 但未清理 (本例无)         │
+│              │                                                   │
+│              ▼                                                   │
+│   metaMap 中扫描 "undoLog.*" 名前缀                              │
+│      ├── 找到 ".undoLog.4"  → T4 状态 = OPEN                     │
+│      ├── 找到 ".undoLog.3"  → 不存在 (commit 后已清理)           │
+│      └── 找到 ".undoLog-X"  → COMMITTED 但未清理 (本例无)        │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -1531,16 +1542,16 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:834-845 -->
 省略：decisionMaker、transactionId（Transaction.rollback、RollbackDecisionMaker.decide 各见其文件）
 ┌────────────────────────────────────────────────────────────────────┐
-│        恢复期未完成事务处理时序图                                     │
+│        恢复期未完成事务处理时序图                                  │
 ├────────────────────────────────────────────────────────────────────┤
 │                                                                    │
 │  TransactionStore.open()                                           │
 │        │                                                           │
-│        ├─ 扫描 metaMap → 发现 ".undoLog.4"                          │
-│        │     suffix = "."  → T4 = OPEN                              │
+│        ├─ 扫描 metaMap → 发现 ".undoLog.4"                         │
+│        │     suffix = "."  → T4 = OPEN                             │
 │        │                                                           │
 │        ├─ registerTransaction(id=4, status=OPEN)                   │
-│        │     └─ 重建 Transaction 对象, status = STATUS_OPEN         │
+│        │     └─ 重建 Transaction 对象, status = STATUS_OPEN        │
 │        │                                                           │
 │        ├─ 调用 t4.rollback()                                       │
 │        │     └─ Transaction.java:561                               │
@@ -1549,7 +1560,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │        │                                                           │
 │        ├─ TransactionStore.rollbackTo()                            │
 │        │     └─ TransactionStore.java:824                          │
-│        │     └─ 逆序遍历 undoLog[4]:                                │
+│        │     └─ 逆序遍历 undoLog[4]:                               │
 │        │           for logId = max-1 .. 0:                         │
 │        │              undoKey = (4 << 40) | logId                  │
 │        │              undoLog.operate(undoKey, null, RDM)          │
@@ -1562,10 +1573,10 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │        │                                                           │
 │        ├─ undoLog[4].clear()                                       │
 │        │                                                           │
-│        └─ 从 metaMap 删除 ".undoLog.4" 条目                          │
+│        └─ 从 metaMap 删除 ".undoLog.4" 条目                        │
 │                                                                    │
 │   注:committingTransactions BitSet 是 in-memory 的, 重建为空集     │
-│       (详见 §9.7.6: BitSet 不持久化)                                │
+│       (详见 §9.7.6: BitSet 不持久化)                               │
 │                                                                    │
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -1588,21 +1599,21 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 <!-- 源：org/h2/mvstore/RandomAccessStore.java:348-384 -->
 省略：deadChunks、start、length、validateFileLength
 ┌────────────────────────────────────────────────────────────┐
-│   阶段 6: FreeSpaceBitSet 重算                              │
+│   阶段 6: FreeSpaceBitSet 重算                             │
 ├────────────────────────────────────────────────────────────┤
 │                                                            │
 │   freeSpace = new FreeSpaceBitSet(2, BLOCK_SIZE)           │
-│   // block 0,1 被 File Header 双副本永久占用                │
+│   // block 0,1 被 File Header 双副本永久占用               │
 │                                                            │
 │   for chunk in metaMap.chunks:                             │
 │      freeSpace.markUsed(chunk.block, chunk.len)            │
 │                                                            │
-│   // 异常分支补充:                                          │
-│   if (Chunk 4 字节区间存在但已 reject):                     │
-│      // 不 mark used → 该区间在 BitSet 中保持 free          │
-│      // 下次 commit 时可被覆盖                               │
+│   // 异常分支补充:                                         │
+│   if (Chunk 4 字节区间存在但已 reject):                    │
+│      // 不 mark used → 该区间在 BitSet 中保持 free         │
+│      // 下次 commit 时可被覆盖                             │
 │                                                            │
-│   // 此时 freeSpace 反映了真实的"活字节"分布                │
+│   // 此时 freeSpace 反映了真实的"活字节"分布               │
 │                                                            │
 └────────────────────────────────────────────────────────────┘
 ```
@@ -1625,19 +1636,19 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 另一个值得展开的设计细节是"Chunk 4 的字节并没有被物理覆盖"。在异常分支下，恢复流程把 Chunk 4 占用的 block 区间标记为 free。但恢复流程并不会主动 zero-fill 这些字节。这意味着如果进一步发生第二次崩溃，磁盘上仍然存在三类数据：完整的 File Header 双副本、Chunk 1～3 的有效字节、Chunk 4 的"幽灵字节"。第二次重启时，next 链扫描会再次拒绝 Chunk 4。恢复结果与本次相同——这种**确定性 + 幂等性**的组合是 H2 恢复机制最重要的工程性质（详见 §9.7.5 决策树）。
 
 ```text
-<!-- 围栏 appendix-a:File-f3f88997 -->
+<!-- 围栏 appendix-a:File-2624a4d5 -->
 ┌──────────────────────────────────────────────────────────────────┐
-│        恢复决策汇总矩阵                                            │
+│        恢复决策汇总矩阵                                          │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │   场景                  │ 触发的检测      │ 恢复动作      │ 数据丢失 │
 │   ─────────────────────┼───────────────┼─────────────┼─────────  │
-│   File Header 1 损坏   │ block 0 校验失败│ 选 block 1  │ 无         │
-│   File Header 2 损坏   │ block 1 校验失败│ 选 block 0  │ 无         │
+│   File Header 1 损坏   │ block 0 校验失败│ 选 block 1  │ 无      │
+│   File Header 2 损坏   │ block 1 校验失败│ 选 block 0  │ 无      │
 │   两 Header 都损坏     │ 两次校验失败    │ 末尾扫描     │ 取决末尾   │
-│   Chunk N footer 损坏  │ Fletcher 不匹配 │ 回退 Chunk N-1│ Chunk N  │
+│   Chunk N footer 损坏  │ Fletcher 不匹配 │ 回退 Chunk N-1│Chunk N│
 │   Chunk N header 损坏  │ 字段解析失败    │ 跳过 Chunk N │ Chunk N    │
-│   未完成事务           │ undoLog.<id>.   │ rollback    │ T 的修改  │
+│   未完成事务           │ undoLog.<id>.   │ rollback    │ T 的修改│
 │   未清理已提交事务      │ undoLog-<id>-   │ commit 重做  │ 无         │
 │   FreeSpaceBitSet 误差 │ 重新扫描        │ 全量重建     │ 无         │
 │                                                                  │

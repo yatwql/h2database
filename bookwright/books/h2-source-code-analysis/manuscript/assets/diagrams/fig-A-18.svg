@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="637" height="632" viewBox="0 0 637 632">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="612" height="632" viewBox="0 0 612 632">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌────────────────────────────────────────────────────────────────────┐</text>
 <text x="12" y="40">│</text>
 <text x="87.6" y="40">恢复期未完成事务处理时序图</text>
-<text x="616.8" y="40">│</text>
+<text x="591.6" y="40">│</text>
 <text x="12" y="56">├────────────────────────────────────────────────────────────────────┤</text>
 <text x="12" y="72">│</text>
 <text x="591.6" y="72">│</text>
@@ -21,7 +21,7 @@
 <text x="222" y="120">→</text>
 <text x="238.8" y="120">发现</text>
 <text x="280.8" y="120">".undoLog.4"</text>
-<text x="600" y="120">│</text>
+<text x="591.6" y="120">│</text>
 <text x="12" y="136">│</text>
 <text x="87.6" y="136">│</text>
 <text x="138" y="136">suffix</text>
@@ -31,7 +31,7 @@
 <text x="272.4" y="136">T4</text>
 <text x="297.6" y="136">=</text>
 <text x="314.4" y="136">OPEN</text>
-<text x="600" y="136">│</text>
+<text x="591.6" y="136">│</text>
 <text x="12" y="152">│</text>
 <text x="87.6" y="152">│</text>
 <text x="591.6" y="152">│</text>
@@ -49,7 +49,7 @@
 <text x="356.4" y="184">status</text>
 <text x="415.2" y="184">=</text>
 <text x="432" y="184">STATUS_OPEN</text>
-<text x="600" y="184">│</text>
+<text x="591.6" y="184">│</text>
 <text x="12" y="200">│</text>
 <text x="87.6" y="200">│</text>
 <text x="591.6" y="200">│</text>
@@ -92,7 +92,7 @@
 <text x="138" y="328">└─</text>
 <text x="163.2" y="328">逆序遍历</text>
 <text x="238.8" y="328">undoLog[4]:</text>
-<text x="600" y="328">│</text>
+<text x="591.6" y="328">│</text>
 <text x="12" y="344">│</text>
 <text x="87.6" y="344">│</text>
 <text x="188.4" y="344">for</text>
@@ -172,7 +172,7 @@
 <text x="205.2" y="536">删除</text>
 <text x="247.2" y="536">".undoLog.4"</text>
 <text x="356.4" y="536">条目</text>
-<text x="608.4" y="536">│</text>
+<text x="591.6" y="536">│</text>
 <text x="12" y="552">│</text>
 <text x="591.6" y="552">│</text>
 <text x="12" y="568">│</text>
@@ -188,7 +188,7 @@
 <text x="129.6" y="584">§9.7.6:</text>
 <text x="196.8" y="584">BitSet</text>
 <text x="255.6" y="584">不持久化)</text>
-<text x="600" y="584">│</text>
+<text x="591.6" y="584">│</text>
 <text x="12" y="600">│</text>
 <text x="591.6" y="600">│</text>
 <text x="12" y="616">└────────────────────────────────────────────────────────────────────┘</text>
