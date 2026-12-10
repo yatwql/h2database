@@ -34,7 +34,7 @@
 #### `plan-45` 图的内容保真：出处、省略行与逐章开启
 **状态**：进行中——`propose` 从图本身点名的成员出发，`--apply` 一并写 `省略：` 行；`provenance_required` 已开 6 章（`ch1-2`、`ch3`、`ch6-1`、`ch6-2`、`ch6-3`、`ch11-12`）且全绿；余下是 5 章 144 张未标注的逐章补标记。
 
-**现状**：`audit/figure_facts.py` 判「图里声明的成员是否还在」，`--report` 现在读作 504 张图：48 有出处、312 示意、144 未标注；未标注集中在 `ch9-10` 73、`ch8` 37、`ch7` 17、`appendix-a` 11、`ch4-5` 6，其余章为 0。示意是已声明的画法（312 张），与「未标注」不是一类，读数与验收都分开计；SVG 那版丢字段、丢整列注解时形状门禁全部放行的风险，在 ascii 图上由 `figure_facts` 与 `figure_members --wide` 接住。
+**现状**：`audit/figure_facts.py` 判「图里声明的成员是否还在」，`--report` 读作 504 张图：48 有出处、312 示意、144 未标注；未标注集中在 `ch9-10` 73、`ch8` 37、`ch7` 17、`appendix-a` 11、`ch4-5` 6，其余章为 0。示意是已声明的画法，与「未标注」不是一类，读数与验收分开计；图里的字段、方法、注解由 `figure_facts` 与 `figure_members --wide` 接住。
 
 **动作**：出处与省略行由 `plan-42` 的 `--regenerate --form ascii` 写在围栏正文里，本项不另造重写逻辑；历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
 
@@ -47,7 +47,7 @@
 #### `plan-47` 代码密度：算法章要落到真实符号上
 **状态**：待办。
 
-**现状**：旧读数（代码占行 7.0%、每千字标识符 2.4／4.9）与今天的量具不可比，两个口径混用会把量具差异读成内容差距。改以 `audit/evidence.py` 的读数为准（符号／千行、坐标／千行）：`ch6-2` 11.0／5.4、`ch6-1` 26.1／24.2、`ch6-3` 12.0／10.9，而 `ch7` 35.7／27.2、`ch3` 32.6／18.3、`appendix-a` 76.7／23.4——三个算法章仍明显偏低，读者难以对照源码；代码围栏行占全章的 62–74%，说明缺的不是代码量，而是「点到真实符号」。
+**现状**：`audit/evidence.py` 的读数（符号／千行、坐标／千行）：`ch6-2` 11.0／5.4、`ch6-1` 26.1／24.2、`ch6-3` 12.0／10.9，而 `ch7` 35.7／27.2、`ch3` 32.6／18.3、`appendix-a` 76.7／23.4——三个算法章明显偏低，读者难以对照源码。代码围栏行占全章的 62–74%，缺的不是代码量，是「点到真实符号」。
 
 **动作**：新增 `audit/code_density.py` 逐章判「代码行占比」「标识符／千字」两条下限（阈值进配置、按当前读数设棘轮）；`core/draft_paragraph.py` 的输入改为 AST 事实包，回稿须带坐标的代码摘录。
 
@@ -62,7 +62,7 @@
 #### `plan-35` 减表：把表格总量压回提出时的量级
 **状态**：待办。
 
-**现状**：表格 80 → **144 张**、表行 651 → **1,213 行**（单表最大 23 行），标准版 **856 页**、印刷版 **817 页**；列宽只在 ≥5 列的表上启用（8 张），页数代价已量过并回退到 5 列门槛。工具链侧的两个方向已收口，剩下的是内容决策：表格是写进去的。
+**现状**：表格 **144 张**、表行 **1,213 行**（单表最大 23 行），标准版 **856 页**、印刷版 **817 页**；列宽只在 ≥5 列的表上启用（8 张）。工具链侧不欠工，剩下的是内容决策：表格是写进去的。
 
 **动作**：逐章列出表格数与表行数，把「键 → 说明」型大表改两列清单或并入正文；`max_table_rows` 超限的 4 张（`ch1-2` 23 行、`ch7` 21 行两张、`ch6-1` 21 行）先处理；`ch6-3` 图 6-93、`ch7` 图 7-8 是图不是数据表，保持原样。
 
@@ -75,7 +75,7 @@
 #### `plan-43` 图的版式、线条与字体：按印刷技术书重做
 **状态**：待办。
 
-**现状**：可读性底线已修（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁），但标签仍是等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分，与已出版技术书的插图规范仍有差距。
+**现状**：可读性底线已达标（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；与已出版技术书的插图规范仍差在标签：等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分。
 
 **动作**：标签改无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`／`Noto Sans CJK SC`，生成时 `fc-match` 探测并回落报告）；按字数换行、框宽自适应、留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只留给 ASCII 派生图。
 
@@ -88,7 +88,7 @@
 #### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
 **状态**：待办。
 
-**现状**：`rf-211` 保留 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产以便「一行切换」，代价是文本重复度／密度指标全被它污染（重复 16-gram 的 1957 条几乎都来自这些路径），读者也看不到它们。
+**现状**：手稿里有 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产，是为「一行切换」留的（登记在 `rf-211`）；代价是文本重复度／密度指标全被它污染（重复 16-gram 的 1957 条几乎都来自这些路径），读者也看不到它们。
 
 **动作**：把图片引用与 ascii 备选体分文件存放（或构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
 
@@ -118,7 +118,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）。`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书：HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB／850 页、印刷版 +1 页（823），`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。未决两条：①载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，这两条不定，写再多生成器也只是换一种 ASCII；②按画法（结构重画 vs 逐字矢量化）定铺开的规模上限。已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB／850 页、印刷版 +1 页（823），`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法（结构重画 vs 逐字矢量化）的铺开规模上限也没定；已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围；「四项读数不过就停在试点」的判据见 `design.md` §6.5。
 
@@ -131,7 +131,7 @@
 #### `plan-12` C 语言源码解析（源码树 → 书）
 **状态**：待办。
 
-**现状**：阶段 1–4 完成（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）。阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑；`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程，否则只能拿合成样例自证，那正是验收要防的。
+**现状**：阶段 1–4 完成（`ingest/languages/c.py` 按目录切包、头文件声明即 public、引号 `#include` 解析、清单与大纲可用）；阶段 5 未做，门槛不在代码：本仓库只带被分析的那棵 Java 树，没有真实 C 树可跑，`digest.py` 换树要先有 `[sources].src_main` 指向的 C 工程。
 
 **动作**：按 `docs/plan/c-language/` 跑阶段 5：用一棵真实 C 树跑 `digest.py → outline.py → chapters.py`，填好 `book.toml [chapters.packages]` 后跑 `make.py check`。
 
@@ -145,15 +145,15 @@
 
 | 项 | 完成内容 | 证据 |
 | --- | --- | --- |
-| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不再作标题。判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀）。 | 全书 `NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0（`captions` normal 档 0 违规，`editorial`、`comprehension` 同批复跑均绿）；strict 档的 66 条是另一套阈值（8–30 字）下的读数，不在本项判据内。规范与分步清单在 `docs/plan/caption-style/` |
+| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；strict 档的 66 条属 8–30 字的另一套阈值；`docs/plan/caption-style/` |
 | plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`），生成器自写 `源：`／`示意：` 行（`lib/_mdfigures.figure_rows`），插删图经 `lib/figurenumbers.py` 重编号并改引用 | `figure_assets`、`figure_facts`、`audit_ascii`、`structure` 全绿；`docs/plan/figure-generation/` |
 | plan-52 | 源码树的内容身份：`lib/_source_digest.py` 取内容 sha256 前 8 位，`status` 显示 `source=<版本>@<digest8>`，`version_consistency` 缺戳只报告 | `versions`／`source_refs`／`architecture` 绿，用例钉住「声明版本不变而内容变了」；`docs/plan/source-identity/` |
 | plan-51 | 表格图就是表格：`table-figure` 是独立状态（`gaps()`／`--decide`／manifest 同口径），现有 8 张（3-17、3-24、3-39、3-53、6-37、6-41、6-71、6-88） | `captions`／`structure`／`content_contract` 全绿；`--regenerate` 不把它改回围栏（用例钉住）；`docs/plan/table-figures/` |
-| plan-49 | 绘图瑕疵：判据换成结构判（`lib/boxgraph.py`：同行配对、顶边须有同列底边），`manuscript/repair_boxes.py` 由整幅图裁决边 | `readability` 的 `accepted` 从 923 降到 7 条（3 文件）、退出码 0；`docs/plan/drawing-defects/` |
-| plan-48 | 图引用只剩 `如图 X-M 所示` 一种写法且每张图都有正文引导（`audit/content_contract.py` 的 `REFERENCE_FORM` 读正文视图） | 变体 403 → 0、无引导句的图 → 0；`content_contract`／`comprehension`／`style_rules`／`structure` 绿；`docs/plan/figure-refs/` |
-| plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；现全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
+| plan-49 | 绘图瑕疵：判据换成结构判（`lib/boxgraph.py`：同行配对、顶边须有同列底边），`manuscript/repair_boxes.py` 由整幅图裁决边 | `readability` 的 `accepted` 7 条（3 文件）、退出码 0；`docs/plan/drawing-defects/` |
+| plan-48 | 图引用只剩 `如图 X-M 所示` 一种写法且每张图都有正文引导（`audit/content_contract.py` 的 `REFERENCE_FORM` 读正文视图） | 变体与无引导句都读作 0；`content_contract`／`comprehension`／`style_rules`／`structure` 绿；`docs/plan/figure-refs/` |
+| plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
 | plan-42 | 图的重生成：`owned_fence(caption)` 收在 `lib/_mdfigures.py` 一处，`--regenerate [--target] [--form svg\|ascii]` 两形态共用，出处只认图内已有的 `<!-- 源：… -->` | `figure_assets` 与 `--check` 判绿，56 条相关用例；`docs/plan/asset-pipeline/` |
-| plan-41 | HTML 体积压回：内联 `<svg>` 否决（PDF +39%）、坐标 1 位小数采用、重画三图 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
+| plan-41 | HTML 体积：内联 `<svg>` 不用（PDF +39%）、坐标 1 位小数、三图重画 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
