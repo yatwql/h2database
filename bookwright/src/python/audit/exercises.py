@@ -6,7 +6,7 @@ Verifies every chapter ends with a `## N.X 延伸思考` sub-section that meets
 how-to-write §12 minimums:
 
   R1. The section exists once per chapter (or once per chapter-pair for files
-      that combine two chapters such as `ch1-overview.md`).
+      that combine two chapters such as `ch1-topic.md`).
   R2. The section sits between `## N.X 本章小结` and `## N.X+1 延展阅读`.
   R3. Contains ≥ 3 numbered exercise blocks. An exercise block is a paragraph
       led by `**N. <emoji><star> 题干**` and immediately followed by
@@ -117,7 +117,7 @@ def parse_chapter_slots(lines: list[str]) -> list[dict]:
     """Identify every (chapter, summary_line, exercises_line, further_line) slot.
 
     A "slot" is one chapter's tail. Files that contain two chapters (e.g.
-    ch1-2) yield two slots. Each slot dict:
+    ch1-topic) yield two slots. Each slot dict:
       {
         'chapter': int,
         'summary_line': int | None,
@@ -135,7 +135,7 @@ def parse_chapter_slots(lines: list[str]) -> list[dict]:
                 slots.append(current)
             current = _empty_slot(chapter)
             continue
-        # The file may start mid-chapter (e.g. ch6-2 starts at §6.4), so the H2's
+        # The file may start mid-chapter (e.g. the second part starts at §6.4), so the H2's
         # own chapter number is authoritative when the heading changes it.
         if current["chapter"] != chapter and (kind == "summary" or current["chapter"] is None):
             current = _empty_slot(chapter)

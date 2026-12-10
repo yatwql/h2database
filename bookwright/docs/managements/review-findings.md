@@ -30,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 2 项：H1 1 项（**rf-245**）、H2 1 项（**rf-277**，附录六处漂移摘录）。
+现在在办 1 项：H1 1 项（**rf-245**，图库重画）。
 `rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -51,7 +51,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
-| rf-277 | **附录 A 六处摘录判出漂移**：`content_depth` 认得 `path:method` 头后，`JdbcStatement.executeQuery`（L110）、`SessionLocal.prepareLocal`（L196）、`TableFilter.getBestPlanItem`（L222）、`TableFilter.prepare`（L263）、`Page.binarySearch`（L287）、`Select.queryWithoutCache`（L486）六处正文与 v2.5.259 不符，已记入 `content-depth.json` 存量（56 项），判据本身不再红 | 逐处按 `../h2` 重写摘录正文，改写后 `--update-baseline` 收紧；同类问题在 `appendix-a` 还有多少，取决于这一批改完后的读数 | 依据：`audit/content_depth.py` 的六条 `EXCERPT … drifted from source`；读取侧形状扩展见 rf-275 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -76,6 +75,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-277 | **附录 A 六处摘录判出漂移**：`content_depth` 认得 `path:method` 头后，`JdbcStatement.executeQuery`（L110）、`SessionLocal.prepareLocal`（L196）、`TableFilter.getBestPlanItem`（L222）、`TableFilter.prepare`（L263）、`Page.binarySearch`（L287）、`Select.queryWithoutCache`（L486）六处正文与 v2.5.259 不符，已记入 `content-depth.json` 存量（56 项），判据本身不再红 | 逐处按 `../h2` 重写摘录正文，改写后 `--update-baseline` 收紧；同类问题在 `appendix-a` 还有多少，取决于这一批改完后的读数 | 依据：`audit/content_depth.py` 的六条 `EXCERPT … drifted from source`；读取侧形状扩展见 rf-275 | 已修复：六处摘录按 `../h2` 重写为真实方法体（`executeQuery` 28 行、`prepareLocal` 31 行、`getBestPlanItem` 44 行、`prepare` 21 行，其余两处同法），解释句同步；content-depth 存量 56 → 50 |
 | rf-275 | **附录类摘录的头行写成 `path:method`，于是既不计数也不校验**：`lib/_mdutil.source_ref_re` 与 `audit/content_depth.EXCERPT_HEAD_RE` 都要求 `File.java:NN`，而 `appendix-a` 的围栏头是 `// org/h2/jdbc/JdbcStatement.java:executeQuery`，该章摘录解释率恒为 0/0，摘录正文也从不与源码对照 | 两个读取侧都接受 `path:method` 头，`content_depth` 的漂移判据覆盖附录 | 已修复 · `_mdutil.excerpt_head_re` 接受 `路径:方法` 头；附录 A 摘录解释率 100%（8/8），全书 56 条，六处漂移另立 `rf-277` |
 | rf-276 | **附录 A 两处摘录正文与当前源码不符**：`CacheLongKeyLIRS.get` 的围栏写 `find(key)`／`isHot()`，`Parser.prepareCommand` 的围栏写 `read()`／`parsePrepared()`，v2.5.259 的这两处方法体都不是这些语句 | 按 `../h2` 逐处重写这两段摘录（不改围栏以外的散文），并把该章的摘录头改成可校验形状（见 `rf-275`） | 已修复 · 两块围栏按 `../h2` 重写、中间成员以 `// ...` 略去，`content_depth` 的摘录漂移判据对这两块通过 |
 | rf-274 | **半本书的正文被整章缩小印刷**：按产物 PDF 的页变换实测，854 页里有 428 页（50%）属于被缩放的章节——「某个块比 680px 印刷列宽」时 Chromium 缩小整片，而 `stability` 只取众数，所以一直没报 | 超宽块自己缩小：`layout_print_fit_blocks`（`lib/_defaults/layout.json` 的 `print` 段，本书 `1`）为每个清单与每张带 colgroup 的表算「块宽 × 字号 ≤ 印刷栏宽」（`lib/layout.py` 的 `print_fit_for_text`／`print_block_fit`、`lib/_mdtable.py` 的 `shares_for`／`fit_cells`），清单按字形计宽（`lib/_mdutil.py` 的 `print_width_counts`），以内联 `--print-fit` 交给 `render/html_shell.py` 的 `PRINT_FIT_CSS`；本书 `layout_print_wrap = 0`、`table_fixed_from_cols = 5` | 已修复 · 271 块中 52 块取印刷字号，词内断行主 PDF 2 处；`pdf_part_scale` 内容门禁（floor 0.95）＋ `baselines/pdf-part-scale.json` 棘轮 |

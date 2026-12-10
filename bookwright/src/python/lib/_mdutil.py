@@ -480,7 +480,7 @@ IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
 # Every `text` fence carries one stable id, so reshaping a section can name the drawing
 # it moves instead of a line number. A captioned fence is named by its figure id
 # (`<!-- 围栏 ch7:7-36 -->`); a fence with no caption is named by what it draws
-# (`<!-- 围栏 ch6-2:Chunk-a1b2c3d4 -->`). The row is a statement about the figure, so
+# (`<!-- 围栏 ch4-2:Widget-a1b2c3d4 -->`). The row is a statement about the figure, so
 # `_mdfigures.statement_row` keeps it out of the picture, and the merge drops it.
 FENCE_MARK_LABEL = "围栏"
 FENCE_MARK_RE = re.compile(r"<!--\s*" + FENCE_MARK_LABEL + r"\s+([^:\s>]+):([^\s>]+)\s*-->")
@@ -491,11 +491,11 @@ _SLUG_WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{2,}")
 def chapter_key(path: str) -> str:
     """The namespace a fence id lives in: the manuscript file, shortened when it can be.
 
-    `ch7-sql-execution` is `ch7`, `ch6-1-data-structures` is `ch6-1`,
-    `appendix-a-case-studies` is `appendix-a` — the trailing words are the chapter's
-    title and cannot keep two files apart. A file whose name is not a chapter keeps its
-    whole stem (`cover`, `how-to-read`). Derived rather than configured: a fence id is
-    read where the file is read, so the two cannot disagree.
+    `ch7-topic` is `ch7`, `ch6-1-topic` is `ch6-1`, `appendix-a-topic` is `appendix-a` —
+    the trailing words are the chapter's title and cannot keep two files apart. A file
+    whose name is not a chapter keeps its whole stem (`cover`, `how-to-read`). Derived
+    rather than configured: a fence id is read where the file is read, so the two cannot
+    disagree. The prefixes (`ch`, `appendix`) are the book's naming, not a chapter title.
     """
     stem = os.path.splitext(os.path.basename(path))[0]
     parts = stem.split("-")

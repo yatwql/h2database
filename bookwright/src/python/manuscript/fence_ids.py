@@ -18,7 +18,7 @@ Usage:
   python manuscript/fence_ids.py --move <ID> --after <ID> --chapter ch7-sql-execution.md
   python manuscript/fence_ids.py --move <ID> --before <ID> --chapter ch7-sql-execution.md
 
-An ID is `chapter:id` (`ch7:7-36`, `ch6-2:Chunk-a1b2c3d4`) or the bare id when
+An ID is `chapter:id` (`ch7:7-36`, `ch4-2:Widget-a1b2c3d4`) or the bare id when
 `--chapter` names the file.
 
 Exit codes: 0 clean / written / moved, 1 findings or refused move, 2 bad usage.

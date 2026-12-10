@@ -100,26 +100,51 @@ Parser、Optimizer、TableFilter、B-Tree、Page Cache 与 FileStore 八个层�
 ### A.1.1 JDBC 入口与 SessionLocal 路由
 
 应用线程调用 `Statement.executeQuery(String)`。此时，控制权落入 H2 的
-`org/h2/jdbc/JdbcStatement.java`。该方法不直接执行 SQL。它先把当前
-连接绑定的 `SessionLocal` 取出。它再以 `session.prepareCommand(sql, fetch)`
-进入引擎层。这条边界把"网络/JDBC 协议"与"SQL 引擎"切开：JDBC 层只关心
-ResultSet 包装、超时取消与生成键回传；SQL 引擎层只关心解析、优化与执行。
+`org/h2/jdbc/JdbcStatement.java`。该方法不直接执行 SQL：它先从 `this.session`
+取出当前连接绑定的 `SessionLocal` 并 `session.lock()` 上锁，再以
+`conn.prepareCommand(sql)` 进入引擎层。这条边界把"网络/JDBC 协议"与
+"SQL 引擎"切开：JDBC 层只关心 ResultSet 包装、超时取消与生成键回传；
+SQL 引擎层只关心解析、优化与执行。
 等值点查 `WHERE id = 42` 在此处仍以原始字符串形式存在，没有任何编译动作。
 
 ```java
 // org/h2/jdbc/JdbcStatement.java:executeQuery
-synchronized (session) {
+final Session session = this.session;
+session.lock();
+try {
+    checkClosed();
+    closeOldResultSet();
+    sql = JdbcConnection.translateSQL(sql, escapeProcessing);
+    CommandInterface command = conn.prepareCommand(sql);
+    ResultInterface result;
+    boolean lazy = false;
+    boolean scrollable = resultSetType != ResultSet.TYPE_FORWARD_ONLY;
+    boolean updatable = resultSetConcurrency == ResultSet.CONCUR_UPDATABLE;
     setExecutingStatement(command);
-    ResultInterface result = command.executeQuery(maxRows, scrollable);
-    resultSet = new JdbcResultSet(conn, this, command, result, ...);
+    try {
+        result = command.executeQuery(maxRows, fetchSize, scrollable);
+        lazy = result.isLazy();
+    } finally {
+        if (!lazy) {
+            setExecutingStatement(null);
+        }
+    }
+    if (!lazy) {
+        command.close();
+    }
+    resultSet = new JdbcResultSet(conn, this, command, result, id, scrollable, updatable, false);
+} finally {
+    session.unlock();
 }
+return resultSet;
 ```
 
 `SessionLocal` 是会话级的"上下文中枢"：它持有当前事务、锁集合、临时表、
 查询缓存与自增主键计数器。准备阶段的所有路径都先穿过 `SessionLocal`。
 `SessionLocal` 再把它们分发给 `Parser` 或 `Command` 子类（详见 §4.2.4）。
-会话锁通过 `synchronized(session)` 串行化同一连接的请求。这把锁避免 JDBC
-用户在多线程下并发使用同一连接造成内部状态错乱（详见 §7.1.1）。
+会话锁以 `session.lock()`／`session.unlock()` 包住整段执行，内部是一把
+会话级的 `ReentrantLock`，串行化同一连接上的请求。这把锁避免 JDBC 用户
+在多线程下并发使用同一连接造成内部状态错乱（详见 §7.1.1）。
 
 ### A.1.2 Parser 词法切分与递归下降
 
@@ -185,23 +210,47 @@ Query.visibleColumnCount   Select.topTableFilter          condition
 
 ### A.1.3 Prepared 编译与查询缓存
 
-回到 `SessionLocal.prepareLocal()`，编译完的 `Prepared` 被包装成
-`CommandContainer` 并放入会话级 `Map<String, Command>` 缓存。下次同一
-SQL 文本进入时，会话先以 `sql` 为 key 查询缓存命中，并通过 schema 版本号
-比对决定是否需要重编译——DDL 修改了表结构后，旧 Prepared 必须作废
-（详见 §7.3.1、§7.3.6）。等值点查在生产环境通常会反复出现，缓存命中率
-直接决定 OLTP 短查询的延迟下界。
+回到 `SessionLocal.prepareLocal()`：它缓存的是 `Parser.prepareCommand()`
+交回的 `Command`（内部已把 `Prepared` 包在 `CommandContainer` 里），
+缓存本体是会话级的 `SmallLRUCache<String, Command>`。下次同一 SQL 文本
+进入时，会话先以 `sql` 为 key 查缓存，再以 `modificationMetaID` 比对
+决定要不要把整张缓存清空重来——DDL 改表结构会推进这个 id，旧 Prepared
+必须作废（详见 §7.3.1、§7.3.6）。等值点查在生产环境通常会反复出现，
+缓存命中率直接决定 OLTP 短查询的延迟下界。
 
 ```java
 // org/h2/engine/SessionLocal.java:prepareLocal
-Command command = queryCache != null ? queryCache.get(sql) : null;
-if (command == null || !command.canReuse()) {
-    Parser parser = new Parser(this);
+Command command;
+if (queryCacheSize > 0) {
+    if (queryCache == null) {
+        queryCache = SmallLRUCache.newInstance(queryCacheSize);
+        modificationMetaID = getDatabase().getModificationMetaId();
+    } else {
+        long newModificationMetaID = getDatabase().getModificationMetaId();
+        if (newModificationMetaID != modificationMetaID) {
+            queryCache.clear();
+            modificationMetaID = newModificationMetaID;
+        }
+        command = queryCache.get(sql);
+        if (command != null && command.canReuse()) {
+            command.reuse();
+            return command;
+        }
+    }
+}
+Parser parser = new Parser(this);
+try {
     command = parser.prepareCommand(sql);
-    if (queryCache != null && command.isCacheable()) {
+} finally {
+    // we can't reuse indexes of derived tables, so just drop the whole cache
+    derivedTableIndexCache = null;
+}
+if (queryCache != null) {
+    if (command.isCacheable()) {
         queryCache.put(sql, command);
     }
 }
+return command;
 ```
 
 `Command.canReuse()` 检查参数是否仍可绑定、Schema 是否未变更。
@@ -220,11 +269,50 @@ if (command == null || !command.canReuse()) {
 
 ```java
 // org/h2/table/TableFilter.java:getBestPlanItem
-for (int i = 0; i < indexes.size(); i++) {
-    Index index = indexes.get(i);
-    double cost = index.getCost(session, masks, filters, ...);
-    if (cost < bestCost) { bestIndex = index; bestCost = cost; }
+PlanItem item1 = null;
+SortOrder sortOrder = null;
+if (select != null) {
+    sortOrder = select.getSortOrder();
 }
+if (indexConditions.isEmpty()) {
+    item1 = new PlanItem();
+    item1.setIndex(table.getScanIndex(s, null, filters, filter,
+            sortOrder, allColumnsSet));
+    item1.cost = item1.getIndex().getCost(s, null, filters, filter,
+            sortOrder, allColumnsSet, isSelectCommand);
+}
+int len = table.getColumns().length;
+int[] masks = new int[len];
+for (IndexCondition condition : indexConditions) {
+    if (condition.isEvaluatable()) {
+        if (condition.isAlwaysFalse()) {
+            masks = null;
+            break;
+        }
+        // ...
+    }
+}
+// ...
+item.setMasks(masks);
+// The more index conditions, the earlier the table.
+item.cost -= item.cost * indexConditions.size() / 100 / (filter + 1);
+if (item1 != null && item1.cost < item.cost) {
+    item = item1;
+}
+if (nestedJoin != null) {
+    setEvaluatable(true);
+    // ...
+    item.cost += item.cost * item.getNestedJoinPlan().cost;
+}
+if (join != null) {
+    setEvaluatable(true);
+    do {
+        filter++;
+    } while (filters[filter] != join);
+    // ...
+    item.cost += item.cost * item.getJoinPlan().cost;
+}
+return item;
 ```
 
 `TableFilter.getBestPlanItem()` 管的是索引选择：它先把 `indexConditions` 折算成每列一个掩码，再交给 `Table.getBestPlanItem()`。真正遍历 `getIndexes()`、逐个索引调 `index.getCost(session, masks, filters, filter, sortOrder, allColumnsSet, isSelectCommand)` 的是后者，它把最便宜的那份留在同一个 `PlanItem` 里（`item.cost` 配 `item.setIndex(index)`）。回到 `TableFilter` 之后，代价按 `indexConditions` 的条数打折；没有索引条件时，再与扫描索引候选 `item1` 比一轮；有 join 则把子计划代价乘进去。方法返回的就是这个 `PlanItem`。
@@ -261,15 +349,36 @@ Optimizer 选定 `PK_USERS` 后，把 `PlanItem` 安装到 `TableFilter` 上。
 
 ```java
 // org/h2/table/TableFilter.java:prepare
-this.index = item.getIndex();
-this.indexConditions = filters; // 等值掩码 + 范围掩码
-session.getDatabase().getCompareMode();
+// forget all unused index conditions
+boolean compoundIndexConditionFound = false;
+for (int i = 0; i < indexConditions.size(); i++) {
+    IndexCondition condition = indexConditions.get(i);
+    if (!condition.isAlwaysFalse()) {
+        // ...
+    }
+}
+if (nestedJoin != null) {
+    if (nestedJoin == this) {
+        throw DbException.getInternalError("self join");
+    }
+    nestedJoin.prepare();
+}
+// ...
+if (filterCondition != null) {
+    filterCondition = filterCondition.optimizeCondition(session);
+}
+if (joinCondition != null) {
+    joinCondition = joinCondition.optimizeCondition(session);
+}
 ```
 
-`WHERE id = 42` 在 `TableFilter.prepare()` 中被拆成两类：可下推到索引的
-`IndexCondition.EQUALITY(id, 42)` 与剩余的 `filterCondition`。等值点查
-全部条件都能下推，因此 `filterCondition == null`。每行都不必再做表达式
-求值（详见 §8.4.2、§8.4.3）。索引下推把"过滤"从执行层迁移到存储层，
+`TableFilter.prepare()` 不做条件分类，只做清理与化简：`indexConditions`
+里用不上的条目按 `isAlwaysFalse()`、复合列能否与索引列对上等规则就地删掉，
+随后递归 `prepare()` 两个子过滤器（`nestedJoin` 与 `join`），最后把剩下的
+`filterCondition` 与 `joinCondition` 交给 `optimizeCondition(session)` 化简。
+等值点查的 `IndexCondition.EQUALITY(id, 42)` 在进入 `prepare()` 之前就已
+下推到索引，因此 `filterCondition == null`，每行都不必再做表达式求值
+（详见 §8.4.2、§8.4.3）。索引下推把"过滤"从执行层迁移到存储层，
 是 OLTP 微秒级延迟的关键来源之一。
 
 `TableFilter` 在 `next()` 中先用 `IndexCondition` 构造 `SearchRow(id=42)`，
@@ -285,18 +394,18 @@ session.getDatabase().getCompareMode();
 
 ```java
 // org/h2/mvstore/Page.java:binarySearch
-int low = 0, high = entryCount - 1;
-while (low <= high) {
-    int x = (low + high) >>> 1;
-    int cmp = compare(keys[x], key);
-    if (cmp < 0) low = x + 1;
-    else if (cmp > 0) high = x - 1;
-    else return x;
+int binarySearch(K key) {
+    int res = map.getKeyType().binarySearch(key, keys, getKeyCount(), cachedCompare);
+    cachedCompare = res < 0 ? ~res : res + 1;
+    return res;
 }
-return -(low + 1);
 ```
 
-`Page.binarySearch()` 在键数组上二分，命中时返回下标，未命中时返回 `-(low + 1)`，负值既是“查无此键”也是插入点。
+`Page.binarySearch()` 自己不含循环：它把键数组 `keys`、当前键数 `getKeyCount()`
+连同上次的落点 `cachedCompare` 一并交给 `map.getKeyType().binarySearch(...)`
+（实现是 `BasicDataType.binarySearch`，以上次位置为起算点），命中返回下标，
+未命中返回 `~low`，负值既是“查无此键”也是插入点；拿回结果后，`Page`
+再把返回值折成下一次的起点——命中取 `res + 1`，未命中取 `~res`。
 
 每一层的子指针不是简单的内存引用，而是一个 64 位的 `Page Pointer`。
 这个指针编码了 `chunkId | offset | length | type`。如图 A-4 所示，路径下降
@@ -478,20 +587,55 @@ CRC 校验、Page 反序列化四道工序（详见 §9.2.6、§9.6.4）。读�
 
 叶节点中 `key=42` 对应的 `value` 是一个 `ValueRow`，内部按列序号存放
 `Value[]`。`MVPrimaryIndex` 把 `ValueRow` 包装成 `Row` 后交还给
-`TableFilter`。`Select.queryWithoutCache()` 把每个被选中的行追加进
-`LocalResult`：等值点查最多得到一行，因此 `LocalResult` 立即闭合
-（详见 §5.1.1）。
+`TableFilter`。`Select.queryWithoutCache()` 决定这一行怎么回来：
+`getOffsetFetch(maxRows)` 给出 `offset` 与 `fetch`，据此判 `lazy`，再装好
+游标（`topTableFilter.startQuery()`／`reset()`／`lock()`），按排序、去重
+与聚合形态分派；等值点查落进 `queryFlat`，由它把行追加进 `LocalResult`——
+最多一行，因此 `LocalResult` 立即闭合（详见 §5.1.1）。
 
 ```java
 // org/h2/command/query/Select.java:queryWithoutCache 关键片段
-while (topTableFilter.next()) {
-    if (condition == null || condition.getBooleanValue(session)) {
-        Value[] row = expressions ... evaluate ...;
-        result.addRow(row);
-        if (limitRows != -1 && result.getRowCount() >= limitRows) break;
-    }
+disableLazyForJoinSubqueries(topTableFilter);
+OffsetFetch offsetFetch = getOffsetFetch(maxRows);
+long offset = offsetFetch.offset;
+long fetch = offsetFetch.fetch;
+boolean fetchPercent = offsetFetch.fetchPercent;
+boolean lazy = session.isLazyQueryExecution() &&
+        target == null && forUpdate == null && !isQuickAggregateQuery &&
+        fetch != 0 && !fetchPercent && !withTies && offset == 0 && isReadOnly();
+int columnCount = expressions.size();
+LocalResult result = null;
+// ...
+topTableFilter.startQuery(session);
+topTableFilter.reset();
+topTableFilter.lock(session);
+ResultTarget to = result != null ? result : target;
+lazy &= to == null;
+LazyResult lazyResult = null;
+if (fetch != 0) {
+    // Cannot apply limit now if percent is specified
+    long limit = fetchPercent ? -1 : fetch;
+    // ...
+    lazyResult = queryFlat(columnCount, to, offset, limit, withTies, quickOffset);
 }
+if (lazyResult != null) {
+    if (fetch > 0) {
+        lazyResult.setLimit(fetch);
+    }
+    // ...
+}
+if (result != null) {
+    return finishResult(result, offset, fetch, fetchPercent, target);
+}
+return null;
 ```
+
+三处 `// ...` 各略去一段：第一处是按 `lazy`、`sort`、`distinct`、窗口与分组
+决定要不要建 `LocalResult` 的几段；第二处是 `if (fetch != 0)` 里按形态分派的
+条件链（`isQuickAggregateQuery`、`isWindowQuery`、`isGroupQuery`、
+`isDistinctQuery`）；第三处是 `lazyResult` 非空时的两条返回（含
+`inPredicateSortTypes` 分支）。等值点查落进链尾的 `else`，就是摘录里那行
+`queryFlat`。
 
 `LocalResult` 经 `Command.executeQuery()` 上抛。它被 `JdbcResultSet`
 重新包装为 JDBC 协议层对象。应用线程在 `rs.next()` 返回 `true` 后调用

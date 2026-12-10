@@ -8,7 +8,7 @@ from the fence it belongs to, and it reports any asset whose bytes no longer mat
 fence it was made from.
 
 Usage:
-  python manuscript/diagram_assets.py --chapter ch1-overview.md --figure "图 1-1" --svg [--paths]
+  python manuscript/diagram_assets.py --chapter ch1-topic.md --figure "图 1-1" --svg [--paths]
   python manuscript/diagram_assets.py --regenerate [--target GLOB] [--form svg|ascii] [--paths]
   python manuscript/diagram_assets.py --check          # every pair in the manuscript
   python manuscript/diagram_assets.py --check --json
@@ -344,7 +344,7 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
 
     Writing the picture reference is the other half of writing the asset: the row is
     `caption · blank · ![alt](asset) · <!-- ascii-fallback --> · fence`, and the alt has
-    to be escaped. Doing it by hand is how two figures in `ch1-2` ended up with a
+    to be escaped. Doing it by hand is how two figures ended up with a
     parenthesis in their alt and no picture on the page.
     """
     path = os.path.join(root or _config.MANUSCRIPT_DIR, chapter)

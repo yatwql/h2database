@@ -108,6 +108,23 @@ def _page_text(page) -> str:
         return ""
 
 
+# One visual line can carry several runs whose baselines differ by a fraction of a
+# point (a superscript, a CJK span set on a slightly different origin). Counting them as
+# separate rows inflated "lines per page" past what 12pt type can physically fit on A4
+# (62 rows at 16pt pitch is 1019pt of text on an 842pt sheet). Rows within this distance
+# are one line.
+SAME_LINE_PT = 1.0
+
+
+def _rows(ys: set[float]) -> list[float]:
+    """Distinct baselines, nearest-first, with near-duplicates of one line collapsed."""
+    rows: list[float] = []
+    for y in sorted(ys, reverse=True):
+        if not rows or rows[-1] - y > SAME_LINE_PT:
+            rows.append(y)
+    return rows
+
+
 def _gaps(ordered: list[float]) -> list[float]:
     """Baseline-to-baseline distances that are leading rather than layout."""
     return [
@@ -147,13 +164,13 @@ def measure(path: str) -> dict:
         prose_sizes.update(page_run["prose_sizes"])
         code_sizes.update(page_run["code_sizes"])
         prose_chars += page_run["prose_chars"]
-        baseline_rows = sorted(page_run["ys"], reverse=True)
+        baseline_rows = _rows(page_run["ys"])
         baselines.append(len(baseline_rows))
         pitches.extend(_gaps(baseline_rows))
-        prose_rows = sorted(page_run["prose_ys"], reverse=True)
+        prose_rows = _rows(page_run["prose_ys"])
         prose_baselines.append(len(prose_rows))
         prose_pitches.extend(_gaps(prose_rows))
-        code_pitches.extend(_gaps(sorted(page_run["code_ys"], reverse=True)))
+        code_pitches.extend(_gaps(_rows(page_run["code_ys"])))
         if page_run["xs"]:
             widths.append(max(page_run["xs"]) - min(page_run["xs"]))
 
