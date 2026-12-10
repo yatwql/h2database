@@ -61,6 +61,26 @@ class FigureShapeTest(unittest.TestCase):
     def test_a_body_line_is_not_a_caption(self):
         self.assertIsNone(self.caption("如图 7-1 所示，执行计划分三段。"))
 
+    def test_the_label_and_separator_come_from_the_language_pack(self):
+        """A book writing `Figure` declares it; the shapes are built, not hardcoded."""
+        english = self.mdutil.figure_patterns("Figure")
+        self.assertTrue(english["caption"].match("**Figure 1-1: Title**"))
+        self.assertIsNone(english["caption"].match("**图 1-1: 标题**"))
+        self.assertTrue(english["reference"].search("see Figure 2-3"))
+
+    def test_either_colon_is_accepted_with_the_default_separator(self):
+        self.assertEqual(self.caption("**图 1-1: 半角**"), ("1-1", "半角"))
+        self.assertEqual(self.caption("**图 1-1： 全角**"), ("1-1", "全角"))
+
+    def test_the_module_shapes_match_the_books_pack(self):
+        pack = (self.mdutil._conf().current().language() or {}).get("figures") or {}
+        label = pack.get("label") or self.mdutil.DEFAULT_FIGURE_LABEL
+        self.assertEqual(self.mdutil.FIGURE_LABEL, label)
+        self.assertEqual(self.mdutil.FIGURE_CAPTION_RE.pattern,
+                         self.mdutil.figure_patterns(
+                             label, pack.get("caption_separator") or self.mdutil.DEFAULT_FIGURE_SEPARATOR
+                         )["caption"].pattern)
+
     def test_the_prefix_matcher_accepts_a_caption_only(self):
         self.assertTrue(self.mdutil.FIGURE_PREFIX_RE.match("**图 9-4: 锁等待**"))
         self.assertFalse(self.mdutil.FIGURE_PREFIX_RE.match("**图 无编号**"))

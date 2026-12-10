@@ -44,24 +44,75 @@ EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:", "ftp://")
 # audits that read captions cannot drift apart: structure (numbering), figures
 # (counts), captions (wording), figure_clusters (bridges), smart (coverage),
 # readability (metrics) all build from these names.
-FIGURE_LABEL = "图"
+#
+# The label and the separator are the *book's*, not the toolchain's: a manuscript that
+# writes `**Figure 1-1: Title**` declares that in its language pack
+# (`data/language/<code>.json` -> `figures`), and the patterns below are built from it.
+# Anything else (id shape, appendix letters) is structural and stays here.
+DEFAULT_FIGURE_LABEL = "图"
+DEFAULT_FIGURE_SEPARATOR = ":："
+
+
+def figure_patterns(
+    label: str = DEFAULT_FIGURE_LABEL, separator: str = DEFAULT_FIGURE_SEPARATOR
+) -> dict[str, re.Pattern[str]]:
+    """The figure shapes for one language: caption, bold prefix, line prefix and reference.
+
+    Pure, so a case can build an English set without loading a language pack. The
+    separator is a character class (`:：` by default), because a book may accept either
+    colon; the reference label may differ from the caption label in languages that write
+    them differently.
+    """
+    id_shape = r"[A-Z0-9]+-\d+[a-z]*"
+    sep = f"[{separator}]" if len(separator) > 1 else re.escape(separator)
+    return {
+        "caption": re.compile(
+            rf"^\*\*{re.escape(label)} ({id_shape}){sep}\s*(.+?)\*\*(.*)$"
+        ),
+        "prefix": re.compile(rf"^\*\*{re.escape(label)} ({id_shape}){sep}"),
+        "line": re.compile(rf"^\*\*{re.escape(label)} {id_shape}{sep}", re.MULTILINE),
+        "line_unbold": re.compile(rf"^{re.escape(label)} {id_shape}{sep}", re.MULTILINE),
+        "reference": re.compile(rf"{re.escape(label)}\s*({id_shape})"),
+    }
+
+
+def _figure_pack() -> dict:
+    """The `figures` section of the active book's language pack, or `{}`."""
+    try:
+        pack = _conf().current().language() or {}
+    except Exception:  # a book that will not load still has shapes
+        return {}
+    figures = pack.get("figures")
+    return figures if isinstance(figures, dict) else {}
+
+
+def _figure_shapes() -> dict[str, re.Pattern[str]]:
+    """The shapes this process resolved at import: the book's language, else the default."""
+    pack = _figure_pack()
+    label = str(pack.get("label") or DEFAULT_FIGURE_LABEL)
+    separator = str(pack.get("caption_separator") or DEFAULT_FIGURE_SEPARATOR)
+    return figure_patterns(label, separator)
+
+
+_FIGURE = _figure_shapes()
+FIGURE_LABEL = _figure_pack().get("label") or DEFAULT_FIGURE_LABEL
 FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
 # A caption may carry a parenthetical *after* the bold title
 # (`**图 1-1: 标题**（见 <路径>:12-34）`), so the tail is part of the shape.
-FIGURE_CAPTION_RE = re.compile(rf"^\*\*{FIGURE_LABEL} ({FIGURE_ID})[:：]\s*(.+?)\*\*(.*)$")
-FIGURE_PREFIX_RE = re.compile(rf"^\*\*{FIGURE_LABEL} {FIGURE_ID}:")
+FIGURE_CAPTION_RE = _FIGURE["caption"]
+FIGURE_PREFIX_RE = _FIGURE["prefix"]
 # The same prefix, scanned across a whole document: the counters work on the file,
 # the caption audits work on one line, so both shapes come from one definition.
 FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
-FIGURE_LINE_UNBOLD_RE = re.compile(rf"^{FIGURE_LABEL} {FIGURE_ID}:", re.MULTILINE)
+FIGURE_LINE_UNBOLD_RE = _FIGURE["line_unbold"]
 # Any explicit mention of a figure number counts as a reference. Counting references is
 # not judging their form: "见图 X-Y" and "（图 X-Y）" cite a figure just as clearly as
 # "如图 X-Y 所示", and a counter that only matched one phrase would miss the others. The
 # form is a separate question with its own answer (`content_contract.reference_form_
 # problems`), which reads the same pattern and judges both ends of the match.
-FIGURE_REF_RE = re.compile(rf"图\s*({FIGURE_ID})")
+FIGURE_REF_RE = _FIGURE["reference"]
 # A fence line: its own shape, because two readers need to know where art starts.
 FENCE_LINE_RE = re.compile(r"^```")
 

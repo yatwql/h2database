@@ -552,10 +552,11 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
               "exercises": "延伸思考", "further": "延展阅读"},
  "exercise": {"hint_prefix": "提示", "review_prefix": "回顾"},
  "terms": {"reference_line": "术语参考", "glossary_title": "术语表",
-           "glossary_link": "back/glossary.md"}}
+           "glossary_link": "back/glossary.md"},
+ "figures": {"label": "图", "caption_separator": ":：", "reference_label": "图"}}
 ```
 
-换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。`book.toml [sections].per_chapter`
+换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。`figures` 决定图号与图注的形状：`label` 是图注/引用里的标签（英文书写 `Figure`），`caption_separator` 是图号与标题之间可接受的分隔符（多字符按字符集解释），`reference_label` 留给「图注与引用写法不同」的语言；图号本身的形状（`X-Y`、附录字母）不进语言包，它是结构不是措辞。`book.toml [sections].per_chapter`
 写的是这里的**键**，不是名字（见 §1.6）。语种由 `--lang` / `BOOK_LANGUAGE` 选，缺字段回退可见。
 
 ## 5. LLM 配置（`data/config/llm_*.json`）

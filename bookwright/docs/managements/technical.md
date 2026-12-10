@@ -238,8 +238,7 @@
 
 ### 3.3 语言与模板
 
-`data/language/zh.json` 提供章节骨架名与练习提示语，`_config.language()` 负责读取；
-语种由 `BOOK_LANGUAGE` 环境变量或配置决定。模板（章节引言、深读要点）放在
+`data/language/zh.json` 提供章节骨架名、练习提示语与**图号标签**（`figures`：图注/引用里的`图`、可接受的分隔符、引用标签），`_config.language()` 负责读取；语种由 `BOOK_LANGUAGE` 环境变量或配置决定。`lib/_mdutil.figure_patterns()` 由这份声明拼出图注/前缀/引用的正则，纯函数、可单测；模块级常量在导入时按当时的书解析一次，换语种需要重载该模块（夹具与命令行都是这样做的）。模板（章节引言、深读要点）放在
 `data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。其中的 `[tokens]` 表放
 **整段通稿**（致谢的工具署名、文末免责声明）：手稿只留 `{{ack_toolchain}}` 这类令牌，
 `lib/_facts.template_facts()` 在合并时把文字填回去，段内的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`——

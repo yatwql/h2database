@@ -30,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 1 项：H2 **rf-279**（图号标签只认中文，换语言要改代码）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
+现在在办 0 项（三张分档表都空）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
 `rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -52,7 +52,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 
 
-| rf-279 | **图号与章节的标签硬编码在 `lib/`，语言包不覆盖它们**：`lib/_mdutil.py` 的 `FIGURE_LABEL = "图"` 与按它拼出的图注/图引用正则，是六个门禁共用的形状；而 `data/language/<code>.json` 只声明小节名、术语行、句式标点——换一本用英文写「Figure 1-1」的书，图注一条都认不出。这是「工具链只写死一种语言」，不是「只写死一本书」，但同样是换书就要改代码 | 把图号/图注/图引用的标签与分隔符移进语言包（`figure.label`、`figure.caption_separator`、`figure.reference_prefix`），`_mdutil` 在解析时从当前书加载的语言包取值，缺键回落到内置的 `图`／`：`；配套用例：一个语言包写 `Figure` 的夹具书能认出 `**Figure 1-1: 标题**` | 依据：`lib/_mdutil.py` 的 `FIGURE_LABEL`／`FIGURE_CAPTION_RE`／`FIGURE_REF_RE`；`data/language/zh.json` 的键集里没有图相关项 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -77,6 +76,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-279 | **图号与章节的标签硬编码在 `lib/`，语言包不覆盖它们**：`lib/_mdutil.py` 的 `FIGURE_LABEL = "图"` 与按它拼出的图注/图引用正则，是六个门禁共用的形状；而 `data/language/<code>.json` 只声明小节名、术语行、句式标点——换一本用英文写「Figure 1-1」的书，图注一条都认不出。这是「工具链只写死一种语言」，不是「只写死一本书」，但同样是换书就要改代码 | 把图号/图注/图引用的标签与分隔符移进语言包（`figure.label`、`figure.caption_separator`、`figure.reference_prefix`），`_mdutil` 在解析时从当前书加载的语言包取值，缺键回落到内置的 `图`／`：`；配套用例：一个语言包写 `Figure` 的夹具书能认出 `**Figure 1-1: 标题**` | 依据：`lib/_mdutil.py` 的 `FIGURE_LABEL`／`FIGURE_CAPTION_RE`／`FIGURE_REF_RE`；`data/language/zh.json` 的键集里没有图相关项 | 已修复：`lib/_mdutil.figure_patterns(label, separator)` 由书的语言包拼出图注/前缀/行前缀/引用四条正则（纯函数、可单测），`data/language/zh.json` 新增 `figures` 段（`label`、`caption_separator`、`reference_label`）；缺键回落 `图` 与 `:：`，语言包写 `Figure` 的用例能认出 `**Figure 1-1: Title**` 且不再认 `图`。这是 `plan-4` 的「取词移进语言包」那一半，`plan-4` 仍因缺第二语种手稿而暂缓 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：按「围栏内任意驼峰词」判，全书 125 张图点名了树里没有的名字，`appendix-a` 的 18 张里 12 张给不出可信出处（`acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`） | 62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`；分类表与逐章张数在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住 | `docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4）；`audit/figure_members.py` 现行窄判据 0 张 | 已修复：62 张「画错 API」全部按源码改完、9 张「待判」全部定性（处置栏与 json 副本同步）；`figure_members --wide` 从 113 个名字降到 16 个、7 个疑似切断，剩余 10 张都不在本表内 |
 | rf-278 | **`claims` 按子串匹配断言词，`从不同层面` 被读成 `从不`**：断言的判据是「句子里含某个词即算强断言」，于是普通措辞（`从不同层面`、`必然性` 之外的巧合子串）会被要求补依据，一本正常的书写不出一句含「从」的句子；一句桥接句只因写着「从不同层面」就被判成没有依据的强断言 | 断言词改成词边界匹配（中文用「不在词中间」的边界，两侧不得紧邻汉字或标点组合），并把 `从不同`／`不一定` 这类已知假阳性写进用例；判据本身不动，只改匹配 | 依据：`audit/claims.py` 的 `markers()` 与 `findings()` 的 `any(word in sentence …)`；`ch4-5` 的桥接句 | 已修复：断言词匹配前先掩掉 `style.json [claims] false_positives` 列的复合词（从不同、不一定、必然性、唯一性、不一致），`asserted_markers()` 一处判据、带用例；全书未带依据的强断言 33 → 30，ch4-5 回到基线 1 |
 | rf-277 | **附录 A 六处摘录判出漂移**：`content_depth` 认得 `path:method` 头后，`JdbcStatement.executeQuery`（L110）、`SessionLocal.prepareLocal`（L196）、`TableFilter.getBestPlanItem`（L222）、`TableFilter.prepare`（L263）、`Page.binarySearch`（L287）、`Select.queryWithoutCache`（L486）六处正文与 v2.5.259 不符，已记入 `content-depth.json` 存量（56 项），判据本身不再红 | 逐处按 `../h2` 重写摘录正文，改写后 `--update-baseline` 收紧；同类问题在 `appendix-a` 还有多少，取决于这一批改完后的读数 | 依据：`audit/content_depth.py` 的六条 `EXCERPT … drifted from source`；读取侧形状扩展见 rf-275 | 已修复：六处摘录按 `../h2` 重写为真实方法体（`executeQuery` 28 行、`prepareLocal` 31 行、`getBestPlanItem` 44 行、`prepare` 21 行，其余两处同法），解释句同步；content-depth 存量 56 → 50 |

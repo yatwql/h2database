@@ -19,6 +19,12 @@
     "glossary_link": "back/glossary.md",
     "see_also_label": "参见"
   },
+  "figures": {
+    "_note": "图号与图注的形状：换一种语言写正文时，标签与分隔符改这里，判据不许改。",
+    "label": "图",
+    "caption_separator": ":：",
+    "reference_label": "图"
+  },
   "style": {
     "sentence_endings": "。！？；"
   },
