@@ -49,9 +49,7 @@ AFTER = [0x0007, 0x0008]
 
 
 def cmap(table: dict[int, str]) -> str:
-    entries = "\n".join(
-        f"<{code:04X}><{ord(text):04X}>" for code, text in sorted(table.items())
-    )
+    entries = "\n".join(f"<{code:04X}><{ord(text):04X}>" for code, text in sorted(table.items()))
     return (
         "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
         "1 begincodespacerange\n<0000><FFFF>\nendcodespacerange\n"
@@ -148,9 +146,10 @@ class StripMarkerText(unittest.TestCase):
 
         result = marker_text.strip(path)
 
-        self.assertEqual({"pages": 1, "runs": 1, "markers": 1, "undecodable": 0}, {
-            key: result[key] for key in ("pages", "runs", "markers", "undecodable")
-        })
+        self.assertEqual(
+            {"pages": 1, "runs": 1, "markers": 1, "undecodable": 0},
+            {key: result[key] for key in ("pages", "runs", "markers", "undecodable")},
+        )
         self.assertNotIn("__hdr_1__", shown(path))
         self.assertIn("AB", shown(path))
 
@@ -194,8 +193,20 @@ class StripMarkerText(unittest.TestCase):
             self.assertEqual(before, handle.read())
 
     def test_content_anchor_is_a_marker_too(self):
-        anchor = [0x0001, 0x0001, 0x0009, 0x0007, 0x0008, 0x0001, 0x0001]
-        table = dict(CODES, **{0x000A: "O", 0x000B: "N", 0x000C: "T", 0x000D: "E"})
+        anchor = [
+            0x0001,
+            0x0001,
+            0x0009,
+            0x000A,
+            0x000B,
+            0x000C,
+            0x000D,
+            0x000B,
+            0x000C,
+            0x0001,
+            0x0001,
+        ]
+        table = {**CODES, 0x000A: "O", 0x000B: "N", 0x000C: "T", 0x000D: "E"}
         path = write_page(self.path(), anchor, table)
 
         result = marker_text.strip(path)
@@ -218,7 +229,7 @@ class StripMarkerText(unittest.TestCase):
     def test_marker_pages_names_the_pages_that_still_show_one(self):
         path = write_page(self.path(), MARKER + AFTER, CODES)
         with mock.patch.object(
-            marker_text.pdf_pages, "cached_page_texts", return_value=[shown(path)]
+            marker_text.pdf_pages, "cached_page_texts", side_effect=lambda _path: [shown(path)]
         ):
             self.assertEqual([0], marker_text.marker_pages(path))
             marker_text.strip(path)

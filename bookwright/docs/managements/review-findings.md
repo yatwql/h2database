@@ -30,9 +30,8 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 1 项：H2 **rf-280**（交付 PDF 文字层带着渲染标记）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
-`rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
-H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
+在办为空：没有「进行中」的条目；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、
+本机的 java 运行时）。H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -53,7 +52,6 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 
 
 
-| rf-280 | **渲染标记活到成品里：交付 PDF 的文字层带着 `__hdr_N__`／`__CONTENT__`**：`render/pdf_markers.py` 在每个 h1–h4 的首个子节点塞一个 3px 白字标记，用来把「标题落在第几页」从文字层读回大纲；页面上看不见，但复制、搜索、朗读、无障碍都会读到它——当前主版 858 页里 514 页带标记，读者粘贴一段就看到 `__hdr_9__路径 E：…` | 大纲与目录链接写完后、压缩前加一道剥离：逐页解析内容流，用字体 `/ToUnicode` 解码文字串，把 marker 的码点换成该字体的空格码（保字宽不位移），无空格码则删除；解不出的字体保持原样并计数上报。`verify_pdf` 增加 `MARKER` 判据——任一页文字层还有标记即判红。这一步只依赖 `pdf_markers.MARKER_RE`，换任何一本书都适用 | 依据：`pypdf` 抽文字层，858 页中 514 页命中 `__hdr_`；`render/pdf_markers.INJECT_JS` 的标记写法 | 进行中：剥离步骤与门禁在实施，两版产物待重建验证（目标 0 页命中） |
 
 ### H3 — 持续监控：兼容残留
 
@@ -78,6 +76,7 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-280 | **渲染标记活到成品里：交付 PDF 的文字层带着 `__hdr_N__`／`__CONTENT__`**：`render/pdf_markers.py` 在每个 h1–h4 的首个子节点塞一个 3px 白字标记，用来把「标题落在第几页」从文字层读回大纲；页面上看不见，但复制、搜索、朗读、无障碍都会读到它——当前主版 858 页里 514 页带标记，读者粘贴一段就看到 `__hdr_9__路径 E：…` | 大纲与目录链接写完后、压缩前加一道剥离：逐页解析内容流，用字体 `/ToUnicode` 解码文字串，把 marker 的码点换成该字体的空格码（保字宽不位移），无空格码则删除；解不出的字体保持原样并计数上报。`verify_pdf` 增加 `MARKER` 判据——任一页文字层还有标记即判红。这一步只依赖 `pdf_markers.MARKER_RE`，换任何一本书都适用 | 依据：`pypdf` 抽文字层，858 页中 514 页命中 `__hdr_`；`render/pdf_markers.INJECT_JS` 的标记写法 | 已修复：`render/pdf_marker_text.py` 逐页解码文字串，把 marker 的码点换成该字体的空格码（保字宽），无 `/ToUnicode` 的面原样保留并计数；`to_pdf`／`print_pdf` 在大纲、目录链接、文本层之后、压缩之前各调一次；`verify_pdf` 新增 `MARKER` 判据。重建后两版均为 **0 页**（原 514/858；658 处标记、6 个字体面、0 条不可解码） |
 | rf-279 | **图号与章节的标签硬编码在 `lib/`，语言包不覆盖它们**：`lib/_mdutil.py` 的 `FIGURE_LABEL = "图"` 与按它拼出的图注/图引用正则，是六个门禁共用的形状；而 `data/language/<code>.json` 只声明小节名、术语行、句式标点——换一本用英文写「Figure 1-1」的书，图注一条都认不出。这是「工具链只写死一种语言」，不是「只写死一本书」，但同样是换书就要改代码 | 把图号/图注/图引用的标签与分隔符移进语言包（`figure.label`、`figure.caption_separator`、`figure.reference_prefix`），`_mdutil` 在解析时从当前书加载的语言包取值，缺键回落到内置的 `图`／`：`；配套用例：一个语言包写 `Figure` 的夹具书能认出 `**Figure 1-1: 标题**` | 依据：`lib/_mdutil.py` 的 `FIGURE_LABEL`／`FIGURE_CAPTION_RE`／`FIGURE_REF_RE`；`data/language/zh.json` 的键集里没有图相关项 | 已修复：`lib/_mdutil.figure_patterns(label, separator)` 由书的语言包拼出图注/前缀/行前缀/引用四条正则（纯函数、可单测），`data/language/zh.json` 新增 `figures` 段（`label`、`caption_separator`、`reference_label`）；缺键回落 `图` 与 `:：`，语言包写 `Figure` 的用例能认出 `**Figure 1-1: Title**` 且不再认 `图`。这是 `plan-4` 的「取词移进语言包」那一半，`plan-4` 仍因缺第二语种手稿而暂缓 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：按「围栏内任意驼峰词」判，全书 125 张图点名了树里没有的名字，`appendix-a` 的 18 张里 12 张给不出可信出处（`acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`） | 62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`；分类表与逐章张数在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住 | `docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4）；`audit/figure_members.py` 现行窄判据 0 张 | 已修复：62 张「画错 API」全部按源码改完、9 张「待判」全部定性（处置栏与 json 副本同步）；`figure_members --wide` 从 113 个名字降到 16 个、7 个疑似切断，剩余 10 张都不在本表内 |
 | rf-278 | **`claims` 按子串匹配断言词，`从不同层面` 被读成 `从不`**：断言的判据是「句子里含某个词即算强断言」，于是普通措辞（`从不同层面`、`必然性` 之外的巧合子串）会被要求补依据，一本正常的书写不出一句含「从」的句子；一句桥接句只因写着「从不同层面」就被判成没有依据的强断言 | 断言词改成词边界匹配（中文用「不在词中间」的边界，两侧不得紧邻汉字或标点组合），并把 `从不同`／`不一定` 这类已知假阳性写进用例；判据本身不动，只改匹配 | 依据：`audit/claims.py` 的 `markers()` 与 `findings()` 的 `any(word in sentence …)`；`ch4-5` 的桥接句 | 已修复：断言词匹配前先掩掉 `style.json [claims] false_positives` 列的复合词（从不同、不一定、必然性、唯一性、不一致），`asserted_markers()` 一处判据、带用例；全书未带依据的强断言 33 → 30，ch4-5 回到基线 1 |

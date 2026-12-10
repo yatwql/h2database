@@ -89,18 +89,22 @@ def strip(pdf_path: str) -> dict:
         return result
     import pikepdf  # noqa: PLC0415 - only needed once a file is actually stripped
 
-    pdf = pikepdf.open(pdf_path, allow_overwriting_input=True)
-    faces: dict[tuple, dict] = {}
-    for page in pdf.pages:
-        counts = _strip_page(pdf, page, faces)
-        if not counts["markers"]:
-            continue
-        result["pages"] += 1
-        for key in ("runs", "markers", "undecodable"):
-            result[key] += counts[key]
-    result["fonts"] = len(faces)
-    if result["pages"]:
-        pdf.save(pdf_path)
+    with pikepdf.open(pdf_path, allow_overwriting_input=True) as pdf:
+        faces: dict[tuple, dict] = {}
+        for page in pdf.pages:
+            counts = _strip_page(pdf, page, faces)
+            # an undecodable run is reported even on a page that had nothing to strip:
+            # that is the reading that says the pass could not see the whole file
+            result["undecodable"] += counts["undecodable"]
+            if not counts["markers"]:
+                continue
+            result["pages"] += 1
+            result["runs"] += counts["runs"]
+            result["markers"] += counts["markers"]
+        result["fonts"] = len(faces)
+        # a file with no marker is left exactly as the renderer wrote it
+        if result["pages"]:
+            pdf.save(pdf_path)
     return result
 
 
@@ -122,12 +126,10 @@ def _strip_page(pdf: Any, page: Any, faces: dict[tuple, dict]) -> dict:
         if operator not in SHOW_ONE + SHOW_MANY:
             rewritten.append(instruction)
             continue
-        if face is None:
-            # text drawn before any `Tf`: no font to decode it with, left alone
-            counts["undecodable"] += 1
-            rewritten.append(instruction)
-            continue
-        if not face:
+        if face is None or not face["codes"]:
+            # text drawn before any `Tf`, or with a face that states no `/ToUnicode`:
+            # there is nothing to decode the run with, so it is left as the renderer
+            # wrote it and counted
             counts["undecodable"] += 1
             rewritten.append(instruction)
             continue

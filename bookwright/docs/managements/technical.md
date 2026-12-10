@@ -382,8 +382,9 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
-| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
+| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，以及文字层里是否还留着构建用的标题标记（`MARKER`），并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
+| `pdf_marker_text.py` | PDF | 大纲与印刷目录链接写完后，把 `__hdr_N__`／`__CONTENT__` 从每页文字层里剥掉：按 `/ToUnicode` 解码文字串（解析器只有 `pdf_font_map.cmap_text` 一处），marker 的码点换成该字体的空格码（保字宽，后续字形不位移），无空格码则删除；无 `/ToUnicode` 的字体保持原样并计数。幂等，无 marker 的文件不改写 |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
 | `pdf_font_map.py` / `pdf_font_plan.py` / `pdf_font_program.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |

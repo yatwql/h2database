@@ -382,6 +382,8 @@ class PrintEditionTest(unittest.TestCase):
             with open(path, encoding="utf-8") as handle:
                 seen["html"] = handle.read()
             seen["path"] = path
+            # the steps after the renderer read the artifact it wrote: give them one
+            write_text_pdf(_target, [["Chapter One"], ["又一段"]])
             return 3
 
         with (
@@ -462,6 +464,8 @@ class PrintEditionTest(unittest.TestCase):
 
         def capture(path: str, _target: str, **_kwargs) -> int:
             seen["html"] = path
+            # the steps after the renderer read the artifact it wrote: give them one
+            write_text_pdf(_target, [["Chapter One"], ["又一段"]])
             return 3
 
         def linker(**kwargs) -> None:

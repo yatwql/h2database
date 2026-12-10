@@ -834,6 +834,34 @@ class TextLayerGateTest(PdfFixtureCase):
         self.assertIn("no ceiling", self.spacing_line(report))
 
 
+class MarkerGateTest(PdfFixtureCase):
+    """MARKER: the build's heading markers must not survive into the text layer."""
+
+    def check(self, texts: list[str]):
+        marker_text = importlib.import_module("render.pdf_marker_text")
+        report = self.verify_pdf.Report()
+        with mock.patch.object(marker_text.pdf_pages, "cached_page_texts", return_value=texts):
+            self.verify_pdf._check_markers(report, self.pdf, len(texts))
+        return report
+
+    def line(self, report) -> str:
+        return next(detail for name, _ok, detail in report.checks if name == "MARKER")
+
+    def test_a_marker_left_in_the_layer_is_reported_with_the_page_count(self):
+        report = self.check(["路径 E：…", "__hdr_9__路径 E：…"])
+        self.assertIn("MARKER", self.failures(report))
+        self.assertIn("1 of 2 pages", self.line(report))
+
+    def test_the_content_anchor_counts_as_a_marker(self):
+        report = self.check(["__CONTENT__路径 E：…"])
+        self.assertIn("MARKER", self.failures(report))
+
+    def test_a_layer_without_markers_passes(self):
+        report = self.check(["路径 E：…", "正文"])
+        self.assertNotIn("MARKER", self.failures(report))
+        self.assertIn("858", self.line(self.check(["正文"] * 858)))
+
+
 class Type3GlyphTest(unittest.TestCase):
     """A Type3 font costs the welder the whole file, so name the character it drew."""
 

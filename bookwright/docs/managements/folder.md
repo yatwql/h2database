@@ -316,6 +316,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `pdf_font_plan.py` | Which old font code becomes which new code: one plan per face, before any program exists. |
 | `pdf_font_program.py` | Weld the parts' font subsets into one program per face, and cache it by its inputs. |
 | `pdf_from_html.py` | Generate the PDF from the existing HTML (no HTML rebuild). |
+| `pdf_marker_text.py` | Take the heading markers back out of the delivered text layer. |
 | `pdf_markers.py` | The invisible markers that map a rendered PDF back to its headings. |
 | `pdf_metrics.py` | Report the layout metrics of a built PDF, and compare two of them. |
 | `pdf_shared_forms.py` | Draw one repeated Form XObject once, and have every page reference that copy. |
@@ -593,6 +594,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |
 | `test_render_pdf_shared_forms.py` | One repeated Form XObject, referenced by every page that draws it. |
 | `test_render_pdf_size.py` | The structure pass: a compactor may shrink the file, never change the document. |
+| `test_render_pdf_marker_text.py` | The markers leave the text layer, a space code keeps the advance, an undecodable face stays and is counted. |
 | `test_render_pdf_text_layer.py` | The PDF text layer: wrong characters are found by comparing with the source text. |
 | `test_render_pdf_toolchain.py` | In-process smoke + behaviour tests for every delivery script. |
 | `test_render_prerequisites.py` | Error and fallback paths of the delivery scripts. |
