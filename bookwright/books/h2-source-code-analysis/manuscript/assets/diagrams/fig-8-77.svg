@@ -186,14 +186,14 @@
 <text x="188.4" y="856">100</text>
 <text x="238.8" y="856">←</text>
 <text x="255.6" y="856">左表真实值</text>
-<text x="398.4" y="856">│</text>
+<text x="406.8" y="856">│</text>
 <text x="28.8" y="872">│</text>
 <text x="54" y="872">customers.name</text>
 <text x="180" y="872">=</text>
 <text x="196.8" y="872">'X'</text>
 <text x="238.8" y="872">←</text>
 <text x="255.6" y="872">左表真实值</text>
-<text x="398.4" y="872">│</text>
+<text x="406.8" y="872">│</text>
 <text x="28.8" y="888">│</text>
 <text x="54" y="888">orders.id</text>
 <text x="171.6" y="888">=</text>
@@ -201,7 +201,7 @@
 <text x="238.8" y="888">←</text>
 <text x="255.6" y="888">右表填充</text>
 <text x="331.2" y="888">NULL</text>
-<text x="398.4" y="888">│</text>
+<text x="406.8" y="888">│</text>
 <text x="28.8" y="904">│</text>
 <text x="54" y="904">orders.total</text>
 <text x="171.6" y="904">=</text>
@@ -209,6 +209,6 @@
 <text x="238.8" y="904">←</text>
 <text x="255.6" y="904">右表填充</text>
 <text x="331.2" y="904">NULL</text>
-<text x="398.4" y="904">│</text>
+<text x="406.8" y="904">│</text>
 <text x="28.8" y="920">└────────────────────────────────────────────┘</text>
 </g></svg>

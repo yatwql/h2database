@@ -139,7 +139,7 @@
 <text x="381.6" y="632">T3.a</text>
 <text x="423.6" y="632">=</text>
 <text x="440.4" y="632">T1.b</text>
-<text x="541.2" y="632">│</text>
+<text x="549.6" y="632">│</text>
 <text x="154.8" y="648">│</text>
 <text x="222" y="648">T1</text>
 <text x="247.2" y="648">尚未被标记为</text>
@@ -164,7 +164,7 @@
 <text x="381.6" y="712">T1.c</text>
 <text x="423.6" y="712">=</text>
 <text x="440.4" y="712">T2.d</text>
-<text x="541.2" y="712">│</text>
+<text x="549.6" y="712">│</text>
 <text x="154.8" y="728">│</text>
 <text x="222" y="728">T2</text>
 <text x="247.2" y="728">尚未被标记为</text>
@@ -204,7 +204,7 @@
 <text x="398.4" y="824">未标记</text>
 <text x="457.2" y="824">→</text>
 <text x="474" y="824">无效</text>
-<text x="541.2" y="824">│</text>
+<text x="549.6" y="824">│</text>
 <text x="154.8" y="840">│</text>
 <text x="549.6" y="840">│</text>
 <text x="154.8" y="856">│</text>
@@ -219,7 +219,7 @@
 <text x="255.6" y="872">无</text>
 <text x="280.8" y="872">join</text>
 <text x="322.8" y="872">condition</text>
-<text x="541.2" y="872">│</text>
+<text x="549.6" y="872">│</text>
 <text x="154.8" y="888">│</text>
 <text x="180" y="888">i=1:</text>
 <text x="222" y="888">T2,</text>
@@ -231,7 +231,7 @@
 <text x="398.4" y="888">未标记</text>
 <text x="457.2" y="888">→</text>
 <text x="474" y="888">无效</text>
-<text x="541.2" y="888">│</text>
+<text x="549.6" y="888">│</text>
 <text x="154.8" y="904">│</text>
 <text x="549.6" y="904">│</text>
 <text x="154.8" y="920">│</text>
@@ -246,7 +246,7 @@
 <text x="255.6" y="936">无</text>
 <text x="280.8" y="936">join</text>
 <text x="322.8" y="936">condition</text>
-<text x="541.2" y="936">│</text>
+<text x="549.6" y="936">│</text>
 <text x="154.8" y="952">│</text>
 <text x="180" y="952">i=1:</text>
 <text x="222" y="952">T1,</text>
@@ -258,7 +258,7 @@
 <text x="398.4" y="952">未标记</text>
 <text x="457.2" y="952">→</text>
 <text x="474" y="952">无效</text>
-<text x="541.2" y="952">│</text>
+<text x="549.6" y="952">│</text>
 <text x="154.8" y="968">│</text>
 <text x="549.6" y="968">│</text>
 <text x="154.8" y="984">│</text>
@@ -273,7 +273,7 @@
 <text x="255.6" y="1000">无</text>
 <text x="280.8" y="1000">join</text>
 <text x="322.8" y="1000">condition</text>
-<text x="541.2" y="1000">│</text>
+<text x="549.6" y="1000">│</text>
 <text x="154.8" y="1016">│</text>
 <text x="180" y="1016">i=1:</text>
 <text x="222" y="1016">T3,</text>
@@ -285,7 +285,7 @@
 <text x="398.4" y="1016">未标记</text>
 <text x="457.2" y="1016">→</text>
 <text x="474" y="1016">无效</text>
-<text x="541.2" y="1016">│</text>
+<text x="549.6" y="1016">│</text>
 <text x="154.8" y="1032">│</text>
 <text x="549.6" y="1032">│</text>
 <text x="154.8" y="1048">│</text>
@@ -304,14 +304,14 @@
 <text x="255.6" y="1064">无</text>
 <text x="280.8" y="1064">join</text>
 <text x="322.8" y="1064">condition</text>
-<text x="541.2" y="1064">│</text>
+<text x="549.6" y="1064">│</text>
 <text x="154.8" y="1080">│</text>
 <text x="180" y="1080">i=1:</text>
 <text x="222" y="1080">T2,</text>
 <text x="255.6" y="1080">无</text>
 <text x="280.8" y="1080">join</text>
 <text x="322.8" y="1080">condition</text>
-<text x="541.2" y="1080">│</text>
+<text x="549.6" y="1080">│</text>
 <text x="154.8" y="1096">│</text>
 <text x="180" y="1096">i=2:</text>
 <text x="222" y="1096">T1,</text>
@@ -322,7 +322,7 @@
 <text x="373.2" y="1096">T3</text>
 <text x="398.4" y="1096">已标记</text>
 <text x="457.2" y="1096">✓</text>
-<text x="541.2" y="1096">│</text>
+<text x="549.6" y="1096">│</text>
 <text x="154.8" y="1112">│</text>
 <text x="222" y="1112">T1.c</text>
 <text x="264" y="1112">=</text>
@@ -331,7 +331,7 @@
 <text x="339.6" y="1112">T2</text>
 <text x="364.8" y="1112">已标记</text>
 <text x="423.6" y="1112">✓</text>
-<text x="541.2" y="1112">│</text>
+<text x="549.6" y="1112">│</text>
 <text x="154.8" y="1128">│</text>
 <text x="222" y="1128">→</text>
 <text x="238.8" y="1128">所有条件可求值</text>
