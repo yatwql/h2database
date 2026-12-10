@@ -1159,7 +1159,7 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
                     ▼         ▼
             ┌────────────┐  ┌────────────────────┐
             │ 暴力枚举     │  │ N ≤ BRUTE_FORCE?  │
-            │ BruteForce  │  │ (默认 10 张)        │
+            │Permutations│  │ (默认 10 张)        │
             │ O(N!)       │  └────┬───────────────┘
             │ 保证最优解   │       │
             └────────────┘   ┌────┴────┐
@@ -2935,48 +2935,48 @@ SQL 表达式的解析层次和优先级：
   ┌────────────────────────────────────────────────────────────────┐
   │  readTerm()                  值、函数、列、子查询             │
   │    ├─ NUMBER/STRING → ValueExpression                         │
-  │    ├─ IDENTIFIER → ColumnExpression / FunctionExpression      │
+  │    ├─ IDENTIFIER → ExpressionColumn / 函数族                  │
   │    ├─ "(" expression ")" → 括号内的子表达式                   │
-  │    ├─ "SELECT ..." → 标量子查询 (ScalarSubquery)              │
+  │    ├─ "SELECT ..." → 标量子查询 (Subquery)                    │
   │    ├─ EXISTS (SELECT ...) → ExistsPredicate                   │
-  │    └─ CAST(...) → FunctionExpression                          │
+  │    └─ CAST(...) → CastSpecification                           │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
   │  readFactor()                   乘除、取模                     │
-  │    ├─ factor "*" factor → MultiplicationExpression             │
-  │    ├─ factor "/" factor → DivisionExpression                   │
-  │    └─ factor "%" factor → ModulusExpression                    │
+  │    ├─ factor "*" factor → BinaryOperation(MULTIPLY)            │
+  │    ├─ factor "/" factor → BinaryOperation(DIVIDE)              │
+  │    └─ factor "%" factor → MathFunction(MOD)                    │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
-  │  readSum()                     加减、位运算                    │
-  │    ├─ term "+" term → PlusExpression                           │
-  │    ├─ term "-" term → MinusExpression                          │
-  │    ├─ term "&" term → BitwiseAnd                               │
-  │    └─ term "|" term → BitwiseOr                                │
+  │  readSum()                     加减                            │
+  │    ├─ term "+" term → BinaryOperation(PLUS)                    │
+  │    ├─ term "-" term → BinaryOperation(MINUS)                   │
+  │    ├─ term "&" term → 本树无位运算符                           │
+  │    └─ term "|" term → 位运算走 BitFunction                     │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
   │  readConcat()                  字符串连接                      │
-  │    └─ sum "||" sum → ConcatenationExpression                    │
+  │    └─ sum "||" sum → ConcatenationOperation                     │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
   │  readCondition()               比较运算                        │
-  │    ├─ concat "=" concat → Compare(=)                          │
-  │    ├─ concat "<>" concat → Compare(<>)                        │
-  │    ├─ concat "<" concat → Compare(<)                           │
-  │    ├─ concat ">" concat → Compare(>)                           │
+  │    ├─ concat "=" concat → Comparison(=)                       │
+  │    ├─ concat "<>" concat → Comparison(<>)                     │
+  │    ├─ concat "<" concat → Comparison(<)                        │
+  │    ├─ concat ">" concat → Comparison(>)                        │
   │    ├─ concat BETWEEN a AND b → BetweenPredicate                │
-  │    ├─ concat IN (list) → InPredicate                            │
-  │    ├─ concat LIKE pattern → LikePredicate                      │
-  │    └─ concat IS NULL → IsNullPredicate                          │
+  │    ├─ concat IN (list) → ConditionIn                            │
+  │    ├─ concat LIKE pattern → CompareLike                        │
+  │    └─ concat IS NULL → NullPredicate                            │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   ┌───────────────────────▼────────────────────────────────────────┐
   │  readAnd()                      逻辑与                         │
-  │    └─ condition AND condition → CompareAnd                      │
+  │    └─ condition AND condition → ConditionAndOr(AND)             │
   └───────────────────────┬────────────────────────────────────────┘
                           │
   最低优先级 (最外层)
@@ -2984,22 +2984,22 @@ SQL 表达式的解析层次和优先级：
       ▼
   ┌────────────────────────────────────────────────────────────────┐
   │  readExpression()              逻辑或                          │
-  │    └─ and OR and → CompareOr                                    │
+  │    └─ and OR and → ConditionAndOr(OR)                           │
   └────────────────────────────────────────────────────────────────┘
 
   优先级示例:
     SQL: a + b * c > 10 AND d = 'x' OR e IS NULL
 
     解析后的 AST:
-      CompareOr
-        ├─ CompareAnd
-        │   ├─ Compare(>)
-        │   │   ├─ BinaryOperation(PLUS, a, Multiply(b, c))
+      ConditionAndOr(OR)
+        ├─ ConditionAndOr(AND)
+        │   ├─ Comparison(GREATER)
+        │   │   ├─ BinaryOperation(PLUS, a, BinaryOperation(MULTIPLY, b, c))
         │   │   └─ 10
-        │   └─ Compare(=)
-        │       ├─ Column(d)
+        │   └─ Comparison(EQUAL)
+        │       ├─ ExpressionColumn(d)
         │       └─ 'x'
-        └─ NullPredicate(Column(e))
+        └─ NullPredicate(ExpressionColumn(e))
 
     注意: AND 优先级高于 OR
           a OR b AND c 解析为 a OR (b AND c)
@@ -3280,7 +3280,7 @@ Parser 类的整体结构、内部类及方法的分组:
   │  ┌──────────────────────────────────────────────────────┐   │
   │  │ 核心调度方法:                                        │   │
   │  │  parsePrepared()     — 顶级入口, 按第一个 Token 分派  │   │
-  │  │    switch(firstToken.type):                          │   │
+  │  │    switch(currentTokenType):                          │  │
   │  │      SELECT → parseQuery()                           │   │
   │  │      INSERT → parseInsert()                          │   │
   │  │      UPDATE → parseUpdate()                          │   │
@@ -3293,10 +3293,10 @@ Parser 类的整体结构、内部类及方法的分组:
   │                                                              │
   │  ┌──────────────────────────────────────────────────────┐   │
   │  │ 子解析方法组:                                        │   │
-  │  │  DDL 组: parseCreateTable, parseCreateIndex, ...    │   │
+  │  │  DDL 组: parseCreateTable, parseCreateView, ...    │    │
   │  │  DML 组: parseInsert, parseUpdate, parseDelete      │   │
-  │  │  查询组: parseQuery, parseSelectExpression, ...     │   │
-  │  │  表达式组: parseExpression → ... → parseFactor      │   │
+  │  │  查询组: parseQuery, parseSelectExpressions, ...     │  │
+  │  │  表达式组: parseExpression → ... → readFactor      │    │
   │  │  辅助组: readTableReference, parseColumn, ...     │    │
   │  └──────────────────────────────────────────────────────┘   │
   │                                                              │
@@ -3422,7 +3422,7 @@ SQL 语句从 JDBC 到执行的完整解析路径及各个组件的职责:
   │    │                                                         │
   │    ├── Tokenizer.tokenize() → 获取第一个 Token              │
   │    │                                                         │
-  │    ├── switch (firstToken.type):                             │
+  │    ├── switch (currentTokenType):                            │
   │    │     SELECT → parseQuery()                               │
   │    │       ├── parseSelectExpressions()                     │
   │    │       ├── readTableReference()                         │

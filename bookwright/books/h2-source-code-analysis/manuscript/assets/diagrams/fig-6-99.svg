@@ -34,8 +34,8 @@
 <text x="558" y="120">│</text>
 <text x="28.8" y="136">│</text>
 <text x="54" y="136">│</text>
-<text x="96" y="136">switch(firstToken.type):</text>
-<text x="516" y="136">│</text>
+<text x="96" y="136">switch(currentTokenType):</text>
+<text x="524.4" y="136">│</text>
 <text x="549.6" y="136">│</text>
 <text x="28.8" y="152">│</text>
 <text x="54" y="152">│</text>
@@ -111,9 +111,9 @@
 <text x="79.2" y="344">DDL</text>
 <text x="112.8" y="344">组:</text>
 <text x="146.4" y="344">parseCreateTable,</text>
-<text x="297.6" y="344">parseCreateIndex,</text>
-<text x="448.8" y="344">...</text>
-<text x="507.6" y="344">│</text>
+<text x="297.6" y="344">parseCreateView,</text>
+<text x="440.4" y="344">...</text>
+<text x="499.2" y="344">│</text>
 <text x="541.2" y="344">│</text>
 <text x="28.8" y="360">│</text>
 <text x="54" y="360">│</text>
@@ -128,9 +128,9 @@
 <text x="54" y="376">│</text>
 <text x="79.2" y="376">查询组:</text>
 <text x="146.4" y="376">parseQuery,</text>
-<text x="247.2" y="376">parseSelectExpression,</text>
-<text x="440.4" y="376">...</text>
-<text x="507.6" y="376">│</text>
+<text x="247.2" y="376">parseSelectExpressions,</text>
+<text x="448.8" y="376">...</text>
+<text x="516" y="376">│</text>
 <text x="541.2" y="376">│</text>
 <text x="28.8" y="392">│</text>
 <text x="54" y="392">│</text>
@@ -139,8 +139,8 @@
 <text x="297.6" y="392">→</text>
 <text x="314.4" y="392">...</text>
 <text x="348" y="392">→</text>
-<text x="364.8" y="392">parseFactor</text>
-<text x="507.6" y="392">│</text>
+<text x="364.8" y="392">readFactor</text>
+<text x="499.2" y="392">│</text>
 <text x="541.2" y="392">│</text>
 <text x="28.8" y="408">│</text>
 <text x="54" y="408">│</text>

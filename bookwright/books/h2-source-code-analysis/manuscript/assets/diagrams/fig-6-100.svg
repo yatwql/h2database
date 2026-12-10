@@ -97,7 +97,7 @@
 <text x="28.8" y="488">│</text>
 <text x="70.8" y="488">├──</text>
 <text x="104.4" y="488">switch</text>
-<text x="163.2" y="488">(firstToken.type):</text>
+<text x="163.2" y="488">(currentTokenType):</text>
 <text x="558" y="488">│</text>
 <text x="28.8" y="504">│</text>
 <text x="70.8" y="504">│</text>
