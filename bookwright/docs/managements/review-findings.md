@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 281`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-280，
+> **编号源**：`rf-next = 282`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-280，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -52,6 +52,8 @@
 
 
 
+
+| rf-281 | **图号标签在模块导入时就定死，进程内换书不跟着换**：`lib/_mdutil` 在导入时调 `_figure_shapes()` 生成 `FIGURE_CAPTION_RE`／`FIGURE_PREFIX_RE`／`FIGURE_REF_RE` 等常量，此后 `FIGURE_LABEL` 不再变；而同一文件的 `_conf()` 注释明确写着「模块级 `from lib import _config` 会记住导入时的书」——这条正是它要避免的。tests 用 `load_module` 重载掩盖了它，TUI／Web 在一个进程里换书（`tui.py` 设 `BOOK_ROOT` 后 `_config.reset`）时，第二本书的语言包若不同，图注仍按上一本的标签解析 | 两条路选一：①把这些读取点改成调用 `figure_shapes()`（懒解析、按 `(label, separator)` 缓存），常量只作缺省值保留；②在 `_config.reset()` 后让 `_mdutil` 失效重算（注册一个刷新钩子）。①更直，代价是 34 处引用要改成函数调用——可在 `_mdutil` 里先加 `current_figure_patterns()` 再逐处替换；②改动小但把「重载」写进配置层 | 依据：`lib/_mdutil.py` 的 `_figure_shapes()` 与模块级常量；`_conf()` 的注释；`app/tui.py` 的换书路径 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
