@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 54`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-53，
+> **编号源**：`plan-next = 55`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-54，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 8 项：P2 2 项（**plan-45**、**plan-47**，前者逐张补出处、后者余正文改写）、P3 1 项（**plan-35**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P2 3 项（**plan-45**、**plan-47**、**plan-54**，前者逐张补出处、中者余正文改写、后者按章校直框线列）、P3 1 项（**plan-35**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -58,6 +58,20 @@
 **前置**：无（门禁可先落地，起草改造等事实包就绪）
 
 **事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`core/draft_paragraph.py`、`base.json [toolchain]`。
+
+#### `plan-54` ASCII 图的框线列对齐：把错位的墙焊回自己的列
+**算力**：重（内容）——读数已有，工作是从 4488 行里逐章挑出真正错位的行并重排；每改一张图都要重算整框的显示列（CJK 记 2），再让四个读数不涨。
+**状态**：待办。
+
+**现状**：`readability` 的「墙体错列」读数（`rf-268` 落地）实测 **4488 行、917 个框、11 个文件**，其中 1738 行完全不含宽字符——是纯粹的墙列偏移，不是字宽模型的产物。ascii 形态下这张字符画**就是成品**，错位是读者直接看得见的缺陷；它也是本书图质量问题里体量最大的一块，比 `plan-43` 的 SVG 版式更值得做（后者在 ascii 下不可见）。
+
+**动作**：按章推进，每章先用读数逐围栏列出错位行，再按该框的顶边列重排整框（`repair_boxes` 只能消掉歪边，列对齐要整框重排）；每章改完把该章读数记进 `books/<书标识>/baselines/readability.json` 的同一把秤（只许降）。图的语义、图注、出处行一律不动。
+
+**验收**：逐章「墙体错列」行数只降不升（按文件棘轮）；`readability` 的 `BOX-DRAWING CLOSURE` 集合不变；`diagrams`／`figure_members --wide --gate`／`content_contract`／`captions` 保持绿；`fence_ids --check` 绿（内容变了要重盖章）。
+
+**前置**：`rf-268` 的读数（已交付）。
+
+**事实位**：`docs/plan/ascii-boxes/`（读数与判据）；`lib/boxgraph.py` 的 `wall_rows`、`audit/readability.py` 的读数、`books/<书标识>/baselines/readability.json`。
 
 ### P3 — 预期实施，有空时安排
 
