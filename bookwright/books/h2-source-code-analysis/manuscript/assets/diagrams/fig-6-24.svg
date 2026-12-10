@@ -172,8 +172,7 @@
 <text x="306" y="456">│</text>
 <text x="331.2" y="456">[live]</text>
 <text x="390" y="456">│</text>
-<text x="415.2" y="456">[dead]</text>
-<text x="474" y="456">│</text>
+<text x="415.2" y="456">[dead]│</text>
 <text x="45.6" y="472">└─────────┴─────────┴─────────┴─────────┴─────────┘</text>
 <text x="62.4" y="488">block</text>
 <text x="112.8" y="488">5</text>
