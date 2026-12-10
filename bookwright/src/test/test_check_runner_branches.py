@@ -753,6 +753,14 @@ class AutoModeTest(unittest.TestCase):
         mode = self.pick(self.fragment("manuscript"))
         self.assertNotIn("tests", self.runner.MODES[mode][1])
 
+    def test_the_toolchains_own_front_door_is_documentation(self):
+        """A paragraph in CLAUDE.md cannot break the suite; it used to pay for it."""
+        root = os.path.relpath(
+            self.runner._config.TOOLCHAIN_ROOT, self.runner.repo_root()
+        ).replace(os.sep, "/")
+        for name in ("CLAUDE.md", "README.md"):
+            self.assertEqual(self.pick(root + "/" + name), "docs", name)
+
     def test_a_mixed_change_set_falls_back_to_the_merge_gate(self):
         self.assertEqual(self.pick(self.fragment("docs"), self.fragment("code")), "p1")
 

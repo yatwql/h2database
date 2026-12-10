@@ -174,6 +174,14 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "doc_drift,doc_archive,plan_coverage,traces,audit_links",
         ),
         (rel(os.path.join(book_root(), "data", "baselines")), "docs", "content_volume"),
+        # the toolchain's own front door: a change to these is documentation, and paying
+        # the merge gate for a paragraph is what this table exists to prevent
+        (
+            rel(_config.TOOLCHAIN_ROOT) + "CLAUDE.md",
+            "docs",
+            "doc_drift,traces,versions,plan_coverage",
+        ),
+        (rel(_config.TOOLCHAIN_ROOT) + "README.md", "docs", "doc_drift,traces,versions"),
         (rel(os.path.join(repo_root(), ".github")), "infra", ""),
         (rel(os.path.join(book_root(), "scripts")), "infra", ""),
     )
