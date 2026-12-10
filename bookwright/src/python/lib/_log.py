@@ -141,6 +141,7 @@ def log_dir() -> str:
         return _usable(_test_target(settings))
     override = os.environ.get("BOOK_LOG_DIR")
     if override:
+        _warn_if_book_scoped(override)
         return _usable(override)
     try:
         # Logs are runtime evidence, not a book artifact: the tree keeps them, and a
@@ -150,6 +151,28 @@ def log_dir() -> str:
     except _config.ConfigError:
         return ""  # console only until a book is selected
     return _usable(book_logs, fallback_parent=True)
+
+
+def _warn_if_book_scoped(folder: str) -> None:
+    """Say so when a log directory sits under a book instead of the tree.
+
+    The tree owns the run log: one place to look for what the last build did. A book's
+    own directory holds ledgers, not logs. Nothing here refuses the path — an explicit
+    override is a decision — but a silent second log is how two answer the same
+    question differently.
+    """
+    try:
+        book = os.path.abspath(_config.current().root)
+        tree = os.path.abspath(_config.current().tree_root)
+    except _config.ConfigError:
+        return
+    target = os.path.abspath(folder)
+    book_logs = os.path.join(book, "logs")
+    if tree != book and (target == book_logs or target.startswith(book_logs + os.sep)):
+        sys.stderr.write(
+            f"warning: log directory {target} is inside the book; the tree keeps the run log"
+            f" ({os.path.join(tree, 'logs')})\n"
+        )
 
 
 def redirect(folder: str) -> str:

@@ -24,6 +24,32 @@ sys.path.insert(0, os.path.join(TOOLS_DIR, "lib"))
 _config = importlib.import_module("lib._config")
 
 
+class BookLogWarningTest(unittest.TestCase):
+    """A log directory inside a book is a second answer to the same question."""
+
+    def test_a_directory_under_a_book_is_named(self):
+        from lib import _log
+
+        with mock.patch.object(_log._config, "current") as current:
+            current.return_value.root = "/tmp/book"
+            current.return_value.tree_root = "/tmp/tree"
+            buffer = io.StringIO()
+            with redirect_stderr(buffer):
+                _log._warn_if_book_scoped("/tmp/book/logs")
+            self.assertIn("inside the book", buffer.getvalue())
+
+    def test_the_tree_directory_is_silent(self):
+        from lib import _log
+
+        with mock.patch.object(_log._config, "current") as current:
+            current.return_value.root = "/tmp/book"
+            current.return_value.tree_root = "/tmp/tree"
+            buffer = io.StringIO()
+            with redirect_stderr(buffer):
+                _log._warn_if_book_scoped("/tmp/tree/logs")
+            self.assertEqual(buffer.getvalue(), "")
+
+
 class TestLogging(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
