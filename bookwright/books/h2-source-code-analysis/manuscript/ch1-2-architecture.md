@@ -168,16 +168,16 @@ H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。
 <!-- 示意：八层架构与各层的包名、核心类（跨全部层的汇总图） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │                    接入层 (Access Layer)                           │
-│  ┌────────────────────┐  ┌────────────────────────────────────┐  │
-│  │   JDBC Layer        │  │         Server Layer               │  │
-│  │   org.h2.jdbc       │  │   org.h2.server                    │  │
-│  │   org.h2.jdbcx      │  │   (tcp/ pg/ web)                   │  │
-│  │                     │  │                                    │  │
-│  │  JdbcConnection ────│──│──→ TcpServer / PgServer            │  │
-│  │  JdbcStatement      │  │      WebServer / Service           │  │
-│  │  JdbcResultSet      │  │      SessionRemote                 │  │
-│  │  JdbcPreparedStmt   │  │                                    │  │
-│  └─────────┬──────────┘  └──────────────┬─────────────────────┘  │
+│  ┌────────────────────────┐  ┌────────────────────────────────┐  │
+│  │   JDBC Layer           │  │         Server Layer           │  │
+│  │   org.h2.jdbc          │  │   org.h2.server                │  │
+│  │   org.h2.jdbcx         │  │   (tcp/ pg/ web)               │  │
+│  │                        │  │                                │  │
+│  │  JdbcConnection ───────│  │──→ TcpServer / PgServer        │  │
+│  │  JdbcStatement         │  │      WebServer / Service       │  │
+│  │  JdbcResultSet         │  │      SessionRemote             │  │
+│  │  JdbcPreparedStatement │  │                                │  │
+│  └─────────┬──────────────┘  └──────────┬─────────────────────┘  │
 │            │                              │                        │
 └────────────┼──────────────────────────────┼──────────────────────┘
              │                              │
@@ -246,10 +246,10 @@ H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。
 │  ┌───────────────────────────────────────────────────────────┐    │
 │  │  文件系统层 (FileSystem Layer)   org.h2.store /           │    │
 │  │                                   org.h2.store.fs         │    │
-│  │  FilePath(策略模式) → FileBase → FileChannel             │    │
-│  │  FilePathDisk / FileMem / FileEncrypt / FileNio /        │    │
-│  │  FileSplit / FileZip / FilePathAsync                     │    │
-│  │  FileLock / Data / LobStorageFrontend                    │    │
+│  │  FilePath(策略模式) → FileBase → FileChannel              │    │
+│  │  FilePathDisk / FilePathMem / FilePathEncrypt /           │    │
+│  │  FilePathNioMem / FilePathSplit / FilePathZip /           │    │
+│  │  FilePathAsync / FileLock / Data / LobStorageFrontend     │    │
 │  └───────────────────────────────────────────────────────────┘    │
 └────────────────────────────────────────────────────────────────────┘
 ```
@@ -1372,7 +1372,7 @@ Expression (抽象基类)
   │     │           │  支持行级锁和 MVCC 可见性检测
   │     │           │
   │     │           ├── primaryIndex: MVPrimaryIndex
-  │     │           └── secondaryIndexes: ArrayList<MVSecondaryIndex>
+  │     │           └── indexes: List<Index                         >
   │     │
   │     ├── TableView (SQL 视图)
   │     │     │  包装一个 Select 查询对象
@@ -1567,7 +1567,7 @@ MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（
 │       │            ③ 递归到叶子节点 → 返回 value                  │
 │       │            ④ 全程无锁, 读取稳定的 B-Tree 快照             │
 │       │                                                           │
-│       ├── backgroundWriter 线程                                   │
+│       ├── backgroundWriterThread 线程                             │
 │       │     │  定期: flush → compress → checkpoint                │
 │       │     └── 减少崩溃恢复时间                                   │
 │       │                                                           │

@@ -163,8 +163,8 @@
 <text x="583.2" y="456">│</text>
 <text x="12" y="472">│</text>
 <text x="79.2" y="472">├──</text>
-<text x="112.8" y="472">backgroundWriter</text>
-<text x="255.6" y="472">线程</text>
+<text x="112.8" y="472">backgroundWriterThread</text>
+<text x="306" y="472">线程</text>
 <text x="583.2" y="472">│</text>
 <text x="12" y="488">│</text>
 <text x="79.2" y="488">│</text>
