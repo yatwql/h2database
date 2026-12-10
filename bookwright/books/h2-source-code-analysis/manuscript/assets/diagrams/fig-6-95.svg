@@ -11,13 +11,13 @@
 <text x="28.8" y="120">│</text>
 <text x="54" y="120">readTerm()</text>
 <text x="289.2" y="120">值、函数、列、子查询</text>
-<text x="566.4" y="120">│</text>
+<text x="574.8" y="120">│</text>
 <text x="28.8" y="136">│</text>
 <text x="70.8" y="136">├─</text>
 <text x="96" y="136">NUMBER/STRING</text>
 <text x="213.6" y="136">→</text>
 <text x="230.4" y="136">ValueExpression</text>
-<text x="566.4" y="136">│</text>
+<text x="574.8" y="136">│</text>
 <text x="28.8" y="152">│</text>
 <text x="70.8" y="152">├─</text>
 <text x="96" y="152">IDENTIFIER</text>
@@ -25,7 +25,7 @@
 <text x="205.2" y="152">ExpressionColumn</text>
 <text x="348" y="152">/</text>
 <text x="364.8" y="152">函数族</text>
-<text x="566.4" y="152">│</text>
+<text x="574.8" y="152">│</text>
 <text x="28.8" y="168">│</text>
 <text x="70.8" y="168">├─</text>
 <text x="96" y="168">"("</text>
@@ -33,7 +33,7 @@
 <text x="222" y="168">")"</text>
 <text x="255.6" y="168">→</text>
 <text x="272.4" y="168">括号内的子表达式</text>
-<text x="566.4" y="168">│</text>
+<text x="574.8" y="168">│</text>
 <text x="28.8" y="184">│</text>
 <text x="70.8" y="184">├─</text>
 <text x="96" y="184">"SELECT</text>
@@ -41,7 +41,7 @@
 <text x="205.2" y="184">→</text>
 <text x="222" y="184">标量子查询</text>
 <text x="314.4" y="184">(Subquery)</text>
-<text x="566.4" y="184">│</text>
+<text x="574.8" y="184">│</text>
 <text x="28.8" y="200">│</text>
 <text x="70.8" y="200">├─</text>
 <text x="96" y="200">EXISTS</text>
@@ -49,13 +49,13 @@
 <text x="222" y="200">...)</text>
 <text x="264" y="200">→</text>
 <text x="280.8" y="200">ExistsPredicate</text>
-<text x="566.4" y="200">│</text>
+<text x="574.8" y="200">│</text>
 <text x="28.8" y="216">│</text>
 <text x="70.8" y="216">└─</text>
 <text x="96" y="216">CAST(...)</text>
 <text x="180" y="216">→</text>
 <text x="196.8" y="216">CastSpecification</text>
-<text x="566.4" y="216">│</text>
+<text x="574.8" y="216">│</text>
 <text x="28.8" y="232">└───────────────────────┬────────────────────────────────────────┘</text>
 <text x="230.4" y="248">│</text>
 <text x="28.8" y="264">┌───────────────────────▼────────────────────────────────────────┐</text>
@@ -141,7 +141,7 @@
 <text x="171.6" y="536">sum</text>
 <text x="205.2" y="536">→</text>
 <text x="222" y="536">ConcatenationOperation</text>
-<text x="583.2" y="536">│</text>
+<text x="574.8" y="536">│</text>
 <text x="28.8" y="552">└───────────────────────┬────────────────────────────────────────┘</text>
 <text x="230.4" y="568">│</text>
 <text x="28.8" y="584">┌───────────────────────▼────────────────────────────────────────┐</text>
@@ -156,7 +156,7 @@
 <text x="188.4" y="616">concat</text>
 <text x="247.2" y="616">→</text>
 <text x="264" y="616">Comparison(=)</text>
-<text x="566.4" y="616">│</text>
+<text x="574.8" y="616">│</text>
 <text x="28.8" y="632">│</text>
 <text x="70.8" y="632">├─</text>
 <text x="96" y="632">concat</text>
@@ -164,7 +164,7 @@
 <text x="196.8" y="632">concat</text>
 <text x="255.6" y="632">→</text>
 <text x="272.4" y="632">Comparison(&lt;&gt;)</text>
-<text x="566.4" y="632">│</text>
+<text x="574.8" y="632">│</text>
 <text x="28.8" y="648">│</text>
 <text x="70.8" y="648">├─</text>
 <text x="96" y="648">concat</text>
@@ -198,7 +198,7 @@
 <text x="180" y="696">(list)</text>
 <text x="238.8" y="696">→</text>
 <text x="255.6" y="696">ConditionIn</text>
-<text x="583.2" y="696">│</text>
+<text x="574.8" y="696">│</text>
 <text x="28.8" y="712">│</text>
 <text x="70.8" y="712">├─</text>
 <text x="96" y="712">concat</text>
@@ -214,7 +214,7 @@
 <text x="180" y="728">NULL</text>
 <text x="222" y="728">→</text>
 <text x="238.8" y="728">NullPredicate</text>
-<text x="583.2" y="728">│</text>
+<text x="574.8" y="728">│</text>
 <text x="28.8" y="744">└───────────────────────┬────────────────────────────────────────┘</text>
 <text x="230.4" y="760">│</text>
 <text x="28.8" y="776">┌───────────────────────▼────────────────────────────────────────┐</text>
@@ -229,7 +229,7 @@
 <text x="213.6" y="808">condition</text>
 <text x="297.6" y="808">→</text>
 <text x="314.4" y="808">ConditionAndOr(AND)</text>
-<text x="583.2" y="808">│</text>
+<text x="574.8" y="808">│</text>
 <text x="28.8" y="824">└───────────────────────┬────────────────────────────────────────┘</text>
 <text x="230.4" y="840">│</text>
 <text x="28.8" y="856">最低优先级</text>
@@ -248,7 +248,7 @@
 <text x="154.8" y="936">and</text>
 <text x="188.4" y="936">→</text>
 <text x="205.2" y="936">ConditionAndOr(OR)</text>
-<text x="583.2" y="936">│</text>
+<text x="574.8" y="936">│</text>
 <text x="28.8" y="952">└────────────────────────────────────────────────────────────────┘</text>
 <text x="28.8" y="984">优先级示例:</text>
 <text x="45.6" y="1000">SQL:</text>

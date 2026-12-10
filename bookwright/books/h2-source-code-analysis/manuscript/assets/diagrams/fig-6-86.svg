@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="595" height="680" viewBox="0 0 595 680">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="587" height="680" viewBox="0 0 587 680">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="45.6" y="24">┌─────────────────────────────────────────────────────────────┐</text>
 <text x="45.6" y="40">│</text>
 <text x="230.4" y="40">MVStore</text>
 <text x="297.6" y="40">(存储引擎)</text>
-<text x="574.8" y="40">│</text>
+<text x="566.4" y="40">│</text>
 <text x="45.6" y="56">│</text>
 <text x="70.8" y="56">负责:</text>
 <text x="121.2" y="56">文件</text>
@@ -13,7 +13,7 @@
 <text x="205.2" y="56">Chunk</text>
 <text x="255.6" y="56">管理,</text>
 <text x="306" y="56">事务提交</text>
-<text x="574.8" y="56">│</text>
+<text x="566.4" y="56">│</text>
 <text x="45.6" y="72">└────────────────────────┬────────────────────────────────────┘</text>
 <text x="255.6" y="88">│</text>
 <text x="272.4" y="88">openMap(name)</text>
@@ -30,7 +30,7 @@
 <text x="154.8" y="152">页面管理,</text>
 <text x="238.8" y="152">分裂/合并,</text>
 <text x="331.2" y="152">键值存储</text>
-<text x="574.8" y="152">│</text>
+<text x="566.4" y="152">│</text>
 <text x="45.6" y="168">│</text>
 <text x="70.8" y="168">属性:</text>
 <text x="121.2" y="168">id,</text>
@@ -54,9 +54,9 @@
 <text x="205.2" y="264">AABB</text>
 <text x="247.2" y="264">重叠检测,</text>
 <text x="331.2" y="264">多维查询</text>
-<text x="574.8" y="264">│</text>
+<text x="566.4" y="264">│</text>
 <text x="45.6" y="280">│</text>
-<text x="574.8" y="280">│</text>
+<text x="566.4" y="280">│</text>
 <text x="45.6" y="296">│</text>
 <text x="70.8" y="296">┌──────────────────────────────────────────────────────┐</text>
 <text x="566.4" y="296">│</text>
@@ -93,8 +93,8 @@
 <text x="297.6" y="376">—</text>
 <text x="314.4" y="376">线性分裂</text>
 <text x="390" y="376">O(N)</text>
-<text x="524.4" y="376">│</text>
-<text x="558" y="376">│</text>
+<text x="532.8" y="376">│</text>
+<text x="566.4" y="376">│</text>
 <text x="45.6" y="392">│</text>
 <text x="70.8" y="392">│</text>
 <text x="112.8" y="392">└─</text>
@@ -102,8 +102,8 @@
 <text x="297.6" y="392">—</text>
 <text x="314.4" y="392">二次分裂</text>
 <text x="390" y="392">O(N²)</text>
-<text x="524.4" y="392">│</text>
-<text x="558" y="392">│</text>
+<text x="532.8" y="392">│</text>
+<text x="566.4" y="392">│</text>
 <text x="45.6" y="408">│</text>
 <text x="70.8" y="408">│</text>
 <text x="96" y="408">getBounds()</text>
@@ -123,7 +123,7 @@
 <text x="45.6" y="504">│</text>
 <text x="188.4" y="504">SpatialDataType</text>
 <text x="322.8" y="504">(空间数据类型)</text>
-<text x="574.8" y="504">│</text>
+<text x="566.4" y="504">│</text>
 <text x="45.6" y="520">│</text>
 <text x="70.8" y="520">负责:</text>
 <text x="121.2" y="520">AABB</text>
@@ -131,9 +131,9 @@
 <text x="247.2" y="520">面积计算,</text>
 <text x="331.2" y="520">MBR</text>
 <text x="364.8" y="520">扩展</text>
-<text x="574.8" y="520">│</text>
+<text x="566.4" y="520">│</text>
 <text x="45.6" y="536">│</text>
-<text x="574.8" y="536">│</text>
+<text x="566.4" y="536">│</text>
 <text x="45.6" y="552">│</text>
 <text x="70.8" y="552">┌──────────────────────────────────────────────────────┐</text>
 <text x="566.4" y="552">│</text>

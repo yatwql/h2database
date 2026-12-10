@@ -148,7 +148,7 @@
 <text x="247.2" y="712">→</text>
 <text x="264" y="712">overlap?</text>
 <text x="339.6" y="712">YES</text>
-<text x="465.6" y="712">│</text>
+<text x="474" y="712">│</text>
 <text x="62.4" y="728">│</text>
 <text x="96" y="728">├─</text>
 <text x="121.2" y="728">NodeA</text>
@@ -156,7 +156,7 @@
 <text x="280.8" y="728">→</text>
 <text x="297.6" y="728">overlap?</text>
 <text x="373.2" y="728">YES</text>
-<text x="465.6" y="728">│</text>
+<text x="474" y="728">│</text>
 <text x="62.4" y="744">│</text>
 <text x="96" y="744">│</text>
 <text x="129.6" y="744">├─</text>
@@ -164,7 +164,7 @@
 <text x="238.8" y="744">→</text>
 <text x="255.6" y="744">overlap?</text>
 <text x="331.2" y="744">NO</text>
-<text x="465.6" y="744">│</text>
+<text x="474" y="744">│</text>
 <text x="62.4" y="760">│</text>
 <text x="96" y="760">│</text>
 <text x="129.6" y="760">├─</text>
@@ -174,7 +174,7 @@
 <text x="331.2" y="760">YES</text>
 <text x="364.8" y="760">←</text>
 <text x="381.6" y="760">返回</text>
-<text x="465.6" y="760">│</text>
+<text x="474" y="760">│</text>
 <text x="62.4" y="776">│</text>
 <text x="96" y="776">│</text>
 <text x="129.6" y="776">├─</text>
@@ -184,7 +184,7 @@
 <text x="364.8" y="776">YES</text>
 <text x="398.4" y="776">←</text>
 <text x="415.2" y="776">返回</text>
-<text x="465.6" y="776">│</text>
+<text x="474" y="776">│</text>
 <text x="62.4" y="792">│</text>
 <text x="96" y="792">│</text>
 <text x="129.6" y="792">└─</text>
@@ -192,7 +192,7 @@
 <text x="272.4" y="792">→</text>
 <text x="289.2" y="792">overlap?</text>
 <text x="364.8" y="792">NO</text>
-<text x="465.6" y="792">│</text>
+<text x="474" y="792">│</text>
 <text x="62.4" y="808">│</text>
 <text x="96" y="808">└─</text>
 <text x="121.2" y="808">NodeB</text>
@@ -200,7 +200,7 @@
 <text x="297.6" y="808">→</text>
 <text x="314.4" y="808">overlap?</text>
 <text x="390" y="808">YES</text>
-<text x="465.6" y="808">│</text>
+<text x="474" y="808">│</text>
 <text x="62.4" y="824">│</text>
 <text x="129.6" y="824">├─</text>
 <text x="154.8" y="824">ObjC(6,1,8,3)</text>
@@ -209,7 +209,7 @@
 <text x="364.8" y="824">YES</text>
 <text x="398.4" y="824">←</text>
 <text x="415.2" y="824">返回</text>
-<text x="465.6" y="824">│</text>
+<text x="474" y="824">│</text>
 <text x="62.4" y="840">│</text>
 <text x="129.6" y="840">├─</text>
 <text x="154.8" y="840">ObjD(9,2,10,5)</text>
@@ -225,7 +225,7 @@
 <text x="364.8" y="856">YES</text>
 <text x="398.4" y="856">←</text>
 <text x="415.2" y="856">返回</text>
-<text x="465.6" y="856">│</text>
+<text x="474" y="856">│</text>
 <text x="62.4" y="872">│</text>
 <text x="129.6" y="872">└─</text>
 <text x="154.8" y="872">ObjH(7,6,10,10)</text>
@@ -233,7 +233,8 @@
 <text x="306" y="872">overlap?</text>
 <text x="381.6" y="872">YES</text>
 <text x="415.2" y="872">←</text>
-<text x="432" y="872">返回│</text>
+<text x="432" y="872">返回</text>
+<text x="474" y="872">│</text>
 <text x="62.4" y="888">└────────────────────────────────────────────────┘</text>
 <text x="45.6" y="920">访问节点:</text>
 <text x="129.6" y="920">Root</text>
