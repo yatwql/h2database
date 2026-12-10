@@ -4,10 +4,10 @@
 <text x="196.8" y="24">┌──────────────┐</text>
 <text x="196.8" y="40">│</text>
 <text x="222" y="40">未初始化</text>
-<text x="331.2" y="40">│</text>
+<text x="322.8" y="40">│</text>
 <text x="196.8" y="56">│</text>
 <text x="222" y="56">(尚未创建)</text>
-<text x="331.2" y="56">│</text>
+<text x="322.8" y="56">│</text>
 <text x="196.8" y="72">└──────┬───────┘</text>
 <text x="255.6" y="88">│</text>
 <text x="272.4" y="88">Engine.init()</text>
@@ -15,7 +15,7 @@
 <text x="196.8" y="120">┌──────────────┐</text>
 <text x="196.8" y="136">│</text>
 <text x="222" y="136">初始化中</text>
-<text x="331.2" y="136">│</text>
+<text x="322.8" y="136">│</text>
 <text x="196.8" y="152">│</text>
 <text x="222" y="152">init()</text>
 <text x="322.8" y="152">│─────────</text>
@@ -30,7 +30,7 @@
 <text x="196.8" y="216">┌──────────────┐</text>
 <text x="196.8" y="232">│</text>
 <text x="222" y="232">运行中</text>
-<text x="331.2" y="232">│</text>
+<text x="322.8" y="232">│</text>
 <text x="196.8" y="248">│</text>
 <text x="222" y="248">open</text>
 <text x="322.8" y="248">│─────────</text>
@@ -44,7 +44,7 @@
 <text x="196.8" y="312">┌──────────────┐</text>
 <text x="196.8" y="328">│</text>
 <text x="222" y="328">关闭中</text>
-<text x="331.2" y="328">│</text>
+<text x="322.8" y="328">│</text>
 <text x="196.8" y="344">│</text>
 <text x="222" y="344">close()</text>
 <text x="322.8" y="344">│─────────</text>
@@ -60,7 +60,7 @@
 <text x="196.8" y="408">┌──────────────┐</text>
 <text x="196.8" y="424">│</text>
 <text x="222" y="424">已关闭</text>
-<text x="331.2" y="424">│</text>
+<text x="322.8" y="424">│</text>
 <text x="196.8" y="440">│</text>
 <text x="222" y="440">closed</text>
 <text x="322.8" y="440">│─────────</text>
