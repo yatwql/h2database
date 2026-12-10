@@ -88,10 +88,11 @@
 <text x="37.2" y="648">│</text>
 <text x="129.6" y="648">│</text>
 <text x="222" y="648">│</text>
-<text x="12" y="664">┌──┴──┐</text>
+<text x="12" y="664">┌──┴───┐</text>
 <text x="87.6" y="664">┌────┴────┐</text>
-<text x="188.4" y="664">┌──┴──┐</text>
-<text x="12" y="680">│value│</text>
+<text x="188.4" y="664">┌───┴─┐</text>
+<text x="12" y="680">│value</text>
+<text x="70.8" y="680">│</text>
 <text x="87.6" y="680">│</text>
 <text x="104.4" y="680">store</text>
 <text x="171.6" y="680">│</text>

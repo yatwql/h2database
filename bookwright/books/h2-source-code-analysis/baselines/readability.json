@@ -3,10 +3,9 @@
   "gate": "readability",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-08",
+  "updated": "2026-12-11",
   "note": "Accepted box-drawing warnings per file. A count may fall, never rise.",
   "files": {
-    "ch3-packages.md": 3,
     "ch6-1-data-structures.md": 2,
     "ch6-3-query-algorithms.md": 2
   }
