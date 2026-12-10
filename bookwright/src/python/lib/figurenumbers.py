@@ -27,8 +27,6 @@ import shutil
 from lib import _fsutil, _mdutil
 from lib._lazy import config as _config
 
-CAPTION = _mdutil.FIGURE_CAPTION_RE
-REFERENCE = _mdutil.FIGURE_REF_RE
 FENCE = _mdutil.FENCE_LINE_RE
 IMAGE = re.compile(r"(!\[[^\]]*\]\(assets/diagrams/fig-)([0-9A-Za-z]+-\d+)(\.svg\))")
 LEAD_IN = re.compile(r"^\s*如?图\s*[0-9A-Za-z]+-\d+")
@@ -62,13 +60,14 @@ def split_id(figure_id: str) -> tuple[int, int]:
 def reading_order(files: list[str]) -> dict[tuple[int, int], int]:
     """(chapter, old number) -> new number, in the order the captions appear."""
     order: dict[int, list[int]] = {}
+    caption_re = _mdutil.figure_shapes()["caption"]
     for path in files:
         lines = _fsutil.read_lines(path)
         mask = fence_mask(lines)
         for index, line in enumerate(lines):
             if mask[index]:
                 continue
-            match = CAPTION.match(line.strip())
+            match = caption_re.match(line.strip())
             if not match:
                 continue
             chapter, number = split_id(match.group(1))
@@ -88,8 +87,9 @@ def rewrite(text: str, mapping: dict) -> tuple[str, dict]:
     mask = fence_mask(lines)
     counts = {"captions": 0, "references": 0, "lead_ins": 0, "marks": 0, "assets": []}
     out: list[str] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for index, line in enumerate(lines):
-        match = CAPTION.match(line.strip())
+        match = caption_re.match(line.strip())
         if match and not mask[index]:
             chapter, old = split_id(match.group(1))
             if chapter >= 0:
@@ -121,7 +121,7 @@ def _references(line: str, mapping: dict, counts: dict, key: str) -> str:
             counts[key] += 1
         return f"图 {chapter}-{new}"
 
-    return REFERENCE.sub(one, line)
+    return _mdutil.figure_shapes()["reference"].sub(one, line)
 
 
 def _marker(line: str, mapping: dict, counts: dict) -> str:
@@ -160,13 +160,15 @@ def verify(rewritten: dict[str, str]) -> list[str]:
     """Check the plan: every chapter reads 1…N and every reference resolves."""
     problems: list[str] = []
     seen: dict[int, list[int]] = {}
+    caption_re = _mdutil.figure_shapes()["caption"]
+    reference_re = _mdutil.figure_shapes()["reference"]
     for text in rewritten.values():
         lines = text.split("\n")
         mask = fence_mask(lines)
         for index, line in enumerate(lines):
             if mask[index]:
                 continue
-            match = CAPTION.match(line.strip())
+            match = caption_re.match(line.strip())
             if not match:
                 continue
             chapter, number = split_id(match.group(1))
@@ -177,7 +179,7 @@ def verify(rewritten: dict[str, str]) -> list[str]:
             problems.append(f"第 {chapter} 章：图号仍不是 1…{len(numbers)}（{numbers[:6]}…）")
     known = {(chapter, number) for chapter, numbers in seen.items() for number in numbers}
     for path, text in rewritten.items():
-        for match in REFERENCE.finditer(text):
+        for match in reference_re.finditer(text):
             key = split_id(match.group(1))
             if key[0] >= 0 and key not in known:
                 problems.append(f"{os.path.basename(path)}：引用了不存在的图 {key[0]}-{key[1]}")

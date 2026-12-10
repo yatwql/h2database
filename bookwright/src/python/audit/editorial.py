@@ -514,12 +514,21 @@ def shrink(metrics: dict, baseline: dict) -> list[str]:
     return regressions(metrics, baseline)
 
 
-SHAPE_MASKS = (
-    (re.compile(rf"{_mdutil.FIGURE_LABEL}\s*[A-Z0-9]+-\d+[a-z]*"), "\u56fe\u00b7"),
-    (_mdutil.INLINE_CODE_RE, "\u00b7"),
-    (re.compile(r"[A-Za-z][A-Za-z0-9_.]{2,}"), "\u00b7"),
-    (_mdutil.NUMBER_RE, "\u00b7"),
-)
+def shape_masks() -> tuple[tuple[re.Pattern[str], str], ...]:
+    """What `sentence_shape` masks, for the book in force now: a figure number, a name.
+
+    Built per call rather than at import: the figure label is the book's
+    (`_mdutil.figure_label`), and a process that switches books masks the second book's.
+    """
+    label = re.escape(_mdutil.figure_label())
+    return (
+        (re.compile(rf"{label}\s*[A-Z0-9]+-\d+[a-z]*"), "\u56fe\u00b7"),
+        (_mdutil.INLINE_CODE_RE, "\u00b7"),
+        (re.compile(r"[A-Za-z][A-Za-z0-9_.]{2,}"), "\u00b7"),
+        (_mdutil.NUMBER_RE, "\u00b7"),
+    )
+
+
 SHAPE_MIN_CHARS = 5
 
 
@@ -538,7 +547,7 @@ def sentence_shape(sentence: str) -> str:
     Figure numbers, identifiers, code spans and numbers are what changes between two
     mechanically-written sentences; the frame around them is what repeats.
     """
-    for pattern, replacement in SHAPE_MASKS:
+    for pattern, replacement in shape_masks():
         sentence = pattern.sub(replacement, sentence)
     return re.sub(r"\s+", "", sentence)
 
@@ -557,7 +566,11 @@ def _count_paragraph(
         return
     index, stripped = paragraph[0]
     sentences = [part for part in re.split(r"(?<=[\u3002\uff01\uff1f])", stripped) if part]
-    if len(sentences) != 1 or not sentences[0].endswith("\u3002") or len(sentences[0]) < SHAPE_MIN_CHARS:
+    if (
+        len(sentences) != 1
+        or not sentences[0].endswith("\u3002")
+        or len(sentences[0]) < SHAPE_MIN_CHARS
+    ):
         return
     shape = sentence_shape(sentences[0])
     if len(shape) < SHAPE_MIN_CHARS or not re.search(r"[\u4e00-\u9fff]", shape):
@@ -585,7 +598,7 @@ def repeated_shapes(paths: list[str], limit: int) -> list[str]:
                 mask[index]
                 or not stripped
                 or stripped[0] in "#|->*!`"
-                or _mdutil.FIGURE_CAPTION_RE.match(stripped) is not None
+                or _mdutil.figure_shapes()["caption"].match(stripped) is not None
             )
             if starts_over:
                 _count_paragraph(paragraph, seen, _os.path.basename(path))
@@ -778,9 +791,7 @@ def main(argv: list[str] | None = None) -> int:
     if repeat:
         for problem in repeat:
             print(f"  FAIL {problem}")
-        print(
-            "    同形句是模板的痕迹：改写成说明该图/该段内容的句子，或合并进相邻段落。"
-        )
+        print("    同形句是模板的痕迹：改写成说明该图/该段内容的句子，或合并进相邻段落。")
         return 1
     print("OK: nothing fell below the baseline")
     return 0

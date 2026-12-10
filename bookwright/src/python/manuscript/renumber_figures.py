@@ -31,11 +31,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _errors, _fsutil
 from lib.figurenumbers import (  # noqa: F401 - re-exported: this command's own surface
-    CAPTION,
     FENCE,
     IMAGE,
     LEAD_IN,
-    REFERENCE,
     fence_mask,
     reading_order,
     rewrite,

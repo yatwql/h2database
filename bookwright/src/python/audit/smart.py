@@ -35,7 +35,7 @@ def diagram_markers() -> list[str]:
 # --- Figure reference check (--fig-refs) ---
 def _figures_in(lines: list[str]) -> list[tuple[int, str, str]]:
     """(1-based line, figure id, caption) for every caption line."""
-    caption_re = _mdutil.FIGURE_CAPTION_RE
+    caption_re = _mdutil.figure_shapes()["caption"]
     figures = []
     for index, line in enumerate(lines):
         match = caption_re.match(line.strip())

@@ -46,8 +46,6 @@ DOCS_DIR = Path(_config.TOOLCHAIN_ROOT)
 DIST_DIR = Path(_config.DIST_DIR)
 
 DOCS = [Path(p) for p in _config.chapter_files(include_cover=False)]
-CAPTION_RE = _mdutil.FIGURE_PREFIX_RE
-CAPTION_FULL_RE = _mdutil.FIGURE_CAPTION_RE
 DIAGRAM_MARKERS = set("┌┐└┘├┤│┬┴┼")
 BOX_CLOSURE = "box-drawing closure"
 BOX_BASELINE = "readability_box"  # base.json [baselines].readability_box
@@ -113,7 +111,7 @@ def check_edge_alignment(block_lines, fence_start, path):
 def check_caption_quality(path, lines):
     """Check figure caption quality — length and verb presence."""
     for idx, line in enumerate(lines, 1):
-        m = CAPTION_FULL_RE.match(line.strip())
+        m = _mdutil.figure_shapes()["caption"].match(line.strip())
         if m:
             fig_id = m.group(1)
             caption = m.group(2).strip()
@@ -223,7 +221,7 @@ def _scan_fences(path, lines) -> list[str]:
                 in_fence = False
             continue
         if in_fence:
-            if CAPTION_RE.match(line.strip()):
+            if _mdutil.figure_shapes()["prefix"].match(line.strip()):
                 failures.append(f"{path}:{idx} caption inside fence")
             block_lines.append(line)
 

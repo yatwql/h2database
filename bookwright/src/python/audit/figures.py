@@ -24,9 +24,6 @@ import sys
 
 from lib import _config, _errors, _fsutil, _mdutil
 
-FIG_RE = re.compile(rf"\*\*{_mdutil.FIGURE_LABEL} ({_mdutil.FIGURE_ID}):")
-CITATION_RE = _mdutil.FIGURE_REF_RE
-
 
 def chapter_files() -> list[str]:
     """Chapter files the book declares, in reading order (`book.toml [chapters]`)."""
@@ -39,24 +36,31 @@ def audit(files: list[str]) -> dict:
     A citation is checked against every figure in the book, not only against the ones
     in its own file: a chapter may legitimately point at a figure defined elsewhere
     ("详见第4章 图 4-38"), and a file-local check reported those as dangling.
+
+    The caption and the citation are the book's own shapes (`_mdutil.figure_shapes`), not
+    a copy of them: a second spelling here silently kept counting `图` after a book
+    declared `Figure`.
     """
+    prefix = _mdutil.figure_shapes()["prefix"]
+    figure_re = re.compile(prefix.pattern, re.MULTILINE)
+    citation_re = _mdutil.figure_shapes()["reference"]
     total_figs = 0
     total_citations = 0
     uncited_files: list[tuple[str, list[str]]] = []
     dangling_files: list[tuple[str, list[str]]] = []
     texts = [(path, _fsutil.read_text(path)) for path in files]
-    defined = {fig for _path, content in texts for fig in FIG_RE.findall(content)}
+    defined = {fig for _path, content in texts for fig in figure_re.findall(content)}
     # references are resolved book-wide for the same reason dangling ones are: a figure
     # may be cited from a chapter that does not own it
     cited: set[str] = set()
     for _path, content in texts:
-        cited.update(CITATION_RE.findall(FIG_RE.sub("", content)))
+        cited.update(citation_re.findall(figure_re.sub("", content)))
     for path, content in texts:
-        figures = FIG_RE.findall(content)
+        figures = figure_re.findall(content)
         # a caption names its own figure, so counting references on the raw text would
         # let every figure cite itself and `uncited` could never be non-empty: the
         # caption lines are removed before the prose is scanned
-        citations = CITATION_RE.findall(FIG_RE.sub("", content))
+        citations = citation_re.findall(figure_re.sub("", content))
         total_figs += len(figures)
         total_citations += len(citations)
         name = os.path.basename(path)

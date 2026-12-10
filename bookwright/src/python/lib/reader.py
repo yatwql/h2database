@@ -271,8 +271,9 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
 
     # 3. every figure is referred to by the prose
     figures = referenced = 0
+    caption_re = _mdutil.figure_shapes()["caption"]
     for raw in lines:
-        caption = _mdutil.FIGURE_CAPTION_RE.match(raw)  # one caption per line, not a document scan
+        caption = caption_re.match(raw)  # one caption per line, not a document scan
         if not caption:
             continue
         figures += 1
@@ -349,8 +350,9 @@ def term_details(lines: list[str], config: dict) -> list[dict]:
 
 def _figure_referenced(figure_id: str, lines: list[str]) -> bool:
     """Whether the prose says `图 X-Y` anywhere (the caption itself does not count)."""
-    needle = f"{_mdutil.FIGURE_LABEL} {figure_id}"
-    return any(needle in raw for raw in lines if not _mdutil.FIGURE_CAPTION_RE.match(raw))
+    needle = f"{_mdutil.figure_label()} {figure_id}"
+    caption_re = _mdutil.figure_shapes()["caption"]
+    return any(needle in raw for raw in lines if not caption_re.match(raw))
 
 
 def _glossary_terms() -> list[str]:

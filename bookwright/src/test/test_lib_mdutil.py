@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import sys
+import tempfile
 import unittest
 
-import _fixture  # noqa: F401 - installs the offline network guard
+import _fixture
 
 TAGS = ("layer:lib", "tier:fast")
 
@@ -72,18 +74,111 @@ class FigureShapeTest(unittest.TestCase):
         self.assertEqual(self.caption("**图 1-1: 半角**"), ("1-1", "半角"))
         self.assertEqual(self.caption("**图 1-1： 全角**"), ("1-1", "全角"))
 
-    def test_the_module_shapes_match_the_books_pack(self):
-        pack = (self.mdutil._conf().current().language() or {}).get("figures") or {}
-        label = pack.get("label") or self.mdutil.DEFAULT_FIGURE_LABEL
-        self.assertEqual(self.mdutil.FIGURE_LABEL, label)
-        self.assertEqual(self.mdutil.FIGURE_CAPTION_RE.pattern,
-                         self.mdutil.figure_patterns(
-                             label, pack.get("caption_separator") or self.mdutil.DEFAULT_FIGURE_SEPARATOR
-                         )["caption"].pattern)
+    def test_the_default_constants_carry_the_default_shapes(self):
+        """The module-level shapes are the defaults; a parser asks `figure_shapes()`.
+
+        They stay for the callers that compare a shape rather than parse with it, so what
+        they must not do is claim to be the book's shapes after a book switch.
+        """
+        default = self.mdutil.figure_patterns()
+        self.assertEqual(self.mdutil.FIGURE_LABEL, self.mdutil.DEFAULT_FIGURE_LABEL)
+        for constant, key in (
+            ("FIGURE_CAPTION_RE", "caption"),
+            ("FIGURE_PREFIX_RE", "prefix"),
+            ("FIGURE_LINE_RE", "line"),
+            ("FIGURE_LINE_UNBOLD_RE", "line_unbold"),
+            ("FIGURE_REF_RE", "reference"),
+        ):
+            self.assertEqual(getattr(self.mdutil, constant).pattern, default[key].pattern)
+
+    def test_one_book_process_parses_the_chinese_caption_as_before(self):
+        """The shapes a single-book process reads are the ones it always read."""
+        shapes = self.mdutil.figure_shapes()
+        match = shapes["caption"].match("**图 1-1: 标题**")
+        assert match is not None
+        self.assertEqual((match.group(1), match.group(2)), ("1-1", "标题"))
+        self.assertEqual(shapes["reference"].findall("见图 1-1 和 图 2-3"), ["1-1", "2-3"])
+        self.assertEqual(self.mdutil.figure_label(), self.mdutil.FIGURE_LABEL)
 
     def test_the_prefix_matcher_accepts_a_caption_only(self):
         self.assertTrue(self.mdutil.FIGURE_PREFIX_RE.match("**图 9-4: 锁等待**"))
         self.assertFalse(self.mdutil.FIGURE_PREFIX_RE.match("**图 无编号**"))
+
+
+class FigureShapesFollowTheBookTest(unittest.TestCase):
+    """One process, two books: the figure shapes follow the book in force at call time.
+
+    The TUI switches books inside a process (`BOOK_ROOT`, then `_config.reset`); shapes
+    resolved at import kept parsing the first book's captions with the second book's
+    manuscript. Two fixture books with different language packs are the case: one writes
+    `图`, the other `Figure`.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.chinese = _fixture.build_book(os.path.join(self.tmp.name, "zh-book"))
+        self.english = _fixture.build_book(os.path.join(self.tmp.name, "en-book"))
+        with open(
+            os.path.join(self.english, "data", "language", "en.json"), "w", encoding="utf-8"
+        ) as fh:
+            json.dump(
+                {"code": "en", "figures": {"label": "Figure", "caption_separator": ":："}},
+                fh,
+                ensure_ascii=False,
+            )
+        self.mdutil = importlib.import_module("lib._mdutil")
+        self.config = importlib.import_module("lib._config")
+        previous_root = os.environ.get("BOOK_ROOT")
+        previous_language = os.environ.get("BOOK_LANGUAGE")
+        self.addCleanup(self.config.reset, self.config.current())
+        self.addCleanup(self._restore_env, "BOOK_ROOT", previous_root)
+        self.addCleanup(self._restore_env, "BOOK_LANGUAGE", previous_language)
+
+    @staticmethod
+    def _restore_env(name: str, value: str | None) -> None:
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+    def read(self, root: str, language: str | None) -> None:
+        """Make `root` the active book, as `tui.switch_book` does."""
+        os.environ["BOOK_ROOT"] = root
+        if language is None:
+            os.environ.pop("BOOK_LANGUAGE", None)
+        else:
+            os.environ["BOOK_LANGUAGE"] = language
+        self.config.reset(self.config.Config(root))
+
+    def test_the_caption_and_the_reference_follow_the_book(self):
+        self.read(self.chinese, None)
+        self.assertEqual(self.mdutil.figure_label(), "图")
+        self.assertIsNotNone(self.mdutil.figure_shapes()["caption"].match("**图 1-1: 标题**"))
+        self.assertIsNone(self.mdutil.figure_shapes()["caption"].match("**Figure 1-1: Title**"))
+
+        self.read(self.english, "en")
+        self.assertEqual(self.mdutil.figure_label(), "Figure")
+        caption = self.mdutil.figure_shapes()["caption"]
+        self.assertIsNone(caption.match("**图 1-1: 标题**"))
+        self.assertIsNotNone(caption.match("**Figure 1-1: Title**"))
+        self.assertEqual(
+            self.mdutil.figure_shapes()["reference"].findall("see Figure 2-3"), ["2-3"]
+        )
+
+        self.read(self.chinese, None)
+        self.assertEqual(self.mdutil.figure_label(), "图")
+        self.assertIsNotNone(self.mdutil.figure_shapes()["caption"].match("**图 1-1: 标题**"))
+
+    def test_the_switch_is_read_not_re_imported(self):
+        """The module is loaded once: what changes is the book it reads, not the module."""
+        before = self.mdutil.FIGURE_CAPTION_RE
+        self.read(self.english, "en")
+        self.assertIs(importlib.import_module("lib._mdutil"), self.mdutil)
+        self.assertIs(self.mdutil.FIGURE_CAPTION_RE, before)
+        self.assertNotEqual(
+            self.mdutil.figure_shapes()["caption"].pattern, self.mdutil.FIGURE_CAPTION_RE.pattern
+        )
 
 
 class ExcerptHeadShapeTest(unittest.TestCase):

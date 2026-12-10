@@ -38,8 +38,9 @@ def fences(lines: list[str]) -> list[dict]:
     caption means.
     """
     captions: dict[int, str] = {}
+    caption_re = _mdutil.figure_shapes()["caption"]
     for index, line in enumerate(lines):
-        found = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+        found = caption_re.match(line.strip())
         if found is None:
             continue
         fence, _reason = _mdfigures.owned_fence(lines, index)

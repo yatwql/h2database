@@ -86,7 +86,7 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
     lines = _fsutil.read_text(path).split("\n")
     moved = back = forward = 0
     for index in range(len(lines) - 1, -1, -1):
-        match = _mdutil.FIGURE_CAPTION_RE.match(lines[index].strip())
+        match = _mdutil.figure_shapes()["caption"].match(lines[index].strip())
         if not match or picture_follows(lines, index):
             continue
         offset = index + 1
@@ -149,7 +149,7 @@ def gaps(limit: int = 20) -> int:
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match:
                 continue
             if picture_follows(lines, index):
@@ -212,7 +212,7 @@ def decide(limit: int = 80) -> int:
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match or picture_follows(lines, index):
                 continue
             _fence, reason = _mdfigures.owned_fence(lines, index)
@@ -358,14 +358,14 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
         (
             index
             for index, line in enumerate(lines)
-            if (match := _mdutil.FIGURE_CAPTION_RE.match(line.strip()))
+            if (match := _mdutil.figure_shapes()["caption"].match(line.strip()))
             and f"图 {match.group(1)}" == wanted
         ),
         None,
     )
     if at is None:
         return 2, f"error: {wanted} not found in {chapter}"
-    found = _mdutil.FIGURE_CAPTION_RE.match(lines[at].strip())
+    found = _mdutil.figure_shapes()["caption"].match(lines[at].strip())
     if found is None:  # the caption matched a moment ago; a rewrite between the two reads
         return 2, f"error: {wanted} is not a caption line any more"
     fid, title = found.group(1), found.group(2)
@@ -446,7 +446,7 @@ def elsewhere(pattern: str | None = None) -> list[dict]:
     for path in manuscript_files(pattern):
         lines = _fsutil.read_text(path).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match is None:
                 continue
             _fence, reason = _mdfigures.owned_fence(lines, index)
@@ -588,7 +588,7 @@ def regenerate_svg(target: str | None = None, paths: bool = False) -> int:
         name = os.path.basename(chapter)
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match is None:
                 continue
             figure = match.group(1)
@@ -652,7 +652,7 @@ def regenerate_ascii(target: str | None = None) -> int:
         # bottom-up: every edit lands below the caption it belongs to, so the indexes of
         # the captions still to visit stay valid
         for index in range(len(lines) - 1, -1, -1):
-            match = _mdutil.FIGURE_CAPTION_RE.match(lines[index].strip())
+            match = _mdutil.figure_shapes()["caption"].match(lines[index].strip())
             if match is None:
                 continue
             figure = match.group(1)

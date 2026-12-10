@@ -28,7 +28,6 @@ from lib._lazy import config as _config
 # What counts as a picture figure is one rule, in `_mdutil`: the renderer and the
 # diagram gate read it from there.
 IMAGE_FIGURE_RE = _mdutil.IMAGE_FIGURE_RE
-CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
 ASCII_MARK = "<!-- ascii-fallback -->"
 
 # A figure's provenance line, `<!-- 源：<路径>:1234-1290 -->`: the source range the
@@ -106,7 +105,7 @@ def owned_fence(lines: list[str], index: int) -> tuple[tuple[int, int, list[str]
     to something else, and a drawing taken from the next section would be written into
     this figure's asset — and compared against it — while looking correct.
     """
-    if index >= len(lines) or not CAPTION_RE.match(lines[index].strip()):
+    if index >= len(lines) or not _mdutil.figure_shapes()["caption"].match(lines[index].strip()):
         return None, "not-a-caption"
     found, reason = _owned_below(lines, index)
     if found is not None or reason != "no-fence":
@@ -200,7 +199,7 @@ def caption_above(lines: list[str], start: int) -> int | None:
     content = 0
     for offset in range(start - 1, -1, -1):
         row = lines[offset]
-        if CAPTION_RE.match(row.strip()):
+        if _mdutil.figure_shapes()["caption"].match(row.strip()):
             return offset
         if _mdutil.HEADING_PREFIX_RE.match(row) or content > FENCE_WINDOW:
             return None
@@ -302,7 +301,9 @@ def _not_the_drawing(line: str) -> bool:
 
 def _ends_the_caption(line: str) -> bool:
     """A heading or the next caption: the block under either belongs to something else."""
-    return bool(CAPTION_RE.match(line.strip())) or bool(_mdutil.HEADING_PREFIX_RE.match(line))
+    return bool(_mdutil.figure_shapes()["caption"].match(line.strip())) or bool(
+        _mdutil.HEADING_PREFIX_RE.match(line)
+    )
 
 
 def source_tag(path: str, start: int, end: int) -> str:
@@ -385,7 +386,7 @@ def figure_blocks(lines: list[str]) -> list[dict]:
     """
     out: list[dict] = []
     for index, line in enumerate(lines):
-        found = CAPTION_RE.match(line.strip())
+        found = _mdutil.figure_shapes()["caption"].match(line.strip())
         if found is None:
             continue
         fence, _reason = owned_fence(lines, index)
@@ -661,7 +662,7 @@ def apply_diagram_form(text: str, form: str) -> tuple[str, dict[str, int]]:
                 # prose was rearranged after the picture was drawn
                 probe = fallback_start
                 while probe < len(lines) and probe - fallback_start < 200:
-                    if CAPTION_RE.match(lines[probe].strip()):
+                    if _mdutil.figure_shapes()["caption"].match(lines[probe].strip()):
                         break
                     if lines[probe].lstrip().startswith("```"):
                         fence_end = figure_fence_end(lines, probe)
@@ -855,7 +856,7 @@ def figure_rows(
     """
     provenance = None if spans_types else figure_range(lines, caption, fence, body)
     if provenance is None:
-        found = CAPTION_RE.match(lines[caption].strip())
+        found = _mdutil.figure_shapes()["caption"].match(lines[caption].strip())
         statement = sketch_tag(found.group(2) if found else "", column_budget())
     else:
         statement = source_tag(*provenance)
@@ -869,6 +870,6 @@ def figure_rows(
     if not chapter:
         return rows
     # the fence's id is written by the generator, so a move can name it instead of a line
-    found = CAPTION_RE.match(lines[caption].strip())
+    found = _mdutil.figure_shapes()["caption"].match(lines[caption].strip())
     ident = found.group(1) if found else _mdutil.fence_slug("\n".join(drawing))
     return [_mdutil.fence_mark(_mdutil.chapter_key(chapter), ident), *rows]

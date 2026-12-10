@@ -85,10 +85,11 @@ def pairs(pattern: str | None = None) -> list[dict]:
     caption, and nothing in the file said so.
     """
     found: list[dict] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for path in manuscript_files(pattern):
         lines = _fsutil.read_text(path).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = caption_re.match(line.strip())
             if match is None:
                 continue
             fence, _reason = _mdfigures.owned_fence(lines, index)
@@ -194,10 +195,11 @@ def figure_states() -> dict[str, list[dict]]:
     and its fence: an image line, a prose block, a table, or nothing at all.
     """
     states: dict[str, list[dict]] = {}
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = caption_re.match(line.strip())
             if not match:
                 continue
             entry = {"figure": match.group(1), "file": os.path.basename(chapter)}
@@ -247,10 +249,11 @@ def figure_states() -> dict[str, list[dict]]:
 def block_limit() -> int:
     """p95 of the prose-block lengths between caption and fence: the book's own scale."""
     lengths: list[int] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            if not _mdutil.FIGURE_CAPTION_RE.match(line.strip()) or picture_follows(lines, index):
+            if not caption_re.match(line.strip()) or picture_follows(lines, index):
                 continue
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
@@ -277,6 +280,7 @@ def adjacent_pairs() -> list[dict]:
     cross-check against an earlier snapshot) to judge; it is not a verdict.
     """
     found: list[dict] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_lines(chapter)
         mask = _mdutil.fence_mask(lines)
@@ -284,7 +288,7 @@ def adjacent_pairs() -> list[dict]:
         for index, line in enumerate(lines):
             if mask[index]:
                 continue
-            caption = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            caption = caption_re.match(line.strip())
             if caption:
                 captions.append((index, caption.group(1), caption.group(2).strip()))
         for index, figure, title in captions[:-1]:
@@ -297,7 +301,7 @@ def adjacent_pairs() -> list[dict]:
                 cursor += 1
             if cursor >= len(lines):
                 continue
-            following = _mdutil.FIGURE_CAPTION_RE.match(lines[cursor].strip())
+            following = caption_re.match(lines[cursor].strip())
             if not following:
                 continue
             found.append(

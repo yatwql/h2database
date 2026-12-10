@@ -39,10 +39,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
-CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
-REFERENCE_RE = _mdutil.FIGURE_REF_RE
 FENCE_RE = _mdutil.FENCE_LINE_RE
 Figure = tuple[str, int, int, str]  # path, chapter, number, title
+
+
+def reference_re() -> re.Pattern[str]:
+    """The figure-reference shape of the book in force now (`_mdutil.figure_shapes`)."""
+    return _mdutil.figure_shapes()["reference"]
 
 
 def _split_id(figure_id: str) -> tuple[int, int]:
@@ -81,7 +84,7 @@ def figures() -> list[Figure]:
                 continue
             if in_fence:
                 continue
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match:
                 chapter, number = _split_id(match.group(1))
                 if chapter < 0:  # an appendix figure has its own sequence
@@ -101,7 +104,7 @@ def sources() -> dict[tuple[str, int, int], str]:
     for path in chapters_in_order():
         lines = _fsutil.read_lines(path)
         for index, line in enumerate(lines):
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match:
                 continue
             chapter, number = _split_id(match.group(1))
@@ -163,10 +166,10 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
     for path, chapter, number, _title in found:
         body = bodies.get((path, chapter, number), "")
         lines = body.split("\n")
-        if lines and REFERENCE_RE.search(lines[0]):
+        if lines and reference_re().search(lines[0]):
             lines = lines[1:]
         body = "\n".join(lines)
-        for match in REFERENCE_RE.finditer(body):
+        for match in reference_re().finditer(body):
             other = _split_id(match.group(1))
             if other != (chapter, number):
                 problems.append(
@@ -214,7 +217,7 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
         lines = _fsutil.read_lines(path)
         caption_at = None
         for index, line in enumerate(lines):
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match and _split_id(match.group(1)) == (chapter, number):
                 caption_at = index
                 break
@@ -275,7 +278,7 @@ def _run_fence(lines: list[str], caption_at: int) -> tuple[int, int, list[str]] 
     last = caption_at
     while fence is None:
         end = _mdfigures.caption_block_end(lines, last)
-        if end >= len(lines) or not CAPTION_RE.match(lines[end].strip()):
+        if end >= len(lines) or not _mdutil.figure_shapes()["caption"].match(lines[end].strip()):
             return None
         last = end
         fence, _reason = _mdfigures.owned_fence(lines, last)
@@ -295,8 +298,8 @@ def _picture_gap(lines: list[str], caption_at: int) -> int | None:
 
 def _names_another_figure(image_line: str, caption_line: str) -> bool:
     """Whether a picture line's alt names a figure other than `caption_line` does."""
-    here = CAPTION_RE.match(caption_line.strip())
-    there = _mdutil.FIGURE_REF_RE.search(image_line)
+    here = _mdutil.figure_shapes()["caption"].match(caption_line.strip())
+    there = _mdutil.figure_shapes()["reference"].search(image_line)
     if not here or not there:
         return False
     return here.group(1) != there.group(1)
@@ -361,7 +364,7 @@ def prose_paragraphs(path: str) -> list[tuple[int, str]]:
         prose = (
             not mask[index]
             and stripped
-            and not CAPTION_RE.match(stripped)
+            and not _mdutil.figure_shapes()["caption"].match(stripped)
             and not _mdutil.IMAGE_FIGURE_RE.match(line)
             and not _mdutil.HEADING_PREFIX_RE.match(stripped)
         )
@@ -381,7 +384,7 @@ def prose_paragraphs(path: str) -> list[tuple[int, str]]:
 def reference_form_problems() -> list[dict]:
     """Every prose reference not written `如图 X-M 所示`, one finding each.
 
-    The reference itself is `REFERENCE_RE` — the same pattern the citation and dangling
+    The reference itself is `reference_re()` — the same pattern the citation and dangling
     checks read — so this rule cannot disagree with them about what a reference is; what
     it adds is the two ends of it: `如` in front, `所示` behind. `图 7-6 是…`, `见图 7-6`,
     `图 7-6 中`, `（图 7-6）` and `图 3-20、图 3-21 所示` all fail the same test.
@@ -389,7 +392,7 @@ def reference_form_problems() -> list[dict]:
     problems: list[dict] = []
     for path in chapters_in_order():
         for first, text in prose_paragraphs(path):
-            for match in REFERENCE_RE.finditer(text):
+            for match in reference_re().finditer(text):
                 if text[: match.start()].endswith("如") and ACCEPTED_FORM_TAIL.match(
                     text[match.end() :]
                 ):
@@ -479,13 +482,13 @@ def citation_problems(found: list[Figure]) -> list[dict]:
     `图 N-M`, so counting the raw text made every pictured figure look cited — 572 of 573
     were exempt by construction, and only an ASCII-only figure could be reported at all.
     What this asks is the reader's question: is there a sentence that introduces it. The
-    reference is `REFERENCE_RE`, the same pattern the form and dangling checks read, so
+    reference is `reference_re()`, the same pattern the form and dangling checks read, so
     the three cannot disagree about what naming a figure is.
     """
     prose = "\n".join(
         text for path in chapters_in_order() for _first, text in prose_paragraphs(path)
     )
-    named = {_split_id(match.group(1)) for match in REFERENCE_RE.finditer(prose)}
+    named = {_split_id(match.group(1)) for match in reference_re().finditer(prose)}
     uncited: list[dict] = []
     for path, chapter, number, title in found:
         if (chapter, number) in named:
@@ -513,7 +516,7 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
     out: list[dict] = []
     seen: set[tuple[int, int]] = set()
     for path in chapters_in_order():
-        for match in REFERENCE_RE.finditer(_fsutil.read_text(path)):
+        for match in reference_re().finditer(_fsutil.read_text(path)):
             key = _split_id(match.group(1))
             if key[0] < 0 or key in known or key in seen:
                 continue

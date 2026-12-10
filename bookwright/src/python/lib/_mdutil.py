@@ -66,9 +66,7 @@ def figure_patterns(
     id_shape = r"[A-Z0-9]+-\d+[a-z]*"
     sep = f"[{separator}]" if len(separator) > 1 else re.escape(separator)
     return {
-        "caption": re.compile(
-            rf"^\*\*{re.escape(label)} ({id_shape}){sep}\s*(.+?)\*\*(.*)$"
-        ),
+        "caption": re.compile(rf"^\*\*{re.escape(label)} ({id_shape}){sep}\s*(.+?)\*\*(.*)$"),
         "prefix": re.compile(rf"^\*\*{re.escape(label)} ({id_shape}){sep}"),
         "line": re.compile(rf"^\*\*{re.escape(label)} {id_shape}{sep}", re.MULTILINE),
         "line_unbold": re.compile(rf"^{re.escape(label)} {id_shape}{sep}", re.MULTILINE),
@@ -76,26 +74,65 @@ def figure_patterns(
     }
 
 
+# The pack of the book `_figure_pack()` last read, with that book. `language()` re-reads
+# a JSON file on every call, so a caption parser that asks once per line would pay a file
+# read per line; the book is matched by identity, so `_config.reset()` sees the new one.
+_FIGURE_PACK: tuple[object, dict] | None = None
+
+
 def _figure_pack() -> dict:
     """The `figures` section of the active book's language pack, or `{}`."""
+    global _FIGURE_PACK
     try:
-        pack = _conf().current().language() or {}
+        book = _conf().current()
+    except Exception:  # a book that will not load still has shapes
+        return {}
+    if _FIGURE_PACK is not None and _FIGURE_PACK[0] is book:
+        return _FIGURE_PACK[1]
+    try:
+        pack = book.language() or {}
     except Exception:  # a book that will not load still has shapes
         return {}
     figures = pack.get("figures")
-    return figures if isinstance(figures, dict) else {}
+    figures = figures if isinstance(figures, dict) else {}
+    _FIGURE_PACK = (book, figures)
+    return figures
 
 
-def _figure_shapes() -> dict[str, re.Pattern[str]]:
-    """The shapes this process resolved at import: the book's language, else the default."""
+def _figure_settings() -> tuple[str, str]:
+    """The label and the caption separator of the book in force now."""
     pack = _figure_pack()
     label = str(pack.get("label") or DEFAULT_FIGURE_LABEL)
     separator = str(pack.get("caption_separator") or DEFAULT_FIGURE_SEPARATOR)
+    return label, separator
+
+
+@functools.lru_cache(maxsize=8)
+def _figure_shapes(label: str, separator: str) -> dict[str, re.Pattern[str]]:
+    """One book's shapes, built once: they are pure, so the key is the shape itself."""
     return figure_patterns(label, separator)
 
 
-_FIGURE = _figure_shapes()
-FIGURE_LABEL = _figure_pack().get("label") or DEFAULT_FIGURE_LABEL
+def figure_shapes() -> dict[str, re.Pattern[str]]:
+    """The figure shapes of the book in force now.
+
+    Read at call time, not at import: a process that switches books (`tui.py` rebinds
+    `BOOK_ROOT` and resets the config) parses the second book's captions with the
+    second book's label, which the module-level constants below cannot promise.
+    """
+    return _figure_shapes(*_figure_settings())
+
+
+def figure_label() -> str:
+    """The figure label the book in force now writes (`图`, `Figure`, ...)."""
+    return _figure_settings()[0]
+
+
+# The default (Chinese) shapes: a caller that cannot read the book — or compares a shape
+# for identity — gets these. Every parser that reads a manuscript asks `figure_shapes()`
+# instead, because only that one follows the book.
+_FIGURE = figure_patterns()
+FIGURE_LABEL = DEFAULT_FIGURE_LABEL
 FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
@@ -105,7 +142,7 @@ FIGURE_CAPTION_RE = _FIGURE["caption"]
 FIGURE_PREFIX_RE = _FIGURE["prefix"]
 # The same prefix, scanned across a whole document: the counters work on the file,
 # the caption audits work on one line, so both shapes come from one definition.
-FIGURE_LINE_RE = re.compile(FIGURE_PREFIX_RE.pattern, re.MULTILINE)
+FIGURE_LINE_RE = _FIGURE["line"]
 FIGURE_LINE_UNBOLD_RE = _FIGURE["line_unbold"]
 # Any explicit mention of a figure number counts as a reference. Counting references is
 # not judging their form: "见图 X-Y" and "（图 X-Y）" cite a figure just as clearly as
@@ -404,7 +441,7 @@ def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
         # paragraph below it, the label becomes part of that paragraph's first sentence
         if IMAGE_ONLY_RE.match(line.strip()) or LABEL_ONLY_RE.match(line.strip()):
             continue
-        if FIGURE_CAPTION_RE.match(line.strip()):
+        if figure_shapes()["caption"].match(line.strip()):
             continue
         if not keep_blockquotes and line.lstrip().startswith(">"):
             continue

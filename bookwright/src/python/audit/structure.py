@@ -199,10 +199,11 @@ def style_warning_lines(report: str, limit: int = 3) -> list[str]:
 # own group so the same uniqueness/completeness invariants apply.
 section("p0", "Figure Numbering")
 global_by_ch: dict = {}  # ch (int or 'A'/'B'/…) -> [(file, base_num, full_num)]
+figure_label = _mdutil.figure_label()
 for f in CHAPTERS:
     content = safe_read(f)
     # Numeric chapters
-    figs = re.findall(rf"\*\*{_mdutil.FIGURE_LABEL} {_mdutil.CHAPTER_FIGURE}:", content)
+    figs = re.findall(rf"\*\*{figure_label} {_mdutil.CHAPTER_FIGURE}:", content)
     for ch, num in figs:
         digits = re.search(r"\d+", num)
         if digits is None:  # pragma: no cover - regex guarantees digits
@@ -210,7 +211,7 @@ for f in CHAPTERS:
         base_num = int(digits.group())
         global_by_ch.setdefault(int(ch), []).append((f, base_num, num))
     # Appendix letters (A, B, …)
-    appendix_figs = re.findall(rf"\*\*{_mdutil.FIGURE_LABEL} {_mdutil.APPENDIX_FIGURE}:", content)
+    appendix_figs = re.findall(rf"\*\*{figure_label} {_mdutil.APPENDIX_FIGURE}:", content)
     for letter, num in appendix_figs:
         digits = re.search(r"\d+", num)
         if digits is None:  # pragma: no cover - regex guarantees digits

@@ -74,10 +74,6 @@ LEADING_VERBS = tuple(
 # prefix is long enough to qualify it ("Widget 四层架构" passes).
 VAGUE_TRAILING = tuple(_config.CAPTIONS.get("vague_trailing", ()))
 
-# A single-character marker the figure caption regex uses; kept as a constant
-# so it isn't accidentally inlined and divergent.
-FIG_RE = _mdutil.FIGURE_CAPTION_RE
-
 
 # Presets (min_chars / max_chars / fail_at) come from policy with safe defaults.
 def thresholds() -> dict[str, dict]:
@@ -145,7 +141,7 @@ def trailing_text(raw: str) -> str:
     is part of the line a reader sees but outside the span every caption reader keys on,
     so it is invisible to the length and verb checks and to the figure audits.
     """
-    match = FIG_RE.match(raw.rstrip("\n"))
+    match = _mdutil.figure_shapes()["caption"].match(raw.rstrip("\n"))
     text = ((match.groups()[-1] if match else "") or "").strip()
     if text and PARENTHETICAL_RE.match(text):
         return ""  # （字段与访问器见 …）belongs to the caption; a sentence does not
@@ -172,10 +168,11 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
             print(f"warning: cannot read {path}: {exc}", file=sys.stderr)
             continue
         in_fence = _mdutil.fence_mask(lines)
+        caption_re = _mdutil.figure_shapes()["caption"]
         for idx, raw in enumerate(lines):
             if in_fence[idx]:
                 continue
-            m = FIG_RE.match(raw.rstrip("\n"))
+            m = caption_re.match(raw.rstrip("\n"))
             if not m:
                 continue
             fig_id, title = m.group(1), m.group(2)
@@ -342,9 +339,7 @@ def main(argv: list[str]) -> int:
         return _diff_report(args, violations)
 
     new, stale = _baseline.split("captions", keys)
-    violations = [
-        v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new
-    ]
+    violations = [v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new]
     total = render_report(violations, threshold)
     if stale:
         print(f"  基线中有 {len(stale)} 项已不再出现（可用 --update-baseline 收缩）")

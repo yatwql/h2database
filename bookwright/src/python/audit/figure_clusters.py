@@ -39,8 +39,6 @@ _fsutil.pin_stdout_utf8()
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-FIG_RE = _mdutil.FIGURE_CAPTION_RE
-
 # Heuristic patterns that indicate the author has already written a cluster
 # bridge sentence. Conservative — false negatives are OK (script just suggests
 # a bridge that's already there); false positives would let real clusters
@@ -111,10 +109,11 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     in_fence = _mdutil.fence_mask(lines)
 
     fig_lines: list[tuple[int, str]] = []  # (1-indexed line, fig id)
+    caption_re = _mdutil.figure_shapes()["caption"]
     for idx, raw in enumerate(lines):
         if in_fence[idx]:
             continue
-        m = FIG_RE.match(raw.rstrip("\n"))
+        m = caption_re.match(raw.rstrip("\n"))
         if m:
             fig_lines.append((idx + 1, m.group(1)))
 
