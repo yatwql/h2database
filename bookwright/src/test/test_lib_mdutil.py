@@ -66,6 +66,39 @@ class FigureShapeTest(unittest.TestCase):
         self.assertFalse(self.mdutil.FIGURE_PREFIX_RE.match("**图 无编号**"))
 
 
+class ExcerptHeadShapeTest(unittest.TestCase):
+    """Two ends of one head: a line span, and a method a case study names."""
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+        self.head = self.mdutil.excerpt_head_re((".java",))
+
+    def groups(self, line: str) -> dict:
+        match = self.head.match(line)
+        if match is None:
+            raise AssertionError(f"not an excerpt head: {line}")
+        return match.groupdict()
+
+    def test_a_line_span_head_parses(self):
+        self.assertEqual(self.groups("// Thing.java:12-20")["start"], "12")
+        self.assertEqual(self.groups("// Thing.java:12-20")["end"], "20")
+
+    def test_a_method_head_parses_as_a_method(self):
+        groups = self.groups("// org/demo/Thing.java:run")
+        self.assertEqual(groups["path"], "org/demo/Thing.java")
+        self.assertEqual(groups["method"], "run")
+        self.assertIsNone(groups["start"])
+
+    def test_a_word_after_the_method_name_is_an_annotation(self):
+        self.assertEqual(self.groups("// org/demo/Thing.java:run 关键片段")["method"], "run")
+
+    def test_a_number_that_is_not_a_line_number_stays_unreadable(self):
+        self.assertIsNone(self.head.match("// Thing.java:12abc"))
+
+    def test_a_head_line_without_a_suffix_is_not_a_head(self):
+        self.assertIsNone(self.head.match("// see Thing:12"))
+
+
 class ShapingSamplesTest(unittest.TestCase):
     """Generated inputs: the shapes are pinned over a range, not one example."""
 

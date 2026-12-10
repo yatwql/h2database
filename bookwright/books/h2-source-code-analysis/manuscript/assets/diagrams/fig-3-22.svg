@@ -14,8 +14,7 @@
 <text x="28.8" y="72">[H:2,</text>
 <text x="79.2" y="72">format=2,</text>
 <text x="163.2" y="72">blockSize=4096,</text>
-<text x="297.6" y="72">chunkSize=...,</text>
-<text x="423.6" y="72">createdAt=...]</text>
+<text x="297.6" y="72">created=...]</text>
 <text x="600" y="72">│</text>
 <text x="12" y="88">├─────────────────────────────────────────────────────────────────────┤</text>
 <text x="12" y="104">│</text>

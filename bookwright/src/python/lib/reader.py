@@ -96,6 +96,19 @@ def _prose_line(raw: str) -> bool:
     return bool(stripped) and not stripped.startswith(("#", "|", "---"))
 
 
+def _fence_announces_excerpt(lines: list[str], index: int, ref_re, head_re) -> bool:
+    """Whether the line after a fence's opening line announces an excerpt.
+
+    Two shapes announce one: a coordinate in prose (`Name.<suffix>:8` near a call) and
+    a head line — `// <path><suffix>:12-20` or the method form a case study uses,
+    `// <path><suffix>:method`.
+    """
+    if index + 1 >= len(lines):
+        return False
+    first = lines[index + 1]
+    return bool(ref_re.search(first) or head_re.match(first))
+
+
 def manuscript_path(name: str) -> str:
     """The manuscript file `name` points at, refusing anything outside manuscript/.
 
@@ -229,6 +242,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
 
     # 2. an excerpt is explained by a prose line shortly after its closing fence
     ref_re = _mdutil.source_ref_re(tuple(_config.source_suffixes()))
+    head_re = _mdutil.excerpt_head_re(tuple(_config.source_suffixes()))
     excerpts = explained = 0
     index = 0
     while index < len(lines):
@@ -236,9 +250,10 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             index += 1
             continue
         # an excerpt announces itself either above the fence (prose line with a
-        # coordinate) or as the fence's first line (`// File:1-2`)
+        # coordinate) or as the fence's first line (`// File:1-2`, or the method form
+        # a case study uses, `// <path><suffix>:method`)
         above = any(ref_re.search(raw) for raw in lines[max(0, index - 4) : index])
-        inside = index + 1 < len(lines) and bool(ref_re.search(lines[index + 1]))
+        inside = _fence_announces_excerpt(lines, index, ref_re, head_re)
         header = above or inside
         cursor = index + 1
         while cursor < len(lines) and mask[cursor]:

@@ -395,7 +395,7 @@ Engine (全局入口)
                     │  ┌───────────────┐  │
                     │  │  undoLog      │  │  ← 记录所有未提交更改
                     │  ├───────────────┤  │
-                    │  │  lockTable    │  │  ← 持有行锁/表锁集合
+                    │  │  locks        │  │  ← 持有的表锁集合
                     │  ├───────────────┤  │
                     │  │  transaction  │  │  ← 当前事务引用
                     │  ├───────────────┤  │
@@ -547,7 +547,7 @@ Parser
   ├── parseDelete()     ───→ Delete (dml包)
   ├── parseMerge()      ───→ Merge (dml包)
   ├── parseCreate()     ───→ CreateTable / CreateIndex / ... (ddl包)
-  ├── parseAlter()      ───→ AlterTable / AlterIndex / ... (ddl包)
+  ├── parseAlter()      ───→ AlterTable / AlterIndexRename / ... (ddl包)
   ├── parseDrop()       ───→ DropTable / DropIndex / ... (ddl包)
   ├── parseGrantRevoke() ──→ GrantRevoke (ddl包)
   ├── parseCall()       ───→ Call (dml包)
@@ -581,7 +581,7 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
 
-如图 3-12 所示，`commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
+如图 3-12 所示，`queryCache` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
 
 **图 3-12: 命令缓存与重新编译机制**
 
@@ -596,7 +596,7 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
        │
        ▼
   ┌─────────────────────────────┐
-  │  commandMap 缓存             │
+  │  queryCache 缓存             │
   │  ┌───────────────────────┐  │── 命中 → 返回已缓存的
   │  │ SQL → Command         │  │    Command 对象
   │  │ SELECT * → Cmd#1      │  │
@@ -613,9 +613,9 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
   ┌────────────────────────────────────────┐
   │  CommandContainer.update() / query()   │
   │                                        │
-  │  ├── 版本检测: schemaVersion           │
-  │  │    ├── 匹配 → 直接执行              │
-  │  │    └── 不匹配 → Parser 重编译       │
+  │  ├── 版本检测: modificationMetaId      │
+  │  │    ├── 未变 → 直接执行              │
+  │  │    └── 已变 → Parser 重编译         │
   │  ├── 参数绑定                          │
   │  ├── 权限验证                          │
   │  └── 执行 DDL/DML/DQL → 返回结果       │
@@ -1054,7 +1054,7 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 MVStore 文件 (.mv.db)
 ┌─────────────────────────────────────────────────────────────────────┐
 │ 文件头 (Header Block)                                                │
-│ [H:2, format=2, blockSize=4096, chunkSize=..., createdAt=...]       │
+│ [H:2, format=2, blockSize=4096, created=...]                        │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Chunk 1 (起始偏移: block 1)                                          │
 │ ┌─────────────────────────────────────────────────────────────────┐  │
@@ -1613,7 +1613,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
           ┌───────────────────┼────────────────────┐
           │                   │                    │
    ┌──────▼───────┐    ┌──────▼──────┐    ┌────────▼────────┐
-   │ FilePathDisk │    │  FileMem    │    │ FilePathEncrypt │
+   │ FilePathDisk │    │ FilePathMem │    │ FilePathEncrypt │
    │ (本地磁盘)   │    │  (内存)     │    │ (加密, 装饰器)  │
    └──────────────┘    └─────────────┘    └────────┬────────┘
                                                    │ (装饰)
@@ -1624,10 +1624,10 @@ java.nio.channels.FileChannel → 操作系统 VFS
                                            └──────────────┘
 
   其他实现:
-  ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌───────────┐
-  │ FileNio    │  │ FileSplit  │  │ FileZip    │  │ FileNioMem│
-  │ (NIO通道)  │  │ (文件分片)  │  │ (ZIP读取)  │  │ (NIO内存) │
-  └────────────┘  └────────────┘  └────────────┘  └───────────┘
+  ┌───────────────────┐  ┌───────────────┐  ┌─────────────┐  ┌─────────────────┐
+  │ FilePathNioMapped │  │ FilePathSplit │  │ FilePathZip │  │ FilePathNioMem  │
+  │ (NIO映射)         │  │ (文件分片)    │  │ (ZIP读取)   │  │ (NIO内存)       │
+  └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
 如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
@@ -1815,14 +1815,14 @@ Value (抽象基类)
 | 源类型 \ 目标类型 | INTEGER | VARCHAR | DECIMAL | TIMESTAMP | BOOLEAN |
 | --- | --- | --- | --- | --- | --- |
 | INTEGER | ──── | '42' | 42.00 | 异常 | 42≠0→TRUE |
-| VARCHAR | parseInt | ──── | 新DECIMAL | parseTS | 'true'→TRUE |
+| VARCHAR | parseInt | ──── | 新DECIMAL | parseTimestamp | 'true'→TRUE |
 | DECIMAL | longValue | toString | ──── | 异常 | 非0→TRUE |
 | TIMESTAMP | ｜ | 格式化 | ｜ | ──── | 异常 |
 | BOOLEAN | 1/0 | 'TRUE' | 1.00 | 异常 | ──── |
 
 典型转换逻辑 (在 Value.convertTo 中实现):
 
-- INTEGER → VARCHAR:  ValueVarchar.get(stringCache = String.valueOf(integer))
+- INTEGER → VARCHAR:  Value.convertToVarchar → ValueVarchar.get(getString(), provider)
 - VARCHAR → INTEGER:  ValueInteger.get(Integer.parseInt(string))
 - DECIMAL → INTEGER:  ValueInteger.get(bigDecimal.longValue())
 - BOOLEAN → INTEGER:  ValueInteger.get(boolean ? 1 : 0)
@@ -2007,33 +2007,33 @@ FilePathEncrypt 在每次 I/O 操作时
 <!-- 围栏 ch3:3-43 -->
 <!-- 示意：org.h2.tools 运维工具按用途分类，及各工具依赖的包（依赖关系为归纳） -->
 org.h2.tools 工具分类:
-┌────────────────────────────────────────────────────────────┐
-│             运维工具分类                                      │
-├────────────────────────────────────────────────────────────┤
-│ 启动与管理                                                  │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │ Server   │  │ Shell    │  │ Console  │  │ DeleteDb │  │
-│  │ (启动器)  │  │ (SQL Shell)│  │ (Web控制台)│  │ (删除文件)│  │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  │
-├────────────────────────────────────────────────────────────┤
-│ 数据迁移                                                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │
-│  │ Script   │  │ RunScript│  │ Csv      │                  │
-│  │ (导出SQL) │  │ (执行SQL) │  │ (CSV读写) │                  │
-│  └──────────┘  └──────────┘  └──────────┘                  │
-├────────────────────────────────────────────────────────────┤
-│ 备份恢复                                                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │
-│  │ Backup   │  │ Restore  │  │ Recover  │                  │
-│  │ (备份)    │  │ (还原)    │  │ (数据恢复) │                  │
-│  └──────────┘  └──────────┘  └──────────┘                  │
-├────────────────────────────────────────────────────────────┤
-│ 压缩                                                        │
-│  ┌──────────┐                                               │
-│  │ Compress │                                               │
-│  │ (LZF/Deflate) │                                          │
-│  └──────────┘                                               │
-└────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                            运维工具分类                             │
+├─────────────────────────────────────────────────────────────────────┤
+│ 启动与管理                                                          │
+│  ┌──────────┐  ┌─────────────┐  ┌─────────────┐  ┌───────────────┐  │
+│  │ Server   │  │ Shell       │  │ Console     │  │ DeleteDbFiles │  │
+│  │ (启动器) │  │ (SQL Shell) │  │ (Web控制台) │  │ (删除文件)    │  │
+│  └──────────┘  └─────────────┘  └─────────────┘  └───────────────┘  │
+├─────────────────────────────────────────────────────────────────────┤
+│ 数据迁移                                                            │
+│  ┌───────────┐  ┌───────────┐  ┌───────────┐                        │
+│  │ Script    │  │ RunScript │  │ Csv       │                        │
+│  │ (导出SQL) │  │ (执行SQL) │  │ (CSV读写) │                        │
+│  └───────────┘  └───────────┘  └───────────┘                        │
+├─────────────────────────────────────────────────────────────────────┤
+│ 备份恢复                                                            │
+│  ┌────────┐  ┌─────────┐  ┌────────────┐                            │
+│  │ Backup │  │ Restore │  │ Recover    │                            │
+│  │ (备份) │  │ (还原)  │  │ (数据恢复) │                            │
+│  └────────┘  └─────────┘  └────────────┘                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ 压缩                                                                │
+│  ┌───────────────┐                                                  │
+│  │ Compress      │                                                  │
+│  │ (LZF/Deflate) │                                                  │
+│  └───────────────┘                                                  │
+└─────────────────────────────────────────────────────────────────────┘
 
 工具依赖关系:
   Server ──→ TcpServer, PgServer, WebServer (启动后依赖 engine)

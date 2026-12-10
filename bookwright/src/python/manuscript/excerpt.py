@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -88,6 +89,17 @@ def bodies(lines: list[str], index: int) -> tuple[list[str], int]:
     return body, cursor
 
 
+def _span_head(line: str) -> re.Match | None:
+    """The span citation this line heads, or None when it heads something else.
+
+    A method head (`// <path><suffix>:method`) names no line span: `content_depth`
+    resolves
+    the extent against the tree, so this module has nothing to check or to retarget.
+    """
+    head = HEAD_RE.match(line)
+    return None if head is None or head.group("method") else head
+
+
 def _same_line(shown: str, source: str) -> bool:
     """Whether the line shown is the source line (see `_mdutil.excerpt_line_matches`)."""
     return _mdutil.excerpt_line_matches(shown, source)
@@ -128,7 +140,7 @@ def check(path: str) -> list[str]:
     lines = _fsutil.read_lines(path)
     problems: list[str] = []
     for index, line in enumerate(lines):
-        head = HEAD_RE.match(line)
+        head = _span_head(line)
         if not head:
             continue
         name, start = head.group("path"), int(head.group("start"))
@@ -153,7 +165,7 @@ def repair(path: str) -> int:
     lines = _fsutil.read_lines(path)
     changed = 0
     for index, line in enumerate(lines):
-        head = HEAD_RE.match(line)
+        head = _span_head(line)
         if not head:
             continue
         name, start = head.group("path"), int(head.group("start"))

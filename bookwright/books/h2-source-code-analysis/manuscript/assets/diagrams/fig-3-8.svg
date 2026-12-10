@@ -20,11 +20,11 @@
 <text x="364.8" y="88">│</text>
 <text x="180" y="104">│</text>
 <text x="205.2" y="104">│</text>
-<text x="230.4" y="104">lockTable</text>
+<text x="230.4" y="104">locks</text>
 <text x="339.6" y="104">│</text>
 <text x="364.8" y="104">│</text>
 <text x="390" y="104">←</text>
-<text x="406.8" y="104">持有行锁/表锁集合</text>
+<text x="406.8" y="104">持有的表锁集合</text>
 <text x="180" y="120">│</text>
 <text x="205.2" y="120">├───────────────┤</text>
 <text x="364.8" y="120">│</text>

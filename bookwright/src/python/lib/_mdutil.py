@@ -91,6 +91,22 @@ def source_ref_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(r"\b(\w+)" + source_suffixes_re(suffixes) + r":(\d+)")
 
 
+def source_path_prefix(suffixes: tuple[str, ...]) -> str:
+    r"""`path/Name` + the declared suffix + `:` — the opening a span and a head share.
+
+    A citation names the file it quotes, so it carries a path; a coordinate in prose
+    does not (`source_ref_re` names the type). The tail differs between a line span
+    and a method, so only the prefix is shared.
+    """
+    return r"(?P<path>[\w./-]+" + source_suffixes_re(suffixes) + r"):"
+
+
+# A method name as a coordinate names it: an identifier, never a line number. Kept
+# apart from `\w` so that a head ending `<suffix>:12abc` stays unreadable rather
+# than naming a method nobody can resolve.
+METHOD_NAME = r"[A-Za-z_$][\w$]*"
+
+
 @functools.lru_cache(maxsize=8)
 def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     """A cited span: `path/File:12`, or `File:12-20` for a range.
@@ -99,21 +115,29 @@ def source_span_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
     file it quotes while a coordinate in prose names the type; both end at the line
     number, which is what a reader and `audit/source_refs.py` check.
     """
-    return re.compile(
-        r"(?P<path>[\w./-]+?" + source_suffixes_re(suffixes) + r"):(?P<start>\d+)"
-        r"(?:-(?P<end>\d+))?"
-    )
+    return re.compile(source_path_prefix(suffixes) + r"(?P<start>\d+)(?:-(?P<end>\d+))?")
 
 
 @functools.lru_cache(maxsize=8)
 def excerpt_head_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
-    """The comment line that titles a quoted excerpt: `// File:12-20`.
+    """The comment line that titles a quoted excerpt.
 
-    `lib/_excerpt.py` writes this line into a generated chapter; the manuscript check
-    and the depth audit read it back, so the writer and both readers share the shape.
+    Two ends are read: `// <path><suffix>:12-20` promises that span, and
+    `// <path><suffix>:method` promises a fragment of that method's body — the form a
+    case study uses, optionally followed by a word about what the fragment shows.
+
+    `lib/_excerpt.py` writes the span form into a generated chapter; the manuscript
+    check, the depth audit and the reader-side metric read both back, so the writer and
+    every reader share the shape.
     """
     return re.compile(
-        r"^(?P<indent>\s*)(?://|#|--)\s*" + source_span_re(suffixes).pattern + r"\s*$"
+        r"^(?P<indent>\s*)(?://|#|--)\s*"
+        + source_path_prefix(suffixes)
+        + r"(?:(?P<start>\d+)(?:-(?P<end>\d+))?"
+        + r"|(?P<method>"
+        + METHOD_NAME
+        + r")(?:\s+\S.*?)?)"
+        + r"\s*$"
     )
 
 
@@ -186,19 +210,41 @@ def excerpt_line_matches(shown: str, source: str) -> bool:
     return excerpt_code(shown).strip() == excerpt_code(source).strip()
 
 
+def excerpt_fragment_end(body: list[str], source: list[str], start: int = 0) -> int | None:
+    """Where the last shown line lands in `source`, walking in order from `start`.
+
+    None when some shown line does not occur after the previous one. The position is
+    what lets a reader continue the walk past a declared gap (`...`) instead of giving
+    up, and what tells a caller where the fragment ended.
+    """
+    cursor = start
+    last = start - 1
+    for shown in body:
+        if excerpt_is_elision(shown) or not shown.strip():
+            continue
+        while cursor < len(source) and not excerpt_line_matches(shown, source[cursor]):
+            cursor += 1
+        if cursor == len(source):
+            return None
+        last = cursor
+        cursor += 1
+    return last
+
+
+def excerpt_fragment_matches(body: list[str], source: list[str]) -> bool:
+    """Every shown line occurs in `source`, in order — a fragment, not the whole.
+
+    A method head (`path/Type.<suffix>:method`) promises a piece of that method, and a
+    span with `...` promises the same: both are read by walking the shown lines through
+    the source instead of requiring the two to be the same length.
+    """
+    return excerpt_fragment_end(body, source) is not None
+
+
 def excerpt_span_matches(body: list[str], source: list[str]) -> bool:
     """Exact line-for-line, or an in-order subsequence when the body declares elisions."""
     if any(excerpt_is_elision(line) for line in body):
-        cursor = 0
-        for shown in body:
-            if excerpt_is_elision(shown):
-                continue
-            while cursor < len(source) and not excerpt_line_matches(shown, source[cursor]):
-                cursor += 1
-            if cursor == len(source):
-                return False
-            cursor += 1
-        return True
+        return excerpt_fragment_matches(body, source)
     return len(body) == len(source) and all(
         excerpt_line_matches(shown, real) for shown, real in zip(body, source, strict=False)
     )
