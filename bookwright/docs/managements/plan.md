@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 10 项：P2 3 项（**plan-45**、**plan-47**、**plan-54**，前者逐张补出处、中者余正文改写、后者按章校直框线列）、P3 2 项（**plan-35**、**plan-55** 把校直接成工具与棘轮）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P2 2 项（**plan-47**、**plan-54**，前者余正文改写、后者收尾 14 个围栏）、P3 2 项（**plan-35**、**plan-55** 把校直接成工具与棘轮）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,20 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-45` 图的内容保真：出处、省略行与逐章开启
-**算力**：重——144 张未标注图要逐张判「示意」还是补 `源：`，每张都要读源码定区间；工具链侧（`--propose`／`--apply`）已就绪，省不掉的是判断。
-**状态**：进行中——`propose` 从图本身点名的成员出发，`--apply` 一并写 `省略：` 行；`provenance_required` 已开 6 章（`ch1-2`、`ch3`、`ch6-1`、`ch6-2`、`ch6-3`、`ch11-12`）且全绿；余下是 5 章 144 张未标注的逐章补标记。
-
-**现状**：`audit/figure_facts.py` 判「图里声明的成员是否还在」，`--report` 读作 504 张图：48 有出处、**383 示意、73 未标注**；未标注只剩 `ch9-10` 一章（`appendix-a` 11 张、`ch4-5` 6 张、`ch7` 16 张、`ch8` 37 张已补）。示意是已声明的画法，与「未标注」不是一类，读数与验收分开计；图里的字段、方法、注解由 `figure_facts` 与 `figure_members --wide` 接住。
-
-**动作**：出处与省略行由 `plan-42` 的 `--regenerate --form ascii` 写在围栏正文里，本项不另造重写逻辑；历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
-
-**验收**：已开的 6 章 `figure_facts --require-provenance` 判绿；每新开一章，该章未标注归零且全书未标注数只降不升（读数取自 `figure_provenance --report`，示意不计入）；新生成图 100% 自带出处或示意行与省略行。
-
-**前置**：`plan-42` 的 `--regenerate --form ascii`（已完成，历史图可先手工补）
-
-**事实位**：`docs/plan/figure-provenance/`、`audit/figure_facts.py`、`manuscript/diagram_assets.py`、`testplan.md` 的「图内容」行。
 
 #### `plan-47` 代码密度：算法章要落到真实符号上
 **算力**：重（内容）／轻（工具链）——门禁是一个新脚本的活；真正的工作在三个算法章，符号／千行要从 11.0 提到接近 26–35，等于逐段改写并补坐标摘录。
@@ -187,6 +173,21 @@
 | plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
 | plan-42 | 图的重生成：`owned_fence(caption)` 收在 `lib/_mdfigures.py` 一处，`--regenerate [--target] [--form svg\|ascii]` 两形态共用，出处只认图内已有的 `<!-- 源：… -->` | `figure_assets` 与 `--check` 判绿，56 条相关用例；`docs/plan/asset-pipeline/` |
 | plan-41 | HTML 体积：内联 `<svg>` 不用（PDF +39%）、坐标 1 位小数、三图重画 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
+
+#### `plan-45` 图的内容保真：出处、省略行与逐章开启
+**算力**：重——144 张未标注图要逐张判「示意」还是补 `源：`，每张都要读源码定区间；工具链侧（`--propose`／`--apply`）已就绪，省不掉的是判断。
+**状态**：已完成——`propose` 从图本身点名的成员出发，`--apply` 一并写 `省略：` 行；`provenance_required` 已开 6 章（`ch1-2`、`ch3`、`ch6-1`、`ch6-2`、`ch6-3`、`ch11-12`）且全绿；余下是 5 章 144 张未标注的逐章补标记。
+
+**现状**：全书 504 张图：48 有出处、456 示意、**未标注 0**（起点 144）。逐章收口：`appendix-a` 11、`ch4-5` 6、`ch7` 16、`ch8` 37、`ch9-10` 73，其余章本来就是 0。
+
+**动作**：出处与省略行由 图的生成侧的 `--regenerate --form ascii`（已上线） 写在围栏正文里，本项不另造重写逻辑；历史图逐章补标记，翻完一章即开该章的 `--require-provenance`。
+
+**验收**：已开的 6 章 `figure_facts --require-provenance` 判绿；每新开一章，该章未标注归零且全书未标注数只降不升（读数取自 `figure_provenance --report`，示意不计入）；新生成图 100% 自带出处或示意行与省略行。
+
+**前置**：图的生成侧的 `--regenerate --form ascii`（已上线）
+
+**事实位**：`docs/plan/figure-provenance/`、`audit/figure_facts.py`、`manuscript/diagram_assets.py`、`testplan.md` 的「图内容」行。
+
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
