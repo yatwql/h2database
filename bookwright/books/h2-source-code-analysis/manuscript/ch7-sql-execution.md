@@ -2997,28 +2997,28 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 ```text
 <!-- 围栏 ch7:7-62 -->
 <!-- 示意：准备产物的字段到执行期消费点的依赖关系 -->
-┌──────────────────────┐               ┌────────────────────────────┐
-│  CommandContainer     │               │                            │
-│  ┌────────────────┐   │               │  query(maxRows)            │
-│  │  Select         │   │               │    │                       │
-│  │  (已编译)        │   │               │    ├─ recompileIfRequired│
-│  │                  │   │               │    │  (防御性检查)        │
-│  │  selectList:     │──┼─列表达式────┼─→│    ├─ checkParameters    │
-│  │  Expression[]    │   │               │    │  (验证参数绑定)      │
-│  │                  │   │               │    └─ prepared.query()   │
-│  │  topFilter:      │──┼─最优表访问顺序─→│         │               │
-│  │  TableFilter     │   │               │         ├─ 游标定位       │
-│  │    │             │   │               │         ├─ 行迭代         │
-│  │    ├─ cursor     │──┼─索引游标───────┼→│         ├─ 条件过滤     │
-│  │    ├─ planItem   │──┼─索引 + 代价───┼→│         └─ 列值求值     │
-│  │    └─ join       │──┼─连接顺序───────┼→│                            │
-│  │                  │   │               └────────────────────────────┘
-│  │  conditions:     │──┼─过滤条件树─────┼→  isOk(filterCondition)
-│  │  Expression      │   │                    │
-│  │                  │   │                    ├── filterCondition
-│  │  IndexConditions │──┼─索引条件─────────┼→│  cursor.find()
-│  │                  │   │                    └── joinCondition
-│  └────────────────┘   │
+┌──────────────────────┐                 ┌────────────────────────────┐
+│  CommandContainer    │                 │                            │
+│  ┌─────────────────┐ │                 │  query(maxRows)            │
+│  │  Select         │ │                 │    │                       │
+│  │  (已编译)       │ │                 │    ├─ recompileIfRequired  │
+│  │                 │ │                 │    │  (防御性检查)         │
+│  │  selectList:    │─┼─列表达式────────┼→   ├─ checkParameters      │
+│  │  Expression[]   │ │                 │    │  (验证参数绑定)       │
+│  │                 │ │                 │    └─ prepared.query()     │
+│  │  topFilter:     │─┼─最优表访问顺序─→│         │                  │
+│  │  TableFilter    │ │                 │         ├─ 游标定位        │
+│  │    │            │ │                 │         ├─ 行迭代          │
+│  │    ├─ cursor    │─┼─索引游标────────┼→        ├─ 条件过滤        │
+│  │    ├─ planItem  │─┼─索引 + 代价─────┼→        └─ 列值求值        │
+│  │    └─ join      │─┼─连接顺序────────┼→                           │
+│  │                 │ │                 └────────────────────────────┘
+│  │  conditions:    │─┼─过滤条件树────────────┼→ isOk(filterCondition)
+│  │  Expression     │ │                       │
+│  │                 │ │                       ├── filterCondition
+│  │  IndexConditions│─┼─索引条件──────────────┼→ cursor.find()
+│  │                 │ │                       └── joinCondition
+│  └─────────────────┘ │
 └──────────────────────┘
 ```
 
