@@ -252,23 +252,23 @@ Database 与 SessionLocal 的协作骨架由这几张图共同呈现：如图 4-
 
 ```text
 <!-- 围栏 ch4-5:4-6 -->
-<!-- 示意：Database 的 open、close、checkpoint、addTable、getTable 五条入口调用链（链路为归纳） -->
+<!-- 示意：Database 的 open、close、checkpoint、addSchemaObject、getSchema 五条入口调用链（链路为归纳） -->
   外部调用层
       │
-  ┌───┴───┐
-  │ open  │──→ initStore → initSystemTables → load → recover
-  ├───────┤
-  │ close │──→ closeSessions → commitInProgress → closeStore
-  ├───────┤
-  │check  │──→ MVStore.store → FileStore.sync
-  │point  │
-  ├───────┤
-  │add   │──→ schemas.put → modificationMetaId++
-  │Table │
-  ├───────┤
-  │get   │──→ schemas.get(name) 或 遍历所有 Schema
-  │Table │
-  └───────┘
+  ┌───────────────────┐
+  │ open()            │──→ new Store → schemas.put → executeMeta
+  │                   │    → endLeftoverTransactions → recompileInvalidViews
+  ├───────────────────┤
+  │ close()           │──→ closeAllSessionsExcept(null)
+  │                   │    → closeOpenFilesAndUnlock → lock.unlock
+  ├───────────────────┤
+  │ checkpoint()      │──→ store.flush → getTempFileDeleter().deleteUnused
+  ├───────────────────┤
+  │ addSchemaObject() │──→ lockMeta → schema.add(table) → addMeta
+  │                   │    → clearQueryCache → modificationMetaId++
+  ├───────────────────┤
+  │ getSchema()       │──→ findSchema(name) → schemas.get(name)
+  └───────────────────┘
 ```
 ### 4.1.5 元数据锁 (Meta Lock)
 
@@ -371,23 +371,23 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
      │
      ▼
   SessionLocal
-  ┌─────────────────────────────────────┐
-  │                                     │
-  │  ┌─────────────┐  ┌──────────────┐ │
-  │  │ 事务状态管理  │  │  锁管理      │ │
-  │  │ state:      │  │  locks:      │ │
-  │  │ AtomicRef   │  │  ArrayList   │ │
-  │  │ → State枚举 │  │  → Table锁   │ │
-  │  └─────────────┘  └──────────────┘ │
-  │                                     │
-  │  ┌─────────────┐  ┌──────────────┐ │
-  │  │ Transaction │  │  queryCache  │ │
-  │  │ (MVCC事务)  │  │  sql→Command │ │
-  │  └──────┬──────┘  └──────────────┘ │
-  │         │                           │
-  └─────────┼───────────────────────────┘
-            │ 委托
-            ▼
+  ┌────────────────────────────────────────────┐
+  │                                            │
+  │  ┌─────────────────┐  ┌──────────────────┐ │
+  │  │ 事务状态管理    │  │  锁管理          │ │
+  │  │ state:          │  │  locks:          │ │
+  │  │ AtomicReference │  │  ArrayList       │ │
+  │  │ → State枚举     │  │  → Table锁       │ │
+  │  └─────────────────┘  └──────────────────┘ │
+  │                                            │
+  │  ┌─────────────────┐  ┌──────────────────┐ │
+  │  │ Transaction     │  │  queryCache      │ │
+  │  │ (MVCC事务)      │  │  sql→Command     │ │
+  │  └────────┬────────┘  └──────────────────┘ │
+  │           │                                │
+  └───────────┼────────────────────────────────┘
+              │ 委托
+              ▼
   TransactionStore → MVMap.operate()
 ```
 

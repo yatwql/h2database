@@ -235,6 +235,7 @@ STEPS: list[Step] = [
     ("audit_index_xrefs", "audit/index_xrefs.py", (), "verify"),
     ("balance_check", "audit/balance.py", (), "verify"),
     ("claims", "audit/claims.py", (), "verify"),
+    ("code_density", "audit/code_density.py", (), "verify"),
     ("evidence", "audit/evidence.py", (), "verify"),
     ("comprehension", "audit/comprehension.py", ("--check",), "verify"),
     ("baselines", "manuscript/baselines.py", (), "report"),
@@ -274,7 +275,7 @@ CATEGORIES: dict[str, str] = {
     "content": (
         "content_contract,figure_assets,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
-        "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
+        "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
         "content_depth,structure,content_volume,pdf_part_scale"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the

@@ -49,6 +49,7 @@
     "long_line_chars": 160,
     "long_sentence_chars": 60,
     "thin_section_chars": 200,
+    "code_share_max_pct": 85,
     "provenance_omit_ratio_max": 1.5,
     "provenance_span_stretch_max": 10.0,
     "pdf_split_by_chapter": true,

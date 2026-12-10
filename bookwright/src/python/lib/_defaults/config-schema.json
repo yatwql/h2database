@@ -20,6 +20,7 @@
       "toolchain.ascii_max_cols": "audit/diagrams.py",
       "toolchain.balance_max_min_ratio": "audit/balance.py",
       "toolchain.book_vocabulary": "audit/check_architecture.py",
+      "toolchain.code_share_max_pct": "audit/code_density.py",
       "toolchain.content_floor_ratio": "audit/content_volume.py",
       "toolchain.content_profile": "audit/content_volume.py",
       "toolchain.coverage_fail_under": "audit/health.py",
