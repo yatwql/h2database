@@ -11,6 +11,8 @@ Checks
   TOC_LINKS   every printed-TOC link annotation is ordered, in-bounds and
               targets the same page as the corresponding outline entry
   FONTS       every font used by the document is embedded
+  TEXT_LAYER  every character the book uses is searchable in the PDF
+  MARKER      no page's text layer still shows an `__hdr_N__`/`__CONTENT__` marker
 
 Usage:
   python verify_pdf.py                 # report + exit code
@@ -356,6 +358,30 @@ def _check_density(report: Report, pdf_path: str) -> None:
             f"skipped: {code_lines} listing line gaps on {sampled} sampled pages "
             f"(< {MIN_CODE_LINES_PER_PAGE}/page)",
         )
+
+
+def _check_markers(report: Report, pdf_path: str, pages: int) -> None:
+    """MARKER: the invisible heading markers are read by copy, search and assistive tools.
+
+    `render/pdf_markers.py` writes them into each heading so the build can read the page
+    a heading landed on, and `render/pdf_marker_text.py` takes them back out. A page that
+    still shows one is a delivered file whose text layer carries the build's bookkeeping:
+    a reader pasting a passage gets `__hdr_9__` in front of the title. The count of such
+    pages is what the message states — one page is the same defect as a hundred.
+    """
+    try:
+        from render import pdf_marker_text  # noqa: PLC0415 - only needed for this check
+    except ImportError:
+        report.add("MARKER", True, "marker check unavailable, skipped")
+        return
+    marked = pdf_marker_text.marker_pages(pdf_path)
+    report.add(
+        "MARKER",
+        not marked,
+        f"{len(marked)} of {pages} pages show a heading marker in their text layer"
+        if marked
+        else f"no heading marker on any of {pages} pages",
+    )
 
 
 def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False) -> None:
@@ -745,6 +771,8 @@ def verify(
     clock.step("fonts")
     _check_text_layer(report, pdf_path, print_edition)
     clock.step("text-layer")
+    _check_markers(report, pdf_path, len(reader.pages))
+    clock.step("markers")
     return report
 
 

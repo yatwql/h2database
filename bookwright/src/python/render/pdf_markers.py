@@ -13,6 +13,10 @@ sheet behind. Inside the heading it cannot be separated from what it marks.
 
 Both the split renderer (`pdf_split`, the build) and the single-file renderer
 (`pdf_from_html`) inject this same script; one spelling, so a fix lands in both.
+
+The markers are needed only until the outline is written and the printed TOC's links are
+targeted; after that they are litter in the text layer, and
+`render/pdf_marker_text.py` takes them out again.
 """
 
 from __future__ import annotations
@@ -20,6 +24,9 @@ from __future__ import annotations
 import re
 
 MARKER_RE = re.compile(r"__hdr_(\d+)__")
+# What a marker reads as in an extracted text, in one spelling: the heading markers
+# and the content anchor's. Read by the stripping pass and by `verify_pdf`'s gate.
+MARKER_TEXT_RE = re.compile(r"__(?:hdr_\d+__|CONTENT__)")
 # Kept as one function body: it runs inside the page, where nothing of the caller exists.
 INJECT_JS = """() => {
     const content = document.getElementById('content');

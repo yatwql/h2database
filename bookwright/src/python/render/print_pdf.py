@@ -34,7 +34,13 @@ from typing import Any
 
 from lib import _config, _errors, _fsutil, _stages
 from lib import layout as _layout
-from render import pdf_font_merge, pdf_shared_forms, pdf_split, print_profile
+from render import (
+    pdf_font_merge,
+    pdf_marker_text,
+    pdf_shared_forms,
+    pdf_split,
+    print_profile,
+)
 
 _fsutil.pin_stdout_utf8()
 
@@ -312,6 +318,15 @@ def build(
         print(f"  文本层修复：{pairs}（{layer['entries']} 条 ToUnicode）")
     if layer["missing_after"]:
         print(f"  [WARN] 文本层缺少字符：{''.join(layer['missing_after'][:12])}")
+    # the markers the printed TOC's links were read from are litter in the text layer now;
+    # the split renderer left them where the outline needed them and nowhere else
+    markers = pdf_marker_text.strip(target)
+    pdf_marker_text.log_result(target, markers)
+    timer.step("pdf-markers")
+    if markers["markers"]:
+        print(f"  标记剥离：{markers['markers']} 个（{markers['pages']} 页）")
+    if markers["undecodable"]:
+        print(f"  [WARN] 标记剥离：{markers['undecodable']} 条文字串字体不可解码")
     # the one compression pass, after the writers whose rewrites would undo it: a patched
     # text layer skips it because ghostscript rebuilds `/ToUnicode` from the glyph and
     # would undo the repair

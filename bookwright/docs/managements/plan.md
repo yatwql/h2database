@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 8 项：P2 2 项（**plan-45**、**plan-47**，前者逐张补出处、后者余正文改写）、P3 3 项（**plan-35**、**plan-43**、**plan-50**）、P4 3 项（**plan-4**、**plan-6**、**plan-12**，先决门槛不在本仓，暂缓）
+在办 8 项：P2 2 项（**plan-45**、**plan-47**，前者逐张补出处、后者余正文改写）、P3 1 项（**plan-35**）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -75,34 +75,6 @@
 
 **事实位**：`docs/plan/table-volume/`；读数来自 `make.py compare --artifacts <快照>`，判据在 `audit/structure.py`、`audit/smart.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
-#### `plan-43` 图的版式、线条与字体：按印刷技术书重做
-**算力**：中——只改 `lib/svgfigures.py` 的排版（字体栈、按字数换行、框宽自适应、字重），不动手稿；代价是逐张位图目视核对。
-**状态**：待办。
-
-**现状**：可读性底线已达标（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；与已出版技术书的插图规范仍差在标签：等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分。
-
-**动作**：标签改无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`／`Noto Sans CJK SC`，生成时 `fc-match` 探测并回落报告）；按字数换行、框宽自适应、留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只留给 ASCII 派生图。
-
-**验收**：结构图标签为无衬线字体栈、不截断（46 字符上限取消，按字数换行）、字号 ≥11pt——三条都能从生成的 SVG 直接读（字体族、标签全文、`font-size`）；`--contrast` 绿；逐页位图比对显示层级可辨；矢量逐字图列对齐不变。
-
-**前置**：无
-
-**事实位**：`docs/plan/figure-design/`。
-
-#### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
-**算力**：中——改的是图的装配链路（引用行与 ASCII 备选分离、构建期注入）＋ manifest 一致性；359 行引用要一次性搬动，牵动 `diagram_assets`／`_mdfigures` 与切换验证。
-**状态**：待办。
-
-**现状**：手稿里有 360 行 `![…](assets/diagrams/…)` 与 3.2 MB 资产，是为「一行切换」留的（登记在 `rf-211`）；代价是文本重复度／密度指标全被它污染（重复 16-gram 的 1957 条几乎都来自这些路径），读者也看不到它们。
-
-**动作**：把图片引用与 ascii 备选体分文件存放（或构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
-
-**验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；重复度读数不再被路径污染。
-
-**前置**：`plan-42` 的 ascii 重写（已完成）
-
-**事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
-
 ### P4 — 先决门槛未过，暂缓
 
 入选标准：先决条件不在本仓或尚未具备。
@@ -145,6 +117,34 @@
 **前置**：C 源码树接入与语言包
 
 **事实位**：`docs/plan/c-language/`；分析器契约 `ingest/languages/_base.py`，注册与探测 `ingest/languages/__init__.py`，后缀表 `data/config/base.json [sources]`，坐标核验 `audit/source_refs.py`。
+
+#### `plan-43` 图的版式、线条与字体：按印刷技术书重做
+**算力**：中——只改 `lib/svgfigures.py` 的排版（字体栈、按字数换行、框宽自适应、字重），不动手稿；代价是逐张位图目视核对。
+**状态**：待办。
+
+**现状**：可读性底线已达标（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；与已出版技术书的插图规范仍差在标签：等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分。**但这本书现在 `diagram_form = ascii`，交付链路不读 SVG**：交付 HTML 里 `<img>` 与内联 `<svg>` 都是 0、合并稿图片行 0、`text` 围栏 900，359 个 SVG 资产在 ascii 形态下不参与渲染——本项改完读者看不到任何变化。
+
+**动作**：标签改无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`／`Noto Sans CJK SC`，生成时 `fc-match` 探测并回落报告）；按字数换行、框宽自适应、留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只留给 ASCII 派生图。
+
+**验收**：结构图标签为无衬线字体栈、不截断（46 字符上限取消，按字数换行）、字号 ≥11pt——三条都能从生成的 SVG 直接读（字体族、标签全文、`font-size`）；`--contrast` 绿；逐页位图比对显示层级可辨；矢量逐字图列对齐不变。
+
+**前置**：**先决定 `diagram_form` 是否切到 `image`**（与 `plan-6`、`plan-50` 同一个取舍）。切形态的顺序：`plan-50` 引用外移 → 整批 `--regenerate` → 本项（版式）→ 重记 `figure-assets` 基线；不切形态则本项不排期。
+
+**事实位**：`docs/plan/figure-design/`。
+
+#### `plan-50` 把 360 行隐藏图片引用与资产移出手稿
+**算力**：中——改的是图的装配链路（引用行与 ASCII 备选分离、构建期注入）＋ manifest 一致性；359 行引用要一次性搬动，牵动 `diagram_assets`／`_mdfigures` 与切换验证。
+**状态**：待办。
+
+**现状**：手稿里有 **359 行** `![…](assets/diagrams/…)`（占 42,347 行的 0.8%、字节的 1.1%，约 28 KB）与 3.2 MB 资产，是为「一行切换」留的（登记在 `rf-211`）。读者看不到它们——ascii 形态下合并稿里的图片行是 0。真正的代价是维护面：每次图号重排或图注改名都要连带改这些行；密度类读数带 0.8% 的噪声。原先写的「重复 16-gram 1957 条几乎都来自这些路径」已不成立：`book_quality` 的 `duplicate_ratio` 现在没有判红。
+
+**动作**：把图片引用与 ascii 备选体分文件存放（或构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
+
+**验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；图号重排不再需要改动手稿里的图片行。
+
+**前置**：**与 `plan-43` 同一个 `diagram_form` 决定**——不切 `image` 则本项不排期（收益只是维护面）；切形态时顺序是 `plan-50`（引用外移）→ 整批 `--regenerate` → `plan-43`（版式）。`plan-42` 的 ascii 重写已完成。
+
+**事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
 

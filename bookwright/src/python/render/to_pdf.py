@@ -35,7 +35,7 @@ import sys
 from typing import Any
 
 from lib import _browser, _config, _errors, _fsutil, _stages
-from render import pdf_split, pdf_text_layer
+from render import pdf_marker_text, pdf_split, pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
 
@@ -435,6 +435,18 @@ for _note in _layer["notes"][:5]:
     print(f"  [note] {_note}")
 if _layer["missing_after"]:
     print(f"  [WARN] 文本层缺少字符：{''.join(_layer['missing_after'][:12])}")
+
+# ── Step: take the heading markers out of the text layer ────────────────────
+# The outline and the printed TOC's links read their pages back from `__hdr_N__`, so the
+# markers live until here; after this they are only copy/search litter (3px white text is
+# still text). Decoding runs it cannot read stays counted (`render/pdf_marker_text.py`).
+_markers = pdf_marker_text.strip(pdf_path)
+pdf_marker_text.log_result(pdf_path, _markers)
+timer.step("pdf-markers")
+if _markers["markers"]:
+    print(f"  标记剥离：{_markers['markers']} 个（{_markers['pages']} 页）")
+if _markers["undecodable"]:
+    print(f"  [WARN] 标记剥离：{_markers['undecodable']} 条文字串字体不可解码")
 
 # ── Step: the one compression pass ──────────────────────────────────────────
 # Nothing writes the file after this point, so this is the only pass the artifact

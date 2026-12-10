@@ -295,7 +295,18 @@ def _unicode(font: Any) -> dict[int, str]:
     stream = font.get("/ToUnicode")
     if stream is None:
         return {}
-    text = stream.get_object().get_data().decode("latin-1")
+    return cmap_text(stream.get_object().get_data())
+
+
+def cmap_text(data: bytes) -> dict[int, str]:
+    """A `/ToUnicode` stream's `code → text` entries, ranges expanded.
+
+    Reading the stream is the part two callers share: this module collects each face's
+    table, and `render/pdf_marker_text.py` needs the same answer for the face a content
+    stream is drawing with. The bytes are the whole input, so a reader that holds its
+    fonts in another library's objects can still ask this one parser.
+    """
+    text = data.decode("latin-1")
     mapping: dict[int, str] = {}
     block = ""
     for line in text.splitlines():
