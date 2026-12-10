@@ -328,7 +328,9 @@ try:
     heading_id_set = set(heading_ids)
     broken = [t for t in toc_links if t not in heading_id_set]
     missing = [h for h in heading_ids if h not in set(toc_links)]
-    opens = len(re.findall(r"<pre><code>", html))
+    # the opening tag may carry attributes (the print-fit size is one), so count the
+    # tag, not one spelling of it: a fitted block used to be read as one open tag short
+    opens = len(re.findall(r"<pre\b", html))
     closes = len(re.findall(r"</code></pre>", html))
     check(len(broken) == 0, f"TOC: {len(toc_links)} entries, {len(broken)} broken anchors")
     check(
