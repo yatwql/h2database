@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 279`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-274，
+> **编号源**：`rf-next = 280`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-274，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -30,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 0 项（H1–H3 三张分档表都空）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
+现在在办 1 项：H2 **rf-279**（图号标签只认中文，换语言要改代码）；`rf-193`、`rf-186` 暂不排期（缺外部条件）。
 `rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -51,6 +51,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
 
+
+| rf-279 | **图号与章节的标签硬编码在 `lib/`，语言包不覆盖它们**：`lib/_mdutil.py` 的 `FIGURE_LABEL = "图"` 与按它拼出的图注/图引用正则，是六个门禁共用的形状；而 `data/language/<code>.json` 只声明小节名、术语行、句式标点——换一本用英文写「Figure 1-1」的书，图注一条都认不出。这是「工具链只写死一种语言」，不是「只写死一本书」，但同样是换书就要改代码 | 把图号/图注/图引用的标签与分隔符移进语言包（`figure.label`、`figure.caption_separator`、`figure.reference_prefix`），`_mdutil` 在解析时从当前书加载的语言包取值，缺键回落到内置的 `图`／`：`；配套用例：一个语言包写 `Figure` 的夹具书能认出 `**Figure 1-1: 标题**` | 依据：`lib/_mdutil.py` 的 `FIGURE_LABEL`／`FIGURE_CAPTION_RE`／`FIGURE_REF_RE`；`data/language/zh.json` 的键集里没有图相关项 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 

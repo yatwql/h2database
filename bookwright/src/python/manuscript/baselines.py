@@ -74,6 +74,10 @@ KNOWN = {
         "宽判据：图里树中没有的驼峰词，及其中被盒子切断的名字，每文件计数（棘轮，只许降）",
     ),
     "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
+    "code-density.json": (
+        "audit/code_density.py",
+        "每章符号与坐标密度的记录值（只许升）与代码块占比（只许降）",
+    ),
     "pdf-part-scale.json": (
         "audit/pdf_part_scale.py",
         "PDF 分片缩放的已接受深度：每个手稿文件被印到多小，棘轮只许收紧",

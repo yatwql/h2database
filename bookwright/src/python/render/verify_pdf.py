@@ -608,7 +608,7 @@ def spacing_limit(kind: str) -> tuple[float, str]:
     recorded value is what binds the print edition: 0.019 there against 0.028 for the
     delivery edition, both under the configured ceiling.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
     recorded = recorded_spacing(kind)
     if recorded and (not ceiling or recorded <= ceiling):
         return recorded, f"recorded {recorded:.3f}, ratchet"
@@ -646,7 +646,7 @@ def record_spacing(kind: str, value: float) -> str:
     fail. Raising the ceiling is a reviewed edit of the configuration, not a side effect
     of a delivery run.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
     if ceiling and float(value) > ceiling:
         raise _errors.ToolError(
             f"空格比 {float(value):.4f} 高于配置上限 pdf_cjk_spacing_max={ceiling:g}，拒绝记录："

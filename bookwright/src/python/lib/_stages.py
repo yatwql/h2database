@@ -327,21 +327,6 @@ predicted from the content. A file, because this layer may not import the render
 """
 
 
-def measured_part_scales() -> dict[str, list[dict]]:
-    """Every artifact's recorded part scales: artifact name -> the rows read off it.
-
-    `record_part_scales` writes it per artifact and `scale_lines` reads it for the
-    artifact block; a gate judging the depths (`audit/pdf_part_scale.py`) needs the same
-    rows without the stamp check, so the shape is read here once rather than twice.
-    """
-    out: dict[str, list[dict]] = {}
-    for name, entry in _editions(PART_SCALE_SUMMARY).items():
-        if not isinstance(entry, dict):
-            continue
-        out[str(name)] = [row for row in entry.get("parts") or [] if isinstance(row, dict)]
-    return out
-
-
 def part_scale_entries() -> dict[str, dict]:
     """Every artifact's part-scale entry as written, stamp included.
 
