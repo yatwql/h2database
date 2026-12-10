@@ -350,6 +350,10 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
 | `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
 | `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
+| `coverage_file_tolerance` | `2.5` | 已登记文件覆盖率与记录值的噪声带（百分点）：跨环境差异在带内只标注 | 换解释器/依赖版本后先看 `report health` 再动它 |
+| `code_share_max_pct` | `85` | 一章里代码块行数占全章行数的上限（`audit/code_density.py`）：提高符号密度不能靠贴代码 | 以代码清单为主的章会顶到线上；真要放宽，先看该章 `符号/千行` 是否真的低 |
+| `provenance_omit_ratio_max` | `1.5` | `figure_provenance --propose` 的第一道否决：`省略：` 成员数超过图上点名数的这个倍数就不算候选 | 调大等于接受「一条出处什么也没说」的区间；与下一项一起调 |
+| `provenance_span_stretch_max` | `10` | `--propose` 的第二道否决：外壳宽度超过被点名数量的这个倍数就不算候选（防止整文件区间） | 同上；两项任一命中都退回 `示意：` |
 | `long_line_chars` | `160` | 手稿里多长的一行算「超长行」（`audit/book_quality.py` 的读数按它计数） | 换字号或版心宽度后重调；改小会把表格行也算进来 |
 | `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
 | `thin_section_chars` | `200` | h2/h3 小节**自身的正文**多短算「单薄」（`lib/metrics.py` 的 `thin_sections` 读数；`audit/compare.py` 的两版对比表按它印出数字） | 换版心宽度或章节粒度后重调；调大只改判定，不改读数口径——列表、表格、围栏都不计进小节正文 |
@@ -378,6 +382,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `pdf_font_merge` | 开 | 合并期把各分卷的字体程序**焊成每面一份**（`render/pdf_font_merge.py`），并把每页内容流改写到统一码位空间；只在「页数不变、逐页文本逐字符相同、文件更小」三条同时成立时替换交付文件 | 看日志里的「字体合并」行：报「未采用」就是文本或体积那条没过，文件仍是未合并的那份，关掉即回到未合并的字节。码位超出该部分字形程序的字符会被跳过并计数，不会让整轮失败 |
 | `pdf_type3_max` | `50` | 允许的 Type3 字体数上限（Type3 意味着字形被描成过程、未被嵌入） | 字体栈换过之后；超过即意味着有族没嵌进去 |
 | `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.042`（实测 0.028 × 1.5）。另有棘轮：`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，判定取它与上限中更紧的一条；`render/verify_pdf.py --record-cjk` 重记，记录值高于上限会被拒绝 |
+| `pdf_cjk_spacing_tolerance` | `0.002` | `cjk-spacing` 棘轮的噪声带：记录值与本版读数之差在带内只标注 | 换字体后重记（`--record-cjk`）时一并复核 |
 
 ### 2.6 `[toolchain]` 版式与字体
 

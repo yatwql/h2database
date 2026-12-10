@@ -282,6 +282,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
 | `figures.py` | 图号格式与正文引用（`--strict`） | ● |
 | `figure_clusters.py` | 图簇与桥接句（`--min`/`--window` 默认取 `style.json [clusters]`） | ● |
+| `pdf_part_scale.py` | 交付 PDF 里每个 chapter part 的实测缩放不低于 `[toolchain] pdf_part_scale_min`（`--update-baseline`） | ● |
 | `balance.py` | 章间体量分布（行数/图数/坐标数） | ● |
 | `exercises.py` | 延伸思考的数量、难度、提示、锚点 | ● |
 | `index_xrefs.py` | 索引条目、see-also 解析、层级 | ● |
@@ -299,6 +300,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `traces.py` | 过程/历史痕迹：`--kind docs`（文档）、`--kind code`（代码注释）、`--kind all`（默认） | ● |
 | `claims.py` | 强断言是否带依据（`--json`、`--list`、`--update-baseline`） | ● |
 | `evidence.py` | 每章坐标/符号密度与段落依据率（`--json`） | ● |
+| `code_density.py` | 每章符号/坐标密度棘轮（只许升）与代码块占比上限（`--update-baseline`） | ● |
 | `editorial.py` | 七个编辑要素（学习目标、要点回顾、常见误区、代码清单、术语对照、提示区块、表格密度）逐章计数（`--json`、`--update-baseline`、`--accept-shrink`） | ● |
 | `requirement_trace.py` | 每条需求是否有判据载体（`--json`） | ● |
 | `health.py` | 测试健康：无断言/被整份覆盖/命名遮蔽等（`--json`） | – |

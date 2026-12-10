@@ -11,6 +11,13 @@
 
 ### 新增
 
+- 代码密度成门禁：`audit/code_density.py` 复用 `evidence.py` 的量具，判每章符号/坐标密度棘轮
+  （只许升）与代码块占比上限（`[toolchain] code_share_max_pct`），基线记 12 章。
+- 印刷版宽块按块自缩：`layout_print_fit_blocks` 让超宽的清单/表格在 `@media print` 里取一个
+  刚好放进栏宽的字号（清单按字形量宽，表格另计单元格内边距），不再整章被 Chromium 缩小；
+  缩到可读下限仍放不下的块在构建日志里点名。
+- 摘录头可写方法名：`content_depth` 认 `路径:方法` 头并按方法体逐段比对，附录类摘录因此
+  进入漂移检查与读者侧解释率（附录 A 由 0/0 变为 8/8）。
 - 分片缩放有了下界：`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`（渲染时从页面变换量出的
   每个 chapter part 的缩放），逐个 part 判它有没有掉到 `base.json [toolchain] pdf_part_scale_min`
   （打包默认 `0.95`）以下；低于下界的 part 按 `baselines/pdf-part-scale.json` 的**每手稿文件**
