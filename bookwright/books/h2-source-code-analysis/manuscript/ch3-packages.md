@@ -1677,9 +1677,9 @@ Client Application
 <!-- 示意：TcpServer 的线程模型，以及一次请求从 Client 到 MVStore 的时序（步骤为归纳） -->
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
-│ TcpServer (主线程)                                         │
+│ TcpServer (主线程)                                        │
 │  while (!stop) {                                          │
-│    clientSocket = serverSocket.accept()  ← 阻塞等待连接    │
+│    Socket s = serverSocket.accept()  ← 阻塞等待连接       │
 │    new Thread(new TcpServerThread(s, this, id)).start()   │
 │  }                                                        │
 ├───────────────────────────────────────────────────────────┤
@@ -1697,15 +1697,15 @@ TcpServer 请求处理流程:
   Client                  TcpServer               SessionLocal          MVStore
     │                         │                       │                    │
     │── Handshake ──────────► │                       │                    │
-    │◄─ SessionId ─────────── │                       │                    │
+    │◄─ clientVersion ─────── │                       │                    │
     │                         │                       │                    │
     │── Execute(sql, params)─►│── prepareCommand()───►│                    │
     │                         │                       │── Parser.parse()──►│
-    │                         │                       │◄─ Prepared ───────│
+    │                         │                       │◄─ Prepared ────────│
     │                         │                       │                    │
     │                         │                       │── query() ────────►│
-    │                         │                       │◄─ LocalResult ────│
-    │◄─ ResultSet ───────────│◄──────────────────────│                    │
+    │                         │                       │◄─ LocalResult ─────│
+    │◄─ ResultSet ────────────│◄──────────────────────│                    │
     │                         │                       │                    │
 ```
 
@@ -2164,7 +2164,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch3:3-46 -->
-<!-- 示意：压缩在写入路径上的选择（跨 Page、CompressLZF、store） -->
+<!-- 示意：压缩在写入路径上的选择（跨 DbSettings、MVStore、Page，步骤为归纳） -->
   SQL 写入
      │
      ▼
@@ -2174,19 +2174,23 @@ Recover 工具由损坏文件重建数据库的完整流程:
   Page 序列化为字节流 (Page.java:write)
      │
      ▼
-  ┌─────────────────────────────────────┐
-  │  压缩选择 (CompressLZF / Deflate)   │
-  │                                     │
-  │  检查 pageSettings.compressData:    │
-  │    ├── false     → 不压缩, 直接写入  │
-  │    ├── true+LZF  → CompressLZF.compress()  ← 默认
-  │    └── true+高   → CompressDeflate.compress()
-  │                                     │
-  │  压缩判断: 若 compressLen >= len    │
-  │  则不压缩 (存储原始数据)             │
-  └──────────────┬──────────────────────┘
-                 │
-                 ▼
+  ┌─────────────────────────────────────────┐
+  │  开关: DbSettings.compressData          │
+  │        (Store.java:117)                 │
+  │  → MVStore.Builder.compress()           │
+  │                                         │
+  │  级别: MVStore.compressionLevel         │
+  │    ├── 1 → CompressLZF                  │
+  │    │     DataUtils.PAGE_COMPRESSED      │
+  │    └── 2 → CompressDeflate              │
+  │          DataUtils.PAGE_COMPRESSED_HIGH │
+  │                                         │
+  │  判定: expLen > 16 才试压缩             │
+  │        compLen + plus < expLen          │
+  │        才写压缩体, 否则存原文           │
+  └────────────────────┬────────────────────┘
+                       │
+                       ▼
   Chunk 追加写入文件 (SingleFileStore.writeFully)
      │
      ▼

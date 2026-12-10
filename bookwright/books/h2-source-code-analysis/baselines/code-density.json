@@ -27,8 +27,8 @@
       "code_share_pct": 65.3
     },
     "ch3-packages.md": {
-      "symbols_per_1000": 33.6,
-      "coords_per_1000": 9.2,
+      "symbols_per_1000": 33.1,
+      "coords_per_1000": 9.6,
       "code_share_pct": 60.9
     },
     "ch4-5-modules-processes.md": {
@@ -44,22 +44,22 @@
     "ch6-2-storage-algorithms.md": {
       "symbols_per_1000": 11.0,
       "coords_per_1000": 5.4,
-      "code_share_pct": 67.7
+      "code_share_pct": 67.8
     },
     "ch6-3-query-algorithms.md": {
-      "symbols_per_1000": 12.0,
-      "coords_per_1000": 10.9,
+      "symbols_per_1000": 13.9,
+      "coords_per_1000": 11.2,
       "code_share_pct": 69.7
     },
     "ch7-sql-execution.md": {
-      "symbols_per_1000": 35.7,
-      "coords_per_1000": 27.2,
+      "symbols_per_1000": 35.4,
+      "coords_per_1000": 27.1,
       "code_share_pct": 71.3
     },
     "ch8-query-optimizer.md": {
       "symbols_per_1000": 16.7,
-      "coords_per_1000": 8.7,
-      "code_share_pct": 75.9
+      "coords_per_1000": 8.8,
+      "code_share_pct": 75.8
     },
     "ch9-10-persistence-locking.md": {
       "symbols_per_1000": 13.8,

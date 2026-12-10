@@ -1,26 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="419" height="136" viewBox="0 0 419 136">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="184" viewBox="0 0 604 184">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">prepareLocal(sql)</text>
 <text x="28.8" y="40">│</text>
 <text x="28.8" y="56">├─</text>
-<text x="54" y="56">queryCache.get(sql)</text>
+<text x="54" y="56">1.</text>
+<text x="79.2" y="56">查缓存：command</text>
+<text x="213.6" y="56">=</text>
+<text x="230.4" y="56">queryCache.get(sql)</text>
 <text x="28.8" y="72">│</text>
-<text x="79.2" y="72">├─</text>
-<text x="104.4" y="72">命中</text>
-<text x="146.4" y="72">→</text>
-<text x="163.2" y="72">command.reuse()</text>
-<text x="297.6" y="72">→</text>
-<text x="314.4" y="72">return</text>
+<text x="96" y="72">└─</text>
+<text x="121.2" y="72">command</text>
+<text x="188.4" y="72">!=</text>
+<text x="213.6" y="72">null</text>
+<text x="255.6" y="72">且</text>
+<text x="280.8" y="72">command.canReuse()</text>
 <text x="28.8" y="88">│</text>
-<text x="79.2" y="88">└─</text>
-<text x="104.4" y="88">未命中</text>
-<text x="163.2" y="88">→</text>
-<text x="180" y="88">parser.prepareCommand(sql)</text>
+<text x="146.4" y="88">├─</text>
+<text x="171.6" y="88">YES</text>
+<text x="205.2" y="88">→</text>
+<text x="222" y="88">command.reuse()</text>
+<text x="356.4" y="88">→</text>
+<text x="373.2" y="88">return</text>
+<text x="432" y="88">command</text>
 <text x="28.8" y="104">│</text>
-<text x="28.8" y="120">└─</text>
-<text x="54" y="120">queryCache.put(sql,</text>
-<text x="222" y="120">command)</text>
-<text x="306" y="120">←</text>
-<text x="322.8" y="120">缓存新语句</text>
+<text x="146.4" y="104">└─</text>
+<text x="171.6" y="104">NO</text>
+<text x="205.2" y="104">→</text>
+<text x="222" y="104">走第</text>
+<text x="264" y="104">2</text>
+<text x="280.8" y="104">步</text>
+<text x="28.8" y="120">│</text>
+<text x="28.8" y="136">├─</text>
+<text x="54" y="136">2.</text>
+<text x="79.2" y="136">解析：new</text>
+<text x="163.2" y="136">Parser(this)</text>
+<text x="272.4" y="136">→</text>
+<text x="289.2" y="136">command</text>
+<text x="356.4" y="136">=</text>
+<text x="373.2" y="136">parser.prepareCommand(sql)</text>
+<text x="28.8" y="152">│</text>
+<text x="28.8" y="168">└─</text>
+<text x="54" y="168">3.</text>
+<text x="79.2" y="168">回填：command.isCacheable()</text>
+<text x="314.4" y="168">→</text>
+<text x="331.2" y="168">queryCache.put(sql,</text>
+<text x="499.2" y="168">command)</text>
 </g></svg>

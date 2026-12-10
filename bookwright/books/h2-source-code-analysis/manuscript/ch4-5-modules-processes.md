@@ -4282,22 +4282,27 @@ MVCC 的可见性判定由这四张图共同刻画：如图 5-42 所示的判断
 
 ```text
 <!-- 围栏 ch4-5:5-42 -->
-<!-- 示意：两个线程并发提交时 root 与 committingTransactions 的读取与重试过程（时序为归纳） -->
-  场景: 并发提交导致 root 和 committingTransactions 不一致
+<!-- 示意：两个线程并发提交时 root 与 committingTransactions 的读取与重试过程（时序为归纳，v1/v2/v3 是归纳的版本标记；变量名取自 useSnapshot 里的局部变量） -->
+  场景: 并发提交导致 root 与 committingTransactions 不一致
 
-  线程 A (读):                   线程 B (提交):
-  ──────────────────             ──────────────────
-  prevCT = CT (v1)
-                                 CT ← flipCommittingTransactionsBit (v2)
-  root = getRoot() (v2)
-                                 CT ← flipCommittingTransactionsBit (v3)
-  curCT = CT (v3)
-  prevCT != curCT → 重试!
+  线程 A (读)                                   线程 B (提交)
+  ────────────────────────────────              ───────────────────────────────
+  prevCommittingTransactions
+      = committingTransactions           (v1)
+                                                flipCommittingTransactionsBit(
+                                                    transactionId, true)  (v2)
+  root = map.getRoot()                    (v2)
+                                                flipCommittingTransactionsBit(
+                                                    transactionId, true)  (v3)
+  committingTransactions = holder.get()   (v3)
+  prevCommittingTransactions
+      != committingTransactions → 重试
 
-  prevCT = CT (v3)
-  root = getRoot() (v3)
-  curCT = CT (v3)
-  prevCT == curCT → 一致! 返回
+  prevCommittingTransactions
+      = committingTransactions           (v3)
+  root = map.getRoot()                    (v3)
+  committingTransactions = holder.get()   (v3)
+  两者相等 → snapshotConsumer.apply(root, committingTransactions.bits)
 ```
 
 如图 5-43 所示，`useSnapshot` 的一致性自旋：读到的版本对不上就重试。

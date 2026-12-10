@@ -2529,7 +2529,7 @@ Tokenizer (词法分析) vs Parser (语法分析) 的职责边界
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch6-3:6-91 -->
-<!-- 示意：Tokenizer.tokenize 按首字符分派到各 read 方法的完整分派图（分派为归纳） -->
+<!-- 示意：Tokenizer 按首字符分派的完整分派图（归纳：字母经 readA()…readZ() 再到 readIdentifierOrKeyword()） -->
 Tokenizer 字符级状态分派：
 
   输入字符
@@ -2538,7 +2538,7 @@ Tokenizer 字符级状态分派：
   ┌────────────────────────────────────────────────────────────────┐
   │                        Tokenizer.tokenize()                    │
   │                                                                 │
-  │  1. skipWhitespace() — 跳过空格、制表符、换行                     │
+  │  1. 跳过空白: c <= ' ' 或 Character.isSpaceChar(cp)               │
   │                                                                 │
   │  2. 根据第一个字符分派:                                           │
   │                                                                 │
@@ -2561,12 +2561,12 @@ Tokenizer 字符级状态分派：
   │     │     │                                                           │
   │     │     └─ 返回带引号的标识符                                       │
   │     │                                                                 │
-  │     ├─ '=' ────────────────────────────▶ EQUAL (0x3C0)               │
-  │     ├─ '<' ──────────────────┬─────────▶ SMALLER (0x360)             │
-  │     │                        ├─ '=' ──▶ SMALLER_EQUAL (0x361)       │
-  │     │                        └─ '>' ──▶ NOT_EQUAL (0x362)           │
-  │     ├─ '>' ──────────────────┬─────────▶ BIGGER (0x3E0)              │
-  │     │                        └─ '=' ──▶ BIGGER_EQUAL (0x3E1)        │
+  │     ├─ '=' ────────────────────────────▶ EQUAL                       │
+  │     ├─ '<' ──────────────────┬─────────▶ SMALLER                     │
+  │     │                        ├─ '=' ──▶ SMALLER_EQUAL               │
+  │     │                        └─ '>' ──▶ NOT_EQUAL                   │
+  │     ├─ '>' ──────────────────┬─────────▶ BIGGER                      │
+  │     │                        └─ '=' ──▶ BIGGER_EQUAL                │
   │     ├─ '(' ────────────────────────────▶ OPEN_PAREN                  │
   │     ├─ ')' ────────────────────────────▶ CLOSE_PAREN                 │
   │     ├─ ',' ────────────────────────────▶ COMMA                       │
@@ -2583,26 +2583,28 @@ Tokenizer 字符级状态分派：
   │     ├─ '?' ────────────────────────────▶ PARAMETER (?)               │
   │     └─ 其他 ──────────────────────────▶ 抛出 ParseException          │
   │                                                                      │
-  │  3. 返回 Token (type, value, start, end)                             │
+  │  3. 返回 Token（KeywordToken / IdentifierToken / 字面量 Token）      │
   └────────────────────────────────────────────────────────────────┘
 
   readIdentifierOrKeyword 的详细逻辑:
 
-    readIdentifierOrKeyword():
-        endIndex = findIdentifierEnd(sql, end, pos)
-        word = extractIdentifier(sql, pos, endIndex)
+    readA(sql, end, tokenStart, tokens):            // 首字母 a/A 的分支，b…z 同形
+        endIndex = findIdentifierEnd(sql, end, tokenStart)
+        type = eq("ALL", …) ? ALL : eq("AND", …) ? AND : … : IDENTIFIER
+        return readIdentifierOrKeyword(sql, tokenStart, tokens, endIndex, type)
 
-        // 检查是否是关键字
-        tokenType = keywordMap.get(word)
-        if tokenType != null:
-            return new Token(tokenType, word, start, pos)
-        else:
-            return new Token(IDENTIFIER, word, start, pos)
+    readIdentifierOrKeyword(sql, tokenStart, tokens, endIndex, type):
+        type == IDENTIFIER    → new Token.IdentifierToken(
+                                  tokenStart, extractIdentifier(sql, tokenStart, endIndex), …)
+        nonKeywords.get(type) → new Token.KeywordOrIdentifierToken(tokenStart, type, …)
+        否则                  → new Token.KeywordToken(tokenStart, type)
 
-    keywordMap 包含 200+ SQL 关键字:
-      SELECT, FROM, WHERE, INSERT, UPDATE, DELETE, CREATE, DROP, ...
-      JOIN, LEFT, RIGHT, INNER, OUTER, ON, AND, OR, NOT, IN, ...
-      GROUP, BY, HAVING, ORDER, LIMIT, OFFSET, UNION, ALL, ...
+    关键字→类型表不在 Tokenizer 里: ParserUtil.KEYWORDS（HashMap<String, Integer>，
+    ParserUtil.java:481 的静态块里逐个 map.put("SELECT", SELECT)），由
+    ParserUtil.getTokenType(String, boolean, boolean)（:678）查；那是 isKeyword /
+    isSimpleIdentifier 的判据，tokenize 的扫描循环不经过它。
+
+    非字母的标识符起始字符: '_' '$' '#' 等 → readIdentifier() → IdentifierToken。
 ```
 
 **关键字分类表:**
@@ -2619,32 +2621,32 @@ Tokenizer 字符级状态分派：
 | 连接 | LEFT, RIGHT, INNER, OUTER, CROSS, JOIN, ON, USING | KEYWORD_LEFT |
 | 控制 | IF, CASE, WHEN, THEN, ELSE, END, FIRST, LAST | KEYWORD_IF |
 
-keywordMap 使用 HashMap<String, TokenType>, 初始化时加载 200+ 关键字。（如图 6-92 所示）
-每个关键字→TokenType 映射在扫描 identifier 时查找:
-  1. scanIdentifierOrKeyword() 获取标识符字符串
-  2. 转为大写
-  3. keywordMap.get(word)
-  4. 找到则返回关键字 Token, 否则返回 IDENTIFIER Token
+关键字的类型表是 `ParserUtil.KEYWORDS`（`HashMap<String, Integer>`，200+ 个关键字，静态块里逐个 `map.put`），查找方法是 `ParserUtil.getTokenType`。（如图 6-92 所示）
+扫描器里一个标识符的归类路径:
+  1. 首字母决定 readA()…readZ() 的哪一个（'_' '$' 等走 readIdentifier()）
+  2. findIdentifierEnd() 定出标识符区间，eq() 逐串比较得出 ParserUtil 里的类型
+  3. eq() 全不命中则为 IDENTIFIER
+  4. readIdentifierOrKeyword() 按类型造 Token：关键字 → KeywordToken, 否则 → IdentifierToken
 **图 6-92: Tokenizer 扫描过程的字符级状态转换**
 
 ```text
 <!-- 围栏 ch6-3:6-92 -->
-<!-- 示意：一条 SELECT 从左到右逐 Token 扫描的过程与每个 Token 的类型（语句为示例） -->
-  Token 1: 扫描字符 S→E→L→E→C→T → keywordMap.get("SELECT") = KEYWORD_SELECT
-           ┌─ readIdentifierOrKeyword()
-           │   pos 0→6, word="SELECT"
-           │   keywordMap 命中 → 返回 KEYWORD_SELECT 类型
-           └─ Token(type=KEYWORD_SELECT, value="SELECT", start=0, end=6)
+<!-- 示意：一条 SELECT 从左到右逐 Token 扫描的过程与每个 Token 的类型（语句为示例，类型名取 ParserUtil / Token 的常量） -->
+  Token 1: 扫描字符 S→E→L→E→C→T → readS() 里 eq("SELECT") 命中 → type = SELECT
+           ┌─ readS() 末尾调用 readIdentifierOrKeyword()
+           │   tokenStart=0, endIndex=6
+           │   type != IDENTIFIER → new Token.KeywordToken(0, SELECT)
+           └─ Token: tokenType()=SELECT, start=0（Token 只存起点与类型）
 
-  Token 2: 跳过空格 → 扫描 i→d → 不是关键字 → IDENTIFIER
+  Token 2: 跳过空白 → 扫描 i→d → readI() 的 eq(...) 都不命中 → IDENTIFIER
   Token 3: 扫描 , → COMMA
-  Token 4: 跳过空格 → 扫描 n→a→m→e → 不是关键字 → IDENTIFIER
-  Token 5: 跳过空格 → keywordMap.get("FROM") = KEYWORD_FROM
-  Token 6: 跳过空格 → 扫描 u→s→e→r→s → IDENTIFIER
-  Token 7: 跳过空格 → keywordMap.get("WHERE") = KEYWORD_WHERE
-  Token 8: 跳过空格 → 扫描 a→g→e → IDENTIFIER
+  Token 4: 跳过空白 → 扫描 n→a→m→e → readN() 未命中 → IDENTIFIER
+  Token 5: 跳过空白 → readF() 里 eq("FROM") 命中 → FROM
+  Token 6: 跳过空白 → 扫描 u→s→e→r→s → IDENTIFIER
+  Token 7: 跳过空白 → readW() 里 eq("WHERE") 命中 → WHERE
+  Token 8: 跳过空白 → 扫描 a→g→e → IDENTIFIER
   Token 9: 扫描 > → BIGGER
-  Token 10: 扫描 1→8 → readNumeric() → INT(18)
+  Token 10: 扫描 1→8 → readNumeric() → new Token.IntegerToken(start, 18)
   Token 11: 扫描 ; → SEMICOLON
 ```
 

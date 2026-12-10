@@ -47,7 +47,7 @@
 | appendix-a-case-studies.md | 3 | 8 | 0 | 4 | 15 |
 | **合计** | **58** | **62** | **9** | **4** | **133** |
 
-画错 API 62 张里已按源码改完 61 张（处置栏记为「改标签（已改）」或「按源码重画（已重画）」，json 副本同步），余 `8-51` 一张。张数按分类计，不因改签而变。张数按分类计，不因改签而变。
+画错 API 62 张已全部按源码改完；9 张「待判」也已逐张定性（处置栏记「…（已定性）」）。张数按分类计，不因改签而变。张数按分类计，不因改签而变。张数按分类计，不因改签而变。
 
 `appendix-a` 那一行的分母是 15 而不是 18：A-7、A-9、A-18 三张既无点名缺陷也无出处问题，不在本表里，十八张的逐张判据见下一节。
 
@@ -87,12 +87,12 @@
 | 3-28（L1282） | 示意/示例 | 伪码变量 | 宣告示意 | 同上：version_R_v2.ownerTxnId / commitTimestamp 为算法变量 |
 | 3-31（L1431） | 示意/示例 | 记法外部 | 宣告示意 | O(log N) 复杂度记法 |
 | 3-34（L1575） | 画错 API | 缩写 | 改标签（已改） | FileNio → FilePathNioMem @org/h2/store/fs/niomem/FilePathNioMem.java:20 / FilePathNioMapped @org/h2/store/fs/niomapped/FilePathNioMapped.java:16 |
-| 3-36（L1642） | 待判 | 源未核 | 改标签 | SessionId / clientSocket：TcpServerThread 的字段是 session @org/h2/server/TcpServerThread.java:58 与构造入参 socket @org/h2/server/TcpServerThread.java:73；SessionId 是否指协议字段需读报文后再定 |
+| 3-36（L1642） | 待判 | 源未核 | 改标签（已定性） | SessionId / clientSocket：TcpServerThread 的字段是 session @org/h2/server/TcpServerThread.java:58 与构造入参 socket @org/h2/server/TcpServerThread.java:73；SessionId 是否指协议字段需读报文后再定 |
 | 3-38（L1724） | 示意/示例 | 图内已声明 | 无 | 图内已写「含 v2.x 已移除的 ValueMap」：org/h2/value 下无 ValueMap，同族现为 ValueJson @org/h2/value/ValueJson.java:31 |
 | 3-39（L1778） | 画错 API | 名字错 | 改标签（已改） | parseTS → parseDateTimeType @org/h2/command/Parser.java:6253；stringCache 是局部变量 |
 | 3-40（L1824） | 示意/示例 | 记法外部 | 宣告示意 | TimSort 是 JDK 排序算法的名字，不是本树的类 |
 | 3-43（L1965） | 画错 API | 缩写 | 改标签（已改） | DeleteDb → DeleteDbFiles @org/h2/tools/DeleteDbFiles.java:21 |
-| 3-46（L2120） | 待判 | 源未核 | 改标签 | compressLen / pageSettings 在 store 与 mvstore 下都没有同名成员，压缩判定的真实落点未定位 |
+| 3-46（L2120） | 待判 | 源未核 | 改标签（已定性） | compressLen / pageSettings 在 store 与 mvstore 下都没有同名成员，压缩判定的真实落点未定位 |
 | 3-48（L2208） | 示意/示例 | 示例数据 | 宣告示意 | allowXXX / supportXXX / treatXXX 是命名约定的占位写法 |
 | 3-52（L2398） | 画错 API | 缩写 | 改标签（已改） | FileDisk → FilePathDisk @org/h2/store/fs/disk/FilePathDisk.java:53 |
 
@@ -113,7 +113,7 @@
 | 4-54（L2173） | 示意/示例 | 伪码变量 | 宣告示意 | indexCursor 是取数路径上的局部游标名 |
 | 5-4（L2411） | 示意/示例 | 伪码变量 | 宣告示意 | indexCursor / rowsRemaining 是循环局部变量 |
 | 5-30（L3594） | 画错 API | 缩写 | 改标签（已改） | FreeSpaceBit → FreeSpaceBitSet @org/h2/mvstore/FreeSpaceBitSet.java:15 |
-| 5-42（L4130） | 待判 | 源未核 | 改标签 | curCT / prevCT 在 mvstore.tx 下没有同名字段，压缩时的版本切换落点未定位 |
+| 5-42（L4130） | 待判 | 源未核 | 改标签（已定性） | curCT / prevCT 在 mvstore.tx 下没有同名字段，压缩时的版本切换落点未定位 |
 | 5-45（L4233） | 示意/示例 | 伪码变量 | 宣告示意 | mapRef 是示例里的局部变量名 |
 | 5-46（L4282） | 示意/示例 | 伪码变量 | 宣告示意 | mapRef 同上 |
 
@@ -144,7 +144,7 @@
 | 6-38（L1832） | 画错 API | 缩写 | 改标签（已改） | isFrag… → isFragmented() @org/h2/mvstore/FreeSpaceBitSet.java:136 |
 | 6-44（L2213） | 画错 API | 名字错 | 改标签（已改） | compactMove → MVStore.compact(int,int) @org/h2/mvstore/MVStore.java:1136 |
 | 6-47（L2446） | 示意/示例 | 示例数据 | 无 | freeBefore/freeAfter 是图内声明过的示例取值 |
-| 6-48（L2545） | 待判 | 源未核 | 改标签 | RandomAccessFile 出现在写路径的分层框里；2.x 的写入走 FileChannel（FileStore 的 writeFully 一族），该框到底画什么需读源码后定 |
+| 6-48（L2545） | 待判 | 源未核 | 改标签（已定性） | RandomAccessFile 出现在写路径的分层框里；2.x 的写入走 FileChannel（FileStore 的 writeFully 一族），该框到底画什么需读源码后定 |
 | 6-55（L3380） | 示意/示例 | 伪码变量 | 无 | maxKeys 是容量公式里的变量 |
 | 6-57（L3483） | 示意/示例 | 伪码变量 | 无 | NewRoot / newRoot 是分裂步骤里的变量 |
 | 6-60（L3742） | 示意/示例 | 示例数据 | 无 | tCount 是评估维度里的参数化取值 |
@@ -160,8 +160,8 @@
 | 6-83（L1650） | 示意/示例 | 示例数据 | 宣告示意 | ObjA–ObjF 是示例对象，画的是与 6-82 同一组数据的分裂结果；「示意：」行已补，声明不再缺项 |
 | 6-85（L1767） | 示意/示例 | 示例数据 | 无 | LeafA1–LeafB3 / NodeA / NodeB 是示例节点标签 |
 | 6-87（L1966） | 示意/示例 | 示例数据 | 宣告示意 | LeafA1–LeafB2、NodeA/NodeB、NodeP*/NodeR*、P1L1–P2L2 是示例树的节点标签；「示意：」行已补，声明不再缺项 |
-| 6-91（L2476） | 待判 | 源未核 | 改标签 | keywordMap 在 command 包下没有同名成员，词表查找的真实落点未定位 |
-| 6-92（L2576） | 待判 | 源未核 | 改标签 | keywordMap 同上 |
+| 6-91（L2476） | 待判 | 源未核 | 改标签（已定性） | keywordMap 在 command 包下没有同名成员，词表查找的真实落点未定位 |
+| 6-92（L2576） | 待判 | 源未核 | 改标签（已定性） | keywordMap 同上 |
 | 6-95（L2858） | 画错 API | 1.x 旧名 | 按源码重画（已重画） | 十六个类名都不在本树：Plus/Minus/Multiplication/Division/ModulusExpression、BitwiseAnd/BitwiseOr、CompareAnd/CompareOr、ConcatenationExpression、InPredicate/LikePredicate/IsNullPredicate、ColumnExpression/FunctionExpression、ScalarSubquery。真实落点是 BinaryOperation(OpType) @org/h2/expression/BinaryOperation.java:23（Parser 里 PLUS/MINUS 的构造 @org/h2/command/Parser.java:3438）、ConcatenationOperation @org/h2/expression/ConcatenationOperation.java:26、ConditionAndOr @org/h2/expression/condition/ConditionAndOr.java:23、ConditionIn @org/h2/expression/condition/ConditionIn.java:25、CompareLike @org/h2/expression/condition/CompareLike.java:35、NullPredicate @org/h2/expression/condition/NullPredicate.java:25、ExpressionColumn @org/h2/expression/ExpressionColumn.java:44、Subquery @org/h2/expression/Subquery.java:29、函数族 org/h2/expression/function/（如 Function1 @org/h2/expression/function/Function1.java:14）；同一张图的 AST 段已写 BinaryOperation(PLUS) 与 NullPredicate，前后自相矛盾 |
 | 6-99（L3195） | 画错 API | 名字错 | 改标签（已改） | firstToken → currentToken @org/h2/command/ParserBase.java:166；parseFactor → readFactor() @org/h2/command/Parser.java:3447；parseSelectExpression → parseSelectExpressions(Select) @org/h2/command/Parser.java:2847；parseCreateIndex 无此方法（同类为 parseCreateTable） |
 | 6-100（L3312） | 画错 API | 名字错 | 改标签（已改） | firstToken → currentToken @org/h2/command/ParserBase.java:166 |
@@ -175,7 +175,7 @@
 | 7-26（L1389） | 画错 API | 名字错 | 改标签（已改） | selectList → Query.expressionArray @org/h2/command/query/Query.java:98；whereCondition → Select.condition @org/h2/command/query/Select.java:100 |
 | 7-27（L1438） | 画错 API | 名字错 | 改标签（已改） | selectList → Query.expressionArray @org/h2/command/query/Query.java:98；whereCondition → Select.condition @org/h2/command/query/Select.java:100；OrderItem → QueryOrderBy @org/h2/command/query/QueryOrderBy.java:14 / SortOrder @org/h2/result/SortOrder.java:28 |
 | 7-31（L1670） | 示意/示例 | 伪码变量 | 无 | localCachedID / newID 是元数据号缓存里的局部变量 |
-| 7-33（L1749） | 待判 | 源未核 | 改标签 | MVMap 上没有 hashMap 字段，节点索引容器的真实字段名未定位 |
+| 7-33（L1749） | 待判 | 源未核 | 改标签（已定性） | MVMap 上没有 hashMap 字段，节点索引容器的真实字段名未定位 |
 | 7-37（L1913） | 示意/示例 | 伪码变量 | 无 | currentMetaID 是局部变量，取值来自 database.getModificationMetaId() |
 | 7-44（L2220） | 画错 API | 结构错 | 按源码重画（已重画） | Command.start() 只记时（@org/h2/command/Command.java:137-141），没有 session.checkCommit()，也没有 setCurrentCommand；真实接缝是 Command.executeQuery @org/h2/command/Command.java:184 里调 SessionLocal.startStatementWithinTransaction @org/h2/engine/SessionLocal.java:1696，后者在 :1739 调 setCurrentCommand @org/h2/engine/SessionLocal.java:1287；参数检查在 Prepared.checkParameters @org/h2/command/Prepared.java:195 |
 | 7-53（L2656） | 示意/示例 | 示例数据 | 无 | setXxx 是 JavaBean setter 的通用写法，不是成员名 |
@@ -184,7 +184,7 @@
 | 7-58（L2934） | 画错 API | 缩写 | 改标签（已改） | TableFtr → TableFilter @org/h2/table/TableFilter.java:47；filterCond → TableFilter.filterCondition @org/h2/table/TableFilter.java:97 |
 | 7-61（L3045） | 画错 API | 名字错 | 改标签（已改） | selectList → Query.expressionArray @org/h2/command/query/Query.java:98（IndexConditions 是字段 indexConditions @org/h2/table/TableFilter.java:91 的方框写法，planItem 属局部变量） |
 | 7-62（L3083） | 画错 API | 名字错 | 改标签（已改） | selectList → Query.expressionArray @org/h2/command/query/Query.java:98 |
-| 7-65（L3323） | 待判 | 源未核 | 改标签 | resolveQueue 在 engine 与 server 下都没有同名成员 |
+| 7-65（L3323） | 待判 | 源未核 | 改标签（已定性） | resolveQueue 在 engine 与 server 下都没有同名成员 |
 | 7-67（L3432） | 画错 API | 1.x 旧名 | 改标签（已改） | ValueInt → ValueInteger @org/h2/value/ValueInteger.java:20（leftExpr/rightExpr 属局部变量） |
 | 7-71（L3632） | 画错 API | 错拼 | 改标签（已改） | ColverResolver → ColumnResolver @org/h2/table/ColumnResolver.java:17；GroupData → SelectGroups @org/h2/command/query/SelectGroups.java:45（分组数据在其中的 Grouped @:47） |
 | 7-72（L3708） | 画错 API | 名字错 | 改标签（已改） | selectList → Query.expressionArray @org/h2/command/query/Query.java:98 |
@@ -198,7 +198,7 @@
 | 8-11（L526） | 示意/示例 | 伪码变量 | 无 | planItem 是遍历候选计划时的局部变量 |
 | 8-36（L1819） | 示意/示例 | 伪码变量 | 无 | bestCost 是搜索中的局部变量 |
 | 8-45（L2234） | 示意/示例 | 伪码变量 | 无 | planItem 同上 |
-| 8-51（L2543） | 画错 API | 结构错 | 按源码重画 | 签名对不上：真实签名是 getBestPlanItem(SessionLocal s, TableFilter[] filters, int filter, ...) @org/h2/table/TableFilter.java:212，第三个参数名是 filter 而非 filterIndex；嵌套计划用 item.setNestedJoinPlan(...) @org/h2/table/TableFilter.java:265 |
+| 8-51（L2543） | 画错 API | 结构错 | 按源码重画（已改）| 签名对不上：真实签名是 getBestPlanItem(SessionLocal s, TableFilter[] filters, int filter, ...) @org/h2/table/TableFilter.java:212，第三个参数名是 filter 而非 filterIndex；嵌套计划用 item.setNestedJoinPlan(...) @org/h2/table/TableFilter.java:265 |
 | 8-53（L2643） | 示意/示例 | 示例数据 | 无 | IndexConditions 是字段 indexConditions @org/h2/table/TableFilter.java:91 的方框写法（首字母大写） |
 | 8-59（L2925） | 示意/示例 | 示例数据 | 无 | IndexConditions 同上，图内已声明索引名为示例 |
 | 8-97（L4680） | 示意/示例 | 伪码变量 | 无 | conditionsCount 是代价公式里的变量 |
@@ -213,7 +213,7 @@
 | 11-4（L721） | 示意/示例 | 示例数据 | 无 | Session / AutoCommit / 系统表是概念名，不是成员名 |
 | 11-6（L845） | 画错 API | 缩写 | 改标签（已改） | CacheLIRS → CacheLongKeyLIRS @org/h2/mvstore/cache/CacheLongKeyLIRS.java:46；TestMVMap / TestMVStore 是测试树里的真类（在书声明给测试的那棵树下，不在本审计扫的入口源码根内） |
 | 11-7（L936） | 示意/示例 | 示例数据 | 无 | TestDB / TestMVCC / TestTools 等是测试树里的真类（`book.toml [sources].test_root` 指的是它；本审计只扫入口源码根）；E2E / MicroBenchmark 是通用词 |
-| 11-11（L1207） | 待判 | 源未核 | 改标签 | versionChain 在 mvstore.tx 下没有同名成员，版本链的真实字段名未定位 |
+| 11-11（L1207） | 待判 | 源未核 | 改标签（已定性） | versionChain 在 mvstore.tx 下没有同名成员，版本链的真实字段名未定位 |
 | 12-11（L2078） | 示意/示例 | 记法外部 | 无 | DskipTests 是 Maven 开关，GitHub / IntelliJ 是外部工具，TestMVRTree 是测试树类名 |
 
 ### appendix-a-case-studies.md

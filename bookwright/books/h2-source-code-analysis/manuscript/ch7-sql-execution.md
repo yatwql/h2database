@@ -1629,15 +1629,18 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch7:7-33 -->
-<!-- 源：org/h2/engine/SessionLocal.java:652-692 -->
-省略：newModificationMetaID（prepareLocal 内的版本比较局部变量）
+<!-- 源：org/h2/engine/SessionLocal.java:652-688 -->
+省略：newModificationMetaID 与 DDL 版本比较、queryCache == null 时新建 SmallLRUCache、derivedTableIndexCache 的清理、isClosed() 前置检查
 prepareLocal(sql)
   │
-  ├─ queryCache.get(sql)
-  │     ├─ 命中 → command.reuse() → return
-  │     └─ 未命中 → parser.prepareCommand(sql)
+  ├─ 1. 查缓存：command = queryCache.get(sql)
+  │       └─ command != null 且 command.canReuse()
+  │             ├─ YES → command.reuse() → return command
+  │             └─ NO  → 走第 2 步
   │
-  └─ queryCache.put(sql, command)  ← 缓存新语句
+  ├─ 2. 解析：new Parser(this) → command = parser.prepareCommand(sql)
+  │
+  └─ 3. 回填：command.isCacheable() → queryCache.put(sql, command)
 ```
 
 缓存决策路径分为三种情况（如图 7-33 所示）：缓存被禁用（`queryCacheSize == 0`）时每次都完整解析；命中缓存且命令可复用时直接复用已编译的命令，耗时 ≈ 0.01ms；缓存未命中或不可复用时重新编译，耗时 ≈ 1-10ms。
@@ -3149,11 +3152,12 @@ public abstract Value getValue(SessionLocal session);
 
 ```text
 <!-- 围栏 ch7:7-65 -->
+<!-- 示意：跨类型虚方法分派的调用路径与各子类 getValue 的行为（示例） -->
 多态分发机制详解
                         │
-  调用方: isOk(filterCondition)
+  调用方: isOk(condition)
     │
-    └── condition.getValue(session)
+    └── condition.getBooleanValue(session) → getValue(session)
           │
           │  Java 虚方法分派 (VTable 查找)
           │
@@ -3167,21 +3171,21 @@ public abstract Value getValue(SessionLocal session);
           │           ├── left.getValue()   → 短路检查
           │           └── right.getValue()  → 按需求值
           │
-          └── 每种类型的分派路径都是编译时确定的
+          └── 分派目标由 condition 的运行时类型决定
                 (JIT 内联缓存优化后, 性能接近直接调用)
 
-  类型               │  getValue 行为              │  返回值
-  ──────────────────┼─────────────────────────────┼───────────
-  ExpressionColumn  │ TableFilter.get(columnId)   │ 列值
-  ValueExpression   │ 返回内部常量                 │ 常量
-  Parameter         │ 返回已绑定的参数值           │ 参数值
-  Comparison        │ 左右子表达式求值 + 比较      │ TRUE/FALSE/NULL
-  ConditionAndOr    │ 短路求值左右子表达式          │ TRUE/FALSE
-  JavaFunction      │ 参数求值 + 调用 Java 方法    │ 函数结果
-  Subquery          │ 递归执行子查询               │ 标量值
-  Aggregate         │ 读取分组聚合结果              │ 聚合值
+  类型             │ getValue 行为                   │ 返回值
+  ────────────────┼─────────────────────────────────┼─────────────────
+  ExpressionColumn │ columnResolver.getValue(column) │ 列值
+  ValueExpression  │ 返回内部常量                    │ 常量
+  Parameter        │ 返回已绑定的参数值              │ 参数值
+  Comparison       │ 左右子表达式求值 + 比较         │ TRUE/FALSE/NULL
+  ConditionAndOr   │ 短路求值左右子表达式            │ TRUE/FALSE
+  JavaFunction     │ 参数求值 + 调用 Java 方法       │ 函数结果
+  Subquery         │ 递归执行子查询                  │ 标量值
+  Aggregate        │ 读取分组聚合结果                │ 聚合值
 ```
-如图 7-65 所示，该图展示了表达式求值的核心设计——通过 Java 虚方法实现多态分派。每种表达式类型提供独立的 `getValue()` 实现。当 `isOk(filterCondition)` 调用 `condition.getValue(session)` 时，Java 运行时根据 `condition` 的实际类型决定调用哪个子类的实现。这种设计使得求值逻辑的扩展性极好——新增一种表达式类型只需要创建一个继承 Expression 的子类并实现 `getValue()` 方法，无需修改现有代码。
+如图 7-65 所示，该图展示了表达式求值的核心设计——通过 Java 虚方法实现多态分派。每种表达式类型提供独立的 `getValue()` 实现。当 `isOk(condition)` 经 `getBooleanValue(session)` 落到 `condition.getValue(session)` 时，Java 运行时根据 `condition` 的实际类型决定调用哪个子类的实现。这种设计使得求值逻辑的扩展性极好——新增一种表达式类型只需要创建一个继承 Expression 的子类并实现 `getValue()` 方法，无需修改现有代码。
 
 ### 7.6.2 `ExpressionColumn.getValue(session)`
 

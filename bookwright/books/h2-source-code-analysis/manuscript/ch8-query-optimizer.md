@@ -2593,47 +2593,40 @@ TableFilter.getBestPlanItem(session, filters, filter, allColumnsSet, isSelectCom
 
 ```text
 <!-- 围栏 ch8:8-51 -->
-<!-- 源：org/h2/table/TableFilter.java:212-281 -->
-省略：局部变量（columns、id、item1、len、sortOrder）
-                        │
-  TableFilter.getBestPlanItem(session, filters, filter, ...)
-    │
-    ├── Step 1: 为当前 TableFilter 选择最佳单表访问路径
-    │     ├── 构建 masks → table.getBestPlanItem()
-    │     └── 返回 PlanItem (含 index, cost, masks)
-    │
-    ├── Step 2: 检查是否有嵌套连接 (nestedJoin)
-    │     │
-    │     ├── nestedJoin != null?
-    │     │     │
-    │     │     ├── YES → 递归计算嵌套连接
-    │     │     │     │
-    │     │     │     ├── nestedJoin.getBestPlanItem(session, ...)
-    │     │     │     │     ├── 递归调用自身
-    │     │     │     │     ├── 为嵌套子查询选择最佳索引
-    │     │     │     │     └── 返回子 PlanItem (含子代价)
-    │     │     │     │
-    │     │     │     └── item.setNestedJoinPlan(subPlanItem)
-    │     │     │
-    │     │     └── NO → 跳过
-    │     │
-    │     └── 检查是否有普通连接 (join)
-    │           │
-    │           ├── join != null?
-    │           │     │
-    │           │     ├── YES → 递归计算连接子表
-    │           │     │     │
-    │           │     │     ├── join.getBestPlanItem(session, ...)
-    │           │     │     │     ├── 递归到 join 链的下一节点
-    │           │     │     │     └── 累加子代价
-    │           │     │     │
-    │           │     │     └── item.setJoinPlan(subPlanItem)
-    │           │     │
-    │           │     └── NO → 完成
-    │           │
-    │           └── 递归终止条件: join == null && nestedJoin == null
-    │
-    └── return item (含完整子树 PlanItem 链)
+<!-- 源：org/h2/table/TableFilter.java:212-286 -->
+省略：局部变量（len、columns、column）
+TableFilter.getBestPlanItem(SessionLocal s, TableFilter[] filters,
+                            int filter, AllColumnsForPlan allColumnsSet,
+                            boolean isSelectCommand)
+  │
+  ├── 1. indexConditions 为空时先备一个扫描索引项
+  │     item1 = new PlanItem()，item1.setIndex(table.getScanIndex(...))
+  │     item1.cost = item1.getIndex().getCost(...)
+  │
+  ├── 2. 构建 masks：按列号置位，条件不可求值则跳过
+  │     ├── condition.isAlwaysFalse() → masks = null 并跳出
+  │     ├── condition.isCompoundColumns() → 逐列 masks[id] |= condition.getMask(...)
+  │     └── 否则 → 单列 masks[id] |= condition.getMask(...)
+  │
+  ├── 3. item = table.getBestPlanItem(s, masks, filters, filter, sortOrder, ...)
+  │     item.setMasks(masks)
+  │
+  ├── 4. 代价调整：索引条件越多代价越低（issue 113）
+  │     item.cost -= item.cost * indexConditions.size() / 100 / (filter + 1)
+  │
+  ├── 5. item1 != null && item1.cost < item.cost → item = item1
+  │
+  ├── 6. nestedJoin != null
+  │     ├── setEvaluatable(true)
+  │     ├── item.setNestedJoinPlan(nestedJoin.getBestPlanItem(s, filters, filter, ...))
+  │     └── item.cost += item.cost * item.getNestedJoinPlan().cost
+  │
+  ├── 7. join != null
+  │     ├── setEvaluatable(true)，filter++ 直到 filters[filter] == join
+  │     ├── item.setJoinPlan(join.getBestPlanItem(s, filters, filter, ...))
+  │     └── item.cost += item.cost * item.getJoinPlan().cost
+  │
+  └── 8. return item（含 nestedJoinPlan 与 joinPlan 子树）
 ```
 
 如图 8-52 所示，嵌套连接与普通连接的递归计算路径对比：前者多一层递归。

@@ -1252,7 +1252,7 @@
   │                                                      │
   │ > session.getTransaction()      查看当前事务          │
   │ > database.getSettings()         查看配置参数          │
-  │ > database.getTableOrView(...)   查看表元数据          │
+  │ > schema.getTableOrView(session, name)  查看表元数据 │
   └──────────────────────────────────────────────────────┘
 
   第 3 步: 跟踪关键变量
@@ -1261,13 +1261,13 @@
   │                                                      │
   │  filters:   当前查询涉及的所有 TableFilter            │
   │  bestPlan:  当前最优执行计划                           │
-  │  plan.cost: 各计划的估算代价                           │
+  │  cost:     当前最优的估算代价                         │
   │                                                      │
   │ TransactionMap.get() 中的关键变量:                    │
   │                                                      │
-  │  vv.versionChain:       版本链长度                    │
-  │  transaction.status:    事务提交状态                   │
-  │  opId < snapshot:       可见性判断条件                 │
+  │  data.getOperationId():           版本的事务号        │
+  │  transaction.getStatus():         事务提交状态        │
+  │  snapshot.committingTransactions: 提交中的事务位图    │
   └──────────────────────────────────────────────────────┘
 ```
 
