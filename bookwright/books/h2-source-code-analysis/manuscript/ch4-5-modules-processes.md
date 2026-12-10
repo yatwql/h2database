@@ -415,27 +415,28 @@ private final ArrayList<Table> locks = Utils.newSmallArrayList();
 private SmallLRUCache<String, Command> queryCache;
 ```
 ```text
-<!-- 围栏 ch4-5:Transaction-02985b8b -->
-┌──────────────────────────────────────────┐
-│  事务相关                                │
-│  ┌────────────────┐  ┌─────────────────┐ │
-│  │ transaction    │  │ state           │ │
-│  │ (Transaction)  │  │ AtomicRef<State>│ │
-│  └────────────────┘  │ INIT→...→CLOSED │ │
-│                       └─────────────────┘ │
-├──────────────────────────────────────────┤
-│  隔离 & 锁                                │
-│  ┌────────────────┐  ┌─────────────────┐ │
-│  │ isolationLevel │  │ locks           │ │
-│  │ READ_COMMITTED │  │ ArrayList<Table>│ │
-│  └────────────────┘  └─────────────────┘ │
-├──────────────────────────────────────────┤
-│  缓存                                    │
-│  ┌──────────────────────────────────────┐│
-│  │ queryCache                           ││
-│  │ SmallLRUCache<String, Command>       ││
-│  └──────────────────────────────────────┘│
-└──────────────────────────────────────────┘
+<!-- 围栏 ch4-5:Transaction-fa7c9c69 -->
+┌────────────────────────────────────────────────┐
+│  事务相关                                      │
+│  ┌────────────────┐  ┌───────────────────────┐ │
+│  │ transaction    │  │ state                 │ │
+│  │ (Transaction)  │  │ AtomicReference<State>│ │
+│  │                │  │ INIT→...→CLOSED       │ │
+│  └────────────────┘  │                       │ │
+│                      └───────────────────────┘ │
+├────────────────────────────────────────────────┤
+│  隔离 & 锁                                     │
+│  ┌────────────────┐  ┌───────────────────────┐ │
+│  │ isolationLevel │  │ locks                 │ │
+│  │ READ_COMMITTED │  │ ArrayList<Table>      │ │
+│  └────────────────┘  └───────────────────────┘ │
+├────────────────────────────────────────────────┤
+│  缓存                                          │
+│ ┌────────────────────────────────────────────┐ │
+│ │ queryCache                                 │ │
+│ │ SmallLRUCache<String, Command>             │ │
+│ └────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────┘
 ```
 
 如图 4-12 所示，`SessionLocal` 的字段按用途分组。
@@ -588,16 +589,16 @@ public void rollback() {
 ```text
 <!-- 围栏 ch4-5:4-15 -->
 <!-- 示意：commit 与 rollback 两条路径的步骤对照 -->
-┌─────────────────────┬─────────────────────────────┐
-│  commit(ddl)        │  rollback()                 │
-├─────────────────────┼─────────────────────────────┤
-│  beforeCommitOr...  │  beforeCommitOr...          │
-│  transaction.commit │  rollbackTo(null)           │
-│  → 使变更可见       │  → 恢复 oldValue           │
-│  removeTemporaryLobs│  cleanTempTables            │
-│  endTransaction     │  endTransaction             │
-│  (ddl? 清理: 跳过)  │  (始终清理临时表)           │
-└─────────────────────┴─────────────────────────────┘
+┌────────────────────────────┬───────────────────────────┐
+│  commit(ddl)               │  rollback()               │
+├────────────────────────────┼───────────────────────────┤
+│  beforeCommitOrRollback()  │  beforeCommitOrRollback() │
+│  transaction.commit()      │  rollbackTo(null)         │
+│  → 使变更可见              │  → 恢复 oldValue          │
+│  removeTemporaryLobs(true) │  cleanTempTables(false)   │
+│  endTransaction()          │  endTransaction()         │
+│  (ddl? 清理: 跳过)         │  (始终清理临时表)         │
+└────────────────────────────┴───────────────────────────┘
 ```
 ---
 
@@ -749,7 +750,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
      ├── MVMap.root ──→ RootReference
      │                    ├ root: Page<K,V>
      │                    ├ version: long
-     │                    └ previous: RootRef
+     │                    └ previous: RootReference
      │
      └── data ──→ FileStore
                     └─ Chunk [page][page]...
@@ -1104,19 +1105,18 @@ private final AtomicReference<RootReference<K,V>> root;
 <!-- 围栏 ch4-5:4-29 -->
 <!-- 示意：MVMap.root 指向的 RootReference 字段与读写两条访问路径（字段为归纳） -->
   MVMap
-  ┌────────────────────────────────────┐
-  │ root: AtomicReference<RootRef>    │
-  │   │                               │
-  │   │ 内存地址                       │
-  │   ▼                               │
-  │  ┌──────────────────────────────┐ │
-  │  │ RootReference                │ │
-  │  │  ├ root  → Page (B-Tree)    │ │
-  │  │  ├ version → long           │ │
-  │  │  ├ previous → RootReference │ │
-  │  │  └ lock → ReentrantLock    │ │
-  │  └──────────────────────────────┘ │
-  └────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────┐
+  │ MVMap.root: AtomicReference<RootReference<K,V>> │
+  │                                                 │
+  │         ┌─────────────────────────────┐         │
+  │         │ RootReference               │         │
+  │         │  ├ root  → Page (B-Tree)    │         │
+  │         │  ├ version → long           │         │
+  │         │  ├ previous → RootReference │         │
+  │         │  └ lock → ReentrantLock     │         │
+  │         └─────────────────────────────┘         │
+  │                                                 │
+  └─────────────────────────────────────────────────┘
   读: root.get() → RootReference → root.Page → 遍历
   写: CAS(root, oldRef, newRef) → 原子切换
 ```
@@ -3755,17 +3755,17 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 │  }                                                               │
 └──────────────────────────────────────────────────────────────────┘
                            │
-              ┌────────────┴────────────┐
-              ▼                         ▼
-┌──────────────────────┐   ┌──────────────────────────────┐
-│ Phase 1: compact()   │   │ Phase 2: compactMoveChunks()│
-│                      │   │                              │
-│ 1. 识别低填充率 Chunk │   │ 1. 识别文件前部可移动 Chunk  │
-│ 2. 复制存活 page     │   │ 2. 按优先级排序              │
-│ 3. 写入新 Chunk      │   │ 3. 重写到文件尾部            │
-│ 4. 释放旧 Chunk      │   │ 4. 释放旧空间                │
-│ 5. 更新 FreeSpaceBit │   │ 5. truncate() 缩短文件       │
-└──────────────────────┘   └──────────────────────────────┘
+             ┌─────────────┴──────────────────┐
+             ▼                                ▼
+┌─────────────────────────┐   ┌──────────────────────────────┐
+│ Phase 1: compact()      │   │ Phase 2: compactMoveChunks() │
+│                         │   │                              │
+│ 1. 识别低填充率 Chunk   │   │ 1. 识别文件前部可移动 Chunk  │
+│ 2. 复制存活 page        │   │ 2. 按优先级排序              │
+│ 3. 写入新 Chunk         │   │ 3. 重写到文件尾部            │
+│ 4. 释放旧 Chunk         │   │ 4. 释放旧空间                │
+│ 5. 更新 FreeSpaceBitSet │   │ 5. truncate() 缩短文件       │
+└─────────────────────────┘   └──────────────────────────────┘
 ```
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#transactions`)

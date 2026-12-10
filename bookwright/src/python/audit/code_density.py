@@ -67,7 +67,11 @@ def floors() -> dict[str, float]:
 
 def recorded() -> dict[str, dict]:
     payload = _baseline.load_raw(BASELINE)
-    return {str(name): row for name, row in (payload.get("files") or {}).items() if isinstance(row, dict)}
+    return {
+        str(name): row
+        for name, row in (payload.get("files") or {}).items()
+        if isinstance(row, dict)
+    }
 
 
 def judged(rows: dict[str, dict], base: dict[str, dict], limits: dict[str, float]) -> list[str]:
