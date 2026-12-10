@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 278`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-274，
+> **编号源**：`rf-next = 279`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-274，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -30,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-现在在办 1 项：H1 1 项（**rf-245**，图库重画）。
+现在在办 2 项：H1 1 项（**rf-245**，图库重画收尾）、H2 1 项（**rf-278**，断言词子串误判）。
 `rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
 
@@ -51,6 +51,8 @@ H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻�
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
+
+| rf-278 | **`claims` 按子串匹配断言词，`从不同层面` 被读成 `从不`**：断言的判据是「句子里含某个词即算强断言」，于是普通措辞（`从不同层面`、`必然性` 之外的巧合子串）会被要求补依据，一本正常的书写不出一句含「从」的句子；一句桥接句只因写着「从不同层面」就被判成没有依据的强断言 | 断言词改成词边界匹配（中文用「不在词中间」的边界，两侧不得紧邻汉字或标点组合），并把 `从不同`／`不一定` 这类已知假阳性写进用例；判据本身不动，只改匹配 | 依据：`audit/claims.py` 的 `markers()` 与 `findings()` 的 `any(word in sentence …)`；`ch4-5` 的桥接句 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
