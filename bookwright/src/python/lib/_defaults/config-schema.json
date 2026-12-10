@@ -46,6 +46,7 @@
       "toolchain.pdf_page_tolerance": "render/verify_pdf.py",
       "toolchain.pdf_page_width": "render/verify_pdf.py",
       "toolchain.pdf_page_workers": "lib/pdf_pages.py",
+      "toolchain.pdf_part_scale_min": "audit/pdf_part_scale.py",
       "toolchain.pdf_shrink": "render/pdf_split.py",
       "toolchain.pdf_split_by_chapter": "render/to_pdf.py",
       "toolchain.provenance_omit_ratio_max": "manuscript/figure_provenance.py",

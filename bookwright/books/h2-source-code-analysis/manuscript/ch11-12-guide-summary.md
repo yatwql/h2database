@@ -1435,6 +1435,8 @@ MVStore 采用写时复制（Copy-on-Write）B-Tree。每次写入创建新的�
     }
 ```
 
+`Page.copy()` 即 MVStore 写时复制路径上的页面复制入口：它用 `clone()` 复制一份新页面，再把副本的 `pos` 归零、`pageNo` 复位为 -1，这份副本因此还没有页号。
+
 **图 12-1: COW B-Tree vs In-place B-Tree 对比**
 
 ![图 12-1: COW B-Tree vs In-place B-Tree 对比](assets/diagrams/fig-12-1.svg)

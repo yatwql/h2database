@@ -966,37 +966,36 @@ public final class Engine {
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch1-2:2-6 -->
-<!-- 示意：Engine、Database、SessionLocal、DbObject 的成员与继承（跨四个文件；字段为归纳，按源码重画待做） -->
-Engine (final, 全局单例)
-  │  static: ENGINE_LOCK, DATABASES (HashMap<String, DatabaseHolder>)
+<!-- 示意：Engine、Database、SessionLocal、DbObject 的成员与继承（跨四个文件，名字取自本树声明） -->
+Engine (final, 全局单例)                      org/h2/engine/Engine.java:33
+  │  static: DATABASES (Map<String, DatabaseHolder>)   :35
   │
-  ├── openSession(ConnectionInfo) → SessionLocal
+  ├── openSession(ConnectionInfo) → SessionLocal       :79
   │
-  └── close(String name)
+  └── close(String name)                               :357
 
-Database (核心上帝对象)
-  │  fields: schemaMap, userMap, roleMap, sessionMap
-  │          store (MVStore), mainLock, systemTables
+Database (final, 核心上帝对象)                org/h2/engine/Database.java:98
+  │  fields: usersAndRoles, settings, schemas, rights, comments   :138-142
+  │          userSessions, store (MVStore), mainSchema  :148-151
   │
-  ├── createSession(ConnectionInfo) → SessionLocal
-  ├── getSchema(String) / addSchemaObject(...)
-  ├── getTableOrViewByName(...)
-  ├── prepareCommand(String) → CommandInterface
-  ├── getStore() → Store (MVStore 桥接)
-  ├── lock() / unlock() (全局意向锁)
+  ├── createSession(User, NetworkConnectionInfo) → SessionLocal   :1066
+  ├── getSchema(String) → Schema                       :1613
+  ├── getStore() → Store (MVStore 桥接)                :441
+  ├── unlockMeta(SessionLocal)                         :824
   └── close() (checkpoint + 清理)
 
-SessionLocal (会话上下文)
-  │  fields: database, transaction, locks, undoLog
-  │          sessionId, currentCommand, temporaryTables
+SessionLocal (final, extends Session)          org/h2/engine/SessionLocal.java:77
+  │  fields: locks (ArrayList<Table>), updates, autoCommit   :151-153
+  │          currentCommand, queryCache (SmallLRUCache<String, Command>)   :188-190
+  │          localTempTables (HashMap<String, Table>)
   │
-  ├── prepareCommand(sql) → CommandInterface
-  ├── commit() / rollback()
-  ├── registerTableAsLocked() / unlock(Table) (行锁管理)
-  └── getTransaction() → Transaction
+  ├── prepareCommand(sql) → CommandInterface           :590
+  ├── commit(boolean ddl) / rollback()                 :716 / :854
+  ├── registerTableAsLocked(Table) / unlock(Table)     :983 / :1019
+  └── getTransaction() → Transaction                   :1670
 
-DbObject (接口)  ←── SchemaObject (抽象)
-  │  getCreateSQL() / getChildren() / getSQL()
+DbObject (接口)  ←── SchemaObject (抽象)       org/h2/engine/DbObject.java:20
+  │  getCreateSQL() / getChildren()
   │
   ├── Schema (命名空间容器)
   ├── User / Role / Right (权限对象)
@@ -1309,13 +1308,18 @@ Expression (抽象基类)
   │     └── ...
   │
   └── DataAnalysisOperation (分析函数基类)
+        │
         ├── AbstractAggregate (聚合基类)
         │     ├── Aggregate            ── COUNT / SUM / AVG / MIN / MAX
         │     └── AggregateData*       ── 各聚合的中间数据收集器
-        ├── WindowFunction       ── ROW_NUMBER / RANK / DENSE_RANK
-        ├── LeadLagFunction      ── LEAD / LAG
-        ├── FirstLastValueFunction ── FIRST_VALUE / LAST_VALUE
-        ├── NTileFunction        ── NTILE
+        │
+        ├── WindowFunction       ── 全部窗口函数共用一个类
+        │     │  type: WindowFunctionType (枚举)
+        │     │  ROW_NUMBER / RANK / DENSE_RANK / PERCENT_RANK / CUME_DIST
+        │     │  NTILE / LEAD / LAG / FIRST_VALUE / LAST_VALUE / NTH_VALUE
+        │     │  (WindowFunction.java:29, WindowFunctionType.java:11)
+        │     └── args: Expression[]
+        │
         └── Window / WindowFrame ── 窗口帧定义
 ```
 
@@ -1623,13 +1627,13 @@ MVStore 是 H2 v2.x 的存储引擎核心。它实现了多版本并发控制（
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │  keys:   [1, 3, 5, 7, 9]                                │    │
 │  │  values: [Row(Alice), Row(Bob), Row(Charlie), ...]      │    │
-│  │  nextLeaf: → 指向下一个叶子节点 (链表遍历)               │    │
+│  │  2.x 无叶子链表: 迭代经 PageReference 定位下一页         │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                                                                  │
 │  内部节点 (Non-Leaf Page / Node Page):                           │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │  keys:   [2, 5, 8]                                      │    │
-│  │  childPageRefs: [P1, P2, P3, P4]                       │    │
+│  │  children: [P1, P2, P3, P4]                            │    │
 │  │  P1: keys < 2  ➔ 指向左子树                             │    │
 │  │  P2: 2 ≤ keys < 5                                      │    │
 │  │  P3: 5 ≤ keys < 8                                      │    │
@@ -1732,16 +1736,30 @@ store.close();
 │                                                                  │
 │  注册机制 (静态初始化):                                           │
 │                                                                  │
-│  static {                                                       │
-│      FilePath.register("file",     FilePathDisk.class);          │
-│      FilePath.register("mem",      FilePathMem.class);           │
-│      FilePath.register("nioMem",   FilePathNioMem.class);        │
-│      FilePath.register("encrypt",  FilePathEncrypt.class);       │
-│      FilePath.register("nioMapped",FilePathNioMapped.class);     │
-│      FilePath.register("split",    FilePathSplit.class);         │
-│      FilePath.register("async",    FilePathAsync.class);         │
-│      FilePath.register("zip",      FilePathZip.class);           │
-│  }                                                               │
+│  static 初始化 (FilePath.java:42-67):                           │
+│      FilePath p = new FilePathDisk();                           │
+│      map.put(p.getScheme(), p);   // "file", 另登记别名 "nio"   │
+│      defaultProvider = p;                                       │
+│      // 其余实现按类名反射构造 (9 个):                          │
+│      for (String c : { FilePathMem, FilePathMemLZF,             │
+│            FilePathNioMem, FilePathNioMemLZF,                   │
+│            FilePathSplit, FilePathNioMapped,                    │
+│            FilePathAsync, FilePathZip,                          │
+│            FilePathRetryOnInterrupt }) {                        │
+│        p = (FilePath) Class.forName(c).getDeclaredConstructor() │
+│              .newInstance();                                    │
+│        map.put(p.getScheme(), p);                               │
+│      }                                                          │
+│      providers = map;                                           │
+│                                                                 │
+│  register(FilePath provider) (FilePath.java:98):                │
+│      providers.put(provider.getScheme(), provider);             │
+│                                                                 │
+│  scheme 取名表:                                                 │
+│      file / nio → FilePathDisk     memFS → FilePathMem          │
+│      nioMemFS → FilePathNioMem     nioMapped → FilePathNioMapped│
+│      encrypt → FilePathEncrypt      split → FilePathSplit       │
+│      async → FilePathAsync          zip → FilePathZip           │
 │                                                                  │
 │  查找流程:                                                       │
 │                                                                  │
@@ -1794,7 +1812,7 @@ FilePath (抽象基类)
   │  static: register(), get() (策略工厂)
   │
   ├── FilePathDisk (默认)
-  │     │  基于 java.io.RandomAccessFile / FileChannel
+  │     │  基于 java.nio.channels.FileChannel (FilePathDisk.java:467)
   │     └── 支持: 普通文件、NIO、随机访问
   │
   ├── FilePathMem (纯内存)
@@ -1829,13 +1847,18 @@ FilePath (抽象基类)
         │  从 ZIP 压缩包中读取数据库文件
         └── 只读, 用于读取打包的分发数据
 
-FileBase (抽象, extends FileChannel)
+FileBase (抽象, extends FileChannel)      org/h2/store/fs/FileBase.java:19
   │  作为 FilePath.open() 的返回类型
   │  封装了 FileChannel 的读写位置和大小管理
   │
-  ├── FileBaseDisk
-  ├── FileBaseMem
-  └── FileBaseEncrypt
+  ├── FileBaseDefault (抽象)              org/h2/store/fs/FileBaseDefault.java:16
+  │     ├── FileMem / FileNioMem / FileNioMapped
+  │     ├── FileEncrypt (AES 装饰)
+  │     ├── FileSplit (分片)
+  │     └── FileAsync (AsynchronousFileChannel)
+  │
+  ├── FileZip / FileRec / FileRetryOnInterrupt
+  └── FileCache (页缓存装饰)              org/h2/mvstore/cache/FilePathCache.java:50
 ```
 
 文件系统层的设计使得 H2 可以透明地支持多种存储后端。无论是本地磁盘、纯内存、加密存储还是分片文件，上层代码（MVStore、Store）看到的都是同一个 `FileChannel` 接口。这种策略模式 + 装饰器模式的组合，使得新增一种存储后端只需要实现一个 `FilePath` 子类并注册即可。

@@ -246,6 +246,7 @@ STEPS: list[Step] = [
     ("content_depth", "audit/content_depth.py", (), "verify"),
     ("structure", "audit/structure.py", (), "verify"),
     ("content_volume", "audit/content_volume.py", (), "verify"),
+    ("pdf_part_scale", "audit/pdf_part_scale.py", (), "verify"),
     # ---- deliver ----
     ("to_pdf", "render/to_pdf.py", (), "deliver"),
     ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
@@ -274,7 +275,7 @@ CATEGORIES: dict[str, str] = {
         "content_contract,figure_assets,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
-        "content_depth,structure,content_volume"
+        "content_depth,structure,content_volume,pdf_part_scale"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.

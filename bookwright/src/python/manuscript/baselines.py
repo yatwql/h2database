@@ -74,6 +74,10 @@ KNOWN = {
         "宽判据：图里树中没有的驼峰词，及其中被盒子切断的名字，每文件计数（棘轮，只许降）",
     ),
     "pdf-fonts.json": ("render/verify_pdf.py", "上一次审阅的字体集，换字体时提醒重测 gs 安全性"),
+    "pdf-part-scale.json": (
+        "audit/pdf_part_scale.py",
+        "PDF 分片缩放的已接受深度：每个手稿文件被印到多小，棘轮只许收紧",
+    ),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
     "cjk-spacing.json": ("render/verify_pdf.py", "每版接受的 PDF 汉字间插空格比，棘轮只许收紧"),
     "prose_chapters.json": ("audit/prose_quality.py", "每章长句比的记录值，用来发现一章突然变难读"),

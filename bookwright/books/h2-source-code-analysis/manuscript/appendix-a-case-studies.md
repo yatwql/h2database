@@ -139,6 +139,8 @@ p.setParameterList(parameters);
 return p;
 ```
 
+`Parser.prepareCommand()` 的流程是：先 `read()` 取到首个 token，由 `parsePrepared()` 完成递归下降；它交回的 `Prepared` 即解析产物，原始 SQL 文本与参数表都挂在上面。
+
 如图 A-2 所示，对 `SELECT * FROM users WHERE id = 42` 的 AST 由一个
 `Select` 根节点、一个 `TableFilter` 引用和一棵 `Comparison` 子树组成。
 `Comparison` 的左子树是 `ExpressionColumn(id)`。它的右子树是 `ValueInteger(42)`。
@@ -211,6 +213,8 @@ for (int i = 0; i < indexes.size(); i++) {
 }
 ```
 
+`TableFilter.getBestPlanItem()` 管的是索引选择：逐个索引调 `getCost(session, masks, filters, …)`，把代价最小的那个与代价一起留在 `bestIndex`、`bestCost` 里。
+
 如图 A-3 所示，三种候选的代价矩阵呈数量级差距。代价模型是乘法复合：
 `rowCount × selectivity × ioWeight + lookupCost`。其中 `selectivity` 由
 `IndexCondition` 的掩码决定（详见 §8.3.2、§8.4.4）。等值条件在主键上
@@ -277,6 +281,8 @@ while (low <= high) {
 }
 return -(low + 1);
 ```
+
+`Page.binarySearch()` 在键数组上二分，命中时返回下标，未命中时返回 `-(low + 1)`，负值既是“查无此键”也是插入点。
 
 每一层的子指针不是简单的内存引用，而是一个 64 位的 `Page Pointer`。
 这个指针编码了 `chunkId | offset | length | type`。如图 A-4 所示，路径下降
@@ -358,6 +364,8 @@ if (e.isHot()) { hit++; access(e); }    // 直接命中
 else hitNonResident(e);                 // 历史栈命中 → 升级
 return e.value;
 ```
+
+`CacheLongKeyLIRS.get()` 先用 `find(key)` 取条目，未命中直接返回 `null`，热条目计一次 hit 后 `access()` 提位，非热条目交给 `hitNonResident()` 判断能否升级。
 
 如图 A-6 所示，等值点查只触碰三个 Page。它对扫描型负载常见的"短期高频
 访问无未来"模式天然抗污染——这正是 LIRS 相对 LRU 的核心优势

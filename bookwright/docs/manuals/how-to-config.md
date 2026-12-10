@@ -365,6 +365,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `content_profile` | `baseline` | 内容量以哪一档口径比对 | 换档等于换一把尺子，先重记基线 |
 | `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
 | `ascii_max_cols` | `100` | ASCII 图宽度上限（CJK 记 2 列） | 超宽即失败（`audit/diagrams.py`） |
+| `pdf_part_scale_min` | `0.95` | 一个 chapter part 在交付 PDF 里被印到的最低缩放比例（`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`）；低于它又没记在 `books/<书标识>/baselines/pdf-part-scale.json` 里即失败 | 调高要求更多章节重排（表格是唯一会把整章缩下去的元素类）；调低等于放宽已接受的排版缺陷，棘轮不认 |
 
 ### 2.5 `[toolchain]` PDF 侧开关
 
