@@ -65,7 +65,7 @@
 <text x="180" y="280">P1,</text>
 <text x="213.6" y="280">P2,</text>
 <text x="247.2" y="280">P3]</text>
-<text x="390" y="280">│</text>
+<text x="398.4" y="280">│</text>
 <text x="28.8" y="296">└──────┬────────────────────────────────────┘</text>
 <text x="87.6" y="312">│</text>
 <text x="104.4" y="312">child[2]</text>
@@ -79,13 +79,13 @@
 <text x="104.4" y="360">[41,</text>
 <text x="146.4" y="360">42,</text>
 <text x="180" y="360">43]</text>
-<text x="390" y="360">│</text>
+<text x="398.4" y="360">│</text>
 <text x="28.8" y="376">│</text>
 <text x="54" y="376">values:</text>
 <text x="121.2" y="376">[v41,</text>
 <text x="171.6" y="376">v42,</text>
 <text x="213.6" y="376">v43]</text>
-<text x="390" y="376">│</text>
+<text x="398.4" y="376">│</text>
 <text x="28.8" y="392">│</text>
 <text x="54" y="392">isLeaf</text>
 <text x="112.8" y="392">=</text>

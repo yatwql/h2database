@@ -26,13 +26,13 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 - 持有 metadata lock 用于元数据并发控制
 
 ```text
-<!-- 围栏 ch4-5:Schema-00d479a1 -->
+<!-- 围栏 ch4-5:Schema-b29c0320 -->
 ┌──────────────────────────────────────┐
 │  协调层                              │
 │  checkpoint 触发 / 后台任务调度      │
 ├──────────────────────────────────────┤
 │  生命周期层                          │
-│  数据库 open / close 协调           │
+│  数据库 open / close 协调            │
 ├──────────────────────────────────────┤
 │  元数据管理层                        │
 │  Schema / User / Role / Sequence     │
@@ -93,9 +93,9 @@ private final Store store;
 private final Set<SessionLocal> userSessions;
 ```
 ```text
-<!-- 围栏 ch4-5:ConcurrentHashMap-1cd3ec17 -->
+<!-- 围栏 ch4-5:ConcurrentHashMap-763c8620 -->
 ┌──────────────────────────────────────────────────┐
-│  元数据容器 (ConcurrentHashMap)                   │
+│  元数据容器 (ConcurrentHashMap)                  │
 │  ┌──────────┬─────────┬──────────┬──────────────┐│
 │  │ schemas  │ rights  │ settings │   comments   ││
 │  └──────────┴─────────┴──────────┴──────────────┘│
@@ -111,7 +111,7 @@ private final Set<SessionLocal> userSessions;
 │  桥接 & 会话                                     │
 │  ┌──────────────┐  ┌──────────────────────────┐  │
 │  │ Store store  │  │ userSessions             │  │
-│  │ (MVStore 桥接)│  │ Set<SessionLocal>       │  │
+│  │(MVStore 桥接)│  │ Set<SessionLocal>        │  │
 │  └──────────────┘  └──────────────────────────┘  │
 └──────────────────────────────────────────────────┘
 ```
@@ -154,29 +154,29 @@ schemas ────→ Schema (main/info/pg_catalog)
 │  implements DataHandler, CastDataProvider                    │
 ├──────────────────────────────────────────────────────────────┤
 │  ┌───────────────────┐  ┌──────────────────────────────────┐ │
-│  │  schemas           │  │  usersAndRoles                   │ │
-│  │  ┌ main            │  │  ┌ systemUser (DBA)             │ │
-│  │  ├ information     │  │  ├ user1                        │ │
-│  │  ├ pg_catalog      │  │  └ role1                        │ │
-│  │  └ user_schemas... │  │                                  │ │
+│  │  schemas          │  │  usersAndRoles                   │ │
+│  │  ┌ main           │  │  ┌ systemUser (DBA)              │ │
+│  │  ├ information    │  │  ├ user1                         │ │
+│  │  ├ pg_catalog     │  │  └ role1                         │ │
+│  │  └ user_schemas...│  │                                  │ │
 │  └───────────────────┘  └──────────────────────────────────┘ │
 │                                                              │
 │  ┌───────────────────┐  ┌──────────────────────────────────┐ │
-│  │  Store store       │──│  MVStore (持久化引擎)             │ │
-│  │  (桥接层)          │  │   ┌ FileStore                    │ │
+│  │  Store store      │──│  MVStore (持久化引擎)            │ │
+│  │  (桥接层)         │  │   ┌ FileStore                    │ │
 │  └───────────────────┘  │   ├ MVMap[]                      │ │
 │                         │   └ TransactionStore             │ │
 │  ┌───────────────────┐  └──────────────────────────────────┘ │
-│  │  userSessions      │                                      │
-│  │  ┌ SessionLocal 1  │  ┌──────────────────────────────┐   │
-│  │  ├ SessionLocal 2  │  │  meta table (sys)            │   │
-│  │  └ ...             │  │  modificationDataId          │   │
-│  └───────────────────┘  │  modificationMetaId           │   │
-│                         └──────────────────────────────┘   │
+│  │  userSessions     │                                       │
+│  │  ┌ SessionLocal 1 │  ┌──────────────────────────────┐     │
+│  │  ├ SessionLocal 2 │  │  meta table (sys)            │     │
+│  │  └ ...            │  │  modificationDataId          │     │
+│  └───────────────────┘  │  modificationMetaId          │     │
+│                         └──────────────────────────────┘     │
 └──────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:SQL-7c62e48f -->
+<!-- 围栏 ch4-5:SQL-da0346c5 -->
    SQL 请求
       │
       ▼
@@ -191,7 +191,7 @@ schemas ────→ Schema (main/info/pg_catalog)
   └──────────┘     │          │     └──────┬───────┘
                    │  schemas │            │
                    │  meta锁  │     ┌──────▼───────┐
-                   │ 会话管理  │     │  FileStore   │
+                   │ 会话管理 │     │  FileStore   │
                    └──────────┘     │  → Chunk     │
                                     │  → MVMap[]   │
                                     └──────────────┘
@@ -228,7 +228,7 @@ Database 与 SessionLocal 的协作骨架由这几张图共同呈现：如图 4-
   │  new Store() → 初始化存储引擎                   │
   │  schemas.put() → 注册内置 Schema                │
   │  executeMeta() → 加载系统表                     │
-  │  endLeftoverTransactions() → 恢复未完成事务      │
+  │  endLeftoverTransactions() → 恢复未完成事务     │
   └─────────────────────────────────────────────────┘
 
   close()
@@ -236,7 +236,7 @@ Database 与 SessionLocal 的协作骨架由这几张图共同呈现：如图 4-
   │  closeAllSessionsExcept(null) → 关闭所有会话    │
   │  systemSession.commit(true) → 提交未完成事务    │
   │  store.close() → 关闭 MVStore 引擎              │
-  │  lock.unlock() → 释放文件锁                      │
+  │  lock.unlock() → 释放文件锁                     │
   └─────────────────────────────────────────────────┘
 
   ┌──────────────────┐    ┌────────────────────────┐
@@ -284,7 +284,7 @@ Database 内部维护了一个用于元数据并发控制的锁机制，通过 `
       │
       ▼
   ┌──────────────────┐
-  │ 尝试获取 Meta Lock│
+  │尝试获取 Meta Lock│
   └──────┬───────────┘
          │
     ┌────┴────┐
@@ -293,7 +293,7 @@ Database 内部维护了一个用于元数据并发控制的锁机制，通过 `
          ▼                      ▼
   ┌────────────────┐   ┌────────────────────┐
   │ 获得锁         │   │ 等待/阻塞          │
-  │ 执行元数据操作  │   │ META_LOCK_DEBUGGING│
+  │ 执行元数据操作 │   │ META_LOCK_DEBUGGING│
   │ schemas.put()  │   │ ThreadLocal 记录   │
   │ rights.add()   │   │ 等待者 & 持有者    │
   │ ...            │   └────────────────────┘
@@ -345,16 +345,16 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 <!-- 围栏 ch4-5:4-9 -->
 <!-- 示意：SessionLocal 的四层职责划分 -->
 ┌────────────────────────────────────────────┐
-│  事务管理层                                 │
-│  自动提交 / 隔离级别 / 事务状态机           │
+│  事务管理层                                │
+│  自动提交 / 隔离级别 / 事务状态机          │
 ├────────────────────────────────────────────┤
-│  资源管理层                                 │
+│  资源管理层                                │
 │  LOB / 临时表 / 锁 (ArrayList<Table>)      │
 ├────────────────────────────────────────────┤
-│  持久化代理层                               │
-│  包装 TransactionStore.Transaction          │
+│  持久化代理层                              │
+│  包装 TransactionStore.Transaction         │
 ├────────────────────────────────────────────┤
-│  查询优化层                                 │
+│  查询优化层                                │
 │  queryCache (SmallLRUCache)                │
 └────────────────────────────────────────────┘
 ```
@@ -476,36 +476,36 @@ private SmallLRUCache<String, Command> queryCache;
 <!-- 围栏 ch4-5:4-13 -->
 <!-- 示意：SessionLocal 的字段与状态机 -->
 ┌─────────────────────────────────────────────────────────────┐
-│                   SessionLocal                               │
+│                   SessionLocal                              │
 │  implements TransactionStore.RollbackListener               │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │  ┌─────────────────┐    ┌─────────────────────────────────┐ │
-│  │  Transaction     │    │  queryCache                     │ │
-│  │  (来自 Transaction │    │  ┌ sql -> Command             │ │
-│  │   Store)         │    │  └ ...                         │ │
+│  │  Transaction    │    │  queryCache                     │ │
+│  │(来自 Transaction│    │  ┌ sql -> Command               │ │
+│  │   Store)        │    │  └ ...                          │ │
 │  ├─────────────────┤    └─────────────────────────────────┘ │
 │  │  transactionId  │                                        │
 │  │  status         │    ┌─────────────────────────────────┐ │
 │  │  logId          │    │  locks: ArrayList<Table>        │ │
 │  └─────────────────┘    │  updates: HashSet<Table>        │ │
 │                         └─────────────────────────────────┘ │
-│  State Machine:                                              │
-│  INIT → RUNNING → BLOCKED (wait lock)                        │
-│                  → SLEEP    → RUNNING → ... → CLOSED         │
-│                  → THROTTLED                                  │
-│                  → SUSPENDED                                  │
+│  State Machine:                                             │
+│  INIT → RUNNING → BLOCKED (wait lock)                       │
+│                  → SLEEP    → RUNNING → ... → CLOSED        │
+│                  → THROTTLED                                │
+│                  → SUSPENDED                                │
 └─────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:INIT-1c393c50 -->
+<!-- 围栏 ch4-5:INIT-87aca602 -->
          ┌─────────────────────────────────────┐
-         │              INIT                    │
+         │              INIT                   │
          └──────────────┬──────────────────────┘
                         │ open()
                         ▼
          ┌─────────────────────────────────────┐
-    ┌───│              RUNNING                  │
+    ┌─── │              RUNNING                │
     │   └──┬──────┬──────┬──────┬──────────────┘
     │      │      │      │      │
     ▼      ▼      ▼      ▼      ▼
@@ -555,7 +555,7 @@ public void rollback() {
 **`prepareCommand(String sql)`**: 委托给 `Parser.prepareCommand(sql)`，解析 SQL 生成 Prepared 对象。
 
 ```text
-<!-- 围栏 ch4-5:beforeCommitOrRollback-961adf2e -->
+<!-- 围栏 ch4-5:beforeCommitOrRollback-c5905d72 -->
   commit(boolean ddl)
   ┌─────────────────────────────────────────────────────┐
   │  beforeCommitOrRollback()                           │
@@ -575,7 +575,7 @@ public void rollback() {
   └─────────────────────────────────────────────────────┘
 
   ┌─────────────────────────────────────────────────────┐
-  │  queryCache 命中 → 返回缓存的 Command              │
+  │  queryCache 命中 → 返回缓存的 Command               │
   │  queryCache 未命中                                  │
   │    → Parser.prepareCommand(sql)                     │
   │    → 缓存到 queryCache                              │
@@ -628,31 +628,31 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 <!-- 围栏 ch4-5:4-16 -->
 <!-- 示意：MVStore 的存储模型、映射与并发结构、后台线程职责三段总览（对应关系为归纳） -->
 ┌────────────────────────────────────────────────────────────┐
-│                     MVStore 存储引擎                        │
+│                     MVStore 存储引擎                       │
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │  存储模型: Chunk + Page                              │  │
-│  │  ┌──────┐  ┌──────┐  ┌──────┐  ┌──────┐            │  │
-│  │  │ Chunk│  │ Chunk│  │ Chunk│  │ Chunk│  ...       │  │
-│  │  │ 1    │  │ 2    │  │ 3    │  │ 4    │            │  │
-│  │  └──┬───┘  └──┬───┘  └──┬───┘  └──┬───┘            │  │
+│  │  ┌──────┐  ┌──────┐  ┌──────┐  ┌──────┐              │  │
+│  │  │ Chunk│  │ Chunk│  │ Chunk│  │ Chunk│  ...         │  │
+│  │  │ 1    │  │ 2    │  │ 3    │  │ 4    │              │  │
+│  │  └──┬───┘  └──┬───┘  └──┬───┘  └──┬───┘              │  │
 │  │     └──────────┴──────────┴──────────┘               │  │
-│  │          每个 Chunk = 连续 Page 序列                  │  │
+│  │          每个 Chunk = 连续 Page 序列                 │  │
 │  └──────────────────────────────────────────────────────┘  │
 │                                                            │
-│  ┌──────────────────────┐  ┌────────────────────────────┐ │
-│  │ 映射: MVMap (B-Tree) │  │ 并发: COW + 无锁读         │ │
-│  │ ┌─ MVMap<K,V> ─────┐│  │ ┌─ RootReference ────────┐│ │
-│  │ │ Root → Page[]    ││  │ │ AtomicReference        ││ │
-│  │ │ COW B-Tree       ││  │ │ CAS 更新              ││ │
-│  │ └──────────────────┘│  │ └────────────────────────┘│ │
-│  └──────────────────────┘  └────────────────────────────┘ │
+│  ┌──────────────────────┐  ┌────────────────────────────┐  │
+│  │ 映射: MVMap (B-Tree) │  │ 并发: COW + 无锁读         │  │
+│  │ ┌─ MVMap<K,V> ─────┐ │  │ ┌─ RootReference ────────┐ │  │
+│  │ │ Root → Page[]    │ │  │ │ AtomicReference        │ │  │
+│  │ │ COW B-Tree       │ │  │ │ CAS 更新               │ │  │
+│  │ └──────────────────┘ │  │ └────────────────────────┘ │  │
+│  └──────────────────────┘  └────────────────────────────┘  │
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐  │
-│  │ 后台线程: 周期性 writeInBackground()                  ││
-│  │ ┌──────────┐  →  ┌──────────┐  →  ┌──────────────┐ │  │
-│  │ │ 写/刷盘   │    │ compact  │    │ housekeeping  │ │  │
-│  │ └──────────┘     └──────────┘     └──────────────┘ │  │
+│  │ 后台线程: 周期性 writeInBackground()                 │  │
+│  │ ┌──────────┐  →  ┌──────────┐  →  ┌──────────────┐   │  │
+│  │ │ 写/刷盘  │     │ compact  │     │ housekeeping │   │  │
+│  │ └──────────┘     └──────────┘     └──────────────┘   │  │
 │  └──────────────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────────────┘
 ```
@@ -667,18 +667,18 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
      │
      ▼
   ┌────────────────────────────┐
-  │ 1. 写入 undo log          │
-  │    (记录 oldValue)        │
+  │ 1. 写入 undo log           │
+  │    (记录 oldValue)         │
   └──────────┬─────────────────┘
              ▼
   ┌────────────────────────────┐
-  │ 2. 修改 B-Tree page       │
-  │    (COW 复制修改路径)     │
+  │ 2. 修改 B-Tree page        │
+  │    (COW 复制修改路径)      │
   └──────────┬─────────────────┘
              ▼
   ┌────────────────────────────┐
-  │ 3. 提交时:                │
-  │    undo log → commit      │
+  │ 3. 提交时:                 │
+  │    undo log → commit       │
   └────────────────────────────┘
   保证: 崩溃时可从 undo log 恢复
 ```
@@ -706,30 +706,30 @@ private volatile long currentVersion;
 private final ReentrantLock storeLock = new ReentrantLock(true);
 ```
 ```text
-<!-- 围栏 ch4-5:MVMap-a8ff6f9e -->
+<!-- 围栏 ch4-5:MVMap-316c1e79 -->
 ┌──────────────────────────────────────────────┐
 │  元数据映射                                  │
 │  ┌──────────────────────────────────────────┐│
 │  │ meta (MVMap<String, String>)             ││
-│  │  name.1 → mapId=1  /  root.1 → page位置 ││
+│  │  name.1 → mapId=1  /  root.1 → page位置  ││
 │  └──────────────────────────────────────────┘│
 ├──────────────────────────────────────────────┤
 │  数据映射容器                                │
 │  ┌──────────────────────────────────────────┐│
 │  │ maps (ConcurrentHashMap<Integer, MVMap>) ││
-│  │  mapId 1 → 表数据   mapId 2 → 索引      ││
-│  │  mapId 3 → undo log  ...                ││
+│  │  mapId 1 → 表数据   mapId 2 → 索引       ││
+│  │  mapId 3 → undo log  ...                 ││
 │  └──────────────────────────────────────────┘│
 ├──────────────────────────────────────────────┤
 │  持久化 & 版本                               │
 │  ┌──────────────┐  ┌───────────────────────┐ │
-│  │ fileStore    │  │ currentVersion       │ │
-│  │ (FileStore)  │  │ (volatile long)      │ │
+│  │ fileStore    │  │ currentVersion        │ │
+│  │ (FileStore)  │  │ (volatile long)       │ │
 │  └──────────────┘  └───────────────────────┘ │
 ├──────────────────────────────────────────────┤
 │  并发控制                                    │
 │  ┌──────────────────────────────────────────┐│
-│  │ storeLock (ReentrantLock)               ││
+│  │ storeLock (ReentrantLock)                ││
 │  │ store() 操作互斥锁                       ││
 │  └──────────────────────────────────────────┘│
 └──────────────────────────────────────────────┘
@@ -777,55 +777,55 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 ├────────────────────────────────────────────────────────────┤
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐  │
-│  │  meta map (MVMap<String, String>)                     │  │
-│  │  ┌ name.1 -> mapId=1                                  │  │
-│  │  ├ name.2 -> mapId=2  (反向索引由 mapId 存储)          │  │
-│  │  └ root.1 -> rootPage的位置                            │  │
+│  │  meta map (MVMap<String, String>)                    │  │
+│  │  ┌ name.1 -> mapId=1                                 │  │
+│  │  ├ name.2 -> mapId=2  (反向索引由 mapId 存储)        │  │
+│  │  └ root.1 -> rootPage的位置                          │  │
 │  └──────────────────────────────────────────────────────┘  │
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐  │
 │  │  maps (ConcurrentHashMap<Integer, MVMap>)            │  │
-│  │  ┌ mapId 1 -> MVMap<K,V>  (表数据)                    │  │
-│  │  ├ mapId 2 -> MVMap<K,V>  (索引数据)                   │  │
-│  │  └ mapId 3 -> MVMap<K,V>  (undo log)                  │  │
+│  │  ┌ mapId 1 -> MVMap<K,V>  (表数据)                   │  │
+│  │  ├ mapId 2 -> MVMap<K,V>  (索引数据)                 │  │
+│  │  └ mapId 3 -> MVMap<K,V>  (undo log)                 │  │
 │  └──────────────────────────────────────────────────────┘  │
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐  │
-│  │  FileStore                                            │  │
+│  │  FileStore                                           │  │
 │  │  ┌ Chunk 1: [page][page][page]                       │  │
 │  │  ├ Chunk 2: [page][page][page][page]                 │  │
 │  │  ├ Chunk 3: ...                                      │  │
-│  │  └ Store Header（lastChunk位置）                       │ │
+│  │  └ Store Header（lastChunk位置）                     │  │
 │  └──────────────────────────────────────────────────────┘  │
 │                                                            │
-│  Background Writer Thread:                                  │
-│  ┌─────────────┐  ┌──────────────┐  ┌──────────────────┐  │
-│  │ write/sync   │→│  compact      │→│  housekeeping    │  │
-│  └─────────────┘  └──────────────┘  └──────────────────┘  │
+│  Background Writer Thread:                                 │
+│  ┌─────────────┐  ┌──────────────┐  ┌──────────────────┐   │
+│  │ write/sync  │→ │  compact     │→ │  housekeeping    │   │
+│  └─────────────┘  └──────────────┘  └──────────────────┘   │
 └────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:MVMap-c73a76a8 -->
+<!-- 围栏 ch4-5:MVMap-22f8b5ff -->
   put(key, value)
      │
      ▼
   ┌──────────────────────────────────────────┐
-  │ 1. MVMap.operate()                      │
-  │    → CAS 循环 / 锁升级                  │
-  │    → COW 复制修改路径上 Page            │
-  │    → 注册脏 Page                        │
+  │ 1. MVMap.operate()                       │
+  │    → CAS 循环 / 锁升级                   │
+  │    → COW 复制修改路径上 Page             │
+  │    → 注册脏 Page                         │
   └──────────────────┬───────────────────────┘
                      ▼
   ┌──────────────────────────────────────────┐
-  │ 2. MVStore.store()                     │
+  │ 2. MVStore.store()                       │
   │    → 生成新版本号                        │
-  │    → 序列化脏 Page 到新 Chunk           │
-  │    → 更新 RootReference                 │
-  │    → 更新 Store Header                  │
+  │    → 序列化脏 Page 到新 Chunk            │
+  │    → 更新 RootReference                  │
+  │    → 更新 Store Header                   │
   └──────────────────┬───────────────────────┘
                      ▼
   ┌──────────────────────────────────────────┐
-  │ 3. FileStore.sync()                     │
+  │ 3. FileStore.sync()                      │
   │    → 刷盘到物理文件                      │
   └──────────────────────────────────────────┘
 ```
@@ -851,14 +851,14 @@ MVStore 的写入、Chunk 管理与并发控制由本组图共同呈现：如图
   commit()                           compact()
   ┌─────────────────────────┐        ┌───────────────────────────┐
   │ 所有变更 → 新版本号     │        │ 识别低填充率 Chunk        │
-  │ 脏页 → 新 Chunk        │        │ 复制存活 page → 新 Chunk  │
-  │ 更新 Store Header      │        │ 释放旧 Chunk 空间          │
-  │ FileStore.sync() 刷盘  │        │ 更新 FreeSpaceBitSet       │
+  │ 脏页 → 新 Chunk         │        │ 复制存活 page → 新 Chunk  │
+  │ 更新 Store Header       │        │ 释放旧 Chunk 空间         │
+  │ FileStore.sync() 刷盘   │        │ 更新 FreeSpaceBitSet      │
   └─────────────────────────┘        └───────────────────────────┘
 
   ┌─────────────────────────────────────────────────────┐
   │ 丢弃 targetVersion 之后的所有变更                   │
-  │ 恢复旧 RootReference (利用版本链 previous)           │
+  │ 恢复旧 RootReference (利用版本链 previous)          │
   │ 旧 Chunk 中的脏数据不再被引用                       │
   └─────────────────────────────────────────────────────┘
 ```
@@ -905,25 +905,25 @@ MVStore          FileStore
        │
        ▼
   ┌──────────┐
-  │  存活     │ ← 包含可读数据，被 root reference 引用
+  │  存活    │ ← 包含可读数据，被 root reference 引用
   └────┬─────┘
        │
        ├── 压缩触发 ──────────────────────────────┐
        │                                          │
        ▼                                          ▼
   ┌──────────┐                           ┌──────────────┐
-  │  压缩     │                           │ 保持存活     │
-  │ (低填充率)│                           │ (高填充率)   │
+  │  压缩    │                           │ 保持存活     │
+  │(低填充率)│                           │ (高填充率)   │
   └────┬─────┘                           └──────────────┘
        │
        ▼
   ┌──────────┐
-  │  回收     │ ← Chunk 标记为 free
+  │  回收    │ ← Chunk 标记为 free
   └────┬─────┘    FreeSpaceBitSet 记录可重用空间
        │
        ▼
   ┌──────────┐
-  │ 空间重用  │ ← 新写入复盖该区域
+  │ 空间重用 │ ← 新写入复盖该区域
   └──────────┘
 ```
 
@@ -939,8 +939,8 @@ MVStore          FileStore
 │ Chunk1 │ Chunk2 │ Chunk3 │ Chunk4 │ Chunk5 │ ...    │
 ├────────┼────────┼────────┼────────┼────────┼────────┤
 │ 引用    │ 引用    │ 迁移中  │Free    │ 已写入  │        │
-│ root   │ root   │ 存活   │Space   │ 新数据  │        │
-│ 指向    │ 指向    │ page   │BitSet  │        │        │
+│ root   │ root   │ 存活   │Space   │ 新数据  │       │
+│ 指向    │ 指向    │ page   │BitSet  │        │      │
 └────────┴────────┴────────┴────────┴────────┴────────┘
 ```
 ---
@@ -974,7 +974,7 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
      │  │                   │
      │  │                   ▼
      │  │         ┌────────────────────┐
-     │  │         │  COW 复制修改路径   │
+     │  │         │  COW 复制修改路径  │
      │  │         │  Page[Root] → Page'│
      │  │         │  Page[Int]  → Page'│
      │  │         │  Page[Leaf] → Page'│
@@ -982,15 +982,15 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
      │  │                  │
      │  │                  ▼
      │  │         ┌────────────────────┐
-     │  │         │ CAS 更新          │
-     │  │         │ RootReference     │
-     │  │         │ root: Page'       │
-     │  │         │ version: v+1      │
+     │  │         │ CAS 更新           │
+     │  │         │ RootReference      │
+     │  │         │ root: Page'        │
+     │  │         │ version: v+1       │
      │  │         └────────────────────┘
      │  │                  │
      │  ▼                  │
   ┌────────────┐           │
-  │ 读取旧 root │ ←────────┘
+  │ 读取旧 root│ ←────────┘
   │ Page       │   (写不阻塞读)
   │ (旧版本)   │
   └────────────┘
@@ -1067,7 +1067,7 @@ private final AtomicReference<RootReference<K,V>> root;
 // - lock: 写锁 (ReentrantLock)
 ```
 ```text
-<!-- 围栏 ch4-5:CAS-bc40f109 -->
+<!-- 围栏 ch4-5:CAS-bca645a0 -->
      │
      │  CAS 更新
      ▼
@@ -1088,7 +1088,7 @@ private final AtomicReference<RootReference<K,V>> root;
   │  │ root: Page<K,V> (旧 B-Tree 根)        │  │
   │  │ version: 9                            │  │
   │  │ previous: ──────────────────────┐     │  │
-  │  │ lock: null (读线程持有引用)      │     │  │
+  │  │ lock: null (读线程持有引用)      │    │  │
   │  └─────────────────────────────────┼─────┘  │
   └─────────────────────────────────────┼───────┘
                                         │
@@ -1153,11 +1153,11 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:flushAndGetRoot-ec97376b -->
+<!-- 围栏 ch4-5:flushAndGetRoot-204d25bc -->
      │
      ▼
   ┌─────────────────────────────────────────────┐
-  │ attempt=0, flushAndGetRoot()               │
+  │ attempt=0, flushAndGetRoot()                │
   └──────────────────┬──────────────────────────┘
                      │
                      ▼
@@ -1177,15 +1177,15 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
                      │            │
                      │     ┌──────┴──────┐
                      │     │ >5 或       │
-                     │     │ 已被其他线程 │
+                     │     │ 已被其他线程│
                      │     │ 锁定?       │
                      │     └──────┬──────┘
                      │      YES   │   NO
                      │        │   │
                      │        ▼   │
                      │  ┌────────┐│
-                     │  │ 锁升级  ││
-                     │  │ lockRoot││
+                     │  │ 锁升级 ││
+                     │  │lockRoot││
                      │  └────────┘│
                      ├──────┬─────┘
                      │      ▼
@@ -1255,12 +1255,12 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
      ┌─────────────────────────────────────┐
      │  root (AtomicReference)             │
      │  └→ RootReference                   │
-     │      ├ root: Page<K,V> (根节点)      │
+     │      ├ root: Page<K,V> (根节点)     │
      │      ├ version: long                │
-     │      ├ previous: RootReference       │
+     │      ├ previous: RootReference      │
      │      └ lock: ReentrantLock          │
      ├─────────────────────────────────────┤
-     │  COW B-Tree 结构:                    │
+     │  COW B-Tree 结构:                   │
      │                                     │
      │         [Root Page]                 │
      │        /    |     \                 │
@@ -1268,23 +1268,23 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
      │   / |    / |    / |                 │
      │ [L][L] [L][L] [L][L]  ← 叶子节点    │
      │                                     │
-     │  写时复制: 修改路径上所有 page       │
+     │  写时复制: 修改路径上所有 page      │
      └─────────────────────────────────────┘
 ```
 
 ### 4.4.4 读写流程对比
 
 ```text
-<!-- 围栏 ch4-5:Page-bbeded18 -->
+<!-- 围栏 ch4-5:Page-42066559 -->
   读路径 (get):
   ┌─── root ──→ internal ──→ internal ──→ leaf ──┐
-  │  二分查找   二分查找     二分查找    取值      │
+  │  二分查找   二分查找     二分查找    取值    │
   └──────────────────────────────────────────────┘
   沿途 Page 全部共享, 不加锁
 
   写路径 (put):
   ┌─── root ──→ internal ──→ internal ──→ leaf ──┐
-  │  COW 复制   COW 复制     COW 复制    修改     │
+  │  COW 复制   COW 复制     COW 复制    修改    │
   └──────────────────────────────────────────────┘
   所有修改路径上的 Page 被复制, 生成新版本
 
@@ -1375,28 +1375,28 @@ private final AtomicReferenceArray<Transaction> transactions;
 // 常量: MAX_OPEN_TRANSACTIONS = 255
 ```
 ```text
-<!-- 围栏 ch4-5:openTransactions-0908dbb3 -->
+<!-- 围栏 ch4-5:openTransactions-10693761 -->
   ┌────────────────────────────────────────────────┐
   │                                                │
   │  openTransactions (VersionedBitSet, COW)       │
-  │  bit[0]=1 bit[1]=1 bit[2]=0 bit[3]=1 ...      │
+  │  bit[0]=1 bit[1]=1 bit[2]=0 bit[3]=1 ...       │
   │  ↑ 最多 MAX_OPEN_TRANSACTIONS (255)            │
   │                                                │
   │  committingTransactions (VersionedBitSet, COW) │
-  │  bit[0]=0 bit[1]=1 bit[2]=0 bit[3]=0 ...      │
-  │  ↑ 正在提交的事务标记                           │
+  │  bit[0]=0 bit[1]=1 bit[2]=0 bit[3]=0 ...       │
+  │  ↑ 正在提交的事务标记                          │
   │                                                │
-  │  undoLogs[MVMap<Long,Record> 数组]              │
-  │  ┌──────────┬──────────┬──────────┬───────┐   │
-  │  │ txId=1   │ txId=2   │ txId=3   │ ...   │   │
-  │  │ undoLog  │ undoLog  │ undoLog  │       │   │
-  │  └──────────┴──────────┴──────────┴───────┘   │
+  │  undoLogs[MVMap<Long,Record> 数组]             │
+  │  ┌──────────┬──────────┬──────────┬───────┐    │
+  │  │ txId=1   │ txId=2   │ txId=3   │ ...   │    │
+  │  │ undoLog  │ undoLog  │ undoLog  │       │    │
+  │  └──────────┴──────────┴──────────┴───────┘    │
   │                                                │
-  │  transactions[AtomicReferenceArray]             │
-  │  ┌──────────┬──────────┬──────────┬───────┐   │
-  │  │ Tx(OPEN) │Tx(CMT)   │Tx(RB)    │ null  │   │
-  │  └──────────┴──────────┴──────────┴───────┘   │
-  │  ↑ 事务 ID = 数组下标                           │
+  │  transactions[AtomicReferenceArray]            │
+  │  ┌──────────┬──────────┬──────────┬───────┐    │
+  │  │ Tx(OPEN) │Tx(CMT)   │Tx(RB)    │ null  │    │
+  │  └──────────┴──────────┴──────────┴───────┘    │
+  │  ↑ 事务 ID = 数组下标                          │
   └────────────────────────────────────────────────┘
 ```
 TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻转记录：如图 4-35 所示，「核心数据结构关系」；如图 4-36 所示，「数组索引映射关系」；如图 4-37 所示，「事务生命周期与 BitSet 状态变化」。关系图定下静态持有，映射图给出折算规则，状态图记录一次重做或回滚把哪些位翻了过来。如图 4-35 所示。
@@ -1433,16 +1433,16 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
   并发事务在数据结构中的状态变迁:
 
   ┌──────┬──────────┬────────────────────┬────────────┐
-  │ 事务 │ 阶段     │ openTx / cmtTx    │ transaction│
+  │ 事务 │ 阶段     │ openTx / cmtTx    │ transaction │
   ├──────┼──────────┼────────────────────┼────────────┤
-  │ Tx1  │ BEGIN    │ bit[1]=1/bit[1]=0 │ OPEN       │
-  │ Tx1  │ COMMIT   │ bit[1]=0/bit[1]=1 │ COMMITTING │
-  │ Tx1  │ DONE     │ bit[1]=0/bit[1]=0 │ COMMITTED  │
+  │ Tx1  │ BEGIN    │ bit[1]=1/bit[1]=0 │ OPEN        │
+  │ Tx1  │ COMMIT   │ bit[1]=0/bit[1]=1 │ COMMITTING  │
+  │ Tx1  │ DONE     │ bit[1]=0/bit[1]=0 │ COMMITTED   │
   ├──────┼──────────┼────────────────────┼────────────┤
-  │ Tx2  │ BEGIN    │ bit[2]=1/bit[2]=0 │ OPEN       │
-  │ Tx2  │ ROLLBACK │ bit[2]=0/bit[2]=0 │ ROLLED_BACK│
+  │ Tx2  │ BEGIN    │ bit[2]=1/bit[2]=0 │ OPEN        │
+  │ Tx2  │ ROLLBACK │ bit[2]=0/bit[2]=0 │ ROLLED_BACK │
   ├──────┼──────────┼────────────────────┼────────────┤
-  │ Tx3  │ BEGIN    │ bit[3]=1/bit[3]=0 │ OPEN       │
+  │ Tx3  │ BEGIN    │ bit[3]=1/bit[3]=0 │ OPEN        │
   │ Tx3  │ (活跃中) │                    │            │
   └──────┴──────────┴────────────────────┴────────────┘
 
@@ -1472,14 +1472,14 @@ oldValue = VersionedValue<Object>
   └ currentValue: Object (当前/未提交版本)
 ```
 ```text
-<!-- 围栏 ch4-5:Undo-c15017e9 -->
+<!-- 围栏 ch4-5:Undo-16dfe346 -->
       │
       ▼
   ┌──────────────────────────────────────────────┐
   │  Undo Log (Tx1)                              │
   │                                              │
   │  opId=(1<<40)|0 → Record(                    │
-  │    mapId=5,         ← t 表的 data map       │
+  │    mapId=5,         ← t 表的 data map        │
   │    key=1,           ← id=1 的行              │
   │    oldValue=VV(     ← 修改前的旧值           │
   │      operationId=NO_OP_ID,                   │
@@ -1493,10 +1493,10 @@ oldValue = VersionedValue<Object>
       ▼
   ┌──────────────────────────────────────────────┐
   │  data map (mapId=5)                          │
-  │  key=1 → VersionedValue(                    │
-  │    operationId=(1<<40)|0, ← 由 Tx1 修改    │
-  │    committedValue="x=1",   ← 提交前的值     │
-  │    currentValue="x=2"     ← 事务内写入的值  │
+  │  key=1 → VersionedValue(                     │
+  │    operationId=(1<<40)|0, ← 由 Tx1 修改      │
+  │    committedValue="x=1",   ← 提交前的值      │
+  │    currentValue="x=2"     ← 事务内写入的值   │
   │  )                                           │
   └──────────────────────────────────────────────┘
 ```
@@ -1510,9 +1510,9 @@ oldValue = VersionedValue<Object>
 <!-- 示意：opId 的位段划分与一个编码示例 -->
   opId (long, 64 bit)
   ┌──────────────┬────────────────────────────────┐
-  │ transactionId│            logId                │
-  │ (24 bit)     │            (40 bit)             │
-  │ [63:40]      │            [39:0]               │
+  │ transactionId│            logId               │
+  │ (24 bit)     │            (40 bit)            │
+  │ [63:40]      │            [39:0]              │
   └──────────────┴────────────────────────────────┘
 
   Record 结构:
@@ -1543,36 +1543,36 @@ oldValue = VersionedValue<Object>
 │  ┌──────────────────────┐   ┌─────────────────────────────┐  │
 │  │ openTransactions     │   │ committingTransactions      │  │
 │  │ (VersionedBitSet)    │   │ (VersionedBitSet)           │  │
-│  │ bit i = 1 → 事务 i 开 │   │ bit i = 1 → 事务 i 提交中   │  │
+│  │ bit i = 1 → 事务 i 开│   │ bit i = 1 → 事务 i 提交中   │  │
 │  └──────────────────────┘   └─────────────────────────────┘  │
 │                                                              │
 │  ┌──────────────────────────────────────────────────────────┐│
 │  │  undoLogs[transactionId]                                 ││
 │  │                                                          ││
-│  │  事务 1: undoLog.1  ┌───────────────────────────────┐   ││
-│  │          opId=1.0 → [mapId, key, oldValue]          │   ││
-│  │          opId=1.1 → [mapId, key, oldValue]          │   ││
+│  │  事务 1: undoLog.1  ┌───────────────────────────────┐    ││
+│  │          opId=1.0 → [mapId, key, oldValue]          │    ││
+│  │          opId=1.1 → [mapId, key, oldValue]          │    ││
 │  │                                                      │   ││
-│  │  事务 2: undoLog.2  ┌───────────────────────────────┐   ││
-│  │          opId=2.0 → [mapId, key, oldValue]          │   ││
+│  │  事务 2: undoLog.2  ┌───────────────────────────────┐    ││
+│  │          opId=2.0 → [mapId, key, oldValue]          │    ││
 │  └──────────────────────────────────────────────────────────┘│
 │                                                              │
 │  ┌──────────────────────────────────────────────────────────┐│
 │  │  transactions[transactionId]                             ││
-│  │  ┌ Transaction 1: status=OPEN, logId=5                  ││
-│  │  ├ Transaction 2: status=COMMITTED                      ││
-│  │  └ Transaction 3: status=ROLLED_BACK                    ││
+│  │  ┌ Transaction 1: status=OPEN, logId=5                   ││
+│  │  ├ Transaction 2: status=COMMITTED                       ││
+│  │  └ Transaction 3: status=ROLLED_BACK                     ││
 │  └──────────────────────────────────────────────────────────┘│
 └──────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:openTransactions-7de4d582 -->
+<!-- 围栏 ch4-5:openTransactions-28daf07d -->
      │
      ▼
   ┌──────────────────────────────────────┐
-  │ openTransactions.bit[id] = 1        │
-  │ undoLogs[id] = new MVMap()          │
-  │ transactions[id] = new Transaction()│
+  │ openTransactions.bit[id] = 1         │
+  │ undoLogs[id] = new MVMap()           │
+  │ transactions[id] = new Transaction() │
   └──────────┬───────────────────────────┘
              │
      ┌───────┴───────────┐
@@ -1585,12 +1585,12 @@ oldValue = VersionedValue<Object>
       │                 │
       ▼                 ▼
   ┌──────────────────────────────────────┐
-  │ committingTransactions.bit[id]=1    │
+  │ committingTransactions.bit[id]=1     │
   │ 遍历 undoLog, 使变更可见             │
-  │ undoLog.clear()                     │
-  │ committingTransactions.bit[id]=0    │
-  │ openTransactions.bit[id]=0          │
-  │ transactions[id] = COMMITTED        │
+  │ undoLog.clear()                      │
+  │ committingTransactions.bit[id]=0     │
+  │ openTransactions.bit[id]=0           │
+  │ transactions[id] = COMMITTED         │
   └──────────────────────────────────────┘
 ```
 
@@ -1627,7 +1627,7 @@ void commit(Transaction t, boolean recovery) {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:Step-00a6faa9 -->
+<!-- 围栏 ch4-5:Step-b3a1e6d0 -->
 Step 1 ┌──────────────────────────────────┐
          │ flipCommittingTransactionsBit    │
          │ CAS: 0→1, 标记"提交中"           │
@@ -1639,23 +1639,23 @@ Step 1 ┌───────────────────────�
          └────────────┬─────────────────────┘
                       │
   Step 3 ┌────────────▼─────────────────────┐
-         │ markUndoLogAsCommitted(txId, v) │
-         │ ".undoLog.3" → ".undoLog-3"     │
+         │ markUndoLogAsCommitted(txId, v)  │
+         │ ".undoLog.3" → ".undoLog-3"      │
          └────────────┬─────────────────────┘
                       │
   Step 4 ┌────────────▼─────────────────────┐
-         │ 遍历 undo log:                  │
-         │ for each Record(mapId, key, old)│
-         │   map.operate(key, null, CDM)   │
-         │   CDM: PUT(已提交版本)          │
-         │   → operationId = NO_OP_ID      │
-         │   → currentValue 可见           │
+         │ 遍历 undo log:                   │
+         │ for each Record(mapId, key, old) │
+         │   map.operate(key, null, CDM)    │
+         │   CDM: PUT(已提交版本)           │
+         │   → operationId = NO_OP_ID       │
+         │   → currentValue 可见            │
          └────────────┬─────────────────────┘
                       │
   Step 5 ┌────────────▼─────────────────────┐
-         │ undoLog.clear()                 │
-         │ flipCommittingTransactionsBit   │
-         │ CAS: 1→0, 清除"提交中"标记      │
+         │ undoLog.clear()                  │
+         │ flipCommittingTransactionsBit    │
+         │ CAS: 1→0, 清除"提交中"标记       │
          └──────────────────────────────────┘
 ```
 
@@ -1681,7 +1681,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:logId-0460627b -->
+<!-- 围栏 ch4-5:logId-4896faca -->
      │
      ▼
   ┌──────────────────────────────────────────────┐
@@ -1698,10 +1698,10 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   │ Record(mapId, key, oldValue)                 │
   │     │                                        │
   │     ├── oldValue == null → REMOVE(key)       │
-  │     │   (原 INSERT, 删除该行)                 │
+  │     │   (原 INSERT, 删除该行)                │
   │     │                                        │
   │     └── oldValue != null → PUT(key, oldV)    │
-  │         (原 UPDATE, 恢复旧值)                 │
+  │         (原 UPDATE, 恢复旧值)                │
   └──────────────────────────────────────────────┘
 ```
 从四个视角看 TransactionStore 的关键方法：如图 4-42 所示，「rollbackTo 流程」；如图 4-43 所示，「commit vs rollback 对比」；如图 4-44 所示，「VersionedBitSet COW 机制」；如图 4-45 所示，「快照一致性保证」。rollbackTo 的步骤在时序里，commit 与 rollback 的差别在对比图里，VersionedBitSet 的 COW 是实现手段，快照一致性是这四张图合起来才成立的性质。如图 4-42 所示。
@@ -1786,14 +1786,14 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
       if (prev == cur) break         // 一致
   }
   ┌──────────────────────────────────────────────┐
-  │  时间轴:                                      │
-  │  ──A────B────C──→                             │
-  │    │    │    │                                │
-  │    ├─ 读 VersionedBitSet (快照)             │
+  │  时间轴:                                     │
+  │  ──A────B────C──→                            │
+  │    │    │    │                               │
+  │    ├─ 读 VersionedBitSet (快照)              │
   │    ├─ 读 RootReference (B-Tree 根)           │
   │    └─ 再次读 VersionedBitSet                 │
-  │       → 相同 = 一致的快照                     │
-  │       → 不同 = 重试 (有并发修改)              │
+  │       → 相同 = 一致的快照                    │
+  │       → 不同 = 重试 (有并发修改)             │
   └──────────────────────────────────────────────┘
 ```
 
@@ -1827,25 +1827,25 @@ private final ArrayDeque<SessionLocal> waitingSessions;
 表级锁之下的行级 MVCC（`TransactionMap`）与事务隔离级别的实现，详见第10章《锁实现与并发控制》。
 
 ```text
-<!-- 围栏 ch4-5:lockExclusiveSession-acd2e666 -->
+<!-- 围栏 ch4-5:lockExclusiveSession-f033e7e2 -->
   ┌──────────────────────────────────────────────┐
   │                                              │
   │  lockExclusiveSession (volatile)             │
   │  ┌──────────────────────┐                    │
-  │  │ SessionLocal (1个)   │  ← 当前持有排他锁 │
+  │  │ SessionLocal (1个)   │  ← 当前持有排他锁  │
   │  └──────────────────────┘                    │
   │                                              │
-  │  lockSharedSessions (ConcurrentHashMap)       │
-  │  ┌────────┐ ┌────────┐ ┌────────┐           │
-  │  │ Sess 1 │ │ Sess 2 │ │ Sess 3 │  ...     │
-  │  └────────┘ └────────┘ └────────┘           │
-  │  ↑ 可多个会话同时持有共享锁                    │
+  │  lockSharedSessions (ConcurrentHashMap)      │
+  │  ┌────────┐ ┌────────┐ ┌────────┐            │
+  │  │ Sess 1 │ │ Sess 2 │ │ Sess 3 │  ...       │
+  │  └────────┘ └────────┘ └────────┘            │
+  │  ↑ 可多个会话同时持有共享锁                  │
   │                                              │
   │  waitingSessions (ArrayDeque, FIFO)          │
-  │  ┌────┐ → ┌────┐ → ┌────┐ → ┌────┐         │
+  │  ┌────┐ → ┌────┐ → ┌────┐ → ┌────┐           │
   │  │ S4 │    │ S5 │    │ S6 │    │ S7 │        │
   │  └────┘    └────┘    └────┘    └────┘        │
-  │  ↑ 等待锁的 FIFO 队列                         │
+  │  ↑ 等待锁的 FIFO 队列                        │
   └──────────────────────────────────────────────┘
 ```
 MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角度：如图 4-46 所示，「MVTable 锁模型结构」；如图 4-47 所示，「锁获取/释放流程」；如图 4-48 所示，「锁升级状态机」；如图 4-49 所示，「锁兼容性矩阵」；如图 4-50 所示，「死锁检测 DFS 算法」；如图 4-51 所示，「死锁等待图」。结构图说明有哪几种锁，获取与释放流程说明它们怎样被拿走和交还，状态机说明一种锁怎样变成另一种，兼容性矩阵与两张死锁图说明冲突时会发生什么。如图 4-46 所示。
@@ -1909,8 +1909,8 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
            │ 请求写锁           │ 任何新请求
            ▼                    ▼
     ┌─────────────────────────────────────────┐
-    │         等待队列 (FIFO)                  │
-    │  → 当前锁释放后, 队首线程获得锁          │
+    │         等待队列 (FIFO)                 │
+    │  → 当前锁释放后, 队首线程获得锁         │
     └─────────────────────────────────────────┘
 ```
 
@@ -1960,24 +1960,24 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
   checkDeadlock(session, table):
    ┌─────────────────────────────────────────┐
-   │ for each holder in table 的锁持有者:     │
+   │ for each holder in table 的锁持有者:    │
    │   if holder == session:                 │
    │     → 检测到死锁!                       │
    │   if holder 在等待其他表:               │
-   │     → 递归 checkDeadlock(session, 其他表)│
+   │    → 递归 checkDeadlock(session, 其他表)│
    └─────────────────────────────────────────┘
 
 示例: A → T1 → B → T2 → A
        ┌─────────────────────────────────┐
-       │  A 等待 T1 (被 B 持有 X 锁)    │
+       │  A 等待 T1 (被 B 持有 X 锁)     │
        │    ↓                            │
        │  检查 B 的等待状态              │
        │    ↓                            │
-       │  B 等待 T2 (被 A 持有 X 锁)    │
+       │  B 等待 T2 (被 A 持有 X 锁)     │
        │    ↓                            │
-       │  检查 A 的等待状态 → A 在等 T1 │
+       │  检查 A 的等待状态 → A 在等 T1  │
        │    ↓                            │
-       │  A 已在递归栈中 → 死锁! ✗      │
+       │  A 已在递归栈中 → 死锁! ✗       │
        │  victim = A (回滚)              │
        └─────────────────────────────────┘
 ```
@@ -2028,29 +2028,29 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 │  ┌─────────────────────┐  ┌───────────────────────┐  │
 │  │  Lock Management    │  │  Index Management     │  │
 │  │                     │  │                       │  │
-│  │  lockExclusiveSession│  │  primaryIndex:        │  │
+│  │ lockExclusiveSession│  │  primaryIndex:        │  │
 │  │  (volatile, 1个)    │  │  MVPrimaryIndex       │  │
 │  │                     │  │                       │  │
-│  │  lockSharedSessions  │  │  indexes:             │  │
-│  │  (ConcurrentHashMap) │  │  ArrayList<Index>     │  │
+│  │  lockSharedSessions │  │  indexes:             │  │
+│  │  (ConcurrentHashMap)│  │  ArrayList<Index>     │  │
 │  │                     │  │  ├ MVPrimaryIndex     │  │
-│  │  waitingSessions     │  │  └ MVSecondaryIndex[] │  │
+│  │  waitingSessions    │  │  └ MVSecondaryIndex[] │  │
 │  │  (FIFO ArrayDeque)  │  │                       │  │
 │  └─────────────────────┘  └───────────────────────┘  │
 │                                                      │
-│  死锁检测: DFS 环路检测                               │
-│  lock() → doLock1() → checkDeadlock()               │
+│  死锁检测: DFS 环路检测                              │
+│  lock() → doLock1() → checkDeadlock()                │
 │                                                      │
 │  Data Flow:                                          │
 │  addRow(session, row)                                │
 │    → primaryIndex.add(session, row)                  │
-│      → TransactionMap.put() → MVMap.operate()       │
+│      → TransactionMap.put() → MVMap.operate()        │
 │    → secondaryIndex[i].add(session, row)             │
-│      → TransactionMap.put() → MVMap.operate()       │
+│      → TransactionMap.put() → MVMap.operate()        │
 └──────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:lockType-0199ee46 -->
+<!-- 围栏 ch4-5:lockType-ea8a6e3d -->
   lock(session, lockType)
     → synchronized(this)
       → waitingSessions.addLast()
@@ -2063,8 +2063,8 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
         ┌──────────────────────────────────┐
         │ 慢速路径:                        │
         │ synchronized 等待 + 检查死锁     │
-        │ → checkDeadlock()               │
-        │ → 可能阻塞                      │
+        │ → checkDeadlock()                │
+        │ → 可能阻塞                       │
         └──────────────────────────────────┘
 
   addRow/removeRow
@@ -2118,7 +2118,7 @@ public void removeRow(SessionLocal session, Row row) {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:addRow-7c7eebe3 -->
+<!-- 围栏 ch4-5:addRow-c21574db -->
   addRow()                          removeRow()
   ┌────────────────────┐            ┌────────────────────┐
   │ setSavepoint()     │            │ setSavepoint()     │
@@ -2131,11 +2131,11 @@ public void removeRow(SessionLocal session, Row row) {
 
   ┌──────────────────────────────────────────────┐
   │ setKey(oldKey)  ← 保持行 ID 不变             │
-  │ setSavepoint()                                │
-  │ for each index:                               │
-  │   index.update(session, oldRow, newRow)       │
-  │   = remove(oldRow) + add(newRow)              │
-  │ registerAsUpdated()                           │
+  │ setSavepoint()                               │
+  │ for each index:                              │
+  │   index.update(session, oldRow, newRow)      │
+  │   = remove(oldRow) + add(newRow)             │
+  │ registerAsUpdated()                          │
   └──────────────────────────────────────────────┘
 ```
 
@@ -2254,18 +2254,18 @@ public void removeRow(SessionLocal session, Row row) {
 <!-- 围栏 ch4-5:4-54 -->
 <!-- 示意：一条 SELECT 从 JDBC 到结果集的完整调用路径 -->
 ┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│ JDBC Client │────→│  JdbcStatement   │────→│  Command         │
-│             │     │  .executeQuery() │     │  .executeQuery()│
+│ JDBC Client  │────→│  JdbcStatement   │────→│  Command        │
+│              │     │  .executeQuery() │     │  .executeQuery()│
 └──────────────┘     └──────────────────┘     └────────┬────────┘
                                                        │
                                                        ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│                    Parser.prepareCommand(sql)                     │
+│                    Parser.prepareCommand(sql)                    │
 │  Parser.java:485                                                 │
 │    → parse(sql, null) → Select 对象                              │
 │    → Select.prepare()                                            │
 │      → prepareExpressions()                                      │
-│      → preparePlan() → Optimizer.optimize()                     │
+│      → preparePlan() → Optimizer.optimize()                      │
 └──────────────────────────────────────────────────────────────────┘
                                                        │
                                                        ▼
@@ -2273,25 +2273,25 @@ public void removeRow(SessionLocal session, Row row) {
 │  CommandContainer.query(maxRows)                                 │
 │    → Select.query(maxRows)                                       │
 │      → Query.query(limit, null)                                  │
-│        → queryWithoutCache(maxRows, target)  [Select.java:806]  │
+│        → queryWithoutCache(maxRows, target)  [Select.java:806]   │
 └──────────────────────────────────────────────────────────────────┘
                                                        │
                                                        ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  queryWithoutCache()  [Select.java:806-885]                     │
-│                                                                    │
+│  queryWithoutCache()  [Select.java:806-885]                      │
+│                                                                  │
 │  1. 解析 offset/fetch                                            │
-│  2. 创建 LocalResult (如果需要排序/去重/分组)                     │
-│  3. topTableFilter.startQuery(session)  ← 打开表扫描              │
+│  2. 创建 LocalResult (如果需要排序/去重/分组)                    │
+│  3. topTableFilter.startQuery(session)  ← 打开表扫描             │
 │  4. topTableFilter.reset()                                       │
-│  5. topTableFilter.lock(session)      ← 获取读锁                  │
-│  6. 根据查询类型分发:                                             │
+│  5. topTableFilter.lock(session)      ← 获取读锁                 │
+│  6. 根据查询类型分发:                                            │
 │     ├ isQuickAggregateQuery → queryQuick()                       │
 │     ├ isWindowQuery → queryGroupWindow() / queryWindow()         │
 │     ├ isGroupQuery → queryGroupSorted() / queryGroup()           │
 │     ├ isDistinctQuery → queryDistinct()                          │
-│     └ 普通查询 → queryFlat()  [Select.java:733]                 │
-│       └ LazyResultQueryFlat → iterate TableFilter.next()        │
+│     └ 普通查询 → queryFlat()  [Select.java:733]                  │
+│       └ LazyResultQueryFlat → iterate TableFilter.next()         │
 │         → 逐行评估 WHERE 条件                                    │
 │         → 投影列计算                                             │
 └──────────────────────────────────────────────────────────────────┘
@@ -2300,26 +2300,26 @@ public void removeRow(SessionLocal session, Row row) {
 ┌──────────────────────────────────────────────────────────────────┐
 │  TableFilter.next()                                              │
 │    → indexCursor.next()                                          │
-│      → 读取满足索引条件的下一行                                   │
+│      → 读取满足索引条件的下一行                                  │
 │    → 评估余下 WHERE 条件                                         │
 │    → 返回匹配行                                                  │
 │                                                                  │
 │  对于 TransactionMap:                                            │
-│  TransactionMap.get(key) → useSnapshot() [TransactionMap.java:560]│
-│    → 获取 (RootReference + committingTransactions) 原子对         │
+│ TransactionMap.get(key) → useSnapshot() [TransactionMap.java:560]│
+│    → 获取 (RootReference + committingTransactions) 原子对        │
 │    → getFromSnapshot() → 检查 VersionedValue.operationId         │
 │      → 如果是其他事务未提交的变更: 返回 committedValue           │
-│      → 否则: 返回 currentValue                                  │
+│      → 否则: 返回 currentValue                                   │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:LocalResult-7acc741d -->
+<!-- 围栏 ch4-5:LocalResult-51c3daea -->
         │
         ▼
   ┌──────────────────────────────────────────┐
   │  解析 offset/fetch                       │
   │  创建 LocalResult (按需)                 │
-  │  topTableFilter.startQuery/reset/lock   │
+  │  topTableFilter.startQuery/reset/lock    │
   └──────────────────┬───────────────────────┘
                      │
        ┌─────────────┼─────────────┬───────────┐
@@ -2328,7 +2328,7 @@ public void removeRow(SessionLocal session, Row row) {
   ┌────────┐  ┌──────────┐  ┌────────┐  ┌───────────┐
   │ quick  │  │ window   │  │ group  │  │  flat     │
   │Agg     │  │ query    │  │ query  │  │  query    │
-  │COUNT(*)│  │ 窗口函数  │  │ GROUP  │  │ 逐行扫描  │
+  │COUNT(*)│  │ 窗口函数 │  │ GROUP  │  │ 逐行扫描  │
   │MAX/MIN │  │ RANK()   │  │ BY     │  │ WHERE过滤 │
   │SUM     │  │ OVER()   │  │ HAVING │  │ 投影计算  │
   └────────┘  └──────────┘  └────────┘  └───────────┘
@@ -2351,6 +2351,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 ```text
 <!-- 围栏 ch4-5:5-1 -->
+<!-- 示意：5.1.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.1.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2429,11 +2430,11 @@ Parser.parse(sql) → Select
        └── preparePlan()
              └── Optimizer.optimize()
                    ┌──────────────────────────────────┐
-                   │ 优化器决策:                       │
-                   │ ├ 选择最优索引                    │
-                   │ ├ 决定 JOIN 顺序                  │
-                   │ ├ 谓词下推                        │
-                   │ └ 确定扫描方向                    │
+                   │ 优化器决策:                      │
+                   │ ├ 选择最优索引                   │
+                   │ ├ 决定 JOIN 顺序                 │
+                   │ ├ 谓词下推                       │
+                   │ └ 确定扫描方向                   │
                    └──────────────────────────────────┘
                          │
                          ▼
@@ -2472,18 +2473,18 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:LocalResult-d7db7365 -->
+<!-- 围栏 ch4-5:LocalResult-62e947bf -->
   ┌──────────────────────────────────────────────────┐
-  │  1. 解析 offset/fetch/limit                     │
+  │  1. 解析 offset/fetch/limit                      │
   │  2. 创建 LocalResult (排序/去重/分组)            │
-  │  3. topTableFilter.startQuery(session)          │
-  │  4. topTableFilter.reset()                      │
-  │  5. topTableFilter.lock(session)     ← 读锁    │
-  │  6. 查询类型分发:                               │
-  │     ├─ quickAgg → 直接聚合(COUNT/MAX等)         │
-  │     ├─ window  → 窗口函数分组                   │
-  │     ├─ group   → GROUP BY 分组                  │
-  │     └─ flat    → 逐行扫描 + WHERE + 投影        │
+  │  3. topTableFilter.startQuery(session)           │
+  │  4. topTableFilter.reset()                       │
+  │  5. topTableFilter.lock(session)     ← 读锁      │
+  │  6. 查询类型分发:                                │
+  │     ├─ quickAgg → 直接聚合(COUNT/MAX等)          │
+  │     ├─ window  → 窗口函数分组                    │
+  │     ├─ group   → GROUP BY 分组                   │
+  │     └─ flat    → 逐行扫描 + WHERE + 投影         │
   └──────────────────────────────────────────────────┘
 ```
 
@@ -2509,8 +2510,8 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
   │      → 返回行                                │
   │  }                                           │
   │                                              │
-  │ 特点: 按需计算, 不一次性加载所有行            │
-  │ 适合 LIMIT / 流式结果                         │
+  │ 特点: 按需计算, 不一次性加载所有行           │
+  │ 适合 LIMIT / 流式结果                        │
   └──────────────────────────────────────────────┘
 ```
 
@@ -2532,41 +2533,41 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 <!-- 源：org/h2/command/dml/Insert.java:131-220 -->
 省略：insertRows 内的局部变量 columnLen、expr、listSize、rowNumber、setRow
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
-│ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
-│             │     │  .executeUpdate()     │     │  .executeUpdate() │
+│ JDBC Client  │────→│ JdbcPreparedStatement│────→│  Command          │
+│              │     │  .executeUpdate()    │     │  .executeUpdate() │
 └──────────────┘     └──────────────────────┘     └─────────┬─────────┘
                                                              │
                                                              ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │  Insert.update()  [Insert.java:131]                              │
-│    → insertRows()  [Insert.java:142]                            │
+│    → insertRows()  [Insert.java:142]                             │
 └──────────────────────────────────────────────────────────────────┘
                                                              │
                                                              ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │  insertRows() 执行步骤:                                          │
 │                                                                  │
-│  1. session.getUser().checkTableRight(table, Right.INSERT)      │
+│  1. session.getUser().checkTableRight(table, Right.INSERT)       │
 │                                                                  │
-│  2. table.fire(session, Trigger.INSERT, true)  ← BEFORE 触发器  │
+│  2. table.fire(session, Trigger.INSERT, true)  ← BEFORE 触发器   │
 │                                                                  │
-│  3. 对每个 VALUES 行或 SELECT 结果行:                             │
-│     a. Row newRow = table.getTemplateRow()                      │
+│  3. 对每个 VALUES 行或 SELECT 结果行:                            │
+│     a. Row newRow = table.getTemplateRow()                       │
 │     b. 计算列表达式: newRow.setValue(index, e.getValue(session)) │
-│     c. table.convertInsertRow(...)  ← 类型转换/默认值              │
-│     d. table.lock(session, Table.WRITE_LOCK)                    │
+│     c. table.convertInsertRow(...)  ← 类型转换/默认值            │
+│     d. table.lock(session, Table.WRITE_LOCK)                     │
 │     e. table.addRow(session, newRow)  ← 关键步骤                 │
-│        └ MVTable.addRow()  [MVTable.java:515]                   │
-│          ├ MVPrimaryIndex.add() → TransactionMap.put()          │
-│          │   → MVMap.operate()  [MVMap.java:1874]               │
-│          └ MVSecondaryIndex[i].add() → TransactionMap.put()     │
-│     f. table.fireAfterRow(...) ← AFTER 行级触发器               │
+│        └ MVTable.addRow()  [MVTable.java:515]                    │
+│          ├ MVPrimaryIndex.add() → TransactionMap.put()           │
+│          │   → MVMap.operate()  [MVMap.java:1874]                │
+│          └ MVSecondaryIndex[i].add() → TransactionMap.put()      │
+│     f. table.fireAfterRow(...) ← AFTER 行级触发器                │
 │                                                                  │
-│  4. table.fire(session, Trigger.INSERT, false) ← AFTER 触发器   │
+│  4. table.fire(session, Trigger.INSERT, false) ← AFTER 触发器    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:INSERT-371d52c8 -->
+<!-- 围栏 ch4-5:INSERT-2f63bbeb -->
   INSERT INTO t VALUES (...)
   ┌─────────────────────────────────────────┐
   │ for each VALUES 行:                     │
@@ -2579,10 +2580,10 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
   └─────────────────────────────────────────┘
 
   ┌─────────────────────────────────────────┐
-  │ lock(WRITE_LOCK)  ← 提前锁表           │
-  │ query.query(0, this) ← ResultTarget    │
+  │ lock(WRITE_LOCK)  ← 提前锁表            │
+  │ query.query(0, this) ← ResultTarget     │
   │   └ 每次回调 addRow()                   │
-  │   └ fireAfterRow                       │
+  │   └ fireAfterRow                        │
   └─────────────────────────────────────────┘
   区别: VALUES 批量逐行, SELECT 流式回调
 ```
@@ -2596,6 +2597,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 ```text
 <!-- 围栏 ch4-5:5-6 -->
+<!-- 示意：5.2.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.2.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2665,7 +2667,7 @@ INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert
        │
        ▼
   ┌─────────────────────────────────────────┐
-  │ 对每行:                                  │
+  │ 对每行:                                 │
   │   BEFORE 行级触发器 (fireAfterRow)      │
   │   执行实际 INSERT (addRow)              │
   │   AFTER 行级触发器                      │
@@ -2713,7 +2715,7 @@ private long insertRows() {
 }
 ```
 ```text
-<!-- 围栏 ch4-5:insertRows-db15de9a -->
+<!-- 围栏 ch4-5:insertRows-c6f9910e -->
   insertRows()
        │
        ▼
@@ -2723,7 +2725,7 @@ private long insertRows() {
   └──────────────────┬───────────────────────┘
                      │
               ┌──────┴──────┐
-              │ VALUES 形式  │ SELECT 形式
+              │ VALUES 形式 │ SELECT 形式
               └──────┬──────┘
                      │
                      ▼
@@ -2765,23 +2767,23 @@ private long insertRows() {
   └──────┬──────┘
          ▼
   ┌─────────────┐
-  │ BEFORE 触发  │ → 触发器可修改行或阻止
+  │ BEFORE 触发 │ → 触发器可修改行或阻止
   └──────┬──────┘
          ▼
   ┌─────────────┐
-  │ 创建新行     │ → getTemplateRow + 设置列值
+  │ 创建新行    │ → getTemplateRow + 设置列值
   └──────┬──────┘
          ▼
   ┌─────────────┐
-  │ 获取写锁     │ → 阻塞直到获得排他锁
+  │ 获取写锁    │ → 阻塞直到获得排他锁
   └──────┬──────┘
          ▼
   ┌─────────────┐
-  │ 写入索引     │ → 主索引 + 二级索引
+  │ 写入索引    │ → 主索引 + 二级索引
   └──────┬──────┘
          ▼
   ┌─────────────┐
-  │ AFTER 触发   │ → 行级 + 语句级
+  │ AFTER 触发  │ → 行级 + 语句级
   └─────────────┘
 ```
 
@@ -2802,39 +2804,39 @@ private long insertRows() {
 <!-- 围栏 ch4-5:5-10 -->
 <!-- 源：org/h2/command/dml/Update.java:49-101 -->
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
-│ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
-│             │     │  .executeUpdate()     │     │  .executeUpdate() │
+│ JDBC Client  │────→│ JdbcPreparedStatement│────→│  Command          │
+│              │     │  .executeUpdate()    │     │  .executeUpdate() │
 └──────────────┘     └──────────────────────┘     └─────────┬─────────┘
                                                              │
                                                              ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  Update.update()  [Update.java:49]                              │
-│  Update extends FilteredDataChangeStatement                     │
-│    → DataChangeStatement                                        │
+│  Update.update()  [Update.java:49]                               │
+│  Update extends FilteredDataChangeStatement                      │
+│    → DataChangeStatement                                         │
 │                                                                  │
-│  1. targetTableFilter.startQuery(session)                       │
-│  2. targetTableFilter.reset()                                   │
-│  3. table.fire(session, Trigger.UPDATE, true) ← BEFORE 触发器   │
-│  4. table.lock(session, Table.WRITE_LOCK)                       │
-│  5. 逐行迭代: while (nextRow(limitRows, count))                 │
-│     a. Row row = lockAndRecheckCondition()  ← 检查 WHERE        │
+│  1. targetTableFilter.startQuery(session)                        │
+│  2. targetTableFilter.reset()                                    │
+│  3. table.fire(session, Trigger.UPDATE, true) ← BEFORE 触发器    │
+│  4. table.lock(session, Table.WRITE_LOCK)                        │
+│  5. 逐行迭代: while (nextRow(limitRows, count))                  │
+│     a. Row row = lockAndRecheckCondition()  ← 检查 WHERE         │
 │     b. setClauseList.prepareUpdate(...)  ← 计算 SET 表达式       │
-│        → rows.addRow(newRow)  ← 收集需要更新的行                │
-│  6. doUpdate(this, session, table, rows)  ← 批量执行更新        │
+│        → rows.addRow(newRow)  ← 收集需要更新的行                 │
+│  6. doUpdate(this, session, table, rows)  ← 批量执行更新         │
 │     └ 对每个旧行:                                                │
 │       MVTable.updateRow(session, oldRow, newRow)                 │
-│       [MVTable.java:535]                                        │
+│       [MVTable.java:535]                                         │
 │       → 对每个索引:                                              │
-│         index.update(session, oldRow, newRow)                   │
-│         → remove(oldRow) + add(newRow)                          │
-│  7. table.fire(session, Trigger.UPDATE, false) ← AFTER 触发器   │
+│         index.update(session, oldRow, newRow)                    │
+│         → remove(oldRow) + add(newRow)                           │
+│  7. table.fire(session, Trigger.UPDATE, false) ← AFTER 触发器    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:Collect-8a29930f -->
+<!-- 围栏 ch4-5:Collect-d53899c0 -->
   阶段 1: 收集 (Collect)
   ┌─────────────────────────────────────────────┐
-  │ startQuery → reset → lock(WRITE_LOCK)      │
+  │ startQuery → reset → lock(WRITE_LOCK)       │
   │ while nextRow():                            │
   │   lockAndRecheckCondition()                 │
   │   prepareUpdate() → compute new values      │
@@ -2861,6 +2863,7 @@ private long insertRows() {
 
 ```text
 <!-- 围栏 ch4-5:5-11 -->
+<!-- 示意：5.3.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.3.2 核心逻辑阐述
 
   ┌────────────┐
@@ -2924,18 +2927,18 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
   更新前:
   Row (id=1, key=100, version=3)
   ┌─────┬──────┬──────┬──────┐
-  │ id  │ name │ age  │ ver │
+  │ id  │ name │ age  │ ver  │
   ├─────┼──────┼──────┼──────┤
-  │ 1   │ Bob  │ 30   │  3  │
+  │ 1   │ Bob  │ 30   │  3   │
   └─────┴──────┴──────┴──────┘
 
   UPDATE t SET age=31 WHERE id=1
 
   Row (id=1, key=100, version=4)
   ┌─────┬──────┬──────┬──────┐
-  │ id  │ name │ age  │ ver │
+  │ id  │ name │ age  │ ver  │
   ├─────┼──────┼──────┼──────┤
-  │ 1   │ Bob  │ 31   │  4  │
+  │ 1   │ Bob  │ 31   │  4   │
   └─────┴──────┴──────┴──────┘
   key 保持不变, version 递增
 ```
@@ -2996,7 +2999,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 省略：updateRow 自身与它的局部变量 savepoint
   主索引 (Primary Index):
   ┌──────────────────────────────────┐
-  │ 直接 PUT(key, newRow)           │
+  │ 直接 PUT(key, newRow)            │
   │ key = 行 ID (保持不变)           │
   │ → TransactionMap.put()           │
   │ → VersionedValue 替换            │
@@ -3005,8 +3008,8 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
   ┌──────────────────────────────────┐
   │ 先 remove 旧索引条目             │
   │ 再 add 新索引条目                │
-  │ 因为索引列值可能改变              │
-  │ 例: age 30→31, 索引位置变化     │
+  │ 因为索引列值可能改变             │
+  │ 例: age 30→31, 索引位置变化      │
   └──────────────────────────────────┘
 ```
 
@@ -3027,8 +3030,8 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 <!-- 围栏 ch4-5:5-15 -->
 <!-- 示意：DELETE 从 JDBC 入口到 MVTable.removeRow 的路径与逆序删索引的顺序（步骤为归纳） -->
 ┌──────────────┐     ┌──────────────────────┐     ┌───────────────────┐
-│ JDBC Client │────→│  JdbcPreparedStatement│────→│  Command          │
-│             │     │  .executeUpdate()     │     │  .executeUpdate() │
+│ JDBC Client  │────→│ JdbcPreparedStatement│────→│  Command          │
+│              │     │  .executeUpdate()    │     │  .executeUpdate() │
 └──────────────┘     └──────────────────────┘     └─────────┬─────────┘
                                                              │
                                                              ▼
@@ -3036,30 +3039,30 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 │  Delete.update()  [Delete.java:41]                               │
 │  Delete extends FilteredDataChangeStatement                      │
 │                                                                  │
-│  1. targetTableFilter.startQuery(session)                       │
-│  2. targetTableFilter.reset()                                   │
-│  3. table.fire(session, Trigger.DELETE, true) ← BEFORE 触发器   │
-│  4. table.lock(session, Table.WRITE_LOCK)                       │
-│  5. 逐行迭代: while (nextRow(limitRows, count))                 │
-│     a. Row row = lockAndRecheckCondition()  ← 检查 WHERE        │
-│     b. rows.addRow(row)  ← 收集需要删除的行                     │
-│  6. table.removeRow(session, row)  ← 批量执行删除               │
-│     └ 对每行: MVTable.removeRow(session, row)                   │
-│       [MVTable.java:480]                                        │
+│  1. targetTableFilter.startQuery(session)                        │
+│  2. targetTableFilter.reset()                                    │
+│  3. table.fire(session, Trigger.DELETE, true) ← BEFORE 触发器    │
+│  4. table.lock(session, Table.WRITE_LOCK)                        │
+│  5. 逐行迭代: while (nextRow(limitRows, count))                  │
+│     a. Row row = lockAndRecheckCondition()  ← 检查 WHERE         │
+│     b. rows.addRow(row)  ← 收集需要删除的行                      │
+│  6. table.removeRow(session, row)  ← 批量执行删除                │
+│     └ 对每行: MVTable.removeRow(session, row)                    │
+│       [MVTable.java:480]                                         │
 │       → 逆序遍历索引:                                            │
-│         for (int i = indexes.size()-1; i >= 0; i--)             │
-│           index.remove(session, row)                            │
-│         → MVPrimaryIndex.remove() → TransactionMap.remove()     │
-│         → MVSecondaryIndex[i].remove()                          │
+│         for (int i = indexes.size()-1; i >= 0; i--)              │
+│           index.remove(session, row)                             │
+│         → MVPrimaryIndex.remove() → TransactionMap.remove()      │
+│         → MVSecondaryIndex[i].remove()                           │
 │       → 行在 MVMap 中标记为删除 (不立即回收空间)                 │
-│  7. table.fire(session, Trigger.DELETE, false) ← AFTER 触发器   │
+│  7. table.fire(session, Trigger.DELETE, false) ← AFTER 触发器    │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:Collect-dbae3137 -->
+<!-- 围栏 ch4-5:Collect-0805af80 -->
   阶段 1: 收集 (Collect)
   ┌─────────────────────────────────────────────┐
-  │ startQuery → reset → lock(WRITE_LOCK)      │
+  │ startQuery → reset → lock(WRITE_LOCK)       │
   │ while nextRow():                            │
   │   lockAndRecheckCondition()                 │
   │   rows.addRow(row)                          │
@@ -3083,6 +3086,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 ```text
 <!-- 围栏 ch4-5:5-16 -->
+<!-- 示意：5.4.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.4.2 核心逻辑阐述
 
   ┌────────────┐
@@ -3178,10 +3182,10 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
   │ MVTable.removeRow(session, row)    │
   │                                    │
   │  逆向遍历索引:                     │
-  │  for (i = lastIndex; i >= 0; i--) │
-  │    index.remove(session, row)     │
-  │  registerTableAsUpdated()         │
-  │  analyzeIfRequired()              │
+  │  for (i = lastIndex; i >= 0; i--)  │
+  │    index.remove(session, row)      │
+  │  registerTableAsUpdated()          │
+  │  analyzeIfRequired()               │
   └──────────┬─────────────────────────┘
              ▼
   ┌────────────────────────────────────┐
@@ -3212,21 +3216,21 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
      │
      ▼
   ┌────────────────────────────────────┐
-  │ TransactionMap.remove(key)        │
+  │ TransactionMap.remove(key)         │
   │ VersionedValue 标记为已删除        │
   │ (逻辑删除, 空间未回收)             │
   └────────────────────────────────────┘
      │
      ▼ (等待 compact 触发)
   ┌────────────────────────────────────┐
-  │ MVStore compact 阶段:             │
-  │ Chunk 扫描 → 识别已删除 page      │
-  │ 跳过已删除数据 → 不写入新 Chunk   │
+  │ MVStore compact 阶段:              │
+  │ Chunk 扫描 → 识别已删除 page       │
+  │ 跳过已删除数据 → 不写入新 Chunk    │
   └────────────────────────────────────┘
      │
      ▼
   ┌────────────────────────────────────┐
-  │ 旧 Chunk 释放 → FreeSpaceBitSet  │
+  │ 旧 Chunk 释放 → FreeSpaceBitSet    │
   │ 空间可被新写入重用                 │
   └────────────────────────────────────┘
 ```
@@ -3268,7 +3272,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update()                                     │
 │    → session.commit(false)                                       │
-│      → SessionLocal.commit(boolean ddl)  [SessionLocal.java:686]│
+│      → SessionLocal.commit(boolean ddl)  [SessionLocal.java:686] │
 └──────────────────────────────────────────────────────────────────┘
                            │
                            ▼
@@ -3288,7 +3292,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  TransactionStore.commit(Transaction t, boolean recovery)         │
+│  TransactionStore.commit(Transaction t, boolean recovery)        │
 │  [TransactionStore.java:579]                                     │
 │                                                                  │
 │  1. flipCommittingTransactionsBit(txId, true)                    │
@@ -3297,28 +3301,28 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 │  2. t.notifyAllWaitingTransactions()  ← 唤醒等待该事务的线程     │
 │                                                                  │
 │  3. markUndoLogAsCommitted(txId, version)                        │
-│     └ 将 undo log map 名称从 ".undoLog.3" → ".undoLog-3"        │
+│     └ 将 undo log map 名称从 ".undoLog.3" → ".undoLog-3"         │
 │       (点号改为短横线, 持久化标记提交)                           │
 │                                                                  │
 │  4. 创建 CommitDecisionMaker                                     │
 │                                                                  │
 │  5. 遍历 undo log: while (cursor.hasNext())                      │
-│     a. 读取 undoKey → Record(mapId, key, oldValue)              │
-│     b. 打开目标 map: map = openMap(mapId)                       │
+│     a. 读取 undoKey → Record(mapId, key, oldValue)               │
+│     b. 打开目标 map: map = openMap(mapId)                        │
 │     c. map.operate(key, null, commitDecisionMaker)               │
-│        └ CommitDecisionMaker.decide()                           │
+│        └ CommitDecisionMaker.decide()                            │
 │          → 设置 VersionedValue.operationId = NO_OPERATION_ID     │
 │          → oldValue 变成 committedValue                          │
 │          → 事务内写入的 newValue 变成可读                        │
 │                                                                  │
-│  6. undoLog.clear()  ← 清除 undo log                            │
+│  6. undoLog.clear()  ← 清除 undo log                             │
 │                                                                  │
 │  7. flipCommittingTransactionsBit(txId, false)                   │
 │     └ 清除"提交中"标记                                           │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:Session-0278ef0d -->
+<!-- 围栏 ch4-5:Session-5c5dda62 -->
 ┌────────────────────────────────────────────────────────────┐
   │  Session Layer: SessionLocal.commit()                     │
   │  ┌──────────────────────────────────────────────────────┐ │
@@ -3334,14 +3338,14 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
                              ▼
   ┌────────────────────────────────────────────────────────────┐
   │  Transaction Layer: TransactionStore.commit()              │
-  │  ┌──────────────────────────────────────────────────────┐ │
-  │  │ flipCommittingTransactionsBit(bit, true)             │ │
-  │  │ notifyAllWaitingTransactions()                       │ │
-  │  │ markUndoLogAsCommitted()                             │ │
-  │  │ iterate undoLog → CommitDecisionMaker                │ │
-  │  │ undoLog.clear()                                      │ │
-  │  │ flipCommittingTransactionsBit(bit, false)            │ │
-  │  └──────────────────────────────────────────────────────┘ │
+  │  ┌──────────────────────────────────────────────────────┐  │
+  │  │ flipCommittingTransactionsBit(bit, true)             │  │
+  │  │ notifyAllWaitingTransactions()                       │  │
+  │  │ markUndoLogAsCommitted()                             │  │
+  │  │ iterate undoLog → CommitDecisionMaker                │  │
+  │  │ undoLog.clear()                                      │  │
+  │  │ flipCommittingTransactionsBit(bit, false)            │  │
+  │  └──────────────────────────────────────────────────────┘  │
   └────────────────────────────────────────────────────────────┘
 ```
 
@@ -3377,19 +3381,19 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
   → 直接返回 currentValue
 ```
 ```text
-<!-- 围栏 ch4-5:operationId-0d9cd5cb -->
+<!-- 围栏 ch4-5:operationId-6fd2d9e7 -->
   ┌──────────────────────────────────┐
-  │ operationId = (tx<<40)|logId    │ ← 标识修改者
-  │ committedValue = "old_value"    │ ← 全局已提交版本
-  │ currentValue  = "new_value"     │ ← 本事务写入
+  │ operationId = (tx<<40)|logId     │ ← 标识修改者
+  │ committedValue = "old_value"     │ ← 全局已提交版本
+  │ currentValue  = "new_value"      │ ← 本事务写入
   └──────────────┬───────────────────┘
                  │ 提交
                  ▼
   状态 B (已提交)
   ┌──────────────────────────────────┐
-  │ operationId = NO_OPERATION_ID   │ ← 已清除
-  │ committedValue = "new_value"    │ ← old→new 已提升
-  │ currentValue  = "new_value"     │ ← 未变
+  │ operationId = NO_OPERATION_ID    │ ← 已清除
+  │ committedValue = "new_value"     │ ← old→new 已提升
+  │ currentValue  = "new_value"      │ ← 未变
   └──────────────────────────────────┘
                  │ 其他事务读取
                  ▼
@@ -3406,14 +3410,14 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 <!-- 示意：VersionedValue 的字段与 Tx2 按 operationId 分四种情况选值的规则（规则为归纳） -->
   ┌────────────────────────────────────────────┐
   │ VersionedValue {                           │
-  │   operationId = (Tx1<<40)|0               │
+  │   operationId = (Tx1<<40)|0                │
   │   committedValue = "old"                   │
   │   currentValue = "new"                     │
   │ }                                          │
   │                                            │
   │ 规则:                                      │
   │ Tx2 检查 operationId:                      │
-  │   ├─ NO_OPERATION_ID → currentValue (已提交)│
+  │  ├─ NO_OPERATION_ID → currentValue (已提交)│
   │   ├─ Tx2 自己的 ID → currentValue (可见)   │
   │   ├─ 其他事务, not committing → committed  │
   │   └─ 其他事务, committing → currentValue   │
@@ -3506,15 +3510,15 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 <!-- 示意：从 SessionLocal.rollback 到 RollbackDecisionMaker 的调用链与恢复动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  TransactionCommand.update() → session.rollback()                │
-│    → SessionLocal.rollback()  [SessionLocal.java:815]           │
+│    → SessionLocal.rollback()  [SessionLocal.java:815]            │
 └──────────────────────────────────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │  SessionLocal.rollback():                                        │
 │  1. beforeCommitOrRollback()                                     │
-│  2. rollbackTo(null) → tx.rollback()                            │
-│     └ → 回滚所有变更 (savepoint = null → logIndex = 0)          │
+│  2. rollbackTo(null) → tx.rollback()                             │
+│     └ → 回滚所有变更 (savepoint = null → logIndex = 0)           │
 │  3. idsToRelease = null                                          │
 │  4. cleanTempTables(false)                                       │
 │  5. endTransaction()                                             │
@@ -3526,11 +3530,11 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 │                                                                  │
 │  1. markTransactionEnd()                                         │
 │  2. setStatus(STATUS_ROLLED_BACK)  ← 标记事务状态                │
-│  3. if (logId > 0): 存在需要回滚的变更:                         │
+│  3. if (logId > 0): 存在需要回滚的变更:                          │
 │     store.rollbackTo(this, logId, 0)                             │
 │     └ TransactionStore.rollbackTo(t, maxLogId, toLogId)          │
 │       [TransactionStore.java:824]                                │
-│  4. close(hasChanges, ex)  ← 关闭事务                           │
+│  4. close(hasChanges, ex)  ← 关闭事务                            │
 └──────────────────────────────────────────────────────────────────┘
                            │
                            ▼
@@ -3539,31 +3543,31 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 │  [TransactionStore.java:824-833]                                 │
 │                                                                  │
 │  // 逆序遍历 undo log (从最新到最旧)                             │
-│  for (long logId = maxLogId - 1; logId >= toLogId; logId--) {   │
-│      Long undoKey = getOperationId(transactionId, logId);       │
-│      undoLog.operate(undoKey, null, decisionMaker);             │
+│  for (long logId = maxLogId - 1; logId >= toLogId; logId--) {    │
+│      Long undoKey = getOperationId(transactionId, logId);        │
+│      undoLog.operate(undoKey, null, decisionMaker);              │
 │  }                                                               │
 │                                                                  │
-│  RollbackDecisionMaker.decide()  [RollbackDecisionMaker.java:35]│
+│  RollbackDecisionMaker.decide()  [RollbackDecisionMaker.java:35] │
 │                                                                  │
 │  对每条 undo log 记录:                                           │
 │  1. 读取 Record(mapId, key, oldValue)                            │
-│  2. 打开目标 map: map = store.openMap(mapId)                    │
-│  3. 检查 oldValue:                                              │
-│     └ if oldValue == null: map.operate(key, null, REMOVE)       │
+│  2. 打开目标 map: map = store.openMap(mapId)                     │
+│  3. 检查 oldValue:                                               │
+│     └ if oldValue == null: map.operate(key, null, REMOVE)        │
 │                          ← 原为 INSERT: 删除                     │
 │     └ else: map.operate(key, oldValue, PUT)                      │
-│                          ← 原为 UPDATE: 恢复旧值                  │
+│                          ← 原为 UPDATE: 恢复旧值                 │
 │  4. 从 undo log 中删除该条目                                     │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:Session-8404eb12 -->
+<!-- 围栏 ch4-5:Session-a003e4bf -->
 ┌────────────────────────────────────────────────────────────┐
   │  Session Layer: SessionLocal.rollback()                   │
   │  ┌──────────────────────────────────────────────────────┐ │
   │  │ beforeCommitOrRollback()                             │ │
-  │  │ rollbackTo(null) ← 回滚全部                         │ │
+  │  │ rollbackTo(null) ← 回滚全部                          │ │
   │  │ cleanTempTables(false)                               │ │
   │  │ endTransaction()                                     │ │
   │  └──────────────────────────────────────────────────────┘ │
@@ -3572,22 +3576,22 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
                              ▼
   ┌────────────────────────────────────────────────────────────┐
   │  Transaction Layer: Transaction.rollback()                 │
-  │  ┌──────────────────────────────────────────────────────┐ │
-  │  │ markTransactionEnd()                                 │ │
-  │  │ setStatus(ROLLED_BACK)                               │ │
-  │  │ store.rollbackTo(this, maxLogId, 0)                  │ │
-  │  │ close(hasChanges)                                    │ │
-  │  └──────────────────────────────────────────────────────┘ │
+  │  ┌──────────────────────────────────────────────────────┐  │
+  │  │ markTransactionEnd()                                 │  │
+  │  │ setStatus(ROLLED_BACK)                               │  │
+  │  │ store.rollbackTo(this, maxLogId, 0)                  │  │
+  │  │ close(hasChanges)                                    │  │
+  │  └──────────────────────────────────────────────────────┘  │
   └──────────────────────────┬─────────────────────────────────┘
                              │
                              ▼
   ┌────────────────────────────────────────────────────────────┐
   │  Undo Layer: TransactionStore.rollbackTo()                 │
-  │  ┌──────────────────────────────────────────────────────┐ │
-  │  │ 逆序遍历 undoLog: maxLogId-1 → 0                     │ │
-  │  │ 对每条: 恢复 oldValue 或 REMOVE                      │ │
-  │  │ 删除 undo log 条目                                   │ │
-  │  └──────────────────────────────────────────────────────┘ │
+  │  ┌──────────────────────────────────────────────────────┐  │
+  │  │ 逆序遍历 undoLog: maxLogId-1 → 0                     │  │
+  │  │ 对每条: 恢复 oldValue 或 REMOVE                      │  │
+  │  │ 删除 undo log 条目                                   │  │
+  │  └──────────────────────────────────────────────────────┘  │
   └────────────────────────────────────────────────────────────┘
 ```
 
@@ -3601,14 +3605,14 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
   恢复前:
   ┌────────────────────────────────────────────┐
   │ 旧值 = null (原 INSERT)                    │
-  │ → map.operate(key, null, REMOVE)          │
+  │ → map.operate(key, null, REMOVE)           │
   │ → 删除此行                                 │
   └────────────────────────────────────────────┘
 
   或:
   ┌────────────────────────────────────────────┐
   │ 旧值 = "old_value" (原 UPDATE)             │
-  │ → map.operate(key, oldValue, PUT)         │
+  │ → map.operate(key, oldValue, PUT)          │
   │ → 恢复为旧值                               │
   └────────────────────────────────────────────┘
 
@@ -3625,6 +3629,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 ```text
 <!-- 围栏 ch4-5:5-28 -->
+<!-- 示意：5.6.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.6.2 核心逻辑阐述
 
   ┌────────────┐
@@ -3728,23 +3733,23 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 <!-- 示意：压缩的两条触发路径与 compact、compactMoveChunks 两阶段各自的动作（步骤为归纳） -->
 ┌──────────────────────────────────────────────────────────────────┐
 │  触发条件:                                                       │
-│  ├ 后台线程: FileStore.writeInBackground() → compact()          │
-│  │  [FileStore.java:1937]                                       │
-│  ├ 文件填充率低于阈值: autoCompactFillRate (默认 50%)           │
-│  └ 主动调用: MVStore.compact()                                  │
+│  ├ 后台线程: FileStore.writeInBackground() → compact()           │
+│  │  [FileStore.java:1937]                                        │
+│  ├ 文件填充率低于阈值: autoCompactFillRate (默认 50%)            │
+│  └ 主动调用: MVStore.compact()                                   │
 └──────────────────────────────────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  MVStore.compact()                                              │
-│    → fileStore.compactStore(maxCompactTime)                     │
-│      [FileStore.java:912]                                       │
-│        → compactStore(autoCompactFillRate, maxCompactTime, ...) │
+│  MVStore.compact()                                               │
+│    → fileStore.compactStore(maxCompactTime)                      │
+│      [FileStore.java:912]                                        │
+│        → compactStore(autoCompactFillRate, maxCompactTime, ...)  │
 └──────────────────────────────────────────────────────────────────┘
                            │
                            ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  RandomAccessStore.compactStore()  [RandomAccessStore.java:440] │
+│  RandomAccessStore.compactStore()  [RandomAccessStore.java:440]  │
 │                                                                  │
 │  // 两阶段压缩                                                   │
 │  setRetentionTime(0);   ← 不保留旧版本                           │
@@ -3955,14 +3960,14 @@ int getFillRate() {
 <!-- 示意：两个压缩阶段对文件布局的影响 -->
 压缩前:
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
-│ Chunk1 │  空    │ Chunk2 │  空   │ Chunk3 │  空    │
-│ (30%)  │        │ (40%)  │       │ (90%)  │        │
+│ Chunk1 │  空    │ Chunk2 │  空   │ Chunk3 │  空     │
+│ (30%)  │        │ (40%)  │       │ (90%)  │         │
 └────────┴────────┴────────┴────────┴────────┴────────┘
 
 Phase 1: compact() — 重写低填充率 Chunk
 ┌────────┬────────┬────────┬────────┬────────┬────────┐
-│ Chunk1 │  空    │ Chunk2 │  空   │ Chunk3 │Chunk4  │
-│ (已清) │        │ (已清) │       │ (90%)  │(Ch1+2) │
+│ Chunk1 │  空    │ Chunk2 │  空   │ Chunk3 │Chunk4   │
+│ (已清) │        │ (已清) │       │ (90%)  │(Ch1+2)  │
 └────────┴────────┴────────┴────────┴────────┴────────┘
 
 Phase 2: compactMoveChunks() — 合并 + truncate
@@ -3972,11 +3977,11 @@ Phase 2: compactMoveChunks() — 合并 + truncate
 └────────┴────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:f9e44e2e -->
+<!-- 围栏 ch4-5:5b1dc601 -->
   ┌──────────────────────────────────────────────┐
   │  文件大小: 100 MB                            │
   │  存活数据: 45 MB                             │
-  │  填充率: 45%  (低于阈值, 触发 compact)      │
+  │  填充率: 45%  (低于阈值, 触发 compact)       │
   │  碎片率: 30%                                 │
   └──────────────────────────────────────────────┘
        │
@@ -4038,7 +4043,7 @@ Step 6: 截断文件
   └ truncate(end) → 缩短文件
 ```
 ```text
-<!-- 围栏 ch4-5:Step-28c1d399 -->
+<!-- 围栏 ch4-5:Step-1166ca30 -->
 ┌─────────────────────────────────────────────┐
   │ Step 1: 识别死 Chunk                        │
   │   pageCountLive == 0 → 直接释放             │
@@ -4050,12 +4055,12 @@ Step 6: 截断文件
   └──────────────────┬──────────────────────────┘
                      ▼
   ┌─────────────────────────────────────────────┐
-  │ Step 3: 计算压缩优先级                       │
+  │ Step 3: 计算压缩优先级                      │
   │   f(填充率, 大小, 位置)                     │
   └──────────────────┬──────────────────────────┘
                      ▼
   ┌─────────────────────────────────────────────┐
-  │ Step 4: 重写存活 page → 新 Chunk           │
+  │ Step 4: 重写存活 page → 新 Chunk            │
   └──────────────────┬──────────────────────────┘
                      ▼
   ┌─────────────────────────────────────────────┐
@@ -4077,11 +4082,11 @@ Step 6: 截断文件
 <!-- 示意：四个 Chunk 的填充率、大小与压缩优先级，以及三项权重占比（权重为编者给出） -->
   低填充率 + 大 Chunk = 高优先级
   ┌─────┬──────┬──────────┬────────┐
-  │Chunk│填充率 │ 大小(MB) │优先级  │
+  │Chunk│填充率 │ 大小(MB) │优先级 │
   ├─────┼──────┼──────────┼────────┤
-  │  A  │ 20%  │  100     │ 高 ⬆  │
-  │  B  │ 30%  │   50     │ 中    │
-  │  C  │ 45%  │   30     │ 低    │
+  │  A  │ 20%  │  100     │ 高 ⬆   │
+  │  B  │ 30%  │   50     │ 中     │
+  │  C  │ 45%  │   30     │ 低     │
   │  D  │ 90%  │   10     │ 不压缩 │
   └─────┴──────┴──────────┴────────┘
 
@@ -4100,6 +4105,7 @@ Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chun
 
 ```text
 <!-- 围栏 ch4-5:5-39 -->
+<!-- 示意：5.8.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
 本节速览：5.8.2 核心逻辑阐述
 
   ┌────────────┐
@@ -4171,7 +4177,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 
   │ 策略             │ 条件                │ 操作               │
   ├──────────────────┼─────────────────────┼────────────────────┤
   │ compactMoveChunks│ 文件碎片化          │ 移动 Chunk 到      │
-  │                  │ + 文件填充率低      │ 文件尾部, truncate│
+  │                  │ + 文件填充率低      │ 文件尾部, truncate │
   ├──────────────────┼─────────────────────┼────────────────────┤
   │ rewriteChunks    │ Chunk 填充率低      │ 重写低填充率       │
   │                  │                     │ Chunk, 释放旧空间  │
@@ -4202,17 +4208,17 @@ TransactionMap.get(key)
        │
        ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│  useSnapshot()  [TransactionMap.java:560]                       │
+│  useSnapshot()  [TransactionMap.java:560]                        │
 │                                                                  │
 │  // 获取一致的 (RootReference + committingTransactions) 快照     │
-│  // 自旋等待直到两个变量的读取一致                              │
+│  // 自旋等待直到两个变量的读取一致                               │
 │                                                                  │
 │  while (true) {                                                  │
-│      VersionedBitSet prev = committingTransactions;             │
+│      VersionedBitSet prev = committingTransactions;              │
 │      RootReference root = map.getRoot();                         │
 │      committingTransactions = holder.get();                      │
 │      if (committingTransactions == prev) {                       │
-│          return snapshotConsumer.apply(root, ct.bits);          │
+│          return snapshotConsumer.apply(root, ct.bits);           │
 │      }                                                           │
 │  }                                                               │
 └──────────────────────────────────────────────────────────────────┘
@@ -4222,14 +4228,14 @@ TransactionMap.get(key)
 │  getFromSnapshot(rootRef, committingTransactions, key)           │
 │  [TransactionMap.java:493]                                       │
 │                                                                  │
-│  1. VersionedValue data = map.get(root, key)  ← B-Tree 查找     │
+│  1. VersionedValue data = map.get(root, key)  ← B-Tree 查找      │
 │     └ MVMap.get() → Page.get() → 二分查找降序到叶子节点          │
 │                                                                  │
 │  2. if (data == null) → return null  (键不存在)                  │
 │                                                                  │
 │  3. long id = data.getOperationId()                              │
 │     if (id == NO_OPERATION_ID) → return data.getCurrentValue()   │
-│     └ 已提交: 直接返回当前值                                      │
+│     └ 已提交: 直接返回当前值                                     │
 │                                                                  │
 │  4. int tx = TransactionStore.getTransactionId(id)               │
 │     if (tx == this.transaction.transactionId)                    │
@@ -4238,28 +4244,28 @@ TransactionMap.get(key)
 │  5. if (!BitSetHelper.get(committingTransactions, tx))           │
 │       → return data.getCommittedValue()  ← 其他事务未提交: 不可见│
 │                                                                  │
-│  6. return data.getCurrentValue()  ← 已提交: 可见               │
+│  6. return data.getCurrentValue()  ← 已提交: 可见                │
 └──────────────────────────────────────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:useSnapshot-97e54816 -->
+<!-- 围栏 ch4-5:useSnapshot-0248ee1b -->
        │
        ▼
   ┌──────────────────────────────────┐
   │ useSnapshot()                    │
-  │ 自旋: 获取一致的 (root + CT)    │
+  │ 自旋: 获取一致的 (root + CT)     │
   └──────────────┬───────────────────┘
                  ▼
   ┌──────────────────────────────────┐
-  │ getFromSnapshot(root, CT, key)  │
-  │   data = map.get(root, key)     │
-  │   → B-Tree 二分查找             │
+  │ getFromSnapshot(root, CT, key)   │
+  │   data = map.get(root, key)      │
+  │   → B-Tree 二分查找              │
   └──────────────┬───────────────────┘
                  ▼
   ┌──────────────────────────────────┐
   │ data == null?                    │
-  │   YES → return null (键不存在)  │
-  │   NO  → 检查 operationId        │
+  │   YES → return null (键不存在)   │
+  │   NO  → 检查 operationId         │
   └──────────────┬───────────────────┘
                  ▼
        ┌── NO_OPERATION_ID ───┐
@@ -4342,20 +4348,20 @@ MVCC 的可见性判定由这四张图共同刻画：如图 5-42 所示的判断
                  ▼
   ┌─────────────────────────────────────┐
   │ operationId == NO_OPERATION_ID?     │
-  │ YES → currentValue (已提交)          │
+  │ YES → currentValue (已提交)         │
   └──────────────┬──────────────────────┘
                  │ NO
                  ▼
   ┌─────────────────────────────────────┐
   │ 属于当前事务?                       │
-  │ YES → currentValue (自身修改可见)    │
+  │ YES → currentValue (自身修改可见)   │
   └──────────────┬──────────────────────┘
                  │ NO
                  ▼
   ┌─────────────────────────────────────┐
-  │ 其他事务, in committing?           │
+  │ 其他事务, in committing?            │
   │ YES → currentValue (已提交)         │
-  │ NO  → committedValue (未提交, 隐藏)│
+  │ NO  → committedValue (未提交, 隐藏) │
   └─────────────────────────────────────┘
 ```
 
@@ -4374,7 +4380,7 @@ MVCC 的可见性判定由这四张图共同刻画：如图 5-42 所示的判断
   ┌──────────────┐           ┌──────────────────┐
   │ x=2 (未提交) │           │ Tx2 读到 x=1     │
   │ currentValue │           │ (committedValue) │
-  │ operationId  │           │ Tx1 未提交        │
+  │ operationId  │           │ Tx1 未提交       │
   │ = (1<<40)|0  │           │ 对 Tx2 不可见    │
   └──────────────┘           └──────────────────┘
 
@@ -4417,11 +4423,11 @@ MVMap.get(key)
   └─────────────────────────────────┘
 ```
 ```text
-<!-- 围栏 ch4-5:Page-905a43e9 -->
+<!-- 围栏 ch4-5:Page-0073f828 -->
   ┌─────────────────────────────────────────────┐
   │ 根 Page (内部节点):                         │
   │ keys=[10, 30, 50, 80]                       │
-  │ children=[P0, P1, P2, P3, P4]              │
+  │ children=[P0, P1, P2, P3, P4]               │
   │ binarySearch(42) → 插入位置在 30-50 之间    │
   │ → 进入 child[2]                             │
   └──────────────────┬──────────────────────────┘
@@ -4438,7 +4444,7 @@ MVMap.get(key)
   │ 叶子 Page (键值存储):                       │
   │ keys=[41, 42, 43]                           │
   │ values=[v41, v42, v43]                      │
-  │ binarySearch(42) → 找到 → return v42       │
+  │ binarySearch(42) → 找到 → return v42        │
   └─────────────────────────────────────────────┘
 ```
 
@@ -4467,13 +4473,13 @@ MVMap.get(key)
          ▼
   ┌─ Internal Page ───────────────────────────┐
   │  keys: [35, 40, 45]                       │
-  │  children: [P0, P1, P2, P3]              │
+  │  children: [P0, P1, P2, P3]               │
   └──────┬────────────────────────────────────┘
          │ child[2]
          ▼
   ┌─ Leaf Page ───────────────────────────────┐
-  │  keys: [41, 42, 43]                      │
-  │  values: [v41, v42, v43]                 │
+  │  keys: [41, 42, 43]                       │
+  │  values: [v41, v42, v43]                  │
   │  isLeaf = true                            │
   └───────────────────────────────────────────┘
 ```
@@ -4509,28 +4515,28 @@ MVSecondaryIndex.find(session, searchRow)
   → indexMap.map.get(key)    ← 二级索引读取
   → 获取主键后回表查询主索引
 ```text
-<!-- 围栏 ch4-5:JDBC-20d33b60 -->
+<!-- 围栏 ch4-5:JDBC-71e271d3 -->
 ┌────────────────────────────────────────────┐
   │  JDBC 层                                  │
   │  JdbcResultSet.next()                     │
   └────────────────┬───────────────────────────┘
                    ▼
   ┌────────────────────────────────────────────┐
-  │  Result 层                                │
-  │  LocalResult.next()                       │
+  │  Result 层                                 │
+  │  LocalResult.next()                        │
   │  (从内存结果读取)                          │
   └────────────────┬───────────────────────────┘
                    ▼
   ┌────────────────────────────────────────────┐
-  │  TransactionMap 层 (MVCC)                 │
-  │  TransactionMap.get(key)                  │
-  │    ├ useSnapshot()                        │
-  │    └ getFromSnapshot()                    │
+  │  TransactionMap 层 (MVCC)                  │
+  │  TransactionMap.get(key)                   │
+  │    ├ useSnapshot()                         │
+  │    └ getFromSnapshot()                     │
   └────────────────┬───────────────────────────┘
                    ▼
   ┌────────────────────────────────────────────┐
-  │  MVMap 层 (B-Tree)                        │
-  │  MVMap.get(root, key)                     │
+  │  MVMap 层 (B-Tree)                         │
+  │  MVMap.get(root, key)                      │
   │    └ Page.get(key) → 二分查找 + 递归       │
   └────────────────────────────────────────────┘
 ```
@@ -4545,18 +4551,18 @@ MVSecondaryIndex.find(session, searchRow)
   主索引读 (MVPrimaryIndex.find):
   ┌────────────────────────────────────────┐
   │ dataMap.map.get(key)                   │
-  │   → TransactionMap.get(key)           │
-  │     → useSnapshot()                   │
-  │     → getFromSnapshot()               │
-  │     → MVMap.get()                     │
+  │   → TransactionMap.get(key)            │
+  │     → useSnapshot()                    │
+  │     → getFromSnapshot()                │
+  │     → MVMap.get()                      │
   │     → 直接返回行数据                   │
   └────────────────────────────────────────┘
 
   ┌────────────────────────────────────────┐
   │ indexMap.map.get(key)                  │
-  │   → 获取主键 (PK)                     │
-  │   → 回表: primaryIndex.find(PK)       │
-  │     → dataMap.map.get(PK)             │
+  │   → 获取主键 (PK)                      │
+  │   → 回表: primaryIndex.find(PK)        │
+  │     → dataMap.map.get(PK)              │
   │     → MVCC 可见性检查                  │
   │     → 返回完整行数据                   │
   └────────────────────────────────────────┘
@@ -4587,20 +4593,20 @@ MVSecondaryIndex.find(session, searchRow)
 }
 ```
 ```text
-<!-- 围栏 ch4-5:prevCT-ecaa620d -->
+<!-- 围栏 ch4-5:prevCT-a7584978 -->
        │
        ▼
   ┌──────────────────────────────────────┐
-  │ 初始: CT = holder.get()             │
+  │ 初始: CT = holder.get()              │
   └──────────────┬───────────────────────┘
                  ▼
        ┌── 循环开始 ──┐
        │              │
        ▼              │
   ┌──────────────────────┐              │
-  │ prevCT = CT         │              │
-  │ root = getRoot()    │              │
-  │ CT = holder.get()   │              │
+  │ prevCT = CT          │              │
+  │ root = getRoot()     │              │
+  │ CT = holder.get()    │              │
   └──────────┬───────────┘              │
              │                          │
       prevCT == CT?                    │
@@ -4609,7 +4615,7 @@ MVSecondaryIndex.find(session, searchRow)
          ▼
   ┌──────────────────────┐
   │ 返回一致的快照       │
-  │ (root, CT.bits)     │
+  │ (root, CT.bits)      │
   └──────────────────────┘
 ```
 
