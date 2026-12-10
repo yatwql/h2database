@@ -112,7 +112,7 @@
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（三千余条用例），每次提交跑；耗时以 `check_runner.py --estimate` 的实测为准 |
+| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（四千余条用例），每次提交跑；耗时以 `check_runner.py --estimate` 的实测为准 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
 | `check-quick.sh` / `.ps1` | 只判当前 diff 能坏什么（~3 秒）：改着东西时最便宜的一道 |
@@ -292,6 +292,14 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `style_schema.py` | `style.json` 结构合法性（文档/配置分离） | ● |
 | `config_schema.py` | 配置键登记（未登记键、无读者行、同键两文件） | ● |
 | `content_depth.py` | 前向引用、术语覆盖、摘录新鲜度、练习指向 | ● |
+| `content_contract.py` | 手稿契约：图号顺序、图注与图源、引用形式（只认 `如图 X-M 所示`）与引用覆盖 | ● |
+| `content_volume.py` | 内容量与交付体积下限，按基线棘轮（`--update-baseline`） | ● |
+| `figure_facts.py` | 图的内容保真：声明的成员在图内或 `省略：` 行、区间与图相关（`--require-provenance`、`--update-baseline`） | ● |
+| `figure_members.py` | 图里点名的标识符在源码树里存在吗：窄判据默认只报；`--wide --gate` 是宽判据棘轮（`--update-baseline`） | ● |
+| `comprehension.py` | 读者侧代理指标与棘轮（`--check`、`--update-baseline`） | ● |
+| `stability.py` | 产物形状（页数/字节/字数/汉字数）与上次接受的构建比对（`--update-baseline`） | ● |
+| `plan_coverage.py` | 计划项齐备、编号唯一、「在办」数字与实际一致、台账状态不矛盾 | ● |
+| `doc_archive.py` | 已发布版本的归档布局与索引 | ● |
 | `source_refs.py` | 源码坐标与符号是否仍然有效（`--suggest`、`--update-baseline`、`--baseline`） | ● |
 | `version_consistency.py` | 工具/源码/文档三版本一致 | ● |
 | `check_architecture.py` | 分层、依赖矩阵、渠道纯净、命名、docstring | ● |
@@ -315,7 +323,9 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 
 报告类不是门禁，不进 `make.py check`：`scorecard.py`（六维评分汇总）、
 `prose_quality.py`（文风度量）、`book_quality.py`（质量度量）、`review_packet.py`
-（失败集合）、`failure_extract.py`（从日志提取失败项）。
+（失败集合）、`failure_extract.py`（从日志提取失败项）、`compare.py`（两版对比）、
+`pdf_invariants.py`（PDF 不变式读数）、`epub_diff.py`（EPUB 对比）、
+`font_coverage.py`（候选字体覆盖）、`pdf_metrics.py`（版式度量）。
 
 ## 9. 交付渲染 `src/python/render/`
 
