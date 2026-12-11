@@ -65,27 +65,27 @@
 **算力**：轻（工具链）——一个 `manuscript/` 下的命令 + 一个每文件棘轮；剩下的存量由同一条命令批量跑。
 **状态**：待办。
 
-**现状**：`plan-54` 的 4488 行已经手工批到 2931 行，靠的是每轮临时写在 `data/tmp/` 的脚本（最近的驱动是 `relayout2.py`）；每换一章就重写一次，且没有门禁阻止新图再画歪。检查侧已有读数（`readability` 的「墙体错列」），但按 `rf-268` 的决定只报数、不入棘轮。
+**现状**：全书框线列对齐已清零（`readability` 的「墙体错列」读作 0 行），但清零靠的是每轮临时写在 `data/tmp/` 的脚本，每换一章重写一次；没有工具、也没有门禁阻止新图再画歪——该读数只报数、不入棘轮。
 
 **动作**：把临时驱动提升为 `manuscript/align_boxes.py`：按框顶边定列、整框重排（只动空白、CJK 记 2 列），支持 `--chapter`、`--check`（只报）、`--write`；「格内文字比顶边宽」的围栏跳过并列出，交给 `plan-54` 已定的宽度批法。然后把 `readability` 的该读数接成每文件棘轮（`baselines/` 增一份，只许降），使 `plan-54` 的余量一次跑完、且新图不会再涨。
 
 **验收**：`align_boxes.py --check` 与 `readability` 读数一致；`--write` 后同一章读数为 0 且 `git diff -w` 为空；棘轮在读数上涨时判红、下降时提示收紧；`plan-54` 的剩余章节可由一条命令批量处理。
 
-**前置**：`plan-54` 已定的批法与规则（宽度批法表在它的事实位目录里）。
+**前置**：宽度批法规则（先借同行富余、再加宽单框、再整图加宽，标识符不缩写）。
 
 **事实位**：`docs/plan/box-alignment/`、`manuscript/align_boxes.py`、`audit/readability.py`、`books/<书标识>/baselines/`。
 
 #### `plan-56` 图注从图体内容派生，做图与写注不再分两次写
-**算力**：轻（工具链）——一个派生命令 + 生成环节的一次接线；存量由 `rf-283` 的逐张定锦清。
+**算力**：轻（工具链）——一个派生命令 + 生成环节的一次接线；存量由 `rf-283` 的逐张定锚清。
 **状态**：待办。
 
-**现状**：图注与图体是两行各自手写的文字，谁也不知道对方写了什么。空模板时期图体为空，两者不同指也看不出来；`rf-282` 把图体重画成真内容后，全书 124 张图注与自己图体没有交集、却与相邻一张的图体吻合（读数与口径在 `rf-283`）。现在的生成环节（`manuscript/diagram_assets.py`、`manuscript/figure_provenance.py`）只管围栏与资产，不碰图注；`audit/captions.py` 也只判图注自身的字面（长短、动词、模糊后缀）。
+**现状**：图注与图体是两行各自手写的文字，谁也不知道对方写了什么——全书 121 张图注与自己图体没有交集、却与相邻一张的图体吻合（口径在 `rf-283`）。生成环节（`manuscript/diagram_assets.py`、`manuscript/figure_provenance.py`）只管围栏与资产，不碰图注；检查环节的 `TOPIC` 判据能抓住错位，但只能事后抓。
 
 **动作**：把图注变成图体内容的派生量——① `manuscript/figures.py` 增 `--derive-caption`：读该围栏的 `示意：`／`源：` 行与小节标题，输出一条图注草案（不自动写回，由人确认）；② 作图环节（`diagram_assets --regenerate` 与脚手架）在写出资产时同时输出「图体第一行主题 + 建议图注」，两者同源；③ `rf-283` 的 `TOPIC` 判据在未确认的派生结果上不报红，手写图注一律报。
 
-**验收**：`--derive-caption` 对 `rf-283` 定锦后的图能给出与现有图注同义的草案；新画的图若图注与图体不同指，提交时即被 `captions` 的 `TOPIC` 判据拦住；删去派生路径时门禁不报错（回到了手写）。
+**验收**：`--derive-caption` 对 `rf-283` 定锚后的图能给出与现有图注同义的草案；新画的图若图注与图体不同指，提交时即被 `captions` 的 `TOPIC` 判据拦住；删去派生路径时门禁不报错（回到了手写）。
 
-**前置**：**`rf-283`** 的检查侧（`TOPIC` 判据与基线）先落地，否则派生结果没有校验的反面。
+**前置**：无（`rf-283` 的检查侧已落地，`TOPIC` 判据可作派生结果的反面校验）。
 
 **事实位**：`docs/plan/caption-topic/`、`manuscript/figures.py`、`manuscript/diagram_assets.py`、`audit/captions.py`。
 
@@ -109,7 +109,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；`ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB／850 页、印刷版 +1 页（823），`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法（结构重画 vs 逐字矢量化）的铺开规模上限也没定；已落地的确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；试点为 `ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB／850 页、印刷版 +1 页（823），`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围；「四项读数不过就停在试点」的判据见 `design.md` §6.5。
 
@@ -136,7 +136,7 @@
 **算力**：中——只改 `lib/svgfigures.py` 的排版（字体栈、按字数换行、框宽自适应、字重），不动手稿；代价是逐张位图目视核对。
 **状态**：待办。
 
-**现状**：可读性底线已达标（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；与已出版技术书的插图规范仍差在标签：等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分。**但这本书现在 `diagram_form = ascii`，交付链路不读 SVG**：交付 HTML 里 `<img>` 与内联 `<svg>` 都是 0、合并稿图片行 0、`text` 围栏 900，359 个 SVG 资产在 ascii 形态下不参与渲染——本项改完读者看不到任何变化。
+**现状**：可读性底线已达标（近黑文字、灰色 1.2px 框线、单一强调色、`--contrast` 门禁）；与已出版技术书的插图规范仍差在标签：等宽字体、长标签截断到 46 字符、框宽固定、无换行与字重区分。**本书 `diagram_form = ascii`，交付链路不读 SVG**：交付 HTML 里 `<img>` 与内联 `<svg>` 都是 0、合并稿图片行 0、`text` 围栏 900，359 个 SVG 资产不参与渲染——本项改完读者看不到变化。
 
 **动作**：标签改无衬线字体栈（`DejaVu Sans` + `Droid Sans Fallback`／`Noto Sans CJK SC`，生成时 `fc-match` 探测并回落报告）；按字数换行、框宽自适应、留白 8px、行距 1.4；父节点加粗、仅主路径用强调色；等宽字体只留给 ASCII 派生图。
 
@@ -150,7 +150,7 @@
 **算力**：中——改的是图的装配链路（引用行与 ASCII 备选分离、构建期注入）＋ manifest 一致性；359 行引用要一次性搬动，牵动 `diagram_assets`／`_mdfigures` 与切换验证。
 **状态**：待办。
 
-**现状**：手稿里有 **359 行** `![…](assets/diagrams/…)`（占 42,347 行的 0.8%、字节的 1.1%，约 28 KB）与 3.2 MB 资产，是为「一行切换」留的（登记在 `rf-211`）。读者看不到它们——ascii 形态下合并稿里的图片行是 0。真正的代价是维护面：每次图号重排或图注改名都要连带改这些行；密度类读数带 0.8% 的噪声。原先写的「重复 16-gram 1957 条几乎都来自这些路径」已不成立：`book_quality` 的 `duplicate_ratio` 现在没有判红。
+**现状**：手稿里有 **359 行** `![…](assets/diagrams/…)`（占 42,347 行的 0.8%、字节的 1.1%，约 28 KB）与 3.2 MB 资产，是为「一行切换」留的。ascii 形态下合并稿里的图片行是 0，读者看不到它们；代价在维护面：每次图号重排或图注改名都要连带改这些行，密度类读数还带 0.8% 的噪声。
 
 **动作**：把图片引用与 ascii 备选体分文件存放（或构建期由 manifest 注入），手稿只留 ascii 围栏；切换形态仍是一行配置。
 
@@ -173,8 +173,8 @@
 | plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
 | plan-42 | 图的重生成：`owned_fence(caption)` 收在 `lib/_mdfigures.py` 一处，`--regenerate [--target] [--form svg\|ascii]` 两形态共用，出处只认图内已有的 `<!-- 源：… -->` | `figure_assets` 与 `--check` 判绿，56 条相关用例；`docs/plan/asset-pipeline/` |
 | plan-41 | HTML 体积：内联 `<svg>` 不用（PDF +39%）、坐标 1 位小数、三图重画 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
-| plan-45 | 图的内容保真：全书 504 张图 48 有出处、456 示意、未标注 0（起点 144），逐章收口附录A 11／ch4-5 6／ch7 16／ch8 37／ch9-10 73 | `figure_facts --require-provenance`、`figure_members --wide --gate` 绿；`docs/plan/figure-provenance/` |
-| plan-54 | ASCII 框线列对齐：4488 行 → 0（11 个文件），纯空白重排为主、无空隙的按宽度批法加宽，`readability` 已接受集合 7 → 3 | `readability` 全书 0；`diagrams`／`content_contract`／`fence_ids`／`diagram_assets` 绿；`docs/plan/ascii-boxes/` |
+| plan-45 | 图的内容保真：全书 504 张图 48 有出处、456 示意、未标注 0；附录A 11／ch4-5 6／ch7 16／ch8 37／ch9-10 73 | `figure_facts --require-provenance`、`figure_members --wide --gate` 绿；`docs/plan/figure-provenance/` |
+| plan-54 | ASCII 框线列对齐：全书墙体错列 0 行（11 个文件），纯空白重排为主、无空隙的按宽度批法加宽；`readability` 已接受集合 7 条（3 文件） | `readability` 全书 0；`diagrams`／`content_contract`／`fence_ids`／`diagram_assets` 绿；`docs/plan/ascii-boxes/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

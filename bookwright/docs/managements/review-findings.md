@@ -19,8 +19,8 @@
 同一时刻只有一个写者，在办项按下面的顺序推进；每项后面是它的进入条件，条件未满足就停在原地，
 不在两件互相依赖的事之间反复横跳。
 
-1. `rf-245`——余下 62 张「画错 API」按源重画、9 张待判逐章分批；名字层面的读数由宽判据
-   （`figure_members --wide`，棘轮在 `baselines/figure-wide.json`）接住，本项只剩画本身。
+1. `rf-282`——余 3 张空模板重画（图 `9-6`、`9-8`、`9-14`）。
+2. `rf-283`——图注与图体逐张定锚；判据已在，剩的是内容。
 
 不在上表的事项（`plan-*`）由 `plan.md` 排期；两套编号不互相排队。
 
@@ -30,8 +30,8 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办为空：没有「进行中」的条目；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台 Windows runner、
-本机的 java 运行时）。H3 空（没有兼容残留）。「登记」一表只留拆分方向，不阻塞。
+在办 2 项（**rf-282**、**rf-283**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -50,8 +50,8 @@
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
 
-| rf-282 | **一半以上的图是「本节速览」空模板，不画本节内容**：`plan-45` 收口时逐张读过 `ch9-10` 的 73 张图，其中 **51 张**只有 `关注对象`／`作用·约束`／`本节结论` 三个空框（另有 10 张再挂一段 `输入条件→处理路径→输出结果` 骨架），**框里没有任何本节内容**；读者看到一张占位版式，图注却像在说明本节。其余章节同类图在早期批次里已并入「示意」，量级未统计 | 二选一：①把这批空模板换成真正画本节内容的图（工作量大，按节挑重点）；②认定它们是「版式示意」并把图注改成「本节速览版式」之类，同时在 `book.toml [figures]` 侧加一条判据：图体只有标签行、没有实际内容的图判红（生成侧也能在写图时拦住）。先统计全书同类张数，再决定比例 依据：`plan-45` 收口时对 `ch9-10` 73 张的逐张判读（51 张空模板、10 张挂骨架、11 张真画、1 张文件分层）；`figure_members --wide` 与 `figure_facts` 都不判「图里有没有内容」 | 进行中：实测全书 **68 张**此类图（`ch9-10` 62、`ch4-5` 6）；路线已定——**逐张重画成真正画本节内容的图**，按章分批：`ch4-5` 6 张先行，`ch9-10` 62 张随后分批；`示意：` 行在合并时被剥掉（rf-242），所以读者只看得到图注。已完成 65 张（`ch4-5` 6、`ch9` 41、`ch10` 19），余 3 张（`9-6`、`9-8`、`9-14`）仍是空模板 |
-| rf-283 | **图注与图体不同指一个对象**：`rf-282` 重画后暴露——图注写的是另一节的题目，图体画的是它自己那一节，正文里 50 处「如图 9-x 所示」站图注一边。全书实测（504 张有图体的图）：**124 张**「图注与自己图体的词交集几乎为零，却与相邻一张的图体高度吻合」（ch4 41、ch9 40、ch8 33、ch7 15、ch6 3、appendix 3、ch3 2）；`ch9-10` 另有 64 张图注与所在小节标题对不上。空模板时期图体是空的，任何图注都不算错，所以从来没有判据抓它；第八章起 `captions.py` 的 TOO_SHORT/NO_VERB 也只判图注自身的字面 | 逐张定锚：以图所在小节与正文引用为准，让图注与图体同指一节。同一次改动补两侧——**检查侧**给 `audit/captions.py` 增 `TOPIC` 判据：图注词与自身图体的交集低于 `captions.topic_min_overlap`（默认 0.3）、且与相邻图体的交集高出 `captions.topic_margin`（默认 0.15）即判红，存量 124 条进 `books/<书标识>/baselines/captions.json` 只减不增；**生成侧**由 `plan-56` 让作图环节从图体内容派生图注，两行必须同指 依据：2026-12-11 北京时间用 `figure_blocks` 逐张配对（图注 = 围栏上方最近一行 `**图 N: …**`）后按 CJK 二元组 + ASCII 标识符算交集，结果留在 `data/tmp/rf283-audit.txt`（不入库） | 待处理 |
+| rf-282 | **一半以上的图是「本节速览」空模板，不画本节内容**：图体只有 `关注对象`／`作用·约束`／`本节结论` 三个空框，读者看到的是一张占位版式，图注却像在说明本节 | 逐张重画成真正画本节内容的图，按章分批推进 | 进行中 · 全书 68 张已重画 65 张（`ch4-5` 6、`ch9` 41、`ch10` 19），余 3 张（图 `9-6`、`9-8`、`9-14`）；墙列错位仍 0 行，九道内容门禁全绿 |
+| rf-283 | **图注与图体不同指一个对象**：图注写的是另一节的题目，图体画的是它自己那一节，正文的「如图 X 所示」站图注一边 | 以图所在小节与正文引用为准逐张定锚；检查侧已由 `audit/captions.py` 的 `TOPIC` 判据接住（图注与自身图体的词语重合低于 `captions.topic_min_overlap`、且与相邻图体重合高出 `captions.topic_margin` 即判红，存量进该书的 `baselines/captions.json` 只减不增），生成侧由 `plan-56` 让图注从图体内容派生 | 待处理 · 判据已上线并判绿，存量 121 张待逐张定锚 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
@@ -75,8 +75,7 @@
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
-| rf-281 | **图号标签在模块导入时就定死，进程内换书不跟着换**：`lib/_mdutil` 在导入时调 `_figure_shapes()` 生成 `FIGURE_CAPTION_RE`／`FIGURE_PREFIX_RE`／`FIGURE_REF_RE` 等常量，此后 `FIGURE_LABEL` 不再变；而同一文件的 `_conf()` 注释明确写着「模块级 `from lib import _config` 会记住导入时的书」——这条正是它要避免的。tests 用 `load_module` 重载掩盖了它，TUI／Web 在一个进程里换书（`tui.py` 设 `BOOK_ROOT` 后 `_config.reset`）时，第二本书的语言包若不同，图注仍按上一本的标签解析 | 两条路选一：①把这些读取点改成调用 `figure_shapes()`（懒解析、按 `(label, separator)` 缓存），常量只作缺省值保留；②在 `_config.reset()` 后让 `_mdutil` 失效重算（注册一个刷新钩子）。①更直，代价是 34 处 | 已修复：`figure_patterns()` 仍是唯一构造者，`figure_shapes()` 按 `(label, separator)` 缓存、按当前 `Config` 身份记忆语言包（0.54 µs/次 vs 19.0 µs/次的读盘），30 处解析点改为懒解析，模块常量降为纯中文缺省、不再有导入期配置读取 |
-引用要改成函数调用——可在 `_mdutil` 里先加 `current_figure_patterns()` 再逐处替换；②改动小但把「重载」写进配置层 | 已修复：`figure_patterns()` 是唯一构造者，`figure_shapes()`／`figure_label()` 按 `(label, separator)` 缓存、按当前 `Config` 身份记忆语言包（19.0 µs → 0.54 µs/次），30 处解析点（`lib/` 22、`manuscript/` 9、`audit/` 15 中可解析者）改为懒解析，模块常量降为纯中文缺省、不再有导入期配置读取；`_config.reset()` 后即跟随新书 |
+| rf-281 | **图号标签在模块导入时就定死，进程内换书不跟着换**：`lib/_mdutil` 在导入时调 `_figure_shapes()` 生成图注／前缀／引用三条正则常量，此后不再跟着当前书走；TUI 与 Web 在同一进程里换书（`_config.reset()`）时，第二本书若是别的语言，图注仍按上一本的标签解析 | 读取点改成懒解析：`figure_patterns()` 作唯一构造者，`figure_shapes()`／`figure_label()` 按 `(label, separator)` 缓存、按当前 `Config` 身份记忆语言包，模块常量只作缺省值，导入期不读配置 | 已修复 · 30 处解析点（`lib/` 22、`manuscript/` 9、`audit/` 15）改为懒解析，19.0 µs → 0.54 µs 每次；`_config.reset()` 后即跟随新书 |
 | rf-280 | **渲染标记活到成品里：交付 PDF 的文字层带着 `__hdr_N__`／`__CONTENT__`**：`render/pdf_markers.py` 在每个 h1–h4 的首个子节点塞一个 3px 白字标记，用来把「标题落在第几页」从文字层读回大纲；页面上看不见，但复制、搜索、朗读、无障碍都会读到它——当前主版 858 页里 514 页带标记，读者粘贴一段就看到 `__hdr_9__路径 E：…` | 大纲与目录链接写完后、压缩前加一道剥离：逐页解析内容流，用字体 `/ToUnicode` 解码文字串，把 marker 的码点换成该字体的空格码（保字宽不位移），无空格码则删除；解不出的字体保持原样并计数上报。`verify_pdf` 增加 `MARKER` 判据——任一页文字层还有标记即判红。这一步只依赖 `pdf_markers.MARKER_RE`，换任何一本书都适用 | 依据：`pypdf` 抽文字层，858 页中 514 页命中 `__hdr_`；`render/pdf_markers.INJECT_JS` 的标记写法 | 已修复：`render/pdf_marker_text.py` 逐页解码文字串，把 marker 的码点换成该字体的空格码（保字宽），无 `/ToUnicode` 的面原样保留并计数；`to_pdf`／`print_pdf` 在大纲、目录链接、文本层之后、压缩之前各调一次；`verify_pdf` 新增 `MARKER` 判据。重建后两版均为 **0 页**（原 514/858；658 处标记、6 个字体面、0 条不可解码） |
 | rf-279 | **图号与章节的标签硬编码在 `lib/`，语言包不覆盖它们**：`lib/_mdutil.py` 的 `FIGURE_LABEL = "图"` 与按它拼出的图注/图引用正则，是六个门禁共用的形状；而 `data/language/<code>.json` 只声明小节名、术语行、句式标点——换一本用英文写「Figure 1-1」的书，图注一条都认不出。这是「工具链只写死一种语言」，不是「只写死一本书」，但同样是换书就要改代码 | 把图号/图注/图引用的标签与分隔符移进语言包（`figure.label`、`figure.caption_separator`、`figure.reference_prefix`），`_mdutil` 在解析时从当前书加载的语言包取值，缺键回落到内置的 `图`／`：`；配套用例：一个语言包写 `Figure` 的夹具书能认出 `**Figure 1-1: 标题**` | 依据：`lib/_mdutil.py` 的 `FIGURE_LABEL`／`FIGURE_CAPTION_RE`／`FIGURE_REF_RE`；`data/language/zh.json` 的键集里没有图相关项 | 已修复：`lib/_mdutil.figure_patterns(label, separator)` 由书的语言包拼出图注/前缀/行前缀/引用四条正则（纯函数、可单测），`data/language/zh.json` 新增 `figures` 段（`label`、`caption_separator`、`reference_label`）；缺键回落 `图` 与 `:：`，语言包写 `Figure` 的用例能认出 `**Figure 1-1: Title**` 且不再认 `图`。这是 `plan-4` 的「取词移进语言包」那一半，`plan-4` 仍因缺第二语种手稿而暂缓 |
 | rf-245 | **图里点名的标识符在源码树里不存在**：按「围栏内任意驼峰词」判，全书 125 张图点名了树里没有的名字，`appendix-a` 的 18 张里 12 张给不出可信出处（`acquireFileLock`、`collectDirtyPages`、`setRootReference`、`visibleCols` 全树没有，`IndexCond` 真名是 `IndexCondition`） | 62 张「画错 API」逐章按源重画，9 张「待判」读够源码后定性或改 `示意：`；分类表与逐章张数在 `docs/plan/figure-provenance/README.md`，改一张划掉一行；名字层面的回归由 `rf-263` 的宽判据接住 | `docs/plan/figure-provenance/README.md` 的四类张数与逐章表（58／62／9／4）；`audit/figure_members.py` 现行窄判据 0 张 | 已修复：62 张「画错 API」全部按源码改完、9 张「待判」全部定性（处置栏与 json 副本同步）；`figure_members --wide` 从 113 个名字降到 16 个、7 个疑似切断，剩余 10 张都不在本表内 |
@@ -92,7 +91,6 @@
 | rf-272 | **ASCII 形态下 59 个图片资产与围栏不一致**：`diagram_assets.py --check` 报 59 处 stale（基线接受 112），`diagram_form=ascii` 时这些资产不参与渲染，切到 `image` 形态就会同时可见 | 资产过期读数写进切换清单，切形态要求 `--regenerate` 清零 | 已修复 · `diagram_assets.py --regenerate --form svg` 后 `--check` 归零（323 个带资产、181 个只有 ASCII） |
 | rf-270 | **8 处图簇没有桥接句**：`audit/figure_clusters.py --needs-bridge` 列出 19 处图簇里的 8 处缺句，而该读数只进报告、不进任何档位 | 这 8 处各补一句桥接（点名全部图号），并把 `--needs-bridge` 的空清单写进内容档位 | 已修复 · `figure_clusters.py` 增 `--gate`（待桥接非零即退 1），`make.py` 该步骤用 `--needs-bridge --gate`；19 簇全部已桥接 |
 | rf-267 | **追踪编号出现在工具链源码里**：`src/python` 的 docstring 有 14 处 `rf-N`／`plan-N`，而 `audit/traces.py` 没有这条模式，所以一直绿着 | `traces.py` 加一条 `rf-\d+|plan-\d+` 判据（两份台账与归档豁免），14 处改成描述当前状态的句子 | 已修复 · `traces.py` 的注释读数改用 tokenizer + AST docstring；`--kind code` 归零 |
-| --- | --- | --- | --- |
 | rf-263 | **图里被框宽切断的名字，只有人工判据能看见**：`ValueInt`、`ColverResolver`、`TableFiltr` 这类是盒子比名字窄、把标识符切掉半截；`audit/figure_members.py` 的正式判据只认「调用／成员／长反引号」三种形状，切半截的名字三种都不算 | `figure_members --wide` 判「围栏里任一驼峰词不在树中」并配 `baselines/figure-wide.json` 棘轮（只许降）；「盒宽切断」单独报一类（前缀在树里、整词不在），生成侧按整词宽度定盒宽；用例在 `test_audit_figure_members.py` 与 `test_manuscript_repair_boxes.py` | 已修复 · `--wide` 按每文件 `{wide, truncated}` 棘轮、两项都只许降；504 张图 16 个名字，其中被盒宽切断 7 个 |
 | rf-266 | **工具链的注释里能写被分析源码树的专名，架构门禁看不见**：`book_vocabulary` 只声明书与包前缀，而「工具链不认识具体源码树」同样落在注释上 | `check_architecture` 扫 `src/python/` 的注释与 docstring，命中源码树里的文件专名（后缀取自 `[sources]` 的后缀表）即判红，只允许出现在 `sources`／`ingest` 的适配器里 | 已修复 · `check_architecture` 的 `SOURCEFILE` 判据（`source_file_problems`）；用例在 `test_audit_check_architecture.py` |
 | rf-260 | **提案取的是「声明行的外壳」，运用于调用散落全文件的图时会得到整文件区间**：`省略：` 行随后把几百个成员逐一列出，看似满足门禁，实则一条出处什么也没说 | `--propose` 加两道否决——省略数与点名数之比、外壳宽度与被点名声明跨度之比（阈值取 `base.json [toolchain]` 的 1.5 与 10）；两者都不满足时退回 `示意：`，`--apply` 只接受通过的候选 | 已修复 · `--propose` 现读作 7 个候选，11 条人工复核样本全部落入 `省略过多`／`跨度过宽` |
