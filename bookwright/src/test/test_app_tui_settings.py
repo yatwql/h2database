@@ -132,6 +132,17 @@ class SettingEditAndConfirmTest(unittest.TestCase):
         self.assertFalse(self.tui.confirm("继续？", self.reader("")))
         self.assertFalse(self.tui.confirm("继续？", self.reader("n")))
 
+    def test_the_main_screens_write_rows_open_on_yes(self):
+        """`3`–`6` 的确认缺省是 Y：按了那个键就已经表过态，回车即开工；n 仍然是否。"""
+        for action in ("build", "deliver", "deliver-all", "print"):
+            with self.subTest(action=action):
+                self.assertTrue(self.tui.menu.default_yes(action))
+        for action in ("analyze", "analyze-llm", "status"):
+            with self.subTest(action=action):
+                self.assertFalse(self.tui.menu.default_yes(action))
+        self.assertTrue(self.tui.confirm("继续？", self.reader(""), default_yes=True))
+        self.assertFalse(self.tui.confirm("继续？", self.reader("n"), default_yes=True))
+
 
 if __name__ == "__main__":
     unittest.main()

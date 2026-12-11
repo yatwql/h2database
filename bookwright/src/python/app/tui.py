@@ -309,15 +309,23 @@ def _duration(seconds: float) -> str:
     return f"{total // 3600} 小时 {total % 3600 // 60} 分"
 
 
-def confirm(question: str, reader=input) -> bool:
-    """y/N prompt for actions worth a second look."""
+def confirm(question: str, reader=input, default_yes: bool = False) -> bool:
+    """y/N prompt for actions worth a second look.
+
+    `default_yes` is for the menu rows where pressing the key already said yes (`3`–`6`):
+    the prompt turns into `[Y/n]` and an empty answer goes ahead. A refusal still wins —
+    `n` or Ctrl+C means no in either shape.
+    """
+    hint = "[Y/n]" if default_yes else "[y/N]"
     try:
-        answer = (reader(f"{question} [y/N] ") or "").strip().lower()
+        answer = (reader(f"{question} {hint} ") or "").strip().lower()
     except (KeyboardInterrupt, EOFError):
         # Ctrl+C at a prompt means "no", and the menu stays where it was: exiting the
         # whole session from a confirmation is not what the key was asking for.
         print()
         return False
+    if not answer:
+        return default_yes
     return answer in ("y", "yes", "是")
 
 
@@ -334,7 +342,7 @@ def run_entry(action: str, label: str, force: bool = False) -> str:
     if menu.needs_confirmation(action):
         short = menu.short_artifacts(action)
         question = f"重建 {short}，覆盖同名文件？" if short else f"{label} 会重写产物，继续？"
-        if not confirm(question):
+        if not confirm(question, default_yes=menu.default_yes(action)):
             return _c(f"已取消，{rewritten or '产物'}未改动", PALETTE["hint"])
     short = menu.short_artifacts(action)
     if action in ("analyze", "analyze-llm", "analyze-refresh"):
