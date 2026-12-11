@@ -1,5 +1,5 @@
 {
- "total": 594,
+ "total": 595,
  "limit": 58,
  "diagram_form": "ascii",
  "states": {
@@ -181,10 +181,6 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
-    "figure": "5-29",
-    "file": "ch4-5-modules-processes.md"
-   },
-   {
     "figure": "5-32",
     "file": "ch4-5-modules-processes.md"
    },
@@ -245,6 +241,10 @@
     "file": "ch6-2-storage-algorithms.md"
    },
    {
+    "figure": "6-78",
+    "file": "ch6-3-query-algorithms.md"
+   },
+   {
     "figure": "6-84",
     "file": "ch6-3-query-algorithms.md"
    },
@@ -266,10 +266,6 @@
    },
    {
     "figure": "7-9",
-    "file": "ch7-sql-execution.md"
-   },
-   {
-    "figure": "7-43",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -539,6 +535,10 @@
     "file": "ch4-5-modules-processes.md"
    },
    {
+    "figure": "5-29",
+    "file": "ch4-5-modules-processes.md"
+   },
+   {
     "figure": "5-39",
     "file": "ch4-5-modules-processes.md"
    },
@@ -549,10 +549,6 @@
    {
     "figure": "5-48",
     "file": "ch4-5-modules-processes.md"
-   },
-   {
-    "figure": "6-78",
-    "file": "ch6-3-query-algorithms.md"
    },
    {
     "figure": "7-2",
@@ -576,6 +572,10 @@
    },
    {
     "figure": "7-32",
+    "file": "ch7-sql-execution.md"
+   },
+   {
+    "figure": "7-43",
     "file": "ch7-sql-execution.md"
    },
    {
@@ -736,6 +736,10 @@
    },
    {
     "figure": "A-19",
+    "file": "appendix-a-case-studies.md"
+   },
+   {
+    "figure": "A-20",
     "file": "appendix-a-case-studies.md"
    }
   ],

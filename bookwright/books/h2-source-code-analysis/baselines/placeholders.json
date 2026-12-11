@@ -5,7 +5,5 @@
   "keyed_by": "manuscript-path",
   "updated": "2026-12-11",
   "note": "模板空壳图按文件的存量：只许降，任一文件上涨即判红。",
-  "files": {
-    "ch11-12-guide-summary.md": 20
-  }
+  "files": {}
 }

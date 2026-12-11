@@ -1414,7 +1414,7 @@ if (h0.valid && h1.valid) {
 拿到候选 chunk 之后，`FileStore.setLastChunk(Chunk c)` 会从 `c` 的 footer 出发沿 `next` 字段向前扫描，逐个尝试把 next 指向的 chunk 当作"更新的版本"。这个步骤的核心目的是：在 File Header 没有写入最新位置的场景下，仍能找到最新的有效 chunk。
 
 ```text
-<!-- 围栏 appendix-a:File-60841e1e -->
+<!-- 围栏 appendix-a:A-16 -->
 ┌────────────────────────────────────────────────────────────┐
 │      next 链扫描（最多 20 跳）                             │
 ├────────────────────────────────────────────────────────────┤
@@ -1438,11 +1438,6 @@ if (h0.valid && h1.valid) {
 ```
 **图 A-16: 描绘 next 链扫描决策路径**
 
-```text
-<!-- 围栏 appendix-a:A-16 -->
-<!-- 示意：Chunk footer 的文本协议格式（各字段值为示例占位） -->
-chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
-```
 
 如图 A-16 所示，恢复流程沿着 Chunk 3 → Chunk 4 的 next 链前进。Chunk 3 的 footer 写道 `next = N4`。于是引擎读取 offset `0xF000` 处的字节，尝试解析 Chunk 4 的 footer。如果 Chunk 4 footer 的 Fletcher-32 校验失败（本案例的异常分支），整个 next 链立即截断。最近一次"已 accept"的 chunk（即 Chunk 3）被定为 lastChunk。这个决策的本质是：**Footer 的 Fletcher 校验是 Chunk 完整写入的"提交位"**——一旦校验失败，恢复子系统就把这个 chunk 当作从未存在过来处理（详见 §9.7.7 的"写入 Chunk 数据中崩溃"行）。
 
@@ -1452,11 +1447,20 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 
 本节单独把 Footer 校验抽出来分析，因为它是整个恢复流程中唯一一个"产生分支"的决策点。Footer 长度固定 128 字节（详见 §9.3.2），格式为：
 
+```text
+<!-- 围栏 appendix-a:c0e6eb2c -->
+<!-- 示意：Chunk footer 的文本协议格式（各字段值为示例占位） -->
+chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
+```
 
 引擎读取 footer 后，先按文本协议解析得到 `chunk`、`block`、`version`。它再对 footer 自身（除 fletcher 字段外）计算 Fletcher-32 并与字段值比较。任一不一致都视为校验失败。
 
+**图 A-17: 拆解 Chunk Footer 校验与分支收敛**
+
+![图 A-17: 拆解 Chunk Footer 校验与分支收敛](assets/diagrams/fig-A-17.svg)
+<!-- ascii-fallback -->
 ```text
-<!-- 围栏 appendix-a:Chunk-84941c5a -->
+<!-- 围栏 appendix-a:A-17 -->
 ┌──────────────────────────────────────────────────────────────┐
 │   Chunk Footer 校验决策树                                    │
 ├──────────────────────────────────────────────────────────────┤
@@ -1488,39 +1492,6 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
-**图 A-17: 拆解 Chunk Footer 校验与分支收敛**
-
-![图 A-17: 拆解 Chunk Footer 校验与分支收敛](assets/diagrams/fig-A-17.svg)
-<!-- ascii-fallback -->
-```text
-<!-- 围栏 appendix-a:A-17 -->
-<!-- 示意：layoutMap 中 mapId → rootPos 的映射示例及其回填顺序，跨多个类型 -->
-┌──────────────────────────────────────────────────────────────────┐
-│   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                     │
-├──────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│   layoutMap (来自 Chunk 3 header)                                │
-│      ┌─────────────────────────────────┐                         │
-│      │ key=1  → rootPos(chunk=3, ...)  │ metaMap                 │
-│      │ key=2  → rootPos(chunk=3, ...)  │ users 表的主索引        │
-│      │ key=3  → rootPos(chunk=2, ...)  │ users.idx_email         │
-│      │ key=N  → rootPos(chunk=K, ...)  │ ...                     │
-│      └─────────────────────────────────┘                         │
-│              │                                                   │
-│              ▼                                                   │
-│   for each (mapId, rootPos):                                     │
-│      MVMap m = openMap(mapId)                                    │
-│      m.setRootPos(getRootPos(mapId), version)                    │
-│         └─ readOrCreateRootPage → readPage → Page.read           │
-│              │                                                   │
-│              ▼                                                   │
-│   metaMap 中扫描 "undoLog.*" 名前缀                              │
-│      ├── 找到 ".undoLog.4"  → T4 状态 = OPEN                     │
-│      ├── 找到 ".undoLog.3"  → 不存在 (commit 后已清理)           │
-│      └── 找到 ".undoLog-X"  → COMMITTED 但未清理 (本例无)        │
-│                                                                  │
-└──────────────────────────────────────────────────────────────────┘
-```
 
 如图 A-17 所示，正常分支与异常分支在此处分流，但都会回到同一棵后续流程上：
 
@@ -1539,8 +1510,45 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-18 -->
+<!-- 示意：layoutMap 中 mapId → rootPos 的映射示例及其回填顺序，跨多个类型 -->
+┌──────────────────────────────────────────────────────────────────┐
+│   阶段 4: 通过 layoutMap 回填所有 MVMap 的根                     │
+├──────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│   layoutMap (来自 Chunk 3 header)                                │
+│      ┌─────────────────────────────────┐                         │
+│      │ key=1  → rootPos(chunk=3, ...)  │ metaMap                 │
+│      │ key=2  → rootPos(chunk=3, ...)  │ users 表的主索引        │
+│      │ key=3  → rootPos(chunk=2, ...)  │ users.idx_email         │
+│      │ key=N  → rootPos(chunk=K, ...)  │ ...                     │
+│      └─────────────────────────────────┘                         │
+│              │                                                   │
+│              ▼                                                   │
+│   for each (mapId, rootPos):                                     │
+│      MVMap m = openMap(mapId)                                    │
+│      m.setRootPos(getRootPos(mapId), version)                    │
+│         └─ readOrCreateRootPage → readPage → Page.read           │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+如图 A-18 所示，layoutMap 的存在让恢复流程不需要扫描整个文件来寻找 page 边界——它一次性给出了所有"活根"的位置。但要注意：异常分支下 lastChunk 是 Chunk 3。因此 layoutMap 自身也来自 Chunk 3。这意味着**T4 引入的任何新建 map（例如新建表带来的索引）都不会出现在 layoutMap 里**。它们随同 Chunk 4 一并消失（详见 §6.2 中 mapId 单调递增的描述）。这是 ACID 中的 A（原子性）在 MVStore 上的具体落地：要么整个 Chunk 生效，要么完全不生效。
+
+### A.3.7 Undo Log 扫描与未完成事务回滚
+
+B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中查找所有以 `.undoLog.` 或 `.undoLog-` 开头的 map 名（详见 §4.5.2），命名后缀承载事务状态：
+
+| map 名后缀 | 事务状态     | 恢复动作                        |
+|------------|-------------|---------------------------------|
+| `.`        | OPEN        | 用 RollbackDecisionMaker 回滚    |
+| `-`        | COMMITTED   | 用 CommitDecisionMaker 重做      |
+
+**图 A-19: 追踪未完成事务的回滚序列**
+
+```text
+<!-- 围栏 appendix-a:A-19 -->
 <!-- 源：org/h2/mvstore/tx/TransactionStore.java:834-845 -->
-省略：decisionMaker、transactionId（Transaction.rollback、RollbackDecisionMaker.decide 各见其文件）
+<!-- 示意：一次未完成事务的回滚时序（open → rollbackTo → decide 跨三个类型） -->
 ┌────────────────────────────────────────────────────────────────────┐
 │        恢复期未完成事务处理时序图                                  │
 ├────────────────────────────────────────────────────────────────────┤
@@ -1581,21 +1589,22 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 A-18 所示，layoutMap 的存在让恢复流程不需要扫描整个文件来寻找 page 边界——它一次性给出了所有"活根"的位置。但要注意：异常分支下 lastChunk 是 Chunk 3。因此 layoutMap 自身也来自 Chunk 3。这意味着**T4 引入的任何新建 map（例如新建表带来的索引）都不会出现在 layoutMap 里**。它们随同 Chunk 4 一并消失（详见 §6.2 中 mapId 单调递增的描述）。这是 ACID 中的 A（原子性）在 MVStore 上的具体落地：要么整个 Chunk 生效，要么完全不生效。
+如图 A-19 所示，T4 由于其 undo log 后缀仍是 `.`，被识别为 OPEN。`RollbackDecisionMaker.decide()` 的逻辑（详见 §5.6）逐条恢复 oldValue：原 INSERT 的记录被 REMOVE 抹除，原 UPDATE 的记录被 PUT 回旧值。这一步与 SQL 层的 ROLLBACK 命令走的是完全相同的代码路径——区别只在于 ROLLBACK 由用户线程触发，而恢复期的回滚由 `TransactionStore.open()` 在打开数据库时自动触发（详见 §9.7.4 阶段 5）。
 
-### A.3.7 Undo Log 扫描与未完成事务回滚
+值得注意的是：在异常分支下，整个 Chunk 4 都被丢弃，这意味着 T4 的 undo log 事实上**根本没有写入磁盘**（它原本就在 Chunk 4 中），因此扫描 metaMap 时根本不会发现 `.undoLog.4`。本案例中 T4 的回滚动作其实是"零操作"——A.3.7 所描述的回滚流程，是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。我们仍然完整描述这条路径，以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
 
-B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中查找所有以 `.undoLog.` 或 `.undoLog-` 开头的 map 名（详见 §4.5.2），命名后缀承载事务状态：
+如果后缀是 `-`（COMMITTED），恢复路径会走 `commit(t, recovery=true)` 而非 rollback：CommitDecisionMaker 把 VersionedValueUncommitted 转换为 VersionedValue，去掉 operationId。这一动作是**幂等**的——崩溃前如果已经部分提交过，重做不会破坏一致性（详见 §9.7.6 末尾的"未决问题与解决方案"段落）。
 
-| map 名后缀 | 事务状态     | 恢复动作                        |
-|------------|-------------|---------------------------------|
-| `.`        | OPEN        | 用 RollbackDecisionMaker 回滚    |
-| `-`        | COMMITTED   | 用 CommitDecisionMaker 重做      |
+### A.3.8 Free Space 重算与对外开放写入
 
-**图 A-19: 追踪未完成事务的回滚序列**
+最后一步是把磁盘上的字节占用情况重新加载到内存中的 `FreeSpaceBitSet`（`org/h2/mvstore/FreeSpaceBitSet.java`，详见 §6.8）。BitSet 不持久化，必须在每次打开时根据 lastChunk 之前的所有"活 chunk"重新计算：
+
+如图 A-20 所示，阶段 6 从 metaMap 的 chunk 列表出发逐块 `markUsed`，被 reject 的 Chunk 4 区间不标 used，位图于是等于磁盘上"活字节"的分布。
+
+**图 A-20: 标注 FreeSpaceBitSet 的块占用重算**
 
 ```text
-<!-- 围栏 appendix-a:A-19 -->
+<!-- 围栏 appendix-a:A-20 -->
 <!-- 源：org/h2/mvstore/RandomAccessStore.java:348-384 -->
 省略：deadChunks、start、length、validateFileLength
 ┌────────────────────────────────────────────────────────────┐
@@ -1617,18 +1626,6 @@ B-Tree 根重建后，`TransactionStore.open()` 被调用。它在 metaMap 中�
 │                                                            │
 └────────────────────────────────────────────────────────────┘
 ```
-
-如图 A-19 所示，T4 由于其 undo log 后缀仍是 `.`，被识别为 OPEN。`RollbackDecisionMaker.decide()` 的逻辑（详见 §5.6）逐条恢复 oldValue：原 INSERT 的记录被 REMOVE 抹除，原 UPDATE 的记录被 PUT 回旧值。这一步与 SQL 层的 ROLLBACK 命令走的是完全相同的代码路径——区别只在于 ROLLBACK 由用户线程触发，而恢复期的回滚由 `TransactionStore.open()` 在打开数据库时自动触发（详见 §9.7.4 阶段 5）。
-
-值得注意的是：在异常分支下，整个 Chunk 4 都被丢弃，这意味着 T4 的 undo log 事实上**根本没有写入磁盘**（它原本就在 Chunk 4 中），因此扫描 metaMap 时根本不会发现 `.undoLog.4`。本案例中 T4 的回滚动作其实是"零操作"——A.3.7 所描述的回滚流程，是在另一种崩溃场景下（Chunk 4 落盘成功、但 commit 阶段崩溃）触发的。我们仍然完整描述这条路径，以便读者理解恢复决策矩阵的两个相邻单元（详见 §9.7.7 中"事务写入 undo log 后崩溃"和"commit() 期间崩溃"两行）。
-
-如果后缀是 `-`（COMMITTED），恢复路径会走 `commit(t, recovery=true)` 而非 rollback：CommitDecisionMaker 把 VersionedValueUncommitted 转换为 VersionedValue，去掉 operationId。这一动作是**幂等**的——崩溃前如果已经部分提交过，重做不会破坏一致性（详见 §9.7.6 末尾的"未决问题与解决方案"段落）。
-
-### A.3.8 Free Space 重算与对外开放写入
-
-最后一步是把磁盘上的字节占用情况重新加载到内存中的 `FreeSpaceBitSet`（`org/h2/mvstore/FreeSpaceBitSet.java`，详见 §6.8）。BitSet 不持久化，必须在每次打开时根据 lastChunk 之前的所有"活 chunk"重新计算：
-
-
 完成 BitSet 重建后，`MVStore.open()` 把状态机推进到 `STATE_OPEN`（详见 §9.1 状态机定义），背景写入线程（BackgroundWriterThread）启动，定时检查点开始运行。此时数据库才真正可以接受新的写入请求——任何新提交的事务会从下一个 chunk id（本例中是 4，注意 Chunk 4 的字节虽然存在但未被记录在 metaMap 里，它的 block 区间属于 free space，会被新 chunk 覆盖）开始递增（详见 §9.6.3 中"chunk id 单调递增"的说明）。
 
 值得详细说明的是 FreeSpaceBitSet 的"重算而非加载"策略。MVStore 没有把 BitSet 持久化到文件，原因有三：第一，BitSet 是高频更新的内存结构，每次 commit 都会变化，持久化会引入新的写放大；第二，从 metaMap 中的 chunk 列表出发，可以严格、确定地重算出 BitSet。不存在"持久化 BitSet 与磁盘真实占用不一致"的可能；第三，重算过程的复杂度是 O(C)。C 为 chunk 数，对常见数据库通常在 10⁴ 量级。恢复期内可以在毫秒级完成（详见 §6.8.5 状态转换图）。

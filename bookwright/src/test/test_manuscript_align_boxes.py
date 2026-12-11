@@ -281,7 +281,7 @@ class RatchetTest(unittest.TestCase):
         with open(saved, encoding="utf-8") as handle:
             payload = json.load(handle)
         self.assertEqual(payload["files"], {"ch1-test.md": 2, "ch2-test.md": 0})
-        self.assertEqual(payload["gate"], "readability")
+        self.assertEqual(payload["gate"], "readability.edge_alignment")
         self.assertEqual(payload["kind"], "counts")
         self.assertEqual(payload["keyed_by"], "manuscript-path")
         self.assertEqual(self.audit.load_alignment_baseline(), payload["files"])

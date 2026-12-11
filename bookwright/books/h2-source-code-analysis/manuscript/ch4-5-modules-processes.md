@@ -3732,8 +3732,15 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
         return decision;
     }
 ```
+
+如图 5-29 所示，RDM 的决策树。
+
+`existingValue` 为空不算异常：初始化期间 undo log 里可能有条目落了盘，而映射里还没有对应项，`decide` 这时给出 `ABORT`。
+
+**图 5-29: RDM 决策树**
+
 ```text
-<!-- 围栏 ch4-5:existingValue-ae5ecd34 -->
+<!-- 围栏 ch4-5:5-29 -->
        │
        ▼
   existingValue == null?
@@ -3763,14 +3770,15 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
        └── 执行实际的 map.operate()
 ```
 
-如图 5-29 所示，RDM 的决策树。
 
-`existingValue` 为空不算异常：初始化期间 undo log 里可能有条目落了盘，而映射里还没有对应项，`decide` 这时给出 `ABORT`。
+如图 5-30 所示，Undo Log（回滚日志，即每次修改前的旧值记录）的遍历方向：回滚必须从后往前。
 
-**图 5-29: RDM 决策树**
+**图 5-30: Undo Log 遍历方向**
 
+![图 5-30: Undo Log 遍历方向](assets/diagrams/fig-5-30.svg)
+<!-- ascii-fallback -->
 ```text
-<!-- 围栏 ch4-5:5-29 -->
+<!-- 围栏 ch4-5:5-30 -->
 <!-- 示意：提交正序遍历与回滚逆序遍历的对照 -->
   正向遍历 (COMMIT):
   logId: 0 → 1 → 2 → ... → N
@@ -3783,57 +3791,6 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
   回滚时先回滚最新操作, 避免依赖冲突
   例: INSERT x=1, UPDATE x=2
   回滚: 先恢复 x=2→1, 再删除 x (依赖正确的最终状态)
-```
-
-如图 5-30 所示，Undo Log（回滚日志，即每次修改前的旧值记录）的遍历方向：回滚必须从后往前。
-
-**图 5-30: Undo Log 遍历方向**
-
-![图 5-30: Undo Log 遍历方向](assets/diagrams/fig-5-30.svg)
-<!-- ascii-fallback -->
-```text
-<!-- 围栏 ch4-5:5-30 -->
-<!-- 示意：压缩的两条触发路径与 compact、compactMoveChunks 两阶段各自的动作（步骤为归纳） -->
-┌──────────────────────────────────────────────────────────────────┐
-│  触发条件:                                                       │
-│  ├ 后台线程: FileStore.writeInBackground() → compact()           │
-│  │  [FileStore.java:1937]                                        │
-│  ├ 文件填充率低于阈值: autoCompactFillRate (默认 50%)            │
-│  └ 主动调用: MVStore.compact()                                   │
-└──────────────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  MVStore.compact()                                               │
-│    → fileStore.compactStore(maxCompactTime)                      │
-│      [FileStore.java:912]                                        │
-│        → compactStore(autoCompactFillRate, maxCompactTime, ...)  │
-└──────────────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  RandomAccessStore.compactStore()  [RandomAccessStore.java:440]  │
-│                                                                  │
-│  // 两阶段压缩                                                   │
-│  setRetentionTime(0);   ← 不保留旧版本                           │
-│  while (compact(thresholdFillRate, maxWriteSize)) {              │
-│      sync();                                                     │
-│      compactMoveChunks(thresholdFillRate, maxWriteSize, mvStore);│
-│      if (超时) break;                                            │
-│  }                                                               │
-└──────────────────────────────────────────────────────────────────┘
-                           │
-             ┌─────────────┴──────────────────┐
-             ▼                                ▼
-┌─────────────────────────┐   ┌──────────────────────────────┐
-│ Phase 1: compact()      │   │ Phase 2: compactMoveChunks() │
-│                         │   │                              │
-│ 1. 识别低填充率 Chunk   │   │ 1. 识别文件前部可移动 Chunk  │
-│ 2. 复制存活 page        │   │ 2. 按优先级排序              │
-│ 3. 写入新 Chunk         │   │ 3. 重写到文件尾部            │
-│ 4. 释放旧 Chunk         │   │ 4. 释放旧空间                │
-│ 5. 更新 FreeSpaceBitSet │   │ 5. truncate() 缩短文件       │
-└─────────────────────────┘   └──────────────────────────────┘
 ```
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#transactions`)
@@ -3876,6 +3833,51 @@ compaction 的触发、选块与效果由七张图共同展示：如图 5-31 所
 
 ### 5.7.2 核心逻辑阐述
 空间整理 (Compaction) 的核心目标是回收碎片空间、降低文件大小，分为两阶段执行。Phase 1 (compact)：扫描所有 Chunk，识别填充率低于阈值的低效 Chunk，将其中的存活 page 复制到新 Chunk 后释放旧 Chunk 空间。Phase 2 (compactMoveChunks)：扫描文件头部区域的碎片化空间，将散落的 Chunk 按优先级排序并重写到文件尾部，最后通过 truncate 缩短文件。填充率计算由 FreeSpaceBitSet 基于位图实现：`fillRate = (usedBlocks * 100) / totalBlocks`，低于 autoCompactFillRate (默认 50%) 即触发整理。后台线程 writeBackground() 周期性地通过 doHousekeeping() 执行此流程。
+
+```text
+<!-- 围栏 ch4-5:FileStore-d36ec32d -->
+<!-- 示意：压缩的两条触发路径与 compact、compactMoveChunks 两阶段各自的动作（步骤为归纳） -->
+┌──────────────────────────────────────────────────────────────────┐
+│  触发条件:                                                       │
+│  ├ 后台线程: FileStore.writeInBackground() → compact()           │
+│  │  [FileStore.java:1937]                                        │
+│  ├ 文件填充率低于阈值: autoCompactFillRate (默认 50%)            │
+│  └ 主动调用: MVStore.compact()                                   │
+└──────────────────────────────────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  MVStore.compact()                                               │
+│    → fileStore.compactStore(maxCompactTime)                      │
+│      [FileStore.java:912]                                        │
+│        → compactStore(autoCompactFillRate, maxCompactTime, ...)  │
+└──────────────────────────────────────────────────────────────────┘
+                           │
+                           ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  RandomAccessStore.compactStore()  [RandomAccessStore.java:440]  │
+│                                                                  │
+│  // 两阶段压缩                                                   │
+│  setRetentionTime(0);   ← 不保留旧版本                           │
+│  while (compact(thresholdFillRate, maxWriteSize)) {              │
+│      sync();                                                     │
+│      compactMoveChunks(thresholdFillRate, maxWriteSize, mvStore);│
+│      if (超时) break;                                            │
+│  }                                                               │
+└──────────────────────────────────────────────────────────────────┘
+                           │
+             ┌─────────────┴──────────────────┐
+             ▼                                ▼
+┌─────────────────────────┐   ┌──────────────────────────────┐
+│ Phase 1: compact()      │   │ Phase 2: compactMoveChunks() │
+│                         │   │                              │
+│ 1. 识别低填充率 Chunk   │   │ 1. 识别文件前部可移动 Chunk  │
+│ 2. 复制存活 page        │   │ 2. 按优先级排序              │
+│ 3. 写入新 Chunk         │   │ 3. 重写到文件尾部            │
+│ 4. 释放旧 Chunk         │   │ 4. 释放旧空间                │
+│ 5. 更新 FreeSpaceBitSet │   │ 5. truncate() 缩短文件       │
+└─────────────────────────┘   └──────────────────────────────┘
+```
 
 #### 5.7.2.1 FreeSpaceBitSet 填充率计算
 

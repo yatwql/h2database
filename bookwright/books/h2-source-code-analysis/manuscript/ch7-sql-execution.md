@@ -538,36 +538,25 @@ PreparedStatement 模式:
 
 ```text
 <!-- 围栏 ch7:7-10 -->
-<!-- 示意：三个线程在 session 锁上的等待与释放时序（示例耗时） -->
-线程 A (持有 Session 1)             线程 B (持有 Session 2)        线程 C (共享 Session 1)
-      │                                    │                            │
-      │                                    │                            │
-      │  session.lock()                    │                            │
-      │    │                               │                            │
-      │    │ 获取锁成功                     │                            │
-      │    │                               │                            │
-      │    │ 执行 SQL 处理:                │  session.lock()            │
-      │    │  ├─ Parser 解析               │    │                       │
-      │    │  ├─ Optimizer 优化            │    │ 等待锁 (BLOCKED)       │
-      │    │  ├─ TableFilter 迭代          │    │                       │
-      │    │  └─ 表达式求值                 │    │                       │
-      │    │                               │    │                       │
-      │    │  (处理中... 约 5ms)           │    │ (等待中... 约 5ms)    │
-      │    │                               │    │                       │
-      │  session.unlock() ──────────────────┼───→│                       │
-      │                                    │    │                       │
-      │                                    │◄───┘ 获取锁成功           │
-      │                                    │    │                       │
-      │                                    │    │ 执行 SQL 处理         │
-      │                                    │    │  (约 3ms)             │
-      │                                    │    │                       │
-      │                                    │  session.unlock()          │
-      │                                    │                            │
-      │                                    │                            │  session.lock()
-      │  (线程 A 可继续执行其他工作)        │                            │    │
-      │                                    │                            │  (无需等待,             )
-      │                                    │                            │  (不同 Session 完全并行)
+<!-- 示意：同一模板查询执行 N 次的累计耗时拆成编译项与执行项（数值为示意） -->
+累计耗时 = 编译项 + 执行项 × N
+
+                 编译项        执行项(每次)     累计 @ N = 100
+  Statement      每次重付     解析 + 执行      100 × (编译 + 执行)
+                 JdbcStatement.java:94
+  Prepared       只付一次     执行             编译 + 100 × 执行
+                 Prepared.java:82
+
+  Statement 的编译项摊薄不了:
+    JdbcStatement.executeQuery(String) 每次都把 SQL 文本交给
+      SessionLocal.prepareCommand → prepareLocal   [SessionLocal.java:590]
+      文本随参数变 → queryCache 未命中 → Parser 重新解析
+    JdbcPreparedStatement.executeQuery() 直接复用已编译的 CommandContainer
+      command.executeQuery(maxRows, ...)   [JdbcPreparedStatement.java:130]
+
 ```
+
+N 增大时两者的差别只在一处：同一条 SQL 文本在 `SessionLocal.queryCache` 里只编译一次，两种模式都在摊薄；参数一变，Statement 交给 `SessionLocal.prepareCommand` 的文本跟着变，缓存不再命中，差距于是按 (N − 1) × 解析 线性拉开，斜率之差正是每次省下的解析。
 
 上图展示了两种 JDBC 语句执行方式的本质差异，核心区别在于"解析与执行是否分离"：
 
@@ -2060,17 +2049,33 @@ modificationMetaID 版本号生命周期
 
 ```text
 <!-- 围栏 ch7:7-43 -->
-<!-- 源：org/h2/command/CommandContainer.java:78-228 -->
-省略：本类其余成员与两个方法内的局部变量（getParameters、isTransactional、isQuery、
-recompileIfRequired、executeUpdateWithGeneratedKeys、readOnly、readOnlyKnown、
-database、db、cnt、column、columnCount、columns、expressionColumns、expressions、
-indexes、mod、names、parameters、parser、primaryKey、result、search、settings、sql、
-table、tokens）
-CommandContainer
-  │
-  ├─ prepared: Prepared        ← Select / Insert / Update 等
-  ├─ query(maxRows)            ← SELECT 执行入口
-  └─ update(request)           ← INSERT/UPDATE/DELETE 执行入口
+<!-- 示意：modificationMetaID 的写入点、持有者与比对点（跨三个类型） -->
+modificationMetaID 的一生: 谁递增、谁保存、谁比对
+
+  写入 (每次元数据修改 +1)
+    Database.getNextModificationMetaId()
+      modificationMetaId.incrementAndGet() - 1
+      [Database.java:457]
+        ← DbObject.setModified()      [DbObject.java:146]
+        ← 提交元数据修改               [Database.java:940]
+          │
+          ▼
+  保存 (三处副本)
+    Database.modificationMetaId     AtomicLong, 全局   [Database.java:453]
+    SessionLocal.modificationMetaID long, 每个会话     [SessionLocal.java:191]
+    Prepared.modificationMetaId     long, 每条命令     [Prepared.java:82]
+          │
+          ▼
+  比对 (惰性, 比到才清)
+    SessionLocal.prepareLocal()
+      newModificationMetaID != modificationMetaID
+        → queryCache.clear()                          [SessionLocal.java:663]
+    CommandContainer.recompileIfRequired()
+      → Prepared.needRecompile()
+          modificationMetaId < db.getModificationMetaId()
+          → 重新解析一次                               [Prepared.java:130]
+
+  全局版本号只增不减: 比对是 O(1) 的长整型比较, DDL 本身不动任何会话的缓存
 ```
 
 该图展示了全局版本号在 DDL 缓存失效中的完整生命周期。每次 DDL 操作都会递增 `Database` 层的全局版本号。而每个 Session 的缓存只在自己下一次查询时比对版本。版本比对是一个 O(1) 的长整型比较，其开销可以忽略不计。这种"版本号令牌"的设计是一种典型的乐观并发控制策略——假设大多数时候没有 DDL 发生，因此版本比对总是通过，缓存始终有效。仅在 DDL 发生时（罕见事件），才需要执行缓存清空的开销。

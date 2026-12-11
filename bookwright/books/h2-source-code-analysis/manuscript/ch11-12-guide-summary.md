@@ -14,18 +14,40 @@
 ### 11.1.1 包级依赖关系总览
 
 ```text
-<!-- 围栏 ch11-12:c12b861d -->
-本节速览：11.1.1 包级依赖关系总览
+<!-- 围栏 ch11-12:SQL-930a7ebb -->
+<!-- 示意：§11.1 的文件索引按依赖方向排成一条链，右侧标出每一层由哪一小节展开 -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  SQL 文本 / 结果集
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
+  ┌────────────────────────────────┐
+  │ jdbc/      JdbcStatement       │  §11.1.11 JDBC 层
+  └────────────────┬───────────────┘
+                   │ 命令接口
+                   ▼
+  ┌────────────────────────────────┐
+  │ command/   Parser、Prepared    │  §11.1.3 解析、§11.1.4 DML、§11.1.5 DDL、§11.1.6 表达式
+  └────────────────┬───────────────┘
+                   │ Engine / Session
+                   ▼
+  ┌────────────────────────────────┐
+  │ engine/    Engine、SessionLocal│  §11.1.2 引擎核心
+  └────────────────┬───────────────┘
+                   │ 表与索引
+                   ▼
+  ┌────────────────────────────────┐
+  │ table/ index/  Table、Index    │  §11.1.7 表与索引
+  └────────────────┬───────────────┘
+                   │ 键值读写
+                   ▼
+  ┌────────────────────────────────┐
+  │ mvstore/   MVMap、Page、Store  │  §11.1.8 存储、§11.1.9 集成、§11.1.10 事务
+  └────────────────┬───────────────┘
+                   │ 文件 I/O
+                   ▼
+  ┌────────────────────────────────┐
+  │ store/fs/  FilePath            │  §11.1.12 文件系统
+  └────────────────────────────────┘
 ```
 
 了解 H2 各包之间的依赖关系是阅读源码的第一步。下图展示了从 JDBC 层到存储引擎的核心调用链。各包对应模块的详细分析可参阅：
@@ -111,26 +133,30 @@
 ### 11.1.2 数据库引擎核心
 
 ```text
-<!-- 围栏 ch11-12:d3812b24 -->
-本节速览：11.1.2 数据库引擎核心
+<!-- 围栏 ch11-12:JDBC-31669ef8 -->
+<!-- 示意：一次连接建立的调用链，以及 SessionLocal 持有什么（调用链示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  JDBC 层传入 ConnectionInfo            engine/ConnectionInfo.java
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  Engine.createSession(ConnectionInfo)  engine/Engine.java:229
+        │  Database 已打开则复用，否则先建库
+        ▼
+  Database.createSession(User, NetworkConnectionInfo)
+                                        engine/Database.java:1066
+        │
+        ▼
+  ┌────────────────────────────────────────┐
+  │ SessionLocal                           │
+  │   事务状态    命令以事务为单位提交     │
+  │   锁资源      行锁与表锁记在这个会话上 │
+  │   临时表      会话结束即消失           │
+  └─────┬──────────────────────────────────┘
+        │ 命令执行
+        ▼
+  DbSettings      系统级参数      engine/DbSettings.java
+  Mode            SQL 兼容模式    engine/Mode.java
+  IsolationLevel  隔离级别        engine/IsolationLevel.java
 ```
 
 | 功能 | 文件 | 路径 (相对 src/main/org/h2/) |
@@ -150,26 +176,29 @@
 ### 11.1.3 SQL 解析与执行
 
 ```text
-<!-- 围栏 ch11-12:SQL-b9f794a7 -->
-本节速览：11.1.3 SQL 解析与执行
+<!-- 围栏 ch11-12:SQL-dab97c97 -->
+<!-- 示意：一条 SQL 从词法到命令对象的三段，每段落在哪个类（解析管线示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  SQL 文本 "SELECT id FROM t"
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  Tokenizer.tokenize(String, boolean, BitSet)   command/Tokenizer.java:162
+        │  Token 流：关键字、标识符、字面量
+        ▼
+  Parser.prepare(String)                        command/Parser.java:463
+        │  递归下降：每条语法规则一个方法
+        ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 命令对象：Select / Insert / Update …             │
+  │   都继承 Prepared：参数绑定、权限校验、计划缓存  │
+  └────────────────┬─────────────────────────────────┘
+                   │ Prepared.query(long)
+                   ▼
+  CommandContainer.query(long)  命令的完整生命周期
+                                command/CommandContainer.java:216
+        │
+        ▼
+  ResultInterface 回到 JDBC 层
 ```
 
 | 功能 | 文件 | 路径 |
@@ -185,26 +214,27 @@
 ### 11.1.4 DML
 
 ```text
-<!-- 围栏 ch11-12:DML-eb92de3a -->
-本节速览：11.1.4 DML
+<!-- 围栏 ch11-12:Query-333d2a45 -->
+<!-- 示意：查询命令的准备→优化→执行三段，以及代价比较落在哪个方法（调用链示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  Query.prepare()                      command/query/Query.java:233
+        │
+        ├──▶ prepareExpressions()      解析并绑定表达式
+        │
+        └──▶ preparePlan()  ──▶  Optimizer.optimize(boolean, boolean)
+        │                        command/query/Optimizer.java:237
+        │                              │ 比较候选计划的代价
+        │                              ▼
+        │                    TableFilter.setIndex(Index, boolean)
+        │                             table/TableFilter.java:948
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
+  Prepared.query(long)                 command/Prepared.java:251
+        │
+        ▼
+  ResultInterface（行数据）
 
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  Select（command/query/Select.java:80）是最复杂的一支；
+  Insert / Update / Delete / Merge 走同一套 prepare → query。
 ```
 
 | 功能 | 文件 | 路径 |
@@ -224,26 +254,23 @@
 ### 11.1.5 DDL
 
 ```text
-<!-- 围栏 ch11-12:DDL-a2c2f3ba -->
-本节速览：11.1.5 DDL
+<!-- 围栏 ch11-12:SQL-2d9d7353 -->
+<!-- 示意：一条 DDL 命令的两处落点——系统表元数据与物理存储结构（调用链示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  SQL：CREATE TABLE / CREATE INDEX / ALTER TABLE
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  ┌──────────────────────────────────────────────────┐
+  │ command/ddl/                                     │
+  │   CreateTable.java:29     CreateIndex.java:25    │
+  │   AlterTable.java:18      Analyze.java:28        │
+  └──────────────────────────────────────────────────┘
+        │ 改元数据
+        ▼
+  Schema.createTable(CreateTableData)   schema/Schema.java:786
+        │ 在系统表里新增一行定义
+        ├──▶ MVTable / MVPrimaryIndex  建物理结构    mvstore/db/
+        └──▶ Analyze                   收集统计信息  command/ddl/Analyze.java
 ```
 
 | 功能 | 文件 | 路径 |
@@ -258,26 +285,19 @@
 ### 11.1.6 表达式系统
 
 ```text
-<!-- 围栏 ch11-12:8e624d35 -->
-本节速览：11.1.6 表达式系统
+<!-- 围栏 ch11-12:Expression-cd08d9f1 -->
+<!-- 示意：表达式树的组合结构，节点类型取自 expression 包（组合结构示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  Expression   基类：getValue(SessionLocal)   expression/Expression.java:113
+    │
+    ├── ExpressionColumn   列引用        expression/ExpressionColumn.java:44
+    ├── Comparison         比较运算      expression/condition/Comparison.java:39
+    ├── ConditionAndOr     AND / OR      expression/condition/ConditionAndOr.java:23
+    ├── Aggregate          聚合函数      expression/aggregate/Aggregate.java:69
+    │     └── AggregateData 保存中间状态
+    ├── Window             窗口函数      expression/analysis/Window.java:28
+    │     └── 以 SelectGroups 的分组为输入   command/query/SelectGroups.java:45
+    └── BuiltinFunctions   内置函数注册  expression/function/BuiltinFunctions.java:16
 ```
 
 | 功能 | 文件 | 路径 |
@@ -295,18 +315,24 @@
 ### 11.1.7 表与索引
 
 ```text
-<!-- 围栏 ch11-12:2b31b3db -->
-本节速览：11.1.7 表与索引
+<!-- 围栏 ch11-12:SQL-20d6376a -->
+<!-- 示意：表与索引层夹在 SQL 层与存储引擎之间，列出各抽象与其实现（层次示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
+  SQL 层：Select / TableFilter / Plan
+      │  WHERE 条件交给过滤
+      ▼
+  Table（抽象基类）            table/Table.java:52
+    └── MVTable                mvstore/db/MVTable.java:53
+  TableFilter                  应用 WHERE 条件    table/TableFilter.java:47
+  Plan                         执行策略           table/Plan.java:22
+  Index（抽象基类）            index/Index.java:40
+    ├── MVPrimaryIndex         主键              mvstore/db/MVPrimaryIndex.java:40
+    ├── MVSecondaryIndex       二级索引          mvstore/db/MVSecondaryIndex.java:42
+    ├── IndexCondition         索引条件下推      index/IndexCondition.java:43
+    └── IndexCursor            遍历索引条目      index/IndexCursor.java:33
+      │  Index.find(SessionLocal, SearchRow, SearchRow, boolean)
+      ▼
+  MVStore：MVMap / Page         mvstore/
 ```
 
 | 功能 | 文件 | 路径 |
@@ -421,26 +447,21 @@
 ### 11.1.8 MVStore 存储引擎
 
 ```text
-<!-- 围栏 ch11-12:MVStore-b97e0426 -->
-本节速览：11.1.8 MVStore 存储引擎
+<!-- 围栏 ch11-12:MVStore-018b01cd -->
+<!-- 示意：MVStore 存储引擎的组件与各自负责的一件事（组件示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  ┌────────────────────────────────────────────────────────────────────┐
+  │ MVStore          chunk 分配与回收   MVStore.java:132               │
+  │   ├── Chunk            一个存储块    Chunk.java:26                 │
+  │   └── FreeSpaceBitSet  可用块位图    FreeSpaceBitSet.java:15       │
+  ├────────────────────────────────────────────────────────────────────┤
+  │ MVMap            键值映射          MVMap.java:35                   │
+  │   └── Page           B-Tree 节点     Page.java:39                  │
+  │        └── RootReference  CAS 换根  RootReference.java:16          │
+  ├────────────────────────────────────────────────────────────────────┤
+  │ CacheLongKeyLIRS 热点页缓存        cache/CacheLongKeyLIRS.java:46  │
+  │ MVRTreeMap       R-Tree 空间索引    rtree/MVRTreeMap.java:25       │
+  └────────────────────────────────────────────────────────────────────┘
 ```
 
 | 功能 | 文件 | 路径 |
@@ -459,26 +480,21 @@
 ### 11.1.9 MVStore 数据库集成
 
 ```text
-<!-- 围栏 ch11-12:MVStore-7afd69ec -->
-本节速览：11.1.9 MVStore 数据库集成
+<!-- 围栏 ch11-12:SQL-4fba6688 -->
+<!-- 示意：关系表模型与 MVStore 之间的适配层，每个类包的是哪一层（层次示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  SQL 层：Table 接口                    table/Table.java:52
+        ▲ 实现
+  ┌──────────────────────────────────────────────────────────┐
+  │ Store     把 MVStore 封装成数据库后端  db/Store.java:41  │
+  │   ├── MVTable           实现 Table，带 MVCC              │
+  │   ├── MVPrimaryIndex    包装一个 MVMap（主键）           │
+  │   ├── MVSecondaryIndex  包装一个 MVMap（二级索引）       │
+  │   └── MVSpatialIndex    包装 R-Tree                      │
+  └─────┬────────────────────────────────────────────────────┘
+        │ MVMap / MVStore
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  mvstore/MVStore.java:132      mvstore/MVMap.java:35
 ```
 
 | 功能 | 文件 | 路径 |
@@ -494,26 +510,24 @@
 ### 11.1.10 事务管理
 
 ```text
-<!-- 围栏 ch11-12:03dfb776 -->
-本节速览：11.1.10 事务管理
+<!-- 围栏 ch11-12:TransactionStore-0c34761b -->
+<!-- 示意：事务子系统的四个类各管一件事，读路径上谁判可见性（层次示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  ┌──────────────────────────────────────────────────────────┐
+  │ TransactionStore  活跃事务的日志与状态                   │
+  │   └── Transaction  单个事务上下文   Transaction.java:25  │
+  │                   TransactionStore.java:41               │
+  ├──────────────────────────────────────────────────────────┤
+  │ TransactionMap    事务感知的 Map 视图：读时判可见性      │
+  │                   TransactionMap.java:41                 │
+  ├──────────────────────────────────────────────────────────┤
+  │ VersionedValue    Value 外挂版本链（事务 ID + 操作 ID）  │
+  │                   value/VersionedValue.java:14           │
+  │ Snapshot          某一时刻的一致视图   Snapshot.java:13  │
+  └───────────┬──────────────────────────────────────────────┘
+              │ 委托存储（路径相对 mvstore/tx/）
+              ▼
+  MVMap（纯 B-Tree，不含事务概念）      mvstore/MVMap.java:35
 ```
 
 | 功能 | 文件 | 路径 |
@@ -529,26 +543,22 @@
 ### 11.1.11 JDBC 层
 
 ```text
-<!-- 围栏 ch11-12:JDBC-e44cb798 -->
-本节速览：11.1.11 JDBC 层
+<!-- 围栏 ch11-12:JdbcConnection-c14b7e4b -->
+<!-- 示意：JDBC 层四类对象的先后与交接（调用链示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  JdbcConnection            连接参数 + 会话状态
+                            jdbc/JdbcConnection.java:72
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  JdbcStatement             一条语句            jdbc/JdbcStatement.java:48
+    └── JdbcPreparedStatement  预编译           jdbc/JdbcPreparedStatement.java:81
+        │  SQL 字符串交给命令层
+        ▼
+  command/：Parser → Prepared → CommandContainer
+        │  执行结果
+        ▼
+  JdbcResultSet             游标、类型转换、可更新结果集
+                            jdbc/JdbcResultSet.java:77
 ```
 
 | 功能 | 文件 | 路径 |
@@ -563,26 +573,18 @@
 ### 11.1.12 文件系统
 
 ```text
-<!-- 围栏 ch11-12:f604df1a -->
-本节速览：11.1.12 文件系统
+<!-- 围栏 ch11-12:MVStore-626e30e8 -->
+<!-- 示意：FilePath 的策略族——同一套 I/O 接口，三种介质（策略示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  MVStore / FileStore  只认 FilePath 这一套接口
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  FilePath（抽象基类，统一文件 I/O）      store/fs/FilePath.java:24
+    ├── FilePathDisk     本地磁盘          disk/FilePathDisk.java:53
+    ├── FilePathMem      内存文件          mem/FilePathMem.java:20
+    └── FilePathWrapper（装饰基类）
+          └── FilePathEncrypt  读写时做 AES/XTS
+                               encrypt/FilePathEncrypt.java:21
 ```
 
 | 功能 | 文件 | 路径 |
@@ -597,26 +599,20 @@
 ### 11.1.13 服务器
 
 ```text
-<!-- 围栏 ch11-12:e6294ba3 -->
-本节速览：11.1.13 服务器
+<!-- 围栏 ch11-12:TcpServer-e12c666e -->
+<!-- 示意：三种入口服务各自起线程，最后都落到同一次会话创建（入口示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  TcpServer    H2 远程协议        server/TcpServer.java:41
+  PgServer     PostgreSQL 协议    server/pg/PgServer.java:37
+  WebServer    浏览器控制台       server/web/WebServer.java:53
+        │  三种入口各自起线程：TcpServerThread / PgServerThread / WebThread
+        │  前两者在 TcpServerThread.java:177、PgServerThread.java:330 建会话
+        │  Console 走内部 JDBC，最后同样落到这里
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  Engine.createSession(ConnectionInfo)     engine/Engine.java:229
+        │
+        ▼
+  Database.createSession(User, NetworkConnectionInfo) → SessionLocal
 ```
 
 | 功能 | 文件 | 路径 |
@@ -630,26 +626,18 @@
 ### 11.1.14 工具与安全
 
 ```text
-<!-- 围栏 ch11-12:bc08e3be -->
-本节速览：11.1.14 工具与安全
+<!-- 围栏 ch11-12:Server-dfc1881b -->
+<!-- 示意：本节两张清单按包分组，每组列出文件与它承担的功能（清单结构示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
+  tools/
+  ├── Server.java    服务入口（-tcp / -web / -pg）
+  ├── Shell.java     SQL Shell
+  ├── Csv.java       导入导出
+  └── Backup.java    备份    Restore.java  恢复
 
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  security/
+  ├── AES.java                  分组加密实现
+  └── auth/Authenticator.java   认证接口（可插拔实现）
 ```
 
 | 功能 | 文件 | 路径 |
@@ -664,18 +652,27 @@
 ### 11.1.15 MVStore 文件存储布局
 
 ```text
-<!-- 围栏 ch11-12:MVStore-1e72a444 -->
-本节速览：11.1.15 MVStore 文件存储布局
+<!-- 围栏 ch11-12:Chunk-64aced25 -->
+<!-- 示意：.mv.db 里每一段由哪个类读写，Chunk 头字段取自 Chunk 的注释（布局示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  文件头：第一个 chunk 的偏移量
+        │
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
+  ┌────────────────────────────────────────────────────────┐
+  │ Chunk                          mvstore/Chunk.java:26   │
+  │   header: chunk id, len, pages, pinCount, max, map,    │
+  │           root, time, version, next, toc               │
+  │   pages : 按页类型序列化                               │
+  │   存活率 = getFillRate()        mvstore/Chunk.java:295 │
+  └─────┬──────────────────────────────────────────────────┘
+        │ 根引用与页
+        ▼
+  ┌────────────────────────────────────────────────────────────────┐
+  │ FileStore       按 block 分配与读写   mvstore/FileStore.java   │
+  │ SingleFileStore 单文件 .mv.db                                  │
+  │ WriteBuffer     攒批写入              mvstore/WriteBuffer.java │
+  └────────────────────────────────────────────────────────────────┘
+  写入顺序：追加到末尾 → 定期 Compaction 回收 → 文件头记最新根引用
 ```
 
 如图 11-3 所示，理解 MVStore 在磁盘上的物理布局有助于调试和性能分析：
@@ -929,26 +926,18 @@
 ### 11.3.1 测试基础设施层级
 
 ```text
-<!-- 围栏 ch11-12:dc579290 -->
-本节速览：11.3.1 测试基础设施层级
+<!-- 围栏 ch11-12:TestAll-6e856f59 -->
+<!-- 示意：测试基础设施的继承与套件结构（路径相对 h2/src/test/org/h2/test/） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  TestAll   套件登记表 addTest(...)      TestAll.java:259
+        │ 逐项 new 出各测试类
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  TestBase  抽象基类（test() 在 :469）  TestBase.java:52
+    ├── TestDb  extends TestBase         TestDb.java:21
+    │     └── db/TestFunctions、TestCsv、scripts/TestScript
+    ├── store/TestMVStore                B-Tree 与存储
+    ├── store/TestCacheLongKeyLIRS       缓存算法
+    └── mvcc/TestMvcc1 … TestMvcc4       事务可见性
 ```
 
 如图 11-7 所示，H2 的测试金字塔：单元测试铺底，集成与回归压在上层。
@@ -989,18 +978,24 @@
 ### 11.3.2 调试 H2 Console
 
 ```text
-<!-- 围栏 ch11-12:Console-00606ad8 -->
-本节速览：11.3.2 调试 H2 Console
+<!-- 围栏 ch11-12:HTTP-556583d5 -->
+<!-- 示意：Console 一次请求在 web 包内的类级路径（调用链示意） -->
 
-┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  浏览器  http://localhost:8082
+        │ HTTP 请求
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
+  WebServer.accept() → new WebThread(socket, server)
+                          server/web/WebServer.java:422
+        │
+        ▼
+  WebThread.process() → processRequest(...)      server/web/WebThread.java:34
+                          server/web/WebApp.java:137
+        │  session.getConnection()
+        ▼
+  内部 JDBC 连接 → JdbcConnection → Engine.createSession
+        │
+        ▼
+  HTML 结果页回到浏览器
 ```
 
 如图 11-8 所示，H2 Console 的架构：浏览器发 SQL，服务端转成 JDBC 调用。
@@ -2300,18 +2295,24 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 ### 12.4.1 按学习目标选择阅读路径
 
 ```text
-<!-- 围栏 ch11-12:64067542 -->
-本节速览：12.4.1 按学习目标选择阅读路径
+<!-- 围栏 ch11-12:MVStore-d04aa1a9 -->
+<!-- 示意：按手里的问题选路径——问题指向哪条路径、从哪个入口进去（选择示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
+  慢查询、磁盘 I/O 高、GC 频繁、缓存命中低
+        └──▶ 路径 A：MVStore → Cache → Compaction → Optimizer
+               入口 mvstore/MVStore.java:132
 
+  要加 SQL 语法、函数、聚合、数据类型
+        └──▶ 路径 B：Tokenizer → Parser → Command → Expression
+               入口 command/Tokenizer.java:145
+
+  并发异常、死锁、数据不一致、连接泄漏
+        └──▶ 路径 C：Engine → Session → Transaction → MVCC
+               入口 engine/Engine.java:229
+
+  想系统掌握数据库原理
+        └──▶ 路径 D：架构 → SQL → 存储 → 高级
+               入口：第 1-2 章的架构分层
 ```
 
 
@@ -2479,18 +2480,24 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 ### 12.4.3 动手练习建议
 
 ```text
-<!-- 围栏 ch11-12:9cc31daa -->
-本节速览：12.4.3 动手练习建议
+<!-- 围栏 ch11-12:Tokenizer-ad9a4a2b -->
+<!-- 示意：五项练习共用的一个闭环，以及每项改哪个类、跑哪一类测试（闭环示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
+  选一项练习
+      │
+      ▼
+  改源码：① Tokenizer、Parser        ② Aggregate、AggregateData
+          ③ MVMap.operate、Page.split  ④ CacheLongKeyLIRS
+          ⑤ JdbcStatement、JdbcConnection
+      │
+      ▼
+  跑对应的测试：db/TestFunctions、scripts/TestScript
+                store/TestMVStore、store/TestCacheLongKeyLIRS、jdbc/
+      │
+      ▼
+  在 H2 Console 里执行，结果与验收标准一致？
+      │ 不一致
+      └──▶ 回到「改源码」
 ```
 
 
@@ -2594,26 +2601,19 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 ### 12.4.4 源码阅读工具推荐
 
 ```text
-<!-- 围栏 ch11-12:f3bcb825 -->
-本节速览：12.4.4 源码阅读工具推荐
+<!-- 围栏 ch11-12:Tokenizer-0b45c74d -->
+<!-- 示意：首次打开项目后的四站阅读顺序与每站的看点（路线示意） -->
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
+  第 1 站  Tokenizer.java      词法：SQL 文本 → Token 流
+        │  Ctrl+B 跳定义，Ctrl+Alt+H 看调用层次
         ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+  第 2 站  MVMap.java          B-Tree 接口：get / put / operate
+        │  条件断点 key.equals(42)，Log message to console
+        ▼
+  第 3 站  MVStore.java        提交路径：storeNow / needStore
+        │  Evaluate Expression：System.identityHashCode(rootReference.get())
+        ▼
+  第 4 站  TransactionMap.java 事务分界：get 的可见性判断
 ```
 
 
