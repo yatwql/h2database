@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 57`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-56，
+> **编号源**：`plan-next = 58`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-57，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 9 项：P2 1 项（**plan-47**，余三个算法章的正文改写）、P3 3 项（**plan-35** 表格形状、**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图注与图体同指）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 10 项：P2 1 项（**plan-47**，余两个算法章的正文改写）、P3 4 项（**plan-35** 表格形状、**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -31,19 +31,19 @@
 
 入选标准：价值明确、成本可控，前置条件可判定。
 
-#### `plan-47` 代码密度：算法章要落到真实符号上
-**算力**：重（内容）／轻（工具链）——门禁是一个新脚本的活；真正的工作在三个算法章，符号／千行要从 11.0 提到接近 26–35，等于逐段改写并补坐标摘录。
-**状态**：进行中——门禁已落地（`audit/code_density.py` 判每章棘轮与代码块占比上限，`baselines/code-density.json` 已记录 12 章），仍开放的是三个算法章的正文改写。
+#### `plan-47` 代码密度：两个算法章落到真实符号上
+**算力**：重（内容）——两章逐段改写并补坐标摘录；工具链侧已无欠工。
+**状态**：进行中——门禁已落地（`audit/code_density.py` 判每章棘轮与代码占比上限，`baselines/code-density.json` 记 12 章；`audit/evidence.py` 按 `style.json [evidence]` 判符号与坐标下限）；仍开放的是 `ch6-2`、`ch6-3` 的正文改写。
 
-**现状**：`audit/evidence.py` 的读数（符号／千行、坐标／千行）：`ch6-2` 11.0／5.4、`ch6-1` 26.1／24.2、`ch6-3` 12.0／10.9，而 `ch7` 35.7／27.2、`ch3` 32.6／18.3、`appendix-a` 76.7／23.4——三个算法章明显偏低，读者难以对照源码。代码围栏行占全章的 62–74%，缺的不是代码量，是「点到真实符号」。
+**现状**：符号／千行与坐标／千行——`ch6-2` 11.0／5.4、`ch6-3` 13.9／11.2，而 `ch6-1` 26.1／24.2、`ch7` 35.4／27.1、`ch3` 33.1／9.6，全书中位数 34.2。两章的代码围栏占比 67.8%／69.7%，缺的不是代码量，是「点到真实符号」。`ch6-2` 的符号密度正好等于 `[evidence]` 的下限 11.0，没有余量：再加一句不带符号的正文就会把 `evidence` 判红。`ch8`（16.7／8.8）高于这两章，不在本项；若它跌破 `[evidence]` 下限再纳入。
 
-**动作**：`audit/code_density.py` 复用 `evidence.py` 的量具，判每章棘轮（符号与坐标只许升）与代码块占比上限（`[toolchain] code_share_max_pct`）；正文改写让三个算法章落到真实符号上，`core/draft_paragraph.py` 的输入改为 AST 事实包，回稿须带坐标摘录。
+**动作**：两章逐段改写——把「这段在做什么」的叙述落到真实类、方法与 `file:line` 坐标上（量具与 `audit/evidence.py` 同源）；改写后把 `baselines/code-density.json` 的两章记录收紧到新读数，并按实测上调 `style.json [evidence]` 的下限（下限只许向当前最弱的一章靠，不许低于它）。
 
-**验收**：`audit/code_density.py` 判两条以 `evidence.py` 同一量具计的下限——符号／千行与坐标／千行，阈值进配置、按开项时的实测设棘轮，只许升；`ch6-1`／`ch6-2`／`ch6-3` 达到下限，且不以加长代码块的方式凑数（代码块行数上限同时判）；三条读数进报告。
+**验收**：`ch6-2` 与 `ch6-3` 的符号／千行 ≥ 20，坐标／千行 ≥ 11（现值见现状，`ch6-3` 的坐标已达标，只判不许退）；两章代码占比不高于记录值；`[evidence]` 的下限按新实测上调；`code_density`／`evidence`／`readability`／`content_volume` 绿。
 
-**前置**：无（门禁可先落地，起草改造等事实包就绪）
+**前置**：无（门禁与 `core/draft_paragraph.chapter_facts()` 已在）。
 
-**事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`core/draft_paragraph.py`、`base.json [toolchain]`。
+**事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`audit/evidence.py`、`books/<书标识>/baselines/code-density.json`、`data/config/style.json [evidence]`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -75,19 +75,32 @@
 
 **事实位**：`docs/plan/box-alignment/`、`manuscript/align_boxes.py`、`audit/readability.py`、`books/<书标识>/baselines/`。
 
-#### `plan-56` 图注从图体内容派生，做图与写注不再分两次写
+#### `plan-56` 图的三句话从图体派生：图注、正文引用句、图簇桥接句
 **算力**：轻（工具链）——一个派生命令 + 生成环节的一次接线；存量由 `rf-283` 的逐张定锚清。
 **状态**：待办。
 
-**现状**：图注与图体是两行各自手写的文字，谁也不知道对方写了什么——全书 121 张图注与自己图体没有交集、却与相邻一张的图体吻合（口径在 `rf-283`）。生成环节（`manuscript/diagram_assets.py`、`manuscript/figure_provenance.py`）只管围栏与资产，不碰图注；检查环节的 `TOPIC` 判据能抓住错位，但只能事后抓。
+**现状**：图与正文之间的三句话各自手写——图注（`图 X-Y: …`）、引用句（`如图 X-Y 所示`）、图簇桥接句（点名相邻几张图）——谁也不知道对方写了什么。检查侧的 `TOPIC` 只把图注与图体、相邻图体比词（不看小节标题，见 `rf-290`），能抓住错位但抓不全，只能事后补。生成环节（`manuscript/diagram_assets.py`、`manuscript/figure_provenance.py`）只管围栏与资产，不碰这三句。
 
-**动作**：把图注变成图体内容的派生量——① `manuscript/figures.py` 增 `--derive-caption`：读该围栏的 `示意：`／`源：` 行与小节标题，输出一条图注草案（不自动写回，由人确认）；② 作图环节（`diagram_assets --regenerate` 与脚手架）在写出资产时同时输出「图体第一行主题 + 建议图注」，两者同源；③ `rf-283` 的 `TOPIC` 判据在未确认的派生结果上不报红，手写图注一律报。
+**动作**：把图体的 `示意：`／`源：` 行当唯一事实源，三句话都从它派生——① `manuscript/figures.py` 增 `--derive`：读该围栏的声明行与小节标题，输出图注草案、引用句草案、簇桥接句草案（不自动写回，由人确认）；② 作图环节（`diagram_assets --regenerate` 与脚手架）写资产时同时输出「图体第一行主题 + 建议图注」，两者同源；③ 检查侧把三句与图体、小节标题做同一组比较（`rf-290` 补的第三条），未确认的派生结果不报红，手写的一律报。
 
-**验收**：`--derive-caption` 对 `rf-283` 定锚后的图能给出与现有图注同义的草案；新画的图若图注与图体不同指，提交时即被 `captions` 的 `TOPIC` 判据拦住；删去派生路径时门禁不报错（回到了手写）。
+**验收**：`--derive` 对已定锚的图给出的三句草案与现有文字同义；新画的图若图注、引用句或桥接句与图体不同指，提交时被 `captions`／`content_contract` 拦住；删去派生路径时门禁不报错（回到手写）。
 
-**前置**：无（`rf-283` 的检查侧已落地，`TOPIC` 判据可作派生结果的反面校验）。
+**前置**：无（`rf-283` 的检查侧已落地，`rf-290` 的第三条比较是它的反面校验）。
 
-**事实位**：`docs/plan/caption-topic/`、`manuscript/figures.py`、`manuscript/diagram_assets.py`、`audit/captions.py`。
+**事实位**：`docs/plan/caption-topic/`、`manuscript/figures.py`、`manuscript/diagram_assets.py`、`audit/captions.py`、`audit/figure_clusters.py`。
+
+#### `plan-57` 批量文字改写工具化：把一次性驱动变成具名命令
+**算力**：轻（工具链）——`manuscript/` 下几个具名命令；存量是 `data/tmp/` 里那批用完就丢的脚本。
+**状态**：待办。
+
+**现状**：`data/tmp/` 里有 **176** 个一次性脚本，144 小时内 22 个提交自己就说着 driver／script／pass／sweep——拆句、裸引用改句、图注与引用句重写、模板围栏定位，每换一章重写一次驱动。框线列对齐那一条已由 `plan-55` 单独立项，本项只管其余几类。
+
+**动作**：把出现三次以上的改写形状各提升为 `manuscript/` 下的具名命令，带 `--check`／`--write`／`--chapter`，每条命令自带「改完必须重跑哪几道门禁」；第一批（出现在 ≥3 章的）：按小节拆长句、把裸引用改成一句引用句、按图体的声明行重写图注、定位「本节速览」这类占位围栏。
+
+**验收**：上述四种形状各有一条命令；同一种改写不再需要新脚本（`data/tmp` 里同类脚本数不再增长）；`--write` 后 `git diff -w` 只包含预期改动；每条命令声明的门禁集合与 `make.py check` 的步骤名一致。
+**前置**：无。
+
+**事实位**：`docs/plan/bulk-rewrites/`、`src/python/manuscript/`、`data/tmp/`（存量脚本）。
 
 ### P4 — 先决门槛未过，暂缓
 
