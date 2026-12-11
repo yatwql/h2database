@@ -627,10 +627,13 @@ class Config(BookVersions, PathPlan):
         return data
 
     def sentence_endings(self) -> str:
-        """Characters that end a sentence, from the language pack.
+        """Where the gates split a text into sentences for measurement, from the pack.
 
         Four gates split sentences; a second language must not be judged with the
-        Chinese set, so the set belongs to the pack and the gates read it here.
+        Chinese set, so the set belongs to the pack and the gates read it here. It is
+        the measurement's set, not the language's sentence ends: it holds
+        `punctuation.sentence_end` and may add a divider (`；`) whose parallel clauses
+        are counted one by one — `punctuation.clause` is where a cut may land instead.
         """
         value = (self.language().get("style") or {}).get("sentence_endings")
         return str(value) if value else DEFAULT_SENTENCE_ENDINGS

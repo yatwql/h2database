@@ -24,7 +24,7 @@ TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
-ZH_PUNCTUATION = {"sentence_end": "。！？", "clause": "，", "line_end": "。！？；："}
+ZH_PUNCTUATION = {"sentence_end": "。！？", "clause": "，：", "line_end": "。！？；："}
 # A pack written for Latin prose: no CJK mark is a sentence end, and the comma that
 # divides two clauses is the ASCII one.
 EN_PUNCTUATION = {"sentence_end": ".!?", "clause": ",", "line_end": ".!?;:"}
@@ -64,13 +64,14 @@ class PunctuationClassesTest(unittest.TestCase):
     def test_the_pack_declares_where_a_sentence_may_end(self):
         self.read(ZH_PUNCTUATION)
         self.assertEqual(self.mdutil.punctuation("sentence_end"), "。！？")
-        self.assertEqual(self.mdutil.punctuation("clause"), "，")
+        self.assertEqual(self.mdutil.punctuation("clause"), "，：")
         self.assertEqual(self.mdutil.punctuation("line_end"), "。！？；：")
 
     def test_the_readers_compose_what_the_gates_ask_for(self):
         self.read(ZH_PUNCTUATION)
         self.assertEqual(self.mdutil.sentence_end_marks(), "。！？!?")
-        self.assertEqual(self.mdutil.clause_marks(), "，")
+        self.assertEqual(self.mdutil.clause_marks(), "，：")
+        self.assertEqual(self.mdutil.hands_on_marks(), "：")
         self.assertEqual(self.mdutil.line_end_marks(), "。！？；：.!?;:")
         self.assertEqual(self.mdutil.line_terminals(), "。！？；：.!?;:…」）、")
         self.assertEqual(
@@ -80,7 +81,7 @@ class PunctuationClassesTest(unittest.TestCase):
     def test_a_pack_without_the_table_still_has_the_classes(self):
         """An old book has no `punctuation` section; its marks are the shipped Chinese set."""
         self.read(None)
-        self.assertEqual(self.mdutil.clause_marks(), "，")
+        self.assertEqual(self.mdutil.clause_marks(), "，：")
         self.assertEqual(
             self.mdutil.sentence_re().findall("甲句。乙句？丙句！丁句."), ["。", "？", "！"]
         )
@@ -91,6 +92,38 @@ class PunctuationClassesTest(unittest.TestCase):
         self.read(ZH_PUNCTUATION)
         with self.assertRaises(KeyError):
             self.mdutil.punctuation("sentence_endings")
+
+
+class ThePackInForceIsAlignedTest(unittest.TestCase):
+    """The pack this checkout runs on: its three classes may not disagree with each other.
+
+    Two declarations of "where a sentence ends" is how the rules came apart — one reader
+    counted a `；` as an end and another did not, with nothing to compare. These hold the
+    shipped pack to what the classes mean: the measurement splits where a sentence ends, a
+    mark that divides a sentence cannot end one, and every sentence end closes a line.
+    """
+
+    def setUp(self):
+        self.config = importlib.import_module("lib._config")
+        self.pack = self.config.Config(_fixture.BOOK_ROOT).language()
+        self.marks = self.pack["punctuation"]
+
+    def test_the_measurement_splits_at_least_where_a_sentence_ends(self):
+        """A sentence end is a split for measurement; the `；` it also splits on is extra."""
+        self.assertLessEqual(
+            set(self.marks["sentence_end"]), set(self.pack["style"]["sentence_endings"])
+        )
+
+    def test_the_measurement_stays_inside_what_closes_a_line(self):
+        self.assertLessEqual(
+            set(self.pack["style"]["sentence_endings"]), set(self.marks["line_end"])
+        )
+
+    def test_a_mark_that_divides_a_sentence_does_not_end_one(self):
+        self.assertFalse(set(self.marks["clause"]) & set(self.marks["sentence_end"]))
+
+    def test_every_way_a_sentence_ends_closes_a_line(self):
+        self.assertLessEqual(set(self.marks["sentence_end"]), set(self.marks["line_end"]))
 
 
 class PunctuationFollowsTheBookTest(unittest.TestCase):
@@ -123,7 +156,7 @@ class PunctuationFollowsTheBookTest(unittest.TestCase):
     def test_the_classes_follow_the_pack_in_force(self):
         self.read(self.chinese, None)
         self.assertEqual(self.mdutil.sentence_end_marks(), "。！？!?")
-        self.assertEqual(self.mdutil.clause_marks(), "，")
+        self.assertEqual(self.mdutil.clause_marks(), "，：")
         chinese_class = self.mdutil.sentence_re()
 
         self.read(self.english, "en")
@@ -133,7 +166,7 @@ class PunctuationFollowsTheBookTest(unittest.TestCase):
         self.assertIsNot(self.mdutil.sentence_re(), chinese_class)
 
         self.read(self.chinese, None)
-        self.assertEqual(self.mdutil.clause_marks(), "，")
+        self.assertEqual(self.mdutil.clause_marks(), "，：")
         self.assertIs(self.mdutil.sentence_re(), chinese_class)
 
     def test_a_sentence_split_follows_the_pack(self):

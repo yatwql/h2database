@@ -42,6 +42,18 @@ SPAN_ONLY = (
     "这一段先声明 `pair(a，b)` 这个辅助函数的形状与它返回值的类型例如 `List` 与 `Map` "
     "之间的对应关系以及它在两处调用位置上的差别。"
 )
+# The default value of one limit, stated as two items after a colon: every comma in it
+# separates an item, and a cut that lands on one leaves the lead-in holding one of them.
+COLON_ENUMERATION = (
+    "这个字节上限的缺省值分两部分：有页缓存时取 `Constants.DEFAULT_PAGE_SIZE` 也就是 16 KB，"
+    "无缓存时取 `Integer.MAX_VALUE` 让这条判据整体失效。"
+)
+# One subject with two prepositional runs inside an em dash: a cut at that comma leaves
+# both halves without a subject, the first `从 A 到 B` and the second the predicate only.
+PREPOSITIONAL = (
+    "几乎所有 Java 数据访问框架——从 Spring Boot 到 Hibernate，从 MyBatis 到 Flyway——"
+    "都将 H2 作为默认的测试数据库。"
+)
 
 
 def chapter(heading: str, *paragraphs: str) -> str:
@@ -188,6 +200,45 @@ class SplitTest(BookCase):
         (heading, _start, _end), *_rest = self.mod.section_of(lines)
         self.assertEqual(heading, "第1章 测试章节")
         self.assertIn("1.1.1 小节", [row[0] for row in _rest])
+
+
+class StandAloneTest(BookCase):
+    """The two halves a cut may not leave behind: a prepositional head, a half enumeration.
+
+    Both were produced by this command before it could see them: `从 A 到 B——` opened a
+    half with the subject in the other one, and `分两种：A` held one item of an enumeration
+    stated as two. Each is refused, and the refusal is the only place the two rules are
+    stated.
+    """
+
+    def test_a_half_that_opens_on_a_preposition_is_refused(self):
+        self.assertFalse(self.mod.stands_alone(*PREPOSITIONAL.split("，", 1)))
+
+    def test_a_half_whose_enumeration_holds_fewer_items_than_it_states_is_refused(self):
+        self.assertFalse(self.mod.stands_alone(*COLON_ENUMERATION.split("，", 1)))
+
+    def test_an_enumeration_whole_in_its_half_is_not_refused(self):
+        self.assertTrue(
+            self.mod.stands_alone(
+                "上限的缺省值分两部分：有缓存时取 16 KB 和无缓存时取最大值",
+                "读者据此判断内存库的行为",
+            )
+        )
+
+    def test_a_sentence_is_never_cut_at_the_mark_that_hands_it_on(self):
+        # the colon is the sentence's only clause mark: if it were a cut, the lead-in would
+        # become a sentence of its own
+        offset, reason = self.mod.cut_of(
+            "缺省值分两部分：读路径和写路径共用同一个缓冲区并流经两套写回策略", 60, []
+        )
+        self.assertEqual((offset, reason), (-1, self.mod.PROTECTED))
+
+    def test_the_two_shapes_are_proposed_by_nothing_but_refused_by_name(self):
+        for text in (COLON_ENUMERATION, PREPOSITIONAL):
+            self.write_chapter("ch1-test.md", chapter("1.1.1 小节", text))
+            _code, report = self.main("split-sentences", "--check")
+            self.assertEqual(report["totals"]["proposals"], 0, text)
+            self.assertEqual(report["findings"][0]["reason"], self.mod.HALF_ALONE, text)
 
 
 class BareRefsTest(BookCase):

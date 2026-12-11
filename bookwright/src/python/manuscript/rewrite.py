@@ -77,9 +77,10 @@ from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
 # reading there are the same number.
 LONG_KEY = "long_sentence_chars"
 LONG_FALLBACK = 60
-# A sentence is cut at the comma the prose already puts between two clauses. `；` cannot
-# appear inside a sentence — the language pack ends one there. Which mark divides two
-# clauses belongs to the pack (`_mdutil.clause_marks`).
+# A sentence is cut at a clause mark the prose already puts between two clauses. The
+# classes belong to the pack (`_mdutil.clause_marks` / `sentence_end_marks`), and a mark
+# that closes a line without ending a sentence is no cut: it hands the sentence on to what
+# follows (`分两种：A，B`).
 # A half that opens on one of these words continues the clause before it: cutting there
 # leaves a sentence with no subject, and the two or three words that fix it are the
 # author's, not a rule's. The first group joins two clauses; the second is a predicate
@@ -95,6 +96,33 @@ CONNECTIVE = re.compile(
 SUBSIDIARY = re.compile(
     r"^(无论|不管|不论|如果|若|假如|虽然|尽管|因为|由于|一旦|即使|只要|除非|当)"
 )
+# A half whose head is a `从 A 到 B` phrase has no subject of its own: the sentence's
+# subject was on the other side of the cut (`ch1-2:428` listed two framework pairs and a
+# cut kept one pair as the left half and the predicate as the right one). A half that opens
+# on a preposition and then states its own subject (`对每行评估…`, `基于代价模型选择…`) is a
+# sentence, so only the `从…到…` pair is refused here.
+PREPOSITIONAL_HEAD = re.compile(r"^从[^，。；：]{1,30}到")
+# A colon hands the sentence on to its items, and the lead-in usually says how many there
+# are: `分两种：A，B` states two. A half holding that lead-in and fewer items has had the
+# rest cut off into the other sentence (`分两种：在 Stack 上命中…` / `在 …里命中…`).
+ENUMERATION_COUNT = re.compile(
+    r"(两|二|三|四|五|六|七|八|九|十|\d+)\s*(种|类|个|步|方面|条|点|层|部分)"
+)
+# How the items of one enumeration divide: the clause marks the prose already uses, plus
+# the conjunction that joins the last two.
+ENUMERATION_ITEM = re.compile(r"[，、；]|以及|和|与|及")
+ENUMERATION_DIGITS = {
+    "两": 2,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+    "十": 10,
+}
 # A reference lead-in whose predicate is in the other half: `如图 X-Y 所示，` alone is a
 # fragment, and the accepted form `如图 X-Y 所示` wants a sentence after it.
 REFERENCE_TAIL = "所示"
@@ -261,8 +289,13 @@ def cut_of(sentence: str, limit: int, terms: list[str]) -> tuple[int, str]:
     if "\n" in sentence:
         return -1, WRAPPED
     spans = protected_spans(sentence, terms)
+    hands_on = _mdutil.hands_on_marks()
     marks = [match.start() for match in re.finditer(_mdutil.clause_re(), sentence)]
-    cuts = [offset for offset in marks if not inside(spans, offset)]
+    cuts = [
+        offset
+        for offset in marks
+        if not inside(spans, offset) and sentence[offset] not in hands_on
+    ]
     if not cuts:
         return -1, PROTECTED if marks else NO_CLAUSE
     fitting = [
@@ -282,15 +315,44 @@ def cut_of(sentence: str, limit: int, terms: list[str]) -> tuple[int, str]:
 def stands_alone(left: str, right: str) -> bool:
     """Whether both halves of a cut can read as sentences on their own.
 
-    The right half may not open on a connective or on a predicate whose subject the left
-    half was; the left half may not be a clause that hands the sentence on (`无论…`,
-    `如果…`) or a reference lead-in whose predicate is now in the right half
-    (`如图 X-Y 所示，`). Filling any of those in is a rewrite of the author's words.
+    The right half may not open on a connective, on a prepositional phrase or on a
+    predicate whose subject the left half was; the left half may not be a clause that
+    hands the sentence on (`无论…`, `如果…`), a reference lead-in whose predicate is now in
+    the right half (`如图 X-Y 所示，`), or an enumeration lead-in holding fewer items than
+    it states (`分两种：A`). Filling any of those in is a rewrite of the author's words.
     """
     head, tail = left.strip(), right.strip()
     if not head or not tail or CONNECTIVE.match(tail) or SUBSIDIARY.match(head):
         return False
+    if PREPOSITIONAL_HEAD.match(tail) or enumeration_unfilled(head):
+        return False
     return not head.endswith(REFERENCE_TAIL) and not head.endswith(CLAUSE_TAIL)
+
+
+def enumeration_unfilled(head: str) -> bool:
+    """Whether `head` states how many items follow and holds fewer.
+
+    `分两种：在 Stack 上命中` promises two items and carries one: the second is in the
+    other half, so the cut split one enumeration across two sentences. The count is read
+    off the lead-in itself, so no table of what gets enumerated is needed. A lead-in is
+    only counted when a mark that hands the sentence on follows it (or when it ends the
+    half, which is where a cut at that mark leaves it): `两条路径` is a measure word, not an
+    enumeration.
+    """
+    hands_on = _mdutil.hands_on_marks()
+    leads = []
+    for lead in ENUMERATION_COUNT.finditer(head):
+        rest = head[lead.end() :].strip()
+        if not rest or rest[0] in hands_on:
+            leads.append(lead)
+    if not leads:
+        return False
+    lead = leads[-1]
+    run = lead.group(1)
+    stated = int(run) if run.isdigit() else ENUMERATION_DIGITS.get(run, 0)
+    held = head[lead.end() :].lstrip().lstrip(hands_on)
+    items = [item for item in ENUMERATION_ITEM.split(held) if item.strip()]
+    return bool(stated) and len(items) < stated
 
 
 def section_of(lines: list[str]) -> list[tuple[str, int, int]]:

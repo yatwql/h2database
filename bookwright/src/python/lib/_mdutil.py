@@ -374,10 +374,14 @@ HEADING_LEVEL_RE = {level: re.compile(rf"^{level * '#'} ", re.MULTILINE) for lev
 # and every reader asks below. A second spelling is how the rules came apart: one reader
 # said a colon ends a sentence and another that it does not, with nothing to compare.
 #
-# `style.sentence_endings` is not one of these: it answers where the gates *split* a text
-# for measurement, which counts a `；`-separated parallel clause as a sentence of its own,
-# and the gates read it through `_config.sentence_endings()` as before.
-DEFAULT_PUNCTUATION = {"sentence_end": "。！？", "clause": "，", "line_end": "。！？；："}
+# The three classes line up, and `test_lib_punctuation` holds the pack in force to it:
+# `sentence_end` and `clause` do not intersect (a mark that divides a sentence cannot end
+# one), and `line_end` holds every `sentence_end`. `style.sentence_endings` is the set the
+# measurement cuts on: it sits between them, `sentence_end` ⊆ `sentence_endings` ⊆
+# `line_end` — every real sentence end plus the `；` whose parallel clauses are counted one
+# by one. The two are not the same set on purpose: `；` divides a sentence, it does not end
+# one, and a reader that took it for an end would read half a sentence as 「首句」.
+DEFAULT_PUNCTUATION = {"sentence_end": "。！？", "clause": "，：", "line_end": "。！？；："}
 # 拉丁收尾不属于哪一种语言：中文句子里引一句英文，问号叹号照样收尾。`!?` 在句末与行末都算；
 # `.` 只算行末——计数时 `v2.x` 与 `Foo.bar` 里的点不是句末；`;:` 也只算行末，分号与冒号
 # 不结束一句中文，却结束一行。
@@ -434,6 +438,18 @@ def sentence_end_marks() -> str:
 def clause_marks() -> str:
     """Where one sentence divides into two clauses: the marks a cut may land on."""
     return punctuation("clause")
+
+
+def hands_on_marks() -> str:
+    """The clause marks a sentence may not end at: they close a line without ending one.
+
+    A colon divides a sentence into its lead-in and its items, and also closes a line, but
+    it does not end a sentence: a cut there leaves `分两种` as a sentence of its own and the
+    items as a list nobody introduced. The mark is derived from the three classes rather
+    than named here, so another language pack declares its own.
+    """
+    ends, line = sentence_end_marks(), line_end_marks()
+    return "".join(mark for mark in clause_marks() if mark in line and mark not in ends)
 
 
 def line_end_marks() -> str:
