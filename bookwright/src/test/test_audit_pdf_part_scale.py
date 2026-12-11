@@ -327,6 +327,57 @@ class AmbiguousHeadingTest(PdfPartScaleCase):
         self.assertIn("首行标题重名", proc.stdout)
 
 
+WIDE_TABLE = "| 名字 | 说明 |\n| --- | --- |\n| " + "widest-block-name-" * 12 + " | 一行 |\n"
+"""A table one column wider than the printed column at the readable floor.
+
+Its widest row is far past the column even at `layout_print_code_min_px`, so no block fit
+can bring it in: it is exactly the block a shrunk chapter has to name.
+"""
+
+
+class WideBlockTest(PdfPartScaleCase):
+    """A shrunk part says which block still does not fit, or that the fit is at its ceiling."""
+
+    def test_a_shrunk_part_names_the_block_that_still_does_not_fit(self):
+        self.write("data/manuscript/ch2-test.md", "# 第2章 乙\n\n" + WIDE_TABLE)
+        self.delivered(part("第2章 乙", 0.6667))
+        code, report = self.gate()
+        self.assertEqual(code, 1, report)
+        row = report["blocks"][0]
+        self.assertEqual(row["part"], "第2章 乙")
+        self.assertEqual(row["file"], "ch2-test.md")
+        self.assertEqual(row["note"], "")
+        block = row["overflows"][0]
+        self.assertEqual(block["kind"], pdf_part_scale.WIDEST_CLASS)
+        self.assertTrue(block["line"].startswith("| 名字"), block["line"])
+        self.assertGreater(block["ratio"], 1.0)
+        # a reader of the log gets the same name the JSON carries
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertIn("块级成因", proc.stdout)
+        self.assertIn(block["line"], proc.stdout)
+        self.assertIn("×栏宽", proc.stdout)
+
+    def test_a_shrunk_part_with_no_wide_block_says_the_fit_is_at_its_ceiling(self):
+        # the chapters here hold nothing the fit can widen: the shrink comes from the
+        # browser's own layout, and saying so is what stops the part reading as unexplained
+        self.delivered(part("第2章 乙", 0.6667))
+        code, report = self.gate()
+        self.assertEqual(code, 1, report)
+        row = report["blocks"][0]
+        self.assertEqual(row["overflows"], [])
+        self.assertEqual(row["note"], pdf_part_scale.CEILING)
+        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        self.assertIn(pdf_part_scale.CEILING, proc.stdout)
+
+    def test_a_part_at_the_floor_is_not_read_block_by_block(self):
+        # the block reading explains a shrink; a part that prints whole needs no cause
+        self.write("data/manuscript/ch2-test.md", "# 第2章 乙\n\n" + WIDE_TABLE)
+        self.delivered(part("第2章 乙", 0.95))
+        code, report = self.gate()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["blocks"], [])
+
+
 class BaselineWriteTest(PdfPartScaleCase):
     """`--update-baseline` records what was measured, and only in the tightening direction."""
 

@@ -119,7 +119,10 @@ class MeasuredPageScaleTest(unittest.TestCase):
         self.assertEqual(rows[0]["pages"], 1)
         log.warning.assert_called_once()
         _line, *counts = log.warning.call_args.args
-        self.assertEqual(counts, [3, 1])  # three unreadable pages, one part left unjudged
+        # three unreadable pages, and the part left unjudged is named rather than counted
+        self.assertEqual(counts[:2], [3, 1])
+        self.assertIn("第1章 引言", counts[2])
+        self.assertIn(self.split.UNREAD_NO_TRANSFORM, counts[2])
 
     def test_a_file_every_page_of_which_reads_says_nothing_about_readings(self):
         spans = [{"name": "第1章 引言", "start": 0, "pages": 2}]

@@ -113,6 +113,17 @@ the word for it is not the word for a reading."""
 FRONT_PART = "前置"
 """The name the front part carries in the report: cover and printed TOC."""
 
+UNREAD_NO_SHEETS = "没有保留任何页"
+"""Why a part has no reading: the merge kept no sheet of it, so there is nothing to read.
+
+Worded apart from `UNREAD_NO_TRANSFORM` because the two ask different things of the
+reader: a part with no sheets prints nothing (nothing to look at), while a part whose
+sheets came back without a page transform is a reading that failed (something to fix).
+"""
+
+UNREAD_NO_TRANSFORM = "页面变换全部读不出"
+"""Why a part has no reading: every sheet it holds came back without a page transform."""
+
 
 def _page_scale(stream: bytes) -> float | None:
     """One page's content scale, 1.0 for a page whose content fits the printed column.
@@ -166,18 +177,18 @@ def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
 
     A page whose transform cannot be read has no scale, and a part left without a single
     reading cannot be judged at all. Both stay out of the rows, and one line at the end
-    says how much of the file went unread: silence there would read as "nothing shrank".
+    says how much of the file went unread and names the parts it could not speak for
+    (`unread_spans`): silence there would read as "nothing shrank", and a bare count of
+    the parts would leave the reader without the chapter to look at.
     """
     rows: list[dict] = []
     unread_pages = 0
-    unread_parts = 0
     for span in spans:
         start = int(span.get("start") or 0)
         count = int(span.get("pages") or 0)
         measured = [scale for scale in scales[start : start + count] if scale is not None]
         unread_pages += count - len(measured)
         if not measured:
-            unread_parts += 1
             continue
         scale = min(measured)
         if scale >= 1.0 - SHRINK_TOLERANCE:
@@ -192,13 +203,44 @@ def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
                 "measured_from": MEASURED_FROM,
             }
         )
-    if unread_pages or unread_parts:
+    unread = unread_spans(spans, scales)
+    if unread_pages or unread:
+        named = "；".join(
+            f"{part['name']}（{part['pages']} 页，{part['reason']}）" for part in unread
+        )
         _log.get_logger("render.pdf_split").warning(
-            "缩放读数：%d 页无可读变换，%d 个分部因此未计入",
+            "缩放读数：%d 页无可读变换，%d 个分部没有读数：%s",
             unread_pages,
-            unread_parts,
+            len(unread),
+            named or "每个分部仍有读数，只是个别页不可读",
         )
     return rows
+
+
+def unread_spans(spans: list[dict], scales: list[float | None]) -> list[dict]:
+    """The parts this reading cannot speak for: one record each, with why it is missing.
+
+    A part is either measured (`part_scales`) or named here — never both, and the whole
+    of `spans` is covered by the two of them. Naming matters because a bare count reports
+    that a gap exists without the chapter it is about, and the chapter is what a reader
+    has to open. `reason` is one of `UNREAD_NO_SHEETS` and `UNREAD_NO_TRANSFORM`, and it
+    is not decoration: one of the two says the build lost a reading and the other says
+    the part printed nothing.
+    """
+    out: list[dict] = []
+    for span in spans:
+        start = int(span.get("start") or 0)
+        count = int(span.get("pages") or 0)
+        if any(scale is not None for scale in scales[start : start + count]):
+            continue
+        out.append(
+            {
+                "name": str(span.get("name") or "未命名"),
+                "pages": count,
+                "reason": UNREAD_NO_SHEETS if count == 0 else UNREAD_NO_TRANSFORM,
+            }
+        )
+    return out
 
 
 def prediction_line(name: str, scale: float) -> str:

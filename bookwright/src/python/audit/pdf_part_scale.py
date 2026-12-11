@@ -23,6 +23,13 @@ its manuscript file by that heading. A part that names no chapter — the front 
 which carries the cover and the printed TOC — is reported with its scale and not judged:
 there is no chapter body whose type shrank.
 
+A part below the floor is read block by block as well: the manuscript file is walked for
+the blocks the renderer sizes as one unit — a table, a listing, a drawing — and every
+block still wider than the column at the readable floor is named with its first line and
+how many columns wide it stays there. That is the name of the thing to change, which a
+scale alone never gives. A part whose blocks all fit at the floor reads 「块级适配已到顶」:
+the block gave what it can, and the remaining shrink is the browser's own table layout.
+
 Usage:
   python pdf_part_scale.py
   python pdf_part_scale.py --json
@@ -41,6 +48,7 @@ from typing import TypeGuard
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _fsutil, _mdutil, _stages
+from lib import layout as _layout
 from lib._lazy import config as _config
 
 BASELINE = "pdf-part-scale"
@@ -64,6 +72,25 @@ has no scroller and lets its minimum content width walk past the column — and 
 answers that by shrinking the chapter. A failure line names it because "this chapter is
 too small" does not tell a reader what to change.
 """
+
+LISTING_KIND = "清单"
+FIGURE_KIND = "框图"
+"""What else a block is called in the reading.
+
+A table gets its columns rebalanced, a listing can be wrapped, and a drawing cannot be
+wrapped at all — the three answers differ (docs/plan/print-density/design.md), so the
+reading says which one the block is.
+"""
+
+CEILING = "块级适配已到顶"
+"""What a part with no block left over the column reads.
+
+Said instead of silence: a shrunk part with nothing to name is still a part a reader has
+to know about, and the absence of a block is the finding — the fit did all it could.
+"""
+
+LABEL_CHARS = 32
+"""How much of a block's first line identifies it; the same cut the renderer names one by."""
 
 NOTE = (
     "Accepted PDF part scales: the shallowest depth a chapter may be printed at, per "
@@ -183,10 +210,15 @@ def page_coverage(rows: list[dict]) -> list[dict]:
     """How many of each PDF's pages the readings account for.
 
     A row counts the pages that read at its part's scale, so the readings of one edition
-    add up to part of the file: the rest print at 1:1, or had no readable transform. The
-    sum is compared with the artifact's own page count, which is the only number that
-    says how much of the file the judgement covered — and a sum larger than the file has
-    pages means the entry describes some other build.
+    add up to part of the file: the rest print at 1:1, had no readable transform, or
+    print nothing at all. The sum is compared with the artifact's own page count, which
+    is the only number that says how much of the file the judgement covered — and a sum
+    larger than the file has pages means the entry describes some other build.
+
+    The state file holds the parts that shrank, so this layer cannot say which of the
+    unattributed pages printed at 1:1 and which had no reading: the renderer is the one
+    that knows, and it names those parts in its own line (`render/pdf_split.py`,
+    "缩放读数"). What the number is for is the size of the whole file against it.
     """
     out: list[dict] = []
     for edition in sorted({row["edition"] for row in rows}):
@@ -250,6 +282,117 @@ def scale_falls(rows: list[dict], accepted: dict[str, dict], at_least: float) ->
             f"（{row['file']}，{row['edition']}）——找这一章里最宽的{WIDEST_CLASS}"
         )
     return falls
+
+
+def _print_layout() -> _layout.Layout:
+    """The sheet this book is printed on, read now: a process that switches books reads the
+    one in force, like every other configuration read in this module."""
+    return _layout.Layout.from_mapping(_config.THRESHOLDS)[0]
+
+
+def chapter_blocks(text: str) -> list[tuple[str, list[str]]]:
+    """One chapter's blocks that print at one size: `(kind, lines)`.
+
+    A fenced block is one block — a listing or a drawing — because the fit sizes it by its
+    widest line (`render/to_html.py`, `_print_fit_text`), and a table is one block because
+    its rows are laid out together and the widest row is what walks past the column. A
+    paragraph is not: it wraps, whatever its length.
+    """
+    lines = text.split("\n")
+    mask = _mdutil.fence_mask(lines)
+    blocks: list[tuple[str, list[str]]] = []
+    index = 0
+    while index < len(lines):
+        opens_here = mask[index] and (index == 0 or not mask[index - 1])
+        if opens_here:
+            body: list[str] = []
+            index += 1
+            while index < len(lines) and mask[index]:
+                body.append(lines[index])
+                index += 1
+            kind = FIGURE_KIND if _mdutil.draws_figure(body) else LISTING_KIND
+            blocks.append((kind, body))
+            continue
+        if not mask[index] and _mdutil.table_start(lines, index):
+            rows = [lines[index]]
+            index += 2
+            while index < len(lines) and lines[index].strip().startswith("|"):
+                rows.append(lines[index])
+                index += 1
+            blocks.append((WIDEST_CLASS, rows))
+            continue
+        index += 1
+    return blocks
+
+
+def _block_size(sheet: _layout.Layout, kind: str) -> float:
+    """The type size a block prints at when it fits: body for a table, code size for a fence."""
+    if kind == WIDEST_CLASS:
+        return float(sheet.body_size_px())
+    return sheet.print_code_px(int(_config.THRESHOLDS.get("ascii_max_cols", 100)))
+
+
+def wide_blocks(name: str) -> list[dict]:
+    """The blocks of one manuscript file still wider than the column at the readable floor.
+
+    `Layout.print_text_fit_overflows` is the judge — the same rule the renderer decides a
+    block's print size by — and the ratio says how far past the column the block still is
+    at that floor: the block has to be redrawn or rewrapped about that much narrower, or
+    the browser scales the whole chapter instead. A block that fits is not named; neither
+    is anything the fit cannot move (prose wraps on its own).
+    """
+    path = _config.manuscript(name)
+    if not os.path.isfile(path):
+        return []
+    sheet = _print_layout()
+    column = float(sheet.print_column())
+    floor = float(sheet.print_code_min_px)
+    found: list[dict] = []
+    for kind, lines in chapter_blocks(_fsutil.read_text(path)):
+        printed = [line.strip() for line in lines if line.strip()]
+        if not printed:
+            continue
+        widest = max(printed, key=sheet.print_text_em)
+        if not sheet.print_text_fit_overflows(widest, _block_size(sheet, kind)):
+            continue
+        first = next((line for line in printed if not _mdutil.carries_fence_mark(line)), printed[0])
+        found.append(
+            {
+                "kind": kind,
+                "line": first[:LABEL_CHARS],
+                "ratio": round(sheet.print_text_em(widest) * floor / column, 2),
+            }
+        )
+    return sorted(found, key=lambda block: block["ratio"], reverse=True)
+
+
+def part_blocks(rows: list[dict], at_least: float) -> list[dict]:
+    """Every part below the floor, with the blocks its chapter still cannot fit.
+
+    A part whose blocks all fit at the floor is returned with `CEILING` and no block: the
+    block-level fit has done what it can, so the depth comes from the browser laying the
+    chapter out its own way, and saying so is the reading. The chapters are read once per
+    file, because both editions shrink the same manuscript.
+    """
+    cache: dict[str, list[dict]] = {}
+    out: list[dict] = []
+    for row in rows:
+        if row["file"] is None or row["scale"] >= at_least - SCALE_EPSILON:
+            continue
+        if row["file"] not in cache:
+            cache[row["file"]] = wide_blocks(row["file"])
+        blocks = cache[row["file"]]
+        out.append(
+            {
+                "edition": row["edition"],
+                "part": row["part"],
+                "scale": row["scale"],
+                "file": row["file"],
+                "overflows": blocks,
+                "note": "" if blocks else CEILING,
+            }
+        )
+    return out
 
 
 def tightenings(rows: list[dict], accepted: dict[str, dict]) -> list[str]:
@@ -341,6 +484,18 @@ def report_lines(report: dict, written: str = "") -> list[str]:
     ]
     for line in report["falls"]:
         out.append(f"  低于下限未被接受：{line}")
+    for row in report["blocks"]:
+        if row["note"]:
+            out.append(
+                f"  低于下限的块级成因：{row['part']} {row['scale']:.4f} · {row['note']}"
+                f"（{row['edition']}）"
+            )
+            continue
+        for block in row["overflows"]:
+            out.append(
+                f"  低于下限的块级成因：{row['part']} {row['scale']:.4f} · {block['kind']}"
+                f"「{block['line']}」{block['ratio']:.2f}×栏宽（{row['edition']}）"
+            )
     for line in report["tighten"]:
         out.append(f"  可收紧：{line}")
     for row in report["undescribed"]:
@@ -357,7 +512,8 @@ def report_lines(report: dict, written: str = "") -> list[str]:
     for row in report["pages"]:
         out.append(
             f"  阅读覆盖：{row['edition']} 记了 {row['reported']} 页 / 全 {row['total']} 页"
-            f" · 未归属 {row['unattributed']} 页（按 1:1 印或变换读不出，本门禁不判）"
+            f" · 未归属 {row['unattributed']} 页不进读数（按 1:1 印的分部本就不记，"
+            "哪几个分部没读到由渲染日志的「缩放读数」行点名，本门禁不判）"
         )
     for line in report["refusals"]:
         out.append(f"  未写入基线：{line}")
@@ -414,6 +570,7 @@ def main(argv: list[str] | None = None) -> int:
         "undescribed": undescribed,
         "ambiguous": ambiguous,
         "parts": measured,
+        "blocks": part_blocks(measured, at_least),
         "unplaced": [row for row in measured if row["file"] is None],
         "pages": page_coverage(measured),
         "accepted": accepted,
