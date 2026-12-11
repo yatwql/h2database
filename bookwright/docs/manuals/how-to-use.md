@@ -97,6 +97,12 @@ python bookwright/src/python/render/pdf_metrics.py --target pages=<目标页数>
 python bookwright/src/python/render/pdf_metrics.py --write-back layout_spacing_scale=0.7
 ```
 
+## 4.0 内容批次之后：构建一次并重记产物棘轮
+
+图、表、正文成批改动之后，产物侧的读数会跟着动（`CJK_SPACING`、`stability` 的页数/字节/字符、分片缩放）。
+这些读数只有**构建之后**才更新，`check` 判的是上一次构建的产物——所以交付前先 `bookctl build`（或 `make.py deliver`）一次，
+再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline`。重记是一次评审动作，理由写进 changelog。
+
 ## 4.1 保留并对比一份历史稿
 
 旧稿不要塞回 `books/<书标识>/manuscript/`，用快照：

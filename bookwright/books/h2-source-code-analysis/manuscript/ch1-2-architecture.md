@@ -2060,7 +2060,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 | 层次 | 接口/抽象类 | 包路径 | 作用 |
 |------|------------|--------|------|
-| JDBC | `java.sql.Connection/Statement/ResultSet`、`JdbcConnection` | `java.sql` / `org.h2.jdbc` | 标准 JDBC 接口及其实现，`JdbcConnection` 包装 `SessionLocal` |
+| JDBC | `java.sql.Connection/Statement/ResultSet` | `java.sql` | 标准 JDBC 接口 |
+| JDBC | `JdbcConnection` | `org.h2.jdbc` | 连接实现，包装 `SessionLocal` |
 | Engine | `CastDataProvider` | `org.h2.engine` | 类型转换和比较回调 |
 | Engine | `DataHandler` | `org.h2.store` | LOB 存储回调接口 |
 | Engine | `Database` | `org.h2.engine` | 数据库核心类 |
@@ -2078,8 +2079,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 | MVStore | `DataType` | `org.h2.mvstore.type` | 数据序列化类型接口 |
 | MVStore | `TransactionStore` | `org.h2.mvstore.tx` | MVCC 事务管理器 |
 | FileSystem | `FilePath` / `FileBase` | `org.h2.store.fs` | 可插拔文件路径抽象类与文件通道基类 |
-| Server | `Service` | `org.h2.server` | 网络服务生命周期接口 |
-| Server | `TcpServer` / `PgServer` / `WebServer` | `org.h2.server` | 协议服务实现 |
+
+Server 层不在表内：`Service`（`org.h2.server`）是网络服务的生命周期接口，`TcpServer`、`PgServer`、`WebServer` 是它的三种协议实现。
 
 `Table` 与 `Index` 两个抽象基类就是这套映射的接缝：表只承诺“给我一个能遍历所有行的索引”，索引只承诺“给我一个游标”。
 

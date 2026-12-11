@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 299`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 306`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 0 项（H2 为空；`rf-193`、`rf-186` 缺外部条件，见下表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 7 项（**rf-299**…**rf-305**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -48,6 +48,15 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
+
+| rf-299 | **写前校验层的一半是死代码，而四处 docstring 与 changelog 都说它在用**：`lib/write_checks.py` 的 `write_checked`／`write_prose`／`write_caption_block`／`write_drawing`／`write_table`（与它们的 `judge`／`resolve`／`SHAPES`）**零生产调用点**，而模块 docstring 点名「writer … 经 `write_checked`」；真实写盘处仍直接 `_fsutil.write_text`（`manuscript/rewrite.py:858`、`core/apply_proposal.py:172`、`manuscript/figure_provenance.py:450,632`、`manuscript/diagram_assets.py:128,385,697`），`changelog.md` 也把「落盘前判形状、不通过不写」写成通则 | 把 `rewrite.py` 的 apply 路径接上 `write_checked`（它的 `bare-refs` 写的正是 `：。` 那一类），并把点名「所有 writer 都经它」的三处 docstring 与 changelog 改成实际范围 | 依据：全仓 grep `write_checked(`／`write_prose(` 等只命中定义与 `src/test/test_lib_write_checks.py`；上述六处 `write_text` | 待处理 |
+| rf-300 | **新门禁会写一份没人认领的基线，与同批次自己加的断言冲突**：`audit/asset_orphans.py` 写 `baselines/figure-orphans.json`，而 `manuscript/baselines.py` 的 `KNOWN` 没有这一行——第一次「接受一个孤儿」就会让 `baselines --check` 判红（那条断言正是同批次加的） | 把 `figure-orphans.json` 登记进 `KNOWN`；并把三份逐字相同的棘轮判定（`placeholders.py:126`、`asset_orphans.py:135`、`unfenced_samples.py:142` 的 `judged()`）收敛成 `lib/_baseline` 里的一处 | 依据：`path_for("figure-orphans")` 与 `KNOWN` 逐行对照；三个 `judged()` 逐行相同 | 待处理 |
+| rf-301 | **`manuscript/rewrite.py` 重写了四份已有归属的判据**：`prose_blocks` 是 `audit/content_contract.prose_paragraphs` 的逐字副本；`accepted` 重述 `write_checks.accepted_citation`；`template_phrases` 与 `write_checks.py:388-391` 字节相同；`caption_budget`／`caption_problem`／`vague_title` 重述 `captions` 的四条形状规则且**默认值不同**（rewrite 无 normal 预案与默认动词表），已与门禁分叉 | 判据搬进 `lib`（`manuscript` 不能导入 `audit`），三处改为调用：正文块解析、引用形式、模板词组、图注长度/动词；改完 `rewrite --check` 与对应门禁在同一条夹具上给同一答案 | 依据：`rewrite.py:520-547` 与 `content_contract.py:349-378` 逐行对照；`rewrite.py:444-449` 与 `write_checks.py:204-212`；`rewrite.py:700-703` 与 `write_checks.py:388-391` | 待处理 |
+| rf-302 | **`src/python/` 里出现只属于这本书的字面量，而架构门禁结构上看不见**：`manuscript/rewrite.py:7,16,710` 写「本节速览」（那是这本书 `book.toml` 的 `template_phrases` 值）；`audit/unfenced_samples.py:22` 写「对本书实测…ch6-3…ch9-10」；`audit/asset_orphans.py:7-8,15` 写「图 10-35」「fig-10-35.svg」「358 个资产、0 个孤儿」；`lib/write_checks.py:146-148` 留了一次本书的测量；`rewrite.py:42`／`align_boxes.py:32` 用真实章节名当用法示例 | ① 把这些字面量换成通用措辞（章号、图号、模板句都从配置/参数取）；② 门禁补一条能看见它们的判据——现有三条字面量规则只认 `book_vocabulary`、源码文件名与树名标识符，**不认章节名、节号、图号与声明过的模板句** | 依据：上述逐处字面量；`check_architecture.py:224-232`／`:441-479`／`:281-311` 三条规则的读法；`book_vocabulary` 未含「本节速览」 | 待处理 |
+| rf-303 | **同一批次里的小重复与失准（报告项）**：`write_checks.BRIDGE_HINTS` 只枚举三/四张图的说法，而 `figure_groups` 接受任意 ≥`clusters.min_figures`、`figures.bridge()` 会发「这 N 张图…」；`align_boxes.nearest()` 与 `lib/boxgraph.nearest_wall()` 是同一判断加了个下标；`_defaults/config-schema.json` 有三行把读者写成搬动前的模块；`asset_orphans.py:45-48` 的注释引用了一条不存在的规则；`manuscript/figures.py` 有 CLI 但既不在 `make.py` 也不在 `_entries` 单列；`SENTENCE_FINAL`／`CLAUSE_MARK`／`LINE_ENDS` 等四份中文标点集合与语言包并存 | 逐条按「一处定义两处使用」收口；标点集合归语言包；`figures.py` 要么登记为 `STANDALONE` 要么并入 `figures --derive` 的既有入口 | 依据：审计逐条给出的行号与对照 | 待处理 |
+
+| rf-304 | **印刷版的分片缩放只覆盖 9% 的页，门禁大半是盲区**：`state/pdf-part-scale.json` 给标准版记了 7 个 part / 405 页，给印刷版只记到 2 个（`前置` 0.828、`第7章` 0.667）/ **76 页**，而印刷版共 816 页；日志里还有 4 次「缩放读数：0 页无可读变换，1 个分部因此未计入」 | 查清是「渲染没写这个 edition 的 part」还是「写了但读不出变换」：若是没写，让 `pdf_split` 对两版写同一组 part；若是读不出，让未计入的分部在读数里点名（现在只说有几个） | 依据：`state/pdf-part-scale.json` 的 `editions.<印刷版>.parts` 只有两项；`audit/pdf_part_scale.py` 的「阅读覆盖」行 76/816 | 待处理 |
+| rf-305 | **`stability` 的 `chars`／`cjk` 把图内文本也算进去，口径没写明**：本批 `ch11-12` 二十张图落地后 EPUB `chars` +4.2%、`cjk` +3.5%，越过 3% 容差，而这两项并没有区分「正文」与「围栏里的图」 | 在 `baselines/stability.json` 的 `note` 与 `technical.md` 里写明这两项含围栏内文本（体积确实受它影响，所以不排除）；若以后要判「正文是否变长」，另加一对只读正文的读数，而不是改这两项的定义 | 依据：`lib/metrics.artifact()` 对 md/html/epub 逐字符计数，不看围栏；本批 `stability` 的漂移行 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 

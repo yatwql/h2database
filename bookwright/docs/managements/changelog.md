@@ -18,7 +18,9 @@
 - 两个算法章落到真实符号上：`ch6-2` 符号/千行 11.0 → 21.4、坐标 5.4 → 15.7；`ch6-3` 13.9 → 22.0、11.2 → 17.4；代码占比反降，`[evidence]` 下限按新的最弱章上调到 16.5／6.5。
 - 框线列对齐成了命令：`manuscript/align_boxes.py` 只搬空白（墙差一列时把空格从格内搬到墙外），`--check` 与 `readability` 逐文件一致，每文件棘轮只许降。
 - 批量改写成了命令：`manuscript/rewrite.py` 一条命令四个子任务（拆句、裸引用、图注派生、占位定位），每个子任务声明「改完要重跑的门禁」并打印出来。
-- 写前校验成了通则：`lib/write_checks.py` 的 `Check(name, judge)` 注册表在落盘前判形状，不通过不写并给行号；起草侧段落不带事实包里的符号或 `file:line` 即丢弃。
+- 写前校验有了第一处接线：`lib/write_checks.py` 的 `Check(name, judge)` 注册表提供「落盘前判形状、不通过不写并给行号」，`manuscript/rewrite.py` 的 `--write` 走它；其余写手（`figure_provenance`、`diagram_assets`、`apply_proposal`）仍直接写盘，接进来留给后续。起草侧段落不带事实包里的符号或 `file:line` 即丢弃。
+- 产物读数按新版重记：标准版 `CJK_SPACING` 0.028 → 0.033、印刷版 0.019 → 0.022、`stability` 的 EPUB 字符与 PDF 每页行数按新产物重记（都是内容增长，不是版式退化；配置上限 `pdf_cjk_spacing_max` 未动）。
+
 - 两个新判据：`audit/asset_orphans.py`（没有任何图片行或基线认领的图源）、`audit/unfenced_samples.py`（围栏外会印成正文的样例块）。
 - 占位空壳成门禁：`audit/placeholders.py` 按两条路径判——书内可声明模板句，否则看结构指纹（有 `│`、无 `┴├┤┼`、每行≥2 格须有箭头、格内标签 ≤6 字且 ≤8 个、画行之后无无框内容行、格内无标识符与 `path:line`）；存量进 `baselines/placeholders.json` 只减不增。
 - 相邻标点成判据：`style_rules` 的 `PUNCT` 规则判 `：。`／`。。`／`！！`／`？？`／`，，`／`；，`／`：，`，`……` 合法；`：。` 单独一条消息，因为那正是「拆句拆到一半」的形状。
