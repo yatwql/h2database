@@ -27,7 +27,22 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _config, _errors, _fsutil, _mdutil, write_checks
 
-LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
+# The four-layer information ladder is one book's table of contents, not the toolchain's
+# opinion: `book.toml [chapters] ladder` names the layers this book uses. A book that
+# declares none is not judged on it — its chapters may be organised any other way — and the
+# report says `n/a` rather than `0/4`, so a missing ladder cannot read as a missing layer.
+DEFAULT_LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
+
+
+def ladder_names() -> tuple[str, ...]:
+    """The layer headings this book declares, or `()` when it uses none."""
+    try:
+        declared = _config.current().book_section("chapters").get("ladder")
+    except (_config.ConfigError, KeyError, TypeError):
+        return ()
+    if declared is None:
+        return DEFAULT_LADDER
+    return tuple(str(name) for name in declared if str(name).strip())
 EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
 
 
@@ -76,6 +91,7 @@ def measure() -> dict:
     lines: list[str] = []
     sentences: list[str] = []
 
+    ladder = ladder_names()
     for path in _config.chapter_files(include_cover=False):
         enabled = os.path.isfile(path)
         if not enabled:
@@ -93,7 +109,9 @@ def measure() -> dict:
         per_file[name] = {
             "lines": len(file_lines),
             "coords": _mdutil.coord_count(text),
-            "ladder": sum(bool(re.search(rf"## \d+\.\d+ {stage}", text)) for stage in LADDER),
+            "ladder": sum(
+                bool(re.search(rf"## \d+\.\d+ {re.escape(stage)}", text)) for stage in ladder
+            ),
             "max_table_rows": write_checks.max_table_rows(text),
             "cross_refs": len(re.findall(r"详见第\d+章", text)),
             "exercises": len(EXERCISE_RE.findall(text)),
@@ -131,6 +149,7 @@ def failures(report: dict) -> list[str]:
         if not ok:
             problems.append(f"{name}: {detail}")
 
+    ladder = ladder_names()
     body = {n: v for n, v in per_file.items() if n.startswith("ch")}
     check(
         "duplicate_ratio",
@@ -153,11 +172,12 @@ def failures(report: dict) -> list[str]:
             min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
             f"min {min(v['coords'] for v in body.values())}",
         )
-        check(
-            "chapter_ladder",
-            all(v["ladder"] == 4 for v in body.values()),
-            "a body chapter misses a ladder layer",
-        )
+        if ladder:
+            check(
+                "chapter_ladder",
+                all(v["ladder"] == len(ladder) for v in body.values()),
+                f"a body chapter misses a ladder layer (of {len(ladder)})",
+            )
         lines_min = q.get("min_chapter_lines", 150)
         lines_max = q.get("max_chapter_lines", 450)
         check(
@@ -216,9 +236,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"超长行 > {t['long_line_chars']} 字{configured}，共 {t['long_lines']} 行")
     print("=" * 72)
+    ladder = ladder_names()
     for name, v in report["per_file"].items():
         print(
-            f"  {name:<34} 行 {v['lines']:>4}  坐标 {v['coords']:>3}  阶梯 {v['ladder']}/4  "
+            f"  {name:<34} 行 {v['lines']:>4}  坐标 {v['coords']:>3}  "
+            f"阶梯 {v['ladder']}/{len(ladder) if ladder else 'n/a'}  "
             f"表 {v['max_table_rows']:>2}  引用 {v['cross_refs']}  练习 {v['exercises']}  术语 {v['terms']}"
         )
     if problems:

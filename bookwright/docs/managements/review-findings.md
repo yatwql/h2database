@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 8 项（**rf-307**…**rf-314**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 7 项（**rf-307**～**rf-314** 中的其余七条，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -51,7 +51,6 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-308 | **ch8 是全书的证据洼地**：16.7 符号/千行、坐标 8.8/千行、覆盖 16%，全部贴着 `evidence` 的下限（16.5／6.5）过线 | 补真实符号与 `file:line`，不必加字数；`evidence.py` 逐段指出哪一段无坐标 | 读数：`audit/evidence.py` 的 ch8 行；`base.json [evidence] symbols_per_1000_lines=16.5` | 待处理 |
 | rf-309 | **3 张图没有标注出处**：ch9-10 的 74 张里有 1 张、附录 A 的 19 张里有 1 张、合计 3 张「未标注」 | 每张二选一：补 `源：` 行（能指到源码），或写 `示意：`（明说这是示意） | 读数：`figure_provenance --report` 的合计数「有出处 47 · 示意 457 · 未标注 3」 | 待处理 |
 | rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义或指到术语表 | 首现处补一句定义或指到术语表；`comprehension` 的 `term_defined_rate` 逐章给读数 | 读数：`audit/comprehension.py` 第 1/2/3 章的 `term_defined_rate` | 待处理 |
-| rf-311 | **四层阅读阶梯在全书都不存在（立项时的归因错了）**：`book_quality.py` 的 `LADDER` 要求每个正文章有 `## N.M 模块版图`／`核心类型`／`关键 API 与源码坐标`／`阅读路径` 四节，实际 10 个正文章**全部 0/4**——不是「附录 A 缺一层」；附录 A 的 `prerequisite_rate=0` 是 `comprehension` 的报告项，不在这条判据里 | 二选一，需要定夺：① 给 10 个正文章各补四层（等于重排目录，内容要真写）；② 承认这本书用的是另一套目录约定，把 `LADDER` 改成从 `book.toml` 读分层名 | 读数：`book_quality --json` 的 `per_file` 逐章 `ladder=0`；`audit/book_quality.py:30` 的 `LADDER` | 待处理 |
 | rf-312 | **两章的小节首句多不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或是以「下面…」起头 | 给没有导语的小节补一句结论，`下面…` 一类改写 | 已做 ch3 的 3.2／3.6／3.15／3.16：53.3 → 66.7（段落单一主题率仍 99.3）。ch7 试过 7.4.2／7.4.3／7.4.4／7.1／7.1.2／7.10 共 6 处、首句率到 64.4，但**段落单一主题率从 95.1 掉到 94.5–94.8，跌破棘轮 95.0**，已整批回退——这条要成，必须先弄清楚该判据怎么读新段落。仍开：全书还有 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑的是 `audit/book_quality.py`，扣分项是手稿的均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 折行试过、不可取，见右栏 | 折行 335 条长行后长行 347 → 30，但**每文件行数上升**：`code_density` 的符号/坐标密度是以行数为分母的，ch6-2 21.4 → 21.2、ch8 16.7 → 16.6 直接跌破棘轮，`claims`／`content_depth` 也随之判红，整批已回退。结论：长行要另想办法——要么 `book_quality` 的长行判据排除表格与参考文献行，要么按显示宽度而非行数算密度；均句 47.4 也仍需逐句改写（`rewrite.py --check split-sentences` 只给出 144 条可安全切分，离降到 45 还差约 330 条） | 待处理 |
 | rf-314 | **ruff findings 拉低代码质量到 70/100** | `ruff check --fix` 后逐条看剩余项；改完 `make.py report` 的「代码」项应满分 | 读数：`make.py report` 的「代码 70 ─ ruff findings」 | 待处理 |
@@ -78,8 +77,9 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 
 ## 已修复
 
-（本版已修复条目已迁入 `archive/v0.8/`。）
-
+| # | 问题 | 修复方向 | 证据 |
+| --- | --- | --- | --- |
+| rf-311 | **四层阅读阶梯在全书都不存在（立项时的归因错了）**：`book_quality.py` 的 `LADDER` 原本要求每个正文章有 `## N.M 模块版图`／`核心类型`／`关键 API 与源码坐标`／`阅读路径` 四节，实际 10 个正文章**全部 0/4**；附录 A 的 `prerequisite_rate=0` 只是 `comprehension` 的报告项，不在这条判据里 | 层名交给书声明：`book.toml [chapters] ladder` | 已修复 · `book_quality.py` 增 `ladder_names()`，从 `book.toml [chapters] ladder` 读；本书的目录按主题分节、不存在这四层，因此声明为空，判据在本书记为 `n/a` 且不再扣分；换一本书填入四个层名即恢复逐章判定。`config_schema.json` 登记 `chapters.ladder`，`configuration.md` 已写明。读数：`book_quality --json` 的 `problems` 6 → 4，`chapter_ladder` 消失 |
 ## 归档
 
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1

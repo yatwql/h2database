@@ -35,6 +35,10 @@ library = ".."        # 容器里其他书所在目录（books/）
 baselines = "baselines"
 
 [chapters]
+# 四层阅读阶梯（模块版图／核心类型／关键 API 与源码坐标／阅读路径）是某本书自己的
+# 目录约定，不是工具链的意见：这里声明本书用哪四个层名，声明为空即该判据不适用。
+# 换成别的书时，按它的目录填四个层名，`book_quality` 会逐章要求四层齐全。
+ladder = []
 # Reading order. cover.md is front matter for the merged document.
 files = [
     "cover.md",

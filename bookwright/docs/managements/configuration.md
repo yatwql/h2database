@@ -20,7 +20,7 @@
 
 | 文件 | 归谁 | 说明 |
 | --- | --- | --- |
-| `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]` |
+| `book.toml` | 书的身份与结构 | 章节清单、编号、覆盖、书名/作者、`[cover]` 行名、`[chapters.blurbs]`、`[chapters] ladder`（四层阅读阶梯的层名，空=该判据不适用） |
 | `base.json` | 工具链基础设施 | 路径、`[sources]` 分析口径、基线位置、`[toolchain]` 预算 |
 | `style.json` | 写作规则与阈值 | 图注词表、质量/文风阈值、`[limits]` 文件预算 |
 | `llm_settings.json` | LLM 运行参数 | 每日额度、温度、超时 |

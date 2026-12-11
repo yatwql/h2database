@@ -103,6 +103,58 @@ class BookQualityTest(unittest.TestCase):
         self.assertIn("未达标", output)
 
 
+class LadderDeclarationTest(FixtureCase):
+    """The four-layer ladder is the book's table of contents, not the toolchain's.
+
+    A book declares its own layer headings in `book.toml [chapters] ladder`; declaring none
+    means the gate does not judge it, and the report says `n/a` instead of `0/4`.
+    """
+
+    def declare_ladder(self, *names: str) -> None:
+        path = os.path.join(self.root, "data", "book", "book.toml")
+        text = self.read(path)
+        listing = ", ".join(f'"{name}"' for name in names)
+        marker = "[chapters]\n"
+        self.assertIn(marker, text, "fixture book.toml lost its [chapters] table")
+        self.write(
+            os.path.join("data", "book", "book.toml"),
+            text.replace(marker, marker + f"ladder = [{listing}]\n", 1),
+        )
+
+    def append_to_chapter(self, name: str, text: str) -> None:
+        with open(os.path.join(self.root, "data", "manuscript", name), "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def test_a_book_that_declares_no_ladder_is_not_judged_on_one(self):
+        self.declare_ladder()
+        module = self.module("book_quality")
+        self.assertEqual(module.ladder_names(), ())
+        problems = " ".join(module.failures(module.measure()))
+        self.assertNotIn("chapter_ladder", problems)
+
+    def test_the_report_writes_na_rather_than_a_zero_reading(self):
+        self.declare_ladder()
+        module = self.module("book_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("阶梯 0/n/a", buffer.getvalue())
+
+    def test_the_declared_names_are_what_the_gate_asks_each_chapter_for(self):
+        self.declare_ladder("骨架", "入口")
+        module = self.module("book_quality")
+        self.assertEqual(module.ladder_names(), ("骨架", "入口"))
+        problems = " ".join(module.failures(module.measure()))
+        self.assertIn("chapter_ladder", problems)
+
+    def test_a_chapter_carrying_every_declared_layer_passes(self):
+        self.declare_ladder("骨架", "入口")
+        for name in ("ch1-test.md", "ch2-test.md"):
+            self.append_to_chapter(name, "## 1.8 骨架\n\n详见第2章。\n\n## 1.9 入口\n\n详见第2章。\n")
+        module = self.module("book_quality")
+        self.assertNotIn("chapter_ladder", " ".join(module.failures(module.measure())))
+
+
 class LongLineThresholdTest(FixtureCase):
     """The length that makes a line overlong is configured, not compiled in."""
 

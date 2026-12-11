@@ -68,6 +68,7 @@
       "book.title": "lib/_config.py",
       "book.version": "lib/_config.py",
       "chapters.back_glob": "lib/_config.py",
+      "chapters.ladder": "audit/book_quality.py",
       "chapters.files": "lib/_config.py",
       "chapters.front_glob": "lib/_config.py",
       "cover.changed_note": "manuscript/cover.py",
