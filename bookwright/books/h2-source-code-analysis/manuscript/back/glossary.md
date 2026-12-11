@@ -54,6 +54,12 @@
 
 ## C
 
+- **CacheLongKeyLIRS**: MVStore 用的 LIRS 缓存实现，键为 long，按分段各自维护一条栈与两条队列。
+  命中只调整栈，未命中才进队列并可能触发驱逐；非驻留的冷条目以弱引用留在第二条队列里，
+  用极小的元数据保住「最近访问过」的历史，这是它抗扫描污染的来处。
+  **章节**：第6章 §6.5
+  **相关**：[[LIRS]]、[[Page]]、[[Chunk]]
+
 - **CAS (Compare-And-Swap)**: 比较并交换原子原语。通过 `AtomicReference.compareAndSet`
   实现无锁的 RootReference 更新，是 MVCC 无锁读取的核心支撑。失败时通常配合
   自旋重试或退避策略。

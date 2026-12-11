@@ -3,7 +3,7 @@
   "gate": "code_density",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "note": "每章的符号与坐标密度（每千行）、代码块占比。前两项只许升，占比只许降。",
   "files": {
     "appendix-a-case-studies.md": {
@@ -42,14 +42,14 @@
       "code_share_pct": 72.1
     },
     "ch6-2-storage-algorithms.md": {
-      "symbols_per_1000": 11.0,
-      "coords_per_1000": 5.4,
-      "code_share_pct": 67.8
+      "symbols_per_1000": 21.4,
+      "coords_per_1000": 15.7,
+      "code_share_pct": 67.3
     },
     "ch6-3-query-algorithms.md": {
-      "symbols_per_1000": 13.9,
-      "coords_per_1000": 11.2,
-      "code_share_pct": 69.7
+      "symbols_per_1000": 22.0,
+      "coords_per_1000": 17.4,
+      "code_share_pct": 69.4
     },
     "ch7-sql-execution.md": {
       "symbols_per_1000": 35.4,

@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P2 1 项（**plan-47**，余两个算法章的正文改写）、P3 3 项（**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 8 项：P3 3 项（**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,20 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-47` 代码密度：两个算法章落到真实符号上
-**算力**：重（内容）——两章逐段改写并补坐标摘录；工具链侧已无欠工。
-**状态**：进行中——门禁已落地（`audit/code_density.py` 判每章棘轮与代码占比上限，`baselines/code-density.json` 记 12 章；`audit/evidence.py` 按 `style.json [evidence]` 判符号与坐标下限）；仍开放的是 `ch6-2`、`ch6-3` 的正文改写。
-
-**现状**：符号／千行与坐标／千行——`ch6-2` 11.0／5.4、`ch6-3` 13.9／11.2，而 `ch6-1` 26.1／24.2、`ch7` 35.4／27.1、`ch3` 33.1／9.6，全书中位数 34.2。两章的代码围栏占比 67.8%／69.7%，缺的不是代码量，是「点到真实符号」。`ch6-2` 的符号密度正好等于 `[evidence]` 的下限 11.0，没有余量：再加一句不带符号的正文就会把 `evidence` 判红。`ch8`（16.7／8.8）高于这两章，不在本项；若它跌破 `[evidence]` 下限再纳入。
-
-**动作**：两章逐段改写——把「这段在做什么」的叙述落到真实类、方法与 `file:line` 坐标上（量具与 `audit/evidence.py` 同源）；改写后把 `baselines/code-density.json` 的两章记录收紧到新读数，并按实测上调 `style.json [evidence]` 的下限（下限只许向当前最弱的一章靠，不许低于它）。
-
-**验收**：`ch6-2` 与 `ch6-3` 的符号／千行 ≥ 20，坐标／千行 ≥ 11（现值见现状，`ch6-3` 的坐标已达标，只判不许退）；两章代码占比不高于记录值；`[evidence]` 的下限按新实测上调；`code_density`／`evidence`／`readability`／`content_volume` 绿。
-
-**前置**：无（门禁与 `core/draft_paragraph.chapter_facts()` 已在）。
-
-**事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`audit/evidence.py`、`books/<书标识>/baselines/code-density.json`、`data/config/style.json [evidence]`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -162,6 +148,7 @@
 ## 已完成
 
 | 项 | 完成内容 | 证据 |
+| plan-47 | 两个算法章落到真实符号上：`ch6-2` 16 个纯散文小节、`ch6-3` 8 个，逐段改到真实的类／方法 + `file:line`；`CacheLongKeyLIRS` 补术语条目（`content_depth` 的术语下限刚好被这次改写顶到） | `ch6-2` 符号/千行 11.0 → **21.4**、坐标 5.4 → **15.7**、代码占比 67.3%；`ch6-3` 13.9 → **22.0**、11.2 → **17.4**、69.4%；`baselines/code-density.json` 两章收紧，`style.json [evidence]` 下限按新最弱章上调（符号 11.0 → 16.5、坐标 4.0 → 6.5，`ch8` 16.7 与 `ch9-10` 6.8 是新的短板）；`code_density`／`evidence`／`source_refs`／`content_depth`／`editorial`／`smart`／`readability`／`captions` 绿，`check-book.sh`（含 build）exit 0；`docs/plan/code-density/` |
 | plan-35 | 表格形状逐张判断：35 张「名→说明」表每张给出「并入正文／降为清单／保留」与理由，实施的是判据与 `editorial` 棘轮共同允许的 4 张（全部在 `ch3-packages`：1 行的 cache 表、3 行的 rtree 表并入正文，另两张同页表合并）；其余 31 张保留——`ch1-2`／`ch7`／`ch8`／`ch9-10`／`ch4-5`／`ch11-12` 的表张数已等于各自记录值（棘轮零余量），`ch3` 的 4 张余量刚好用完 | `editorial` 无文件低于基线（`ch3` 24 张／密度 9.28）；`structure`／`smart`／`readability`／`captions`／`style_rules` 绿；`check-book.sh`（含 build）exit 0；`docs/plan/table-volume/` |
 | --- | --- | --- |
 | plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；`docs/plan/caption-style/` |

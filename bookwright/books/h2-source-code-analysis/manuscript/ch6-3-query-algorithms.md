@@ -573,6 +573,8 @@ Optimizer.calculateBestPlan() 决策树：
   反而总体更优——这就是"局部最优 ≠ 全局最优"。
 ```
 
+贪心那一步是枚举的后半节。`Optimizer.calculateBruteForceSome()` 先定前 m 个位置。m 由 `Optimizer.getMaxBruteForceFilters()` 算出。算法在 `Optimizer.java:116`。剩下的位置逐个填。填法是把候选放到当前位、造一个计划算代价。留最低的那个，见 `Optimizer.java:139`。代价由 `Plan.calculateCost()` 给出（`Plan.java:103`）。已用标记靠 `TableFilter.setUsed()` 维持。查的是 `TableFilter.isUsed()`。两者在 `Optimizer.java:132` 交替。
+
 ### 6.8.5 遗传算法突变操作
 
 遗传搜索靠两两交换在候选间游走，每 128 轮掺一次全随机重启。
@@ -1204,6 +1206,8 @@ H2 优化器根据查询表数自动选择优化策略的完整流程:
         N=20: 遗传算法 ~1000 代， ~5ms
         N=50: 遗传算法 ~2000 代， ~15ms
 
+三条策略共用同一个代价函数与同一个计划容器。分流看条数：`Optimizer.calculateBestPlan()`。分流在 `Optimizer.java:78`。`Optimizer.calculateGenetic()` 只是在随机重排后反复试。`Optimizer.canStop()` 是三者共用的止损闸（`Optimizer.java:99`）。尝试凑够整批之后，它按当前累计代价折算出时限。所以三者的差别只在搜索顺序，不在代价模型。
+
 ### 6.8.9 设计权衡
 
 **为什么不用动态规划（如 System R 算法）：**
@@ -1588,6 +1592,8 @@ Spatial (default: 2D rectangle)
     剪枝: 无（本次查询两个子树都需要访问）
 ```
 
+每个节点键都是一个外接矩形，不是对象本身。`SpatialDataType.createBoundingBox()` 起一个框。起框在 `SpatialDataType.java:277`。`SpatialDataType.increaseBounds()` 再把兄弟键逐个并进来。并进来在 `SpatialDataType.java:156`。所以上层节点的矩形只是下层矩形的并集，会随写入漂移。写入走 `MVRTreeMap.put()`。它与 `MVRTreeMap.operate()` 是同一条路径。路径在 `MVRTreeMap.java:285`。
+
 ### 6.9.3 线性分裂 vs 二次分裂对比
 
 两种分裂只差在选种子对的代价：Linear 扫一遍边界。Quadratic 比全部配对。如图 6-82 所示。
@@ -1797,6 +1803,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 三对里 (A, F) 的 waste 最大，所以 Quadratic 选出的种子对与 Linear 相同。后续的空间查询遍历如图 6-85 所示。差别在过程：Quadratic 用 O(N²) 的全量比较确认这是最优对。Linear 只扫了 N 次边界，可能错过真正的「最远」对。
 
+两套分裂共用一个入口。`MVRTreeMap.split()` 按开关选路（`MVRTreeMap.java:299`）。线性版用 `SpatialDataType.getExtremes()` 一次选两个种子。种子取相距最远的两个键（`SpatialDataType.java:292`）。二次版用双重循环比全部配对。取合并面积最大的一对，见 `SpatialDataType.java:207`。
+
 ### 6.9.4 空间查询遍历路径
 
 **图 6-85: 空间查询遍历路径**
@@ -1856,6 +1864,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
     当数据高度重叠时 → 剪枝效果有限
     高维数据 → 维度诅咒 → 剪枝效果急剧下降
 ```
+
+遍历是带剪枝的深度优先。游标由 `MVRTreeMap.findIntersectingKeys()` 建。建在 `MVRTreeMap.java:57`。非叶层先问矩形是否相交。不相交就整枝跳过（`MVRTreeMap.java:517`）。相交才下到子页，到叶层再逐键判。判据是 `SpatialDataType.isOverlap()`。判据在 `SpatialDataType.java:138`。包含查询换一个游标，叶层用 `SpatialDataType.isInside()`。叶层判据在 `SpatialDataType.java:259`。
 
 ### 6.9.5 实现位置
 
@@ -2342,6 +2352,8 @@ R-Tree vs. Grid Index 对比:
 **COW 适配：** MVRTreeMap 的 `operate()` 比 MVMap 更复杂。原因在于 R-Tree 的插入位置需要计算面积增量，而且分裂后需要更新父节点的 MBR 边界。COW 模式下，这需要沿路径复制所有受影响的页面。
 
 ---
+
+分裂方式是一个可调项，缺省走线性。开关是 `MVRTreeMap.isQuadraticSplit()`。只有配置里 `quadraticSplit` 打开时它为真。否则 `MVRTreeMap.split()` 走线性那条。选路在 `MVRTreeMap.java:299`。二次分裂的收益是矩形更紧，查询时剪掉的枝更多。代价是每插一个键都比一遍全部配对（`SpatialDataType.java:207`）。线性分裂的代价曲线更平，但页会变松。
 
 ## 6.18 SQL 解析 (Recursive Descent)
 
@@ -2920,6 +2932,8 @@ SHOW 显示            | parseShow()                            | SHOW
     返回类型         Insert        Update        Delete
     解析方法行数     ~60           ~40           ~25
 
+这条链在代码里是一串同名的方法。`Parser.parsePrepared()` 读完首个关键字就分派。各个 `parseXxx` 各管一个子句。`Parser.readExpression()` 先把或运算交给 `Parser.readAnd()`。这一层在 `Parser.java:3123`。再落到 `Parser.readCondition()`。往下是 `Parser.readConcat()`、`Parser.readSum()`。以及 `Parser.readFactor()`（`Parser.java:3460`）。最后一层落到 `Parser.readTerm()`（`Parser.java:4981`）。每层只认自己那一档的运算符，越界就退回上一层。
+
 ### 6.10.4 表达式解析层次结构
 
 **图 6-95: 表达式解析层次结构**
@@ -3028,6 +3042,8 @@ SQL 表达式的解析层次和优先级：
   - BETWEEN 包含边界: a BETWEEN x AND y → a >= x AND a <= y
   - IN 等价于多个 OR: a IN (1,2,3) → a=1 OR a=2 OR a=3
 ```
+
+层次里每一层都返回一个表达式对象，组合由下层完成后交上来。`Parser.readConcat()` 把两侧拼成拼接运算（`Parser.java:3412`）。`Parser.readFactor()` 用 `Parser.readTerm()` 反复接乘除模。循环在 `Parser.java:3460`。
 
 ### 6.10.5 解析器错误处理流程
 
