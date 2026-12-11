@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 319`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 324`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-323，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项（**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 7 项（**rf-312**、**rf-313**、**rf-319**、**rf-320**、**rf-321**、**rf-322**、**rf-323**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -45,6 +45,11 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-319 | **已删文件还留在基线里**：`ch9-10-persistence-locking.md` 拆分后，七份基线仍以它为键（`code-density`、`editorial`、`figure-wide`、`figure-refs`、`figure-citations`、`box-alignment`、`diagrams`），`content-volume` 的收缩记录也还写着它；难处不在多一行，在它让新章没有记录——`code_density` 的 `if prior:` 只按 basename 比对，没记录的一章既不判回落也不打印，于是拆分后 ch9 的符号密度 0.58／千字符（全书最低）一路绿着过门禁 | 现状：七份基线加一份收缩记录里的旧键。动作：删旧键，各模块用自己的 `--update-baseline` 为两章各记一行；`figure-refs`／`figure-citations` 没有写入器，按模块读数补 0 行并在台账写明。验收：各基线里旧文件名 0 命中；两章各有记录；`baselines.py --check` 无空账无失主 | 拆分提交 `05f9b5461b` 之后未再重记基线；`baselines.py --check` 与七条门禁的读数 | 待处理 |
+| rf-320 | **下限棘轮对「没记录的章」不判也不说**：`code_density` 的符号／坐标密度与 `prose_quality` 的逐章长句比，只在基线里有这一行时才判，缺行等于放行，报告里也看不出这一章没被量（`editorial.py` 的 `unratcheted()` 会打印，是这两个模块没有）；计数棘轮不受影响——缺记录即已接受 0，那是更严而不是更松（`lib/_baseline.ratchet` 写明了这一条） | 现状：两处 `if prior:`／`if name in recorded` 静默跳过。动作：报告里补一行「未记录」并把该章点名，写明它此时不判回落。验收：新增一章未记录时报告出现该行、退出码仍为 0；两条纯函数用例 | `code_density.py` 的 `judged()`、`prose_quality.py` 的 `chapter_ratchet()` 与 `editorial.py` 的 `unratcheted()` 对比 | 待处理 |
+| rf-321 | **生成物还按旧文件名索引**：`meta/figure-manifest.json` 595 条图状态里 76 条的 `file` 仍是 `ch9-10-persistence-locking.md`（short-fence 38、movable 30、paired 7、code-fence 1），`state/outline.json` 的章节表也还只有旧键，且沿用拆分前的包归属（`org.h2.store`、`org.h2.store.fs`、`org.h2.util` 全给同一章） | 现状：两份生成物停在拆分之前。动作：用生成侧重生成（`manuscript/diagram_assets.py --audit`、`ingest/outline.py`），不手改。验收：两份文件里旧文件名 0 命中；`git diff` 只含文件名键的变化，图状态分布与 `total` 若也变了，说明手稿在两次生成之间改过，要单独说明而不是顺手抹平 | `grep -c` 两份文件；`diagram_assets.py` 的 `audit()` 与 `outline.py` 的 `build_outline()` 是唯一写入处 | 待处理 |
+| rf-322 | **一个包判给两章**：`book.toml [chapters.packages]` 里 `ch9` 与 `ch10` 都声明 `org.h2.store`，与同表「每个包只归一章」的注释相反；`content_depth.owner_map()` 用 `setdefault` 取先出现的一章，于是 `FileLock`／`FileLockMethod`／`DataHandler` 的章内 owner 记成第 9 章，而写它们的是第 10 章——owner 一错，「前置知识该指向哪一章」这条判据就指向错章 | 现状：同一事实在表里声明两次，读它的两处代码各取一个答案。动作：`org.h2.store` 归 `ch10`（ch10 引 `store/FileLock.java`），ch9 只留 `["org.h2.store.fs"]`（ch9 的 `org.h2.store` 引用只有 `store/fs/encrypt/FilePathEncrypt.java`）；改完重跑 `content_depth.py` 并重记 `content-depth.json`，同时重生成 outline。验收：`FileLock`／`FileLockMethod`／`DataHandler` 的 book-internal owner 是第 10 章；`content_depth` 绿；outline 的 `ownership_conflicts` 为空 | `content_depth.py` 的 `owner_map()`（`setdefault` 取先出现的一章）；两章各自的 store 引用 | 待处理 |
+| rf-323 | **收缩记录的理由与自己的数字相反**：`content-volume.json` 的 `accepted_shrinks` 写「行数与字节随之分到两个键上，总量不变」，而它的 `drops` 只有一句 `ch9-10-persistence-locking.md: gone (was 6642 lines)`——6642 不是拆分当时那个文件的行数，是 2026-12-03 记录的基线读数（同一个数还在 `data/snapshots/h2-source-code-analysis/2026-12-04-manuscript/manifest.json` 与 `data/tmp/rf246-before/content-volume.json`）；拆分前实际是 6,310 行／522,625 字节，拆成 2,841 + 3,468 = 6,309 行／221,333 + 300,920 = 522,253 字节，差 1 行／372 字节。「总量不变」只能对拆分这一步成立，对记录值是 12,823 字节的增长，两个口径混在一句话里，谁也无法用这句话复核 | 现状：`reason` 与 `drops` 用的是两个不同时点、不同对象的读数。动作：把理由改成可复算的读数（旧文件实测、两章实测、差额、字节同理），并注明 6642 的口径；`thresholds.floor_ratio`（判据容差，随基线记录，改配置要重记才生效）与 `--accept-shrink`（改记录值本身）的分工写进 `content-quality-policy.md` §4。验收：三个数都能用 `git show 05f9b5461b^:./books/…/ch9-10-persistence-locking.md \| wc -l -c` 与 `wc -l -c` 两章复算；`content_volume` 绿 | `content-volume.json` 的 `accepted_shrinks`、`reviewed`；`content-quality-policy.md` §4 的单调性一节 | 待处理 |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 | rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | ch3 已到 66.7（3.2／3.6／3.15／3.16 各补一句，段落单一主题率仍 99.3）；ch7 未动——它的段落单一主题率棘轮是 95.0，补导语句会把它压到 94.5–94.8，两条判据的方向相反，需先定该判据怎么读新段落。仍开：全书 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
