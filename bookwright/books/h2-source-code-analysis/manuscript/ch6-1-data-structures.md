@@ -73,7 +73,7 @@
 
 <!-- generated:coords -->
 
-本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条），其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
+本章主责包中 67 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.value`（20 条）。其余 47 条（`org.h2.value`（12 条）、`org.h2.result`（35 条））不在表内。
 
 | 入口 | 源码坐标 |
 | --- | --- |
@@ -1261,7 +1261,7 @@ CAS (Compare-And-Swap) 使用 java.util.concurrent.atomic.AtomicReference：
 
 **CAS 重试概率与性能分析：**
 
-设 N 个写线程同时写同一个 `MVMap`，`Δt` 是 CAS 本身耗时（≈ 20–50 ns），`T` 是两次写操作的平均间隔。一次 CAS 成功的概率近似为 `P(0) = 1 - (N-1) * Δt / T`：竞争线程越多、`Δt` 相对 `T` 越大，撞车的可能越大。
+设 N 个写线程同时写同一个 `MVMap`，`Δt` 是 CAS 本身耗时（≈ 20–50 ns），`T` 是两次写操作的平均间隔。一次 CAS 成功的概率近似为 `P(0) = 1 - (N-1) * Δt / T`。竞争线程越多、`Δt` 相对 `T` 越大，撞车的可能越大。
 
 按 `T = 1 μs`、`Δt = 30 ns` 代入，重试次数的分布是：
 
@@ -3091,7 +3091,7 @@ H2 选择乐观并发。写入方在 `TxDecisionMaker` 检测到冲突后返回 
 - Undo log 方式：插入旧值记录，回滚时恢复。空间效率高，但读时需要查 undo log
 - 多版本存储方式：每个版本独立存放。读快但写放大更大
 
-H2 使用 undo log + VersionedValue 组合：VersionedValue 缓存最新提交值，无需遍历 undo log 就能读到旧值。
+H2 使用 undo log + VersionedValue 组合。VersionedValue 缓存最新提交值，无需遍历 undo log 就能读到旧值。
 
 ```text
 <!-- 围栏 ch6-1:MVTO-8e0e4654 -->
@@ -3144,7 +3144,7 @@ undo log vs. 多版本存储 (MVTO) 对比：
 
 - **误区**：页面只在键数超过 `keysPerPage`（默认 48）时分裂，所以把 `keysPerPage` 调大就能压住分裂频率。
   **为什么**：分裂条件是两个而不是一个——键数超限，或页面字节数超过 `pageSplitSize` 且键数大于 1，任一成立即分裂（`MVMap.java:1786`）；长字符串与大值先撞字节上限。
-  这个字节上限的缺省值分两种：有页缓存时取 `Constants.DEFAULT_PAGE_SIZE`（16 KB），无缓存时取 `Integer.MAX_VALUE`（`FileStore.java:260`）；内存库没有 fileStore，字节条件退化成 `Long.MAX_VALUE`（`MVStore.java:1193`）。
+  这个字节上限的缺省值分两种。有页缓存时取 `Constants.DEFAULT_PAGE_SIZE`（16 KB），无缓存时取 `Integer.MAX_VALUE`（`FileStore.java:260`）。内存库没有 fileStore，字节条件退化成 `Long.MAX_VALUE`（`MVStore.java:1193`）。
 
 - **误区**：COW 的复制代价等于树高，所以备份与压缩这类「复制整棵树」的操作也按 O(log N) 估算。
   **为什么**：按路径复制只属于单键写入那一类；`MVStore.compact` 调 `MVMap.copyFrom` 逐层复制全部页面（`MVMap.java:1171`），耗时随数据量走。

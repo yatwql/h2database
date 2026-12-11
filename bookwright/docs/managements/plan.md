@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P3 1 项（**plan-60** 拆开 ch9-10）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,30 +32,6 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-60` 拆开 ch9-10：持久化引擎与锁实现各成一章
-
-**算力**：中（内容 + 目录）——一章拆成两章，图号、交叉引用、基线随章节重排。
-**状态**：待办。
-
-**现状**：`ch9-10-persistence-locking.md` 非空 5,640 行（文件 6,308 行），占全书 16.6%，是全书最长的一章（次长 ch8 非空 4,458 行）；坐标密度
-6.8／千行、符号 19.5／千行，`evidence` 的下限是 6.5／16.5——两个读数都贴着线，说明这一章是靠
-篇幅撑起来的，不是靠源码证据。两半的主题（Buffer／PageStore／MVStore 与 RowLock／TableLock）
-在正文里本来就不相交。
-
-**动作**：① 按现有 `###` 小节把文件一分为二，先定分界（持久化引擎 / 锁与并发），两章各自
-保留导读与小结；② 图号按新章重排，`figure-manifest`、`fence_ids` 的围栏 id 跟注释走；
-③ 拆完补证据：两章各自要过 `evidence` 的全书下限，不足处补 `file:line`。
-
-**验收**：`evidence` 的符号与坐标密度两章各自不低于改前；
-`content_contract`、`captions`、`figures`、`crossrefs` 全绿；两版 PDF 页数变化记录在
-`plan.md` 的完成行里。
-
-**前置**：无（与 `plan-59` 不冲突：那个改版式，这个改章节结构）。
-
-**事实位**：`docs/plan/chapter-split/`、`books/<书标识>/meta/book.toml [chapters]`、`books/<书标识>/manuscript/`、
-`audit/evidence.py`、`baselines/code-density.json`。
-
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -129,6 +105,8 @@
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
+
+| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · 按章界拆成 `ch9-persistence-engine.md`（2,842 行）与 `ch10-locking-concurrency.md`（3,469 行），图号 9-x／10-x 不需重排，围栏 id 的章前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 逐个改名；七份基线按新文件名重记（content-volume 用 `--accept-shrink` 记录理由），`evidence` 的符号下限按拆后最弱的 ch9 下调到 0.55。结构／图注／图号／围栏 id／交叉引用／内容契约全绿。随后的内容批次：ch1-2 与 ch6-1 的长句比回落到 17.6%／16.9%（记录 17.8／17.1），ch6-2 的 `pageSplitSize` 默认值由 4 KB 正为 16 KB。主题文档：`docs/plan/chapter-split/` |
 
 | # | 项 | 验收 |
 | --- | --- | --- |

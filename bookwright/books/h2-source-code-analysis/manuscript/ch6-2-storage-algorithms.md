@@ -2994,7 +2994,7 @@ splitCondition = keyCount > store.getKeysPerPage()
 
 其中:
   keysPerPage = 48 (默认，可通过配置调整)
-  maxPageSize = 4 KB (默认，可通过配置调整)
+  maxPageSize = 16 KB (默认，可通过配置调整)
 
 触发分裂的两个条件:
   1. 键数量超过页面容量 (keysPerPage)
@@ -4170,7 +4170,7 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
 
   maxPageSize 的配置影响:
 
-    maxPageSize = 4096 (4 KB, 默认值)
+    maxPageSize = 16384 (16 KB, 默认值)
     
     当 Page.getMemory() > maxPageSize 且 keyCount 足够时触发分裂
     即使 keyCount 没有超过 keysPerPage
@@ -4215,12 +4215,12 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
     │  maxPageSize         keysPerPage        主导条件            │
     │  ───────────────────────────────────────────────────────────│
     │  小(1 KB)            大(128)            maxPageSize         │
-    │  中等(4 KB)          中等(48)           两者皆可            │
+    │  中等(16 KB)         中等(48)           两者皆可            │
     │  大(16 KB)           小(16)             keysPerPage         │
     └─────────────────────────────────────────────────────────────┘
 
     H2 默认值:
-      maxPageSize = 4 KB
+      maxPageSize = 16 KB
       keysPerPage = 48
       在典型负载下，keysPerPage 条件先触发
       maxPageSize 作为安全阀防止页面过大
@@ -4265,7 +4265,7 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
     H2 的选择: 适中的 keysPerPage(48)
       这个值在大多数场景下提供了良好的折衷
       页面大小 ≈ 48 * (平均键大小 + 平均值大小) + 对象开销
-      通常在 2-8 KB 范围内，与默认 maxPageSize(4 KB) 匹配良好
+      通常在 2-8 KB 范围内，与默认 maxPageSize(16 KB)匹配良好
 ```
 
 **内存阈值与 keysPerPage 的协同触发示例:**

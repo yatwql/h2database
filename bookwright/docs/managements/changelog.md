@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- 一章拆两章：`ch9-10` 5,640 行按天然章界拆成 `ch9-persistence-engine` 与 `ch10-locking-concurrency`，图号不动、围栏 id 换章前缀，七份基线随后重记；ch6-2 把 `pageSplitSize` 的默认值由 4 KB 正为 16 KB（5 处，含一处 `4096`）。
+- 密度读数改为每千字符（折行不再自伤），`book_quality` 的超长行只数正文；`ch1-2` 与 `ch6-1` 的长句比据此回落到 17.6%／16.9%。
 - 封面「源码变更」改回它本来的问题：取被分析树最后一次提交的日期，而不是 `state/source-inventory.json` 的 mtime——后者每次重新 ingest 都会变，曾让成品写着「源码变更」而源码其实没动（rf-315）。
 - 四层阅读阶梯不再写死在工具链里：`book.toml [chapters] ladder` 声明本书用哪四个层名，`book_quality` 逐章要求齐全；声明为空即该判据不适用，报告里写 `n/a` 而不是 `0/4`——目录约定属于书，判定属于工具链。
 （开发中；发布时整段迁入 `docs/archive/`。）
