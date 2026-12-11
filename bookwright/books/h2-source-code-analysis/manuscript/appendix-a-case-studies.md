@@ -1106,11 +1106,12 @@ BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性�
 
 `MVStore` 在构造时通过 `setAutoCommitDelay()`（`MVStore.java:310`
 附近）启动后台写入线程，默认周期 1 秒。每个 tick 它执行
-`writeInBackground()`（`FileStore.java:1937`）：过了 `autoCommitDelay` 就调
-`mvStore.tryCommit()`（`MVStore.java:876`）；拿到非阻塞 `storeLock` 且确有未
-保存改动才进 `store(false)`（`MVStore.java:935` 按 `hasUnsavedChanges()` 判）。此时便进入 §9.5.6 的脏页收集与
-§9.5.2 的 `store()` 完整流程。脏页来自 §A.2.5 中 CommitDecisionMaker
-留下的所有"新 RootReference 链"。
+`writeInBackground()`（`FileStore.java:1937`）：过了
+`autoCommitDelay` 就调 `mvStore.tryCommit()`（`MVStore.java:876`）；
+拿到非阻塞 `storeLock` 且确有未保存改动才进 `store(false)`
+（`MVStore.java:935` 按 `hasUnsavedChanges()` 判）。此时便进入
+§9.5.6 的脏页收集与 §9.5.2 的 `store()` 完整流程。脏页来自
+§A.2.5 中 CommitDecisionMaker 留下的所有"新 RootReference 链"。
 
 `store()` 的输出是一段连续的字节，写入到下一个空闲块。它对应一个新的
 `Chunk` 对象（详见 §6.8 Chunk 压缩整理与 §9.3.4 Chunk 生命周期）。
