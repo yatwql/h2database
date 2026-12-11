@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 292`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-291，
+> **编号源**：`rf-next = 294`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-293，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 1 项（**rf-283**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 3 项（**rf-283**、**rf-292**、**rf-293**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -47,9 +47,10 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
+| rf-283 | **图注与图体不同指一个对象**：图注写的是另一节的题目，图体画的是它自己那一节，正文的「如图 X 所示」站图注一边 | 以图所在小节与正文引用为准逐张定锚；检查侧已由 `audit/captions.py` 的 `TOPIC` 判据接住（图注与自身图体的词语重合低于 `captions.topic_min_overlap`、且与相邻图体重合高出 `captions.topic_margin` 即判红，存量进该书的 `baselines/captions.json` 只减不增），生成侧由 `plan-56` 让图注从图体内容派生 | 依据：`audit/captions.py` 的 `TOPIC` 判据读数；`baselines/captions.json` 的 81 条记录；`rf-290` 新判据抓出的 8 张（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`） | 待处理 · 判据已上线并判绿；存量 121 → 81 张（`ch9-10` 40 张已定锚并入 81 之外），另有新判据（`rf-290`）抓出的 8 张（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`），余 89 张待逐张定锚；这 8 条当前是按 `captions` 的 `fail_at` 容差（30）通过的，不是棘轮放行，记在这里免得下次误读成「已清零」 |
+| rf-292 | **没有图片行的图源文件对任何门禁都不可见**：`fig-10-35.svg` 在 图 10-35 改成 ascii 表图、图片行删掉之后成了孤儿，内容是五行无标签的 `┼───┼`；`figurequality.pairs()` 从图片行取资产、`diagram_assets.drift()` 在资产为空时跳过，这本书的 `baselines/figure-assets.json` 又没有 `ch9-10` 条目，于是这份几乎空白的渲染谁也看不见——直到有人 `--apply` 把图片行插回去，读者才会看到五行刻度线 | 门禁补一条「孤儿资产」读数：`assets/diagrams/` 下每个文件要么有图片行认领、要么在清单里说明为何留；无图片行且渲染体与任何围栏体都不一致的资产逐个报出，存量进 `baselines/figure-assets.json` 只减不增 | 依据：`manuscript/assets/diagrams/fig-10-35.svg` 的五行 `<text>┼───…</text>`；`lib/_mdfigures.py` 的 `rendered_body`／`figurequality.pairs`；`diagram_assets.py:405` 的 `drift()` 空资产跳过 | 待处理 |
+| rf-293 | **围栏之外的样例块会印成正文，没有判据读得到**：`ch9-10` §9.3.2 有两段 3–4 行的键值样例（`H:2,blockSize:4096,…`、`pinCount,mapId,…`）写在列 0、没有任何围栏，Markdown 把它们并成一段连续正文，读者读到的是一串 `key:value`；`audit/diagrams.py` 只看围栏内、`structure` 只数围栏成对、`content_contract` 只看图注归属，三处都判不到「这段本该在围栏里」 | 判据补一条形状：列 0 上连续 ≥2 行、含 `:`／`=` 或框线字符、且不在围栏内的块，按「疑似未围栏样例」报出（阈值与豁免写进配置，避免把列表与行内代码误判）；修法是把它们放回 `text` 围栏并给稳定 id | 依据：`ch9-10-persistence-locking.md` 修复前的 `:1152-1155` 与 `:1159-1162`；三条门禁的读法见 `audit/diagrams.py`、`audit/structure.py`、`audit/content_contract.py` | 待处理 |
 
-
-| rf-283 | **图注与图体不同指一个对象**：图注写的是另一节的题目，图体画的是它自己那一节，正文的「如图 X 所示」站图注一边 | 以图所在小节与正文引用为准逐张定锚；检查侧已由 `audit/captions.py` 的 `TOPIC` 判据接住（图注与自身图体的词语重合低于 `captions.topic_min_overlap`、且与相邻图体重合高出 `captions.topic_margin` 即判红，存量进该书的 `baselines/captions.json` 只减不增），生成侧由 `plan-56` 让图注从图体内容派生 | 待处理 · 判据已上线并判绿；存量 121 → 81 张（`ch9-10` 40 张已定锚并入 81 之外），另有新判据（`rf-290`）抓出的 8 张（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`），余 89 张待逐张定锚 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
@@ -73,14 +74,14 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
-| rf-291 | **`check-book.sh --no-build` 把「合并稿落后」报成结构不符** | `structure` 增 `merged_lags_sources()`：合并稿比它读的任一源文件旧时打 `[WARN] 合并稿落后于手稿，先 build（跳过行数比对）`，只跳过行数对比；合并稿是最新时照原样判红 | 已修复 · 实测 102/102 checks passed、rc=0（原来那条 `Chapter files 426… vs Merged 420… (MISMATCH)` 消失）；用例钉住两个分支
+| rf-291 | **`check-book.sh --no-build` 把「合并稿落后」报成结构不符** | `structure` 增 `merged_lags_sources()`：合并稿比它读的任一源文件旧时打 `[WARN] 合并稿落后于手稿，先 build（跳过行数比对）`，只跳过行数对比；合并稿是最新时照原样判红 | 已修复 · 合并稿为最新时跑的仍是比对分支、`checks passed` 且 `rc=0`，原来那条 `Chapter files … vs Merged … (MISMATCH)` 消失；WARN 分支由用例钉住；用例钉住两个分支
 | rf-290 | **图注只与图体比，不与所在小节标题比** | `captions` 的判据改成「邻图读数为否 + 本图体或 `###` 标题至少一方为否」——字面的「三选二」在这本书上会误报 44–65 次，因为图注是英文标识符混中文主题、小节标题是主题词；`[captions] topic_section_min` 可配，标题这一票在词表不相交时休眠 | 已修复 · 实测 8 条（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`），全部是真错位（例：`10-20` 标题写「不可变对象结构」、围栏画 CAS 判据与结局），未写 `baselines/captions.json`；这 8 张并入 `rf-283` 的定锚存量
 | rf-289 | **相邻标点没有判据**：批量改写留下「全角冒号 + 句号」这类残迹（`：。（如图 X-Y 所示）`），`ch9-10` 一度 43 处 | `style_rules` 增 `PUNCT` 规则：正文里 `：。`／`。。`／`！！`／`？？`／`，，`／`；，`／`：，` 即判，`：。` 单独一条消息，`……` 合法；只读正文行 | 已修复 · 两处（`ch1-2`、`ch4-5`）句子修好、引用未删；`style_rules` 0 新增（已知 52 项在基线内），ch9-10 的 43 处随内容修复清零
 | rf-288 | **占位模板没有任何判据，也不在 `rf-282` 的张数里**：`ch11-12` 的「本节速览」空壳围栏带内容哈希 id、无图号，从未被计数 | 新增 `audit/placeholders.py`（`content` 类步骤）：书内可声明模板句，否则用结构指纹——有 `│`、无 `┴├┤┼`、每行≥2 格即须有箭头、格内标签 ≤6 字且 ≤8 个、画行之后不得有无框内容行、格内无标识符与 `path:line`；存量进 `baselines/placeholders.json` 只减不增 | 已修复 · 实测 20 块全在 `ch11-12`（第 21 块带六层安全表被 junctions 与标识符正确排除），基线已记、`manuscript/baselines.py --check` 无未认领；`gate_trace`／`script_contract` 绿
 | rf-287 | **`ch4-5` 代码块占比越过记录值**：74.2% 对记录 73.6%，判据「占比只许降」 | 把围栏内可搬的说明行搬进正文、合并同属一块的相邻短围栏，不删坐标与标识符，不重记基线 | 已修复 · 73.3% ≤ 73.6%；符号 35.4、坐标 25.2 均未下降（25.2 较前还涨了 1.0），`code_density` 绿
 | rf-286 | **两处 `tmp` 没有保留期，只增不清**：`books/<书标识>/tmp/` 与 `data/tmp/` 无过期逻辑（67 M 存量） | 新增 `[tmp] retention_days`（缺省取归档的 45 天），构建开始时按 mtime 清两处 `tmp`；只删普通文件与本次清空的目录，`dist/`／`state/`／手稿／`cache/` 永不进入；`weld` 按「写入时间与读取时间取晚」判龄，缓存命中即续命 | 已修复 · `lib/_fsutil.prune_scratch_for()` 接在 build 步骤上（43 ms，第二次跑为 0），用例 19 条；今日实测 0 个文件超出 45 天窗口（10:50 的交付刚刷新过），所以本次未删任何东西——机制在，存量待自然到期
-| rf-284 | **一张表越过单表行数上限**：`ch1-2` §2.3 的接口表 22 行，超 `max_table_rows = 20` | 按层次合并同层相邻两行（JDBC 的标准接口并入其实现、`FilePath` 与 `FileBase` 合一行），名字一个不丢 | 已修复 · 22→20 行，四列齐；`book_quality` 的 `table_rows` 未达标项消失，全书最大 20
-| rf-282 | **占位模板当图**：图体只有 `关注对象`／`作用·约束`／`本节结论` 三个空框，图注却像在说明本节 | 逐张重画成画本节内容的图；无图号的模板围栏同时处置（有真图就删、没有就画） | 已修复 · `ch9-10` 的 26 块模板清零（17 块本节已有真图故删除、9 块重画为画本节内容的图，围栏 177→157），四张图（`9-5`／`9-6`／`9-8`／`9-14`）重画并带 `示意：` 行，36 条图注重锚；`ch11-12` 另 20 块由 `rf-288` 的判据记账，不再混在张数里
+| rf-284 | **一张表越过单表行数上限**：`ch1-2` §2.3 的接口表 22 行，超 `max_table_rows = 20` | 按层次合并同层相邻两行（JDBC 的标准接口并入其实现、`FilePath` 与 `FileBase` 合一行），名字一个不丢 | 已修复 · 22→20 行、四列齐；`book_quality` 的 `table_rows` 未达标项消失。全书最大 20 出现在 `ch6-1` 与 `ch7`；`ch1-2` 那张表读作 19——它的分隔行两侧没有空格，该指标只在规范写法下减 2，于是少减了一行
+| rf-282 | **占位模板当图**：图体只有 `关注对象`／`作用·约束`／`本节结论` 三个空框，图注却像在说明本节 | 逐张重画成画本节内容的图；无图号的模板围栏同时处置（有真图就删、没有就画） | 已修复 · `ch9-10` 的 26 块模板清零：按 diff 实测为 20 棵围栏整体删除、6 棵保留并改画（`−```text` 20、`+```text` 0），文本围栏 177→157，四张图（`9-5`／`9-6`／`9-8`／`9-14`）重画并带 `示意：` 行，36 条图注重锚；`ch11-12` 另 20 块由 `rf-288` 的判据记账，不再混在张数里
 | rf-285 | **书籍目录里的 `logs/` 被测试进程的日志覆盖重建**：手稿与门禁不写书目录的日志，但测试夹具把 `BOOK_LOG_DIR` 设成 `<书>/logs` 并传给子进程（`src/test/_fixture.py` 的 `child_env`、`_cases.py` 的 `log_folder`），子进程不是测试进程，`_log.log_dir()` 便把这个覆盖当成显式决定照用，`makedirs` 于是重建 `books/<书标识>/logs/`；`scripts/check.sh p0` 与 `pytest -n 4` 都能复现 | `lib/_log.py` 增 `_book_scoped()`：解析到本仓某本书根下的覆盖一律不采纳——测试进程退回自己的会话目录，生产进程退回树级 `logs/` 并保留原有告警；夹具仍可给临时夹具书写日志（临时目录不属本仓的书）。另外 `audit/book_layout.py` 做兜底判据 | 已修复 · 审计钩子取到调用栈：`check_architecture` → `import make` → `make.py:60` 的 `_log.get_logger` → `log_dir` → `makedirs`；修后 `scripts/check.sh p0` 全绿、`pytest -n 4 --dist loadfile` 4331 passed，两次之后 `ls books/<书标识>/logs` 均为空；用例 `test_logging.py` 两条（覆盖的拒绝与退回落点）、`test_audit_book_layout.py` 六条 |
 | rf-281 | **图号标签在模块导入时就定死，进程内换书不跟着换**：`lib/_mdutil` 在导入时生成图注／前缀／引用三条正则常量，此后不再跟着当前书走；TUI 与 Web 在同一进程里换书（`_config.reset()`）时，第二本书若是别的语言，图注仍按上一本的标签解析 | 读取点改成懒解析：`figure_patterns()` 作唯一构造者，`figure_shapes()`／`figure_label()` 按 `(label, separator)` 缓存、按当前 `Config` 身份记忆语言包，模块常量只作缺省值，导入期不读配置 | 已修复 · `_config.reset()` 后即跟随新书；`lib/`、`manuscript/`、`audit/` 的解析点全部走懒解析 |
 | rf-280 | **渲染标记活到成品里：交付 PDF 的文字层带着 `__hdr_N__`／`__CONTENT__`**：`render/pdf_markers.py` 在每个 h1–h4 的首个子节点塞一个 3px 白字标记，用来把「标题落在第几页」从文字层读回大纲；页面上看不见，但复制、搜索、朗读、无障碍都会读到它，读者粘贴一段就看到 `__hdr_9__路径 E：…` | 大纲与目录链接写完后、压缩前加一道剥离：`render/pdf_marker_text.py` 逐页解析内容流，用字体 `/ToUnicode` 解码文字串，把 marker 的码点换成该字体的空格码（保字宽不位移），无空格码则删除；解不出的字体保持原样并计数上报。`verify_pdf` 增加 `MARKER` 判据——任一页文字层还有标记即判红；这一步只依赖 `pdf_markers.MARKER_RE`，换任何一本书都适用 | 已修复 · 两版重建后 `verify_pdf` 的 `MARKER` 判据均为 **0 页**（0 条不可解码） |
