@@ -1103,25 +1103,6 @@ Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk �
 
 ```text
 <!-- 围栏 ch9-10:9-18 -->
-<!-- 示意：FreeSpaceBitSet 分配空间的先后：先找连续空闲块，没有就追加 -->
-空间从哪来：先往后追加，没有就复用废弃 Chunk 腾出来的块
-
-  要写一个 Chunk 的字节
-        │
-        ▼
-  FreeSpaceBitSet.allocate(length)：按 block 找一段连续空闲
-        │
-        ├── 找到 ──▶ markUsed() 占住，写入，fileLength 不变
-        │
-        └── 没有 ──▶ 追加到文件尾部，文件变长
-  废弃 Chunk 的块由 free(pos, length) 交还；复用优先在文件前部进行，
-  文件因此不必一直长下去
-```
-
-MVStore 的文件是追加写入的，但文件大小是有限的。当文件增长到一定大小时，MVStore 开始回收废弃 chunk 的空间。`SingleFileStore` 负责管理文件空间，如图 9-18 所示：
-
-```text
-<!-- 围栏 ch9-10:Chunk-e70214f4 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │              Chunk 空间分配与回收策略                            │
 ├──────────────────────────────────────────────────────────────────┤
@@ -1137,10 +1118,9 @@ MVStore 的文件是追加写入的，但文件大小是有限的。当文件增
 │                                       ↑ 新 Chunk 写入回收区域    │
 │                                                                  │
 │  适合存放的 free 区域条件:                                       │
-│  freeBlockLen >= newChunk.blockCount                             │
-│  (free 区域必须 >= 新 chunk 需要的 block 数)                     │
+│  free 区域连续的 block 数 >= 新 chunk 需要的 block 数             │
 │                                                                  │
-│  freeChunk 列表维护:                                             │
+│  freeChunkSpace 列表维护:                                             │
 │  ┌──────────────────────────────────────────────────────────┐    │
 │  │ collectPriority <= 0 ?                                   │    │
 │  │   ├── 是: 立即回收, 加入 free list                       │    │
@@ -1162,6 +1142,9 @@ MVStore 的文件是追加写入的，但文件大小是有限的。当文件增
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+MVStore 的文件是追加写入的，但文件大小是有限的。当文件增长到一定大小时，MVStore 开始回收废弃 chunk 的空间。`SingleFileStore` 负责管理文件空间，如图 9-18 所示。
+
 ## 9.4 Undo Log 与崩溃安全
 
 MVStore 不使用传统数据库意义上的独立 WAL 文件。它采用了一种"隐式日志"策略：**B-Tree 的版本化根指针 + 原子性 Chunk 写入** 的组合提供了崩溃安全保证。（如图 9-19 所示）
@@ -1698,6 +1681,8 @@ private long store(boolean syncWrite) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ### 9.5.5 检查点前后状态对比
+检查点把内存里的改动一次写成磁盘上的一版。以下三张图交代这次写入的三件事：如图 9-25 所示，「检查点前后 MVStore 的状态对比」；如图 9-26 所示，「collectChangedMapRoots 挑脏根页的判据」；如图 9-27 所示，「后台写线程与紧缩线程的调度」。状态对比给出写前写后各观察项怎么变，判据给出哪些根页被挑出来写，调度给出谁在什么时候把它们写下去。
+
 **图 9-25: 对比检查点前后 MVStore 的状态**
 
 
@@ -1719,55 +1704,8 @@ private long store(boolean syncWrite) {
 
 ```
 
-检查点执行前后，MVStore 的内部状态会经历显著变化。理解这些变化有助于把握 MVStore 的行为特征，如图 9-25 所示：
+检查点执行前后，MVStore 的内部状态会经历显著变化。理解这些变化有助于把握 MVStore 的行为特征，如图 9-25 所示。
 
-```text
-<!-- 围栏 ch9-10:unsavedMemory-a4a79fcd -->
-┌──────────────────────────────────────────────────────────────────────────────┐
-│              检查点执行前后状态对比图                                        │
-├──────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  检查点之前:                                                                 │
-│  ┌───────────────────────────────────────────────────────┐                   │
-│  │ unsavedMemory = ~1.5 MB (大量未持久化的脏页面)        │                   │
-│  │ currentVersion = 42                                   │                   │
-│  │ 内存中的 RootReference: v42 ← v41 ← v40 ← ...         │                   │
-│  │ 文件中的最后一个完整 Chunk: Chunk #5 (version 40)     │                   │
-│  │ Store Header 指向: Chunk #5, block=12, version=40     │                   │
-│  │                                                                           │
-│  │ 部分页面已经被更新的版本覆盖, 旧版本页面在 Chunk #3, #4, #5 中  │         │
-│  │ 这些旧页面中的一些 pageCountLive 已经开始减少                   │         │
-│  └───────────────────────────────────────────────────────┘                   │
-│         │                                                                    │
-│         │ 执行 store()                                                       │
-│         ▼                                                                    │
-│  检查点期间:                                                                 │
-│  ┌───────────────────────────────────────────────────────┐                   │
-│  │ 1. version = 43 (递增)                                │                   │
-│  │ 2. dropUnusedChunks() — 检查 Chunk #3, #4             │                   │
-│  │    如果 pageCountLive == 0 → 标记为可回收             │                   │
-│  │ 3. collectChangedMapRoots(43) — 收集所有修改过的 map  │                   │
-│  │ 4. serializeToBuffer()                                │                   │
-│  │    └─ 创建 Chunk #6, 包含所有脏页面的最新版本         │                   │
-│  │ 5. write(Chunk #6) — 写入文件                         │                   │
-│  │ 6. writeStoreHeader(chunk=6, block=N, version=43)     │                   │
-│  └───────────────────────────────────────────────────────┘                   │
-│         │                                                                    │
-│         ▼                                                                    │
-│  检查点之后:                                                                 │
-│  ┌───────────────────────────────────────────────────────┐                   │
-│  │ unsavedMemory = ~0 KB (脏页面已持久化)                │                   │
-│  │ currentVersion = 43                                   │                   │
-│  │ 内存中的 RootReference: v43 ← v42 ← v41 ← v40 ← ...   │                   │
-│  │ 文件中的最后一个完整 Chunk: Chunk #6 (version 43)     │                   │
-│  │ Store Header 指向: Chunk #6, block=N, version=43      │                   │
-│  │                                                                           │
-│  │ releaseSavedPages() 释放了已保存页面的内存占用                   │        │
-│  │ Chunk #3, #4 中的废弃页面标记为 DEAD (可回收)                  │          │
-│  └───────────────────────────────────────────────────────┘                   │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
 ### 9.5.6 脏页收集 (Dirty Page Collection)
 **图 9-26: 拆解 collectChangedMapRoots 挑脏根页的判据**
 
@@ -1793,60 +1731,8 @@ private long store(boolean syncWrite) {
 
 ```
 
-脏页收集是检查点过程中最关键的步骤之一。`collectChangedMapRoots()` 方法负责找出自上次 store 以来所有被修改的 MVMap 的根页面，如图 9-26 所示：
+脏页收集是检查点过程中最关键的步骤之一。`collectChangedMapRoots()` 方法负责找出自上次 store 以来所有被修改的 MVMap 的根页面，如图 9-26 所示。
 
-```text
-<!-- 围栏 ch9-10:collectChangedMapRoots-207130be -->
-┌──────────────────────────────────────────────────────────────────┐
-│              脏页收集 (collectChangedMapRoots) 流程图            │
-├──────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  collectChangedMapRoots(long version)                            │
-│       │                                                          │
-│       ▼                                                          │
-│  ArrayList<RootReference> changed = new ArrayList<>()            │
-│       │                                                          │
-│       ▼                                                          │
-│  for each MVMap in fileStoreMaps:                                │
-│       │                                                          │
-│       ▼                                                          │
-│    RootReference rootRef = map.getRoot()                         │
-│       │                                                          │
-│       ▼                                                          │
-│    rootRef.version == version?  (已经是当前版本)                 │
-│       │                                                          │
-│       ├── 是 → 跳过 (这个 map 在本次 store 中没有被修改)         │
-│       │                                                          │
-│       └── 否 →                                                   │
-│                  │                                               │
-│                  ├── map.setWriteVersion(version)                │
-│                  │   └─ 创建新的 RootReference 绑定到当前版本    │
-│                  │   └─ 递归复制 B-Tree 的根路径                 │
-│                  │     (路径复制: 复制根到修改点的路径上的节点)  │
-│                  │                                               │
-│                  └── changed.add(map.getRoot())                  │
-│                      └─ 加入变更列表                             │
-│                                                                  │
-│       ▼                                                          │
-│  return changed (变更列表)                                       │
-│       │                                                          │
-│       ▼                                                          │
-│  在 storeNow() 中:                                               │
-│  for each RootReference in changed:                              │
-│       │                                                          │
-│       ├── rootRef.root.writeUnsavedRecursive(buffer, chunk)      │
-│       │   └─ 递归将整个 B-Tree 序列化到 buffer                   │
-│       │   └─ 未修改的子树 (pos > 0) 不需要重新写入               │
-│       │   └─ 只写 pos == 0 的页面 (新创建的页面)                 │
-│       │                                                          │
-│       └── rootRef.root.writeToBuffer(buffer)                     │
-│                                                                  │
-│  只有真正被修改的页面 (pos == 0) 才会被序列化                    │
-│  未被修改的页面通过引用指向旧 Chunk 中的位置                     │
-│  这是 MVStore 写入优化的核心: 增量写入, 全量引用                 │
-│                                                                  │
-└──────────────────────────────────────────────────────────────────┘
-```
 ### 9.5.7 后台写入线程调度时间线
 **图 9-27: 描绘后台写线程与紧缩线程的调度**
 
