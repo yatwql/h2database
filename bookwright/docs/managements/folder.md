@@ -248,6 +248,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
 | `_artifacts.py` | 产物种类从文件名读：哪一份是印刷版只在这里判（`-print` 后缀），artifact 块、对比报告与稳定性门禁共用。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
+| `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
 | `_browser.py` | One place that launches the browser the renderers need. |
@@ -525,6 +526,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
 | `test_lib_write_checks.py` | Write-time checks: the shape registry and a write that must not land. |
+| `test_lib_write_checks_bridges.py` | 桥接句词表从 `[clusters].min_figures` 生成，与写出侧共用一处定义：计数词与量词只定义一次，任意张数下写出侧发的句子都被判定读作桥接。 |
+| `test_lib_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）各判一类问题，占位符不判红，`is_self` 恒为空；三份读法在配置缺失时返回空而不抛。 |
 | `test_lib_baselines.py` | Baseline files: the configured path, the edition scope, and the fallback. |
 | `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
 | `test_lib_book_isolation.py` | Two books with identically named files: nothing leaks between them. |
@@ -542,6 +545,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_llm_guards.py` | lib._llm: the configurations and provider answers that must not be trusted. |
 | `test_lib_llm_prompts.py` | Prompt resolution: the book's prompt, else its language's, else the built-in default. |
 | `test_lib_mdutil.py` | Markdown/HTML helpers: heading parsing and plain-text extraction. |
+| `test_lib_punctuation.py` | 四份中文标点集合归语言包：句末／子句／行末三类都从 `punctuation` 段读，换一份语言包取值跟着变，原先的站点用同一个来源。 |
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
 | `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄、无框图形，以及行墙错列（按显示列判、先定归属：兄弟框/嵌套/连接行/树形行不算这个框的行）。 |
@@ -549,6 +553,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_align_boxes.py` | 行墙放回框列：错列被读出来且与 `readability` 同数、`--write` 修到 0 且第二遍无动作、格子比顶边宽只列不改、CJK 记 2 列、干净图无动作、单章限定。 |
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_manuscript_rewrite.py` | 四种改写各一条子命令：拆句提案在子句边界上切、跨行／从句／受保护片段各报自己的理由、`--take` 才落盘且第二遍无动作；裸图号改回唯一写法且与 `content_contract` 读同一批变体、枚举引用与断掉的图片行各报一类；图注只在图的门禁不认它时才由声明行推出，合规则的图注不动；模板围栏只定位不落笔；四条子命令声明的门禁都是 `make.py` 的真步骤。 |
+| `test_manuscript_rewrite_parity.py` | 同夹具同答案：正文块的切法与 `content_contract` 的段落解析一致，图注形状与 `captions` 的四条规则同结论。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
 | `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
@@ -610,6 +615,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
 | `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
 | `test_render_part_scale.py` | 分片缩放读音：从产物 PDF 的页变换实测每章缩放、只报实测行、旧格式行丢弃、`pages` 只数被缩的页。 |
+| `test_render_part_scale_coverage.py` | 每个分部要么有读数、要么被点名并带原因：空分部、读不出变换的分部各报自己的原因，个别页不可读时不把整个分部丢掉。 |
 | `test_render_pdf_font_merge.py` | The weld's rewrite: one dictionary per face, the text it reads back, the verdict. |
 | `test_render_pdf_font_program.py` | The weld's plan and its program: the new code space, and the cache keyed by its inputs. |
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |

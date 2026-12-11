@@ -19,6 +19,9 @@
 - 框线列对齐成了命令：`manuscript/align_boxes.py` 只搬空白（墙差一列时把空格从格内搬到墙外），`--check` 与 `readability` 逐文件一致，每文件棘轮只许降。
 - 批量改写成了命令：`manuscript/rewrite.py` 一条命令四个子任务（拆句、裸引用、图注派生、占位定位），每个子任务声明「改完要重跑的门禁」并打印出来。
 - 写前校验有了第一处接线：`lib/write_checks.py` 的 `Check(name, judge)` 注册表提供「落盘前判形状、不通过不写并给行号」，`manuscript/rewrite.py` 的 `--write` 走它；其余写手（`figure_provenance`、`diagram_assets`、`apply_proposal`）仍直接写盘，接进来留给后续。起草侧段落不带事实包里的符号或 `file:line` 即丢弃。
+- 三条书内声明成一条门禁：`audit/check_architecture.py` 的 `BOOKLITERAL` 判章节名、模板句、图号，值全部取自 `book.toml` 与手稿，占位符 `ch1-topic.md`／`图 X-Y` 是唯一允许的写法；判据与它读的三份声明搬进 `lib/_bookdecl.py`，门禁只留调用。
+- 棘轮判定只剩一处：`placeholders`／`asset_orphans`／`unfenced_samples` 三份逐字相同的 `judged()` 收进 `lib/_baseline`；`baselines --check` 的 `KNOWN` 登记新基线 `figure-orphans.json`。
+- 四份判据回到一处：正文块解析、引用形式、模板词组、图注长度与动词表从 `manuscript/rewrite.py` 搬进 `lib`，`rewrite --check` 与对应门禁读同一个定义，不再各存一份默认值。
 - 产物读数按新版重记：标准版 `CJK_SPACING` 0.028 → 0.033、印刷版 0.019 → 0.022、`stability` 的 EPUB 字符与 PDF 每页行数按新产物重记（都是内容增长，不是版式退化；配置上限 `pdf_cjk_spacing_max` 未动）。
 
 - 两个新判据：`audit/asset_orphans.py`（没有任何图片行或基线认领的图源）、`audit/unfenced_samples.py`（围栏外会印成正文的样例块）。
@@ -85,6 +88,11 @@
 
 ### 修复
 
+- 同一判断不再写两份：`align_boxes.nearest()` 只向 `lib/boxgraph.nearest_wall()` 取下标，墙的判断只剩一处；桥接句词表由 `write_checks.bridge_hints` 按 `[clusters].min_figures` 生成，量词与动词各只定义一次，写出侧任何张数下的句子都会被判定读作桥接；`manuscript/figures.py` 的 CLI 按 `check_wiring` 的判据登记为按需工具。
+- 配置登记表跟上搬动后的读者：`toolchain.book_vocabulary` 与 `figures.template_phrases` 指向 `lib/_bookdecl.py`；`audit/asset_orphans.py` 的注释不再声称 `links.py` 有一条它没有的规则（`.svg` 是本门禁自己的范围）。
+- `stability` 的 `chars`／`cjk` 口径写清：逐字符计渲染后全文、围栏内（图与代码块）在内，判「正文是否变长」改看 `prose_chars`；`audit/stability.py` 的重记文案同步成同一句，避免下次 `--update-baseline` 把口径写回旧文。
+- 四份中文标点集合归语言包：句末／子句／行末三类收进 `data/language/*.json` 的 `punctuation` 段，`lib/_mdutil` 提供唯一读法，原先五个站点七个调用成书与门禁都改读它；判为「不是标点集合」的四处（正文行尾、断句边界、图注折行点、可读性）保留并写明理由。
+- 印刷版整章缩放开始点名成因：`pdf_part_scale` 对每个低于下限的 part 列出仍超宽的块（种类、行号、几倍栏宽），无块时写明「块级适配已到顶」；`pdf_split` 的告警不再只说「几个分部未计入」，而是逐条点名并给出原因（空分部／变换读不出）。
 - 产物的棘轮失败时给出下一步：`verify_pdf` 的 `CJK_SPACING` 失败行现在附带「本次判的是哪次构建的哪一版产物」与可直接复制的 `--record-cjk` 命令（print 版自动带 `--print`）；`stability` 漂移时同样打印 `--update-baseline`。命令里的解释器与脚本路径取自当前进程，不写死任何书或仓库。
 - 六张「图体画错节」的图归位：附录 A 的两处互换解开并让 §A.3.8 取到 `A-20`，`5-30` 的正逆序对照回到自己名下，`6-78` 改画策略优劣对照（原流程的 `N≤10/20` 与源码 `MAX_BRUTE_FORCE_FILTERS=7` 矛盾）。
 - `图 A-17` 不再点名树里不存在的 `parseKeyValue`：改为描述读取 footer 四个键值，并补 `示意：` 行。

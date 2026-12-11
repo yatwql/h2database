@@ -663,6 +663,10 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 体积基线的严格度由 `base.json [toolchain] content_profile` 决定：`baseline` 严格、
 `rewrite` 严格但允许评审后重设、`cold-start` 仅提示（尚无存量可保护）。
 
+`stability.json` 的 `chars`／`cjk` 是逐字符读数：HTML／EPUB 对渲染后的全文本计数，围栏里的图与
+代码块也算在内，所以一批图落地就会推动这两项——体积确实变大了，不是量错；要判「正文是否变长」，
+另看 `lib/metrics.py` 的 `markdown()` 给出的 `prose_chars`（只含围栏外的正文行），不改这两项的定义。
+
 ## 8. 扩展点
 
 | 目标 | 做法 |

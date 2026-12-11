@@ -183,8 +183,12 @@ def write_baseline(current: dict[str, dict]) -> str:
         gate="stability",
         kind="records",
         keyed_by="artifact-kind",
-        note="Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. A metric "
-        "that leaves its band is reported; `--update-baseline` accepts a new shape.",
+        note="Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and "
+        "`cjk` count the rendered text character by character with fenced blocks (figures and "
+        "code) included, so a batch of figures moves them and the volume genuinely grows; to "
+        "judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` "
+        "measurement instead. A metric that leaves its band is reported; `--update-baseline` "
+        "accepts a new shape.",
     )
     return path
 
