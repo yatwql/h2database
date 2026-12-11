@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 7 项：P3 2 项（**plan-59** 印刷版自适应、**plan-60** 拆开 ch9-10）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P3 1 项（**plan-60** 拆开 ch9-10）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -56,20 +56,6 @@
 **事实位**：`docs/plan/chapter-split/`、`books/<书标识>/meta/book.toml [chapters]`、`books/<书标识>/manuscript/`、
 `audit/evidence.py`、`baselines/code-density.json`。
 
-
-#### `plan-59` 印刷版自适应：块级适配到顶之后再决定，整章缩放必须点名触发块
-**算力**：中（工具链）——一个「点名触发块」的读数 + 分块适配策略；存量是四章的宽度决策。
-**状态**：进行中（动作①②已完成：缩放读数点名触发块；列宽按内容 water-filling、表内断行取代缩字号、`table_fixed_from_cols` 3 列；整章缩放已清零。动作③④待办：清单栏宽硬折行、框图重画）。
-
-**现状**：块级适配已经在了（`layout_print_fit_blocks`、`lib/layout.py` 的 `print_block_fit`／`print_text_fit_overflows`：按字形量宽、缩到可读下限 `layout_print_code_min_px` 为止）。动作①②之后，两版**都不再有整章缩小的章节**（只剩非章节正文的「前置」0.828）：此前标准版四个 part 被缩到 0.667–0.790、合计约 307 页（占全书 36%），正文等效字号掉到 8.0–9.5pt；现在第 7 章那张表由缩到 6px 改为按正常字号在栏内断行。代价是总页数 855 → 976（+14.2%），已评审接受。
-
-**动作**：① `audit/pdf_part_scale.py` 在 part 低于下限时点名**触发块**：用 `print_text_fit_overflows` 把该章里仍超宽的块列出来（块的首行文本 + 超宽比例），让「该改哪一块」可判；② 按块类别定适配策略，能适配就不缩整章——表格允许单元格内断行（`overflow-wrap:anywhere`）并把列宽按内容重新分配；清单在栏宽处硬折行并保留坐标；图（框线/树线）不折行，只能重画得更窄；③ 以上都到顶时才允许缩整章，并在读数里写明「因哪一块」。
-
-**验收**：`pdf_part_scale` 的输出对每个低于下限的 part 都点名至少一个触发块，或写明「块级适配已到顶」；被整章缩小的 part **清零**（动作②之后已达：只剩非章节的「前置」0.828）；**总页数的变化要写下来并评审**——本次为 855 → 976 页（+14.2%），这是「不再缩到 6px」换来的，属于接受的取舍而不是回归；`state/pdf-part-scale.json` 清空即删文件（`manuscript/baselines.py` 的 `EMPTY_OR_ABSENT` 认这种缺席）；`verify_pdf --print` 的 `DENSITY`／`CODE_LEAD`／`PAGES` 仍绿；`check.sh p1` 绿。
-
-**前置**：无。
-
-**事实位**：`docs/plan/print-density/`、`lib/layout.py`、`lib/_mdtable.py`、`render/html_shell.py`、`render/to_html.py`、`render/pdf_split.py`、`audit/pdf_part_scale.py`、`data/config/style.json`（`table_fixed_from_cols`）、`state/pdf-part-scale.json`。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -143,6 +129,10 @@
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
+
+| # | 项 | 验收 |
+| --- | --- | --- |
+| plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 动作①②落地：`pdf_part_scale` 对每个低于下限的 part 列出仍超宽的块（无块写「块级适配已到顶」）；列宽改成按内容的 water-filling，表内断行取代缩字号，`table_fixed_from_cols` 3 列。读数：两版整章缩放**清零**（只剩非章节的「前置」0.828）；总页数 855 → 976（+14.2%，已评审接受）；`state/pdf-part-scale.json` 清空即删、`EMPTY_OR_ABSENT` 认这种缺席；`verify_pdf --print` 与 p1 绿。动作③经复核不需要：实测**缩到可读下限仍超宽的块为 0**（印刷列 640px、下限 6px，315 个围栏里 0 个超），清单与框图都不必硬折行或重画。动作④由动作①的读数承担。主题文档：`docs/plan/print-density/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
