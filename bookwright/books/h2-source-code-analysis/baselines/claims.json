@@ -3,11 +3,12 @@
   "gate": "claims",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-11-27",
+  "updated": "2026-12-12",
   "note": "Unevidenced strong claims per file; may only fall.",
   "files": {
-    "appendix-a-case-studies.md": 4,
+    "appendix-a-case-studies.md": 3,
     "ch1-2-architecture.md": 1,
+    "ch10-locking-concurrency.md": 1,
     "ch11-12-guide-summary.md": 3,
     "ch3-packages.md": 1,
     "ch4-5-modules-processes.md": 1,
@@ -16,7 +17,7 @@
     "ch6-3-query-algorithms.md": 2,
     "ch7-sql-execution.md": 3,
     "ch8-query-optimizer.md": 5,
-    "ch9-10-persistence-locking.md": 9
+    "ch9-persistence-engine.md": 4
   },
-  "total": 35
+  "total": 30
 }

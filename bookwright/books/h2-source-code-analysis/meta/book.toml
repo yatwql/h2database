@@ -50,7 +50,8 @@ files = [
     "ch6-3-query-algorithms.md",
     "ch7-sql-execution.md",
     "ch8-query-optimizer.md",
-    "ch9-10-persistence-locking.md",
+    "ch9-persistence-engine.md",
+    "ch10-locking-concurrency.md",
     "ch11-12-guide-summary.md",
     "appendix-a-case-studies.md",
     "appendix-b-version-changes.md",
@@ -78,7 +79,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = ["org.h2.index"]
 "ch7-sql-execution.md" = ["org.h2.expression", "org.h2.expression.function", "org.h2.command.dml", "org.h2.command.ddl"]
 "ch8-query-optimizer.md" = ["org.h2.table", "org.h2.expression.analysis"]
-"ch9-10-persistence-locking.md" = ["org.h2.store", "org.h2.store.fs", "org.h2.util"]
+"ch9-persistence-engine.md" = ["org.h2.store", "org.h2.store.fs"]
+"ch10-locking-concurrency.md" = ["org.h2.store", "org.h2.util"]
 "ch11-12-guide-summary.md" = ["org.h2.tools", "org.h2.jdbc"]
 
 [chapters.titles]
@@ -90,7 +92,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = ["索引与表达式求值"]
 "ch7-sql-execution.md" = ["SQL 解析与执行"]
 "ch8-query-optimizer.md" = ["查询优化器"]
-"ch9-10-persistence-locking.md" = ["持久化", "并发控制"]
+"ch9-persistence-engine.md" = ["持久化"]
+"ch10-locking-concurrency.md" = ["并发控制"]
 "ch11-12-guide-summary.md" = ["二次开发指南", "全书总结"]
 "appendix-a-case-studies.md" = ["端到端案例研究"]
 "appendix-b-version-changes.md" = ["源码版本变更说明"]
@@ -126,7 +129,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 # ch6-2 / ch6-3 continue chapter six: they own no H1 of their own (coverage says so)
 "ch7-sql-execution.md" = [7]
 "ch8-query-optimizer.md" = [8]
-"ch9-10-persistence-locking.md" = [9, 10]
+"ch9-persistence-engine.md" = [9]
+"ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
 "appendix-a-case-studies.md" = [15]
 "appendix-b-version-changes.md" = [16]
@@ -141,7 +145,8 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = [6]
 "ch7-sql-execution.md" = [7]
 "ch8-query-optimizer.md" = [8]
-"ch9-10-persistence-locking.md" = [9, 10]
+"ch9-persistence-engine.md" = [9]
+"ch10-locking-concurrency.md" = [10]
 "ch11-12-guide-summary.md" = [11, 12]
 
 [llm]
@@ -168,7 +173,8 @@ provenance_required = [
     "ch6-1-data-structures.md",
     "ch6-2-storage-algorithms.md",
     "ch6-3-query-algorithms.md",
-    "ch9-10-persistence-locking.md",
+    "ch9-persistence-engine.md",
+    "ch10-locking-concurrency.md",
     "ch11-12-guide-summary.md",
     "appendix-a-case-studies.md",
 ]
