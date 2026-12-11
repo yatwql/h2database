@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 1 项（**rf-297**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 0 项（H2 为空；`rf-193`、`rf-186` 缺外部条件，见下表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -48,7 +48,6 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
-| rf-297 | **断言的假阳性词表跟着书走，而不是跟着语言走**：`claims.false_positives`（`从不同`／`不一定`／`必然性`／`唯一性`／`不一致`）是**中文**的特性——中文不用空格，`从不`是`从不同层面`的子串，所以必须掩掉这类复合词；它现在放在 `data/config/style.json`（书配置），于是换一本英文书要么继承一张用不上的中文词表，要么由作者自己发现「我这本书的假阳性在哪儿」并重写一遍 | 把词表移进语言包（`data/language/<code>.json` 的 `[style]` 或新增 `[claims]` 段），`audit/claims.py` 的 `false_positives()` 改为读语言包、书配置只作覆盖；出厂 `_defaults/style.json` 不带任何语言的词表（`plan-4` 的第二语种落地时正好受益）。验收：中文书的断言读数不变（现存 11 条基线不增不减），一个英文夹具书用空词表也能通过，书里再写 `[claims] false_positives` 仍可覆盖 | 依据：`audit/claims.py:139-142` 读 `style_policy.claims.false_positives`；`data/language/zh.json` 只有 `sections`／`terms`／`figures`／`style`／`prompts` 五段，没有断言相关项 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -73,6 +72,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-297 | **断言的假阳性词表跟着书走，而不是跟着语言走**：`claims.false_positives` 是中文特性（`从不` 是 `从不同层面` 的子串），却放在书配置里 | 词表移进语言包 `data/language/<code>.json` 的 `claims.false_positives`；`false_positives()` 先读语言包，书配置的 `[claims] false_positives` 作**追加**（任一方不能悄悄关掉另一方） | 已修复 · 语言包已承载五个中文复合词，书配置里那份删除；`claims` 读数不变（未带依据的强断言仍 30 条 / 11 个文件）；用例两条（语言包来源、书配置追加）；`config_schema`／`doc_drift`／`traces` 绿
 | rf-296 | **六张图的图体画的是别节的内容** | 逐张在「重画」与「搬图」之间取舍 | 已修复 · 五张搬图（`A-17`→`A-18` 的 layoutMap 回填、`A-19` 回滚时序归位、`A-20` 由 §A.3.8 取号、`5-30` 正逆序对照回位）；`6-78` 改画「三种策略优势与局限」——原流程写 `N≤10/20` 的默认值与源码 `MAX_BRUTE_FORCE_FILTERS=7` 矛盾且与 6-68 重复，故删；复核：`captions` 0、`content_contract`／`figure_facts --require-provenance`／`fence_ids --check`／`diagram_assets --gate`／`structure`／`code_density`／`figure_clusters` 全绿
 | rf-294 | **基线文件之间两处同名歧义，同一量还有两套判法**：`readability` 与 `content_contract` 各被两个文件共用；交付页数与体积同时被 `content-volume`（下限）与 `stability`（容差带）判 | ① `gate` 改成 `gate.reading`（`readability.warnings`／`readability.edge_alignment`、`content_contract.figure_refs`／`figure_citations`），写入方同步；② `--check` 三条断言（唯一性、读者真的读、目录无孤儿）；③ 重叠报告只报不判红 | 已修复 · 四个文件改名且重记后不退化（副本上跑过 `--update-baseline` 验证）；断言第一条抓到 `order.json`（棘轮在重构里丢了，已删并摘 `KNOWN`／`EMPTY_IS_CLEAN`）；重叠报告输出 `content-volume` 下限 vs `stability` 容差带及「为何不合并」；所有基线门禁 rc=0
 | rf-295 | **同一个量在配置里有名字不同的两个键，阈值在基线与配置里各存一份** | ① 段长只留 `style_rules.max_paragraph_chars`（`prose_quality` 的评分带读它）、句长只留 `prose.avg_sentence_bad`（`book_quality` 的未达标线读它）；② 删掉基线里的 `thresholds` 副本；③ `captions.presets.normal.fail_at` 30 → 0 | 已修复 · `data/config/style.json` 与 `_defaults/style.json` 各少两个键、`config-schema` 少两条登记；`config_schema`／`style_schema`／`style_rules`／`captions`（0 违规）全绿；两个读者改读幸存键后行为不变（现值仍 420／45）

@@ -69,6 +69,32 @@ class ClaimDetectionTest(FixtureCase):
         self.assertNotIn("ch1-test.md", claims.findings())
 
 
+class FalsePositiveSourceTest(FixtureCase):
+    """The compounds come from the language first, and a book may add its own."""
+
+    def test_the_language_pack_carries_the_compounds(self):
+        claims = self.module("claims")
+        with mock.patch.object(
+            claims._config, "current",
+            return_value=mock.Mock(
+                language=lambda: {"claims": {"false_positives": ["从不同"]}},
+                style_policy={},
+            ),
+        ):
+            self.assertEqual(claims.false_positives(), ("从不同",))
+
+    def test_a_book_may_append_its_own_compounds(self):
+        claims = self.module("claims")
+        with mock.patch.object(
+            claims._config, "current",
+            return_value=mock.Mock(
+                language=lambda: {"claims": {"false_positives": ["从不同"]}},
+                style_policy={"claims": {"false_positives": ["不一定", "从不同"]}},
+            ),
+        ):
+            self.assertEqual(claims.false_positives(), ("从不同", "不一定"))
+
+
 class ClaimsRatchetTest(FixtureCase):
     def baseline(self):
         return os.path.join(self.root, "data", "baselines", "claims.json")

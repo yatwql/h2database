@@ -503,7 +503,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 | `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的字数上限（默认 40，引用出处不计入） |
 | `evidence` | `min_coords_per_1000_lines`、`min_symbols_per_1000_lines`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限；`0` 表示只报数，正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
-| `claims` | `false_positives` | 只是「含」断言词、并非断言的复合词（如 `从不同`、`不一定`）：匹配前掩掉，避免普通措辞被要求补依据（`audit/claims.py`） |
+| `claims` | `false_positives` | **追加**到语言包的假阳性复合词（如这本书特有的 `从不同`、`不一定`）：匹配前掩掉，避免普通措辞被要求补依据（`audit/claims.py`）。语言本身的复合词由语言包 `data/language/<code>.json` 的 `claims.false_positives` 承载——换语言时那张表跟着语言走，不跟书走 |
 | `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars`、`min_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度上下限（`style_rules.py`；`min_paragraph_chars` 默认 `0` = 关闭，开启后「如图 X 所示。」这类独句短段在写作时就会被点出来） |
 | `content_depth` | `glossary_min_uses`、`glossary_ignore`、`excerpt_lines` | 术语覆盖下限与白名单、代码摘录比对行数（`content_depth.py`） |
 | `figures` | `source_max_gap` | 图源与图注的距离上限（行）：图可先于注也可后于注，但不得被正文或表格隔开；相邻图注共用下方同一张图（`audit/content_contract.py`，默认 6）。**书自己的判据**：换一本书可以给不同的值 |
