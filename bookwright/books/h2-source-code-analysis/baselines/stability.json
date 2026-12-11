@@ -7,11 +7,11 @@
   "note": "Artifact shapes (pages/bytes/chars/cjk) of the last accepted build. `chars` and `cjk` count the rendered text character by character with fenced blocks (figures and code) included, so a batch of figures moves them and the volume genuinely grows; to judge whether the prose itself grew, read the prose-only `prose_chars` of the `.md` measurement instead. A metric that leaves its band is reported; `--update-baseline` accepts a new shape.",
   "artifacts": {
     "pdf-print": {
-      "pages": 816,
-      "bytes": 6367814,
-      "chars": 1874352,
+      "pages": 844,
+      "bytes": 6418399,
+      "chars": 1939512,
       "cjk": 0,
-      "lines": 51.0,
+      "lines": 52.0,
       "prose_pt": 9.7,
       "pitch": 1.39
     },
@@ -26,8 +26,8 @@
     },
     "html": {
       "pages": 0.0,
-      "bytes": 3047772.0,
-      "chars": 966069.0,
+      "bytes": 3060107.0,
+      "chars": 966075.0,
       "cjk": 229642.0,
       "lines": 0.0,
       "prose_pt": 0.0,
@@ -43,13 +43,13 @@
       "pitch": 0.0
     },
     "pdf": {
-      "pages": 855,
-      "bytes": 6600218,
-      "chars": 1893825,
+      "pages": 976,
+      "bytes": 6832669,
+      "chars": 1962736,
       "cjk": 0,
-      "lines": 49.0,
+      "lines": 46.0,
       "prose_pt": 12.0,
-      "pitch": 1.37
+      "pitch": 1.56
     }
   }
 }

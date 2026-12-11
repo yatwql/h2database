@@ -448,13 +448,15 @@ def update_baseline(rows: list[dict], accepted: dict[str, dict]) -> tuple[str, l
     regression the run just found. A reviewed decision to accept a deeper print is an
     edit to the file, where it shows in the diff.
 
-    A run that measured nothing is refused too: the payload would be an empty ratchet,
-    which reads as "this book has no backlog" while it is really "this run has no
-    reading". An empty entry would also drop every accepted file in one write.
+    A run that measured nothing is refused: that reading says "this run has no
+    reading", not "this book has no backlog". A run that measured parts and found none
+    of them shrinking is a different answer, and it is written: an empty ratchet is the
+    honest record of a backlog that is gone, and refusing it would leave the rows that
+    are no longer shrinking in the file forever.
     """
     payload = baseline_rows(rows)
-    if not payload:
-        return "", ["本次没有量到任何 part（读数不描述当前 PDF，或一页也没缩）：不写入空棘轮"]
+    if not rows:
+        return "", ["本次没有量到任何 part（读数不描述当前 PDF）：不写入空棘轮"]
     refusals = [
         f"{name} {row['worst']:.4f} < 已接受 {accepted[name]['worst']:.4f}：缺陷变重，不写入"
         for name, row in payload.items()

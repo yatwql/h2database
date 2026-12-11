@@ -224,7 +224,7 @@ EMPTY_IS_CLEAN = {
 # after a reviewed cleanup it holds an empty map. Both readings mean the same thing — no
 # orphan is accepted here — so the inventory accepts either; what proves the measurement
 # is the gate, not the file.
-EMPTY_OR_ABSENT = {"figure-orphans.json"}
+EMPTY_OR_ABSENT = {"figure-orphans.json", "pdf-part-scale.json"}
 
 
 def rows() -> list[dict]:
