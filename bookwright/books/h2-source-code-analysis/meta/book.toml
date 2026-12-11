@@ -79,7 +79,7 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 "ch6-3-query-algorithms.md" = ["org.h2.index"]
 "ch7-sql-execution.md" = ["org.h2.expression", "org.h2.expression.function", "org.h2.command.dml", "org.h2.command.ddl"]
 "ch8-query-optimizer.md" = ["org.h2.table", "org.h2.expression.analysis"]
-"ch9-persistence-engine.md" = ["org.h2.store", "org.h2.store.fs"]
+"ch9-persistence-engine.md" = ["org.h2.store.fs"]
 "ch10-locking-concurrency.md" = ["org.h2.store", "org.h2.util"]
 "ch11-12-guide-summary.md" = ["org.h2.tools", "org.h2.jdbc"]
 

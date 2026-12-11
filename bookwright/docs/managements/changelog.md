@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- `org.h2.store` 不再同时判给两章：它归 `ch10-locking-concurrency`（该章引 `store/FileLock.java`），`ch9-persistence-engine` 只留 `[\"org.h2.store.fs\"]`。`content_depth` 的章内 owner 因此从第 9 章改为第 10 章（`FileLock`、`FileLockMethod`、`DataHandler`），基线重记后条目总数不变，只有两处 `no signpost` 的指向换了章（rf-322）。
 - 拆分后的旧文件名从基线里清了：七份基线按各自模块的 `--update-baseline` 重记为 `ch9`／`ch10` 两行（`figure-refs`／`figure-citations` 没有写入器，按模块读数补 0），`diagrams.save_baseline()` 也补回了它一直丢掉的 `gate`／`keyed_by` 包封；顺带让「基线里没记录的那一章」在 `code_density` 与 `prose_quality` 的报告里被点名——原先缺一行就等于不判回落，拆分后的新章因此一路绿着过门禁（rf-319、rf-320）。
 - 复核 rf-313 的判据侧：密度按每千字符、超长行只数正文两条都已落地，`scorecard` 的「文档质量」由 28 升到 64；剩下的三条扣分（均句 47.3 字、323 条正文超长行、11 个文件的章节长度越界）是手稿侧欠账，逐章折行前面 `claims` 与 `content_depth` 得先按句子判定。
 - 语言包的句读三表有了关系：`punctuation.clause` 由 `，` 扩到 `，：`，切句器不在会把句子带走的分句符（本书的 `：`）上下刀，`stands_alone()` 增「介词短语头」与「冒号枚举未收全」两条否决——`从 A 到 B——` 这类无主谓的半句与「分两种：A」这类拆开的枚举不再被提议（rf-317）。`sentence_end` 与 `sentence_endings` 仍各答各的：前者是句末，后者是切句候选（含分句符 `；`），两者的包含关系由测试钉住。
