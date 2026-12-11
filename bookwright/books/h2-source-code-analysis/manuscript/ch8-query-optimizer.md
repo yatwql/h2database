@@ -436,6 +436,9 @@ TableFilter 数量
 如图 8-8 所示，`calculateBestPlan()` 的完整决策流程：先按表数选策略，再分派到具体的搜索实现。
 
 ### 8.1.5 提前终止机制
+提前终止的判据是 `Optimizer.canStop()`（`org/h2/command/query/Optimizer.java:99`）：它拿当前最优代价与
+「至少还要多少代价」比，够不着就直接停。
+
 **图 8-8: calculateBestPlan() 完整决策流程**
 
 
@@ -531,7 +534,7 @@ canStop() 判定流程与效果
 ```
 ### 8.1.6 Optimizer 整体架构与对象关系
 
-如图 8-10 所示，Optimizer 与协作对象的完整关系网络铺开，看懂它就知道优化器向谁要条件、向谁要代价。
+如图 8-10 所示，Optimizer 与协作对象的完整关系网络铺开（`Optimizer.optimize()` 是入口，`org/h2/command/query/Optimizer.java:99` 起的提前终止判据在循环里），看懂它就知道优化器向谁要条件、向谁要代价。
 
 
 **图 8-10: Optimizer 及其核心协作对象的完整关系网络**
@@ -2654,7 +2657,7 @@ TableFilter.getBestPlanItem(SessionLocal s, TableFilter[] filters,
 
 ### 8.4.2 `IndexCondition` 类型
 
-源码位置：`org/h2/index/IndexCondition.java`
+源码位置：`org/h2/index/IndexCondition.java`，类型定义在 `org/h2/index/IndexCondition.java:43`，「恒假」判定在 `org/h2/index/IndexCondition.java:407`。
 
 **图 8-52: 嵌套连接与普通连接的递归计算路径**
 
@@ -2758,7 +2761,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ### 8.4.4 索引代价估算
 
-如图 8-54 所示，`Index.getCost()` 基于统计信息返回大致行数：
+如图 8-54 所示，`Index.getCost()` 基于统计信息返回大致行数，`Optimizer.getCost()` 汇总这些估算（`org/h2/command/query/Optimizer.java:262`）：
 
 | 索引类型 | 代价估算 |
 | --- | --- |
@@ -2849,6 +2852,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 如图 8-56 所示，不同查询条件下的索引选择性比较：匹配行占比越低越该用索引。
 
 ### 8.4.5 索引条件匹配图
+选择性在代码里就是 `TableFilter.getIndex()` 选中的那个索引的代价（`org/h2/table/TableFilter.java:940`），下游再乘上 `PlanItem.cost`。
+
 **图 8-56: 索引选择性比较 — 不同查询条件的匹配行占比**
 
 
@@ -2930,6 +2935,8 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 ### 8.4.6 索引覆盖扫描
 
 索引覆盖扫描的前提是索引里已经含有查询要的全部列。
+
+游标侧的落点是 `org/h2/index/IndexCursor.java:289` 的 `IndexCursor.find()`，它按区间构造一次扫描。
 
 如图 8-59 所示，当索引包含了查询所需的所有列时，H2 可以使用索引覆盖扫描（Index-Only Scan），跳过表数据访问：
 
@@ -3513,7 +3520,7 @@ TableFilter JOIN 链表结构与执行模型
 ```
 ### 8.5.3 条件求值阶段
 
-条件分两类：能走索引的先去定位，剩下的逐行求值。
+条件分两类：能走索引的先去定位，剩下的逐行求值（`org/h2/table/TableFilter.java:336` 的 `TableFilter.prepare()` 做完前一半）。
 
 如图 8-69 所示，条件分为两类：
 1. **Index Conditions** — 用于索引定位（start/end），在 `cursor.find()` 阶段使用
@@ -4056,6 +4063,8 @@ LIKE 'prefix%'  → 可使用索引 (转为 START/END 条件)。
 LIKE '%suffix'  → 无法使用索引 (需要全扫描)。
 LIKE '%mid%'    → 无法使用索引 (需要全扫描)。
 
+三类写法之所以不同，在于 LIKE 被编译成区间条件还是正则匹配：前者能走索引，后者只能逐行求值（`org/h2/expression/condition/CompareLike.java:617` 的 `getCost()`）。
+
 **图 8-80: 索引设计原则详解**
 
 
@@ -4147,6 +4156,8 @@ JOIN 顺序优化可视化
 ```
 ### 8.6.4 IN 列表优化
 
+`IN` 列表的优化入口是 `org/h2/expression/condition/ConditionIn.java:237` 的 `ConditionIn.optimize()`，常量集合最终走哈希查找。
+
 如图 8-82 所示，对于 `IN` 常量列表，H2 使用 `ConditionInConstantSet` 转化为哈希集合：
 
 **图 8-82: JOIN 顺序优化可视化**
@@ -4191,7 +4202,7 @@ IN 列表优化原理
 ```
 ### 8.6.5 EXPLAIN PLAN
 
-如图 8-83 所示，使用 `EXPLAIN` 查看执行计划：
+如图 8-83 所示，使用 `EXPLAIN` 查看执行计划（`Explain.query()`，`org/h2/command/dml/Explain.java:72`）：
 
 **图 8-83: IN 列表优化原理**
 
@@ -4508,7 +4519,7 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 ### 8.6.8 执行计划可视化解构
 
-如图 8-94 所示，EXPLAIN 输出的每一部分都可以映射到优化器的具体决策。如图 8-90 所示。
+如图 8-94 所示，EXPLAIN 输出的每一部分都可以映射到优化器的具体决策——计划节点本身是 `PlanItem`（`org/h2/table/PlanItem.java:14`），代价字段就挂在它上面。如图 8-90 所示。
 
 **图 8-90: 通过 EXPLAIN 输出的注释解读 H2 的执行计划**
 

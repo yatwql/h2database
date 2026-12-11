@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项（**rf-308**、**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 2 项（**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -47,7 +47,6 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-308 | **ch8 是全书的证据洼地**：16.7 符号/千行、坐标 8.8/千行、覆盖 16%，全部贴着 `evidence` 的下限（16.5／6.5）过线 | 补真实符号与 `file:line`，不必加字数；`evidence.py` 逐段指出哪一段无坐标 | 读数：`audit/evidence.py` 的 ch8 行；`base.json [evidence] symbols_per_1000_lines=16.5` | 待处理 |
 | rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | ch3 已到 66.7（3.2／3.6／3.15／3.16 各补一句，段落单一主题率仍 99.3）；ch7 未动——它的段落单一主题率棘轮是 95.0，补导语句会把它压到 94.5–94.8，两条判据的方向相反，需先定该判据怎么读新段落。仍开：全书 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 长行要另想办法，不能靠折行 | 约束：折行会把每文件行数推高，而 `code_density` 的密度以行数为分母、`claims`／`content_depth` 按行配对——实测会跌破 ch6-2 与 ch8 的棘轮。可行方向：长行判据排除表格与参考文献行，或密度改按显示宽度计算；均句 47.4 需逐句改写（`rewrite.py --check split-sentences` 只给出 144 条可安全切分，降到 45 还差约 330 条） | 待处理 |
 
@@ -74,6 +73,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-308 | **ch8 是全书的证据洼地**：坐标 8.8／千行、符号 16.7／千行、覆盖率 16%，贴着 `evidence` 的下限（6.5／16.5）过线 | 在讨论具体实现的小节里补真实 `file:line` 与「类.方法(」形式的符号，不加水 | 已修复 · 12 处坐标写进 8.1.5／8.1.6／8.1.7／8.4.2／8.4.4／8.4.5／8.4.6／8.5.3／8.6.2／8.6.4／8.6.5／8.6.8 —— 全部给出真实位置（`Optimizer.canStop()` 在 `Optimizer.java:99`、`IndexCursor.find()` 在 `IndexCursor.java:289`、`TableFilter.getIndex()` 在 `TableFilter.java:940` 等，逐条在 `h2` 树里核过行号）。读数：坐标 8.8 → 11.2／千行、符号 16.7 → 18.3／千行、覆盖率 16% → 23%；`evidence`、`code_density`、`claims` 均绿 |
 | rf-307 | **附录 B 结构失衡**：「源码版本变更说明」72 行、0 张图、1 节、0 处 `详见第X章` 交叉引用、0 道练习（`book_quality` 的 `cross_refs` 与 `exercises` 因此判红） | 补交叉引用与练习，不靠拉长篇幅 | 已修复 · 两个小节各补一句「详见第9章／第10章」，新增「B.3 本附录用到的坐标」表与「B.4 思考小结」三道练习（🟢★／🔵★★／🟠★★★，各带回指）。读数：`cross_refs` 0 → 2、`exercises` 0 → 3，`book_quality` 两条问题消失；`code_density` 与 `comprehension` 的棘轮同时守住 |
 | rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义标记（`comprehension --explain` 逐条给段落） | 首现处补一句定义，不改术语表 | 已修复 · ch1 把 Engine／Database／Command／Expression／B-Tree／MVCC／Page／Parser／Mode／Prepared 的定义写进首现段落，ch2 补 AbstractAggregate／MVCC／MVMap／PageStore 一类，ch3 补 Database／FilePath 系列。读数：ch1 61.3 → 100.0、ch2 69.2 → 84.6、ch3 68.7 → 76.1；首句结论率与段落单一主题率棘轮同时守住 |
 | rf-314 | **ruff findings 拉低代码质量到 70/100** | 修遮蔽并让评分用锁定版本的 ruff | 已修复 · `app/tui.py` 的分组循环重命名（`keys` 遮了同名 import，新版 ruff 报 `F402`）；`scorecard.code_score` 改用 `sys.executable -m ruff`（原先 `uvx ruff` 现拉最新版，规则一变评分就动）。读数：`ruff check src/python src/test` 通过，`scorecard`「代码 100」、综合 87 |
