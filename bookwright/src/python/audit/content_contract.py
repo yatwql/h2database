@@ -647,18 +647,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         render(report)
     # A rise is new prose that broke the one form, or a figure nobody introduced, so it
-    # fails the run on its own; the other findings stay advisory until a review says
-    # `--strict`.
+    # fails the run on its own. So does the numbering: a chapter that does not read 1…N,
+    # or a caption numbered into a chapter its file does not carry, is broken now.
+    # `scripts/check-book.sh` and this book's CI job run this gate with no flag, so a
+    # finding that waits for `--strict` reads green there — which is how a mis-numbered
+    # chapter sat behind a green line. No flag at any entry point also keeps the
+    # strictness in one place: the shell wrapper, the workflow and `check_runner`'s
+    # manuscript tier all go through the step table above in `make.py`.
     if report["reference_rises"] or report["citation_rises"]:
         return 1
-    found = (
-        len(report["order"])
-        + len(report["chapter"])
-        + len(report["sources"])
-        + len(report["detached"])
-        + len(report["dangling"])
-    )
-    return 1 if (args.strict and found) else 0
+    numbering = len(report["order"]) + len(report["chapter"])
+    advisory = len(report["sources"]) + len(report["detached"]) + len(report["dangling"])
+    return 1 if (numbering or (args.strict and advisory)) else 0
 
 
 if __name__ == "__main__":

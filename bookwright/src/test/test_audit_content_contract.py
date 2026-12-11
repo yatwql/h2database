@@ -136,10 +136,22 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(len(report["order"]), 1)
         self.assertEqual(len(report["sources"]), 1)
 
-    def test_strict_is_what_fails_and_default_is_advisory(self):
+    def test_figure_order_fails_the_run_with_no_flag(self):
+        # the book's own check runs this gate with no flag (`scripts/check-book.sh` ->
+        # `make.py check --category content`, the same command this book's CI runs), so
+        # a chapter that does not read 1…N has to fail there: a `--strict`-only finding
+        # is green by default, which is how a mis-numbered chapter sat behind a green line
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
-        # the citation ratchet is what fails on its own; with it recorded, every other
-        # finding waits for --strict
+        write_citation_baseline(self.root, self.mod)  # so only the numbering can fail
+        self.assertEqual(self.mod.main([]), 1)
+
+    def test_strict_is_still_what_carries_the_other_findings(self):
+        # the drawing under a caption citing another figure: advisory by default, and
+        # `--strict` is a review's switch for turning the rest into a failure
+        self.write(
+            os.path.basename(self.chapter),
+            self.figure(1, 1, "甲", body="┌──┐\n如图 1-2 所示，\n└──┘") + self.figure(1, 2, "乙"),
+        )
         write_citation_baseline(self.root, self.mod)
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
@@ -480,6 +492,15 @@ class CaptionChapterTest(unittest.TestCase):
         found = report["chapter"]
         self.assertEqual([(item["chapter"], item["number"]) for item in found], [(1, 4)])
         self.assertIn(self.second, found[0]["detail"])
+
+    def test_a_caption_numbered_into_another_chapter_fails_the_run_with_no_flag(self):
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + self.figure(1, 2, "乙"),
+        )
+        self.chapter(self.second, self.figure(1, 3, "丙") + self.figure(2, 1, "丁"))
+        write_citation_baseline(self.root, self.cc)
+        self.assertEqual(self.cc.main([]), 1)
 
     def test_a_lettered_appendix_caption_is_not_judged(self):
         # an appendix figures itself A-1…: the letter is not part of any 1…N series, and

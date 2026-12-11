@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- 图注的章号必须属于它所在的文件：重排工具与 `content_contract` 原先都按图注**自报**的章号分组，于是「第 10 章的第一张图编成 `图 9-40`」在两边都算合规——第 9 章因此读成 1…40（正好就是阅读顺序）、第 10 章读成 1…36，而重排工具还会把它改写成第 9 章的下一个号：另一章的序列在决定这个文件的号码。章号改由 `book.toml [chapters]` 决定（`numbering`；续写的 `ch6-2`／`ch6-3` 经 `coverage` 继承同一章，一个章号因此可以跨三个文件连成一串），`lib/figurenumbers.chapters_by_file()` 是重排与判据共用的那一份读数。重排侧：不属于本文件的图注不进任何序列、保留原号由 `verify()` 报出，计划不通过即不写；判据侧新增 `[CHAPTER]` 一类。本书 574 图仍 0 个图号会改、`图注章号 0 处`（rf-326 ①）。
+- `content_contract` 的 `[ORDER]` 与 `[CHAPTER]` 默认就判红，不再等 `--strict`：本书的常规检查（`scripts/check-book.sh` → `make.py check --category content`，CI 的 `book-h2-source-code-analysis-content.yml` 跑的是同一条）调用时不带 `--strict`，于是「图号不是 1…N 的阅读顺序」这类问题默认恒绿——R1 评审正是踩到这个假象。改成在 `main()` 里与引用棘轮并列判红，图源、距离、悬空引用几类仍等 `--strict`。没有在每个入口加开关，是因为 `check-book.sh`、workflow 与 `check_runner` 的手稿档都经 `make.py` 同一张步骤表，一处严一处松的口子不存在；`scripts/check-book.sh --no-build` 33 步全绿（rf-326 ②）。
 - §10.7.2 的表格与它后面的围栏不再说两遍同一组五层权衡：逐层展开（70 行）删掉，围栏只留表里没有的场景表，其余收成一句指路；CAS 一层两处读数本有微差，按 `MVMap.tryLock()` 给出明确答案（读一次 `AtomicReference.get()`、写无竞争一次 CAS，都是纳秒；越过 `CPU_COUNT` 才 `yield()`、再往后 `lock.wait(1)` 才有 μs~ms），并把只在这张围栏里出现过的两个读数（`.lock.db` < 1KB、公平锁的上下文切换来源）并回表内而不是随围栏一起丢掉（rf-336）
 - 两条 R1 评审的 P2 收进台账：§10.7.2 的性能权衡表格与紧随其后的无编号框图给出同一组五层信息，且两处已出现微差（CAS 一层表格记「写有竞争 μs~ms」、框图记「中（写路径）」），登记为待处理（rf-336）；`review-findings.md` 的「在办 N 项」也按 H2 表的实际行数由 1 改为 5，并删掉只在已归档的 v0.8 台账里、且早已修好的 `rf-304`／`rf-303`⑥ 引用。
 - 第 10 章末尾的机制数目与后文对上：那句「差异集中在四个机制上」接着逐个交代的却是五样（`CommitDecisionMaker`、`Compact`、`Queue`、`Recover`、`VersionedValue`），读者数到第五个会回头找漏了什么；只改数量词，五个机制各自的解释、附录 B 的指路与「同一份差异不写两遍」的一句一字未动（rf-335）。
