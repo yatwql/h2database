@@ -105,10 +105,10 @@
   },
   "accepted_shrinks": [
     {
-      "reason": "plan-60 把 ch9-10 拆成 ch9 与 ch10 两个文件，行数与字节随之分到两个键上，总量不变",
+      "reason": "plan-60 把 ch9-10 拆成 ch9 与 ch10 两个文件。拆分这一步本身只掉 1 行、372 字节：拆分前 `ch9-10-persistence-locking.md` 实测 6,310 行／522,625 字节（`git show 05f9b5461b^:./books/h2-source-code-analysis/manuscript/ch9-10-persistence-locking.md | wc -l -c`），拆成 `ch9-persistence-engine.md` 2,841 行／221,333 字节与 `ch10-locking-concurrency.md` 3,468 行／300,920 字节，合计 6,309 行／522,253 字节。`drops` 里原先那句「was 6642 lines」的量是上一条基线（记于 2026-12-03，`reviewed.commit` cdfb1ce25f）为这个文件记的行数 6,642 行／461,828 字节，同一读数也在 `data/snapshots/h2-source-code-analysis/2026-12-04-manuscript/manifest.json` 与 `data/tmp/rf246-before/content-volume.json` 里；两次记录之间这个文件长了 60,797 字节、少了 332 行，全书总量随之由 2,514,464 字节／40,925 行变为 2,751,538 字节／43,616 行。所以「总量不变」只对拆分这一步成立（±1 行），不是对两次记录之间的整段历史成立",
       "drops": [
         "front/how-to-read.md: bytes 10083 -> 10050",
-        "ch9-10-persistence-locking.md: gone (was 6642 lines)"
+        "ch9-10-persistence-locking.md: gone — 拆成 ch9-persistence-engine.md（2,841 行／221,333 字节）与 ch10-locking-concurrency.md（3,468 行／300,920 字节），两章合计 6,309 行／522,253 字节；拆分前该文件 6,310 行／522,625 字节，差 −1 行／−372 字节。（上一条基记为 6,642 行／461,828 字节，那是 2026-12-03 的读数，非拆分时的行数）"
       ]
     }
   ],
@@ -116,6 +116,6 @@
     "by": "评审人",
     "at": "2026-12-12T01:09:06+08:00",
     "commit": "05f9b5461b",
-    "reason": "plan-60 把 ch9-10 拆成 ch9 与 ch10 两个文件，行数与字节随之分到两个键上，总量不变"
+    "reason": "plan-60 把 ch9-10 拆成 ch9 与 ch10 两个文件。拆分这一步本身只掉 1 行、372 字节：拆分前 `ch9-10-persistence-locking.md` 实测 6,310 行／522,625 字节（`git show 05f9b5461b^:./books/h2-source-code-analysis/manuscript/ch9-10-persistence-locking.md | wc -l -c`），拆成 `ch9-persistence-engine.md` 2,841 行／221,333 字节与 `ch10-locking-concurrency.md` 3,468 行／300,920 字节，合计 6,309 行／522,253 字节。`drops` 里原先那句「was 6642 lines」的量是上一条基线（记于 2026-12-03，`reviewed.commit` cdfb1ce25f）为这个文件记的行数 6,642 行／461,828 字节，同一读数也在 `data/snapshots/h2-source-code-analysis/2026-12-04-manuscript/manifest.json` 与 `data/tmp/rf246-before/content-volume.json` 里；两次记录之间这个文件长了 60,797 字节、少了 332 行，全书总量随之由 2,514,464 字节／40,925 行变为 2,751,538 字节／43,616 行。所以「总量不变」只对拆分这一步成立（±1 行），不是对两次记录之间的整段历史成立"
   }
 }
