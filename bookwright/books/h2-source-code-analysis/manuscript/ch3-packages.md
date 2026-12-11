@@ -2559,7 +2559,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 ## 3.15 延伸思考
 
-这一节把本章的包结构推到设计问题上：分层边界在哪里、代价落在谁身上。
+延伸思考问的是本章包结构背后的取舍。
 
 **1. 🟢★ 包全景图中 engine / command / expression / table / index 承担了 SQL 从解析到执行的完整链路，为什么 Parser 被单独放在 command 包而不是按语法单元拆到 expression 包？**
 
@@ -2587,7 +2587,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 ## 3.16 延展阅读
 
-想继续往下读，官方架构文档给出组件职责，本书其余章节给出实现细节。
+延展阅读按由浅入深排列。
 
 - H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html`) — 各层组件概述
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系
