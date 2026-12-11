@@ -3467,6 +3467,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、事务子系统 11 条。
 
-差异集中在四个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器：事务提交时按页批量把 Undo Log 里的记录从 uncommitted 转成 committed，使变更对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
+差异集中在五个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器：事务提交时按页批量把 Undo Log 里的记录从 uncommitted 转成 committed，使变更对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
 
 同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。

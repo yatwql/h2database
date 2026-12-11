@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- 第 10 章末尾的机制数目与后文对上：那句「差异集中在四个机制上」接着逐个交代的却是五样（`CommitDecisionMaker`、`Compact`、`Queue`、`Recover`、`VersionedValue`），读者数到第五个会回头找漏了什么；只改数量词，五个机制各自的解释、附录 B 的指路与「同一份差异不写两遍」的一句一字未动（rf-335）。
 - 附录 A 的 `图 A-11` 改回它自己画的东西：图注「对比 CAS 提交前后的可见性翻转时刻」与正文「如图 A-11 所示，写者线程 W、读者线程 R 与 BackgroundWriter 线程 B 在同一时间轴上…」说的是它上面那条时间轴（未编号块），而 A-11 的图片 `fig-A-11.svg` 与回退围栏画的是后台写入线程每次 `tick` 的 `hasUnsavedChanges()` → `tryLock` → `store(syncWrite=false)` 落盘路径。图注改为「拆解后台写入线程每醒一次的判定与落盘步骤」，围栏里的 `示意：` 行同步；时间轴仍是无编号块、由正文描述，A-11 自己的引导句补在两者之间。图号顺序、图体与资产一个没动（rf-333）。
 
 - `content-volume` 的收缩记录不再被下一次例行重记抹掉：`--update-baseline` 只在本次有收缩时才把 `accepted_shrinks` 追到新快照上，而 `snapshot()`／`from_snapshot()` 都不带这个键，写入器是整份覆盖——于是一次无收缩的重记就把 `baselines/content-volume.json` 里那条拆分记录与 `reviewed.reason` 一并删掉。改成重记时先继承旧基线的 `accepted_shrinks` 再追加本次条目（`editorial.save_baseline()` 一直是这么写的），用例补一条「先接受一次收缩、再做一次干净重记，记录仍在」（rf-334）。
