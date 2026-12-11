@@ -3,7 +3,7 @@
   "gate": "readability.warnings",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-12-11",
+  "updated": "2026-12-12",
   "note": "Accepted box-drawing warnings per file. A count may fall, never rise.",
   "files": {
     "ch6-1-data-structures.md": 2,

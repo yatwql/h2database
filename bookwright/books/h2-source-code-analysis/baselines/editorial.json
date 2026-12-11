@@ -3,13 +3,13 @@
   "gate": "editorial",
   "kind": "counts",
   "keyed_by": "manuscript-path",
-  "updated": "2026-11-29",
+  "updated": "2026-12-12",
   "note": "Recorded editorial element counts. A required element may rise, never fall; an element the profile does not require is reported only.",
   "profile": "tutorial",
   "files": [
     {
       "file": "ch1-2-architecture.md",
-      "lines": 2322,
+      "lines": 2510,
       "learning_goals": 8,
       "key_points": 13,
       "pitfalls": 4,
@@ -17,35 +17,35 @@
       "term_pairs": 17,
       "callouts": 9,
       "tables": 4,
-      "table_density": 1.72
+      "table_density": 1.59
     },
     {
       "file": "ch3-packages.md",
-      "lines": 2433,
+      "lines": 2595,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 1,
       "code_listings": 5,
-      "term_pairs": 20,
+      "term_pairs": 24,
       "callouts": 4,
       "tables": 24,
-      "table_density": 9.86
+      "table_density": 9.25
     },
     {
       "file": "ch4-5-modules-processes.md",
-      "lines": 4091,
+      "lines": 4805,
       "learning_goals": 8,
       "key_points": 10,
       "pitfalls": 2,
       "code_listings": 23,
-      "term_pairs": 11,
+      "term_pairs": 12,
       "callouts": 8,
       "tables": 9,
-      "table_density": 2.2
+      "table_density": 1.87
     },
     {
       "file": "ch6-1-data-structures.md",
-      "lines": 3014,
+      "lines": 3189,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 3,
@@ -53,35 +53,35 @@
       "term_pairs": 10,
       "callouts": 4,
       "tables": 10,
-      "table_density": 3.32
+      "table_density": 3.14
     },
     {
       "file": "ch6-2-storage-algorithms.md",
-      "lines": 4672,
+      "lines": 5025,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 3,
       "code_listings": 7,
-      "term_pairs": 11,
+      "term_pairs": 12,
       "callouts": 4,
-      "tables": 11,
-      "table_density": 2.35
+      "tables": 15,
+      "table_density": 2.99
     },
     {
       "file": "ch6-3-query-algorithms.md",
-      "lines": 3563,
+      "lines": 3740,
       "learning_goals": 4,
       "key_points": 4,
       "pitfalls": 2,
       "code_listings": 14,
       "term_pairs": 12,
       "callouts": 4,
-      "tables": 14,
-      "table_density": 3.93
+      "tables": 21,
+      "table_density": 5.61
     },
     {
       "file": "ch7-sql-execution.md",
-      "lines": 3797,
+      "lines": 4016,
       "learning_goals": 4,
       "key_points": 5,
       "pitfalls": 2,
@@ -89,11 +89,11 @@
       "term_pairs": 10,
       "callouts": 4,
       "tables": 9,
-      "table_density": 2.37
+      "table_density": 2.24
     },
     {
       "file": "ch8-query-optimizer.md",
-      "lines": 4578,
+      "lines": 5094,
       "learning_goals": 4,
       "key_points": 6,
       "pitfalls": 2,
@@ -101,23 +101,35 @@
       "term_pairs": 10,
       "callouts": 4,
       "tables": 8,
-      "table_density": 1.75
+      "table_density": 1.57
     },
     {
-      "file": "ch9-10-persistence-locking.md",
-      "lines": 6642,
-      "learning_goals": 9,
-      "key_points": 14,
-      "pitfalls": 4,
-      "code_listings": 31,
-      "term_pairs": 30,
-      "callouts": 8,
-      "tables": 12,
-      "table_density": 1.81
+      "file": "ch9-persistence-engine.md",
+      "lines": 2841,
+      "learning_goals": 5,
+      "key_points": 7,
+      "pitfalls": 2,
+      "code_listings": 10,
+      "term_pairs": 14,
+      "callouts": 4,
+      "tables": 9,
+      "table_density": 3.17
+    },
+    {
+      "file": "ch10-locking-concurrency.md",
+      "lines": 3468,
+      "learning_goals": 4,
+      "key_points": 7,
+      "pitfalls": 2,
+      "code_listings": 21,
+      "term_pairs": 16,
+      "callouts": 4,
+      "tables": 3,
+      "table_density": 0.87
     },
     {
       "file": "ch11-12-guide-summary.md",
-      "lines": 2539,
+      "lines": 2679,
       "learning_goals": 8,
       "key_points": 7,
       "pitfalls": 2,
@@ -125,7 +137,7 @@
       "term_pairs": 31,
       "callouts": 8,
       "tables": 14,
-      "table_density": 5.51
+      "table_density": 5.23
     }
   ],
   "accepted_shrinks": [

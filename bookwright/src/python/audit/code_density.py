@@ -74,6 +74,18 @@ def recorded() -> dict[str, dict]:
     }
 
 
+def unrecorded(rows: dict[str, dict], base: dict[str, dict]) -> list[str]:
+    """Chapters the baseline holds no row for: no floor, so no fall to judge.
+
+    The other half of the ratchet's guard, in the shape `editorial.unratcheted()` has:
+    `judged()` skips what the baseline never recorded, and the report used to say nothing
+    about it, so a chapter that arrived after the last recording was measured and then
+    let through exactly like a chapter that held its floor. Naming them is what keeps a
+    split or a new file from passing as a passed chapter.
+    """
+    return sorted(name for name in rows if name not in base)
+
+
 def judged(rows: dict[str, dict], base: dict[str, dict], limits: dict[str, float]) -> list[str]:
     """Chapters that fell below their recorded depth, or overspend on pasted code."""
     problems: list[str] = []
@@ -130,10 +142,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     base = recorded()
     problems = judged(rows, base, limits)
+    missing = unrecorded(rows, base)
     if args.json:
         print(
             json.dumps(
-                {"rows": rows, "floor": limits, "recorded": base, "problems": problems},
+                {
+                    "rows": rows,
+                    "floor": limits,
+                    "recorded": base,
+                    "unrecorded": missing,
+                    "problems": problems,
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -146,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
             f" · 坐标/千字符 {row['coords_per_1000_chars']:5.2f}"
             f" · 代码占比 {row['code_share_pct']:5.1f}%{mark}"
         )
+    for name in missing:
+        print(f"  未记录：{name}（基线里没有它，本次只报读数、不判回落；--update-baseline 记下当前读数）")
     print(
         f"代码密度：符号下限按每章记录值（只许升），代码占比上限 {limits['share_max']:g}%"
         if limits["share_max"]

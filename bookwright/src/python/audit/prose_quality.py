@@ -265,12 +265,45 @@ def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
             keyed_by="manuscript-file",
         )
         return []
-    recorded = (_baseline.load_at(path).get("chapters") or {})
+    recorded = recorded_ratios(path)
     return [
         f"{name}：长句比 {value:g}% > 记录 {recorded[name]:g}%"
         for name, value in sorted(current.items())
         if name in recorded and value > float(recorded[name])
     ]
+
+
+def recorded_ratios(path: str | None = None) -> dict[str, float]:
+    """The per-chapter ratio this book agreed to; empty when nothing was recorded."""
+    chapters = _baseline.load_at(path or _baseline.path_for(BASELINE)).get("chapters")
+    return dict(chapters) if isinstance(chapters, dict) else {}
+
+
+def unrecorded(report: dict, recorded: dict[str, float]) -> list[str]:
+    """Chapters the ratchet holds no record for: no cap of their own, no fall to judge.
+
+    `chapter_ratchet()` rightly judges only what the book agreed a number for, but the gap
+    it leaves was invisible: a chapter that arrived after the last recording reads exactly
+    like a chapter that held its number. The count ratchets have no such hole — a key the
+    ledger never recorded counts as zero accepted, which is stricter, not looser
+    (`lib._baseline.ratchet`) — so this line exists where the missing row means a pass.
+    """
+    return sorted(
+        name
+        for name, row in (report.get("per_file") or {}).items()
+        if "long_sentence_ratio" in row and name not in recorded
+    )
+
+
+def note_unrecorded(report: dict) -> None:
+    """Name the chapters the ratchet has no record for; silent when there are none.
+
+    Called after the report's numbers, and after `--update-baseline` has rewritten the
+    file: a recording that just happened leaves nothing to name, which is the one place
+    the two kinds of silence can be told apart.
+    """
+    for name in unrecorded(report, recorded_ratios()):
+        print(f"  未记录：{name}（基线里没有这一章，只报读数；--update-baseline 记下当前读数）")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -330,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     drops = chapter_ratchet(report)
     for line in drops:
         print(f"  FAIL {line}")
+    note_unrecorded(report)
     if drops and not args.warn_only:
         return 1
     if over and not args.warn_only:

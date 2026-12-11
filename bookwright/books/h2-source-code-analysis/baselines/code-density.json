@@ -17,9 +17,14 @@
       "code_share_pct": 0.0
     },
     "ch1-2-architecture.md": {
-      "symbols_per_1000_chars": 1.606,
+      "symbols_per_1000_chars": 1.605,
       "coords_per_1000_chars": 0.485,
       "code_share_pct": 74.9
+    },
+    "ch10-locking-concurrency.md": {
+      "symbols_per_1000_chars": 0.886,
+      "coords_per_1000_chars": 0.288,
+      "code_share_pct": 84.2
     },
     "ch11-12-guide-summary.md": {
       "symbols_per_1000_chars": 1.415,
@@ -61,10 +66,10 @@
       "coords_per_1000_chars": 0.533,
       "code_share_pct": 75.9
     },
-    "ch9-10-persistence-locking.md": {
-      "symbols_per_1000_chars": 0.752,
-      "coords_per_1000_chars": 0.261,
-      "code_share_pct": 80.5
+    "ch9-persistence-engine.md": {
+      "symbols_per_1000_chars": 0.582,
+      "coords_per_1000_chars": 0.227,
+      "code_share_pct": 76.0
     }
   }
 }

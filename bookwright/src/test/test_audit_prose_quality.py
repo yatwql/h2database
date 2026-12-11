@@ -86,6 +86,28 @@ class ProseQualitySurfacesTest(unittest.TestCase):
         self.assertIn("未达目标", buffer.getvalue())
 
 
+class ProseUnrecordedTest(FixtureCase):
+    """A chapter the ratchet has no record for is named, not silently let through."""
+
+    def test_unrecorded_names_only_the_chapters_with_no_row(self):
+        module = self.module("prose_quality")
+        report = {
+            "per_file": {
+                "ch1-test.md": {"long_sentence_ratio": 10.0},
+                "ch2-test.md": {"long_sentence_ratio": 5.0},
+            }
+        }
+        self.assertEqual(module.unrecorded(report, {"ch1-test.md": 10.0}), ["ch2-test.md"])
+        self.assertEqual(module.unrecorded(report, {"ch1-test.md": 10.0, "ch2-test.md": 5.0}), [])
+
+    def test_the_report_says_so_when_nothing_is_recorded(self):
+        module = self.module("prose_quality")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main(["--warn-only"])
+        self.assertIn("未记录：", buffer.getvalue())
+
+
 class ProseLongSentenceThresholdTest(FixtureCase):
     """The length that makes a sentence long is configured, not compiled in."""
 

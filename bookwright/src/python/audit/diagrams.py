@@ -218,10 +218,19 @@ def baseline_path() -> str:
 
 
 def save_baseline(violations: list[Violation]) -> None:
+    """Record today's violations, under the envelope the inventory reads.
+
+    `gate` and `keyed_by` describe the file, not this run: without them the writer left
+    them empty, and `manuscript/baselines.py --check` could no longer say which gate owns
+    the file or what a key means.
+    """
     _baseline.save_at(
         baseline_path(),
         {"accepted": sorted({_key(p, line, kind) for p, line, kind, _d in violations})},
         note="Accepted ASCII diagram violations. Refresh with --update-baseline.",
+        gate="ascii",
+        kind="accepted",
+        keyed_by="file::rule::content-hash",
     )
 
 

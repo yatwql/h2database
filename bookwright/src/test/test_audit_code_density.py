@@ -94,6 +94,21 @@ class CodeDensityTest(unittest.TestCase):
         self.write(PROSE + "\n`Widget.stop()` 见 `Widget.java:30-33`。\n")
         self.assertEqual(self.run_gate()[0], 0)
 
+    def test_an_unrecorded_chapter_is_named_instead_of_passing_silently(self):
+        self.write(PROSE)
+        self.mod.main(["--update-baseline"])
+        # a chapter the baseline has no row for: `judged()` has no floor to compare,
+        # so the report is the only place that can say it was not judged
+        path = os.path.join(self.root, "data", "baselines", "code-density.json")
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        del payload["files"]["ch2-test.md"]
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("未记录：ch2-test.md", out)
+
     def test_the_baseline_records_the_numbers_per_file(self):
         self.write(PROSE)
         self.mod.main(["--update-baseline"])

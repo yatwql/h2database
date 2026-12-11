@@ -8,6 +8,7 @@ regressions in the audits — the class of bug unit tests cannot see.
 """
 
 import io
+import json
 import os
 import shutil
 import sys
@@ -67,6 +68,11 @@ class TestAsciiScanScope(FixtureCase):
         self.assertIn("baseline updated", buffer.getvalue())
         with redirect_stdout(io.StringIO()):
             self.assertEqual(diagrams.main([]), 0)
+        # the envelope is what `manuscript/baselines.py --check` reads to name the owner
+        with open(diagrams.baseline_path(), encoding="utf-8") as fh:
+            payload = json.load(fh)
+        self.assertEqual(payload["gate"], "ascii")
+        self.assertEqual(payload["keyed_by"], "file::rule::content-hash")
 
     def test_the_report_says_how_many_violations_it_did_not_list(self):
         lines = "".join("```text\n" + "x" * 130 + "\n```\n" for _ in range(61))
