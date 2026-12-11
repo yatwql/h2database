@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- 第 3 章与第 7 章剩下 30 个小节各补一句有判断的导语，两章的首句结论率同时到顶：ch3 66.7% → 100.0%（30 节）、ch7 55.6% → 100.0%（45 节），全书 72.3% → 79.0%。ch3 的十节此前以 `**路径**`／`**关键类**` 表头开篇，ch7 的二十节此前以 `源码位置：`、图注、围栏或「下面这段代码」开篇；导语说的是这一节证明什么，不是「本节介绍…」。条目原先担心「补导语会压低 ch7 的段落单一主题率」并未发生：95.1% → 95.3%，导语自成一段、以具体主语开头，既进分子又拉大分母。（rf-312）
+
 - 第 9 章六个在源码里不存在的方法名回到现行实现：`isSaveNeeded()` → `requireStore()`（`MVStore.java:1419`，围栏那一行等号右边就是它的表达式）、`compileChunks()` → `rewriteChunks()`（`FileStore.java:1958`）、`openLayoutMap()` 与 `restoreLayoutMap()` → 布局 map 由 `FileStore.bind()` 建成 `layout = new MVMap<>(…)`（`FileStore.java:281`）、`restoreMetaMap()` → `metaMap = fileStore.start()` 加 `scrubMetaMap()`（`FileStore.java:977`、`MVStore.java:460`）、`updateStoreHeader()` → `writeStoreHeader()`（`RandomAccessStore.java:635`）。同一句里的 `accountForWrittenPage()` 坐标也错了（它在 `Chunk.java:529`，累加 `unsavedMemory` 的是 `registerUnsavedMemory()`），一并按源码重写；围栏行宽逐行不变，`readability` 的框墙错列仍 0 行（rf-330）。
 
 - 第 9 章不再靠降低判据过门禁：拆分后它的符号密度是全书最低的 0.582／千字符，为此 `[evidence]` 的 `min_symbols_per_1000_chars` 降到 0.55。真正缺的不是代码而是「讲」——ch9 有 76% 的行在围栏里，9.2／9.4／9.5／9.6／9.7 五节的代码块之间没有一句能指回源码。逐节补上带坐标的讲解（页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针按位拼装、undo log 就是 MVStore 的 map、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 与变长整数、恢复的快慢两条路），每条事实先到 `../h2/src/main` 核行号。读数：符号 0.582 → 0.751、坐标 0.227 → 0.642／千字符，下限回到 0.65（ch9 仍是全书最低的 0.751，次低 ch8 0.872，两章都在线之上），`code-density.json` 按模块 `--update-baseline` 重记，长句比 29.0% → 24.9%（plan-61）。

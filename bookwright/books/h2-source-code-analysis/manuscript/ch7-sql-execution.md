@@ -17,6 +17,8 @@
 
 ## 7.1 JDBC 层入口
 
+JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都钉在坐标上。
+
 下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标，读代码时可以直接照着跳。
 
 <!-- generated:paths -->
@@ -98,6 +100,8 @@
 H2 的 JDBC 驱动实现了标准 `java.sql` 接口。所有 SQL 语句的入口分为两类：`Statement` 与 `PreparedStatement`。
 
 ### 7.1.1 `JdbcStatement.executeQuery(String sql)`
+
+查询入口的并发保护只在开始处拿一次 `session.lock()`，之后都在锁内同步走完。
 
 源码位置：`jdbc/JdbcStatement.java:82`
 
@@ -195,6 +199,8 @@ JDBC 层各组件职责与调用关系
 
 ### 7.1.2 `JdbcPreparedStatement.executeQuery()`
 
+预编译语句把编译成本挪到 prepare 阶段：执行时只剩一次加锁与一次调用。
+
 下面这段代码，源码位置：`jdbc/JdbcPreparedStatement.java:115`
 
 ```java
@@ -214,6 +220,8 @@ public ResultSet executeQuery() throws SQLException {
 如图 7-3 所示，该图直观对比了两种语句类型在执行阶段的差异。Statement 在每次 `executeQuery()` 时都要经历完整的编译过程（解析、优化、计划生成）。而 PreparedStatement 的编译工作在 `prepareStatement()` 阶段已提前完成。后续的 `executeQuery()` 仅触发执行。对于高频执行的查询，PreparedStatement 可消除 30%-60% 的解析开销。它在执行路径中天然不具备 SQL 注入的风险——参数值在编译后作为数据绑定，不参与 SQL 文本拼接。
 
 ### 7.1.3 入口调用链
+
+两条入口的分叉点在 `prepareCommand`：之后 Statement 与 PreparedStatement 共用同一条链。
 
 **图 7-3: Statement 与 PreparedStatement 执行路径对比**
 
@@ -699,6 +707,8 @@ H2 的解析器（`Parser`）采用手写递归下降方式。它没有使用 AN
 
 ### 7.2.1 `SessionLocal.prepareCommand(String sql)`
 
+`prepareCommand` 只做两件事：在会话锁内调 `prepareLocal()`，再把锁放掉。
+
 源码位置：`org/h2/engine/SessionLocal.java:560`
 
 **图 7-13: 锁可重入性在子查询中的应用**
@@ -765,6 +775,8 @@ public CommandInterface prepareCommand(String sql) {
     └── 适用范围: 仅保护 Session 内部状态 (缓存 + 上下文)
 ```
 ### 7.2.2 `SessionLocal.prepareLocal(String sql)`
+
+`prepareLocal` 先查缓存再解析：命中 `queryCache` 就省掉整条编译链。
 
 如图 7-15 所示，源码位置：`org/h2/engine/SessionLocal.java:622`
 
@@ -842,6 +854,8 @@ prepareLocal() 的两种执行路径
 
 ### 7.2.3 `Parser.prepareCommand(String sql)`
 
+`Parser.prepareCommand` 是分发器：读第一个关键字，决定由哪个 parse 方法族接手。
+
 源码位置：`org/h2/command/Parser.java:485`
 
 `Parser` 根据 SQL 的第一个关键字分发：
@@ -854,6 +868,8 @@ Parser 根据 SQL 第一个关键字的分发结构可按语句类型分组如�
 如图 7-17 所示，该图展示了 Parser 入口方法的分发逻辑。`prepareCommand` 读取 SQL 的第一个 token。随后它根据其类型将控制权转交给对应的 parse 方法。DML 类语句（SELECT/INSERT/UPDATE/DELETE/MERGE）和 DDL 类语句（CREATE/ALTER/DROP）分别由不同的 parse 方法族处理。这种基于关键字的分发模式是手写解析器的典型设计——每个 SQL 关键字对应一个解析方法。方法之间通过关键字识别切换，无需解析器生成器的辅助。对于多条语句（以 `;` 分隔），则使用 `CommandList` 包装为复合命令。
 
 ### 7.2.4 解析流程
+
+解析流程是递归下降的三段管道：词法、语法、命令包装，每一段都能单独定位。
 
 **图 7-17: Parser.prepareCommand SQL 关键字分发结构**
 
@@ -1405,6 +1421,8 @@ SQL 到执行计划的对象变换链
 
 ### 7.3.1 缓存结构
 
+查询缓存是这一章性能差异的来源：`queryCache` 命中就省一次完整编译。
+
 `SessionLocal` 内部维护一个 `SmallLRUCache`（LRU 策略），大小由 `queryCacheSize` 控制：
 
 **图 7-28: SQL 到执行计划的对象变换链**
@@ -1487,6 +1505,8 @@ if (queryCacheSize > 0) {
 
 ### 7.3.2 缓存失效
 
+缓存失效的判据是 `modificationMetaID`：DDL 一改，全库旧计划的缓存就作废。
+
 如图 7-31 所示，缓存失效有三种触发场景，每种场景的处理方式不同：
 
 **图 7-30: SmallLRUCache 驱逐过程示例 (maxSize=4)**
@@ -1564,6 +1584,9 @@ SmallLRUCache 驱逐过程 (maxSize = 4)
 如图 7-32 所示，DDL 引起的缓存失效如何跨 Session 传播：一个 Session 改了元数据。别人的预编译命令随之失效。
 
 ### 7.3.3 缓存关键路径
+
+跨会话的失效靠 meta 版本号传播：读到旧计划的会话自己重建命令。
+
 **图 7-32: DDL 缓存失效跨 Session 传播流程**
 
 
@@ -2086,6 +2109,8 @@ modificationMetaID 的一生: 谁递增、谁保存、谁比对
 
 ### 7.4.1 `CommandContainer` 结构
 
+`CommandContainer` 是 JDBC 层与 Prepared 层之间的转接件，自己不实现业务逻辑。
+
 源码位置：`org/h2/command/CommandContainer.java`
 
 `CommandContainer` 是 `Command` 的实现类。它在内部持有一个 `Prepared prepared` 对象。
@@ -2185,6 +2210,8 @@ CommandContainer.query() 执行阶段
     └── setProgress(STATE_STATEMENT_END)     → 通知 DatabaseEventListener
 ```
 ### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
+
+`update` 与 `query` 共享前三个阶段，只在最后一步分叉：一个取计数，一个取结果集。
 
 ```java
 // CommandContainer.java:124
@@ -2362,6 +2389,8 @@ private void recompileIfRequired() {
 如图 7-48 所示，重新编译的七步流程从判定失效到换上新命令对象。
 
 ### 7.4.5 Command 执行框架总览
+
+Command 框架把 SELECT 与 DML 收敛成两个方法，调用链由此只剩一条主干。
 
 Command 执行框架中 query 和 update 方法在整个调用链中的位置和作用范围如下：
 
@@ -2988,6 +3017,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 ### 7.5.2 准备阶段与执行阶段数据流
 
+准备阶段的产物就是执行阶段的全部输入：一个 `Prepared` 加一组绑定值。
+
 准备与执行两阶段的数据依赖与组件角色由这三张图分别说明：如图 7-61 所示的数据依赖、如图 7-62 所示的各组件角色定位，以及同一依赖关系的另一种画法。
 
 **图 7-61: 准备阶段和执行阶段之间的数据依赖关系**
@@ -3154,6 +3185,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 ### 7.6.1 多态分发机制
 
+表达式求值靠一次虚方法分派：`getValue()` 落到哪个子类，由对象的运行时类型定。
+
 所有表达式继承自 `Expression`，求值入口由多态分发（Polymorphic Dispatch）落到具体子类：
 
 ```java
@@ -3284,6 +3317,8 @@ schema、select、toSynonymTarget、updateAggregate、value、false、true
 如图 7-67 所示，列解析器的绑定链：从列名一路绑到具体的值来源。
 
 ### 7.6.3 `Comparison.evaluate()`
+
+`Comparison.evaluate()` 的顺序是固定的：先两侧求值，再按比较类型判真假。
 
 `Comparison` 对左右两个表达式分别求值，然后根据比较类型执行比较：
 
@@ -3419,6 +3454,8 @@ public Value getValue(SessionLocal session) {
 如图 7-70 所示，该真值表完整描述了 `ConditionAndOr` 短路求值的所有可能路径。关键观察：当 `left.isTrue()` 返回 false 时（对于 AND 操作），不会对 right 求值；当 `left.isTrue()` 返回 true 时（对于 OR 操作），同样不会对 right 求值。注意三值逻辑（TRUE/FALSE/NULL）的处理：NULL 在 `isTrue()` 检查中返回 false。因此对于 AND 操作，left=NULL 会导致短路并返回 NULL；对于 OR 操作，left=NULL 也会导致短路。这是因为 `NULL AND x` 和 `NULL OR x` 的结果可能为 NULL（取决于 x）。但短路求值的语义是确定的——左值为 NULL 时，最终结果由右值决定，因此不能短路。
 
 ### 7.6.5 `Subquery` — 嵌套查询
+
+子查询的代价藏在递归里：外层每取一行，内层就完整跑一次。
 
 子查询 Expression 内部持有一个 `Query` 对象，求值时递归执行：
 
@@ -3956,6 +3993,8 @@ Value.compareTo() 类型转换矩阵
 
 ## 7.7 本章小结
 
+本章追完了一条从 JDBC 到存储的执行链，它也是第 8 章读优化器的前提。
+
 
 本章完整追踪了一条 SQL 语句从 JDBC 接口到存储层的执行流程：
 
@@ -4005,6 +4044,8 @@ Value.compareTo() 类型转换矩阵
 > 回顾：§7.3 缓存机制 + §7.5 全链路 ASCII 序列图。
 
 ## 7.10 延展阅读
+
+延伸阅读只列四处入口，每一处都能对着本章的某一节继续往下读。
 
 - H2 官方文档《SQL Grammar》(`h2/src/docsrc/html/grammar.html`) — H2 SQL 语法完整参考
 - H2 官方文档《Functions》(`h2/src/docsrc/html/functions.html`) — 内置函数列表与说明

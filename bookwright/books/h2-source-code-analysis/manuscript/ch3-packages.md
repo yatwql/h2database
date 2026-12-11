@@ -308,6 +308,8 @@ conn.close()                    →  SessionLocal.close()
 
 ### 3.3.1 engine 包 — 数据库实例与运行时
 
+engine 包是运行时的中枢：`Engine` 管库名到实例的映射，`Database` 持全部 schema、user 与会话。
+
 **路径**: `org.h2.engine`
 
 **层定位**: 最核心的运行时层，是全局数据库实例的载体，管理连接、会话、事务、安全权限和元数据。
@@ -632,6 +634,8 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 
 ### 3.5.1 expression 包 — 表达式系统
 
+expression 包把 SQL 里每个能算出值的东西都收敛成 `Expression`，求值只有一个入口。
+
 **路径**: `org.h2.expression`
 
 **层定位**: 涵盖 SQL 中所有可供计算的节点 — 列引用、字面量、运算符、函数、条件、聚合和窗口函数。
@@ -733,6 +737,8 @@ H2 把索引当成一种特殊的表，Table 与 Index 因此落在同一个抽�
 > 指出 H2 将索引作为一种特殊的表来存储，Table 和 Index 在同一抽象层次。
 
 ### 3.6.1 table 包 — 表抽象与查询计划
+
+table 包用 `Table` 一个抽象盖住物理表、视图、派生表与系统表，查询计划在这里落地。
 
 **路径**: `org.h2.table`
 
@@ -942,6 +948,8 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 ### 3.7.1 mvstore 包 — 键值存储引擎
 
+mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全部接口。
+
 **路径**: `org.h2.mvstore`
 
 **层定位**: 纯键值存储引擎，对上层暴露简单的 Map 接口（`MVMap`），不感知任何 SQL 语义。
@@ -1146,6 +1154,8 @@ Background Writer (后台 writer 线程):
 
 ### 3.7.2 mvstore.db 包 — 关系模型桥接
 
+mvstore.db 包把关系表翻译成键值对：`MVTable` 与 `MVPrimaryIndex` 是这条翻译的两端。
+
 **路径**: `org.h2.mvstore.db`
 
 **层定位**: MVStore 键值语义与关系表语义之间的桥梁，将 SQL 的表/行/索引映射为 MVMap 的键值对。
@@ -1223,6 +1233,8 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 ---
 
 ### 3.7.3 mvstore.tx 包 — 事务引擎
+
+mvstore.tx 包在键值引擎上补齐事务：`TransactionMap` 管可见性，`TxDecisionMaker` 管冲突。
 
 **路径**: `org.h2.mvstore.tx`
 
@@ -1344,6 +1356,8 @@ T2: ──────BEGIN───────────R.update()───�
 
 ### 3.7.4 mvstore.cache 包 — 缓存
 
+mvstore.cache 包只做一件事：`CacheLongKeyLIRS` 让热数据在整表扫描下不被挤出去。
+
 **路径**: `org.h2.mvstore.cache`
 
 **关键类**: 该包只有一个类 `CacheLongKeyLIRS.java`，实现 LIRS（Low Inter-reference Recency Set）缓存算法，比 LRU 更好地抵抗扫描污染。
@@ -1436,6 +1450,8 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 ---
 
 ### 3.7.5 mvstore.rtree 包 — 空间索引
+
+mvstore.rtree 包给引擎补上空间维度：`MVRTreeMap` 把多维范围查询压进一次 R-Tree 下降。
 
 **路径**: `org.h2.mvstore.rtree`
 
@@ -2142,6 +2158,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 
 ### 3.11.4 compress 包 — 压缩算法
 
+compress 包把压缩做成可插拔的一层：`CompressLZF` 这类实现只认字节数组，不碰页面语义。
+
 **路径**: `org.h2.compress`
 
 如图 3-46 所示，**层定位**: 为 MVStore 页面压缩提供可插拔的压缩算法实现，在持久化路径中透明工作。
@@ -2510,6 +2528,8 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 ---
 
 ## 3.13 本章小结
+
+本章的结论是 H2 的分层：引擎、存储、接入三层各自独立演进，只在接口上交汇。
 
 本章系统性地遍历了 `org.h2` 的全部核心包：
 
