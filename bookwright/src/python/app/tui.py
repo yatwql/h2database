@@ -230,14 +230,14 @@ def menu_text(screen: str = "main", cursor: int | None = None) -> str:
     groups = menu.groups_for(screen)
     if groups:
         index_of = {key: index for index, (key, _action, _label) in enumerate(rows)}
-        grouped = {key for _title, keys in groups for key in keys}
-        for title, keys in groups:
-            members = [index_of[key] for key in keys if key in index_of]
-            if not members:
+        grouped = {key for _title, group_keys in groups for key in group_keys}
+        for title, group_keys in groups:
+            indices = [index_of[key] for key in group_keys if key in index_of]
+            if not indices:
                 continue
             lines.append("")
             lines.append(f"   {_c(title, PALETTE['group'])}")
-            for index in members:
+            for index in indices:
                 key, action, label = rows[index]
                 lines.append(_row_text(screen, index, key, action, label, cursor))
         for index, (key, action, label) in enumerate(rows):

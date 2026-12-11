@@ -12,8 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
+import _fixture
 from _cases import Base
 
 TAGS = ("layer:manuscript", "tier:fast")
@@ -135,6 +139,51 @@ class SourceInfoRowsTest(Base):
         facts = self.facts()
         self.assertNotIn("test_files", facts)
         self.assertNotIn("test_lines", facts)
+
+
+class SourceChangedDateTest(unittest.TestCase):
+    """源码变更 answers a question about the source, not about this toolchain's last run.
+
+    The row used to print the inventory file's timestamp, so every re-ingest moved it
+    whether or not a line of the source did.
+    """
+
+    DAY = "2020-01-02T12:00:00+00:00"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = os.path.join(self.tmp.name, "source")
+        os.makedirs(os.path.join(self.repo, "src", "main"), exist_ok=True)
+        with open(os.path.join(self.repo, "src", "main", "A.java"), "w") as fh:
+            fh.write("class A {}\n")
+        env = dict(os.environ, GIT_AUTHOR_DATE=self.DAY, GIT_COMMITTER_DATE=self.DAY)
+        for args in (
+            ["init", "-q"],
+            ["add", "-A"],
+            [
+                "-c", "user.name=cover",
+                "-c", "user.email=cover@example.invalid",
+                "-c", "commit.gpgsign=false",
+                "commit", "-q", "-m", "fixture",
+            ],
+        ):
+            done = subprocess.run(
+                ["git", "-C", self.repo, *args], capture_output=True, text=True, env=env, check=False
+            )
+            self.assertEqual(done.returncode, 0, f"git {args}: {done.stderr.strip()}")
+        self.module = _fixture.load_module(_fixture.BOOK_ROOT, "cover")
+
+    def test_the_row_reports_the_sources_last_change(self):
+        tree = os.path.join(self.repo, "src", "main")
+        with mock.patch.object(self.module._config, "source_tree", return_value=tree):
+            self.assertEqual(self.module._source_changed_date(), "2020-01-02")
+
+    def test_a_tree_with_no_history_answers_nothing(self):
+        unreachable = os.path.join(self.tmp.name, "no-git-here", "src", "main")
+        os.makedirs(unreachable)
+        with mock.patch.object(self.module._config, "source_tree", return_value=unreachable):
+            self.assertEqual(self.module._source_changed_date(), "")
 
 
 class ContentsBlockTest(Base):

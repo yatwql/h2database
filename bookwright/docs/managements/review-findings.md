@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 315`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 316`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -78,6 +78,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-315 | **封面「源码变更」报的是工具链的读取时间，不是源码的改动时间**：`manuscript/cover.py` 的 `source_facts()` 在 `book.toml [cover] changed_note` 未配置时回退到 `state/source-inventory.json` 的 mtime，再贴上「源清单刷新」字样，于是每次重新 ingest 都会让这一行变化——成品上写着「源码变更 2026-12-11」，而被分析的 `h2` 树最后一次改动是 2026-12-08 （`4933bb1ccf`）。用户没有在那天动过源码 | 这一行必须回答源码的问题：取被分析树自己历史的最后一次提交日期；取不到时才回退到「源清单刷新」口径，并明确写成刷新而不是变更 | 已修复 · `cover.py` 增 `_source_changed_date()`：从 `[sources].src_main` 向上找到 `.git`，用相对 pathspec 跑 `git log -1 --format=%cs`，取不到返回空、再由原有回退兜底；`GIT_TIMEOUT` 常量化（架构门禁 WAIT 判据）。读数：本机对该树返回 `2026-12-08`，与 `git log -1 --format=%cs -- h2/src/main` 一致；产物要等下次构建才会变。两条用例：有历史的树取提交日期、无 `.git` 的树返回空 |
 | --- | --- | --- | --- |
 | rf-311 | **四层阅读阶梯在全书都不存在（立项时的归因错了）**：`book_quality.py` 的 `LADDER` 原本要求每个正文章有 `## N.M 模块版图`／`核心类型`／`关键 API 与源码坐标`／`阅读路径` 四节，实际 10 个正文章**全部 0/4**；附录 A 的 `prerequisite_rate=0` 只是 `comprehension` 的报告项，不在这条判据里 | 层名交给书声明：`book.toml [chapters] ladder` | 已修复 · `book_quality.py` 增 `ladder_names()`，从 `book.toml [chapters] ladder` 读；本书的目录按主题分节、不存在这四层，因此声明为空，判据在本书记为 `n/a` 且不再扣分；换一本书填入四个层名即恢复逐章判定。`config_schema.json` 登记 `chapters.ladder`，`configuration.md` 已写明。读数：`book_quality --json` 的 `problems` 6 → 4，`chapter_ladder` 消失 |
 ## 归档
