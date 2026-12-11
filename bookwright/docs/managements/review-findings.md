@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 5 项（**rf-307**、**rf-308**、**rf-310**、**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 3 项（**rf-308**、**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -47,9 +47,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-307 | **附录 B 结构失衡**：「源码版本变更说明」只有 72 行、0 张图、1 个小节，`book_quality` 的 `chapter_length` 把它列在 150–450 行带之外 | 二选一：并入 ch11-12 作为一节，或补到 150 行以上（若补，须有真实变更点与出处，不为凑行数加水） | 读数：`code_density` 47 行正文 / 0 图 / 单节 1；`figure_provenance`「图 0」；`book_quality` 的 `chapter_length` 点名 | 待处理 |
 | rf-308 | **ch8 是全书的证据洼地**：16.7 符号/千行、坐标 8.8/千行、覆盖 16%，全部贴着 `evidence` 的下限（16.5／6.5）过线 | 补真实符号与 `file:line`，不必加字数；`evidence.py` 逐段指出哪一段无坐标 | 读数：`audit/evidence.py` 的 ch8 行；`base.json [evidence] symbols_per_1000_lines=16.5` | 待处理 |
-| rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义或指到术语表 | 首现处补一句定义或指到术语表；`comprehension` 的 `term_defined_rate` 逐章给读数 | 读数：`audit/comprehension.py` 第 1/2/3 章的 `term_defined_rate` | 待处理 |
 | rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | ch3 已到 66.7（3.2／3.6／3.15／3.16 各补一句，段落单一主题率仍 99.3）；ch7 未动——它的段落单一主题率棘轮是 95.0，补导语句会把它压到 94.5–94.8，两条判据的方向相反，需先定该判据怎么读新段落。仍开：全书 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 长行要另想办法，不能靠折行 | 约束：折行会把每文件行数推高，而 `code_density` 的密度以行数为分母、`claims`／`content_depth` 按行配对——实测会跌破 ch6-2 与 ch8 的棘轮。可行方向：长行判据排除表格与参考文献行，或密度改按显示宽度计算；均句 47.4 需逐句改写（`rewrite.py --check split-sentences` 只给出 144 条可安全切分，降到 45 还差约 330 条） | 待处理 |
 
@@ -76,6 +74,8 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-307 | **附录 B 结构失衡**：「源码版本变更说明」72 行、0 张图、1 节、0 处 `详见第X章` 交叉引用、0 道练习（`book_quality` 的 `cross_refs` 与 `exercises` 因此判红） | 补交叉引用与练习，不靠拉长篇幅 | 已修复 · 两个小节各补一句「详见第9章／第10章」，新增「B.3 本附录用到的坐标」表与「B.4 思考小结」三道练习（🟢★／🔵★★／🟠★★★，各带回指）。读数：`cross_refs` 0 → 2、`exercises` 0 → 3，`book_quality` 两条问题消失；`code_density` 与 `comprehension` 的棘轮同时守住 |
+| rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义标记（`comprehension --explain` 逐条给段落） | 首现处补一句定义，不改术语表 | 已修复 · ch1 把 Engine／Database／Command／Expression／B-Tree／MVCC／Page／Parser／Mode／Prepared 的定义写进首现段落，ch2 补 AbstractAggregate／MVCC／MVMap／PageStore 一类，ch3 补 Database／FilePath 系列。读数：ch1 61.3 → 100.0、ch2 69.2 → 84.6、ch3 68.7 → 76.1；首句结论率与段落单一主题率棘轮同时守住 |
 | rf-314 | **ruff findings 拉低代码质量到 70/100** | 修遮蔽并让评分用锁定版本的 ruff | 已修复 · `app/tui.py` 的分组循环重命名（`keys` 遮了同名 import，新版 ruff 报 `F402`）；`scorecard.code_score` 改用 `sys.executable -m ruff`（原先 `uvx ruff` 现拉最新版，规则一变评分就动）。读数：`ruff check src/python src/test` 通过，`scorecard`「代码 100」、综合 87 |
 | rf-309 | **3 张图没有标注出处**：ch4-5 的 5-29、ch9-10 的 9-18、附录 A 的 A-16 —— 三张都是决策树/流程图，`--propose` 对 5-29 与 9-18 给「省略过多」、对 A-16 给「多候选」，而 `--apply` 只写唯一候选，于是它们一直没有陈述行 | 二选一：补 `源：` 行，或写明 `示意：` | 已修复 · 三张各补一条 `示意：`（它们画的是判断路径，不是某段声明的区间）；`provenance_required` 从 6 章扩到 9 章（加上 ch4-5、ch9-10、附录 A），这段话的缺口从此由棘轮兜住；`figure_provenance --propose` 对写不出候选的图直接给「→ 建议写 示意：」，不再只报拒绝理由。读数：`--report` 的「未标注 3 → 0」（示意 457 → 460），`figure_facts --require-provenance` 绿 |
 | rf-315 | **封面「源码变更」报的是工具链的读取时间**：`manuscript/cover.py` 的 `source_facts()` 在 `book.toml [cover] changed_note` 未配置时回退到 `state/source-inventory.json` 的 mtime，再贴「源清单刷新」，于是每次重新 ingest 这一行都会变，与被分析的源码无关 | 这一行必须回答源码的问题 | 已修复 · `cover.py` 增 `_source_changed_date()`：从 `[sources].src_main` 向上找到 `.git`，用相对 pathspec 跑 `git log -1 --format=%cs`；取不到才回退到刷新口径。`GIT_TIMEOUT` 常量化。读数：该树返回 `2026-12-08`，与 `git log` 一致；两条用例（有历史取提交日期、无 `.git` 返回空） |

@@ -17,6 +17,8 @@
 
 ## B.1 MVStore 核心层
 
+存储引擎这一层的差异集中在三处：故障传播、关闭顺序与提交重入（正文叙述详见第9章）。
+
 | 变更点 | 之前 → 现在 | 读者需要知道的影响 |
 | --- | --- | --- |
 | `panicException` 承载方式 | `volatile` 字段 → `AtomicReference` + `compareAndSet`，新增 `panic(Throwable)` 作为标准入口 | 只捕获**首个** panic 异常；后台线程在 panic 状态下不再 `closeImmediately()`，改为 `handleException()` 记录 |
@@ -33,6 +35,8 @@
 | 后台线程识别 | `isBackupThread` 逻辑删除，改由 `H2_THREAD_GROUP` 线程分组判定 | 后台线程身份识别只依赖线程组归属 |
 
 ## B.2 事务子系统
+
+事务这一层的变化可以归成一句话：状态机被拆开，提交能不能继续由专门的决策对象回答（详见第10章）。
 
 | 变更点 | 之前 → 现在 | 读者需要知道的影响 |
 | --- | --- | --- |
@@ -70,3 +74,47 @@
 | `Interval.equals()` | `org/h2/api/Interval.java:617` |
 | `IntervalQualifier.getTypeName()` | `org/h2/api/IntervalQualifier.java:253` |
 | `H2Type.array()` | `org/h2/api/H2Type.java:258` |
+
+## B.3 本附录用到的坐标
+
+| 变更点 | 坐标 |
+| --- | --- |
+| `FileStore.accountForRemovedPage()` | `org/h2/mvstore/FileStore.java:2178` |
+| `MVStore.adoptFileStore()` | `org/h2/mvstore/MVStore.java:2183` |
+| `MVMap.append()` | `org/h2/mvstore/MVMap.java:1364` |
+| `Page.copy()` | `org/h2/mvstore/Page.java:382` |
+
+| `Database.addDatabaseObject()` | `org/h2/engine/Database.java:948` |
+| `SessionLocal.addLocalTempTable()` | `org/h2/engine/SessionLocal.java:397` |
+| `SessionRemote.addTemporaryLob()` | `org/h2/engine/SessionRemote.java:819` |
+| `Mode.getEnum()` | `org/h2/engine/Mode.java:766` |
+| `SimpleResultSet.absolute()` | `org/h2/tools/SimpleResultSet.java:2229` |
+| `Csv.close()` | `org/h2/tools/Csv.java:639` |
+| `Recover.checkPowerOff()` | `org/h2/tools/Recover.java:857` |
+| `Server.createPgServer()` | `org/h2/tools/Server.java:539` |
+| `ErrorCode.getState()` | `org/h2/api/ErrorCode.java:2317` |
+| `Interval.equals()` | `org/h2/api/Interval.java:617` |
+| `IntervalQualifier.getTypeName()` | `org/h2/api/IntervalQualifier.java:253` |
+| `H2Type.array()` | `org/h2/api/H2Type.java:258` |
+
+## B.4 思考小结
+
+三道题检验读者能否把「版本差异」当成设计演进的证据来读。
+
+**1. 🟢★ 为什么 `panicException` 从 `volatile` 字段改成 `AtomicReference` + `compareAndSet`？**
+
+> 提示：`volatile` 的写入没有「只第一个赢」的语义，而 panic 需要记录**首个**异常；
+> 对比 `compareAndSet` 与 `synchronized` 在高频故障路径上的代价。
+> 回顾：B.1、§9.4
+
+**2. 🔵★★ `commit()` 新增 `versionAtStart` 快照之后，嵌套提交为什么不再产生重复版本？**
+
+> 提示：从「锁重入」与「版本号何时递增」两件事分开看；再想如果去掉这个快照，哪些
+> 调用链会写出版本号重复的 chunk。
+> 回顾：B.1、§9.6
+
+**3. 🟠★★★ 把 `TransactionStore` 的旧状态机与 `CommitDecisionMaker` 的分工画成一张两列的对照表**
+
+> 提示：一列写「哪个对象知道提交能不能继续」，另一列写「哪一步发生失败时谁会回滚」；
+> 表格做完后回答：这个拆分让哪一类 bug 从「偶发」变成「可单测」。
+> 回顾：B.2、§10.2

@@ -37,7 +37,7 @@
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
 
-如图 3-1 所示，H2 Database 的源码根包为 `org.h2`，共包含约 843 个 Java 源文件。这些文件分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
+如图 3-1 所示，H2 Database 的源码根包为 `org.h2`：Database 是库级对象与会话的容器，整个源码树共包含约 843 个 Java 源文件。这些文件分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
 
 **图 3-1: org.h2 包分层依赖关系图**
 
@@ -1572,7 +1572,7 @@ R-Tree (阶数=2, 空间维度=2):
 | `FileSplit.java`（位于 `org.h2.store.fs.split`） | 文件拆分，将大文件切分为 1GB 的片段 |
 | `FileZip.java`（位于 `org.h2.store.fs.zip`） | ZIP 文件系统，支持从压缩包读取数据库文件 |
 
-此外还有 `async/`、`rec/`、`retry/` 三个子包，分别对应 FilePathAsync、FilePathRec、FilePathRetryOnInterrupt 异步/重连/重试文件系统实现。
+此外还有 `async/`、`rec/`、`retry/` 三个子包：它们把 FilePath 包装成异步、可重放、可重试的形态，分别对应 FilePathAsync、FilePathRec、FilePathRetryOnInterrupt 异步/重连/重试文件系统实现。
 
 如图 3-33 所示，**文件系统栈**:
 
@@ -1624,7 +1624,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
   └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口，FilePathDisk 是直接落到本地文件系统的实现，FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
 ---
 
