@@ -74,9 +74,18 @@ def _pdf_row(path: str) -> dict:
     }
 
 
-def _stamp(path: str) -> tuple[int, int]:
-    """Size and modification time: two readings that differ mean someone is writing it."""
-    info = os.stat(path)
+def _stamp(path: str) -> tuple[int, int] | None:
+    """Size and modification time, or None when the file vanished mid-measure.
+
+    A delivery replaces its artifact by rename, so a file can disappear between the
+    listing and the two readings taken around it. Answering None keeps that a fact the
+    caller can skip on, rather than an exception thrown out of a helper whose only job is
+    to report a shape.
+    """
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
     return info.st_size, info.st_mtime_ns
 
 
@@ -101,6 +110,8 @@ def measure(moving: list[str] | None = None) -> dict[str, dict]:
         kind = _artifacts.artifact_kind(name, extension.lstrip("."))
         try:
             before = _stamp(path)
+            if before is None:
+                continue
             if extension == ".pdf":
                 row = _pdf_row(path)
             else:
@@ -111,7 +122,7 @@ def measure(moving: list[str] | None = None) -> dict[str, dict]:
             # the artifact a delivery was replacing is gone: there is nothing to measure,
             # and calling that a drift would fail a build for finishing its own write
             continue
-        if after != before:
+        if after is None or after != before:
             if moving is not None:
                 moving.append(kind)
             continue
