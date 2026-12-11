@@ -35,7 +35,7 @@ import sys
 from typing import Any
 
 from lib import _browser, _config, _errors, _fsutil, _stages
-from render import pdf_split, pdf_text_layer
+from render import pdf_marker_text, pdf_split, pdf_text_layer
 
 _fsutil.pin_stdout_utf8()
 
@@ -146,7 +146,7 @@ try:
         timer.step("browser")
 
         # Print to PDF
-        if bool(_config.THRESHOLDS.get("pdf_split_by_chapter", False)):
+        if bool(_config.THRESHOLDS.get("pdf_split_by_chapter", True)):
             # the split renderer marks its own phases (parts, merge, weld): this timer
             # stands aside so the two sets of lines add up instead of overlapping
             with timer.paused():
@@ -436,12 +436,31 @@ for _note in _layer["notes"][:5]:
 if _layer["missing_after"]:
     print(f"  [WARN] 文本层缺少字符：{''.join(_layer['missing_after'][:12])}")
 
+# ── Step: take the heading markers out of the text layer ────────────────────
+# The outline and the printed TOC's links read their pages back from `__hdr_N__`, so the
+# markers live until here; after this they are only copy/search litter (3px white text is
+# still text). Decoding runs it cannot read stays counted (`render/pdf_marker_text.py`).
+_markers = pdf_marker_text.strip(pdf_path)
+pdf_marker_text.log_result(pdf_path, _markers)
+timer.step("pdf-markers")
+if _markers["markers"]:
+    print(f"  标记剥离：{_markers['markers']} 个（{_markers['pages']} 页）")
+if _markers["undecodable"]:
+    print(f"  [WARN] 标记剥离：{_markers['undecodable']} 条文字串字体不可解码")
+
 # ── Step: the one compression pass ──────────────────────────────────────────
 # Nothing writes the file after this point, so this is the only pass the artifact
 # gets; a patched text layer skips it, because ghostscript rebuilds `/ToUnicode` from
 # the glyph and would put the wrong characters back (see `pdf_split.compress_artifact`).
 pdf_split.compress_artifact(pdf_path, bool(_layer["entries"]))
 timer.step("compress")
+
+# the summaries beside the artifact carry its size and mtime, and every pass above
+# rewrote the file after `pdf_split.render` recorded them: the stamps are taken again
+# here, at the last writer, because nothing below writes the artifact and an entry dated
+# to an earlier write describes bytes that no longer exist — which is how this edition's
+# shrunk parts came to go unjudged (`audit/pdf_part_scale.py`, 未判)
+_stages.restamp_part_scales(pdf_path)
 
 file_size = os.path.getsize(pdf_path)
 print("\n=== PDF Generated Successfully ===")

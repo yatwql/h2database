@@ -96,9 +96,9 @@
 <text x="196.8" y="488">Page.split(at)</text>
 <text x="62.4" y="504">│</text>
 <text x="163.2" y="504">├──</text>
-<text x="196.8" y="504">newRoot()</text>
-<text x="280.8" y="504">/</text>
-<text x="297.6" y="504">insertNode()</text>
+<text x="196.8" y="504">Page.createNode()</text>
+<text x="348" y="504">/</text>
+<text x="364.8" y="504">insertNode()</text>
 <text x="62.4" y="520">│</text>
 <text x="163.2" y="520">└──</text>
 <text x="196.8" y="520">page</text>

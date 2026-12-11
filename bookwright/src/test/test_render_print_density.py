@@ -259,15 +259,71 @@ class PrintStylesheetTest(unittest.TestCase):
             layout.printable_width_px() + 0.5,
         )
 
-    def test_the_budget_line_fits_so_wrapping_stays_off(self):
+    def test_this_book_fits_a_listing_and_breaks_a_cell(self):
+        """Each kind of block gives the concession it can afford, and only that one.
+
+        A part is one chapter: a single wide block makes Chromium scale every page of it,
+        so the same book prints its body at a different size per chapter. A listing gives
+        by getting smaller — the wrap would break inside words, which is what 105 of 951
+        pages showed. A table cannot be re-columned into a smaller type without shrinking
+        its cells to one character, so it gives by breaking inside a cell: the shares
+        `_mdtable` measured hold the columns, and a path takes two lines inside its own.
+        """
+        css = _shell.apply_layout(_shell.STYLE)
+        printed = css[css.rindex("@media print {") :]
+        self.assertIn("pre[data-print-fit] { font-size: var(--print-fit); }", css)
+        self.assertNotIn("table[data-print-fit]", css)
+        self.assertNotIn("white-space: pre-wrap", css)
+        # the one rule that breaks inside a word is the table cell's
+        self.assertIn("table th, table td { overflow-wrap: anywhere; }", printed)
+        self.assertEqual(printed.count("overflow-wrap: anywhere"), 1)
+        self.assertNotIn("overflow-wrap: normal", printed)
+
+    def test_the_fit_rule_reaches_paper_only(self):
+        """A custom property is inert until print reads it: the screen keeps its size."""
+        css = _shell.apply_layout(_shell.STYLE)
+        printed = css[css.rindex("@media print {") :]
+        self.assertIn("--print-fit", printed)
+        self.assertNotIn("--print-fit", css[: css.rindex("@media print {")])
+
+    def test_the_fit_is_off_unless_the_book_asks_for_it(self):
+        """The packed default is off, so a book that asks for nothing renders as before."""
+        self.assertFalse(_layout.PRINT_DEFAULTS["layout_print_fit_blocks"])
+        with mock.patch.dict(_config.THRESHOLDS, {"layout_print_fit_blocks": 0}):
+            css = _shell.apply_layout(_shell.STYLE)
+        self.assertNotIn("data-print-fit", css)
+        with mock.patch.dict(_config.THRESHOLDS, {"layout_print_fit_blocks": 1}):
+            self.assertIn("data-print-fit", _shell.apply_layout(_shell.STYLE))
+
+    def test_a_budget_line_that_fits_is_left_to_wrap_only_when_asked(self):
+        """Wrapping is a page cost, so the fit alone does not turn it on.
+
+        A book that leaves `layout_print_wrap` off gets no wrap rule even though the
+        budget line fits: the rule is a typographic choice, not a fallback that fires
+        by itself.
+        """
         columns = int(_config.THRESHOLDS.get("ascii_max_cols", 100))
-        self.assertNotIn("white-space: pre-wrap", _shell.STYLE)
-        self.assertFalse(self.layout().print_wraps(columns))
+        with mock.patch.dict(_config.THRESHOLDS, {"layout_print_wrap": 0}):
+            layout = self.layout()
+            css = _shell.apply_layout(_shell.STYLE)
+        self.assertFalse(layout.print_wraps(columns))
+        self.assertNotIn("white-space: pre-wrap", css)
 
     def test_a_budget_wider_than_the_sheet_turns_on_wrapping(self):
-        with mock.patch.dict(_config.THRESHOLDS, {"ascii_max_cols": 4000}):
+        with mock.patch.dict(_config.THRESHOLDS, {"ascii_max_cols": 4000, "layout_print_wrap": 0}):
+            layout = self.layout()
             css = _shell.apply_layout(_shell.STYLE)
+        # the fit falls below the readable floor, so the wrap is forced without the key
+        self.assertTrue(layout.print_wraps(4000))
         self.assertIn("white-space: pre-wrap", css)
+
+    def test_the_wrap_rules_reach_paper_only(self):
+        """On screen a wide block scrolls in its own box; a sheet has no scrollbar."""
+        with mock.patch.dict(_config.THRESHOLDS, {"layout_print_wrap": 1}):
+            css = _shell.apply_layout(_shell.STYLE)
+        printed = css[css.rindex("@media print {") :]
+        self.assertIn("white-space: pre-wrap", printed)
+        self.assertNotIn("white-space: pre-wrap", css[: css.rindex("@media print {")])
 
     def test_the_printed_toc_is_confined_to_the_column(self):
         css = _shell.apply_layout(_shell.STYLE)

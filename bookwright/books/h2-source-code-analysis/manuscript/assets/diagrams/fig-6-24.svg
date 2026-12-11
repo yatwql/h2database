@@ -135,10 +135,10 @@
 <text x="289.2" y="328">50%</text>
 <text x="331.2" y="328">──</text>
 <text x="356.4" y="328">中等碎片</text>
-<text x="28.8" y="344">FreeSpace</text>
-<text x="112.8" y="344">(blocks</text>
-<text x="180" y="344">50-55):</text>
-<text x="247.2" y="344">空闲区域</text>
+<text x="28.8" y="344">FreeSpaceBitSet</text>
+<text x="163.2" y="344">(blocks</text>
+<text x="230.4" y="344">50-55):</text>
+<text x="297.6" y="344">空闲区域</text>
 <text x="28.8" y="376">Chunk</text>
 <text x="79.2" y="376">内部结构（以</text>
 <text x="188.4" y="376">Chunk</text>
@@ -172,8 +172,7 @@
 <text x="306" y="456">│</text>
 <text x="331.2" y="456">[live]</text>
 <text x="390" y="456">│</text>
-<text x="415.2" y="456">[dead]</text>
-<text x="474" y="456">│</text>
+<text x="415.2" y="456">[dead]│</text>
 <text x="45.6" y="472">└─────────┴─────────┴─────────┴─────────┴─────────┘</text>
 <text x="62.4" y="488">block</text>
 <text x="112.8" y="488">5</text>

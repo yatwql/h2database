@@ -48,10 +48,11 @@ for fname in source_files:
         continue
     text = _fsutil.read_text(path)
     lines = len(text.splitlines())
-    # Figure captions are counted from the shared shape: `**图 7-3:**` and `图 A-1:`
+    # Figure captions are counted from the shared shape: `**图 X-Y:**` and `图 X-Y:`
     # differ only by the bold marker, so four local patterns are three too many.
-    figs = len(_mdutil.FIGURE_LINE_RE.findall(text))
-    figs += len(_mdutil.FIGURE_LINE_UNBOLD_RE.findall(text))
+    figures = _mdutil.figure_shapes()
+    figs = len(figures["line"].findall(text))
+    figs += len(figures["line_unbold"].findall(text))
     refs = len(_mdutil.source_ref_re(tuple(_config.source_suffixes())).findall(text))
     total_lines += lines
     total_figs += figs

@@ -50,7 +50,8 @@
     "test_timeout_s": 300,
     "coverage_file_tolerance": 2.5,
     "coverage_min_per_file": 72,
-    "diagram_form": "ascii"
+    "diagram_form": "ascii",
+    "pdf_part_scale_min": 0.95
   },
   "logging": {
     "level": "INFO",
@@ -59,6 +60,9 @@
   },
   "archive": {
     "dir": "data/archive",
+    "retention_days": 45
+  },
+  "tmp": {
     "retention_days": 45
   },
   "reports": {

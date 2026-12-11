@@ -102,6 +102,30 @@ class BaselineSpaceTest(unittest.TestCase):
         self.assertEqual(_pdf_layout._top(state["prose_sizes"]), 10.0)
 
 
+class SameLineTest(unittest.TestCase):
+    """One visual line is one row, however many runs land on it.
+
+    A CJK span or a superscript sets its own baseline a fraction of a point away; counted
+    as separate rows, a page reported 62 lines of 12pt type, which is 1019pt of text on
+    an 842pt sheet. Two runs within a point are one line.
+    """
+
+    @staticmethod
+    def _rows(values):
+        from lib import pdf_layout
+
+        return pdf_layout._rows(set(values))
+
+    def test_two_runs_a_fraction_apart_are_one_row(self):
+        self.assertEqual(len(self._rows([700.0, 700.2, 700.6])), 1)
+
+    def test_two_lines_keep_their_own_rows(self):
+        self.assertEqual(len(self._rows([700.0, 683.6])), 2)
+
+    def test_rows_come_back_top_down(self):
+        self.assertEqual(self._rows([683.6, 700.0]), [700.0, 683.6])
+
+
 class FontClassTest(unittest.TestCase):
     def test_a_monospace_face_is_not_running_text(self):
         self.assertTrue(_metrics._is_mono_font({"/BaseFont": "/ABCDEF+DejaVuSansMono"}))

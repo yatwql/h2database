@@ -88,7 +88,7 @@ class ScaffoldGeneratorTest(unittest.TestCase):
         target = os.path.join(self.tmp.name, "vocabulary")
         self.module.scaffold(target, "新书", "zh", False)
         architecture = _fixture.load_module(target, "check_architecture")
-        self.assertEqual(architecture.book_vocabulary(), ())
+        self.assertEqual(architecture._bookdecl.book_vocabulary(), ())
 
     def test_scaffold_can_copy_manuscript(self):
         target = os.path.join(self.tmp.name, "copy")

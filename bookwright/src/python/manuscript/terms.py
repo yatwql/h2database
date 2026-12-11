@@ -271,7 +271,7 @@ def is_glossary_candidate(term: str) -> bool:
     if re.match(r'^[一-鿿\s，。、；：""' "（）()]+$", term) and len(term) >= 4:
         return False
     # Contains file path patterns or code references (for the suffixes this book
-    # declares, so a C book's `foo.c` is filtered as well as a Java one's `Foo.java`)
+    # declares, so a C book filters `.c` terms as well as a Java book `.java` ones)
     if re.search(r"[/\\]", term) or any(suffix in term for suffix in _config.source_suffixes()):
         return False
     # Backtick-containing terms (code references)

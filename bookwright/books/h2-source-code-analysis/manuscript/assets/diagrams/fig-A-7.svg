@@ -15,7 +15,7 @@
 <text x="196.8" y="168">value,</text>
 <text x="255.6" y="168">TxDecisionMaker)</text>
 <text x="79.2" y="184">│</text>
-<text x="37.2" y="200">┌────┴──────────────────────────────────────┐</text>
+<text x="37.2" y="200">┌────┴───────────────────────────────────────┐</text>
 <text x="37.2" y="216">▼</text>
 <text x="54" y="216">1.</text>
 <text x="79.2" y="216">logAndDecideToPut</text>

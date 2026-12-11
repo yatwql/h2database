@@ -4,6 +4,8 @@
 Checks that no other gate covers:
 
   WIDE_LINE    rendered width (CJK counts as 2 columns) exceeds the print budget
+               (a figure's `源：`/`省略：`/`示意：` rows are annotations, not art:
+               they are exempt from the budget, and judged by every other check)
   TRAILING_WS  trailing whitespace inside a diagram (invisible in editors,
                visible in print when the block wraps)
   TAB_CHAR     a tab inside a diagram (breaks column alignment)
@@ -41,7 +43,7 @@ import os
 import re
 import sys
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
 _ASCII_BORDER_RE = re.compile(r"^\s*\+[-+]{2,}\+\s*$")
 _ASCII_EDGE_RE = _mdutil.TABLE_ROW_RE
@@ -74,15 +76,25 @@ def misplaced_markers(pattern: str | None = None) -> list[Violation]:
             if line.strip() != _FALLBACK_MARK:
                 continue
             following = [item for item in lines[index + 1 : index + 4] if item.strip()]
-            if not following or not following[0].startswith("```text"):
+            if not following or not _mdfigures.drawing_fence(following[0]):
                 problems.append(
-                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记后面不是 ```text 围栏")
+                    (
+                        path,
+                        index + 1,
+                        "MISPLACED_MARKER",
+                        f"第 {index + 1} 行：标记后面不是 ```text 围栏",
+                    )
                 )
                 continue
             above = [item for item in lines[max(0, index - 3) : index] if item.strip()]
             if not above or not _IMAGE_RE.match(above[-1]):
                 problems.append(
-                    (path, index + 1, "MISPLACED_MARKER", f"第 {index + 1} 行：标记上面不是图片引用")
+                    (
+                        path,
+                        index + 1,
+                        "MISPLACED_MARKER",
+                        f"第 {index + 1} 行：标记上面不是图片引用",
+                    )
                 )
     return problems
 
@@ -164,9 +176,13 @@ def audit_file(path: str, max_cols: int) -> list[Violation]:
                 out.append((path, lineno, "TRAILING_WS", "trailing whitespace inside diagram"))
             if "\t" in line:
                 out.append((path, lineno, "TAB_CHAR", "tab character inside diagram"))
-            width = display_width(line)
-            if width > max_cols:
-                out.append((path, lineno, "WIDE_LINE", f"width {width} > {max_cols} columns"))
+            if not _mdfigures.statement_row(line):
+                # A `源：`/`省略：`/`示意：` row states something about the drawing, it
+                # does not draw: a long annotation is not a wide picture, and failing it
+                # here would push a writer to under-declare rather than to redraw.
+                width = display_width(line)
+                if width > max_cols:
+                    out.append((path, lineno, "WIDE_LINE", f"width {width} > {max_cols} columns"))
     return out
 
 

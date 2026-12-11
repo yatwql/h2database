@@ -90,6 +90,21 @@ def _count_lines(path: str) -> int:
     return len(safe_lines(path))
 
 
+def merged_lags_sources(merged: str, sources: list[str]) -> bool:
+    """Whether the merged document was written before the newest file it merges.
+
+    `check-book.sh --no-build` judges whatever merge is already in `dist/`, so an edit
+    made after that build leaves the two documents describing different manuscripts.
+    The line count then differs for a reason that is not a structural defect — the build
+    has not run yet — and reading it as one sends the operator looking for a broken
+    chapter that is intact. A count only means something when the merge is current.
+    """
+    if not os.path.exists(merged):
+        return False
+    newest = max((os.path.getmtime(path) for path in sources if os.path.exists(path)), default=0.0)
+    return os.path.getmtime(merged) < newest
+
+
 script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.normpath(os.path.join(script_dir, "..", "..", "..", ".."))
 docs_dir = _config.TOOLCHAIN_ROOT
@@ -199,10 +214,11 @@ def style_warning_lines(report: str, limit: int = 3) -> list[str]:
 # own group so the same uniqueness/completeness invariants apply.
 section("p0", "Figure Numbering")
 global_by_ch: dict = {}  # ch (int or 'A'/'B'/…) -> [(file, base_num, full_num)]
+figure_label = _mdutil.figure_label()
 for f in CHAPTERS:
     content = safe_read(f)
     # Numeric chapters
-    figs = re.findall(rf"\*\*{_mdutil.FIGURE_LABEL} {_mdutil.CHAPTER_FIGURE}:", content)
+    figs = re.findall(rf"\*\*{figure_label} {_mdutil.CHAPTER_FIGURE}:", content)
     for ch, num in figs:
         digits = re.search(r"\d+", num)
         if digits is None:  # pragma: no cover - regex guarantees digits
@@ -210,7 +226,7 @@ for f in CHAPTERS:
         base_num = int(digits.group())
         global_by_ch.setdefault(int(ch), []).append((f, base_num, num))
     # Appendix letters (A, B, …)
-    appendix_figs = re.findall(rf"\*\*{_mdutil.FIGURE_LABEL} {_mdutil.APPENDIX_FIGURE}:", content)
+    appendix_figs = re.findall(rf"\*\*{figure_label} {_mdutil.APPENDIX_FIGURE}:", content)
     for letter, num in appendix_figs:
         digits = re.search(r"\d+", num)
         if digits is None:  # pragma: no cover - regex guarantees digits
@@ -328,7 +344,9 @@ try:
     heading_id_set = set(heading_ids)
     broken = [t for t in toc_links if t not in heading_id_set]
     missing = [h for h in heading_ids if h not in set(toc_links)]
-    opens = len(re.findall(r"<pre><code>", html))
+    # the opening tag may carry attributes (the print-fit size is one), so count the
+    # tag, not one spelling of it: a fitted block used to be read as one open tag short
+    opens = len(re.findall(r"<pre\b", html))
     closes = len(re.findall(r"</code></pre>", html))
     check(len(broken) == 0, f"TOC: {len(toc_links)} entries, {len(broken)} broken anchors")
     check(
@@ -392,10 +410,15 @@ try:
         merged_text.split("\n", 2)[2] if merged_text.startswith("<!-- versions:") else merged_text
     )
     merged_lines = content.count("\n")
-    check(
-        md_lines == merged_lines,
-        f"Chapter files (+cover): {md_lines}, Merged: {merged_lines} ({'match' if md_lines == merged_lines else 'MISMATCH'})",
-    )
+    if merged_lags_sources(manifest_path, ALL_MD):
+        # Not a pass either: the comparison could not run. An older merge is a build that
+        # has not run yet, so nothing here is a finding about the chapters.
+        print("  [WARN]  合并稿落后于手稿，先 build（跳过行数比对）")
+    else:
+        check(
+            md_lines == merged_lines,
+            f"Chapter files (+cover): {md_lines}, Merged: {merged_lines} ({'match' if md_lines == merged_lines else 'MISMATCH'})",
+        )
 except FileNotFoundError:
     check(False, "Merged doc not found")
 
@@ -461,7 +484,7 @@ except FileNotFoundError:
 
 # 9. Check: glossary builder scripts exist
 # 10b. Markdown tables start their own line, after a blank line
-#     A header glued to the prose (`如图 2-19 所示，| 层次 | … |`) never renders as a
+#     A header glued to the prose (`如图 X-Y 所示，| 层次 | … |`) never renders as a
 #     table: the renderer sees a paragraph. Split the line, and keep the blank line
 #     the table needs to break out of the preceding paragraph.
 section("p1", "Markdown Tables")

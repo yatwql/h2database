@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "gate": "code_density",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-11",
+  "note": "每章的符号与坐标密度（每千行）、代码块占比。前两项只许升，占比只许降。",
+  "files": {
+    "appendix-a-case-studies.md": {
+      "symbols_per_1000": 72.6,
+      "coords_per_1000": 21.5,
+      "code_share_pct": 53.2
+    },
+    "appendix-b-version-changes.md": {
+      "symbols_per_1000": 333.3,
+      "coords_per_1000": 222.2,
+      "code_share_pct": 0.0
+    },
+    "ch1-2-architecture.md": {
+      "symbols_per_1000": 43.5,
+      "coords_per_1000": 13.1,
+      "code_share_pct": 74.9
+    },
+    "ch11-12-guide-summary.md": {
+      "symbols_per_1000": 35.3,
+      "coords_per_1000": 7.7,
+      "code_share_pct": 65.3
+    },
+    "ch3-packages.md": {
+      "symbols_per_1000": 33.1,
+      "coords_per_1000": 9.6,
+      "code_share_pct": 60.9
+    },
+    "ch4-5-modules-processes.md": {
+      "symbols_per_1000": 32.6,
+      "coords_per_1000": 21.9,
+      "code_share_pct": 73.6
+    },
+    "ch6-1-data-structures.md": {
+      "symbols_per_1000": 26.1,
+      "coords_per_1000": 24.2,
+      "code_share_pct": 72.1
+    },
+    "ch6-2-storage-algorithms.md": {
+      "symbols_per_1000": 21.4,
+      "coords_per_1000": 15.7,
+      "code_share_pct": 67.3
+    },
+    "ch6-3-query-algorithms.md": {
+      "symbols_per_1000": 22.0,
+      "coords_per_1000": 17.4,
+      "code_share_pct": 69.4
+    },
+    "ch7-sql-execution.md": {
+      "symbols_per_1000": 35.4,
+      "coords_per_1000": 27.1,
+      "code_share_pct": 71.3
+    },
+    "ch8-query-optimizer.md": {
+      "symbols_per_1000": 16.7,
+      "coords_per_1000": 8.8,
+      "code_share_pct": 75.8
+    },
+    "ch9-10-persistence-locking.md": {
+      "symbols_per_1000": 13.8,
+      "coords_per_1000": 4.6,
+      "code_share_pct": 80.1
+    }
+  }
+}

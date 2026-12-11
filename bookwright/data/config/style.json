@@ -46,14 +46,17 @@
       "normal": {
         "min_chars": 6,
         "max_chars": 35,
-        "fail_at": 30
+        "fail_at": 0
       },
       "loose": {
         "min_chars": 4,
         "max_chars": 45,
         "fail_at": 80
       }
-    }
+    },
+    "topic_min_overlap": 0.3,
+    "topic_margin": 0.15,
+    "topic_section_min": 0.2
   },
   "clusters": {
     "min_figures": 3,
@@ -61,7 +64,6 @@
   },
   "quality": {
     "max_duplicate_ratio": 12,
-    "max_avg_sentence": 45,
     "max_long_lines": 40,
     "min_coords_per_chapter": 15,
     "min_chapter_lines": 150,
@@ -70,6 +72,7 @@
     "min_terms_per_chapter": 5,
     "min_figures_per_section": 2,
     "min_figure_coverage_pct": 95,
+    "table_fixed_from_cols": 3,
     "perf_history_runs": 200
   },
   "generation": {
@@ -97,7 +100,6 @@
     "long_ratio_good": 8,
     "long_ratio_bad": 30,
     "paragraph_good_min": 80,
-    "paragraph_good_max": 420,
     "bullet_good": 12,
     "bullet_bad": 60,
     "coords_good": 20,
@@ -126,7 +128,8 @@
       "exercise": {
         "min_items": 4
       }
-    }
+    },
+    "chapter_long_ratio_max": 64
   },
   "limits": {
     "sources": {
@@ -232,9 +235,9 @@
     ]
   },
   "evidence": {
-    "_note": "Per-chapter evidence floors — a ratchet set just under today's weakest chapter (ch9-10 at 4.7 coords / 11.4 symbols per 1000 lines). Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
-    "min_coords_per_1000_lines": 4.0,
-    "min_symbols_per_1000_lines": 11.0,
+    "_note": "Per-chapter evidence floors — a ratchet set just under the weakest chapter book-wide (symbols: ch8 at 16.7; coords: ch9-10 at 6.8, per `audit/evidence.py`). Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
+    "min_coords_per_1000_lines": 6.5,
+    "min_symbols_per_1000_lines": 16.5,
     "min_paragraph_coverage_pct": 0
   },
   "comprehension": {

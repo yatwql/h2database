@@ -135,7 +135,7 @@ def excerpt_chain(
         if not mask[index] or (index and mask[index - 1]):
             index += 1
             continue
-        # the citation sits above the fence (prose line) or as its first line (`// F.java:1-2`)
+        # the citation sits above the fence (prose line) or as its first line (`// F:1-2`)
         header = next(
             (raw for raw in reversed(lines[max(low, index - 4) : index]) if ref_re.search(raw)), ""
         )

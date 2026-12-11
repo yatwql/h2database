@@ -91,6 +91,84 @@ class DerivedIdentifierTest(unittest.TestCase):
             )
 
 
+class SourceFileNameTest(unittest.TestCase):
+    """SOURCEFILE: the toolchain's own prose may not name the tree it analyses."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _fixture.load_module(BOOK_ROOT, "check_architecture")
+
+    def problems(self, rel: str, body: str, suffixes: tuple[str, ...] = (".java",)) -> list[str]:
+        with mock.patch.object(self.mod, "source_suffixes", return_value=suffixes):
+            return self.mod.source_file_problems(rel, body)
+
+    def test_a_comment_naming_a_source_file_is_reported(self):
+        found = self.problems("audit/x.py", '"""d"""\n# 见 Widget.java:12\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn("Widget.java", found[0])
+
+    def test_a_docstring_naming_one_is_reported_too(self):
+        found = self.problems("lib/x.py", '"""Reads Widget.java, one line at a time."""\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn(":1", found[0])
+
+    def test_an_adapter_may_name_the_file_it_reads(self):
+        self.assertEqual(
+            self.problems("ingest/languages/java.py", '"""Reads Widget.java."""\n'), []
+        )
+
+    def test_a_suffix_the_book_does_not_declare_is_ignored(self):
+        self.assertEqual(self.problems("lib/x.py", '"""d"""\n# 见 Widget.rs:12\n'), [])
+        self.assertEqual(len(self.problems("lib/x.py", '"""d"""\n# 见 lib.rs:12\n', (".rs",))), 1)
+
+    def test_a_name_that_resolves_inside_the_toolchain_is_not_the_tree(self):
+        with mock.patch.object(self.mod, "toolchain_files", return_value=frozenset({"layout.py"})):
+            self.assertEqual(
+                self.problems("lib/x.py", '"""d"""\n# 见 lib/layout.py\n', (".py",)), []
+            )
+            self.assertEqual(
+                len(self.problems("lib/x.py", '"""d"""\n# 见 lib/gadget.py\n', (".py",))), 1
+            )
+
+    def test_a_book_that_declares_no_language_forbids_nothing(self):
+        self.assertEqual(self.problems("lib/x.py", '"""d"""\n# 见 Widget.java\n', ()), [])
+
+
+class ToolchainOwnFilesTest(unittest.TestCase):
+    """SOURCEFILE: the exempt names are this checkout's files, not this checkout's modules.
+
+    The toolchain's tests and hook scripts are its own files as much as its modules are,
+    and a book may analyse the language they are written in. Asked through the book rather
+    than through a patched helper, because the exemption is built from the module's own
+    location and has to answer under any `[sources]`.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        # the fixture book's last table is `[sources]`, so these keys land in it
+        with open(
+            os.path.join(self.root, "data", "book", "book.toml"), "a", encoding="utf-8"
+        ) as handle:
+            handle.write('languages = ["python"]\nsuffixes = {python = ".py"}\n')
+        previous = __import__("lib._config", fromlist=["current"]).current()
+        self.addCleanup(lambda: __import__("lib._config", fromlist=["reset"]).reset(previous))
+        _fixture.refresh_config(self.root)
+        self.mod = _fixture.load_module(self.root, "check_architecture")
+
+    def test_a_file_that_lives_only_under_the_tests_is_the_toolchains_own(self):
+        self.assertEqual(self.mod.source_suffixes(), (".py",))
+        self.assertEqual(
+            self.mod.source_file_problems("lib/x.py", '"""d"""\n# 见 src/test/_isolation.py\n'), []
+        )
+
+    def test_a_name_this_checkout_does_not_hold_is_still_reported(self):
+        found = self.mod.source_file_problems("lib/x.py", '"""d"""\n# 见 Widget.py:12\n')
+        self.assertEqual(len(found), 1)
+        self.assertIn("Widget.py", found[0])
+
+
 class ArchitectureRulesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -157,6 +235,10 @@ class ArchitectureRulesTest(unittest.TestCase):
     def test_the_adapter_rule_only_speaks_about_adapters(self):
         with mock.patch.object(self.mod._config, "SOURCES", {"package_prefix": "org.h2"}):
             self.assertEqual(self.mod._adapter_name_problems("render/x.py", 'X = "org.h2"\n'), [])
+
+    # -- no file names of the analysed tree ---------------------------------
+    def test_a_comment_naming_a_source_file_is_reported(self):
+        self.assert_rule("audit/x.py", '"""d"""\n# 见 Widget.java:12\n', "analysed tree")
 
     # -- dependency matrix ------------------------------------------------
     def test_lib_may_not_import_an_engine(self):
@@ -463,25 +545,25 @@ class BookVocabularyTest(unittest.TestCase):
         self.arch = _fixture.load_module(self.root, "check_architecture")
 
     def test_a_book_term_in_the_source_is_reported(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("MVStore",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'MVStore'\n")
         self.assertTrue(any("MVStore" in problem for problem in problems), problems)
 
     def test_a_substring_of_a_longer_identifier_is_not_a_match(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("Store",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'StoreHouse'\n")
         self.assertEqual(problems, [])
 
     def test_no_declared_vocabulary_reports_nothing(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ()
             self.assertEqual(self.arch._book_literal_problems("x.py", "x", "MVStore"), [])
 
     def test_a_cjk_term_is_found_inside_ordinary_prose(self):
         r"""`\w` is Unicode-aware, so a word boundary would miss CJK terms in a sentence."""
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("数据库引擎",)
             problems = self.arch._book_literal_problems(
                 "x.py", "widgets", "# 数据库引擎的实现要点\n"
@@ -496,7 +578,7 @@ class BookVocabularyTest(unittest.TestCase):
         with open(book_toml, "w", encoding="utf-8") as fh:
             fh.write(text + '\n[toolchain]\nbook_vocabulary = ["Fixture词", "Widget"]\n')
         self.arch = _fixture.load_module(self.root, "check_architecture")
-        self.assertEqual(self.arch.book_vocabulary(), ("Fixture词", "Widget"))
+        self.assertEqual(self.arch._bookdecl.book_vocabulary(), ("Fixture词", "Widget"))
 
 
 class ImportTimeConfigReadTest(unittest.TestCase):

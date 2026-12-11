@@ -21,7 +21,7 @@
 <text x="474" y="120">id</text>
 <text x="499.2" y="120">=</text>
 <text x="516" y="120">100</text>
-<text x="600" y="120">│</text>
+<text x="608.4" y="120">│</text>
 <text x="28.8" y="136">│</text>
 <text x="54" y="136">↑</text>
 <text x="121.2" y="136">范围起始</text>
@@ -30,7 +30,7 @@
 <text x="465.6" y="136">age</text>
 <text x="499.2" y="136">&gt;</text>
 <text x="516" y="136">18</text>
-<text x="591.6" y="136">│</text>
+<text x="608.4" y="136">│</text>
 <text x="28.8" y="152">│</text>
 <text x="54" y="152">│</text>
 <text x="121.2" y="152">范围结束</text>
@@ -39,7 +39,7 @@
 <text x="465.6" y="152">price</text>
 <text x="516" y="152">&lt;=</text>
 <text x="541.2" y="152">100</text>
-<text x="591.6" y="152">│</text>
+<text x="608.4" y="152">│</text>
 <text x="28.8" y="168">│</text>
 <text x="54" y="168">│</text>
 <text x="121.2" y="168">范围(BTW)</text>
@@ -47,14 +47,14 @@
 <text x="289.2" y="168">定位起止范围</text>
 <text x="465.6" y="168">date</text>
 <text x="507.6" y="168">BETWEEN</text>
-<text x="591.6" y="168">│</text>
+<text x="608.4" y="168">│</text>
 <text x="28.8" y="184">│</text>
 <text x="54" y="184">最低</text>
 <text x="121.2" y="184">恒假</text>
 <text x="230.4" y="184">8</text>
 <text x="289.2" y="184">永不匹配</text>
 <text x="465.6" y="184">false条件</text>
-<text x="591.6" y="184">│</text>
+<text x="608.4" y="184">│</text>
 <text x="28.8" y="200">└────────────────────────────────────────────────────────────────────┘</text>
 <text x="213.6" y="216">│</text>
 <text x="28.8" y="232">组合索引匹配示例:</text>
@@ -70,7 +70,7 @@
 <text x="381.6" y="296">B</text>
 <text x="398.4" y="296">列掩码</text>
 <text x="474" y="296">是否可用</text>
-<text x="600" y="296">│</text>
+<text x="608.4" y="296">│</text>
 <text x="28.8" y="312">├────────────────────────────────────────────────────────────────────┤</text>
 <text x="28.8" y="328">│</text>
 <text x="54" y="328">WHERE</text>
@@ -80,7 +80,8 @@
 <text x="289.2" y="328">EQUALITY</text>
 <text x="381.6" y="328">0</text>
 <text x="465.6" y="328">可用</text>
-<text x="507.6" y="328">(前缀等值)│</text>
+<text x="507.6" y="328">(前缀等值)</text>
+<text x="608.4" y="328">│</text>
 <text x="28.8" y="344">│</text>
 <text x="54" y="344">WHERE</text>
 <text x="104.4" y="344">a</text>
@@ -93,7 +94,8 @@
 <text x="280.8" y="344">EQUALITY</text>
 <text x="373.2" y="344">EQUALITY</text>
 <text x="465.6" y="344">可用</text>
-<text x="507.6" y="344">(完全匹配)│</text>
+<text x="507.6" y="344">(完全匹配)</text>
+<text x="608.4" y="344">│</text>
 <text x="28.8" y="360">│</text>
 <text x="54" y="360">WHERE</text>
 <text x="104.4" y="360">a</text>
@@ -106,7 +108,8 @@
 <text x="280.8" y="360">EQUALITY</text>
 <text x="373.2" y="360">START</text>
 <text x="465.6" y="360">可用</text>
-<text x="507.6" y="360">(范围扫描)│</text>
+<text x="507.6" y="360">(范围扫描)</text>
+<text x="608.4" y="360">│</text>
 <text x="28.8" y="376">│</text>
 <text x="54" y="376">WHERE</text>
 <text x="104.4" y="376">a</text>
@@ -115,7 +118,8 @@
 <text x="289.2" y="376">START</text>
 <text x="381.6" y="376">0</text>
 <text x="465.6" y="376">可用</text>
-<text x="507.6" y="376">(范围扫描)│</text>
+<text x="507.6" y="376">(范围扫描)</text>
+<text x="608.4" y="376">│</text>
 <text x="28.8" y="392">│</text>
 <text x="54" y="392">WHERE</text>
 <text x="104.4" y="392">b</text>
@@ -124,7 +128,7 @@
 <text x="289.2" y="392">0</text>
 <text x="381.6" y="392">EQUALITY</text>
 <text x="474" y="392">不可用</text>
-<text x="600" y="392">│</text>
+<text x="608.4" y="392">│</text>
 <text x="28.8" y="408">│</text>
 <text x="289.2" y="408">(缺少前缀列</text>
 <text x="390" y="408">a,</text>

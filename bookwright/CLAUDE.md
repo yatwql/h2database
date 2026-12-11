@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
-> 版本：v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
+> 版本：v0.8
 > 定位：工具链目录的工作约定；版本与其它文档同源，由 `src/python/lib/_version.py` 的 `TOOL_VERSION` 决定
 
 `bookwright/` 目录（通用成书工具链 + 它正在服务的这本书）的工作约定。**只放三种东西**：这一层才知道的判断
@@ -33,7 +33,7 @@
   换一本书 = 改配置 + `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
 - 判据三层与三个版本各有权威：归属见 `docs/managements/testplan.md` §2.1.1，
   版本事实位与命名规则见 `docs/managements/technical.md` 的「通用性」与 §9.x。
-  本文件只留两条结论：门禁阈值只能来自 `base.json` / `style.json` / `data/baselines/`，
+  本文件只留两条结论：门禁阈值只能来自 `base.json` / `style.json` / `books/<书标识>/baselines/`，
   版本只认 `src/python/lib/_version.py` 的 `TOOL_VERSION`，书与源码的版本只作上下文、不参与命名。
 
 ### 门禁归属：书的检查是书的，工具链的门禁是工具链的
@@ -61,13 +61,17 @@
 | 门禁判据与级别 | `docs/managements/testplan.md` §2 |
 | 目录结构与文件归属 | `docs/managements/folder.md` |
 | 写作与格式约定 | `docs/manuals/how-to-write.md` |
-| 内容组织（章节、图号、包映射） | `data/book/book.toml` |
+| 内容组织（章节、图号、包映射） | `books/<书标识>/meta/book.toml` |
 | 工具链策略（阈值、预算、基线） | `data/config/base.json`、`data/config/style.json` |
 | 单项迭代的设计与计划 | `docs/plan/<topic>/`（`design.md`、`plan.md`） |
 
 ## 验证花费（这一层的事，文档里没有）
 
 跑之前先算预算，别拿全套代替一次编辑。档位的选择依据在 testplan §1.2，这里只补纪律。
+
+推送时不必自己选档：`pre-push` 跑 `--mode auto`，按 diff 的类别（文档 / 书籍内容 / 配置 /
+测试 / 工具链 / 混合）挑那一档。手稿改动只跑内容门禁，不跑单元套件；改工具链代码才跑 p0，
+混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`，档位名与含义以 `testplan.md` §1.2 为准。
 
 - **先量再跑**：`.venv/bin/python src/python/check_runner.py --estimate` 给出各档最近一次实测秒数，
   加一遍就是这一轮的预算。一轮只跑一个重活；同一 `HEAD`、干净工作区、窗口内已通过的档会被复用，
@@ -93,8 +97,21 @@
 先写条目、后改代码也算），做完把结论与证据写回同一条。跨性质的不拆成两条——一个缺陷带出来的
 新能力，主条记在缺陷那边，能力本身在 plan 里另开一条并互相引用。
 
+### 内容改动要回头看工具链
+
+改手稿、书籍内容或呈现方式（图、图注、表格、章节结构、版面选择）时，**同一次改动里**再问两个问题，
+并把答案写进台账：
+
+1. **生成侧**：这类缺陷能不能在写的时候就避免？图里的名字、出处行、声明行、编号、宽度预算，凡是
+   生成器能算出来的，就不该由人写对、再由门禁事后抓住。
+2. **检查侧**：这类缺陷现在有没有门禁判得到？判不到就补判据；判得到但没人跑，就是门禁没接进档位。
+
+结论只有两种落法，都要留痕：确实有缺口，按性质立 `plan-N`（生成能力）或 `rf-N`（判据缺陷）；
+核对后认为不需要加强，在对应条目里写明「已核对：生成侧／检查侧无需加强，理由……」，不写等于没做。
+手稿改动不改工具链是允许的，**想不起这个问题**不允许。
+
 命令一律用 `bookwright/.venv/bin/python`，或 `scripts/python`（同一解析规则，专给临时命令用）：
-本机没有 `python` 这个名字；`.venv` 是 3.13，`python3` 是系统解释器（版本与依赖都可能不同），
+本机没有 `python` 这个名字；`.venv` 是 3.11，`python3` 是系统解释器（版本与依赖都可能不同），
 同一个脚本会给出不同答案而输出里看不出来；`make.py` 存在 `.venv` 时也会拒绝它。
 封装脚本已由 `scripts/_python.sh` 统一解析，不要在脚本里另写一套。
 
@@ -108,11 +125,11 @@
 
 ## 硬性规则（编辑边界）
 
-- 配置只存在于 `data/book/book.toml`、`data/config/base.json`、`data/config/style.json`、
-  `data/language/*.json`；脚本一律经 `_config` 读取。手稿只在 `data/manuscript/`，产物只在 `dist/`
-  （两者都是生成物，手改即失效）。
+- 配置只存在于 `books/<书标识>/meta/book.toml`、`data/config/base.json`、`data/config/style.json`、
+  `data/language/*.json`；脚本一律经 `_config` 读取。手稿只在 `books/<书标识>/manuscript/`，
+  产物只在 `books/<书标识>/dist/`（两者都是生成物，手改即失效）。
 - 工具链只放 `src/python/`（薄封装可放 `scripts/`）；测试只放 `src/test/`；会话产物放 `data/tmp/`。
-  逐项归属以 `docs/managements/folder.md` 为准；`.claude/` 属于运行工具的运行时数据，不主动写入。
+  逐项归属以 `docs/managements/folder.md` 为准；运行工具的会话数据目录不主动写入。
 - 文档与代码注释不留过程痕迹（评审过程、批次编号、带日期的计划、完成清单）；版本历史只写
   `docs/managements/changelog.md`。追踪编号（`rf-N`、`plan-N`）只属于 `docs/managements/review-findings.md`
   与 `docs/managements/plan.md`。本文件同受 `audit/traces.py` 与 `audit/doc_drift.py` 管辖。

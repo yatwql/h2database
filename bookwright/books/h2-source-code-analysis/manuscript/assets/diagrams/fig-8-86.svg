@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="662" height="552" viewBox="0 0 662 552">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="646" height="552" viewBox="0 0 646 552">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="213.6" y="24">│</text>
@@ -7,12 +7,12 @@
 <text x="54" y="56">优先级</text>
 <text x="381.6" y="56">预期效果</text>
 <text x="482.4" y="56">实施成本</text>
-<text x="642" y="56">│</text>
+<text x="625.2" y="56">│</text>
 <text x="28.8" y="72">│</text>
 <text x="54" y="72">──────────────────────────────────────</text>
 <text x="390" y="72">────────</text>
 <text x="474" y="72">────────</text>
-<text x="633.6" y="72">│</text>
+<text x="625.2" y="72">│</text>
 <text x="28.8" y="88">│</text>
 <text x="625.2" y="88">│</text>
 <text x="28.8" y="104">│</text>
@@ -20,7 +20,7 @@
 <text x="79.2" y="104">—</text>
 <text x="96" y="104">紧急</text>
 <text x="138" y="104">(必须立即修复)</text>
-<text x="642" y="104">│</text>
+<text x="625.2" y="104">│</text>
 <text x="28.8" y="120">│</text>
 <text x="70.8" y="120">├──</text>
 <text x="104.4" y="120">JOIN</text>
@@ -42,7 +42,7 @@
 <text x="104.4" y="152">全表扫描大表</text>
 <text x="381.6" y="152">10-100×</text>
 <text x="465.6" y="152">低</text>
-<text x="616.8" y="152">│</text>
+<text x="625.2" y="152">│</text>
 <text x="28.8" y="168">│</text>
 <text x="625.2" y="168">│</text>
 <text x="28.8" y="184">│</text>
@@ -50,7 +50,7 @@
 <text x="79.2" y="184">—</text>
 <text x="96" y="184">重要</text>
 <text x="138" y="184">(应尽快优化)</text>
-<text x="642" y="184">│</text>
+<text x="625.2" y="184">│</text>
 <text x="28.8" y="200">│</text>
 <text x="70.8" y="200">├──</text>
 <text x="104.4" y="200">索引列顺序不匹配</text>
@@ -66,7 +66,7 @@
 <text x="180" y="216">无索引覆盖</text>
 <text x="381.6" y="216">2-5×</text>
 <text x="465.6" y="216">低</text>
-<text x="616.8" y="216">│</text>
+<text x="625.2" y="216">│</text>
 <text x="28.8" y="232">│</text>
 <text x="70.8" y="232">├──</text>
 <text x="104.4" y="232">GROUP</text>
@@ -74,7 +74,7 @@
 <text x="180" y="232">无索引覆盖</text>
 <text x="381.6" y="232">2-5×</text>
 <text x="465.6" y="232">低</text>
-<text x="616.8" y="232">│</text>
+<text x="625.2" y="232">│</text>
 <text x="28.8" y="248">│</text>
 <text x="70.8" y="248">└──</text>
 <text x="104.4" y="248">子查询可改写为</text>
@@ -83,7 +83,7 @@
 <text x="465.6" y="248">中</text>
 <text x="490.8" y="248">(SQL</text>
 <text x="532.8" y="248">改写)</text>
-<text x="616.8" y="248">│</text>
+<text x="625.2" y="248">│</text>
 <text x="28.8" y="264">│</text>
 <text x="625.2" y="264">│</text>
 <text x="28.8" y="280">│</text>
@@ -91,7 +91,7 @@
 <text x="79.2" y="280">—</text>
 <text x="96" y="280">建议</text>
 <text x="138" y="280">(性能调优)</text>
-<text x="642" y="280">│</text>
+<text x="625.2" y="280">│</text>
 <text x="28.8" y="296">│</text>
 <text x="70.8" y="296">├──</text>
 <text x="104.4" y="296">IN</text>
@@ -100,7 +100,7 @@
 <text x="306" y="296">JOIN)</text>
 <text x="381.6" y="296">1.5-2×</text>
 <text x="465.6" y="296">中</text>
-<text x="616.8" y="296">│</text>
+<text x="625.2" y="296">│</text>
 <text x="28.8" y="312">│</text>
 <text x="70.8" y="312">├──</text>
 <text x="104.4" y="312">LIKE</text>
@@ -110,7 +110,7 @@
 <text x="465.6" y="312">低</text>
 <text x="490.8" y="312">(SQL</text>
 <text x="532.8" y="312">改写)</text>
-<text x="616.8" y="312">│</text>
+<text x="625.2" y="312">│</text>
 <text x="28.8" y="328">│</text>
 <text x="70.8" y="328">├──</text>
 <text x="104.4" y="328">函数/类型转换阻止索引</text>
@@ -118,7 +118,7 @@
 <text x="465.6" y="328">低</text>
 <text x="490.8" y="328">(SQL</text>
 <text x="532.8" y="328">改写)</text>
-<text x="616.8" y="328">│</text>
+<text x="625.2" y="328">│</text>
 <text x="28.8" y="344">│</text>
 <text x="70.8" y="344">└──</text>
 <text x="104.4" y="344">SELECT</text>
@@ -134,7 +134,7 @@
 <text x="79.2" y="376">—</text>
 <text x="96" y="376">高级</text>
 <text x="138" y="376">(覆盖扫描优化)</text>
-<text x="642" y="376">│</text>
+<text x="625.2" y="376">│</text>
 <text x="28.8" y="392">│</text>
 <text x="70.8" y="392">├──</text>
 <text x="104.4" y="392">创建覆盖索引</text>

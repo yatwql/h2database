@@ -14,6 +14,7 @@ import datetime
 import functools
 import os
 
+from lib._book_versions import source_stamp
 from lib._lazy import config as _config
 
 MAX_ARTIFACTS = 8
@@ -60,9 +61,10 @@ def _pages(path: str) -> str:
 
 
 def source_facts() -> dict:
-    """What source tree this run read, its version, and when it last changed."""
+    """What source tree this run read, which bytes of it, and when it last changed."""
     root = ""
     version = ""
+    digest = ""
     changed = ""
     inventory = _config.state_path("source-inventory.json")
     if os.path.exists(inventory):
@@ -73,13 +75,14 @@ def source_facts() -> dict:
                 data = json.load(handle)
             root = str(data.get("root") or "")
             version = str(data.get("source_version") or "")
+            digest = str(data.get("source_digest") or "")
         except (OSError, ValueError) as exc:  # a missing or stale inventory is fine
             del exc
         changed = _stamp(inventory)
     if not root:
         sources = _config.current().sources
         root = str(sources.get("src_main") or "")
-    return {"root": root, "version": version, "changed": changed}
+    return {"root": root, "version": version, "digest": digest, "changed": changed}
 
 
 def artifact_facts(directory: str | None = None) -> list[dict]:
@@ -121,8 +124,9 @@ def render(
     facts = source if source is not None else source_facts()
     if facts.get("root"):
         parts = [f"源码 {facts['root']}"]
-        if facts.get("version"):
-            parts.append(f"版本 {facts['version']}")
+        stamp = source_stamp(facts.get("version") or "", facts.get("digest") or "")
+        if stamp:
+            parts.append(stamp)
         if facts.get("changed"):
             parts.append(f"清单更新于 {facts['changed']}")
         lines.append("  " + "   ".join(parts))

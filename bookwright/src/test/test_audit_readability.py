@@ -61,15 +61,14 @@ class TestReadabilityBranches(FixtureCase):
         self.assertEqual(code, 0, out[-300:])
         self.assertIn("READABILITY FAILURES", out)
 
-    def test_wide_box_diagram_reports_width_and_corner_mismatch(self):
+    def test_wide_box_diagram_reports_width_and_ragged_border(self):
         wide = "│ " + "x" * 120 + " │"
-        diagram = "```text\n┌──┬──┐┐\n" + wide + "\n└──┴──┴──┘\n```\n"
+        diagram = "```text\n┌────────────┐\n" + wide + "\n└──────────┘\n```\n"
         self.write("data/manuscript/ch1-test.md", "# 第1章 测试章节\n\n" + diagram)
         code, out = self.run_script("readability.py")
         self.assertEqual(code, 1, out[-400:])  # a book with no recorded stock
         self.assertIn("diagram width", out)
-        self.assertIn("┌ (1) != ┐ (2)", out)
-        self.assertIn("┬ (1) != ┴ (2)", out)
+        self.assertIn("不同列", out)
 
     def test_stray_diagram_lines_outside_pre(self):
         self.write(

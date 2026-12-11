@@ -61,9 +61,14 @@ LOG = _log.get_logger("make")
 
 
 def venv_python() -> str | None:
-    """Path to the project interpreter (bookwright/.venv), None when absent."""
+    """Path to the project interpreter (bookwright/.venv), None when absent.
+
+    The virtualenv belongs to the toolchain, not to a book: `book_root()` is the book
+    being built, so resolving `.venv` against it looked under `books/<id>/` and never
+    found the interpreter that is actually running.
+    """
     for rel in ((".venv", "bin", "python"), (".venv", "Scripts", "python.exe")):
-        candidate = os.path.normpath(os.path.join(book_root(), *rel))
+        candidate = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, *rel))
         if os.path.exists(candidate):
             return candidate
     return None
@@ -199,10 +204,15 @@ STEPS: list[Step] = [
     ("architecture", "audit/check_architecture.py", (), "verify"),
     ("llm_policy", "audit/llm_policy.py", (), "verify"),
     ("gate_trace", "audit/gate_trace.py", (), "verify"),
+    ("book_layout", "audit/book_layout.py", (), "verify"),
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
     ("content_contract", "audit/content_contract.py", (), "verify"),
     ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
-    ("figure_facts", "audit/figure_facts.py", (), "verify"),
+    ("asset_orphans", "audit/asset_orphans.py", (), "verify"),
+    ("align_boxes", "manuscript/align_boxes.py", ("--check",), "verify"),
+    ("fence_ids", "manuscript/fence_ids.py", ("--check",), "verify"),
+    ("figure_facts", "audit/figure_facts.py", ("--require-provenance",), "verify"),
+    ("figure_wide", "audit/figure_members.py", ("--wide", "--gate"), "verify"),
     ("versions", "audit/version_consistency.py", (), "verify"),
     ("typecheck", "audit/typecheck.py", (), "verify"),
     ("portability", "audit/portability.py", (), "verify"),
@@ -221,13 +231,15 @@ STEPS: list[Step] = [
     ("audit_ascii", "audit/diagrams.py", (), "verify"),
     ("audit_smart", "audit/smart.py", (), "verify"),
     ("captions", "audit/captions.py", (), "verify"),
+    ("placeholders", "audit/placeholders.py", (), "verify"),
     ("audit_figures", "audit/figures.py", (), "verify"),
     ("crossrefs", "audit/crossrefs.py", (), "verify"),
     ("audit_exercises", "audit/exercises.py", (), "verify"),
-    ("figure_clusters", "audit/figure_clusters.py", (), "verify"),
+    ("figure_clusters", "audit/figure_clusters.py", ("--needs-bridge", "--gate"), "verify"),
     ("audit_index_xrefs", "audit/index_xrefs.py", (), "verify"),
     ("balance_check", "audit/balance.py", (), "verify"),
     ("claims", "audit/claims.py", (), "verify"),
+    ("code_density", "audit/code_density.py", (), "verify"),
     ("evidence", "audit/evidence.py", (), "verify"),
     ("comprehension", "audit/comprehension.py", ("--check",), "verify"),
     ("baselines", "manuscript/baselines.py", (), "report"),
@@ -238,7 +250,9 @@ STEPS: list[Step] = [
     ("style_rules", "audit/style_rules.py", (), "verify"),
     ("content_depth", "audit/content_depth.py", (), "verify"),
     ("structure", "audit/structure.py", (), "verify"),
+    ("unfenced_samples", "audit/unfenced_samples.py", (), "verify"),
     ("content_volume", "audit/content_volume.py", (), "verify"),
+    ("pdf_part_scale", "audit/pdf_part_scale.py", (), "verify"),
     # ---- deliver ----
     ("to_pdf", "render/to_pdf.py", (), "deliver"),
     ("verify_pdf", "render/verify_pdf.py", ("--require-toc-links",), "deliver"),
@@ -259,15 +273,15 @@ STEPS: list[Step] = [
 # architecture gate refuses a step that is in no category or in two.
 CATEGORIES: dict[str, str] = {
     "toolchain": (
-        "architecture,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
+        "architecture,book_layout,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
         "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
         "traces,doc_drift,doc_archive,plan_coverage"
     ),
     "content": (
-        "content_contract,figure_assets,figure_facts,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
+        "content_contract,figure_assets,asset_orphans,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
-        "evidence,comprehension,editorial,source_refs,readability,style,style_rules,"
-        "content_depth,structure,content_volume"
+        "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
+        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.
@@ -829,6 +843,30 @@ def _apply_run_switches(args) -> None:
         print("  writing to dist/preview/ (outside the artifact gates)")
 
 
+def prune_scratch_for(steps: list[Step]) -> dict:
+    """Age both scratch trees out when this run includes a build step.
+
+    A run that only judges artifacts (`verify`, `check`) writes no scratch and pays
+    nothing; `build` and anything that has to rebuild first does, and does it once. The
+    line below is the whole of what a build says about it: the counts, at INFO only when
+    something expired.
+    """
+    if not {step[0] for step in steps} & set(GROUPS["build"]):
+        return {"files": 0, "dirs": 0, "bytes": 0}
+    counts = _fsutil.expire_scratch()
+    if counts["files"] or counts["dirs"]:
+        LOG.info(
+            "tmp retention %d days: removed %d file(s), %d empty dir(s), %d B",
+            _fsutil.tmp_retention_days(),
+            counts["files"],
+            counts["dirs"],
+            counts["bytes"],
+        )
+    else:
+        LOG.debug("tmp retention %d days: nothing to remove", _fsutil.tmp_retention_days())
+    return counts
+
+
 def _run_steps(args) -> int:
     """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
@@ -838,6 +876,7 @@ def _run_steps(args) -> int:
     if not steps:
         print("nothing to do")
         return 0
+    prune_scratch_for(steps)
 
     failures: list[str] = []
     timed: list[tuple[str, float]] = []
@@ -875,7 +914,10 @@ def _run_steps(args) -> int:
         print(f"=== 产物（{len(artifacts)}） ===")
         for line in artifacts:
             print(f"  {line}")
-        for line in _stages.weld_lines(args.command):
+        # what the renderers decided about the file, in the block that says what it is:
+        # the font weld, then every part the page had to shrink to fit the column
+        decided = _stages.weld_lines(args.command) + _stages.scale_lines(args.command)
+        for line in decided:
             print(f"  {line}")
     if args.timings:
         print(f"  total {total:.2f}s")

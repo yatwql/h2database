@@ -28,6 +28,8 @@ if TOOLS_DIR not in sys.path:
         if _path not in sys.path:
             sys.path.insert(0, _path)
 
+from lib import _mdfigures  # noqa: E402
+
 
 class TestAsciiScanScope(FixtureCase):
     """The file selection, the baseline writer and the report, in-process."""
@@ -169,6 +171,47 @@ class MarkerPlacementTest(unittest.TestCase):
         found = self.mod.misplaced_markers(path)
         self.assertEqual(len(found), 1)
         self.assertIn("不是图片引用", found[0][3])
+
+
+class StatementRowWidthTest(unittest.TestCase):
+    """A figure's statement rows are annotations, so the width budget does not reach them.
+
+    A `示意：`/`源：`/`省略：` row says something about the drawing; a 120-column one is
+    not a wide picture, and failing it would push a writer to under-declare the figure
+    rather than to redraw it. Every other check still applies to those rows.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "diagrams")
+
+    def fence(self, *rows: str) -> str:
+        path = os.path.join(self.tmp, "ch1.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(["```text", *rows, "```", ""]))
+        return path
+
+    def kinds(self, path: str) -> list[str]:
+        return [kind for _p, _line, kind, _detail in self.mod.audit_file(path, 100)]
+
+    def test_every_statement_row_form_is_exempt_from_the_width_budget(self):
+        long = "跨" * 40
+        for row in (
+            f"<!-- 示意：{long} -->",
+            _mdfigures.source_tag("pkg/Widget.java", 1, 2) + long,
+            f"省略：{long}",
+        ):
+            with self.subTest(row=row[:8]):
+                self.assertEqual(self.kinds(self.fence(row, "┌──┐", "└──┘")), [])
+
+    def test_a_wide_drawing_line_in_the_same_fence_still_fails(self):
+        path = self.fence("<!-- 示意：" + "跨" * 40 + " -->", "x" * 120)
+        self.assertEqual(self.kinds(path), ["WIDE_LINE"])
+
+    def test_a_statement_row_is_still_judged_for_whitespace_and_tabs(self):
+        path = self.fence(_mdfigures.source_tag("pkg/Widget.java", 1, 2) + "\t ")
+        self.assertEqual(sorted(self.kinds(path)), ["TAB_CHAR", "TRAILING_WS"])
 
 
 if __name__ == "__main__":

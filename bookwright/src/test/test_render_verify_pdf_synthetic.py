@@ -85,7 +85,7 @@ class TestVerifyPdfOnSyntheticFile(FixtureCase):
         parsed = stages.parse(out.getvalue())
         self.assertEqual(
             [name for name, _s in parsed],
-            ["inputs", "outline", "toc-links", "geometry", "fonts", "text-layer"],
+            ["inputs", "outline", "toc-links", "geometry", "fonts", "text-layer", "markers"],
         )
         self.assertAlmostEqual(sum(seconds for _n, seconds in parsed), elapsed, delta=2.0)
 

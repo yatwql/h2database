@@ -58,7 +58,7 @@
 <text x="364.8" y="264">2</text>
 <text x="406.8" y="264">3</text>
 <text x="448.8" y="264">4</text>
-<text x="541.2" y="264">│</text>
+<text x="532.8" y="264">│</text>
 <text x="45.6" y="280">│</text>
 <text x="213.6" y="280">列名:</text>
 <text x="272.4" y="280">ID</text>
@@ -74,7 +74,7 @@
 <text x="364.8" y="296">2,</text>
 <text x="406.8" y="296">6,</text>
 <text x="448.8" y="296">0]</text>
-<text x="524.4" y="296">│</text>
+<text x="532.8" y="296">│</text>
 <text x="45.6" y="312">│</text>
 <text x="280.8" y="312">│</text>
 <text x="322.8" y="312">│</text>
@@ -87,7 +87,7 @@
 <text x="364.8" y="328">│</text>
 <text x="406.8" y="328">└──</text>
 <text x="440.4" y="328">mask[3]=6</text>
-<text x="524.4" y="328">│</text>
+<text x="532.8" y="328">│</text>
 <text x="45.6" y="344">│</text>
 <text x="280.8" y="344">│</text>
 <text x="322.8" y="344">│</text>
@@ -106,7 +106,7 @@
 <text x="322.8" y="376">│</text>
 <text x="364.8" y="376">└───</text>
 <text x="406.8" y="376">mask[2]=2</text>
-<text x="524.4" y="376">│</text>
+<text x="532.8" y="376">│</text>
 <text x="45.6" y="392">│</text>
 <text x="280.8" y="392">│</text>
 <text x="322.8" y="392">│</text>
@@ -116,7 +116,7 @@
 <text x="280.8" y="408">│</text>
 <text x="322.8" y="408">└───</text>
 <text x="364.8" y="408">mask[1]=1</text>
-<text x="524.4" y="408">│</text>
+<text x="532.8" y="408">│</text>
 <text x="45.6" y="424">│</text>
 <text x="280.8" y="424">│</text>
 <text x="390" y="424">(EQUALITY)</text>
@@ -124,7 +124,7 @@
 <text x="45.6" y="440">│</text>
 <text x="280.8" y="440">└───</text>
 <text x="322.8" y="440">mask[0]=0</text>
-<text x="524.4" y="440">│</text>
+<text x="532.8" y="440">│</text>
 <text x="45.6" y="456">│</text>
 <text x="381.6" y="456">(无条件)</text>
 <text x="532.8" y="456">│</text>

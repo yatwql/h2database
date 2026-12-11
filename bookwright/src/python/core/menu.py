@@ -143,6 +143,11 @@ LLM_ACTIONS = frozenset({"analyze-llm", "llm-ask"})
 # Actions that rewrite many artifacts and take minutes.
 CONFIRM_ACTIONS = frozenset({"deliver", "deliver-all", "print"})
 
+# The main screen's four write rows (`3`–`6`): pressing the key *is* the decision, so their
+# confirmation opens on "yes" — the prompt still lists what it overwrites, and Enter goes.
+# Everything else keeps the safe default of "no".
+DEFAULT_YES_ACTIONS = frozenset({"build", "deliver", "deliver-all", "print"})
+
 # What each action rewrites, in the words the prompts use. The menu labels stay short;
 # a confirmation and a progress line have to say exactly which artifacts are about to
 # be replaced, otherwise "重建产物" leaves the user guessing what will change.
@@ -324,6 +329,11 @@ def opens_screen(action: str) -> str | None:
 
 def needs_confirmation(action: str) -> bool:
     return action in CONFIRM_ACTIONS
+
+
+def default_yes(action: str) -> bool:
+    """Whether this action's confirmation opens on "yes" rather than "no"."""
+    return action in DEFAULT_YES_ACTIONS
 
 
 def is_llm(action: str) -> bool:

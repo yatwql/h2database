@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="503" height="456" viewBox="0 0 503 456">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="494" height="456" viewBox="0 0 494 456">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌──────────────────────────────────────────────────────┐</text>
@@ -32,11 +32,11 @@
 <text x="474" y="120">│</text>
 <text x="12" y="136">│</text>
 <text x="37.2" y="136">│</text>
-<text x="62.4" y="136">lockExclusiveSession│</text>
-<text x="255.6" y="136">│</text>
-<text x="280.8" y="136">primaryIndex:</text>
-<text x="457.2" y="136">│</text>
-<text x="482.4" y="136">│</text>
+<text x="54" y="136">lockExclusiveSession│</text>
+<text x="247.2" y="136">│</text>
+<text x="272.4" y="136">primaryIndex:</text>
+<text x="448.8" y="136">│</text>
+<text x="474" y="136">│</text>
 <text x="12" y="152">│</text>
 <text x="37.2" y="152">│</text>
 <text x="62.4" y="152">(volatile,</text>
@@ -55,19 +55,18 @@
 <text x="12" y="184">│</text>
 <text x="37.2" y="184">│</text>
 <text x="62.4" y="184">lockSharedSessions</text>
-<text x="230.4" y="184">│</text>
-<text x="255.6" y="184">│</text>
-<text x="280.8" y="184">indexes:</text>
-<text x="457.2" y="184">│</text>
-<text x="482.4" y="184">│</text>
+<text x="222" y="184">│</text>
+<text x="247.2" y="184">│</text>
+<text x="272.4" y="184">indexes:</text>
+<text x="448.8" y="184">│</text>
+<text x="474" y="184">│</text>
 <text x="12" y="200">│</text>
 <text x="37.2" y="200">│</text>
-<text x="62.4" y="200">(ConcurrentHashMap)</text>
-<text x="230.4" y="200">│</text>
-<text x="255.6" y="200">│</text>
-<text x="280.8" y="200">ArrayList&lt;Index&gt;</text>
-<text x="457.2" y="200">│</text>
-<text x="482.4" y="200">│</text>
+<text x="62.4" y="200">(ConcurrentHashMap)│</text>
+<text x="247.2" y="200">│</text>
+<text x="272.4" y="200">ArrayList&lt;Index&gt;</text>
+<text x="448.8" y="200">│</text>
+<text x="474" y="200">│</text>
 <text x="12" y="216">│</text>
 <text x="37.2" y="216">│</text>
 <text x="222" y="216">│</text>
@@ -79,12 +78,12 @@
 <text x="12" y="232">│</text>
 <text x="37.2" y="232">│</text>
 <text x="62.4" y="232">waitingSessions</text>
-<text x="230.4" y="232">│</text>
-<text x="255.6" y="232">│</text>
-<text x="280.8" y="232">└</text>
-<text x="297.6" y="232">MVSecondaryIndex[]</text>
-<text x="457.2" y="232">│</text>
-<text x="482.4" y="232">│</text>
+<text x="222" y="232">│</text>
+<text x="247.2" y="232">│</text>
+<text x="272.4" y="232">└</text>
+<text x="289.2" y="232">MVSecondaryIndex[]</text>
+<text x="448.8" y="232">│</text>
+<text x="474" y="232">│</text>
 <text x="12" y="248">│</text>
 <text x="37.2" y="248">│</text>
 <text x="62.4" y="248">(FIFO</text>
@@ -103,14 +102,14 @@
 <text x="37.2" y="296">死锁检测:</text>
 <text x="121.2" y="296">DFS</text>
 <text x="154.8" y="296">环路检测</text>
-<text x="482.4" y="296">│</text>
+<text x="474" y="296">│</text>
 <text x="12" y="312">│</text>
 <text x="37.2" y="312">lock()</text>
 <text x="96" y="312">→</text>
 <text x="112.8" y="312">doLock1()</text>
 <text x="196.8" y="312">→</text>
 <text x="213.6" y="312">checkDeadlock()</text>
-<text x="465.6" y="312">│</text>
+<text x="474" y="312">│</text>
 <text x="12" y="328">│</text>
 <text x="474" y="328">│</text>
 <text x="12" y="344">│</text>
@@ -131,7 +130,7 @@
 <text x="87.6" y="392">TransactionMap.put()</text>
 <text x="264" y="392">→</text>
 <text x="280.8" y="392">MVMap.operate()</text>
-<text x="465.6" y="392">│</text>
+<text x="474" y="392">│</text>
 <text x="12" y="408">│</text>
 <text x="54" y="408">→</text>
 <text x="70.8" y="408">secondaryIndex[i].add(session,</text>
@@ -142,6 +141,6 @@
 <text x="87.6" y="424">TransactionMap.put()</text>
 <text x="264" y="424">→</text>
 <text x="280.8" y="424">MVMap.operate()</text>
-<text x="465.6" y="424">│</text>
+<text x="474" y="424">│</text>
 <text x="12" y="440">└──────────────────────────────────────────────────────┘</text>
 </g></svg>

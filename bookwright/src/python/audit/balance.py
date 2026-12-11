@@ -78,7 +78,7 @@ def count_lines(text: str) -> int:
 
 
 def count_figures(text: str) -> int:
-    return len(_mdutil.FIGURE_LINE_RE.findall(text))
+    return len(_mdutil.figure_shapes()["line"].findall(text))
 
 
 def count_source_refs(text: str) -> int:

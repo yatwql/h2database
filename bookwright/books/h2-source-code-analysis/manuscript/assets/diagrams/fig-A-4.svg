@@ -53,9 +53,8 @@
 <text x="87.6" y="280">keys:</text>
 <text x="138" y="280">[10,20,30,42,48]</text>
 <text x="289.2" y="280">│</text>
-<text x="70.8" y="296">│</text>
-<text x="87.6" y="296">values:</text>
-<text x="154.8" y="296">[r10,r20,...,r48]│</text>
+<text x="70.8" y="296">│values:</text>
+<text x="146.4" y="296">[r10,r20,...,r48]│</text>
 <text x="70.8" y="312">└─────────────────────────┘</text>
 <text x="146.4" y="328">▲</text>
 <text x="146.4" y="344">│</text>

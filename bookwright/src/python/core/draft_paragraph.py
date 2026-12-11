@@ -14,7 +14,7 @@ still has to pass the valve.
 
 Usage:
   python core/draft_paragraph.py --weakest --task lead
-  python core/draft_paragraph.py --chapter ch6-3-query-algorithms.md --section '6.15 延展阅读'
+  python core/draft_paragraph.py --chapter ch1-topic.md --section '6.15 延展阅读'
 
 Exit codes: 0 the proposal was written, 1 the reply broke the contract, 2 usage error (no
 target, both targets, no such manuscript, no such section).
@@ -33,6 +33,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _config, _errors, _fsutil, _llm, _llm_contract, _llm_prompts, _mdutil, reader
 
 PACKAGE_RE = re.compile(r"\b(?:[a-z][a-z0-9_]*\.)+([A-Za-z][\w]*)")
+# What a draft can carry back: every `file:line` the chapter cites and every `Class.member`
+# it names, so the contract has something to hold the reply to (`_llm_contract.check`).
+# The prompt names a few of them; the facts carry more, so citing any real one passes.
+ANCHOR_LIMIT = 8
+SYMBOL_LIMIT = 8
+PROMPT_ANCHORS = 3
 
 
 def chapter_facts(lines: list[str], title: str) -> dict:
@@ -40,7 +46,8 @@ def chapter_facts(lines: list[str], title: str) -> dict:
 
     `lines` are the chapter's own lines and `title` its title: the prompt says 本章, so a
     count taken over the file would let a draft quote a number from a chapter it is not
-    about.
+    about. The symbols and coordinates travel as facts too: they are what the reply has to
+    carry one of, so that the paragraph can still be checked after it is written.
     """
     text = "\n".join(lines)
     packages = PACKAGE_RE.findall(text)
@@ -53,7 +60,28 @@ def chapter_facts(lines: list[str], title: str) -> dict:
         "lines": len(lines),
         "title": title,
         "top": top,
+        "symbols": symbols(lines),
+        "anchors": anchors(lines, limit=ANCHOR_LIMIT),
     }
+
+
+def symbols(lines: list[str], limit: int = SYMBOL_LIMIT) -> list[str]:
+    """The `Class.member` names the chapter mentions — what a draft may carry back.
+
+    Taken bare, without the call parenthesis `_mdutil.SYMBOL_RE` matches on: a draft that
+    writes the name as a noun rather than as a call is still pointing at the same method,
+    and the contract asks whether the reply points at it at all.
+    """
+    found: list[str] = []
+    for raw in lines:
+        for match in _mdutil.SYMBOL_RE.finditer(raw):
+            name = f"{match.group(1)}.{match.group(2)}"
+            if name in found:
+                continue
+            found.append(name)
+            if len(found) >= limit:
+                return found
+    return found
 
 
 def anchors(lines: list[str], limit: int = 3) -> list[str]:
@@ -139,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     facts = chapter_facts(block, chapter)
 
     prompt = _llm_prompts.render(args.task, facts)
-    cited = anchors(block)
+    cited = facts["anchors"][:PROMPT_ANCHORS]
     # the gate judges the first sentence's length; say so instead of letting a draft fail
     limit = int(reader.settings()["summary_sentence_chars"])
     instruction = (

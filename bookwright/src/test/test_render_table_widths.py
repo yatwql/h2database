@@ -10,6 +10,8 @@ key/value pair) is left alone.
 
 from __future__ import annotations
 
+import json
+import re
 import unittest
 from importlib import import_module
 from unittest import mock
@@ -21,6 +23,9 @@ TAGS = ("layer:render", "tier:fast")
 _fixture.ensure_tools_path()
 
 BOOK_ROOT = _fixture.BOOK_ROOT
+# the book's style, resolved once: a later case in the same process switches books, and the
+# declaration this case reads must be the one the run started on
+STYLE_PATH = import_module("lib._config").config_path("style.json")
 
 
 class ColumnSharesTest(unittest.TestCase):
@@ -69,6 +74,7 @@ class TableHtmlTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.table_module = import_module("lib._mdtable")
+        cls.config = import_module("lib._config")
 
     def table(self, columns: int) -> list[str]:
         header = "| " + " | ".join(f"列{index}" for index in range(columns)) + " |"
@@ -79,12 +85,116 @@ class TableHtmlTest(unittest.TestCase):
     def test_a_narrow_table_gets_no_strategy(self):
         self.assertEqual(self.table_module.colgroup([["a"], ["b"]]), "")
 
+    def declared_quality(self) -> dict:
+        """The table knobs the book declares, read from its own `style.json`."""
+        with open(STYLE_PATH, encoding="utf-8") as handle:
+            quality = json.load(handle)["quality"]
+        return {
+            key: quality[key]
+            for key in ("table_fixed_from_cols", "table_col_min_pct", "table_col_max_pct")
+            if key in quality
+        }
+
+    def test_the_declared_threshold_gives_a_wider_table_a_colgroup(self):
+        # the threshold is the book's, not the test's: read it from `style.json` and expect
+        # a table one column wider than it to get the strategy it turns on
+        declared = self.declared_quality()
+        self.assertGreater(declared["table_fixed_from_cols"], 0)
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": declared}):
+            low, high, fixed_from = self.table_module.table_knobs()
+            self.assertEqual(fixed_from, declared["table_fixed_from_cols"])
+            columns = [[f"列{index}", "内容" * index] for index in range(fixed_from + 1)]
+            out = self.table_module.colgroup(columns)
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(len(widths), len(columns))
+        self.assertAlmostEqual(sum(widths), 100.0, places=0)
+        self.assertGreaterEqual(min(widths), low - 0.1)
+        self.assertLessEqual(max(widths), high + 0.1)
+
+    def test_a_table_below_the_declared_threshold_is_left_alone(self):
+        _low, _high, fixed_from = self.table_module.table_knobs()
+        just_under = max(1, fixed_from - 1)
+        self.assertEqual(
+            self.table_module.colgroup([[f"列{index}", "内容"] for index in range(just_under)]),
+            "",
+        )
+
+    def test_the_declared_threshold_itself_is_where_the_colgroup_starts(self):
+        """A table of exactly the declared column count is fixed, one fewer is not.
+
+        The count is the book's: moving the threshold is a `style.json` edit, and this
+        case — and the one-column-narrower table it leaves alone — follow it without
+        being edited.
+        """
+        declared = self.declared_quality()
+        fixed_from = declared["table_fixed_from_cols"]
+        self.assertGreater(fixed_from, 1)
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": declared}):
+            low, high, _fixed = self.table_module.table_knobs()
+            at_threshold = [[f"列{index}", "内容" * index] for index in range(fixed_from)]
+            out = self.table_module.colgroup(at_threshold)
+            under = [[f"列{index}", "内容"] for index in range(fixed_from - 1)]
+            self.assertEqual(self.table_module.colgroup(under), "")
+            self.assertEqual(self.table_module.shares_for(under), [])
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(len(widths), fixed_from)
+        self.assertAlmostEqual(sum(widths), 100.0, places=0)
+        self.assertGreaterEqual(min(widths), low - 0.1)
+        self.assertLessEqual(max(widths), high + 0.1)
+
     def test_a_wide_table_gets_proportional_columns_when_asked_for(self):
         quality = {"table_fixed_from_cols": 3}
         with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
             out = self.table_module.colgroup([["列1"], ["列2"], ["列3"], ["列4"]])
         self.assertIn("<colgroup>", out)
         self.assertEqual(out.count("<col "), 4)
+
+    def test_a_four_column_table_is_shared_by_its_content_not_evenly(self):
+        """The widths follow the cells: a column of counts does not take a quarter.
+
+        These are the weights of the widest table in the book (79/79/4/43 columns):
+        two columns of paths, one of hop counts, one of end coordinates. An even split
+        would give the counts a quarter of the column and break every path in two.
+        """
+        columns = [["x" * 79], ["y" * 79], ["跳数"], ["z" * 43]]
+        shares = self.table_module.column_shares(columns, 8, 45)
+        self.assertEqual(shares, [36.0, 36.0, 8.0, 20.0])
+        self.assertAlmostEqual(sum(shares), 100.0, places=1)
+        self.assertLess(shares[2], shares[3])
+        self.assertLess(shares[3], shares[0])
+
+    def test_a_column_the_ceiling_holds_leaves_the_rest_to_the_weights(self):
+        """The ceiling comes first, and the columns still free keep their proportions.
+
+        Without the freeze the capped column would tilt the whole table towards an even
+        split — which is what gave a column of counts a quarter of the page.
+        """
+        columns = [["a" * 60], ["b" * 30], ["c" * 20]]
+        shares = self.table_module.column_shares(columns, 8, 45)
+        self.assertEqual(shares, [45.0, 33.0, 22.0])
+        self.assertAlmostEqual(shares[1] / shares[2], 30 / 20, places=1)
+        self.assertAlmostEqual(sum(shares), 100.0, places=1)
+
+    def test_the_colgroup_carries_the_shares_the_content_asked_for(self):
+        """The numbers in `<colgroup>` are the measured ones, not a browser default.
+
+        `<colgroup>` on its own only hints: the renderer writes `table-layout: fixed`
+        beside it (`render/to_html.py`), and that is what makes these the column widths.
+        """
+        quality = {"table_fixed_from_cols": 3, "table_col_min_pct": 8, "table_col_max_pct": 45}
+        columns = [["x" * 79], ["y" * 79], ["跳数"], ["z" * 43]]
+        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
+            out = self.table_module.colgroup(columns)
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(widths, self.table_module.column_shares(columns, 8, 45))
+        self.assertEqual(len(widths), 4)
+
+    def test_a_table_without_a_colgroup_has_no_share_to_be_held_to(self):
+        with mock.patch.object(
+            self.table_module._config, "STYLE_POLICY", {"quality": {"table_fixed_from_cols": 5}}
+        ):
+            self.assertEqual(self.table_module.shares_for([["a"], ["b"], ["c"]]), [])
+            self.assertEqual(self.table_module.colgroup([["a"], ["b"], ["c"]]), "")
 
     def test_the_strategy_is_off_until_a_book_asks_for_it(self):
         # the page count it costs has to be measured by the book before it is switched on

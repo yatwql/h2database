@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Terminology, spacing and heading rules from style.json [style_rules].
+"""Terminology, spacing, heading and punctuation rules.
 
-Rules (all opt-in via config):
+Rules (opt-in via style.json [style_rules], except the last one):
   TERM      the same concept must use the preferred spelling (synonym map)
   LINK      link text must be descriptive (no "点击这里/这里/链接")
   HEADING   headings carry no trailing punctuation and are not bare labels
@@ -9,6 +9,8 @@ Rules (all opt-in via config):
   LIST      list items end consistently (all with 。 or all without)
   PARA      paragraphs stay under max_paragraph_chars (and over min_paragraph_chars,
             when the book sets one: a one-line paragraph is usually a fragment)
+  PUNCT     two sentence marks in a row (`：。`, `。。`, `。；`, `。！`); not a wording
+            choice, so it needs no entry: no Chinese sentence is written that way in any book
 
 Usage:
   python style_rules.py
@@ -25,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
 HEADING_RE = _mdutil.HEADING_LINE_RE
@@ -33,10 +35,14 @@ LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 CJK = r"\u4e00-\u9fff"
 CJK_LATIN_RE = re.compile(rf"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+(.*)$")
-# Chinese typography keeps these tight: 第3章 / 图 6-12 / §6.2 / 附录 A
+# Chinese typography keeps these tight: 第3章 / 图 X-Y / §6.2 / 附录 A
 CJK_IDIOM_RE = re.compile(
     r"第\d+[章节题条个张]|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|§\d+(\.\d+)*|附录 [A-Z]"
 )
+
+# The PUNCT rule — two sentence marks in a row — is `lib.write_checks`'s: a batch rewrite
+# is the step that leaves `：。` behind, and it has to be able to refuse one before the file
+# is written. This gate reads the same function, so a rewrite and a gate give one answer.
 
 
 def files() -> list[str]:
@@ -77,9 +83,9 @@ def _paragraph_findings(lines: list[str]) -> list[str]:
     """Paragraphs outside the configured character range.
 
     `min_paragraph_chars` is off by default and a book turns it on to say what a fragment
-    is for it: a paragraph of one short sentence — 「如图 4-28 所示。」 — reads as filler,
+    is for it: a paragraph of one short sentence — 「如图 X-Y 所示。」 — reads as filler,
     and the only moment that is cheap to notice is while writing, not after the audit
-    finds the same shape 271 times.
+    finds the same shape in the hundreds.
     """
     limit = RULES.get("max_paragraph_chars")
     lowest = RULES.get("min_paragraph_chars")
@@ -125,6 +131,9 @@ def check_file(path: str) -> list[dict]:
 
         for kind, detail in _line_findings(stripped, terminology, banned_links):
             note(lineno, kind, detail)
+        if write_checks.prose_line(stripped):
+            for kind, detail in write_checks.punctuation_marks(stripped):
+                note(lineno, kind, detail)
 
         item = LIST_ITEM_RE.match(stripped)
         if item:

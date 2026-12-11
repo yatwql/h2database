@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="646" height="504" viewBox="0 0 646 504">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="637" height="504" viewBox="0 0 637 504">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="180" y="24">┌─────────────────────────────────────┐</text>
 <text x="180" y="40">│</text>
 <text x="264" y="40">CacheLongKeyLIRS</text>
-<text x="507.6" y="40">│</text>
+<text x="499.2" y="40">│</text>
 <text x="180" y="56">│</text>
 <text x="264" y="56">(org.h2.mvstore.cache)</text>
-<text x="516" y="56">│</text>
+<text x="499.2" y="56">│</text>
 <text x="180" y="72">└──────────────────┬──────────────────┘</text>
 <text x="339.6" y="88">│</text>
 <text x="129.6" y="104">┌────────────────────────┼────────────────────────┐</text>
@@ -34,7 +34,7 @@
 <text x="465.6" y="168">PR</text>
 <text x="490.8" y="168">Queue</text>
 <text x="541.2" y="168">(招募)</text>
-<text x="625.2" y="168">│</text>
+<text x="616.8" y="168">│</text>
 <text x="37.2" y="184">│</text>
 <text x="62.4" y="184">┌──────────────┐</text>
 <text x="213.6" y="184">│</text>
@@ -61,8 +61,8 @@
 <text x="465.6" y="200">│</text>
 <text x="490.8" y="200">E</text>
 <text x="507.6" y="200">(PR)</text>
-<text x="583.2" y="200">│</text>
-<text x="608.4" y="200">│</text>
+<text x="591.6" y="200">│</text>
+<text x="616.8" y="200">│</text>
 <text x="37.2" y="216">│</text>
 <text x="62.4" y="216">│</text>
 <text x="87.6" y="216">B</text>
@@ -79,8 +79,8 @@
 <text x="465.6" y="216">│</text>
 <text x="490.8" y="216">F</text>
 <text x="507.6" y="216">(PR)</text>
-<text x="583.2" y="216">│</text>
-<text x="608.4" y="216">│</text>
+<text x="591.6" y="216">│</text>
+<text x="616.8" y="216">│</text>
 <text x="37.2" y="232">│</text>
 <text x="62.4" y="232">│</text>
 <text x="87.6" y="232">C</text>
@@ -97,8 +97,8 @@
 <text x="465.6" y="232">│</text>
 <text x="490.8" y="232">G</text>
 <text x="507.6" y="232">(PR)</text>
-<text x="583.2" y="232">│</text>
-<text x="608.4" y="232">│</text>
+<text x="591.6" y="232">│</text>
+<text x="616.8" y="232">│</text>
 <text x="37.2" y="248">│</text>
 <text x="62.4" y="248">│</text>
 <text x="87.6" y="248">D</text>
@@ -115,8 +115,8 @@
 <text x="465.6" y="248">│</text>
 <text x="490.8" y="248">H</text>
 <text x="507.6" y="248">(PR)</text>
-<text x="583.2" y="248">│</text>
-<text x="608.4" y="248">│</text>
+<text x="591.6" y="248">│</text>
+<text x="616.8" y="248">│</text>
 <text x="37.2" y="264">│</text>
 <text x="62.4" y="264">└──────────────┘</text>
 <text x="213.6" y="264">│</text>
@@ -130,16 +130,16 @@
 <text x="62.4" y="280">栈底</text>
 <text x="104.4" y="280">→</text>
 <text x="121.2" y="280">最近访问</text>
-<text x="222" y="280">│</text>
-<text x="247.2" y="280">│</text>
-<text x="272.4" y="280">队尾</text>
-<text x="314.4" y="280">→</text>
-<text x="331.2" y="280">最旧</text>
-<text x="423.6" y="280">│</text>
-<text x="448.8" y="280">│</text>
-<text x="474" y="280">招募池</text>
-<text x="532.8" y="280">→</text>
-<text x="549.6" y="280">候补</text>
+<text x="213.6" y="280">│</text>
+<text x="238.8" y="280">│</text>
+<text x="264" y="280">队尾</text>
+<text x="306" y="280">→</text>
+<text x="322.8" y="280">最旧</text>
+<text x="415.2" y="280">│</text>
+<text x="440.4" y="280">│</text>
+<text x="465.6" y="280">招募池</text>
+<text x="524.4" y="280">→</text>
+<text x="541.2" y="280">候补</text>
 <text x="616.8" y="280">│</text>
 <text x="37.2" y="296">└────────────────────┘</text>
 <text x="238.8" y="296">└────────────────────┘</text>

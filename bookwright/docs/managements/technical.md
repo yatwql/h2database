@@ -1,7 +1,7 @@
 # 技术设计
 
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
-> 版本：v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
+> 版本：v0.8
 > 定位：**系统怎么划分与约束**——分层、依赖矩阵、配置合并、关键决策、扩展点；
 > 不写使用步骤（看 `docs/manuals/`），也不写写作规则（看 `../manuals/how-to-write.md`）。
 
@@ -94,7 +94,7 @@
 
 | 约束 | 含义 | 机检 |
 | --- | --- | --- |
-| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的夹具可以带书形状的值（模拟包名、类名、片段），那是 mock 数据，按 `test_` 前缀与 `TEST_` 常量命名、只在用例里使用；`check_architecture.py` 的 `book_vocabulary` 只扫 `src/python`，夹具不受此限 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
+| 不依赖具体书籍 | 书名、章节名、术语、案例、图注词表、提示词表一律只存在于 `books/<书标识>/meta/`、`data/config/`、`data/language/`；代码里出现本书专有词即为违规。**测试不是代码**：`src/test` 里的用例可以写本书专名，它们是夹具 | `check_architecture.py` 的 `book_vocabulary` 检查：词表由书在 `base.json [toolchain]` 声明，命中即报 |
 | 不依赖具体源码仓库 | 仓库路径、包前缀、语言与后缀只从 `[sources]` 读；新增一门语言＝一个适配器 + 注册表一行；坐标形状按 `sources.suffixes` 现建 | 路径字面量检查 + 依赖矩阵 + 坐标形状单一实现（`lib/_mdutil.source_ref_re`）+ 两张后缀表（`lib/_defaults/base.json`、`core/scaffold.py`）与适配器注册表的一致性测试（`test_source_suffix_registry.py`，注册新适配器即红） |
 
 判据的取向是「换一本就换配置」：书级内容缺失时按「未配置」处理并报告，不静默套用另一本书的东西；
@@ -227,6 +227,8 @@
   一律经这个读取方解析，不再自己拼 `docs/`——拼一次就等于多一个「文档在哪」的答案。
 - 归档与报告：`base.json [archive]` 的 `dir`、`retention_days`（默认 45 天，读 `archive.settings()`）；
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
+
+临时目录的保留期：`base.json [tmp]` 的 `retention_days`（缺省取 `[archive].retention_days`，读 `lib/_fsutil.tmp_retention_days()`）。构建开始时由 `_run_steps` 调 `expire_scratch()` 清 `books/<书标识>/tmp/` 与树级 `data/tmp/`：只删普通文件与本次清空的目录，`dist/`／`state/`／手稿／`cache/` 不在其列，符号链接不跟随；`weld` 这类按摘要复用的缓存在读取时续命，避免删掉还在用的条目。
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
   后者还有一层棘轮——`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入；记录值之上还留一条噪声带 `pdf_cjk_spacing_tolerance`（绝对份额），因为该比值是对整份文件的读数，分页重排本身就会挪动它，带内只标注「噪聲帶內」不判红。
@@ -238,8 +240,7 @@
 
 ### 3.3 语言与模板
 
-`data/language/zh.json` 提供章节骨架名与练习提示语，`_config.language()` 负责读取；
-语种由 `BOOK_LANGUAGE` 环境变量或配置决定。模板（章节引言、深读要点）放在
+`data/language/zh.json` 提供章节骨架名、练习提示语与**图号标签**（`figures`：图注/引用里的`图`、可接受的分隔符、引用标签），`_config.language()` 负责读取；语种由 `BOOK_LANGUAGE` 环境变量或配置决定。`lib/_mdutil.figure_patterns()` 由这份声明拼出图注/前缀/引用的正则，纯函数、可单测；模块级常量在导入时按当时的书解析一次，换语种需要重载该模块（夹具与命令行都是这样做的）。模板（章节引言、深读要点）放在
 `data/templates/templates.toml`，占位符由渲染层填充，模板本身不含判定逻辑。其中的 `[tokens]` 表放
 **整段通稿**（致谢的工具署名、文末免责声明）：手稿只留 `{{ack_toolchain}}` 这类令牌，
 `lib/_facts.template_facts()` 在合并时把文字填回去，段内的 `{tool}`／`{tool_zh}` 取自 `lib/_version.py`——
@@ -383,8 +384,9 @@
 | `to_pdf.py` | HTML → PDF | 无头浏览器渲染；随后用 pypdf 写入大纲 |
 | `pdf_split.py` | HTML → PDF | 按 H1 逐章渲染再合并（每章 1:1，不受整页 fit-to-scale 影响）；marker 注入、大纲条目与 gs 压缩的唯一入口 |
 | `pdf_metrics.py` | PDF | 版式测量：正文字号、行距、每页行数/字符数（ 80 页抽样，不做全本提取）、比对与标定 |
-| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
+| `verify_pdf.py` | PDF 交付校验 | 只读；判 A4/旋转/字体嵌入/密度/文本层，以及文字层里是否还留着构建用的标题标记（`MARKER`），并比 `books/<书标识>/baselines/pdf-fonts.json` 里按版别记下的字体集（`FONT_SWAP`）。字体集变了只提醒：是否允许 gs 重画页面取决于字体程序能否重建 `/ToUnicode`，所以提醒里直接给「打开开关跑一次、看 `TEXT_LAYER` 与修复映射条数」的动作；`--record-fonts` 记录当前字体集 |
 | `pdf_size.py` | PDF | 唯一的体积步骤：pikepdf（qpdf 绑定，无需外部二进制）只重写结构（对象流 / xref 流 / 内容流再 deflate），不动字体程序与页面内容；「更小且页数不变」才替换，缺模块时报告而未改写（开关 `pdf_shrink`） |
+| `pdf_marker_text.py` | PDF | 大纲与印刷目录链接写完后，把 `__hdr_N__`／`__CONTENT__` 从每页文字层里剥掉：按 `/ToUnicode` 解码文字串（解析器只有 `pdf_font_map.cmap_text` 一处），marker 的码点换成该字体的空格码（保字宽，后续字形不位移），无空格码则删除；无 `/ToUnicode` 的字体保持原样并计数。幂等，无 marker 的文件不改写 |
 | `pdf_toc_links.py` | PDF | 按目录条目与大纲的**位置对应关系**补链接注释，不靠标题文本匹配；由 `to_pdf.py` 在同一个进程里调用，只写链接、不压缩（压缩归管线末尾的那一次） |
 | `pdf_font_map.py` / `pdf_font_plan.py` / `pdf_font_program.py` / `pdf_font_merge.py` | 分卷 PDF + 合并后的 PDF | 采集期记下每份分卷每个码位画的是什么字形（轮廓摘要）、宽度与字符；合并期按「轮廓 + 宽度 + 字符」取并集、给每面焊一份程序（字形字节从分卷自己的程序里搬，不重新子集化），并改写每页内容流与 `/W`、`/CIDToGIDMap`、`/ToUnicode`。焊好的程序按「各分卷程序摘要 + 模板摘要」做键存在 `books/<书标识>/tmp/weld/`，命中即取回、失配则重焊写回（`BOOK_WELD_CACHE=0` 强制重焊）；缓存坏掉（不像 sfnt）按没命中处理。只在「页数不变 + 逐页文本逐字符相同 + 更小」时替换（判据 `adoption_problem()`），否则留原样并报告原因（开关 `pdf_font_merge`，缺省关）。逐页文本的「之前」取自分卷渲染时已读的那份页文本（合并只搬页面对象，读回同一串），「之后」只对改写稿抽一次——那是改写没动字符的证据。码位 0x20 只给 `/ToUnicode` 是空格的字符：面的字符集里没有空格时，阅读器把「空格码」回落成 `0x20` 并按自己的空格宽而非 `/W` 计宽该字形，逐字定位的文本就会在字后被补一个空格；其余字形跳过该码，程序里留 `.notdef` 占位 |
 | `toc_pages.py` | HTML | 把印刷目录的页码写回 `#toc-page-nav`：按锚点精确替换，写盘前自检 `#content` 不变、标签成对，不满足即放弃 |
@@ -445,7 +447,12 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
   可读下限 `layout_body_min_ratio`：推导出的字号不低于「同一张纸按区间最长行能给出的字号」
   的这个比例；它抬升字号，但不得把栏宽推出纸面——两者冲突时纸面优先，冲突由度量诊断报告
   代码：ascii_max_cols × 等宽步距 × 字号 ≤ 可印宽度 → 印刷代码字号
-        低于可读下限则改换行（layout_print_wrap）
+        低于可读下限则改换行（layout_print_wrap），或按块自缩到与栏宽相等
+        （layout_print_fit_blocks：超宽的那一块交给 @media print 的 --print-fit；
+        清单按字形量，框线与 CJK 是一个 em，ASCII 是一个等宽步距；表还要额外交出
+        每列的单元格左右内边距与边框——它们是固定像素、不随字号缩小，从
+        render/html_shell.py 的 TABLE_CELL_* 常量读进算式）；缩到
+        layout_print_code_min_px 就封底，仍超宽的那一块在构建日志里点名报出
 ```
 
 没有一个是手填的：改字号、改字数、换纸张都只改一个入参，其余跟着走。`em` 是字体自己的单位，
@@ -480,9 +487,10 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 结构 | `structure.py` | 章节齐全、标题层级连续、图号唯一、围栏配对、合并稿行数一致、TOC 与标题一一对应 |
 | 体量 | `content_volume.py`、`balance.py` | 逐章字节/行数下限、手稿总量、交付页数与体积下限；章间体量分布 |
 | 引用 | `links.py`、`crossrefs.py`、`figures.py`、`index_xrefs.py` | 相对链接与锚点可解析、章间互引真实存在、图号引用可解析、索引条目指向真实章节 |
-| 事实 | `source_refs.py`、`content_depth.py` | 源码坐标可解析（扫描面含章节与附录）、代码摘录与源码一致、前向引用需点名主责章节 |
+| 事实 | `source_refs.py`、`content_depth.py`、`code_density.py` | 源码坐标可解析（扫描面含章节与附录）、代码摘录与源码一致（摘录头可写行号区间或方法名，方法头按方法体逐段比对）、每章的符号/坐标密度不低于记录值且代码块占比不超上限、前向引用需点名主责章节 |
 | 形态 | `captions.py`、`figure_clusters.py`、`diagrams.py`、`style_rules.py`、`style.py`、`exercises.py`、`smart.py`、`readability.py`、`style_schema.py` | 图注结构、图簇桥接、ASCII 图宽度与行尾、术语与排版规则、章末练习结构、图表覆盖密度、可读性、配置结构 |
 | 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
+| 产物 | `pdf_part_scale.py` | 每一章的分片在交付 PDF 里被印到多小：读数从产物自己的页面变换量出（不是渲染前的预测），低于 `[toolchain] pdf_part_scale_min` 且不在逐文件基线里即失败；状态文件与当前 PDF 的 `size`/`mtime` 不符时整条不判并说明 |
 | 读者 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用/术语首现/段落单一主题/前置知识），只报数 |
 | 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量 |
 | 起草 | `core/draft_paragraph.py` | 按读者侧读数挑章，把事实交给模型，回稿过契约后写成提案（不写手稿） |
@@ -507,10 +515,10 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `manuscript/diagram_assets.py` 只保留 CLI 与调度——用 `--gate` 一次跑完，归 content 类别，
 工具链 CI 不读这本书的手稿。
 
-**文件长度的保留理由**（越 700 行提醒线但不再拆的三个，其余按台账拆分）：
+**文件长度的保留理由**（越 700 行提醒线但不再拆的五个，其余按台账拆分）：
 `lib/_config.py` 是配置的唯一入口——书的标识、路径、阈值、语言包都从这一处解析，拆开会让“配置从哪来”出现第二个答案；
 `audit/doc_drift.py` 是一张规则表加一个比对循环，行数来自条目数量而不是逻辑分支，拆表反而把同一规则分到两处；
-`render/verify_pdf.py` 的每一项校验都要读同一份 PDF 与同一份 HTML，拆文件会把这两次昂贵的读取复制成多次；`render/to_html.py` 是单趟 markdown 走查，块、表格、图与内联代码共用一个游标与一段状态。
+`render/verify_pdf.py` 的每一项校验都要读同一份 PDF 与同一份 HTML，拆文件会把这两次昂贵的读取复制成多次；`render/to_html.py` 是单趟 markdown 走查，块、表格、图与内联代码共用一个游标与一段状态；`manuscript/diagram_assets.py` 里围栏定位、两种形态的写法与批处理编排围着同一个 `item` 转，拆开就要把定位结论再过一次手；拆分方向登记在台账的「文件膨胀」表里。
 
 **基线机制**：可枚举的存量问题允许登记（`books/<书标识>/baselines/*.json`），登记项不判失败，
 但同类别的新问题必须失败；登记项消失时报告 `stale`，提示收缩。基线键按内容而非
@@ -605,6 +613,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围） |
 | C-11 | 文档引用的路径、脚本、版本必须与仓库一致 | 文档漂移比缺文档更有害 | `doc_drift`、`version_consistency` |
 | C-12 | 编排层每个判定步骤（`verify` 组）都要在质量清单登记；清单点名的脚本必须在编排层接线 | 未登记的判据等于不存在；build/deliver/report 组是流水线位置，不占质量表 | `gate_trace` |
+| C-13 | 注释与 docstring 不得点出被分析源码树的文件名（后缀取自 `[sources]`，只算书声明的语种） | 一句话只对一棵树成立，换一本书就是错的；注释既不进标识符检查也不进词表检查 | `check_architecture` 的 `source_file_problems`（`ingest/languages/` 的适配器除外；仓库自己持有的同名文件不算） |
 
 ## 6. 关键设计决策
 
@@ -632,7 +641,8 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | `data/snapshots/<书 slug>/<日期>-<标签>/` | `manifest.json`（身份段：书/源树/工具/语种 + 逐文件字节/行数/哈希 + `companions` 与 `batch`）+ 只读正文；`batch` 记手稿摘要与合并稿摘要，两半靠它证明出自同一次构建，`verify` 会重算并拒绝指向另一批的伙伴；体积事实直接从它读，不再另存账本 | 只读；`snapshot.py verify` 校验（含 `companions` 的双向记录），`diff` 跨书默认拒绝 |
 | `logs/check-<档位>-<YYYY-MM-DD>.{log,jsonl}` | 当天的运行日记（每次追加一段带表头的输出）与同名摘要行（`git{commit,dirty}`、每步 `argv`、pytest 计数、`log_offset/log_len`） | 按 `logging.retention_days` 整日清理 |
 | `books/<书标识>/baselines/perf.json` | 评审过的耗时下限：逐步与总计中位数 + `reviewed{by,at,commit,reason,runs}`；`logs/perf-history.jsonl` 只做滚动窗口（`style.json [quality].perf_history_runs`，默认 200） | `perf_baseline.py --update-baseline` 固化 |
-| `dist/pdf-font-merge.json` | 字体焊接的判决：逐版 PDF 的「是否生效 / 原因 / 用到的 Type3 码位」。`render/pdf_font_merge.record()` 每跑一遍（开关关闭时也一样）写在自己那份 PDF 旁边，`lib/_stages.weld_lines()` 读它在产物块里打印「焊接：…」一行——焊接跑在渲染步骤里，而产物块在 `lib`，`lib` 又不 import 渲染器，所以判决只能以文件跨层，不做第二次判断 | 同一版 PDF 每次交付重写自己那一条，旧条目留着（读取时按产物名取）；删 `dist/` 即清 |
+| `books/<书标识>/state/pdf-part-scale.json` | 逐版 PDF 里每个 chapter part 被印到多小：`name`/`scale`/`percent`/`pages`/`measured_from`（量自页面变换，不是 DOM 探针的预判），外加该 PDF 的 `size`/`mtime_ns` 指纹。`render/pdf_split.record_part_scales()` 每渲染一版写一条，`lib/_stages.scale_lines()` 拿它在产物块印「缩放：…」一行，`audit/pdf_part_scale.py` 拿它判下界——渲染器与 `lib` 都不能互相 import | 同一版每次渲染重写自己那一条（`lib/_stages.restamp_part_scales()` 在最后一个写入者处重打指纹）；常驻可再生，删掉只丢下一次判据的输入 |
+| `books/<书标识>/state/pdf-font-merge.json` | 字体焊接的判决：逐版 PDF 的「是否生效 / 原因 / 用到的 Type3 码位」，外加该 PDF 的 `size`/`mtime_ns` 指纹。`render/pdf_font_merge.record()` 每跑一遍（开关关闭时也一样）写进 `_config.state_path()`，`lib/_stages.weld_lines()` 读它在产物块里打印「焊接：…」一行——焊接跑在渲染步骤里，而产物块在 `lib`，`lib` 又不 import 渲染器，所以判决只能以文件跨层，不做第二次判断。它是证据不是交付物，所以不进 `dist/` | 同一版 PDF 每次交付重写自己那一条，旧条目留着（读取时按产物名取）；常驻可再生，删掉只丢那一行解释 |
 
 ```text
   可随时重建 ──► books/<书标识>/state/*、books/<书标识>/cache/*、dist/*、logs/*、test-reports/*
@@ -642,8 +652,20 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 
 这条分界的用处只有一个：删 `dist/` 与 `books/<书标识>/cache/` 永远是安全的；动 `books/<书标识>/baselines/` 必须有人署名。
 
+信封里的 `gate` 是这道基线属于哪道门禁。一道门禁有两个读数时写 `gate.reading`：
+`readability.warnings`（框闭合告警）与 `readability.edge_alignment`（墙列）是两个文件，
+`content_contract.figure_refs` 与 `content_contract.figure_citations` 也是；`(gate, reading)` 在
+目录里唯一，由 `manuscript/baselines.py --check` 断言。同一个量被两个文件记录且方向不同
+（交付页数与字节：`content-volume` 判下限、`stability` 判容差带）时不合并——下限只该单向、
+容差带只该对称——`--check` 只把它列出来，不判红。文件名与门禁名不同的几个走
+`base.json [baselines]` 那张旧文件名回退表，表里没有的门禁回落 `<门禁名>.json`。
+
 体积基线的严格度由 `base.json [toolchain] content_profile` 决定：`baseline` 严格、
 `rewrite` 严格但允许评审后重设、`cold-start` 仅提示（尚无存量可保护）。
+
+`stability.json` 的 `chars`／`cjk` 是逐字符读数：HTML／EPUB 对渲染后的全文本计数，围栏里的图与
+代码块也算在内，所以一批图落地就会推动这两项——体积确实变大了，不是量错；要判「正文是否变长」，
+另看 `lib/metrics.py` 的 `markdown()` 给出的 `prose_chars`（只含围栏外的正文行），不改这两项的定义。
 
 ## 8. 扩展点
 

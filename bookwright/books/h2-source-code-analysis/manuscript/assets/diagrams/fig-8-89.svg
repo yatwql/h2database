@@ -7,7 +7,7 @@
 <text x="54" y="56">查询模式</text>
 <text x="297.6" y="56">推荐索引策略</text>
 <text x="490.8" y="56">覆盖列</text>
-<text x="608.4" y="56">│</text>
+<text x="616.8" y="56">│</text>
 <text x="28.8" y="72">├─────────────────────────────────────────────────────────────────────┤</text>
 <text x="28.8" y="88">│</text>
 <text x="54" y="88">WHERE</text>
@@ -16,7 +16,7 @@
 <text x="138" y="88">1</text>
 <text x="297.6" y="88">INDEX(a)</text>
 <text x="490.8" y="88">a</text>
-<text x="600" y="88">│</text>
+<text x="616.8" y="88">│</text>
 <text x="28.8" y="104">│</text>
 <text x="54" y="104">WHERE</text>
 <text x="104.4" y="104">a</text>
@@ -30,7 +30,7 @@
 <text x="364.8" y="104">b)</text>
 <text x="482.4" y="104">a,</text>
 <text x="507.6" y="104">b</text>
-<text x="600" y="104">│</text>
+<text x="616.8" y="104">│</text>
 <text x="28.8" y="120">│</text>
 <text x="54" y="120">WHERE</text>
 <text x="104.4" y="120">a</text>
@@ -43,7 +43,7 @@
 <text x="364.8" y="120">c)</text>
 <text x="482.4" y="120">a,</text>
 <text x="507.6" y="120">c</text>
-<text x="600" y="120">│</text>
+<text x="616.8" y="120">│</text>
 <text x="28.8" y="136">│</text>
 <text x="54" y="136">WHERE</text>
 <text x="104.4" y="136">a</text>
@@ -56,7 +56,7 @@
 <text x="364.8" y="136">b)</text>
 <text x="482.4" y="136">a,</text>
 <text x="507.6" y="136">b</text>
-<text x="600" y="136">│</text>
+<text x="616.8" y="136">│</text>
 <text x="28.8" y="152">│</text>
 <text x="54" y="152">WHERE</text>
 <text x="104.4" y="152">a</text>
@@ -70,7 +70,7 @@
 <text x="364.8" y="152">b)</text>
 <text x="482.4" y="152">a,</text>
 <text x="507.6" y="152">b</text>
-<text x="600" y="152">│</text>
+<text x="616.8" y="152">│</text>
 <text x="28.8" y="168">│</text>
 <text x="54" y="168">WHERE</text>
 <text x="104.4" y="168">a</text>
@@ -78,7 +78,7 @@
 <text x="163.2" y="168">'pre%'</text>
 <text x="297.6" y="168">INDEX(a)</text>
 <text x="490.8" y="168">a</text>
-<text x="608.4" y="168">│</text>
+<text x="616.8" y="168">│</text>
 <text x="28.8" y="184">│</text>
 <text x="54" y="184">JOIN</text>
 <text x="96" y="184">t</text>
@@ -91,7 +91,7 @@
 <text x="398.4" y="184">t</text>
 <text x="415.2" y="184">表)</text>
 <text x="482.4" y="184">a</text>
-<text x="600" y="184">│</text>
+<text x="616.8" y="184">│</text>
 <text x="28.8" y="200">│</text>
 <text x="54" y="200">SELECT</text>
 <text x="112.8" y="200">a,</text>
@@ -105,7 +105,7 @@
 <text x="482.4" y="200">a,</text>
 <text x="507.6" y="200">b</text>
 <text x="524.4" y="200">(覆盖)</text>
-<text x="600" y="200">│</text>
+<text x="616.8" y="200">│</text>
 <text x="28.8" y="216">└─────────────────────────────────────────────────────────────────────┘</text>
 <text x="213.6" y="232">│</text>
 <text x="28.8" y="248">反模式</text>

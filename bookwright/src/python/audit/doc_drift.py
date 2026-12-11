@@ -103,6 +103,8 @@ def _plan_topic_findings(topic: str, name: str) -> list[tuple[str, str]]:
     if "plan.md" not in files:
         out.append((topic, f"{name}: 缺少 plan.md（实施计划）"))
     for entry in files:
+        if entry in PLAN_ALLOWED_FILES:
+            continue
         stem = entry[:-3] if entry.endswith(".md") else entry
         if PLAN_NUMBERED_RE.search(stem) or not PLAN_SLUG_RE.match(stem):
             out.append(
@@ -111,7 +113,7 @@ def _plan_topic_findings(topic: str, name: str) -> list[tuple[str, str]]:
                     f"{name}/{entry}: 文件名用小写连字符的语义名，不用编号",
                 )
             )
-        elif entry.endswith(".md") and entry not in PLAN_ALLOWED_FILES:
+        elif entry.endswith(".md"):
             out.append(
                 (
                     os.path.join(topic, entry),
@@ -125,7 +127,7 @@ def check_plan_tree(book_root: str | None = None) -> list[dict]:
     """Iteration designs live under docs/plan/<topic>/ with semantic names.
 
     The tracker number is a key in `plan.md`, not a file name: a directory called
-    `plan-6` says which ticket it belongs to but nothing about what it argues, and
+    the ticket number says which item it belongs to but nothing about what it argues, and
     it stops being findable the moment the ticket closes. Every topic is one
     directory whose name is a lowercase hyphenated slug of the subject, holding
     `design.md` and/or `plan.md`. A `review-findings.md` item that needs detail

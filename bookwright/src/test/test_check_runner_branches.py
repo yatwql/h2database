@@ -714,5 +714,72 @@ class RunnerEdgeBranchesTest(unittest.TestCase):
         self.assertIn("--mode", done.stdout)
 
 
+class AutoModeTest(unittest.TestCase):
+    """What a push costs: the widest tier its change set justifies, and no wider."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.runner = _fixture.load_module(self.root, "check_runner")
+
+    def fragment(self, domain: str) -> str:
+        for prefix, name in self.runner.domain_rows():
+            if name == domain:
+                return prefix + "x.md"
+        raise AssertionError(f"no prefix for {domain}")
+
+    def pick(self, *paths: str) -> str:
+        with (
+            mock.patch.object(self.runner, "pushed_files", return_value=list(paths)),
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+        ):
+            return self.runner.auto_mode()
+
+    def test_one_domain_picks_its_own_tier(self):
+        expected = {
+            "docs": "docs",
+            "manuscript": "manuscript",
+            "config": "config",
+            "tests": "tests",
+            "code": "p0",
+        }
+        for domain, mode in expected.items():
+            self.assertEqual(self.pick(self.fragment(domain)), mode, domain)
+
+    def test_a_manuscript_edit_does_not_pull_the_toolchain_suite(self):
+        # the case that made this table necessary: prose is judged by the content gates,
+        # and the unit suite says nothing about a paragraph
+        mode = self.pick(self.fragment("manuscript"))
+        self.assertNotIn("tests", self.runner.MODES[mode][1])
+
+    def test_the_toolchains_own_front_door_is_documentation(self):
+        """A paragraph in CLAUDE.md cannot break the suite; it used to pay for it."""
+        root = os.path.relpath(
+            self.runner._config.TOOLCHAIN_ROOT, self.runner.repo_root()
+        ).replace(os.sep, "/")
+        for name in ("CLAUDE.md", "README.md"):
+            self.assertEqual(self.pick(root + "/" + name), "docs", name)
+
+    def test_a_mixed_change_set_falls_back_to_the_merge_gate(self):
+        self.assertEqual(self.pick(self.fragment("docs"), self.fragment("code")), "p1")
+
+    def test_infrastructure_and_the_unknown_fall_back_to_the_merge_gate(self):
+        self.assertEqual(self.pick(".github/workflows/bookwright.yml"), "p1")
+        self.assertEqual(self.pick(), "p1")
+
+    def test_auto_resolves_to_a_real_mode(self):
+        with (
+            mock.patch.object(self.runner, "pushed_files", return_value=[]),
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+        ):
+            self.assertEqual(self.runner.resolve_mode("auto"), "p1")
+
+    def test_an_unknown_mode_names_the_ones_that_exist(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.runner.resolve_mode("nope")
+        self.assertIn("manuscript", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

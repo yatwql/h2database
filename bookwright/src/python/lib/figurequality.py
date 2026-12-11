@@ -21,14 +21,17 @@ import re
 
 from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, svgfigures
 
-# The caption line, then the image reference, then the marker, then the fence. Both
-# the marker and the fence are required: a picture with no ASCII source cannot be
-# regenerated, and an unmarked fence is a figure the merge would keep as text anyway.
+# The caption line, then the image reference, then the marker, then the fence, adjacent.
+# Both the marker and the fence are required. This is the shape `--plan` measures a
+# redraw of, one caption standing next to one fence — not who owns which drawing, which
+# is `pairs()` and `_mdfigures.owned_fence`. The fence language comes from
+# `_mdfigures.FIGURE_FENCE`, the constant ownership and the form switch read: a caption
+# over any other fence owns a listing, not a drawing.
 PAIR_RE = re.compile(
     r"\*\*(图 [0-9A-Z][0-9-]*):(?P<title>[^\n]*)\*\*[ \t]*\n+"
     r"(?:!\[[^\]]*\]\((?P<asset>[^)]+)\)[ \t]*\n+"
     r"<!-- ascii-fallback -->[ \t]*\n+)?"
-    r"```text\n(?P<body>.*?)```",
+    rf"```{_mdfigures.FIGURE_FENCE}\n(?P<body>.*?)```",
     re.S,
 )
 
@@ -38,7 +41,7 @@ def picture_follows(lines: list[str], index: int) -> bool:
 
     A caption may be followed by one blank line or by several; a fixed `index + 2` only
     sees the first, which made the batch disagree with the tool about what was still
-    missing (rf-209).
+    missing.
     """
     offset = index + 1
     while offset < len(lines) and not lines[offset].strip():
@@ -72,20 +75,37 @@ def manuscript_files(pattern: str | None = None) -> list[str]:
 
 
 def pairs(pattern: str | None = None) -> list[dict]:
-    """Every figure in the manuscript, with the fence and the asset path if any."""
+    """Every caption that owns a drawing, with its fence body and the asset path if any.
+
+    Ownership is `_mdfigures.owned_fence`, the one answer to "which fence does this
+    caption own": a caption under its drawing is paired with the fence above it exactly
+    when that fence is its own and its asset renders it, and a caption whose neighbour
+    owns the drawing is not paired at all. Reading the same question off adjacency —
+    caption, picture, marker, fence — paired `图 X-Y` with the fence under `图 X-Z`'s
+    caption, and nothing in the file said so.
+    """
     found: list[dict] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for path in manuscript_files(pattern):
-        text = _fsutil.read_text(path)
-        for match in PAIR_RE.finditer(text):
-            label = match.group(1)
-            title = match.group("title").strip()
+        lines = _fsutil.read_text(path).split("\n")
+        for index, line in enumerate(lines):
+            match = caption_re.match(line.strip())
+            if match is None:
+                continue
+            fence, _reason = _mdfigures.owned_fence(lines, index)
+            if fence is None:
+                continue
+            start, _end, body = fence
+            label = f"图 {match.group(1)}"
+            title = match.group(2).strip()
+            stop = start if start > index else _mdfigures.caption_block_end(lines, index)
             found.append(
                 {
                     "file": path,
                     "figure": label,
                     "title": f"{label}:{title}" if title else label,
-                    "asset": (match.group("asset") or "").strip(),
-                    "body": match.group("body"),
+                    "asset": picture_asset(lines, index, stop),
+                    "body": "".join(row + "\n" for row in body),
                 }
             )
     return found
@@ -175,10 +195,11 @@ def figure_states() -> dict[str, list[dict]]:
     and its fence: an image line, a prose block, a table, or nothing at all.
     """
     states: dict[str, list[dict]] = {}
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            match = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            match = caption_re.match(line.strip())
             if not match:
                 continue
             entry = {"figure": match.group(1), "file": os.path.basename(chapter)}
@@ -188,16 +209,21 @@ def figure_states() -> dict[str, list[dict]]:
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
                 offset += 1
-            window = [text.strip() for text in lines[offset : offset + 26] if text.strip()]
-            if any(text.startswith("|") for text in window[:3]):
+            # the same windows `owned_fence` reads a caption with: how far under a caption
+            # a drawing may sit, and how many of those lines may hold a table
+            window = [
+                text.strip()
+                for text in lines[offset : offset + _mdfigures.FENCE_WINDOW]
+                if text.strip()
+            ]
+            if any(text.startswith("|") for text in window[: _mdfigures.TABLE_WINDOW]):
                 states.setdefault("table-figure", []).append(entry)
                 continue
             fence = next((k for k, text in enumerate(window) if text.startswith("```")), None)
             if fence is None:
                 states.setdefault("demote", []).append(entry)
                 continue
-            fence_line = window[fence].strip()
-            if not fence_line.startswith("```text"):
+            if not _mdfigures.drawing_fence(window[fence]):
                 # a code listing under a caption is not a drawing: nothing to picture
                 states.setdefault("code-fence", []).append(entry)
                 continue
@@ -223,10 +249,11 @@ def figure_states() -> dict[str, list[dict]]:
 def block_limit() -> int:
     """p95 of the prose-block lengths between caption and fence: the book's own scale."""
     lengths: list[int] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_text(chapter).split("\n")
         for index, line in enumerate(lines):
-            if not _mdutil.FIGURE_CAPTION_RE.match(line.strip()) or picture_follows(lines, index):
+            if not caption_re.match(line.strip()) or picture_follows(lines, index):
                 continue
             offset = index + 1
             while offset < len(lines) and not lines[offset].strip():
@@ -246,13 +273,14 @@ def block_limit() -> int:
 def adjacent_pairs() -> list[dict]:
     """Captions that are immediately followed by another caption, with both titles.
 
-    This shape is *legitimate* in this book: a normal number and a descriptive one may
-    share a single drawing. It is also the shape a lost drawing leaves behind — 图 7-7
-    and 图 7-11 both read this way after their blocks were damaged. Shape alone cannot
+    This shape is *legitimate* in a book: a normal number and a descriptive one may
+    share a single drawing. It is also the shape a lost drawing leaves behind — `图 X-Y`
+    and `图 X-Z` both read this way after their blocks were damaged. Shape alone cannot
     tell the two apart, so this reports the pairs and their titles for a reader (or a
     cross-check against an earlier snapshot) to judge; it is not a verdict.
     """
     found: list[dict] = []
+    caption_re = _mdutil.figure_shapes()["caption"]
     for chapter in manuscript_files():
         lines = _fsutil.read_lines(chapter)
         mask = _mdutil.fence_mask(lines)
@@ -260,7 +288,7 @@ def adjacent_pairs() -> list[dict]:
         for index, line in enumerate(lines):
             if mask[index]:
                 continue
-            caption = _mdutil.FIGURE_CAPTION_RE.match(line.strip())
+            caption = caption_re.match(line.strip())
             if caption:
                 captions.append((index, caption.group(1), caption.group(2).strip()))
         for index, figure, title in captions[:-1]:
@@ -273,7 +301,7 @@ def adjacent_pairs() -> list[dict]:
                 cursor += 1
             if cursor >= len(lines):
                 continue
-            following = _mdutil.FIGURE_CAPTION_RE.match(lines[cursor].strip())
+            following = caption_re.match(lines[cursor].strip())
             if not following:
                 continue
             found.append(
@@ -324,3 +352,22 @@ def switch_problems() -> list[str]:
                 f"  {name}: {ascii_counts['without_fallback']} 张图没有兜底围栏，ascii 形态保留图片"
             )
     return problems
+
+
+def states_by_figure() -> dict[tuple[str, str], str]:
+    """Each caption's state, keyed by (chapter, figure): the machine, looked up."""
+    return {
+        (entry["file"], entry["figure"]): state
+        for state, entries in figure_states().items()
+        for entry in entries
+    }
+
+
+def picture_asset(lines: list[str], index: int, stop: int) -> str:
+    """The asset path the caption's picture line names, or "" when it carries none.
+
+    The scan itself is `_mdfigures.picture_asset`: ownership reads the same row to ask
+    whether the asset renders the fence above the caption, and a second reader of
+    `![…](…)` is how the three pairing rules came apart.
+    """
+    return _mdfigures.picture_asset(lines, index, stop)

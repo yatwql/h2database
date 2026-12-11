@@ -101,6 +101,36 @@ class ChangeLineTest(unittest.TestCase):
         self.assertIn("b", line)
         self.assertIn("上次分析", line)
 
+    def test_the_recorded_identity_decides_whether_the_tree_moved(self):
+        # the item's case: packages, files and lines are unchanged, the bytes are not
+        self.write(self.previous, {**inventory({"a": 1}, 10, 1), "source_digest": "3f9a1c2e"})
+        self.write(self.current, {**inventory({"a": 1}, 10, 1), "source_digest": "8a1b2c3d"})
+        line, changed = self.state.change_line(self.current, self.previous)
+        self.assertTrue(changed)
+        self.assertIn("内容身份 3f9a1c2e → 8a1b2c3d", line)
+
+    def test_the_same_identity_is_unchanged_though_the_file_differs(self):
+        # a tool version bump rewrites the inventory without moving the tree
+        self.write(
+            self.previous,
+            {**inventory({"a": 1}, 10, 1), "source_digest": "3f9a1c2e", "tool_version": "0.1"},
+        )
+        self.write(
+            self.current,
+            {**inventory({"a": 1}, 10, 1), "source_digest": "3f9a1c2e", "tool_version": "0.2"},
+        )
+        line, changed = self.state.change_line(self.current, self.previous)
+        self.assertFalse(changed)
+        self.assertIn("3f9a1c2e", line)
+
+    def test_an_inventory_without_the_identity_falls_back_to_the_old_comparison(self):
+        payload = inventory({"a": 1}, 10, 1)
+        self.write(self.previous, payload)
+        self.write(self.current, payload)
+        self.assertFalse(self.state.change_line(self.current, self.previous)[1])
+        self.write(self.current, inventory({"a": 1, "b": 1}, 20, 2))
+        self.assertTrue(self.state.change_line(self.current, self.previous)[1])
+
     def test_an_unreadable_previous_record_counts_as_changed(self):
         self.write(self.current, inventory({"a": 1}, 10, 1))
         self.write(self.previous, inventory({"a": 1}, 10, 1))

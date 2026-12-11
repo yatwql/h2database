@@ -1,14 +1,26 @@
 #!/usr/bin/env python3
-"""The manuscript's own contract: figure numbers, sources, and citations.
+"""The manuscript's own contract: figure numbers, sources, citations, and one spelling.
 
 A chapter's figures are numbered in reading order, a figure's source says what its
 caption says, and every figure is cited somewhere. None of that was checked, and the
-result was found by reading a rendered chapter: 图 7-7 carried 图 7-66's drawing, and
-four chapters ran two interleaved number series (7-1…7-5, 7-65, 7-6, 7-66, 7-8…).
+result was found by reading a rendered chapter: one caption kept the drawing of another
+figure, and four chapters ran two interleaved number series (the plain ones and a
+second series the edits left behind).
+
+A reference in prose has one accepted form, `如图 X-M 所示`. Every other spelling is a
+finding, and the count is a ratchet over `baselines/figure-refs.json`: reviewing a
+chapter lowers its number, prose that adds a variant raises it and fails the run.
+
+A figure counts as cited when a prose sentence names it, not when the file does: its
+caption and the picture line under it both read `图 N-M`, so counting the file made every
+pictured figure look cited and only an ASCII-only one could ever be reported. The count
+is a ratchet over `baselines/figure-citations.json` too — a chapter's number may fall,
+never rise.
 
 Advisory by default — the manuscript is the author's, and a mass renumber is a review
 decision. `--strict` turns the same findings into a failure for whoever is doing that
-review.
+review; the reference-form ratchet fails on its own, because a rise is new prose and
+not a backlog being worked through.
 
 Usage:
   python audit/content_contract.py            # report
@@ -26,12 +38,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
 
-CAPTION_RE = _mdutil.FIGURE_CAPTION_RE
-REFERENCE_RE = _mdutil.FIGURE_REF_RE
 FENCE_RE = _mdutil.FENCE_LINE_RE
 Figure = tuple[str, int, int, str]  # path, chapter, number, title
+
+
+def reference_re() -> re.Pattern[str]:
+    """The figure-reference shape of the book in force now (`_mdutil.figure_shapes`)."""
+    return _mdutil.figure_shapes()["reference"]
 
 
 def _split_id(figure_id: str) -> tuple[int, int]:
@@ -70,7 +85,7 @@ def figures() -> list[Figure]:
                 continue
             if in_fence:
                 continue
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match:
                 chapter, number = _split_id(match.group(1))
                 if chapter < 0:  # an appendix figure has its own sequence
@@ -90,7 +105,7 @@ def sources() -> dict[tuple[str, int, int], str]:
     for path in chapters_in_order():
         lines = _fsutil.read_lines(path)
         for index, line in enumerate(lines):
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match:
                 continue
             chapter, number = _split_id(match.group(1))
@@ -145,17 +160,17 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
     """A figure's own source must not cite a different figure.
 
     The fence's first line is often a lead-in written by the section above it
-    (「如图 5-12 所示，」 immediately followed by that figure's art); a citation there
+    (「如图 X-Y 所示，」 immediately followed by that figure's art); a citation there
     belongs to the prose before the figure, so the source starts on the second line.
     """
     problems: list[dict] = []
     for path, chapter, number, _title in found:
         body = bodies.get((path, chapter, number), "")
         lines = body.split("\n")
-        if lines and REFERENCE_RE.search(lines[0]):
+        if lines and reference_re().search(lines[0]):
             lines = lines[1:]
         body = "\n".join(lines)
-        for match in REFERENCE_RE.finditer(body):
+        for match in reference_re().finditer(body):
             other = _split_id(match.group(1))
             if other != (chapter, number):
                 problems.append(
@@ -191,18 +206,26 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
     a caption and an explanation, and the audit sees nothing to complain about. This
     closes that hole from the other side: a figure's drawing may sit just below the
     caption or just above it (art first is a legitimate order), but it has to be near.
-    The search stops at the next caption or heading, whose drawing a fence beyond it is.
+    Which drawing that is comes from `_mdfigures.owned_fence`, the one answer to "which
+    fence does this caption own" that the state machine and the asset writer read too.
+
+    Two captions are not asked, because the block under them is the figure rather than a
+    drawing that could sit too far: a table figure (`table-figure`), and a caption over a
+    listing (`code-fence`), which owns a quotation the book prints in either form.
     """
     problems: list[dict] = []
     for path, chapter, number, title in found:
         lines = _fsutil.read_lines(path)
         caption_at = None
         for index, line in enumerate(lines):
-            match = CAPTION_RE.match(line.strip())
+            match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match and _split_id(match.group(1)) == (chapter, number):
                 caption_at = index
                 break
         if caption_at is None:
+            continue
+        _fence, reason = _mdfigures.owned_fence(lines, caption_at)
+        if reason in ("table-figure", "code-fence"):
             continue
         gap = _attachment_gap(lines, caption_at)
         if gap is None or gap > max_gap:
@@ -224,53 +247,60 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
 
 
 def _attachment_gap(lines: list[str], caption_at: int) -> int | None:
-    """Lines from the caption to its nearest drawing, below or above; None if neither.
+    """Lines from the caption to its drawing, below or above; None if there is none.
 
-    "Drawing" is either form this book uses: a fenced block, or an `![](...)` picture
-    line (which may be followed by its ASCII fallback). Prose in between does not stop
-    the search — a lead-in sentence between a caption and its picture is normal — so the
-    scan runs to the first drawing, the next caption or the next heading, whichever
-    comes first. A picture whose alt names a *different* figure belongs to its neighbour
-    and is skipped: adjacent captions share the drawing below them.
+    The drawing is the fence the caption's block owns (`_run_fence`) or the picture line
+    it carries — a picture with no ASCII fallback owns no fence and is still the figure,
+    which `switch_problems` reports separately. Whichever is nearer is the answer: the
+    picture row is the first thing a reader meets, and counting only the fence behind it
+    measured blank lines as distance.
+
+    Which picture line is the caption's own is a question the file answers: one whose alt
+    names a *different* figure belongs to its neighbour.
     """
-    limit = caption_at + 40
-    offset = caption_at + 1
-    seen_content = False
-    while offset < min(len(lines), limit):
+    gaps = [_picture_gap(lines, caption_at)]
+    fence = _run_fence(lines, caption_at)
+    if fence is not None:
+        gaps.append(abs(fence[0] - caption_at))
+    near = [gap for gap in gaps if gap is not None]
+    return min(near) if near else None
+
+
+def _run_fence(lines: list[str], caption_at: int) -> tuple[int, int, list[str]] | None:
+    """The drawing the caption's block owns: its own, or the one a run of captions shares.
+
+    A normal number and a descriptive one over a single drawing is a shape a book may
+    have (`图 X-Y`/`图 X-Z`), and the drawing is the last caption's — the predicate's
+    answer, not a second pairing rule. A run is what the file shows: captions stacked
+    with nothing between them but blank lines and picture lines, so a block that ends at
+    a caption continues into it.
+    """
+    fence, _reason = _mdfigures.owned_fence(lines, caption_at)
+    last = caption_at
+    while fence is None:
+        end = _mdfigures.caption_block_end(lines, last)
+        if end >= len(lines) or not _mdutil.figure_shapes()["caption"].match(lines[end].strip()):
+            return None
+        last = end
+        fence, _reason = _mdfigures.owned_fence(lines, last)
+    return fence
+
+
+def _picture_gap(lines: list[str], caption_at: int) -> int | None:
+    """Lines from the caption to the picture line it carries, or None if it carries none."""
+    end = _mdfigures.caption_block_end(lines, caption_at)
+    for offset in range(caption_at + 1, end):
         stripped = lines[offset].strip()
-        if CAPTION_RE.match(stripped):
-            # a run of adjacent captions shares the drawing below the last of them
-            if seen_content:
-                break
-            offset += 1
+        if not stripped.startswith("![") or _names_another_figure(stripped, lines[caption_at]):
             continue
-        if stripped.startswith("#"):
-            break
-        if stripped:
-            seen_content = True
-        if stripped.startswith("!["):
-            if _names_another_figure(stripped, lines[caption_at]):
-                offset += 1
-                continue
-            return offset - caption_at
-        if FENCE_RE.match(lines[offset]):
-            return offset - caption_at
-        offset += 1
-    offset = caption_at - 1
-    while offset >= max(0, caption_at - 40):
-        stripped = lines[offset].strip()
-        if CAPTION_RE.match(stripped) or stripped.startswith("#"):
-            break
-        if FENCE_RE.match(lines[offset]):
-            return caption_at - offset
-        offset -= 1
+        return offset - caption_at
     return None
 
 
 def _names_another_figure(image_line: str, caption_line: str) -> bool:
     """Whether a picture line's alt names a figure other than `caption_line` does."""
-    here = CAPTION_RE.match(caption_line.strip())
-    there = _mdutil.FIGURE_REF_RE.search(image_line)
+    here = _mdutil.figure_shapes()["caption"].match(caption_line.strip())
+    there = _mdutil.figure_shapes()["reference"].search(image_line)
     if not here or not there:
         return False
     return here.group(1) != there.group(1)
@@ -280,7 +310,7 @@ LEAD_DUP_RE = re.compile(r"如图\s*([0-9A-Z]+-\d+)\s*所示[，,]\s*如图\s*([
 
 
 def lead_dup_problems() -> list[dict]:
-    """A sentence that introduces two figures twice — 「如图 3-11 所示，如图 3-10 所示，…」.
+    """A sentence that introduces two figures twice — 「如图 X-Y 所示，如图 X-Z 所示，…」.
 
     Moving a lead-in paragraph above its caption can leave the paragraph's own opening
     reference in front of the one it now carries: the sentence then names two figures in
@@ -301,16 +331,151 @@ def lead_dup_problems() -> list[dict]:
     return problems
 
 
+# ── 图引用只剩一种写法 ──────────────────────────────────────────────────────
+# A reference in prose is one form — `如图 X-M 所示` — because a reader should not have to
+# tell 「图 X-Y 是…」 from 「如图 X-Y 所示」 to know a sentence points at a drawing. This book
+# carried hundreds of the other spellings, so the count is a ratchet over
+# `baselines/figure-refs.json` (the shape `figure-ranges.json` uses for `figure_facts`):
+# a count may fall, never rise. An enumeration is a finding too — a list joined by `、`
+# whose last element carries `所示` names several figures in one reference, and the
+# accepted form names one; `如图 X-Y 与 X-Z 所示` is the same problem one 与 later, so the
+# rewrite splits the sentence rather than joining the numbers.
+REFERENCE_BASELINE = "figure-refs"
+# The accepted form itself — `如` in front of the reference, `所示` behind it — is
+# `lib.write_checks.accepted_citation`, because a sentence *written* from a figure's own
+# statement row (`manuscript/figures.py --derive`) has to satisfy the same two ends before it
+# is proposed, not only after it lands.
+
+
+def prose_paragraphs(path: str) -> list[tuple[int, str]]:
+    """One file's prose as paragraphs, wrapped lines joined, with the first line's number.
+
+    The reading is `_mdutil.prose_paragraphs` — the one every reader of a reference form
+    shares, including the rewrite that puts references back into it, so a reference the
+    wrap split is one phrase to both of them.
+    """
+    return _mdutil.prose_paragraphs(_fsutil.read_lines(path))
+
+
+def reference_form_problems() -> list[dict]:
+    """Every prose reference not written `如图 X-M 所示`, one finding each.
+
+    The reference itself is `reference_re()` — the same pattern the citation and dangling
+    checks read — so this rule cannot disagree with them about what a reference is; what
+    it adds is the two ends of it: `如` in front, `所示` behind. `图 X-Y 是…`, `见图 X-Y`,
+    `图 X-Y 中`, `（图 X-Y）` and `图 X-Y、图 X-Z 所示` all fail the same test.
+    """
+    problems: list[dict] = []
+    for path in chapters_in_order():
+        for first, text in prose_paragraphs(path):
+            for match in reference_re().finditer(text):
+                if write_checks.accepted_citation(text, match):
+                    continue
+                line = first + text.count("\n", 0, match.start())
+                problems.append(
+                    {
+                        "kind": "REFERENCE_FORM",
+                        "path": path,
+                        "line": line,
+                        "detail": (
+                            f"{os.path.basename(path)}:{line} 「{_clause(text, match.start())}」"
+                        ),
+                    }
+                )
+    return problems
+
+
+def _clause(text: str, at: int) -> str:
+    """The sentence around one reference, as one line and no longer than a report row."""
+    start = max(text.rfind(mark, 0, at) + 1 for mark in ("。", "\n"))
+    end = text.find("。", at)
+    sentence = text[start : end + 1 if end >= 0 else len(text)]
+    return " ".join(sentence.split())[:60]
+
+
+def _per_file(rows: list[dict]) -> dict[str, int]:
+    """Findings per manuscript file, keyed by the name a baseline records."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        name = os.path.basename(row["path"])
+        counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
+def reference_counts(rows: list[dict]) -> dict[str, int]:
+    """Variant references per manuscript file: the key the baseline records."""
+    return _per_file(rows)
+
+
+def citation_counts(rows: list[dict]) -> dict[str, int]:
+    """Uncited figures per manuscript file: the key the citation baseline records."""
+    return _per_file(rows)
+
+
+def accepted_references() -> dict[str, int]:
+    """The variant references this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(REFERENCE_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def reference_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose variant references exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 处 > 已接受 {accepted.get(name, 0)} 处"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
+
+
+# ── 每张图都要有一句正文引导 ─────────────────────────────────────────────
+# A figure nobody mentions in prose is a drawing the reader arrives at without being told
+# what to look for. The count is a ratchet over `baselines/figure-citations.json`, the
+# same shape the reference form uses: a chapter's number may fall, never rise.
+CITATION_BASELINE = "figure-citations"
+
+
+def accepted_citations() -> dict[str, int]:
+    """The uncited figures this book has accepted, per manuscript file."""
+    files = _baseline.load_raw(CITATION_BASELINE).get("files") or {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def citation_rises(counts: dict[str, int], accepted: dict[str, int]) -> list[str]:
+    """Files whose uncited figures exceed what was accepted: a rise fails, a fall passes."""
+    return [
+        f"{name} {count} 张 > 已接受 {accepted.get(name, 0)} 张"
+        for name, count in sorted(counts.items())
+        if count > accepted.get(name, 0)
+    ]
+
+
 def citation_problems(found: list[Figure]) -> list[dict]:
-    """Every figure should be cited at least once, outside fences."""
-    text = "\n".join(_fsutil.read_text(path) for path in chapters_in_order())
+    """Every figure whose prose never names it, one finding each.
+
+    The prose view, not the file: a caption and the picture line under it each read
+    `图 N-M`, so counting the raw text made every pictured figure look cited — 572 of 573
+    were exempt by construction, and only an ASCII-only figure could be reported at all.
+    What this asks is the reader's question: is there a sentence that introduces it. The
+    reference is `reference_re()`, the same pattern the form and dangling checks read, so
+    the three cannot disagree about what naming a figure is.
+    """
+    prose = "\n".join(
+        text for path in chapters_in_order() for _first, text in prose_paragraphs(path)
+    )
+    named = {_split_id(match.group(1)) for match in reference_re().finditer(prose)}
     uncited: list[dict] = []
-    for _path, chapter, number, title in found:
-        pattern = re.compile(rf"图 {chapter}-{number}(?!\d)")
-        if len(pattern.findall(text)) <= 1:  # the caption itself is one
-            uncited.append(
-                {"kind": "UNCITED", "chapter": chapter, "number": number, "detail": title[:40]}
-            )
+    for path, chapter, number, title in found:
+        if (chapter, number) in named:
+            continue
+        uncited.append(
+            {
+                "kind": "UNCITED",
+                "path": path,
+                "chapter": chapter,
+                "number": number,
+                "detail": title[:40],
+            }
+        )
     return uncited
 
 
@@ -325,7 +490,7 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
     out: list[dict] = []
     seen: set[tuple[int, int]] = set()
     for path in chapters_in_order():
-        for match in REFERENCE_RE.finditer(_fsutil.read_text(path)):
+        for match in reference_re().finditer(_fsutil.read_text(path)):
             key = _split_id(match.group(1))
             if key[0] < 0 or key in known or key in seen:
                 continue
@@ -344,24 +509,39 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
 def check() -> dict:
     found = figures()
     bodies = sources()
+    references = reference_form_problems()
+    counts = reference_counts(references)
+    accepted = accepted_references()
+    uncited = citation_problems(found)
+    citation_rows = citation_counts(uncited)
+    accepted_citations_rows = accepted_citations()
     return {
         "figures": len(found),
         "order": order_problems(found),
         "sources": source_problems(found, bodies),
         "detached": detached_problems(found, figure_gap()),
         "lead_dup": lead_dup_problems(),
-        "uncited": citation_problems(found),
+        "uncited": uncited,
+        "citation_counts": citation_rows,
+        "accepted_citations": accepted_citations_rows,
+        "citation_rises": citation_rises(citation_rows, accepted_citations_rows),
         "dangling": dangling_problems(found),
+        "references": references,
+        "reference_counts": counts,
+        "accepted_references": accepted,
+        "reference_rises": reference_rises(counts, accepted),
     }
 
 
 def render(report: dict) -> None:
+    """Print the reading: the four finding kinds, the reference-form count and any rise."""
     total = (
         len(report["order"])
         + len(report["sources"])
         + len(report["detached"])
         + len(report["lead_dup"])
     )
+    accepted = report["accepted_references"]
     print("=" * 72)
     print(
         f"手稿契约审计  图 {report['figures']} 条："
@@ -369,11 +549,26 @@ def render(report: dict) -> None:
         f"图源过远 {len(report['detached'])} 处 · "
         f"未被引用 {len(report['uncited'])} 处 · 悬空引用 {len(report['dangling'])} 处"
     )
+    print(
+        f"图引用形式  变体 {len(report['references'])} 处"
+        f"（已接受 {sum(accepted.values())} 处，分章见 baselines/{REFERENCE_BASELINE}.json）"
+    )
+    print(
+        f"正文引导    无引导句的图 {len(report['uncited'])} 张"
+        f"（已接受 {sum(report['accepted_citations'].values())} 张，"
+        f"分章见 baselines/{CITATION_BASELINE}.json）"
+    )
     print("=" * 72)
     for item in report["order"]:
         print(f"  [ORDER] 第 {item['chapter']} 章：{item['detail']}（{item['count']} 处错位）")
     for item in report["sources"]:
         print(f"  [SOURCE] {item['detail']}")
+    for item in report["references"][:10]:
+        print(f"  [REFERENCE_FORM] {item['detail']}")
+    for name in report["reference_rises"]:
+        print(f"  图引用变体超出已接受：{name}")
+    for name in report["citation_rises"]:
+        print(f"  无引导句的图超出已接受：{name}")
     for item in report["lead_dup"][:10]:
         print(f"  [LEAD_DUP] {item['detail']}")
     for item in report["detached"][:10]:
@@ -400,6 +595,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         render(report)
+    # A rise is new prose that broke the one form, or a figure nobody introduced, so it
+    # fails the run on its own; the other findings stay advisory until a review says
+    # `--strict`.
+    if report["reference_rises"] or report["citation_rises"]:
+        return 1
     found = (
         len(report["order"])
         + len(report["sources"])

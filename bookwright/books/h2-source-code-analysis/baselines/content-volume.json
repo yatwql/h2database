@@ -4,7 +4,7 @@
   "kind": "counts",
   "keyed_by": "manuscript-path",
   "updated": "2026-12-03",
-  "note": "Volume floors and the reviewed record of any drop.",
+  "note": "Volume floors and the reviewed record of any drop. The three ratios are not stored here: they live in base.json [toolchain] (content_floor_ratio / pdf_page_ratio / epub_size_ratio), which is what content_volume.py reads.",
   "manuscript": {
     "files": {
       "front/copyright.md": {
@@ -93,11 +93,6 @@
     "pdf_pages": 848,
     "pdf_bytes": 6160099,
     "epub_bytes": 701097
-  },
-  "thresholds": {
-    "floor_ratio": 0.95,
-    "page_ratio": 0.9,
-    "size_ratio": 0.85
   },
   "accepted_shrinks": [
     {

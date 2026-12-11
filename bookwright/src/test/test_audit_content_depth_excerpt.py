@@ -77,6 +77,80 @@ class ExcerptFreshnessTest(unittest.TestCase):
             self.assertEqual(self.check(), [])
 
 
+class MethodHeadExcerptTest(unittest.TestCase):
+    """A case study heads its fence with a method, not with a line range.
+
+    The head names the extent (`content_depth` resolves it against the tree), so the
+    fence is checked instead of counted as an unreadable comment.
+    """
+
+    SOURCE = (
+        "class Widget {\n"
+        "    void run() {\n"
+        "        int a = 1;\n"
+        "        int b = 2;\n"
+        "    }\n"
+        "\n"
+        "    void stop() {\n"
+        "        int c = 3;\n"
+        "    }\n"
+        "}\n"
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.depth = _fixture.load_module(self.root, "content_depth")
+        self.source_root = os.path.join(self.root, "h2", "src", "main")
+        self.chapter = os.path.join(self.root, "data", "manuscript", "appendix-a-cases.md")
+        path = os.path.join(self.source_root, "org", "example", "Widget.java")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(self.SOURCE)
+
+    def write_fence(self, head: str, body: str) -> None:
+        with open(self.chapter, "w", encoding="utf-8") as fh:
+            fh.write(f"# 附录 A\n\n```java\n{head}\n{body}\n```\n")
+
+    def check(self) -> list[dict]:
+        self.depth._config.source_tree = lambda _key: self.source_root
+        return self.depth.check_excerpts([self.chapter])
+
+    def test_a_method_head_is_resolved_to_that_method(self):
+        self.write_fence("// org/example/Widget.java:run", "int a = 1;")
+        self.assertEqual(self.check(), [])
+
+    def test_a_body_the_method_no_longer_carries_is_reported(self):
+        self.write_fence("// org/example/Widget.java:run", "int a = 1;")
+        self.assertEqual(self.check(), [])
+        self.write_fence("// org/example/Widget.java:run", "int a = 99;")
+        findings = self.check()
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("drifted", findings[0]["detail"])
+
+    def test_a_line_from_another_method_does_not_pass_as_the_cited_one(self):
+        self.write_fence("// org/example/Widget.java:stop", "int a = 1;")
+        findings = self.check()
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("drifted", findings[0]["detail"])
+
+    def test_a_method_name_the_file_does_not_declare_is_reported(self):
+        self.write_fence("// org/example/Widget.java:pause", "int a = 1;")
+        findings = self.check()
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("method not found", findings[0]["detail"])
+
+    def test_an_elision_lets_the_fence_go_on_into_another_member(self):
+        # a case study quotes the entry method, then the member it delegates to
+        self.write_fence("// org/example/Widget.java:run", "int a = 1;\n// ...\nint c = 3;")
+        self.assertEqual(self.check(), [])
+
+    def test_a_trailing_annotation_after_the_method_name_is_read(self):
+        self.write_fence("// org/example/Widget.java:run 关键片段", "int b = 2;")
+        self.assertEqual(self.check(), [])
+
+
 class InventoryFallbackTest(unittest.TestCase):
     """A missing or unreadable inventory degrades to {} instead of raising."""
 

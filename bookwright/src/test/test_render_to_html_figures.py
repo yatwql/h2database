@@ -59,6 +59,18 @@ class FigureRenderTest(unittest.TestCase):
         html = self.mod.md_to_html("![图 1-3](assets/diagrams/fig.png)")
         self.assertIn("缺图：", html)
 
+    def test_a_statement_row_is_escaped_like_any_other_drawing_line(self):
+        # the rows are dropped from the fence before the delivery copy is written
+        # (`_mdfigures.strip_statement_rows`); unwrapping them here would print the
+        # label inside the drawing, which is what a reader must not meet
+        self.assertEqual(
+            self.mod._escaped_code_line("<!-- 源：A.java:1-2 -->"),
+            "&lt;!-- 源：A.java:1-2 --&gt;\n",
+        )
+
+    def test_a_drawing_row_is_escaped_as_before(self):
+        self.assertEqual(self.mod._escaped_code_line("┌──┐"), "┌──┐\n")
+
     def test_an_ordinary_link_still_renders_as_a_link(self):
         html = self.mod.md_to_html("见[术语表](back/glossary.md)。")
         self.assertIn('<a href="back/glossary.md">术语表</a>', html)

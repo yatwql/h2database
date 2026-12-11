@@ -7,7 +7,7 @@ width and font size all landed inside 725–754 pages whatever the value, and a
 *larger* body font produced *fewer* pages (impossible without a hidden scale).
 Rendering each chapter into its own page box keeps every chapter at 1:1, so the
 typography decides pagination again, and the outline is computed from chapter
-page offsets instead of searching layout-dependent markers (see rf-44).
+page offsets instead of searching layout-dependent markers.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import tempfile
 from typing import Any
 
 from lib import _browser, _config, _log, _stages
+from lib import layout as _layout
 from pypdf import PdfReader, PdfWriter
 from render import pdf_font_map, pdf_font_merge, pdf_size
 from render.pdf_markers import INJECT_JS, MARKER_RE
@@ -44,6 +45,223 @@ SPLIT_JS = """() => {
     });
 }"""
 
+# The width a part's content asks the sheet for. Laid out in a hidden box of exactly the
+# printable width (the same `@page` box the stylesheet builds), so a table whose columns
+# cannot shrink below the column overflows the probe the way it overflows the paper.
+#
+# What this returns is a prediction, not a reading: the browser answers an over-wide part
+# by scaling the whole part down, but its answer is not the box division, and the two have
+# disagreed by a third (a part predicted at 0.46 printed at 0.67). The scale a page
+# actually has is read off the produced file (`page_scales`), so a probe answer is only
+# ever logged as a prediction.
+#
+# Only tables are probed: a listing sits in a horizontal scroller by design
+# (`.code-content { overflow-x: auto }`) and the sheet never widens for it, while a table
+# has no scroller and `table-layout: auto` lets its minimum content width walk past the
+# column. Probing "everything that overflows the box" named half the book.
+PART_WIDTH_JS = """(box) => {
+    const content = document.getElementById('content');
+    if (!content) return null;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-200000px;top:0;visibility:hidden;'
+        + 'margin:0;padding:0;max-width:none;width:' + box + 'px;';
+    probe.innerHTML = content.innerHTML;
+    document.body.appendChild(probe);
+    let widest = box;
+    for (const table of probe.querySelectorAll('table')) {
+        widest = Math.max(widest, table.getBoundingClientRect().width);
+    }
+    probe.remove();
+    return widest;
+}"""
+
+
+def printable_box() -> float:
+    """The sheet's printable width in CSS pixels — the budget a part is laid out in.
+
+    Read from the same `Layout` the stylesheet's `@page` box is built from
+    (`render/html_shell.py`), so the number a part is measured against cannot drift from
+    the margins it is printed with.
+    """
+    layout, _problems = _layout.Layout.from_mapping(_config.THRESHOLDS)
+    return float(layout.printable_width_px())
+
+
+PT_PER_CSS_PX = 72.0 / 96.0
+"""PDF points in one CSS pixel: the sheet is laid out at 96 px per inch and a PDF unit
+is 1/72 inch, so a page printed at 1:1 maps one pixel to 0.75 pt."""
+
+PAGE_TRANSFORM_RE = re.compile(rb"(?m)^(-?[\d.]+) 0 0 (-?[\d.]+) [-\d.]+ [-\d.]+ cm")
+CONTENT_TRANSFORM_RE = re.compile(rb"q\s+([\d.]+) 0 0 [\d.]+ ")
+
+SHRINK_TOLERANCE = 0.001
+"""How far below 1:1 a part has to read before it counts as shrunk: the transform is
+written with eight significant digits, so a page whose content fits comes back within
+this of 1.0 and must not be reported as a part the printer shrank."""
+
+# One string, defined where the reader filters on it: two copies that must stay
+# byte-equal fail silently — the filter drops every real row. Re-exported here for the
+# renderer's callers.
+MEASURED_FROM = _stages.MEASURED_FROM
+"""What a scale row says about itself: it was read off the produced PDF's own content
+stream, so nobody has to trust a number the renderer computed about itself."""
+
+PREDICTION_PREFIX = "预判（DOM 探针，非实测）"
+"""How a probe answer introduces itself. It is never printed in the artifact block, and
+the word for it is not the word for a reading."""
+
+FRONT_PART = "前置"
+"""The name the front part carries in the report: cover and printed TOC."""
+
+UNREAD_NO_SHEETS = "没有保留任何页"
+"""Why a part has no reading: the merge kept no sheet of it, so there is nothing to read.
+
+Worded apart from `UNREAD_NO_TRANSFORM` because the two ask different things of the
+reader: a part with no sheets prints nothing (nothing to look at), while a part whose
+sheets came back without a page transform is a reading that failed (something to fix).
+"""
+
+UNREAD_NO_TRANSFORM = "页面变换全部读不出"
+"""Why a part has no reading: every sheet it holds came back without a page transform."""
+
+
+def _page_scale(stream: bytes) -> float | None:
+    """One page's content scale, 1.0 for a page whose content fits the printed column.
+
+    Chromium scales a page's content down — never up — when what it holds is wider than
+    the box, and the scale lands in the content transform it writes after the first `q`.
+    The transform written before it maps the sheet, and the two compose to points per
+    pixel; dividing that product by its 1:1 value (`PT_PER_CSS_PX`) leaves the printer's
+    own shrink factor alone. The 1:1 value is derived from the page transform rather than
+    written down, because a page that fits its box is exactly what 1.0 has to mean.
+    """
+    page = PAGE_TRANSFORM_RE.search(stream)
+    content = CONTENT_TRANSFORM_RE.search(stream)
+    if page is None or content is None:
+        return None
+    try:
+        reference = PT_PER_CSS_PX / float(page.group(1))
+        return float(content.group(1)) / reference
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def page_scales(pdf_path: str, reader: PdfReader | None = None) -> list[float | None]:
+    """Each page's scale as the produced file records it; None where it cannot be read.
+
+    Read off the content stream the page ships with, so the number is the printer's own:
+    a shrink this returns is one a reader of the deliverable can see in the type. `reader`
+    is a parse of the same file, handed in when the caller already has one.
+    """
+    pages = reader.pages if reader is not None else PdfReader(pdf_path).pages
+    scales: list[float | None] = []
+    for page in pages:
+        try:
+            contents = page.get_contents()
+            stream = contents.get_data() if contents is not None else b""
+        except Exception:  # a stream that will not decode is a page without a reading
+            stream = b""
+        scales.append(_page_scale(stream))
+    return scales
+
+
+def part_scales(spans: list[dict], scales: list[float | None]) -> list[dict]:
+    """The parts the produced file prints below 1:1, each with the pages that read so.
+
+    `spans` is `render_parts`' own part boundaries — `name`, `start` and `pages` as the
+    merge wrote them — and `scales` is `page_scales` on the merged file, so the grouping
+    is the renderer's and the number is the file's. A part is reported at its smallest
+    page, and its count is the pages that read at that scale (within `SHRINK_TOLERANCE`),
+    not the part's whole extent: one over-wide sheet already prints that chapter's type
+    smaller than its neighbours', while the pages beside it still read 1:1.
+
+    A page whose transform cannot be read has no scale, and a part left without a single
+    reading cannot be judged at all. Both stay out of the rows, and one line at the end
+    says how much of the file went unread and names the parts it could not speak for
+    (`unread_spans`): silence there would read as "nothing shrank", and a bare count of
+    the parts would leave the reader without the chapter to look at.
+    """
+    rows: list[dict] = []
+    unread_pages = 0
+    for span in spans:
+        start = int(span.get("start") or 0)
+        count = int(span.get("pages") or 0)
+        measured = [scale for scale in scales[start : start + count] if scale is not None]
+        unread_pages += count - len(measured)
+        if not measured:
+            continue
+        scale = min(measured)
+        if scale >= 1.0 - SHRINK_TOLERANCE:
+            continue
+        pages = sum(1 for value in measured if value <= scale + SHRINK_TOLERANCE)
+        rows.append(
+            {
+                "name": span.get("name") or "未命名",
+                "scale": round(scale, 4),
+                "percent": round(scale * 100, 1),
+                "pages": pages,
+                "measured_from": MEASURED_FROM,
+            }
+        )
+    unread = unread_spans(spans, scales)
+    if unread_pages or unread:
+        named = "；".join(
+            f"{part['name']}（{part['pages']} 页，{part['reason']}）" for part in unread
+        )
+        _log.get_logger("render.pdf_split").warning(
+            "缩放读数：%d 页无可读变换，%d 个分部没有读数：%s",
+            unread_pages,
+            len(unread),
+            named or "每个分部仍有读数，只是个别页不可读",
+        )
+    return rows
+
+
+def unread_spans(spans: list[dict], scales: list[float | None]) -> list[dict]:
+    """The parts this reading cannot speak for: one record each, with why it is missing.
+
+    A part is either measured (`part_scales`) or named here — never both, and the whole
+    of `spans` is covered by the two of them. Naming matters because a bare count reports
+    that a gap exists without the chapter it is about, and the chapter is what a reader
+    has to open. `reason` is one of `UNREAD_NO_SHEETS` and `UNREAD_NO_TRANSFORM`, and it
+    is not decoration: one of the two says the build lost a reading and the other says
+    the part printed nothing.
+    """
+    out: list[dict] = []
+    for span in spans:
+        start = int(span.get("start") or 0)
+        count = int(span.get("pages") or 0)
+        if any(scale is not None for scale in scales[start : start + count]):
+            continue
+        out.append(
+            {
+                "name": str(span.get("name") or "未命名"),
+                "pages": count,
+                "reason": UNREAD_NO_SHEETS if count == 0 else UNREAD_NO_TRANSFORM,
+            }
+        )
+    return out
+
+
+def prediction_line(name: str, scale: float) -> str:
+    """A probe answer worded so it cannot be read as what the page does.
+
+    The probe asks the browser how wide the part's tables want to be; the browser's
+    answer on paper is its own scale, which is what `page_scales` reads afterwards. The
+    two are logged apart for that reason, and only the reading reaches the artifact block.
+    """
+    return f"{PREDICTION_PREFIX}：{name} ≈{scale:.3f}"
+
+
+def _part_name(part: dict, index: int) -> str:
+    """A part's chapter title, the name a reader of the warning line knows it by."""
+    for head in part.get("headings") or []:
+        text = str(head.get("text") or "")
+        if head.get("level") == 1 and text:
+            # the outline markers are drawn inside the heading, so the title reads with them
+            return MARKER_RE.sub("", text).strip() or f"part-{index:03d}"
+    return f"part-{index:03d}"
+
 
 def _strip_ws(text: str) -> str:
     return re.sub(r"\s+", "", text)
@@ -62,8 +280,8 @@ def _page_texts(pdf_path: str, reader: PdfReader | None = None) -> list[str]:
 
 def render_parts(
     page, work_dir: str, pdf_kwargs: dict, headings: list[dict]
-) -> tuple[list[tuple[str, list[int], list[str]]], list[dict], list[dict]]:
-    """Render front matter and every chapter; returns (parts, outline entries, tables).
+) -> tuple[list[tuple[str, list[int], list[str]]], list[dict], list[dict], list[dict]]:
+    """Render front matter and every chapter; returns (parts, outline entries, tables, spans).
 
     Each part is `(path, pages to keep, and every page's text)`. The text is read here
     anyway — it is what decides which sheets a reader would turn past — and it travels to
@@ -78,14 +296,24 @@ def render_parts(
     parse as the page texts, and they describe the parts without changing them — the
     bytes on disk are the ones `page.pdf` wrote.
 
+    `spans` is where each part lands in the merged file — `name`, `start` and `pages` —
+    so a scale read off the produced PDF can be attributed to the chapter it describes
+    (`part_scales`). The merge writes the kept sheets consecutively in this order, so
+    these are the same boundaries the outline is built from.
+
     Headings are located by the `__hdr_<index>__` markers the caller injects into
     each heading (3px white text, so they survive as real text in the layer). The
     index is global, so the marker maps straight back to `headings` — no title
     search, which used to lose entries to line wrapping and repeated short titles.
     """
+    log = _log.get_logger("render.pdf_split")
+    box = printable_box()
     # lay the content out at the paper width (A4 at 96dpi) before printing, or
     # Chromium paginates against the 800x600 default viewport and doubles the count
     page.set_viewport_size({"width": 794, "height": 1123})
+    # the probe has to see the type the sheet prints: the print rule swaps the font stack,
+    # and a part probed in the screen stack is probed in another face
+    page.emulate_media(media="print")
     parts = page.evaluate(SPLIT_JS)
     if not parts:
         raise RuntimeError("no chapters found in #content")
@@ -95,6 +323,7 @@ def render_parts(
     rendered: list[tuple[str, list[int], list[str]]] = []
     entries: list[dict] = []
     tables: list[dict] = []
+    spans: list[dict] = []
     offset = 0
 
     front = os.path.join(work_dir, "part-000.pdf")
@@ -107,8 +336,9 @@ def render_parts(
     front_reader = PdfReader(front)
     front_texts = _page_texts(front, front_reader)
     front_keep = _kept(front_texts)
-    offset += len(front_keep)
     rendered.append((front, front_keep, front_texts))
+    spans.append({"name": FRONT_PART, "start": offset, "pages": len(front_keep)})
+    offset += len(front_keep)
     tables.append(pdf_font_map.collect_part(front, front_reader))
 
     # the cover and the printed TOC belong to the front part only
@@ -125,11 +355,15 @@ def render_parts(
             ' c.style.display = "block"; c.innerHTML = payload.html; }',
             part,
         )
+        widest = page.evaluate(PART_WIDTH_JS, box)
+        if isinstance(widest, (int, float)) and widest > 0:
+            log.info("%s", prediction_line(_part_name(part, chapter), min(1.0, box / widest)))
         page.pdf(path=target, **pdf_kwargs)
         reader = PdfReader(target)
         texts = _page_texts(target, reader)
         keep = _kept(texts)
         rendered.append((target, keep, texts))
+        spans.append({"name": _part_name(part, chapter), "start": offset, "pages": len(keep)})
         tables.append(pdf_font_map.collect_part(target, reader))
 
         # the position in `keep`, not the page number in the part: the merge writes the
@@ -156,7 +390,7 @@ def render_parts(
     # written to the content stream after a later heading on the same page, and an
     # outline built in that order nests a section above its own chapter
     entries.sort(key=lambda entry: entry["index"])
-    return rendered, entries, tables
+    return rendered, entries, tables, spans
 
 
 def _kept(texts: list[str]) -> list[int]:
@@ -349,7 +583,7 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
     compacted, which rewrites no font program and no content stream (`render/pdf_size.py`).
     """
     log = _log.get_logger("render.pdf_split")
-    if bool(_config.THRESHOLDS.get("pdf_optimize", True)):
+    if bool(_config.THRESHOLDS.get("pdf_optimize", False)):
         if patched:
             log.info(
                 "文本层已修复，跳过 gs 压缩：%s（gs 按字形重建 ToUnicode，修复会被还原）",
@@ -364,8 +598,10 @@ def compress_artifact(pdf_path: str, patched: bool) -> None:
         )
     if bool(_config.THRESHOLDS.get("pdf_shrink", True)):
         pdf_size.shrink(pdf_path)
-    # this is the last writer, so it is also the place the weld's verdict stops describing
-    # the file it was reached on and starts describing the artifact that ships
+    # for the delivery edition this is the last writer, so it is also the place the weld's
+    # verdict stops describing the file it was reached on and starts describing the
+    # artifact that ships; a pipeline that writes afterwards re-dates what it inherited,
+    # at its own last writer (`render/print_pdf.py`)
     pdf_font_merge.restamp(pdf_path)
 
 
@@ -414,13 +650,25 @@ def render(page, pdf_path: str, pdf_kwargs: dict, headings: list[dict]) -> int:
     The merge is not compressed: three later steps rewrite the file (outline, printed-TOC
     links, text layer), so compressing here would be paid for and then thrown away. The
     single pass is `compress_artifact`, at the end of the pipeline.
+
+    A part the produced file prints below 1:1 is written beside the artifact
+    (`lib/_stages.record_part_scales`) and named in the log: the artifact block prints it
+    where a person reads the result, and the log keeps the line with the step that caused
+    it. The scale is read off the merged file (`part_scales`), not predicted from the
+    content: what a reader sees is what gets reported. Nothing here fails a build over it —
+    a shrunk part is a typographic defect, and the readings around it (page count, body
+    size) are what judge it.
     """
     work = tempfile.mkdtemp(prefix="pdf-split-")
     timer = _stages.Timer()
     try:
-        parts, entries, tables = render_parts(page, work, pdf_kwargs, headings)
+        parts, entries, tables, spans = render_parts(page, work, pdf_kwargs, headings)
         timer.step("render-parts")
         count = merge(parts, pdf_path, entries, tables)
+        shrunk = part_scales(spans, page_scales(pdf_path))
+        _stages.record_part_scales(pdf_path, shrunk)
+        for row in shrunk:
+            _log.get_logger("render.pdf_split").warning("%s", _stages.scale_line(row))
         print(f"  Rendered {len(parts) - 1} chapter part(s) + front matter: {count} pages")
         print(f"  Outline entries: {len(entries)}")
         return count

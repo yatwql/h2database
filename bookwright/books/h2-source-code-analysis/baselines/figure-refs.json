@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "gate": "content_contract.figure_refs",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-09",
+  "note": "Accepted figure references in prose that are not written 如图 X-M 所示, per file. A count may fall, never rise: the only way this shrinks is a reviewed pass that rewrites a chapter and lowers the number here.",
+  "files": {
+    "appendix-a-case-studies.md": 0,
+    "ch1-2-architecture.md": 0,
+    "ch11-12-guide-summary.md": 0,
+    "ch3-packages.md": 0,
+    "ch4-5-modules-processes.md": 0,
+    "ch6-1-data-structures.md": 0,
+    "ch6-2-storage-algorithms.md": 0,
+    "ch6-3-query-algorithms.md": 0,
+    "ch7-sql-execution.md": 0,
+    "ch8-query-optimizer.md": 0,
+    "ch9-10-persistence-locking.md": 0
+  }
+}

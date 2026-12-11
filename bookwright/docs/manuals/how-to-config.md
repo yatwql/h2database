@@ -1,7 +1,7 @@
 # 配置指南
 
 > 维度：**配置——改哪个文件、改了生效在哪里、改错会怎样**
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
 
 所有可调项都在 `bookwright/data/` 下的配置文件里，程序只通过配置取值，改配置不需要改代码。
 配置分**两种身份**，这是本文的主轴：
@@ -303,7 +303,8 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
   "toolchain": {"coverage_fail_under": 90, "pdf_max_mb": 12, "epub_max_mb": 10},
   "logging": {"level": "INFO", "dir": "logs", "retention_days": 14},
   "archive": {"dir": "data/archive", "retention_days": 45},
-  "reports": {"dir": "test-reports", "retention_days": 30}
+  "reports": {"dir": "test-reports", "retention_days": 30},
+  "tmp": {"retention_days": 45}
 }
 ```
 
@@ -340,8 +341,9 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `archive.retention_days` | `45` | 归档保留天数 |
 | `reports.dir` | `test-reports` | 测试报告目录（`test_report.py run` 写） |
 | `reports.retention_days` | `30` | 报告保留天数 |
+| `tmp.retention_days` | `45` | 临时目录里的文件保留天数：`books/<书标识>/tmp/` 与树级 `data/tmp/`，构建开始时按 mtime 清；缺省取 `archive.retention_days` |
 
-这三类目录只进不出、不参与构建，全部不入库。
+这三类目录只进不出、不参与构建，全部不入库。`tmp` 相反：它是草稿区，随时可清空，按上面的窗口按龄删除，不删 `dist/`、`state/`、手稿与 `cache/`，也不跟随符号链接；判据与实现见 `technical.md` §「临时目录的保留期」。
 
 ### 2.4 `[toolchain]` 门禁阈值与预算
 
@@ -350,6 +352,10 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
 | `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
 | `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
+| `coverage_file_tolerance` | `2.5` | 已登记文件覆盖率与记录值的噪声带（百分点）：跨环境差异在带内只标注 | 换解释器/依赖版本后先看 `report health` 再动它 |
+| `code_share_max_pct` | `85` | 一章里代码块行数占全章行数的上限（`audit/code_density.py`）：提高符号密度不能靠贴代码 | 以代码清单为主的章会顶到线上；真要放宽，先看该章 `符号/千行` 是否真的低 |
+| `provenance_omit_ratio_max` | `1.5` | `figure_provenance --propose` 的第一道否决：`省略：` 成员数超过图上点名数的这个倍数就不算候选 | 调大等于接受「一条出处什么也没说」的区间；与下一项一起调 |
+| `provenance_span_stretch_max` | `10` | `--propose` 的第二道否决：外壳宽度超过被点名数量的这个倍数就不算候选（防止整文件区间） | 同上；两项任一命中都退回 `示意：` |
 | `long_line_chars` | `160` | 手稿里多长的一行算「超长行」（`audit/book_quality.py` 的读数按它计数） | 换字号或版心宽度后重调；改小会把表格行也算进来 |
 | `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
 | `thin_section_chars` | `200` | h2/h3 小节**自身的正文**多短算「单薄」（`lib/metrics.py` 的 `thin_sections` 读数；`audit/compare.py` 的两版对比表按它印出数字） | 换版心宽度或章节粒度后重调；调大只改判定，不改读数口径——列表、表格、围栏都不计进小节正文 |
@@ -365,6 +371,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `content_profile` | `baseline` | 内容量以哪一档口径比对 | 换档等于换一把尺子，先重记基线 |
 | `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
 | `ascii_max_cols` | `100` | ASCII 图宽度上限（CJK 记 2 列） | 超宽即失败（`audit/diagrams.py`） |
+| `pdf_part_scale_min` | `0.95` | 一个 chapter part 在交付 PDF 里被印到的最低缩放比例（`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`）；低于它又没记在 `books/<书标识>/baselines/pdf-part-scale.json` 里即失败。一条读数只对写它的那一版 PDF 有效：state 里的 `size`/`mtime_ns` 与 `dist/` 里当前文件不符时整条不判并说明原因（`_stages._describes`）；每版还会报「记了 N 页 / 全 M 页 · 未归属 K 页」，K 页是 1:1 印或变换读不出的页，本门禁不判 | 调高要求更多章节重排（表格是唯一会把整章缩下去的元素类）；调低等于放宽已接受的排版缺陷，棘轮不认。缺省只写在打包的 `base.json [toolchain]` 里，代码不留第二份字面量 |
 
 ### 2.5 `[toolchain]` PDF 侧开关
 
@@ -377,6 +384,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `pdf_font_merge` | 开 | 合并期把各分卷的字体程序**焊成每面一份**（`render/pdf_font_merge.py`），并把每页内容流改写到统一码位空间；只在「页数不变、逐页文本逐字符相同、文件更小」三条同时成立时替换交付文件 | 看日志里的「字体合并」行：报「未采用」就是文本或体积那条没过，文件仍是未合并的那份，关掉即回到未合并的字节。码位超出该部分字形程序的字符会被跳过并计数，不会让整轮失败 |
 | `pdf_type3_max` | `50` | 允许的 Type3 字体数上限（Type3 意味着字形被描成过程、未被嵌入） | 字体栈换过之后；超过即意味着有族没嵌进去 |
 | `pdf_cjk_spacing_max` | 未配置（只报数） | 文本层里「相邻两个汉字之间读出空格」的对数占比上限（`CJK_SPACING`）。量的是**复制正文会不会夹空格**，不是版面上的字距 | 换字体之后：比值从千分之几跳到一成量级，说明字形被逐字定位。本书写 `0.042`（实测 0.028 × 1.5）。另有棘轮：`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，判定取它与上限中更紧的一条；`render/verify_pdf.py --record-cjk` 重记，记录值高于上限会被拒绝 |
+| `pdf_cjk_spacing_tolerance` | `0.002` | `cjk-spacing` 棘轮的噪声带：记录值与本版读数之差在带内只标注 | 换字体后重记（`--record-cjk`）时一并复核 |
 
 ### 2.6 `[toolchain]` 版式与字体
 
@@ -408,17 +416,18 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `layout_body_min_px` / `layout_body_max_px` | 推导出的正文字号的上下限（默认 14–16px）；先夹进这个区间，再受纸面约束 |
 | `layout_page_size` / `layout_page_margin` | 纸面尺寸与页边距：竖边距用于 `@page`，左右边距由栏宽反推 |
 | `layout_print_margin_min_mm` | 纸面最小左右边距（默认 16mm）；栏宽放不下时裁到它，不侵占页边 |
-| `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号） |
+| `layout_print_code_min_px` / `layout_print_mono_advance` | 代码可读下限与等宽字符步距（按 `ascii_max_cols` 反推印刷代码字号）；该下限也是**按块自缩的地板**：算出来的字号低于它就封底，超宽的那一块按地板印刷，并在构建日志里以「Print fit clamped to the readable floor」点名。缺省只写一份（`lib/_defaults/layout.json` 的 `print` 块），本书在 `base.json [toolchain]` 里写同一个数，两者不一致由测试抓 |
 | `layout_code_min_ratio` | 印刷代码字号不得低于正文字号的这个比例（默认 0.55）；低于它就不缩字号，改为换行 |
 | `layout_print_cells` | 几何解算的目标每行字符数（默认 60）：正文字号由可印宽度 ÷（平均字宽 × 这个数）解出，不看稿件内容 |
-| `layout_print_wrap` | 超长代码行换行（默认 `0` 关）；开启后用换行而非继续缩字号 |
+| `layout_print_fit_blocks` | 超宽块按印刷列自缩（打包默认 `false`）：渲染器为每个清单与每张带 colgroup 的表算出「块宽 × 字号 + 固定盒 ≤ 印刷栏宽」的字号，以内联 `--print-fit` 交给`@media print`，屏幕侧的字号与横向滚动不变；只缩超宽的那一块，散文与整章保持原字号，不折行、不断词，到 `layout_print_code_min_px` 就封底（封底后仍超宽的那一块记在构建日志里，不静默）。清单按**字形**量（`lib/_mdutil.py` 的 `print_width_counts`：框线、箭头、CJK 一个 `em`，ASCII 一个等宽步距），不按 `display_width` 的列数——等宽字体没有这些字形，回退字体把它们画成一个 `em` 宽，按列数量会把一张 97 格的图算成 582px 而纸上有 970px。表在字形之外还要交出**每列的单元格左右内边距与边框**（`th, td` 的 `padding: 8px 12px` 加 1px 边框，共 26px，取值来自 `render/html_shell.py` 的 `TABLE_CELL_*` 常量并按该列所占份额换算到整表宽度）——不交这笔，文字刚好填满栏宽的表仍会被自己的内边距顶出纸面。本书写 `1`：主 PDF 856 页、265 个清单与 2 张表带 `--print-fit`（6.32–11.16px）、词中断行 2 处；印刷版 817 页、2 个 part 被缩（这些读数取自单元格盒宽计入算式之前，重建后需重记） |
+| `layout_print_wrap` | 超宽块换行（默认 `0` 关）：开启后清单按印刷列折行（`pre-wrap`），`#content` 上的 `overflow-wrap: anywhere` 让散文里的不可断行、表格单元格与内联名也向内断。本书写 `0`：当时实测换行把分片缩放从 7 个 part 压到 0，代价是 951 页里 105 页字形断在词中间（`Embedde|d`、`DECIMA|L`），而字形不该为版式让步；按块自缩（`layout_print_fit_blocks`）拿得到宽清单与带 colgroup 的表，拿不到的只剩 auto 布局的表与散文里的长串，本键仍留作清单宽到缩不下去时的退路 |
 | `layout_code_px` / `layout_code_line_height` | 代码块字号与行距；行距写 `0` 表示「与正文一致」 |
 | `layout_prose_line_height` | 正文行距系数（默认 1.6）；`DENSITY` 判的就是它 |
 | `layout_lead_ratio` | 代码清单行距增量（`1 + ratio`，默认 0.23）；`CODE_LEAD` 只要求 ≥ 1.0 |
 | `layout_print_chars_per_line` | 纸面阅读度量（默认 22），单位是**正文每行字符数**（中文算 1 个，实测约 18–19）；合理区间 10–40，越界时保留默认并记为配置问题 |
 | `toolchain.diagram_form` | 图的形态的**树级默认**：`ascii`（默认）或 `image`。书可以用 `book.toml [book] diagram_form` 覆盖它——读者用哪种阅读器是这本书的事实，不是这棵树的事实 |
 
-本书选定的印刷档（实测于 2026-12-04）：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。读数：**821 页 / 6,336,148 B / DENSITY 1.39x / CODE_LEAD 1.11x**（`verify_pdf --print`，80 页抽样，正文占 432pt）。被放弃的一档是 `0.40 / 22`：831 页、6,243,882 B、行距系数 1.464——页数多 10 页（+1.2%）、字节少 92 KB，版式更松；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是因为它把「纸张成本」压下来而没有牺牲可读性判据。
+本书选定的印刷档：`layout_print_lead_target = 0.34`、`layout_print_chars_per_line = 18`，两个键都写在 `base.json [toolchain]` 里覆盖档位默认值。另一档是 `0.40 / 22`（更松的版式）；两档都在 `DENSITY` 的 1.15–1.75 区间内，选紧的一档是把纸张成本压下来而不牺牲可读性判据。页数与字节随内容变化，当前值看 `books/<书标识>/baselines/stability.json`（`verify_pdf --print` 的读数写在那里）。
 | `layout_print_adaptive` | 印刷版是否默认开自适应（打包默认 `false`）：按 `layout_print_chars_per_line` 解算纸面字号；`print_pdf.py --adaptive` / `--no-adaptive` 可临时覆盖 |
 | `layout_print_lead_target` / `layout_print_code_lead_target` | 纸面正文与代码清单的行距增量（`1 + target`）；正文默认 0.4，代码默认跟随正文。两者分开是因为清单占页面大部分，`DENSITY` 与 `CODE_LEAD` 分别判它们 |
 | `layout_epub_code_em` / `layout_epub_line_height` | 重排版面的相对字号与行高（`em`，读者可缩放） |
@@ -466,7 +475,9 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 ```json
 {
   "captions": {"leading_verbs": ["展示", "对比"], "vague_trailing": ["过程"],
-               "presets": {"strict": {"min_chars": 8, "max_chars": 30, "fail_at": 0}}},
+               "presets": {"strict": {"min_chars": 8, "max_chars": 30, "fail_at": 0}},
+               "topic_min_overlap": 0.3, "topic_margin": 0.15,
+               "topic_section_min": 0.2},
   "quality": {"min_coords_per_chapter": 15, "min_chapter_lines": 150, "max_table_rows": 20},
   "prose": {"avg_sentence_good": 28, "min_composite": 80},
   "generation": {"max_packages_per_table": 12, "exercises_per_chapter": 4},
@@ -483,15 +494,16 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 
 | 段 | 键 | 作用 |
 | ---- | ---- | ------ |
-| `captions` | `leading_verbs`、`vague_trailing`、`presets` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`） |
+| `captions` | `leading_verbs`、`vague_trailing`、`presets`、`topic_min_overlap`、`topic_margin`、`topic_section_min` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`）；`topic_min_overlap` 是图注与自身图体必须重合的词语比例（默认 0.3，低者判 `TOPIC`），`topic_margin` 是与相邻图体重合的领先量（默认 0.15，超过即说明图注写给了别的图），`topic_section_min` 是图注与它所在 `###` 小节标题必须重合的词语比例（默认 0.2）——它是标题那一票的阈值，只作旁证：本书的图注点标识符、标题点小节主题，两者本就不重合时这一票休眠，判据仍是「邻图为否 + 体或标题至少一方为否」 |
 | `clusters` | `min_figures`、`window_lines` | 图簇的张数下限与判定行距（`figure_clusters.py` 与 `structure.py` 共用） |
 | `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs`、`table_col_min_pct`、`table_col_max_pct`、`table_fixed_from_cols` | 质量门禁阈值；`perf_history_runs` 是耗时读数保留的窗口次数；`table_*` 三项是表格列宽策略（见下） |
 | `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items` | 生成器的容量上限（文案见 `templates.toml`） |
 | `thresholds` | `exercises_min_total`、`index_total_min`、`index_per_chapter_min`、`index_main_min`、`index_sub_min`、`index_see_also_min`、`chapters_min_cross_refs`、`glossary_min_entries`、`exercises_min_per_chapter`、`ledger_growth` | 内容完整性下限（练习题量的唯一下限：`exercises.py` 与 `book_quality.py` 读同一个键，生成器的 `generation.exercises_per_chapter` 不得低于它）；`index_*` 是索引各层条目数下限；`chapters_min_cross_refs` 是每章「详见第X章《…》」引用数下限；`index_*` 一族是棘轮：登记在实测值之下约一成，只许升不许降；`ledger_growth` 是文件长度台账允许增长的行数 |
-| `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、分节覆盖（`sections.body`/`caption`/`exercise`） |
+| `prose` | `avg_sentence_good`/`avg_sentence_bad`、`long_ratio_good`/`long_ratio_bad`、`chapter_long_ratio_max`（逐章长句比上限，今日最差章的值；其余章由 `baselines/prose_chapters.json` 的逐章记录只许降守住）、`paragraph_good_min`/`paragraph_good_max`、`bullet_good`/`bullet_bad`、`coords_good`/`coords_bad`、`h3_good`/`h3_bad`、`dup_good`/`dup_bad`、`table_good`/`table_bad`、`min_composite`、`forbid_phrases`、`sections` | 文风评分的好/坏锚点（`good` 应不劣于 `bad`）、禁用语、分节覆盖（`sections.body`/`caption`/`exercise`） |
 | `comprehension` | `first_sentence_rate`、`excerpt_explained_rate`、`figure_referenced_rate`、`summary_sentence_chars` | 读者侧三项下限（百分比）；`0` 表示只报数，正数表示低于即失败；`summary_sentence_chars` 是「首句算结论」的字数上限（默认 40，引用出处不计入） |
 | `evidence` | `min_coords_per_1000_lines`、`min_symbols_per_1000_lines`、`min_paragraph_coverage_pct` | 按章的「可核验依据」下限；`0` 表示只报数，正数表示低于即失败（`audit/evidence.py`） |
 | `claims` | `markers` | 强断言词表：句中命中且没有任何依据（`path:行号`、`Class.method(`、反引号类名）即计为「未带依据的强断言」，按章计数并走基线棘轮（`audit/claims.py`） |
+| `claims` | `false_positives` | **追加**到语言包的假阳性复合词（如这本书特有的 `从不同`、`不一定`）：匹配前掩掉，避免普通措辞被要求补依据（`audit/claims.py`）。语言本身的复合词由语言包 `data/language/<code>.json` 的 `claims.false_positives` 承载——换语言时那张表跟着语言走，不跟书走 |
 | `style_rules` | `terminology`、`banned_link_text`、`heading`、`cjk_latin_spacing`、`list_punctuation`、`max_paragraph_chars`、`min_paragraph_chars` | 术语一致性、链接文字、标题尾标点、中英间距、列表标点、段落长度上下限（`style_rules.py`；`min_paragraph_chars` 默认 `0` = 关闭，开启后「如图 X 所示。」这类独句短段在写作时就会被点出来） |
 | `content_depth` | `glossary_min_uses`、`glossary_ignore`、`excerpt_lines` | 术语覆盖下限与白名单、代码摘录比对行数（`content_depth.py`） |
 | `figures` | `source_max_gap` | 图源与图注的距离上限（行）：图可先于注也可后于注，但不得被正文或表格隔开；相邻图注共用下方同一张图（`audit/content_contract.py`，默认 6）。**书自己的判据**：换一本书可以给不同的值 |
@@ -505,11 +517,11 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 ### 3.2 表格列宽（`quality.table_*`）
 
 多列表格默认交给浏览器布局：最宽的那一格拿走大半栏宽，旁边几列被挤到一字一行。
-`lib/_mdtable.py` 提供按内容自适应的列宽（边界由配置给），但**默认关闭**——它的代价是页数：本书实测开启后标准版 849 → 965 页。想用就量过再开：
+`lib/_mdtable.py` 提供按内容自适应的列宽（边界由配置给），代码里的默认是关的（`0`）。不开的时候宽表按最小内容宽度排，宽度越过印刷列的部分会被浏览器整体缩小——这一条由 `render/pdf_split.py` 实测：渲染完按页读产出 PDF 内容流里的页级变换，`a / (72/96 ÷ 页变换)` 就是这一页的实际缩放（1.0 = 内容正好装进版面），按 part 取最小页写进 `state/pdf-part-scale.json`，并在交付的产物块里逐行列出「缩放：<part> <倍率>（<百分比>，<页数> 页）」——倍率取该 part 的最小页，页数是读数落在该倍率上（±`SHRINK_TOLERANCE`）的页数，不是 part 的总页数；页读不出变换、或 part 一页读数都没有时，日志给一行计数说明有多少页、多少 part 因此未计入。页数代价随列数下限下降：当时实测全部表格开启使标准版 849 → 965 页（+13.7%），所以本书的 `style.json` 声明的值是 `5`：只有 5 列及以上的表换固定列宽。试过把下限降到 `3`（3 列与 4 列的表也从 auto 改为固定列宽，主 PDF 854 → 948 页、正文行距 1.375 → 1.56、每页 57 → 55 行），被缩的 part 从 7 个降到 3 个，但页数多 11%、行距漂出 `stability` 的 5% 容差，因此回退到 `5`：列的份额该由这本书自己定，不由某一章的宽度定。
 
 | 键 | 默认 | 作用 |
 | --- | --- | --- |
-| `table_fixed_from_cols` | `0`（关） | 从这个列数起才给列宽策略；`0` 表示不启用。开启要把页数代价量出来：本书实测固定列宽 + 全局折行规则使标准版 849 → 965 页（+13.7%），所以保持关闭 |
+| `table_fixed_from_cols` | `0`（关） | 从这个列数起才给列宽策略；`0` 表示不启用。开启要把页数代价量出来：当时实测全部表格开启使标准版 849 → 965 页（+13.7%），所以本书只给 5 列及以上的表开，值为 `5`。本书 144 张表里 8 张带 colgroup；3 列与 4 列的表（52 张与 40 张）保持浏览器 auto 布局，它们与 2 列键值表一起是分片缩放剩下的成因（§3.2） |
 | `table_col_min_pct` | `8` | 单列最窄占比：低于它就不给了，宁可让内容换行 |
 | `table_col_max_pct` | `45` | 单列最宽占比：一格长文本不能吃掉整页 |
 
@@ -544,10 +556,11 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
               "exercises": "延伸思考", "further": "延展阅读"},
  "exercise": {"hint_prefix": "提示", "review_prefix": "回顾"},
  "terms": {"reference_line": "术语参考", "glossary_title": "术语表",
-           "glossary_link": "back/glossary.md"}}
+           "glossary_link": "back/glossary.md"},
+ "figures": {"label": "图", "caption_separator": ":：", "reference_label": "图"}}
 ```
 
-换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。`book.toml [sections].per_chapter`
+换语言 = 换一份 JSON；审计脚本按包里写的名字匹配手稿。`figures` 决定图号与图注的形状：`label` 是图注/引用里的标签（英文书写 `Figure`），`caption_separator` 是图号与标题之间可接受的分隔符（多字符按字符集解释），`reference_label` 留给「图注与引用写法不同」的语言；图号本身的形状（`X-Y`、附录字母）不进语言包，它是结构不是措辞。`book.toml [sections].per_chapter`
 写的是这里的**键**，不是名字（见 §1.6）。语种由 `--lang` / `BOOK_LANGUAGE` 选，缺字段回退可见。
 
 ## 5. LLM 配置（`data/config/llm_*.json`）

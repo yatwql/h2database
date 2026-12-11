@@ -347,7 +347,23 @@ def pricing_path() -> str:
 
 
 def usage_log() -> str:
-    return os.path.join(_conf().BOOK_ROOT, "logs", "llm-usage.jsonl")
+    """The book's spend ledger: append-only, in `state/`, never pruned with the logs.
+
+    A log rotates at midnight and is deleted after the retention window; a spend record
+    that disappears with it cannot answer what a book cost to produce. It also sits
+    beside the call ledger (`state/llm-ledger.jsonl`), so the two halves of one account
+    are read from one directory. A file written by an older build under `logs/` is moved
+    once rather than abandoned.
+    """
+    path = os.path.join(_conf().current().state_dir(), "llm-usage.jsonl")
+    legacy = os.path.join(_conf().BOOK_ROOT, "logs", "llm-usage.jsonl")
+    if os.path.exists(legacy) and not os.path.exists(path):
+        try:
+            _fsutil.ensure_dir(path)
+            os.replace(legacy, path)
+        except OSError:  # a read-only tree: keep reading the old place
+            return legacy
+    return path
 
 
 # ~3.5 characters per token is the usual rule of thumb for mixed Chinese/English

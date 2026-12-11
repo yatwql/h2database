@@ -67,9 +67,9 @@ def src_rel() -> str:
 
 def test_rel() -> str:
     # The suite belongs to the toolchain tree, not to the book it happens to serve.
-    return os.path.relpath(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()).replace(
-        os.sep, "/"
-    )
+    return os.path.relpath(
+        os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()
+    ).replace(os.sep, "/")
 
 
 # This script only ever runs verification, so its log directory is decided before the
@@ -93,6 +93,13 @@ MODES = {
     # edit never pays for the manuscript gates. The tier still decides what counts
     # as correct; these only decide what is worth running now.
     "docs": ("documentation edit", ("lint-changed", "gates-changed")),
+    # A manuscript edit can lose a drawing, a caption or a term definition; it cannot
+    # break the toolchain. The content gates are what it can invalidate, so those are
+    # what it runs — the unit suite says nothing about a paragraph.
+    "manuscript": ("book content edit", ("lint-changed", "gates-changed")),
+    # A config edit moves thresholds and paths, so the standing gates judge it too:
+    # every threshold is a cross-cutting fact.
+    "config": ("config edit", ("lint-changed", "fast-gates", "gates-changed")),
     "code": ("code edit", ("lint-changed", "gates-changed", "tests-changed")),
     "tests": ("test edit", ("lint-changed", "tests-changed")),
     "quick": ("local edit", ("lint-changed", "fast-gates", "gates-changed", "tests-changed")),
@@ -116,6 +123,8 @@ ALIASES = {
     "release": "p2",
     "q": "quick",
     "d": "docs",
+    "m": "manuscript",
+    "cfg": "config",
     "c": "code",
     "t": "tests",
 }
@@ -124,6 +133,8 @@ ALIASES = {
 # config and the templates: they are prose and policy, not programs.
 MODE_DOMAINS = {
     "docs": ("docs",),
+    "manuscript": ("manuscript",),
+    "config": ("config",),
     "code": ("code",),
     "tests": ("tests",),
 }
@@ -149,13 +160,13 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         (rel(os.path.join(book_root(), "src", "python")), "code", "architecture,script_contract"),
         (
             rel(_config.MANUSCRIPT_DIR),
-            "docs",
+            "manuscript",
             # editing prose is where a figure loses its drawing and where a lead-in turns
             # into a template: both have a gate, so an edit to the manuscript runs them
             "structure,content_contract,captions,editorial,content_volume,"
             "audit_exercises,content_depth,style_rules",
         ),
-        (rel(_config.CONFIG_DIR), "docs", "style_schema,style_rules,content_volume"),
+        (rel(_config.CONFIG_DIR), "config", "style_schema,style_rules,content_volume"),
         (rel(os.path.join(book_root(), "data")), "docs", "structure,versions"),
         (
             rel(_config.DOCS_DIR),
@@ -163,6 +174,14 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "doc_drift,doc_archive,plan_coverage,traces,audit_links",
         ),
         (rel(os.path.join(book_root(), "data", "baselines")), "docs", "content_volume"),
+        # the toolchain's own front door: a change to these is documentation, and paying
+        # the merge gate for a paragraph is what this table exists to prevent
+        (
+            rel(_config.TOOLCHAIN_ROOT) + "CLAUDE.md",
+            "docs",
+            "doc_drift,traces,versions,plan_coverage",
+        ),
+        (rel(_config.TOOLCHAIN_ROOT) + "README.md", "docs", "doc_drift,traces,versions"),
         (rel(os.path.join(repo_root(), ".github")), "infra", ""),
         (rel(os.path.join(book_root(), "scripts")), "infra", ""),
     )
@@ -348,9 +367,7 @@ def tests_command(marker: str = "") -> list[str]:
         # `BOOK_TEST_WORKERS` overrides the configured count for one run: Windows CI
         # deadlocked with xdist workers (the job produced no output for 30 minutes and
         # was cancelled by the ceiling), while the same suite is fine serially.
-        setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get(
-            "test_workers", 0
-        )
+        setting = os.environ.get("BOOK_TEST_WORKERS") or _config.THRESHOLDS.get("test_workers", 0)
         workers = _parallel.test_workers(setting)
         if workers > 1 and importlib.util.find_spec("xdist") is not None:
             command += ["-n", str(workers), "--dist", "loadfile"]
@@ -383,6 +400,28 @@ def changed_files() -> list[str]:
     for block in (diff.stdout, untracked.stdout):
         paths.update(line.strip() for line in block.splitlines() if line.strip())
     return sorted(paths)
+
+
+def pushed_files() -> list[str]:
+    """Paths the commits being pushed touch, counted from the upstream branch.
+
+    `changed_files` answers what the working tree changed, which is empty at push time:
+    the commit is already made. The range runs from the merge base to `HEAD`, so a
+    branch that carried ten commits is judged as one change set instead of its last one.
+    """
+    try:
+        diff = subprocess.run(
+            ["git", "diff", "--name-only", "@{u}...HEAD"],
+            cwd=repo_root(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return []
+    if diff.returncode != 0:
+        return []
+    return sorted(line.strip() for line in diff.stdout.splitlines() if line.strip())
 
 
 def gates_for_change(changed: list[str]) -> str:
@@ -537,11 +576,49 @@ def _command(
 
 
 def resolve_mode(mode: str) -> str:
-    """Accept p0/p1/p2 and their historical names (fast/full/release)."""
+    """Accept p0/p1/p2 and their historical names (fast/full/release).
+
+    `auto` resolves to one of the others from what the change set touches, so a caller
+    (the pre-push hook) does not have to know the mapping.
+    """
     key = ALIASES.get(mode, mode).lower()
+    if key == "auto":
+        key = auto_mode()
     if key not in MODES:
-        raise SystemExit(f"error: unknown mode {mode!r}; expected quick|p0|p1|p2")
+        raise SystemExit(
+            f"error: unknown mode {mode!r}; expected auto|docs|manuscript|config|"
+            "tests|code|quick|p0|p1|p2"
+        )
     return key
+
+
+def auto_mode() -> str:
+    """The cheapest tier that still judges what this change set can break.
+
+    Four kinds of change have four kinds of quality control, because they fail in
+    different places: a document edit can break `doc_drift` and nothing else, a manuscript
+    edit can break the content gates but never the toolchain suite, and a toolchain change
+    can break everything. The rule is to run the widest tier the diff justifies and no
+    wider — a push that carried only prose should not pay for the unit suite.
+
+    Anything mixed, unclassified, or infrastructure (workflows, dependencies, scripts)
+    falls back to `p1`: minutes of gates are cheap next to guessing wrong about the
+    toolchain.
+    """
+    changed = [*pushed_files(), *changed_files()]
+    if not changed:
+        return "p1"
+    domains = {domain_of(path) for path in changed}
+    if len(domains) > 1:
+        return "p1"
+    (domain,) = domains
+    return {
+        "docs": "docs",
+        "manuscript": "manuscript",
+        "config": "config",
+        "tests": "tests",
+        "code": "p0",
+    }.get(domain, "p1")
 
 
 def run_step(

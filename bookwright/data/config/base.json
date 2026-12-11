@@ -15,18 +15,19 @@
     }
   },
   "baselines": {
-    "ascii": "data/baselines/diagrams.json",
-    "captions": "data/baselines/captions.json",
-    "content_depth": "data/baselines/content-depth.json",
-    "content_volume": "data/baselines/content-volume.json",
-    "coverage": "data/baselines/coverage.json",
-    "editorial": "data/baselines/editorial.json",
-    "perf": "data/baselines/perf.json",
-    "readability_box": "data/baselines/readability.json",
-    "source_symbol": "data/baselines/source-symbols.json",
-    "style_rules": "data/baselines/style-rules.json",
-    "claims": "data/baselines/claims.json",
-    "comprehension": "data/baselines/comprehension.json"
+    "ascii": "diagrams.json",
+    "captions": "captions.json",
+    "content_depth": "content-depth.json",
+    "content_volume": "content-volume.json",
+    "coverage": "coverage.json",
+    "editorial": "editorial.json",
+    "perf": "perf.json",
+    "readability_box": "readability.json",
+    "source_symbol": "source-symbols.json",
+    "style_rules": "style-rules.json",
+    "claims": "claims.json",
+    "comprehension": "comprehension.json",
+    "_note": "Legacy filename fallback: only gates whose baseline filename differs from the gate's own name are listed, as gate key -> file name (`lib/_baseline.py path_for`). A gate missing here falls back to `<gate>.json` beside the others. A row whose file no longer exists is dead and `manuscript/baselines.py --check` reports it."
   },
   "toolchain": {
     "coverage_fail_under": 90,
@@ -49,6 +50,9 @@
     "long_line_chars": 160,
     "long_sentence_chars": 60,
     "thin_section_chars": 200,
+    "code_share_max_pct": 85,
+    "provenance_omit_ratio_max": 1.5,
+    "provenance_span_stretch_max": 10.0,
     "pdf_split_by_chapter": true,
     "pdf_bytes_per_page": 30000.0,
     "pdf_text_layer_min_hits": 100,
@@ -61,6 +65,7 @@
     "pdf_optimize": false,
     "pdf_font_merge": true,
     "pdf_page_workers": 0,
+    "pdf_part_scale_min": 0.95,
     "layout_spacing_scale": 0.7,
     "layout_print_adaptive": true,
     "layout_print_code_lead_target": 0.1,
@@ -70,6 +75,9 @@
     ],
     "layout_print_lead_target": 0.34,
     "layout_print_chars_per_line": 18,
+    "layout_print_wrap": 0,
+    "layout_print_code_min_px": 6,
+    "layout_print_fit_blocks": 1,
     "diagram_form": "ascii"
   },
   "logging": {
@@ -79,6 +87,9 @@
   },
   "archive": {
     "dir": "data/archive",
+    "retention_days": 45
+  },
+  "tmp": {
     "retention_days": 45
   },
   "reports": {

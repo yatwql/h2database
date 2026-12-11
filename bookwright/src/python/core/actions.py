@@ -217,12 +217,19 @@ def _page_count(path: str) -> int:
 def status() -> tuple[int, str]:
     """Book identity, configuration layers and LLM routing."""
     versions = _config.versions()
+    # The source column carries the content identity, not only the declared version: a
+    # tree can change without its manifest moving.
+    from lib._book_versions import source_stamp  # noqa: PLC0415 - one status call
+
+    stamp = source_stamp(str(versions["source"]), str(versions.get("source_digest") or ""))
+    # the line already labels the column, so drop the stamp's own `source=` prefix
+    source = stamp.split("=", 1)[1] if stamp.startswith("source=") else (stamp or versions["source"])
     lines = [
         f"app       : {_config.app_title()}",
         f"book      : {_config.TITLE or '(untitled)'} v{_config.VERSION}",
         (
-            f"versions  : tool {versions['tool']}  source {versions['source']}  "
-            f"doc {versions['doc']}"
+            f"versions  : tool {versions['tool']}  "
+            f"source {source}  doc {versions['doc']}"
         ),
         f"manuscript: {_config.MANUSCRIPT_DIR}",
         f"dist      : {_config.DIST_DIR}",

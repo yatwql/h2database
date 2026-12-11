@@ -17,7 +17,7 @@ the chapter that owns it, not the file's first chapter.
 
 Proposal shape:
 
-  {"task": "lead", "file": "ch1-2-architecture.md", "section": "1.5 常见误区",
+  {"task": "lead", "file": "ch1-topic.md", "section": "1.5 常见误区",
    "text": "…", "facts": {"pkgs": 58, "lines": 232284, "title": "…"}}
 
 Usage:
@@ -170,7 +170,9 @@ def main(argv: list[str] | None = None) -> int:
     _fsutil.ensure_dir(backup)
     _fsutil.write_text(backup, "\n".join(lines))
     _fsutil.write_text(path, "\n".join(updated))
-    print(f"已采用提案：{proposal['file']}（备份 {os.path.relpath(backup, _config.TOOLCHAIN_ROOT)}）")
+    print(
+        f"已采用提案：{proposal['file']}（备份 {os.path.relpath(backup, _config.TOOLCHAIN_ROOT)}）"
+    )
     return 0
 
 

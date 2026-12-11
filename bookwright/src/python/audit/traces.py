@@ -24,11 +24,14 @@ Exit codes: 0 clean, 1 traces found, 2 usage error.
 from __future__ import annotations
 
 import argparse
+import ast
 import glob
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -94,12 +97,41 @@ def code_files() -> list[str]:
 
 
 def comment_lines(text: str) -> list[tuple[int, str]]:
-    """(line number, stripped text) for every comment or docstring line."""
+    """(line number, stripped text) for every comment and docstring line.
+
+    A docstring is prose about the code, and the sentence in it is as permanent as a
+    comment: reading only lines that start with `#` or contain a quote character missed
+    every docstring body, which is where most of this repository's prose lives. The
+    tokenizer answers for comments (a `#` inside a string is not one) and the tree for
+    docstrings, the two halves `check_architecture` reads for the same reason.
+    """
     out: list[tuple[int, str]] = []
-    for lineno, line in enumerate(text.split("\n"), start=1):
-        stripped = line.strip()
-        if stripped.startswith(("#", "*", "//", ";")) or '"""' in line:
-            out.append((lineno, stripped))
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in ast.walk(tree):
+            if not isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                continue
+            body = node.body
+            first = body[0] if body else None
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                start = first.lineno
+                for offset, line in enumerate(first.value.value.split("\n")):
+                    out.append((start + offset, line.strip()))
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                out.append((token.start[0], token.string.strip()))
+    except (tokenize.TokenError, IndentationError):
+        pass  # a half-written file is a syntax error elsewhere; read what it does have
     return out
 
 

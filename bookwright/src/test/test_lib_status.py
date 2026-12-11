@@ -69,8 +69,6 @@ class ArtifactLineTest(unittest.TestCase):
             self.assertEqual(_status._pages_cached("/tmp/three.pdf", 3.0), "3 页")
 
 
-
-
 class SourceFactsTest(unittest.TestCase):
     """Facts about the source tree and the artifacts, each degrading to a blank."""
 
@@ -98,6 +96,19 @@ class SourceFactsTest(unittest.TestCase):
         facts = self.mod.source_facts()
         self.assertEqual((facts["root"], facts["version"]), ("/src/h2", "2.5.259"))
         self.assertTrue(facts["changed"])
+
+    def test_the_inventory_supplies_the_content_identity(self):
+        self.state('{"root": "/src/h2", "source_version": "2.5.259", "source_digest": "3f9a1c2e"}')
+        facts = self.mod.source_facts()
+        self.assertEqual(facts["digest"], "3f9a1c2e")
+        text = self.mod.render(True, "build", 1.0, 0, source=facts, artifacts=[])
+        self.assertIn("source=2.5.259@3f9a1c2e", text)
+
+    def test_an_inventory_without_the_identity_stamps_the_version_alone(self):
+        self.state('{"root": "/src/h2", "source_version": "2.5.259"}')
+        text = self.mod.render(True, "build", 1.0, 0, source=self.mod.source_facts(), artifacts=[])
+        self.assertIn("source=2.5.259", text)
+        self.assertNotIn("@", text)
 
     def test_nothing_delivered_yields_no_artifact_rows(self):
         self.assertEqual(self.mod.artifact_facts(os.path.join(self.root, "nowhere")), [])

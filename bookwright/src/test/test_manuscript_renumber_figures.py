@@ -12,9 +12,12 @@ question, answered by `audit/content_contract.py` (a gate, not a unit case).
 
 from __future__ import annotations
 
+import io
+import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -106,6 +109,56 @@ class RenumberTest(unittest.TestCase):
         self.write(art)
         self.mod.plan(write=True)
         self.assertIn("见 图 1-65 的说明", self.read())
+
+    def test_the_command_still_reports_its_plan_the_way_it_did(self):
+        # the CLI is what CI and a person run: `--json` is the machine reading, and the
+        # plain run is one line plus the problems. Both stay reachable after the pass
+        # moved into `lib` (a command that lost its output shape would be a silent break)
+        self.write(INTERLEAVED)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(self.mod.main(["--json"]), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["renumbered"], 2)
+        self.assertTrue(report["verified"])
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(self.mod.main([]), 0)
+        self.assertIn("2 个图号会改", out.getvalue())
+
+    def test_the_pass_is_the_one_the_generator_runs(self):
+        # `--regenerate` must renumber after it writes figures, and a layer may not import
+        # its sibling: the pass is `lib/figurenumbers.py`, and this command is its CLI
+        self.assertEqual(self.mod.plan.__module__, "lib.figurenumbers")
+        for name in ("reading_order", "rewrite", "verify", "fence_mask", "split_id"):
+            self.assertEqual(getattr(self.mod, name).__module__, "lib.figurenumbers", name)
+
+    def test_a_deleted_figure_renumbers_the_ones_after_it(self):
+        # the shape a deletion leaves: 1, 3, 4 with a reference that pointed at the
+        # figure which has just moved up a number
+        chain = (
+            "**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n\n"
+            "**图 1-2: 乙**\n\n```text\n┌──┐\n└──┘\n```\n\n"
+            "**图 1-3: 丙**\n\n```text\n┌──┐\n└──┘\n```\n\n"
+            "**图 1-4: 丁**\n\n```text\n┌──┐\n└──┘\n```\n\n如图 1-4 所示，丁。\n"
+        )
+        self.write(chain.replace("**图 1-2: 乙**\n\n```text\n┌──┐\n└──┘\n```\n\n", ""))
+        report = self.mod.plan(write=True)
+        self.assertTrue(report["verified"], report["problems"])
+        text = self.read()
+        self.assertIn("**图 1-3: 丁**", text)
+        self.assertIn("如图 1-3 所示，丁。", text)
+        self.assertNotIn("图 1-4", text)
+
+    def test_a_reference_to_the_deleted_figure_is_refused_not_guessed(self):
+        # which figure the prose meant is a decision, not a mapping: the plan is reported
+        # and nothing is written, so the dangling reference stays where a person can see it
+        before = (
+            "**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n\n如图 1-2 所示，乙。\n"
+        )
+        self.write(before)
+        report = self.mod.plan(write=True)
+        self.assertFalse(report["verified"])
+        self.assertTrue(any("1-2" in problem for problem in report["problems"]), report)
+        self.assertEqual(self.read(), before)
 
     def test_a_lettered_variant_is_not_part_of_the_sequence(self):
         body = (

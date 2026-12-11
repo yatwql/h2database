@@ -63,7 +63,7 @@ def _rate(ok: int, total: int) -> float:
 
 
 def _first_sentence(text: str) -> str:
-    parts = [part for part in _mdutil.SENTENCE_RE.split(text) if part.strip()]
+    parts = [part for part in _mdutil.sentence_re().split(text) if part.strip()]
     return parts[0].strip() if parts else ""
 
 
@@ -94,6 +94,19 @@ def _is_summary(sentence: str, config: dict) -> bool:
 def _prose_line(raw: str) -> bool:
     stripped = raw.strip()
     return bool(stripped) and not stripped.startswith(("#", "|", "---"))
+
+
+def _fence_announces_excerpt(lines: list[str], index: int, ref_re, head_re) -> bool:
+    """Whether the line after a fence's opening line announces an excerpt.
+
+    Two shapes announce one: a coordinate in prose (`Name.<suffix>:8` near a call) and
+    a head line — `// <path><suffix>:12-20` or the method form a case study uses,
+    `// <path><suffix>:method`.
+    """
+    if index + 1 >= len(lines):
+        return False
+    first = lines[index + 1]
+    return bool(ref_re.search(first) or head_re.match(first))
 
 
 def manuscript_path(name: str) -> str:
@@ -229,6 +242,7 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
 
     # 2. an excerpt is explained by a prose line shortly after its closing fence
     ref_re = _mdutil.source_ref_re(tuple(_config.source_suffixes()))
+    head_re = _mdutil.excerpt_head_re(tuple(_config.source_suffixes()))
     excerpts = explained = 0
     index = 0
     while index < len(lines):
@@ -236,9 +250,10 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
             index += 1
             continue
         # an excerpt announces itself either above the fence (prose line with a
-        # coordinate) or as the fence's first line (`// File.java:1-2`)
+        # coordinate) or as the fence's first line (`// File:1-2`, or the method form
+        # a case study uses, `// <path><suffix>:method`)
         above = any(ref_re.search(raw) for raw in lines[max(0, index - 4) : index])
-        inside = index + 1 < len(lines) and bool(ref_re.search(lines[index + 1]))
+        inside = _fence_announces_excerpt(lines, index, ref_re, head_re)
         header = above or inside
         cursor = index + 1
         while cursor < len(lines) and mask[cursor]:
@@ -256,8 +271,9 @@ def measure_chapter(title: str, lines: list[str], config: dict) -> dict:
 
     # 3. every figure is referred to by the prose
     figures = referenced = 0
+    caption_re = _mdutil.figure_shapes()["caption"]
     for raw in lines:
-        caption = _mdutil.FIGURE_CAPTION_RE.match(raw)  # one caption per line, not a document scan
+        caption = caption_re.match(raw)  # one caption per line, not a document scan
         if not caption:
             continue
         figures += 1
@@ -334,8 +350,9 @@ def term_details(lines: list[str], config: dict) -> list[dict]:
 
 def _figure_referenced(figure_id: str, lines: list[str]) -> bool:
     """Whether the prose says `图 X-Y` anywhere (the caption itself does not count)."""
-    needle = f"{_mdutil.FIGURE_LABEL} {figure_id}"
-    return any(needle in raw for raw in lines if not _mdutil.FIGURE_CAPTION_RE.match(raw))
+    needle = f"{_mdutil.figure_label()} {figure_id}"
+    caption_re = _mdutil.figure_shapes()["caption"]
+    return any(needle in raw for raw in lines if not caption_re.match(raw))
 
 
 def _glossary_terms() -> list[str]:

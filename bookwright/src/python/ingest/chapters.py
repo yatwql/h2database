@@ -5,7 +5,7 @@ Every chapter keeps its H1 title (so index, glossary and cross-references stay
 valid) and is rebuilt from facts: package sizes, class roles taken from
 javadoc, public API surface, and verified source coordinates.
 
-The state this module reads for a chapter's content is `data/state/outline.json`. The one
+The state this module reads for a chapter's content is `state/outline.json` in the book's state. The one
 exception is the one-line report `main()` prints about what moved in the source tree:
 that reads the two inventories (`_source_change_line`), because the outline is projected
 from them and does not carry the previous state. The outline is

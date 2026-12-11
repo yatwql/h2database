@@ -7,6 +7,8 @@ Checks
   CONFIG   scripts outside lib/ must not hardcode repository paths
   NAMING   no stdlib-clashing module names, no redundant audit prefixes,
            no underscore prefixes on CLI entry points
+  SOURCEFILE  a comment or docstring may not name a file of the analysed tree
+  BOOKLITERAL a comment or string may not spell this book's chapters, template or figures
   EXIT     report scripts expose --json or document exit codes
 
 Exit 1 on any finding.
@@ -20,17 +22,27 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import glob
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _entries, _errors, _fsutil, _layers, _mdutil
+from lib import _bookdecl, _config, _entries, _errors, _fsutil, _layers, _mdutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The directories of the checkout this toolchain is installed in: its own code, the
+# wrapper scripts and the git hooks. `SOURCEFILE` reads these as the toolchain's own
+# files, so a name under one of them is never evidence of coupling.
+TOOLCHAIN_AREAS = ("src", "scripts", ".githooks")
+# Directories holding a sample source tree, which the toolchain does not speak through:
+# their file names are placeholders for a file of the analysed tree.
+SAMPLE_TREE_DIRS = frozenset({"fixtures"})
 # The directory this toolchain sits in is a repository path in source code, and the
 # tree knows its name: the rule reads it rather than spelling it out.
 TOOLCHAIN_DIR = _config.toolchain_dir()
@@ -202,37 +214,13 @@ def _write_problems(tree, rel: str, layer: str, source: str) -> list[str]:
     return [f'{rel}: "{layer}" layer must not write files (line {writers[0]})'] if writers else []
 
 
-def book_vocabulary() -> tuple[str, ...]:
-    """Words that belong to one book, declared by that book's own configuration.
-
-    The toolchain must not know any book: a term that names this manuscript's subject
-    (a type, a component, a product) is content, and content lives in the book's own
-    files. The list is configured rather than inferred, so a false positive is a
-    configuration edit, not a code change.
-    """
-    return _config.BOOK_VOCABULARY
-
-
-def vocabulary_pattern(word: str) -> re.Pattern[str]:
-    r"""A whole-word match for Latin terms, a plain substring for CJK ones.
-
-    `\w` is Unicode-aware, so a word boundary would demand punctuation around a CJK
-    term and miss it in ordinary prose ("数据库引擎的实现"). CJK terms are therefore
-    matched literally, Latin identifiers keep their boundaries so `Store` does not hit
-    `StoreHouse`.
-    """
-    if _mdutil.CJK_RE.search(word):
-        return re.compile(re.escape(word))
-    return re.compile(rf"(?<![\w]){re.escape(word)}(?![\w])")
-
-
 def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
     if name == "check_architecture":
         return []
     return [
         f'{rel}: hardcodes this book\'s vocabulary "{word}"'
-        for word in book_vocabulary()
-        if word and vocabulary_pattern(word).search(source)
+        for word in _bookdecl.book_vocabulary()
+        if word and _bookdecl.vocabulary_pattern(word).search(source)
     ]
 
 
@@ -324,6 +312,127 @@ def _adapter_name_problems(rel: str, source: str) -> list[str]:
     ]
 
 
+# The analysis reads a tree, and the toolchain serves whichever book points `[sources]` at
+# whichever tree. Naming a file of that tree in a comment makes the sentence true for one
+# tree only — the coupling this whole file exists to prevent — and a comment is where it
+# enters unnoticed: it is not a string literal, not an identifier, not an import. Suffixes
+# come from the configuration (`[sources].suffixes` filtered by `[sources].languages`), so a
+# book that analyses no language forbids nothing.
+def source_suffixes() -> tuple[str, ...]:
+    """File suffixes of the analysed tree's languages, as `[sources]` declares them.
+
+    Read rather than guessed: `.java` is not "the" source suffix, it is this book's. A
+    book that points `[sources]` at a Rust tree is protected by the same rule without a
+    code change, which is the point of taking the list from the configuration.
+    """
+    try:
+        return tuple(_config.current().source_suffixes())
+    except (_config.ConfigError, KeyError, TypeError):
+        return ()
+
+
+@functools.cache
+def toolchain_files() -> frozenset[str]:
+    """Base names of the files this toolchain holds itself.
+
+    A book may analyse the language the toolchain is written in, and then the two trees
+    share a suffix while meaning different things: `src/python/lib/layout.py` is a module
+    here, not a source file of the book. A name that resolves inside this repository is
+    therefore the toolchain speaking about itself, and not evidence of coupling.
+
+    The repository is the one this module is installed in, taken from the module's own
+    location rather than from `[sources]`: the toolchain's tests and hook scripts are its
+    own files as much as its modules are, and a book pointed at somebody's tree decides
+    nothing about which names are ours. The sample trees the tests carry are the exception
+    they have to be: a fixture file stands for a file of *somebody's* tree, so `Widget` in
+    a comment is a placeholder there, not the toolchain speaking about itself.
+    """
+    names: set[str] = set()
+    checkout = os.path.dirname(os.path.dirname(PY_ROOT))
+    for area in TOOLCHAIN_AREAS:
+        for path in glob.glob(os.path.join(checkout, area, "**", "*"), recursive=True):
+            inside = os.path.relpath(path, checkout).split(os.sep)
+            if os.path.isfile(path) and not SAMPLE_TREE_DIRS & set(inside):
+                names.add(os.path.basename(path))
+    return frozenset(names)
+
+
+def text_blocks(source: str) -> list[tuple[int, str]]:
+    """Every comment and docstring in one module, with the line each starts on.
+
+    Both halves are read because a writer reaches for whichever explains the code best,
+    and the coupling is the same in either. The comments come from the tokenizer and the
+    docstrings from the tree: parsing for one does not yield the other, and scanning the
+    raw text for `#` would report a `#` inside a string literal.
+    """
+    blocks: list[tuple[int, str]] = []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in ast.walk(tree):
+            if not isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                continue
+            body = node.body
+            first = body[0] if body else None
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
+                blocks.append((first.lineno, first.value.value))
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.COMMENT:
+                blocks.append((token.start[0], token.string))
+    except (tokenize.TokenError, IndentationError):
+        pass  # a half-written file is a syntax error elsewhere; read what it does have
+    return blocks
+
+
+def source_file_pattern(suffixes: tuple[str, ...]) -> re.Pattern[str]:
+    r"""A file name carrying one of the tree's suffixes, anywhere in a line of prose."""
+    joined = "|".join(re.escape(suffix) for suffix in suffixes)
+    return re.compile(rf"(?<![\w.])[A-Za-z_][\w$.-]*?(?:{joined})(?![\w])")
+
+
+def source_file_problems(rel: str, source: str) -> list[str]:
+    """Comments and docstrings may not name a file of the analysed tree.
+
+    The one exception is the adapter layer: a language adapter reads one tree by its
+    structure and the file it reads is what it is for. Everywhere else the name of a file
+    is a sentence that only holds while `[sources]` points where it pointed when it was
+    written.
+    """
+    if ADAPTER_PATH.replace(os.sep, "/") in rel.replace(os.sep, "/"):
+        return []
+    suffixes = source_suffixes()
+    if not suffixes:
+        return []
+    pattern = source_file_pattern(suffixes)
+    known = toolchain_files()
+    problems: list[str] = []
+    for line, text in sorted(text_blocks(source)):
+        for found in pattern.finditer(text):
+            name = found.group(0)
+            if os.path.basename(name) in known:
+                continue
+            problems.append(
+                f"{rel}:{line}: names a file of the analysed tree ({name!r}); say what the "
+                "code does, not which file it was read from"
+            )
+    return problems
+
+
+# The book's own declarations, which no module of the toolchain has business spelling. The
+# vocabulary list above is hand-maintained, so it can only hold what somebody remembered to
+# add; these are read from the book in force instead — the chapters it is made of, the
+# sentence its template draws, and the figure numbers its own captions declare — so a book
+# that renames a chapter or renumbers a figure is protected without an edit here. Nothing
+# about any book is written into this module: every value is read at check time.
 def _path_literal_problems(rel: str, layer: str, name: str, source: str) -> list[str]:
     if layer == "lib" or name == "check_architecture":
         return []
@@ -537,6 +646,8 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += _book_literal_problems(rel, name, source)
     problems += derived_identifier_problems(rel, source)
     problems += _adapter_name_problems(rel, source)
+    problems += source_file_problems(rel, source)
+    problems += _bookdecl.book_declaration_problems(rel, source, is_self=name_is_self(rel))
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
     problems += _shape_problems(tree, rel, layer)

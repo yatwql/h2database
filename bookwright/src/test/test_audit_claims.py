@@ -39,6 +39,16 @@ class ClaimDetectionTest(FixtureCase):
         texts = [hit["text"] for hits in found.values() for hit in hits]
         self.assertTrue(any("总是" in text for text in texts), texts)
 
+    def test_a_compound_that_merely_contains_a_marker_is_not_a_claim(self):
+        """`从不同层面` contains 从不; the book names such compounds so they stay prose."""
+        sentence = "以下三张图分别从不同层面展开读取路径。"
+        words = ("总是", "从不")
+        claims = self.module("claims")
+        with mock.patch.object(claims, "false_positives", lambda: ("从不同",)):
+            self.assertEqual(claims.asserted_markers(sentence, words), [])
+        with mock.patch.object(claims, "false_positives", lambda: ()):
+            self.assertEqual(claims.asserted_markers(sentence, words), ["从不"])
+
     def test_the_same_claim_with_its_coordinate_is_not_reported(self):
         claims = self.module("claims")
         self.write(
@@ -57,6 +67,32 @@ class ClaimDetectionTest(FixtureCase):
             "```java\n// 总是加锁\n```\n",
         )
         self.assertNotIn("ch1-test.md", claims.findings())
+
+
+class FalsePositiveSourceTest(FixtureCase):
+    """The compounds come from the language first, and a book may add its own."""
+
+    def test_the_language_pack_carries_the_compounds(self):
+        claims = self.module("claims")
+        with mock.patch.object(
+            claims._config, "current",
+            return_value=mock.Mock(
+                language=lambda: {"claims": {"false_positives": ["从不同"]}},
+                style_policy={},
+            ),
+        ):
+            self.assertEqual(claims.false_positives(), ("从不同",))
+
+    def test_a_book_may_append_its_own_compounds(self):
+        claims = self.module("claims")
+        with mock.patch.object(
+            claims._config, "current",
+            return_value=mock.Mock(
+                language=lambda: {"claims": {"false_positives": ["从不同"]}},
+                style_policy={"claims": {"false_positives": ["不一定", "从不同"]}},
+            ),
+        ):
+            self.assertEqual(claims.false_positives(), ("从不同", "不一定"))
 
 
 class ClaimsRatchetTest(FixtureCase):

@@ -121,8 +121,11 @@
 <text x="238.8" y="456">bestPlan.filters[0]</text>
 <text x="45.6" y="472">│</text>
 <text x="104.4" y="472">├──</text>
-<text x="138" y="472">linkJoin(topFilter,</text>
-<text x="306" y="472">bestPlan.filters[1..n])</text>
+<text x="138" y="472">f2[i].addJoin(f2[i</text>
+<text x="297.6" y="472">+</text>
+<text x="314.4" y="472">1],</text>
+<text x="348" y="472">false,</text>
+<text x="406.8" y="472">null)</text>
 <text x="45.6" y="488">│</text>
 <text x="104.4" y="488">└──</text>
 <text x="138" y="488">设置每个</text>

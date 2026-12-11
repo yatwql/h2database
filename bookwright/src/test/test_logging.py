@@ -24,6 +24,32 @@ sys.path.insert(0, os.path.join(TOOLS_DIR, "lib"))
 _config = importlib.import_module("lib._config")
 
 
+class BookLogWarningTest(unittest.TestCase):
+    """A log directory inside a book is a second answer to the same question."""
+
+    def test_a_directory_under_a_book_is_named(self):
+        from lib import _log
+
+        with mock.patch.object(_log._config, "current") as current:
+            current.return_value.root = "/tmp/book"
+            current.return_value.tree_root = "/tmp/tree"
+            buffer = io.StringIO()
+            with redirect_stderr(buffer):
+                _log._warn_if_book_scoped("/tmp/book/logs")
+            self.assertIn("inside the book", buffer.getvalue())
+
+    def test_the_tree_directory_is_silent(self):
+        from lib import _log
+
+        with mock.patch.object(_log._config, "current") as current:
+            current.return_value.root = "/tmp/book"
+            current.return_value.tree_root = "/tmp/tree"
+            buffer = io.StringIO()
+            with redirect_stderr(buffer):
+                _log._warn_if_book_scoped("/tmp/tree/logs")
+            self.assertEqual(buffer.getvalue(), "")
+
+
 class TestLogging(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -215,6 +241,37 @@ class LogDirBranchTest(unittest.TestCase):
             mock.patch.object(self.log._config, "current", return_value=self.config),
         ):
             self.assertEqual(self.log.log_dir(), os.path.join(self.root, "logs"))
+
+    def test_a_book_of_the_checkout_is_recognised_by_its_path(self):
+        with mock.patch("lib._books.container_books", return_value=["/repo/books/demo"]):
+            self.assertTrue(self.log._book_scoped("/repo/books/demo/logs"))
+            self.assertFalse(self.log._book_scoped("/repo/logs"))
+            self.assertFalse(self.log._book_scoped("/tmp/fixture/logs"))
+
+    def test_a_run_inside_a_book_writes_to_the_tree_instead(self):
+        # a harness that hands its children BOOK_LOG_DIR=<book>/logs must not be able
+        # to recreate the directory the layout forbids
+        book = os.path.join(self.tmp.name, "books", "demo")
+        tree = os.path.join(self.tmp.name, "tree")
+        os.makedirs(book)
+        os.makedirs(tree)
+
+        class Selected:
+            root = book
+            tree_root = tree
+            cfg: dict = {}
+            base_policy: dict = {}
+            baselines: dict = {}
+            edition = ""
+
+        with (
+            mock.patch.object(self.log, "_is_test_process", return_value=False),
+            mock.patch.object(self.log, "_book_scoped", return_value=True),
+            mock.patch.object(self.log._config, "current", return_value=Selected),
+            mock.patch.dict(os.environ, {"BOOK_LOG_DIR": os.path.join(book, "logs")}),
+        ):
+            self.assertEqual(self.log.log_dir(), os.path.join(tree, "logs"))
+        self.assertFalse(os.path.isdir(os.path.join(book, "logs")))
 
     def test_a_test_process_without_a_fixture_book_uses_its_own_directory(self):
         class Elsewhere:

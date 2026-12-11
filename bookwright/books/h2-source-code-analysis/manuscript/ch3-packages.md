@@ -37,24 +37,26 @@
 
 上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
 
-如图 3-1 所示，H2 Database 的源码根包为 `org.h2`，共包含约 843 个 Java 源文件，分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
+如图 3-1 所示，H2 Database 的源码根包为 `org.h2`，共包含约 843 个 Java 源文件。这些文件分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
 
 **图 3-1: org.h2 包分层依赖关系图**
 
 ![图 3-1: org.h2 包分层依赖关系图](assets/diagrams/fig-3-1.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-1 -->
+<!-- 示意：org.h2 一级包的分层依赖（包级视图，跨十余个包） -->
                     ┌─────────────────────┐  ┌──────────────────┐
-                    │    org.h2.jdbc       │  │ org.h2.server    │
-                    │    org.h2.jdbcx      │  │ (tcp/pg/web)     │
-                    │ JDBC 接口层          │  │ Server 层         │
+                    │    org.h2.jdbc      │  │ org.h2.server    │
+                    │    org.h2.jdbcx     │  │ (tcp/pg/web)     │
+                    │ JDBC 接口层         │  │ Server 层        │
                     └──────────┬──────────┘  └────────┬─────────┘
                                │                      │
                                └──────────┬───────────┘
                                           │
                                ┌──────────▼──────────┐
-                               │    org.h2.engine     │
-                               │    引擎核心           │
+                               │    org.h2.engine    │
+                               │    引擎核心         │
                                └──────────┬──────────┘
                                           │
                    ┌──────────────────────┼──────────────────────┐
@@ -66,8 +68,8 @@
                    │                     │
         ┌──────────▼──────────┐  ┌───────▼────────┐
         │ org.h2.expression   │  │ org.h2.mvstore │
-        │ (condition/function/ │  │  (db/tx/cache/ │
-        │  aggregate/analysis) │  │   rtree/type)  │
+        │ (condition/function/│  │  (db/tx/cache/ │
+        │  aggregate/analysis)│  │   rtree/type)  │
         └─────────────────────┘  └───────┬────────┘
                                          │
                                ┌─────────▼─────────┐
@@ -81,7 +83,7 @@
                                └───────────────────┘
 ```
 
-> 如图 3-1 所示，**说明**：Server层与JDBC层同属接入层，是两种并行的外部访问入口。JDBC层处理标准JDBC协议调用，Server层处理TCP/PostgreSQL/Web协议请求，二者均直接依赖engine层，不存在先后依赖关系。
+> 如图 3-1 所示，**说明**：Server层与JDBC层同属接入层，是两种并行的外部访问入口。JDBC层处理标准JDBC协议调用，Server层处理TCP/PostgreSQL/Web协议请求。二者均直接依赖engine层，不存在先后依赖关系。
 
 如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
 **图 3-2: 核心包编译期依赖关系矩阵**
@@ -89,6 +91,8 @@
 
 
 ```text
+<!-- 围栏 ch3:3-2 -->
+<!-- 示意：各一级包之间的编译期依赖矩阵（包间关系汇总） -->
 ┌─────────────────┬─────────────────────────────────────────────────────────────────────────────┐
 │  被依赖 \ 依赖方 │ engine command table index expression mvstore value store store.fs jdbc    │
 ├─────────────────┼─────────────────────────────────────────────────────────────────────────────┤
@@ -112,77 +116,79 @@
 ![图 3-3: H2 五层体系架构分层](assets/diagrams/fig-3-3.svg)
 <!-- ascii-fallback -->
 ```text
-┌──────────────────────────────────────────────────────────────────┐
-│                      接入层 (Access Layer)                        │
-│  ┌─────────────────────┐  ┌──────────────────────────────────┐   │
-│  │ org.h2.jdbc         │  │ org.h2.server                    │   │
-│  │ JdbcConnection      │  │ TcpServer  PgServer  WebServer   │   │
-│  │ JdbcStatement       │  │ SessionRemote                    │   │
-│  │ JdbcPreparedStmt    │  │                                  │   │
-│  │ JdbcResultSet       │  │                                  │   │
-│  └─────────┬───────────┘  └──────────────┬───────────────────┘   │
-└────────────┼─────────────────────────────┼───────────────────────┘
-             │                             │
-┌────────────┼─────────────────────────────┼───────────────────────┐
-│            ▼                             ▼                       │
-│                     引擎层 (Engine Layer)                         │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐         │
-│  │ engine   │  │ command  │  │ table    │  │ index    │         │
-│  │ Database │  │ Parser   │  │ Table    │  │ Index    │         │
-│  │ Session  │  │ Prepared │  │ TableFilt│  │ IndexCndt│         │
-│  │ Mode     │  │ Select   │  │ Column   │  │ Cursor   │         │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘         │
-│       │             │             │             │                │
-│  ┌────▼─────────────▼─────────────▼─────────────▼─────┐          │
-│  │ expression                                          │          │
-│  │ Expression  ValueExpr  BinaryOp  Condition  Window  │          │
-│  └────────────────────┬────────────────────────────────┘          │
-└───────────────────────┼───────────────────────────────────────────┘
-                        │
-┌───────────────────────┼───────────────────────────────────────────┐
-│                       ▼                                           │
-│                    存储层 (Storage Layer)                          │
-│  ┌────────────────────────────────────────────────────────────┐   │
-│  │ org.h2.mvstore             org.h2.mvstore.db              │   │
-│  │ MVStore  MVMap  Page       Store  MVTable  MVPrimaryIndex │   │
-│  │ Chunk   RootReference      MVSecondaryIndex  ValueDataType│   │
-│  └───────────────┬───────────────────────────────────────────┘   │
-│                  │                                                │
-│  ┌───────────────▼───────────────────────────────────────────┐   │
-│  │ org.h2.mvstore.tx           org.h2.mvstore.cache          │   │
-│  │ Transaction  TransactionMap  CacheLongKeyLIRS (LIRS)      │   │
-│  │ Snapshot  VersionedValue                                  │   │
-│  └───────────────┬───────────────────────────────────────────┘   │
-└──────────────────┼────────────────────────────────────────────────┘
-                   │
-┌──────────────────┼────────────────────────────────────────────────┐
-│                  ▼                                                │
-│             类型与结果层 (Type & Result Layer)                     │
-│  ┌─────────────────────┐  ┌─────────────────────┐                │
-│  │ org.h2.value        │  │ org.h2.result       │                │
-│  │ Value (20+ subtypes)│  │ LocalResult         │                │
-│  │ DataType  TypeInfo  │  │ Row  SearchRow      │                │
-│  │ CompareMode         │  │ SortOrder           │                │
-│  └─────────────────────┘  └─────────────────────┘                │
-└───────────────────────────┬───────────────────────────────────────┘
-                            │
-┌───────────────────────────┼───────────────────────────────────────┐
-│                           ▼                                       │
-│                         I/O 层                                    │
-│  ┌─────────────────────┐  ┌─────────────────────┐                │
-│  │ org.h2.store        │  │ org.h2.store.fs     │                │
-│  │ FileStore  FileLock │  │ FilePath (策略模式)  │                │
-│  │ Data  LobStorage    │  │ FileDisk  FileMem   │                │
-│  │                     │  │ FileEncrypt  FileNio │                │
-│  └─────────────────────┘  └─────────────────────┘                │
-└───────────────────────────────────────────────────────────────────┘
+<!-- 围栏 ch3:3-3 -->
+<!-- 示意：从接入层到 I/O 层的分包分层图，及各层主要类（分层为编者归纳） -->
+┌────────────────────────────────────────────────────────────────────┐
+│ 接入层 (Access Layer)                                              │
+│  ┌───────────────────────┐  ┌────────────────────────────────┐     │
+│  │ org.h2.jdbc           │  │ org.h2.server                  │     │
+│  │ JdbcConnection        │  │ TcpServer  PgServer  WebServer │     │
+│  │ JdbcStatement         │  │ SessionRemote                  │     │
+│  │ JdbcPreparedStatement │  │                                │     │
+│  │ JdbcResultSet         │  │                                │     │
+│  └───────────┬───────────┘  └────────────────┬───────────────┘     │
+└─────────────┬───────────────────────────────┬──────────────────────┘
+              │                               │
+┌─────────────▼───────────────────────────────▼──────────────────────┐
+│ 引擎层 (Engine Layer)                                              │
+│  ┌──────────┐  ┌──────────┐  ┌─────────────┐  ┌────────────────┐   │
+│  │ engine   │  │ command  │  │ table       │  │ index          │   │
+│  │ Database │  │ Parser   │  │ Table       │  │ Index          │   │
+│  │ Session  │  │ Prepared │  │ TableFilter │  │ IndexCondition │   │
+│  │ Mode     │  │ Select   │  │ Column      │  │ Cursor         │   │
+│  └─────┬────┘  └─────┬────┘  └──────┬──────┘  └────────┬───────┘   │
+│        │             │              │                  │           │
+│      ┌─▼─────────────▼──────────────▼──────────────────▼─┐         │
+│      │ expression                                        │         │
+│      │ Expression  ValueExpression  BinaryOperation      │         │
+│      │ Condition   Window                                │         │
+│      └───────────────────────────────────────────────────┘         │
+└───────────────────────────────────┬────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────┐
+│ 存储层 (Storage Layer)                                             │
+│  ┌─────────────────────────────┐  ┌─────────────────────────────┐  │
+│  │ org.h2.mvstore              │  │ org.h2.mvstore.db           │  │
+│  │ MVStore  MVMap  Page        │  │ Store  MVTable              │  │
+│  │ Chunk  RootReference        │  │ MVPrimaryIndex              │  │
+│  │                             │  │ MVSecondaryIndex            │  │
+│  │                             │  │ ValueDataType               │  │
+│  └──────────────┬──────────────┘  └──────────────┬──────────────┘  │
+│                 │                                │                 │
+│  ┌──────────────▼──────────────┐  ┌──────────────▼──────────────┐  │
+│  │ org.h2.mvstore.tx           │  │ org.h2.mvstore.cache        │  │
+│  │ Transaction  TransactionMap │  │ CacheLongKeyLIRS            │  │
+│  │ Snapshot  VersionedValue    │  │ (LIRS)                      │  │
+│  └─────────────────────────────┘  └─────────────────────────────┘  │
+└───────────────────────────────────┬────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────┐
+│ 类型与结果层 (Type & Result Layer)                                 │
+│  ┌──────────────────────┐  ┌────────────────┐                      │
+│  │ org.h2.value         │  │ org.h2.result  │                      │
+│  │ Value (20+ subtypes) │  │ LocalResult    │                      │
+│  │ DataType  TypeInfo   │  │ Row  SearchRow │                      │
+│  │ CompareMode          │  │ SortOrder      │                      │
+│  └──────────────────────┘  └────────────────┘                      │
+└───────────────────────────────────┬────────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼────────────────────────────────┐
+│ I/O 层                                                             │
+│  ┌───────────────────────────┐  ┌───────────────────────────┐      │
+│  │ org.h2.store              │  │ org.h2.store.fs           │      │
+│  │ FileStore  FileLock       │  │ FilePath (策略模式)       │      │
+│  │ Data  LobStorageInterface │  │ FilePathDisk  FilePathMem │      │
+│  │                           │  │ FilePathEncrypt           │      │
+│  │                           │  │ FilePathNioMem            │      │
+│  └───────────────────────────┘  └───────────────────────────┘      │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 如图 3-3 所示，以上五层体系严格遵循"上层依赖下层，下层对上层一无所知"的原则。接入层负责协议适配，引擎层实现 SQL 语义，存储层管理持久化，类型与结果层提供数据表示，I/O 层处理物理存储。每一层都可以独立演化和测试。
 
 以下按第2章定义的八层架构（接入层（JDBC+Server）→ 引擎层 → SQL 处理层（Command+Expression）→ 存储抽象层（Table/Index）→ 存储引擎层（MVStore）→ 文件系统层）逐层展开各包的角色与关键类，并补充类型系统与安全工具包。
 
-> **层模型对照**：图 3-3 的"五层模型"是第2章"八层模型"的聚合视图。接入层 = JDBC + Server；引擎层 = Engine + Command + Expression + Table/Index；存储层 = MVStore；类型与结果层 = value + result；I/O 层 = FileSystem。两种视图面向不同粒度——五层适合宏观理解，八层用于源码追踪。
+> **层模型对照**：如图 3-3 所示的"五层模型"是第2章"八层模型"的聚合视图。接入层 = JDBC + Server；引擎层 = Engine + Command + Expression + Table/Index；存储层 = MVStore；类型与结果层 = value + result；I/O 层 = FileSystem。两种视图面向不同粒度——五层适合宏观理解，八层用于源码追踪。
 
 ---
 
@@ -214,6 +220,8 @@
 **图 3-4: JDBC 全调用栈（关注调用链的宏观阶段：连接→编译→执行→结果）**
 
 ```text
+<!-- 围栏 ch3:3-4 -->
+<!-- 示意：一条 JDBC 调用从接口层走到结果集的跨层路径（跨 jdbc、engine、command、result） -->
 JdbcConnection.prepareStatement(sql)
     │
     ▼
@@ -240,6 +248,8 @@ JdbcResultSet (游标遍历)
 ![图 3-5: JDBC 方法到引擎层的完整委托链·图 3-4的细化展开，遍历每个 JDBC 方法的内部委托路径·](assets/diagrams/fig-3-5.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-5 -->
+<!-- 示意：每个 JDBC 方法在引擎内部的委托链（跨包调用序列） -->
 用户代码                                   内部委托链
 ───────────────────────────────            ─────────────────────────────────
 conn = DriverManager.getUrl()   →  Engine.createSession() → SessionLocal
@@ -248,7 +258,7 @@ conn.prepareStatement(sql)      →  SessionLocal.prepareCommand()
                                         → CommandContainer
 stmt.setInt(1, 100)            →  Parameter.setValue(ValueInteger(100))
 stmt.executeQuery()             →  Prepared.query()
-                                        → Optimizer.findBestPlan()
+                                        → Optimizer.optimize()
                                         → TableFilter 遍历行
                                         → LocalResult
 rs = stmt.getResultSet()        →  JdbcResultSet(LocalResult)
@@ -263,7 +273,7 @@ conn.close()                    →  SessionLocal.close()
                                         → MVStore 释放
 ```
 
-如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑，它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`（一个通过网络与 `TcpServer` 通信的代理），而嵌入式模式下直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
+如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑。它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`。`SessionRemote` 是一个通过网络与 `TcpServer` 通信的代理。而在嵌入式模式下，`JdbcConnection` 直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
 
 薄装封在代码里就是一个方法体：翻译方言、检查连接是否已关，然后 new 一个语句对象。
 
@@ -312,13 +322,15 @@ conn.close()                    →  SessionLocal.close()
 | `DbSettings.java` | 数据库级配置项，控制缓存大小、日志模式、MVCC 行为等 |
 
 **包内关系**:
-engine 包的这三张图：图 3-6「engine 包内类关系」、图 3-7「Database 生命周期状态图」、图 3-8「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，最后是 SessionLocal 里的并发协调。
+engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，最后是 SessionLocal 里的并发协调。
 
 
 
 **图 3-6: engine 包内类关系**
 
 ```text
+<!-- 围栏 ch3:3-6 -->
+<!-- 示意：engine 包内各类的持有关系（类关系图，不是某个类的成员） -->
 Engine (全局入口)
    │
    ├── Database (数据库实例)
@@ -330,82 +342,86 @@ Engine (全局入口)
    └── ConnectionInfo → Mode (连接参数 + 兼容模式)
 ```
 
-如图 3-7、图 3-6 所示，`Engine` 是单例入口，按数据库名称查找或创建 `Database` 实例。`Database` 是整个系统的上帝对象（God Object），几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、锁持有和本地临时数据。
+如图 3-6 所示，`Engine` 是单例入口，按数据库名称查找或创建 `Database` 实例。`Database` 的生命周期如图 3-7 所示。`Database` 是整个系统的上帝对象（God Object），几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、锁持有和本地临时数据。
 
 **图 3-7: Database 生命周期状态图**
 
 ![图 3-7: Database 生命周期状态图](assets/diagrams/fig-3-7.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-7 -->
+<!-- 示意：Database 的生命周期状态与触发方法（状态图） -->
                       ┌──────────────┐
-                      │  未初始化     │
-                      │  (尚未创建)   │
+                      │  未初始化    │
+                      │  (尚未创建)  │
                       └──────┬───────┘
                              │ Engine.init()
                              ▼
                       ┌──────────────┐
-                      │  初始化中     │
+                      │  初始化中    │
                       │  init()      │───────── 若失败 → 抛出异常并回滚
                       └──────┬───────┘
                              │ init() 完成
                              ▼
                       ┌──────────────┐
-                      │  运行中       │
+                      │  运行中      │
                       │  open        │───────── 接受连接和 SQL 请求
                       └──────┬───────┘
                              │ Database.close()
                              ▼
                       ┌──────────────┐
-                      │  关闭中       │
+                      │  关闭中      │
                       │  close()     │───────── 刷写 MVStore → 释放资源
                       └──────┬───────┘
                              │ close() 完成
                              ▼
                       ┌──────────────┐
-                      │  已关闭       │
+                      │  已关闭      │
                       │  closed      │───────── 不可再使用
                       └──────────────┘
 ```
 
-如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例，如果没有则创建并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
+如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例。如果没有，Engine 创建该实例并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
 
 **图 3-8: Session 状态与事务协调**
 
 ![图 3-8: Session 状态与事务协调](assets/diagrams/fig-3-8.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-8 -->
+<!-- 示意：SessionLocal 的字段构成，以及事务开始、SQL 执行、事务结束三段职责（字段为归纳） -->
                     ┌─────────────────────┐
                     │  SessionLocal       │
                     │  ┌───────────────┐  │
                     │  │  undoLog      │  │  ← 记录所有未提交更改
                     │  ├───────────────┤  │
-                    │  │  lockTable    │  │  ← 持有行锁/表锁集合
+                    │  │  locks        │  │  ← 持有的表锁集合
                     │  ├───────────────┤  │
                     │  │  transaction  │  │  ← 当前事务引用
                     │  ├───────────────┤  │
                     │  │  sessionState │  │  ← 自动提交/只读/事务隔离级
                     │  └───────────────┘  │
-                    └────────┬────────────┘
-                             │
-          ┌──────────────────┼──────────────────┐
-          │                  │                  │
-          ▼                  ▼                  ▼
-   ┌────────────┐    ┌──────────────┐    ┌──────────────┐
-   │ 事务开始    │    │   SQL 执行    │    │  事务结束     │
-   │ setAutoCommit│   │  prepare()   │    │  commit()    │
-   │  =false     │    │  query/update│    │  rollback()  │
-   ├────────────┤    ├──────────────┤    ├──────────────┤
-   │ 创建 Transaction│ │  Command执行 │    │ 释放锁       │
-   │ 获取事务ID   │    │  行锁管理    │    │ 清空 undoLog │
-   │ 记录开始时间  │    │  版本可见性  │    │ 通知 MVStore │
-   └────────────┘    └──────────────┘    └──────────────┘
+                    └────────────┬────────┘
+                                 │
+            ┌────────────────────┼────────────────────┐
+            │                    │                    │
+            ▼                    ▼                    ▼
+   ┌─────────────────┐    ┌──────────────┐    ┌──────────────┐
+   │ 事务开始        │    │   SQL 执行   │    │  事务结束    │
+   │ setAutoCommit   │    │  prepare()   │    │  commit()    │
+   │  =false         │    │  query/update│    │  rollback()  │
+   ├─────────────────┤    ├──────────────┤    ├──────────────┤
+   │ 创建 Transaction│    │  Command执行 │    │ 释放锁       │
+   │ 获取事务ID      │    │  行锁管理    │    │ 清空 undoLog │
+   │ 记录开始时间    │    │  版本可见性  │    │ 通知 MVStore │
+   └─────────────────┘    └──────────────┘    └──────────────┘
 ```
 
-如图 3-8 所示，SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求，协调 `Parser` 和 `Prepared` 完成 SQL 编译，再将执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log，这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
+如图 3-8 所示，SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求。它协调 `Parser` 和 `Prepared` 完成 SQL 编译。最后，它把执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log。这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
 
-SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定，先提交者胜，后提交者回滚。
+SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定。先提交者胜，后提交者回滚。
 
-编译入口把整段准备过程包在会话锁里，锁的粒度是会话而不是表：
+编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
 ```java
 // SessionLocal.java:589-597
@@ -489,13 +505,15 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 | `org.h2.command.query` | 查询: Select(2000+行), SelectUnion, Optimizer, SelectGroups, ForUpdate |
 
 **解析流程**:
-command 包的解析执行链拆成四张图分别看：图 3-9「SQL 解析与执行流程」、图 3-10「Parser 命令树层次结构」、图 3-11「DML / DDL / Query 执行路径对比」、图 3-12「命令缓存与重新编译机制」。第一张走完整条链，第二张钻进 Parser 造出的命令树，第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
+command 包的解析执行链拆成四张图分别看：如图 3-9 所示，「SQL 解析与执行流程」；如图 3-10 所示，「Parser 命令树层次结构」；如图 3-11 所示，「DML / DDL / Query 执行路径对比」；如图 3-12 所示，「命令缓存与重新编译机制」。第一张走完整条链，第二张钻进 Parser 造出的命令树。第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
 
 
 
 **图 3-9: SQL 解析与执行流程**
 
 ```text
+<!-- 围栏 ch3:3-9 -->
+<!-- 示意：一条 SQL 从词法分析到执行的阶段划分（跨 Parser、Select、Optimizer、index） -->
 SQL文本 "SELECT * FROM t WHERE id=?"
     │
     ▼
@@ -519,6 +537,8 @@ TableFilter / IndexCursor (执行)
 **图 3-10: Parser 命令树层次结构**
 
 ```text
+<!-- 围栏 ch3:3-10 -->
+<!-- 示意：Parser 的 parse 入口与它产出的语句类及其所属包（归类为编者归纳） -->
 Parser
   │
   ├── parseSelect()     ───→ Select (query包, 2000+行)
@@ -527,7 +547,7 @@ Parser
   ├── parseDelete()     ───→ Delete (dml包)
   ├── parseMerge()      ───→ Merge (dml包)
   ├── parseCreate()     ───→ CreateTable / CreateIndex / ... (ddl包)
-  ├── parseAlter()      ───→ AlterTable / AlterIndex / ... (ddl包)
+  ├── parseAlter()      ───→ AlterTable / AlterIndexRename / ... (ddl包)
   ├── parseDrop()       ───→ DropTable / DropIndex / ... (ddl包)
   ├── parseGrantRevoke() ──→ GrantRevoke (ddl包)
   ├── parseCall()       ───→ Call (dml包)
@@ -535,11 +555,13 @@ Parser
   └── parseSet()        ───→ Set (dml包)
 ```
 
-如图 3-11、图 3-10 所示，每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，然后递归调用子解析器读取表名、列名、表达式等子结构，最后构造对应的 `Prepared` 子类实例。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，而 `Prepared` 子类负责"执行"语义。
+如图 3-10 所示，每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，然后递归调用子解析器读取表名、列名、表达式等子结构，最后构造对应的 `Prepared` 子类实例。三类语句的执行路径对比如图 3-11 所示。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，而 `Prepared` 子类负责"执行"语义。
 
 **图 3-11: DML / DDL / Query 执行路径对比**
 
 ```text
+<!-- 围栏 ch3:3-11 -->
+<!-- 示意：DML、DDL、Query 三条执行路径的并排对照（跨 Prepared、Table、Schema、Optimizer） -->
 ─────────────────────────────  ────────────────────────────      ─────────────────────────
 Prepared.update()              Prepared.update()                  Prepared.query()
        │                              │                                 │
@@ -547,7 +569,7 @@ Prepared.update()              Prepared.update()                  Prepared.query
 权限检查                         权限检查                          权限检查
        │                              │                                 │
        ▼                              ▼                                 ▼
-Table.addRow() / removeRow()     metaData.update()                Optimizer.findBestPlan()
+Table.addRow() / removeRow()     metaData.update()                Optimizer.optimize()
        │                              │                                 │
        ▼                              ▼                                 ▼
 MVTable 版本写                    Schema 元数据修改                 TableFilter 迭代行
@@ -559,9 +581,8 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
 
-图 3-12 讲 `commandMap` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令，只有参数或结构变化才触发重新编译。
+如图 3-12 所示，`queryCache` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
 
-  JdbcConnection.prepareStatement(sql)
 **图 3-12: 命令缓存与重新编译机制**
 
 
@@ -569,10 +590,13 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch3:3-12 -->
+<!-- 示意：命令缓存的命中与重编译分支（运行时行为） -->
+  JdbcConnection.prepareStatement(sql)
        │
        ▼
   ┌─────────────────────────────┐
-  │  commandMap 缓存             │
+  │  queryCache 缓存            │
   │  ┌───────────────────────┐  │── 命中 → 返回已缓存的
   │  │ SQL → Command         │  │    Command 对象
   │  │ SELECT * → Cmd#1      │  │
@@ -582,23 +606,23 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
              │ 未命中 → 编译
              ▼
   ┌─────────────────────────────┐
-  │  Parser 递归下降解析         │──→ Prepared → CommandContainer
+  │  Parser 递归下降解析        │──→ Prepared → CommandContainer
   └──────────┬──────────────────┘
              │
              ▼
   ┌────────────────────────────────────────┐
   │  CommandContainer.update() / query()   │
   │                                        │
-  │  ├── 版本检测: schemaVersion           │
-  │  │    ├── 匹配 → 直接执行              │
-  │  │    └── 不匹配 → Parser 重编译       │
+  │  ├── 版本检测: modificationMetaId      │
+  │  │    ├── 未变 → 直接执行              │
+  │  │    └── 已变 → Parser 重编译         │
   │  ├── 参数绑定                          │
   │  ├── 权限验证                          │
   │  └── 执行 DDL/DML/DQL → 返回结果       │
   └────────────────────────────────────────┘
 
 ```
-从执行路径可以看出，DML 操作直接作用于 MVTable 和 MVMap，通过事务引擎保证原子性；DDL 操作主要修改 Schema 元数据（也是存储在 MVMap 中），涉及更复杂的锁策略（通常需要排他锁）；Query 操作则通过优化器选择最佳执行计划后，以只读方式遍历 MVMap 中的数据行。三种路径共享底层的存储和事务基础设施，但在锁粒度和数据修改方式上存在显著差异。
+从执行路径可以看出，DML 操作直接作用于 MVTable 和 MVMap。DML 操作通过事务引擎保证原子性；DDL 操作主要修改 Schema 元数据（也是存储在 MVMap 中），涉及更复杂的锁策略（通常需要排他锁）；Query 操作则通过优化器选择最佳执行计划后，以只读方式遍历 MVMap 中的数据行。三种路径共享底层的存储和事务基础设施，但在锁粒度和数据修改方式上存在显著差异。
 
 ---
 
@@ -627,6 +651,8 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
 ![图 3-13: expression 子包结构](assets/diagrams/fig-3-13.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-13 -->
+<!-- 示意：expression 各子包的类目录（包内文件清单） -->
 org.h2.expression
    ├── condition/         条件表达式
    │    ├── Comparison.java      =, <>, <, >, <=, >=
@@ -653,33 +679,35 @@ org.h2.expression
         └── WindowFunction.java  ROW_NUMBER / RANK / LEAD / LAG
 ```
 
-如图 3-14、图 3-13 所示，表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，`optimize()` 执行常量折叠和类型推导，`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。
+如图 3-13 所示，表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，`optimize()` 执行常量折叠和类型推导，`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。求值流程与类型提升如图 3-14 所示。
 
 **图 3-14: Expression 求值流程与类型提升**
 
 ![图 3-14: Expression 求值流程与类型提升](assets/diagrams/fig-3-14.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-14 -->
+<!-- 示意：表达式树的求值顺序与类型提升（跨 BinaryOperation、CastSpecification、Value） -->
 SQL: (price * 1.08) + CAST(shipping AS DECIMAL(10,2))
 
 表达式树:
-           ┌───────────┐
-           │   加法     │  BinaryOperation(PLUS)
-           └─────┬─────┘
-                 │
-       ┌─────────┴─────────┐
-       │                   │
-┌──────▼──────┐    ┌───────▼────────┐
-│   乘法       │    │   CAST          │
-│ BinaryOp(*) │    │ CastSpecification│
-└──────┬──────┘    └───────┬────────┘
-       │                   │
-  ┌────┴────┐          ┌───┴───┐
-  │         │          │       │
-┌─▼──┐  ┌──▼───┐  ┌───▼──┐  ┌─▼────────┐
-│price│  │1.08  │  │shipping│ │DECIMAL  │
-│Col  │  │Value │  │Column │ │(10,2)   │
-└─────┘  └──────┘  └──────┘  └─────────┘
+                     ┌─────────┐
+                     │  加法   │ BinaryOperation(PLUS)
+                     └────┬────┘
+                          │
+           ┌──────────────┴──────────────┐
+           │                             │
+┌──────────▼──────────┐       ┌──────────▼──────────┐
+│        乘法         │       │        CAST         │
+│ BinaryOperation(*)  │       │  CastSpecification  │
+└──────────┬──────────┘       └──────────┬──────────┘
+           │                             │
+      ┌────┴────┐                ┌───────┴───────┐
+      │         │                │               │
+   ┌──▼──┐   ┌──▼──┐        ┌────▼────┐      ┌───▼───┐
+   │price│   │1.08 │        │shipping │      │DECIMAL│
+   │ Col │   │Value│        │ Column  │      │(10,2) │
+   └─────┘   └─────┘        └─────────┘      └───────┘
 
 求值过程 (自底向上):
 Step 1: price.getValue() → ValueInteger(100)
@@ -718,13 +746,15 @@ Step 6: 加法 → DECIMAL + DECIMAL → ValueNumeric(123.00)
 | `CTE.java` | 公用表表达式（WITH 子句）的支持 |
 
 如图 3-15 所示，**包内关系**:
-table 包的三张图分别给出类层次、连接时序与策略选择：图 3-15「Table 类层次结构」、图 3-16「TableFilter 连接执行时序」、图 3-17「H2 支持的连接策略对比」。类层次回答 Table 有哪几种实现，时序图回答一次连接怎样在这些实现之间走完，策略对比回答为什么走这条而不走那条。
+table 包的三张图分别给出类层次、连接时序与策略选择：如图 3-15 所示，「Table 类层次结构」；如图 3-16 所示，「TableFilter 连接执行时序」；如图 3-17 所示，「H2 支持的连接策略对比」。类层次回答 Table 有哪几种实现，时序图回答一次连接怎样在这些实现之间走完，策略对比回答为什么走这条而不走那条。
 
 
 
 **图 3-15: Table 类层次结构**
 
 ```text
+<!-- 围栏 ch3:3-15 -->
+<!-- 示意：Table 类层次与查询计划三件套的关系（类关系图） -->
 Table (抽象)
    ├── TableBase (存储表基类)
    │     └── MVTable (MVCC 存储表实现)
@@ -738,7 +768,7 @@ Table (抽象)
 TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ```
 
-图 3-16 以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描，内层按索引逐行探测。
+如图 3-16 所示，以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描。内层循环则按索引逐行探测。
 
 
 **图 3-16: TableFilter 连接执行时序**
@@ -746,6 +776,8 @@ TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ![图 3-16: TableFilter 连接执行时序](assets/diagrams/fig-3-16.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-16 -->
+<!-- 示意：一条两表 join 的 TableFilter 执行时序（跨 Optimizer、index、LocalResult） -->
 多表连接查询: SELECT * FROM orders o JOIN customers c ON o.cid=c.id
 
 Optimizer 选择的执行计划:
@@ -778,26 +810,18 @@ Step 3: while cursor.next():
 Step 7: 返回 LocalResult → JdbcResultSet
 ```
 
-如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价，并据此决定表的连接顺序——小表驱动大表，利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词，TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
+如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
 
 **图 3-17: H2 支持的连接策略对比**
 
-```text
-连接类型         实现方式                         适用场景              代价特征
-─────────────────────────────────────────────────────────────────────────────────
-嵌套循环连接      TableFilter 嵌套迭代            小表驱动大表          O(n*m)
-(Nested Loop)     outer.next() → inner.find()     内层表有索引可用
-─────────────────────────────────────────────────────────────────────────────────
-哈希连接         构建哈希表 → 探测匹配            大表无索引           O(n+m) 构建
-(Hash Join)      Select 中通过条件判断启用         等值连接              O(m) 探测
-─────────────────────────────────────────────────────────────────────────────────
-排序归并连接     双方排序 → 归并                   排序好的结果集        O(n log n + m)
-(Sort Merge)     通常用于 ORDER BY 场景            或需要有序输出
-─────────────────────────────────────────────────────────────────────────────────
-复合范围连接      多个 IndexCondition 组合         多列复合索引          取决于索引
-(Multi-Range)    IndexCursor 多条件联合扫描        的范围查询            选择性
-─────────────────────────────────────────────────────────────────────────────────
-```
+<!-- 示意：四种连接策略的代价对照（对照表） -->
+
+| 连接类型 | 实现方式 | 适用场景 | 代价特征 |
+| --- | --- | --- | --- |
+| 嵌套循环连接 (Nested Loop) | TableFilter 嵌套迭代 outer.next() → inner.find() | 小表驱动大表 内层表有索引可用 | O(n*m) |
+| 哈希连接 (Hash Join) | 构建哈希表 → 探测匹配 Select 中通过条件判断启用 | 大表无索引 等值连接 | O(n+m) 构建 O(m) 探测 |
+| 排序归并连接 (Sort Merge) | 双方排序 → 归并 通常用于 ORDER BY 场景 | 排序好的结果集 或需要有序输出 | O(n log n + m) |
+| 复合范围连接 (Multi-Range) | 多个 IndexCondition 组合 IndexCursor 多条件联合扫描 | 多列复合索引的范围查询 | 取决于索引选择性 |
 
 如图 3-17 所示，H2 的优化器在选择连接策略时，会综合考虑表大小、索引可用性、WHERE 条件类型和 ORDER BY 需求。对于 OLTP 场景，嵌套循环连接是最常用的策略，因为它能充分利用索引精确定位数据行。哈希连接在处理大表无索引的等值连接时表现更好，但需要额外的内存来构建哈希表。
 
@@ -819,20 +843,22 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `IndexCursor.java` | 索引遍历游标，维护当前扫描位置 |
 | `Cursor.java` | 行迭代接口（`org/h2/index/Cursor.java`，仅含 `next()` 和 `get()`） |
 
-如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表，`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
+如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表。`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
 
 **图 3-18: 索引扫描策略决策树**
 
 ![图 3-18: 索引扫描策略决策树](assets/diagrams/fig-3-18.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-18 -->
+<!-- 示意：索引选择的分支判断（示例查询与样例索引名） -->
 查询条件到达: WHERE id=100 AND status='ACTIVE'
 
 可用索引: PK(id 主键), IDX_STATUS(status 二级索引)
 
                   ┌──────────────────────┐
-                  │ WHERE 条件分析        │
-                  │ IndexCondition 提取   │
+                  │ WHERE 条件分析       │
+                  │ IndexCondition 提取  │
                   └──────────┬───────────┘
                              │
                ┌─────────────┴─────────────┐
@@ -844,29 +870,31 @@ Step 7: 返回 LocalResult → JdbcResultSet
           │ 是      │ 否             │ 是         │ 否
           ▼        ▼                ▼            ▼
    ┌──────────┐ ┌────────┐   ┌───────────┐ ┌───────────┐
-   │主键精准   │ │二级索引 │   │范围扫描    │ │全表扫描    │
-   │查找       │ │查找    │   │           │ │           │
-   │代价: O(1) │ │        │   │代价: O(k)  │ │代价: O(n) │
-   └──────────┘ │ 有等值? │   └───────────┘ └───────────┘
+   │主键精准  │ │二级索引│   │范围扫描   │ │全表扫描   │
+   │查找      │ │查找    │   │           │ │           │
+   │代价: O(1)│ │        │   │代价: O(k) │ │代价: O(n) │
+   └──────────┘ │ 有等值?│   └───────────┘ └───────────┘
                 │  ┌──┴──┐
                 │  │是   │否
                 │  ▼    ▼
                 │┌────┐┌───────┐
-                ││精准 ││范围   │
-                ││查找 ││扫描   │
-                ││O(1) ││O(logN)│
+                ││精准││范围   │
+                ││查找││扫描   │
+                ││O(1)││O(logN)│
                 │└────┘└───────┘
                 │
                 需要回表查询主键 → O(logN) 额外代价
 ```
 
-如图 3-19、图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。
+如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。主键索引与二级索引的数据流向如图 3-19 所示。
 
 **图 3-19: 主键索引与二级索引的数据流向**
 
 ![图 3-19: 主键索引与二级索引的数据流向](assets/diagrams/fig-3-19.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-19 -->
+<!-- 示意：主键索引与二级索引的键值布局（样例数据） -->
 主键索引 (MVPrimaryIndex):
   MVMap<Long, Row>
   ┌────────┬─────────────────────────┐
@@ -900,7 +928,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
   3. 若还有更多索引, 重复步骤2
 ```
 
-如图 3-19 所示，索引组织表（Index-Organized Table, IOT）的设计使得主键索引直接包含完整行数据，避免了额外的数据存储结构。二级索引则采用"索引键→主键值"的映射，查询时需要回表。这种设计在写入时会产生写放大（每个索引都需要一次 B-Tree 写入），但换取了读取时的灵活性——可以根据任意索引列快速定位到目标行。
+如图 3-19 所示，索引组织表（Index-Organized Table, IOT）的设计使得主键索引直接包含完整行数据，避免了额外的数据存储结构。二级索引则采用"索引键→主键值"的映射，查询时需要回表。这种设计在写入时会产生写放大（每个索引都需要一次 B-Tree 写入）。但它换取了读取时的灵活性——可以根据任意索引列快速定位到目标行。
 
 ---
 
@@ -926,7 +954,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 | `FreeSpaceBitSet.java` | 位图法管理 chunk 的可用空间 |
 | `DataUtils.java` | 内部工具方法：页类型标记、错误码、版本号编码 |
 
-关键类表第一行 `MVStore.java` 的入口是一个静态工厂，打开文件与打开内存库走同一条路：
+关键类表第一行 `MVStore.java` 的入口是一个静态工厂。打开文件与打开内存库走同一条路：
 
 ```java
 // MVStore.java:534-545
@@ -947,20 +975,22 @@ Step 7: 返回 LocalResult → JdbcResultSet
 `fileName` 传 `null` 就是内存库，其余配置一律默认；需要细调时用接受 `Map` 的构造器。
 
 **写流程**:
-mvstore 包的一条写入路径由四张图分别承接：图 3-20「MVMap 写入流程」、图 3-21「B-Tree 结构与页分裂」、图 3-22「Chunk 磁盘布局」、图 3-23「Checkpoint 与 Background Writer 流程」。写入流程在前，页分裂解释写入为什么要复制节点，Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
+mvstore 包的一条写入路径由四张图分别承接：如图 3-20 所示，「MVMap 写入流程」；如图 3-21 所示，「B-Tree 结构与页分裂」；如图 3-22 所示，「Chunk 磁盘布局」；如图 3-23 所示，「Checkpoint 与 Background Writer 流程」。写入流程在前，页分裂解释写入为什么要复制节点。Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
 
 
 
 **图 3-20: MVMap 写入流程**
 
 ```text
+<!-- 围栏 ch3:3-20 -->
+<!-- 示意：一次 MVMap 写入的 COW 与落盘链路（跨 Page、RootReference、Chunk、MVStore） -->
 MVMap.put(key, value)
     │
     ▼
 Page 生成新版本 (COW, 沿路径复制节点)
     │
     ▼
-RootReference.compareAndSet (原子切换根引用)
+MVMap.compareAndSetRoot (原子切换根引用)
     │
     ▼
 WriteBuffer (序列化到缓冲区)
@@ -972,33 +1002,35 @@ Chunk (追加写入文件)
 MVStore.store() (序列化脏页面到新 chunk 并更新 header)
 ```
 
-如图 3-21、图 3-20 所示，`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，写操作创建新的节点路径，然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。
+如图 3-20 所示，`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，写操作创建新的节点路径，然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。B-Tree 结构与页分裂如图 3-21 所示。
 
 **图 3-21: B-Tree 结构与页分裂**
 
 ![图 3-21: B-Tree 结构与页分裂](assets/diagrams/fig-3-21.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-21 -->
+<!-- 示意：B-Tree 的节点形状与页分裂（结构示意） -->
 B-Tree (阶数=192, 即每节点最多192个子节点):
 
              ┌─────────────────────────────┐
-             │  根节点 (Root Page)          │
-             │  [key_50] [key_150]          │
-             └──────┬──────────┬────────────┘
+             │  根节点 (Root Page)         │
+             │  [key_50] [key_150]         │
+             └──────┬──────────┬───────────┘
                     │          │
             ┌───────┘          └───────┐
             │                          │
    ┌────────▼────────┐       ┌─────────▼─────────┐
-   │ 内部节点         │       │ 内部节点            │
-   │ [key_10][key_30] │       │ [key_80][key_120]  │
-   └───┬─────┬───────┘       └───┬────────┬───────┘
+   │ 内部节点        │       │ 内部节点          │
+   │ [key_10][key_30]│       │ [key_80][key_120] │
+   └───┬─────┬───────┘       └───┬────────┬──────┘
        │     │                   │        │
    ┌───┘  ┌──┘             ┌─────┘   ┌───┘
    │      │                │         │
-┌──▼──┐ ┌─▼──┐        ┌───▼──┐  ┌───▼───┐
-│Leaf │ │Leaf│        │Leaf  │  │Leaf   │
+┌──▼──┐ ┌──▼──┐       ┌────▼─┐  ┌────▼──┐
+│Leaf │ │Leaf │       │Leaf  │  │Leaf   │
 │1-10 │ │11-30│       │51-80 │  │81-120 │
-└─────┘ └────┘        └─────┘  └────────┘
+└─────┘ └─────┘       └──────┘  └───────┘
 
 页分裂示例: 向已满的叶子页插入 key=25
 
@@ -1010,97 +1042,101 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 若父节点也满了 → 递归分裂 → 根节点分裂 → 树高度+1
 ```
 
-如图 3-22、图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径，通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。
+如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径。它通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。Chunk 的磁盘布局如图 3-22 所示。
 
 **图 3-22: Chunk 磁盘布局**
 
 ![图 3-22: Chunk 磁盘布局](assets/diagrams/fig-3-22.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-22 -->
+<!-- 示意：.mv.db 文件的 chunk 与 page 字节布局（文件格式示意） -->
 MVStore 文件 (.mv.db)
 ┌─────────────────────────────────────────────────────────────────────┐
-│ 文件头 (Header Block)                                                │
-│ [H:2, format=2, blockSize=4096, chunkSize=..., createdAt=...]       │
+│ 文件头 (Header Block)                                               │
+│ [H:2, format=2, blockSize=4096, created=...]                        │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Chunk 1 (起始偏移: block 1)                                          │
-│ ┌─────────────────────────────────────────────────────────────────┐  │
-│ │ Chunk Header: 元数据 (chunk id, 页数, 最大事务ID)               │  │
-│ │ ┌───────────────────────────────────────────────────────────┐   │  │
-│ │ │ Page 1: MVMap 根节点 (RootReference 序列化)               │   │  │
-│ │ ├───────────────────────────────────────────────────────────┤   │  │
-│ │ │ Page 2: MVMap 内部节点                                   │   │  │
-│ │ ├───────────────────────────────────────────────────────────┤   │  │
-│ │ │ Page 3..N: 叶子页 (键值对数据)                           │   │  │
-│ │ └───────────────────────────────────────────────────────────┘   │  │
-│ └─────────────────────────────────────────────────────────────────┘  │
+│ Chunk 1 (起始偏移: block 1)                                         │
+│ ┌─────────────────────────────────────────────────────────────────┐ │
+│ │ Chunk Header: 元数据 (chunk id, 页数, 最大事务ID)               │ │
+│ │ ┌───────────────────────────────────────────────────────────┐   │ │
+│ │ │ Page 1: MVMap 根节点 (RootReference 序列化)               │   │ │
+│ │ ├───────────────────────────────────────────────────────────┤   │ │
+│ │ │ Page 2: MVMap 内部节点                                    │   │ │
+│ │ ├───────────────────────────────────────────────────────────┤   │ │
+│ │ │ Page 3..N: 叶子页 (键值对数据)                            │   │ │
+│ │ └───────────────────────────────────────────────────────────┘   │ │
+│ └─────────────────────────────────────────────────────────────────┘ │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Chunk 2 (追加写入)                                                   │
-│ ┌─────────────────────────────────────────────────────────────────┐  │
-│ │ Chunk Header                                                   │  │
-│ │ ... 页数据 ...                                                 │  │
-│ └─────────────────────────────────────────────────────────────────┘  │
+│ Chunk 2 (追加写入)                                                  │
+│ ┌─────────────────────────────────────────────────────────────────┐ │
+│ │ Chunk Header                                                    │ │
+│ │ ... 页数据 ...                                                  │ │
+│ └─────────────────────────────────────────────────────────────────┘ │
 ├─────────────────────────────────────────────────────────────────────┤
-│ ...                                                                │
+│ ...                                                                 │
 ├─────────────────────────────────────────────────────────────────────┤
-│ Chunk N (最新的活跃 chunk)                                           │
+│ Chunk N (最新的活跃 chunk)                                          │
 ├─────────────────────────────────────────────────────────────────────┤
 │ Free Space (可用空间位图: FreeSpaceBitSet)                          │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-23、图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk，compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。
+如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk。compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。Checkpoint 与后台写线程的流程如图 3-23 所示。
 
 **图 3-23: Checkpoint 与 Background Writer 流程**
 
 ![图 3-23: Checkpoint 与 Background Writer 流程](assets/diagrams/fig-3-23.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-23 -->
+<!-- 示意：commit 与 checkpoint 的时间线（把时间轴摊开） -->
 时间线:
 ──────────────────────────────────────────────────────────────────────→
-            │            │            │            │
-      Commit 1      Commit 2      Commit 3    Checkpoint
-         │             │             │            │
-         ▼             ▼             ▼            ▼
-   ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌──────────┐
-   │Chunk A  │  │Chunk B  │  │Chunk C  │  │Chunk D   │
-   │(commit 1) │  │(commit 2) │  │(commit 3) │  │(元数据)   │
-   └─────────┘  └─────────┘  └─────────┘  └──────────┘
-                                             │
-                                             ▼
-                                      更新 Meta Root
-                                      Chunk 空间回收
+        │             │             │             │
+    Commit 1      Commit 2      Commit 3     Checkpoint
+        │             │             │             │
+        ▼             ▼             ▼             ▼
+   ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
+   │Chunk A   │  │Chunk B   │  │Chunk C   │  │Chunk D   │
+   │(commit 1)│  │(commit 2)│  │(commit 3)│  │(元数据)  │
+   └──────────┘  └──────────┘  └──────────┘  └────┬─────┘
+                                                  │
+                                                  ▼
+                                           更新 Meta Root
+                                           Chunk 空间回收
 
 Background Writer (后台 writer 线程):
-                  ┌──────────────┐
-                  │ 休眠 500ms    │
-                  └──────┬───────┘
-                         │
-                         ▼
-                  ┌──────────────┐
-                  │ 检查未提交的   │
-                  │ 变更数量       │──── 若无 → 继续休眠
-                  └──────┬───────┘
-                         │ 超过阈值
-                         ▼
-                  ┌──────────────┐
-                  │ 触发自动提交   │
-                  │ (autoCommit)  │
-                  └──────┬───────┘
-                         │
-                         ▼
-                  ┌──────────────┐
+                  ┌─────────────────┐
+                  │ 休眠 500ms      │
+                  └────────┬────────┘
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │ 检查未提交的    │
+                  │ 变更数量        │──── 若无 → 继续休眠
+                  └────────┬────────┘
+                           │ 超过阈值
+                           ▼
+                  ┌─────────────────┐
+                  │ 触发自动提交    │
+                  │ (autoCommit)    │
+                  └────────┬────────┘
+                           │
+                           ▼
+                  ┌─────────────────┐
                   │ 写入变更到 Chunk│
-                  │ 标记 Pos=Last │
-                  └──────┬───────┘
-                         │
-                         ▼
-                  ┌──────────────┐
-                  │ 定期 Checkpoint│
-                  │ (每 30 秒)     │
-                  └──────────────┘
+                  │ 标记 Pos=Last   │
+                  └────────┬────────┘
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │ 定期 CKPT       │
+                  │ (每 30 秒)      │
+                  └─────────────────┘
 ```
 
-如图 3-23 所示，MVStore 的写入策略是"延迟批量写入"：每次 `put()` 操作先修改内存中的 B-Tree，在 `commit()` 时序列化脏页面到新 chunk 保证持久性，然后在后台线程中定期执行 checkpoint 将完整状态写入新的 chunk。`MetaRoot` 指针在 checkpoint 时原子更新，确保数据库重启后能从最近的 checkpoint 快速恢复。未提交的变更在崩溃后不会丢失，因为未持久化的变更会在重启时丢弃。
+如图 3-23 所示，MVStore 的写入策略是"延迟批量写入"：每次 `put()` 操作先修改内存中的 B-Tree。在 `commit()` 时，MVStore 序列化脏页面到新 chunk 保证持久性。后台线程则定期执行 checkpoint，将完整状态写入新的 chunk。`MetaRoot` 指针在 checkpoint 时原子更新。这确保数据库重启后能从最近的 checkpoint 快速恢复。未提交的变更在崩溃后不会丢失，因为未持久化的变更会在重启时丢弃。
 
 ---
 
@@ -1125,22 +1161,24 @@ Background Writer (后台 writer 线程):
 
 **图 3-24: 关系模型到 MVMap 的映射**
 
-```text
-关系模型                          MVMap 表示
-─────────────────────────────────────────────────────────────────
-MVTable (表)          →  一组命名前缀的 MVMap
-MVPrimaryIndex (主键)  →  MVMap<Long, Row>  (主键→行数据)
-MVSecondaryIndex (二级) →  MVMap<Value, Long> (索引键→主键)
-MVTable.rowLock        →  MVMap<Long, Long>  (行ID→会话ID, 行锁)
-```
+<!-- 示意：关系模型到 MVMap 表示的对应（映射对照） -->
 
-如图 3-25、图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。
+| 关系模型 | MVMap 表示 |
+| --- | --- |
+| MVTable (表) | 一组命名前缀的 MVMap |
+| MVPrimaryIndex (主键) | `MVMap<Long, Row>` (主键→行数据) |
+| MVSecondaryIndex (二级) | `MVMap<Value, Long>` (索引键→主键) |
+| MVTable.lockRow | `TransactionMap<Long, SearchRow>` (行ID→版本值, 行锁) |
+
+如图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。SQL INSERT 到 MVMap 的完整映射链如图 3-25 所示。
 
 **图 3-25: SQL INSERT 到 MVMap 的完整映射链**
 
 ![图 3-25: SQL INSERT 到 MVMap 的完整映射链](assets/diagrams/fig-3-25.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-25 -->
+<!-- 示意：一条 INSERT 从解析到写入 MVMap 的分支（跨 Parser、Insert、MVTable、index） -->
 SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 
                       Parser.parseInsert()
@@ -1198,13 +1236,15 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 | `TxDecisionMaker.java` | 冲突检测器，写操作时检查是否与其他事务冲突 |
 
 **事务数据模型**:
-从三个视角读 mvstore.tx 的事务引擎：图 3-26「TransactionMap 可见性判断流程」、图 3-27「事务状态机（详见第4章《核心模块深度解读》图 4-40的详细版本）」、图 3-28「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
+从三个视角读 mvstore.tx 的事务引擎：如图 3-26 所示，「TransactionMap 可见性判断流程」；如图 3-27 所示，「事务状态机（详见第4章《核心模块深度解读》如图 4-40 所示的详细版本）」；如图 3-28 所示，「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
 
 
 
 **图 3-26: TransactionMap 可见性判断流程**
 
 ```text
+<!-- 围栏 ch3:3-26 -->
+<!-- 示意：TransactionMap 的可见性判断（分支判断） -->
 TransactionMap.get(key)
     │
     ▼
@@ -1218,13 +1258,15 @@ TransactionMap.get(key)
     └── 其他                                          → 不可见 → 跳过
 ```
 
-如图 3-27、图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**，在此基础上通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
+如图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**。在此基础上，该模型通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
 ![图 3-27: 事务状态机·详见第4章《核心模块深度解读》图 4-38的详细版本·](assets/diagrams/fig-3-27.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-27 -->
+<!-- 示意：事务状态机的转换条件（状态图） -->
                   ┌────────────┐
                   │   OPEN     │  ← 事务创建时的初始状态
                   └──────┬─────┘
@@ -1234,32 +1276,34 @@ TransactionMap.get(key)
            ▼             ▼                 ▼
     ┌───────────┐  ┌───────────┐   ┌───────────┐
     │ COMMITTED │  │ ROLLEDBACK│   │ PREPARED  │
-    │ (已提交)   │  │ (已回滚)   │   │ (准备中)   │
+    │ (已提交)  │  │ (已回滚)  │   │ (准备中)  │
     └───────────┘  └───────────┘   └─────┬─────┘
                                          │
                                     ┌────┴────┐
                                     │         │
                                     ▼         ▼
-                              ┌────────┐ ┌────────┐
+                              ┌─────────┐ ┌────────┐
                               │COMMITTED│ │ROLLBACK│
                               │(二阶段) │ │        │
-                              └────────┘ └────────┘
+                              └─────────┘ └────────┘
 
 状态转换条件:
   OPEN → COMMITTED:  commit() 成功, 写入提交时间戳
   OPEN → ROLLEDBACK: rollback(), 撤销所有变更
   OPEN → PREPARED:   prepareCommit(), 两阶段提交准备
   PREPARED → COMMITTED: 完成二阶段提交
-  PREPARED → ROLLEDBACK: prepareRollback(), 中止准备
+  PREPARED → ROLLEDBACK: rollback(), 中止准备
 ```
 
-如图 3-27 和 3-28 所示，Transaction 的状态转换是线性的，一旦转换到终态（COMMITTED 或 ROLLEDBACK）就不会再改变。`VersionedValue` 记录了每个键值对的版本链——每个版本都关联了一个事务 ID 和提交时间戳。当 `TransactionMap.get()` 被调用时，它会沿着版本链查找对当前事务可见的最新版本。可见性规则的核心是快照隔离：一个事务只能看到该事务的快照时间戳之前已提交的更改，以及自己所做的未提交更改。
+如图 3-27 所示，Transaction 的状态转换是线性的。一旦转换到终态（COMMITTED 或 ROLLEDBACK），它就不会再改变。`VersionedValue` 记录了每个键值对的版本链——每个版本都关联了一个事务 ID 和提交时间戳。当 `TransactionMap.get()` 被调用时，它会沿着版本链查找对当前事务可见的最新版本。可见性规则的核心是快照隔离：一个事务只能看到该事务的快照时间戳之前已提交的更改，以及自己所做的未提交更改。并发事务的冲突检测如图 3-28 所示。
 
 **图 3-28: 并发事务冲突检测**
 
 ![图 3-28: 并发事务冲突检测](assets/diagrams/fig-3-28.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-28 -->
+<!-- 示意：两个事务并发写同一行的冲突检测时序（样例时间线） -->
 场景: 事务 T1 和 T2 同时修改同一行 R
 
 时间线:
@@ -1290,7 +1334,7 @@ T2: ──────BEGIN───────────R.update()───�
   3. 应用层重试机制
 ```
 
-如图 3-28 所示，`TxDecisionMaker` 在每次写操作时检查目标键的最新版本：如果最新版本由另一个事务写入且该事务已提交，且提交时间戳在当前事务的快照时间戳之后，则判定为写写冲突。检测到冲突后，当前事务必须回滚并由应用层重试。这种检测机制保证了可串行化隔离级别（Serializable Snapshot Isolation, SSI），在快照隔离的基础上增加了写冲突检测。
+如图 3-28 所示，`TxDecisionMaker` 在每次写操作时检查目标键的最新版本：如果最新版本由另一个事务写入且该事务已提交，且提交时间戳在当前事务的快照时间戳之后，则判定为写写冲突。检测到冲突后，当前事务必须回滚并由应用层重试。这种检测机制保证了可串行化隔离级别（Serializable Snapshot Isolation, SSI）。它在快照隔离的基础上增加了写冲突检测。
 
 ---
 
@@ -1298,36 +1342,34 @@ T2: ──────BEGIN───────────R.update()───�
 
 **路径**: `org.h2.mvstore.cache`
 
-**关键类**:
+**关键类**: 该包只有一个类 `CacheLongKeyLIRS.java`，实现 LIRS（Low Inter-reference Recency Set）缓存算法，比 LRU 更好地抵抗扫描污染。
 
-| 类名 | 职责 |
-|------|------|
-| `CacheLongKeyLIRS.java` | LIRS（Low Inter-reference Recency Set）缓存算法实现，比 LRU 更好地抵抗扫描污染 |
-
-如图 3-29 所示，该包只有一个类，实现了 LIRS 缓存算法。LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
+如图 3-29 所示，LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
 
 **图 3-29: CacheLongKeyLIRS 内部数据结构**
 
 ![图 3-29: CacheLongKeyLIRS 内部数据结构](assets/diagrams/fig-3-29.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-29 -->
+<!-- 示意：CacheLongKeyLIRS 的 LIR、HIR、PR 三个队列（结构示意） -->
                     ┌─────────────────────────────────────┐
-                    │         CacheLongKeyLIRS             │
-                    │         (org.h2.mvstore.cache)        │
+                    │         CacheLongKeyLIRS            │
+                    │         (org.h2.mvstore.cache)      │
                     └──────────────────┬──────────────────┘
                                        │
               ┌────────────────────────┼────────────────────────┐
               │                        │                        │
               ▼                        ▼                        ▼
    ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
-   │   LIR Stack (S)    │  │  HIR Queue (Q)     │  │  PR Queue (招募)    │
+   │   LIR Stack (S)    │  │  HIR Queue (Q)     │  │  PR Queue (招募)   │
    │  ┌──────────────┐  │  │  ┌──────────────┐  │  │  ┌──────────────┐  │
-   │  │  A (LIR) ↑   │  │  │  │  K (HIR)     │  │  │  │  E (PR)     │  │
-   │  │  B (LIR)     │  │  │  │  J (HIR)     │  │  │  │  F (PR)     │  │
-   │  │  C (LIR)     │  │  │  │  I (HIR)     │  │  │  │  G (PR)     │  │
-   │  │  D (LIR)     │  │  │  │  H (HIR)     │  │  │  │  H (PR)     │  │
+   │  │  A (LIR) ↑   │  │  │  │  K (HIR)     │  │  │  │  E (PR)      │  │
+   │  │  B (LIR)     │  │  │  │  J (HIR)     │  │  │  │  F (PR)      │  │
+   │  │  C (LIR)     │  │  │  │  I (HIR)     │  │  │  │  G (PR)      │  │
+   │  │  D (LIR)     │  │  │  │  H (HIR)     │  │  │  │  H (PR)      │  │
    │  └──────────────┘  │  │  └──────────────┘  │  │  └──────────────┘  │
-   │  栈底 → 最近访问    │  │  队尾 → 最旧       │  │  招募池 → 候补    │
+   │  栈底 → 最近访问   │  │  队尾 → 最旧       │  │  招募池 → 候补     │
    └────────────────────┘  └────────────────────┘  └────────────────────┘
 
   核心规则:
@@ -1349,6 +1391,8 @@ T2: ──────BEGIN───────────R.update()───�
 
 
 ```text
+<!-- 围栏 ch3:3-30 -->
+<!-- 示意：LRU 淘汰的访问序列（样例序列） -->
 LRU 行为:
   访问: A → [A]        (缓存未命中, 加载A)
   访问: B → [B, A]      (缓存未命中, 加载B)
@@ -1383,7 +1427,7 @@ LIRS 行为 (简化):
 
   → LIRS 有效抵抗了扫描污染
 
-LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是热还是冷。全表扫描发生时，扫描到的数据会"污染" LRU 缓存，挤出热数据。而 LIRS 将频繁访问的数据标记为 Low Inter-reference Recency（LIR），将其固定在缓存中。即使大量冷数据到来，也不会淘汰 LIR 集合。这是 H2 在全表扫描场景下仍能保持良好缓存命中率的关键。`CacheLongKeyLIRS.java` 的实现使用了两个主要数据结构：一个 LIR 栈（Stack）记录所有缓存项的访问顺序，和一个 HIR 队列（Queue）管理冷数据。其核心方法 `get()` 和 `put()` 在 `CacheLongKeyLIRS.java:280-380` 实现了完整的 LIRS 算法逻辑。
+LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是热还是冷。全表扫描发生时，扫描到的数据会"污染" LRU 缓存，挤出热数据。而 LIRS 将频繁访问的数据标记为 Low Inter-reference Recency（LIR）。它将这些数据固定在缓存中。即使大量冷数据到来，也不会淘汰 LIR 集合。这是 H2 在全表扫描场景下仍能保持良好缓存命中率的关键。`CacheLongKeyLIRS.java` 的实现使用了两个主要数据结构：一个 LIR 栈（Stack）记录所有缓存项的访问顺序，和一个 HIR 队列（Queue）管理冷数据。其核心方法 `get()` 和 `put()` 在 `CacheLongKeyLIRS.java:280-380` 实现了完整的 LIRS 算法逻辑。
 
 ---
 
@@ -1391,48 +1435,44 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 
 **路径**: `org.h2.mvstore.rtree`
 
-**关键类**:
+**关键类**: 该包三个类的分工是一条链：`MVRTreeMap.java` 是 R-Tree 空间索引的 Map 实现，支持多维范围查询；它索引的对象由 `Spatial.java` 给出几何抽象接口；`SpatialDataType.java` 负责这些空间数据的序列化和反序列化。
 
-| 类名 | 职责 |
-|------|------|
-| `MVRTreeMap.java` | R-Tree 空间索引的 Map 实现，支持多维范围查询 |
-| `Spatial.java` | 空间对象的几何抽象接口 |
-| `SpatialDataType.java` | 空间数据的序列化和反序列化 |
-
-如图 3-31 所示，MVRTreeMap 是一棵支持动态插入/删除的 R-Tree，用于加速几何数据类型（如 `Geometry`）的空间查询（包含、相交、距离等）。
+如图 3-31 所示，MVRTreeMap 是一棵支持动态插入/删除的 R-Tree。它用于加速几何数据类型（如 `Geometry`）的空间查询（包含、相交、距离等）。
 
 **图 3-31: R-Tree 空间索引结构**
 
 ![图 3-31: R-Tree 空间索引结构](assets/diagrams/fig-3-31.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-31 -->
+<!-- 示意：R-Tree 的节点形状与 MBR 范围（结构示意） -->
 R-Tree (阶数=2, 空间维度=2):
 
                      ┌──────────────────────┐
-                     │  根节点 (Root)         │
-                     │  MBR: [0,0]→[100,100] │
-                     │  ├─ Child1 MBR        │
-                     │  └─ Child2 MBR        │
+                     │  根节点 (Root)       │
+                     │ MBR: [0,0]→[100,100] │
+                     │  ├─ Child1 MBR       │
+                     │  └─ Child2 MBR       │
                      └──────────┬───────────┘
                                 │
             ┌───────────────────┴───────────────────┐
             │                                       │
    ┌────────▼────────┐                    ┌─────────▼─────────┐
-   │ 内部节点 1       │                    │ 内部节点 2         │
-   │ MBR: [0,0]       │                    │ MBR: [50,0]       │
-   │      →[50,100]   │                    │      →[100,100]   │
-   ├─────────────────┤                    ├──────────────────┤
-   │ Child: Leaf A    │                    │ Child: Leaf C     │
-   │ Child: Leaf B    │                    │ Child: Leaf D     │
+   │ 内部节点 1      │                    │ 内部节点 2        │
+   │ MBR: [0,0]      │                    │ MBR: [50,0]       │
+   │      →[50,100]  │                    │      →[100,100]   │
+   ├─────────────────┤                    ├───────────────────┤
+   │ Child: Leaf A   │                    │ Child: Leaf C     │
+   │ Child: Leaf B   │                    │ Child: Leaf D     │
    └────────┬────────┘                    └─────────┬─────────┘
             │                                       │
      ┌──────┴──────┐                         ┌──────┴──────┐
      │             │                         │             │
-  ┌──▼──┐      ┌──▼──┐                  ┌───▼──┐      ┌───▼──┐
-  │Leaf A│      │Leaf B│                  │Leaf C│      │Leaf D│
-  │ rec1  │      │ rec3  │                  │ rec5  │      │ rec7  │
-  │ rec2  │      │ rec4  │                  │ rec6  │      │ rec8  │
-  └───────┘      └───────┘                  └───────┘      └───────┘
+  ┌──▼───┐     ┌───▼──┐                 ┌────▼─┐      ┌────▼─┐
+  │Leaf A│     │Leaf B│                 │Leaf C│      │Leaf D│
+  │ rec1 │     │ rec3 │                 │ rec5 │      │ rec7 │
+  │ rec2 │     │ rec4 │                 │ rec6 │      │ rec8 │
+  └──────┘     └──────┘                 └──────┘      └──────┘
 
 范围查询示例: 查找 [10,10]→[30,30] 区域内的记录
   Step 1: 从根节点开始, 检查 MBR 是否与查询范围相交
@@ -1446,19 +1486,21 @@ R-Tree (阶数=2, 空间维度=2):
     空间查询复杂度: O(logN) 平均, 最坏 O(N)
 ```
 
-如图 3-32、图 3-31 所示，R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle），该矩形包围了其子节点所覆盖的所有空间数据。查询时，从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用，H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。
+如图 3-31 所示，R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle）。该矩形包围了其子节点所覆盖的所有空间数据。查询时，从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用。H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。空间查询与 MBR 剪枝的流程如图 3-32 所示。
 
 **图 3-32: R-Tree 空间查询与 MBR 剪枝流程**
 
 ![图 3-32: R-Tree 空间查询与 MBR 剪枝流程](assets/diagrams/fig-3-32.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-32 -->
+<!-- 示意：R-Tree 范围查询的剪枝路径（样例几何字面量） -->
 空间范围查询: SELECT * FROM geom WHERE SHAPE && 'RECT(10,10,30,30)'
 
-                    ┌──────────────────────────────┐
-                    │  根节点 MBR: [0,0]→[100,100]  │
+                    ┌────────────────────────────────┐
+                    │  根节点 MBR: [0,0]→[100,100]   │
                     │  与查询区域相交 → 递归进入     │
-                    └────────┬─────────────────────┘
+                    └────────┬───────────────────────┘
                              │
                 ┌────────────┴────────────┐
                 │                         │
@@ -1466,15 +1508,15 @@ R-Tree (阶数=2, 空间维度=2):
      │ 内部节点 1            │    │ 内部节点 2            │
      │ MBR:[0,0]→[50,100]  │    │ MBR:[50,0]→[100,100]│
      │ 相交 → 继续搜索       │    │ 不相交 → 整树剪枝!   │
-     └──────────┬──────────┘    └──────────────────────┘
+     └──────────┬──────────┘    └─────────────────────┘
                 │
           ┌─────┴─────┐
           │           │
-     ┌────▼────┐ ┌────▼────┐
-     │Leaf A   │ │Leaf B   │
-     │rec1[8,8] │ │rec3[25,20]│
-     │rec2[12,10]││rec4[28,35]│
-     └─────────┘ └─────────┘
+   ┌──────▼────┐ ┌────▼──────┐
+   │Leaf A     │ │Leaf B     │
+   │rec1[8,8]  │ │rec3[25,20]│
+   │rec2[12,10]│ │rec4[28,35]│
+   └───────────┘ └───────────┘
           │           │
           ▼           ▼
      rec1∈范围    rec3∈范围
@@ -1486,7 +1528,7 @@ R-Tree (阶数=2, 空间维度=2):
 大表场景: R-Tree 剪枝可跳过 60~90% 的无效节点
 ```
 
-如图 3-32 所示，该图展示了 R-Tree 在执行空间范围查询时的剪枝过程。查询从根节点开始，递归检查每个节点的 MBR 是否与查询区域相交——如果不相交，则该节点和整棵子树都可以跳过，无需进一步搜索。在上述示例中，内部节点 2 的 MBR 完全在查询区域之外，因此该节点下的所有叶子节点都被直接跳过，减少了约 50% 的节点访问量。在大型空间数据集上，这种 MBR 剪枝通常可以将搜索范围缩小到整体数据的 10%~40%。
+如图 3-32 所示，该图展示了 R-Tree 在执行空间范围查询时的剪枝过程。查询从根节点开始，递归检查每个节点的 MBR 是否与查询区域相交——如果不相交，则该节点和整棵子树都可以跳过，无需进一步搜索。在上述示例中，内部节点 2 的 MBR 完全在查询区域之外。因此该节点下的所有叶子节点都被直接跳过，减少了约 50% 的节点访问量。在大型空间数据集上，这种 MBR 剪枝通常可以将搜索范围缩小到整体数据的 10%~40%。
 
 ---
 
@@ -1533,13 +1575,17 @@ R-Tree (阶数=2, 空间维度=2):
 **图 3-33: FilePath 文件系统栈**
 
 ```text
-FilePathDisk / FileMem / FileEncrypt
+<!-- 围栏 ch3:3-33 -->
+<!-- 示意：FilePath 实现、承载 FileChannel 的 FileBase 家族，与 NIO/系统调用三层 -->
+FilePathDisk / FilePathMem / FilePathEncrypt  （FilePath 实现，open() 返回 FileChannel）
         │
         ▼
-java.nio.channels.FileChannel
+FileBase (abstract, extends FileChannel)
+  ├── FileBaseDefault ── FileMem / FileEncrypt / FileSplit / FileNioMapped
+  └── FileZip / FileRec / FileRetryOnInterrupt
         │
         ▼
-操作系统 VFS
+java.nio.channels.FileChannel → 操作系统 VFS
 ```
 
 **图 3-34: FilePath 装饰器模式层次**
@@ -1547,32 +1593,34 @@ java.nio.channels.FileChannel
 ![图 3-34: FilePath 装饰器模式层次](assets/diagrams/fig-3-34.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-34 -->
+<!-- 示意：FilePath 抽象基类与磁盘、内存、加密、分片等实现的继承与装饰关系（类名为归纳） -->
                         ┌──────────────┐
-                        │  FilePath     │  ← 抽象基类
-                        │  (abstract)   │
+                        │  FilePath    │  ← 抽象基类
+                        │  (abstract)  │
                         └──────────────┘
                               │
           ┌───────────────────┼────────────────────┐
           │                   │                    │
-   ┌──────▼──────┐    ┌──────▼──────┐    ┌────────▼────────┐
-   │ FilePathDisk │    │  FileMem    │    │ FilePathEncrypt │
+   ┌──────▼───────┐    ┌──────▼──────┐    ┌────────▼────────┐
+   │ FilePathDisk │    │ FilePathMem │    │ FilePathEncrypt │
    │ (本地磁盘)   │    │  (内存)     │    │ (加密, 装饰器)  │
    └──────────────┘    └─────────────┘    └────────┬────────┘
                                                    │ (装饰)
                                                    ▼
                                            ┌──────────────┐
-                                           │ FilePathDisk  │
-                                           │ (实际存储)    │
+                                           │ FilePathDisk │
+                                           │ (实际存储)   │
                                            └──────────────┘
 
   其他实现:
-  ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌───────────┐
-  │ FileNio    │  │ FileSplit  │  │ FileZip    │  │ FileNioMem│
-  │ (NIO通道)  │  │ (文件分片)  │  │ (ZIP读取)  │  │ (NIO内存) │
-  └────────────┘  └────────────┘  └────────────┘  └───────────┘
+  ┌───────────────────┐  ┌───────────────┐  ┌─────────────┐  ┌─────────────────┐
+  │ FilePathNioMapped │  │ FilePathSplit │  │ FilePathZip │  │ FilePathNioMem  │
+  │ (NIO映射)         │  │ (文件分片)    │  │ (ZIP读取)   │  │ (NIO内存)       │
+  └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例，其内部包装了 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
 ---
 
@@ -1584,19 +1632,15 @@ java.nio.channels.FileChannel
 
 **层定位**: 让 H2 从嵌入式模式拓展为 C/S 模式，支持多种客户端协议。
 
-**关键类**:
-
-| 类名 | 职责 |
-|------|------|
-| `TcpServer.java` | TCP JDBC 服务器，实现与嵌入式完全一致的 JDBC 协议 |
-| `PgServer.java` | PostgreSQL 线协议服务器，允许 pg 客户端连接 H2 |
-| `WebServer.java` | HTTP Web 控制台服务器，提供浏览器管理界面 |
+**关键类**: 三个类各说一种协议——`TcpServer.java` 是 TCP JDBC 服务器，实现与嵌入式完全一致的 JDBC 协议；`PgServer.java` 说 PostgreSQL 线协议，允许 pg 客户端连接 H2；`WebServer.java` 是 HTTP Web 控制台服务器，提供浏览器管理界面。
 
 **多服务器架构**:
 
 **图 3-35: 多协议服务器架构**
 
 ```text
+<!-- 围栏 ch3:3-35 -->
+<!-- 示意：三种协议各自的接入路径（跨 server 与 engine） -->
 Client Application
     │
     ├── jdbc:h2:tcp://localhost:9092 → TcpServer → SessionRemote → SessionLocal
@@ -1606,27 +1650,30 @@ Client Application
     └── http://localhost:8082        → WebServer → WebApp (H2 Console)
 ```
 
-如图 3-36、图 3-35 所示，所有服务器在接收到请求后，最终都在本地创建 `SessionLocal` 实例，走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。
+如图 3-35 所示，所有服务器在接收到请求后，最终都在本地创建 `SessionLocal` 实例。它们走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。TcpServer 的线程模型与请求处理流程如图 3-36 所示。
 
 **图 3-36: TcpServer 线程模型与请求处理流程**
 
 ![图 3-36: TcpServer 线程模型与请求处理流程](assets/diagrams/fig-3-36.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-36 -->
+<!-- 示意：TcpServer 的线程模型，以及一次请求从 Client 到 MVStore 的时序（步骤为归纳） -->
 TcpServer 线程模型:
 ┌───────────────────────────────────────────────────────────┐
-│ TcpServer (主线程)                                         │
-│  while(true) {                                            │
-│    clientSocket = serverSocket.accept()  ← 阻塞等待连接    │
-│    new Thread(new ClientHandler(clientSocket)).start()    │
+│ TcpServer (主线程)                                        │
+│  while (!stop) {                                          │
+│    Socket s = serverSocket.accept()  ← 阻塞等待连接       │
+│    new Thread(new TcpServerThread(s, this, id)).start()   │
 │  }                                                        │
 ├───────────────────────────────────────────────────────────┤
-│ ClientHandler 1 (线程)     │  ClientHandler 2 (线程)      │
-│ while(true) {              │  while(true) {               │
-│   request = readRequest()  │    request = readRequest()   │
-│   session = getSession()   │    session = getSession()    │
-│   result = session.exec()  │    result = session.exec()   │
-│   writeResponse(result)    │    writeResponse(result)     │
+│ TcpServerThread 1 (线程)   │  TcpServerThread 2 (线程)    │
+│ run() {                    │  run() {                     │
+│   transfer.init()          │    transfer.init()           │
+│   Engine.createSession()   │    Engine.createSession()    │
+│   while (!stop) {          │    while (!stop) {           │
+│     process()              │      process()               │
+│   }                        │    }                         │
 │ }                          │  }                           │
 └────────────────────────────┴──────────────────────────────┘
 
@@ -1634,19 +1681,19 @@ TcpServer 请求处理流程:
   Client                  TcpServer               SessionLocal          MVStore
     │                         │                       │                    │
     │── Handshake ──────────► │                       │                    │
-    │◄─ SessionId ─────────── │                       │                    │
+    │◄─ clientVersion ─────── │                       │                    │
     │                         │                       │                    │
     │── Execute(sql, params)─►│── prepareCommand()───►│                    │
     │                         │                       │── Parser.parse()──►│
-    │                         │                       │◄─ Prepared ───────│
+    │                         │                       │◄─ Prepared ────────│
     │                         │                       │                    │
     │                         │                       │── query() ────────►│
-    │                         │                       │◄─ LocalResult ────│
-    │◄─ ResultSet ───────────│◄──────────────────────│                    │
+    │                         │                       │◄─ LocalResult ─────│
+    │◄─ ResultSet ────────────│◄──────────────────────│                    │
     │                         │                       │                    │
 ```
 
-如图 3-36 所示，每个客户端连接在 TcpServer 中对应一个独立的处理线程。请求的处理流程遵循"反序列化 → 引擎执行 → 序列化结果"的模式。`SessionRemote` 在客户端扮演 `SessionLocal` 的代理——它将 JDBC 方法调用序列化为网络请求，发送到 TcpServer 端执行，再将执行结果反序列化返回给 `JdbcResultSet`。PgServer 则实现了 PostgreSQL 的线协议，使得任何支持 PostgreSQL 协议的客户端工具（如 `psql`、PgAdmin）都可以连接到 H2。共享同一引擎路径意味着：三种服务器模式（TCP、PG、Web）的查询优化和执行性能与嵌入式模式完全一致。
+如图 3-36 所示，每个客户端连接在 TcpServer 中对应一个独立的处理线程。请求的处理流程遵循"反序列化 → 引擎执行 → 序列化结果"的模式。`SessionRemote` 在客户端扮演 `SessionLocal` 的代理——它将 JDBC 方法调用序列化为网络请求，发送到 TcpServer 端执行，再将执行结果反序列化返回给 `JdbcResultSet`。PgServer 则实现了 PostgreSQL 的线协议。任何支持 PostgreSQL 协议的客户端工具（如 `psql`、PgAdmin）都可以连接到 H2。共享同一引擎路径意味着：三种服务器模式（TCP、PG、Web）的查询优化和执行性能与嵌入式模式完全一致。
 
 ---
 
@@ -1673,6 +1720,8 @@ TcpServer 请求处理流程:
 **图 3-37: 数据类型自动转换流程**
 
 ```text
+<!-- 围栏 ch3:3-37 -->
+<!-- 示意：类型转换的分派链（样例转换） -->
 ValueString → ValueNumeric:  "123.45" → 123.45
 ValueInteger → ValueVarchar: 42 → "42"
 ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
@@ -1680,19 +1729,21 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
 调用链: Value.convertTo(TypeInfo)
            │
            ▼
-        DataType.getTypeForTypeInfo()
+        TypeInfo.getValueType()
            │
            ▼
         目标类型的 Value 子类构造函数
 ```
 
-如图 3-38、图 3-37 所示，`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。
+如图 3-38 所示，`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。数据类型的自动转换流程如图 3-37 所示。
 
 **图 3-38: Value 类型层次结构**
 
 ![图 3-38: Value 类型层次结构](assets/diagrams/fig-3-38.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-38 -->
+<!-- 示意：Value 的子类族（跨 org.h2.value 全部文件，含 v2.x 已移除的 ValueMap） -->
 Value (抽象基类)
   │
   ├── ValueNull          SQL NULL 的单例表示
@@ -1739,30 +1790,32 @@ Value (抽象基类)
        └── ValueLob          LOB 代理 (数据存储在 lob 表中)
 ```
 
-如图 3-38 所示，Value 类型层次结构反映了 H2 所支持的完整 SQL 数据类型体系。每个 `Value` 子类都是不可变的——`convertTo()` 返回新实例，`getString()` 返回格式化后的字符串。不可变性带来的好处是：表达式引擎中的中间计算结果可以安全地在多个线程之间共享，无需额外的同步保护。`ValueNumeric` 使用 `java.math.BigDecimal` 实现任意精度算术，`ValueLob` 对大对象采用延迟加载策略——实际数据存储在 lob 表中，ValueLob 只持有引用和元数据。
+如图 3-38 所示，Value 类型层次结构反映了 H2 所支持的完整 SQL 数据类型体系。每个 `Value` 子类都是不可变的——`convertTo()` 返回新实例。`getString()` 返回格式化后的字符串。不可变性带来的好处是：表达式引擎中的中间计算结果可以安全地在多个线程之间共享，无需额外的同步保护。`ValueNumeric` 使用 `java.math.BigDecimal` 实现任意精度算术。`ValueLob` 对大对象采用延迟加载策略——实际数据存储在 lob 表中，ValueLob 只持有引用和元数据。
 
 **图 3-39: 常见类型转换矩阵**
 
-```text
-源类型 \ 目标类型    INTEGER   VARCHAR   DECIMAL   TIMESTAMP   BOOLEAN
-─────────────────────────────────────────────────────────────────────────
-INTEGER            ────     '42'      42.00    异常         42≠0→TRUE
-VARCHAR            parseInt  ────     新DECIMAL  parseTS     'true'→TRUE
-DECIMAL            longValue toString ────      异常        非0→TRUE
-TIMESTAMP          ｜       格式化    ｜        ────        异常
-BOOLEAN            1/0     'TRUE'    1.00      异常         ────
+<!-- 示意：源类型到目标类型的转换矩阵（对照表） -->
+
+| 源类型 \ 目标类型 | INTEGER | VARCHAR | DECIMAL | TIMESTAMP | BOOLEAN |
+| --- | --- | --- | --- | --- | --- |
+| INTEGER | ──── | '42' | 42.00 | 异常 | 42≠0→TRUE |
+| VARCHAR | parseInt | ──── | 新DECIMAL | parseTimestamp | 'true'→TRUE |
+| DECIMAL | longValue | toString | ──── | 异常 | 非0→TRUE |
+| TIMESTAMP | ｜ | 格式化 | ｜ | ──── | 异常 |
+| BOOLEAN | 1/0 | 'TRUE' | 1.00 | 异常 | ──── |
 
 典型转换逻辑 (在 Value.convertTo 中实现):
-  INTEGER → VARCHAR:  ValueVarchar.get(stringCache = String.valueOf(integer))
-  VARCHAR → INTEGER:  ValueInteger.get(Integer.parseInt(string))
-  DECIMAL → INTEGER:  ValueInteger.get(bigDecimal.longValue())
-  BOOLEAN → INTEGER:  ValueInteger.get(boolean ? 1 : 0)
+
+- INTEGER → VARCHAR:  Value.convertToVarchar → ValueVarchar.get(getString(), provider)
+- VARCHAR → INTEGER:  ValueInteger.get(Integer.parseInt(string))
+- DECIMAL → INTEGER:  ValueInteger.get(bigDecimal.longValue())
+- BOOLEAN → INTEGER:  ValueInteger.get(boolean ? 1 : 0)
 
 异常情况:
-  VARCHAR → INTEGER:  "abc" → NumberFormatException
-  TIMESTAMP → BOOLEAN: 语义不兼容, 抛出异常
-  NULL → ANY:  直接返回 ValueNull (空值传播)
-```
+
+- VARCHAR → INTEGER:  "abc" → NumberFormatException
+- TIMESTAMP → BOOLEAN: 语义不兼容, 抛出异常
+- NULL → ANY:  直接返回 ValueNull (空值传播)
 
 如图 3-39 所示，类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 
@@ -1791,6 +1844,8 @@ BOOLEAN            1/0     'TRUE'    1.00      异常         ────
 ![图 3-40: LocalResult 结果集构造与迭代](assets/diagrams/fig-3-40.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-40 -->
+<!-- 示意：LocalResult 的构造与迭代（跨 TableFilter、SortOrder、JdbcResultSet） -->
 LocalResult 构造过程:
   SELECT id, name FROM users ORDER BY name LIMIT 10
 
@@ -1825,7 +1880,7 @@ LocalResult 迭代:
        └── 数据耗尽?   → close(), 释放资源
 ```
 
-如图 3-40 所示，`LocalResult` 的设计亮点在于"懒惰"（lazy）求值。对于 `LIMIT 10` 的查询，`TableFilter` 每产生一行就调用 `addRow()`，而 `LocalResult` 内部维护一个大小为 `limit + offset + 1` 的滑动窗口——当行数超过窗口大小时，丢弃超出部分。这避免了为海量结果集分配完整的内存空间。`done()` 方法触发最终的排序和截断操作。对于 `ORDER BY` 查询，排序使用 TimSort（一种自适应归并排序），对已部分排序的数据具有 O(n) 的最佳时间复杂度。
+如图 3-40 所示，`LocalResult` 的设计亮点在于"懒惰"（lazy）求值。对于 `LIMIT 10` 的查询，`TableFilter` 每产生一行就调用 `addRow()`，而 `LocalResult` 内部维护一个大小为 `limit + offset + 1` 的滑动窗口——当行数超过窗口大小时，丢弃超出部分。这避免了为海量结果集分配完整的内存空间。`done()` 方法触发最终的排序和截断操作。对于 `ORDER BY` 查询，排序使用 TimSort（一种自适应归并排序）。它对已部分排序的数据具有 O(n) 的最佳时间复杂度。
 
 ---
 
@@ -1849,9 +1904,11 @@ LocalResult 迭代:
 
 **加密链路**:
 
-**图 3-41: 加密与认证全流程**
+**图 3-41: 描绘加密读写的密钥派生与加解密路径**
 
 ```text
+<!-- 围栏 ch3:3-41 -->
+<!-- 示意：加密读写的路径（跨 FilePathEncrypt、FileChannel、AES） -->
 密码短语 → SHA256(password) → AES 密钥
     │
     ▼
@@ -1860,46 +1917,48 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42、图 3-41 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，在 I/O 通道层面完成加解密，存储层和引擎层无需任何修改。
+如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
 
 **图 3-42: 认证与加密的安全架构**
 
 ![图 3-42: 认证与加密的安全架构](assets/diagrams/fig-3-42.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-42 -->
+<!-- 示意：认证、授权、加密三层的构件（跨 security 与 store.fs） -->
 ┌─────────────────────────────────────────────────────────────────────┐
-│                     安全架构层次                                      │
+│                     安全架构层次                                    │
 ├─────────────────────────────────────────────────────────────────────┤
-│ 认证层 (Authentication)                                              │
+│ 认证层 (Authentication)                                             │
 │  ┌──────────────────────────────────────────────────────────────┐   │
-│  │ Authenticator (接口) ← DefaultAuthenticator (默认实现)        │   │
+│  │ Authenticator (接口) ← DefaultAuthenticator (默认实现)       │   │
 │  │   authenticate(name, password) → User                        │   │
 │  │     ├── SHA256(password + salt) → 密码哈希                   │   │
-│  │     └── 与存储的哈希值比对                                    │   │
+│  │     └── 与存储的哈希值比对                                   │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 ├─────────────────────────────────────────────────────────────────────┤
 │ 授权层 (Authorization)                                              │
 │  ┌──────────────────────────────────────────────────────────────┐   │
-│  │ User / Role / Right (权限模型)                                 │   │
-│  │   ┌──────────┐      ┌──────────┐      ┌──────────┐          │   │
-│  │   │ User     │──────│ Role     │──────│ Right    │          │   │
-│  │   │ (用户)   │      │ (角色)   │      │ (权限)   │          │   │
-│  │   └──────────┘      └──────────┘      └──────────┘          │   │
+│  │ User / Role / Right (权限模型)                                   │   │
+│  │   ┌──────────┐      ┌──────────┐      ┌──────────┐           │   │
+│  │   │ User     │──────│ Role     │──────│ Right    │           │   │
+│  │   │ (用户)   │      │ (角色)   │      │ (权限)   │           │   │
+│  │   └──────────┘      └──────────┘      └──────────┘           │   │
 │  │ Right: SELECT/INSERT/UPDATE/DELETE on Table/Schema/Global    │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 ├─────────────────────────────────────────────────────────────────────┤
-│ 加密层 (Encryption at Rest)                                          │
+│ 加密层 (Encryption at Rest)                                         │
 │  ┌──────────────────────────────────────────────────────────────┐   │
-│  │ FilePathEncrypt (装饰器模式)                                   │   │
+│  │ FilePathEncrypt (装饰器模式)                                     │   │
 │  │   ├── 启动时: 用户提供密码 → SHA256 → AES-128/256 密钥       │   │
-│  │   ├── 文件头: 存储加密盐 (salt) 和校验和                      │   │
+│  │   ├── 文件头: 存储加密盐 (salt) 和校验和                     │   │
 │  │   ├── 读路径: 128-bit 密文块 → AES/CBC 解密 → 明文块         │   │
 │  │   └── 写路径: 明文块 → AES/CBC 加密 → 128-bit 密文块         │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中，加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式，允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
+如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式，允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
 
 ---
 
@@ -1929,34 +1988,36 @@ FilePathEncrypt 在每次 I/O 操作时
 ![图 3-43: tools 包工具分类与用途](assets/diagrams/fig-3-43.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-43 -->
+<!-- 示意：org.h2.tools 运维工具按用途分类，及各工具依赖的包（依赖关系为归纳） -->
 org.h2.tools 工具分类:
-┌────────────────────────────────────────────────────────────┐
-│             运维工具分类                                      │
-├────────────────────────────────────────────────────────────┤
-│ 启动与管理                                                  │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │ Server   │  │ Shell    │  │ Console  │  │ DeleteDb │  │
-│  │ (启动器)  │  │ (SQL Shell)│  │ (Web控制台)│  │ (删除文件)│  │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  │
-├────────────────────────────────────────────────────────────┤
-│ 数据迁移                                                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │
-│  │ Script   │  │ RunScript│  │ Csv      │                  │
-│  │ (导出SQL) │  │ (执行SQL) │  │ (CSV读写) │                  │
-│  └──────────┘  └──────────┘  └──────────┘                  │
-├────────────────────────────────────────────────────────────┤
-│ 备份恢复                                                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │
-│  │ Backup   │  │ Restore  │  │ Recover  │                  │
-│  │ (备份)    │  │ (还原)    │  │ (数据恢复) │                  │
-│  └──────────┘  └──────────┘  └──────────┘                  │
-├────────────────────────────────────────────────────────────┤
-│ 压缩                                                        │
-│  ┌──────────┐                                               │
-│  │ Compress │                                               │
-│  │ (LZF/Deflate) │                                          │
-│  └──────────┘                                               │
-└────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                            运维工具分类                             │
+├─────────────────────────────────────────────────────────────────────┤
+│ 启动与管理                                                          │
+│  ┌──────────┐  ┌─────────────┐  ┌─────────────┐  ┌───────────────┐  │
+│  │ Server   │  │ Shell       │  │ Console     │  │ DeleteDbFiles │  │
+│  │ (启动器) │  │ (SQL Shell) │  │ (Web控制台) │  │ (删除文件)    │  │
+│  └──────────┘  └─────────────┘  └─────────────┘  └───────────────┘  │
+├─────────────────────────────────────────────────────────────────────┤
+│ 数据迁移                                                            │
+│  ┌───────────┐  ┌───────────┐  ┌───────────┐                        │
+│  │ Script    │  │ RunScript │  │ Csv       │                        │
+│  │ (导出SQL) │  │ (执行SQL) │  │ (CSV读写) │                        │
+│  └───────────┘  └───────────┘  └───────────┘                        │
+├─────────────────────────────────────────────────────────────────────┤
+│ 备份恢复                                                            │
+│  ┌────────┐  ┌─────────┐  ┌────────────┐                            │
+│  │ Backup │  │ Restore │  │ Recover    │                            │
+│  │ (备份) │  │ (还原)  │  │ (数据恢复) │                            │
+│  └────────┘  └─────────┘  └────────────┘                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ 压缩                                                                │
+│  ┌───────────────┐                                                  │
+│  │ Compress      │                                                  │
+│  │ (LZF/Deflate) │                                                  │
+│  └───────────────┘                                                  │
+└─────────────────────────────────────────────────────────────────────┘
 
 工具依赖关系:
   Server ──→ TcpServer, PgServer, WebServer (启动后依赖 engine)
@@ -1966,45 +2027,47 @@ org.h2.tools 工具分类:
   Csv     ──→ value (CSV 类型转换)
 ```
 
-如图 3-44、图 3-43 所示，`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，`Recover` 可以直接扫描 MVStore 文件的 chunk 结构，提取所有可读的页数据，并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、解析页结构和反序列化行数据，绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句，可以在不同版本的 H2 之间迁移数据。
+如图 3-44 所示，`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，`Recover` 可以直接扫描 MVStore 文件的 chunk 结构。此时，它提取所有可读的页数据，并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、解析页结构和反序列化行数据。它绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句。这些语句可以在不同版本的 H2 之间迁移数据。tools 包的工具分类与用途如图 3-43 所示。
 
 **图 3-44: Recover 工具数据恢复流程**
 
 ![图 3-44: Recover 工具数据恢复流程](assets/diagrams/fig-3-44.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-44 -->
+<!-- 示意：Recover 的五步恢复流程（工具流程，跨 mvstore 与 store） -->
 Recover 工具由损坏文件重建数据库的完整流程:
 
     损坏的 .mv.db 文件
          │
          ▼
     ┌──────────────────────────────────────────┐
-    │ Step 1: 扫描文件头, 定位所有 chunk 位置   │
+    │ Step 1: 扫描文件头, 定位所有 chunk 位置  │
     └────────────────┬─────────────────────────┘
                      │
                      ▼
     ┌──────────────────────────────────────────┐
-    │ Step 2: 逐 chunk 遍历与校验               │
+    │ Step 2: 逐 chunk 遍历与校验              │
     │ ├── 解析 Chunk Header (id, 页数, 版本)   │
     │ ├── 校验和验证                           │
-    │ ├── 通过 → 提取页数据                     │
+    │ ├── 通过 → 提取页数据                    │
     │ └── 损坏 → 跳过 (记录警告日志)           │
     └────────────────┬─────────────────────────┘
                      │
                      ▼
     ┌──────────────────────────────────────────┐
-    │ Step 3: 页数据反序列化                    │
+    │ Step 3: 页数据反序列化                   │
     │ ├── Leaf Page → 提取键值对 → 行数据      │
     │ ├── Internal Page → 提取子节点索引       │
-    │ └── Meta Page → 提取元数据 (表结构)       │
+    │ └── Meta Page → 提取元数据 (表结构)      │
     └────────────────┬─────────────────────────┘
                      │
                      ▼
     ┌──────────────────────────────────────────┐
     │ Step 4: 生成 recovery.sql                │
-    │ ├── CREATE TABLE (从元数据重建表结构)     │
+    │ ├── CREATE TABLE (从元数据重建表结构)    │
     │ ├── CREATE INDEX (重建索引定义)          │
-    │ └── INSERT INTO (逐行插入可恢复的数据)    │
+    │ └── INSERT INTO (逐行插入可恢复的数据)   │
     └────────────────┬─────────────────────────┘
                      │
                      ▼
@@ -2029,22 +2092,24 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-45: util 工具类分类与用途](assets/diagrams/fig-3-45.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-45 -->
+<!-- 示意：util 包的工具分类（包内文件清单） -->
                         org.h2.util
                             │
            ┌────────────────┼──────────────────┐
            │                │                  │
            ▼                ▼                  ▼
    ┌─────────────────┐ ┌──────────┐  ┌──────────────────┐
-   │   基础工具类      │ │ 网络工具   │  │   集合与缓存      │
+   │   基础工具类    │ │ 网络工具 │  │   集合与缓存     │
    ├─────────────────┤ ├──────────┤  ├──────────────────┤
-   │ Utils.java      │ │NetUtils  │  │ SmallMap.java     │
-   │  (集合/数组)     │ │ (地址解析) │  │ (紧凑 LRU 缓存)   │
+   │ Utils.java      │ │NetUtils  │  │ SmallMap.java    │
+   │  (集合/数组)    │ │(地址解析)│  │ (紧凑 LRU 缓存)  │
    │                 │ │          │  │                  │
    │ MathUtils.java  │ │          │  │ CacheWriter.java │
-   │  (安全随机数)    │ │          │  │ (缓存回写)        │
+   │  (安全随机数)   │ │          │  │ (缓存回写)       │
    │                 │ │          │  │                  │
    │ StringUtils.java│ │          │  │ Bits.java        │
-   │  (引号/转义)     │ │          │  │ (位操作)          │
+   │  (引号/转义)    │ │          │  │ (位操作)         │
    │                 │ │          │  │                  │
    │ IOUtils.java    │ │          │  │                  │
    │  (流复制)       │ │          │  │                  │
@@ -2069,7 +2134,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 | `IOUtils.java` | 流复制（`copy`、`copyAndClose`）、文件读写辅助 | store, tools |
 | `SmallMap.java` | 紧凑型 LRU 缓存实现，用于小型查找表 | engine |
 
-这些工具类虽零散，但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数，确保会话 ID 和加密密钥的不可预测性。
+这些工具类虽零散，但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
 
 ### 3.11.4 compress 包 — 压缩算法
 
@@ -2082,6 +2147,8 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-46: 压缩在写入路径中的位置](assets/diagrams/fig-3-46.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-46 -->
+<!-- 示意：压缩在写入路径上的选择（跨 DbSettings、MVStore、Page，步骤为归纳） -->
   SQL 写入
      │
      ▼
@@ -2091,20 +2158,24 @@ Recover 工具由损坏文件重建数据库的完整流程:
   Page 序列化为字节流 (Page.java:write)
      │
      ▼
-  ┌─────────────────────────────────────┐
-  │  压缩选择 (CompressLZF / Deflate)   │
-  │                                     │
-  │  检查 pageSettings.compressData:    │
-  │    ├── false     → 不压缩, 直接写入  │
-  │    ├── true+LZF  → CompressLZF.compress()  ← 默认
-  │    └── true+高   → CompressDeflate.compress()
-  │                                     │
-  │  压缩判断: 若 compressLen >= len    │
-  │  则不压缩 (存储原始数据)             │
-  └──────────────┬──────────────────────┘
-                 │
-                 ▼
-  Chunk 追加写入文件 (SingleFileStore.write)
+  ┌─────────────────────────────────────────┐
+  │  开关: DbSettings.compressData          │
+  │        (Store.java:117)                 │
+  │  → MVStore.Builder.compress()           │
+  │                                         │
+  │  级别: MVStore.compressionLevel         │
+  │    ├── 1 → CompressLZF                  │
+  │    │     DataUtils.PAGE_COMPRESSED      │
+  │    └── 2 → CompressDeflate              │
+  │          DataUtils.PAGE_COMPRESSED_HIGH │
+  │                                         │
+  │  判定: expLen > 16 才试压缩             │
+  │        compLen + plus < expLen          │
+  │        才写压缩体, 否则存原文           │
+  └────────────────────┬────────────────────┘
+                       │
+                       ▼
+  Chunk 追加写入文件 (SingleFileStore.writeFully)
      │
      ▼
   文件系统 (FileChannel / FilePathDisk)
@@ -2117,7 +2188,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
 | `CompressLZF.java` | LZF 快速压缩算法 | 压缩快、解压极快、压缩率 40-50%、默认选项 |
 | `CompressDeflate.java` | 标准 Deflate 压缩算法（ZIP 格式） | 压缩率高 50-70%、CPU 开销大、可选 |
 
-`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量， 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现，使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，通过简单的内存拷贝操作还原数据，解压速度可达压缩的 3-5 倍。
+`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量， 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现。它使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，通过简单的内存拷贝操作还原数据。它的解压速度可达压缩的 3-5 倍。
 
 如图 3-47 所示，`CompressDeflate` 则使用 Java 标准库的 `java.util.zip.Deflater`，提供更高的压缩率但 CPU 开销显著增加。适用于存储空间敏感但读取频率较低的归档场景。
 
@@ -2126,21 +2197,23 @@ Recover 工具由损坏文件重建数据库的完整流程:
 ![图 3-47: LZF 与 Deflate 压缩算法特性对比](assets/diagrams/fig-3-47.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-47 -->
+<!-- 示意：LZF 与 Deflate 的特性对照（对照表，含样例数据） -->
 LZF vs Deflate 压缩算法特性对比:
 
 ┌──────────────────┬─────────────────────┬─────────────────────┐
-│ 特性              │ CompressLZF         │ CompressDeflate     │
+│ 特性             │ CompressLZF         │ CompressDeflate     │
 ├──────────────────┼─────────────────────┼─────────────────────┤
-│ 算法类型          │ 快速 LZ 变体        │ Deflate (ZIP)       │
-│ 压缩速度          │ 极快 (~200 MB/s)    │ 较慢 (~20 MB/s)     │
-│ 解压速度          │ 极快 (~800 MB/s)    │ 中等 (~100 MB/s)    │
+│ 算法类型         │ 快速 LZ 变体        │ Deflate (ZIP)       │
+│ 压缩速度         │ 极快 (~200 MB/s)    │ 较慢 (~20 MB/s)     │
+│ 解压速度         │ 极快 (~800 MB/s)    │ 中等 (~100 MB/s)    │
 │ 典型压缩比        │ 1.5:1 ~ 2.5:1      │ 2:1 ~ 5:1           │
-│ CPU 开销          │ 低                  │ 高 (Huffman 编码)   │
-│ 内存占用          │ ~64KB 滑动窗口      │ 32~256KB 可配置     │
-│ 实现方式          │ 纯 Java             │ java.util.zip       │
+│ CPU 开销         │ 低                  │ 高 (Huffman 编码)   │
+│ 内存占用         │ ~64KB 滑动窗口      │ 32~256KB 可配置     │
+│ 实现方式         │ 纯 Java             │ java.util.zip       │
 ├──────────────────┼─────────────────────┼─────────────────────┤
-│ 适用场景          │ OLTP 高频写入       │ 归档 / 空间敏感     │
-│ H2 默认选项       │ 是                  │ 否 (需用户启用)     │
+│ 适用场景         │ OLTP 高频写入       │ 归档 / 空间敏感     │
+│ H2 默认选项      │ 是                  │ 否 (需用户启用)     │
 └──────────────────┴─────────────────────┴─────────────────────┘
 
 LZF 压缩示例 ("ABCABCABCD"):
@@ -2155,26 +2228,28 @@ LZF 压缩示例 ("ABCABCABCD"):
   压缩比: 2.5:1      解压速度: ~800 MB/s (纯内存拷贝)
 ```
 
-如图 3-47 所示，该对比表说明了 H2 选择 LZF 作为默认压缩算法的原因：OLTP 场景下写入操作频繁，压缩和解压速度比压缩率更重要。LZF 使用简化的 LZ77 变体，只查找重复序列并用引用对替换，省去了 Deflate 中复杂的 Huffman 编码步骤。对于数据库页面这类含有大量重复模式的数据（如数字类型的零填充、字符串的公共前缀），LZF 可以在极低的 CPU 开销下获得 40%~60% 的空间节省。而 CompressDeflate 适合读取少、空间贵的归档场景，通常在备份操作中使用。
+如图 3-47 所示，该对比表说明了 H2 选择 LZF 作为默认压缩算法的原因：OLTP 场景下写入操作频繁；压缩和解压速度比压缩率更重要。LZF 使用简化的 LZ77 变体，只查找重复序列并用引用对替换。这省去了 Deflate 中复杂的 Huffman 编码步骤。对于数据库页面这类含有大量重复模式的数据（如数字类型的零填充、字符串的公共前缀），LZF 可以在极低的 CPU 开销下获得 40%~60% 的空间节省。而 CompressDeflate 适合读取少、空间贵的归档场景，通常在备份操作中使用。
 
 ### 3.11.5 mode 包 — SQL 兼容模式
 
 **路径**: `org.h2.mode`
 
-如图 3-48 所示，**层定位**: 提供多数据库方言兼容层，使 H2 能模拟 MySQL、Oracle、PostgreSQL 等数据库的 SQL 语法和函数行为。
+如图 3-48 所示，**层定位**: 提供多数据库方言兼容层。它使 H2 能模拟 MySQL、Oracle、PostgreSQL 等数据库的 SQL 语法和函数行为。
 
 **图 3-48: SQL 兼容模式架构**
 
 ![图 3-48: SQL 兼容模式架构](assets/diagrams/fig-3-48.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-48 -->
+<!-- 示意：SET MODE 如何经 Mode 规则矩阵影响 Functions* 与 Parser 的语法解析（流程为归纳） -->
   用户连接 ──→ SET MODE MySQL/Oracle/PostgreSQL
                     │
                     ▼
               ┌─────────────┐
-              │  Mode.java   │  ← 语法规则开关
+              │  Mode.java  │  ← 语法规则开关
               │             │
-              │  规则矩阵:   │
+              │  规则矩阵:  │
               │  allowXXX   │
               │  supportXXX │
               │  treatXXX   │
@@ -2183,23 +2258,23 @@ LZF 压缩示例 ("ABCABCABCD"):
           ┌──────────┼──────────┐
           │          │          │
           ▼          ▼          ▼
-  ┌────────────┐ ┌────────┐ ┌──────────────┐
+  ┌────────────┐ ┌─────────┐ ┌──────────────┐
   │Functions   │ │Functions│ │Functions     │
   │MySQL.java  │ │Oracle   │ │PostgreSQL    │
   │            │ │.java    │ │.java         │
   │ NOW()      │ │ NVL()   │ │ ...          │
   │ IFNULL()   │ │ DECODE()│ │              │
-  │ GROUP_CONCAT│ │ TO_DATE │ │              │
+  │GROUP_CONCAT│ │ TO_DATE │ │              │
   │ ...        │ │ ...     │ │              │
-  └────────────┘ └────────┘ └──────────────┘
+  └────────────┘ └───┬─────┘ └──────────────┘
                      │
                      ▼
-              ┌──────────────┐
-              │  Parser.java  │ ← 模式感知解析
-              │               │
+              ┌────────────────┐
+              │  Parser.java   │ ← 模式感知解析
+              │                │
               │ 根据 Mode 规则 │
-              │ 调整语法解析路径│
-              └──────────────┘
+              │ 调整解析路径   │
+              └──────┬─────────┘
 
   工作流程:
   1. 用户执行 SET MODE MySQL
@@ -2209,41 +2284,37 @@ LZF 压缩示例 ("ABCABCABCD"):
   5. 执行函数调用时按模式分发到对应实现
 ```
 
-**关键类**:
-
-| 类名 | 职责 |
-|------|------|
-| `FunctionsMySQL.java` | MySQL 兼容函数（`NOW()`、`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言） |
-| `FunctionsOracle.java` | Oracle 兼容函数（`NVL()`、`DECODE()`、`TO_DATE()` 等） |
-| `FunctionsPostgreSQL.java` | PostgreSQL 兼容函数 |
+**关键类**: 每个方言一个 `Functions*` 类——`FunctionsMySQL.java` 提供 MySQL 兼容函数（`NOW()`、`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言），`FunctionsOracle.java` 提供 Oracle 兼容函数（`NVL()`、`DECODE()`、`TO_DATE()` 等），`FunctionsPostgreSQL.java` 提供 PostgreSQL 兼容函数。
 
 如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 
   系统启动时:
-**图 3-49: 模式函数注册与运行时解析**
+**图 3-49: 描绘按 Mode 分派到各 Functions 函数表**
 
 
-![图 3-49: 模式函数注册与运行时解析](assets/diagrams/fig-3-49.svg)
+![图 3-49: 描绘按 Mode 分派到各 Functions 函数表](assets/diagrams/fig-3-49.svg)
 <!-- ascii-fallback -->
 
 ```text
+<!-- 围栏 ch3:3-49 -->
+<!-- 示意：Parser.readFunction 未命中内置分支后按 Mode 分派到各 Functions* 的 FUNCTIONS 表 -->
   ┌─────────────────────────────────────────────┐
-  │  Function.addFunction() 注册模式特有函数      │
-  │  FunctionsMySQL   → NOW, IFNULL, ...        │
-  │  FunctionsOracle  → NVL, DECODE, ...        │
-  │  FunctionsPostgreSQL → ...                   │
+  │  Parser.readFunction() 未命中内置分支       │
+  │     └─ ModeFunction.getFunction(database,   │
+  │           name) 按 ModeEnum 分派            │
+  │  各 Functions* 类自带 FUNCTIONS 表          │
   └──────────────────┬──────────────────────────┘
                      │
                      ▼
   ┌─────────────────────────────────────────────┐
-  │  全局函数表                                   │
+  │  各 Functions* 类的 FUNCTIONS 表            │
   │  ┌───────────┬──────────────────────────┐   │
-  │  │ 函数名     │ 可用模式                  │   │
+  │  │ 函数名    │ 所属类                   │   │
   │  ├───────────┼──────────────────────────┤   │
-  │  │ NOW()     │ 默认, MySQL              │   │
-  │  │ NVL()     │ Oracle                   │   │
-  │  │ IFNULL()  │ MySQL                    │   │
-  │  │ DECODE()  │ Oracle                   │   │
+  │  │ TO_DATE   │ FunctionsOracle          │   │
+  │  │ CHARINDEX │ FunctionsMSSQLServer     │   │
+  │  │ LASTVAL   │ FunctionsPostgreSQL      │   │
+  │  │ IDENTITY  │ FunctionsLegacy          │   │
   │  └───────────┴──────────────────────────┘   │
   └──────────────────┬──────────────────────────┘
                      │
@@ -2252,16 +2323,17 @@ LZF 压缩示例 ("ABCABCABCD"):
   运行时:
 
 ```text
-  SET MODE Oracle → SELECT NVL(col, 0) FROM t
+<!-- 围栏 ch3:SET-a78ae83f -->
+  SET MODE MSSQLServer → SELECT GETDATE()
        │
        ▼
   ┌─────────────────────────────────────────────┐
-  │  Parser 解析函数调用 NVL()                    │
+  │  Parser.readFunction() 读入 GETDATE         │
   │                                             │
-  │  1. Function.getFunction("NVL", mode)       │
-  │  2. 查找函数表 → 存在                        │
-  │  3. mode=Oracle 匹配 → 返回 Oracle 实现      │
-  │  4. 执行: OracleNVL.getValue(col, 0)         │
+  │  1. 固定分支未命中 → 交给 ModeFunction      │
+  │  2. mode=MSSQLServer → FunctionsMSSQLServer │
+  │  3. 命中 FUNCTIONS 表 → readParameters()    │
+  │  4. 得到 FunctionsMSSQLServer 表达式        │
   └─────────────────────────────────────────────┘
 ```
 
@@ -2274,6 +2346,8 @@ LZF 压缩示例 ("ABCABCABCD"):
 ![图 3-50: 包间完整依赖关系图](assets/diagrams/fig-3-50.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-50 -->
+<!-- 示意：包间完整依赖链（跨全部包的汇总图） -->
                    用户应用程序
                        │
               ┌────────┴────────┐
@@ -2288,7 +2362,7 @@ LZF 压缩示例 ("ABCABCABCD"):
               │ org.h2.engine   │  引擎核心
               └────────┬────────┘
                        │
-         ┌─────────────┼──────────────┐
+         ┌─────────────┼─┐
          │             │              │
    ┌─────┴─────┐ ┌────┴────┐  ┌──────┴──────┐
    │ command   │ │  table  │  │ constraint  │
@@ -2314,8 +2388,8 @@ LZF 压缩示例 ("ABCABCABCD"):
               │
    ┌──────────┼──────────┐
    │          │          │
-┌──┴──┐  ┌────┴────┐ ┌──┴──┐
-│value│  │ store   │ │ util│
+┌──┴───┐ ┌────┴────┐ ┌───┴─┐
+│value │ │ store   │ │ util│
 │result│ │ store.fs│ │     │
 └──────┘ └─────────┘ └─────┘
 ```
@@ -2323,22 +2397,24 @@ LZF 压缩示例 ("ABCABCABCD"):
 **图 3-51: 层间依赖矩阵统计**
 
 ```text
+<!-- 围栏 ch3:3-51 -->
+<!-- 示意：五层与各包的对应（层次对照表） -->
 ┌─────────────────────┬─────────────────────────────────────────────┐
 │ 层                  │ 包含包                                      │
 ├─────────────────────┼─────────────────────────────────────────────┤
-│ 接入层 (Access)     │ jdbc, jdbcx, server                        │
-│ 引擎层 (Engine)     │ engine, command, table, index, expression  │
+│ 接入层 (Access)     │ jdbc, jdbcx, server                         │
+│ 引擎层 (Engine)     │ engine, command, table, index, expression   │
 │                     │ constraint                                  │
-│ 存储层 (Storage)    │ mvstore, mvstore.db, mvstore.tx           │
-│                     │ mvstore.cache, mvstore.rtree               │
+│ 存储层 (Storage)    │ mvstore, mvstore.db, mvstore.tx             │
+│                     │ mvstore.cache, mvstore.rtree                │
 │ 类型与结果层 (Type)  │ value, result                              │
-│ I/O 层 (IO)         │ store, store.fs                            │
-│ 工具层 (Utility)    │ util, security, compress, mode, tools      │
+│ I/O 层 (IO)         │ store, store.fs                             │
+│ 工具层 (Utility)    │ util, security, compress, mode, tools       │
 ├─────────────────────┼─────────────────────────────────────────────┤
-│ 总包数              │ 25 个一级和二级子包                          │
+│ 总包数              │ 25 个一级和二级子包                         │
 │ 源码文件数          │ ~843 个 Java 文件                           │
-│ 核心单向依赖路径     │ Access → Engine → Storage → Type → IO     │
-│ 工具层使用方式       │ 被所有层引用, 不参与分层依赖                │
+│ 核心单向依赖路径     │ Access → Engine → Storage → Type → IO      │
+│ 工具层使用方式       │ 被所有层引用, 不参与分层依赖               │
 └─────────────────────┴─────────────────────────────────────────────┘
 ```
 
@@ -2356,16 +2432,18 @@ LZF 压缩示例 ("ABCABCABCD"):
 ![图 3-52: 包间依赖中的设计模式分布](assets/diagrams/fig-3-52.svg)
 <!-- ascii-fallback -->
 ```text
+<!-- 围栏 ch3:3-52 -->
+<!-- 示意：九个包各自使用的主要设计模式对照（归类为编者归纳） -->
 ┌────────────────────────────────────────────────────────────────────┐
-│ 包                    │ 主要设计模式                                │
+│ 包                    │ 主要设计模式                               │
 ├────────────────────────────────────────────────────────────────────┤
 │ store.fs              │ 策略模式 (FilePath 多种实现)               │
-│                       │ 装饰器模式 (FileEncrypt 包装 FileDisk)     │
+│                       │ 装饰器模式 (FileEncrypt 包装 FilePathDisk) │
 ├────────────────────────────────────────────────────────────────────┤
 │ mvstore               │ COW (写入时复制)                           │
 │                       │ CAS (无锁读写的关键)                       │
 ├────────────────────────────────────────────────────────────────────┤
-│ command               │ 模板方法 (Prepared.update/query)          │
+│ command               │ 模板方法 (Prepared.update/query)           │
 │                       │ 组合模式 (Prepared 树)                     │
 ├────────────────────────────────────────────────────────────────────┤
 │ expression            │ 组合模式 (表达式树)                        │
@@ -2382,7 +2460,7 @@ LZF 压缩示例 ("ABCABCABCD"):
 │ security              │ 策略模式 (Authenticator)                   │
 │                       │ 装饰器模式 (FilePathEncrypt)               │
 ├────────────────────────────────────────────────────────────────────┤
-│ mvstore.db            │ 桥接模式 (关系模型 ↔ KV 存储)             │
+│ mvstore.db            │ 桥接模式 (关系模型 ↔ KV 存储)              │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -2423,7 +2501,7 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 // MVStore.commit() → FileStore.write(pageBuffer) → FileChannel.write(buf)
 ```
 
-以上链路对应了图 3-50 的包间依赖关系，每个箭头都是代码层面 `import` 关系的具象体现。
+以上链路对应了如图 3-50 所示的包间依赖关系，每个箭头都是代码层面 `import` 关系的具象体现。
 
 ---
 
@@ -2443,30 +2521,27 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 **图 3-53: 各包源码规模统计**
 
-![图 3-53: 各包源码规模统计](assets/diagrams/fig-3-53.svg)
-<!-- ascii-fallback -->
-```text
-包名                    │ 文件数 │ 核心文件行数 (估算)
-─────────────────────────────────────────────────────
-org.h2.engine           │ ~45   │ Database(2500+), SessionLocal(2100+)
-org.h2.command          │ ~104  │ Parser(9300+), Select(2000+)
-org.h2.expression       │ ~146  │ 20+ 子类, 每个 200-800 行
-org.h2.table            │ ~50   │ Table(1000+), TableFilter(1500+)
-org.h2.index            │ ~20   │ Index, IndexCondition
-org.h2.mvstore          │ ~30   │ MVStore(2000+), MVMap(2170)
-org.h2.mvstore.db       │ ~25   │ MVTable(1012), Store(384)
-org.h2.mvstore.tx       │ ~15   │ Transaction, TransactionMap
-org.h2.store            │ ~40   │ FileStore, Data
-org.h2.store.fs         │ ~25   │ 15+ FilePath 实现
-org.h2.value            │ ~60   │ 20+ Value 子类 + DataType
-org.h2.result           │ ~20   │ LocalResult, SortOrder
-org.h2.jdbc             │ ~20   │ JdbcConnection(1900+)
-org.h2.server           │ ~20   │ TcpServer, PgServer
-org.h2.security         │ ~15   │ AES, SHA256
-org.h2.tools            │ ~20   │ Server, Shell, Recover
-─────────────────────────────────────────────────────
-总计                    │ ~545  │ (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等)
-```
+<!-- 示意：各包的规模统计（文件数与核心文件行数） -->
+
+| 包名 | 文件数 | 核心文件行数 (估算) |
+| --- | --- | --- |
+| org.h2.engine | ~45 | Database(2500+), SessionLocal(2100+) |
+| org.h2.command | ~104 | Parser(9300+), Select(2000+) |
+| org.h2.expression | ~146 | 20+ 子类, 每个 200-800 行 |
+| org.h2.table | ~50 | Table(1000+), TableFilter(1500+) |
+| org.h2.index | ~20 | Index, IndexCondition |
+| org.h2.mvstore | ~30 | MVStore(2000+), MVMap(2170) |
+| org.h2.mvstore.db | ~25 | MVTable(1012), Store(384) |
+| org.h2.mvstore.tx | ~15 | Transaction, TransactionMap |
+| org.h2.store | ~40 | FileStore, Data |
+| org.h2.store.fs | ~25 | 15+ FilePath 实现 |
+| org.h2.value | ~60 | 20+ Value 子类 + DataType |
+| org.h2.result | ~20 | LocalResult, SortOrder |
+| org.h2.jdbc | ~20 | JdbcConnection(1900+) |
+| org.h2.server | ~20 | TcpServer, PgServer |
+| org.h2.security | ~15 | AES, SHA256 |
+| org.h2.tools | ~20 | Server, Shell, Recover |
+| 总计 | ~545 | (核心包不完全统计，剩余 ~300 分布在 test/util/mode 等) |
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 
@@ -2482,7 +2557,7 @@ org.h2.tools            │ ~20   │ Server, Shell, Recover
 
 **1. 🟢★ 包全景图中 engine / command / expression / table / index 承担了 SQL 从解析到执行的完整链路，为什么 Parser 被单独放在 command 包而不是按语法单元拆到 expression 包？**
 
-> 提示：考虑递归下降解析器的状态管理与表达式求值的时序：解析器需要一张语法上下文表，而表达式节点只需要自身的运算符语义。
+> 提示：考虑递归下降解析器的状态管理与表达式求值的时序：解析器需要一张语法上下文表。而表达式节点只需要自身的运算符语义。
 
 > 回顾：§3.1 包全景图 + §3.4 Command 层对 Parser 的定位。
 
@@ -2494,7 +2569,7 @@ org.h2.tools            │ ~20   │ Server, Shell, Recover
 
 **3. 🔵★★ LocalResult 采用懒惰求值来控制内存占用，Value 采用不可变设计来简化并发安全。这两个选择在同一个查询生命周期里如何配合，是否存在互相制约的边界情形？**
 
-> 提示：思考结果集在「尚未读取」「部分读取」「重复读取」三种状态下分别需要什么保证，不可变 Value 与惰性结果集在哪种状态组合下会产生额外复制。
+> 提示：思考结果集在「尚未读取」「部分读取」「重复读取」三种状态下分别需要什么保证。不可变 Value 与惰性结果集在哪种状态组合下会产生额外复制。
 
 > 回顾：§3.10 类型与结果 + §3.5 Expression 层的求值模型。
 

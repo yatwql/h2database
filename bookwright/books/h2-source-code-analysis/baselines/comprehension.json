@@ -3,7 +3,7 @@
   "gate": "comprehension",
   "kind": "records",
   "keyed_by": "chapter",
-  "updated": "2026-12-07",
+  "updated": "2026-12-10",
   "note": "Recorded reader-side rates. The ratchet only rises.",
   "chapters": {
     "第1章 总体架构": {
@@ -23,7 +23,7 @@
       "prerequisite_rate": 100.0
     },
     "第3章 核心包结构详解": {
-      "first_sentence_rate": 50.0,
+      "first_sentence_rate": 53.3,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 66.7,
@@ -55,15 +55,15 @@
       "prerequisite_rate": 100.0
     },
     "第7章 SQL 执行全流程": {
-      "first_sentence_rate": 46.7,
+      "first_sentence_rate": 55.6,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 66.0,
-      "single_topic_rate": 94.7,
+      "term_defined_rate": 79.2,
+      "single_topic_rate": 95.0,
       "prerequisite_rate": 100.0
     },
     "第8章 查询优化器深度解读": {
-      "first_sentence_rate": 72.7,
+      "first_sentence_rate": 74.5,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 80.6,
@@ -71,7 +71,7 @@
       "prerequisite_rate": 100.0
     },
     "第9章 持久化引擎深度解析": {
-      "first_sentence_rate": 63.8,
+      "first_sentence_rate": 67.2,
       "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 74.3,
@@ -96,17 +96,17 @@
     },
     "第12章 总结": {
       "first_sentence_rate": 76.9,
-      "excerpt_explained_rate": 0.0,
+      "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
       "term_defined_rate": 92.9,
       "single_topic_rate": 99.4,
       "prerequisite_rate": 100.0
     },
     "附录 A：端到端案例研究": {
-      "first_sentence_rate": 57.6,
-      "excerpt_explained_rate": 0.0,
+      "first_sentence_rate": 60.6,
+      "excerpt_explained_rate": 100.0,
       "figure_referenced_rate": 100.0,
-      "term_defined_rate": 71.6,
+      "term_defined_rate": 74.6,
       "single_topic_rate": 98.1,
       "prerequisite_rate": 0.0
     },

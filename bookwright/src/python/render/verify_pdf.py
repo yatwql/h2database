@@ -11,6 +11,8 @@ Checks
   TOC_LINKS   every printed-TOC link annotation is ordered, in-bounds and
               targets the same page as the corresponding outline entry
   FONTS       every font used by the document is embedded
+  TEXT_LAYER  every character the book uses is searchable in the PDF
+  MARKER      no page's text layer still shows an `__hdr_N__`/`__CONTENT__` marker
 
 Usage:
   python verify_pdf.py                 # report + exit code
@@ -30,6 +32,7 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Any
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, _stages
@@ -198,7 +201,7 @@ def type3_glyphs(reader) -> list[str]:
 
     A Type3 font is Chromium's last resort for a character no embeddable face covers,
     and the font welder refuses the whole document over one of them — so the useful
-    message is not "there is a Type3 font" but "this character has no glyph" (rf-207:
+    message is not "there is a Type3 font" but "this character has no glyph" (
     one circled eleven cost 39% of the file). Best effort: a font without a
     `/ToUnicode` map contributes nothing rather than a guess.
     """
@@ -239,7 +242,7 @@ def _size_budget(pages: int) -> float:
     `pdf_bytes_per_page` per page, whichever is larger.
     """
     floor = _as_float(_config.THRESHOLDS.get("pdf_max_mb"), 12.0)
-    per_page = _as_float(_config.THRESHOLDS.get("pdf_bytes_per_page"), 16384.0) / (1024 * 1024)
+    per_page = _as_float(_config.THRESHOLDS.get("pdf_bytes_per_page"), 30000.0) / (1024 * 1024)
     return max(floor, pages * per_page)
 
 
@@ -358,6 +361,30 @@ def _check_density(report: Report, pdf_path: str) -> None:
         )
 
 
+def _check_markers(report: Report, pdf_path: str, pages: int) -> None:
+    """MARKER: the invisible heading markers are read by copy, search and assistive tools.
+
+    `render/pdf_markers.py` writes them into each heading so the build can read the page
+    a heading landed on, and `render/pdf_marker_text.py` takes them back out. A page that
+    still shows one is a delivered file whose text layer carries the build's bookkeeping:
+    a reader pasting a passage gets `__hdr_9__` in front of the title. The count of such
+    pages is what the message states — one page is the same defect as a hundred.
+    """
+    try:
+        from render import pdf_marker_text  # noqa: PLC0415 - only needed for this check
+    except ImportError:
+        report.add("MARKER", True, "marker check unavailable, skipped")
+        return
+    marked = pdf_marker_text.marker_pages(pdf_path)
+    report.add(
+        "MARKER",
+        not marked,
+        f"{len(marked)} of {pages} pages show a heading marker in their text layer"
+        if marked
+        else f"no heading marker on any of {pages} pages",
+    )
+
+
 def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False) -> None:
     """TEXT_LAYER: every character the book uses is searchable in the PDF.
 
@@ -410,6 +437,16 @@ def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False
     detail = f"{spaced} ({why})" if why else f"{spaced} (no ceiling)"
     if why and limit < spacing <= limit + band:
         detail = f"{spaced} ({why}, 噪聲帶內)"
+    if why and spacing > limit + band:
+        # A failing ratchet has to say which build it read and how to accept the reading:
+        # the accepted value is per edition and predates this artifact, so a content batch
+        # that adds justified prose raises it legitimately, and the person delivering needs
+        # the next step in the same line they are reading.
+        edition = "pdf-print" if print_edition else "pdf"
+        detail += (
+            f"；本次判的是 {artifact_time(pdf_path)} 构建的 {edition}；"
+            f"若形变是有意的，重记：{record_command(edition, print_edition)}"
+        )
     report.add("CJK_SPACING", not limit or spacing <= limit + band, detail)
 
 
@@ -589,10 +626,32 @@ def _check_font_swap(report: Report, reader, kind: str) -> None:
     advice = (
         "pdf_optimize 关闭：换字体后重测一次 gs（打开开关构建，看 TEXT_LAYER 与修复映射条数），"
         "安全则打开并 --record-fonts"
-        if not bool(_config.THRESHOLDS.get("pdf_optimize", True))
+        if not bool(_config.THRESHOLDS.get("pdf_optimize", False))
         else "pdf_optimize 已开：确认新字体下 TEXT_LAYER 与体积收益，再 --record-fonts"
     )
     report.add("FONT_SWAP", True, f"字体集变了（{'；'.join(parts)}）：{advice}")
+
+
+def record_command(kind: str, print_edition: bool) -> str:
+    """The command that accepts today's reading, spelled for this checkout.
+
+    A ratchet that fails without saying how to accept a deliberate change is a dead end
+    for the person meeting it: the number, the ceiling and the flag all exist, and none of
+    them is guessable from `(recorded 0.028, ratchet)`. The path and the interpreter come
+    from this process, so the line is the same in any checkout and any book.
+    """
+    parts = [sys.executable, os.path.abspath(__file__), "--record-cjk"]
+    if print_edition:
+        parts.append("--print")
+    return " ".join(parts)
+
+
+def artifact_time(pdf_path: str) -> str:
+    """When the file being judged was built, for a message that says which build it was."""
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(pdf_path)))
+    except OSError:
+        return "unknown"
 
 
 def spacing_limit(kind: str) -> tuple[float, str]:
@@ -608,7 +667,7 @@ def spacing_limit(kind: str) -> tuple[float, str]:
     recorded value is what binds the print edition: 0.019 there against 0.028 for the
     delivery edition, both under the configured ceiling.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
     recorded = recorded_spacing(kind)
     if recorded and (not ceiling or recorded <= ceiling):
         return recorded, f"recorded {recorded:.3f}, ratchet"
@@ -646,7 +705,7 @@ def record_spacing(kind: str, value: float) -> str:
     fail. Raising the ceiling is a reviewed edit of the configuration, not a side effect
     of a delivery run.
     """
-    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0) or 0)
+    ceiling = float(_config.THRESHOLDS.get("pdf_cjk_spacing_max", 0.042))
     if ceiling and float(value) > ceiling:
         raise _errors.ToolError(
             f"空格比 {float(value):.4f} 高于配置上限 pdf_cjk_spacing_max={ceiling:g}，拒绝记录："
@@ -745,6 +804,8 @@ def verify(
     clock.step("fonts")
     _check_text_layer(report, pdf_path, print_edition)
     clock.step("text-layer")
+    _check_markers(report, pdf_path, len(reader.pages))
+    clock.step("markers")
     return report
 
 

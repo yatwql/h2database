@@ -1,41 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="720" height="976" viewBox="0 0 720 976">
-<desc>Generated from the manuscript figure: structural tree.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="595" height="536" viewBox="0 0 595 536">
+<desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
-<rect x="76" y="10" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="24">┬────────────┘    └─────────────┬─────────────</text>
-<rect x="188" y="36" width="368" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="196" y="50">┬───────────────┘                          │</text>
-<rect x="244" y="62" width="376" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="252" y="76">┬───────────┘                               │</text>
-<rect x="48" y="88" width="376" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="102">┼───────────────────────────────────────────┘</text>
-<rect x="104" y="114" width="88" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="112" y="128">┘  │    │</text>
-<rect x="76" y="140" width="64" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="154">┘    │</text>
-<rect x="48" y="166" width="376" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="180">┼───────────────────────────────────────────┘</text>
-<rect x="104" y="192" width="344" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="112" y="206">┘ │                                     │</text>
-<rect x="76" y="218" width="328" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="232">┘                                     │</text>
-<rect x="48" y="244" width="376" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="258">┼───────────────────────────────────────────┘</text>
-<rect x="132" y="270" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="140" y="284">Select   → 查询执行, 内部调用 Optimizer               </text>
-<rect x="132" y="296" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="140" y="310">Insert   → 插入执行                               </text>
-<rect x="132" y="322" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="140" y="336">Update   → 更新执行                               </text>
-<rect x="132" y="348" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="140" y="362">Delete   → 删除执行                               </text>
-<rect x="76" y="374" width="64" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="388">┘    │</text>
-<rect x="48" y="400" width="376" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="414">┼───────────────────────────────────────────┘</text>
-<rect x="76" y="426" width="384" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="84" y="440">┘  └──────────────────┘  └──────────────────┘ </text>
-<rect x="48" y="452" width="24" height="20" rx="4" fill="none" stroke="#1f2328" stroke-width="1.4"/>
-<text x="56" y="466">┘</text>
-</g>
-</svg>
+<text x="12" y="24">┌──────────────────────────────────────────────────────────────────┐</text>
+<text x="12" y="40">│</text>
+<text x="37.2" y="40">JDBC</text>
+<text x="79.2" y="40">层</text>
+<text x="104.4" y="40">(JdbcStatement</text>
+<text x="230.4" y="40">/</text>
+<text x="247.2" y="40">JdbcPreparedStatement)</text>
+<text x="574.8" y="40">│</text>
+<text x="12" y="56">│</text>
+<text x="37.2" y="56">┌────────────────────────────────────────────────────────────┐</text>
+<text x="574.8" y="56">│</text>
+<text x="12" y="72">│</text>
+<text x="37.2" y="72">│</text>
+<text x="62.4" y="72">executeQuery(sql)</text>
+<text x="213.6" y="72">→</text>
+<text x="230.4" y="72">标准</text>
+<text x="272.4" y="72">JDBC</text>
+<text x="314.4" y="72">接口入口</text>
+<text x="549.6" y="72">│</text>
+<text x="574.8" y="72">│</text>
+<text x="12" y="88">│</text>
+<text x="37.2" y="88">│</text>
+<text x="62.4" y="88">new</text>
+<text x="96" y="88">JdbcResultSet()</text>
+<text x="230.4" y="88">→</text>
+<text x="247.2" y="88">将内部结果包装为</text>
+<text x="390" y="88">JDBC</text>
+<text x="432" y="88">ResultSet</text>
+<text x="549.6" y="88">│</text>
+<text x="574.8" y="88">│</text>
+<text x="12" y="104">│</text>
+<text x="37.2" y="104">└───────────────────────┬────────────────────────────────────┘</text>
+<text x="574.8" y="104">│</text>
+<text x="12" y="120">└──────────────────────────┼───────────────────────────────────────┘</text>
+<text x="238.8" y="136">│</text>
+<text x="12" y="152">┌──────────────────────────┼───────────────────────────────────────┐</text>
+<text x="12" y="168">│</text>
+<text x="37.2" y="168">Session</text>
+<text x="104.4" y="168">层</text>
+<text x="129.6" y="168">(SessionLocal)</text>
+<text x="574.8" y="168">│</text>
+<text x="12" y="184">│</text>
+<text x="37.2" y="184">┌───────────────────────┴────────────────────────────────────┐</text>
+<text x="574.8" y="184">│</text>
+<text x="12" y="200">│</text>
+<text x="37.2" y="200">│</text>
+<text x="62.4" y="200">prepareCommand(sql)</text>
+<text x="238.8" y="200">←</text>
+<text x="255.6" y="200">加锁</text>
+<text x="297.6" y="200">+</text>
+<text x="314.4" y="200">缓存检查</text>
+<text x="549.6" y="200">│</text>
+<text x="574.8" y="200">│</text>
+<text x="12" y="216">│</text>
+<text x="37.2" y="216">│</text>
+<text x="62.4" y="216">prepareLocal(sql)</text>
+<text x="238.8" y="216">←</text>
+<text x="255.6" y="216">缓存命中直接返回,</text>
+<text x="406.8" y="216">未命中则解析</text>
+<text x="549.6" y="216">│</text>
+<text x="574.8" y="216">│</text>
+<text x="12" y="232">│</text>
+<text x="37.2" y="232">└───────────────────────┬────────────────────────────────────┘</text>
+<text x="574.8" y="232">│</text>
+<text x="12" y="248">└──────────────────────────┼───────────────────────────────────────┘</text>
+<text x="238.8" y="264">│</text>
+<text x="12" y="280">┌──────────────────────────┼───────────────────────────────────────┐</text>
+<text x="12" y="296">│</text>
+<text x="37.2" y="296">Command</text>
+<text x="104.4" y="296">层</text>
+<text x="129.6" y="296">(CommandContainer)</text>
+<text x="574.8" y="296">│</text>
+<text x="12" y="312">│</text>
+<text x="37.2" y="312">┌───────────────────────┴────────────────────────────────────┐</text>
+<text x="574.8" y="312">│</text>
+<text x="12" y="328">│</text>
+<text x="37.2" y="328">│</text>
+<text x="62.4" y="328">query(maxRows)</text>
+<text x="230.4" y="328">←</text>
+<text x="247.2" y="328">统一的查询执行入口</text>
+<text x="549.6" y="328">│</text>
+<text x="574.8" y="328">│</text>
+<text x="12" y="344">│</text>
+<text x="37.2" y="344">│</text>
+<text x="62.4" y="344">prepared.query()</text>
+<text x="230.4" y="344">←</text>
+<text x="247.2" y="344">委托给</text>
+<text x="306" y="344">Select/Insert</text>
+<text x="423.6" y="344">等子类</text>
+<text x="549.6" y="344">│</text>
+<text x="574.8" y="344">│</text>
+<text x="12" y="360">│</text>
+<text x="37.2" y="360">└───────────────────────┬────────────────────────────────────┘</text>
+<text x="574.8" y="360">│</text>
+<text x="12" y="376">└──────────────────────────┼───────────────────────────────────────┘</text>
+<text x="238.8" y="392">│</text>
+<text x="12" y="408">┌──────────────────────────┼───────────────────────────────────────┐</text>
+<text x="12" y="424">│</text>
+<text x="37.2" y="424">Engine</text>
+<text x="96" y="424">层</text>
+<text x="121.2" y="424">(Select</text>
+<text x="188.4" y="424">/</text>
+<text x="205.2" y="424">Insert</text>
+<text x="264" y="424">/</text>
+<text x="280.8" y="424">Update</text>
+<text x="339.6" y="424">/</text>
+<text x="356.4" y="424">Delete)</text>
+<text x="574.8" y="424">│</text>
+<text x="12" y="440">│</text>
+<text x="37.2" y="440">┌───────────────────────┴────────────────────────────────────┐</text>
+<text x="574.8" y="440">│</text>
+<text x="12" y="456">│</text>
+<text x="37.2" y="456">│</text>
+<text x="62.4" y="456">query()</text>
+<text x="129.6" y="456">/</text>
+<text x="146.4" y="456">update()</text>
+<text x="230.4" y="456">←</text>
+<text x="247.2" y="456">实际执行查询逻辑</text>
+<text x="549.6" y="456">│</text>
+<text x="574.8" y="456">│</text>
+<text x="12" y="472">│</text>
+<text x="37.2" y="472">│</text>
+<text x="62.4" y="472">preparePlan()</text>
+<text x="230.4" y="472">←</text>
+<text x="247.2" y="472">调用</text>
+<text x="289.2" y="472">Optimizer</text>
+<text x="373.2" y="472">生成执行计划</text>
+<text x="549.6" y="472">│</text>
+<text x="574.8" y="472">│</text>
+<text x="12" y="488">│</text>
+<text x="37.2" y="488">│</text>
+<text x="62.4" y="488">TableFilter.next()</text>
+<text x="230.4" y="488">←</text>
+<text x="247.2" y="488">行迭代循环</text>
+<text x="549.6" y="488">│</text>
+<text x="574.8" y="488">│</text>
+<text x="12" y="504">│</text>
+<text x="37.2" y="504">└────────────────────────────────────────────────────────────┘</text>
+<text x="574.8" y="504">│</text>
+<text x="12" y="520">└──────────────────────────────────────────────────────────────────┘</text>
+</g></svg>

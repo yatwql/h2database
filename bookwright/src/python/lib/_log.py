@@ -121,8 +121,8 @@ def _test_target(settings: dict) -> str:
     override = os.environ.get("BOOK_LOG_DIR")
     if fixture and not override:
         return os.path.join(root, settings["dir"])
-    if override and not _inside_repo(override):
-        return override  # an explicit directory wins, unless it is the gate's
+    if override and not _inside_repo(override) and not _book_scoped(override):
+        return override  # an explicit directory wins, unless it is the gate's or a book's
     if fixture:
         return os.path.join(root, settings["dir"])
     return _test_log_dir()
@@ -140,8 +140,13 @@ def log_dir() -> str:
     if _is_test_process():
         return _usable(_test_target(settings))
     override = os.environ.get("BOOK_LOG_DIR")
-    if override:
+    if override and not _book_scoped(override):
         return _usable(override)
+    if override:
+        # an explicit directory inside a book is refused: the tree owns the run log,
+        # and a harness that hands its children a book's own `logs/` recreates the
+        # directory the layout forbids
+        _warn_if_book_scoped(override)
     try:
         # Logs are runtime evidence, not a book artifact: the tree keeps them, and a
         # run that cannot load a book still has somewhere to say so. A tree that
@@ -150,6 +155,49 @@ def log_dir() -> str:
     except _config.ConfigError:
         return ""  # console only until a book is selected
     return _usable(book_logs, fallback_parent=True)
+
+
+def _book_scoped(folder: str) -> bool:
+    """Whether a directory lives inside a book of the current checkout.
+
+    A fixture book in a temporary directory is not one of them: those exist to be
+    written to. What is refused is a path under the tree's own books — that is the
+    book's directory, and a log belongs to the tree.
+    """
+    from lib import _books  # noqa: PLC0415 - the layout module imports _config in turn
+
+    try:
+        books = _books.container_books(_config.TOOLCHAIN_ROOT)
+    except (_config.ConfigError, OSError):
+        return False
+    target = os.path.abspath(folder)
+    for root in books:
+        root = os.path.abspath(root)
+        if target == root or target.startswith(root + os.sep):
+            return True
+    return False
+
+
+def _warn_if_book_scoped(folder: str) -> None:
+    """Say so when a log directory sits under a book instead of the tree.
+
+    The tree owns the run log: one place to look for what the last build did. A book's
+    own directory holds ledgers, not logs. Nothing here refuses the path — an explicit
+    override is a decision — but a silent second log is how two answer the same
+    question differently.
+    """
+    try:
+        book = os.path.abspath(_config.current().root)
+        tree = os.path.abspath(_config.current().tree_root)
+    except _config.ConfigError:
+        return
+    target = os.path.abspath(folder)
+    book_logs = os.path.join(book, "logs")
+    if tree != book and (target == book_logs or target.startswith(book_logs + os.sep)):
+        sys.stderr.write(
+            f"warning: log directory {target} is inside the book; the tree keeps the run log"
+            f" ({os.path.join(tree, 'logs')})\n"
+        )
 
 
 def redirect(folder: str) -> str:

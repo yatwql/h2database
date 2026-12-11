@@ -120,6 +120,41 @@ def prose_sentences(text: str) -> list[tuple[int, str]]:
     return out
 
 
+def asserted_markers(sentence: str, words: tuple[str, ...]) -> list[str]:
+    """The markers a sentence really uses, with the book's known false positives masked.
+
+    Chinese is written without spaces, so a marker is a substring of longer words by
+    nature: `从不同层面` contains 从不, `不一定` contains 一定. Masking a short list of
+    compounds the book declares (`style.json [claims] false_positives`) keeps the check
+    from asking a plain sentence for evidence it does not owe, while `总是`/`唯一` in
+    ordinary prose stay counted — a word boundary rule would have dropped those too,
+    because the next character is a Chinese character in every real sentence.
+    """
+    text = sentence
+    for compound in false_positives():
+        text = text.replace(compound, "　" * len(compound))
+    return [word for word in words if word in text]
+
+
+def false_positives() -> tuple[str, ...]:
+    """Compounds that merely contain a marker, from the language and the book.
+
+    The list is a property of the language first: Chinese writes without spaces, so `从不`
+    is a substring of `从不同层面` in every Chinese book, and asking each author to
+    rediscover that is how a gate earns a reputation for false alarms. The pack carries the
+    language's list; a book may append its own traps (`style.json [claims] false_positives`),
+    and neither can silently switch the other off.
+    """
+    try:
+        pack = (_config.current().language() or {}).get("claims") or {}
+    except _config.ConfigError:
+        pack = {}
+    table = _config.current().style_policy.get("claims") or {}
+    words = [str(w) for w in (pack.get("false_positives") or ())]
+    words += [str(w) for w in (table.get("false_positives") or ()) if str(w) not in words]
+    return tuple(words)
+
+
 def has_evidence(sentence: str) -> bool:
     """Whether a sentence points at something the reader can look up."""
     return bool(
@@ -143,7 +178,7 @@ def findings() -> dict[str, list[dict]]:
             # next line corrects, so it is not the book asserting anything
             if "**误区**" in sentence:
                 continue
-            if not any(word in sentence for word in words):
+            if not asserted_markers(sentence, words):
                 continue
             if has_evidence(sentence):
                 continue

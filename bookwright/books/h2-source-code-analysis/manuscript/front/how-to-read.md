@@ -5,6 +5,7 @@
 {{reading_guide_open}}
 
 ```text
+<!-- 围栏 how-to-read:SQL-ac311c72 -->
                         ┌─────────────────┐
                         │  第1章 H2 概述    │
                         │  第2章 分层架构    │

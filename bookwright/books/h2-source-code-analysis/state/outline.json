@@ -4,7 +4,7 @@
   "source_totals": {
     "packages": 58,
     "files": 843,
-    "lines": 232417
+    "lines": 232613
   },
   "chapters": [
     {
@@ -185,7 +185,7 @@
           ]
         },
         "org.h2.engine": {
-          "lines": 11882,
+          "lines": 11916,
           "files": 29,
           "summary": "Contains high level classes of the database and classes that don't fit in another sub-package.",
           "depends_on": {
@@ -211,112 +211,112 @@
               "mode": "throw",
               "reason": "convert",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 113
+              "line": 116
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 145
+              "line": 148
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 150
+              "line": 153
             },
             {
               "type": "CloneNotSupportedException",
               "mode": "throws",
               "reason": "",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 185
+              "line": 191
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "IO_EXCEPTION_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 247
+              "line": 253
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "IO_EXCEPTION_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 256
+              "line": 262
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DUPLICATE_PROPERTY_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 298
+              "line": 304
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DUPLICATE_PROPERTY_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 336
+              "line": 342
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "UNSUPPORTED_SETTING_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 345
+              "line": 351
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "WRONG_PASSWORD_FORMAT",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 385
+              "line": 391
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 439
+              "line": 445
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "URL_RELATIVE_TO_CWD",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 462
+              "line": 468
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_DATABASE_NAME_1",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 468
+              "line": 474
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 538
+              "line": 544
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 553
+              "line": 559
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "convert",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 752
+              "line": 787
             },
             {
               "type": "DbException",
@@ -939,28 +939,28 @@
               "mode": "throw",
               "reason": "ADMIN_RIGHTS_REQUIRED",
               "rel": "org/h2/engine/User.java",
-              "line": 132
+              "line": 131
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "ADMIN_RIGHTS_REQUIRED",
               "rel": "org/h2/engine/User.java",
-              "line": 144
+              "line": 143
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "NOT_ENOUGH_RIGHTS_FOR_1",
               "rel": "org/h2/engine/User.java",
-              "line": 157
+              "line": 156
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "NOT_ENOUGH_RIGHTS_FOR_1",
               "rel": "org/h2/engine/User.java",
-              "line": 187
+              "line": 186
             }
           ],
           "invariants": [
@@ -974,13 +974,19 @@
               "kind": "comment",
               "text": "Create a connection info object. @param u: the database URL (must start with jdbc:h2:) @param…",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 73
+              "line": 75
             },
             {
               "kind": "comment",
               "text": "database must be within the directory (with baseDir=/test, the database name must not be…",
               "rel": "org/h2/engine/ConnectionInfo.java",
-              "line": 253
+              "line": 259
+            },
+            {
+              "kind": "comment",
+              "text": "Remove the values of the settings that contain a password from a database URL. Such URL is…",
+              "rel": "org/h2/engine/ConnectionInfo.java",
+              "line": 676
             },
             {
               "kind": "assert",
@@ -1309,7 +1315,7 @@
             {
               "entry": "getName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 444,
+              "entry_line": 450,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1319,7 +1325,7 @@
             {
               "entry": "getName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 444,
+              "entry_line": 450,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1329,7 +1335,7 @@
             {
               "entry": "getName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 444,
+              "entry_line": 450,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1339,7 +1345,7 @@
             {
               "entry": "getProperty",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 543,
+              "entry_line": 549,
               "sink": "DbException.traceThrowable",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 772,
@@ -1403,6 +1409,16 @@
               "sink": "StringUtils.cache",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1066,
+              "hops": 2,
+              "broken_at": ""
+            },
+            {
+              "entry": "hidePasswords",
+              "entry_rel": "org/h2/engine/ConnectionInfo.java",
+              "entry_line": 675,
+              "sink": "Utils.newSmallArrayList",
+              "sink_rel": "org/h2/util/Utils.java",
+              "sink_line": 304,
               "hops": 2,
               "broken_at": ""
             },
@@ -1489,7 +1505,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1499,7 +1515,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1509,7 +1525,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1519,7 +1535,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1529,7 +1545,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1539,7 +1555,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1549,7 +1565,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -1649,7 +1665,7 @@
             {
               "entry": "checkAdmin",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 123,
+              "entry_line": 122,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -1709,7 +1725,7 @@
             {
               "entry": "checkSchemaAdmin",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 135,
+              "entry_line": 134,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -1719,7 +1735,7 @@
             {
               "entry": "checkSchemaOwner",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 147,
+              "entry_line": 146,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -1729,7 +1745,7 @@
             {
               "entry": "checkTableRight",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 177,
+              "entry_line": 176,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -1749,7 +1765,7 @@
             {
               "entry": "clone",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 185,
+              "entry_line": 191,
               "sink": "Utils.cloneByteArray",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 218,
@@ -1759,7 +1775,7 @@
             {
               "entry": "clone",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 185,
+              "entry_line": 191,
               "sink": "Utils.cloneByteArray",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 218,
@@ -1769,7 +1785,7 @@
             {
               "entry": "clone",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 185,
+              "entry_line": 191,
               "sink": "Utils.cloneByteArray",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 218,
@@ -1919,7 +1935,7 @@
             {
               "entry": "getCreateSQL",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 77,
+              "entry_line": 76,
               "sink": "StringUtils.quoteStringSQL",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 120,
@@ -1929,7 +1945,7 @@
             {
               "entry": "getCreateSQL",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 77,
+              "entry_line": 76,
               "sink": "StringUtils.convertBytesToHex",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1215,
@@ -1939,7 +1955,7 @@
             {
               "entry": "getCreateSQL",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 77,
+              "entry_line": 76,
               "sink": "StringUtils.convertBytesToHex",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1215,
@@ -2059,7 +2075,7 @@
             {
               "entry": "getName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 444,
+              "entry_line": 450,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -2069,7 +2085,7 @@
             {
               "entry": "getName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 444,
+              "entry_line": 450,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -2079,7 +2095,7 @@
             {
               "entry": "getProperty",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 407,
+              "entry_line": 413,
               "sink": "Utils.parseBoolean",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 587,
@@ -2153,6 +2169,26 @@
               "sink": "SmallLRUCache.newInstance",
               "sink_rel": "org/h2/util/SmallLRUCache.java",
               "sink_line": 35,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "hidePasswords",
+              "entry_rel": "org/h2/engine/ConnectionInfo.java",
+              "entry_line": 675,
+              "sink": "StringUtils.toUpperEnglish",
+              "sink_rel": "org/h2/util/StringUtils.java",
+              "sink_line": 86,
+              "hops": 1,
+              "broken_at": "TO_UPPER_CACHE.get"
+            },
+            {
+              "entry": "hidePasswords",
+              "entry_rel": "org/h2/engine/ConnectionInfo.java",
+              "entry_line": 675,
+              "sink": "StringUtils.arrayCombine",
+              "sink_rel": "org/h2/util/StringUtils.java",
+              "sink_line": 525,
               "hops": 1,
               "broken_at": ""
             },
@@ -2299,7 +2335,7 @@
             {
               "entry": "removeProperty",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 418,
+              "entry_line": 424,
               "sink": "Utils.parseBoolean",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 587,
@@ -2349,7 +2385,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -2359,7 +2395,7 @@
             {
               "entry": "setBaseDir",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 220,
+              "entry_line": 226,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -2449,7 +2485,7 @@
             {
               "entry": "setUserName",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 597,
+              "entry_line": 603,
               "sink": "StringUtils.toUpperEnglish",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 86,
@@ -2460,11 +2496,11 @@
               "entry": "setUserPasswordHash",
               "entry_rel": "org/h2/engine/User.java",
               "entry_line": 54,
-              "sink": "MathUtils.randomBytes",
+              "sink": "MathUtils.secureRandomBytes",
               "sink_rel": "org/h2/util/MathUtils.java",
-              "sink_line": 279,
+              "sink_line": 289,
               "hops": 1,
-              "broken_at": "ThreadLocalRandom.current"
+              "broken_at": ""
             },
             {
               "entry": "setUserPasswordHash",
@@ -2549,10 +2585,10 @@
             {
               "entry": "getDbSettings",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 716,
+              "entry_line": 751,
               "sink": "DbSettings.getInstance",
               "sink_rel": "org/h2/engine/ConnectionInfo.java",
-              "sink_line": 732,
+              "sink_line": 767,
               "hops": 0,
               "broken_at": "DbSettings.getInstance"
             },
@@ -2737,12 +2773,22 @@
               "broken_at": "Long.toString"
             },
             {
+              "entry": "hidePasswords",
+              "entry_rel": "org/h2/engine/ConnectionInfo.java",
+              "entry_line": 675,
+              "sink": "PASSWORD_SETTINGS.contains",
+              "sink_rel": "org/h2/engine/ConnectionInfo.java",
+              "sink_line": 698,
+              "hops": 0,
+              "broken_at": "PASSWORD_SETTINGS.contains"
+            },
+            {
               "entry": "isIgnoredByParser",
               "entry_rel": "org/h2/engine/ConnectionInfo.java",
-              "entry_line": 170,
+              "entry_line": 176,
               "sink": "IGNORED_BY_PARSER.contains",
               "sink_rel": "org/h2/engine/ConnectionInfo.java",
-              "sink_line": 181,
+              "sink_line": 187,
               "hops": 0,
               "broken_at": "IGNORED_BY_PARSER.contains"
             },
@@ -2779,10 +2825,10 @@
             {
               "entry": "removeChildrenAndResources",
               "entry_rel": "org/h2/engine/User.java",
-              "entry_line": 230,
+              "entry_line": 229,
               "sink": "Arrays.fill",
               "sink_rel": "org/h2/engine/User.java",
-              "sink_line": 238,
+              "sink_line": 237,
               "hops": 0,
               "broken_at": "Arrays.fill"
             },
@@ -3106,6 +3152,65 @@
               }
             },
             {
+              "name": "ConnectionInfo",
+              "lines": 801,
+              "summary": "Encapsulates the connection settings, including user name and password.",
+              "public_methods": 26,
+              "rel": "org/h2/engine/ConnectionInfo.java",
+              "api": [
+                "cleanAuthenticationInfo",
+                "clone",
+                "getDbSettings",
+                "getFilePasswordHash",
+                "getName",
+                "getNetworkConnectionInfo",
+                "getOriginalURL",
+                "getProperty",
+                "getTimeZone",
+                "getURL",
+                "getUserName",
+                "hidePasswords",
+                "isIgnoredByParser",
+                "isPersistent",
+                "isRemote",
+                "removeProperty",
+                "setBaseDir",
+                "setFileEncryptionKey",
+                "setFilePasswordHash",
+                "setNetworkConnectionInfo",
+                "setOriginalURL",
+                "setProperty",
+                "setServerKey",
+                "setUserName"
+              ],
+              "api_lines": {
+                "cleanAuthenticationInfo": 796,
+                "clone": 191,
+                "getDbSettings": 752,
+                "getFilePasswordHash": 486,
+                "getName": 456,
+                "getNetworkConnectionInfo": 739,
+                "getOriginalURL": 663,
+                "getProperty": 421,
+                "getTimeZone": 710,
+                "getURL": 654,
+                "getUserName": 499,
+                "hidePasswords": 686,
+                "isIgnoredByParser": 186,
+                "isPersistent": 285,
+                "isRemote": 276,
+                "removeProperty": 432,
+                "setBaseDir": 233,
+                "setFileEncryptionKey": 632,
+                "setFilePasswordHash": 628,
+                "setNetworkConnectionInfo": 748,
+                "setOriginalURL": 672,
+                "setProperty": 642,
+                "setServerKey": 728,
+                "setUserName": 610
+              }
+            },
+            {
               "name": "Mode",
               "lines": 776,
               "summary": "The compatibility modes.",
@@ -3124,65 +3229,6 @@
                 "getName": 762,
                 "getRegular": 758,
                 "toString": 771
-              }
-            },
-            {
-              "name": "ConnectionInfo",
-              "lines": 766,
-              "summary": "Encapsulates the connection settings, including user name and password.",
-              "public_methods": 25,
-              "rel": "org/h2/engine/ConnectionInfo.java",
-              "api": [
-                "cleanAuthenticationInfo",
-                "clone",
-                "getDbSettings",
-                "getFilePasswordHash",
-                "getName",
-                "getNetworkConnectionInfo",
-                "getOriginalURL",
-                "getProperty",
-                "getTimeZone",
-                "getURL",
-                "getUserName",
-                "isIgnoredByParser",
-                "isPersistent",
-                "isRemote",
-                "removeProperty",
-                "setBaseDir",
-                "setFileEncryptionKey",
-                "setFilePasswordHash",
-                "setNetworkConnectionInfo",
-                "setOriginalURL",
-                "setProperty",
-                "setServerKey",
-                "setUserName",
-                "setUserPasswordHash"
-              ],
-              "api_lines": {
-                "cleanAuthenticationInfo": 761,
-                "clone": 185,
-                "getDbSettings": 717,
-                "getFilePasswordHash": 480,
-                "getName": 450,
-                "getNetworkConnectionInfo": 704,
-                "getOriginalURL": 657,
-                "getProperty": 415,
-                "getTimeZone": 675,
-                "getURL": 648,
-                "getUserName": 493,
-                "isIgnoredByParser": 180,
-                "isPersistent": 279,
-                "isRemote": 270,
-                "removeProperty": 426,
-                "setBaseDir": 227,
-                "setFileEncryptionKey": 626,
-                "setFilePasswordHash": 622,
-                "setNetworkConnectionInfo": 713,
-                "setOriginalURL": 666,
-                "setProperty": 636,
-                "setServerKey": 693,
-                "setUserName": 604,
-                "setUserPasswordHash": 613
               }
             },
             {
@@ -3230,7 +3276,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 12098,
+      "source_lines": 12132,
       "invariant_words": [
         "never",
         "always",
@@ -5076,11 +5122,11 @@
       "file": "ch4-5-modules-processes.md",
       "packages": {
         "org.h2.command": {
-          "lines": 15038,
+          "lines": 15032,
           "files": 12,
           "summary": "This package contains the parser and the base classes for prepared SQL statements.",
           "depends_on": {
-            "org.h2": 205,
+            "org.h2": 206,
             "org.h2.util": 194,
             "org.h2.expression": 76,
             "org.h2.expression.function": 5,
@@ -5178,476 +5224,476 @@
               "mode": "throw",
               "reason": "SCHEMA_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 929
+              "line": 936
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SCHEMA_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 985
+              "line": 992
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "TABLE_OR_VIEW_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 989
+              "line": 996
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DUPLICATE_COLUMN_NAME_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 1167
+              "line": 1178
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SCHEMA_NAME_MUST_MATCH",
               "rel": "org/h2/command/Parser.java",
-              "line": 1616
+              "line": 1629
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "TABLE_OR_VIEW_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 1624
+              "line": 1637
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "VIEW_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 1677
+              "line": 1690
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SCHEMA_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 1753
+              "line": 1767
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getUnsupportedException",
               "rel": "org/h2/command/Parser.java",
-              "line": 1916
+              "line": 1929
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 2096
+              "line": 2109
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "AMBIGUOUS_COLUMN_NAME_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 2388
+              "line": 2401
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 2406
+              "line": 2419
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "AMBIGUOUS_COLUMN_NAME_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 2436
+              "line": 2449
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_ALIAS_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 2493
+              "line": 2506
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 2541
+              "line": 2554
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 2754
+              "line": 2767
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "GROUP_BY_NOT_IN_THE_RESULT",
               "rel": "org/h2/command/Parser.java",
-              "line": 2955
+              "line": 2968
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 2980
+              "line": 2993
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "IDENTICAL_EXPRESSIONS_SHOULD_BE_USED",
               "rel": "org/h2/command/Parser.java",
-              "line": 3599
+              "line": 3612
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_USE_OF_AGGREGATE_FUNCTION_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 3749
+              "line": 3762
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 3827
+              "line": 3840
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 3900
+              "line": 3913
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 3915
+              "line": 3928
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 3997
+              "line": 4010
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 4848
+              "line": 4861
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DATABASE_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 4964
+              "line": 4977
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_DATETIME_CONSTANT_2",
               "rel": "org/h2/command/Parser.java",
-              "line": 5509
+              "line": 5522
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 5600
+              "line": 5613
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 5622
+              "line": 5635
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_NAME_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 5679
+              "line": 5692
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getSyntaxError",
               "rel": "org/h2/command/Parser.java",
-              "line": 5693
+              "line": 5706
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_MUST_NOT_BE_NULLABLE_1",
-              "rel": "org/h2/command/Parser.java",
-              "line": 5775
-            },
-            {
-              "type": "DbException",
-              "mode": "throw",
-              "reason": "UNKNOWN_MODE_1",
               "rel": "org/h2/command/Parser.java",
               "line": 5788
             },
             {
               "type": "DbException",
               "mode": "throw",
-              "reason": "UNKNOWN_DATA_TYPE_1",
+              "reason": "UNKNOWN_MODE_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 5997
+              "line": 5801
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "UNKNOWN_DATA_TYPE_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 6033
+              "line": 6010
+            },
+            {
+              "type": "DbException",
+              "mode": "throw",
+              "reason": "UNKNOWN_DATA_TYPE_1",
+              "rel": "org/h2/command/Parser.java",
+              "line": 6046
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6075
+              "line": 6088
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6083
+              "line": 6096
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_PRECISION",
               "rel": "org/h2/command/Parser.java",
-              "line": 6127
+              "line": 6140
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6155
+              "line": 6168
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6188
+              "line": 6201
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6211
+              "line": 6224
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6232
+              "line": 6245
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_PRECISION",
               "rel": "org/h2/command/Parser.java",
-              "line": 6242
+              "line": 6255
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6273
+              "line": 6286
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_PRECISION",
               "rel": "org/h2/command/Parser.java",
-              "line": 6394
+              "line": 6407
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_SCALE",
               "rel": "org/h2/command/Parser.java",
-              "line": 6400
+              "line": 6413
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "INVALID_VALUE_PRECISION",
               "rel": "org/h2/command/Parser.java",
-              "line": 6434
+              "line": 6447
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DUPLICATE_COLUMN_NAME_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 6488
+              "line": 6501
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInvalidValueException",
               "rel": "org/h2/command/Parser.java",
-              "line": 6525
+              "line": 6538
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "ROLES_AND_RIGHT_CANNOT_BE_MIXED",
               "rel": "org/h2/command/Parser.java",
-              "line": 6764
+              "line": 6777
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_COUNT_DOES_NOT_MATCH",
               "rel": "org/h2/command/Parser.java",
-              "line": 6794
+              "line": 6807
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "CONSTANT_ALREADY_EXISTS_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 6908
+              "line": 6921
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_ALIAS_ALREADY_EXISTS_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 6925
+              "line": 6938
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "FUNCTION_ALIAS_ALREADY_EXISTS_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 7094
+              "line": 7107
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "TABLE_OR_VIEW_ALREADY_EXISTS_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 7159
+              "line": 7172
             },
             {
               "type": "UnsupportedOperationException",
               "mode": "throw",
               "reason": "not yet implemented",
               "rel": "org/h2/command/Parser.java",
-              "line": 7260
+              "line": 7273
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SCHEMA_NAME_MUST_MATCH",
               "rel": "org/h2/command/Parser.java",
-              "line": 7311
+              "line": 7324
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "VIEW_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 7437
+              "line": 7450
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SCHEMA_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 7469
+              "line": 7482
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getUnsupportedException",
               "rel": "org/h2/command/Parser.java",
-              "line": 7497
+              "line": 7510
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getUnsupportedException",
               "rel": "org/h2/command/Parser.java",
-              "line": 7786
+              "line": 7799
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInvalidValueException",
               "rel": "org/h2/command/Parser.java",
-              "line": 7873
+              "line": 7886
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "SEQUENCE_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 8309
+              "line": 8303
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "UNKNOWN_MODE_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 8505
+              "line": 8499
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 8675
+              "line": 8669
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "UNKNOWN_MODE_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 8731
+              "line": 8725
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_MUST_NOT_BE_NULLABLE_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 9239
+              "line": 9233
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/command/Parser.java",
-              "line": 9302
+              "line": 9296
             },
             {
               "type": "DbException",
@@ -6065,25 +6111,25 @@
               "kind": "comment",
               "text": "Parse a query and prepare its expressions. Rights and literals must be already checked. @param…",
               "rel": "org/h2/command/Parser.java",
-              "line": 465
+              "line": 472
             },
             {
               "kind": "comment",
               "text": "Convert a-z to A-Z. This method is safe, because only A-Z characters are considered below.…",
               "rel": "org/h2/command/Parser.java",
-              "line": 626
+              "line": 633
             },
             {
               "kind": "comment",
               "text": "Find the table filter of a join chain that contains the specified column. The column must…",
               "rel": "org/h2/command/Parser.java",
-              "line": 2415
+              "line": 2428
             },
             {
               "kind": "comment",
               "text": "Convert a-z to A-Z. This method is safe, because only A-Z characters are considered below.…",
               "rel": "org/h2/command/Parser.java",
-              "line": 5349
+              "line": 5362
             },
             {
               "kind": "comment",
@@ -6395,7 +6441,7 @@
           "key_classes": [
             {
               "name": "Parser",
-              "lines": 9479,
+              "lines": 9473,
               "summary": "The parser is used to convert a SQL statement string to an command object.",
               "public_methods": 9,
               "rel": "org/h2/command/Parser.java",
@@ -6411,15 +6457,15 @@
                 "setRightsChecked"
               ],
               "api_lines": {
-                "newPrimaryKeyConstraintCommand": 9187,
-                "parseDomainConstraintExpression": 9455,
-                "parseExpression": 9443,
-                "parseTableName": 9472,
-                "prepare": 456,
-                "prepareCommand": 487,
-                "prepareQueryExpression": 472,
-                "setQueryScope": 9433,
-                "setRightsChecked": 9424
+                "newPrimaryKeyConstraintCommand": 9181,
+                "parseDomainConstraintExpression": 9449,
+                "parseExpression": 9437,
+                "parseTableName": 9466,
+                "prepare": 463,
+                "prepareCommand": 494,
+                "prepareQueryExpression": 479,
+                "setQueryScope": 9427,
+                "setRightsChecked": 9418
               }
             },
             {
@@ -6627,7 +6673,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 15038,
+      "source_lines": 15032,
       "invariant_words": [
         "never",
         "always",
@@ -14092,7 +14138,7 @@
           ]
         },
         "org.h2.result": {
-          "lines": 3688,
+          "lines": 3698,
           "files": 22,
           "summary": "Implementation of row and internal result sets.",
           "depends_on": {
@@ -14668,7 +14714,7 @@
             {
               "entry": "sort",
               "entry_rel": "org/h2/result/SortOrder.java",
-              "entry_line": 207,
+              "entry_line": 217,
               "sink": "Utils.sortTopN",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 318,
@@ -14758,10 +14804,10 @@
             {
               "entry": "sort",
               "entry_rel": "org/h2/result/SortOrder.java",
-              "entry_line": 207,
+              "entry_line": 217,
               "sink": "Collections.min",
               "sink_rel": "org/h2/result/SortOrder.java",
-              "sink_line": 217,
+              "sink_line": 227,
               "hops": 0,
               "broken_at": "Collections.min"
             }
@@ -14827,6 +14873,45 @@
               }
             },
             {
+              "name": "SortOrder",
+              "lines": 344,
+              "summary": "A sort order represents an ORDER BY clause in a query.",
+              "public_methods": 16,
+              "rel": "org/h2/result/SortOrder.java",
+              "api": [
+                "addNullOrdering",
+                "compare",
+                "getColumn",
+                "getOrderList",
+                "getQueryColumnIndexes",
+                "getRowValueComparator",
+                "getSQL",
+                "getSortTypes",
+                "getSortTypesWithNullOrdering",
+                "inverse",
+                "ofSortTypes",
+                "setSession",
+                "sort",
+                "typeToString"
+              ],
+              "api_lines": {
+                "addNullOrdering": 322,
+                "compare": 172,
+                "getColumn": 260,
+                "getOrderList": 297,
+                "getQueryColumnIndexes": 248,
+                "getRowValueComparator": 339,
+                "getSQL": 132,
+                "getSortTypes": 288,
+                "getSortTypesWithNullOrdering": 308,
+                "inverse": 330,
+                "ofSortTypes": 77,
+                "setSession": 118,
+                "sort": 214,
+                "typeToString": 153
+              }
+            },
+            {
               "name": "UpdatableRow",
               "lines": 341,
               "summary": "This class is used for updatable result sets.",
@@ -14845,43 +14930,6 @@
                 "isUpdatable": 147,
                 "readRow": 232,
                 "updateRow": 277
-              }
-            },
-            {
-              "name": "SortOrder",
-              "lines": 334,
-              "summary": "A sort order represents an ORDER BY clause in a query.",
-              "public_methods": 15,
-              "rel": "org/h2/result/SortOrder.java",
-              "api": [
-                "addNullOrdering",
-                "compare",
-                "getColumn",
-                "getOrderList",
-                "getQueryColumnIndexes",
-                "getRowValueComparator",
-                "getSQL",
-                "getSortTypes",
-                "getSortTypesWithNullOrdering",
-                "inverse",
-                "ofSortTypes",
-                "sort",
-                "typeToString"
-              ],
-              "api_lines": {
-                "addNullOrdering": 312,
-                "compare": 162,
-                "getColumn": 250,
-                "getOrderList": 287,
-                "getQueryColumnIndexes": 238,
-                "getRowValueComparator": 329,
-                "getSQL": 122,
-                "getSortTypes": 278,
-                "getSortTypesWithNullOrdering": 298,
-                "inverse": 320,
-                "ofSortTypes": 77,
-                "sort": 204,
-                "typeToString": 143
               }
             },
             {
@@ -15085,7 +15133,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 19200,
+      "source_lines": 19210,
       "invariant_words": [
         "never",
         "always",
@@ -19837,7 +19885,7 @@
       "file": "ch6-3-query-algorithms.md",
       "packages": {
         "org.h2.index": {
-          "lines": 4115,
+          "lines": 4116,
           "files": 24,
           "summary": "Various table index implementations, as well as cursors to navigate in an index.",
           "depends_on": {
@@ -21139,7 +21187,7 @@
             },
             {
               "name": "RegularQueryExpressionIndex",
-              "lines": 223,
+              "lines": 224,
               "summary": "A regular query expression index.",
               "public_methods": 4,
               "rel": "org/h2/index/RegularQueryExpressionIndex.java",
@@ -21259,7 +21307,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 4115,
+      "source_lines": 4116,
       "invariant_words": [
         "never",
         "always",
@@ -21273,7 +21321,7 @@
       "file": "ch7-sql-execution.md",
       "packages": {
         "org.h2.expression": {
-          "lines": 5843,
+          "lines": 5870,
           "files": 36,
           "summary": "Expressions include mathematical operations, simple values, and others.",
           "depends_on": {
@@ -21379,70 +21427,70 @@
               "mode": "throw",
               "reason": "AMBIGUOUS_COLUMN_NAME_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 259
+              "line": 286
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "MUST_GROUP_BY_COLUMN_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 313
+              "line": 340
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "MUST_GROUP_BY_COLUMN_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 328
+              "line": 355
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "MUST_GROUP_BY_COLUMN_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 344
+              "line": 371
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "NULL_NOT_ALLOWED",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 351
+              "line": 378
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "MUST_GROUP_BY_COLUMN_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 353
+              "line": 380
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 461
+              "line": 488
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 467
+              "line": 494
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 473
+              "line": 500
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 482
+              "line": 509
             },
             {
               "type": "DbException",
@@ -21734,15 +21782,21 @@
             },
             {
               "kind": "comment",
+              "text": "The table reference is written as \"table AS synonym\" in the regenerated SQL, so the qualifier…",
+              "rel": "org/h2/expression/ExpressionColumn.java",
+              "line": 146
+            },
+            {
+              "kind": "comment",
               "text": "An unqualified reference to a common column of NATURAL JOIN or JOIN ... USING. The regenerated…",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 142
+              "line": 157
             },
             {
               "kind": "comment",
               "text": "A right-side operand column of NATURAL JOIN or JOIN ... USING. An unqualified name references…",
               "rel": "org/h2/expression/ExpressionColumn.java",
-              "line": 213
+              "line": 231
             },
             {
               "kind": "comment",
@@ -21963,7 +22017,7 @@
             {
               "entry": "getUnenclosedSQL",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 135,
+              "entry_line": 142,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -21973,7 +22027,7 @@
             {
               "entry": "getUnenclosedSQL",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 135,
+              "entry_line": 142,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -21983,7 +22037,7 @@
             {
               "entry": "getUnenclosedSQL",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 135,
+              "entry_line": 142,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -21993,7 +22047,7 @@
             {
               "entry": "getUnenclosedSQL",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 135,
+              "entry_line": 142,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -22003,7 +22057,17 @@
             {
               "entry": "getUnenclosedSQL",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 135,
+              "entry_line": 142,
+              "sink": "StringUtils.quoteIdentifier",
+              "sink_rel": "org/h2/util/StringUtils.java",
+              "sink_line": 782,
+              "hops": 2,
+              "broken_at": ""
+            },
+            {
+              "entry": "getUnenclosedSQL",
+              "entry_rel": "org/h2/expression/ExpressionColumn.java",
+              "entry_line": 142,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -22113,7 +22177,7 @@
             {
               "entry": "isEverything",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 433,
+              "entry_line": 460,
               "sink": "DbException.traceThrowable",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 772,
@@ -22263,7 +22327,7 @@
             {
               "entry": "createIndexConditions",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 499,
+              "entry_line": 526,
               "sink": "IndexCondition.get",
               "sink_rel": "org/h2/index/IndexCondition.java",
               "sink_line": 122,
@@ -22283,7 +22347,7 @@
             {
               "entry": "getColumnException",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 290,
+              "entry_line": 317,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22303,7 +22367,7 @@
             {
               "entry": "getNotIfPossible",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 507,
+              "entry_line": 534,
               "sink": "ValueTinyint.get",
               "sink_rel": "org/h2/value/ValueTinyint.java",
               "sink_line": 196,
@@ -22313,7 +22377,7 @@
             {
               "entry": "getNotIfPossible",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 507,
+              "entry_line": 534,
               "sink": "ValueSmallint.get",
               "sink_rel": "org/h2/value/ValueSmallint.java",
               "sink_line": 176,
@@ -22323,7 +22387,7 @@
             {
               "entry": "getNotIfPossible",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 507,
+              "entry_line": 534,
               "sink": "ValueInteger.get",
               "sink_rel": "org/h2/value/ValueInteger.java",
               "sink_line": 62,
@@ -22333,7 +22397,7 @@
             {
               "entry": "getNotIfPossible",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 507,
+              "entry_line": 534,
               "sink": "ValueBigint.get",
               "sink_rel": "org/h2/value/ValueBigint.java",
               "sink_line": 226,
@@ -22343,7 +22407,7 @@
             {
               "entry": "getNotIfPossible",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 507,
+              "entry_line": 534,
               "sink": "ValueExpression.get",
               "sink_rel": "org/h2/expression/ValueExpression.java",
               "sink_line": 59,
@@ -22643,7 +22707,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 334,
+              "entry_line": 361,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22653,7 +22717,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 334,
+              "entry_line": 361,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22663,7 +22727,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 334,
+              "entry_line": 361,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22673,7 +22737,7 @@
             {
               "entry": "isEverything",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 433,
+              "entry_line": 460,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22683,7 +22747,7 @@
             {
               "entry": "isEverything",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 433,
+              "entry_line": 460,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -22693,7 +22757,7 @@
             {
               "entry": "isEverything",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 433,
+              "entry_line": 460,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -23013,7 +23077,7 @@
             {
               "entry": "updateAggregate",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 310,
+              "entry_line": 337,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -23023,7 +23087,7 @@
             {
               "entry": "updateAggregate",
               "entry_rel": "org/h2/expression/ExpressionColumn.java",
-              "entry_line": 310,
+              "entry_line": 337,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -23164,7 +23228,7 @@
           "key_classes": [
             {
               "name": "ExpressionColumn",
-              "lines": 553,
+              "lines": 580,
               "summary": "A column reference expression that represents a column of a table or view.",
               "public_methods": 23,
               "rel": "org/h2/expression/ExpressionColumn.java",
@@ -23194,29 +23258,29 @@
                 "updateAggregate"
               ],
               "api_lines": {
-                "createIndexConditions": 499,
-                "getAlias": 404,
-                "getColumn": 368,
-                "getColumnException": 297,
-                "getColumnName": 381,
-                "getColumnNameForView": 418,
-                "getCost": 494,
-                "getNotIfPossible": 507,
-                "getNullable": 428,
-                "getOriginalColumnName": 372,
-                "getOriginalTableAliasName": 376,
-                "getSchemaName": 392,
-                "getTableFilter": 168,
-                "getTableName": 398,
-                "getType": 360,
-                "getUnenclosedSQL": 135,
-                "getValue": 334,
-                "isEverything": 433,
-                "isIdentity": 423,
-                "mapColumns": 193,
-                "optimize": 265,
-                "setEvaluatable": 365,
-                "updateAggregate": 310
+                "createIndexConditions": 526,
+                "getAlias": 431,
+                "getColumn": 395,
+                "getColumnException": 324,
+                "getColumnName": 408,
+                "getColumnNameForView": 445,
+                "getCost": 521,
+                "getNotIfPossible": 534,
+                "getNullable": 455,
+                "getOriginalColumnName": 399,
+                "getOriginalTableAliasName": 403,
+                "getSchemaName": 419,
+                "getTableFilter": 183,
+                "getTableName": 425,
+                "getType": 387,
+                "getUnenclosedSQL": 142,
+                "getValue": 361,
+                "isEverything": 460,
+                "isIdentity": 450,
+                "mapColumns": 208,
+                "optimize": 292,
+                "setEvaluatable": 392,
+                "updateAggregate": 337
               }
             },
             {
@@ -32458,7 +32522,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 28400,
+      "source_lines": 28427,
       "invariant_words": [
         "never",
         "always",
@@ -32472,7 +32536,7 @@
       "file": "ch8-query-optimizer.md",
       "packages": {
         "org.h2.table": {
-          "lines": 13412,
+          "lines": 13458,
           "files": 32,
           "summary": "Classes related to a table and table meta data.",
           "depends_on": {
@@ -32792,49 +32856,49 @@
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 389
+              "line": 394
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 395
+              "line": 400
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "VIEW_IS_INVALID_2",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 803
+              "line": 846
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_NOT_FOUND_1",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 1062
+              "line": 1108
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "getInternalError",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 1129
+              "line": 1175
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "COLUMN_COUNT_DOES_NOT_MATCH",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 1151
+              "line": 1197
             },
             {
               "type": "DbException",
               "mode": "throw",
               "reason": "DUPLICATE_COLUMN_NAME_1",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 1158
+              "line": 1204
             },
             {
               "type": "DbException",
@@ -33094,7 +33158,7 @@
               "kind": "comment",
               "text": "The first column of the index always matches.",
               "rel": "org/h2/table/TableFilter.java",
-              "line": 372
+              "line": 377
             },
             {
               "kind": "comment",
@@ -33243,7 +33307,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -33253,7 +33317,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -33263,7 +33327,17 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
+              "sink": "StringUtils.quoteIdentifier",
+              "sink_rel": "org/h2/util/StringUtils.java",
+              "sink_line": 782,
+              "hops": 2,
+              "broken_at": ""
+            },
+            {
+              "entry": "getPlanSQL",
+              "entry_rel": "org/h2/table/TableFilter.java",
+              "entry_line": 798,
               "sink": "StringUtils.quoteIdentifier",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 782,
@@ -33383,7 +33457,7 @@
             {
               "entry": "prepare",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 326,
+              "entry_line": 331,
               "sink": "DbException.traceThrowable",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 772,
@@ -33393,7 +33467,7 @@
             {
               "entry": "prepare",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 326,
+              "entry_line": 331,
               "sink": "DbException.traceThrowable",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 772,
@@ -33403,7 +33477,7 @@
             {
               "entry": "addCommonJoinColumnToExclude",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 1190,
+              "entry_line": 1236,
               "sink": "Utils.newSmallArrayList",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 304,
@@ -35143,7 +35217,7 @@
             {
               "entry": "getColumn",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 1037,
+              "entry_line": 1083,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -35253,7 +35327,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "StringUtils.indent",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 613,
@@ -35263,7 +35337,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -35273,7 +35347,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "StringUtils.indent",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 613,
@@ -35283,7 +35357,7 @@
             {
               "entry": "getPlanSQL",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 755,
+              "entry_line": 798,
               "sink": "StringUtils.indent",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 613,
@@ -35346,7 +35420,7 @@
               "entry_line": 139,
               "sink": "SortOrder.typeToString",
               "sink_rel": "org/h2/result/SortOrder.java",
-              "sink_line": 143,
+              "sink_line": 153,
               "hops": 1,
               "broken_at": ""
             },
@@ -35393,7 +35467,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 1093,
+              "entry_line": 1139,
               "sink": "ValueBigint.get",
               "sink_rel": "org/h2/value/ValueBigint.java",
               "sink_line": 226,
@@ -35423,7 +35497,7 @@
             {
               "entry": "prepare",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 326,
+              "entry_line": 331,
               "sink": "IndexCursor.canUseIndexForIn",
               "sink_rel": "org/h2/index/IndexCursor.java",
               "sink_line": 318,
@@ -35433,7 +35507,7 @@
             {
               "entry": "prepare",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 326,
+              "entry_line": 331,
               "sink": "IndexCursor.getInColumnPosition",
               "sink_rel": "org/h2/index/IndexCursor.java",
               "sink_line": 237,
@@ -35533,7 +35607,7 @@
             {
               "entry": "setDerivedColumns",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 1141,
+              "entry_line": 1187,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -35543,7 +35617,7 @@
             {
               "entry": "setDerivedColumns",
               "entry_rel": "org/h2/table/TableFilter.java",
-              "entry_line": 1141,
+              "entry_line": 1187,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -36021,9 +36095,9 @@
             },
             {
               "name": "TableFilter",
-              "lines": 1315,
+              "lines": 1361,
               "summary": "A table filter represents a table that is used in a query.",
-              "public_methods": 66,
+              "public_methods": 69,
               "rel": "org/h2/table/TableFilter.java",
               "api": [
                 "accept",
@@ -36052,30 +36126,30 @@
                 "getOrderInFrom"
               ],
               "api_lines": {
-                "accept": 1309,
-                "addCommonJoinColumnToExclude": 1197,
-                "addCommonJoinColumns": 1182,
-                "addFilter": 679,
-                "addFilterCondition": 620,
-                "addIndexCondition": 610,
-                "addJoin": 645,
-                "createIndexConditions": 715,
-                "findColumn": 1013,
-                "get": 565,
-                "getBestPlanItem": 212,
-                "getColumn": 1050,
-                "getColumnName": 1028,
-                "getColumns": 1008,
-                "getCommonJoinColumns": 1209,
-                "getCommonJoinColumnsFilter": 1221,
-                "getFilterCondition": 933,
-                "getIndex": 894,
-                "getIndexHints": 1270,
-                "getJoin": 733,
-                "getJoinCondition": 922,
-                "getMasks": 890,
-                "getNestedJoin": 1241,
-                "getOrderInFrom": 177
+                "accept": 1355,
+                "addCommonJoinColumnToExclude": 1243,
+                "addCommonJoinColumns": 1228,
+                "addFilter": 722,
+                "addFilterCondition": 663,
+                "addIndexCondition": 653,
+                "addJoin": 688,
+                "createIndexConditions": 758,
+                "findColumn": 1059,
+                "get": 570,
+                "getBestPlanItem": 217,
+                "getColumn": 1096,
+                "getColumnName": 1074,
+                "getColumns": 1054,
+                "getCommonJoinColumns": 1255,
+                "getCommonJoinColumnsFilter": 1267,
+                "getFilterCondition": 979,
+                "getIndex": 940,
+                "getIndexHints": 1316,
+                "getJoin": 776,
+                "getJoinCondition": 968,
+                "getMasks": 936,
+                "getNestedJoin": 1287,
+                "getOrderInFrom": 182
               }
             },
             {
@@ -36297,7 +36371,7 @@
           ]
         },
         "org.h2.expression.analysis": {
-          "lines": 2878,
+          "lines": 2881,
           "files": 11,
           "summary": "Base classes for data analysis operations and implementations of window functions.",
           "depends_on": {
@@ -36579,7 +36653,7 @@
               "entry_line": 37,
               "sink": "SortOrder.typeToString",
               "sink_rel": "org/h2/result/SortOrder.java",
-              "sink_line": 143,
+              "sink_line": 153,
               "hops": 1,
               "broken_at": ""
             },
@@ -36722,7 +36796,7 @@
             },
             {
               "name": "DataAnalysisOperation",
-              "lines": 546,
+              "lines": 549,
               "summary": "A base class for data analysis operations such as aggregates and window functions.",
               "public_methods": 9,
               "rel": "org/h2/expression/analysis/DataAnalysisOperation.java",
@@ -36885,7 +36959,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 16290,
+      "source_lines": 16339,
       "invariant_words": [
         "never",
         "always",

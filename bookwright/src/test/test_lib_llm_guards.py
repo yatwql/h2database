@@ -166,6 +166,24 @@ class UsageLedgerTest(LlmCase):
             handle.write("\n".join(lines) + "\n")
         return path
 
+    def test_the_ledger_lives_in_state_and_survives_log_rotation(self):
+        # spend is an account, not a run log: the logs rotate away, this must not
+        path = self.llm.usage_log()
+        self.assertIn(os.sep + "state" + os.sep, path)
+        self.assertTrue(path.endswith("llm-usage.jsonl"))
+
+    def test_a_ledger_written_under_logs_is_moved_once(self):
+        legacy_dir = os.path.join(self.root, "logs")
+        os.makedirs(legacy_dir, exist_ok=True)
+        legacy = os.path.join(legacy_dir, "llm-usage.jsonl")
+        with open(legacy, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"at": "2026-01-01T00:00:00", "cost": 1}) + "\n")
+        path = self.llm.usage_log()
+        self.assertTrue(os.path.exists(path))
+        self.assertFalse(os.path.exists(legacy))
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("2026-01-01", handle.read())
+
     def test_a_corrupt_ledger_line_is_skipped_and_yesterday_is_not_counted(self):
         self.ledger(
             "not json",

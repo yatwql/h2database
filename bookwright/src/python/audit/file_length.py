@@ -9,7 +9,7 @@ Budgets (lines, from style.json -> [limits]):
 The growth ledger (review-findings.md) is checked too: a registered row must name an
 existing file, and the file may not have grown past that number by more than
 `ledger_growth` lines (`style.json [limits]`). The recorded length is compared against
-`data/state/file-length.json` when it exists, because the row is what CI reads on a
+`state/file-length.json` when it exists, because the row is what CI reads on a
 fresh checkout and the state is what a local run last wrote.
 
 Exit 1 when a hard budget is exceeded, or when a file grew past its ledger row by more

@@ -153,6 +153,23 @@ version = "2.5.259-SNAPSHOT"
 package_prefix = "org.h2"
 languages = ["java"]
 
+[figures]
+# 图出处棘轮：列在这里的章，缺 `源：` 行的图判红（`figure_facts --require-provenance`）。
+# 一章的图全部标好才加进来，没加进来的章只报读数；判据与补齐命令见
+# `docs/plan/figure-provenance/plan.md`。
+provenance_required = [
+    "ch1-2-architecture.md",
+    "ch3-packages.md",
+    "ch6-1-data-structures.md",
+    "ch6-2-storage-algorithms.md",
+    "ch6-3-query-algorithms.md",
+    "ch11-12-guide-summary.md",
+]
+# 图体空壳句：出现在 `text` 围栏体里的模板句子（`audit/placeholders.py`）。句子在、且画里
+# 没有源里的名字也不是表或树，这个围栏体就是模板画出来的空壳；句子不在时只剩标签长度与
+# 块数两条兜底判据。写在这里而不是写进工具链：这是这本书的模板。
+template_phrases = ["本节速览"]
+
 [toolchain]
 # 禁用词表：凡只在本书语境里才有意义的词（类型名、组件名、书名），工具链代码里不得出现。
 book_vocabulary = [

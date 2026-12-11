@@ -91,6 +91,18 @@ class ComprehensionTest(unittest.TestCase):
         self.assertEqual(self.measure(GOOD)["excerpt_explained_rate"], 100.0)
         self.assertEqual(self.measure(BAD)["excerpt_explained_rate"], 0.0)
 
+    def test_an_appendix_shaped_head_announces_an_excerpt(self):
+        # a case study heads its fence with the method it quotes; unread, the chapter
+        # reported no excerpt at all and its rate said nothing
+        text = (
+            "# 附录 A 案例\n\n## A.1 入口\n\n控制权在这一层交出。\n\n"
+            "```java\n// org/demo/Widget.java:run\nint a = 1;\n```\n\n"
+            "这一行把请求交给引擎，锁在这一段内持有。\n"
+        )
+        row = self.measure(text)
+        self.assertEqual(row["excerpts"], 1)
+        self.assertEqual(row["excerpt_explained_rate"], 100.0)
+
     def test_an_ascii_figure_near_a_coordinate_is_not_an_excerpt(self):
         # a diagram needs no explanation of code it does not contain; counting it made
         # every figure sitting under a coordinate look like an unexplained paste

@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass, fields
 from typing import Any
 
+from lib import _mdutil
+
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash
 LAYOUT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_defaults", "layout.json")
 # the `[toolchain]` key that names a profile; the other profile keys are fields of `Layout`,
@@ -44,14 +46,21 @@ def _load_layout() -> tuple[dict[str, dict], str, dict]:
 
 PROFILES, DEFAULT_PROFILE, PRINT_DEFAULTS = _load_layout()
 
+# The print-only keys that are also `Layout` fields: they are not per profile, so their
+# packaged default is the `print` block's single row rather than one copy per profile
+# that could drift. The rest of the `print` block is read through `print_knob`.
+PRINT_ONLY_KEYS = ("layout_print_code_min_px",)
+
 # key in `[toolchain]` -> default, so a missing key is a default rather than a crash; the
-# values are the default profile, so a book that names none renders today's layout
+# values are the default profile plus the print-only fields, so a book that names none
+# renders today's layout
 DEFAULTS = dict(PROFILES[DEFAULT_PROFILE])
+DEFAULTS.update({key: PRINT_DEFAULTS[key] for key in PRINT_ONLY_KEYS})
 
 # Every `[toolchain]` key a book may write, straight from the file and in its order: the
 # config registry derives its `layout_*` rows from this tuple, so a key added to
 # `layout.json` is registered without a second list to keep in step.
-KEYS = (PROFILE_KEY, *DEFAULTS, *PRINT_DEFAULTS)
+KEYS = (PROFILE_KEY, *DEFAULTS, *[key for key in PRINT_DEFAULTS if key not in DEFAULTS])
 
 
 def print_knob(mapping, key: str):
@@ -287,7 +296,9 @@ class Layout:
         profile, problems = _resolve_profile(mapping or {})
         values: dict[str, Any] = {}
         for name, key in _FIELD_KEYS.items():
-            raw = (mapping or {}).get(key, profile[key])
+            # a print-only field has no profile row: its packaged default is the
+            # `print` block's, and the book's value overrides it all the same
+            raw = (mapping or {}).get(key, profile.get(key, DEFAULTS[key]))
             default = DEFAULTS[key]
             if isinstance(default, str):
                 text = str(raw).strip() if raw is not None else ""
@@ -454,6 +465,100 @@ class Layout:
             ),
             2,
         )
+
+    def print_block_fit(self, cells: float, size_px: float, box_px: float = 0.0) -> float | None:
+        """The print size that brings a block of `cells` cells inside the column.
+
+        `size_px` is what the block prints at when it fits — the code size for a listing,
+        the body size for a table — and `None` means it already fits: only the blocks that
+        would otherwise overflow are shrunk, so a book whose widest block fits prints at
+        one size throughout. `box_px` is width the block spends whatever its type size —
+        a table charges one cell's padding and border per column — and it is subtracted
+        from the column rather than scaled by the size, because the stylesheet sets it in
+        pixels.
+
+        A block wider than the printed column used to make Chromium scale the whole
+        rendered part, and a part is a chapter: one wide listing printed its chapter's
+        prose smaller than the chapter next door. The block gives instead, by the same
+        arithmetic the column itself is built from — `cells * advance * size + box <=
+        column` — and never below `print_code_min_px`: a fit under the floor is the floor,
+        and `print_fit_overflows` is what says the block still does not fit at it.
+        """
+        return self.print_fit_for_em(float(cells) * self._print_advance(), size_px, box_px)
+
+    def print_fit_for_text(self, text: str, size_px: float, box_px: float = 0.0) -> float | None:
+        """The print size at which `text` fits the column, or `None` if it already does.
+
+        The measure here is the text itself, not the cell count derived from it. A
+        listing is charged per glyph because the mono face does not draw what a diagram
+        is drawn with: a box-drawing glyph, an arrow or an ideograph comes from the
+        fallback face at about one em, so charging it `0.6em` computes a block at 60% of
+        the width paper shows, and the block never gets the size that would have fitted.
+        """
+        return self.print_fit_for_em(self.print_text_em(text), size_px, box_px)
+
+    def print_text_fit_overflows(self, text: str, size_px: float, box_px: float = 0.0) -> bool:
+        """Whether `text` is still wider than the column at the readable floor.
+
+        A table row is not judged as one line: it breaks at its cell dividers and inside a
+        cell (`render/html_shell.py` prints cells with `overflow-wrap: anywhere`), so what
+        can still leave the column is one run — an identifier or a path. A table takes no
+        print fit either, so the question for it is whether that run fits at the size the
+        table prints at, not at the floor the fit could shrink to. Everything else — a
+        listing, a drawing — is measured line for line, because a listing is printed as it
+        was written.
+        """
+        if _mdutil.table_row(text):
+            run = self.print_text_em(_mdutil.widest_run(text))
+            return self.print_fit_for_em(run, size_px, box_px) is not None
+        return self.print_fit_overflows(self.print_text_em(text), size_px, box_px)
+
+    def print_text_em(self, text: str) -> float:
+        """The width `text` prints at, in em of its face.
+
+        One em per wide glyph (box drawing, arrow, block, ideograph) and
+        `print_mono_advance` per ASCII one; the classification is `_mdutil`'s, so the
+        renderer and the overflow judge charge a diagram by one rule.
+        """
+        wide, narrow = _mdutil.print_width_counts(text)
+        return float(wide) + narrow * self._print_advance()
+
+    def print_fit_for_em(self, em: float, size_px: float, box_px: float = 0.0) -> float | None:
+        """The size at which `em` em of type fits the column, or `None` if `size_px` does.
+
+        The one place the fit is solved: a block is `em * size + box` pixels wide, so the
+        size that fills what is left of the column is that width over `em`. Truncated
+        rather than rounded, because the product has to stay inside the column and a
+        hundredth of a pixel over is still over.
+
+        The answer is never below `print_code_min_px`: a computed fit under the floor is
+        emitted as the floor, and `print_fit_overflows` says whether the block fits even
+        there. Refusing the fit and printing at the original size would scale the whole
+        chapter instead, so the floor is the smaller harm — but it is not a silent one:
+        the caller reports every block it clamps.
+        """
+        budget = self.print_column() - max(0.0, float(box_px))
+        fit = budget / max(1e-6, float(em))
+        if fit >= float(size_px):
+            return None
+        return max(float(self.print_code_min_px), int(fit * 100) / 100)
+
+    def print_fit_overflows(self, em: float, size_px: float, box_px: float = 0.0) -> bool:
+        """Whether a block of `em` em is still wider than the column at the readable floor.
+
+        The companion of `print_fit_for_em`: the clamped answer is a size, and this says
+        the block does not fit at it either. A block that already prints at or below the
+        floor is not an overflow of the fit — it is the size the book asked for.
+        """
+        budget = self.print_column() - max(0.0, float(box_px))
+        if budget / max(1e-6, float(em)) >= float(size_px):
+            return False
+        floor = float(self.print_code_min_px)
+        return float(em) * floor > budget and float(size_px) > floor
+
+    def _print_advance(self) -> float:
+        """The mono advance in em, floored so a malformed key cannot divide by zero."""
+        return max(0.1, float(self.print_mono_advance))
 
     def print_wraps(self, columns: int) -> bool:
         """Whether the printed code column wraps instead of shrinking further.

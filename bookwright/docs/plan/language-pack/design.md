@@ -1,9 +1,9 @@
 # 第二语种迭代设计：语言包与判据解耦
 
-> **状态：待决策的提案**——本文是设计文本，尚未实施；代码、配置、语言包均未改动，是否开工与方法待定后再执行。
-
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
-> 版本：v0.8-dev
+> **状态：提案**——本文是设计文本，尚未实施：代码、配置与语言包都没动；开工与否与方法待定后再定。
+>
+> 软件：bookwright — 源码分析成书工具 v0.8
+> 版本：v0.8
 > 定位：**第二语种的设计说明**——现状里哪些东西是"中文写死的"、语言包应该装什么、
 > 哪些判据必须与语言无关、产物怎样各语种一份。不写排期与逐项动作（看同目录
 > `plan.md`），不重复全书架构（看 `technical.md`）。
@@ -37,10 +37,13 @@
 
 ## 2. 现状事实
 
-**语言包已经在用，但只装了"文案"**：`data/language/zh.json` 现有 `sections`（导读/小结/
+**语言包已经在用，但只装了“文案”**：`data/language/zh.json` 现有 `sections`（导读/小结/
 延伸思考/延展阅读）、`exercise`（提示/回顾前缀）、`terms`（术语参考行、术语表标题与链接）、
+`figures`（图号标签与分隔符：`label` / `caption_separator` / `reference_label`）、
 `style`（句末标点、全角标点开关）。读取入口是 `_config.language()`，语种码来自
 `BOOK_LANGUAGE` 环境变量（默认 `zh`），`core/scaffold.py` 生成新书时复制 `zh.json` 并只改写 `code`（与 `--lang` 无关）。
+
+图号标签与分隔符已经由 `figures` 段提供；其余取词仍在脚本里。
 
 **判据与渲染里的中文是散在多个模块的**，语言包只盖住了其中两个：
 
@@ -59,7 +62,6 @@
 | `render/to_html.py` | `<html lang="zh-CN">` 写死 | 语言取值（元数据） |
 | `render/to_epub.py` | 元数据 `lang: zh-CN` 与 `--metadata=lang:…` 写死 | 语言取值（元数据） |
 | `manuscript/cover.py` | 用 `版本` / `共…·…幅 ASCII` 这类中文锚点回写封面统计 | 语言取值（封面上这些行匹配不到就静默不更新） |
-
 
 **句子长度锚点已按脚本族区分**：`core/scaffold.py` 的 `PROSE_ANCHORS` 有 `cjk` 与 `latin`
 两套，`CJK_LANGS` 决定用哪套。这条思路正是第二语种要沿用的：**同一判据，按语言取参数**。
@@ -97,7 +99,7 @@
 | `exercise` | `hint_prefix` / `review_prefix` | 练习提示与回顾行前缀 | 已有 |
 | `terms` | `reference_line` / `glossary_title` / `glossary_link` | 术语参考行与术语表 | 已有 |
 | `style` | `sentence_endings`（字符集合成的字符串）/ `fullwidth_punctuation`（布尔） | 标点与断句规则；拉丁文语种通常只保留句点 | 已有 |
-| `figures` | `label`（如"图"） | 图注与图号的前缀 | **新增** |
+| `figures` | `label`（如“图”）与 `caption_separator` / `reference_label` | 图注与图号的前缀、分隔符、行内引用标签 | 已有 |
 | `figures` | `citation_template` | 行内引用句式（含图号占位） | **新增** |
 | `crossref` | `template` | 跨章引用句式（含章号占位） | **新增** |
 | `prose` | `script_family` | `cjk` 或 `latin`，决定句子长度锚点 | **新增** |

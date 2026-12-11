@@ -85,6 +85,42 @@ def load_accepted(path: str) -> set[str]:
     return {str(key) for key in (load_at(path).get("accepted") or [])}
 
 
+def load_counts(name: str) -> dict[str, int] | None:
+    """The per-key counts a ratchet recorded, `None` when it recorded nothing yet.
+
+    `None` is not `{}`: a gate that has never been recorded has no floor to compare
+    against and reports its reading only, while a recorded floor of zero is a floor that
+    anything rises against. The gates keep that distinction; the file shape (`files`)
+    is the same in all of them.
+    """
+    payload = load_raw(name)
+    if not payload:
+        return None
+    return {str(key): int(count or 0) for key, count in (payload.get("files") or {}).items()}
+
+
+def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list[str]]:
+    """(keys past their recorded count, recorded keys that have since dropped).
+
+    One judgement for every per-key ratchet — a stock that may only go down. A key the
+    baseline never recorded has a recorded count of zero, so a new one is a rise: a file
+    cannot pass by being absent from the ledger. The second list is advice, not a failure:
+    fixing a finding before the ledger is tightened is the normal order of an edit. The
+    numbers are rendered here so every ratchet prints the same sentence.
+    """
+    over = [
+        f"{name}: {count} > 记录值 {base.get(name, 0)}"
+        for name, count in sorted(rows.items())
+        if count > base.get(name, 0)
+    ]
+    shrunk = [
+        f"{name}: {rows.get(name, 0)} < 记录值 {count}"
+        for name, count in sorted(base.items())
+        if count > rows.get(name, 0)
+    ]
+    return over, shrunk
+
+
 def save(name: str, keys: set[str], note: str = "") -> str:
     return save_at(
         path_for(name),
@@ -133,6 +169,11 @@ def save_at(
     `gate`/`kind`/`keyed_by` describe the file rather than the findings: which gate owns
     it, what shape it stores, and what a key means. A counts or records baseline passes
     its own body through the same writer, so the directory has one format to read.
+
+    A gate that keeps two readings names them: `readability.warnings` for the file with
+    the box-closure counts and `readability.edge_alignment` for the one with the wall
+    columns. The dotted form is what `split_gate` reads, and it is what keeps two files
+    of one gate apart.
     """
     _fsutil.ensure_dir(path)
     body = {
@@ -149,6 +190,17 @@ def save_at(
     body.update({key: value for key, value in payload.items() if key not in skip})
     _fsutil.dump_json(path, body)
     return path
+
+
+def split_gate(payload: dict) -> tuple[str, str]:
+    """(gate, reading) from a baseline's recorded identity.
+
+    One gate can keep two files with two readings; the `gate` field is dotted to say
+    which reading a file holds, so a bare name means a gate with a single reading and
+    an empty field means a writer that names no gate at all.
+    """
+    gate, _dot, reading = str(payload.get("gate") or "").partition(".")
+    return gate, reading
 
 
 def kind_of(payload: dict) -> str:

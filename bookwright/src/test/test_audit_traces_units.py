@@ -91,8 +91,14 @@ class TracesUnitTest(unittest.TestCase):
 
     # -- helpers and CLI --------------------------------------------------
     def test_comment_lines_marks_comments_and_docstrings(self):
-        lines = self.traces.comment_lines('# c\nx = 1\n"""d"""\n')
-        self.assertEqual([n for n, _ in lines], [1, 3])
+        # a docstring is the first statement of its block, so the prose a gate must read
+        # is the module's own and the ones inside classes and functions
+        lines = self.traces.comment_lines('"""d"""\n# c\nx = 1\n')
+        self.assertEqual([n for n, _ in lines], [1, 2])
+
+    def test_a_string_in_the_middle_of_a_module_is_not_prose(self):
+        lines = self.traces.comment_lines('x = 1\n"""not a docstring"""\n')
+        self.assertEqual(lines, [])
 
     def test_json_output_reports_the_scope(self):
         buffer = io.StringIO()

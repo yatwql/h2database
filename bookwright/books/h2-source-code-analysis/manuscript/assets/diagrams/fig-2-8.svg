@@ -209,7 +209,7 @@
 <text x="289.2" y="744">TRUNCATE</text>
 <text x="364.8" y="744">TABLE</text>
 <text x="28.8" y="760">└──</text>
-<text x="62.4" y="760">CommentOn</text>
+<text x="62.4" y="760">SetComment</text>
 <text x="264" y="760">──</text>
 <text x="289.2" y="760">COMMENT</text>
 <text x="356.4" y="760">ON</text>

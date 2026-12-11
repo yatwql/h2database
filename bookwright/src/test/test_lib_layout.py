@@ -357,6 +357,154 @@ class PrintColumnTest(unittest.TestCase):
         layout = Layout.from_mapping({"layout_print_wrap": 1})[0]
         self.assertTrue(layout.print_wraps(10))
 
+    def test_the_wrap_knob_wraps_a_budget_line_that_otherwise_fits(self):
+        """The switch is about the block, not about the fit.
+
+        `print_wraps(100)` is False on the sheet alone; with the key set, the same
+        line wraps, because one wide block scales the whole part it is printed in.
+        """
+        self.assertFalse(Layout().print_wraps(100))
+        forced = Layout.from_mapping({"layout_print_wrap": 1})[0]
+        self.assertTrue(forced.print_wraps(100))
+
+    def test_a_wide_block_is_fitted_to_the_column_and_a_narrow_one_is_not(self):
+        """The block gives, not the chapter: `cells * advance * size <= column`."""
+        layout = Layout.from_mapping({"layout_code_px": 10})[0]
+        listing = layout.print_code_px(100)
+        self.assertIsNone(layout.print_block_fit(20, listing))
+        fitted = layout.print_block_fit(130, listing)
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, listing)
+        self.assertLessEqual(130 * layout.print_mono_advance * fitted, layout.print_column() + 0.01)
+
+    def test_a_block_is_never_fitted_below_the_readable_floor(self):
+        """Past the floor the block stays as it is: a size nobody can read is not a fit."""
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertEqual(layout.print_block_fit(10_000, 16), 6.0)
+
+    def test_a_table_is_fitted_against_the_body_size_it_inherits(self):
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        self.assertIsNone(layout.print_block_fit(10, layout.body_size_px()))
+        fitted = layout.print_block_fit(120, layout.body_size_px())
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, layout.body_size_px())
+
+    def test_a_diagram_of_box_glyphs_is_charged_one_em_a_cell(self):
+        """The face that draws `│` draws it as wide as `中`, not as wide as `x`.
+
+        Charging a box-drawing glyph the mono advance computes a 97-cell diagram at 582px
+        where paper shows 970px, so the fit never fires and the chapter it sits in is
+        scaled instead — the case this arithmetic exists to get right.
+        """
+        layout = Layout.from_mapping({"layout_code_px": 10})[0]
+        line = "│" * 97
+        listing = layout.print_code_px(97)
+        fitted = layout.print_fit_for_text(line, listing)
+        self.assertIsNotNone(fitted)
+        self.assertLessEqual(97 * fitted, layout.print_column() + 0.01)
+        # the cell count the old model used put the same diagram *under* the column, so
+        # it was never fitted while paper showed it overflowing
+        self.assertGreater(97 * listing, layout.print_column())
+        self.assertLess(97 * layout.print_mono_advance * listing, layout.print_column())
+
+    def test_a_hundred_ascii_columns_still_fit_without_a_fit(self):
+        """The line the width budget was solved for is not touched: it already fits."""
+        layout = Layout()
+        listing = layout.print_code_px(100)
+        self.assertIsNone(layout.print_fit_for_text("x" * 100, listing))
+
+    def test_a_cjk_cell_is_charged_one_em_and_an_ascii_cell_the_advance(self):
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        self.assertAlmostEqual(
+            layout.print_text_em("中文中文中" + "a" * 10),
+            5 + 10 * layout.print_mono_advance,
+        )
+
+    def test_a_tables_fixed_box_is_charged_against_the_column(self):
+        """Padding and border are pixels: the fit has to pay for them before the text.
+
+        `box` 26px is the printed cell's own horizontal padding and border. A table whose
+        text product equals the column *including* that box fits exactly — the case the
+        old arithmetic called a fit while the cell's own box left the page.
+        """
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        column = layout.print_column()
+        box = 26.0
+        em = 60.0
+        size = (column - box) / em  # text + box fills the column exactly
+        self.assertIsNone(layout.print_block_fit(em / layout.print_mono_advance, size, box))
+        # a hair wider than the same column and the block is fitted below the size
+        fitted = layout.print_block_fit(em / layout.print_mono_advance + 1, size, box)
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, size)
+        self.assertLessEqual((em + layout.print_mono_advance) * fitted + box, column + 0.01)
+
+    def test_a_fit_that_ignores_the_box_is_larger_than_the_column_allows(self):
+        """Without the box the same table resolves to a size that still overflows."""
+        layout = Layout.from_mapping({"layout_body_px": 16, "layout_chars_per_line": 40})[0]
+        column = layout.print_column()
+        cells, box = 124.0, 26.0
+        with_box = layout.print_block_fit(cells, 16, box)
+        without = layout.print_block_fit(cells, 16)
+        self.assertIsNotNone(with_box)
+        self.assertIsNotNone(without)
+        # the type alone fits at `without`; the cell box is what made it overflow
+        self.assertLessEqual(cells * layout.print_mono_advance * without, column + 0.01)
+        self.assertGreater(cells * layout.print_mono_advance * without + box, column)
+        self.assertLess(with_box, without)
+
+    def test_the_fit_never_goes_below_the_readable_floor(self):
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertEqual(layout.print_fit_for_em(10_000, 16), 6.0)
+
+    def test_a_block_the_floor_cannot_rescue_is_reported_as_still_overflowing(self):
+        """A clamped fit is emitted, and the caller is told it is still too wide.
+
+        It is not silent: the sheet prints that block at the readable minimum and the
+        renderer names it, because a block nobody can read is a redraw, not a fit.
+        """
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertTrue(layout.print_fit_overflows(10_000, 16))
+        self.assertTrue(layout.print_text_fit_overflows("│" * 4000, 16))
+        # a block that fits, and one already at or below the floor, are not overflows
+        self.assertFalse(layout.print_fit_overflows(10, 16))
+        self.assertFalse(layout.print_fit_overflows(10_000, 6))
+
+    def test_a_table_row_is_judged_by_the_run_it_cannot_break(self):
+        """A row breaks at its dividers and inside a cell, so the row is not what overflows.
+
+        The printed sheet sets table cells with `overflow-wrap: anywhere`
+        (`render/html_shell.py`), so a row of paths is as narrow as its one longest run.
+        Charging the whole row would keep naming a table the sheet has already brought
+        inside the column, and the reading would stay blind to the real trigger.
+        """
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        path = "`org/h2/expression/IntervalOperation.java:199`"
+        row = "| " + " | ".join([path] * 3) + " |"
+        # the three paths together are wider than the column, and each one is not
+        self.assertGreater(layout.print_text_em(row) * 16, layout.print_column())
+        self.assertLess(layout.print_text_em(path) * 16, layout.print_column())
+        self.assertFalse(layout.print_text_fit_overflows(row, 16))
+
+    def test_a_table_cell_holding_a_run_wider_than_the_column_still_overflows(self):
+        """A single run has nowhere to break, and that is the table that must be redrawn."""
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertTrue(layout.print_text_fit_overflows(f"| 入口 | {'x' * 100} |", 16))
+
+    def test_the_floor_is_the_one_base_json_and_the_layout_file_agree_on(self):
+        """One default: the key is read from `base.json [toolchain]`, and the packaged
+        layout file ships the same number instead of a second copy in the code."""
+        # the book-free import is deliberate: this is the one case that asks what the
+        # book actually declares, beside what the packaged file defaults to
+        from lib import _config  # noqa: PLC0415 - importing the config loads a book
+
+        thresholds = _config.THRESHOLDS
+        self.assertEqual(
+            float(thresholds["layout_print_code_min_px"]),
+            float(_layout.PRINT_DEFAULTS["layout_print_code_min_px"]),
+        )
+        self.assertEqual(Layout().print_code_min_px, int(thresholds["layout_print_code_min_px"]))
+
 
 class MeasureTest(unittest.TestCase):
     """The reading measure is `em` per line: font-, OS- and book-independent."""
@@ -432,10 +580,25 @@ class LayoutProfileTest(unittest.TestCase):
         self.assertEqual(named, Layout.from_mapping({})[0])
 
     def test_every_profile_declares_the_same_keys(self):
-        # a profile missing one key would raise a KeyError from the default lookup
-        # instead of rendering, so the table is complete or it is a broken install
+        # two profiles that drifted apart would render two different books from one
+        # name, so each carries every per-profile key or it is a broken install
         shapes = {tuple(sorted(profile)) for profile in _layout.PROFILES.values()}
-        self.assertEqual(shapes, {tuple(sorted(DEFAULTS))})
+        per_profile = tuple(sorted(set(DEFAULTS) - set(_layout.PRINT_ONLY_KEYS)))
+        self.assertEqual(shapes, {per_profile})
+
+    def test_a_print_only_key_is_defaulted_once_not_per_profile(self):
+        """The print-only defaults are the `print` block's, not one copy per profile.
+
+        Two copies of the same number are two places to edit and one to forget; the
+        default is resolved from the block and the profiles do not carry the key.
+        """
+        self.assertIn("layout_print_code_min_px", _layout.PRINT_ONLY_KEYS)
+        self.assertEqual(
+            DEFAULTS["layout_print_code_min_px"],
+            _layout.PRINT_DEFAULTS["layout_print_code_min_px"],
+        )
+        for profile in _layout.PROFILES.values():
+            self.assertNotIn("layout_print_code_min_px", profile)
 
     def test_an_explicit_key_beats_the_profile(self):
         layout, problems = Layout.from_mapping(

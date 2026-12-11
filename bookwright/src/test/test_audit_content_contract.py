@@ -10,6 +10,7 @@ nothing to do with the toolchain.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -27,6 +28,19 @@ if TOOLS_DIR not in sys.path:
 
 FIGURE = "**图 {chapter}-{number}: {title}**\n\n```text\n{body}\n```\n\n"
 PROSE = "如图 {chapter}-{number} 所示，这里解释一下。\n\n"
+
+
+def write_citation_baseline(root: str, cc, files: dict[str, int] | None = None) -> None:
+    """Record the figure-citation ratchet: the state the checks below must not trip over."""
+    counts = cc.citation_counts(cc.citation_problems(cc.figures())) if files is None else files
+    path = os.path.join(root, "data", "baselines", "figure-citations.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(
+            {"schema": 1, "gate": "content_contract", "kind": "counts", "files": counts},
+            handle,
+            ensure_ascii=False,
+        )
 
 
 class ContractTest(unittest.TestCase):
@@ -124,6 +138,9 @@ class ContractTest(unittest.TestCase):
 
     def test_strict_is_what_fails_and_default_is_advisory(self):
         self.write(os.path.basename(self.chapter), self.figure(1, 5, "甲"))
+        # the citation ratchet is what fails on its own; with it recorded, every other
+        # finding waits for --strict
+        write_citation_baseline(self.root, self.mod)
         self.assertEqual(self.mod.main([]), 0)
         self.assertEqual(self.mod.main(["--strict"]), 1)
 
@@ -154,6 +171,12 @@ class DetachedSourceTest(unittest.TestCase):
 
     def test_a_drawing_right_below_the_caption_is_attached(self):
         found = self.figure("**图 1-1: 说明**\n\n```text\n图\n```\n")
+        self.assertEqual(self.mine(found, 1, 1), [])
+
+    def test_a_table_figure_is_not_asked_for_a_drawing(self):
+        # the table under the caption is the figure: a caption with no drawing beside it
+        # is not a caption whose drawing went missing
+        found = self.figure("**图 1-1: 说明**\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
         self.assertEqual(self.mine(found, 1, 1), [])
 
     def test_a_drawing_far_below_the_caption_is_reported(self):
@@ -192,6 +215,7 @@ class DetachedSourceTest(unittest.TestCase):
     def test_a_combined_reference_is_not_reported(self):
         self.chapter("如图 1-1、图 1-2 所示，每层都做同一件事。\n")
         self.assertEqual(self.cc.lead_dup_problems(), [])
+
     def test_a_picture_line_is_a_drawing(self):
         body = "**图 1-1: 说明**\n\n![图 1-1: 说明](assets/x.svg)\n"
         self.assertEqual(self.mine(self.figure(body), 1, 1), [])
@@ -205,6 +229,217 @@ class DetachedSourceTest(unittest.TestCase):
         problems = self.mine(found, 1, 1)
         self.assertEqual(len(problems), 1)
         self.assertIn("附近没有图源", problems[0]["detail"])
+
+
+class PairingAgreementTest(unittest.TestCase):
+    """One fixture, three readers: the owner they name has to be the same drawing.
+
+    This is the case rf-259 was: the predicate read downward only, the asset pairing read
+    adjacency, and the audit read either direction — so one file could satisfy one reader
+    and violate another, and nothing failed.
+    """
+
+    CAPTION = "**图 1-1: 说明**"
+    DRAWING = "┌──┐\n└──┘"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.fq = _fixture.load_module(self.root, "figurequality")
+        self.md = _fixture.load_module(self.root, "_mdfigures")
+        self.name = "ch1-test.md"
+
+    def chapter(self, body: str) -> list[str]:
+        path = os.path.join(self.root, "data", "manuscript", self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        return body.split("\n")
+
+    def test_a_caption_under_an_ascii_only_drawing_is_paired_by_all_three(self):
+        lines = self.chapter(f"```text\n{self.DRAWING}\n```\n\n{self.CAPTION}\n")
+        caption = lines.index(self.CAPTION)
+        fence, reason = self.md.owned_fence(lines, caption)
+        self.assertEqual(reason, "")
+        self.assertEqual(fence[2], self.DRAWING.split("\n"))
+        # the audit's distance is the distance to that fence
+        self.assertEqual(self.cc._attachment_gap(lines, caption), caption - fence[0])
+        # and the asset pairing is the same drawing, not the next one
+        paired = self.fq.pairs(self.name)
+        self.assertEqual([item["figure"] for item in paired], ["图 1-1"])
+        self.assertEqual(paired[0]["body"], "".join(row + "\n" for row in fence[2]))
+
+    def test_the_pairing_is_the_asset_row_under_the_caption(self):
+        # a figure that carries a picture line is paired with the fence it owns and the
+        # asset row it names: the two are one answer, so they cannot name different figures
+        lines = self.chapter(
+            f"{self.CAPTION}\n\n![图 1-1: 说明](assets/diagrams/fig-1-1.svg)\n"
+            f"<!-- ascii-fallback -->\n\n```text\n{self.DRAWING}\n```\n"
+        )
+        fence, _reason = self.md.owned_fence(lines, 0)
+        paired = self.fq.pairs(self.name)
+        self.assertEqual(len(paired), 1)
+        self.assertEqual(paired[0]["asset"], "assets/diagrams/fig-1-1.svg")
+        self.assertEqual(paired[0]["body"], "".join(row + "\n" for row in fence[2]))
+
+
+class ReferenceFormTest(unittest.TestCase):
+    """Prose cites a figure one way: `如图 X-M 所示`, counted against a per-file ratchet."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        # the fixture's own chapter list decides what the checker reads; the ratchet is
+        # keyed by which of those files the prose is in
+        self.name = os.path.basename(
+            [path for path in self.config.chapter_files() if "ch1" in path][0]
+        )
+
+    def chapter(self, body: str, name: str | None = None) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name or self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def problems(self) -> list[dict]:
+        return [
+            item
+            for item in self.cc.reference_form_problems()
+            if os.path.basename(item["path"]) == self.name
+        ]
+
+    def write_baseline(self, files: dict[str, int]) -> None:
+        path = os.path.join(self.root, "data", "baselines", "figure-refs.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"schema": 1, "gate": "content_contract", "kind": "counts", "files": files},
+                handle,
+                ensure_ascii=False,
+            )
+
+    def test_the_accepted_form_is_clean(self):
+        self.chapter("如图 1-1 所示，这里解释一下。\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_reference_split_by_the_line_wrap_is_clean(self):
+        # the manuscript is hard-wrapped: the phrase, not the line, is what a reader sees
+        self.chapter(
+            "每条路径上的子指针均需先经 Page Pointer 解码才能加载下一层。如图 1-1\n所示，这一层只留 64 位。\n"
+        )
+        self.assertEqual(self.problems(), [])
+
+    def test_a_reference_without_ru_is_reported(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_reference_with_jian_tu_is_reported(self):
+        self.chapter("见图 1-1，这里解释一下。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_reference_with_zhong_is_reported(self):
+        self.chapter("图 1-1 中的核心调用顺序说明：先取命令，再初始化。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_parenthetical_reference_is_reported(self):
+        self.chapter("下面是分层（图 1-1）。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_an_enumeration_is_reported_one_finding_per_figure(self):
+        # a joined list names several figures; the accepted form names one
+        self.chapter("图 1-1、图 1-2 所示，两层各做一件事。\n")
+        self.assertEqual(len(self.problems()), 2)
+
+    def test_two_numbers_joined_by_yu_are_not_the_accepted_form(self):
+        # 如图 1-1 与 1-2 所示 is the same problem one character later: the sentence splits
+        self.chapter("如图 1-1 与 1-2 所示，两层各做一件事。\n")
+        self.assertEqual(len(self.problems()), 1)
+
+    def test_a_drawing_naming_another_figure_is_not_prose(self):
+        # inside a fence the reference is quoted art, which is what SOURCE_CITES_OTHER judges
+        self.chapter("**图 1-1: 说明**\n\n```text\n图 1-2 所示\n```\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_caption_is_a_figure_not_a_reference(self):
+        self.chapter("**图 1-1: 说明**\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_a_count_equal_to_the_baseline_passes(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        self.write_baseline(self.cc.reference_counts(self.cc.reference_form_problems()))
+        write_citation_baseline(self.root, self.cc)  # this case is about the other ratchet
+        self.assertEqual(self.cc.main([]), 0)
+
+    def test_a_count_above_the_baseline_fails(self):
+        self.chapter("图 1-1 所示，这里解释一下。\n")
+        counts = self.cc.reference_counts(self.cc.reference_form_problems())
+        counts[self.name] -= 1  # the baseline was written before the prose added a variant
+        self.write_baseline(counts)
+        self.assertEqual(self.cc.main([]), 1)
+
+
+class CitationTest(unittest.TestCase):
+    """A figure the prose never names is reported, counted per manuscript file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        self.name = os.path.basename(
+            [path for path in self.config.chapter_files() if "ch1" in path][0]
+        )
+
+    def chapter(self, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", self.name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def picture(self, number: int = 1) -> str:
+        """A caption with its picture line: two mentions of the number, neither prose."""
+        return (
+            f"**图 1-{number}: 甲**\n\n"
+            f"![图 1-{number}: 甲](assets/fig-1-{number}.svg)\n"
+            "<!-- ascii-fallback -->\n```text\n图\n```\n\n"
+        )
+
+    def uncited(self) -> list[int]:
+        return [
+            item["number"]
+            for item in self.cc.citation_problems(self.cc.figures())
+            if os.path.basename(item["path"]) == self.name
+        ]
+
+    def write_baseline(self, files: dict[str, int]) -> None:
+        write_citation_baseline(self.root, self.cc, files)
+
+    def test_a_pictured_figure_nobody_mentions_is_reported(self):
+        # the picture line repeats the caption, so counting the file never saw this
+        self.chapter(self.picture())
+        self.assertEqual(self.uncited(), [1])
+
+    def test_a_pictured_figure_the_prose_names_once_passes(self):
+        self.chapter(self.picture() + "分界键把键空间切成叶子区段，如图 1-1 所示。\n")
+        self.assertEqual(self.uncited(), [])
+
+    def test_a_count_equal_to_the_baseline_passes(self):
+        self.chapter(self.picture())
+        self.write_baseline(self.cc.citation_counts(self.cc.citation_problems(self.cc.figures())))
+        self.assertEqual(self.cc.main([]), 0)
+
+    def test_a_count_above_the_baseline_fails(self):
+        self.chapter(self.picture())
+        counts = self.cc.citation_counts(self.cc.citation_problems(self.cc.figures()))
+        counts[self.name] -= 1  # the baseline was written before the figure lost its lead
+        self.write_baseline(counts)
+        self.assertEqual(self.cc.main([]), 1)
 
 
 if __name__ == "__main__":

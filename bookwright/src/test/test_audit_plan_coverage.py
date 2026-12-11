@@ -25,15 +25,19 @@ PLAN = """# 实施与维护计划
 ## 当前迭代待办
 ### P1 — 当前待办（立即执行）
 #### `plan-11` 多书并行维护
+**状态**：待办。
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
+**前置**：无。
 **事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。
 ### P2 — 下一阶段就绪（条件满足即开工）
 #### `plan-4` 语言包
+**状态**：待办。
 **现状**：一件事。
 **动作**：做它。
 **验收**：判据。
+**前置**：无。
 **事实位**：见 `docs/plan/language-pack/design.md`。
 ## 已完成
 | 迭代目录 | 结论出处 |
@@ -61,6 +65,21 @@ class PlanCoverageTest(unittest.TestCase):
 
     def test_a_consistent_plan_is_green(self):
         self.assertEqual(self.check(), [])
+
+    def test_an_item_marked_in_progress_is_clean(self):
+        # the fourth word: part of the work has landed, the rest is still open, and
+        # the row belongs in the queue either way
+        self.write_plan(PLAN.replace("**状态**：待办。", "**状态**：进行中。", 1))
+        self.assertEqual(self.check(), [])
+
+    def test_a_missing_status_line_is_reported(self):
+        self.write_plan(PLAN.replace("**状态**：待办。\n", "", 1))
+        self.assertTrue(any("缺少「状态」行" in p and "plan-11" in p for p in self.check()))
+
+    def test_a_completed_item_left_in_the_queue_is_reported(self):
+        found = PLAN.replace("**状态**：待办。", "**状态**：已完成。", 1)
+        self.write_plan(found)
+        self.assertTrue(any("plan-11" in p and "移进已完成" in p for p in self.check()))
 
     def test_a_design_directory_nobody_claims_is_reported(self):
         os.makedirs(os.path.join(self.tmp, "plan", "orphan-topic"))
@@ -240,12 +259,81 @@ class LedgerStatusTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("证据栏", found[0])
 
+    def test_a_status_cell_that_says_fixed_while_the_row_stays_is_reported(self):
+        # the cell can say 已修复 while the problem text still reads as open, and a queue
+        # that only reads the text would report finished work as outstanding
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 已修复 |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-9", found[0])
+        self.assertIn("移进已修复", found[0])
+
+    def test_an_open_row_whose_status_says_open_is_clean(self):
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 待处理 |\n")
+        self.assertEqual(found, [])
+
+    def test_an_open_row_marked_in_progress_is_clean(self):
+        # part of the work landed and the rest is open: the row stays in the queue, and
+        # reading 进行中 as a closed status would move a live finding out of it
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 进行中 |\n")
+        self.assertEqual(found, [])
+
+    def test_a_fixed_row_left_in_the_open_table_is_still_reported(self):
+        found = self.problems(
+            open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | 进行中 |\n"
+            "| rf-8 | 某问题 | 改了 | 依据：读代码 | 已修复 |\n"
+        )
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-8", found[0])
+        self.assertIn("移进已修复", found[0])
+
+    def test_a_bolded_status_cell_is_read_the_same_way(self):
+        # the column is written both ways; a reader that knows only the plain spelling
+        # lets a closed row sit in the queue unnoticed
+        found = self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | **已修复** |\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("rf-9", found[0])
+        self.assertIn("移进已修复", found[0])
+        self.assertEqual(
+            self.problems(open_rows="| rf-9 | 某问题 | 改了 | 依据：读代码 | **待处理** |\n"), []
+        )
+
     def test_a_consistent_ledger_is_clean(self):
         found = self.problems(
             open_rows="| rf-9 | **某问题**：待处理 |\n",
             fixed_rows="| rf-8 | 某问题 | **已修复**：改了用例 |\n",
         )
         self.assertEqual(found, [])
+
+
+class PrerequisiteTest(unittest.TestCase):
+    """A P1 item that waits on a later tier is a schedule that cannot start."""
+
+    def build(self, prereq: str) -> str:
+        return PLAN.replace(
+            "**前置**：无。\n**事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。",
+            f"**前置**：{prereq}。\n**事实位**：设计与步骤在 `docs/plan/multi-book/plan.md`。",
+        )
+
+    def problems(self, text: str) -> list[str]:
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        docs = os.path.join(tmp, "docs")
+        os.makedirs(os.path.join(docs, "managements"))
+        for slug in ("multi-book", "language-pack"):
+            os.makedirs(os.path.join(docs, "plan", slug))
+            for name in ("design.md", "plan.md"):
+                open(os.path.join(docs, "plan", slug, name), "w", encoding="utf-8").close()
+        with open(os.path.join(docs, "managements", "plan.md"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return importlib.import_module("audit.plan_coverage").check(docs)
+
+    def test_a_p1_item_waiting_on_p2_is_reported(self):
+        found = self.problems(self.build("`plan-4` 先落地"))
+        self.assertTrue([p for p in found if "plan-11" in p and "P2" in p], found)
+
+    def test_a_same_tier_prerequisite_is_allowed(self):
+        found = self.problems(self.build("`plan-11` 的产物"))
+        self.assertFalse([p for p in found if "排在 P1" in p], found)
 
 
 if __name__ == "__main__":

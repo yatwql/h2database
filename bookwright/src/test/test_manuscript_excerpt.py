@@ -111,6 +111,12 @@ class ExcerptToolTest(FixtureCase):
         )
         self.assertEqual(self.tool.check(path), [])
 
+    def test_a_method_head_is_left_to_the_depth_audit(self):
+        """The head names no line span, so there is no citation here to check or move."""
+        path = self.manuscript("```java\n// org/demo/Thing.java:run\n        size++;\n```\n")
+        self.assertEqual(self.tool.check(path), [])
+        self.assertEqual(self.tool.repair(path), 0)
+
 
 class ExcerptEdgeTest(FixtureCase):
     def setUp(self):

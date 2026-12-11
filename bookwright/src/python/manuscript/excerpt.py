@@ -5,7 +5,7 @@ A book about a source tree explains code by quoting it. Quoting by hand is where
 failure modes live: the pasted lines drift from the tree, and the cited span stops
 containing what is shown. This command makes both mechanical:
 
-    excerpt.py --file org/example/Widget.java --lines 42-60
+    excerpt.py --file <树内路径> --lines 42-60
         print a ready-to-paste block: the citation head, the source lines, the fence
 
     excerpt.py --check <manuscript.md>
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -88,6 +89,17 @@ def bodies(lines: list[str], index: int) -> tuple[list[str], int]:
     return body, cursor
 
 
+def _span_head(line: str) -> re.Match | None:
+    """The span citation this line heads, or None when it heads something else.
+
+    A method head (`// <path><suffix>:method`) names no line span: `content_depth`
+    resolves
+    the extent against the tree, so this module has nothing to check or to retarget.
+    """
+    head = HEAD_RE.match(line)
+    return None if head is None or head.group("method") else head
+
+
 def _same_line(shown: str, source: str) -> bool:
     """Whether the line shown is the source line (see `_mdutil.excerpt_line_matches`)."""
     return _mdutil.excerpt_line_matches(shown, source)
@@ -128,7 +140,7 @@ def check(path: str) -> list[str]:
     lines = _fsutil.read_lines(path)
     problems: list[str] = []
     for index, line in enumerate(lines):
-        head = HEAD_RE.match(line)
+        head = _span_head(line)
         if not head:
             continue
         name, start = head.group("path"), int(head.group("start"))
@@ -153,7 +165,7 @@ def repair(path: str) -> int:
     lines = _fsutil.read_lines(path)
     changed = 0
     for index, line in enumerate(lines):
-        head = HEAD_RE.match(line)
+        head = _span_head(line)
         if not head:
             continue
         name, start = head.group("path"), int(head.group("start"))

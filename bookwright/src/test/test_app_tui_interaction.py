@@ -460,7 +460,7 @@ class TuiInteractionTest(unittest.TestCase):
     def test_the_confirmation_says_which_artifacts_will_be_rewritten(self):
         asked: list[str] = []
 
-        def fake_confirm(question, reader=None):
+        def fake_confirm(question, reader=None, default_yes=False):
             asked.append(question)
             return False
 

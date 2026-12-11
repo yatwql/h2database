@@ -1,6 +1,6 @@
 # 日常使用流程
 
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
 > 维度：**任务流水线**——从动笔到交付，每一步做什么、做完怎么确认。
 
 本文只回答"我现在要完成某件事，按什么顺序做"。命令的完整参数见
@@ -96,6 +96,12 @@ python bookwright/src/python/render/pdf_metrics.py --target pages=<目标页数>
 # 标定结果写回 base.json 的 [toolchain]（只替换那一个数）
 python bookwright/src/python/render/pdf_metrics.py --write-back layout_spacing_scale=0.7
 ```
+
+## 4.0 内容批次之后：构建一次并重记产物棘轮
+
+图、表、正文成批改动之后，产物侧的读数会跟着动（`CJK_SPACING`、`stability` 的页数/字节/字符、分片缩放）。
+这些读数只有**构建之后**才更新，`check` 判的是上一次构建的产物——所以交付前先 `bookctl build`（或 `make.py deliver`）一次，
+再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline`。重记是一次评审动作，理由写进 changelog。
 
 ## 4.1 保留并对比一份历史稿
 

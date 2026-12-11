@@ -149,14 +149,32 @@ class CacheFailureTest(unittest.TestCase):
             handle.write("def helper(): return 1\n")
         with open(second, "w", encoding="utf-8") as handle:
             handle.write("def helper(): return 2\n")
-        self.assertNotEqual(
-            self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(second)
-        )
+        self.assertNotEqual(self.cache.file_digest(first), self.cache.file_digest(second))
         # stability across calls: two reads of one file agree (and look like a digest)
-        self.assertEqual(
-            self.cache.fingerprint_for_module(first), self.cache.fingerprint_for_module(first)
+        self.assertEqual(self.cache.file_digest(first), self.cache.file_digest(first))
+        self.assertRegex(self.cache.file_digest(first), r"^[0-9a-f]{16}$")
+
+    def test_the_input_fingerprint_covers_a_setting_the_fragment_is_built_from(self):
+        # the column strategy comes from `[quality] table_*`, which lives in config, not in
+        # the renderer: a key over the file alone served the old fragments
+        path = os.path.join(self.tmp.name, "a.py")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("def helper(): return 1\n")
+        quiet = self.cache.input_fingerprint([path], {"table_fixed_from_cols": 0})
+        loud = self.cache.input_fingerprint([path], {"table_fixed_from_cols": 5})
+        self.assertNotEqual(quiet, loud)
+        self.assertEqual(quiet, self.cache.input_fingerprint([path], {"table_fixed_from_cols": 0}))
+        self.assertRegex(quiet, r"^[0-9a-f]{16}$")
+
+    def test_a_second_input_file_is_part_of_the_key(self):
+        first = os.path.join(self.tmp.name, "a.py")
+        second = os.path.join(self.tmp.name, "b.py")
+        for path, body in ((first, "one"), (second, "two")):
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        self.assertNotEqual(
+            self.cache.input_fingerprint([first], {}), self.cache.input_fingerprint([second], {})
         )
-        self.assertRegex(self.cache.fingerprint_for_module(first), r"^[0-9a-f]{16}$")
 
     def test_an_unreadable_entry_reads_as_a_miss(self):
         folder = self.cache.cache_root()
@@ -192,6 +210,146 @@ class CacheFailureTest(unittest.TestCase):
             handle.write("{}")
         with mock.patch.object(self.cache.os, "remove", side_effect=OSError("ro")):
             self.assertEqual(self.cache.prune(set()), 0)
+
+
+class TableKnobCacheTest(unittest.TestCase):
+    """The table knobs are an input of every fragment, so editing them must miss the cache."""
+
+    TABLE = "\n| 列一 | 列二 | 列三 |\n| --- | --- | --- |\n| a | b | c |\n| d | e | f |\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        chapter = os.path.join(self.root, "data", "manuscript", "ch2-test.md")
+        with open(chapter, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(chapter, "w", encoding="utf-8") as handle:
+            handle.write(text + self.TABLE)
+
+    def build(self) -> str:
+        """Run the renderer in its own process, the way a build reads the book's config."""
+        out = ""
+        for script in ("render/merge.py", "render/to_html.py"):
+            done = _fixture.run(self.root, script)
+            self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
+            out = done.stdout
+        return out
+
+    def html(self) -> str:
+        path = os.path.join(self.root, "dist", "test-book.html")
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    def set_threshold(self, value: int) -> None:
+        """Declare the column threshold in the fixture book, the way a book would."""
+        path = os.path.join(self.root, "data", "config", "style.json")
+        with open(path, encoding="utf-8") as handle:
+            style = json.load(handle)
+        style["quality"]["table_fixed_from_cols"] = value
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(style, handle, ensure_ascii=False, indent=2)
+
+    def rendered(self, out: str) -> int:
+        line = [ln for ln in out.splitlines() if "Chapter fragments" in ln][-1]
+        return int(line.split("/ ")[1].split()[0])
+
+    def test_declaring_the_threshold_re_renders_and_the_fragments_carry_colgroups(self):
+        self.build()
+        self.assertNotIn("<colgroup>", self.html())
+
+        self.set_threshold(2)
+        out = self.build()
+
+        # served from the cache, the old HTML would come back without a single colgroup
+        self.assertGreater(self.rendered(out), 0)
+        self.assertIn("<colgroup>", self.html())
+
+    def test_a_chunk_with_many_listings_fits_them_in_their_own_list(self):
+        """The fit tag is written into the chunk's own list, not the page's.
+
+        `render_body` builds one list per chunk while the module keeps another for the
+        assembled page; writing a chunk index into the page list raised IndexError as
+        soon as a chunk opened more listings than the page had accumulated, and the
+        delivery build stopped. Three wide listings in one chunk pin it.
+        """
+        # the fixture book asks for per-block fitting, then `to_html` renders the merged
+        # page at import, so the merged file comes first
+        base = os.path.join(self.root, "data", "config", "base.json")
+        with open(base, encoding="utf-8") as handle:
+            policy = json.load(handle)
+        policy.setdefault("toolchain", {})["layout_print_fit_blocks"] = 1
+        with open(base, "w", encoding="utf-8") as handle:
+            json.dump(policy, handle, ensure_ascii=False, indent=2)
+        config = _fixture.load_module(self.root, "_config")
+        merged = config.merged_md()
+        os.makedirs(os.path.dirname(merged), exist_ok=True)
+        with open(merged, "w", encoding="utf-8") as handle:
+            handle.write("# 试书\n\n正文。\n")
+        to_html = _fixture.load_module(self.root, "to_html")
+        wide = "┌" + "─" * 96 + "┐"
+        chunk = []
+        for _ in range(3):
+            chunk += ["```text", wide, "```", ""]
+        html, _fences, _unclosed = to_html.render_body(chunk)
+        self.assertEqual(html.count("data-print-fit"), 3)
+
+    def test_editing_the_markdown_helper_invalidates_every_fragment(self):
+        """`_mdutil` builds the heading ids, the slugs and the table cells of a fragment.
+
+        The key is taken over the sources a fragment is built from, so this case reads the
+        list the renderer actually passes and shows that an edited copy of that file is a
+        different key: served from the cache, the old HTML would come back unchanged.
+        """
+        cache = _fixture.load_module(self.root, "html_cache")
+        seen: dict = {}
+        real = cache.input_fingerprint
+
+        def capture(paths, settings):
+            seen["paths"] = list(paths)
+            seen["settings"] = dict(settings)
+            return real(paths, settings)
+
+        # the in-process run switches books and drops every module that caches one; this
+        # module is already bound to this book, and dropping it would hide the patch
+        stale = _fixture.stale_modules()
+
+        def stale_without_the_cache() -> tuple[str, ...]:
+            return tuple(name for name in stale if name != "html_cache")
+
+        with (
+            mock.patch.object(cache, "input_fingerprint", side_effect=capture),
+            mock.patch.object(_fixture, "stale_modules", side_effect=stale_without_the_cache),
+        ):
+            for script in ("render/merge.py", "render/to_html.py"):
+                code, out = _fixture.run_inproc(self.root, script)
+                self.assertEqual(code, 0, out[-400:])
+
+        helper = next(path for path in seen["paths"] if os.path.basename(path) == "_mdutil.py")
+        edited = os.path.join(self.tmp.name, "_mdutil.py")
+        with open(helper, "rb") as handle:
+            source = handle.read()
+        with open(edited, "wb") as handle:
+            handle.write(source + b"\n# a heading id spelled differently\n")
+
+        self.assertNotEqual(
+            cache.input_fingerprint(seen["paths"], seen["settings"]),
+            cache.input_fingerprint(
+                [edited if path == helper else path for path in seen["paths"]],
+                seen["settings"],
+            ),
+        )
+
+    def test_the_new_fragment_replaces_the_cached_one_rather_than_sitting_beside_it(self):
+        self.build()
+        folder = os.path.join(self.root, "data", "cache", "html-cache")
+        before = len([name for name in os.listdir(folder) if name.endswith(".json")])
+
+        self.set_threshold(2)
+        self.build()
+
+        after = len([name for name in os.listdir(folder) if name.endswith(".json")])
+        self.assertEqual(after, before)  # pruned: one live key per chapter, not two
 
 
 if __name__ == "__main__":

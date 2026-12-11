@@ -3,7 +3,7 @@
 
 Two rules; the density minimum comes from the book's configuration, the reference
 syntax does not (it is the manuscript convention, and moving it into the language
-pack is the packaging work plan-4 tracks):
+pack belongs to the packaging work):
 
   RESOLVES   the chapter exists and the title inside 《》 is that chapter's H1 title —
              otherwise the reader follows a pointer to nothing

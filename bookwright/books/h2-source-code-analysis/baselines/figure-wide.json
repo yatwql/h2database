@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "gate": "figure_wide",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-09",
+  "note": "Accepted box-width readings per manuscript file: humped names a drawing uses that the source tree never spells (`wide`), and how many of those are the head of an identifier the box cut short (`truncated`). Both may fall, never rise.",
+  "files": {
+    "ch1-2-architecture.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "ch3-packages.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "ch4-5-modules-processes.md": {
+      "wide": 5,
+      "truncated": 2
+    },
+    "ch6-1-data-structures.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "ch6-2-storage-algorithms.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "ch6-3-query-algorithms.md": {
+      "wide": 2,
+      "truncated": 1
+    },
+    "ch7-sql-execution.md": {
+      "wide": 3,
+      "truncated": 0
+    },
+    "ch8-query-optimizer.md": {
+      "wide": 5,
+      "truncated": 3
+    },
+    "ch9-10-persistence-locking.md": {
+      "wide": 1,
+      "truncated": 1
+    },
+    "ch11-12-guide-summary.md": {
+      "wide": 0,
+      "truncated": 0
+    },
+    "appendix-a-case-studies.md": {
+      "wide": 0,
+      "truncated": 0
+    }
+  }
+}

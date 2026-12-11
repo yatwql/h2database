@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="840" viewBox="0 0 604 840">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="595" height="840" viewBox="0 0 595 840">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌──────────────────────────────────────────────────────────────────┐</text>
@@ -13,7 +13,8 @@
 <text x="70.8" y="72">→</text>
 <text x="87.6" y="72">SessionLocal.commit(boolean</text>
 <text x="322.8" y="72">ddl)</text>
-<text x="373.2" y="72">[SessionLocal.java:686]│</text>
+<text x="373.2" y="72">[SessionLocal.java:686]</text>
+<text x="574.8" y="72">│</text>
 <text x="12" y="88">└──────────────────────────────────────────────────────────────────┘</text>
 <text x="238.8" y="104">│</text>
 <text x="238.8" y="120">▼</text>
@@ -32,9 +33,11 @@
 <text x="574.8" y="184">│</text>
 <text x="12" y="200">│</text>
 <text x="37.2" y="200">2.</text>
-<text x="62.4" y="200">hasTransaction()</text>
-<text x="205.2" y="200">→</text>
-<text x="222" y="200">true:</text>
+<text x="62.4" y="200">transaction</text>
+<text x="163.2" y="200">!=</text>
+<text x="188.4" y="200">null</text>
+<text x="230.4" y="200">→</text>
+<text x="247.2" y="200">true:</text>
 <text x="574.8" y="200">│</text>
 <text x="12" y="216">│</text>
 <text x="62.4" y="216">a.</text>
@@ -79,7 +82,7 @@
 <text x="339.6" y="392">t,</text>
 <text x="364.8" y="392">boolean</text>
 <text x="432" y="392">recovery)</text>
-<text x="583.2" y="392">│</text>
+<text x="574.8" y="392">│</text>
 <text x="12" y="408">│</text>
 <text x="37.2" y="408">[TransactionStore.java:579]</text>
 <text x="574.8" y="408">│</text>
@@ -122,7 +125,7 @@
 <text x="272.4" y="536">".undoLog.3"</text>
 <text x="381.6" y="536">→</text>
 <text x="398.4" y="536">".undoLog-3"</text>
-<text x="566.4" y="536">│</text>
+<text x="574.8" y="536">│</text>
 <text x="12" y="552">│</text>
 <text x="79.2" y="552">(点号改为短横线,</text>
 <text x="222" y="552">持久化标记提交)</text>
@@ -152,7 +155,7 @@
 <text x="213.6" y="632">Record(mapId,</text>
 <text x="331.2" y="632">key,</text>
 <text x="373.2" y="632">oldValue)</text>
-<text x="566.4" y="632">│</text>
+<text x="574.8" y="632">│</text>
 <text x="12" y="648">│</text>
 <text x="62.4" y="648">b.</text>
 <text x="87.6" y="648">打开目标</text>
@@ -160,7 +163,7 @@
 <text x="205.2" y="648">map</text>
 <text x="238.8" y="648">=</text>
 <text x="255.6" y="648">openMap(mapId)</text>
-<text x="566.4" y="648">│</text>
+<text x="574.8" y="648">│</text>
 <text x="12" y="664">│</text>
 <text x="62.4" y="664">c.</text>
 <text x="87.6" y="664">map.operate(key,</text>
@@ -170,7 +173,7 @@
 <text x="12" y="680">│</text>
 <text x="87.6" y="680">└</text>
 <text x="104.4" y="680">CommitDecisionMaker.decide()</text>
-<text x="566.4" y="680">│</text>
+<text x="574.8" y="680">│</text>
 <text x="12" y="696">│</text>
 <text x="104.4" y="696">→</text>
 <text x="121.2" y="696">设置</text>
@@ -199,7 +202,7 @@
 <text x="222" y="760">清除</text>
 <text x="264" y="760">undo</text>
 <text x="306" y="760">log</text>
-<text x="566.4" y="760">│</text>
+<text x="574.8" y="760">│</text>
 <text x="12" y="776">│</text>
 <text x="574.8" y="776">│</text>
 <text x="12" y="792">│</text>

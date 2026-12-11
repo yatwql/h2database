@@ -24,14 +24,51 @@ except ImportError:  # the stylesheet is importable on its own, without the book
 # The printed column: the sheet decides its width, and a code line wider than the
 # book's width budget decides the code size. Wrapping is the alternative to
 # shrinking, and it is measured in pages -- so it is only used when the type would
-# otherwise fall below the readable minimum (see `Layout.print_wraps`).
+# otherwise fall below the readable minimum, or when the book asks for it (see
+# `Layout.print_wraps`).
+#
+# It goes inside the print media block: on screen a wide block scrolls in its own box,
+# and a paper that cannot scroll has to wrap instead. All three rules below exist for the
+# same reason — Chromium scales a whole rendered part, not one block, when anything inside
+# it is wider than the page box, so one unbreakable block sets the type size of its chapter.
+# A wrap breaks inside words, which is why the book that measured it chose `PRINT_FIT_CSS`
+# instead; this block stays as the escape hatch for a book whose blocks are too wide to
+# shrink.
 PRINT_WRAP_CSS = (
+    "  /* any unbreakable run in the printed column breaks rather than pushing the\n"
+    "     part past the page box — `overflow-wrap` is inherited, so a rule of `=`\n"
+    "     drawn in prose is covered as surely as a table cell or an inline name. */\n"
+    "  #content { overflow-wrap: anywhere; }\n"
     "  /* a code line wider than the printed column wraps: overflow-x would clip it,\n"
     "     and paper cannot scroll. The wrap width is the column, so the two agree. */\n"
     "  pre, pre code, .code-content { white-space: pre-wrap; "
     "overflow-wrap: anywhere; overflow: visible; }\n"
     "  .line-nums { display: none; }\n"
+    "  /* an auto-layout table is sized by its widest unbreakable run, and only\n"
+    "     `anywhere` lowers that floor — `break-word` leaves the table as wide as\n"
+    "     its text and the part is scaled instead. */\n"
+    "  table { max-width: 100%; }\n"
 )
+
+# The alternative the book uses: a block that is wider than the column prints itself
+# smaller, and the prose around it — and so the rest of the chapter — keeps the size the
+# layout gave it. The size is measured per block by the renderer (`Layout.print_block_fit`)
+# and arrives as an inline custom property, so the screen edition keeps the size and the
+# scrollbar it was designed with and only paper reads it. Nothing here wraps: a listing
+# that does not fit is set in smaller type, never cut in the middle of a word. A table is
+# not fitted at all — it breaks inside a cell instead (see the print block below).
+PRINT_FIT_CSS = (
+    "  /* a listing wider than the printed column prints smaller by itself: Chromium\n"
+    "     scales a whole rendered part when anything inside it overflows, and a part is a\n"
+    "     chapter, so the one block that does not fit is the one that gives. */\n"
+    "  pre[data-print-fit] { font-size: var(--print-fit); }\n"
+)
+
+# One printed table cell's fixed horizontal box would sit inside its column's share, but
+# the cells take no fit: they break inside a run instead, so only the padding and the
+# border are left to keep in one place, beside the rule that sets them.
+TABLE_CELL_PAD_X_PX = 12
+TABLE_CELL_BORDER_X_PX = 1
 
 STYLE = r"""
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -292,8 +329,8 @@ pre code { background: none; padding: 0; color: inherit; display: block; }
 #chapter-nav .nav-title { font-weight: 500; }
 
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
-table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
+th, td { border: @TABLE_CELL_BORDER@; padding: 8px @TABLE_CELL_PAD_X@; text-align: left; }
+table[style*="table-layout:fixed"] th, table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
 th { background: #1565C0; color: white; font-weight: 600; position: sticky; top: 0; }
 tr:nth-child(even) { background: #f9f9f9; }
 tr:hover { background: #eef4fb; }
@@ -376,6 +413,11 @@ li { margin: 0.3em 0; }
      whole and leaves a sheet that carries nothing but its heading and one line.
      A split table repeats its header and never splits a row. */
   pre { page-break-inside: avoid; }
+  /* a table does not widen the sheet: its cells break inside a run, so a path or an
+     identifier that cannot be set on one line takes two lines inside its column share
+     instead of pushing the chapter past the page box. `anywhere` rather than
+     `break-word`: only `anywhere` lowers an auto-layout table's minimum width. */
+  table th, table td { overflow-wrap: anywhere; }
   table { break-inside: auto; page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
@@ -383,7 +425,9 @@ li { margin: 0.3em 0; }
   pre { font-size: 10px; }
   @page { size: A4; margin: 24mm 20mm; }
 }
-"""
+""".replace("@TABLE_CELL_BORDER@", f"{TABLE_CELL_BORDER_X_PX}px solid #ddd").replace(
+    "@TABLE_CELL_PAD_X@", f"{TABLE_CELL_PAD_X_PX}px"
+)
 
 
 # The font stack is resolved from what this host actually has (see render/fonts):
@@ -471,6 +515,7 @@ def _style_rules(
     lead,
     print_column,
     wrap_css,
+    fit_css,
     page_size,
     margin,
     column,
@@ -493,7 +538,8 @@ def _style_rules(
         "  #content { margin-left: 0; max-width: 760px; width: auto; padding: 0; }": f"  #content {{ margin-left: 0; max-width: {print_column}px; "
         "width: auto; padding: 0; }",
         "  #toc-page { max-width: 760px; }": f"  #toc-page {{ max-width: {print_column}px; }}",
-        "  @page { size: A4; margin: 24mm 20mm; }": wrap_css
+        "  @page { size: A4; margin: 24mm 20mm; }": fit_css
+        + wrap_css
         + f"  @page {{ size: {page_size}; margin: {margin}; }}",
         "flex: 1; max-width: 960px;": f"flex: 1; max-width: {column}px;",
         "body {\n    font-size: 16px;": f"body {{\n    font-size: {body}px;",
@@ -510,10 +556,12 @@ def apply_layout(css: str) -> str:
 
     Density is set by the column and the type size, not by the renderer's scale: the
     printed column is the printable width, and the code size is whatever keeps a line
-    at the book's width budget inside it. Wrapping long lines (`pre-wrap`) keeps every
-    block inside the column too, but it turns one diagram row into three text rows —
-    measured at +164 pages on this book — so it is only used when the type would
-    otherwise fall below the readable minimum, or when `layout_print_wrap` asks for it.
+    at the book's width budget inside it. Two rules answer a block that is still wider:
+    `layout_print_fit_blocks` prints that one block smaller (the renderer measured it),
+    and `layout_print_wrap` wraps it. Wrapping keeps every block inside the column too,
+    but it turns one diagram row into three text rows — measured at +164 pages on this
+    book — and it breaks inside words, so it is the escape hatch: used when the fit would
+    fall below the readable minimum, or when the book asks for it.
     """
     # one source for the derived numbers: the layout object owns the rules, so the
     # stylesheet cannot drift from what the PDF and EPUB renderers compute
@@ -541,6 +589,13 @@ def apply_layout(css: str) -> str:
     print_column = layout.print_column()
     print_code = layout.print_code_px(columns)
     wrap_css = PRINT_WRAP_CSS if layout.print_wraps(columns) else ""
+    fit_css = (
+        PRINT_FIT_CSS
+        if bool(
+            _layout_lib.print_knob(_config.THRESHOLDS if _config else {}, "layout_print_fit_blocks")
+        )
+        else ""
+    )
 
     def gap(key: str) -> str:
         """One spacing value, scaled by the global multiplier and printed in em."""
@@ -559,6 +614,7 @@ def apply_layout(css: str) -> str:
         "prose_lead": prose_lead,
         "print_column": print_column,
         "wrap_css": wrap_css,
+        "fit_css": fit_css,
         "page_size": page_size,
         "margin": margin,
         "column": column,

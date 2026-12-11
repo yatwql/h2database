@@ -102,8 +102,10 @@
 <text x="180" y="424">bestPlan.removeUnusableIndexConditions()</text>
 <text x="45.6" y="440">│</text>
 <text x="146.4" y="440">├──</text>
-<text x="180" y="440">linkJoin(topFilter,</text>
-<text x="348" y="440">...)</text>
+<text x="180" y="440">f2[i].addJoin(f2[i</text>
+<text x="339.6" y="440">+</text>
+<text x="356.4" y="440">1],</text>
+<text x="390" y="440">...)</text>
 <text x="45.6" y="456">│</text>
 <text x="146.4" y="456">└──</text>
 <text x="180" y="456">设置</text>

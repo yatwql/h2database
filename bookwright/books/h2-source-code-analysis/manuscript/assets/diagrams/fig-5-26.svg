@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="604" height="856" viewBox="0 0 604 856">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="595" height="856" viewBox="0 0 595 856">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌──────────────────────────────────────────────────────────────────┐</text>
@@ -11,7 +11,7 @@
 <text x="54" y="56">→</text>
 <text x="70.8" y="56">SessionLocal.rollback()</text>
 <text x="280.8" y="56">[SessionLocal.java:815]</text>
-<text x="566.4" y="56">│</text>
+<text x="574.8" y="56">│</text>
 <text x="12" y="72">└──────────────────────────────────────────────────────────────────┘</text>
 <text x="238.8" y="88">│</text>
 <text x="238.8" y="104">▼</text>
@@ -25,10 +25,10 @@
 <text x="574.8" y="152">│</text>
 <text x="12" y="168">│</text>
 <text x="37.2" y="168">2.</text>
-<text x="62.4" y="168">if</text>
-<text x="87.6" y="168">(hasTransaction()):</text>
-<text x="255.6" y="168">rollbackTo(null)</text>
-<text x="566.4" y="168">│</text>
+<text x="62.4" y="168">rollbackTo(null)</text>
+<text x="205.2" y="168">→</text>
+<text x="222" y="168">tx.rollback()</text>
+<text x="574.8" y="168">│</text>
 <text x="12" y="184">│</text>
 <text x="62.4" y="184">└</text>
 <text x="79.2" y="184">→</text>
@@ -40,7 +40,7 @@
 <text x="373.2" y="184">logIndex</text>
 <text x="448.8" y="184">=</text>
 <text x="465.6" y="184">0)</text>
-<text x="566.4" y="184">│</text>
+<text x="574.8" y="184">│</text>
 <text x="12" y="200">│</text>
 <text x="37.2" y="200">3.</text>
 <text x="62.4" y="200">idsToRelease</text>
@@ -82,7 +82,7 @@
 <text x="146.4" y="376">&gt;</text>
 <text x="163.2" y="376">0):</text>
 <text x="196.8" y="376">存在需要回滚的变更:</text>
-<text x="566.4" y="376">│</text>
+<text x="574.8" y="376">│</text>
 <text x="12" y="392">│</text>
 <text x="62.4" y="392">store.rollbackTo(this,</text>
 <text x="255.6" y="392">logId,</text>
@@ -103,7 +103,7 @@
 <text x="213.6" y="440">ex)</text>
 <text x="255.6" y="440">←</text>
 <text x="272.4" y="440">关闭事务</text>
-<text x="566.4" y="440">│</text>
+<text x="574.8" y="440">│</text>
 <text x="12" y="456">└──────────────────────────────────────────────────────────────────┘</text>
 <text x="238.8" y="472">│</text>
 <text x="238.8" y="488">▼</text>
@@ -139,19 +139,19 @@
 <text x="381.6" y="584">toLogId;</text>
 <text x="457.2" y="584">logId--)</text>
 <text x="532.8" y="584">{</text>
-<text x="566.4" y="584">│</text>
+<text x="574.8" y="584">│</text>
 <text x="12" y="600">│</text>
 <text x="70.8" y="600">Long</text>
 <text x="112.8" y="600">undoKey</text>
 <text x="180" y="600">=</text>
 <text x="196.8" y="600">getOperationId(transactionId,</text>
 <text x="448.8" y="600">logId);</text>
-<text x="566.4" y="600">│</text>
+<text x="574.8" y="600">│</text>
 <text x="12" y="616">│</text>
 <text x="70.8" y="616">undoLog.operate(undoKey,</text>
 <text x="280.8" y="616">null,</text>
 <text x="331.2" y="616">decisionMaker);</text>
-<text x="566.4" y="616">│</text>
+<text x="574.8" y="616">│</text>
 <text x="12" y="632">│</text>
 <text x="37.2" y="632">}</text>
 <text x="574.8" y="632">│</text>
@@ -159,7 +159,8 @@
 <text x="574.8" y="648">│</text>
 <text x="12" y="664">│</text>
 <text x="37.2" y="664">RollbackDecisionMaker.decide()</text>
-<text x="306" y="664">[RollbackDecisionMaker.java:35]│</text>
+<text x="306" y="664">[RollbackDecisionMaker.java:35]</text>
+<text x="574.8" y="664">│</text>
 <text x="12" y="680">│</text>
 <text x="574.8" y="680">│</text>
 <text x="12" y="696">│</text>
@@ -182,12 +183,12 @@
 <text x="180" y="728">map</text>
 <text x="213.6" y="728">=</text>
 <text x="230.4" y="728">store.openMap(mapId)</text>
-<text x="566.4" y="728">│</text>
+<text x="574.8" y="728">│</text>
 <text x="12" y="744">│</text>
 <text x="37.2" y="744">3.</text>
 <text x="62.4" y="744">检查</text>
 <text x="104.4" y="744">oldValue:</text>
-<text x="566.4" y="744">│</text>
+<text x="574.8" y="744">│</text>
 <text x="12" y="760">│</text>
 <text x="62.4" y="760">└</text>
 <text x="79.2" y="760">if</text>
@@ -197,7 +198,7 @@
 <text x="255.6" y="760">map.operate(key,</text>
 <text x="398.4" y="760">null,</text>
 <text x="448.8" y="760">REMOVE)</text>
-<text x="566.4" y="760">│</text>
+<text x="574.8" y="760">│</text>
 <text x="12" y="776">│</text>
 <text x="238.8" y="776">←</text>
 <text x="255.6" y="776">原为</text>
@@ -216,7 +217,7 @@
 <text x="255.6" y="808">原为</text>
 <text x="297.6" y="808">UPDATE:</text>
 <text x="364.8" y="808">恢复旧值</text>
-<text x="583.2" y="808">│</text>
+<text x="574.8" y="808">│</text>
 <text x="12" y="824">│</text>
 <text x="37.2" y="824">4.</text>
 <text x="62.4" y="824">从</text>

@@ -319,6 +319,14 @@ class PlanTreeNamingTest(unittest.TestCase):
         self.topic("diagram-upgrade", "design.md", "plan.md")
         self.assertEqual(self.details(), [])
 
+    def test_readme_in_a_topic_passes(self):
+        self.topic("diagram-upgrade", "README.md", "plan.md")
+        self.assertEqual(self.details(), [])
+
+    def test_a_camel_case_document_name_is_reported(self):
+        self.topic("diagram-upgrade", "Readme.md", "plan.md")
+        self.assertTrue(any("语义名" in detail for detail in self.details()))
+
     def test_absent_plan_root_is_not_an_error(self):
         self.assertEqual(self.details(), [])
 

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" width="570" height="360" viewBox="0 0 570 360">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="553" height="360" viewBox="0 0 553 360">
 <desc>Generated from the manuscript figure: one text run per uninterrupted string.</desc>
 <g font-family="'DejaVu Sans Mono', 'Droid Sans Fallback', monospace" font-size="13" fill="#1f2328">
 <text x="12" y="24">┌─────────────────────────────────────────────────────────────┐</text>
 <text x="12" y="40">│</text>
 <text x="180" y="40">SessionLocal</text>
-<text x="541.2" y="40">│</text>
+<text x="532.8" y="40">│</text>
 <text x="12" y="56">│</text>
 <text x="37.2" y="56">implements</text>
 <text x="129.6" y="56">TransactionStore.RollbackListener</text>
@@ -19,30 +19,28 @@
 <text x="12" y="120">│</text>
 <text x="37.2" y="120">│</text>
 <text x="62.4" y="120">Transaction</text>
-<text x="196.8" y="120">│</text>
-<text x="238.8" y="120">│</text>
-<text x="264" y="120">queryCache</text>
-<text x="524.4" y="120">│</text>
-<text x="541.2" y="120">│</text>
+<text x="188.4" y="120">│</text>
+<text x="230.4" y="120">│</text>
+<text x="255.6" y="120">queryCache</text>
+<text x="516" y="120">│</text>
+<text x="532.8" y="120">│</text>
 <text x="12" y="136">│</text>
-<text x="37.2" y="136">│</text>
-<text x="62.4" y="136">(来自</text>
-<text x="112.8" y="136">Transaction</text>
-<text x="213.6" y="136">│</text>
-<text x="255.6" y="136">│</text>
-<text x="280.8" y="136">┌</text>
-<text x="297.6" y="136">sql</text>
-<text x="331.2" y="136">-&gt;</text>
-<text x="356.4" y="136">Command</text>
-<text x="524.4" y="136">│</text>
-<text x="541.2" y="136">│</text>
+<text x="37.2" y="136">│(来自</text>
+<text x="96" y="136">Transaction│</text>
+<text x="230.4" y="136">│</text>
+<text x="255.6" y="136">┌</text>
+<text x="272.4" y="136">sql</text>
+<text x="306" y="136">-&gt;</text>
+<text x="331.2" y="136">Command</text>
+<text x="516" y="136">│</text>
+<text x="532.8" y="136">│</text>
 <text x="12" y="152">│</text>
 <text x="37.2" y="152">│</text>
 <text x="70.8" y="152">Store)</text>
-<text x="196.8" y="152">│</text>
-<text x="238.8" y="152">│</text>
-<text x="264" y="152">└</text>
-<text x="280.8" y="152">...</text>
+<text x="188.4" y="152">│</text>
+<text x="230.4" y="152">│</text>
+<text x="255.6" y="152">└</text>
+<text x="272.4" y="152">...</text>
 <text x="516" y="152">│</text>
 <text x="532.8" y="152">│</text>
 <text x="12" y="168">│</text>
@@ -82,7 +80,7 @@
 <text x="12" y="264">│</text>
 <text x="37.2" y="264">State</text>
 <text x="87.6" y="264">Machine:</text>
-<text x="541.2" y="264">│</text>
+<text x="532.8" y="264">│</text>
 <text x="12" y="280">│</text>
 <text x="37.2" y="280">INIT</text>
 <text x="79.2" y="280">→</text>
@@ -91,7 +89,7 @@
 <text x="180" y="280">BLOCKED</text>
 <text x="247.2" y="280">(wait</text>
 <text x="297.6" y="280">lock)</text>
-<text x="541.2" y="280">│</text>
+<text x="532.8" y="280">│</text>
 <text x="12" y="296">│</text>
 <text x="171.6" y="296">→</text>
 <text x="188.4" y="296">SLEEP</text>
@@ -101,14 +99,14 @@
 <text x="364.8" y="296">...</text>
 <text x="398.4" y="296">→</text>
 <text x="415.2" y="296">CLOSED</text>
-<text x="541.2" y="296">│</text>
+<text x="532.8" y="296">│</text>
 <text x="12" y="312">│</text>
 <text x="171.6" y="312">→</text>
 <text x="188.4" y="312">THROTTLED</text>
-<text x="549.6" y="312">│</text>
+<text x="532.8" y="312">│</text>
 <text x="12" y="328">│</text>
 <text x="171.6" y="328">→</text>
 <text x="188.4" y="328">SUSPENDED</text>
-<text x="549.6" y="328">│</text>
+<text x="532.8" y="328">│</text>
 <text x="12" y="344">└─────────────────────────────────────────────────────────────┘</text>
 </g></svg>

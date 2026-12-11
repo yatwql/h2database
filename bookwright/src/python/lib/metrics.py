@@ -78,8 +78,9 @@ def manuscript(path: str) -> dict:
     out["list_items"] = sum(1 for i, raw in enumerate(lines) if not mask[i] and LIST_RE.match(raw))
 
     ref_re = _mdutil.source_ref_re(tuple(_config.source_suffixes()))
-    out["figures"] = len(_mdutil.FIGURE_LINE_RE.findall(text))
-    out["figures"] += len(_mdutil.FIGURE_LINE_UNBOLD_RE.findall(text))
+    figures = _mdutil.figure_shapes()
+    out["figures"] = len(figures["line"].findall(text))
+    out["figures"] += len(figures["line_unbold"].findall(text))
     out["coords"] = len(ref_re.findall(text))
     out["symbols"] = len(_mdutil.SYMBOL_RE.findall(text))
     out["classes"] = len(_mdutil.CLASS_RE.findall(text))
@@ -89,7 +90,7 @@ def manuscript(path: str) -> dict:
 
     prose_text = "\n".join(lines[i] for i in prose)
     out["prose_chars"] = len(prose_text.replace(" ", ""))
-    sentences = [part for part in _mdutil.SENTENCE_RE.split(prose_text) if len(part.strip()) > 1]
+    sentences = [part for part in _mdutil.sentence_re().split(prose_text) if len(part.strip()) > 1]
     out["sentences"] = len(sentences)
 
     paragraphs: list[str] = []
@@ -157,6 +158,7 @@ def _chapter_rows(lines: list[str], mask: list[bool], ref_re) -> list[dict]:
     """Per chapter (H1 `第N章 …`): lines, prose lines, coords, symbols, figures, CJK."""
     rows: list[dict] = []
     current: dict | None = None
+    figure_line = _mdutil.figure_shapes()["line"]
     for index, raw in enumerate(lines):
         if not mask[index]:
             heading = HEADING_RE.match(raw)
@@ -180,7 +182,7 @@ def _chapter_rows(lines: list[str], mask: list[bool], ref_re) -> list[dict]:
         current["lines"] += 1
         current["coords"] += len(ref_re.findall(raw))
         current["symbols"] += len(_mdutil.SYMBOL_RE.findall(raw))
-        current["figures"] += len(_mdutil.FIGURE_LINE_RE.findall(raw))
+        current["figures"] += len(figure_line.findall(raw))
         current["cjk"] += len(_mdutil.CJK_RE.findall(raw))
         if raw.strip() and not raw.lstrip().startswith(("#", "|")):
             current["prose"] += 1
@@ -641,7 +643,7 @@ def markdown(path: str) -> dict:
         "table_rows": sum(
             1 for i, raw in enumerate(lines) if not mask[i] and raw.strip().startswith("|")
         ),
-        "figures": len(_mdutil.FIGURE_LINE_RE.findall(text)),
+        "figures": len(_mdutil.figure_shapes()["line"].findall(text)),
         "coords": len(ref_re.findall(text)),
         "symbols": len(_mdutil.SYMBOL_RE.findall(text)),
         "classes": len(_mdutil.CLASS_RE.findall(text)),

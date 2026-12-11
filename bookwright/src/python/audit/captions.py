@@ -39,13 +39,12 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import argparse
 import json
 import os
-import re
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from glob import glob
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
 # Pin stdout to UTF-8 so Chinese terminal output renders correctly on Windows.
 _fsutil.pin_stdout_utf8()
@@ -73,10 +72,6 @@ LEADING_VERBS = tuple(
 # Vague nouns in policy: a caption ending with one passes only when the
 # prefix is long enough to qualify it ("Widget 四层架构" passes).
 VAGUE_TRAILING = tuple(_config.CAPTIONS.get("vague_trailing", ()))
-
-# A single-character marker the figure caption regex uses; kept as a constant
-# so it isn't accidentally inlined and divergent.
-FIG_RE = _mdutil.FIGURE_CAPTION_RE
 
 
 # Presets (min_chars / max_chars / fail_at) come from policy with safe defaults.
@@ -135,21 +130,43 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
     return None, ""
 
 
-PARENTHETICAL_RE = re.compile(r"^[（(][^（()）]*[）)]$")
+# Caption and drawing have to name the same thing; the rule itself is
+# `lib.write_checks`'s, because a rewrite has to be able to ask it *before* the caption is
+# written (`lib/write_checks.write_checked`). These two names stay on this module: the
+# gate's readers and its tests ask for them here, and re-exporting beats a second copy.
+topic_thresholds = write_checks.topic_limits
+topic_tokens = write_checks.topic_tokens
+section_heading = write_checks.section_heading
+
+
+def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
+    """Captions whose words belong to a figure other than the one beside them.
+
+    `write_checks.topic_drifts` decides (its docstring is the three-reading rule); this
+    function only restates a drift as the violation this gate reports, so the same drift is
+    refused before a write and judged red after one.
+    """
+    return [
+        Violation(
+            file=path,
+            line=drift.line,
+            fig_id=drift.fig_id,
+            title=drift.title,
+            kind="TOPIC",
+            suggestion=drift.message,
+        )
+        for drift in write_checks.topic_drifts(lines, limits)
+    ]
 
 
 def trailing_text(raw: str) -> str:
     """The prose a caption line carries after its closing bold, '' when there is none.
 
-    A caption line is the caption and nothing else: text written after the closing `**`
-    is part of the line a reader sees but outside the span every caption reader keys on,
-    so it is invisible to the length and verb checks and to the figure audits.
+    `lib.write_checks` decides it: a caption line is the caption and nothing else, text
+    written after the closing `**` is outside the span every caption reader keys on, and a
+    rewrite that derives a caption has to give the same answer before it proposes one.
     """
-    match = FIG_RE.match(raw.rstrip("\n"))
-    text = ((match.groups()[-1] if match else "") or "").strip()
-    if text and PARENTHETICAL_RE.match(text):
-        return ""  # （字段与访问器见 …）belongs to the caption; a sentence does not
-    return text
+    return write_checks.caption_trailing(raw)
 
 
 def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
@@ -172,10 +189,11 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
             print(f"warning: cannot read {path}: {exc}", file=sys.stderr)
             continue
         in_fence = _mdutil.fence_mask(lines)
+        caption_re = _mdutil.figure_shapes()["caption"]
         for idx, raw in enumerate(lines):
             if in_fence[idx]:
                 continue
-            m = FIG_RE.match(raw.rstrip("\n"))
+            m = caption_re.match(raw.rstrip("\n"))
             if not m:
                 continue
             fig_id, title = m.group(1), m.group(2)
@@ -207,13 +225,14 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
                         suggestion=hint,
                     )
                 )
+        out.extend(topic_violations(path, lines))
     return out
 
 
 def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     """Print a human-readable report; return total count."""
     by_file: dict[str, list[Violation]] = {}
-    counts = {"NO_VERB": 0, "TOO_SHORT": 0, "TOO_LONG": 0, "VAGUE": 0}
+    counts = {"NO_VERB": 0, "TOO_SHORT": 0, "TOO_LONG": 0, "VAGUE": 0, "TOPIC": 0}
     for v in violations:
         by_file.setdefault(v.file, []).append(v)
         counts[v.kind] = counts.get(v.kind, 0) + 1
@@ -236,7 +255,7 @@ def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     print()
     print("---")
     print("按类型汇总：")
-    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG"):
+    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG", "TOPIC"):
         print(f"  {k:<10}: {counts[k]:>4}")
     print(f"  {'TOTAL':<10}: {total:>4}")
     return total
@@ -342,9 +361,7 @@ def main(argv: list[str]) -> int:
         return _diff_report(args, violations)
 
     new, stale = _baseline.split("captions", keys)
-    violations = [
-        v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new
-    ]
+    violations = [v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new]
     total = render_report(violations, threshold)
     if stale:
         print(f"  基线中有 {len(stale)} 项已不再出现（可用 --update-baseline 收缩）")

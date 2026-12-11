@@ -11,6 +11,7 @@ import json
 import os
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from _cases import FixtureCase
 
@@ -26,6 +27,19 @@ class BaselineInventoryTest(FixtureCase):
     def put(self, name, payload):
         with open(os.path.join(self.baselines(), name), "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
+
+    def trim(self, module, known):
+        """The module seeing a two-row registry and no fallback table.
+
+        The fixture book records only the baselines a case writes, so the real 27-row
+        registry would report every other file as missing; the fallback table is
+        emptied too because its fixture rows name files this book does not keep.
+        """
+        return mock.patch.multiple(
+            module,
+            KNOWN=known,
+            configured_files=lambda: {},
+        )
 
     def test_each_shape_is_counted_the_way_it_is_stored(self):
         self.put("captions.json", {"updated": "2026-01-01", "accepted": ["a", "b"]})
@@ -97,14 +111,16 @@ class BaselineInventoryTest(FixtureCase):
         self.assertTrue(any("empty" in problem for problem in module.problems(module.rows())))
 
     def test_check_exits_non_zero_only_when_something_is_wrong(self):
-        self.put("captions.json", {"accepted": ["a"]})
         module = self.module("baselines")
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(module.main([]), 0)
-            self.assertEqual(module.main(["--check"]), 0)
-        self.put("captions.json", {"accepted": []})
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(module.main(["--check"]), 1)
+        known = {"captions.json": ("audit/captions.py", "图注质量存量")}
+        with self.trim(module, known):
+            self.put("captions.json", {"accepted": ["a"]})
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(module.main([]), 0)
+                self.assertEqual(module.main(["--check"]), 0)
+            self.put("captions.json", {"accepted": []})
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(module.main(["--check"]), 1)
 
     def test_json_mode_emits_the_same_rows(self):
         self.put("coverage.json", {"files": {"x.py": 100.0}})
@@ -143,6 +159,132 @@ class BaselineInventoryTest(FixtureCase):
         module = self.module("baselines")
         rows = module.rows()
         self.assertIn("无法读取", rows[0]["problem"])
+
+    def test_two_files_claiming_one_reading_are_reported(self):
+        # the ambiguity this assertion exists for: two files both saying `readability`,
+        # so a diff or a reviewer cannot tell which measurement moved
+        self.put("readability.json", {"gate": "readability", "kind": "counts", "files": {"a": 1}})
+        self.put("box-alignment.json", {"gate": "readability", "kind": "counts", "files": {"a": 1}})
+        module = self.module("baselines")
+        found = module.reading_problems(module.rows())
+        self.assertEqual(len(found), 1)
+        self.assertIn("box-alignment.json", found[0])
+        self.assertIn("readability.json", found[0])
+        self.assertIn("gate.reading", found[0])
+
+    def test_the_two_readings_of_one_gate_are_told_apart(self):
+        self.put(
+            "readability.json",
+            {"gate": "readability.warnings", "kind": "counts", "files": {"a": 1}},
+        )
+        self.put(
+            "box-alignment.json",
+            {"gate": "readability.edge_alignment", "kind": "counts", "files": {"a": 1}},
+        )
+        module = self.module("baselines")
+        self.assertEqual(module.reading_problems(module.rows()), [])
+
+    def test_a_registered_reader_that_is_gone_is_reported(self):
+        module = self.module("baselines")
+        with mock.patch.dict(
+            module.KNOWN, {"ghost.json": ("audit/nowhere.py", "未实现")}, clear=True
+        ):
+            found = module.reader_problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("不存在", found[0])
+        self.assertIn("audit/nowhere.py", found[0])
+
+    def test_a_reader_that_never_names_the_file_is_reported(self):
+        # the row's sentence about what a file records is not evidence that any code
+        # reads it: the named module has to name this baseline somewhere
+        module = self.module("baselines")
+        known = {"ghost.json": ("audit/balance.py", "一个没人的账本")}
+        with mock.patch.dict(module.KNOWN, known, clear=True):
+            found = module.reader_problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("并不读它", found[0])
+
+    def test_a_reader_that_names_its_file_passes(self):
+        module = self.module("baselines")
+        with mock.patch.dict(
+            module.KNOWN, {"captions.json": ("audit/captions.py", "图注")}, clear=True
+        ):
+            self.assertEqual(module.reader_problems(), [])
+
+    def test_a_file_outside_the_registry_is_reported(self):
+        self.put("mystery.json", {"accepted": ["x"]})
+        module = self.module("baselines")
+        with mock.patch.dict(module.KNOWN, {}, clear=True):
+            found = module.catalog_problems(self.baselines())
+        self.assertEqual(len(found), 1)
+        self.assertIn("mystery.json", found[0])
+        self.assertIn("没登记", found[0])
+
+    def test_a_registered_file_that_is_gone_is_reported(self):
+        module = self.module("baselines")
+        known = {"captions.json": ("audit/captions.py", "图注")}
+        with mock.patch.dict(module.KNOWN, known, clear=True):
+            found = module.catalog_problems(self.baselines())
+        self.assertEqual(len(found), 1)
+        self.assertIn("没有这个文件", found[0])
+
+    def test_a_legacy_registry_name_needs_no_file(self):
+        # an old filename was renamed; the row stays so a reader knows what it was
+        module = self.module("baselines")
+        known = {"old-baseline.json": ("audit/captions.py", "旧名")}
+        with mock.patch.dict(module.KNOWN, known, clear=True):
+            self.assertEqual(module.catalog_problems(self.baselines()), [])
+
+    def test_a_fallback_entry_pointing_at_no_file_is_reported(self):
+        module = self.module("baselines")
+        with mock.patch.object(module, "configured_files", lambda: {"ghost": "ghost.json"}):
+            found = module.fallback_problems(self.baselines())
+        self.assertEqual(len(found), 1)
+        self.assertIn("base.json [baselines].ghost", found[0])
+        self.assertIn("ghost.json", found[0])
+
+    def test_a_fallback_entry_naming_a_file_that_exists_passes(self):
+        self.put("ghost.json", {"accepted": ["x"]})
+        module = self.module("baselines")
+        with mock.patch.object(module, "configured_files", lambda: {"ghost": "ghost.json"}):
+            self.assertEqual(module.fallback_problems(self.baselines()), [])
+
+    def test_the_overlap_report_names_both_files_and_directions(self):
+        text = "\n".join(self.module("baselines").overlap_lines())
+        self.assertIn("content-volume.json", text)
+        self.assertIn("stability.json", text)
+        self.assertIn("下限", text)
+        self.assertIn("容差带", text)
+        self.assertIn("不合并", text)
+
+    def test_a_file_that_records_no_gate_is_not_a_duplicate(self):
+        # nothing to collide with: whether a file should name a gate at all is a
+        # different question from whether one reading is claimed twice
+        self.put("captions.json", {"accepted": ["a"]})
+        self.put("claims.json", {"accepted": ["a"]})
+        module = self.module("baselines")
+        self.assertEqual(module.reading_problems(module.rows()), [])
+
+    def test_the_overlap_report_never_fails_the_check(self):
+        # redundant recordings stay visible; the check still passes, because each
+        # ratchet answers a question the other cannot
+        module = self.module("baselines")
+        known = {
+            "content-volume.json": ("audit/content_volume.py", "篇幅下限"),
+            "stability.json": ("audit/stability.py", "产物形状容差带"),
+        }
+        self.put(
+            "content-volume.json",
+            {"gate": "content_volume", "manuscript": {"files": {"a.md": {}}}},
+        )
+        self.put(
+            "stability.json",
+            {"gate": "stability", "artifacts": {"pdf": {"pages": 1}}},
+        )
+        buffer = io.StringIO()
+        with self.trim(module, known), redirect_stdout(buffer):
+            self.assertEqual(module.main(["--check"]), 0)
+        self.assertIn("OVERLAP", buffer.getvalue())
 
 
 if __name__ == "__main__":

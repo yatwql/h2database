@@ -559,6 +559,9 @@ class Config(BookVersions, PathPlan):
             self.reports_dir(),
             self.cache_dir(),
             self.tmp_dir(),
+            # the tree's own scratch: a session artifact (`data/tmp/…`) is not a document
+            # the gates judge, and a scratch markdown file must not turn a commit red
+            os.path.join(self.tree_root, "data", "tmp"),
         )
 
     # ---- policy values (read once, shared like the dicts callers patch) -----
@@ -860,6 +863,17 @@ class Config(BookVersions, PathPlan):
     def llm_ingest_prose(self) -> bool:
         """Whether source -> manuscript may use the LLM for prose sections."""
         return bool((self.cfg.get("llm") or {}).get("ingest_prose", False))
+
+    def provenance_required_chapters(self) -> list[str]:
+        """Chapters whose figures must carry a `源：` row: the ratchet, opened per chapter.
+
+        `book.toml [figures].provenance_required` names them. Absent means no chapter has
+        been opened yet, and `audit/figure_facts.py --require-provenance` then reports
+        rather than judges — the list is the whole of the requirement, so tightening the
+        book is one configuration edit per chapter and never a code change.
+        """
+        table = self.book_section("figures")
+        return [str(name) for name in table.get("provenance_required") or []]
 
 
 # ---- the active book -------------------------------------------------------

@@ -30,8 +30,8 @@ review is the narrower statement, because it names what was actually read.
 
 Usage:
   python core/review_merge.py --weakest
-  python core/review_merge.py --chapter ch6-3-query-algorithms.md
-  python core/review_merge.py --chapter ch6-3-query-algorithms.md --review <path>
+  python core/review_merge.py --chapter ch1-topic.md
+  python core/review_merge.py --chapter ch1-topic.md --review <path>
 
 Exit codes: 0 the report was written (an empty merge is a valid answer), 1 nothing could
 be read (the review file is not a review, or no gate printed JSON and the review held no
