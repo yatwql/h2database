@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P2 1 项（**plan-47**，余三个算法章的正文改写）、P3 3 项（**plan-35**、**plan-55** 把校直接成工具与棘轮、**plan-56** 图注与图体同指）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P2 1 项（**plan-47**，余三个算法章的正文改写）、P3 3 项（**plan-35** 表格形状、**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图注与图体同指）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -51,7 +51,7 @@
 **算力**：中——35 张「名→说明」逐张判断，其中 `ch3-packages` 19 张是同一版式；工具链侧没有新代码。
 **状态**：待办。
 
-**现状**：表格 **140 张**、表行 **860 行**，按形状分三列 44、四列以上 35、两列「名→说明」35、坐标索引表 20、两列其他 6。原定的「减到 90 张」不可达：35 张「名→说明」全改也只到 105 张；页数收益约 3 页，且印刷版页数已由 `plan-36` 的版式决策收口；`editorial` 的 `table_density` 下限（tutorial 档 1.5 张/千行）与 `baselines/editorial.json` 的「只升不降」挡在反方向（`ch1-2` 1.59、`ch8` 1.57、`ch9-10` 1.65，各减一张即判红）。
+**现状**：表格 **140 张**、表行 **860 行**，按形状分三列 44、四列以上 35、两列「名→说明」35、坐标索引表 20、两列其他 6。上限不在表数而在两个读数：`editorial` 的 `table_density` 下限（tutorial 档 1.5 张/千行）与 `baselines/editorial.json` 的「只升不降」，`ch1-2` 1.59、`ch8` 1.57、`ch9-10` 1.65，各减一张即判红。
 
 **动作**：判据三选一（并入正文／降为清单／保留）先过 `ch3-packages` 的 19 张（同一版式：`**关键类**:` + `| 类名 | 职责 |`，一个包一张），再按同一判据过其余 16 张（`ch9-10` 6、`ch7` 5、`ch1-2` 2、`ch6-3` 2、`ch8` 1）；坐标索引表与参数矩阵不动；单表行数超 `max_table_rows` 的不属本项，按缺陷另跟。
 
@@ -65,7 +65,7 @@
 **算力**：轻（工具链）——一个 `manuscript/` 下的命令 + 一个每文件棘轮；剩下的存量由同一条命令批量跑。
 **状态**：待办。
 
-**现状**：全书框线列对齐已清零（`readability` 的「墙体错列」读作 0 行），但清零靠的是每轮临时写在 `data/tmp/` 的脚本，每换一章重写一次；没有工具、也没有门禁阻止新图再画歪——该读数只报数、不入棘轮。
+**现状**：该书框线列对齐读数为 0 行（`readability` 的「墙体错列」），但维持这一状态的是写在 `data/tmp/` 下的临时脚本，不在工具链里，换个章就得重写；`readability` 的该读数也因此只报数、不入棘轮，新图再画歪没人拦。
 
 **动作**：把临时驱动提升为 `manuscript/align_boxes.py`：按框顶边定列、整框重排（只动空白、CJK 记 2 列），支持 `--chapter`、`--check`（只报）、`--write`；「格内文字比顶边宽」的围栏跳过并列出，交给 `plan-54` 已定的宽度批法。然后把 `readability` 的该读数接成每文件棘轮（`baselines/` 增一份，只许降），使 `plan-54` 的余量一次跑完、且新图不会再涨。
 
@@ -109,7 +109,7 @@
 #### `plan-6` 图示升级（ASCII → 结构化图）
 **状态**：待办。
 
-**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；试点为 `ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，HTML +2.15%、EPUB +0.76%、标准版 PDF −4.9 KB／850 页、印刷版 +1 页（823），`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
+**现状**：阶段 1–4 的判据齐（`diagrams.py` 计图片型图源、PDF 侧认矢量、EPUB 侧 `IMAGES` 判据＝图片资源数 == 合并稿图片引用数）；试点为 `ch7` 四张（图 7-5、7-8、7-11、7-75）以资产形态入书，`--check` 逐字节一致，三个出口与 `diagrams.py`、`figures.py` 全绿（HTML／EPUB／PDF 的体积与页数读数见 `design.md` §6.5）。未决两条：载体（SVG／位图／布局引擎自绘）与随之而来的验证方式（`verify_pdf` 只认文字层与字体）没定，按画法的铺开规模上限也没定；确定性生成（依赖图、调用链）仍走 ASCII，受 `ascii_max_cols` 与 `diagrams.py` 约束。
 
 **动作**：按 `docs/plan/diagram-upgrade/` 分阶段推进（门禁判据先行 → HTML → PDF → EPUB → 试点），先定载体与画法两条，再定下一批范围；「四项读数不过就停在试点」的判据见 `design.md` §6.5。
 
@@ -156,7 +156,7 @@
 
 **验收**：手稿中没有渲染期不可见的图片引用行；`diagram_form` 切换仍只需改一行；图号重排不再需要改动手稿里的图片行。
 
-**前置**：**与 `plan-43` 同一个 `diagram_form` 决定**——不切 `image` 则本项不排期（收益只是维护面）；切形态时顺序是 `plan-50`（引用外移）→ 整批 `--regenerate` → `plan-43`（版式）。`plan-42` 的 ascii 重写已完成。
+**前置**：**与 `plan-43` 同一个 `diagram_form` 决定**——不切 `image` 则本项不排期（收益只是维护面）；切形态时顺序是 `plan-50`（引用外移）→ 整批 `--regenerate` → `plan-43`（版式）。
 
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
@@ -164,17 +164,17 @@
 
 | 项 | 完成内容 | 证据 |
 | --- | --- | --- |
-| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；strict 档的 66 条属 8–30 字的另一套阈值；`docs/plan/caption-style/` |
+| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；`docs/plan/caption-style/` |
 | plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`），生成器自写 `源：`／`示意：` 行（`lib/_mdfigures.figure_rows`），插删图经 `lib/figurenumbers.py` 重编号并改引用 | `figure_assets`、`figure_facts`、`audit_ascii`、`structure` 全绿；`docs/plan/figure-generation/` |
 | plan-52 | 源码树的内容身份：`lib/_source_digest.py` 取内容 sha256 前 8 位，`status` 显示 `source=<版本>@<digest8>`，`version_consistency` 缺戳只报告 | `versions`／`source_refs`／`architecture` 绿，用例钉住「声明版本不变而内容变了」；`docs/plan/source-identity/` |
 | plan-51 | 表格图就是表格：`table-figure` 是独立状态（`gaps()`／`--decide`／manifest 同口径），现有 8 张（3-17、3-24、3-39、3-53、6-37、6-41、6-71、6-88） | `captions`／`structure`／`content_contract` 全绿；`--regenerate` 不把它改回围栏（用例钉住）；`docs/plan/table-figures/` |
-| plan-49 | 绘图瑕疵：判据换成结构判（`lib/boxgraph.py`：同行配对、顶边须有同列底边），`manuscript/repair_boxes.py` 由整幅图裁决边 | `readability` 的 `accepted` 7 条（3 文件）、退出码 0；`docs/plan/drawing-defects/` |
-| plan-48 | 图引用只剩 `如图 X-M 所示` 一种写法且每张图都有正文引导（`audit/content_contract.py` 的 `REFERENCE_FORM` 读正文视图） | 变体与无引导句都读作 0；`content_contract`／`comprehension`／`style_rules`／`structure` 绿；`docs/plan/figure-refs/` |
+| plan-49 | 绘图瑕疵的结构判：`lib/boxgraph.py` 要求同行配对、顶边须有同列底边，`manuscript/repair_boxes.py` 由整幅图裁决边 | `readability` 的 `accepted` 7 条（3 文件）、退出码 0；`docs/plan/drawing-defects/` |
+| plan-48 | 图引用只有 `如图 X-M 所示` 一种写法，且每张图都有正文引导（`audit/content_contract.py` 的 `REFERENCE_FORM` 读正文视图） | 变体与无引导句都读作 0；`content_contract`／`comprehension`／`style_rules`／`structure` 绿；`docs/plan/figure-refs/` |
 | plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
 | plan-42 | 图的重生成：`owned_fence(caption)` 收在 `lib/_mdfigures.py` 一处，`--regenerate [--target] [--form svg\|ascii]` 两形态共用，出处只认图内已有的 `<!-- 源：… -->` | `figure_assets` 与 `--check` 判绿，56 条相关用例；`docs/plan/asset-pipeline/` |
-| plan-41 | HTML 体积：内联 `<svg>` 不用（PDF +39%）、坐标 1 位小数、三图重画 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
+| plan-41 | HTML 体积：不用内联 `<svg>`（PDF 体积 +39%）、坐标 1 位小数 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
 | plan-45 | 图的内容保真：全书 504 张图 48 有出处、456 示意、未标注 0；附录A 11／ch4-5 6／ch7 16／ch8 37／ch9-10 73 | `figure_facts --require-provenance`、`figure_members --wide --gate` 绿；`docs/plan/figure-provenance/` |
-| plan-54 | ASCII 框线列对齐：全书墙体错列 0 行（11 个文件），纯空白重排为主、无空隙的按宽度批法加宽；`readability` 已接受集合 7 条（3 文件） | `readability` 全书 0；`diagrams`／`content_contract`／`fence_ids`／`diagram_assets` 绿；`docs/plan/ascii-boxes/` |
+| plan-54 | ASCII 框线列对齐：全书墙体错列 0 行（11 个文件）；宽度不足的围栏按宽度批法加宽，标识符不缩写 | `readability` 全书 0；`diagrams`／`content_contract`／`fence_ids`／`diagram_assets` 绿；`docs/plan/ascii-boxes/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

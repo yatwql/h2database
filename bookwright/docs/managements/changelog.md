@@ -11,6 +11,10 @@
 
 ### 新增
 
+- 书目录归属成门禁：`audit/book_layout.py`（`book_layout` 步骤，toolchain 类）按每本书自己的
+  `book.toml [paths]` 判它根下的顶层条目，解析到书根之外的条目不授予白名单；运行日志归树，
+  书目录里出现 `logs/` 一类未声明条目即判红并列出允许集。
+
 - 图注与图体必须同指一张图：`audit/captions.py` 增 `TOPIC` 判据，比图注与本张图体、
   以及相邻两张图体的词语重合（阈值 `[captions] topic_min_overlap` / `topic_margin`），
   图注写给邻图的判红；存量 121 张进该书的 `baselines/captions.json` 只减不增。

@@ -210,6 +210,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 多入口一致 | CLI/TUI/Web 三个渠道共用 `core/actions.py`，`status` 与 `llm-ask` 均可运行 | `src/test/test_llm.py` | P1 |
 | LLM 配置 | provider 路由按 章节>书籍>场景 优先级解析；密钥只读环境变量；默认 mock 离线可跑 | `src/test/test_llm.py`、`data/config/llm_*.json` | P1 |
 | 运行日志 | 日志写 `bookwright/logs/`，按天回滚；级别 `BOOK_LOG_LEVEL` > 配置 > INFO | `src/test/test_logging.py` | P1 |
+| 书目录归属 | 每本书根下的顶层条目都在它自己的 `book.toml [paths]` 里：运行日志归树（`logs/`），树共享的目录用 `../../` 指向；出现未声明的目录或文件即判红，解析到书根之外的 `[paths]` 不授予任何白名单 | `audit/book_layout.py` | P1 |
 | 工具链测试 | 单元 + 集成测试全绿：`make.py test` | `bookwright/src/test/` | P0 |
 
 `structure.py` 默认（`--gate-level p2`）必须达到全部检查通过。

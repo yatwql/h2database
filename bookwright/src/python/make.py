@@ -204,6 +204,7 @@ STEPS: list[Step] = [
     ("architecture", "audit/check_architecture.py", (), "verify"),
     ("llm_policy", "audit/llm_policy.py", (), "verify"),
     ("gate_trace", "audit/gate_trace.py", (), "verify"),
+    ("book_layout", "audit/book_layout.py", (), "verify"),
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
     ("content_contract", "audit/content_contract.py", (), "verify"),
     ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
@@ -268,7 +269,7 @@ STEPS: list[Step] = [
 # architecture gate refuses a step that is in no category or in two.
 CATEGORIES: dict[str, str] = {
     "toolchain": (
-        "architecture,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
+        "architecture,book_layout,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
         "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
         "traces,doc_drift,doc_archive,plan_coverage"
     ),

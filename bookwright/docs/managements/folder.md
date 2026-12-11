@@ -391,6 +391,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
+| `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
 | `test_audit_captions_baseline.py` | Captions gate: JSON output, baseline diff and the failure threshold. |
 | `test_audit_captions_classifier.py` | Tests for the markdown parsers the audits rely on. |
 | `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |
