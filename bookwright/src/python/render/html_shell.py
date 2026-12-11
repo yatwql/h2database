@@ -55,24 +55,20 @@ PRINT_WRAP_CSS = (
 # layout gave it. The size is measured per block by the renderer (`Layout.print_block_fit`)
 # and arrives as an inline custom property, so the screen edition keeps the size and the
 # scrollbar it was designed with and only paper reads it. Nothing here wraps: a listing
-# that does not fit is set in smaller type, never cut in the middle of a word.
+# that does not fit is set in smaller type, never cut in the middle of a word. A table is
+# not fitted at all — it breaks inside a cell instead (see the print block below).
 PRINT_FIT_CSS = (
-    "  /* a listing or a table wider than the printed column prints smaller by itself:\n"
-    "     Chromium scales a whole rendered part when anything inside it overflows, and a\n"
-    "     part is a chapter, so the one block that does not fit is the one that gives. */\n"
-    "  pre[data-print-fit], table[data-print-fit] { font-size: var(--print-fit); }\n"
-    "  /* a fitted table already holds its longest run: breaking inside an identifier\n"
-    "     now would be the defect the fit was for. */\n"
-    "  table[data-print-fit] th, table[data-print-fit] td { overflow-wrap: normal; }\n"
+    "  /* a listing wider than the printed column prints smaller by itself: Chromium\n"
+    "     scales a whole rendered part when anything inside it overflows, and a part is a\n"
+    "     chapter, so the one block that does not fit is the one that gives. */\n"
+    "  pre[data-print-fit] { font-size: var(--print-fit); }\n"
 )
 
-# One printed table cell's fixed horizontal box: the left and right padding below plus
-# the border on each side. It is pixels, not `em`, so it does not shrink with the type —
-# the print fit has to charge it separately from the text (`Layout.print_block_fit`),
-# and the number lives here, beside the rule that sets it, so the two cannot disagree.
+# One printed table cell's fixed horizontal box would sit inside its column's share, but
+# the cells take no fit: they break inside a run instead, so only the padding and the
+# border are left to keep in one place, beside the rule that sets them.
 TABLE_CELL_PAD_X_PX = 12
 TABLE_CELL_BORDER_X_PX = 1
-TABLE_CELL_BOX_PX = 2 * (TABLE_CELL_PAD_X_PX + TABLE_CELL_BORDER_X_PX)
 
 STYLE = r"""
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -334,7 +330,7 @@ pre code { background: none; padding: 0; color: inherit; display: block; }
 
 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
 th, td { border: @TABLE_CELL_BORDER@; padding: 8px @TABLE_CELL_PAD_X@; text-align: left; }
-table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
+table[style*="table-layout:fixed"] th, table[style*="table-layout:fixed"] td { overflow-wrap: anywhere; }  /* fixed columns only */
 th { background: #1565C0; color: white; font-weight: 600; position: sticky; top: 0; }
 tr:nth-child(even) { background: #f9f9f9; }
 tr:hover { background: #eef4fb; }
@@ -417,6 +413,11 @@ li { margin: 0.3em 0; }
      whole and leaves a sheet that carries nothing but its heading and one line.
      A split table repeats its header and never splits a row. */
   pre { page-break-inside: avoid; }
+  /* a table does not widen the sheet: its cells break inside a run, so a path or an
+     identifier that cannot be set on one line takes two lines inside its column share
+     instead of pushing the chapter past the page box. `anywhere` rather than
+     `break-word`: only `anywhere` lowers an auto-layout table's minimum width. */
+  table th, table td { overflow-wrap: anywhere; }
   table { break-inside: auto; page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }

@@ -259,22 +259,25 @@ class PrintStylesheetTest(unittest.TestCase):
             layout.printable_width_px() + 0.5,
         )
 
-    def test_this_book_fits_a_wide_block_instead_of_wrapping_it(self):
-        """The fit is on and the wrap is off, so the delivered sheet carries one rule.
+    def test_this_book_fits_a_listing_and_breaks_a_cell(self):
+        """Each kind of block gives the concession it can afford, and only that one.
 
-        A part is one chapter: a single wide block makes Chromium scale every page of
-        it, so the same book prints its body at a different size per chapter. The block
-        gives instead, and it gives by getting smaller — the wrap would break inside
-        words, which is what 105 of 951 pages showed.
+        A part is one chapter: a single wide block makes Chromium scale every page of it,
+        so the same book prints its body at a different size per chapter. A listing gives
+        by getting smaller — the wrap would break inside words, which is what 105 of 951
+        pages showed. A table cannot be re-columned into a smaller type without shrinking
+        its cells to one character, so it gives by breaking inside a cell: the shares
+        `_mdtable` measured hold the columns, and a path takes two lines inside its own.
         """
         css = _shell.apply_layout(_shell.STYLE)
-        self.assertIn(
-            "pre[data-print-fit], table[data-print-fit] { font-size: var(--print-fit); }", css
-        )
-        self.assertNotIn("white-space: pre-wrap", css)
         printed = css[css.rindex("@media print {") :]
-        self.assertNotIn("overflow-wrap: anywhere", printed)
-        self.assertIn("overflow-wrap: normal", printed)
+        self.assertIn("pre[data-print-fit] { font-size: var(--print-fit); }", css)
+        self.assertNotIn("table[data-print-fit]", css)
+        self.assertNotIn("white-space: pre-wrap", css)
+        # the one rule that breaks inside a word is the table cell's
+        self.assertIn("table th, table td { overflow-wrap: anywhere; }", printed)
+        self.assertEqual(printed.count("overflow-wrap: anywhere"), 1)
+        self.assertNotIn("overflow-wrap: normal", printed)
 
     def test_the_fit_rule_reaches_paper_only(self):
         """A custom property is inert until print reads it: the screen keeps its size."""

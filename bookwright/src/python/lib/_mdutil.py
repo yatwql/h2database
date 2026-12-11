@@ -584,11 +584,16 @@ def split_sentences(text: str) -> list[str]:
     return out
 
 
+def table_row(line: str) -> bool:
+    """Whether one line is a Markdown table row: pipes at both ends."""
+    return bool(TABLE_ROW_RE.match(line))
+
+
 def table_start(lines: list[str], index: int) -> bool:
     """Whether `lines[index]` opens a table: a header row followed by its separator."""
     return (
         0 <= index < len(lines) - 1
-        and bool(TABLE_ROW_RE.match(lines[index]))
+        and table_row(lines[index])
         and bool(TABLE_SEP_RE.match(lines[index + 1]))
     )
 
@@ -821,24 +826,24 @@ def print_width_counts(text: str) -> tuple[int, int]:
     return wide, len(text) - wide
 
 
-def unbreakable_width(text: str) -> int:
-    """The widest run of `text` that has nowhere to break, in columns.
+def widest_run(text: str) -> str:
+    """The run of `text` that has nowhere to break.
 
     A line breaks at whitespace and on either side of an East-Asian character; anything
-    else stays together. That run — not the whole cell — is the width a column really
-    cannot go below, so it is what decides whether a table fits the printed column: the
-    cell's total width measures what it would like, and the tables that need fitting are
-    the ones holding an identifier or a dotted path that cannot be broken.
+    else — an identifier, a dotted path, a URL — stays together. What comes back is that
+    run, so a caller charges it in the face it prints in: a table cell breaks at the
+    cell's dividers and inside a run (`render/html_shell.py` prints cells with
+    `overflow-wrap: anywhere`), so the run is the narrowest the cell can get.
     """
-    widest = run = 0
+    widest = run = ""
     for char in text:
-        if char.isspace():
-            widest, run = max(widest, run), 0
-        elif unicodedata.east_asian_width(char) in ("W", "F"):
-            widest, run = max(widest, run, 2), 0
+        if char.isspace() or unicodedata.east_asian_width(char) in ("W", "F"):
+            if display_width(run) > display_width(widest):
+                widest = run
+            run = "" if char.isspace() else char
         else:
-            run += 1
-    return max(widest, run)
+            run += char
+    return run if display_width(run) > display_width(widest) else widest
 
 
 def heading_lines(lines: list[str]) -> list[tuple[int, int, str]]:

@@ -149,57 +149,52 @@ class TableHtmlTest(unittest.TestCase):
         self.assertIn("<colgroup>", out)
         self.assertEqual(out.count("<col "), 4)
 
-    def test_a_table_with_a_colgroup_is_fitted_by_the_runs_it_cannot_break(self):
-        """A column's share of the column is what a run inside it has to fit in.
+    def test_a_four_column_table_is_shared_by_its_content_not_evenly(self):
+        """The widths follow the cells: a column of counts does not take a quarter.
 
-        The whole cell is not the measure: prose in a cell wraps at its spaces, so only
-        the longest run that has nowhere to break decides whether the table is too wide.
-        The table is charged for what a greedier share would need — here a 37-cell
-        identifier in a 45% column asks for more of the printed column than the body
-        size can give it, so the table is fitted.
+        These are the weights of the widest table in the book (79/79/4/43 columns):
+        two columns of paths, one of hop counts, one of end coordinates. An even split
+        would give the counts a quarter of the column and break every path in two.
+        """
+        columns = [["x" * 79], ["y" * 79], ["跳数"], ["z" * 43]]
+        shares = self.table_module.column_shares(columns, 8, 45)
+        self.assertEqual(shares, [36.0, 36.0, 8.0, 20.0])
+        self.assertAlmostEqual(sum(shares), 100.0, places=1)
+        self.assertLess(shares[2], shares[3])
+        self.assertLess(shares[3], shares[0])
+
+    def test_a_column_the_ceiling_holds_leaves_the_rest_to_the_weights(self):
+        """The ceiling comes first, and the columns still free keep their proportions.
+
+        Without the freeze the capped column would tilt the whole table towards an even
+        split — which is what gave a column of counts a quarter of the page.
+        """
+        columns = [["a" * 60], ["b" * 30], ["c" * 20]]
+        shares = self.table_module.column_shares(columns, 8, 45)
+        self.assertEqual(shares, [45.0, 33.0, 22.0])
+        self.assertAlmostEqual(shares[1] / shares[2], 30 / 20, places=1)
+        self.assertAlmostEqual(sum(shares), 100.0, places=1)
+
+    def test_the_colgroup_carries_the_shares_the_content_asked_for(self):
+        """The numbers in `<colgroup>` are the measured ones, not a browser default.
+
+        `<colgroup>` on its own only hints: the renderer writes `table-layout: fixed`
+        beside it (`render/to_html.py`), and that is what makes these the column widths.
         """
         quality = {"table_fixed_from_cols": 3, "table_col_min_pct": 8, "table_col_max_pct": 45}
+        columns = [["x" * 79], ["y" * 79], ["跳数"], ["z" * 43]]
         with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
-            columns = [
-                ["标识符", "a_very_long_identifier_that_cannot_break", "b"],
-                ["说明", "x", "y"],
-                ["类型", "y", "z"],
-            ]
-            shares = self.table_module.shares_for(columns)
-            cells = self.table_module.fit_cells(columns, shares)
-        self.assertEqual(len(shares), 3)
-        self.assertGreater(cells, 80.0)
+            out = self.table_module.colgroup(columns)
+        widths = [float(width) for width in re.findall(r"width:([\d.]+)%", out)]
+        self.assertEqual(widths, self.table_module.column_shares(columns, 8, 45))
+        self.assertEqual(len(widths), 4)
 
-    def test_a_table_without_a_colgroup_has_no_share_to_be_fitted_against(self):
+    def test_a_table_without_a_colgroup_has_no_share_to_be_held_to(self):
         with mock.patch.object(
             self.table_module._config, "STYLE_POLICY", {"quality": {"table_fixed_from_cols": 5}}
         ):
             self.assertEqual(self.table_module.shares_for([["a"], ["b"], ["c"]]), [])
             self.assertEqual(self.table_module.colgroup([["a"], ["b"], ["c"]]), "")
-
-    def test_a_table_of_short_cells_asks_for_less_than_the_column(self):
-        quality = {"table_fixed_from_cols": 3, "table_col_min_pct": 8, "table_col_max_pct": 45}
-        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
-            columns = [["a", "b"], ["x", "y"], ["z", "w"]]
-            cells = self.table_module.fit_cells(columns, self.table_module.shares_for(columns))
-        self.assertLess(cells, 20.0)
-
-    def test_the_cell_box_is_charged_at_the_share_that_decides_the_fit(self):
-        """Padding and border sit inside a column's share, so the fit has to carry them.
-
-        The widest run is in the column that decides the fit, so that cell's box costs
-        `100 / share` of itself in table width — the same factor the run is scaled by.
-        """
-        quality = {"table_fixed_from_cols": 2, "table_col_min_pct": 8, "table_col_max_pct": 45}
-        with mock.patch.object(self.table_module._config, "STYLE_POLICY", {"quality": quality}):
-            columns = [["x" * 40], ["y"]]
-            shares = self.table_module.shares_for(columns)
-            box = self.table_module.fit_box_px(columns, shares, 26.0)
-        self.assertGreater(shares[0], shares[1])
-        self.assertAlmostEqual(box, 26.0 * 100.0 / shares[0], places=6)
-
-    def test_a_table_with_no_shares_charges_no_box(self):
-        self.assertEqual(self.table_module.fit_box_px([["a"], ["b"]], [], 26.0), 0.0)
 
     def test_the_strategy_is_off_until_a_book_asks_for_it(self):
         # the page count it costs has to be measured by the book before it is switched on

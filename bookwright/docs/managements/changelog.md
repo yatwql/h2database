@@ -11,6 +11,8 @@
 
 ### 新增
 
+- 主菜单的四个写操作（`3`–`6`）确认缺省为 Y：按了那个键已经表过态，提示变 `[Y/n]`，回车即开工；`n` 或 Ctrl+C 仍然是否，`2` 的 LLM 重写提示照旧缺省 N。
+
 - 基线文件自报读数：`gate` 改为 `gate.reading`（`readability.warnings`／`readability.edge_alignment`、`content_contract.figure_refs`／`figure_citations`），写入方同步；`manuscript/baselines.py --check` 增三条断言——名字唯一、点名的读者真的读、目录里没有没人认领的文件；另加一条「同一个量被两个文件记录」的重叠报告（只报不判红）。
 - 图的三句话可派生：`manuscript/figures.py --derive <图号>` 从围栏的 `示意：`／`源：` 行给出图注、引用句、簇桥接句三份草案，每份先用对应门禁的谓词判过再打印；作图侧写声明行时打印同一个建议图注。
 - `ch11-12` 的二十块「本节速览」空壳全部换成本节内容的图，`baselines/placeholders.json` 清空。
@@ -87,6 +89,14 @@
   这道检查作为 `fence_ids` 步骤进内容门禁（`rf-264`）。
 
 ### 修复
+
+- 印刷版的表格不再缩字号，改为在单元格里断行：`render/html_shell.py` 的 `@media print` 给 `th, td` 加
+  `overflow-wrap: anywhere`，`render/to_html.py` 不再给表算 `--print-fit`（清单的按块自缩不变，
+  `lib/_mdtable.py` 的 `fit_cells`／`fit_box_px` 随之删除），列宽份额改为「先按上限冻结、再把低于下限的
+  列抬起来」，`style.json [quality] table_fixed_from_cols` 从 5 回到 3 —— 上次 5 → 3 涨的那 11% 页是
+  等分份额造成的：现在第7章那张 4 列的调用链表份额是 36/36/8/20（原来是 25/25/25/25）、附录 B 的
+  3 列表是 10.5/45/44.5，两张表都落在栏内（`lib/layout.py` 的 `print_text_fit_overflows` 对表格改按
+  最宽不可断段判超宽，`lib/_mdutil.widest_run` 是那一处的唯一读法）；页数是否下降待构建复核（`plan-59` 动作②）。
 
 - 同一判断不再写两份：`align_boxes.nearest()` 只向 `lib/boxgraph.nearest_wall()` 取下标，墙的判断只剩一处；桥接句词表由 `write_checks.bridge_hints` 按 `[clusters].min_figures` 生成，量词与动词各只定义一次，写出侧任何张数下的句子都会被判定读作桥接；`manuscript/figures.py` 的 CLI 按 `check_wiring` 的判据登记为按需工具。
 - 配置登记表跟上搬动后的读者：`toolchain.book_vocabulary` 与 `figures.template_phrases` 指向 `lib/_bookdecl.py`；`audit/asset_orphans.py` 的注释不再声称 `links.py` 有一条它没有的规则（`.svg` 是本门禁自己的范围）。

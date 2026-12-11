@@ -233,31 +233,18 @@ TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
 
 # The print edition fits a block that is wider than the column by setting that block
 # smaller, so the prose around it keeps the size the layout gave it (see
-# `Layout.print_block_fit`). The two sizes below are what a block prints at when it fits:
-# a listing is set at the code size the width budget allows, a table inherits the body.
+# `Layout.print_block_fit`). A listing is set at the code size the width budget allows;
+# a table does not take a fit at all: its cells break inside a run and its columns are
+# the shares `_mdtable` measured, so the table narrows itself instead of printing small.
 LAYOUT, _layout_problems = _layout.Layout.from_mapping(_config.THRESHOLDS)
 FIT_BLOCKS = bool(_layout.print_knob(_config.THRESHOLDS, "layout_print_fit_blocks"))
 PRINT_LISTING_PX = LAYOUT.print_code_px(int(_config.THRESHOLDS.get("ascii_max_cols", 100)))
-# a table cell's fixed horizontal box (padding and border), charged per column by the fit
-PRINT_CELL_BOX_PX = html_shell.TABLE_CELL_BOX_PX
 
 # The blocks that did not fit even at the readable floor: a fit cannot be honoured
 # without dropping below `layout_print_code_min_px`, so each is printed at the floor and
 # listed here. Clamping is the best a block can do on its own — refusing the fit would
 # scale the whole chapter instead — but it is not silent.
 FIT_AT_FLOOR: list[str] = []
-
-
-def _print_fit(cells: float, size_px: float, box_px: float = 0.0) -> float | None:
-    """The size a table has to print at to stay inside the column, or `None`.
-
-    `None` is the answer for every block that fits, and for every block of a book that
-    did not ask for fitting — an untouched block keeps the size the stylesheet gives it.
-    The table's `cells` come from `_mdtable.fit_cells`, which already counts both faces,
-    so the mono advance is the right per-cell width here; `box_px` is the cell padding and
-    border the stylesheet adds, which the type size does not scale.
-    """
-    return LAYOUT.print_block_fit(cells, size_px, box_px) if FIT_BLOCKS else None
 
 
 def _print_fit_text(text: str, size_px: float) -> float | None:
@@ -309,26 +296,6 @@ def _table_cells(row: str) -> list[str]:
     return _mdutil.table_cells(row)
 
 
-def _table_fit(columns: list[list[str]], shares: list[float]) -> tuple[float | None, str]:
-    """The print size this table needs, and the line naming a block the floor clamped.
-
-    A table with no colgroup has no share to check a printed one against, so it keeps the
-    layout the browser gives it; one with shares is fitted by the same rule a listing is,
-    and the width comes from the runs its columns cannot break, plus the fixed padding
-    and border each of those columns spends.
-    """
-    if not shares or not FIT_BLOCKS:
-        return None, ""
-    cells = _mdtable.fit_cells(columns, shares)
-    box = _mdtable.fit_box_px(columns, shares, PRINT_CELL_BOX_PX)
-    size = LAYOUT.body_size_px()
-    fit = _print_fit(cells, size, box)
-    em = cells * LAYOUT.print_mono_advance
-    if fit is None or not LAYOUT.print_fit_overflows(em, size, box):
-        return fit, ""
-    return fit, f"表格（{len(columns)} 列，{fit:g}px）"
-
-
 def _table_html(rows: list[str]) -> str:
     """A markdown table: header from the first row, alignment from the separator.
 
@@ -348,23 +315,17 @@ def _table_html(rows: list[str]) -> str:
         return f"<{tag}{style}>{md_to_html(text)}</{tag}>"
 
     # the width strategy comes from the content itself: a table of 2 columns is a
-    # key/value pair and needs none, a 5-column one is where the squeezing happens
+    # key/value pair and needs none, a table with more columns is where the squeezing
+    # happens. The shares go into the colgroup, and `table-layout:fixed` is what makes
+    # the browser use them as the column widths; a cell that still does not fit breaks
+    # inside its run (`render/html_shell.py`) rather than widening the sheet.
     body = [_table_cells(row) for row in rows[2:]]
     columns = [
         [header[index]] + [row[index] for row in body if index < len(row)]
         for index in range(len(header))
     ]
-    shares = _mdtable.shares_for(columns)
     colgroup = _mdtable.colgroup(columns)
-    fit, clamped = _table_fit(columns, shares)
-    if clamped:
-        _note_fit_at_floor(clamped)
-    declarations = ["table-layout:fixed"] if colgroup else []
-    if fit is not None:
-        declarations.append(_fit_declaration(fit))
-    style = "; ".join(declarations)
-    attributes = f' style="{style}"' if style else ""
-    attributes += " data-print-fit" if fit is not None else ""
+    attributes = ' style="table-layout:fixed"' if colgroup else ""
     out = [f"<table{attributes}>\n{colgroup}\n<thead><tr>"]
     out += [render_cell("th", text, index) for index, text in enumerate(header)]
     out.append("</tr></thead>\n<tbody>\n")
@@ -595,7 +556,6 @@ def _render_settings() -> dict:
         "print_fit_body_px": LAYOUT.body_size_px(),
         "print_fit_advance": LAYOUT.print_mono_advance,
         "print_fit_floor_px": LAYOUT.print_code_min_px,
-        "print_fit_cell_box_px": PRINT_CELL_BOX_PX,
     }
 
 

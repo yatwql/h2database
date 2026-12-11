@@ -498,7 +498,19 @@ class Layout:
         return self.print_fit_for_em(self.print_text_em(text), size_px, box_px)
 
     def print_text_fit_overflows(self, text: str, size_px: float, box_px: float = 0.0) -> bool:
-        """Whether `text` is still wider than the column at the readable floor."""
+        """Whether `text` is still wider than the column at the readable floor.
+
+        A table row is not judged as one line: it breaks at its cell dividers and inside a
+        cell (`render/html_shell.py` prints cells with `overflow-wrap: anywhere`), so what
+        can still leave the column is one run — an identifier or a path. A table takes no
+        print fit either, so the question for it is whether that run fits at the size the
+        table prints at, not at the floor the fit could shrink to. Everything else — a
+        listing, a drawing — is measured line for line, because a listing is printed as it
+        was written.
+        """
+        if _mdutil.table_row(text):
+            run = self.print_text_em(_mdutil.widest_run(text))
+            return self.print_fit_for_em(run, size_px, box_px) is not None
         return self.print_fit_overflows(self.print_text_em(text), size_px, box_px)
 
     def print_text_em(self, text: str) -> float:
@@ -506,7 +518,7 @@ class Layout:
 
         One em per wide glyph (box drawing, arrow, block, ideograph) and
         `print_mono_advance` per ASCII one; the classification is `_mdutil`'s, so the
-        renderer and the table fit charge a diagram by one rule.
+        renderer and the overflow judge charge a diagram by one rule.
         """
         wide, narrow = _mdutil.print_width_counts(text)
         return float(wide) + narrow * self._print_advance()

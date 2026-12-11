@@ -470,6 +470,27 @@ class PrintColumnTest(unittest.TestCase):
         self.assertFalse(layout.print_fit_overflows(10, 16))
         self.assertFalse(layout.print_fit_overflows(10_000, 6))
 
+    def test_a_table_row_is_judged_by_the_run_it_cannot_break(self):
+        """A row breaks at its dividers and inside a cell, so the row is not what overflows.
+
+        The printed sheet sets table cells with `overflow-wrap: anywhere`
+        (`render/html_shell.py`), so a row of paths is as narrow as its one longest run.
+        Charging the whole row would keep naming a table the sheet has already brought
+        inside the column, and the reading would stay blind to the real trigger.
+        """
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        path = "`org/h2/expression/IntervalOperation.java:199`"
+        row = "| " + " | ".join([path] * 3) + " |"
+        # the three paths together are wider than the column, and each one is not
+        self.assertGreater(layout.print_text_em(row) * 16, layout.print_column())
+        self.assertLess(layout.print_text_em(path) * 16, layout.print_column())
+        self.assertFalse(layout.print_text_fit_overflows(row, 16))
+
+    def test_a_table_cell_holding_a_run_wider_than_the_column_still_overflows(self):
+        """A single run has nowhere to break, and that is the table that must be redrawn."""
+        layout = Layout.from_mapping({"layout_print_code_min_px": 6})[0]
+        self.assertTrue(layout.print_text_fit_overflows(f"| 入口 | {'x' * 100} |", 16))
+
     def test_the_floor_is_the_one_base_json_and_the_layout_file_agree_on(self):
         """One default: the key is read from `base.json [toolchain]`, and the packaged
         layout file ships the same number instead of a second copy in the code."""
