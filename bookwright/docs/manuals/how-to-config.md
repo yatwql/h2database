@@ -1,7 +1,7 @@
 # 配置指南
 
 > 维度：**配置——改哪个文件、改了生效在哪里、改错会怎样**
-> 软件：bookwright — 源码分析成书工具 v0.8
+> 软件：bookwright — 源码分析成书工具 v0.9-dev
 
 所有可调项都在 `bookwright/data/` 下的配置文件里，程序只通过配置取值，改配置不需要改代码。
 配置分**两种身份**，这是本文的主轴：
@@ -369,7 +369,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `pdf_leading_ratio_min` / `_max` | `1.15` / `1.75` | 正文行距 ÷ 字号的区间（`DENSITY`） | 版式调完先看这项 |
 | `content_floor_ratio` | `0.95` | 正文内容量相对基线的下限 | 与 `[baselines].content_volume` 配套 |
 | `content_profile` | `baseline` | 内容量以哪一档口径比对 | 换档等于换一把尺子，先重记基线 |
-| `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.85` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
+| `pdf_page_ratio` / `epub_size_ratio` | `0.9` / `0.9-dev5` | 页数与体积相对基线的比例下限 | 只报不判还是判红，看各门禁的级别 |
 | `ascii_max_cols` | `100` | ASCII 图宽度上限（CJK 记 2 列） | 超宽即失败（`audit/diagrams.py`） |
 | `pdf_part_scale_min` | `0.95` | 一个 chapter part 在交付 PDF 里被印到的最低缩放比例（`audit/pdf_part_scale.py` 读 `state/pdf-part-scale.json`）；低于它又没记在 `books/<书标识>/baselines/pdf-part-scale.json` 里即失败。一条读数只对写它的那一版 PDF 有效：state 里的 `size`/`mtime_ns` 与 `dist/` 里当前文件不符时整条不判并说明原因（`_stages._describes`）；每版还会报「记了 N 页 / 全 M 页 · 未归属 K 页」，K 页是 1:1 印或变换读不出的页，本门禁不判 | 调高要求更多章节重排（表格是唯一会把整章缩下去的元素类）；调低等于放宽已接受的排版缺陷，棘轮不认。缺省只写在打包的 `base.json [toolchain]` 里，代码不留第二份字面量 |
 
@@ -412,7 +412,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `layout_chars_per_line_max` | 阅读区间上限（默认 46）；它同时是 `layout_body_min_ratio` 的参照行宽 |
 | `layout_column_px` | 栏宽覆盖；写 `0`（默认）表示由度量推导，屏幕与纸面同一规则 |
 | `layout_body_px` | 正文字号；写 `0`（默认）表示推导：**可印宽度 ÷ 阅读度量**（可印宽度 = 纸宽 − 2×`layout_print_margin_min_mm`），**向下取整**，所以推导出的栏宽永远不超出纸面；显式写数字则直接生效 |
-| `layout_body_min_ratio` | 正文可读下限（默认 0.8）：推导出的字号不得低于「这张纸按阅读区间**最长**行能给出的字号」的这个比例；它**抬升**字号但不得把栏宽推出纸面，两者冲突时纸面优先，度量诊断会报出那处冲突；显式写了 `layout_column_px` 的布局不套用它 |
+| `layout_body_min_ratio` | 正文可读下限（默认 0.9-dev）：推导出的字号不得低于「这张纸按阅读区间**最长**行能给出的字号」的这个比例；它**抬升**字号但不得把栏宽推出纸面，两者冲突时纸面优先，度量诊断会报出那处冲突；显式写了 `layout_column_px` 的布局不套用它 |
 | `layout_body_min_px` / `layout_body_max_px` | 推导出的正文字号的上下限（默认 14–16px）；先夹进这个区间，再受纸面约束 |
 | `layout_page_size` / `layout_page_margin` | 纸面尺寸与页边距：竖边距用于 `@page`，左右边距由栏宽反推 |
 | `layout_print_margin_min_mm` | 纸面最小左右边距（默认 16mm）；栏宽放不下时裁到它，不侵占页边 |
