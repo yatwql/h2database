@@ -4,9 +4,8 @@
 > 版本：v0.8-dev
 > 定位：本主题的读数出处；动作与验收见同目录的 `plan.md`
 
-**实测**：`audit/readability.py` 的「墙体错列」读数读作 4488 行、917 个框、11 个文件
+**实测**：`audit/readability.py` 的「墙体错列」读数为 0 行、0 个文件
 （`lib/boxgraph.wall_rows`：一个框的顶边定下两列，行内的墙必须站在同一列；CJK 按显示列记）。
-其中 1738 行不含任何宽字符，是纯墙列偏移。
 
 **为什么是这一项而不是 SVG 版式**：本书 `diagram_form = ascii`，交付 HTML 里 `<img>` 为 0，
 字符画就是成品；错位在成品上直接可见。改 SVG 标签的那一项在 ascii 形态下不可见，因此排在 P4。
@@ -14,22 +13,14 @@
 **判据**：按文件记录读数，只许降；`readability` 的 `BOX-DRAWING CLOSURE` 集合不变，
 `diagrams`／`figure_members --wide --gate`／`content_contract`／`captions`／`fence_ids --check` 保持绿。
 
-## 「字比框宽」的逐条批法
+## 「字比框宽」的批法
 
-真实标识符/API 名不缩写，加宽该框顶边；纯散文措辞可缩词。
+真实标识符/API 名不缩写，加宽该框顶边；纯散文措辞可缩词。两种处置都只动框线与措辞，
+图的语义、图注与 `源：`／`省略：` 行不动。
 
-| 文件/围栏 | 放不下的内容 | 需要 vs 可用 | 批法 |
-| --- | --- | --- | --- |
-| ch3 L390 | `setAutoCommit`；`创建 Transaction` | 13 vs 12；17 vs 12 | 加宽该框 +1／+5 |
-| ch3 L1011 | `11-30` | 5 vs 4 | 加宽 +1 |
-| ch3 L1091 | `(commit 1)`；`写入变更到 Chunk`；`定期 Checkpoint` | 10 vs 9；16 vs 14；19 vs 14 | 前两条加宽；第三条缩为「定期 CKPT」 |
-| ch3 L1267 | `COMMITTED` | 9 vs 8 | 加宽 +1 |
-| ch3 L1456 | `Leaf A`…`Leaf D` | 6 vs 5 | 加宽 +1 |
-| ch3 L1505 | `rec2[12,10]` 等坐标 | 11 vs 9 | 加宽 +2 |
-| ch3 L2259 | `Functions`；`调整语法解析路径` | 9 vs 8；16 vs 14 | 前者加宽 +1；后者缩为「调整解析路径」 |
-| ch3 L2370 | `result` | 6 vs 5 | 加宽 +1 |
-| ch6-1 L1986 | `committedValue (已提交)` | 24 vs 21 | 去括号注 `(已提交)`，省 6 格 |
-| ch6-1 L2727 | `SERIALI`／`READ` 等 | 8 vs 7 | 加宽 +1 |
-| ch6-1 L3096 | `currentValue (最新)` | 21 vs 21 边界 | 写成 `currentValue(最新)` |
-
-多栏图（ch3 L390、L2259）加宽会牵动同排邻框，要整排一起调。
+| 情形 | 处置 | 例 |
+| --- | --- | --- |
+| 窄一到两列 | 顶边加宽相应列数 | `setAutoCommit` 需 13 列、框给 12 → 加宽 +1 |
+| 宽出四五列 | 加宽，或把散文措辞缩成同义短词 | `定期 Checkpoint` 需 19 列、框给 14 → 缩为「定期 CKPT」 |
+| 可省的括号注、单位 | 省掉换列宽 | `committedValue (已提交)` 去括号注省 6 格 |
+| 多栏图 | 整排一起调 | 加宽牵动同排邻框，只改一个框会把邻框挤歪 |

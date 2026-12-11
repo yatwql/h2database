@@ -4,12 +4,12 @@
 > 版本：v0.8-dev
 > 定位：本主题的设计论证；动作与验收见 `docs/managements/plan.md`
 
-**实测**：声明版本今天仍是 `2.5.259-SNAPSHOT`，而这棵树的文件已经换过一轮——台账里按旧树记的
-读数（图张数、摘录行区间、各门禁读数）没有一个字跟着变。
+**问题**：声明版本是 `2.5.259-SNAPSHOT`，而这棵树的文件会换——同一个版本串指向两份不同的字节，
+台账里按树记的读数（图张数、摘录行区间、各门禁读数）无从分辨是哪一份。
 
 ## 为什么不认版本号
 
-工具链现在靠*声明*的版本识别被分析的那棵树：`lib/_book_versions.py` 的 `source_version()` 读
+工具链靠*声明*的版本识别被分析的那棵树：`lib/_book_versions.py` 的 `source_version()` 读
 `source-inventory.json` 里的 `source_version`。那是树自己写下的标签，不是树的内容：源码树更新
 而版本号不动时，同一个字符串指向两份不同的文件，台账无从分辨。
 
@@ -27,11 +27,11 @@ git 短号可以当附注给人看，不能进判据。
 得同一个值，改一个被读到的文件就变一个值。
 
 写在哪里只有一处：`ingest/digest.py` 落 `source-inventory.json` 的 `source_digest`。变化判定
-（`lib/_source_state.py`）此后以它为准——现在它比较两份 inventory，只能看见被 digest 记录的字
-段，换个字段为内容身份正是这一步要修的。
+（`lib/_source_state.py`）以它为准，不再比较两份 inventory 里被 digest 记录的那几个字段——
+那几个字段看得见的只是被记录的部分，不是内容本身。
 
 ## 读数怎么带戳
 
 成段的读数与 `status` 统一带 `source=<版本>@<digest 前 8 位>`（如 `source=2.5.259-SNAPSHOT@3f9a1c2e`）。
 树另有 git 仓时，短号作为附注追加（`git:37281d4`），只供人肉对照；缺戳只报告、不判红，
-`version_consistency` 认这枚戳但不因缺它判红——先把戳记起来，再谈红线。
+`version_consistency` 认这枚戳但不因缺它判红。

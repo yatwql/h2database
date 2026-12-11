@@ -10,9 +10,7 @@
 
 判据是「图里点名的标识符在这棵树里存在吗」，由 `src/python/audit/figure_members.py` 判；本文件只回答它判出来的每张图属于哪一类。
 
-源码根是 `book.toml [sources].src_main` 指向的那棵树（被分析项目的入口源码目录，包前缀 `org.h2`），下面的 `file:line` 都相对它书写；`L####` 指手稿里的行号。全书 507 张图（`src/python/audit/figure_members.py` 的图块计数，`src/python/manuscript/figure_provenance.py --report` 的合计数同值），点名校验用的词表取自那棵树下全部 `.java`。
-
-`6-91`、`6-92`、`6-95`、`6-99`、`6-100` 五条的行号此前比手稿实际行号小 7：其中 5 行来自更早的改动，另 2 行是这批改动给 6-83、6-87 补的两条 `示意：` 行（这批改动在 6-83 之后、6-91 之前的其余改动一增一减，净额为 0），所以不能再说它们「与这批改动无关」。这五条的行号现已按手稿逐条重测，与手稿一致。
+源码根是 `book.toml [sources].src_main` 指向的那棵树（被分析项目的入口源码目录，包前缀 `org.h2`），下面的 `file:line` 都相对它书写；`L####` 是图注所在的手稿行号，与手稿逐条对齐——手稿增删行之后，这些行号要跟着重测。全书 507 张图（`src/python/audit/figure_members.py` 的图块计数，`src/python/manuscript/figure_provenance.py --report` 的合计数同值），点名校验用的词表取自那棵树下全部 `.java`。
 
 ## 两个读数
 
@@ -47,7 +45,7 @@
 | appendix-a-case-studies.md | 3 | 8 | 0 | 4 | 15 |
 | **合计** | **58** | **62** | **9** | **4** | **133** |
 
-画错 API 62 张已全部按源码改完；9 张「待判」也已逐张定性（处置栏记「…（已定性）」）。张数按分类计，不因改签而变。张数按分类计，不因改签而变。张数按分类计，不因改签而变。
+画错 API 62 张按源码改完，9 张「待判」也已逐张定性（处置栏记「…（已定性）」）。张数按分类计，改签之后不变。
 
 `appendix-a` 那一行的分母是 15 而不是 18：A-7、A-9、A-18 三张既无点名缺陷也无出处问题，不在本表里，十八张的逐张判据见下一节。
 
@@ -198,7 +196,7 @@
 | 8-11（L526） | 示意/示例 | 伪码变量 | 无 | planItem 是遍历候选计划时的局部变量 |
 | 8-36（L1819） | 示意/示例 | 伪码变量 | 无 | bestCost 是搜索中的局部变量 |
 | 8-45（L2234） | 示意/示例 | 伪码变量 | 无 | planItem 同上 |
-| 8-51（L2543） | 画错 API | 结构错 | 按源码重画（已改）| 签名对不上：真实签名是 getBestPlanItem(SessionLocal s, TableFilter[] filters, int filter, ...) @org/h2/table/TableFilter.java:212，第三个参数名是 filter 而非 filterIndex；嵌套计划用 item.setNestedJoinPlan(...) @org/h2/table/TableFilter.java:265 |
+| 8-51（L2543） | 画错 API | 结构错 | 按源码重画（已改） | 签名对不上：真实签名是 getBestPlanItem(SessionLocal s, TableFilter[] filters, int filter, ...) @org/h2/table/TableFilter.java:212，第三个参数名是 filter 而非 filterIndex；嵌套计划用 item.setNestedJoinPlan(...) @org/h2/table/TableFilter.java:265 |
 | 8-53（L2643） | 示意/示例 | 示例数据 | 无 | IndexConditions 是字段 indexConditions @org/h2/table/TableFilter.java:91 的方框写法（首字母大写） |
 | 8-59（L2925） | 示意/示例 | 示例数据 | 无 | IndexConditions 同上，图内已声明索引名为示例 |
 | 8-97（L4680） | 示意/示例 | 伪码变量 | 无 | conditionsCount 是代价公式里的变量 |
@@ -445,4 +443,3 @@
  ]
 }
 ```
-

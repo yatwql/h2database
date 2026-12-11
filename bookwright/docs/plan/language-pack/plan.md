@@ -1,7 +1,7 @@
 # 第二语种实施计划：语言包与判据解耦
 
 > **状态：待决策的提案**——本文是计划文本，尚未实施；代码、配置、语言包均未改动，是否开工与方法待定后再执行。
-
+>
 > 软件：bookwright — 源码分析成书工具 v0.8-dev
 > 版本：v0.8-dev
 > 定位：**第二语种的动作与判据**——分几个阶段做、每阶段的产物与通过条件、命令与回退。
@@ -26,6 +26,7 @@
 ### 阶段 1：判据取值改造（中文版零行为变化）
 
 #### 动作
+
 1. 判据与渲染的取词改造：`structure.py`、`figures.py`、`captions.py`、`figure_clusters.py`、
    `smart.py`、`readability.py`、`crossrefs.py`、`book_quality.py`、`exercises.py`、
    `style_rules.py`、`lib/_mdutil.py`、`manuscript/cover.py`、`render/to_html.py`（正文起点与
@@ -46,13 +47,14 @@
 ### 阶段 2：schema 冻结与中文包补齐
 
 #### 动作
-1. 在 `data/language/zh.json` 增加 `figures.label`、`figures.citation_template`、
-   `crossref.template`、`prose.script_family` 四个字段，取值与现行硬编码完全一致。
+
+1. 在 `data/language/zh.json` 的 `figures` 段补 `citation_template`，并新增 `crossref.template`、
+   `prose.script_family` 两个字段（`label` / `caption_separator` / `reference_label` 已在）。
 2. 新增语言包完整性检查：第二语种必须显式声明这四个字段，且包文件必须存在；
    中文包可以缺省字段（回退），但“非中文语种的包文件缺失”一律失败。
 3. 确认分工：词表与内容阈值留在 `style.json [captions]`（每语种一本书一份），不进语言包，
    两处不重复同一张词表。
-3. 把"取词 vs 回退"的行为写成用例，钉住"字段缺失不改变结论"。
+4. 把“取词 vs 回退”的行为写成用例，钉住“字段缺失不改变结论”。
 
 **产物**：语言包字段 + 完整性判据 + 用例。
 **命令**：`python bookwright/src/python/make.py check`。
@@ -63,6 +65,7 @@
 ### 阶段 3：第二语种语言包与骨架
 
 #### 动作
+
 1. 新增第二语种语言包，声明全部字段（含 `figures`、`crossref`、`prose`）。
 2. `core/scaffold.py` 按 `--lang` 复制对应语言包（不再固定复制中文包），`code` 与文件名一致；
    目标语种的包不存在时失败，不用中文包顶替。
@@ -76,6 +79,7 @@
 ### 阶段 4：双语等价性判据
 
 #### 动作
+
 1. 新增等价性检查脚本 `audit/bilingual.py`（独立脚本，`--json` + 退出码 0/1/2）：
    章节数、图号集合、术语条目数、索引条目数在两种语言之间逐一相等，不等时指出具体差异项。
    它属 audit 层，不得导入渠道层，也不得写仓库。
@@ -93,6 +97,7 @@
 ### 阶段 5：产物命名与交付验收
 
 #### 动作
+
 1. 第二语种使用独立的 `merged_name`，`dist/` 产物与中文版并列存放。
 2. 检查产物元数据：HTML 的 `lang` 与 EPUB 的 metadata 语言必须等于语言包的 `code`；
    EPUB 侧由 `verify_epub` 直接断言该值（它目前只检查 `language` 字段存在）。

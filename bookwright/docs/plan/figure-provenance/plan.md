@@ -2,24 +2,30 @@
 
 > 软件：bookwright — 源码分析成书工具 v0.8-dev
 > 版本：v0.8-dev
-> 定位：本主题的动作与验收；读数见同目录的 `design.md`
+> 定位：本主题的动作与验收；读数见同目录的 `design.md`，逐图分类见同目录的 `README.md`
 
-- **动作**：生成即写 `源：file:start-end` 与 `省略：`；历史图逐章补，补完开 `--require-provenance`
-- **验收**：补齐章节判绿；新图 100% 自带出处
+## 现状
 
-**现状**：生成路径与 `--regenerate` 都会写 `源：`。全书 496 张图里 4 张有出处、492 张没有；
-`manuscript/figure_provenance.py --propose` 报候选 9 · 多候选 0 · 无候选 483，`--apply` 只写唯一
-候选。候选只从图注、图注上方那一段、图注与围栏之间的导语三处读，所在 `###` 小节不读——小节里
-别的句子的坐标是别的图的（规则与读数见 `design.md`）。按章收紧由 `book.toml
-[figures].provenance_required` 控制，`figure_facts --require-provenance` 只判列出的章，清单为空
-时没有章被判。历史图几乎不出自邻近散文，所以补齐这件事的主体是逐章对照源码写，不是文本挖掘。
+生成路径与 `--regenerate` 都会写 `源：`。带出处的图 48 张、声明为示意的 456 张、未标注 0；
+`manuscript/figure_provenance.py --propose` 报候选 9 · 多候选 0 · 无候选 483，`--apply` 只写唯一候选；
+`audit/figure_members.py --wide --gate` 绿。按章收紧由 `book.toml [figures].provenance_required`
+控制，`figure_facts --require-provenance` 只判列出的章，清单为空时没有章被判。
 
-**阻塞**：逐图读源码补出处的前提是图本身忠实。`appendix-a` 试点 18 张里 12 张无法给出可信
-区间，其中若干图的字段名与方法名在树里根本不存在（`rf-245`）。因此出处补齐暂停在已核过的
-图上（`appendix-a` 6 张、`ch7` 4 张），先由 `audit/figure_members.py` 分出「画的不是本树
-API 的示意/示例」与「画错了的图」，后者重画之后再补出处。
+## 动作
 
-**进展**：图的忠实已收口——`audit/figure_members.py` 判「图里点名的标识符在源码树里是否存在」，
-全书 507 张里点名了树里不存在标识符的只剩 **1** 张（图 7-44 的 `checkCommit`，待按源重画）；其中
-261 张声明为示意（`示意：…`），因为画的是概念、示例数据或跨类时序，本就不渲染某段声明。有出处 48 张。
-剩余图在正文里没有可推的坐标，出处补齐不是文本挖掘能做的，按 `rf-245` 记录在案。
+- 生成即写声明：能渲染出声明区间的写 `源：<file>:<start>-<end>`，跨类的写 `示意：`，删减处写 `省略：`。
+- 历史图的出处逐章对照源码补，补完的章加进 `provenance_required`。
+
+## 验收
+
+- 列进 `provenance_required` 的章在 `figure_facts --require-provenance` 下判绿；
+- 新图 100% 自带 `源：` 或 `示意：`，没有一张跨类示意图挂着 `源：`；
+- `figure_members --wide --gate` 保持绿。
+
+## 阻塞
+
+逐图读源码补出处的前提是图本身忠实。`appendix-a` 的 18 张里 12 张无法给出可信区间，
+其中若干图的字段名与方法名在树里根本不存在。因此出处补齐只发生在已核过点名的图上，
+先由 `audit/figure_members.py` 分出「画的不是本树 API 的示意/示例」与「画错了的图」，
+后者按源重画之后再补出处。剩余图在正文里没有可推的坐标——出处补齐不是文本挖掘能做的，
+按 `rf-245` 记录在案。
