@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- 读者侧棘轮不再是一条已经失效的底线：`baselines/comprehension.json` 改用模块自带的 `comprehension.py --update-baseline` 重记（不手写数字），14 章里 12 章的 19 个数值被抬到实测（`updated` 2026-12-10 → 2026-12-12）。抬超 5 个点的五章：ch1 的 `term_defined_rate` 61.3 → 90.3、ch2 68.6 → 84.6、ch3 的 `first_sentence_rate` 53.3 → 100.0、ch5 的 `excerpt_explained_rate` 0.0 → 100.0、ch7 的 `first_sentence_rate` 55.6 → 100.0；另 ch10 的 `figure_referenced_rate` 97.3 → 100.0 是 rf-324 修好后一直没跟着重记的那一条。记录值就是下限，从这次起改内容不得低于新值（rf-329）。
+
 - 第 3 章与第 7 章剩下 30 个小节各补一句有判断的导语，两章的首句结论率同时到顶：ch3 66.7% → 100.0%（30 节）、ch7 55.6% → 100.0%（45 节），全书 72.3% → 79.0%。ch3 的十节此前以 `**路径**`／`**关键类**` 表头开篇，ch7 的二十节此前以 `源码位置：`、图注、围栏或「下面这段代码」开篇；导语说的是这一节证明什么，不是「本节介绍…」。条目原先担心「补导语会压低 ch7 的段落单一主题率」并未发生：95.1% → 95.3%，导语自成一段、以具体主语开头，既进分子又拉大分母。（rf-312）
 
 - 第 9 章六个在源码里不存在的方法名回到现行实现：`isSaveNeeded()` → `requireStore()`（`MVStore.java:1419`，围栏那一行等号右边就是它的表达式）、`compileChunks()` → `rewriteChunks()`（`FileStore.java:1958`）、`openLayoutMap()` 与 `restoreLayoutMap()` → 布局 map 由 `FileStore.bind()` 建成 `layout = new MVMap<>(…)`（`FileStore.java:281`）、`restoreMetaMap()` → `metaMap = fileStore.start()` 加 `scrubMetaMap()`（`FileStore.java:977`、`MVStore.java:460`）、`updateStoreHeader()` → `writeStoreHeader()`（`RandomAccessStore.java:635`）。同一句里的 `accountForWrittenPage()` 坐标也错了（它在 `Chunk.java:529`，累加 `unsavedMemory` 的是 `registerUnsavedMemory()`），一并按源码重写；围栏行宽逐行不变，`readability` 的框墙错列仍 0 行（rf-330）。
