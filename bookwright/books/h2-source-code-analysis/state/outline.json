@@ -36970,7 +36970,1267 @@
       ]
     },
     {
-      "file": "ch9-10-persistence-locking.md",
+      "file": "ch9-persistence-engine.md",
+      "packages": {
+        "org.h2.store.fs": {
+          "lines": 1345,
+          "files": 8,
+          "summary": "A file system abstraction.",
+          "depends_on": {
+            "org.h2": 2
+          },
+          "failures": [
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 29
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 30
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 34
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 35
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 39
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 40
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 44
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 45
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 49
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 50
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 54
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 55
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 59
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 60
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 64
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 65
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 69
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 70
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 74
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 75
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 79
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 80
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 84
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 85
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 89
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 90
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 94
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 95
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 99
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 100
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 104
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 105
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 109
+            },
+            {
+              "type": "IOException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "line": 110
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 23
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 33
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 42
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 47
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 53
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 54
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 59
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 60
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 65
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 66
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 71
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 76
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 81
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 82
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 87
+            },
+            {
+              "type": "UnsupportedOperationException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBase.java",
+              "line": 88
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 21
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 26
+            },
+            {
+              "type": "IllegalArgumentException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 28
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 35
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 44
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 53
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "line": 67
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePath.java",
+              "line": 226
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePath.java",
+              "line": 239
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePath.java",
+              "line": 256
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePath.java",
+              "line": 264
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePath.java",
+              "line": 284
+            },
+            {
+              "type": "IllegalArgumentException",
+              "mode": "throw",
+              "reason": "Path:",
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "line": 49
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "line": 141
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "line": 146
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "line": 151
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "line": 166
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 263
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 276
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 290
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 305
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 412
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 426
+            },
+            {
+              "type": "EOFException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 430
+            },
+            {
+              "type": "IOException",
+              "mode": "throws",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 443
+            },
+            {
+              "type": "IllegalArgumentException",
+              "mode": "throw",
+              "reason": "",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 471
+            }
+          ],
+          "invariants": [
+            {
+              "kind": "comment",
+              "text": "Create a directory (all required parent directories must already exist). This method is…",
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "line": 77
+            }
+          ],
+          "paths": [
+            {
+              "entry": "canWrite",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 308,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "createDirectory",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 76,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "createFile",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 87,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "createTempFile",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 401,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "delete",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 99,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "exists",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 65,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "getName",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 174,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "getParent",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 122,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "isAbsolute",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 135,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "isDirectory",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 229,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "isRegularFile",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 241,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "lastModified",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 203,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "move",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 151,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "move",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 151,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "moveAtomicReplace",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 162,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "moveAtomicReplace",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 162,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "newDirectoryStream",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 185,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "newInputStream",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 266,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "newOutputStream",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 293,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "open",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 251,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "setReadOnly",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 320,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "size",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 216,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "toRealPath",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 111,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "tryDelete",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 386,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "unwrap",
+              "entry_rel": "org/h2/store/fs/FileUtils.java",
+              "entry_line": 332,
+              "sink": "FilePath.get",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 76,
+              "hops": 1,
+              "broken_at": ""
+            },
+            {
+              "entry": "canWrite",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 195,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "createDirectory",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 202,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "createFile",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 126,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "delete",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 140,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "exists",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 133,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "getName",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 207,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "getParent",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 160,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "isAbsolute",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 181,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "isDirectory",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 167,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "isRegularFile",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 174,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "lastModified",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 188,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "moveTo",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 117,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "newDirectoryStream",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 146,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "newFileChannelOutputStream",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 229,
+              "sink": "Channels.newOutputStream",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 246,
+              "hops": 0,
+              "broken_at": "Channels.newOutputStream"
+            },
+            {
+              "entry": "newInputStream",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 257,
+              "sink": "Channels.newInputStream",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 265,
+              "hops": 0,
+              "broken_at": "Channels.newInputStream"
+            },
+            {
+              "entry": "open",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 248,
+              "sink": "Channels.newInputStream",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 265,
+              "hops": 0,
+              "broken_at": "Channels.newInputStream"
+            },
+            {
+              "entry": "size",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 110,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            },
+            {
+              "entry": "toRealPath",
+              "entry_rel": "org/h2/store/fs/FilePath.java",
+              "entry_line": 153,
+              "sink": "Math.max",
+              "sink_rel": "org/h2/store/fs/FilePath.java",
+              "sink_line": 214,
+              "hops": 0,
+              "broken_at": "Math.max"
+            }
+          ],
+          "key_classes": [
+            {
+              "name": "FileUtils",
+              "lines": 477,
+              "summary": "This utility class contains utility functions that use the file system abstraction.",
+              "public_methods": 29,
+              "rel": "org/h2/store/fs/FileUtils.java",
+              "api": [
+                "canWrite",
+                "createDirectories",
+                "createDirectory",
+                "createFile",
+                "createTempFile",
+                "delete",
+                "deleteRecursive",
+                "exists",
+                "getName",
+                "getParent",
+                "isAbsolute",
+                "isDirectory",
+                "isRegularFile",
+                "lastModified",
+                "modeToOptions",
+                "move",
+                "moveAtomicReplace",
+                "newBufferedReader",
+                "newDirectoryStream",
+                "newInputStream",
+                "newOutputStream",
+                "open",
+                "readFully",
+                "setReadOnly"
+              ],
+              "api_lines": {
+                "canWrite": 317,
+                "createDirectories": 372,
+                "createDirectory": 84,
+                "createFile": 96,
+                "createTempFile": 412,
+                "delete": 108,
+                "deleteRecursive": 352,
+                "exists": 73,
+                "getName": 182,
+                "getParent": 131,
+                "isAbsolute": 143,
+                "isDirectory": 238,
+                "isRegularFile": 248,
+                "lastModified": 213,
+                "modeToOptions": 455,
+                "move": 159,
+                "moveAtomicReplace": 171,
+                "newBufferedReader": 290,
+                "newDirectoryStream": 194,
+                "newInputStream": 276,
+                "newOutputStream": 305,
+                "open": 262,
+                "readFully": 425,
+                "setReadOnly": 329
+              }
+            },
+            {
+              "name": "FilePath",
+              "lines": 353,
+              "summary": "A path to a file.",
+              "public_methods": 28,
+              "rel": "org/h2/store/fs/FilePath.java",
+              "api": [
+                "canWrite",
+                "createDirectory",
+                "createFile",
+                "createTempFile",
+                "delete",
+                "exists",
+                "get",
+                "getName",
+                "getParent",
+                "getPath",
+                "getScheme",
+                "isAbsolute",
+                "isDirectory",
+                "isRegularFile",
+                "lastModified",
+                "moveTo",
+                "newDirectoryStream",
+                "newFileChannelOutputStream",
+                "newInputStream",
+                "newOutputStream",
+                "open",
+                "register",
+                "setReadOnly",
+                "size"
+              ],
+              "api_lines": {
+                "canWrite": 201,
+                "createDirectory": 206,
+                "createFile": 132,
+                "createTempFile": 284,
+                "delete": 145,
+                "exists": 139,
+                "get": 76,
+                "getName": 213,
+                "getParent": 166,
+                "getPath": 340,
+                "getScheme": 329,
+                "isAbsolute": 187,
+                "isDirectory": 173,
+                "isRegularFile": 180,
+                "lastModified": 194,
+                "moveTo": 125,
+                "newDirectoryStream": 152,
+                "newFileChannelOutputStream": 238,
+                "newInputStream": 264,
+                "newOutputStream": 226,
+                "open": 256,
+                "register": 98,
+                "setReadOnly": 273,
+                "size": 116
+              }
+            },
+            {
+              "name": "FilePathWrapper",
+              "lines": 171,
+              "summary": "The base class for wrapping / delegating file systems such as the split file system.",
+              "public_methods": 22,
+              "rel": "org/h2/store/fs/FilePathWrapper.java",
+              "api": [
+                "canWrite",
+                "createDirectory",
+                "createFile",
+                "createTempFile",
+                "delete",
+                "exists",
+                "getParent",
+                "getPath",
+                "isAbsolute",
+                "isDirectory",
+                "isRegularFile",
+                "lastModified",
+                "moveTo",
+                "newDirectoryStream",
+                "newInputStream",
+                "newOutputStream",
+                "open",
+                "setReadOnly",
+                "size",
+                "toRealPath",
+                "unwrap",
+                "wrap"
+              ],
+              "api_lines": {
+                "canWrite": 72,
+                "createDirectory": 77,
+                "createFile": 82,
+                "createTempFile": 166,
+                "delete": 87,
+                "exists": 92,
+                "getParent": 97,
+                "getPath": 23,
+                "isAbsolute": 102,
+                "isDirectory": 107,
+                "isRegularFile": 112,
+                "lastModified": 117,
+                "moveTo": 136,
+                "newDirectoryStream": 127,
+                "newInputStream": 141,
+                "newOutputStream": 146,
+                "open": 151,
+                "setReadOnly": 156,
+                "size": 161,
+                "toRealPath": 122,
+                "unwrap": 38,
+                "wrap": 33
+              }
+            },
+            {
+              "name": "FakeFileChannel",
+              "lines": 112,
+              "summary": "Fake file channel to use by in-memory and ZIP file systems.",
+              "public_methods": 16,
+              "rel": "org/h2/store/fs/FakeFileChannel.java",
+              "api": [
+                "force",
+                "lock",
+                "map",
+                "position",
+                "read",
+                "size",
+                "transferFrom",
+                "transferTo",
+                "truncate",
+                "tryLock",
+                "write"
+              ],
+              "api_lines": {
+                "force": 109,
+                "lock": 34,
+                "map": 39,
+                "position": 44,
+                "read": 54,
+                "size": 69,
+                "transferFrom": 74,
+                "transferTo": 79,
+                "truncate": 84,
+                "tryLock": 89,
+                "write": 94
+              }
+            },
+            {
+              "name": "FileBase",
+              "lines": 92,
+              "summary": "The base class for file implementations.",
+              "public_methods": 10,
+              "rel": "org/h2/store/fs/FileBase.java",
+              "api": [
+                "force",
+                "lock",
+                "map",
+                "read",
+                "transferFrom",
+                "transferTo",
+                "tryLock",
+                "write"
+              ],
+              "api_lines": {
+                "force": 42,
+                "lock": 52,
+                "map": 58,
+                "read": 22,
+                "transferFrom": 70,
+                "transferTo": 75,
+                "tryLock": 80,
+                "write": 32
+              }
+            },
+            {
+              "name": "FileBaseDefault",
+              "lines": 69,
+              "summary": "Default implementation of the slow operations that need synchronization because they involve the file position.",
+              "public_methods": 5,
+              "rel": "org/h2/store/fs/FileBaseDefault.java",
+              "api": [
+                "position",
+                "read",
+                "truncate",
+                "write"
+              ],
+              "api_lines": {
+                "position": 21,
+                "read": 35,
+                "truncate": 53,
+                "write": 44
+              }
+            },
+            {
+              "name": "Recorder",
+              "lines": 60,
+              "summary": "A recorder for the recording file system.",
+              "public_methods": 0,
+              "rel": "org/h2/store/fs/Recorder.java",
+              "api": [],
+              "api_lines": {}
+            }
+          ]
+        }
+      },
+      "missing_packages": [],
+      "source_lines": 1345,
+      "invariant_words": [
+        "never",
+        "always",
+        "must",
+        "必须",
+        "绝不",
+        "只会"
+      ]
+    },
+    {
+      "file": "ch10-locking-concurrency.md",
       "packages": {
         "org.h2.store": {
           "lines": 2723,
@@ -38387,1251 +39647,6 @@
                 "getLength": 103,
                 "read": 44
               }
-            }
-          ]
-        },
-        "org.h2.store.fs": {
-          "lines": 1345,
-          "files": 8,
-          "summary": "A file system abstraction.",
-          "depends_on": {
-            "org.h2": 2
-          },
-          "failures": [
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 29
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 30
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 34
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 35
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 39
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 40
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 44
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 45
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 49
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 50
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 54
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 55
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 59
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 60
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 64
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 65
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 69
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 70
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 74
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 75
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 79
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 80
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 84
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 85
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 89
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 90
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 94
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 95
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 99
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 100
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 104
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 105
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 109
-            },
-            {
-              "type": "IOException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "line": 110
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 23
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 33
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 42
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 47
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 53
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 54
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 59
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 60
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 65
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 66
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 71
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 76
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 81
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 82
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 87
-            },
-            {
-              "type": "UnsupportedOperationException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBase.java",
-              "line": 88
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 21
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 26
-            },
-            {
-              "type": "IllegalArgumentException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 28
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 35
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 44
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 53
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "line": 67
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePath.java",
-              "line": 226
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePath.java",
-              "line": 239
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePath.java",
-              "line": 256
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePath.java",
-              "line": 264
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePath.java",
-              "line": 284
-            },
-            {
-              "type": "IllegalArgumentException",
-              "mode": "throw",
-              "reason": "Path:",
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "line": 49
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "line": 141
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "line": 146
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "line": 151
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "line": 166
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 263
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 276
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 290
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 305
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 412
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 426
-            },
-            {
-              "type": "EOFException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 430
-            },
-            {
-              "type": "IOException",
-              "mode": "throws",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 443
-            },
-            {
-              "type": "IllegalArgumentException",
-              "mode": "throw",
-              "reason": "",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 471
-            }
-          ],
-          "invariants": [
-            {
-              "kind": "comment",
-              "text": "Create a directory (all required parent directories must already exist). This method is…",
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "line": 77
-            }
-          ],
-          "paths": [
-            {
-              "entry": "canWrite",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 308,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "createDirectory",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 76,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "createFile",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 87,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "createTempFile",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 401,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "delete",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 99,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "exists",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 65,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "getName",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 174,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "getParent",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 122,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "isAbsolute",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 135,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "isDirectory",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 229,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "isRegularFile",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 241,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "lastModified",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 203,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "move",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 151,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "move",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 151,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "moveAtomicReplace",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 162,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "moveAtomicReplace",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 162,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "newDirectoryStream",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 185,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "newInputStream",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 266,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "newOutputStream",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 293,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "open",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 251,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "setReadOnly",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 320,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "size",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 216,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "toRealPath",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 111,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "tryDelete",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 386,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "unwrap",
-              "entry_rel": "org/h2/store/fs/FileUtils.java",
-              "entry_line": 332,
-              "sink": "FilePath.get",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 76,
-              "hops": 1,
-              "broken_at": ""
-            },
-            {
-              "entry": "canWrite",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 195,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "createDirectory",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 202,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "createFile",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 126,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "delete",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 140,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "exists",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 133,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "getName",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 207,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "getParent",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 160,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "isAbsolute",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 181,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "isDirectory",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 167,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "isRegularFile",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 174,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "lastModified",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 188,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "moveTo",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 117,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "newDirectoryStream",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 146,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "newFileChannelOutputStream",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 229,
-              "sink": "Channels.newOutputStream",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 246,
-              "hops": 0,
-              "broken_at": "Channels.newOutputStream"
-            },
-            {
-              "entry": "newInputStream",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 257,
-              "sink": "Channels.newInputStream",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 265,
-              "hops": 0,
-              "broken_at": "Channels.newInputStream"
-            },
-            {
-              "entry": "open",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 248,
-              "sink": "Channels.newInputStream",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 265,
-              "hops": 0,
-              "broken_at": "Channels.newInputStream"
-            },
-            {
-              "entry": "size",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 110,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            },
-            {
-              "entry": "toRealPath",
-              "entry_rel": "org/h2/store/fs/FilePath.java",
-              "entry_line": 153,
-              "sink": "Math.max",
-              "sink_rel": "org/h2/store/fs/FilePath.java",
-              "sink_line": 214,
-              "hops": 0,
-              "broken_at": "Math.max"
-            }
-          ],
-          "key_classes": [
-            {
-              "name": "FileUtils",
-              "lines": 477,
-              "summary": "This utility class contains utility functions that use the file system abstraction.",
-              "public_methods": 29,
-              "rel": "org/h2/store/fs/FileUtils.java",
-              "api": [
-                "canWrite",
-                "createDirectories",
-                "createDirectory",
-                "createFile",
-                "createTempFile",
-                "delete",
-                "deleteRecursive",
-                "exists",
-                "getName",
-                "getParent",
-                "isAbsolute",
-                "isDirectory",
-                "isRegularFile",
-                "lastModified",
-                "modeToOptions",
-                "move",
-                "moveAtomicReplace",
-                "newBufferedReader",
-                "newDirectoryStream",
-                "newInputStream",
-                "newOutputStream",
-                "open",
-                "readFully",
-                "setReadOnly"
-              ],
-              "api_lines": {
-                "canWrite": 317,
-                "createDirectories": 372,
-                "createDirectory": 84,
-                "createFile": 96,
-                "createTempFile": 412,
-                "delete": 108,
-                "deleteRecursive": 352,
-                "exists": 73,
-                "getName": 182,
-                "getParent": 131,
-                "isAbsolute": 143,
-                "isDirectory": 238,
-                "isRegularFile": 248,
-                "lastModified": 213,
-                "modeToOptions": 455,
-                "move": 159,
-                "moveAtomicReplace": 171,
-                "newBufferedReader": 290,
-                "newDirectoryStream": 194,
-                "newInputStream": 276,
-                "newOutputStream": 305,
-                "open": 262,
-                "readFully": 425,
-                "setReadOnly": 329
-              }
-            },
-            {
-              "name": "FilePath",
-              "lines": 353,
-              "summary": "A path to a file.",
-              "public_methods": 28,
-              "rel": "org/h2/store/fs/FilePath.java",
-              "api": [
-                "canWrite",
-                "createDirectory",
-                "createFile",
-                "createTempFile",
-                "delete",
-                "exists",
-                "get",
-                "getName",
-                "getParent",
-                "getPath",
-                "getScheme",
-                "isAbsolute",
-                "isDirectory",
-                "isRegularFile",
-                "lastModified",
-                "moveTo",
-                "newDirectoryStream",
-                "newFileChannelOutputStream",
-                "newInputStream",
-                "newOutputStream",
-                "open",
-                "register",
-                "setReadOnly",
-                "size"
-              ],
-              "api_lines": {
-                "canWrite": 201,
-                "createDirectory": 206,
-                "createFile": 132,
-                "createTempFile": 284,
-                "delete": 145,
-                "exists": 139,
-                "get": 76,
-                "getName": 213,
-                "getParent": 166,
-                "getPath": 340,
-                "getScheme": 329,
-                "isAbsolute": 187,
-                "isDirectory": 173,
-                "isRegularFile": 180,
-                "lastModified": 194,
-                "moveTo": 125,
-                "newDirectoryStream": 152,
-                "newFileChannelOutputStream": 238,
-                "newInputStream": 264,
-                "newOutputStream": 226,
-                "open": 256,
-                "register": 98,
-                "setReadOnly": 273,
-                "size": 116
-              }
-            },
-            {
-              "name": "FilePathWrapper",
-              "lines": 171,
-              "summary": "The base class for wrapping / delegating file systems such as the split file system.",
-              "public_methods": 22,
-              "rel": "org/h2/store/fs/FilePathWrapper.java",
-              "api": [
-                "canWrite",
-                "createDirectory",
-                "createFile",
-                "createTempFile",
-                "delete",
-                "exists",
-                "getParent",
-                "getPath",
-                "isAbsolute",
-                "isDirectory",
-                "isRegularFile",
-                "lastModified",
-                "moveTo",
-                "newDirectoryStream",
-                "newInputStream",
-                "newOutputStream",
-                "open",
-                "setReadOnly",
-                "size",
-                "toRealPath",
-                "unwrap",
-                "wrap"
-              ],
-              "api_lines": {
-                "canWrite": 72,
-                "createDirectory": 77,
-                "createFile": 82,
-                "createTempFile": 166,
-                "delete": 87,
-                "exists": 92,
-                "getParent": 97,
-                "getPath": 23,
-                "isAbsolute": 102,
-                "isDirectory": 107,
-                "isRegularFile": 112,
-                "lastModified": 117,
-                "moveTo": 136,
-                "newDirectoryStream": 127,
-                "newInputStream": 141,
-                "newOutputStream": 146,
-                "open": 151,
-                "setReadOnly": 156,
-                "size": 161,
-                "toRealPath": 122,
-                "unwrap": 38,
-                "wrap": 33
-              }
-            },
-            {
-              "name": "FakeFileChannel",
-              "lines": 112,
-              "summary": "Fake file channel to use by in-memory and ZIP file systems.",
-              "public_methods": 16,
-              "rel": "org/h2/store/fs/FakeFileChannel.java",
-              "api": [
-                "force",
-                "lock",
-                "map",
-                "position",
-                "read",
-                "size",
-                "transferFrom",
-                "transferTo",
-                "truncate",
-                "tryLock",
-                "write"
-              ],
-              "api_lines": {
-                "force": 109,
-                "lock": 34,
-                "map": 39,
-                "position": 44,
-                "read": 54,
-                "size": 69,
-                "transferFrom": 74,
-                "transferTo": 79,
-                "truncate": 84,
-                "tryLock": 89,
-                "write": 94
-              }
-            },
-            {
-              "name": "FileBase",
-              "lines": 92,
-              "summary": "The base class for file implementations.",
-              "public_methods": 10,
-              "rel": "org/h2/store/fs/FileBase.java",
-              "api": [
-                "force",
-                "lock",
-                "map",
-                "read",
-                "transferFrom",
-                "transferTo",
-                "tryLock",
-                "write"
-              ],
-              "api_lines": {
-                "force": 42,
-                "lock": 52,
-                "map": 58,
-                "read": 22,
-                "transferFrom": 70,
-                "transferTo": 75,
-                "tryLock": 80,
-                "write": 32
-              }
-            },
-            {
-              "name": "FileBaseDefault",
-              "lines": 69,
-              "summary": "Default implementation of the slow operations that need synchronization because they involve the file position.",
-              "public_methods": 5,
-              "rel": "org/h2/store/fs/FileBaseDefault.java",
-              "api": [
-                "position",
-                "read",
-                "truncate",
-                "write"
-              ],
-              "api_lines": {
-                "position": 21,
-                "read": 35,
-                "truncate": 53,
-                "write": 44
-              }
-            },
-            {
-              "name": "Recorder",
-              "lines": 60,
-              "summary": "A recorder for the recording file system.",
-              "public_methods": 0,
-              "rel": "org/h2/store/fs/Recorder.java",
-              "api": [],
-              "api_lines": {}
             }
           ]
         },
@@ -45230,7 +45245,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 18539,
+      "source_lines": 17194,
       "invariant_words": [
         "never",
         "always",

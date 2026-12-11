@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- 拆分后还按旧名字索引的两份生成物按生成侧重生成了：`meta/figure-manifest.json` 的 76 条图状态改由 `diagram_assets.py --audit` 按图注所在文件分成 ch9 39 条、ch10 37 条（total 与五个状态桶一条没动），`state/outline.json` 由 `ingest/outline.py` 重算成两章的包归属，`ownership_conflicts` 为空（rf-321）。
 - `org.h2.store` 不再同时判给两章：它归 `ch10-locking-concurrency`（该章引 `store/FileLock.java`），`ch9-persistence-engine` 只留 `[\"org.h2.store.fs\"]`。`content_depth` 的章内 owner 因此从第 9 章改为第 10 章（`FileLock`、`FileLockMethod`、`DataHandler`），基线重记后条目总数不变，只有两处 `no signpost` 的指向换了章（rf-322）。
 - 拆分后的旧文件名从基线里清了：七份基线按各自模块的 `--update-baseline` 重记为 `ch9`／`ch10` 两行（`figure-refs`／`figure-citations` 没有写入器，按模块读数补 0），`diagrams.save_baseline()` 也补回了它一直丢掉的 `gate`／`keyed_by` 包封；顺带让「基线里没记录的那一章」在 `code_density` 与 `prose_quality` 的报告里被点名——原先缺一行就等于不判回落，拆分后的新章因此一路绿着过门禁（rf-319、rf-320）。
 - 复核 rf-313 的判据侧：密度按每千字符、超长行只数正文两条都已落地，`scorecard` 的「文档质量」由 28 升到 64；剩下的三条扣分（均句 47.3 字、323 条正文超长行、11 个文件的章节长度越界）是手稿侧欠账，逐章折行前面 `claims` 与 `content_depth` 得先按句子判定。

@@ -298,155 +298,155 @@
    },
    {
     "figure": "9-5",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-7",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-10",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-11",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-12",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-13",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-15",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-16",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-19",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-20",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-21",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-22",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-25",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-26",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-27",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-28",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-33",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-34",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-36",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-37",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-39",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-40",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-3",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-4",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-5",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-6",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-7",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-8",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-9",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-10",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-12",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-17",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-24",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-28",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-32",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-33",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-34",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-35",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "12-7",
@@ -612,123 +612,123 @@
    },
    {
     "figure": "9-1",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-2",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-3",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-6",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-8",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-14",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-17",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-18",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-23",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-24",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-29",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-35",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-38",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "10-2",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-11",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-13",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-14",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-15",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-16",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-18",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-19",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-20",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-21",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-22",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-23",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-25",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-26",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-27",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-29",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-36",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "A-12",
@@ -2006,31 +2006,31 @@
    },
    {
     "figure": "9-9",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-30",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-31",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "9-32",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "10-1",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-30",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-31",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "11-1",
@@ -2386,7 +2386,7 @@
    },
    {
     "figure": "9-4",
-    "file": "ch9-10-persistence-locking.md"
+    "file": "ch9-persistence-engine.md"
    },
    {
     "figure": "A-15",
