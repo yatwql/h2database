@@ -1025,16 +1025,16 @@ synchronized wait）。
 后台写入线程）。
 
 ```text
-<!-- 围栏 appendix-a:Insert-a9b7ef76 -->
+<!-- 围栏 appendix-a:Insert-61323285 -->
    时间轴 ────────────────────────────────────────────────────────────────────────────▶
    ─────────────────────────────────────────────────────────────────────────────────
    W (writer S1) │
                  │ t0 ─▶ Insert.put(101)         (TransactionMap.put → MVMap.operate)
                  │ t1 ─▶ Update.put(101)         (第二次 PUT, 写第二条 Undo Log)
-                 │ t2 ─▶ flipCommittingBit(true) (committingTransactions[txId]=1)
+                 │ t2 ─▶ flipCommittingTransactionsBit(txId, true) (bit[txId]=1)
                  │ t3 ─▶ CommitDecisionMaker 扫描 undoLog 两条记录
                  │ t4 ─▶ root.compareAndSet(v_old, v_new)   ◀══════ 原子可见性翻转
-                 │ t5 ─▶ flipCommittingBit(false) + undoLog.clear()
+                 │ t5 ─▶ flipCommittingTransactionsBit(txId, false) + undoLog.clear()
    ─────────────────────────────────────────────────────────────────────────────────
    R (reader S2) │
                  │ t0─t1 ─▶ get(101)→null              (读 root v0, op=txS1, 未提交)
@@ -1050,8 +1050,9 @@ synchronized wait）。
                  │ t3    ─▶ sleep(...)
                  │ t4─t5 ─▶ tick: hasUnsavedChanges()? → yes  (新 root 可见)
                  │ t6    ─▶ storeLock.tryLock() OK → store(syncWrite=false)
-                 │ t6    ─▶ collectDirtyPages → buildChunk(k) → FileChannel.write
-                 │ t6    ─▶ updateChunkRegistry → updateStoreHeader(currentVersion++)
+                 │ t6    ─▶ collectChangedMapRoots(version) → createChunk(...)
+                 │ t6    ─▶ writeChunk(chunk) → writeStoreHeader()
+                 │ t6    ─▶ saveChunkMetadataChanges(chunk)
                  │ t6    ─▶ storeLock.unlock()                   (持久性边界完成)
    ─────────────────────────────────────────────────────────────────────────────────
                                                   ▲
@@ -1105,8 +1106,9 @@ BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性�
 
 `MVStore` 在构造时通过 `setAutoCommitDelay()`（`MVStore.java:310`
 附近）启动后台写入线程，默认周期 1 秒。每个 tick 它执行
-`writeOrClose()`：检查 `hasUnsavedChanges()`。若 true 则尝试取得
-非阻塞 `storeLock`，调用 `store(false)`。此时便进入 §9.5.6 的脏页收集与
+`writeInBackground()`（`FileStore.java:1937`）：过了 `autoCommitDelay` 就调
+`mvStore.tryCommit()`（`MVStore.java:876`）；拿到非阻塞 `storeLock` 且确有未
+保存改动才进 `store(false)`（`MVStore.java:935` 按 `hasUnsavedChanges()` 判）。此时便进入 §9.5.6 的脏页收集与
 §9.5.2 的 `store()` 完整流程。脏页来自 §A.2.5 中 CommitDecisionMaker
 留下的所有"新 RootReference 链"。
 

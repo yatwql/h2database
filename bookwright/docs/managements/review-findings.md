@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 331`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-330，
+> **编号源**：`rf-next = 333`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-332，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,6 +20,7 @@
 不在两件互相依赖的事之间反复横跳。
 
 1. `rf-283`——图注与图体逐张定锚；判据已在，剩的是内容。
+2. `rf-331`、`rf-332`——同一批评审点出的两处「正文与源码/图注对不上」：附录 A 的方法名与 ch10 的图注归属。
 
 不在上表的事项（`plan-*`）由 `plan.md` 排期；两套编号不互相排队。
 
@@ -29,7 +30,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 1 项（**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 2 项（**rf-332** 见 H1 表，**rf-313** 见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -38,6 +39,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-332 | **ch10 的图注与图体错位、正文引用错号**：§10.5.6 的 CAS 围栏（图内标题「CAS 重试循环与三级退避策略」）没有图注，`图 10-23: CAS 重试循环与三级退避策略` 挂在它下面那张读写路径围栏上；`图 10-24: 读路径 vs 写路径对比` 挂在「RootReference 三个锁状态与转移」围栏上；§10.1 的 `图 10-2: MVTable 锁数据结构关系图` 挂在「读锁与排他锁路径」围栏上，真正叫这个名字的是同节那张未编号的 `ch10:MVTable-5fd85606`；§10.3.2 与 §10.3.3 的「如图 10-12／10-13」互换；§10.6.1–§10.6.4 四处「如图 10-N 所示」全体晚一位，挂到相邻但不相干的图注上 | 图注文字归位、引用跟着指对；不动图体、不改图号顺序 | 逐张读图体注释与围栏首行 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -73,6 +75,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-331 | **附录 A 还在用源码里不存在的方法名**：`updateStoreHeader(currentVersion++)`、`writeOrClose()`、`flipCommittingBit(true/false)`、`collectDirtyPages`、`buildChunk(k)`、`updateChunkRegistry` 六个名字在 `../h2/src/main` 里零命中，只出现在 `appendix-a-case-studies.md` 的时间轴围栏与 §A.2.7 正文；附录是读者会照抄的地方，同一批还对 ch9 的同类名字出过条目（rf-330），附录这一半没跟着改——两处对同一事实给两种说法，留一处就会教错写法 | 逐个对到现行方法并改围栏标签与正文，框线列数逐行不变 | 已修复 · 六个名字逐个回到 `../h2/src/main` 核过：① `updateStoreHeader(currentVersion++)` → `writeStoreHeader()`（`RandomAccessStore.java:635`）——版本号自增发生在 `MVStore.store(boolean)` 的 `++currentVersion`（`MVStore.java:940`），写头由 `RandomAccessStore.writeChunk()` 在 `shouldWriteStoreHeader()` 判定后调（`:413`／`:416`）；② `writeOrClose()` → `writeInBackground()`（`FileStore.java:1937`）——后台线程 `BackgroundWriterThread.run()` 每醒一次调一遍（`:2360`），内部先 `mvStore.tryCommit()`（`MVStore.java:876`）再 `doHousekeeping()`；③ `flipCommittingBit(true/false)` → `flipCommittingTransactionsBit(int, boolean)`（`TransactionStore.java:645`），调用点 `:595` 置 true、`:639` 置 false；④ `collectDirtyPages` → `collectChangedMapRoots(long)`（`MVStore.java:995`），由 `MVStore.java:982` 的 `fileStore.storeIt(...)` 调入；⑤ `buildChunk(k)` → `createChunk(...)`：存储路径用的是 `FileStore.createChunk(long time, long version)`（`:826`，在 `:1505` 被调），单参对象工厂是 `RandomAccessStore.createChunk(int)`（`:60`）；⑥ `updateChunkRegistry` → 两张表：内存里是 `chunks.put(c.id, c)`（`FileStore.java:1506`），落进 layout map 的是 `saveChunkMetadataChanges(chunk)`（`FileStore.java:887`，调用点 `:1569`）。改的是时间轴围栏里的四行与 §A.2.7 的一整段正文：框线仍是 84 列，改动行的显示宽度 80／85／78／66／59，都在原围栏 90 列以内；t6 那一段由两行拆成三行（`collectChangedMapRoots(version) → createChunk(...)`、`writeChunk(chunk) → writeStoreHeader()`、`saveChunkMetadataChanges(chunk)`），因为原来的两行各把两步压成一个不存在的名字，且原顺序把 `updateStoreHeader` 排在 `updateChunkRegistry` 之后，与源码相反。围栏 id 因内容变而重盖（`appendix-a:Insert-a9b7ef76` → `Insert-61323285`，`fence_ids --write` 写回 1 块；旧 id 只剩在 `data/archive/` 与 `data/snapshots/` 的历史副本里）。§A.2.7 的正文按 `writeInBackground()` 重写，`MVStore.java:310` 这个坐标保留。读数：`fence_ids --check`、`captions`、`figures`（595 张／1187 处引用）、`content_contract --strict`、`crossrefs`、`readability`（框墙错列 0 行）、`diagrams` 全绿；`comprehension --check` 绿——第一版改写把 §A.2.7 的首句拉长到 77 字，附录 A 首句结论率 60.6% → 57.6% 跌破记录值，按 `summary_sentence_chars` 收回到原句式才过；`scripts/check-fast.sh` p0 绿（48.02s）。`compare_prose` 仍报 LOST `writeOrClose()`，那正是本次删掉的不存在名字；它报的另两处 LOST（`MVStore.java:310`、数 310）也已补回 |
 | rf-329 | **`baselines/comprehension.json` 的读数停在很早以前**：记录值远低于实测，`--update-baseline` 一跑才发现 8 个章的下限会一起上抬 | 先重记一次（不夹在内容改动里） | 已修复 · 棘轮语义先确认再动：这张表是 `kind=records`，`reader.problems()` 对六项指标逐章比，实测低于记录值即判红——记录值就是下限，`--update-baseline` 写的是当日实测（`reader.save_baseline()`），所以重记只会抬下限、压不低。用模块自带的写入器重记，不手写数字：`.venv/bin/python src/python/audit/comprehension.py --update-baseline`，14 章重记，`updated` 2026-12-10 → 2026-12-12，19 个数值变动、涉及 12 章。抬超 5 个点的 5 章：ch1 的 `term_defined_rate` 61.3 → 90.3、ch2 68.6 → 84.6、ch3 的 `first_sentence_rate` 53.3 → 100.0（同一章 `term_defined_rate` 66.7 → 76.1）、ch5 的 `excerpt_explained_rate` 0.0 → 100.0、ch7 的 `first_sentence_rate` 55.6 → 100.0；其余变动：ch4 term 82.4 → 86.8、ch5 term 97.8 → 97.9、ch7 `single_topic_rate` 95.0 → 95.3、ch8 term 80.6 → 84.4、ch9 term 74.3 → 77.1 与 single 98.9 → 99.0、ch10 `first_sentence_rate` 60.0 → 61.7 与 `figure_referenced_rate` 97.3 → 100.0（rf-324 修好后一直没重记）、ch11 term 88.3 → 88.5、ch12 term 92.9 → 93.0、附录 A term 74.6 → 77.1 与 single 98.1 → 98.2。没有任何一章在重记后立刻 FAIL：新下限就是实测值，`comprehension --check` 绿，`manuscript/baselines.py --check` 绿。从这次起改这三章的内容都不得低于新下限——`single_topic_rate` 也一并收紧，ch7 补导语后是 95.3 而不是拆前的 95.0。仍留一半没做：「记录值陈旧」本身还没有判据（`baselines.py --check` 只报空账、失主、读不出与旧文件名，不比对记录值与实测），原方向写的是「可考虑」，本次不动 |
 | rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | 已修复 · 两章剩下的 30 个站点各补一句有判断的导语，不是「本节介绍」：ch3 的 10 节此前都以 `**路径**`／`**关键类**` 表头开篇，改成先给结论（engine 包是运行时中枢、mvstore 包不认识 SQL、`CacheLongKeyLIRS` 让热数据在扫描下不被挤出…）；ch7 的 20 节此前以 `源码位置：`／图注／围栏／「下面这段代码」开篇，改成先说清这一节证明什么（`prepareLocal` 先查缓存再解析、`update` 与 `query` 只在最后一步分叉、子查询的代价藏在递归里…）。读数：ch3 的 `first_sentence_rate` 66.7 → 100.0（30 节全数）、ch7 55.6 → 100.0（45 节全数），全书首句结论率 72.3% → 79.0%。条目原先担心的两条判据反向并不成立：ch7 的段落单一主题率 95.1 → 95.3（不是预估的 94.5–94.8）——导语自成一段、以具体主语开头，既进 focused 分子又拉大分母。一处副作用当场修掉：ch7 7.1.1 的导语原写 `executeQuery`，让术语 `Query` 的首现段落变成本来不该由它承当的那一句（无定义标记），术语首现定义率 79.2 → 77.1，改成「查询入口」后回到 79.2。`code_density` 的 ch7 符号 1.43 → 1.42／千字符（记录值 1.425，容差内），坐标 1.15 → 1.14。内容类门禁 37 步全绿（`structure` 106/106、`content_contract --strict`、`claims`、`evidence`、`style_rules`、`readability`）。范围说明：条目原写「其余章 71–97%」，实测 ch1 57.1、第 10 章 61.7、附录 A 60.6 也在低位，同类站点本次未动 |
 | rf-330 | **ch9 有六个方法名在源码里不存在**：`compileChunks()`、`isSaveNeeded()`、`openLayoutMap()`、`restoreLayoutMap()`、`restoreMetaMap()`、`updateStoreHeader()` 拿去 `../h2/src/main` 里比对零命中，它们只出现在围栏里 | 逐个对到现行方法并改围栏标签 | 已修复 · 六个名字逐个回到源码，改的都是围栏里的行，框线宽度逐行不变（68／52／75 列）：① `isSaveNeeded()` → `requireStore()`（`MVStore.java:1419`，围栏那一行等号右边就是它的表达式），「后台线程唤醒」改由 `needStore()`（`MVStore.java:1423`）与 `registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）交代；② `compileChunks()` → `rewriteChunks()`（`FileStore.java:1958`，入口是 `doHousekeeping()`（`RandomAccessStore.java:761`），另一条路是 `compactMoveChunks()`（`RandomAccessStore.java:504`））；③ `openLayoutMap()` 与 `restoreLayoutMap()` → 布局 map 没有打开它的方法：它在 `FileStore.bind()` 里被建成 `layout = new MVMap<>(…)`（`FileStore.java:281`、`:284`，MVStore 在 `MVStore.java:295` 调 `bind()`），布局键由 `scrubLayoutMap()` 搬进 meta（`FileStore.java:636`）；④ `restoreMetaMap()` → `metaMap = fileStore.start()`（`MVStore.java:296` → `FileStore.java:977`），所谓「从磁盘恢复」是 `scrubMetaMap()` 在清重名与旧 id（`MVStore.java:460`）；⑤ `updateStoreHeader()` → `writeStoreHeader()`（`RandomAccessStore.java:635`）。同一段正文另有一处坐标错，随这一句一起改：`accountForWrittenPage()` 不在 `MVStore.java:1198-1215`（它在 `Chunk.java:529`，改的是 Chunk 的活数据），累加 `unsavedMemory` 的是 `registerUnsavedMemory()`（`MVStore.java:1372`），那句话按 `needStore()`／`requireStore()`／`beforeWrite()` 重写。读数：`fence_ids --write` 重盖章 4 块（其中 `ch9:Chunk-36b7d46d` 是 rf-328 改完没重盖的旧账），`fence_ids --check` 由 1 处 MISMATCH 转绿；`readability` 框墙错列 0 行、框线告警仍是 3 条；`diagrams`、`source_refs`（1 条 OFFSET 在 ch8，未动）、`comprehension`、`structure`、`content_contract --strict`、`claims` 均绿 |
