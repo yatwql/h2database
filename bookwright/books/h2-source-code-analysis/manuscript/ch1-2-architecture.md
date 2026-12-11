@@ -157,7 +157,7 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 
 ## 1.2 整体架构分层图
 
-H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。以下总览图展示了完整的层级结构及每层包含的核心类：。（如图 1-4 所示）
+H2 的源代码（`org.h2` 包）按功能职责可划分为 **八层架构**。以下总览图展示了完整的层级结构及每层包含的核心类（如图 1-4 所示）。
 
 **图 1-4: 架构分层总览（含子层细化）**
 
@@ -2060,8 +2060,7 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 | 层次 | 接口/抽象类 | 包路径 | 作用 |
 |------|------------|--------|------|
-| JDBC | `java.sql.Connection/Statement/ResultSet` | `java.sql` | 标准 JDBC 接口 |
-| JDBC | `JdbcConnection` | `org.h2.jdbc` | 连接实现，包装 `SessionLocal` |
+| JDBC | `java.sql.Connection/Statement/ResultSet`、`JdbcConnection` | `java.sql` / `org.h2.jdbc` | 标准 JDBC 接口及其实现，`JdbcConnection` 包装 `SessionLocal` |
 | Engine | `CastDataProvider` | `org.h2.engine` | 类型转换和比较回调 |
 | Engine | `DataHandler` | `org.h2.store` | LOB 存储回调接口 |
 | Engine | `Database` | `org.h2.engine` | 数据库核心类 |
@@ -2078,8 +2077,7 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 | MVStore | `MVMap` | `org.h2.mvstore` | 并发 B-Tree Map |
 | MVStore | `DataType` | `org.h2.mvstore.type` | 数据序列化类型接口 |
 | MVStore | `TransactionStore` | `org.h2.mvstore.tx` | MVCC 事务管理器 |
-| FileSystem | `FilePath` | `org.h2.store.fs` | 可插拔文件路径 |
-| FileSystem | `FileBase` | `org.h2.store.fs` | 文件通道基类 |
+| FileSystem | `FilePath` / `FileBase` | `org.h2.store.fs` | 可插拔文件路径抽象类与文件通道基类 |
 | Server | `Service` | `org.h2.server` | 网络服务生命周期接口 |
 | Server | `TcpServer` / `PgServer` / `WebServer` | `org.h2.server` | 协议服务实现 |
 

@@ -301,27 +301,11 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "9-2",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-3",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-5",
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-6",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-7",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-8",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -341,19 +325,11 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-14",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-15",
     "file": "ch9-10-persistence-locking.md"
    },
    {
     "figure": "9-16",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-17",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -365,15 +341,15 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
+    "figure": "9-20",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
     "figure": "9-21",
     "file": "ch9-10-persistence-locking.md"
    },
    {
     "figure": "9-22",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "9-23",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -393,11 +369,11 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-34",
+    "figure": "9-33",
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-35",
+    "figure": "9-34",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -405,7 +381,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-38",
+    "figure": "9-37",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -437,6 +413,10 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
+    "figure": "10-8",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
     "figure": "10-9",
     "file": "ch9-10-persistence-locking.md"
    },
@@ -445,15 +425,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-13",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-14",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-15",
+    "figure": "10-12",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -461,43 +433,11 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-18",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-19",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-20",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-22",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-23",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "10-24",
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-25",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-26",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "10-28",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
-    "figure": "10-29",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -513,7 +453,7 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-36",
+    "figure": "10-35",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -675,7 +615,35 @@
     "file": "ch8-query-optimizer.md"
    },
    {
-    "figure": "9-20",
+    "figure": "9-1",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-2",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-3",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-6",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-8",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-14",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-17",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-23",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -687,11 +655,11 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-33",
+    "figure": "9-35",
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-37",
+    "figure": "9-38",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -699,15 +667,19 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-8",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "10-11",
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-12",
+    "figure": "10-13",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-14",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-15",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -715,11 +687,47 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
+    "figure": "10-18",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-19",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-20",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
     "figure": "10-21",
     "file": "ch9-10-persistence-locking.md"
    },
    {
+    "figure": "10-22",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-23",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-25",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-26",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
     "figure": "10-27",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-29",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "10-36",
     "file": "ch9-10-persistence-locking.md"
    },
    {
@@ -2021,10 +2029,6 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "10-35",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "11-1",
     "file": "ch11-12-guide-summary.md"
    },
@@ -2375,10 +2379,6 @@
    {
     "figure": "8-83",
     "file": "ch8-query-optimizer.md"
-   },
-   {
-    "figure": "9-1",
-    "file": "ch9-10-persistence-locking.md"
    },
    {
     "figure": "9-4",

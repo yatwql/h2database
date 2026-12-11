@@ -80,16 +80,10 @@ private final ConcurrentHashMap<String, Setting> settings;
 private final ConcurrentHashMap<String, Schema> schemas;    // Schema 注册表
 private final ConcurrentHashMap<String, Right> rights;
 private final ConcurrentHashMap<String, Comment> comments;
-
-// Database.java:150-152 — 内置 Schema
 private final Schema mainSchema;
 private final Schema infoSchema;        // INFORMATION_SCHEMA
 private final Schema pgCatalogSchema;   // PG_CATALOG
-
-// Database.java:207 — MVStore 桥接层
 private final Store store;
-
-// Database.java:145 — 活跃会话集合
 private final Set<SessionLocal> userSessions;
 ```
 ```text
@@ -135,6 +129,10 @@ schemas ────→ Schema (main/info/pg_catalog)
 ```
 
 如图 4-4 所示，字段之间的依赖关系：谁初始化谁、谁持有谁的引用。
+
+`Database` 的字段按四段声明分组：元数据容器是 `Database.java:137-141` 的五个 `ConcurrentHashMap`；内置 Schema 在 `Database.java:150-152`：`mainSchema`、`infoSchema`、`pgCatalogSchema`。
+
+MVStore 桥接层只有 `Database.java:207` 的 `store`；活跃会话集合是 `Database.java:145` 的 `userSessions`。
 
 ### 4.1.3 架构图
 
@@ -400,18 +398,9 @@ SessionLocal 表示一个嵌入式数据库连接。在服务器模式下，它�
 ```java
 // SessionLocal.java:222 — 事务对象
 private Transaction transaction;
-
-// SessionLocal.java:223 — 会话状态机
 private final AtomicReference<State> state = new AtomicReference<>(State.INIT);
-// State 枚举: INIT, RUNNING, BLOCKED, SLEEP, THROTTLED, SUSPENDED, CLOSED
-
-// SessionLocal.java:229 — 隔离级别
 private IsolationLevel isolationLevel = IsolationLevel.READ_COMMITTED;
-
-// SessionLocal.java:151 — 锁列表
 private final ArrayList<Table> locks = Utils.newSmallArrayList();
-
-// SessionLocal.java:190 — 查询缓存
 private SmallLRUCache<String, Command> queryCache;
 ```
 ```text
@@ -464,6 +453,10 @@ private SmallLRUCache<String, Command> queryCache;
 ```
 
 如图 4-13 所示，`SessionLocal` 字段之间的依赖关系。
+
+`SessionLocal` 的字段一个坐标管一段：会话状态机声明在 `SessionLocal.java:223`，取值从 `INIT` 到 `CLOSED` 共七种；隔离级别默认 `READ_COMMITTED`，声明在 `SessionLocal.java:229`。
+
+锁列表在 `SessionLocal.java:151`；查询缓存在 `SessionLocal.java:190`，键是 SQL 文本。
 
 ### 4.2.3 架构图
 **图 4-13: SessionLocal 字段依赖**
@@ -536,9 +529,10 @@ public void commit(boolean ddl) {
         removeTemporaryLobs(true);
         endTransaction();
     }
-    // ddl 时不清理临时表
 }
 ```
+
+`ddl` 为真时，`commit` 跳过临时表清理：清理只属于普通的 DML 提交。
 
 **`rollback()`** (SessionLocal.java:815):
 ```java
@@ -692,17 +686,9 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 ```java
 // MVStore.java:188 — 元数据映射 (name -> id, id -> metadata)
 private final MVMap<String, String> meta;
-
-// MVStore.java:190 — 所有打开的 MVMap
 private final ConcurrentHashMap<Integer, MVMap<?, ?>> maps;
-
-// MVStore.java:175 — 文件存储
 private final FileStore<?> fileStore;
-
-// MVStore.java:208 — 当前版本号
 private volatile long currentVersion;
-
-// MVStore.java:163 — store() 操作互斥锁
 private final ReentrantLock storeLock = new ReentrantLock(true);
 ```
 ```text
@@ -736,6 +722,10 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 ```
 
 如图 4-19 所示，`Store` 的关键字段分组。
+
+`MVStore` 的五个字段按坐标排开：元数据映射在 `MVStore.java:188`；所有打开的 `MVMap` 在 `MVStore.java:190`；文件存储在 `MVStore.java:175`。
+
+当前版本号是 `MVStore.java:208` 的 `volatile long`；`store()` 的互斥由 `MVStore.java:163` 的公平锁 `storeLock` 承担。
 
 **图 4-19: 关键字段分组**
 
@@ -1059,12 +1049,6 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
 ```java
 // MVMap.java:45 — 根 page 原子引用
 private final AtomicReference<RootReference<K,V>> root;
-
-// RootReference 包含:
-// - root: 当前根 Page
-// - version: 版本号
-// - previous: 前一个 RootReference (用于版本链)
-// - lock: 写锁 (ReentrantLock)
 ```
 ```text
 <!-- 围栏 ch4-5:CAS-bca645a0 -->
@@ -1099,6 +1083,8 @@ private final AtomicReference<RootReference<K,V>> root;
 
 如图 4-29 所示，RootReference 的版本链，读线程拿到的都是链上完整的一环。
 
+`RootReference` 一次带齐四样东西：`root` 指向当前根 Page，`version` 是版本号，`previous` 接上一个 `RootReference` 形成版本链，`lock` 是写锁 `ReentrantLock`。
+
 **图 4-29: RootReference 版本链**
 
 ```text
@@ -1126,7 +1112,9 @@ private final AtomicReference<RootReference<K,V>> root;
 
 **源码位置**: `org/h2/mvstore/MVMap.java:1874-1928`
 
-`operate()` 是 MVMap 的读写修改核心，使用自旋 + 锁升级的 CAS 循环：。（如图 4-30 所示）
+`operate()` 是 MVMap 的读写核心，使用自旋 + 锁升级的 CAS 循环。（如图 4-30 所示）
+
+重试到第 6 次或根引用已被锁住时，`lockRoot` 把锁升级为写锁；选定根页之后，`traverseDown` 沿 B-Tree 降序走到 key 所在的叶子。
 
 **图 4-30: RootReference 内存布局**
 
@@ -1140,11 +1128,11 @@ public V operate(K key, V value, DecisionMaker<V> decisionMaker) {
             if (attempt++ == 0) { beforeWrite(); }
             if (attempt > 5 || rootReference.isLocked()) {
                 rootReference = lockRoot(rootReference, attempt);
-                locked = true;  // 升级为写锁
+                locked = true;
             }
         }
         Page<K,V> rootPage = rootReference.root;
-        tip = CursorPos.traverseDown(rootPage, key, tip); // B-Tree 降序遍历
+        tip = CursorPos.traverseDown(rootPage, key, tip);
         CursorPos<K,V> cp = decisionMaker.decide(tip, key, value);
         // ... 替换 page、注册脏内存 ...
         V result = index < 0 ? null : p.getValue(index);
@@ -1355,24 +1343,16 @@ TransactionStore 实现了 MVCC 读提交 (read-committed) 事务的支持。
 
 ### 4.5.1 核心数据结构
 
-事务状态集中在三张表：活跃事务、undo log 映射、提交位图。
+事务状态集中在三张表：活跃事务、undo log 映射、提交位图。本节四张图分别给出读写决策流程、核心数据结构关系、数组索引映射与事务生命周期中的位变化。
 
 **图 4-34: 读写决策流程**
 
 ```java
 // TransactionStore.java:87 — 打开事务 BitSet (COW 版本化)
 private final AtomicReference<VersionedBitSet> openTransactions;
-
-// TransactionStore.java:96 — 正在提交的事务 BitSet
 final AtomicReference<VersionedBitSet> committingTransactions;
-
-// TransactionStore.java:77 — 每个事务一个 undo log
 private final MVMap<Long,Record<?,?>>[] undoLogs;
-
-// TransactionStore.java:111 — 事务对象数组 (事务ID = 数组下标)
 private final AtomicReferenceArray<Transaction> transactions;
-
-// 常量: MAX_OPEN_TRANSACTIONS = 255
 ```
 ```text
 <!-- 围栏 ch4-5:openTransactions-10693761 -->
@@ -1400,6 +1380,10 @@ private final AtomicReferenceArray<Transaction> transactions;
   └────────────────────────────────────────────────┘
 ```
 TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻转记录：如图 4-35 所示，「核心数据结构关系」；如图 4-36 所示，「数组索引映射关系」；如图 4-37 所示，「事务生命周期与 BitSet 状态变化」。关系图定下静态持有，映射图给出折算规则，状态图记录一次重做或回滚把哪些位翻了过来。如图 4-35 所示。
+
+`TransactionStore` 的四组状态：打开事务的位图在 `TransactionStore.java:87`；正在提交的位图在 `TransactionStore.java:96`；每个事务的 undo log 在 `TransactionStore.java:77` 的 `undoLogs` 数组里。
+
+事务对象数组在 `TransactionStore.java:111`，下标就是事务 ID；同时打开的事务上限是常量 `MAX_OPEN_TRANSACTIONS`，取 255。
 
 
 **图 4-35: 核心数据结构关系**
@@ -1607,13 +1591,10 @@ oldValue = VersionedValue<Object>
 ```java
 void commit(Transaction t, boolean recovery) {
     int transactionId = t.transactionId;
-    // 1. 原子地将事务标记为"提交中" (CAS 更新 VersionedBitSet)
     VersionedBitSet committingTx = flipCommittingTransactionsBit(transactionId, true);
     t.notifyAllWaitingTransactions();
     t.markStatementStart(null);
-    // 2. 将 undo log 标记为已提交
     markUndoLogAsCommitted(transactionId, committingTx.getVersion());
-    // 3. 遍历 undo log，使用 CommitDecisionMaker 让每个变更可见
     Cursor<Long,Record<?,?>> cursor = undoLog.cursor(null);
     while (cursor.hasNext()) {
         long undoKey = cursor.next();
@@ -1660,6 +1641,8 @@ Step 1 ┌───────────────────────�
 ```
 
 如图 4-41 所示，commit 的步骤拆解。
+
+`commit(Transaction t, boolean recovery)` 分三步：先把事务原子地标记为提交中（CAS 更新 `VersionedBitSet`）；再把 undo log 标记为已提交；最后遍历 undo log，交给 `CommitDecisionMaker` 让每个变更可见。
 
 **图 4-41: commit 流程步骤**
 ```java
@@ -1816,11 +1799,7 @@ MVTable 是基于 MVStore 的表实现，管理表级共享/排他锁。
 ```java
 // MVTable.java:114 — 排他锁持有者
 private volatile SessionLocal lockExclusiveSession;
-
-// MVTable.java:121 — 共享锁持有者 (ConcurrentHashSet)
 private final ConcurrentHashMap<SessionLocal, SessionLocal> lockSharedSessions;
-
-// MVTable.java:133 — 等待锁的 FIFO 队列
 private final ArrayDeque<SessionLocal> waitingSessions;
 ```
 
@@ -1849,6 +1828,10 @@ private final ArrayDeque<SessionLocal> waitingSessions;
   └──────────────────────────────────────────────┘
 ```
 MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角度：如图 4-46 所示，「MVTable 锁模型结构」；如图 4-47 所示，「锁获取/释放流程」；如图 4-48 所示，「锁升级状态机」；如图 4-49 所示，「锁兼容性矩阵」；如图 4-50 所示，「死锁检测 DFS 算法」；如图 4-51 所示，「死锁等待图」。结构图说明有哪几种锁，获取与释放流程说明它们怎样被拿走和交还，状态机说明一种锁怎样变成另一种，兼容性矩阵与两张死锁图说明冲突时会发生什么。如图 4-46 所示。
+
+`MVTable` 的三把锁各占一个字段：排他锁持有者是 `MVTable.java:114` 的 `lockExclusiveSession`；共享锁持有者在 `MVTable.java:121`，用一个 `ConcurrentHashMap` 当集合。
+
+等待锁的 FIFO 队列是 `MVTable.java:133` 的 `ArrayDeque`。
 
 
 **图 4-46: MVTable 锁模型结构**
@@ -2082,7 +2065,6 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 
 ```java
 public boolean lock(SessionLocal session, int lockType) {
-    // 快速路径: 已持有锁
     if (lockExclusiveSession == session) return true;
     if (lockType != EXCLUSIVE_LOCK && lockSharedSessions.containsKey(session)) return true;
     synchronized (this) {
@@ -2093,6 +2075,8 @@ public boolean lock(SessionLocal session, int lockType) {
     }
 }
 ```
+
+`lock` 先走两条快速路径：本线程已持有排他锁，或已持有共享锁且这次要的不是排他锁，都直接返回 `true`；两者都不成立才进 `synchronized` 块排队等待。
 
 **`addRow(SessionLocal session, Row row)`** (MVTable.java:515):。（如图 4-52 所示）
 ```java
@@ -2481,7 +2465,6 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
     topTableFilter.startQuery(session);
     topTableFilter.reset();
     topTableFilter.lock(session);
-    // 根据查询类型分发
     if (isQuickAggregateQuery) {
         queryQuick(columnCount, to, ...);
     } else if (isWindowQuery) {
@@ -2511,6 +2494,8 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 ```
 
 如图 5-4 所示，`queryWithoutCache` 的执行上下文。
+
+建好 `LocalResult` 之后，`queryWithoutCache` 按查询类型分发：快速聚合、窗口、分组各走各的路径，其余落到 `queryFlat`。
 
 **图 5-4: queryWithoutCache 执行上下文**
 
@@ -3499,7 +3484,6 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
         if (existingValue != null) {
             long opId = existingValue.getOperationId();
             if (TransactionStore.getTransactionId(opId) == transactionId) {
-                // 撤销未提交的变更: 清除 operationId
                 VersionedValue<V> cleared = new VersionedValue<>(...);
                 decision = MVMap.Decision.PUT;
                 return ...; // 替换为已提交版本
@@ -3533,6 +3517,8 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 ```
 
 如图 5-25 所示，`CommitDecisionMaker` 的决策树。
+
+同一事务写入、尚未提交的变更要撤销时，`decide` 清掉 `operationId` 并给出 `PUT`，让已提交的版本接管；其余情况给出 `ABORT`，跳过这一项。
 
 **图 5-25: CommitDecisionMaker 决策树**
 
@@ -3740,8 +3726,6 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
     public MVMap.Decision decide(Record existingValue, Record providedValue) {
         assert decision == null;
         if (existingValue == null) {
-            // normally existingValue will always be there except of db initialization
-            // where some undo log entry was captured on disk but actual map entry was not
             decision = MVMap.Decision.ABORT;
         } else {
     // ...
@@ -3780,6 +3764,8 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 ```
 
 如图 5-29 所示，RDM 的决策树。
+
+`existingValue` 为空不算异常：初始化期间 undo log 里可能有条目落了盘，而映射里还没有对应项，`decide` 这时给出 `ABORT`。
 
 **图 5-29: RDM 决策树**
 
@@ -4683,7 +4669,6 @@ MVSecondaryIndex.find(session, searchRow)
 
 ```java
 <R> R useSnapshot(BiFunction<RootReference<K,VersionedValue<V>>, long[], R> snapshotConsumer) {
-    // 自旋直到获得一致的 (root + committingTransactions) 快照
     VersionedBitSet committingTransactions = holder.get();
     while (true) {
         VersionedBitSet prevCommittingTransactions = committingTransactions;
@@ -4723,6 +4708,8 @@ MVSecondaryIndex.find(session, searchRow)
 ```
 
 如图 5-50 所示，`useSnapshot` 自旋锁的原理。
+
+`useSnapshot` 自旋到一致为止：读一次 `committingTransactions` 与 `root`，再读一次 `committingTransactions`，两次相同才算拿到一致的快照。
 
 **图 5-50: useSnapshot 自旋锁原理**
 
