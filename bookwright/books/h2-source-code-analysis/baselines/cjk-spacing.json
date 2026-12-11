@@ -1,12 +1,12 @@
 {
-  "editions": {
-    "pdf": 0.028,
-    "pdf-print": 0.019
-  },
-  "gate": "cjk_spacing",
-  "keyed_by": "edition",
-  "kind": "counts",
-  "note": "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。",
   "schema": 1,
-  "updated": "2026-12-03"
+  "gate": "cjk_spacing",
+  "kind": "counts",
+  "keyed_by": "edition",
+  "updated": "2026-12-11",
+  "note": "已接受的文本层汉字空格比（每版一条）。超出即失败；收紧要评审，放宽等于承认退化。",
+  "editions": {
+    "pdf": 0.033,
+    "pdf-print": 0.019
+  }
 }

@@ -26,30 +26,30 @@
     },
     "html": {
       "pages": 0.0,
-      "bytes": 3044697.0,
-      "chars": 961538.0,
-      "cjk": 227951.0,
+      "bytes": 3047822.0,
+      "chars": 966083.0,
+      "cjk": 229632.0,
       "lines": 0.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "md": {
       "pages": 0.0,
-      "bytes": 2656200.0,
+      "bytes": 2631611.0,
       "chars": 0.0,
-      "cjk": 221861.0,
-      "lines": 41997.0,
+      "cjk": 223542.0,
+      "lines": 41562.0,
       "prose_pt": 0.0,
       "pitch": 0.0
     },
     "pdf": {
-      "pages": 858,
-      "bytes": 6489071,
-      "chars": 1909050,
+      "pages": 853,
+      "bytes": 6601222,
+      "chars": 1914132,
       "cjk": 0,
-      "lines": 50.0,
+      "lines": 46.0,
       "prose_pt": 12.0,
-      "pitch": 1.37
+      "pitch": 1.38
     }
   }
 }

@@ -207,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"产物漂移 {len(problems)} 处：")
     for line in problems:
         print(f"  - {line}")
+    # a band that fails has to say how to accept the new shape: the person meeting it has
+    # the numbers and nothing else, and the flag is not guessable from the reading
+    print(f"  若形变是有意的：{sys.executable} {os.path.abspath(__file__)} --update-baseline")
     return 1
 
 

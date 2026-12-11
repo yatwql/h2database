@@ -32,6 +32,7 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Any
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, _stages
@@ -436,6 +437,16 @@ def _check_text_layer(report: Report, pdf_path: str, print_edition: bool = False
     detail = f"{spaced} ({why})" if why else f"{spaced} (no ceiling)"
     if why and limit < spacing <= limit + band:
         detail = f"{spaced} ({why}, 噪聲帶內)"
+    if why and spacing > limit + band:
+        # A failing ratchet has to say which build it read and how to accept the reading:
+        # the accepted value is per edition and predates this artifact, so a content batch
+        # that adds justified prose raises it legitimately, and the person delivering needs
+        # the next step in the same line they are reading.
+        edition = "pdf-print" if print_edition else "pdf"
+        detail += (
+            f"；本次判的是 {artifact_time(pdf_path)} 构建的 {edition}；"
+            f"若形变是有意的，重记：{record_command(edition, print_edition)}"
+        )
     report.add("CJK_SPACING", not limit or spacing <= limit + band, detail)
 
 
@@ -619,6 +630,28 @@ def _check_font_swap(report: Report, reader, kind: str) -> None:
         else "pdf_optimize 已开：确认新字体下 TEXT_LAYER 与体积收益，再 --record-fonts"
     )
     report.add("FONT_SWAP", True, f"字体集变了（{'；'.join(parts)}）：{advice}")
+
+
+def record_command(kind: str, print_edition: bool) -> str:
+    """The command that accepts today's reading, spelled for this checkout.
+
+    A ratchet that fails without saying how to accept a deliberate change is a dead end
+    for the person meeting it: the number, the ceiling and the flag all exist, and none of
+    them is guessable from `(recorded 0.028, ratchet)`. The path and the interpreter come
+    from this process, so the line is the same in any checkout and any book.
+    """
+    parts = [sys.executable, os.path.abspath(__file__), "--record-cjk"]
+    if print_edition:
+        parts.append("--print")
+    return " ".join(parts)
+
+
+def artifact_time(pdf_path: str) -> str:
+    """When the file being judged was built, for a message that says which build it was."""
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(pdf_path)))
+    except OSError:
+        return "unknown"
 
 
 def spacing_limit(kind: str) -> tuple[float, str]:

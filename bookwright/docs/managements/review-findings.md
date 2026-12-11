@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 298`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 299`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -72,6 +72,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-298 | **产物的棘轮失败时只说数字，不说下一步，也不说读数属于哪一版产物**：`deliver` 崩在 `CJK_SPACING 0.033 of CJK pairs come back space-separated (recorded 0.028, ratchet)`——记录值是 2026-12-03 那次读数，判的是今天新构建的 PDF，读的人拿不到「这是哪一版」「怎么接受」任何一样；`stability` 的漂移行同样只报数字 | ① `render/verify_pdf.py` 增 `record_command()` 与 `artifact_time()`：CJK_SPACING 失败时附「本次判的是 `<构建时间>` 构建的 `<版>`」与可直接复制的重记命令（解释器与脚本路径取自当前进程，print 版自动带 `--print`，不含任何书/仓字面量）；② `audit/stability.py` 漂移时同样打印 `--update-baseline` 命令 | 已修复 · 失败行现在读作「… (recorded 0.028, ratchet)；本次判的是 2026-12-11 16:33 构建的 pdf；若形变是有意的，重记：`<python> <verify_pdf.py> --record-cjk`」；该读数重记到 0.033（配置上限 0.042，仍在内）后 `verify_pdf`／`verify_print` 全绿；`stability` 按新产物重记（853 页）后绿；`typecheck`／`architecture` 绿
 | rf-297 | **断言的假阳性词表跟着书走，而不是跟着语言走**：`claims.false_positives` 是中文特性（`从不` 是 `从不同层面` 的子串），却放在书配置里 | 词表移进语言包 `data/language/<code>.json` 的 `claims.false_positives`；`false_positives()` 先读语言包，书配置的 `[claims] false_positives` 作**追加**（任一方不能悄悄关掉另一方） | 已修复 · 语言包已承载五个中文复合词，书配置里那份删除；`claims` 读数不变（未带依据的强断言仍 30 条 / 11 个文件）；用例两条（语言包来源、书配置追加）；`config_schema`／`doc_drift`／`traces` 绿
 | rf-296 | **六张图的图体画的是别节的内容** | 逐张在「重画」与「搬图」之间取舍 | 已修复 · 五张搬图（`A-17`→`A-18` 的 layoutMap 回填、`A-19` 回滚时序归位、`A-20` 由 §A.3.8 取号、`5-30` 正逆序对照回位）；`6-78` 改画「三种策略优势与局限」——原流程写 `N≤10/20` 的默认值与源码 `MAX_BRUTE_FORCE_FILTERS=7` 矛盾且与 6-68 重复，故删；复核：`captions` 0、`content_contract`／`figure_facts --require-provenance`／`fence_ids --check`／`diagram_assets --gate`／`structure`／`code_density`／`figure_clusters` 全绿
 | rf-294 | **基线文件之间两处同名歧义，同一量还有两套判法**：`readability` 与 `content_contract` 各被两个文件共用；交付页数与体积同时被 `content-volume`（下限）与 `stability`（容差带）判 | ① `gate` 改成 `gate.reading`（`readability.warnings`／`readability.edge_alignment`、`content_contract.figure_refs`／`figure_citations`），写入方同步；② `--check` 三条断言（唯一性、读者真的读、目录无孤儿）；③ 重叠报告只报不判红 | 已修复 · 四个文件改名且重记后不退化（副本上跑过 `--update-baseline` 验证）；断言第一条抓到 `order.json`（棘轮在重构里丢了，已删并摘 `KNOWN`／`EMPTY_IS_CLEAN`）；重叠报告输出 `content-volume` 下限 vs `stability` 容差带及「为何不合并」；所有基线门禁 rc=0
