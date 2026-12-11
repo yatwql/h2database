@@ -2351,26 +2351,48 @@ public void removeRow(SessionLocal session, Row row) {
 
 ```text
 <!-- 围栏 ch4-5:5-1 -->
-<!-- 示意：5.1.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.1.2 核心逻辑阐述
+<!-- 示意：SELECT 一条查询的五个阶段，与 queryWithoutCache() 按语句形状分派到查询方法的分支；分派条件取自该方法的判定链，行号指向各方法声明 -->
+  SELECT 语句
 
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 解析  Parser.prepareCommand(sql)   [Parser.java:494]                         │
+│       SQL 文本 → Select 对象，触发列绑定与类型推导                           │
+└───┬──────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 优化  Select.preparePlan()   [Select.java:1282]                              │
+│       → Optimizer.optimize(...)   [Optimizer.java:237]                       │
+│       按代价挑索引、定表连接顺序                                             │
+│ 首次执行才走这两步，之后复用缓存计划                                         │
+└───┬──────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 执行  Select.queryWithoutCache(maxRows, target)   [Select.java:827]          │
+│                                                                              │
+│   按语句形状分派，判定自上而下，命中即停：                                   │
+│   isQuickAggregateQuery → queryQuick()            [815]                      │
+│   isWindowQuery         → queryWindow()           [455]                      │
+│                           └ isGroupQuery → queryGroupWindow()  [465]         │
+│   isGroupQuery          → queryGroup()            [489]                      │
+│                           └ isGroupSortedQuery → queryGroupSorted() [328]    │
+│   isDistinctQuery       → queryDistinct()         [712]                      │
+│   以上皆否              → queryFlat()             [754]                      │
+└───┬──────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 取数  TableFilter.next()   [TableFilter.java:447]                            │
+│       驱动索引游标逐行扫描，按 WHERE 过滤、算投影列                          │
+└───┬──────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 返回  LocalResult → 排序 / 去重 / 分页 → 客户端                              │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** — `Parser.prepareCommand()` 将 SQL 文本解析为 `Select` 对象，触发列绑定和类型推导；(2) **计划生成** — `preparePlan()` 调用 `Optimizer.optimize()`，基于代价模型选择最优索引和表连接顺序；(3) **计划执行** — `queryWithoutCache()` 根据查询类型（聚合/窗口/分组/普通）分派到不同的查询方法；(4) **行迭代** — `TableFilter.next()` 驱动索引游标逐行扫描，对每行评估 WHERE 条件并计算投影列；(5) **结果组装** — 满足条件的行写入 `LocalResult`，应用排序/去重/分页后返回客户端。整个流程中，步骤 (1)(2) 仅在首次执行时发生，后续复用缓存计划。
@@ -2597,26 +2619,32 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 ```text
 <!-- 围栏 ch4-5:5-6 -->
-<!-- 示意：5.2.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.2.2 核心逻辑阐述
-
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+<!-- 示意：同一 insertRows() 的两条分支逐项对比：取锁时机、驱动方向、求值方式、行数与收尾；两侧共用的转换与触发器标为同一处（取自 Insert.insertRows 的两条 if 分支） -->
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ Insert.insertRows()   [Insert.java:142]                                                  │
+│   checkTableRight(table, Right.INSERT)                                                   │
+│   fire(session, Trigger.INSERT, true)   ← BEFORE 语句级触发器                            │
+│   listSize = valuesExpressionList.size()   ← 两条分支由它分开                            │
+└───┬──────────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│             VALUES 列表（listSize > 0）      INSERT ... SELECT（== 0）                   │
+│ 取锁        每行 lock(WRITE_LOCK)            开头取一次 lock(WRITE_LOCK)                 │
+│ 驱动        for x in 0..listSize 逐行        query.query(0, this) 推回来                 │
+│ 求值        e.getValue(session) 逐列         addRow(values) 每行回调                     │
+│ 默认值      convertInsertRow()               同一方法，同一处调用                        │
+│ 行触发器    fireBeforeRow / fireAfterRow     同一对，可否决本行                          │
+│ 行数        列表长度，事前已知               子查询决定，事前不知道                      │
+│ 收尾        fire(Trigger.INSERT, false)      同一处，只触发一次                          │
+└───┬──────────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ 写库顺序两边一致：先主索引，再逐个二级索引（都交给 MVTable.addRow）                      │
+│ 差别只在锁与驱动：VALUES 每行取一次锁并逐行求值；SELECT 先锁表，                         │
+│                    再由子查询把行推回来（insertFromSelect 时 query.query(0, this)）      │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 
@@ -2863,26 +2891,44 @@ private long insertRows() {
 
 ```text
 <!-- 围栏 ch4-5:5-11 -->
-<!-- 示意：5.3.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.3.2 核心逻辑阐述
-
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+<!-- 示意：UPDATE 两段：收集只算新行，执行才落到索引；以及两趟各自的索引遍历方向（取自 Update.update、SetClauseList.prepareUpdate、MVTable.updateRows） -->
+┌────────────────────────────────────────────────────────────────────────────┐
+│ Update.update(deltaChangeCollector, mode)   [Update.java:49]               │
+│   targetTableFilter.startQuery(session) / reset()                          │
+│   checkTableRight(table, Right.UPDATE)                                     │
+│   fire(session, Trigger.UPDATE, true)   ← BEFORE 语句级触发器              │
+│   lock(session, Table.WRITE_LOCK)   ← 写锁在扫描之前就取                   │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 阶段 1  收集：把命中的行成对放进 LocalResult，先不动索引                   │
+│   rows = LocalResult.forTable(session, table)                              │
+│   while (nextRow(limitRows, count))                                        │
+│     row = lockAndRecheckCondition()   ← 复核 WHERE，并锁住该行             │
+│     setClauseList.prepareUpdate(...)   ← 算 SET 表达式                     │
+│       新行 = getTemplateRow + action.update() + convertUpdateRow()         │
+│     fireBeforeRow(old, new) 可否决                                         │
+│     不否决则 addRowForTable(old) 后紧跟 addRowForTable(new)                │
+│ 这一阶段读了旧行、算了新行，一页索引都还没改                               │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 阶段 2  执行：一次把所有改动落到索引上                                     │
+│   doUpdate() → table.updateRows(session, rows, checkCanceled)              │
+│     第 1 趟  逐个索引 remove(oldRow)   ← 先删旧                            │
+│     第 2 趟  逐个索引 add(newRow)      ← 再插新                            │
+│     areRowsEquivalent() 相同则跳过；isRowIdIndex() 用 update() 原地换      │
+│   removeRow() 逆序遍历索引（二级索引 → 主索引）                            │
+│   addRow()    正序遍历索引（主索引 → 二级索引）                            │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ fireAfterRow(oldRow, newRow) → fire(session, Trigger.UPDATE, false)        │
+│ COW：新版本另占新页，旧页留给仍在读的事务，由 compact 阶段回收             │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
 
@@ -3086,26 +3132,41 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 ```text
 <!-- 围栏 ch4-5:5-16 -->
-<!-- 示意：5.4.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.4.2 核心逻辑阐述
-
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+<!-- 示意：DELETE 与 UPDATE 同构的两段：收集挑行、执行删索引；以及 removeRow 的逆向删索引顺序与逻辑删除到物理回收的两步（取自 Delete.update 与 MVTable.removeRow） -->
+┌────────────────────────────────────────────────────────────────────────────┐
+│ Delete.update(deltaChangeCollector, mode)   [Delete.java:41]               │
+│   targetTableFilter.startQuery(session) / reset()                          │
+│   checkTableRight(table, Right.DELETE)                                     │
+│   fire(session, Trigger.DELETE, true)   ← BEFORE 语句级触发器              │
+│   lock(session, Table.WRITE_LOCK)                                          │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 阶段 1  收集：只挑行，不动索引                                             │
+│   rows = LocalResult.forTable(session, table)                              │
+│   while (nextRow(limitRows, count))                                        │
+│     row = lockAndRecheckCondition()   ← 复核 WHERE，并锁住该行             │
+│     fireBeforeRow(row, null) 可否决这一行                                  │
+│     rows.addRowForTable(row)                                               │
+│   rows.done()                                                              │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 阶段 2  执行：逐行删索引条目                                               │
+│   while (rows.next()) table.removeRow(session, row)                        │
+│   MVTable.removeRow(): for (i = indexes.size() - 1; i >= 0; i--)           │
+│     逆序删 → 最后那个二级索引先删，主索引最后删                            │
+│     先删主索引会让二级索引短暂指向一条已不存在的行                         │
+└───┬────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ fireAfterRow(row, null) → fire(session, Trigger.DELETE, false)             │
+│ 逻辑删除：MVMap 里只把这条 VersionedValue 标成不可见，行数据仍占空间       │
+│ 物理回收：compact 重写 Chunk 时跳过它，空间到那时才回到文件                │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
 
@@ -3629,26 +3690,42 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 ```text
 <!-- 围栏 ch4-5:5-28 -->
-<!-- 示意：5.6.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.6.2 核心逻辑阐述
-
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+<!-- 示意：rollbackTo 的入口链与 undo log 的逆序遍历，以及每条记录按 oldValue 分出的两种恢复动作（REMOVE 删行 / PUT 写回旧值） -->
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ SessionLocal.rollback()   [SessionLocal.java:854]                                │
+│   → rollbackTo(null) → Transaction.rollback()   [Transaction.java:569]           │
+│       setStatus(STATUS_ROLLED_BACK)——之后读到的是回滚后的状态                    │
+│       logId > 0 → store.rollbackTo(this, logId, 0)                               │
+└───┬──────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ TransactionStore.rollbackTo(t, maxLogId, toLogId)   [TransactionStore.java:834]  │
+│   for (logId = maxLogId - 1; logId >= toLogId; logId--)   ← 从最新一条往回走     │
+│     undoLog.operate(getOperationId(txId, logId), null, decisionMaker)            │
+│     decisionMaker.reset()   ← 一条记录一次判定                                   │
+└───┬──────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ 每条 undo 记录：RollbackDecisionMaker.decide(existingValue, provided)            │
+│   existingValue == null        → ABORT（记录已不在，跳过）                       │
+│   oldValue = existingValue.oldValue                                              │
+│   该写回的条件（任一成立）：                                                     │
+│     oldValue == null                 本事务插入的行，旧值本来就是空              │
+│     operationId == NO_OPERATION_ID   值已提交可见，要退回未提交版本              │
+│     同本事务且 logId < toLogId       回滚到保存点之后的那一部分                  │
+│     map.operate(key, oldValue, defaultDecision())                                │
+│       oldValue == null → REMOVE   把这一行删掉                                   │
+│       否则             → PUT      写回旧 VersionedValue                          │
+│   返回 REMOVE：这条 undo 记录随回滚出栈                                          │
+└───┬──────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ t.lastRollback = ++rollbackCounter / notifyAllWaitingTransactions()              │
+│ 逆序的意义：先还原最新一条，它依赖的中间状态后一步才被覆盖                       │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log 中逆序遍历变更记录，逐条恢复旧值。入口为 SessionLocal.rollback()，经 Transaction.rollback() 委派到 TransactionStore.rollbackTo()。关键操作分两步：状态标记 — 将事务状态设为 STATUS_ROLLED_BACK，阻止后续读取；数据恢复 — 从最新 logId 到最旧反向遍历 undo log，对每条记录判断：若 oldValue 为 null 说明是 INSERT，执行 REMOVE 删除此行；若 oldValue 非 null 说明是 UPDATE，执行 PUT 恢复旧值。这种逆序恢复的设计保证了依赖顺序的正确性——先恢复最新变更，避免中间状态的引用冲突。
@@ -4105,26 +4182,52 @@ Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chun
 
 ```text
 <!-- 围栏 ch4-5:5-39 -->
-<!-- 示意：5.8.2 节的速览骨架（关注对象 → 作用/约束 → 本节结论；输入条件 → 处理路径 → 输出结果），不渲染具体源码声明 -->
-本节速览：5.8.2 核心逻辑阐述
-
-  ┌────────────┐
-  │ 关注对象   │
-  └─────┬──────┘
-        │ 作用/约束
-        ▼
-  ┌────────────┐
-  │ 本节结论   │
-  └────────────┘
-
-  ┌────────────┐     ┌────────────┐
-  │ 输入条件   │ ──▶ │ 处理路径   │
-  └────────────┘     └─────┬──────┘
-                            │
-                            ▼
-                      ┌────────────┐
-                      │ 输出结果   │
-                      └────────────┘
+<!-- 示意：Chunk 的选择顺序：筛候选、按 collectPriority 排序、按 writeLimit 截断，再重写与搬家（判据取自 FileStore.findOldChunks，步骤为归纳） -->
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ FileStore.findOldChunks(writeLimit, targetFillRate)   [FileStore.java:1885]          │
+│   候选 = getRewriteCandidates()，为 null 时取 chunks.values()                        │
+└───┬──────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 筛：只留下值得重写的 Chunk                                                           │
+│   fillRate = chunk.getFillRate()   [Chunk.java:295]                                  │
+│            = 1 + 98 * maxLenLive / maxLen   （0 空、100 满）                         │
+│   isRewritable(chunk, time)                                                          │
+│     = chunk.isRewritable() && isSeasonedChunk(chunk, time)                           │
+│         isSaved()          已分配，缓冲已落盘                                        │
+│         isLive()           pageCountLive > 0                                         │
+│         pageCountLive < pageCount   未占满                                           │
+│         isEvacuable()      pinCount == 0，没有页被钉住                               │
+│         已过保留期（retentionTime 之后才动）                                         │
+│     && version < currentVersion - 1   不重写刚保存那块，免得来回重写                 │
+│   && fillRate <= targetFillRate   ← 填充率低才值得重写                               │
+│   pageCountLive == 0 的整块死 Chunk 不进队列：没有活页可搬，直接释放                 │
+└───┬──────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 排：collectPriority = fillRate * 1000 / age                                          │
+│   age = max(1, latestVersion - chunk.version)   ← 越老越优先                         │
+│   队列按 collectPriority 降序：优先级小的留在队尾，最先被选中重写                    │
+│   同分按 maxLenLive 降序：大的排头                                                   │
+│   累计 totalSize += maxLenLive，超 writeLimit 就从队头丢弃                           │
+└───┬──────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 写：compactRewrite(idSet) → rewriteChunks(set, false) 再 (set, true)                 │
+│   存活页经 map.rewritePage(pagePos) 搬到新 Chunk，MVMap 的 root 随之更新             │
+│   两趟：第一趟只搬叶子页，第二趟补齐其余页                                           │
+└───┬──────────────────────────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 搬：compactMoveChunks(targetFillRate, moveSize, mvStore) 把文件头部碎片挪向尾部      │
+│ 截：truncate() 截短文件，尾部腾出的空间这时才还给文件系统                            │
+│ 后台 doHousekeeping()：碎片且文件填充率低 → 先 compactMoveChunks；                   │
+│                         Chunk 填充率低于目标 → rewriteChunks + dropUnusedChunks      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 5.7 节的全局空间整理 (Compaction) 协同工作。核心流程分六步：识别完全死亡 Chunk (pageCountLive == 0) 直接释放空间；识别部分死亡 Chunk (0 < 存活 < 总数) 需重写；按 collectPriority 函数（基于填充率、大小、位置三因子加权）计算压缩优先级；将存活 page 复制到新 Chunk 并更新 MVMap root reference；通过 compactMoveChunks 将文件头部的碎片 Chunk 移动到文件尾部；最后 truncate 截断文件回收空间。doHousekeeping() 后台线程周期执行此流程，关键判断条件为 isFragmented() 与 fillRate 阈值组合。
