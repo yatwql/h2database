@@ -3741,6 +3741,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 
 ```text
 <!-- 围栏 ch4-5:5-29 -->
+<!-- 示意：RollbackDecisionMaker 按 existingValue 与 undo 记录判断回滚还是放弃 -->
        │
        ▼
   existingValue == null?

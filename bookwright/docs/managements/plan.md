@@ -65,11 +65,11 @@
 
 **动作**：① `audit/pdf_part_scale.py` 在 part 低于下限时点名**触发块**：用 `print_text_fit_overflows` 把该章里仍超宽的块列出来（块的首行文本 + 超宽比例），让「该改哪一块」可判；② 按块类别定适配策略，能适配就不缩整章——表格允许单元格内断行（`overflow-wrap:anywhere`）并把列宽按内容重新分配；清单在栏宽处硬折行并保留坐标；图（框线/树线）不折行，只能重画得更窄；③ 以上都到顶时才允许缩整章，并在读数里写明「因哪一块」。
 
-**验收**：`pdf_part_scale` 的输出对每个低于下限的 part 都点名至少一个触发块，或写明「块级适配已到顶」；四章按策略处置后，被整章缩小的页数下降（记录在 `state/pdf-part-scale.json`，棘轮只许收紧）；`verify_pdf --print` 的 `DENSITY`／`CODE_LEAD`／`PAGES` 仍绿。
+**验收**：`pdf_part_scale` 的输出对每个低于下限的 part 都点名至少一个触发块，或写明「块级适配已到顶」；被整章缩小的 part **清零**（动作②之后已达：只剩非章节的「前置」0.828）；**总页数的变化要写下来并评审**——本次为 855 → 976 页（+14.2%），这是「不再缩到 6px」换来的，属于接受的取舍而不是回归；`state/pdf-part-scale.json` 清空即删文件（`manuscript/baselines.py` 的 `EMPTY_OR_ABSENT` 认这种缺席）；`verify_pdf --print` 的 `DENSITY`／`CODE_LEAD`／`PAGES` 仍绿；`check.sh p1` 绿。
 
 **前置**：无。
 
-**事实位**：`docs/plan/print-density/`（若新建）、`lib/layout.py`、`render/html_shell.py`、`render/pdf_split.py`、`audit/pdf_part_scale.py`、`state/pdf-part-scale.json`。
+**事实位**：`docs/plan/print-density/`、`lib/layout.py`、`lib/_mdtable.py`、`render/html_shell.py`、`render/to_html.py`、`render/pdf_split.py`、`audit/pdf_part_scale.py`、`data/config/style.json`（`table_fixed_from_cols`）、`state/pdf-part-scale.json`。
 
 ### P4 — 先决门槛未过，暂缓
 

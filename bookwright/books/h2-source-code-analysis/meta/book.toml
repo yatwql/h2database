@@ -164,10 +164,13 @@ languages = ["java"]
 provenance_required = [
     "ch1-2-architecture.md",
     "ch3-packages.md",
+    "ch4-5-modules-processes.md",
     "ch6-1-data-structures.md",
     "ch6-2-storage-algorithms.md",
     "ch6-3-query-algorithms.md",
+    "ch9-10-persistence-locking.md",
     "ch11-12-guide-summary.md",
+    "appendix-a-case-studies.md",
 ]
 # 图体空壳句：出现在 `text` 围栏体里的模板句子（`audit/placeholders.py`）。句子在、且画里
 # 没有源里的名字也不是表或树，这个围栏体就是模板画出来的空壳；句子不在时只剩标签长度与
