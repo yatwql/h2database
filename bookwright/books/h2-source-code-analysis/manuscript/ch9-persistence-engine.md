@@ -1,20 +1,20 @@
 # 第9章 持久化引擎深度解析
 
-> **本章导读**: 本章深入分析 H2 的 MVStore 持久化引擎，从总体架构、Chunk 文件布局、Page 格式到检查点机制和文件格式（File Header、Chunk、Page 三级二进制布局）。MVStore 是 H2 v2.0 重构的核心，理解本章内容对于掌握 H2 的性能特性和存储原理至关重要。
+> **本章导读**: 本章拆解 H2 v2.0 起的默认存储引擎 MVStore。先看写路径怎么把改动攒成一个版本，再看 Page 与 Chunk 的磁盘布局。然后读 undo log 与崩溃恢复，最后到检查点、后台写入、压缩与加密。
 > **前置知识**: 第6章§6.1-6.3（B-Tree、Copy-on-Write、MVCC 基础）；第6章§6.8-6.11（Chunk/LIRS/FreeSpace/MVStore 平衡）；第5章§5.5-5.6（事务提交/回滚）
 > **章节要点**:
-> - 理解 MVStore 的日志结构存储架构
+> - 说出一次修改从内存 B-Tree 走到磁盘 Chunk 要经过哪几步，哪一步才算提交
 > - 掌握 Chunk 的格式、写入和回收生命周期
-> - 熟悉 Page 的二进制格式和 64-bit Page Pointer 编码
-> - 了解检查点和后台写入线程的触发机制
-> - 掌握 MVStore 文件的三级布局（File Header/Chunk/Page）
+> - 熟悉 Page 的二进制格式、页头位域与 64-bit Page Pointer 编码
+> - 分清检查点、后台写入与崩溃恢复各自接哪一段
+> - 掌握 MVStore 文件的三级布局（File Header/Chunk/Page）与 undo log 的恢复判据
 {{glossary_ref_chapter}}
 
 H2 Database 从 1.4.x 版本开始实验性支持 MVStore，在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发，但与 LSM-Tree 不同的是，MVStore 不使用单独的写前日志（WAL），而是通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
 
 本章内容与第6章《H2 数据库核心算法分析》中的 B-Tree 索引、Copy-on-Write 版本管理及 MVCC 多版本控制等算法紧密关联（详见第6章《H2 数据库核心算法分析》第6.1-6.3节）。同时，第5章第5.5节（事务提交/回滚流程）与本章的 Undo Log 机制直接相关（详见第5章《核心流程解读》第5.5-5.6节）。锁与并发控制部分可结合第7章§7.1.5 的 Session 锁机制与线程模型理解。
 
-本章将深入剖析 MVStore 持久化引擎的架构设计与实现细节。9.1 概述 MVStore 的总体架构、生命周期和版本控制机制；9.2 详述 B-Tree 与 Page 的内部结构和序列化格式；9.3 解析 Chunk 的文件布局与空间分配策略；9.4 说明 Undo Log 机制及崩溃安全保障；9.5 介绍检查点触发逻辑与后台写入线程；9.6 详述 MVStore 的二进制文件格式（file header、chunk、page 三级的布局与编码）。第10章将在此基础上进一步讨论锁与并发控制机制。10.8 从 ACID 视角总结 H2 的事务保证。
+本章结构：9.1 概述 MVStore 的总体架构、生命周期和版本控制机制；9.2 拆解 B-Tree 与 Page 的内部结构和序列化格式；9.3 解析 Chunk 的文件布局与空间分配策略；9.4 说明 undo log 机制及崩溃安全保障；9.5 讲检查点的触发逻辑、后台写入线程与紧缩预算；9.6 逐层给出二进制文件格式（file header、chunk、page）；9.7 走一遍崩溃恢复，从两份 store header 到事务恢复的判据；9.8 收在压缩与加密两条可选链路；9.9–9.12 依次是本章小结、常见误区、延伸思考与延展阅读。锁与并发控制另成一章，详见第10章《锁实现与并发控制》；从 ACID 视角对事务保证的总结在第10.8节。
 
 ## 9.1 MVStore 总体架构
 
@@ -446,6 +446,10 @@ private int diskSpaceUsed;            // 磁盘空间占用
 5. 调用 `map.getKeyType().read()` 读出键数组
 6. 叶子节点调用 `readPayLoad()` 读取值数组
 
+页头最后那个 `type` 字节是位域，不是枚举。最低位 0 是叶子，1 是内部节点。从第 1 位起是压缩标志：LZF 一位，Deflate 两位（`DataUtils.java:120-135`）。`Page.read(` 只拿最低位与自己的子类比对（`Page.java:635`）。对不上就抛 `ERROR_FILE_CORRUPT`；压缩位加不加，都不影响读回来的类型。
+
+`check` 挡的不是介质损坏，是「页被读到了错误位置」。它把 chunk 号、页内偏移、页长三项折叠后异或（`DataUtils.java:679`）。折叠只是 `(short)((x >>> 16) ^ x)`。同一页从别的 chunk 或别的偏移读出来，三项一换就对不上。`Page.read(` 当场判损坏（`Page.java:610`）。
+
 ### 9.2.3 压缩写入的决策逻辑
 
 `Page.write()` 方法（第 723-793 行）在序列化到 buffer 后，会尝试压缩：
@@ -788,6 +792,8 @@ Page.write() 把一个 Page 变成字节，是 read 的反向
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+`pageLength` 与 `check` 在 `Page.write(` 里只写占位零。真正的值要等整页长度定了才回填。回填在 `FileStore.PageSerializationManager.getPagePosition(` 里做。页长与校验值由它写到页内的绝对位置（`FileStore.java:2227`）。指针由 `DataUtils.composePagePos(` 拼（`FileStore.java:2230`）。chunk 号占高 26 位，页内偏移占 32 位。长度代码占 5 位，类型占最低 1 位（`DataUtils.java:627`）。落盘前还有一步 CAS。这页若已被别的线程标为删除，`pos` 的目标值就从 0 换成 1（`Page.java:786`）。
+
 ### 9.2.8 内存管理与 Page 驱逐
 **图 9-13: 对比 Page 的内存形态、磁盘形态与旧版本回收**
 
@@ -1178,6 +1184,8 @@ MVStore 的崩溃安全机制体现在以下方面：
 │                                                  │
 └──────────────────────────────────────────────────┘
 ```
+undo log 不是独立的日志文件，而是 MVStore 自己的普通 map。它们按事务号挂在 `undoLogs[]` 里（`TransactionStore.java:78`）。名字形如 `undoLog.5`：`undoLog` 之后那一个字符就是状态位。`.` 表示进行中，`-` 表示已提交（`TransactionStore.java:130-132`）。每条记录由 `TransactionStore.addUndoLogRecord(` 追加。记录是 `Record(mapId, key, oldValue)`，键由事务号与序号拼成。builder 不设 volatile，只设单写者（`TransactionStore.java:181`）。这些记录因此跟数据页一样随 Chunk 落盘。
+
 ### 9.4.2 为什么不需要 WAL
 **图 9-20: 追踪三个问题各自对上源码的机制**
 
@@ -1404,6 +1412,8 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+提交的痕迹写在最后一条记录上。`markUndoLogAsCommitted(` 追加一条记录（`TransactionStore.java:302`）。它的键取满 `LOG_ID_MASK`，`mapId` 位置放负数。负多少就是提交顺序。恢复时 `init(` 先看名字里的状态位（`TransactionStore.java:221`）。名字里没有标记时，`logId` 超过 `LOG_ID_MASK` 也算已提交（`TransactionStore.java:249`）。提交顺序再从最后一条记录的 `mapId` 取负数（`TransactionStore.java:255`）。两条都认是有原因的。旧版本用名字记提交状态，新版本改用记录。
+
 ## 9.5 检查点 (Checkpoint)
 
 MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏页面写入一个新 Chunk。（如图 9-23 所示）
@@ -1449,6 +1459,8 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 ```
 
 当预估的未保存内存超过 autoCommitMemory 的约 133% 时，触发自动保存。此外，`saveNeeded` 标志也会在某些操作（如 map 写入回调）中被设置。
+
+自动保存的两条阈值管的事不一样。平时由 `MVStore.needStore(` 把内存估算交给文件层（`MVStore.java:1423`）。触发后走 `MVStore.tryCommit(`，拿不到 store 锁就跳过这一轮。未保存内存涨到 `autoCommitMemory` 的 4/3 时，判据换成另一条。`MVStore.requireStore(` 就在这时为真（`MVStore.java:1419`）。这时改写线程被挡在 `commit(` 上，等一次同步写入。那是背压，不是常规触发。
 
 ```text
 <!-- 围栏 ch9:Background-4c9e6606 -->
@@ -1567,7 +1579,7 @@ private long store(boolean syncWrite) {
   setAutoCommitDelay(delay)：delay > 0 才起线程，<= 0 时线程退场
         │
         ▼
-  writeOrClose()：每 delay 醒一次
+  writeInBackground()：每 delay 醒一次
         │
         ├─ 没有未保存的更改 ──▶ 回去等下一轮
         ├─ 拿不到 storeLock ──▶ 本轮跳过，不排队
@@ -1577,11 +1589,7 @@ private long store(boolean syncWrite) {
   只在两处真刷盘：显式 sync()，以及 close() 的最后一次提交
 ```
 
-后台线程在 `setAutoCommitDelay()` 中启动（第 310 行）。其主循环 `writeOrClose()` 周期性地：
-1. 检查是否有未保存的更改
-2. 尝试获取 store lock（非阻塞）
-3. 调用 `store(false)` 写入新 chunk
-4. 执行可选的紧缩操作
+`FileStore.setAutoCommitDelay(` 启动线程（`FileStore.java:467`）。醒来周期取延迟的三分之一，最少 10 毫秒。它自己不做判断，只是定时把活交给文件层。每醒一次就调一遍 `writeInBackground(`（`FileStore.java:2360`）。后者只在距上次写完超过 `autoCommitDelay` 时才提交。写完跑一遍 `doHousekeeping(` 收尾（`FileStore.java:1937`）。
 
 后台写入使用 `non-sync` 写入（`syncWrite=false`）。这意味着它不会强制刷盘（不调用 `FileChannel.force()`），从而获得更好的性能。显式的 `sync()` 调用或关闭时的最后提交使用同步写入。
 
@@ -1756,6 +1764,8 @@ MVStore 的后台写入线程和可能的紧缩线程以特定的调度方式运
 ```
 后台写入与文件结构由三张图分别交代：如图 9-28 所示，「后台线程调度时间线」；如图 9-29 所示，「MVStore 文件三级层次结构」；如图 9-30 所示，「文件打开与最新 Chunk 定位流程」。时间线给出后台线程什么时候醒，三级层次结构给出醒来之后往哪一级写。Chunk 定位流程给出进程重启时怎样从文件里找回最后一块。如图 9-28 所示。
 
+紧缩的预算分「忙」与「闲」两档。忙时重写预算收到 `autoCommitMemory` 的四分之一。闲时放开整份。分档在 `doHousekeeping(` 里切（`RandomAccessStore.java:761`）。挑哪些 Chunk 重写，由填充率与年龄算出的优先级定。累积字节超过预算就停（`FileStore.java:1885`）。预算按 `autoCommitMemory` 的比例给，不按文件大小给：内存越大，一次紧缩能搬的块越多。
+
 ## 9.6 MVStore 文件格式详解
 
 本节基于官方文档 `mvstore.html#fileFormat` 的说明，深入 MVStore 的二进制文件布局。
@@ -1924,6 +1934,8 @@ H:2,block:2,blockSize:1000,chunk:7,created:1441235ef73,format:1,version:7,fletch
 | 定位最新 chunk | 先试 file header 里记录的 block，再从文件末尾的 chunk footer 反向查找 |
 | header 里的 chunk id / block / version 不可用 | 从文件最后一个 chunk 开始搜索 |
 
+两份 header 各占一个 4 KB 块（`FileStore.java:85`）。内容是属性表：除上表那几个，还存 `formatRead` 与 `clean`。前者是读文件时实际采用的格式，后者记上次是否正常关闭（`FileStore.java:63`）。`RandomAccessStore.readStoreHeader(` 一次读前两块。每块单独解析，取 `version` 较大的一份。两块只要有一块解析失败或版本不一致，就不再假设上次是正常关闭（`RandomAccessStore.java:205`）。
+
 ### 9.6.3 Chunk 格式
 
 如图 9-32 所示，两个版本的 Chunk：新版本落到新位置，旧版本保持不动，根指针一次切换。
@@ -2037,10 +2049,12 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
 | --- | --- | --- |
 | Chunk ID | 26 bit | 最多 6710 万个 chunk |
 | Chunk 内偏移 | 32 bit | 最大 chunk 为 4 GB |
-| 长度代码 | 5 bit | 0=32B、1=48B、2=64B、3=96B … 31=>1MB，读 page 通常只需一次 I/O |
+| 长度代码 | 5 bit | 0=32B、1=48B、2=64B、3=96B … 30=1MB，31 表示大页：长度取页内 `pageLength` |
 | 类型 | 1 bit | 0=叶子，1=内部节点 |
 
 编码里不含绝对文件位置，chunk 因此可在文件内移动而不必改 page pointer。
+
+页头里定长的只有 `pageLength` 与 `check`，其余三个整数走变长编码。`DataUtils.readVarInt(` 每字节吃 7 位，最高位是续位（`DataUtils.java:224`）。小于 0x80 的值一个字节就读完，小页的 `mapId`、`keyCount` 因此只花一个字节。`Page.read(` 另有一道检查。`pageLength` 超出 buffer 剩余空间即判损坏（`Page.java:603`）。
 
 **Counted B-Tree：** 内部节点中的 `childCounts` 数组记录了每个子树的总条目数。这一设计使得：
 - 可以高效地通过索引访问条目（`getIndex(key)`）
@@ -2134,7 +2148,7 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
 
 ```
 
-`readStoreHeader()`（`FileStore.java:1005` 声明为抽象方法，由 `AppendOnlyMultiFileStore.java:209` 实现）从文件头部读取两份 store header。其策略是，如图 9-33 所示：
+`readStoreHeader()`（`FileStore.java:1005` 声明为抽象方法）从文件头部读取两份 store header。单文件存储的实现是 `RandomAccessStore.readStoreHeader(`（`RandomAccessStore.java:205`）；多文件存储另有一份 `AppendOnlyMultiFileStore.java:209`，只读一个块。其策略是，如图 9-33 所示：
 
 ```java
 // SingleFileStore 中的读取逻辑
@@ -2146,6 +2160,8 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
 ```
 
 两份 header 保持在写入 header 过程中发生崩溃时，至少有一份是完整的。
+
+上一次是不是正常关闭，决定了接下来要不要扫文件。干净时只复核最近 20 个 Chunk（`RandomAccessStore.java:52`）。其余信任 layout map 里的登记。不干净时先试一次快速恢复：从最后一个能凑齐头与尾的 Chunk 往前退。退不到才整文件逐块扫 `discoverChunk(`（`RandomAccessStore.java:326`）。两次都凑不出完整的 Chunk 集，且文件里确有过数据，就抛 `ERROR_FILE_CORRUPT`（`RandomAccessStore.java:338`）。
 
 ### 9.7.3 TransactionStore 的恢复
 
