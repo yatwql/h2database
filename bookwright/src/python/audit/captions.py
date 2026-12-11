@@ -45,7 +45,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from glob import glob
 
-from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
 # Pin stdout to UTF-8 so Chinese terminal output renders correctly on Windows.
 _fsutil.pin_stdout_utf8()
@@ -134,129 +134,33 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
 PARENTHETICAL_RE = re.compile(r"^[（(][^（()）]*[）)]$")
 
 
-# Caption and drawing have to name the same thing. A caption over an empty template can
-# say anything and still look right, so nothing caught the pair drifting apart until the
-# drawings carried content of their own. The vocabulary below
-# is language scaffolding — connective bigrams and figure words — never book vocabulary.
-TOPIC_STOP_CHARS = frozenset("的与和及在是按把被从对或为每个各这只那种其所能要会可等即较图")
-TOPIC_STOP = frozenset("示例 示意 流程 结构 机制 管理 设计 实现 原理 分析 对比".split())
-
-
-def topic_thresholds() -> dict:
-    """How much of a caption its own drawing and its own section have to echo."""
-    return {
-        "min_overlap": float(_config.CAPTIONS.get("topic_min_overlap", 0.3)),
-        "margin": float(_config.CAPTIONS.get("topic_margin", 0.15)),
-        "section_min": float(_config.CAPTIONS.get("topic_section_min", 0.2)),
-    }
-
-
-def topic_tokens(text: str) -> set[str]:
-    """Content words a reader would use to recognise what a text is about.
-
-    ASCII identifiers are taken whole — an identifier is its own word — and CJK runs as
-    overlapping bigrams: two characters are enough for a reader to hear the topic, and
-    coarse enough to survive a different phrasing of it.
-    """
-    words = {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z0-9_.]{2,}", text)}
-    for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
-        for i in range(len(run) - 1):
-            gram = run[i : i + 2]
-            if gram in TOPIC_STOP or (gram[0] in TOPIC_STOP_CHARS and gram[1] in TOPIC_STOP_CHARS):
-                continue
-            words.add(gram)
-    return words
-
-
-def _overlap(caption: set[str], drawing: set[str]) -> float:
-    return len(caption & drawing) / len(caption) if caption else 0.0
-
-
-def section_heading(lines: list[str], before: int) -> str:
-    """The `###` heading of the section a caption at `before` sits in, '' when there is none.
-
-    A `####` heading is a subsection of the `###` above it, so the search passes it; a `#`
-    or `##` heading means the caption sits in no `###` section and the reader has nothing
-    finer than the chapter to compare with.
-    """
-    for index in range(before - 1, -1, -1):
-        found = _mdutil.HEADING_LINE_RE.match(lines[index].rstrip("\n"))
-        if found is None:
-            continue
-        level = len(found.group(1))
-        if level == 3:
-            return found.group(2)
-        if level < 3:
-            return ""
-    return ""
+# Caption and drawing have to name the same thing; the rule itself is
+# `lib.write_checks`'s, because a rewrite has to be able to ask it *before* the caption is
+# written (`lib/write_checks.write_checked`). These two names stay on this module: the
+# gate's readers and its tests ask for them here, and re-exporting beats a second copy.
+topic_thresholds = write_checks.topic_limits
+topic_tokens = write_checks.topic_tokens
+section_heading = write_checks.section_heading
 
 
 def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
-    """Captions whose words belong to something other than the figure a reader sees.
+    """Captions whose words belong to a figure other than the one beside them.
 
-    Three readings, and the rule is: **the neighbour reading says no, and at least one of
-    the caption's own two says no as well**.
-
-      own      how much of the caption its own fence body echoes
-               (`own < min_overlap` says no)
-      heading  how much of it the `###` heading of the section it sits in echoes
-               (`heading < section_min` says no; no `###` heading, no vote)
-      neighbour  whether a drawing just before or after echoes the caption better than
-               its own does (`best >= own + margin` says no)
-
-    The neighbour reading is what makes the pair suspicious at all — a caption that its own
-    drawing echoes and that no other drawing echoes is simply this figure's caption — so it
-    is required. The second no is then either the heading or the body: through the body, a
-    caption and a drawing written for two different figures stay caught; through the
-    heading, a caption that names another section's topic is caught even when its own
-    drawing happens to share enough vocabulary to look right.
-
-    The heading vote is knowingly dormant on a book whose captions and section headings
-    share no vocabulary — this one's captions name identifiers and its headings name section
-    topics, so ~40% of them overlap zero and a vote counted on its own would fire on correct
-    figures. Corroboration is the only shape that survives that measurement.
+    `write_checks.topic_drifts` decides (its docstring is the three-reading rule); this
+    function only restates a drift as the violation this gate reports, so the same drift is
+    refused before a write and judged red after one.
     """
-    limits = topic_thresholds() if limits is None else limits
-    blocks = _mdfigures.figure_blocks(lines)
-    caption_re = _mdutil.figure_shapes()["caption"]
-    bodies = [topic_tokens("\n".join(block["body"])) for block in blocks]
-    out: list[Violation] = []
-    for index, block in enumerate(blocks):
-        match = caption_re.match(lines[block["caption"]].strip())
-        if match is None:
-            continue
-        words = topic_tokens(match.group(2))
-        if len(words) < 2:
-            continue
-        own = _overlap(words, bodies[index])
-        neighbours = [bodies[i] for i in (index - 1, index + 1) if 0 <= i < len(bodies)]
-        best = max((_overlap(words, body) for body in neighbours), default=0.0)
-        away = best >= own + limits["margin"]
-        if not away:
-            continue
-        heading = topic_tokens(section_heading(lines, block["caption"]))
-        apart = own < limits["min_overlap"]
-        shares = ""
-        if heading:
-            share = _overlap(words, heading)
-            apart = apart or share < limits["section_min"]
-            shares = f"、与所在小节标题 {share:.0%}"
-        if not apart:
-            continue
-        out.append(
-            Violation(
-                file=path,
-                line=block["caption"] + 1,
-                fig_id=block["figure"],
-                title=match.group(2),
-                kind="TOPIC",
-                suggestion=(
-                    f"图注与本张图体重合 {own:.0%}、与相邻一张 {best:.0%}{shares}："
-                    "让图注和图体同指一节，或把图移到它描述的那一节"
-                ),
-            )
+    return [
+        Violation(
+            file=path,
+            line=drift.line,
+            fig_id=drift.fig_id,
+            title=drift.title,
+            kind="TOPIC",
+            suggestion=drift.message,
         )
-    return out
+        for drift in write_checks.topic_drifts(lines, limits)
+    ]
 
 
 def trailing_text(raw: str) -> str:

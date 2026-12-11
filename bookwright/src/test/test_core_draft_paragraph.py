@@ -249,6 +249,75 @@ class MultiChapterDraftTest(unittest.TestCase):
         lines = ["见 `A.java:1` 与 `A.java:1`", "再 `B.java:2`"]
         self.assertEqual(self.mod.anchors(lines, limit=2), ["A.java:1", "B.java:2"])
 
+    def test_the_facts_carry_what_the_reply_has_to_point_at(self):
+        facts = self.mod.chapter_facts(
+            ["见 `A.java:3` 与 `Widget.run()`", "再 `A.java:3`"], "第1章"
+        )
+        self.assertEqual(facts["anchors"], ["A.java:3"])
+        self.assertEqual(facts["symbols"], ["Widget.run"])
+
+
+def no_anchor_reply() -> str:
+    """A paragraph of the right length about the right subject that names nothing."""
+    return "先给结论：这一章讲的是存储引擎在崩溃之后如何把日志重新放回页里，读者从这里往下看即可。"
+
+
+class FactClauseTest(unittest.TestCase):
+    """A draft has to carry one reference back from the facts it was given."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "draft_paragraph")
+
+    def draft(self, *args: str, reply: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod._llm, "complete", return_value=reply),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(list(args))
+        return code, buffer.getvalue()
+
+    def proposals(self) -> list[str]:
+        folder = os.path.join(self.root, "data", "tmp", "llm")
+        found = []
+        for base, _dirs, names in os.walk(folder):
+            found += [os.path.join(base, name) for name in names if name.endswith(".json")]
+        return found
+
+    def test_the_contract_drops_a_paragraph_with_neither_symbol_nor_coordinate(self):
+        facts = {"symbols": ["Widget.run"], "anchors": ["A.java:3"]}
+        problems = self.mod._llm_contract.check("lead", no_anchor_reply(), facts)
+        self.assertTrue(any("carries none" in problem for problem in problems), problems)
+
+    def test_the_contract_accepts_a_paragraph_that_carries_a_symbol(self):
+        facts = {"symbols": ["Widget.run"], "anchors": ["A.java:3"]}
+        reply = "先给结论：关键在 `Widget.run` 这一步，读者从这里往下看即可。"
+        self.assertEqual(self.mod._llm_contract.check("lead", reply, facts), [])
+
+    def test_a_draft_with_no_reference_is_dropped_and_leaves_no_proposal(self):
+        code, out = self.draft("--chapter", "ch1-test.md", reply=no_anchor_reply())
+        self.assertEqual(code, 1)
+        self.assertIn("未通过契约", out)
+        self.assertEqual(self.proposals(), [])
+
+    def test_a_draft_carrying_a_symbol_instead_of_a_coordinate_is_kept(self):
+        reply = "先给结论：这段实现的关键在 `MVStore.bumpChunk` 这一步，读者从这里往下看即可。"
+        code, out = self.draft("--chapter", "ch1-test.md", reply=reply)
+        self.assertEqual(code, 0, out[-300:])
+
+    def test_a_dropped_draft_is_recorded_like_a_length_violation(self):
+        self.draft("--chapter", "ch1-test.md", reply=no_anchor_reply())
+        with open(self.mod._llm_contract.ledger_path(), encoding="utf-8") as fh:
+            entries = [json.loads(line) for line in fh]
+        self.assertFalse(entries[-1]["accepted"])
+        self.assertTrue(
+            any("carries none" in problem for problem in entries[-1]["problems"]),
+            entries[-1]["problems"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

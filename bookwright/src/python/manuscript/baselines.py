@@ -105,6 +105,10 @@ KNOWN = {
         "audit/test_redundancy.py",
         "测试卫生存量：只接受成功与失败的退出码断言、符号集被同类套件完全包含的用例文件",
     ),
+    "unfenced-samples.json": (
+        "audit/unfenced_samples.py",
+        "围栏之外的样例块：列 0 上连着两行以上的键值/表格样例，每手稿文件计数（棘轮，只许降）",
+    ),
 }
 
 

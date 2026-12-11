@@ -24,6 +24,9 @@ STANDALONE = frozenset(
         "manuscript/renumber_figures.py",  # write/verify picture assets from their ASCII fences
         "manuscript/renumber.py",  # per-edition chapter renumbering
         "manuscript/repair_boxes.py",  # push a ragged box edge back onto its own wall
+        # four rewrites of the manuscript, one per shape; `--check` reports, `--write`
+        # writes, and the split/caption pass writes only what `--take` names
+        "manuscript/rewrite.py",
         "manuscript/compare_prose.py",  # prove a prose rewrite lost nothing it had
         # rendering on demand
         "render/print_pdf.py",  # render the print edition alone

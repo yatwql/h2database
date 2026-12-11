@@ -1,11 +1,14 @@
 """The contract a drafted paragraph must satisfy, and the ledger that makes runs auditable.
 
-A model may draft prose for chapter leads and section recaps; it may not add facts. Two
+A model may draft prose for chapter leads and section recaps; it may not add facts. Three
 mechanisms keep that honest:
 
     contract   `book.toml [llm_tasks]` declares, per task, the length window and whether
                digits from outside the supplied facts are allowed. A draft that breaks the
                contract is rejected, and the deterministic text stands in for it.
+    facts      a draft has to carry one reference back from the facts it was given — a
+               symbol or a `file:line` — because a paragraph that cannot be checked
+               against anything is a description, not a finding.
     ledger     every attempt — accepted or rejected — appends one line to
                `state/llm-ledger.jsonl` in the book's state with the prompt digest, the
                response digest,
@@ -41,6 +44,10 @@ ITEM_MARK = "- "
 
 DIGITS_RE = _mdutil.DIGITS_RE
 LEDGER_NAME = "llm-ledger.jsonl"
+# The facts that name something a draft can be checked against. A task whose facts carry
+# neither (a count, a title) has nothing to anchor to, and the clause stays out of its way:
+# the numbers rule is the whole contract it can have.
+ANCHOR_KEYS = ("symbols", "anchors")
 # What a review finding must carry to be usable: the section it names, the quoted sentence
 # that proves it, and the two free-text fields a reader reads.
 REVIEW_FIELDS = ("section", "quote", "reason", "evidence")
@@ -67,11 +74,29 @@ def contract(task: str) -> dict:
     return rules
 
 
+def fact_references(facts: dict) -> list[str]:
+    """The references the facts offer a draft to carry back: their symbols and coordinates.
+
+    `symbols` are `Class.member` names a chapter's code actually shows, `anchors` are
+    `file:line` spans it cites; both are what the drafting prompt tells the model to quote.
+    """
+    out: list[str] = []
+    for key in ANCHOR_KEYS:
+        value = facts.get(key) or ()
+        if isinstance(value, str):
+            value = (value,)
+        out.extend(str(item).strip() for item in value if str(item).strip())
+    return out
+
+
 def check(task: str, text: str, facts: dict) -> list[str]:
     """Contract violations in a drafted paragraph; empty means the draft may be used.
 
     A number that is not in the supplied facts is the dangerous case: it reads like
-    evidence and is not one, so it is rejected unless the task explicitly allows it.
+    evidence and is not one, so it is rejected unless the task explicitly allows it. A
+    paragraph carrying none of the facts' own symbols or coordinates is the other case —
+    it described the code instead of pointing at it, which no reader and no gate can
+    check — so it is rejected too.
     """
     rules = contract(task)
     problems: list[str] = []
@@ -105,6 +130,11 @@ def check(task: str, text: str, facts: dict) -> list[str]:
         invented = sorted(set(DIGITS_RE.findall(scanned)) - known)
         if invented:
             problems.append("numbers absent from the facts: " + ", ".join(invented))
+    references = fact_references(facts)
+    if references and not any(reference in body for reference in references):
+        problems.append(
+            "carries none of the facts' symbols or source coordinates: " + ", ".join(references[:3])
+        )
     return problems
 
 
@@ -112,7 +142,9 @@ def enforce(task: str, prompt: str, cleaned: str, facts: dict) -> str:
     """Record the attempt and return the text to keep, or '' when it must be dropped.
 
     The ledger records both outcomes, so a rejected draft stays explainable: the digest
-    of what the model actually wrote survives even though the prose does not.
+    of what the model actually wrote survives even though the prose does not. A draft too
+    short to be a paragraph, one that breaks the contract, and one that carries no fact
+    reference all take this same path — dropped, and recorded as dropped.
     """
     if len(cleaned) < int(contract(task)["min_chars"]):
         record(task, prompt, cleaned, "provider", ["too short to use"])

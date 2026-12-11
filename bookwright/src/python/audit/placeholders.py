@@ -44,31 +44,22 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dataclasses import dataclass
 
-from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
 _fsutil.pin_stdout_utf8()
 
 BASELINE = "placeholders"
-# 一格标签的长度上限：超过它就是一句话，不是在给框起名。
-LABEL_CHARS = 6
-# 一张空壳的格子数上限：模板只有固定的几条框，真图的标签随图而变。
-LABEL_CELLS = 8
-# 交汇符：`┴├┤┼` 是「从上面/左边接进来」的交汇，表格的列分隔与树的分叉都在这里；
-# `┬` 不是——一条链的上半个框用 `└──┬──┘` 把箭头放下去，那是框与框相连，不是分叉。
-JUNCTION_CHARS = frozenset("┴├┤┼")
-# 箭头：并排的框被它串起来；没有它的并排内容是摆在一起的两列。
-ARROW_RE = re.compile(r"[\u2190-\u21ff\u25b2\u25b4\u25b6\u25ba\u25bc\u25be\u25c0\u25c4]")
-# 一个源里的名字：两个字母起；`YES`/`NO` 那一类陈述词不算（同 `_mdfigures.asserted_names`）。
-IDENTIFIER_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.]*")
-COORDINATE_RE = re.compile(r"[\w./-]+\.\w+:\d+")
-DIGITS_RE = _mdutil.DIGITS_RE
+
+# 空壳的结构指纹（什么算一张真图、什么算模板的框）在 `lib.write_checks`：写图之前要先问它，
+# 写完之后再判红。这两个名字留给这个门禁的读者与它的用例，定义只有一份。
+identifiers = write_checks.identifiers
+real_drawing = write_checks.real_drawing
 
 
 @dataclass
@@ -94,136 +85,16 @@ def manuscript_rel(path: str) -> str:
     return os.path.relpath(path, _config.MANUSCRIPT_DIR).replace(os.sep, "/")
 
 
-def template_phrases() -> tuple[str, ...]:
-    """The template sentences this book declares in `book.toml [figures]`."""
-    table = _config.current().book_section("figures")
-    return tuple(str(phrase) for phrase in (table.get("template_phrases") or []) if str(phrase))
-
-
-def fences(lines: list[str]) -> list[tuple[int, int, list[str]]]:
-    """Every `text` fence in one file: (opening index, id-row index, body rows)."""
-    out: list[tuple[int, int, list[str]]] = []
-    index = 0
-    while index < len(lines):
-        is_drawing = _mdfigures.drawing_fence(lines[index])
-        end = _mdfigures.figure_fence_end(lines, index) if is_drawing else None
-        if end is None:
-            index += 1
-            continue
-        out.append((index, index + 1, lines[index + 1 : end - 1]))
-        index = end
-    return out
-
-
-def content_rows(body: list[str]) -> list[str]:
-    """The rows that are content: no fence id, no `示意：`/`源：`/`省略：` statement, no blank."""
-    return [row for row in body if row.strip() and not _mdfigures.statement_row(row)]
-
-
-def drawn_rows(rows: list[str]) -> list[str]:
-    """The rows that draw: they carry a drawing character and so are part of the picture."""
-    return [row for row in rows if _mdutil.DRAWING_RE.search(row)]
-
-
-def row_cells(row: str) -> list[str]:
-    """The pieces of text one drawn row carries: one per box or arrow label.
-
-    Only pieces with a letter or a digit count: a run of shading blocks or a slanted line is
-    how the drawing draws, not something written in a box.
-    """
-    pieces = _mdutil.DRAWING_RE.split(row)
-    return [p.strip() for p in pieces if p.strip() and any(char.isalnum() for char in p)]
-
-
-def identifiers(text: str) -> list[str]:
-    """The names in a drawing that could come from the source, `YES`-class words aside."""
-    return [
-        word
-        for word in IDENTIFIER_RE.findall(DIGITS_RE.sub(" ", text))
-        if sum(char.isalpha() for char in word) >= 2 and word.upper() not in _mdfigures.NOT_A_NAME
-    ]
-
-
-def box_labels(rows: list[str]) -> list[str]:
-    """What is written inside the boxes: one label per piece of text on a row with a wall."""
-    return [label for row in rows if "│" in row for label in row_cells(row)]
-
-
-def real_drawing(drawn: list[str]) -> str:
-    """Why these rows are a picture rather than a skeleton, '' when they are no picture.
-
-    The shapes a template never takes: a boxed shape at all, a table or a tree (something
-    joined from above or the side), boxes laid out in columns instead of linked by arrows,
-    a name or a coordinate from the source, and a number chained to the next box by an
-    arrow. All five are read off the drawn rows only — a title row says what the picture
-    is about, it is not in it. They answer what a drawing looks like, not what a template
-    looks like: the declared phrase is asked before any of them (`shell_reason`), so a
-    template that draws a table is still a template.
-    """
-    if not any("│" in row for row in drawn):
-        return "no-box"  # a rule, a plot fragment or a listing: no boxed shape at all
-    if any(JUNCTION_CHARS & set(row) for row in drawn):
-        return "table"  # joined from above or the side: a table or a tree, not a chain
-    for row in drawn:
-        if len(row_cells(row)) >= 2 and not ARROW_RE.search(row.replace("│", "")):
-            return "columns"  # two pieces side by side and no arrow between them
-    text = "\n".join(drawn)
-    if COORDINATE_RE.search(text):
-        return "coordinate"
-    if identifiers(text):
-        return "name"
-    if ARROW_RE.search(text) and any(label.isdigit() for label in box_labels(drawn)):
-        return "number"  # a numbered pipeline: the steps are named by number, not by name
-    return ""
-
-
-def shell_reason(body: list[str], phrases: tuple[str, ...] = ()) -> str:
-    """Why this fence body carries no content of its own, '' when it carries some.
-
-    The book's declared sentence is asked first and answers alone: ``template_phrases`` are
-    the sentences this book's template writes, so a body carrying one is that template's
-    output whatever shapes it happens to draw. The structural test below is the fallback
-    for a book that declares nothing, or for a fence the template did not write.
-
-    A body carrying a `<!-- 示意：… -->` row is exempt: that row says the drawing explains an
-    idea rather than rendering declarations, and an abstract flow has no source name to
-    carry. The exemption is not free — an author could silence a shell by adding that row,
-    which is why `manuscript/figure_provenance.py` counts and reviews every `示意：` claim.
-    """
-    joined = "\n".join(body)
-    if any(phrase in joined for phrase in phrases):
-        return "template"
-    if _mdfigures.conceptual_row(body) is not None:
-        return ""
-    rows = content_rows(body)
-    drawn = drawn_rows(rows)
-    if not drawn:
-        return ""
-    if real_drawing(drawn):
-        return ""
-    labels = box_labels(drawn)
-    if not labels:
-        return ""  # nothing is written in any box: a fragment of a picture, not a shell
-    first_drawn = next(index for index, row in enumerate(rows) if _mdutil.DRAWING_RE.search(row))
-    if any(not _mdutil.DRAWING_RE.search(row) for row in rows[first_drawn + 1 :]):
-        return ""  # the labels hang off the chain outside the boxes: that is a real chain
-    if any(len(label) > LABEL_CHARS for label in labels):
-        return ""
-    if len(labels) > LABEL_CELLS:
-        return ""
-    return "no-content"
-
-
 def scan() -> list[Placeholder]:
     """Every placeholder fence in the book's chapters, in reading order."""
-    phrases = template_phrases()
+    phrases = write_checks.template_phrases()
     out: list[Placeholder] = []
     for path in _config.current().chapter_files(include_cover=False):
         if not os.path.isfile(path):
             continue
         lines = _fsutil.read_text(path).split("\n")
-        for start, mark, body in fences(lines):
-            why = shell_reason(body, phrases)
+        for start, mark, body in write_checks.drawing_fences(lines):
+            why = write_checks.shell_reason(body, phrases)
             if not why:
                 continue
             found = _mdutil.fence_mark_of(lines[mark]) if mark < len(lines) else None

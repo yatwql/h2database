@@ -212,7 +212,7 @@ def score(report: dict) -> tuple[float, dict[str, float]]:
         "paragraph_length": _score(
             t["avg_paragraph"],
             p.get("paragraph_good_min", 80),
-            p.get("paragraph_good_max", 420),
+            (_config.STYLE_POLICY.get("style_rules") or {}).get("max_paragraph_chars", 420),
             higher_is_better=True,
         ),
         "bullet_ratio": _score(

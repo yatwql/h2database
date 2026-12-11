@@ -213,6 +213,8 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 运行日志 | 日志写 `bookwright/logs/`，按天回滚；级别 `BOOK_LOG_LEVEL` > 配置 > INFO | `src/test/test_logging.py` | P1 |
 | 书目录归属 | 每本书根下的顶层条目都在它自己的 `book.toml [paths]` 里：运行日志归树（`logs/`），树共享的目录用 `../../` 指向；出现未声明的目录或文件即判红，解析到书根之外的 `[paths]` 不授予任何白名单 | `audit/book_layout.py` | P1 |
 | 工具链测试 | 单元 + 集成测试全绿：`make.py test` | `bookwright/src/test/` | P0 |
+| 孤儿图片资产 | 图源目录里每个文件要么有正文图片行认领，要么在 `baselines/figure-orphans.json` 里记下一条写明了为何留的例外；两条都没有的文件逐个报出，并按「怎么修」分三种：`PAIRED_FENCE`（字节仍是某块围栏的渲染——图片行丢过一次，插回即可）、`LOST`（带生成标记的字节全书找不到对应围栏，这张图已没有源）、`HAND_DRAWN`（无生成标记，手工图无从比对）；「资产字节与它配对的那块围栏是否一致」仍归 `figure_assets`（`baselines/figure-assets.json`），本步不重判。存量按每资产计数棘轮：只许降，出现记录之外的孤儿即判红；记过账的资产不再是孤儿时提示收紧记录、不判红 | `audit/asset_orphans.py` | 内容 |
+| 围栏外样例块 | 列 0、不在围栏内、连续 ≥2 行、以 `键:值`／`键=值` 开头或带框线字符（U+2500–U+257F）或带 ≥3 空格的列间空白、且不以中文句读收尾的行块，按「疑似未围栏样例」逐块报出（行号与块长）；列表项、表格行、标题、图片行、围栏标记、图注、HTML 注释、`**加粗标签**` 与缩进行都不算。存量按 `baselines/unfenced-samples.json` 的每手稿文件计数棘轮：只许降，任一文件上涨即判红，下降提示收紧记录。修法是把这段样例放回 `text` 围栏并按 `fence_ids` 的规则给它稳定 id | `audit/unfenced_samples.py` | 内容 |
 
 `structure.py` 默认（`--gate-level p2`）必须达到全部检查通过。
 

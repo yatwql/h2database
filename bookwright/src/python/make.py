@@ -208,6 +208,7 @@ STEPS: list[Step] = [
     ("requirement_trace", "audit/requirement_trace.py", (), "verify"),
     ("content_contract", "audit/content_contract.py", (), "verify"),
     ("figure_assets", "manuscript/diagram_assets.py", ("--gate",), "verify"),
+    ("asset_orphans", "audit/asset_orphans.py", (), "verify"),
     ("align_boxes", "manuscript/align_boxes.py", ("--check",), "verify"),
     ("fence_ids", "manuscript/fence_ids.py", ("--check",), "verify"),
     ("figure_facts", "audit/figure_facts.py", ("--require-provenance",), "verify"),
@@ -249,6 +250,7 @@ STEPS: list[Step] = [
     ("style_rules", "audit/style_rules.py", (), "verify"),
     ("content_depth", "audit/content_depth.py", (), "verify"),
     ("structure", "audit/structure.py", (), "verify"),
+    ("unfenced_samples", "audit/unfenced_samples.py", (), "verify"),
     ("content_volume", "audit/content_volume.py", (), "verify"),
     ("pdf_part_scale", "audit/pdf_part_scale.py", (), "verify"),
     # ---- deliver ----
@@ -276,10 +278,10 @@ CATEGORIES: dict[str, str] = {
         "traces,doc_drift,doc_archive,plan_coverage"
     ),
     "content": (
-        "content_contract,figure_assets,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
+        "content_contract,figure_assets,asset_orphans,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
-        "content_depth,structure,content_volume,pdf_part_scale"
+        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.

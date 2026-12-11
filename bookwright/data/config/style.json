@@ -46,7 +46,7 @@
       "normal": {
         "min_chars": 6,
         "max_chars": 35,
-        "fail_at": 30
+        "fail_at": 0
       },
       "loose": {
         "min_chars": 4,
@@ -64,7 +64,6 @@
   },
   "quality": {
     "max_duplicate_ratio": 12,
-    "max_avg_sentence": 45,
     "max_long_lines": 40,
     "min_coords_per_chapter": 15,
     "min_chapter_lines": 150,
@@ -101,7 +100,6 @@
     "long_ratio_good": 8,
     "long_ratio_bad": 30,
     "paragraph_good_min": 80,
-    "paragraph_good_max": 420,
     "bullet_good": 12,
     "bullet_bad": 60,
     "coords_good": 20,

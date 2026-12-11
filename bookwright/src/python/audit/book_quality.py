@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, _mdutil, write_checks
 
 LADDER = ("模块版图", "核心类型", "关键 API 与源码坐标", "阅读路径")
 EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
@@ -52,6 +52,15 @@ def _sentences(text: str) -> list[str]:
     body = _mdutil.strip_fences(text)
     prose = "\n".join(line for line in body.split("\n") if not line.lstrip().startswith(("|", ">")))
     return [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 8]
+
+
+def _avg_sentence_limit(_quality: dict) -> float:
+    """The one place a paragraph's average sentence length is judged too long.
+
+    `prose.avg_sentence_bad` is the band's bad end and the only declaration of the
+    number; this gate reads it rather than keeping a second copy.
+    """
+    return float((_config.STYLE_POLICY.get("prose") or {}).get("avg_sentence_bad", 45))
 
 
 def measure() -> dict:
@@ -81,14 +90,11 @@ def measure() -> dict:
             key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
             if len(key) > 20:
                 dup_index.setdefault(key, set()).add(name)
-        tables = [
-            len(re.findall(r"^\| ", block, re.MULTILINE)) - 2 for block in re.split(r"\n\n", text)
-        ]
         per_file[name] = {
             "lines": len(file_lines),
             "coords": _mdutil.coord_count(text),
             "ladder": sum(bool(re.search(rf"## \d+\.\d+ {stage}", text)) for stage in LADDER),
-            "max_table_rows": max(tables or [0]),
+            "max_table_rows": write_checks.max_table_rows(text),
             "cross_refs": len(re.findall(r"详见第\d+章", text)),
             "exercises": len(EXERCISE_RE.findall(text)),
             "terms": sum(1 for term in terms if term in text),
@@ -133,8 +139,8 @@ def failures(report: dict) -> list[str]:
     )
     check(
         "avg_sentence_chars",
-        totals["avg_sentence_chars"] <= q.get("max_avg_sentence", 45),
-        f"{totals['avg_sentence_chars']} > {q.get('max_avg_sentence', 45)}",
+        totals["avg_sentence_chars"] <= _avg_sentence_limit(q),
+        f"{totals['avg_sentence_chars']} > {_avg_sentence_limit(q)}",
     )
     check(
         "long_lines",
@@ -162,7 +168,7 @@ def failures(report: dict) -> list[str]:
         )
         check(
             "table_rows",
-            max(v["max_table_rows"] for v in per_file.values()) <= q.get("max_table_rows", 20),
+            max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
             f"max {max(v['max_table_rows'] for v in per_file.values())}",
         )
         check(
