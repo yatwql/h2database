@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
-> 版本：v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
+> 版本：v0.8
 > 定位：工具链目录的工作约定；版本与其它文档同源，由 `src/python/lib/_version.py` 的 `TOOL_VERSION` 决定
 
 `bookwright/` 目录（通用成书工具链 + 它正在服务的这本书）的工作约定。**只放三种东西**：这一层才知道的判断

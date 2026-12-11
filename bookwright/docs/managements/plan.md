@@ -1,7 +1,7 @@
 # 实施与维护计划
 
-> 软件：bookwright — 源码分析成书工具 v0.8-dev
-> 版本：v0.8-dev
+> 软件：bookwright — 源码分析成书工具 v0.8
+> 版本：v0.8
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
 > **编号源**：`plan-next = 60`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-59，
@@ -122,26 +122,6 @@
 
 ## 已完成
 
-| 项 | 完成内容 | 证据 |
-| plan-56 | 图的三句话从图体派生：`manuscript/figures.py --derive <图号>` 读该围栏的 `示意：`／`源：` 行与小节标题，输出图注、引用句、簇桥接句三份草案；每份草案先被对应门禁的谓词判过（`write_checks.topic_drifts`／`accepted_citation`／`has_bridge`）再打印；作图侧写声明行时同时打印建议图注，两者同源 | `--derive 6-1` 三份草案全部通过（`captions TOPIC ✓`、`content_contract REFERENCE_FORM ✓`、桥接 ✓）；`captions`／`content_contract`／`figure_clusters --gate` 绿；谓词只在 `lib/` 一处；`docs/plan/caption-topic/` |
-| plan-57 | 批量改写成了命令：`manuscript/rewrite.py` 一条命令四个子任务（`split-sentences`／`bare-refs`／`captions`／`placeholders`），`--check`／`--write`／`--chapter`／`--json`；每个子任务声明「改完要重跑的门禁」，运行时打印 `改完重跑：…`，门禁清单不再记在人脑里；改作者原话的两类要 `--take` 显式点名 | `bare-refs` 0 处、`placeholders` 20 处（与 `audit/placeholders.py` 存量一致）、`split-sentences` 141 条提案 / 949 条按四类理由拒绝、`captions` 62 条提案 / 379 条拒绝；用例 31 条；`gate_trace`／`script_contract`／`architecture` 绿；`docs/plan/bulk-rewrites/` |
-| plan-58 | 写前校验成通则：`lib/write_checks.py`（`Check(name, judge)` 注册表 + `write_checked`，不通过不写并给行号）＋四类谓词（图注同指、单表行数、相邻标点、占位模板）；起草侧事实契约——段落不带事实包里的符号或 `file:line` 即丢弃；180 小时盘点把 145 个手稿提交归 16 类，逐类给出「生成侧／写前校验／门禁／无需」 | 四道门禁读数在谓词搬到 `lib/` 后不变（`captions` 0、`placeholders` 无超存量、`style_rules` 52 在基线、`book_quality` 无 `table_rows`）；`check-book.sh`（含 build）exit 0；`docs/plan/write-checks/` |
-| plan-55 | 框线列对齐成了命令与棘轮：`manuscript/align_boxes.py` 的 `--check`／`--write`／`--chapter`／`--json`，只搬空白——墙差一列时把空格从格内搬到墙外，不增删字形、不改行宽；「格内文字比顶边宽」与「墙边借不到空白」两类按名拒绝并列出，交给宽度批法 | `--check` 与 `readability` 的读数逐文件一致；`--write` 后全书 0 行错列，`git diff --stat` 只显示 `ch9-10` 那一行一个空格（那是本项开工前发现的回归）；每文件棘轮记在 `baselines/box-alignment.json`（全 0，只许降），`readability` 上涨判红；`get─trace`／`script_contract`／`architecture`／`file_length`／`test_redundancy` 绿，用例 59 条；`check-book.sh`（含 build）exit 0；`docs/plan/box-alignment/` |
-| plan-47 | 两个算法章落到真实符号上：`ch6-2` 16 个纯散文小节、`ch6-3` 8 个，逐段改到真实的类／方法 + `file:line`；`CacheLongKeyLIRS` 补术语条目（`content_depth` 的术语下限刚好被这次改写顶到） | `ch6-2` 符号/千行 11.0 → **21.4**、坐标 5.4 → **15.7**、代码占比 67.3%；`ch6-3` 13.9 → **22.0**、11.2 → **17.4**、69.4%；`baselines/code-density.json` 两章收紧，`style.json [evidence]` 下限按新最弱章上调（符号 11.0 → 16.5、坐标 4.0 → 6.5，`ch8` 16.7 与 `ch9-10` 6.8 是新的短板）；`code_density`／`evidence`／`source_refs`／`content_depth`／`editorial`／`smart`／`readability`／`captions` 绿，`check-book.sh`（含 build）exit 0；`docs/plan/code-density/` |
-| plan-35 | 表格形状逐张判断：35 张「名→说明」表每张给出「并入正文／降为清单／保留」与理由，实施的是判据与 `editorial` 棘轮共同允许的 4 张（全部在 `ch3-packages`：1 行的 cache 表、3 行的 rtree 表并入正文，另两张同页表合并）；其余 31 张保留——`ch1-2`／`ch7`／`ch8`／`ch9-10`／`ch4-5`／`ch11-12` 的表张数已等于各自记录值，`ch3` 的 4 张余量刚好用完；再减需走 `editorial` 的 `--accept-shrink --reason`（具名评审 + 理由 + 提交号，机制见 `audit/editorial.py:756`），这一次没有用 | `editorial` 无文件低于基线（`ch3` 24 张／密度 9.28）；`structure`／`smart`／`readability`／`captions`／`style_rules` 绿；`check-book.sh`（含 build）exit 0；`docs/plan/table-volume/` |
-| --- | --- | --- |
-| plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；`docs/plan/caption-style/` |
-| plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`），生成器自写 `源：`／`示意：` 行（`lib/_mdfigures.figure_rows`），插删图经 `lib/figurenumbers.py` 重编号并改引用 | `figure_assets`、`figure_facts`、`audit_ascii`、`structure` 全绿；`docs/plan/figure-generation/` |
-| plan-52 | 源码树的内容身份：`lib/_source_digest.py` 取内容 sha256 前 8 位，`status` 显示 `source=<版本>@<digest8>`，`version_consistency` 缺戳只报告 | `versions`／`source_refs`／`architecture` 绿，用例钉住「声明版本不变而内容变了」；`docs/plan/source-identity/` |
-| plan-51 | 表格图就是表格：`table-figure` 是独立状态（`gaps()`／`--decide`／manifest 同口径），现有 8 张（3-17、3-24、3-39、3-53、6-37、6-41、6-71、6-88） | `captions`／`structure`／`content_contract` 全绿；`--regenerate` 不把它改回围栏（用例钉住）；`docs/plan/table-figures/` |
-| plan-49 | 绘图瑕疵的结构判：`lib/boxgraph.py` 要求同行配对、顶边须有同列底边，`manuscript/repair_boxes.py` 由整幅图裁决边 | `readability` 的 `accepted` 7 条（3 文件）、退出码 0；`docs/plan/drawing-defects/` |
-| plan-48 | 图引用只有 `如图 X-M 所示` 一种写法，且每张图都有正文引导（`audit/content_contract.py` 的 `REFERENCE_FORM` 读正文视图） | 变体与无引导句都读作 0；`content_contract`／`comprehension`／`style_rules`／`structure` 绿；`docs/plan/figure-refs/` |
-| plan-46 | 逐章句长：逐章读数 + 红线 + 逐章棘轮；全书 21.1% 长句比、均句 47.9 字、正文章 ≤22% | `prose_quality` 的逐章表判绿；`docs/plan/sentence-budget/` |
-| plan-42 | 图的重生成：`owned_fence(caption)` 收在 `lib/_mdfigures.py` 一处，`--regenerate [--target] [--form svg\|ascii]` 两形态共用，出处只认图内已有的 `<!-- 源：… -->` | `figure_assets` 与 `--check` 判绿，56 条相关用例；`docs/plan/asset-pipeline/` |
-| plan-41 | HTML 体积：不用内联 `<svg>`（PDF 体积 +39%）、坐标 1 位小数 | `make.py check` 与 `make.py deliver` 全绿；`docs/plan/html-size/` |
-| plan-45 | 图的内容保真：全书 504 张图 48 有出处、456 示意、未标注 0；附录A 11／ch4-5 6／ch7 16／ch8 37／ch9-10 73 | `figure_facts --require-provenance`、`figure_members --wide --gate` 绿；`docs/plan/figure-provenance/` |
-| plan-54 | ASCII 框线列对齐：全书墙体错列 0 行（11 个文件）；宽度不足的围栏按宽度批法加宽，标识符不缩写 | `readability` 全书 0；`diagrams`／`content_contract`／`fence_ids`／`diagram_assets` 绿；`docs/plan/ascii-boxes/` |
-
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
 - [`archived_plan.0.2.md`](../archive/v0.2/archived_plan.0.2.md) — 0.2
@@ -150,3 +130,4 @@
 - [`archived_plan.0.5.md`](../archive/v0.5/archived_plan.0.5.md) — 0.5
 - [`archived_plan.0.6.md`](../archive/v0.6/archived_plan.0.6.md) — 0.6
 - [`archived_plan.0.7.md`](../archive/v0.7/archived_plan.0.7.md) — 0.7
+- [`archived_plan.0.8.md`](../archive/v0.8/archived_plan.0.8.md) — 0.8
