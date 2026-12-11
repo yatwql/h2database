@@ -9,8 +9,8 @@ Rules (opt-in via style.json [style_rules], except the last one):
   LIST      list items end consistently (all with 。 or all without)
   PARA      paragraphs stay under max_paragraph_chars (and over min_paragraph_chars,
             when the book sets one: a one-line paragraph is usually a fragment)
-  PUNCT     two sentence marks in a row (`：。`, `。。`); not a wording choice, so it
-            needs no entry: no Chinese sentence is written that way in any book
+  PUNCT     two sentence marks in a row (`：。`, `。。`, `。；`, `。！`); not a wording
+            choice, so it needs no entry: no Chinese sentence is written that way in any book
 
 Usage:
   python style_rules.py
@@ -43,9 +43,24 @@ CJK_IDIOM_RE = re.compile(
 # Two sentence marks in a row. `：。` stands apart from the rest: it is not a mark written
 # twice but a split that stopped halfway — the colon promised a clause and the full stop
 # closed the sentence without one. `……` is a single ellipsis written twice and stays
-# legal, so the shapes are spelled out instead of read as "any two marks".
-ADJACENT_MARKS = ("：。", "。。", "！！", "？？", "，，", "；，", "：，")
+# legal, so the shapes are spelled out instead of read as "any two marks"; that is also
+# why `。，`/`。；`/`。！`/`。？` are listed rather than derived from the mark set.
+ADJACENT_MARKS = (
+    "：。",
+    "。。",
+    "！！",
+    "？？",
+    "，，",
+    "；，",
+    "：，",
+    "。，",
+    "。；",
+    "。！",
+    "。？",
+)
 COLON_STOP = "：。"
+# The marks a Chinese sentence can end on: anything after one of them starts a new one.
+SENTENCE_FINAL = "。！？"
 
 
 def files() -> list[str]:
@@ -83,6 +98,8 @@ def _punctuation_findings(line: str) -> list[tuple[str, str]]:
             found.append(("PUNCT", f"colon followed by a sentence-final mark: {pair}"))
         elif pair[0] == pair[1]:
             found.append(("PUNCT", f"doubled sentence mark: {pair}"))
+        elif pair[0] in SENTENCE_FINAL:
+            found.append(("PUNCT", f"sentence-final mark followed by another mark: {pair}"))
         else:
             found.append(("PUNCT", f"comma right after a sentence mark: {pair}"))
     return found

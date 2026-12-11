@@ -146,6 +146,32 @@ class PruneScratchTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(target))
         self.assertEqual(counts["files"], 0)
 
+    def test_a_symlinked_root_is_not_pruned_through_the_link(self):
+        # `data/tmp -> /big/scratch`：链接点名的那棵树不属于这个构建
+        target = os.path.join(self.tmp.name, "big", "scratch")
+        old = _aged(os.path.join(target, "old.json"), WINDOW + 30)
+        link = os.path.join(self.tmp.name, "linked-tmp")
+        os.symlink(target, link)
+
+        counts = self.fsutil.prune_scratch((link,), time.time() - WINDOW * DAY)
+
+        self.assertTrue(os.path.isfile(old))
+        self.assertEqual(counts, {"files": 0, "dirs": 0, "bytes": 0})
+
+    def test_a_root_that_resolves_into_a_never_subtree_is_not_walked(self):
+        # 根本身不是链接，上面一层是：解析之后才看得出它落在 `cache/` 里
+        cache = os.path.join(self.root, "cache")
+        old = _aged(os.path.join(cache, "tmp", "derived.bin"), WINDOW + 30)
+        alias = os.path.join(self.tmp.name, "alias")
+        os.symlink(cache, alias)
+
+        counts = self.fsutil.prune_scratch(
+            (os.path.join(alias, "tmp"),), time.time() - WINDOW * DAY, never=(cache,)
+        )
+
+        self.assertTrue(os.path.isfile(old))
+        self.assertEqual(counts["files"], 0)
+
 
 class TmpRetentionSettingTest(unittest.TestCase):
     """`make.py` reads the window, names both trees and prunes before a build."""

@@ -8,10 +8,14 @@
 判据有两条，任一条成立即算空壳：
 
 1. **书声明的模板句**。`book.toml [figures].template_phrases` 列出的句子出现在围栏体里，
-   这个围栏体就是模板画出来的，不再做结构判断。书最清楚自己的模板长什么样，工具链里
-   不写任何一句书的话。
+   这个围栏体就是模板画出来的，判定到此为止：不再做结构判断。书最清楚自己的模板长什么样，
+   工具链里不写任何一句书的话。这一条排在结构判断之前，因为模板的框长什么样由模板决定——
+   一个会在框里画 `┴├┤┼` 的模板仍是模板，先问结构就会把它放过去。
 2. **结构判断**（不需要任何配置）。先把围栏体拆成「画的」与「说的」：带绘图字符的行是画，
    没有绘图字符的行（图题、`示意：`、`源：`、`省略：`、围栏 id）是在说这张图是什么。
+   带 `<!-- 示意：… -->` 的围栏体不走这一条：它自己说这是一张示意画，而示意画本来就没有
+   源里的名字可写。取了这条捷径的代价是它也能把空壳说成示意画——`manuscript/figure_provenance.py`
+   逐条数并审这句声明，所以那句话不是免费的。
    然后看画的那部分，全部成立才算空壳：
 
    - 画的是框：至少一行有竖墙 `│`；只有一条横线或一句话的围栏不成形；
@@ -20,7 +24,8 @@
    - 每一格都是标签：不超过 `LABEL_CHARS` 字，不是一句话；
    - 格子不超过 `LABEL_CELLS` 块：空壳是固定的几条，真图的标签随图而变；
    - 画里既没有标识符（`YES`/`NO` 这一类陈述词不算），也没有 `路径:行号` 坐标：一个源里
-     的名字都没有，这张图就不是在说这棵树。
+     的名字都没有，这张图就不是在说这棵树。整格只有数字的框算例外，但只在被箭头串起来时
+     算——`│ 1 │ → │ 2 │ → │ 3 │` 是靠编号点出步骤的流水线，单独一个数字格仍是碎片。
 
 存量按文件记在 `books/<书标识>/baselines/placeholders.json`，与其它棘轮同一个信封、同一套
 约定：**只许降**，任一文件比记录值多即判红；记录里有、这次变少的文件提示收紧。记过账之后
@@ -139,14 +144,21 @@ def identifiers(text: str) -> list[str]:
     ]
 
 
+def box_labels(rows: list[str]) -> list[str]:
+    """What is written inside the boxes: one label per piece of text on a row with a wall."""
+    return [label for row in rows if "│" in row for label in row_cells(row)]
+
+
 def real_drawing(drawn: list[str]) -> str:
     """Why these rows are a picture rather than a skeleton, '' when they are no picture.
 
     The shapes a template never takes: a boxed shape at all, a table or a tree (something
     joined from above or the side), boxes laid out in columns instead of linked by arrows,
-    and a name or a coordinate from the source. All four are read off the drawn rows only —
-    a title row says what the picture is about, it is not in it — and all four survive a
-    template sentence, so the declaration below cannot turn a real table into a placeholder.
+    a name or a coordinate from the source, and a number chained to the next box by an
+    arrow. All five are read off the drawn rows only — a title row says what the picture
+    is about, it is not in it. They answer what a drawing looks like, not what a template
+    looks like: the declared phrase is asked before any of them (`shell_reason`), so a
+    template that draws a table is still a template.
     """
     if not any("│" in row for row in drawn):
         return "no-box"  # a rule, a plot fragment or a listing: no boxed shape at all
@@ -160,33 +172,41 @@ def real_drawing(drawn: list[str]) -> str:
         return "coordinate"
     if identifiers(text):
         return "name"
+    if ARROW_RE.search(text) and any(label.isdigit() for label in box_labels(drawn)):
+        return "number"  # a numbered pipeline: the steps are named by number, not by name
     return ""
 
 
 def shell_reason(body: list[str], phrases: tuple[str, ...] = ()) -> str:
     """Why this fence body carries no content of its own, '' when it carries some.
 
-    The two halves of the question are split on purpose: `real_drawing` measures whether the
-    boxes name anything or hold a table, which no declaration can overrule; the labels'
-    shape (how long, how many, whether they sit in the boxes) is the part a template gets
-    wrong and a person can only guess at — there the book's declared `template_phrases`
-    say it instead, and only a book that declares nothing falls back to the length and
-    count limits.
+    The book's declared sentence is asked first and answers alone: ``template_phrases`` are
+    the sentences this book's template writes, so a body carrying one is that template's
+    output whatever shapes it happens to draw. The structural test below is the fallback
+    for a book that declares nothing, or for a fence the template did not write.
+
+    A body carrying a `<!-- 示意：… -->` row is exempt: that row says the drawing explains an
+    idea rather than rendering declarations, and an abstract flow has no source name to
+    carry. The exemption is not free — an author could silence a shell by adding that row,
+    which is why `manuscript/figure_provenance.py` counts and reviews every `示意：` claim.
     """
+    joined = "\n".join(body)
+    if any(phrase in joined for phrase in phrases):
+        return "template"
+    if _mdfigures.conceptual_row(body) is not None:
+        return ""
     rows = content_rows(body)
     drawn = drawn_rows(rows)
     if not drawn:
         return ""
     if real_drawing(drawn):
         return ""
-    labels = [label for row in drawn if "│" in row for label in row_cells(row)]
+    labels = box_labels(drawn)
     if not labels:
         return ""  # nothing is written in any box: a fragment of a picture, not a shell
     first_drawn = next(index for index, row in enumerate(rows) if _mdutil.DRAWING_RE.search(row))
     if any(not _mdutil.DRAWING_RE.search(row) for row in rows[first_drawn + 1 :]):
         return ""  # the labels hang off the chain outside the boxes: that is a real chain
-    if any(phrase in "\n".join(body) for phrase in phrases):
-        return "template"
     if any(len(label) > LABEL_CHARS for label in labels):
         return ""
     if len(labels) > LABEL_CELLS:

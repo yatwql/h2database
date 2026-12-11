@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """图体空壳判据：围栏画的是图，还是只有模板的框。
 
-两条判据各有自己的用例：书声明的模板句命中即判（`template`），以及不靠任何配置的结构
-判据（`no-content`）。结构判据的负例是这本书里真实出现过的几种形状——画了表、画了树、
-标签挂在框外、框画好却一个字没写、只有一条横线的碎片——它们都不是空壳。
+两条判据各有自己的用例：书声明的模板句命中即判（`template`，且它先于结构判——模板把框画成
+表、画成交汇也还是模板），以及不靠任何配置的结构判据（`no-content`）。结构判据的负例是
+这本书里真实出现过的几种形状——画了表、画了树、标签挂在框外、框画好却一个字没写、只有一条
+横线的碎片——它们都不是空壳；正例逐条钉住标签长度、格数、`YES`/`NO` 这类陈述词不算名字、
+被箭头串起来的编号流水线算内容，以及 `示意：` 行让示意画不走结构判。
 
 存量按文件记账，只许降：记过账之后同文件再多一块即判红，`--update-baseline` 也拒绝重记。
 """
@@ -93,6 +95,43 @@ BLANK_BOX = (
     + "```\n"
 )
 RULE_ONLY = HEADING + "\n```text\n<!-- 围栏 ch1:1-1 -->\n───────\n```\n"
+
+# 实表带着模板句：模板把框画成了表，句子仍说这是模板画的那一框。
+TABLE_WITH_PHRASE = TABLE.replace(
+    "<!-- 围栏 ch1:1-1 -->\n", f"<!-- 围栏 ch1:1-1 -->\n{PHRASE}：1.1 示例小节\n"
+)
+
+# 示意画：抽象流程没有源里的名字可写，`示意：` 行自己说这是示意图。
+SKETCH_BODY = (
+    "  ┌───────┐\n"
+    + "  │ 开始 │\n"
+    + "  └──┬────┘\n"
+    + "     ▼\n"
+    + "  ┌───────┐\n"
+    + "  │ 请求 │\n"
+    + "  └──┬────┘\n"
+    + "     ▼\n"
+    + "  ┌───────┐\n"
+    + "  │ 结束 │\n"
+    + "  └───────┘\n"
+)
+SKETCH = HEADING + "\n```text\n<!-- 围栏 ch1:1-1 -->\n" + SKETCH_BODY + "```\n"
+SKETCH_DECLARED = (
+    HEADING
+    + "\n```text\n<!-- 围栏 ch1:1-1 -->\n<!-- 示意：一次请求从进来到回去的分派 -->\n"
+    + SKETCH_BODY
+    + "```\n"
+)
+
+# 编号流水线：步骤由数字点出，数字被箭头串起来才是流水线。
+NUMBERED = HEADING + "\n```text\n<!-- 围栏 ch1:1-1 -->\n│ 1 │ → │ 2 │ → │ 3 │\n```\n"
+NUMBER_FRAGMENT = (
+    HEADING
+    + "\n```text\n<!-- 围栏 ch1:1-1 -->\n"
+    + "  ┌──────┐\n  │ 1    │\n  └──────┘\n"
+    + "  ┌──────┐\n  │ 2    │\n  └──────┘\n"
+    + "```\n"
+)
 
 
 def run_gate(module) -> tuple[int, str]:
@@ -189,6 +228,13 @@ class TestDeclaredTemplate(_PlaceholderCase):
         self.assertEqual(payload["findings"][0]["file"], "ch1-test.md")
         self.assertEqual(payload["over"], [])
 
+    def test_a_declared_phrase_decides_before_the_structure(self):
+        # 模板会把框画成表：交汇符在，结构判据会把它当表放过去，模板句不能
+        self.write(TABLE)
+        self.assertEqual(self.mod.scan(), [])
+        self.write(TABLE_WITH_PHRASE)
+        self.assertEqual([item.why for item in self.mod.scan()], ["template"])
+
 
 class TestStructuralCriterion(_PlaceholderCase):
     """No `[figures]` table anywhere: the structural test alone has to answer."""
@@ -223,11 +269,44 @@ class TestStructuralCriterion(_PlaceholderCase):
         )
         self.assertEqual(self.reasons(columns), [])
 
-    def test_the_coordinate_test_survives_the_digit_removal(self):
-        with_coordinate = SHELL.replace(
-            "  │ 目标       │\n", "  │ 目标       │ Widget.java:12-20\n"
+    def test_the_label_length_limit_is_six_characters(self):
+        six = SHELL.replace("│ 目标       │", "│ 六个字的标签 │")
+        seven = SHELL.replace("│ 目标       │", "│ 七个字的标签了 │")
+        self.assertEqual(self.reasons(six), ["no-content"])
+        self.assertEqual(self.reasons(seven), [])
+
+    def test_the_cell_limit_is_eight_boxes(self):
+        def stack(count: int) -> str:
+            rows = "".join(f"  │ 甲{index} │\n" for index in range(count))
+            return HEADING + "\n```text\n<!-- 围栏 ch1:1-1 -->\n" + rows + "```\n"
+
+        self.assertEqual(self.reasons(stack(8)), ["no-content"])
+        self.assertEqual(self.reasons(stack(9)), [])
+
+    def test_yes_and_no_are_statements_not_names(self):
+        yes_no = SHELL.replace("│ 目标       │", "│ YES        │").replace(
+            "│ 结论       │", "│ NO         │"
         )
-        self.assertEqual(self.reasons(with_coordinate), [])
+        self.assertEqual(self.reasons(yes_no), ["no-content"])
+
+    def test_a_sketch_statement_exempts_the_drawing_from_the_structure(self):
+        # 同一张图：没有 `示意：` 行时是只有标签的框，写了就是作者声明过的示意画
+        self.assertEqual(self.reasons(SKETCH), ["no-content"])
+        self.assertEqual(self.reasons(SKETCH_DECLARED), [])
+
+    def test_a_numbered_pipeline_chained_by_arrows_is_content(self):
+        self.assertEqual(self.reasons(NUMBERED), [])
+
+    def test_a_number_in_an_unchained_box_is_still_a_fragment(self):
+        self.assertEqual(self.reasons(NUMBER_FRAGMENT), ["no-content"])
+
+    def test_the_coordinate_test_survives_the_digit_removal(self):
+        # 两个格子中间有箭头，所以“columns”形状先被排除；`Widget.java` 自己又满足标识符判据。
+        # 只有 `路径:行号` 那一支能答“这是一张有内容的图”，而且要在 DIGITS_RE 吃掉行号之后。
+        coordinate = "Widget.java:12-20"
+        self.assertEqual(self.mod.identifiers(coordinate), ["Widget.java"])
+        drawn = [f"  │ 目标       │ ──→ │ {coordinate} │"]
+        self.assertEqual(self.mod.real_drawing(drawn), "coordinate")
 
     def test_an_unclosed_fence_is_not_a_fence_to_judge(self):
         self.assertEqual(self.reasons(HEADING + "\n```text\n  │ 目标 │\n"), [])

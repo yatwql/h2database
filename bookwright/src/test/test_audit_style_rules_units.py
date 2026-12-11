@@ -124,6 +124,19 @@ class AdjacentPunctuationTest(unittest.TestCase):
         found = self.findings("先读到这时；，再往下看。\n")
         self.assertIn("comma right after a sentence mark", found[0]["detail"])
 
+    def test_a_sentence_final_mark_followed_by_another_mark_is_reported(self):
+        # 一句已经收尾，后面紧跟的顿逗、分号或另一句的收尾标记都是重写
+        for text in (
+            "这一节讲完了。，下一句从这里起。\n",
+            "先记住这一条。；忘了就翻回去。\n",
+            "这里只说一件事。！\n",
+            "真的只有这一条吗。？\n",
+        ):
+            with self.subTest(text=text):
+                found = self.findings(text)
+                self.assertEqual([item["kind"] for item in found], ["PUNCT"])
+                self.assertIn("sentence-final mark followed by another mark", found[0]["detail"])
+
     def test_an_ellipsis_written_twice_stays_legal(self):
         self.assertEqual(self.findings("停了一下……然后继续写入。\n"), [])
 

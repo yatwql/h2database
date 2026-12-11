@@ -188,8 +188,11 @@ def prune_scratch(roots: tuple[str, ...], cutoff: float, never: tuple[str, ...] 
     ``OSError`` keeps the file rather than raising. Only ``roots`` are walked — a path
     outside them is never named, and a subtree in ``never`` is not entered even when it
     sits inside a root; only regular files are removed (a symlink is skipped and never
-    followed, so a link cannot make this reach outside the tree); and a directory goes
-    only when this call left it empty.
+    followed, so a link cannot make this reach outside the tree). A root that is itself a
+    symlink is skipped rather than followed: ``data/tmp -> /big/scratch`` names a tree this
+    build does not own, and emptying it at the target is the one reach the link would buy.
+    A root reached through a link higher up is resolved first, so the ``never`` comparison
+    sees where it actually lands. A directory goes only when this call left it empty.
 
     The stamp is the later of write time and read time. ``tmp/weld/`` is a cache keyed by
     the digest of the inputs a welded font program is a function of
@@ -200,10 +203,12 @@ def prune_scratch(roots: tuple[str, ...], cutoff: float, never: tuple[str, ...] 
 
     Returns the counts a caller logs once: ``{"files", "dirs", "bytes"}``.
     """
-    blocked = tuple(os.path.abspath(path) for path in never)
+    blocked = tuple(os.path.realpath(path) for path in never)
     counts = {"files": 0, "dirs": 0, "bytes": 0}
     for root in roots:
-        top = os.path.abspath(root)
+        if os.path.islink(root):
+            continue
+        top = os.path.realpath(root)
         if not _outside(top, blocked) or not os.path.isdir(top):
             continue
         emptied: set[str] = set()

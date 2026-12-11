@@ -59,7 +59,7 @@
       "toolchain.test_workers": "check_runner.py",
       "toolchain.thin_section_chars": "lib/metrics.py",
       "paths.books": "lib/_books.py",
-      "tmp.retention_days": "make.py",
+      "tmp.retention_days": "lib/_fsutil.py",
       "toolchain.diagram_form": "render/merge.py"
     },
     "book.toml": {
