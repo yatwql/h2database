@@ -2,18 +2,19 @@
 """Four manuscript rewrites behind one command, each with the gates its write obliges.
 
 The same four shapes come back chapter after chapter: a sentence too long for one breath
-cut at the clause that separates two of its clauses, a `图 X-Y` mention brought into the
-one accepted form `如图 X-Y 所示`, a caption re-derived from the statement row the figure
-carries inside its fence, and a 「本节速览」 fence located before somebody draws the figure
-in it. Each of them used to be a driver written for one chapter and left in `data/tmp/`,
-and the list of gates to re-run afterwards lived in the head of whoever wrote it.
+cut at the clause that separates two of its clauses, a bare `图 X-Y` mention brought into
+the one accepted form `如图 X-Y 所示`, a caption re-derived from the statement row the figure
+carries inside its fence, and the fence the book's template draws located before somebody
+draws the figure in it. Each of them used to be a driver written for one chapter and left
+in `data/tmp/`, and the list of gates to re-run afterwards lived in the head of whoever
+wrote it.
 
 So: one command, four sub-tasks, and a table that says what each of them owes.
 
     split-sentences  a long sentence → two, cut at a clause boundary          (proposal)
-    bare-refs        `图 X-Y` → `如图 X-Y 所示`, the only form this book uses (form)
+    bare-refs        `图 X-Y` → `如图 X-Y 所示`, the only form this book uses  (form)
     captions         a figure's statement row → a caption candidate           (proposal)
-    placeholders     locate the fences the 「本节速览」 template drew            (read only)
+    placeholders     locate the fences the book's template drew               (read only)
 
 Two kinds of write, and the difference is stated rather than implied:
 
@@ -33,20 +34,26 @@ row that carries a `（…）` note or a `源：` coordinate is not a caption, a
 over two manuscript lines is not re-wrapped here. `placeholders` never writes at all — it
 locates; drawing the figure is a person's job.
 
+A write that does land goes through `lib/write_checks`: the file is judged before it is
+written, and a refusal leaves it exactly as it was, with the line to fix reported. What the
+command asks there is the prose shape — the adjacent sentence marks a batch rewrite leaves —
+because that is the shape its own proposals can create.
+
 Every sub-task names the `make.py` steps to re-run after it writes, and the list is printed
 with the reading so it stops living in somebody's head.
 
 Usage::
 
     python manuscript/rewrite.py split-sentences --check
-    python manuscript/rewrite.py split-sentences --write --take ch4-5-modules-processes.md:427:1
-    python manuscript/rewrite.py bare-refs --write --chapter ch7-sql-execution.md
+    python manuscript/rewrite.py split-sentences --write --take ch1-topic.md:427:1
+    python manuscript/rewrite.py bare-refs --write --chapter ch1-topic.md
     python manuscript/rewrite.py captions --check --json
     python manuscript/rewrite.py placeholders --check
 
 Exit codes:
   0  the reading was given, and `--write` would write nothing it was not told to take
-  1  `--check` found something `--write` rewrites as it stands (`bare-refs` variants)
+  1  `--check` found something `--write` rewrites as it stands (`bare-refs` variants), or a
+     write was refused by `lib/write_checks` and nothing landed
   2  usage: an unknown sub-task, a chapter that is not in the manuscript, `--write` on a
      sub-task that never writes, or `--take` naming a proposal that is not on the list
 """
@@ -63,7 +70,7 @@ from dataclasses import asdict, dataclass
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdfigures, _mdutil
+from lib import _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
 
 # Where this book's threshold for a long sentence comes from: the same key
 # `audit/prose_quality.py` measures its per-chapter ratio with, so a reading here and a
@@ -71,8 +78,8 @@ from lib import _config, _errors, _fsutil, _mdfigures, _mdutil
 LONG_KEY = "long_sentence_chars"
 LONG_FALLBACK = 60
 # A sentence is cut at the comma the prose already puts between two clauses. `；` cannot
-# appear inside a sentence — the language pack ends one there.
-CLAUSE_MARK = "，"
+# appear inside a sentence — the language pack ends one there. Which mark divides two
+# clauses belongs to the pack (`_mdutil.clause_marks`).
 # A half that opens on one of these words continues the clause before it: cutting there
 # leaves a sentence with no subject, and the two or three words that fix it are the
 # author's, not a rule's. The first group joins two clauses; the second is a predicate
@@ -88,7 +95,7 @@ CONNECTIVE = re.compile(
 SUBSIDIARY = re.compile(
     r"^(无论|不管|不论|如果|若|假如|虽然|尽管|因为|由于|一旦|即使|只要|除非|当)"
 )
-# A reference lead-in whose predicate is in the other half: `如图 2-11 所示，` alone is a
+# A reference lead-in whose predicate is in the other half: `如图 X-Y 所示，` alone is a
 # fragment, and the accepted form `如图 X-Y 所示` wants a sentence after it.
 REFERENCE_TAIL = "所示"
 # A left half ending on one of these is a subordinate clause waiting for its predicate
@@ -114,10 +121,6 @@ GROUP_ITEM = re.compile(rf"、图 ({_mdutil.FIGURE_ID})「")
 # A line carries at most a handful of reference shapes; the loop bounds a rewrite that
 # somehow never reaches its fixed point instead of spinning on it.
 MAX_REFERENCE_PASSES = 4
-# What the accepted form carries behind the figure number. It is not compiled here as a
-# pattern: `audit/content_contract.py` owns the one definition of the accepted form, and a
-# second compilation of the same shape is how two readers of one rule come to disagree.
-ACCEPTED_TAIL = "所示"
 
 # Why a proposal is refused. The words are the report's words: each one names what a
 # person has to do that the rule cannot.
@@ -258,7 +261,7 @@ def cut_of(sentence: str, limit: int, terms: list[str]) -> tuple[int, str]:
     if "\n" in sentence:
         return -1, WRAPPED
     spans = protected_spans(sentence, terms)
-    marks = [match.start() for match in re.finditer(CLAUSE_MARK, sentence)]
+    marks = [match.start() for match in re.finditer(_mdutil.clause_re(), sentence)]
     cuts = [offset for offset in marks if not inside(spans, offset)]
     if not cuts:
         return -1, PROTECTED if marks else NO_CLAUSE
@@ -282,7 +285,7 @@ def stands_alone(left: str, right: str) -> bool:
     The right half may not open on a connective or on a predicate whose subject the left
     half was; the left half may not be a clause that hands the sentence on (`无论…`,
     `如果…`) or a reference lead-in whose predicate is now in the right half
-    (`如图 2-11 所示，`). Filling any of those in is a rewrite of the author's words.
+    (`如图 X-Y 所示，`). Filling any of those in is a rewrite of the author's words.
     """
     head, tail = left.strip(), right.strip()
     if not head or not tail or CONNECTIVE.match(tail) or SUBSIDIARY.match(head):
@@ -370,8 +373,7 @@ def split_findings(lines: list[str], file: str, limit: int) -> list[Finding]:
 # starts: shorter prefixes repeat all over a chapter and would point at the wrong paragraph.
 LOCATE_CHARS = 12
 # What the line above has to end with for the next one to open a sentence rather than
-# continue it.
-LINE_ENDS = ("。", "！", "？", "；", ".", "!", "?", ";", "：", ":")
+# continue it: the pack's line ends, with the Latin terminators (`_mdutil.ends_a_sentence`).
 
 
 def boundary_above(lines: list[str], index: int, start: int) -> bool:
@@ -387,7 +389,7 @@ def boundary_above(lines: list[str], index: int, start: int) -> bool:
     above = lines[index - 1].rstrip()
     return (
         not above.strip()
-        or above.endswith(LINE_ENDS)
+        or _mdutil.ends_a_sentence(above)
         or bool(_mdutil.HEADING_PREFIX_RE.match(above))
     )
 
@@ -444,13 +446,11 @@ def rewrite_once(line: str) -> tuple[str, str]:
 def accepted(text: str, match: re.Match[str]) -> bool:
     """Whether a reference is written in the one accepted form, `如图 X-M 所示`.
 
-    The test `audit/content_contract.py` raises its findings with: `如` in front and `所示`
-    behind. It is written once here so the finding and the rewrite cannot disagree about
-    which references are left.
+    The test is `lib/write_checks.accepted_citation`'s, the one `audit/content_contract.py`
+    raises its findings with: written once, so the finding and the rewrite cannot disagree
+    about which references are left.
     """
-    return text[: match.start()].endswith("如") and text[match.end() :].lstrip().startswith(
-        ACCEPTED_TAIL
-    )
+    return write_checks.accepted_citation(text, match)
 
 
 def pending(text: str) -> list[re.Match[str]]:
@@ -518,47 +518,24 @@ def bare_ref_findings(lines: list[str], file: str) -> list[Finding]:
 
 
 def prose_blocks(lines: list[str]) -> list[tuple[int, str]]:
-    """One chapter's prose as paragraphs, wrapped lines joined, with the first line's number.
+    """One chapter's prose as paragraphs, with the first line's number.
 
-    `audit/content_contract.py` reads the reference form off the same blocks; a command
-    that judged per physical line would report a reference the wrap split as a variant.
-    A fence, a caption, a picture line and a heading are not prose.
+    `lib/_mdutil.prose_paragraphs` is the definition `audit/content_contract.py` reads the
+    reference form off; a command that judged per physical line would report a reference
+    the wrap split as a variant.
     """
-    mask = _mdutil.fence_mask(lines)
-    blocks: list[tuple[int, str]] = []
-    kept: list[str] = []
-    first = 0
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        prose = (
-            not mask[index]
-            and bool(stripped)
-            and not _mdutil.figure_shapes()["caption"].match(stripped)
-            and not _mdutil.IMAGE_FIGURE_RE.match(line)
-            and not _mdutil.HEADING_PREFIX_RE.match(stripped)
-        )
-        if not prose:
-            if kept:
-                blocks.append((first, "\n".join(kept)))
-                kept = []
-            continue
-        if not kept:
-            first = index + 1
-        kept.append(stripped)
-    if kept:
-        blocks.append((first, "\n".join(kept)))
-    return blocks
+    return _mdutil.prose_paragraphs(lines)
 
 
 def caption_budget() -> tuple[int, int]:
     """(shortest, longest) caption body this book accepts at its normal threshold."""
-    preset = (_config.CAPTIONS.get("presets") or {}).get("normal") or {}
-    return int(preset.get("min_chars", 6)), int(preset.get("max_chars", 35))
+    limits = write_checks.caption_limits()
+    return int(limits["min_chars"]), int(limits["max_chars"])
 
 
 def caption_verb() -> str:
     """The verb a derived caption opens with: the book's own first one, or ""."""
-    verbs = [str(verb) for verb in (_config.CAPTIONS.get("leading_verbs") or []) if str(verb)]
+    verbs = write_checks.caption_verbs()
     return verbs[0] if verbs else ""
 
 
@@ -566,14 +543,15 @@ NOTE = re.compile(r"[（(][^（）()]*[）)]\s*$")
 
 
 def caption_findings(lines: list[str], file: str) -> list[Finding]:
-    """Captions that fail the caption gate's shape, with the row's own caption for each.
+    """Captions the caption gate reports, with the row's own caption for each.
 
-    The reading is the gate's: every caption line outside a fence, judged by the gate's four
-    shape rules. A caption that passes them already agrees with its figure, and this
-    sub-task never touches one: what it has to say is already said. The rest are the
-    reading the caption gate prints, one caption at a time; for each, the statement row in
-    the fence under it can supply a caption — `示意：` names what the figure draws, so the
-    book's own first verb plus that clause is a caption in the gate's shape.
+    Which lines are asked about is the gate's reading: every caption line outside a fence,
+    trailing prose first, then the four shape rules. A caption line the gate accepts already
+    agrees with its figure, and this sub-task never touches one: what it has to say is
+    already said. The rest are the reading the caption gate prints, one caption at a time;
+    for each, the statement row in the fence under it can supply a caption — `示意：` names
+    what the figure draws, so the book's own first verb plus that clause is a caption in the
+    gate's shape.
 
     The derivation is refused where the row is not caption-shaped or is missing: a `源：` row
     states a coordinate and not a sentence, a row carrying a `（…）` notice qualifies its own
@@ -596,8 +574,10 @@ def caption_findings(lines: list[str], file: str) -> list[Finding]:
             continue
         caption = line.strip()
         match = shape.match(caption)
-        if match is None or not caption_problem(match.group(2)):
-            continue  # the gate already accepts this caption: it agrees
+        if match is None:
+            continue
+        if not write_checks.caption_trailing(caption) and not caption_problem(match.group(2)):
+            continue  # the gate accepts this caption: it agrees
         proposal, reason = derived_caption(caption, match, lines, index, shape, verb)
         if proposal and proposal == caption:
             continue  # the derived caption is the one already there
@@ -624,11 +604,12 @@ def derived_caption(
 ) -> tuple[str, str]:
     """(the caption the figure's own row supplies, reason it cannot supply one).
 
-    The order is the order a reader checks them in: is this line the caption at all, is
-    there a fence under it, does the fence name a row, and is the row short enough to be a
-    caption. Each refusal names the one that failed.
+    The order is the order a reader checks them in: does this line carry prose after the
+    caption (the gate's first reading, and the one that makes the line not a caption at
+    all), is there a fence under it, does the fence name a row, and is the row short enough
+    to be a caption. Each refusal names the one that failed.
     """
-    if match.group(3).strip():
+    if write_checks.caption_trailing(caption):
         return "", TRAILING
     fence, _why = _mdfigures.owned_fence(lines, index)
     if fence is None:
@@ -663,21 +644,15 @@ def derived_problem(title: str) -> str:
 def caption_problem(title: str) -> str:
     """Why this caption title fails the caption gate's shape rules, "" when it passes.
 
-    The same four rules `audit/captions.py` applies at the book's normal threshold: the
-    length floor and ceiling, the vague trailing noun, and the leading verb taken from
-    `book.toml`'s own verb list. The fifth thing that gate reports — a caption that
-    repeats its neighbour or says nothing its section does — is about meaning, cannot be
-    derived from a statement row, and stays there.
+    The four rules `audit/captions.py` applies at the book's normal threshold, asked of
+    `lib/write_checks.caption_verdict` so the rewrite hands the gate a caption in the
+    gate's own shape: the length floor and ceiling, the vague trailing noun, and the
+    leading verb. The fifth thing that gate reports — a caption that repeats its neighbour
+    or says nothing its section does — is about meaning, cannot be derived from a statement
+    row, and stays there.
     """
-    low, high = caption_budget()
-    if len(title) < low:
-        return "TOO_SHORT"
-    if len(title) > high:
-        return "TOO_LONG"
-    if vague_title(title):
-        return "VAGUE"
-    verbs = [str(verb) for verb in (_config.CAPTIONS.get("leading_verbs") or []) if str(verb)]
-    return "" if title[:2] in verbs else "NO_VERB"
+    kind, _hint = write_checks.caption_verdict(title, write_checks.caption_limits())
+    return kind
 
 
 def titled(caption: str, shape: re.Pattern[str], title: str) -> str:
@@ -690,27 +665,23 @@ def titled(caption: str, shape: re.Pattern[str], title: str) -> str:
 
 def vague_title(title: str) -> str:
     """Why this title ends on a vague noun the caption gate rejects, "" when it does not."""
-    for tail in _config.CAPTIONS.get("vague_trailing") or []:
-        word = str(tail)
-        if title.endswith(word) and len(title) - len(word) <= 4:
-            return VAGUE_END
-    return ""
+    kind, _hint = write_checks.caption_verdict(title, write_checks.caption_limits())
+    return VAGUE_END if kind == "VAGUE" else ""
 
 
 def template_phrases() -> tuple[str, ...]:
     """The template sentences this book declares in `book.toml [figures]`."""
-    table = _config.current().book_section("figures")
-    return tuple(str(phrase) for phrase in (table.get("template_phrases") or []) if str(phrase))
+    return write_checks.template_phrases()
 
 
 def template_fences(lines: list[str], file: str) -> list[Finding]:
     """Every `text` fence whose body carries one of the book's declared template sentences.
 
     This is the first branch of `audit/placeholders.py`'s judgment — the book's own phrase,
-    asked before any structural test — and it is the branch that finds the 「本节速览」 boxes:
-    the template says what it draws, so the shape of what it draws does not have to be
-    guessed at. The structural fallback stays with the gate; this command never claims a
-    fence the gate does not also call a placeholder.
+    asked before any structural test — and it is the branch that finds the template's own
+    summary boxes: the template says what it draws, so the shape of what it draws does not
+    have to be guessed at. The structural fallback stays with the gate; this command never
+    claims a fence the gate does not also call a placeholder.
     """
     phrases = template_phrases()
     out: list[Finding] = []

@@ -29,7 +29,7 @@ Usage::
 
     python manuscript/align_boxes.py --check          # report; fail if a row is fixable
     python manuscript/align_boxes.py --write          # re-lay and write back
-    python manuscript/align_boxes.py --chapter ch7-sql-execution.md --check
+    python manuscript/align_boxes.py --chapter ch1-topic.md --check
     python manuscript/align_boxes.py --check --json
 
 Exit codes:
@@ -82,14 +82,13 @@ def walls(line: str) -> list[tuple[int, int]]:
 
 
 def nearest(found: list[tuple[int, int]], edge: int) -> tuple[int, int] | None:
-    """This box's wall on the row: the stroke closest to the edge, within one column.
+    """That wall as `(character index, display column)`: the index is what the shifts address.
 
-    The same window `boxgraph.nearest_wall` uses. Which box owns a row is decided there,
-    and re-deciding it here with a different width would let the command re-lay a row the
-    reading never blamed.
+    Which stroke counts as the wall is `boxgraph.nearest_wall`'s call, so this module
+    cannot re-lay a row the reading never blamed.
     """
-    near = [wall for wall in found if abs(wall[1] - edge) <= 1]
-    return min(near, key=lambda wall: abs(wall[1] - edge)) if near else None
+    column = boxgraph.nearest_wall([column for _, column in found], edge)
+    return next((wall for wall in found if wall[1] == column), None)
 
 
 def glyphs(text: str) -> str:

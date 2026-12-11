@@ -20,6 +20,12 @@
     "sentence_endings": "。！？；",
     "fullwidth_punctuation": true
   },
+  "punctuation": {
+    "_note": "句读的三类：句末（句子可在这里收尾）、子句（一句之内的两半之间）、行末（一行写完时的收尾）。拉丁的 `!?`（句末）与 `.!?;:`（行末）不属于哪一种语言，由 lib/_mdutil 并进，不写在这里。",
+    "sentence_end": "。！？",
+    "clause": "，",
+    "line_end": "。！？；："
+  },
   "prompts": {
     "lead": "用一到两句中文写本章导读：本章由源码清单汇总而成，覆盖 {pkgs} 个包、{lines} 行实现，章节标题为《{title}》。只输出连贯句子，不要列表、标题或代码。",
     "summary": "用一到两句中文写本章小结：本章覆盖 {pkgs} 个包、{lines} 行，主要包是 {top}。只输出连贯句子，不要列表、标题或代码。",

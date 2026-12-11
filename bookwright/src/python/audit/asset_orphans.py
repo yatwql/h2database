@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """孤儿图片资产：资产目录里没有一个图片行认领的文件。
 
-一个图片资产要有主，只有两条路：正文的图片行认领它（`![alt](assets/diagrams/fig-9-12.svg)`），
+一个图片资产要有主，只有两条路：正文的图片行认领它（`![alt](assets/diagrams/fig-X-Y.svg)`），
 或者本步的基线里记下一条已接受的例外（写明为何留）。两条都没有的文件就是孤儿，而孤儿对每个门禁
 都不可见：`figurequality.pairs()` 从图片行取资产、`manuscript/diagram_assets.py` 的 `drift()` 在
-资产为空时跳过，于是一份谁也不看的渲染可以一直躺在那里——图 10-35 改成 ascii 表图、图片行删掉之后
-`fig-10-35.svg` 成了孤儿，内容是五行无标签的 `┼───┼`，直到有人 `--apply` 把图片行插回去，读者才
-看到这五行刻度线。
+资产为空时跳过，于是一份谁也不看的渲染可以一直躺在那里——一张图改成 ascii 表图、图片行删掉之后
+它的 `.svg` 成了孤儿，内容是几行无标签的框线，直到有人 `--apply` 把图片行插回去，读者才看到那几
+行刻度线。
 
 孤儿分三种，逐条报出，因为「怎么修」不同：
 
@@ -20,7 +20,7 @@
 
 存量按 `baselines/figure-orphans.json` 的每资产计数棘轮：只许降，出现记过账之外的孤儿即判红；
 记过账的资产不再是孤儿时提示收紧记录、不判红（先修图、后记账是正常的编辑顺序）。基线文件只在
-真有孤儿被接受时才写下第一行——空账本没有含义，本书今天正是这个样子（358 个资产、0 个孤儿）。
+真有孤儿被接受时才写下第一行——空账本没有含义，资产全部有主时就是这个样子。
 
 Usage:
   python audit/asset_orphans.py [--json]
@@ -42,7 +42,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
 BASELINE = "figure-orphans"
-# 资产后缀：`links.py` 的缺图判据也只认它，图片型图源是 SVG（见资产目录的 README）。
+# 资产后缀：这是本门禁自己的范围——孤儿判定只认图片型图源，而图片型图源是 SVG
+# （见资产目录的 README）；别处没有判图片后缀的规则可以引用。
 ASSET_SUFFIX = ".svg"
 # `book.toml [paths] diagrams` 的缺省值，与 `lib/_paths.py` 的同一份声明同义：手稿树内的相对目录。
 DEFAULT_ASSET_DIR = "assets/diagrams"
@@ -128,23 +129,12 @@ def counted(found: list[dict]) -> dict[str, int]:
 
 def recorded() -> dict[str, int]:
     """上次记下的存量；没记过时是空表，也就是「一个孤儿都没接受过」。"""
-    payload = _baseline.load_raw(BASELINE)
-    return {str(name): int(count or 0) for name, count in (payload.get("files") or {}).items()}
+    return _baseline.load_counts(BASELINE) or {}
 
 
 def judged(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list[str]]:
     """(记过账之外的孤儿, 记过账但已经不是孤儿的资产)。"""
-    new = [
-        f"{name}: {count} > 记录值 {base.get(name, 0)}"
-        for name, count in sorted(rows.items())
-        if count > base.get(name, 0)
-    ]
-    stale = [
-        f"{name}: {rows.get(name, 0)} < 记录值 {count}"
-        for name, count in sorted(base.items())
-        if count > rows.get(name, 0)
-    ]
-    return new, stale
+    return _baseline.ratchet(rows, base)
 
 
 def save(rows: dict[str, int]) -> str:

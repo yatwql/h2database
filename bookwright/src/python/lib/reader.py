@@ -63,7 +63,7 @@ def _rate(ok: int, total: int) -> float:
 
 
 def _first_sentence(text: str) -> str:
-    parts = [part for part in _mdutil.SENTENCE_RE.split(text) if part.strip()]
+    parts = [part for part in _mdutil.sentence_re().split(text) if part.strip()]
     return parts[0].strip() if parts else ""
 
 

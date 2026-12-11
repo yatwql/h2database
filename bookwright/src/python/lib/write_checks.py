@@ -11,8 +11,14 @@ this module is that idea for the rest of the shapes.
 Two readers, one definition:
 
     writer  `write_checked` runs the checks over the candidate text and writes nothing when
-            one of them finds something; the findings come back with line numbers, on the
-            version of the text the caller can still fix
+            one of them finds something; the refusals come back with line numbers, on the
+            version of the text the caller can still fix. `manuscript/rewrite.py` is the
+            writer that takes it today: the text its `bare-refs` and `split-sentences`
+            proposals make goes through `write_prose`, so a rewrite that would leave two
+            sentence marks in a row lands nowhere. The rest of the entries below
+            (`write_caption_block`, `write_drawing`, `write_table`) are the same offer to
+            the writer that owns each shape; none of them calls one yet, and a writer
+            that keeps calling `_fsutil.write_text` has not asked.
     gate    `audit/captions.py`, `audit/style_rules.py`, `audit/placeholders.py` and
             `audit/book_quality.py` judge the same text with the same functions, so a shape
             refused before a write and a shape judged red after one are the same shape.
@@ -143,10 +149,11 @@ def topic_drifts(lines: list[str], limits: dict | None = None) -> list[TopicDrif
     heading, a caption that names another section's topic is caught even when its own
     drawing happens to share enough vocabulary to look right.
 
-    The heading vote is knowingly dormant on a book whose captions and section headings
-    share no vocabulary — this one's captions name identifiers and its headings name section
-    topics, so ~40% of them overlap zero and a vote counted on its own would fire on correct
-    figures. Corroboration is the only shape that survives that measurement.
+    The heading vote is knowingly dormant on a book whose captions name identifiers while
+    its headings name section topics: those two never share a word, so a vote counted on
+    its own would fire on correct figures. Corroboration is the shape that survives that
+    measurement — the neighbour reading decides *whether* to look, the other two only add
+    the second reason.
     """
     limits = topic_limits() if limits is None else limits
     blocks = _mdfigures.figure_blocks(lines)
@@ -214,44 +221,178 @@ def accepted_citation(text: str, match: re.Match[str]) -> bool:
     )
 
 
-# Heuristic patterns that indicate the author has already written a cluster bridge
-# sentence. Conservative — false negatives are OK (script just suggests a bridge that's
-# already there); false positives would let real clusters slip through.
-BRIDGE_HINTS = (
-    "以下三张图",
-    "以下三张",
-    "以下 三",
-    "下面三张图",
-    "下面三张",
-    "以下四张图",
-    "下面四张图",
-    "三张图共同",
-    "四张图共同",
-    "三张图分别",
-    "四张图分别",
+# --- a caption's own shape: the length band, the vague tail, the leading verb -----------
+# `audit/captions.py` judges a caption by these four readings and reports one kind per
+# caption; a rewrite that *derives* a caption (`manuscript/rewrite.py`'s `captions`) has to
+# hand the gate a caption the gate accepts, so it asks the same judge instead of restating
+# the band. The defaults below are a book that declares nothing about captions.
+CAPTION_PRESETS = {
+    "strict": {"min_chars": 8, "max_chars": 30, "fail_at": 0},
+    "normal": {"min_chars": 6, "max_chars": 35, "fail_at": 30},
+    "loose": {"min_chars": 4, "max_chars": 45, "fail_at": 80},
+}
+CAPTION_VERBS = ("展示", "对比", "拆解", "演示", "标注", "概览", "追踪")
+# A vague trailing noun passes when what stands before it is long enough to qualify it:
+# `Widget 四层架构` names what the drawing is, `架构` alone does not.
+VAGUE_QUALIFIER_CHARS = 4
+# A caption opens with a two-character verb: that is the span the dictionary is matched on.
+VERB_CHARS = 2
+
+
+def caption_presets() -> dict[str, dict]:
+    """This book's caption length presets, with the toolchain's defaults behind them."""
+    return _config.CAPTIONS.get("presets") or CAPTION_PRESETS
+
+
+def caption_limits(preset: str = "normal") -> dict:
+    """One preset of the caption length budget: `min_chars` / `max_chars` / `fail_at`."""
+    return caption_presets()[preset]
+
+
+def caption_verbs() -> tuple[str, ...]:
+    """The verbs a caption may open with: `style.json`'s list, or the defaults when empty."""
+    declared = _config.CAPTIONS.get("leading_verbs") or CAPTION_VERBS
+    return tuple(str(verb) for verb in declared if str(verb))
+
+
+def vague_trailing() -> tuple[str, ...]:
+    """The vague nouns a caption may not end on (`… 的过程`), as this book declares them."""
+    return tuple(str(tail) for tail in (_config.CAPTIONS.get("vague_trailing") or []) if str(tail))
+
+
+def caption_verdict(title: str, threshold: dict) -> tuple[str, str]:
+    """(kind, hint) for one caption title, `('', '')` when the gate accepts it.
+
+    The kind is the gate's own vocabulary — TOO_SHORT, TOO_LONG, VAGUE, NO_VERB — and the
+    order is the gate's: a title too short is reported as short even when it also lacks a
+    verb, because length is what the author can act on. `hint` is the line the gate prints
+    beside that kind.
+    """
+    body = title.strip()
+    length = len(body)
+    if length < threshold["min_chars"]:
+        return "TOO_SHORT", f"扩展至 ≥ {threshold['min_chars']} 字，补充对象与限定语"
+    if length > threshold["max_chars"]:
+        return "TOO_LONG", f"压缩至 ≤ {threshold['max_chars']} 字，把次要语境移到正文"
+    for tail in vague_trailing():
+        if body.endswith(tail) and len(body) - len(tail) <= VAGUE_QUALIFIER_CHARS:
+            return "VAGUE", f"去掉模糊后缀「{tail}」，补充具体动词或维度"
+    if body[:VERB_CHARS] not in caption_verbs():
+        return "NO_VERB", "前置动词（展示 / 对比 / 拆解 / 标注 / 追踪 …）"
+    return "", ""
+
+
+# The one tail a caption line may carry after its closing bold: a parenthetical that belongs
+# to the caption (`（字段与访问器见 …）`) rather than a sentence written after it.
+CAPTION_QUALIFIER = re.compile(r"^[（(][^（()）]*[）)]$")
+
+
+def caption_trailing(raw: str) -> str:
+    """The prose a caption line carries after its closing bold, '' when there is none.
+
+    A caption line is the caption and nothing else: text written after the closing `**` is
+    part of the line a reader sees but outside the span every caption and figure reader keys
+    on. `audit/captions.py` reports it as `TRAILING` before it asks the title's own shape, and
+    `manuscript/rewrite.py` asks the same question before it derives a caption — reaching
+    caption length by cutting a notice off the line is not a rewrite.
+    """
+    match = _mdutil.figure_shapes()["caption"].match(raw.rstrip("\n"))
+    text = ((match.groups()[-1] if match else "") or "").strip()
+    return "" if text and CAPTION_QUALIFIER.match(text) else text
+
+
+# --- the sentence that introduces a cluster, and how one is recognised ------------------
+# The words a bridge is written and read with. The unit is one definition because both sides
+# count figures in it: `bridge_lead` spells the writer's sentence with it, and the counted
+# hints below are generated with it.
+BRIDGE_QUANTIFIER = "张"
+BRIDGE_VERB = "共同刻画"
+# A cluster may hold any count from `min_figures` upward, so the counted hints are generated
+# over a span of counts. Past that span the count-free half reads the sentence; the writer's
+# own sentence carries `张图共同` at every count, so no cluster misses every hint.
+BRIDGE_COUNTED_SPAN = 8
+# A counted hint, in the orders a chapter writes one: `以下三张图`, `三张图分别`, `从三个视角`.
+BRIDGE_COUNTED_FORMS = (
+    "以下{count}{unit}图",
+    "以下{count}{unit}",
+    "下面{count}{unit}图",
+    "下面{count}{unit}",
+    "{count}{unit}图共同",
+    "{count}{unit}图分别",
+    "这{count}{unit}",
+    "下列{count}",
+    "从{count}个视角",
+    "{count}个视角",
+)
+# The half no count changes — what reads a group introduced without counting it. `bridge_hints`
+# is the full set; this is the floor under it, and `{unit}图共同` is what the writer's sentence
+# carries at every count.
+_COUNT_FREE_FORMS = (
+    "{unit}图共同",
+    "{unit}图分别",
+    "下列 N",
     "这组图",
     "这组示意图",
-    "这三张",
-    "下列三",
-    "下列四",
-    "下列 N",
-    "共同呈现",
-    "共同刻画",
-    "共同展示",
-    "从三个视角",
-    "从四个视角",
-    "三个视角",
-    "将这",
     "本组图",
+    "将这",
+    "共同呈现",
+    "{verb}",
+    "共同展示",
 )
+BRIDGE_HINTS = tuple(
+    form.format(unit=BRIDGE_QUANTIFIER, verb=BRIDGE_VERB) for form in _COUNT_FREE_FORMS
+)
+_CN_DIGITS = "零一二三四五六七八九"
 
 
-def has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
+def bridge_count_word(count: int) -> str:
+    """`count` as a bridge spells it: 三, 十, 十二, 二十三 — digits past ninety-nine.
+
+    A hint and the sentence `manuscript/figures.py` writes take the word from here, so the
+    two can never spell the number differently.
+    """
+    if not 0 < count < 100:
+        return str(count)
+    tens, ones = divmod(count, 10)
+    if not tens:
+        return _CN_DIGITS[ones]
+    head = "十" if tens == 1 else f"{_CN_DIGITS[tens]}十"
+    return f"{head}{_CN_DIGITS[ones]}" if ones else head
+
+
+def bridge_lead(count: int) -> str:
+    """How a bridge opens: `这三张图` — the count word and the unit from one place."""
+    return f"这{bridge_count_word(count)}{BRIDGE_QUANTIFIER}图"
+
+
+def bridge_hints(min_figures: int | None = None) -> tuple[str, ...]:
+    """Every phrase that reads a bridge for a cluster of `min_figures` figures or more.
+
+    `min_figures` defaults to the book's `[clusters].min_figures`, which is also the count
+    `figure_groups` accepts figures in from — the two numbers are one policy, so the hints
+    are generated from it rather than enumerated for the three and four a chapter most often
+    writes. Conservative: a false negative only suggests a bridge already there, while a
+    false positive would let a real cluster slip through.
+    """
+    least = cluster_limits()[0] if min_figures is None else int(min_figures)
+    counted = tuple(
+        form.format(count=bridge_count_word(count), unit=BRIDGE_QUANTIFIER)
+        for count in range(least, least + BRIDGE_COUNTED_SPAN)
+        for form in BRIDGE_COUNTED_FORMS
+    )
+    return counted + BRIDGE_HINTS
+
+
+def has_bridge(
+    lines: list[str], cluster_start: int, min_figures: int | None = None
+) -> tuple[bool, str]:
     """Inspect the prose preceding the cluster's first figure for a bridge.
 
-    Walks up to 8 non-blank lines backward; if any contains one of the BRIDGE_HINTS
-    substrings, the cluster is considered already-bridged.
+    Walks up to 8 non-blank lines backward; if any contains one of `bridge_hints`
+    substrings for a cluster of `min_figures` or more, the cluster is considered
+    already-bridged.
     """
+    hints = bridge_hints(min_figures)
     looked = 0
     i = cluster_start - 1
     while i >= 0 and looked < 8:
@@ -261,7 +402,7 @@ def has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
         if not stripped or stripped.startswith(("```", "**图")):
             i -= 1
             continue
-        for hint in BRIDGE_HINTS:
+        for hint in hints:
             if hint in stripped:
                 return True, hint
         # Only the most recent prose paragraph is treated as candidate bridge;
@@ -328,8 +469,6 @@ ADJACENT_MARKS = (
     "。？",
 )
 COLON_STOP = "：。"
-# The marks a Chinese sentence can end on: anything after one of them starts a new one.
-SENTENCE_FINAL = "。！？"
 
 
 def prose_line(line: str) -> bool:
@@ -353,7 +492,12 @@ def prose_line(line: str) -> bool:
 
 
 def punctuation_marks(line: str) -> list[tuple[str, str]]:
-    """Adjacent sentence marks on one line, as (kind, detail) pairs."""
+    """Adjacent sentence marks on one line, as (kind, detail) pairs.
+
+    Whether a pair opened on a sentence end comes from the language pack
+    (`_mdutil.sentence_end_marks`): after one of those, whatever follows is what a split
+    left over.
+    """
     found: list[tuple[str, str]] = []
     for pair in ADJACENT_MARKS:
         if pair not in line:
@@ -362,7 +506,7 @@ def punctuation_marks(line: str) -> list[tuple[str, str]]:
             found.append(("PUNCT", f"colon followed by a sentence-final mark: {pair}"))
         elif pair[0] == pair[1]:
             found.append(("PUNCT", f"doubled sentence mark: {pair}"))
-        elif pair[0] in SENTENCE_FINAL:
+        elif pair[0] in _mdutil.sentence_end_marks():
             found.append(("PUNCT", f"sentence-final mark followed by another mark: {pair}"))
         else:
             found.append(("PUNCT", f"comma right after a sentence mark: {pair}"))
@@ -646,21 +790,27 @@ def write_checked(
     return []
 
 
-# --- the write entries: one call per shape, for the writers that take them over ---------
-# Each entry is a writer's whole interface to the shape it owns. `manuscript/` and `core/`
-# import these instead of opening a manuscript file themselves; a writer that rewrites a
-# whole file in one go (`manuscript/rewrite.py`, `core/apply_proposal.py`) calls
-# `write_checked` with no `checks`, which runs every shape in `MANUSCRIPT_SHAPES`.
+# --- the write entries: one call per shape, for a writer that owes that shape -----------
+# Each entry is a writer's interface to the one shape it owes: that shape runs, nothing else
+# does, and a refusal names the line to fix. `write_prose` is the entry in use —
+# `manuscript/rewrite.py`'s apply path writes rewritten prose through it. The other three
+# are what the writer owning that shape would call instead of `_fsutil.write_text`: each
+# docstring names the writer it was written for, and none of them has taken it over yet.
 def write_prose(path: str, text: str) -> list[Refusal]:
-    """Write prose, refusing the two-marks-in-a-row a batch rewrite leaves (`：。`)."""
+    """Write prose, refusing the two-marks-in-a-row a batch rewrite leaves (`：。`).
+
+    The entry for a writer that rewrites prose in place: `manuscript/rewrite.py`'s apply
+    path, whose `bare-refs` and `split-sentences` proposals are exactly the text the
+    adjacent-mark rule is about.
+    """
     return write_checked(path, text, (ADJACENT_PUNCTUATION,))
 
 
 def write_caption_block(path: str, text: str) -> list[Refusal]:
     """Write a figure — caption and the fence under it — when the caption names what is drawn.
 
-    The entry for a writer that rewrites a caption (`manuscript/figure_provenance.py`
-    rewrites the `源：` row and the caption above it).
+    Written for `manuscript/figure_provenance.py`, which rewrites a `源：` row and the
+    caption above it and still writes the file itself.
     """
     return write_checked(path, text, (CAPTION_TOPIC,))
 
@@ -668,12 +818,15 @@ def write_caption_block(path: str, text: str) -> list[Refusal]:
 def write_drawing(path: str, text: str) -> list[Refusal]:
     """Write a drawing fence only when it draws something of its own, not a template.
 
-    The entry for a writer that redraws a fence (`manuscript/diagram_assets.py` and
-    `manuscript/figure_provenance.py` both write fence bodies).
+    Written for the two writers that redraw a fence body — `manuscript/diagram_assets.py`
+    and `manuscript/figure_provenance.py` — neither of which calls it yet.
     """
     return write_checked(path, text, (PLACEHOLDER_FENCE,))
 
 
 def write_table(path: str, text: str) -> list[Refusal]:
-    """Write a table when the widest one fits `[quality] max_table_rows`."""
+    """Write a table when the widest one fits `[quality] max_table_rows`.
+
+    The entry a writer that lays out a table would call; no writer lays one out today.
+    """
     return write_checked(path, text, (TABLE_OVERRUN,))

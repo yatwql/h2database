@@ -39,7 +39,6 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import argparse
 import json
 import os
-import re
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -131,9 +130,6 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
     return None, ""
 
 
-PARENTHETICAL_RE = re.compile(r"^[（(][^（()）]*[）)]$")
-
-
 # Caption and drawing have to name the same thing; the rule itself is
 # `lib.write_checks`'s, because a rewrite has to be able to ask it *before* the caption is
 # written (`lib/write_checks.write_checked`). These two names stay on this module: the
@@ -166,15 +162,11 @@ def topic_violations(path: str, lines: list[str], limits: dict | None = None) ->
 def trailing_text(raw: str) -> str:
     """The prose a caption line carries after its closing bold, '' when there is none.
 
-    A caption line is the caption and nothing else: text written after the closing `**`
-    is part of the line a reader sees but outside the span every caption reader keys on,
-    so it is invisible to the length and verb checks and to the figure audits.
+    `lib.write_checks` decides it: a caption line is the caption and nothing else, text
+    written after the closing `**` is outside the span every caption reader keys on, and a
+    rewrite that derives a caption has to give the same answer before it proposes one.
     """
-    match = _mdutil.figure_shapes()["caption"].match(raw.rstrip("\n"))
-    text = ((match.groups()[-1] if match else "") or "").strip()
-    if text and PARENTHETICAL_RE.match(text):
-        return ""  # （字段与访问器见 …）belongs to the caption; a sentence does not
-    return text
+    return write_checks.caption_trailing(raw)
 
 
 def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:

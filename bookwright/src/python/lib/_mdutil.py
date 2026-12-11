@@ -46,7 +46,7 @@ EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:", "ftp://")
 # readability (metrics) all build from these names.
 #
 # The label and the separator are the *book's*, not the toolchain's: a manuscript that
-# writes `**Figure 1-1: Title**` declares that in its language pack
+# writes `**Figure X-Y: Title**` declares that in its language pack
 # (`data/language/<code>.json` -> `figures`), and the patterns below are built from it.
 # Anything else (id shape, appendix letters) is structural and stays here.
 DEFAULT_FIGURE_LABEL = "图"
@@ -137,7 +137,7 @@ FIGURE_ID = r"[A-Z0-9]+-\d+[a-z]*"
 CHAPTER_FIGURE = r"(\d+)-(\d+[a-z]*)"
 APPENDIX_FIGURE = r"([A-Z])-(\d+[a-z]*)"
 # A caption may carry a parenthetical *after* the bold title
-# (`**图 1-1: 标题**（见 <路径>:12-34）`), so the tail is part of the shape.
+# (`**图 X-Y: 标题**（见 <路径>:12-34）`), so the tail is part of the shape.
 FIGURE_CAPTION_RE = _FIGURE["caption"]
 FIGURE_PREFIX_RE = _FIGURE["prefix"]
 # The same prefix, scanned across a whole document: the counters work on the file,
@@ -232,11 +232,9 @@ def excerpt_head_re(suffixes: tuple[str, ...]) -> re.Pattern[str]:
 # Three shapes that several modules used to spell out on their own: a `Class.method(`
 # call, a backticked `ClassName`, and the CJK range. One definition each, so a gate and
 # the metrics a report quotes cannot drift apart — the fence rule moved here the same way.
-# Sentence boundaries for prose measurement and for the reader-side metrics.
 # A cell whose value the source does not state. A dash says "not extracted"; naming a
 # fallback rule would claim a provenance the extraction never had.
 UNKNOWN_CELL = "—"
-SENTENCE_RE = re.compile(r"[。！？!?]")
 SYMBOL_RE = re.compile(r"\b([A-Z]\w{2,})\.(\w{2,})\s*\(")
 CLASS_RE = re.compile(r"`([A-Z]\w{2,})`")
 CJK_RE = re.compile(r"[\u3400-\u9fff]")
@@ -370,12 +368,126 @@ TERM_KEY_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9]")
 HEADING_LEVEL_RE = {level: re.compile(rf"^{level * '#'} ", re.MULTILINE) for level in (2, 3)}
 
 
+# ---- punctuation classes -----------------------------------------------------------
+# Which marks close a sentence, divide two clauses and close a line is the *language's*
+# fact, so the language pack declares it (`data/language/<code>.json` -> `punctuation`)
+# and every reader asks below. A second spelling is how the rules came apart: one reader
+# said a colon ends a sentence and another that it does not, with nothing to compare.
+#
+# `style.sentence_endings` is not one of these: it answers where the gates *split* a text
+# for measurement, which counts a `；`-separated parallel clause as a sentence of its own,
+# and the gates read it through `_config.sentence_endings()` as before.
+DEFAULT_PUNCTUATION = {"sentence_end": "。！？", "clause": "，", "line_end": "。！？；："}
+# 拉丁收尾不属于哪一种语言：中文句子里引一句英文，问号叹号照样收尾。`!?` 在句末与行末都算；
+# `.` 只算行末——计数时 `v2.x` 与 `Foo.bar` 里的点不是句末；`;:` 也只算行末，分号与冒号
+# 不结束一句中文，却结束一行。
+LATIN_SENTENCE_ENDS = "!?"
+LATIN_LINE_ENDS = ".!?;:"
+# 行末收尾的还有省略号与收尾的括号：它们让一行写完，却不是句读。
+LINE_CLOSERS = "…」）、"
+
+# The pack of the book `_punctuation_pack()` last read, with that book: `language()`
+# re-reads a JSON file per call, and a paragraph loop would pay a read per paragraph.
+_PUNCTUATION_PACK: tuple[object, dict] | None = None
+
+
+def _punctuation_pack() -> dict:
+    """The `punctuation` table of the active book's language pack, or `{}`."""
+    global _PUNCTUATION_PACK
+    try:
+        book = _conf().current()
+    except Exception:  # a book that will not load still has the default classes
+        return {}
+    if _PUNCTUATION_PACK is not None and _PUNCTUATION_PACK[0] is book:
+        return _PUNCTUATION_PACK[1]
+    try:
+        table = (book.language() or {}).get("punctuation")
+    except Exception:  # a pack that will not load still has the default classes
+        return {}
+    table = table if isinstance(table, dict) else {}
+    _PUNCTUATION_PACK = (book, table)
+    return table
+
+
+def punctuation(kind: str) -> str:
+    """One class of marks from the language pack: `sentence_end`, `clause`, `line_end`.
+
+    A misspelt class raises rather than falling back: a reader that defaults on a name no
+    pack declares would judge every language with the Chinese set.
+    """
+    if kind not in DEFAULT_PUNCTUATION:
+        raise KeyError(f"unknown punctuation class: {kind}")
+    value = _punctuation_pack().get(kind)
+    return str(value) if value else DEFAULT_PUNCTUATION[kind]
+
+
+def _union(*groups: str) -> str:
+    """These mark sets as one, first spelling of a mark kept and nothing repeated."""
+    return "".join(dict.fromkeys("".join(groups)))
+
+
+def sentence_end_marks() -> str:
+    """Where a sentence can end, for the gates that ask whether one just did."""
+    return _union(punctuation("sentence_end"), LATIN_SENTENCE_ENDS)
+
+
+def clause_marks() -> str:
+    """Where one sentence divides into two clauses: the marks a cut may land on."""
+    return punctuation("clause")
+
+
+def line_end_marks() -> str:
+    """What a line closes with, for the gates that read the line above another."""
+    return _union(punctuation("line_end"), LATIN_LINE_ENDS)
+
+
+def line_terminals() -> str:
+    """What a written line may end on and count as finished, closers included."""
+    return line_end_marks() + LINE_CLOSERS
+
+
+def _ends_on(line: str, marks: str) -> bool:
+    """Whether the last character of a line is one of these marks.
+
+    `str.endswith` would read the set as one suffix and answer no for every mark in it;
+    the question is whether the last character is *any* of them.
+    """
+    stripped = line.rstrip()
+    return bool(stripped) and stripped[-1] in marks
+
+
+def closes_line(line: str) -> bool:
+    """Whether a line already ends on a terminator, a closing bracket or an ellipsis."""
+    return _ends_on(line, line_terminals())
+
+
+def ends_a_sentence(line: str) -> bool:
+    """Whether a line ends where a sentence or a clause does, so the next opens one."""
+    return _ends_on(line, line_end_marks())
+
+
+@functools.lru_cache(maxsize=16)
+def _marks_class(marks: str) -> re.Pattern[str]:
+    """A character class of these marks; cached by value, so a pack switch is a new key."""
+    return re.compile(rf"[{re.escape(marks)}]")
+
+
+def sentence_re() -> re.Pattern[str]:
+    """One sentence end, for counting the sentences of a prose text."""
+    return _marks_class(sentence_end_marks())
+
+
+def clause_re() -> re.Pattern[str]:
+    """One clause mark, for a cut: a class, because a pack may declare more than one."""
+    return _marks_class(clause_marks())
+
+
 def sentence_split_re() -> re.Pattern[str]:
     """Sentence boundary for the active language pack, whitespace included.
 
-    `SENTENCE_RE` above splits on the mark alone, which leaves the following space at the
-    head of the next sentence; the prose audits split on mark plus space. Two readers of
-    one rule, so the second spelling lives here as well.
+    `sentence_re` splits on the mark alone, which leaves the following space at the head
+    of the next sentence; the prose audits split on mark plus space. Two readers of one
+    rule, so the second spelling lives here as well.
     """
     endings = re.escape(_conf().sentence_endings()) + r".!?"
     return re.compile(rf"(?<=[{endings}])\s*")
@@ -414,7 +526,6 @@ INLINE_CODE_RE = re.compile(r"`[^`]*`")
 # four or more leading spaces: a Markdown indented code block
 INDENTED_CODE_RE = re.compile(r"^(?: {4,}|\t)")
 LIST_OR_QUOTE_RE = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>)")
-TERMINALS = ("。", "！", "？", "；", "：", "…", "」", "）", "、", ".", "!", "?", ";", ":")
 
 
 def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
@@ -449,7 +560,7 @@ def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
             continue
         # a list item or a blockquote line is its own unit: its soft line break is a
         # boundary, and without a terminator a whole bullet run reads as one sentence
-        if LIST_OR_QUOTE_RE.match(line) and not line.rstrip().endswith(TERMINALS):
+        if LIST_OR_QUOTE_RE.match(line) and not closes_line(line):
             line = line.rstrip() + _conf().sentence_endings()[0]
         out.append(line)
     return "\n".join(out)
@@ -566,6 +677,48 @@ def fence_mask(lines: list[str]) -> list[bool]:
 # renderer and the diagram gate read the same rule, so neither can drift from the
 # other about what counts as an image figure.
 IMAGE_FIGURE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]+\)\s*$")
+
+
+def prose_paragraphs(lines: list[str]) -> list[tuple[int, str]]:
+    """One chapter's prose as paragraphs, wrapped lines joined, with the first line's number.
+
+    A fence, a caption, a picture line and a heading are not prose: a drawing that names
+    another figure is quoting, not citing, and the caption is the figure rather than a
+    sentence about it. Lines are joined because a reference split by the manuscript's line
+    wrap (`如图 X-Y` ending a line, the citation tail opening the next) is one phrase to the
+    reader, and judging it per physical line would report the accepted form as a variant.
+
+    One reader, two callers: the reference-form gate (`audit/content_contract.py`) and the
+    rewrite that puts references back into that form (`manuscript/rewrite.py`) have to
+    break a chapter into the same paragraphs, or one reports a reference the other does not
+    see. `lines` may carry their terminators or not; every line is read stripped.
+    """
+    mask = fence_mask(lines)
+    caption = figure_shapes()["caption"]
+    blocks: list[tuple[int, str]] = []
+    kept: list[str] = []
+    first = 0
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        prose = (
+            not mask[index]
+            and bool(stripped)
+            and not caption.match(stripped)
+            and not IMAGE_FIGURE_RE.match(line)
+            and not HEADING_PREFIX_RE.match(stripped)
+        )
+        if not prose:
+            if kept:
+                blocks.append((first, "\n".join(kept)))
+                kept = []
+            continue
+        if not kept:
+            first = index + 1
+        kept.append(stripped)
+    if kept:
+        blocks.append((first, "\n".join(kept)))
+    return blocks
+
 
 # Every `text` fence carries one stable id, so reshaping a section can name the drawing
 # it moves instead of a line number. A captioned fence is named by its figure id
@@ -774,7 +927,7 @@ def split_fences(text: str) -> list[str]:
 _CJK_RANGE = r"\u4e00-\u9fff"
 # zero-width assertions so back-to-back boundaries all get a space
 _CJK_LATIN = re.compile(f"(?<=[{_CJK_RANGE}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])(?=[{_CJK_RANGE}])")
-# Chinese numbering and reference idioms stay tight: 第3章 / §6.2 / 图 6-12 / 附录 A
+# Chinese numbering and reference idioms stay tight: 第3章 / §6.2 / 图 X-Y / 附录 A
 _IDIOM = re.compile(
     r"第\d+[章节题条个张]|§\d+(?:\.\d+)*|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|附录 [A-Z]"
 )
@@ -797,7 +950,7 @@ def space_cjk_latin(text: str) -> str:
     """Insert a space between CJK characters and Latin letters/digits.
 
     Inline code spans (``...``) and links (``[label](target)``) are left
-    untouched, and Chinese numbering idioms (第3章 / §6.2 / 图 6-12) stay tight.
+    untouched, and Chinese numbering idioms (第3章 / §6.2 / 图 X-Y) stay tight.
     """
     parts = re.split(r"(`[^`]*`)", text)
     out = []

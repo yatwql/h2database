@@ -19,9 +19,9 @@ A figure whose fence carries no statement row is refused with the reason: a capt
 from a heading alone would be the guess this exists to replace.
 
 Usage:
-  python manuscript/figures.py --derive "图 6-1"
-  python manuscript/figures.py --derive 6-1 --chapter ch6-1-data-structures.md
-  python manuscript/figures.py --derive "图 6-1" --json
+  python manuscript/figures.py --derive "图 X-Y"
+  python manuscript/figures.py --derive X-Y --chapter ch1-topic.md
+  python manuscript/figures.py --derive "图 X-Y" --json
 
 Exit codes:
   0  three drafts (or two, when the figure stands in no cluster), each passing its gate
@@ -219,11 +219,13 @@ def citation(figure: str, row: str, heading: str) -> tuple[str, str]:
 
 
 def bridge(group: list[tuple[int, str]], lines: list[str]) -> tuple[str, str]:
-    """The sentence that introduces a cluster: `这 N 张图共同刻画<主题>：<图号>。`
+    """The sentence that introduces a cluster: `这三张图共同刻画<主题>：图 X-Y、图 X-Z。`
 
     The subject is the `###` heading of the section the group opens in, and — where that
     section has none — what the group's first figure says about itself: the same statement
-    row the three sentences all come from.
+    row the three sentences all come from. The count and the unit come from `write_checks`,
+    which generates the hints the cluster gate reads this sentence back with: one spelling,
+    so a sentence this command prints is one the gate reads as a bridge.
     """
     first = group[0][0] - 1
     section = heading_topic(write_checks.section_heading(lines, first))
@@ -235,7 +237,8 @@ def bridge(group: list[tuple[int, str]], lines: list[str]) -> tuple[str, str]:
         return "", "图簇第一张既不在 `###` 小节里，也没有声明行，桥接句的主体无从派生"
     label = _mdutil.figure_label()
     names = "、".join(f"{label} {figure}" for _line, figure in group)
-    return f"这 {len(group)} 张图共同刻画{section}：{names}。", ""
+    lead = write_checks.bridge_lead(len(group))
+    return f"{lead}{write_checks.BRIDGE_VERB}{section}：{names}。", ""
 
 
 def _caption_complaint(lines: list[str], index: int, figure: str, text: str) -> str:
@@ -281,7 +284,7 @@ def _bridge_complaint(
 
 
 def figure_id(figure: str) -> str:
-    """The number the argument names: `图 6-1` and `6-1` are both `6-1`."""
+    """The number the argument names: `图 X-Y` and `X-Y` are both `X-Y`."""
     stripped = figure.strip()
     reference = _mdutil.figure_shapes()["reference"].search(stripped)
     return reference.group(1) if reference is not None else stripped
@@ -443,7 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--derive", metavar="FIGURE", help="派生这一张图的三句话（`图 6-1` 或 `6-1`）"
+        "--derive", metavar="FIGURE", help="派生这一张图的三句话（`图 X-Y` 或 `X-Y`）"
     )
     parser.add_argument("--chapter", metavar="GLOB", help="只在这本书的这个手稿文件里找")
     parser.add_argument("--json", action="store_true", help="机器可读的草案")

@@ -19,7 +19,7 @@
       "sources.version": "lib/_config.py",
       "toolchain.ascii_max_cols": "audit/diagrams.py",
       "toolchain.balance_max_min_ratio": "audit/balance.py",
-      "toolchain.book_vocabulary": "audit/check_architecture.py",
+      "toolchain.book_vocabulary": "lib/_bookdecl.py",
       "toolchain.code_share_max_pct": "audit/code_density.py",
       "toolchain.content_floor_ratio": "audit/content_volume.py",
       "toolchain.content_profile": "audit/content_volume.py",
@@ -106,7 +106,7 @@
       "editing.elements.term_pairs.section": "lib/_editorial.py",
       "editing.profile.name": "lib/_editorial.py",
       "figures.provenance_required": "lib/_config.py",
-      "figures.template_phrases": "audit/placeholders.py",
+      "figures.template_phrases": "lib/_bookdecl.py",
       "llm.ingest_prose": "lib/_config.py",
       "paths.baselines": "lib/_config.py",
       "paths.book": "lib/_config.py",
@@ -139,7 +139,7 @@
       "sources.src_main": "lib/_config.py",
       "sources.test_root": "manuscript/cover.py",
       "sources.version": "lib/_config.py",
-      "toolchain.book_vocabulary": "audit/check_architecture.py",
+      "toolchain.book_vocabulary": "lib/_bookdecl.py",
       "book.diagram_form": "render/merge.py"
     },
     "llm_provider.json": {
