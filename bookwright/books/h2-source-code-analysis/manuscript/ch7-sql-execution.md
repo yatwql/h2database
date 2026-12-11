@@ -17,7 +17,7 @@
 
 ## 7.1 JDBC 层入口
 
-下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标，读代码时可以直接照着跳。
+这些链从四个包的公开方法出发，每一跳都能在本仓源码里走通：每一行的入口与终点都给了坐标，读代码时可以直接照着跳。
 
 <!-- generated:paths -->
 
@@ -195,7 +195,7 @@ JDBC 层各组件职责与调用关系
 
 ### 7.1.2 `JdbcPreparedStatement.executeQuery()`
 
-下面这段代码，源码位置：`jdbc/JdbcPreparedStatement.java:115`
+这一段是方法本体的最小完整形态，源码位置：`jdbc/JdbcPreparedStatement.java:115`
 
 ```java
 public ResultSet executeQuery() throws SQLException {
@@ -2127,6 +2127,8 @@ CommandContainer 在 Command 接口实现层次中的位置如下：
 
 ### 7.4.2 `CommandContainer.query(long maxRows)`
 
+query() 是五段式：重编译检查、起事件、参数就位、取结果、finally 收尾。
+
 ```java
 // CommandContainer.java:216
 public ResultInterface query(long maxrows) {
@@ -2185,6 +2187,8 @@ CommandContainer.query() 执行阶段
     └── setProgress(STATE_STATEMENT_END)     → 通知 DatabaseEventListener
 ```
 ### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
+
+update() 与 query() 同构，差别在于执行后要封装生成键并回填元数据。
 
 ```java
 // CommandContainer.java:124
@@ -2291,6 +2295,8 @@ ResultWithGeneratedKeys 内部结构
                             └── 用户通过 getGeneratedKeys() 获取
 ```
 ### 7.4.4 重新编译机制
+
+重编译只在 Prepared 的元数据版本变了时发生，代价是一次重新解析与计划生成。
 
 ```java
 // CommandContainer.java:107
@@ -4005,6 +4011,8 @@ Value.compareTo() 类型转换矩阵
 > 回顾：§7.3 缓存机制 + §7.5 全链路 ASCII 序列图。
 
 ## 7.10 延展阅读
+
+本章的解析细节之外，语法与函数的权威说明在 H2 官方文档。
 
 - H2 官方文档《SQL Grammar》(`h2/src/docsrc/html/grammar.html`) — H2 SQL 语法完整参考
 - H2 官方文档《Functions》(`h2/src/docsrc/html/functions.html`) — 内置函数列表与说明

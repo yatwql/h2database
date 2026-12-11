@@ -194,6 +194,8 @@
 
 ## 3.2 JDBC 层
 
+JDBC 层是整条 SQL 链路的最上层入口，负责把驱动调用翻译成引擎可执行的命令。
+
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#jdbc`)
 > 官方文档将 JDBC 驱动描述为整个架构的最上层入口。
 
@@ -724,6 +726,8 @@ Step 6: 加法 → DECIMAL + DECIMAL → ValueNumeric(123.00)
 ---
 
 ## 3.6 Table/Index 层
+
+H2 把索引当成一种特殊的表，Table 与 Index 因此落在同一个抽象层次上。
 
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#table`)
 > 指出 H2 将索引作为一种特殊的表来存储，Table 和 Index 在同一抽象层次。
@@ -2555,6 +2559,8 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 ## 3.15 延伸思考
 
+这一节把本章的包结构推到设计问题上：分层边界在哪里、代价落在谁身上。
+
 **1. 🟢★ 包全景图中 engine / command / expression / table / index 承担了 SQL 从解析到执行的完整链路，为什么 Parser 被单独放在 command 包而不是按语法单元拆到 expression 包？**
 
 > 提示：考虑递归下降解析器的状态管理与表达式求值的时序：解析器需要一张语法上下文表。而表达式节点只需要自身的运算符语义。
@@ -2580,6 +2586,8 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 > 回顾：§3.8 FileSystem 层 + §3.11 安全与工具中 FilePath 装饰器的位置。
 
 ## 3.16 延展阅读
+
+想继续往下读，官方架构文档给出组件职责，本书其余章节给出实现细节。
 
 - H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html`) — 各层组件概述
 - 本书第2章《分层模块划分》 — 各层的抽象职责与交互关系
