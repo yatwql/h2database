@@ -1461,6 +1461,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-17 -->
+<!-- 示意：footer 校验的两条拒绝分支与接受路径；校验用 Fletcher32，字段取自 footer 的四个键值 -->
 ┌──────────────────────────────────────────────────────────────┐
 │   Chunk Footer 校验决策树                                    │
 ├──────────────────────────────────────────────────────────────┤
@@ -1468,7 +1469,7 @@ chunk:<id>,block:<n>,version:<v>,fletcher:<crc>
 │   读取 footer (128 B, 末端贴齐 chunk 末尾)                   │
 │         │                                                    │
 │         ▼                                                    │
-│   parseKeyValue("chunk:..,block:..,version:..,fletcher:..")  │
+│读取 footer 的四个键值：chunk、block、version、fletcher       │
 │         │                                                    │
 │         ▼                                                    │
 │   字段缺失 / 非法整数?                                       │
