@@ -473,7 +473,8 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 ```json
 {
   "captions": {"leading_verbs": ["展示", "对比"], "vague_trailing": ["过程"],
-               "presets": {"strict": {"min_chars": 8, "max_chars": 30, "fail_at": 0}}},
+               "presets": {"strict": {"min_chars": 8, "max_chars": 30, "fail_at": 0}},
+               "topic_min_overlap": 0.3, "topic_margin": 0.15},
   "quality": {"min_coords_per_chapter": 15, "min_chapter_lines": 150, "max_table_rows": 20},
   "prose": {"avg_sentence_good": 28, "min_composite": 80},
   "generation": {"max_packages_per_table": 12, "exercises_per_chapter": 4},
@@ -490,7 +491,7 @@ python bookwright/src/python/render/verify_pdf.py      # 交付后看 FONTS：�
 
 | 段 | 键 | 作用 |
 | ---- | ---- | ------ |
-| `captions` | `leading_verbs`、`vague_trailing`、`presets` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`） |
+| `captions` | `leading_verbs`、`vague_trailing`、`presets`、`topic_min_overlap`、`topic_margin` | 图注动宾词表、含糊尾词、三档预设（`strict`/`normal`/`loose`，各含 `min_chars` < `max_chars`、`fail_at`）；`topic_min_overlap` 是图注与自身图体必须重合的词语比例（默认 0.3，低者判 `TOPIC`），`topic_margin` 是与相邻图体重合的领先量（默认 0.15，超过即说明图注写给了别的图） |
 | `clusters` | `min_figures`、`window_lines` | 图簇的张数下限与判定行距（`figure_clusters.py` 与 `structure.py` 共用） |
 | `quality` | `max_duplicate_ratio`、`max_avg_sentence`、`max_long_lines`、`min_coords_per_chapter`、`min_chapter_lines`、`max_chapter_lines`、`max_table_rows`、`min_terms_per_chapter`、`min_figures_per_section`、`min_figure_coverage_pct`、`perf_history_runs`、`table_col_min_pct`、`table_col_max_pct`、`table_fixed_from_cols` | 质量门禁阈值；`perf_history_runs` 是耗时读数保留的窗口次数；`table_*` 三项是表格列宽策略（见下） |
 | `generation` | `max_packages_per_table`、`max_classes_per_package`、`max_api_rows`、`exercises_per_chapter`、`checklist_items` | 生成器的容量上限（文案见 `templates.toml`） |

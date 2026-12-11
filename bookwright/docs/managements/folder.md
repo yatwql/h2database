@@ -393,6 +393,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_captions_baseline.py` | Captions gate: JSON output, baseline diff and the failure threshold. |
 | `test_audit_captions_classifier.py` | Tests for the markdown parsers the audits rely on. |
+| `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |
 | `test_audit_check_architecture.py` | Architecture gate: each rule is proven with a synthetic source tree. |
 | `test_audit_claims.py` | The claims gate: a strong assertion must point at something checkable. |
 | `test_audit_compare.py` | The comparison report: two states of one book, content and page, in numbers. |
@@ -669,6 +670,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 | 文件 | 说明 |
 | --- | --- |
+| `caption-topic/README.md` | 图注与图体的同指口径：为什么词语重合能当判据、存量为什么进基线。 |
+| `caption-topic/plan.md` | 检查侧已落地、生成侧待办的动作与验收。 |
 | `book-layout/design.md` | 书身份与 `[paths]` 基准是不是该按书分子目录、三条候选各付什么代价。 |
 | `book-layout/plan.md` | 先定布局契约再动代码，各阶段改哪里、每阶段的通过条件。 |
 | `c-language/design.md` | C 没有包声明时"包"按什么切、头文件与实现文件的取舍、现状与风险回退。 |

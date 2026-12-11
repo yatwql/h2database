@@ -279,7 +279,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `diagrams.py` | ```text 围栏内 ASCII 图的宽度与闭合 | ● |
 | `readability.py` | 可读性：围栏、宽度、图块闭合 | ● |
 | `smart.py` | 图表覆盖与子章节密度 | ● |
-| `captions.py` | 图注动词开头、长度、含糊后缀（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
+| `captions.py` | 图注动词开头、长度、含糊后缀；`TOPIC` 判图注与自己图体的词语重合，与相邻图体重合更高即判红（`--threshold`、`--target`、`--diff`、`--update-baseline`） | ● |
 | `figures.py` | 图号格式与正文引用（`--strict`） | ● |
 | `figure_clusters.py` | 图簇与桥接句（`--min`/`--window` 默认取 `style.json [clusters]`） | ● |
 | `pdf_part_scale.py` | 交付 PDF 里每个 chapter part 的实测缩放不低于 `[toolchain] pdf_part_scale_min`（`--update-baseline`） | ● |

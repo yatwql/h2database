@@ -45,7 +45,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from glob import glob
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
 
 # Pin stdout to UTF-8 so Chinese terminal output renders correctly on Windows.
 _fsutil.pin_stdout_utf8()
@@ -134,6 +134,86 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
 PARENTHETICAL_RE = re.compile(r"^[（(][^（()）]*[）)]$")
 
 
+# Caption and drawing have to name the same thing. A caption over an empty template can
+# say anything and still look right, so nothing caught the pair drifting apart until the
+# drawings carried content of their own. The vocabulary below
+# is language scaffolding — connective bigrams and figure words — never book vocabulary.
+TOPIC_STOP_CHARS = frozenset("的与和及在是按把被从对或为每个各这只那种其所能要会可等即较图")
+TOPIC_STOP = frozenset("示例 示意 流程 结构 机制 管理 设计 实现 原理 分析 对比".split())
+
+
+def topic_thresholds() -> dict:
+    """How much of a caption its own drawing has to echo."""
+    return {
+        "min_overlap": float(_config.CAPTIONS.get("topic_min_overlap", 0.3)),
+        "margin": float(_config.CAPTIONS.get("topic_margin", 0.15)),
+    }
+
+
+def topic_tokens(text: str) -> set[str]:
+    """Content words a reader would use to recognise what a text is about.
+
+    ASCII identifiers are taken whole — an identifier is its own word — and CJK runs as
+    overlapping bigrams: two characters are enough for a reader to hear the topic, and
+    coarse enough to survive a different phrasing of it.
+    """
+    words = {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z0-9_.]{2,}", text)}
+    for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
+        for i in range(len(run) - 1):
+            gram = run[i : i + 2]
+            if gram in TOPIC_STOP or (gram[0] in TOPIC_STOP_CHARS and gram[1] in TOPIC_STOP_CHARS):
+                continue
+            words.add(gram)
+    return words
+
+
+def _overlap(caption: set[str], drawing: set[str]) -> float:
+    return len(caption & drawing) / len(caption) if caption else 0.0
+
+
+def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
+    """Captions whose words belong to a neighbouring drawing rather than to their own.
+
+    `own` is how much of the caption its own fence body echoes; `best` is the largest
+    such share among the drawings just before and after it. A caption that echoes a
+    neighbour better than its own drawing is the signature of a caption and a drawing
+    written for two different sections — the pair a reader sees as one figure.
+    """
+    limits = topic_thresholds() if limits is None else limits
+    blocks = _mdfigures.figure_blocks(lines)
+    caption_re = _mdutil.figure_shapes()["caption"]
+    bodies = [topic_tokens("\n".join(block["body"])) for block in blocks]
+    out: list[Violation] = []
+    for index, block in enumerate(blocks):
+        match = caption_re.match(lines[block["caption"]].strip())
+        if match is None:
+            continue
+        words = topic_tokens(match.group(2))
+        if len(words) < 2:
+            continue
+        own = _overlap(words, bodies[index])
+        if own >= limits["min_overlap"]:
+            continue
+        neighbours = [bodies[i] for i in (index - 1, index + 1) if 0 <= i < len(bodies)]
+        best = max((_overlap(words, body) for body in neighbours), default=0.0)
+        if best < own + limits["margin"]:
+            continue
+        out.append(
+            Violation(
+                file=path,
+                line=block["caption"] + 1,
+                fig_id=block["figure"],
+                title=match.group(2),
+                kind="TOPIC",
+                suggestion=(
+                    f"图注与本张图体只重合 {own:.0%}、与相邻一张重合 {best:.0%}："
+                    "让图注和图体同指一节，或把图移到它描述的那一节"
+                ),
+            )
+        )
+    return out
+
+
 def trailing_text(raw: str) -> str:
     """The prose a caption line carries after its closing bold, '' when there is none.
 
@@ -204,13 +284,14 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
                         suggestion=hint,
                     )
                 )
+        out.extend(topic_violations(path, lines))
     return out
 
 
 def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     """Print a human-readable report; return total count."""
     by_file: dict[str, list[Violation]] = {}
-    counts = {"NO_VERB": 0, "TOO_SHORT": 0, "TOO_LONG": 0, "VAGUE": 0}
+    counts = {"NO_VERB": 0, "TOO_SHORT": 0, "TOO_LONG": 0, "VAGUE": 0, "TOPIC": 0}
     for v in violations:
         by_file.setdefault(v.file, []).append(v)
         counts[v.kind] = counts.get(v.kind, 0) + 1
@@ -233,7 +314,7 @@ def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     print()
     print("---")
     print("按类型汇总：")
-    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG"):
+    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG", "TOPIC"):
         print(f"  {k:<10}: {counts[k]:>4}")
     print(f"  {'TOTAL':<10}: {total:>4}")
     return total

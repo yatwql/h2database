@@ -227,7 +227,9 @@
       "thresholds.index_see_also_min": "manuscript/index.py",
       "thresholds.index_sub_min": "manuscript/index.py",
       "thresholds.index_total_min": "manuscript/index.py",
-      "thresholds.ledger_growth": "audit/file_length.py"
+      "thresholds.ledger_growth": "audit/file_length.py",
+      "captions.topic_min_overlap": "audit/captions.py",
+      "captions.topic_margin": "audit/captions.py"
     }
   },
   "ignored": [

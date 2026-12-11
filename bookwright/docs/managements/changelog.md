@@ -11,6 +11,9 @@
 
 ### 新增
 
+- 图注与图体必须同指一张图：`audit/captions.py` 增 `TOPIC` 判据，比图注与本张图体、
+  以及相邻两张图体的词语重合（阈值 `[captions] topic_min_overlap` / `topic_margin`），
+  图注写给邻图的判红；存量 121 张进该书的 `baselines/captions.json` 只减不增。
 - 代码密度成门禁：`audit/code_density.py` 复用 `evidence.py` 的量具，判每章符号/坐标密度棘轮
   （只许升）与代码块占比上限（`[toolchain] code_share_max_pct`），基线记 12 章。
 - 印刷版宽块按块自缩：`layout_print_fit_blocks` 让超宽的清单/表格在 `@media print` 里取一个

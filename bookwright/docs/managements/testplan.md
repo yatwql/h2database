@@ -227,7 +227,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `crossrefs.py` | `详见第X章《…》` 是否指向真实章节 | 只验跨章引用，不验链接语法 |
 | `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次 | 只验"引用成立、声明唯一"，不验可达性 |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
-| `captions.py` | 图注句式（动词开头、长度、含糊后缀） | 只管图注文字 |
+| `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体是否同指一张图 | 图注文字与围栏图体的对应关系 |
 | `figures.py` | 图号格式与正文引用是否配对 | 只管编号与引用计数 |
 | `figure_clusters.py` | 图簇是否需要桥接句 | 只管多图成组的可读性 |
 | `diagrams.py` | ASCII 图宽度与边框闭合 | 只管 ```text 图块 |

@@ -53,7 +53,9 @@
         "max_chars": 45,
         "fail_at": 80
       }
-    }
+    },
+    "topic_min_overlap": 0.3,
+    "topic_margin": 0.15
   },
   "clusters": {
     "min_figures": 3,
