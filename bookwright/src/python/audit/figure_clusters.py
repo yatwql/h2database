@@ -33,70 +33,19 @@ import os
 import sys
 from glob import glob
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, write_checks
 
 _fsutil.pin_stdout_utf8()
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Heuristic patterns that indicate the author has already written a cluster
-# bridge sentence. Conservative — false negatives are OK (script just suggests
-# a bridge that's already there); false positives would let real clusters
-# slip through.
-BRIDGE_HINTS = (
-    "以下三张图",
-    "以下三张",
-    "以下 三",
-    "下面三张图",
-    "下面三张",
-    "以下四张图",
-    "下面四张图",
-    "三张图共同",
-    "四张图共同",
-    "三张图分别",
-    "四张图分别",
-    "这组图",
-    "这组示意图",
-    "这三张",
-    "下列三",
-    "下列四",
-    "下列 N",
-    "共同呈现",
-    "共同刻画",
-    "共同展示",
-    "从三个视角",
-    "从四个视角",
-    "三个视角",
-    "将这",
-    "本组图",
-)
-
-
-def _has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
-    """Inspect the prose preceding the cluster's first figure for a bridge.
-
-    Walks up to 8 non-blank lines backward; if any contains one of the
-    BRIDGE_HINTS substrings, the cluster is considered already-bridged.
-    """
-    looked = 0
-    i = cluster_start - 1
-    while i >= 0 and looked < 8:
-        raw = lines[i]
-        stripped = raw.strip()
-        # Skip blanks and code-fence boundaries
-        if not stripped or stripped.startswith(("```", "**图")):
-            i -= 1
-            continue
-        for hint in BRIDGE_HINTS:
-            if hint in stripped:
-                return True, hint
-        # Only the most recent prose paragraph is treated as candidate bridge;
-        # a heading (### / ## / #) ends the lookback.
-        if stripped.startswith("#"):
-            return False, ""
-        looked += 1
-        i -= 1
-    return False, ""
+# What a bridge sentence is, and which figures stand in one cluster, live in `lib`
+# (`write_checks`): the same two questions are asked by the sentence's *writer*
+# (`manuscript/figures.py --derive`) and a layer may not import its sibling. The names stay
+# on this module — the gate's readers and its tests ask for them here — and so do the
+# readings: `find_clusters` calls the same functions it used to own.
+BRIDGE_HINTS = write_checks.BRIDGE_HINTS
+has_bridge = write_checks.has_bridge
 
 
 def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
@@ -106,36 +55,12 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
     each consecutive pair sits within `window` lines of each other.
     """
     lines = _fsutil.read_lines(path)
-    in_fence = _mdutil.fence_mask(lines)
-
-    fig_lines: list[tuple[int, str]] = []  # (1-indexed line, fig id)
-    caption_re = _mdutil.figure_shapes()["caption"]
-    for idx, raw in enumerate(lines):
-        if in_fence[idx]:
-            continue
-        m = caption_re.match(raw.rstrip("\n"))
-        if m:
-            fig_lines.append((idx + 1, m.group(1)))
-
-    if not fig_lines:
-        return []
-
-    clusters: list[list[tuple[int, str]]] = []
-    cur: list[tuple[int, str]] = [fig_lines[0]]
-    for ln, fid in fig_lines[1:]:
-        if ln - cur[-1][0] <= window:
-            cur.append((ln, fid))
-        else:
-            if len(cur) >= min_figs:
-                clusters.append(cur)
-            cur = [(ln, fid)]
-    if len(cur) >= min_figs:
-        clusters.append(cur)
+    clusters = write_checks.figure_groups(lines, min_figs, window)
 
     out = []
     for c in clusters:
         first_line0 = c[0][0] - 1
-        bridged, hint = _has_bridge(lines, first_line0)
+        bridged, hint = has_bridge(lines, first_line0)
         out.append(
             {
                 "first_line": c[0][0],
@@ -152,17 +77,17 @@ def find_clusters(path: str, min_figs: int, window: int) -> list[dict]:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    clusters = _config.STYLE_POLICY.get("clusters") or {}
+    min_figures, window_lines = write_checks.cluster_limits()
     parser.add_argument(
         "--min",
         type=int,
-        default=int(clusters.get("min_figures", 3)),
+        default=min_figures,
         help="minimum figure count to qualify as cluster (default from [clusters])",
     )
     parser.add_argument(
         "--window",
         type=int,
-        default=int(clusters.get("window_lines", 40)),
+        default=window_lines,
         help="max line distance between consecutive figures (default from [clusters])",
     )
     parser.add_argument("--json", action="store_true")

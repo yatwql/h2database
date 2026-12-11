@@ -60,6 +60,9 @@ from lib.figurequality import (
     switch_problems,
 )
 
+# The caption a statement row implies; the row and the caption are then one source read twice.
+from manuscript import figures
+
 # What the generator writes into `<desc>`; an asset without it was drawn by hand. The
 # constant lives beside the comparison that reads it (`lib/_mdfigures.py`), so ownership
 # and drift ask the same thing of the same bytes.
@@ -670,6 +673,9 @@ def regenerate_ascii(target: str | None = None) -> int:
                 lines[start + 1 : end] = [*rows, lines[end - 1]]
                 end = start + len(rows) + 2
                 written += 1
+                implied = figures.suggested(lines, index, rows)  # the row this run wrote
+                if implied:
+                    print(f"  建议图注 图 {figure} → {implied}")
             prefix = lines[index + 1 : start]
             anchor = [row for row in prefix if _switches_form(row)]
             between = [row for row in prefix if not _switches_form(row)]

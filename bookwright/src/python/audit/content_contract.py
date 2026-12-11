@@ -37,7 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
 
 FENCE_RE = _mdutil.FENCE_LINE_RE
 Figure = tuple[str, int, int, str]  # path, chapter, number, title
@@ -340,9 +340,10 @@ def lead_dup_problems() -> list[dict]:
 # accepted form names one; `如图 3-20 与 3-21 所示` is the same problem one 与 later, so the
 # rewrite splits the sentence rather than joining the numbers.
 REFERENCE_BASELINE = "figure-refs"
-# What follows the figure number in the accepted form. `\s*` takes the line wrap: the
-# manuscript is hard-wrapped, and a reference split across two lines is still one phrase.
-ACCEPTED_FORM_TAIL = re.compile(r"^\s*所示")
+# The accepted form itself — `如` in front of the reference, `所示` behind it — is
+# `lib.write_checks.accepted_citation`, because a sentence *written* from a figure's own
+# statement row (`manuscript/figures.py --derive`) has to satisfy the same two ends before it
+# is proposed, not only after it lands.
 
 
 def prose_paragraphs(path: str) -> list[tuple[int, str]]:
@@ -393,9 +394,7 @@ def reference_form_problems() -> list[dict]:
     for path in chapters_in_order():
         for first, text in prose_paragraphs(path):
             for match in reference_re().finditer(text):
-                if text[: match.start()].endswith("如") and ACCEPTED_FORM_TAIL.match(
-                    text[match.end() :]
-                ):
+                if write_checks.accepted_citation(text, match):
                     continue
                 line = first + text.count("\n", 0, match.start())
                 problems.append(

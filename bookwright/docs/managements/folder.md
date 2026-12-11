@@ -41,7 +41,12 @@ bookwright/
       #               figure-ranges（源：区间）、figure-assets（资产与围栏是否还一致）
       #   交付产物族  stability（页数/字节的容差带）、content-volume（页数与体积的下限）、pdf-part-scale（分片缩放深度）
       # 全部文件共用同一信封（schema/gate/kind/keyed_by），清单与体检用
-      # `manuscript/baselines.py`（`--check` 报空账本、无法读取、无门禁认领、旧文件名）
+      # 一道门禁有两个读数时，`gate` 写成 `gate.reading`（`readability.warnings`／
+      #   `readability.edge_alignment` 是两个文件），（gate, reading）唯一
+      # `manuscript/baselines.py`（`--check` 报空账本、无法读取、无门禁认领、旧文件名，
+      #   重名读数、读者不读它、目录与 KNOWN 不对应；两个文件同一量不同方向只报不判红）
+      # 文件名与门禁名不同的那些走 `base.json [baselines]`（旧文件名回退表：键 = 门禁名，
+      #   值 = 文件名；表里没有的回落 `<门禁名>.json`）
     state/                     # 机器维护的派生状态：ingest 重建，人别手改
       source-inventory.json    # 被分析源码的快照事实；事实类门禁与渲染都读它
       outline.json             # 章节与主题的派生大纲；只有渲染器读它
@@ -303,7 +308,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `figure_provenance.py` | 图出处与围栏行号的战役工具 |
 | `fence_ids.py` | 写入、校验、搬动每块 `text` 围栏的稳定 id：`--check` 判每块恰好一次，`--write` 按图号或内容重写 id 行，`--move <ID> --before/--after <ID> --chapter` 按 id 搬动（不碰内容，拒绝会改变 id 集合的搬动）。 |
 | `renumber_figures.py` | 图号按阅读顺序重排：默认只报计划（图号/引用/围栏引子/资产名），`--write` 先自校验再落盘，校验不过不写。 |
-| `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致。 |
+| `diagram_assets.py` | 图片型图源的写入与对账：`--chapter --figure --svg` 从围栏生成资产，`--check` 报告缺资产或与围栏不一致；`--regenerate --form ascii` 写声明行时同源打印建议图注。 |
+| `figures.py` | 图的三句话从声明行派生：`--derive <图号>` 读围栏的 `示意：`／`源：` 行与小节标题，打印图注、引用句、图簇桥接句草案，每份先过对应门禁的同一条谓词；只派生，不写手稿，没有声明行就说明理由拒绝。 |
 | `snapshot.py` | Manage read-only historical manuscript snapshots. |
 | `terms.py` | Add glossary reference note to each chapter's guide block. |
 
@@ -417,6 +423,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_renumber_figures.py` | 图号重排工具：按阅读顺序改正图号与引用、不碰图形里的数字、校验不过就不写。 |
 | `test_manuscript_fence_ids.py` | 围栏稳定 id：每块恰好一行、第二遍为空操作、缺行／过期／同 id 两处各报一类、重复内容编号区分、重编图号同步 id、按 id 搬动（图注随行，自搬与不明 id 被拒）、命令行在夹具书上判绿判红。 |
 | `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
+| `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由。 |
 | `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |

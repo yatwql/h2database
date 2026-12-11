@@ -189,6 +189,125 @@ def topic_drifts(lines: list[str], limits: dict | None = None) -> list[TopicDrif
     return out
 
 
+# --- the two sentences that stand beside a caption --------------------------------------
+# A figure meets a reader three times: its caption, the prose sentence that points at it, and
+# — where figures stand in a group — the sentence that introduces the group. The caption's
+# rule is above; these are the other two, here for the same reason: `manuscript/figures.py`
+# *proposes* both sentences, and a proposal has to be judged by the predicate the gate judges
+# the written one with, or the proposal can be wrong in a way nobody sees until the gate runs.
+CITATION_LEAD = "如"
+# `\\s*` takes the line wrap: the manuscript is hard-wrapped, and a reference split across
+# two lines is still one phrase (`audit/content_contract.py`'s REFERENCE_FORM rule).
+CITATION_TAIL = re.compile(r"^\s*所示")
+
+
+def accepted_citation(text: str, match: re.Match[str]) -> bool:
+    """Whether one figure reference is written in the form this book accepts.
+
+    The reference itself is `_mdutil.figure_shapes()["reference"]`, the shared shape; this
+    adds the two ends of it — `如` in front, `所示` behind — which is what makes a reference
+    a citation sentence rather than a mention. `text` is the paragraph the match was found
+    in, not the line, for the same reason the gate reads paragraphs.
+    """
+    return text[: match.start()].endswith(CITATION_LEAD) and (
+        CITATION_TAIL.match(text[match.end() :]) is not None
+    )
+
+
+# Heuristic patterns that indicate the author has already written a cluster bridge
+# sentence. Conservative — false negatives are OK (script just suggests a bridge that's
+# already there); false positives would let real clusters slip through.
+BRIDGE_HINTS = (
+    "以下三张图",
+    "以下三张",
+    "以下 三",
+    "下面三张图",
+    "下面三张",
+    "以下四张图",
+    "下面四张图",
+    "三张图共同",
+    "四张图共同",
+    "三张图分别",
+    "四张图分别",
+    "这组图",
+    "这组示意图",
+    "这三张",
+    "下列三",
+    "下列四",
+    "下列 N",
+    "共同呈现",
+    "共同刻画",
+    "共同展示",
+    "从三个视角",
+    "从四个视角",
+    "三个视角",
+    "将这",
+    "本组图",
+)
+
+
+def has_bridge(lines: list[str], cluster_start: int) -> tuple[bool, str]:
+    """Inspect the prose preceding the cluster's first figure for a bridge.
+
+    Walks up to 8 non-blank lines backward; if any contains one of the BRIDGE_HINTS
+    substrings, the cluster is considered already-bridged.
+    """
+    looked = 0
+    i = cluster_start - 1
+    while i >= 0 and looked < 8:
+        raw = lines[i]
+        stripped = raw.strip()
+        # Skip blanks and code-fence boundaries
+        if not stripped or stripped.startswith(("```", "**图")):
+            i -= 1
+            continue
+        for hint in BRIDGE_HINTS:
+            if hint in stripped:
+                return True, hint
+        # Only the most recent prose paragraph is treated as candidate bridge;
+        # a heading (### / ## / #) ends the lookback.
+        if stripped.startswith("#"):
+            return False, ""
+        looked += 1
+        i -= 1
+    return False, ""
+
+
+def cluster_limits() -> tuple[int, int]:
+    """How figures have to stand to be one cluster: `[clusters]` of the book's policy."""
+    clusters = _config.STYLE_POLICY.get("clusters") or {}
+    return int(clusters.get("min_figures", 3)), int(clusters.get("window_lines", 40))
+
+
+def figure_groups(lines: list[str], min_figs: int, window: int) -> list[list[tuple[int, str]]]:
+    """Runs of figures close enough to be one group: (1-based caption line, figure id).
+
+    A group is an unbroken sequence of `min_figs` captions or more where each consecutive
+    pair sits within `window` lines of the other. The captions in a fence are skipped: a
+    drawing that quotes a caption is not a figure standing beside another one.
+    """
+    in_fence = _mdutil.fence_mask(lines)
+    caption_re = _mdutil.figure_shapes()["caption"]
+    figures: list[tuple[int, str]] = []
+    for index, raw in enumerate(lines):
+        if in_fence[index]:
+            continue
+        found = caption_re.match(raw.rstrip("\n"))
+        if found:
+            figures.append((index + 1, found.group(1)))
+    groups: list[list[tuple[int, str]]] = []
+    current: list[tuple[int, str]] = []
+    for line, figure in figures:
+        if current and line - current[-1][0] > window:
+            if len(current) >= min_figs:
+                groups.append(current)
+            current = []
+        current.append((line, figure))
+    if len(current) >= min_figs:
+        groups.append(current)
+    return groups
+
+
 # --- adjacent sentence marks ------------------------------------------------------------
 # Two sentence marks in a row: `：。` is a clause that was rewritten twice but a split that
 # stopped halfway — the colon promised a clause and the full stop closed the sentence
