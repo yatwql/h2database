@@ -34,7 +34,7 @@
 ## 验收
 
 - ch9 的符号 ≥0.70／千字符、坐标 ≥0.30／千字符（留余量，不卡着 0.65 写）；
-- `min_symbols_per_1000_chars = 0.65` 且全书无章低于它（改后最低是 ch8 0.872）；
+- `min_symbols_per_1000_chars = 0.65` 且全书无章低于它（改后最低仍是 ch9 的 0.751，次低 ch8 0.872）；
 - ch9 长句比不高于改前的 29.0%（改后 24.9%）；
 - `evidence`、`code_density`、`readability`、`comprehension --check`、`claims`、`structure`、
   `content_contract --strict` 全绿；`prose_quality` 只剩书级的「未达目标」一条。
