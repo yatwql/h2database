@@ -37,7 +37,7 @@ from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
 BASELINE = "code-density"
 # 两个读数：符号密度只许升，代码块占比只许降。
-RISING = ("symbols_per_1000", "coords_per_1000")
+RISING = ("symbols_per_1000_chars", "coords_per_1000_chars")
 FALLING = ("code_share_pct",)
 
 
@@ -99,8 +99,8 @@ def save(rows: dict[str, dict]) -> str:
     payload = {
         "files": {
             name: {
-                "symbols_per_1000": row["symbols_per_1000"],
-                "coords_per_1000": row["coords_per_1000"],
+                "symbols_per_1000_chars": row["symbols_per_1000_chars"],
+                "coords_per_1000_chars": row["coords_per_1000_chars"],
                 "code_share_pct": row["code_share_pct"],
             }
             for name, row in sorted(rows.items())
@@ -142,8 +142,8 @@ def main(argv: list[str] | None = None) -> int:
     for name, row in sorted(rows.items()):
         mark = ""
         print(
-            f"{name:38} 符号/千行 {row['symbols_per_1000']:6.1f}"
-            f" · 坐标/千行 {row['coords_per_1000']:5.1f}"
+            f"{name:38} 符号/千字符 {row['symbols_per_1000_chars']:6.2f}"
+            f" · 坐标/千字符 {row['coords_per_1000_chars']:5.2f}"
             f" · 代码占比 {row['code_share_pct']:5.1f}%{mark}"
         )
     print(

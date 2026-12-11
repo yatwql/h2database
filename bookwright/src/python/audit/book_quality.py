@@ -78,6 +78,16 @@ def _avg_sentence_limit(_quality: dict) -> float:
     return float((_config.STYLE_POLICY.get("prose") or {}).get("avg_sentence_bad", 45))
 
 
+def _prose_for_long_lines(line: str) -> bool:
+    """Whether an overlong line is prose: not a table row, not a fence, not a caption."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("|", "```", "<!--", "#", ">")):
+        return False
+    if stripped.startswith("!["):
+        return False
+    return _mdutil.figure_shapes()["caption"].match(stripped) is None
+
+
 def measure() -> dict:
     """Compute the metrics for the current manuscript."""
     terms = [
@@ -87,6 +97,7 @@ def measure() -> dict:
         )
     ]
     dup_index: dict[str, set[str]] = {}
+    prose_lines: list[str] = []
     per_file: dict[str, dict] = {}
     lines: list[str] = []
     sentences: list[str] = []
@@ -100,6 +111,11 @@ def measure() -> dict:
         name = os.path.basename(path)
         file_lines = [line for line in text.split("\n") if line.strip()]
         lines += file_lines
+        # The overlong-line reading is about prose that reads as a wall of characters. A
+        # table row is a row of cells and a caption is one labelled line: neither is a
+        # sentence a reader parses left to right, and counting them would push a book to
+        # wrap tables to satisfy a rule about paragraphs.
+        prose_lines += [line for line in text.split("\n") if _prose_for_long_lines(line)]
         file_sentences = _sentences(text)
         sentences += file_sentences
         for sentence in file_sentences:
@@ -128,7 +144,7 @@ def measure() -> dict:
             "sentences": len(sentences),
             "avg_sentence_chars": round(sum(map(len, sentences)) / max(1, len(sentences)), 1),
             "long_line_chars": limit,
-            "long_lines": sum(1 for line in lines if len(line) > limit),
+            "long_lines": sum(1 for line in prose_lines if len(line) > limit),
             "coords": sum(v["coords"] for v in per_file.values()),
             "duplicate_sentences": duplicated,
             "duplicate_ratio": round(100 * duplicated / max(1, len(dup_index)), 1),

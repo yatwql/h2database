@@ -39,8 +39,8 @@ def thresholds() -> dict:
     """The floors in force, from the book's own policy."""
     table = _config.current().style_policy.get("evidence") or {}
     return {
-        "coords": float(table.get("min_coords_per_1000_lines") or 0),
-        "symbols": float(table.get("min_symbols_per_1000_lines") or 0),
+        "coords": float(table.get("min_coords_per_1000_chars") or 0),
+        "symbols": float(table.get("min_symbols_per_1000_chars") or 0),
         "coverage": float(table.get("min_paragraph_coverage_pct") or 0),
     }
 
@@ -83,6 +83,10 @@ def measured(path: str) -> dict:
     # a chapter's density fall as its figures become honest
     body_lines = [row for row in text.splitlines() if not _mdfigures.statement_row(row)]
     lines = max(len(body_lines), 1)
+    # The denominator is characters, not lines. A line is a typographic decision — the same
+    # chapter wrapped at 60 columns has a third more lines and the same evidence — so a
+    # reading per 1000 lines punishes wrapping and rewards leaving paragraphs unwrapped.
+    chars = max(len("".join(body_lines).replace(" ", "")), 1)
     coords = len(_mdutil.source_ref_re(tuple(_config.source_suffixes())).findall(text))
     symbols = len(_mdutil.SYMBOL_RE.findall(text))
     bodies = paragraphs(text)
@@ -100,8 +104,9 @@ def measured(path: str) -> dict:
         "symbols": symbols,
         "paragraphs": len(bodies),
         "coverage_pct": coverage,
-        "coords_per_1000": round(coords * 1000 / lines, 1),
-        "symbols_per_1000": round(symbols * 1000 / lines, 1),
+        "chars": chars,
+        "coords_per_1000_chars": round(coords * 1000 / chars, 3),
+        "symbols_per_1000_chars": round(symbols * 1000 / chars, 3),
     }
 
 
@@ -117,13 +122,13 @@ def shortfalls(numbers: dict[str, dict], floors: dict) -> list[str]:
     """Chapters below a positive floor; a floor of 0 means report only."""
     out: list[str] = []
     for name, row in numbers.items():
-        if floors["coords"] and row["coords_per_1000"] < floors["coords"]:
+        if floors["coords"] and row["coords_per_1000_chars"] < floors["coords"]:
             out.append(
-                f"{name}: {row['coords_per_1000']} coords/1000 lines (floor {floors['coords']})"
+                f"{name}: {row['coords_per_1000_chars']} coords/1000 chars (floor {floors['coords']})"
             )
-        if floors["symbols"] and row["symbols_per_1000"] < floors["symbols"]:
+        if floors["symbols"] and row["symbols_per_1000_chars"] < floors["symbols"]:
             out.append(
-                f"{name}: {row['symbols_per_1000']} symbols/1000 lines (floor {floors['symbols']})"
+                f"{name}: {row['symbols_per_1000_chars']} symbols/1000 chars (floor {floors['symbols']})"
             )
         if floors["coverage"] and row["coverage_pct"] < floors["coverage"]:
             out.append(
@@ -136,12 +141,12 @@ def shortfalls(numbers: dict[str, dict], floors: dict) -> list[str]:
 def render(numbers: dict[str, dict], floors: dict, below: list[str]) -> str:
     active = any(floors.values())
     lines = ["# 依据密度（按章）", ""]
-    lines.append("| 文件 | 行数 | 坐标 | 坐标/千行 | 符号/千行 | 段落依据率 |")
+    lines.append("| 文件 | 行数 | 坐标 | 坐标/千字符 | 符号/千字符 | 段落依据率 |")
     lines.append("| --- | --- | --- | --- | --- | --- |")
     for name, row in numbers.items():
         lines.append(
             f"| `{name}` | {row['lines']} | {row['coords']} | "
-            f"{row['coords_per_1000']} | {row['symbols_per_1000']} | "
+            f"{row['coords_per_1000_chars']} | {row['symbols_per_1000_chars']} | "
             f"{row['coverage_pct']}% |"
         )
     lines.append("")
@@ -150,7 +155,7 @@ def render(numbers: dict[str, dict], floors: dict, below: list[str]) -> str:
         + (
             "未启用（只报数）"
             if not active
-            else f"坐标 {floors['coords']}/千行、符号 {floors['symbols']}/千行、"
+            else f"坐标 {floors['coords']}/千字符、符号 {floors['symbols']}/千字符、"
             f"段落依据率 {floors['coverage']:.0f}%"
         )
     )

@@ -72,8 +72,8 @@ REQUIRED = {
     ),
     "claims": ("markers",),
     "evidence": (
-        "min_coords_per_1000_lines",
-        "min_symbols_per_1000_lines",
+        "min_coords_per_1000_chars",
+        "min_symbols_per_1000_chars",
         "min_paragraph_coverage_pct",
     ),
     "prose": ("avg_sentence_good", "avg_sentence_bad", "min_composite"),

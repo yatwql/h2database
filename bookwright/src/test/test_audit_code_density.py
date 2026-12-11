@@ -102,7 +102,7 @@ class CodeDensityTest(unittest.TestCase):
             payload = json.load(handle)
         self.assertEqual(payload["kind"], "counts")
         row = payload["files"]["ch1-test.md"]
-        self.assertIn("symbols_per_1000", row)
+        self.assertIn("symbols_per_1000_chars", row)
         self.assertIn("code_share_pct", row)
 
 

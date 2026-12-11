@@ -201,8 +201,8 @@
   },
   "evidence": {
     "_note": "Per-chapter evidence floors (a ratchet); 0 means report only.",
-    "min_coords_per_1000_lines": 0.0,
-    "min_symbols_per_1000_lines": 0.0,
+    "min_coords_per_1000_chars": 0.0,
+    "min_symbols_per_1000_chars": 0.0,
     "min_paragraph_coverage_pct": 0.0
   },
   "comprehension": {
