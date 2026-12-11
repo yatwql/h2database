@@ -4,14 +4,14 @@
 > 版本：v0.8-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 58`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-57，
+> **编号源**：`plan-next = 59`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-58，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 7 项：P3 2 项（**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 8 项：P3 3 项（**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化、**plan-58** 写前校验）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -59,6 +59,20 @@
 **前置**：无。
 
 **事实位**：`docs/plan/bulk-rewrites/`、`src/python/manuscript/`、`data/tmp/`（存量脚本）。
+
+#### `plan-58` 写前校验：把「写完再被门禁抓」搬成「写不进去」
+**算力**：中（工具链）——一个落盘入口 + 四类形状判据前移；存量由 `plan-57` 的 codemod 清。
+**状态**：待办。
+
+**现状**：`lib/figurenames.py` 在写图之前校验图里点名的成员，是唯一一处「写前判形状」；其余（图注与图体同指、单表行数、相邻标点、占位模板、引用句与图号）都只在门禁里事后判，改错一次要等一次 check。近 180 小时的手稿改动里，占位模板、图注错锚、断句残迹、同题双图四类反复出现，都是可在写的那一刻拒掉的形状。
+
+**动作**：① 先做 180 小时盘点（`git log --since="180 hours ago" -- books/<书标识>/manuscript` 按提交主题归类，每类给出「生成侧／写前校验／门禁／无需」的落点）；② `manuscript/` 增统一写入口 `write_checked(path, text, checks)`，形状判据以 `(name, predicate)` 注册，不通过则不写并返回原因与行号；③ 首批前移四类——图注与图体同指（`captions` 的 TOPIC）、单表行数（`max_table_rows`）、相邻标点（`PUNCT`）、占位模板（`placeholders` 的结构指纹），谓词取自现有门禁，不复制实现；④ `core/draft_paragraph` 的事实契约升级：段落必须带事实包里的符号或 `file:line`，否则丢弃并记录。
+
+**验收**：落盘入口至少被四处调用（四类各一）；四类里任一形状被写进去时失败并给出行号与原因，用例覆盖拒绝与放行两向且写前谓词与门禁读数在同一夹具上一致；事实契约有用例证明「无符号、无坐标的段落被丢弃」；180 小时盘点表落在 `docs/plan/write-checks/design.md` 且每类都有落点结论；`script_contract`／`check_architecture`／`check-book.sh`（含 build）绿。
+
+**前置**：无。
+
+**事实位**：`docs/plan/write-checks/`、`src/python/lib/figurenames.py`、`src/python/manuscript/`、`src/python/core/draft_paragraph.py`、`src/python/lib/_llm_contract.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
