@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 61`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-59，
+> **编号源**：`plan-next = 62`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P1 1 项（**plan-61**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -26,6 +26,19 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
+
+#### `plan-61` 补 ch9 的证据洼地并恢复符号下限
+**状态**：待办。
+
+**现状**：`plan-60` 拆分后 ch9 是全书证据最薄的一章——符号 0.582／千字符、坐标 0.227／千字符（次低的 ch8 是 0.872），`data/config/style.json` 的 `min_symbols_per_1000_chars` 因此由 0.65 降到 0.55 才让它过。薄的地方不是缺代码，缺的是「讲」：ch9 有 76% 是围栏，散文里几乎没有 `Class.method(` 与 `file:line`，而 9.2／9.4／9.5／9.6／9.7 五节的代码块之间没有一句能把字节、位域、阈值说清并指回源码的话。同一次拆分留下的另一半：导读仍是合并章原文，路线图只点到 9.6，末尾那句「10.8 从 ACID 视角总结」在拆后已属第 10 章（`ch9:17` 与拆分前的 `data/tmp/ch9-10-before.md:17` 逐字相同）。
+
+**动作**：① 在 9.2（页头位域、页内校验、回填与 64 位页指针）、9.4（undo log 就是 MVStore 的 map、名字里的状态位、提交标记的那条记录）、9.5（两条保存阈值、后台线程真正的入口、紧缩预算的分档）、9.6（两份 header 的属性表、变长整数）、9.7（快慢两条恢复路径、`readStoreHeader` 的实现归谁）各补一段带坐标或 `Class.method(` 的讲解，每条事实先在 `../h2/src/main` 里核过行号；② 导读按 `docs/manuals/how-to-write.md` §7 重写，路线图覆盖 9.1–9.12，跨章指路写成「详见第10章《锁实现与并发控制》+ 节号」；③ 达标后把 `min_symbols_per_1000_chars` 改回 0.65，并按各模块的 `--update-baseline` 重记 `code-density` 基线。
+
+**验收**：ch9 的符号 ≥0.70／千字符、坐标 ≥0.30／千字符（留余量，不卡 0.65 写）；`min_symbols_per_1000_chars` 为 0.65 且全书无章低于它（改后最低是 ch8 0.872）；`code-density.json` 由 `code_density.py --update-baseline` 写出而不是手改；ch9 长句比不高于改前 29.0%；`evidence`／`code_density`／`readability`／`comprehension --check`／`claims`／`structure`／`content_contract --strict` 全绿；`prose_quality` 只剩书级「未达目标」那一条（改前 79.7、改后 79.9）。
+
+**前置**：无。
+
+**事实位**：`docs/plan/ch9-evidence/`；手稿 `books/<书标识>/manuscript/ch9-persistence-engine.md`；判据在 `data/config/style.json` 的 `[evidence]`，每章下限在 `books/<书标识>/baselines/code-density.json`，测量代码是 `audit/evidence.py` 与 `audit/code_density.py`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
