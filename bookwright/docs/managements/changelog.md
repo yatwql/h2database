@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- 句切分按 span 切片：`lib._mdutil.split_sentences()` 原先让游标跟着分得的那一片的长度走，而分隔式已含句末后的空白，于是第 k 句的文本整体左移一句一处空白；现在用 `finditer` 取边界、按 span 切原文，句文本与 span 一致（rf-316）。逐章长句比据此按正确文本重记。
 - 一章拆两章：`ch9-10` 5,640 行按天然章界拆成 `ch9-persistence-engine` 与 `ch10-locking-concurrency`，图号不动、围栏 id 换章前缀，七份基线随后重记；ch6-2 把 `pageSplitSize` 的默认值由 4 KB 正为 16 KB（5 处，含一处 `4096`）。
 - 密度读数改为每千字符（折行不再自伤），`book_quality` 的超长行只数正文；`ch1-2` 与 `ch6-1` 的长句比据此回落到 17.6%／16.9%。
 - 封面「源码变更」改回它本来的问题：取被分析树最后一次提交的日期，而不是 `state/source-inventory.json` 的 mtime——后者每次重新 ingest 都会变，曾让成品写着「源码变更」而源码其实没动（rf-315）。

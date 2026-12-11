@@ -487,7 +487,8 @@ def sentence_split_re() -> re.Pattern[str]:
 
     `sentence_re` splits on the mark alone, which leaves the following space at the head
     of the next sentence; the prose audits split on mark plus space. Two readers of one
-    rule, so the second spelling lives here as well.
+    rule, so the second spelling lives here as well. The mark is matched by a lookbehind
+    and only the space is consumed, so `finditer`'s spans say where a sentence begins.
     """
     endings = re.escape(_conf().sentence_endings()) + r".!?"
     return re.compile(rf"(?<=[{endings}])\s*")
@@ -573,14 +574,19 @@ def split_sentences(text: str) -> list[str]:
     there invents a boundary inside a name and shortens both halves. Code spans are masked
     at equal length before the split, so the returned sentences are slices of the original
     text and their lengths are unchanged.
+
+    The boundaries are read with `finditer` and the sentences sliced by their spans: the
+    separator swallows the whitespace after the mark, so a cursor advanced by the split
+    piece's length loses that whitespace once per sentence and every sentence after the
+    first is read from one length further left than it is.
     """
     masked = INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
-    limit = sentence_split_re()
     out: list[str] = []
-    cursor = 0
-    for piece in limit.split(masked):
-        out.append(text[cursor : cursor + len(piece)])
-        cursor += len(piece)
+    start = 0
+    for boundary in sentence_split_re().finditer(masked):
+        out.append(text[start : boundary.start()])
+        start = boundary.end()
+    out.append(text[start:])
     return out
 
 

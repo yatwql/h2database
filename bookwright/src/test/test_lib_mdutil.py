@@ -335,6 +335,45 @@ class ProseShapeTest(unittest.TestCase):
         self.assertEqual([part.strip() for part in parts if part.strip()], ["第一句。", "第二句！"])
 
 
+class SplitSentencesTest(unittest.TestCase):
+    """A sentence comes back as its own span: the text read equals the text sliced.
+
+    The separator is mark plus the whitespace after it, so a reader that advances a cursor
+    by the split piece's length drops that whitespace once per boundary and reads every
+    sentence after the first from further left than it sits. These cases pin the spans.
+    """
+
+    def setUp(self):
+        self.mdutil = importlib.import_module("lib._mdutil")
+
+    def test_consecutive_sentences_each_come_back_whole(self):
+        self.assertEqual(self.mdutil.split_sentences("甲。乙。丙。"), ["甲。", "乙。", "丙。", ""])
+
+    def test_a_space_after_the_mark_does_not_shift_the_next_sentence(self):
+        self.assertEqual(self.mdutil.split_sentences("第一句。 第二句。"), ["第一句。", "第二句。", ""])
+
+    def test_several_spaces_after_the_mark_shift_nothing_either(self):
+        self.assertEqual(self.mdutil.split_sentences("甲。  乙。"), ["甲。", "乙。", ""])
+
+    def test_a_line_break_after_the_mark_is_a_boundary_too(self):
+        self.assertEqual(self.mdutil.split_sentences("甲。\n\n乙。"), ["甲。", "乙。", ""])
+
+    def test_chinese_and_latin_sentences_split_the_same_way(self):
+        self.assertEqual(
+            self.mdutil.split_sentences("它叫 Page。A page is 1 KB! 再看这句？"),
+            ["它叫 Page。", "A page is 1 KB!", "再看这句？", ""],
+        )
+
+    def test_a_text_without_a_terminator_is_one_sentence(self):
+        self.assertEqual(self.mdutil.split_sentences("没有句末符号的一句"), ["没有句末符号的一句"])
+
+    def test_a_dot_inside_a_code_span_is_not_a_boundary(self):
+        self.assertEqual(
+            self.mdutil.split_sentences("看 `foo.bar` 这个名字。下一句。"),
+            ["看 `foo.bar` 这个名字。", "下一句。", ""],
+        )
+
+
 class UnclosedFenceTest(unittest.TestCase):
     """A fence the author forgot to close is a fence to the end of the file, everywhere."""
 
