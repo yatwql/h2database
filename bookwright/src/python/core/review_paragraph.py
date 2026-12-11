@@ -16,8 +16,8 @@ sentence nobody wrote is dropped instead of reported; every call is recorded in 
 
 Usage:
   python core/review_paragraph.py --weakest
-  python core/review_paragraph.py --chapter ch6-3-query-algorithms.md
-  python core/review_paragraph.py --chapter ch6-3-query-algorithms.md --section '6.15 延展阅读'
+  python core/review_paragraph.py --chapter ch1-topic.md
+  python core/review_paragraph.py --chapter ch1-topic.md --section '6.15 延展阅读'
 
 Exit codes: 0 the review ran (findings are advisory, an empty result is a valid answer),
 1 the model output could not be used, 2 usage error (no target, both targets, no such

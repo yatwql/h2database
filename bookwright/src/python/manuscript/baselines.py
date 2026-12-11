@@ -72,6 +72,10 @@ KNOWN = {
         "manuscript/diagram_assets.py",
         "图片资产的字节不再是它那块围栏的渲染的存量，每文件计数（棘轮，只许降）",
     ),
+    "figure-orphans.json": (
+        "audit/asset_orphans.py",
+        "孤儿图片资产：没有图片行认领、也没记进基线说明为何留的资产，每资产计数（棘轮，只许降）",
+    ),
     "figure-citations.json": (
         "audit/content_contract.py",
         "正文没有提到图的存量，每文件计数（棘轮，只许降）",
@@ -215,6 +219,13 @@ EMPTY_IS_CLEAN = {
     "placeholders.json",
 }
 
+# A ratchet whose clean reading is a file nobody writes: `asset_orphans.py` records a line
+# only once an orphan is accepted, so before the first acceptance the file is absent and
+# after a reviewed cleanup it holds an empty map. Both readings mean the same thing — no
+# orphan is accepted here — so the inventory accepts either; what proves the measurement
+# is the gate, not the file.
+EMPTY_OR_ABSENT = {"figure-orphans.json"}
+
 
 def rows() -> list[dict]:
     """One row per baseline file: shape, count, last update and owner."""
@@ -236,7 +247,9 @@ def problems(rows_: list[dict]) -> list[str]:
             found.append(f"{row['file']}: {row['problem']}")
         elif row["shape"] == "unknown":
             found.append(f"{row['file']}: no gate claims it (see KNOWN in this module)")
-        elif row["count"] == 0 and row["file"] not in EMPTY_IS_CLEAN:
+        elif row["count"] == 0 and not (
+            row["file"] in EMPTY_IS_CLEAN or row["file"] in EMPTY_OR_ABSENT
+        ):
             found.append(f"{row['file']}: empty; delete it and let the gate start clean")
     return found
 
@@ -356,7 +369,7 @@ def catalog_problems(folder: str) -> list[str]:
     for name in sorted(present - set(KNOWN)):
         found.append(f"{name}: 在 baselines/ 里但 KNOWN 没登记，没人知道它属于哪道门禁")
     for name in sorted(set(KNOWN) - present):
-        if _is_legacy(name):
+        if _is_legacy(name) or name in EMPTY_OR_ABSENT:
             continue
         found.append(f"{name}: KNOWN 登记了，但 baselines/ 里没有这个文件")
     return found

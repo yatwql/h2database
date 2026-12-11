@@ -81,7 +81,7 @@ def pairs(pattern: str | None = None) -> list[dict]:
     caption own": a caption under its drawing is paired with the fence above it exactly
     when that fence is its own and its asset renders it, and a caption whose neighbour
     owns the drawing is not paired at all. Reading the same question off adjacency —
-    caption, picture, marker, fence — paired `图 7-5` with the fence under `图 7-4`'s
+    caption, picture, marker, fence — paired `图 X-Y` with the fence under `图 X-Z`'s
     caption, and nothing in the file said so.
     """
     found: list[dict] = []
@@ -273,9 +273,9 @@ def block_limit() -> int:
 def adjacent_pairs() -> list[dict]:
     """Captions that are immediately followed by another caption, with both titles.
 
-    This shape is *legitimate* in this book: a normal number and a descriptive one may
-    share a single drawing. It is also the shape a lost drawing leaves behind — 图 7-7
-    and 图 7-11 both read this way after their blocks were damaged. Shape alone cannot
+    This shape is *legitimate* in a book: a normal number and a descriptive one may
+    share a single drawing. It is also the shape a lost drawing leaves behind — `图 X-Y`
+    and `图 X-Z` both read this way after their blocks were damaged. Shape alone cannot
     tell the two apart, so this reports the pairs and their titles for a reader (or a
     cross-check against an earlier snapshot) to judge; it is not a verdict.
     """

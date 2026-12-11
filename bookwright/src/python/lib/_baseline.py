@@ -85,6 +85,42 @@ def load_accepted(path: str) -> set[str]:
     return {str(key) for key in (load_at(path).get("accepted") or [])}
 
 
+def load_counts(name: str) -> dict[str, int] | None:
+    """The per-key counts a ratchet recorded, `None` when it recorded nothing yet.
+
+    `None` is not `{}`: a gate that has never been recorded has no floor to compare
+    against and reports its reading only, while a recorded floor of zero is a floor that
+    anything rises against. The gates keep that distinction; the file shape (`files`)
+    is the same in all of them.
+    """
+    payload = load_raw(name)
+    if not payload:
+        return None
+    return {str(key): int(count or 0) for key, count in (payload.get("files") or {}).items()}
+
+
+def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list[str]]:
+    """(keys past their recorded count, recorded keys that have since dropped).
+
+    One judgement for every per-key ratchet — a stock that may only go down. A key the
+    baseline never recorded has a recorded count of zero, so a new one is a rise: a file
+    cannot pass by being absent from the ledger. The second list is advice, not a failure:
+    fixing a finding before the ledger is tightened is the normal order of an edit. The
+    numbers are rendered here so every ratchet prints the same sentence.
+    """
+    over = [
+        f"{name}: {count} > 记录值 {base.get(name, 0)}"
+        for name, count in sorted(rows.items())
+        if count > base.get(name, 0)
+    ]
+    shrunk = [
+        f"{name}: {rows.get(name, 0)} < 记录值 {count}"
+        for name, count in sorted(base.items())
+        if count > rows.get(name, 0)
+    ]
+    return over, shrunk
+
+
 def save(name: str, keys: set[str], note: str = "") -> str:
     return save_at(
         path_for(name),

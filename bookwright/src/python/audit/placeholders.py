@@ -117,25 +117,12 @@ def counted(found: list[Placeholder]) -> dict[str, int]:
 
 def recorded() -> dict[str, int] | None:
     """The stock this book accepted last time, or None when nothing was recorded yet."""
-    payload = _baseline.load_raw(BASELINE)
-    if not payload:
-        return None
-    return {str(name): int(count or 0) for name, count in (payload.get("files") or {}).items()}
+    return _baseline.load_counts(BASELINE)
 
 
 def judged(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list[str]]:
     """(files over their recorded stock, recorded files that have since shrunk)."""
-    over = [
-        f"{name}: {count} > 记录值 {base.get(name, 0)}"
-        for name, count in sorted(rows.items())
-        if count > base.get(name, 0)
-    ]
-    shrunk = [
-        f"{name}: {rows.get(name, 0)} < 记录值 {count}"
-        for name, count in sorted(base.items())
-        if count > rows.get(name, 0)
-    ]
-    return over, shrunk
+    return _baseline.ratchet(rows, base)
 
 
 def save(rows: dict[str, int]) -> str:

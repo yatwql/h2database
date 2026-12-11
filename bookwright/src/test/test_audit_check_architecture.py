@@ -545,25 +545,25 @@ class BookVocabularyTest(unittest.TestCase):
         self.arch = _fixture.load_module(self.root, "check_architecture")
 
     def test_a_book_term_in_the_source_is_reported(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("MVStore",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'MVStore'\n")
         self.assertTrue(any("MVStore" in problem for problem in problems), problems)
 
     def test_a_substring_of_a_longer_identifier_is_not_a_match(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("Store",)
             problems = self.arch._book_literal_problems("x.py", "widgets", "x = 'StoreHouse'\n")
         self.assertEqual(problems, [])
 
     def test_no_declared_vocabulary_reports_nothing(self):
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ()
             self.assertEqual(self.arch._book_literal_problems("x.py", "x", "MVStore"), [])
 
     def test_a_cjk_term_is_found_inside_ordinary_prose(self):
         r"""`\w` is Unicode-aware, so a word boundary would miss CJK terms in a sentence."""
-        with mock.patch.object(self.arch, "_config") as config:
+        with mock.patch.object(self.arch._bookdecl, "_config") as config:
             config.BOOK_VOCABULARY = ("数据库引擎",)
             problems = self.arch._book_literal_problems(
                 "x.py", "widgets", "# 数据库引擎的实现要点\n"
@@ -578,7 +578,7 @@ class BookVocabularyTest(unittest.TestCase):
         with open(book_toml, "w", encoding="utf-8") as fh:
             fh.write(text + '\n[toolchain]\nbook_vocabulary = ["Fixture词", "Widget"]\n')
         self.arch = _fixture.load_module(self.root, "check_architecture")
-        self.assertEqual(self.arch.book_vocabulary(), ("Fixture词", "Widget"))
+        self.assertEqual(self.arch._bookdecl.book_vocabulary(), ("Fixture词", "Widget"))
 
 
 class ImportTimeConfigReadTest(unittest.TestCase):

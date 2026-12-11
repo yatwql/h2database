@@ -35,7 +35,7 @@ LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 CJK = r"\u4e00-\u9fff"
 CJK_LATIN_RE = re.compile(rf"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+(.*)$")
-# Chinese typography keeps these tight: 第3章 / 图 6-12 / §6.2 / 附录 A
+# Chinese typography keeps these tight: 第3章 / 图 X-Y / §6.2 / 附录 A
 CJK_IDIOM_RE = re.compile(
     r"第\d+[章节题条个张]|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|§\d+(\.\d+)*|附录 [A-Z]"
 )
@@ -83,9 +83,9 @@ def _paragraph_findings(lines: list[str]) -> list[str]:
     """Paragraphs outside the configured character range.
 
     `min_paragraph_chars` is off by default and a book turns it on to say what a fragment
-    is for it: a paragraph of one short sentence — 「如图 4-28 所示。」 — reads as filler,
+    is for it: a paragraph of one short sentence — 「如图 X-Y 所示。」 — reads as filler,
     and the only moment that is cheap to notice is while writing, not after the audit
-    finds the same shape 271 times.
+    finds the same shape in the hundreds.
     """
     limit = RULES.get("max_paragraph_chars")
     lowest = RULES.get("min_paragraph_chars")

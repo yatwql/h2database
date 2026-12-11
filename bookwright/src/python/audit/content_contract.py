@@ -3,8 +3,9 @@
 
 A chapter's figures are numbered in reading order, a figure's source says what its
 caption says, and every figure is cited somewhere. None of that was checked, and the
-result was found by reading a rendered chapter: 图 7-7 carried 图 7-66's drawing, and
-four chapters ran two interleaved number series (7-1…7-5, 7-65, 7-6, 7-66, 7-8…).
+result was found by reading a rendered chapter: one caption kept the drawing of another
+figure, and four chapters ran two interleaved number series (the plain ones and a
+second series the edits left behind).
 
 A reference in prose has one accepted form, `如图 X-M 所示`. Every other spelling is a
 finding, and the count is a ratchet over `baselines/figure-refs.json`: reviewing a
@@ -159,7 +160,7 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
     """A figure's own source must not cite a different figure.
 
     The fence's first line is often a lead-in written by the section above it
-    (「如图 5-12 所示，」 immediately followed by that figure's art); a citation there
+    (「如图 X-Y 所示，」 immediately followed by that figure's art); a citation there
     belongs to the prose before the figure, so the source starts on the second line.
     """
     problems: list[dict] = []
@@ -268,11 +269,11 @@ def _attachment_gap(lines: list[str], caption_at: int) -> int | None:
 def _run_fence(lines: list[str], caption_at: int) -> tuple[int, int, list[str]] | None:
     """The drawing the caption's block owns: its own, or the one a run of captions shares.
 
-    A normal number and a descriptive one over a single drawing is this book's own shape
-    (`图 7-7`/`图 7-8`), and the drawing is the last caption's — the predicate's answer,
-    not a second pairing rule. A run is what the file shows: captions stacked with
-    nothing between them but blank lines and picture lines, so a block that ends at a
-    caption continues into it.
+    A normal number and a descriptive one over a single drawing is a shape a book may
+    have (`图 X-Y`/`图 X-Z`), and the drawing is the last caption's — the predicate's
+    answer, not a second pairing rule. A run is what the file shows: captions stacked
+    with nothing between them but blank lines and picture lines, so a block that ends at
+    a caption continues into it.
     """
     fence, _reason = _mdfigures.owned_fence(lines, caption_at)
     last = caption_at
@@ -309,7 +310,7 @@ LEAD_DUP_RE = re.compile(r"如图\s*([0-9A-Z]+-\d+)\s*所示[，,]\s*如图\s*([
 
 
 def lead_dup_problems() -> list[dict]:
-    """A sentence that introduces two figures twice — 「如图 3-11 所示，如图 3-10 所示，…」.
+    """A sentence that introduces two figures twice — 「如图 X-Y 所示，如图 X-Z 所示，…」.
 
     Moving a lead-in paragraph above its caption can leave the paragraph's own opening
     reference in front of the one it now carries: the sentence then names two figures in
@@ -332,12 +333,12 @@ def lead_dup_problems() -> list[dict]:
 
 # ── 图引用只剩一种写法 ──────────────────────────────────────────────────────
 # A reference in prose is one form — `如图 X-M 所示` — because a reader should not have to
-# tell 「图 7-6 是…」 from 「如图 7-6 所示」 to know a sentence points at a drawing. This book
+# tell 「图 X-Y 是…」 from 「如图 X-Y 所示」 to know a sentence points at a drawing. This book
 # carried hundreds of the other spellings, so the count is a ratchet over
 # `baselines/figure-refs.json` (the shape `figure-ranges.json` uses for `figure_facts`):
 # a count may fall, never rise. An enumeration is a finding too — a list joined by `、`
 # whose last element carries `所示` names several figures in one reference, and the
-# accepted form names one; `如图 3-20 与 3-21 所示` is the same problem one 与 later, so the
+# accepted form names one; `如图 X-Y 与 X-Z 所示` is the same problem one 与 later, so the
 # rewrite splits the sentence rather than joining the numbers.
 REFERENCE_BASELINE = "figure-refs"
 # The accepted form itself — `如` in front of the reference, `所示` behind it — is
@@ -349,37 +350,11 @@ REFERENCE_BASELINE = "figure-refs"
 def prose_paragraphs(path: str) -> list[tuple[int, str]]:
     """One file's prose as paragraphs, wrapped lines joined, with the first line's number.
 
-    A fence, a caption, a picture line and a heading are not prose: a drawing that names
-    another figure is quoting, not citing, and the caption is the figure rather than a
-    sentence about it. Lines are joined because a reference split by the manuscript's
-    line wrap (`如图 7-9` ending a line, `所示` opening the next) is one phrase to the
-    reader, and judging it per physical line would report the accepted form as a variant.
+    The reading is `_mdutil.prose_paragraphs` — the one every reader of a reference form
+    shares, including the rewrite that puts references back into it, so a reference the
+    wrap split is one phrase to both of them.
     """
-    lines = _fsutil.read_lines(path)
-    mask = _mdutil.fence_mask(lines)
-    blocks: list[tuple[int, str]] = []
-    kept: list[str] = []
-    first = 0
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        prose = (
-            not mask[index]
-            and stripped
-            and not _mdutil.figure_shapes()["caption"].match(stripped)
-            and not _mdutil.IMAGE_FIGURE_RE.match(line)
-            and not _mdutil.HEADING_PREFIX_RE.match(stripped)
-        )
-        if not prose:
-            if kept:
-                blocks.append((first, "\n".join(kept)))
-                kept = []
-            continue
-        if not kept:
-            first = index + 1
-        kept.append(stripped)
-    if kept:
-        blocks.append((first, "\n".join(kept)))
-    return blocks
+    return _mdutil.prose_paragraphs(_fsutil.read_lines(path))
 
 
 def reference_form_problems() -> list[dict]:
@@ -387,8 +362,8 @@ def reference_form_problems() -> list[dict]:
 
     The reference itself is `reference_re()` — the same pattern the citation and dangling
     checks read — so this rule cannot disagree with them about what a reference is; what
-    it adds is the two ends of it: `如` in front, `所示` behind. `图 7-6 是…`, `见图 7-6`,
-    `图 7-6 中`, `（图 7-6）` and `图 3-20、图 3-21 所示` all fail the same test.
+    it adds is the two ends of it: `如` in front, `所示` behind. `图 X-Y 是…`, `见图 X-Y`,
+    `图 X-Y 中`, `（图 X-Y）` and `图 X-Y、图 X-Z 所示` all fail the same test.
     """
     problems: list[dict] = []
     for path in chapters_in_order():

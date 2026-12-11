@@ -484,7 +484,7 @@ except FileNotFoundError:
 
 # 9. Check: glossary builder scripts exist
 # 10b. Markdown tables start their own line, after a blank line
-#     A header glued to the prose (`如图 2-19 所示，| 层次 | … |`) never renders as a
+#     A header glued to the prose (`如图 X-Y 所示，| 层次 | … |`) never renders as a
 #     table: the renderer sees a paragraph. Split the line, and keep the blank line
 #     the table needs to break out of the preceding paragraph.
 section("p1", "Markdown Tables")

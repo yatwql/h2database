@@ -145,7 +145,7 @@ def text_coverage(body: str) -> float:
 
     The structural renderers read a tree's labels or a stack's titles; the ASCII also
     carries field lists, method names and side notes. A picture that drops them is worse
-    than the text it replaces — measured once on 图 1-3/1-4, where whole annotation
+    than the text it replaces — measured once on a pair of figures where whole annotation
     columns vanished. Anything under `MIN_COVERAGE` stays vectorised: fewer bytes is
     never worth losing the content.
     """

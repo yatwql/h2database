@@ -568,7 +568,7 @@ def _problem_lines(problems: list[dict]) -> list[str]:
 
 
 def _drift_line(row: dict) -> str:
-    """One stale line as the report's line: `图 7-2: caption 记 L308 实测 L305`."""
+    """One stale line as the report's line: `图 X-Y: caption 记 L308 实测 L305`."""
     if row["actual"] is None:
         return f"图 {row['figure']}: 手稿里没有这张图（{row['chapter']}）"
     word = POSITIONS[row["field"]]

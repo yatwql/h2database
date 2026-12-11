@@ -14,9 +14,9 @@ either is refused. That is what makes a four-block refactor four replayable move
 Usage:
   python manuscript/fence_ids.py --check            # every id is present, current, once
   python manuscript/fence_ids.py --write            # write the ids the fences should carry
-  python manuscript/fence_ids.py --write --chapter ch7-sql-execution.md
-  python manuscript/fence_ids.py --move <ID> --after <ID> --chapter ch7-sql-execution.md
-  python manuscript/fence_ids.py --move <ID> --before <ID> --chapter ch7-sql-execution.md
+  python manuscript/fence_ids.py --write --chapter ch1-topic.md
+  python manuscript/fence_ids.py --move <ID> --after <ID> --chapter ch1-topic.md
+  python manuscript/fence_ids.py --move <ID> --before <ID> --chapter ch1-topic.md
 
 An ID is `chapter:id` (`ch7:7-36`, `ch4-2:Widget-a1b2c3d4`) or the bare id when
 `--chapter` names the file.

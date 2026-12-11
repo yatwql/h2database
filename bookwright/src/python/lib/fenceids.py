@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """One stable id per `text` fence, so reshaping a section names drawings, not lines.
 
-A captioned drawing can already be pointed at — "图 7-29" — but an uncaptioned fence could
+A captioned drawing can already be pointed at — "图 X-Y" — but an uncaptioned fence could
 only be found by a line offset or by a marker it shares with dozens of others
-(`<!-- ascii-fallback -->` occurs 47 times in one chapter). Every reflow then invalidates
-the offsets, and the scripts that moved four blocks around failed on their anchors three
-times in a row. This module answers *which fence is this* by identity: the figure id when
-a caption owns the fence, a content-addressed handle when nothing does, carried inside the
-fence as a statement row (`_mdutil.fence_mark`).
+(`<!-- ascii-fallback -->` occurs dozens of times in one chapter). Every reflow then
+invalidates the offsets, and the scripts that moved four blocks around failed on their
+anchors three times in a row. This module answers *which fence is this* by identity: the
+figure id when a caption owns the fence, a content-addressed handle when nothing does,
+carried inside the fence as a statement row (`_mdutil.fence_mark`).
 
 Three readers share it: `manuscript/fence_ids.py` writes and verifies the ids,
 `figurenumbers.rewrite` keeps a figure-number id in step with the caption it names, and

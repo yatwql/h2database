@@ -35,7 +35,7 @@ def audit(files: list[str]) -> dict:
 
     A citation is checked against every figure in the book, not only against the ones
     in its own file: a chapter may legitimately point at a figure defined elsewhere
-    ("详见第4章 图 4-38"), and a file-local check reported those as dangling.
+    ("详见第 4 章 图 X-Y"), and a file-local check reported those as dangling.
 
     The caption and the citation are the book's own shapes (`_mdutil.figure_shapes`), not
     a copy of them: a second spelling here silently kept counting `图` after a book

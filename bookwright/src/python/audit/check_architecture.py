@@ -8,6 +8,7 @@ Checks
   NAMING   no stdlib-clashing module names, no redundant audit prefixes,
            no underscore prefixes on CLI entry points
   SOURCEFILE  a comment or docstring may not name a file of the analysed tree
+  BOOKLITERAL a comment or string may not spell this book's chapters, template or figures
   EXIT     report scripts expose --json or document exit codes
 
 Exit 1 on any finding.
@@ -32,7 +33,7 @@ import tokenize
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _entries, _errors, _fsutil, _layers, _mdutil
+from lib import _bookdecl, _config, _entries, _errors, _fsutil, _layers, _mdutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The directories of the checkout this toolchain is installed in: its own code, the
@@ -213,37 +214,13 @@ def _write_problems(tree, rel: str, layer: str, source: str) -> list[str]:
     return [f'{rel}: "{layer}" layer must not write files (line {writers[0]})'] if writers else []
 
 
-def book_vocabulary() -> tuple[str, ...]:
-    """Words that belong to one book, declared by that book's own configuration.
-
-    The toolchain must not know any book: a term that names this manuscript's subject
-    (a type, a component, a product) is content, and content lives in the book's own
-    files. The list is configured rather than inferred, so a false positive is a
-    configuration edit, not a code change.
-    """
-    return _config.BOOK_VOCABULARY
-
-
-def vocabulary_pattern(word: str) -> re.Pattern[str]:
-    r"""A whole-word match for Latin terms, a plain substring for CJK ones.
-
-    `\w` is Unicode-aware, so a word boundary would demand punctuation around a CJK
-    term and miss it in ordinary prose ("数据库引擎的实现"). CJK terms are therefore
-    matched literally, Latin identifiers keep their boundaries so `Store` does not hit
-    `StoreHouse`.
-    """
-    if _mdutil.CJK_RE.search(word):
-        return re.compile(re.escape(word))
-    return re.compile(rf"(?<![\w]){re.escape(word)}(?![\w])")
-
-
 def _book_literal_problems(rel: str, name: str, source: str) -> list[str]:
     if name == "check_architecture":
         return []
     return [
         f'{rel}: hardcodes this book\'s vocabulary "{word}"'
-        for word in book_vocabulary()
-        if word and vocabulary_pattern(word).search(source)
+        for word in _bookdecl.book_vocabulary()
+        if word and _bookdecl.vocabulary_pattern(word).search(source)
     ]
 
 
@@ -450,6 +427,12 @@ def source_file_problems(rel: str, source: str) -> list[str]:
     return problems
 
 
+# The book's own declarations, which no module of the toolchain has business spelling. The
+# vocabulary list above is hand-maintained, so it can only hold what somebody remembered to
+# add; these are read from the book in force instead — the chapters it is made of, the
+# sentence its template draws, and the figure numbers its own captions declare — so a book
+# that renames a chapter or renumbers a figure is protected without an edit here. Nothing
+# about any book is written into this module: every value is read at check time.
 def _path_literal_problems(rel: str, layer: str, name: str, source: str) -> list[str]:
     if layer == "lib" or name == "check_architecture":
         return []
@@ -664,6 +647,7 @@ def check(path: str, root: str | None = None) -> list[str]:
     problems += derived_identifier_problems(rel, source)
     problems += _adapter_name_problems(rel, source)
     problems += source_file_problems(rel, source)
+    problems += _bookdecl.book_declaration_problems(rel, source, is_self=name_is_self(rel))
     problems += _naming_problems(path, rel, layer, name)
     problems += _exit_problems(rel, layer, source)
     problems += _shape_problems(tree, rel, layer)

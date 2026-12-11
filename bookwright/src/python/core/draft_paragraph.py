@@ -14,7 +14,7 @@ still has to pass the valve.
 
 Usage:
   python core/draft_paragraph.py --weakest --task lead
-  python core/draft_paragraph.py --chapter ch6-3-query-algorithms.md --section '6.15 延展阅读'
+  python core/draft_paragraph.py --chapter ch1-topic.md --section '6.15 延展阅读'
 
 Exit codes: 0 the proposal was written, 1 the reply broke the contract, 2 usage error (no
 target, both targets, no such manuscript, no such section).

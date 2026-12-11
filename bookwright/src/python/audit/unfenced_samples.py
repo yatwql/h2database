@@ -19,8 +19,8 @@
 标记、图注、HTML 注释、`**加粗标签**`）：这些行本来就该在列 0，也不该被围栏包住。缩进的行不算——
 样例块的缩进续行跟着它上面的列 0 行一起报，不另立一块。
 
-阈值为 2 是量出来的，不是猜的：对本书实测，2 行定下 2 处（ch6-3 的策略选择表、ch9-10 的加密参数
-表，两处都该进围栏），降到 1 行会多出 3 处正文断行（`oldValue=null)` 那类折行）。
+阈值为 2 是量出来的，不是猜的：一行会正文里被折断的键值片段也算成一块，三行以上又会漏掉只有
+两行的表；两行正好把「连续排出来的样例」与「断行的句子」分开。
 
 存量按 `baselines/unfenced-samples.json` 的每手稿文件计数棘轮：只许降，任一文件上涨即判红；
 下降提示收紧记录、不判红（先把样例放回围栏、再记账是正常的编辑顺序）。
@@ -133,25 +133,12 @@ def counted(found: list[dict]) -> dict[str, int]:
 
 def recorded() -> dict[str, int] | None:
     """上次记下的存量；没记过时返回 None（那时只报读数，不判红）。"""
-    payload = _baseline.load_raw(BASELINE)
-    if not payload:
-        return None
-    return {str(name): int(count or 0) for name, count in (payload.get("files") or {}).items()}
+    return _baseline.load_counts(BASELINE)
 
 
 def judged(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list[str]]:
     """(超出记录存量的文件, 记录值已超过实测的文件)。"""
-    over = [
-        f"{name}: {count} > 记录值 {base.get(name, 0)}"
-        for name, count in sorted(rows.items())
-        if count > base.get(name, 0)
-    ]
-    shrunk = [
-        f"{name}: {rows.get(name, 0)} < 记录值 {count}"
-        for name, count in sorted(base.items())
-        if count > rows.get(name, 0)
-    ]
-    return over, shrunk
+    return _baseline.ratchet(rows, base)
 
 
 def save(rows: dict[str, int]) -> str:

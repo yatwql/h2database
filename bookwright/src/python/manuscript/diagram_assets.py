@@ -8,7 +8,7 @@ from the fence it belongs to, and it reports any asset whose bytes no longer mat
 fence it was made from.
 
 Usage:
-  python manuscript/diagram_assets.py --chapter ch1-topic.md --figure "图 1-1" --svg [--paths]
+  python manuscript/diagram_assets.py --chapter ch1-topic.md --figure "图 X-Y" --svg [--paths]
   python manuscript/diagram_assets.py --regenerate [--target GLOB] [--form svg|ascii] [--paths]
   python manuscript/diagram_assets.py --check          # every pair in the manuscript
   python manuscript/diagram_assets.py --check --json
@@ -336,7 +336,7 @@ def plan(limit: int = 20) -> int:
 def alt_text(title: str) -> str:
     """The alt text for a figure title, safe inside `![alt](src)`.
 
-    `图 7-9: 查询（含 JOIN）` would close the alt early and the reference would render as
+    `图 X-Y: 查询（含 JOIN）` would close the alt early and the reference would render as
     text. One function decides this, so a writer, `--apply` and `--check` cannot disagree.
     """
     return "".join(ALT_UNSAFE.get(char, char) for char in title.strip())

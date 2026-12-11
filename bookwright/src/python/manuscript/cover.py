@@ -48,7 +48,7 @@ for fname in source_files:
         continue
     text = _fsutil.read_text(path)
     lines = len(text.splitlines())
-    # Figure captions are counted from the shared shape: `**图 7-3:**` and `图 A-1:`
+    # Figure captions are counted from the shared shape: `**图 X-Y:**` and `图 X-Y:`
     # differ only by the bold marker, so four local patterns are three too many.
     figures = _mdutil.figure_shapes()
     figs = len(figures["line"].findall(text))
