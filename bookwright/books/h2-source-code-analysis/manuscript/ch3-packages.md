@@ -1904,7 +1904,7 @@ LocalResult 迭代:
 
 **加密链路**:
 
-**图 3-41: 加密与认证全流程**
+**图 3-41: 描绘加密读写的密钥派生与加解密路径**
 
 ```text
 <!-- 围栏 ch3:3-41 -->
@@ -2289,10 +2289,10 @@ LZF 压缩示例 ("ABCABCABCD"):
 如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 
   系统启动时:
-**图 3-49: 模式函数注册与运行时解析**
+**图 3-49: 描绘按 Mode 分派到各 Functions 函数表**
 
 
-![图 3-49: 模式函数注册与运行时解析](assets/diagrams/fig-3-49.svg)
+![图 3-49: 描绘按 Mode 分派到各 Functions 函数表](assets/diagrams/fig-3-49.svg)
 <!-- ascii-fallback -->
 
 ```text

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "gate": "unfenced-samples",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-11",
+  "note": "围栏之外的样例块按手稿文件的存量：只许降，任一文件上涨即判红。",
+  "files": {
+    "ch6-3-query-algorithms.md": 1,
+    "ch9-10-persistence-locking.md": 1
+  }
+}

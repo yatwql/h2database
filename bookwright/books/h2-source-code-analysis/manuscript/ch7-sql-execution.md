@@ -444,9 +444,9 @@ JdbcPreparedStatement.executeQuery()
 
 ![图 7-7: 两种 JDBC 语句的内部处理差异](assets/diagrams/fig-7-7.svg)
 
-**图 7-8: 各层间数据传递与格式转换**
+**图 7-8: 描绘两种 Statement 在客户端与内核间的往返**
 
-![图 7-8: 各层间数据传递与格式转换](assets/diagrams/fig-7-8.svg)
+![图 7-8: 描绘两种 Statement 在客户端与内核间的往返](assets/diagrams/fig-7-8.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -505,7 +505,7 @@ Statement 生命周期 (每次执行独立):
 JDBC 层从 Statement 生命周期排到会话锁，四张图分别覆盖以下内容。如图 7-9 所示，「Statement 与 PreparedStatement 生命周期对比」；如图 7-10 所示，「执行次数增长下的开销对比」；如图 7-11 所示，「H2 的 session 级锁竞争机制」；如图 7-12 所示，「Session 锁机制与并发控制示意图」。两张生命周期与开销图给出选择依据和代价，另两张说明这份代价落在 session 级锁竞争上。如图 7-9 所示。
 
 
-**图 7-9: Statement 与 PreparedStatement 生命周期对比**
+**图 7-9: 对比解析次数随执行次数增长的开销**
 
 
 
@@ -1128,10 +1128,10 @@ parseSelect() 在第 10 层往下的三条分支：
 
 ![图 7-22: 词法分析器 Token 流生成过程](assets/diagrams/fig-7-22.svg)
 
-**图 7-23: 递归下降解析方法嵌套深度**
+**图 7-23: 拆解字符状态机把 SQL 切成 Token 的分支**
 
 
-![图 7-23: 递归下降解析方法嵌套深度](assets/diagrams/fig-7-23.svg)
+![图 7-23: 拆解字符状态机把 SQL 切成 Token 的分支](assets/diagrams/fig-7-23.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1195,9 +1195,9 @@ nextToken() 循环:
 
   送入 Parser.parseQuery() 进行语法分析
 ```
-**图 7-24: 词法分析器 Tokenizer 工作流程**
+**图 7-24: 记录一条示例 SQL 逐位置的 Token 生成**
 
-![图 7-24: 词法分析器 Tokenizer 工作流程](assets/diagrams/fig-7-24.svg)
+![图 7-24: 记录一条示例 SQL 逐位置的 Token 生成](assets/diagrams/fig-7-24.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch7:7-24 -->
@@ -1274,10 +1274,10 @@ SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入
 
 ![图 7-25: 从 SQL 文本到 AST 的完整构建过程](assets/diagrams/fig-7-25.svg)
 
-**图 7-26: Token 生成示例 — 从 SQL 文本到 Token 流**
+**图 7-26: 拆解一条示例 SQL 落到 Select 各字段的过程**
 
 
-![图 7-26: Token 生成示例 — 从 SQL 文本到 Token 流](assets/diagrams/fig-7-26.svg)
+![图 7-26: 拆解一条示例 SQL 落到 Select 各字段的过程](assets/diagrams/fig-7-26.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1948,9 +1948,9 @@ moveToHead(node):
 
 ![图 7-40: DDL 操作从执行到缓存失效的完整传播路径](assets/diagrams/fig-7-40.svg)
 
-**图 7-41: 缓存决策关键检查点总结**
+**图 7-41: 描绘 DDL 与下一次查询跨两个 Session 的时序**
 
-![图 7-41: 缓存决策关键检查点总结](assets/diagrams/fig-7-41.svg)
+![图 7-41: 描绘 DDL 与下一次查询跨两个 Session 的时序](assets/diagrams/fig-7-41.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2546,9 +2546,9 @@ Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型�
 
 ![图 7-52: `CommandContainer.query··` 的完整内部执行路径](assets/diagrams/fig-7-52.svg)
 
-**图 7-53: Command/Prepared 方法实现矩阵**
+**图 7-53: 追踪 executeQuery 到 query 的分步执行**
 
-![图 7-53: Command/Prepared 方法实现矩阵](assets/diagrams/fig-7-53.svg)
+![图 7-53: 追踪 executeQuery 到 query 的分步执行](assets/diagrams/fig-7-53.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2662,9 +2662,9 @@ query() 五阶段耗时与风险分析
 
 ![图 7-55: `recompileIfRequired··` 的完整决策逻辑](assets/diagrams/fig-7-55.svg)
 
-**图 7-56: query() 五阶段耗时与风险分析**
+**图 7-56: 拆解 needRecompile 的判定与七步重编译**
 
-![图 7-56: query·· 五阶段耗时与风险分析](assets/diagrams/fig-7-56.svg)
+![图 7-56: 拆解 needRecompile 的判定与七步重编译](assets/diagrams/fig-7-56.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2786,10 +2786,10 @@ query() 五阶段耗时与风险分析
 
 ## 7.5 全链路 ASCII 序列图
 
-**图 7-58: 重新编译触发条件与缓存交互**
+**图 7-58: 描绘七个参与者之间一次 SELECT 的消息序列**
 
 
-![图 7-58: 重新编译触发条件与缓存交互](assets/diagrams/fig-7-58.svg)
+![图 7-58: 描绘七个参与者之间一次 SELECT 的消息序列](assets/diagrams/fig-7-58.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2989,9 +2989,9 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 ![图 7-61: 准备阶段和执行阶段之间的数据依赖关系](assets/diagrams/fig-7-61.svg)
 
-**图 7-62: 组件在准备/执行阶段中的角色定位**
+**图 7-62: 描绘准备产物字段到执行消费点的依赖**
 
-![图 7-62: 组件在准备/执行阶段中的角色定位](assets/diagrams/fig-7-62.svg)
+![图 7-62: 描绘准备产物字段到执行消费点的依赖](assets/diagrams/fig-7-62.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3070,9 +3070,9 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 如图 7-64 所示，准备产物与执行侧的消费点列成映射表，一件产物对应哪几处消费一目了然。
 
-**图 7-64: 准备产物到执行消费映射表**
+**图 7-64: 标注执行阶段四个性能热点的调用占比**
 
-![图 7-64: 准备产物到执行消费映射表](assets/diagrams/fig-7-64.svg)
+![图 7-64: 标注执行阶段四个性能热点的调用占比](assets/diagrams/fig-7-64.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch7:7-64 -->
@@ -3817,9 +3817,9 @@ Expression 子类求值特征对比
 
 ![图 7-78: 短路求值的控制流和数据类型转换在表达式求值中的作用](assets/diagrams/fig-7-78.svg)
 
-**图 7-79: 表达式树深度优先遍历求值**
+**图 7-79: 描绘短路求值的控制流与类型转换分支**
 
-![图 7-79: 表达式树深度优先遍历求值](assets/diagrams/fig-7-79.svg)
+![图 7-79: 描绘短路求值的控制流与类型转换分支](assets/diagrams/fig-7-79.svg)
 <!-- ascii-fallback -->
 
 ```text

@@ -35,6 +35,11 @@ bookwright/
       perf.json                # 已评审的耗时下限：逐步/总计中位数 + review{by,at,commit,reason}
       editorial.json           # 编辑要素计数（学习目标/要点回顾/误区/表格）
       figure-wide.json         # 宽判据：图里树中没有的驼峰词及其中被盒宽切断的名字，每文件计数（只许降）
+      # 工件族：改一类东西时要一起重记哪几个基线（方向见各文件 note）
+      #   ASCII 图族  diagrams（超宽/混边框）、readability（框闭合）、box-alignment（墙列）、figure-wide（盒宽切断的名字）
+      #   图↔正文族   captions（图注）、figure-refs（引用写法）、figure-citations（图有没有被引用）、
+      #               figure-ranges（源：区间）、figure-assets（资产与围栏是否还一致）
+      #   交付产物族  stability（页数/字节的容差带）、content-volume（页数与体积的下限）、pdf-part-scale（分片缩放深度）
       # 全部文件共用同一信封（schema/gate/kind/keyed_by），清单与体检用
       # `manuscript/baselines.py`（`--check` 报空账本、无法读取、无门禁认领、旧文件名）
     state/                     # 机器维护的派生状态：ingest 重建，人别手改
@@ -512,6 +517,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_languages.py` | Tests for the language analyzers and multi-language digest. |
 | `test_lib_artifacts.py` | 产物种类只有一个答案：两个 lib 读者、对比报告与稳定性门禁对同一批名字给出同一结论，含「名字里带 print 但不是印刷版」。 |
 | `test_lib_baseline.py` | Baseline plumbing: path resolution, tolerant loading, save and split. |
+| `test_lib_write_checks.py` | Write-time checks: the shape registry and a write that must not land. |
 | `test_lib_baselines.py` | Baseline files: the configured path, the edition scope, and the fallback. |
 | `test_lib_book_editions.py` | Two editions of one book: separate state, mappings and archives. |
 | `test_lib_book_isolation.py` | Two books with identically named files: nothing leaks between them. |
@@ -535,6 +541,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作；词内列不作候选（两行同名取更长者），会切断名字的边改取整词边界。 |
 | `test_manuscript_align_boxes.py` | 行墙放回框列：错列被读出来且与 `readability` 同数、`--write` 修到 0 且第二遍无动作、格子比顶边宽只列不改、CJK 记 2 列、干净图无动作、单章限定。 |
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
+| `test_manuscript_rewrite.py` | 四种改写各一条子命令：拆句提案在子句边界上切、跨行／从句／受保护片段各报自己的理由、`--take` 才落盘且第二遍无动作；裸图号改回唯一写法且与 `content_contract` 读同一批变体、枚举引用与断掉的图片行各报一类；图注只在图的门禁不认它时才由声明行推出，合规则的图注不动；模板围栏只定位不落笔；四条子命令声明的门禁都是 `make.py` 的真步骤。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
 | `test_lib_proc.py` | One bounded child run: the group is started, and a timeout takes the grandchildren too. |
@@ -637,6 +644,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_threshold_boundaries.py` | Every threshold is a boundary: one under the line fails, one over it passes. |
 | `test_toolchain_contract.py` | Contract tests for the delivery pipeline and the dependency single source. |
 | `test_versions.py` | Tests for the three-version model and its consistency gate. |
+| `test_audit_asset_orphans.py` | 孤儿图片资产：有图片行认领的不判、没人认领的判红、记过账的通过且第二遍不改基线、三类孤儿（`PAIRED_FENCE`／`LOST`／`HAND_DRAWN`）分得开、涨过记录即拒绝重记。 |
+| `test_audit_unfenced_samples.py` | 围栏外样例块：列 0 上的键值块判红、同一块放进围栏即通过、列表／表格／正文断行／单行不成块、记过账后第二遍无动作、涨过记录即拒绝重记。 |
 
 ## 2.4 文档目录
 

@@ -1773,7 +1773,7 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
 
 举个例子：六个空间对象散在平面上——A(0,0)、B(1,5)、C(3,2)、D(4,6)、E(7,1)、F(8,7)。
 
-**图 6-84: Linear vs Quadratic 种子选择对比**
+**图 6-84: 对比两种分裂策略下的二维点分布与切分**
 
 ```text
 <!-- 围栏 ch6-3:6-84 -->
@@ -2639,7 +2639,7 @@ Tokenizer 字符级状态分派：
   2. findIdentifierEnd() 定出标识符区间，eq() 逐串比较得出 ParserUtil 里的类型
   3. eq() 全不命中则为 IDENTIFIER
   4. readIdentifierOrKeyword() 按类型造 Token：关键字 → KeywordToken, 否则 → IdentifierToken
-**图 6-92: Tokenizer 扫描过程的字符级状态转换**
+**图 6-92: 演示 SELECT 逐字符扫描出的 Token 序列**
 
 ```text
 <!-- 围栏 ch6-3:6-92 -->

@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 294`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-293，
+> **编号源**：`rf-next = 295`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-294，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项（**rf-283**、**rf-292**、**rf-293**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 4 项（**rf-283**、**rf-292**、**rf-293**、**rf-294**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -50,6 +50,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-283 | **图注与图体不同指一个对象**：图注写的是另一节的题目，图体画的是它自己那一节，正文的「如图 X 所示」站图注一边 | 以图所在小节与正文引用为准逐张定锚；检查侧已由 `audit/captions.py` 的 `TOPIC` 判据接住（图注与自身图体的词语重合低于 `captions.topic_min_overlap`、且与相邻图体重合高出 `captions.topic_margin` 即判红，存量进该书的 `baselines/captions.json` 只减不增），生成侧由 `plan-56` 让图注从图体内容派生 | 依据：`audit/captions.py` 的 `TOPIC` 判据读数；`baselines/captions.json` 的 81 条记录；`rf-290` 新判据抓出的 8 张（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`） | 待处理 · 判据已上线并判绿；存量 121 → 81 张（`ch9-10` 40 张已定锚并入 81 之外），另有新判据（`rf-290`）抓出的 8 张（`4-26`、`5-1`、`5-34`、`5-48`、`7-9`、`7-26`、`7-53`、`10-20`），余 89 张待逐张定锚；这 8 条当前是按 `captions` 的 `fail_at` 容差（30）通过的，不是棘轮放行，记在这里免得下次误读成「已清零」 |
 | rf-292 | **没有图片行的图源文件对任何门禁都不可见**：`fig-10-35.svg` 在 图 10-35 改成 ascii 表图、图片行删掉之后成了孤儿，内容是五行无标签的 `┼───┼`；`figurequality.pairs()` 从图片行取资产、`diagram_assets.drift()` 在资产为空时跳过，这本书的 `baselines/figure-assets.json` 又没有 `ch9-10` 条目，于是这份几乎空白的渲染谁也看不见——直到有人 `--apply` 把图片行插回去，读者才会看到五行刻度线 | 门禁补一条「孤儿资产」读数：`assets/diagrams/` 下每个文件要么有图片行认领、要么在清单里说明为何留；无图片行且渲染体与任何围栏体都不一致的资产逐个报出，存量进 `baselines/figure-assets.json` 只减不增 | 依据：`manuscript/assets/diagrams/fig-10-35.svg` 的五行 `<text>┼───…</text>`；`lib/_mdfigures.py` 的 `rendered_body`／`figurequality.pairs`；`diagram_assets.py:405` 的 `drift()` 空资产跳过 | 待处理 |
 | rf-293 | **围栏之外的样例块会印成正文，没有判据读得到**：`ch9-10` §9.3.2 有两段 3–4 行的键值样例（`H:2,blockSize:4096,…`、`pinCount,mapId,…`）写在列 0、没有任何围栏，Markdown 把它们并成一段连续正文，读者读到的是一串 `key:value`；`audit/diagrams.py` 只看围栏内、`structure` 只数围栏成对、`content_contract` 只看图注归属，三处都判不到「这段本该在围栏里」 | 判据补一条形状：列 0 上连续 ≥2 行、含 `:`／`=` 或框线字符、且不在围栏内的块，按「疑似未围栏样例」报出（阈值与豁免写进配置，避免把列表与行内代码误判）；修法是把它们放回 `text` 围栏并给稳定 id | 依据：`ch9-10-persistence-locking.md` 修复前的 `:1152-1155` 与 `:1159-1162`；三条门禁的读法见 `audit/diagrams.py`、`audit/structure.py`、`audit/content_contract.py` | 待处理 |
+| rf-294 | **基线文件之间有两处同名歧义，同一量还有两套判法**：`gate` 字段被两个文件共用——`readability` → `readability.json`（框闭合）与 `box-alignment.json`（墙列），`content_contract` → `figure-refs.json` 与 `figure-citations.json`；交付页数与体积则同时被 `content-volume`（下限比例）与 `stability`（±容差带）判，涨页在一处被接受、在另一处可能出带 | ① `gate` 字段改成 `gate.reading`（`readability.edge_alignment`／`readability.warnings`、`content_contract.figure_refs`／`figure_citations`），`manuscript/baselines.py --check` 断言 `(gate, reading)` 唯一，且 `KNOWN` 点名的读者真的读这个文件；② `--check` 增「重叠报告」：同一个量被两个文件记录时列出两个文件与各自方向，只报不判红（冗余可见，但不合并棘轮） | 依据：`baselines/*.json` 的 `gate` 字段统计（两处重复）；`content-volume.delivered` 与 `stability.artifacts` 的页数/字节读数；`manuscript/baselines.py` 的 `KNOWN` 按文件名映射，故今天不报错 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 

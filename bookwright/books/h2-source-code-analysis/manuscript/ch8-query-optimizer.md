@@ -538,9 +538,9 @@ canStop() 判定流程与效果
 
 ![图 8-10: Optimizer 及其核心协作对象的完整关系网络](assets/diagrams/fig-8-10.svg)
 
-**图 8-11: canStop() 在实际搜索中的表现分析**
+**图 8-11: 拆解 Optimizer、Plan 与 PlanItem 的协作**
 
-![图 8-11: canStop·· 在实际搜索中的表现分析](assets/diagrams/fig-8-11.svg)
+![图 8-11: 拆解 Optimizer、Plan 与 PlanItem 的协作](assets/diagrams/fig-8-11.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -627,10 +627,10 @@ Optimizer 核心对象关系图:
 如图 8-12 所示，Optimizer 的整体架构与对象关系比上一张更强调分层。
 
 该图展示了 Optimizer 核心的三个对象层次及其协作关系：
-**图 8-12: Optimizer 整体架构与对象关系图**
+**图 8-12: 概览从构造 Optimizer 到执行的四阶段**
 
 
-![图 8-12: Optimizer 整体架构与对象关系图](assets/diagrams/fig-8-12.svg)
+![图 8-12: 概览从构造 Optimizer 到执行的四阶段](assets/diagrams/fig-8-12.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -783,9 +783,9 @@ Optimizer 核心对象关系图:
 
 ![图 8-16: `canStop··` 方法的完整决策过程及其对搜索行为的影响](assets/diagrams/fig-8-16.svg)
 
-**图 8-17: 三种策略特性对比表**
+**图 8-17: 拆解 canStop 的提前终止判定条件**
 
-![图 8-17: 三种策略特性对比表](assets/diagrams/fig-8-17.svg)
+![图 8-17: 拆解 canStop 的提前终止判定条件](assets/diagrams/fig-8-17.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1018,8 +1018,8 @@ private void calculateBruteForceAll(boolean isSelectCommand) {
 
 如图 8-20 所示，暴力枚举的执行流程从生成第一个排列开始，到评估完最后一个结束。
 
-**图 8-20: 暴力枚举执行流程图**
-![图 8-20: 暴力枚举执行流程图](assets/diagrams/fig-8-20.svg)
+**图 8-20: 描绘 Permutations 的内部状态与 next 推演**
+![图 8-20: 描绘 Permutations 的内部状态与 next 推演](assets/diagrams/fig-8-20.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1484,10 +1484,10 @@ calculateBestPlan()
 如图 8-27 所示，暴力枚举的代价分布说明了为什么表一多就必须换策略。
 
 如图 8-29 所示，头表的选择直接决定了中间结果的行数，对查询效率有数量级的影响：
-**图 8-27: 暴力枚举代价分布与搜索效率分析**
+**图 8-27: 对比 T1–T4 不同连接顺序的代价差异**
 
 
-![图 8-27: 暴力枚举代价分布与搜索效率分析](assets/diagrams/fig-8-27.svg)
+![图 8-27: 对比 T1–T4 不同连接顺序的代价差异](assets/diagrams/fig-8-27.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1540,9 +1540,9 @@ calculateBestPlan()
 
 ![图 8-28: 以 10 表连接为例，混合策略 `calculateBruteForceSome··` 的执行过程](assets/diagrams/fig-8-28.svg)
 
-**图 8-29: 头表选择对查询效率的影响 — 行传递量对比**
+**图 8-29: 演示 getMaxBruteForceFilters 的可行边界**
 
-![图 8-29: 头表选择对查询效率的影响 — 行传递量对比](assets/diagrams/fig-8-29.svg)
+![图 8-29: 演示 getMaxBruteForceFilters 的可行边界](assets/diagrams/fig-8-29.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1636,9 +1636,9 @@ calculateBestPlan()
 
 ![图 8-31: 遗传算法在搜索最优连接顺序时，解空间中的进化轨迹](assets/diagrams/fig-8-31.svg)
 
-**图 8-32: 暴力枚举 vs 混合策略搜索空间对比**
+**图 8-32: 追踪遗传算法在 8 表连接上的迭代轨迹**
 
-![图 8-32: 暴力枚举 vs 混合策略搜索空间对比](assets/diagrams/fig-8-32.svg)
+![图 8-32: 追踪遗传算法在 8 表连接上的迭代轨迹](assets/diagrams/fig-8-32.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -1747,8 +1747,8 @@ calculateBestPlan()
 
 如图 8-34 所示，遗传算法的收敛速度与最终效果：快但未必最优。
 
-**图 8-34: 遗传算法收敛速度与效果分析**
-![图 8-34: 遗传算法收敛速度与效果分析](assets/diagrams/fig-8-34.svg)
+**图 8-34: 拆解 shuffleTwo 与 shuffleAll 两个变异算子**
+![图 8-34: 拆解 shuffleTwo 与 shuffleAll 两个变异算子](assets/diagrams/fig-8-34.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2101,10 +2101,10 @@ public class PlanItem {
 
 如图 8-42 所示，H2 的代价模型通过复合乘法公式逐步累加各表的访问代价：
 
-**图 8-40: PlanItem 与 Plan、TableFilter 的关系**
+**图 8-40: 标注 Plan.calculateCost 里逐项求值**
 
 
-![图 8-40: PlanItem 与 Plan、TableFilter 的关系](assets/diagrams/fig-8-40.svg)
+![图 8-40: 标注 Plan.calculateCost 里逐项求值](assets/diagrams/fig-8-40.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2401,9 +2401,9 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 ![图 8-47: `calculateCost··` 中判定计划有效性的完整流程](assets/diagrams/fig-8-47.svg)
 
-**图 8-48: PlanItem 执行路径与代价分配**
+**图 8-48: 标注 calculateCost 循环里判定无效计划的位置**
 
-![图 8-48: PlanItem 执行路径与代价分配](assets/diagrams/fig-8-48.svg)
+![图 8-48: 标注 calculateCost 循环里判定无效计划的位置](assets/diagrams/fig-8-48.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2555,7 +2555,7 @@ PlanItem 是代价模型中粒度为单个表的数据结构。其递归结构�
 
 为当前表从所有候选索引中选出代价最低的一个：
 
-**图 8-50: 依赖关系与搜索空间缩减**
+**图 8-50: 拆解 getBestPlanItem 的掩码构建与选路**
 
 
 
@@ -2933,7 +2933,7 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 如图 8-59 所示，当索引包含了查询所需的所有列时，H2 可以使用索引覆盖扫描（Index-Only Scan），跳过表数据访问：
 
-**图 8-57: 索引选择决策流程**
+**图 8-57: 演示覆盖扫描免回表的一次查询**
 
 
 
@@ -3107,9 +3107,9 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ![图 8-61: 在多种查询条件下，不同索引的代价对比](assets/diagrams/fig-8-61.svg)
 
-**图 8-62: 索引掩码匹配效率分析**
+**图 8-62: 对比示例索引在不同查询条件上的代价**
 
-![图 8-62: 索引掩码匹配效率分析](assets/diagrams/fig-8-62.svg)
+![图 8-62: 对比示例索引在不同查询条件上的代价](assets/diagrams/fig-8-62.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3209,9 +3209,9 @@ WHERE T1.a = 10 AND T1.b > 5 AND T2.c = 'x'
 
 ![图 8-64: 索引覆盖扫描与普通索引访问的执行路径差异](assets/diagrams/fig-8-64.svg)
 
-**图 8-65: 索引代价选择案例分析**
+**图 8-65: 对比覆盖扫描与回表访问的 I/O 开销**
 
-![图 8-65: 索引代价选择案例分析](assets/diagrams/fig-8-65.svg)
+![图 8-65: 对比覆盖扫描与回表访问的 I/O 开销](assets/diagrams/fig-8-65.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3519,7 +3519,7 @@ TableFilter JOIN 链表结构与执行模型
 1. **Index Conditions** — 用于索引定位（start/end），在 `cursor.find()` 阶段使用
 2. **Filter Condition** — 索引无法处理的条件，在 `isOk()` 阶段逐行过滤
 
-**图 8-69: TableFilter JOIN 链表结构与执行模型**
+**图 8-69: 标注索引条件与过滤条件的分工**
 
 
 
@@ -3663,10 +3663,10 @@ TableFilter JOIN 链表结构与执行模型
 如图 8-72 所示，`TableFilter` 的完整生命周期状态机：从构造到 `next()` 迭代再到关闭。
 
 该图将 `TableFilter.next()`（`TableFilter.java:439`）的状态转移展开为完整的状态机模型。`BEFORE_FIRST` → `FOUND` → `AFTER_LAST` 是三个核心状态。三者分别对应游标的初始化、迭代和耗尽阶段。嵌套循环连接在 `FOUND` 状态下通过递归调用 `join.next()` 驱动内表迭代，而 `isOk(filterCondition)` 和 `isOk(joinCondition)` 在两个关键检查点执行条件过滤。
-**图 8-72: TableFilter 完整生命周期状态机**
+**图 8-72: 追踪正常扫描下 TableFilter 的状态推进**
 
 
-![图 8-72: TableFilter 完整生命周期状态机](assets/diagrams/fig-8-72.svg)
+![图 8-72: 追踪正常扫描下 TableFilter 的状态推进](assets/diagrams/fig-8-72.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3874,9 +3874,9 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-76: INNER JOIN 与 LEFT JOIN 在 TableFilter 处理路径上的差异](assets/diagrams/fig-8-76.svg)
 
-**图 8-77: Nested Loop Join 索引 vs 全表扫描代价对比**
+**图 8-77: 对比 INNER JOIN 与 LEFT JOIN 的分支路径**
 
-![图 8-77: Nested Loop Join 索引 vs 全表扫描代价对比](assets/diagrams/fig-8-77.svg)
+![图 8-77: 对比 INNER JOIN 与 LEFT JOIN 的分支路径](assets/diagrams/fig-8-77.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3948,10 +3948,10 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 
 `setNullRow()` 方法是 LEFT JOIN 实现的关键。当 `nestedJoin.next()` 返回 false 且 `joinOuter=true` 且 `foundOne=false` 时，`setNullRow()` 将当前 TableFilter 的行数据全部置为 NULL，但外层的 `currentSearchRow` 保持不变。这样返回给上层的结果行中，左表列包含真实值，右表列全是 NULL。
 
-**图 8-78: 内外连接处理路径对比**
+**图 8-78: 对比内连接与外连接的结果行示例**
 
 
-![图 8-78: 内外连接处理路径对比](assets/diagrams/fig-8-78.svg)
+![图 8-78: 对比内连接与外连接的结果行示例](assets/diagrams/fig-8-78.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -4000,7 +4000,7 @@ INNER JOIN 与 LEFT JOIN 在行保留策略上有本质区别。INNER JOIN 要�
 
 ### 8.6.1 索引设计原则
 
-**图 8-79: INNER JOIN vs LEFT JOIN 结果对比示例**
+**图 8-79: 演示等值与范围条件并存时的索引取舍**
 
 
 
@@ -4292,10 +4292,10 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 如图 8-85 所示，EXPLAIN 输出的结构逐段展开，注释字段的含义也一并说明。
 
-**图 8-85: EXPLAIN 输出结构分解 — 注释字段含义**
+**图 8-85: 描绘从慢查询出发的索引诊断决策树**
 
 
-![图 8-85: EXPLAIN 输出结构分解 — 注释字段含义](assets/diagrams/fig-8-85.svg)
+![图 8-85: 描绘从慢查询出发的索引诊断决策树](assets/diagrams/fig-8-85.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -4465,9 +4465,9 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 索引设计决策的树、表与验证，由这三张图共同展示：如图 8-89 所示，「索引设计完整决策树」；如图 8-91 所示，「索引设计决策速查表」；如图 8-90 所示，「通过 EXPLAIN 输出的注释解读 H2 的执行计划」。决策树按条件分支走到建与不建，速查表是同一棵树压成的表格。EXPLAIN 注释解读给出建完之后怎样从执行计划里验证这次设计。如图 8-89 所示。
 
 
-**图 8-89: 索引设计完整决策树**
+**图 8-89: 罗列查询模式与推荐索引策略的对应**
 
-![图 8-89: 索引设计完整决策树](assets/diagrams/fig-8-89.svg)
+![图 8-89: 罗列查询模式与推荐索引策略的对应](assets/diagrams/fig-8-89.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 ch8:8-89 -->
@@ -4514,9 +4514,9 @@ EXPLAIN SELECT t.name FROM test t WHERE t.name = 'John';
 
 ![图 8-90: 通过 EXPLAIN 输出的注释解读 H2 的执行计划](assets/diagrams/fig-8-90.svg)
 
-**图 8-91: 索引设计决策速查表**
+**图 8-91: 拆解 EXPLAIN 输出里的扫描方式与索引**
 
-![图 8-91: 索引设计决策速查表](assets/diagrams/fig-8-91.svg)
+![图 8-91: 拆解 EXPLAIN 输出里的扫描方式与索引](assets/diagrams/fig-8-91.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -4589,10 +4589,10 @@ EXPLAIN 输出解读
 如图 8-92 所示，执行计划解构成可读的树，每一层对应一次循环或一次索引查找。
 
 EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式为 `/* schema.table.INDEX */`（INDEX 为索引名），其中索引名指示了优化器选择的访问路径。`tableScan` 表示全表扫描，是优化器无法使用索引时的兜底策略。通过对比不同查询的 EXPLAIN 输出，可以快速定位索引设计中的问题——例如，预期使用索引但实际显示 `tableScan`，通常意味着索引列顺序与查询条件不匹配。
-**图 8-92: 执行计划可视化解构**
+**图 8-92: 标注 EXPLAIN 索引注释的几种含义**
 
 
-![图 8-92: 执行计划可视化解构](assets/diagrams/fig-8-92.svg)
+![图 8-92: 标注 EXPLAIN 索引注释的几种含义](assets/diagrams/fig-8-92.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -4705,10 +4705,10 @@ EXPLAIN 输出的注释部分是理解 H2 执行计划的关键。注释格式�
 如图 8-95 所示，优化器完整工作流与调优建议的总览。
 
 该图将查询执行的完整流程总结为四个阶段：解析、语义分析、优化和执行，并提供了优化器调优的实用清单。优化器调优的核心思想是"帮助优化器做出更好的选择"——通过合理创建索引、优化查询写法、使用 EXPLAIN 验证执行计划，将查询性能提升到最优。
-**图 8-95: 优化器完整工作流与调优总结**
+**图 8-95: 对比四种索引配置下同一查询的响应时间**
 
 
-![图 8-95: 优化器完整工作流与调优总结](assets/diagrams/fig-8-95.svg)
+![图 8-95: 对比四种索引配置下同一查询的响应时间](assets/diagrams/fig-8-95.svg)
 <!-- ascii-fallback -->
 
 ```text
