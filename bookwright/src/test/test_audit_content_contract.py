@@ -442,5 +442,54 @@ class CitationTest(unittest.TestCase):
         self.assertEqual(self.cc.main([]), 1)
 
 
+class CaptionChapterTest(unittest.TestCase):
+    """A caption's chapter number is the chapter of the file it sits in (rf-326 ①)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        names = [os.path.basename(path) for path in self.config.chapter_files()]
+        self.first = [name for name in names if "ch1" in name][0]
+        self.second = [name for name in names if "ch2" in name][0]
+
+    def chapter(self, name: str, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def figure(self, chapter: int, number: int, title: str) -> str:
+        return FIGURE.format(chapter=chapter, number=number, title=title, body="|──|")
+
+    def test_the_fixture_books_own_captions_are_clean(self):
+        self.assertEqual(self.cc.chapter_mismatch_problems(self.cc.figures()), [])
+
+    def test_a_caption_numbered_into_another_chapter_is_reported(self):
+        # the shape chapter ten had: its first figure numbered into chapter nine's series,
+        # so chapter nine read 1…4 in order and chapter ten read 1…1 — both sides green
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + self.figure(1, 2, "乙") + self.figure(1, 3, "丙"),
+        )
+        self.chapter(self.second, self.figure(1, 4, "丁") + self.figure(2, 1, "戊"))
+        report = self.cc.check()
+        self.assertEqual(report["order"], [])
+        found = report["chapter"]
+        self.assertEqual([(item["chapter"], item["number"]) for item in found], [(1, 4)])
+        self.assertIn(self.second, found[0]["detail"])
+
+    def test_a_lettered_appendix_caption_is_not_judged(self):
+        # an appendix figures itself A-1…: the letter is not part of any 1…N series, and
+        # the file's H1 number has nothing to say about it
+        self.chapter(
+            self.first,
+            self.figure(1, 1, "甲") + "**图 A-1: 乙**\n\n```text\n|──|\n```\n",
+        )
+        self.assertEqual(self.cc.chapter_mismatch_problems(self.cc.figures()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

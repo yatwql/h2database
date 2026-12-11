@@ -12,6 +12,10 @@ Rewritten: caption numbers, `图 C-N` references outside fences, the prose lead-
 fence (a line that *starts* with 「如图 C-N 所示」), and asset file names. Inside the art
 itself nothing changes — those numbers are part of the drawing.
 
+A caption's series is its file's, never its own (`chapters_by_file`): a caption that
+names a chapter its file does not carry joins no series, keeps the number it has, and is
+reported instead of rewritten — which chapter it was meant for is a decision.
+
 It lives here rather than only in `manuscript/renumber_figures.py` because two commands
 run it: that script, and `manuscript/diagram_assets.py --regenerate`, which must not leave
 a dangling `图 N-M` behind after it writes figures. A layer may not import its sibling, so
@@ -36,6 +40,29 @@ def manuscript_files() -> list[str]:
     return [path for path in _config.all_manuscript_files() if path.endswith(".md")]
 
 
+def chapters_by_file(files: list[str]) -> dict[str, list[int]]:
+    """Each file's chapter numbers: which series the captions in it may join.
+
+    The book's own table answers it (`book.toml [chapters]`): `numbering` is the H1
+    numbers a file owns, and a file that owns none continues a chapter another file
+    opened, which `coverage` names (`ch6-2`/`ch6-3` are chapter six, so one series runs
+    across the three). A file that carries neither - front matter, an appendix numbered
+    by letter - constrains nothing, and the callers read an empty list as "no series".
+
+    Why it is read here rather than taken from the caption: a caption's own chapter
+    number decides nothing. `图 9-40` written inside chapter ten's file is chapter ten's
+    figure that was numbered into chapter nine, and reading it as chapter nine's made the
+    wrong number look ordered from both sides.
+    """
+    numbering = _config.chapter_numbering()
+    coverage = _config.chapter_coverage()
+    out: dict[str, list[int]] = {}
+    for path in files:
+        name = os.path.basename(path)
+        out[path] = list(numbering.get(name) or coverage.get(name) or [])
+    return out
+
+
 def fence_mask(lines: list[str]) -> list[bool]:
     mask = [False] * len(lines)
     inside = False
@@ -57,21 +84,41 @@ def split_id(figure_id: str) -> tuple[int, int]:
     return int(chapter), int(number)
 
 
-def reading_order(files: list[str]) -> dict[tuple[int, int], int]:
-    """(chapter, old number) -> new number, in the order the captions appear."""
-    order: dict[int, list[int]] = {}
+def captions_in(text: str) -> list[tuple[int, int]]:
+    """The (chapter, number) of every caption outside a fence, in the order they appear.
+
+    An appendix id or a lettered variant is not part of a 1…N series and is left out.
+    """
+    found: list[tuple[int, int]] = []
     caption_re = _mdutil.figure_shapes()["caption"]
+    lines = text.split("\n")
+    mask = fence_mask(lines)
+    for index, line in enumerate(lines):
+        if mask[index]:
+            continue
+        match = caption_re.match(line.strip())
+        if not match:
+            continue
+        chapter, number = split_id(match.group(1))
+        if chapter >= 0:
+            found.append((chapter, number))
+    return found
+
+
+def reading_order(files: list[str]) -> dict[tuple[int, int], int]:
+    """(chapter, old number) -> new number, in the order the captions appear.
+
+    The series a caption joins is the one its file belongs to (`chapters_by_file`), not
+    the one its own number names. A caption naming a chapter its file does not carry
+    joins no series at all: which chapter it was meant for is a decision, not a mapping,
+    so it keeps the number it has and `verify()` reports it instead.
+    """
+    order: dict[int, list[int]] = {}
+    allowed = chapters_by_file(files)
     for path in files:
-        lines = _fsutil.read_lines(path)
-        mask = fence_mask(lines)
-        for index, line in enumerate(lines):
-            if mask[index]:
-                continue
-            match = caption_re.match(line.strip())
-            if not match:
-                continue
-            chapter, number = split_id(match.group(1))
-            if chapter < 0:
+        chapters = allowed.get(path) or []
+        for chapter, number in captions_in(_fsutil.read_text(path)):
+            if chapters and chapter not in chapters:
                 continue
             order.setdefault(chapter, []).append(number)
     mapping: dict[tuple[int, int], int] = {}
@@ -93,7 +140,9 @@ def rewrite(text: str, mapping: dict) -> tuple[str, dict]:
         if match and not mask[index]:
             chapter, old = split_id(match.group(1))
             if chapter >= 0:
-                new = mapping[(chapter, old)]
+                # absent from the plan = a caption whose chapter is not its file's:
+                # it keeps its number, and `verify()` is what reports it
+                new = mapping.get((chapter, old), old)
                 if new != old:
                     counts["captions"] += 1
                 line = line.replace(f"图 {match.group(1)}:", f"图 {chapter}-{new}:", 1)
@@ -157,27 +206,31 @@ def _image(match: re.Match, mapping: dict, counts: dict) -> str:
 
 
 def verify(rewritten: dict[str, str]) -> list[str]:
-    """Check the plan: every chapter reads 1…N and every reference resolves."""
+    """Check the plan: every chapter reads 1…N, every caption is numbered into its own
+    file's chapter, and every reference resolves."""
     problems: list[str] = []
     seen: dict[int, list[int]] = {}
-    caption_re = _mdutil.figure_shapes()["caption"]
-    reference_re = _mdutil.figure_shapes()["reference"]
-    for text in rewritten.values():
-        lines = text.split("\n")
-        mask = fence_mask(lines)
-        for index, line in enumerate(lines):
-            if mask[index]:
+    misnumbered: set[tuple[int, int]] = set()
+    allowed = chapters_by_file(list(rewritten))
+    for path, text in rewritten.items():
+        chapters = allowed.get(path) or []
+        for chapter, number in captions_in(text):
+            if chapters and chapter not in chapters:
+                misnumbered.add((chapter, number))
+                problems.append(
+                    f"{os.path.basename(path)}：图注 {chapter}-{number} 的章号不属于本文件"
+                    f"（第 {'/'.join(str(item) for item in chapters)} 章）"
+                )
                 continue
-            match = caption_re.match(line.strip())
-            if not match:
-                continue
-            chapter, number = split_id(match.group(1))
-            if chapter >= 0:
-                seen.setdefault(chapter, []).append(number)
+            seen.setdefault(chapter, []).append(number)
     for chapter, numbers in sorted(seen.items()):
         if numbers != list(range(1, len(numbers) + 1)):
             problems.append(f"第 {chapter} 章：图号仍不是 1…{len(numbers)}（{numbers[:6]}…）")
     known = {(chapter, number) for chapter, numbers in seen.items() for number in numbers}
+    # a caption that is only numbered into the wrong chapter is reported above; the
+    # reference to it is not a second, different defect
+    known |= misnumbered
+    reference_re = _mdutil.figure_shapes()["reference"]
     for path, text in rewritten.items():
         for match in reference_re.finditer(text):
             key = split_id(match.group(1))

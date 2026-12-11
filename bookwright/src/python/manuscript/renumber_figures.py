@@ -34,6 +34,8 @@ from lib.figurenumbers import (  # noqa: F401 - re-exported: this command's own 
     FENCE,
     IMAGE,
     LEAD_IN,
+    captions_in,
+    chapters_by_file,
     fence_mask,
     reading_order,
     rewrite,

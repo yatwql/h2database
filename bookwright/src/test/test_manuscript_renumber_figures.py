@@ -64,6 +64,52 @@ INTERLEAVED = """**图 1-1: 甲**
 """
 
 
+class ChapterOfFileTest(unittest.TestCase):
+    """A caption's series is its file's, from the book's chapter table (rf-326 ①)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.config = _fixture.load_module(self.root, "_config")
+        self.fignum = _fixture.load_module(self.root, "figurenumbers")
+
+    def files(self) -> list[str]:
+        return self.config.chapter_files()
+
+    def by_name(self, needle: str) -> str:
+        return [path for path in self.files() if needle in path][0]
+
+    def test_a_chapter_file_carries_the_numbers_the_book_gives_it(self):
+        allowed = self.fignum.chapters_by_file(self.files())
+        self.assertEqual(allowed[self.by_name("ch1")], [1])
+        self.assertEqual(allowed[self.by_name("ch2")], [2])
+
+    def test_front_matter_carries_no_chapter_and_constrains_nothing(self):
+        allowed = self.fignum.chapters_by_file(self.files())
+        self.assertEqual(allowed[self.by_name("cover.md")], [])
+
+    def test_a_file_that_owns_two_chapters_carries_both(self):
+        # some chapter pairs share one file (`ch1-2`, `ch11-12`): both series belong in it
+        with mock.patch.object(
+            self.fignum._config, "chapter_numbering", return_value={"ch1-test.md": [1, 6]}
+        ), mock.patch.object(self.fignum._config, "chapter_coverage", return_value={}):
+            allowed = self.fignum.chapters_by_file(self.files())
+        self.assertEqual(allowed[self.by_name("ch1")], [1, 6])
+
+    def test_a_continuation_file_inherits_the_chapter_it_continues(self):
+        # `ch6-2`/`ch6-3` own no H1 of their own: `coverage` names the chapter they extend,
+        # and their figures continue that chapter's series instead of starting over
+        with mock.patch.object(
+            self.fignum._config, "chapter_numbering", return_value={}
+        ), mock.patch.object(
+            self.fignum._config, "chapter_coverage", return_value={"ch2-test.md": [2]}
+        ):
+            allowed = self.fignum.chapters_by_file(self.files())
+        self.assertEqual(allowed[self.by_name("ch2")], [2])
+        self.assertEqual(allowed[self.by_name("ch1")], [])
+
+
 class RenumberTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -159,6 +205,29 @@ class RenumberTest(unittest.TestCase):
         self.assertFalse(report["verified"])
         self.assertTrue(any("1-2" in problem for problem in report["problems"]), report)
         self.assertEqual(self.read(), before)
+
+    def test_a_caption_numbered_into_another_chapter_is_refused_not_rewritten(self):
+        # the shape chapter ten had: its first figure numbered 9-40. Grouping by the
+        # caption's own chapter read chapter nine as 1…40 — in order — and made that
+        # caption into chapter nine's second figure, another chapter's series deciding
+        # this file's numbers. Which chapter it was meant for is a decision, so the plan
+        # reports it and writes nothing.
+        self.write("**图 1-1: 甲**\n\n```text\n┌─┐\n└─┘\n```\n\n如图 1-1 所示，甲。\n")
+        second = [path for path in self.config.chapter_files() if "ch2" in path][0]
+        body = (
+            "**图 1-40: 乙**\n\n```text\n┌─┐\n└─┘\n```\n\n"
+            "**图 2-1: 丙**\n\n```text\n┌─┐\n└─┘\n```\n"
+        )
+        with open(second, "w", encoding="utf-8") as handle:
+            handle.write(body)
+        report = self.mod.plan(write=True)
+        self.assertFalse(report["verified"], report["problems"])
+        self.assertTrue(
+            any("1-40" in problem and "2 章" in problem for problem in report["problems"]),
+            report["problems"],
+        )
+        with open(second, encoding="utf-8") as handle:
+            self.assertIn("图 1-40", handle.read())
 
     def test_a_lettered_variant_is_not_part_of_the_sequence(self):
         body = (
