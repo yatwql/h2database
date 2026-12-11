@@ -1018,8 +1018,8 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 `v_new`。CAS 失败时进入 §10.5.3 的三级退避（spin-wait → yield →
 synchronized wait）。
 
-如图 A-11 所示，写者线程 W、读者线程 R 与 BackgroundWriter 线程 B
-在同一时间轴上的动作可以被精确刻画：R 在 W 完成 CAS 之前读取看到旧根，
+下面这条时间轴把写者线程 W、读者线程 R 与 BackgroundWriter 线程 B
+的动作串起来：R 在 W 完成 CAS 之前读取看到旧根，
 之后立刻看到新根；B 在 R/W 之间的任意时刻被唤醒，但它读取的是
 "某个时刻的根快照"，并把对应的页落到 Chunk 中（详见 §A.2.7 与 §9.5
 后台写入线程）。
@@ -1060,13 +1060,17 @@ synchronized wait）。
                                             t4 = 可见性翻转 (CAS 成功)
                                             t6 = 持久性边界 (Chunk + Header)
 ```
-**图 A-11: 对比 CAS 提交前后的可见性翻转时刻**
 
-![图 A-11: 对比 CAS 提交前后的可见性翻转时刻](assets/diagrams/fig-A-11.svg)
+把 B 那条泳道单独展开，就是后台写入线程每醒一次要走的判定与落盘路径，
+如图 A-11 所示。
+
+**图 A-11: 拆解后台写入线程每醒一次的判定与落盘步骤**
+
+![图 A-11: 拆解后台写入线程每醒一次的判定与落盘步骤](assets/diagrams/fig-A-11.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-11 -->
-<!-- 示意：CAS 提交前后事务可见性翻转的时刻对照 -->
+<!-- 示意：后台写入线程每次 tick 的判定与落盘路径 -->
    BackgroundWriterThread tick:
    ┌──────────────────────────────────────────────────────┐
    │  hasUnsavedChanges()?                                │
