@@ -313,7 +313,7 @@ def save_box_baseline(counts: dict[str, int]) -> str:
         box_baseline_path(),
         {"files": dict(sorted(counts.items()))},
         note="Accepted box-drawing warnings per file. A count may fall, never rise.",
-        gate="readability",
+        gate="readability.warnings",
         kind="counts",
         keyed_by="manuscript-path",
     )
@@ -368,7 +368,7 @@ def save_alignment_baseline(counts: dict[str, int]) -> str:
             "Accepted rows whose wall does not stand on the column their box's top edge "
             "claims, per manuscript file. A count may fall, never rise."
         ),
-        gate="readability",
+        gate="readability.edge_alignment",
         kind="counts",
         keyed_by="manuscript-path",
     )

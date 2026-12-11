@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "gate": "readability",
+  "gate": "readability.edge_alignment",
   "kind": "counts",
   "keyed_by": "manuscript-path",
   "updated": "2026-12-11",

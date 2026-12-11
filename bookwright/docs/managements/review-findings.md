@@ -4,7 +4,7 @@
 > 版本：v0.8-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 297`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 298`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项（**rf-294**、**rf-296**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 3 项（**rf-294**、**rf-296**、**rf-297**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -50,6 +50,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-294 | **基线文件之间有两处同名歧义，同一量还有两套判法**：`gate` 字段被两个文件共用——`readability` → `readability.json`（框闭合）与 `box-alignment.json`（墙列），`content_contract` → `figure-refs.json` 与 `figure-citations.json`；交付页数与体积则同时被 `content-volume`（下限比例）与 `stability`（±容差带）判，涨页在一处被接受、在另一处可能出带 | ① `gate` 字段改成 `gate.reading`（`readability.edge_alignment`／`readability.warnings`、`content_contract.figure_refs`／`figure_citations`），`manuscript/baselines.py --check` 断言 `(gate, reading)` 唯一，且 `KNOWN` 点名的读者真的读这个文件；② `--check` 增「重叠报告」：同一个量被两个文件记录时列出两个文件与各自方向，只报不判红（冗余可见，但不合并棘轮）；③ 注册表合一（原 `rf-295` 的第三项并入本项，`baselines.py` 只动一次）：`base.json [baselines]` 标为「旧文件名回退表」，`--check` 增断言——目录里每个基线文件必须在 `KNOWN` 里、`KNOWN` 点名的读者必须存在，只在一边出现即报 | 依据：`baselines/*.json` 的 `gate` 字段统计（两处重复）；`content-volume.delivered` 与 `stability.artifacts` 的页数/字节读数；`manuscript/baselines.py` 的 `KNOWN` 按文件名映射，故今天不报错 | 待处理 |
 
 | rf-296 | **六张图的图体画的是别节的内容**：`A-18`（图注与 §A.3.6 都说 layoutMap 回填，围栏是 A.3.7 的恢复时序）、`A-19`（图注说未完成事务回滚，围栏是 A.3.8 的 FreeSpaceBitSet 重算）、`5-30`（在 §5.6.3 ROLLBACK，图画的是 §5.7 的压缩触发）、`6-78`（在 §6.8.8 优缺点，图画的是 §6.8.2 的选策略流程）、`7-10`（在 §7.1.4 JDBC 分层，图画的是 §7.1.5 的锁等待时序）、`7-43`（在 §7.3.6 DDL 缓存失效，图画的是 §7.4.1 的 CommandContainer 结构） | 逐张按所在小节重画，或把图搬到它真正讲的那一节并让引用跟着走；`rf-283` 只改图注，这六张改的是图 | 依据：`rf-283` 的逐张定锚报告（图注、`owned_fence` 返回的围栏、小节标题、`如图 X 所示` 句四者对照） | 待处理 |
+| rf-297 | **断言的假阳性词表跟着书走，而不是跟着语言走**：`claims.false_positives`（`从不同`／`不一定`／`必然性`／`唯一性`／`不一致`）是**中文**的特性——中文不用空格，`从不`是`从不同层面`的子串，所以必须掩掉这类复合词；它现在放在 `data/config/style.json`（书配置），于是换一本英文书要么继承一张用不上的中文词表，要么由作者自己发现「我这本书的假阳性在哪儿」并重写一遍 | 把词表移进语言包（`data/language/<code>.json` 的 `[style]` 或新增 `[claims]` 段），`audit/claims.py` 的 `false_positives()` 改为读语言包、书配置只作覆盖；出厂 `_defaults/style.json` 不带任何语言的词表（`plan-4` 的第二语种落地时正好受益）。验收：中文书的断言读数不变（现存 11 条基线不增不减），一个英文夹具书用空词表也能通过，书里再写 `[claims] false_positives` 仍可覆盖 | 依据：`audit/claims.py:139-142` 读 `style_policy.claims.false_positives`；`data/language/zh.json` 只有 `sections`／`terms`／`figures`／`style`／`prompts` 五段，没有断言相关项 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 

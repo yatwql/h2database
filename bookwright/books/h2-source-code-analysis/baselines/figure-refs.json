@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "gate": "content_contract",
+  "gate": "content_contract.figure_refs",
   "kind": "counts",
   "keyed_by": "manuscript-path",
   "updated": "2026-12-09",

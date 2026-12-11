@@ -133,6 +133,11 @@ def save_at(
     `gate`/`kind`/`keyed_by` describe the file rather than the findings: which gate owns
     it, what shape it stores, and what a key means. A counts or records baseline passes
     its own body through the same writer, so the directory has one format to read.
+
+    A gate that keeps two readings names them: `readability.warnings` for the file with
+    the box-closure counts and `readability.edge_alignment` for the one with the wall
+    columns. The dotted form is what `split_gate` reads, and it is what keeps two files
+    of one gate apart.
     """
     _fsutil.ensure_dir(path)
     body = {
@@ -149,6 +154,17 @@ def save_at(
     body.update({key: value for key, value in payload.items() if key not in skip})
     _fsutil.dump_json(path, body)
     return path
+
+
+def split_gate(payload: dict) -> tuple[str, str]:
+    """(gate, reading) from a baseline's recorded identity.
+
+    One gate can keep two files with two readings; the `gate` field is dotted to say
+    which reading a file holds, so a bare name means a gate with a single reading and
+    an empty field means a writer that names no gate at all.
+    """
+    gate, _dot, reading = str(payload.get("gate") or "").partition(".")
+    return gate, reading
 
 
 def kind_of(payload: dict) -> str:

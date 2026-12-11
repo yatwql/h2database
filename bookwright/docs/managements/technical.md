@@ -227,6 +227,8 @@
   一律经这个读取方解析，不再自己拼 `docs/`——拼一次就等于多一个「文档在哪」的答案。
 - 归档与报告：`base.json [archive]` 的 `dir`、`retention_days`（默认 45 天，读 `archive.settings()`）；
   `base.json [reports]` 的 `dir`、`retention_days`（默认 30 天，读 `test_report.settings()`）。
+
+临时目录的保留期：`base.json [tmp]` 的 `retention_days`（缺省取 `[archive].retention_days`，读 `lib/_fsutil.tmp_retention_days()`）。构建开始时由 `_run_steps` 调 `expire_scratch()` 清 `books/<书标识>/tmp/` 与树级 `data/tmp/`：只删普通文件与本次清空的目录，`dist/`／`state/`／手稿／`cache/` 不在其列，符号链接不跟随；`weld` 这类按摘要复用的缓存在读取时续命，避免删掉还在用的条目。
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
   后者还有一层棘轮——`books/<书标识>/baselines/cjk-spacing.json` 按版记「已接受值」，上限取两者中更紧的一条，`--record-cjk` 重记，记录值高于配置上限时拒绝写入；记录值之上还留一条噪声带 `pdf_cjk_spacing_tolerance`（绝对份额），因为该比值是对整份文件的读数，分页重排本身就会挪动它，带内只标注「噪聲帶內」不判红。
@@ -649,6 +651,14 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 ```
 
 这条分界的用处只有一个：删 `dist/` 与 `books/<书标识>/cache/` 永远是安全的；动 `books/<书标识>/baselines/` 必须有人署名。
+
+信封里的 `gate` 是这道基线属于哪道门禁。一道门禁有两个读数时写 `gate.reading`：
+`readability.warnings`（框闭合告警）与 `readability.edge_alignment`（墙列）是两个文件，
+`content_contract.figure_refs` 与 `content_contract.figure_citations` 也是；`(gate, reading)` 在
+目录里唯一，由 `manuscript/baselines.py --check` 断言。同一个量被两个文件记录且方向不同
+（交付页数与字节：`content-volume` 判下限、`stability` 判容差带）时不合并——下限只该单向、
+容差带只该对称——`--check` 只把它列出来，不判红。文件名与门禁名不同的几个走
+`base.json [baselines]` 那张旧文件名回退表，表里没有的门禁回落 `<门禁名>.json`。
 
 体积基线的严格度由 `base.json [toolchain] content_profile` 决定：`baseline` 严格、
 `rewrite` 严格但允许评审后重设、`cold-start` 仅提示（尚无存量可保护）。

@@ -303,7 +303,8 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
   "toolchain": {"coverage_fail_under": 90, "pdf_max_mb": 12, "epub_max_mb": 10},
   "logging": {"level": "INFO", "dir": "logs", "retention_days": 14},
   "archive": {"dir": "data/archive", "retention_days": 45},
-  "reports": {"dir": "test-reports", "retention_days": 30}
+  "reports": {"dir": "test-reports", "retention_days": 30},
+  "tmp": {"retention_days": 45}
 }
 ```
 
@@ -340,8 +341,9 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `archive.retention_days` | `45` | 归档保留天数 |
 | `reports.dir` | `test-reports` | 测试报告目录（`test_report.py run` 写） |
 | `reports.retention_days` | `30` | 报告保留天数 |
+| `tmp.retention_days` | `45` | 临时目录里的文件保留天数：`books/<书标识>/tmp/` 与树级 `data/tmp/`，构建开始时按 mtime 清；缺省取 `archive.retention_days` |
 
-这三类目录只进不出、不参与构建，全部不入库。
+这三类目录只进不出、不参与构建，全部不入库。`tmp` 相反：它是草稿区，随时可清空，按上面的窗口按龄删除，不删 `dist/`、`state/`、手稿与 `cache/`，也不跟随符号链接；判据与实现见 `technical.md` §「临时目录的保留期」。
 
 ### 2.4 `[toolchain]` 门禁阈值与预算
 

@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Inventory the accepted-state baselines: what each one records, and whether it is stale.
 
-`data/baselines/` holds eleven files written by different gates over two years of
-iterations, in three shapes (`accepted` lists, per-file counts, and two one-off
-structures). Reading the directory told you nothing about which gate owns a file or
-whether it still means anything, so this command answers that in one table:
+A book's `baselines/` holds the files its gates write, in three shapes (`accepted` lists,
+per-file counts, and measured records). Reading the directory told you nothing about
+which gate owns a file or whether it still means anything, so this command answers that
+in one table:
 
-    文件 / 形态 / 条数 / 更新 / 记录什么
+    文件 / 形态 / 条数 / 更新 / 门禁 / 记录什么
+
+`--check` asks the questions the table cannot: does the recorded `(gate, reading)` pair
+name one file or two, does the reader a row names still exist and still read the file,
+and are the directory and the registry the same set. It also prints the quantities two
+files record with opposite directions: visible, never failed, because each of those
+ratchets answers a question the other cannot.
 
 It is read-only: nothing here writes a baseline, because a baseline changes only through
 its own gate's `--update-baseline` after review.
@@ -14,7 +20,8 @@ its own gate's `--update-baseline` after review.
 Usage:
   python baselines.py            table for humans
   python baselines.py --json     the same rows, machine-readable
-  python baselines.py --check    non-zero when a baseline is empty, unreadable or unowned
+  python baselines.py --check    non-zero when a baseline is empty, unreadable,
+                                 unowned, duplicated, or its reader is gone
 
 Exit codes: 0 ok, 1 --check found something worth fixing, 2 bad usage.
 """
@@ -96,10 +103,6 @@ KNOWN = {
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),
     "readability.json": ("audit/readability.py", "框线闭合告警的每文件计数"),
     "source-symbols.json": ("audit/source_refs.py", "承认的符号漂移（Class.method 断言）"),
-    "order.json": (
-        "src/test/test_isolation.py",
-        "测试顺序依赖棘轮：记录会复现的用例，空表即当前没有",
-    ),
     "style-rules.json": ("audit/style_rules.py", "文风规则存量违规（术语、间距、标点）"),
     "test-redundancy.json": (
         "audit/test_redundancy.py",
@@ -158,15 +161,21 @@ def _count(payload: dict, shape: str) -> int | None:
     return None
 
 
+def _is_legacy(name: str) -> bool:
+    """A filename from before the envelope: the file was renamed, so a row may outlive it."""
+    return name.endswith("-findings.json") or name.endswith("-baseline.json")
+
+
 def _row(name: str, folder: str) -> dict:
     """One file's row, whether it loads or not: a broken baseline is reported, not fatal."""
     owner, purpose = KNOWN.get(name, ("?", "未登记的基线文件"))
-    legacy = name.endswith("-findings.json") or name.endswith("-baseline.json")
     row = {
         "file": name,
         "owner": owner,
         "purpose": purpose,
-        "legacy": legacy,
+        "legacy": _is_legacy(name),
+        "gate": "",
+        "reading": "",
         "shape": "unknown",
         "count": None,
         "updated": "?",
@@ -178,8 +187,11 @@ def _row(name: str, folder: str) -> dict:
         row["problem"] = f"无法读取：{exc}"
         return row
     shape = _baseline.kind_of(payload) if name in KNOWN else "unknown"
+    gate, reading = _baseline.split_gate(payload)
     row.update(
         {
+            "gate": gate,
+            "reading": reading,
             "shape": shape,
             "count": _count(payload, shape),
             "updated": _stamp(payload.get("updated") or payload.get("review")),
@@ -195,10 +207,12 @@ def _row(name: str, folder: str) -> dict:
 # that book's correct reading, not a ledger somebody forgot to fill.
 EMPTY_IS_CLEAN = {
     "coverage.json",
-    "order.json",
     "source-symbols.json",
     "test-redundancy.json",
     "figure-wide.json",
+    # a placeholder stock that a reviewed pass emptied to zero: the empty map is the
+    # ratchet saying "none left", and any new one rises against it
+    "placeholders.json",
 }
 
 
@@ -227,6 +241,184 @@ def problems(rows_: list[dict]) -> list[str]:
     return found
 
 
+def _identity(gate: str, reading: str) -> str:
+    """How a recorded identity reads in a message: dotted when it names a reading."""
+    return f"{gate}.{reading}" if reading else gate
+
+
+def reading_problems(rows_: list[dict]) -> list[str]:
+    """Two files claiming the same (gate, reading): the field stops telling them apart.
+
+    One gate may keep two readings, and then it says which in the `gate` field
+    (`readability.warnings`, `readability.edge_alignment`). Two files recording the
+    same pair are indistinguishable: a reviewer reading a diff cannot say which
+    measurement moved.
+    """
+    seen: dict[tuple[str, str], str] = {}
+    found: list[str] = []
+    for row in rows_:
+        if row.get("problem"):
+            continue
+        identity = (row.get("gate") or "", row.get("reading") or "")
+        if not identity[0]:
+            # no gate recorded: nothing to collide with. Whether a file should name
+            # one is a different question from whether a reading is claimed twice.
+            continue
+        name = row["file"]
+        if identity in seen:
+            found.append(
+                f"{name}: 与 {seen[identity]} 共用读数 {_identity(*identity)}；"
+                "同一门禁的两个读数要写成 gate.reading 才分得开"
+            )
+            continue
+        seen[identity] = name
+    return found
+
+
+# A row's owner is a path from the toolchain's Python tree (`audit/captions.py`) or from
+# the toolchain root (`src/test/...`); `make.py cover` names a subcommand of the entry
+# point. Anchored on this file rather than on the book: the readers are the toolchain's
+# own scripts, and a book root carries no `src/` of its own.
+PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+READER_ROOTS = (PY_ROOT, os.path.dirname(os.path.dirname(PY_ROOT)))
+
+
+def configured_files() -> dict[str, str]:
+    """`base.json [baselines]`: the legacy fallback half of the filename map.
+
+    Read per call: the table belongs to the active book, and a row that survives a
+    book switch would point the check at another book's files.
+    """
+    return {
+        str(key): str(value) for key, value in (_config.BASE_POLICY.get("baselines") or {}).items()
+    }
+
+
+def reader_path(owner: str) -> str | None:
+    """Absolute path of the module a KNOWN row names, or None when it is gone."""
+    rel = owner.split()[0]
+    for root in READER_ROOTS:
+        candidate = os.path.join(root, rel)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def reader_names(filename: str) -> set[str]:
+    """How a reader's source spells the baseline it opens.
+
+    The filename, its stem in either word style, and every `[baselines]` key that maps
+    to it: a gate whose filename and gate key differ (`source_symbol` →
+    `source-symbols.json`) resolves the file through that table, so the key is the
+    name its own source uses.
+    """
+    stem = filename[: -len(".json")] if filename.endswith(".json") else filename
+    names = {filename, stem, stem.replace("-", "_"), stem.replace("_", "-")}
+    names |= {
+        key for key, value in configured_files().items() if os.path.basename(value) == filename
+    }
+    return names
+
+
+def reader_problems() -> list[str]:
+    """A row whose reader is gone, or which the reader's own code never names.
+
+    The row's sentence about what a file records is not evidence that anything reads
+    it: what is checked is the code path the row names — the module exists and its
+    source talks about this baseline.
+    """
+    found: list[str] = []
+    for name, (owner, _purpose) in sorted(KNOWN.items()):
+        path = reader_path(owner)
+        if path is None:
+            found.append(f"{name}: KNOWN 点名的读者 {owner} 不存在")
+            continue
+        try:
+            source = _fsutil.read_text(path)
+        except OSError as exc:
+            found.append(f"{name}: 读不出 {owner} 的源码（{exc}）")
+            continue
+        names = reader_names(name)
+        if not any(token in source for token in names):
+            found.append(
+                f"{name}: {owner} 并不读它（源码里没有 {' / '.join(sorted(names))} 任一写法）"
+            )
+    return found
+
+
+def catalog_problems(folder: str) -> list[str]:
+    """The directory and KNOWN must name the same set: one side alone is a blind spot."""
+    found: list[str] = []
+    try:
+        present = {name for name in os.listdir(folder) if name.endswith(".json")}
+    except FileNotFoundError:
+        present = set()
+    for name in sorted(present - set(KNOWN)):
+        found.append(f"{name}: 在 baselines/ 里但 KNOWN 没登记，没人知道它属于哪道门禁")
+    for name in sorted(set(KNOWN) - present):
+        if _is_legacy(name):
+            continue
+        found.append(f"{name}: KNOWN 登记了，但 baselines/ 里没有这个文件")
+    return found
+
+
+def fallback_problems(folder: str) -> list[str]:
+    """`base.json [baselines]` entries whose file is gone: a fallback naming nothing.
+
+    The table is a legacy filename fallback: a gate whose baseline filename differs
+    from its own name resolves through it, and a gate missing from it falls back to
+    `<gate>.json`. A row pointing at a file nobody keeps is dead — that gate would
+    record into a file the inventory has never seen.
+    """
+    found: list[str] = []
+    for key, filename in sorted(configured_files().items()):
+        if key.startswith("_"):
+            continue
+        leaf = os.path.basename(filename)
+        if not os.path.isfile(os.path.join(folder, leaf)):
+            found.append(
+                f"base.json [baselines].{key} = {filename}: 回退表指向的文件不在 baselines/ 里"
+            )
+    return found
+
+
+# One quantity, two files, two directions. Reported, never failed: each ratchet answers
+# a different question, and either merge loses the other question's answer.
+OVERLAPS = (
+    {
+        "quantity": "交付 PDF 的页数与字节（EPUB 字节同样）",
+        "sides": (
+            (
+                "content-volume.json",
+                "delivered.pdf_pages / delivered.pdf_bytes",
+                "下限：低于基线 × pdf_page_ratio（0.90）、epub_size_ratio（0.85）才失败，只判变小",
+            ),
+            (
+                "stability.json",
+                "artifacts.pdf.pages / artifacts.pdf.bytes",
+                "容差带：偏离基线页面 ±3%、字节 ±8% 即失败，涨跌都判",
+            ),
+        ),
+        "why": (
+            "下限问的是「书有没有比读者被承诺的短」，所以只该单向；容差带问的是"
+            "「这次构建的产物形状有没有动」，所以只该对称。合并必然丢掉一面："
+            "留下限就看不见涨页，留容差带就把一次评审过的增补判成失败。"
+        ),
+    },
+)
+
+
+def overlap_lines() -> list[str]:
+    """The quantities two files record with different directions: visible, not failed."""
+    lines: list[str] = []
+    for item in OVERLAPS:
+        lines.append(f"  OVERLAP {item['quantity']}")
+        for name, path, direction in item["sides"]:
+            lines.append(f"    {name}: {path} — {direction}")
+        lines.append(f"    不合并：{item['why']}")
+    return lines
+
+
 def render(rows_: list[dict]) -> str:
     header = ("文件", "形态", "条数", "更新", "门禁", "记录什么")
     cells = [
@@ -253,7 +445,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="machine-readable rows")
     parser.add_argument(
-        "--check", action="store_true", help="fail on an empty, unreadable or unowned baseline"
+        "--check",
+        action="store_true",
+        help="fail on an empty, unreadable, unowned or duplicated baseline "
+        "and on a registry that no longer matches the directory",
     )
     args = parser.parse_args(argv)
     rows_ = rows()
@@ -266,7 +461,16 @@ def main(argv: list[str] | None = None) -> int:
     print(render(rows_))
     if not args.check:
         return 0
-    found = problems(rows_)
+    folder = baseline_dir()
+    for line in overlap_lines():
+        print(line)
+    found = (
+        problems(rows_)
+        + reading_problems(rows_)
+        + reader_problems()
+        + catalog_problems(folder)
+        + fallback_problems(folder)
+    )
     for problem in found:
         print(f"  PROBLEM {problem}")
     return 1 if found else 0

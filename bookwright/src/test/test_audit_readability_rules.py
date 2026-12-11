@@ -230,7 +230,7 @@ class ReadabilityRulesTest(unittest.TestCase):
         self.mod.save_box_baseline({"ch1-test.md": 4})
         with open(self._box_path(), encoding="utf-8") as fh:
             payload = json.load(fh)
-        self.assertEqual(payload["gate"], "readability")
+        self.assertEqual(payload["gate"], "readability.warnings")
         self.assertEqual(payload["kind"], "counts")
         self.assertEqual(payload["keyed_by"], "manuscript-path")
 

@@ -26,7 +26,8 @@
     "source_symbol": "source-symbols.json",
     "style_rules": "style-rules.json",
     "claims": "claims.json",
-    "comprehension": "comprehension.json"
+    "comprehension": "comprehension.json",
+    "_note": "Legacy filename fallback: only gates whose baseline filename differs from the gate's own name are listed, as gate key -> file name (`lib/_baseline.py path_for`). A gate missing here falls back to `<gate>.json` beside the others. A row whose file no longer exists is dead and `manuscript/baselines.py --check` reports it."
   },
   "toolchain": {
     "coverage_fail_under": 90,
