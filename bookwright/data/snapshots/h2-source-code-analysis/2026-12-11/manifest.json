@@ -1,0 +1,65 @@
+{
+  "label": "2026-12-11",
+  "date": "2026-12-11",
+  "source_archive": "dist",
+  "archive_sha256": "",
+  "edition": "",
+  "identity": {
+    "book": {
+      "slug": "h2-source-code-analysis",
+      "version": "6.6",
+      "edition": ""
+    },
+    "source": {
+      "roots": [
+        {
+          "label": "main",
+          "path": "../h2/src/main",
+          "version": "2.5.259-SNAPSHOT"
+        }
+      ],
+      "version": "2.5.259-SNAPSHOT"
+    },
+    "tool": {
+      "version": "0.8-dev",
+      "config": "8384d4012960"
+    },
+    "language": "zh"
+  },
+  "files": {
+    "h2-source-code-analysis-print.pdf": {
+      "sha256": "9b0cae114d8bd65e01b5e05c62395707279bc9d934168dcdec6d048cf94acb6a",
+      "bytes": 6418399
+    },
+    "h2-source-code-analysis.epub": {
+      "sha256": "a1ae6104c5c97f582a9ba2efc597718a9d4c86cf047d3e9ae3ba3ae70981a5f8",
+      "bytes": 746075
+    },
+    "h2-source-code-analysis.html": {
+      "sha256": "05620e70af694cb399b20fdec50c0c686a5442528feb3ed42b011b1d730f00ae",
+      "bytes": 3060107
+    },
+    "h2-source-code-analysis.md": {
+      "sha256": "544cba267903f5ca0ff24bcdb5d027a45bc3a87d0ce6cefc147a01045ac7e303",
+      "bytes": 2631606
+    },
+    "h2-source-code-analysis.pdf": {
+      "sha256": "ab91e3a74936e9fce6ec7678e6d191407496cc040d280a4dadae0529f774b82f",
+      "bytes": 6832669
+    }
+  },
+  "totals": {
+    "files": 5,
+    "bytes": 19688856,
+    "lines": 0
+  },
+  "kind": "artifacts",
+  "companions": [
+    "2026-12-11-manuscript"
+  ],
+  "batch": {
+    "id": "e37878554e10",
+    "manuscript_sha256": "429c9f3eff7e1fb11b2a6f0872c7e57c023ef6cd90af2960b43bc31de563b5a0",
+    "merged_sha256": "544cba267903f5ca0ff24bcdb5d027a45bc3a87d0ce6cefc147a01045ac7e303"
+  }
+}
