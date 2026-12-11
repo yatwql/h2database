@@ -333,10 +333,6 @@
     "file": "ch9-10-persistence-locking.md"
    },
    {
-    "figure": "9-18",
-    "file": "ch9-10-persistence-locking.md"
-   },
-   {
     "figure": "9-19",
     "file": "ch9-10-persistence-locking.md"
    },
@@ -640,6 +636,10 @@
    },
    {
     "figure": "9-17",
+    "file": "ch9-10-persistence-locking.md"
+   },
+   {
+    "figure": "9-18",
     "file": "ch9-10-persistence-locking.md"
    },
    {
