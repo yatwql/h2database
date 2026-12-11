@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 8 项：P3 3 项（**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化、**plan-58** 写前校验）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P3 1 项（**plan-56** 图的三句话从图体派生）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -46,33 +46,6 @@
 **前置**：无（`rf-283` 的检查侧已落地，`rf-290` 的第三条比较是它的反面校验）。
 
 **事实位**：`docs/plan/caption-topic/`、`manuscript/figures.py`、`manuscript/diagram_assets.py`、`audit/captions.py`、`audit/figure_clusters.py`。
-
-#### `plan-57` 批量文字改写工具化：把一次性驱动变成具名命令
-**算力**：轻（工具链）——`manuscript/` 下几个具名命令；存量是 `data/tmp/` 里那批用完就丢的脚本。
-**状态**：待办。
-
-**现状**：`data/tmp/` 里有 **176** 个一次性脚本，144 小时内 22 个提交自己就说着 driver／script／pass／sweep——拆句、裸引用改句、图注与引用句重写、模板围栏定位，每换一章重写一次驱动。框线列对齐那一条已由 `plan-55` 单独立项，本项只管其余几类。
-
-**动作**：把出现三次以上的改写形状各提升为 `manuscript/` 下的具名命令，带 `--check`／`--write`／`--chapter`，每条命令自带「改完必须重跑哪几道门禁」；第一批（出现在 ≥3 章的）：按小节拆长句、把裸引用改成一句引用句、按图体的声明行重写图注、定位「本节速览」这类占位围栏。
-
-**验收**：上述四种形状各有一条命令；同一种改写不再需要新脚本（`data/tmp` 里同类脚本数不再增长）；`--write` 后 `git diff -w` 只包含预期改动；每条命令声明的门禁集合与 `make.py check` 的步骤名一致。
-**前置**：无。
-
-**事实位**：`docs/plan/bulk-rewrites/`、`src/python/manuscript/`、`data/tmp/`（存量脚本）。
-
-#### `plan-58` 写前校验：把「写完再被门禁抓」搬成「写不进去」
-**算力**：中（工具链）——一个落盘入口 + 四类形状判据前移；存量由 `plan-57` 的 codemod 清。
-**状态**：待办。
-
-**现状**：`lib/figurenames.py` 在写图之前校验图里点名的成员，是唯一一处「写前判形状」；其余（图注与图体同指、单表行数、相邻标点、占位模板、引用句与图号）都只在门禁里事后判，改错一次要等一次 check。近 180 小时的手稿改动里，占位模板、图注错锚、断句残迹、同题双图四类反复出现，都是可在写的那一刻拒掉的形状。
-
-**动作**：① 先做 180 小时盘点（`git log --since="180 hours ago" -- books/<书标识>/manuscript` 按提交主题归类，每类给出「生成侧／写前校验／门禁／无需」的落点）；② `manuscript/` 增统一写入口 `write_checked(path, text, checks)`，形状判据以 `(name, predicate)` 注册，不通过则不写并返回原因与行号；③ 首批前移四类——图注与图体同指（`captions` 的 TOPIC）、单表行数（`max_table_rows`）、相邻标点（`PUNCT`）、占位模板（`placeholders` 的结构指纹），谓词取自现有门禁，不复制实现；④ `core/draft_paragraph` 的事实契约升级：段落必须带事实包里的符号或 `file:line`，否则丢弃并记录。
-
-**验收**：落盘入口至少被四处调用（四类各一）；四类里任一形状被写进去时失败并给出行号与原因，用例覆盖拒绝与放行两向且写前谓词与门禁读数在同一夹具上一致；事实契约有用例证明「无符号、无坐标的段落被丢弃」；180 小时盘点表落在 `docs/plan/write-checks/design.md` 且每类都有落点结论；`script_contract`／`check_architecture`／`check-book.sh`（含 build）绿。
-
-**前置**：无。
-
-**事实位**：`docs/plan/write-checks/`、`src/python/lib/figurenames.py`、`src/python/manuscript/`、`src/python/core/draft_paragraph.py`、`src/python/lib/_llm_contract.py`。
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -148,6 +121,8 @@
 ## 已完成
 
 | 项 | 完成内容 | 证据 |
+| plan-57 | 批量改写成了命令：`manuscript/rewrite.py` 一条命令四个子任务（`split-sentences`／`bare-refs`／`captions`／`placeholders`），`--check`／`--write`／`--chapter`／`--json`；每个子任务声明「改完要重跑的门禁」，运行时打印 `改完重跑：…`，门禁清单不再记在人脑里；改作者原话的两类要 `--take` 显式点名 | `bare-refs` 0 处、`placeholders` 20 处（与 `audit/placeholders.py` 存量一致）、`split-sentences` 141 条提案 / 949 条按四类理由拒绝、`captions` 62 条提案 / 379 条拒绝；用例 31 条；`gate_trace`／`script_contract`／`architecture` 绿；`docs/plan/bulk-rewrites/` |
+| plan-58 | 写前校验成通则：`lib/write_checks.py`（`Check(name, judge)` 注册表 + `write_checked`，不通过不写并给行号）＋四类谓词（图注同指、单表行数、相邻标点、占位模板）；起草侧事实契约——段落不带事实包里的符号或 `file:line` 即丢弃；180 小时盘点把 145 个手稿提交归 16 类，逐类给出「生成侧／写前校验／门禁／无需」 | 四道门禁读数在谓词搬到 `lib/` 后不变（`captions` 0、`placeholders` 无超存量、`style_rules` 52 在基线、`book_quality` 无 `table_rows`）；`check-book.sh`（含 build）exit 0；`docs/plan/write-checks/` |
 | plan-55 | 框线列对齐成了命令与棘轮：`manuscript/align_boxes.py` 的 `--check`／`--write`／`--chapter`／`--json`，只搬空白——墙差一列时把空格从格内搬到墙外，不增删字形、不改行宽；「格内文字比顶边宽」与「墙边借不到空白」两类按名拒绝并列出，交给宽度批法 | `--check` 与 `readability` 的读数逐文件一致；`--write` 后全书 0 行错列，`git diff --stat` 只显示 `ch9-10` 那一行一个空格（那是本项开工前发现的回归）；每文件棘轮记在 `baselines/box-alignment.json`（全 0，只许降），`readability` 上涨判红；`get─trace`／`script_contract`／`architecture`／`file_length`／`test_redundancy` 绿，用例 59 条；`check-book.sh`（含 build）exit 0；`docs/plan/box-alignment/` |
 | plan-47 | 两个算法章落到真实符号上：`ch6-2` 16 个纯散文小节、`ch6-3` 8 个，逐段改到真实的类／方法 + `file:line`；`CacheLongKeyLIRS` 补术语条目（`content_depth` 的术语下限刚好被这次改写顶到） | `ch6-2` 符号/千行 11.0 → **21.4**、坐标 5.4 → **15.7**、代码占比 67.3%；`ch6-3` 13.9 → **22.0**、11.2 → **17.4**、69.4%；`baselines/code-density.json` 两章收紧，`style.json [evidence]` 下限按新最弱章上调（符号 11.0 → 16.5、坐标 4.0 → 6.5，`ch8` 16.7 与 `ch9-10` 6.8 是新的短板）；`code_density`／`evidence`／`source_refs`／`content_depth`／`editorial`／`smart`／`readability`／`captions` 绿，`check-book.sh`（含 build）exit 0；`docs/plan/code-density/` |
 | plan-35 | 表格形状逐张判断：35 张「名→说明」表每张给出「并入正文／降为清单／保留」与理由，实施的是判据与 `editorial` 棘轮共同允许的 4 张（全部在 `ch3-packages`：1 行的 cache 表、3 行的 rtree 表并入正文，另两张同页表合并）；其余 31 张保留——`ch1-2`／`ch7`／`ch8`／`ch9-10`／`ch4-5`／`ch11-12` 的表张数已等于各自记录值，`ch3` 的 4 张余量刚好用完；再减需走 `editorial` 的 `--accept-shrink --reason`（具名评审 + 理由 + 提交号，机制见 `audit/editorial.py:756`），这一次没有用 | `editorial` 无文件低于基线（`ch3` 24 张／密度 9.28）；`structure`／`smart`／`readability`／`captions`／`style_rules` 绿；`check-book.sh`（含 build）exit 0；`docs/plan/table-volume/` |
