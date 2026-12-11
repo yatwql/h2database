@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P3 1 项（**plan-56** 图的三句话从图体派生）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P3 已清空，P4 5 项、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -33,19 +33,7 @@
 
 ### P3 — 预期实施，有空时安排
 
-#### `plan-56` 图的三句话从图体派生：图注、正文引用句、图簇桥接句
-**算力**：轻（工具链）——一个派生命令 + 生成环节的一次接线；存量由 `rf-283` 的逐张定锚清。
-**状态**：待办。
-
-**现状**：图与正文之间的三句话各自手写——图注（`图 X-Y: …`）、引用句（`如图 X-Y 所示`）、图簇桥接句（点名相邻几张图）——谁也不知道对方写了什么。检查侧的 `TOPIC` 只把图注与图体、相邻图体比词（不看小节标题，见 `rf-290`），能抓住错位但抓不全，只能事后补。生成环节（`manuscript/diagram_assets.py`、`manuscript/figure_provenance.py`）只管围栏与资产，不碰这三句。
-
-**动作**：把图体的 `示意：`／`源：` 行当唯一事实源，三句话都从它派生——① `manuscript/figures.py` 增 `--derive`：读该围栏的声明行与小节标题，输出图注草案、引用句草案、簇桥接句草案（不自动写回，由人确认）；② 作图环节（`diagram_assets --regenerate` 与脚手架）写资产时同时输出「图体第一行主题 + 建议图注」，两者同源；③ 检查侧把三句与图体、小节标题做同一组比较（`rf-290` 补的第三条），未确认的派生结果不报红，手写的一律报。
-
-**验收**：`--derive` 对已定锚的图给出的三句草案与现有文字同义；新画的图若图注、引用句或桥接句与图体不同指，提交时被 `captions`／`content_contract` 拦住；删去派生路径时门禁不报错（回到手写）。
-
-**前置**：无（`rf-283` 的检查侧已落地，`rf-290` 的第三条比较是它的反面校验）。
-
-**事实位**：`docs/plan/caption-topic/`、`manuscript/figures.py`、`manuscript/diagram_assets.py`、`audit/captions.py`、`audit/figure_clusters.py`。
+（当前为空。）
 
 ### P4 — 先决门槛未过，暂缓
 
@@ -121,6 +109,7 @@
 ## 已完成
 
 | 项 | 完成内容 | 证据 |
+| plan-56 | 图的三句话从图体派生：`manuscript/figures.py --derive <图号>` 读该围栏的 `示意：`／`源：` 行与小节标题，输出图注、引用句、簇桥接句三份草案；每份草案先被对应门禁的谓词判过（`write_checks.topic_drifts`／`accepted_citation`／`has_bridge`）再打印；作图侧写声明行时同时打印建议图注，两者同源 | `--derive 6-1` 三份草案全部通过（`captions TOPIC ✓`、`content_contract REFERENCE_FORM ✓`、桥接 ✓）；`captions`／`content_contract`／`figure_clusters --gate` 绿；谓词只在 `lib/` 一处；`docs/plan/caption-topic/` |
 | plan-57 | 批量改写成了命令：`manuscript/rewrite.py` 一条命令四个子任务（`split-sentences`／`bare-refs`／`captions`／`placeholders`），`--check`／`--write`／`--chapter`／`--json`；每个子任务声明「改完要重跑的门禁」，运行时打印 `改完重跑：…`，门禁清单不再记在人脑里；改作者原话的两类要 `--take` 显式点名 | `bare-refs` 0 处、`placeholders` 20 处（与 `audit/placeholders.py` 存量一致）、`split-sentences` 141 条提案 / 949 条按四类理由拒绝、`captions` 62 条提案 / 379 条拒绝；用例 31 条；`gate_trace`／`script_contract`／`architecture` 绿；`docs/plan/bulk-rewrites/` |
 | plan-58 | 写前校验成通则：`lib/write_checks.py`（`Check(name, judge)` 注册表 + `write_checked`，不通过不写并给行号）＋四类谓词（图注同指、单表行数、相邻标点、占位模板）；起草侧事实契约——段落不带事实包里的符号或 `file:line` 即丢弃；180 小时盘点把 145 个手稿提交归 16 类，逐类给出「生成侧／写前校验／门禁／无需」 | 四道门禁读数在谓词搬到 `lib/` 后不变（`captions` 0、`placeholders` 无超存量、`style_rules` 52 在基线、`book_quality` 无 `table_rows`）；`check-book.sh`（含 build）exit 0；`docs/plan/write-checks/` |
 | plan-55 | 框线列对齐成了命令与棘轮：`manuscript/align_boxes.py` 的 `--check`／`--write`／`--chapter`／`--json`，只搬空白——墙差一列时把空格从格内搬到墙外，不增删字形、不改行宽；「格内文字比顶边宽」与「墙边借不到空白」两类按名拒绝并列出，交给宽度批法 | `--check` 与 `readability` 的读数逐文件一致；`--write` 后全书 0 行错列，`git diff --stat` 只显示 `ch9-10` 那一行一个空格（那是本项开工前发现的回归）；每文件棘轮记在 `baselines/box-alignment.json`（全 0，只许降），`readability` 上涨判红；`get─trace`／`script_contract`／`architecture`／`file_length`／`test_redundancy` 绿，用例 59 条；`check-book.sh`（含 build）exit 0；`docs/plan/box-alignment/` |

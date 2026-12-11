@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项（**rf-294**、**rf-296**、**rf-297**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 1 项（**rf-297**，见 H2 表）；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -47,9 +47,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-294 | **基线文件之间有两处同名歧义，同一量还有两套判法**：`gate` 字段被两个文件共用——`readability` → `readability.json`（框闭合）与 `box-alignment.json`（墙列），`content_contract` → `figure-refs.json` 与 `figure-citations.json`；交付页数与体积则同时被 `content-volume`（下限比例）与 `stability`（±容差带）判，涨页在一处被接受、在另一处可能出带 | ① `gate` 字段改成 `gate.reading`（`readability.edge_alignment`／`readability.warnings`、`content_contract.figure_refs`／`figure_citations`），`manuscript/baselines.py --check` 断言 `(gate, reading)` 唯一，且 `KNOWN` 点名的读者真的读这个文件；② `--check` 增「重叠报告」：同一个量被两个文件记录时列出两个文件与各自方向，只报不判红（冗余可见，但不合并棘轮）；③ 注册表合一（原 `rf-295` 的第三项并入本项，`baselines.py` 只动一次）：`base.json [baselines]` 标为「旧文件名回退表」，`--check` 增断言——目录里每个基线文件必须在 `KNOWN` 里、`KNOWN` 点名的读者必须存在，只在一边出现即报 | 依据：`baselines/*.json` 的 `gate` 字段统计（两处重复）；`content-volume.delivered` 与 `stability.artifacts` 的页数/字节读数；`manuscript/baselines.py` 的 `KNOWN` 按文件名映射，故今天不报错 | 待处理 |
 
-| rf-296 | **六张图的图体画的是别节的内容**：`A-18`（图注与 §A.3.6 都说 layoutMap 回填，围栏是 A.3.7 的恢复时序）、`A-19`（图注说未完成事务回滚，围栏是 A.3.8 的 FreeSpaceBitSet 重算）、`5-30`（在 §5.6.3 ROLLBACK，图画的是 §5.7 的压缩触发）、`6-78`（在 §6.8.8 优缺点，图画的是 §6.8.2 的选策略流程）、`7-10`（在 §7.1.4 JDBC 分层，图画的是 §7.1.5 的锁等待时序）、`7-43`（在 §7.3.6 DDL 缓存失效，图画的是 §7.4.1 的 CommandContainer 结构） | 逐张按所在小节重画，或把图搬到它真正讲的那一节并让引用跟着走；`rf-283` 只改图注，这六张改的是图 | 依据：`rf-283` 的逐张定锚报告（图注、`owned_fence` 返回的围栏、小节标题、`如图 X 所示` 句四者对照） | 待处理 |
 | rf-297 | **断言的假阳性词表跟着书走，而不是跟着语言走**：`claims.false_positives`（`从不同`／`不一定`／`必然性`／`唯一性`／`不一致`）是**中文**的特性——中文不用空格，`从不`是`从不同层面`的子串，所以必须掩掉这类复合词；它现在放在 `data/config/style.json`（书配置），于是换一本英文书要么继承一张用不上的中文词表，要么由作者自己发现「我这本书的假阳性在哪儿」并重写一遍 | 把词表移进语言包（`data/language/<code>.json` 的 `[style]` 或新增 `[claims]` 段），`audit/claims.py` 的 `false_positives()` 改为读语言包、书配置只作覆盖；出厂 `_defaults/style.json` 不带任何语言的词表（`plan-4` 的第二语种落地时正好受益）。验收：中文书的断言读数不变（现存 11 条基线不增不减），一个英文夹具书用空词表也能通过，书里再写 `[claims] false_positives` 仍可覆盖 | 依据：`audit/claims.py:139-142` 读 `style_policy.claims.false_positives`；`data/language/zh.json` 只有 `sections`／`terms`／`figures`／`style`／`prompts` 五段，没有断言相关项 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
@@ -75,6 +73,8 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-296 | **六张图的图体画的是别节的内容** | 逐张在「重画」与「搬图」之间取舍 | 已修复 · 五张搬图（`A-17`→`A-18` 的 layoutMap 回填、`A-19` 回滚时序归位、`A-20` 由 §A.3.8 取号、`5-30` 正逆序对照回位）；`6-78` 改画「三种策略优势与局限」——原流程写 `N≤10/20` 的默认值与源码 `MAX_BRUTE_FORCE_FILTERS=7` 矛盾且与 6-68 重复，故删；复核：`captions` 0、`content_contract`／`figure_facts --require-provenance`／`fence_ids --check`／`diagram_assets --gate`／`structure`／`code_density`／`figure_clusters` 全绿
+| rf-294 | **基线文件之间两处同名歧义，同一量还有两套判法**：`readability` 与 `content_contract` 各被两个文件共用；交付页数与体积同时被 `content-volume`（下限）与 `stability`（容差带）判 | ① `gate` 改成 `gate.reading`（`readability.warnings`／`readability.edge_alignment`、`content_contract.figure_refs`／`figure_citations`），写入方同步；② `--check` 三条断言（唯一性、读者真的读、目录无孤儿）；③ 重叠报告只报不判红 | 已修复 · 四个文件改名且重记后不退化（副本上跑过 `--update-baseline` 验证）；断言第一条抓到 `order.json`（棘轮在重构里丢了，已删并摘 `KNOWN`／`EMPTY_IS_CLEAN`）；重叠报告输出 `content-volume` 下限 vs `stability` 容差带及「为何不合并」；所有基线门禁 rc=0
 | rf-295 | **同一个量在配置里有名字不同的两个键，阈值在基线与配置里各存一份** | ① 段长只留 `style_rules.max_paragraph_chars`（`prose_quality` 的评分带读它）、句长只留 `prose.avg_sentence_bad`（`book_quality` 的未达标线读它）；② 删掉基线里的 `thresholds` 副本；③ `captions.presets.normal.fail_at` 30 → 0 | 已修复 · `data/config/style.json` 与 `_defaults/style.json` 各少两个键、`config-schema` 少两条登记；`config_schema`／`style_schema`／`style_rules`／`captions`（0 违规）全绿；两个读者改读幸存键后行为不变（现值仍 420／45）
 | rf-293 | **围栏之外的样例块会印成正文** | 新增 `audit/unfenced_samples.py`（`content` 类 `verify` 步）：列 0、围栏外、`键:值`／框线字符／≥3 空格列间隙，且不以中文句末标点收尾者计为样例行，存量进 `baselines/unfenced-samples.json` | 已修复 · 实测 0 处超存量、rc=0；夹具能红；四条豁免形状取自 `lib/_mdutil`
 | rf-292 | **没有图片行的图源文件对任何门禁都不可见** | 新增 `audit/asset_orphans.py`（`content` 类 `verify` 步）：每个资产要么有图片行认领、要么在基线里记「留」；按 `PAIRED_FENCE`／`LOST`／`HAND_DRAWN` 分类，与 `figure_assets` 的分工写在 docstring | 已修复 · 实测 358 个资产、0 个孤儿，rc=0；空账本不写基线（P3 规则），任何新孤儿无处可藏；夹具造一个无主资产即判红

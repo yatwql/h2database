@@ -11,6 +11,9 @@
 
 ### 新增
 
+- 基线文件自报读数：`gate` 改为 `gate.reading`（`readability.warnings`／`readability.edge_alignment`、`content_contract.figure_refs`／`figure_citations`），写入方同步；`manuscript/baselines.py --check` 增三条断言——名字唯一、点名的读者真的读、目录里没有没人认领的文件；另加一条「同一个量被两个文件记录」的重叠报告（只报不判红）。
+- 图的三句话可派生：`manuscript/figures.py --derive <图号>` 从围栏的 `示意：`／`源：` 行给出图注、引用句、簇桥接句三份草案，每份先用对应门禁的谓词判过再打印；作图侧写声明行时打印同一个建议图注。
+- `ch11-12` 的二十块「本节速览」空壳全部换成本节内容的图，`baselines/placeholders.json` 清空。
 - 图注全部定锚：89 张里 81 张改写为它真正拥有的图体（`captions` 0 违规、`TOPIC` 0，基线 604 → 450 键）；余 6 张是图体画错了节，转缺陷项按画图修。
 - 两个算法章落到真实符号上：`ch6-2` 符号/千行 11.0 → 21.4、坐标 5.4 → 15.7；`ch6-3` 13.9 → 22.0、11.2 → 17.4；代码占比反降，`[evidence]` 下限按新的最弱章上调到 16.5／6.5。
 - 框线列对齐成了命令：`manuscript/align_boxes.py` 只搬空白（墙差一列时把空格从格内搬到墙外），`--check` 与 `readability` 逐文件一致，每文件棘轮只许降。
@@ -80,6 +83,10 @@
 
 ### 修复
 
+- 六张「图体画错节」的图归位：附录 A 的两处互换解开并让 §A.3.8 取到 `A-20`，`5-30` 的正逆序对照回到自己名下，`6-78` 改画策略优劣对照（原流程的 `N≤10/20` 与源码 `MAX_BRUTE_FORCE_FILTERS=7` 矛盾）。
+- `图 A-17` 不再点名树里不存在的 `parseKeyValue`：改为描述读取 footer 四个键值，并补 `示意：` 行。
+- 打包默认跟上这本书：补 9 个键（三处 caption 主题阈值、历史与形状阈值、两个门限），并把新书的 `captions` 容差从 30 收到 0（新书没有历史存量）。
+- `captions` 基线重记：450 → 444 条，`TOPIC` 8 → 4——搬图后已经同指的那 4 条不再挂账。
 - 配置里同一个量不再有两个键：段长只留 `style_rules.max_paragraph_chars`、句长只留 `prose.avg_sentence_bad`，另一侧改读幸存键；`baselines/content-volume.json` 的阈值副本删掉，指向 `base.json [toolchain]`。
 - `captions` 的 `fail_at` 从 30 收到 0：此前 8 条真实错位靠容差通行，现在存量都在基线里记账。
 - `ch4-5` 的代码占比压回 73.3%（记录 73.6%）：围栏内的说明行搬进正文、同属一块的相邻短围栏合并，坐标与符号未减。
