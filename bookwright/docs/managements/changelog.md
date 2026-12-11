@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- 第 10 章的图号落成阅读顺序：首图 `图 9-40`（拆分前那串序列的尾巴）改成第 10 章序列，再经 `manuscript/renumber_figures.py` 把全章 36 个图号整体 +1，图注、正文引用（41 处）、围栏 id、三张 SVG 资产名同步；`meta/figure-manifest.json` 由 `diagram_assets.py --audit` 重生成，595 条图状态逐条不变、只有号变了。`content_contract --strict` 的 `[ORDER] 第 10 章` 因此消失。
 - `content-volume.json` 的收缩记录改成可复算的读数：原先那句「was 6642 lines」量的是上一条基线（2026-12-03 的读数 6,642 行／461,828 字节），不是拆分时那个文件的行数——拆分前实测 6,310 行／522,625 字节，拆成 2,841 + 3,468 = 6,309 行／522,253 字节，差 −1 行／−372 字节；把理由里的「总量不变」收成「只对拆分这一步成立」。`thresholds.floor_ratio`（判据容差，随基线记录、改配置要重记才生效）与 `--accept-shrink`（改记录值本身）的分工也写进内容质量方针 §4（rf-323）。
 - 拆分后还按旧名字索引的两份生成物按生成侧重生成了：`meta/figure-manifest.json` 的 76 条图状态改由 `diagram_assets.py --audit` 按图注所在文件分成 ch9 39 条、ch10 37 条（total 与五个状态桶一条没动），`state/outline.json` 由 `ingest/outline.py` 重算成两章的包归属，`ownership_conflicts` 为空（rf-321）。
 - `org.h2.store` 不再同时判给两章：它归 `ch10-locking-concurrency`（该章引 `store/FileLock.java`），`ch9-persistence-engine` 只留 `[\"org.h2.store.fs\"]`。`content_depth` 的章内 owner 因此从第 9 章改为第 10 章（`FileLock`、`FileLockMethod`、`DataHandler`），基线重记后条目总数不变，只有两处 `no signpost` 的指向换了章（rf-322）。

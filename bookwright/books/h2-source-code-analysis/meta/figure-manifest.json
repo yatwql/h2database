@@ -381,11 +381,7 @@
     "file": "ch9-persistence-engine.md"
    },
    {
-    "figure": "9-40",
-    "file": "ch10-locking-concurrency.md"
-   },
-   {
-    "figure": "10-3",
+    "figure": "10-1",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -417,23 +413,23 @@
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-12",
+    "figure": "10-11",
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-17",
+    "figure": "10-13",
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-24",
+    "figure": "10-18",
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-28",
+    "figure": "10-25",
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-32",
+    "figure": "10-29",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -446,6 +442,10 @@
    },
    {
     "figure": "10-35",
+    "file": "ch10-locking-concurrency.md"
+   },
+   {
+    "figure": "10-37",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -663,15 +663,11 @@
     "file": "ch9-persistence-engine.md"
    },
    {
-    "figure": "10-2",
+    "figure": "10-3",
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-11",
-    "file": "ch10-locking-concurrency.md"
-   },
-   {
-    "figure": "10-13",
+    "figure": "10-12",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -687,7 +683,7 @@
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-18",
+    "figure": "10-17",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -711,7 +707,7 @@
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-25",
+    "figure": "10-24",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -723,7 +719,11 @@
     "file": "ch10-locking-concurrency.md"
    },
    {
-    "figure": "10-29",
+    "figure": "10-28",
+    "file": "ch10-locking-concurrency.md"
+   },
+   {
+    "figure": "10-30",
     "file": "ch10-locking-concurrency.md"
    },
    {
@@ -2021,15 +2021,15 @@
     "file": "ch9-persistence-engine.md"
    },
    {
-    "figure": "10-1",
-    "file": "ch10-locking-concurrency.md"
-   },
-   {
-    "figure": "10-30",
+    "figure": "10-2",
     "file": "ch10-locking-concurrency.md"
    },
    {
     "figure": "10-31",
+    "file": "ch10-locking-concurrency.md"
+   },
+   {
+    "figure": "10-32",
     "file": "ch10-locking-concurrency.md"
    },
    {
