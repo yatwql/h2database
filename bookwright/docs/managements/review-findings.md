@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 6 项（**rf-307**、**rf-308**、**rf-310**、**rf-312**～**rf-314**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 5 项（**rf-307**、**rf-308**、**rf-310**、**rf-312**、**rf-313**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -50,9 +50,8 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-307 | **附录 B 结构失衡**：「源码版本变更说明」只有 72 行、0 张图、1 个小节，`book_quality` 的 `chapter_length` 把它列在 150–450 行带之外 | 二选一：并入 ch11-12 作为一节，或补到 150 行以上（若补，须有真实变更点与出处，不为凑行数加水） | 读数：`code_density` 47 行正文 / 0 图 / 单节 1；`figure_provenance`「图 0」；`book_quality` 的 `chapter_length` 点名 | 待处理 |
 | rf-308 | **ch8 是全书的证据洼地**：16.7 符号/千行、坐标 8.8/千行、覆盖 16%，全部贴着 `evidence` 的下限（16.5／6.5）过线 | 补真实符号与 `file:line`，不必加字数；`evidence.py` 逐段指出哪一段无坐标 | 读数：`audit/evidence.py` 的 ch8 行；`base.json [evidence] symbols_per_1000_lines=16.5` | 待处理 |
 | rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义或指到术语表 | 首现处补一句定义或指到术语表；`comprehension` 的 `term_defined_rate` 逐章给读数 | 读数：`audit/comprehension.py` 第 1/2/3 章的 `term_defined_rate` | 待处理 |
-| rf-312 | **两章的小节首句多不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或是以「下面…」起头 | 给没有导语的小节补一句结论，`下面…` 一类改写 | 已做 ch3 的 3.2／3.6／3.15／3.16：53.3 → 66.7（段落单一主题率仍 99.3）。ch7 试过 7.4.2／7.4.3／7.4.4／7.1／7.1.2／7.10 共 6 处、首句率到 64.4，但**段落单一主题率从 95.1 掉到 94.5–94.8，跌破棘轮 95.0**，已整批回退——这条要成，必须先弄清楚该判据怎么读新段落。仍开：全书还有 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
-| rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑的是 `audit/book_quality.py`，扣分项是手稿的均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 折行试过、不可取，见右栏 | 折行 335 条长行后长行 347 → 30，但**每文件行数上升**：`code_density` 的符号/坐标密度是以行数为分母的，ch6-2 21.4 → 21.2、ch8 16.7 → 16.6 直接跌破棘轮，`claims`／`content_depth` 也随之判红，整批已回退。结论：长行要另想办法——要么 `book_quality` 的长行判据排除表格与参考文献行，要么按显示宽度而非行数算密度；均句 47.4 也仍需逐句改写（`rewrite.py --check split-sentences` 只给出 144 条可安全切分，离降到 45 还差约 330 条） | 待处理 |
-| rf-314 | **ruff findings 拉低代码质量到 70/100** | `ruff check --fix` 后逐条看剩余项；改完 `make.py report` 的「代码」项应满分 | 读数：`make.py report` 的「代码 70 ─ ruff findings」 | 待处理 |
+| rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | ch3 已到 66.7（3.2／3.6／3.15／3.16 各补一句，段落单一主题率仍 99.3）；ch7 未动——它的段落单一主题率棘轮是 95.0，补导语句会把它压到 94.5–94.8，两条判据的方向相反，需先定该判据怎么读新段落。仍开：全书 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
+| rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 长行要另想办法，不能靠折行 | 约束：折行会把每文件行数推高，而 `code_density` 的密度以行数为分母、`claims`／`content_depth` 按行配对——实测会跌破 ch6-2 与 ch8 的棘轮。可行方向：长行判据排除表格与参考文献行，或密度改按显示宽度计算；均句 47.4 需逐句改写（`rewrite.py --check split-sentences` 只给出 144 条可安全切分，降到 45 还差约 330 条） | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -77,10 +76,11 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-314 | **ruff findings 拉低代码质量到 70/100** | 修遮蔽并让评分用锁定版本的 ruff | 已修复 · `app/tui.py` 的分组循环重命名（`keys` 遮了同名 import，新版 ruff 报 `F402`）；`scorecard.code_score` 改用 `sys.executable -m ruff`（原先 `uvx ruff` 现拉最新版，规则一变评分就动）。读数：`ruff check src/python src/test` 通过，`scorecard`「代码 100」、综合 87 |
 | rf-309 | **3 张图没有标注出处**：ch4-5 的 5-29、ch9-10 的 9-18、附录 A 的 A-16 —— 三张都是决策树/流程图，`--propose` 对 5-29 与 9-18 给「省略过多」、对 A-16 给「多候选」，而 `--apply` 只写唯一候选，于是它们一直没有陈述行 | 二选一：补 `源：` 行，或写明 `示意：` | 已修复 · 三张各补一条 `示意：`（它们画的是判断路径，不是某段声明的区间）；`provenance_required` 从 6 章扩到 9 章（加上 ch4-5、ch9-10、附录 A），这段话的缺口从此由棘轮兜住；`figure_provenance --propose` 对写不出候选的图直接给「→ 建议写 示意：」，不再只报拒绝理由。读数：`--report` 的「未标注 3 → 0」（示意 457 → 460），`figure_facts --require-provenance` 绿 |
-| rf-315 | **封面「源码变更」报的是工具链的读取时间，不是源码的改动时间**：`manuscript/cover.py` 的 `source_facts()` 在 `book.toml [cover] changed_note` 未配置时回退到 `state/source-inventory.json` 的 mtime，再贴上「源清单刷新」字样，于是每次重新 ingest 都会让这一行变化——成品上写着「源码变更 2026-12-11」，而被分析的 `h2` 树最后一次改动是 2026-12-08 （`4933bb1ccf`）。用户没有在那天动过源码 | 这一行必须回答源码的问题：取被分析树自己历史的最后一次提交日期；取不到时才回退到「源清单刷新」口径，并明确写成刷新而不是变更 | 已修复 · `cover.py` 增 `_source_changed_date()`：从 `[sources].src_main` 向上找到 `.git`，用相对 pathspec 跑 `git log -1 --format=%cs`，取不到返回空、再由原有回退兜底；`GIT_TIMEOUT` 常量化（架构门禁 WAIT 判据）。读数：本机对该树返回 `2026-12-08`，与 `git log -1 --format=%cs -- h2/src/main` 一致；产物要等下次构建才会变。两条用例：有历史的树取提交日期、无 `.git` 的树返回空 |
+| rf-315 | **封面「源码变更」报的是工具链的读取时间**：`manuscript/cover.py` 的 `source_facts()` 在 `book.toml [cover] changed_note` 未配置时回退到 `state/source-inventory.json` 的 mtime，再贴「源清单刷新」，于是每次重新 ingest 这一行都会变，与被分析的源码无关 | 这一行必须回答源码的问题 | 已修复 · `cover.py` 增 `_source_changed_date()`：从 `[sources].src_main` 向上找到 `.git`，用相对 pathspec 跑 `git log -1 --format=%cs`；取不到才回退到刷新口径。`GIT_TIMEOUT` 常量化。读数：该树返回 `2026-12-08`，与 `git log` 一致；两条用例（有历史取提交日期、无 `.git` 返回空） |
 | --- | --- | --- | --- |
-| rf-311 | **四层阅读阶梯在全书都不存在（立项时的归因错了）**：`book_quality.py` 的 `LADDER` 原本要求每个正文章有 `## N.M 模块版图`／`核心类型`／`关键 API 与源码坐标`／`阅读路径` 四节，实际 10 个正文章**全部 0/4**；附录 A 的 `prerequisite_rate=0` 只是 `comprehension` 的报告项，不在这条判据里 | 层名交给书声明：`book.toml [chapters] ladder` | 已修复 · `book_quality.py` 增 `ladder_names()`，从 `book.toml [chapters] ladder` 读；本书的目录按主题分节、不存在这四层，因此声明为空，判据在本书记为 `n/a` 且不再扣分；换一本书填入四个层名即恢复逐章判定。`config_schema.json` 登记 `chapters.ladder`，`configuration.md` 已写明。读数：`book_quality --json` 的 `problems` 6 → 4，`chapter_ladder` 消失 |
+| rf-311 | **四层阅读阶梯在全书都不存在**：`book_quality.py` 的 `LADDER` 曾要求每个正文章有 `## N.M 模块版图`／`核心类型`／`关键 API 与源码坐标`／`阅读路径` 四节，本书 10 个正文章全部 0/4（目录按主题分节）；附录 A 的 `prerequisite_rate=0` 是 `comprehension` 的报告项，不在此判据内 | 层名交给书声明：`book.toml [chapters] ladder` | 已修复 · `book_quality.py` 增 `ladder_names()` 从 `book.toml [chapters] ladder` 读：声明了层名就逐章要求齐全，声明为空即判据不适用、报告写 `n/a`。本书声明为空。`config_schema.json` 登记 `chapters.ladder`。读数：`problems` 6 → 4，`chapter_ladder` 消失 |
 ## 归档
 
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
