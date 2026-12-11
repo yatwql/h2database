@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 307`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
+> **编号源**：`rf-next = 315`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-296，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 0 项；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 8 项（**rf-307**…**rf-314**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,7 +46,15 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
-| rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
+| rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
+| rf-307 | **附录 B 结构失衡**：「源码版本变更说明」只有 72 行、0 张图、1 个小节，`book_quality` 的 `chapter_length` 把它列在 150–450 行带之外 | 二选一：并入 ch11-12 作为一节，或补到 150 行以上（若补，须有真实变更点与出处，不为凑行数加水） | 读数：`code_density` 47 行正文 / 0 图 / 单节 1；`figure_provenance`「图 0」；`book_quality` 的 `chapter_length` 点名 | 待处理 |
+| rf-308 | **ch8 是全书的证据洼地**：16.7 符号/千行、坐标 8.8/千行、覆盖 16%，全部贴着 `evidence` 的下限（16.5／6.5）过线 | 补真实符号与 `file:line`，不必加字数；`evidence.py` 逐段指出哪一段无坐标 | 读数：`audit/evidence.py` 的 ch8 行；`base.json [evidence] symbols_per_1000_lines=16.5` | 待处理 |
+| rf-309 | **3 张图没有标注出处**：ch9-10 的 74 张里有 1 张、附录 A 的 19 张里有 1 张、合计 3 张「未标注」 | 每张二选一：补 `源：` 行（能指到源码），或写 `示意：`（明说这是示意） | 读数：`figure_provenance --report` 的合计数「有出处 47 · 示意 457 · 未标注 3」 | 待处理 |
+| rf-310 | **术语首次出现没有定义**：ch1 61.3%、ch3 68.7%、ch2 69.2% 的术语在首现处没有定义或指到术语表 | 首现处补一句定义或指到术语表；`comprehension` 的 `term_defined_rate` 逐章给读数 | 读数：`audit/comprehension.py` 第 1/2/3 章的 `term_defined_rate` | 待处理 |
+| rf-311 | **附录 A 缺学习阶梯**：`prerequisite_rate` 为 0%（正文各章 100%），`book_quality` 的 `chapter_ladder` 因此判「某一章缺一层」 | 案例章加一节「先读什么」/前置概念，指到正文对应章 | 读数：`comprehension` 附录 A 行 `prerequisite_rate=0.0`；`book_quality` 的 `chapter_ladder` | 待处理 |
+| rf-312 | **两章的小节首句多不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%） | 小节首句改成可独立成立的判断句，别用短语起头；`comprehension` 逐章给读数 | 读数：`comprehension` ch3／ch7 的 `first_sentence_rate` | 待处理 |
+| rf-313 | **文档质量 28/100**：手册与文档的均句 47.4 字（阈值 45）、长行 347 处（阈值 40） | 只改 `docs/`：拆长句、折长行（表格与代码块不算），改完 `book_quality` 两项转绿 | 读数：`make.py report` 的「文档质量」项与其两条扣分理由 | 待处理 |
+| rf-314 | **ruff findings 拉低代码质量到 70/100** | `ruff check --fix` 后逐条看剩余项；改完 `make.py report` 的「代码」项应满分 | 读数：`make.py report` 的「代码 70 ─ ruff findings」 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
