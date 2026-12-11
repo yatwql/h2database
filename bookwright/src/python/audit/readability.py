@@ -7,8 +7,8 @@ Usage:
   python readability.py --update-baseline # Record the current box-drawing counts
 
 Exit codes:
-  0  no failures, and no file exceeds its accepted box-drawing warning count
-  1  a failure, or a file whose box-drawing warnings grew past the baseline
+  0  no failures, and no file exceeds its accepted box-drawing or alignment count
+  1  a failure, or a file whose box-drawing or alignment count grew past the baseline
 
 The box-drawing rule reads the drawing as boxes (`lib/boxgraph`), not as corner glyphs:
 a `┌` pairs with the `┐` that closes it on the same row, and the box it opens needs a
@@ -19,9 +19,11 @@ fails the run.
 
 A box that closes can still be drawn wrong *inside*: one row's wall stands on the column
 beside the box's own edge, which no corner count and no width budget sees. `boxgraph`
-answers that per row too, but it is printed as a reading (`READ:`) and never as a
-failure: it is the input a re-drawing needs, and the accepted stock of it is not yet
-small or stable enough to ratchet per file.
+answers that per row too, and it is recorded the same way — per file, in a baseline of
+its own (`ALIGN_BASELINE`), one row per manuscript file with the zero spelled out. A
+file that gains a row fails; a file that sheds one asks for the record to follow it
+down. Putting a row back is `manuscript/align_boxes.py --write`'s job, so the two share
+`boxgraph`'s definition of which row belongs to which box and cannot drift.
 """
 
 import os as _os
@@ -50,6 +52,10 @@ DIAGRAM_MARKERS = set("┌┐└┘├┤│┬┴┼")
 BOX_CLOSURE = "box-drawing closure"
 BOX_BASELINE = "readability_box"  # base.json [baselines].readability_box
 EDGE_ALIGN = "box edge alignment"
+# Every file is recorded, zeros included: a chapter nobody measured must not pass by
+# being absent from the record, which is how the first misaligned row in a new chapter
+# would read as "nothing accepted, nothing risen".
+ALIGN_BASELINE = "box-alignment"
 
 failures = []
 warnings = []
@@ -90,8 +96,9 @@ def check_edge_alignment(block_lines, fence_start, path):
     box's edge, and the row keeps the width its neighbour carries — so the corners still
     pair and the fence still fits. `boxgraph.wall_rows` decides which box owns each row
     before judging it, which is what keeps a sibling box, a nested cell, a connector and
-    a tree branch out of the count. The rows are a reading, not a failure: what to do
-    about them is a re-drawing, and the accepted stock is not yet ratable per file.
+    a tree branch out of the count. The number recorded per file is this reading; the
+    command that puts a row back (`manuscript/align_boxes.py`) asks `boxgraph` the same
+    question, so a fence this reports is a fence that command can see.
     """
     body = list(block_lines)
     if not any(char in line for line in body for char in DIAGRAM_MARKERS):
@@ -313,10 +320,10 @@ def save_box_baseline(counts: dict[str, int]) -> str:
 
 
 @dataclass(frozen=True)
-class BoxTally:
-    """Today's box-drawing counts beside the accepted stock.
+class CountRatchet:
+    """Today's per-file counts beside the accepted stock: one shape, two readings.
 
-    ``risen()`` is the blocking set: a file that gained a warning, or a file the
+    ``risen()`` is the blocking set: a file that gained a row or a warning, or a file the
     baseline has never seen. ``shrunk()`` is informational — a repair that lowers a
     count is expected, and the record should follow it down.
     """
@@ -333,7 +340,47 @@ class BoxTally:
         return {name: n for name, n in self.accepted.items() if self.counts.get(name, 0) < n}
 
 
-def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTally) -> int:
+def alignment_baseline_path() -> str:
+    """The accepted alignment rows, resolved per call so an edition keeps its own."""
+    return _baseline.path_for(ALIGN_BASELINE)
+
+
+def load_alignment_baseline() -> dict[str, int]:
+    """Accepted wall-off-column rows per file; empty when none was recorded."""
+    files = _baseline.load_at(alignment_baseline_path()).get("files")
+    if not isinstance(files, dict):
+        return {}
+    return {str(name): int(count) for name, count in files.items()}
+
+
+def save_alignment_baseline(counts: dict[str, int]) -> str:
+    """Record today's counts, one entry per manuscript file with the zeros written out.
+
+    A file that drops off the record would read as "never measured", and the next row it
+    gains would fail against an absent entry rather than against its own history. So the
+    record is the whole body: a chapter with no misaligned row is recorded as 0.
+    """
+    files = {name: counts.get(name, 0) for name in _config.chapter_names(include_cover=False)}
+    return _baseline.save_at(
+        alignment_baseline_path(),
+        {"files": dict(sorted(files.items()))},
+        note=(
+            "Accepted rows whose wall does not stand on the column their box's top edge "
+            "claims, per manuscript file. A count may fall, never rise."
+        ),
+        gate="readability",
+        kind="counts",
+        keyed_by="manuscript-path",
+    )
+
+
+def _report(
+    failures: list[str],
+    warnings: list[str],
+    as_json: bool,
+    box: CountRatchet,
+    align: CountRatchet,
+) -> int:
     print("READABILITY FAILURES:", len(failures))
     for item in failures[:80]:
         print("FAIL:", item)
@@ -344,12 +391,20 @@ def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTal
         "BOX EDGE ALIGNMENT:",
         len(readings),
         f"row(s) in {len(edge_alignment_counts(readings))} file(s)",
-        "(reading, not a failure)",
+        f"(accepted {sum(align.accepted.values())})",
     )
-    for name, count in sorted(edge_alignment_counts(readings).items()):
-        print(f"INFO: {name}: {count} row(s) with a wall off its box column")
     for item in readings[:120]:
         print("READ:", item)
+    for name, count in sorted(align.risen().items()):
+        print(
+            f"FAIL: {name}: {count} row(s) with a wall off its box column > "
+            f"accepted {align.accepted.get(name, 0)}"
+        )
+    for name, count in sorted(align.shrunk().items()):
+        print(
+            f"INFO: {name}: {align.counts.get(name, 0)} row(s) with a wall off its box "
+            f"column < accepted {count} — rerun with --update-baseline to tighten the record"
+        )
     print(
         "BOX-DRAWING CLOSURE:",
         sum(box.counts.values()),
@@ -372,6 +427,9 @@ def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTal
             "edge_alignment": {
                 "counts": edge_alignment_counts(readings),
                 "rows": readings,
+                "accepted": align.accepted,
+                "risen": align.risen(),
+                "shrunk": align.shrunk(),
             },
             "box_drawing": {
                 "counts": box.counts,
@@ -381,7 +439,7 @@ def _report(failures: list[str], warnings: list[str], as_json: bool, box: BoxTal
             },
         }
         print(json.dumps(payload, ensure_ascii=False))
-    return 1 if failures or box.risen() else 0
+    return 1 if failures or box.risen() or align.risen() else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -392,7 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--figures", action="store_true", help="also judge figure captions")
     parser.add_argument(
-        "--update-baseline", action="store_true", help="record the current box-drawing counts"
+        "--update-baseline",
+        action="store_true",
+        help="record the current box-drawing and alignment counts",
     )
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     for path in DOCS:
@@ -403,14 +463,24 @@ def main(argv: list[str] | None = None) -> int:
 
     _check_html()
     counts = box_closure_counts(warnings)
+    rows = edge_alignment_counts(readings)
     if args.update_baseline:
-        saved = save_box_baseline(counts)
-        print(
-            f"box-drawing baseline updated: {sum(counts.values())} accepted -> "
-            f"{_os.path.relpath(saved, _config.TOOLCHAIN_ROOT)}"
-        )
+        for saved, total in (
+            (save_box_baseline(counts), sum(counts.values())),
+            (save_alignment_baseline(rows), sum(rows.values())),
+        ):
+            print(
+                f"baseline updated: {total} accepted -> "
+                f"{_os.path.relpath(saved, _config.TOOLCHAIN_ROOT)}"
+            )
         return 0
-    return _report(failures, warnings, args.json, BoxTally(counts, load_box_baseline()))
+    return _report(
+        failures,
+        warnings,
+        args.json,
+        CountRatchet(counts, load_box_baseline()),
+        CountRatchet(rows, load_alignment_baseline()),
+    )
 
 
 if __name__ == "__main__":

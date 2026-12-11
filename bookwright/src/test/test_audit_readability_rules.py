@@ -184,9 +184,12 @@ class ReadabilityRulesTest(unittest.TestCase):
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = self.mod.main(["--json"])
-        self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        # no record yet, so a row the record never saw is a rise: the reading is a ratchet
+        # per file now, and the JSON carries both halves — the rows and the rise
+        self.assertEqual(code, 1, buffer.getvalue()[-300:])
         self.assertIn('"edge_alignment"', buffer.getvalue())
         self.assertIn("右墙在第 6 列", buffer.getvalue())
+        self.assertIn('"risen": {"ch1-test.md": 1}', buffer.getvalue())
 
     # -- box-drawing baseline --------------------------------------------
     def _box_path(self):

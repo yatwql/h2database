@@ -33,6 +33,10 @@ from lib import _baseline, _config, _errors, _fsutil
 # filename -> (shape, gate that owns it, what it records). The shape decides how the
 # entries are counted; the owner is the script whose `--update-baseline` rewrites it.
 KNOWN = {
+    "box-alignment.json": (
+        "audit/readability.py",
+        "框墙列对齐的每文件读数：墙体不在自己框列上的行数（棘轮，只许降）",
+    ),
     "diagrams.json": ("audit/diagrams.py", "ASCII 图存量违规（超宽行等），键含内容哈希"),
     "captions.json": ("audit/captions.py", "图注质量存量：缺动词、过长、含糊尾词"),
     "claims.json": (

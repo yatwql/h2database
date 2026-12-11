@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 8 项：P3 3 项（**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 7 项：P3 2 项（**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,20 +32,6 @@
 入选标准：价值明确、成本可控，前置条件可判定。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-55` 把「框线列对齐」做成工具链能力，并把读数接成棘轮
-**算力**：轻（工具链）——一个 `manuscript/` 下的命令 + 一个每文件棘轮；剩下的存量由同一条命令批量跑。
-**状态**：待办。
-
-**现状**：该书框线列对齐读数为 0 行（`readability` 的「墙体错列」），但维持这一状态的是写在 `data/tmp/` 下的临时脚本，不在工具链里，换个章就得重写；`readability` 的该读数也因此只报数、不入棘轮，新图再画歪没人拦。
-
-**动作**：把临时驱动提升为 `manuscript/align_boxes.py`：按框顶边定列、整框重排（只动空白、CJK 记 2 列），支持 `--chapter`、`--check`（只报）、`--write`；「格内文字比顶边宽」的围栏跳过并列出，交给 `plan-54` 已定的宽度批法。然后把 `readability` 的该读数接成每文件棘轮（`baselines/` 增一份，只许降），使 `plan-54` 的余量一次跑完、且新图不会再涨。
-
-**验收**：`align_boxes.py --check` 与 `readability` 读数一致；`--write` 后同一章读数为 0 且 `git diff -w` 为空；棘轮在读数上涨时判红、下降时提示收紧；`plan-54` 的剩余章节可由一条命令批量处理。
-
-**前置**：宽度批法规则（先借同行富余、再加宽单框、再整图加宽，标识符不缩写）。
-
-**事实位**：`docs/plan/box-alignment/`、`manuscript/align_boxes.py`、`audit/readability.py`、`books/<书标识>/baselines/`。
 
 #### `plan-56` 图的三句话从图体派生：图注、正文引用句、图簇桥接句
 **算力**：轻（工具链）——一个派生命令 + 生成环节的一次接线；存量由 `rf-283` 的逐张定锚清。
@@ -148,6 +134,7 @@
 ## 已完成
 
 | 项 | 完成内容 | 证据 |
+| plan-55 | 框线列对齐成了命令与棘轮：`manuscript/align_boxes.py` 的 `--check`／`--write`／`--chapter`／`--json`，只搬空白——墙差一列时把空格从格内搬到墙外，不增删字形、不改行宽；「格内文字比顶边宽」与「墙边借不到空白」两类按名拒绝并列出，交给宽度批法 | `--check` 与 `readability` 的读数逐文件一致；`--write` 后全书 0 行错列，`git diff --stat` 只显示 `ch9-10` 那一行一个空格（那是本项开工前发现的回归）；每文件棘轮记在 `baselines/box-alignment.json`（全 0，只许降），`readability` 上涨判红；`get─trace`／`script_contract`／`architecture`／`file_length`／`test_redundancy` 绿，用例 59 条；`check-book.sh`（含 build）exit 0；`docs/plan/box-alignment/` |
 | plan-47 | 两个算法章落到真实符号上：`ch6-2` 16 个纯散文小节、`ch6-3` 8 个，逐段改到真实的类／方法 + `file:line`；`CacheLongKeyLIRS` 补术语条目（`content_depth` 的术语下限刚好被这次改写顶到） | `ch6-2` 符号/千行 11.0 → **21.4**、坐标 5.4 → **15.7**、代码占比 67.3%；`ch6-3` 13.9 → **22.0**、11.2 → **17.4**、69.4%；`baselines/code-density.json` 两章收紧，`style.json [evidence]` 下限按新最弱章上调（符号 11.0 → 16.5、坐标 4.0 → 6.5，`ch8` 16.7 与 `ch9-10` 6.8 是新的短板）；`code_density`／`evidence`／`source_refs`／`content_depth`／`editorial`／`smart`／`readability`／`captions` 绿，`check-book.sh`（含 build）exit 0；`docs/plan/code-density/` |
 | plan-35 | 表格形状逐张判断：35 张「名→说明」表每张给出「并入正文／降为清单／保留」与理由，实施的是判据与 `editorial` 棘轮共同允许的 4 张（全部在 `ch3-packages`：1 行的 cache 表、3 行的 rtree 表并入正文，另两张同页表合并）；其余 31 张保留——`ch1-2`／`ch7`／`ch8`／`ch9-10`／`ch4-5`／`ch11-12` 的表张数已等于各自记录值（棘轮零余量），`ch3` 的 4 张余量刚好用完 | `editorial` 无文件低于基线（`ch3` 24 张／密度 9.28）；`structure`／`smart`／`readability`／`captions`／`style_rules` 绿；`check-book.sh`（含 build）exit 0；`docs/plan/table-volume/` |
 | --- | --- | --- |

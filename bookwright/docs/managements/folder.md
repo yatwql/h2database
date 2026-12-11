@@ -287,6 +287,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | 文件 | 作用 |
 | --- | --- |
 | `archive.py` | Archive the generated manuscript and the delivered book, and age them out. |
+| `align_boxes.py` | 把每一行框线放回它自己那条框的列上：整框按顶边重铺、只增删空白，`--check` 只在可修的行上判红，`--write` 落盘，`--chapter` 单章；格子比顶边宽、墙边借不到空白的行另立名字只列不判。 |
 | `baselines.py` | Inventory the accepted-state baselines: what each one records, and whether it is stale. |
 | `case_studies.py` | Case-study outline generator. |
 | `cover.py` | Measure the cover's numbers and leave them for the render. |
@@ -532,6 +533,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
 | `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄、无框图形，以及行墙错列（按显示列判、先定归属：兄弟框/嵌套/连接行/树形行不算这个框的行）。 |
 | `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作；词内列不作候选（两行同名取更长者），会切断名字的边改取整词边界。 |
+| `test_manuscript_align_boxes.py` | 行墙放回框列：错列被读出来且与 `readability` 同数、`--write` 修到 0 且第二遍无动作、格子比顶边宽只列不改、CJK 记 2 列、干净图无动作、单章限定。 |
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_lib_pdf_pages.py` | The whole-document page walk: same text, same order, from more than one process. |
 | `test_lib_perfhistory.py` | The timing history is a file format: one JSON line per run, newest last. |
