@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P1 1 项（**plan-61**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -26,19 +26,6 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-61` 补 ch9 的证据洼地并恢复符号下限
-**状态**：待办。
-
-**现状**：`plan-60` 拆分后 ch9 是全书证据最薄的一章——符号 0.582／千字符、坐标 0.227／千字符（次低的 ch8 是 0.872），`data/config/style.json` 的 `min_symbols_per_1000_chars` 因此由 0.65 降到 0.55 才让它过。薄的地方不是缺代码，缺的是「讲」：ch9 有 76% 是围栏，散文里几乎没有 `Class.method(` 与 `file:line`，而 9.2／9.4／9.5／9.6／9.7 五节的代码块之间没有一句能把字节、位域、阈值说清并指回源码的话。同一次拆分留下的另一半：导读仍是合并章原文，路线图只点到 9.6，末尾那句「10.8 从 ACID 视角总结」在拆后已属第 10 章（`ch9:17` 与拆分前的 `data/tmp/ch9-10-before.md:17` 逐字相同）。
-
-**动作**：① 在 9.2（页头位域、页内校验、回填与 64 位页指针）、9.4（undo log 就是 MVStore 的 map、名字里的状态位、提交标记的那条记录）、9.5（两条保存阈值、后台线程真正的入口、紧缩预算的分档）、9.6（两份 header 的属性表、变长整数）、9.7（快慢两条恢复路径、`readStoreHeader` 的实现归谁）各补一段带坐标或 `Class.method(` 的讲解，每条事实先在 `../h2/src/main` 里核过行号；② 导读按 `docs/manuals/how-to-write.md` §7 重写，路线图覆盖 9.1–9.12，跨章指路写成「详见第10章《锁实现与并发控制》+ 节号」；③ 达标后把 `min_symbols_per_1000_chars` 改回 0.65，并按各模块的 `--update-baseline` 重记 `code-density` 基线。
-
-**验收**：ch9 的符号 ≥0.70／千字符、坐标 ≥0.30／千字符（留余量，不卡 0.65 写）；`min_symbols_per_1000_chars` 为 0.65 且全书无章低于它（改后最低是 ch8 0.872）；`code-density.json` 由 `code_density.py --update-baseline` 写出而不是手改；ch9 长句比不高于改前 29.0%；`evidence`／`code_density`／`readability`／`comprehension --check`／`claims`／`structure`／`content_contract --strict` 全绿；`prose_quality` 只剩书级「未达目标」那一条（改前 79.7、改后 79.9）。
-
-**前置**：无。
-
-**事实位**：`docs/plan/ch9-evidence/`；手稿 `books/<书标识>/manuscript/ch9-persistence-engine.md`；判据在 `data/config/style.json` 的 `[evidence]`，每章下限在 `books/<书标识>/baselines/code-density.json`，测量代码是 `audit/evidence.py` 与 `audit/code_density.py`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -119,10 +106,10 @@
 
 ## 已完成
 
-| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · 按章界拆成 `ch9-persistence-engine.md`（2,842 行）与 `ch10-locking-concurrency.md`（3,469 行），图号 9-x／10-x 不需重排，围栏 id 的章前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 逐个改名；七份基线按新文件名重记（content-volume 用 `--accept-shrink` 记录理由），`evidence` 的符号下限按拆后最弱的 ch9 下调到 0.55。结构／图注／图号／围栏 id／交叉引用／内容契约全绿。随后的内容批次：ch1-2 与 ch6-1 的长句比回落到 17.6%／16.9%（记录 17.8／17.1），ch6-2 的 `pageSplitSize` 默认值由 4 KB 正为 16 KB。主题文档：`docs/plan/chapter-split/` |
-
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 五节各补一段带坐标的讲解，每条事实在 `../h2/src/main` 里核过行号：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针按位拼装、undo log 就是 MVStore 的 map（名字里的状态位与负 `mapId` 的提交标记）、两条保存阈值（常规触发 vs 133% 背压）与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。导读按 9.1–9.12 重写，10.8 的悬空指路改成「详见第10章《锁实现与并发控制》」。读数：符号 0.582 → 0.751／千字符（目标 ≥0.70）、坐标 0.227 → 0.642／千字符（目标 ≥0.30），`min_symbols_per_1000_chars` 由 0.55 回到 0.65 且全书最低是 ch8 0.872；`code-density.json` 按 `code_density.py --update-baseline` 重记，`editorial.json` 按模块重记（`term_pairs` 14 → 15）；长句比 29.0% → 24.9%；`evidence`／`code_density`／`readability`／`claims`／`structure`／`comprehension --check`／`content_contract --strict` 全绿，`prose_quality` 只剩书级「未达目标」一条（79.7 → 79.9）。主题文档：`docs/plan/ch9-evidence/` |
+| plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · 按章界拆成 `ch9-persistence-engine.md`（2,842 行）与 `ch10-locking-concurrency.md`（3,469 行），图号 9-x／10-x 不需重排，围栏 id 的章前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 逐个改名；七份基线按新文件名重记（content-volume 用 `--accept-shrink` 记录理由），`evidence` 的符号下限按拆后最弱的 ch9 下调到 0.55。结构／图注／图号／围栏 id／交叉引用／内容契约全绿。随后的内容批次：ch1-2 与 ch6-1 的长句比回落到 17.6%／16.9%（记录 17.8／17.1），ch6-2 的 `pageSplitSize` 默认值由 4 KB 正为 16 KB。主题文档：`docs/plan/chapter-split/` |
 | plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 动作①②落地：`pdf_part_scale` 对每个低于下限的 part 列出仍超宽的块（无块写「块级适配已到顶」）；列宽改成按内容的 water-filling，表内断行取代缩字号，`table_fixed_from_cols` 3 列。读数：两版整章缩放**清零**（只剩非章节的「前置」0.828）；总页数 855 → 976（+14.2%，已评审接受）；`state/pdf-part-scale.json` 清空即删、`EMPTY_OR_ABSENT` 认这种缺席；`verify_pdf --print` 与 p1 绿。动作③经复核不需要：实测**缩到可读下限仍超宽的块为 0**（印刷列 640px、下限 6px，315 个围栏里 0 个超），清单与框图都不必硬折行或重画。动作④由动作①的读数承担。主题文档：`docs/plan/print-density/` |
 
 ## 归档

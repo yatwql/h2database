@@ -22,7 +22,7 @@
       "code_share_pct": 74.9
     },
     "ch10-locking-concurrency.md": {
-      "symbols_per_1000_chars": 0.886,
+      "symbols_per_1000_chars": 0.885,
       "coords_per_1000_chars": 0.288,
       "code_share_pct": 84.2
     },
@@ -67,9 +67,9 @@
       "code_share_pct": 75.9
     },
     "ch9-persistence-engine.md": {
-      "symbols_per_1000_chars": 0.582,
-      "coords_per_1000_chars": 0.227,
-      "code_share_pct": 76.0
+      "symbols_per_1000_chars": 0.751,
+      "coords_per_1000_chars": 0.642,
+      "code_share_pct": 75.6
     }
   }
 }

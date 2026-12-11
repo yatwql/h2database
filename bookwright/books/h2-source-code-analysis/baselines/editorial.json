@@ -105,15 +105,15 @@
     },
     {
       "file": "ch9-persistence-engine.md",
-      "lines": 2841,
+      "lines": 2857,
       "learning_goals": 5,
       "key_points": 7,
       "pitfalls": 2,
       "code_listings": 10,
-      "term_pairs": 14,
+      "term_pairs": 15,
       "callouts": 4,
       "tables": 9,
-      "table_density": 3.17
+      "table_density": 3.15
     },
     {
       "file": "ch10-locking-concurrency.md",
