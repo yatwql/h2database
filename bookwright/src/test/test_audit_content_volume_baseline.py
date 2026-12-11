@@ -169,6 +169,20 @@ class ContentVolumeBaselineTest(unittest.TestCase):
             self.assertEqual(self.run_main("--update-baseline"), 0)
         self.assertNotIn("accepted_shrinks", self.read())
 
+    def test_an_accepted_shrink_survives_a_later_clean_re_record(self):
+        self.write(self.book(100))
+        with mock.patch.object(self.mod, "snapshot", lambda: self.book(90)):
+            self.assertEqual(
+                self.run_main("--update-baseline", "--accept-shrink", "--reason", "删掉重复章节"),
+                0,
+            )
+        self.assertEqual(len(self.read()["accepted_shrinks"]), 1)
+        with mock.patch.object(self.mod, "snapshot", lambda: self.book(110)):
+            self.assertEqual(self.run_main("--update-baseline", "--reason", "补回一节"), 0)
+        recorded = self.read()["accepted_shrinks"]
+        self.assertEqual([item["reason"] for item in recorded], ["删掉重复章节"])
+        self.assertTrue(recorded[0]["drops"])
+
 
 if __name__ == "__main__":
     unittest.main()

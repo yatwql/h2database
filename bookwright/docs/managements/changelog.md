@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- `content-volume` 的收缩记录不再被下一次例行重记抹掉：`--update-baseline` 只在本次有收缩时才把 `accepted_shrinks` 追到新快照上，而 `snapshot()`／`from_snapshot()` 都不带这个键，写入器是整份覆盖——于是一次无收缩的重记就把 `baselines/content-volume.json` 里那条拆分记录与 `reviewed.reason` 一并删掉。改成重记时先继承旧基线的 `accepted_shrinks` 再追加本次条目（`editorial.save_baseline()` 一直是这么写的），用例补一条「先接受一次收缩、再做一次干净重记，记录仍在」（rf-334）。
+
 - 第 10 章十余处「如图 X 所示」与三条图注重回它们真正描述的那张图（框线与图形行一字未动——只有两张新挂上图的围栏补了一条 `示意：` 说明行，图号仍 1…37 严格递增，三张 SVG 一个没动）：`图 10-23: CAS 重试循环与三级退避策略` 从 §10.5.7 的「读与写各走哪几步」搬到 §10.5.6 的 CAS 围栏，`图 10-24: 读路径 vs 写路径对比` 从「RootReference 三个锁状态」搬到真正的读写对比块，两个腾出来的围栏退成无编号详细块（锁状态围栏没有新编号：这一段只有两个号可用，发第三个号就得把后头 13 张整体 +1 并改两张 SVG 名）；`图 10-2` 的标题由「MVTable 锁数据结构关系图」改为它实际画的「拆解读锁与排他锁各自的取锁路径与超时分支」，真正叫那个名字的是同节未编号的那张；§10.3.2／§10.3.3 的 10-12／10-13 对调回来了，§10.6.1–§10.6.4 四处引用各退一位。围栏 id 因图注换挂点重盖 4 块，`baselines/captions.json` 用模块写入器重记（440 → 439）（rf-332）。
 
 - 附录 A 六个同样不存在于源码的方法名回到现行实现：`updateStoreHeader(currentVersion++)` → `writeStoreHeader()`（`RandomAccessStore.java:635`，版本号自增其实在 `MVStore.java:940`）、`writeOrClose()` → `writeInBackground()`（`FileStore.java:1937`，调用点 `:2360`）、`flipCommittingBit(true/false)` → `flipCommittingTransactionsBit(txId, bool)`（`TransactionStore.java:645`，调用点 `:595`／`:639`）、`collectDirtyPages` → `collectChangedMapRoots(version)`（`MVStore.java:995`）、`buildChunk(k)` → `createChunk(...)`（`FileStore.java:826`）、`updateChunkRegistry` → `saveChunkMetadataChanges(chunk)`（`FileStore.java:887`）与内存里的 `chunks.put(c.id, c)`（`:1506`）。时间轴围栏的框线仍 84 列，t6 那一段由两行拆成三行——原来的两行各把两步压成一个不存在的名字，且把写头排在登记 Chunk 之后，与源码相反；§A.2.7 的正文按 `writeInBackground()` 重写（rf-331）。

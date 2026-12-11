@@ -340,10 +340,12 @@ def update_baseline(
             file=sys.stderr,
         )
         return 1
+    accepted = list(previous.get("accepted_shrinks") or [])
     if drops:
-        current.setdefault("accepted_shrinks", []).append(
-            {"reason": reason or "(未填写理由)", "drops": drops}
-        )
+        accepted.append({"reason": reason or "(未填写理由)", "drops": drops})
+    if accepted:
+        # the record of accepted shrinks outlives a later clean re-record
+        current["accepted_shrinks"] = accepted
     current["reviewed"] = {
         "by": reviewer,
         "at": info["committed_at"],
