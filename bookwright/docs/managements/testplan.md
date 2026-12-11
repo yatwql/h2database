@@ -137,7 +137,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 章节结构 | 内容覆盖表的章节槽 + 附录文件齐全，H1/H2/H3/H4 层级连续；配置的必备段落齐备 | `structure.py`（heading hierarchy / required sections；逐章统计按内容覆盖表取章号） | P0 |
 | 图号与图引用 | 每章图号唯一且完整；正文图号引用可解析；允许历史补号导致非严格位置顺序 | `structure.py`（figure numbering）、`figures.py` | P0 |
 | 图表覆盖 | 内容型 `###` 小节的图数达下限，模板型小节达下限（下限取配置） | `smart.py` | P0 |
-| 代码围栏与合并稿 | 所有围栏成对；源文件总行数与合并稿一致；合并顺序与前后件齐备 | `structure.py`（code fence balance）、`render/merge.py` | P0 |
+| 代码围栏与合并稿 | 所有围栏成对；源文件总行数与合并稿一致（合并稿 mtime 落后于手稿时不判：那不是结构缺陷，只报「先 build」并跳过这一项比对）；合并顺序与前后件齐备 | `structure.py`（code fence balance / Merged Doc）、`render/merge.py` | P0 |
 | 跨章引用 | 章节互引 ≥ 1，且 `详见第X章《…》` 与真实 H1 一致 | `structure.py`（cross-references）、`crossrefs.py` | P0 |
 | HTML 目录与渲染钩子 | TOC 与内容标题 1:1、零断链；标题锚点与侧边栏/印刷目录齐备；样式与锚点钩子齐备（清单见 `technical.md` §4.4） | `structure.py`（HTML TOC / style hooks）、`render/to_html.py` | P0 |
 | 编码 | 合并稿与 HTML 均为有效 UTF-8 | `structure.py`（UTF-8 encoding） | P0 |
@@ -146,7 +146,8 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 构建幂等 | 连续两次 `make.py build` 的 HTML 哈希一致 | `.github/workflows/bookwright.yml` | P0 |
 | 索引完整性 | 索引条目总数、每章条数、主条目/子条目/see-also 各自有下限（取值见配置）；条目与 see-also 全部可解析；子条目章节 ∈ 1-12 | `structure.py`、`index_xrefs.py` | P1 |
 | 术语完整性 | 术语条数达下限（取值见配置）；每条有对应章节引用；引用章节号 ∈ 1-12 | `structure.py`（glossary content） | P1 |
-| 图注动宾结构 | 全书图注以批准动词起首；长度 ∈ [8, 30] 字；无模糊后缀；**图注行闭合加粗之后不得再有正文**（尾随文字既不在长度/动词判定里，也不在图号检查的跨度内）；strict 阈值下违规 = 0 | `captions.py --threshold strict` | P2 |
+| 图注动宾结构 | 全书图注以批准动词起首；长度 ∈ [8, 30] 字；无模糊后缀；**图注行闭合加粗之后不得再有正文**（尾随文字既不在长度/动词判定里，也不在图号检查的跨度内）；**图注还要与它所在 `###` 小节的标题比词**：邻图证据（相邻图体比本图体更像图注所写）为否、且本图体或所在小节标题至少一方为否即判红——图注写的是另一节题目、图体画的是本节这一类由此不再靠「图注与本图体词重合够」侥幸过关；本书的图注点标识符、标题点小节主题，两者本就不重合时这条只作旁证、不单独判红（阈值取 `[captions]` 里的三条比例）；strict 阈值下违规 = 0 | `captions.py --threshold strict` | P2 |
+| 图体空壳 | 每块 `text` 围栏问一句「画的是图，还是只有模板的框」：①书自己声明的模板句（`book.toml [figures].template_phrases`）出现在围栏体里即判空壳，不再做结构判断；②没有声明时按结构判——先把围栏体分成「画的」（带绘图字符的行）与「说的」（图题、`示意：`、`源：`、`省略：`、围栏 id），画的部分有竖墙、没有 `┴├┤┼` 交汇（不是表也不是树）、并排两块以上内容的行都带箭头（不是摆成两列）、每格都是标签（≤ 6 字、≤ 8 块），且整段没有标识符也没有 `路径:行号` 坐标，即判空壳。判据本身与书无关，模板句是书的配置。存量按 `books/<书标识>/baselines/placeholders.json` 的每文件计数棘轮：只许降，任一文件上涨即判红；记过账之后基线里没有的文件按 0 判 | `audit/placeholders.py` | 内容 |
 | 图簇桥接 | 连续出现的多张图构成"图簇"时，前置一句桥接叙事点名所有图（张数与行距取配置） | `figure_clusters.py`（`--needs-bridge` 应输出空清单）、`structure.py`（图簇小节） | P2 |
 | 延伸思考 | 12 章全部含 `## N.X 延伸思考`；每章与全书的题量达下限（取值见配置）；每题含难度/题型 emoji + 提示行 + 含锚点的回顾行 | `structure.py`、`exercises.py` | P2 |
 | 写作风格 | 每章 WARN 计数为 0 | `style.py` | P2 |
@@ -179,7 +180,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | EPUB 阅读侧（`deliver` 组，跑在 `to_epub` 之后） | `dist/epubcheck.json` 里 `error`（含 `fatal`）为 0：warning 只记录，不阻塞；`epubcheck` 未安装或本次交付没有产出读数时跳过并说明（工具可选，缺失不判红） | `render/epubcheck.py` | P1 |
 | 可读性 | 长句、宽 ASCII 图、图注质量；框线闭合按文件记账（`books/<书标识>/baselines/readability.json`）：某文件条数上涨或出现基线外的文件即失败，下降提示收紧记录 | `readability.py` | P1 |
 | 框墙列对齐 | 每个闭合框逐行比墙列（按显示列计，CJK 记 2 列）：一行只有在两侧都紧邻该框的墙时才算这个框的行，兄弟框、嵌套格、连接行、树形行因此不参与判定；输出是**读数**——`readability.py` 的 `READ:` 与 `--json` 的 `edge_alignment`（按文件计数 + 逐行位置），**不进失败判定、不设基线棘轮**（存量尚未小到可以记账） | `readability.py`（`check_edge_alignment`，读数取自 `boxgraph` 的 `wall_rows`） | 报告类（不计级别） |
-| 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
+| 术语与排版规则 | 同一概念不混用两种写法；标题无尾标点；链接文字可读；中英之间留空格；列表标点一致；相邻句读标点不并列（`：。`／`。。`／`！！`／`？？`／`，，`／`；，`／`：，` 判红，`：。` 另有单独报语——那是句子拆了一半的形状；`……` 是写两次的同一个省略号，不算）；段落 ≤ 上限（已知项走基线） | `style_rules.py` | P1 |
 | 内容深度 | 前向引用须点名主责章节；高频类型须入术语表；练习题须指向本章类型或 §锚点 | `content_depth.py` | P1 |
 | ASCII 图质量 | 图宽不超过配置的列数上限（CJK 记 2 列）；无行尾空格/制表符；单图不混用框线与 ASCII 边框；已知项走基线 | `diagrams.py`、`bookwright/books/<书标识>/baselines/diagrams.json` | P1 |
 | LLM 边界 | LLM 只用于散文生成/评审场景；门禁与事实链路不得调用；密钥文件不入库 | `llm_policy.py` | P1 |
@@ -228,7 +229,8 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `crossrefs.py` | `详见第X章《…》` 是否指向真实章节 | 只验跨章引用，不验链接语法 |
 | `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次 | 只验"引用成立、声明唯一"，不验可达性 |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
-| `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体是否同指一张图 | 图注文字与围栏图体的对应关系 |
+| `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体/所在小节标题是否同指一张图 | 图注文字与围栏图体、`###` 小节标题的对应关系 |
+| `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板） | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |
 | `figures.py` | 图号格式与正文引用是否配对 | 只管编号与引用计数 |
 | `figure_clusters.py` | 图簇是否需要桥接句 | 只管多图成组的可读性 |
 | `diagrams.py` | ASCII 图宽度与边框闭合 | 只管 ```text 图块 |

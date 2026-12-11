@@ -94,6 +94,47 @@ class StyleRulesUnitTest(unittest.TestCase):
         self.assertIn("findings", payload)
 
 
+class AdjacentPunctuationTest(unittest.TestCase):
+    """Two sentence marks in a row: not a typographic choice, so not a config one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(BOOK_ROOT, "style_rules")
+
+    def findings(self, text: str) -> list[dict]:
+        path = os.path.join(self.tmp.name, "doc.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        with mock.patch.object(self.mod, "RULES", {}):
+            return self.mod.check_file(path)
+
+    def test_a_colon_closed_by_a_full_stop_is_its_own_message(self):
+        # a split that stopped halfway: the colon promised a clause and a full stop
+        # closed the sentence without one, so this shape reads apart from a repetition
+        found = self.findings("以下三类核心类：。（如图 1-1 所示）\n")
+        self.assertEqual([item["kind"] for item in found], ["PUNCT"])
+        self.assertIn("colon followed by a sentence-final mark", found[0]["detail"])
+
+    def test_a_mark_written_twice_is_reported(self):
+        found = self.findings("这段循环慢得离谱。。\n")
+        self.assertIn("doubled sentence mark", found[0]["detail"])
+
+    def test_a_comma_after_a_sentence_mark_is_reported(self):
+        found = self.findings("先读到这时；，再往下看。\n")
+        self.assertIn("comma right after a sentence mark", found[0]["detail"])
+
+    def test_an_ellipsis_written_twice_stays_legal(self):
+        self.assertEqual(self.findings("停了一下……然后继续写入。\n"), [])
+
+    def test_layout_lines_are_not_read_as_sentences(self):
+        document = (
+            "# 标题：。\n\n"
+            "| 列甲 | 列乙：。 |\n| --- | --- |\n"
+            "**图 1-1: 总览：。**\n\n"
+            "```text\n示例：。\n```\n"
+        )
+        self.assertEqual(self.findings(document), [])
 
 
 class StyleRulesCliTest(unittest.TestCase):
@@ -189,7 +230,8 @@ class ParagraphRangeTest(unittest.TestCase):
     def test_a_normal_paragraph_passes(self):
         with mock.patch.object(self.module, "RULES", self.rules(min_paragraph_chars=20)):
             self.assertEqual(
-                self.module._paragraph_findings(["这一段有足够的长度，说明了一个完整的判断。", ""]), []
+                self.module._paragraph_findings(["这一段有足够的长度，说明了一个完整的判断。", ""]),
+                [],
             )
 
 

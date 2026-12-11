@@ -90,6 +90,21 @@ def _count_lines(path: str) -> int:
     return len(safe_lines(path))
 
 
+def merged_lags_sources(merged: str, sources: list[str]) -> bool:
+    """Whether the merged document was written before the newest file it merges.
+
+    `check-book.sh --no-build` judges whatever merge is already in `dist/`, so an edit
+    made after that build leaves the two documents describing different manuscripts.
+    The line count then differs for a reason that is not a structural defect — the build
+    has not run yet — and reading it as one sends the operator looking for a broken
+    chapter that is intact. A count only means something when the merge is current.
+    """
+    if not os.path.exists(merged):
+        return False
+    newest = max((os.path.getmtime(path) for path in sources if os.path.exists(path)), default=0.0)
+    return os.path.getmtime(merged) < newest
+
+
 script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.normpath(os.path.join(script_dir, "..", "..", "..", ".."))
 docs_dir = _config.TOOLCHAIN_ROOT
@@ -395,10 +410,15 @@ try:
         merged_text.split("\n", 2)[2] if merged_text.startswith("<!-- versions:") else merged_text
     )
     merged_lines = content.count("\n")
-    check(
-        md_lines == merged_lines,
-        f"Chapter files (+cover): {md_lines}, Merged: {merged_lines} ({'match' if md_lines == merged_lines else 'MISMATCH'})",
-    )
+    if merged_lags_sources(manifest_path, ALL_MD):
+        # Not a pass either: the comparison could not run. An older merge is a build that
+        # has not run yet, so nothing here is a finding about the chapters.
+        print("  [WARN]  合并稿落后于手稿，先 build（跳过行数比对）")
+    else:
+        check(
+            md_lines == merged_lines,
+            f"Chapter files (+cover): {md_lines}, Merged: {merged_lines} ({'match' if md_lines == merged_lines else 'MISMATCH'})",
+        )
 except FileNotFoundError:
     check(False, "Merged doc not found")
 

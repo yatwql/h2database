@@ -22,7 +22,6 @@ A review is the other half of the same contract: its findings are kept or droppe
 import hashlib
 import json
 import os
-import re
 import sys
 
 from lib import _mdutil
@@ -40,7 +39,7 @@ DEFAULT_TASK = {
 # so; the guard against headings, fences and tables stays either way.
 ITEM_MARK = "- "
 
-DIGITS_RE = re.compile(r"\d+")
+DIGITS_RE = _mdutil.DIGITS_RE
 LEDGER_NAME = "llm-ledger.jsonl"
 # What a review finding must carry to be usable: the section it names, the quoted sentence
 # that proves it, and the two free-text fields a reader reads.

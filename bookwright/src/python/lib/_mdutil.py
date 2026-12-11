@@ -405,6 +405,8 @@ def strip_fences(text: str) -> str:
 
 
 IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]*\)$")
+# 一串数字：图号、行号、页数的共同形状；两处读者用它把数字抹掉再比结构。
+DIGITS_RE = re.compile(r"\d+")
 # a standalone label line: `**关键类**：` or `**层定位**:`
 LABEL_ONLY_RE = re.compile(r"^\*\*[^*]{1,20}\*\*\s*[:：]?\s*$")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")

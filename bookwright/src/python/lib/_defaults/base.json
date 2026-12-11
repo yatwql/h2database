@@ -62,6 +62,9 @@
     "dir": "data/archive",
     "retention_days": 45
   },
+  "tmp": {
+    "retention_days": 45
+  },
   "reports": {
     "dir": "test-reports",
     "retention_days": 30

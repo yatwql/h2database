@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Terminology, spacing and heading rules from style.json [style_rules].
+"""Terminology, spacing, heading and punctuation rules.
 
-Rules (all opt-in via config):
+Rules (opt-in via style.json [style_rules], except the last one):
   TERM      the same concept must use the preferred spelling (synonym map)
   LINK      link text must be descriptive (no "点击这里/这里/链接")
   HEADING   headings carry no trailing punctuation and are not bare labels
@@ -9,6 +9,8 @@ Rules (all opt-in via config):
   LIST      list items end consistently (all with 。 or all without)
   PARA      paragraphs stay under max_paragraph_chars (and over min_paragraph_chars,
             when the book sets one: a one-line paragraph is usually a fragment)
+  PUNCT     two sentence marks in a row (`：。`, `。。`); not a wording choice, so it
+            needs no entry: no Chinese sentence is written that way in any book
 
 Usage:
   python style_rules.py
@@ -38,10 +40,52 @@ CJK_IDIOM_RE = re.compile(
     r"第\d+[章节题条个张]|图 [A-Z0-9]+-\d+|表 [A-Z0-9]+-\d+|§\d+(\.\d+)*|附录 [A-Z]"
 )
 
+# Two sentence marks in a row. `：。` stands apart from the rest: it is not a mark written
+# twice but a split that stopped halfway — the colon promised a clause and the full stop
+# closed the sentence without one. `……` is a single ellipsis written twice and stays
+# legal, so the shapes are spelled out instead of read as "any two marks".
+ADJACENT_MARKS = ("：。", "。。", "！！", "？？", "，，", "；，", "：，")
+COLON_STOP = "：。"
+
 
 def files() -> list[str]:
     """Chapters plus appendices, in the configured reading order."""
     return _config.chapter_files(include_cover=False)
+
+
+def _is_prose(line: str) -> bool:
+    """Whether one line is prose the sentence-level rules read.
+
+    The reading `lib._mdutil.prose_only` applies to a whole document — fences, headings,
+    table rows, captions, image-only and label-only lines are layout, not sentences —
+    kept per line because a finding names a line and `prose_only` returns text whose
+    lines no longer line up with the file.
+    """
+    text = line.strip()
+    if not text:
+        return False
+    if _mdutil.HEADING_PREFIX_RE.match(line) or _mdutil.TABLE_PREFIX_RE.match(line):
+        return False
+    if text.startswith("<!--"):
+        return False
+    if _mdutil.IMAGE_ONLY_RE.match(text) or _mdutil.LABEL_ONLY_RE.match(text):
+        return False
+    return not _mdutil.figure_shapes()["caption"].match(text)
+
+
+def _punctuation_findings(line: str) -> list[tuple[str, str]]:
+    """Adjacent sentence marks on one prose line, as (kind, detail) pairs."""
+    found: list[tuple[str, str]] = []
+    for pair in ADJACENT_MARKS:
+        if pair not in line:
+            continue
+        if pair == COLON_STOP:
+            found.append(("PUNCT", f"colon followed by a sentence-final mark: {pair}"))
+        elif pair[0] == pair[1]:
+            found.append(("PUNCT", f"doubled sentence mark: {pair}"))
+        else:
+            found.append(("PUNCT", f"comma right after a sentence mark: {pair}"))
+    return found
 
 
 def _heading_findings(lineno: int, title: str, heading_rule: dict) -> list[tuple[str, str]]:
@@ -125,6 +169,9 @@ def check_file(path: str) -> list[dict]:
 
         for kind, detail in _line_findings(stripped, terminology, banned_links):
             note(lineno, kind, detail)
+        if _is_prose(stripped):
+            for kind, detail in _punctuation_findings(stripped):
+                note(lineno, kind, detail)
 
         item = LIST_ITEM_RE.match(stripped)
         if item:

@@ -143,10 +143,11 @@ TOPIC_STOP = frozenset("示例 示意 流程 结构 机制 管理 设计 实现 
 
 
 def topic_thresholds() -> dict:
-    """How much of a caption its own drawing has to echo."""
+    """How much of a caption its own drawing and its own section have to echo."""
     return {
         "min_overlap": float(_config.CAPTIONS.get("topic_min_overlap", 0.3)),
         "margin": float(_config.CAPTIONS.get("topic_margin", 0.15)),
+        "section_min": float(_config.CAPTIONS.get("topic_section_min", 0.2)),
     }
 
 
@@ -171,13 +172,49 @@ def _overlap(caption: set[str], drawing: set[str]) -> float:
     return len(caption & drawing) / len(caption) if caption else 0.0
 
 
-def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
-    """Captions whose words belong to a neighbouring drawing rather than to their own.
+def section_heading(lines: list[str], before: int) -> str:
+    """The `###` heading of the section a caption at `before` sits in, '' when there is none.
 
-    `own` is how much of the caption its own fence body echoes; `best` is the largest
-    such share among the drawings just before and after it. A caption that echoes a
-    neighbour better than its own drawing is the signature of a caption and a drawing
-    written for two different sections — the pair a reader sees as one figure.
+    A `####` heading is a subsection of the `###` above it, so the search passes it; a `#`
+    or `##` heading means the caption sits in no `###` section and the reader has nothing
+    finer than the chapter to compare with.
+    """
+    for index in range(before - 1, -1, -1):
+        found = _mdutil.HEADING_LINE_RE.match(lines[index].rstrip("\n"))
+        if found is None:
+            continue
+        level = len(found.group(1))
+        if level == 3:
+            return found.group(2)
+        if level < 3:
+            return ""
+    return ""
+
+
+def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
+    """Captions whose words belong to something other than the figure a reader sees.
+
+    Three readings, and the rule is: **the neighbour reading says no, and at least one of
+    the caption's own two says no as well**.
+
+      own      how much of the caption its own fence body echoes
+               (`own < min_overlap` says no)
+      heading  how much of it the `###` heading of the section it sits in echoes
+               (`heading < section_min` says no; no `###` heading, no vote)
+      neighbour  whether a drawing just before or after echoes the caption better than
+               its own does (`best >= own + margin` says no)
+
+    The neighbour reading is what makes the pair suspicious at all — a caption that its own
+    drawing echoes and that no other drawing echoes is simply this figure's caption — so it
+    is required. The second no is then either the heading or the body: through the body, a
+    caption and a drawing written for two different figures stay caught; through the
+    heading, a caption that names another section's topic is caught even when its own
+    drawing happens to share enough vocabulary to look right.
+
+    The heading vote is knowingly dormant on a book whose captions and section headings
+    share no vocabulary — this one's captions name identifiers and its headings name section
+    topics, so ~40% of them overlap zero and a vote counted on its own would fire on correct
+    figures. Corroboration is the only shape that survives that measurement.
     """
     limits = topic_thresholds() if limits is None else limits
     blocks = _mdfigures.figure_blocks(lines)
@@ -192,11 +229,19 @@ def topic_violations(path: str, lines: list[str], limits: dict | None = None) ->
         if len(words) < 2:
             continue
         own = _overlap(words, bodies[index])
-        if own >= limits["min_overlap"]:
-            continue
         neighbours = [bodies[i] for i in (index - 1, index + 1) if 0 <= i < len(bodies)]
         best = max((_overlap(words, body) for body in neighbours), default=0.0)
-        if best < own + limits["margin"]:
+        away = best >= own + limits["margin"]
+        if not away:
+            continue
+        heading = topic_tokens(section_heading(lines, block["caption"]))
+        apart = own < limits["min_overlap"]
+        shares = ""
+        if heading:
+            share = _overlap(words, heading)
+            apart = apart or share < limits["section_min"]
+            shares = f"、与所在小节标题 {share:.0%}"
+        if not apart:
             continue
         out.append(
             Violation(
@@ -206,7 +251,7 @@ def topic_violations(path: str, lines: list[str], limits: dict | None = None) ->
                 title=match.group(2),
                 kind="TOPIC",
                 suggestion=(
-                    f"图注与本张图体只重合 {own:.0%}、与相邻一张重合 {best:.0%}："
+                    f"图注与本张图体重合 {own:.0%}、与相邻一张 {best:.0%}{shares}："
                     "让图注和图体同指一节，或把图移到它描述的那一节"
                 ),
             )

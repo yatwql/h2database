@@ -83,6 +83,10 @@ KNOWN = {
         "PDF 分片缩放的已接受深度：每个手稿文件被印到多小，棘轮只许收紧",
     ),
     "perf.json": ("audit/perf_baseline.py", "门禁耗时读数，用于发现变慢"),
+    "placeholders.json": (
+        "audit/placeholders.py",
+        "模板空壳图：画了框却只写了模板标签的围栏，每文件计数（棘轮，只许降）",
+    ),
     "cjk-spacing.json": ("render/verify_pdf.py", "每版接受的 PDF 汉字间插空格比，棘轮只许收紧"),
     "prose_chapters.json": ("audit/prose_quality.py", "每章长句比的记录值，用来发现一章突然变难读"),
     "stability.json": ("audit/stability.py", "五份产物的形状（页数/字节/字数/汉字数），漂移即报"),

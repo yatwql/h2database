@@ -59,6 +59,7 @@
       "toolchain.test_workers": "check_runner.py",
       "toolchain.thin_section_chars": "lib/metrics.py",
       "paths.books": "lib/_books.py",
+      "tmp.retention_days": "make.py",
       "toolchain.diagram_form": "render/merge.py"
     },
     "book.toml": {
@@ -105,6 +106,7 @@
       "editing.elements.term_pairs.section": "lib/_editorial.py",
       "editing.profile.name": "lib/_editorial.py",
       "figures.provenance_required": "lib/_config.py",
+      "figures.template_phrases": "audit/placeholders.py",
       "llm.ingest_prose": "lib/_config.py",
       "paths.baselines": "lib/_config.py",
       "paths.book": "lib/_config.py",
@@ -229,7 +231,8 @@
       "thresholds.index_total_min": "manuscript/index.py",
       "thresholds.ledger_growth": "audit/file_length.py",
       "captions.topic_min_overlap": "audit/captions.py",
-      "captions.topic_margin": "audit/captions.py"
+      "captions.topic_margin": "audit/captions.py",
+      "captions.topic_section_min": "audit/captions.py"
     }
   },
   "ignored": [

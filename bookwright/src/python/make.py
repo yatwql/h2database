@@ -229,6 +229,7 @@ STEPS: list[Step] = [
     ("audit_ascii", "audit/diagrams.py", (), "verify"),
     ("audit_smart", "audit/smart.py", (), "verify"),
     ("captions", "audit/captions.py", (), "verify"),
+    ("placeholders", "audit/placeholders.py", (), "verify"),
     ("audit_figures", "audit/figures.py", (), "verify"),
     ("crossrefs", "audit/crossrefs.py", (), "verify"),
     ("audit_exercises", "audit/exercises.py", (), "verify"),
@@ -274,7 +275,7 @@ CATEGORIES: dict[str, str] = {
         "traces,doc_drift,doc_archive,plan_coverage"
     ),
     "content": (
-        "content_contract,figure_assets,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,audit_figures,"
+        "content_contract,figure_assets,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
         "content_depth,structure,content_volume,pdf_part_scale"
@@ -839,6 +840,30 @@ def _apply_run_switches(args) -> None:
         print("  writing to dist/preview/ (outside the artifact gates)")
 
 
+def prune_scratch_for(steps: list[Step]) -> dict:
+    """Age both scratch trees out when this run includes a build step.
+
+    A run that only judges artifacts (`verify`, `check`) writes no scratch and pays
+    nothing; `build` and anything that has to rebuild first does, and does it once. The
+    line below is the whole of what a build says about it: the counts, at INFO only when
+    something expired.
+    """
+    if not {step[0] for step in steps} & set(GROUPS["build"]):
+        return {"files": 0, "dirs": 0, "bytes": 0}
+    counts = _fsutil.expire_scratch()
+    if counts["files"] or counts["dirs"]:
+        LOG.info(
+            "tmp retention %d days: removed %d file(s), %d empty dir(s), %d B",
+            _fsutil.tmp_retention_days(),
+            counts["files"],
+            counts["dirs"],
+            counts["bytes"],
+        )
+    else:
+        LOG.debug("tmp retention %d days: nothing to remove", _fsutil.tmp_retention_days())
+    return counts
+
+
 def _run_steps(args) -> int:
     """Walk the selected steps, honouring --keep-going and --timings."""
     if args.full:
@@ -848,6 +873,7 @@ def _run_steps(args) -> int:
     if not steps:
         print("nothing to do")
         return 0
+    prune_scratch_for(steps)
 
     failures: list[str] = []
     timed: list[tuple[str, float]] = []

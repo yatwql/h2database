@@ -392,6 +392,9 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
+| `test_audit_placeholders.py` | Placeholder gate: a fence body that draws nothing of its own, by declared phrase or structural fingerprint. |
+| `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
+| `test_lib_tmp_retention.py` | Scratch retention: what expires, what never does, and idempotence. |
 | `test_audit_captions_baseline.py` | Captions gate: JSON output, baseline diff and the failure threshold. |
 | `test_audit_captions_classifier.py` | Tests for the markdown parsers the audits rely on. |
 | `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |

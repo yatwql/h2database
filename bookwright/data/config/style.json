@@ -55,7 +55,8 @@
       }
     },
     "topic_min_overlap": 0.3,
-    "topic_margin": 0.15
+    "topic_margin": 0.15,
+    "topic_section_min": 0.2
   },
   "clusters": {
     "min_figures": 3,
