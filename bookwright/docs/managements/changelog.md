@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- 第 9 章六个在源码里不存在的方法名回到现行实现：`isSaveNeeded()` → `requireStore()`（`MVStore.java:1419`，围栏那一行等号右边就是它的表达式）、`compileChunks()` → `rewriteChunks()`（`FileStore.java:1958`）、`openLayoutMap()` 与 `restoreLayoutMap()` → 布局 map 由 `FileStore.bind()` 建成 `layout = new MVMap<>(…)`（`FileStore.java:281`）、`restoreMetaMap()` → `metaMap = fileStore.start()` 加 `scrubMetaMap()`（`FileStore.java:977`、`MVStore.java:460`）、`updateStoreHeader()` → `writeStoreHeader()`（`RandomAccessStore.java:635`）。同一句里的 `accountForWrittenPage()` 坐标也错了（它在 `Chunk.java:529`，累加 `unsavedMemory` 的是 `registerUnsavedMemory()`），一并按源码重写；围栏行宽逐行不变，`readability` 的框墙错列仍 0 行（rf-330）。
+
 - 第 9 章不再靠降低判据过门禁：拆分后它的符号密度是全书最低的 0.582／千字符，为此 `[evidence]` 的 `min_symbols_per_1000_chars` 降到 0.55。真正缺的不是代码而是「讲」——ch9 有 76% 的行在围栏里，9.2／9.4／9.5／9.6／9.7 五节的代码块之间没有一句能指回源码。逐节补上带坐标的讲解（页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针按位拼装、undo log 就是 MVStore 的 map、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 与变长整数、恢复的快慢两条路），每条事实先到 `../h2/src/main` 核行号。读数：符号 0.582 → 0.751、坐标 0.227 → 0.642／千字符，下限回到 0.65（ch9 仍是全书最低的 0.751，次低 ch8 0.872，两章都在线之上），`code-density.json` 按模块 `--update-baseline` 重记，长句比 29.0% → 24.9%（plan-61）。
 - 第 9 章的导读不再是合并章原文：路线图由只点到 9.6 改为覆盖 9.1–9.12（补上漏掉的 9.7 恢复与 9.8 压缩加密，共约 730 行），末句「10.8 从 ACID 视角总结」在拆后已属第 10 章，改成「详见第10章《锁实现与并发控制》」并点名节号；`章节要点` 仍 5 条但分别对到写路径、Chunk 生命周期、Page 与页指针、检查点／后台写入／恢复的分工、三级布局与恢复判据。判据侧的对子由 rf-327 记。
 - 第 9 章两处实现指针指向不存在或不全的代码，按源码改正：后台线程的主循环不是 `writeOrClose()`（`mvstore` 包里零命中，现行是 `FileStore.BackgroundWriterThread.run()` 每醒一次调 `writeInBackground()`），`readStoreHeader()` 在单文件存储里的实现是 `RandomAccessStore.readStoreHeader()`，原先只写了多文件那一份；同时把页指针表里长度代码 31 的含义由「1 MB」正为「大页，长度取页内 `pageLength`」（rf-328）。

@@ -103,7 +103,7 @@ private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 
 ```text
 <!-- 围栏 ch9:9-1 -->
-<!-- 示意：MVStore.open() 走完的四步与每步写下的东西，步骤为归纳 -->
+<!-- 示意：MVStore.open() 走完的四步与每步写下的东西，步骤为归纳；第三步的调用取 MVStore.java:295-306 与 FileStore.java:281、977、636 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │              MVStore 构造与初始化流程                            │
 ├──────────────────────────────────────────────────────────────────┤
@@ -139,10 +139,10 @@ private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 │  第三步: 初始化元数据映射                                        │
 │  ┌──────────────────────────────────────────────────────┐        │
 │  │ /* state remains STATE_OPEN (0) — no init state */   │        │
-│  │ metaMap = openMetaMap()       ← 元数据 map           │        │
-│  │ layoutMap = openLayoutMap()   ← 布局 map             │        │
-│  │ restoreMetaMap()              ← 从磁盘恢复           │        │
-│  │ restoreLayoutMap()            ← 从磁盘恢复           │        │
+│  │ fileStore.bind(this)        ← 建布局 map（id 0）     │        │
+│  │ metaMap = fileStore.start() ← 取元数据 map           │        │
+│  │ scrubLayoutMap(metaMap)     ← 布局键搬进 meta        │        │
+│  │ scrubMetaMap()              ← 清掉重名与旧 id        │        │
 │  └──────────────────────────────────────────────────────┘        │
 │         │                                                        │
 │         ▼                                                        │
@@ -274,7 +274,9 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
   放开 storeLock：写入回到内存里继续攒，等下一次结账
 ```
 
-`unsavedMemory` 计数器在 `MVStore.java` 第 1198-1215 行的 `accountForWrittenPage()` 中更新。每当一个 Page 被修改时，其内存占用量累加到 `unsavedMemory` 上。当 `isSaveNeeded()` 返回 true 时（第 1418-1424 行），后台线程唤醒并执行 store 操作。（如图 9-5 所示）
+`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1423`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`），`saveNeeded` 被置起，`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
+
+内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1419`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压，非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
 
 这种积累型写入策略的设计目标是：
 1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
@@ -1158,7 +1160,7 @@ MVStore 的崩溃安全机制体现在以下方面：
 2. **MVStore 层的原子提交**：调用 `store()`（内部为 `storeNow()`）时，当前版本的所有脏页面被序列化到一个新的 Chunk 中，然后 atomically 更新 store header。
 
 ```text
-<!-- 围栏 ch9:MVStore-d91967ec -->
+<!-- 围栏 ch9:MVStore-0c4600c6 -->
 ┌──────────────────────────────────────────────────┐
 │  写入路径 (事务层 + MVStore 层)                  │
 ├──────────────────────────────────────────────────┤
@@ -1174,7 +1176,7 @@ MVStore 的崩溃安全机制体现在以下方面：
 │     └─ collectChangedMapRoots(version)           │
 │     └─ serializeToBuffer(buffer, changed, chunk) │
 │     └─ write(storeBuffer) → 刷盘                 │
-│     └─ updateStoreHeader() → 更新根指针          │
+│     └─ writeStoreHeader() → 更新根指针           │
 │                                                  │
 │  4. TransactionStore.commit(t)                   │
 │     └─ flipCommittingTransactionsBit(txId, true) │
@@ -1573,7 +1575,7 @@ private long store(boolean syncWrite) {
 ### 9.5.3 后台写入线程
 
 ```text
-<!-- 围栏 ch9:Chunk-36b7d46d -->
+<!-- 围栏 ch9:Chunk-1a16a00a -->
 后台写线程只在自己拿到 store lock 时落 Chunk，默认不刷盘
 
   setAutoCommitDelay(delay)：delay > 0 才起线程，<= 0 时线程退场
@@ -1598,14 +1600,14 @@ private long store(boolean syncWrite) {
 检查点的触发不仅仅是基于 `unsavedMemory`。多个条件共同决定何时触发检查点：
 
 ```text
-<!-- 围栏 ch9:isSaveNeeded-b836a0aa -->
+<!-- 围栏 ch9:requireStore-79055ed2 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │              检查点触发条件与决策逻辑                            │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  触发类型 1: 内存阈值触发 (自动)                                 │
 │  ┌──────────────────────────────────────────────────────┐        │
-│  │ isSaveNeeded() = 3 * unsavedMemory > 4 * autoCommitMemory   │        │
+│  │ requireStore() = 3 * unsavedMemory > 4 * autoCommitMemory   │        │
 │  │                                                      │        │
 │  │ 参数默认值: autoCommitMemory = 1 MB                  │        │
 │  │ 触发阈值: unsavedMemory > ~1.33 MB                   │        │
@@ -1721,7 +1723,7 @@ private long store(boolean syncWrite) {
 MVStore 的后台写入线程和可能的紧缩线程以特定的调度方式运行。以下展示了在典型负载下的线程调度时间线，如图 9-27 所示：
 
 ```text
-<!-- 围栏 ch9:Session-179e6105 -->
+<!-- 围栏 ch9:Session-f1d4f092 -->
 ┌──────────────────────────────────────────────────────────────────┐
 │              后台线程调度时间线 (典型工作负载)                   │
 ├──────────────────────────────────────────────────────────────────┤
@@ -1743,7 +1745,7 @@ MVStore 的后台写入线程和可能的紧缩线程以特定的调度方式运
 │       │                          │ store() → 写入 Chunk #8       │
 │  T7   │                          │ ── 检查紧缩条件 ──▶           │
 │       │                          │ fillRate < autoCompactFill?   │
-│       │                          │ compileChunks() [后台紧缩线程]│
+│       │                          │ rewriteChunks() [后台紧缩线程]│
 │  T8   │ Session: INSERT x100     │ unlock()                      │
 │  T9   │ Session: COMMIT          │ ── 检测到提交 ──▶             │
 │       │                          │ store(syncWrite=true)         │
