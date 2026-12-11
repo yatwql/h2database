@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 330`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-329，
+> **编号源**：`rf-next = 331`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-330，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项（**rf-312**、**rf-313**、**rf-329**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
+在办 4 项（**rf-312**、**rf-313**、**rf-329**、**rf-330**，见 H2 表）；`rf-304` 与 `rf-303`⑥ 的读数验收待手工构建与一次全书重跑后复核；`rf-193`、`rf-186` 暂不排期（缺外部条件：一台
 Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -51,6 +51,7 @@ Windows runner、本机的 java 运行时）。H1、H3 空。「登记」一表�
 | rf-312 | **两章的小节首句不是完整判断句**：ch3 53.3%、ch7 55.6%（其余章 71–97%）；成因是小节直接以围栏／表格／引述块开头，或首句超过 `summary_sentence_chars`（70 字），或「下面…」起头 | 给没有导语的小节补一句结论 | ch3 已到 66.7（3.2／3.6／3.15／3.16 各补一句，段落单一主题率仍 99.3）；ch7 未动——它的段落单一主题率棘轮是 95.0，补导语句会把它压到 94.5–94.8，两条判据的方向相反，需先定该判据怎么读新段落。仍开：全书 44 个「小节首个内容是围栏或表格」的站点 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 先把判据量对东西，再改稿 | 判据侧已改并逐条核验：① `evidence`／`code_density` 的密度改为**每千字符**（`min_coords_per_1000_chars`／`min_symbols_per_1000_chars`，基线已重记）；② `book_quality` 的超长行只数正文（表格行、图注、标题、围栏不算），今日复测仍是 323 行。读数：`scorecard` 的「文档质量」28 → 64、综合 91。仍开的是内容侧：`avg_sentence_chars` 47.3 > 45、`long_lines` 323 > 40、`chapter_length` 有 11 个文件在 150–450 之外——折开这 323 条正文行要先让 `claims` 与 `content_depth` 按句子／段落判定，它们只在行末断句，折行会把同一句拆成两条、计数上升 | 进行中 · 已落地：判据按每千字符与「只数正文」量对对象，「文档质量」28 → 64；仍开：323 条正文超长行与均句 47.3 字要靠逐章折行回落，`claims`／`content_depth` 的断句口径得先跟上 |
 | rf-329 | **`baselines/comprehension.json` 的读数停在很早以前**：这张棘轮表的记录值远低于实测，改一条内容后跑 `--update-baseline` 才发现 8 个章的下限会一起上抬（ch1 的 `term_defined_rate` 61.3 → 90.3、ch5 的 `excerpt_explained_rate` 0.0 → 100.0、ch3 的 `first_sentence_rate` 53.3 → 66.7）。它不影响今天的判定（记录值就是下限），但意味着这些章的「不低于记录值」不代表它们今天仍然合格，而是一条已经失效的底线在放行 | 先重记一次（不夹在内容改动里，免得一次提交同时抬 13 章的下限），重记前把已落在新下限以下的章先修；陈旧本身没有判据能发现，可考虑纳入 `baselines.py --check` | `comprehension --update-baseline` 的前后对比：14 章中 8 章的 `term_defined_rate` 或 `excerpt_explained_rate` 变动在 5 个点以上；`comprehension --check` 改前改后都绿。本次已把它回退到旧记录（干净工作区只留 ch9 的改动） | 待处理 |
+| rf-330 | **ch9 还有六个方法名在源码里不存在**：把 ch9 所有 `xxx()` 形式的调用名拿去 `../h2/src/main` 里比对（mvstore／tx／db 三包加全书），`compileChunks()`、`isSaveNeeded()`、`openLayoutMap()`、`restoreLayoutMap()`、`restoreMetaMap()`、`updateStoreHeader()` 六个零命中——它们只出现在围栏里（例：`ch9:1746` 把紧缩线程的入口画成 `compileChunks()`，现行是 `doHousekeeping()` → `rewriteChunks()`／`compactMoveChunks()`；`ch9:1325` 画的是 `updateStoreHeader(chunk.id, chunk.block, version)`，现行是 `RandomAccessStore.writeStoreHeader()`）。与 rf-328 同类，那一条只修了正文里的两处 | 逐个对到现行方法并改围栏标签；改前先确认框线宽度仍在 `ascii_max_cols` 内、`readability` 的框线基线不涨。也可以反过来给围栏里的方法名加判据：拿围栏里的 `xxx()` 去源码里比对，零命中就报 | 本次扫描口径：ch9 共 70 个 `xxx()` 形式的名字，七个零命中——六个完全不存在，`merge()` 命中的是 SQL 的 `MERGE` 命令类而不是 MVStore 的方法；扫描名单记在交付说明里 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
