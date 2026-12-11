@@ -1342,13 +1342,9 @@ T2: ──────BEGIN───────────R.update()───�
 
 **路径**: `org.h2.mvstore.cache`
 
-**关键类**:
+**关键类**: 该包只有一个类 `CacheLongKeyLIRS.java`，实现 LIRS（Low Inter-reference Recency Set）缓存算法，比 LRU 更好地抵抗扫描污染。
 
-| 类名 | 职责 |
-|------|------|
-| `CacheLongKeyLIRS.java` | LIRS（Low Inter-reference Recency Set）缓存算法实现，比 LRU 更好地抵抗扫描污染 |
-
-如图 3-29 所示，该包只有一个类，实现了 LIRS 缓存算法。LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
+如图 3-29 所示，LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
 
 **图 3-29: CacheLongKeyLIRS 内部数据结构**
 
@@ -1439,13 +1435,7 @@ LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是�
 
 **路径**: `org.h2.mvstore.rtree`
 
-**关键类**:
-
-| 类名 | 职责 |
-|------|------|
-| `MVRTreeMap.java` | R-Tree 空间索引的 Map 实现，支持多维范围查询 |
-| `Spatial.java` | 空间对象的几何抽象接口 |
-| `SpatialDataType.java` | 空间数据的序列化和反序列化 |
+**关键类**: 该包三个类的分工是一条链：`MVRTreeMap.java` 是 R-Tree 空间索引的 Map 实现，支持多维范围查询；它索引的对象由 `Spatial.java` 给出几何抽象接口；`SpatialDataType.java` 负责这些空间数据的序列化和反序列化。
 
 如图 3-31 所示，MVRTreeMap 是一棵支持动态插入/删除的 R-Tree。它用于加速几何数据类型（如 `Geometry`）的空间查询（包含、相交、距离等）。
 
@@ -1642,13 +1632,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
 
 **层定位**: 让 H2 从嵌入式模式拓展为 C/S 模式，支持多种客户端协议。
 
-**关键类**:
-
-| 类名 | 职责 |
-|------|------|
-| `TcpServer.java` | TCP JDBC 服务器，实现与嵌入式完全一致的 JDBC 协议 |
-| `PgServer.java` | PostgreSQL 线协议服务器，允许 pg 客户端连接 H2 |
-| `WebServer.java` | HTTP Web 控制台服务器，提供浏览器管理界面 |
+**关键类**: 三个类各说一种协议——`TcpServer.java` 是 TCP JDBC 服务器，实现与嵌入式完全一致的 JDBC 协议；`PgServer.java` 说 PostgreSQL 线协议，允许 pg 客户端连接 H2；`WebServer.java` 是 HTTP Web 控制台服务器，提供浏览器管理界面。
 
 **多服务器架构**:
 
@@ -2300,13 +2284,7 @@ LZF 压缩示例 ("ABCABCABCD"):
   5. 执行函数调用时按模式分发到对应实现
 ```
 
-**关键类**:
-
-| 类名 | 职责 |
-|------|------|
-| `FunctionsMySQL.java` | MySQL 兼容函数（`NOW()`、`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言） |
-| `FunctionsOracle.java` | Oracle 兼容函数（`NVL()`、`DECODE()`、`TO_DATE()` 等） |
-| `FunctionsPostgreSQL.java` | PostgreSQL 兼容函数 |
+**关键类**: 每个方言一个 `Functions*` 类——`FunctionsMySQL.java` 提供 MySQL 兼容函数（`NOW()`、`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言），`FunctionsOracle.java` 提供 Oracle 兼容函数（`NVL()`、`DECODE()`、`TO_DATE()` 等），`FunctionsPostgreSQL.java` 提供 PostgreSQL 兼容函数。
 
 如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 

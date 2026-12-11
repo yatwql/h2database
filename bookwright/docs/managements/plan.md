@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 10 项：P2 1 项（**plan-47**，余两个算法章的正文改写）、P3 4 项（**plan-35** 表格形状、**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P2 1 项（**plan-47**，余两个算法章的正文改写）、P3 3 项（**plan-55** 框线列对齐成工具与棘轮、**plan-56** 图的三句话从图体派生、**plan-57** 批量文字改写工具化）、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -46,20 +46,6 @@
 **事实位**：`docs/plan/code-density/design.md`、`audit/code_density.py`、`audit/evidence.py`、`books/<书标识>/baselines/code-density.json`、`data/config/style.json [evidence]`。
 
 ### P3 — 预期实施，有空时安排
-
-#### `plan-35` 表格形状：逐张判断「名→说明」表该不该是表
-**算力**：中——35 张「名→说明」逐张判断，其中 `ch3-packages` 19 张是同一版式；工具链侧没有新代码。
-**状态**：待办。
-
-**现状**：表格 **140 张**、表行 **860 行**，按形状分三列 44、四列以上 35、两列「名→说明」35、坐标索引表 20、两列其他 6。上限不在表数而在两个读数：`editorial` 的 `table_density` 下限（tutorial 档 1.5 张/千行）与 `baselines/editorial.json` 的「只升不降」，`ch1-2` 1.59、`ch8` 1.57、`ch9-10` 1.65，各减一张即判红。
-
-**动作**：判据三选一（并入正文／降为清单／保留）先过 `ch3-packages` 的 19 张（同一版式：`**关键类**:` + `| 类名 | 职责 |`，一个包一张），再按同一判据过其余 16 张（`ch9-10` 6、`ch7` 5、`ch1-2` 2、`ch6-3` 2、`ch8` 1）；坐标索引表与参数矩阵不动；单表行数超 `max_table_rows` 的不属本项，按缺陷另跟。
-
-**验收**：35 张每张都有处置结论与一条理由，处置与条目实际形状一致；转换后该小节不丢类名与职责，不靠「详见上文」；`editorial` 的 `table_density` 不低于下限与基线记录（某章若因此跌破 1.5 张/千行，该张保留，另开配置决定）；`structure`／`smart`／`readability`／`editorial` 绿；不设表格总量与页数指标。
-
-**前置**：无
-
-**事实位**：`docs/plan/table-volume/`；读数与判据在 `audit/editorial.py`、`books/<书标识>/baselines/editorial.json`、`audit/book_quality.py`，列宽策略见 `lib/_mdtable.py`（默认关）。
 
 #### `plan-55` 把「框线列对齐」做成工具链能力，并把读数接成棘轮
 **算力**：轻（工具链）——一个 `manuscript/` 下的命令 + 一个每文件棘轮；剩下的存量由同一条命令批量跑。
@@ -176,6 +162,7 @@
 ## 已完成
 
 | 项 | 完成内容 | 证据 |
+| plan-35 | 表格形状逐张判断：35 张「名→说明」表每张给出「并入正文／降为清单／保留」与理由，实施的是判据与 `editorial` 棘轮共同允许的 4 张（全部在 `ch3-packages`：1 行的 cache 表、3 行的 rtree 表并入正文，另两张同页表合并）；其余 31 张保留——`ch1-2`／`ch7`／`ch8`／`ch9-10`／`ch4-5`／`ch11-12` 的表张数已等于各自记录值（棘轮零余量），`ch3` 的 4 张余量刚好用完 | `editorial` 无文件低于基线（`ch3` 24 张／密度 9.28）；`structure`／`smart`／`readability`／`captions`／`style_rules` 绿；`check-book.sh`（含 build）exit 0；`docs/plan/table-volume/` |
 | --- | --- | --- |
 | plan-44 | 图注动词化：每条图注是「动词 + 对象 + 关键限定」，名词短语不作标题；判据取 `captions` 的 normal 档（6–35 字、动词开头、无模糊后缀） | `captions` normal 档 0 违规（`NO_VERB`／`TOO_LONG`／`VAGUE`／`TOO_SHORT` 均为 0），`editorial`、`comprehension` 全绿；`docs/plan/caption-style/` |
 | plan-53 | 图的生成侧：写前按源码校验点名的成员（`lib/figurenames.py`），生成器自写 `源：`／`示意：` 行（`lib/_mdfigures.figure_rows`），插删图经 `lib/figurenumbers.py` 重编号并改引用 | `figure_assets`、`figure_facts`、`audit_ascii`、`structure` 全绿；`docs/plan/figure-generation/` |
