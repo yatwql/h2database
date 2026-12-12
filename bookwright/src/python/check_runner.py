@@ -61,15 +61,25 @@ def repo_root() -> str:
     return os.path.dirname(_config.TOOLCHAIN_ROOT)
 
 
+def repo_relative(path: str) -> str:
+    """`path` relative to the checkout, or itself when the two share no drive.
+
+    Windows raises `ValueError` for a path on `D:` measured from `C:`, and every caller
+    here only wants a readable name — a crash over "how do I print this" is not worth it.
+    """
+    try:
+        return os.path.relpath(path, repo_root()).replace(os.sep, "/")
+    except ValueError:
+        return path.replace(os.sep, "/")
+
+
 def src_rel() -> str:
-    return os.path.relpath(PY_ROOT, repo_root()).replace(os.sep, "/")
+    return repo_relative(PY_ROOT)
 
 
 def test_rel() -> str:
     # The suite belongs to the toolchain tree, not to the book it happens to serve.
-    return os.path.relpath(
-        os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"), repo_root()
-    ).replace(os.sep, "/")
+    return repo_relative(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test"))
 
 
 # This script only ever runs verification, so its log directory is decided before the
@@ -153,7 +163,7 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
     """
 
     def rel(path: str) -> str:
-        return os.path.relpath(path, repo_root()).replace(os.sep, "/") + "/"
+        return repo_relative(path) + "/"
 
     return (
         (rel(os.path.join(book_root(), "src", "test")), "tests", ""),
@@ -506,7 +516,7 @@ def _command(
         modules = tests_for_change(scoped_changes(domains))
         if not modules:
             return None
-        tests_dir = os.path.relpath(os.path.join(book_root(), "src", "test"), repo_root())
+        tests_dir = repo_relative(os.path.join(book_root(), "src", "test"))
         # Same tier filter as p0: a scoped run must stay in the fast tier,
         # otherwise it can pull in the slow suites that spawned this selection.
         return [
@@ -883,7 +893,7 @@ def run(
         verdict = "✅ pass" if not failed else f"❌ fail at {failed[0]['step']}"
         print(f"{verdict}  ({elapsed}s)", end="")
         if archive and report:
-            print(f"  → {os.path.relpath(report, repo_root())}")
+            print(f"  → {repo_relative(report)}")
         else:
             print()
     return summary
