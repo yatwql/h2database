@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 337`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-336，
+> **编号源**：`rf-next = 338`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-337，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,8 +29,9 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项，全在 H2 表：**rf-313** 进行中——判据侧已落地、「文档质量」28 → 64，仍开的是 323 条
-正文超长行与均句 47.3 字；**rf-193**、**rf-186** 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
+在办 4 项，全在 H2 表：**rf-313** 进行中——判据侧已落地、「文档质量」28 → 64，仍开的是 323 条
+正文超长行与均句 47.3 字；**rf-337** 待处理——文风综合分 79.9 差目标 0.1、附录 A 的长句比被本批
+改动打红；**rf-193**、**rf-186** 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -49,6 +50,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 先把判据量对东西，再改稿 | 判据侧已改并逐条核验：① `evidence`／`code_density` 的密度改为**每千字符**（`min_coords_per_1000_chars`／`min_symbols_per_1000_chars`，基线已重记）；② `book_quality` 的超长行只数正文（表格行、图注、标题、围栏不算），今日复测仍是 323 行。读数：`scorecard` 的「文档质量」28 → 64、综合 91。仍开的是内容侧：`avg_sentence_chars` 47.3 > 45、`long_lines` 323 > 40、`chapter_length` 有 11 个文件在 150–450 之外——折开这 323 条正文行要先让 `claims` 与 `content_depth` 按句子／段落判定，它们只在行末断句，折行会把同一句拆成两条、计数上升 | 进行中 · 已落地：判据按每千字符与「只数正文」量对对象，「文档质量」28 → 64；仍开：323 条正文超长行与均句 47.3 字要靠逐章折行回落，`claims`／`content_depth` 的断句口径得先跟上 |
+| rf-337 | **文风评分差它自己定的目标 0.1，且附录 A 的长句比被本批改动打红**：`audit/prose_quality.py` 打印「综合 79.9/100 目标 80.0」并退出 1；八个分项里 `sentence_length` 是 0.0，`long_sentence_ratio` 41.4，其余六项 98–100。同一次运行还报 `FAIL appendix-a-case-studies.md：长句比 25% > 记录 24.7%`——这是本批同一段落里的改动（rf-331 重写 §A.2.7 正文、rf-333 改写时间轴的引导句）把附录 A 的长句从 129 条推到 131 条，属自己造的回退 | 分两步，两处都不动 `baselines/`：① 附录 A 那两条长句按句子改短（拆成两句，事实与源码坐标一字不动），让长句比回到记录值以下；② 综合分的 0.1 不从 `sentence_length` 补——那一项的口径是 `_score(均句, good=28, bad=45)`，均句 47.3 已在下端钳死为 0，跨过门槛要把 11 章的章均值从 47.3 压到 45 以下，那正是 rf-313 的「323 条正文超长行与均句」欠账，不重复排期；够用的杠杆是 `long_sentence_ratio`（41.4 = 100×(30−20.9)/22），把第 10 章最长的那些句子拆成两句就能抬到目标之上 | 实测：`prose_quality.py` 的打印与 `baselines/prose_chapters.json`；回退归属按 `git show` 逐提交量句子数与长句数——19b28863b8 前后附录 A 的 524 句／131 长句／均句 52.1 逐字相同，跨过 24.7% 的是 8dbf21596c（129 → 131）。**与 rf-313 的均句／超长行是同一笔根因，不重复排期** | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
