@@ -18,6 +18,7 @@ from inline_md import assets_digest, md_to_html
 from lib import _config, _fsutil, _mdtable, _mdutil
 from lib import frontmatter as _frontmatter
 from lib import layout as _layout
+from render import toc_pages
 
 _fsutil.pin_stdout_utf8()
 
@@ -944,7 +945,13 @@ _anchors, renamed_ids = html_anchors.unique_ids(HTML)
 HTML = _anchors
 _fsutil.write_text(_config.merged_html(), HTML)
 
+# the printed page numbers belong to this text, not to the build that read them out of
+# the PDF: a rebuild would otherwise ship an HTML whose TOC lost them
+_stamped = toc_pages.reapply(_config.merged_html())
+
 print(f"Generated: {_config.merged_html()}")
+if _stamped:
+    print(f"TOC page numbers restored: {_stamped}")
 print(f"TOC entries: {len(toc_entries)}")
 print(f"Fence lines: {fence_lines_found}")
 print(f"Unclosed pre at EOF: {in_pre}")

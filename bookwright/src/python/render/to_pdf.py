@@ -375,7 +375,8 @@ try:
 
     stamps = toc_pages.apply(html_path, search_keys, heading_pages_found)
     if stamps:
-        print(f"  Page numbers added to HTML TOC ({stamps} entries)")
+        kept = toc_pages.save_map(search_keys, heading_pages_found)
+        print(f"  Page numbers added to HTML TOC ({stamps} entries), kept in {os.path.basename(kept)}")
 
     # Overwrite the PDF with the outline-enhanced version
     writer.write(pdf_path)

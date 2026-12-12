@@ -314,13 +314,28 @@ def cjk_spacing(text: list[str]) -> float:
     return round(spaced_pairs / tight_pairs, 3) if tight_pairs else 0.0
 
 
+def _complete_rows(text: str) -> int:
+    """Lines the extractor returns as a whole table row: a pipe at both ends.
+
+    Counting every line with three pipes counted the *fragments* a wrapped ASCII table is
+    cut into, so one table read as eight rows on one page and as twelve on another — the
+    reading moved with pagination instead of with content. A row the extractor kept whole
+    starts and ends with a pipe; a fragment does not.
+    """
+    return sum(
+        1
+        for line in text.splitlines()
+        if line.strip().startswith("|") and line.strip().endswith("|") and line.count("|") >= 3
+    )
+
+
 def _pdf_text_layer(text: list[str]) -> dict:
     """Everything that can be read off the extracted text of every page."""
     joined = "\n".join(text)
     return {
         "chars": len(joined.replace(" ", "")),
         "cjk": len(_mdutil.CJK_RE.findall(joined)),
-        "pipe_rows": sum(1 for line in joined.splitlines() if line.count("|") >= 3),
+        "pipe_rows": _complete_rows(joined),
         "blank_pages": sum(1 for page_text in text if len(re.sub(r"\s", "", page_text)) < 30),
         "cjk_spacing": cjk_spacing(text),
     }

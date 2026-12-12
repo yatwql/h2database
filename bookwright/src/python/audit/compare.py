@@ -396,7 +396,7 @@ ARTIFACT_GROUPS: dict[str, tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] 
             "文本层",
             (
                 ("cjk_spacing", "汉字间插空格比"),
-                ("pipe_rows", "残留管道符行"),
+                ("pipe_rows", "整行表格行（文本层）"),
                 ("type3", "Type3 字形"),
                 ("not_embedded", "未嵌入字体"),
             ),
