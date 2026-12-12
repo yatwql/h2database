@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 351`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 352`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -46,6 +46,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
+| rf-351 | **交付记录写在印刷版之前**：`deliver_all` 的顺序是 build → deliver → print，而 `artifact_manifest` 排在 deliver 组的末尾，于是记录在印刷版 PDF 重建之前就落盘；实测记录里印刷版 6,536,449 字节、磁盘上是 6,536,410，差 39 字节。`artifact_freshness` 只比正文摘要不比产物，所以照样绿 | `artifact_manifest` 也排进 print 组（写完印刷版再记），并让 `artifact_freshness` 一并比对记录里的产物大小 | 读数：记录 built_at 20:14:25、print_pdf 完成 20:15:38；两者字节差 39 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
