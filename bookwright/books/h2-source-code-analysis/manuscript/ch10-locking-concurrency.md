@@ -9,7 +9,8 @@
 > - 了解锁超时、死锁检测等实用机制
 {{glossary_ref_chapter}}
 
-H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁，共同构成了完整的并发控制体系。
+H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁，
+共同构成了完整的并发控制体系。
 
 ## 10.1 MVTable 表级锁
 
@@ -110,7 +111,8 @@ private final ArrayDeque<SessionLocal> waitingSessions = new ArrayDeque<>();
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-上面的关系图把三个字段摆在同一个 `MVTable` 实例上：谁持有排他锁、哪些 session 共享锁、谁在队里等。最下面一行给出读锁与写锁各自成立的条件。
+上面的关系图把三个字段摆在同一个 `MVTable` 实例上：谁持有排他锁、哪些 session 共享锁、
+谁在队里等。最下面一行给出读锁与写锁各自成立的条件。
 
 ### 10.1.2 锁状态机
 **图 10-2: 拆解读锁与排他锁各自的取锁路径与超时分支**
@@ -171,7 +173,8 @@ private final ArrayDeque<SessionLocal> waitingSessions = new ArrayDeque<>();
               │                 继续等待
 ```
 
-如图 10-2 所示，`MVTable` 的锁获取路径：读锁与排他锁各判一遍快速条件。进了同步块，就在 `doLock1()`／`doLock2()` 里等待、超时或升级。
+如图 10-2 所示，`MVTable` 的锁获取路径：读锁与排他锁各判一遍快速条件。进了同步块，
+就在 `doLock1()`／`doLock2()` 里等待、超时或升级。
 
 ### 10.1.3 lock() 方法的快速路径
 **图 10-3: 拆解 lock() 的三条快速路径与之后的等待**
@@ -224,7 +227,8 @@ public boolean lock(SessionLocal session, int lockType) {
 }
 ```
 
-**双重检查锁定（Double-checked locking）**：在进入同步块前后都检查条件。这样做是为了在无竞争的情况下避免进入同步块，提高性能。（如图 10-3 所示）
+**双重检查锁定（Double-checked locking）**：在进入同步块前后都检查条件。这样做是为了在无竞争的情况下避免进入同步块，
+提高性能。（如图 10-3 所示）
 
 ### 10.1.4 doLock1() 的等待循环
 
@@ -248,7 +252,8 @@ doLock1() 把「拿不到就等」写成一轮一轮的重试
 2. 如果是，调用 `doLock2()` 尝试获取锁
 3. 如果否，检查死锁
 4. 检查超时，抛出 `LOCK_TIMEOUT_1` 异常
-5. 使用 `wait(sleep)` 进入等待（sleep 时间取 `DEADLOCK_CHECK` 和剩余超时时间的较小值，确保能及时检测死锁）
+5. 使用 `wait(sleep)` 进入等待（sleep 时间取 `DEADLOCK_CHECK` 和剩余超时时间的较小值，
+   确保能及时检测死锁）
 
 ```java
 checkDeadlock = true;  // 只在第一次超时检测后启用死锁检测
@@ -290,7 +295,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
                     }
 ```
 
-解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
+解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，
+因为可能同时有读锁和写锁等待者需要竞争。
 
 ### 10.1.6 调试支持
 
@@ -322,7 +328,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 ### 10.1.7 共享锁获取流程
 
-当一个 session 请求读锁（共享锁）时，MVTable 的锁获取逻辑根据当前锁的状态采取不同的路径。以下展示了从无锁状态到多个共享锁持有者的完整流程：
+当一个 session 请求读锁（共享锁）时，
+MVTable 的锁获取逻辑根据当前锁的状态采取不同的路径。以下展示了从无锁状态到多个共享锁持有者的完整流程：
 
 ```text
 <!-- 围栏 ch10:lockExclusiveSession-03a90a16 -->
@@ -427,7 +434,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 ```
 
-写锁（排他锁）的获取比读锁复杂得多。当一个 session 请求排他锁时，它必须等待所有当前持有者（包括共享锁和排他锁）释放，如图 10-4 所示：
+写锁（排他锁）的获取比读锁复杂得多。当一个 session 请求排他锁时，
+它必须等待所有当前持有者（包括共享锁和排他锁）释放，如图 10-4 所示：
 
 ```text
 <!-- 围栏 ch10:lockSharedSessions-a8baaf7f -->
@@ -534,7 +542,8 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 
 ```
 
-MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.INITIAL_LOCK_TIMEOUT`，即 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常，如图 10-5 所示：
+MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超时时间（默认 `Constants.INITIAL_LOCK_TIMEOUT`，
+即 2000ms）。当 session 在等待队列中超过超时时间仍未获取到锁时，会抛出超时异常，如图 10-5 所示：
 
 ```text
 <!-- 围栏 ch10:doLock1-732b32ab -->
@@ -617,7 +626,8 @@ MVTable 的锁等待支持超时机制。每个数据库连接可以设置锁超
 
 ```
 
-MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁，而不需要先释放共享锁再重新获取。这在 `doLock2()` 中实现，如图 10-6 所示：
+MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁，
+而不需要先释放共享锁再重新获取。这在 `doLock2()` 中实现，如图 10-6 所示：
 
 ```text
 <!-- 围栏 ch10:Session_A-2c08ee7c -->
@@ -672,7 +682,9 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `mvstore/tx/TxDecisionMaker.java`。（如图 10-7 所示）
 
-`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
+`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，
+记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，
+写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
 ### 10.2.1 VersionedValue 结构
 
@@ -706,7 +718,8 @@ VersionedValue<V>:
   value: V             ← 当前值 (null 表示已删除)
   committedValue: V    ← 提交前的值 (用于回滚和空读)
 
-`operationId` 的高 26 位是事务 ID，低 38 位是该事务内的操作序号。当 `operationId == NO_OPERATION_ID` 时，表示该记录是已提交的稳定版本。
+`operationId` 的高 26 位是事务 ID，
+低 38 位是该事务内的操作序号。当 `operationId == NO_OPERATION_ID` 时，表示该记录是已提交的稳定版本。
 
 ```text
 <!-- 围栏 ch10:VersionedValue-23db8a44 -->
@@ -837,7 +850,8 @@ VersionedValue<V>:
 
 ```
 
-`useSnapshot()`（第 560-576 行）是 MVCC 的核心，它使用了一种"忙等"协方差法来获取一致性的快照，如图 10-9 所示：
+`useSnapshot()`（第 560-576 行）是 MVCC 的核心，它使用了一种"忙等"协方差法来获取一致性的快照，
+如图 10-9 所示：
 
 ```java
 <R> R useSnapshot(BiFunction<RootReference<K,VersionedValue<V>>, long[], R> snapshotConsumer) {
@@ -854,7 +868,8 @@ VersionedValue<V>:
 }
 ```
 
-这个循环的目的是获取**逻辑一致**的快照——`root`（B-Tree 根引用）和 `committingTransactions`（正在提交的事务集合）必须在同一时刻捕获。因为这两个变量是独立变化的，所以需要循环等待"沉默期"。
+这个循环的目的是获取**逻辑一致**的快照——`root`（B-Tree 根引用）和 `committingTransactions`（正在提交的事务集合）必须在同一时刻捕获。因为这两个变量是独立变化的，
+所以需要循环等待"沉默期"。
 
 ### 10.2.4 写入冲突检测 (TxDecisionMaker)
 
@@ -964,7 +979,8 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 ### 10.2.6 useSnapshot() 原子对捕获
 
-`useSnapshot()` 方法的核心挑战是两个独立变化的变量。一个是 B-Tree 的根引用（`RootReference`）。另一个是 `committingTransactions` BitSet。要获得逻辑一致的快照，必须在同一时刻捕获它们。MVStore 通过循环检测"版本静止期"来实现：
+`useSnapshot()` 方法的核心挑战是两个独立变化的变量。一个是 B-Tree 的根引用（`RootReference`）。另一个是 `committingTransactions` BitSet。要获得逻辑一致的快照，
+必须在同一时刻捕获它们。MVStore 通过循环检测"版本静止期"来实现：
 
 ```text
 <!-- 围栏 ch10:useSnapshot-20de9003 -->
@@ -1042,7 +1058,8 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 ```
 
-`TxDecisionMaker.decide()` 是 MVCC 写入冲突检测的核心方法。它根据现有值的状态决定是否允许写入。以下流程图展示了所有可能的分支，如图 10-10 所示：
+`TxDecisionMaker.decide()` 是 MVCC 写入冲突检测的核心方法。它根据现有值的状态决定是否允许写入。以下流程图展示了所有可能的分支，
+如图 10-10 所示：
 
 ```text
 <!-- 围栏 ch10:TxDecisionMaker-c1f38097 -->
@@ -1104,7 +1121,8 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java` 第 866-912 行。（如图 10-11 所示）
 
-MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测在 `doLock1()` 的等待循环中触发，并且在第一次超时检测后开始。
+MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测在 `doLock1()` 的等待循环中触发，
+并且在第一次超时检测后开始。
 
 ### 10.3.1 算法原理
 
@@ -1311,11 +1329,13 @@ ASCII 死锁链:
             } else {
 ```
 
-选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除，等待中的 session 可以继续执行。（如图 10-13 所示）
+选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），
+使得线程死锁链得以解除，等待中的 session 可以继续执行。（如图 10-13 所示）
 
 ### 10.3.4 DFS 锁等待图遍历
 
-MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的节点是 session，边从等待者指向持有者。以下展示了更复杂的场景：
+MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的节点是 session，
+边从等待者指向持有者。以下展示了更复杂的场景：
 
 ```text
 <!-- 围栏 ch10:DFS-a0671568 -->
@@ -1402,7 +1422,8 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 
 ```
 
-当检测到死锁时，被选为牺牲的 session 需要释放所有已持有的锁，让等待锁的 session 继续执行，如图 10-14 所示：
+当检测到死锁时，被选为牺牲的 session 需要释放所有已持有的锁，让等待锁的 session 继续执行，
+如图 10-14 所示：
 
 ```text
 <!-- 围栏 ch10:Session_A-840e7bf0 -->
@@ -1462,7 +1483,8 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 ```
 ## 10.4 隔离级别实现
 
-H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别，外加 SNAPSHOT 隔离级别。（如图 10-15 所示）
+H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别，
+外加 SNAPSHOT 隔离级别。（如图 10-15 所示）
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `org/h2/engine/IsolationLevel.java`
 
@@ -1554,7 +1576,8 @@ TransactionMap 根据隔离级别使用不同的迭代器，如图 10-16 所示�
 始终返回数据的当前值，即使其他事务尚未提交。这是性能最高但最不安全的级别。
 
 **READ_COMMITTED -> `CommittedIterator`**：
-每次读取时获取当前已提交数据的快照。如果在同一事务内两次读取之间其他事务提交了修改，第二次读到的结果可能不同（不可重复读）。
+每次读取时获取当前已提交数据的快照。如果在同一事务内两次读取之间其他事务提交了修改，
+第二次读到的结果可能不同（不可重复读）。
 
 ```java
 // TransactionMap.getFromSnapshot() → READ_COMMITTED (第 486-489 行)
@@ -1577,7 +1600,8 @@ void promoteSnapshot() {
 }
 ```
 
-**SERIALIZABLE**：基于 `RepeatableIterator`，但增加额外的写-写冲突检测。`RepeatableReadLockDecisionMaker` 在 `TxDecisionMaker` 基础上会检查读取是否与已提交的更新冲突。
+**SERIALIZABLE**：基于 `RepeatableIterator`，
+但增加额外的写-写冲突检测。`RepeatableReadLockDecisionMaker` 在 `TxDecisionMaker` 基础上会检查读取是否与已提交的更新冲突。
 
 ```text
 <!-- 围栏 ch10:TransactionMap-57cf373b -->
@@ -1774,7 +1798,8 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 
 ```
 
-不同的隔离级别在不同的并发场景下会出现不同的读现象（脏读、不可重复读、幻读）。以下对比展示了各种隔离级别在不同场景下的行为，如图 10-18 所示：
+不同的隔离级别在不同的并发场景下会出现不同的读现象（脏读、不可重复读、
+幻读）。以下对比展示了各种隔离级别在不同场景下的行为，如图 10-18 所示：
 
 ```text
 <!-- 围栏 ch10:READ_UNCOMMITTED-447b2ea2 -->
@@ -2056,7 +2081,8 @@ public final class RootReference<K,V> {
 
 ```
 
-`MVMap` 的根引用声明为 `AtomicReference<RootReference>`，所有对 B-Tree 结构的修改都通过 CAS 操作完成，如图 10-21 所示：
+`MVMap` 的根引用声明为 `AtomicReference<RootReference>`，
+所有对 B-Tree 结构的修改都通过 CAS 操作完成，如图 10-21 所示：
 
 ```java
 // MVMap.java:45-45
@@ -2145,7 +2171,8 @@ protected RootReference<K,V> tryLock(RootReference<K,V> rootReference, int attem
 ```
 
 **竞争估算**（`estimateContention()` 第 1975-1988 行）：
-根据 `updateAttemptCounter/updateCounter` 的比值估算竞争激烈程度。比值越大，说明 CAS 失败率越高，竞争越激烈，退避的阈值就越低。
+根据 `updateAttemptCounter/updateCounter` 的比值估算竞争激烈程度。比值越大，说明 CAS 失败率越高，
+竞争越激烈，退避的阈值就越低。
 
 ### 10.5.4 可重入锁
 
@@ -2209,7 +2236,8 @@ currentVersion=v5 → v4 → v3 → v2 → v1 → null
 
 ### 10.5.6 CAS 重试循环与退避策略
 
-CAS 失败时的退避策略是 MVStore 无锁并发性能的关键。以下展示了不同竞争程度下的退避行为，如图 10-23 所示：
+CAS 失败时的退避策略是 MVStore 无锁并发性能的关键。以下展示了不同竞争程度下的退避行为，
+如图 10-23 所示：
 
 **图 10-23: CAS 重试循环与三级退避策略**
 
@@ -2294,7 +2322,8 @@ CAS 失败时的退避策略是 MVStore 无锁并发性能的关键。以下展�
 
 ```
 
-MVStore 的读和写走完全不同的路径。读路径完全无锁，写路径需要 CAS + 退避。以下展示了两种路径的完整流程对比，如图 10-24 所示：
+MVStore 的读和写走完全不同的路径。读路径完全无锁，
+写路径需要 CAS + 退避。以下展示了两种路径的完整流程对比，如图 10-24 所示：
 
 **图 10-24: 读路径 vs 写路径对比**
 
@@ -2393,7 +2422,8 @@ MVStore 的读和写走完全不同的路径。读路径完全无锁，写路径
 
 ```
 
-RootReference 在同一个对象上实现了两种模式：无锁读和有锁写。其锁状态通过 `holdCount` 和 `ownerId` 两个字段区分，上图给出三种状态之间的转移，下面把状态对象本身拆开：
+RootReference 在同一个对象上实现了两种模式：无锁读和有锁写。其锁状态通过 `holdCount` 和 `ownerId` 两个字段区分，
+上图给出三种状态之间的转移，下面把状态对象本身拆开：
 
 ```text
 <!-- 围栏 ch10:RootReference-a783bcb6 -->
@@ -2561,7 +2591,8 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-上图的决策树按部署方式一层层往下问：本地文件系统给了 FILE，NFS 给了 SOCKET。下一节把默认的 FILE 模式拆开四步，如图 10-26 所示。
+上图的决策树按部署方式一层层往下问：本地文件系统给了 FILE，
+NFS 给了 SOCKET。下一节把默认的 FILE 模式拆开四步，如图 10-26 所示。
 
 ### 10.6.2 FILE 模式的工作原理
 **图 10-26: 拆解 lockFile() 建比删四步**
@@ -2622,7 +2653,8 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 └──────────────────────────────────────────────────┘
 ```
 
-如图 10-26 所示，FILE 模式的加锁流程就是这四步：建锁文件、比属性、删重建、再读一遍确认，靠文件锁本身做互斥。
+如图 10-26 所示，FILE 模式的加锁流程就是这四步：建锁文件、比属性、删重建、再读一遍确认，
+靠文件锁本身做互斥。
 
 ### 10.6.3 SOCKET 模式
 **图 10-27: 追踪 lockSocket() 连三次端口判断锁主人**
@@ -2670,7 +2702,8 @@ SOCKET 模式创建一个 ServerSocket 监听端口，当另一个进程尝试�
 └──────────────────────────────────────────────┘
 ```
 
-SOCKET 模式的验证靠端口：如图 10-27 所示，连三次对方的端口就能判断锁文件的主人还活不活；连上之后再由上方的 `checkServer()` 握手确认独占。
+SOCKET 模式的验证靠端口：如图 10-27 所示，
+连三次对方的端口就能判断锁文件的主人还活不活；连上之后再由上方的 `checkServer()` 握手确认独占。
 
 ### 10.6.4 看门狗 (Watchdog)
 **图 10-28: 描绘看门狗 run() 持锁续心跳与守端口**
@@ -2710,7 +2743,8 @@ watchdog.setPriority(Thread.MAX_PRIORITY - 1);
 watchdog.start();
 ```
 
-看门狗的核心职责是周期性地重写锁文件（更新心跳时间戳）。如果拥有锁的进程崩溃，锁文件不会被更新，待获取锁的进程在等待一段时间后可以检测到锁已过期，从而接管。（如图 10-28 所示）
+看门狗的核心职责是周期性地重写锁文件（更新心跳时间戳）。如果拥有锁的进程崩溃，锁文件不会被更新，
+待获取锁的进程在等待一段时间后可以检测到锁已过期，从而接管。（如图 10-28 所示）
 
 ### 10.6.5 锁文件格式 (.lock.db)
 
@@ -2727,7 +2761,8 @@ Properties 文件中包含 `id`（唯一标识符）、`method`（锁方法）�
 
 ### 10.6.6 文件锁心跳机制
 
-FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可以检测到锁已过期并获得对数据库的访问权。以下展示心跳的完整工作流程：
+FileLock 的心跳机制确保在持有锁的进程崩溃后，
+其他进程可以检测到锁已过期并获得对数据库的访问权。以下展示心跳的完整工作流程：
 
 ```text
 <!-- 围栏 ch10:FileLock-ce823e5f -->
@@ -2888,7 +2923,8 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 
 ```
 
-`.lock.db` 文件是一个 Java Properties 格式的文本文件，包含用于锁验证的所有必要信息，如图 10-30 所示：
+`.lock.db` 文件是一个 Java Properties 格式的文本文件，包含用于锁验证的所有必要信息，
+如图 10-30 所示：
 
 ```text
 <!-- 围栏 ch10:FileLock-813581cc -->
@@ -3029,7 +3065,10 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 │                                                                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
-这种分层设计使得 MVStore 同时保持数据一致性的同时，实现高吞吐量的读写操作。读操作为无锁（Lock-Free），写操作通过 CAS + 退避策略减少冲突。事务通过 MVCC 实现隔离性，文件锁则保持跨进程的安全性。（如图 10-32 所示）
+这种分层设计使得 MVStore 同时保持数据一致性的同时，
+实现高吞吐量的读写操作。读操作为无锁（Lock-Free），
+写操作通过 CAS + 退避策略减少冲突。事务通过 MVCC 实现隔离性，
+文件锁则保持跨进程的安全性。（如图 10-32 所示）
 **图 10-32: 追踪三类请求在五层并发控制里的取锁路径**
 
 ![图 10-32: 追踪三类请求在五层并发控制里的取锁路径](assets/diagrams/fig-10-32.svg)
@@ -3185,7 +3224,8 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 
 ```
 
-每层并发控制机制在提供安全性的同时都会带来性能开销，如图 10-34 所示。以下分析展示了在不同工作负载下各层次的性能特征：
+每层并发控制机制在提供安全性的同时都会带来性能开销，
+如图 10-34 所示。以下分析展示了在不同工作负载下各层次的性能特征：
 
 | 层次 | 获取时机 | 开销 | 代价与风险 | 优化手段 |
 | --- | --- | --- | --- | --- |
@@ -3197,7 +3237,11 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 
 五层各自的开销、代价与优化手段见上表，这里不再逐层重画。
 
-CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它取决于走哪条路、有没有竞争。读路径只有一次 `AtomicReference.get()`，纳秒级。写路径无竞争时是 `tryLock()` 一次 CAS 成功，同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`，`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，延迟才升到 μs~ms。这条退避阶梯就是 `MVMap.tryLock()` 的全部内容（`MVMap.java` 第 1959-1983 行）。
+CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它取决于走哪条路、
+有没有竞争。读路径只有一次 `AtomicReference.get()`，
+纳秒级。写路径无竞争时是 `tryLock()` 一次 CAS 成功，同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`，
+`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，
+延迟才升到 μs~ms。这条退避阶梯就是 `MVMap.tryLock()` 的全部内容（`MVMap.java` 第 1959-1983 行）。
 
 上表按层次横切；换成按负载纵切，瓶颈就落在不同的几层：
 
@@ -3234,7 +3278,8 @@ CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它�
 
 ```
 
-H2 MVStore 的五层并发控制架构体现了"关注点分离"的设计原则。每一层专注于解决一类特定的并发问题，并且层的叠加提供了多层次保护，如图 10-35 所示：
+H2 MVStore 的五层并发控制架构体现了"关注点分离"的设计原则。每一层专注于解决一类特定的并发问题，
+并且层的叠加提供了多层次保护，如图 10-35 所示：
 
 **图 10-36: 五层并发控制总结**
 
@@ -3301,7 +3346,9 @@ H2 MVStore 的五层并发控制架构体现了"关注点分离"的设计原则�
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-这种分层设计是 H2 MVStore 高性能的关键。**读操作经过第 3 层和第 2 层时几乎无锁**（CAS 读和快照读），只有在写入或 DDL 时才会触发上层的锁机制。这种"读取优先"的设计哲学使得 H2 在 OLTP 场景下能够支持数千并发连接，同时保证 ACID 事务语义。（如图 10-36 所示）
+这种分层设计是 H2 MVStore 高性能的关键。**读操作经过第 3 层和第 2 层时几乎无锁**（CAS 读和快照读），
+只有在写入或 DDL 时才会触发上层的锁机制。这种"读取优先"的设计哲学使得 H2 在 OLTP 场景下能够支持数千并发连接，
+同时保证 ACID 事务语义。（如图 10-36 所示）
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid`)
 > 讨论了 H2 对 ACID 四个特性的支持程度，以及持久性方面的已知限制。
@@ -3335,20 +3382,30 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 └─────────────────┴──────────┴─────────────────────────────────────────────────┘
 ```
 
-**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入。所有变更页序列化到一个 chunk 中，最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
+**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入。所有变更页序列化到一个 chunk 中，
+最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，
+未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
 
-**一致性（Consistency）：** H2 在执行 DML 时检查所有约束条件（FOREIGN KEY、CHECK、NOT NULL 等）。MVStore 的版本机制确保任何读取操作看到的都是一致的 B-Tree 快照。即使发生崩溃，恢复时 meta map 只指向完整的 chunk，无法读到半写的数据。
+**一致性（Consistency）：** H2 在执行 DML 时检查所有约束条件（FOREIGN KEY、CHECK、
+NOT NULL 等）。MVStore 的版本机制确保任何读取操作看到的都是一致的 B-Tree 快照。即使发生崩溃，
+恢复时 meta map 只指向完整的 chunk，无法读到半写的数据。
 
-**隔离性（Isolation）：** 默认 READ COMMITTED（脏读不可见，不可重复读和幻读可能）。H2 支持额外 4 种隔离级别：READ UNCOMMITTED、REPEATABLE READ、SNAPSHOT 和 SERIALIZABLE（详见第10.2节）。MVCC 模式下，读写不互相阻塞。
+**隔离性（Isolation）：** 默认 READ COMMITTED（脏读不可见，
+不可重复读和幻读可能）。H2 支持额外 4 种隔离级别：READ UNCOMMITTED、REPEATABLE READ、
+SNAPSHOT 和 SERIALIZABLE（详见第10.2节）。MVCC 模式下，读写不互相阻塞。
 
-**持久性（Durability）：** H2 通过将数据写入 chunk 并更新 file header 来确保持久化。但官方文档明确指出："This database does not guarantee that all committed transactions survive a power failure"（详见官方文档 `advanced.html#durability_problems`）。测试表明所有数据库（包括 H2、HSQLDB、PostgreSQL、Derby）在电源故障时都可能丢失已提交事务。原因在于操作系统和硬盘的写缓存。即使 `FileDescriptor.sync()` 或 `FileChannel.force()` 也不够。大多数硬盘并不真正立即把数据刷到物理介质。对于需要严格持久性的场景，官方建议使用 UPS 或集群模式。
+**持久性（Durability）：** H2 通过将数据写入 chunk 并更新 file header 来确保持久化。但官方文档明确指出："This database does not guarantee that all committed transactions survive a power failure"（详见官方文档 `advanced.html#durability_problems`）。测试表明所有数据库（包括 H2、
+HSQLDB、PostgreSQL、
+Derby）在电源故障时都可能丢失已提交事务。原因在于操作系统和硬盘的写缓存。即使 `FileDescriptor.sync()` 或 `FileChannel.force()` 也不够。大多数硬盘并不真正立即把数据刷到物理介质。对于需要严格持久性的场景，
+官方建议使用 UPS 或集群模式。
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid` 和 `advanced.html#durability_problems`)
 > 完整讨论了 ACID 四个特性的支持情况，以及持久性测试的方法和结果。
 
 ## 10.9 本章小结
 
-本章围绕 H2 Database MVStore 存储引擎的并发控制体系展开深入分析。这一体系从表级锁到文件级锁，构建了完整的五层并发控制模型。
+本章围绕 H2 Database MVStore 存储引擎的并发控制体系展开深入分析。这一体系从表级锁到文件级锁，
+构建了完整的五层并发控制模型。
 
 - 表级锁（MVTable）采用共享/排他锁配合 FIFO 等待队列。它通过基于 DFS 的死锁检测算法解决 DDL 与 DML 之间的互斥，是并发控制体系的最上层。
 - 行级 MVCC（TransactionMap）基于 VersionedValue 与 TxDecisionMaker 实现快照隔离，有效防止脏写、脏读、不可重复读和幻读等并发异常，为事务提供隔离性保障。
@@ -3358,7 +3415,10 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 - 文件级锁通过锁文件心跳机制或 TCP Socket 连接保证多进程互斥访问。它阻止第二个进程打开同一数据库文件，从根本上防止数据损坏。
 - 五层并发控制架构体现了关注点分离的设计原则，各层专注于解决特定粒度的并发问题。层次叠加提供从进程级到行级的多重保护，是 H2 在高并发 OLTP 场景下保证 ACID 语义的关键所在。
 
-至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发。它提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，帮助读者将前10章的知识转化为实际的源码分析能力。
+至此，全书从架构设计、包结构、核心流程、
+算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，
+从读者实践出发。它提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，
+帮助读者将前10章的知识转化为实际的源码分析能力。
 
 ## 10.10 常见误区
 
@@ -3367,7 +3427,8 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
   不可变快照，不进入表锁 `MVTable.lock()`（`MVTable.java:167`）的等待队列；写才需要排队。
 
 - **误区**：有了文件锁，同一个进程里的多个连接就不会互相写坏。
-  **为什么**：文件锁只区分进程；同进程内由表级锁（`MVTable.java:167`，释放见 `:295`）与行级 MVCC 承担互斥，
+  **为什么**：文件锁只区分进程；同进程内由表级锁（`MVTable.java:167`，
+释放见 `:295`）与行级 MVCC 承担互斥，
   文件锁管的是第二个进程能不能打开这个库。
 
 ## 10.11 延伸思考
@@ -3409,8 +3470,17 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 ## 附：源码版本变更说明
 
-版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、事务子系统 11 条。
+版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，
+正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、
+事务子系统 11 条。
 
-差异集中在五个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
+差异集中在五个机制上，
+读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，
+它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，
+但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，
+配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，
+也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，
+它的序列化格式决定新旧数据文件能否互读。
 
-同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。
+同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，
+所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。
