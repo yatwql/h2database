@@ -34,7 +34,7 @@
 | `scripts/python` | 封装 | 一次性的项目解释器命令，避免落到系统 `python3` |
 | `scripts/_python.sh` | 封装 | 解释器解析（`.venv` 优先，`$PYTHON` 可覆盖），被上述脚本引用 |
 | `scripts/new-book.sh` | 封装 | 脚手架：新书或翻译版的四份配置 + 派生 `style.json` |
-| `scripts/check-fast.sh` | 封装 | P0：ruff + 结构门禁 + 单元套件，每次提交跑 |
+| `scripts/check-fast.sh` | 封装 | P0：ruff + 结构门禁 + 单元套件；提交钩子在改到工具链代码时才跑它 |
 | `scripts/check-book.sh` / `.ps1` | 封装 | 一本书的内容门禁：先 `build`，再 `make.py check --category content`；`--no-build` 复用现有合并稿。每本书的 CI 作业跑的就是它 |
 | `scripts/check-content-edit.sh` / `.ps1` | 封装 | 改手稿后、提交前跑的四问：`compare_prose`（事实没丢）、`comprehension`（术语定义没被拆走）、`content_contract`、`claims`；任一红则非零退出 |
 | `scripts/check-full.sh` | 封装 | P1：全部门禁 |
@@ -112,7 +112,7 @@
 | `python` | 临时命令用项目解释器：`bookwright/scripts/python - <<'PY'`。解析规则同 `_python.sh`（`.venv` 优先、缺失即报错），免得一次性片段跑到系统的 `python3` 上——两者的依赖版本不同，同一个脚本会给出不同答案而输出里看不出来 |
 | `_python.sh` / `_python.ps1` | 解释器解析（被上列 `.sh` 引用）：`.venv/bin/python` 优先，可用 `$PYTHON` 显式覆盖；`.venv` 缺失就报错并提示 `bootstrap.sh`。与 `make.py` 共用一个放行开关 `BOOK_ALLOW_SYSTEM_PYTHON=1`（它是给 CI 调试用的，交付流程不用） |
 | `new-book.sh` / `.ps1` | 脚手架：生成新书（或翻译版）的四份文档侧配置 + 按目标语言派生的 `style.json` |
-| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（四千余条用例），每次提交跑；耗时以 `check_runner.py --estimate` 的实测为准 |
+| `check-fast.sh` / `.ps1` | P0：ruff + 结构门禁 + 单元套件（四千余条用例）；`pre-commit` 按域选档，只有工具链代码落到这一档。耗时以 `check_runner.py --estimate` 的实测为准 |
 | `check-full.sh` / `.ps1` | P1：全部门禁（合入前跑） |
 | `check-release.sh` / `.ps1` | P2：完整档 + 慢档（chromium/pandoc）+ 顺序依赖探测 + `make.py deliver` |
 | `check-quick.sh` / `.ps1` | 只判当前 diff 能坏什么（~3 秒）：改着东西时最便宜的一道 |
@@ -200,7 +200,7 @@ python bookwright/src/python/audit/failure_extract.py --json < log.txt
 bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 ```
 
-- `pre-commit` 跑 P0，`pre-push` 跑 P1（两档实测耗时见 `check_runner.py --estimate`）
+- 两个钩子都跑 `--mode auto`：提交只看暂存区（`--staged`），按域选档——文档档秒级、测试档 `lint-changed`、代码才付 `p0`；推送按推送范围选档（各档实测耗时见 `check_runner.py --estimate`）
 - 临时绕过：`git commit --no-verify` / `git push --no-verify`
 - 钩子里的档位与 `src/python/check_runner.py` 同源，由 `bookwright/src/test/test_release_and_runner.py` 守住不漂移
 

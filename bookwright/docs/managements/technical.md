@@ -297,6 +297,7 @@
 | `_fsutil` | 读写原语：`read_text`、`read_lines`、`write_text`、`load_json`、`ensure_dir`、`pin_stdout_utf8` | 统一 UTF-8；失败抛 `ToolError`（消息与退出码同源） |
 | `_errors` | 失败的唯一载体：`ToolError`（派生 `SystemExit`，`str(exc)` 是消息、`exit_code` 是状态）与入口处的 `run()` | 内层只管抛，转换只在入口发生一次；`raise … from` 保留原始异常 |
 | `_log` | 按天滚动的文件日志 + 控制台摘要 | 级别取 `BOOK_LOG_LEVEL` > 配置 > INFO；每个动作记 `action … start` / `done rc=… (in 1 分 40 秒)`，步骤行行缓冲（管道下也即时可见） |
+| `_changes` | 改动分类的输入：索引／工作区／推送范围三份路径，以及工具链的 `repo_root()`。 | 提交钩子只读索引（`--staged`），推送读 upstream..HEAD；两个读者因此互不污染。 |
 | `_mdutil` | Markdown 结构解析：标题、围栏、图注、坐标形状；摘录行与范围的比对规则 | 围栏内的内容不参与结构判定，`fence_mask()` 是「这一行是代码还是正文」的唯一答案；摘录规则只有这一份，`content_depth` 与 `excerpt.py` 都调它 |
 | `_sentences` | 句子怎么切：句末边界（按语言包）、散文归约、段内折行先接回去；四个量句子的地方（`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose`、`lib/metrics`）读同一份 | 折行是排版不是正文，`prose_sentences()` 因此先把一段的行接成一句再切，同一段折与不折给同一个读数 |
 | `core/docs_archive.py` | 把已发布版本的台账与完成的迭代设计移入 `docs/archive/` | 纯文本变换 + 目录搬迁；幂等，`--dry-run` 只打印动作 |

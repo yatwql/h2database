@@ -247,6 +247,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `reader.py` | 读者侧度量：每章六个「读得下去吗」的代理指标，回答存在性门禁回答不了的问题。 |
 | `status.py` | 一次运行的人类可读小结：哪一步、多久、产出了什么。 |
 | `_artifacts.py` | 产物种类从文件名读：哪一份是印刷版只在这里判（`-print` 后缀），artifact 块、对比报告与稳定性门禁共用。 |
+| `_changes.py` | 一次改动碰了哪些路径：索引（`staged_files`）、工作区（`changed_files`）、推送范围（`pushed_files`），以及工具链的 `repo_root()`；提交钩子只看索引，所以未暂存的改动不会把这一条提交拖进更宽的档。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |

@@ -46,7 +46,7 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 
 | 档 | 触发 | 内容 | 本地命令 |
 | --- | --- | --- | --- |
-| fast | 每次提交（`pre-commit` 钩子） | ruff + 结构门禁 + 单元套件（秒级） | `scripts/check-fast.sh` |
+| fast | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | ruff + 结构门禁 + 单元套件（~50s） | `scripts/check-fast.sh` |
 | full | 合入 master / 发布前 | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
 | release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
 
