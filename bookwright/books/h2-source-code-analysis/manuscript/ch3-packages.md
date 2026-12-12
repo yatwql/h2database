@@ -344,7 +344,8 @@ engine 包是运行时的中枢：`Engine` 管库名到实例的映射，`Databa
 | `DbSettings.java` | 数据库级配置项，控制缓存大小、日志模式、MVCC 行为等 |
 
 **包内关系**:
-engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，最后是 SessionLocal 里的并发协调。
+engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，
+最后是 SessionLocal 里的并发协调。
 
 
 
@@ -406,7 +407,8 @@ Engine (全局入口)
                       └──────────────┘
 ```
 
-如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例。如果没有，Engine 创建该实例并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
+如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例。如果没有，Engine 创建该实例并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。
+运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
 
 **图 3-8: Session 状态与事务协调**
 
@@ -536,7 +538,8 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 | `org.h2.command.query` | 查询: Select(2000+行), SelectUnion, Optimizer, SelectGroups, ForUpdate |
 
 **解析流程**:
-command 包的解析执行链拆成四张图分别看：如图 3-9 所示，「SQL 解析与执行流程」；如图 3-10 所示，「Parser 命令树层次结构」；如图 3-11 所示，「DML / DDL / Query 执行路径对比」；如图 3-12 所示，「命令缓存与重新编译机制」。第一张走完整条链，第二张钻进 Parser 造出的命令树。第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
+command 包的解析执行链拆成四张图分别看：如图 3-9 所示，「SQL 解析与执行流程」；如图 3-10 所示，「Parser 命令树层次结构」；如图 3-11 所示，「DML / DDL / Query 执行路径对比」；如图 3-12 所示，「命令缓存与重新编译机制」。第一张走完整条链，
+第二张钻进 Parser 造出的命令树。第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
 
 
 
@@ -1051,7 +1054,8 @@ mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全�
 `fileName` 传 `null` 就是内存库，其余配置一律默认；需要细调时用接受 `Map` 的构造器。
 
 **写流程**:
-mvstore 包的一条写入路径由四张图分别承接：如图 3-20 所示，「MVMap 写入流程」；如图 3-21 所示，「B-Tree 结构与页分裂」；如图 3-22 所示，「Chunk 磁盘布局」；如图 3-23 所示，「Checkpoint 与 Background Writer 流程」。写入流程在前，页分裂解释写入为什么要复制节点。Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
+mvstore 包的一条写入路径由四张图分别承接：如图 3-20 所示，「MVMap 写入流程」；如图 3-21 所示，「B-Tree 结构与页分裂」；如图 3-22 所示，「Chunk 磁盘布局」；如图 3-23 所示，「Checkpoint 与 Background Writer 流程」。写入流程在前，
+页分裂解释写入为什么要复制节点。Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
 
 
 
@@ -1121,7 +1125,8 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 若父节点也满了 → 递归分裂 → 根节点分裂 → 树高度+1
 ```
 
-如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径。它通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。Chunk 的磁盘布局如图 3-22 所示。
+如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。
+COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径。它通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。Chunk 的磁盘布局如图 3-22 所示。
 
 **图 3-22: Chunk 磁盘布局**
 
@@ -1161,7 +1166,8 @@ MVStore 文件 (.mv.db)
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk。compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。Checkpoint 与后台写线程的流程如图 3-23 所示。
+如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk。compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，
+最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。Checkpoint 与后台写线程的流程如图 3-23 所示。
 
 **图 3-23: Checkpoint 与 Background Writer 流程**
 
@@ -1302,7 +1308,8 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
 ```
 
 如图 3-25 所示，
-该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
+该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。
+这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
 
 ---
 
@@ -1326,7 +1333,8 @@ mvstore.tx 包在键值引擎上补齐事务：`TransactionMap` 管可见性，`
 | `TxDecisionMaker.java` | 冲突检测器，写操作时检查是否与其他事务冲突 |
 
 **事务数据模型**:
-从三个视角读 mvstore.tx 的事务引擎：如图 3-26 所示，「TransactionMap 可见性判断流程」；如图 3-27 所示，「事务状态机（详见第4章《核心模块深度解读》如图 4-40 所示的详细版本）」；如图 3-28 所示，「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
+从三个视角读 mvstore.tx 的事务引擎：如图 3-26 所示，「TransactionMap 可见性判断流程」；如图 3-27 所示，「事务状态机（详见第4章《核心模块深度解读》如图 4-40 所示的详细版本）」；如图 3-28 所示，「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，
+状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
 
 
 
@@ -2293,7 +2301,8 @@ Recover 仍然可以直接从文件结构层提取数据。
 | `SmallMap.java` | 紧凑型 LRU 缓存实现，用于小型查找表 | engine |
 
 这些工具类虽零散，
-但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
+但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；
+`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
 
 ### 3.11.4 compress 包 — 压缩算法
 
@@ -2691,9 +2700,11 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 本章系统性地遍历了 `org.h2` 的全部核心包：
 
-- **引擎层**（engine / command / expression / table / index）承担了 SQL 解析、编译、优化和执行的完整链路，覆盖约 40% 的源码文件。其中 `Parser.java` 以超过 9300 行的规模成为 H2 源码中最大的单个文件，而 `Expression` 的三层接口设计（mapColumns → optimize → getValue）是理解整个表达式求值系统的关键。
+- **引擎层**（engine / command / expression / table / index）承担了 SQL 解析、编译、优化和执行的完整链路，覆盖约 40% 的源码文件。其中 `Parser.java` 以超过 9300 行的规模成为 H2 源码中最大的单个文件，
+  而 `Expression` 的三层接口设计（mapColumns → optimize → getValue）是理解整个表达式求值系统的关键。
 
-- **存储层**（mvstore / mvstore.db / mvstore.tx / store / store.fs）实现了从 B-Tree 键值存储到 MVCC 关系表的完整堆栈，是 H2 v2.x 架构升级的核心。MVStore 的无锁读取 + COW 写入设计使得 H2 在 OLTP 场景下具有极高的并发吞吐量。LIRS 缓存算法进一步保证了热数据在大量扫描操作下的缓存命中率。
+- **存储层**（mvstore / mvstore.db / mvstore.tx / store / store.fs）实现了从 B-Tree 键值存储到 MVCC 关系表的完整堆栈，是 H2 v2.x 架构升级的核心。
+  MVStore 的无锁读取 + COW 写入设计使得 H2 在 OLTP 场景下具有极高的并发吞吐量。LIRS 缓存算法进一步保证了热数据在大量扫描操作下的缓存命中率。
 
 - **接入层**（jdbc / jdbcx / server）将存储与计算能力通过多种协议暴露给外部应用。无论是标准的 JDBC 调用、PostgreSQL 协议客户端还是 Web 控制台，最终都走相同的引擎执行路径。这种"薄封装"设计使协议扩展的成本极低。
 

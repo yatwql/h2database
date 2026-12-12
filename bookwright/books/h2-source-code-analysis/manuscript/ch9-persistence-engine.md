@@ -101,7 +101,8 @@ MVStore 本身是一个顶层容器，管理着多个 MVMap 实例。每个 MVMa
 3. 从 store header 中恢复元数据 map（`meta` MVMap）
 4. 启动后台自动提交线程
 
-MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`）保护主要的 store 操作（store()、close()），使用原子变量控制并发写入**。store lock 是一个公平锁（`new ReentrantLock(true)`）。它确保长时间运行的后台操作不会饥饿前台线程。
+MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`）保护主要的 store 操作（store()、close()），使用原子变量控制并发写入**。store lock 是一个公平锁（`new ReentrantLock(true)`）。
+它确保长时间运行的后台操作不会饥饿前台线程。
 
 ```java
 // MVStore.java:163
@@ -1214,7 +1215,8 @@ MVStore 不使用传统数据库意义上的独立 WAL 文件。它采用了一�
 
 MVStore 的崩溃安全机制体现在以下方面：
 
-1. **事务层（TransactionStore）的 undo log**：每次写入前，先创建 undo log 条目（`TxDecisionMaker.logAndDecideToPut()` 第 162-166 行），记录 `(mapId, key, oldValue)`。数据必须先记录到 undo log，然后才能修改 map——用于事务回滚。
+1. **事务层（TransactionStore）的 undo log**：每次写入前，先创建 undo log 条目（`TxDecisionMaker.logAndDecideToPut()` 第 162-166 行），记录 `(mapId, key, oldValue)`。
+数据必须先记录到 undo log，然后才能修改 map——用于事务回滚。
 
 2. **MVStore 层的原子提交**：调用 `store()`（内部为 `storeNow()`）时，当前版本的所有脏页面被序列化到一个新的 Chunk 中，然后 atomically 更新 store header。
 
@@ -1732,7 +1734,8 @@ private long store(boolean syncWrite) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ### 9.5.5 检查点前后状态对比
-检查点把内存里的改动一次写成磁盘上的一版。以下三张图交代这次写入的三件事：如图 9-25 所示，「检查点前后 MVStore 的状态对比」；如图 9-26 所示，「collectChangedMapRoots 挑脏根页的判据」；如图 9-27 所示，「后台写线程与紧缩线程的调度」。状态对比给出写前写后各观察项怎么变，判据给出哪些根页被挑出来写，调度给出谁在什么时候把它们写下去。
+检查点把内存里的改动一次写成磁盘上的一版。以下三张图交代这次写入的三件事：如图 9-25 所示，「检查点前后 MVStore 的状态对比」；如图 9-26 所示，「collectChangedMapRoots 挑脏根页的判据」；如图 9-27 所示，「后台写线程与紧缩线程的调度」。
+状态对比给出写前写后各观察项怎么变，判据给出哪些根页被挑出来写，调度给出谁在什么时候把它们写下去。
 
 **图 9-25: 对比检查点前后 MVStore 的状态**
 

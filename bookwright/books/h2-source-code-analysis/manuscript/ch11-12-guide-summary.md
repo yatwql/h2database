@@ -763,7 +763,8 @@ RANK 等）。两者都基于 `SelectGroups` 的分组逻辑。`BuiltinFunctions
 读这本书按「宏观 → SQL → 存储 → 高级」四段走，每段都建立在前一段之上。
 
 如图 11-4 所示，H2 源码体积适中但架构完整，建议按照"宏观 → SQL → 存储 → 高级"的递进顺序阅读，
-每个阶段建立在前一个阶段的理解之上。各阶段的详细背景可参阅对应章节：阶段1（宏观理解）对应第1-2章架构分层和第3章包结构。阶段2（SQL 执行）对应第4章前半部分的命令与表达式模块。阶段3（存储引擎）对应第4章后半部分的 MVStore 模块和第6章核心算法。阶段4（高级主题）对应第7-8章查询优化和第10章锁与并发控制。
+每个阶段建立在前一个阶段的理解之上。各阶段的详细背景可参阅对应章节：阶段1（宏观理解）对应第1-2章架构分层和第3章包结构。阶段2（SQL 执行）对应第4章前半部分的命令与表达式模块。阶段3（存储引擎）对应第4章后半部分的 MVStore 模块和第6章核心算法。
+阶段4（高级主题）对应第7-8章查询优化和第10章锁与并发控制。
 
 **图 11-4: 四阶段阅读路线图**
 
@@ -1551,7 +1552,8 @@ MVStore 采用写时复制（Copy-on-Write）B-Tree。每次写入创建新的�
 
 如图 12-1 所示，**技术深度分析**：
 
-COW B-Tree 与 In-place B-Tree 的根本区别在于对"更新"这一操作的处理方式。In-place B-Tree 遵循传统的数据库页面模型：定位到目标页 → 加锁 → 读取页到内存 → 修改 → 写回磁盘。这个过程需要 Write-Ahead Log (WAL) 保证原子性——如果写回过程中系统崩溃，
+COW B-Tree 与 In-place B-Tree 的根本区别在于对"更新"这一操作的处理方式。In-place B-Tree 遵循传统的数据库页面模型：定位到目标页 → 加锁 → 读取页到内存 → 修改 → 写回磁盘。
+这个过程需要 Write-Ahead Log (WAL) 保证原子性——如果写回过程中系统崩溃，
 WAL 用于回滚或重做。
 
 COW B-Tree 则完全不同。当更新发生时，MVMap 不会修改现有页，而是分配新页写入新数据，
@@ -1698,7 +1700,8 @@ Log-Structured 存储受启发于 LSM-Tree (Log-Structured Merge-Tree) 的设计
 
 3. **空间放大**：Log-Structured 存储的新数据总是追加写入，旧版本数据不会被立即覆盖。空间放大率 = 磁盘占用 / 实际数据大小。H2 通过 Compaction 控制空间放大率在 1.2-1.5x 左右，Compaction 触发阈值和策略由 `MVStore` 的配置参数控制。
 
-4. **Compaction 策略**：MVStore 的 Compaction 选择"存活率低"的 Chunk 合并。存活率 = Chunk 中仍在使用的数据比例。当一个 Chunk 中大部分数据已经更新或删除（即成为"垃圾"），Compaction 将该 Chunk 中剩余的存活数据读取出来，写入新的 Chunk，然后回收原 Chunk 的空间。这与 Java GC 中的"复制收集器"有相似之处。
+4. **Compaction 策略**：MVStore 的 Compaction 选择"存活率低"的 Chunk 合并。存活率 = Chunk 中仍在使用的数据比例。当一个 Chunk 中大部分数据已经更新或删除（即成为"垃圾"），Compaction 将该 Chunk 中剩余的存活数据读取出来，
+写入新的 Chunk，然后回收原 Chunk 的空间。这与 Java GC 中的"复制收集器"有相似之处。
 
 5. **写放大权衡**：
    - COW B-Tree 写放大：~4x （来自 B-Tree 路径复制）
@@ -2301,7 +2304,8 @@ Java 封装（sqlite-jdbc）需要额外依赖。Derby 约 3MB，功能相对全
 H2 的 Java 源码可读性更强。它没有指针操作和手动内存管理的复杂性，
 更适合作为学习数据库实现的入门读物。
 
-- **工业级算法的参考实现**：MVCC、COW B-Tree、LIRS 缓存淘汰算法、查询优化器、基于代价的优化（CBO）等数据库核心技术（详见第6章《H2 数据库核心算法分析》），在 H2 中都有高质量的实现。这些代码是理论算法走向工程实践的绝佳范例——每一行代码都能在经典教材（如《数据库系统概念》、《Transaction Processing》）中找到理论基础。
+- **工业级算法的参考实现**：MVCC、COW B-Tree、LIRS 缓存淘汰算法、查询优化器、基于代价的优化（CBO）等数据库核心技术（详见第6章《H2 数据库核心算法分析》），在 H2 中都有高质量的实现。这些代码是理论算法走向工程实践的绝佳范例——每一行代码都能在经典教材（如《数据库系统概念》、
+  《Transaction Processing》）中找到理论基础。
 
 - **代码质量与可读性**：H2 源码结构清晰，命名规范，注释详尽。单文件内聚性高，核心逻辑通常集中在少数几个文件中，便于调试和追踪。代码量适中（核心引擎约 2MB），是学习大型 Java 项目的理想素材。与同等规模的 Java 项目相比，H2 的抽象层次合理，没有过度设计模式或不必要的接口层次。
 
@@ -2403,7 +2407,8 @@ SQL 解析器需要处理复杂的嵌套结构（子查询、JOIN 链、复杂�
 代价模型（Cost Model）等概念。H2 的优化器相对简单（相比 PostgreSQL 或 Oracle 成千上万行的优化器代码）。它正好适合初学者理解 CBO 的核心思想，
 而不会被过多细节淹没。
 
-**MVMap COW B-Tree（mvstore/MVMap.java + Page.java）**：这是 H2 存储引擎最核心的数据结构。`MVMap` 提供了类似 `java.util.NavigableMap` 的接口。但它的底层实现是支持并发的持久化 COW B-Tree。通过 `get()` 方法可以理解 B-Tree 的查找过程——从根节点开始，
+**MVMap COW B-Tree（mvstore/MVMap.java + Page.java）**：这是 H2 存储引擎最核心的数据结构。`MVMap` 提供了类似 `java.util.NavigableMap` 的接口。但它的底层实现是支持并发的持久化 COW B-Tree。
+通过 `get()` 方法可以理解 B-Tree 的查找过程——从根节点开始，
 在内部节点中通过二分查找找到下一层，
 直到叶子节点。`put()` 方法则展示了 COW 的写入过程——复制修改路径上的每个节点。这些代码帮助深入理解《算法导论》中 B-Tree 的插入、
 删除、分裂、合并等操作在工程实践中如何实现。
@@ -2659,7 +2664,8 @@ COW B-Tree 的无锁并发和 Log-Structured 的顺序写入。最后探索高�
 当 `COMMIT` 语句进入 `TransactionCommand.update()` 时，
 注意观察 `commandType` 字段——它区分了 `BEGIN`、`COMMIT`、
 `ROLLBACK` 三种操作。Step Into 进入提交路径，会进入 `TransactionStore.commit()`，
-这里写入提交日志并更新事务状态。重点关注 `mvstore/MVStore.java` 的 `commit()` 方法——这是存储层提交的核心。在这里可以看到 `rootReference` 如何通过 CAS 从旧根切换到新根。注意观察 `store()` 方法中多个写入如何被聚合并顺序写入 Chunk——在调试器中查看 `writeBuffer` 的内容，
+这里写入提交日志并更新事务状态。重点关注 `mvstore/MVStore.java` 的 `commit()` 方法——这是存储层提交的核心。在这里可以看到 `rootReference` 如何通过 CAS 从旧根切换到新根。
+注意观察 `store()` 方法中多个写入如何被聚合并顺序写入 Chunk——在调试器中查看 `writeBuffer` 的内容，
 可以看到当前 Chunk 中待写入的数据块。当执行到 `MVStore.sync()` 时，
 观察 `FileChannel.force(true)` 的调用。这一步将操作系统缓冲区中的数据强制刷入磁盘。如果在调试器中查看 `.mv.db` 文件的大小，
 可以看到每次提交后文件大小的变化。

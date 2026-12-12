@@ -923,7 +923,8 @@ Append-only + Compaction vs. In-place Update 的决策树：
 
 ### 6.5.1 核心描述
 
-LIRS（Low Inter-reference Recency Set）是一种对**顺序扫描免疫**的缓存替换算法。传统 LRU 会在顺序扫描时把频繁使用的热数据全部淘汰（缓存污染）。LIRS 通过区分"热"（LIR）和"冷"（HIR）条目来避免这个问题。LIRS 在 MVStore 中的实际缓存策略详见第9章《持久化引擎深度解析》。
+LIRS（Low Inter-reference Recency Set）是一种对**顺序扫描免疫**的缓存替换算法。传统 LRU 会在顺序扫描时把频繁使用的热数据全部淘汰（缓存污染）。LIRS 通过区分"热"（LIR）和"冷"（HIR）条目来避免这个问题。
+LIRS 在 MVStore 中的实际缓存策略详见第9章《持久化引擎深度解析》。
 
 **LIRS 的核心思想：**
 
@@ -1001,7 +1002,8 @@ Queue Q:    [HIR, HIR, HIR, HIR(Non-Resident), HIR(Non-Resident)]
         }
 ```
 
-未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，
+未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。
+`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，
 攒够冷条目；再把队首最老的驻留冷条目降级为非驻留。此时被降级的条目只留一个弱引用，
 非驻留队列的长度由 `trimNonResidentQueue()` 限制。
 
