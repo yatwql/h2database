@@ -108,7 +108,7 @@ class CssCheckSourceTest(StructureGateCase):
         # a tree of its own: patching the reader would prove nothing about the path
         copy = os.path.join(tree, "audit", "structure.py")
         source = self.structure.__file__
-        assert source is not None        # a loaded module always has one
+        assert source is not None  # a loaded module always has one
         shutil.copyfile(source, copy)
         code, out = _fixture.run_inproc(self.root, copy)
         self.assertIn(code, (0, 1))
@@ -278,12 +278,12 @@ class GluedTableCase(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
 
     def test_a_table_without_a_preceding_blank_line_is_reported(self):
-        path = os.path.join(self.root, 'data/manuscript/ch1-test.md')
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('# 第1章 测试\n\n## 1.1 节\n\n一句话。\n| a | b |\n| --- | --- |\n| 1 | 2 |\n')
-        code, out = _fixture.run_inproc(self.root, 'structure.py')
+        path = os.path.join(self.root, "data/manuscript/ch1-test.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 测试\n\n## 1.1 节\n\n一句话。\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
+        code, out = _fixture.run_inproc(self.root, "structure.py")
         self.assertEqual(code, 1)
-        self.assertIn('表格前缺空行', out)
+        self.assertIn("表格前缺空行", out)
 
 
 class HeaderNotAloneCase(unittest.TestCase):
@@ -295,12 +295,12 @@ class HeaderNotAloneCase(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
 
     def test_a_separator_under_prose_is_reported(self):
-        path = os.path.join(self.root, 'data/manuscript/ch1-test.md')
-        with open(path, 'w', encoding='utf-8') as fh:
-            fh.write('# 第1章 测试\n\n## 1.1 节\n\n一句话。\n\n| --- | --- |\n| 1 | 2 |\n')
-        code, out = _fixture.run_inproc(self.root, 'structure.py')
+        path = os.path.join(self.root, "data/manuscript/ch1-test.md")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# 第1章 测试\n\n## 1.1 节\n\n一句话。\n\n| --- | --- |\n| 1 | 2 |\n")
+        code, out = _fixture.run_inproc(self.root, "structure.py")
         self.assertEqual(code, 1)
-        self.assertIn('表头没有独占一行', out)
+        self.assertIn("表头没有独占一行", out)
 
 
 if __name__ == "__main__":
