@@ -82,6 +82,8 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 2. **同一 `HEAD`、干净工作区、窗口内已通过的步骤会被复用**（`check_runner` 的复用），
    所以改一个域只跑一次，已绿的步骤不会被重复跑。
 3. **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令，整套重跑不给新信息。
+4. **便宜的先跑，昂贵的只跑一次**：单章/单用例 → 四问 → 内容门禁全集；`make.py deliver`、`make.py print`各要两三分钟的渲染，只在前面都绿之后跑一次。改了步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`——组没同步这类错，静态判据一秒就抓到，不必等一次全链路。
+5. **台账改完先校验形状**：`audit/plan_coverage.py` 会比对每行单元格数与表头，一行把内容挪进隔壁列即报；手写或脚本改 `review-findings.md`／`plan.md` 之后跑一次。
 
 判据取向：**跑这份 diff 能弄坏的最宽一档，不多跑一档**；认不出或混了就退回 p1——
 几分钟门禁远比猜错工具链便宜。分类只有一处（`check_runner.auto_mode()`），本地钩子与 CI 共用。
