@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "gate": "readability.block_length",
+  "kind": "counts",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-12",
+  "note": "Blocks longer than the reading budget, per manuscript file. A count may fall, never rise: a long drawing or listing is either shortened or accepted here.",
+  "files": {
+    "ch1-2-architecture.md": 2,
+    "ch11-12-guide-summary.md": 2,
+    "ch6-2-storage-algorithms.md": 1,
+    "ch6-3-query-algorithms.md": 1,
+    "ch8-query-optimizer.md": 1
+  }
+}
