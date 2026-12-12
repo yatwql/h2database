@@ -67,7 +67,6 @@ REQUIRED = {
         "min_chapter_lines",
         "max_chapter_lines",
         "max_table_rows",
-        "max_duplicate_ratio",
         "min_figures_per_section",
     ),
     "claims": ("markers",),
@@ -149,9 +148,8 @@ def _check_quality(style: dict) -> list[str]:
         and quality["min_chapter_lines"] >= quality["max_chapter_lines"]
     ):
         problems.append("[quality]: min_chapter_lines must be < max_chapter_lines")
-    ratio = quality.get("max_duplicate_ratio")
-    if not isinstance(ratio, (int, float)) or not 0 <= ratio <= 100:
-        problems.append("[quality].max_duplicate_ratio must be within 0-100")
+    # `max_duplicate_ratio` used to live here; the duplicate-sentence ceiling is
+    # `prose.dup_bad` alone, so there is no second number left to validate.
     # One floor for exercises: the skeleton generator must not promise fewer than the
     # gates judge, and the gates must not each carry their own copy of the number.
     made = (style.get("generation") or {}).get("exercises_per_chapter")

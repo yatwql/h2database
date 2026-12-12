@@ -142,6 +142,16 @@ def _avg_sentence_limit(_quality: dict) -> float:
     return float((_config.STYLE_POLICY.get("prose") or {}).get("avg_sentence_bad", 45))
 
 
+def _duplicate_limit() -> float:
+    """The duplicated-sentence ceiling: `prose.dup_bad`, the score band's bad end.
+
+    One number for one reading. `[quality].max_duplicate_ratio` used to hold a second
+    ceiling, so a change to one of them left the other judging the same ratio by a
+    different line and nothing said which one was meant.
+    """
+    return float((_config.STYLE_POLICY.get("prose") or {}).get("dup_bad", 20))
+
+
 def _prose_for_long_lines(line: str) -> bool:
     """Whether an overlong line is prose: the wrapper and this gate read one rule."""
     return _mdutil.long_line_prose(line)
@@ -228,8 +238,8 @@ def failures(report: dict) -> list[str]:
     body = {n: v for n, v in per_file.items() if n.startswith("ch")}
     check(
         "duplicate_ratio",
-        totals["duplicate_ratio"] <= q.get("max_duplicate_ratio", 12),
-        f"{totals['duplicate_ratio']}% > {q.get('max_duplicate_ratio', 12)}%",
+        totals["duplicate_ratio"] <= _duplicate_limit(),
+        f"{totals['duplicate_ratio']}% > {_duplicate_limit()}%",
     )
     check(
         "avg_sentence_chars",
