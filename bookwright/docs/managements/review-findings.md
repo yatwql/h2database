@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 358`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 361`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 1 项，在 H2 表：**rf-186**（本机缺 java 与 epubcheck 运行时）。
+在办 4 项，全在 H2 表：**rf-186**（缺 java 与 epubcheck）、**rf-358**（图注长度两处定义）、**rf-359**（114 条冗余覆盖）、**rf-360**（CJK 空格上限零余量）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,6 +46,9 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
+| rf-358 | **图注长度预算有两处定义，其中一处没有读者**：真正生效的是 `style.captions.presets.{strict,normal,loose}.max_chars`（30／35／45，`lib/write_checks.caption_preset()` 读）；`style.prose.sections.caption.max_chars`（30）只被 `audit/style_schema.py` 验形状，没有任何判据读它——改它不会有任何效果，却看起来像权威配置 | 删掉 `prose.sections.caption.max_chars`（或让它成为 presets 的唯一来源并让 presets 读它），schema 只保留一处 | 读数：`grep` 全仓，`sections.caption` 的读者只有 `style_schema.py:186` | 待处理 |
+| rf-359 | **114 条显式配置等于出厂默认值**：`data/config/base.json`／`style.json` 把默认值抄了一份（`paths.books`、`sources.suffixes.*`、`toolchain.pdf_max_mb`、`toolchain.ascii_max_cols` 等），默认值一改书仍停在旧值，也看不出哪些覆盖是有意的 | 删掉与默认相同的条目，只留真正不同的；默认可加一条用例钉住「配置里不写等于默认」 | 读数：逐键比对 114 条相同、其余为有意覆盖 | 待处理 |
+| rf-360 | **`pdf_cjk_spacing_max` 正好等于当前读数**：上限 0.042 与 `baselines/cjk-spacing.json` 记录的 0.042 相等，容差 0.002，再涨一点即判红；而上限与记录值是两套机制对同一性质设限 | 只留一套：记录值 + 容差（棘轮），上限改成有真实余量的绝对教训线；或在 `_note` 里写明上限的用途 | 读数：`verify_pdf` 现报 CJK_SPACING 0.042，记录 0.042，`pdf_cjk_spacing_max` 0.042 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
