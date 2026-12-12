@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 354`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 355`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -69,6 +69,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-354 | **`os.path.relpath` 在 Windows 上跨盘抛 `ValueError`**：`check_runner` 有五处把路径折成「相对检出」，而 Windows 上 `D:` 相对 `C:` 无法相对化，于是日志/报告那一行直接崩溃（CI 里 `test_two_runs_of_a_day_share_one_journal` 就是这样红的） | 统一走 `repo_relative()`：能相对就相对，跨盘返回自身并统一分隔符 | 已修复／已核销 · `check_runner.repo_relative()`：能相对就相对，跨盘（Windows `D:` 相对 `C:`）返回自身并统一分隔符；五处调用点全部改走它。同时把三处「平台无关」的单测钉到 POSIX 口径（显式 `windows=False`），`_proc` 的两条进程组用例在 Windows 上带理由跳过。用例 `RepoRelativeTest` 两条。 |
 | rf-353 | **交付的鲜度判据跑在印刷版之前**：`artifact_freshness` 排在 deliver 组末尾（实测 21:02:36），而 `print_pdf` 与 `verify_print` 在 21:04:06／21:04:21 才跑；印刷版重建之后没有任何一步再核「记录与磁盘一致」，一次坏的印刷版会被记录进 `artifacts.json` 并通过 | 把 `artifact_freshness` 也排进 print 组末尾（写完记录再判），或让 `deliver_all` 在最后一步统一判一次 | 已修复／已核销 · 真正的原因是执行顺序取自 `STEPS` 的声明次序，`GROUPS` 里的元组只决定「谁属于这一组」——改了两处 `GROUPS` 元组并不改运行次序。现在 `STEPS` 里排成 `print_pdf → verify_print → artifact_manifest → artifact_freshness`，`deliver` 组同理以 `artifact_manifest → artifact_freshness` 收尾；解析出的实际顺序已核（deliver 八步、print 四步）。用例 `test_toolchain_contract.DeliveryOrderCase::test_the_delivery_record_closes_every_group_that_writes_artifacts`：两组都以 `artifact_manifest`、`artifact_freshness` 结尾，且都在写入方之后——这条把 rf-351 与 rf-353 一起钉住。 |
 | rf-352 | **Windows 作业不跑测试，rf-193 的三条判据无人验**：`Windows wrappers` 只跑 `check.ps1 p0 --only "lint,fast-gates"`（7.85s 通过），pytest 从未在 Windows 上执行；`testplan.md` §1.4 把该作业当日志判据，于是「p0 不挂起」「命令行没有 -n」两条永远不被它证明 | 让 Windows 作业跑 `p0`（本身就是串行一个进程），或单列一条只跑测试的命令，§1.4 的判据与作业实际执行的内容对齐 | 已修复／已核销 · Windows 作业补三步：`tests_command()` 的命令行断言（必须没有 `-n`）、`test_lib_proc`／`test_lib_pdf_pages`／`test_check_runner_units` 三个平台敏感模块的 pytest、以及原有的 `p0 --only "lint,fast-gates"`。`testplan.md` §1.4 按作业实际执行的四步重写，并把「PDF 文本层串行」明确标为尚未覆盖（作业不构建产物）。下一步的判据是下一次运行 `Windows wrappers` 作业的日志。 |
 | rf-351 | **交付记录写在印刷版之前**：`deliver_all` 的顺序是 build → deliver → print，而 `artifact_manifest` 排在 deliver 组的末尾，于是记录在印刷版 PDF 重建之前就落盘；实测记录里印刷版 6,536,449 字节、磁盘上是 6,536,410，差 39 字节。`artifact_freshness` 只比正文摘要不比产物，所以照样绿 | `artifact_manifest` 也排进 print 组（写完印刷版再记），并让 `artifact_freshness` 一并比对记录里的产物大小 | 已修复／已核销 · `artifact_manifest` 同时排进 print 组（写完印刷版再记），`artifact_freshness` 一并比对记录里的产物大小，记录之后重建过的产物按字节数点名。本次重记后记录与磁盘一致。用例 `test_render_artifact_manifest.SizeTest` 两条。 |
