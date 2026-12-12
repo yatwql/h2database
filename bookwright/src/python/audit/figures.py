@@ -22,7 +22,7 @@ import os
 import re
 import sys
 
-from lib import _config, _errors, _fsutil, _mdutil
+from lib import _config, _errors, _fsutil, _mdutil, figurenumbers
 
 
 def chapter_files() -> list[str]:
@@ -40,12 +40,18 @@ def audit(files: list[str]) -> dict:
     The caption and the citation are the book's own shapes (`_mdutil.figure_shapes`), not
     a copy of them: a second spelling here silently kept counting `图` after a book
     declared `Figure`.
+
+    The total is every caption the book has; the classes it is made of are
+    `figurenumbers.caption_kind`'s three, counted apart and reported together. The
+    chapter series is the number `content_contract` judges, so the breakdown is what
+    makes the two reports reconcilable instead of contradictory.
     """
     prefix = _mdutil.figure_shapes()["prefix"]
     figure_re = re.compile(prefix.pattern, re.MULTILINE)
     citation_re = _mdutil.figure_shapes()["reference"]
     total_figs = 0
     total_citations = 0
+    counts: dict[str, int] = dict.fromkeys(figurenumbers.CAPTION_KINDS, 0)
     uncited_files: list[tuple[str, list[str]]] = []
     dangling_files: list[tuple[str, list[str]]] = []
     texts = [(path, _fsutil.read_text(path)) for path in files]
@@ -62,6 +68,8 @@ def audit(files: list[str]) -> dict:
         # caption lines are removed before the prose is scanned
         citations = citation_re.findall(figure_re.sub("", content))
         total_figs += len(figures)
+        for figure_id in figures:
+            counts[figurenumbers.caption_kind(figure_id)] += 1
         total_citations += len(citations)
         name = os.path.basename(path)
         uncited = sorted(set(figures) - cited)
@@ -72,6 +80,7 @@ def audit(files: list[str]) -> dict:
             dangling_files.append((name, dangling[:8]))
     return {
         "total_figures": total_figs,
+        "counts": counts,
         "total_citations": total_citations,
         "uncited": uncited_files,
         "dangling": dangling_files,
@@ -88,7 +97,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         problems = bool(result["uncited"] or result["dangling"])
         return 1 if (problems and strict) else 0
+    counts = result["counts"]
     print(f"Total figures: {result['total_figures']}")
+    print(
+        f"  by class: chapter series {counts['chapter']} · "
+        f"lettered variants {counts['variant']} · appendix {counts['appendix']}"
+    )
+    print(f"  content_contract judges the chapter series alone: {counts['chapter']}")
     print(f"Total inline citations (图 X-Y): {result['total_citations']}")
     print(f"Files with uncited figures: {len(result['uncited'])}")
     for fname, uncited in result["uncited"]:

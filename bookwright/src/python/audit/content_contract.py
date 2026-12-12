@@ -63,14 +63,6 @@ def reference_re() -> re.Pattern[str]:
     return _mdutil.figure_shapes()["reference"]
 
 
-def _split_id(figure_id: str) -> tuple[int, int]:
-    """`7-9` -> (7, 9); an appendix id is not this book's numbering and is skipped."""
-    chapter, _, number = figure_id.partition("-")
-    if not chapter.isdigit() or not number.isdigit():
-        return -1, -1
-    return int(chapter), int(number)
-
-
 def _markdown_in(folder: str) -> list[str]:
     """The markdown files in one folder, sorted; an unreadable folder contributes none."""
     try:
@@ -89,7 +81,15 @@ def chapters_in_order() -> list[str]:
 
 
 def figures() -> list[Figure]:
-    """Every caption outside a fence, in reading order."""
+    """Every caption of a chapter's 1…N series, outside a fence, in reading order.
+
+    The two classes left out are `figurenumbers.caption_kind`'s other readings: an
+    appendix figure (`图 A-N`) runs a letter series of its own, and a lettered variant
+    (`图 N-Mb`) sits between two numbers of a run already complete. Neither joins a
+    1…N sequence, so neither is numbered or cited here. `figures.py` reports the
+    book's whole caption total with those two counted apart — that breakdown is what
+    keeps this count and that total from reading as two answers to one question.
+    """
     found: list[Figure] = []
     for path in chapters_in_order():
         in_fence = False
@@ -101,8 +101,8 @@ def figures() -> list[Figure]:
                 continue
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if match:
-                chapter, number = _split_id(match.group(1))
-                if chapter < 0:  # an appendix figure has its own sequence
+                chapter, number = figurenumbers.split_id(match.group(1))
+                if chapter < 0:  # appendix letter series, or a lettered variant
                     continue
                 found.append((path, chapter, number, match.group(2).strip()))
     return found
@@ -122,7 +122,7 @@ def sources() -> dict[tuple[str, int, int], str]:
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
             if not match:
                 continue
-            chapter, number = _split_id(match.group(1))
+            chapter, number = figurenumbers.split_id(match.group(1))
             if chapter < 0:
                 continue
             key = (path, chapter, number)
@@ -217,7 +217,7 @@ def source_problems(found: list[Figure], bodies: dict) -> list[dict]:
             lines = lines[1:]
         body = "\n".join(lines)
         for match in reference_re().finditer(body):
-            other = _split_id(match.group(1))
+            other = figurenumbers.split_id(match.group(1))
             if other != (chapter, number):
                 problems.append(
                     {
@@ -265,7 +265,7 @@ def detached_problems(found: list[Figure], max_gap: int) -> list[dict]:
         caption_at = None
         for index, line in enumerate(lines):
             match = _mdutil.figure_shapes()["caption"].match(line.strip())
-            if match and _split_id(match.group(1)) == (chapter, number):
+            if match and figurenumbers.split_id(match.group(1)) == (chapter, number):
                 caption_at = index
                 break
         if caption_at is None:
@@ -508,7 +508,7 @@ def citation_problems(found: list[Figure]) -> list[dict]:
     prose = "\n".join(
         text for path in chapters_in_order() for _first, text in prose_paragraphs(path)
     )
-    named = {_split_id(match.group(1)) for match in reference_re().finditer(prose)}
+    named = {figurenumbers.split_id(match.group(1)) for match in reference_re().finditer(prose)}
     uncited: list[dict] = []
     for path, chapter, number, title in found:
         if (chapter, number) in named:
@@ -537,7 +537,7 @@ def dangling_problems(found: list[Figure]) -> list[dict]:
     seen: set[tuple[int, int]] = set()
     for path in chapters_in_order():
         for match in reference_re().finditer(_fsutil.read_text(path)):
-            key = _split_id(match.group(1))
+            key = figurenumbers.split_id(match.group(1))
             if key[0] < 0 or key in known or key in seen:
                 continue
             seen.add(key)
@@ -592,7 +592,9 @@ def render(report: dict) -> None:
     accepted = report["accepted_references"]
     print("=" * 72)
     print(
-        f"手稿契约审计  图 {report['figures']} 条："
+        f"手稿契约审计  图 {report['figures']} 条"
+        f"（只数章内 1…N 序列：附录的字母序列与带字母后缀的变体不在内，"
+        f"全书图注数与这两类的分解见 figures.py）："
         f"图号顺序 {len(report['order'])} 章 · 图注章号 {len(report['chapter'])} 处 · "
         f"图源错配 {len(report['sources'])} 处 · "
         f"图源过远 {len(report['detached'])} 处 · "

@@ -509,6 +509,14 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `book.toml [chapters.coverage]` 推导。「这一行是代码还是正文」同样只定义一次：
 `fence_mask()` 给出逐行掩码，需要逐行扫描的门禁取掩码，只保留自己的散文逻辑。
 
+**报表上的「图」各数哪一类**也只有一个读数：`lib/figurenumbers.caption_kind()` 把图注分成
+章内 1…N 序列、字母变体（`图 6-72b` 插在已有号码之后）与附录的字母序列（`图 A-3`）三类。
+`figures.py` 数全书图注、把三类分开打印；`content_contract` 判的是其中**章内序列**那类（图号 1…N、
+图注与图源、引用），所以两个数本来就不该相等。差别以前是无名的——两个数都绿，读者不知道哪个是
+本在用的口径；现在 `figures.py` 的总数后面跟着三类分解，`content_contract` 的首行点名自己数的是哪一类，
+两边因此对得上：总数 = 序列数 + 字母变体 + 附录，这条等式由
+`test_audit_content_contract` 的 `FigureCountParityTest` 钉住。
+
 「哪一份是印刷版」与「一张图注有没有自己的图」也各只有一个出处：
 `lib/_artifacts.py` 的 `artifact_kind()` 是唯一写 `-print` 后缀的地方，产物列表、批次对比、形状基线都向它取结论；
 `lib/figurequality.py` 承担图的判据（状态机、块长阈值、印刷可读性、两形态可切换），

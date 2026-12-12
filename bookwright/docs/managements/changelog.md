@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- 两个报「图」的判据不再各自量一个数：`audit/figures.py` 报 `Total figures: 595`、`audit/content_contract.py` 报「图 574 条」，差 21，而两边的输出都没说各自数什么、不数什么。差额按形态有名字——**章内 1…N 序列 574**（`content_contract` 判的就是这一类）、**章内字母变体 1**（`图 6-72b`，插在已有号码之后）、**附录的字母序列 20**（`图 A-1…A-20`），595 = 574 + 1 + 20。分类只留一处读数 `lib/figurenumbers.caption_kind()`：`content_contract` 删掉自己那份 `_split_id()` 副本（六个调用点改读 `figurenumbers.split_id`，行为不变），`figures.py` 在总数后打印 `by class: chapter series · lettered variants · appendix`、`--json` 同步多出 `counts`，`content_contract` 的首行点名自己只数章内序列并指到 `figures.py` 的全书数。等式由 `FigureCountParityTest` 两条用例钉住；`testplan.md` 的两行判据与 `technical.md` §4.5 写明各自数什么、不数什么（rf-338）。
 - 文风评分 79.9 → 80.4，附录 A 的长句比回到记录值以下：0.1 分的缺口不在 `sentence_length`（均句 47.3 已越过
   `avg_sentence_bad` 45 被钳成 0，跨它要把 11 章章均值压到 45 以下，那是 rf-313 的账），而在
   `long_sentence_ratio`（41.4）。拆开第 10 章十四条最长的句子（每条只加句号、把后半从句起成一句，事实、源码坐标与

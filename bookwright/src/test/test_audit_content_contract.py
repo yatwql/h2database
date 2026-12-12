@@ -512,5 +512,59 @@ class CaptionChapterTest(unittest.TestCase):
         self.assertEqual(self.cc.chapter_mismatch_problems(self.cc.figures()), [])
 
 
+class FigureCountParityTest(unittest.TestCase):
+    """The two counters read different caps of the same captions, and say which (rf-338).
+
+    `figures.py` counts the book's captions; `content_contract` judges the chapter 1…N
+    series alone. Both printed a number and neither said what it left out, so 595 next to
+    574 read as two answers to one question. The difference stays nameable only while one
+    report prints the breakdown and the other names the class it counts.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.cc = _fixture.load_module(self.root, "content_contract")
+        self.config = _fixture.load_module(self.root, "_config")
+        self.figures = _fixture.load_module(self.root, "figures")
+        names = [os.path.basename(path) for path in self.config.chapter_files()]
+        self.first = [name for name in names if "ch1" in name][0]
+        self.second = [name for name in names if "ch2" in name][0]
+
+    def chapter(self, name: str, body: str) -> None:
+        path = os.path.join(self.root, "data", "manuscript", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(body)
+
+    def figure(self, figure_id: str, title: str) -> str:
+        return f"**图 {figure_id}: {title}**\n\n```text\n|──|\n```\n\n"
+
+    def test_a_lettered_variant_and_an_appendix_figure_are_counted_apart(self):
+        # neither joins a 1…N run: `1-2b` sits after a number the run already has, and
+        # `A-1` starts an appendix's letter series
+        self.chapter(
+            self.first,
+            self.figure("1-1", "甲") + self.figure("1-2b", "乙") + self.figure("A-1", "丙"),
+        )
+        self.chapter(self.second, "")
+        result = self.figures.audit(self.config.chapter_files(include_cover=False))
+        self.assertEqual(result["counts"], {"chapter": 1, "variant": 1, "appendix": 1})
+        self.assertEqual(result["total_figures"], 3)
+        self.assertEqual(
+            result["total_figures"],
+            len(self.cc.figures()) + result["counts"]["variant"] + result["counts"]["appendix"],
+        )
+
+    def test_the_figure_report_names_the_class_the_other_gate_counts(self):
+        self.chapter(self.first, self.figure("1-1", "甲") + self.figure("1-2b", "乙"))
+        self.chapter(self.second, "")
+        code, output = _fixture.run_inproc(self.root, "figures.py")
+        self.assertEqual(code, 0)
+        self.assertIn("by class: chapter series 1 · lettered variants 1 · appendix 0", output)
+        self.assertIn("content_contract judges the chapter series alone: 1", output)
+
+
 if __name__ == "__main__":
     unittest.main()

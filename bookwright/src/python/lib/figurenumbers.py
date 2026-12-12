@@ -75,11 +75,33 @@ def fence_mask(lines: list[str]) -> list[bool]:
     return mask
 
 
+CAPTION_KINDS = ("chapter", "variant", "appendix")
+
+
+def caption_kind(figure_id: str) -> str:
+    """Which cap a caption belongs to, and therefore which count it lands in.
+
+    `chapter` is a figure in a chapter's 1…N series; `variant` is one inserted after a
+    number the series already has (`图 N-Mb`); `appendix` is one of the letter series an
+    appendix carries (`图 A-N`). The three are counted apart because the gates want
+    different caps: `content_contract` judges the 1…N series, so it reads `chapter`
+    alone, while `figures.py` reports the book's whole caption total. A total that
+    subtracted the other two without naming them is the difference nobody could
+    account for when the two gates began a run with two different numbers.
+    """
+    chapter, _, number = figure_id.partition("-")
+    if not chapter.isdigit():
+        return "appendix"
+    if not number.isdigit():
+        return "variant"
+    return "chapter"
+
+
 def split_id(figure_id: str) -> tuple[int, int]:
     """`7-9` -> (7, 9). An appendix id, or a lettered variant (`6-72b`), is not part of
     the 1…N sequence and is left exactly as it is."""
     chapter, _, number = figure_id.partition("-")
-    if not chapter.isdigit() or not number.isdigit():
+    if caption_kind(figure_id) != "chapter":
         return -1, -1
     return int(chapter), int(number)
 
