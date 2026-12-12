@@ -87,6 +87,16 @@ class XdistWorkerTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PYTEST_XDIST_WORKER": "gw3"}):
             self.assertEqual(_parallel.page_workers(100000, 4), 1)
 
+    def test_windows_never_starts_a_pool_from_this_process(self):
+        """Only spawn exists there, and a pool re-imports the module in every child."""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PYTEST_XDIST_WORKER", None)
+            with (
+                mock.patch.object(_parallel, "usable_cpus", return_value=16),
+                mock.patch.object(_parallel, "windows", return_value=True),
+            ):
+                self.assertEqual(_parallel.page_workers(100000, 4), 1)
+
     def test_outside_a_worker_the_machine_still_decides(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("PYTEST_XDIST_WORKER", None)

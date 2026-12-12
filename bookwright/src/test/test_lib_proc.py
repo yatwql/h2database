@@ -82,5 +82,50 @@ class BoundedRunTest(unittest.TestCase):
         proc.kill.assert_called_once()
 
 
+class PlatformTest(unittest.TestCase):
+    """Windows has no session to start: the child gets a process group instead."""
+
+    def setUp(self):
+        self.mod = __import__("lib._proc", fromlist=["x"])
+
+    def spawned_kwargs(self, on_windows: bool) -> dict:
+        seen: dict = {}
+
+        class FakeProc:
+            pid = 1
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return "", ""
+
+        def fake_popen(cmd, **kwargs):
+            seen.update(kwargs)
+            return FakeProc()
+
+        with (
+            mock.patch.object(self.mod, "windows", return_value=on_windows),
+            mock.patch.object(self.mod.subprocess, "Popen", side_effect=fake_popen),
+        ):
+            self.mod.run_in_own_group(["echo", "x"])
+        return seen
+
+    def test_windows_starts_a_process_group_not_a_session(self):
+        kwargs = self.spawned_kwargs(True)
+        self.assertNotIn("start_new_session", kwargs)
+        self.assertIn("creationflags", kwargs)
+
+    def test_posix_starts_a_session(self):
+        kwargs = self.spawned_kwargs(False)
+        self.assertTrue(kwargs.get("start_new_session"))
+        self.assertNotIn("creationflags", kwargs)
+
+    def test_the_group_flag_is_zero_where_the_constant_is_missing(self):
+        class NoFlags:
+            """A `subprocess` module without the Windows-only constant."""
+
+        with mock.patch.object(self.mod, "subprocess", NoFlags()):
+            self.assertEqual(self.mod.new_group_flag(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

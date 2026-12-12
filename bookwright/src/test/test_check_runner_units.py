@@ -171,6 +171,23 @@ class AdaptiveTestsStepTest(unittest.TestCase):
         self.assertEqual(command[5:9], ["-n", "4", "--dist", "loadfile"])
         self.assertEqual(command[-2:], ["-m", "tier_fast"])
 
+    def test_windows_runs_the_suite_serially(self):
+        """A sharded run on the Windows runner hangs before its first output line."""
+        available = {"pytest": object(), "xdist": object()}
+        with (
+            mock.patch.object(
+                self.runner.importlib.util,
+                "find_spec",
+                side_effect=lambda name: available.get(name),
+            ),
+            mock.patch.dict(self.runner._config.THRESHOLDS, {"test_workers": 0}),
+            mock.patch.object(self.runner._parallel, "used_cpus", return_value=16, create=True),
+            mock.patch.object(self.runner._parallel, "usable_cpus", return_value=16),
+            mock.patch.object(self.runner._parallel, "windows", return_value=True),
+        ):
+            command = self.runner.tests_command("tier_fast")
+        self.assertNotIn("-n", command)
+
     def test_a_knob_asking_for_one_worker_keeps_the_serial_command(self):
         self.assertEqual(
             self.command(1),
