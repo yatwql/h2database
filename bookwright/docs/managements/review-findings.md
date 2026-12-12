@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 4 项，全在 H2 表：**rf-186**（缺 java 与 epubcheck）、**rf-358**（图注长度两处定义）、**rf-359**（114 条冗余覆盖）、**rf-360**（CJK 空格上限零余量）。
+在办 1 项，在 H2 表：**rf-360**（CJK 空格上限零余量，待决策）；**rf-186** 暂不排期（缺 java 与 epubcheck）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,8 +46,6 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-358 | **图注长度预算有两处定义，其中一处没有读者**：真正生效的是 `style.captions.presets.{strict,normal,loose}.max_chars`（30／35／45，`lib/write_checks.caption_preset()` 读）；`style.prose.sections.caption.max_chars`（30）只被 `audit/style_schema.py` 验形状，没有任何判据读它——改它不会有任何效果，却看起来像权威配置 | 删掉 `prose.sections.caption.max_chars`（或让它成为 presets 的唯一来源并让 presets 读它），schema 只保留一处 | 读数：`grep` 全仓，`sections.caption` 的读者只有 `style_schema.py:186` | 待处理 |
-| rf-359 | **114 条显式配置等于出厂默认值**：`data/config/base.json`／`style.json` 把默认值抄了一份（`paths.books`、`sources.suffixes.*`、`toolchain.pdf_max_mb`、`toolchain.ascii_max_cols` 等），默认值一改书仍停在旧值，也看不出哪些覆盖是有意的 | 删掉与默认相同的条目，只留真正不同的；默认可加一条用例钉住「配置里不写等于默认」 | 读数：逐键比对 114 条相同、其余为有意覆盖 | 待处理 |
 | rf-360 | **`pdf_cjk_spacing_max` 正好等于当前读数**：上限 0.042 与 `baselines/cjk-spacing.json` 记录的 0.042 相等，容差 0.002，再涨一点即判红；而上限与记录值是两套机制对同一性质设限 | 只留一套：记录值 + 容差（棘轮），上限改成有真实余量的绝对教训线；或在 `_note` 里写明上限的用途 | 读数：`verify_pdf` 现报 CJK_SPACING 0.042，记录 0.042，`pdf_cjk_spacing_max` 0.042 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
@@ -64,14 +62,16 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 | 文件 | 现状与拆分方向 |
 | --- | --- |
-| `src/python/manuscript/diagram_assets.py` 884 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
+| `src/python/manuscript/diagram_assets.py` 890 行 | 占比 80%，三类动作挤在一处：围栏定位与锚回（`owned_fence`/`gaps`/`normalise`）、SVG 与 ascii 两种写法的装配（`write_asset`/`render_*`）、CLI 与批处理编排。拆分方向：把「动作分发与批处理」留在原文件，把「写 asset 的两种形态」拆出去；`DRAWN_ELEMENTS` 的空图判据与两种形态一起走 |
 | `src/python/ingest/chapter_body.py` 775 行 | 占比 78%，正文的九组小节、习题与术语块、`render_chapter` 都在这里；驱动那半（生成哪些章、何时重写、报告什么）留在 `ingest/chapters.py`。拆分方向是「表格式小节」与「散文式小节（导读、小结、视角）」两段——后者只经 `prose()` 取词，前者纯表格装配。`_chapter_context` 仍是每章唯一的事实计算处 |
 | `src/python/audit/style.py` 609 行 | 占比 61%，已低于 65% 的登记线；句式规则按规则族拆开（单调／重复／段落各自成函数），行扫描与围栏判定在 `lib/_mdutil`（`fence_mask()`）。剩余方向是句切分 |
-| `src/python/lib/_config.py` 986 行 | 占比 99%，**余量只有 14 行，不得整文件重排**：一次格式化就能越过上限。版本与最后改动日期在 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变）。拆分方向是「书目发现／配置加载」与「路径与策略」两段；三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入 |
+| `src/python/lib/_config.py` 998 行 | 占比 99%，**余量只有 14 行，不得整文件重排**：一次格式化就能越过上限。版本与最后改动日期在 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变）。拆分方向是「书目发现／配置加载」与「路径与策略」两段；三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入 |
 
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-359 | **114 条显式配置等于出厂默认值**：`data/config/base.json`／`style.json` 把默认值抄了一份（`paths.books`、`sources.suffixes.*`、`toolchain.pdf_max_mb`、`toolchain.ascii_max_cols` 等），默认值一改书仍停在旧值，也看不出哪些覆盖是有意的 | 删掉与默认相同的条目，只留真正不同的；默认可加一条用例钉住「配置里不写等于默认」 | 已核销（决定：维持现状）· `[book].defaults` 不开启，`data/config` 两份文件就是全部真相，134 条与出厂值相同的条目**保留**——实测删掉任一条会让读者读到 `None`。若要改成「不写=用默认」，需要连带三处契约变更：模板合并的 TOML 读取器（已修：`_config._read_toml`，此前用 JSON 读 `.toml`，一开 defaults 必炸）、`style_schema` 改为校验合并后的策略、`config_schema` 允许「文件里没有、默认里有」。这不是债务清理，未排期。 |
+| rf-358 | **图注长度预算有两处定义，其中一处没有读者**：真正生效的是 `style.captions.presets.{strict,normal,loose}.max_chars`（30／35／45，`lib/write_checks.caption_preset()` 读）；`style.prose.sections.caption.max_chars`（30）只被 `audit/style_schema.py` 验形状，没有任何判据读它——改它不会有任何效果，却看起来像权威配置 | 删掉 `prose.sections.caption.max_chars`（或让它成为 presets 的唯一来源并让 presets 读它），schema 只保留一处 | 已修复／已核销 · 删掉 `prose.sections.caption.max_chars`（两份 style.json 与 `style_schema` 的必需键），schema 现在要求 `sections` 恰好是 `body`/`exercise`；图注长度只有 `captions.presets.*.max_chars` 一处。 |
 | rf-363 | **工具链的存量技术债务**：`src/python` 里 14 处 `except …: pass` 无理由、`audit/compare.report` 单函数 165 行、88 处 `noqa` 未复核；另有 56 个函数超过 60 行的提醒线 | ①静默 except 各补一行理由；②按段拆 `report`；③复核 `noqa` | 已修复／已核销（部分）· ①14 处全部有理由（10 处补注释，4 处原有行内注释）；②`report` 拆成 7 个段构造器（`_scale_section`／`_verifiability_section`／`_density_section`／`_shape_section`／`_chapter_section`／`_reading_notes`／`_table`），对同一份快照重跑，报告正文**逐字一致**（只差生成日期）；③`noqa` 复核结论：**88 条全部有效**——`ruff --select RUF100` 报的 35 条「未使用」是假象（`--select` 会顶掉项目配置，使除 RUF100 外的规则失效），照它删会连带删掉 `E402` 这类真需要的抑制，故一条未删。仍留：56 个 >60 行的函数（提醒线，未越 1000 行上限）。 |
 | rf-362 | **（书籍侧配置，不属工具链债务）`book.toml [chapters].files` 漏了 ch8**：`files` 列 13 个文件但没有 `ch8-query-optimizer.md`，而 `[chapters.numbering]`、`[chapters.packages]`、`titles` 都有它；构建走过另一条读取路径（`all_manuscript_files()`）所以成书里有第 8 章，`versions` 却按 `files` 读 H1，判「配置 1…12 与手稿 1…7,9…12 不一致」 | 把 ch8 补进 `files` | 已修复／已核销 · `files` 补入 `ch8-query-optimizer.md`（ch7 之后），`versions` 转绿；同一件事说明「哪些章」有两个读者，`files` 与 `all_manuscript_files()` 应同源，已在此记一笔。 |
 | rf-361 | **书籍配置的三处重复定义**：① 重复句比有两套阈值——`style [quality].max_duplicate_ratio`（`book_quality` 判红）与 `[prose].dup_good / dup_bad`（评分档）；② `book.toml [quality] chapter_lines 1500–5000` 与 `style [quality] min/max_chapter_lines 150/450` 并存，数字差十倍且没有一处写明谁优先；③ `[figures].provenance_required` 只列 10/13 章，ch8 的 66 张图与附录 B 都没进来 | ①只留 `prose.dup_bad`；②在 `style.json [quality]._note` 写明「书声明优先，这里是未声明的书的回退值」；③按实测加入合规的章 | 已修复／已核销 · ①`book_quality` 改读 `prose.dup_bad`（`_duplicate_limit()`），`max_duplicate_ratio` 从两份 style.json、`style_schema` 的必需键与 `config-schema.json` 登记里一并删除；②`_note` 已写；③ch8 实测仍有 **2 张**「多类型出处」图（已接受 1 张），所以**没有**加进棘轮——加进去会让 `figure_facts` 判红，先如实记在这里；附录 B 有 0 张图，加了是空操作。另修：`baselines/block-length.json` 未登记进 `manuscript/baselines.py` 的 catalog，`--check` 报「没人认领」。 |
