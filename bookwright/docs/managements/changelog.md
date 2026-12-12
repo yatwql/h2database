@@ -9,6 +9,7 @@
 
 ## [0.9-dev]
 
+- **并行成了 POSIX 能力，Windows 走串行**：`_parallel.test_workers()`／`page_workers()` 在 Windows 返回 1，`check_runner` 因此不拼 `-n`；`lib/_proc` 的进程组按平台分支（POSIX 会话 + `killpg`，Windows `creationflags` + `proc.kill()`）。只能上 Windows 才能验的三条记在 `testplan.md` §1.4。
 - **台账表格形状有了判据**：`audit/plan_coverage.py` 比对每行单元格数与表头，一行把内容挪进隔壁列即按文件与行号报；首次运行就抓到 `review-findings.md` 里被吞掉的一条 rf。
 - **验证顺序写进 testplan**：便宜的先跑（单章/单用例 → 四问 → 全集），`make.py deliver`／`make.py print` 这类两三个分钟的渲染只在最后跑一次；改步骤表先跑静态判据（`test_toolchain_contract`）；台账改完先校验形状。
 - **产物与正文同版可判**：`render/artifact_manifest.py` 在交付末尾记下正文摘要与产物清单（`dist/artifacts.json`），`artifact_freshness` 比对摘要，产物来自别的正文即点名；还没交付过的检出不算失败。

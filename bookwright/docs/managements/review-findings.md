@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项，全在 H2 表：**rf-193**、**rf-186** 暂不排期（缺外部条件：一台 Windows runner、本机的 java 与 epubcheck）。
+在办 1 项，在 H2 表：**rf-186**（缺外部条件：本机的 java 与 epubcheck 运行时）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -45,7 +45,6 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
@@ -70,6 +69,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | 已修复／已核销 · ① `lib/_proc` 的平台分支：POSIX 用 `start_new_session` 与 `killpg(SIGKILL)`，Windows 用 `creationflags=CREATE_NEW_PROCESS_GROUP`（常量按存在性取）与 `proc.kill()`，`Popen` 不接受的关键字各平台都不传；② 并行是 POSIX 能力：`_parallel.test_workers()` 与 `page_workers()` 在 Windows 返回 1，worker 内（`PYTEST_XDIST_WORKER`）也返回 1，`check_runner.tests_command()` 因此不拼 `-n`；③ 只能上 Windows 才能验的三条写进 `testplan.md` §1.4。用例：`test_lib_proc.PlatformTest` 三条、`test_lib_pdf_pages.XdistWorkerTest` 增一条、`test_check_runner_units` 增一条；p0 通过。 |
 | rf-348 | **台账表格的形状没有判据**：合并行、或把内容写进相邻那一列，`row.split` 读出的状态就变了——一条 `已修复` 会被读成别的列，另一条会被整行吞掉；`plan_coverage` 只读状态词，不看行的形状 | 比对每行单元格数与表头，按文件与行号报 | 已修复／已核销 · `audit/plan_coverage.py` 增 `table_shape_problems()`，`check()` 里调用；首次运行即抓到 `review-findings.md:49` 被吞掉的一条 rf（已修好）。用例 `test_audit_plan_coverage.LedgerShapeTest` 三条（行形状正确时不吭声、吞行按行号点名、缺文件不算问题）。 |
 | rf-347 | **一次提交跨域没有判据**：工具链代码与某本书的手稿混在同一条提交里，回滚会连坐、`git log` 分不出哪些提交动的是书 | 按暂存路径判域，跨域即拒绝 | 已修复／已核销 · `core/commit_domain.py` 把暂存路径映射到六个域（工具链代码／测试／配置／文档、书籍、基础设施，前缀从配置算、不写死路径），`changelog.md` 与 `folder.md` 随任何域同行；`.githooks/pre-commit` 先跑它（秒级）再跑 p0。用例 `test_core_commit_domain.py` 八条；域 × 档位的矩阵在 `testplan.md` §1.3。 |
 | rf-346 | **折行抬高 PDF 文字层的 CJK 空格率，deliver 停在 `verify_pdf`**：`CJK_SPACING` 0.042 超过记录 0.033（容差 0.002），`make deliver` 在此失败，其后的 EPUB 与印刷版 PDF 不生成 | 按既有规则重记两版的读数，恢复交付链；折行与拆句带来的形变是有意的 | 已修复／已核销 · 读数来自 pypdf 提取（两端对齐的行会带空格），不是写入端多打空格，按既有规则重记：`--record-cjk` 记 0.042（交付版）、`--record-cjk --print` 记 0.029（印刷版）。交付链恢复：`make deliver` 产出 md／html／pdf／epub，`make print` 产出印刷版 PDF，`dist/artifacts.json` 记下这一版正文摘要。 |

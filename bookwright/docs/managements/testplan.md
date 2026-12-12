@@ -90,6 +90,18 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 
 内容改动的两条通用口径：**判据读什么先看表**（`technical.md` §4.5，由 `audit/judgement_map.py` 生成）——按行读的门禁会被拆行影响，认某个字符为标记的门禁会被「把那个字符改成别的标点」影响；**回归改原文，不重记基线**——只有口径本身变了才重记，并在台账写明是哪一种，`lib/_baseline.drift()` 会在记录值偏离实测 20% 以上时提醒复核。一本书自己的整改顺序写在 `books/<书标识>/meta/content-process.md`，不写在工具链文档里。
 
+### 1.4 只能上 Windows 才能验的事
+
+本机是 Linux，下面三条做了平台分支但**没在 Windows 上跑过**：Windows runner 的 `windows-latest` 作业是它们唯一的判据。
+
+| 项 | 期望 | 判据 |
+| --- | --- | --- |
+| `check.ps1 p0` 不再挂起 | 在 `timeout-minutes` 内结束并给出结论 | 作业日志出现 `p0` 的通过/失败行 |
+| 套件不并行 | 命令里没有 `-n`（`_parallel.test_workers()` 在 Windows 返回 1） | 作业日志的 pytest 命令行 |
+| 页文本串行 | `pdf_pages.page_workers()` 返回 1，PDF 文本层不派生进程池 | `verify_pdf` 正常读出文字层 |
+
+进了 Windows 之外的环境就不要把这三条当已验证：Linux 上全绿只说明平台分支没碰坏 POSIX。
+
 取正文读数的门禁（句长、文风、图引用、图被引导）一律在「正文视图」上取数：围栏、图注、图片行、
 标题都不算正文。理由是一个真缺陷——图注与图片行本身各写一次 `图 N-M`，按全文计数时它们替一张
 没被正文提过的图做了引用，读数恒为 0。`src/test/test_audit_prose_view_selfcheck.py` 用「只有结构、
