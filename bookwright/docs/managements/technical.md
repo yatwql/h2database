@@ -488,7 +488,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 体量 | `content_volume.py`、`balance.py` | 逐章字节/行数下限、手稿总量、交付页数与体积下限；章间体量分布 |
 | 引用 | `links.py`、`crossrefs.py`、`figures.py`、`index_xrefs.py` | 相对链接与锚点可解析、章间互引真实存在、图号引用可解析、索引条目指向真实章节 |
 | 事实 | `source_refs.py`、`content_depth.py`、`code_density.py` | 源码坐标可解析（扫描面含章节与附录）、代码摘录与源码一致（摘录头可写行号区间或方法名，方法头按方法体逐段比对）、每章的符号/坐标密度不低于记录值且代码块占比不超上限、前向引用需点名主责章节 |
-| 形态 | `captions.py`、`figure_clusters.py`、`diagrams.py`、`style_rules.py`、`style.py`、`exercises.py`、`smart.py`、`readability.py`、`style_schema.py` | 图注结构、图簇桥接、ASCII 图宽度与行尾、术语与排版规则、章末练习结构、图表覆盖密度、可读性、配置结构 |
+| 形态 | `captions.py`、`figure_clusters.py`、`diagrams.py`、`style_rules.py`、`style.py`、`exercises.py`、`smart.py`、`readability.py`、`style_schema.py` | 图注结构、图注与图体是否同说一张图、图簇桥接、ASCII 图宽度与行尾、术语与排版规则、章末练习结构、图表覆盖密度、可读性、配置结构 |
 | 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
 | 产物 | `pdf_part_scale.py` | 每一章的分片在交付 PDF 里被印到多小：读数从产物自己的页面变换量出（不是渲染前的预测），低于 `[toolchain] pdf_part_scale_min` 且不在逐文件基线里即失败；状态文件与当前 PDF 的 `size`/`mtime` 不符时整条不判并说明 |
 | 读者 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用/术语首现/段落单一主题/前置知识），只报数 |
@@ -515,6 +515,16 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `manuscript/diagram_assets.py` 只保留 CLI 与调度——用 `--gate` 一次跑完，归 content 类别，
 工具链 CI 不读这本书的手稿。
 
+图注与它旁边那张图有两处判据，一处相对、一处绝对。相对的那处是 `lib/write_checks` 的
+`topic_drifts`（邻图证据为否、且本图体或所在小节标题至少一方为否），问的是「这条图注是不是写给
+了隔壁那张图」，所以要先有一张更贴合的邻图它才开口。绝对的那处是 `audit/captions.py` 的
+`body_violations`，只问一件事：图注与图体有没有一个共同的实词。图体的词取围栏里读者看得到的
+标签行、图自己的 `示意：` 行、以及从围栏画出来的 SVG 里的 `<text>`；`源：`、`省略：` 与围栏 id
+不算——那是出处，图注只跟出处对得上，正是图注没跟图一起搬的那种错位。它不判图注措辞是否准确，
+不判图体画得对不对，也不要求图注的每个词都出现在图里：本书图注写主题、图体标标识符，「半数实词
+命中」会把 351/507 张正确的图判红，「每个标识符都要命中」会把 40 张判红，取交集非空才是这本书的
+规矩。
+
 **文件长度的保留理由**（越 700 行提醒线但不再拆的五个，其余按台账拆分）：
 `lib/_config.py` 是配置的唯一入口——书的标识、路径、阈值、语言包都从这一处解析，拆开会让“配置从哪来”出现第二个答案；
 `audit/doc_drift.py` 是一张规则表加一个比对循环，行数来自条目数量而不是逻辑分支，拆表反而把同一规则分到两处；
@@ -522,7 +532,9 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 
 **基线机制**：可枚举的存量问题允许登记（`books/<书标识>/baselines/*.json`），登记项不判失败，
 但同类别的新问题必须失败；登记项消失时报告 `stale`，提示收缩。基线键按内容而非
-行号生成，插入小节不会把旧账重算成新账。
+行号生成，插入小节不会把旧账重算成新账。图注基线的键进一步换成图注自己的身份
+（`audit/captions.py` 的 `caption_identity`：标题去空白后取摘要，同名图注按读序加序号，再加违规类型）：
+图号是位置，一章的图重排一次，旧键就落到另一条没人评审过的图注上，已接受的旧账跟着位置跑到别人身上。
 
 ```text
   输入（只读）                     判定                       输出

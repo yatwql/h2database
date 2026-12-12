@@ -691,9 +691,9 @@ Optimizer 核心对象关系图:
 
 ![图 8-13: 三种策略在 `calculateBestPlan··` 中的协作关系](assets/diagrams/fig-8-13.svg)
 
-**图 8-14: Optimizer 运行时协作时序**
+**图 8-14: 拆解 calculateBestPlan() 按表数分流的三条路径**
 
-![图 8-14: Optimizer 运行时协作时序](assets/diagrams/fig-8-14.svg)
+![拆解 calculateBestPlan·· 按表数分流的三条路径](assets/diagrams/fig-8-14.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -2004,8 +2004,8 @@ public double calculateCost(SessionLocal session, AllColumnsForPlan allColumnsSe
 
 如图 8-38 所示，`calculateCost()` 的代价累加：每接入一个表就把代价乘上一次。
 
-**图 8-38: calculateCost() 代价累加过程详解**
-![图 8-38: calculateCost·· 代价累加过程详解](assets/diagrams/fig-8-38.svg)
+**图 8-38: 拆解 Plan 排列里每个 TableFilter 的校验**
+![拆解 Plan 排列里每个 TableFilter 的校验](assets/diagrams/fig-8-38.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3448,7 +3448,7 @@ TableFilter.next() 完整执行流程
 
 如图 8-68 所示，`TableFilter` 用 `join` 字段串成链表（`TableFilter.java:492-499` 是外层是否补空值的判断），外层驱动内层。内表扫完时外连接补一行 NULL，不外连接就结束这一层。
 
-**图 8-68: TableFilter.next() 完整执行流程**
+**图 8-68: 展示 TableFilter 链与三层嵌套循环的对应**
 
 
 
@@ -3590,9 +3590,9 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-70: 以状态机形式展示 TableFilter 的生命周期](assets/diagrams/fig-8-70.svg)
 
-**图 8-71: 两阶段条件求值效率分析**
+**图 8-71: 追踪 TableFilter 从 BEFORE_FIRST 的状态推进**
 
-![图 8-71: 两阶段条件求值效率分析](assets/diagrams/fig-8-71.svg)
+![追踪 TableFilter 从 BEFORE_FIRST 的状态推进](assets/diagrams/fig-8-71.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3740,9 +3740,9 @@ TableFilter JOIN 链表结构与执行模型
 
 ![图 8-73: 3 表嵌套循环连接的物理执行过程](assets/diagrams/fig-8-73.svg)
 
-**图 8-74: TableFilter 状态转移场景示例**
+**图 8-74: 拆解三表的外层、中层与内层循环**
 
-![图 8-74: TableFilter 状态转移场景示例](assets/diagrams/fig-8-74.svg)
+![拆解三表的外层、中层与内层循环](assets/diagrams/fig-8-74.svg)
 <!-- ascii-fallback -->
 
 ```text

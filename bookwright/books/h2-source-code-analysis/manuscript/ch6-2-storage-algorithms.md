@@ -1882,8 +1882,8 @@ H2 选择 LIRS 的核心原因：
 
 `failureFlags` 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数，超过 1 就判碎片严重，`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
 
-**图 6-38: BitSet 空间管理的层次结构**
-![图 6-38: BitSet 空间管理的层次结构](assets/diagrams/fig-6-38.svg)
+**图 6-38: 标注 FreeSpaceBitSet 在写入路径上的位置**
+![标注 FreeSpaceBitSet 在写入路径上的位置](assets/diagrams/fig-6-38.svg)
 <!-- ascii-fallback -->
 
 ```text

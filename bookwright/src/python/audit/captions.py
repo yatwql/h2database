@@ -3,15 +3,21 @@
 Figure caption audit.
 
 Validates `**图 X-Y: Title**` lines against the verb-object structure spec
-in `bookwright/docs/manuals/how-to-write.md` §14.
+in `bookwright/docs/manuals/how-to-write.md` §14, and against the figure the
+caption sits on.
 
-Three flavours of violation are reported:
+Seven readings are reported, one kind each:
 
   NO_VERB    — caption is a bare noun phrase (no leading action verb)
   TOO_SHORT  — caption body shorter than the configured minimum
   TOO_LONG   — caption body longer than the configured maximum
   VAGUE      — caption uses one of the banned vague nouns (过程/示例/架构)
                with no further qualifier
+  TRAILING   — prose written after the caption's closing `**`
+  TOPIC      — the caption's words belong to a neighbouring figure more than
+               to its own (`lib.write_checks.topic_drifts`)
+  BODY       — the caption and the figure beside it share no content word at
+               all, so the caption describes some other figure
 
 Captions inside fenced code blocks (```text``` / ```java```) are explicitly
 skipped so layout-style ASCII inside diagrams cannot trigger false positives.
@@ -47,7 +53,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from glob import glob
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
+from lib import _baseline, _config, _errors, _fsutil, _mdfigures, _mdutil, write_checks
 
 # Pin stdout to UTF-8 so Chinese terminal output renders correctly on Windows.
 _fsutil.pin_stdout_utf8()
@@ -141,6 +147,90 @@ def _classify(title: str, threshold: dict) -> tuple[str | None, str]:
 topic_thresholds = write_checks.topic_limits
 topic_tokens = write_checks.topic_tokens
 section_heading = write_checks.section_heading
+
+
+# --- the caption has to name something the figure says ----------------------------------
+# `_classify` reads the caption alone and `topic_drifts` reads it against its neighbours, so a
+# caption that names a subject no drawing nearby shows passes both: the drift reading only
+# fires when another figure echoes the caption *better*, and a group of figures that all sit
+# under the wrong captions echoes nothing. This reading asks the absolute question instead —
+# does the caption and the figure beside it have one word in common — and it is deliberately
+# the weakest form of it. Measured on this book, requiring half of the caption's words in the
+# drawing flags 351 of 507 figures, and requiring every identifier flags 40: the drawings
+# label identifiers while the captions name topics, so those two rules describe a book this is
+# not. What survives is one shared word.
+#
+# The drawing's words are the rows a reader sees plus the `示意：` row (the figure's own
+# statement of what it sketches) and the `<text>` of the SVG drawn from it. `源：`、`省略：`
+# and the fence id are left out: they say where the drawing came from, and a caption that only
+# matches the provenance has not followed its figure — it still names the one that stood there
+# before.
+SVG_TEXT = re.compile(r">([^<]*)</text>")
+
+
+def _without_leading_verb(title: str) -> str:
+    """A caption's words without the house verb: the verb is scaffolding, not a subject."""
+    for verb in LEADING_VERBS:
+        if title.strip().startswith(verb):
+            return title.strip()[len(verb) :]
+    return title
+
+
+def _svg_words(asset: str) -> str:
+    """The text an SVG figure draws, '' when the asset is missing or not an SVG."""
+    if not asset.endswith(".svg"):
+        return ""
+    payload = _mdfigures.asset_payload(asset)
+    return " ".join(SVG_TEXT.findall(payload)) if payload else ""
+
+
+def figure_words(lines: list[str], block: dict) -> set[str]:
+    """The words a captioned figure itself carries: its drawing, its sketch row, its SVG."""
+    rows = [
+        row
+        for row in block["body"]
+        if not _mdfigures.statement_row(row) or _mdfigures.carries_conceptual(row)
+    ]
+    stop = _mdfigures.caption_block_end(lines, block["caption"])
+    picture = _mdfigures.picture_asset(lines, block["caption"], stop)
+    text = "\n".join(rows) + "\n" + _svg_words(picture)
+    return write_checks.topic_tokens(text)
+
+
+def body_violations(
+    path: str, lines: list[str], idents: dict[int, str] | None = None
+) -> list[Violation]:
+    """Captions that share no content word with the figure they caption.
+
+    A caption and the drawing under it speak different languages on purpose — the drawing
+    labels identifiers, the caption names the topic — so nothing requires the caption's words
+    to be the drawing's words. What cannot be true is that they share *none*: then the caption
+    is describing some other figure, or the figure is drawing some other caption.
+    """
+    if idents is None:
+        idents = caption_identities(lines)
+    caption_re = _mdutil.figure_shapes()["caption"]
+    out: list[Violation] = []
+    for block in _mdfigures.figure_blocks(lines):
+        line = block["caption"]
+        match = caption_re.match(lines[line].strip())
+        if match is None:
+            continue
+        words = write_checks.topic_tokens(_without_leading_verb(match.group(2)))
+        if not words or words & figure_words(lines, block):
+            continue
+        out.append(
+            Violation(
+                file=path,
+                line=line + 1,
+                fig_id=block["figure"],
+                title=match.group(2),
+                kind="BODY",
+                suggestion="图注与图体没有一处共同的实词：把标题改成图体真正画的东西",
+                ident=idents.get(line + 1, ""),
+            )
+        )
+    return out
 
 
 # --- the identity a baseline key names ---------------------------------------------------
@@ -297,13 +387,22 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
                     )
                 )
         out.extend(topic_violations(path, lines, idents=idents))
+        out.extend(body_violations(path, lines, idents=idents))
     return out
 
 
 def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     """Print a human-readable report; return total count."""
     by_file: dict[str, list[Violation]] = {}
-    counts = {"NO_VERB": 0, "TOO_SHORT": 0, "TOO_LONG": 0, "VAGUE": 0, "TOPIC": 0}
+    counts = {
+        "NO_VERB": 0,
+        "TOO_SHORT": 0,
+        "TOO_LONG": 0,
+        "VAGUE": 0,
+        "TRAILING": 0,
+        "TOPIC": 0,
+        "BODY": 0,
+    }
     for v in violations:
         by_file.setdefault(v.file, []).append(v)
         counts[v.kind] = counts.get(v.kind, 0) + 1
@@ -326,7 +425,7 @@ def render_report(violations: Iterable[Violation], threshold: dict) -> int:
     print()
     print("---")
     print("按类型汇总：")
-    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG", "TOPIC"):
+    for k in ("NO_VERB", "VAGUE", "TOO_SHORT", "TOO_LONG", "TRAILING", "TOPIC", "BODY"):
         print(f"  {k:<10}: {counts[k]:>4}")
     print(f"  {'TOTAL':<10}: {total:>4}")
     return total

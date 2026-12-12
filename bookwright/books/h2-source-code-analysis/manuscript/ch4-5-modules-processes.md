@@ -42,7 +42,7 @@ Database 是 H2 数据库实例的全局中枢，实现了 `DataHandler` 和 `Ca
 │  Metadata Lock 元数据并发            │
 └──────────────────────────────────────┘
 ```
-**图 4-1: 核心职责层次**
+**图 4-1: 展示 Database 从打开到关闭的三阶段职责**
 
 ```text
 <!-- 围栏 ch4-5:4-1 -->
@@ -578,7 +578,7 @@ public void rollback() {
 
 如图 4-15 所示，`SessionLocal` 关键方法的调用流。
 
-**图 4-15: 关键方法调用流**
+**图 4-15: 对比 commit 与 rollback 两条路径的步骤**
 
 ```text
 <!-- 围栏 ch4-5:4-15 -->
@@ -653,7 +653,7 @@ MVStore 的设计只有两条主线：数据按 Chunk 落盘，索引靠 COW B-T
 
 如图 4-17 所示，`Store` 的核心设计概览。
 
-**图 4-17: 核心设计概览**
+**图 4-17: 拆解一次写入在 undo log 与 B-Tree 之间的三步**
 
 ```text
 <!-- 围栏 ch4-5:4-17 -->
@@ -727,7 +727,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 
 当前版本号是 `MVStore.java:208` 的 `volatile long`；`store()` 的互斥由 `MVStore.java:163` 的公平锁 `storeLock` 承担。
 
-**图 4-19: 关键字段分组**
+**图 4-19: 展示 MVStore 的 maps 与 Chunk 的对应**
 
 ```text
 <!-- 围栏 ch4-5:4-19 -->
@@ -1386,7 +1386,7 @@ TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻
 事务对象数组在 `TransactionStore.java:111`，下标就是事务 ID；同时打开的事务上限是常量 `MAX_OPEN_TRANSACTIONS`，取 255。
 
 
-**图 4-35: 核心数据结构关系**
+**图 4-35: 标注 TransactionStore 按事务 ID 的三张表**
 
 ```text
 <!-- 围栏 ch4-5:4-35 -->
@@ -1690,7 +1690,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
 从四个视角看 TransactionStore 的关键方法：如图 4-42 所示，「rollbackTo 流程」；如图 4-43 所示，「commit vs rollback 对比」；如图 4-44 所示，「VersionedBitSet COW 机制」；如图 4-45 所示，「快照一致性保证」。rollbackTo 的步骤在时序里，commit 与 rollback 的差别在对比图里，VersionedBitSet 的 COW 是实现手段，快照一致性是这四张图合起来才成立的性质。如图 4-42 所示。
 
 
-**图 4-42: rollbackTo 流程**
+**图 4-42: 对比 COMMIT 正向与 ROLLBACK 逆向遍历 undo**
 
 ```text
 <!-- 围栏 ch4-5:4-42 -->
@@ -1834,7 +1834,7 @@ MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角
 等待锁的 FIFO 队列是 `MVTable.java:133` 的 `ArrayDeque`。
 
 
-**图 4-46: MVTable 锁模型结构**
+**图 4-46: 标注共享锁与排他锁的获取、释放步骤**
 
 ```text
 <!-- 围栏 ch4-5:4-46 -->
@@ -2808,9 +2808,9 @@ private long insertRows() {
 
 ### 5.3.1 流程图
 
-**图 5-10: INSERT 状态变化**
+**图 5-10: 展示 JDBC 到 Command.executeUpdate 的三跳**
 
-![图 5-10: INSERT 状态变化](assets/diagrams/fig-5-10.svg)
+![展示 JDBC 到 Command.executeUpdate 的三跳](assets/diagrams/fig-5-10.svg)
 <!-- ascii-fallback -->
 
 ```text
@@ -3402,7 +3402,7 @@ COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 Tra
 
 #### 5.5.2.1 VersionedValue 提交前后状态
 
-**图 5-22: COMMIT 三阶段**
+**图 5-22: 对比 VersionedValue 在提交前后三个时点的字段值**
 
 
 ```text
@@ -3644,7 +3644,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 如图 5-27 所示，ROLLBACK 的三阶段。
 
-**图 5-27: ROLLBACK 三阶段**
+**图 5-27: 追踪回滚按旧值类型选择 REMOVE 或 PUT**
 
 ```text
 <!-- 围栏 ch4-5:5-27 -->
@@ -3737,7 +3737,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log
 
 `existingValue` 为空不算异常：初始化期间 undo log 里可能有条目落了盘，而映射里还没有对应项，`decide` 这时给出 `ABORT`。
 
-**图 5-29: RDM 决策树**
+**图 5-29: 展示 RollbackDecisionMaker 的两级旧值判断**
 
 ```text
 <!-- 围栏 ch4-5:5-29 -->

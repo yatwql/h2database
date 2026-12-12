@@ -755,9 +755,9 @@ RootReference 的不可变性规约一致——任何"并发可见的状态"都�
                      ▼                       ▼
             其他事务可见到 "txId 已开启"，但不可见任何数据变更
 ```
-**图 A-7: 描绘 begin 对全局事务表的三项写入**
+**图 A-7: 展示 Insert.update() 落到 MVMap 的写入链**
 
-![图 A-7: 描绘 begin 对全局事务表的三项写入](assets/diagrams/fig-A-7.svg)
+![展示 Insert.update·· 落到 MVMap 的写入链](assets/diagrams/fig-A-7.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-7 -->
@@ -814,9 +814,9 @@ Log（保证回滚可逆）。随后再写数据（保证读取可见性）。�
 "先日志再页面"思想一致，但日志载体本身就是一棵 MVMap（详见 §9.4 为什么
 不需要 WAL）。
 
-**图 A-8: 拆解 INSERT 的"先日志后数据"两次写**
+**图 A-8: 拆解 TxDecisionMaker.decide() 的五种处置**
 
-![图 A-8: 拆解 INSERT 的"先日志后数据"两次写](assets/diagrams/fig-A-8.svg)
+![拆解 TxDecisionMaker.decide·· 的五种处置](assets/diagrams/fig-A-8.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-8 -->
@@ -878,9 +878,9 @@ id=101` 同样路由到 `TransactionMap.put(101, newRow)`。但这一次
 之前的状态——先把 `key=101` 还原为 `oldRow`，再把它移除，回到 `null`
 （详见 §5.6 ROLLBACK 与 §4.5 rollbackTo 流程）。
 
-**图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径**
+**图 A-9: 追踪 TransactionStore.commit 的五个提交步骤**
 
-![图 A-9: 展示 TxDecisionMaker 六分支决策的命中路径](assets/diagrams/fig-A-9.svg)
+![追踪 TransactionStore.commit 的五个提交步骤](assets/diagrams/fig-A-9.svg)
 <!-- ascii-fallback -->
 ```text
 <!-- 围栏 appendix-a:A-9 -->

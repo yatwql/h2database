@@ -409,6 +409,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
 | `test_lib_tmp_retention.py` | Scratch retention: what expires, what never does, and idempotence. |
 | `test_audit_captions_baseline.py` | Captions gate: JSON output, baseline diff and the failure threshold. |
+| `test_audit_captions_body.py` | The `BODY` reading: a caption has to share a word with the figure beside it. |
 | `test_audit_captions_classifier.py` | Tests for the markdown parsers the audits rely on. |
 | `test_audit_captions_topic.py` | Caption/drawing topic check: a caption that echoes a neighbouring figure instead of its own is flagged. |
 | `test_audit_check_architecture.py` | Architecture gate: each rule is proven with a synthetic source tree. |
