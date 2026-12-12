@@ -167,6 +167,37 @@ class PlanCoverageTest(unittest.TestCase):
         self.assertTrue(any("已完成" in p and "不存在的目录" in p for p in self.check()))
 
 
+class LedgerShapeTest(unittest.TestCase):
+    """A row with the wrong cell count silently moves content into the next column."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "plan_coverage")
+        self.docs = os.path.join(self.tmp.name, "managements")
+        os.makedirs(self.docs, exist_ok=True)
+
+    def write(self, name: str, rows: list[str]) -> None:
+        with open(os.path.join(self.docs, name), "w", encoding="utf-8") as handle:
+            handle.write("\n".join(rows) + "\n")
+
+    def test_a_row_of_the_right_shape_is_quiet(self):
+        self.write("plan.md", ["| # | 项 | 状态 |", "| --- | --- | --- |", "| plan-1 | 甲 | 待处理 |"])
+        self.assertEqual(self.mod.table_shape_problems(os.path.dirname(self.docs)), [])
+
+    def test_a_row_that_swallowed_the_next_is_named_by_line(self):
+        self.write(
+            "review-findings.md",
+            ["| # | 问题 | 状态 |", "| --- | --- | --- |", "| rf-1 | 甲 | 待处理 || rf-2 | 乙 | 待处理 |"],
+        )
+        found = self.mod.table_shape_problems(os.path.dirname(self.docs))
+        self.assertEqual(len(found), 1)
+        self.assertIn("review-findings.md:3", found[0])
+
+    def test_a_missing_ledger_is_not_a_problem(self):
+        self.assertEqual(self.mod.table_shape_problems(os.path.dirname(self.docs)), [])
+
+
 class PlanCoverageSurfacesTest(unittest.TestCase):
     """The gate's own surfaces: configured path, two missing markers, exit codes."""
 

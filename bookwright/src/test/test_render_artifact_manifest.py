@@ -50,19 +50,30 @@ class ProblemsTest(unittest.TestCase):
         os.makedirs(dist, exist_ok=True)
         with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
             handle.write("# chapter\n")
-        with mock.patch.object(self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")):
+        with mock.patch.object(
+            self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")
+        ):
             found = self.mod.problems()
         self.assertEqual(len(found), 1)
         self.assertIn("没有交付记录", found[0])
 
     def test_a_checkout_that_never_delivered_reports_nothing(self):
-        with mock.patch.object(self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")):
+        with mock.patch.object(
+            self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")
+        ):
             self.assertEqual(self.mod.problems(), [])
 
     def test_a_record_from_other_text_is_reported(self):
         path = os.path.join(self.tmp.name, "artifacts.json")
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump({"manuscript_digest": "deadbeef", "built_at": "2026-01-01T00:00:00Z", "artifacts": {}}, handle)
+            json.dump(
+                {
+                    "manuscript_digest": "deadbeef",
+                    "built_at": "2026-01-01T00:00:00Z",
+                    "artifacts": {},
+                },
+                handle,
+            )
         with mock.patch.object(self.mod, "manifest_path", return_value=path):
             found = self.mod.problems()
         self.assertEqual(len(found), 1)
@@ -72,7 +83,12 @@ class ProblemsTest(unittest.TestCase):
         path = os.path.join(self.tmp.name, "artifacts.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(
-                {"manuscript_digest": self.mod.manuscript_digest(), "built_at": "x", "artifacts": {}}, handle
+                {
+                    "manuscript_digest": self.mod.manuscript_digest(),
+                    "built_at": "x",
+                    "artifacts": {},
+                },
+                handle,
             )
         with mock.patch.object(self.mod, "manifest_path", return_value=path):
             self.assertEqual(self.mod.problems(), [])
