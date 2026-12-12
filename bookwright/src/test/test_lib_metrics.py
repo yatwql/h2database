@@ -210,6 +210,23 @@ class CjkSpacingTest(unittest.TestCase):
         self.assertEqual(self.metrics.cjk_spacing(["第一行中", "第二行文"]), 0.0)
 
 
+class PipeRowTest(unittest.TestCase):
+    """A whole table row counts once; a wrapped fragment is not a row of its own."""
+
+    def setUp(self):
+        self.mod = __import__("lib.metrics", fromlist=["_complete_rows"])
+
+    def test_a_whole_row_is_counted(self):
+        self.assertEqual(self.mod._complete_rows("| 甲 | 乙 | 丙 |"), 1)
+
+    def test_a_wrapped_fragment_is_not(self):
+        text = "优先队列排序  | | 类  | 方法\n| 甲 | 乙 | 丙 |"
+        self.assertEqual(self.mod._complete_rows(text), 1)
+
+    def test_a_line_without_pipes_at_both_ends_is_ignored(self):
+        self.assertEqual(self.mod._complete_rows("a | b | c | d"), 0)
+
+
 class ManuscriptEdgesTest(unittest.TestCase):
     """The last paragraph, the excerpt and the diagram a chapter may end with."""
 

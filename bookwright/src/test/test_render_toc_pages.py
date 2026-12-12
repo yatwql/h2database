@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -106,6 +107,52 @@ class ApplyTest(unittest.TestCase):
         self.write(document('<a href="#z">第三章 未收录</a>'))
         self.assertEqual(_toc.apply(self.path, KEYS, [7, 9]), 0)
         self.assertEqual(self.read(), document('<a href="#z">第三章 未收录</a>'))
+
+
+class PageMapTest(unittest.TestCase):
+    """The numbers outlive the build that read them: a rebuilt HTML is stamped again."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.map = os.path.join(self.tmp.name, "toc-pages.json")
+        self.html = os.path.join(self.tmp.name, "book.html")
+        self.patch = mock.patch.multiple(
+            _toc, map_path=lambda: self.map, digest_of_markup=lambda: "digest-one"
+        )
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def write_html(self, text: str) -> None:
+        with open(self.html, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_recorded_map_round_trips(self):
+        _toc.save_map(KEYS, [7, 9])
+        self.assertTrue(os.path.isfile(self.map))
+        loaded = _toc.load_map()
+        self.assertIsNotNone(loaded)
+        keys, pages = loaded
+        self.assertEqual([tuple(key) for key in keys], KEYS)
+        self.assertEqual(pages, [7, 9])
+
+    def test_a_map_for_other_text_is_refused(self):
+        _toc.save_map(KEYS, [7, 9])
+        with mock.patch.object(_toc, "digest_of_markup", lambda: "digest-two"):
+            self.assertIsNone(_toc.load_map())
+
+    def test_a_rebuilt_html_gets_the_numbers_back(self):
+        _toc.save_map(KEYS, [7, 9])
+        self.write_html(
+            document('<a href="#a">第一章 构架</a><a href="#b">第二章 <code>code</code> 收尾</a>')
+        )
+        self.assertGreaterEqual(_toc.reapply(self.html), 1)
+        with open(self.html, encoding="utf-8") as handle:
+            self.assertIn("toc-page-num", handle.read())
+
+    def test_no_map_leaves_the_html_alone(self):
+        self.write_html(document('<a href="#a">第一章 构架</a>'))
+        self.assertEqual(_toc.reapply(self.html), 0)
 
 
 if __name__ == "__main__":
