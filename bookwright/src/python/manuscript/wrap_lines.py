@@ -147,14 +147,21 @@ def check(path: str, width: int, *, after_sentence: bool = False) -> tuple[str, 
     return rewritten, moved
 
 
-def chapter_files() -> list[str]:
-    """The manuscript files the book declares, in reading order."""
-    return list(_config.chapter_files(include_cover=False))
+def chapter_files(only: str | None = None) -> list[str]:
+    """The manuscript files the book declares, in reading order; `only` picks one by path or name."""
+    files = list(_config.chapter_files(include_cover=False))
+    if not only:
+        return files
+    picked = [path for path in files if only in (path, os.path.basename(path))]
+    if not picked:
+        raise SystemExit(f"没有这一章：{only}")
+    return picked
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--write", action="store_true", help="write the breaks, not just report")
+    parser.add_argument("--chapter", default="", help="one manuscript file, by path or name")
     parser.add_argument("--width", type=int, default=0, help="line width (default: configured)")
     parser.add_argument(
         "--after-sentence",
@@ -165,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     width = args.width or limit()
 
     total = 0
-    for path in chapter_files():
+    for path in chapter_files(args.chapter):
         rows = pending(path, width, after_sentence=args.after_sentence)
         total += len(rows)
         if not rows:

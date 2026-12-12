@@ -75,7 +75,7 @@ Chunk 元数据（mvstore/Chunk.java:26-）:
 2. 对每个高优先级的 Chunk，把它的存活页面重写到文件末尾或空闲区域，并更新元数据。
 3. 检查文件末尾是否形成连续空闲区域；足够大时 `truncate` 文件。
 
-两个相位作用在同一张布局图上（如图 6-24 所示）。分工可以从阈值看出来：Phase 1 只看单个 Chunk 的填充率，能合并零碎页却不改变 Chunk 的物理位置；Phase 2 只看位置，把挡在前面的 Chunk 搬到尾部，好让文件尾可以被截短。
+两个相位作用在同一张布局图上（如图 6-24 所示）。分工可以从阈值看出来：Phase 1 只看单个 Chunk 的填充率。能合并零碎页却不改变 Chunk 的物理位置；Phase 2 只看位置，把挡在前面的 Chunk 搬到尾部，好让文件尾可以被截短。
 
 ### 6.4.2 Chunk 在文件中的布局（压缩前）
 
@@ -160,7 +160,7 @@ Chunk 元数据中的关键字段:
 ```
 
 存活页面是写入时记帐的，不是事后统计出来的。新页记在 `Chunk.accountForWrittenPage()`（`Chunk.java:529`）。页面被新版本取代时，那个位也会翻起来。
-位翻由 `Chunk.accountForRemovedPage()` 负责（`Chunk.java:558`）。`pageCountLive` 随之减一。填充率则由 `Chunk.getFillRate()` 算出（`Chunk.java:295`）。它取的是 `maxLenLive` 与 `maxLen` 的比值，
+位翻由 `Chunk.accountForRemovedPage()` 负责（`Chunk.java:558`）。`pageCountLive` 随之减一。填充率则由 `Chunk.getFillRate()` 算出（`Chunk.java:295`）。它取的是 `maxLenLive` 与 `maxLen` 的比值。
 上面那些百分比就是这两个字段相除的结果。
 
 ### 6.4.3 Phase 1 压缩——重写低填充率 Chunk
@@ -306,12 +306,12 @@ thresholdFillRate = 80% 的选择理由：
     这对应碎片率约 > 60% 的状态
 ```
 
-相位一跨两个类，一圈走完。`FileStore.compact()` 先看整文件的填充率，低了才进 `rewriteChunks()`。逐个候选问的是 `Chunk.getFillRate()`，
+相位一跨两个类，一圈走完。`FileStore.compact()` 先看整文件的填充率。低了才进 `rewriteChunks()`。逐个候选问的是 `Chunk.getFillRate()`，
 超过目标值就跳过。入选还要 `Chunk.isRewritable()` 为真（`FileStore.java:1914`）。挑中的按填充率与版本新旧算 `collectPriority`，进优先队列。两个相位交替跑，收口那一层在 `RandomAccessStore.java:484` 的循环里。
 
 ### 6.4.4 Phase 2 压缩——移动 Chunk + 截断文件
 
-如图 6-26 所示，第二阶段：先按移动优先级（FreeSpaceBitSet.getMovePriority）挑出要搬走的 Chunk 重写，再把末尾连续的空闲区截断。
+如图 6-26 所示，第二阶段：先按移动优先级（FreeSpaceBitSet.getMovePriority）挑出要搬走的 Chunk 重写。再把末尾连续的空闲区截断。
 
 
 **图 6-26: Phase 2 压缩——移动 Chunk + 截断文件**
@@ -476,10 +476,10 @@ insert 序列导致碎片:
   最终碎片: 前部 4 个空闲块无法满足大分配
 ```
 
-碎片分两类。外部碎片是空闲块分散在各处、凑不出大块连续空间。块序列若是 `[free][used][free][used][free][used]`，每段空闲都小于 10 块。此时，
+碎片分两类。外部碎片是空闲块分散在各处、凑不出大块连续空间。块序列若是 `[free][used][free][used][free][used]`。每段空闲都小于 10 块。此时，
 任何 10 块以上的分配都要靠扩展文件满足。内部碎片是已分配空间里的死页面。一个 Chunk 的内容可能是 `[live][dead][live][dead][dead][live]`。物理上已分配，填充率却只有 40%。
 
-如图 6-28 所示，两类碎片各有一个消除相位：Phase 1 重写低填充率 Chunk 回收内部碎片。Phase 2 移动孤岛 Chunk 消除外部碎片，最后由 `truncate` 回收文件尾部的空闲空间。
+如图 6-28 所示，两类碎片各有一个消除相位：Phase 1 重写低填充率 Chunk 回收内部碎片。Phase 2 移动孤岛 Chunk 消除外部碎片。最后由 `truncate` 回收文件尾部的空闲空间。
 **图 6-28: 外部碎片 vs 内部碎片的消除方式对比**
 ![图 6-28: 外部碎片 vs 内部碎片的消除方式对比](assets/diagrams/fig-6-28.svg)
 <!-- ascii-fallback -->
@@ -764,7 +764,7 @@ Phase 2 压缩 (compactMoveChunks):
     手动 compactFully(): 在低负载时段强制整理
 ```
 
-如图 6-29 所示，写入速率、压缩频率与文件增长放在一张表里：写得越快，压缩越频繁，文件增长才被压住。
+如图 6-29 所示，写入速率、压缩频率与文件增长放在一张表里：写得越快。压缩越频繁，文件增长才被压住。
 
 **图 6-29: 压缩频率与写入负载的平衡关系**
 ![图 6-29: 压缩频率与写入负载的平衡关系](assets/diagrams/fig-6-29.svg)
@@ -939,12 +939,12 @@ LIRS 使用两个数据结构来管理条目：
 
 Stack S (栈):
   存储: LIR 条目 + 最近引用的 Resident HIR 条目
-  顺序: 栈顶 = 最近引用，栈底 = 最久未引用
+  顺序: 栈顶 = 最近引用。栈底 = 最久未引用
   规则: LIR 条目常驻 Stack，HIR 条目在栈底时可能淘汰出栈
 
 Queue Q (队列):
   存储: Resident HIR 条目 + Non-Resident HIR 条目
-  顺序: 队首 = 最早进入（最先被驱逐），队尾 = 最近进入
+  顺序: 队首 = 最早进入（最先被驱逐）。队尾 = 最近进入
   规则: Queue 中的条目按照 FIFO 顺序被驱逐
 
 Stack S:    [LIR, LIR, LIR, HIR, LIR, LIR, HIR, ...]
@@ -986,7 +986,7 @@ Queue Q:    [HIR, HIR, HIR, HIR(Non-Resident), HIR(Non-Resident)]
         }
 ```
 
-未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留。此时被降级的条目只留一个弱引用，非驻留队列的长度由 `trimNonResidentQueue()` 限制。
+未命中时先保障内存上界：`evict()` 反复调用 `evictBlock()` 直到 `usedMemory` 落回 `maxMemory` 以下。`evictBlock()` 做两件事——冷条目占比不足 1/32 时（`queueSize <= ((mapSize - queue2Size) >>> 5)`）先把栈底的热条目转冷，攒够冷条目；再把队首最老的驻留冷条目降级为非驻留。此时被降级的条目只留一个弱引用。非驻留队列的长度由 `trimNonResidentQueue()` 限制。
 
 **算法流程——命中路径（`CacheLongKeyLIRS.java:741-786`）：**
 
@@ -1040,7 +1040,7 @@ Queue Q:    [HIR, HIR, HIR, HIR(Non-Resident), HIR(Non-Resident)]
         }
 ```
 
-命中分两支走。热条目（`e.isHot()`）不每次都移动，只有距上次上移已经隔了 `stackMoveDistance` 次其他条目的移动时才移回栈顶；移走的是栈底条目时还要 `pruneStack()` 保证栈底不是热条目。冷条目先出队：若身上还挂着弱引用（非驻留），
+命中分两支走。热条目（`e.isHot()`）不每次都移动。只有距上次上移已经隔了 `stackMoveDistance` 次其他条目的移动时才移回栈顶；移走的是栈底条目时还要 `pruneStack()` 保证栈底不是热条目。冷条目先出队：若身上还挂着弱引用（非驻留），
 取出值并计入已用内存；若它还在栈上（驻留或非驻留的冷条目），就借 `convertOldestHotToCold()` 把栈底最老的热条目降为冷，维持热冷比例；不在栈上的冷条目则挪到队首。最后把该条目压到栈顶并再 `pruneStack()`——如图 6-30 所示，一次命中最多引起栈与队列上的四处改动。
 
 LIRS 两种数据结构 (Stack S + Queue Q) 的协同工作:
@@ -1228,7 +1228,7 @@ lirRatio (LIR 条目比例) 的影响:
     16 段是兼顾竞争和利用率的经验值
 ```
 
-两条链都挂在 `CacheLongKeyLIRS` 的分段上。`stack` 按访问顺序串热条目，`queue` 只串驻留的冷条目。`queue2` 串非驻留条目，
+两条链都挂在 `CacheLongKeyLIRS` 的分段上。`stack` 按访问顺序串热条目，`queue` 只串驻留的冷条目。`queue2` 串非驻留条目。
 三条链各管一段（`CacheLongKeyLIRS.java:588`）。新条目由 `CacheLongKeyLIRS.put()` 挂上栈顶。那一行在 `CacheLongKeyLIRS.java:828`。只有缓存已满时才顺带压进队列。LIR 与 HIR 的比例不是配置项，
 是出栈时逐个判出来的。热条目多少看 `CacheLongKeyLIRS.sizeHot()`。非驻留多少看 `CacheLongKeyLIRS.sizeNonResident()`。两者都在 `CacheLongKeyLIRS.java:372`。
 
@@ -1325,12 +1325,12 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
   5. LIR 降级触发条件: 新条目晋升 LIR 时，栈底最旧 LIR 被降级为 HIR
 ```
 
-命中与未命中在入口就分开。`CacheLongKeyLIRS.get()` 记一次访问，`CacheLongKeyLIRS.peek()` 只读不记。入口在 `CacheLongKeyLIRS.java:245`。记访问那条走 `access()`。热条目要过了 `stackMoveDistance` 才动栈。
+命中与未命中在入口就分开。`CacheLongKeyLIRS.get()` 记一次访问。`CacheLongKeyLIRS.peek()` 只读不记。入口在 `CacheLongKeyLIRS.java:245`。记访问那条走 `access()`。热条目要过了 `stackMoveDistance` 才动栈。
 阈值与判定见 `CacheLongKeyLIRS.java:744`。冷条目先出队，再决定晋升为热还是退回队首。分支在 `CacheLongKeyLIRS.java:757`。只问键在不在，用 `CacheLongKeyLIRS.containsKey()`。
 
 ### 6.5.4 缓存驱逐决策树
 
-如图 6-33 所示，缓存满时的驱逐决策树：先在 HIR 块里找非驻留条目，找不到才退化为按 LRU 淘汰。
+如图 6-33 所示，缓存满时的驱逐决策树：先在 HIR 块里找非驻留条目。找不到才退化为按 LRU 淘汰。
 
 
 **图 6-33: 缓存驱逐决策树**
@@ -1826,7 +1826,7 @@ H2 选择 LIRS 的核心原因：
 
 ### 6.6.1 核心描述
 
-空闲空间管理跟踪文件中的哪些块已被占用、哪些空闲。H2 使用 **FreeSpaceBitSet**——一个基于 `java.util.BitSet` 的位图管理器。每个 bit 代表一个 block（默认 4096 字节），bit=1 表示已使用，
+空闲空间管理跟踪文件中的哪些块已被占用、哪些空闲。H2 使用 **FreeSpaceBitSet**——一个基于 `java.util.BitSet` 的位图管理器。每个 bit 代表一个 block（默认 4096 字节）。bit=1 表示已使用，
 bit=0 表示空闲。空闲空间的回收与 Chunk 压缩整理详见第9章《持久化引擎深度解析》。
 
 **位图结构：**
@@ -1887,8 +1887,8 @@ bit=0 表示空闲。空闲空间的回收与 Chunk 压缩整理详见第9章《
     }
 ```
 
-扫描用 `BitSet.nextClearBit()` 找下一段空闲的起点、`nextSetBit()` 找它之后第一个占用位，两者之差就是这段的块数：够 `blocks` 就一直置位到 `start + blocks` 并返回起点，不够就跳到这个占用位继续找。`end < 0` 表示这一段之后已无占用位，
-它一直延续到文件末尾，可以就地分配、由调用方扩文件。`predictAllocation()`（`FreeSpaceBitSet.java:132`）用同样的扫描但传 `allocate=false`，只预测落点、
+扫描用 `BitSet.nextClearBit()` 找下一段空闲的起点、`nextSetBit()` 找它之后第一个占用位。两者之差就是这段的块数：够 `blocks` 就一直置位到 `start + blocks` 并返回起点。不够就跳到这个占用位继续找。`end < 0` 表示这一段之后已无占用位。
+它一直延续到文件末尾，可以就地分配、由调用方扩文件。`predictAllocation()`（`FreeSpaceBitSet.java:132`）用同样的扫描但传 `allocate=false`。只预测落点、
 不置位，`RandomAccessStore` 用它算下一个 Chunk 应该落在哪里（`RandomAccessStore.java:396`）。
 
 **碎片检测（`FreeSpaceBitSet.isFragmented()`，`FreeSpaceBitSet.java:136-138`）：**
@@ -1900,9 +1900,9 @@ bit=0 表示空闲。空闲空间的回收与 Chunk 压缩整理详见第9章《
     }
 ```
 
-`failureFlags` 是一枚 4 位移位寄存器，只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，
-却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数，
-超过 1 就判碎片严重，`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
+`failureFlags` 是一枚 4 位移位寄存器。只记得最近四次分配：每次扫描到可用区间先左移一位；若这次是预测（`allocate=false`）且已扫过的空闲块多于请求量的四倍（`freeBlocksTotal > 4 * blocks`），就置上末位——含义是"空间够，
+却被切碎了"。`isFragmented()` 只数 `failureFlags & 0x0F` 里 1 的个数。
+超过 1 就判碎片严重。`RandomAccessStore` 拿它与填充率一起决定要不要自动压缩（`RandomAccessStore.java:770`）。寄存器不显式清零：后续扫描的左移会把旧位自然挤出去，判定因此只反映最近几次分配。如图 6-38 所示，这个判定只影响压缩时机，不影响单次分配的成功与否。
 
 **图 6-38: 标注 FreeSpaceBitSet 在写入路径上的位置**
 ![标注 FreeSpaceBitSet 在写入路径上的位置](assets/diagrams/fig-6-38.svg)
@@ -2889,7 +2889,7 @@ getMovePriority 的计算原理和示例：
 
 **为什么选位图：** H2 是嵌入式数据库，文件大小通常不超过几 GB。位图开销可忽略（1 TB 文件也只需约 32 MB），且 `BitSet.nextClearBit()` 由 JVM 内在优化实现高效扫描。
 
-**first-fit vs. best-fit：** first-fit 分配更快（找到第一个合适的就返回），best-fit 需要全扫描但碎片更少。H2 选择 first-fit 并配合后台整理（compactMoveChunks）来减轻碎片问题。
+**first-fit vs. best-fit：** first-fit 分配更快（找到第一个合适的就返回）。best-fit 需要全扫描但碎片更少。H2 选择 first-fit 并配合后台整理（compactMoveChunks）来减轻碎片问题。
 
 分配序列 `allocate(3)`、`free(0,2)`、`allocate(4)` 走两种策略的结果不同：
 
@@ -2900,7 +2900,7 @@ getMovePriority 的计算原理和示例：
 | `allocate(4)` | 跳过 block 0–1（太小），分配 block 3–6 | 扫描所有空闲区域：block 0–1 只有 2 块、不够，block 10–20 有 11 块、略大，于是分配 block 10–13 |
 | 结果 | block 0–1 成为无法使用的小碎片 | 没有小碎片，但多扫了一遍空闲区域 |
 
-H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域，不值得为 best-fit 的额外扫描付代价。
+H2 选 first-fit。后台压缩（`compactMoveChunks`）会合并碎片区域。不值得为 best-fit 的额外扫描付代价。
 
 如图 6-50 所示，---
 
@@ -3870,7 +3870,7 @@ H2 的保守设计的合理性:
                                 → 触发折叠: 用 N2 替换 Root
                                 → 树高度从 3 降为 2
 ```
-从三个视角看合并时的树折叠：如图 6-60 所示，「删除操作触发树折叠的完整路径」；如图 6-59 所示，「合并策略的保守性分析」；如图 6-59 所示，「合并策略的保守性对比」。完整路径说明折叠从哪一层开始，保守性分析与对比说明合并为什么敢在兄弟节点之间就地做而不必回到根。如图 6-60 所示。
+从三个视角看合并时的树折叠：如图 6-60 所示，「删除操作触发树折叠的完整路径」；如图 6-59 所示，「合并策略的保守性分析」；如图 6-59 所示，「合并策略的保守性对比」。完整路径说明折叠从哪一层开始。保守性分析与对比说明合并为什么敢在兄弟节点之间就地做而不必回到根。如图 6-60 所示。
 
 
 如图 6-59 所示，同一组数据换个角度看：合并策略为什么宁可少搬也不多搬。
@@ -4923,7 +4923,7 @@ H2 使用 `keyCount >> 1`（中位数）分裂。这是最简单且最有效的�
   性质 4: 与键内容无关 → 任何键类型都适用
 ```
 
-`MVMap` 的插入不递归。`while` 循环检查当前页是否太满，太满就分裂并把游标挪到父节点继续检查，直到根节点。分裂沿路径向上传播，而不是靠函数返回值把分裂结果一层层交回去。这样做有两个后果，都能从上面的摘录读出来：循环里没有栈帧，
+`MVMap` 的插入不递归。`while` 循环检查当前页是否太满，太满就分裂并把游标挪到父节点继续检查，直到根节点。分裂沿路径向上传播，而不是靠函数返回值把分裂结果一层层交回去。这样做有两个后果，都能从上面的摘录读出来：循环里没有栈帧。
 分裂次数只受树高限制而不受调用栈深度限制；父节点早已是 COW 副本（`p = p.copy()`），把分裂出的 `split` 挂回去就是就地写，不需要返回值传递。
 
 与传统 B-Tree 的写法对比，差别只在"谁来处理分裂结果"：
@@ -5000,7 +5000,7 @@ H2 的合并只在"删除后仅剩一个子节点"时触发（树深度折叠）
 ## 6.12 本章小结
 
 
-Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平衡机制，共同构成存储引擎的自动维护体系：
+Chunk 压缩整理、LIRS 缓存替换、Free Space 分配回收与 MVStore 平衡机制。共同构成存储引擎的自动维护体系：
 
 - **Chunk 压缩整理**：append-only 写入配合定期 compact，在写入性能与空间利用率之间取得平衡。
 - **LIRS 缓存替换**：区分近期访问与频繁访问的 page，抵抗全表扫描带来的缓存污染。

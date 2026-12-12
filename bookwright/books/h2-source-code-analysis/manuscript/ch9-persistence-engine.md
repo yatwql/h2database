@@ -10,8 +10,8 @@
 > - 掌握 MVStore 文件的三级布局（File Header/Chunk/Page）与 undo log 的恢复判据
 {{glossary_ref_chapter}}
 
-H2 Database 从 1.4.x 版本开始实验性支持 MVStore，在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、
-基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发，但与 LSM-Tree 不同的是，MVStore 不使用单独的写前日志（WAL），而是通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
+H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 PageStore 成为默认存储引擎。MVStore 是一种 log-structured（日志结构）、append-only（仅追加写入）、
+基于 B-Tree 的键值存储系统。其设计思想受 RethinkDB 的存储引擎和经典的 LSM-Tree 启发，但与 LSM-Tree 不同的是。MVStore 不使用单独的写前日志（WAL），而是通过原子性的 chunk 写入和版本化的 B-Tree 根指针来实现崩溃安全和事务持久性。
 
 本章内容与第6章《H2 数据库核心算法分析》中的 B-Tree 索引、Copy-on-Write 版本管理及 MVCC 多版本控制等算法紧密关联（详见第6章《H2 数据库核心算法分析》第6.1-6.3节）。同时，
 第5章第5.5节（事务提交/回滚流程）与本章的 Undo Log 机制直接相关（详见第5章《核心流程解读》第5.5-5.6节）。锁与并发控制部分可结合第7章§7.1.5 的 Session 锁机制与线程模型理解。
@@ -102,7 +102,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
-`storeOperationInProgress` 标志防止 `store()` 的重入——因为 meta map 的修改会触发 `beforeWrite()` 回调，有可能导致递归调用 `store()`。
+`storeOperationInProgress` 标志防止 `store()` 的重入——因为 meta map 的修改会触发 `beforeWrite()` 回调。有可能导致递归调用 `store()`。
 
 **图 9-1: 追踪 MVStore 构造流程的四步**
 
@@ -253,7 +253,7 @@ boolean isOpen() {
 
 ### 9.1.3 写入缓存 (Write Buffer) 管理
 
-MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都立即刷盘。写入操作首先修改内存中的 B-Tree 页面，这些修改积累在 `unsavedMemory` 计数器中。当满足条件时，后台线程将所有脏页面序列化为一个 Chunk 并写入文件。
+MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都立即刷盘。写入操作首先修改内存中的 B-Tree 页面。这些修改积累在 `unsavedMemory` 计数器中。当满足条件时，后台线程将所有脏页面序列化为一个 Chunk 并写入文件。
 
 **图 9-5: MVStore 写入缓冲管理图**
 
@@ -279,9 +279,9 @@ MVStore 使用了一种"积累-刷盘"的写入策略，而不是每条写入都
   放开 storeLock：写入回到内存里继续攒，等下一次结账
 ```
 
-`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1423`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`），`saveNeeded` 被置起，`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
+`unsavedMemory` 计数器由 `registerUnsavedMemory()` 累加（`MVStore.java:1372`）。每当一个 Page 被修改，它的内存占用量就加到计数器上。加完若 `needStore()` 成立（`MVStore.java:1423`：`autoCommitMemory > 0` 且 `fileStore.shouldSaveNow(unsavedMemory, autoCommitMemory)`）。`saveNeeded` 被置起。`registerUnsavedMemoryAndCommitIfNeeded()`（`MVStore.java:1384`）随即提交一次。
 
-内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1419`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压，非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
+内存涨得比刷盘快时，`beforeWrite()` 改用 `requireStore()` 的判据（`MVStore.java:1419`：`3 * unsavedMemory > 4 * autoCommitMemory`）做背压。非单写者的映射当场提交，免得堆里堆到溢出。（如图 9-5 所示）
 
 这种积累型写入策略的设计目标是：
 1. **减少 I/O 次数**：将多次小写入合并为一次大写入（Chunk）
@@ -342,7 +342,7 @@ private int memory;                   // 内存占用估计
 private int diskSpaceUsed;            // 磁盘空间占用
 ```
 
-`pos` 字段使用 `AtomicLongFieldUpdater` 更新（第 89-91 行），这是为了在页面被保存线程写入位置信息的同时，其他线程可能并发地将页面标记为"已删除"。这种无锁并发更新是 MVStore 的经典模式。
+`pos` 字段使用 `AtomicLongFieldUpdater` 更新（第 89-91 行）。这是为了在页面被保存线程写入位置信息的同时，其他线程可能并发地将页面标记为"已删除"。这种无锁并发更新是 MVStore 的经典模式。
 
 ```text
 <!-- 围栏 ch9:Page-3f53a366 -->
@@ -419,7 +419,7 @@ private int diskSpaceUsed;            // 磁盘空间占用
 压缩页在 keys 之前多一段压缩头：压缩前长度减压缩后长度
 ```
 
-`Page.read()` 方法（第 594-675 行）从 ByteBuffer 反序列化一个页面，格式如下，如图 9-7 所示：
+`Page.read()` 方法（第 594-675 行）从 ByteBuffer 反序列化一个页面。格式如下，如图 9-7 所示：
 
 **图 9-8: Page 磁盘序列化格式 (H2 使用大端序 big-endian)**
 
@@ -454,7 +454,7 @@ private int diskSpaceUsed;            // 磁盘空间占用
 5. 调用 `map.getKeyType().read()` 读出键数组
 6. 叶子节点调用 `readPayLoad()` 读取值数组
 
-页头最后那个 `type` 字节是位域，不是枚举。最低位 0 是叶子，1 是内部节点。从第 1 位起是压缩标志：LZF 一位，
+页头最后那个 `type` 字节是位域，不是枚举。最低位 0 是叶子，1 是内部节点。从第 1 位起是压缩标志：LZF 一位。
 Deflate 两位（`DataUtils.java:120-135`）。`Page.read(` 只拿最低位与自己的子类比对（`Page.java:635`）。对不上就抛 `ERROR_FILE_CORRUPT`；压缩位加不加，都不影响读回来的类型。
 
 `check` 挡的不是介质损坏，是「页被读到了错误位置」。它把 chunk 号、页内偏移、页长三项折叠后异或（`DataUtils.java:679`）。折叠只是 `(short)((x >>> 16) ^ x)`。同一页从别的 chunk 或别的偏移读出来，
@@ -742,7 +742,7 @@ Page.write() 把一个 Page 变成字节，是 read 的反向
   一次写入只在 Chunk 落盘时才算持久化
 ```
 
-`Page.write()` 方法是 read() 的逆过程，它将内存中的 Page 对象序列化为字节流，并可选地压缩数据部分。序列化过程在 `Page.java` 第 723-793 行实现，如图 9-12 所示：
+`Page.write()` 方法是 read() 的逆过程。它将内存中的 Page 对象序列化为字节流，并可选地压缩数据部分。序列化过程在 `Page.java` 第 723-793 行实现，如图 9-12 所示：
 
 ```text
 <!-- 围栏 ch9:Page-d6047b30 -->
@@ -804,7 +804,7 @@ Page.write() 把一个 Page 变成字节，是 read 的反向
 ```
 `pageLength` 与 `check` 在 `Page.write(` 里只写占位零。真正的值要等整页长度定了才回填。回填在 `FileStore.PageSerializationManager.getPagePosition(` 里做。
 页长与校验值由它写到页内的绝对位置（`FileStore.java:2227`）。指针由 `DataUtils.composePagePos(` 拼（`FileStore.java:2230`）。chunk 号占高 26 位，页内偏移占 32 位。长度代码占 5 位，
-类型占最低 1 位（`DataUtils.java:627`）。落盘前还有一步 CAS。这页若已被别的线程标为删除，`pos` 的目标值就从 0 换成 1（`Page.java:786`）。
+类型占最低 1 位（`DataUtils.java:627`）。落盘前还有一步 CAS。这页若已被别的线程标为删除。`pos` 的目标值就从 0 换成 1（`Page.java:786`）。
 
 ### 9.2.8 内存管理与 Page 驱逐
 **图 9-13: 对比 Page 的内存形态、磁盘形态与旧版本回收**
@@ -950,7 +950,7 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
   两处 header 互为备份：读完 header 里的 chunk 与 block 才知道最新的 Chunk 在哪
 ```
 
-MVStore 文件采用块对齐的布局方式，块大小固定为 4096 字节（`BLOCK_SIZE`）。（如图 9-15 所示）
+MVStore 文件采用块对齐的布局方式。块大小固定为 4096 字节（`BLOCK_SIZE`）。（如图 9-15 所示）
 
 **Store Header**（写两遍到 block 0 和 block 1，崩溃安全）：
 
@@ -981,7 +981,7 @@ version:42,next:0,toc:65432
 chunk:3,len:47,version:42,fletcher:0x12345678
 ```
 
-Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `SingleFileStore` 中，写入 chunk 的流程（`FileStore.java` 第 1467-1517 行 `serializeToBuffer()`）为：
+Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `SingleFileStore` 中。写入 chunk 的流程（`FileStore.java` 第 1467-1517 行 `serializeToBuffer()`）为：
 
 1. 在 buffer 头部预留 header 空间
 2. 序列化所有脏页面，递归写入
@@ -990,7 +990,7 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 5. 追加 footer 并校验
 6. 对齐到 block 边界
 
-**Table of Content（ToC）** 是 Chunk 中所有页面的索引。每个页面对应一个 `long` 值，编码了 `mapId + offset + length + type`。ToC 的作用是在崩溃恢复时快速枚举和校验所有页面。
+**Table of Content（ToC）** 是 Chunk 中所有页面的索引。每个页面对应一个 `long` 值。编码了 `mapId + offset + length + type`。ToC 的作用是在崩溃恢复时快速枚举和校验所有页面。
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 > 详细说明了 file header 双副本设计、chunk 的 header/footer 字段定义和 checksum 机制。
@@ -1200,7 +1200,7 @@ MVStore 的崩溃安全机制体现在以下方面：
 ```
 undo log 不是独立的日志文件，而是 MVStore 自己的普通 map。它们按事务号挂在 `undoLogs[]` 里（`TransactionStore.java:78`）。
 名字形如 `undoLog.5`：`undoLog` 之后那一个字符就是状态位。`.` 表示进行中，`-` 表示已提交（`TransactionStore.java:130-132`）。每条记录由 `TransactionStore.addUndoLogRecord(` 追加。
-记录是 `Record(mapId, key, oldValue)`，键由事务号与序号拼成。builder 不设 volatile，只设单写者（`TransactionStore.java:181`）。这些记录因此跟数据页一样随 Chunk 落盘。
+记录是 `Record(mapId, key, oldValue)`，键由事务号与序号拼成。builder 不设 volatile。只设单写者（`TransactionStore.java:181`）。这些记录因此跟数据页一样随 Chunk 落盘。
 
 ### 9.4.2 为什么不需要 WAL
 **图 9-20: 追踪三个问题各自对上源码的机制**
@@ -1298,7 +1298,7 @@ MVStore 不需要传统 WAL，三条原因逐条对得上源码。（如图 9-20
   崩在 ③ 之后：新版本生效，旧 Chunk 之后回收
 ```
 
-MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其核心思想是：**先写数据（Chunk），再写元数据（Store Header），确保数据写入完成后才暴露新版本**，如图 9-21 所示：
+MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其核心思想是：**先写数据（Chunk），再写元数据（Store Header）。确保数据写入完成后才暴露新版本**，如图 9-21 所示：
 
 ```text
 <!-- 围栏 ch9:MVStore-a3319342 -->
@@ -1587,7 +1587,7 @@ private long store(boolean syncWrite) {
 | `dropUnusedChunks()` | 写入新数据前先回收不再使用的旧 chunk 空间 |
 | CAS 防重入 | `storeOperationInProgress` 确保不会同时执行两个 store 操作 |
 
-`collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap，找出自上次 store 后有变化的 root page，将它们收集到一个列表中，然后一起序列化到新 chunk 中。
+`collectChangedMapRoots()`（第 996-1022 行）遍历所有 MVMap。找出自上次 store 后有变化的 root page，将它们收集到一个列表中。然后一起序列化到新 chunk 中。
 
 ### 9.5.3 后台写入线程
 
@@ -1671,7 +1671,7 @@ private long store(boolean syncWrite) {
 └──────────────────────────────────────────────────────────────────┘
 ```
 ### 9.5.5 检查点前后状态对比
-检查点把内存里的改动一次写成磁盘上的一版。以下三张图交代这次写入的三件事：如图 9-25 所示，「检查点前后 MVStore 的状态对比」；如图 9-26 所示，「collectChangedMapRoots 挑脏根页的判据」；如图 9-27 所示，「后台写线程与紧缩线程的调度」。状态对比给出写前写后各观察项怎么变，
+检查点把内存里的改动一次写成磁盘上的一版。以下三张图交代这次写入的三件事：如图 9-25 所示，「检查点前后 MVStore 的状态对比」；如图 9-26 所示，「collectChangedMapRoots 挑脏根页的判据」；如图 9-27 所示，「后台写线程与紧缩线程的调度」。状态对比给出写前写后各观察项怎么变。
 判据给出哪些根页被挑出来写，调度给出谁在什么时候把它们写下去。
 
 **图 9-25: 对比检查点前后 MVStore 的状态**
@@ -1787,11 +1787,11 @@ MVStore 的后台写入线程和可能的紧缩线程以特定的调度方式运
 三级层次结构给出醒来之后往哪一级写。Chunk 定位流程给出进程重启时怎样从文件里找回最后一块。如图 9-28 所示。
 
 紧缩的预算分「忙」与「闲」两档。忙时重写预算收到 `autoCommitMemory` 的四分之一。闲时放开整份。分档在 `doHousekeeping(` 里切（`RandomAccessStore.java:761`）。挑哪些 Chunk 重写，
-由填充率与年龄算出的优先级定。累积字节超过预算就停（`FileStore.java:1885`）。预算按 `autoCommitMemory` 的比例给，不按文件大小给：内存越大，一次紧缩能搬的块越多。
+由填充率与年龄算出的优先级定。累积字节超过预算就停（`FileStore.java:1885`）。预算按 `autoCommitMemory` 的比例给。不按文件大小给：内存越大，一次紧缩能搬的块越多。
 
 ## 9.6 MVStore 文件格式详解
 
-本节基于官方文档 `mvstore.html#fileFormat` 的说明，深入 MVStore 的二进制文件布局。
+本节基于官方文档 `mvstore.html#fileFormat` 的说明。深入 MVStore 的二进制文件布局。
 理解文件格式对于调试持久化问题、分析存储空间使用和恢复数据都至关重要。
 
 ### 9.6.1 文件整体布局
@@ -1957,13 +1957,13 @@ H:2,block:2,blockSize:1000,chunk:7,created:1441235ef73,format:1,version:7,fletch
 | 定位最新 chunk | 先试 file header 里记录的 block，再从文件末尾的 chunk footer 反向查找 |
 | header 里的 chunk id / block / version 不可用 | 从文件最后一个 chunk 开始搜索 |
 
-两份 header 各占一个 4 KB 块（`FileStore.java:85`）。内容是属性表：除上表那几个，还存 `formatRead` 与 `clean`。前者是读文件时实际采用的格式，
+两份 header 各占一个 4 KB 块（`FileStore.java:85`）。内容是属性表：除上表那几个，还存 `formatRead` 与 `clean`。前者是读文件时实际采用的格式。
 后者记上次是否正常关闭（`FileStore.java:63`）。`RandomAccessStore.readStoreHeader(` 一次读前两块。每块单独解析，取 `version` 较大的一份。两块只要有一块解析失败或版本不一致，
 就不再假设上次是正常关闭（`RandomAccessStore.java:205`）。
 
 ### 9.6.3 Chunk 格式
 
-如图 9-32 所示，两个版本的 Chunk：新版本落到新位置，旧版本保持不动，根指针一次切换。
+如图 9-32 所示，两个版本的 Chunk：新版本落到新位置。旧版本保持不动，根指针一次切换。
 
 **图 9-32: Chunk COW 更新机制**
 
@@ -2079,7 +2079,7 @@ chunk:1,block:2,version:1,fletcher:aed9a4f6
 
 编码里不含绝对文件位置，chunk 因此可在文件内移动而不必改 page pointer。
 
-页头里定长的只有 `pageLength` 与 `check`，其余三个整数走变长编码。`DataUtils.readVarInt(` 每字节吃 7 位，最高位是续位（`DataUtils.java:224`）。小于 0x80 的值一个字节就读完，
+页头里定长的只有 `pageLength` 与 `check`，其余三个整数走变长编码。`DataUtils.readVarInt(` 每字节吃 7 位。最高位是续位（`DataUtils.java:224`）。小于 0x80 的值一个字节就读完。
 小页的 `mapId`、`keyCount` 因此只花一个字节。`Page.read(` 另有一道检查。`pageLength` 超出 buffer 剩余空间即判损坏（`Page.java:603`）。
 
 **Counted B-Tree：** 内部节点中的 `childCounts` 数组记录了每个子树的总条目数。这一设计使得：
@@ -2235,7 +2235,7 @@ MVStore 恢复机制利用了两个冗余副本的 store header（Block 0/1）�
     }
 ```
 
-`committingTransactions` BitSet 是并发控制的关键：当另一个事务读取数据时，如果发现某条记录的操作 ID 属于 `committingTransactions` 中的事务，就会认为该记录已提交，读取 `getCurrentValue()`；否则视为未提交，
+`committingTransactions` BitSet 是并发控制的关键：当另一个事务读取数据时，如果发现某条记录的操作 ID 属于 `committingTransactions` 中的事务，就会认为该记录已提交。读取 `getCurrentValue()`；否则视为未提交，
 读取 `getCommittedValue()`。
 
 ### 9.7.4 详细恢复流程（含代码路径）
@@ -2611,7 +2611,7 @@ MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示
 加密粒度:     页面级
 密钥来源:     char[] encryptionKey (使用后立即清除: Arrays.fill(encryptionKey, (char) 0))
 
-文件级加密用的 XTS-AES 加密即 XTS 模式：存储加密的标准模式（IEEE 1619）。它将数据划分为固定大小的块，每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
+文件级加密用的 XTS-AES 加密即 XTS 模式：存储加密的标准模式（IEEE 1619）。它将数据划分为固定大小的块。每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
 ```java
 // MVStore.java:288-303
@@ -2749,7 +2749,7 @@ MVStore 的压缩发生在 Page 序列化的最后阶段。以下流程图展示
 
 MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设计的模式。读写走同一条数据路径，区别只在异或与 AES 的先后，如图 9-38 所示。
 
-按块做 tweak 加密让随机访问只解一个 block：读写都按块号定位，块内的 16 字节依次用 `updateTweak` 往后推，块与块之间互不牵连。
+按块做 tweak 加密让随机访问只解一个 block：读写都按块号定位。块内的 16 字节依次用 `updateTweak` 往后推，块与块之间互不牵连。
 
 ### 9.8.5 性能权衡分析
 **图 9-39: 对比压缩与加密各自的性能代价**

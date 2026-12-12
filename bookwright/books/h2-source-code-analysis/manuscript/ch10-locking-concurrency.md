@@ -9,7 +9,7 @@
 > - 了解锁超时、死锁检测等实用机制
 {{glossary_ref_chapter}}
 
-H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁，共同构成了完整的并发控制体系。
+H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁。共同构成了完整的并发控制体系。
 
 ## 10.1 MVTable 表级锁
 
@@ -672,7 +672,7 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `mvstore/tx/TxDecisionMaker.java`。（如图 10-7 所示）
 
-`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，
+`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录。
 记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，
 写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
@@ -839,7 +839,7 @@ VersionedValue<V>:
 
 ```
 
-`useSnapshot()`（第 560-576 行）是 MVCC 的核心，它使用了一种"忙等"协方差法来获取一致性的快照，如图 10-9 所示：
+`useSnapshot()`（第 560-576 行）是 MVCC 的核心。它使用了一种"忙等"协方差法来获取一致性的快照，如图 10-9 所示：
 
 ```java
 <R> R useSnapshot(BiFunction<RootReference<K,VersionedValue<V>>, long[], R> snapshotConsumer) {
@@ -951,7 +951,7 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
   TransactionStore 就凭这些记录，把每个键恢复回写入之前的值
 ```
 
-在 `TxDecisionMaker.logAndDecideToPut()` 中，写入数据前必须先记录 undo 日志：
+在 `TxDecisionMaker.logAndDecideToPut()` 中。写入数据前必须先记录 undo 日志：
 
 ```java
 // TxDecisionMaker.java:162-166
@@ -1313,7 +1313,7 @@ ASCII 死锁链:
             } else {
 ```
 
-选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除，等待中的 session 可以继续执行。（如图 10-13 所示）
+选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除。等待中的 session 可以继续执行。（如图 10-13 所示）
 
 ### 10.3.4 DFS 锁等待图遍历
 
@@ -1464,7 +1464,7 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 ```
 ## 10.4 隔离级别实现
 
-H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别，外加 SNAPSHOT 隔离级别。（如图 10-15 所示）
+H2 的 MVStore 引擎通过 `TransactionMap` 和快照机制实现了 SQL 标准的四种隔离级别。外加 SNAPSHOT 隔离级别。（如图 10-15 所示）
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `org/h2/engine/IsolationLevel.java`
 
@@ -1568,7 +1568,7 @@ default:
 其中 `getSnapshot()` 返回 `statementSnapshot`（语句级快照），每次获取时可能不同。
 
 **REPEATABLE_READ / SNAPSHOT -> `RepeatableIterator`**：
-在事务首次读取时创建快照（`promoteSnapshot()`），此后所有读取基于同一快照：
+在事务首次读取时创建快照（`promoteSnapshot()`）。此后所有读取基于同一快照：
 
 ```java
 // TransactionMap.java:539-543
@@ -1686,7 +1686,7 @@ TransactionMap 维护两个快照。如图 10-17 所示：
         return statementSnapshot == null ? createSnapshot() : statementSnapshot;
 ```
 
-对于 REPEATABLE_READ 及更高隔离级别，`snapshot` 一旦创建就不会改变，保持可重复读。
+对于 REPEATABLE_READ 及更高隔离级别。`snapshot` 一旦创建就不会改变，保持可重复读。
 
 ### 10.4.4 迭代器选择决策树
 
@@ -1914,7 +1914,7 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 
 **核心文件**: `org/h2/mvstore/RootReference.java`, `mvstore/MVMap.java`。（如图 10-20 所示）
 
-MVMap 的根节点使用 `AtomicReference<RootReference>` 管理，这是 MVStore 无锁并发读的核心机制。
+MVMap 的根节点使用 `AtomicReference<RootReference>` 管理。这是 MVStore 无锁并发读的核心机制。
 
 ### 10.5.1 RootReference 的不可变性
 
@@ -2058,7 +2058,7 @@ public final class RootReference<K,V> {
 
 ```
 
-`MVMap` 的根引用声明为 `AtomicReference<RootReference>`，所有对 B-Tree 结构的修改都通过 CAS 操作完成，如图 10-21 所示：
+`MVMap` 的根引用声明为 `AtomicReference<RootReference>`。所有对 B-Tree 结构的修改都通过 CAS 操作完成，如图 10-21 所示：
 
 ```java
 // MVMap.java:45-45
@@ -2179,7 +2179,7 @@ private RootReference(RootReference<K,V> r, int attempt) {
 }
 ```
 
-可重入的实现落在 `holdCount` 与 `ownerId` 两个字段上，三种操作的代价并不相同：
+可重入的实现落在 `holdCount` 与 `ownerId` 两个字段上。三种操作的代价并不相同：
 
 | 操作 | 锁的代价 |
 | --- | --- |
@@ -2395,7 +2395,7 @@ MVStore 的读和写走完全不同的路径。读路径完全无锁，写路径
 
 ```
 
-RootReference 在同一个对象上实现了两种模式：无锁读和有锁写。其锁状态通过 `holdCount` 和 `ownerId` 两个字段区分，上图给出三种状态之间的转移，下面把状态对象本身拆开：
+RootReference 在同一个对象上实现了两种模式：无锁读和有锁写。其锁状态通过 `holdCount` 和 `ownerId` 两个字段区分。上图给出三种状态之间的转移，下面把状态对象本身拆开：
 
 ```text
 <!-- 围栏 ch10:RootReference-a783bcb6 -->
@@ -2653,7 +2653,7 @@ H2 使用文件级锁确保同一数据库文件不会同时被多个进程写�
 
 ```
 
-SOCKET 模式创建一个 ServerSocket 监听端口，当另一个进程尝试连接时，通过握手验证：
+SOCKET 模式创建一个 ServerSocket 监听端口。当另一个进程尝试连接时，通过握手验证：
 
 ```text
 <!-- 围栏 ch10:SOCKET-b29994a8 -->
@@ -2702,7 +2702,7 @@ SOCKET 模式的验证靠端口：如图 10-27 所示，连三次对方的端口
 
 ```
 
-`FileLock` 实现了 `Runnable` 接口，其 `run()` 方法作为看门狗线程运行：
+`FileLock` 实现了 `Runnable` 接口。其 `run()` 方法作为看门狗线程运行：
 
 ```java
 // FileLock.java:39 类声明 + watchdog 启动
@@ -2890,7 +2890,7 @@ FileLock 的心跳机制确保在持有锁的进程崩溃后，其他进程可�
 
 ```
 
-`.lock.db` 文件是一个 Java Properties 格式的文本文件，包含用于锁验证的所有必要信息，如图 10-30 所示：
+`.lock.db` 文件是一个 Java Properties 格式的文本文件，包含用于锁验证的所有必要信息。如图 10-30 所示：
 
 ```text
 <!-- 围栏 ch10:FileLock-813581cc -->
@@ -3200,7 +3200,7 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 五层各自的开销、代价与优化手段见上表，这里不再逐层重画。
 
 CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它取决于走哪条路、有没有竞争。读路径只有一次 `AtomicReference.get()`，纳秒级。写路径无竞争时是 `tryLock()` 一次 CAS 成功，
-同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`，`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，
+同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`。`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，
 延迟才升到 μs~ms。这条退避阶梯就是 `MVMap.tryLock()` 的全部内容（`MVMap.java` 第 1959-1983 行）。
 
 上表按层次横切；换成按负载纵切，瓶颈就落在不同的几层：
@@ -3305,7 +3305,7 @@ H2 MVStore 的五层并发控制架构体现了"关注点分离"的设计原则�
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-这种分层设计是 H2 MVStore 高性能的关键。**读操作经过第 3 层和第 2 层时几乎无锁**（CAS 读和快照读），只有在写入或 DDL 时才会触发上层的锁机制。这种"读取优先"的设计哲学使得 H2 在 OLTP 场景下能够支持数千并发连接，同时保证 ACID 事务语义。（如图 10-36 所示）
+这种分层设计是 H2 MVStore 高性能的关键。**读操作经过第 3 层和第 2 层时几乎无锁**（CAS 读和快照读）。只有在写入或 DDL 时才会触发上层的锁机制。这种"读取优先"的设计哲学使得 H2 在 OLTP 场景下能够支持数千并发连接，同时保证 ACID 事务语义。（如图 10-36 所示）
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid`)
 > 讨论了 H2 对 ACID 四个特性的支持程度，以及持久性方面的已知限制。
@@ -3366,7 +3366,7 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 - 文件级锁通过锁文件心跳机制或 TCP Socket 连接保证多进程互斥访问。它阻止第二个进程打开同一数据库文件，从根本上防止数据损坏。
 - 五层并发控制架构体现了关注点分离的设计原则，各层专注于解决特定粒度的并发问题。层次叠加提供从进程级到行级的多重保护，是 H2 在高并发 OLTP 场景下保证 ACID 语义的关键所在。
 
-至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发。它提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南，帮助读者将前10章的知识转化为实际的源码分析能力。
+至此，全书从架构设计、包结构、核心流程、算法原理到持久化与并发控制的完整技术脉络已经展开。第11-12章《核心源码导读与全书总结》将转换视角，从读者实践出发。它提供高效的源码阅读路线、调试环境搭建方法和测试框架使用指南。帮助读者将前10章的知识转化为实际的源码分析能力。
 
 ## 10.10 常见误区
 
@@ -3422,6 +3422,6 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 差异集中在五个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，
 它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，
 但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，
-也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
+也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录。它的序列化格式决定新旧数据文件能否互读。
 
 同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。

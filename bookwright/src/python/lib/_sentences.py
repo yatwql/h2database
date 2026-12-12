@@ -37,6 +37,11 @@ def sentence_split_re() -> re.Pattern[str]:
 WORD_CHAR_RE = re.compile(r"[A-Za-z0-9]")
 
 
+def needs_space(left: str, right: str) -> bool:
+    """Whether the break between two wrapped lines stood for a space (English prose)."""
+    return bool(WORD_CHAR_RE.match(left[-1]) and WORD_CHAR_RE.match(right[0]))
+
+
 def _glue(left: str, right: str) -> str:
     """Two wrapped lines of one paragraph, put back together.
 
@@ -45,7 +50,7 @@ def _glue(left: str, right: str) -> str:
     ASCII word characters keep one space, so an English paragraph reads the same whether
     it is written on one line or wrapped.
     """
-    if WORD_CHAR_RE.match(left[-1]) and WORD_CHAR_RE.match(right[0]):
+    if needs_space(left, right):
         return f"{left} {right}"
     return left + right
 

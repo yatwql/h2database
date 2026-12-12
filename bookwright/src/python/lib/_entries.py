@@ -26,6 +26,7 @@ STANDALONE = frozenset(
         "manuscript/renumber.py",  # per-edition chapter renumbering
         "manuscript/repair_boxes.py",  # push a ragged box edge back onto its own wall
         "manuscript/wrap_lines.py",  # break a long prose line at a clause mark
+        "manuscript/split_long.py",  # cut a long sentence at a clause boundary
         # four rewrites of the manuscript, one per shape; `--check` reports, `--write`
         # writes, and the split/caption pass writes only what `--take` names
         "manuscript/rewrite.py",

@@ -11,7 +11,7 @@
 
 > 本章追踪一条 SQL 语句从 JDBC 接口到存储层的完整执行链路。本章涵盖解析、缓存、Command 框架与表达式求值。Command 层整体架构详见第2章《分层模块划分》2.1.3 Command 层，相关包结构详见第3章《核心包结构详解》3.4-3.5 节。各核心算法的基础原理详见第6章《H2 数据库核心算法分析》。完整流程可结合第5章《核心流程解读》第5.1-5.4 节的 SELECT/INSERT/UPDATE/DELETE 流程对照阅读。本章共 81 张插图，信息量较大，建议分段阅读。
 
-本章结构：7.1 介绍 JDBC 入口与连接建立，7.2 详解 SQL 解析流程，7.3 说明缓存机制，7.4 剖析 Command 执行框架，7.5 展示完整 ASCII 流程图，7.6 探讨表达式求值，7.7 总结全章要点。
+本章结构：7.1 介绍 JDBC 入口与连接建立。7.2 详解 SQL 解析流程，7.3 说明缓存机制。7.4 剖析 Command 执行框架，7.5 展示完整 ASCII 流程图。7.6 探讨表达式求值，7.7 总结全章要点。
 
 ---
 
@@ -19,7 +19,7 @@
 
 JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都钉在坐标上。
 
-下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标，读代码时可以直接照着跳。
+下面这些链是从本章四个包的公开方法出发、能在本仓源码里逐跳走通的路径：每一行的入口与终点都给了坐标。读代码时可以直接照着跳。
 
 <!-- generated:paths -->
 
@@ -49,14 +49,14 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 | `getValue` · `org/h2/expression/function/TruncateValueFunction.java:33` | 静态解析中断于 `ZERO.equals` | 1 | — |
 <!-- /generated -->
 
-本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型，声明行的类型则是方法签名里 `throws` 的异常。
+本章主责的四个包在解析、类型转换与 I/O 等各类路径上都可能抛出异常。下表是本章的失败入口清单：类型一列是语句点名的类——`DbException` 是异常本身。`Store` 这类是提供 `*Exception` 工厂的类型。声明行的类型则是方法签名里 `throws` 的异常。
 
-清单开在这一节，是因为它按包横跨全章。它不属于任何一个小节：`command.ddl` 与 `command.dml` 的语句实现要到 §7.4 才展开，`expression` 与 `expression.function` 的求值在 §7.6。读具体语句时回到这里对一行，比在六节里各找一遍省事。
+清单开在这一节，是因为它按包横跨全章。它不属于任何一个小节：`command.ddl` 与 `command.dml` 的语句实现要到 §7.4 才展开。`expression` 与 `expression.function` 的求值在 §7.6。读具体语句时回到这里对一行，比在六节里各找一遍省事。
 
 <!-- generated:failure -->
 
 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、
-按包轮流取行（包内按源码顺序），`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，
+按包轮流取行（包内按源码顺序）。`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，
 以 `…` 结尾。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
@@ -83,7 +83,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 | `DbException` | `throw` | getInvalidValueException | `org/h2/command/dml/Delete.java:52` |
 <!-- /generated -->
 
-表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行，抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
+表里 `org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 四个包都有几行。抛出点落在 §7.4 与 §7.6 要读的那些语句实现里，坐标形状一致，可以互相对照。下面先看四个包的规模。
 
 本章的代码落在四个包里，它们从 JDBC 入口一路覆盖到 SQL 语句与表达式求值。规模按行数降序如下：
 
@@ -97,7 +97,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 | `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |
 <!-- /generated -->
 
-四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开，`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
+四个包里，`command.ddl` 与 `command.dml` 的语句实现在 §7.4 展开。`expression` 与 `expression.function` 的求值机制在 §7.6 展开。
 
 H2 的 JDBC 驱动实现了标准 `java.sql` 接口。所有 SQL 语句的入口分为两类：`Statement` 与 `PreparedStatement`。
 
@@ -154,7 +154,7 @@ JdbcStatement.executeQuery(sql)
   │
   └── session.unlock()                        ← 释放锁
 ```
-如图 7-1 所示，该图展示了 `executeQuery` 方法的完整执行路径。锁的获取和释放在方法的入口和出口处，中间的全部操作（包括 SQL 解析、查询执行和结果包装）都在锁保护下完成。这种粗粒度加锁策略简化了并发控制，
+如图 7-1 所示，该图展示了 `executeQuery` 方法的完整执行路径。锁的获取和释放在方法的入口和出口处。中间的全部操作（包括 SQL 解析、查询执行和结果包装）都在锁保护下完成。这种粗粒度加锁策略简化了并发控制，
 但要求解析和执行阶段的耗时尽量短——这正是查询缓存存在的重要原因之一。JDBC 三个组件各自只管一段，职责互不重叠，逐级委托如图 7-2 所示。
 
 **图 7-2: JDBC 层各组件职责与调用关系**
@@ -218,11 +218,11 @@ public ResultSet executeQuery() throws SQLException {
 }
 ```
 
-`PreparedStatement` 的 `command` 在构造时已创建，此处直接复用，无需重复解析。
+`PreparedStatement` 的 `command` 在构造时已创建。此处直接复用，无需重复解析。
 
 如图 7-3 所示，该图直观对比了两种语句类型在执行阶段的差异。Statement 在每次 `executeQuery()` 时都要经历完整的编译过程（解析、优化、
 计划生成）。而 PreparedStatement 的编译工作在 `prepareStatement()` 阶段已提前完成。后续的 `executeQuery()` 仅触发执行。对于高频执行的查询，
-PreparedStatement 可消除 30%-60% 的解析开销。它在执行路径中天然不具备 SQL 注入的风险——参数值在编译后作为数据绑定，不参与 SQL 文本拼接。
+PreparedStatement 可消除 30%-60% 的解析开销。它在执行路径中天然不具备 SQL 注入的风险——参数值在编译后作为数据绑定。不参与 SQL 文本拼接。
 
 ### 7.1.3 入口调用链
 
@@ -301,8 +301,8 @@ JdbcPreparedStatement.executeQuery()
 │  └────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────┘
 ```
-如图 7-4 所示，跟踪一次 `executeQuery` 调用，可以看到它穿透了 H2 内核的四个层次，每一层各承担一组方法职责：JDBC 接口层负责标准协议适配，Session 层负责并发控制和缓存，Command 层提供统一的命令执行抽象，Engine 层负责实际的查询执行和优化。调用链的方向是单向的，
-上层调用下层，下层不反向依赖上层。如图 7-5 所示，同一条调用链从 JDBC 客户端接口一直落到 Store 存储引擎，持久化的 B-Tree 与行数据由 MVStore、MVTable 与 Index 承担。
+如图 7-4 所示，跟踪一次 `executeQuery` 调用，可以看到它穿透了 H2 内核的四个层次。每一层各承担一组方法职责：JDBC 接口层负责标准协议适配。Session 层负责并发控制和缓存，Command 层提供统一的命令执行抽象。Engine 层负责实际的查询执行和优化。调用链的方向是单向的，
+上层调用下层，下层不反向依赖上层。如图 7-5 所示，同一条调用链从 JDBC 客户端接口一直落到 Store 存储引擎。持久化的 B-Tree 与行数据由 MVStore、MVTable 与 Index 承担。
 
 ### 7.1.4 JDBC 层架构分层详解
 
@@ -432,7 +432,7 @@ JdbcPreparedStatement.executeQuery()
   └─────────────────────────────────────────────┘
 ```
 
-该图展示了 H2 数据库的经典分层架构。SQL 请求从最上层的应用层发起。该请求依次穿透 Session 层、Command 层、Engine 层，最终到达底层的 Store 存储层。每一层都具有明确的职责边界和稳定的接口契约，层与层之间通过方法调用传递数据，体现了关注点分离的设计原则。
+该图展示了 H2 数据库的经典分层架构。SQL 请求从最上层的应用层发起。该请求依次穿透 Session 层、Command 层、Engine 层。最终到达底层的 Store 存储层。每一层都具有明确的职责边界和稳定的接口契约。层与层之间通过方法调用传递数据，体现了关注点分离的设计原则。
 
 各层职责详述如下：
 
@@ -452,7 +452,7 @@ JdbcPreparedStatement.executeQuery()
 如图 7-8 所示，一条数据在各层之间的格式变化：SQL 文本进去，命令对象与结果集出来。
 
 
-如图 7-7 所示，该图补充了如图 7-5 所示的静态结构视图。该图从动态数据流的角度展示了 SQL 请求在各层之间传递时的格式转换。在每个层边界上，数据的表示形式都发生了改变：从应用层的 SQL 文本，到 Session 层的 Command 对象，再到 Command 层的内部结果表示，
+如图 7-7 所示，该图补充了如图 7-5 所示的静态结构视图。该图从动态数据流的角度展示了 SQL 请求在各层之间传递时的格式转换。在每个层边界上，数据的表示形式都发生了改变：从应用层的 SQL 文本。到 Session 层的 Command 对象。再到 Command 层的内部结果表示，
 最后到 Store 层的行数据。每一层都加工和转换输入数据，然后传递给下一层——这是典型的分层架构数据流模式。
 
 **图 7-7: 两种 JDBC 语句的内部处理差异**
@@ -572,16 +572,16 @@ PreparedStatement 模式:
 
 ```
 
-N 增大时两者的差别只在一处：同一条 SQL 文本在 `SessionLocal.queryCache` 里只编译一次，两种模式都在摊薄；参数一变，Statement 交给 `SessionLocal.prepareCommand` 的文本跟着变，缓存不再命中，差距于是按 (N − 1) × 解析 线性拉开，
+N 增大时两者的差别只在一处：同一条 SQL 文本在 `SessionLocal.queryCache` 里只编译一次，两种模式都在摊薄；参数一变，Statement 交给 `SessionLocal.prepareCommand` 的文本跟着变。缓存不再命中，差距于是按 (N − 1) × 解析 线性拉开，
 斜率之差正是每次省下的解析。
 
 上图展示了两种 JDBC 语句执行方式的本质差异，核心区别在于"解析与执行是否分离"：
 
 Statement 的特点是**每次调用 executeQuery 都走完整的编译-执行流程**。每次请求中，H2 内核都要重新执行词法分析、语法分析、语义分析、查询优化和计划生成。即使多次发送完全相同的 SQL 文本，
-解析和优化阶段也会重复执行。对于 OLTP 场景中高频执行的查询（例如在循环中反复执行相同 SQL），Statement 模式的解析开销会显著影响系统吞吐量。
+解析和优化阶段也会重复执行。对于 OLTP 场景中高频执行的查询（例如在循环中反复执行相同 SQL）。Statement 模式的解析开销会显著影响系统吞吐量。
 
 PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `prepareStatement()` 阶段，内核完成所有的解析、
-优化和计划生成工作。随后它生成 `CommandContainer` 对象。客户端持有该对象的引用（通过 JDBC 驱动封装在 `JdbcPreparedStatement` 中）。后续每次调用 `executeQuery()`，
+优化和计划生成工作。随后它生成 `CommandContainer` 对象。客户端持有该对象的引用（通过 JDBC 驱动封装在 `JdbcPreparedStatement` 中）。后续每次调用 `executeQuery()`。
 客户端仅需通过 `setXxx()` 方法绑定参数。随后它直接触发已编译计划的执行。内核无需重新解析 SQL，也无需重新选择执行计划。
 
 | 维度 | Statement | PreparedStatement |
@@ -592,16 +592,16 @@ PreparedStatement 的核心优势在于**一次编译，多次执行**。在 `pr
 | SQL 注入面 | 拼接即语法，需调用方自行转义 | 计划固定，值作为数据绑定 |
 | 适用场景 | 一次性的 DDL、管理语句 | OLTP 高频同构查询、循环内调用 |
 
-两者的性能差异随执行次数增加而放大：对于执行 N 次的查询，Statement 的解析开销约为 O(N)。而 PreparedStatement 约为 O(1)。在高并发 OLTP 系统中，这一差异使 PreparedStatement 的收益尤为突出。此外，
+两者的性能差异随执行次数增加而放大：对于执行 N 次的查询。Statement 的解析开销约为 O(N)。而 PreparedStatement 约为 O(1)。在高并发 OLTP 系统中，这一差异使 PreparedStatement 的收益尤为突出。此外，
 PreparedStatement 天然防止 SQL 注入攻击，因为参数值在编译后作为数据安全地绑定到查询计划中。它们不会参与 SQL 文本拼接，从根源上消除了恶意 SQL 片段被解释为语法结构的可能性。
 
 从执行时间的构成看，两种模式的开销差异随执行次数增长而急剧拉大：
 
 
-如图 7-10 所示，执行次数增长后的开销对比：编译成本被缓存摊薄，执行成本才随次数线性上升。
+如图 7-10 所示，执行次数增长后的开销对比：编译成本被缓存摊薄。执行成本才随次数线性上升。
 
 
-如图 7-11 所示，该图从执行时间构成的角度量化了两种模式的差异。Statement 在每次执行时都在解析阶段付出额外代价，该代价占总执行时间的 30%-60%。PreparedStatement 仅在第一次编译时付出解析代价，后续的执行仅包含实际查询开销。在循环执行或高频调用的 OLTP 场景中，
+如图 7-11 所示，该图从执行时间构成的角度量化了两种模式的差异。Statement 在每次执行时都在解析阶段付出额外代价。该代价占总执行时间的 30%-60%。PreparedStatement 仅在第一次编译时付出解析代价。后续的执行仅包含实际查询开销。在循环执行或高频调用的 OLTP 场景中。
 PreparedStatement 的性能优势随执行次数线性增长——执行 N 次时，Statement 的开销约为 O(N×P)（P 为解析开销），而 PreparedStatement 仅为 O(P)。
 
 ### 7.1.5 Session 锁机制与并发控制
@@ -693,7 +693,7 @@ PreparedStatement 的性能优势随执行次数线性增长——执行 N 次�
     └─────────────────────────────────────────────────────┘
 ```
 
-H2 采用 session 级互斥锁来保证线程安全，这一设计在简单性和并发性之间做出了明确的取舍：
+H2 采用 session 级互斥锁来保证线程安全。这一设计在简单性和并发性之间做出了明确的取舍：
 
 1. **锁的范围**：锁定粒度为单个 `SessionLocal` 实例。同一个 session 内的 SQL 执行是串行化的，但不同 session 之间的执行完全并行。这意味着如果应用使用连接池处理多个并发请求，每个请求使用不同的连接（即不同的 Session），则锁竞争几乎为零。
 
@@ -712,7 +712,7 @@ H2 采用 session 级互斥锁来保证线程安全，这一设计在简单性�
 
 
 该图揭示了锁可重入性在嵌套查询场景中的关键作用。H2 使用 `ReentrantLock` 而非 `synchronized` 的一个重要原因就是支持可重入：当子查询表达式 `Subquery.getValue()` 在执行过程中递归调用 `prepareCommand` 时，
-同一个线程需要再次获取 session 锁。如果锁不可重入（如普通的互斥锁），这将导致死锁——线程在等待自己已经持有的锁。`ReentrantLock` 通过持有计数机制解决了这一问题，允许同一个线程多次获取同一把锁。每次 `unlock()` 递减计数，只有当计数归零时才真正释放锁。
+同一个线程需要再次获取 session 锁。如果锁不可重入（如普通的互斥锁），这将导致死锁——线程在等待自己已经持有的锁。`ReentrantLock` 通过持有计数机制解决了这一问题。允许同一个线程多次获取同一把锁。每次 `unlock()` 递减计数，只有当计数归零时才真正释放锁。
 
 ---
 
@@ -865,11 +865,11 @@ prepareLocal() 的两种执行路径
   └──────────────────────┴──────────────┴──────────────┘
 ```
 
-如图 7-16 所示，缓存命中的快路径比完整编译的慢路径快 100-1000 倍。对于 OLTP 场景中重复执行的查询（如 `SELECT * FROM users WHERE id = ?`），缓存命中率通常超过 99%。这意味着绝大部分 `prepareLocal` 调用在微秒级别完成。
+如图 7-16 所示，缓存命中的快路径比完整编译的慢路径快 100-1000 倍。对于 OLTP 场景中重复执行的查询（如 `SELECT * FROM users WHERE id = ?`）。缓存命中率通常超过 99%。这意味着绝大部分 `prepareLocal` 调用在微秒级别完成。
 
 ### 7.2.3 `Parser.prepareCommand(String sql)`
 
-`Parser.prepareCommand` 是分发器：读第一个关键字，决定由哪个 parse 方法族接手。
+`Parser.prepareCommand` 是分发器：读第一个关键字。决定由哪个 parse 方法族接手。
 
 源码位置：`org/h2/command/Parser.java:485`
 
@@ -994,13 +994,13 @@ Token 一经切出便随命令对象留下：`Parser.setSQL()` 把当前语句�
     └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 7-20 所示，该图详细展开了解析器在 parseQuery 方法内部的调用链和对象创建过程。每个方法对应一条 SQL 语法规则：parseSelectExpressions 负责 SELECT 列表，parseSelectFromPart 负责 FROM 子句，
+如图 7-20 所示，该图详细展开了解析器在 parseQuery 方法内部的调用链和对象创建过程。每个方法对应一条 SQL 语法规则：parseSelectExpressions 负责 SELECT 列表。parseSelectFromPart 负责 FROM 子句。
 readConditionWithoutWindowFunctions 负责 WHERE 条件。这些方法内部调用 read* 系列方法来消费 Token 流并创建相应的表达式对象。这种"一个方法对应一个语法规则"的设计使得代码结构与 SQL 语法高度对应，便于维护和扩展。
 
 
 ### 7.2.6 递归下降解析器调用栈
 
-如图 7-19 所示，H2 的 Parser 采用经典的手写递归下降解析方式。每个 SQL 语法规则对应一个独立的解析方法，方法之间通过相互调用来模拟语法树的递归下降过程。
+如图 7-19 所示，H2 的 Parser 采用经典的手写递归下降解析方式。每个 SQL 语法规则对应一个独立的解析方法。方法之间通过相互调用来模拟语法树的递归下降过程。
 **图 7-19: 解析器内部的方法调用链**
 
 
@@ -1130,9 +1130,9 @@ parseSelect() 在第 10 层往下的三条分支：
 （括号里的子表达式会再次落回 readExpression()，深度随嵌套继续增加）
 ```
 
-如图 7-21 所示，该图揭示了递归下降解析的核心运作方式：`prepareCommand` 作为唯一的入口方法，首先调用 `tokenize` 将原始 SQL 文本切分为 token 流，
-然后分发到 `parseQuery` 方法。`parseQuery` 根据 SQL 类型（本例中为 SELECT）将控制权转交给 `parseSelect`。在 `parseSelect` 内部，解析过程按照 SQL 语法规则逐层深入：先解析 SELECT 列表中的列名和别名，再解析 FROM 子句中的表名和连接关系，
-接着解析 WHERE 子句中的条件表达式，最后处理 ORDER BY、GROUP BY 等排序和分组子句。
+如图 7-21 所示，该图揭示了递归下降解析的核心运作方式：`prepareCommand` 作为唯一的入口方法。首先调用 `tokenize` 将原始 SQL 文本切分为 token 流。
+然后分发到 `parseQuery` 方法。`parseQuery` 根据 SQL 类型（本例中为 SELECT）将控制权转交给 `parseSelect`。在 `parseSelect` 内部。解析过程按照 SQL 语法规则逐层深入：先解析 SELECT 列表中的列名和别名。再解析 FROM 子句中的表名和连接关系，
+接着解析 WHERE 子句中的条件表达式。最后处理 ORDER BY、GROUP BY 等排序和分组子句。
 
 这种设计模式的核心优点在于：
 
@@ -1143,7 +1143,7 @@ parseSelect() 在第 10 层往下的三条分支：
 | 支持任意前瞻 | 方法可以在需要时超前读取多个 token，不受固定前瞻限制 |
 | 性能优越 | 无解析器生成器的启动开销，路径针对数据库 SQL 高度优化 |
 
-缺点也很明显：Parser 的代码量较大（`Parser.java` 约 9300 行），维护成本高于使用 ANTLR 等生成器的方案。
+缺点也很明显：Parser 的代码量较大（`Parser.java` 约 9300 行）。维护成本高于使用 ANTLR 等生成器的方案。
 
 从方法调用的深度角度，可以更直观地理解递归下降解析的嵌套层次：
 
@@ -1275,7 +1275,7 @@ Token 生成示例: 输入 SQL → Token 流
   12: PARAMETER       "?"
 ```
 
-如图 7-24 所示，词法分析是 SQL 解析的第一阶段，其核心任务是将字符序列转换为有意义的 Token 序列。H2 的词法分析器嵌入在 `Parser.java` 中，没有独立的 Tokenizer 类。这种设计在减少对象创建开销的同时，也使得解析器的代码组织更紧凑。
+如图 7-24 所示，词法分析是 SQL 解析的第一阶段。其核心任务是将字符序列转换为有意义的 Token 序列。H2 的词法分析器嵌入在 `Parser.java` 中。没有独立的 Tokenizer 类。这种设计在减少对象创建开销的同时，也使得解析器的代码组织更紧凑。
 
 Token 的类型包括：
 
@@ -1294,7 +1294,7 @@ Token 的类型包括：
 SQL 文本到 Token 流的转换过程可以通过以下示例直观展示输入输出关系：
 
 
-如图 7-26 所示，词法分析器逐字符处理一条具体的 SQL 语句。位置指针从 0 开始顺序扫描字符。对每个字符，指针判断其类型（字母→标识符/关键字、数字→数值、运算符→运算符等）。随后它累积字符直到无法继续匹配为止。关键字识别的关键步骤是查表：累积的字符串先与关键字表比较，匹配则返回关键字类型，
+如图 7-26 所示，词法分析器逐字符处理一条具体的 SQL 语句。位置指针从 0 开始顺序扫描字符。对每个字符，指针判断其类型（字母→标识符/关键字、数字→数值、运算符→运算符等）。随后它累积字符直到无法继续匹配为止。关键字识别的关键步骤是查表：累积的字符串先与关键字表比较。匹配则返回关键字类型，
 不匹配则作为普通标识符。这种设计使得 `SELECT` 作为关键字返回 `KEYWORD_SELECT`。而 `test` 这样的表名则返回 `IDENTIFIER`。整个扫描过程是 O(n) 的，每个字符只被读取一次。
 
 ### 7.2.7 抽象语法树构建过程
@@ -1419,9 +1419,9 @@ SQL 到执行计划的对象变换链
 
 **第一阶段：Parser 构建原始 AST**
 
-在解析阶段，Parser 创建了面向对象的层次结构：顶层是 `CommandContainer`，
+在解析阶段，Parser 创建了面向对象的层次结构：顶层是 `CommandContainer`。
 内部持有 `Select`（或 `Insert`/`Update`/`Delete` 等其他 `Prepared` 子类）。`Select` 内部进一步细分为 `selectList`（列表达式数组）、`from`（表过滤器数组）、`whereCondition`（条件表达式树）、`orderList`（排序项数组）。
-条件表达式本身也是一个递归结构：`Comparison` 作为二元操作符包含左右两个子表达式，子表达式可以是 `ExpressionColumn`（列引用）、`ValueExpression`（常量）、`Subquery`（子查询）或 `Parameter`（参数占位符）。
+条件表达式本身也是一个递归结构：`Comparison` 作为二元操作符包含左右两个子表达式。子表达式可以是 `ExpressionColumn`（列引用）、`ValueExpression`（常量）、`Subquery`（子查询）或 `Parameter`（参数占位符）。
 
 **第二阶段：prepare() 语义扩展**
 
@@ -1435,9 +1435,9 @@ SQL 到执行计划的对象变换链
 | `preparePlan()` | 调用 `Optimizer` 生成最优连接顺序和索引选择方案 |
 | `createIndexConditions()` | 遍历 WHERE 条件树，提取可以与索引匹配的条件片段 |
 
-`createIndexConditions()` 的产物落在 `TableFilter.indexConditions` 里：每个可匹配索引的谓词对应一个 `IndexCondition`，计划评估时逐个比较这些条件的代价。
+`createIndexConditions()` 的产物落在 `TableFilter.indexConditions` 里：每个可匹配索引的谓词对应一个 `IndexCondition`。计划评估时逐个比较这些条件的代价。
 
-这种两阶段设计（解析 + 准备）将语法分析（Parsing）与语义分析（Semantic Analysis）分离。语法分析阶段只关心 SQL 文本的结构合法性，语义分析阶段才处理列存在性验证、类型检查和执行计划优化。这种关注点分离使代码结构更加清晰，
+这种两阶段设计（解析 + 准备）将语法分析（Parsing）与语义分析（Semantic Analysis）分离。语法分析阶段只关心 SQL 文本的结构合法性。语义分析阶段才处理列存在性验证、类型检查和执行计划优化。这种关注点分离使代码结构更加清晰，
 也为查询缓存提供了便利——SQL 文本相同即可复用 AST，无需重复语义分析。
 
 从 SQL 语句到最终执行计划的对象变换过程可以总结为以下转换链：
@@ -1452,7 +1452,7 @@ SQL 到执行计划的对象变换链
 
 查询缓存是这一章性能差异的来源：`queryCache` 命中就省一次完整编译。
 
-`SessionLocal` 内部维护一个 `SmallLRUCache`（LRU 策略），大小由 `queryCacheSize` 控制：
+`SessionLocal` 内部维护一个 `SmallLRUCache`（LRU 策略）。大小由 `queryCacheSize` 控制：
 
 **图 7-28: SQL 到执行计划的对象变换链**
 
@@ -1480,8 +1480,8 @@ if (queryCacheSize > 0) {
 
 缓存在整个 Session 中的位置和与周边组件的关系如下：
 
-如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例，以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，
-缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段。它与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中，缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
+如图 7-29 所示，该图展示了查询缓存在 Session 中的存储结构和访问方式。缓存的核心是一个 `SmallLRUCache` 实例。以 SQL 文本为键、以 `Command` 对象为值。每个 Session 持有自己的缓存实例，
+缓存大小默认不超过 8 条。`modificationMetaID` 是缓存的版本控制字段。它与 `Database` 层协同工作来实现 DDL 后的缓存失效。prepareLocal 方法的调用路径中。缓存检查总是最先执行——这是保证性能的关键：缓存命中时完全跳过解析和优化阶段。
 
 **图 7-29: 查询缓存结构及在 Session 中的位置**
 
@@ -1535,7 +1535,7 @@ if (queryCacheSize > 0) {
 
 ### 7.3.2 缓存失效
 
-缓存失效的判据是 `modificationMetaID`：DDL 一改，全库旧计划的缓存就作废。
+缓存失效的判据是 `modificationMetaID`：DDL 一改。全库旧计划的缓存就作废。
 
 如图 7-31 所示，缓存失效有三种触发场景，每种场景的处理方式不同：
 
@@ -1691,11 +1691,11 @@ prepareLocal(sql)
 
 缓存决策路径分为三种情况（如图 7-33 所示）：缓存被禁用（`queryCacheSize == 0`）时每次都完整解析；命中缓存且命令可复用时直接复用已编译的命令，耗时 ≈ 0.01ms；缓存未命中或不可复用时重新编译，耗时 ≈ 1-10ms。
 
-对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中，生产环境应确保 `queryCacheSize > 0`。
+对于 OLTP 系统，目标是将路径 2（缓存命中）的占比提升到 99% 以上——这意味着只有首次执行和 DDL 后需要走完整的解析路径。路径 1（缓存禁用）通常出现在测试环境或特殊的低内存场景中。生产环境应确保 `queryCacheSize > 0`。
 
 ### 7.3.4 SmallLRUCache 内部结构
 
-查询缓存使用 `SmallLRUCache` 实现，这是一种基于双向链表 + 哈希表的 LRU 缓存结构。哈希表负责按 SQL 定位节点，双向链表负责淘汰顺序，淘汰只从链尾摘除，如图 7-34 所示。
+查询缓存使用 `SmallLRUCache` 实现。这是一种基于双向链表 + 哈希表的 LRU 缓存结构。哈希表负责按 SQL 定位节点，双向链表负责淘汰顺序。淘汰只从链尾摘除，如图 7-34 所示。
 **图 7-34: SmallLRUCache 内部数据结构**
 
 
@@ -1745,7 +1745,7 @@ SmallLRUCache<String, Command> 内部结构:
     head                    tail  (cmd3 已被移除)
 ```
 
-如图 7-35 所示，`prepareLocal` 的三路分支：命中缓存、需重新编译、全新编译，各自的耗时占比也标在图上。
+如图 7-35 所示，`prepareLocal` 的三路分支：命中缓存、需重新编译、全新编译。各自的耗时占比也标在图上。
 
 **图 7-35: prepareLocal 三路分支决策与耗时占比**
 
@@ -1792,7 +1792,7 @@ prepareLocal 三路分支决策
 
 如图 7-36 所示，`SmallLRUCache` 内部的双向链表：最近使用的条目挂在表头，淘汰从表尾走。
 
-`SmallLRUCache` 是 H2 针对查询缓存场景专门优化的 LRU 实现，结合了哈希表的快速查找和双向链表的顺序维护能力：
+`SmallLRUCache` 是 H2 针对查询缓存场景专门优化的 LRU 实现。结合了哈希表的快速查找和双向链表的顺序维护能力：
 
 | 要素 | 承担的作用 |
 | --- | --- |
@@ -1801,7 +1801,7 @@ prepareLocal 三路分支决策
 | 淘汰规则 | 缓存大小超过 `maxSize` 时，从链表尾部淘汰最久未使用的节点 |
 | 默认容量 | 8，在大多数 OLTP 场景下已足够——重复执行的查询通常只有少数几条核心 SQL |
 
-LRU 策略的有效性基于"访问局部性"原理：同一个 session 中，刚刚执行过的 SQL 往往会在短时间内再次执行。将最近使用的缓存项保留在链表头部，确保它们不会被过早淘汰。
+LRU 策略的有效性基于"访问局部性"原理：同一个 session 中。刚刚执行过的 SQL 往往会在短时间内再次执行。将最近使用的缓存项保留在链表头部，确保它们不会被过早淘汰。
 
 SmallLRUCache 的 get/put 操作在哈希表和双向链表上的协作流程如下：
 
@@ -1983,7 +1983,7 @@ moveToHead(node):
 如图 7-41 所示，缓存决策的几个关键检查点收在一张表里，读代码时按它逐项核对。
 
 
-如图 7-40 所示，该图将如图 7-37 所示的完整决策流程提炼为五个关键检查点。这些检查点按执行顺序排列，任何一个检查点不通过都可能改变决策路径（跳过缓存、清空缓存或不入缓存）。理解每个检查点的目的和通过条件，有助于诊断与缓存相关的性能问题——例如，如果查询频繁重新编译，
+如图 7-40 所示，该图将如图 7-37 所示的完整决策流程提炼为五个关键检查点。这些检查点按执行顺序排列。任何一个检查点不通过都可能改变决策路径（跳过缓存、清空缓存或不入缓存）。理解每个检查点的目的和通过条件。有助于诊断与缓存相关的性能问题——例如，如果查询频繁重新编译。
 检查 modificationMetaID 是否因 DDL 频繁变化、或 isCacheable() 是否返回 false。
 
 ### 7.3.6 DDL 缓存失效传播机制
@@ -2098,7 +2098,7 @@ modificationMetaID 版本号生命周期
 `modificationMetaID` 版本号的生命周期展示了 DDL、缓存和查询之间的时序关系：
 
 
-如图 7-43 所示，`modificationMetaID` 的一生：每次元数据修改递增，命令拿它比对判断是否需要重编译。
+如图 7-43 所示，`modificationMetaID` 的一生：每次元数据修改递增。命令拿它比对判断是否需要重编译。
 
 **图 7-43: modificationMetaID 版本号生命周期**
 
@@ -2244,7 +2244,7 @@ CommandContainer.query() 执行阶段
 ```
 ### 7.4.3 `CommandContainer.update(Object generatedKeysRequest)`
 
-`update` 与 `query` 共享前三个阶段，只在最后一步分叉：一个取计数，一个取结果集。
+`update` 与 `query` 共享前三个阶段。只在最后一步分叉：一个取计数，一个取结果集。
 
 ```java
 // CommandContainer.java:124
@@ -2263,7 +2263,7 @@ public ResultWithGeneratedKeys update(Object generatedKeysRequest) {
 }
 ```
 
-如图 7-46 所示，update 方法与 query 方法共享前三个阶段，差异在于最后的分发路径：
+如图 7-46 所示，update 方法与 query 方法共享前三个阶段。差异在于最后的分发路径：
 
 **图 7-46: update 与 query 执行路径对比**
 
@@ -2599,7 +2599,7 @@ Command 的继承层次与执行路径，由这三张图共同刻画。如图 7-
 | `Prepared` 抽象基类 | 所有 SQL 语句类型的共同祖先，定义查询计划的生命周期方法；子类 Select、Insert、Update、Delete 各对应一种语句 |
 | `Select` | 最复杂的子类，拥有独立的 `preparePlan()` 和 `Optimizer` 调用 |
 
-这种设计使得 JBDC 层只需要依赖 `Command` 接口，无需关心具体的 SQL 类型。`CommandContainer` 负责按需重新编译。`Prepared` 负责实际的查询执行，形成了职责分明的两层结构。
+这种设计使得 JBDC 层只需要依赖 `Command` 接口。无需关心具体的 SQL 类型。`CommandContainer` 负责按需重新编译。`Prepared` 负责实际的查询执行，形成了职责分明的两层结构。
 
 Command 接口和 Prepared 抽象类的核心方法矩阵展示了不同类型语句的方法实现差异：
 
@@ -2659,8 +2659,8 @@ Command.executeQuery()                                    Command.java:188
 
 如图 7-54 所示，`CommandContainer.query()` 的内部执行路径：取命令、初始化、迭代结果。
 
-该图将 `query()` 方法展开为五个顺序阶段。其中 `recompileIfRequired()` 是最重要的防御性检查——当表结构变更后，缓存的 `Prepared` 对象可能已过时，需要重新解析和计划生成。`checkParameters()` 确保所有参数都已绑定，
-防止因参数缺失导致的运行时错误。`prepared.query(maxRows)` 是核心执行阶段，对于 SELECT 语句，它进入 `Select.queryWithoutCache()` 内部的 TableFilter 行迭代循环，逐行读取匹配的结果。
+该图将 `query()` 方法展开为五个顺序阶段。其中 `recompileIfRequired()` 是最重要的防御性检查——当表结构变更后，缓存的 `Prepared` 对象可能已过时，需要重新解析和计划生成。`checkParameters()` 确保所有参数都已绑定。
+防止因参数缺失导致的运行时错误。`prepared.query(maxRows)` 是核心执行阶段。对于 SELECT 语句。它进入 `Select.queryWithoutCache()` 内部的 TableFilter 行迭代循环，逐行读取匹配的结果。
 
 在 `query()` 方法的五阶段执行路径中，每个阶段的耗时分布和异常可能性有显著差异：
 
@@ -2726,8 +2726,8 @@ query() 五阶段耗时与风险分析
 
 如图 7-56 所示，`query()` 的耗时与风险按五个阶段拆开。热点集中在前两段。
 
-如图 7-55 所示，该图从性能和风险两个维度分析了 `query()` 方法的五个执行阶段。`prepared.query(maxRows)` 是绝对的热点阶段，
-占总执行时间的 99% 以上。前三个阶段（recompileIfRequired + start + checkParameters）的开销即使全部加起来也不到 0.1ms，在大多数查询中可忽略不计。因此，
+如图 7-55 所示，该图从性能和风险两个维度分析了 `query()` 方法的五个执行阶段。`prepared.query(maxRows)` 是绝对的热点阶段。
+占总执行时间的 99% 以上。前三个阶段（recompileIfRequired + start + checkParameters）的开销即使全部加起来也不到 0.1ms。在大多数查询中可忽略不计。因此，
 查询性能调优的核心应该聚焦于阶段 4——减少 `TableFilter.next()` 的迭代次数和单次迭代的开销。
 
 ### 7.4.8 重新编译决策树
@@ -2856,7 +2856,7 @@ query() 五阶段耗时与风险分析
 如图 7-58 所示，重新编译的触发条件与缓存交互画在一起，哪些分支会写回缓存很清楚。
 
 该图展示了重新编译的触发条件及其与查询缓存的交互关系。重新编译的触发条件是 `needRecompile()` 返回 true。这发生在 `alwaysRecompile` 标志设置或元数据版本号变化时。重新编译在 `CommandContainer` 层执行。
-它与 Session 层的查询缓存是两个独立的机制——查询缓存避免的是"相同 SQL 的重复编译"。而重新编译处理的是"表结构变更后的计划更新"。两者配合工作：DDL 发生后，查询缓存被整体清空，下次查询时重新编译生成新计划，新计划又可缓存供后续复用。
+它与 Session 层的查询缓存是两个独立的机制——查询缓存避免的是"相同 SQL 的重复编译"。而重新编译处理的是"表结构变更后的计划更新"。两者配合工作：DDL 发生后，查询缓存被整体清空。下次查询时重新编译生成新计划，新计划又可缓存供后续复用。
 
 ---
 
@@ -3056,7 +3056,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 如图 7-62 所示，各组件在准备与执行两个阶段的角色，读的时候不容易串位。
 
 
-如图 7-61 所示，该表总结了各组件在两个阶段中扮演的角色。Parser 和 Optimizer 是纯"准备阶段"组件——它们在 SQL 编译后不再参与执行。Store 层是纯"执行阶段"组件——它不关心 SQL 的解析和优化，
+如图 7-61 所示，该表总结了各组件在两个阶段中扮演的角色。Parser 和 Optimizer 是纯"准备阶段"组件——它们在 SQL 编译后不再参与执行。Store 层是纯"执行阶段"组件——它不关心 SQL 的解析和优化。
 只按索引游标的指令提供数据。Session 层和 Select 是跨阶段组件：Session 层在准备阶段负责缓存管理，在执行阶段负责锁控制；Select 在准备阶段负责语义分析，在执行阶段负责驱动行迭代。
 
 ### 7.5.2 准备阶段与执行阶段数据流
@@ -3104,7 +3104,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 如图 7-63 所示，准备阶段与执行阶段之间的数据依赖：准备产出的命令对象正是执行要消费的东西。
 
-该图揭示了准备阶段的产物如何被执行阶段消费。每个在准备阶段确定的数据结构——列表达式、表访问顺序、索引选择、过滤条件树——在执行阶段都有明确的消费位置。这种分离使两个阶段可以独立优化：准备阶段专注于选择最优计划（代价较高），执行阶段专注于高效迭代（性能敏感）。
+该图揭示了准备阶段的产物如何被执行阶段消费。每个在准备阶段确定的数据结构——列表达式、表访问顺序、索引选择、过滤条件树——在执行阶段都有明确的消费位置。这种分离使两个阶段可以独立优化：准备阶段专注于选择最优计划（代价较高）。执行阶段专注于高效迭代（性能敏感）。
 
 从数据依赖关系可以进一步总结出准备阶段各个产物在执行阶段的对应消费位置和消费方式：
 
@@ -3203,8 +3203,8 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
   └────────────────────┴───────────┴──────────┴───────────────┘
 ```
 
-该表为如图 7-61 所示的数据流图提供了补充说明，详细列出了每个准备阶段产物在执行阶段的具体消费位置和消费方式。这张映射表有助于理解"准备阶段做了什么，
-执行阶段用了什么"：例如，`planItem.index` 在执行阶段用于 `cursor.find()` 初始化游标，`masks` 数组用于索引条件匹配，`joinCondition` 用于行过滤。如果某个准备产物在执行阶段没有被消费（或者消费方式异常），就意味着可能产生了不必要的计算开销。
+该表为如图 7-61 所示的数据流图提供了补充说明。详细列出了每个准备阶段产物在执行阶段的具体消费位置和消费方式。这张映射表有助于理解"准备阶段做了什么，
+执行阶段用了什么"：例如。`planItem.index` 在执行阶段用于 `cursor.find()` 初始化游标。`masks` 数组用于索引条件匹配，`joinCondition` 用于行过滤。如果某个准备产物在执行阶段没有被消费（或者消费方式异常），就意味着可能产生了不必要的计算开销。
 
 ### 7.5.3 执行阶段性能热点
 
@@ -3222,7 +3222,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 执行阶段的热点集中在反复调用的那几个方法上。调用次数与单次开销共同决定了各自占总耗时的比例。
 
-执行阶段的热点集中在反复调用的那几个方法上：`cursor.next()` 的 B-Tree页访问是绝对的热点——占全表扫描总耗时的 50-70%。索引覆盖扫描可以将热点 4（getValue）的开销降低到接近零，因为不需要回表读取数据页。性能调优的优先级排序是：先减少 `N`（扫描行数，通过索引过滤），
+执行阶段的热点集中在反复调用的那几个方法上：`cursor.next()` 的 B-Tree页访问是绝对的热点——占全表扫描总耗时的 50-70%。索引覆盖扫描可以将热点 4（getValue）的开销降低到接近零，因为不需要回表读取数据页。性能调优的优先级排序是：先减少 `N`（扫描行数，通过索引过滤）。
 再减少单次开销（通过覆盖扫描）。
 
 ---
@@ -3233,7 +3233,7 @@ JdbcStatement    SessionLocal     Parser         Select        Optimizer     Tab
 
 表达式求值靠一次虚方法分派：`getValue()` 落到哪个子类，由对象的运行时类型定。
 
-所有表达式继承自 `Expression`，求值入口由多态分发（Polymorphic Dispatch）落到具体子类：
+所有表达式继承自 `Expression`。求值入口由多态分发（Polymorphic Dispatch）落到具体子类：
 
 ```java
 public abstract Value getValue(SessionLocal session);
@@ -3443,7 +3443,7 @@ public Value getValue(SessionLocal session) {
           └── return ValueBoolean(TRUE/FALSE) / ValueNull.UNKNOWN
 ```
 
-如图 7-69 所示，NULL 在三值逻辑里的传播：任何一侧为 NULL，比较结果就是 UNKNOWN。
+如图 7-69 所示，NULL 在三值逻辑里的传播：任何一侧为 NULL。比较结果就是 UNKNOWN。
 
 
 ### 7.6.4 `ConditionAndOr` — 短路求值
@@ -3498,7 +3498,7 @@ public Value getValue(SessionLocal session) {
   └──────────┴──────────┴──────────┴──────────┴──────────────────┘
 ```
 
-如图 7-70 所示，该真值表完整描述了 `ConditionAndOr` 短路求值的所有可能路径。关键观察：当 `left.isTrue()` 返回 false 时（对于 AND 操作），不会对 right 求值；当 `left.isTrue()` 返回 true 时（对于 OR 操作），
+如图 7-70 所示，该真值表完整描述了 `ConditionAndOr` 短路求值的所有可能路径。关键观察：当 `left.isTrue()` 返回 false 时（对于 AND 操作）。不会对 right 求值；当 `left.isTrue()` 返回 true 时（对于 OR 操作），
 同样不会对 right 求值。注意三值逻辑（TRUE/FALSE/NULL）的处理：NULL 在 `isTrue()` 检查中返回 false。因此对于 AND 操作，left=NULL 会导致短路并返回 NULL；对于 OR 操作，
 left=NULL 也会导致短路。这是因为 `NULL AND x` 和 `NULL OR x` 的结果可能为 NULL（取决于 x）。但短路求值的语义是确定的——左值为 NULL 时，最终结果由右值决定，因此不能短路。
 
@@ -3517,7 +3517,7 @@ public Value getValue(SessionLocal session) {
 
 Subquery 的递归执行涉及多个组件的协作：
 
-如图 7-71 所示，Subquery 求值的核心特点是**递归性**——它的 `getValue()` 方法会触发一次完整的子查询执行，包括子查询内部的解析（如果尚未编译）、优化和执行。此过程中，session 锁的可重入性至关重要：外层查询已经持有了 session 锁，
+如图 7-71 所示，Subquery 求值的核心特点是**递归性**——它的 `getValue()` 方法会触发一次完整的子查询执行，包括子查询内部的解析（如果尚未编译）、优化和执行。此过程中，session 锁的可重入性至关重要：外层查询已经持有了 session 锁。
 子查询执行时再次获取同一把锁。`ReentrantLock` 的持有计数机制允许这种重入，避免了死锁。
 
 ### 7.6.6 表达式求值流程图
@@ -3570,10 +3570,10 @@ Subquery.getValue() 递归执行过程
   └──────────────────────┴──────────────────────┴─────────────────┘
 ```
 
-在 `fetchNextRow()` 的完整流程中，表达式求值分为三个阶段，每个阶段处理不同类型的表达式：
+在 `fetchNextRow()` 的完整流程中。表达式求值分为三个阶段，每个阶段处理不同类型的表达式：
 
 如图 7-73 所示，该图将 `fetchNextRow()` 中的表达式求值活动划分为三个按顺序执行的阶段。阶段 1 在游标定位时执行，产生索引的起始/结束位置；阶段 2 在每行读取后执行，判断过滤条件是否接纳该行；阶段 3 在接纳的行上执行，
-计算 SELECT 列表中的每个列值。理解这三个阶段有助于定位查询性能问题：如果过滤条件求值占比过高，说明索引过滤不足，大量行在阶段 2 被舍弃；如果输出列求值占比过高，意味着 SELECT 列太多或求值开销大。
+计算 SELECT 列表中的每个列值。理解这三个阶段有助于定位查询性能问题：如果过滤条件求值占比过高。说明索引过滤不足，大量行在阶段 2 被舍弃；如果输出列求值占比过高，意味着 SELECT 列太多或求值开销大。
 
 ### 7.6.7 Expression 类继承层次结构
 
@@ -3707,10 +3707,10 @@ Expression (抽象基类, expression/Expression.java)
     └──────────────┴──────────┴─────────────────────────────────┘
 ```
 Expression 家族的层次、特征与一次递归求值，三张图分别展开。如图 7-72 所示，「Expression 类体系全貌」；如图 7-76 所示，「Expression 子类求值特征对比」；如图 7-75 所示，「一条复杂 WHERE 条件的递归求值完整过程」。继承层次定下家族边界，
-求值特征对比说明各子类凭什么被选中，递归求值过程把选择与求值串成一次完整的下降。
+求值特征对比说明各子类凭什么被选中。递归求值过程把选择与求值串成一次完整的下降。
 
 如图 7-72 所示，可以看到 H2 表达系统的完整类型层次。`Expression` 是所有表达式节点的共同抽象基类，定义了一组核心方法契约。从列引用 (`ExpressionColumn`) 到常量 (`ValueExpression`)，
-从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)，每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
+从比较操作 (`Comparison`) 到逻辑运算 (`ConditionAndOr`)，从子查询 (`Subquery`) 到聚合函数 (`Aggregate`)。每个子类都实现了 `getValue(session)` 方法以提供对应的求值语义。
 表达式树的节点组合方式与 SQL 语法直接对应。例如，`WHERE t.id = 1 AND t.name IS NOT NULL` 会被解析为如图 7-74 所示的表达式树：
 
 
@@ -3731,7 +3731,7 @@ ConditionAndOr(AND)
 
 不同 Expression 子类的 `getValue()` 方法在求值深度和资源消耗方面有显著差异：
 
-如图 7-76 所示，各子类的求值特征差异决定了查询优化的方向：`Subquery` 和 `ConditionIn` 是最昂贵的表达式类型，应尽可能避免在 WHERE 条件中使用子查询；`ExpressionColumn` 的求值开销虽然低，但调用频次极高（每行每列各一次），应通过减少 SELECT 列数来优化。
+如图 7-76 所示，各子类的求值特征差异决定了查询优化的方向：`Subquery` 和 `ConditionIn` 是最昂贵的表达式类型。应尽可能避免在 WHERE 条件中使用子查询；`ExpressionColumn` 的求值开销虽然低，但调用频次极高（每行每列各一次）。应通过减少 SELECT 列数来优化。
 
 ### 7.6.8 表达式树递归求值过程
 
@@ -3904,7 +3904,7 @@ Expression 子类求值特征对比
 如图 7-79 所示，从深度优先遍历的视角看同一件事：访问顺序决定了求值顺序。
 
 
-如图 7-78 所示，该图将表达式树的递归求值过程抽象为深度优先遍历。求值从树的叶子节点开始（获取列值和常量），逐层向上执行比较和逻辑运算，最终在根节点得到布尔结果。
+如图 7-78 所示，该图将表达式树的递归求值过程抽象为深度优先遍历。求值从树的叶子节点开始（获取列值和常量）。逐层向上执行比较和逻辑运算，最终在根节点得到布尔结果。
 注意 `ConditionAndOr(OR)` 在步骤 6 得到 FALSE 后没有立即短路——因为子树的结构已经决定了它需要在步骤 7-9 继续求值右子树。短路实际发生在 `ConditionAndOr.getValue()` 方法内部。
 步骤 10 检查左值 FALSE 后仍需评估右值（OR 操作左 FALSE 时不短路）。
 
@@ -4034,20 +4034,20 @@ Value.compareTo() 类型转换矩阵
 
 该图揭示了表达式求值中的两个关键技术细节：
 
-**短路求值**是 `ConditionAndOr` 的核心性能优化。对于 AND 操作，如果左表达式已为 FALSE，整个 AND 表达式的结果已确定为 FALSE，无需对右表达式求值。对于 OR 操作，如果左表达式已为 TRUE，整个 OR 表达式的结果已确定为 TRUE，
-同样无需对右表达式求值。短路求值不仅节省了计算资源，更重要的是可以避免因右表达式的副作用（如除零错误、空指针）导致的运行时异常。例如 `WHERE a > 0 AND 1/a > 2` 在 a=0 时，左侧 a>0 为 FALSE。此时右侧 1/a 不会被求值，避免了除零异常。
+**短路求值**是 `ConditionAndOr` 的核心性能优化。对于 AND 操作，如果左表达式已为 FALSE。整个 AND 表达式的结果已确定为 FALSE，无需对右表达式求值。对于 OR 操作，如果左表达式已为 TRUE。整个 OR 表达式的结果已确定为 TRUE，
+同样无需对右表达式求值。短路求值不仅节省了计算资源。更重要的是可以避免因右表达式的副作用（如除零错误、空指针）导致的运行时异常。例如 `WHERE a > 0 AND 1/a > 2` 在 a=0 时，左侧 a>0 为 FALSE。此时右侧 1/a 不会被求值，避免了除零异常。
 
 **类型转换**是 `Comparison` 在比较不同数据类型时必须执行的步骤。H2 的 `DataType.compareWithConversion()` 方法实现了隐式类型转换规则：整数与浮点数比较时，整数提升为浮点数；字符串与数字比较时，字符串解析为数字；DATE 与 TIMESTAMP 比较时，
-DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确性，但也会带来额外的计算开销——在性能敏感的场景下，显式类型转换（如 `CAST(col AS TYPE)`）通常比隐式转换更高效。
+DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确性，但也会带来额外的计算开销——在性能敏感的场景下。显式类型转换（如 `CAST(col AS TYPE)`）通常比隐式转换更高效。
 
 类型转换发生的时机和方向可以通过以下类型转换矩阵总结：
 
 
-「DataType.compareWithConversion 类型转换矩阵」 是 `DataType.compareWithConversion` 的类型转换矩阵，哪两种类型能直接比、哪两种要先转。
+「DataType.compareWithConversion 类型转换矩阵」 是 `DataType.compareWithConversion` 的类型转换矩阵。哪两种类型能直接比、哪两种要先转。
 
 
 该图总结了 H2 隐式类型转换的所有组合。核心原则：比较操作中类型不匹配时，优先级较低的类型向优先级较高的类型转换（数值优先级：INTEGER < BIGINT < DECIMAL < DOUBLE）。字符串和数字的比较是隐式转换中最常见的场景——字符串 '123' 被解析为数字 123 后参与比较。需要注意的是，
-对索引列应用隐式类型转换可能导致索引失效：例如 `WHERE varchar_col = 123` 实际执行的是 `WHERE CAST(varchar_col AS INTEGER) = 123`，CAST 函数阻止了索引的使用。最佳实践是保证查询中的字面量类型与列定义类型一致，避免隐式转换。
+对索引列应用隐式类型转换可能导致索引失效：例如 `WHERE varchar_col = 123` 实际执行的是 `WHERE CAST(varchar_col AS INTEGER) = 123`。CAST 函数阻止了索引的使用。最佳实践是保证查询中的字面量类型与列定义类型一致，避免隐式转换。
 
 ## 7.7 本章小结
 
@@ -4062,7 +4062,7 @@ DATE 提升为 TIMESTAMP。这些转换规则确保了跨类型比较的正确�
 - **Command 框架**：统一的执行抽象，屏蔽 SELECT/INSERT/UPDATE/DELETE 的差异。
 - **表达式求值**：多态分发与短路求值决定每一行如何算出结果。
 
-这条链路是第 8 章的前提：先看清 SQL 如何被解析和执行，才谈得上理解优化器如何选择计划。
+这条链路是第 8 章的前提：先看清 SQL 如何被解析和执行。才谈得上理解优化器如何选择计划。
 
 ## 7.8 常见误区
 
