@@ -29,7 +29,9 @@ class CutTest(unittest.TestCase):
 
     def test_a_colon_is_not_a_cut(self):
         """`comprehension` reads 「：」 as a definition marker, so a cut there loses it."""
-        sentence = "三类存储各不相同：日志型按追加写，页面型按页写，内存型不落盘，代价模型只读不改。"
+        sentence = (
+            "三类存储各不相同：日志型按追加写，页面型按页写，内存型不落盘，代价模型只读不改。"
+        )
         offset = SPLIT.best_cut(sentence, [])
         self.assertGreater(offset, 0)
         self.assertNotEqual(sentence[offset], "：")
@@ -39,7 +41,9 @@ class CutTest(unittest.TestCase):
 
     def test_a_declared_term_is_not_cut_in_two(self):
         term = "待优化的过滤器数组"
-        sentence = f"{term}，条件树反复改写，代价模型只读不改，索引选择按可用项排序，整体逻辑清楚明白。"
+        sentence = (
+            f"{term}，条件树反复改写，代价模型只读不改，索引选择按可用项排序，整体逻辑清楚明白。"
+        )
         offset = SPLIT.best_cut(sentence, [term])
         self.assertGreater(offset, len(term))
 

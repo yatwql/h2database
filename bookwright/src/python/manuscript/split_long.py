@@ -175,7 +175,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="在子句边界上切开长句，只把分句标点改成句号")
     parser.add_argument("--write", action="store_true", help="write the cuts, not just report")
     parser.add_argument("--chapter", default="", help="one manuscript file, by path or name")
-    parser.add_argument("--max-chars", type=int, default=DEFAULT_MAX, help="cut sentences longer than this")
+    parser.add_argument(
+        "--max-chars", type=int, default=DEFAULT_MAX, help="cut sentences longer than this"
+    )
     args = parser.parse_args(argv)
 
     total = 0
