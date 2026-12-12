@@ -123,6 +123,7 @@
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `src/python/manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
 | `src/python/manuscript/split_long.py` | 拆长句：按段落合并后在子句边界把「，」「、」「；」改成句号，冒号不切，每条只改一个字 |
+| `src/python/core/commit_domain.py` | 一次提交只落在一个域里：按暂存路径判工具链代码／测试／配置／文档、书籍、基础设施六个域，跨域即拒绝（`pre-commit` 调用，秒级） |
 | `src/python/audit/judgement_map.py` | 判据读物表：各门禁的 `READS` 声明汇成 `technical.md` §4.5 的表，缺声明或表过时即红 |
 | `run-long.sh` / `.ps1` | 长命令后台化：`start <标签> -- <命令>` 起一个带日志与 pid 的步骤，`status` 读结论、`stop` 收人 |
 | `check.sh` / `check.ps1` | 档位入口：`check.sh p0\|p1\|p2`（也接受 fast/full/release），其余参数透传 |

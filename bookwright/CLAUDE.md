@@ -136,17 +136,13 @@
 
 ## 提交按域拆开
 
-一条提交只落在一个域里，提交信息的首行末尾点名域：
+一次提交只落在一个域里：工具链代码（`src/python/`、`scripts/`、`.githooks/`）、工具链测试（`src/test/`）、
+工具链配置（`data/config/`、`data/language/`、`data/templates/`、`lib/_defaults/`）、工具链文档（`docs/`、
+`README.md`、本文件）、书籍（`books/<书标识>/`）、基础设施（`.github/`、依赖清单）。
+`core/commit_domain.py` 在 `pre-commit` 里按暂存路径判，跨域即拒绝；变更日志与文件夹地图随任何域同行。
 
-| 域 | 路径 |
-| --- | --- |
-| 工具链代码与测试 | `src/python/`、`src/test/` |
-| 工具链文档 | `docs/`、`README.md`、本文件 |
-| 书籍内容与配置 | `books/<书标识>/`（手稿、`meta/book.toml`、`baselines/`、书自己的流程文件） |
-| 共享配置 | `data/config/`、`data/language/`、`data/templates/` |
-
-书籍域永远单独成条：改稿、重记这本书的基线、改这本书的流程，都不与工具链改动混在同一次提交里——
-这样 `git log` 里能一眼看出哪些提交动的是书，回滚与追责也落在同一个范围上。
+**每个域跑哪一档、能跳过什么，唯一权威是 `docs/managements/testplan.md` §1.3**——本文件只留这一条规则。
+书籍域永远单独成条：改稿、重记这本书的基线、改这本书的流程，都不与工具链改动混在同一次提交里。
 
 ## 分支与版本
 

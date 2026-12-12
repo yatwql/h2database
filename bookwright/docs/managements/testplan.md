@@ -62,6 +62,27 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | 测试代码 | `src/test/` | 只跑改动涉及的测试模块 | 秒级 |
 | 混合 / 基础设施 | 其余（`.github/`、`scripts/`、依赖） | p1（全部门禁 + 单元套件） | ~70s |
 
+### 1.3 按域的质量控制
+
+一次提交只落在一个域里（`core/commit_domain.py` 在 `pre-commit` 里判，只看暂存路径），
+每个域跑自己的那一档，不替别的域付钱：
+
+| 域 | 路径 | 提交前必跑 | 不必跑 | 量级 |
+| --- | --- | --- | --- | --- |
+| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `make.py check --category toolchain`（lint、结构、契约、版本、文档漂移）；改动模块对应的测试模块 | 内容门禁、成书产物 | ~7s 门禁 + 相关测试 |
+| 工具链测试 | `src/test/` | 改动的测试模块 + `test_meta_taxonomy`（新套件要登记） | 结构门禁全集 | 秒级 |
+| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `config_schema`、`style_schema`，加一条「这个阈值仍生效」的读数复核 | 内容门禁全集 | 十秒级 |
+| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `doc_drift`、`traces`、`doc_archive`、`plan_coverage`、`judgement_map` | 代码与测试、内容门禁 | 秒级 |
+| 书籍 | `books/<书标识>/` | 这本书自己的入口：`scripts/check-book.sh`；改稿过程中先跑四问（顺序见 `meta/content-process.md`） | 工具链门禁 | 四问十几秒、全集数分钟 |
+| 基础设施 | `.github/`、依赖清单 | p1 | 内容门禁 | ~100s |
+
+三条纪律把这张表变成省时间的：
+
+1. **跨域就拆提交**，`pre-commit` 直接拒绝——不是提醒，是拦住，因为混提交之后每个档都得跑满。
+2. **同一 `HEAD`、干净工作区、窗口内已通过的步骤会被复用**（`check_runner` 的复用），
+   所以改一个域只跑一次，已绿的步骤不会被重复跑。
+3. **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令，整套重跑不给新信息。
+
 判据取向：**跑这份 diff 能弄坏的最宽一档，不多跑一档**；认不出或混了就退回 p1——
 几分钟门禁远比猜错工具链便宜。分类只有一处（`check_runner.auto_mode()`），本地钩子与 CI 共用。
 
