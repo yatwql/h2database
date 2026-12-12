@@ -7,7 +7,11 @@
 > 以封面所示版本为准。
 >
 
-**分析期间的时间窗口**：上表那句「撰写期间」在版本轴上的位置，就是封面「源代码信息」表里的版本与它之前的小版本之间——两个表加起来是本章需要交代的全部差异。其中影响本书叙述的关键变更包括：MVStore 核心层的 `panicException AtomicReference` 引入、`closeStore` 序列重构、`commit` 防重入逻辑、`MVMap.operate` 简化、`tryLock` CPU 退避策略、FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改造、`CommitDecisionMaker` 引入、`VersionedBitSet` 重写、`VersionedValue` 序列化格式变更等。
+**分析期间的时间窗口**：上表那句「撰写期间」在版本轴上的位置，
+就是封面「源代码信息」表里的版本与它之前的小版本之间——两个表加起来是本章需要交代的全部差异。其中影响本书叙述的关键变更包括：MVStore 核心层的 `panicException AtomicReference` 引入、
+`closeStore` 序列重构、`commit` 防重入逻辑、`MVMap.operate` 简化、`tryLock` CPU 退避策略、
+FileStore 流水线重构；事务子系统的 `TransactionStore` 状态机改造、`CommitDecisionMaker` 引入、
+`VersionedBitSet` 重写、`VersionedValue` 序列化格式变更等。
 
 > 本附录不复述算法本体——算法描述以正文为准；本附录仅给出与正文叙述相关的"实现差异点"。
 > 对应源文件索引见正文 §9 与 §10 各节的源文件表格。
