@@ -265,9 +265,12 @@ STEPS: list[Step] = [
     ("epub_check", "render/epubcheck.py", (), "deliver"),
     ("archive_release", "manuscript/archive.py", ("--kind", "all"), "deliver"),
     ("print_pdf", "render/print_pdf.py", ("--skip-html",), "print"),
+    ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
+    # The record and its freshness check come last in both groups: the step order here is
+    # what a run follows, so a record written before the print PDF, or a freshness check
+    # that runs before the record, silently judges a state nobody ships.
     ("artifact_manifest", "render/artifact_manifest.py", ("--write",), "deliver"),
     ("artifact_freshness", "render/artifact_manifest.py", ("--check",), "deliver"),
-    ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
 ]
 
 # What a step is responsible for: the toolchain's own health, the book's content, or the
@@ -328,7 +331,13 @@ GROUPS = {
     ),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by
-    "print": ("print_pdf", "verify_print", "artifact_manifest"),
+    "print": (
+        "print_pdf",
+        "verify_print",
+        "artifact_manifest",
+        # 印刷版也是一份产物：记录写完、并且判过「记录与磁盘一致」，这一轮才算收口
+        "artifact_freshness",
+    ),
 }
 GROUPS["check"] = GROUPS["verify"]
 GROUPS["test"] = ("unittest",)
