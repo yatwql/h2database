@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 64`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
+> **编号源**：`plan-next = 68`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-67，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P1 1 项（**plan-64**）、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -27,9 +27,67 @@
 
 入选标准：不做就让门禁或文档事实失去意义。
 
+#### `plan-64` 覆盖率欠账：本次新增模块与四个只有 CLI 的工具
+**状态**：待办。
+
+**现状**：`make.py cover` 判红，18 个文件低于 per-file 门槛（90%，容差 2.5）。两类成因：① 本次新增的 6 个模块
+（`manuscript/wrap_lines.py` 41%、`lib/_changes.py` 52%、`audit/judgement_map.py` 56%、`render/artifact_manifest.py` 61%、
+`core/commit_domain.py` 67%、`manuscript/split_long.py` 68%）有用例但 `main()`/CLI 分支没测；② 四个工具的判定逻辑写在 `main()` 里
+（`audit/pdf_part_scale.py` 13%、`figure_facts.py` 14%、`figure_members.py` 23%、`manuscript/fence_ids.py` 28%），只有端到端测试。
+
+**动作**：① 新增模块每个补 3–5 条纯函数用例（不启子进程），优先补 `if/else` 的另一侧；② 四个工具把判定逻辑提成纯函数，
+`main()` 只留参数与打印，再补「判红／判绿」各一条。
+
+**验收**：这 10 个文件各自 ≥ 门槛；`make.py cover` 不再对它们报 FAIL。
+
+**前置**：无。
+
+**事实位**：`docs/plan/coverage-debt/`；现有用例在 `src/test/test_manuscript_wrap_lines.py`、`test_manuscript_split_long.py`、
+`test_audit_judgement_map.py`、`test_render_artifact_manifest.py`、`test_core_commit_domain.py`。
+
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
+
+#### `plan-65` 覆盖率机制：新文件门槛与分母口径
+**状态**：待办。
+
+**现状**：门槛只在 `make.py cover` 里整体判，新文件可以带着低覆盖合入；`main()` 与 `if __name__ == "__main__"` 的语句计入分母，
+工具类模块因此长期低分（本次 18 个 FAIL 里过半属于这一类）。
+
+**动作**：① 提交门禁对**改动文件**跑 `cover --only <files>`；② 分母排除 `main()` 与 `__main__` 块，让门槛量「可判定的逻辑」。
+
+**验收**：改到 `src/python/**` 的提交会跑该文件覆盖率；排除 CLI 后重测，属「只有 CLI 没测」的几个转为 PASS。
+
+**前置**：plan-64 落地后重测一次，作为排除 CLI 前后的对照。
+
+**事实位**：`docs/plan/coverage-mechanism/`；`src/python/make.py` 的 `cover` 模式、`src/python/lib/_coverage.py`、`testplan.md` §1.2。
+
+#### `plan-66` 函数长度棘轮
+**状态**：待办。
+
+**现状**：56 个函数超过 60 行的提醒线（最长 `audit/book_quality.py` 的 `failures` 80 行）；提醒不阻塞，因此只增不减。
+
+**动作**：按文件记录「超过 60 行的函数个数」写进 `baselines/`，与其它棘轮同法只许降，报告点名增长的文件。
+
+**验收**：`make.py check` 能报出「某文件超长函数变多」；现有 56 个记为初值，之后只降不升。
+
+**前置**：无。
+
+**事实位**：`docs/plan/function-length/`；`src/python/audit/file_length.py`、`toolchain.function_length_warn`。
+
+#### `plan-67` 章级 KPI 台账
+**状态**：待办。
+
+**现状**：每章的坐标密度、图/千行、练习数、术语首现定义率、均句散落在 5 个读数里，没有一章一行的总表，看不出哪章最薄。
+
+**动作**：由现有读数聚合出一张按章一行的表（坐标/千行、图/千行、练习数、术语首现定义率、均句），逐列标注来源命令。
+
+**验收**：表一次列出全部章；某章某项明显偏低时一眼可见。
+
+**前置**：无（书籍侧实施排在工具链覆盖率之后）。
+
+**事实位**：`docs/plan/chapter-kpi/`；`src/python/audit/compare.py`、`lib/metrics.py`。
 
 ### P3 — 预期实施，有空时安排
 
