@@ -9,15 +9,14 @@
 
 ## [0.9-dev]
 
-- **每个域跑自己的那一档**：`testplan.md` §1.3 给出域 × 路径 × 必跑 × 可跳过 × 量级的矩阵——改工具链代码只跑 toolchain 档与相关测试，改文档只跑文档四项，改一本书只跑这本书的入口；跨域提交由 `pre-commit` 拦住，免得每个域都跑满。
-- **一次提交只落在一个域里**：`core/commit_domain.py` 把暂存路径映射到六个域（工具链代码／测试／配置／文档、书籍、基础设施），跨两个域即拒绝，`pre-commit` 先跑它（秒级，只看路径）；变更日志与文件夹地图随任何域同行。起因是一次改动同时动了工具链与手稿，`git log` 里分不出哪些提交是书，回滚也连坐。
-- **判据读什么，有了机器可查的一张表**：八条判正文的门禁在模块顶部声明 `READS`（按行／按段落／按句子，哪些字符是标记，记录值基线，重记写入器），`audit/judgement_map.py` 把它们汇成 `technical.md` §4.5 的表并进 `make.py check`——表由代码生成，缺声明或表过时即红。
-- **内容改动的顺序写进文档**：先跑 `scripts/check-content-edit.sh` 的四问（秒级），全绿再跑内容门禁全集；折行与拆句一律走工具（`wrap_lines`／`split_long`），工具写完自己也打印这一行；回归改原文，只有口径变了才重记基线（plan-62）。
-- **书籍内容的流程归书自己**：新书由 `bookctl new` 生成 `<书>/meta/content-process.md`，写明这本书先跑哪几步、
-- **长句由工具拆**：`manuscript/split_long.py` 按段落合并（判据就是这么读的）、在子句边界把「，」「、」「；」改成句号，每条只改一个字；冒号不作切点（`comprehension` 认它是定义标记），术语首现句与列表项不动。全书拆 621 句：均句 47.4 → 44.5（阈值 45）、长句比 20.9% → 16.2%、超长正文行 336 → 31，`book_quality` 全部达标。
-- **基线陈旧有了判据**：`lib/_baseline.drift()` 比一次「记录值 vs 实测」，偏离超过 `[toolchain] baseline_drift_pct`（默认 20%）就点名复核；`prose_quality`、`code_density`、`comprehension` 三个按章记记录值的棘轮都已接线，只提示不判红——记录值是评审结论，重记仍走 `--update-baseline`。起因是棘轮只看得见「涨过记录」，记录值远高于实测时一行不打印，陈旧与守住长得一样（rf-343）。
-- **评分默认档随取句口径偏移**：`lib/_defaults/style.json` 的 `long_ratio_good`／`long_ratio_bad` 由 8／30 改为 9／31，新书出厂锚点与今天的读数口径对齐（书自己的 `data/config/style.json` 已先改）。
-- **取句不再对折行敏感**：句子读取从 `lib/_mdutil.py` 分出 `lib/_sentences.py`（边界、散文归约、折行接回一处），`prose_sentences()` 先把段内折行接回去再切句（断点两侧都是 ASCII 单词字符时留一个空格，其余断点直接相接），`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose` 三处取句统一走它；列表项的句末符改按合并后的段落补一次，不再逐物理行补。同一章原稿与「只插换行、不改一个字符」的版本因此给出同一读数（ch8 句数 397、长句比 9.1%，改前是 417/8.2 与 421/7.6）。逐章长句比按新口径重记 `baselines/prose_chapters.json`，`data/config/style.json [prose]` 的 `long_ratio_good`／`long_ratio_bad` 随口径偏移 +1.1 改为 9／31，同一份稿子综合分 80.1（达标）。
+- **提交按域拆开**：`core/commit_domain.py` 把暂存路径映射到六个域（工具链代码／测试／配置／文档、书籍、基础设施），`pre-commit` 跨域即拒绝；`changelog.md` 与 `folder.md` 随任何域同行。
+- **每个域跑自己的那一档**：`docs/managements/testplan.md` §1.3 是域 × 路径 × 必跑 × 可跳过 × 量级的唯一权威。
+- **判据读物表**：八条判正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`，缺声明或表过时即红。
+- **书籍内容的流程归书**：`bookctl new` 生成 `<书>/meta/content-process.md`（模板在 `lib/_defaults/`），这本书先跑哪几步由它自己写。
+- **内容改写的两个工具**：`manuscript/wrap_lines.py` 折行（只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注）、`manuscript/split_long.py` 拆长句（子句边界改句号，冒号不切），写完都提示先跑 `scripts/check-content-edit.sh`。
+- **取句与折行解耦**：句子读取在 `lib/_sentences.py`，`prose_sentences()` 先把段内折行接回去再切句，折行不动任何读数；`baselines/prose_chapters.json` 按新口径记录，`[prose]` 的 `long_ratio_good`／`long_ratio_bad` 为 9／31（`lib/_defaults/style.json` 同）。
+- **基线陈旧有判据**：`lib/_baseline.drift()` 比「记录值 vs 实测」，偏离超过 `[toolchain] baseline_drift_pct`（默认 20）即打印「复核：」，不判红；`prose_quality`、`code_density`、`comprehension` 已接线。
+- **手稿读数**：正文超长行 31（阈值 40 内，余下为列表项）、均句 44.5（阈值 45）、长句比 16.2%，`book_quality` 全部达标、`prose_quality` 综合 83.5。
 - HTML 渲染器改为**一段一个 `<p>`**：原先每个非空正文行各成一段，手稿是硬折行的，成书里每处折行都变成 0.8em 的段落距；段落边界取 `_mdutil.prose_paragraphs()`，行内标记拆到 `render/inline_md.py` 守住模块行数预算。
 - **章长判据改由书声明**：`book.toml [quality] chapter_lines` 按非空行给区间（未声明才退回 `style.json` 的默认值并在报文里写明），另叠一条增速棘轮，相对 `baselines/chapter-lines.json` 的记录值只许长 10%——定宽区间挡腰斩与暴涨，棘轮挡「还在界内但缓慢变胖」。
 - 手稿的**正文超长行**（>160 字）仍是 336 条：折行一度把它压到 25 条，但折行会顶到文风判据的逐章长句比棘轮，成因未定前已撤回（成因与修法见下条）；重做折行之前手稿不动。
