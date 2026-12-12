@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项，全在 H2 表：**rf-186**（本机缺 java 与 epubcheck）、**rf-355**（测试重建生产产物）。
+在办 1 项，在 H2 表：**rf-186**（本机缺 java 与 epubcheck 运行时）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,7 +46,6 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-355 | **测试会重建生产产物**：一次 `p0` 跑完，`dist/` 的合并稿与 HTML 的 mtime 从 21:29 跳到 21:36（晚于交付记录），内容是字节相同的确定性重建，所以数字没漂，但 mtime 变了；这也正是之前那次 `p0` 判红的真实原因（守卫报 `rewritten dist/…md`、`…html`），我先前把它归因于「并发跑了两份 p0」是错的 | 找出重写生产 `dist/` 的那条用例并让它落到 fixture 沙箱；守卫按内容而非 mtime 判定，或让重建只在沙箱里发生 | 读数：`dist/*.md`、`*.html` 21:36:41，`artifacts.json` 21:29:05，字节数与记录一致 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
@@ -70,6 +69,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-355 | **测试会重建生产产物**：一次 `p0` 跑完，`dist/` 的合并稿与 HTML 的 mtime 从 21:29 跳到 21:36（晚于交付记录），内容是字节相同的确定性重建，所以数字没漂，但 mtime 变了；这也正是之前那次 `p0` 判红的真实原因（守卫报 `rewritten dist/…md`、`…html`），我先前把它归因于「并发跑了两份 p0」是错的 | 找出重写生产 `dist/` 的那条用例并让它落到 fixture 沙箱；守卫按内容而非 mtime 判定，或让重建只在沙箱里发生 | 已核销（误判）· 复现两次都不成立：整套 `check.sh p0` 跑完 `dist/*.md`、`*.html` 的 mtime 不变；把 470+ 个测试文件分成六块逐块跑，六块全部干净。21:36 那次重建是**另一个进程**（同一时段的一次交付/构建）写的，不是测试写的；最早那次 `p0` 判红则是守卫的会话快照期间被那个进程改了内容。本条最初把它记成「测试重建生产产物」，是我在没有复现的情况下下的结论，记录在此以免再被引用。 |
 | rf-354 | **`os.path.relpath` 在 Windows 上跨盘抛 `ValueError`**：`check_runner` 有五处把路径折成「相对检出」，而 Windows 上 `D:` 相对 `C:` 无法相对化，于是日志/报告那一行直接崩溃（CI 里 `test_two_runs_of_a_day_share_one_journal` 就是这样红的） | 统一走 `repo_relative()`：能相对就相对，跨盘返回自身并统一分隔符 | 已修复／已核销 · `check_runner.repo_relative()`：能相对就相对，跨盘（Windows `D:` 相对 `C:`）返回自身并统一分隔符；五处调用点全部改走它。同时把三处「平台无关」的单测钉到 POSIX 口径（显式 `windows=False`），`_proc` 的两条进程组用例在 Windows 上带理由跳过。用例 `RepoRelativeTest` 两条。 |
 | rf-353 | **交付的鲜度判据跑在印刷版之前**：`artifact_freshness` 排在 deliver 组末尾（实测 21:02:36），而 `print_pdf` 与 `verify_print` 在 21:04:06／21:04:21 才跑；印刷版重建之后没有任何一步再核「记录与磁盘一致」，一次坏的印刷版会被记录进 `artifacts.json` 并通过 | 把 `artifact_freshness` 也排进 print 组末尾（写完记录再判），或让 `deliver_all` 在最后一步统一判一次 | 已修复／已核销 · 真正的原因是执行顺序取自 `STEPS` 的声明次序，`GROUPS` 里的元组只决定「谁属于这一组」——改了两处 `GROUPS` 元组并不改运行次序。现在 `STEPS` 里排成 `print_pdf → verify_print → artifact_manifest → artifact_freshness`，`deliver` 组同理以 `artifact_manifest → artifact_freshness` 收尾；解析出的实际顺序已核（deliver 八步、print 四步）。用例 `test_toolchain_contract.DeliveryOrderCase::test_the_delivery_record_closes_every_group_that_writes_artifacts`：两组都以 `artifact_manifest`、`artifact_freshness` 结尾，且都在写入方之后——这条把 rf-351 与 rf-353 一起钉住。 |
 | rf-352 | **Windows 作业不跑测试，rf-193 的三条判据无人验**：`Windows wrappers` 只跑 `check.ps1 p0 --only "lint,fast-gates"`（7.85s 通过），pytest 从未在 Windows 上执行；`testplan.md` §1.4 把该作业当日志判据，于是「p0 不挂起」「命令行没有 -n」两条永远不被它证明 | 让 Windows 作业跑 `p0`（本身就是串行一个进程），或单列一条只跑测试的命令，§1.4 的判据与作业实际执行的内容对齐 | 已修复／已核销 · Windows 作业补三步：`tests_command()` 的命令行断言（必须没有 `-n`）、`test_lib_proc`／`test_lib_pdf_pages`／`test_check_runner_units` 三个平台敏感模块的 pytest、以及原有的 `p0 --only "lint,fast-gates"`。`testplan.md` §1.4 按作业实际执行的四步重写，并把「PDF 文本层串行」明确标为尚未覆盖（作业不构建产物）。下一步的判据是下一次运行 `Windows wrappers` 作业的日志。 |
