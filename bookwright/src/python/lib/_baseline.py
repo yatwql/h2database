@@ -122,6 +122,27 @@ def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list
     return over, shrunk
 
 
+def drift(measured: dict[str, float], recorded: dict[str, float], *, pct: float) -> list[str]:
+    """Recorded values today's reading has moved away from, past `pct` percent.
+
+    A ratchet answers one question — did a number rise past its record — and stays silent
+    about the opposite: a record the book has drifted far below. That silence is how a
+    stale baseline looks exactly like a held one, and the copies that go stale are the
+    ones nobody re-records (`comprehension.json` once sat many readings behind). This is
+    a prompt, never a verdict: a recorded value is a review decision, so the answer says
+    "look at this one", and re-recording stays something a person does with `--update-baseline`.
+    """
+    found: list[str] = []
+    for name, record in sorted(recorded.items()):
+        reading = measured.get(name)
+        if reading is None or not record:
+            continue
+        off = 100 * (float(reading) - float(record)) / float(record)
+        if abs(off) >= pct:
+            found.append(f"{name}: 记录 {record:g} → 实测 {reading:g}（{off:+.0f}%）")
+    return found
+
+
 def unrecorded(current: Iterable[str], recorded: Container[str]) -> list[str]:
     """Names `current` holds that `recorded` does not, in `current`'s own order.
 

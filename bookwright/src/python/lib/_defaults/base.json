@@ -1,72 +1,73 @@
 {
-  "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder. A default names no book and no language: `[sources].package_prefix` is empty, and `[sources].languages` is empty too — a book declares what it analyses.",
-  "paths": {
-    "snapshots": "data/snapshots",
-    "books": "books"
-  },
-  "sources": {
-    "package_prefix": "",
-    "languages": [],
-    "suffixes": {
-      "java": ".java",
-      "python": ".py",
-      "rust": ".rs",
-      "kotlin": ".kt",
-      "go": ".go",
-      "c": ".c"
-    }
-  },
-  "baselines": {
-    "ascii": "data/baselines/diagrams.json",
-    "captions": "data/baselines/captions.json",
-    "content_depth": "data/baselines/content-depth.json",
-    "content_volume": "data/baselines/content-volume.json",
-    "coverage": "data/baselines/coverage.json",
-    "editorial": "data/baselines/editorial.json",
-    "perf": "data/baselines/perf.json",
-    "readability_box": "data/baselines/readability.json",
-    "source_symbol": "data/baselines/source-symbols.json",
-    "style_rules": "data/baselines/style-rules.json",
-    "claims": "data/baselines/claims.json",
-    "comprehension": "data/baselines/comprehension.json"
-  },
-  "toolchain": {
-    "coverage_fail_under": 88,
-    "pdf_max_mb": 12,
-    "epub_max_mb": 10,
-    "ascii_max_cols": 100,
-    "pdf_page_width": 595,
-    "pdf_page_height": 842,
-    "pdf_page_tolerance": 2,
-    "pdf_leading_ratio_min": 1.15,
-    "pdf_leading_ratio_max": 1.75,
-    "pdf_type3_max": 50,
-    "pdf_shrink": true,
-    "content_floor_ratio": 0.95,
-    "pdf_page_ratio": 0.9,
-    "epub_size_ratio": 0.85,
-    "content_profile": "baseline",
-    "step_timeout_s": 900,
-    "test_timeout_s": 300,
-    "coverage_file_tolerance": 2.5,
-    "coverage_min_per_file": 72,
-    "diagram_form": "ascii",
-    "pdf_part_scale_min": 0.95
-  },
-  "logging": {
-    "level": "INFO",
-    "dir": "logs",
-    "retention_days": 14
-  },
-  "archive": {
-    "dir": "data/archive",
-    "retention_days": 45
-  },
-  "tmp": {
-    "retention_days": 45
-  },
-  "reports": {
-    "dir": "test-reports",
-    "retention_days": 30
+ "_note": "Infrastructure: where the source tree lives, where snapshots go, toolchain budgets. The state and baseline directories are `book.toml [paths]` keys — they belong to the book's own layout — and `base.json [paths]` is only read for the snapshots folder. A default names no book and no language: `[sources].package_prefix` is empty, and `[sources].languages` is empty too — a book declares what it analyses.",
+ "paths": {
+  "snapshots": "data/snapshots",
+  "books": "books"
+ },
+ "sources": {
+  "package_prefix": "",
+  "languages": [],
+  "suffixes": {
+   "java": ".java",
+   "python": ".py",
+   "rust": ".rs",
+   "kotlin": ".kt",
+   "go": ".go",
+   "c": ".c"
   }
+ },
+ "baselines": {
+  "ascii": "data/baselines/diagrams.json",
+  "captions": "data/baselines/captions.json",
+  "content_depth": "data/baselines/content-depth.json",
+  "content_volume": "data/baselines/content-volume.json",
+  "coverage": "data/baselines/coverage.json",
+  "editorial": "data/baselines/editorial.json",
+  "perf": "data/baselines/perf.json",
+  "readability_box": "data/baselines/readability.json",
+  "source_symbol": "data/baselines/source-symbols.json",
+  "style_rules": "data/baselines/style-rules.json",
+  "claims": "data/baselines/claims.json",
+  "comprehension": "data/baselines/comprehension.json"
+ },
+ "toolchain": {
+  "coverage_fail_under": 88,
+  "pdf_max_mb": 12,
+  "epub_max_mb": 10,
+  "ascii_max_cols": 100,
+  "pdf_page_width": 595,
+  "pdf_page_height": 842,
+  "pdf_page_tolerance": 2,
+  "pdf_leading_ratio_min": 1.15,
+  "pdf_leading_ratio_max": 1.75,
+  "pdf_type3_max": 50,
+  "pdf_shrink": true,
+  "content_floor_ratio": 0.95,
+  "pdf_page_ratio": 0.9,
+  "epub_size_ratio": 0.85,
+  "content_profile": "baseline",
+  "step_timeout_s": 900,
+  "test_timeout_s": 300,
+  "coverage_file_tolerance": 2.5,
+  "coverage_min_per_file": 72,
+  "diagram_form": "ascii",
+  "pdf_part_scale_min": 0.95,
+  "baseline_drift_pct": 20
+ },
+ "logging": {
+  "level": "INFO",
+  "dir": "logs",
+  "retention_days": 14
+ },
+ "archive": {
+  "dir": "data/archive",
+  "retention_days": 45
+ },
+ "tmp": {
+  "retention_days": 45
+ },
+ "reports": {
+  "dir": "test-reports",
+  "retention_days": 30
+ }
 }

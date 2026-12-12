@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **基线陈旧有了判据**：`lib/_baseline.drift()` 比一次「记录值 vs 实测」，偏离超过 `[toolchain] baseline_drift_pct`（默认 20%）就点名复核；`prose_quality` 已接线（逐章长句比），只提示不判红——记录值是评审结论，重记仍走 `--update-baseline`。起因是棘轮只看得见「涨过记录」，记录值远高于实测时一行不打印，陈旧与守住长得一样（rf-343）。
+- **评分默认档随取句口径偏移**：`lib/_defaults/style.json` 的 `long_ratio_good`／`long_ratio_bad` 由 8／30 改为 9／31，新书出厂锚点与今天的读数口径对齐（书自己的 `data/config/style.json` 已先改）。
 - **取句不再对折行敏感**：句子读取从 `lib/_mdutil.py` 分出 `lib/_sentences.py`（边界、散文归约、折行接回一处），`prose_sentences()` 先把段内折行接回去再切句（断点两侧都是 ASCII 单词字符时留一个空格，其余断点直接相接），`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose` 三处取句统一走它；列表项的句末符改按合并后的段落补一次，不再逐物理行补。同一章原稿与「只插换行、不改一个字符」的版本因此给出同一读数（ch8 句数 397、长句比 9.1%，改前是 417/8.2 与 421/7.6）。逐章长句比按新口径重记 `baselines/prose_chapters.json`，`data/config/style.json [prose]` 的 `long_ratio_good`／`long_ratio_bad` 随口径偏移 +1.1 改为 9／31，同一份稿子综合分 80.1（达标）。
 - HTML 渲染器改为**一段一个 `<p>`**：原先每个非空正文行各成一段，手稿是硬折行的，成书里每处折行都变成 0.8em 的段落距；段落边界取 `_mdutil.prose_paragraphs()`，行内标记拆到 `render/inline_md.py` 守住模块行数预算。
 - **章长判据改由书声明**：`book.toml [quality] chapter_lines` 按非空行给区间（未声明才退回 `style.json` 的默认值并在报文里写明），另叠一条增速棘轮，相对 `baselines/chapter-lines.json` 的记录值只许长 10%——定宽区间挡腰斩与暴涨，棘轮挡「还在界内但缓慢变胖」。

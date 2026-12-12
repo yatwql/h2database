@@ -109,6 +109,34 @@ class ProseUnrecordedTest(FixtureCase):
         self.assertIn("未记录：", buffer.getvalue())
 
 
+class ProseDriftTest(unittest.TestCase):
+    """A record the reading has left far behind is named, not silently held."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(BOOK_ROOT, "prose_quality")
+
+    def test_a_stale_record_is_printed_with_both_numbers(self):
+        report = {"per_file": {"ch1-test.md": {"long_sentence_ratio": 5.0}}}
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "recorded_ratios", return_value={"ch1-test.md": 50.0}),
+            redirect_stdout(buffer),
+        ):
+            self.mod.note_drift(report)
+        self.assertIn("复核：", buffer.getvalue())
+        self.assertIn("ch1-test.md", buffer.getvalue())
+
+    def test_a_record_in_step_with_the_reading_says_nothing(self):
+        report = {"per_file": {"ch1-test.md": {"long_sentence_ratio": 50.0}}}
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "recorded_ratios", return_value={"ch1-test.md": 51.0}),
+            redirect_stdout(buffer),
+        ):
+            self.mod.note_drift(report)
+        self.assertEqual(buffer.getvalue(), "")
+
+
 class ProseLongSentenceThresholdTest(FixtureCase):
     """The length that makes a sentence long is configured, not compiled in."""
 

@@ -357,6 +357,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | `provenance_omit_ratio_max` | `1.5` | `figure_provenance --propose` 的第一道否决：`省略：` 成员数超过图上点名数的这个倍数就不算候选 | 调大等于接受「一条出处什么也没说」的区间；与下一项一起调 |
 | `provenance_span_stretch_max` | `10` | `--propose` 的第二道否决：外壳宽度超过被点名数量的这个倍数就不算候选（防止整文件区间） | 同上；两项任一命中都退回 `示意：` |
 | `long_line_chars` | `160` | 手稿里多长的一行算「超长行」（`audit/book_quality.py` 的读数按它计数） | 换字号或版心宽度后重调；改小会把表格行也算进来 |
+| `baseline_drift_pct` | `20` | 记录值与实测相差多少百分比时，`audit/prose_quality.py` 在报告里点名「复核」 | 只提示不判红：记录值是评审结论，重记仍要人跑 `--update-baseline` |
 | `long_sentence_chars` | `60` | 多长的一句算「长句」（`audit/prose_quality.py` 的长句比按它计数） | 英文书要比中文书宽松；与 `[prose] long_ratio_good/_bad` 的评分档位配套看 |
 | `thin_section_chars` | `200` | h2/h3 小节**自身的正文**多短算「单薄」（`lib/metrics.py` 的 `thin_sections` 读数；`audit/compare.py` 的两版对比表按它印出数字） | 换版心宽度或章节粒度后重调；调大只改判定，不改读数口径——列表、表格、围栏都不计进小节正文 |
 | `step_timeout_s` | `900` | `make.py` 单个步骤的超时 | 写死字面量会被 `check_architecture` 的 `WAIT` 判据拦住 |

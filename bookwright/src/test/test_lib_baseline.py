@@ -182,5 +182,27 @@ class UnrecordedTest(unittest.TestCase):
         self.assertEqual(_baseline.unrecorded([], {"a"}), [])
 
 
+class DriftTest(unittest.TestCase):
+    """`drift` names a record the reading has left behind, either way, past the knob."""
+
+    def test_a_reading_far_below_its_record_is_named(self):
+        found = _baseline.drift({"a": 10.0}, {"a": 20.0}, pct=20)
+        self.assertEqual(len(found), 1)
+        self.assertIn("记录 20", found[0])
+        self.assertIn("实测 10", found[0])
+
+    def test_a_reading_far_above_its_record_is_named_too(self):
+        self.assertEqual(len(_baseline.drift({"a": 30.0}, {"a": 20.0}, pct=20)), 1)
+
+    def test_a_reading_within_the_knob_says_nothing(self):
+        self.assertEqual(_baseline.drift({"a": 21.0}, {"a": 20.0}, pct=20), [])
+
+    def test_a_chapter_with_no_record_is_not_a_drift(self):
+        self.assertEqual(_baseline.drift({"b": 99.0}, {"a": 20.0}, pct=20), [])
+
+    def test_a_record_of_zero_is_skipped_rather_than_divided(self):
+        self.assertEqual(_baseline.drift({"a": 5.0}, {"a": 0.0}, pct=20), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 343`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 344`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 3 项，全在 H2 表：**rf-313** 内容侧（折行可以重做，判据已不再对折行敏感）；**rf-193**、**rf-186** 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
+在办 4 项，全在 H2 表：**rf-313** 内容侧（折行已完成，超长行 31；均句仍高于阈值）、**rf-343**（基线陈旧无判据）；**rf-193**、**rf-186** 暂不排期（缺外部条件：一台 Windows runner、本机的 java 运行时）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -48,7 +48,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | rf-193 | **xdist 在 Windows runner 上死锁，原因未定**：`check.ps1 p0` 在 `windows-latest` 上并行跑，打完第一行日志后 30 分钟零输出、被 `timeout-minutes` 取消；串行执行同一套用例可通过 | 候选修法已落地：`lib/_parallel.page_workers()` 在 `PYTEST_XDIST_WORKER` 存在时返回 1，分片进程内部不再派生进程池；待验的是 Windows 上 `-n 2` 跑完整套不再挂起。重点怀疑嵌套进程池——`lib/pdf_pages.py` 在 worker 里再开 `ProcessPoolExecutor`，而 `lib/_proc.py` 的 `start_new_session` 与 `os.killpg` 是 POSIX-only | `check.ps1 p0` 在 `windows-latest` 上的日志；`page_workers()` 的现有用例（`test_lib_pdf_pages` 的 `XdistWorkerTest` 两条）仍绿 | 待处理 |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 | rf-313 | **「文档质量 28/100」量的是手稿，不是 docs**：`scorecard.content_score` 跑 `audit/book_quality.py`，扣分项是手稿均句 47.4 字（阈值 45）与长行 347 处（阈值 40） | 先把判据量对东西，再改稿 | 进行中 · 判据侧三项已落地（密度每千字符、超长行只数正文、`content_depth` 按段落读 + `book_quality` 句池不认围栏外缩进代码块）。内容侧的折行**现在可以重做**：折行撞到文风判据那条已由 rf-342 定因并修好（取句改读合并后的段落，折行不动读数），手稿仍停在折行前：超长行 336（阈值 40）、均句 50.5（合并读法下的读数）。`prose_quality` 达标、其余内容门禁全绿。 |
-
+| rf-343 | **没有判据比对基线记录值与实测，陈旧只能靠人偶然发现**：棘轮只问「有没有涨过记录」，所以记录值远高于实测时一行不打印，陈旧与守住长得一模一样。`comprehension.json` 就这么停在很早以前（rf-329 靠一次重记才发现）；96 小时内已有 7 份基线被重记、两次章节拆分，同类沉默还会再次发生 | 在记录值类基线上比一次实测：偏离超过 `[toolchain] baseline_drift_pct` 就点名「复核」，不判红（记录值是评审结论） | `lib/_baseline.drift()` 纯函数 + `prose_quality.note_drift()` 接线（逐章长句比先做，其余 ratchet 同法可加）；配置项登记在 `config-schema.json`；用例 `test_lib_baseline.DriftTest` 五条、`test_audit_prose_quality.ProseDriftTest` 两条 | `lib/_baseline.drift()` 是纯函数（读两本字典，无路径、无书），`prose_quality.note_drift()` 逐章接线：偏离超过 `[toolchain] baseline_drift_pct`（默认 20）就打一行「复核：记录 x → 实测 y（±z%）」，`--update-baseline` 仍由人跑。配置项登记进 `config-schema.json`，`how-to-config.md` 有一行说明。用例：`test_lib_baseline.DriftTest` 五条（低于记录、高于记录、阈值内、没有记录、记录为 0）、`test_audit_prose_quality.ProseDriftTest` 两条（陈旧记录会打印、记录与实测同步时不吭声）。今天运行 `prose_quality` 无复核行（基线刚重记）。其余 ratchet（`code_density`、`comprehension`、`editorial`）同法可加，本条先把机制与接线定下来。 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
