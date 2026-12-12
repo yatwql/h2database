@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# P0 gate before every commit: lint + structural gates + unit suite (~16s).
+# The tier this commit's change set needs, and no wider.
+#
+# `--mode auto` reads the same staged paths the domain check just read: a docs-only
+# commit pays the documentation gates (seconds), a toolchain commit pays P0, a mixed or
+# infrastructure commit falls back to P1. A commit gate that always runs the unit suite
+# makes a one-line doc fix cost the same as a refactor, and people stop committing.
 #
 # Installed by bookwright/scripts/install-hooks.sh (git config core.hooksPath .githooks).
 # Bypass for a deliberate work-in-progress commit with: git commit --no-verify
@@ -19,5 +24,5 @@ if [ -f "$DOMAIN" ] && ! "$PYTHON" "$DOMAIN" --check; then
   exit 1
 fi
 
-echo "pre-commit: P0 tier (fast) …"
-exec "$PYTHON" "$RUNNER" --mode p0
+echo "pre-commit: the tier this change set needs …"
+exec "$PYTHON" "$RUNNER" --mode auto --staged

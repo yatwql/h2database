@@ -46,6 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_lanes as _lanes
 import check_record as _record
 from lib import _config, _errors, _fsutil, _log, _parallel, status
+from lib._changes import changed_files, pushed_files, repo_root, staged_files
 
 PY = sys.executable
 PY_ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -54,11 +55,6 @@ PY_ROOT = os.path.dirname(os.path.abspath(__file__))
 def book_root() -> str:
     """Active book root, resolved per call (see make.book_root)."""
     return _config.current().root
-
-
-def repo_root() -> str:
-    """The checkout that holds this toolchain (one level above the tree)."""
-    return os.path.dirname(_config.TOOLCHAIN_ROOT)
 
 
 def repo_relative(path: str) -> str:
@@ -166,6 +162,23 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         return repo_relative(path) + "/"
 
     return (
+        # the toolchain's own tree first: in a container layout the book carries no
+        # `src/`, and without these rows every toolchain edit fell through to `infra` —
+        # which selects the merge gate for a one-line fix
+        # the defaults a new book starts from are configuration, not program code
+        (
+            rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "python", "lib", "_defaults")),
+            "config",
+            "config_schema,style_schema",
+        ),
+        (rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "test")), "tests", ""),
+        (
+            rel(os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")),
+            "code",
+            "architecture,script_contract",
+        ),
+        (rel(os.path.join(_config.TOOLCHAIN_ROOT, "scripts")), "code", ""),
+        (rel(os.path.join(repo_root(), ".githooks")), "code", ""),
         (rel(os.path.join(book_root(), "src", "test")), "tests", ""),
         (rel(os.path.join(book_root(), "src", "python")), "code", "architecture,script_contract"),
         (
@@ -183,6 +196,10 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
             "docs",
             "doc_drift,doc_archive,plan_coverage,traces,audit_links",
         ),
+        # a book's recorded floors and levels belong to the book, not to its toolchain
+        (rel(os.path.join(book_root(), "baselines")), "manuscript", ""),
+        (rel(os.path.join(book_root(), "meta")), "manuscript", ""),
+        (rel(os.path.join(book_root(), "state")), "manuscript", ""),
         (rel(os.path.join(book_root(), "data", "baselines")), "docs", "content_volume"),
         # the toolchain's own front door: a change to these is documentation, and paying
         # the merge gate for a paragraph is what this table exists to prevent
@@ -387,53 +404,6 @@ def tests_command(marker: str = "") -> list[str]:
     return [PY, os.path.join(PY_ROOT, "make.py"), "test"]
 
 
-def changed_files() -> list[str]:
-    """Paths touched in the working tree, staged or not (repo-relative)."""
-    try:
-        diff = subprocess.run(
-            ["git", "diff", "--name-only", "HEAD"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        untracked = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return []
-    paths = set()
-    for block in (diff.stdout, untracked.stdout):
-        paths.update(line.strip() for line in block.splitlines() if line.strip())
-    return sorted(paths)
-
-
-def pushed_files() -> list[str]:
-    """Paths the commits being pushed touch, counted from the upstream branch.
-
-    `changed_files` answers what the working tree changed, which is empty at push time:
-    the commit is already made. The range runs from the merge base to `HEAD`, so a
-    branch that carried ten commits is judged as one change set instead of its last one.
-    """
-    try:
-        diff = subprocess.run(
-            ["git", "diff", "--name-only", "@{u}...HEAD"],
-            cwd=repo_root(),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return []
-    if diff.returncode != 0:
-        return []
-    return sorted(line.strip() for line in diff.stdout.splitlines() if line.strip())
-
-
 def gates_for_change(changed: list[str]) -> str:
     """The gates a set of changed paths can influence (comma separated)."""
     wanted: list[str] = []
@@ -585,7 +555,7 @@ def _command(
     raise KeyError(step)
 
 
-def resolve_mode(mode: str) -> str:
+def resolve_mode(mode: str, staged: bool = False) -> str:
     """Accept p0/p1/p2 and their historical names (fast/full/release).
 
     `auto` resolves to one of the others from what the change set touches, so a caller
@@ -593,7 +563,7 @@ def resolve_mode(mode: str) -> str:
     """
     key = ALIASES.get(mode, mode).lower()
     if key == "auto":
-        key = auto_mode()
+        key = auto_mode(staged)
     if key not in MODES:
         raise SystemExit(
             f"error: unknown mode {mode!r}; expected auto|docs|manuscript|config|"
@@ -602,7 +572,7 @@ def resolve_mode(mode: str) -> str:
     return key
 
 
-def auto_mode() -> str:
+def auto_mode(staged: bool = False) -> str:
     """The cheapest tier that still judges what this change set can break.
 
     Four kinds of change have four kinds of quality control, because they fail in
@@ -615,7 +585,7 @@ def auto_mode() -> str:
     falls back to `p1`: minutes of gates are cheap next to guessing wrong about the
     toolchain.
     """
-    changed = [*pushed_files(), *changed_files()]
+    changed = staged_files() if staged else [*pushed_files(), *changed_files()]
     if not changed:
         return "p1"
     domains = {domain_of(path) for path in changed}
@@ -794,6 +764,7 @@ def run(
     timeout: float = DEFAULT_STEP_TIMEOUT_S,
     marker: str = "",
     force: bool = False,
+    staged: bool = False,
 ) -> dict:
     """Run the steps of ``mode`` and return the summary (machine info included).
 
@@ -801,7 +772,7 @@ def run(
     window returns that run instead of starting another: on a 900-second turn budget,
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
-    key = resolve_mode(mode)
+    key = resolve_mode(mode, staged)
     previous = _repeated_run(key, force, {"only": only, "skip": skip, "marker": marker})
     if previous:
         return previous
@@ -921,6 +892,11 @@ def main(argv: list[str] | None = None) -> int:
         default="p0",
         help="p0 (commit) | p1 (merge) | p2 (release); aliases fast/full/release",
     )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="with --mode auto: classify the index only, for a commit hook",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
     parser.add_argument("--no-archive", action="store_true", help="do not write a report")
     parser.add_argument("--only", default="", help="comma-separated steps to run")
@@ -985,6 +961,7 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         marker=args.marker,
         force=args.force,
+        staged=args.staged,
     )
     return 0 if summary["ok"] else 1
 
