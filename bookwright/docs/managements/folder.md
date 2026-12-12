@@ -430,6 +430,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_content_volume_baseline.py` | The volume baseline: who may record one, what counts as a shrink, and how an |
 | `test_audit_content_volume_branches.py` | content_volume: what it reads, what it refuses, and how it reports. |
 | `test_manuscript_renumber_figures.py` | 图号重排工具：按阅读顺序改正图号与引用、不碰图形里的数字、校验不过就不写。 |
+| `test_manuscript_fence_ids_cli.py` | `fence_ids` 命令的三条路：check 报出未盖章的围栏、write 盖完再 check 转绿、move 的四种参数拒绝与一次成功搬动；另有 `--json` 的报文。 |
 | `test_manuscript_fence_ids.py` | 围栏稳定 id：每块恰好一行、第二遍为空操作、缺行／过期／同 id 两处各报一类、重复内容编号区分、重编图号同步 id、按 id 搬动（图注随行，自搬与不明 id 被拒）、命令行在夹具书上判绿判红。 |
 | `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
 | `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由。 |
