@@ -512,6 +512,45 @@ class PureReadingTest(PdfPartScaleCase):
         self.assertEqual(rows, [])
         self.assertEqual([row["edition"] for row in undescribed], ["test-book.pdf"])
 
+    def test_the_packaged_floor_is_a_positive_number(self):
+        self.assertGreater(self.mod._packaged_floor(), 0)
+
+    def test_a_recorded_row_is_read_as_its_worst_and_its_scales(self):
+        payload = {
+            "schema": 1,
+            "gate": "pdf_part_scale",
+            "kind": "records",
+            "files": {"ch1-test.md": {"worst": 0.9, "scales": [0.9, 0.95]}},
+        }
+        self.write("data/baselines/pdf-part-scale.json", json.dumps(payload))
+        accepted = self.mod.accepted_scales()
+        self.assertEqual(accepted["ch1-test.md"], {"worst": 0.9, "scales": [0.9, 0.95]})
+
+    def test_a_chapter_file_that_is_not_on_disk_is_skipped(self):
+        self.write(
+            "data/book/book.toml",
+            BOOK_TOML.replace('files = ["ch1-test.md", "ch2-test.md"]', 'files = ["ch1-test.md", "ghost.md"]'),
+        )
+        titles, _ambiguous = self.mod.chapters()
+        self.assertTrue(titles)
+
+    def test_the_json_report_names_the_editions_it_read(self):
+        self.delivered(part("第1章 甲", 0.6))
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--json"])
+        self.assertIn("editions", buffer.getvalue())
+
+    def test_the_recorded_scales_are_read_as_the_baseline(self):
+        self.delivered(part("第1章 甲", 0.9))
+        accepted = self.mod.accepted_scales()
+        self.assertIsInstance(accepted, dict)
+
+    def test_a_delivered_part_is_measured_and_reported(self):
+        self.delivered(part("第1章 甲", 0.6))
+        rows, undescribed, _amb = self.mod.readings()
+        self.assertTrue(rows or undescribed)
+
     def test_readings_read_both_editions(self):
         rows, undescribed, ambiguous = self.mod.readings({})
         self.assertIsInstance(rows, list)

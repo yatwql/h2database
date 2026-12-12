@@ -172,7 +172,9 @@ class GatePathTest(WideCase):
     def test_the_gate_fails_on_a_name_the_tree_cannot_spell(self):
         with redirect_stdout(io.StringIO()):
             self.mod.main(["--wide", "--update-baseline"])
-        self.manuscript(chapter("1-1", "┌────────────────┐\n│ newPrepared()  │\n└────────────────┘"))
+        self.manuscript(
+            chapter("1-1", "┌────────────────┐\n│ newPrepared()  │\n└────────────────┘")
+        )
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             self.mod.main(["--wide", "--gate"])
@@ -190,6 +192,58 @@ class UsageTest(WideCase):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
                 self.mod.main(["--no-such-flag"])
+
+
+class AbsentNameTest(WideCase):
+    """A humped name the tree cannot spell is `wide`; a cut one is `truncated`."""
+
+    def test_a_name_the_tree_never_spells_is_counted_as_wide(self):
+        self.manuscript(
+            chapter("1-1", "┌───────────────────┐\n│ MissingThing      │\n└───────────────────┘")
+        )
+        report = self.mod.wide_check([self.chapter_path()], self.known())
+        self.assertEqual(report["files"]["ch1-test.md"], {"wide": 1, "truncated": 0})
+
+    def test_more_than_forty_figures_say_where_to_look(self):
+        drawings = "\n".join(
+            chapter(f"1-{index}", "┌──────────────┐\n│ MissingThing │\n└──────────────┘")
+            for index in range(1, 43)
+        )
+        self.manuscript(drawings)
+        report = self.mod.wide_check([self.chapter_path()], self.known())
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod._print_wide(report)
+        self.assertIn("其余", buffer.getvalue())
+
+
+class RefusalTest(unittest.TestCase):
+    """Three refusals: no tree, no names, and a flag that needs `--wide`."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        self.mod = _fixture.load_module(self.root, "figure_members")
+
+    def write(self, rel: str, text: str) -> None:
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_recording_is_refused_when_the_tree_spells_nothing(self):
+        self.write(
+            "data/book/book.toml",
+            '[book]\ntitle = "测试之书"\nversion = "0.1"\nmerged_name = "b"\n\n'
+            '[paths]\nmanuscript = "data/manuscript"\ndist = "dist"\ndocs = "docs"\ntools = "tools"\n\n'
+            '[chapters]\nfiles = ["ch1-test.md"]\n\n'
+            '[sources]\nsrc_main = "src/main"\nlanguages = ["java"]\nsuffixes = {java = ".java"}\n',
+        )
+        self.write("src/main/empty.txt", "")
+        self.write("data/manuscript/ch1-test.md", chapter("1-1", CUT))
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(self.mod.main(["--wide", "--update-baseline"]), 2)
 
 
 if __name__ == "__main__":
