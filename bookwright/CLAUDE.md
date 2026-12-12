@@ -134,6 +134,20 @@
   `docs/managements/changelog.md`。追踪编号（`rf-N`、`plan-N`）只属于 `docs/managements/review-findings.md`
   与 `docs/managements/plan.md`。本文件同受 `audit/traces.py` 与 `audit/doc_drift.py` 管辖。
 
+## 提交按域拆开
+
+一条提交只落在一个域里，提交信息的首行末尾点名域：
+
+| 域 | 路径 |
+| --- | --- |
+| 工具链代码与测试 | `src/python/`、`src/test/` |
+| 工具链文档 | `docs/`、`README.md`、本文件 |
+| 书籍内容与配置 | `books/<书标识>/`（手稿、`meta/book.toml`、`baselines/`、书自己的流程文件） |
+| 共享配置 | `data/config/`、`data/language/`、`data/templates/` |
+
+书籍域永远单独成条：改稿、重记这本书的基线、改这本书的流程，都不与工具链改动混在同一次提交里——
+这样 `git log` 里能一眼看出哪些提交动的是书，回滚与追责也落在同一个范围上。
+
 ## 分支与版本
 
 - `dev` 是开发分支：日常提交都落在这里；`master` 只接发布合并（发布时合并、打标签）。
