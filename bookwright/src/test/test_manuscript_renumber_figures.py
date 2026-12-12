@@ -91,19 +91,23 @@ class ChapterOfFileTest(unittest.TestCase):
 
     def test_a_file_that_owns_two_chapters_carries_both(self):
         # some chapter pairs share one file (`ch1-2`, `ch11-12`): both series belong in it
-        with mock.patch.object(
-            self.fignum._config, "chapter_numbering", return_value={"ch1-test.md": [1, 6]}
-        ), mock.patch.object(self.fignum._config, "chapter_coverage", return_value={}):
+        with (
+            mock.patch.object(
+                self.fignum._config, "chapter_numbering", return_value={"ch1-test.md": [1, 6]}
+            ),
+            mock.patch.object(self.fignum._config, "chapter_coverage", return_value={}),
+        ):
             allowed = self.fignum.chapters_by_file(self.files())
         self.assertEqual(allowed[self.by_name("ch1")], [1, 6])
 
     def test_a_continuation_file_inherits_the_chapter_it_continues(self):
         # `ch6-2`/`ch6-3` own no H1 of their own: `coverage` names the chapter they extend,
         # and their figures continue that chapter's series instead of starting over
-        with mock.patch.object(
-            self.fignum._config, "chapter_numbering", return_value={}
-        ), mock.patch.object(
-            self.fignum._config, "chapter_coverage", return_value={"ch2-test.md": [2]}
+        with (
+            mock.patch.object(self.fignum._config, "chapter_numbering", return_value={}),
+            mock.patch.object(
+                self.fignum._config, "chapter_coverage", return_value={"ch2-test.md": [2]}
+            ),
         ):
             allowed = self.fignum.chapters_by_file(self.files())
         self.assertEqual(allowed[self.by_name("ch2")], [2])
@@ -197,9 +201,7 @@ class RenumberTest(unittest.TestCase):
     def test_a_reference_to_the_deleted_figure_is_refused_not_guessed(self):
         # which figure the prose meant is a decision, not a mapping: the plan is reported
         # and nothing is written, so the dangling reference stays where a person can see it
-        before = (
-            "**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n\n如图 1-2 所示，乙。\n"
-        )
+        before = "**图 1-1: 甲**\n\n```text\n┌──┐\n└──┘\n```\n\n如图 1-2 所示，乙。\n"
         self.write(before)
         report = self.mod.plan(write=True)
         self.assertFalse(report["verified"])
