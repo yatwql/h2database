@@ -194,9 +194,7 @@ MVStore 桥接层只有 `Database.java:207` 的 `store`；活跃会话集合是 
                                     │  → MVMap[]   │
                                     └──────────────┘
 ```
-本组图从 Database 的数据流一路排到 SessionLocal：如图 4-5 所示，「Database 数据流」；如图 4-6 所示，「关键方法调用链路」；如图 4-7 所示，「方法调用层次」
-；如图 4-8 所示，「Meta Lock 获取流程」；如图 4-9 所示，「Meta Lock 调试信息流」；如图 4-10 所示，「核心职责层次」；如图 4-11 所示，「SessionLocal
- 数据流」。中途经过方法调用的层次、Meta Lock 的获取流程与调试信息流，以及 Database 的核心职责分层。
+本组图从 Database 的数据流一路排到 SessionLocal：如图 4-5 所示，「Database 数据流」；如图 4-6 所示，「关键方法调用链路」；如图 4-7 所示，「方法调用层次」；如图 4-8 所示，「Meta Lock 获取流程」；如图 4-9 所示，「Meta Lock 调试信息流」；如图 4-10 所示，「核心职责层次」；如图 4-11 所示，「SessionLocal 数据流」。中途经过方法调用的层次、Meta Lock 的获取流程与调试信息流，以及 Database 的核心职责分层。
 
 
 ### 4.1.4 关键方法
@@ -821,8 +819,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
   │    → 刷盘到物理文件                      │
   └──────────────────────────────────────────┘
 ```
-MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：如图 4-21 所示，「MVStore 写入流程」；如图 4-22 所示，「关键方法流程对比」；如图 4-23 所示，「方法调用层次
-」；如图 4-24 所示，「Chunk 生命周期」；如图 4-25 所示，「Chunk 状态与空间管理」。前两张给动作，第三张给调用栈的深度，后两张给同一块空间从分配到回收的生命周期。
+MVStore 的写入动作与 Chunk 的空间管理由这组图串起来：如图 4-21 所示，「MVStore 写入流程」；如图 4-22 所示，「关键方法流程对比」；如图 4-23 所示，「方法调用层次」；如图 4-24 所示，「Chunk 生命周期」；如图 4-25 所示，「Chunk 状态与空间管理」。前两张给动作，第三张给调用栈的深度，后两张给同一块空间从分配到回收的生命周期。
 
 
 ### 4.3.4 关键方法
@@ -988,8 +985,7 @@ MVMap 实现了 `ConcurrentMap` 接口，是一个基于 COW (Copy-on-Write) 的
   │ (旧版本)   │
   └────────────┘
 ```
-无锁读与 COW 写这套设计，由这三张图共同展示：如图 4-26 所示，「无锁读 + COW 写」；如图 4-27 所示，「COW B-Tree 修改示意」；如图 4-28 所示，「CAS 重试循环」
-。策略画在无锁读与 COW 写上，B-Tree 修改示意是策略落到节点复制上的样子，CAS 重试循环是并发写者撞在一起时的退路。如图 4-26 所示。
+无锁读与 COW 写这套设计，由这三张图共同展示：如图 4-26 所示，「无锁读 + COW 写」；如图 4-27 所示，「COW B-Tree 修改示意」；如图 4-28 所示，「CAS 重试循环」。策略画在无锁读与 COW 写上，B-Tree 修改示意是策略落到节点复制上的样子，CAS 重试循环是并发写者撞在一起时的退路。如图 4-26 所示。
 
 
 **图 4-26: 标注修改叶子节点时 COW 复制的页面路径**
@@ -1383,8 +1379,7 @@ private final AtomicReferenceArray<Transaction> transactions;
   │  ↑ 事务 ID = 数组下标                          │
   └────────────────────────────────────────────────┘
 ```
-TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻转记录：如图 4-35 所示，「核心数据结构关系」；如图 4-36 所示，「数组索引映射关系」；如图 4-37 所示，「事务
-生命周期与 BitSet 状态变化」。关系图定下静态持有，映射图给出折算规则，状态图记录一次重做或回滚把哪些位翻了过来。如图 4-35 所示。
+TransactionStore 的这三张图分别给出持有方式、槽位折算与位翻转记录：如图 4-35 所示，「核心数据结构关系」；如图 4-36 所示，「数组索引映射关系」；如图 4-37 所示，「事务生命周期与 BitSet 状态变化」。关系图定下静态持有，映射图给出折算规则，状态图记录一次重做或回滚把哪些位翻了过来。如图 4-35 所示。
 
 `TransactionStore` 的四组状态：打开事务的位图在 `TransactionStore.java:87`；正在提交的位图在 `TransactionStore.java:96`；每个事务的 undo log 在 `TransactionStore.java:77` 的 `undoLogs` 数组里。
 
@@ -1692,9 +1687,7 @@ void rollbackTo(Transaction t, long maxLogId, long toLogId) {
   │         (原 UPDATE, 恢复旧值)                │
   └──────────────────────────────────────────────┘
 ```
-从四个视角看 TransactionStore 的关键方法：如图 4-42 所示，「rollbackTo 流程」；如图 4-43 所示，「commit vs rollback 对比」；如图 4-44 
-所示，「VersionedBitSet COW 机制」；如图 4-45 所示，「快照一致性保证」。rollbackTo 的步骤在时序里，commit 与 rollback 的差别在对比图里，
-VersionedBitSet 的 COW 是实现手段，快照一致性是这四张图合起来才成立的性质。如图 4-42 所示。
+从四个视角看 TransactionStore 的关键方法：如图 4-42 所示，「rollbackTo 流程」；如图 4-43 所示，「commit vs rollback 对比」；如图 4-44 所示，「VersionedBitSet COW 机制」；如图 4-45 所示，「快照一致性保证」。rollbackTo 的步骤在时序里，commit 与 rollback 的差别在对比图里，VersionedBitSet 的 COW 是实现手段，快照一致性是这四张图合起来才成立的性质。如图 4-42 所示。
 
 
 **图 4-42: 对比 COMMIT 正向与 ROLLBACK 逆向遍历 undo**
@@ -1834,9 +1827,7 @@ private final ArrayDeque<SessionLocal> waitingSessions;
   │  ↑ 等待锁的 FIFO 队列                        │
   └──────────────────────────────────────────────┘
 ```
-MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角度：如图 4-46 所示，「MVTable 锁模型结构」；如图 4-47 所示，「锁获取/释放流程」；如图 4-48 所示，「锁升级状态
-机」；如图 4-49 所示，「锁兼容性矩阵」；如图 4-50 所示，「死锁检测 DFS 算法」；如图 4-51 所示，「死锁等待图」。结构图说明有哪几种锁，获取与释放流程说明它们怎样被拿走和交还，状态
-机说明一种锁怎样变成另一种，兼容性矩阵与两张死锁图说明冲突时会发生什么。如图 4-46 所示。
+MVTable 的锁模型由本组图覆盖，结构、流程与冲突三种观察角度：如图 4-46 所示，「MVTable 锁模型结构」；如图 4-47 所示，「锁获取/释放流程」；如图 4-48 所示，「锁升级状态机」；如图 4-49 所示，「锁兼容性矩阵」；如图 4-50 所示，「死锁检测 DFS 算法」；如图 4-51 所示，「死锁等待图」。结构图说明有哪几种锁，获取与释放流程说明它们怎样被拿走和交还，状态机说明一种锁怎样变成另一种，兼容性矩阵与两张死锁图说明冲突时会发生什么。如图 4-46 所示。
 
 `MVTable` 的三把锁各占一个字段：排他锁持有者是 `MVTable.java:114` 的 `lockExclusiveSession`；共享锁持有者在 `MVTable.java:121`，用一个 `ConcurrentHashMap` 当集合。
 
@@ -2225,9 +2216,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 ## 5.1 SELECT 查询流程
 
-第5章的多数流程经由 `org.h2.command` 发起。三条例外各有起点：空间整理起于后台写线程（`FileStore.writeInBackground()` →
- `MVStore.compactFile()`），Chunk 整理起于 `RandomAccessStore.doHousekeeping()`，事务读取起于
- `TransactionMap.get()`。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
+第5章的多数流程经由 `org.h2.command` 发起。三条例外各有起点：空间整理起于后台写线程（`FileStore.writeInBackground()` → `MVStore.compactFile()`），Chunk 整理起于 `RandomAccessStore.doHousekeeping()`，事务读取起于 `TransactionMap.get()`。第4章与第5章的主责包合起来只有这一个，文件数与行数如下。
 
 <!-- generated:packages -->
 
@@ -2390,11 +2379,7 @@ public void removeRow(SessionLocal session, Row row) {
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** — `Parser.prepareCommand()` 将 SQL 文本解析为 `Select` 对象，触发列绑定和类型
-推导；(2) **计划生成** — `preparePlan()` 调用 `Optimizer.optimize()`，基于代价模型选择最优索引和表连接顺序；(3) **计划执行** —
- `queryWithoutCache()` 根据查询类型（聚合/窗口/分组/普通）分派到不同的查询方法；(4) **行迭代** — `TableFilter.next()` 驱动索引游标逐行扫描，对
-每行评估 WHERE 条件并计算投影列；(5) **结果组装** — 满足条件的行写入 `LocalResult`，应用排序/去重/分页后返回客户端。整个流程中，步骤 (1)(2) 仅在首次执行时发生
-，后续复用缓存计划。
+SELECT 查询执行的核心路径可概括为五个阶段：(1) **SQL 解析** — `Parser.prepareCommand()` 将 SQL 文本解析为 `Select` 对象，触发列绑定和类型推导；(2) **计划生成** — `preparePlan()` 调用 `Optimizer.optimize()`，基于代价模型选择最优索引和表连接顺序；(3) **计划执行** — `queryWithoutCache()` 根据查询类型（聚合/窗口/分组/普通）分派到不同的查询方法；(4) **行迭代** — `TableFilter.next()` 驱动索引游标逐行扫描，对每行评估 WHERE 条件并计算投影列；(5) **结果组装** — 满足条件的行写入 `LocalResult`，应用排序/去重/分页后返回客户端。整个流程中，步骤 (1)(2) 仅在首次执行时发生，后续复用缓存计划。
 
 ### 5.1.3 关键代码引用
 
@@ -2431,9 +2416,7 @@ Parser.java:485 ──→ Select (对象)
               └── useSnapshot()         [560]
               └── getFromSnapshot()     [493]
 ```
-一次 SELECT 从入口到取数，按下面四张图的顺序展开：如图 5-2 所示，「关键文件调用链」；如图 5-3 所示，「优化器与执行计划」；如图 5-4 所示，「queryWithoutCache 执
-行上下文」；如图 5-5 所示，「LazyResultQueryFlat 工作原理」。调用链从文件入口走到执行，优化器与执行计划决定走哪条路，queryWithoutCache 的执行上下文收拢一次查
-询的状态，LazyResultQueryFlat 负责取数。如图 5-2 所示。
+一次 SELECT 从入口到取数，按下面四张图的顺序展开：如图 5-2 所示，「关键文件调用链」；如图 5-3 所示，「优化器与执行计划」；如图 5-4 所示，「queryWithoutCache 执行上下文」；如图 5-5 所示，「LazyResultQueryFlat 工作原理」。调用链从文件入口走到执行，优化器与执行计划决定走哪条路，queryWithoutCache 的执行上下文收拢一次查询的状态，LazyResultQueryFlat 负责取数。如图 5-2 所示。
 
 
 **图 5-2: 关键文件调用链**
@@ -2650,10 +2633,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 ```
 
 
-INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert.update()` 首先解析 VALUES 子句或子查询，生成待插入的行数据集合存储在 `rows` 列表中。每行数据
-经过表达式求值（`Expression.getValue()`）、类型转换（`Value.convertTo()`）和默认值填充后，确保符合列定义约束。**执行阶段**：遍历 `rows` 列表，对每
-行依次调用 `table.addRow()` → `MVPrimaryIndex.add()`（写入主索引 B-Tree）→ `MVSecondaryIndex[i].add()`（更新每个二级索引）
-。INSERT 是"先加主索引再加二级索引"的正向顺序，与 DELETE 的逆向顺序相反。所有变更在当前事务的 MVMap 版本中可见，提交后才对其他事务开放。
+INSERT 流程遵循"收集→执行"两阶段模式。**收集阶段**：`Insert.update()` 首先解析 VALUES 子句或子查询，生成待插入的行数据集合存储在 `rows` 列表中。每行数据经过表达式求值（`Expression.getValue()`）、类型转换（`Value.convertTo()`）和默认值填充后，确保符合列定义约束。**执行阶段**：遍历 `rows` 列表，对每行依次调用 `table.addRow()` → `MVPrimaryIndex.add()`（写入主索引 B-Tree）→ `MVSecondaryIndex[i].add()`（更新每个二级索引）。INSERT 是"先加主索引再加二级索引"的正向顺序，与 DELETE 的逆向顺序相反。所有变更在当前事务的 MVMap 版本中可见，提交后才对其他事务开放。
 
 ### 5.2.3 关键代码引用
 
@@ -2937,11 +2917,7 @@ private long insertRows() {
 ```
 
 
-UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这是 MVStore 写入锁管理的关键设计。**收集阶段**：`Update.update()` 驱动
- `TableFilter`（详见第8章）逐行扫描满足 WHERE 条件的行，将匹配行的 Row 对象暂存在 `rows` 列表中。此阶段仅持有读锁，多个更新事务可以并发扫描。**执行阶段**：获取写
-锁后，对 `rows` 中的每行执行 `MVTable.updateRow(session, oldRow, newRow)`。该方法内部先调用
- `removeRow()` 删除旧行（逆向遍历二级索引→主索引），再调用 `addRow()` 插入新行（正向遍历主索引→二级索引）。`updateRow` 通过 MVStore 的 COW 机制创
-建新版本的 Page，不影响正在进行的读操作。旧版本数据在 compact 阶段被回收。
+UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这是 MVStore 写入锁管理的关键设计。**收集阶段**：`Update.update()` 驱动 `TableFilter`（详见第8章）逐行扫描满足 WHERE 条件的行，将匹配行的 Row 对象暂存在 `rows` 列表中。此阶段仅持有读锁，多个更新事务可以并发扫描。**执行阶段**：获取写锁后，对 `rows` 中的每行执行 `MVTable.updateRow(session, oldRow, newRow)`。该方法内部先调用 `removeRow()` 删除旧行（逆向遍历二级索引→主索引），再调用 `addRow()` 插入新行（正向遍历主索引→二级索引）。`updateRow` 通过 MVStore 的 COW 机制创建新版本的 Page，不影响正在进行的读操作。旧版本数据在 compact 阶段被回收。
 
 ### 5.3.3 关键代码引用
 
@@ -2971,9 +2947,7 @@ UPDATE 执行沿用了与 DELETE 相同的"收集→执行"两阶段模式，这
                         └── MVSecondaryIndex
                               └── remove(old) + add(new)
 ```
-一次 UPDATE 的四个断面排成这组图，顺序是文件依赖、行状态、索引更新细节、索引更新策略：如图 5-12 所示，「UPDATE 文件依赖关系」；如图 5-13 所示，「UPDATE 前后行状态」
-；如图 5-14 所示，「updateRow 索引更新细节」；如图 5-15 所示，「索引更新策略」。依赖图说明一次 UPDATE 动到哪些类，前后行状态说明旧版本怎样被替换，后两张说明随之产生的索引
-写入如何完成。如图 5-12 所示。
+一次 UPDATE 的四个断面排成这组图，顺序是文件依赖、行状态、索引更新细节、索引更新策略：如图 5-12 所示，「UPDATE 文件依赖关系」；如图 5-13 所示，「UPDATE 前后行状态」；如图 5-14 所示，「updateRow 索引更新细节」；如图 5-15 所示，「索引更新策略」。依赖图说明一次 UPDATE 动到哪些类，前后行状态说明旧版本怎样被替换，后两张说明随之产生的索引写入如何完成。如图 5-12 所示。
 
 
 **图 5-12: UPDATE 文件依赖关系**
@@ -3181,10 +3155,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 ```
 
 
-DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶段**：`Delete.update()` 扫描满足 WHERE 条件的行，在 `rows` 列表中暂存待删除的 Row 
-引用。收集阶段仅持有读锁，允许多事务并发识别自己的删除目标。**执行阶段**：获取写锁后，对每行调用 `MVTable.removeRow(session, row)`。关键设计在
-于**逆向索引删除**：从最后一个二级索引开始删除，最后删除主索引。这一顺序确保在删除过程中不会产生指向已删除行的孤立索引条目。删除操作在 MVMap 中是**逻辑删除**——行数据仍占用空间，仅通过
- VersionedValue 标记为不可见。物理空间回收发生在后续 compact 阶段，重写 Chunk 时跳过已标记删除的数据。
+DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶段**：`Delete.update()` 扫描满足 WHERE 条件的行，在 `rows` 列表中暂存待删除的 Row 引用。收集阶段仅持有读锁，允许多事务并发识别自己的删除目标。**执行阶段**：获取写锁后，对每行调用 `MVTable.removeRow(session, row)`。关键设计在于**逆向索引删除**：从最后一个二级索引开始删除，最后删除主索引。这一顺序确保在删除过程中不会产生指向已删除行的孤立索引条目。删除操作在 MVMap 中是**逻辑删除**——行数据仍占用空间，仅通过 VersionedValue 标记为不可见。物理空间回收发生在后续 compact 阶段，重写 Chunk 时跳过已标记删除的数据。
 
 ### 5.4.3 关键代码引用
 
@@ -3215,9 +3186,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
        │
        └── fire(AFTER DELETE 触发器)
 ```
-一次 DELETE 只动几行数据，这组图却要跨文件引用、索引遍历与空间回收三处：如图 5-17 所示，「DELETE 文件引用层级」；如图 5-18 所示，「DELETE 索引遍历方向」
-；如图 5-19 所示，「DELETE 完整调用链」；如图 5-20 所示，「删除标记 → 物理回收」；如图 5-21 所示，「逻辑删除 vs 物理删除」。引用层级与遍历方向回答扫哪些文件、朝哪个方向
-扫，完整调用链把这两件事串起来，删除标记到物理回收以及两者的对比回答这次删除究竟改动了什么。如图 5-17 所示。
+一次 DELETE 只动几行数据，这组图却要跨文件引用、索引遍历与空间回收三处：如图 5-17 所示，「DELETE 文件引用层级」；如图 5-18 所示，「DELETE 索引遍历方向」；如图 5-19 所示，「DELETE 完整调用链」；如图 5-20 所示，「删除标记 → 物理回收」；如图 5-21 所示，「逻辑删除 vs 物理删除」。引用层级与遍历方向回答扫哪些文件、朝哪个方向扫，完整调用链把这两件事串起来，删除标记到物理回收以及两者的对比回答这次删除究竟改动了什么。如图 5-17 所示。
 
 
 **图 5-17: 对比添加与删除行时各索引的先后依赖**
@@ -3429,11 +3398,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 如图 5-22 所示，COMMIT 的三阶段。
 
 ### 5.5.2 核心逻辑阐述
-COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 TransactionStore.commit()，核心分为三个阶段。标记阶段：将事务 
-ID 在 VersionedBitSet 中标记为"正在提交"(flipCommittingTransactionsBit)，同时唤醒等待该事务的等待队列，确保并发提交的顺序性。应用阶段：遍历 
-undo log 中的每一条变更记录，通过 CommitDecisionMaker 将 VersionedValue.operationId 清零（设为 NO_OPERATION_ID），使当前事务写
-入的新值对所有事务可见——此即 MVCC 中"提交即可见"的实现。清理阶段：清除 undo log 内容并从 committing 位图中移除标记
-。整个流程不涉及磁盘刷写（由独立 checkpoint 负责），保证 COMMIT 操作的高效性。
+COMMIT 流程从 SessionLocal.commit() 发起，经 Transaction 层委派到 TransactionStore.commit()，核心分为三个阶段。标记阶段：将事务 ID 在 VersionedBitSet 中标记为"正在提交"(flipCommittingTransactionsBit)，同时唤醒等待该事务的等待队列，确保并发提交的顺序性。应用阶段：遍历 undo log 中的每一条变更记录，通过 CommitDecisionMaker 将 VersionedValue.operationId 清零（设为 NO_OPERATION_ID），使当前事务写入的新值对所有事务可见——此即 MVCC 中"提交即可见"的实现。清理阶段：清除 undo log 内容并从 committing 位图中移除标记。整个流程不涉及磁盘刷写（由独立 checkpoint 负责），保证 COMMIT 操作的高效性。
 
 #### 5.5.2.1 VersionedValue 提交前后状态
 
@@ -3749,10 +3714,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log 中逆序遍历变更记录，逐条恢复旧值。入口为 SessionLocal.rollback()，经 
-Transaction.rollback() 委派到 TransactionStore.rollbackTo()。关键操作分两步：状态标记 — 将事务状态设为 STATUS_ROLLED_BACK，阻
-止后续读取；数据恢复 — 从最新 logId 到最旧反向遍历 undo log，对每条记录判断：若 oldValue 为 null 说明是 INSERT，执行 REMOVE 删除此行；若 
-oldValue 非 null 说明是 UPDATE，执行 PUT 恢复旧值。这种逆序恢复的设计保证了依赖顺序的正确性——先恢复最新变更，避免中间状态的引用冲突。
+ROLLBACK 流程与 COMMIT 对称但方向相反，其核心逻辑是从 undo log 中逆序遍历变更记录，逐条恢复旧值。入口为 SessionLocal.rollback()，经 Transaction.rollback() 委派到 TransactionStore.rollbackTo()。关键操作分两步：状态标记 — 将事务状态设为 STATUS_ROLLED_BACK，阻止后续读取；数据恢复 — 从最新 logId 到最旧反向遍历 undo log，对每条记录判断：若 oldValue 为 null 说明是 INSERT，执行 REMOVE 删除此行；若 oldValue 非 null 说明是 UPDATE，执行 PUT 恢复旧值。这种逆序恢复的设计保证了依赖顺序的正确性——先恢复最新变更，避免中间状态的引用冲突。
 
 ### 5.6.3 关键代码引用
 
@@ -3867,17 +3829,11 @@ oldValue 非 null 说明是 UPDATE，执行 PUT 恢复旧值。这种逆序恢�
              └── Phase 2: compactMoveChunks()
                    └── 移动 Chunk 到文件尾 + truncate
 ```
-compaction 的触发、选块与效果由七张图共同展示：如图 5-31 所示，「Compaction 触发决策树」；如图 5-32 所示，「FreeSpaceBitSet 位图示意」
-；如图 5-33 所示，「填充率与压缩决策」；如图 5-34 所示，「Chunk 填充率与 compact 选择」；如图 5-35 所示，「Compaction 类层次结构」；如图 5-36 所示，「
-关键文件调用链」；如图 5-37 所示，「空间整理效果指标」。决策树与两张填充率图回答什么时候该整理，位图与类层次回答整理动的是哪些对象，调用链回答谁发起，效果指标回答整理完空间省了多少。压缩整理与空
-闲空间回收的算法原理详见第6章《H2 数据库核心算法分析》。如图 5-31 所示。
+compaction 的触发、选块与效果由七张图共同展示：如图 5-31 所示，「Compaction 触发决策树」；如图 5-32 所示，「FreeSpaceBitSet 位图示意」；如图 5-33 所示，「填充率与压缩决策」；如图 5-34 所示，「Chunk 填充率与 compact 选择」；如图 5-35 所示，「Compaction 类层次结构」；如图 5-36 所示，「关键文件调用链」；如图 5-37 所示，「空间整理效果指标」。决策树与两张填充率图回答什么时候该整理，位图与类层次回答整理动的是哪些对象，调用链回答谁发起，效果指标回答整理完空间省了多少。压缩整理与空闲空间回收的算法原理详见第6章《H2 数据库核心算法分析》。如图 5-31 所示。
 
 
 ### 5.7.2 核心逻辑阐述
-空间整理 (Compaction) 的核心目标是回收碎片空间、降低文件大小，分为两阶段执行。Phase 1 (compact)：扫描所有 Chunk，识别填充率低于阈值的低效 Chunk，将其中的存活
- page 复制到新 Chunk 后释放旧 Chunk 空间。Phase 2 (compactMoveChunks)：扫描文件头部区域的碎片化空间，将散落的 Chunk 按优先级排序并重写到文件尾部，
-最后通过 truncate 缩短文件。填充率计算由 FreeSpaceBitSet 基于位图实现：`fillRate = (usedBlocks * 100) / totalBlocks`，低于 
-autoCompactFillRate (默认 50%) 即触发整理。后台线程 writeBackground() 周期性地通过 doHousekeeping() 执行此流程。
+空间整理 (Compaction) 的核心目标是回收碎片空间、降低文件大小，分为两阶段执行。Phase 1 (compact)：扫描所有 Chunk，识别填充率低于阈值的低效 Chunk，将其中的存活 page 复制到新 Chunk 后释放旧 Chunk 空间。Phase 2 (compactMoveChunks)：扫描文件头部区域的碎片化空间，将散落的 Chunk 按优先级排序并重写到文件尾部，最后通过 truncate 缩短文件。填充率计算由 FreeSpaceBitSet 基于位图实现：`fillRate = (usedBlocks * 100) / totalBlocks`，低于 autoCompactFillRate (默认 50%) 即触发整理。后台线程 writeBackground() 周期性地通过 doHousekeeping() 执行此流程。
 
 ```text
 <!-- 围栏 ch4-5:FileStore-d36ec32d -->
@@ -4263,10 +4219,7 @@ Chunk 压缩分两阶段：先重写低填充率 Chunk，再搬走挡路的 Chun
 └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 5.7 节的全局空间整理 (Compaction) 协同工作。核心流程分六步：识别完全死亡 Chunk 
-(pageCountLive == 0) 直接释放空间；识别部分死亡 Chunk (0 < 存活 < 总数) 需重写；按 collectPriority 函数（基于填充率、大小、位置三因子加权）计算压
-缩优先级；将存活 page 复制到新 Chunk 并更新 MVMap root reference；通过 compactMoveChunks 将文件头部的碎片 Chunk 移动到文件尾部；最后 
-truncate 截断文件回收空间。doHousekeeping() 后台线程周期执行此流程，关键判断条件为 isFragmented() 与 fillRate 阈值组合。
+Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程，与 5.7 节的全局空间整理 (Compaction) 协同工作。核心流程分六步：识别完全死亡 Chunk (pageCountLive == 0) 直接释放空间；识别部分死亡 Chunk (0 < 存活 < 总数) 需重写；按 collectPriority 函数（基于填充率、大小、位置三因子加权）计算压缩优先级；将存活 page 复制到新 Chunk 并更新 MVMap root reference；通过 compactMoveChunks 将文件头部的碎片 Chunk 移动到文件尾部；最后 truncate 截断文件回收空间。doHousekeeping() 后台线程周期执行此流程，关键判断条件为 isFragmented() 与 fillRate 阈值组合。
 
 ### 5.8.3 关键代码引用
 #### 5.8.3.1 后台自动整理 (doHousekeeping)
@@ -4453,11 +4406,7 @@ MVCC 的可见性判定由这四张图共同刻画：如图 5-42 所示的判断
 如图 5-43 所示，`useSnapshot` 的一致性自旋：读到的版本对不上就重试。
 
 ### 5.9.2 核心逻辑阐述
-数据读取流程从 TransactionMap.get(key) 入口，核心在于 MVCC 可见性判断与 B-Tree 索引查找的协同。流程分四步：快照获取 — useSnapshot() 通过自旋等待
-获得一致的 (RootReference, committingTransactions) 快照，保证读取时点的一致性；B-Tree 查找 — MVMap.get(root, key) 通过 
-Page.get() 在 B-Tree 中执行二分查找降序到叶子节点；可见性判断 — 对返回的 VersionedValue 检查 operationId，NO_OPERATION_ID 直接返回 
-currentValue（已提交），属于当前事务则返回 currentValue（自身修改可见），其他事务未提交则返回 committedValue（隐藏未提交变更）；结果返回 — 主索引直接返回行数
-据，二级索引需额外回表查询主索引。
+数据读取流程从 TransactionMap.get(key) 入口，核心在于 MVCC 可见性判断与 B-Tree 索引查找的协同。流程分四步：快照获取 — useSnapshot() 通过自旋等待获得一致的 (RootReference, committingTransactions) 快照，保证读取时点的一致性；B-Tree 查找 — MVMap.get(root, key) 通过 Page.get() 在 B-Tree 中执行二分查找降序到叶子节点；可见性判断 — 对返回的 VersionedValue 检查 operationId，NO_OPERATION_ID 直接返回 currentValue（已提交），属于当前事务则返回 currentValue（自身修改可见），其他事务未提交则返回 committedValue（隐藏未提交变更）；结果返回 — 主索引直接返回行数据，二级索引需额外回表查询主索引。
 
 #### 5.9.2.1 可见性决策表
 
@@ -4763,7 +4712,7 @@ MVSecondaryIndex.find(session, searchRow)
 
 如图 5-50 所示，`useSnapshot` 自旋锁的原理。
 
-`useSnapshot` 自旋到一致为止：读一次 `committingTransactions` 与 `root`。再读一次 `committingTransactions`，两次相同才算拿到一致的快照。
+`useSnapshot` 自旋到一致为止：读一次 `committingTransactions` 与 `root`，再读一次 `committingTransactions`，两次相同才算拿到一致的快照。
 
 **图 5-50: useSnapshot 自旋锁原理**
 
