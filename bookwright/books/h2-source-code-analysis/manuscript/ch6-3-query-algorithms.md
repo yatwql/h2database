@@ -40,7 +40,8 @@
     }
 ```
 
-分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行，`random` 用固定种子 0，因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`。它限制的是循环次数的量级，而不是表数。
+分派只看三件事：表数为 1 时直接试计划；不超过 `MAX_BRUTE_FORCE_FILTERS`（7，`Optimizer.java:23`）时全排列暴力枚举；超过 7 表时先暴力枚举前几位、再用贪心补齐，然后跑遗传算法。遗传算法不是并行跑的——它与暴力/贪心串行，`random` 用固定种子 0，
+因此同一查询的计划可复现。两条分支的门槛 `MAX_BRUTE_FORCE = 2000` 定义在 `Optimizer.java:24`。它限制的是循环次数的量级，而不是表数。
 
 **`getMaxBruteForceFilters()`（`Optimizer.java:68-75`）：**
 
@@ -56,7 +57,8 @@
         return i;
 ```
 
-循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`。它乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数。只要这个总步数低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，再往下一步 90 × 8 × 7 / 2 = 2520 越界）。N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
+循环每转一圈就把暴力枚举的前缀加一位：`total` 变成 `P(N, i)`。它乘上 `j * (j - 1) / 2` 就是"枚举前 i 个位置 × 贪心补齐剩余"的总步数。只要这个总步数低于 2000 就继续。N=10 时 `m=1`（10 × 9 × 8 / 2 = 360 < 2000，
+再往下一步 90 × 8 × 7 / 2 = 2520 越界）。N=8 时 `m=2`（336 × 5 × 4 / 2 = 3360 越界）。所以表越多，暴力枚举的前缀越短。
 
 **成本计算（`Plan.calculateCost()`，`Plan.java:103-141`）：**
 
@@ -94,7 +96,8 @@
     }
 ```
 
-成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`。这个式子展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废。此时，成本置为 `Double.POSITIVE_INFINITY`，优化器便会换下一个排列。
+成本从 1 起算，每加一个表就乘上该表的 `PlanItem.cost` 再累加，即 `cost += cost * item.cost`。这个式子展开就是 `∏(1 + cost_i)`——多表 JOIN 的成本因此随表数复合增长，
+而不是线性相加。循环里还有一条硬约束：如果某张表的连接条件不能被判定为可求值（`ExpressionVisitor.EVALUATABLE_VISITOR`），整个计划作废。此时，成本置为 `Double.POSITIVE_INFINITY`，优化器便会换下一个排列。
 
 **连接顺序优化的复杂度增长：**
 
@@ -573,7 +576,9 @@ Optimizer.calculateBestPlan() 决策树：
   反而总体更优——这就是"局部最优 ≠ 全局最优"。
 ```
 
-贪心那一步是枚举的后半节。`Optimizer.calculateBruteForceSome()` 先定前 m 个位置。m 由 `Optimizer.getMaxBruteForceFilters()` 算出。算法在 `Optimizer.java:116`。剩下的位置逐个填。填法是把候选放到当前位、造一个计划算代价。留最低的那个，见 `Optimizer.java:139`。代价由 `Plan.calculateCost()` 给出（`Plan.java:103`）。已用标记靠 `TableFilter.setUsed()` 维持。查的是 `TableFilter.isUsed()`。两者在 `Optimizer.java:132` 交替。
+贪心那一步是枚举的后半节。`Optimizer.calculateBruteForceSome()` 先定前 m 个位置。m 由 `Optimizer.getMaxBruteForceFilters()` 算出。算法在 `Optimizer.java:116`。剩下的位置逐个填。填法是把候选放到当前位、
+造一个计划算代价。留最低的那个，
+见 `Optimizer.java:139`。代价由 `Plan.calculateCost()` 给出（`Plan.java:103`）。已用标记靠 `TableFilter.setUsed()` 维持。查的是 `TableFilter.isUsed()`。两者在 `Optimizer.java:132` 交替。
 
 ### 6.8.5 遗传算法突变操作
 
@@ -695,7 +700,8 @@ Optimizer.calculateBestPlan() 决策树：
     }
 ```
 
-每一代只做一件事：把当前最优排列复制成候选。它用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、384 代各一次。其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`）。加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
+每一代只做一件事：把当前最优排列复制成候选。它用 `shuffleTwo()` 交换两个位置，代价更低就留下这份候选。整段重排（`shuffleAll()`）不是按固定代数触发，而是看代次下标：`(x & 127) == 0` 为真时整段重排，也就是第 0、128、256、
+384 代各一次。其余代都走交换。上限 `MAX_GENETIC = 500`（`Optimizer.java:25`）。加上 `canStop(x)` 的时间闸，优化不会无限跑下去。
 
 **`shuffleTwo()` 的搜索空间（`Optimizer.java:202-229`）：**
 
@@ -731,7 +737,8 @@ Optimizer.calculateBestPlan() 决策树：
     }
 ```
 
-一次交换只动两个位置。其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承。搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，它在 20 次尝试内随机挑一对位置。它用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-73 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
+一次交换只动两个位置。其余顺序原样保留——这就是相邻排列相似性的来源：好的顺序片段能被反复继承。搜索相当于在"恰好差一次交换"的邻居里下坡。为了避免原地打转，
+它在 20 次尝试内随机挑一对位置。它用 `switched` 位集记下已经试过的组合（下标 `a * f.length + b`）；20 次全撞上已试组合就返回 `false`，调用方随即改走整段重排。如图 6-73 所示，收敛曲线因此呈阶梯状：交换代小幅改进，重排代可能跳一段。
 
 **图 6-73: 遗传算法收敛过程**
 ![图 6-73: 遗传算法收敛过程](assets/diagrams/fig-6-73.svg)
@@ -1321,7 +1328,8 @@ R-Tree 用最小外接矩形组织空间对象，查询时靠矩形相交剪枝�
 
 ### 6.9.1 核心描述
 
-R-Tree 是一种**平衡树**，用于索引多维空间数据（如地理坐标、矩形区域）。扩展类 `MVRTreeMap` 覆盖了 `MVMap` 的 B-Tree 操作，替换为空间感知版本。其核心思想是利用空间邻近性——空间上接近的对象被组织在同一个树节点中。每个节点对应一个最小外包矩形（MBR, Minimum Bounding Rectangle）。R-Tree 在 SQL 查询中的具体应用详见第7章《SQL 执行全流程》。
+R-Tree 是一种**平衡树**，用于索引多维空间数据（如地理坐标、矩形区域）。扩展类 `MVRTreeMap` 覆盖了 `MVMap` 的 B-Tree 操作，
+替换为空间感知版本。其核心思想是利用空间邻近性——空间上接近的对象被组织在同一个树节点中。每个节点对应一个最小外包矩形（MBR, Minimum Bounding Rectangle）。R-Tree 在 SQL 查询中的具体应用详见第7章《SQL 执行全流程》。
 
 **空间键（Spatial）：**
 
@@ -1476,7 +1484,9 @@ Spatial (default: 2D rectangle)
             }
 ```
 
-插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`）。这样 MBR 长得最慢，重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点。回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-81 所示，最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
+插入沿路径向下走，每一步都在挑"面积增量最小"的子节点（`keyType.getAreaIncrease()`）。这样 MBR 长得最慢，重叠最少。选好子节点后先复制成 COW 副本再下潜；若副本已经装不下（键数超过 `keysPerPage`，或内存超过 `maxPageSize` 且键数大于 4），
+就在下潜的路上先分裂，把新节点挂回父页，再对同一父页重新分派一次——摘录里 `// split on the way down` 那行注释说的就是这件事。没分裂时递归进入子节点。回来时若子节点的 MBR 不再包含新键，就把它撑大到覆盖新键（`increaseBounds()`）。如图 6-81 所示，
+最小面积增量选择的效果就是让每个 MBR 尽量紧凑。
 
 ### 6.9.2 2D R-Tree 空间结构
 
@@ -1820,7 +1830,8 @@ H2 默认用 Linear Split（速度优先），数据高度重叠时可以切到 
     高维数据 → 维度诅咒 → 剪枝效果急剧下降
 ```
 
-遍历是带剪枝的深度优先。游标由 `MVRTreeMap.findIntersectingKeys()` 建。建在 `MVRTreeMap.java:57`。非叶层先问矩形是否相交。不相交就整枝跳过（`MVRTreeMap.java:517`）。相交才下到子页，到叶层再逐键判。判据是 `SpatialDataType.isOverlap()`。判据在 `SpatialDataType.java:138`。包含查询换一个游标，叶层用 `SpatialDataType.isInside()`。叶层判据在 `SpatialDataType.java:259`。
+遍历是带剪枝的深度优先。游标由 `MVRTreeMap.findIntersectingKeys()` 建。建在 `MVRTreeMap.java:57`。非叶层先问矩形是否相交。不相交就整枝跳过（`MVRTreeMap.java:517`）。相交才下到子页，
+到叶层再逐键判。判据是 `SpatialDataType.isOverlap()`。判据在 `SpatialDataType.java:138`。包含查询换一个游标，叶层用 `SpatialDataType.isInside()`。叶层判据在 `SpatialDataType.java:259`。
 
 ### 6.9.5 实现位置
 
@@ -2308,7 +2319,8 @@ R-Tree vs. Grid Index 对比:
 
 ---
 
-分裂方式是一个可调项，缺省走线性。开关是 `MVRTreeMap.isQuadraticSplit()`。只有配置里 `quadraticSplit` 打开时它为真。否则 `MVRTreeMap.split()` 走线性那条。选路在 `MVRTreeMap.java:299`。二次分裂的收益是矩形更紧，查询时剪掉的枝更多。代价是每插一个键都比一遍全部配对（`SpatialDataType.java:207`）。线性分裂的代价曲线更平，但页会变松。
+分裂方式是一个可调项，缺省走线性。开关是 `MVRTreeMap.isQuadraticSplit()`。只有配置里 `quadraticSplit` 打开时它为真。否则 `MVRTreeMap.split()` 走线性那条。选路在 `MVRTreeMap.java:299`。二次分裂的收益是矩形更紧，
+查询时剪掉的枝更多。代价是每插一个键都比一遍全部配对（`SpatialDataType.java:207`）。线性分裂的代价曲线更平，但页会变松。
 
 ## 6.18 SQL 解析 (Recursive Descent)
 
@@ -2388,7 +2400,8 @@ SQL 字符串 → Tokenizer → Token 序列 → Parser → AST (语法树)
 | 字母、`_`、`#` | `readIdentifier()` 读整个词，再交 `readA()`…`readZ()` 按首字母判关键字 | `Tokenizer.java:554` |
 | `!` `&` 等双字符运算符 | 当场看下一个字符决定是 `!=`、`&` 还是语法错 | `Tokenizer.java:169` |
 
-Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起，后继常量逐一 `+1`。关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
+Token 编码不按字符分码，而是让关键字占住一段连续区间：`Token.java:43` 的 `EQUAL = LITERAL + 1` 起，
+后继常量逐一 `+1`。关键字区间的上下界由 `ParserUtil.FIRST_KEYWORD` 与 `LAST_KEYWORD` 给出。判"这是不是关键字"因此退化成一次区间比较：
 
 ```java
 // ParserBase.java:109-111
@@ -2438,7 +2451,8 @@ Token 编码不按字符分码，而是让关键字占住一段连续区间：`T
     }
 ```
 
-`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"。条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，每层只做"循环吃掉同级运算符"这一件事。左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关。它不跟运算符个数有关。
+`read()` 断言当前 Token 就是期待的那一个，不是就地抛语法错；`readIf()` 则是"有就吃掉、没有返回 `false`"。条件子句因此能写成线性的 `if (readIf("WHERE")) …`，不需要回溯。表达式层按优先级逐层下降，
+每层只做"循环吃掉同级运算符"这一件事。左结合的 `+ - * /` 与 `||` 都用 `while` 写成循环——栈深度只跟括号嵌套层数有关。它不跟运算符个数有关。
 
 **词法分析与语法分析的职责分工：**
 

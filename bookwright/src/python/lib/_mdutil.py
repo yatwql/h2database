@@ -563,6 +563,21 @@ def prose_line(line: str, *, keep_blockquotes: bool = True) -> str | None:
     return line
 
 
+def long_line_prose(line: str) -> bool:
+    """Whether a line the length gate counts is prose: not a table row, fence, heading, quote or caption.
+
+    `audit/book_quality` counts the overlong lines through here, and the wrapping tool
+    (`manuscript/wrap_lines.py`) wraps exactly the lines it counts; a second spelling of
+    "is this prose" would let the wrapper skip a line the gate keeps reporting.
+    """
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("|", "```", "<!--", "#", ">")):
+        return False
+    if stripped.startswith("!["):
+        return False
+    return figure_shapes()["caption"].match(stripped) is None
+
+
 def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
     """The text reduced to prose paragraphs, one entry per physical line.
 

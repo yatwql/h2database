@@ -135,13 +135,8 @@ def _avg_sentence_limit(_quality: dict) -> float:
 
 
 def _prose_for_long_lines(line: str) -> bool:
-    """Whether an overlong line is prose: not a table row, not a fence, not a caption."""
-    stripped = line.strip()
-    if not stripped or stripped.startswith(("|", "```", "<!--", "#", ">")):
-        return False
-    if stripped.startswith("!["):
-        return False
-    return _mdutil.figure_shapes()["caption"].match(stripped) is None
+    """Whether an overlong line is prose: the wrapper and this gate read one rule."""
+    return _mdutil.long_line_prose(line)
 
 
 def measure() -> dict:

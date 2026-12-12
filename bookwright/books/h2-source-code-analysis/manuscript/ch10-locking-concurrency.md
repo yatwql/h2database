@@ -672,7 +672,9 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 
 **核心文件**: `org/h2/mvstore/tx/TransactionMap.java`, `mvstore/tx/TxDecisionMaker.java`。（如图 10-7 所示）
 
-`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
+`TransactionMap` 是 `MVMap` 的事务性包装器。它提供了基于 MVCC 的行级并发控制。它通过 `VersionedValue` 为每个键值对维护多个版本。`VersionedValue` 即带版本标记的值记录，
+记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，
+写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
 ### 10.2.1 VersionedValue 结构
 
@@ -3197,7 +3199,9 @@ H2 Database 的 MVStore 引擎实现了一个多层次的并发控制体系，�
 
 五层各自的开销、代价与优化手段见上表，这里不再逐层重画。
 
-CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它取决于走哪条路、有没有竞争。读路径只有一次 `AtomicReference.get()`，纳秒级。写路径无竞争时是 `tryLock()` 一次 CAS 成功，同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`，`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，延迟才升到 μs~ms。这条退避阶梯就是 `MVMap.tryLock()` 的全部内容（`MVMap.java` 第 1959-1983 行）。
+CAS 一层为什么写两个数、而不是一个笼统的「中／无」：它取决于走哪条路、有没有竞争。读路径只有一次 `AtomicReference.get()`，纳秒级。写路径无竞争时是 `tryLock()` 一次 CAS 成功，
+同样是纳秒级。要等 `attempt` 越过 `CPU_COUNT`，`tryLock()` 才 `yield()` 让出时间片。再往后进 `lock.wait(1)`，一次等 1ms，
+延迟才升到 μs~ms。这条退避阶梯就是 `MVMap.tryLock()` 的全部内容（`MVMap.java` 第 1959-1983 行）。
 
 上表按层次横切；换成按负载纵切，瓶颈就落在不同的几层：
 
@@ -3335,7 +3339,8 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 └─────────────────┴──────────┴─────────────────────────────────────────────────┘
 ```
 
-**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入。所有变更页序列化到一个 chunk 中，最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
+**原子性（Atomicity）：** MVStore 的 commit 操作是一次原子写入。所有变更页序列化到一个 chunk 中，最后更新 file header。如果写入过程中 JVM 崩溃，file header 仍然指向旧版本，
+未完成的 chunk 被丢弃。Undo Log（详见第5章第5.5节）保持单个事务内部的可回滚性。
 
 **一致性（Consistency）：** H2 在执行 DML 时检查所有约束条件（FOREIGN KEY、CHECK、NOT NULL 等）。MVStore 的版本机制确保任何读取操作看到的都是一致的 B-Tree 快照。即使发生崩溃，恢复时 meta map 只指向完整的 chunk，无法读到半写的数据。
 
@@ -3411,6 +3416,9 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 版本差异只在[附录 B《源码版本变更说明》](appendix-b-version-changes.md)里记，正文不复述。附录 B 的 B.1 与 B.2 两张表逐条给出「之前 → 现在」和它对读者判断的影响：引擎核心层 12 条、事务子系统 11 条。
 
-差异集中在五个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
+差异集中在五个机制上，读附录 B 之前值得先记住它们各自管什么。`CommitDecisionMaker` 是提交决策器。事务提交时，
+它按页批量把 Undo Log 里的记录从 uncommitted 转成 committed。变更因此对其他事务可见。`Compact` 指紧凑化：重写填充率低的 Chunk 回收磁盘空间。它语义上接近 LSM-Tree 的 compaction，
+但作用在 COW B-Tree 上。`Queue` 是等锁队列：表级锁以 FIFO 顺序组织等待线程，配合死锁检测避免活锁。`Recover` 是离线恢复入口：`org.h2.tools.Recover` 既可单独运行，
+也是崩溃后启动时自动恢复路径的复用基础（命令行用法见第11章的调试工具一节）。`VersionedValue` 是带版本标记的值记录，它的序列化格式决定新旧数据文件能否互读。
 
 同一份差异写两遍没有任何收益：改一次要记得改两处，而读者只会看到其中一处与源码对不上，所以正文只留指针。本书分析的源码版本以封面「源代码信息」表为准，正文不重复声明版本号。
