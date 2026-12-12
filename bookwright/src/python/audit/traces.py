@@ -67,7 +67,7 @@ DOC_TRACES: tuple[tuple[str, str], ...] = (
     # eight live uses in this tree describe fallbacks and none of them is a trace.
     (
         "rollback-narrative",
-        r"已回退|退回原写法|退回到?原写法"
+        r"已回退|退回到?原写法"
         r"|回退到(?:原来|原先|原有|旧写法|旧版本|上一版|先前|此前|当初)",
     ),
     # Two readings belong together only when the sentence says so with the words
@@ -109,7 +109,7 @@ CODE_TRACES: tuple[tuple[str, str], ...] = (
     ),
     (
         "rollback-narrative",
-        r"已回退|退回原写法|退回到?原写法"
+        r"已回退|退回到?原写法"
         r"|回退到(?:原来|原先|原有|旧写法|旧版本|上一版|先前|此前|当初)",
     ),
     (
