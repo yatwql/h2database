@@ -186,7 +186,7 @@ class TracesUnitTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.traces.main(["--kind", "docs", "--json"])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertEqual(payload["kind"], "docs")
 
     def test_human_output_names_the_scope(self):

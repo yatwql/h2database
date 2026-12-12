@@ -77,7 +77,7 @@ class ScriptContractTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.contract.main(['--json'])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertIn('problems', payload)
 
 class DispatcherHelpTest(unittest.TestCase):

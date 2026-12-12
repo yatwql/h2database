@@ -61,7 +61,7 @@ class FileLengthUnitTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.mod.main(["--json"])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertIn("ledger", payload)
 
     # -- growth ledger ----------------------------------------------------

@@ -70,7 +70,7 @@ class GateTraceTest(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.trace.main(["--json"])
         payload = json.loads(buffer.getvalue())
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 0)
         self.assertIn("problems", payload)
 
     def test_a_documented_gate_missing_from_make_is_reported(self):

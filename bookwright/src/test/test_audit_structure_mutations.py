@@ -42,7 +42,7 @@ class StructureMutationTest(unittest.TestCase):
     def test_figure_number_gap_is_reported(self):
         self.mutate("ch2-test.md", "**图 2-1:", "**图 2-3:")
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertIn("Figure Numbering", out)
 
     def test_duplicate_figure_number_is_reported(self):
@@ -73,7 +73,7 @@ class StructureMutationTest(unittest.TestCase):
     def test_missing_artifacts_are_reported_not_raised(self):
         """The HTML and merged-doc sections must degrade to a finding."""
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertNotIn("Traceback", out)
         self.assertIn("HTML file not found", out)
         self.assertIn("Merged doc not found", out)
@@ -87,7 +87,7 @@ class StructureMutationTest(unittest.TestCase):
         with open(html, "w", encoding="utf-8") as fh:
             fh.write(text.replace('href="#', 'href="#missing-', 1))
         code, out = self.run_gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertIn("broken anchors", out)
 
     def test_missing_chapter_file_is_reported(self):

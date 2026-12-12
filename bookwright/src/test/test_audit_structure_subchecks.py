@@ -134,7 +134,7 @@ class AdvisorySubCheckTest(StructureGateCase):
 
         with mock.patch.object(subprocess, "run", side_effect=failing):
             code, out = self.gate()
-        self.assertIn(code, (0, 1))
+        self.assertEqual(code, 1)
         self.assertIn("failed to run", out)
         self.assertNotIn("Traceback", out)
 

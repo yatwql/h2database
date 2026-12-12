@@ -28,6 +28,12 @@ class DomainOfTest(unittest.TestCase):
             DOMAIN.domain_of("bookwright/src/python/lib/_defaults/style.json"), "工具链配置"
         )
 
+    def test_a_frozen_snapshot_belongs_to_the_book(self):
+        """A snapshot is one book's frozen history, not toolchain state."""
+        self.assertEqual(
+            DOMAIN.domain_of("bookwright/data/snapshots/x/2026-12-12/manifest.json"), "书籍"
+        )
+
     def test_a_book_is_its_own_domain(self):
         self.assertEqual(DOMAIN.domain_of("bookwright/books/x/manuscript/ch1.md"), "书籍")
         self.assertEqual(DOMAIN.domain_of("bookwright/books/x/baselines/claims.json"), "书籍")
