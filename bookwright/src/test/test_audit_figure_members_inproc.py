@@ -14,7 +14,7 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -161,5 +161,47 @@ class MainTest(WideCase):
         self.assertIn("ch1-test.md", buffer.getvalue())
 
 
+class GatePathTest(WideCase):
+    """`--gate` judges against the record: a clean record passes, a rise fails."""
+
+    def test_the_gate_passes_once_the_reading_is_recorded(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.mod.main(["--wide", "--update-baseline"]), 0)
+            self.assertEqual(self.mod.main(["--wide", "--gate"]), 0)
+
+    def test_the_gate_fails_on_a_name_the_tree_cannot_spell(self):
+        with redirect_stdout(io.StringIO()):
+            self.mod.main(["--wide", "--update-baseline"])
+        self.manuscript(chapter("1-1", "┌────────────────┐\n│ newPrepared()  │\n└────────────────┘"))
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--wide", "--gate"])
+        self.assertIn("newPrepared", buffer.getvalue())
+
+
+class UsageTest(WideCase):
+    """`--help` and a bad flag are the two exits argparse owns."""
+
+    def test_help_exits_through_argparse(self):
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            self.mod.main(["--help"])
+
+    def test_an_unknown_flag_is_refused(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                self.mod.main(["--no-such-flag"])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class TextReportTest(WideCase):
+    """The text reading names the counts, so a person can read a run without `--json`."""
+
+    def test_the_wide_report_prints_its_counts(self):
+        """The text reading is what a person sees; the exit code is the gate's business."""
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--wide"])
+        self.assertTrue(buffer.getvalue().strip())

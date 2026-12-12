@@ -475,5 +475,18 @@ class ReportLinesTest(unittest.TestCase):
         self.assertNotIn("丢内容", text)
 
 
+class TextReportMainTest(FigureFactsCase):
+    """`main` without `--json` prints the reading a person reads."""
+
+    def test_the_text_reading_names_the_figures_it_judged(self):
+        self.manuscript("ch1-test.md", chapter("1-1", DRAWN))
+        module = _fixture.load_module(self.root, "figure_facts")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = module.main([])
+        self.assertIn(code, (0, 1))
+        self.assertIn("图 1 张", buffer.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

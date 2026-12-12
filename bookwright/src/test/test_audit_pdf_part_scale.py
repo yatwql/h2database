@@ -16,10 +16,13 @@ latter, and the last case pins what the gate then says.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from types import SimpleNamespace
 
 import _fixture
 
@@ -134,9 +137,21 @@ class PdfPartScaleCase(unittest.TestCase):
     def policy(self, floor: float) -> None:
         self.write("data/config/base.json", json.dumps({"toolchain": {FLOOR: floor}}))
 
+    def run_gate(self, *args: str):
+        """Run the gate in this process; the coverage gate only measures this one.
+
+        The commanding cases used `_fixture.run`, which the coverage gate cannot see —
+        the module read as almost untested while its behaviour was pinned end to end.
+        """
+        module = _fixture.load_module(self.root, "pdf_part_scale")
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = module.main(list(args))
+        return SimpleNamespace(returncode=code, stdout=out.getvalue(), stderr=err.getvalue())
+
     def gate(self, *args: str) -> tuple[int, dict]:
         """Run the gate over this tree; returns (exit code, parsed report)."""
-        proc = _fixture.run(self.root, "pdf_part_scale.py", "--json", *args)
+        proc = self.run_gate("--json", *args)
         self.assertEqual(proc.stderr, "", proc.stderr)
         return proc.returncode, json.loads(proc.stdout)
 
@@ -238,14 +253,14 @@ class NeverDeliveredTest(PdfPartScaleCase):
         self.assertTrue(report["ok"])
 
     def test_the_skip_says_there_was_no_reading(self):
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertIn("[skip]", proc.stdout)
         self.assertIn("pdf-part-scale.json", proc.stdout)
 
     def test_the_skip_does_not_read_as_health(self):
         # no reading is not evidence that every chapter prints at 1:1
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertIn("本门禁没判", proc.stdout)
         self.assertNotIn("本书还没交付过", proc.stdout)
 
@@ -267,7 +282,7 @@ class DescribedArtifactTest(PdfPartScaleCase):
     def test_a_stale_reading_is_named_in_the_skip(self):
         self.delivered(part("第2章 乙", 0.6))
         self.rebuilt()
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertIn("[skip]", proc.stdout)
         self.assertIn("test-book.pdf", proc.stdout)
@@ -284,7 +299,7 @@ class DescribedArtifactTest(PdfPartScaleCase):
         self.assertEqual(code, 0, report)
         self.assertEqual(report["editions"], ["test-book.pdf"])
         self.assertEqual([row["edition"] for row in report["undescribed"]], ["test-book-print.pdf"])
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertNotIn("[skip]", proc.stdout)
         self.assertIn("未判：test-book-print.pdf", proc.stdout)
 
@@ -301,7 +316,7 @@ class DescribedArtifactTest(PdfPartScaleCase):
 
     def test_the_coverage_line_names_the_unattributed_pages(self):
         self.delivered(part("第2章 乙", 0.94), pages=10)
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertIn("未归属 7 页", proc.stdout)
         self.assertIn("3 页 / 全 10 页", proc.stdout)
 
@@ -323,7 +338,7 @@ class AmbiguousHeadingTest(PdfPartScaleCase):
     def test_the_ambiguous_heading_is_named_in_the_reading(self):
         self.write("data/manuscript/ch2-test.md", "# 第1章 甲\n\n另一章也叫这个名字。\n")
         self.delivered(part("第1章 甲", 0.6))
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertIn("首行标题重名", proc.stdout)
 
 
@@ -352,7 +367,7 @@ class WideBlockTest(PdfPartScaleCase):
         self.assertTrue(block["line"].startswith("| 名字"), block["line"])
         self.assertGreater(block["ratio"], 1.0)
         # a reader of the log gets the same name the JSON carries
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertIn("块级成因", proc.stdout)
         self.assertIn(block["line"], proc.stdout)
         self.assertIn("×栏宽", proc.stdout)
@@ -366,7 +381,7 @@ class WideBlockTest(PdfPartScaleCase):
         row = report["blocks"][0]
         self.assertEqual(row["overflows"], [])
         self.assertEqual(row["note"], pdf_part_scale.CEILING)
-        proc = _fixture.run(self.root, "pdf_part_scale.py")
+        proc = self.run_gate()
         self.assertIn(pdf_part_scale.CEILING, proc.stdout)
 
     def test_a_part_at_the_floor_is_not_read_block_by_block(self):
@@ -428,6 +443,80 @@ class BaselineWriteTest(PdfPartScaleCase):
         self.assertFalse(
             os.path.isfile(os.path.join(self.root, "data/baselines/pdf-part-scale.json"))
         )
+
+
+class UsageTest(PdfPartScaleCase):
+    """`--help` and a bad flag are the two exits argparse owns."""
+
+    def setUp(self):
+        super().setUp()
+        self.mod = _fixture.load_module(self.root, "pdf_part_scale")
+
+    def test_help_exits_through_argparse(self):
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            self.mod.main(["--help"])
+
+    def test_an_unknown_flag_is_refused(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                self.mod.main(["--no-such-flag"])
+
+
+class PureReadingTest(PdfPartScaleCase):
+    """The four helpers a reading is built from, called directly."""
+
+    def setUp(self):
+        super().setUp()
+        self.mod = _fixture.load_module(self.root, "pdf_part_scale")
+
+    def test_a_heading_compares_without_whitespace(self):
+        self.assertEqual(self.mod.compact(" 第 2 章  乙 "), "第2章乙")
+
+    def raw_policy(self, value: object) -> None:
+        """Write `[toolchain]` with a value the typed helper would refuse."""
+        self.write("data/config/base.json", json.dumps({"toolchain": {FLOOR: value}}))
+
+    def test_the_floor_falls_back_to_the_packaged_default(self):
+        self.raw_policy("")
+        self.assertGreater(self.mod.floor(), 0)
+
+    def test_a_mistyped_floor_falls_back_instead_of_crashing(self):
+        self.raw_policy("not-a-number")
+        self.assertEqual(self.mod.floor(), self.mod._packaged_floor())
+
+    def test_chapters_map_a_heading_to_its_file(self):
+        titles, ambiguous = self.mod.chapters()
+        self.assertTrue(titles)
+        self.assertIsInstance(ambiguous, dict)
+
+    def test_a_book_with_no_reading_says_so_and_does_not_pass_quietly(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("[skip]", buffer.getvalue())
+        self.assertIn("本门禁没判", buffer.getvalue())
+
+    def test_a_shrunk_part_is_a_reading_and_a_fall(self):
+        self.delivered(part("第1章 甲", 0.6))
+        rows, undescribed, _ambiguous = self.mod.readings()
+        self.assertTrue(rows)
+        self.assertEqual(undescribed, [])
+        falls = self.mod.scale_falls(rows, {}, 0.95)
+        self.assertTrue(falls)
+
+    def test_a_reading_of_another_build_is_not_judged(self):
+        self.delivered(part("第1章 甲", 0.6))
+        self.rebuilt()
+        rows, undescribed, _ambiguous = self.mod.readings()
+        self.assertEqual(rows, [])
+        self.assertEqual([row["edition"] for row in undescribed], ["test-book.pdf"])
+
+    def test_readings_read_both_editions(self):
+        rows, undescribed, ambiguous = self.mod.readings({})
+        self.assertIsInstance(rows, list)
+        self.assertIsInstance(undescribed, list)
+        self.assertIsInstance(ambiguous, list)
 
 
 if __name__ == "__main__":

@@ -143,5 +143,23 @@ class MainTest(unittest.TestCase):
         self.assertIn("problems", buffer.getvalue())
 
 
+class WholeBookTest(unittest.TestCase):
+    """No `--chapter` means every manuscript: both the check and the write walk them."""
+
+    def setUp(self):
+        self.book = Book(self)
+
+    def test_the_default_action_checks_the_whole_book(self):
+        self.book.put(ONE_BLOCK)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.book.mod.main([]), 1)
+
+    def test_write_walks_every_manuscript_file(self):
+        self.book.put(ONE_BLOCK)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.book.mod.main(["--write"]), 0)
+        self.assertIn("围栏", self.book.take())
+
+
 if __name__ == "__main__":
     unittest.main()
