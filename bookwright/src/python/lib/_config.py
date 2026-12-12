@@ -34,9 +34,7 @@ from lib._paths import PathError, PathPlan
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# A book is a directory that carries its configuration. Two layouts are accepted:
-# the standard one (data/book/book.toml) and a flat one (book.toml at the root), so a
-# config directory can hold several books, one per subdirectory.
+# A book is a directory carrying its configuration: `data/book/<id>/book.toml` or a flat `book.toml`.
 DEFAULT_SENTENCE_ENDINGS = "。！？；"
 
 # Book roots, containers and the tree a book belongs to live in `lib/_books.py`.
@@ -115,7 +113,6 @@ def discover_root(start: str | None = None) -> str:
     if override:
         return os.path.abspath(override)
     found = find_book_root(start) or checkout_root()
-    # `checkout_root()` is the toolchain's own directory: since a book may sit in a
     # container under it, the last resort is that tree's book, not the tree itself.
     if not config_file_of(found) and container_books(found):
         return unique_book(found)
@@ -171,9 +168,8 @@ def resolve_book_root(explicit: str | None = None, start: str | None = None) -> 
     return found
 
 
-# One exception class for the whole configuration surface: `[paths]` problems are
-# raised by `lib/_paths.py` and re-exported here, so `except ConfigError` catches
-# them no matter which module object a caller happens to hold.
+# `[paths]` problems are raised by `lib/_paths.py` and re-exported here, so `except
+# ConfigError` catches them no matter which module object a caller happens to hold.
 ConfigError = PathError
 
 
@@ -265,10 +261,8 @@ def candidate_books(
     found = find_book_root(start)
     if found:
         offer(found)
-    # A container's books are not siblings of anything: they live under
-    # `data/books/`, so every picker (TUI, Web, CLI) has to be told where to look.
-    # Reading a tree's shape must not require a book that loads: the whole point of
-    # this list is that a broken book still appears in it.
+    # A container's books live under `data/books/`, so every picker is told where to
+    # look; reading a tree's shape must not require a book that loads.
     for tree in (tree_root_of(current_root), found or ""):
         if not tree:
             continue

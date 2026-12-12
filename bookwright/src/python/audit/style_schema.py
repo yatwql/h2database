@@ -175,15 +175,14 @@ def _check_prose(style: dict) -> list[str]:
         if good in prose and bad in prose and prose[good] > prose[bad]:
             problems.append(f"[prose].{good} must be <= {bad}")
     sections_cfg = prose.get("sections")
-    if not isinstance(sections_cfg, dict) or set(sections_cfg) != {"body", "caption", "exercise"}:
-        problems.append("[prose].sections must define body/caption/exercise")
+    # `caption` used to sit here with a `max_chars` nobody read: the caption budget is
+    # `captions.presets`, so a second number under `sections` only looked authoritative.
+    if not isinstance(sections_cfg, dict) or set(sections_cfg) != {"body", "exercise"}:
+        problems.append("[prose].sections must define body/exercise")
     else:
         body = sections_cfg.get("body") or {}
         if body.get("avg_sentence_good", 0) > body.get("avg_sentence_bad", 0):
             problems.append("[prose.sections.body] good must be <= bad")
-        caption = sections_cfg.get("caption") or {}
-        if not isinstance(caption.get("max_chars"), int):
-            problems.append("[prose.sections.caption].max_chars must be an int")
         exercise = sections_cfg.get("exercise") or {}
         if not isinstance(exercise.get("min_items"), int) or exercise["min_items"] < 1:
             problems.append("[prose.sections.exercise].min_items must be >= 1")
