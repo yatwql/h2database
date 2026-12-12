@@ -92,15 +92,18 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 
 ### 1.4 只能上 Windows 才能验的事
 
-本机是 Linux，下面三条做了平台分支但**没在 Windows 上跑过**：Windows runner 的 `windows-latest` 作业是它们唯一的判据。
+本机是 Linux，平台分支写了、单测在 Linux 上也过，但**行为差异只有 Windows runner 能证明**。
+`Windows wrappers` 作业（`.github/workflows/bookwright.yml`）现在跑四步，前三步各对应一条判据：
 
-| 项 | 期望 | 判据 |
+| 项 | 期望 | 作业里的判据 |
 | --- | --- | --- |
-| `check.ps1 p0` 不再挂起 | 在 `timeout-minutes` 内结束并给出结论 | 作业日志出现 `p0` 的通过/失败行 |
-| 套件不并行 | 命令里没有 `-n`（`_parallel.test_workers()` 在 Windows 返回 1） | 作业日志的 pytest 命令行 |
-| 页文本串行 | `pdf_pages.page_workers()` 返回 1，PDF 文本层不派生进程池 | `verify_pdf` 正常读出文字层 |
+| p0 的门禁在 Windows 上不挂起 | `check.ps1 p0 --only "lint,fast-gates"` 在超时内给出结论 | 第二步的门禁日志 |
+| 套件不交给 xdist | `tests_command()` 拼出的命令行里没有 `-n` | 第三步直接断言命令内容并打印出来 |
+| 平台分支的用例通过 | `test_lib_proc`、`test_lib_pdf_pages`、`test_check_runner_units` 全绿 | 第四步的 pytest 输出 |
+| PDF 文本层串行（**尚未覆盖**） | `pdf_pages.page_workers()` 返回 1、`verify_pdf` 读得出文字层 | 作业不构建产物，这一条没有 Windows 证据 |
 
-进了 Windows 之外的环境就不要把这三条当已验证：Linux 上全绿只说明平台分支没碰坏 POSIX。
+整套单测仍不在 Windows 上跑：那是三十分钟串行 pytest，`fast` 作业已在两个 Python 版本上跑过全集。
+Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一条的证据。
 
 取正文读数的门禁（句长、文风、图引用、图被引导）一律在「正文视图」上取数：围栏、图注、图片行、
 标题都不算正文。理由是一个真缺陷——图注与图片行本身各写一次 `图 N-M`，按全文计数时它们替一张

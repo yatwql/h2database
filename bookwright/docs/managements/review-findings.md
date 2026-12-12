@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 353`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 354`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项，全在 H2 表：**rf-186**（本机缺 java 与 epubcheck）、**rf-352**（Windows 作业不跑测试）。
+在办 2 项，全在 H2 表：**rf-186**（本机缺 java 与 epubcheck）、**rf-353**（鲜度判据早于印刷版）。
 H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -46,7 +46,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
-| rf-352 | **Windows 作业不跑测试，rf-193 的三条判据无人验**：`Windows wrappers` 只跑 `check.ps1 p0 --only "lint,fast-gates"`（7.85s 通过），pytest 从未在 Windows 上执行；`testplan.md` §1.4 把该作业当日志判据，于是「p0 不挂起」「命令行没有 -n」两条永远不被它证明 | 让 Windows 作业跑 `p0`（本身就是串行一个进程），或单列一条只跑测试的命令，§1.4 的判据与作业实际执行的内容对齐 | 读数：run 48973356683 的 Windows 作业只执行 2 步，测试未运行 | 待处理 |
+| rf-353 | **交付的鲜度判据跑在印刷版之前**：`artifact_freshness` 排在 deliver 组末尾（实测 21:02:36），而 `print_pdf` 与 `verify_print` 在 21:04:06／21:04:21 才跑；印刷版重建之后没有任何一步再核「记录与磁盘一致」，一次坏的印刷版会被记录进 `artifacts.json` 并通过 | 把 `artifact_freshness` 也排进 print 组末尾（写完记录再判），或让 `deliver_all` 在最后一步统一判一次 | 读数：manifest 写入 21:04:06.367、print_pdf 完成 21:04:06.318、freshness 21:02:36 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
@@ -70,6 +70,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-352 | **Windows 作业不跑测试，rf-193 的三条判据无人验**：`Windows wrappers` 只跑 `check.ps1 p0 --only "lint,fast-gates"`（7.85s 通过），pytest 从未在 Windows 上执行；`testplan.md` §1.4 把该作业当日志判据，于是「p0 不挂起」「命令行没有 -n」两条永远不被它证明 | 让 Windows 作业跑 `p0`（本身就是串行一个进程），或单列一条只跑测试的命令，§1.4 的判据与作业实际执行的内容对齐 | 已修复／已核销 · Windows 作业补三步：`tests_command()` 的命令行断言（必须没有 `-n`）、`test_lib_proc`／`test_lib_pdf_pages`／`test_check_runner_units` 三个平台敏感模块的 pytest、以及原有的 `p0 --only "lint,fast-gates"`。`testplan.md` §1.4 按作业实际执行的四步重写，并把「PDF 文本层串行」明确标为尚未覆盖（作业不构建产物）。下一步的判据是下一次运行 `Windows wrappers` 作业的日志。 |
 | rf-351 | **交付记录写在印刷版之前**：`deliver_all` 的顺序是 build → deliver → print，而 `artifact_manifest` 排在 deliver 组的末尾，于是记录在印刷版 PDF 重建之前就落盘；实测记录里印刷版 6,536,449 字节、磁盘上是 6,536,410，差 39 字节。`artifact_freshness` 只比正文摘要不比产物，所以照样绿 | `artifact_manifest` 也排进 print 组（写完印刷版再记），并让 `artifact_freshness` 一并比对记录里的产物大小 | 已修复／已核销 · `artifact_manifest` 同时排进 print 组（写完印刷版再记），`artifact_freshness` 一并比对记录里的产物大小，记录之后重建过的产物按字节数点名。本次重记后记录与磁盘一致。用例 `test_render_artifact_manifest.SizeTest` 两条。 |
 | rf-350 | **`pipe_rows` 把折行的表格碎片各算一行**：`lib/metrics._pdf_text_layer` 数文本层里 ≥3 个竖线符号的行，围栏内的 ASCII 表格一旦在 PDF 里折行，同一个表就贡献多行——同一张 mvstore 表在旧版占 332–333 页、8 行连续，当前被拆到 328 页成多段，计数由 89 涨到 99 | 按「连续的同宽竖线行算一个表」计数，或同时对「整行宽度」计一次，使读数反映表格数量而不是折行次数 | 已修复／已核销 · `lib/metrics._complete_rows()`：只数两端都是竖线的整行，围栏内 ASCII 表被折出的碎片不再各算一行；同一口径下旧版快照 7、当前 8，增量与「新增一张表」一致。`compare.py` 的标签改为「整行表格行（文本层）」。用例 `test_lib_metrics.PipeRowTest` 三条。 |
 | rf-349 | **目录页码只在交付那一刻存在**：`render/toc_pages.apply()` 由 `to_pdf` 把页码写进 HTML 的 `#toc-page-nav`，但映射不落盘；之后任何一次 `to_html` 重建（`p1` 的 build 步就会跑）都把 658 处 `toc-page-num` 冲成 1 处，交付出去的 HTML 于是没有目录页码 | 把页码映射落盘（如 `state/toc-pages.json`），`to_html` 重建时按它重新盖章；或让交付链在最后一次 HTML 构建之后才盖章 | 已修复／已核销 · `render/toc_pages` 增加页码映射的持久化：`save_map()` 在 `to_pdf` 盖完章后把 keys／pages 与合并稿摘要写进 `state/toc-pages.json`，`to_html` 写完盘后 `reapply()` 按记录重新盖章；摘要不符（正文变过）就不盖，宁可没有页码也不盖错。用例 `test_render_toc_pages.PageMapTest` 四条。 |
