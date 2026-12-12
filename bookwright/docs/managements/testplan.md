@@ -102,6 +102,8 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | 平台分支的用例通过 | `test_lib_proc`、`test_lib_pdf_pages`、`test_check_runner_units` 全绿 | 第四步的 pytest 输出 |
 | PDF 文本层串行（**尚未覆盖**） | `pdf_pages.page_workers()` 返回 1、`verify_pdf` 读得出文字层 | 作业不构建产物，这一条没有 Windows 证据 |
 
+**一次性证据**：`Windows full suite (evidence)`（`.github/workflows/windows-full-suite.yml`，`workflow_dispatch`）在 `windows-latest` 上串行跑整套 `tier_fast`，先断言命令行没有 `-n`，再记录总耗时。它不进推送路径（一次约半小时），读的是「能不能跑完、要多久」，不是回归判据；跑一次把两个数字记进台账的相应条目即可。
+
 整套单测仍不在 Windows 上跑：那是三十分钟串行 pytest，`fast` 作业已在两个 Python 版本上跑过全集。
 Linux 全绿只说明平台分支没碰坏 POSIX，不得当成上表任何一条的证据。
 
