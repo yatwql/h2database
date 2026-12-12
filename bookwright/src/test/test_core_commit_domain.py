@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import sys
 import unittest
+from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -63,6 +65,33 @@ class ProblemsTest(unittest.TestCase):
 
     def test_nothing_staged_is_no_problem(self):
         self.assertEqual(DOMAIN.problems([]), [])
+
+
+class CliTest(unittest.TestCase):
+    """The hook calls `main`, so its two exits are what a commit sees."""
+
+    def test_a_single_domain_lists_and_exits_zero(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = DOMAIN.main(["--list", "--paths", "bookwright/src/python/make.py"])
+        self.assertEqual(code, 0)
+        self.assertIn("工具链代码", buffer.getvalue())
+
+    def test_two_domains_exit_non_zero_when_checking(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = DOMAIN.main(
+                ["--check", "--paths", "bookwright/src/python/make.py", "bookwright/books/x/a.md"]
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("2 个域", buffer.getvalue())
+
+    def test_two_domains_without_check_only_report(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                DOMAIN.main(["--paths", "bookwright/src/python/make.py", "bookwright/docs/x.md"]),
+                0,
+            )
 
 
 if __name__ == "__main__":

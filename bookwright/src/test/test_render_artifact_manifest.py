@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import importlib
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -140,6 +142,74 @@ class SizeTest(unittest.TestCase):
             )
         with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
             self.assertEqual(self.mod.problems(), [])
+
+
+class CliTest(unittest.TestCase):
+    """Three exits: check (silent when clean), json, and write."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "artifact_manifest")
+
+    def test_a_checkout_that_never_delivered_passes_silently(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--check"]), 0)
+        self.assertIn("同版", buffer.getvalue())
+
+    def test_json_reports_the_digest(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--json"]), 0)
+        self.assertIn("digest", buffer.getvalue())
+
+    def test_write_records_the_delivery(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--write"]), 0)
+        self.assertTrue(os.path.isfile(self.mod.manifest_path()))
+
+
+class EdgeTest(unittest.TestCase):
+    """The paths a delivery can take: unreadable dist, missing artifact, bad record."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "artifact_manifest")
+        self.path = os.path.join(self.tmp.name, "artifacts.json")
+
+    def test_an_unreadable_dist_has_nothing_to_report(self):
+        with mock.patch.object(self.mod._config, "DIST_DIR", os.path.join(self.tmp.name, "nope")):
+            self.assertEqual(self.mod.delivered(), {})
+
+    def test_a_recorded_artifact_that_is_gone_is_named(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(self.path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "manuscript_digest": self.mod.manuscript_digest(),
+                    "built_at": "x",
+                    "artifacts": {"gone.pdf": 10},
+                },
+                handle,
+            )
+        with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
+            found = self.mod.problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("dist/ 里没有", found[0])
+
+    def test_an_unreadable_record_asks_for_a_new_delivery(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
+            found = self.mod.problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("读不出", found[0])
 
 
 if __name__ == "__main__":

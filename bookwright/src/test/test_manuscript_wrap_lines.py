@@ -9,12 +9,16 @@ bold run, a list item. Each is pinned here.
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import _fixture
 from lib import _mdutil
 
 TAGS = ("layer:manuscript", "tier:fast")
@@ -76,6 +80,39 @@ class WrapCutsOnlyWhereItIsSafeTest(unittest.TestCase):
         ):
             self.assertFalse(WRAP.wrappable(line), line)
             self.assertTrue(_mdutil.long_line_prose(line) is False)
+
+
+class CliTest(unittest.TestCase):
+    """The two exits a writer uses: report, then write."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "wrap_lines")
+        self.path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def write(self, text: str) -> None:
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_long_line_is_reported_and_exit_one(self):
+        self.write("# 标题\n\n" + "甲" * 80 + "，" + "乙" * 80 + "，" + "丙" * 40 + "\n")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.mod.main(["--chapter", "ch1-test.md", "--width", "100"]), 1)
+
+    def test_write_breaks_the_line_and_exits_zero(self):
+        self.write("# 标题\n\n" + "甲" * 80 + "，" + "乙" * 80 + "，" + "丙" * 40 + "\n")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                self.mod.main(["--chapter", "ch1-test.md", "--width", "100", "--write"]), 0
+            )
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertGreater(handle.read().count("\n"), 2)
+
+    def test_an_unknown_chapter_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.mod.main(["--chapter", "no-such.md"])
 
 
 if __name__ == "__main__":

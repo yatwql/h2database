@@ -4,10 +4,14 @@
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+
+import _fixture
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -77,6 +81,42 @@ class FileTest(unittest.TestCase):
     def test_a_list_item_is_not_a_block_this_tool_may_cut(self):
         self.assertFalse(SPLIT.rewritable(["- " + LONG]))
         self.assertTrue(SPLIT.rewritable([LONG]))
+
+
+class CliTest(unittest.TestCase):
+    """`--max-chars` decides what is cut; `--write` is the only exit that writes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "split_long")
+        self.path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def write(self, text: str) -> None:
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_long_sentence_is_reported_without_writing(self):
+        self.write("# 标题\n\n" + LONG)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.mod.main(["--chapter", "ch1-test.md", "--max-chars", "40"]), 1)
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "# 标题\n\n" + LONG)
+
+    def test_write_takes_the_cuts(self):
+        self.write("# 标题\n\n" + LONG)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                self.mod.main(["--chapter", "ch1-test.md", "--max-chars", "40", "--write"]), 0
+            )
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertIn("。", handle.read())
+
+    def test_nothing_long_enough_is_a_clean_run(self):
+        self.write("# 标题\n\n短句。\n")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.mod.main(["--chapter", "ch1-test.md"]), 0)
 
 
 if __name__ == "__main__":
