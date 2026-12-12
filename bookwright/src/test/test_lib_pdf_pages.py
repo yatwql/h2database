@@ -116,7 +116,11 @@ class XdistWorkerTest(unittest.TestCase):
     def test_outside_a_worker_the_machine_still_decides(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("PYTEST_XDIST_WORKER", None)
-            with mock.patch.object(_parallel, "usable_cpus", return_value=16):
+            os.environ.pop("BOOK_TEST_WORKERS", None)
+            with (
+                mock.patch.object(_parallel, "usable_cpus", return_value=16),
+                mock.patch.object(_parallel, "windows", return_value=False),
+            ):
                 self.assertEqual(_parallel.page_workers(100000, 4), 4)
 
 

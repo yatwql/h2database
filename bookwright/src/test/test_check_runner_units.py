@@ -168,6 +168,12 @@ class AdaptiveTestsStepTest(unittest.TestCase):
         self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
 
     def command(self, workers: object, xdist: bool = True, cpus: int = 16) -> list[str]:
+        """The argv `tests_command` builds, with the environment CI sets removed.
+
+        The Windows job exports `BOOK_TEST_WORKERS=1` for the whole run, and the ambient
+        value would override the knob these cases are about; the platform is pinned POSIX
+        here because the Windows answer has its own case.
+        """
         available = {"pytest": object(), "xdist": object() if xdist else None}
         with (
             mock.patch.object(
@@ -176,10 +182,11 @@ class AdaptiveTestsStepTest(unittest.TestCase):
                 side_effect=lambda name: available.get(name),
             ),
             mock.patch.dict(self.runner._config.THRESHOLDS, {"test_workers": workers}),
+            mock.patch.dict(os.environ, {}, clear=False),
             mock.patch.object(self.runner._parallel, "usable_cpus", return_value=cpus),
-            # these cases pin the POSIX arithmetic; the Windows branch has its own case
             mock.patch.object(self.runner._parallel, "windows", return_value=False),
         ):
+            os.environ.pop("BOOK_TEST_WORKERS", None)
             return self.runner.tests_command("tier_fast")
 
     def test_a_large_machine_runs_the_suite_in_one_process_per_file(self):
