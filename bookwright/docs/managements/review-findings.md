@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 347`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 349`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -70,6 +70,8 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-348 | **台账表格的形状没有判据**：合并行、或把内容写进相邻那一列，`row.split` 读出的状态就变了——一条 `已修复` 会被读成别的列，另一条会被整行吞掉；`plan_coverage` 只读状态词，不看行的形状 | 比对每行单元格数与表头，按文件与行号报 | 已修复／已核销 · `audit/plan_coverage.py` 增 `table_shape_problems()`，`check()` 里调用；首次运行即抓到 `review-findings.md:49` 被吞掉的一条 rf（已修好）。用例 `test_audit_plan_coverage.LedgerShapeTest` 三条（行形状正确时不吭声、吞行按行号点名、缺文件不算问题）。 |
+| rf-347 | **一次提交跨域没有判据**：工具链代码与某本书的手稿混在同一条提交里，回滚会连坐、`git log` 分不出哪些提交动的是书 | 按暂存路径判域，跨域即拒绝 | 已修复／已核销 · `core/commit_domain.py` 把暂存路径映射到六个域（工具链代码／测试／配置／文档、书籍、基础设施，前缀从配置算、不写死路径），`changelog.md` 与 `folder.md` 随任何域同行；`.githooks/pre-commit` 先跑它（秒级）再跑 p0。用例 `test_core_commit_domain.py` 八条；域 × 档位的矩阵在 `testplan.md` §1.3。 |
 | rf-346 | **折行抬高 PDF 文字层的 CJK 空格率，deliver 停在 `verify_pdf`**：`CJK_SPACING` 0.042 超过记录 0.033（容差 0.002），`make deliver` 在此失败，其后的 EPUB 与印刷版 PDF 不生成 | 按既有规则重记两版的读数，恢复交付链；折行与拆句带来的形变是有意的 | 已修复／已核销 · 读数来自 pypdf 提取（两端对齐的行会带空格），不是写入端多打空格，按既有规则重记：`--record-cjk` 记 0.042（交付版）、`--record-cjk --print` 记 0.029（印刷版）。交付链恢复：`make deliver` 产出 md／html／pdf／epub，`make print` 产出印刷版 PDF，`dist/artifacts.json` 记下这一版正文摘要。 |
 | rf-345 | **7 条图／代码块超长没有收敛渠道**：`audit/readability.py` 报 diagram/code block length > 80 共 7 处（`ch1-2-architecture.md:172` 88、`:1395` 83、`ch6-2-storage-algorithms.md:4198` 100、`ch6-3-query-algorithms.md:2688` 84 等），阈值是提醒不是判红，也没有记录值，所以这 7 处既不会被收掉也不会被评审接受 | 给块长度设每章记录值并按章棘轮（与其它读数同法），或把可接受的块写进 `baselines/` 的已接受清单 | 已修复／已核销 · `audit/readability.py` 增第三条棘轮：超过 80 行的块按文件计数，写进 `baselines/block-length.json`（`--update-baseline` 写入），计数只许降；报告多一行 `LONG BLOCKS`，计数上升即判红。本次记录 7 块。用例 `test_audit_readability_blocks.py` 三条。 |
 | rf-344 | **交付物落后于正文没有判据**：`dist/` 里 EPUB 与印刷版 PDF 停在更早的构建，`content_contract` 判手稿、`verify_pdf`／`verify_epub` 判产物形状，没有一处比对「产物是不是这一版正文生成的」 | 补产物新鲜度判据：交付时记录正文摘要，判据比对摘要；`make.py deliver` 之后自动核 | 已修复／已核销 · `render/artifact_manifest.py`：交付时把正文摘要与每份产物写进 `dist/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名。`make deliver` 在写完记录后紧跟一步判它；还没交付过的检出不算失败。用例 `test_render_artifact_manifest.py` 六条。 |

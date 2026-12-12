@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 63`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
+> **编号源**：`plan-next = 64`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
@@ -107,6 +107,7 @@
 ## 已完成
 
 | # | 项 | 验收 |
+| plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | --- | --- | --- |
 | plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
 | plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
