@@ -51,7 +51,7 @@ def domains() -> tuple[tuple[str, tuple[str, ...]], ...]:
         ("工具链测试", ("src/test/",)),
         ("工具链代码", ("src/python/", "scripts/", ".githooks/")),
         ("工具链文档", ("docs/", "README.md", "CLAUDE.md")),
-        ("书籍", ("books/",)),
+        ("书籍", ("books/", "data/snapshots/")),
         ("基础设施", (".github/", "pyproject.toml", "requirements.txt", ".gitignore")),
     )
 
