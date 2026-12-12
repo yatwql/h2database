@@ -1,0 +1,53 @@
+# One-off evidence: does the whole P0 suite run on Windows without sharding?
+#
+# The deadlock this answers: `check.ps1 p0` on `windows-latest` used to run with xdist
+# workers and hang past its first line of output, so nobody could tell a slow suite from a
+# dead one. Parallelism is now a POSIX capability (`_parallel.test_workers()` returns 1 on
+# Windows), and this job runs the suite serially — the configuration the product actually
+# ships on Windows — to prove it finishes and to measure how long it takes.
+#
+# Not part of the push path: it is a 30-minute run, and the evidence it produces is a
+# reading, not a regression. Dispatch it from the Actions tab (or `gh workflow run
+# windows-full-suite.yml --ref dev`) and read the durations and the final line.
+name: Windows full suite (evidence)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-full-suite
+  cancel-in-progress: false
+
+jobs:
+  full-suite:
+    name: full P0 suite, serial
+    runs-on: windows-latest
+    # The runner is a 4-vCPU box and the suite has ~4.7k cases: serial pytest is what this
+    # job measures. A ceiling below the measurement would report nothing at all.
+    timeout-minutes: 90
+    env:
+      BOOK_ALLOW_SYSTEM_PYTHON: '1'
+      BOOK_TEST_WORKERS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: bookwright/requirements-dev.txt
+      - run: python -m pip install -r bookwright/requirements-dev.txt
+      - name: the command the runner builds has no sharding
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'bookwright/src/python'); import check_runner; from lib import _parallel; assert _parallel.windows(); cmd = check_runner.tests_command('tier_fast'); assert '-n' not in cmd, ' '.join(cmd); print('no -n:', ' '.join(cmd))"
+      - name: the whole P0 suite, with its wall clock
+        shell: pwsh
+        run: |
+          $started = Get-Date
+          python -m pytest bookwright/src/test -q -m tier_fast
+          $code = $LASTEXITCODE
+          $elapsed = (Get-Date) - $started
+          Write-Host "pytest finished in $($elapsed.TotalMinutes.ToString('0.0')) minutes, exit $code"
+          exit $code
