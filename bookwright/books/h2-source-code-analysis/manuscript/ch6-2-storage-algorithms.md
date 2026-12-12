@@ -159,7 +159,9 @@ Chunk 元数据中的关键字段:
   - compact() 前重新计算准确值
 ```
 
-存活页面是写入时记帐的，不是事后统计出来的。新页记在 `Chunk.accountForWrittenPage()`（`Chunk.java:529`）。页面被新版本取代时，那个位也会翻起来。位翻由 `Chunk.accountForRemovedPage()` 负责（`Chunk.java:558`）。`pageCountLive` 随之减一。填充率则由 `Chunk.getFillRate()` 算出（`Chunk.java:295`）。它取的是 `maxLenLive` 与 `maxLen` 的比值，上面那些百分比就是这两个字段相除的结果。
+存活页面是写入时记帐的，不是事后统计出来的。新页记在 `Chunk.accountForWrittenPage()`（`Chunk.java:529`）。页面被新版本取代时，那个位也会翻起来。
+位翻由 `Chunk.accountForRemovedPage()` 负责（`Chunk.java:558`）。`pageCountLive` 随之减一。填充率则由 `Chunk.getFillRate()` 算出（`Chunk.java:295`）。它取的是 `maxLenLive` 与 `maxLen` 的比值，
+上面那些百分比就是这两个字段相除的结果。
 
 ### 6.4.3 Phase 1 压缩——重写低填充率 Chunk
 
@@ -378,7 +380,9 @@ Phase 2 压缩过程：
     - 频繁的 Phase 2 压缩会引发大量 I/O，所以仅在碎片严重时触发
 ```
 
-相位二自己分三层，逐层收窄。第一层在 `RandomAccessStore.compactMoveChunks()`。它在锁内判一次整文件填充率（`RandomAccessStore.java:504`）。第二层 `findChunksToMove()` 求可搬的块数上限。排序用 `FreeSpaceBitSet.getMovePriority()`。算式在 `FreeSpaceBitSet.java:262`。截短另立一道：`RandomAccessStore.shrinkStoreIfPossible()`。省下的比例不到阈值就原样留着（`RandomAccessStore.java:726`）。
+相位二自己分三层，逐层收窄。第一层在 `RandomAccessStore.compactMoveChunks()`。它在锁内判一次整文件填充率（`RandomAccessStore.java:504`）。第二层 `findChunksToMove()` 求可搬的块数上限。
+排序用 `FreeSpaceBitSet.getMovePriority()`。算式在 `FreeSpaceBitSet.java:262`。截短另立一道：`RandomAccessStore.shrinkStoreIfPossible()`。
+省下的比例不到阈值就原样留着（`RandomAccessStore.java:726`）。
 
 ### 6.4.5 FreeSpaceBitSet 状态转换
 
@@ -806,7 +810,8 @@ Phase 2 压缩 (compactMoveChunks):
     延迟敏感应用: 在低负载时段调用 compactFully()
 ```
 
-代价落在调用者身上。显式压缩走 `MVStore.compact()` 与 `MVStore.compactFile()`。两个入口都在 `MVStore.java:1136` 一带。自动那一档由 `RandomAccessStore.doHousekeeping()` 判。判据在 `RandomAccessStore.java:770`：碎片标志为真，且文件填充率低于自动压缩阈值。时限是第一道成本闸，超时即停，见 `RandomAccessStore.java:487`。
+代价落在调用者身上。显式压缩走 `MVStore.compact()` 与 `MVStore.compactFile()`。两个入口都在 `MVStore.java:1136` 一带。自动那一档由 `RandomAccessStore.doHousekeeping()` 判。
+判据在 `RandomAccessStore.java:770`：碎片标志为真，且文件填充率低于自动压缩阈值。时限是第一道成本闸，超时即停，见 `RandomAccessStore.java:487`。
 
 ### 6.4.9 设计权衡
 
@@ -903,7 +908,8 @@ Append-only + Compaction vs. In-place Update 的决策树：
 
 ### 6.5.1 核心描述
 
-LIRS（Low Inter-reference Recency Set）是一种对**顺序扫描免疫**的缓存替换算法。传统 LRU 会在顺序扫描时把频繁使用的热数据全部淘汰（缓存污染）。LIRS 通过区分"热"（LIR）和"冷"（HIR）条目来避免这个问题。LIRS 在 MVStore 中的实际缓存策略详见第9章《持久化引擎深度解析》。
+LIRS（Low Inter-reference Recency Set）是一种对**顺序扫描免疫**的缓存替换算法。传统 LRU 会在顺序扫描时把频繁使用的热数据全部淘汰（缓存污染）。LIRS 通过区分"热"（LIR）和"冷"（HIR）条目来避免这个问题。
+LIRS 在 MVStore 中的实际缓存策略详见第9章《持久化引擎深度解析》。
 
 **LIRS 的核心思想：**
 
@@ -1319,7 +1325,8 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
   5. LIR 降级触发条件: 新条目晋升 LIR 时，栈底最旧 LIR 被降级为 HIR
 ```
 
-命中与未命中在入口就分开。`CacheLongKeyLIRS.get()` 记一次访问，`CacheLongKeyLIRS.peek()` 只读不记。入口在 `CacheLongKeyLIRS.java:245`。记访问那条走 `access()`。热条目要过了 `stackMoveDistance` 才动栈。阈值与判定见 `CacheLongKeyLIRS.java:744`。冷条目先出队，再决定晋升为热还是退回队首。分支在 `CacheLongKeyLIRS.java:757`。只问键在不在，用 `CacheLongKeyLIRS.containsKey()`。
+命中与未命中在入口就分开。`CacheLongKeyLIRS.get()` 记一次访问，`CacheLongKeyLIRS.peek()` 只读不记。入口在 `CacheLongKeyLIRS.java:245`。记访问那条走 `access()`。热条目要过了 `stackMoveDistance` 才动栈。
+阈值与判定见 `CacheLongKeyLIRS.java:744`。冷条目先出队，再决定晋升为热还是退回队首。分支在 `CacheLongKeyLIRS.java:757`。只问键在不在，用 `CacheLongKeyLIRS.containsKey()`。
 
 ### 6.5.4 缓存驱逐决策树
 
@@ -1409,7 +1416,9 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
 | HIR 命中(栈中) | 栈底 LIR(降级) | 晋升需要 LIR 配额 | HIR→LIR，原 LIR→HIR |
 | HIR 命中(队列中) | 栈底 LIR(降级) | 晋升需要 LIR 配额 | HIR→LIR 并移栈顶，原 LIR→HIR→队列 |
 
-驱逐是两段循环，不是一个决策。入口仍在 `CacheLongKeyLIRS.put()`。写入前超了上限就先调 `evict()`。判据在 `CacheLongKeyLIRS.java:816`。第一段在冷条目不足三十二分之一时降级最老的热条目。见 `CacheLongKeyLIRS.java:901`。第二段把最老的驻留冷条目降成非驻留。塞进 `queue2` 在 `CacheLongKeyLIRS.java:905`。随后 `CacheLongKeyLIRS.trimNonResidentQueue()` 按配额裁掉多余的。公开的 `CacheLongKeyLIRS.remove()` 走另一条路。它直接摘链并回收内存。
+驱逐是两段循环，不是一个决策。入口仍在 `CacheLongKeyLIRS.put()`。写入前超了上限就先调 `evict()`。判据在 `CacheLongKeyLIRS.java:816`。第一段在冷条目不足三十二分之一时降级最老的热条目。见 `CacheLongKeyLIRS.java:901`。
+第二段把最老的驻留冷条目降成非驻留。塞进 `queue2` 在 `CacheLongKeyLIRS.java:905`。随后 `CacheLongKeyLIRS.trimNonResidentQueue()` 按配额裁掉多余的。
+公开的 `CacheLongKeyLIRS.remove()` 走另一条路。它直接摘链并回收内存。
 
 ### 6.5.5 LRU vs LIRS 对比——扫描抗性演示
 
@@ -1514,7 +1523,9 @@ Non-Resident HIR | 否     | 从 NR 标记判断，可能晋升   | 始终是 NR
   最旧的 LIR(之前是 B)被降级: B > HIR > Queue 队尾
 ```
 
-扫描抗性能从计数上读出来。`CacheLongKeyLIRS.getHits()` 与 `CacheLongKeyLIRS.getMisses()` 在每个分段各自累加。计数从 `CacheLongKeyLIRS.java:385` 起。顺序扫描进来的都是新键，只占队列。`CacheLongKeyLIRS.sizeNonResident()` 随之上行。读数在 `CacheLongKeyLIRS.java:346`。栈上原有的热条目不动。换上限也不改顺序。`CacheLongKeyLIRS.setMaxMemory()` 只重算分段分额。重算处在 `CacheLongKeyLIRS.java:297`。
+扫描抗性能从计数上读出来。`CacheLongKeyLIRS.getHits()` 与 `CacheLongKeyLIRS.getMisses()` 在每个分段各自累加。计数从 `CacheLongKeyLIRS.java:385` 起。顺序扫描进来的都是新键，
+只占队列。`CacheLongKeyLIRS.sizeNonResident()` 随之上行。读数在 `CacheLongKeyLIRS.java:346`。栈上原有的热条目不动。换上限也不改顺序。`CacheLongKeyLIRS.setMaxMemory()` 只重算分段分额。
+重算处在 `CacheLongKeyLIRS.java:297`。
 
 ### 6.5.6 实现位置
 
@@ -1671,7 +1682,8 @@ MVStore 中的缓存使用层次:
     热点数据保持在 LIR 中 -> 高命中率
 ```
 
-这两条局限都能量。每个条目的固定元数据开销看 `CacheLongKeyLIRS.getMemoryOverhead()`。开销记在 `CacheLongKeyLIRS.java:233`。非驻留条目那条按两级配额收缩。执行者是 `CacheLongKeyLIRS.trimNonResidentQueue()`。配额在 `CacheLongKeyLIRS.java:917`。压测时看两个集合的大小就够。一个看 `CacheLongKeyLIRS.sizeHot()`。另一个看 `CacheLongKeyLIRS.sizeNonResident()`。两者都在 `CacheLongKeyLIRS.java:372`。
+这两条局限都能量。每个条目的固定元数据开销看 `CacheLongKeyLIRS.getMemoryOverhead()`。开销记在 `CacheLongKeyLIRS.java:233`。非驻留条目那条按两级配额收缩。执行者是 `CacheLongKeyLIRS.trimNonResidentQueue()`。
+配额在 `CacheLongKeyLIRS.java:917`。压测时看两个集合的大小就够。一个看 `CacheLongKeyLIRS.sizeHot()`。另一个看 `CacheLongKeyLIRS.sizeNonResident()`。两者都在 `CacheLongKeyLIRS.java:372`。
 
 ### 6.5.9 设计权衡
 
@@ -2273,7 +2285,8 @@ first-fit 分配扫描过程:
     后台压缩可以回收前部碎片
 ```
 
-图里那三步在代码里是一个循环。每轮由 `FreeSpaceBitSet.allocate()` 求空闲起点。循环在 `FreeSpaceBitSet.java:143`。它用 `nextClearBit()` 找起点、用 `nextSetBit()` 找这一段空闲的终点。长度不够就把游标推到这一段末尾再试。推进在 `FreeSpaceBitSet.java:146`。分配成功后 `FreeSpaceBitSet.markUsed()` 把位翻成占用。翻位在 `FreeSpaceBitSet.java:177`。释放时 `FreeSpaceBitSet.free()` 清零，断言挡住重复释放。
+图里那三步在代码里是一个循环。每轮由 `FreeSpaceBitSet.allocate()` 求空闲起点。循环在 `FreeSpaceBitSet.java:143`。它用 `nextClearBit()` 找起点、用 `nextSetBit()` 找这一段空闲的终点。长度不够就把游标推到这一段末尾再试。
+推进在 `FreeSpaceBitSet.java:146`。分配成功后 `FreeSpaceBitSet.markUsed()` 把位翻成占用。翻位在 `FreeSpaceBitSet.java:177`。释放时 `FreeSpaceBitSet.free()` 清零，断言挡住重复释放。
 
 ### 6.6.4 碎片检测状态机
 
@@ -2427,7 +2440,9 @@ failureFlags 4 位移位寄存器在连续分配操作中的演变:
     4. 压缩重置: compactMoveChunks 后碎片率骤降至 ~0%
 ```
 
-状态机的判据只有一条。最近四次预测里「越找越远」多于一次就算碎片。置位数 `failureFlags & 0x0F` 大于一是判据（`FreeSpaceBitSet.java:136`）。这个寄存器只在预测分配那条路上更新。每次预测左移一位（`FreeSpaceBitSet.java:159`）。扫到文件末尾仍比所需大四倍才置最低位。调用方 `RandomAccessStore.isFragmented()` 只做转发。转发在 `RandomAccessStore.java:127`。另有一个读数：`FreeSpaceBitSet.getFillRate()` 算已用块占全部块的比例。向上取整，见 `FreeSpaceBitSet.java:222`。
+状态机的判据只有一条。最近四次预测里「越找越远」多于一次就算碎片。置位数 `failureFlags & 0x0F` 大于一是判据（`FreeSpaceBitSet.java:136`）。这个寄存器只在预测分配那条路上更新。每次预测左移一位（`FreeSpaceBitSet.java:159`）。
+扫到文件末尾仍比所需大四倍才置最低位。调用方 `RandomAccessStore.isFragmented()` 只做转发。转发在 `RandomAccessStore.java:127`。另有一个读数：`FreeSpaceBitSet.getFillRate()` 算已用块占全部块的比例。向上取整，
+见 `FreeSpaceBitSet.java:222`。
 
 ### 6.6.5 移动优先级计算
 
@@ -2592,7 +2607,8 @@ getMovePriority 的计算原理和示例：
     场景 1 和 3 在 moveSize 足够时也会被选中
 ```
 
-算式只有一行，含义是孤岛越小、两侧越空、优先级越高。跨度是 `nextStart - prevEnd - 1`（`FreeSpaceBitSet.java:280`）。除数是两侧空闲量加一。`RandomAccessStore.getMovePriority()` 只转手块的起始位置。转手在 `RandomAccessStore.java:566`。真正的排序在 `findChunksToMove()` 里做。排序在 `RandomAccessStore.java:528`。
+算式只有一行，含义是孤岛越小、两侧越空、优先级越高。跨度是 `nextStart - prevEnd - 1`（`FreeSpaceBitSet.java:280`）。除数是两侧空闲量加一。`RandomAccessStore.getMovePriority()` 只转手块的起始位置。
+转手在 `RandomAccessStore.java:566`。真正的排序在 `findChunksToMove()` 里做。排序在 `RandomAccessStore.java:528`。
 
 ### 6.6.6 实现位置
 
@@ -3479,7 +3495,8 @@ split at = keyCount >> 1 的中位数分裂效果：
 **页面分裂的视觉化表示:**
 
 
-分裂点在代码里是一行算术。写入分支取 `at = keyCount >> 1`。`Page.split()` 再把这个键数组劈成两半（`MVMap.java:1792`）。触发条件是键数超过 `MVStore.getKeysPerPage()`。或者页内存超过 `MVStore.getMaxPageSize()` 且键数还够分。判据在 `MVMap.java:1786`。叶子页那份实现按键与值各切一半（`Page.java:1572`）。
+分裂点在代码里是一行算术。写入分支取 `at = keyCount >> 1`。`Page.split()` 再把这个键数组劈成两半（`MVMap.java:1792`）。触发条件是键数超过 `MVStore.getKeysPerPage()`。
+或者页内存超过 `MVStore.getMaxPageSize()` 且键数还够分。判据在 `MVMap.java:1786`。叶子页那份实现按键与值各切一半（`Page.java:1572`）。
 
 ### 6.7.3 根节点分裂创建新层
 
@@ -3722,7 +3739,9 @@ split at = keyCount >> 1 的中位数分裂效果：
       优点: 不需要向上传播， 一次遍历完成
       缺点: 预测性分裂， 可能做不必要的工作
 
-长高只发生在写入栈到底的时候。`pos` 为空说明刚分裂的就是根。于是 `Page.createNode()` 造出一个新根（`MVMap.java:1801`）。中位键和两个子引用都挂在它下面，树因此下沉一层。非根的场合只需回填父层。`Page.setChild()` 换掉被劈开的那个子引用（`MVMap.java:1809`）。`Page.insertNode()` 再把中位键补进父页（`MVMap.java:1810`）。整条路径由 `MVMap.operate()` 从叶子向上走一遍（`MVMap.java:1884`）。
+长高只发生在写入栈到底的时候。`pos` 为空说明刚分裂的就是根。于是 `Page.createNode()` 造出一个新根（`MVMap.java:1801`）。中位键和两个子引用都挂在它下面，树因此下沉一层。
+非根的场合只需回填父层。`Page.setChild()` 换掉被劈开的那个子引用（`MVMap.java:1809`）。`Page.insertNode()` 再把中位键补进父页（`MVMap.java:1810`）。
+整条路径由 `MVMap.operate()` 从叶子向上走一遍（`MVMap.java:1884`）。
 
 ### 6.7.4 合并时树折叠过程
 
@@ -4169,7 +4188,8 @@ H2 保守合并策略 vs 提前合并策略的详细对比分析:
     一次折叠减少一层树深度
     不会提前合并低填充率节点
 
-折叠不是合并兄弟页，而是让只剩一个孩子的节点退位。入口是 `MVMap.remove()` 的 REMOVE 分支（`MVMap.java:1748`）。只有叶子的 `totalCount == 1` 才往上走。走到 `keyCount <= 1` 的节点就用唯一的孩子顶替。用的是 `Page.getChildPage()`。顶替在 `MVMap.java:1761`。一路连一个键都不剩，就换成空叶子。空叶子在 `MVMap.java:1769`。其余情况只是拷贝：`Page.copy()` 加 `Page.remove()`。页本身不缩，见 `MVMap.java:1774`。
+折叠不是合并兄弟页，而是让只剩一个孩子的节点退位。入口是 `MVMap.remove()` 的 REMOVE 分支（`MVMap.java:1748`）。只有叶子的 `totalCount == 1` 才往上走。走到 `keyCount <= 1` 的节点就用唯一的孩子顶替。
+用的是 `Page.getChildPage()`。顶替在 `MVMap.java:1761`。一路连一个键都不剩，就换成空叶子。空叶子在 `MVMap.java:1769`。其余情况只是拷贝：`Page.copy()` 加 `Page.remove()`。页本身不缩，见 `MVMap.java:1774`。
 
 ### 6.7.5 内存阈值触发分裂
 

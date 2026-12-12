@@ -210,7 +210,9 @@
 | 命令容器 | CommandContainer.java | `command/CommandContainer.java` |
 | 预编译基类 | Prepared.java | `command/Prepared.java` |
 
-**命令层**将 SQL 文本转化为可执行的命令对象（`Tokenizer.java:145`、`Parser.java:426`）（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流。`Parser` 使用递归下降解析法构建抽象语法树。抽象语法树再实例化为对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
+**命令层**将 SQL 文本转化为可执行的命令对象（`Tokenizer.java:145`、`Parser.java:426`）（详见第7章《SQL 执行全流程》）。`Tokenizer` 将 SQL 字符串拆解为 Token 流。`Parser` 使用递归下降解析法构建抽象语法树。
+抽象语法树再实例化为对应的命令对象（如 `Select`、`Insert`）。所有命令继承自 `Prepared`，它负责参数绑定、权限校验和执行计划缓存。`CommandContainer` 封装了命令的完整生命周期。
+这一层的核心设计模式是 **Command Pattern**——每个 SQL 语句对应一个命令对象，职责单一、易于扩展。
 
 ### 11.1.4 DML
 
@@ -630,7 +632,8 @@
 | PG 协议 | PgServer.java | `server/pg/PgServer.java` |
 | Web 控制台 | WebServer.java | `server/web/WebServer.java` |
 
-**服务器层**使 H2 可以作为网络数据库运行。`TcpServer`（`TcpServer.java:41`）实现 H2 自己的 JDBC 远程协议。`PgServer` 实现了 PostgreSQL Wire Protocol。它允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
+**服务器层**使 H2 可以作为网络数据库运行。`TcpServer`（`TcpServer.java:41`）实现 H2 自己的 JDBC 远程协议。`PgServer` 实现了 PostgreSQL Wire Protocol。
+它允许 PG 客户端直接连接 H2。`WebServer` 提供基于浏览器的管理控制台，支持 SQL 编辑、查询执行和数据库管理。
 
 ### 11.1.14 工具与安全
 
@@ -740,7 +743,8 @@
 
 读这本书按「宏观 → SQL → 存储 → 高级」四段走，每段都建立在前一段之上。
 
-如图 11-4 所示，H2 源码体积适中但架构完整，建议按照"宏观 → SQL → 存储 → 高级"的递进顺序阅读，每个阶段建立在前一个阶段的理解之上。各阶段的详细背景可参阅对应章节：阶段1（宏观理解）对应第1-2章架构分层和第3章包结构。阶段2（SQL 执行）对应第4章前半部分的命令与表达式模块。阶段3（存储引擎）对应第4章后半部分的 MVStore 模块和第6章核心算法。阶段4（高级主题）对应第7-8章查询优化和第10章锁与并发控制。
+如图 11-4 所示，H2 源码体积适中但架构完整，建议按照"宏观 → SQL → 存储 → 高级"的递进顺序阅读，每个阶段建立在前一个阶段的理解之上。各阶段的详细背景可参阅对应章节：阶段1（宏观理解）对应第1-2章架构分层和第3章包结构。阶段2（SQL 执行）对应第4章前半部分的命令与表达式模块。
+阶段3（存储引擎）对应第4章后半部分的 MVStore 模块和第6章核心算法。阶段4（高级主题）对应第7-8章查询优化和第10章锁与并发控制。
 
 **图 11-4: 四阶段阅读路线图**
 
@@ -1508,7 +1512,8 @@ MVStore 采用写时复制（Copy-on-Write）B-Tree。每次写入创建新的�
 
 如图 12-1 所示，**技术深度分析**：
 
-COW B-Tree 与 In-place B-Tree 的根本区别在于对"更新"这一操作的处理方式。In-place B-Tree 遵循传统的数据库页面模型：定位到目标页 → 加锁 → 读取页到内存 → 修改 → 写回磁盘。这个过程需要 Write-Ahead Log (WAL) 保证原子性——如果写回过程中系统崩溃，WAL 用于回滚或重做。
+COW B-Tree 与 In-place B-Tree 的根本区别在于对"更新"这一操作的处理方式。In-place B-Tree 遵循传统的数据库页面模型：定位到目标页 → 加锁 → 读取页到内存 → 修改 → 写回磁盘。
+这个过程需要 Write-Ahead Log (WAL) 保证原子性——如果写回过程中系统崩溃，WAL 用于回滚或重做。
 
 COW B-Tree 则完全不同。当更新发生时，MVMap 不会修改现有页，而是分配新页写入新数据，然后创建从新叶子到新根的完整路径。旧路径的数据不受影响，后续读操作如果持有旧根引用，仍然可以读取到更新前的数据。这带来几个重要特性：
 
@@ -2312,7 +2317,8 @@ H2 提供了多层安全防护（详见官方文档 `security.html` 和 `advance
 **查询优化器（command/query/Optimizer.java）**：`Optimizer` 实现了基于代价的查询优化。它的核心是评估多个候选执行计划的代价（主要通过 `Plan.cost()` 估算需要扫描的行数），选择代价最小的计划。理解这个组件需要掌握：索引选择性（Index Selectivity）、
 表基数估计（Cardinality Estimation）、代价模型（Cost Model）等概念。H2 的优化器相对简单（相比 PostgreSQL 或 Oracle 成千上万行的优化器代码）。它正好适合初学者理解 CBO 的核心思想，而不会被过多细节淹没。
 
-**MVMap COW B-Tree（mvstore/MVMap.java + Page.java）**：这是 H2 存储引擎最核心的数据结构。`MVMap` 提供了类似 `java.util.NavigableMap` 的接口。但它的底层实现是支持并发的持久化 COW B-Tree。通过 `get()` 方法可以理解 B-Tree 的查找过程——从根节点开始，在内部节点中通过二分查找找到下一层，直到叶子节点。`put()` 方法则展示了 COW 的写入过程——复制修改路径上的每个节点。这些代码帮助深入理解《算法导论》中 B-Tree 的插入、删除、分裂、合并等操作在工程实践中如何实现。
+**MVMap COW B-Tree（mvstore/MVMap.java + Page.java）**：这是 H2 存储引擎最核心的数据结构。`MVMap` 提供了类似 `java.util.NavigableMap` 的接口。但它的底层实现是支持并发的持久化 COW B-Tree。
+通过 `get()` 方法可以理解 B-Tree 的查找过程——从根节点开始，在内部节点中通过二分查找找到下一层，直到叶子节点。`put()` 方法则展示了 COW 的写入过程——复制修改路径上的每个节点。这些代码帮助深入理解《算法导论》中 B-Tree 的插入、删除、分裂、合并等操作在工程实践中如何实现。
 
 **LIRS 缓存（mvstore/cache/CacheLongKeyLIRS.java）**：LIRS（Low Inter-reference Recency Set）是对 LRU（Least Recently Used）的改进算法，
 能更好地抵抗扫描污染（Scan Resistance）——即大量一次性访问不会将热点数据挤出缓存。H2 的 LIRS 实现是算法论文到工程代码的直接转化。对比理解 LIRS 和 LRU 的差异，可以深入理解缓存替换策略的演进逻辑。
@@ -2524,7 +2530,10 @@ COW B-Tree 的无锁并发和 Log-Structured 的顺序写入。最后探索高�
 
 在 `TransactionCommand.update()`（位于 `org/h2/command/dml/TransactionCommand.java`）设置断点，然后运行一个包含事务的测试：`CREATE TABLE t (id INT); INSERT INTO t VALUES(1); COMMIT;`。
 
-当 `COMMIT` 语句进入 `TransactionCommand.update()` 时，注意观察 `commandType` 字段——它区分了 `BEGIN`、`COMMIT`、`ROLLBACK` 三种操作。Step Into 进入提交路径，会进入 `TransactionStore.commit()`，这里写入提交日志并更新事务状态。重点关注 `mvstore/MVStore.java` 的 `commit()` 方法——这是存储层提交的核心。在这里可以看到 `rootReference` 如何通过 CAS 从旧根切换到新根。注意观察 `store()` 方法中多个写入如何被聚合并顺序写入 Chunk——在调试器中查看 `writeBuffer` 的内容，可以看到当前 Chunk 中待写入的数据块。当执行到 `MVStore.sync()` 时，观察 `FileChannel.force(true)` 的调用。这一步将操作系统缓冲区中的数据强制刷入磁盘。如果在调试器中查看 `.mv.db` 文件的大小，可以看到每次提交后文件大小的变化。
+当 `COMMIT` 语句进入 `TransactionCommand.update()` 时，注意观察 `commandType` 字段——它区分了 `BEGIN`、`COMMIT`、`ROLLBACK` 三种操作。Step Into 进入提交路径，会进入 `TransactionStore.commit()`，
+这里写入提交日志并更新事务状态。重点关注 `mvstore/MVStore.java` 的 `commit()` 方法——这是存储层提交的核心。在这里可以看到 `rootReference` 如何通过 CAS 从旧根切换到新根。
+注意观察 `store()` 方法中多个写入如何被聚合并顺序写入 Chunk——在调试器中查看 `writeBuffer` 的内容，可以看到当前 Chunk 中待写入的数据块。当执行到 `MVStore.sync()` 时，观察 `FileChannel.force(true)` 的调用。
+这一步将操作系统缓冲区中的数据强制刷入磁盘。如果在调试器中查看 `.mv.db` 文件的大小，可以看到每次提交后文件大小的变化。
 
 **调试场景 C 详解 —— COW B-Tree 观察**：
 

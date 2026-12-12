@@ -276,7 +276,8 @@ conn.close()                    →  SessionLocal.close()
                                         → MVStore 释放
 ```
 
-如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑。它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`。`SessionRemote` 是一个通过网络与 `TcpServer` 通信的代理。而在嵌入式模式下，`JdbcConnection` 直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
+如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑。它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。
+在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`。`SessionRemote` 是一个通过网络与 `TcpServer` 通信的代理。而在嵌入式模式下，`JdbcConnection` 直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
 
 薄装封在代码里就是一个方法体：翻译方言、检查连接是否已关，然后 new 一个语句对象。
 
@@ -1247,7 +1248,8 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
                                 MVMap<Long, Long>.put(1, sessionId)
 ```
 
-如图 3-25 所示，该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
+如图 3-25 所示，该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。
+这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
 
 ---
 
@@ -2194,7 +2196,9 @@ Recover 仍然可以直接从文件结构层提取数据。
 | `IOUtils.java` | 流复制（`copy`、`copyAndClose`）、文件读写辅助 | store, tools |
 | `SmallMap.java` | 紧凑型 LRU 缓存实现，用于小型查找表 | engine |
 
-这些工具类虽零散，但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
+这些工具类虽零散，但构成了 H2 各层间的基础设施层。
+例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。
+这确保会话 ID 和加密密钥的不可预测性。
 
 ### 3.11.4 compress 包 — 压缩算法
 

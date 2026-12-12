@@ -3346,7 +3346,10 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 **隔离性（Isolation）：** 默认 READ COMMITTED（脏读不可见，不可重复读和幻读可能）。H2 支持额外 4 种隔离级别：READ UNCOMMITTED、REPEATABLE READ、SNAPSHOT 和 SERIALIZABLE（详见第10.2节）。MVCC 模式下，读写不互相阻塞。
 
-**持久性（Durability）：** H2 通过将数据写入 chunk 并更新 file header 来确保持久化。但官方文档明确指出："This database does not guarantee that all committed transactions survive a power failure"（详见官方文档 `advanced.html#durability_problems`）。测试表明所有数据库（包括 H2、HSQLDB、PostgreSQL、Derby）在电源故障时都可能丢失已提交事务。原因在于操作系统和硬盘的写缓存。即使 `FileDescriptor.sync()` 或 `FileChannel.force()` 也不够。大多数硬盘并不真正立即把数据刷到物理介质。对于需要严格持久性的场景，官方建议使用 UPS 或集群模式。
+**持久性（Durability）：** H2 通过将数据写入 chunk 并更新 file header 来确保持久化。
+但官方文档明确指出："This database does not guarantee that all committed transactions survive a power failure"（详见官方文档 `advanced.html#durability_problems`）。
+测试表明所有数据库（包括 H2、HSQLDB、PostgreSQL、Derby）在电源故障时都可能丢失已提交事务。原因在于操作系统和硬盘的写缓存。即使 `FileDescriptor.sync()` 或 `FileChannel.force()` 也不够。大多数硬盘并不真正立即把数据刷到物理介质。
+对于需要严格持久性的场景，官方建议使用 UPS 或集群模式。
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid` 和 `advanced.html#durability_problems`)
 > 完整讨论了 ACID 四个特性的支持情况，以及持久性测试的方法和结果。
