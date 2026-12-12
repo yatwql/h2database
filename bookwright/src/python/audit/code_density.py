@@ -83,7 +83,7 @@ def unrecorded(rows: dict[str, dict], base: dict[str, dict]) -> list[str]:
     let through exactly like a chapter that held its floor. Naming them is what keeps a
     split or a new file from passing as a passed chapter.
     """
-    return sorted(name for name in rows if name not in base)
+    return _baseline.unrecorded(sorted(rows), base)
 
 
 def judged(rows: dict[str, dict], base: dict[str, dict], limits: dict[str, float]) -> list[str]:

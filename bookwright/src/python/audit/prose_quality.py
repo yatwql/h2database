@@ -288,10 +288,13 @@ def unrecorded(report: dict, recorded: dict[str, float]) -> list[str]:
     ledger never recorded counts as zero accepted, which is stricter, not looser
     (`lib._baseline.ratchet`) — so this line exists where the missing row means a pass.
     """
-    return sorted(
-        name
-        for name, row in (report.get("per_file") or {}).items()
-        if "long_sentence_ratio" in row and name not in recorded
+    return _baseline.unrecorded(
+        sorted(
+            name
+            for name, row in (report.get("per_file") or {}).items()
+            if "long_sentence_ratio" in row
+        ),
+        recorded,
     )
 
 

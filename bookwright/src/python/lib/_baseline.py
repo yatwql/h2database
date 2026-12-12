@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+from collections.abc import Container, Iterable
 
 from lib._lazy import config as _config
 
@@ -119,6 +120,22 @@ def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list
         if count > rows.get(name, 0)
     ]
     return over, shrunk
+
+
+def unrecorded(current: Iterable[str], recorded: Container[str]) -> list[str]:
+    """Names `current` holds that `recorded` does not, in `current`'s own order.
+
+    A baseline is a floor someone accepted, so a name it never recorded has no floor: the
+    gate that skips it lets the name through exactly like one that held its floor, and the
+    report is the only place that can tell the two apart. One answer for all three
+    readings -- an element a recorded row carries no count for, a chapter with no depth
+    row, a chapter with no ratio -- so they cannot drift into three spellings of "not
+    recorded yet".
+
+    The order is the caller's: `current` decides it, and a set has none to preserve. An
+    empty answer means there is nothing to name, which is why the callers stay silent.
+    """
+    return [name for name in current if name not in recorded]
 
 
 def save(name: str, keys: set[str], note: str = "") -> str:

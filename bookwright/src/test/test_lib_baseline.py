@@ -159,5 +159,28 @@ class ReviewerTest(unittest.TestCase):
         self.assertEqual(payload["reviewed"]["by"], "阿龙")
 
 
+class UnrecordedTest(unittest.TestCase):
+    """`unrecorded` names what the baseline has no floor for, in its caller's order.
+
+    The helper reads two containers and nothing else — no path, no book, no row shape —
+    which is why it can be proven without a fixture book.
+    """
+
+    def test_a_name_the_baseline_does_not_hold_is_returned(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], {"a"}), ["b"])
+
+    def test_the_order_is_the_callers(self):
+        self.assertEqual(_baseline.unrecorded(["c", "a", "b"], {"a"}), ["c", "b"])
+
+    def test_a_fully_recorded_set_returns_nothing(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], {"a", "b"}), [])
+
+    def test_an_empty_baseline_returns_every_name(self):
+        self.assertEqual(_baseline.unrecorded(["a", "b"], set()), ["a", "b"])
+
+    def test_nothing_measured_returns_nothing(self):
+        self.assertEqual(_baseline.unrecorded([], {"a"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
