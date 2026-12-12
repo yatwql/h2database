@@ -94,5 +94,53 @@ class ProblemsTest(unittest.TestCase):
             self.assertEqual(self.mod.problems(), [])
 
 
+class SizeTest(unittest.TestCase):
+    """A record whose artifact was rebuilt afterwards is named, not waved through."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "artifact_manifest")
+        self.path = os.path.join(self.tmp.name, "artifacts.json")
+
+    def test_a_rebuilt_artifact_is_named_with_both_sizes(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.pdf"), "wb") as handle:
+            handle.write(b"x" * 20)
+        with open(self.path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "manuscript_digest": self.mod.manuscript_digest(),
+                    "built_at": "x",
+                    "artifacts": {"test-book.pdf": 99},
+                },
+                handle,
+            )
+        with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
+            found = self.mod.problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("记录 99 字节", found[0])
+        self.assertIn("20", found[0])
+
+    def test_a_record_matching_the_file_reports_nothing(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.pdf"), "wb") as handle:
+            handle.write(b"x" * 20)
+        with open(self.path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "manuscript_digest": self.mod.manuscript_digest(),
+                    "built_at": "x",
+                    "artifacts": {"test-book.pdf": 20},
+                },
+                handle,
+            )
+        with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
+            self.assertEqual(self.mod.problems(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
