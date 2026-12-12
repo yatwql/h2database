@@ -490,6 +490,24 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 
 ### 4.5 `audit/` 门禁层
 
+**判据读什么，写在一处**：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、
+记录值基线、重记写入器），`audit/judgement_map.py` 把它汇成下表并进 `make.py check`；表由模块生成，
+不会与代码漂移。改一稿之前先看这张表：按行读的门禁会被拆行影响，按段落读的不会，而认「：」为定义标记的
+门禁会被「：→。」的改动整章拉低。
+
+<!-- judgement-map:start -->
+| 判据 | 读的单位 | 认作标记的字符 | 记录值基线 | 重记写入器 |
+| --- | --- | --- | --- | --- |
+| `audit/book_quality.py` | line / sentence | — | chapter-lines | --update-baseline |
+| `audit/claims.py` | line | 。！？ | claims | --update-baseline |
+| `audit/code_density.py` | chapter | — | code-density | --update-baseline |
+| `audit/comprehension.py` | paragraph | ：是指指的是即 | comprehension | --update-baseline |
+| `audit/content_contract.py` | paragraph | 图 X-Y | figure-refs / figure-citations | （无写入器） |
+| `audit/prose_quality.py` | paragraph / line | 。！？ | prose_chapters | --update-baseline |
+| `audit/readability.py` | line | — | readability_box / box-alignment | --update-baseline |
+| `audit/style_rules.py` | line / list item | 。，； | style-rules | --update-baseline |
+<!-- judgement-map:end -->
+
 门禁按"判什么"分组，全部只读；每条的判据与级别由编排层统一登记。
 
 **分组即责任边界**：`toolchain` 类判这套通用工具链自己（架构、契约、配置、版本、文档、台账），

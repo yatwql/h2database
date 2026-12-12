@@ -9,6 +9,9 @@
 
 ## [0.9-dev]
 
+- **判据读什么，有了机器可查的一张表**：八条判正文的门禁在模块顶部声明 `READS`（按行／按段落／按句子，哪些字符是标记，记录值基线，重记写入器），`audit/judgement_map.py` 把它们汇成 `technical.md` §4.5 的表并进 `make.py check`——表由代码生成，缺声明或表过时即红。
+- **内容改动的顺序写进文档**：先跑 `scripts/check-content-edit.sh` 的四问（秒级），全绿再跑内容门禁全集；折行与拆句一律走工具（`wrap_lines`／`split_long`），工具写完自己也打印这一行；回归改原文，只有口径变了才重记基线（plan-62）。
+- **书籍内容的流程归书自己**：新书由 `bookctl new` 生成 `<书>/meta/content-process.md`，写明这本书先跑哪几步、
 - **长句由工具拆**：`manuscript/split_long.py` 按段落合并（判据就是这么读的）、在子句边界把「，」「、」「；」改成句号，每条只改一个字；冒号不作切点（`comprehension` 认它是定义标记），术语首现句与列表项不动。全书拆 621 句：均句 47.4 → 44.5（阈值 45）、长句比 20.9% → 16.2%、超长正文行 336 → 31，`book_quality` 全部达标。
 - **基线陈旧有了判据**：`lib/_baseline.drift()` 比一次「记录值 vs 实测」，偏离超过 `[toolchain] baseline_drift_pct`（默认 20%）就点名复核；`prose_quality`、`code_density`、`comprehension` 三个按章记记录值的棘轮都已接线，只提示不判红——记录值是评审结论，重记仍走 `--update-baseline`。起因是棘轮只看得见「涨过记录」，记录值远高于实测时一行不打印，陈旧与守住长得一样（rf-343）。
 - **评分默认档随取句口径偏移**：`lib/_defaults/style.json` 的 `long_ratio_good`／`long_ratio_bad` 由 8／30 改为 9／31，新书出厂锚点与今天的读数口径对齐（书自己的 `data/config/style.json` 已先改）。

@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 62`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
+> **编号源**：`plan-next = 63`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-61，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
@@ -108,6 +108,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-62 | 内容整改的流程与判据读物表：让同类改动不再靠「改完跑全集才发现撞了别的门禁」 | 已完成 · 三件事：① 每条判正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`，缺声明或表过时即红（8 条门禁已声明：`book_quality`、`claims`、`code_density`、`comprehension`、`content_contract`、`prose_quality`、`readability`、`style_rules`）；② `rewrite.py split-sentences` 的重跑提示补上 `claims`／`comprehension`，并直接指向 `scripts/check-content-edit.sh`，`wrap_lines`／`split_long` 写完也打印这一行；③ `how-to-write §6.0` 与 `testplan` 写明顺序：改完先跑四问（秒级）→ 再跑内容门禁全集（分钟级），动手前先看读物表，回归改原文不重记基线。用例：`test_audit_judgement_map.py` 六条 |
 | plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 五节各补一段带坐标的讲解，每条事实在 `../h2/src/main` 里核过行号：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针按位拼装、undo log 就是 MVStore 的 map（名字里的状态位与负 `mapId` 的提交标记）、两条保存阈值（常规触发 vs 133% 背压）与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
 | plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · 按章界拆成 `ch9-persistence-engine.md`（2,842 行）与 `ch10-locking-concurrency.md`（3,469 行），图号 9-x／10-x 不需重排，围栏 id 的章前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 逐个改名；七份基线按新文件名重记（content-volume 用 `--accept-shrink` 记录理由），`evidence` 的符号下限按拆后最弱的 ch9 下调到 0.55。结构／图注／图号／围栏 id／交叉引用／内容契约全绿。主题文档：`docs/plan/chapter-split/` |
 | plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 读数：两版整章缩放**清零**（只剩非章节的「前置」0.828）；总页数 855 → 976（+14.2%，已评审接受）；`state/pdf-part-scale.json` 清空即删、`EMPTY_OR_ABSENT` 认这种缺席；`verify_pdf --print` 与 p1 绿。动作③经复核不需要：实测**缩到可读下限仍超宽的块为 0**（印刷列 640px、下限 6px，315 个围栏里 0 个超），清单与框图都不必硬折行或重画。动作④由动作①的读数承担。主题文档：`docs/plan/print-density/` |
