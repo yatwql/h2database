@@ -115,11 +115,25 @@ jobs:
         #
         # `lint,fast-gates` and not the whole P0 tier: the unit suite already runs on
         # both Pythons in the `fast` job, and on this runner it is what the job cannot
-        # afford — 30 minutes of serial pytest, or a deadlock with xdist workers. What
-        # only Windows can prove is that the wrapper finds an interpreter and that the
-        # structure gates execute, and eight gate scripts prove that.
+        # afford — 30 minutes of serial pytest. The platform-sensitive half runs in the
+        # next two steps instead, where each costs seconds.
         shell: pwsh
         run: bookwright/scripts/check.ps1 p0 --only "lint,fast-gates"
+
+      - name: the suite is not handed to xdist on this runner
+        # Sharding here deadlocked before the first line of output, so `test_workers()`
+        # answers 1 on Windows and the runner must build a command without `-n`. Asserted
+        # on the command itself, not inferred from the box being an inch tall.
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'bookwright/src/python'); import check_runner; from lib import _parallel; assert _parallel.windows(), 'not Windows?'; cmd = check_runner.tests_command('tier_fast'); assert '-n' not in cmd, ' '.join(cmd); print(' '.join(cmd))"
+
+      - name: the platform-sensitive modules pass here
+        # Three modules that carry the platform branches: the process group in `_proc`,
+        # the page reader's start method, and the worker-count decision itself. They are
+        # the tests whose behaviour differs on Windows and were never executed by CI.
+        run: |
+          python -m pytest bookwright/src/test/test_lib_proc.py bookwright/src/test/test_lib_pdf_pages.py bookwright/src/test/test_check_runner_units.py -q
 
   gates:
     name: Full gate set
