@@ -98,7 +98,9 @@ def domains_of(paths: list[str]) -> dict[str, list[str]]:
 def staged(repo_root: str = "") -> list[str]:
     """The paths `git commit` is about to record, relative to the repository root."""
     command = ["git", "-C", repo_root or os.getcwd(), "diff", "--cached", "--name-only"]
-    found = subprocess.run(command, capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_S)
+    found = subprocess.run(
+        command, capture_output=True, text=True, check=False, timeout=GIT_TIMEOUT_S
+    )
     if found.returncode != 0:
         return []
     return [line for line in found.stdout.splitlines() if line.strip()]
