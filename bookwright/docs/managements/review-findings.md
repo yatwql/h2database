@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 363`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 364`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -72,7 +72,8 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
-| rf-362 | **`book.toml [chapters].files` 漏了 ch8**：`files` 列 13 个文件但没有 `ch8-query-optimizer.md`，而 `[chapters.numbering]`、`[chapters.packages]`、`titles` 都有它；构建走过另一条读取路径（`all_manuscript_files()`）所以成书里有第 8 章，`versions` 却按 `files` 读 H1，判「配置 1…12 与手稿 1…7,9…12 不一致」 | 把 ch8 补进 `files` | 已修复／已核销 · `files` 补入 `ch8-query-optimizer.md`（ch7 之后），`versions` 转绿；同一件事说明「哪些章」有两个读者，`files` 与 `all_manuscript_files()` 应同源，已在此记一笔。 |
+| rf-363 | **工具链的存量技术债务**：`src/python` 里 14 处 `except …: pass` 无理由、`audit/compare.report` 单函数 165 行、88 处 `noqa` 未复核；另有 56 个函数超过 60 行的提醒线 | ①静默 except 各补一行理由；②按段拆 `report`；③复核 `noqa` | 已修复／已核销（部分）· ①14 处全部有理由（10 处补注释，4 处原有行内注释）；②`report` 拆成 7 个段构造器（`_scale_section`／`_verifiability_section`／`_density_section`／`_shape_section`／`_chapter_section`／`_reading_notes`／`_table`），对同一份快照重跑，报告正文**逐字一致**（只差生成日期）；③`noqa` 复核结论：**88 条全部有效**——`ruff --select RUF100` 报的 35 条「未使用」是假象（`--select` 会顶掉项目配置，使除 RUF100 外的规则失效），照它删会连带删掉 `E402` 这类真需要的抑制，故一条未删。仍留：56 个 >60 行的函数（提醒线，未越 1000 行上限）。 |
+| rf-362 | **（书籍侧配置，不属工具链债务）`book.toml [chapters].files` 漏了 ch8**：`files` 列 13 个文件但没有 `ch8-query-optimizer.md`，而 `[chapters.numbering]`、`[chapters.packages]`、`titles` 都有它；构建走过另一条读取路径（`all_manuscript_files()`）所以成书里有第 8 章，`versions` 却按 `files` 读 H1，判「配置 1…12 与手稿 1…7,9…12 不一致」 | 把 ch8 补进 `files` | 已修复／已核销 · `files` 补入 `ch8-query-optimizer.md`（ch7 之后），`versions` 转绿；同一件事说明「哪些章」有两个读者，`files` 与 `all_manuscript_files()` 应同源，已在此记一笔。 |
 | rf-361 | **书籍配置的三处重复定义**：① 重复句比有两套阈值——`style [quality].max_duplicate_ratio`（`book_quality` 判红）与 `[prose].dup_good / dup_bad`（评分档）；② `book.toml [quality] chapter_lines 1500–5000` 与 `style [quality] min/max_chapter_lines 150/450` 并存，数字差十倍且没有一处写明谁优先；③ `[figures].provenance_required` 只列 10/13 章，ch8 的 66 张图与附录 B 都没进来 | ①只留 `prose.dup_bad`；②在 `style.json [quality]._note` 写明「书声明优先，这里是未声明的书的回退值」；③按实测加入合规的章 | 已修复／已核销 · ①`book_quality` 改读 `prose.dup_bad`（`_duplicate_limit()`），`max_duplicate_ratio` 从两份 style.json、`style_schema` 的必需键与 `config-schema.json` 登记里一并删除；②`_note` 已写；③ch8 实测仍有 **2 张**「多类型出处」图（已接受 1 张），所以**没有**加进棘轮——加进去会让 `figure_facts` 判红，先如实记在这里；附录 B 有 0 张图，加了是空操作。另修：`baselines/block-length.json` 未登记进 `manuscript/baselines.py` 的 catalog，`--check` 报「没人认领」。 |
 | rf-357 | **提交钩子不按域选档，工具链树还被归成 `infra`**：`pre-commit` 固定跑 `p0`（改一行文档也付整条单测套件）；`path_scopes()` 用书根路径，工具链自己的 `src/python`、`src/test`、`scripts`、`.githooks` 不在表里，一律落 `infra`，于是 `auto` 连推送也一直选 `p1`；`lib/_defaults` 与书的 `baselines/`、`meta/`、`state/` 也各自落错域 | 五个域各补前缀，`--mode auto` 支持只读暂存区（`--staged`），两个钩子都用它 | 已修复／已核销 · `path_scopes()` 的域表现在与提交域一致：代码／测试／配置／文档／书籍，剩下的是基础设施；`check_runner --mode auto --staged` 只读索引。读数：文档提交 **2.3s**（原 50s）、工具链代码 → `p0`、书籍 → `manuscript`。用例 `test_check_runner_units.CommitTierTest` 五条。 |
 | rf-356 | **一批用例断言过松**：13 条用例用 `assertIn(code, (0, 1))` 接受两种退出码，其中 JSON 输出类与「被报告即失败」类本该是确定的 0／1 | 按语义逐条收紧 | 已修复／已核销 · JSON 6 条断言 0、`reported` 7 条断言 1；`doctor`／`archive --json` 的「无失败返回 None」契约保持原样。`test_redundancy` 与 `test_meta_taxonomy` 复核干净，跨文件同名 36 组分属不同模块。 |
