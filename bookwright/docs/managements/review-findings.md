@@ -46,8 +46,6 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
- rf-349 | **目录页码只在交付那一刻存在**：`render/toc_pages.apply()` 由 `to_pdf` 把页码写进 HTML 的 `#toc-page-nav`，但映射不落盘；之后任何一次 `to_html` 重建（`p1` 的 build 步就会跑）都把 658 处 `toc-page-num` 冲成 1 处，交付出去的 HTML 于是没有目录页码 | 把页码映射落盘（如 `state/toc-pages.json`），`to_html` 重建时按它重新盖章；或让交付链在最后一次 HTML 构建之后才盖章 | 读数：快照 HTML 658 处 `toc-page-num`，当前 1 处；当前 HTML 19:25 重建、PDF 18:40 | 待处理 |
-| rf-350 | **`pipe_rows` 把折行的表格碎片各算一行**：`lib/metrics._pdf_text_layer` 数文本层里 ≥3 个竖线符号的行，围栏内的 ASCII 表格一旦在 PDF 里折行，同一个表就贡献多行——同一张 mvstore 表在旧版占 332–333 页、8 行连续，当前被拆到 328 页成多段，计数由 89 涨到 99 | 按「连续的同宽竖线行算一个表」计数，或同时对「整行宽度」计一次，使读数反映表格数量而不是折行次数 | 读数：手稿围栏内 ≥3 竖线的行 75 → 75（未变），PDF 文本层 89 → 99 | 待处理 |
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
@@ -69,6 +67,11 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 | `src/python/lib/_config.py` 986 行 | 占比 99%，**余量只有 14 行，不得整文件重排**：一次格式化就能越过上限。版本与最后改动日期在 `lib/_book_versions.py`（`BookVersions` 由 `Config` 继承，门面与模块属性转发不变）。拆分方向是「书目发现／配置加载」与「路径与策略」两段；三处内部依赖：`_IMPORT_ROOT` 由发现逻辑算出、`ConfigError` 被两侧共用、`candidate_books()` 反过来用 `Config`——先把前两者下沉到新模块、`candidate_books` 留在门面，才能避开循环导入 |
 
 ## 已修复
+
+| # | 问题 | 修复方向 | 证据 |
+| rf-350 | **`pipe_rows` 把折行的表格碎片各算一行**：`lib/metrics._pdf_text_layer` 数文本层里 ≥3 个竖线符号的行，围栏内的 ASCII 表格一旦在 PDF 里折行，同一个表就贡献多行——同一张 mvstore 表在旧版占 332–333 页、8 行连续，当前被拆到 328 页成多段，计数由 89 涨到 99 | 按「连续的同宽竖线行算一个表」计数，或同时对「整行宽度」计一次，使读数反映表格数量而不是折行次数 | 已修复／已核销 · `lib/metrics._complete_rows()`：只数两端都是竖线的整行，围栏内 ASCII 表被折出的碎片不再各算一行；同一口径下旧版快照 7、当前 8，增量与「新增一张表」一致。`compare.py` 的标签改为「整行表格行（文本层）」。用例 `test_lib_metrics.PipeRowTest` 三条。 |
+| rf-349 | **目录页码只在交付那一刻存在**：`render/toc_pages.apply()` 由 `to_pdf` 把页码写进 HTML 的 `#toc-page-nav`，但映射不落盘；之后任何一次 `to_html` 重建（`p1` 的 build 步就会跑）都把 658 处 `toc-page-num` 冲成 1 处，交付出去的 HTML 于是没有目录页码 | 把页码映射落盘（如 `state/toc-pages.json`），`to_html` 重建时按它重新盖章；或让交付链在最后一次 HTML 构建之后才盖章 | 已修复／已核销 · `render/toc_pages` 增加页码映射的持久化：`save_map()` 在 `to_pdf` 盖完章后把 keys／pages 与合并稿摘要写进 `state/toc-pages.json`，`to_html` 写完盘后 `reapply()` 按记录重新盖章；摘要不符（正文变过）就不盖，宁可没有页码也不盖错。用例 `test_render_toc_pages.PageMapTest` 四条。 |
+| --- | --- | --- | --- |
 
 ## 归档
 - [`archived_review-findings.0.1.md`](../archive/v0.1/archived_review-findings.0.1.md) — 0.1
