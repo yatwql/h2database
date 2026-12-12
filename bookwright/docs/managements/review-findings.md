@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 357`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 358`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -69,6 +69,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-357 | **提交钩子不按域选档，工具链树还被归成 `infra`**：`pre-commit` 固定跑 `p0`（改一行文档也付整条单测套件）；`path_scopes()` 用书根路径，工具链自己的 `src/python`、`src/test`、`scripts`、`.githooks` 不在表里，一律落 `infra`，于是 `auto` 连推送也一直选 `p1`；`lib/_defaults` 与书的 `baselines/`、`meta/`、`state/` 也各自落错域 | 五个域各补前缀，`--mode auto` 支持只读暂存区（`--staged`），两个钩子都用它 | 已修复／已核销 · `path_scopes()` 的域表现在与提交域一致：代码／测试／配置／文档／书籍，剩下的是基础设施；`check_runner --mode auto --staged` 只读索引。读数：文档提交 **2.3s**（原 50s）、工具链代码 → `p0`、书籍 → `manuscript`。用例 `test_check_runner_units.CommitTierTest` 五条。 |
 | rf-356 | **一批用例断言过松**：13 条用例用 `assertIn(code, (0, 1))` 接受两种退出码，其中 JSON 输出类与「被报告即失败」类本该是确定的 0／1 | 按语义逐条收紧 | 已修复／已核销 · JSON 6 条断言 0、`reported` 7 条断言 1；`doctor`／`archive --json` 的「无失败返回 None」契约保持原样。`test_redundancy` 与 `test_meta_taxonomy` 复核干净，跨文件同名 36 组分属不同模块。 |
 | rf-355 | **（复核后不成立）曾记为「测试会重建生产产物」**：`p0` 跑完 `dist/*.md`、`*.html` 的 mtime 变化曾被当成测试写的 | 复现后再定性 | 已核销（误判）· 整套 `p0` 与「按 6 块分跑全部测试文件」都不改动 `dist/`；mtime 变化来自同期另一次构建/交付，不是测试。 |
 | rf-354 | **`os.path.relpath` 在 Windows 上跨盘抛 `ValueError`**：`check_runner` 五处把路径折成「相对检出」，`D:` 相对 `C:` 无法相对化 | 统一走 `repo_relative()`，跨盘返回自身 | 已修复／已核销 · `check_runner.repo_relative()` 覆盖五处调用点；并行相关单测显式钉 POSIX 口径，`_proc` 的进程组用例在 Windows 上带理由跳过。用例 `RepoRelativeTest` 两条。 |

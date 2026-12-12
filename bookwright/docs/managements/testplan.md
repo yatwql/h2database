@@ -50,6 +50,17 @@ alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，�
 | full | 合入 master / 发布前 | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
 | release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
 
+**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。
+
+| 域 | 路径 | 档位 | 量级 |
+| --- | --- | --- | --- |
+| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | 提交档 p0 | ~50s |
+| 工具链测试 | `src/test/` | 测试档 | 秒级 |
+| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | 配置档 | 十秒级 |
+| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | 文档档 | 秒级 |
+| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | 书籍档 | 数十秒 |
+| 基础设施 | `.github/`、依赖清单 | 合并档 p1 | ~100s |
+
 推送时由 `--mode auto` 按**变更类别**选档（`pre-push` 钩子调它），四类变更各自失败在不同处，
 所以控制不同：
 
