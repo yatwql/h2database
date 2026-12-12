@@ -13,8 +13,7 @@
 
 ## 3.1 包全景图
 
-本章主责两个包：`org.h2.api` 与 `org.h2.schema`。本章按八层架构组织，没有专讲这两个包的小节，
-所以把它们的规模表开在首节。
+本章主责两个包：`org.h2.api` 与 `org.h2.schema`。本章按八层架构组织，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
 <!-- generated:packages -->
 
@@ -24,9 +23,7 @@
 | `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
 
-`org.h2.api` 是对外扩展接口，
-`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，
-行数与公开方法数决定先读哪个。
+`org.h2.api` 是对外扩展接口，`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，行数与公开方法数决定先读哪个。
 
 <!-- generated:types-1 -->
 
@@ -38,12 +35,9 @@
 | `H2Type` | 322 | 6 | Data types of H2. |
 <!-- /generated -->
 
-上面两张表只交代本章主责的两个包，
-其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
+上面两张表只交代本章主责的两个包，其余包按层在 §3.2 起展开；下一段的图给出 `org.h2` 下 25 个一级子包的分层关系。
 
-如图 3-1 所示，H2 Database 的源码根包为 `org.h2`：Database 是库级对象与会话的容器，
-整个源码树共包含约 843 个 Java 源文件。这些文件分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，
-这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
+如图 3-1 所示，H2 Database 的源码根包为 `org.h2`：Database 是库级对象与会话的容器，整个源码树共包含约 843 个 Java 源文件。这些文件分布在 25 个一级子包和约 15 个二级子包中。从依赖关系的角度看，这些包构成了一个**有向无环分层图**，上层依赖下层，下层绝不反向依赖上层。
 
 **图 3-1: org.h2 包分层依赖关系图**
 
@@ -91,8 +85,7 @@
 
 > 如图 3-1 所示，**说明**：Server层与JDBC层同属接入层，是两种并行的外部访问入口。JDBC层处理标准JDBC协议调用，Server层处理TCP/PostgreSQL/Web协议请求。二者均直接依赖engine层，不存在先后依赖关系。
 
-如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，
-"○" 表示间接或运行时依赖，空白表示无依赖。
+如图 3-2 所示，以下矩阵展示了各一级包之间的编译期依赖关系。"●" 表示存在直接依赖，"○" 表示间接或运行时依赖，空白表示无依赖。
 **图 3-2: 核心包编译期依赖关系矩阵**
 
 
@@ -116,10 +109,7 @@
 └─────────────────┴─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-3 所示，从矩阵可以清晰看出：`value` 包处于依赖链最底层，
-几乎所有上层包都引用它；`engine` 包是核心枢纽，
-依赖关系和被依赖关系最为密集；`store.fs` 位于层级最底层，
-仅 `store` 包依赖它。这种严格的单向依赖结构是 H2 保持长期可维护性的关键设计决策。
+如图 3-3 所示，从矩阵可以清晰看出：`value` 包处于依赖链最底层，几乎所有上层包都引用它；`engine` 包是核心枢纽，依赖关系和被依赖关系最为密集；`store.fs` 位于层级最底层，仅 `store` 包依赖它。这种严格的单向依赖结构是 H2 保持长期可维护性的关键设计决策。
 
 **图 3-3: H2 五层体系架构分层**
 
@@ -194,12 +184,9 @@
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-3 所示，以上五层体系严格遵循"上层依赖下层，下层对上层一无所知"的原则。接入层负责协议适配，
-引擎层实现 SQL 语义，存储层管理持久化，类型与结果层提供数据表示，
-I/O 层处理物理存储。每一层都可以独立演化和测试。
+如图 3-3 所示，以上五层体系严格遵循"上层依赖下层，下层对上层一无所知"的原则。接入层负责协议适配，引擎层实现 SQL 语义，存储层管理持久化，类型与结果层提供数据表示，I/O 层处理物理存储。每一层都可以独立演化和测试。
 
-以下按第2章定义的八层架构（接入层（JDBC+Server）→ 引擎层 → SQL 处理层（Command+Expression）→ 存储抽象层（Table/Index）→ 存储引擎层（MVStore）→ 文件系统层）逐层展开各包的角色与关键类，
-并补充类型系统与安全工具包。
+以下按第2章定义的八层架构（接入层（JDBC+Server）→ 引擎层 → SQL 处理层（Command+Expression）→ 存储抽象层（Table/Index）→ 存储引擎层（MVStore）→ 文件系统层）逐层展开各包的角色与关键类，并补充类型系统与安全工具包。
 
 > **层模型对照**：如图 3-3 所示的"五层模型"是第2章"八层模型"的聚合视图。接入层 = JDBC + Server；引擎层 = Engine + Command + Expression + Table/Index；存储层 = MVStore；类型与结果层 = value + result；I/O 层 = FileSystem。两种视图面向不同粒度——五层适合宏观理解，八层用于源码追踪。
 
@@ -216,8 +203,7 @@ JDBC 层是整条 SQL 链路的最上层入口，负责把驱动调用翻译成�
 
 **路径**: `org.h2.jdbc`
 
-**层定位**: 实现 `java.sql` 标准接口，
-是用户直接面对的一层。所有 JDBC 调用最终委托给 engine 层的 SessionLocal。
+**层定位**: 实现 `java.sql` 标准接口，是用户直接面对的一层。所有 JDBC 调用最终委托给 engine 层的 SessionLocal。
 
 **关键类**:
 
@@ -289,10 +275,7 @@ conn.close()                    →  SessionLocal.close()
                                         → MVStore 释放
 ```
 
-如图 3-5 所示，
-JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑。它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，
-`JdbcConnection` 内部包装的是 `SessionRemote`。`SessionRemote` 是一个通过网络与 `TcpServer` 通信的代理。而在嵌入式模式下，
-`JdbcConnection` 直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
+如图 3-5 所示，JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含业务逻辑。它们的作用是将 JDBC 标准接口的方法调用转换为 engine 层的内部 API。这种设计的好处是：嵌入式模式和服务器模式可以共享同一套 engine 层代码。在服务器模式下，`JdbcConnection` 内部包装的是 `SessionRemote`。`SessionRemote` 是一个通过网络与 `TcpServer` 通信的代理。而在嵌入式模式下，`JdbcConnection` 直接包装 `SessionLocal`。上层 JDBC 代码不需要关心底层是哪种模式。
 
 薄装封在代码里就是一个方法体：翻译方言、检查连接是否已关，然后 new 一个语句对象。
 
@@ -321,8 +304,7 @@ JDBC 层的设计遵循"薄封装"原则——`Jdbc*` 类本身几乎不包含�
 
 ## 3.3 Engine 层
 
-引擎层是 H2 的"大脑"，是数据库实例的全局中枢。本层核心为 `engine` 包，负责管理 Database 实例、
-会话生命周期、事务协调、安全权限与元数据。
+引擎层是 H2 的"大脑"，是数据库实例的全局中枢。本层核心为 `engine` 包，负责管理 Database 实例、会话生命周期、事务协调、安全权限与元数据。
 
 ### 3.3.1 engine 包 — 数据库实例与运行时
 
@@ -344,8 +326,7 @@ engine 包是运行时的中枢：`Engine` 管库名到实例的映射，`Databa
 | `DbSettings.java` | 数据库级配置项，控制缓存大小、日志模式、MVCC 行为等 |
 
 **包内关系**:
-engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，
-最后是 SessionLocal 里的并发协调。
+engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴，最后是 SessionLocal 里的并发协调。
 
 
 
@@ -365,10 +346,7 @@ Engine (全局入口)
    └── ConnectionInfo → Mode (连接参数 + 兼容模式)
 ```
 
-如图 3-6 所示，`Engine` 是单例入口，
-按数据库名称查找或创建 `Database` 实例。`Database` 的生命周期如图 3-7 所示。`Database` 是整个系统的上帝对象（God Object），
-几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、
-锁持有和本地临时数据。
+如图 3-6 所示，`Engine` 是单例入口，按数据库名称查找或创建 `Database` 实例。`Database` 的生命周期如图 3-7 所示。`Database` 是整个系统的上帝对象（God Object），几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器，负责管理事务隔离级别、锁持有和本地临时数据。
 
 **图 3-7: Database 生命周期状态图**
 
@@ -407,8 +385,7 @@ Engine (全局入口)
                       └──────────────┘
 ```
 
-如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例。如果没有，Engine 创建该实例并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。
-运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
+如图 3-7 所示，Database 的生命周期由 Engine 管理。当第一个连接请求到达时，Engine 检查是否有对应名称的 Database 实例。如果没有，Engine 创建该实例并调用 `init()`。init 过程包括：加载系统表、恢复 MVStore 数据、初始化权限系统和内置函数。运行期间，Database 持有全局读写锁，协调所有会话的并发访问。关闭时，Database 刷写所有待持久化的变更到 MVStore，释放文件锁和线程池资源。一旦关闭，Database 实例不可重用，必须创建新实例。
 
 **图 3-8: Session 状态与事务协调**
 
@@ -444,13 +421,9 @@ Engine (全局入口)
    └─────────────────┘    └──────────────┘    └──────────────┘
 ```
 
-如图 3-8 所示，
-SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求。它协调 `Parser` 和 `Prepared` 完成 SQL 编译。最后，
-它把执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log。这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
+如图 3-8 所示，SessionLocal 是引擎层最活跃的对象之一。它充当了 JDBC 连接与存储引擎之间的中间人：接收来自 `JdbcConnection` 的请求。它协调 `Parser` 和 `Prepared` 完成 SQL 编译。最后，它把执行请求转发给 `MVTable` 和 `MVMap`。每个 SessionLocal 都持有独立的 undo log。这意味着事务回滚可以在不触及 MVStore 的情况下完成——只需反转 undo log 中的操作即可。
 
-SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、
-共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，
-而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定。先提交者胜，后提交者回滚。
+SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：它用独占会话字段、共享会话集合和一个 FIFO 等待队列记录谁拿到了表；行级冲突不建锁表，而由 `TxDecisionMaker` 在提交时按 `VersionedValue` 的版本号判定。先提交者胜，后提交者回滚。
 
 编译入口把整段准备过程包在会话锁里。锁的粒度是会话而不是表：
 
@@ -467,8 +440,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
     }
 ```
 
-`prepareLocal()` 才是真正的缓存查询、
-解析与优化；外面的 `lock()` / `unlock()` 保证同一会话不会并发编译两条语句。
+`prepareLocal()` 才是真正的缓存查询、解析与优化；外面的 `lock()` / `unlock()` 保证同一会话不会并发编译两条语句。
 
 ---
 
@@ -492,8 +464,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#command`)
 > 官方说明：Parser 直接生成命令执行对象（无中间 IR），然后在命令上运行优化步骤。
 
-两个模板方法的默认实现都是“用错了就报错”，实际行为由 `Select`、
-`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
+两个模板方法的默认实现都是“用错了就报错”，实际行为由 `Select`、`Insert` 等子类覆盖一个（`Insert` 的 DML 路径见第 7 章）：
 
 ```java
 // Prepared.java:226-253
@@ -538,8 +509,7 @@ SessionLocal 同时负责锁管理，但锁有两级。表级锁归 `MVTable`：
 | `org.h2.command.query` | 查询: Select(2000+行), SelectUnion, Optimizer, SelectGroups, ForUpdate |
 
 **解析流程**:
-command 包的解析执行链拆成四张图分别看：如图 3-9 所示，「SQL 解析与执行流程」；如图 3-10 所示，「Parser 命令树层次结构」；如图 3-11 所示，「DML / DDL / Query 执行路径对比」；如图 3-12 所示，「命令缓存与重新编译机制」。第一张走完整条链，
-第二张钻进 Parser 造出的命令树。第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
+command 包的解析执行链拆成四张图分别看：如图 3-9 所示，「SQL 解析与执行流程」；如图 3-10 所示，「Parser 命令树层次结构」；如图 3-11 所示，「DML / DDL / Query 执行路径对比」；如图 3-12 所示，「命令缓存与重新编译机制」。第一张走完整条链，第二张钻进 Parser 造出的命令树。第三张把三类语句的执行路径并排，第四张补上缓存命中与重新编译的分叉。
 
 
 
@@ -566,9 +536,7 @@ Optimizer (查询优化)
 TableFilter / IndexCursor (执行)
 ```
 
-如图 3-9 所示，`Parser.java` 是 H2 源码中最庞大的单个文件之一。它采用经典的手写递归下降模式，
-每一种 SQL 语法对应一个 `parseXxx()` 方法。解析器产出的 `Prepared` 子类既是语法树的表示，
-也是后续优化和执行的入口。
+如图 3-9 所示，`Parser.java` 是 H2 源码中最庞大的单个文件之一。它采用经典的手写递归下降模式，每一种 SQL 语法对应一个 `parseXxx()` 方法。解析器产出的 `Prepared` 子类既是语法树的表示，也是后续优化和执行的入口。
 
 **图 3-10: Parser 命令树层次结构**
 
@@ -591,11 +559,7 @@ Parser
   └── parseSet()        ───→ Set (dml包)
 ```
 
-如图 3-10 所示，
-每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，
-然后递归调用子解析器读取表名、列名、表达式等子结构，
-最后构造对应的 `Prepared` 子类实例。三类语句的执行路径对比如图 3-11 所示。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，
-而 `Prepared` 子类负责"执行"语义。
+如图 3-10 所示，每个 `parseXxx()` 方法的内部实现遵循相同的模式：先调用 `readIf()` 或 `readEnum()` 检查当前 token 的关键字，然后递归调用子解析器读取表名、列名、表达式等子结构，最后构造对应的 `Prepared` 子类实例。三类语句的执行路径对比如图 3-11 所示。这种设计使解析逻辑与命令逻辑完全分离——解析器负责"读懂"SQL，而 `Prepared` 子类负责"执行"语义。
 
 **图 3-11: DML / DDL / Query 执行路径对比**
 
@@ -621,8 +585,7 @@ MVMap.put() / remove()           MVStore 元数据提交               LocalResu
 Transaction.commit()             Transaction.commit()              JdbcResultSet 返回
 ```
 
-如图 3-12 所示，
-`queryCache` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
+如图 3-12 所示，`queryCache` 这一层缓存：同一条 SQL 第二次进来直接复用已编译的命令。只有参数或结构变化才触发重新编译。
 
 **图 3-12: 命令缓存与重新编译机制**
 
@@ -663,11 +626,7 @@ Transaction.commit()             Transaction.commit()              JdbcResultSet
   └────────────────────────────────────────┘
 
 ```
-从执行路径可以看出，
-DML 操作直接作用于 MVTable 和 MVMap。DML 操作通过事务引擎保证原子性；DDL 操作主要修改 Schema 元数据（也是存储在 MVMap 中），
-涉及更复杂的锁策略（通常需要排他锁）；Query 操作则通过优化器选择最佳执行计划后，
-以只读方式遍历 MVMap 中的数据行。三种路径共享底层的存储和事务基础设施，
-但在锁粒度和数据修改方式上存在显著差异。
+从执行路径可以看出，DML 操作直接作用于 MVTable 和 MVMap。DML 操作通过事务引擎保证原子性；DDL 操作主要修改 Schema 元数据（也是存储在 MVMap 中），涉及更复杂的锁策略（通常需要排他锁）；Query 操作则通过优化器选择最佳执行计划后，以只读方式遍历 MVMap 中的数据行。三种路径共享底层的存储和事务基础设施，但在锁粒度和数据修改方式上存在显著差异。
 
 ---
 
@@ -726,10 +685,7 @@ org.h2.expression
         └── WindowFunction.java  ROW_NUMBER / RANK / LEAD / LAG
 ```
 
-如图 3-13 所示，
-表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，
-`optimize()` 执行常量折叠和类型推导，
-`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。求值流程与类型提升如图 3-14 所示。
+如图 3-13 所示，表达式系统的设计核心是 `Expression` 的**三层接口**：`mapColumns()` 在编译期绑定列引用，`optimize()` 执行常量折叠和类型推导，`getValue()` 在运行期递归求值。这一模式使得表达式树可以被独立优化和执行。求值流程与类型提升如图 3-14 所示。
 
 **图 3-14: Expression 求值流程与类型提升**
 
@@ -769,11 +725,7 @@ Step 5: CAST → 类型转换: INTEGER → DECIMAL(10,2) → ValueNumeric(15.00)
 Step 6: 加法 → DECIMAL + DECIMAL → ValueNumeric(123.00)
 ```
 
-如图 3-14 所示，表达式求值由底向上递归进行。每个节点在 `getValue()` 时，先递归求值子节点，
-然后执行自身运算。类型提升（type promotion）在二元运算中自动发生——当 `INTEGER` 与 `DECIMAL` 相加时，
-前者会被隐式提升为 `DECIMAL` 以保证精度不丢失。`optimize()` 方法在编译期执行常量折叠：如果乘法运算符的两个操作数都是字面常量，
-`optimize()` 会直接计算出结果并将当前节点替换为 `ValueExpression`，
-从而在运行期免去重复计算。这种编译期优化是 H2 表达式引擎性能的重要来源。
+如图 3-14 所示，表达式求值由底向上递归进行。每个节点在 `getValue()` 时，先递归求值子节点，然后执行自身运算。类型提升（type promotion）在二元运算中自动发生——当 `INTEGER` 与 `DECIMAL` 相加时，前者会被隐式提升为 `DECIMAL` 以保证精度不丢失。`optimize()` 方法在编译期执行常量折叠：如果乘法运算符的两个操作数都是字面常量，`optimize()` 会直接计算出结果并将当前节点替换为 `ValueExpression`，从而在运行期免去重复计算。这种编译期优化是 H2 表达式引擎性能的重要来源。
 
 ---
 
@@ -804,10 +756,7 @@ table 包用 `Table` 一个抽象盖住物理表、视图、派生表与系统�
 | `CTE.java` | 公用表表达式（WITH 子句）的支持 |
 
 如图 3-15 所示，**包内关系**:
-table 包的三张图分别给出类层次、连接时序与策略选择：如图 3-15 所示，
-「Table 类层次结构」；如图 3-16 所示，「TableFilter 连接执行时序」；如图 3-17 所示，
-「H2 支持的连接策略对比」。类层次回答 Table 有哪几种实现，时序图回答一次连接怎样在这些实现之间走完，
-策略对比回答为什么走这条而不走那条。
+table 包的三张图分别给出类层次、连接时序与策略选择：如图 3-15 所示，「Table 类层次结构」；如图 3-16 所示，「TableFilter 连接执行时序」；如图 3-17 所示，「H2 支持的连接策略对比」。类层次回答 Table 有哪几种实现，时序图回答一次连接怎样在这些实现之间走完，策略对比回答为什么走这条而不走那条。
 
 
 
@@ -829,8 +778,7 @@ Table (抽象)
 TableFilter ──→ PlanItem ──→ Plan (查询计划)
 ```
 
-如图 3-16 所示，
-以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描。内层循环则按索引逐行探测。
+如图 3-16 所示，以一条两表 join 为例摊开 TableFilter 的连接执行时序：外层驱动表全表扫描。内层循环则按索引逐行探测。
 
 
 **图 3-16: TableFilter 连接执行时序**
@@ -872,9 +820,7 @@ Step 3: while cursor.next():
 Step 7: 返回 LocalResult → JdbcResultSet
 ```
 
-如图 3-16 所示，
-TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，
-利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
+如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
 
 **图 3-17: H2 支持的连接策略对比**
 
@@ -887,10 +833,7 @@ TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` �
 | 排序归并连接 (Sort Merge) | 双方排序 → 归并 通常用于 ORDER BY 场景 | 排序好的结果集 或需要有序输出 | O(n log n + m) |
 | 复合范围连接 (Multi-Range) | 多个 IndexCondition 组合 IndexCursor 多条件联合扫描 | 多列复合索引的范围查询 | 取决于索引选择性 |
 
-如图 3-17 所示，H2 的优化器在选择连接策略时，会综合考虑表大小、索引可用性、
-WHERE 条件类型和 ORDER BY 需求。对于 OLTP 场景，嵌套循环连接是最常用的策略，
-因为它能充分利用索引精确定位数据行。哈希连接在处理大表无索引的等值连接时表现更好，
-但需要额外的内存来构建哈希表。
+如图 3-17 所示，H2 的优化器在选择连接策略时，会综合考虑表大小、索引可用性、WHERE 条件类型和 ORDER BY 需求。对于 OLTP 场景，嵌套循环连接是最常用的策略，因为它能充分利用索引精确定位数据行。哈希连接在处理大表无索引的等值连接时表现更好，但需要额外的内存来构建哈希表。
 
 ---
 
@@ -910,9 +853,7 @@ WHERE 条件类型和 ORDER BY 需求。对于 OLTP 场景，嵌套循环连接�
 | `IndexCursor.java` | 索引遍历游标，维护当前扫描位置 |
 | `Cursor.java` | 行迭代接口（`org/h2/index/Cursor.java`，仅含 `next()` 和 `get()`） |
 
-如图 3-18 所示，
-Table 通过 `getIndexes()` 获取其索引列表。`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，
-优化器利用这些信息来裁剪扫描范围。
+如图 3-18 所示，Table 通过 `getIndexes()` 获取其索引列表。`TableFilter` 在 `getBestPlanItem()` 中根据查询条件选择代价最小的索引。`IndexCondition` 描述了索引可以加速的谓词类型，优化器利用这些信息来裁剪扫描范围。
 
 **图 3-18: 索引扫描策略决策树**
 
@@ -955,12 +896,7 @@ Table 通过 `getIndexes()` 获取其索引列表。`TableFilter` 在 `getBestPl
                 需要回表查询主键 → O(logN) 额外代价
 ```
 
-如图 3-18 所示，
-索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，
-对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，
-选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，
-全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，
-再通过主键索引获取完整行数据。主键索引与二级索引的数据流向如图 3-19 所示。
+如图 3-18 所示，索引扫描策略的选择直接影响查询性能。决策树的核心逻辑在 `TableFilter.getBestPlanItem()` 中实现：它遍历表的所有索引，对每个索引计算 `IndexCondition` 的匹配度，估算扫描行数，选择代价最小的索引。精准查找（等值条件匹配索引前缀）的代价最低，范围扫描次之，全表扫描最差。二级索引还需要额外考虑"回表"的开销——即通过索引键找到主键值后，再通过主键索引获取完整行数据。主键索引与二级索引的数据流向如图 3-19 所示。
 
 **图 3-19: 主键索引与二级索引的数据流向**
 
@@ -1002,16 +938,13 @@ Table 通过 `getIndexes()` 获取其索引列表。`TableFilter` 在 `getBestPl
   3. 若还有更多索引, 重复步骤2
 ```
 
-如图 3-19 所示，索引组织表（Index-Organized Table, IOT）的设计使得主键索引直接包含完整行数据，
-避免了额外的数据存储结构。二级索引则采用"索引键→主键值"的映射，
-查询时需要回表。这种设计在写入时会产生写放大（每个索引都需要一次 B-Tree 写入）。但它换取了读取时的灵活性——可以根据任意索引列快速定位到目标行。
+如图 3-19 所示，索引组织表（Index-Organized Table, IOT）的设计使得主键索引直接包含完整行数据，避免了额外的数据存储结构。二级索引则采用"索引键→主键值"的映射，查询时需要回表。这种设计在写入时会产生写放大（每个索引都需要一次 B-Tree 写入）。但它换取了读取时的灵活性——可以根据任意索引列快速定位到目标行。
 
 ---
 
 ## 3.7 MVStore 层
 
-存储层是 H2 v2.x 的核心重构成果，
-使用 MVStore 引擎替代了 v1.x 的 PageStore 引擎。MVStore 是一种基于 B-Tree + MVCC 的嵌入式键值存储引擎。
+存储层是 H2 v2.x 的核心重构成果，使用 MVStore 引擎替代了 v1.x 的 PageStore 引擎。MVStore 是一种基于 B-Tree + MVCC 的嵌入式键值存储引擎。
 
 ### 3.7.1 mvstore 包 — 键值存储引擎
 
@@ -1054,8 +987,7 @@ mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全�
 `fileName` 传 `null` 就是内存库，其余配置一律默认；需要细调时用接受 `Map` 的构造器。
 
 **写流程**:
-mvstore 包的一条写入路径由四张图分别承接：如图 3-20 所示，「MVMap 写入流程」；如图 3-21 所示，「B-Tree 结构与页分裂」；如图 3-22 所示，「Chunk 磁盘布局」；如图 3-23 所示，「Checkpoint 与 Background Writer 流程」。写入流程在前，
-页分裂解释写入为什么要复制节点。Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
+mvstore 包的一条写入路径由四张图分别承接：如图 3-20 所示，「MVMap 写入流程」；如图 3-21 所示，「B-Tree 结构与页分裂」；如图 3-22 所示，「Chunk 磁盘布局」；如图 3-23 所示，「Checkpoint 与 Background Writer 流程」。写入流程在前，页分裂解释写入为什么要复制节点。Chunk 布局接住写下去的数据，checkpoint 与后台写线程负责把内存状态落盘。
 
 
 
@@ -1082,10 +1014,7 @@ Chunk (追加写入文件)
 MVStore.store() (序列化脏页面到新 chunk 并更新 header)
 ```
 
-如图 3-20 所示，
-`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，
-写操作创建新的节点路径，
-然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。B-Tree 结构与页分裂如图 3-21 所示。
+如图 3-20 所示，`MVStore` 的核心设计理念是**无锁读取 + COW 写入**：读操作通过 `RootReference` 获取稳定的 B-Tree 根节点引用，写操作创建新的节点路径，然后通过 CAS 原子更新根引用。这使得读操作永远不会被写操作阻塞。B-Tree 结构与页分裂如图 3-21 所示。
 
 **图 3-21: B-Tree 结构与页分裂**
 
@@ -1125,8 +1054,7 @@ B-Tree (阶数=192, 即每节点最多192个子节点):
 若父节点也满了 → 递归分裂 → 根节点分裂 → 树高度+1
 ```
 
-如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。
-COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径。它通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。Chunk 的磁盘布局如图 3-22 所示。
+如图 3-21 所示，B-Tree 是 MVStore 的核心数据结构。每个节点（Page）可以包含最多 192 个子节点或键值对。当叶子页写满时触发页分裂——将一半的键值对移动到新页，并在父节点中插入分隔键。页分裂可能向上传播，甚至导致根节点分裂，从而使树的高度增加一级。COW（Copy-on-Write）机制确保分裂过程中正在进行的读操作不会看到不一致的状态：写操作创建新的节点路径。它通过 CAS 原子切换根引用后，旧版本对并发读仍然可见。Chunk 的磁盘布局如图 3-22 所示。
 
 **图 3-22: Chunk 磁盘布局**
 
@@ -1166,8 +1094,7 @@ MVStore 文件 (.mv.db)
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk。compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，
-最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。Checkpoint 与后台写线程的流程如图 3-23 所示。
+如图 3-22 所示，Chunk 是 MVStore 的物理写入单元。所有写操作都是"追加写入"（append-only）的——新的页数据总是写入新的 chunk。compaction 之前不会覆写旧的 chunk。这种设计有两个重要优势：一是写操作是顺序 I/O，比随机 I/O 快得多；二是数据库崩溃时，最多丢失最后一个未完成的 chunk，不会产生部分写入导致的损坏。`FreeSpaceBitSet` 负责跟踪哪些 chunk 已被回收，供后续写入复用。Checkpoint 与后台写线程的流程如图 3-23 所示。
 
 **图 3-23: Checkpoint 与 Background Writer 流程**
 
@@ -1221,11 +1148,7 @@ Background Writer (后台 writer 线程):
                   └─────────────────┘
 ```
 
-如图 3-23 所示，
-MVStore 的写入策略是"延迟批量写入"：每次 `put()` 操作先修改内存中的 B-Tree。在 `commit()` 时，
-MVStore 序列化脏页面到新 chunk 保证持久性。后台线程则定期执行 checkpoint，
-将完整状态写入新的 chunk。`MetaRoot` 指针在 checkpoint 时原子更新。这确保数据库重启后能从最近的 checkpoint 快速恢复。未提交的变更在崩溃后不会丢失，
-因为未持久化的变更会在重启时丢弃。
+如图 3-23 所示，MVStore 的写入策略是"延迟批量写入"：每次 `put()` 操作先修改内存中的 B-Tree。在 `commit()` 时，MVStore 序列化脏页面到新 chunk 保证持久性。后台线程则定期执行 checkpoint，将完整状态写入新的 chunk。`MetaRoot` 指针在 checkpoint 时原子更新。这确保数据库重启后能从最近的 checkpoint 快速恢复。未提交的变更在崩溃后不会丢失，因为未持久化的变更会在重启时丢弃。
 
 ---
 
@@ -1261,9 +1184,7 @@ mvstore.db 包把关系表翻译成键值对：`MVTable` 与 `MVPrimaryIndex` �
 | MVSecondaryIndex (二级) | `MVMap<Value, Long>` (索引键→主键) |
 | MVTable.lockRow | `TransactionMap<Long, SearchRow>` (行ID→版本值, 行锁) |
 
-如图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、
-完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），
-因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。SQL INSERT 到 MVMap 的完整映射链如图 3-25 所示。
+如图 3-24 所示，`MVPrimaryIndex` 使用行 ID（long 类型）作为键、完整行数据作为值。`MVSecondaryIndex` 从索引键映射到主键值（即行 ID），因此需要通过主键索引的二次查找才能获取完整行。这是标准的**索引组织表 + 二级索引回表**模式。SQL INSERT 到 MVMap 的完整映射链如图 3-25 所示。
 
 **图 3-25: SQL INSERT 到 MVMap 的完整映射链**
 
@@ -1307,9 +1228,7 @@ SQL: INSERT INTO users (id, name, email) VALUES (1, 'Alice', 'alice@test.com')
                                 MVMap<Long, Long>.put(1, sessionId)
 ```
 
-如图 3-25 所示，
-该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。
-这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
+如图 3-25 所示，该映射链展示了 SQL 语句如何转换为底层的键值操作。一次 INSERT 操作可能涉及 3 个或更多的 MVMap 写入（主键索引 + N 个二级索引 + 行锁）。每个 MVMap 写入最终都经过 MVStore 的 COW B-Tree 写入流程。这种分层映射使得存储引擎层不需要理解任何 SQL 语义——它只需要提供可靠的键值存储能力。
 
 ---
 
@@ -1333,8 +1252,7 @@ mvstore.tx 包在键值引擎上补齐事务：`TransactionMap` 管可见性，`
 | `TxDecisionMaker.java` | 冲突检测器，写操作时检查是否与其他事务冲突 |
 
 **事务数据模型**:
-从三个视角读 mvstore.tx 的事务引擎：如图 3-26 所示，「TransactionMap 可见性判断流程」；如图 3-27 所示，「事务状态机（详见第4章《核心模块深度解读》如图 4-40 所示的详细版本）」；如图 3-28 所示，「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，
-状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
+从三个视角读 mvstore.tx 的事务引擎：如图 3-26 所示，「TransactionMap 可见性判断流程」；如图 3-27 所示，「事务状态机（详见第4章《核心模块深度解读》如图 4-40 所示的详细版本）」；如图 3-28 所示，「并发事务冲突检测」。可见性判断决定一个键对当前事务是否可见，状态机限定允许的状态迁移，冲突检测在并发写入时裁决谁提交、谁回滚。
 
 
 
@@ -1356,8 +1274,7 @@ TransactionMap.get(key)
     └── 其他                                          → 不可见 → 跳过
 ```
 
-如图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**。在此基础上，
-该模型通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
+如图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**。在此基础上，该模型通过 `TxDecisionMaker` 检测写冲突，可升级到可串行化隔离级别。
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
@@ -1394,10 +1311,7 @@ TransactionMap.get(key)
   PREPARED → ROLLEDBACK: rollback(), 中止准备
 ```
 
-如图 3-27 所示，Transaction 的状态转换是线性的。一旦转换到终态（COMMITTED 或 ROLLEDBACK），
-它就不会再改变。`VersionedValue` 记录了每个键值对的版本链——每个版本都关联了一个事务 ID 和提交时间戳。当 `TransactionMap.get()` 被调用时，
-它会沿着版本链查找对当前事务可见的最新版本。可见性规则的核心是快照隔离：一个事务只能看到该事务的快照时间戳之前已提交的更改，
-以及自己所做的未提交更改。并发事务的冲突检测如图 3-28 所示。
+如图 3-27 所示，Transaction 的状态转换是线性的。一旦转换到终态（COMMITTED 或 ROLLEDBACK），它就不会再改变。`VersionedValue` 记录了每个键值对的版本链——每个版本都关联了一个事务 ID 和提交时间戳。当 `TransactionMap.get()` 被调用时，它会沿着版本链查找对当前事务可见的最新版本。可见性规则的核心是快照隔离：一个事务只能看到该事务的快照时间戳之前已提交的更改，以及自己所做的未提交更改。并发事务的冲突检测如图 3-28 所示。
 
 **图 3-28: 并发事务冲突检测**
 
@@ -1436,10 +1350,7 @@ T2: ──────BEGIN───────────R.update()───�
   3. 应用层重试机制
 ```
 
-如图 3-28 所示，
-`TxDecisionMaker` 在每次写操作时检查目标键的最新版本：如果最新版本由另一个事务写入且该事务已提交，
-且提交时间戳在当前事务的快照时间戳之后，则判定为写写冲突。检测到冲突后，
-当前事务必须回滚并由应用层重试。这种检测机制保证了可串行化隔离级别（Serializable Snapshot Isolation, SSI）。它在快照隔离的基础上增加了写冲突检测。
+如图 3-28 所示，`TxDecisionMaker` 在每次写操作时检查目标键的最新版本：如果最新版本由另一个事务写入且该事务已提交，且提交时间戳在当前事务的快照时间戳之后，则判定为写写冲突。检测到冲突后，当前事务必须回滚并由应用层重试。这种检测机制保证了可串行化隔离级别（Serializable Snapshot Isolation, SSI）。它在快照隔离的基础上增加了写冲突检测。
 
 ---
 
@@ -1449,11 +1360,9 @@ mvstore.cache 包只做一件事：`CacheLongKeyLIRS` 让热数据在整表扫�
 
 **路径**: `org.h2.mvstore.cache`
 
-**关键类**: 该包只有一个类 `CacheLongKeyLIRS.java`，
-实现 LIRS（Low Inter-reference Recency Set）缓存算法，比 LRU 更好地抵抗扫描污染。
+**关键类**: 该包只有一个类 `CacheLongKeyLIRS.java`，实现 LIRS（Low Inter-reference Recency Set）缓存算法，比 LRU 更好地抵抗扫描污染。
 
-如图 3-29 所示，LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，
-即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
+如图 3-29 所示，LIRS 的核心思想是区分"热数据"和"冷数据"的访问模式，即使冷数据频繁出现（如全表扫描），也不会把热数据挤出缓存。
 
 **图 3-29: CacheLongKeyLIRS 内部数据结构**
 
@@ -1536,11 +1445,7 @@ LIRS 行为 (简化):
 
   → LIRS 有效抵抗了扫描污染
 
-LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是热还是冷。全表扫描发生时，
-扫描到的数据会"污染" LRU 缓存，
-挤出热数据。而 LIRS 将频繁访问的数据标记为 Low Inter-reference Recency（LIR）。它将这些数据固定在缓存中。即使大量冷数据到来，
-也不会淘汰 LIR 集合。这是 H2 在全表扫描场景下仍能保持良好缓存命中率的关键。`CacheLongKeyLIRS.java` 的实现使用了两个主要数据结构：一个 LIR 栈（Stack）记录所有缓存项的访问顺序，
-和一个 HIR 队列（Queue）管理冷数据。其核心方法 `get()` 和 `put()` 在 `CacheLongKeyLIRS.java:280-380` 实现了完整的 LIRS 算法逻辑。
+LIRS 算法通过区分"内引用间隔"和"外引用间隔"来判断数据是热还是冷。全表扫描发生时，扫描到的数据会"污染" LRU 缓存，挤出热数据。而 LIRS 将频繁访问的数据标记为 Low Inter-reference Recency（LIR）。它将这些数据固定在缓存中。即使大量冷数据到来，也不会淘汰 LIR 集合。这是 H2 在全表扫描场景下仍能保持良好缓存命中率的关键。`CacheLongKeyLIRS.java` 的实现使用了两个主要数据结构：一个 LIR 栈（Stack）记录所有缓存项的访问顺序，和一个 HIR 队列（Queue）管理冷数据。其核心方法 `get()` 和 `put()` 在 `CacheLongKeyLIRS.java:280-380` 实现了完整的 LIRS 算法逻辑。
 
 ---
 
@@ -1550,12 +1455,9 @@ mvstore.rtree 包给引擎补上空间维度：`MVRTreeMap` 把多维范围查�
 
 **路径**: `org.h2.mvstore.rtree`
 
-**关键类**: 该包三个类的分工是一条链：`MVRTreeMap.java` 是 R-Tree 空间索引的 Map 实现，
-支持多维范围查询；它索引的对象由 `Spatial.java` 给出几何抽象接口；`SpatialDataType.java` 负责这些空间数据的序列化和反序列化。
+**关键类**: 该包三个类的分工是一条链：`MVRTreeMap.java` 是 R-Tree 空间索引的 Map 实现，支持多维范围查询；它索引的对象由 `Spatial.java` 给出几何抽象接口；`SpatialDataType.java` 负责这些空间数据的序列化和反序列化。
 
-如图 3-31 所示，
-MVRTreeMap 是一棵支持动态插入/删除的 R-Tree。它用于加速几何数据类型（如 `Geometry`）的空间查询（包含、
-相交、距离等）。
+如图 3-31 所示，MVRTreeMap 是一棵支持动态插入/删除的 R-Tree。它用于加速几何数据类型（如 `Geometry`）的空间查询（包含、相交、距离等）。
 
 **图 3-31: R-Tree 空间索引结构**
 
@@ -1604,10 +1506,7 @@ R-Tree (阶数=2, 空间维度=2):
     空间查询复杂度: O(logN) 平均, 最坏 O(N)
 ```
 
-如图 3-31 所示，
-R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle）。该矩形包围了其子节点所覆盖的所有空间数据。查询时，
-从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，
-从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用。H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。空间查询与 MBR 剪枝的流程如图 3-32 所示。
+如图 3-31 所示，R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小边界矩形（MBR, Minimum Bounding Rectangle）。该矩形包围了其子节点所覆盖的所有空间数据。查询时，从根节点开始递归检查 MBR 是否与查询区域相交——如果不相交，则整个子树都可以跳过，从而实现空间剪枝。R-Tree 在 GIS（地理信息系统）和空间数据库中被广泛使用。H2 通过 `MVRTreeMap` 实现了对 `Geometry` 类型的高效空间查询支持。空间查询与 MBR 剪枝的流程如图 3-32 所示。
 
 **图 3-32: R-Tree 空间查询与 MBR 剪枝流程**
 
@@ -1649,12 +1548,7 @@ R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小�
 大表场景: R-Tree 剪枝可跳过 60~90% 的无效节点
 ```
 
-如图 3-32 所示，该图展示了 R-Tree 在执行空间范围查询时的剪枝过程。查询从根节点开始，
-递归检查每个节点的 MBR 是否与查询区域相交——如果不相交，则该节点和整棵子树都可以跳过，
-无需进一步搜索。在上述示例中，
-内部节点 2 的 MBR 完全在查询区域之外。因此该节点下的所有叶子节点都被直接跳过，
-减少了约 50% 的节点访问量。在大型空间数据集上，
-这种 MBR 剪枝通常可以将搜索范围缩小到整体数据的 10%~40%。
+如图 3-32 所示，该图展示了 R-Tree 在执行空间范围查询时的剪枝过程。查询从根节点开始，递归检查每个节点的 MBR 是否与查询区域相交——如果不相交，则该节点和整棵子树都可以跳过，无需进一步搜索。在上述示例中，内部节点 2 的 MBR 完全在查询区域之外。因此该节点下的所有叶子节点都被直接跳过，减少了约 50% 的节点访问量。在大型空间数据集上，这种 MBR 剪枝通常可以将搜索范围缩小到整体数据的 10%~40%。
 
 ---
 
@@ -1665,8 +1559,7 @@ R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小�
 #### 3.8.1.1 store 包 — 传统存储与序列化
 **路径**: `org.h2.store`
 
-**层定位**: 底层序列化工具和文件锁管理。v2.x 中大部分存储职责已迁移至 mvstore，但文件锁、
-数据序列化、LOB 管理等仍保留在此。
+**层定位**: 底层序列化工具和文件锁管理。v2.x 中大部分存储职责已迁移至 mvstore，但文件锁、数据序列化、LOB 管理等仍保留在此。
 
 **关键类**:
 
@@ -1695,8 +1588,7 @@ R-Tree 是 B-Tree 在多维空间上的推广。每个节点维护一个最小�
 | `FileSplit.java`（位于 `org.h2.store.fs.split`） | 文件拆分，将大文件切分为 1GB 的片段 |
 | `FileZip.java`（位于 `org.h2.store.fs.zip`） | ZIP 文件系统，支持从压缩包读取数据库文件 |
 
-此外还有 `async/`、`rec/`、`retry/` 三个子包：它们把 FilePath 包装成异步、可重放、可重试的形态，
-分别对应 FilePathAsync、FilePathRec、FilePathRetryOnInterrupt 异步/重连/重试文件系统实现。
+此外还有 `async/`、`rec/`、`retry/` 三个子包：它们把 FilePath 包装成异步、可重放、可重试的形态，分别对应 FilePathAsync、FilePathRec、FilePathRetryOnInterrupt 异步/重连/重试文件系统实现。
 
 如图 3-33 所示，**文件系统栈**:
 
@@ -1748,14 +1640,7 @@ java.nio.channels.FileChannel → 操作系统 VFS
   └───────────────────┘  └───────────────┘  └─────────────┘  └─────────────────┘
 ```
 
-如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口，
-FilePathDisk 是直接落到本地文件系统的实现，
-FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，
-各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，
-透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，
-H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，
-`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，
-`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
+如图 3-34 所示，FilePath 系列采用了**策略模式 + 装饰器模式**的组合：FilePath 是文件读写的统一入口，FilePathDisk 是直接落到本地文件系统的实现，FilePathEncrypt 在它外面加一层加解密。`FilePath` 定义了统一的文件操作接口，各种具体实现提供了不同的后端策略。`FilePathEncrypt` 是装饰器模式的典型应用——它在不改变 FilePath 接口的前提下，透明地为文件 I/O 添加了 AES 加解密功能。当用户指定加密数据库时，H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，`FilePathEncrypt` 内部包装的是 `FilePathDisk`。每次读写操作时，`FilePathEncrypt` 在数据到达磁盘之前完成加解密，对上层完全透明。
 
 ---
 
@@ -1767,9 +1652,7 @@ H2 在初始化文件通道时创建 `FilePathEncrypt` 实例。此时，
 
 **层定位**: 让 H2 从嵌入式模式拓展为 C/S 模式，支持多种客户端协议。
 
-**关键类**: 三个类各说一种协议——`TcpServer.java` 是 TCP JDBC 服务器，
-实现与嵌入式完全一致的 JDBC 协议；`PgServer.java` 说 PostgreSQL 线协议，
-允许 pg 客户端连接 H2；`WebServer.java` 是 HTTP Web 控制台服务器，提供浏览器管理界面。
+**关键类**: 三个类各说一种协议——`TcpServer.java` 是 TCP JDBC 服务器，实现与嵌入式完全一致的 JDBC 协议；`PgServer.java` 说 PostgreSQL 线协议，允许 pg 客户端连接 H2；`WebServer.java` 是 HTTP Web 控制台服务器，提供浏览器管理界面。
 
 **多服务器架构**:
 
@@ -1787,8 +1670,7 @@ Client Application
     └── http://localhost:8082        → WebServer → WebApp (H2 Console)
 ```
 
-如图 3-35 所示，所有服务器在接收到请求后，
-最终都在本地创建 `SessionLocal` 实例。它们走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。TcpServer 的线程模型与请求处理流程如图 3-36 所示。
+如图 3-35 所示，所有服务器在接收到请求后，最终都在本地创建 `SessionLocal` 实例。它们走与嵌入式模式完全相同的引擎路径。这使得服务器模式几乎没有额外的性能开销。TcpServer 的线程模型与请求处理流程如图 3-36 所示。
 
 **图 3-36: TcpServer 线程模型与请求处理流程**
 
@@ -1831,12 +1713,7 @@ TcpServer 请求处理流程:
     │                         │                       │                    │
 ```
 
-如图 3-36 所示，
-每个客户端连接在 TcpServer 中对应一个独立的处理线程。请求的处理流程遵循"反序列化 → 引擎执行 → 序列化结果"的模式。`SessionRemote` 在客户端扮演 `SessionLocal` 的代理——它将 JDBC 方法调用序列化为网络请求，
-发送到 TcpServer 端执行，
-再将执行结果反序列化返回给 `JdbcResultSet`。PgServer 则实现了 PostgreSQL 的线协议。任何支持 PostgreSQL 协议的客户端工具（如 `psql`、
-PgAdmin）都可以连接到 H2。共享同一引擎路径意味着：三种服务器模式（TCP、PG、
-Web）的查询优化和执行性能与嵌入式模式完全一致。
+如图 3-36 所示，每个客户端连接在 TcpServer 中对应一个独立的处理线程。请求的处理流程遵循"反序列化 → 引擎执行 → 序列化结果"的模式。`SessionRemote` 在客户端扮演 `SessionLocal` 的代理——它将 JDBC 方法调用序列化为网络请求，发送到 TcpServer 端执行，再将执行结果反序列化返回给 `JdbcResultSet`。PgServer 则实现了 PostgreSQL 的线协议。任何支持 PostgreSQL 协议的客户端工具（如 `psql`、PgAdmin）都可以连接到 H2。共享同一引擎路径意味着：三种服务器模式（TCP、PG、Web）的查询优化和执行性能与嵌入式模式完全一致。
 
 ---
 
@@ -1878,8 +1755,7 @@ ValueTimestamp → ValueDate:  2026-06-01 12:00:00 → 2026-06-01
         目标类型的 Value 子类构造函数
 ```
 
-如图 3-38 所示，
-`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。数据类型的自动转换流程如图 3-37 所示。
+如图 3-38 所示，`Value` 对象是**不可变的**——所有转换操作返回新实例。这一设计简化了表达式求值中的引用管理和并发安全。数据类型的自动转换流程如图 3-37 所示。
 
 **图 3-38: Value 类型层次结构**
 
@@ -1934,10 +1810,7 @@ Value (抽象基类)
        └── ValueLob          LOB 代理 (数据存储在 lob 表中)
 ```
 
-如图 3-38 所示，
-Value 类型层次结构反映了 H2 所支持的完整 SQL 数据类型体系。每个 `Value` 子类都是不可变的——`convertTo()` 返回新实例。`getString()` 返回格式化后的字符串。不可变性带来的好处是：表达式引擎中的中间计算结果可以安全地在多个线程之间共享，
-无需额外的同步保护。`ValueNumeric` 使用 `java.math.BigDecimal` 实现任意精度算术。`ValueLob` 对大对象采用延迟加载策略——实际数据存储在 lob 表中，
-ValueLob 只持有引用和元数据。
+如图 3-38 所示，Value 类型层次结构反映了 H2 所支持的完整 SQL 数据类型体系。每个 `Value` 子类都是不可变的——`convertTo()` 返回新实例。`getString()` 返回格式化后的字符串。不可变性带来的好处是：表达式引擎中的中间计算结果可以安全地在多个线程之间共享，无需额外的同步保护。`ValueNumeric` 使用 `java.math.BigDecimal` 实现任意精度算术。`ValueLob` 对大对象采用延迟加载策略——实际数据存储在 lob 表中，ValueLob 只持有引用和元数据。
 
 **图 3-39: 常见类型转换矩阵**
 
@@ -1964,10 +1837,7 @@ ValueLob 只持有引用和元数据。
 - TIMESTAMP → BOOLEAN: 语义不兼容, 抛出异常
 - NULL → ANY:  直接返回 ValueNull (空值传播)
 
-如图 3-39 所示，类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，
-`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、
-语义兼容（DATE → TIMESTAMP 是安全的，
-但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
+如图 3-39 所示，类型转换矩阵展示了 SQL 类型之间的隐式转换规则。在表达式求值过程中，`BinaryOperation` 和 `CastSpecification` 会调用 `Value.convertTo(TypeInfo)` 来完成类型转换。转换规则的三个原则是：精度提升（INTEGER → DECIMAL 不会丢失精度）、语义兼容（DATE → TIMESTAMP 是安全的，但 BOOLEAN → TIMESTAMP 无意义）和空值传播（任何包含 NULL 的转换结果都是 NULL）。
 
 ---
 
@@ -2030,11 +1900,7 @@ LocalResult 迭代:
        └── 数据耗尽?   → close(), 释放资源
 ```
 
-如图 3-40 所示，`LocalResult` 的设计亮点在于"懒惰"（lazy）求值。对于 `LIMIT 10` 的查询，
-`TableFilter` 每产生一行就调用 `addRow()`，
-而 `LocalResult` 内部维护一个大小为 `limit + offset + 1` 的滑动窗口——当行数超过窗口大小时，
-丢弃超出部分。这避免了为海量结果集分配完整的内存空间。`done()` 方法触发最终的排序和截断操作。对于 `ORDER BY` 查询，
-排序使用 TimSort（一种自适应归并排序）。它对已部分排序的数据具有 O(n) 的最佳时间复杂度。
+如图 3-40 所示，`LocalResult` 的设计亮点在于"懒惰"（lazy）求值。对于 `LIMIT 10` 的查询，`TableFilter` 每产生一行就调用 `addRow()`，而 `LocalResult` 内部维护一个大小为 `limit + offset + 1` 的滑动窗口——当行数超过窗口大小时，丢弃超出部分。这避免了为海量结果集分配完整的内存空间。`done()` 方法触发最终的排序和截断操作。对于 `ORDER BY` 查询，排序使用 TimSort（一种自适应归并排序）。它对已部分排序的数据具有 O(n) 的最佳时间复杂度。
 
 ---
 
@@ -2071,8 +1937,7 @@ FilePathEncrypt 在每次 I/O 操作时
     └── 写: 明文 → AES.encrypt → 写入 FileChannel
 ```
 
-如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，
-在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
+如图 3-42 所示，加密对上层完全透明。`FilePathEncrypt` 作为 `FilePath` 的装饰器，在 I/O 通道层面完成加解密。存储层和引擎层无需任何修改。加密与认证的全流程如图 3-41 所示。
 
 **图 3-42: 认证与加密的安全架构**
 
@@ -2113,11 +1978,7 @@ FilePathEncrypt 在每次 I/O 操作时
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，
-加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，
-每个 128 位块独立加密，
-密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式，
-允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
+如图 3-42 所示，安全架构分为三层：认证层验证用户身份，授权层控制数据访问权限，加密层保护静态数据。认证使用 SHA-256 加盐哈希存储密码，防止彩虹表攻击。加密使用 AES/CBC 模式，每个 128 位块独立加密，密钥通过用户提供的密码短语派生。`FilePathEncrypt` 作为装饰器位于 I/O 栈中。加解密过程对上层完全透明——存储层和引擎层感知不到加密的存在。`Authenticator` 采用策略模式，允许用户自定义认证逻辑（如集成 LDAP 或 OAuth）。
 
 ---
 
@@ -2186,11 +2047,7 @@ org.h2.tools 工具分类:
   Csv     ──→ value (CSV 类型转换)
 ```
 
-如图 3-44 所示，
-`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，
-`Recover` 可以直接扫描 MVStore 文件的 chunk 结构。此时，它提取所有可读的页数据，
-并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、
-解析页结构和反序列化行数据。它绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句。这些语句可以在不同版本的 H2 之间迁移数据。tools 包的工具分类与用途如图 3-43 所示。
+如图 3-44 所示，`Recover.java` 和 `DirectRecover.java` 是 H2 数据库运维中最关键的工具。当数据库文件因系统崩溃或硬件故障而损坏时，`Recover` 可以直接扫描 MVStore 文件的 chunk 结构。此时，它提取所有可读的页数据，并生成 SQL 恢复脚本。这一工具使用了 mvstore 的内部 API 来直接读取 chunk、解析页结构和反序列化行数据。它绕过了 SQL 引擎层和事务层。`Script` 和 `RunScript` 则用于逻辑备份与恢复——它们导出的是纯 SQL 语句。这些语句可以在不同版本的 H2 之间迁移数据。tools 包的工具分类与用途如图 3-43 所示。
 
 **图 3-44: Recover 工具数据恢复流程**
 
@@ -2240,10 +2097,7 @@ Recover 工具由损坏文件重建数据库的完整流程:
          直接解析 MVStore 文件格式.
 ```
 
-如图 3-44 所示，Recover 的数据恢复流程是一条五步流水线：扫描文件头获取 chunk 索引表，
-然后逐个读取 chunk 并验证校验和，接着反序列化页数据为行记录，再根据元数据生成 DDL 和 DML 脚本，
-最后用户执行脚本完成重建。绕过引擎层设计的好处是：即使引擎层元数据损坏（如系统表无法打开），
-Recover 仍然可以直接从文件结构层提取数据。
+如图 3-44 所示，Recover 的数据恢复流程是一条五步流水线：扫描文件头获取 chunk 索引表，然后逐个读取 chunk 并验证校验和，接着反序列化页数据为行记录，再根据元数据生成 DDL 和 DML 脚本，最后用户执行脚本完成重建。绕过引擎层设计的好处是：即使引擎层元数据损坏（如系统表无法打开），Recover 仍然可以直接从文件结构层提取数据。
 
 ---
 
@@ -2300,9 +2154,7 @@ Recover 仍然可以直接从文件结构层提取数据。
 | `IOUtils.java` | 流复制（`copy`、`copyAndClose`）、文件读写辅助 | store, tools |
 | `SmallMap.java` | 紧凑型 LRU 缓存实现，用于小型查找表 | engine |
 
-这些工具类虽零散，
-但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；
-`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
+这些工具类虽零散，但构成了 H2 各层间的基础设施层。例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。这确保会话 ID 和加密密钥的不可预测性。
 
 ### 3.11.4 compress 包 — 压缩算法
 
@@ -2358,12 +2210,9 @@ compress 包把压缩做成可插拔的一层：`CompressLZF` 这类实现只认
 | `CompressLZF.java` | LZF 快速压缩算法 | 压缩快、解压极快、压缩率 40-50%、默认选项 |
 | `CompressDeflate.java` | 标准 Deflate 压缩算法（ZIP 格式） | 压缩率高 50-70%、CPU 开销大、可选 |
 
-`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，
-适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量， 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现。它使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，
-通过简单的内存拷贝操作还原数据。它的解压速度可达压缩的 3-5 倍。
+`CompressLZF` 是 H2 默认的页面压缩算法，设计上追求极低的 CPU 开销，适合 OLTP 场景。LZF 算法的核心思想是查找字节序列中的重复模式并用（偏移量， 长度）对替换。`CompressLZF.compress()` 在 `CompressLZF.java:158` 实现。它使用哈希表快速定位重复序列。解压 `expand()` 方法在 `CompressLZF.java:370`，通过简单的内存拷贝操作还原数据。它的解压速度可达压缩的 3-5 倍。
 
-如图 3-47 所示，`CompressDeflate` 则使用 Java 标准库的 `java.util.zip.Deflater`，
-提供更高的压缩率但 CPU 开销显著增加。适用于存储空间敏感但读取频率较低的归档场景。
+如图 3-47 所示，`CompressDeflate` 则使用 Java 标准库的 `java.util.zip.Deflater`，提供更高的压缩率但 CPU 开销显著增加。适用于存储空间敏感但读取频率较低的归档场景。
 
 **图 3-47: LZF 与 Deflate 压缩算法特性对比**
 
@@ -2401,19 +2250,13 @@ LZF 压缩示例 ("ABCABCABCD"):
   压缩比: 2.5:1      解压速度: ~800 MB/s (纯内存拷贝)
 ```
 
-如图 3-47 所示，
-该对比表说明了 H2 选择 LZF 作为默认压缩算法的原因：OLTP 场景下写入操作频繁；压缩和解压速度比压缩率更重要。LZF 使用简化的 LZ77 变体，
-只查找重复序列并用引用对替换。这省去了 Deflate 中复杂的 Huffman 编码步骤。对于数据库页面这类含有大量重复模式的数据（如数字类型的零填充、
-字符串的公共前缀），
-LZF 可以在极低的 CPU 开销下获得 40%~60% 的空间节省。而 CompressDeflate 适合读取少、
-空间贵的归档场景，通常在备份操作中使用。
+如图 3-47 所示，该对比表说明了 H2 选择 LZF 作为默认压缩算法的原因：OLTP 场景下写入操作频繁；压缩和解压速度比压缩率更重要。LZF 使用简化的 LZ77 变体，只查找重复序列并用引用对替换。这省去了 Deflate 中复杂的 Huffman 编码步骤。对于数据库页面这类含有大量重复模式的数据（如数字类型的零填充、字符串的公共前缀），LZF 可以在极低的 CPU 开销下获得 40%~60% 的空间节省。而 CompressDeflate 适合读取少、空间贵的归档场景，通常在备份操作中使用。
 
 ### 3.11.5 mode 包 — SQL 兼容模式
 
 **路径**: `org.h2.mode`
 
-如图 3-48 所示，**层定位**: 提供多数据库方言兼容层。它使 H2 能模拟 MySQL、Oracle、
-PostgreSQL 等数据库的 SQL 语法和函数行为。
+如图 3-48 所示，**层定位**: 提供多数据库方言兼容层。它使 H2 能模拟 MySQL、Oracle、PostgreSQL 等数据库的 SQL 语法和函数行为。
 
 **图 3-48: SQL 兼容模式架构**
 
@@ -2463,15 +2306,9 @@ PostgreSQL 等数据库的 SQL 语法和函数行为。
   5. 执行函数调用时按模式分发到对应实现
 ```
 
-**关键类**: 每个方言一个 `Functions*` 类——`FunctionsMySQL.java` 提供 MySQL 兼容函数（`NOW()`、
-`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言），`FunctionsOracle.java` 提供 Oracle 兼容函数（`NVL()`、
-`DECODE()`、`TO_DATE()` 等），`FunctionsPostgreSQL.java` 提供 PostgreSQL 兼容函数。
+**关键类**: 每个方言一个 `Functions*` 类——`FunctionsMySQL.java` 提供 MySQL 兼容函数（`NOW()`、`IFNULL()`、`GROUP_CONCAT()` 等 MySQL 方言），`FunctionsOracle.java` 提供 Oracle 兼容函数（`NVL()`、`DECODE()`、`TO_DATE()` 等），`FunctionsPostgreSQL.java` 提供 PostgreSQL 兼容函数。
 
-如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，
-而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），
-定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、
-`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，
-解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
+如图 3-49 所示，当用户执行 `SET MODE MySQL` 后，`Mode.java` 中的规则控制语法差异，而 `FunctionsMySQL` 等类提供特有的函数定义。`Mode.java` 位于 `org.h2.engine` 包中（而非 mode 包），定义了大量布尔开关如 `mode.nullConcatIsNull`（MySQL 的 `NULL || 'x'` 行为）、`mode.serialColumn`（Oracle 的序列语法）等。mode 包中的 `Functions*` 类通过 `Function.addFunction()` 在启动时注册到全局函数表，解析器根据当前 Mode 在函数名查找时匹配对应的实现类。
 
   系统启动时:
 **图 3-49: 描绘按 Mode 分派到各 Functions 函数表**
@@ -2610,8 +2447,7 @@ PostgreSQL 等数据库的 SQL 语法和函数行为。
 3. **SQL 层**: `table` → `index` → `expression` → `command` → `engine`
 4. **接入层**: `jdbc` / `server` → `engine`
 
-如图 3-52 所示，每一层都只依赖其正下方的层，
-没有跳层或反向依赖。这种严格的**分层依赖**是 H2 代码可维护性的基石——替换存储引擎（PageStore → MVStore）对上层的影响被控制在 mvstore.db 的桥接层内。
+如图 3-52 所示，每一层都只依赖其正下方的层，没有跳层或反向依赖。这种严格的**分层依赖**是 H2 代码可维护性的基石——替换存储引擎（PageStore → MVStore）对上层的影响被控制在 mvstore.db 的桥接层内。
 
 **图 3-52: 包间依赖中的设计模式分布**
 
@@ -2650,10 +2486,7 @@ PostgreSQL 等数据库的 SQL 语法和函数行为。
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-如图 3-52 所示，H2 大量使用了经典的设计模式来实现关注点分离、
-可扩展性和可测试性。`store.fs` 的策略模式使得新增文件系统后端（如云存储）只需实现 `FilePath` 接口；`expression` 的访问者模式使得添加新的表达式处理逻辑（如类型检查、
-权限验证）无需修改 Expression 子类；`command` 的模板方法模式将 SQL 执行的通用流程（权限检查、
-锁获取、日志记录）固化在 `Prepared` 基类中，子类只需实现具体的业务逻辑。
+如图 3-52 所示，H2 大量使用了经典的设计模式来实现关注点分离、可扩展性和可测试性。`store.fs` 的策略模式使得新增文件系统后端（如云存储）只需实现 `FilePath` 接口；`expression` 的访问者模式使得添加新的表达式处理逻辑（如类型检查、权限验证）无需修改 Expression 子类；`command` 的模板方法模式将 SQL 执行的通用流程（权限检查、锁获取、日志记录）固化在 `Prepared` 基类中，子类只需实现具体的业务逻辑。
 
 以下 Java 代码展示了各层包之间的典型调用链——从 JDBC 层到 MVStore 层的逐层委派：
 
@@ -2700,11 +2533,9 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 本章系统性地遍历了 `org.h2` 的全部核心包：
 
-- **引擎层**（engine / command / expression / table / index）承担了 SQL 解析、编译、优化和执行的完整链路，覆盖约 40% 的源码文件。其中 `Parser.java` 以超过 9300 行的规模成为 H2 源码中最大的单个文件，
-  而 `Expression` 的三层接口设计（mapColumns → optimize → getValue）是理解整个表达式求值系统的关键。
+- **引擎层**（engine / command / expression / table / index）承担了 SQL 解析、编译、优化和执行的完整链路，覆盖约 40% 的源码文件。其中 `Parser.java` 以超过 9300 行的规模成为 H2 源码中最大的单个文件，而 `Expression` 的三层接口设计（mapColumns → optimize → getValue）是理解整个表达式求值系统的关键。
 
-- **存储层**（mvstore / mvstore.db / mvstore.tx / store / store.fs）实现了从 B-Tree 键值存储到 MVCC 关系表的完整堆栈，是 H2 v2.x 架构升级的核心。
-  MVStore 的无锁读取 + COW 写入设计使得 H2 在 OLTP 场景下具有极高的并发吞吐量。LIRS 缓存算法进一步保证了热数据在大量扫描操作下的缓存命中率。
+- **存储层**（mvstore / mvstore.db / mvstore.tx / store / store.fs）实现了从 B-Tree 键值存储到 MVCC 关系表的完整堆栈，是 H2 v2.x 架构升级的核心。MVStore 的无锁读取 + COW 写入设计使得 H2 在 OLTP 场景下具有极高的并发吞吐量。LIRS 缓存算法进一步保证了热数据在大量扫描操作下的缓存命中率。
 
 - **接入层**（jdbc / jdbcx / server）将存储与计算能力通过多种协议暴露给外部应用。无论是标准的 JDBC 调用、PostgreSQL 协议客户端还是 Web 控制台，最终都走相同的引擎执行路径。这种"薄封装"设计使协议扩展的成本极低。
 
@@ -2738,16 +2569,13 @@ ResultSet rs = stat.executeQuery("SELECT * FROM test WHERE id = 1");
 
 如图 3-53 所示，注：以上为核心包不完全统计，完整H2源码包含843个Java文件。
 
-各包之间严格的单向依赖关系是 H2 架构设计的核心约束，
-也是理解整个代码库的导航地图。本章对每个核心包的结构分析为后续第4-5章《核心模块与流程》的深度源码解读奠定了基础——第4-5章将在本章包级分析的基础上，
-深入追踪 Command/Expression 模块的运行时行为和核心数据流。
+各包之间严格的单向依赖关系是 H2 架构设计的核心约束，也是理解整个代码库的导航地图。本章对每个核心包的结构分析为后续第4-5章《核心模块与流程》的深度源码解读奠定了基础——第4-5章将在本章包级分析的基础上，深入追踪 Command/Expression 模块的运行时行为和核心数据流。
 
 ## 3.14 常见误区
 
 - **误区**：`org.h2.jdbcx` 与 `org.h2.jdbc` 是两套独立的驱动实现，行为可能不同。
   **为什么**：`JdbcDataSource.getConnection()` 只负责把 URL 与属性组装好（`jdbcx/JdbcDataSource.java:153`），
-  然后返回 `new JdbcConnection(...)`（`:155`）——与 `DriverManager` 拿到的是同一个引擎侧实现，
-差别只在入口。
+  然后返回 `new JdbcConnection(...)`（`:155`）——与 `DriverManager` 拿到的是同一个引擎侧实现，差别只在入口。
 
 ## 3.15 延伸思考
 
