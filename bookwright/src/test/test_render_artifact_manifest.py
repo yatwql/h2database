@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""The delivery record: which manuscript an artifact set was built from."""
+
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import _fixture
+
+TAGS = ("layer:render", "tier:fast")
+
+MANIFEST = importlib.import_module("render.artifact_manifest")
+
+
+class DigestTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "artifact_manifest")
+
+    def test_the_digest_moves_when_the_manuscript_moves(self):
+        before = self.mod.manuscript_digest()
+        chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+        with open(chapter, "a", encoding="utf-8") as handle:
+            handle.write("\n补一句。\n")
+        self.assertNotEqual(self.mod.manuscript_digest(), before)
+
+    def test_the_digest_is_stable_across_calls(self):
+        self.assertEqual(self.mod.manuscript_digest(), self.mod.manuscript_digest())
+
+
+class ProblemsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "artifact_manifest")
+
+    def test_no_record_is_reported_as_unknown(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
+        with mock.patch.object(self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")):
+            found = self.mod.problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("没有交付记录", found[0])
+
+    def test_a_checkout_that_never_delivered_reports_nothing(self):
+        with mock.patch.object(self.mod, "manifest_path", return_value=os.path.join(self.tmp.name, "x.json")):
+            self.assertEqual(self.mod.problems(), [])
+
+    def test_a_record_from_other_text_is_reported(self):
+        path = os.path.join(self.tmp.name, "artifacts.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"manuscript_digest": "deadbeef", "built_at": "2026-01-01T00:00:00Z", "artifacts": {}}, handle)
+        with mock.patch.object(self.mod, "manifest_path", return_value=path):
+            found = self.mod.problems()
+        self.assertEqual(len(found), 1)
+        self.assertIn("另一版正文", found[0])
+
+    def test_a_record_of_this_text_reports_nothing(self):
+        path = os.path.join(self.tmp.name, "artifacts.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"manuscript_digest": self.mod.manuscript_digest(), "built_at": "x", "artifacts": {}}, handle
+            )
+        with mock.patch.object(self.mod, "manifest_path", return_value=path):
+            self.assertEqual(self.mod.problems(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
