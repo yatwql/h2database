@@ -92,8 +92,13 @@ def problems() -> list[str]:
             f"当前 {current}，交付时间 {recorded.get('built_at')}）——重新交付一次"
         ]
     found = delivered()
-    missing = [name for name in recorded.get("artifacts") or {} if name not in found]
-    return [f"交付记录里有 {name}，dist/ 里没有" for name in missing]
+    out: list[str] = []
+    for name, size in (recorded.get("artifacts") or {}).items():
+        if name not in found:
+            out.append(f"交付记录里有 {name}，dist/ 里没有")
+        elif found[name] != size:
+            out.append(f"{name}: 记录 {size} 字节，磁盘上是 {found[name]}（记录之后又重建过）")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

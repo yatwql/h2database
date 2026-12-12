@@ -328,7 +328,7 @@ GROUPS = {
     ),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by
-    "print": ("print_pdf", "verify_print"),
+    "print": ("print_pdf", "verify_print", "artifact_manifest"),
 }
 GROUPS["check"] = GROUPS["verify"]
 GROUPS["test"] = ("unittest",)
