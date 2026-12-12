@@ -107,7 +107,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     found = problems()
     if args.json:
-        print(json.dumps({"problems": found, "digest": manuscript_digest()}, ensure_ascii=False, indent=1))
+        print(
+            json.dumps(
+                {"problems": found, "digest": manuscript_digest()}, ensure_ascii=False, indent=1
+            )
+        )
         return 1 if found else 0
     for line in found:
         print(f"  FAIL {line}")

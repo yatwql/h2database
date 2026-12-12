@@ -353,6 +353,43 @@ def _ledger_status_problems(docs: str) -> list[str]:
     return problems
 
 
+def _cells(row: str) -> int:
+    """How many cells a table row holds, counting what sits between the pipes."""
+    return row.strip().strip("|").count("|") + 1
+
+
+def table_shape_problems(base: str) -> list[str]:
+    """Rows whose cell count differs from their table's header, in the two ledgers.
+
+    A row edited by hand or by a script that guessed the column count silently changes
+    meaning: the evidence lands in the status column and the gate that reads statuses
+    stops seeing the item. Counting cells is a millisecond and catches it where it landed.
+    """
+    found: list[str] = []
+    for name in ("review-findings.md", "plan.md"):
+        path = os.path.join(base, "managements", name)
+        if not os.path.isfile(path):
+            continue
+        header = 0
+        for number, line in enumerate(_fsutil.read_text(path).split("\n"), 1):
+            stripped = line.strip()
+            if not stripped.startswith("|"):
+                header = 0
+                continue
+            if not header:
+                header = _cells(stripped)
+                continue
+            if set(stripped.replace("|", "").replace("-", "").replace(":", "").strip()) == set():
+                continue  # the separator row
+            if _cells(stripped) != header:
+                found.append(
+                    f"{name}:{number}: {_cells(stripped)} 个单元格，与表头的 {header} 个不一致"
+                    "（多半是把内容写进了相邻那一列）"
+                )
+    return found
+
+
+# The ledgers a row-shape check reads, and the tables whose header defines the shape.
 def check(docs: str | None = None) -> list[str]:
     base: str = docs if docs else str(_config.DOCS_DIR)
     text = _fsutil.read_text(os.path.join(base, "managements", "plan.md"))
@@ -368,6 +405,7 @@ def check(docs: str | None = None) -> list[str]:
     problems += _status_problems(items)
     problems += _ledger_status_problems(base)
     problems += _dependency_problems(text, items)
+    problems += table_shape_problems(base)
     return problems
 
 
