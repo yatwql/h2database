@@ -225,7 +225,11 @@ class AdaptiveTestsStepTest(unittest.TestCase):
 
     def test_the_worker_count_is_bounded_by_the_cap_and_never_below_one(self):
         parallel = self.runner._parallel
-        with mock.patch.object(parallel, "usable_cpus", return_value=16):
+        # the arithmetic below is POSIX; Windows answers 1 by design and has its own case
+        with (
+            mock.patch.object(parallel, "usable_cpus", return_value=16),
+            mock.patch.object(parallel, "windows", return_value=False),
+        ):
             self.assertEqual(parallel.test_workers(None), 4)
             self.assertEqual(parallel.test_workers(2), 2)
             self.assertEqual(parallel.test_workers(9), parallel.TEST_MAX_WORKERS)
