@@ -93,6 +93,10 @@ KNOWN = {
         "audit/code_density.py",
         "每章符号与坐标密度的记录值（只许升）与代码块占比（只许降）",
     ),
+    "chapter-lines.json": (
+        "audit/book_quality.py",
+        "正文每文件非空行数的记录值（只许长 max_chapter_growth_pct），附录不在内",
+    ),
     "pdf-part-scale.json": (
         "audit/pdf_part_scale.py",
         "PDF 分片缩放的已接受深度：每个手稿文件被印到多小，棘轮只许收紧",

@@ -68,6 +68,7 @@
     "min_coords_per_chapter": 15,
     "min_chapter_lines": 150,
     "max_chapter_lines": 450,
+    "max_chapter_growth_pct": 10,
     "max_table_rows": 20,
     "min_terms_per_chapter": 5,
     "min_figures_per_section": 2,

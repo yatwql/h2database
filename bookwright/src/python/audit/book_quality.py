@@ -25,7 +25,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, _mdutil, write_checks
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
+
+# The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
+# resolves it to `<book>/baselines/chapter-lines.json`.
+BASELINE_NAME = "chapter-lines"
 
 # The four-layer information ladder is one book's table of contents, not the toolchain's
 # opinion: `book.toml [chapters] ladder` names the layers this book uses. A book that
@@ -81,6 +85,16 @@ def chapter_lines_band() -> tuple[int, int, bool]:
     except (TypeError, ValueError):
         return (*fallback, False)
     return (floor, ceiling, True) if 0 < floor <= ceiling else (*fallback, False)
+
+
+def growth_limit_pct() -> float:
+    """How much longer than its recorded count a body file may run, in percent.
+
+    The band cannot see growth: a file long because the book is long sits inside any band
+    wide enough to hold it, so a chapter that doubled overnight stays green. The baseline
+    records today's count per file and the gate judges growth against it.
+    """
+    return float((_config.POLICY.get("quality") or {}).get("max_chapter_growth_pct", 10))
 
 
 # A line this long reads as a wall of characters rather than a sentence. The bounded
@@ -243,6 +257,17 @@ def failures(report: dict) -> list[str]:
             f"outside {lines_min}-{lines_max} 非空行: "
             f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
         )
+        recorded = _baseline.load_counts(BASELINE_NAME)
+        if recorded is not None:
+            limit = growth_limit_pct()
+            # a file the ledger never recorded has a recorded count of zero, so a new one
+            # is growth: a chapter cannot pass by being absent from the baseline
+            grown = [
+                f"{n}: {v['lines']} 非空行 > 记录值 {recorded.get(n, 0)} 的 +{limit:g}%"
+                for n, v in sorted(body.items())
+                if v["lines"] > recorded.get(n, 0) * (1 + limit / 100)
+            ]
+            check("chapter_growth", not grown, "; ".join(grown))
         check(
             "table_rows",
             max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
@@ -269,15 +294,43 @@ def failures(report: dict) -> list[str]:
     return problems
 
 
+def record_growth_baseline(report: dict) -> int:
+    """Write today's per-file non-blank line count as the growth ratchet's floor.
+
+    Body files only: an appendix is a table a reader looks things up in, and a tenth more
+    rows is an edit, not a chapter that ran away.
+    """
+    files = {
+        name: value["lines"] for name, value in report["per_file"].items() if name.startswith("ch")
+    }
+    _baseline.save_at(
+        _baseline.path_for(BASELINE_NAME),
+        {"files": files},
+        note="正文每文件的非空行数记录值：只许长 max_chapter_growth_pct，附录不在内。",
+        gate="book_quality",
+        kind="records",
+        keyed_by="manuscript-path",
+    )
+    print(f"chapter-lines baseline updated: {len(files)} 个正文文件")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--warn-only", action="store_true", help="always exit 0")
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="record today's per-file non-blank line count as the growth baseline",
+    )
     args = parser.parse_args(argv)
 
     report = measure()
+    if args.update_baseline:
+        return record_growth_baseline(report)
     problems = failures(report)
 
     if args.json:
@@ -297,6 +350,10 @@ def main(argv: list[str] | None = None) -> int:
         f"章长区间 {lines_min}-{lines_max} 非空行/文件"
         f"{'（书声明）' if declared else '（默认值：书未声明 chapter_lines）'}"
     )
+    if _baseline.load_counts(BASELINE_NAME) is None:
+        print("增速棘轮：未记录（只报读数，不判；`--update-baseline` 记账）")
+    else:
+        print(f"增速棘轮：相对记录值只许长 {growth_limit_pct():g}%")
     print("=" * 72)
     ladder = ladder_names()
     for name, v in report["per_file"].items():

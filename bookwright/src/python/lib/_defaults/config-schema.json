@@ -208,6 +208,7 @@
       "prose.paragraph_good_min": "audit/prose_quality.py",
       "prose.table_bad": "audit/prose_quality.py",
       "prose.table_good": "audit/prose_quality.py",
+      "quality.max_chapter_growth_pct": "audit/book_quality.py",
       "quality.max_chapter_lines": "audit/book_quality.py",
       "quality.max_duplicate_ratio": "audit/book_quality.py",
       "quality.max_long_lines": "audit/book_quality.py",

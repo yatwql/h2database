@@ -276,5 +276,49 @@ class ChapterLinesBandTest(FixtureCase):
         self.assertIn("（默认值：书未声明 chapter_lines）", buffer.getvalue())
 
 
+class ChapterGrowthRatchetTest(FixtureCase):
+    """Growth the band cannot see: the baseline records today's count per file and only
+    growth past `max_chapter_growth_pct` past it is a finding."""
+
+    def record(self) -> None:
+        """Record today's counts through the gate's own writer."""
+        module = self.module("book_quality")
+        module.record_growth_baseline(module.measure())
+
+    def recorded(self) -> dict:
+        path = self.module("book_quality")._baseline.path_for("chapter-lines")
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def write_recorded(self, counts: dict) -> None:
+        payload = {**self.recorded(), "files": counts}
+        path = self.module("book_quality")._baseline.path_for("chapter-lines")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def test_the_limit_is_the_configured_percentage(self):
+        module = self.module("book_quality")
+        quality = module._config.POLICY["quality"]
+        self.assertNotIn("max_chapter_growth_pct", quality)
+        self.assertEqual(module.growth_limit_pct(), 10.0)
+
+    def test_a_file_at_its_recorded_count_passes(self):
+        self.record()
+        module = self.module("book_quality")
+        self.assertNotIn("chapter_growth", " ".join(module.failures(module.measure())))
+
+    def test_a_file_past_its_recorded_count_plus_the_limit_fails(self):
+        self.record()
+        counts = dict(self.recorded()["files"])
+        grown = next(iter(counts))
+        # 20% over the recorded count, past the configured 10%
+        counts[grown] = int(counts[grown] / 1.2)
+        self.write_recorded(counts)
+        module = self.module("book_quality")
+        problems = " ".join(module.failures(module.measure()))
+        self.assertIn("chapter_growth", problems)
+        self.assertIn(grown, problems)
+
+
 if __name__ == "__main__":
     unittest.main()

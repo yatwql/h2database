@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "gate": "book_quality",
+  "kind": "records",
+  "keyed_by": "manuscript-path",
+  "updated": "2026-12-12",
+  "note": "正文每文件的非空行数记录值：只许长 max_chapter_growth_pct，附录不在内。",
+  "files": {
+    "ch1-2-architecture.md": 2339,
+    "ch3-packages.md": 2331,
+    "ch4-5-modules-processes.md": 4227,
+    "ch6-1-data-structures.md": 2700,
+    "ch6-2-storage-algorithms.md": 4143,
+    "ch6-3-query-algorithms.md": 3192,
+    "ch7-sql-execution.md": 3684,
+    "ch8-query-optimizer.md": 4589,
+    "ch9-persistence-engine.md": 2610,
+    "ch10-locking-concurrency.md": 3160,
+    "ch11-12-guide-summary.md": 2443
+  }
+}
