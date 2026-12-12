@@ -60,6 +60,11 @@ def _adaptive_workers(setting: object, cap: int) -> int:
     return 1 if cpus < MIN_PARALLEL_CPUS else min(cpus - 1, cap)
 
 
+def windows() -> bool:
+    """Whether this process is running on Windows, asked per call."""
+    return os.name == "nt"
+
+
 def page_workers(pages: int | None = None, setting: object = None) -> int:
     """Processes that may extract pages; 1 means "in this process, as before".
 
@@ -70,6 +75,11 @@ def page_workers(pages: int | None = None, setting: object = None) -> int:
     has to hold a chunk worth starting per worker: below `PAGES_PER_WORKER` pages
     each, the count stays at 1.
     """
+    if windows():
+        # Windows' only start method is spawn, and a pool started from a module that
+        # imports the toolchain re-imports it in every child: the page readers stay in
+        # this process. Parallelism is a POSIX capability here, not a missing knob.
+        return 1
     if os.environ.get("PYTEST_XDIST_WORKER"):
         # Inside an xdist worker there is already a process per shard, and starting a
         # pool from one deadlocks on a platform whose only start method is spawn
@@ -90,5 +100,11 @@ def test_workers(setting: object = None) -> int:
     than one worker. Adapting leaves a core for whoever is watching and stops at four;
     unlike pages there is no chunk to be worth a process, because the suite is always
     the whole selection.
+
+    Windows runs the suite in one process: the shards there deadlock before the first
+    line of output, and a sharded run that hangs costs more than a serial run that
+    finishes.
     """
+    if windows():
+        return 1
     return _adaptive_workers(setting, TEST_MAX_WORKERS)

@@ -18,6 +18,44 @@ import signal
 import subprocess
 
 
+def windows() -> bool:
+    """Whether this process is running on Windows, asked per call."""
+    return os.name == "nt"
+
+
+def new_group_flag() -> int:
+    """`CREATE_NEW_PROCESS_GROUP` where it exists, 0 on the platforms that lack it."""
+    return int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+
+
+def _spawn(cmd: list[str], cwd: str | None, env: dict[str, str] | None) -> subprocess.Popen[str]:
+    """Start the child in a group of its own: a session on POSIX, a group on Windows.
+
+    Two calls rather than one with a platform-shaped keyword dict: `start_new_session` is
+    rejected by `Popen` on Windows and `creationflags` exists only there, so each call
+    names exactly the keywords its platform accepts.
+    """
+    if windows():
+        return subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=cwd,
+            env=env,
+            creationflags=new_group_flag(),
+        )
+    return subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=cwd,
+        env=env,
+        start_new_session=True,
+    )
+
+
 def run_in_own_group(
     cmd: list[str],
     *,
@@ -32,21 +70,20 @@ def run_in_own_group(
     than something each caller spells again. ``timeout`` is the bound the caller declared;
     on expiry the group is killed, the child is reaped, and ``TimeoutExpired`` is raised
     to the caller, which owns what a timeout means for its own step.
+
+    On Windows there is no session to signal: the child is started in its own process
+    group and a timeout ends the direct child. Grandchildren of a timed-out step are a
+    POSIX guarantee; on Windows the step's own timeout is what bounds it.
     """
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        cwd=cwd,
-        env=env,
-        start_new_session=True,
-    )
+    proc = _spawn(cmd, cwd, env)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            if windows():
+                proc.kill()
+            else:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
         except OSError:
             proc.kill()
         proc.communicate()
