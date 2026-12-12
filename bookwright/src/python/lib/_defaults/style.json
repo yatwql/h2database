@@ -133,9 +133,6 @@
     "avg_sentence_good": 28,
     "avg_sentence_bad": 45
    },
-   "caption": {
-    "max_chars": 30
-   },
    "exercise": {
     "min_items": 4
    }
