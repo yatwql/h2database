@@ -128,6 +128,22 @@ def save(rows: dict[str, dict]) -> str:
     )
 
 
+def note_drift(rows: dict[str, dict], base: dict[str, dict]) -> None:
+    """Name chapters whose record and today's reading disagree; a prompt, not a verdict.
+
+    The ratchet only sees a reading fall below its record, so a record far *above* today's
+    reading — the stale case — prints nothing and looks like a held one.
+    """
+    current = {
+        f"{name}.{key}": float(row.get(key) or 0) for name, row in rows.items() for key in RISING
+    }
+    recorded = {
+        f"{name}.{key}": float(prior.get(key) or 0) for name, prior in base.items() for key in RISING
+    }
+    for line in _baseline.drift(current, recorded, pct=_baseline.drift_pct()):
+        print(f"  复核：{line}（记录值与实测差得远；重记走 --update-baseline）")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--json", action="store_true")
@@ -167,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     for name in missing:
         print(f"  未记录：{name}（基线里没有它，本次只报读数、不判回落；--update-baseline 记下当前读数）")
+    note_drift(rows, base)
     print(
         f"代码密度：符号下限按每章记录值（只许升），代码占比上限 {limits['share_max']:g}%"
         if limits["share_max"]

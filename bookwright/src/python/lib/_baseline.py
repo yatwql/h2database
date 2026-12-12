@@ -122,6 +122,16 @@ def ratchet(rows: dict[str, int], base: dict[str, int]) -> tuple[list[str], list
     return over, shrunk
 
 
+def drift_pct() -> float:
+    """How far a reading may sit from its record before a gate names it for review."""
+    from lib import _config as config_module  # noqa: PLC0415 - resolved per call
+
+    try:
+        return float(config_module.THRESHOLDS.get("baseline_drift_pct", 20))
+    except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
+        return 20.0
+
+
 def drift(measured: dict[str, float], recorded: dict[str, float], *, pct: float) -> list[str]:
     """Recorded values today's reading has moved away from, past `pct` percent.
 

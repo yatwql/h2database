@@ -311,14 +311,6 @@ def note_unrecorded(report: dict) -> None:
         print(f"  未记录：{name}（基线里没有这一章，只报读数；--update-baseline 记下当前读数）")
 
 
-def drift_pct() -> float:
-    """How far a chapter's reading may sit from its record before the report names it."""
-    try:
-        return float(_config.THRESHOLDS.get("baseline_drift_pct", 20))
-    except (TypeError, ValueError):  # a mistyped knob is not a reason to lose the report
-        return 20.0
-
-
 def note_drift(report: dict) -> None:
     """Name chapters whose record and today's reading disagree; a prompt, not a verdict.
 
@@ -330,7 +322,7 @@ def note_drift(report: dict) -> None:
         for name, row in (report.get("per_file") or {}).items()
         if "long_sentence_ratio" in row
     }
-    for line in _baseline.drift(current, recorded_ratios(), pct=drift_pct()):
+    for line in _baseline.drift(current, recorded_ratios(), pct=_baseline.drift_pct()):
         print(f"  复核：{line}（记录值与实测差得远；重记走 --update-baseline）")
 
 

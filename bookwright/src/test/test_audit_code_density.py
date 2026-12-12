@@ -11,11 +11,13 @@ density with pasted code fails the share ceiling.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 import _fixture
 
@@ -59,9 +61,6 @@ class CodeDensityTest(unittest.TestCase):
             handle.write(text)
 
     def run_gate(self) -> tuple[int, str]:
-        import io
-        from contextlib import redirect_stdout
-
         buffer = io.StringIO()
         with redirect_stdout(buffer):
             code = self.mod.main([])
@@ -119,6 +118,30 @@ class CodeDensityTest(unittest.TestCase):
         row = payload["files"]["ch1-test.md"]
         self.assertIn("symbols_per_1000_chars", row)
         self.assertIn("code_share_pct", row)
+
+
+class CodeDensityDriftTest(unittest.TestCase):
+    """A record the reading has left far behind is named for review, not passed silently."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "code_density")
+
+    def test_a_stale_record_is_printed_with_both_numbers(self):
+        rows = {"ch1-test.md": {"symbols_per_1000_chars": 1.0, "coords_per_1000_chars": 1.0}}
+        base = {"ch1-test.md": {"symbols_per_1000_chars": 5.0, "coords_per_1000_chars": 1.0}}
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.note_drift(rows, base)
+        self.assertIn("复核：", buffer.getvalue())
+        self.assertIn("ch1-test.md.symbols_per_1000_chars", buffer.getvalue())
+
+    def test_a_record_in_step_with_the_reading_says_nothing(self):
+        rows = {"ch1-test.md": {"symbols_per_1000_chars": 5.0, "coords_per_1000_chars": 1.0}}
+        base = {"ch1-test.md": {"symbols_per_1000_chars": 5.0, "coords_per_1000_chars": 1.0}}
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.note_drift(rows, base)
+        self.assertEqual(buffer.getvalue(), "")
 
 
 if __name__ == "__main__":

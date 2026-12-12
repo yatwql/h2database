@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _errors, _fsutil, reader
+from lib import _baseline, _config, _errors, _fsutil, reader
 
 # Re-exported so the gate and its tests read one name; the bodies live in lib/reader.py.
 METRICS = reader.METRICS
@@ -97,6 +97,18 @@ def explain_terms(target: str | None) -> int:
     return 0
 
 
+def note_drift(rows: list[dict]) -> None:
+    """Name chapters whose recorded rates and today's reading disagree; a prompt only."""
+    recorded = reader.recorded()
+    for row in rows:
+        prior = recorded.get(row["chapter"])
+        if not prior:
+            continue
+        current = {key: float(row.get(key) or 0) for key, _label in reader.METRICS}
+        for line in _baseline.drift(current, prior, pct=_baseline.drift_pct()):
+            print(f"  复核：{row['chapter']} {line}（记录值与实测差得远；重记走 --update-baseline）")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--json", action="store_true")
@@ -157,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             for problem in found:
                 print(f"  - {problem}")
             return 1
+        note_drift(rows)
         print("\n✅ 读者侧读数不低于下限与记录值")
         return 0
 

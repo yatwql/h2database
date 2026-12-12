@@ -284,5 +284,24 @@ class ComprehensionCliTest(unittest.TestCase):
         self.assertTrue(out.strip())
 
 
+class ComprehensionDriftTest(unittest.TestCase):
+    """A chapter whose recorded rates sit far from today's reading is named for review."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.build_book(tempfile.mkdtemp()), "comprehension")
+
+    def test_a_stale_record_is_printed_with_the_chapter(self):
+        rows = [{"chapter": "第1章 测试", "first_sentence_rate": 10.0}]
+        recorded = {"第1章 测试": {"first_sentence_rate": 90.0}}
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod.reader, "recorded", return_value=recorded),
+            redirect_stdout(buffer),
+        ):
+            self.mod.note_drift(rows)
+        self.assertIn("复核：", buffer.getvalue())
+        self.assertIn("第1章 测试", buffer.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
