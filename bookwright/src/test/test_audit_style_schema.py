@@ -106,7 +106,7 @@ class StyleSchemaTest(unittest.TestCase):
 
     def test_prose_sections_must_be_defined(self):
         self.assert_problem(
-            lambda s: s["prose"].update(sections=[]), "sections must define body/caption/exercise"
+            lambda s: s["prose"].update(sections=[]), "sections must define body/exercise"
         )
 
     def test_composite_must_be_a_score(self):
@@ -193,7 +193,6 @@ class StyleSchemaMessageTest(unittest.TestCase):
         base = {
             "sections": {
                 "body": {"avg_sentence_good": 10, "avg_sentence_bad": 20},
-                "caption": {"max_chars": 30},
                 "exercise": {"min_items": 2},
             },
         }
@@ -205,9 +204,10 @@ class StyleSchemaMessageTest(unittest.TestCase):
         problems = self.mod._check_prose(style)
         self.assertTrue(any("good must be <= bad" in p for p in problems), problems)
 
-    def test_a_non_integer_caption_limit_is_reported(self):
-        problems = self.mod._check_prose(self.prose(caption={"max_chars": "30"}))
-        self.assertTrue(any("max_chars must be an int" in p for p in problems), problems)
+    def test_a_caption_block_under_sections_is_rejected(self):
+        """The caption budget lives in `captions.presets`; a second number is a dead knob."""
+        problems = self.mod._check_prose(self.prose(caption={"max_chars": 30}))
+        self.assertTrue(any("must define body/exercise" in p for p in problems), problems)
 
     def test_an_exercise_floor_below_one_is_reported(self):
         problems = self.mod._check_prose(self.prose(exercise={"min_items": 0}))
