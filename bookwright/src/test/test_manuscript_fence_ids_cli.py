@@ -106,9 +106,7 @@ class ArgumentRefusalTest(unittest.TestCase):
         self.assertEqual(self.book.mod.main(["--check", "--write"]), 2)
 
     def test_after_and_before_together(self):
-        self.assertEqual(
-            self.book.mod.main(["--move", "a", "--after", "b", "--before", "c"]), 2
-        )
+        self.assertEqual(self.book.mod.main(["--move", "a", "--after", "b", "--before", "c"]), 2)
 
     def test_move_without_a_target(self):
         self.assertEqual(self.book.mod.main(["--move", "a"]), 2)
@@ -127,20 +125,14 @@ class MainTest(unittest.TestCase):
         self.book.put(ONE_BLOCK)
         buffer = io.StringIO()
         with redirect_stdout(buffer):
-            self.assertEqual(
-                self.book.mod.main(["--check", "--chapter", "ch1-test.md"]), 1
-            )
+            self.assertEqual(self.book.mod.main(["--check", "--chapter", "ch1-test.md"]), 1)
         self.assertIn("围栏", buffer.getvalue())
 
     def test_write_then_check_exits_zero(self):
         self.book.put(ONE_BLOCK)
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(
-                self.book.mod.main(["--write", "--chapter", "ch1-test.md"]), 0
-            )
-            self.assertEqual(
-                self.book.mod.main(["--check", "--chapter", "ch1-test.md"]), 0
-            )
+            self.assertEqual(self.book.mod.main(["--write", "--chapter", "ch1-test.md"]), 0)
+            self.assertEqual(self.book.mod.main(["--check", "--chapter", "ch1-test.md"]), 0)
 
     def test_check_json_carries_the_problems(self):
         self.book.put(ONE_BLOCK)
