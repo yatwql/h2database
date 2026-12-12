@@ -56,10 +56,10 @@ from lib import (
 
 # What this gate reads, for `audit/judgement_map.py`: 图号、图注与引用按段落读，比例按章记.
 READS = {
-    "unit": 'paragraph',
-    "marks": '图 X-Y',
-    "baseline": 'figure-refs / figure-citations',
-    "writer": '（无写入器）',
+    "unit": "paragraph",
+    "marks": "图 X-Y",
+    "baseline": "figure-refs / figure-citations",
+    "writer": "（无写入器）",
 }
 
 FENCE_RE = _mdutil.FENCE_LINE_RE

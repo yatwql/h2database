@@ -37,6 +37,7 @@ STANDALONE = frozenset(
         "render/pdf_metrics.py",  # typography measurement and calibration
         # maintenance: writes a management document on request, never inside a gate
         "core/ledger.py",  # write the file-length ledger back from the measurement
+        "core/commit_domain.py",  # one commit, one domain: judged from staged paths
         # drafting and review
         "core/apply_proposal.py",  # the valve for a drafted paragraph
         "core/draft_paragraph.py",  # asks the model for one paragraph, as a proposal

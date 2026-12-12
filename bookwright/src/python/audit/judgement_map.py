@@ -82,7 +82,10 @@ def rows() -> list[tuple[str, dict]]:
 
 def table() -> list[str]:
     """The map as markdown rows: one per gate, the fields it declared or a dash."""
-    out = ["| 判据 | 读的单位 | 认作标记的字符 | 记录值基线 | 重记写入器 |", "| --- | --- | --- | --- | --- |"]
+    out = [
+        "| 判据 | 读的单位 | 认作标记的字符 | 记录值基线 | 重记写入器 |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for rel, value in rows():
         cells = [value.get(field) or "—" for field in FIELDS]
         out.append("| `" + rel + "` | " + " | ".join(str(cell) for cell in cells) + " |")
@@ -121,9 +124,7 @@ def write() -> str:
 
 
 def check() -> list[str]:
-    problems = [
-        f"{rel}: 没有声明 READS（它判手稿正文，读法必须写下来）" for rel in missing()
-    ]
+    problems = [f"{rel}: 没有声明 READS（它判手稿正文，读法必须写下来）" for rel in missing()]
     if stale():
         problems.append(f"{DOC}: 判据读物表与模块声明不一致（`--write` 重写）")
     return problems
