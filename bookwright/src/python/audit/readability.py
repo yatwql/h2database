@@ -64,10 +64,14 @@ EDGE_ALIGN = "box edge alignment"
 # being absent from the record, which is how the first misaligned row in a new chapter
 # would read as "nothing accepted, nothing risen".
 ALIGN_BASELINE = "box-alignment"
+# Blocks longer than the reading budget, per file: a count that may fall, never rise.
+BLOCK_BASELINE = "block-length"
+BLOCK_LIMIT = 80
 
 failures = []
 warnings = []
 readings = []
+block_counts: dict[str, int] = {}
 
 
 def _box_warning(path, fence_start, detail):
@@ -225,11 +229,13 @@ def _scan_fences(path, lines) -> list[str]:
                     max_width = max(len(row) for row in block_lines) if block_lines else 0
                     if max_width > 118:
                         warnings.append(f"{path}:{fence_start} diagram width {max_width} > 118")
-                    if len(block_lines) > 80:
+                    if len(block_lines) > BLOCK_LIMIT:
                         warnings.append(
                             f"{path}:{fence_start} diagram/code block length "
-                            f"{len(block_lines)} > 80"
+                            f"{len(block_lines)} > {BLOCK_LIMIT}"
                         )
+                        name = _os.path.basename(str(path))
+                        block_counts[name] = block_counts.get(name, 0) + 1
                     # Box-drawing closure check (always run)
                     check_box_closure(marker_lines, fence_start, path)
                     check_edge_alignment(block_lines, fence_start, path)
@@ -353,6 +359,32 @@ def alignment_baseline_path() -> str:
     return _baseline.path_for(ALIGN_BASELINE)
 
 
+def block_baseline_path() -> str:
+    """Where the accepted long-block counts live, per manuscript file."""
+    return _baseline.path_for(BLOCK_BASELINE)
+
+
+def load_block_baseline() -> dict[str, int]:
+    """Accepted blocks over the reading budget per file; empty when none recorded."""
+    files = _baseline.load_at(block_baseline_path()).get("files")
+    return {str(name): int(count) for name, count in files.items()} if isinstance(files, dict) else {}
+
+
+def save_block_baseline(counts: dict[str, int]) -> str:
+    """Record the long-block counts; a later run may only lower them."""
+    return _baseline.save_at(
+        block_baseline_path(),
+        {"files": dict(sorted(counts.items()))},
+        note=(
+            "Blocks longer than the reading budget, per manuscript file. A count may fall, "
+            "never rise: a long drawing or listing is either shortened or accepted here."
+        ),
+        gate="readability.block_length",
+        kind="counts",
+        keyed_by="manuscript-path",
+    )
+
+
 def load_alignment_baseline() -> dict[str, int]:
     """Accepted wall-off-column rows per file; empty when none was recorded."""
     files = _baseline.load_at(alignment_baseline_path()).get("files")
@@ -413,6 +445,26 @@ def _report(
             f"INFO: {name}: {align.counts.get(name, 0)} row(s) with a wall off its box "
             f"column < accepted {count} — rerun with --update-baseline to tighten the record"
         )
+    accepted_blocks = load_block_baseline()
+    grown = {
+        name: count for name, count in block_counts.items() if count > accepted_blocks.get(name, 0)
+    }
+    eased = {
+        name: count for name, count in accepted_blocks.items() if count > block_counts.get(name, 0)
+    }
+    print(
+        "LONG BLOCKS:",
+        sum(block_counts.values()),
+        f"block(s) over {BLOCK_LIMIT} lines in {len(block_counts)} file(s)",
+        f"(accepted {sum(accepted_blocks.values())})",
+    )
+    for name, count in sorted(grown.items()):
+        print(f"FAIL: {name}: {count} block(s) over {BLOCK_LIMIT} lines > accepted {accepted_blocks.get(name, 0)}")
+    for name, count in sorted(eased.items()):
+        print(
+            f"INFO: {name}: {block_counts.get(name, 0)} block(s) over {BLOCK_LIMIT} lines "
+            f"< accepted {count} — rerun with --update-baseline to tighten the record"
+        )
     print(
         "BOX-DRAWING CLOSURE:",
         sum(box.counts.values()),
@@ -447,7 +499,7 @@ def _report(
             },
         }
         print(json.dumps(payload, ensure_ascii=False))
-    return 1 if failures or box.risen() or align.risen() else 0
+    return 1 if failures or box.risen() or align.risen() or grown else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -476,6 +528,7 @@ def main(argv: list[str] | None = None) -> int:
         for saved, total in (
             (save_box_baseline(counts), sum(counts.values())),
             (save_alignment_baseline(rows), sum(rows.values())),
+            (save_block_baseline(block_counts), sum(block_counts.values())),
         ):
             print(
                 f"baseline updated: {total} accepted -> "

@@ -256,6 +256,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `lib/_defaults/content-process.md` | 新书的**内容整改流程**模板：`bookctl new` 把它写成 `<书>/meta/content-process.md`，那份文件归书自己改（先跑哪几步、跑哪些门禁），工具链文档不再替某本书规定顺序。 |
 | `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 | `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
+| `render/artifact_manifest.py` | 交付记录与新鲜度判据：交付时把正文摘要与每份产物写进 `dist/artifacts.json`，`--check` 比对摘要，产物来自别的正文或记录缺失即点名；还没交付过的检出不算失败。 |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |
@@ -464,6 +465,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_plan_coverage.py` | Plan coverage gate: every design directory has exactly one owner. |
 | `test_audit_portability.py` | Portability gate: encoding-explicit IO and an ASCII-locale probe. |
 | `test_audit_prose_quality.py` | Prose-quality score: the anchors, the table reader and the two verdict exits. |
+| `test_audit_readability_blocks.py` | 长块棘轮：超过阅读预算的块按文件计数、预算内的不记、记录可写入可读回。 |
+| `test_render_artifact_manifest.py` | 交付记录：正文摘要随正文变、没有记录时报「未知」、记录来自别的正文时点名、同版时无话。 |
 | `test_audit_readability.py` | Branch coverage for the audit/report paths. |
 | `test_audit_readability_rules.py` | readability: box closure, caption quality, fences and the HTML check. |
 | `test_audit_requirement_trace.py` | Requirement trace: every requirement has one judgement row, carriers exist. |

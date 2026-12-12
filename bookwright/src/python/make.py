@@ -265,6 +265,8 @@ STEPS: list[Step] = [
     ("epub_check", "render/epubcheck.py", (), "deliver"),
     ("archive_release", "manuscript/archive.py", ("--kind", "all"), "deliver"),
     ("print_pdf", "render/print_pdf.py", ("--skip-html",), "print"),
+    ("artifact_manifest", "render/artifact_manifest.py", ("--write",), "deliver"),
+    ("artifact_freshness", "render/artifact_manifest.py", ("--check",), "deliver"),
     ("verify_print", "render/verify_pdf.py", ("--print", "--require-toc-links"), "print"),
 ]
 
@@ -286,8 +288,8 @@ CATEGORIES: dict[str, str] = {
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.
-    "artifact": "verify_pdf,verify_epub,epub_check,verify_print",
-    "deliver": "to_pdf,to_epub,print_pdf,archive_release",
+    "artifact": "verify_pdf,verify_epub,epub_check,verify_print,artifact_freshness",
+    "deliver": "to_pdf,to_epub,print_pdf,archive_release,artifact_manifest",
     "build": "cover_stats,rebuild_merged,to_html,archive,baselines",
 }
 CATEGORY_NAMES = tuple(CATEGORIES)
@@ -320,6 +322,9 @@ GROUPS = {
         "verify_epub",
         "epub_check",
         "archive_release",
+        "artifact_manifest",
+        # 判「产物是不是这一版正文生成的」，必须排在写出交付记录之后
+        "artifact_freshness",
     ),
     # the print edition has its own PDF and its own typography: build it, then judge
     # it with the same rules (density, TOC links) the delivery edition is judged by

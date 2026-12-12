@@ -9,6 +9,9 @@
 
 ## [0.9-dev]
 
+- **产物与正文同版可判**：`render/artifact_manifest.py` 在交付末尾记下正文摘要与产物清单（`dist/artifacts.json`），`artifact_freshness` 比对摘要，产物来自别的正文即点名；还没交付过的检出不算失败。
+- **长块有了棘轮**：`audit/readability.py` 对超过 80 行的图／代码块按文件计数并记进 `baselines/block-length.json`，只许降；本次记录 7 块。
+- **交付链恢复**：两版的 CJK 空格比按重记的读数（交付版 0.042、印刷版 0.029）通过，`make deliver` 与 `make print` 都产出新产物。
 - **提交按域拆开**：`core/commit_domain.py` 把暂存路径映射到六个域（工具链代码／测试／配置／文档、书籍、基础设施），`pre-commit` 跨域即拒绝；`changelog.md` 与 `folder.md` 随任何域同行。
 - **每个域跑自己的那一档**：`docs/managements/testplan.md` §1.3 是域 × 路径 × 必跑 × 可跳过 × 量级的唯一权威。
 - **判据读物表**：八条判正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`，缺声明或表过时即红。
