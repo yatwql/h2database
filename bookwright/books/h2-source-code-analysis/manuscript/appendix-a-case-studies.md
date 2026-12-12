@@ -1018,9 +1018,9 @@ Undo Log**——并不是"自己写自己"就可以省略日志。这是 H2 在�
 `v_new`。CAS 失败时进入 §10.5.3 的三级退避（spin-wait → yield →
 synchronized wait）。
 
-下面这条时间轴把写者线程 W、读者线程 R 与 BackgroundWriter 线程 B
-的动作串起来：R 在 W 完成 CAS 之前读取看到旧根，
-之后立刻看到新根；B 在 R/W 之间的任意时刻被唤醒，但它读取的是
+下面这条时间轴把三个线程的动作串起来：写者线程 W、读者线程 R
+与 BackgroundWriter 线程 B。R 在 W 完成 CAS 之前读取看到旧根，
+之后立刻看到新根。B 在 R/W 之间的任意时刻被唤醒，但它读取的是
 "某个时刻的根快照"，并把对应的页落到 Chunk 中（详见 §A.2.7 与 §9.5
 后台写入线程）。
 
@@ -1112,8 +1112,9 @@ BackgroundWriter 在 `t6` 才把新页写入磁盘。但**这与 R 的可见性�
 附近）启动后台写入线程，默认周期 1 秒。每个 tick 它执行
 `writeInBackground()`（`FileStore.java:1937`）：过了
 `autoCommitDelay` 就调 `mvStore.tryCommit()`（`MVStore.java:876`）；
-拿到非阻塞 `storeLock` 且确有未保存改动才进 `store(false)`
-（`MVStore.java:935` 按 `hasUnsavedChanges()` 判）。此时便进入
+进 `store(false)` 还要两个条件：拿到非阻塞的 `storeLock`，且确有
+未保存改动。未保存改动由 `MVStore.java:935` 的 `hasUnsavedChanges()`
+判。此时便进入
 §9.5.6 的脏页收集与 §9.5.2 的 `store()` 完整流程。脏页来自
 §A.2.5 中 CommitDecisionMaker 留下的所有"新 RootReference 链"。
 
