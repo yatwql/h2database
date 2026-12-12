@@ -26,7 +26,11 @@ PAGES = [["__hdr_0__", f"page {number}", "正文"] for number in range(5)]
 
 
 class WorkerCountTest(unittest.TestCase):
-    """`pdf_page_workers`: 0 adapts to the machine, 1 is the path there was before."""
+    """`pdf_page_workers`: 0 adapts to the machine, 1 is the path there was before.
+
+    These cases pin the arithmetic as POSIX computes it; Windows answers 1 by design and
+    has its own case, so the platform is pinned here rather than inherited.
+    """
 
     def setUp(self):
         # These cases are about the machine-based count. The suite itself runs under
@@ -36,6 +40,9 @@ class WorkerCountTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         os.environ.pop("PYTEST_XDIST_WORKER", None)
+        platform = mock.patch.object(_parallel, "windows", return_value=False)
+        platform.start()
+        self.addCleanup(platform.stop)
 
     def cpus(self, count: int):
         return mock.patch.object(_parallel, "usable_cpus", return_value=count)
@@ -96,6 +103,15 @@ class XdistWorkerTest(unittest.TestCase):
                 mock.patch.object(_parallel, "windows", return_value=True),
             ):
                 self.assertEqual(_parallel.page_workers(100000, 4), 1)
+
+    def test_outside_a_worker_on_posix_the_machine_decides(self):
+        with (
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(_parallel, "usable_cpus", return_value=16),
+            mock.patch.object(_parallel, "windows", return_value=False),
+        ):
+            os.environ.pop("PYTEST_XDIST_WORKER", None)
+            self.assertEqual(_parallel.page_workers(100000, 4), 4)
 
     def test_outside_a_worker_the_machine_still_decides(self):
         with mock.patch.dict(os.environ, {}, clear=False):

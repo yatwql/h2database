@@ -49,6 +49,7 @@ class BoundedRunTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "out")
         self.assertEqual(result.stderr.strip(), "err")
 
+    @unittest.skipIf(os.name == "nt", "进程组是 POSIX 的保证：Windows 只结束直接子进程")
     def test_a_timeout_leaves_no_child_running(self):
         started = time.perf_counter()
         with self.assertRaises(subprocess.TimeoutExpired):
@@ -70,6 +71,7 @@ class BoundedRunTest(unittest.TestCase):
                 time.sleep(0.05)
         self.assertFalse(alive, f"grandchild {grandchild} outlived the bound")
 
+    @unittest.skipIf(os.name == "nt", "killpg 在 Windows 上不存在，走的是 proc.kill() 分支")
     def test_a_group_that_cannot_be_signalled_still_kills_the_child(self):
         proc = mock.Mock(pid=4321, returncode=-9)
         proc.communicate.side_effect = [subprocess.TimeoutExpired("cmd", 1), ("", "")]

@@ -143,6 +143,20 @@ class RunnerUnitsTest(unittest.TestCase):
         )
 
 
+class RepoRelativeTest(unittest.TestCase):
+    """A path on another drive is printed as itself, not raised as a ValueError."""
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def test_a_path_on_another_drive_falls_back_to_itself(self):
+        with mock.patch.object(self.runner.os.path, "relpath", side_effect=ValueError("drives")):
+            self.assertEqual(self.runner.repo_relative("D:/tmp/x"), "D:/tmp/x")
+
+    def test_a_normal_path_is_relative(self):
+        self.assertFalse(os.path.isabs(self.runner.repo_relative(os.path.join(BOOK_ROOT, "src"))))
+
+
 class AdaptiveTestsStepTest(unittest.TestCase):
     """`tests` spreads across workers only when the machine, the knob and xdist allow.
 
@@ -163,6 +177,8 @@ class AdaptiveTestsStepTest(unittest.TestCase):
             ),
             mock.patch.dict(self.runner._config.THRESHOLDS, {"test_workers": workers}),
             mock.patch.object(self.runner._parallel, "usable_cpus", return_value=cpus),
+            # these cases pin the POSIX arithmetic; the Windows branch has its own case
+            mock.patch.object(self.runner._parallel, "windows", return_value=False),
         ):
             return self.runner.tests_command("tier_fast")
 
