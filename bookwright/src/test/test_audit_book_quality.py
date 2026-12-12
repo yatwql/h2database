@@ -191,6 +191,35 @@ class LongLineThresholdTest(FixtureCase):
         self.assertIn("超长行 > 40 字，", buffer.getvalue())
 
 
+class SentencePoolTest(FixtureCase):
+    """What the average sentence length is measured over: layout is not writing."""
+
+    def append_to_chapter(self, name: str, text: str) -> None:
+        with open(os.path.join(self.root, "data", "manuscript", name), "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def sentences(self) -> int:
+        module = self.module("book_quality")
+        return module.measure()["totals"]["sentences"]
+
+    def test_a_drawing_outside_a_fence_is_not_a_sentence(self):
+        before = self.sentences()
+        self.append_to_chapter(
+            "ch1-test.md",
+            "\n"
+            "    树高度 ─▶ 4 ┤ ╱╲╱╲ 尺寸 16/48/128 的曲线，3 ┤ ╱ ╲ ╱ ╲\n"
+            "    keysPerPage=16: log_16(1,000,000) + 1 ≈ 6\n"
+            "\n"
+            "**图 1-2: 树高度与数据量的关系**\n",
+        )
+        self.assertEqual(self.sentences(), before)
+
+    def test_a_prose_paragraph_does_add_a_sentence(self):
+        before = self.sentences()
+        self.append_to_chapter("ch1-test.md", "\n这一段是真散文，应当被数成一句。\n")
+        self.assertEqual(self.sentences(), before + 1)
+
+
 class ExerciseFloorTest(FixtureCase):
     """One floor: the exercise count is judged by [thresholds], not a second copy."""
 
