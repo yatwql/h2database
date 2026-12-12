@@ -95,7 +95,9 @@ class WideCheckTest(WideCase):
 class RatchetTest(WideCase):
     def test_a_rise_is_reported_and_a_fall_is_not(self):
         counts = {"ch1-test.md": {"wide": 2, "truncated": 1}}
-        self.assertEqual(self.mod.wide_rises(counts, {"ch1-test.md": {"wide": 2, "truncated": 1}}), [])
+        self.assertEqual(
+            self.mod.wide_rises(counts, {"ch1-test.md": {"wide": 2, "truncated": 1}}), []
+        )
         rises = self.mod.wide_rises(counts, {"ch1-test.md": {"wide": 1, "truncated": 0}})
         self.assertEqual(len(rises), 2)
 

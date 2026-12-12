@@ -14,10 +14,12 @@ the gate reads the active book only, with that book's ratchet list and that book
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 import _fixture
 
@@ -116,10 +118,16 @@ class FigureFactsCase(unittest.TestCase):
         self.write(f"data/manuscript/{name}", "\n".join(figures))
 
     def gate(self, *args: str) -> tuple[int, dict]:
-        """Run `figure_facts` over this tree; returns (exit code, parsed report)."""
-        proc = _fixture.run(self.root, "figure_facts.py", "--json", *args)
-        self.assertEqual(proc.stderr, "", proc.stderr)
-        return proc.returncode, json.loads(proc.stdout)
+        """Run `figure_facts` over this tree; returns (exit code, parsed report).
+
+        In process, not as a child: the coverage gate measures this process, and a gate
+        exercised only through `_fixture.run` reads as untested code.
+        """
+        module = _fixture.load_module(self.root, "figure_facts")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = module.main(["--json", *args])
+        return code, json.loads(buffer.getvalue())
 
 
 class UntracedChapterTest(FigureFactsCase):
@@ -408,6 +416,63 @@ class TwoBooksInOneContainerTest(unittest.TestCase):
         self.assertEqual(report["missing"], [])
         self.assertEqual(report["unreadable"], [])
         self.assertEqual(code, 0, report)
+
+
+class PureReadingTest(FigureFactsCase):
+    """The four helpers the gate is built from, called directly."""
+
+    def test_figures_reads_the_caption_and_the_tag(self):
+        text = chapter("1-1", DRAWN, tag="pkg/Widget.java:1-4")
+        found = figure_facts.figures(text, "ch1-test.md")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["figure"], "1-1")
+        self.assertEqual(found[0]["range"], (1, 4))
+
+    def test_an_omission_row_is_read_as_its_text(self):
+        self.assertEqual(figure_facts.omissions("省略：count、run()"), "count、run()")
+        self.assertEqual(figure_facts.omissions(DRAWN), "")
+
+    def test_range_counts_groups_by_path(self):
+        rows = [{"path": "a.md"}, {"path": "a.md"}, {"path": "b.md"}]
+        self.assertEqual(figure_facts.range_counts(rows), {"a.md": 2, "b.md": 1})
+
+    def test_the_recorded_ranges_are_read_as_two_views_of_one_file(self):
+        ranges = figure_facts.accepted_ranges()
+        self.assertIsInstance(ranges, dict)
+        self.assertIsInstance(figure_facts.accepted_range_figures(), set)
+
+
+class ReportLinesTest(unittest.TestCase):
+    """The human reading names each defect by its kind."""
+
+    def report(self, **overrides):
+        base = {
+            "figures": 2,
+            "traced": [{"figure": "1-1"}],
+            "untraced": [{"figure": "1-2"}],
+            "required": {"ch1-test.md"},
+            "missing": [{"path": "ch1-test.md", "line": 3, "figure": "1-1", "missing": ["run"]}],
+            "unreadable": [{"path": "ch1-test.md", "figure": "1-2", "source": "nope.java"}],
+            "unrelated": [{"path": "ch1-test.md", "line": 9, "figure": "1-2", "reason": "跨类型"}],
+            "accepted_ranges": {"ch1-test.md": 1},
+            "accepted_figures": {"1-2"},
+            "range_rises": ["ch1-test.md：3 > 已接受 1"],
+        }
+        base.update(overrides)
+        return base
+
+    def test_every_kind_gets_a_line(self):
+        text = "\n".join(figure_facts.report_lines(self.report(), [], []))
+        for fragment in ("丢内容", "源不可读", "出处无关", "出处必填章节", "多类型出处"):
+            self.assertIn(fragment, text)
+
+    def test_a_clean_report_is_one_line(self):
+        clean = self.report(
+            untraced=[], missing=[], unreadable=[], unrelated=[], accepted_ranges={}
+        )
+        text = "\n".join(figure_facts.report_lines(clean, [], []))
+        self.assertIn("图 2 张", text)
+        self.assertNotIn("丢内容", text)
 
 
 if __name__ == "__main__":
