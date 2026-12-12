@@ -99,12 +99,6 @@ class StyleSchemaTest(unittest.TestCase):
             "min_chapter_lines must be < max_chapter_lines",
         )
 
-    def test_duplicate_ratio_must_be_a_percentage(self):
-        self.assert_problem(
-            lambda s: s["quality"].update(max_duplicate_ratio=300),
-            "max_duplicate_ratio must be within 0-100",
-        )
-
     def test_prose_anchor_pair_must_be_ordered(self):
         self.assert_problem(
             lambda s: s["prose"].update(avg_sentence_good=90, avg_sentence_bad=10), "must be <="

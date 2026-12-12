@@ -288,7 +288,6 @@ STYLE_JSON = {
         "chapters_min_cross_refs": 1,
     },
     "quality": {
-        "max_duplicate_ratio": 100,
         "max_avg_sentence": 80,
         "max_long_lines": 200,
         "min_coords_per_chapter": 0,
