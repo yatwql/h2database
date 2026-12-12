@@ -9,6 +9,11 @@
 
 ## [0.9-dev]
 
+- `baselines/captions.json` 的键换成图注自己的身份（`文件::图注标题摘要::违规类型`），
+  不再是图号：图号是位置，一章重排一次，旧键就落到另一条没人评审过的图注上。
+  同一文件里同名图注按读序加序号区分；存量按写基线那次提交的图号一次性迁过来，439 条
+  各自落到自己的图注上，没有一条把「已接受」让给别的图注。
+
 - 图注的章号必须属于它所在的文件：重排工具与 `content_contract` 原先都按图注**自报**的章号分组，于是「第 10 章的第一张图编成 `图 9-40`」在两边都算合规——第 9 章因此读成 1…40（正好就是阅读顺序）、第 10 章读成 1…36，而重排工具还会把它改写成第 9 章的下一个号：另一章的序列在决定这个文件的号码。章号改由 `book.toml [chapters]` 决定（`numbering`；续写的 `ch6-2`／`ch6-3` 经 `coverage` 继承同一章，一个章号因此可以跨三个文件连成一串），`lib/figurenumbers.chapters_by_file()` 是重排与判据共用的那一份读数。重排侧：不属于本文件的图注不进任何序列、保留原号由 `verify()` 报出，计划不通过即不写；判据侧新增 `[CHAPTER]` 一类。本书 574 图仍 0 个图号会改、`图注章号 0 处`（rf-326 ①）。
 - `content_contract` 的 `[ORDER]` 与 `[CHAPTER]` 默认就判红，不再等 `--strict`：本书的常规检查（`scripts/check-book.sh` → `make.py check --category content`，CI 的 `book-h2-source-code-analysis-content.yml` 跑的是同一条）调用时不带 `--strict`，于是「图号不是 1…N 的阅读顺序」这类问题默认恒绿——R1 评审正是踩到这个假象。改成在 `main()` 里与引用棘轮并列判红，图源、距离、悬空引用几类仍等 `--strict`。没有在每个入口加开关，是因为 `check-book.sh`、workflow 与 `check_runner` 的手稿档都经 `make.py` 同一张步骤表，一处严一处松的口子不存在；`scripts/check-book.sh --no-build` 33 步全绿（rf-326 ②）。
 - §10.7.2 的表格与它后面的围栏不再说两遍同一组五层权衡：逐层展开（70 行）删掉，围栏只留表里没有的场景表，其余收成一句指路；CAS 一层两处读数本有微差，按 `MVMap.tryLock()` 给出明确答案（读一次 `AtomicReference.get()`、写无竞争一次 CAS，都是纳秒；越过 `CPU_COUNT` 才 `yield()`、再往后 `lock.wait(1)` 才有 μs~ms），并把只在这张围栏里出现过的两个读数（`.lock.db` < 1KB、公平锁的上下文切换来源）并回表内而不是随围栏一起丢掉（rf-336）

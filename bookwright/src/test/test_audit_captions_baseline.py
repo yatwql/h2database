@@ -150,7 +150,7 @@ class CaptionMissingBranchesTest(unittest.TestCase):
         path = os.path.join(self.tmp.name, "captions.json")
         buffer = io.StringIO()
         with (
-            mock.patch.object(self.mod._baseline, "save", return_value=path) as saved,
+            mock.patch.object(self.mod, "save_baseline", return_value=path) as saved,
             redirect_stdout(buffer),
         ):
             with mock.patch.object(self.mod, "scan", return_value=[]):
@@ -185,6 +185,87 @@ class StaleBaselineNoticeTest(unittest.TestCase):
             )
         code, out = _fixture.run_inproc(self.root, "captions.py")
         self.assertIn("基线中有", out)
+
+
+class FigureNumberDriftTest(unittest.TestCase):
+    """An acceptance belongs to the caption that was read, not to the number it carried.
+
+    A figure number says where a caption sits; reordering a chapter hands that number to
+    another caption, and a backlog keyed by it then calls the newcomer reviewed. These
+    tests move the numbers under a recorded acceptance and ask what the gate still says.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "captions")
+        self.chapter = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def draw(self, first: str, second: str) -> None:
+        """Two captioned drawings, numbered `first` and `second` in reading order."""
+        text = (
+            "# 第1章 测试章节\n\n## 1.1 小节\n\n"
+            f"**图 {first}: 存储层的写入路径**\n\n```text\n┌──────┐\n│ 存储 │\n└──────┘\n```\n\n"
+            f"**图 {second}: 查询层的扫描流程**\n\n```text\n┌──────┐\n│ 查询 │\n└──────┘\n```\n\n"
+            "## 1.2 本章小结\n\n小结。\n"
+        )
+        with open(self.chapter, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def key_for(self, title: str) -> str:
+        return f"ch1-test.md::{self.mod.caption_identity(title)}::NO_VERB"
+
+    def record(self, keys) -> None:
+        directory = os.path.join(self.root, "data", "baselines")
+        os.makedirs(directory, exist_ok=True)
+        with open(os.path.join(directory, "captions.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "schema": 1,
+                    "gate": "captions",
+                    "kind": "accepted",
+                    "updated": "2026-01-01",
+                    "accepted": sorted(keys),
+                },
+                fh,
+                ensure_ascii=False,
+            )
+
+    def test_the_accepted_caption_stays_accepted_when_its_number_moves(self):
+        self.draw("1-1", "1-2")
+        self.record([self.key_for("存储层的写入路径")])
+        self.draw("1-2", "1-1")  # 两个号对调，图注各自留在原来的位置
+        _code, out = _fixture.run_inproc(self.root, "captions.py")
+        self.assertNotIn("存储层的写入路径", out)
+
+    def test_the_old_number_does_not_hand_acceptance_to_the_caption_that_takes_it(self):
+        self.draw("1-1", "1-2")
+        self.record([self.key_for("存储层的写入路径")])
+        self.draw("1-2", "1-1")  # 旧号 1-1 现在挂着没人评审过的另一条图注
+        _code, out = _fixture.run_inproc(self.root, "captions.py")
+        self.assertIn("查询层的扫描流程", out)
+
+    def test_a_key_names_no_figure_number(self):
+        self.draw("1-1", "1-2")
+        violations = self.mod.scan(self.mod.thresholds()["normal"])
+        for key in self.mod._violation_keys(violations):
+            self.assertNotIn("1-1", key)
+            self.assertNotIn("1-2", key)
+        self.assertEqual(len(self.mod._violation_keys(violations)), 2)
+
+    def test_two_captions_writing_one_title_get_two_identities(self):
+        # 同一文件里「关键字段分组」出现过两次：摘要相同，读序序号把它们分开
+        lines = ["**图 1-1: 关键字段分组**\n", "\n", "**图 1-2: 关键字段分组**\n"]
+        idents = self.mod.caption_identities(lines)
+        self.assertEqual(len(set(idents.values())), 2)
+        self.assertEqual(idents[1][: self.mod.CAPTION_ID_LEN], idents[3][: self.mod.CAPTION_ID_LEN])
+
+    def test_the_baseline_records_what_a_key_names(self):
+        self.mod.save_baseline({self.key_for("存储层的写入路径")})
+        payload = self.mod._baseline.load_raw("captions")
+        self.assertEqual(payload["keyed_by"], "manuscript-path::caption-identity::violation-kind")
+        self.assertEqual(payload["accepted"], [self.key_for("存储层的写入路径")])
 
 
 class BaselineIdentityTest(unittest.TestCase):

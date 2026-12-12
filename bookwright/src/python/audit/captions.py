@@ -37,9 +37,12 @@ import sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from glob import glob
@@ -90,8 +93,9 @@ class Violation:
     line: int
     fig_id: str
     title: str
-    kind: str  # NO_VERB / TOO_SHORT / TOO_LONG / VAGUE
+    kind: str  # NO_VERB / TOO_SHORT / TOO_LONG / VAGUE / TRAILING / TOPIC
     suggestion: str
+    ident: str = ""  # `caption_identities`'s answer for this caption; '' when unknown
 
     def to_record(self) -> dict:
         d = asdict(self)
@@ -139,13 +143,76 @@ topic_tokens = write_checks.topic_tokens
 section_heading = write_checks.section_heading
 
 
-def topic_violations(path: str, lines: list[str], limits: dict | None = None) -> list[Violation]:
+# --- the identity a baseline key names ---------------------------------------------------
+# A baseline records captions a person read and accepted, so the key has to name *that
+# caption*. It used to name `file:figure-number:kind`, and a figure number is a fact about a
+# position in the file: after the figures of a chapter were put in reading order, five
+# accepted keys landed on five other captions that nobody had read, and the run called them
+# recorded. The caption's own words do not move when the numbers do, so the key is a digest
+# of them — folded first, because re-wrapping or re-spacing a title is not a new title.
+CAPTION_ID_LEN = 10
+
+# Two captions of one file can read the same (`关键字段分组` appears twice in one chapter), and
+# a digest cannot tell them apart: the ordinal they are given in reading order does, and it
+# is counted over every caption in the file, not only the violating ones — counting only the
+# violations would renumber the survivors as soon as one of the pair was fixed.
+CAPTION_ID_ORDINAL = "."
+
+_WHITESPACE = re.compile(r"\s+")
+
+
+def _folded_title(title: str) -> str:
+    """A caption's words without the spacing a rewrite may change."""
+    return _WHITESPACE.sub("", title.strip().lower())
+
+
+def caption_identity(title: str) -> str:
+    """The stable identity of one caption: a digest of its folded words."""
+    digest = hashlib.sha256(_folded_title(title).encode("utf-8")).hexdigest()
+    return digest[:CAPTION_ID_LEN]
+
+
+def caption_identities(lines: list[str]) -> dict[int, str]:
+    """One-based caption line -> the caption's identity within its file.
+
+    Every caption gets one, whether it violates anything or not: a key is read against the
+    file, so a key that only existed for violations would change when a violation beside it
+    was fixed.
+    """
+    caption_re = _mdutil.figure_shapes()["caption"]
+    in_fence = _mdutil.fence_mask(lines)
+    found: list[tuple[int, str]] = []
+    for index, raw in enumerate(lines):
+        if in_fence[index]:
+            continue
+        match = caption_re.match(raw.rstrip("\n"))
+        if match:
+            found.append((index + 1, caption_identity(match.group(2))))
+    totals = Counter(ident for _line, ident in found)
+    seen: Counter[str] = Counter()
+    out: dict[int, str] = {}
+    for line, ident in found:
+        if totals[ident] > 1:
+            seen[ident] += 1
+            ident = f"{ident}{CAPTION_ID_ORDINAL}{seen[ident]}"
+        out[line] = ident
+    return out
+
+
+def topic_violations(
+    path: str,
+    lines: list[str],
+    limits: dict | None = None,
+    idents: dict[int, str] | None = None,
+) -> list[Violation]:
     """Captions whose words belong to a figure other than the one beside them.
 
     `write_checks.topic_drifts` decides (its docstring is the three-reading rule); this
     function only restates a drift as the violation this gate reports, so the same drift is
     refused before a write and judged red after one.
     """
+    if idents is None:
+        idents = caption_identities(lines)
     return [
         Violation(
             file=path,
@@ -154,6 +221,7 @@ def topic_violations(path: str, lines: list[str], limits: dict | None = None) ->
             title=drift.title,
             kind="TOPIC",
             suggestion=drift.message,
+            ident=idents.get(drift.line, ""),
         )
         for drift in write_checks.topic_drifts(lines, limits)
     ]
@@ -190,6 +258,7 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
             continue
         in_fence = _mdutil.fence_mask(lines)
         caption_re = _mdutil.figure_shapes()["caption"]
+        idents = caption_identities(lines)
         for idx, raw in enumerate(lines):
             if in_fence[idx]:
                 continue
@@ -210,6 +279,7 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
                         title=title,
                         kind="TRAILING",
                         suggestion=f"把图注后的「{trailing[:12]}…」另起一段",
+                        ident=idents.get(idx + 1, ""),
                     )
                 )
                 continue
@@ -223,9 +293,10 @@ def scan(threshold: dict, target_glob: str | None = None) -> list[Violation]:
                         title=title,
                         kind=kind,
                         suggestion=hint,
+                        ident=idents.get(idx + 1, ""),
                     )
                 )
-        out.extend(topic_violations(path, lines))
+        out.extend(topic_violations(path, lines, idents=idents))
     return out
 
 
@@ -296,13 +367,41 @@ def _manuscript_rel(path: str) -> str:
 
 
 def _violation_keys(violations) -> set[str]:
-    """Baseline identity: which figure, in which file, with which kind of problem.
+    """Baseline identity: which caption, in which file, with which kind of problem.
 
-    The kind is part of the identity. Keyed without it, a figure already in the backlog
-    for a length problem could grow a *new* kind of problem — prose after the caption, say
-    — and the run would call it recorded and pass.
+    The figure number is deliberately absent — see `caption_identity`. The kind is part of
+    the identity. Keyed without it, a figure already in the backlog for a length problem
+    could grow a *new* kind of problem — prose after the caption, say — and the run would
+    call it recorded and pass.
     """
-    return {f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" for v in violations}
+    return {_violation_key(v) for v in violations}
+
+
+def _violation_key(violation: Violation) -> str:
+    """One baseline key: `file::caption-identity::kind`.
+
+    A violation built without an identity (a caller that judged one caption rather than a
+    file) falls back to the digest of its own words, so the key still names the caption
+    instead of the number it happens to carry.
+    """
+    ident = violation.ident or caption_identity(violation.title)
+    return f"{_manuscript_rel(violation.file)}::{ident}::{violation.kind}"
+
+
+def save_baseline(keys: set[str]) -> str:
+    """Record the accepted captions under the envelope the inventory reads.
+
+    `keyed_by` says what a key means, so the next reader of the file does not have to
+    reverse-engineer it from the strings.
+    """
+    return _baseline.save_at(
+        _baseline.path_for("captions"),
+        {"accepted": sorted(keys)},
+        note="Reviewed caption backlog: figures written before the verb rule.",
+        gate="captions",
+        kind="accepted",
+        keyed_by="manuscript-path::caption-identity::violation-kind",
+    )
 
 
 def _json_report(args, threshold: dict, violations) -> int:
@@ -349,9 +448,7 @@ def main(argv: list[str]) -> int:
     keys = _violation_keys(violations)
 
     if args.update_baseline:
-        path = _baseline.save(
-            "captions", keys, "Reviewed caption backlog: figures written before the verb rule."
-        )
+        path = save_baseline(keys)
         print(f"图注基线已更新：{len(keys)} 项 → {os.path.relpath(path, _config.TOOLCHAIN_ROOT)}")
         return 0
 
@@ -361,7 +458,7 @@ def main(argv: list[str]) -> int:
         return _diff_report(args, violations)
 
     new, stale = _baseline.split("captions", keys)
-    violations = [v for v in violations if f"{_manuscript_rel(v.file)}:{v.fig_id}:{v.kind}" in new]
+    violations = [v for v in violations if _violation_key(v) in new]
     total = render_report(violations, threshold)
     if stale:
         print(f"  基线中有 {len(stale)} 项已不再出现（可用 --update-baseline 收缩）")
