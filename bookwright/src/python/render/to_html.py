@@ -7,15 +7,14 @@ import sys as _sys
 # make the shared package importable when the script runs standalone
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 
-import base64
-import hashlib
 import json
-import os
 import re
 
 import html_anchors
 import html_cache
 import html_shell
+import inline_md
+from inline_md import assets_digest, md_to_html
 from lib import _config, _fsutil, _mdtable, _mdutil
 from lib import frontmatter as _frontmatter
 from lib import layout as _layout
@@ -75,84 +74,6 @@ for i in range(len(content_lines)):
         if not (in_pre_toc and pre_toc_lang not in ("", "text")):
             toc_entries.append((level, title, anchor, i))
         continue
-
-
-def _inline_code_html(text):
-    """A backticked span as `<code>`, with the markup characters inside escaped.
-
-    A code span may hold `<Table>` or `a && b`; written straight into the `<code>`
-    element the browser reads them as a tag or an entity, and the printed page loses
-    the characters a reader needs. Escaping here is what makes the code span literal.
-    """
-
-    def one(match):
-        body = match.group(1)
-        for raw, escaped in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")):
-            body = body.replace(raw, escaped)
-        return f"<code>{body}</code>"
-
-    return re.sub(r"`([^`]+)`", one, text)
-
-
-# A figure written as a picture. The inline-link rule below would swallow `![a](b)`
-# and emit `!<a …>`, so pictures are taken first, and only sources inside the
-# manuscript's diagram directory are inlined: a path outside it would either be a
-# typo or an asset nobody declared.
-IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
-DIAGRAM_SUFFIXES = (".svg",)
-
-
-def _inline_asset(src: str) -> str:
-    """The picture as one self-contained `data:` URI, or "" when it cannot be read.
-
-    Inlining is what keeps the artifact a single file: `file://` still opens it, the
-    PDF prints from the same HTML, and pandoc's EPUB carries the bytes rather than a
-    link that only exists on this machine.
-    """
-    path = _config.diagram_asset(src)
-    if path is None or not os.path.isfile(path):
-        return ""
-    if os.path.splitext(path)[1].lower() not in DIAGRAM_SUFFIXES:
-        return ""
-    try:
-        with open(path, "rb") as handle:
-            payload = base64.b64encode(handle.read()).decode("ascii")
-    except OSError:
-        return ""
-    return f"data:image/svg+xml;base64,{payload}"
-
-
-def _assets_digest(text: str) -> str:
-    """Digest of the picture bytes this chunk inlines, for the fragment key.
-
-    The markdown is unchanged when an asset is redrawn, so the key has to see the
-    bytes: otherwise the cache serves the previous picture under the same key.
-    """
-    digest = hashlib.sha256()
-    for match in IMAGE_RE.finditer(text):
-        digest.update(_inline_asset(match.group(2)).encode("ascii"))
-    return digest.hexdigest()[:16] if digest.digest() != hashlib.sha256().digest() else ""
-
-
-def _figure_html(match: re.Match) -> str:
-    alt, src = match.group(1), match.group(2)
-    inline = _inline_asset(src)
-    if not inline:
-        # Missing or unusable asset: say which file, in the text, instead of
-        # rendering a broken image nobody notices until the PDF is printed.
-        return f'<figure class="diagram"><p class="missing-asset">缺图：{src}</p></figure>'
-    return f'<figure class="diagram"><img src="{inline}" alt="{alt}"></figure>'
-
-
-def md_to_html(text):
-    # Pictures first: the link rule below matches their tail and would break them.
-    text = IMAGE_RE.sub(_figure_html, text)
-    # Inline link [label](url)
-    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
-    text = _inline_code_html(text)
-    text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", text)
-    return text
 
 
 # Build TOC HTML (sidebar)
@@ -215,21 +136,105 @@ def _escaped_code_line(stripped: str) -> str:
     return stripped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "\n"
 
 
+# A line the generator owns: an HTML comment and nothing else.
+_COMMENT_ONLY_RE = re.compile(r"^\s*<!--.*-->\s*$")
+TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
+
+
+def _caption_line(stripped: str) -> bool:
+    """A figure caption: one labelled line of its own, never the middle of a paragraph."""
+    return stripped.startswith("**图 ") and stripped.endswith("**")
+
+
+def _paragraph_line(stripped: str) -> bool:
+    """Whether this line is prose a soft break split, or opens a block of its own.
+
+    The manuscript is hard-wrapped: a blank line, a rule, a caption, a picture, a
+    heading, a fence, a generated comment and the start of a table, a list or a quote
+    all end a paragraph — the same boundary `_mdutil.prose_paragraphs()` draws for the
+    audits, so the reader and the page agree on what one paragraph is.
+    """
+    return (
+        bool(stripped)
+        and stripped != "---"
+        and not stripped.startswith("```")
+        and not _caption_line(stripped)
+        and not _mdutil.IMAGE_ONLY_RE.match(stripped)
+        and not HEADING_LINE_RE.match(stripped)
+        and not _COMMENT_ONLY_RE.match(stripped)
+    )
+
+
+# A wide glyph that already closes a phrase: a line may not end here and need a space after
+# it when it wraps. `、` separates the items of a list, `，` the clauses of a sentence.
+WIDE_ENDINGS = "、，。：；！？）)」』】”’"
+
+
+def _wide(char: str) -> bool:
+    """Whether the glyph takes a full cell: CJK writes without spaces between them."""
+    return bool(char) and not char.isascii()
+
+
+def join_wrapped(lines: list[str]) -> str:
+    """One paragraph from the lines a hard wrap split it into.
+
+    A soft break is layout, not text. Where the writer put a space, the space is already
+    the last character of the line it follows; where two wide glyphs meet, and where a
+    wide mark already closes the phrase (`、Parser`, `故事，让读者`), no space belongs;
+    everywhere else the break stands for one space (`共 403 条`, `H2 引擎`). Joining with
+    a space everywhere prints a gap inside every Chinese phrase; joining with nothing
+    melts the tokens of every English one.
+    """
+    text = ""
+    for line in lines:
+        if not line.strip():
+            continue
+        body = line.lstrip() if text.endswith((" ", "　")) else line
+        if not body:
+            continue
+        if text and not text[-1].isspace() and not body[0].isspace():
+            if text[-1] not in WIDE_ENDINGS and not (_wide(text[-1]) and _wide(body[0])):
+                text += " "
+        text += body
+    return text
+
+
 def _inline_html(stripped: str) -> str:
     """A prose line: blank, rule, figure caption, or a paragraph."""
     if stripped == "":
         return "\n"
     if stripped == "---":
         return "<hr>\n"
-    if stripped.startswith("**图 ") and stripped.endswith("**"):
+    if _caption_line(stripped):
         inner = stripped[2:-2]
         return f'<strong class="fig-caption">{md_to_html(inner)}</strong>\n'
     return f"<p>{md_to_html(stripped)}</p>\n"
 
 
-# A line the generator owns: an HTML comment and nothing else.
-_COMMENT_ONLY_RE = re.compile(r"^\s*<!--.*-->\s*$")
-TABLE_ROW_RE = _mdutil.TABLE_ROW_RE
+def _opens_block(lines: list[str], index: int) -> bool:
+    """Whether the line at `index` starts a table, a list or a quote: a block, not prose."""
+    return _block_html(lines, index) is not None
+
+
+def _wrapped_paragraph(lines: list[str], index: int) -> list[str]:
+    """The paragraph starting at `index`: every wrapped line of it, stripped.
+
+    A blank line, a rule, a caption, a picture, a heading, a fence and the start of a
+    table, a list or a quote all end it. Those are the boundaries
+    `_mdutil.prose_paragraphs()` draws for the audits, so the page and the reader count
+    the same paragraphs.
+    """
+    if not _paragraph_line(lines[index].strip()):
+        return []
+    wrapped = [lines[index].rstrip("\n")]
+    cursor = index + 1
+    while cursor < len(lines):
+        if not _paragraph_line(lines[cursor].strip()) or _opens_block(lines, cursor):
+            break
+        wrapped.append(lines[cursor].rstrip("\n"))
+        cursor += 1
+    return wrapped
+
 
 # The print edition fits a block that is wider than the column by setting that block
 # smaller, so the prose around it keeps the size the layout gave it (see
@@ -518,7 +523,18 @@ def render_body(body_lines):
 
         heading_html = _heading_html(stripped)
         if heading_html is not None:
+            # `index` already points past this line: advancing it again dropped the line
+            # after every heading, which is where a chapter's first paragraph opens
             content_parts.append(heading_html)
+            continue
+        wrapped = _wrapped_paragraph(lines, index - 1)
+        if wrapped:
+            # every line the wrap split this paragraph into, as one `<p>`: a wrapped
+            # paragraph that printed one paragraph per line was the renderer disagreeing
+            # with the manuscript's own line convention, and printed a paragraph gap in
+            # the middle of every sentence that crossed a line
+            content_parts.append(f"<p>{md_to_html(join_wrapped(wrapped))}</p>\n")
+            index += len(wrapped) - 1
             continue
         content_parts.append(_inline_html(stripped))
 
@@ -560,7 +576,8 @@ def _render_settings() -> dict:
 
 
 renderer_fingerprint = html_cache.input_fingerprint(
-    [__file__, _mdtable.__file__, _mdutil.__file__, _layout.__file__], _render_settings()
+    [__file__, inline_md.__file__, _mdtable.__file__, _mdutil.__file__, _layout.__file__],
+    _render_settings(),
 )
 content_parts: list[str] = []
 fence_lines_found = 0
@@ -568,7 +585,7 @@ in_pre = False
 reused = rendered = 0
 chunk_keys: set[str] = set()
 for chunk in html_cache.chunk_lines(content_lines):
-    key = html_cache.key_for(chunk, renderer_fingerprint, _assets_digest("".join(chunk)))
+    key = html_cache.key_for(chunk, renderer_fingerprint, assets_digest("".join(chunk)))
     chunk_keys.add(key)
     entry = None if FULL_REBUILD else html_cache.load(key)
     if entry is None:

@@ -133,5 +133,59 @@ class InlineCodeTest(FixtureCase):
     def test_a_plain_code_span_is_untouched(self):
         self.assertIn("<code>Utils.java</code>", self.rendered())
 
+
+class WrappedParagraphTest(FixtureCase):
+    """A hard-wrapped paragraph is one paragraph: the line break is layout, not structure."""
+
+    def render(self, body: str) -> str:
+        self.write("data/manuscript/ch1-test.md", "# 第1章 测试章节\n\n" + body)
+        self.run_script("merge.py")
+        code, out = self.run_script("to_html.py")
+        self.assertEqual(code, 0, out[-300:])
+        return self.read(self.dist("test-book.html"))
+
+    def test_a_wrapped_paragraph_prints_as_one_paragraph(self):
+        html = self.render(
+            "调用方拿到结果用了不到十毫秒，但这十毫秒里引擎穿过了 JDBC、Session、\n"
+            "Parser 与 B-Tree 八个层次。\n"
+        )
+        self.assertIn(
+            "<p>调用方拿到结果用了不到十毫秒，但这十毫秒里引擎穿过了 JDBC、Session、Parser 与 B-Tree 八个层次。</p>",
+            html,
+        )
+        self.assertNotIn("Session、</p>", html)
+
+    def test_a_blank_line_is_still_a_paragraph_break(self):
+        html = self.render("第一段。\n\n第二段。\n")
+        self.assertIn("<p>第一段。</p>", html)
+        self.assertIn("<p>第二段。</p>", html)
+        self.assertNotIn("第一段。第二段。", html)
+
+    def test_a_fence_inside_a_paragraph_is_not_swallowed(self):
+        html = self.render("枢纽名：\n\n```text\n+--+\n```\n\n图后的一段。\n")
+        self.assertIn("<p>枢纽名：</p>", html)
+        self.assertIn("<pre><code>", html)
+        self.assertIn("<p>图后的一段。</p>", html)
+
+    def test_table_rows_are_not_glued_into_one_paragraph(self):
+        html = self.render("| 甲 | 乙 |\n|---|---|\n| 1 | 2 |\n")
+        self.assertNotIn("<p>| 甲", html)
+        self.assertIn("<td>1</td>", html)
+
+    def test_fenced_lines_keep_their_own_lines(self):
+        html = self.render("```text\n第一行\n第二行\n```\n")
+        self.assertIn("<pre><code>\n第一行\n第二行\n</code></pre>", html)
+        self.assertNotIn("第一行 第二行", html)
+
+    def test_list_items_are_not_glued_into_one_paragraph(self):
+        html = self.render("- 第一项\n- 第二项\n")
+        self.assertIn("<ul><li>第一项</li><li>第二项</li></ul>", html)
+        self.assertNotIn("<p>- 第一项", html)
+
+    def test_the_line_after_a_heading_is_not_swallowed(self):
+        html = self.render("## 1.1 小节\n紧接在小节标题下面的正文。\n")
+        self.assertIn("<p>紧接在小节标题下面的正文。</p>", html)
+
+
 if __name__ == "__main__":
     unittest.main()

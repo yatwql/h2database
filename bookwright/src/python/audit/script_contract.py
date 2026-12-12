@@ -68,6 +68,8 @@ def scripts() -> list[str]:
         os.sep + "render" + os.sep + "pdf_marker_text.py",
         # anchor uniqueness on the assembled HTML, after the fragments are joined
         os.sep + "render" + os.sep + "html_anchors.py",
+        # inline markdown to HTML, called by the page renderer for every line
+        os.sep + "render" + os.sep + "inline_md.py",
         # Markdown fixes applied before pandoc, driven by render/to_epub.py
         os.sep + "render" + os.sep + "epub_source.py",
     )
