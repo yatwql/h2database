@@ -13,9 +13,12 @@
 
 H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 Java 嵌入式关系数据库管理系统。其核心设计哲学是"小而全"：完整 JAR 包约 2MB，却提供了兼容 SQL 标准、JDBC API、事务支持、多协议服务器等企业级数据库的全部能力。
 
-版本演进的标志性事件是从 **v1.x 的 PageStore 存储引擎** 重构为 **v2.x 的 MVStore 存储引擎**。PageStore 基于传统的页面管理模型。整个数据库文件被划分为固定大小的页面（默认 4KB），通过页面 ID 寻址和管理缓冲区。而 MVStore 引入了 LSM-Tree 风格的 B-Tree + MVCC 架构：B-Tree 是按键有序、以页为节点的索引结构，MVCC 指的是每个版本各自可见的多版本并发控制，Page 则是存储层读写的最小单元。这一架构的细节详见第6章《H2 数据库核心算法分析》和第9章《持久化引擎深度解析》。这是 H2 历史上最重大的一次架构重构。
+版本演进的标志性事件是从 **v1.x 的 PageStore 存储引擎** 重构为 **v2.x 的 MVStore 存储引擎**。PageStore 基于传统的页面管理模型。整个数据库文件被划分为固定大小的页面（默认 4KB），
+通过页面 ID 寻址和管理缓冲区。而 MVStore 引入了 LSM-Tree 风格的 B-Tree + MVCC 架构：B-Tree 是按键有序、以页为节点的索引结构，MVCC 指的是每个版本各自可见的多版本并发控制，
+Page 则是存储层读写的最小单元。这一架构的细节详见第6章《H2 数据库核心算法分析》和第9章《持久化引擎深度解析》。这是 H2 历史上最重大的一次架构重构。
 
-这一变化对于上层代码几乎透明，体现了 H2 分层设计的精髓。从 v1.x 到 v2.x，上层 90% 以上的代码无需修改——这是面向接口编程最有力的实证。H2 的源码根包为 `org.h2`，共约 843 个 Java 文件，分布在 37+ 个内部子包中。代码量约 25 万行（`org/h2/Driver.java:42`）。
+这一变化对于上层代码几乎透明，体现了 H2 分层设计的精髓。从 v1.x 到 v2.x，上层 90% 以上的代码无需修改——这是面向接口编程最有力的实证。H2 的源码根包为 `org.h2`，共约 843 个 Java 文件，
+分布在 37+ 个内部子包中。代码量约 25 万行（`org/h2/Driver.java:42`）。
 
 核心特性如下：
 
@@ -53,7 +56,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 └─────────────┴──────────────┴──────────────┴──────────────┴──────────────────┘
 ```
 
-如图 1-2 所示，从如图 1-1 所示的时间线可以看出，H2 经历了三个主要发展阶段：PageStore 时代的从无到有（v1.0-v1.3）和功能成熟（v1.4）、MVStore 时代的架构重构（v2.0-v2.1）和持续优化（v2.2+）。v2.0 的 MVStore 替换是分水岭式的架构升级，而这一升级对上层 API 完全透明。
+如图 1-2 所示，从如图 1-1 所示的时间线可以看出，H2 经历了三个主要发展阶段：PageStore 时代的从无到有（v1.0-v1.3）和功能成熟（v1.4）、MVStore 时代的架构重构（v2.0-v2.1）和持续优化（v2.2+）。v2.0 的 MVStore 替换是分水岭式的架构升级，
+而这一升级对上层 API 完全透明。
 
 **图 1-2: H2 与同类嵌入式数据库特性对比**
 
@@ -81,7 +85,8 @@ H2 Database 是由 Thomas Mueller（原 Hypersonic SQL 创始人）开发的纯 
 └──────────────────┴──────────┴──────────┴──────────┴──────────┘
 ```
 
-如图 1-3 所示，从上表可见，H2 在功能完整性上显著领先于其他 Java 嵌入式数据库。其核心优势在于：纯 Java 零依赖（对比 SQLite 需要 JNI 绑定）、多协议支持（独有的 PostgreSQL 线协议兼容）、全面的 SQL'99+ 标准支持（窗口函数、CTE、JSON、GIS），以及 MVCC 事务引擎带来更好的并发性能。HSQLDB 与 H2 同源（同为 Thomas Mueller 早期作品）。但 H2 在生态活跃度和功能演进速度上更具优势。
+如图 1-3 所示，从上表可见，H2 在功能完整性上显著领先于其他 Java 嵌入式数据库。其核心优势在于：纯 Java 零依赖（对比 SQLite 需要 JNI 绑定）、多协议支持（独有的 PostgreSQL 线协议兼容）、全面的 SQL'99+ 标准支持（窗口函数、CTE、JSON、GIS），
+以及 MVCC 事务引擎带来更好的并发性能。HSQLDB 与 H2 同源（同为 Thomas Mueller 早期作品）。但 H2 在生态活跃度和功能演进速度上更具优势。
 
 > **性能参考**: H2 官方文档《Performance》(`h2/src/docsrc/html/performance.html#performance_comparison`)
 > 包含 H2 与 HSQLDB、Derby、PostgreSQL、MySQL 在嵌入式和 C/S 模式下的详细性能对比
@@ -321,7 +326,8 @@ SQL: "SELECT t.name, COUNT(*) FROM teams t JOIN members m
 16  OS 文件系统缓存
 ```
 
-如图 1-6 所示，上图完整展示了一条 SQL 查询语句从 JDBC 接口发起到最终返回结果集的全部 16 个关键步骤：Prepared 是在编译期就固定下来的语句模板，执行期只绑定参数。各流程的详细追踪见第5章《核心流程解读》。值得注意的是，步骤 ③-⑧ 发生在编译期（一次性开销）。步骤 ⑨-16  发生在执行期（每行数据重复）。H2 的 `Prepared` 对象会缓存编译结果，重复执行时跳过 ③-⑧ 阶段。
+如图 1-6 所示，上图完整展示了一条 SQL 查询语句从 JDBC 接口发起到最终返回结果集的全部 16 个关键步骤：Prepared 是在编译期就固定下来的语句模板，执行期只绑定参数。各流程的详细追踪见第5章《核心流程解读》。值得注意的是，
+步骤 ③-⑧ 发生在编译期（一次性开销）。步骤 ⑨-16  发生在执行期（每行数据重复）。H2 的 `Prepared` 对象会缓存编译结果，重复执行时跳过 ③-⑧ 阶段。
 
 **图 1-6: SQL 执行全流程层间交互矩阵**
 
@@ -403,7 +409,8 @@ H2 的架构设计围绕几个核心哲学展开。这些哲学理念贯穿整�
 
 **小而全（Feature-complete in ~2MB）**
 
-H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支持（包括 CTE、窗口函数、JSON、空间数据）、JDBC 4.x 驱动、内嵌服务器、加密存储、全文检索等。这在嵌入式数据库领域独树一帜。实现这一目标的秘诀在于：高度优化的代码密度（不使用任何泛型框架或依赖注入容器）、手写解析器而非 ANTLR/JavaCC 生成（避免生成大量冗余代码）、以及精心设计的分层架构使得各模块可以高内聚低耦合地协同工作。
+H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支持（包括 CTE、窗口函数、JSON、空间数据）、JDBC 4.x 驱动、内嵌服务器、加密存储、全文检索等。这在嵌入式数据库领域独树一帜。实现这一目标的秘诀在于：高度优化的代码密度（不使用任何泛型框架或依赖注入容器）、
+手写解析器而非 ANTLR/JavaCC 生成（避免生成大量冗余代码）、以及精心设计的分层架构使得各模块可以高内聚低耦合地协同工作。
 
 **零管理（Zero Administration）**
 
@@ -421,11 +428,14 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 **兼容模式**
 
-通过 `SET MODE Oracle|MySQL|PostgreSQL|MSSQLServer` 切换方言：Mode 是方言规则的集合，决定 SQL 语法、数据类型映射与函数行为。实现位于 `org.h2.mode` 包。`Mode` 类记录了语法差异（如标识符引用符号、分页语法）。而 `FunctionsMySQL` / `FunctionsOracle` 等类提供了对应数据库特有的函数实现。
+通过 `SET MODE Oracle|MySQL|PostgreSQL|MSSQLServer` 切换方言：Mode 是方言规则的集合，决定 SQL 语法、数据类型映射与函数行为。实现位于 `org.h2.mode` 包。`Mode` 类记录了语法差异（如标识符引用符号、
+分页语法）。而 `FunctionsMySQL` / `FunctionsOracle` 等类提供了对应数据库特有的函数实现。
 
 **纯 Java + 可嵌入**
 
-如图 1-8 所示，不依赖任何原生代码，`new JdbcConnection("jdbc:h2:file:./test")` 即可在任意 Java 进程中创建一个完整的数据库实例。这一特性使 H2 成为 Java 生态中最流行的开发和测试数据库。几乎所有 Java 数据访问框架——从 Spring Boot 到 Hibernate，从 MyBatis 到 Flyway——都将 H2 作为默认的测试数据库。
+如图 1-8 所示，
+不依赖任何原生代码，`new JdbcConnection("jdbc:h2:file:./test")` 即可在任意 Java 进程中创建一个完整的数据库实例。这一特性使 H2 成为 Java 生态中最流行的开发和测试数据库。几乎所有 Java 数据访问框架——从 Spring Boot 到 Hibernate，
+从 MyBatis 到 Flyway——都将 H2 作为默认的测试数据库。
 
 **图 1-8: "小而全"设计权衡对比**
 
@@ -499,7 +509,8 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 └──────────────────────────────────────────────────────────────────┘ │
 ```
 
-上图展示了 H2 核心设计决策之间的因果和使能关系：Parser 是手写的 SQL 解析器，这段话里它代表「不引入第三方解析库」这条选择。"纯 Java 零依赖"是最根本的顶层决策，它驱动了手写 Parser、自定义序列化、自实现网络栈等一系列技术选择。"分层接口隔离"使 MVCC 存储引擎替换成为可能。而 MVCC 本身又受益于无锁数据结构的设计。
+上图展示了 H2 核心设计决策之间的因果和使能关系：Parser 是手写的 SQL 解析器，这段话里它代表「不引入第三方解析库」这条选择。"纯 Java 零依赖"是最根本的顶层决策，它驱动了手写 Parser、自定义序列化、
+自实现网络栈等一系列技术选择。"分层接口隔离"使 MVCC 存储引擎替换成为可能。而 MVCC 本身又受益于无锁数据结构的设计。
 
 ## 1.4 本章小结
 
@@ -570,7 +581,10 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 
 ## 2.1 八层架构详解
 
-以下八层架构是依据 H2 源码包的职责边界和依赖关系划分的逻辑视图（如图 1-4 所示），八个子层按功能聚合为六个逻辑组：**接入层**（JDBC + Server）→ **引擎层** → **SQL 处理层**（Command + Expression）→ **存储抽象层**（Table + Index）→ **存储引擎层**（MVStore）→ **文件系统层**。其定义逻辑遵循"自顶向下、接口隔离"原则：接入层封装外部访问协议 → 引擎层维护全局状态和生命周期 → SQL 处理层实现语言语义 → 存储抽象层定义数据访问接口 → 存储引擎层实现持久化 → 文件系统层屏蔽 I/O 细节。第3章的"五层模型"是从构建视角对源码包的聚合归类。两者是同一架构在不同粒度的描述——八层模型适用于本章的模块级分析，五层模型适用于后续的代码包级追踪。
+以下八层架构是依据 H2 源码包的职责边界和依赖关系划分的逻辑视图（如图 1-4 所示），
+八个子层按功能聚合为六个逻辑组：**接入层**（JDBC + Server）→ **引擎层** → **SQL 处理层**（Command + Expression）→ **存储抽象层**（Table + Index）→ **存储引擎层**（MVStore）→ **文件系统层**。其定义逻辑遵循"自顶向下、
+接口隔离"原则：接入层封装外部访问协议 → 引擎层维护全局状态和生命周期 → SQL 处理层实现语言语义 → 存储抽象层定义数据访问接口 → 存储引擎层实现持久化 → 文件系统层屏蔽 I/O 细节。第3章的"五层模型"是从构建视角对源码包的聚合归类。两者是同一架构在不同粒度的描述——八层模型适用于本章的模块级分析，
+五层模型适用于后续的代码包级追踪。
 
 > **参考**: H2 官方文档《Architecture》(`h2/src/docsrc/html/architecture.html#top_down`)
 > 从 JDBC 驱动到底层文件系统的分层概述与本文的五层/八层模型对照阅读。
@@ -863,7 +877,8 @@ Engine 层是 H2 的核心中枢。它管理数据库生命周期、会话、权
 └───────────────────────────────────────────────┘
 ```
 
-`Engine` 是一个 `final class`。它持有 `HashMap<String, DatabaseHolder>` 作为全局数据库注册表。当收到连接请求时，`Engine.openSession()` 负责创建或复用 `Database` 实例。此时，它再分配 `SessionLocal`。`Engine` 类本身极为精简（约 411 行）。其职责仅限于数据库实例的创建和查找。
+`Engine` 是一个 `final class`。它持有 `HashMap<String, DatabaseHolder>` 作为全局数据库注册表。当收到连接请求时，`Engine.openSession()` 负责创建或复用 `Database` 实例。此时，
+它再分配 `SessionLocal`。`Engine` 类本身极为精简（约 411 行）。其职责仅限于数据库实例的创建和查找。
 
 单例的写法就是这一个静态字段加一个静态初始块：
 
@@ -891,7 +906,8 @@ public final class Engine {
 
 `DATABASES` 是唯一的全局状态，`private` 且 `final`。外部只能通过 `Engine` 的静态方法到达它。
 
-`Database` 是 H2 中体量最大的类（2520 行）。职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、日志和恢复控制。`Database` 持有一个 `ConcurrentHashMap<String, Schema>` 用于快速查找 Schema 对象。它同时维护系统表的集合（`ArrayList<Table>`）。
+`Database` 是 H2 中体量最大的类（2520 行）。职责包括：Schema 和元数据管理、表/索引/约束创建、系统表维护、Session 调度、锁管理、
+日志和恢复控制。`Database` 持有一个 `ConcurrentHashMap<String, Schema>` 用于快速查找 Schema 对象。它同时维护系统表的集合（`ArrayList<Table>`）。
 
 如图 2-5 所示，入口流程：`Driver.connect() -> JdbcConnection -> Engine.openSession() -> Database.createSession() -> SessionLocal`
 
@@ -1006,7 +1022,8 @@ DbObject (抽象类)  ←── SchemaObject (抽象)       org/h2/engine/DbObje
   └── Aggregate / Function / Constant
 ```
 
-`SessionLocal` 是 SQL 执行的直接上下文。它为每个 JDBC Connection 维护一个独立的事务状态、锁集合和本地临时表。在嵌入式模式下，`SessionLocal` 直接持有 Database 引用并在当前线程中执行；在 C/S 模式下，`SessionLocal` 在服务器端创建。在 C/S 模式下，`SessionRemote` 是其在客户端的代理。
+`SessionLocal` 是 SQL 执行的直接上下文。它为每个 JDBC Connection 维护一个独立的事务状态、
+锁集合和本地临时表。在嵌入式模式下，`SessionLocal` 直接持有 Database 引用并在当前线程中执行；在 C/S 模式下，`SessionLocal` 在服务器端创建。在 C/S 模式下，`SessionRemote` 是其在客户端的代理。
 
 ### 2.1.3 Command 层（org.h2.command）
 Command 层负责 SQL 解析、预处理和执行调度。这是从 SQL 文本到可执行对象的关键转换层。
@@ -1199,9 +1216,11 @@ H2 的 Parser 设计特色之一是**无需任何解析器生成器**。所有�
 └──────────────────────────────────────────────────┘
 ```
 
-`Expression` 实现了 `HasSQL` 和 `Typed` 接口（`org/h2/expression/Expression.java:28`）。它通过 `getValue(SessionLocal)` 执行求值。其子类体系按运算类型分为一元（`Operation1`）、二元（`Operation2`）、N元（`OperationN`）及特殊节点（`Subquery`、`SearchedCase`等）。Expression 的求值采用经典的**组合模式**：每个表达式节点递归调用子节点的 `getValue()` 方法。求值因此自底向上完成。
+`Expression` 实现了 `HasSQL` 和 `Typed` 接口（`org/h2/expression/Expression.java:28`）。它通过 `getValue(SessionLocal)` 执行求值。其子类体系按运算类型分为一元（`Operation1`）、二元（`Operation2`）、
+N元（`OperationN`）及特殊节点（`Subquery`、`SearchedCase`等）。Expression 的求值采用经典的**组合模式**：每个表达式节点递归调用子节点的 `getValue()` 方法。求值因此自底向上完成。
 
-如图 2-9 所示，条件表达式使用 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
+如图 2-9 所示，
+条件表达式使用 `ConditionAndOrN` 支持多个条件 AND/OR 的短路求值。聚合函数通过 `AbstractAggregate` 统一管理分组逻辑：Aggregate 是聚合函数实现的共同基类。窗口函数在 `DataAnalysisOperation` 基类中实现了通用的窗口帧计算框架。
 
 **图 2-9: Expression 核心接口与三层求值流程**
 
@@ -1357,7 +1376,9 @@ Expression (抽象基类)
 └──────────────────────────────────────────────────┘
 ```
 
-如图 2-11 所示，`Table` 和 `Index` 都继承自 `SchemaObject`（`DbObject` 的子类）。`MVTable` 是 MVStore 引擎下的表实现（`org/h2/mvstore/db/MVTable.java:114`），内部持有一个 `MVPrimaryIndex` 作为聚集索引（数据即索引），以及多个 `MVSecondaryIndex` 作为二级索引。`TableFilter` 是查询执行时的核心组件（`org/h2/table/TableFilter.java`）。它绑定了一个表和一个索引，封装了 `WHERE` 条件的下推和行数据的逐行读取。`Plan` 则组合了多个 `PlanItem`。每个 `PlanItem` 对应一个 `TableFilter` 及其选中的 `Index` 和代价估算。
+如图 2-11 所示，`Table` 和 `Index` 都继承自 `SchemaObject`（`DbObject` 的子类）。`MVTable` 是 MVStore 引擎下的表实现（`org/h2/mvstore/db/MVTable.java:114`），
+内部持有一个 `MVPrimaryIndex` 作为聚集索引（数据即索引），以及多个 `MVSecondaryIndex` 作为二级索引。`TableFilter` 是查询执行时的核心组件（`org/h2/table/TableFilter.java`）。它绑定了一个表和一个索引，
+封装了 `WHERE` 条件的下推和行数据的逐行读取。`Plan` 则组合了多个 `PlanItem`。每个 `PlanItem` 对应一个 `TableFilter` 及其选中的 `Index` 和代价估算。
 
 **图 2-11: Table 类完整继承层次**
 
@@ -1904,7 +1925,8 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 每一层内部的 `org.h2.*` 子包构成、以及各子包在层内承担的职责，详见第3章《核心包结构详解》；依赖图上这些包内的关键类（`Engine`、`SessionLocal`、`MVStore`、`MVTable`）的字段、方法与协作关系，详见第4章《核心模块深度解读》。
 
-如图 2-17 所示，关键设计原则：**Table 和 Index 的抽象接口不依赖具体的存储引擎**（`org/h2/table/Table.java:87`）。`MVTable` 和 `MVStore` 位于 `org.h2.mvstore.db` 包。它们不在 `org.h2.table` 包里。这正是为了保持这种分离。
+如图 2-17 所示，
+关键设计原则：**Table 和 Index 的抽象接口不依赖具体的存储引擎**（`org/h2/table/Table.java:87`）。`MVTable` 和 `MVStore` 位于 `org.h2.mvstore.db` 包。它们不在 `org.h2.table` 包里。这正是为了保持这种分离。
 
 **图 2-17: 完整包间依赖图（含所有主要子包）**
 
@@ -2288,7 +2310,8 @@ public class MVTable extends TableBase {
 
 **模块化布局的证据**
 
-`MVTable` 和 `MVPrimaryIndex` 位于 `org.h2.mvstore.db` 包而非 `org.h2.table` 或 `org.h2.index` 包。这清晰地表达了"这些是 MVStore 引擎对 Table/Index 接口的实现"。如果需要替换为另一种存储引擎，只需新增一个类似的包并提供对应的实现即可。
+`MVTable` 和 `MVPrimaryIndex` 位于 `org.h2.mvstore.db` 包而非 `org.h2.table` 或 `org.h2.index` 包。这清晰地表达了"这些是 MVStore 引擎对 Table/Index 接口的实现"。如果需要替换为另一种存储引擎，
+只需新增一个类似的包并提供对应的实现即可。
 
 如图 2-21 所示，这种分层架构使得 H2 在经历了存储引擎的彻底重写后，上层 90% 以上的代码无需修改。这也体现了"面向接口编程"的工程实践价值。
 
@@ -2445,7 +2468,8 @@ public class MVTable extends TableBase {
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-MVStore 的引入不仅仅是性能的提升。更重要的是，它为 H2 未来的架构演进奠定了基础。MVCC 事务模型使得 H2 可以支持更高级的并发控制。COW B-Tree 的无锁读特性使得 H2 在纯读场景下具有接近内存数据库的性能。而原子提交机制消除了传统数据库需要维护独立 WAL 的复杂性。这些改进共同构成了 H2 v2.x 相较于 v1.x 的质的飞跃。
+MVStore 的引入不仅仅是性能的提升。更重要的是，
+它为 H2 未来的架构演进奠定了基础。MVCC 事务模型使得 H2 可以支持更高级的并发控制。COW B-Tree 的无锁读特性使得 H2 在纯读场景下具有接近内存数据库的性能。而原子提交机制消除了传统数据库需要维护独立 WAL 的复杂性。这些改进共同构成了 H2 v2.x 相较于 v1.x 的质的飞跃。
 
 ## 2.5 本章小结
 
