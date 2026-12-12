@@ -793,6 +793,7 @@ def run(
         # two trees. A borrowed `tests` is the exception — its report is the normal pass.
         try:
             os.remove(tests_junit_path())
+        # junit 文件本来就可能不存在，删不掉不代表这一轮有问题
         except OSError:
             pass
     now = datetime.datetime.now()

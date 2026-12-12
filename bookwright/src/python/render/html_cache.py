@@ -142,6 +142,7 @@ def store(key: str, entry: dict) -> None:
         _fsutil.write_text(
             os.path.join(folder, key + ".json"), json.dumps(entry, ensure_ascii=False)
         )
+    # 缓存写失败只让下次构建重渲染这一章
     except OSError:
         pass
 

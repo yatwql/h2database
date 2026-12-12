@@ -116,6 +116,7 @@ def cached_page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
         texts = payload.get("texts") if isinstance(payload, dict) else None
         if isinstance(texts, list):
             return [str(item) for item in texts]
+    # 页文本转储读不出就当没有，回退到重新读 PDF
     except (OSError, ValueError):
         pass
     texts = page_texts(pdf_path, workers)
@@ -123,6 +124,7 @@ def cached_page_texts(pdf_path: str, workers: int | None = None) -> list[str]:
         os.makedirs(folder, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({"pages": len(texts), "texts": texts}, handle, ensure_ascii=False)
+    # 缓存写失败只让下次重读一次
     except OSError:
         pass  # a read-only checkout still measures; it just measures twice
     return texts

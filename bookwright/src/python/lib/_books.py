@@ -70,6 +70,7 @@ def container_dir(tree: str) -> str:
     try:
         with open(os.path.join(tree, "data", "config", "base.json"), encoding="utf-8") as fh:
             rel = str((json.load(fh).get("paths") or {}).get("books") or BOOKS_SUBDIR)
+    # 树里没有可读的配置时按默认书目目录处理
     except (OSError, ValueError):
         pass
     return os.path.join(tree, rel)

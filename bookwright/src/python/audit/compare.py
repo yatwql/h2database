@@ -453,161 +453,144 @@ def _artifact_section(label: str, kind: str, before: dict, after: dict) -> list[
     return lines
 
 
-def report(old: dict, new: dict, labels: dict[str, str]) -> str:
-    lines: list[str] = [f"# 质量比对报告：{labels.get('old', '旧')} → 当前", ""]
-    lines.append(
-        f"生成：{datetime.date.today().isoformat()}；"
-        "手稿侧来自 Markdown 计数，产物侧来自渲染结果，均按本书配置的形状读取。"
+def _table(title: str) -> list[str]:
+    """One comparison table's heading and header row."""
+    return [f"## {title}", "", "| 指标 | 旧 | 当前 | Δ |", "| --- | --- | --- | --- |"]
+
+
+def _scale_section(left: dict, right: dict) -> list[str]:
+    """Section 1: how much text the manuscript carries, before and after."""
+    out = _table("1. 手稿规模与结构")
+    for key, name in (
+        ("bytes", "字节"),
+        ("lines", "行数"),
+        ("fences", "围栏块"),
+        ("code_lines", "代码行"),
+        ("prose_lines", "正文行"),
+        ("prose_chars", "正文字符"),
+        ("cjk", "中文字"),
+        ("paragraphs", "段落"),
+        ("sentences", "句"),
+        ("table_rows", "表格行"),
+        ("list_items", "列表项"),
+    ):
+        out.append(_row(name, left.get(key, 0), right.get(key, 0)))
+    for level in (1, 2, 3, 4):
+        key = f"h{level}"
+        out.append(_row(f"小节 {level} 级", left.get(key, 0), right.get(key, 0)))
+    return out
+
+
+def _verifiability_section(left: dict, right: dict) -> list[str]:
+    """Section 2: what a reader can check against the source."""
+    out = _table("2. 可核验性与图示")
+    for key, name in (
+        ("figures", "图注"),
+        ("coords", "源码坐标"),
+        ("symbols", "符号引用"),
+        ("classes", "类名"),
+        ("refs_section", "§ 小节引用"),
+        ("refs_chapter", "第N章 引用"),
+        ("excerpts", "摘录"),
+        ("diagram_blocks", "ASCII 图块"),
+    ):
+        out.append(_row(name, left.get(key, 0), right.get(key, 0)))
+    return out
+
+
+def _density_section(left: dict, right: dict) -> list[str]:
+    """Section 3: the same readings per thousand lines, plus the averages."""
+    out = _table("3. 密度（每千行）")
+    for key, name in (
+        ("coords", "源码坐标"),
+        ("symbols", "符号"),
+        ("classes", "类名"),
+        ("figures", "图注"),
+        ("table_rows", "表格行"),
+        ("list_items", "列表项"),
+        ("refs_section", "§ 引用"),
+    ):
+        out.append(_row(name, round(_per_k(left, key), 2), round(_per_k(right, key), 2)))
+    share_old = (left.get("prose_lines", 0) / left["lines"] * 100) if left.get("lines") else 0
+    share_new = (right.get("prose_lines", 0) / right["lines"] * 100) if right.get("lines") else 0
+    out.append(
+        f"| 正文占比 | {share_old:.1f}% | {share_new:.1f}% | {share_new - share_old:+.1f}pt |"
     )
-    lines.append("")
+    out.append(
+        _row(
+            "平均段长（字）",
+            round(left.get("prose_chars", 0) / max(left.get("paragraphs", 1), 1), 1),
+            round(right.get("prose_chars", 0) / max(right.get("paragraphs", 1), 1), 1),
+        )
+    )
+    out.append(
+        _row(
+            "平均句长（字）",
+            round(left.get("prose_chars", 0) / max(left.get("sentences", 1), 1), 1),
+            round(right.get("prose_chars", 0) / max(right.get("sentences", 1), 1), 1),
+        )
+    )
+    out.append(
+        _row("超长段（>400 字）", left.get("long_paragraphs", 0), right.get("long_paragraphs", 0))
+    )
+    out.append(
+        _row(
+            f"单薄小节（<{metrics.thin_section_chars()} 字）",
+            left.get("thin_sections", 0),
+            right.get("thin_sections", 0),
+        )
+    )
+    return out
 
-    left = (old.get("manuscript") or {}).get("totals") or {}
-    right = (new.get("manuscript") or {}).get("totals") or {}
-    if left and right:
-        lines += [
-            "## 1. 手稿规模与结构",
-            "",
-            "| 指标 | 旧 | 当前 | Δ |",
-            "| --- | --- | --- | --- |",
-        ]
-        for key, name in (
-            ("bytes", "字节"),
-            ("lines", "行数"),
-            ("fences", "围栏块"),
-            ("code_lines", "代码行"),
-            ("prose_lines", "正文行"),
-            ("prose_chars", "正文字符"),
-            ("cjk", "中文字"),
-            ("paragraphs", "段落"),
-            ("sentences", "句"),
-            ("table_rows", "表格行"),
-            ("list_items", "列表项"),
-        ):
-            lines.append(_row(name, left.get(key, 0), right.get(key, 0)))
-        for level in (1, 2, 3, 4):
-            key = f"h{level}"
-            lines.append(_row(f"小节 {level} 级", left.get(key, 0), right.get(key, 0)))
-        lines += [
-            "",
-            "## 2. 可核验性与图示",
-            "",
-            "| 指标 | 旧 | 当前 | Δ |",
-            "| --- | --- | --- | --- |",
-        ]
-        for key, name in (
-            ("figures", "图注"),
-            ("coords", "源码坐标"),
-            ("symbols", "符号引用"),
-            ("classes", "类名"),
-            ("refs_section", "§ 小节引用"),
-            ("refs_chapter", "第N章 引用"),
-            ("excerpts", "摘录"),
-            ("diagram_blocks", "ASCII 图块"),
-        ):
-            lines.append(_row(name, left.get(key, 0), right.get(key, 0)))
-        lines += [
-            "",
-            "## 3. 密度（每千行）",
-            "",
-            "| 指标 | 旧 | 当前 | Δ |",
-            "| --- | --- | --- | --- |",
-        ]
-        for key, name in (
-            ("coords", "源码坐标"),
-            ("symbols", "符号"),
-            ("classes", "类名"),
-            ("figures", "图注"),
-            ("table_rows", "表格行"),
-            ("list_items", "列表项"),
-            ("refs_section", "§ 引用"),
-        ):
-            lines.append(_row(name, round(_per_k(left, key), 2), round(_per_k(right, key), 2)))
-        share_old = (left.get("prose_lines", 0) / left["lines"] * 100) if left.get("lines") else 0
-        share_new = (
-            (right.get("prose_lines", 0) / right["lines"] * 100) if right.get("lines") else 0
-        )
-        lines.append(
-            f"| 正文占比 | {share_old:.1f}% | {share_new:.1f}% | {share_new - share_old:+.1f}pt |"
-        )
-        lines.append(
-            _row(
-                "平均段长（字）",
-                round(left.get("prose_chars", 0) / max(left.get("paragraphs", 1), 1), 1),
-                round(right.get("prose_chars", 0) / max(right.get("paragraphs", 1), 1), 1),
-            )
-        )
-        lines.append(
-            _row(
-                "平均句长（字）",
-                round(left.get("prose_chars", 0) / max(left.get("sentences", 1), 1), 1),
-                round(right.get("prose_chars", 0) / max(right.get("sentences", 1), 1), 1),
-            )
-        )
-        lines.append(
-            _row(
-                "超长段（>400 字）", left.get("long_paragraphs", 0), right.get("long_paragraphs", 0)
-            )
-        )
-        lines.append(
-            _row(
-                f"单薄小节（<{metrics.thin_section_chars()} 字）",
-                left.get("thin_sections", 0),
-                right.get("thin_sections", 0),
-            )
-        )
-        lines += [
-            "",
-            "## 3b. 语篇形态与版面预算",
-            "",
-            "| 指标 | 旧 | 当前 | Δ |",
-            "| --- | --- | --- | --- |",
-        ]
-        for key, name in (
-            ("duplicate_sentences", "重复句"),
-            ("callouts", "提示/引用块"),
-            ("inline_code", "行内代码"),
-            ("bold", "粗体"),
-            ("lists_ordered", "有序列表项"),
-            ("markdown_tables", "表格数"),
-            ("table_cols_max", "最宽表格列数"),
-            ("ragged_table_rows", "列数不齐的行"),
-            ("wide_blocks", "超版心宽度块（>ascii_max_cols 列）"),
-            ("max_block_cols", "最宽代码行（列）"),
-        ):
-            lines.append(_row(name, left.get(key, 0), right.get(key, 0)))
 
-        old_chapters = old["manuscript"].get("chapters") or {}
-        new_chapters = new["manuscript"].get("chapters") or {}
-        if old_chapters or new_chapters:
-            lines += [
-                "",
-                "## 4. 逐章（行数 / 坐标 / 符号）",
-                "",
-                "| 章 | 行数 | 坐标 | 符号 | 当前坐标/千行 |",
-                "| --- | --- | --- | --- | --- |",
-            ]
-            for number in sorted({int(n) for n in list(old_chapters) + list(new_chapters)}):
-                before = old_chapters.get(number) or old_chapters.get(str(number)) or {}
-                after = new_chapters.get(number) or new_chapters.get(str(number)) or {}
-                if not after:
-                    lines.append(f"| {number} | —（旧稿独有） | — | — | — |")
-                    continue
-                per_k = after["coords"] / after["lines"] * 1000 if after.get("lines") else 0
-                lines.append(
-                    f"| {number} | {before.get('lines', 0)} → {after['lines']} "
-                    f"| {before.get('coords', 0)} → {after['coords']} "
-                    f"| {before.get('symbols', 0)} → {after['symbols']} | {per_k:.2f} |"
-                )
+def _shape_section(left: dict, right: dict) -> list[str]:
+    """Section 3b: sentence shapes and the layout budget."""
+    out = _table("3b. 语篇形态与版面预算")
+    for key, name in (
+        ("duplicate_sentences", "重复句"),
+        ("callouts", "提示/引用块"),
+        ("inline_code", "行内代码"),
+        ("bold", "粗体"),
+        ("lists_ordered", "有序列表项"),
+        ("markdown_tables", "表格数"),
+        ("table_cols_max", "最宽表格列数"),
+        ("ragged_table_rows", "列数不齐的行"),
+        ("wide_blocks", "超版心宽度块（>ascii_max_cols 列）"),
+        ("max_block_cols", "最宽代码行（列）"),
+    ):
+        out.append(_row(name, left.get(key, 0), right.get(key, 0)))
+    return out
 
-    old_art = old.get("artifacts") or {}
-    new_art = new.get("artifacts") or {}
-    if old_art or new_art:
-        lines += ["", "## 5. 产物", ""]
-        for label, (before, after) in _artifact_pairs(old_art, new_art):
-            kind = str(after.get("kind") or before.get("kind") or "")
-            lines += _artifact_section(label, kind, before, after)
 
-    lines += [
+def _chapter_section(old_chapters: dict, new_chapters: dict) -> list[str]:
+    """Section 4: one row per chapter, so the thinnest chapter is visible."""
+    if not (old_chapters or new_chapters):
+        return []
+    out = [
+        "",
+        "## 4. 逐章（行数 / 坐标 / 符号）",
+        "",
+        "| 章 | 行数 | 坐标 | 符号 | 当前坐标/千行 |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for number in sorted({int(n) for n in list(old_chapters) + list(new_chapters)}):
+        before = old_chapters.get(number) or old_chapters.get(str(number)) or {}
+        after = new_chapters.get(number) or new_chapters.get(str(number)) or {}
+        if not after:
+            out.append(f"| {number} | —（旧稿独有） | — | — | — |")
+            continue
+        per_k = after["coords"] / after["lines"] * 1000 if after.get("lines") else 0
+        out.append(
+            f"| {number} | {before.get('lines', 0)} → {after['lines']} "
+            f"| {before.get('coords', 0)} → {after['coords']} "
+            f"| {before.get('symbols', 0)} → {after['symbols']} | {per_k:.2f} |"
+        )
+    return out
+
+
+def _reading_notes() -> list[str]:
+    """Section 6: how to read the numbers above."""
+    return [
         "",
         "## 6. 读法",
         "",
@@ -618,6 +601,37 @@ def report(old: dict, new: dict, labels: dict[str, str]) -> str:
         "- 手稿侧的密度按每千行算，跨文件可比；逐章一栏用来找最薄的章。",
         "",
     ]
+
+
+def report(old: dict, new: dict, labels: dict[str, str]) -> str:
+    """The whole comparison, assembled from one builder per section."""
+    lines: list[str] = [f"# 质量比对报告：{labels.get('old', '旧')} → 当前", ""]
+    lines.append(
+        f"生成：{datetime.date.today().isoformat()}；"
+        "手稿侧来自 Markdown 计数，产物侧来自渲染结果，均按本书配置的形状读取。"
+    )
+    lines.append("")
+
+    left = (old.get("manuscript") or {}).get("totals") or {}
+    right = (new.get("manuscript") or {}).get("totals") or {}
+    if left and right:
+        lines += _scale_section(left, right)
+        lines += [""] + _verifiability_section(left, right)
+        lines += [""] + _density_section(left, right)
+        lines += [""] + _shape_section(left, right)
+        lines += _chapter_section(
+            old["manuscript"].get("chapters") or {}, new["manuscript"].get("chapters") or {}
+        )
+
+    old_art = old.get("artifacts") or {}
+    new_art = new.get("artifacts") or {}
+    if old_art or new_art:
+        lines += ["", "## 5. 产物", ""]
+        for label, (before, after) in _artifact_pairs(old_art, new_art):
+            kind = str(after.get("kind") or before.get("kind") or "")
+            lines += _artifact_section(label, kind, before, after)
+
+    lines += _reading_notes()
     return "\n".join(lines)
 
 

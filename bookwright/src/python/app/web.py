@@ -101,6 +101,7 @@ def book_choices() -> dict:
             cfg = _config.Config(root)
             entry["title"] = cfg.title
             entry["version"] = cfg.version
+        # 一本配置读不出的书仍要出现在列表里，只是没有标题与版本
         except _config.ConfigError:
             pass
         books.append(entry)

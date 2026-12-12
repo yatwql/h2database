@@ -259,6 +259,7 @@ def candidate_books(
     try:
         for name in sorted(os.listdir(parent)):
             offer(os.path.join(parent, name))
+    # 候选目录读不动就跳过它，不该让整次发现失败
     except OSError:
         pass
     found = find_book_root(start)

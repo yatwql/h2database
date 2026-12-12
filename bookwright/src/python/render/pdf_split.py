@@ -543,6 +543,7 @@ def _optimize(pdf_path: str) -> None:
     finally:
         try:
             os.remove(tmp)
+        # 临时文件已经不在，正是收尾要的结果
         except OSError:
             pass
 

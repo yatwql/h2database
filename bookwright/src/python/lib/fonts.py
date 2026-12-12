@@ -212,6 +212,7 @@ def index() -> dict[str, list[dict]]:
             cached = json.load(handle)
         if cached.get("stamp") == stamp:
             return cached["families"]
+    # 字体缓存坏了当作没缓存，下面会重新测量
     except (OSError, ValueError, KeyError):
         pass
 
@@ -225,6 +226,7 @@ def index() -> dict[str, list[dict]]:
         os.makedirs(os.path.dirname(cache_file), exist_ok=True)
         with open(cache_file, "w", encoding="utf-8") as handle:
             json.dump({"stamp": stamp, "families": families}, handle)
+    # 写不进缓存只是下一次要重新测量，不影响这次结果
     except OSError:
         pass  # a read-only tree still works, the index is just rebuilt each run
     return families
