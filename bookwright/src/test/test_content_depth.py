@@ -55,6 +55,30 @@ class TestPrerequisites(DepthCase):
         )
         self.assertFalse(depth.check_prerequisites(path, 1, owners))
 
+    def test_a_singpost_on_the_wrapped_tail_covers_the_whole_paragraph(self):
+        """The signpost is written once per paragraph; a line wrap does not remove it."""
+        depth = self.module()
+        owners = {"WidgetEngine": [2]}
+        path = self.write(
+            "manuscript/ch1-test.md",
+            "# 第1章 测试\n\n调用 `WidgetEngine` 完成工作，\n"
+            "这一句是同一段折下来的，详见第2章《测试章节》。\n",
+        )
+        self.assertFalse(depth.check_prerequisites(path, 1, owners))
+
+    def test_a_wrapped_paragraph_is_reported_once_at_its_first_line(self):
+        depth = self.module()
+        owners = {"WidgetEngine": [2]}
+        path = self.write(
+            "manuscript/ch1-test.md",
+            "# 第1章 测试\n\n调用 `WidgetEngine` 完成工作，\n"
+            "第二行仍在这一段里，\n第三行也在这一段里。\n",
+        )
+        found = depth.check_prerequisites(path, 1, owners)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["line"], 3)
+        self.assertIn("WidgetEngine", found[0]["detail"])
+
 
 class TestGlossary(DepthCase):
     def test_repeated_type_without_entry_is_reported(self):

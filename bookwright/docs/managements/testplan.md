@@ -207,7 +207,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `books/<书标识>/manuscript`、`books/<书标识>/baselines`、`books/<书标识>/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
 | 失败语义 | 工具层失败一律抛同一类异常并携带消息与退出码，入口只做一次转换；仓库内不存在“先打印再 `sys.exit(1)`”的失败路径，退出码与消息由用例成对断言 | `src/test/test_lib_errors.py`、`audit/script_contract.py` | P1 |
 | 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `books/<书标识>/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上） | `make.py cover`（快档）、`make.py cover --full`（含慢档） | P1 |
-| 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态 | `traces.py` | P0 |
+| 历史痕迹 | 文档、代码注释、脚本/钩子/CI 注释与配置 `_note` 只描述当前状态：判**过程标签**（「第 N 轮」「第 N 批」、日期迭代）与**过程叙事**（尝试句按否定收尾、草稿叙事、带历史标记的回退、改了之前与之后成对的读数、台账证据栏里以连接词起头的承接）；不判的是单次读数（`long_lines 336 → 41`）、描述今天行为分支的回退（`缺失时回退到默认值`）、成段散文里的「另外，…」、`changelog.md`（版本历史归它）与 `plan.md`／`review-findings.md` 的 `rf-N`／`plan-N` 编号（编号归它们） | `traces.py`（`--kind docs\|code\|all`） | P0 |
 | 多入口一致 | CLI/TUI/Web 三个渠道共用 `core/actions.py`，`status` 与 `llm-ask` 均可运行 | `src/test/test_llm.py` | P1 |
 | LLM 配置 | provider 路由按 章节>书籍>场景 优先级解析；密钥只读环境变量；默认 mock 离线可跑 | `src/test/test_llm.py`、`data/config/llm_*.json` | P1 |
 | 运行日志 | 日志写 `bookwright/logs/`，按天回滚；级别 `BOOK_LOG_LEVEL` > 配置 > INFO | `src/test/test_logging.py` | P1 |
@@ -248,7 +248,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `check_architecture.py` | 分层、依赖矩阵、渠道纯净、命名、docstring | 只管结构约束 |
 | `script_contract.py` | 每个脚本的入口契约（docstring/main/退出码/`--json`） | 只管脚本外形 |
 | `llm_policy.py` | LLM 只允许出现在散文场景与允许的层；密钥文件不入库 | 只管 LLM 边界 |
-| `traces.py` | 文档与代码注释不得有过程痕迹（`--kind docs\|code\|all`） | 一个门禁两个范围，一个目的 |
+| `traces.py` | 文档与代码注释不得有过程痕迹（`--kind docs\|code\|all`） | 一个门禁两个范围，一个目的；只判过程标签与过程叙事，单次读数、行为分支式的回退、成段散文里的连接词不判（台账文件只判其证据栏） |
 | `file_length.py` | 文件行数预算 | 只管规模；台账写回归 `core/ledger.py`（`make.py ledger`） |
 | `gate_trace.py` | 门禁表与实现的可追溯：判定步骤必须在表里、表里点的脚本必须接线 | 只管登记一致性 |
 | `requirement_trace.py` | 每条需求是否有判据载体 | 只管追溯，不评判据本身是否够强 |

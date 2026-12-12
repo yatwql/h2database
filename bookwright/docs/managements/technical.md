@@ -630,7 +630,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | C-08 | 代码不得派生自被分析源码树的名字：`{name}_xxx`／`{name}Xxx` 这类标识符即违规（名字由 `[sources]` 的根目录推导） | 一个标识符带上一棵树的名字，工具链就只对那棵树成立；词表只能列举已知写法，派生名列不完 | `check_architecture` 的 `derived_identifier_problems`（裸名不算：`H2_RE` 也是标题级别的写法） |
 | C-08 | 模块名不得遮蔽标准库；入口不得以下划线开头 | 导入解析与调用可预期 | `check_architecture` 的命名检查 |
 | C-09 | 报告类脚本支持 `--json`，退出码语义固定 | 机器消费与人工阅读都需要稳定契约 | `script_contract`、`check_architecture` |
-| C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围） |
+| C-10 | 文档、注释、脚本、钩子、配置备注不得叙述项目过程 | 过程记录会陈旧并与事实冲突 | `traces`（docs/code 两个范围；判过程标签与过程叙事：尝试与草稿、带历史标记的回退、改了前后成对的读数、台账证据栏里的连接词承接；单次读数与行为分支式的回退不判） |
 | C-11 | 文档引用的路径、脚本、版本必须与仓库一致 | 文档漂移比缺文档更有害 | `doc_drift`、`version_consistency` |
 | C-12 | 编排层每个判定步骤（`verify` 组）都要在质量清单登记；清单点名的脚本必须在编排层接线 | 未登记的判据等于不存在；build/deliver/report 组是流水线位置，不占质量表 | `gate_trace` |
 | C-13 | 注释与 docstring 不得点出被分析源码树的文件名（后缀取自 `[sources]`，只算书声明的语种） | 一句话只对一棵树成立，换一本书就是错的；注释既不进标识符检查也不进词表检查 | `check_architecture` 的 `source_file_problems`（`ingest/languages/` 的适配器除外；仓库自己持有的同名文件不算） |

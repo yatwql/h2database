@@ -75,19 +75,65 @@ def chapter_text(path: str) -> str:
     return _fsutil.read_text(path)
 
 
+def prose_units(lines: list[str]) -> list[tuple[int, str]]:
+    """(first line number, text) for every unit this gate reads as one statement.
+
+    A wrapped paragraph is one unit: the manuscript is hard-wrapped, and a signpost is
+    written once for the sentence it belongs to. Judging a wrapped paragraph line by line
+    reported the same name the gate had already accepted under a different one — the first
+    line of a three-line paragraph holds no signpost, so whichever name it happens to list
+    became a finding of its own.
+
+    A table row, a caption and a blockquote line stay units of their own. They are not one
+    sentence that a line wrap cut in half, and `_mdutil.prose_paragraphs()` joins them
+    (adjacent `| a | b |` rows become one paragraph), which would judge a whole table as
+    one line and lose the rows that name a type on their own.
+    """
+    mask = _mdutil.fence_mask(lines)
+    caption = _mdutil.figure_shapes()["caption"]
+    units: list[tuple[int, str]] = []
+    kept: list[str] = []
+    first = 0
+
+    def flush() -> None:
+        if kept:
+            units.append((first, "\n".join(kept)))
+            kept.clear()
+
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or mask[index] or _mdutil.HEADING_PREFIX_RE.match(stripped):
+            flush()
+            continue
+        if (
+            caption.match(stripped)
+            or _mdutil.IMAGE_FIGURE_RE.match(line)
+            or _mdutil.table_row(stripped)
+        ):
+            flush()
+            units.append((index + 1, stripped))
+            continue
+        if _mdutil.LIST_OR_QUOTE_RE.match(stripped):
+            # every item of a list is its own statement, and a wrapped one carries its
+            # continuation on the lines below it
+            flush()
+        if not kept:
+            first = index + 1
+        kept.append(stripped)
+    flush()
+    return units
+
+
 def check_prerequisites(path: str, chapter_no: int, owners: dict[str, list[int]]) -> list[dict]:
+    """Forward references that arrive without pointing at the chapter that explains them."""
     out = []
     text = chapter_text(path)
-    lines = text.split("\n")
-    in_fence = _mdutil.fence_mask(lines)
-    for index, line in enumerate(lines, 1):
-        if in_fence[index - 1] or line.lstrip().startswith("#"):
-            continue
-        spans = set(re.findall(r"`([A-Za-z_][A-Za-z0-9_.]*)`", line))
+    for index, paragraph in prose_units(text.split("\n")):
+        spans = set(re.findall(r"`([A-Za-z_][A-Za-z0-9_.]*)`", paragraph))
         for name, chapter_nos in owners.items():
             if min(chapter_nos) <= chapter_no or len(name) < 4 or name not in spans:
                 continue
-            if any(re.search(rf"第\s*{n}\s*章", line) for n in chapter_nos):
+            if any(re.search(rf"第\s*{n}\s*章", paragraph) for n in chapter_nos):
                 continue
             out.append(
                 {
