@@ -1,257 +1,257 @@
 {
-  "_note": "Book style: display copy, section skeleton, caption vocabulary, writing thresholds, generation templates.",
-  "captions": {
-    "leading_verbs": [
-      "展示",
-      "对比",
-      "拆解",
-      "演示",
-      "标注",
-      "概览",
-      "追踪",
-      "描绘",
-      "刻画",
-      "归纳",
-      "罗列",
-      "列出",
-      "勾勒",
-      "呈现",
-      "串联",
-      "说明",
-      "揭示",
-      "体现",
-      "反映",
-      "阐释",
-      "解读",
-      "剖析",
-      "梳理",
-      "汇总",
-      "汇集",
-      "记录"
-    ],
-    "vague_trailing": [
-      "过程",
-      "示例",
-      "架构",
-      "图",
-      "机制",
-      "流程"
-    ],
-    "presets": {
-      "strict": {
-        "min_chars": 8,
-        "max_chars": 30,
-        "fail_at": 0
-      },
-      "normal": {
-        "min_chars": 6,
-        "max_chars": 35,
-        "fail_at": 0
-      },
-      "loose": {
-        "min_chars": 4,
-        "max_chars": 45,
-        "fail_at": 80
-      }
-    },
-    "topic_min_overlap": 0.3,
-    "topic_margin": 0.15,
-    "topic_section_min": 0.2
+ "_note": "Book style: display copy, section skeleton, caption vocabulary, writing thresholds, generation templates.",
+ "captions": {
+  "leading_verbs": [
+   "展示",
+   "对比",
+   "拆解",
+   "演示",
+   "标注",
+   "概览",
+   "追踪",
+   "描绘",
+   "刻画",
+   "归纳",
+   "罗列",
+   "列出",
+   "勾勒",
+   "呈现",
+   "串联",
+   "说明",
+   "揭示",
+   "体现",
+   "反映",
+   "阐释",
+   "解读",
+   "剖析",
+   "梳理",
+   "汇总",
+   "汇集",
+   "记录"
+  ],
+  "vague_trailing": [
+   "过程",
+   "示例",
+   "架构",
+   "图",
+   "机制",
+   "流程"
+  ],
+  "presets": {
+   "strict": {
+    "min_chars": 8,
+    "max_chars": 30,
+    "fail_at": 0
+   },
+   "normal": {
+    "min_chars": 6,
+    "max_chars": 35,
+    "fail_at": 0
+   },
+   "loose": {
+    "min_chars": 4,
+    "max_chars": 45,
+    "fail_at": 80
+   }
   },
-  "clusters": {
-    "min_figures": 3,
-    "window_lines": 40
-  },
-  "quality": {
-    "max_duplicate_ratio": 12,
-    "max_long_lines": 40,
-    "min_coords_per_chapter": 15,
-    "min_chapter_lines": 150,
-    "max_chapter_lines": 450,
-    "max_chapter_growth_pct": 10,
-    "max_table_rows": 20,
-    "min_terms_per_chapter": 5,
-    "min_figures_per_section": 2,
-    "min_figure_coverage_pct": 95,
-    "table_fixed_from_cols": 3,
-    "perf_history_runs": 200
-  },
-  "generation": {
-    "max_packages_per_table": 12,
-    "max_classes_per_package": 4,
-    "max_api_rows": 20,
-    "exercises_per_chapter": 4,
-    "checklist_items": 5
-  },
-  "thresholds": {
-    "exercises_min_total": 50,
-    "index_total_min": 300,
-    "index_per_chapter_min": 5,
-    "index_main_min": 185,
-    "index_sub_min": 112,
-    "index_see_also_min": 145,
-    "chapters_min_cross_refs": 2,
-    "glossary_min_entries": 60,
-    "exercises_min_per_chapter": 3,
-    "ledger_growth": 10
-  },
-  "prose": {
+  "topic_min_overlap": 0.3,
+  "topic_margin": 0.15,
+  "topic_section_min": 0.2
+ },
+ "clusters": {
+  "min_figures": 3,
+  "window_lines": 40
+ },
+ "quality": {
+  "max_long_lines": 40,
+  "min_coords_per_chapter": 15,
+  "min_chapter_lines": 150,
+  "max_chapter_lines": 450,
+  "max_chapter_growth_pct": 10,
+  "max_table_rows": 20,
+  "min_terms_per_chapter": 5,
+  "min_figures_per_section": 2,
+  "min_figure_coverage_pct": 95,
+  "table_fixed_from_cols": 3,
+  "perf_history_runs": 200,
+  "_note": "这里的是未声明的书回退用默认值；本书的章长区间由 book.toml [quality] chapter_lines 声明，书声明优先。重复句比的上限只有一处：prose.dup_bad。"
+ },
+ "generation": {
+  "max_packages_per_table": 12,
+  "max_classes_per_package": 4,
+  "max_api_rows": 20,
+  "exercises_per_chapter": 4,
+  "checklist_items": 5
+ },
+ "thresholds": {
+  "exercises_min_total": 50,
+  "index_total_min": 300,
+  "index_per_chapter_min": 5,
+  "index_main_min": 185,
+  "index_sub_min": 112,
+  "index_see_also_min": 145,
+  "chapters_min_cross_refs": 2,
+  "glossary_min_entries": 60,
+  "exercises_min_per_chapter": 3,
+  "ledger_growth": 10
+ },
+ "prose": {
+  "avg_sentence_good": 28,
+  "avg_sentence_bad": 45,
+  "long_ratio_good": 9,
+  "long_ratio_bad": 31,
+  "paragraph_good_min": 80,
+  "bullet_good": 12,
+  "bullet_bad": 60,
+  "coords_good": 20,
+  "coords_bad": 4,
+  "h3_good": 6,
+  "h3_bad": 0,
+  "dup_good": 5,
+  "dup_bad": 20,
+  "table_good": 0,
+  "table_bad": 20,
+  "min_composite": 80,
+  "forbid_phrases": [
+   "本文",
+   "我们",
+   "上面说到",
+   "众所周知"
+  ],
+  "sections": {
+   "body": {
     "avg_sentence_good": 28,
-    "avg_sentence_bad": 45,
-    "long_ratio_good": 9,
-    "long_ratio_bad": 31,
-    "paragraph_good_min": 80,
-    "bullet_good": 12,
-    "bullet_bad": 60,
-    "coords_good": 20,
-    "coords_bad": 4,
-    "h3_good": 6,
-    "h3_bad": 0,
-    "dup_good": 5,
-    "dup_bad": 20,
-    "table_good": 0,
-    "table_bad": 20,
-    "min_composite": 80,
-    "forbid_phrases": [
-      "本文",
-      "我们",
-      "上面说到",
-      "众所周知"
-    ],
-    "sections": {
-      "body": {
-        "avg_sentence_good": 28,
-        "avg_sentence_bad": 45
-      },
-      "caption": {
-        "max_chars": 30
-      },
-      "exercise": {
-        "min_items": 4
-      }
-    },
-    "chapter_long_ratio_max": 64
+    "avg_sentence_bad": 45
+   },
+   "caption": {
+    "max_chars": 30
+   },
+   "exercise": {
+    "min_items": 4
+   }
   },
-  "limits": {
-    "sources": {
-      "limit": 1000,
-      "warn": 700
-    },
-    "tests": {
-      "limit": 1200,
-      "warn": 900
-    },
-    "docs": {
-      "limit": 1200,
-      "warn": 900
-    },
-    "manuscript": {
-      "limit": 9000,
-      "warn": 6000
-    }
+  "chapter_long_ratio_max": 64
+ },
+ "limits": {
+  "sources": {
+   "limit": 1000,
+   "warn": 700
   },
-  "style_rules": {
-    "terminology": [
-      [
-        "快照读",
-        "快照读取"
-      ],
-      [
-        "预写日志",
-        "WAL"
-      ],
-      [
-        "写时复制",
-        "COW"
-      ],
-      [
-        "日志结构合并树",
-        "LSM-Tree"
-      ]
-    ],
-    "banned_link_text": [
-      "点击这里",
-      "这里",
-      "链接",
-      "详情"
-    ],
-    "heading": {
-      "no_trailing_punctuation": true,
-      "forbid_bare": [
-        "概述",
-        "简介",
-        "说明"
-      ]
-    },
-    "cjk_latin_spacing": true,
-    "list_punctuation": "consistent",
-    "max_paragraph_chars": 420,
-    "min_paragraph_chars": 0
+  "tests": {
+   "limit": 1200,
+   "warn": 900
   },
-  "content_depth": {
-    "glossary_min_uses": 60,
-    "excerpt_lines": 6,
-    "glossary_ignore": [
-      "BitSet",
-      "Command",
-      "FROM",
-      "File",
-      "FilePathWrapper",
-      "HAVING",
-      "Header",
-      "Insert",
-      "Interval",
-      "Java",
-      "Layer",
-      "Phase",
-      "Queue",
-      "SELECT",
-      "Store",
-      "String",
-      "TRUE",
-      "Token",
-      "Transfer",
-      "Tree",
-      "TypeInfo",
-      "Undo",
-      "VALUES",
-      "WHERE"
-    ]
+  "docs": {
+   "limit": 1200,
+   "warn": 900
   },
-  "claims": {
-    "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",
-    "markers": [
-      "总是",
-      "从不",
-      "绝不",
-      "必然",
-      "一定",
-      "唯一",
-      "保证了",
-      "避免了",
-      "杜绝",
-      "根本原因",
-      "不可能",
-      "永远"
-    ]
-  },
-  "evidence": {
-    "_note": "Per-chapter evidence floors — a ratchet set just under the weakest chapter of the book, so a chapter that thins out fails while today's book passes. Lowering a floor is a review decision recorded together with the baseline it belongs to, never a quiet edit here. Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
-    "min_coords_per_1000_chars": 0.2,
-    "min_symbols_per_1000_chars": 0.65,
-    "min_paragraph_coverage_pct": 0
-  },
-  "comprehension": {
-    "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。",
-    "first_sentence_rate": 17,
-    "excerpt_explained_rate": 89,
-    "figure_referenced_rate": 99,
-    "summary_sentence_chars": 70
-  },
-  "repetition": {
-    "max_same_shape": 20
-  },
-  "figures": {
-    "source_max_gap": 6
+  "manuscript": {
+   "limit": 9000,
+   "warn": 6000
   }
+ },
+ "style_rules": {
+  "terminology": [
+   [
+    "快照读",
+    "快照读取"
+   ],
+   [
+    "预写日志",
+    "WAL"
+   ],
+   [
+    "写时复制",
+    "COW"
+   ],
+   [
+    "日志结构合并树",
+    "LSM-Tree"
+   ]
+  ],
+  "banned_link_text": [
+   "点击这里",
+   "这里",
+   "链接",
+   "详情"
+  ],
+  "heading": {
+   "no_trailing_punctuation": true,
+   "forbid_bare": [
+    "概述",
+    "简介",
+    "说明"
+   ]
+  },
+  "cjk_latin_spacing": true,
+  "list_punctuation": "consistent",
+  "max_paragraph_chars": 420,
+  "min_paragraph_chars": 0
+ },
+ "content_depth": {
+  "glossary_min_uses": 60,
+  "excerpt_lines": 6,
+  "glossary_ignore": [
+   "BitSet",
+   "Command",
+   "FROM",
+   "File",
+   "FilePathWrapper",
+   "HAVING",
+   "Header",
+   "Insert",
+   "Interval",
+   "Java",
+   "Layer",
+   "Phase",
+   "Queue",
+   "SELECT",
+   "Store",
+   "String",
+   "TRUE",
+   "Token",
+   "Transfer",
+   "Tree",
+   "TypeInfo",
+   "Undo",
+   "VALUES",
+   "WHERE"
+  ]
+ },
+ "claims": {
+  "_note": "Strong assertions need evidence (a coordinate, a Class.method call, or a backticked class).",
+  "markers": [
+   "总是",
+   "从不",
+   "绝不",
+   "必然",
+   "一定",
+   "唯一",
+   "保证了",
+   "避免了",
+   "杜绝",
+   "根本原因",
+   "不可能",
+   "永远"
+  ]
+ },
+ "evidence": {
+  "_note": "Per-chapter evidence floors — a ratchet set just under the weakest chapter of the book, so a chapter that thins out fails while today's book passes. Lowering a floor is a review decision recorded together with the baseline it belongs to, never a quiet edit here. Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
+  "min_coords_per_1000_chars": 0.2,
+  "min_symbols_per_1000_chars": 0.65,
+  "min_paragraph_coverage_pct": 0
+ },
+ "comprehension": {
+  "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。",
+  "first_sentence_rate": 17,
+  "excerpt_explained_rate": 89,
+  "figure_referenced_rate": 99,
+  "summary_sentence_chars": 70
+ },
+ "repetition": {
+  "max_same_shape": 20
+ },
+ "figures": {
+  "source_max_gap": 6
+ }
 }
