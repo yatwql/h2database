@@ -143,6 +143,51 @@ class RunnerUnitsTest(unittest.TestCase):
         )
 
 
+class CommitTierTest(unittest.TestCase):
+    """At commit time the tier is chosen from the index, not from the working tree."""
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def test_the_five_domains_each_answer_their_own_tier(self):
+        """代码／测试／配置／文档／书籍 各归各位；基础设施落 p1。"""
+        cases = {
+            "bookwright/src/python/make.py": "code",
+            "bookwright/src/test/test_make.py": "tests",
+            "bookwright/src/python/lib/_defaults/style.json": "config",
+            "bookwright/docs/managements/plan.md": "docs",
+            "bookwright/books/h2-source-code-analysis/baselines/claims.json": "manuscript",
+            "bookwright/books/h2-source-code-analysis/manuscript/ch1.md": "manuscript",
+            ".github/workflows/bookwright.yml": "infra",
+        }
+        for path, domain in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(self.runner.domain_of(path), domain)
+
+    def test_the_toolchain_tree_is_code_and_its_suite_is_tests(self):
+        self.assertEqual(self.runner.domain_of("bookwright/src/python/make.py"), "code")
+        self.assertEqual(self.runner.domain_of("bookwright/src/test/test_make.py"), "tests")
+        self.assertEqual(self.runner.domain_of(".githooks/pre-commit"), "code")
+
+    def test_a_code_edit_selects_the_commit_gate(self):
+        with mock.patch.object(self.runner, "staged_files", return_value=["bookwright/src/python/make.py"]):
+            self.assertEqual(self.runner.auto_mode(True), "p0")
+
+    def test_a_docs_edit_selects_the_documentation_tier(self):
+        with mock.patch.object(
+            self.runner, "staged_files", return_value=["bookwright/docs/managements/plan.md"]
+        ):
+            self.assertEqual(self.runner.auto_mode(True), "docs")
+
+    def test_the_index_is_what_a_commit_is_classified_from(self):
+        """An unstaged edit elsewhere must not drag the commit into a wider tier."""
+        with (
+            mock.patch.object(self.runner, "staged_files", return_value=["bookwright/docs/x.md"]),
+            mock.patch.object(self.runner, "changed_files", return_value=["bookwright/src/python/make.py"]),
+            mock.patch.object(self.runner, "pushed_files", return_value=[]),
+        ):
+            self.assertEqual(self.runner.auto_mode(True), "docs")
+
 class RepoRelativeTest(unittest.TestCase):
     """A path on another drive is printed as itself, not raised as a ValueError."""
 

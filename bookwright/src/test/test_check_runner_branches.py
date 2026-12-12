@@ -111,8 +111,17 @@ class CommandTableTest(unittest.TestCase):
             self.assertIsNone(self.runner._command("tests-changed"))
 
     def test_changed_steps_scope_the_run(self):
+        """A changed path decides which gates and tests run.
+
+        The scope table is pinned here: this case is about what the runner does with a
+        match, not about how the table resolves against whichever book is active.
+        """
         changed = [os.path.join(self.root, "src", "python", "audit", "structure.py")]
-        with mock.patch.object(self.runner, "scoped_changes", return_value=changed):
+        scopes = ((os.path.join(self.root, "src", "python") + "/", "code", "architecture"),)
+        with (
+            mock.patch.object(self.runner, "path_scopes", return_value=scopes),
+            mock.patch.object(self.runner, "scoped_changes", return_value=changed),
+        ):
             self.assertIn("--only", self.joined("gates-changed"))
             with mock.patch.object(
                 self.runner, "tests_for_change", return_value=["test_audit_structure_mutations"]
