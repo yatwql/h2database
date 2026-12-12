@@ -474,7 +474,8 @@ def _command(
         if not files:
             return None
         if importlib.util.find_spec("ruff") is not None:
-            config = ["--config", os.path.join(book_root(), "pyproject.toml")]
+            # the lint configuration belongs to the toolchain, not to the book it serves
+            config = ["--config", os.path.join(_config.TOOLCHAIN_ROOT, "pyproject.toml")]
             return [PY, "-m", "ruff", "check", *config, *files]
         return None
     if step == "gates-changed":
