@@ -253,6 +253,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
 | `manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，断点避开行内代码、粗体/斜体、链接、列表项与图注；`--check` 报告，`--write` 写盘，写完按「去掉换行后与原文逐字相同」复核，不同就拒绝写入。 |
 | `manuscript/split_long.py` | 拆长句：把一个段落按判据的接法合起来，在子句边界处把「，」「、」「；」改成句号，每句只改一个字；冒号不切（`comprehension` 认它是定义标记），术语首现句不切，列表项／图注／围栏不动。 |
+| `lib/_defaults/content-process.md` | 新书的**内容整改流程**模板：`bookctl new` 把它写成 `<书>/meta/content-process.md`，那份文件归书自己改（先跑哪几步、跑哪些门禁），工具链文档不再替某本书规定顺序。 |
+| `audit/judgement_map.py` | 判据读物表：每条判手稿正文的门禁在模块顶部声明 `READS`（读的单位、认作标记的字符、记录值基线、重记写入器），本模块汇成 `technical.md` §4.5 的表；缺声明或表与代码不一致即红。 |
 | `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
@@ -557,6 +559,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_align_boxes.py` | 行墙放回框列：错列被读出来且与 `readability` 同数、`--write` 修到 0 且第二遍无动作、格子比顶边宽只列不改、CJK 记 2 列、干净图无动作、单章限定。 |
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_manuscript_wrap_lines.py` | 折行工具的四个不变量：去掉换行后与原文逐字相同、每片不超宽、续行顶格、断点只落在「，」「、」之后且不在行内代码／粗体／链接里；句号不作断点，列表项与表格／围栏／图注交给写作者。 |
+| `test_audit_judgement_map.py` | 判据读物表：每个判正文的门禁都声明了 `READS`、表里能查到 gate 与单位、文档里的表与模块一致、没有声明的模块读作缺口、声明在不导入模块的情况下读得出。 |
 | `test_manuscript_split_long.py` | 拆句工具：只改一个分句标点、冒号不作切点、术语不被切开、无可切标点时不动、围栏与表格零改动、列表项不参与。 |
 | `test_manuscript_rewrite.py` | 四种改写各一条子命令：拆句提案在子句边界上切、跨行／从句／受保护片段各报自己的理由、`--take` 才落盘且第二遍无动作；裸图号改回唯一写法且与 `content_contract` 读同一批变体、枚举引用与断掉的图片行各报一类；图注只在图的门禁不认它时才由声明行推出，合规则的图注不动；模板围栏只定位不落笔；四条子命令声明的门禁都是 `make.py` 的真步骤。 |
 | `test_manuscript_rewrite_parity.py` | 同夹具同答案：正文块的切法与 `content_contract` 的段落解析一致，图注形状与 `captions` 的四条规则同结论。 |

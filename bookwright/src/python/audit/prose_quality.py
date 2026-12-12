@@ -28,6 +28,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num, _sentences
 
+# What this gate reads, for `audit/judgement_map.py`: 句子按合并后的段落读（折行不动读数），行数类指标仍按物理行.
+READS = {
+    "unit": 'paragraph / line',
+    "marks": '。！？',
+    "baseline": 'prose_chapters',
+    "writer": '--update-baseline',
+}
+
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 
 # A sentence this long reads as a run-on. The bounded reading is the same for every book,

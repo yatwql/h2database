@@ -42,6 +42,14 @@ from typing import Any
 
 from lib import _baseline, _config, _errors, _mdutil, boxgraph
 
+# What this gate reads, for `audit/judgement_map.py`: 按物理行量行宽与框线对齐.
+READS = {
+    "unit": 'line',
+    "marks": '—',
+    "baseline": 'readability_box / box-alignment',
+    "writer": '--update-baseline',
+}
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[3]
 DOCS_DIR = Path(_config.TOOLCHAIN_ROOT)

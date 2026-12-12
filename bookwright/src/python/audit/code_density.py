@@ -35,6 +35,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from audit import evidence
 from lib import _baseline, _config, _errors, _fsutil, _mdutil
 
+# What this gate reads, for `audit/judgement_map.py`: 按章数符号、坐标与围栏占比，不看行怎么断.
+READS = {
+    "unit": 'chapter',
+    "marks": '—',
+    "baseline": 'code-density',
+    "writer": '--update-baseline',
+}
+
 BASELINE = "code-density"
 # 两个读数：符号密度只许升，代码块占比只许降。
 RISING = ("symbols_per_1000_chars", "coords_per_1000_chars")

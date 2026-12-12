@@ -190,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.write:
             _fsutil.write_text(path, rewritten)
     print(f"切开 {total} 句（长于 {args.max_chars} 字）")
+    if total:
+        print("改完先跑：scripts/check-content-edit.sh（事实、术语定义、图注引用、论断四问）")
     return 0 if args.write or not total else 1
 
 

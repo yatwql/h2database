@@ -102,6 +102,15 @@ class ScaffoldBranchesTest(unittest.TestCase):
                 self.assertIn(rel, created)
                 self.assertTrue(os.path.isfile(os.path.join(self.target(), rel)))
 
+    def test_the_book_gets_its_own_content_process_note(self):
+        """The order a book is edited in belongs to the book, not to the toolchain's docs."""
+        created = self.mod.scaffold(self.target(), "新书", "zh", False)
+        rel = "data/book/content-process.md"
+        self.assertIn(rel, created)
+        text = open(os.path.join(self.target(), rel), encoding="utf-8").read()
+        self.assertIn("check-content-edit", text)
+        self.assertIn("judgement_map", text)
+
     def test_scaffolding_twice_keeps_the_first_copy(self):
         self.mod.scaffold(self.target(), "新书", "zh", False)
         panic = os.path.join(self.target(), "data", "book", "book.toml")

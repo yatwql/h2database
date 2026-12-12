@@ -29,6 +29,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
 
+# What this gate reads, for `audit/judgement_map.py`: 按行判标点与间距，列表项的结尾标点逐项比.
+READS = {
+    "unit": 'line / list item',
+    "marks": '。，；',
+    "baseline": 'style-rules',
+    "writer": '--update-baseline',
+}
+
 RULES = _config.STYLE_POLICY.get("style_rules") or {}
 HEADING_RE = _mdutil.HEADING_LINE_RE
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")

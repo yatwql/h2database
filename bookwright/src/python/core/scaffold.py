@@ -326,6 +326,7 @@ def scaffold(target: str, title: str, lang: str, copy_manuscript: bool) -> list[
         f"{rel['language']}/{lang}.json",
         json.dumps(_language_pack(lang), ensure_ascii=False, indent=2) + "\n",
     )
+    write(f"{rel['book']}/content-process.md", content_process_text(target, slug))
     write(
         f"{rel['config']}/base.json", json.dumps(base_config, ensure_ascii=False, indent=2) + "\n"
     )
@@ -478,6 +479,21 @@ def content_workflow_path(book_root: str) -> str:
         if parent == probe:
             return ""
         probe = parent
+
+
+def content_process_text(book_root: str, slug: str) -> str:
+    """The book's own process note, from the default template.
+
+    The toolchain never writes a book's process into its own documents: how that book is
+    edited and which gates it runs is the book's business, and a checkout serving a
+    different book must not carry this one's rules. The template states the generic order
+    (read the judgement map, run the four questions, then the book's gates) and names the
+    two files it can: the content entry point and this book's workflow.
+    """
+    workflow = content_workflow_path(book_root)
+    named = os.path.basename(workflow) if workflow else "（这本书还没有自己的 workflow）"
+    text = _fsutil.read_text(_config.default_path("content-process.md"))
+    return text.replace("{content_workflow}", named)
 
 
 def write_content_workflow(book_root: str) -> str:

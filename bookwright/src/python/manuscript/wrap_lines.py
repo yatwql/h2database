@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
             _fsutil.write_text(path, rewritten)
             print(f"  写入 {moved} 行")
     print(f"超过 {width} 字且可折的正文行：{total}")
+    if total and args.write:
+        print("改完先跑：scripts/check-content-edit.sh（事实、术语定义、图注引用、论断四问）")
     if args.write:
         return 0
     return 1 if total else 0

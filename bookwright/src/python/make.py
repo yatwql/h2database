@@ -223,6 +223,7 @@ STEPS: list[Step] = [
     ("file_length", "audit/file_length.py", (), "verify"),
     ("script_contract", "audit/script_contract.py", (), "verify"),
     ("traces", "audit/traces.py", (), "verify"),
+    ("judgement_map", "audit/judgement_map.py", ("--check",), "verify"),
     ("doc_drift", "audit/doc_drift.py", (), "verify"),
     ("doc_archive", "audit/doc_archive.py", (), "verify"),
     ("plan_coverage", "audit/plan_coverage.py", (), "verify"),
@@ -275,7 +276,7 @@ CATEGORIES: dict[str, str] = {
     "toolchain": (
         "architecture,book_layout,llm_policy,gate_trace,requirement_trace,versions,typecheck,portability,"
         "test_redundancy,perf_baseline,config_schema,style_schema,file_length,script_contract,"
-        "traces,doc_drift,doc_archive,plan_coverage"
+        "traces,doc_drift,doc_archive,plan_coverage,judgement_map"
     ),
     "content": (
         "content_contract,figure_assets,asset_orphans,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"

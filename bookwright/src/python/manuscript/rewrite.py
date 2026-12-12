@@ -189,7 +189,7 @@ TASKS: dict[str, Task] = {
         name="split-sentences",
         summary="长句在子句边界上切成两句（提案；`--take` 才落盘）",
         reach=TAKEN,
-        gates=("readability", "style", "style_rules"),
+        gates=("readability", "style", "style_rules", "claims", "comprehension"),
     ),
     "bare-refs": Task(
         name="bare-refs",
@@ -914,7 +914,10 @@ def gates_line(task: Task) -> str:
     """The gates a write obliges, in the spelling `make.py` takes."""
     if not task.gates:
         return "只定位，不落笔：没有需要重跑的门禁"
-    return f"改完重跑：{'、'.join(task.gates)}（make.py check --only {','.join(task.gates)}）"
+    return (
+        f"改完重跑：{'、'.join(task.gates)}（make.py check --only {','.join(task.gates)}）\n"
+        "先跑 scripts/check-content-edit.sh：事实、术语定义、图注引用、论断四问一次问完，比全量快一个数量级"
+    )
 
 
 def report(task: Task, found: list[Finding], written: list[str], as_json: bool, fails: bool) -> int:

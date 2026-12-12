@@ -31,6 +31,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, reader
 
+# What this gate reads, for `audit/judgement_map.py`: 术语首现按段落判，段内有定义标记即算；「：」本身就是标记之一.
+READS = {
+    "unit": 'paragraph',
+    "marks": '：是指指的是即',
+    "baseline": 'comprehension',
+    "writer": '--update-baseline',
+}
+
 # Re-exported so the gate and its tests read one name; the bodies live in lib/reader.py.
 METRICS = reader.METRICS
 save_baseline = reader.save_baseline

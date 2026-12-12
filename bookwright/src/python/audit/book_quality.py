@@ -27,6 +27,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences, write_checks
 
+# What this gate reads, for `audit/judgement_map.py`: 长行按物理行数，均句按合并后的句子读；两者共用同一份正文归约.
+READS = {
+    "unit": 'line / sentence',
+    "marks": '—',
+    "baseline": 'chapter-lines',
+    "writer": '--update-baseline',
+}
+
 # The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
 # resolves it to `<book>/baselines/chapter-lines.json`.
 BASELINE_NAME = "chapter-lines"
