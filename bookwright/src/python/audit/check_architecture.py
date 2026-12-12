@@ -9,6 +9,7 @@ Checks
            no underscore prefixes on CLI entry points
   SOURCEFILE  a comment or docstring may not name a file of the analysed tree
   BOOKLITERAL a comment or string may not spell this book's chapters, template or figures
+  CONFIGNAME  a value of the shared configuration may not name this book or the tree
   EXIT     report scripts expose --json or document exit codes
 
 Exit 1 on any finding.
@@ -259,26 +260,29 @@ def name_is_self(rel: str) -> bool:
     return os.path.basename(rel) == "check_architecture.py"
 
 
-def derived_identifier_problems(rel: str, source: str) -> list[str]:
-    """Identifiers whose name starts with the analysed tree's directory name.
+def tree_name_derivatives(name: str, text: str) -> list[re.Match]:
+    """The spellings a name of the analysed tree takes once a text has absorbed it.
 
-    Bare occurrences are left alone: `"h2"` is also an HTML heading level, and flagging
-    it would make the rule cry wolf. An identifier suffix — `_`, an uppercase letter —
-    is the shape a code that knows one repository takes.
+    Bare occurrences are left alone: `"h2"` is also an HTML heading level, and flagging it
+    would make the rule cry wolf. An identifier suffix — `_`, an uppercase letter — is the
+    shape a code that knows one repository takes (`h2_version`, `h2Version`); an upper-case
+    suffix alone is not (`H2_RE` is also heading level 2).
     """
+    lowered = re.compile(rf"\b(?i:{re.escape(name)})_[a-z]")
+    camel = re.compile(rf"\b{re.escape(name)}[A-Z]")
+    # the two shapes cannot both match at one offset (`h2_` versus `h2X`), so no
+    # dedupe is needed: a match belongs to exactly one of them
+    matches = list(lowered.finditer(text)) + list(camel.finditer(text))
+    return sorted(matches, key=lambda match: match.start())
+
+
+def derived_identifier_problems(rel: str, source: str) -> list[str]:
+    """Identifiers whose name starts with the analysed tree's directory name."""
     if name_is_self(rel):
         return []  # the rule quotes the shapes it rejects
     problems: list[str] = []
     for name in source_names():
-        # `h2_version` and `h2Version` are the shapes a repository name reaches code as;
-        # `H2_RE` is also how a heading-level-2 pattern is spelled, so an upper-case
-        # suffix is not evidence on its own and is left alone
-        lowered = re.compile(rf"\b(?i:{re.escape(name)})_[a-z]")
-        camel = re.compile(rf"\b{re.escape(name)}[A-Z]")
-        # the two shapes cannot both match at one offset (`h2_` versus `h2X`), so no
-        # dedupe is needed: a match belongs to exactly one of them
-        matches = list(lowered.finditer(source)) + list(camel.finditer(source))
-        for match in sorted(matches, key=lambda m: m.start()):
+        for match in tree_name_derivatives(name, source):
             line = source.count("\n", 0, match.start()) + 1
             problems.append(
                 f'{rel}:{line}: identifier derives from the analysed tree name "{name}": '
@@ -310,6 +314,87 @@ def _adapter_name_problems(rel: str, source: str) -> list[str]:
         f"{rel}: an adapter names the analysed tree ({prefix!r}); read the prefix from "
         "`[sources].package_prefix` instead"
     ]
+
+
+# The other face of the same rule. The shared files — the policy in `data/config` and the
+# language pack in `data/language` — speak for every book in this tree, so a value there
+# that names this book's subject or the tree it reads couples the toolchain exactly as a
+# literal in code does, and it is the face a scan of `src/python` alone cannot see. The
+# book's own `book.toml` is not read: naming its chapters, types and figures is what that
+# file is for.
+#
+# Two boundaries, both of them the code face's own. Keys are not read, only values: a key
+# is the schema the toolchain reads (`chapter`, `figures`, `books`), so a generic technical
+# noun there says what the data is, while a `_note` or a threshold description is a
+# sentence, and a sentence naming this book is the coupling. And `[sources]` is where the
+# tree is *declared* rather than named — `_config.sources` merges that table under the
+# book's own — the code face exempting one location the same way, an adapter under
+# `ingest/languages` being allowed to name the tree it reads. What counts as a name is
+# still the book's `book_vocabulary` and the tree's own `[sources]`: the same authorities
+# as the code face, so no second list can drift.
+SOURCE_TABLE = "sources"
+
+
+def config_files() -> list[str]:
+    """The shared configuration files: this tree's policy and its language packs."""
+    files: list[str] = []
+    for directory in (_config.CONFIG_DIR, _config.LANGUAGE_DIR):
+        files += sorted(glob.glob(os.path.join(directory, "*.json")))
+    return files
+
+
+def config_values(payload, prefix: str = "") -> list[tuple[str, str]]:
+    """(key path, value) for every string in a configuration document; keys are dropped.
+
+    The key path survives only to point a reader at the sentence the gate rejected.
+    """
+    if isinstance(payload, str):
+        return [(prefix or "(document)", payload)]
+    if isinstance(payload, dict):
+        pairs = [
+            (f"{prefix}.{key}" if prefix else str(key), value) for key, value in payload.items()
+        ]
+    elif isinstance(payload, list):
+        pairs = [(f"{prefix}[{index}]", value) for index, value in enumerate(payload)]
+    else:
+        return []  # a number or a bool carries no sentence
+    return [found for path, value in pairs for found in config_values(value, path)]
+
+
+def _config_value_problems(value: str) -> list[str]:
+    """One shared configuration value, judged by the rules code is judged by."""
+    problems = [
+        f'hardcodes this book\'s vocabulary "{word}"'
+        for word in _bookdecl.book_vocabulary()
+        if word and _bookdecl.vocabulary_pattern(word).search(value)
+    ]
+    for name in source_names():
+        for match in tree_name_derivatives(name, value):
+            problems.append(
+                f'identifier derives from the analysed tree name "{name}": {match.group(0)!r}'
+            )
+    prefix = source_prefix()
+    if prefix and identifier_pattern(prefix).search(value):
+        problems.append(
+            f"names the analysed tree ({prefix!r}); read `[sources].package_prefix` instead"
+        )
+    return problems
+
+
+def check_config(path: str) -> list[str]:
+    """One shared configuration file, value by value, under the coupling rules."""
+    rel = os.path.relpath(path, os.path.join(_config.TOOLCHAIN_ROOT, ".."))
+    try:
+        payload = json.loads(_fsutil.read_text(path))
+    except (_errors.ToolError, OSError, ValueError) as exc:
+        # a file nobody can read is a face nobody judged: saying so beats a green run
+        return [f"{rel}: cannot be read, so nothing in it is judged: {exc}"]
+    problems: list[str] = []
+    for key_path, value in config_values(payload):
+        if key_path.partition(".")[0].partition("[")[0] == SOURCE_TABLE:
+            continue  # the table that declares where the tree is may name it
+        problems += [f"{rel}:{key_path}: {problem}" for problem in _config_value_problems(value)]
+    return problems
 
 
 # The analysis reads a tree, and the toolchain serves whichever book points `[sources]` at
@@ -887,6 +972,8 @@ def main(argv: list[str] | None = None) -> int:
             problems += check(path)
         except SyntaxError as exc:  # pragma: no cover - parse failures surface elsewhere
             problems.append(f"{os.path.relpath(path, PY_ROOT)}: {exc}")
+    for path in config_files():
+        problems += check_config(path)
 
     if args.json:
         print(

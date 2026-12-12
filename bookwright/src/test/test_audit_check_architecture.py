@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -579,6 +580,68 @@ class BookVocabularyTest(unittest.TestCase):
             fh.write(text + '\n[toolchain]\nbook_vocabulary = ["Fixture词", "Widget"]\n')
         self.arch = _fixture.load_module(self.root, "check_architecture")
         self.assertEqual(self.arch._bookdecl.book_vocabulary(), ("Fixture词", "Widget"))
+
+
+class ConfigurationVocabularyTest(unittest.TestCase):
+    """The shared configuration is the second face: a value there serves no one book."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.arch = _fixture.load_module(self.root, "check_architecture")
+        self.config_dir = os.path.join(self.root, "data", "config")
+        self.language_dir = os.path.join(self.root, "data", "language")
+
+    def write_config(self, name: str, payload) -> str:
+        path = os.path.join(self.config_dir, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False)
+        return path
+
+    def problems(self, payload, **patched) -> list[str]:
+        """`check_config` on one document, with the two authorities spelled out."""
+        path = self.write_config("note-probe.json", payload)
+        settings = {"BOOK_VOCABULARY": ("MVStore",), **patched}
+        with mock.patch.object(self.arch._bookdecl._config, "BOOK_VOCABULARY", settings["BOOK_VOCABULARY"]):
+            with mock.patch.object(self.arch, "source_names", return_value=settings.get("names", ())):
+                with mock.patch.object(self.arch, "source_prefix", return_value=settings.get("prefix", "")):
+                    return self.arch.check_config(path)
+
+    def test_a_book_term_in_a_shared_value_is_reported_with_its_key_path(self):
+        problems = self.problems({"_note": "the MVStore floor was 0.65"})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("note-probe.json:_note", problems[0])
+        self.assertIn("MVStore", problems[0])
+
+    def test_a_generic_value_is_not_evidence(self):
+        payload = {"_note": "the floor scales with chapter length", "quality": {"symbol_floor": 0.55}}
+        self.assertEqual(self.problems(payload), [])
+
+    def test_a_key_is_the_schema_rather_than_a_sentence(self):
+        # `chapter`, `figures`, `books` are keys the toolchain reads: a generic noun there
+        # says what the data is, so the rule reads values only
+        self.assertEqual(self.problems({"MVStore": {"chapters": 3}}), [])
+
+    def test_the_source_table_may_declare_the_tree_it_reads(self):
+        payload = {"sources": {"package_prefix": "com.example", "label": "Widget source"}}
+        problems = self.problems(payload, names=("widget",), prefix="com.example")
+        self.assertEqual(problems, [])
+
+    def test_a_value_outside_the_source_table_may_not_name_the_tree(self):
+        problems = self.problems(
+            {"thresholds": {"symbol_floor": "widget_version scale"}}, names=("widget",)
+        )
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("thresholds.symbol_floor", problems[0])
+        self.assertIn('analysed tree name "widget"', problems[0])
+
+    def test_both_shared_areas_are_read(self):
+        with mock.patch.object(self.arch._config, "CONFIG_DIR", self.config_dir):
+            with mock.patch.object(self.arch._config, "LANGUAGE_DIR", self.language_dir):
+                found = self.arch.config_files()
+        self.assertTrue(any(path.startswith(self.config_dir) for path in found), found)
+        self.assertTrue(any(path.startswith(self.language_dir) for path in found), found)
 
 
 class ImportTimeConfigReadTest(unittest.TestCase):
