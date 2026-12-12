@@ -50,6 +50,39 @@ EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)
 
+# How long a chapter of *this* book runs is a property of its subject, not of the
+# toolchain: a band written for a short book judges a long one red forever, and widening
+# the global default only passes the next short book. So the book declares the pair in
+# `book.toml [quality] chapter_lines`, and `style.json [quality] min/max_chapter_lines`
+# is what a book that declares none falls back to — the report says which one judged it.
+DEFAULT_CHAPTER_LINES = (150, 450)
+
+
+def chapter_lines_band() -> tuple[int, int, bool]:
+    """(floor, ceiling, declared?) for one body chapter's non-blank line count.
+
+    The count is non-blank lines, the same reading `code_density` and `content_volume`
+    use, and it is measured per **file**: one file often holds two chapters, so a band
+    stated in chapters would be a band nobody can check.
+    """
+    quality = _config.POLICY.get("quality") or {}
+    fallback = (
+        int(quality.get("min_chapter_lines", DEFAULT_CHAPTER_LINES[0])),
+        int(quality.get("max_chapter_lines", DEFAULT_CHAPTER_LINES[1])),
+    )
+    try:
+        declared = _config.current().book_section("quality").get("chapter_lines")
+    except (_config.ConfigError, KeyError, TypeError):
+        return (*fallback, False)
+    if not isinstance(declared, (list, tuple)) or len(declared) != 2:
+        return (*fallback, False)
+    try:
+        floor, ceiling = int(declared[0]), int(declared[1])
+    except (TypeError, ValueError):
+        return (*fallback, False)
+    return (floor, ceiling, True) if 0 < floor <= ceiling else (*fallback, False)
+
+
 # A line this long reads as a wall of characters rather than a sentence. The bounded
 # reading is the same one for every book, but the boundary is a property of the book's
 # typography, so `[toolchain] long_line_chars` decides it and this literal is only the
@@ -203,12 +236,11 @@ def failures(report: dict) -> list[str]:
                 all(v["ladder"] == len(ladder) for v in body.values()),
                 f"a body chapter misses a ladder layer (of {len(ladder)})",
             )
-        lines_min = q.get("min_chapter_lines", 150)
-        lines_max = q.get("max_chapter_lines", 450)
+        lines_min, lines_max, _declared = chapter_lines_band()
         check(
             "chapter_length",
             all(lines_min <= v["lines"] <= lines_max for v in body.values()),
-            f"outside {lines_min}-{lines_max}: "
+            f"outside {lines_min}-{lines_max} 非空行: "
             f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
         )
         check(
@@ -254,12 +286,17 @@ def main(argv: list[str] | None = None) -> int:
 
     t = report["totals"]
     configured = "" if "long_line_chars" in _config.THRESHOLDS else "（默认值）"
+    lines_min, lines_max, declared = chapter_lines_band()
     print("=" * 72)
     print(
         f"技术图书质量度量  文件 {t['files']}  行 {t['lines']}  坐标 {t['coords']}  "
         f"重复句 {t['duplicate_sentences']}（{t['duplicate_ratio']}%）"
     )
     print(f"超长行 > {t['long_line_chars']} 字{configured}，共 {t['long_lines']} 行")
+    print(
+        f"章长区间 {lines_min}-{lines_max} 非空行/文件"
+        f"{'（书声明）' if declared else '（默认值：书未声明 chapter_lines）'}"
+    )
     print("=" * 72)
     ladder = ladder_names()
     for name, v in report["per_file"].items():

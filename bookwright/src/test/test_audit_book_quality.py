@@ -234,5 +234,47 @@ class ExerciseFloorTest(FixtureCase):
         self.assertNotIn("min_exercises_per_chapter", module._config.POLICY.get("quality") or {})
 
 
+class ChapterLinesBandTest(FixtureCase):
+    """A chapter's length band is the book's declaration; the policy value is only what a
+    book that declares none falls back to, and the report has to say which judged it.
+
+    The unit is non-blank lines per **file**: one file often holds two chapters, so a band
+    stated in chapters would be a band nobody can check.
+    """
+
+    def declare_band(self, floor: int, ceiling: int) -> None:
+        self.append_book_toml(f"[quality]\nchapter_lines = [{floor}, {ceiling}]")
+
+    def body_lines(self) -> list[int]:
+        """Non-blank lines of each body chapter — the band's own unit."""
+        per_file = self.module("book_quality").measure()["per_file"]
+        return [v["lines"] for name, v in per_file.items() if name.startswith("ch")]
+
+    def test_a_chapter_inside_the_declared_band_passes(self):
+        floor, ceiling = min(self.body_lines()), max(self.body_lines())
+        self.declare_band(floor, ceiling)
+        module = self.module("book_quality")
+        self.assertEqual(module.chapter_lines_band(), (floor, ceiling, True))
+        self.assertNotIn("chapter_length", " ".join(module.failures(module.measure())))
+
+    def test_a_chapter_past_the_declared_ceiling_fails(self):
+        floor, ceiling = min(self.body_lines()), max(self.body_lines())
+        self.declare_band(floor, ceiling - 1)
+        module = self.module("book_quality")
+        self.assertIn("chapter_length", " ".join(module.failures(module.measure())))
+
+    def test_a_book_that_declares_no_band_gets_the_default_and_says_so(self):
+        module = self.module("book_quality")
+        quality = module._config.POLICY["quality"]
+        self.assertEqual(
+            module.chapter_lines_band(),
+            (quality["min_chapter_lines"], quality["max_chapter_lines"], False),
+        )
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            module.main([])
+        self.assertIn("（默认值：书未声明 chapter_lines）", buffer.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

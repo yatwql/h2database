@@ -131,6 +131,7 @@
       "project.publisher": "audit/version_consistency.py",
       "project.running_head": "audit/version_consistency.py",
       "project.source_upstream": "lib/_facts.py",
+      "quality.chapter_lines": "audit/book_quality.py",
       "sections.per_chapter": "lib/_config.py",
       "sources.languages": "lib/_config.py",
       "sources.package_prefix": "audit/doc_drift.py",
