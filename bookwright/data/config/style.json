@@ -236,7 +236,7 @@
     ]
   },
   "evidence": {
-    "_note": "Per-chapter evidence floors — a ratchet set just under the weakest chapter book-wide (symbols: ch9 at 0.75; coords: ch10 at 0.29, per `audit/evidence.py`). The symbol floor was 0.65 until the ch9-10 chapter split lowered it to 0.55 for the thinner ch9; the chapter is back above 0.70, so 0.65 is the floor again. Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
+    "_note": "Per-chapter evidence floors — a ratchet set just under the weakest chapter of the book, so a chapter that thins out fails while today's book passes. Lowering a floor is a review decision recorded together with the baseline it belongs to, never a quiet edit here. Paragraph coverage stays advisory (0) until appendices are classified: a reference appendix legitimately has no running prose.",
     "min_coords_per_1000_chars": 0.2,
     "min_symbols_per_1000_chars": 0.65,
     "min_paragraph_coverage_pct": 0
