@@ -33,7 +33,9 @@
 
 <!-- generated:invariants -->
 
-`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must /
+ 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行，
+不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |
@@ -57,7 +59,9 @@
 | `assert` | `values.length == columns.size()` | `org/h2/result/SimpleResult.java:169` |
 <!-- /generated -->
 
-断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上。`LocalResult` 与 `SimpleResult` 当场停下，而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度。`there are only ever two instances` 限定布尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
+断言是结果集对自身形状的自查：行、列与去重标记在装填时对不上。`LocalResult` 与 `SimpleResult` 当场停下，
+而不是把错位的行带到调用方。注释一行记的是写在代码旁边的约束——`Scale is always 0` 限定定点数的标度。`there are only ever two instances` 限定布
+尔值的实例数；读 `Value` 与 `LocalResult` 时按坐标对照，不用回头猜。下面两个表给出这两个包的规模与公开入口。
 
 本篇主责的两个包是 `org.h2.value` 与 `org.h2.result`。6.1-6.3 按 B-Tree、COW、MVCC 三条线索展开，没有专讲这两个包的小节，所以把它们的规模表开在首节。
 
@@ -2461,9 +2465,10 @@ tx2: BEGIN (新事务)
 
 8 个并发事务下，重试次数分布说明多数写入一次就能成功：58% 无冲突直接成功，26% 冲突一次后重试成功，11% 冲突两次后成功，5% 需要三次以上重试。
 
-缓解手段有四条：缩短事务持有时间，压缩写操作与提交之间的间隔；批量写入，减少 CAS 次数；交给 `TxDecisionMaker` 自动重试；把热点键拆成多个子键。
+缓解手段有四条：缩短事务持有时间，压缩写操作与提交之间的间隔；批量写入。减少 CAS 次数；交给 `TxDecisionMaker` 自动重试；把热点键拆成多个子键。
 
-冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`。其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
+冲突概率按独立散列近似估算：`P(冲突) = 1 - (1 - 1/N_txn)^(N_active - 1)`。其中 `N_txn` 是键总数、`N_active` 是活跃事务数。对 1000 个键
+，10 个活跃事务的冲突率约 0.9%，50 个活跃事务升到约 4.8%。如图 6-19 所示，正是这条概率推动了下文的冲突检测与解决流程。
 **图 6-19: 事务冲突检测与解决流程**
 ![图 6-19: 事务冲突检测与解决流程](assets/diagrams/fig-6-19.svg)
 <!-- ascii-fallback -->
@@ -3091,7 +3096,7 @@ H2 选择乐观并发。写入方在 `TxDecisionMaker` 检测到冲突后返回 
 - Undo log 方式：插入旧值记录，回滚时恢复。空间效率高，但读时需要查 undo log
 - 多版本存储方式：每个版本独立存放。读快但写放大更大
 
-H2 使用 undo log + VersionedValue 组合。VersionedValue 缓存最新提交值，无需遍历 undo log 就能读到旧值。
+H2 使用 undo log + VersionedValue 组合。VersionedValue 缓存最新提交值。无需遍历 undo log 就能读到旧值。
 
 ```text
 <!-- 围栏 ch6-1:MVTO-8e0e4654 -->
@@ -3144,7 +3149,9 @@ undo log vs. 多版本存储 (MVTO) 对比：
 
 - **误区**：页面只在键数超过 `keysPerPage`（默认 48）时分裂，所以把 `keysPerPage` 调大就能压住分裂频率。
   **为什么**：分裂条件是两个而不是一个——键数超限，或页面字节数超过 `pageSplitSize` 且键数大于 1，任一成立即分裂（`MVMap.java:1786`）；长字符串与大值先撞字节上限。
-  这个字节上限的缺省值分两种。有页缓存时取 `Constants.DEFAULT_PAGE_SIZE`（16 KB），无缓存时取 `Integer.MAX_VALUE`（`FileStore.java:260`）。内存库没有 fileStore，字节条件退化成 `Long.MAX_VALUE`（`MVStore.java:1193`）。
+  这个字节上限的缺省值分两种。有页缓存时取 `Constants.DEFAULT_PAGE_SIZE`（16 KB），
+无缓存时取 `Integer.MAX_VALUE`（`FileStore.java:260`）。内存库没有 fileStore，
+字节条件退化成 `Long.MAX_VALUE`（`MVStore.java:1193`）。
 
 - **误区**：COW 的复制代价等于树高，所以备份与压缩这类「复制整棵树」的操作也按 O(log N) 估算。
   **为什么**：按路径复制只属于单键写入那一类；`MVStore.compact` 调 `MVMap.copyFrom` 逐层复制全部页面（`MVMap.java:1171`），耗时随数据量走。
