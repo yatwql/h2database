@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num, _sentences
 
 LIST_RE = _mdutil.LIST_ITEM_PREFIX_RE
 
@@ -116,7 +116,9 @@ def _file_metrics(path: str) -> tuple[str, dict, list[str], int]:
     name = os.path.basename(path)
     prose = _mdutil.prose_only(text)
     prose_lines = [line for line in prose.split("\n") if line.strip()]
-    sentences = [s.strip() for s in _mdutil.split_sentences(prose) if len(s.strip()) > 6]
+    # the sentences come from the rejoined paragraphs, so the manuscript's line wrap
+    # moves no reading: `lines`, `paragraphs` and `bullet_ratio` stay per physical line
+    sentences = _sentences.prose_sentences(text)
     paragraphs = [b for b in re.split(r"\n\s*\n", prose) if b.strip()]
     bullets = len(LIST_RE.findall(prose))
     rows_with_cells, empty_cells, ragged = _table_metrics(text)
@@ -360,7 +362,9 @@ def main(argv: list[str] | None = None) -> int:
         if row.get("long_sentence_ratio", 0.0) > cap
     )
     print(f"\n逐章长句比（上限 {cap:g}%）：")
-    for name, row in sorted(per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)):
+    for name, row in sorted(
+        per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)
+    ):
         mark = "FAIL" if row["long_sentence_ratio"] > cap else "  ok"
         print(f"  {mark} {name:<34} {row['long_sentence_ratio']:>5.1f}%")
     drops = chapter_ratchet(report)

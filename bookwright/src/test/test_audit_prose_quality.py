@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -153,6 +154,70 @@ class ProseTableEdgesTest(unittest.TestCase):
     def test_a_table_that_ends_the_text_is_still_measured(self):
         rows, _empty, _ragged = self.mod._table_metrics("| 名称 | 值 |\n| --- | --- |\n| a | 1 |")
         self.assertEqual(rows, 2)
+
+
+class ProseWrapInvarianceTest(unittest.TestCase):
+    """Re-wrapping a paragraph moves no reading: the line wrap is layout, not text."""
+
+    # one long paragraph, the shape the manuscript's wrap produced most often
+    PARAGRAPH = (
+        "优化器把全部状态压在两张表上：待优化的 `TableFilter` 数组与它要满足的 WHERE 条件，"
+        "条件树在 `optimize()` 里被反复改写，代价模型只读不改，索引选择按每个过滤器的可用项排序，"
+        "连接顺序在枚举阶段一次定下，构造见 `Optimizer.java:51`。"
+    )
+    ENGLISH = (
+        "The optimizer keeps its state in two tables, the filters and their condition, "
+        "and the cost model only reads them while the search rewrites the tree."
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(BOOK_ROOT, "prose_quality")
+
+    def write(self, text: str) -> str:
+        path = os.path.join(self.tmp.name, "ch1-test.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def reading(self, text: str) -> dict:
+        _name, metrics, _dup, _bad = self.mod._file_metrics(self.write(text))
+        return {key: metrics[key] for key in ("sentences", "avg_sentence", "long_sentence_ratio")}
+
+    @staticmethod
+    def wrap(text: str, width: int = 30, *, at: str = r"(?<=[，。、])") -> str:
+        """`text` with a break inserted at each `at` boundary until the line is `width` wide.
+
+        A break goes where the manuscript's own wrap put one — after a clause mark in
+        Chinese prose, at a space in English — so the wrapped text carries every
+        character the one-line version does, minus the space a break consumes.
+        """
+        lines: list[str] = []
+        current = ""
+        for piece in re.split(at, text):
+            if not piece:
+                continue
+            if current and len(current) + len(piece) > width:
+                lines.append(current.rstrip())
+                current = piece.lstrip()
+            else:
+                current += piece
+        lines.append(current.rstrip())
+        return "# 标题\n\n" + "\n".join(lines)
+
+    def test_a_wrapped_paragraph_reads_as_the_one_line_version(self):
+        plain = self.reading("# 标题\n\n" + self.PARAGRAPH)
+        self.assertEqual(self.reading(self.wrap(self.PARAGRAPH)), plain)
+
+    def test_an_english_paragraph_keeps_its_space_across_the_break(self):
+        plain = self.reading("# 标题\n\n" + self.ENGLISH)
+        self.assertEqual(self.reading(self.wrap(self.ENGLISH, 20, at=r"(?<= )")), plain)
+
+    def test_a_wrapped_bullet_is_still_one_sentence(self):
+        bullet = "- 连接顺序在枚举阶段一次定下，" + "代价模型只读不改，索引选择按可用项排序，" * 3
+        plain = self.reading("# 标题\n\n" + bullet)
+        self.assertEqual(self.reading(self.wrap(bullet, 24)), plain)
 
 
 if __name__ == "__main__":

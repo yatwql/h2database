@@ -251,6 +251,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
 | `_mdtable.py` | Table column widths: shares weighted by the widest cell in each column, clamped to the band `style.json [quality]` declares, emitted as `<colgroup>` (off by default; `to_html` calls it). |
+| `_sentences.py` | Sentence reading: the boundary from the language pack, the prose reduction (`_mdutil.prose_line`), and the paragraph rejoin `prose_sentences()` applies before splitting — one reading for every gate that measures sentences. |
 | `_browser.py` | One place that launches the browser the renderers need. |
 | `_config.py` | Single source of truth for one book's layout and toolchain policy. |
 | `_config_schema.py` | The configuration registry: which key belongs to which file, and who reads it. |

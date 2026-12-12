@@ -498,18 +498,6 @@ def clause_re() -> re.Pattern[str]:
     return _marks_class(clause_marks())
 
 
-def sentence_split_re() -> re.Pattern[str]:
-    """Sentence boundary for the active language pack, whitespace included.
-
-    `sentence_re` splits on the mark alone, which leaves the following space at the head
-    of the next sentence; the prose audits split on mark plus space. Two readers of one
-    rule, so the second spelling lives here as well. The mark is matched by a lookbehind
-    and only the space is consumed, so `finditer`'s spans say where a sentence begins.
-    """
-    endings = re.escape(_conf().sentence_endings()) + r".!?"
-    return re.compile(rf"(?<=[{endings}])\s*")
-
-
 def strip_fences(text: str) -> str:
     """The text with every fenced block removed, for prose measurement.
 
@@ -545,65 +533,55 @@ INDENTED_CODE_RE = re.compile(r"^(?: {4,}|\t)")
 LIST_OR_QUOTE_RE = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>)")
 
 
-def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
-    """The text reduced to prose paragraphs, for sentence-level measurement.
+def prose_line(line: str, *, keep_blockquotes: bool = True) -> str | None:
+    """One line as prose, `""` for a paragraph break, None where the line is layout.
 
     A sentence counter that reads table rows, headings, figure captions or HTML comments
     is measuring the layout, not the writing: a version-change table with 45 rows reports
     as dozens of "sentences", and one glued heading adds a long one for free. Those lines
     stay in the file (they are read as a table, a heading or a caption, never as a
-    sentence), so they are removed here before anything is split.
+    sentence), so they are dropped here before anything is split.
+    """
+    if not line.strip():
+        return ""
+    # an indented line is a code block in Markdown, not prose: an ASCII diagram ladder
+    # drawn at 20 spaces of indent is measured as a sentence otherwise
+    if INDENTED_CODE_RE.match(line) and not LIST_OR_QUOTE_RE.match(line):
+        return None
+    if HEADING_PREFIX_RE.match(line) or TABLE_PREFIX_RE.match(line):
+        return None
+    if line.lstrip().startswith("<!--") or line.lstrip().startswith("-->"):
+        return None
+    # a line that is only an image or only a label is not a sentence: glued to the
+    # paragraph below it, the label becomes part of that paragraph's first sentence
+    if IMAGE_ONLY_RE.match(line.strip()) or LABEL_ONLY_RE.match(line.strip()):
+        return None
+    if figure_shapes()["caption"].match(line.strip()):
+        return None
+    if not keep_blockquotes and line.lstrip().startswith(">"):
+        return None
+    return line
+
+
+def prose_only(text: str, *, keep_blockquotes: bool = True) -> str:
+    """The text reduced to prose paragraphs, one entry per physical line.
+
+    `_prose_line` decides what is prose; this reader keeps the manuscript's line breaks,
+    because its callers count them (`lines`, `paragraphs`, `bullet_ratio`). A reader that
+    measures sentences wants `prose_sentences`, which puts a wrapped line back on the
+    line above it first.
     """
     out: list[str] = []
     for line in strip_fences(text).split("\n"):
-        if not line.strip():
-            out.append("")
-            continue
-        # an indented line is a code block in Markdown, not prose: an ASCII diagram ladder
-        # drawn at 20 spaces of indent is measured as a sentence otherwise
-        if INDENTED_CODE_RE.match(line) and not LIST_OR_QUOTE_RE.match(line):
-            continue
-        if HEADING_PREFIX_RE.match(line) or TABLE_PREFIX_RE.match(line):
-            continue
-        if line.lstrip().startswith("<!--") or line.lstrip().startswith("-->"):
-            continue
-        # a line that is only an image or only a label is not a sentence: glued to the
-        # paragraph below it, the label becomes part of that paragraph's first sentence
-        if IMAGE_ONLY_RE.match(line.strip()) or LABEL_ONLY_RE.match(line.strip()):
-            continue
-        if figure_shapes()["caption"].match(line.strip()):
-            continue
-        if not keep_blockquotes and line.lstrip().startswith(">"):
+        piece = prose_line(line, keep_blockquotes=keep_blockquotes)
+        if piece is None:
             continue
         # a list item or a blockquote line is its own unit: its soft line break is a
         # boundary, and without a terminator a whole bullet run reads as one sentence
-        if LIST_OR_QUOTE_RE.match(line) and not closes_line(line):
-            line = line.rstrip() + _conf().sentence_endings()[0]
-        out.append(line)
+        if piece and LIST_OR_QUOTE_RE.match(piece) and not closes_line(piece):
+            piece = piece.rstrip() + _conf().sentence_endings()[0]
+        out.append(piece)
     return "\n".join(out)
-
-
-def split_sentences(text: str) -> list[str]:
-    """Split `text` into sentences, never inside an inline code span.
-
-    A dotted name inside a code span carries dots that are not sentence ends; splitting
-    there invents a boundary inside a name and shortens both halves. Code spans are masked
-    at equal length before the split, so the returned sentences are slices of the original
-    text and their lengths are unchanged.
-
-    The boundaries are read with `finditer` and the sentences sliced by their spans: the
-    separator swallows the whitespace after the mark, so a cursor advanced by the split
-    piece's length loses that whitespace once per sentence and every sentence after the
-    first is read from one length further left than it is.
-    """
-    masked = INLINE_CODE_RE.sub(lambda m: "＃" * len(m.group(0)), text)
-    out: list[str] = []
-    start = 0
-    for boundary in sentence_split_re().finditer(masked):
-        out.append(text[start : boundary.start()])
-        start = boundary.end()
-    out.append(text[start:])
-    return out
 
 
 def table_row(line: str) -> bool:

@@ -331,7 +331,7 @@ class ProseShapeTest(unittest.TestCase):
         self.assertIn("正文。", prose)
 
     def test_a_sentence_split_keeps_no_leading_space(self):
-        parts = self.mdutil.sentence_split_re().split("第一句。 第二句！")
+        parts = importlib.import_module("lib._sentences").sentence_split_re().split("第一句。 第二句！")
         self.assertEqual([part.strip() for part in parts if part.strip()], ["第一句。", "第二句！"])
 
 
@@ -344,32 +344,32 @@ class SplitSentencesTest(unittest.TestCase):
     """
 
     def setUp(self):
-        self.mdutil = importlib.import_module("lib._mdutil")
+        self.sentences = importlib.import_module("lib._sentences")
 
     def test_consecutive_sentences_each_come_back_whole(self):
-        self.assertEqual(self.mdutil.split_sentences("甲。乙。丙。"), ["甲。", "乙。", "丙。", ""])
+        self.assertEqual(self.sentences.split_sentences("甲。乙。丙。"), ["甲。", "乙。", "丙。", ""])
 
     def test_a_space_after_the_mark_does_not_shift_the_next_sentence(self):
-        self.assertEqual(self.mdutil.split_sentences("第一句。 第二句。"), ["第一句。", "第二句。", ""])
+        self.assertEqual(self.sentences.split_sentences("第一句。 第二句。"), ["第一句。", "第二句。", ""])
 
     def test_several_spaces_after_the_mark_shift_nothing_either(self):
-        self.assertEqual(self.mdutil.split_sentences("甲。  乙。"), ["甲。", "乙。", ""])
+        self.assertEqual(self.sentences.split_sentences("甲。  乙。"), ["甲。", "乙。", ""])
 
     def test_a_line_break_after_the_mark_is_a_boundary_too(self):
-        self.assertEqual(self.mdutil.split_sentences("甲。\n\n乙。"), ["甲。", "乙。", ""])
+        self.assertEqual(self.sentences.split_sentences("甲。\n\n乙。"), ["甲。", "乙。", ""])
 
     def test_chinese_and_latin_sentences_split_the_same_way(self):
         self.assertEqual(
-            self.mdutil.split_sentences("它叫 Page。A page is 1 KB! 再看这句？"),
+            self.sentences.split_sentences("它叫 Page。A page is 1 KB! 再看这句？"),
             ["它叫 Page。", "A page is 1 KB!", "再看这句？", ""],
         )
 
     def test_a_text_without_a_terminator_is_one_sentence(self):
-        self.assertEqual(self.mdutil.split_sentences("没有句末符号的一句"), ["没有句末符号的一句"])
+        self.assertEqual(self.sentences.split_sentences("没有句末符号的一句"), ["没有句末符号的一句"])
 
     def test_a_dot_inside_a_code_span_is_not_a_boundary(self):
         self.assertEqual(
-            self.mdutil.split_sentences("看 `foo.bar` 这个名字。下一句。"),
+            self.sentences.split_sentences("看 `foo.bar` 这个名字。下一句。"),
             ["看 `foo.bar` 这个名字。", "下一句。", ""],
         )
 

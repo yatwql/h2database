@@ -19,7 +19,7 @@ import os
 import re
 import zipfile
 
-from lib import _fsutil, _mdutil, pdf_layout
+from lib import _fsutil, _mdutil, _sentences, pdf_layout
 from lib._lazy import config as _config
 
 FENCE_RE = re.compile(r"^\s*`{3}(\w*)")
@@ -512,7 +512,7 @@ def html(path: str) -> dict:
 def _prose_shape(lines: list[str], mask: list[bool], prose_index: list[int]) -> dict:
     """Paragraphs and sentences, the two units a reader's eye measures."""
     prose_text = "\n".join(lines[i] for i in prose_index)
-    sentences = [part for part in _mdutil.sentence_split_re().split(prose_text) if part.strip()]
+    sentences = [part for part in _sentences.sentence_split_re().split(prose_text) if part.strip()]
     paragraphs: list[str] = []
     buffer: list[str] = []
     for index, raw in enumerate(lines):

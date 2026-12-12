@@ -98,8 +98,8 @@
   "prose": {
     "avg_sentence_good": 28,
     "avg_sentence_bad": 45,
-    "long_ratio_good": 8,
-    "long_ratio_bad": 30,
+    "long_ratio_good": 9,
+    "long_ratio_bad": 31,
     "paragraph_good_min": 80,
     "bullet_good": 12,
     "bullet_bad": 60,

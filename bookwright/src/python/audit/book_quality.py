@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, write_checks
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences, write_checks
 
 # The growth ratchet's file. `base.json [baselines]` does not name it, so `path_for`
 # resolves it to `<book>/baselines/chapter-lines.json`.
@@ -112,17 +112,17 @@ def long_line_chars() -> int:
         return LONG_LINE_CHARS
 
 
-def _sentences(text: str) -> list[str]:
+def _measured_sentences(text: str) -> list[str]:
     """The sentences of the running prose, for the average-length reading.
 
-    Read through `_mdutil.prose_only`, the toolchain's one reader of "what is a sentence
-    here": a fenced block, a table row, a caption, a heading and a four-space indented
-    code block are layout, not writing. Passing them through measured the drawings as
-    prose — an ASCII diagram drawn at four spaces of indent counted as one 1750-character
-    sentence, and 178 such blocks carried 11% of the sentence pool.
+    Read through `_mdutil.prose_sentences`, the toolchain's one reader of "what is a
+    sentence here": a fenced block, a table row, a caption, a heading and a four-space
+    indented code block are layout, not writing, and a line the author wrapped is one
+    sentence with the line it was wrapped from. Passing them through measured the
+    drawings as prose — an ASCII diagram drawn at four spaces of indent counted as one
+    1750-character sentence, and 178 such blocks carried 11% of the sentence pool.
     """
-    prose = _mdutil.prose_only(text)
-    return [s.strip() for s in _mdutil.sentence_split_re().split(prose) if len(s.strip()) > 8]
+    return _sentences.prose_sentences(text, min_chars=8)
 
 
 def _avg_sentence_limit(_quality: dict) -> float:
@@ -172,7 +172,7 @@ def measure() -> dict:
         # sentence a reader parses left to right, and counting them would push a book to
         # wrap tables to satisfy a rule about paragraphs.
         prose_lines += [line for line in text.split("\n") if _prose_for_long_lines(line)]
-        file_sentences = _sentences(text)
+        file_sentences = _measured_sentences(text)
         sentences += file_sentences
         for sentence in file_sentences:
             key = _mdutil.TERM_KEY_RE.sub("", sentence)[:40]
