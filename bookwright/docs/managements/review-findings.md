@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 1 项：**rf-186** 暂不排期（缺 java 与 epubcheck）。「登记」一表只留拆分方向，不阻塞。
+待处理 0 项（H1–H3 三张表都空）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,7 +35,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
 
@@ -61,6 +60,7 @@
 
 | # | 问题 | 修复方向 | 证据 |
 | --- | --- | --- | --- |
+| rf-186 | **EPUB 阅读侧判据在本机从未执行**：`deliver` 后没有 `dist/epubcheck.json`，日志里也没有 `[skip]` 行 | 保持「工具可选、缺失不判红」，只把级别写成条件式；本机装上 `java` 与 `EPUBCHECK_JAR`（或 `scripts/bootstrap.sh --with-epubcheck`）后 `deliver` 产出该摘要 | 已核销（决定：环境依赖）· `make.py:265` 把 `epub_check` 归在 `deliver` 组，而 `p1` 不跑 `deliver`，所以日志里没有 `[skip]` 只说明这次没跑到那一步，不是跳过没被记录；`render/epubcheck.py` 缺工具时打印 `[skip] epubcheck 未安装…` 并以 0 退出（工具可选，缺失不判红）。`testplan.md` §2.2 该行级别改成条件式；CI 已装（`.github/workflows/bookwright.yml` 的 slow job），本机仍缺 java 与 jar |
 | rf-371 | **归档被写成「发布时整表迁移」，与「开发中随时归档已完成内容」的正常流程相反**：`docs/archive/README.md` 与 `core/docs_archive.py` 的模块说明、`--version` 帮助都是发布口径；更硬的一条是 `--version` 必填——任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节，按项迁只能手工 | 帮助与文档改成「已完成内容可随时迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时把剩余整段迁出」；`core/docs_archive.py` 补 topics-only 形状；补用例钉住开发中归档被接受、且 topics-only 不动活台账 | 已修复／已核销 · `core/docs_archive.py` 的 `ArchivePlan.cut_ledgers`／`build_plan(..., cut_ledgers=False)` 是 topics-only 形状：只给 `--topic` 时迁迭代目录并刷新索引，三段台账步骤整段跳过，版本目录取 `current_version()`（`_config.tool_version()` 去 `-dev`，`0.9-dev` → `0.9`）；`--version` 单独仍是整版归档，`--version 0.9 --dry-run` 的动作清单与改前逐字相同。用例 `test_core_docs_archive.DocsArchiveInFlightTest` 六条：`test_archiving_the_in_development_version_is_accepted`（`0.9-dev` → `v0.9`，归档头写 `> 涵盖版本：0.9`，未带版本号的 `## 已修复`／`## 已完成` 节按 `_cut_section()` 迁出）、`test_a_topics_only_run_leaves_the_live_ledgers_alone`（三份台账逐字不变）、`test_a_topics_only_plan_names_only_the_iteration_directory`（dry-run 动作里没有台账步骤）、`test_the_cli_archives_topics_without_a_version`、`test_the_cli_needs_a_version_or_a_topic`、`test_the_current_version_drops_the_development_suffix`；`test_audit_doc_archive.ArchiveGateTest.test_an_unreleased_version_with_a_filed_iteration_is_green` 钉住「未发布版本的归档目录 + 活文档仍写开发段」是绿的 |
 | rf-372 | **手册里的阈值是手写的数字，没有判据与配置比对**：`docs/manuals/how-to-config.md` 把 `[toolchain]` 的阈值写成散文里的一个数，真正的取值在 `data/config/base.json`；一次全局的 `0.9`→`0.9-dev` 替换吃掉了两处（`epub_size_ratio` 记成 `0.9-dev5`、`layout_body_min_ratio` 记成 `0.9-dev`，实际是 `0.85` 与 `0.8`），全部门禁仍绿——读者按手册的数字判断「体积不得低于基线的多少」会算错，再错一次也不会有人发现 | 补一条判据：手册阈值表里写出数值的键与配置解析出的值逐键比对，不一致判红并点名两侧；文字里没写数值的键跳过，不要求手册写出每一个默认值 | 已修复／已核销 · `audit/doc_drift.py` 的 `check_manual_values`（kind `VALUE`）比对手册写出的数值与配置，读法与跳过规则在 `lib/_docvalues.py`（`doc_drift` 已 952 行，机器另置一处以免越 1000 行源码预算；不新增 `make.py` 步骤、不改门禁级别）：值写在表格的值列（整格只有代码字体数字，与键列按位置配对）或 `（默认 N）` 括号里，其余数字一律跳过（不带数值、公式操作数、带单位、区间、约数）；打包缺省与书的生效值各算一侧，手册明写「默认」时允许等于打包缺省。`0.9-dev5`／`0.9-dev` 按前导数字读成 0.9 并与 0.85／0.8 判红。用例 `test_audit_doc_drift.ManualValueTest`（13 条），其中 `test_the_epub_ratio_a_version_sweep_corrupted_is_reported` 断言 `key=epub_size_ratio doc=0.9 config=0.85`、`test_the_layout_ratio_a_version_sweep_corrupted_is_reported` 断言 `key=layout_body_min_ratio doc=0.9 config=0.8`；`test_the_repository_manuals_match_the_configuration` 钉住当前手册无漂移 |
 | rf-370 | 覆盖率门禁会自我嵌套：非 `--staged` 时可能真的起第二套整套量测 | 入口拒绝嵌套，用例不依赖检出的 git 状态 | 已修复／已核销 · `check_runner.run()` 在 `COVERAGE_RUN` 已置位时不加 `cover-changed` 步（该变量由 `coverage` 写进它启动的进程；判据须落在这里——放进 `_coverage.coverage()` 会让每一次 `cover --changed` 自己的套件里 14 条量测用例失败）；`test_check_runner_branches.py` 三个类把 `covers_source` 置假，两处各有用例钉住 |
