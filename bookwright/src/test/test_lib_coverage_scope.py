@@ -16,7 +16,6 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-import _fixture
 from _make_cases import _coverage, _proc, completed
 
 TAGS = ("layer:lib", "tier:fast")
@@ -27,15 +26,15 @@ class ScopeTest(unittest.TestCase):
 
     def setUp(self):
         # read the roots the module itself will read: a neighbouring case that switches
-        # books leaves the active config somewhere else, and this case is not about that
+        # books moves the active config, and this case is not about that
         root = _coverage._changes.repo_root()
         tools = os.path.relpath(_coverage.TOOLS_DIR, root).replace(os.sep, "/")
         self.source = tools + "/"
         self.checkout = os.path.dirname(os.path.dirname(tools))
         self.path = os.path.join(_coverage.TOOLS_DIR, "lib", "_num.py")
-        # the key the module spells for that file: the rule under test, not a literal
-        self.key = os.path.relpath(self.path, _coverage._config.TOOLCHAIN_ROOT).replace(os.sep, "/")
-        self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
+        self.key = _coverage.source_key(self.path)
+        # the spelling itself, checked without repeating the expression under test
+        self.assertTrue(self.key.endswith("src/python/lib/_num.py"))
 
     def changed(self, *paths):
         """The change set as git would report it: pushed range first, then the tree."""
