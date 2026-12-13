@@ -32,8 +32,8 @@
       "bytes": 6542946
     },
     "h2-source-code-analysis.epub": {
-      "sha256": "a2315d7fe7ce87fe50cec365be90dee2b8c4e58215f610ec9a7c03dd35843e05",
-      "bytes": 754015
+      "sha256": "c2bb381218b8cc6029878351ccec211f96d7feac70c44c059cce18d7c742a011",
+      "bytes": 754016
     },
     "h2-source-code-analysis.html": {
       "sha256": "accd494c43dcb11065f434fb5ee7a338ce359fc9be605575db86724cb580c227",
@@ -44,13 +44,13 @@
       "bytes": 2642766
     },
     "h2-source-code-analysis.pdf": {
-      "sha256": "16cf3c082dd56a988ac44ac0ac134fa494dfad9a9ae4b7ab546541d5fb282136",
+      "sha256": "846639274ee52716c80929cd8cad3de314c3d1342b6850fd81c351d42f3eea48",
       "bytes": 6966591
     }
   },
   "totals": {
     "files": 5,
-    "bytes": 19973633,
+    "bytes": 19973634,
     "lines": 0
   },
   "kind": "artifacts",
