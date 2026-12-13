@@ -4,12 +4,13 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 371`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-370，
+> **编号源**：`rf-next = 373`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-372，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
-一部分落地，余下仍开放）、`已修复`（当前版本，发布时整节归档）、`归档`（`docs/archive/`
-下的历史台账）。不写「已解决」「已处理」「已完成」等同义词，换词就等于换状态，台账会分不清。
+一部分落地，余下仍开放）、`已修复`（当前版本，已修复的行可随时迁入当前版本目录）、`归档`（`docs/archive/`
+下的历史台账）。已修复的行**随时**可迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时再把剩下的
+整段快照一并迁出。不写「已解决」「已处理」「已完成」等同义词，换词就等于换状态，台账会分不清。
 `进行中` 有义务：状态栏各用一句说清**已落地的是什么**与**仍开的是什么**，两句缺一句就等于没标状态。
 
 ---
@@ -19,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-在办 0 项；**rf-186** 暂不排期（缺 java 与 epubcheck）。「登记」一表只留拆分方向，不阻塞。
+待处理 3 项：**rf-371**、**rf-372** 待开工，**rf-186** 暂不排期（缺 java 与 epubcheck）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -27,6 +28,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-371 | **归档被文档写成「发布时整表迁移」，与「开发中随时归档已完成内容」的正常流程相反**：`docs/archive/README.md` 说这里是**已发布版本**的台账、`archived_plan.*.md` 是「发布时的计划快照」，`plan.md` 与 `review-findings.md` 的状态词也说「发布时随快照归档」「发布后整表移入归档」「发布时整节归档」，`core/docs_archive.py` 的模块说明与 `--version` 帮助同样是发布口径；而正常流程是开发中就把已完成的行／节迁进当前版本目录（`0.9-dev` → `docs/archive/v0.9/`）。工具本身已支持：`heading_version()` 去掉 `-dev`、`_cut_section()` 归档未带版本号的 `## …` 节，`doc_archive` 只要求**已发布**的版本不再是活节，从不要求归档版本已发布；缺的是钉住它的用例——`core/docs_archive.py` 的 `-dev` 路径没有一条用例走过 | 文档与帮助文本改成「已完成内容可随时迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时把剩余整段快照一并迁出」；补回归用例钉住开发中归档被 `doc_archive` 与 `core/docs_archive.py` 接受；**不得**要求归档版本已发布 | `docs/archive/README.md` 的「已发布版本」与「发布时的计划快照」两处、用法块里的 `books/src/python/core/docs_archive.py` 并不存在（实际是 `src/python/core/docs_archive.py`）；`src/python/core/docs_archive.py:2` 与 `:360` 是发布口径（只改文字，不改代码）；同文件 `:94-99` 的 `heading_version()` 做 `removesuffix("-dev")`，`:102-125` 的 `_cut_section()` 注释写着 「an archive taken while the version is in flight」；`src/python/audit/doc_archive.py:45` 写明只有已发布的版本必须离开活文档，`src/test/test_audit_doc_archive.py:114` 钉住了这一侧，`core/docs_archive.py` 的 `-dev` 路径没有用例 | 待处理 |
+| rf-372 | **手册里的阈值是手写的数字，没有判据与配置比对**：`docs/manuals/how-to-config.md` 把 `[toolchain]` 的阈值写成散文里的一个数，真正的取值在 `data/config/base.json`；一次全局的 `0.9`→`0.9-dev` 替换吃掉了两处（`epub_size_ratio` 记成 `0.9-dev5`、`layout_body_min_ratio` 记成 `0.9-dev`，实际是 `0.85` 与 `0.8`），全部门禁仍绿——读者按手册的数字判断「体积不得低于基线的多少」会算错，再错一次也不会有人发现 | 补一条判据：手册阈值表里写出数值的键与 `data/config/base.json`（及 `src/python/lib/_defaults/` 的打包缺省）逐键比对，不一致判红并点名两侧；文字里没写数值的键跳过，不要求手册写出每一个默认值 | `audit/doc_drift.py` 只查手册是否**提到**了每个键（`check_style_keys`／`check_layout_keys`）与是否引用了不存在的路径、配置键、级别，不读它写的数字；`check_threshold_keys` 只管 `testplan.md` 的判据表不得引用配置键；`audit/config_schema.py` 由 `lib/_defaults/` 生成登记行，比对的是键与代码读者，也不是手册里的数 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 

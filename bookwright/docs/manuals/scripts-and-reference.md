@@ -211,12 +211,12 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | 命令 | 内容 |
 | --- | --- |
 | `check` | 全部门禁（只读，不写产物；清单见本文 §8，登记一致性由 `gate_trace.py` 校验） |
-| `build` | `cover.py` → `merge.py` → `to_html.py` → `archive.py` |
+| `build` | 构建组（产物化）；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
 | `verify` | `check` 的语义别名 |
 | `test` | 单元套件；`--full` 加慢档，`--timings` 出耗时 |
 | `cover` | 覆盖率 + 棘轮（`--full` 连慢档一起量，按校验运行器的每步上限计时） |
 | `report` | 六维评分（`eval-score.sh` 的实现） |
-| `deliver` | `to_pdf`（内含 TOC 链接）+ `verify_pdf` + `to_epub` + `verify_epub` + `epub_check` + `archive_release` + `artifact_manifest` + `artifact_freshness` |
+| `deliver` | 交付组；成员见 `make.py` 的 `GROUPS`、次序见 `STEPS` |
 | `doctor` | 可选依赖与环境自检 |
 
 参数：`--only NAME[,NAME]`、`--skip NAME[,NAME]`、`--timings`、`--keep-going`、

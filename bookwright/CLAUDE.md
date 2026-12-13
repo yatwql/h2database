@@ -72,7 +72,8 @@
 
 提交与推送都不必自己选档：两个钩子都跑 `--mode auto`（提交时只看暂存区），按 diff 的类别（文档 / 书籍内容 / 配置 /
 测试 / 工具链 / 混合）挑那一档。手稿改动只跑内容门禁，不跑单元套件；改工具链代码才跑 p0，
-混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`，档位名与含义以 `testplan.md` §1.2 为准。
+混合或基础设施退回 p1。想指定档位时用 `scripts/check.sh <档位>`，档位名与每档跑哪些步骤以
+`src/python/check_runner.py` 的 `MODES` 表为准，什么时候选哪一档见 `docs/managements/testplan.md` §1.2。
 
 - **先量再跑**：`.venv/bin/python src/python/check_runner.py --estimate` 给出各档最近一次实测秒数，
   加一遍就是这一轮的预算。一轮只跑一个重活；同一 `HEAD`、干净工作区、窗口内已通过的档会被复用，

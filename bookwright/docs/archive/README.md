@@ -1,14 +1,15 @@
 # 版本归档
 
-> 一版一个目录：`v<major>.<minor>/`，如 `v0.1/`。这里是**已发布版本**的台账与**已完成**
-> 迭代设计的唯一存放处；主文档只留当前开发段与索引。
+> 一版一个目录：`v<major>.<minor>/`，如 `v0.1/`。这里是**已完成内容**的存放处：开发中随时可以把
+> 已完成的行／节与迭代设计迁进当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时再把剩下的
+> 整段快照一并迁出；主文档只留当前开发段与索引。
 
 ## 目录内容
 
 ```text
 v0.1/
   archived_changelog.0.1.md        # 该版本的变更段（从 changelog.md 迁出）
-  archived_plan.0.1.md             # 发布时的计划快照
+  archived_plan.0.1.md             # 该版本的计划（迁移那一刻 plan.md 的快照）
   archived_review-findings.0.1.md  # 该版本「已修复」表（从台账迁出）
   <迭代主题>/                       # 已完成的迭代设计，整目录移入
     design.md
@@ -24,13 +25,18 @@ v0.1/
 1. 每份归档文件头部有两行自述：`> 涵盖版本：X.Y` 与 `> 归档时间：YYYY-MM-DD`。
 2. 主文档 `changelog.md`、`plan.md`、`review-findings.md` 各有一个 `## 归档` 小节，逐版一行，
    只链接**本账本自己**在该版本目录里的归档文件（不交叉链接另外两本），链接必须能打开。
-3. 已归档的版本不得再以 `## [X.Y]` 或「本版本已修复（X.Y）」形式留在主文档。
+3. 已发布的版本不得再以 `## [X.Y]` 或「本版本已修复（X.Y）」形式留在主文档；开发中的版本目录可以
+   先有，它的开发段留到发布时才迁出。
 4. 迭代目录名一律小写连字符语义名，不含 `plan-N`、`rf-N` 等追踪编号。
-5. 布局由 `audit/doc_archive.py` 机检（`make.py check` 的一步），空归档视为通过。
+5. 布局由 `audit/doc_archive.py` 机检（`make.py check` 的一步），空归档视为通过；它没有「归档版本
+   必须已发布」这类判据，也不要加。
 
 ## 用法
 
 ```bash
-python books/src/python/core/docs_archive.py --version 0.1 --dry-run          # 先看动作
-python books/src/python/core/docs_archive.py --version 0.1 --topic <迭代目录>  # 再执行
+python bookwright/src/python/core/docs_archive.py --version 0.1 --dry-run          # 先看动作
+python bookwright/src/python/core/docs_archive.py --version 0.1 --topic <迭代目录>  # 再执行
 ```
+
+开发中归档当前版本用同一条命令：`--version` 给活文档里的那个版本号（`0.9-dev` 给 `0.9`），
+已完成的行／节当下迁出，剩下的整段留到发布时再搬。

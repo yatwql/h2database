@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **一条事实只留一处**：档位→步骤、`deliver` 的步骤、章末必备段落三件事各归代码那一处（`check_runner.MODES`、`make.py` 的 `GROUPS`／`STEPS`、书的 `[sections] per_chapter` 与 `audit/exercises.py` 的先后判定），`testplan.md`、`technical.md`、`requirements.md`、`CLAUDE.md`、`content-standard.md` 与手册里复述的清单改成引用。顺带修掉三处让人做错事的说法：`technical.md` 的档位表把 `docs` 档写成「文档/手稿/配置」一档、手册把「补链接」当成交付的一个步骤（它写在 `to_pdf` 里）、`technical.md` 的 `GROUPS` 少了 `print` 组；`content-standard.md` 说章末必备段落「不编号」，与判据相反（`exercises.py` 按 `N.x` 锚定）——改成「编号接着本章小节序号续排」。归档口径按「已完成内容可随时迁入当前版本目录，发布时再把剩余整段迁出」重写（`docs/archive/README.md` 与两份台账的状态词）；归档的回归用例仍未补，留在 `review-findings.md` 的 H1 表。
+
 - **基线陈旧可见**：`manuscript/baselines.py --measure` 只读地标出哪些记录早于手稿或自己门禁的最近改动，表下逐条点名；`--json` 同步。
 
 - **测试用例不再被继承重跑**：`repair_boxes` 套件的夹具抽成没有用例的基类，那 12 条端到端用例由跑 3 遍降为 1 遍（48 → 24 条：那 12 条由跑 3 遍降为 1 遍）。

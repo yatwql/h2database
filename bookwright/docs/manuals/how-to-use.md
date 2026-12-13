@@ -57,7 +57,7 @@
 
 1. 写手稿文件，放进 `bookwright/books/<书标识>/manuscript/`。
 2. 在 `bookwright/books/<书标识>/meta/book.toml` 的 `[chapters] files` 里登记顺序；章节清单决定了合并顺序。
-3. 章末补齐五段：本章导读、本章小结、常见误区、延伸思考、延展阅读，顺序固定。常见误区每章 1–3 条「误区 + 为什么」，每条带坐标；延伸思考每章至少 3 题，每题要有提示行与带锚点的回顾行。
+3. 章末必备段落按 `[sections] per_chapter` 声明补齐：要哪几段看该声明，每段叫什么由语言包的 `sections` 表给（语言包在哪见 `how-to-write.md` §7），先后与每章题数下限由 `audit/exercises.py` 判；写法同在 §7。
 4. 如果这一章负责新的源码包，在 `[chapters.packages]` 里登记归属，避免与别的章重复描述。
 5. 跑一遍：
 
@@ -82,7 +82,7 @@
    python bookwright/src/python/make.py deliver
    ```
 
-   顺序是固定的：渲染 PDF → 补印刷目录链接 → 校验 PDF → 生成 EPUB → 校验 EPUB。中间任一步失败会立刻停下。
+   这一步跑交付组：成员见 `make.py` 的 `GROUPS`、次序见 `STEPS`，它每跑完一步就打印一行 `ok 名称（耗时s）`。中间任一步失败会立刻停下。
 
 3. 到 `books/<书标识>/dist/` 取件：`<book>.pdf`、`<book>.epub`，以及可用于二次排版的 `<book>.md` 与 `<book>.html`。
 

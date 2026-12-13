@@ -17,14 +17,14 @@
 
 | 需求 | 设计回应 |
 | --- | --- |
-| 12 章节槽 + 2 附录文件、固定章末结构 | 章节清单由配置给出（阅读顺序与内容覆盖两张表各司其职）；章末五段（导读、小结、常见误区、延伸思考、延展阅读）由 `audit/structure.py`、`audit/editorial.py` 判定 |
+| 12 章节槽 + 2 附录文件、固定章末结构 | 章节清单由配置给出（阅读顺序与内容覆盖两张表各司其职）；章末必备段落由书的 `[sections] per_chapter` 声明，`audit/structure.py` 判齐备、`audit/exercises.py` 判先后；章首引导块（含「章节要点」引用块）由 `audit/editorial.py` 判 |
 | 图号、图注、图簇桥接 | 编号与形态由脚本判定；措辞由人或模型改写，改完仍需过脚本 |
 | 源码坐标可核对 | 手稿中的 `Class.method` 断言对到源码树，漂移进基线 |
 | 三种输出格式 | `render/` 三条独立管线，各有自己的校验器 |
 | 内容不得静默塌陷 | `audit/content_volume.py`：逐章体积与交付页数设下限 |
 | 可复现 | 渲染全链路确定性；构建幂等由 CI 比对哈希 |
 | 环境唯一 | 依赖全量 pin，入口拒绝非项目解释器 |
-| 分档检查 | `check_runner.py` 的模式表：按改动域选步骤，提交/发布档跑全集 |
+| 分档检查 | `check_runner.py` 的模式表：按改动域选步骤；每档跑哪些步骤以 `MODES` 表为准 |
 | 无过程痕迹 | `audit/traces.py` 扫描文档、注释、脚本、钩子与配置备注 |
 
 ## 2. 总体架构
@@ -40,7 +40,7 @@
             │  audit/*（只读）      │  render/merge
             ▼                      ▼
    books/<书标识>/baselines/*       dist/<book>.md ──► .html
-                                   ├──────► .pdf  (to_pdf → toc_links → verify)
+                                   ├──────► .pdf  (to_pdf，含 TOC 链接 → verify)
                                    └──────► .epub (to_epub → verify → archive)
 ```
 
@@ -602,12 +602,13 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 `make.py` 是唯一入口，持有步骤表：
 
 ```text
-STEPS  = [(名称, 脚本, 额外参数, 分组)]       # 分组 ∈ build | verify | deliver
-GROUPS = {build, verify, deliver, check, test, cover, report}
+STEPS  = [(名称, 脚本, 额外参数, 分组)]       # 分组 ∈ build | verify | deliver | print | report
+GROUPS = {build, verify, deliver, print, check, test, cover, report}
 ```
 
-- `check` = `verify` 全集；`build` 只产物化（`cover` → `merge` → `to_html` → `archive`）；
-  `deliver` 顺序固定：渲染 → 补链接 → 校验 → EPUB → 校验 → `archive_release`。
+- `check` = `verify` 全集；`build` 只产物化。`deliver` 与 `print` 两组有哪些成员、以什么次序跑，
+  成员见 `GROUPS`、次序见 `STEPS`（都在 `make.py` 里；`build`／`deliver`／`print` 的成员是手写的元组，
+  只加进 `STEPS` 的步骤跑不到；`verify` 的成员由 `STEPS` 的分组派生），本节不复述。
   两个归档步骤共用 `manuscript/archive.py`，把当天的手稿与产物存进 `data/archive/<书>/<日期>/`。
 - 命令行支持 `--only`、`--skip`、`--keep-going`、`--timings`；每一步结束都打印 `ok 名称（耗时s）`——调用方（TUI、CI、人）靠这一行知道步骤结束了，`--timings` 只是再加一行总计；失败时打印该步骤输出的末 30 行。
 - 入口先校验解释器：不是项目虚拟环境即拒绝执行（`BOOK_ALLOW_SYSTEM_PYTHON=1` 可临时放行，交付流程不使用）。
@@ -618,26 +619,22 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 `--config`：ruff 默认从工作目录找配置，而编排器在仓库根执行，不传就会静默回退到 ruff 的默认规则，
 让判据随安装的版本漂。
 
-| 模式 | 场景 | 步骤 |
-| --- | --- | --- |
-| `docs` | 只改文档/手稿/配置 | 改动文件 lint + 受影响门禁 |
-| `code` | 只改工具链源码 | 改动文件 lint + 受影响门禁 + 同名测试 |
-| `tests` | 只改测试 | 测试 lint + 改动测试 |
-| `quick` | 混合改动 | 上述并集 + 快档结构门禁；单步上限 300 秒 |
-| `p0` | 提交前 | lint + 快档门禁 + 全量快档测试 |
-| `p1` | 合并前 | lint + 全部门禁 + 测试 |
-| `p2` | 发布 | p1 + 慢档 + 顺序依赖 + 交付 |
+档位清单与每档的步骤集合同样只有一处：`check_runner.py` 的 `MODES` 表，`ALIASES` 表给它区别名
+（`fast`/`full`/`release` 是 `p0`/`p1`/`p2`，`d`/`m`/`cfg`/`c`/`t` 是各域档，`q` 是并集档 `quick`），本节不复述步骤清单。形状是两类：
+五个按改动域取范围的模式（`docs`、`manuscript`、`config`、`code`、`tests`）与一个并集档 `quick`，
+让本地只付这份 diff 能弄坏的那部分；三个交付档按提交、合并、发布排开，后一档涵盖前一档的步骤——
+`p0` 的 `fast-gates` 不单列进 `p1`，它那批快档门禁在 `p1` 的 `gates` 里。
 
 ```text
-  改动文件 ──path_scopes──► 域（docs/code/tests）──► 门禁 + 同名测试
+  改动文件 ──path_scopes──► 域（docs、manuscript、config、code、tests）──► 门禁 + 同名测试
                               │
-                   --mode ────┴──► 步骤序列（p0 快档 / p1 全集 / p2 + 慢档）
+                   --mode ────┴──► 步骤序列（p0 提交档 / p1 合并档 / p2 再加慢档与交付）
   分档只改「跑多少」，不改「怎么算过」
 ```
 
 领域与门禁的映射塌在一张表里：`path_scopes()` 给出「路径片段 → 域 → 门禁」，分类器与
 门禁选择从同一份数据派生（两张表会在目录搬迁时失配），路径片段由配置推导，不用字面量。
-`p0` 及以上的档位始终跑全集，分档只节省本地的等待时间，不改变通过标准。
+档位只改现在跑哪些步骤，不改每一步的判据；`p0`／`p1` 也不像域档那样被改动集收窄，跑什么只由 `MODES` 决定。
 
 ### 4.7 渠道层
 
@@ -679,7 +676,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | D-03 | 单一入口 + 步骤表 | 20 多个脚本的调用顺序不该靠记忆；步骤表让顺序与分组成为数据 |
 | D-04 | 手稿是唯一可编辑源，产物可再生 | 产物入版本库只会制造冲突；所有派生物都能重建 |
 | D-05 | 历史稿以只读快照存在 | 比对需求真实存在，但历史稿不该进入构建或被门禁扫描 |
-| D-06 | 分档只优化等待，不改变标准 | 提交与发布始终全集，本地分档不得成为漏检通道 |
+| D-06 | 分档只优化等待，不改变标准 | 档位只改跑哪些步骤，不改每一步的判据；交付档跑什么以 `MODES` 为准，不因改动集收窄 |
 | D-07 | 版式由一个阅读度量（每行 `em`）推导，屏幕与纸面同一规则 | 手填栏宽会让「屏幕宽、纸面溢出」同时成立；`em` 与字体、系统无关，换书只换一个入参 |
 | D-08 | 印刷版与标准版共用同一渲染器，差异只在 `print_profile` | 两套渲染路径会长出两套页框；差异收进一个只作用于 `@media print` 的样式模块，印刷版不再自带边距与缩放 |
 | D-09 | 压缩只由最后一个写入者做一次 | 每次重写 PDF 都会让已有压缩失效；顺序写进 `deliver` 步骤表，压缩挂在链尾 |
@@ -727,7 +724,7 @@ lint 的规则集只在书的 `pyproject.toml` 声明（`line-length`、`select`
 | 目标 | 做法 |
 | --- | --- |
 | 新增门禁 | 在 `audit/` 写脚本（docstring、`main(argv)`、`--json`）→ 进 `STEPS` 的 `verify` 组 → 在质量清单登记一行 |
-| 新增章节 | 写手稿文件 → 加入 `book.toml [chapters] files` → 补包归属 → 章末四段齐全 |
+| 新增章节 | 写手稿文件 → 加入 `book.toml [chapters] files` → 补包归属 → 章末必备段落按书声明补齐 |
 | 新增输出格式 | 在 `render/` 写生成器 + 独立校验器 → 进 `deliver` 组，校验排在生成之后 |
 | 新增语言 | 提供 `ingest/languages/<语言>.py` 适配器与 `data/language/<语种>.json` 资源 |
 | 新建一本同类书 | `core/scaffold.py` 生成目录骨架与配置，再把内容写进 `books/<书标识>/manuscript/` |

@@ -210,7 +210,8 @@
 
 ## 7. 引导块与章末段落的写法
 
-章节必须具备哪几段由 `content-standard.md` §5 定义；本节只讲这几段的文字怎么写。
+章节必须具备哪几段由书的 `book.toml [sections] per_chapter` 声明（下文说明谁定名字、谁判齐备）；
+本节只讲这几段的文字怎么写。
 每章开头有一个引导块，四行固定顺序（引用块，不是小节）：
 
 ```text
@@ -220,11 +221,15 @@
 > **术语参考**: ...
 ```
 
-与它不同，章末**必备段落**是固定小节：`book.toml [sections] per_chapter` 声明**要哪几段**
-（键名 `guide`/`summary`/`pitfalls`/`exercises`/`further`），每段叫什么由语言包 `sections` 决定——
-当前中文名是本章导读、本章小结、常见误区、延伸思考、延展阅读。两者不是同一组名字，也不能互相代替：
-引导块写给读者看，必备段落由 `structure.py` 按语言包里的名字判定存在。换语言只换语言包，
+与它不同，章末**必备段落**是固定小节，清单与名字都不在本节写：`book.toml [sections] per_chapter`
+声明**要哪几段**（写的是语言包 `sections` 的**键**，不是中文名），每段叫什么由语言包的 `sections`
+表决定。`structure.py` 按这份声明判每章齐备；`audit/exercises.py` 判「本章小结 → 延伸思考 →
+延展阅读」的先后与每章题数下限。两者不是同一组名字，也不能互相代替：引导块写给读者看，必备段落
+由这两道门禁判。换语言只换语言包（`data/language/<语种>.json`，打包默认在 `src/python/lib/_defaults/language/`），
 改段落集合只动 `per_chapter`。
+
+`> **章节要点**:` 是章首引导块里的一个引用块（`audit/editorial.py` 把它当 blockquote 数），
+不是必备段落的一节——它不进 `per_chapter`，也不必写成 `##` 小节。
 
 双章文件（如 ch1-2）两章各有独立的引导块与必备段落。
 

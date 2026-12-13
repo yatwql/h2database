@@ -21,7 +21,7 @@ python bookwright/src/python/make.py doctor     # 可选依赖检查（pandoc / 
 最终交付 PDF / EPUB 时：
 
 ```bash
-python bookwright/src/python/make.py deliver    # to_pdf（内含 TOC 链接）+ verify_pdf + to_epub + verify_epub + archive_release
+python bookwright/src/python/make.py deliver    # 逐步骤跑交付组；成员见 make.py 的 GROUPS、次序见 STEPS
 python bookwright/src/python/make.py print      # print_pdf（渲染 + 写回目录链接目标）+ verify_print（同一套 PDF 判据）
 ```
 
@@ -40,26 +40,29 @@ python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与�
 
 ## 1.2 交付分档
 
-同一套门禁按"什么时候跑"分三档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
-档位由 check_runner.py 的 `--mode` 给出（`fast`/`full`/`release` 是 `p0`/`p1`/`p2` 的
-alias），与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，级别决定某一项检查是否阻塞。
+同一套门禁按"什么时候跑"分档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
+**每档跑哪些步骤只写在 src/python/check_runner.py 的 `MODES` 表里**，`ALIASES` 表只给它起别名
+（映射见 `technical.md` §4.6）；本节记的是什么时候选它、怎么调用，不复述步骤清单——改档位就是改那一张表。
+档位与 §2.1 的**门禁级别**是两个轴：档位决定跑多少，级别决定某一项检查是否阻塞。
 
-| 档 | 触发 | 内容 | 本地命令 |
+| 档 | 触发 | 本地命令 |
+| --- | --- | --- |
+| `p0` | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | `scripts/check-fast.sh` |
+| `p1` | 合入 master / 发布前 | `scripts/check-full.sh` |
+| `p2` | 打版本标签 | `scripts/check-release.sh` |
+
+各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
+
+**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么：
+
+| 域 | 路径 | 档位（`--mode` 的取值） | 量级 |
 | --- | --- | --- | --- |
-| fast | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | ruff + 结构门禁 + 单元套件（~50s） | `scripts/check-fast.sh` |
-| full | 合入 master / 发布前 | 全部门禁（`make.py check --keep-going`） | `scripts/check-full.sh` |
-| release | 打版本标签 | p1 的全部 + 只跑 `tier_slow` 的用例（`tests` 已跑完其余，两段合起来是全集、不重复）+ 顺序依赖探测 + `make.py deliver` 出产物 | `scripts/check-release.sh` |
-
-**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。
-
-| 域 | 路径 | 档位 | 量级 |
-| --- | --- | --- | --- |
-| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | 提交档 p0 | ~50s |
-| 工具链测试 | `src/test/` | 测试档 | 秒级 |
-| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | 配置档 | 十秒级 |
-| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | 文档档 | 秒级 |
-| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | 书籍档 | 数十秒 |
-| 基础设施 | `.github/`、依赖清单 | 合并档 p1 | ~100s |
+| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `--mode p0` | ~50s |
+| 工具链测试 | `src/test/` | `--mode tests` | 秒级 |
+| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `--mode config` | 十秒级 |
+| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `--mode docs` | 秒级 |
+| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | `--mode manuscript` | 数十秒 |
+| 基础设施 | `.github/`、依赖清单 | `--mode p1` | ~100s |
 
 推送时由 `--mode auto` 按**变更类别**选档（`pre-push` 钩子调它），四类变更各自失败在不同处，
 所以控制不同：
@@ -341,7 +344,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-04 | 章间引用指向真实章节 | `crossrefs.py` |
 | FR-05 | 术语表覆盖高频术语并有章节指引 | `src/python/manuscript/glossary.py` |
 | FR-06 | 索引三档条目均指回真实章节 | `index_xrefs.py` |
-| FR-07 | 章末四段齐备且顺序固定 | `structure.py` |
+| FR-07 | 章末必备段落齐备（哪几段由书的 `[sections] per_chapter` 声明，叫什么由语言包给出；本章小结→延伸思考→延展阅读的先后由 `exercises.py` 判） | `structure.py`、`src/python/audit/exercises.py` |
 | FR-08 | 每章题量、难度、提示行、回顾锚点齐备 | `exercises.py` |
 | FR-09 | ASCII 图宽度、框线一致、无行尾空白 | `diagrams.py` |
 | FR-10 | 图注动宾起首、长度在区间、图簇有桥接句 | `captions.py`、`figure_clusters.py` |
@@ -361,7 +364,7 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | IR-12 | 已发布版本只在归档里：版本目录含三份台账、索引可打开、主文档不再留有已归档版本 | `src/python/audit/doc_archive.py` |
 | IR-13 | 多份手稿互不覆盖：状态、基线与产物名按版本分开，单版本行为不变 | `src/python/lib/_config.py` |
 | IR-14 | 分析语言由配置声明：新增语言＝适配器 + 注册表一行，后缀与坐标匹配取 `sources.suffixes` | `src/python/ingest/languages/__init__.py`、`src/test/test_languages.py` |
-| IR-03 | 分档不改判据，提交/发布跑全集 | `src/python/check_runner.py` |
+| IR-03 | 分档不改判据：只改现在跑哪些步骤，跑到的步骤用同一套判据，不因档位抽样或放宽 | `src/python/check_runner.py` |
 | IR-04 | 失败给出文件与行号，退出码非 0 即失败 | `script_contract.py` |
 | IR-05 | 检查与构建离线完成 | `src/test/_netguard.py`、`src/test/test_network_isolation.py` |
 | IR-06 | 三入口共享同一份动作与状态 | `src/test/test_llm.py`、`src/test/test_app_web.py` |
