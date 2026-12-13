@@ -144,7 +144,8 @@ def plan(
     # 則 0x5247), and a stray character has at most two such neighbours — so "exactly
     # one of them is a character the book uses and the text layer lacks" is a decision
     for char, number in sorted(list(surplus.items())):
-        if char in mapping:
+        # pass one already removed every mapped character from `surplus`
+        if char in mapping:  # pragma: no cover
             continue
         candidates = [
             chr(code)

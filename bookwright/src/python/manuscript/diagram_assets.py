@@ -105,7 +105,8 @@ def normalise(chapter: str, limit: int = 24) -> tuple[int, str]:
         block = lines[offset:fence]
         while block and not block[-1].strip():
             block.pop()
-        if not block:
+        # `offset` stops on a non-blank line, so the block can never be all blank
+        if not block:  # pragma: no cover
             continue
         # a table inside the block moves with it: the table belongs to the prose that
         # introduces it, and splitting the two is what kept these figures pictureless
@@ -353,7 +354,8 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     path = os.path.join(root or _config.MANUSCRIPT_DIR, chapter)
     try:
         text = _fsutil.read_text(path)
-    except OSError as exc:
+    # read_text turns its own OSError into a ToolError, so this handler cannot be reached
+    except OSError as exc:  # pragma: no cover
         return 2, f"error: cannot read {path}: {exc}"
     lines = text.split("\n")
     wanted = figure.strip()
@@ -369,7 +371,8 @@ def apply_figure(chapter: str, figure: str, root: str | None = None) -> tuple[in
     if at is None:
         return 2, f"error: {wanted} not found in {chapter}"
     found = _mdutil.figure_shapes()["caption"].match(lines[at].strip())
-    if found is None:  # the caption matched a moment ago; a rewrite between the two reads
+    # the line matched a moment ago, so only a concurrent rewrite could unmake it
+    if found is None:  # pragma: no cover
         return 2, f"error: {wanted} is not a caption line any more"
     fid, title = found.group(1), found.group(2)
     asset = f"assets/diagrams/fig-{fid}.svg"

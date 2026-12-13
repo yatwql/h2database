@@ -3,6 +3,12 @@
 
 Every channel funnels into these functions so behaviour stays identical
 regardless of how the toolchain is started.
+
+The snapshot actions take their arguments as keyword arguments of `run`, and every
+channel passes them the same way: `label` (the edition label; `""` means today),
+`force` (a label already in use is replaced; the old snapshot goes to the trash) and
+`suffix` (take `<label>-2` instead of replacing). `snapshot-delete` takes `label`
+only. The work itself is `core/snapshots.py`; this module renders it.
 """
 
 from __future__ import annotations
@@ -19,6 +25,8 @@ import threading
 import time
 
 from lib import _config, _llm, _log
+
+from core import snapshots
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -56,7 +64,17 @@ ACTIONS = {
     "content-audit": "内容自查：图号顺序、图注与图源、未被引用的图",
     "content-check": "内容门禁：本书 content 类全量（用当前合并稿）",
     "artifact-check": "产物判据：已生成的 PDF / EPUB / 印刷版",
+    "snapshot-list": "列出当前书的快照：单边／成对、是否同批、文件与字节",
+    "snapshot-manuscript": "冻结当前手稿为一个快照（<标签>-manuscript）",
+    "snapshot-artifacts": "冻结当前产物（dist）为一个快照（<标签>）",
+    "snapshot-pair": "成对冻结手稿与产物：互记关联、共享同一个批次",
+    "snapshot-delete": "把快照移进快照根下的 .trash（可找回，不删除）",
 }
+
+# Snapshot actions, split by whether they write: only a creation takes a label plus the
+# two name switches, which is what the CLI validates its flags against.
+SNAPSHOT_CREATE_ACTIONS = frozenset({"snapshot-manuscript", "snapshot-artifacts", "snapshot-pair"})
+SNAPSHOT_ACTIONS = frozenset({"snapshot-list", "snapshot-delete", *SNAPSHOT_CREATE_ACTIONS})
 
 
 # The book (and edition) the current run works on. Every child process reads it
@@ -223,14 +241,13 @@ def status() -> tuple[int, str]:
 
     stamp = source_stamp(str(versions["source"]), str(versions.get("source_digest") or ""))
     # the line already labels the column, so drop the stamp's own `source=` prefix
-    source = stamp.split("=", 1)[1] if stamp.startswith("source=") else (stamp or versions["source"])
+    source = (
+        stamp.split("=", 1)[1] if stamp.startswith("source=") else (stamp or versions["source"])
+    )
     lines = [
         f"app       : {_config.app_title()}",
         f"book      : {_config.TITLE or '(untitled)'} v{_config.VERSION}",
-        (
-            f"versions  : tool {versions['tool']}  "
-            f"source {source}  doc {versions['doc']}"
-        ),
+        (f"versions  : tool {versions['tool']}  source {source}  doc {versions['doc']}"),
         f"manuscript: {_config.MANUSCRIPT_DIR}",
         f"dist      : {_config.DIST_DIR}",
         f"chapters  : {len(_config.chapter_files())} file(s)",
@@ -437,6 +454,74 @@ def doctor() -> tuple[int, str]:
     return _make("doctor")
 
 
+# How a record reads in the CLI: `kind`/`holds` are the record's own words, the column
+# text is the channel's.
+HOLDS_TEXT = {"manuscript": "手稿", "artifacts": "产物"}
+BATCH_TEXT = {True: "同批", False: "不同批", None: "—"}
+
+
+def _shown_path(path: str) -> str:
+    """A path the way the rest of the tool prints them: relative to the tree."""
+    return os.path.relpath(path, _config.TOOLCHAIN_ROOT)
+
+
+def snapshot_list() -> tuple[int, str]:
+    """Every snapshot of the current book, with what each one is and how big."""
+    records = snapshots.list_snapshots()
+    if not records:
+        return 0, "这本书还没有快照\n"
+    rows = [("标签", "日期", "内容", "成对", "同批", "文件", "字节")]
+    for record in records:
+        rows.append(
+            (
+                record["label"],
+                record["date"] or "-",
+                HOLDS_TEXT.get(record["holds"], record["holds"]),
+                ", ".join(record["companions"]) or "单边",
+                BATCH_TEXT[record["batch_agrees"]],
+                str(record["files"]),
+                str(record["bytes"]),
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    return 0, "\n".join(lines) + "\n"
+
+
+def snapshot_create(
+    action: str, label: str = "", force: bool = False, suffix: bool = False
+) -> tuple[int, str]:
+    """Create one snapshot of the current book and report what was frozen.
+
+    `force` replaces a label already in use; `suffix` takes the next free number
+    instead. Neither asks a question: that is the interactive channel's step.
+    """
+    creator = {
+        "snapshot-manuscript": snapshots.create_manuscript,
+        "snapshot-artifacts": snapshots.create_artifacts,
+        "snapshot-pair": snapshots.create_pair,
+    }[action]
+    try:
+        records = creator(label=label, force=force, suffix=suffix)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    lines = [
+        f"快照已建立：{record['label']}（{HOLDS_TEXT.get(record['holds'], record['holds'])}，"
+        f"{record['files']} 个文件，{record['bytes']} 字节）"
+        for record in records
+    ]
+    return 0, "\n".join(lines) + "\n"
+
+
+def snapshot_delete(label: str = "") -> tuple[int, str]:
+    """Move one snapshot of the current book into the trash, and say where it went."""
+    try:
+        moved = snapshots.delete(label)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已移入回收站：{_shown_path(moved)}（可以手工移回来）\n"
+
+
 def settings_table() -> tuple[int, str]:
     """List the writable settings with their current values."""
     from core import settings as settings_module
@@ -463,6 +548,11 @@ DISPATCH = {
     "deliver": deliver,
     "deliver-all": deliver_all,
     "print": print_edition,
+    "snapshot-list": snapshot_list,
+    "snapshot-manuscript": lambda: snapshot_create("snapshot-manuscript"),
+    "snapshot-artifacts": lambda: snapshot_create("snapshot-artifacts"),
+    "snapshot-pair": lambda: snapshot_create("snapshot-pair"),
+    "snapshot-delete": snapshot_delete,
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
@@ -510,7 +600,29 @@ def _run_build_action(action: str, on_line) -> tuple[int, str]:
     return deliver(on_line)
 
 
+def _dispatch_snapshot(action: str, kwargs) -> tuple[int, str]:
+    """Route a snapshot action's `label`/`force`/`suffix` to the service.
+
+    The arguments are keyword arguments of `run` rather than of the action table, because
+    a channel that has no label to give (or asks for one itself) must be able to call the
+    same name and get the same refusal.
+    """
+    label = str(kwargs.get("label") or "")
+    if action == "snapshot-delete":
+        return snapshot_delete(label)
+    if action == "snapshot-list":
+        return snapshot_list()
+    return snapshot_create(
+        action, label=label, force=bool(kwargs.get("force")), suffix=bool(kwargs.get("suffix"))
+    )
+
+
 def _dispatch(action: str, **kwargs) -> tuple[int, str]:
+    if action in SNAPSHOT_ACTIONS:
+        LOG.info("action %s start (pid=%d, parent=%d)", action, os.getpid(), os.getppid())
+        code, text = _dispatch_snapshot(action, kwargs)
+        LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
+        return code, text
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
     if action in ("build", "check", "test", "deliver", "print"):
