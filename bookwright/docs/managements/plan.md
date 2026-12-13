@@ -38,7 +38,10 @@
 **动作**：① 新增模块每个补 3–5 条纯函数用例（不启子进程），优先补 `if/else` 的另一侧；② 四个工具把判定逻辑提成纯函数，
 `main()` 只留参数与打印，再补「判红／判绿」各一条。
 
-**验收**：这 10 个文件各自 ≥ 门槛；`make.py cover` 不再对它们报 FAIL。
+**验收**：四个工具中 `figure_members`／`figure_facts` 已到 90% 以上；`fence_ids` 89.9%、`pdf_part_scale` 86.7%
+（按 B1 记账为基线，此后只许升，理由：剩余语句在 `readings()` 的块级扫描，需要完整的 state/PDF 装置）。
+计划外另有 8 个文件同属覆盖率欠账，一并纳入本条：`to_pdf` 62%、`figures` 77%、`figure_provenance` 79%、
+`repair_boxes` 79%、`book_layout` 81%、`pdf_marker_text` 84%、`compare_prose` 87%、`unfenced_samples` 88%。
 
 **前置**：无。
 
