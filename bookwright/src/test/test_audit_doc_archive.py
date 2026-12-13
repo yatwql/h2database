@@ -70,7 +70,7 @@ class ArchiveGateTest(unittest.TestCase):
         for ledger in ledgers:
             text = f"# {ledger}\n"
             if header:
-                text += "> 涵盖版本：0.1\n> 归档时间：2026-11-22\n"
+                text += f"> 涵盖版本：{minor}\n> 归档时间：2026-11-22\n"
             with open(
                 os.path.join(directory, f"archived_{ledger}.{minor}.md"), "w", encoding="utf-8"
             ) as fh:
@@ -122,6 +122,26 @@ class ArchiveGateTest(unittest.TestCase):
         }
         for ledger, text in bodies.items():
             link = f"- [x](../archive/v0.1/archived_{ledger}.0.1.md)"
+            path = os.path.join(self.tmp, "managements", f"{ledger}.md")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text.replace("## 归档", f"## 归档\n{link}"))
+        self.assertEqual(self.mod.check(self.root, self.tmp), [])
+
+    def test_an_unreleased_version_with_a_filed_iteration_is_green(self):
+        # 0.9 还在写：它的三份台账已经随完成的迭代目录归档，活文档仍写开发段。
+        # 归档不要求版本已发布，这一侧与 released 那条一样不能变红。
+        self.archive("v0.9")
+        topic = os.path.join(self.root, "v0.9", "baseline-staleness")
+        os.makedirs(topic)
+        with open(os.path.join(topic, "design.md"), "w", encoding="utf-8") as fh:
+            fh.write("# 设计\n")
+        bodies = {
+            "changelog": CHANGELOG.replace("## [0.1] - 开发中（未发布）", "## [0.9-dev]"),
+            "plan": PLAN + "## 归档\n",
+            "review-findings": RF.replace("### 本版本已修复（0.1）", "### 已修复"),
+        }
+        for ledger, text in bodies.items():
+            link = f"- [x](../archive/v0.9/archived_{ledger}.0.9.md)"
             path = os.path.join(self.tmp, "managements", f"{ledger}.md")
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(text.replace("## 归档", f"## 归档\n{link}"))

@@ -26,7 +26,6 @@ CHANGELOG = """# 变更日志
 - 第一件事
 ## 归档
 """
-
 PLAN = """# 实施与维护计划
 ## 概述
 在办 1 项。
@@ -49,14 +48,86 @@ RF = """# 自我审查问题记录
 ## 归档
 """
 
+# The live documents while the version is still being written: the changelog heading
+# carries `-dev`, and the two ledgers name no version at all yet.
+DEV_CHANGELOG = """# 变更日志
+> 版本：v0.9-dev
+---
+## [0.9-dev]
+### 变更
+- 开发中的第一件事
+## 归档
+"""
 
-def write_docs(root: str) -> None:
+DEV_PLAN = """# 实施与维护计划
+## 概述
+在办 1 项。
+## 已完成
+| 迭代目录 | 结论出处 |
+| --- | --- |
+| `docs/plan/demo`（**plan-1**） | 某结论 |
+## 归档
+"""
+
+DEV_RF = """# 自我审查问题记录
+## 当前待处理问题
+| # | 问题 |
+| --- | --- |
+## 已修复
+| # | 问题 | 修复 |
+| --- | --- | --- |
+| rf-1 | 某问题 | 某修复 |
+## 归档
+"""
+
+
+def write_docs(
+    root: str, changelog: str = CHANGELOG, plan: str = PLAN, review_findings: str = RF
+) -> None:
     """A miniature docs tree with the three live ledgers."""
     os.makedirs(os.path.join(root, "managements"), exist_ok=True)
     os.makedirs(os.path.join(root, "archive"), exist_ok=True)
-    for name, text in (("changelog", CHANGELOG), ("plan", PLAN), ("review-findings", RF)):
+    for name, text in (
+        ("changelog", changelog),
+        ("plan", plan),
+        ("review-findings", review_findings),
+    ):
         with open(os.path.join(root, "managements", f"{name}.md"), "w", encoding="utf-8") as fh:
             fh.write(text)
+
+
+def live_ledger(root: str, name: str) -> str:
+    """One live ledger's text."""
+    with open(os.path.join(root, "managements", f"{name}.md"), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def archived_ledger(root: str, version: str, name: str) -> str:
+    """One archived ledger's text, e.g. ``archive/v0.9/archived_plan.0.9.md``."""
+    path = os.path.join(root, "archive", f"v{version}", f"archived_{name}.{version}.md")
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def seed_archived_version(root: str, version: str = "0.9") -> None:
+    """A version directory already filed and indexed while the version is in flight.
+
+    This is the state 0.9 is in: finished iterations and their ledger snapshots are
+    under ``archive/v<version>``, the live documents still write the dev sections.
+    """
+    directory = os.path.join(root, "archive", f"v{version}")
+    os.makedirs(directory, exist_ok=True)
+    for name in ("changelog", "plan", "review-findings"):
+        with open(
+            os.path.join(directory, f"archived_{name}.{version}.md"), "w", encoding="utf-8"
+        ) as fh:
+            fh.write(f"# 旧记录\n> 涵盖版本：{version}\n> 归档时间：2026-12-01\n")
+        entry = f"- [`archived_{name}.{version}.md`](../archive/v{version}/archived_{name}.{version}.md) — {version}"
+        path = os.path.join(root, "managements", f"{name}.md")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text.replace("## 归档\n", f"## 归档\n{entry}\n", 1))
 
 
 class ArchiveHelpersTest(unittest.TestCase):
@@ -182,6 +253,92 @@ class ArchiveFlowTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, empty, True)
         plan = self.mod.build_plan("0.1", empty, [], "2026-11-22")
         self.assertEqual(len(plan.errors), 3)
+
+
+class DocsArchiveInFlightTest(unittest.TestCase):
+    """归档开发中已完成的内容：不要求版本已发布，也不动活台账。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        write_docs(self.tmp, DEV_CHANGELOG, DEV_PLAN, DEV_RF)
+        self.mod = importlib.import_module("core.docs_archive")
+        os.makedirs(os.path.join(self.tmp, "plan", "demo"))
+        with open(os.path.join(self.tmp, "plan", "demo", "design.md"), "w", encoding="utf-8") as fh:
+            fh.write("# 设计\n")
+
+    def test_archiving_the_in_development_version_is_accepted(self):
+        # 0.9-dev is in flight: heading_version() drops the suffix, so the records file
+        # under v0.9 and the archived ledgers are stamped 0.9, not 0.9-dev
+        plan = self.mod.build_plan("0.9", self.tmp, [], "2026-12-13")
+        self.assertEqual(plan.errors, [])
+        self.mod.apply_plan(plan, [])
+        changelog = archived_ledger(self.tmp, "0.9", "changelog")
+        self.assertIn("> 涵盖版本：0.9", changelog)
+        self.assertIn("## [0.9]", changelog)
+        self.assertIn("开发中的第一件事", changelog)
+        self.assertNotIn("开发中的第一件事", live_ledger(self.tmp, "changelog"))
+        findings = archived_ledger(self.tmp, "0.9", "review-findings")
+        self.assertIn("### 本版本已修复（0.9）", findings)
+        self.assertIn("rf-1", findings)
+        self.assertNotIn("rf-1", live_ledger(self.tmp, "review-findings"))
+        self.assertIn("plan-1", archived_ledger(self.tmp, "0.9", "plan"))
+
+    def test_a_topics_only_run_leaves_the_live_ledgers_alone(self):
+        seed_archived_version(self.tmp)
+        before = {
+            name: live_ledger(self.tmp, name)
+            for name in ("changelog", "plan", "review-findings")
+        }
+        plan = self.mod.build_plan("0.9", self.tmp, ["demo"], "2026-12-13", cut_ledgers=False)
+        self.assertEqual(plan.errors, [])
+        self.mod.apply_plan(plan, ["demo"])
+        self.assertTrue(
+            os.path.isfile(os.path.join(self.tmp, "archive", "v0.9", "demo", "design.md"))
+        )
+        self.assertFalse(os.path.isdir(os.path.join(self.tmp, "plan", "demo")))
+        for name, text in before.items():
+            self.assertEqual(live_ledger(self.tmp, name), text, name)
+
+    def test_a_topics_only_plan_names_only_the_iteration_directory(self):
+        steps = "\n".join(
+            self.mod.build_plan("0.9", self.tmp, ["demo"], "2026-12-13", cut_ledgers=False).describe()
+        )
+        self.assertIn("移动迭代目录 demo", steps)
+        self.assertNotIn("迁出变更日志", steps)
+        self.assertNotIn("本版本已修复", steps)
+        self.assertNotIn("快照计划文件", steps)
+        whole = "\n".join(self.mod.build_plan("0.9", self.tmp, [], "2026-12-13").describe())
+        self.assertIn("迁出变更日志 [0.9] 段", whole)
+
+    def test_the_cli_archives_topics_without_a_version(self):
+        seed_archived_version(self.tmp)
+        before = live_ledger(self.tmp, "changelog")
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "current_version", return_value="0.9"),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main(["--topic", "demo", "--date", "2026-12-13", "--docs", self.tmp])
+        self.assertEqual(code, 0, buffer.getvalue())
+        self.assertEqual(live_ledger(self.tmp, "changelog"), before)
+        self.assertTrue(
+            os.path.isfile(os.path.join(self.tmp, "archive", "v0.9", "demo", "design.md"))
+        )
+        self.assertIn("台账未动", buffer.getvalue())
+
+    def test_the_cli_needs_a_version_or_a_topic(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--docs", self.tmp]), 2)
+        self.assertIn("error:", buffer.getvalue())
+
+    def test_the_current_version_drops_the_development_suffix(self):
+        with mock.patch.object(self.mod._config, "tool_version", return_value="1.2-dev"):
+            self.assertEqual(self.mod.current_version(), "1.2")
+        with mock.patch.object(self.mod._config, "tool_version", return_value=""):
+            with self.assertRaises(self.mod.ArchiveError):
+                self.mod.current_version()
 
 
 class DocsArchiveFailurePathsTest(unittest.TestCase):
