@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 68`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-67，
+> **编号源**：`plan-next = 69`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-68，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 8 项：P1 空、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 9 项：P1 空、P2 4 项（**plan-65**、**plan-66**、**plan-67**、**plan-68**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -70,6 +70,19 @@
 **前置**：无（书籍侧实施排在工具链覆盖率之后）。
 
 **事实位**：`docs/plan/chapter-kpi/`；`src/python/audit/compare.py`、`lib/metrics.py`。
+
+#### `plan-68` 交付记录移出 `dist/`：`artifacts.json` 归入 `state/`
+**状态**：待办。
+
+**现状**：`render/artifact_manifest.py` 把交付记录（正文摘要 + 五份产物字节数 + `built_at`）写进 `dist/artifacts.json`，`manifest_path()` 直接用 `_config.DIST_DIR`。`dist/` 在 `folder.md` 里的定义是「交付产物（生成物）」，下游只认五份产物——`release.py` 逐个列名、快照按 `DIST_SUFFIXES`（`.md`、`.html`、`.pdf`、`.epub`）取文件——这份记录是 dist 里唯一的非产物文件。
+
+**动作**：① `manifest_path()` 改用 `_config.state_path("artifacts.json")`；② `problems()` 的「还没交付过」判据从 `not delivered() and not os.path.isfile(path)` 改为 `not delivered()`（记录活过 `rm -rf dist`，否则清一次 dist 就红一片「交付记录里有 X，dist 里没有」）；③ 模块 docstring 与诊断文案里的 `dist/` 改指新位置，`folder.md` 对应行同步；④ 补一条用例：dist 为空但 `state/` 有记录时报「无问题」。
+
+**验收**：`make.py deliver` 之后 `dist/` 只有五份产物；`artifact_freshness` 绿；`rm -rf dist` 之后仍绿（没有产物可判）；已有用例全绿，新增一条钉住空 dist 的判据。
+
+**前置**：无。
+
+**事实位**：`docs/plan/artifact-manifest/`；`render/artifact_manifest.py`、`lib/_config.py` 的 `state_path()`、`folder.md` 的 `render/artifact_manifest.py` 行。
 
 ### P3 — 预期实施，有空时安排
 

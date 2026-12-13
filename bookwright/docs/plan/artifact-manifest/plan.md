@@ -1,0 +1,9 @@
+# 交付记录的位置 · 计划
+
+> 状态：待办（`docs/managements/plan.md` 的 plan-68）。
+
+1. `render/artifact_manifest.py` 的 `manifest_path()` 改走 `_config.state_path("artifacts.json")`。
+2. `problems()` 的「还没交付过」判据改为只看 `delivered()`：dist 为空就是没有产物可判。
+3. 模块 docstring 与诊断文案里的 `dist/` 改指向新位置；`folder.md` 的该行同步。
+4. 补一条用例：dist 为空但 `state/` 有记录时报「无问题」。
+5. 跑 `make.py check` 的 `artifact_freshness`，跑 `make.py deliver` 确认 `dist/` 只剩五份产物。
