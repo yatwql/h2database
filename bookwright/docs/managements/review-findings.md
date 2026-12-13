@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 366`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-365，
+> **编号源**：`rf-next = 370`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-369，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,7 +29,7 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 2 项：H1 的 **rf-364**（覆盖率基线按 `--full` 记、门禁按快档比，默认 `make.py cover` 在 HEAD 退出 1），H2 的 **rf-360**（CJK 空格上限零余量，待决策）；**rf-186** 暂不排期（缺 java 与 epubcheck）。
+在办 6 项：H1 的 **rf-364**（覆盖率基线按 `--full` 记、门禁按快档比，默认 `make.py cover` 在 HEAD 退出 1）；H2 的 **rf-360**（CJK 空格上限零余量，待决策）与 **rf-366**～**rf-369**（测试用例的重复执行、夹具重复、`to_pdf` 的浅断言、`TJ` 里的 `null` 操作数）；**rf-186** 暂不排期（缺 java 与 epubcheck）。
 H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
@@ -48,6 +48,11 @@ H3 空。「登记」一表只留拆分方向，不阻塞。
 | --- | --- | --- | --- | --- |
 | rf-186 | **EPUB 阅读侧判据从未执行**：`deliver` 之后没有 `dist/epubcheck.json`，`logs/bookwright.log` 里连 `[skip]` 行都没有，而 `testplan` 把这条读数记为 P1 | 纯 Python 的 `pyepubcheck`（0.1.0，无 Java，读展开目录/OPF/XHTML/CSS/NCX，出 JSON）可作本机代理判据，但作者自陈「尚不是 Java 版的完整替代」——用它做本机日常、把真实 epubcheck 留在 CI 作权威；CI 一侧已装：`.github/workflows/bookwright.yml` 的 slow job 增加「install epubcheck」步骤（取 5.1.0 的 zip、把 `EPUBCHECK_JAR` 写进 `GITHUB_ENV`）。本机仍缺 jar 与 java 运行时：`scripts/bootstrap.sh --with-epubcheck` 卡在下载（外网受限），本机的验收条件是装上后 `deliver` 产出该摘要并打印「已校验」，破坏 `toc.ncx` 的 `playOrder` 判红 | `deliver` 后无 `dist/epubcheck.json`；CI 侧步骤见工作流，本机缺 java 运行时 | 待处理 |
 | rf-360 | **`pdf_cjk_spacing_max` 正好等于当前读数**：上限 0.042 与 `baselines/cjk-spacing.json` 记录的 0.042 相等，容差 0.002，再涨一点即判红；而上限与记录值是两套机制对同一性质设限 | 只留一套：记录值 + 容差（棘轮），上限改成有真实余量的绝对教训线；或在 `_note` 里写明上限的用途 | 读数：`verify_pdf` 现报 CJK_SPACING 0.042，记录 0.042，`pdf_cjk_spacing_max` 0.042 | 待处理 |
+| rf-366 | **用例经继承被重复执行**：`MoveTest(RepairTest)` 与 `BottomRebuildTest(RepairTest)` 只借 `RepairTest` 的 `setUp`，却把它的 12 条端到端用例各跑一遍——同一套件里那 12 条跑三次；`test_redundancy` 比对 AST 里的方法体，继承来的用例只出现一次，判据看不见 | 抽一个只有 `setUp` 的 `RepairCase(unittest.TestCase)`，三个类都从它派生 | `test_manuscript_repair_boxes.py:23-147`、`:148`、`:170`；`audit/test_redundancy.py:135-164` | 待处理 |
+| rf-367 | **测试夹具各写一套**：`test_manuscript_figures.py` 有三处近乎逐字的临时目录 + `build_book` + `write` + `refresh_config` 样板，并自造 `_figures_module()` 绕开 `_fixture.load_module`——因为 `resolve_script` 先搜 `audit/`，同名的 `audit/figures.py` 会先命中；`test_render_to_pdf.py` 的 `ToPdfCase` 又手写了 `_cases.Base` 已有的生命周期（`drop_stale_book_env`、`_active_config`、`build_book`） | 夹具抽一个无 `test_` 的基类共用；`_fixture.resolve_script` 增加按目录限定的入口，让两个同名 `figures.py` 各归各位；`ToPdfCase` 改继承 `_cases.Base` | `test_manuscript_figures.py:100-112`、`:224-230`、`:317-333`；`test_render_to_pdf.py:111-147`；`_fixture.py:452-465`；`_cases.py:38-45` | 待处理 |
+| rf-368 | **`to_pdf` 套件的三处断言证明的是注入值，不是被测行为**：`Created 30 / 30 PDF outline entries` 与 `Page numbers added to HTML TOC (30 entries)` 断言的 `30` 正是用例传给被 stub 的 `toc_pages.apply` 的参数；`display_header_footer` 与两个模板也被 `FakePage.pdf` 忽略——把 `to_pdf.py` 里写页眉页脚与大纲的那段整段删掉，三条仍会绿 | 让 `FakePage.pdf(**kwargs)` 记下实参并断言模板存在；大纲与 TOC 断言取自被写出的文件（`PdfReader(...).outline`）而不是注入值 | `test_render_to_pdf.py:66-71`、`:224-225`、`:294-300`；`to_pdf.py:149-153`、`:167-183` | 待处理 |
+| rf-369 | **`TJ` 里的 `null` 操作数仍会让交付崩掉**：`rf-365` 的判据放行 `str`/`bytes`/`int`/`float`/`Decimal`，而 pikepdf 把 PDF `null` 解码成 `None`（实测：`[<41> null <42>] TJ` 解析出 `pikepdf.String`、`None`、`pikepdf.String`），落到 `_strip_run` 的 `bytes(item)` 抛 `TypeError`；`_strip_page`、`strip` 与调用点 `to_pdf.py:444` 都没有守卫。本仓产物由自己渲染，不会写 `null`，畸形 PDF 才走到 | 判据改成「只有 `pikepdf.Object` 才进文字路径」，或把 `bytes(item)` 包进 `try/except TypeError` 并原样放行 | `pdf_marker_text.py:191-199`；pikepdf `_object.pyi:75-78`；`to_pdf.py:444`；对照写法 `pdf_font_merge.py:557-565` | 待处理 |
+
 ### H3 — 持续监控：兼容残留
 
 > 空表 = 没有兼容残留。判据与口径只在 `technical.md` §3.1：**旧产物能让当前行为不正确**才算，
