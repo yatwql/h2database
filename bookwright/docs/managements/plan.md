@@ -108,11 +108,11 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 按章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，读数复用 `metrics.manuscript_tree()`／`reader.measure_chapter()` 并逐列标明来源；`--json` 同构。偏低只提示不判：坐标/千行、图/千行、练习数、术语首现定义率低于该列跨章均值的 50% 才标记，规则与均值随表打印，均句只展示。事实位：`docs/plan/chapter-kpi/` |
-| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多即判红并点名两个数字（初值 58 个）；60 行仍是提醒线。读数只在 `lib/_file_length.functions_over()` 一处，`report health` 与判据共用。事实位：`docs/plan/function-length/` |
-| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · 分母排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫（`pyproject.toml` 的 `[tool.coverage.report] exclude_lines`，既有的默认排除项一并重列）：语句从 30,703 降到 27,895，总覆盖率 96.09% → 96.21%，4 个“只有 CLI 没测”的文件转满分（`renumber_figures` 92.3% → 100%、`figure_clusters` 98.1% → 100%、`pdf_toc_links` 98.9% → 100%、`pdf_from_html` 99.3% → 100%），`fence_ids` 89.9% → 96.6%。判定只落在改动文件：`make.py cover --only <路径>`／`--changed` 只收窄逐文件下限与棘轮看哪些文件，量测仍是那一次快档套件（切片的读数不是读数）；`--changed` 的改动集为空时打印理由并退出 0。**这一步接在推送而不是提交**：一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计，所以由 `check_runner` 在「非 `--staged` 且改动集含 `src/python/**`」时加一步 `cover-changed`（实测 164.9s，判定 4 个文件，退出 0），`pre-commit` 不变。基线按门禁实际使用的快档重记（`make.py cover --update-baseline`），`note` 改由记录时的档位生成，默认 `make.py cover` 退出 0（即 `rf-364`）。主题文档：`docs/plan/coverage-mechanism/` |
-| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · `manifest_path()` 改走 `_config.state_path("artifacts.json")`，`problems()` 的「还没交付过」只看 `delivered()`——记录活过 `rm -rf dist`，清一次 dist 不再红出一串「交付记录里有 X，dist 里没有」；`folder.md` 与模块 docstring 同步，用例新增 `test_a_record_that_outlived_a_cleared_dist_reports_nothing`，其余谓词用例在 `dist/` 里放一份产物才进判据。主题文档：`docs/plan/artifact-manifest/` |
-| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 96.6%、`pdf_part_scale` 86.0% 按 `technical.md` 的已登记／未登记二分各自棘轮，不向它们要 90%）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。棘轮当时报 10 条 `< baseline`，那是档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关，已由「覆盖率机制」那一项重记基线并关闭（`rf-364`）。主题文档：`docs/plan/coverage-debt/` |
+| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/plan/chapter-kpi/` |
+| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/plan/function-length/` |
+| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/plan/coverage-mechanism/` |
+| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · 记录写 `state/artifacts.json`；`problems()` 只看 `delivered()`，dist 清空即无产物可判。事实位：`docs/plan/artifact-manifest/` |
+| plan-64 | 覆盖率欠账：新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：判定逻辑提成纯函数、`main()` 只留参数与打印，未登记文件过 90% 下限、已登记文件各自棘轮。事实位：`docs/plan/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
