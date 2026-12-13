@@ -295,8 +295,7 @@ def artifact_paths(step: str) -> tuple[str, ...]:
 DELIVERY_GATES = "versions,stability,content_volume"
 
 
-# The step that judges per-file coverage on the files a change set touched: one real
-# per-file number needs the whole fast suite under coverage, so it is a push step only.
+# Per-file coverage on the files a change set touched: a push step only (minutes).
 COVERAGE_STEP = "cover-changed"
 
 
@@ -798,8 +797,9 @@ def run(
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
     key = resolve_mode(mode, staged)
-    # a commit pays seconds, not the minutes a suite re-measure costs: see `COVERAGE_STEP`
-    covered = not staged and not (only or skip) and covers_source()
+    # seconds, not minutes; and never from inside a coverage run, or the suite nests
+    covered = not staged and not os.environ.get("COVERAGE_RUN")
+    covered = covered and not (only or skip) and covers_source()
     selection = {"only": only, "skip": skip, "marker": marker}
     previous = _repeated_run(key, force, selection, (COVERAGE_STEP,) if covered else ())
     if previous:

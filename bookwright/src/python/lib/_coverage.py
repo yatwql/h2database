@@ -90,12 +90,6 @@ def coverage(
     if importlib.util.find_spec("coverage") is None:
         print("coverage is not installed: pip install coverage")
         return 2
-    # A run inside a run measures the measuring: `coverage` sets COVERAGE_RUN for the
-    # process it starts, so a case or a hook that starts this gate from there starts
-    # the suite again, which starts it again. Refuse at the entry, not after a nest.
-    if os.environ.get("COVERAGE_RUN"):
-        print("coverage is already measuring this process: a nested gate run measures nothing")
-        return 2
     narrowed = judged_keys(judge, changed)
     if narrowed is not None and not narrowed:
         print("coverage: 改动集里没有 src/python 下的文件，不跑覆盖率（没有可判的文件）")
