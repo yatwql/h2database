@@ -453,13 +453,17 @@ class UsageTest(PdfPartScaleCase):
         self.mod = _fixture.load_module(self.root, "pdf_part_scale")
 
     def test_help_exits_through_argparse(self):
-        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer), self.assertRaises(SystemExit):
             self.mod.main(["--help"])
+        self.assertIn("--json", buffer.getvalue())
 
     def test_an_unknown_flag_is_refused(self):
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
             with self.assertRaises(SystemExit):
-                self.mod.main(["--no-such-flag"])
+                self.mod.main(["--not-a-flag"])
+        self.assertIn("unrecognized arguments", err.getvalue())
 
 
 class PureReadingTest(PdfPartScaleCase):

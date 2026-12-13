@@ -246,9 +246,6 @@ class RefusalTest(unittest.TestCase):
             self.assertEqual(self.mod.main(["--wide", "--update-baseline"]), 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TextReportTest(WideCase):
     """The text reading names the counts, so a person can read a run without `--json`."""
@@ -259,3 +256,5 @@ class TextReportTest(WideCase):
         with redirect_stdout(buffer):
             self.mod.main(["--wide"])
         self.assertTrue(buffer.getvalue().strip())
+if __name__ == "__main__":
+    unittest.main()
