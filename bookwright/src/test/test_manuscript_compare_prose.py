@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import _fixture
 
@@ -301,6 +303,54 @@ class ComparisonRunTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("LOST", out)
         self.assertIn("段少了 1 句", out)
+
+
+class GitFailureTest(unittest.TestCase):
+    """Every way git can fail is a named refusal, not a traceback."""
+
+    def setUp(self):
+        self.mod = importlib.import_module("manuscript.compare_prose")
+
+    def test_a_missing_git_binary_is_named(self):
+        with mock.patch.object(self.mod.subprocess, "run", side_effect=OSError("no git")):
+            with self.assertRaises(self.mod.CannotCompare) as raised:
+                self.mod._git("rev-parse", "--show-toplevel")
+        self.assertIn("无法执行 git", str(raised.exception))
+
+    def test_a_git_timeout_is_named(self):
+        with mock.patch.object(
+            self.mod.subprocess, "run", side_effect=self.mod.subprocess.SubprocessError("slow")
+        ):
+            with self.assertRaises(self.mod.CannotCompare) as raised:
+                self.mod._git("log")
+        self.assertIn("超时", str(raised.exception))
+
+    def test_a_failed_git_call_is_named_with_its_stderr(self):
+        found = mock.Mock(returncode=1, stdout="", stderr="fatal: bad revision")
+        with mock.patch.object(self.mod.subprocess, "run", return_value=found):
+            with self.assertRaises(self.mod.CannotCompare) as raised:
+                self.mod._git("show", "nope")
+        self.assertIn("bad revision", str(raised.exception))
+
+    def test_a_tree_outside_git_is_refused(self):
+        found = mock.Mock(returncode=128, stdout="", stderr="not a repository")
+        with mock.patch.object(self.mod.subprocess, "run", return_value=found):
+            with self.assertRaises(self.mod.CannotCompare) as raised:
+                self.mod.repo_root()
+        self.assertIn("不在 git 仓库里", str(raised.exception))
+
+
+class PathspecTest(unittest.TestCase):
+    """`manuscript_pathspec` turns a book (or its `meta/`) into the path git should diff."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = importlib.import_module("manuscript.compare_prose")
+
+    def test_a_directory_that_is_not_a_book_is_refused(self):
+        with self.assertRaises(self.mod.CannotCompare):
+            self.mod.manuscript_pathspec(self.tmp.name)
 
 
 if __name__ == "__main__":

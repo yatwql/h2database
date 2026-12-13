@@ -138,5 +138,27 @@ class UnfencedSamplesTest(unittest.TestCase):
         self.assertEqual(payload["findings"], [{"file": "ch1-test.md", "line": 5, "length": 3}])
 
 
+class ReadingOnlyTest(UnfencedSamplesTest):
+    """Without a record the gate only reads: a first run must not fail a book."""
+
+    def test_no_baseline_reports_the_reading_and_passes(self):
+        path = self.baseline_path()
+        if os.path.exists(path):
+            os.remove(path)
+        self.write(UNFENCED)
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("尚无基线", out)
+        self.assertIn("连续 3 行", out)
+
+    def test_a_fallen_stock_is_named_for_tightening(self):
+        self.write(UNFENCED)
+        self.recorded()
+        self.write(FENCED)
+        code, out = self.run_gate()
+        self.assertEqual(code, 0, out)
+        self.assertIn("可 --update-baseline 收紧", out)
+
+
 if __name__ == "__main__":
     unittest.main()
