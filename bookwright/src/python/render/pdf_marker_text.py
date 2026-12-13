@@ -190,9 +190,10 @@ def _strip_run(instruction: Any, face: dict, operator: str) -> tuple[Any, int]:
         markers = 0
         items = []
         for item in sequence:
-            # a kerning number, never text: pikepdf hands numbers back as `int`, `float`
-            # or `Decimal` (its decode of a PDF real), so the test names every scalar it
-            # can be — `bytes()` on one raises and would take the delivery down with it
+            # not a text string, so there is nothing here to strip: pikepdf hands numbers
+            # back as `int`/`bool`/`Decimal` (its decode of a PDF real), and `str`/`bytes`
+            # are text only in the in-repo instruction shape. `bytes()` on a number raises
+            # and would take the delivery down with it
             if isinstance(item, (str, bytes, int, float, Decimal)):
                 items.append(item)  # the operand of `TJ` either way
                 continue
