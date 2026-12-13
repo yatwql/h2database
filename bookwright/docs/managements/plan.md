@@ -110,13 +110,8 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-70 | 同一事实只留一处：管理文档与手册间的复述漂移 | 已完成 · 三类事实各只剩代码那一处（档位→`check_runner.MODES`、步骤序列→`make.py` 的 `STEPS`／`GROUPS`、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`），其余文档只留引用；`audit/gate_trace.py` 判两半——门禁表与步骤名一一对应，以及档位→步骤集合：`MODES` 里每个档位的步骤都真的能跑（`make.py` 的步骤或 `check_runner._command` 认的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的，两半都有能红的用例。档位之间不判包含：`p0` 不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集。事实位：`docs/plan/doc-truth/` |
-| plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/archive/v0.9/baseline-staleness/` |
-| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/archive/v0.9/chapter-kpi/` |
-| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/archive/v0.9/function-length/` |
-| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/archive/v0.9/coverage-mechanism/` |
-| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · 记录写 `state/artifacts.json`；`problems()` 只看 `delivered()`，dist 清空即无产物可判。事实位：`docs/archive/v0.9/artifact-manifest/` |
-| plan-64 | 覆盖率欠账：新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：判定逻辑提成纯函数、`main()` 只留参数与打印，未登记文件过 90% 下限、已登记文件各自棘轮。事实位：`docs/archive/v0.9/coverage-debt/` |
+
+本版本的已完成条目已归档：见 [`archived_plan.0.9.md`](../archive/v0.9/archived_plan.0.9.md)。
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

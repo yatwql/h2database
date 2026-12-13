@@ -109,12 +109,19 @@
 ## 已完成
 
 | # | 项 | 验收 |
-| plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | --- | --- | --- |
+| plan-63 | 验证顺序纪律：便宜的先跑，昂贵的只跑一次 | 已完成 · `testplan.md` §1.3 的纪律 4、5：单章／单用例 → 四问 → 内容门禁全集，`make.py deliver`／`make.py print` 只在前面全绿后跑一次；改步骤表先跑 `--only architecture,script_contract` 与 `test_toolchain_contract`；台账改完跑 `plan_coverage` 校验行形状。`CLAUDE.md` 指向这一节。 |
 | plan-62 | 内容整改的流程与判据读物表 | 已完成 · 判正文的八条门禁在模块顶部声明 `READS`，`audit/judgement_map.py` 汇成 `technical.md` §4.5 的表并进 `make.py check`；`rewrite.py`／`wrap_lines.py`／`split_long.py` 写完打印「先跑 `scripts/check-content-edit.sh`」；`how-to-write §6.0` 与 `testplan §1.3` 写明先四问再全集。用例 `test_audit_judgement_map.py` 六条。 |
 | plan-61 | 补 ch9 的证据洼地并恢复符号下限 | 已完成 · 9.2／9.4／9.5／9.6／9.7 各补一段带坐标的讲解：页头 `type` 位域与 `check` 的三项异或、`getPagePosition()` 的回填与 64 位页指针拼装、undo log 就是 MVStore 的 map（状态位与负 `mapId` 的提交标记）、两条保存阈值与后台线程入口、紧缩预算的忙闲两档、两份 header 的属性表与变长整数、恢复的快慢两条路。主题文档：`docs/plan/ch9-evidence/` |
 | plan-60 | 拆开 ch9-10：持久化引擎与锁实现各成一章 | 已完成 · `ch9-persistence-engine.md` 与 `ch10-locking-concurrency.md` 各成一章，图号 9-x／10-x 不需重排，围栏 id 前缀换成 `ch9`／`ch10`；`book.toml` 的 files／titles／numbering／coverage／packages／provenance_required 同步改名；七份基线按新文件名重记，`evidence` 的符号下限按拆后最弱的 ch9 记为 0.55。主题文档：`docs/plan/chapter-split/` |
 | plan-59 | 印刷版自适应：缩放读数点名触发块，块级适配先让步 | 已完成 · 整章缩放清零（只剩非章节的「前置」0.828）；总页数 976（评审接受 +14.2%）；`state/pdf-part-scale.json` 清空即删，`EMPTY_OR_ABSENT` 认这种缺席；超宽块实测 0（印刷列 640px、下限 6px），不需要硬折行或重画。`verify_pdf --print` 与 p1 绿。主题文档：`docs/plan/print-density/` |
+| plan-70 | 同一事实只留一处：管理文档与手册间的复述漂移 | 已完成 · 三类事实各只剩代码那一处（档位→`check_runner.MODES`、步骤序列→`make.py` 的 `STEPS`／`GROUPS`、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`），其余文档只留引用；`audit/gate_trace.py` 判两半——门禁表与步骤名一一对应，以及档位→步骤集合：`MODES` 里每个档位的步骤都真的能跑（`make.py` 的步骤或 `check_runner._command` 认的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的，两半都有能红的用例。档位之间不判包含：`p0` 不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集。事实位：`docs/archive/v0.9/doc-truth/` |
+| plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/archive/v0.9/baseline-staleness/` |
+| plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/archive/v0.9/chapter-kpi/` |
+| plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/archive/v0.9/function-length/` |
+| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/archive/v0.9/coverage-mechanism/` |
+| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · 记录写 `state/artifacts.json`；`problems()` 只看 `delivered()`，dist 清空即无产物可判。事实位：`docs/archive/v0.9/artifact-manifest/` |
+| plan-64 | 覆盖率欠账：新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：判定逻辑提成纯函数、`main()` 只留参数与打印，未登记文件过 90% 下限、已登记文件各自棘轮。事实位：`docs/archive/v0.9/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
