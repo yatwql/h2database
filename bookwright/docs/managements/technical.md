@@ -220,7 +220,7 @@
 - 内容体量与交付下限：`base.json [toolchain]` 的 `content_floor_ratio`、`pdf_page_ratio`、`epub_size_ratio`、`pdf_max_mb`、`epub_max_mb`、`ascii_max_cols`。
 - 质量下限：`style.json [thresholds]`（练习题量、索引总数与每章条数、索引主/子/see-also 条数、术语条数、每章跨章引用数）；`base.json [toolchain]` 与其同名键合并后作为 `THRESHOLDS`，逐键由 style 覆盖。练习题量只有一个键，判据（`exercises.py`、`book_quality.py`）都读它，生成器的值不得低于它。
 - 写作规则：`style.json [content_depth]`（如 `glossary_min_uses`、`excerpt_lines`）、`[captions]`、`[style_rules]`、`[limits]`。
-- 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。函数长度不在这四档里：`base.json [toolchain] function_length_warn` 仍是提醒线，判的是每文件超过它的函数个数相对 `books/<书标识>/baselines/function-length.json` 的记录值只许降（`file_length.py --update-baseline` 重记，属评审动作）。
+- 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。函数长度不在这四档里：`base.json [toolchain] function_length_warn` 仍是提醒线，判的是每文件达到或超过它的函数个数相对 `books/<书标识>/baselines/function-length.json` 的记录值只许降（`file_length.py --update-baseline` 重记，属评审动作）。
 - 图表与图簇：`style.json [quality]` 的 `min_figures_per_section`、`min_figure_coverage_pct`，`[clusters]` 的 `min_figures`、`window_lines`——`smart.py`、`figure_clusters.py`、`structure.py` 共用这一处，不再各自内联。
 - 页面几何：`base.json [toolchain]` 的 `pdf_page_width`、`pdf_page_height`、`pdf_page_tolerance`（`verify_pdf.py` 按此判定 A4）。
 - PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
