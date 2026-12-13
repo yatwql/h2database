@@ -445,6 +445,7 @@ class ApplyTest(SourceCase):
         text = _read(path)
         self.assertEqual(text.count("<!-- 源："), 1)
         self.assertIn("pkg/Widget.java:1-6", text)
+
     def test_a_chapter_that_cannot_be_written_is_reported_and_the_run_fails(self):
         # a chapter that cannot be rewritten is one failure, not a silent skip: the tag it
         # did not get is the claim the gate reads
@@ -529,6 +530,7 @@ class LedgerCase(unittest.TestCase):
         with redirect_stdout(buffer):
             code = self.mod.main(list(args))
         return code, buffer.getvalue()
+
 
 class LedgerCheckTest(LedgerCase):
     """The ledger's `caption_line`/`fence_line` are a copy of the manuscript's — copies drift.
@@ -700,9 +702,7 @@ class LookupTest(SourceCase):
         # tie between two files is the whole answer: `多候选`
         self.source("pkg/Widget.java", "public class Widget {\n  void render() {}\n}\n")
         self.source("pkg/Gadget.java", "public class Gadget {\n  void compute() {}\n}\n")
-        rows = self.survey(
-            self.chapter("┌──────────┐\n│ render()  │\n│ compute() │\n└──────────┘")
-        )
+        rows = self.survey(self.chapter("┌──────────┐\n│ render()  │\n│ compute() │\n└──────────┘"))
         self.assertIsNone(rows[0]["candidate"])
         self.assertEqual(rows[0]["reason"], _mdfigures.CANDIDATE_MANY)
 
