@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P1 1 项（**plan-64**）、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 8 项：P1 空、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -26,28 +26,6 @@
 ### P1 — 当前待办（立即执行）
 
 入选标准：不做就让门禁或文档事实失去意义。
-
-#### `plan-64` 覆盖率欠账：本次新增模块与四个只有 CLI 的工具
-**状态**：待办。
-
-**现状**：`make.py cover` 判红，18 个文件低于 per-file 门槛（90%，容差 2.5）。两类成因：① 本次新增的 6 个模块
-（`manuscript/wrap_lines.py` 41%、`lib/_changes.py` 52%、`audit/judgement_map.py` 56%、`render/artifact_manifest.py` 61%、
-`core/commit_domain.py` 67%、`manuscript/split_long.py` 68%）有用例但 `main()`/CLI 分支没测；② 四个工具的判定逻辑写在 `main()` 里
-（`audit/pdf_part_scale.py` 13%、`figure_facts.py` 14%、`figure_members.py` 23%、`manuscript/fence_ids.py` 28%），只有端到端测试。
-
-**动作**：① 新增模块每个补 3–5 条纯函数用例（不启子进程），优先补 `if/else` 的另一侧；② 四个工具把判定逻辑提成纯函数，
-`main()` 只留参数与打印，再补「判红／判绿」各一条。
-
-**验收**：四个工具中 `figure_members`／`figure_facts` 已到 90% 以上；`fence_ids` 89.9%、`pdf_part_scale` 86.7%
-（按 B1 记账为基线，此后只许升，理由：剩余语句在 `readings()` 的块级扫描，需要完整的 state/PDF 装置）。
-计划外另有 8 个文件同属覆盖率欠账，一并纳入本条；最近一次 `make.py cover` 读数：`pdf_marker_text` 100%、`unfenced_samples` 98%、`figures` 97%、`to_pdf` 94%、`repair_boxes` 93%、`book_layout` 91%、`compare_prose` 91% 已到线，`figure_provenance` 仍 80%（剩余语句在源码树索引与候选判定，待补）。
-
-**前置**：无。
-
-**事实位**：`docs/plan/coverage-debt/`；现有用例在 `src/test/test_manuscript_wrap_lines.py`、`test_manuscript_split_long.py`、
-`test_audit_judgement_map.py`、`test_render_artifact_manifest.py`、`test_core_commit_domain.py`；
-第二批的用例在 `test_render_to_pdf.py`、`test_render_to_pdf_part_scale.py`、`test_manuscript_figures.py`、
-`test_manuscript_repair_boxes.py`、`test_render_pdf_marker_text.py`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 
@@ -167,6 +145,10 @@
 **事实位**：`docs/plan/hidden-image-refs/design.md`、`manuscript/diagram_assets.py`、`lib/_mdfigures.py`、`books/<书标识>/meta/figure-manifest.json`。
 
 ## 已完成
+
+| # | 项 | 验收 |
+| --- | --- | --- |
+| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 B1 记账为基线）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。主题文档：`docs/plan/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
