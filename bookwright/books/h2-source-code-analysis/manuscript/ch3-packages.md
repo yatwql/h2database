@@ -22,6 +22,7 @@
 | `org.h2.api` | 13 | 4,162 | Contains interfaces for user-defined extensions, such as triggers and user-defined aggregate functions. |
 | `org.h2.schema` | 12 | 3,225 | Schema implementation and objects that are stored in a schema (for example, sequences and constants). |
 <!-- /generated -->
+Schema 即一组表、视图、序列等数据库对象的命名空间。
 
 `org.h2.api` 是对外扩展接口。`org.h2.schema` 是 schema 对象的实现；下表只列 `org.h2.api` 里规模最大的四个类型，行数与公开方法数决定先读哪个。
 
@@ -184,6 +185,7 @@
 │  └───────────────────────────┘  └───────────────────────────┘      │
 └────────────────────────────────────────────────────────────────────┘
 ```
+Mode 即一组语法与函数行为的兼容开关：MySQL、PostgreSQL、Oracle 各有一套，切换后语义随之改变。
 
 如图 3-3 所示，以上五层体系严格遵循"上层依赖下层，下层对上层一无所知"的原则。接入层负责协议适配，引擎层实现 SQL 语义，存储层管理持久化。类型与结果层提供数据表示，I/O 层处理物理存储。每一层都可以独立演化和测试。
 
@@ -326,6 +328,7 @@ engine 包是运行时的中枢：`Engine` 管库名到实例的映射。`Databa
 | `ConnectionInfo.java` | JDBC URL 解析器（约760行），将 `jdbc:h2:mem:test;DB_CLOSE_DELAY=-1` 解析为结构化参数 |
 | `Mode.java` | SQL 兼容模式，定义了 Oracle/MySQL/PostgreSQL/MSSQLServer 的语法差异规则 |
 | `DbSettings.java` | 数据库级配置项，控制缓存大小、日志模式、MVCC 行为等 |
+MVCC 即多版本并发控制，读操作看到的是某一时刻的快照而不是行锁；Page 即存储层的最小读写单位；PageStore 即 v1.x 那一代按页组织的存储引擎。
 
 **包内关系**:
 engine 包的这三张图如下：如图 3-6 所示，「engine 包内类关系」；如图 3-7 所示，「Database 生命周期状态图」；如图 3-8 所示，「Session 状态与事务协调」。粒度一步步放大——先是类与类的静态持有关系，再是 Database 从打开到关闭的时间轴。
@@ -351,6 +354,7 @@ Engine (全局入口)
 
 如图 3-6 所示，`Engine` 是单例入口。按数据库名称查找或创建 `Database` 实例。`Database` 的生命周期如图 3-7 所示。`Database` 是整个系统的上帝对象（God Object）。几乎所有全局状态的访问都要经过它。`SessionLocal` 是每次 SQL 执行的上下文容器。
 负责管理事务隔离级别、锁持有和本地临时数据。
+隔离级别即事务之间可见性的约定，H2 支持 READ COMMITTED、REPEATABLE READ 与 SERIALIZABLE 等取值。
 
 **图 3-7: Database 生命周期状态图**
 
@@ -834,6 +838,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，
 利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
+Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句，`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
 
 **图 3-17: H2 支持的连接策略对比**
 
@@ -954,6 +959,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 如图 3-19 所示，索引组织表（Index-Organized Table, IOT）的设计使得主键索引直接包含完整行数据。避免了额外的数据存储结构。二级索引则采用"索引键→主键值"的映射，
 查询时需要回表。这种设计在写入时会产生写放大（每个索引都需要一次 B-Tree 写入）。但它换取了读取时的灵活性——可以根据任意索引列快速定位到目标行。
+B-Tree 即按块组织的平衡多路搜索树，索引与数据页都以它为骨架；树的高度决定一次查找要读几页。
 
 ---
 
@@ -1297,6 +1303,7 @@ TransactionMap.get(key)
 ```
 
 如图 3-26 所示，该事务模型实现了 **SI（Snapshot Isolation，快照隔离）**。在此基础上，该模型通过 `TxDecisionMaker` 检测写冲突。可升级到可串行化隔离级别。
+快照隔离即每个事务只读一份固定快照，写冲突在提交时检测；它比可串行化弱、比读已提交强。
 
 **图 3-27: 事务状态机（详见第4章《核心模块深度解读》图4-38的详细版本）**
 
@@ -2041,6 +2048,7 @@ FilePathEncrypt 在每次 I/O 操作时
 | `Csv.java` | CSV 文件读写工具 |
 | `CompressTool.java` | 压缩工具（LZF/Deflate） |
 | `DeleteDbFiles.java` | 删除数据库文件 |
+Recover 即损坏数据库的离线恢复工具，直接读 MVStore 的 chunk 而不经过 SQL 引擎与事务层。
 
 **图 3-43: tools 包工具分类与用途**
 
@@ -2199,6 +2207,7 @@ Recover 仍然可以直接从文件结构层提取数据。
 这些工具类虽零散，但构成了 H2 各层间的基础设施层。
 例如 `StringUtils.java` 中的 `quoteStringSQL()` 方法被 parser 和 engine 广泛用于生成规范化的 SQL 输出；`MathUtils.java` 中的 `secureRandomInt()` 方法为 `security` 包提供密码学强度的随机数。
 这确保会话 ID 和加密密钥的不可预测性。
+`StringUtils` 即字符串处理的静态工具集合，输出 SQL 时统一排版都经它之手（详见第 10 章）。
 
 ### 3.11.4 compress 包 — 压缩算法
 
