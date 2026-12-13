@@ -53,44 +53,36 @@ python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与�
 
 各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
 
-**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么：
+**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么；**量级不写在这里**，各档实测秒数唯一来源是 `--estimate`（它读每一档最近一次从头跑到尾的秒数，不是各步之和）：
 
-| 域 | 路径 | 档位（`--mode` 的取值） | 量级 |
-| --- | --- | --- | --- |
-| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `--mode p0` | ~50s |
-| 工具链测试 | `src/test/` | `--mode tests` | 秒级 |
-| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `--mode config` | 十秒级 |
-| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `--mode docs` | 秒级 |
-| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | `--mode manuscript` | 数十秒 |
-| 基础设施 | `.github/`、依赖清单 | `--mode p1` | ~100s |
+| 域 | 路径 | 档位（`--mode` 的取值） |
+| --- | --- | --- |
+| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `--mode p0` |
+| 工具链测试 | `src/test/` | `--mode tests` |
+| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `--mode config` |
+| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `--mode docs` |
+| 书籍 | `books/<书标识>/`（手稿、`meta/`、`baselines/`、`state/`） | `--mode manuscript` |
+| 基础设施 | `.github/`、依赖清单 | `--mode p1` |
 
-推送时由 `--mode auto` 按**变更类别**选档（`pre-push` 钩子调它），四类变更各自失败在不同处，
-所以控制不同：
-
-| 变更类别 | 路径 | 跑什么 | 量级 |
-| --- | --- | --- | --- |
-| 管理/用户文档 | `docs/`、`README.md`、`CLAUDE.md` | 文档与仓库一致性：漂移、归档布局、迭代覆盖、过程痕迹、链接 | 秒级 |
-| 书籍内容 | `books/<书标识>/manuscript/` | 内容门禁：结构完整、图注与引用、篇幅与术语、编辑要素、练习指向；改动过程中的先跑步骤由这本书的 `meta/content-process.md` 规定 | 秒级 |
-| 配置 | `data/config/`、`book.toml`、`language/`、`templates/` | 常设门禁 + 配置类门禁：阈值仍然生效、规则仍然可读、篇幅读数随配置走 | 十秒级 |
-| 工具链代码 | `src/python/` | p0（ruff + 结构门禁 + 单元套件），改动集含 `src/python/**` 时再加 `cover --changed`（不受提交限制：提交时 `--staged` 不跑这一步） | ~30s，带覆盖率时 ~4min |
-| 测试代码 | `src/test/` | 只跑改动涉及的测试模块 | 秒级 |
-| 混合 / 基础设施 | 其余（`.github/`、`scripts/`、依赖） | p1（全部门禁 + 单元套件） | ~70s |
+推的时由 `--mode auto` 按**变更类别**选档，而变更类别就是对上面那几个域的归类：认不出或混了就退回 `p1`。每条改动集能拆到哪个域、那个域在提交时该跑哪几步，写在 §1.3；不要在这里再列一份「跑什么」，否则它和 `MODES` 只会有时差。
 
 ### 1.3 按域的质量控制
 
 一次提交只落在一个域里（`core/commit_domain.py` 在 `pre-commit` 里判，只看暂存路径），
 每个域跑自己的那一档，不替别的域付钱：
 
-| 域 | 路径 | 提交前必跑 | 不必跑 | 量级 |
-| --- | --- | --- | --- | --- |
-| 工具链代码 | `src/python/`、`scripts/`、`.githooks/` | `make.py check --category toolchain`（lint、结构、契约、版本、文档漂移）；改动模块对应的测试模块 | 内容门禁、成书产物 | ~7s 门禁 + 相关测试 |
-| 工具链测试 | `src/test/` | 改动的测试模块 + `test_meta_taxonomy`（新套件要登记） | 结构门禁全集 | 秒级 |
-| 工具链配置 | `data/config/`、`data/language/`、`data/templates/`、`src/python/lib/_defaults/` | `config_schema`、`style_schema`，加一条「这个阈值仍生效」的读数复核 | 内容门禁全集 | 十秒级 |
-| 工具链文档 | `docs/`、`README.md`、`CLAUDE.md` | `doc_drift`、`traces`、`doc_archive`、`plan_coverage`、`judgement_map` | 代码与测试、内容门禁 | 秒级 |
-| 书籍 | `books/<书标识>/` | 这本书自己的入口：`scripts/check-book.sh`；改稿过程中先跑四问（顺序见 `meta/content-process.md`） | 工具链门禁 | 四问十几秒、全集数分钟 |
-| 基础设施 | `.github/`、依赖清单 | p1 | 内容门禁 | ~100s |
+| 域 | 提交前必跑 | 不必跑 |
+| --- | --- | --- |
+| 工具链代码 | `make.py check --category toolchain`（lint、结构、契约、版本、文档漂移）；改动模块对应的测试模块；改动集含 `src/python/**` 时加 `cover --changed`（提交时 `--staged` 不跑这一步） | 内容门禁、成书产物 |
+| 工具链测试 | 改动的测试模块 + `test_meta_taxonomy`（新套件要登记） | 结构门禁全集 |
+| 工具链配置 | `config_schema`、`style_schema`，加一条「这个阈值仍生效」的读数复核 | 内容门禁全集 |
+| 工具链文档 | `doc_drift`、`traces`、`doc_archive`、`plan_coverage`、`judgement_map` | 代码与测试、内容门禁 |
+| 书籍 | 这本书自己的入口：`scripts/check-book.sh`；改稿过程中先跑四问（顺序见 `meta/content-process.md`） | 工具链门禁 |
+| 基础设施 | p1 | 内容门禁 |
 
-三条纪律把这张表变成省时间的：
+域分别对应哪些路径、选中哪一档，只在 §1.2 的表里；这张表只说一个域该跑哪几步。
+
+五条纪律把这张表变成省时间的：
 
 1. **跨域就拆提交**，`pre-commit` 直接拒绝——不是提醒，是拦住，因为混提交之后每个档都得跑满。
 2. **同一 `HEAD`、干净工作区、窗口内已通过的步骤会被复用**（`check_runner` 的复用），
