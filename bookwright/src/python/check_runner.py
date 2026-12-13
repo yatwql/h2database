@@ -798,7 +798,8 @@ def run(
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
     key = resolve_mode(mode, staged)
-    covered = not (only or skip) and covers_source()
+    # a commit pays seconds, not the minutes a suite re-measure costs: see `COVERAGE_STEP`
+    covered = not staged and not (only or skip) and covers_source()
     selection = {"only": only, "skip": skip, "marker": marker}
     previous = _repeated_run(key, force, selection, (COVERAGE_STEP,) if covered else ())
     if previous:
