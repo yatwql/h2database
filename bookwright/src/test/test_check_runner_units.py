@@ -234,6 +234,24 @@ class PushCoverageTest(unittest.TestCase):
         ):
             self.assertTrue(self.runner.covers_source())
 
+    def test_a_staged_run_leaves_the_coverage_step_to_the_push(self):
+        """The tier a commit pays is priced in seconds; the suite re-measure is a push cost."""
+        steps = []
+
+        def fake(step, *_args, **_kwargs):
+            steps.append(step)
+            return {"step": step, "code": 0}
+
+        with (
+            mock.patch.object(self.runner, "covers_source", return_value=True),
+            mock.patch.object(self.runner, "run_step", side_effect=fake),
+            mock.patch.object(self.runner, "_borrowed_steps", return_value=()),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("quick", staged=True, archive=False)
+        self.assertNotIn(self.runner.COVERAGE_STEP, steps)
+
     def test_the_step_comes_after_the_tier_own_steps(self):
         self.assertEqual(
             self.runner.scoped_steps(("lint", "tests"), True),

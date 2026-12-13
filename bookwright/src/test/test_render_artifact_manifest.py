@@ -67,10 +67,20 @@ class ProblemsTest(unittest.TestCase):
 
     def test_a_record_that_outlived_a_cleared_dist_reports_nothing(self):
         """The record lives in the state directory: clearing `dist/` leaves nothing to judge."""
-        self.mod.write()
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        artifact = os.path.join(dist, "test-book.md")
+        with open(artifact, "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
+        self.mod.write()  # the record names one artifact
+        with open(self.mod.manifest_path(), encoding="utf-8") as handle:
+            recorded = json.load(handle)
+        self.assertEqual(recorded["artifacts"], {"test-book.md": os.path.getsize(artifact)})
+        os.remove(artifact)  # `dist/` is empty again; the record is not
         path = self.mod.manifest_path()
         self.assertTrue(os.path.isfile(path))
         self.assertNotIn(os.path.join(self.root, "dist"), path)
+        # the old predicate judged this record and would report the missing artifact
         self.assertEqual(self.mod.problems(), [])
 
     def test_a_record_from_other_text_is_reported(self):
