@@ -9,6 +9,10 @@
 
 ## [0.9-dev]
 
+- **快照能列、能建、能删了**（`plan-71` 第一片）：`core/snapshots.py` 负责全部逻辑——列出当前书的快照并标明「成对／单边」「两半是否同一个 batch」，只建手稿、只建产物、成对建，删除只移进 `data/snapshots/.trash/<标签>-<时间>/`（可恢复，不 `rmtree`）。同名标签默认拒绝，`--force` 覆盖（旧的先进 `.trash`）、`--suffix` 取 `<标签>-2`。`app/{cli,tui,web}` 只解析参数与渲染，判断一律在 core；核心不允许 `input()`，非交互环境不阻塞。
+
+- **三个图表链路模块补到近满覆盖**：`lib/svgfigures.py` 71%→100%、`manuscript/diagram_assets.py` 74%→100%、`render/pdf_text_layer.py` 65%→99%；四处确认不可达的分支加了带理由的 `# pragma: no cover`。
+
 - **章节标题不得写呈现方式**：`structure.py` 新增 Heading Wording 判据（H2/H3 里出现 `ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块` 即报），`流程图`／`示意图` 不在名单里。`books/*/manuscript` 当前零命中。
 
 - **`docs` 域补跑 `requirement_trace`**：`path_scopes()` 的文档行原来不含它，改 `testplan.md` 把需求载体写错也能绿，只有 `--category toolchain` 才抓得到。

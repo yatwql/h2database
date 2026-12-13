@@ -4,14 +4,14 @@
 > 版本：v0.9-dev
 > 定位：在办事项的**时机档与逐项验收**——每项现状 / 动作 / 验收 / 事实位只在这里；
 > 不记设计细节（看 `technical.md`），也不存问题台账（看 `review-findings.md`）。
-> **编号源**：`plan-next = 71`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-70，
+> **编号源**：`plan-next = 72`（新增计划项取此编号，写入后更新为 +1；已用最大 plan-71，
 > 递增保证唯一，归档不回收。编号与 `review-findings.md` 的 `rf-*` 是两套，互不占用）
 
 ---
 
 ## 概述
 
-在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 6 项：P1 空、P2 1 项（**plan-71**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,6 +32,28 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
+
+#### `plan-71` 快照管理：CLI／TUI／Web 三处都能列、建、删
+**状态**：待办。
+
+**现状**：快照只能靠 `make.py snapshot` 一次成对建立，同名标签硬拒绝（`snapshot already exists`）；
+`manuscript/snapshot.py` 有 import／import-artifacts／link／verify／list／diff／adopt，**没有删除**；
+`app/cli.py`、`app/tui.py`、`app/web.py` 三处入口都没有快照入口。删一个快照、只建手稿或只建产物、
+同日覆盖，现在都只能手工操作。
+
+**动作**：在 `core/` 加快照服务（列／建手稿／建产物／成对／删除），三入口共用 `core/actions.ACTIONS`；
+删除把目录移进 `data/snapshots/.trash/<标签>-<时间>/`（可恢复，不 `rmtree`）；同名标签交互询问
+（覆盖／另起 -2／取消），CLI 用 `--force` 覆盖、`--suffix` 另起名，非交互环境不阻塞；范围只当前书。
+
+**验收**：三入口都能列出当前书的快照并标出「成对／单边」与「手稿与产物是否同批」；只建手稿、只建产物、
+成对建三条路都通；同名覆盖需确认或显式 `--force`；删除后目录在 `.trash` 里可找回、原位置不留半删状态；
+非交互环境不阻塞退出（核心不允许 `input()`）；**逻辑只在 `core/snapshots.py` 与动作表里**——
+`app/{cli,tui,web}.py` 只解析参数与渲染结果，不拼路径、不判 `force`／`suffix`、不读 manifest、不碰 `shutil`；
+用例覆盖成对／单边／同批判定／覆盖与另起名／删除与路径越界；`make.py check --category toolchain` 绿。
+
+**事实位**：`docs/plan/snapshot-ops/`；`core/actions.py`、`core/menu.py`、`app/{cli,tui,web}.py`、`manuscript/snapshot.py`。
+
+**前置**：无。
 
 ### P3 — 预期实施，有空时安排
 
