@@ -232,6 +232,109 @@ class WebConsoleTest(unittest.TestCase):
         self.assertIn("bye", buffer.getvalue())
 
 
+class SnapshotRoutesTest(unittest.TestCase):
+    """The snapshot routes only parse and answer; the service supplies every word.
+
+    The replies are pinned here as `actions.run`'s return values, because that is the
+    boundary: what the page gets is the service's sentence, unchanged, plus the status
+    the page keys its overwrite/restore question on.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = _fixture.build_book(cls.tmp.name)
+        cls.web = _fixture.load_module(cls.root, "web")
+        cls.httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), cls.web.Handler)
+        cls.port = cls.httpd.server_address[1]
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        cls.thread.join(timeout=5)
+        cls.tmp.cleanup()
+
+    def request(self, method: str, path: str, body: bytes | None = None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        headers = {"Content-Type": "application/json"} if body is not None else {}
+        conn.request(method, path, body=body, headers=headers)
+        response = conn.getresponse()
+        payload, status = response.read(), response.status
+        conn.close()
+        return status, payload
+
+    def post(self, path: str, payload: dict):
+        return self.request("POST", path, json.dumps(payload).encode())
+
+    def test_the_listing_is_what_the_service_says(self):
+        one = {"label": "2026-06-15-a", "kind": "pair", "companions": ["x"], "holds": "manuscript",
+               "batch_agrees": True, "files": 2, "bytes": 30}
+        with mock.patch.object(self.web.snapshots, "list_snapshots", return_value=[one]):
+            status, raw = self.request("GET", "/api/snapshots")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["snapshots"], [one])
+
+    def test_the_trash_listing_is_what_the_service_says(self):
+        one = {"entry": "a-20260101-010101", "name": "a", "label": "a",
+               "deleted_at": "2026-01-01T01:01:01", "files": 1, "bytes": 9}
+        with mock.patch.object(self.web.snapshots, "list_trash", return_value=[one]):
+            status, raw = self.request("GET", "/api/snapshots/trash")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["trash"], [one])
+
+    def test_each_kind_reaches_its_own_action_with_both_switches(self):
+        cases = {
+            "manuscript": "snapshot-manuscript",
+            "artifacts": "snapshot-artifacts",
+            "pair": "snapshot-pair",
+        }
+        for kind, action in cases.items():
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "已建立")) as run:
+                status, raw = self.post(
+                    "/api/snapshots", {"kind": kind, "label": "L", "force": True, "suffix": False}
+                )
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)["output"], "已建立")
+            self.assertEqual(run.call_args.args[0], action)
+            self.assertEqual(run.call_args.kwargs["label"], "L")
+            self.assertTrue(run.call_args.kwargs["force"])
+            self.assertFalse(run.call_args.kwargs["suffix"])
+
+    def test_an_unknown_kind_is_400_and_runs_nothing(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.post("/api/snapshots", {"kind": "everything"})
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+    def test_a_refusal_answers_409_so_the_page_can_offer_the_overwrite(self):
+        with mock.patch.object(
+            self.web.actions, "run", return_value=(2, "快照 L 已经存在；同名不覆盖")
+        ):
+            status, raw = self.post("/api/snapshots", {"kind": "artifacts", "label": "L"})
+        self.assertEqual(status, 409)
+        self.assertIn("已经存在", json.loads(raw)["output"])
+
+    def test_delete_and_restore_and_empty_reach_their_actions(self):
+        for path, payload, action in (
+            ("/api/snapshots/delete", {"label": "a"}, "snapshot-delete"),
+            ("/api/snapshots/restore", {"label": "a", "force": True}, "snapshot-restore"),
+            ("/api/snapshots/empty-trash", {}, "snapshot-empty-trash"),
+        ):
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "好")) as run:
+                status, _raw = self.post(path, payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(run.call_args.args[0], action)
+
+    def test_a_malformed_body_creates_nothing(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.request("POST", "/api/snapshots", b"{not json")
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+
 class WebScriptGuardTest(unittest.TestCase):
     """`web.py` run as a script: `--help` leaves before a port is bound."""
 

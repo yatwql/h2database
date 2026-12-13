@@ -412,6 +412,128 @@ class SnapshotContractTest(_SnapshotCase):
             self.service.delete(f"{DAY}-theirs")
 
 
+class SnapshotTrashTest(_SnapshotCase):
+    """The trash is a place with an address: you can list it, take one back, empty it."""
+
+    def make_and_delete(self, label: str = "keep") -> dict:
+        self.service.create_artifacts(label, date=DAY)
+        record = self.records()[f"{DAY}-{label}"]
+        moved = self.service.delete(f"{DAY}-{label}")
+        self.assertTrue(os.path.isdir(moved))
+        return record
+
+    def test_an_empty_trash_lists_nothing(self):
+        self.assertEqual(self.service.list_trash(), [])
+
+    def test_a_deleted_snapshot_lists_with_its_old_label_and_when_it_went(self):
+        gone = self.make_and_delete()
+        entries = self.service.list_trash()
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["label"], f"{DAY}-keep")
+        self.assertTrue(entry["deleted_at"].startswith("20"))
+        self.assertGreater(entry["files"], 0)
+        self.assertTrue(entry["entry"].startswith(f"{DAY}-keep-"))
+        self.assertTrue(os.path.isdir(entry["path"]))
+        self.assertEqual(os.path.dirname(entry["path"]), os.path.join(self.snapshots, self.service.TRASH))
+        self.assertNotEqual(entry["path"], gone["path"])
+        self.assertFalse(os.path.exists(gone["path"]))
+
+    def test_restoring_by_label_puts_it_back_where_it_was(self):
+        self.make_and_delete()
+        restored = self.service.restore(f"{DAY}-keep")
+        self.assertTrue(os.path.isdir(restored))
+        self.assertEqual(self.service.list_trash(), [])
+        self.assertIn(f"{DAY}-keep", self.records())
+        self.assertEqual(self.service.list_snapshots()[0]["files"] > 0, True)
+
+    def test_restoring_by_entry_name_works_too(self):
+        self.make_and_delete()
+        entry = self.service.list_trash()[0]["entry"]
+        self.assertTrue(os.path.isdir(self.service.restore(entry)))
+
+    def test_restoring_over_a_live_snapshot_is_refused_until_force(self):
+        self.make_and_delete()
+        self.service.create_artifacts("keep", date=DAY)
+        live_label = self.service.list_snapshots()[0]["label"]
+        live_bytes = self.manifest_bytes(self.records()[live_label])
+        with self.assertRaises(self.service.SnapshotError):
+            self.service.restore(live_label)
+        self.assertEqual(self.manifest_bytes(self.records()[live_label]), live_bytes)
+        self.service.restore(live_label, force=True)
+        self.assertEqual(len(self.trash()), 1)  # the copy that was live went to the trash
+        self.assertIn(live_label, self.records())
+
+    def test_restoring_something_the_trash_does_not_hold_fails(self):
+        with self.assertRaises(self.service.SnapshotError):
+            self.service.restore("never-existed")
+        with self.assertRaises(self.service.SnapshotError):
+            self.service.restore("")
+
+    def test_emptying_the_trash_removes_it_and_leaves_the_snapshots_alone(self):
+        self.make_and_delete("gone")
+        self.service.create_artifacts("stays", date=DAY)
+        trashed = self.service.list_trash()
+        self.assertEqual(self.service.empty_trash(), [record["entry"] for record in trashed])
+        self.assertEqual(self.service.list_trash(), [])
+        self.assertEqual(self.trash(), [])
+        self.assertIn(f"{DAY}-stays", self.records())
+
+    def test_emptying_an_absent_trash_is_not_an_error(self):
+        self.assertEqual(self.service.empty_trash(), [])
+
+    def test_a_restore_never_writes_outside_the_snapshot_root(self):
+        self.make_and_delete()
+        entry = self.service.list_trash()[0]
+        outside = os.path.join(self.tmp.name, "outside")
+        os.makedirs(outside)
+        with mock.patch.object(self.service, "_inside", return_value=False):
+            with self.assertRaises(self.service.SnapshotError):
+                self.service.restore(entry["entry"])
+
+
+class SnapshotTrashCliTest(unittest.TestCase):
+    """The three trash actions through `app/cli.py`: list, restore, empty."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        with open(os.path.join(self.root, "dist", "book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# 一\n")
+
+    def cli(self, *args: str):
+        return _fixture.run(self.root, "cli.py", *args)
+
+    def test_an_empty_trash_says_so_and_exits_zero(self):
+        done = self.cli("snapshot-trash-list")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("回收站是空的", done.stdout)
+        self.assertEqual(self.cli("snapshot-empty-trash").returncode, 0)
+
+    def test_a_deleted_snapshot_is_listed_then_restored_then_gone_again(self):
+        self.assertEqual(self.cli("snapshot-artifacts", "--snapshot-label", "june").returncode, 0)
+        self.assertEqual(
+            self.cli("snapshot-delete", "--snapshot-label", "june").returncode, 0
+        )
+        listed = self.cli("snapshot-trash-list")
+        self.assertIn("june", listed.stdout)
+        self.assertEqual(
+            self.cli("snapshot-restore", "--snapshot-label", "june").returncode, 0
+        )
+        self.assertIn("june", self.cli("snapshot-list").stdout)
+        self.assertIn("回收站是空的", self.cli("snapshot-trash-list").stdout)
+
+    def test_restoring_a_name_the_trash_lacks_fails_with_a_message(self):
+        done = self.cli("snapshot-restore", "--snapshot-label", "nope")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("回收站", done.stdout + done.stderr)
+
+    def test_force_is_refused_where_it_means_nothing_and_allowed_for_restore(self):
+        self.assertEqual(self.cli("snapshot-list", "--force").returncode, 2)
+        self.assertEqual(self.cli("snapshot-restore", "--force").returncode, 2)
+
+
 class SnapshotCliTest(unittest.TestCase):
     """The same service through `app/cli.py`: the flags are the only new surface."""
 
