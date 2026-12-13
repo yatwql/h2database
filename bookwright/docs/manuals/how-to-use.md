@@ -128,6 +128,12 @@ python bookwright/src/python/manuscript/snapshot.py link accepted manuscript
 配置指纹、语种），所以同一天两本书不会混。旧布局（平铺）快照用 `snapshot.py adopt <标签>` 补身份并归位。
 把某份历史稿提为体量下限：`content_volume.py --update-baseline --from-snapshot <标签>`。
 
+日常不用记这些子命令：三个入口都能列、建、删快照并把它与当前稿比对——`bookctl snapshot-list`（以及
+`snapshot-manuscript`／`snapshot-artifacts`／`snapshot-pair`／`snapshot-delete`／`compare-snapshot`，
+标签用 `--snapshot-label`）、TUI 的「书籍管理 › 快照」屏、Web 页面的「快照」区。删除只把目录移进快照根下的回收站（删除时才建），
+可恢复或彻底清空；比对会按快照自己承载的那一侧量（手稿快照只比手稿、产物快照
+只比产物、成对的两侧都比），报告写进 `[reports].dir` 的 `compare-<标签>.md`，重跑覆盖同一份。
+
 ## 5. 提交之前
 
 ```bash
