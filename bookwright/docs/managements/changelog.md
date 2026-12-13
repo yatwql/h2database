@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **交付记录移出 `dist/`**：`render/artifact_manifest.py` 把正文摘要与产物尺寸写进 `state/artifacts.json`，`dist/` 只剩五份产物（工具可用时另有 `epubcheck.json`）。「还没交付过」的判据改成只看 `delivered()`：记录活在 `state/`、会活过 `rm -rf dist`，再拿记录去判缺产物就会红出一串「交付记录里有 X，dist 里没有」。`plan-68`。
+
 - **覆盖率欠账结项**：`plan-64` 列的 18 个低于门槛的文件全部到线，`make.py cover` 的逐文件下限转 PASS。四个只有 CLI 的工具把判定逻辑提成纯函数、`main()` 只留参数与打印，`figure_provenance` 由 80% 到 100%（五条 action 出口、台账形状的拒绝、源码树索引与候选判定的边界分支各有用例）；计划外的 8 个文件同法补齐。`fence_ids` 89.9%、`pdf_part_scale` 86.7% 记进基线，按各自的数棘轮。默认 `make.py cover` 的棘轮仍报 10 条 `< baseline`——基线是 `--full` 记的，默认只跑快档（`rf-364`，另案）。
 - **`TJ` 数组里的页眉标记从未被剥离**：判据先是 `not hasattr(item, "get_object")`（对每个操作数都为真），后是按类型认却漏了 pikepdf 解 PDF real 得到的 `Decimal`（`bytes(Decimal("-0.5"))` 抛 `TypeError`，`to_pdf` 的调用点无守卫，带小数的 `TJ` 调整会让整次交付崩掉）。改成把 pikepdf 能给出的标量全列上，`TJ` 数组的逐项改写由此真正生效（`rf-365`）。
 

@@ -1,6 +1,6 @@
 # 交付记录的位置 · 计划
 
-> 状态：待办（`docs/managements/plan.md` 的 plan-68）。
+**状态**：已完成 · 记录写进 `state/artifacts.json`，「还没交付过」只看 `delivered()`；`folder.md` 与模块 docstring 同步，用例新增一条钉住「记录活过清空的 dist」，其余谓词用例各补一份 `dist/` 里的产物。
 
 1. `render/artifact_manifest.py` 的 `manifest_path()` 改走 `_config.state_path("artifacts.json")`。
 2. `problems()` 的「还没交付过」判据改为只看 `delivered()`：dist 为空就是没有产物可判。

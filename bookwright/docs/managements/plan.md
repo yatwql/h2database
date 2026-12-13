@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 9 项：P1 空、P2 4 项（**plan-65**、**plan-66**、**plan-67**、**plan-68**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 8 项：P1 空、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -70,19 +70,6 @@
 **前置**：无（书籍侧实施排在工具链覆盖率之后）。
 
 **事实位**：`docs/plan/chapter-kpi/`；`src/python/audit/compare.py`、`lib/metrics.py`。
-
-#### `plan-68` 交付记录移出 `dist/`：`artifacts.json` 归入 `state/`
-**状态**：待办。
-
-**现状**：`render/artifact_manifest.py` 把交付记录（正文摘要 + 五份产物字节数 + `built_at`）写进 `dist/artifacts.json`，`manifest_path()` 直接用 `_config.DIST_DIR`。`dist/` 在 `folder.md` 里的定义是「交付产物（生成物）」，下游只认五份产物——`release.py` 逐个列名、快照按 `DIST_SUFFIXES`（`.md`、`.html`、`.pdf`、`.epub`）取文件——这份记录与工具可用时的 `epubcheck.json` 是 dist 里仅有的两个非产物文件。
-
-**动作**：① `manifest_path()` 改用 `_config.state_path("artifacts.json")`；② `problems()` 的「还没交付过」判据从 `not delivered() and not os.path.isfile(path)` 改为 `not delivered()`（记录活过 `rm -rf dist`，否则清一次 dist 就红一片「交付记录里有 X，dist 里没有」）；③ 模块 docstring 与诊断文案里的 `dist/` 改指新位置，`folder.md` 对应行同步；④ 补一条用例：dist 为空但 `state/` 有记录时报「无问题」。
-
-**验收**：`make.py deliver` 之后 `dist/` 除工具可用时的 `epubcheck.json` 外只剩五份产物；`artifact_freshness` 绿；`rm -rf dist` 之后仍绿（没有产物可判）；已有用例全绿，新增一条钉住空 dist 的判据。
-
-**前置**：无。
-
-**事实位**：`docs/plan/artifact-manifest/`；`render/artifact_manifest.py`、`lib/_config.py` 的 `state_path()`、`folder.md` 的 `render/artifact_manifest.py` 行。
 
 ### P3 — 预期实施，有空时安排
 
@@ -161,6 +148,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · `manifest_path()` 改走 `_config.state_path("artifacts.json")`，`problems()` 的「还没交付过」只看 `delivered()`——记录活过 `rm -rf dist`，清一次 dist 不再红出一串「交付记录里有 X，dist 里没有」；`folder.md` 与模块 docstring 同步，用例新增 `test_a_record_that_outlived_a_cleared_dist_reports_nothing`，其余谓词用例在 `dist/` 里放一份产物才进判据。主题文档：`docs/plan/artifact-manifest/` |
 | plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 `technical.md` 的已登记／未登记二分各自棘轮，不向它们要 90%；这两个数是 `--full` 档记进基线的）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。`make.py cover` 的棘轮仍报 10 条 `< baseline`，那是 `rf-364` 的档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关。主题文档：`docs/plan/coverage-debt/` |
 
 ## 归档
