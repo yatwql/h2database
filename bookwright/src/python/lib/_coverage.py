@@ -8,6 +8,11 @@ root is the one the configuration in force names.
 
 Two mechanisms with two jobs: a file the baseline already recorded may not fall below
 its own number, and a file nobody recorded yet must clear the fixed per-file floor.
+
+Both mechanisms can be narrowed to the files a change set touched (`--only`, `--changed`):
+the measured run stays the whole fast suite, because a per-file number measured from a
+slice of the suite is not a number — the selection decides what gets *judged*, not what
+gets *measured*.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 
-from lib import _baseline, _errors, _fsutil, _num, _proc
+from lib import _baseline, _changes, _errors, _fsutil, _num, _proc
 from lib._lazy import config as _config
 
 # The packaged default for `[toolchain] coverage_fail_under` (`lib/_defaults/base.json`):
@@ -57,7 +62,12 @@ def slow_tier(full: bool = False) -> bool:
 
 
 def coverage(
-    *, full: bool = False, update_baseline: bool = False, timeout: float | None = None
+    *,
+    full: bool = False,
+    update_baseline: bool = False,
+    timeout: float | None = None,
+    judge: str = "",
+    changed: bool = False,
 ) -> int:
     """Run the test suite under coverage and enforce the ratchet.
 
@@ -71,12 +81,27 @@ def coverage(
     `[toolchain] test_timeout_s`, while a run that also measures the slow tier is one
     verification step and takes that layer's allowance (`make.py cover` passes either).
     Without a caller bound the run is unbounded; `make.py cover` always passes one.
+
+    ``judge`` and ``changed`` narrow what the two per-file mechanisms look at (an
+    explicit list of paths, or the `src/python` files the change set touches); the
+    measured run itself is unchanged. A change set with no source file in it is
+    nothing to judge, so the run stops before measuring and says so.
     """
     if importlib.util.find_spec("coverage") is None:
         print("coverage is not installed: pip install coverage")
         return 2
+    narrowed = judged_keys(judge, changed)
+    if narrowed is not None and not narrowed:
+        print("coverage: 改动集里没有 src/python 下的文件，不跑覆盖率（没有可判的文件）")
+        return 0
+    if update_baseline and narrowed is not None:
+        # a baseline is a snapshot of the whole tree; a narrowed write would silently
+        # drop every file the selection did not name
+        print("  --only/--changed 只收窄判定；重记基线写全树，这次收窄被忽略")
+        narrowed = None
     threshold = _config.THRESHOLDS.get("coverage_fail_under", COVERAGE_FLOOR_DEFAULT)
     slow = slow_tier(full)
+    tier = "fast + slow" if slow else "fast"
     marker = [] if slow else ["-m", "tier_fast"]
     tests = os.path.normpath(os.path.join(TOOLS_DIR, "..", "test"))
     # pytest runs the same suite the gates run (it finishes); unittest discover
@@ -130,10 +155,15 @@ def coverage(
     print(report.stdout)
     print(report.stderr.strip())
     print(
-        f"coverage gate: {'fast + slow' if slow else 'fast'} tier, "
+        f"coverage gate: {tier} tier, "
         f"threshold {threshold}% -> "
         f"{'PASS' if report.returncode == 0 else 'FAIL'}"
     )
+    if narrowed is not None:
+        print(
+            f"  judging {len(narrowed)} file(s) of this change set "
+            "(per-file floor and ratchet only; the measurement is the whole fast suite)"
+        )
     # Recording the baseline is a review action: the numbers it writes replace the
     # ones the floor would judge, so judging first would make recording impossible.
     thin = (
@@ -142,13 +172,14 @@ def coverage(
         else thin_files(
             _config.THRESHOLDS.get("coverage_min_per_file", COVERAGE_MIN_FILE_DEFAULT),
             recorded_files(),
+            narrowed,
         )
     )
     if thin:
         for path, percent in thin:
             print(f"  FAIL {path} ({percent}% < per-file floor)")
         return 1
-    drops, baseline = coverage_ratchet(update=update_baseline)
+    drops, baseline = coverage_ratchet(update=update_baseline, judged=narrowed, tier=tier)
     if update_baseline:
         print(f"coverage baseline written: {baseline}")
     for path, before, now in drops:
@@ -160,6 +191,56 @@ def coverage(
         )
         return 1
     return report.returncode
+
+
+def source_key(path: str) -> str:
+    """One path as the coverage data names it: relative to the toolchain directory.
+
+    Three spellings are in use and all three have to work: the absolute path a caller
+    happens to hold, the report's own `src/python/...` (what the baseline file lists),
+    and the checkout-relative path `git diff` prints. A relative name is read against
+    the trees in that order, and a name none of them holds is read as a coverage key —
+    a file that no longer exists keeps its spelling and matches nothing.
+    """
+    if os.path.isabs(path):
+        return os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+    for base in (_config.TOOLCHAIN_ROOT, _changes.repo_root(), os.getcwd()):
+        candidate = os.path.join(base, path)
+        if os.path.exists(candidate):
+            return os.path.relpath(candidate, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+    return path.replace(os.sep, "/")
+
+
+def changed_sources() -> set[str]:
+    """The toolchain's `*.py` files this change set touches, as coverage keys.
+
+    The same set `check_runner.auto_mode` classifies: the working tree plus the commits
+    an upstream has not seen yet. At push time the tree is clean and the change set is
+    only the pushed range, so the working tree alone would name nothing.
+    """
+    root = _changes.repo_root()
+    tools = os.path.relpath(TOOLS_DIR, root).replace(os.sep, "/") + "/"
+    return {
+        os.path.relpath(os.path.join(root, path), _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+        for path in [*_changes.pushed_files(), *_changes.changed_files()]
+        if path.startswith(tools) and path.endswith(".py")
+    }
+
+
+def judged_keys(judge: str = "", changed: bool = False) -> set[str] | None:
+    """The files a narrowed run judges, or `None` when it judges the whole tree.
+
+    Two ways to name the same thing (`--only` text, comma separated, or the change set)
+    resolve to one set here, so the floor and the ratchet cannot end up judging different
+    selections of the same run.
+    """
+    names = [name.strip() for name in judge.split(",") if name.strip()]
+    if not names and not changed:
+        return None
+    keys = {source_key(name) for name in names}
+    if changed:
+        keys |= changed_sources()
+    return keys
 
 
 def recorded_files() -> set[str]:
@@ -181,12 +262,16 @@ def recorded_files() -> set[str]:
     return set(payload.get("files") or {})
 
 
-def thin_files(floor: float, recorded: set[str] | None = None) -> list[tuple[str, int]]:
+def thin_files(
+    floor: float, recorded: set[str] | None = None, judged: set[str] | None = None
+) -> list[tuple[str, int]]:
     """Files below the per-file floor: a new module cannot be born untested.
 
     The whole-repo threshold can hide a 0%-covered file behind a large, well
     covered neighbour; this floor is what catches a module added without tests.
     A file the ratchet already recorded is judged there instead, by its own number.
+    `judged` narrows the question to a change set: a file nobody named is not
+    judged at all, which is what makes the gate affordable at push time.
     """
     known = recorded or set()
     try:
@@ -205,6 +290,8 @@ def thin_files(floor: float, recorded: set[str] | None = None) -> list[tuple[str
         summary = data.get("summary") or {}
         statements = _num.as_int(summary.get("num_statements") or 0)
         if statements < 5:
+            continue
+        if judged is not None and path not in judged:
             continue
         percent = _num.as_int(summary.get("percent_covered") or 0)
         if path not in known and percent < _num.as_float(floor):
@@ -238,13 +325,19 @@ def _percentages(payload: dict) -> dict[str, float]:
     return out
 
 
-def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, float]], str]:
+def coverage_ratchet(
+    *, update: bool = False, judged: set[str] | None = None, tier: str = "fast"
+) -> tuple[list[tuple[str, float, float]], str]:
     """Per-file coverage may not drop, whatever the global total says.
 
     A single global threshold lets a 200-statement module sit at 73% forever: the
     gap it leaves is invisible next to a well-covered neighbour. Recording every
     file's number makes each one ratchet on its own. Files below five statements
     are left out (a two-line module swings the percentage by tens of points).
+
+    `tier` is the tier this run measured, and it is written into the note: a baseline
+    recorded from `--full` and compared against the fast tier fails every number the
+    slow tier covered, so the record has to say which one it is.
     """
     path = coverage_baseline_path()
     current = _percentages(_coverage_json())
@@ -254,7 +347,7 @@ def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, fl
         _baseline.save_at(
             path,
             {"files": dict(sorted(current.items()))},
-            note="Per-file branch coverage of the fast tier. Only review raises these "
+            note=f"Per-file branch coverage of the {tier} tier. Only review raises these "
             "numbers; a drop fails `make.py cover`.",
             gate="coverage",
             kind="counts",
@@ -278,6 +371,8 @@ def coverage_ratchet(*, update: bool = False) -> tuple[list[tuple[str, float, fl
     drops = [
         (name, _num.as_float(before), current[name])
         for name, before in sorted(recorded.items())
-        if name in current and current[name] < float(before) - tolerance
+        if name in current
+        and (judged is None or name in judged)
+        and current[name] < float(before) - tolerance
     ]
     return drops, path

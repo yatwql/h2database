@@ -703,7 +703,7 @@ def _parser() -> argparse.ArgumentParser:
             "snapshot",
         ],
     )
-    parser.add_argument("--only", help="comma-separated step names")
+    parser.add_argument("--only", help="comma-separated step names (for `cover`: source paths)")
     parser.add_argument(
         "--snapshot-label", default="", help="snapshot label prefix (default: today's date)"
     )
@@ -730,6 +730,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="re-record the per-file coverage baseline (review first)",
     )
+    parser.add_argument("--changed", action="store_true", help="`cover`: judge the change set")
     parser.add_argument(
         "--book",
         default="",
@@ -968,12 +969,13 @@ def main(argv: list[str] | None = None) -> int:
         return invalid
 
     if args.command == "cover":
-        # The coverage gate measures and judges; the bound is the caller's, and the fast
-        # and full halves are different amounts of work (`coverage_timeout`).
+        # The bound is the caller's (`coverage_timeout`); `--only` names source paths here.
         return coverage(
             full=args.full,
             update_baseline=args.update_baseline,
+            judge=args.only or "",
             timeout=coverage_timeout(args.full),
+            changed=args.changed,
         )
     if args.command == "snapshot":
         return snapshot_pair(args.snapshot_label, args.snapshot_date)

@@ -295,6 +295,11 @@ def artifact_paths(step: str) -> tuple[str, ...]:
 DELIVERY_GATES = "versions,stability,content_volume"
 
 
+# The step that judges per-file coverage on the files a change set touched: one real
+# per-file number needs the whole fast suite under coverage, so it is a push step only.
+COVERAGE_STEP = "cover-changed"
+
+
 # What a reused `p1` proves, and what it does not. A passing `p1` on the same clean
 # `HEAD` inside the re-run window ran `build`, read the same `gates` table and ran the
 # same `tests` selection this tier would run — so those three are already answered by
@@ -553,6 +558,8 @@ def _command(
         return [*command, "--normal-junit", junit] if junit else command
     if step == "deliver":
         return [PY, os.path.join(PY_ROOT, "make.py"), "deliver"]
+    if step == COVERAGE_STEP:
+        return [PY, os.path.join(PY_ROOT, "make.py"), "cover", "--changed"]
     raise KeyError(step)
 
 
@@ -600,6 +607,17 @@ def auto_mode(staged: bool = False) -> str:
         "tests": "tests",
         "code": "p0",
     }.get(domain, "p1")
+
+
+def covers_source() -> bool:
+    """Whether this change set touches the toolchain's own source tree (see `auto_mode`)."""
+    prefix = src_rel().rstrip("/") + "/"
+    return any(path.startswith(prefix) for path in [*pushed_files(), *changed_files()])
+
+
+def scoped_steps(steps: tuple[str, ...], covered: bool) -> tuple[str, ...]:
+    """The tier's steps plus the coverage step: it re-measures the suite `tests` ran."""
+    return (*steps, COVERAGE_STEP) if covered and COVERAGE_STEP not in steps else steps
 
 
 def run_step(
@@ -711,12 +729,18 @@ def _append_log(path: str, text: str) -> None:
         print(f"  [warn] cannot write the run log {path}: {exc}", file=sys.stderr)
 
 
-def _repeated_run(key: str, force: bool, selection: dict) -> dict:
-    """The earlier run this one would repeat, with the line explaining the skip."""
+def _repeated_run(key: str, force: bool, selection: dict, required: tuple[str, ...] = ()) -> dict:
+    """The earlier run this one would repeat, with the line explaining the skip.
+
+    `required` names steps a recorded run must have answered to count as a repeat.
+    """
     if force:
         return {}
     previous = _record.redundant_run(key, datetime.datetime.now(), selection)
     if not previous:
+        return {}
+    answered = {row.get("step") for row in previous.get("steps") or ()}
+    if any(step not in answered for step in required):
         return {}
     print(
         f"=== check {key}: skipped, the same tree passed "
@@ -774,14 +798,17 @@ def run(
     two `p1` tiers are the whole budget and the second one cannot answer differently.
     """
     key = resolve_mode(mode, staged)
-    previous = _repeated_run(key, force, {"only": only, "skip": skip, "marker": marker})
+    covered = not (only or skip) and covers_source()
+    selection = {"only": only, "skip": skip, "marker": marker}
+    previous = _repeated_run(key, force, selection, (COVERAGE_STEP,) if covered else ())
     if previous:
         return previous
     label, all_steps = MODES[key]
     if key == "quick":
         timeout = min(timeout, 300.0)
     steps = select_steps(all_steps, only, skip)
-    borrowed = _borrowed_steps(key, steps, force, {"only": only, "skip": skip, "marker": marker})
+    steps = scoped_steps(steps, covered)
+    borrowed = _borrowed_steps(key, steps, force, selection)
     steps = tuple(step for step in steps if step not in borrowed)
     # a verification run keeps its own log: the shared run log under `bookwright/logs/` is
     # what the next reader opens to see what the last real build did, and gate noise

@@ -8,6 +8,10 @@
 #   toolchain only   -> p0: lint + fast gates + suite  (~30s)
 #   mixed / infra    -> p1: every gate + the suite     (~70s)
 #
+# A push that carries `src/python/**` also gets `cover --changed`: per-file coverage is
+# judged on the files the pushed range touched, and measuring it takes the whole fast
+# suite under coverage — too much for a commit, which is why it is a push step.
+#
 # Installed by bookwright/scripts/install-hooks.sh. Bypass with: git push --no-verify
 # The classification lives in the runner (`--mode auto`), so local and CI share it.
 set -euo pipefail
