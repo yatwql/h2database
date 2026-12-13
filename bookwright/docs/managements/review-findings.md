@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 2 项：**rf-371** 待开工，**rf-186** 暂不排期（缺 java 与 epubcheck）。「登记」一表只留拆分方向，不阻塞。
+待处理 1 项：**rf-186** 暂不排期（缺 java 与 epubcheck）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -28,7 +28,6 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
-| rf-371 | **归档被文档写成「发布时整表迁移」，与「开发中随时归档已完成内容」的正常流程相反**：`docs/archive/README.md` 说这里是**已发布版本**的台账、`archived_plan.*.md` 是「发布时的计划快照」，`plan.md` 与 `review-findings.md` 的状态词也说「发布时随快照归档」「发布后整表移入归档」「发布时整节归档」，`core/docs_archive.py` 的模块说明与 `--version` 帮助同样是发布口径；而正常流程是开发中就把已完成的行／节迁进当前版本目录（`0.9-dev` → `docs/archive/v0.9/`）。工具本身已支持：`heading_version()` 去掉 `-dev`、`_cut_section()` 归档未带版本号的 `## …` 节，`doc_archive` 只要求**已发布**的版本不再是活节，从不要求归档版本已发布；缺的是钉住它的用例——`core/docs_archive.py` 的 `-dev` 路径没有一条用例走过；实测 `--version 0.9 --dry-run` 只报「迁出变更日志 `[0.9]` 段」「迁出问题台账「本版本已修复（0.9）」」与三份台账索引，没有只迁 topics 的路径 | 文档与帮助文本改成「已完成内容可随时迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时把剩余整段快照一并迁出」；补回归用例钉住开发中归档被 `doc_archive` 与 `core/docs_archive.py` 接受；**不得**要求归档版本已发布；`core/docs_archive.py` 补一条 **topics-only** 迁移路径——`--version` 必填使任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节，按项迁只能手工；`--version` 的帮助文案「已发布的工具版本」一并改 | `docs/archive/README.md` 的「已发布版本」与「发布时的计划快照」两处、用法块里的 `books/src/python/core/docs_archive.py` 并不存在（实际是 `src/python/core/docs_archive.py`）；`src/python/core/docs_archive.py:2` 与 `:360` 是发布口径（只改文字，不改代码）；同文件 `:94-99` 的 `heading_version()` 做 `removesuffix("-dev")`，`:102-125` 的 `_cut_section()` 注释写着 「an archive taken while the version is in flight」；`src/python/audit/doc_archive.py:45` 写明只有已发布的版本必须离开活文档，`src/test/test_audit_doc_archive.py:114` 钉住了这一侧，`core/docs_archive.py` 的 `-dev` 路径没有用例 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -61,6 +60,8 @@
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| --- | --- | --- | --- |
+| rf-371 | **归档被写成「发布时整表迁移」，与「开发中随时归档已完成内容」的正常流程相反**：`docs/archive/README.md` 与 `core/docs_archive.py` 的模块说明、`--version` 帮助都是发布口径；更硬的一条是 `--version` 必填——任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节，按项迁只能手工 | 帮助与文档改成「已完成内容可随时迁入当前版本目录（`0.9-dev` → `docs/archive/v0.9/`），发布时把剩余整段迁出」；`core/docs_archive.py` 补 topics-only 形状；补用例钉住开发中归档被接受、且 topics-only 不动活台账 | 已修复／已核销 · `core/docs_archive.py` 的 `ArchivePlan.cut_ledgers`／`build_plan(..., cut_ledgers=False)` 是 topics-only 形状：只给 `--topic` 时迁迭代目录并刷新索引，三段台账步骤整段跳过，版本目录取 `current_version()`（`_config.tool_version()` 去 `-dev`，`0.9-dev` → `0.9`）；`--version` 单独仍是整版归档，`--version 0.9 --dry-run` 的动作清单与改前逐字相同。用例 `test_core_docs_archive.DocsArchiveInFlightTest` 六条：`test_archiving_the_in_development_version_is_accepted`（`0.9-dev` → `v0.9`，归档头写 `> 涵盖版本：0.9`，未带版本号的 `## 已修复`／`## 已完成` 节按 `_cut_section()` 迁出）、`test_a_topics_only_run_leaves_the_live_ledgers_alone`（三份台账逐字不变）、`test_a_topics_only_plan_names_only_the_iteration_directory`（dry-run 动作里没有台账步骤）、`test_the_cli_archives_topics_without_a_version`、`test_the_cli_needs_a_version_or_a_topic`、`test_the_current_version_drops_the_development_suffix`；`test_audit_doc_archive.ArchiveGateTest.test_an_unreleased_version_with_a_filed_iteration_is_green` 钉住「未发布版本的归档目录 + 活文档仍写开发段」是绿的 |
 | rf-372 | **手册里的阈值是手写的数字，没有判据与配置比对**：`docs/manuals/how-to-config.md` 把 `[toolchain]` 的阈值写成散文里的一个数，真正的取值在 `data/config/base.json`；一次全局的 `0.9`→`0.9-dev` 替换吃掉了两处（`epub_size_ratio` 记成 `0.9-dev5`、`layout_body_min_ratio` 记成 `0.9-dev`，实际是 `0.85` 与 `0.8`），全部门禁仍绿——读者按手册的数字判断「体积不得低于基线的多少」会算错，再错一次也不会有人发现 | 补一条判据：手册阈值表里写出数值的键与配置解析出的值逐键比对，不一致判红并点名两侧；文字里没写数值的键跳过，不要求手册写出每一个默认值 | 已修复／已核销 · `audit/doc_drift.py` 的 `check_manual_values`（kind `VALUE`）比对手册写出的数值与配置，读法与跳过规则在 `lib/_docvalues.py`（`doc_drift` 已 952 行，机器另置一处以免越 1000 行源码预算；不新增 `make.py` 步骤、不改门禁级别）：值写在表格的值列（整格只有代码字体数字，与键列按位置配对）或 `（默认 N）` 括号里，其余数字一律跳过（不带数值、公式操作数、带单位、区间、约数）；打包缺省与书的生效值各算一侧，手册明写「默认」时允许等于打包缺省。`0.9-dev5`／`0.9-dev` 按前导数字读成 0.9 并与 0.85／0.8 判红。用例 `test_audit_doc_drift.ManualValueTest`（13 条），其中 `test_the_epub_ratio_a_version_sweep_corrupted_is_reported` 断言 `key=epub_size_ratio doc=0.9 config=0.85`、`test_the_layout_ratio_a_version_sweep_corrupted_is_reported` 断言 `key=layout_body_min_ratio doc=0.9 config=0.8`；`test_the_repository_manuals_match_the_configuration` 钉住当前手册无漂移 |
 | rf-370 | 覆盖率门禁会自我嵌套：非 `--staged` 时可能真的起第二套整套量测 | 入口拒绝嵌套，用例不依赖检出的 git 状态 | 已修复／已核销 · `check_runner.run()` 在 `COVERAGE_RUN` 已置位时不加 `cover-changed` 步（该变量由 `coverage` 写进它启动的进程；判据须落在这里——放进 `_coverage.coverage()` 会让每一次 `cover --changed` 自己的套件里 14 条量测用例失败）；`test_check_runner_branches.py` 三个类把 `covers_source` 置假，两处各有用例钉住 |
 | rf-360 | `pdf_cjk_spacing_max` 与交付版记录值同为 0.042，棘轮在该版失效 | 上限与记录值分开职责 | 已修复／已核销 · 上限 0.06、记录值不动；`verify_pdf` 的 CJK_SPACING 结论与 detail 逐字不变（只改了说明文字） |

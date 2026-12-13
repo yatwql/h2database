@@ -194,7 +194,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `__init__.py` |  |
 | `actions.py` | Shared actions for the CLI, TUI and Web entry points. |
 | `apply_proposal.py` | Apply a drafted paragraph only after three checks pass — the valve for LLM output. |
-| `docs_archive.py` | Move a released version's ledgers and finished designs into ``docs/archive``. |
+| `docs_archive.py` | Move finished material into ``docs/archive``: while it finishes, or whole. |
 | `draft_paragraph.py` | Draft one paragraph with the model and leave it as a proposal — never as manuscript. |
 | `fetch_source.py` | Clone the configured source repository into ``books/<书标识>/srcref/``. |
 | `ledger.py` | Write the file-length ledger: the numbers a person should not be transcribing. |

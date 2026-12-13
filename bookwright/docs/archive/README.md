@@ -34,9 +34,13 @@ v0.1/
 ## 用法
 
 ```bash
-python bookwright/src/python/core/docs_archive.py --version 0.1 --dry-run          # 先看动作
+python bookwright/src/python/core/docs_archive.py --version 0.1 --dry-run          # 先看动作（整版）
 python bookwright/src/python/core/docs_archive.py --version 0.1 --topic <迭代目录>  # 再执行
+python bookwright/src/python/core/docs_archive.py --topic <迭代目录> --dry-run      # 开发中：只迁迭代目录
+python bookwright/src/python/core/docs_archive.py --topic <迭代目录>
 ```
 
-开发中归档当前版本用同一条命令：`--version` 给活文档里的那个版本号（`0.9-dev` 给 `0.9`），
-已完成的行／节当下迁出，剩下的整段留到发布时再搬。
+两种形状：**只给 `--topic`** 是开发中的日常——迭代目录迁进当前版本目录（`0.9-dev` →
+`docs/archive/v0.9/`），三份台账一个字不动，只把「## 归档」索引补齐；**给 `--version`** 是整版
+归档：那个版本自己的变更段与「本版本已修复」表离开主文档、计划落一份快照，同一次里 `--topic`
+指定的迭代目录一并迁入。`--dry-run` 把要跑的步骤逐条列出，哪一步会动台账一眼能看出来。

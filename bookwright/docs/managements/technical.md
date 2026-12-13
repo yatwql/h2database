@@ -300,7 +300,7 @@
 | `_changes` | 改动分类的输入：索引／工作区／推送范围三份路径，以及工具链的 `repo_root()`。 | 提交钩子只读索引（`--staged`），推送读 upstream..HEAD；两个读者因此互不污染。 |
 | `_mdutil` | Markdown 结构解析：标题、围栏、图注、坐标形状；摘录行与范围的比对规则 | 围栏内的内容不参与结构判定，`fence_mask()` 是「这一行是代码还是正文」的唯一答案；摘录规则只有这一份，`content_depth` 与 `excerpt.py` 都调它 |
 | `_sentences` | 句子怎么切：句末边界（按语言包）、散文归约、段内折行先接回去；四个量句子的地方（`audit/prose_quality`、`audit/book_quality`、`manuscript/compare_prose`、`lib/metrics`）读同一份 | 折行是排版不是正文，`prose_sentences()` 因此先把一段的行接成一句再切，同一段折与不折给同一个读数 |
-| `core/docs_archive.py` | 把已发布版本的台账与完成的迭代设计移入 `docs/archive/` | 纯文本变换 + 目录搬迁；幂等，`--dry-run` 只打印动作 |
+| `core/docs_archive.py` | 把已完成的内容移进 `docs/archive/`：只给 `--topic` 时只迁迭代目录，`--version` 整版归档 | 纯文本变换 + 目录搬迁；幂等，`--dry-run` 只打印动作 |
 | `audit/doc_archive.py` | 归档布局门禁 | 版本目录名、三份台账与头行、索引可打开、已归档版本不得留在主文档 |
 | `audit/plan_coverage.py` | 计划覆盖门禁 | 每个 `docs/plan/<主题>/` 恰好一个所有者；计划项四段齐备；编号与概述一致 |
 | `manuscript/renumber.py` | 版本重编号与引用改写 | 由书级/版本 `[chapters.numbering]` 之差算映射，写 `state/<edition>/renumber.json` |
