@@ -18,7 +18,6 @@ Readings only: nothing here fails a build. Thresholds come from
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import os
 import subprocess
@@ -26,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _coverage, _errors, _fsutil
+from lib import _config, _coverage, _errors, _file_length, _fsutil
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, ".."))
@@ -98,29 +97,14 @@ def below_baseline(coverage: dict) -> list[dict]:
 
 def long_functions(threshold: int) -> list[dict]:
     """Functions past the length where branches stop being testable one by one."""
-    found: list[dict] = []
-    for folder, _, names in os.walk(PY_ROOT):
-        for name in sorted(names):
-            if not name.endswith(".py"):
-                continue
-            path = os.path.join(folder, name)
-            try:
-                tree = ast.parse(_fsutil.read_text(path))
-            except (OSError, SyntaxError):
-                continue
-            for node in ast.walk(tree):
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-                length = (node.end_lineno or node.lineno) - node.lineno
-                if length >= threshold:
-                    found.append(
-                        {
-                            "file": os.path.relpath(path, REPO_ROOT).replace(os.sep, "/"),
-                            "name": node.name,
-                            "lines": length,
-                        }
-                    )
-    return sorted(found, key=lambda item: -item["lines"])
+    return [
+        {
+            "file": os.path.relpath(item["path"], REPO_ROOT).replace(os.sep, "/"),
+            "name": item["name"],
+            "lines": item["lines"],
+        }
+        for item in _file_length.functions_over(threshold, PY_ROOT)
+    ]
 
 
 def loose_assertions() -> int:
@@ -135,7 +119,7 @@ def loose_assertions() -> int:
 
 
 def collect() -> dict:
-    threshold = int(_config.THRESHOLDS.get("function_length_warn", 60))
+    threshold = _file_length.function_warn()
     coverage = coverage_snapshot()
     long_fns = long_functions(threshold)
     return {

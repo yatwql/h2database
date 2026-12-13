@@ -51,18 +51,25 @@ class FileLengthUnitTest(unittest.TestCase):
 
     def test_main_reports_the_length_budgets(self):
         buffer = io.StringIO()
-        with redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main([])
         self.assertIsInstance(code, int)
         self.assertRegex(buffer.getvalue(), r"(budget|长度|行数|行|limit|提醒线)")
 
     def test_json_output_lists_findings(self):
         buffer = io.StringIO()
-        with redirect_stdout(buffer):
+        with (
+            mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
+            redirect_stdout(buffer),
+        ):
             code = self.mod.main(["--json"])
         payload = json.loads(buffer.getvalue())
         self.assertEqual(code, 0)
-        self.assertIn("ledger", payload)
+        self.assertEqual(sorted(payload), ["functions", "ledger", "over", "undeclared", "warn"])
+        self.assertEqual(payload["functions"]["rises"], [])
 
     # -- growth ledger ----------------------------------------------------
     def ledger_book(self, body: str, files: dict[str, str]) -> str:
@@ -243,6 +250,7 @@ class FileLengthEdgeTest(unittest.TestCase):
             mock.patch.object(self.mod, "scan", return_value=(over, [])),
             mock.patch.object(self.mod, "check_ledger", return_value=ledger),
             mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
+            mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.mod.main([]), 1)
@@ -257,6 +265,7 @@ class FileLengthEdgeTest(unittest.TestCase):
             mock.patch.object(self.mod, "scan", return_value=([], [])),
             mock.patch.object(self.mod, "check_ledger", return_value=[]),
             mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
+            mock.patch.object(self.mod, "check_function_length", return_value=([], [], True)),
             redirect_stdout(buffer),
         ):
             self.assertEqual(self.mod.main([]), 0)
@@ -269,8 +278,159 @@ class FileLengthEdgeTest(unittest.TestCase):
         code, out = _fixture.run_inproc(book, "file_length.py", "--json")
         self.assertEqual(code, 1)
         payload = json.loads(out)
-        self.assertEqual(sorted(payload), ["ledger", "over", "undeclared", "warn"])
+        self.assertEqual(sorted(payload), ["functions", "ledger", "over", "undeclared", "warn"])
         self.assertTrue(any("budget" in item["kind"].lower() for item in payload["undeclared"]))
+
+
+class FunctionLengthRatchetTest(unittest.TestCase):
+    """Long functions per file, held to a reviewed record: a count may fall, never rise."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = _fixture.load_module(BOOK_ROOT, "file_length")
+        self.measure = _fixture.load_module(BOOK_ROOT, "_file_length")
+
+    @staticmethod
+    def function(lines: int, name: str = "wide") -> str:
+        """A function whose length, `end_lineno - lineno`, is exactly `lines`."""
+        return f"def {name}():\n" + "".join(f"    x{i} = {i}\n" for i in range(lines))
+
+    def tree(self, files: dict[str, str]) -> str:
+        root = os.path.join(self.tmp.name, "toolchain")
+        for name, body in files.items():
+            path = os.path.join(root, "src", "python", name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        return root
+
+    def ratchet(self, counts: dict[str, int], base):
+        with mock.patch.object(self.mod._baseline, "load_counts", return_value=base):
+            return self.mod.check_function_length(counts)
+
+    # -- the measurement ------------------------------------------------
+    def test_only_functions_at_or_over_the_warning_line_are_measured(self):
+        root = self.tree(
+            {"a.py": self.function(70, "wide") + "\n\n" + self.function(59, "narrow")}
+        )
+        tree = os.path.join(root, "src", "python")
+        self.assertEqual(
+            [item["name"] for item in self.measure.functions_over(60, tree)], ["wide"]
+        )
+
+    def test_counts_group_the_measured_functions_by_file(self):
+        root = self.tree(
+            {
+                "a.py": self.function(70, "one") + "\n\n" + self.function(80, "two"),
+                "b.py": self.function(65, "three") + "\n\n" + self.function(3, "short"),
+            }
+        )
+        self.assertEqual(
+            self.mod.function_counts(60, root),
+            {"src/python/a.py": 2, "src/python/b.py": 1},
+        )
+
+    def test_the_real_tree_is_keyed_by_toolchain_relative_paths(self):
+        counts = self.mod.function_counts(60)
+        self.assertTrue(counts)
+        self.assertTrue(all(name.startswith("src/python/") for name in counts), counts)
+
+    def test_the_warning_line_comes_from_the_config(self):
+        with mock.patch.dict(self.measure._config.THRESHOLDS, {"function_length_warn": 80}):
+            self.assertEqual(self.measure.function_warn(), 80)
+        with mock.patch.dict(self.measure._config.THRESHOLDS, {"function_length_warn": "long"}):
+            self.assertEqual(self.measure.function_warn(), self.measure.FUNCTION_WARN_DEFAULT)
+
+    # -- the ratchet ----------------------------------------------------
+    def test_a_file_at_its_recorded_count_passes(self):
+        counts = {"src/python/a.py": 2}
+        self.assertEqual(self.ratchet(counts, {"src/python/a.py": 2}), ([], [], True))
+
+    def test_one_more_long_function_than_recorded_is_named(self):
+        counts = {"src/python/audit/book_quality.py": 3}
+        rises, drops, recorded = self.ratchet(
+            counts, {"src/python/audit/book_quality.py": 2}
+        )
+        self.assertTrue(recorded)
+        self.assertEqual(drops, [])
+        self.assertEqual(len(rises), 1)
+        self.assertIn("src/python/audit/book_quality.py: 3", rises[0])
+        self.assertIn("2", rises[0])
+
+    def test_a_file_the_record_never_named_rises_from_zero(self):
+        rises, _drops, _recorded = self.ratchet(
+            {"src/python/new.py": 1}, {"src/python/old.py": 1}
+        )
+        self.assertTrue(any("src/python/new.py" in rise for rise in rises))
+
+    def test_a_dropped_count_passes_and_advises_tightening_the_record(self):
+        rises, drops, _recorded = self.ratchet({"src/python/a.py": 1}, {"src/python/a.py": 3})
+        self.assertEqual(rises, [])
+        self.assertEqual(len(drops), 1)
+        self.assertIn("src/python/a.py", drops[0])
+
+    def test_a_file_that_holds_no_long_function_any_more_is_advice(self):
+        _rises, drops, _recorded = self.ratchet({}, {"src/python/a.py": 2})
+        self.assertTrue(any("src/python/a.py" in drop for drop in drops))
+
+    def test_a_missing_baseline_judges_nothing(self):
+        self.assertEqual(self.ratchet({"src/python/a.py": 9}, None), ([], [], False))
+
+    # -- the gate -------------------------------------------------------
+    def test_the_gate_is_red_and_names_the_file_whose_count_grew(self):
+        counts = {"src/python/audit/book_quality.py": 4}
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "scan", return_value=([], [])),
+            mock.patch.object(self.mod, "check_ledger", return_value=[]),
+            mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
+            mock.patch.object(self.mod, "function_counts", return_value=counts),
+            mock.patch.object(
+                self.mod._baseline,
+                "load_counts",
+                return_value={"src/python/audit/book_quality.py": 3},
+            ),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main([])
+        text = buffer.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("超长函数", text)
+        self.assertIn("src/python/audit/book_quality.py: 4", text)
+
+    def test_an_unrecorded_ratchet_only_reports_the_reading(self):
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "scan", return_value=([], [])),
+            mock.patch.object(self.mod, "check_ledger", return_value=[]),
+            mock.patch.object(self.mod, "check_declared_budgets", return_value=[]),
+            mock.patch.object(self.mod, "function_counts", return_value={"src/python/a.py": 2}),
+            mock.patch.object(self.mod._baseline, "load_counts", return_value=None),
+            redirect_stdout(buffer),
+        ):
+            code = self.mod.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("未记录", buffer.getvalue())
+        self.assertIn("2 个", buffer.getvalue())
+
+    def test_update_baseline_writes_the_counts_for_a_review(self):
+        counts = {"src/python/a.py": 2, "src/python/b.py": 1}
+        path = os.path.join(self.tmp.name, "baselines", "function-length.json")
+        buffer = io.StringIO()
+        with (
+            mock.patch.object(self.mod, "function_counts", return_value=counts),
+            mock.patch.object(self.mod._baseline, "path_for", return_value=path),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(self.mod.main(["--update-baseline"]), 0)
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        self.assertEqual(payload["gate"], "function_length")
+        self.assertEqual(payload["kind"], "counts")
+        self.assertEqual(payload["keyed_by"], "source-path")
+        self.assertEqual(payload["files"], counts)
+        self.assertIn("3 个超长函数", buffer.getvalue())
 
 
 if __name__ == "__main__":

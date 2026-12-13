@@ -8,6 +8,7 @@ neither may import the other — so both live here, once.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -37,6 +38,52 @@ def ledger_rel() -> str:
 # past the threshold without the ledger following is.
 STATE_NAME = "file-length.json"
 GROWTH_DEFAULT = 10
+
+# The toolchain's Python tree: the tree whose functions the length ratchet counts.
+SOURCE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# A function past this many lines stops being testable branch by branch. The number is
+# declared in `base.json [toolchain] function_length_warn`; the literal is what a
+# mistyped knob falls back to, not a second threshold.
+FUNCTION_WARN_DEFAULT = 60
+
+
+def function_warn() -> int:
+    """The line count at which a function counts as long, from `base.json [toolchain]`."""
+    try:
+        return int(_config.THRESHOLDS.get("function_length_warn", FUNCTION_WARN_DEFAULT))
+    except (TypeError, ValueError):
+        return FUNCTION_WARN_DEFAULT
+
+
+def functions_over(threshold: int, root: str | None = None) -> list[dict]:
+    """Every function at or over `threshold` lines, longest first.
+
+    One walk for both the report (`audit/health.py`) and the ratchet
+    (`audit/file_length.py`): a second reading of the same tree is a second definition of
+    "long", and the two drift the first time one of them changes.
+
+    A function's length is `end_lineno - lineno`, the reading both callers have always
+    used, so a one-line `def` is 0. `path` is absolute: each caller names it relative to
+    the root its own report is written from.
+    """
+    found: list[dict] = []
+    for folder, _, names in os.walk(root or SOURCE_ROOT):
+        for name in sorted(names):
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                tree = ast.parse(_fsutil.read_text(path))
+            except (OSError, SyntaxError):
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                length = (node.end_lineno or node.lineno) - node.lineno
+                if length >= threshold:
+                    found.append({"path": path, "name": node.name, "lines": length})
+    return sorted(found, key=lambda item: (-item["lines"], item["path"], item["name"]))
 
 
 def measured(book_root: str | None = None) -> dict[str, int]:
