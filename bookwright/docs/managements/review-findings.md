@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 374`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-373，
+> **编号源**：`rf-next = 378`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-377，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -20,7 +20,7 @@
 按**风险**分档，`plan.md` 按**时机**分档（P1–P4）；两套名字不交互，引用时带前缀
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档。
 
-待处理 1 项：**rf-373**（章节标题写实现手段，无判据）。「登记」一表只留拆分方向，不阻塞。
+待处理 5 项：**rf-373**（标题写实现手段无判据）、**rf-374**（分卷探针措辞像丢页）、**rf-375**（docs 域不跑 `requirement_trace`）、**rf-376**（EPUB／HTML 无图片管道）、**rf-377**（章级读数偏科）。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -35,6 +35,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-375 | **docs 域从不跑 `requirement_trace`，需求载体断了也绿**：`path_scopes()` 的文档行只列 `doc_drift,doc_archive,plan_coverage,traces,audit_links` 与 `doc_drift,traces,versions,plan_coverage` | 把 `requirement_trace` 加进文档域的门禁清单，并补一条用例钉住「改 `docs/` 至少跑 requirement_trace」 | `src/python/check_runner.py:197`、`:209`、`:211` 三行；实测：`testplan.md` 的 FR-07 行曾点名一个不可解析载体，`scripts/check.sh docs` 全绿，只有 `make.py check --category toolchain` 才报 | 待处理 |
+| rf-376 | **EPUB 与 HTML 里没有任何图片资源**：EPUB 29 条目、0 张图，HTML `<img>` 与 `<svg>` 都是 0——因为 `diagram_form = "ascii"`，358 个 SVG 不进合并稿 | 切 `image` 之前先给 EPUB／HTML 补图片管道与体积预算（EPUB 预算在 `book_quality`），并把这件事写进 `plan-43`／`plan-50` 的前置条 | `data/config/base.json:81` 与 `books/h2-source-code-analysis/meta/book.toml:4` 都是 `diagram_form = "ascii"`；`zipfile` 实测 EPUB 内容；`lib/_mdfigures.apply_diagram_form` 决定哪一形态进合并稿 | 待处理 |
 | rf-373 | **章节标题里写实现手段没有判据**：`ASCII`／`SVG`／`Mermaid`／`围栏` 是本文的呈现方式，不该出现在章节标题里；ch7 7.5「全链路 ASCII 序列图」与 ch8 8.7「ASCII 优化流程图」已改，下次写标题没人拦 | 补一条标题判据：H2/H3 标题里出现呈现手段词即报告；写作侧规则见 `docs/manuals/how-to-write.md` §3.4 | `crossrefs`／`structure`／`captions` 都不读标题用词，只判编号与引用；`structure.py` 的章节名模式只认五个必需段落的名字 | 待处理 |
 
 ### H3 — 持续监控：兼容残留
@@ -44,6 +46,8 @@
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-374 | **分卷缩放探针对没有页的分部报「0 页，没有保留任何页」，读起来像丢页**（初判「印刷版丢了 128 页」已复核不成立） | 把告警措辞改成「该分部不含正文页，无可读变换」并注明它在整册里的位置；可选补一条判据：整册页数必须等于各分卷页数之和 | 复核：`lib/pdf_pages` 实测交付版 954 页、印刷版 826 页，但印刷版 12 章 + 5 附录齐全（字符量还多 3.1%，每页 2132 字符 vs 1788，是排得密不是缺页）；`render/pdf_split.py:116` 的 `UNREAD_NO_SHEETS` 是探针读数，不是页数账；日志 `logs/bookwright.log` 20:24:23 那条与之同源 | 待处理 |
+| rf-377 | **章级读数有三处偏科**：第 3 章术语首现定义率 76.1%（均值 84.8%）、第 6 章图密度 7.2/千行（均值 15.0）、第 11 章坐标密度 62.1/千行（均值 19.7） | 第 3 章补术语首现定义；第 6 章补图或说明密度口径；第 11 章是导读章，在 `chapter_kpi` 的口径里注明这类章不按同一均值判 | `audit/chapter_kpi.py --json` 实测（12 章逐章读数，均值 coords 19.7、figures 15.0、term 84.8%） | 待处理 |
 
 ### 登记 — 文件膨胀（不阻塞，只留拆分方向）
 
