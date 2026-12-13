@@ -34,9 +34,7 @@ class ScopeTest(unittest.TestCase):
         self.checkout = os.path.dirname(os.path.dirname(tools))
         self.path = os.path.join(_coverage.TOOLS_DIR, "lib", "_num.py")
         # the key the module spells for that file: the rule under test, not a literal
-        self.key = os.path.relpath(self.path, _coverage._config.TOOLCHAIN_ROOT).replace(
-            os.sep, "/"
-        )
+        self.key = os.path.relpath(self.path, _coverage._config.TOOLCHAIN_ROOT).replace(os.sep, "/")
         self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
 
     def changed(self, *paths):
