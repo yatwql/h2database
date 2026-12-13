@@ -23,6 +23,6 @@
 | 代码总规模 | {{source_total}} |
 | 源码变更 | {{source_changed}} |
 
-共 10 个经典算法 · {{book_figures}} 幅 ASCII 示意图 · {{book_refs}} 处源码引用
+共 10 个经典算法 · {{book_figures}} 幅结构示意图 · {{book_refs}} 处源码引用
 
 ---

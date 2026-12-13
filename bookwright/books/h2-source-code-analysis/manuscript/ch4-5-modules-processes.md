@@ -2234,7 +2234,7 @@ public void removeRow(SessionLocal session, Row row) {
 
 包内的 `Parser` 与 `CommandContainer` 是下面流程图的入口：前者把 SQL 文本编译成 `Command` 子类，后者缓存编译结果。
 
-### 5.1.1 流程图
+### 5.1.1 JDBC 到结果集的路径
 
 **图 4-54: 追踪一条 SELECT 从 JDBC 到结果集的路径**
 
@@ -2538,7 +2538,7 @@ protected ResultInterface queryWithoutCache(long maxRows, ResultTarget target) {
 
 ## 5.2 INSERT 写入流程
 
-### 5.2.1 流程图
+### 5.2.1 JDBC 到 insertRows 的链路
 
 **图 5-5: 追踪 INSERT 从 JDBC 到 insertRows 的链路**
 
@@ -2819,7 +2819,7 @@ private long insertRows() {
 
 ## 5.3 UPDATE 更新流程
 
-### 5.3.1 流程图
+### 5.3.1 JDBC 到 executeUpdate 的三跳
 
 **图 5-10: 展示 JDBC 到 Command.executeUpdate 的三跳**
 
@@ -3067,7 +3067,7 @@ public void updateRow(SessionLocal session, Row oldRow, Row newRow) {
 
 ## 5.4 DELETE 删除流程
 
-### 5.4.1 流程图
+### 5.4.1 删除时的索引更新策略
 
 **图 5-15: 索引更新策略**
 
@@ -3325,7 +3325,7 @@ DELETE 使用与 UPDATE 相同的"收集→执行"两阶段模式。**收集阶�
 
 ## 5.5 事务提交 (COMMIT)
 
-### 5.5.1 流程图
+### 5.5.1 update 到 commit 的调用链
 
 **图 5-21: 追踪提交从 update 到 commit 的调用链**
 
@@ -3568,7 +3568,7 @@ final class CommitDecisionMaker<V> extends MVMap.DecisionMaker<VersionedValue<V>
 
 ## 5.6 事务回滚 (ROLLBACK)
 
-### 5.6.1 流程图
+### 5.6.1 rollback 到日志写入的链路
 
 **图 5-26: 追踪回滚从 SessionLocal.rollback 到 RDM**
 
@@ -3826,7 +3826,7 @@ ROLLBACK 流程与 COMMIT 对称但方向相反。其核心逻辑是从 undo log
 
 ## 5.7 空间整理 (Compaction)
 
-### 5.7.1 流程图
+### 5.7.1 触发、执行与回收三组图
 
 七张图按「触发判断、执行整理、回收空间」三组排。
 ```text
@@ -4047,7 +4047,7 @@ int getFillRate() {
 
 如图 5-36 所示，整理流程的关键文件调用链。
 
-#### 5.7.3.1 文件空间布局示意图
+#### 5.7.3.1 关键文件的调用链
 **图 5-36: 关键文件调用链**
 
 
@@ -4097,7 +4097,7 @@ Phase 2: compactMoveChunks() — 合并 + truncate
 
 ## 5.8 Chunk 压缩整理流程
 
-### 5.8.1 流程图
+### 5.8.1 空间整理的效果指标
 
 **图 5-37: 空间整理效果指标**
 
@@ -4317,7 +4317,7 @@ Chunk 压缩整理是 MVStore 在 Chunk 层面执行的碎片回收流程。
 
 ## 5.9 数据读取流程
 
-### 5.9.1 流程图
+### 5.9.1 快照到 getFromSnapshot 的读路径
 
 **图 5-41: 追踪 get 读路径从快照到 getFromSnapshot**
 
