@@ -57,7 +57,9 @@ def ladder_names() -> tuple[str, ...]:
     return tuple(str(name) for name in declared if str(name).strip())
 
 
-EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
+# The exercise shape lives in `_mdutil`, where the ledger that reports it per chapter also
+# reads it: one regex, one count of what an exercise line is.
+EXERCISE_RE = _mdutil.EXERCISE_RE
 
 
 H2_RE = re.compile(r"^## \d+\.(\d+)\s+(.+)$", re.MULTILINE)

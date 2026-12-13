@@ -356,6 +356,10 @@ SECTION_REF_RE = re.compile(r"§\d+(?:\.\d+)*")
 NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 FENCE_OPEN_RE = re.compile(r"^\s*```(\w*)\s*$")
 GLOSSARY_ENTRY_RE = re.compile(r"^- \*\*([^*]+)\*\*", re.MULTILINE)
+# An exercise line: a bold number, a difficulty colour, then the stars that grade it. One
+# shape, because the gate that judges the count and the ledger that reports it per chapter
+# have to count the same lines.
+EXERCISE_RE = re.compile(r"^\*\*\d+\.\s*([🟢🔵🟠])(★+)", re.MULTILINE)
 CHAPTER_REF_RE = re.compile(r"第(\d+)章")
 CROSS_REF_RE = re.compile(r"详见第(\d+)章《([^》]+)》")
 HEADING_PREFIX_RE = re.compile(r"^\s*#{1,6}\s")
