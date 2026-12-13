@@ -202,5 +202,35 @@ class UnpackagablePictureTest(SharedBookCase):
         self.assertFalse(os.path.exists(os.path.join(self.root, "dist", "test-book.epub")))
 
 
+class ExternalPictureTest(SharedBookCase):
+    """A reference this tree does not hold is left to the reader, not refused.
+
+    `pictures()` refuses a reference that names a missing file, because pandoc would write
+    the dead path into the chapter. An `https://` reference is not a file the tree
+    promises to carry — fetching it is not the EPUB step's job — so the same pass skips it
+    and the build goes through.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        image_form_book(cls.root, figures=("fig-1-2",))
+        write(
+            cls.root,
+            "data/manuscript/ch1-test.md",
+            CHAPTER.replace(
+                "](assets/diagrams/fig-1-1.svg)", "](https://example.com/fig-1-1.svg)"
+            ),
+        )
+
+    def test_an_off_tree_reference_is_skipped_rather_than_refused(self):
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/pandoc"):
+            code, out = _fixture.run_inproc(self.root, "to_epub.py")
+        # the step that matters is the pre-check: an off-tree reference is counted as
+        # skipped, not refused. Whether pandoc then runs is a different test's business.
+        self.assertIn("Pictures packaged: 1", out)
+        self.assertNotIn("EPUB not built", out)
+
+
 if __name__ == "__main__":
     unittest.main()
