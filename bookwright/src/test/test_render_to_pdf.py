@@ -8,6 +8,8 @@ by match density. These cases drive the script in this process with its seams in
 strategy ran and where it decided the content begins is only visible in what it prints and
 in the outline it writes. The failures — a heading the PDF does not contain, a missing
 engine, an HTML step that wrote nothing — are asserted the same way: one message, exit 1.
+What the run handed the engine and what the file it leaves behind holds are the only
+things a case may assert: the values this module injects through a seam prove nothing.
 """
 
 from __future__ import annotations
@@ -23,9 +25,9 @@ from unittest import mock
 import _cases
 import _fixture
 import test_pdf_build
+from pypdf import PdfReader
 
 TAGS = ("layer:render", "tier:fast")
-
 
 
 HEADINGS = [(1 if index % 10 == 0 else 2, f"第{index}章主题{index}") for index in range(1, 31)]
@@ -47,6 +49,43 @@ def content_pages(headings: list[tuple[int, str]]) -> list[str]:
     return pages
 
 
+Outline = list[tuple[str, int, list]]
+
+
+def read_outline(path: str) -> Outline:
+    """The outline the file stores: `(title, page index, children)` per entry.
+
+    pypdf hands a destination and, when it has children, their list right after it, so a
+    parent is only recognisable through the list that follows it.
+    """
+    reader = PdfReader(path)
+
+    def nodes(entries: list) -> Outline:
+        out: Outline = []
+        for entry in entries:
+            if isinstance(entry, list):
+                if out:
+                    title, page, _children = out[-1]
+                    out[-1] = (title, page, nodes(entry))
+                continue
+            page = reader.get_destination_page_number(entry)
+            # an entry without a page cannot be navigated, and the script never writes one
+            assert page is not None, f"outline entry {entry.title!r} has no destination page"
+            out.append((entry.title, page, []))
+        return out
+
+    return nodes(reader.outline)
+
+
+def flatten_outline(nodes: Outline) -> list[tuple[str, int]]:
+    """Every entry in document order — a parent before the children that follow it."""
+    flat: list[tuple[str, int]] = []
+    for title, page, children in nodes:
+        flat.append((title, page))
+        flat.extend(flatten_outline(children))
+    return flat
+
+
 class FakePage:
     """A Chromium page that answers the waits and writes the PDF the case declares."""
 
@@ -65,6 +104,7 @@ class FakePage:
         return None
 
     def pdf(self, **kwargs) -> None:
+        self.case.pdf_calls.append(kwargs)
         test_pdf_build.write_text_pdf(kwargs["path"], [[text] for text in self.case.pages])
 
 
@@ -93,6 +133,9 @@ class FakeBookBrowser:
     def __init__(self, pages: list[str], *, mermaid_fails: bool = False) -> None:
         self.pages = pages
         self.mermaid_fails = mermaid_fails
+        # what Chromium was asked to print: the header/footer flags only reach the file
+        # this way, and a case that ignored them would pass without them
+        self.pdf_calls: list[dict] = []
         self.chromium = FakeChromium(self)
 
     def __call__(self) -> FakeBookBrowser:
@@ -127,6 +170,13 @@ class ToPdfCase(_cases.Base):
         self.pdf_pages = importlib.import_module("lib.pdf_pages")
         self.marker_text = importlib.import_module("render.pdf_marker_text")
         self.config = importlib.import_module("lib._config")
+        # `toc_pages.apply(html, keys, pages)` as this run called it: the printed TOC's
+        # page numbers are an argument, and only their content can be judged
+        self.toc_apply_calls: list[tuple[str, list, list]] = []
+
+    def pdf_path(self) -> str:
+        """The artifact this run leaves in the fixture book's `dist/`."""
+        return os.path.join(self.root, "dist", "test-book.pdf")
 
     def run_to_pdf(
         self,
@@ -142,6 +192,8 @@ class ToPdfCase(_cases.Base):
     ) -> tuple[int, str]:
         """Run `to_pdf.py` here; `regenerate` is 'ok', 'failed' or 'silent' (wrote nothing)."""
         browser = engine or FakeBookBrowser(pages or [])
+        # what the engine was handed: a case reads the header/footer arguments off it
+        self.engine = browser
 
         def write_html(*_args, **_kwargs) -> types.SimpleNamespace:
             if regenerate == "silent":
@@ -168,6 +220,11 @@ class ToPdfCase(_cases.Base):
             "undecodable": 0,
             "fonts": 0,
         }
+
+        def record_toc_apply(html_file: str, keys: list, pages: list) -> int:
+            self.toc_apply_calls.append((html_file, keys, pages))
+            return stamps
+
         sync_api: types.ModuleType | None = types.ModuleType("playwright.sync_api")
         sync_api.sync_playwright = browser  # type: ignore[attr-defined]
         playwright = types.ModuleType("playwright")
@@ -191,7 +248,7 @@ class ToPdfCase(_cases.Base):
                 "cached_page_texts",
                 lambda _path, workers=None: list(pages or []),
             ),
-            mock.patch.object(self.toc_pages, "apply", lambda *_a, **_k: stamps),
+            mock.patch.object(self.toc_pages, "apply", side_effect=record_toc_apply),
             mock.patch.object(
                 self.toc_pages, "save_map", lambda *_a, **_k: os.path.join(self.root, "toc.json")
             ),
@@ -212,8 +269,23 @@ class OutlineStrategyTest(ToPdfCase):
         self.assertEqual(code, 0, out[-800:])
         self.assertIn("Markers not found in PDF text layer", out)
         self.assertIn("Content start detected at page 1", out)
-        self.assertIn("Created 30 / 30 PDF outline entries", out)
-        self.assertIn("Page numbers added to HTML TOC (30 entries)", out)
+
+        # the outline is judged by what the file holds, not by what this case handed the
+        # script: one entry per heading, in document order, none of them on the TOC page
+        outline = flatten_outline(read_outline(self.pdf_path()))
+        self.assertEqual([title for title, _page in outline], [text for _lvl, text in HEADINGS])
+        pages = [page for _title, page in outline]
+        self.assertEqual(pages, sorted(pages))
+        self.assertGreaterEqual(min(pages), 1, "the printed TOC page numbered itself")
+
+        # the printed TOC is numbered from the same read the outline is built from, so the
+        # argument it was handed has to agree entry for entry — a TOC numbered off a guess
+        # would still print its count and prove nothing
+        self.assertIn("Page numbers added to HTML TOC", out)
+        self.assertEqual(len(self.toc_apply_calls), 1)
+        _html_file, keys, stamped = self.toc_apply_calls[0]
+        self.assertEqual([text for _lvl, text, _key in keys], [text for _lvl, text in HEADINGS])
+        self.assertEqual(stamped, pages)
 
     def test_a_heading_the_pdf_does_not_contain_fails_the_render_by_name(self):
         # the content marker sits on a page after the printed TOC, which is the only
@@ -265,7 +337,35 @@ class OutlineStrategyTest(ToPdfCase):
         code, out = self.run_to_pdf(headings, pages=pages)
 
         self.assertEqual(code, 0, out[-800:])
-        self.assertIn("Created 30 / 30 PDF outline entries", out)
+        # the file names the full title, placed on page 1: that page carries only the title's
+        # twenty-character head, so the fallback — not the full text — put it there
+        outline = flatten_outline(read_outline(self.pdf_path()))
+        self.assertEqual(outline[0], (long_title, 1))
+
+    def test_the_outline_keeps_subheadings_under_their_chapter(self):
+        """A level-2 heading is a child of the nearest level-1 heading above it."""
+        # twelve headings, because the density reading only names the transition when the
+        # TOC page matches ten or more: a shorter document never leaves the TOC page
+        headings = (
+            [(1, "第1章")]
+            + [(2, f"第1章第{n}节") for n in range(1, 6)]
+            + [(1, "第2章")]
+            + [(2, f"第2章第{n}节") for n in range(1, 6)]
+        )
+        code, out = self.run_to_pdf(headings, pages=content_pages(headings))
+
+        self.assertEqual(code, 0, out[-800:])
+        tree = [
+            (title, [child for child, _page, _kids in children])
+            for title, _page, children in read_outline(self.pdf_path())
+        ]
+        self.assertEqual(
+            tree,
+            [
+                ("第1章", [f"第1章第{n}节" for n in range(1, 6)]),
+                ("第2章", [f"第2章第{n}节" for n in range(1, 6)]),
+            ],
+        )
 
     def test_density_that_never_drops_falls_back_to_the_second_page(self):
         "A document whose pages all match alike names no transition; page 2 is the guess."
@@ -281,6 +381,13 @@ class SinglePartRenderTest(ToPdfCase):
     """`pdf_split_by_chapter = false`: one `page.pdf` call, with the printed header/footer."""
 
     SPLIT = False
+    RUNNING_HEAD = "测试页眉"
+
+    def setUp(self):
+        super().setUp()
+        # the printed header is the book's own running head, so the fixture book gets one: a
+        # book without it could only show that *a* template was sent
+        self.append_book_toml(f'[project]\nrunning_head = "{self.RUNNING_HEAD}"')
 
     def test_the_unsplit_render_prints_its_own_headers_and_outlines(self):
         code, out = self.run_to_pdf([(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"])
@@ -289,6 +396,16 @@ class SinglePartRenderTest(ToPdfCase):
         self.assertIn("Mermaid diagrams rendered successfully", out)
         self.assertIn("Content start detected at page 1 (marker mode)", out)
         self.assertIn("Outlines written OK", out)
+
+        # Chromium prints a header and a footer only when it is asked to and handed the
+        # templates: the running head above, the two page counters below. A page that
+        # ignores these arguments still writes a PDF and still reads back as delivered.
+        self.assertEqual(len(self.engine.pdf_calls), 1)
+        printed = self.engine.pdf_calls[0]
+        self.assertTrue(printed.get("display_header_footer"), printed)
+        self.assertIn(self.RUNNING_HEAD, printed.get("header_template", ""))
+        for placeholder in ("pageNumber", "totalPages"):
+            self.assertIn(placeholder, printed.get("footer_template", ""))
 
 
 class FailureTest(ToPdfCase):
