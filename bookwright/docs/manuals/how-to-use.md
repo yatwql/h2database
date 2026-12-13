@@ -35,10 +35,14 @@
 2. 跑一次按改动范围选的门禁：
 
    ```bash
-   bookwright/scripts/check-docs.sh      # 只动了手稿/文档
+   bookwright/scripts/check-manuscript.sh   # 只动了手稿
+   bookwright/scripts/check-docs.sh         # 只动了文档
    ```
 
 3. 看结论：出现文件与行号就按提示改；`✅ pass` 表示这一类问题已经没有了。
+   **`0 step(s)` 不算通过**——它说的是「按这次改动的范围，这一档里没有步骤要跑」，
+   手稿改动落到文档档上就会是这个结果。改动混了几类时直接用按改动自动选档的那条：
+   `bookwright/scripts/check.sh quick`。
 4. 想立刻看到效果，重新构建一次：
 
    ```bash

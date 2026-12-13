@@ -33,7 +33,8 @@
   换一本书 = 改配置 + `bookctl new`，不改代码。任何「因为上游是 X 所以特判」都算越界。
 - 判据三层与三个版本各有权威：归属见 `docs/managements/testplan.md` §2.1.1，
   版本事实位与命名规则见 `docs/managements/technical.md` 的「通用性」与 §9.x。
-  本文件只留两条结论：门禁阈值只能来自 `base.json` / `style.json` / `books/<书标识>/baselines/`，
+  本文件只留两条结论：门禁阈值只能来自 `book.toml` 的书级声明（区间类优先）/ `base.json` / `style.json` /
+  `books/<书标识>/baselines/` 的记录值，
   版本只认 `src/python/lib/_version.py` 的 `TOOL_VERSION`，书与源码的版本只作上下文、不参与命名。
 
 ### 门禁归属：书的检查是书的，工具链的门禁是工具链的
