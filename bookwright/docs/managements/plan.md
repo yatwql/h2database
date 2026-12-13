@@ -74,11 +74,11 @@
 #### `plan-68` 交付记录移出 `dist/`：`artifacts.json` 归入 `state/`
 **状态**：待办。
 
-**现状**：`render/artifact_manifest.py` 把交付记录（正文摘要 + 五份产物字节数 + `built_at`）写进 `dist/artifacts.json`，`manifest_path()` 直接用 `_config.DIST_DIR`。`dist/` 在 `folder.md` 里的定义是「交付产物（生成物）」，下游只认五份产物——`release.py` 逐个列名、快照按 `DIST_SUFFIXES`（`.md`、`.html`、`.pdf`、`.epub`）取文件——这份记录是 dist 里唯一的非产物文件。
+**现状**：`render/artifact_manifest.py` 把交付记录（正文摘要 + 五份产物字节数 + `built_at`）写进 `dist/artifacts.json`，`manifest_path()` 直接用 `_config.DIST_DIR`。`dist/` 在 `folder.md` 里的定义是「交付产物（生成物）」，下游只认五份产物——`release.py` 逐个列名、快照按 `DIST_SUFFIXES`（`.md`、`.html`、`.pdf`、`.epub`）取文件——这份记录与工具可用时的 `epubcheck.json` 是 dist 里仅有的两个非产物文件。
 
 **动作**：① `manifest_path()` 改用 `_config.state_path("artifacts.json")`；② `problems()` 的「还没交付过」判据从 `not delivered() and not os.path.isfile(path)` 改为 `not delivered()`（记录活过 `rm -rf dist`，否则清一次 dist 就红一片「交付记录里有 X，dist 里没有」）；③ 模块 docstring 与诊断文案里的 `dist/` 改指新位置，`folder.md` 对应行同步；④ 补一条用例：dist 为空但 `state/` 有记录时报「无问题」。
 
-**验收**：`make.py deliver` 之后 `dist/` 只有五份产物；`artifact_freshness` 绿；`rm -rf dist` 之后仍绿（没有产物可判）；已有用例全绿，新增一条钉住空 dist 的判据。
+**验收**：`make.py deliver` 之后 `dist/` 除工具可用时的 `epubcheck.json` 外只剩五份产物；`artifact_freshness` 绿；`rm -rf dist` 之后仍绿（没有产物可判）；已有用例全绿，新增一条钉住空 dist 的判据。
 
 **前置**：无。
 
@@ -161,7 +161,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 B1 记账为基线，记进基线后按各自的数棘轮）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。`make.py cover` 的棘轮仍报 10 条 `< baseline`，那是 `rf-364` 的档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关。主题文档：`docs/plan/coverage-debt/` |
+| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 `technical.md` 的已登记／未登记二分各自棘轮，不向它们要 90%；这两个数是 `--full` 档记进基线的）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。`make.py cover` 的棘轮仍报 10 条 `< baseline`，那是 `rf-364` 的档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关。主题文档：`docs/plan/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1

@@ -433,8 +433,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_fence_ids_cli.py` | `fence_ids` 命令的三条路：check 报出未盖章的围栏、write 盖完再 check 转绿、move 的四种参数拒绝与一次成功搬动；另有 `--json` 的报文。 |
 | `test_manuscript_fence_ids.py` | 围栏稳定 id：每块恰好一行、第二遍为空操作、缺行／过期／同 id 两处各报一类、重复内容编号区分、重编图号同步 id、按 id 搬动（图注随行，自搬与不明 id 被拒）、命令行在夹具书上判绿判红。 |
 | `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
-| `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由；派生判定逐条覆盖（无策略、缺动词／长度、括号未闭合、声明行的三种命名、说不出话题的行），命令行的四个出口各一条：缺图号、文本报告、图号不在手稿、图注无围栏、图号重复。 |
-| `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图；台账 `--check` 报行号不对与 `--write` 重写两出口、形状坏掉的台账被拒而不写，五个 action 各自的输出行首（`--report` 的章行、`--propose` 的候选合计、`--apply` 的写回行），以及以 `__main__` 跑时的退出码。 |
+| `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由；派生判定逐条覆盖（无策略、缺动词／长度、括号未闭合、声明行的三种命名、说不出话题的行），命令行的四条拒绝出口各一条（缺图号、图号不在手稿、图注无围栏、图号重复）加一条文本报告。 |
+| `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图；台账 `--check` 报行号不对与 `--write` 重写两出口、形状坏掉的台账被拒而不写，五个 action 各有用例，其中 `--report`／`--propose`／`--apply` 的输出行首逐条点名，以及以 `__main__` 跑时的退出码。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |

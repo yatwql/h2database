@@ -4,18 +4,19 @@
 
 ## 目标
 
-`dist/` 回到「只有交付产物」：五份产物之外不再有别的文件；交付记录（正文摘要、产物尺寸、交付时间）改放 `state/`。
+`dist/` 回到「只有交付产物」：五份产物之外不再有记录文件；交付记录（正文摘要、产物尺寸、交付时间）改放 `state/`。
 
 ## 为什么不是 dist
 
 `dist/` 在 `folder.md` 里的定义是「交付产物（生成物，gitignored）」，读者与下游只认那五份文件：
 `release.py` 逐个列名取产物，快照按 `DIST_SUFFIXES`（`.md`、`.html`、`.pdf`、`.epub`）取文件。
-交付记录是判据的证据，不是给人读的产物，放在那里属于契约外多出来的文件。
+交付记录是判据的证据，不是给人读的产物；dist 里另一份非产物文件是工具可用时的 `epubcheck.json`
+（`render/epubcheck.py` 的读数），两者都不是产物。
 
 ## 为什么是 state
 
 `state/` 是书级、机器维护、gitignore 的派生状态，`_config.state_path()` 是既有入口；
-已有多份同类「记录」在那里（`pdf-part-scale.json`、`text-layer.json`、`toc-pages.json`）。
+已有多份同类「记录」在那里（`source-inventory.json`、`toc-pages.json`、`print-calibration.json`）。
 
 ## 一处必须改的判据
 
