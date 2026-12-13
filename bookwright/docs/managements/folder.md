@@ -204,6 +204,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `scaffold.py` | Scaffold a new book (or a translation) from the current one's structure. |
 | `settings.py` | Safe, validated edits of the handful of settings users change often. |
 | `snapshots.py` | Snapshot service for the current book: list, create (three kinds), delete into the trash, list the trash, restore from it, empty it. Every surface calls these; none of them decides a path or a name. |
+| `snapshot_compare.py` | Compare the current book with one snapshot, on the side that snapshot carries: a manuscript snapshot on its manuscript, an artifacts one on its artifacts, a pair on both. |
 
 ### `src/python/ingest` 
 
@@ -410,6 +411,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_keys_platform.py` | Platform key readers: POSIX cbreak path and the Windows msvcrt path. |
 | `test_app_tui_reporting.py` | Progress and timing: the stage lines a run streams, and the wait the menu promises. |
 | `test_app_tui_settings.py` | The settings prompt: values and provider order change, or are refused without raising. |
+| `test_app_tui_snapshots.py` | The snapshot screens: the listing, the three creations, delete under the cursor, the report viewer and the trash. |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
@@ -516,6 +518,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
 | `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
+| `test_core_snapshot_compare.py` | Comparing with a snapshot: the side it carries, the arguments, the report file and the refusal. |
 | `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules, delete into the trash, and trash list/restore/empty. |
 | `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
 | `test_edge_cases.py` | Edge inputs: empty, zero-byte, BOM, CRLF, long lines, awkward paths. |

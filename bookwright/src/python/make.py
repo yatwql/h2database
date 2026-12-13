@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import importlib.util
-import json
 import os
 import shutil
 import subprocess
@@ -31,7 +30,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib import _config, _errors, _fsutil, _log, _proc, _stages, fonts, metrics
+from lib import _config, _errors, _fsutil, _log, _proc, _stages, fonts
+
+# The comparison command measures and saves in its own module, the way the coverage
+# gate does: the entry point stays a dispatcher.
+from lib._compare import compare
 
 # The coverage gate measures and ratchets in its own module; the names stay
 # importable from here, so `make.coverage()` and the `cover` step keep working.
@@ -544,79 +547,6 @@ def _run_tool(script: str, extra: list[str] | None = None) -> int:
         check=False,
     )
     return proc.returncode
-
-
-def compare(extra: list[str] | None = None) -> int:
-    """Quality comparison against a snapshot: print it, then save markdown + JSON.
-
-    The measurement lives in `audit/compare.py` (a reader: it prints and decides
-    nothing); saving the report is this layer's job, into `[reports].dir`. `--between
-    <before> <after>` is the other question: the four readings two snapshots moved,
-    which is a batch's acceptance and needs no report file; `--json` prints that same
-    structure instead of the table rendered from it.
-    """
-    import importlib.util
-
-    path = os.path.join(TOOLS_DIR, "audit", "compare.py")
-    spec = importlib.util.spec_from_file_location("_compare", path)
-    if spec is None or spec.loader is None:  # pragma: no cover - readable file
-        print(f"cannot load {path}")
-        return 1
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--manuscript", metavar="SNAPSHOT")
-    parser.add_argument("--artifacts", metavar="SNAPSHOT")
-    parser.add_argument("--between", nargs=2, metavar=("BEFORE", "AFTER"))
-    parser.add_argument(
-        "--json", action="store_true", help="machine-readable batch readings (with --between)"
-    )
-    args = parser.parse_args(extra or [])
-
-    if args.between:
-        if args.json:
-            print(
-                json.dumps(
-                    {"batch": module.batch_report(*args.between)}, ensure_ascii=False, indent=2
-                )
-            )
-        else:
-            print(module.batch_table(*args.between))
-        return 0
-    if args.json:
-        parser.error("--json 只与 --between 一起用；报告本身另存 JSON 到 [reports].dir")
-
-    old_manuscript = (
-        module.snapshot_root(args.manuscript, "manuscript")
-        if args.manuscript
-        else module._newest("manuscript")
-    )
-    old_artifacts = (
-        module.snapshot_root(args.artifacts, "artifacts")
-        if args.artifacts
-        else module._newest("artifacts")
-    )
-    old = module.measure_side(old_manuscript, old_artifacts)
-    new = module.measure_side(_config.MANUSCRIPT_DIR, _config.DIST_DIR)
-    label = args.manuscript or os.path.basename(os.path.dirname(old_manuscript))
-    text = module.report(old, new, {"old": label})
-    print(text)
-
-    folder = _config.current().reports_dir()
-    try:
-        os.makedirs(folder, exist_ok=True)
-    except OSError as exc:
-        print(f"\n报告未保存：{exc}", file=sys.stderr)
-        return 1
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
-    target = os.path.join(folder, f"compare-{label}-{stamp}.md")
-    _fsutil.write_text(target, text)
-    metrics.dump(
-        {"labels": {"old": label}, "old": old, "new": new}, os.path.splitext(target)[0] + ".json"
-    )
-    print(f"\n报告已保存：{os.path.relpath(target, _config.TOOLCHAIN_ROOT)}")
-    return 0
 
 
 def _missing_book_toml() -> str:

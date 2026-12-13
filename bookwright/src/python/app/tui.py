@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import actions, menu, settings
 from lib import _config, _errors, _fsutil, _source_state, status
 
-from app import keys
+from app import keys, tui_snapshots
 
 _fsutil.pin_stdout_utf8()
 
@@ -165,6 +165,10 @@ def header() -> str:
 
 def screen_rows(screen: str) -> list[tuple[str, str, str]]:
     """(key, action, label) rows for any screen; dynamic screens build theirs."""
+    if screen == menu.SNAPSHOTS_SCREEN:
+        return tui_snapshots.snapshot_rows()
+    if screen == menu.SNAPSHOT_TRASH_SCREEN:
+        return tui_snapshots.trash_rows()
     if screen == menu.SETTINGS_SCREEN:
         rows = [
             (str(index), "@set:" + row["key"], f"{row['key']} = {row['value']}")
@@ -218,6 +222,19 @@ def _row_text(
     )
 
 
+# The one extra key a screen adds beyond digits and Enter; a screen that is only a list
+# says nothing here, because `menu_text` already prints the generic hint.
+SNAPSHOT_HINTS = {
+    menu.SNAPSHOTS_SCREEN: (
+        f"{_key('Enter')} 比对选中的快照（只比它承载的那一侧）· "
+        f"{_key(menu.SNAPSHOT_DELETE_KEY)} 移进回收站 · {_key(menu.SNAPSHOT_TRASH_ROW)} 回收站"
+    ),
+    menu.SNAPSHOT_TRASH_SCREEN: (
+        f"{_key('Enter')} 恢复选中的快照 · {_key('x')} 清空回收站（不可撤销）"
+    ),
+}
+
+
 def menu_text(screen: str = "main", cursor: int | None = None) -> str:
     """One screen; `cursor` highlights a row (↑/↓ moves it).
 
@@ -248,6 +265,9 @@ def menu_text(screen: str = "main", cursor: int | None = None) -> str:
         for index, (key, action, label) in enumerate(rows):
             lines.append(_row_text(screen, index, key, action, label, cursor))
     lines.append("")
+    hint = SNAPSHOT_HINTS.get(screen)
+    if hint:
+        lines.append(f"   {hint}")
     if screen == "main":
         lines.append(f"   {_key('0')} 退出  {_key('q')} / {_key('Ctrl+C')} 退出")
     else:
@@ -609,6 +629,120 @@ def edit_provider(name: str, reader=input) -> str:
     return f"优先级：{order}"
 
 
+def create_snapshot(kind: str, reader=None) -> str:
+    """Freeze one snapshot of the current book; a taken label asks about the old copy.
+
+    The label is the operator's, the refusal is the service's: a name already in use
+    comes back as a sentence naming it, and the only thing this screen decides is
+    whether to ask the one question that answer makes possible.
+    """
+    action = menu.SNAPSHOT_KINDS.get(kind)
+    if action is None:
+        return _c(f"未知的快照类型 {kind!r}", PALETTE["warn"])
+    ask = reader or input
+    label = (ask("快照标签（回车用今天的日期）：") or "").strip()
+    code, text = actions.run(action, label=label)
+    if code != 0:
+        if not confirm(f"{text.strip()}\n用同一个标签覆盖（旧的先移进回收站）？"):
+            return _c(text.strip(), PALETTE["warn"])
+        code, text = actions.run(action, label=label, force=True)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def delete_snapshot(label: str) -> str:
+    """Move one snapshot into the trash, after the one question worth asking."""
+    if not label:
+        return _c("这一行不是快照：先把光标移到要删的那一份", PALETTE["warn"])
+    if not confirm(f"把快照 {label} 移进回收站？（不删除，可以恢复）"):
+        return _c(f"已取消，{label} 未移动", PALETTE["hint"])
+    code, text = actions.run("snapshot-delete", label=label)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def restore_snapshot(entry: str) -> str:
+    """Put one trashed snapshot back; a live copy of the label asks before it moves."""
+    if not entry:
+        return _c("这一行不是回收站里的快照", PALETTE["warn"])
+    code, text = actions.run("snapshot-restore", label=entry)
+    if code != 0:
+        if not confirm(f"{text.strip()}\n把书里现在那份移进回收站再恢复？"):
+            return _c(text.strip(), PALETTE["warn"])
+        code, text = actions.run("snapshot-restore", label=entry, force=True)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def empty_trash() -> str:
+    """Delete everything in the trash for good — the one step that cannot be undone."""
+    if not confirm("彻底删除回收站里的所有快照？这一步不能撤销。"):
+        return _c("已取消，回收站未改动", PALETTE["hint"])
+    code, text = actions.run("snapshot-empty-trash")
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+def _viewer_height() -> int:
+    """Lines the report viewer shows at once, leaving room for its header and footer."""
+    try:
+        rows = os.get_terminal_size().lines
+    except OSError:  # piped output: the size is nobody's answer, a default is
+        rows = 24
+    return max(5, rows - 5)
+
+
+def viewer(text: str, title: str = "", reader=None) -> None:
+    """Show a long text and let the reader scroll it.
+
+    A report is many screens long; printing it once leaves the reader looking at its
+    last page. ↑/↓ (or j/k) move a line, Space and b a page, and q/Esc/Enter close —
+    the same keys the menu itself uses, so nothing new has to be learned.
+    """
+    lines = text.splitlines() or ["（报告是空的）"]
+    read = reader or keys.read_key
+    height = _viewer_height()
+    top = 0
+    while True:
+        clear_screen()
+        window = lines[top : top + height]
+        head = f" {title}  {top + 1}-{min(top + height, len(lines))}/{len(lines)}"
+        footer = (
+            f" {_key('↑/↓')} 滚动 · {_key('空格')} 翻页 · {_key('q')} 关闭"
+        )
+        sys.stdout.write(
+            "\n".join([_c(head, PALETTE["group"]), "", *window, "", _c(footer, PALETTE["hint"])])
+            + "\n"
+        )
+        sys.stdout.flush()
+        pressed = keys.normalize(read())
+        if pressed in ("q", keys.KEY_ESC, keys.KEY_ENTER, "0"):
+            return
+        last = max(0, len(lines) - height)
+        if pressed in (keys.KEY_UP, "k"):
+            top = max(0, top - 1)
+        elif pressed in (keys.KEY_DOWN, "j"):
+            top = min(last, top + 1)
+        elif pressed == " ":
+            top = min(last, top + height)
+        elif pressed == "b":
+            top = max(0, top - height)
+
+
+def compare_snapshot(label: str) -> str:
+    """Compare the book with one snapshot, on the side that snapshot carries.
+
+    The side is the service's decision (`core/snapshot_compare.py`); this screen opens
+    the report it produced and names the file, so the same numbers can be found again
+    without re-running anything.
+    """
+    if not label:
+        return _c("这一行不是快照：先把光标移到要比对的那一份", PALETTE["warn"])
+    detail = actions.snapshot_compare_detail(label)
+    text = str(detail.get("text") or "").strip()
+    if not detail.get("report"):
+        return _c(text or "比对没有产生报告", PALETTE["warn"])
+    sides = "+".join(detail.get("sides") or ()) or "两侧"
+    viewer(text, f"比对 {detail.get('label') or label}（{sides}）")
+    return _c(f"报告已保存：{detail['report']}", PALETTE["value_ok"])
+
+
 def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
     """Apply one menu action: (quit now?, screen to show, status line)."""
     if action == menu.QUIT_ACTION:
@@ -626,6 +760,16 @@ def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:
         return False, screen, new_book()
     if action.startswith(menu.BOOK_ACTION_PREFIX):
         return False, screen, switch_book(action[len(menu.BOOK_ACTION_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_CREATE_PREFIX):
+        return False, screen, create_snapshot(action[len(menu.SNAPSHOT_CREATE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_DELETE_PREFIX):
+        return False, screen, delete_snapshot(action[len(menu.SNAPSHOT_DELETE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_COMPARE_PREFIX):
+        return False, screen, compare_snapshot(action[len(menu.SNAPSHOT_COMPARE_PREFIX) :])
+    if action.startswith(menu.SNAPSHOT_RESTORE_PREFIX):
+        return False, screen, restore_snapshot(action[len(menu.SNAPSHOT_RESTORE_PREFIX) :])
+    if action == menu.SNAPSHOT_EMPTY_TRASH_ACTION:
+        return False, screen, empty_trash()
     if action == "analyze-llm":
         # Overwriting written prose is the only way this action reaches the
         # provider on a finished book, so ask first and default to "no".
@@ -756,6 +900,17 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
 
+def _delete_under_cursor(rows: list, cursor: int) -> str:
+    """Delete the snapshot of the row under the cursor; a creation row has none.
+
+    Delete is the second thing a snapshot row can do, so it reads the cursor instead of
+    doubling every snapshot into a row of its own.
+    """
+    chosen = rows[cursor][1] if rows else ""
+    prefix = menu.SNAPSHOT_COMPARE_PREFIX
+    return delete_snapshot(chosen[len(prefix) :] if chosen.startswith(prefix) else "")
+
+
 def _menu(args) -> int:
     screen = "main"
     cursors = {name: menu.default_cursor(name) for name in menu.TITLES}
@@ -785,11 +940,12 @@ def _menu(args) -> int:
 
         rows = screen_rows(screen)
         cursor = cursors.get(screen, 0) % len(rows) if rows else 0
-        if pressed == keys.KEY_UP:
-            cursors[screen] = (cursor - 1) % len(rows)
+        if pressed in (keys.KEY_UP, keys.KEY_DOWN):
+            step = -1 if pressed == keys.KEY_UP else 1
+            cursors[screen] = (cursor + step) % len(rows)
             continue
-        if pressed == keys.KEY_DOWN:
-            cursors[screen] = (cursor + 1) % len(rows)
+        if screen == menu.SNAPSHOTS_SCREEN and pressed == menu.SNAPSHOT_DELETE_KEY:
+            status = _delete_under_cursor(rows, cursor)
             continue
         if pressed in ("?", "h"):
             print(help_text())

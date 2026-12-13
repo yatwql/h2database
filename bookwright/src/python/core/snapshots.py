@@ -65,6 +65,12 @@ HALVES = {
 }
 
 
+# How a record reads to a person. `holds` and `batch_agrees` are this module's words, so
+# every surface renders them from here instead of spelling a vocabulary of its own.
+HOLDS_TEXT = {"manuscript": "手稿", "artifacts": "产物"}
+BATCH_TEXT = {True: "同批", False: "不同批", None: "—"}
+
+
 class SnapshotError(RuntimeError):
     """A refused snapshot operation, carrying the reason the operator needs."""
 
@@ -443,20 +449,29 @@ def create_pair(
 # ---- deletion -------------------------------------------------------------
 
 
-def _locate(label: str, root: str) -> str | None:
-    """The directory one label names, or None when it names none or several.
+def find(label: str) -> dict:
+    """The one snapshot a label names, or a refusal naming the ones there are.
 
-    `lib/_snapshot.resolve` searches the whole root, and after one delete the root also
-    holds the trashed copy — a second delete would find that copy and move it again. This
-    lookup only sees the snapshots of this book, matched by full label or by the end of
-    one (`june` for `2026-12-13-june`, the same leniency the reader offers).
+    A full label matches itself; a bare one matches the end of a label, so `june` names
+    `2026-12-13-june` — the same leniency the reader offers. Only this book's snapshots
+    are searched: after one delete the root also holds the trashed copy, and a second
+    lookup that saw the trash would move the same directory twice.
     """
-    scoped = _scoped(root)
-    exact = [path for name, path in scoped.items() if name == label or name.endswith(f"/{label}")]
+    name = (label or "").strip()
+    if not name:
+        raise SnapshotError("没有指定快照标签")
+    records = list_snapshots()
+    exact = [record for record in records if record["label"] == name]
     if len(exact) == 1:
         return exact[0]
-    ending = [path for path in scoped.values() if os.path.basename(path).endswith(f"-{label}")]
-    return ending[0] if len(ending) == 1 else None
+    ending = [record for record in records if record["label"].endswith(f"-{name}")]
+    if len(ending) == 1:
+        return ending[0]
+    if len(ending) > 1:
+        names = "、".join(record["label"] for record in ending)
+        raise SnapshotError(f"{name} 同时对上 {len(ending)} 份快照：{names}；请写完整标签")
+    known = "、".join(record["label"] for record in records) or "（还没有快照）"
+    raise SnapshotError(f"没有名为 {name} 的快照；这本书有：{known}")
 
 
 def delete(label: str) -> str:
@@ -466,14 +481,10 @@ def delete(label: str) -> str:
     `manuscript/snapshot.py verify` then says so, which is the true state and not
     something to paper over by editing the surviving manifest.
     """
-    name = (label or "").strip()
-    if not name:
+    if not (label or "").strip():
         raise SnapshotError("没有指定要删除的快照标签")
+    found = find(label)["path"]
     root = _root()
-    found = _locate(name, root)
-    if found is None:
-        known = ", ".join(record["label"] for record in list_snapshots()) or "（还没有快照）"
-        raise SnapshotError(f"没有名为 {name} 的快照；这本书有：{known}")
     if not _inside(root, found):
         raise SnapshotError(f"拒绝移动快照根目录之外的路径：{found}")
     return _trash(found)
@@ -545,7 +556,7 @@ def _trash_entry(name: str) -> dict:
         return exact[0]
     by_label = [record for record in entries if record["label"] == wanted]
     if not by_label:
-        # the same leniency `_locate` offers: `june` names `2026-06-15-june`
+        # the same leniency `find` offers: `june` names `2026-06-15-june`
         by_label = [record for record in entries if record["label"].endswith(f"-{wanted}")]
     if len(by_label) == 1:
         return by_label[0]

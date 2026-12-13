@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""The snapshot screens' rows: three ways to freeze one, the list, and the trash.
+
+Rows only. The palette, the confirmation prompts and the report viewer stay in
+`app/tui.py`: this module decides what can be pressed, never how it looks, and the words
+for a half and for a batch are the service's (`core/snapshots.py`) rather than a third
+vocabulary of its own.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core import menu, snapshots
+
+
+def snapshot_label(record: dict) -> str:
+    """One snapshot as a row: what it holds, whether it is paired, and how big."""
+    holdings = snapshots.HOLDS_TEXT[record["holds"]]
+    paired = "成对 " + "、".join(record["companions"]) if record["companions"] else "单边"
+    return (
+        f"{holdings} · {paired} · {snapshots.BATCH_TEXT[record['batch_agrees']]} · "
+        f"{record['files']} 个文件 · {record['bytes']} 字节"
+    )
+
+
+def snapshot_rows() -> list[tuple[str, str, str]]:
+    """The snapshot screen: three ways to freeze one, then the ones this book has.
+
+    A row is one request, so every snapshot carries its compare row (Enter) and the `d`
+    key deletes the row under the cursor; numbering the rows is what makes the list
+    addressable by key at all, which a bare selection does not.
+    """
+    rows = [
+        ("1", menu.SNAPSHOT_CREATE_PREFIX + "manuscript", "建立快照：只冻结手稿"),
+        ("2", menu.SNAPSHOT_CREATE_PREFIX + "artifacts", "建立快照：只冻结产物（dist）"),
+        ("3", menu.SNAPSHOT_CREATE_PREFIX + "pair", "建立快照：手稿 + 产物成对（同批）"),
+    ]
+    try:
+        records = snapshots.list_snapshots()
+    except snapshots.SnapshotError as exc:
+        return rows + [(menu.BACK_KEY, menu.BACK_ACTION, f"（读不出快照：{exc}）")]
+    for index, record in enumerate(records, start=4):
+        rows.append(
+            (
+                str(index),
+                menu.SNAPSHOT_COMPARE_PREFIX + record["label"],
+                f"比对 {record['label']}（{snapshot_label(record)}）",
+            )
+        )
+    if not records:
+        rows.append(("4", menu.SNAPSHOT_COMPARE_PREFIX, "（这本书还没有快照）"))
+    rows.append(
+        (
+            menu.SNAPSHOT_TRASH_ROW,
+            menu.OPEN_PREFIX + menu.SNAPSHOT_TRASH_SCREEN,
+            "回收站：恢复 / 清空",
+        )
+    )
+    return rows + [(menu.BACK_KEY, menu.BACK_ACTION, "返回上一级")]
+
+
+def trash_rows() -> list[tuple[str, str, str]]:
+    """The trash screen: what can be put back, and the one way to lose it for good."""
+    try:
+        entries = snapshots.list_trash()
+    except snapshots.SnapshotError as exc:
+        entries, broken = [], str(exc)
+    else:
+        broken = ""
+    rows = [
+        (
+            str(index),
+            menu.SNAPSHOT_RESTORE_PREFIX + record["entry"],
+            f"恢复 {record['entry']}（原标签 {record['label']}，"
+            f"删除于 {record['deleted_at'] or '—'}）",
+        )
+        for index, record in enumerate(entries, start=1)
+    ]
+    if broken:
+        rows.append(("1", menu.SNAPSHOT_RESTORE_PREFIX, f"（读不出回收站：{broken}）"))
+    elif not entries:
+        rows.append(("1", menu.SNAPSHOT_RESTORE_PREFIX, "（回收站是空的）"))
+    rows.append(("x", menu.SNAPSHOT_EMPTY_TRASH_ACTION, "清空回收站（彻底删除，不可撤销）"))
+    return rows + [(menu.BACK_KEY, menu.BACK_ACTION, "返回上一级")]

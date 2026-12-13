@@ -47,7 +47,8 @@ def _parser() -> argparse.ArgumentParser:
         "--snapshot-label",
         default="",
         help="snapshot-*: the edition label to write (default: today's date); the manuscript "
-        "half is stored as <label>-manuscript, the artifacts half as <label>",
+        "half is stored as <label>-manuscript, the artifacts half as <label>; "
+        "compare-snapshot: the snapshot to compare with (its own side is measured)",
     )
     parser.add_argument(
         "--suffix",

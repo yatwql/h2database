@@ -9,6 +9,9 @@
 
 ## [0.9-dev]
 
+- **与快照比对：选哪一份就比它承载的那一侧**（`plan-72`）：`core/snapshot_compare.py` 从快照自己的形态定侧——手稿快照只比手稿、产物快照只比产物、成对的两侧都比——量测仍是 `audit/compare.py` 的，落盘仍是 `make.py compare` 的，没有第二份读数。`make.py compare` 增 `--side`（只量一侧，两侧都没读数时以 2 拒绝并点名哪一侧）与 `--report`（默认 `compare-<标签>.md`，重跑覆盖同一份，不再按分钟散落多份）。动作表加 `compare-snapshot`（`--snapshot-label`）；TUI 快照屏每行 Enter 即比对，整份报告进上下滚动的查看器并回报保存路径；Web `POST /api/snapshots/compare` 同页返回报告正文与 `report` 路径（拒绝答 409）。
+
+- **快照在三个入口都能列、建、删了**（`plan-71` 第二片，收口）：TUI 新增「快照」屏——列当前书的快照并标「手稿／产物」「成对／单边」「同批／不同批」与文件字节，三种建法各一行（同名被拒时问要不要覆盖），`d` 把光标那一份移进回收站，`t` 进「快照回收站」屏（恢复 / 清空，清空问一次）。`core/snapshots.py` 新增 `find()`，标签→快照的匹配（完整标签优先、`june` 认 `2026-12-15-june`、多义即拒绝）从此只有一处，删除也走它；「成对／单边」「同批」用词的唯一定义也在这一层，动作表与 TUI 都从这里取。`app/web.py` 的快照类型表改读 `core/menu.SNAPSHOT_KINDS`，页面上的 kind 与 CLI 动作不再各写一份。
 - **快照能列、能建、能删了**（`plan-71` 第一片）：`core/snapshots.py` 负责全部逻辑——列出当前书的快照并标明「成对／单边」「两半是否同一个 batch」，只建手稿、只建产物、成对建，删除只移进 `data/snapshots/.trash/<标签>-<时间>/`（可恢复，不 `rmtree`）。同名标签默认拒绝，`--force` 覆盖（旧的先进 `.trash`）、`--suffix` 取 `<标签>-2`。`app/{cli,tui,web}` 只解析参数与渲染，判断一律在 core；核心不允许 `input()`，非交互环境不阻塞。
 
 - **三个图表链路模块补到近满覆盖**：`lib/svgfigures.py` 71%→100%、`manuscript/diagram_assets.py` 74%→100%、`render/pdf_text_layer.py` 65%→99%；四处确认不可达的分支加了带理由的 `# pragma: no cover`。

@@ -13,6 +13,8 @@ Routes:
   GET  /api/snapshots/trash     JSON: what the trash holds -> {"trash": [...]}
   POST /api/snapshots/restore        JSON {"label", "force"} -> {"code", "output"}
   POST /api/snapshots/empty-trash    JSON {} -> {"code", "output"} (removes it for good)
+  POST /api/snapshots/compare        JSON {"label"} -> {"code", "output", "report"} (the whole
+                                     report plus the file it was saved to)
 
 The snapshot routes only parse and answer: the labels, the dated names, the trash and the
 `force`/`suffix` rules are `core.snapshots`', and a refusal arrives here already worded.
@@ -34,7 +36,7 @@ from http import server
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import actions, snapshots
+from core import actions, menu, snapshots
 from lib import _config, _errors, _fsutil, status
 
 _fsutil.pin_stdout_utf8()
@@ -61,6 +63,9 @@ border-bottom:1px solid #eee}</style></head>
 <table><thead><tr><th>标签</th><th>内容</th><th>成对</th><th>同批</th><th>文件</th><th>字节</th><th></th></tr></thead>
 <tbody id="snap-rows"></tbody></table>
 <pre id="snap-out">快照：就绪</pre>
+<h2>与快照比对</h2>
+<p>点某一份快照的「比对」：手稿快照只比手稿，产物快照只比产物，成对的两侧都比。</p>
+<pre id="compare-out">比对：就绪</pre>
 <h2>回收站</h2>
 <p><button onclick="emptyTrash()" title="彻底删除回收站里的所有快照">清空回收站</button></p>
 <table><thead><tr><th>目录</th><th>原标签</th><th>删除于</th><th>文件</th><th>字节</th><th></th></tr></thead>
@@ -102,8 +107,15 @@ async function loadSnapshots() {
     `<td>${one.companions.length ? one.companions.join('、') : '单边'}</td>` +
     `<td>${one.batch_agrees === null ? '—' : BATCH_TEXT[one.batch_agrees]}</td>` +
     `<td>${one.files}</td><td>${one.bytes}</td>` +
-    `<td><button onclick="deleteSnapshot('${one.label}')">删除</button></td></tr>`
+    `<td><button onclick="compareSnapshot('${one.label}')">比对</button>` +
+    `<button onclick="deleteSnapshot('${one.label}')">删除</button></td></tr>`
   ).join('') || '<tr><td colspan="7">还没有快照</td></tr>';
+}
+async function compareSnapshot(label) {
+  const out = document.getElementById('compare-out');
+  out.textContent = `与 ${label} 比对 …`;
+  const data = await snapshotPost('/api/snapshots/compare', {label});
+  out.textContent = data.report ? `${data.output}\n报告文件：${data.report}` : data.output;
 }
 async function snapshotPost(path, body) {
   const response = await fetch(path, {method: 'POST',
@@ -172,13 +184,10 @@ loadTrash();
 </script></body></html>
 """
 
-# Which action creates which kind of snapshot. The names are the action table's, so the
-# page-visible kind and the CLI action cannot drift into two vocabularies.
-SNAPSHOT_KINDS = {
-    "manuscript": "snapshot-manuscript",
-    "artifacts": "snapshot-artifacts",
-    "pair": "snapshot-pair",
-}
+# Which action creates which kind of snapshot. The names are the action table's, and the
+# map itself lives in the menu model, so the page-visible kind and the CLI action cannot
+# drift into two vocabularies.
+SNAPSHOT_KINDS = menu.SNAPSHOT_KINDS
 
 # A snapshot action's exit code -> the HTTP status its answer carries: 0 ran, 2 refused by
 # the service (the page quotes that sentence and offers the overwrite), anything else is a
@@ -280,6 +289,8 @@ class Handler(server.BaseHTTPRequestHandler):
             self._post_snapshot_restore()
         elif self.path == "/api/snapshots/empty-trash":
             self._run_snapshot("snapshot-empty-trash")
+        elif self.path == "/api/snapshots/compare":
+            self._post_snapshot_compare()
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
 
@@ -316,6 +327,27 @@ class Handler(server.BaseHTTPRequestHandler):
             "snapshot-restore",
             label=str(payload.get("label", "") or ""),
             force=bool(payload.get("force")),
+        )
+
+    def _post_snapshot_compare(self) -> None:
+        """Compare with one snapshot and answer with the report and where it was saved.
+
+        The side is the snapshot's own; this route does not know which one applies,
+        which is why it passes only the label on.
+        """
+        payload = self._body()
+        if payload is None:
+            return
+        label = str(payload.get("label", "") or "")
+        try:
+            with ACTION_LOCK:
+                detail = actions.snapshot_compare_detail(label)
+        except Exception as exc:
+            self._json(500, {"code": 1, "output": f"{type(exc).__name__}: {exc}", "report": ""})
+            return
+        self._json(
+            STATUS_FOR_CODE.get(detail["code"], 500),
+            {"code": detail["code"], "output": detail["text"], "report": detail["report"]},
         )
 
     def _run_snapshot(self, action: str, **kwargs) -> None:

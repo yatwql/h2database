@@ -31,6 +31,30 @@ PROVIDERS_SCREEN = "providers"
 BOOKS_SCREEN = "books"
 BOOK_ACTION_PREFIX = "@book:"
 NEW_BOOK_ACTION = "@new-book"
+SNAPSHOTS_SCREEN = "snapshots"
+SNAPSHOT_TRASH_SCREEN = "snapshots-trash"
+
+# The snapshot screens emit these; the TUI renders their rows and `core/snapshots.py`
+# does the work. Each one carries the label (or, for a creation, the kind) in the action
+# itself, because a row is the whole request: no channel keeps a second selection.
+SNAPSHOT_CREATE_PREFIX = "@snapshot-create:"
+SNAPSHOT_DELETE_PREFIX = "@snapshot-delete:"
+SNAPSHOT_COMPARE_PREFIX = "@snapshot-compare:"
+SNAPSHOT_RESTORE_PREFIX = "@snapshot-restore:"
+SNAPSHOT_EMPTY_TRASH_ACTION = "@snapshot-empty-trash"
+# The trash key is a letter, not a number: the snapshot rows are numbered by their
+# position, and a fixed digit would collide with one of them once the list is long.
+SNAPSHOT_TRASH_ROW = "t"
+# Delete applies to the row under the cursor, so it needs no key of its own per row.
+SNAPSHOT_DELETE_KEY = "d"
+
+# Which kind of snapshot each creation row freezes, and the action table's name for it.
+# The page-visible kind and the CLI action read one map, so the two cannot drift.
+SNAPSHOT_KINDS: dict[str, str] = {
+    "manuscript": "snapshot-manuscript",
+    "artifacts": "snapshot-artifacts",
+    "pair": "snapshot-pair",
+}
 
 # Letter shortcut -> the row key it stands for, per screen. Matching is
 # case-insensitive, so S and s both run "1 源码 → 手稿".
@@ -77,7 +101,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("4", "deliver", "手稿 → EPUB + PDF"),
         ("5", "print", "手稿 → 印刷版PDF"),
         ("6", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
-        ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增"),
+        ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
         ("8", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
         ("9", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
         (BACK_KEY, QUIT_ACTION, "退出"),
@@ -85,6 +109,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "library": [
         ("1", OPEN_PREFIX + BOOKS_SCREEN, "切换书籍"),
         ("2", NEW_BOOK_ACTION, "新增书籍"),
+        ("3", OPEN_PREFIX + SNAPSHOTS_SCREEN, "快照：列 / 建 / 删 / 比对"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
@@ -124,8 +149,17 @@ def groups_for(screen: str) -> list[tuple[str, tuple[str, ...]]]:
 
 # screens whose rows come from live data instead of SCREENS
 
-PARENT: dict[str, str] = dict.fromkeys(("quality", "config", "library"), "main")
-PARENT.update({SETTINGS_SCREEN: "config", PROVIDERS_SCREEN: "config", BOOKS_SCREEN: "library"})
+PARENT: dict[str, str] = dict.fromkeys(("quality", "config"), "main")
+PARENT.update(
+    {
+        "library": "main",
+        SNAPSHOTS_SCREEN: "library",
+        SNAPSHOT_TRASH_SCREEN: SNAPSHOTS_SCREEN,
+        SETTINGS_SCREEN: "config",
+        PROVIDERS_SCREEN: "config",
+        BOOKS_SCREEN: "library",
+    }
+)
 
 TITLES: dict[str, str] = {
     "main": "主菜单",
@@ -133,6 +167,8 @@ TITLES: dict[str, str] = {
     "config": "配置与状态",
     "library": "书籍管理",
     "books": "书籍",
+    SNAPSHOTS_SCREEN: "快照",
+    SNAPSHOT_TRASH_SCREEN: "快照回收站",
     SETTINGS_SCREEN: "配置项",
     PROVIDERS_SCREEN: "LLM provider 优先级",
 }

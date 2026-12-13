@@ -26,6 +26,7 @@ import time
 
 from lib import _config, _llm, _log
 
+from core import snapshot_compare as compare_service
 from core import snapshots
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -72,6 +73,7 @@ ACTIONS = {
     "snapshot-trash-list": "列出回收站里的快照：原标签、删除时间、大小",
     "snapshot-restore": "把回收站里的某一份恢复回书里（同名在用时 --force 先移走现在那份）",
     "snapshot-empty-trash": "清空回收站：彻底删除里面所有快照",
+    "compare-snapshot": "与一份快照比对：只比它承载的那一侧（手稿／产物／两侧）",
 }
 
 # Snapshot actions, split by whether they write: only a creation takes a label plus the
@@ -83,7 +85,13 @@ SNAPSHOT_TRASH_ACTIONS = frozenset(
 # Only these take `force`: creating over a label, and restoring over a live snapshot.
 SNAPSHOT_FORCE_ACTIONS = frozenset({*SNAPSHOT_CREATE_ACTIONS, "snapshot-restore"})
 SNAPSHOT_ACTIONS = frozenset(
-    {"snapshot-list", "snapshot-delete", *SNAPSHOT_CREATE_ACTIONS, *SNAPSHOT_TRASH_ACTIONS}
+    {
+        "snapshot-list",
+        "snapshot-delete",
+        "compare-snapshot",
+        *SNAPSHOT_CREATE_ACTIONS,
+        *SNAPSHOT_TRASH_ACTIONS,
+    }
 )
 
 
@@ -464,10 +472,10 @@ def doctor() -> tuple[int, str]:
     return _make("doctor")
 
 
-# How a record reads in the CLI: `kind`/`holds` are the record's own words, the column
-# text is the channel's.
-HOLDS_TEXT = {"manuscript": "手稿", "artifacts": "产物"}
-BATCH_TEXT = {True: "同批", False: "不同批", None: "—"}
+# How a record reads in a channel's listing: the words themselves are the service's, so
+# a CLI table and a terminal row cannot end up calling the same half two things.
+HOLDS_TEXT = snapshots.HOLDS_TEXT
+BATCH_TEXT = snapshots.BATCH_TEXT
 
 
 def _shown_path(path: str) -> str:
@@ -573,6 +581,32 @@ def snapshot_delete(label: str = "") -> tuple[int, str]:
     return 0, f"已移入回收站：{_shown_path(moved)}（可以手工移回来）\n"
 
 
+def snapshot_compare_detail(label: str = "") -> dict:
+    """The comparison with one snapshot, and where its report went.
+
+    The side is the snapshot's own (`core/snapshot_compare.py`); the report file is
+    `make.py compare`'s. A refusal — no such snapshot, or nothing to measure on either
+    end — comes back as code 2 with the responsible sentence, so a channel can quote it
+    instead of inventing a second wording for the same refusal.
+    """
+    try:
+        return compare_service.compare(label, lambda args: _make("compare", *args))
+    except snapshots.SnapshotError as exc:
+        return {
+            "label": label,
+            "sides": (),
+            "code": 2,
+            "text": f"error: {exc}\n",
+            "report": "",
+        }
+
+
+def snapshot_compare(label: str = "") -> tuple[int, str]:
+    """Compare with one snapshot: its side's report as text, plus where it was saved."""
+    result = snapshot_compare_detail(label)
+    return int(result["code"]), str(result["text"])
+
+
 def settings_table() -> tuple[int, str]:
     """List the writable settings with their current values."""
     from core import settings as settings_module
@@ -607,6 +641,7 @@ DISPATCH = {
     "snapshot-trash-list": snapshot_trash_list,
     "snapshot-restore": snapshot_restore,
     "snapshot-empty-trash": snapshot_empty_trash,
+    "compare-snapshot": snapshot_compare,
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
@@ -672,6 +707,8 @@ def _dispatch_snapshot(action: str, kwargs) -> tuple[int, str]:
         return snapshot_empty_trash()
     if action == "snapshot-restore":
         return snapshot_restore(label, force=bool(kwargs.get("force")))
+    if action == "compare-snapshot":
+        return snapshot_compare(label)
     return snapshot_create(
         action, label=label, force=bool(kwargs.get("force")), suffix=bool(kwargs.get("suffix"))
     )
