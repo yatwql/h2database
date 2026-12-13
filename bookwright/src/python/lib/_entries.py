@@ -52,6 +52,7 @@ STANDALONE = frozenset(
         "audit/epub_diff.py",  # EPUB comparison and self-check
         "audit/font_coverage.py",  # does a candidate font cover this book?
         "audit/book_quality.py",  # metric consumed by the scorecard
+        "audit/chapter_kpi.py",  # one row per chapter, from the readings that already exist
         "audit/prose_quality.py",  # metric consumed by the scorecard
         "audit/scorecard.py",  # dispatched by `make.py report`
         "audit/health.py",  # dispatched by `make.py report health`
@@ -68,6 +69,7 @@ REPORT_MARKERS = (
     "scorecard.py",
     "health.py",
     "book_quality.py",
+    "chapter_kpi.py",
     "prose_quality.py",
     "pdf_metrics.py",
     "epub_diff.py",

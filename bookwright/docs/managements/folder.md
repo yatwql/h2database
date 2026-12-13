@@ -139,6 +139,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `book_quality.py` | Book-level quality metrics for a generated manuscript. |
 | `captions.py` | Figure caption audit. |
 | `check_architecture.py` | Enforce the toolchain architecture constraints from docs/managements/technical.md. |
+| `chapter_kpi.py` | One row per chapter: the densities, exercises, term-definition rate and average sentence, each from the reading that owns it. |
 | `claims.py` | Strong assertions must carry evidence. |
 | `compare.py` | Compare a manuscript and its artifacts against an earlier snapshot — content and page. |
 | `comprehension.py` | Reader-side gate: the rates that say a section can be followed, judged with a ratchet. |
@@ -412,6 +413,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |
 | `test_audit_book_layout.py` | Book layout gate: a book's top-level entries must come from its own `[paths]`. |
+| `test_audit_chapter_kpi.py` | The chapter KPI ledger: every column from its owning reading, the low mark in both directions, and the column it never judges. |
 | `test_audit_placeholders.py` | Placeholder gate: a fence body that draws nothing of its own, by declared phrase or structural fingerprint. |
 | `test_audit_structure_merged_freshness.py` | Stale merge is a warning, not a structure failure. |
 | `test_lib_tmp_retention.py` | Scratch retention: what expires, what never does, and idempotence. |
