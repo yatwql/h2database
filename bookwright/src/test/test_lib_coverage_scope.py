@@ -123,6 +123,19 @@ class NarrowedJudgingTest(unittest.TestCase):
             self.assertEqual(_coverage.coverage(changed=True), 0)
         self.assertIn("不跑覆盖率", buffer.getvalue())
 
+    def test_a_run_inside_a_coverage_run_refuses_to_measure(self):
+        """`coverage` marks the process it starts; a gate started from there nests forever."""
+        buffer = io.StringIO()
+        with (
+            mock.patch.dict(_coverage.os.environ, {"COVERAGE_RUN": "true"}),
+            mock.patch.object(
+                _proc, "run_in_own_group", side_effect=AssertionError("must not measure")
+            ),
+            redirect_stdout(buffer),
+        ):
+            self.assertEqual(_coverage.coverage(), 2)
+        self.assertIn("already measuring this process", buffer.getvalue())
+
     def test_a_narrowed_run_gives_the_same_set_to_the_floor_and_the_ratchet(self):
         buffer = io.StringIO()
         with (

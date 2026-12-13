@@ -340,6 +340,11 @@ class LanesTest(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.lanes = _fixture.load_module(self.root, "check_lanes")
         self.runner = _fixture.load_module(self.root, "check_runner")
+        # the push-only coverage step would run the real suite from inside a case:
+        # the git state of the checkout is not the subject here
+        no_coverage = mock.patch.object(self.runner, "covers_source", return_value=False)
+        no_coverage.start()
+        self.addCleanup(no_coverage.stop)
 
     def ok(self, step: str) -> dict:
         return {"step": step, "code": 0, "seconds": 0.0}
@@ -448,6 +453,11 @@ class CrossTierReuseTest(unittest.TestCase):
         self.lanes = _fixture.load_module(self.root, "check_lanes")
         self.record = _fixture.load_module(self.root, "check_record")
         self.runner = _fixture.load_module(self.root, "check_runner")
+        # the push-only coverage step would run the real suite from inside a case:
+        # the git state of the checkout is not the subject here
+        no_coverage = mock.patch.object(self.runner, "covers_source", return_value=False)
+        no_coverage.start()
+        self.addCleanup(no_coverage.stop)
 
     def p1(self, *steps: str) -> dict:
         return {
@@ -555,6 +565,11 @@ class ModesAndSummaryTest(unittest.TestCase):
         self.root = _fixture.build_book(self.tmp.name)
         self.record = _fixture.load_module(self.root, "check_record")
         self.runner = _fixture.load_module(self.root, "check_runner")
+        # the push-only coverage step would run the real suite from inside a case:
+        # the git state of the checkout is not the subject here
+        no_coverage = mock.patch.object(self.runner, "covers_source", return_value=False)
+        no_coverage.start()
+        self.addCleanup(no_coverage.stop)
 
     def test_historical_names_resolve_to_their_mode(self):
         for alias in ("fast", "full", "release"):
