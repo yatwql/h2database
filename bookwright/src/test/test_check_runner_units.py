@@ -252,6 +252,25 @@ class PushCoverageTest(unittest.TestCase):
             self.runner.run("quick", staged=True, archive=False)
         self.assertNotIn(self.runner.COVERAGE_STEP, steps)
 
+    def test_a_run_already_under_coverage_starts_no_second_suite(self):
+        """`coverage` marks its child; a gate started from there would start another."""
+        steps = []
+
+        def fake(step, *_args, **_kwargs):
+            steps.append(step)
+            return {"step": step, "code": 0}
+
+        with (
+            mock.patch.object(self.runner, "covers_source", return_value=True),
+            mock.patch.dict(self.runner.os.environ, {"COVERAGE_RUN": "true"}),
+            mock.patch.object(self.runner, "run_step", side_effect=fake),
+            mock.patch.object(self.runner, "_borrowed_steps", return_value=()),
+            mock.patch.object(self.runner, "_repeated_run", return_value={}),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.runner.run("quick", archive=False)
+        self.assertNotIn(self.runner.COVERAGE_STEP, steps)
+
     def test_the_step_comes_after_the_tier_own_steps(self):
         self.assertEqual(
             self.runner.scoped_steps(("lint", "tests"), True),
