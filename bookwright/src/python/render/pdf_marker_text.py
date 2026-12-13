@@ -29,6 +29,7 @@ the delivered file and fails the build when any page's text still contains a mar
 from __future__ import annotations
 
 import importlib.util
+from decimal import Decimal
 from typing import Any
 
 from lib import _log, pdf_pages
@@ -189,8 +190,11 @@ def _strip_run(instruction: Any, face: dict, operator: str) -> tuple[Any, int]:
         markers = 0
         items = []
         for item in sequence:
-            if isinstance(item, (str, bytes, int, float)):
-                items.append(item)  # a kerning number: the operand of `TJ` either way
+            # a kerning number, never text: pikepdf hands numbers back as `int`, `float`
+            # or `Decimal` (its decode of a PDF real), so the test names every scalar it
+            # can be — `bytes()` on one raises and would take the delivery down with it
+            if isinstance(item, (str, bytes, int, float, Decimal)):
+                items.append(item)  # the operand of `TJ` either way
                 continue
             updated, found = _strip_bytes(bytes(item), face)
             markers += found
