@@ -8,6 +8,8 @@ import inspect
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -251,6 +253,23 @@ class PushCoverageTest(unittest.TestCase):
         ):
             self.runner.run("quick", staged=True, archive=False)
         self.assertNotIn(self.runner.COVERAGE_STEP, steps)
+
+    def test_coverage_marks_the_process_it_starts(self):
+        """The guard reads `COVERAGE_RUN`; this is the contract it leans on."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        script = os.path.join(folder.name, "probe.py")
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write('import os\nprint(os.environ.get("COVERAGE_RUN"))\n')
+        run = subprocess.run(
+            [sys.executable, "-m", "coverage", "run", script],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, COVERAGE_FILE=os.path.join(folder.name, ".coverage")),
+            check=False,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.strip(), "true")
 
     def test_a_run_already_under_coverage_starts_no_second_suite(self):
         """`coverage` marks its child; a gate started from there would start another."""
