@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **章节标题不再写实现手段**：ch7 7.5「全链路 ASCII 序列图」→「全链路调用序列」，ch8 8.7「ASCII 优化流程图」→「优化全流程」，两章的本章结构与回顾句同步；`ASCII` 是画法，不是那一节的主题。写作规则写进 `how-to-write.md` §3.4，缺的标题判据记为 `rf-373`。
+
 - **归档不再要求版本已发布**：`core/docs_archive.py` 原来 `--version` 必填，按项归档只能手工 `git mv`——任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节。现在只给 `--topic` 就是开发中的日常形状：迭代目录迁进当前版本目录（缺省版本取 `TOOL_VERSION` 去掉 `-dev`，`0.9-dev` → `v0.9`），三份台账一个字不动，只刷新「## 归档」索引；`--version` 单独仍是整版归档（`--dry-run` 的动作清单与改前逐字相同），`--version --topic` 照旧。帮助文案、模块说明、`docs/archive/README.md` 的用法块与两处脚本表改成这个口径；归档侧没有、也不加「版本必须已发布」的判据（`rf-371`）。
 
 - **档位→步骤集合也有判据了**：`audit/gate_trace.py` 除了「门禁表与 `make.py` 步骤名一一对应」，还从 `check_runner.py` 的 `MODES` 读每个档位的步骤集合：档位点了一个没人能跑的步骤（`make.py` 的步骤或 `check_runner._command` 认的步骤都不是）即判红并点名档位与步骤；testplan §1 里 `--mode` 点到的档位必须在 `MODES`／`ALIASES` 里，给某档列出的 `--only`／`--skip` 步骤集合必须是 `MODES` 给那一档的，两处不符都点名档位、文档所述与代码的集合。档位之间不判包含：`p0` 有意不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集，这两条由代码自己的用例钉住。`MODES` 是源文本读的，不 import——import `check_runner` 会开当日运行日志。顺带把 `MODE_DOMAINS` 上方那张与实际表相反的注释改成表说的那样（`docs`／`manuscript`／`config` 各占一行）。
