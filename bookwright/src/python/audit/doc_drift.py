@@ -29,7 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _config, _docfiles, _errors, _fsutil, _mdutil
+from lib import _config, _docfiles, _docvalues, _errors, _fsutil, _mdutil
 from lib import layout as _layout
 
 REPO_ROOT = os.path.normpath(os.path.join(_config.TOOLCHAIN_ROOT, ".."))
@@ -751,6 +751,30 @@ def check_layout_keys(book_root: str | None = None) -> list[dict]:
     ]
 
 
+def check_manual_values(
+    files: list[str] | None = None, values: dict[str, tuple[float, float]] | None = None
+) -> list[dict]:
+    """A number the manual writes for a key is the number the configuration resolves.
+
+    A reader judges "how far below the baseline may the EPUB size fall" by the number in
+    the manual, and that number is written by hand while the value lives in
+    configuration: one global `0.9`→`0.9-dev` replacement rewrote two thresholds
+    (`epub_size_ratio` as `0.9-dev5`, `layout_body_min_ratio` as `0.9-dev`) and every
+    gate stayed green, because the key checks above only see that a key is *mentioned*.
+    Which positions count as stating a value, and which numbers are skipped, is
+    `lib/_docvalues.py`'s job; this check reports what it finds.
+    """
+    return [
+        {
+            "kind": "VALUE",
+            "file": os.path.relpath(path, REPO_ROOT),
+            "line": lineno,
+            "detail": f"key={name} doc={written:g} config={effective:g}",
+        }
+        for path, lineno, name, written, effective in _docvalues.mismatches(files, values)
+    ]
+
+
 def check_paths(files: list[str], repo_root: str | None = None) -> list[dict]:
     out = []
     for path in files:
@@ -906,6 +930,7 @@ def main(argv: list[str] | None = None) -> int:
         + check_project_names(files)
         + check_style_keys()
         + check_layout_keys()
+        + check_manual_values()
     )
 
     if args.json:
