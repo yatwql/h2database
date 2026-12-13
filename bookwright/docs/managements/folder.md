@@ -653,6 +653,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_to_epub_branches.py` | to_epub in-process: the fallbacks and failures around the pandoc call. |
 | `test_render_to_epub_inproc.py` | to_epub in-process: metadata extraction and the pandoc invocation. |
 | `test_render_to_epub_paths.py` | to_epub: pandoc present (stubbed) and pandoc missing. |
+| `test_render_to_epub_pictures.py` | to_epub 的图片预检：树里缺的图硬失败并点名，`https://`／`data:` 引用算跳过不拦。 |
 | `test_render_to_html.py` | Branch coverage for the audit/report paths. |
 | `test_render_to_html_variants.py` | to_html: markdown and cover variants the real book relies on. |
 | `test_render_toc_pages.py` | The TOC page-number stamp must never damage the document it writes into. |
