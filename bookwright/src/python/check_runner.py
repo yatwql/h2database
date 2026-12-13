@@ -194,7 +194,7 @@ def path_scopes() -> tuple[tuple[str, str, str], ...]:
         (
             rel(_config.DOCS_DIR),
             "docs",
-            "doc_drift,doc_archive,plan_coverage,traces,audit_links",
+            "doc_drift,doc_archive,plan_coverage,requirement_trace,traces,audit_links",
         ),
         # a book's recorded floors and levels belong to the book, not to its toolchain
         (rel(os.path.join(book_root(), "baselines")), "manuscript", ""),
