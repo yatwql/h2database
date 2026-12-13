@@ -351,7 +351,7 @@ book_vocabulary = ["<类型名>", "<组件名>", "<书名>"]
 | --- | --- | --- | --- |
 | `coverage_fail_under` | `90` | 全仓分支覆盖率红线（`make.py cover`） | 调高前先看 `--estimate` 与 `report health` 的最薄模块 |
 | `coverage_min_per_file` | `90` | **未登记**文件的逐文件下限：新模块不能没测试 | 已登记在 `books/<书标识>/baselines/coverage.json` 的文件改按自己的数字棘轮，不再套这个下限 |
-| `function_length_warn` | `60` | 超长函数的提醒线（`report health` 的视图，不判红） | 只影响报告的 Top-N |
+| `function_length_warn` | `60` | 超长函数的提醒线；线本身不判红，判的是每文件超线函数个数相对 `books/<书标识>/baselines/function-length.json` 的记录值只许降 | 调低会让更多函数落到线上；基线重记是评审动作，不是跑一遍 |
 | `coverage_file_tolerance` | `2.5` | 已登记文件覆盖率与记录值的噪声带（百分点）：跨环境差异在带内只标注 | 换解释器/依赖版本后先看 `report health` 再动它 |
 | `code_share_max_pct` | `85` | 一章里代码块行数占全章行数的上限（`audit/code_density.py`）：提高符号密度不能靠贴代码 | 以代码清单为主的章会顶到线上；真要放宽，先看该章 `符号/千行` 是否真的低 |
 | `provenance_omit_ratio_max` | `1.5` | `figure_provenance --propose` 的第一道否决：`省略：` 成员数超过图上点名数的这个倍数就不算候选 | 调大等于接受「一条出处什么也没说」的区间；与下一项一起调 |

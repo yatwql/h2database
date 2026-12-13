@@ -220,7 +220,7 @@
 - 内容体量与交付下限：`base.json [toolchain]` 的 `content_floor_ratio`、`pdf_page_ratio`、`epub_size_ratio`、`pdf_max_mb`、`epub_max_mb`、`ascii_max_cols`。
 - 质量下限：`style.json [thresholds]`（练习题量、索引总数与每章条数、索引主/子/see-also 条数、术语条数、每章跨章引用数）；`base.json [toolchain]` 与其同名键合并后作为 `THRESHOLDS`，逐键由 style 覆盖。练习题量只有一个键，判据（`exercises.py`、`book_quality.py`）都读它，生成器的值不得低于它。
 - 写作规则：`style.json [content_depth]`（如 `glossary_min_uses`、`excerpt_lines`）、`[captions]`、`[style_rules]`、`[limits]`。
-- 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。
+- 篇幅预算：`style.json [limits]` 的 `sources`/`tests`/`docs`/`manuscript` 四档；`file_length` 要求四档都显式声明，不靠默认值。函数长度不在这四档里：`base.json [toolchain] function_length_warn` 仍是提醒线，判的是每文件超过它的函数个数相对 `books/<书标识>/baselines/function-length.json` 的记录值只许降（`file_length.py --update-baseline` 重记，属评审动作）。
 - 图表与图簇：`style.json [quality]` 的 `min_figures_per_section`、`min_figure_coverage_pct`，`[clusters]` 的 `min_figures`、`window_lines`——`smart.py`、`figure_clusters.py`、`structure.py` 共用这一处，不再各自内联。
 - 页面几何：`base.json [toolchain]` 的 `pdf_page_width`、`pdf_page_height`、`pdf_page_tolerance`（`verify_pdf.py` 按此判定 A4）。
 - PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
@@ -524,7 +524,7 @@ gs 的临时文件是同目录的隐藏名（`.＜pdf＞.gs.tmp`），中断不�
 | 引用 | `links.py`、`crossrefs.py`、`figures.py`、`index_xrefs.py` | 相对链接与锚点可解析、章间互引真实存在、图号引用可解析、索引条目指向真实章节 |
 | 事实 | `source_refs.py`、`content_depth.py`、`code_density.py` | 源码坐标可解析（扫描面含章节与附录）、代码摘录与源码一致（摘录头可写行号区间或方法名，方法头按方法体逐段比对）、每章的符号/坐标密度不低于记录值且代码块占比不超上限、前向引用需点名主责章节 |
 | 形态 | `captions.py`、`figure_clusters.py`、`diagrams.py`、`style_rules.py`、`style.py`、`exercises.py`、`smart.py`、`readability.py`、`style_schema.py` | 图注结构、图注与图体是否同说一张图、图簇桥接、ASCII 图宽度与行尾、术语与排版规则、章末练习结构、图表覆盖密度、可读性、配置结构 |
-| 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
+| 工程 | `check_architecture.py`、`config_schema.py`、`script_contract.py`、`file_length.py`、`traces.py`、`doc_drift.py`、`version_consistency.py`、`llm_policy.py`、`portability.py`、`typecheck.py`、`test_redundancy.py`、`perf_baseline.py`、`gate_trace.py`、`order_dependence.py` | 依赖方向、入口契约、文件长度预算与超长函数棘轮、过程痕迹、文档与仓库一致、三版本一致、LLM 边界、跨平台、类型、测试质量、性能基线、门禁登记、顺序依赖（慢档） |
 | 产物 | `pdf_part_scale.py` | 每一章的分片在交付 PDF 里被印到多小：读数从产物自己的页面变换量出（不是渲染前的预测），低于 `[toolchain] pdf_part_scale_min` 且不在逐文件基线里即失败；状态文件与当前 PDF 的 `size`/`mtime` 不符时整条不判并说明 |
 | 读者 | `comprehension.py` | 读者侧代理指标（首句结论/摘录解释/图示引用/术语首现/段落单一主题/前置知识），只报数 |
 | 比对 | `compare.py` | 两个状态的手稿与产物全维度比对（度量，不判定）；两侧都由 `lib/metrics.py` 测量 |
