@@ -135,8 +135,8 @@ ALIASES = {
     "t": "tests",
 }
 
-# Which files belong to which domain. 'docs' also covers the manuscript, the
-# config and the templates: they are prose and policy, not programs.
+# Which files belong to which domain: one row per mode. `docs`, `manuscript` and
+# `config` are separate because prose, a drawing and a threshold break different things.
 MODE_DOMAINS = {
     "docs": ("docs",),
     "manuscript": ("manuscript",),
