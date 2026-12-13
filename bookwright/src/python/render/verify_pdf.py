@@ -663,6 +663,12 @@ def spacing_limit(kind: str) -> tuple[float, str]:
     caller compares against `spacing_tolerance()` above the recorded value, so reflow
     noise does not read as a regression.
 
+    The two are meant to sit apart. The ceiling is the reader's floor and is set above
+    every edition's reading on purpose; the record is the daily judge. When the ceiling
+    equals a recorded value the ratchet adds nothing to that edition and the headroom
+    collapses to the noise band -- so a raise that a content batch makes legitimately
+    has nowhere to be recorded, and the ceiling becomes a knob for the current value.
+
     The ceiling is one number for both editions and the record is per edition, so the
     recorded value is what binds the print edition: 0.019 there against 0.028 for the
     delivery edition, both under the configured ceiling.
