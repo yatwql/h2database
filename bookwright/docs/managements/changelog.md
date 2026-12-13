@@ -9,6 +9,9 @@
 
 ## [0.9-dev]
 
+- **CJK 空格比的两个上限分开职责**：`pdf_cjk_spacing_max` 0.042 → 0.06，成为读者底线（高于每一版读数）；日常判据回到 `baselines/cjk-spacing.json` 的每版记录值 + 噪声带。判定结论零变化（`verify_pdf` 改前改后逐字相同）。
+- **`to_pdf` 套件的断言改读产物**：大纲与 TOC 断言取自被写出的 PDF 与引擎实参，「断言注入值」的三处已消除。
+
 - **测试夹具各写一套改为共用基类**：`test_manuscript_figures.py` 的三处临时目录 + `build_book` + `write` + `refresh_config` 样板收进无 `test_` 方法的 `ManuscriptCase`；自造的 `_figures_module()` 删除，代价是 `_fixture.resolve_script(script, sub=None)`／`load_module(root, name, sub=None)` 多了一个按目录限定的入口——`figures.py` 同时存在于 `audit/` 与 `manuscript/`，按基名搜会先命中审计那个；`test_render_to_pdf.py` 的 `ToPdfCase` 改继承 `_cases.Base`，只留写 `base.json` 那一步（`rf-367`）。
 
 - **`TJ` 里的 `null` 操作数不再让交付崩掉**：`render/pdf_marker_text.py` 的非文字判据由「列出 pikepdf 能给的标量」改成正向的 `isinstance(item, pikepdf.Object)`，pikepdf 把 PDF `null` 解成 `None` 而 `bytes(None)` 抛 `TypeError`；`str`／`bytes` 不进文字路径——没有用例把它们当文字项，放进去反而改变现有行为（`rf-369`）。
