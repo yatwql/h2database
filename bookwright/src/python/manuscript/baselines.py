@@ -101,6 +101,10 @@ KNOWN = {
         "audit/book_quality.py",
         "正文每文件非空行数的记录值（只许长 max_chapter_growth_pct），附录不在内",
     ),
+    "function-length.json": (
+        "audit/file_length.py",
+        "每文件超过提醒线的函数个数（棘轮，只许降）",
+    ),
     "pdf-part-scale.json": (
         "audit/pdf_part_scale.py",
         "PDF 分片缩放的已接受深度：每个手稿文件被印到多小，棘轮只许收紧",
