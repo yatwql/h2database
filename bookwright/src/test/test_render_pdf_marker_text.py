@@ -16,6 +16,7 @@ import importlib.util
 import os
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -131,6 +132,25 @@ def drawn(path: str) -> bytes:
     raise AssertionError("the fixture page draws no text")
 
 
+def tj_instruction(path: str, first: list[int] = MARKER):
+    """(the open PDF, its one `TJ` instruction) — the instruction dies with the file."""
+    import pikepdf
+
+    pdf = pikepdf.open(path)
+    page = pdf.pages[0]
+    page.Contents = pdf.make_stream(
+        b"BT /F1 12 Tf 10 800 Td [<"
+        + run(first).hex().encode()
+        + b"> -120 <"
+        + run(AFTER).hex().encode()
+        + b">] TJ ET\n"
+    )
+    for instruction in pikepdf.parse_content_stream(page):
+        if str(instruction.operator) == "TJ":
+            return pdf, instruction
+    raise AssertionError("the fixture page draws no array of strings")
+
+
 @unittest.skipUnless(HAS_PIKEPDF, SKIP_REASON)
 class StripMarkerText(unittest.TestCase):
     def setUp(self) -> None:
@@ -243,6 +263,124 @@ class StripMarkerText(unittest.TestCase):
 
         self.assertEqual("未安装 pikepdf", result["skipped"])
         self.assertIn("__hdr_1__", shown(path))
+
+    def test_a_face_the_page_does_not_name_leaves_its_run_undecodable(self):
+        path = write_page(self.path(), MARKER + AFTER, CODES)
+        import pikepdf
+
+        with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+            page = pdf.pages[0]
+            page.Contents = pdf.make_stream(
+                b"BT /F9 12 Tf 10 800 Td <" + run(MARKER + AFTER).hex().encode() + b"> Tj ET\n"
+            )
+            pdf.save(path)
+
+        result = marker_text.strip(path)
+
+        self.assertEqual(1, result["undecodable"])
+        self.assertEqual(0, result["markers"])
+
+    def test_a_tj_array_is_rewritten_item_by_item(self):
+        """`TJ` draws a list: the kerning numbers between its strings are not text."""
+        path = write_page(self.path(), MARKER + AFTER, CODES)
+        pdf, instruction = tj_instruction(path)
+        self.addCleanup(pdf.close)
+        face = {"codes": CODES, "width": 2, "space": run([0x0006])}
+
+        updated, found = marker_text._strip_run(instruction, face, "TJ")
+
+        self.assertEqual(1, found)
+        self.assertEqual(run([0x0006] * len(MARKER)), bytes(updated.operands[0][0]))
+        self.assertEqual(-120, updated.operands[0][1])
+        self.assertEqual(run(AFTER), bytes(updated.operands[0][2]))
+
+    def test_a_tj_array_without_a_marker_is_the_same_instruction(self):
+        path = write_page(self.path(), AFTER, CODES)
+        pdf, instruction = tj_instruction(path, first=AFTER)
+        self.addCleanup(pdf.close)
+
+        returned, found = marker_text._strip_run(
+            instruction, {"codes": CODES, "width": 2, "space": run([0x0006])}, "TJ"
+        )
+
+        self.assertEqual(0, found)
+        self.assertIs(instruction, returned)
+
+    def test_a_page_that_draws_with_tj_is_stripped_as_well(self):
+        """Chromium states some runs as a `TJ` array, and a marker inside one is text."""
+        path = write_page(self.path(), MARKER + AFTER, CODES)
+        import pikepdf
+
+        with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+            page = pdf.pages[0]
+            page.Contents = pdf.make_stream(
+                b"BT /F1 12 Tf 10 800 Td [<"
+                + run(MARKER).hex().encode()
+                + b"> -120 <"
+                + run(AFTER).hex().encode()
+                + b">] TJ ET\n"
+            )
+            pdf.save(path)
+
+        result = marker_text.strip(path)
+
+        self.assertEqual(1, result["markers"])
+        self.assertNotIn("__hdr_1__", shown(path))
+        self.assertIn("AB", shown(path))
+
+    def test_a_skipped_pass_is_logged_as_a_warning(self):
+        class Recorder:
+            def __init__(self) -> None:
+                self.warnings: list[str] = []
+                self.infos: list[str] = []
+
+            def warning(self, template: str, *args) -> None:
+                self.warnings.append(template % args)
+
+            def info(self, template: str, *args) -> None:
+                self.infos.append(template % args)
+
+        recorder = Recorder()
+        marker_text.log_result(
+            "page.pdf",
+            {"skipped": "未安装 pikepdf", "pages": 0, "markers": 0, "runs": 0, "undecodable": 0},
+            recorder,
+        )
+
+        self.assertEqual(1, len(recorder.warnings))
+        self.assertIn("未安装 pikepdf", recorder.warnings[0])
+        self.assertEqual([], recorder.infos)
+
+
+class ReaderProbe(unittest.TestCase):
+    """`available()` answers a version or None — a probe that fails is still an answer."""
+
+    def test_a_host_without_the_reader_has_no_version(self):
+        with mock.patch.object(importlib.util, "find_spec", return_value=None):
+            self.assertIsNone(marker_text.available())
+
+    def test_a_probe_that_raises_counts_as_absent(self):
+        with mock.patch.object(importlib.util, "find_spec", side_effect=ValueError("no module")):
+            self.assertIsNone(marker_text.available())
+
+
+class FaceTable(unittest.TestCase):
+    """The face a `Tf` names, read once: a width, a table, and nothing when unnamed."""
+
+    def test_a_face_the_page_does_not_name_is_none(self):
+        page = types.SimpleNamespace(Resources={"/Font": {}})
+        self.assertIsNone(marker_text._face(page, "/F9", {}))
+
+    def test_a_direct_face_is_keyed_by_identity_and_draws_one_byte_per_code(self):
+        font = {"/Subtype": "/TrueType"}
+        page = types.SimpleNamespace(Resources={"/Font": {"/F1": font}})
+        faces: dict = {}
+
+        entry = marker_text._face(page, "/F1", faces)
+
+        self.assertEqual((1, {}), (entry["width"], entry["codes"]))
+        self.assertIs(entry, marker_text._face(page, "/F1", faces))
+        self.assertEqual(1, len(faces))
 
 
 class MarkerVocabulary(unittest.TestCase):

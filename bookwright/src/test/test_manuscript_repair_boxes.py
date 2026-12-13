@@ -8,6 +8,7 @@ import io
 import json
 import os
 import tempfile
+import types
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -144,6 +145,28 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(len(report["report"]), 1, report)
 
 
+class MoveTest(RepairTest):
+    """`_move` refuses every edit that is not a dash between a corner and its neighbour."""
+
+    def test_a_corner_already_at_the_column_is_left_as_it_is(self):
+        self.assertEqual(self.mod._move("└───┘", 4, 4), "└───┘")
+
+    def test_a_corner_past_the_end_of_its_row_has_no_edit(self):
+        self.assertIsNone(self.mod._move("└──┘", 10, 12))
+
+    def test_a_position_that_is_not_a_corner_has_no_edit(self):
+        self.assertIsNone(self.mod._move("└──┘", 1, 2))
+
+    def test_removing_a_column_that_holds_text_has_no_edit(self):
+        self.assertIsNone(self.mod._move("└─x─┘", 4, 1))
+
+    def test_a_candidate_left_of_the_left_wall_is_not_offered(self):
+        """A right edge at or left of the left wall names no column worth trying."""
+        box = types.SimpleNamespace(top=0, bottom=2, closed=True, left=3, right=2, bottom_right=2)
+        offered = self.mod._candidates(["┌───┐", "│ a │", "└────┘"], box)
+        self.assertEqual(offered, [4])
+
+
 class BottomRebuildTest(RepairTest):
     """A bottom row is rebuilt only when it is border characters and nothing else."""
 
@@ -181,6 +204,56 @@ class ReportTest(unittest.TestCase):
         with redirect_stdout(buffer):
             self.mod.main(["--root", self.root, "--json"])
         self.assertIn("fence", buffer.getvalue())
+
+
+def _book_with(root: str, text: str) -> str:
+    """A manuscript folder `main --root` scans, with one fence in it."""
+    folder = os.path.join(root, "manuscript")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "ch1-test.md")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+DRAWN = "# 第1章\n\n```text\n┌───┐\n│   │\n└────┘\n```\n"
+
+
+class ApplyAndTextReportTest(unittest.TestCase):
+    """The two ways out of `main`: the write it makes and the lines it prints."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "repair_boxes")
+
+    def test_apply_writes_the_repaired_fence_back(self):
+        path = _book_with(self.root, DRAWN)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--root", self.root, "--apply"]), 0)
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("└───┘", handle.read())
+        self.assertIn("围栏 1 个 · 写回文件 1 个", buffer.getvalue())
+
+    def test_the_text_report_names_each_note_it_made(self):
+        _book_with(self.root, DRAWN)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--root", self.root]), 0)
+        printed = buffer.getvalue()
+        self.assertIn("ch1-test.md:", printed)
+        self.assertIn("底边 6→5", printed)
+
+    def test_a_fence_nothing_needs_to_move_is_left_alone(self):
+        path = _book_with(self.root, "# 第1章\n\n```text\n┌───┐\n│   │\n└───┘\n```\n")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--root", self.root, "--apply"]), 0)
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("└───┘", handle.read())
+        self.assertIn("围栏 0 个 · 写回文件 0 个", buffer.getvalue())
 
 
 if __name__ == "__main__":
