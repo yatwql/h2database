@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 364`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-342，
+> **编号源**：`rf-next = 366`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-365，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -29,8 +29,8 @@
 （`rf-N` / `plan-N`）。新问题先取 `rf-next` 编号，再按下列标准入档；在办为空时三张
 分档表都是空的。
 
-在办 1 项，在 H2 表：**rf-360**（CJK 空格上限零余量，待决策）；**rf-186** 暂不排期（缺 java 与 epubcheck）。
-H1、H3 空。「登记」一表只留拆分方向，不阻塞。
+在办 2 项：H1 的 **rf-364**（覆盖率基线按 `--full` 记、门禁按快档比，默认 `make.py cover` 在 HEAD 退出 1），H2 的 **rf-360**（CJK 空格上限零余量，待决策）；**rf-186** 暂不排期（缺 java 与 epubcheck）。
+H3 空。「登记」一表只留拆分方向，不阻塞。
 
 ### H1 — 高风险：不做的风险高（尽快执行）
 
@@ -38,6 +38,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 
 | # | 问题 | 修复方向 | 依据 | 状态 |
 | --- | --- | --- | --- | --- |
+| rf-364 | **覆盖率基线与门禁不是同一档**：`0d34e8e35c` 用 `make.py cover --full --update-baseline` 记录 `books/<书标识>/baselines/coverage.json`，而 `_coverage.py:79-80` 的默认只跑 `tier_fast`（`marker = [] if slow else ["-m", "tier_fast"]`），`_coverage.py:276-282` 拿本次实测去比记录值，`_coverage.py:257` 的 note 又硬写「Per-file branch coverage of the fast tier」。后果：默认 `make.py cover` 在 HEAD 退出 1，10 条读数 `< baseline`——book_quality 93.5<98.3、content_depth 90.7<98.8、prose_quality 92.9<97.6、`_mdutil` 96.4<99.6、`_proc` 93.3<100.0、`manuscript/baselines` 96.2<100.0、pdf_font_map 83.6<87.1、pdf_shared_forms 83.6<88.4、pdf_split 94.3<100.0、pdf_text_layer 64.5<70.5。18 个文件的逐文件下限全 PASS，转红的是棘轮。本循环不改机制，只记档 | 记录与比较用同一档：`--update-baseline` 只接受默认档，或在基线里记下记录时的档位、比较时读它；`_coverage.py:257` 的 note 改成实际读数的那一档 | commit `0d34e8e35c` 的基线；`_coverage.py:79-80`、`:257`、`:276-282`；本循环实测 `make.py cover` 退出 1 | 待处理 |
 
 ### H2 — 价值明确、成本可控（下批排期）
 
@@ -70,6 +71,7 @@ H1、H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-365 | **`TJ` 数组里的标记从未被剥离**：旧判据 `not hasattr(item, "get_object")` 对每个 `TJ` 操作数都为真（pikepdf 的操作数是 `pikepdf.Object` 但不是 PDF 字典，POD `int`／`Decimal` 又没有 `get_object`），于是每一项都被当成 kerning 数字放行，`SHOW_MANY` 分支既不剥离也从不计数；紧接着按类型认的判据 `isinstance(item, (str, bytes, int, float))` 又漏掉了 pikepdf 10.18.2 解 PDF real 得到的 `decimal.Decimal`，`bytes(Decimal('-0.5'))` 抛 `TypeError`，`to_pdf.py` 的调用点无守卫，带小数的 `TJ` 调整会让整次交付崩掉 | 判据改成「不是文字串」时把 pikepdf 能给出的标量全列上（含 `Decimal`）：取反 `isinstance(item, pikepdf.Object)` 不成立——kerning 数字回来的是纯 `int`／`Decimal`，取反会把它们当文字串 | 已修复／已核销 · `src/python/render/pdf_marker_text.py` 的 `_strip_run`：`isinstance(item, (str, bytes, int, float, Decimal))`，判据的由来写成三行注释；用例 `test_render_pdf_marker_text.py` 的 `test_a_real_valued_kerning_is_not_read_as_text`（`-0.5` 的 `TJ` 走完整趟 `strip`，标记剥离、`AB` 仍在、kerning 仍是 `Decimal('-0.5')`），另有 `test_a_tj_array_is_rewritten_item_by_item` 与 `test_a_page_that_draws_with_tj_is_stripped_as_well` 钉住逐项改写。 |
 | rf-359 | **114 条显式配置等于出厂默认值**：`data/config/base.json`／`style.json` 把默认值抄了一份（`paths.books`、`sources.suffixes.*`、`toolchain.pdf_max_mb`、`toolchain.ascii_max_cols` 等），默认值一改书仍停在旧值，也看不出哪些覆盖是有意的 | 删掉与默认相同的条目，只留真正不同的；默认可加一条用例钉住「配置里不写等于默认」 | 已核销（决定：维持现状）· `[book].defaults` 不开启，`data/config` 两份文件就是全部真相，134 条与出厂值相同的条目**保留**——实测删掉任一条会让读者读到 `None`。若要改成「不写=用默认」，需要连带三处契约变更：模板合并的 TOML 读取器（已修：`_config._read_toml`，此前用 JSON 读 `.toml`，一开 defaults 必炸）、`style_schema` 改为校验合并后的策略、`config_schema` 允许「文件里没有、默认里有」。这不是债务清理，未排期。 |
 | rf-358 | **图注长度预算有两处定义，其中一处没有读者**：真正生效的是 `style.captions.presets.{strict,normal,loose}.max_chars`（30／35／45，`lib/write_checks.caption_preset()` 读）；`style.prose.sections.caption.max_chars`（30）只被 `audit/style_schema.py` 验形状，没有任何判据读它——改它不会有任何效果，却看起来像权威配置 | 删掉 `prose.sections.caption.max_chars`（或让它成为 presets 的唯一来源并让 presets 读它），schema 只保留一处 | 已修复／已核销 · 删掉 `prose.sections.caption.max_chars`（两份 style.json 与 `style_schema` 的必需键），schema 现在要求 `sections` 恰好是 `body`/`exercise`；图注长度只有 `captions.presets.*.max_chars` 一处。 |
 | rf-363 | **工具链的存量技术债务**：`src/python` 里 14 处 `except …: pass` 无理由、`audit/compare.report` 单函数 165 行、88 处 `noqa` 未复核；另有 56 个函数超过 60 行的提醒线 | ①静默 except 各补一行理由；②按段拆 `report`；③复核 `noqa` | 已修复／已核销（部分）· ①14 处全部有理由（10 处补注释，4 处原有行内注释）；②`report` 拆成 7 个段构造器（`_scale_section`／`_verifiability_section`／`_density_section`／`_shape_section`／`_chapter_section`／`_reading_notes`／`_table`），对同一份快照重跑，报告正文**逐字一致**（只差生成日期）；③`noqa` 复核结论：**88 条全部有效**——`ruff --select RUF100` 报的 35 条「未使用」是假象（`--select` 会顶掉项目配置，使除 RUF100 外的规则失效），照它删会连带删掉 `E402` 这类真需要的抑制，故一条未删。仍留：56 个 >60 行的函数（提醒线，未越 1000 行上限）。 |

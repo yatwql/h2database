@@ -433,8 +433,8 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_fence_ids_cli.py` | `fence_ids` 命令的三条路：check 报出未盖章的围栏、write 盖完再 check 转绿、move 的四种参数拒绝与一次成功搬动；另有 `--json` 的报文。 |
 | `test_manuscript_fence_ids.py` | 围栏稳定 id：每块恰好一行、第二遍为空操作、缺行／过期／同 id 两处各报一类、重复内容编号区分、重编图号同步 id、按 id 搬动（图注随行，自搬与不明 id 被拒）、命令行在夹具书上判绿判红。 |
 | `test_manuscript_diagram_assets.py` | 图片资产的判断本身：alt 里不能有括号、墨色亮度对印刷阈值、结构图保真要够、块长阈值取自本书。 |
-| `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由。 |
-| `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图。 |
+| `test_manuscript_figures.py` | 图的三句话派生：派生出的图注／引用句／桥接句拿去问门禁的同一条谓词都通过，故意错位的句子不通过，没有声明行的围栏被拒绝并说明理由；派生判定逐条覆盖（无策略、缺动词／长度、括号未闭合、声明行的三种命名、说不出话题的行），命令行的四个出口各一条：缺图号、文本报告、图号不在手稿、图注无围栏、图号重复。 |
+| `test_manuscript_figure_provenance.py` | 出处战役工具：唯一候选才写、第二遍写 0、多候选不动、章节内只改能推的图；台账 `--check` 报行号不对与 `--write` 重写两出口、形状坏掉的台账被拒而不写，五个 action 各自的输出行首（`--report` 的章行、`--propose` 的候选合计、`--apply` 的写回行），以及以 `__main__` 跑时的退出码。 |
 | `test_audit_content_contract.py` | 手稿契约检查器本身：交织图号、图源引用别的图、重复图注没有图源、无人引用——用夹具手稿，不碰本书。 |
 | `test_audit_diagrams.py` | End-to-end tests: run the delivery scripts against a fixture book. |
 | `test_audit_diagrams_layout.py` | Tests for the print/delivery gates: _audit_ascii, verify_epub, verify_pdf. |
@@ -561,7 +561,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_lib_metrics.py` | Measurements that a quality comparison quotes: one manuscript, one artifact. |
 | `test_lib_num_and_mdfigures.py` | 数值强制的默认值，以及「一条图源只属于一条图注」的取舍：ascii 丢图片行保留中间正文、image 丢围栏保留图片、非图引用不动。 |
 | `test_lib_boxgraph.py` | 把围栏读成框而不是角字：同一行多个框、三上两下、嵌套、缺底边、底边错列、底边偏窄、无框图形，以及行墙错列（按显示列判、先定归属：兄弟框/嵌套/连接行/树形行不算这个框的行）。 |
-| `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作；词内列不作候选（两行同名取更长者），会切断名字的边改取整词边界。 |
+| `test_manuscript_repair_boxes.py` | 把歪掉的框边推回它自己的墙列：短了补、长了收、角后内容不被吃掉、墙列不一致时留给人、干净图无动作；词内列不作候选（两行同名取更长者），会切断名字的边改取整词边界；`--apply` 把修好的围栏写回手稿（第二遍无动作、只报拒修的围栏），文本报告逐条点名它改了什么。 |
 | `test_manuscript_align_boxes.py` | 行墙放回框列：错列被读出来且与 `readability` 同数、`--write` 修到 0 且第二遍无动作、格子比顶边宽只列不改、CJK 记 2 列、干净图无动作、单章限定。 |
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_manuscript_wrap_lines.py` | 折行工具的四个不变量：去掉换行后与原文逐字相同、每片不超宽、续行顶格、断点只落在「，」「、」之后且不在行内代码／粗体／链接里；句号不作断点，列表项与表格／围栏／图注交给写作者。 |
@@ -639,7 +639,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_pdf_metrics_units.py` | Measurement, comparison and calibration are arithmetic: test them without a book. |
 | `test_render_pdf_shared_forms.py` | One repeated Form XObject, referenced by every page that draws it. |
 | `test_render_pdf_size.py` | The structure pass: a compactor may shrink the file, never change the document. |
-| `test_render_pdf_marker_text.py` | The markers leave the text layer, a space code keeps the advance, an undecodable face stays and is counted. |
+| `test_render_pdf_marker_text.py` | The markers leave the text layer, a space code keeps the advance, an undecodable face stays and is counted; the `TJ` array path is rewritten item by item, and a real-valued kerning decodes to `Decimal` — a number, never a run. |
 | `test_render_pdf_text_layer.py` | The PDF text layer: wrong characters are found by comparing with the source text. |
 | `test_render_pdf_toolchain.py` | In-process smoke + behaviour tests for every delivery script. |
 | `test_render_prerequisites.py` | Error and fallback paths of the delivery scripts. |

@@ -35,7 +35,7 @@
 **状态**：待办。
 
 **现状**：门槛只在 `make.py cover` 里整体判，新文件可以带着低覆盖合入；`main()` 与 `if __name__ == "__main__"` 的语句计入分母，
-工具类模块因此长期低分（本次 18 个 FAIL 里过半属于这一类）。
+工具类模块因此长期低分（plan-64 列出的那批文件里过半属于这一类）。
 
 **动作**：① 提交门禁对**改动文件**跑 `cover --only <files>`；② 分母排除 `main()` 与 `__main__` 块，让门槛量「可判定的逻辑」。
 
@@ -148,7 +148,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
-| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 18 个低于门槛的文件全部到线：四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 B1 记账为基线）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。主题文档：`docs/plan/coverage-debt/` |
+| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 B1 记账为基线，记进基线后按各自的数棘轮）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。`make.py cover` 的棘轮仍报 10 条 `< baseline`，那是 `rf-364` 的档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关。主题文档：`docs/plan/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
