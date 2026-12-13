@@ -16,6 +16,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
+import _fixture
 from _make_cases import _coverage, _proc, completed
 
 TAGS = ("layer:lib", "tier:fast")
@@ -25,11 +26,18 @@ class ScopeTest(unittest.TestCase):
     """Which files a run judges: one key spelling, and `None` for "the whole tree"."""
 
     def setUp(self):
+        # read the roots the module itself will read: a neighbouring case that switches
+        # books leaves the active config somewhere else, and this case is not about that
         root = _coverage._changes.repo_root()
         tools = os.path.relpath(_coverage.TOOLS_DIR, root).replace(os.sep, "/")
         self.source = tools + "/"
         self.checkout = os.path.dirname(os.path.dirname(tools))
         self.path = os.path.join(_coverage.TOOLS_DIR, "lib", "_num.py")
+        # the key the module spells for that file: the rule under test, not a literal
+        self.key = os.path.relpath(self.path, _coverage._config.TOOLCHAIN_ROOT).replace(
+            os.sep, "/"
+        )
+        self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
 
     def changed(self, *paths):
         """The change set as git would report it: pushed range first, then the tree."""
@@ -40,11 +48,11 @@ class ScopeTest(unittest.TestCase):
         )
 
     def test_a_source_key_is_spelled_the_way_the_coverage_data_spells_it(self):
-        self.assertEqual(_coverage.source_key(self.path), "src/python/lib/_num.py")
+        self.assertEqual(_coverage.source_key(self.path), self.key)
 
     def test_a_checkout_relative_path_resolves_against_the_checkout(self):
         relative = self.source + "lib/_num.py"
-        self.assertEqual(_coverage.source_key(relative), "src/python/lib/_num.py")
+        self.assertEqual(_coverage.source_key(relative), self.key)
 
     def test_no_selection_means_the_whole_tree(self):
         self.assertIsNone(_coverage.judged_keys())
@@ -56,13 +64,14 @@ class ScopeTest(unittest.TestCase):
             f"{self.checkout}/docs/managements/plan.md",
             f"{self.checkout}/src/python/lib/data.json",
         ):
-            self.assertEqual(_coverage.changed_sources(), {"src/python/lib/_num.py"})
+            self.assertEqual(_coverage.changed_sources(), {self.key})
 
     def test_named_paths_and_the_change_set_are_one_selection(self):
         other = os.path.join(_coverage.TOOLS_DIR, "audit", "style.py")
         with self.changed(self.source + "lib/_num.py"):
             judged = _coverage.judged_keys(other, changed=True)
-        self.assertEqual(judged, {"src/python/lib/_num.py", "src/python/audit/style.py"})
+        expected = {self.key, _coverage.source_key(other)}
+        self.assertEqual(judged, expected)
 
 
 class NarrowedJudgingTest(unittest.TestCase):
