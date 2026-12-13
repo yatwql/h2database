@@ -203,7 +203,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `review_paragraph.py` | Cross-review one written section with the model, and keep only findings it can prove. |
 | `scaffold.py` | Scaffold a new book (or a translation) from the current one's structure. |
 | `settings.py` | Safe, validated edits of the handful of settings users change often. |
-| `snapshots.py` | Snapshot service for the current book: list, create (three kinds), delete. |
+| `snapshots.py` | Snapshot service for the current book: list, create (three kinds), delete into the trash, list the trash, restore from it, empty it. Every surface calls these; none of them decides a path or a name. |
 
 ### `src/python/ingest` 
 
@@ -516,7 +516,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_review_merge.py` | Merging a review with the gates: what both sides flag is the must-fix list. |
 | `test_core_review_paragraph.py` | Reviewing a section: findings need a quote from the text, and the manuscript stays put. |
 | `test_core_scaffold_branches.py` | scaffolding a new book: the refusals, the source line, the book it creates. |
-| `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules and the trash. |
+| `test_core_snapshots.py` | Snapshot service: list, the three kinds of creation, the name rules, delete into the trash, and trash list/restore/empty. |
 | `test_docs_root_contract.py` | Every document gate reads its tree from `book.toml [paths] docs`, not from a spelled-out `docs/`. |
 | `test_edge_cases.py` | Edge inputs: empty, zero-byte, BOM, CRLF, long lines, awkward paths. |
 | `test_failure_matrix.py` | The failure matrix: every entry refuses the same way, with a reason. |
