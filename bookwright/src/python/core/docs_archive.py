@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Move a released version's ledgers and finished designs into ``docs/archive``.
+"""Move finished material into ``docs/archive``: while it finishes, or whole.
 
-The rule this tool enforces is mechanical only: **a released version's records
-leave the live documents and land in ``docs/archive/v<major>.<minor>/``**, and the
-live documents keep a single index line per archived version. What counts as
-"finished" stays a human decision — the tool takes the topic names it is given
-and never guesses, and ``--dry-run`` prints every action without writing.
+Archiving happens twice in a version's life, and both shapes are one script:
+
+* **while the version is in flight** — ``--topic`` without ``--version`` moves the
+  finished iteration directories into the version directory of whatever the tree
+  declares (``0.9-dev`` → ``docs/archive/v0.9/``) and touches no live ledger;
+* **when the version closes** — ``--version`` takes that version's own changelog
+  section and fixed-issue table out of the live documents, snapshots the plan, and
+  moves the iteration directories named by ``--topic`` in the same run.
+
+The rule this tool enforces is mechanical only: the records land in
+``docs/archive/v<major>.<minor>/``, and the live documents keep a single index line
+per archived version. What counts as "finished" stays a human decision — the tool
+takes the topic names it is given and never guesses, and ``--dry-run`` prints every
+action without writing.
 
 Layout produced for version ``0.1``::
 
@@ -19,6 +28,7 @@ Usage::
 
     python core/docs_archive.py --version 0.1 --dry-run
     python core/docs_archive.py --version 0.1 --topic multi-book --date 2026-11-22
+    python core/docs_archive.py --topic multi-book --dry-run   # 开发中：只迁迭代目录
 """
 
 from __future__ import annotations
@@ -88,6 +98,18 @@ def apply_header(text: str, version: str, today: str) -> str:
     if ARCHIVE_HEADER_VERSION.format("")[:-1] not in text:
         text = render_header(version, today) + text.lstrip("\n")
     return text
+
+
+def current_version() -> str:
+    """The version the live documents are writing, `-dev` removed: `0.9-dev` -> `0.9`.
+
+    Archiving finished iterations during development files them under the version the
+    tree declares, so the in-flight shape needs no version on the command line.
+    """
+    declared = str(_config.tool_version() or "").strip()
+    if not declared:
+        raise ArchiveError("无法确定当前版本：TOOL_VERSION 为空")
+    return heading_version(declared)
 
 
 def heading_version(text: str) -> str:
@@ -198,11 +220,14 @@ def ensure_index(text: str, entries: list[str]) -> str:
 class ArchivePlan:
     """What the tool would do, so ``--dry-run`` and ``apply`` share one list."""
 
-    def __init__(self, version: str, docs: str, today: str) -> None:
+    def __init__(self, version: str, docs: str, today: str, cut_ledgers: bool = True) -> None:
         self.version = version
         self.minor = minor_of(version)
         self.docs = docs
         self.today = today
+        # False is the in-flight shape (`--topic` alone): finished iterations move,
+        # the live ledgers stay exactly as they are.
+        self.cut_ledgers = cut_ledgers
         self.target = os.path.join(docs, "archive", version_dir_name(version))
         self.names = archive_names(version)
         self.steps: list[str] = []
@@ -225,15 +250,20 @@ class ArchivePlan:
         return list(self.steps)
 
 
-def build_plan(version: str, docs: str, topics: list[str], today: str) -> ArchivePlan:
-    plan = ArchivePlan(version, docs, today)
+def build_plan(
+    version: str, docs: str, topics: list[str], today: str, cut_ledgers: bool = True
+) -> ArchivePlan:
+    plan = ArchivePlan(version, docs, today, cut_ledgers)
     plan.check()
     if plan.errors:
         return plan
     plan.steps.append(f"建立版本目录 {os.path.relpath(plan.target, docs)}")
-    plan.steps.append(f"迁出变更日志 [{version}] 段 → {plan.names['changelog']}")
-    plan.steps.append(f"迁出问题台账「本版本已修复（{version}）」→ {plan.names['review-findings']}")
-    plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
+    if cut_ledgers:
+        plan.steps.append(f"迁出变更日志 [{version}] 段 → {plan.names['changelog']}")
+        plan.steps.append(
+            f"迁出问题台账「本版本已修复（{version}）」→ {plan.names['review-findings']}"
+        )
+        plan.steps.append(f"快照计划文件 → {plan.names['plan']}")
     for topic in topics:
         if not TOPIC_RE.match(topic):
             plan.errors.append(f"迭代目录名不合规：{topic}")
@@ -316,6 +346,15 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
         raise ArchiveError("; ".join(plan.errors))
     _fsutil.ensure_dir(os.path.join(plan.target, plan.names["changelog"]))
 
+    if plan.cut_ledgers:
+        _move_ledgers(plan)
+
+    _move_topics(plan, topics)
+    _refresh_indexes(plan)
+
+
+def _move_ledgers(plan: ArchivePlan) -> None:
+    """The whole-version half: the three ledgers leave the live documents."""
     _move_section(plan, "changelog", split_version_section)
     _move_section(plan, "review-findings", split_rf_block)
     # The plan is archived as a snapshot — the file as it stood at release — and the
@@ -347,17 +386,18 @@ def apply_plan(plan: ArchivePlan, topics: list[str]) -> None:
                 snapshot, apply_header(archived.rstrip("\n") + "\n\n" + block, plan.version, plan.today)
             )
 
-    _move_topics(plan, topics)
-    _refresh_indexes(plan)
-
 
 # ---- cli -------------------------------------------------------------------
 
 
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
-    parser = argparse.ArgumentParser(description="把已发布版本的台账与完成的迭代设计移入归档")
-    parser.add_argument("--version", required=True, help="已发布的工具版本，如 0.1")
+    parser = argparse.ArgumentParser(description="把台账与完成的迭代设计移入 docs/archive")
+    parser.add_argument(
+        "--version",
+        default="",
+        help="整版归档的工具版本，如 0.9（开发中的 0.9-dev 也给 0.9）；省略则只迁 --topic 指定的迭代目录",
+    )
     parser.add_argument(
         "--topic", action="append", default=[], help="已完成的迭代目录名（可重复），由人指定"
     )
@@ -366,10 +406,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docs", default="", help="文档目录，缺省取 [paths].docs")
     args = parser.parse_args(argv)
 
+    if not args.version and not args.topic:
+        print("error: 需要 --version（整版归档）或至少一个 --topic（只迁迭代目录）")
+        return 2
     docs = args.docs or _config.DOCS_DIR
     today = args.date or datetime.date.today().isoformat()
     try:
-        plan = build_plan(args.version, docs, args.topic, today)
+        version = args.version or current_version()
+        plan = build_plan(version, docs, args.topic, today, cut_ledgers=bool(args.version))
     except ArchiveError as exc:
         print(f"error: {exc}")
         return 2
@@ -386,7 +430,11 @@ def main(argv: list[str] | None = None) -> int:
     except ArchiveError as exc:
         print(f"error: {exc}")
         return 2
-    print(f"已归档 {plan.version} → {os.path.relpath(plan.target, docs)}")
+    target = os.path.relpath(plan.target, docs)
+    if plan.cut_ledgers:
+        print(f"已归档 {plan.version} → {target}")
+    else:
+        print(f"已归档迭代目录 → {target}（台账未动）")
     return 0
 
 
