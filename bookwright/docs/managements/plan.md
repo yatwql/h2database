@@ -40,13 +40,14 @@
 
 **验收**：四个工具中 `figure_members`／`figure_facts` 已到 90% 以上；`fence_ids` 89.9%、`pdf_part_scale` 86.7%
 （按 B1 记账为基线，此后只许升，理由：剩余语句在 `readings()` 的块级扫描，需要完整的 state/PDF 装置）。
-计划外另有 8 个文件同属覆盖率欠账，一并纳入本条：`to_pdf` 62%、`figures` 77%、`figure_provenance` 79%、
-`repair_boxes` 79%、`book_layout` 81%、`pdf_marker_text` 84%、`compare_prose` 87%、`unfenced_samples` 88%。
+计划外另有 8 个文件同属覆盖率欠账，一并纳入本条；最近一次 `make.py cover` 读数：`pdf_marker_text` 100%、`unfenced_samples` 98%、`figures` 97%、`to_pdf` 94%、`repair_boxes` 93%、`book_layout` 91%、`compare_prose` 91% 已到线，`figure_provenance` 仍 80%（剩余语句在源码树索引与候选判定，待补）。
 
 **前置**：无。
 
 **事实位**：`docs/plan/coverage-debt/`；现有用例在 `src/test/test_manuscript_wrap_lines.py`、`test_manuscript_split_long.py`、
-`test_audit_judgement_map.py`、`test_render_artifact_manifest.py`、`test_core_commit_domain.py`。
+`test_audit_judgement_map.py`、`test_render_artifact_manifest.py`、`test_core_commit_domain.py`；
+第二批的用例在 `test_render_to_pdf.py`、`test_render_to_pdf_part_scale.py`、`test_manuscript_figures.py`、
+`test_manuscript_repair_boxes.py`、`test_render_pdf_marker_text.py`。
 
 ### P2 — 下一阶段就绪（条件满足即开工）
 

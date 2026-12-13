@@ -615,6 +615,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_pdf_part_scale.py` | 分片缩放门禁：每章实测缩放对 floor 判定、已接受存量放行、改善后提示收紧；读数是否描述当前 PDF（size/mtime）、页数覆盖与未归属页、首行标题重名、空棘轮拒写、无状态文件时跳过。 |
 | `test_audit_code_density.py` | 代码密度棘轮：记录后可涨不可跌，贴代码凑数被占比判红，改善不报错。 |
 | `test_render_to_pdf_part_scale.py` | 主版渲染末尾的分片缩放戳：最后一次改写后戳描述当前文件，钝化后再戳才失效。 |
+| `test_render_to_pdf.py` | `to_pdf` 的大纲起点与解析：标记缺失时按匹配密度定内容页、单分片 `page.pdf` 分支、标题过长的前缀回退，以及引擎缺失／HTML 未生成／标题找不到时的退出码与消息。 |
 | `test_pdf_build.py` | Tests for the HTML->PDF step, with a fake Chromium engine. |
 | `test_pdf_tools.py` | Tests for the PDF verification helpers, using synthetic PDFs. |
 | `test_pipeline_build.py` | End-to-end tests: run the delivery scripts against a fixture book. |
