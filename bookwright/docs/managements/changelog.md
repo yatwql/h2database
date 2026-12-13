@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **覆盖率分母不再算 CLI，判定只落在改动文件**：`pyproject.toml` 的 `[tool.coverage.report] exclude_lines` 排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫，语句从 30,703 降到 27,895，4 个「只有 CLI 没测」的文件转满分，`fence_ids` 89.9% → 96.6%；`make.py cover` 新增 `--only <路径>`／`--changed`，但**不新开第二种量测**：仍是那一次整条快档套件，只收窄逐文件下限与棘轮看哪些文件，空改动集明确跳过并打印理由。这一步接在**推送**而不是提交：一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计，所以由它在「非 `--staged` 且改动集含 `src/python/**`」时加一步 `cover-changed`（实测 165s），`pre-commit` 不变。基线按门禁实际使用的快档重记，`note` 改由记录时的档位生成，默认 `make.py cover` 现在退出 0（`rf-364`）。`plan-65`。
+
 - **交付记录移出 `dist/`**：`render/artifact_manifest.py` 把正文摘要与产物尺寸写进 `state/artifacts.json`，`dist/` 只剩五份产物（工具可用时另有 `epubcheck.json`）。「还没交付过」的判据改成只看 `delivered()`：记录活在 `state/`、会活过 `rm -rf dist`，再拿记录去判缺产物就会红出一串「交付记录里有 X，dist 里没有」。`plan-68`。
 
 - **覆盖率欠账结项**：`plan-64` 列的 18 个低于门槛的文件全部到线，`make.py cover` 的逐文件下限转 PASS。四个只有 CLI 的工具把判定逻辑提成纯函数、`main()` 只留参数与打印，`figure_provenance` 由 80% 到 100%（五条 action 出口、台账形状的拒绝、源码树索引与候选判定的边界分支各有用例）；计划外的 8 个文件同法补齐。`fence_ids` 89.9%、`pdf_part_scale` 86.7% 记进基线，按各自的数棘轮。默认 `make.py cover` 的棘轮仍报 10 条 `< baseline`——基线是 `--full` 记的，默认只跑快档（`rf-364`，另案）。

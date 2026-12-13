@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 8 项：P1 空、P2 3 项（**plan-65**、**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 7 项：P1 空、P2 2 项（**plan-66**、**plan-67**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,20 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-65` 覆盖率机制：新文件门槛与分母口径
-**状态**：待办。
-
-**现状**：门槛只在 `make.py cover` 里整体判，新文件可以带着低覆盖合入；`main()` 与 `if __name__ == "__main__"` 的语句计入分母，
-工具类模块因此长期低分（plan-64 列出的那批文件里过半属于这一类）。
-
-**动作**：① 提交门禁对**改动文件**跑 `cover --only <files>`；② 分母排除 `main()` 与 `__main__` 块，让门槛量「可判定的逻辑」。
-
-**验收**：改到 `src/python/**` 的提交会跑该文件覆盖率；排除 CLI 后重测，属「只有 CLI 没测」的几个转为 PASS。
-
-**前置**：plan-64 落地后重测一次，作为排除 CLI 前后的对照。
-
-**事实位**：`docs/plan/coverage-mechanism/`；`src/python/make.py` 的 `cover` 模式、`src/python/lib/_coverage.py`、`testplan.md` §1.2。
 
 #### `plan-66` 函数长度棘轮
 **状态**：待办。
@@ -148,8 +134,9 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · 分母排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫（`pyproject.toml` 的 `[tool.coverage.report] exclude_lines`，既有的默认排除项一并重列）：语句从 30,703 降到 27,895，总覆盖率 96.09% → 96.21%，4 个“只有 CLI 没测”的文件转满分（`renumber_figures` 92.3% → 100%、`figure_clusters` 98.1% → 100%、`pdf_toc_links` 98.9% → 100%、`pdf_from_html` 99.3% → 100%），`fence_ids` 89.9% → 96.6%。判定只落在改动文件：`make.py cover --only <路径>`／`--changed` 只收窄逐文件下限与棘轮看哪些文件，量测仍是那一次快档套件（切片的读数不是读数）；`--changed` 的改动集为空时打印理由并退出 0。**这一步接在推送而不是提交**：一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计，所以由 `check_runner` 在「非 `--staged` 且改动集含 `src/python/**`」时加一步 `cover-changed`（实测 164.9s，判定 4 个文件，退出 0），`pre-commit` 不变。基线按门禁实际使用的快档重记（`make.py cover --update-baseline`），`note` 改由记录时的档位生成，默认 `make.py cover` 退出 0（即 `rf-364`）。主题文档：`docs/plan/coverage-mechanism/` |
 | plan-68 | 交付记录移出 `dist/`：`artifacts.json` 归入 `state/` | 已完成 · `manifest_path()` 改走 `_config.state_path("artifacts.json")`，`problems()` 的「还没交付过」只看 `delivered()`——记录活过 `rm -rf dist`，清一次 dist 不再红出一串「交付记录里有 X，dist 里没有」；`folder.md` 与模块 docstring 同步，用例新增 `test_a_record_that_outlived_a_cleared_dist_reports_nothing`，其余谓词用例在 `dist/` 里放一份产物才进判据。主题文档：`docs/plan/artifact-manifest/` |
-| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 89.9%、`pdf_part_scale` 86.7% 按 `technical.md` 的已登记／未登记二分各自棘轮，不向它们要 90%；这两个数是 `--full` 档记进基线的）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。`make.py cover` 的棘轮仍报 10 条 `< baseline`，那是 `rf-364` 的档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关。主题文档：`docs/plan/coverage-debt/` |
+| plan-64 | 覆盖率欠账：本次新增模块与四个只有 CLI 的工具 | 已完成 · 快档逐文件下限全部转 PASS：18 个低于门槛的文件都到了线——四个工具把判定逻辑提成纯函数、`main()` 只留参数与打印（`figure_members`／`figure_facts` 90% 以上，`fence_ids` 96.6%、`pdf_part_scale` 86.0% 按 `technical.md` 的已登记／未登记二分各自棘轮，不向它们要 90%）；计划外的 8 个文件同法补齐，`figure_provenance` 80% → 100%（`--report`／`--propose`／`--apply`／`--write` 出口、台账形状错误、源码树索引与候选判定的边界分支各有用例），用例在 `test_manuscript_figure_provenance.py` 等十一个套件。棘轮当时报 10 条 `< baseline`，那是档位错位（基线按 `--full` 记、比较按快档），与本项的覆盖率债无关，已由「覆盖率机制」那一项重记基线并关闭（`rf-364`）。主题文档：`docs/plan/coverage-debt/` |
 
 ## 归档
 - [`archived_plan.0.1.md`](../archive/v0.1/archived_plan.0.1.md) — 0.1
