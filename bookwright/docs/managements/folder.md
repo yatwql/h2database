@@ -634,6 +634,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_render_epub_source.py` | The two Markdown fixes an EPUB needs, tested without running pandoc. |
 | `test_render_html_anchors.py` | Anchor uniqueness in the assembled document, and which definition a repeated link names. |
 | `test_render_html_cache.py` | Chapter-fragment cache: only changed chapters re-render, bytes never change. |
+| `test_render_image_form_pipeline.py` | `diagram_form = "image"` 的整条链路：合并稿留图片行、HTML 把 SVG 内联成 data URI、EPUB 打包进 `EPUB/media/` 并在 OPF 声明、章节页的 `<img src>` 指得到真资源。 |
 | `test_render_pdf_font_map.py` | The per-part font tables: every face described, and the part's bytes left alone. |
 | `test_render_part_scale.py` | 分片缩放读音：从产物 PDF 的页变换实测每章缩放、只报实测行、旧格式行丢弃、`pages` 只数被缩的页。 |
 | `test_render_part_scale_coverage.py` | 每个分部要么有读数、要么被点名并带原因：空分部、读不出变换的分部各报自己的原因，个别页不可读时不把整个分部丢掉。 |

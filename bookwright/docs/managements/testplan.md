@@ -182,7 +182,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 
 | 类别 | 通过标准 | 验证方式 | 级别 |
 | --- | --- | --- | --- |
-| 章节结构 | 内容覆盖表的章节槽 + 附录文件齐全，H1/H2/H3/H4 层级连续；配置的必备段落齐备 | `structure.py`（heading hierarchy / required sections；逐章统计按内容覆盖表取章号） | P0 |
+| 章节结构 | 内容覆盖表的章节槽 + 附录文件齐全，H1/H2/H3/H4 层级连续；**H2/H3 标题不写呈现方式**——标题里出现 `ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块`（不分大小写）即判红并报 `文件:行号` 与该词的原写法：标题说的是这一节讲什么，不是它用什么画的（写作侧规矩见 `how-to-write.md` §3.4）。`流程图`／`示意图` 是内容名词，不判；H1、H4、正文、围栏内的行与图注都不是标题，不看；配置的必备段落齐备 | `structure.py`（heading hierarchy / heading wording / required sections；逐章统计按内容覆盖表取章号） | P0 |
 | 图号与图引用 | 每章图号唯一且完整；正文图号引用可解析；允许历史补号导致非严格位置顺序。`figures.py` 数的是**全书图注**，并按三类分开打印——章内 1…N 序列、字母变体（`图 6-72b` 这类插在已有号码之后的）、附录的字母序列（`图 A-3`）；三类之和就是它报的总数，其中第一类才是 `content_contract` 判的那一个数 | `structure.py`（figure numbering）、`figures.py` | P0 |
 | 图表覆盖 | 内容型 `###` 小节的图数达下限，模板型小节达下限（下限取配置） | `smart.py` | P0 |
 | 代码围栏与合并稿 | 所有围栏成对；源文件总行数与合并稿一致（合并稿 mtime 落后于手稿时不判：那不是结构缺陷，只报「先 build」并跳过这一项比对）；合并顺序与前后件齐备 | `structure.py`（code fence balance / Merged Doc）、`render/merge.py` | P0 |

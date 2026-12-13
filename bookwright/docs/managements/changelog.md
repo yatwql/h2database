@@ -9,6 +9,18 @@
 
 ## [0.9-dev]
 
+- **章节标题不得写呈现方式**：`structure.py` 新增 Heading Wording 判据（H2/H3 里出现 `ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块` 即报），`流程图`／`示意图` 不在名单里。`books/*/manuscript` 当前零命中。
+
+- **`docs` 域补跑 `requirement_trace`**：`path_scopes()` 的文档行原来不含它，改 `testplan.md` 把需求载体写错也能绿，只有 `--category toolchain` 才抓得到。
+
+- **`diagram_form = image` 的两个洞补上**：引用了 pandoc 取不到的图，`to_epub` 原来只告警并把指空的路径写进章节、还返回 0，现在硬失败并点名；`verify_epub` 新增 `PAGE_IMAGES`，逐页读 `<img src>`，必须既在包里又在 manifest 里声明。HTML 侧仍是 data URI 内联，`dist/*.html` 自包含。两图合成夹具端到端钉住。
+
+- **分卷探针不再像丢页**：`pdf_split` 的 `没有保留任何页` 改成分部不含正文页的读数。
+
+- **第 3 章术语首现定义率 76.1% → 100%**：9 个段落里 16 个术语补「即……」定义，跨章的 `PlanItem`／`StringUtils` 各带「详见第 8／10 章」。
+
+- **手册清掉复盘叙述**：`how-to-config` 与 `how-to-write` 里「试过…又回退」「批量重定位 20 处、只能整体回退」这类探查过程删掉，保留仍然成立的测量依据。
+
 - **章节标题不再写实现手段**：ch7 7.5「全链路 ASCII 序列图」→「全链路调用序列」，ch8 8.7「ASCII 优化流程图」→「优化全流程」，第 5 章九个同名「流程图」小节各按图注改写，两章的本章结构与回顾句同步；`ASCII` 是画法，不是那一节的主题。写作规则写进 `how-to-write.md` §3.4，缺的标题判据记为 `rf-373`。
 
 - **归档不再要求版本已发布**：`core/docs_archive.py` 原来 `--version` 必填，按项归档只能手工 `git mv`——任何 `--topic` 调用都会连带迁走活文档的 `[0.9]` 变更段与「本版本已修复（0.9）」整节。现在只给 `--topic` 就是开发中的日常形状：迭代目录迁进当前版本目录（缺省版本取 `TOOL_VERSION` 去掉 `-dev`，`0.9-dev` → `v0.9`），三份台账一个字不动，只刷新「## 归档」索引；`--version` 单独仍是整版归档（`--dry-run` 的动作清单与改前逐字相同），`--version --topic` 照旧。帮助文案、模块说明、`docs/archive/README.md` 的用法块与两处脚本表改成这个口径；归档侧没有、也不加「版本必须已发布」的判据（`rf-371`）。
