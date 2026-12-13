@@ -9,6 +9,10 @@
 
 ## [0.9-dev]
 
+- **测试夹具各写一套改为共用基类**：`test_manuscript_figures.py` 的三处临时目录 + `build_book` + `write` + `refresh_config` 样板收进无 `test_` 方法的 `ManuscriptCase`；自造的 `_figures_module()` 删除，代价是 `_fixture.resolve_script(script, sub=None)`／`load_module(root, name, sub=None)` 多了一个按目录限定的入口——`figures.py` 同时存在于 `audit/` 与 `manuscript/`，按基名搜会先命中审计那个；`test_render_to_pdf.py` 的 `ToPdfCase` 改继承 `_cases.Base`，只留写 `base.json` 那一步（`rf-367`）。
+
+- **`TJ` 里的 `null` 操作数不再让交付崩掉**：`render/pdf_marker_text.py` 的非文字判据由「列出 pikepdf 能给的标量」改成正向的 `isinstance(item, pikepdf.Object)`，pikepdf 把 PDF `null` 解成 `None` 而 `bytes(None)` 抛 `TypeError`；`str`／`bytes` 不进文字路径——没有用例把它们当文字项，放进去反而改变现有行为（`rf-369`）。
+
 - **覆盖率分母不再算 CLI，判定只落在改动文件**：`pyproject.toml` 的 `[tool.coverage.report] exclude_lines` 排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫，语句从 30,703 降到 27,895，4 个「只有 CLI 没测」的文件转满分，`fence_ids` 89.9% → 96.6%；`make.py cover` 新增 `--only <路径>`／`--changed`，但**不新开第二种量测**：仍是那一次整条快档套件，只收窄逐文件下限与棘轮看哪些文件，空改动集明确跳过并打印理由。这一步接在**推送**而不是提交：一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计，所以由它在「非 `--staged` 且改动集含 `src/python/**`」时加一步 `cover-changed`（实测 165s），`pre-commit` 不变。基线按门禁实际使用的快档重记，`note` 改由记录时的档位生成，默认 `make.py cover` 现在退出 0（`rf-364`）。`plan-65`。
 
 - **交付记录移出 `dist/`**：`render/artifact_manifest.py` 把正文摘要与产物尺寸写进 `state/artifacts.json`，`dist/` 只剩五份产物（工具可用时另有 `epubcheck.json`）。「还没交付过」的判据改成只看 `delivered()`：记录活在 `state/`、会活过 `rm -rf dist`，再拿记录去判缺产物就会红出一串「交付记录里有 X，dist 里没有」。`plan-68`。
