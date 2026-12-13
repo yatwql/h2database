@@ -20,10 +20,14 @@ TAGS = ("layer:manuscript", "tier:fast")
 _fixture.ensure_tools_path()
 
 
-class RepairTest(unittest.TestCase):
+class RepairCase(unittest.TestCase):
+    """The module under test; no cases of its own, so nothing is inherited and re-run."""
+
     def setUp(self):
         self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "repair_boxes")
 
+
+class RepairTest(RepairCase):
     def test_a_long_bottom_edge_shrinks_first_when_the_walls_agree_with_the_top(self):
         drawn = ["┌───┐", "│   │", "└────┘"]
         fixed, changes, refused = self.mod.repair(drawn)[:3]
@@ -145,7 +149,7 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(len(report["report"]), 1, report)
 
 
-class MoveTest(RepairTest):
+class MoveTest(RepairCase):
     """`_move` refuses every edit that is not a dash between a corner and its neighbour."""
 
     def test_a_corner_already_at_the_column_is_left_as_it_is(self):
@@ -167,7 +171,7 @@ class MoveTest(RepairTest):
         self.assertEqual(offered, [4])
 
 
-class BottomRebuildTest(RepairTest):
+class BottomRebuildTest(RepairCase):
     """A bottom row is rebuilt only when it is border characters and nothing else."""
 
     def test_a_border_row_is_rebuilt_from_the_top(self):
