@@ -260,7 +260,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 内容体积 | 每个章节的字节数与行数不低于基线比例、手稿总量不缩水、交付页数与 EPUB 体积不低于基线比例（比例取值见配置）；新增文件允许，删除须同步 `book.toml` 并重设基线；重设基线须稿子已提交、评审人具名、不得降低下限，收缩须显式接受并记理由 | `content_volume.py`、`bookwright/books/<书标识>/baselines/content-volume.json` | P0 |
 | 文件长度 | 源码/测试/文档/手稿四档行数均不超过各自预算；四档预算须在配置里显式声明（不靠默认值）；手稿正文与附录同档 | `file_length.py` | P0 |
 | 脚本契约 | 每个入口脚本有模块说明、可执行入口、必要时说明退出码与 `--json` | `script_contract.py` | P0 |
-| 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明 | `doc_drift.py` | P0 |
+| 文档一致性 | 文档与配置的引用对象存在（路径、脚本、章节名、管理目录与目录树、编号源）；同一事实只声明一次（章节键、门禁级别）；管理文档头部必须有一行 `> 定位：`；跨项目的内容标准只能指向 `../manuals/how-to-write.md`；引用的交付链路与脚本名前缀清单等于 `make.py` / `check_architecture.py` 里的声明；`docs/manuals/` 里为某个配置键写出的数值等于配置解析出的值（打包缺省与书的覆盖各算一侧，手册标「默认」的可等于打包缺省；没写数值、带单位的超时、区间与公式里的数字不判） | `doc_drift.py`（VALUE） | P0 |
 | 测试隔离 | 全程零出站：`_netguard` 只允许回环，任何真实建连（含 LLM provider）立即失败；写入真实 `books/<书标识>/manuscript`、`books/<书标识>/baselines`、`books/<书标识>/state`、`logs`、`dist` 一律被守卫拒绝（`BOOK_TEST_GUARD`，含 `ensure_dir`）；夹具书自建在临时目录，日志、性能历史与用量账本只落在其中，测试进程也拿不到仓库的日志目录（`log_dir()` 拒绝指向仓库的 `BOOK_LOG_DIR`）；LLM 用例一律 mock，Playwright 用假引擎 | `src/test/_netguard.py`、`src/test/test_network_isolation.py`、`src/test/test_isolation.py` | P0 |
 | 失败语义 | 工具层失败一律抛同一类异常并携带消息与退出码，入口只做一次转换；仓库内不存在“先打印再 `sys.exit(1)`”的失败路径，退出码与消息由用例成对断言 | `src/test/test_lib_errors.py`、`audit/script_contract.py` | P1 |
 | 覆盖率 | 分支覆盖率不低于配置的红线；两个逐文件判据分工——**登记在 `books/<书标识>/baselines/coverage.json` 的文件只许涨不许跌**，**没登记的文件（新模块）必须达到配置里的逐文件下限**。红线对两档一样，快档每次提交量，带 chromium/pandoc 的完整档另量一次，避免“只有慢档才走到的路径”被当成无人可达。只登记过一次的文件不再向它要固定下限：剩下的行只有真浏览器或真 PDF 才走得到，那是写单测付不掉的债，硬要就会变成一跑就红的门禁。重记基线是评审动作：`make.py cover --update-baseline`（登记时跳过下限判定，否则永远记不上）。**分母不算 CLI 壳**：`pyproject.toml [tool.coverage.report] exclude_lines` 排除整段模块级 `main()` 与 `if __name__ == "__main__":` 守卫及其体，量的是模块的逻辑而不是 `argparse` 的参数表；**推送只判改动文件**：`make.py cover --only <路径>`／`--changed` 只收窄「逐文件下限与棘轮看哪些文件」，量测仍是整条快档套件（切片的读数不是读数），并且它接在**推送**而不是提交上——一次完整量测是分钟级，放进提交门禁会推翻 `check_runner` 的分档设计。`--changed` 的改动集为空时明确跳过并说明理由，不算失败 | `make.py cover`（快档）、`make.py cover --full`（含慢档）、推送侧的 `check_runner` 的 `cover-changed` 步（`make.py cover --changed`） | P1 |
@@ -286,7 +286,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `structure.py` | 章节结构与图号/围栏/标题层级是否成立 | 只管"骨架"，不管文字好坏 |
 | `links.py` | 链接与锚点能否解析 | 只验可达性，不验内容 |
 | `crossrefs.py` | `详见第X章《…》` 是否指向真实章节 | 只验跨章引用，不验链接语法 |
-| `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次 | 只验"引用成立、声明唯一"，不验可达性 |
+| `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次；手册写出的阈值等于配置的值 | 只验"引用成立、声明唯一、数值相符"，不验可达性；手册里的数值只与 `docs/manuals/` 比，判据表里点名的键留给 `check_threshold_keys` |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
 | `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体/所在小节标题是否同指一张图 | 图注文字与围栏图体、`###` 小节标题的对应关系 |
 | `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板） | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |
