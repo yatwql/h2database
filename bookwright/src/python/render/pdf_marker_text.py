@@ -189,7 +189,7 @@ def _strip_run(instruction: Any, face: dict, operator: str) -> tuple[Any, int]:
         markers = 0
         items = []
         for item in sequence:
-            if isinstance(item, str) or not hasattr(item, "get_object"):
+            if isinstance(item, (str, bytes, int, float)):
                 items.append(item)  # a kerning number: the operand of `TJ` either way
                 continue
             updated, found = _strip_bytes(bytes(item), face)
