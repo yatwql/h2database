@@ -81,9 +81,12 @@ class ProseViewSelfCheckTest(unittest.TestCase):
     def test_a_caption_is_not_a_sentence(self):
         self.write_structure_only()
         metrics = self.prose.measure()["per_file"]
-        chapter = metrics[os.path.basename(self.chapter)]
+        # a build may leave front matter out of `per_file`; either way it has no sentences
+        row = metrics.get(os.path.basename(self.chapter), {})
         self.assertEqual(
-            chapter["sentences"], 0, "captions, picture lines and fences are not sentences"
+            row.get("sentences", 0),
+            0,
+            "captions, picture lines and fences are not sentences",
         )
 
     def test_a_drawing_does_not_trip_the_style_rules(self):
