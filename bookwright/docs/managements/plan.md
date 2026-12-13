@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P1 空、P2 1 项（**plan-69**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -30,19 +30,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-69` 基线的陈旧信号：一次看出哪几份该重记
-**状态**：待办。
-
-**现状**：批量改写（折行、拆句、图号重排）会同时让多份基线失效，而没有任何一处能一次测出会变哪几份。200 小时里有八次重记分散在不同提交（`d04e861d72`、`f4c1952fd8`、`1b72ffef45`、`de03306bd1`、`72028d8e82`、`7d2a1b382a` 等），每次都要人挑文件。`manuscript/baselines.py` 的模块说明写着会回答「whether it is stale」，表里只有文件／形态／条数／更新／门禁／记录什么六列——它判登记与形状，没有陈旧这一维。
-
-**动作**：给 `KNOWN` 里每份基线登记「当前值怎么算」（属主门禁的纯函数或 CLI），`baselines.py` 加只读的 `--measure`：并排列出「记录值 → 现在会写成的值」，只标会变的几份；算不出的（要真浏览器／真 PDF）标「需要跑门禁」；默认不写盘，`--update` 才写。
-
-**验收**：一次 `--measure` 能列出会变的基线与前后值；对该书现状跑出「零变更」（刚重记过）；不写任何文件；用例覆盖会变／不会变／算不出三条路径。
-
-**前置**：无。
-
-**事实位**：`docs/plan/baseline-staleness/`；`manuscript/baselines.py`、`lib/_baseline.py`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -121,6 +108,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/plan/baseline-staleness/` |
 | plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/plan/chapter-kpi/` |
 | plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/plan/function-length/` |
 | plan-65 | 覆盖率机制：新文件门槛与分母口径 | 已完成 · `exclude_lines` 排除整段模块级 `main()` 与 `__main__` 守卫（分母 30,703 → 27,895 条语句）；`cover --only/--changed` 只收窄判定、接在推送侧（提交门禁不带分钟级量测）；基线按门禁同档重记。事实位：`docs/plan/coverage-mechanism/` |
