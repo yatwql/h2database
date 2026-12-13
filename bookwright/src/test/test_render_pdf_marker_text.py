@@ -332,9 +332,14 @@ class StripMarkerText(unittest.TestCase):
         self.assertIn("AB", shown(path))
         pdf = pikepdf.open(path)
         self.addCleanup(pdf.close)
-        for instruction in pikepdf.parse_content_stream(pdf.pages[0]):
-            if str(instruction.operator) == "TJ":
-                self.assertEqual(Decimal("-0.5"), instruction.operands[0][1])
+        found = [
+            instruction
+            for instruction in pikepdf.parse_content_stream(pdf.pages[0])
+            if str(instruction.operator) == "TJ"
+        ]
+        self.assertTrue(found, "the stripped page no longer draws a TJ array")
+        # `== -0.5` would hold for a float too; the type is the claim, not the value
+        self.assertIsInstance(found[0].operands[0][1], Decimal)
 
     def test_a_page_that_draws_with_tj_is_stripped_as_well(self):
         """Chromium states some runs as a `TJ` array, and a marker inside one is text."""
