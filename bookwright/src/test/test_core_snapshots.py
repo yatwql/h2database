@@ -337,7 +337,7 @@ class SnapshotDeletionTest(_SnapshotCase):
     def test_a_resolved_path_outside_the_snapshot_root_is_never_moved(self):
         elsewhere = os.path.join(self.tmp.name, "elsewhere")
         os.makedirs(elsewhere)
-        with mock.patch.object(self.service, "_locate", return_value=elsewhere):
+        with mock.patch.object(self.service, "find", return_value={"path": elsewhere}):
             with self.assertRaises(self.service.SnapshotError):
                 self.service.delete("june")
         self.assertTrue(os.path.isdir(elsewhere))

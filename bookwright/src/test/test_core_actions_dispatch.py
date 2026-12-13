@@ -653,5 +653,78 @@ class LlmBridgeTest(unittest.TestCase):
         )
 
 
+class SnapshotActionBridgeTest(unittest.TestCase):
+    """The snapshot actions: the table renders what the service returns, and nothing more."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        with open(os.path.join(self.root, "dist", "book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# 一\n")
+        self.actions = _fixture.load_module(self.root, "actions")
+
+    def test_an_empty_book_says_so_rather_than_printing_a_header(self):
+        self.assertEqual(self.actions.run("snapshot-list"), (0, "这本书还没有快照\n"))
+        self.assertEqual(self.actions.run("snapshot-trash-list"), (0, "回收站是空的\n"))
+
+    def test_each_creation_row_freezes_the_half_it_names(self):
+        for action, label in (
+            ("snapshot-manuscript", "june"),
+            ("snapshot-artifacts", "july"),
+            ("snapshot-pair", "august"),
+        ):
+            code, text = self.actions.run(action, label=label)
+            self.assertEqual(code, 0, text)
+            self.assertIn("快照已建立", text)
+        _code, listed = self.actions.run("snapshot-list")
+        for label in ("june", "july", "august"):
+            self.assertIn(label, listed)
+        self.assertIn("同批", listed)
+        self.assertIn("单边", listed)
+
+    def test_a_taken_label_is_refused_with_the_services_sentence(self):
+        self.assertEqual(self.actions.run("snapshot-artifacts", label="june")[0], 0)
+        code, text = self.actions.run("snapshot-artifacts", label="june")
+        self.assertEqual(code, 2)
+        self.assertIn("已经存在", text)
+        code, text = self.actions.run("snapshot-artifacts", label="june", suffix=True)
+        self.assertEqual(code, 0, text)
+
+    def test_delete_moves_one_into_the_trash_and_restore_puts_it_back(self):
+        self.assertEqual(self.actions.run("snapshot-artifacts", label="june")[0], 0)
+        code, text = self.actions.run("snapshot-delete", label="june")
+        self.assertEqual(code, 0, text)
+        self.assertIn("回收站", text)
+        _code, listed = self.actions.run("snapshot-trash-list")
+        self.assertIn("june", listed)
+        code, text = self.actions.run("snapshot-restore", label="june")
+        self.assertEqual(code, 0, text)
+        self.assertIn("已恢复", text)
+
+    def test_a_delete_or_restore_of_something_absent_is_code_two(self):
+        for action in ("snapshot-delete", "snapshot-restore"):
+            code, text = self.actions.run(action, label="nope")
+            self.assertEqual(code, 2)
+            self.assertIn("error:", text)
+
+    def test_emptying_the_trash_reports_what_went(self):
+        self.assertEqual(self.actions.run("snapshot-artifacts", label="june")[0], 0)
+        self.assertEqual(self.actions.run("snapshot-delete", label="june")[0], 0)
+        code, text = self.actions.run("snapshot-empty-trash")
+        self.assertEqual(code, 0, text)
+        self.assertIn("已清空回收站", text)
+        self.assertIn("-june", text)
+        self.assertEqual(self.actions.run("snapshot-empty-trash"), (0, "回收站已经是空的\n"))
+
+    def test_the_comparison_of_an_absent_snapshot_names_it(self):
+        code, text = self.actions.run("compare-snapshot", label="nope")
+        self.assertEqual(code, 2)
+        self.assertIn("没有名为 nope", text)
+        detail = self.actions.snapshot_compare_detail("nope")
+        self.assertEqual(detail["report"], "")
+        self.assertEqual(detail["sides"], ())
+
+
 if __name__ == "__main__":
     unittest.main()

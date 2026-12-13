@@ -328,6 +328,74 @@ class SnapshotRoutesTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(run.call_args.args[0], action)
 
+    def test_a_comparison_answers_with_the_report_and_the_file_it_landed_in(self):
+        detail = {
+            "label": "june",
+            "sides": ("manuscript",),
+            "code": 0,
+            "text": "报告正文\n",
+            "report": "/reports/compare-june.md",
+        }
+        with mock.patch.object(
+            self.web.actions, "snapshot_compare_detail", return_value=detail
+        ) as compare:
+            status, raw = self.post("/api/snapshots/compare", {"label": "june"})
+        body = json.loads(raw)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["output"], "报告正文\n")
+        self.assertEqual(body["report"], "/reports/compare-june.md")
+        self.assertEqual(compare.call_args.args[0], "june")
+
+    def test_a_refused_comparison_is_409_with_the_services_sentence(self):
+        detail = {
+            "label": "x",
+            "sides": (),
+            "code": 2,
+            "text": "error: 这份快照的产物侧没有可比的读数\n",
+            "report": "",
+        }
+        with mock.patch.object(self.web.actions, "snapshot_compare_detail", return_value=detail):
+            status, raw = self.post("/api/snapshots/compare", {"label": "x"})
+        self.assertEqual(status, 409)
+        self.assertIn("没有可比的读数", json.loads(raw)["output"])
+
+    def test_every_snapshot_route_refuses_a_body_that_is_not_an_object(self):
+        for path in (
+            "/api/snapshots",
+            "/api/snapshots/delete",
+            "/api/snapshots/restore",
+            "/api/snapshots/compare",
+        ):
+            with self.subTest(path=path):
+                with mock.patch.object(self.web.actions, "run") as run:
+                    status, raw = self.request("POST", path, json.dumps([1, 2]).encode())
+                self.assertEqual(status, 400)
+                self.assertIn("JSON object", json.loads(raw)["output"])
+                run.assert_not_called()
+
+    def test_a_snapshot_route_refuses_a_body_that_is_not_json(self):
+        for path in ("/api/snapshots/delete", "/api/snapshots/restore", "/api/snapshots/compare"):
+            with self.subTest(path=path):
+                status, raw = self.request("POST", path, b"{not json")
+                self.assertEqual(status, 400)
+                self.assertIn("invalid JSON", json.loads(raw)["output"])
+
+    def test_a_failing_comparison_answers_500_without_pretending_it_ran(self):
+        with mock.patch.object(
+            self.web.actions, "snapshot_compare_detail", side_effect=RuntimeError("broken")
+        ):
+            status, raw = self.post("/api/snapshots/compare", {"label": "june"})
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(raw)["code"], 1)
+        self.assertEqual(json.loads(raw)["report"], "")
+        self.assertIn("broken", json.loads(raw)["output"])
+
+    def test_a_failing_snapshot_action_answers_500(self):
+        with mock.patch.object(self.web.actions, "run", side_effect=RuntimeError("broken")):
+            status, raw = self.post("/api/snapshots/delete", {"label": "june"})
+        self.assertEqual(status, 500)
+        self.assertIn("broken", json.loads(raw)["output"])
+
     def test_a_malformed_body_creates_nothing(self):
         with mock.patch.object(self.web.actions, "run") as run:
             status, _raw = self.request("POST", "/api/snapshots", b"{not json")

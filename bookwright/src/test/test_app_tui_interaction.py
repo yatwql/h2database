@@ -74,8 +74,9 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_the_books_screen_is_reached_through_its_category(self):
         rows = self.tui.screen_rows("library")
-        self.assertEqual([row[0] for row in rows], ["1", "2", "0"])
+        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "0"])
         self.assertIn("@open:books", [row[1] for row in rows])
+        self.assertIn("@open:snapshots", [row[1] for row in rows])
         self.assertEqual(self.tui.menu.parent_of("books"), "library")
 
     def test_the_main_screen_runs_actions_without_a_category(self):

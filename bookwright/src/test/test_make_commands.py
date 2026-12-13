@@ -106,6 +106,40 @@ class CompareCommandTest(unittest.TestCase):
         self.assertTrue(any(name.endswith(".md") for name in names), names)
         self.assertTrue(any(name.endswith(".json") for name in names), names)
 
+    def test_a_side_flag_measures_only_that_side(self):
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            code = self.mod.compare(["--manuscript", "2026-01-01", "--side", "manuscript"])
+        text = buffer.getvalue()
+        self.assertEqual(code, 0, text[-300:])
+        self.assertNotIn("## 5. 产物", text)
+
+    def test_a_side_with_nothing_on_either_end_is_refused(self):
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            code = self.mod.compare(["--artifacts", "2026-01-01", "--side", "artifacts"])
+        self.assertEqual(code, 2)
+        self.assertIn("没有可比的读数", stderr.getvalue())
+
+    def test_a_given_report_path_is_written_and_a_re_run_replaces_it(self):
+        target = os.path.join(self.root, "out", "compare-june.md")
+        for _ in range(2):
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = self.mod.compare(
+                    ["--manuscript", "2026-01-01", "--side", "manuscript", "--report", target]
+                )
+            self.assertEqual(code, 0, buffer.getvalue()[-300:])
+        self.assertEqual(
+            sorted(os.listdir(os.path.dirname(target))), ["compare-june.json", "compare-june.md"]
+        )
+
+    def test_the_default_report_name_carries_the_label_so_a_re_run_replaces_it(self):
+        for _ in range(2):
+            with redirect_stdout(io.StringIO()):
+                self.mod.compare(["--manuscript", "2026-01-01", "--side", "manuscript"])
+        self.assertEqual([name for name in self.reports() if name.endswith(".md")], ["compare-2026-01-01.md"])
+
     def test_between_json_prints_the_structure_the_table_renders(self):
         buffer = io.StringIO()
         with redirect_stdout(buffer):

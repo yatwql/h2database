@@ -56,6 +56,16 @@ class CliSwitchTest(unittest.TestCase):
         self.cli.main(["analyze", "--force"])
         self.assertEqual(self.switches(), {"force": True, "refresh": False})
 
+    def test_a_name_switch_that_means_nothing_here_is_refused_before_any_action(self):
+        for argv in (["snapshot-list", "--suffix"], ["build", "--snapshot-label", "june"]):
+            with self.subTest(argv=argv):
+                self.calls.clear()
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    self.assertEqual(self.cli.main(argv), 2)
+                self.assertEqual(self.calls, [])
+                self.assertIn("error:", stderr.getvalue())
+
     def test_plain_analyze_passes_both_switches_off(self):
         self.cli.main(["analyze"])
         self.assertEqual(self.switches(), {"force": False, "refresh": False})
