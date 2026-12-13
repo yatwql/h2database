@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 import _fixture
@@ -141,6 +142,45 @@ class RepairTest(unittest.TestCase):
         self.assertEqual(report["files_written"], 0, report)
         self.assertEqual(report["refused"], 2, "a place, not a fence")
         self.assertEqual(len(report["report"]), 1, report)
+
+
+class BottomRebuildTest(RepairTest):
+    """A bottom row is rebuilt only when it is border characters and nothing else."""
+
+    def test_a_border_row_is_rebuilt_from_the_top(self):
+        rebuilt = self.mod._rebuild_bottom("┌─┬─┐", "└───┘", 0, 4)
+        self.assertEqual(rebuilt, "└─┴─┘")
+
+    def test_a_row_carrying_text_is_left_alone(self):
+        self.assertIsNone(self.mod._rebuild_bottom("┌─┬─┐", "└─x─┘", 0, 4))
+
+
+class ReportTest(unittest.TestCase):
+    """`main` over a fence that only refuses still reports it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = _fixture.build_book(self.tmp.name)
+        self.mod = _fixture.load_module(self.root, "repair_boxes")
+        self.path = os.path.join(self.root, "data", "manuscript", "ch1-test.md")
+
+    def write(self, text: str) -> None:
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_clean_chapter_reports_nothing_and_exits_zero(self):
+        self.write("# 第1章 测试章节\n\n```text\n┌───┐\n│   │\n└───┘\n```\n")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.assertEqual(self.mod.main(["--root", self.root]), 0)
+
+    def test_json_reports_the_fences_it_looked_at(self):
+        self.write("# 第1章 测试章节\n\n```text\n┌───┐\n│   │\n└────┘\n```\n")
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            self.mod.main(["--root", self.root, "--json"])
+        self.assertIn("fence", buffer.getvalue())
 
 
 if __name__ == "__main__":

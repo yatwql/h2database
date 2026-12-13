@@ -20,6 +20,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import _fixture
 
@@ -607,6 +608,21 @@ class VetoTest(SourceCase):
         before = _read(path)
         self.assertEqual(self.mod.apply([path]), 0)
         self.assertEqual(_read(path), before)
+
+
+class LimitTest(unittest.TestCase):
+    """A mistyped threshold falls back to the calibrated default, never to a crash."""
+
+    def setUp(self):
+        self.mod = _fixture.load_module(_fixture.BOOK_ROOT, "figure_provenance")
+
+    def test_a_number_from_the_configuration_is_taken(self):
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"provenance_span_stretch_max": 4}):
+            self.assertEqual(self.mod._limit("provenance_span_stretch_max", 10.0), 4.0)
+
+    def test_a_mistyped_value_falls_back_to_the_default(self):
+        with mock.patch.dict(self.mod._config.THRESHOLDS, {"provenance_span_stretch_max": "wide"}):
+            self.assertEqual(self.mod._limit("provenance_span_stretch_max", 10.0), 10.0)
 
 
 if __name__ == "__main__":

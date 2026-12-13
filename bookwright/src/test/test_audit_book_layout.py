@@ -89,5 +89,24 @@ class BookLayoutTest(unittest.TestCase):
         self.assertEqual(payload["books"][0]["stray"], ["logs"])
 
 
+class FallbackTest(BookLayoutTest):
+    """A tree that is not a container still holds one book, and an unreadable one holds none."""
+
+    def test_a_flat_tree_falls_back_to_the_book_in_force(self):
+        with mock.patch.object(self.layout._books, "container_books", return_value=[]):
+            roots = self.layout.book_roots()
+        self.assertEqual(len(roots), 1)
+
+    def test_an_unreadable_book_config_still_licenses_meta(self):
+        broken = os.path.join(self.tmp.name, "books", "broken")
+        os.makedirs(os.path.join(broken, "meta"))
+        with open(os.path.join(broken, "meta", "book.toml"), "w", encoding="utf-8") as fh:
+            fh.write("this is not toml = = =")
+        self.assertEqual(self.layout.allowed_entries(broken), {"meta"})
+
+    def test_a_root_that_cannot_be_listed_has_no_strays(self):
+        self.assertEqual(self.layout.stray_entries(os.path.join(self.tmp.name, "nope")), [])
+
+
 if __name__ == "__main__":
     unittest.main()
