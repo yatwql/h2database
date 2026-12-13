@@ -59,7 +59,7 @@
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
-| rf-370 | 覆盖率门禁会自我嵌套 | 入口拒绝嵌套，用例不依赖检出的 git 状态 | 已修复／已核销 · `_coverage.coverage()` 在 `COVERAGE_RUN` 置位时返回 2；`test_check_runner_branches.py` 三个类把 `covers_source` 置假 |
+| rf-370 | 覆盖率门禁会自我嵌套：非 `--staged` 时可能真的起第二套整套量测 | 入口拒绝嵌套，用例不依赖检出的 git 状态 | 已修复／已核销 · `check_runner.run()` 在 `COVERAGE_RUN` 已置位时不加 `cover-changed` 步（判据须落在这里——放进 `_coverage.coverage()` 会让每一次 `cover --changed` 自己的套件里 14 条量测用例失败）；`test_check_runner_branches.py` 三个类把 `covers_source` 置假，两处各有用例钉住 |
 | rf-360 | `pdf_cjk_spacing_max` 与交付版记录值同为 0.042，棘轮在该版失效 | 上限与记录值分开职责 | 已修复／已核销 · 上限 0.06、记录值不动，`verify_pdf` 改前改后逐字相同 |
 | rf-368 | `to_pdf` 套件的三处断言证明的是注入值 | 断言读被写出的产物与引擎实参 | 已修复／已核销 · `FakePage.pdf` 记实参，大纲取自 `PdfReader(...).outline`，三处变异均红 |
 | rf-369 | `TJ` 里的 `null` 操作数让交付崩掉 | 文字判据改正向 | 已修复／已核销 · `render/pdf_marker_text._is_text()` 只认 `pikepdf.Object`，`null` 用例钉住 |
