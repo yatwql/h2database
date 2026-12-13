@@ -248,6 +248,17 @@ class GateTraceTest(unittest.TestCase):
                 self.trace.tier_problems(self.trace.tiers(), self.trace.aliases()), []
             )
 
+    def test_a_table_the_pattern_cannot_read_is_empty(self):
+        with mock.patch.object(self.trace._fsutil, "read_text", return_value="MODES = {\n"):
+            self.assertEqual(self.trace.tiers(), {})
+            self.assertEqual(self.trace.aliases(), {})
+
+    def test_a_testplan_without_the_delivery_chapter_makes_no_claim(self):
+        with mock.patch.object(self.trace._fsutil, "read_text", return_value="# 计划\n"):
+            self.assertEqual(self.trace.delivery_chapter(), (0, ""))
+            self.assertEqual(self.trace.mode_names(), [])
+            self.assertEqual(self.trace.tier_step_claims({"p0"}), [])
+
     def test_a_mode_table_the_gate_cannot_read_is_reported(self):
         # a table the patterns no longer match must be a finding, not a silent pass
         with mock.patch.object(self.trace, "tiers", return_value={}):
