@@ -18,6 +18,7 @@ import sys
 import tempfile
 import types
 import unittest
+from decimal import Decimal
 from unittest import mock
 
 TAGS = ("layer:render", "tier:fast")
@@ -132,7 +133,7 @@ def drawn(path: str) -> bytes:
     raise AssertionError("the fixture page draws no text")
 
 
-def tj_instruction(path: str, first: list[int] = MARKER):
+def tj_instruction(path: str, first: list[int] = MARKER, kern: bytes = b"-120"):
     """(the open PDF, its one `TJ` instruction) — the instruction dies with the file."""
     import pikepdf
 
@@ -141,7 +142,9 @@ def tj_instruction(path: str, first: list[int] = MARKER):
     page.Contents = pdf.make_stream(
         b"BT /F1 12 Tf 10 800 Td [<"
         + run(first).hex().encode()
-        + b"> -120 <"
+        + b"> "
+        + kern
+        + b" <"
         + run(AFTER).hex().encode()
         + b">] TJ ET\n"
     )
@@ -305,6 +308,33 @@ class StripMarkerText(unittest.TestCase):
 
         self.assertEqual(0, found)
         self.assertIs(instruction, returned)
+
+    def test_a_real_valued_kerning_is_not_read_as_text(self):
+        """pikepdf decodes a PDF real to `Decimal`: `bytes()` on one raises, so it is no run."""
+        path = write_page(self.path(), MARKER + AFTER, CODES)
+        import pikepdf
+
+        with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+            page = pdf.pages[0]
+            page.Contents = pdf.make_stream(
+                b"BT /F1 12 Tf 10 800 Td [<"
+                + run(MARKER).hex().encode()
+                + b"> -0.5 <"
+                + run(AFTER).hex().encode()
+                + b">] TJ ET\n"
+            )
+            pdf.save(path)
+
+        result = marker_text.strip(path)
+
+        self.assertEqual(1, result["markers"])
+        self.assertNotIn("__hdr_1__", shown(path))
+        self.assertIn("AB", shown(path))
+        pdf = pikepdf.open(path)
+        self.addCleanup(pdf.close)
+        for instruction in pikepdf.parse_content_stream(pdf.pages[0]):
+            if str(instruction.operator) == "TJ":
+                self.assertEqual(Decimal("-0.5"), instruction.operands[0][1])
 
     def test_a_page_that_draws_with_tj_is_stripped_as_well(self):
         """Chromium states some runs as a `TJ` array, and a marker inside one is text."""

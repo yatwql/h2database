@@ -16,7 +16,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import runpy
 import sys
 import tempfile
 import unittest
@@ -914,9 +913,18 @@ class MainTest(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_each_action_is_dispatched_to_its_own_reading(self):
-        for action in ("--report", "--propose", "--apply"):
+        # each action names its own reading on the first column of a line, so a dispatcher
+        # that swapped two of them cannot pass on the exit code alone
+        signatures = {
+            "--report": "ch1-test.md · 图 ",
+            "--propose": "候选 ",
+            "--apply": "写 ",
+        }
+        for action, signature in signatures.items():
             with self.subTest(action=action):
-                self.assertEqual(self.action(action)[0], 0)
+                code, out, _err = self.action(action)
+                self.assertEqual(code, 0)
+                self.assertTrue(any(line.startswith(signature) for line in out.splitlines()), out)
 
     def test_a_chapter_the_book_does_not_have_is_a_usage_error(self):
         code, _out, err = self.action("--report", "--chapter", "nope.md")
@@ -930,15 +938,11 @@ class MainTest(unittest.TestCase):
         self.assertIn("这本书没有列出任何手稿文件", err)
 
     def test_the_entry_point_exits_with_the_code_main_returned(self):
-        with (
-            mock.patch.object(sys, "argv", ["figure_provenance.py", "--report"]),
-            redirect_stdout(io.StringIO()),
-            self.assertRaises(SystemExit) as caught,
-        ):
-            runpy.run_path(
-                _fixture.resolve_script("figure_provenance.py"), run_name="__main__"
-            )
-        self.assertEqual(caught.exception.code, 0)
+        # run as `__main__`, so `sys.exit(_errors.run(main))` is the statement under test
+        code, out = _fixture.run_inproc(self.root, "figure_provenance.py", "--report")
+
+        self.assertEqual(code, 0)
+        self.assertIn("合计 · 图 ", out)
 
 
 if __name__ == "__main__":
