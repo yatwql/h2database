@@ -72,7 +72,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _flag_errors(args) -> str:
     """The message for a flag used with the wrong action ('' when fine)."""
-    writing = actions.ANALYZE_ACTIONS | actions.SNAPSHOT_CREATE_ACTIONS
+    writing = actions.ANALYZE_ACTIONS | actions.SNAPSHOT_FORCE_ACTIONS
     if (args.force or args.refresh_facts) and args.action not in writing:
         return "error: --force / --refresh-facts 只能用于 analyze 类与建快照的动作"
     if args.force and args.refresh_facts:

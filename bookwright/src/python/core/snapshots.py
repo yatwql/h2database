@@ -477,3 +477,130 @@ def delete(label: str) -> str:
     if not _inside(root, found):
         raise SnapshotError(f"拒绝移动快照根目录之外的路径：{found}")
     return _trash(found)
+
+
+# ---- the trash ------------------------------------------------------------
+
+TRASHED_RE = re.compile(r"^(?P<name>.+)-(?P<stamp>[0-9]{8}-[0-9]{6})(?:-(?P<serial>[0-9]+))?$")
+
+
+def _trash_root() -> str:
+    return os.path.join(_root(), TRASH)
+
+
+def list_trash() -> list[dict]:
+    """Every snapshot in the trash, newest first.
+
+    entry        the directory name inside the trash (`<label>-<YYYYmmdd-HHMMSS>`)
+    label        the label the snapshot had before it was deleted
+    path         absolute directory, so a person can also recover it by hand
+    deleted_at   `YYYY-MM-DDTHH:MM:SS` read from the entry's own name
+    files, bytes the manifest's totals when it is still readable, else 0
+    """
+    trash = _trash_root()
+    if not os.path.isdir(trash):
+        return []
+    records = []
+    try:
+        entries = sorted(os.listdir(trash))
+    except OSError as exc:
+        raise SnapshotError(f"无法读取回收站 {trash}：{exc}") from exc
+    for entry in entries:
+        path = os.path.join(trash, entry)
+        if not os.path.isdir(path):
+            continue
+        match = TRASHED_RE.match(entry)
+        stamp = match.group("stamp") if match else ""
+        # the directory name it had before the delete, and the label that name encodes
+        name = match.group("name") if match else entry
+        manifest = _manifest_of(path)
+        totals = manifest.get("totals") or {}
+        records.append(
+            {
+                "entry": entry,
+                "name": name,
+                "label": _label(name, path, manifest),
+                "path": path,
+                "deleted_at": (
+                    f"{stamp[0:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]}"
+                    if stamp
+                    else ""
+                ),
+                "kind": "pair" if manifest.get("companions") else _holds(manifest, path),
+                "files": int(totals.get("files") or 0),
+                "bytes": int(totals.get("bytes") or 0),
+            }
+        )
+    return sorted(records, key=lambda record: (record["deleted_at"], record["entry"]), reverse=True)
+
+
+def _trash_entry(name: str) -> dict:
+    """The one trashed snapshot an entry name or a label names, or a refusal."""
+    wanted = (name or "").strip()
+    if not wanted:
+        raise SnapshotError("没有指定要恢复的快照")
+    entries = list_trash()
+    exact = [record for record in entries if record["entry"] == wanted]
+    if len(exact) == 1:
+        return exact[0]
+    by_label = [record for record in entries if record["label"] == wanted]
+    if not by_label:
+        # the same leniency `_locate` offers: `june` names `2026-06-15-june`
+        by_label = [record for record in entries if record["label"].endswith(f"-{wanted}")]
+    if len(by_label) == 1:
+        return by_label[0]
+    if len(by_label) > 1:
+        names = ", ".join(record["entry"] for record in by_label)
+        raise SnapshotError(
+            f"回收站里有 {len(by_label)} 份名为 {wanted} 的快照：{names}；请用整条目录名"
+        )
+    known = ", ".join(record["entry"] for record in entries) or "（回收站是空的）"
+    raise SnapshotError(f"回收站里没有 {wanted}；现有：{known}")
+
+
+def restore(name: str, force: bool = False) -> str:
+    """Move one trashed snapshot back and return where it now sits.
+
+    The label it carried is the directory name it gets back; when a snapshot of that
+    label exists again, `force=True` moves the current one to the trash first, so the
+    restore never overwrites a live snapshot by accident.
+    """
+    record = _trash_entry(name)
+    # a book's snapshots live under its own namespace (`<root>/<slug>/<name>`); the
+    # trash sits next to the namespaces, so the restore has to put the directory back
+    # into the namespace it came from, not into the root
+    namespace = os.path.join(_root(), _slug())
+    target = os.path.join(namespace, record["name"])
+    if os.path.exists(target):
+        if not force:
+            raise SnapshotError(
+                f"快照 {record['name']} 已经在书里；force 会把现在这份移进回收站再恢复"
+            )
+        _trash(target)
+    if not _inside(namespace, target):
+        raise SnapshotError(f"拒绝恢复到快照目录之外：{target}")
+    try:
+        os.makedirs(namespace, exist_ok=True)
+        shutil.move(record["path"], target)
+    except OSError as exc:
+        raise SnapshotError(f"无法把 {record['path']} 恢复回 {target}：{exc}") from exc
+    return target
+
+
+def empty_trash() -> list[str]:
+    """Remove every trashed snapshot for good and return the entries that went.
+
+    This is the only place this module deletes anything: the trash is where a snapshot
+    waits after a delete, and emptying it is the operator saying the past copy is no
+    longer needed.
+    """
+    entries = [record["entry"] for record in list_trash()]
+    for record in list_trash():
+        path = record["path"]
+        if not _inside(_trash_root(), path):
+            raise SnapshotError(f"拒绝删除回收站之外的路径：{path}")
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:
+            raise SnapshotError(f"无法删除 {path}：{exc}") from exc
+    return entries

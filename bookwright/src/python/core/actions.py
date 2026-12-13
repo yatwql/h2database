@@ -69,12 +69,22 @@ ACTIONS = {
     "snapshot-artifacts": "冻结当前产物（dist）为一个快照（<标签>）",
     "snapshot-pair": "成对冻结手稿与产物：互记关联、共享同一个批次",
     "snapshot-delete": "把快照移进快照根下的 .trash（可找回，不删除）",
+    "snapshot-trash-list": "列出回收站里的快照：原标签、删除时间、大小",
+    "snapshot-restore": "把回收站里的某一份恢复回书里（同名在用时 --force 先移走现在那份）",
+    "snapshot-empty-trash": "清空回收站：彻底删除里面所有快照",
 }
 
 # Snapshot actions, split by whether they write: only a creation takes a label plus the
 # two name switches, which is what the CLI validates its flags against.
 SNAPSHOT_CREATE_ACTIONS = frozenset({"snapshot-manuscript", "snapshot-artifacts", "snapshot-pair"})
-SNAPSHOT_ACTIONS = frozenset({"snapshot-list", "snapshot-delete", *SNAPSHOT_CREATE_ACTIONS})
+SNAPSHOT_TRASH_ACTIONS = frozenset(
+    {"snapshot-trash-list", "snapshot-restore", "snapshot-empty-trash"}
+)
+# Only these take `force`: creating over a label, and restoring over a live snapshot.
+SNAPSHOT_FORCE_ACTIONS = frozenset({*SNAPSHOT_CREATE_ACTIONS, "snapshot-restore"})
+SNAPSHOT_ACTIONS = frozenset(
+    {"snapshot-list", "snapshot-delete", *SNAPSHOT_CREATE_ACTIONS, *SNAPSHOT_TRASH_ACTIONS}
+)
 
 
 # The book (and edition) the current run works on. Every child process reads it
@@ -513,6 +523,47 @@ def snapshot_create(
     return 0, "\n".join(lines) + "\n"
 
 
+def snapshot_trash_list() -> tuple[int, str]:
+    """Every trashed snapshot of this book, newest first, and where each one sits."""
+    records = snapshots.list_trash()
+    if not records:
+        return 0, "回收站是空的\n"
+    rows = [("目录", "原标签", "删除于", "文件", "字节")]
+    for record in records:
+        rows.append(
+            (
+                record["entry"],
+                record["label"],
+                record["deleted_at"] or "-",
+                str(record["files"]),
+                str(record["bytes"]),
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    return 0, "\n".join(lines) + "\n"
+
+
+def snapshot_restore(label: str = "", force: bool = False) -> tuple[int, str]:
+    """Put one trashed snapshot back; `force` moves a live one of that label aside first."""
+    try:
+        restored = snapshots.restore(label, force=force)
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已恢复：{restored}\n"
+
+
+def snapshot_empty_trash() -> tuple[int, str]:
+    """Delete everything in the trash for good, and report each directory that went."""
+    try:
+        gone = snapshots.empty_trash()
+    except snapshots.SnapshotError as exc:
+        return 2, f"error: {exc}\n"
+    if not gone:
+        return 0, "回收站已经是空的\n"
+    return 0, "已清空回收站：\n" + "\n".join(f"  {entry}" for entry in gone) + "\n"
+
+
 def snapshot_delete(label: str = "") -> tuple[int, str]:
     """Move one snapshot of the current book into the trash, and say where it went."""
     try:
@@ -553,6 +604,9 @@ DISPATCH = {
     "snapshot-artifacts": lambda: snapshot_create("snapshot-artifacts"),
     "snapshot-pair": lambda: snapshot_create("snapshot-pair"),
     "snapshot-delete": snapshot_delete,
+    "snapshot-trash-list": snapshot_trash_list,
+    "snapshot-restore": snapshot_restore,
+    "snapshot-empty-trash": snapshot_empty_trash,
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
@@ -612,6 +666,12 @@ def _dispatch_snapshot(action: str, kwargs) -> tuple[int, str]:
         return snapshot_delete(label)
     if action == "snapshot-list":
         return snapshot_list()
+    if action == "snapshot-trash-list":
+        return snapshot_trash_list()
+    if action == "snapshot-empty-trash":
+        return snapshot_empty_trash()
+    if action == "snapshot-restore":
+        return snapshot_restore(label, force=bool(kwargs.get("force")))
     return snapshot_create(
         action, label=label, force=bool(kwargs.get("force")), suffix=bool(kwargs.get("suffix"))
     )
