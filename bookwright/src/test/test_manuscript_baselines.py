@@ -287,5 +287,48 @@ class BaselineInventoryTest(FixtureCase):
         self.assertIn("OVERLAP", buffer.getvalue())
 
 
+class MeasureTest(unittest.TestCase):
+    """`--measure`: which records predate what they describe, and nothing is written."""
+
+    def rows(self, updated="2026-12-12", stale=None):
+        return [{"file": "a.json", "shape": "counts", "count": 1, "updated": updated,
+                 "owner": "audit/readability.py", "purpose": "p", "legacy": False,
+                 "stale": [] if stale is None else stale}]
+
+    def test_only_the_records_older_than_their_subject_are_named(self):
+        import importlib
+        mod = importlib.import_module("manuscript.baselines")
+        out = mod.measure_note(self.rows(stale=["内容"]))
+        self.assertIn("a.json", out)
+        self.assertIn("内容", out)
+
+    def test_a_record_written_after_the_change_says_nothing_is_due(self):
+        import importlib
+        mod = importlib.import_module("manuscript.baselines")
+        self.assertIn("没有要重记的", mod.measure_note(self.rows()))
+
+    def test_the_signal_names_content_and_gate_separately(self):
+        import importlib
+        mod = importlib.import_module("manuscript.baselines")
+        with mock.patch.object(mod, "last_change", side_effect=lambda path: "2026-12-20"):
+            marks = mod.staleness(self.rows(updated="2026-12-12"))
+        self.assertEqual(marks["a.json"], ["内容", "门禁"])
+
+    def test_an_unchanged_subject_leaves_the_record_alone(self):
+        import importlib
+        mod = importlib.import_module("manuscript.baselines")
+        with mock.patch.object(mod, "last_change", return_value="2026-12-01"):
+            marks = mod.staleness(self.rows(updated="2026-12-12"))
+        self.assertEqual(marks["a.json"], [])
+
+    def test_measuring_never_writes(self):
+        import importlib
+        mod = importlib.import_module("manuscript.baselines")
+        with mock.patch.object(mod, "last_change", return_value="2026-12-20"), \
+             mock.patch.object(mod, "_fsutil", mock.Mock(wraps=mod._fsutil)) as fs:
+            mod.measure_note(self.rows())
+        fs.write_text.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
+
