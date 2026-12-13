@@ -255,7 +255,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
 | 编辑要素 | 学习目标、要点回顾、常见误区、代码清单、术语中英对照、提示类区块、表格密度按风格档判定：必选元素低于下限、或必选元素的计数低于记录基线、或记录基线是在另一档下量的（先 `--update-baseline` 重记）即失败；未启用的元素只报告；另有**同形句**判定——把号码、标识符、代码片段与数字遮掉之后，独句段落的形状在全书出现超过配置阈值即失败（模板句的痕迹） | `audit/editorial.py` | P2 |
 | 类型检查 | pyright 可用时检查工具链类型（缺失则跳过） | `typecheck.py` | P1 |
-| 门禁追溯 | `make.py` 里每个判定步骤（`verify` 组）在 testplan 有登记；testplan 点名的脚本存在且已接线；build/deliver/report 组是流水线里的位置，不要求登记（顺序归 `technical.md`） | `gate_trace.py` | P0 |
+| 门禁追溯 | `make.py` 里每个判定步骤（`verify` 组）在 testplan 有登记；testplan 点名的脚本存在且已接线；build/deliver/report 组是流水线里的位置，不要求登记（顺序归 `technical.md`）；`check_runner.MODES` 里每个档位点的步骤都真的能跑（`make.py` 的步骤或 `check_runner` 自己的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的 | `gate_trace.py` | P0 |
 | 需求追溯 | `requirements.md` 的每条 FR/IR/NFR 在 §2.4 有且只有一条判据行，判据点名的载体在仓库里存在 | `requirement_trace.py` | P0 |
 | 内容体积 | 每个章节的字节数与行数不低于基线比例、手稿总量不缩水、交付页数与 EPUB 体积不低于基线比例（比例取值见配置）；新增文件允许，删除须同步 `book.toml` 并重设基线；重设基线须稿子已提交、评审人具名、不得降低下限，收缩须显式接受并记理由 | `content_volume.py`、`bookwright/books/<书标识>/baselines/content-volume.json` | P0 |
 | 文件长度 | 源码/测试/文档/手稿四档行数均不超过各自预算；四档预算须在配置里显式声明（不靠默认值）；手稿正文与附录同档 | `file_length.py` | P0 |
@@ -307,7 +307,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `llm_policy.py` | LLM 只允许出现在散文场景与允许的层；密钥文件不入库 | 只管 LLM 边界 |
 | `traces.py` | 文档与代码注释不得有过程痕迹（`--kind docs\|code\|all`） | 一个门禁两个范围，一个目的；只判过程标签与过程叙事，单次读数、行为分支式的回退、成段散文里的连接词不判（台账文件只判其证据栏） |
 | `file_length.py` | 文件行数预算 | 只管规模；台账写回归 `core/ledger.py`（`make.py ledger`） |
-| `gate_trace.py` | 门禁表与实现的可追溯：判定步骤必须在表里、表里点的脚本必须接线 | 只管登记一致性 |
+| `gate_trace.py` | 门禁表与实现的可追溯：判定步骤必须在表里、表里点的脚本必须接线；档位的步骤集合必须能跑，且与 testplan §1 所述一致 | 只管登记一致性，不判档位之间谁包含谁 |
 | `requirement_trace.py` | 每条需求是否有判据载体 | 只管追溯，不评判据本身是否够强 |
 | `portability.py` | 移植性：文本 `open()` 均显式 encoding；ASCII locale 下入口可运行 | 只管环境适配，不评判内容 |
 | `test_redundancy.py` | 测试套件卫生：重复用例体、被别处完全覆盖的整个套件（按 AST 追踪 `self.mod.<sym>`/`load_module`/`import_module` 绑定，同一模块的符号集是真子集且不少于四个）、无断言用例、非 TestCase 内的 test_*、同名遮蔽；松散断言（按断言接受的退出码判断，成功与失败都接受即为松散）与被子集覆盖的套件只登记存量（`books/<书标识>/baselines/test-redundancy.json`）、新增即失败 | 只管测试代码，不判业务 |

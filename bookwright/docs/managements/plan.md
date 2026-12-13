@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P1 空、P2 1 项（**plan-70**）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,21 +32,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-70` 同一事实只留一处：管理文档与手册间的复述漂移
-**状态**：进行中（已落地：三类事实各只剩一处清单、其余改为引用；`gate_trace` 已判「门禁表与步骤名一一对应」——`verify` 组的步骤没登记、或表里点名的脚本 `make.py` 没跑，都判红。仍开：档位→步骤集合，目前没有任何模块读 `check_runner.MODES`）。
-
-**现状**：一条事实被复述 3–5 遍，改代码时只改一处，读者跟着错的说法会得到错结论；现有判据只机检符号（路径、配置键、脚本名），机检不了「关于行为的叙述」，所以复述漂移没人拦。版本事实那一组不是叙述问题而是判据缺口，不在本项内解决，已另记 `rf-371`。
-
-**动作**：每条事实先定**代码读或判的**权威位（档位→`check_runner.MODES`、门禁级别→`testplan.md` §2、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`、步骤序列→`make.py` 的 `STEPS` 表），其余文档改成引用；能机检的部分补进 `gate_trace`（只剩「档位→步骤集合」未补）。
-
-**验收**：三类事实各只有一处清单、其余为引用；`gate_trace` 能在「档位少一步」（`MODES` 的档位与步骤集合和文档所述不符）时判红；`doc_drift`／`traces` 绿。
-
-**内容改动的两个回头问**：生成侧——档位→步骤、`deliver` 步骤、章末段落三份清单都是代码算得出来的（`MODES`、`STEPS`、`[sections] per_chapter`），做法是让文档不再抄清单，而不是加生成器：清单已经不在文档里，生成器只省打字。检查侧——「文档抄的清单与代码不一致」已有 `doc_drift` 的 `DELIVER`／`PREFIX`／`LEVEL` 三条判据；档位→步骤与章末段落还没有判据（`structure.py` 判的是手稿侧的齐备，不是文档复述），缺口就是 `docs/plan/doc-truth/plan.md` 的第 4 项。
-
-**前置**：无。
-
-**事实位**：`docs/plan/doc-truth/`；`testplan.md` §2、`technical.md` §4.6、`docs/manuals/`、`audit/gate_trace.py`。
 
 ### P3 — 预期实施，有空时安排
 
@@ -125,6 +110,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-70 | 同一事实只留一处：管理文档与手册间的复述漂移 | 已完成 · 三类事实各只剩代码那一处（档位→`check_runner.MODES`、步骤序列→`make.py` 的 `STEPS`／`GROUPS`、章末段落→书的 `[sections] per_chapter` 与 `audit/exercises.py`），其余文档只留引用；`audit/gate_trace.py` 判两半——门禁表与步骤名一一对应，以及档位→步骤集合：`MODES` 里每个档位的步骤都真的能跑（`make.py` 的步骤或 `check_runner._command` 认的步骤），testplan §1 点名的档位都存在、且给某档列出的步骤集合就是 `MODES` 给那一档的，两半都有能红的用例。档位之间不判包含：`p0` 不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集。事实位：`docs/plan/doc-truth/` |
 | plan-69 | 基线的陈旧信号：一次看出哪几份该重记 | 已完成 · `manuscript/baselines.py --measure` 给每份记录并排一个只读信号：它早于手稿最近一次改动、还是早于它自己的门禁最近一次改动（两者都报），表下逐条点名；`--json` 带 `stale` 字段；不写盘。事实位：`docs/archive/v0.9/baseline-staleness/` |
 | plan-67 | 章级 KPI 台账 | 已完成 · `audit/chapter_kpi.py` 一章一行列出坐标/千行、图/千行、练习数、术语首现定义率、均句，逐列标明来源，`--json` 同构；偏低只看前四列，低于该列跨章均值 50% 才标记，规则与均值随表打印。事实位：`docs/archive/v0.9/chapter-kpi/` |
 | plan-66 | 函数长度棘轮 | 已完成 · `audit/file_length.py` 按文件记「≥`function_length_warn` 行的函数个数」，与 `baselines/function-length.json` 比只许降，变多判红并点名两个数字；60 行仍是提醒线，读数只在 `lib/_file_length.functions_over()`。事实位：`docs/archive/v0.9/function-length/` |

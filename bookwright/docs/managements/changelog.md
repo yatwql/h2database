@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **档位→步骤集合也有判据了**：`audit/gate_trace.py` 除了「门禁表与 `make.py` 步骤名一一对应」，还从 `check_runner.py` 的 `MODES` 读每个档位的步骤集合：档位点了一个没人能跑的步骤（`make.py` 的步骤或 `check_runner._command` 认的步骤都不是）即判红并点名档位与步骤；testplan §1 里 `--mode` 点到的档位必须在 `MODES`／`ALIASES` 里，给某档列出的 `--only`／`--skip` 步骤集合必须是 `MODES` 给那一档的，两处不符都点名档位、文档所述与代码的集合。档位之间不判包含：`p0` 有意不是 `p1` 的子集（`fast-gates` 在 `gates` 里），`quick` 是并集，这两条由代码自己的用例钉住。`MODES` 是源文本读的，不 import——import `check_runner` 会开当日运行日志。顺带把 `MODE_DOMAINS` 上方那张与实际表相反的注释改成表说的那样（`docs`／`manuscript`／`config` 各占一行）。
+
 - **手册写出的阈值现在有判据**：`audit/doc_drift.py` 的 `check_manual_values` 把 `docs/manuals/` 里为某个配置键写出的数值与配置解析出的值逐键比对（读法与跳过规则在 `lib/_docvalues.py`），不一致即判红并点名两侧（`file:line key=epub_size_ratio doc=0.9 config=0.85`）。数值只在两种位置算「写出」：表格里整格只有代码字体数字的值列（与键列按位置配对），和 `（默认 N）` 括号；带单位的超时、区间、公式操作数与没有数值的提及都跳过。打包缺省与书的覆盖各算一侧，手册标「默认」时可等于打包缺省，所以盖掉缺省的键不必改手册。一次全局 `0.9`→`0.9-dev` 替换曾把 `epub_size_ratio` 写成 `0.9-dev5`、把 `layout_body_min_ratio` 写成 `0.9-dev`，两条当时都是绿的，现在各有用例判红（`rf-372`）。
 
 - **一条事实只留一处**：档位→步骤、`deliver` 的步骤、章末必备段落三件事各归代码那一处（`check_runner.MODES`、`make.py` 的 `GROUPS`／`STEPS`、书的 `[sections] per_chapter` 与 `audit/exercises.py` 的先后判定），`testplan.md`、`technical.md`、`requirements.md`、`CLAUDE.md`、`content-standard.md` 与手册里复述的清单改成引用。顺带修掉三处让人做错事的说法：`technical.md` 的档位表把 `docs` 档写成「文档/手稿/配置」一档、手册把「补链接」当成交付的一个步骤（它写在 `to_pdf` 里）、`technical.md` 的 `GROUPS` 少了 `print` 组；`content-standard.md` 说章末必备段落「不编号」，与判据相反（`exercises.py` 按 `N.x` 锚定）——改成「编号接着本章小节序号续排」。归档口径按「已完成内容可随时迁入当前版本目录，发布时再把剩余整段迁出」重写（`docs/archive/README.md` 与两份台账的状态词）；归档的回归用例仍未补，留在 `review-findings.md` 的 H1 表。
