@@ -70,6 +70,24 @@ class StructureMutationTest(unittest.TestCase):
         _code, out = self.run_gate()
         self.assertIn("Heading Hierarchy", out)
 
+    def test_a_title_that_names_the_presentation_method_is_reported(self):
+        """`ASCII`／`SVG`／`Mermaid`／`围栏`／`代码块` say how the book draws, not what
+        the section is about: a title that names one is reported with its line and the
+        word as it was written."""
+        self.mutate("ch1-test.md", "## 1.1 小节", "## 1.1 ASCII 优化流程图")
+        _code, out = self.run_gate()
+        self.assertIn("Heading Wording", out)
+        self.assertRegex(out, r"ch1-test\.md:\d+「ASCII」1\.1 ASCII 优化流程图")
+
+    def test_a_title_that_names_what_the_picture_is_about_is_allowed(self):
+        """`流程图`／`示意图` are subjects, not drawing methods: the same title with the
+        word dropped must be green, or the rule has become 'no picture words in a title'."""
+        self.mutate("ch1-test.md", "## 1.1 小节", "## 1.1 优化流程图")
+        _code, out = self.run_gate()
+        section = out.split("Heading Wording", 1)[-1].split("=== ", 1)[0]
+        self.assertNotIn("FAIL:", section)
+        self.assertIn("no H2/H3 title names a presentation method", section)
+
     def test_missing_artifacts_are_reported_not_raised(self):
         """The HTML and merged-doc sections must degrade to a finding."""
         code, out = self.run_gate()

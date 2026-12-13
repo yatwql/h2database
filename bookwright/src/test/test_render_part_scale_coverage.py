@@ -82,13 +82,41 @@ class PartScaleCoverageTest(unittest.TestCase):
         self.assertEqual(unread[0]["reason"], self.split.UNREAD_NO_TRANSFORM)
 
     def test_a_part_with_no_sheets_says_so_rather_than_blaming_the_transform(self):
-        # the merge kept nothing of it: there is no reading to lose, and a reason of
+        # the part carries no body sheet: there is no reading to lose, and a reason of
         # "the transform is unreadable" would send the reader looking for a defect
         unread = self.split.unread_spans([{"name": "part-001", "start": 4, "pages": 0}], [FITS])
         self.assertEqual(len(unread), 1)
         self.assertEqual(unread[0]["name"], "part-001")
         self.assertEqual(unread[0]["pages"], 0)
         self.assertEqual(unread[0]["reason"], self.split.UNREAD_NO_SHEETS)
+        # and the reason says what the part is, not that pages were not kept: the same
+        # book was measured whole, its parts simply add up (rf-374)
+        self.assertIn("不含正文页", self.split.UNREAD_NO_SHEETS)
+        self.assertNotIn("保留", self.split.UNREAD_NO_SHEETS)
+
+    def test_an_unread_part_is_placed_in_the_book(self):
+        """A part with no body sheet occupies no page — so its place is said as the sheet
+        it follows, and a part that has pages is said as the range it holds."""
+        empty = {"name": "part-001", "start": 11, "pages": 0, "reason": "无"}
+        held = {"name": "第2章 存储", "start": 4, "pages": 3, "reason": "无"}
+        self.assertEqual(self.split.unread_line(empty), "part-001（整册第 11 页之后，无）")
+        self.assertEqual(self.split.unread_line(held), "第2章 存储（整册第 5–7 页，无）")
+        first = {"name": "part-001", "start": 0, "pages": 0, "reason": "无"}
+        self.assertEqual(self.split.unread_line(first), "part-001（整册开头，无）")
+
+    def test_a_book_that_is_the_sum_of_its_parts_has_no_gap(self):
+        spans = [
+            {"name": "前置", "start": 0, "pages": 2},
+            {"name": "第1章 引言", "start": 2, "pages": 3},
+            {"name": "part-001", "start": 5, "pages": 0},
+        ]
+        self.assertEqual(self.split.page_count_gap(spans, 5), 0)
+
+    def test_pages_no_part_accounts_for_are_reported(self):
+        """The arithmetic that separates a part with nothing in it from lost pages."""
+        spans = [{"name": "第1章 引言", "start": 0, "pages": 3}]
+        self.assertEqual(self.split.page_count_gap(spans, 12), 9)
+        self.assertEqual(self.split.page_count_gap(spans, 1), -2)
 
     def test_a_part_with_one_reading_is_judged_even_when_some_pages_are_not(self):
         spans = [{"name": "第7章 SQL 执行全流程", "start": 0, "pages": 3}]
@@ -142,7 +170,14 @@ class PartScaleCoverageTest(unittest.TestCase):
         scales = self.split.page_scales(self.pdf((SHRUNK_TO_TWO_THIRDS, SHRUNK_TO_TWO_THIRDS)))
         self.assertEqual(
             self.split.unread_spans(spans, scales),
-            [{"name": "part-001", "pages": 0, "reason": self.split.UNREAD_NO_SHEETS}],
+            [
+                {
+                    "name": "part-001",
+                    "start": 2,
+                    "pages": 0,
+                    "reason": self.split.UNREAD_NO_SHEETS,
+                }
+            ],
         )
         log = mock.MagicMock()
         with mock.patch.object(self.split._log, "get_logger", return_value=log):

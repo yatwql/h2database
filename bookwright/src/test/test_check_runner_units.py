@@ -183,6 +183,21 @@ class CommitTierTest(unittest.TestCase):
         ):
             self.assertEqual(self.runner.auto_mode(True), "docs")
 
+    def test_a_docs_edit_runs_the_requirement_trace(self):
+        """A documentation edit is what can leave a requirement's carrier dangling.
+
+        `testplan.md` is where `requirement_trace` reads the carriers a requirement
+        names, so a run narrowed to the documentation domain has to include it — the
+        prose gates alone walked past a carrier that pointed at nothing.
+        """
+        gates = self.runner.gates_for_change(["bookwright/docs/managements/testplan.md"]).split(",")
+        self.assertIn("requirement_trace", gates)
+        # and the narrowing still means what it says: prose is not a requirement carrier
+        manuscript = self.runner.gates_for_change(
+            ["bookwright/books/h2-source-code-analysis/manuscript/ch1-java-basics.md"]
+        ).split(",")
+        self.assertNotIn("requirement_trace", manuscript)
+
     def test_the_index_is_what_a_commit_is_classified_from(self):
         """An unstaged edit elsewhere must not drag the commit into a wider tier."""
         with (
