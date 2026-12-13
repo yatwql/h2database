@@ -8,9 +8,13 @@ said no) leaves older files behind, and every later reading of those files descr
 that no longer exists.
 
 So a delivery records which manuscript it was built from: `--write` puts the manuscript's
-digest and each artifact's size into `dist/artifacts.json`, and `--check` says which
+digest and each artifact's size into `state/artifacts.json`, and `--check` says which
 artifacts were built from other text. `make.py deliver` writes it last, so the record only
 names a complete delivery.
+
+The record is derived state about a delivery, not one of its products: it lives in
+`state/` beside the other machine-maintained records, so `dist/` holds nothing but the
+artifacts themselves and a cleared `dist/` does not take the record with it.
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ def manuscript_digest() -> str:
 
 
 def manifest_path() -> str:
-    return os.path.join(_config.DIST_DIR, MANIFEST)
+    return _config.state_path(MANIFEST)
 
 
 def delivered() -> dict[str, int]:
@@ -74,8 +78,10 @@ def write() -> str:
 def problems() -> list[str]:
     """Artifacts built from other text than the manuscript on disk now."""
     path = manifest_path()
-    if not delivered() and not os.path.isfile(path):
-        return []  # 还没有交付过：没有产物可判
+    if not delivered():
+        # 没有产物可判：记录活在 `state/`，清一次 `dist/` 之后它还在，判它就会红出
+        # 一串「交付记录里有 X，dist/ 里没有」
+        return []
     if not os.path.isfile(path):
         return [
             f"{os.path.relpath(path, _config.TOOLCHAIN_ROOT)}: 没有交付记录——"
