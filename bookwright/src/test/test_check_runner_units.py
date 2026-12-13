@@ -170,7 +170,9 @@ class CommitTierTest(unittest.TestCase):
         self.assertEqual(self.runner.domain_of(".githooks/pre-commit"), "code")
 
     def test_a_code_edit_selects_the_commit_gate(self):
-        with mock.patch.object(self.runner, "staged_files", return_value=["bookwright/src/python/make.py"]):
+        with mock.patch.object(
+            self.runner, "staged_files", return_value=["bookwright/src/python/make.py"]
+        ):
             self.assertEqual(self.runner.auto_mode(True), "p0")
 
     def test_a_docs_edit_selects_the_documentation_tier(self):
@@ -183,10 +185,78 @@ class CommitTierTest(unittest.TestCase):
         """An unstaged edit elsewhere must not drag the commit into a wider tier."""
         with (
             mock.patch.object(self.runner, "staged_files", return_value=["bookwright/docs/x.md"]),
-            mock.patch.object(self.runner, "changed_files", return_value=["bookwright/src/python/make.py"]),
+            mock.patch.object(
+                self.runner, "changed_files", return_value=["bookwright/src/python/make.py"]
+            ),
             mock.patch.object(self.runner, "pushed_files", return_value=[]),
         ):
             self.assertEqual(self.runner.auto_mode(True), "docs")
+
+
+class PushCoverageTest(unittest.TestCase):
+    """A push that carries the source tree also judges per-file coverage.
+
+    The measurement is a whole fast-suite run under coverage, so it belongs to the push
+    and not to the commit; the step only narrows what is judged (`cover --changed`).
+    """
+
+    def setUp(self):
+        self.runner = _fixture.load_module(BOOK_ROOT, "check_runner")
+
+    def changed(self, *paths):
+        return (
+            mock.patch.object(self.runner, "changed_files", return_value=list(paths)),
+            mock.patch.object(self.runner, "pushed_files", return_value=[]),
+        )
+
+    def test_the_step_judges_the_change_set(self):
+        self.assertEqual(
+            self.runner._command(self.runner.COVERAGE_STEP)[-2:], ["cover", "--changed"]
+        )
+
+    def test_a_source_change_puts_the_step_in_scope(self):
+        tree, index = self.changed("bookwright/src/python/make.py")
+        with tree, index:
+            self.assertTrue(self.runner.covers_source())
+
+    def test_a_docs_only_change_has_nothing_to_judge(self):
+        tree, index = self.changed("bookwright/docs/managements/plan.md")
+        with tree, index:
+            self.assertFalse(self.runner.covers_source())
+
+    def test_the_pushed_range_counts_after_the_commit_is_made(self):
+        """At push time the tree is clean: the range the upstream has not seen is the set."""
+        with (
+            mock.patch.object(self.runner, "changed_files", return_value=[]),
+            mock.patch.object(
+                self.runner, "pushed_files", return_value=["bookwright/src/python/make.py"]
+            ),
+        ):
+            self.assertTrue(self.runner.covers_source())
+
+    def test_the_step_comes_after_the_tier_own_steps(self):
+        self.assertEqual(
+            self.runner.scoped_steps(("lint", "tests"), True),
+            ("lint", "tests", self.runner.COVERAGE_STEP),
+        )
+
+    def test_a_change_set_without_source_adds_nothing(self):
+        self.assertEqual(self.runner.scoped_steps(("lint", "tests"), False), ("lint", "tests"))
+
+    def test_a_run_that_answered_less_is_not_a_repeat(self):
+        """A p0 from before this step existed cannot stand in for one that owes it."""
+        required = (self.runner.COVERAGE_STEP,)
+        with mock.patch.object(
+            self.runner._record, "redundant_run", return_value={"ok": True, "steps": []}
+        ):
+            self.assertEqual(self.runner._repeated_run("p1", False, {}, required), {})
+        answered = {"ok": True, "steps": [{"step": self.runner.COVERAGE_STEP}]}
+        with (
+            mock.patch.object(self.runner._record, "redundant_run", return_value=answered),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.runner._repeated_run("p1", False, {}, required), answered)
+
 
 class RepoRelativeTest(unittest.TestCase):
     """A path on another drive is printed as itself, not raised as a ValueError."""
@@ -445,6 +515,7 @@ class PruneAndPrintTests(unittest.TestCase):
         previous = {"ok": True, "seconds": 95.0}
         with (
             mock.patch.object(self.record, "redundant_run", return_value=previous),
+            mock.patch.object(self.runner, "covers_source", return_value=False),
             mock.patch.object(self.runner, "run_step") as step,
             redirect_stdout(io.StringIO()),
         ):

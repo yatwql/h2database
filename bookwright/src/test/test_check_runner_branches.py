@@ -471,6 +471,8 @@ class CrossTierReuseTest(unittest.TestCase):
 
         with (
             mock.patch.object(self.record, "redundant_run", side_effect=fake_redundant),
+            # the coverage step a push adds is not what this test asks about
+            mock.patch.object(self.runner, "covers_source", return_value=False),
             mock.patch.object(self.runner, "run_step", side_effect=fake_step),
             redirect_stdout(io.StringIO()),
         ):
@@ -764,9 +766,9 @@ class AutoModeTest(unittest.TestCase):
 
     def test_the_toolchains_own_front_door_is_documentation(self):
         """A paragraph in CLAUDE.md cannot break the suite; it used to pay for it."""
-        root = os.path.relpath(
-            self.runner._config.TOOLCHAIN_ROOT, self.runner.repo_root()
-        ).replace(os.sep, "/")
+        root = os.path.relpath(self.runner._config.TOOLCHAIN_ROOT, self.runner.repo_root()).replace(
+            os.sep, "/"
+        )
         for name in ("CLAUDE.md", "README.md"):
             self.assertEqual(self.pick(root + "/" + name), "docs", name)
 
