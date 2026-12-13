@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 370`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-369，
+> **编号源**：`rf-next = 371`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-370，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -70,6 +70,7 @@ H3 空。「登记」一表只留拆分方向，不阻塞。
 ## 已修复
 
 | # | 问题 | 修复方向 | 证据 |
+| rf-370 | **覆盖率门禁会自我嵌套**：`check_runner.run()` 在非 `--staged` 且改动集含 `src/python/**` 时会真的跑 `make.py cover --changed`；用例若没 mock `covers_source`，一份覆盖运行里就会再起一整套、再触发同一条用例，自复制到把机器拖死 | 入口拒绝嵌套 + 用例不依赖运行环境的 git 状态 | 已修复／已核销 · `_coverage.coverage()` 在 `COVERAGE_RUN` 已置位时直接返回 2 并说明（`coverage` 会给它启动的进程设这个变量），并有用例钉住；`test_check_runner_branches.py` 的 `LanesTest`／`CrossTierReuseTest`／`ModesAndSummaryTest` 显式把 `covers_source` 置 False。修复前该文件单跑 45 秒超时（rc=124，并在跑衍生出 `make.py cover --changed` 子进程），修复后 66 passed in 0.48s；整套 `tier_fast` 恢复可跑完 |
 | rf-360 | **`pdf_cjk_spacing_max` 正好等于当前读数**：上限与 `baselines/cjk-spacing.json` 的交付版记录值同为 0.042，棘轮在该版失效、余量只剩噪声带 0.002，合法抬高无处可记 | 分开两个职责：上限是读者底线且高于每一版读数，记录值是日常棘轮 | 已修复／已核销 · 上限 0.042 → 0.06，记录值 0.042／0.029 不动；`verify_pdf` 改前改后逐字相同（交付版 `0.042 of CJK pairs come back space-separated (recorded 0.042, ratchet)`、印刷版 `(recorded 0.029, ratchet)`），即零行为变更；分工写进 `technical.md` 与 baseline 的 `note`，`spacing_limit`／`record_spacing` 的注释说明两者必须分开 |
 | rf-368 | **`to_pdf` 套件的三处断言证明的是注入值**：`30` 就是用例传给 stub 的参数，`FakePage.pdf` 只用 `path`，删掉页眉页脚那段仍绿 | 断言读被写出的产物与引擎实参 | 已修复／已核销 · `FakePage.pdf` 记实参并断言 `display_header_footer`、页眉模板含本书 `running_head`、页脚含页码占位；大纲改从 `PdfReader(...).outline` 读出条目、页号与父子层级；TOC 断言 stub 实参的标题序列与页号逐条等于文件大纲。三处变异实测均红：删页眉页脚赋值、只给 level-1 写大纲、`parent=None` |
 | rf-369 | **`TJ` 里的 `null` 操作数会让交付崩掉**：`rf-365` 的判据把 `str`/`bytes`/`int`/`float`/`Decimal` 列为「不是文字串」，而 pikepdf 把 PDF `null` 解码成 `None`，落到 `_strip_run` 的 `bytes(item)` 抛 `TypeError`，`_strip_page`、`strip` 与 `to_pdf.py:444` 都没有守卫 | 判据改成「只有 `pikepdf.Object` 才进文字路径」，其余标量原样放行 | 已修复／已核销 · `render/pdf_marker_text.py` 新增 `_is_text`（`isinstance(item, pikepdf.Object)`，pikepdf 懒导入），`_strip_run` 的非文字分支改为 `if not _is_text(item)`，`from decimal import Decimal` 随之删掉；`str`／`bytes` 不进文字路径：「本仓指令形状里的文字」没有用例撑着（`_strip_run` 只有两条用例，操作数全是 pikepdf 解码后的 `String`／`Decimal`），放进文字路径会改变现有行为（纯 `str` 会进 `bytes()` 报错）。用例 `test_render_pdf_marker_text.py` 的 `test_a_null_operand_is_carried_through_and_the_marker_still_goes`：`[<marker> null <AB>] TJ` 走完整 `strip`，不抛、标记被剥、`AB` 仍在、`None` 仍在第 2 项；把该文件回退到 `ac5b512b51` 后此用例以 `TypeError: cannot convert 'NoneType' object to bytes` 失败，该套件 21 条全绿 |
