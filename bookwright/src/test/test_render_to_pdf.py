@@ -16,19 +16,16 @@ import importlib
 import json
 import os
 import sys
-import tempfile
 import types
 import unittest
 from unittest import mock
 
+import _cases
 import _fixture
 import test_pdf_build
 
 TAGS = ("layer:render", "tier:fast")
 
-TOOLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python")
-if TOOLS_DIR not in sys.path:
-    sys.path.insert(0, TOOLS_DIR)
 
 
 HEADINGS = [(1 if index % 10 == 0 else 2, f"第{index}章主题{index}") for index in range(1, 31)]
@@ -108,7 +105,7 @@ class FakeBookBrowser:
         return False
 
 
-class ToPdfCase(unittest.TestCase):
+class ToPdfCase(_cases.Base):
     """One in-process run of the delivery script with every seam it touches stubbed."""
 
     # the split renderer is on unless a case asks for the single-part branch, which is a
@@ -116,18 +113,12 @@ class ToPdfCase(unittest.TestCase):
     SPLIT = True
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        _fixture.drop_stale_book_env()
-        previous = _fixture._active_config()
-        self.addCleanup(_fixture._restore_config, previous)
+        super().setUp()
         policy = dict(_fixture.BASE_JSON)
         # `base.json [toolchain]` is where a budget lives; the style layer is merged on top
         policy["toolchain"] = {**policy.get("toolchain", {}), "pdf_split_by_chapter": self.SPLIT}
-        self.root = _fixture.build_book(
-            self.tmp.name,
-            extra={"data/config/base.json": json.dumps(policy, ensure_ascii=False, indent=2)},
-        )
+        self.write("data/config/base.json", json.dumps(policy, ensure_ascii=False, indent=2))
+        _fixture.refresh_config(self.root)
         self.stages = importlib.import_module("lib._stages")
         self.pdf_split = importlib.import_module("render.pdf_split")
         self.pdf_toc_links = importlib.import_module("render.pdf_toc_links")
@@ -137,7 +128,7 @@ class ToPdfCase(unittest.TestCase):
         self.marker_text = importlib.import_module("render.pdf_marker_text")
         self.config = importlib.import_module("lib._config")
 
-    def run_script(
+    def run_to_pdf(
         self,
         headings: list[tuple[int, str]],
         *,
@@ -216,7 +207,7 @@ class ToPdfCase(unittest.TestCase):
 class OutlineStrategyTest(ToPdfCase):
     def test_without_markers_the_content_start_comes_from_the_match_density(self):
         """A TOC page matches all 30 sampled headings; the first content page matches two."""
-        code, out = self.run_script(HEADINGS, pages=content_pages(HEADINGS), stamps=30)
+        code, out = self.run_to_pdf(HEADINGS, pages=content_pages(HEADINGS), stamps=30)
 
         self.assertEqual(code, 0, out[-800:])
         self.assertIn("Markers not found in PDF text layer", out)
@@ -229,7 +220,7 @@ class OutlineStrategyTest(ToPdfCase):
         # reading that names page 1 as the first content page
         pages = ["目录", "__CONTENT__ __hdr_0__ 第1章"]
         headings = [(1, "第1章"), (2, "第2章")]
-        code, out = self.run_script(headings, pages=pages)
+        code, out = self.run_to_pdf(headings, pages=pages)
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("1 headings not found in PDF", out)
@@ -250,7 +241,7 @@ class OutlineStrategyTest(ToPdfCase):
             "undecodable": 1,
             "fonts": 1,
         }
-        code, out = self.run_script(
+        code, out = self.run_to_pdf(
             [(1, "第1章")],
             pages=["目录", "__content__ __hdr_0__ 第1章"],
             layer=layer,
@@ -271,7 +262,7 @@ class OutlineStrategyTest(ToPdfCase):
         pages = content_pages(headings)
         pages[1] = long_title[:20] + headings[1][1]
 
-        code, out = self.run_script(headings, pages=pages)
+        code, out = self.run_to_pdf(headings, pages=pages)
 
         self.assertEqual(code, 0, out[-800:])
         self.assertIn("Created 30 / 30 PDF outline entries", out)
@@ -279,7 +270,7 @@ class OutlineStrategyTest(ToPdfCase):
     def test_density_that_never_drops_falls_back_to_the_second_page(self):
         "A document whose pages all match alike names no transition; page 2 is the guess."
         headings = [(1, "第1章"), (2, "第2章"), (3, "第3章")]
-        code, out = self.run_script(headings, pages=["目录 第1章", "第1章第2章第3章"])
+        code, out = self.run_to_pdf(headings, pages=["目录 第1章", "第1章第2章第3章"])
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("Content start detected at page 2", out)
@@ -292,7 +283,7 @@ class SinglePartRenderTest(ToPdfCase):
     SPLIT = False
 
     def test_the_unsplit_render_prints_its_own_headers_and_outlines(self):
-        code, out = self.run_script([(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"])
+        code, out = self.run_to_pdf([(1, "第1章")], pages=["目录", "__CONTENT__ __hdr_0__ 第1章"])
 
         self.assertEqual(code, 0, out[-800:])
         self.assertIn("Mermaid diagrams rendered successfully", out)
@@ -302,19 +293,19 @@ class SinglePartRenderTest(ToPdfCase):
 
 class FailureTest(ToPdfCase):
     def test_a_missing_engine_stops_the_render_instead_of_reusing_a_pdf(self):
-        code, out = self.run_script([(1, "第1章")], pages=[], no_engine=True)
+        code, out = self.run_to_pdf([(1, "第1章")], pages=[], no_engine=True)
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("Playwright not installed", out)
 
     def test_an_html_step_that_fails_is_named_in_the_message(self):
-        code, out = self.run_script([(1, "第1章")], pages=[], regenerate="failed")
+        code, out = self.run_to_pdf([(1, "第1章")], pages=[], regenerate="failed")
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("HTML generation FAILED", out)
 
     def test_an_html_step_that_wrote_no_file_is_refused(self):
-        code, out = self.run_script([(1, "第1章")], pages=[], regenerate="silent")
+        code, out = self.run_to_pdf([(1, "第1章")], pages=[], regenerate="silent")
 
         self.assertEqual(code, 1, out[-800:])
         self.assertIn("HTML file not found", out)

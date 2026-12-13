@@ -363,6 +363,37 @@ class StripMarkerText(unittest.TestCase):
         self.assertNotIn("__hdr_1__", shown(path))
         self.assertIn("AB", shown(path))
 
+    def test_a_null_operand_is_carried_through_and_the_marker_still_goes(self):
+        """pikepdf decodes a PDF `null` to `None`: it is no text, so it is no run."""
+        path = write_page(self.path(), MARKER + AFTER, CODES)
+        import pikepdf
+
+        with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+            page = pdf.pages[0]
+            page.Contents = pdf.make_stream(
+                b"BT /F1 12 Tf 10 800 Td [<"
+                + run(MARKER).hex().encode()
+                + b"> null <"
+                + run(AFTER).hex().encode()
+                + b">] TJ ET\n"
+            )
+            pdf.save(path)
+
+        result = marker_text.strip(path)
+
+        self.assertEqual(1, result["markers"])
+        self.assertNotIn("__hdr_1__", shown(path))
+        self.assertIn("AB", shown(path))
+        pdf = pikepdf.open(path)
+        self.addCleanup(pdf.close)
+        found = [
+            instruction
+            for instruction in pikepdf.parse_content_stream(pdf.pages[0])
+            if str(instruction.operator) == "TJ"
+        ]
+        self.assertTrue(found, "the stripped page no longer draws a TJ array")
+        self.assertIsNone(found[0].operands[0][1])
+
     def test_a_skipped_pass_is_logged_as_a_warning(self):
         class Recorder:
             def __init__(self) -> None:

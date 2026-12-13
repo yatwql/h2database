@@ -10,11 +10,9 @@ sentence does not. A figure whose fence states nothing has no drafts and says wh
 from __future__ import annotations
 
 import importlib
-import importlib.util
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -96,15 +94,29 @@ def with_line(lines: list[str], at: int, text: str) -> list[str]:
     return candidate
 
 
-class DerivedSentenceTest(unittest.TestCase):
-    def setUp(self):
+class ManuscriptCase(unittest.TestCase):
+    """A fixture book whose manuscript a case writes, and the command it is read by.
+
+    `figures.py` also exists in `audit/`, so the command is named by its directory rather
+    than by its basename: a basename lookup reaches the audit one first.
+    """
+
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
-        self.write("ch1-test.md", CHAPTER_ONE)
-        self.write("ch2-test.md", CHAPTER_TWO)
         _fixture.refresh_config(self.root)
+        # the book this process reads is a temporary directory the cleanup above removes
         self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
+
+    def script(self) -> str:
+        return _fixture.resolve_script("figures.py", "manuscript")
+
+    def run_script(self, *args: str) -> tuple[int, str]:
+        return _fixture.run_inproc(self.root, self.script(), *args)
+
+    def figures_module(self):
+        return _fixture.load_module(self.root, "figures", sub="manuscript")
 
     def write(self, name: str, text: str) -> None:
         path = os.path.join(self.root, "data", "manuscript", name)
@@ -116,11 +128,15 @@ class DerivedSentenceTest(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             return handle.read().split("\n")
 
+
+class DerivedSentenceTest(ManuscriptCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("ch1-test.md", CHAPTER_ONE)
+        self.write("ch2-test.md", CHAPTER_TWO)
+
     def run_derive(self, figure: str) -> tuple[int, str]:
-        # the script is named by its path: `figures.py` also exists in `audit/`, and a
-        # basename lookup would reach that one
-        script = os.path.join(_fixture.TOOLS_DIR, "manuscript", "figures.py")
-        return _fixture.run_inproc(self.root, script, "--derive", figure, "--json")
+        return self.run_script("--derive", figure, "--json")
 
     def derive(self, figure: str) -> dict:
         code, out = self.run_derive(figure)
@@ -176,17 +192,6 @@ class DerivedSentenceTest(unittest.TestCase):
         self.assertIn("声明行", payload["refusal"])
 
 
-def _figures_module():
-    """The manuscript command, loaded by its path: `audit/figures.py` has the same basename."""
-    path = os.path.join(_fixture.TOOLS_DIR, "manuscript", "figures.py")
-    spec = importlib.util.spec_from_file_location("manuscript_figures_under_test", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 CHAPTER_NO_FENCE = """# 第3章 测试章节
 
 ### 3.1 图注下面什么都没画
@@ -218,16 +223,12 @@ CHAPTER_DUPLICATE = """# 第4章 测试章节
 """
 
 
-class DraftPredicateTest(unittest.TestCase):
+class DraftPredicateTest(ManuscriptCase):
     """Each `if` that can say no: the predicates the drafts are judged by, called directly."""
 
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
-        _fixture.refresh_config(self.root)
-        self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
-        self.mod = _figures_module()
+    def setUp(self) -> None:
+        super().setUp()
+        self.mod = self.figures_module()
 
     def test_a_book_that_declares_no_policy_has_no_draft(self):
         with mock.patch.dict(self.mod._config.CAPTIONS, {}, clear=True):
@@ -311,27 +312,14 @@ class DraftPredicateTest(unittest.TestCase):
         self.assertIn("无从派生", buffer.getvalue())
 
 
-class CommandLineTest(unittest.TestCase):
+class CommandLineTest(ManuscriptCase):
     """The ways out of `main`: the usage refusal, the text report and the exit codes."""
 
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = _fixture.build_book(self.tmp.name)
+    def setUp(self) -> None:
+        super().setUp()
         self.write("ch1-test.md", CHAPTER_ONE)
         self.write("ch2-test.md", CHAPTER_TWO)
         self.write("ch3-test.md", CHAPTER_NO_FENCE)
-        _fixture.refresh_config(self.root)
-        self.addCleanup(_fixture.refresh_config, _fixture.BOOK_ROOT)
-
-    def write(self, name: str, text: str) -> None:
-        path = os.path.join(self.root, "data", "manuscript", name)
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write(text)
-
-    def run_script(self, *args: str) -> tuple[int, str]:
-        script = os.path.join(_fixture.TOOLS_DIR, "manuscript", "figures.py")
-        return _fixture.run_inproc(self.root, script, *args)
 
     def test_without_a_figure_the_command_prints_its_usage_and_exits_two(self):
         code, out = self.run_script()

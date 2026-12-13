@@ -449,17 +449,21 @@ FILES = {
 SUBDIRS = ("", "lib", "audit", "manuscript", "render", "ingest", "app", "core")
 
 
-def resolve_script(script: str) -> str:
+def resolve_script(script: str, sub: str | None = None) -> str:
     """Locate a delivery script by basename under bookwright/src/python.
 
     An absolute path is taken as it is: a case that copies a script elsewhere
     runs that copy, since the script resolves its own neighbours from
     ``__file__`` and the copy must not reach back into the repository.
+
+    `sub` names the one package directory to look in. Two scripts share a basename
+    (`figures.py` is in both `audit/` and `manuscript/`), and the first match wins, so a
+    case that means one of them has to say which.
     """
     if os.path.isabs(script):
         return script
-    for sub in SUBDIRS:
-        candidate = os.path.join(TOOLS_DIR, sub, script)
+    for name in (SUBDIRS if sub is None else (sub,)):
+        candidate = os.path.join(TOOLS_DIR, name, script)
         if os.path.isfile(candidate):
             return candidate
     raise FileNotFoundError(f"script not found: {script}")
@@ -726,8 +730,12 @@ def _restore_config(previous) -> None:
         pass
 
 
-def load_module(root: str, name: str):
-    """Import (or re-import) a delivery module with BOOK_ROOT pointed at root."""
+def load_module(root: str, name: str, sub: str | None = None):
+    """Import (or re-import) a delivery module with BOOK_ROOT pointed at root.
+
+    `sub` is `resolve_script`'s: the directory the module has to come from, for the
+    basename two scripts share.
+    """
     ensure_tools_path()
     previous_root = os.environ.get("BOOK_ROOT")
     previous_log = os.environ.get("BOOK_LOG_DIR")
@@ -735,7 +743,7 @@ def load_module(root: str, name: str):
     refresh_config(root)
     try:
         sys.modules.pop(name, None)
-        module_path = resolve_script(name + ".py")
+        module_path = resolve_script(name + ".py", sub)
         spec = importlib.util.spec_from_file_location(name, module_path)
         if spec is None or spec.loader is None:  # pragma: no cover - unreadable file
             raise ImportError(f"cannot load {name} from {module_path}")
