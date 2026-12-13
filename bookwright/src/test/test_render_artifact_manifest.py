@@ -65,7 +65,19 @@ class ProblemsTest(unittest.TestCase):
         ):
             self.assertEqual(self.mod.problems(), [])
 
+    def test_a_record_that_outlived_a_cleared_dist_reports_nothing(self):
+        """The record lives in the state directory: clearing `dist/` leaves nothing to judge."""
+        self.mod.write()
+        path = self.mod.manifest_path()
+        self.assertTrue(os.path.isfile(path))
+        self.assertNotIn(os.path.join(self.root, "dist"), path)
+        self.assertEqual(self.mod.problems(), [])
+
     def test_a_record_from_other_text_is_reported(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
         path = os.path.join(self.tmp.name, "artifacts.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(
@@ -82,6 +94,10 @@ class ProblemsTest(unittest.TestCase):
         self.assertIn("另一版正文", found[0])
 
     def test_a_record_of_this_text_reports_nothing(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
         path = os.path.join(self.tmp.name, "artifacts.json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(
@@ -189,6 +205,8 @@ class EdgeTest(unittest.TestCase):
     def test_a_recorded_artifact_that_is_gone_is_named(self):
         dist = os.path.join(self.root, "dist")
         os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
         with open(self.path, "w", encoding="utf-8") as handle:
             json.dump(
                 {
@@ -204,6 +222,10 @@ class EdgeTest(unittest.TestCase):
         self.assertIn("dist/ 里没有", found[0])
 
     def test_an_unreadable_record_asks_for_a_new_delivery(self):
+        dist = os.path.join(self.root, "dist")
+        os.makedirs(dist, exist_ok=True)
+        with open(os.path.join(dist, "test-book.md"), "w", encoding="utf-8") as handle:
+            handle.write("# chapter\n")
         with open(self.path, "w", encoding="utf-8") as handle:
             handle.write("{not json")
         with mock.patch.object(self.mod, "manifest_path", return_value=self.path):
