@@ -109,7 +109,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "library": [
         ("1", OPEN_PREFIX + BOOKS_SCREEN, "切换书籍"),
         ("2", NEW_BOOK_ACTION, "新增书籍"),
-        ("3", OPEN_PREFIX + SNAPSHOTS_SCREEN, "快照：列 / 建 / 删 / 比对"),
+        ("3", OPEN_PREFIX + SNAPSHOTS_SCREEN, "快照管理"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     # 这一屏判「这本书」，不判工具链：工具链自己的健康度由 scripts/check-*.sh 与交付
