@@ -256,6 +256,40 @@ class StyleSchemaTemplateAndLimitTest(unittest.TestCase):
         )
 
 
+class ThresholdFallbackCase(unittest.TestCase):
+    """A reader's fallback number is a second copy of the packaged default."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = tempfile.mkdtemp(dir=self.tmp.name)
+        self.mod = _fixture.load_module(_fixture.build_book(self.tmp.name), "style_schema")
+        patcher = mock.patch.object(self.mod._config, "TOOLCHAIN_ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def reader(self, body: str) -> None:
+        where = os.path.join(self.root, "src", "python", "audit")
+        os.makedirs(where, exist_ok=True)
+        with open(os.path.join(where, "reader.py"), "w", encoding="utf-8") as fh:
+            fh.write(body)
+
+    def test_a_fallback_that_matches_the_packaged_default_passes(self):
+        self.reader('x = int(_config.THRESHOLDS.get("index_total_min", 120))\n')
+        self.assertEqual(self.mod._check_threshold_fallbacks({}), [])
+
+    def test_a_fallback_that_drifted_is_named_with_both_numbers(self):
+        self.reader('x = int(_config.THRESHOLDS.get("index_total_min", 300))\n')
+        problems = self.mod._check_threshold_fallbacks({})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("index_total_min", problems[0])
+        self.assertIn("120", problems[0])
+
+    def test_a_key_the_packaged_defaults_never_carry_is_the_code_s_own_scale(self):
+        self.reader('x = int(_config.THRESHOLDS.get("structural_scale", 80))\n')
+        self.assertEqual(self.mod._check_threshold_fallbacks({}), [])
+
+
 class ExerciseFloorCase(unittest.TestCase):
     """The skeleton may not promise fewer exercises than the gates judge."""
 
