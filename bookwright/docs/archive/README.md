@@ -17,7 +17,13 @@ v0.1/
 ```
 
 前三份由 `core/docs_archive.py` 迁出，迁移是机械动作、可重复执行、幂等；**哪些迭代算完成
-由人指定**（`--topic`），脚本不替你判断。第四类目录只放 `design.md`、`plan.md`、`README.md`；
+由人指定**（`--topic`），脚本不替你判断。
+
+**归档口径：归档跟着台账走。** 一个 `plan-N`／`rf-N` 结项时，三样东西同一次迁出——它所在的
+迭代目录、它在台账里那一行、以及变更日志里点名叫它的条目。所以主文档永远只剩**还在办**的东西：
+`plan.md` 的「已完成」表、`review-findings.md` 的「已修复」表、`changelog.md` 的当前段，空着就说明
+没有未归档的收尾工作。反过来说，只迁目录而把行留在主文档里，等于让主文档同时承载两种状态——
+这正是这条口径要消掉的歧义。第四类目录只放 `design.md`、`plan.md`、`README.md`；
 版本目录顶层除三份台账外，还允许随它们一起归档的历史快照（`.md`），其余文件视为多余。
 
 ## 规则
@@ -33,10 +39,19 @@ v0.1/
 ## 用法
 
 ```bash
-python bookwright/src/python/core/docs_archive.py --version 0.1 --dry-run          # 先看动作（整版）
-python bookwright/src/python/core/docs_archive.py --version 0.1 --topic <迭代目录>  # 再执行
-python bookwright/src/python/core/docs_archive.py --topic <迭代目录> --dry-run      # 开发中：只迁迭代目录
+# 开发中：迁一个已完成的迭代，台账行与变更条目一起走（编号从该目录自己的文档里收集）
+python bookwright/src/python/core/docs_archive.py --topic <迭代目录> --dry-run
 python bookwright/src/python/core/docs_archive.py --topic <迭代目录>
+
+# 目录外的收尾：点名要迁哪几行（可重复）
+python bookwright/src/python/core/docs_archive.py --topic <迭代目录> --item rf-385 --item rf-386
+
+# 只迁目录，台账与变更日志一个字不动（目录里没有可搬的编号时才用）
+python bookwright/src/python/core/docs_archive.py --topic <迭代目录> --no-ledger
+
+# 整版归档：三份台账的整段一起迁出（发布时用）
+python bookwright/src/python/core/docs_archive.py --version 0.1 --dry-run
+python bookwright/src/python/core/docs_archive.py --version 0.1 --topic <迭代目录>
 ```
 
 两种形状：**只给 `--topic`** 是开发中的日常——迭代目录迁进当前版本目录（`0.9-dev` →
