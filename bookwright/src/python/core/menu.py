@@ -46,7 +46,9 @@ SNAPSHOT_EMPTY_TRASH_ACTION = "@snapshot-empty-trash"
 # position, and a fixed digit would collide with one of them once the list is long.
 SNAPSHOT_TRASH_ROW = "t"
 # Delete applies to the row under the cursor, so it needs no key of its own per row.
-SNAPSHOT_DELETE_KEY = "d"
+# `x` rather than `d`: the creation rows below take M/D/B (manuscript / dist / both), and
+# one key cannot both freeze an artifact snapshot and delete the row under the cursor.
+SNAPSHOT_DELETE_KEY = "x"
 
 # Which kind of snapshot each creation row freezes, and the action table's name for it.
 # The page-visible kind and the CLI action read one map, so the two cannot drift.
@@ -72,6 +74,9 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "q": "0",
     },
     "library": {"s": "1", "n": "2"},
+    # The three ways to freeze one, by the letter of what they freeze: the rows are
+    # numbered by position as the list grows, so the letters are what stays addressable.
+    SNAPSHOTS_SCREEN: {"m": "1", "d": "2", "b": "3"},
 }
 
 
@@ -117,7 +122,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "quality": [
         ("1", "content-audit", "内容自查（图号顺序 / 图注与图源 / 未被引用）"),
         ("2", "content-check", "内容门禁（本书 content 类全量，用当前合并稿）"),
-        ("3", "artifact-check", "产物判据（已生成的 PDF / EPUB / 印刷版）"),
+        ("3", "artifact-check", "核对现成产物：PDF/EPUB 还对得上当前正文吗（不重建）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [

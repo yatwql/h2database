@@ -30,9 +30,11 @@ def snapshot_label(record: dict) -> str:
 def snapshot_rows() -> list[tuple[str, str, str]]:
     """The snapshot screen: three ways to freeze one, then the ones this book has.
 
-    A row is one request, so every snapshot carries its compare row (Enter) and the `d`
-    key deletes the row under the cursor; numbering the rows is what makes the list
-    addressable by key at all, which a bare selection does not.
+    A row is one request, so every snapshot carries its compare row (Enter) and `x` moves
+    the row under the cursor into the trash; numbering the rows is what makes the list
+    addressable by key at all, which a bare selection does not. The three creation rows
+    also answer to M / D / B (`menu.LETTER_ALIASES`): the list renumbers itself as
+    snapshots come and go, the kind of snapshot wanted does not.
     """
     rows = [
         ("1", menu.SNAPSHOT_CREATE_PREFIX + "manuscript", "建立快照：只冻结手稿"),

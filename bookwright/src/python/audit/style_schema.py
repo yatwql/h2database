@@ -251,9 +251,11 @@ def _check_templates(style: dict) -> list[str]:
 
 
 def _check_limits(style: dict) -> list[str]:
-    """Per-kind file budgets."""
+    """Per-kind file budgets. A `_note` explains the table, it is not a budget."""
     problems: list[str] = []
     for kind, values in (style.get("limits") or {}).items():
+        if kind.startswith("_"):
+            continue
         if not isinstance(values, dict) or "limit" not in values:
             problems.append(f"[limits].{kind} needs limit/warn")
     return problems

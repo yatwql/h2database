@@ -9,6 +9,16 @@
 
 ## [0.9-dev]
 
+## [0.9-dev]
+
+- **长句比只留一处判据，并且真的会跑**（`rf-382`）：`prose.chapter_long_ratio_max`（全局 64%）与逐章记录值（`baselines/prose_chapters.json`）判同一件事，而松的那个说了算——实测最差章 23.2%，上限要到 2.8 倍才响；两个执行点又都不在 `make.py` 的步骤表里（记分板只读 `composite`、不看退出码），于是 ch3 的长句比从记录 14.7% 漂到 14.9% 也没人知道。上限删掉（三处：`style.json`、`lib/_defaults/style.json`、`config-schema.json`），`prose_quality.py` 新增 `--ratchet` 只判逐章记录，`make.py` 的 verify 组新增 `prose_ratchet` 步；综合分仍归记分板。ch3 的一处长句用 `manuscript/split_long.py` 切开，比值 14.6%（≤ 记录 14.7%）。
+
+- **内容体积的下限只认配置**（`rf-383`）：门禁用 `base.json [toolchain] content_floor_ratio`，界面读数却读基线文件里的同一份快照，两边可以静默分叉；同块的 `page_ratio`/`size_ratio` 记了从没被读回。现在 `_volume.py` 与 `content_volume.compare()` 都读配置，两条写基线的路径不再落 `thresholds`，旧基线里的这个块按遗留忽略。
+
+- **`book.toml` 两段注释改成实际规则**（`rf-384`）：`[chapters.packages]` 不再声称「每个源包恰好一章」——只描述被分析的包，匹配是精确包名、不向前缀继承（所以 `org.h2.store` 归第 10 章、`org.h2.store.fs` 归第 9 章互不牵扯）；`[quality] chapter_lines` 不再写死实测区间，指到 `book_quality` 的运行打印。`style.json` 的 `thresholds`/`limits` 各加一句 `_note` 说明这些数是本书尺度、打包默认在 `lib/_defaults/`。
+
+- **快照屏的三种建法各有字母**：`7 › 3` 那一屏里 1/2/3 同时吃 `M`（只冻结手稿）／`D`（只冻结产物）／`B`（成对），行上直接显示成 `1/M`；列表会随快照增删重新编号，字母不会。`d` 原来是「把光标那一行移进回收站」，与本行的 `D` 撞车，删除改到 `x`（与回收站屏的清空键同一套肌肉记忆），提示行跟着改。
+
 - **文档漂移判据补齐两处看得见的空洞**（`rf-380`、`rf-381`）：`doc_drift` 比的是管理目录里的文件集合与测试套件的文件名，比不到「`folder.md` 自己写的用例总数」与「`src/python/` 的模块有没有行」——实测前者写着 244／9 而实际 294／8，后者有 17 个模块（`audit/placeholders.py`、`lib/_mdfigures.py`、`manuscript/rewrite.py` 等）没有行。新增 `SUITE_COUNT` 与 `MODULE_MAP` 两条判据（`audit/doc_registry.py`，由 `doc_drift` 汇总）：总数与实测不符即判红并同时点名两侧（没有总数不判），每个模块必须在文件夹地图里被点名（裸名或带目录前缀都算）。`folder.md` 的 17 行已补，总数改为 294／8。
 
 - **格式 churn 的判据改成按语法判**（`rf-378`）：`scripts/check-churn.sh` 原来只认 `git diff -w` 前后同一路径——一次格式化同时会把单引号改成双引号、把实参拆行，`-w` 仍报这处差异，于是这类 churn 一个都点不出来。新增 `lib/_churn.py`：`.py` 在空白判据之外再问一句「两版语法树是否逐字相等」（`ast.dump`），相等就是格式化、没有人做过决定；Markdown 仍走空白判据。判据从 `check_runner.py` 抽出（该文件由 1000 行、正好等于 `style.json [limits] sources` 上限回到 979 行）。抽出后当场在工作区点名了 8 个 AST 等价文件，已按 `git checkout --` 复原。

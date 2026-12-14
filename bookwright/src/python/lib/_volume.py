@@ -60,7 +60,9 @@ def headroom() -> dict | None:
     except (OSError, ValueError):
         return None
     total = (payload.get("manuscript") or {}).get("total") or {}
-    floor_ratio = float((payload.get("thresholds") or {}).get("floor_ratio", 0.95))
+    # The floor the gate will judge with, not the one recorded beside the counts: the
+    # header answers "how far can I cut before it fails", and that is today's policy.
+    floor_ratio = float(_config.THRESHOLDS.get("content_floor_ratio", 0.95))
     base_lines = int(total.get("lines") or 0)
     if not base_lines:
         return None

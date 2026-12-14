@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from lib import _baseline, _config, _errors, _fsutil, _mdutil, _num, _sentences
+from lib import _baseline, _config, _errors, _fsutil, _mdutil, _sentences
 
 # What this gate reads, for `audit/judgement_map.py`: 句子按合并后的段落读（折行不动读数），行数类指标仍按物理行.
 READS = {
@@ -254,10 +254,11 @@ BASELINE = "prose_chapters"  # base.json [baselines]; one long-sentence ratio pe
 def chapter_ratchet(report: dict, *, update: bool = False) -> list[str]:
     """Chapters that read longer than their own record; `--update-baseline` records.
 
-    A single cap for every chapter hides the one that is worst: at 20% the appendix and
-    chapter 1-2 fail together with chapters a point over. Recording each chapter's ratio
-    makes the worst one visible and keeps the rest from drifting back up, so the number
-    only ever moves down — the same ratchet the other readings use.
+    A single cap for every chapter used to sit above this table. It could not decide
+    anything — at 64% the worst chapter (23%) would have had to triple before it fired,
+    while the same reading called a book bad at 31% — and two numbers for one question
+    means the looser one answers. The record per chapter is the judgment: it moves only
+    down, and it is the number the book agreed to.
     """
     current = {
         name: row["long_sentence_ratio"]
@@ -341,9 +342,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--warn-only", action="store_true")
     parser.add_argument("--update-baseline", action="store_true")
+    parser.add_argument(
+        "--ratchet",
+        action="store_true",
+        help="judge only the per-chapter record and stop; the step the gates run",
+    )
     args = parser.parse_args(argv)
 
     report = measure()
+    if args.ratchet:
+        # A gate step reads nothing but the ratchet: the composite is an editorial
+        # scoreboard (the scorecard reads it), while this is the reading that catches
+        # one chapter getting harder to read while the book average stands still.
+        drops = chapter_ratchet(report, update=args.update_baseline)
+        for line in drops:
+            print(f"  FAIL {line}")
+        note_unrecorded(report)
+        if drops:
+            print("\n记录只许降：把这一章的长句切开，或按评审重记（--update-baseline）。")
+            return 1
+        print("✅ 逐章长句比未超记录值")
+        return 0
     composite, dims = score(report)
     try:
         target = float(_config.STYLE_POLICY.get("prose", {}).get("min_composite", 80))
@@ -379,27 +398,22 @@ def main(argv: list[str] | None = None) -> int:
         chapter_ratchet(report, update=True)
     else:
         note_drift(report)
-    cap = _num.as_float(_config.STYLE_POLICY.get("prose", {}).get("chapter_long_ratio_max"), 20)
     per_file = report.get("per_file") or {}
-    over = sorted(
-        (name, row.get("long_sentence_ratio", 0.0))
-        for name, row in per_file.items()
-        if row.get("long_sentence_ratio", 0.0) > cap
-    )
-    print(f"\n逐章长句比（上限 {cap:g}%）：")
+    recorded = recorded_ratios()
+    print("\n逐章长句比（记录值，只许降）：")
     for name, row in sorted(
         per_file.items(), key=lambda kv: -kv[1].get("long_sentence_ratio", 0.0)
     ):
-        mark = "FAIL" if row["long_sentence_ratio"] > cap else "  ok"
-        print(f"  {mark} {name:<34} {row['long_sentence_ratio']:>5.1f}%")
+        value = row.get("long_sentence_ratio", 0.0)
+        was = recorded.get(name)
+        mark = "FAIL" if was is not None and value > float(was) else "  ok"
+        shown = f"记录 {float(was):g}%" if was is not None else "未记录"
+        print(f"  {mark} {name:<34} {value:>5.1f}%  {shown}")
     drops = chapter_ratchet(report)
     for line in drops:
         print(f"  FAIL {line}")
     note_unrecorded(report)
     if drops and not args.warn_only:
-        return 1
-    if over and not args.warn_only:
-        print(f"\n{len(over)} 章超过长句比上限：{', '.join(name for name, _ in over)}")
         return 1
     if composite < target and not args.warn_only:
         print(f"\n未达目标（{composite} < {target}）")

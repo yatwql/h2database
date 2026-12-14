@@ -250,6 +250,9 @@ STEPS: list[Step] = [
     ("editorial", "audit/editorial.py", (), "verify"),
     ("source_refs", "audit/source_refs.py", (), "verify"),
     ("readability", "audit/readability.py", (), "verify"),
+    # Only the ratchet: the composite is an editorial scoreboard the scorecard reads,
+    # while a chapter drifting back toward harder reading is a gate's business.
+    ("prose_ratchet", "audit/prose_quality.py", ("--ratchet",), "verify"),
     ("style", "audit/style.py", (), "verify"),
     ("style_rules", "audit/style_rules.py", (), "verify"),
     ("content_depth", "audit/content_depth.py", (), "verify"),
@@ -290,7 +293,7 @@ CATEGORIES: dict[str, str] = {
         "content_contract,figure_assets,asset_orphans,align_boxes,fence_ids,figure_facts,figure_wide,stability,audit_links,audit_ascii,audit_smart,captions,placeholders,audit_figures,"
         "crossrefs,audit_exercises,figure_clusters,audit_index_xrefs,balance_check,claims,"
         "evidence,code_density,comprehension,editorial,source_refs,readability,style,style_rules,"
-        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale"
+        "content_depth,structure,unfenced_samples,content_volume,pdf_part_scale,prose_ratchet"
     ),
     # artifact judges what a delivery produced; deliver builds it. A content check in the
     # menu wants the first without paying for the second.
