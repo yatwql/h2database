@@ -990,7 +990,7 @@ mvstore 包是不认识 SQL 的键值引擎：`MVMap` 是它交给上层的全�
 关键类表第一行 `MVStore.java` 的入口是一个静态工厂。打开文件与打开内存库走同一条路：
 
 ```java
-// MVStore.java:534-545
+// MVStore.java:542-553
     /**
      * Open a store in exclusive mode. For a file-based store, the parent
      * directory must already exist.

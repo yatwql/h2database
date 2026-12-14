@@ -102,10 +102,10 @@ MVStore 的关键设计决策是：**使用 `ReentrantLock`（名为 `storeLock`
 它确保长时间运行的后台操作不会饥饿前台线程。
 
 ```java
-// MVStore.java:163
+// MVStore.java:168
 private final ReentrantLock storeLock = new ReentrantLock(true);
 
-// MVStore.java:169-169
+// MVStore.java:174
 private final AtomicBoolean storeOperationInProgress = new AtomicBoolean();
 ```
 
@@ -1610,10 +1610,10 @@ MVStore 的检查点机制比传统数据库简单得多。它将内存中的脏
 
 ```
 
-`MVStore.java` 第 1419-1425 行决定了是否需要自动保存：
+`MVStore.java` 第 1427-1433 行决定了是否需要自动保存：
 
 ```java
-// MVStore.java:1419-1425
+// MVStore.java:1427-1433
     private boolean requireStore() {
         return 3 * unsavedMemory > 4 * autoCommitMemory;
     }
@@ -2770,7 +2770,7 @@ MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示
 文件级加密用的 XTS-AES 加密即 XTS 模式：存储加密的标准模式（IEEE 1619）。它将数据划分为固定大小的块。每个块使用不同的 tweak key 加密，从而支持随机访问解密，而无需解密整个文件。
 
 ```java
-// MVStore.java:288-303
+// MVStore.java:296-311
 char[] encryptionKey = (char[]) config.remove("encryptionKey");
     // ...
 try {

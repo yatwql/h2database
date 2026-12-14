@@ -761,7 +761,7 @@ private final ReentrantLock storeLock = new ReentrantLock(true);
 
 ```text
 <!-- 围栏 ch4-5:4-20 -->
-<!-- 源：org/h2/mvstore/MVStore.java:188-190 -->
+<!-- 示意：文件、Chunk、页三层的字段指向关系；按 MVStore 与 Chunk 的字段组织绘制，不落在单一类型的一段 -->
 ┌────────────────────────────────────────────────────────────┐
 │                       MVStore                              │
 │                     AutoCloseable                          │
