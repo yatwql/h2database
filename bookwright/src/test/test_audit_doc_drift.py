@@ -30,6 +30,7 @@ class DocDriftTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = _fixture.build_book(self.tmp.name)
         self.drift = _fixture.load_module(self.root, "doc_drift")
+        self.registry = _fixture.load_module(self.root, "doc_registry")
         self.real_root = BOOK_ROOT
 
     def doc(self, text: str) -> str:
@@ -181,6 +182,70 @@ class DocDriftTest(unittest.TestCase):
         directory = self.management_dir(folder="  folder.md   # 树\n  gone.md     # 已删\n")
         details = [f["detail"] for f in self.drift.check_managements(directory)]
         self.assertTrue(any("gone.md" in d for d in details))
+
+    # -- suite totals -------------------------------------------------
+    def suite_tree(self, stated: str, modules: int, fixtures: int) -> str:
+        base = os.path.join(self.tmp.name, "src", "test")
+        os.makedirs(base, exist_ok=True)
+        for index in range(modules):
+            open(os.path.join(base, f"test_m{index}.py"), "w", encoding="utf-8").close()
+        for index in range(fixtures):
+            open(os.path.join(base, f"_fix{index}.py"), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write(stated + "\n")
+        return base
+
+    def check_counts(self, base: str):
+        with mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")):
+            return self.registry.check_suite_counts(base)
+
+    def test_a_matching_suite_total_passes(self):
+        base = self.suite_tree("共 3 个测试模块、2 个夹具/工具模块。", 3, 2)
+        self.assertEqual(self.check_counts(base), [])
+
+    def test_a_stale_suite_total_names_both_numbers(self):
+        base = self.suite_tree("共 1 个测试模块、9 个夹具/工具模块。", 3, 2)
+        details = [f["detail"] for f in self.check_counts(base)]
+        self.assertEqual(len(details), 2, details)
+        self.assertTrue(any("写 1 个，实测 3 个" in d for d in details), details)
+        self.assertTrue(any("写 9 个，实测 2 个" in d for d in details), details)
+
+    def test_a_document_without_a_total_is_not_a_finding(self):
+        base = self.suite_tree("# 2.3 src/test", 3, 2)
+        self.assertEqual(self.check_counts(base), [])
+
+    def test_a_module_the_map_never_names_is_reported(self):
+        base = os.path.join(self.tmp.name, "src", "python", "lib")
+        os.makedirs(base, exist_ok=True)
+        for name in ("_mapped.py", "_forgot.py"):
+            open(os.path.join(base, name), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write("| `_mapped.py` | one |\n")
+        with (
+            mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")),
+            mock.patch.object(self.registry._config, "TOOLCHAIN_ROOT", self.tmp.name),
+        ):
+            details = [f["detail"] for f in self.registry.check_module_map()]
+        self.assertEqual(len(details), 1, details)
+        self.assertIn("_forgot.py", details[0])
+
+    def test_a_row_that_names_the_directory_registers_the_module(self):
+        base = os.path.join(self.tmp.name, "src", "python", "manuscript")
+        os.makedirs(base, exist_ok=True)
+        open(os.path.join(base, "wrap_lines.py"), "w", encoding="utf-8").close()
+        docs = os.path.join(self.tmp.name, "docs", "managements")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "folder.md"), "w", encoding="utf-8") as fh:
+            fh.write("| `manuscript/wrap_lines.py` | one |\n")
+        with (
+            mock.patch.object(self.registry._config, "DOCS_DIR", os.path.join(self.tmp.name, "docs")),
+            mock.patch.object(self.registry._config, "TOOLCHAIN_ROOT", self.tmp.name),
+        ):
+            self.assertEqual(self.registry.check_module_map(), [])
 
     # -- numbering ----------------------------------------------------
     def test_a_stale_next_number_is_reported(self):
