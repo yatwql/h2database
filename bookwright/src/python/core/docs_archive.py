@@ -487,6 +487,32 @@ def _move_ledgers(plan: ArchivePlan) -> None:
 # ---- cli -------------------------------------------------------------------
 
 
+def _topic_items(docs: str, topics: list[str]) -> set[str]:
+    """The ids each finished iteration's own documents name."""
+    items: set[str] = set()
+    for topic in topics:
+        folder = os.path.join(docs, "plan", topic)
+        if not os.path.isdir(folder):
+            continue
+        items |= collect_items([os.path.join(folder, name) for name in sorted(os.listdir(folder))])
+    return items
+
+
+def _plan_for(args, docs: str, today: str) -> ArchivePlan:
+    """The one place that decides which ledger rows travel with the topics."""
+    version = args.version or current_version()
+    rows = not args.version and not args.no_ledger
+    items = set(args.item) | (_topic_items(docs, args.topic) if rows else set())
+    return build_plan(
+        version,
+        docs,
+        args.topic,
+        today,
+        cut_ledgers=bool(args.version) and not args.no_ledger,
+        items=items if rows else set(),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     _fsutil.pin_stdout_utf8()
     parser = argparse.ArgumentParser(description="把台账与完成的迭代设计移入 docs/archive")
@@ -518,24 +544,7 @@ def main(argv: list[str] | None = None) -> int:
     docs = args.docs or _config.DOCS_DIR
     today = args.date or datetime.date.today().isoformat()
     try:
-        version = args.version or current_version()
-        items = set(args.item)
-        if args.topic and not args.no_ledger and not args.version:
-            for topic in args.topic:
-                folder = os.path.join(docs, "plan", topic)
-                items |= collect_items(
-                    [os.path.join(folder, name) for name in sorted(os.listdir(folder))]
-                    if os.path.isdir(folder)
-                    else []
-                )
-        plan = build_plan(
-            version,
-            docs,
-            args.topic,
-            today,
-            cut_ledgers=bool(args.version) and not args.no_ledger,
-            items=set() if args.version or args.no_ledger else items,
-        )
+        plan = _plan_for(args, docs, today)
     except ArchiveError as exc:
         print(f"error: {exc}")
         return 2
