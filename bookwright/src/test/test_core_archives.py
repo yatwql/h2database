@@ -92,6 +92,46 @@ class DeleteTest(unittest.TestCase):
         self.assertIn("日期", str(caught.exception))
 
 
+class TrashTest(unittest.TestCase):
+    """A deleted copy waits in `.trash`; restoring puts it back on its own date."""
+
+    def setUp(self):
+        self.archives = _import()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.slug = _book_tree(self.tmp.name, {"2026-12-01": {"manuscript": 1}})
+        for name, value in (("root", self.slug), ("trash_root", os.path.join(self.slug, ".trash"))):
+            patcher = mock.patch.object(self.archives._archive, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_deleted_copy_shows_up_in_the_trash_list(self):
+        self.archives.delete("2026-12-01")
+        records = self.archives.trash()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["date"], "2026-12-01")
+
+    def test_restoring_puts_it_back_under_its_date(self):
+        entry = os.path.basename(self.archives.delete("2026-12-01")["moved_to"])
+        record = self.archives.restore(entry)
+        self.assertEqual(record["date"], "2026-12-01")
+        self.assertTrue(os.path.isdir(os.path.join(self.slug, "2026-12-01")))
+        self.assertEqual(self.archives.trash(), [])
+
+    def test_restoring_over_a_date_that_is_there_again_is_refused(self):
+        entry = os.path.basename(self.archives.delete("2026-12-01")["moved_to"])
+        _book_tree(self.tmp.name, {"2026-12-01": {"dist": 1}})
+        with self.assertRaises(self.archives.ArchiveError):
+            self.archives.restore(entry)
+
+    def test_emptying_is_the_one_step_that_removes_for_good(self):
+        self.archives.delete("2026-12-01")
+        gone = self.archives.empty_trash()
+        self.assertEqual(len(gone), 1)
+        self.assertEqual(self.archives.trash(), [])
+        self.assertFalse(os.path.isdir(os.path.join(self.slug, ".trash", gone[0])))
+
+
 def _import():
     return __import__("core.archives", fromlist=["x"])
 
