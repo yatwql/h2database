@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -294,6 +295,25 @@ class SnapshotScreenTest(unittest.TestCase):
         # 按下去就有答复：进度行先出，报告出来之后才开查看器
         self.assertIn("正在比对", out)
         self.assertIn("用时", out)
+
+    def test_the_viewer_shows_the_saved_report_not_the_summary(self):
+        """报告文件在时看报告：页数、密度、字体那几节只在报告里。"""
+        with tempfile.TemporaryDirectory() as folder:
+            report = os.path.join(folder, "compare.md")
+            with open(report, "w", encoding="utf-8") as fh:
+                fh.write("# 质量比对报告\n\n| 页数 | 955 | 990 |\n")
+            detail = {"label": "june", "sides": ("manuscript",), "code": 0,
+                      "text": "控制台摘要\n", "report": report}
+            opened: list[str] = []
+            with (
+                mock.patch.object(self.tui.actions, "snapshot_compare_detail", return_value=detail),
+                mock.patch.object(self.tui, "viewer", side_effect=lambda text, title="": opened.append(text)),
+            ):
+                status = self.tui.compare_snapshot("june")
+        self.assertIn("# 质量比对报告", opened[0])
+        self.assertIn("页数", opened[0])
+        self.assertNotIn("控制台摘要", opened[0])
+        self.assertIn("报告已保存", status)
 
     def test_a_refused_comparison_shows_the_refusal_and_no_viewer(self):
         detail = {"label": "x", "sides": (), "code": 2, "text": "error: 没有可比的读数\n", "report": ""}
