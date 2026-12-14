@@ -33,8 +33,7 @@
 
 <!-- generated:invariants -->
 
-`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、
-注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行。不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+`org.h2.value`、`org.h2.result` 2 个包共 18 条不变量（`assert` 8 条、注释 10 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/value/Value.java:1996` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
 
 | 类型 | 内容 | 源码坐标 |
 | --- | --- | --- |

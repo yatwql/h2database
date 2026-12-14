@@ -11,11 +11,33 @@
 
 H2 Database 的 MVStore 引擎实现了多层次的并发控制机制：表级锁、行级 MVCC、CAS 无锁读和文件级锁。共同构成了完整的并发控制体系。
 
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.util` | 49 | 14,471 | Internal utility classes. |
+| `org.h2.store` | 18 | 2,723 | Storage abstractions and helper classes. |
+<!-- /generated -->
+
 ## 10.1 MVTable 表级锁
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java`
 
 `MVTable` 是 MVStore 存储模式下的表实现。它提供了表级的共享锁（读锁）和排他锁（写锁）机制。该类在模块层面的职责与字段布局详见第4章《核心模块深度解读》4.6 节。
+
+<!-- generated:dep-detail -->
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.util` | `org.h2` | 89 |
+| `org.h2.util` | `org.h2.util.DateTimeTemplate` | 16 |
+| `org.h2.util` | `org.h2.store` | 5 |
+| `org.h2.store` | `org.h2` | 59 |
+| `org.h2.store` | `org.h2.util` | 1 |
+| `org.h2.store` | `org.h2.store.fs` | 1 |
+<!-- /generated -->
 
 ### 10.1.1 锁状态字段
 
@@ -291,6 +313,34 @@ unlock() 先还清自己那一份，再问「还有人在等吗」
 ```
 
 解锁时如果还有等待者，调用 `notifyAll()` 唤醒所有等待线程，而不是 `notify()`，因为可能同时有读锁和写锁等待者需要竞争。
+
+<!-- generated:paths -->
+
+本章主责包中，从公开方法出发能沿本仓代码走通的调用链 219 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
+| --- | --- | --- | --- |
+| `load` · `org/h2/store/FileLock.java:256` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 3 | `org/h2/store/fs/FilePath.java:76` |
+| `copyFiles` · `org/h2/util/IOUtils.java:452` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `deleteFile` · `org/h2/util/TempFileDeleter.java:53` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `getMillis` · `org/h2/util/LegacyDateTimeUtils.java:218` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
+| `getTimeZoneOffsetMillis` · `org/h2/util/LegacyDateTimeUtils.java:235` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
+| `loadProperties` · `org/h2/util/SortedProperties.java:92` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `parseTimestamp` · `org/h2/util/DateTimeUtils.java:307` | 静态解析中断于 `ZoneId.systemDefault` | 2 | — |
+| `store` · `org/h2/util/SortedProperties.java:110` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `valueToPeriod` · `org/h2/util/JSR310Utils.java:194` | `ValueInteger.get` · `org/h2/value/ValueInteger.java:62` | 2 | `org/h2/value/ValueInteger.java:62` |
+| `getDir` · `org/h2/store/FileLister.java:71` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `log` · `org/h2/store/RecoverTester.java:58` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `openFile` · `org/h2/store/FileStore.java:464` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `run` · `org/h2/store/FileLock.java:477` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `save` · `org/h2/store/FileLock.java:178` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `tryUnlockDatabase` · `org/h2/store/FileLister.java:28` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `unlock` · `org/h2/store/FileLock.java:121` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 2 | `org/h2/store/fs/FilePath.java:76` |
+| `addFile` · `org/h2/util/TempFileDeleter.java:33` | `IOUtils.trace` · `org/h2/util/IOUtils.java:432` | 1 | `org/h2/util/IOUtils.java:432` |
+| `call` · `org/h2/util/SourceCompiler.java:396` | 静态解析中断于 `Math.min` | 1 | — |
+| `createSocket` · `org/h2/util/NetUtils.java:115` | 静态解析中断于 `SSLSocketFactory.getDefault` | 1 | — |
+| `currentTimestamp` · `org/h2/util/DateTimeUtils.java:132` | 静态解析中断于 `Value.cache` | 1 | — |
+<!-- /generated -->
 
 ### 10.1.6 调试支持
 
@@ -676,6 +726,16 @@ MVTable 支持锁升级。同一个 session 可以从共享锁升级为排他锁
 记录某个键在某一版本上的值与提交状态。快照隔离（Snapshot Isolation——事务开始时的数据快照作为整个事务期间的一致读视图，
 写入时采用 first-committer-wins 策略解决冲突）。版本链在 `MVStore` 内的持久化形态（undo log 的写入与提交时的一次性落盘）详见第9章《持久化引擎深度解析》9.4 节。
 
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `StringUtils` | 1,415 | 55 | A few String-related utility functions. |
+| `DateTimeUtils` | 1,171 | 42 | This utility class contains time conversion functions. |
+| `DateTimeTemplate` | 859 | 5 | Date-time template. |
+| `IntervalUtils` | 857 | 12 | This utility class contains interval conversion functions. |
+<!-- /generated -->
+
 ### 10.2.1 VersionedValue 结构
 
 **图 10-7: 拆解 VersionedValue 的 operationId 位域**
@@ -760,6 +820,17 @@ VersionedValue<V>:
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:types-2 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `FileLock` | 514 | 8 | The file lock is used to lock a database so that only one process can write to it. |
+| `FileStore` | 513 | 22 | This class is an abstraction of a random access file. |
+| `Data` | 220 | 13 | This class represents a byte buffer that contains persistent data of a page. |
+| `RecoverTester` | 176 | 3 | A tool that simulates a crash while writing to the database, and then verifies the database doesn't get corrupt. |
+<!-- /generated -->
+
 ### 10.2.2 快照隔离 (Snapshot Isolation)
 **图 10-8: 对比快照隔离下读者取值与写者判冲突**
 
@@ -1102,11 +1173,50 @@ private V set(Object key, TxDecisionMaker<K,V> decisionMaker, int timeoutMillis)
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:api -->
+
+把 2 个包的关键入口与源码位置对应起来，共 6 条坐标，行号由脚本核验。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
+| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
+| `DateTimeUtils.absoluteDayFromDateValue()` | `org/h2/util/DateTimeUtils.java:873` |
+| `DateTimeUtils.absoluteDayFromYear()` | `org/h2/util/DateTimeUtils.java:857` |
+| `DateTimeTemplate.format()` | `org/h2/util/DateTimeTemplate.java:178` |
+| `DateTimeTemplate.of()` | `org/h2/util/DateTimeTemplate.java:430` |
+| `FileLock.getFileLockMethod()` | `org/h2/store/FileLock.java:458` |
+| `FileLock.getUniqueId()` | `org/h2/store/FileLock.java:472` |
+| `FileStore.autoDelete()` | `org/h2/store/FileStore.java:429` |
+| `FileStore.close()` | `org/h2/store/FileStore.java:221` |
+| `Data.checkCapacity()` | `org/h2/store/Data.java:171` |
+| `Data.copyString()` | `org/h2/store/Data.java:204` |
+<!-- /generated -->
+
 ## 10.3 死锁检测算法
 
 **核心文件**: `org/h2/mvstore/db/MVTable.java` 第 866-912 行。（如图 10-11 所示）
 
 MVTable 使用 DFS（深度优先搜索）检测表级锁死锁。死锁检测在 `doLock1()` 的等待循环中触发，并且在第一次超时检测后开始。
+
+<!-- generated:type-list -->
+
+本章抽样类型按包分组，共 10 行；规模与公开方法数是阅读优先级的第一信号。
+
+| 类型 | 包 | 行数 | 公开方法 |
+| --- | --- | --- | --- |
+| `StringUtils` | `org.h2.util` | 1,415 | 55 |
+| `DateTimeUtils` | `org.h2.util` | 1,171 | 42 |
+| `DateTimeTemplate` | `org.h2.util` | 859 | 5 |
+| `IntervalUtils` | `org.h2.util` | 857 | 12 |
+| `Utils` | `org.h2.util` | 832 | 34 |
+| `FileLock` | `org.h2.store` | 514 | 8 |
+| `FileStore` | `org.h2.store` | 513 | 22 |
+| `Data` | `org.h2.store` | 220 | 13 |
+| `RecoverTester` | `org.h2.store` | 176 | 3 |
+| `FileStoreInputStream` | `org.h2.store` | 155 | 5 |
+<!-- /generated -->
 
 ### 10.3.1 算法原理
 
@@ -1275,6 +1385,34 @@ ASCII 死锁链:
 
 如图 10-12 所示，一个具体的等待环演示检测过程：两个事务互相等对方手里的锁。
 
+<!-- generated:coords -->
+
+本章主责包中 62 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.util`（20 条）。其余 42 条（`org.h2.util`（13 条）、`org.h2.store`（29 条））不在表内。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `StringUtils.addAsterisk()` | `org/h2/util/StringUtils.java:283` |
+| `StringUtils.appendHex()` | `org/h2/util/StringUtils.java:1277` |
+| `StringUtils.appendToLength()` | `org/h2/util/StringUtils.java:1360` |
+| `StringUtils.appendTwoDigits()` | `org/h2/util/StringUtils.java:1327` |
+| `StringUtils.appendZeroPadded()` | `org/h2/util/StringUtils.java:1342` |
+| `StringUtils.arrayCombine()` | `org/h2/util/StringUtils.java:525` |
+| `DateTimeUtils.absoluteDayFromDateValue()` | `org/h2/util/DateTimeUtils.java:873` |
+| `DateTimeUtils.absoluteDayFromYear()` | `org/h2/util/DateTimeUtils.java:857` |
+| `DateTimeUtils.appendDate()` | `org/h2/util/DateTimeUtils.java:981` |
+| `DateTimeUtils.appendTime()` | `org/h2/util/DateTimeUtils.java:1003` |
+| `DateTimeUtils.appendTimeZone()` | `org/h2/util/DateTimeUtils.java:1063` |
+| `DateTimeUtils.convertScale()` | `org/h2/util/DateTimeUtils.java:1123` |
+| `DateTimeTemplate.format()` | `org/h2/util/DateTimeTemplate.java:178` |
+| `DateTimeTemplate.of()` | `org/h2/util/DateTimeTemplate.java:430` |
+| `DateTimeTemplate.parse()` | `org/h2/util/DateTimeTemplate.java:183` |
+| `IntervalUtils.appendInterval()` | `org/h2/util/IntervalUtils.java:402` |
+| `IntervalUtils.daysFromInterval()` | `org/h2/util/IntervalUtils.java:724` |
+| `IntervalUtils.hoursFromInterval()` | `org/h2/util/IntervalUtils.java:753` |
+| `IntervalUtils.intervalFromAbsolute()` | `org/h2/util/IntervalUtils.java:540` |
+| `IntervalUtils.intervalToAbsolute()` | `org/h2/util/IntervalUtils.java:472` |
+<!-- /generated -->
+
 ### 10.3.3 死锁解除
 **图 10-13: 追踪选定牺牲者后回滚与唤醒的先后**
 
@@ -1314,6 +1452,34 @@ ASCII 死锁链:
 ```
 
 选为牺牲的 session 会释放它已持有的所有锁（通过异常传播，最终由上层事务管理代码回滚），使得线程死锁链得以解除。等待中的 session 可以继续执行。（如图 10-13 所示）
+
+<!-- generated:failure -->
+
+`org.h2.util`、`org.h2.store` 2 个包共 301 条失败入口（`throw` 193 条、声明 `throws` 108 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.util`（10 条）、`org.h2.store`（10 条）；其余 281 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `NoSuchElementException` | `throw` | — | `org/h2/util/ByteStack.java:56` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:44` |
+| `OutOfMemoryError` | `throw` | — | `org/h2/util/ByteStack.java:115` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:54` |
+| `IllegalArgumentException` | `throw` | — | `org/h2/util/CacheLRU.java:59` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:61` |
+| `IllegalStateException` | `throw` | This much cache memory is not supported: | `org/h2/util/CacheLRU.java:63` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:68` |
+| `DbException` | `throw` | getInvalidValueException | `org/h2/util/CacheLRU.java:90` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/CountingReaderInputStream.java:108` |
+| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:114` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/Data.java:205` |
+| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:133` |
+| `DbException` | 声明 `throws` | — | `org/h2/store/DataHandler.java:42` |
+| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:189` |
+| `DbException` | 声明 `throws` | — | `org/h2/store/DataHandler.java:49` |
+| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:229` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/DataReader.java:36` |
+| `DbException` | `throw` | getInternalError | `org/h2/util/CacheLRU.java:237` |
+| `FastEOFException` | `throw` | — | `org/h2/store/DataReader.java:39` |
+<!-- /generated -->
 
 ### 10.3.4 DFS 锁等待图遍历
 
@@ -1377,6 +1543,35 @@ MVTable 的死锁检测算法是 DFS 在锁等待图上的遍历。等待图的�
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:invariants -->
+
+`org.h2.util`、`org.h2.store` 2 个包共 26 条不变量（`assert` 2 条、注释 24 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/util/CacheTQ.java:10` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.util`（15 条）、`org.h2.store`（5 条）；其余 6 条不在表内。内容一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `An alternative cache implementation. This implementation uses two caches: an LRU cache and a…` | `org/h2/util/CacheTQ.java:10` |
+| 注释 | `must copy everything, because pos could be 0 and data may be still required` | `org/h2/store/Data.java:179` |
+| 注释 | `The reference set. Must keep it, otherwise the references are garbage collected first and thus…` | `org/h2/util/CloseWatcher.java:28` |
+| 注释 | `Open a file at the given location. @param name: the file name @param mode: the mode @param…` | `org/h2/store/DataHandler.java:26` |
+| 注释 | `Returns current timestamp using the specified instant for its value. @param timeZone: the time…` | `org/h2/util/DateTimeUtils.java:133` |
+| 注释 | `Get the list of database files. @param dir: the directory (must be normalized) @param db: the…` | `org/h2/store/FileLister.java:85` |
+| 注释 | `Get the SQL statement of this expression. This may not always be the original SQL statement…` | `org/h2/util/HasSQL.java:53` |
+| `assert` | `a = true` | `org/h2/store/FileStore.java:44` |
+| 注释 | `Convert this list to an array. The target array must be big enough. @param array: the target…` | `org/h2/util/IntArray.java:135` |
+| `assert` | `(length >= 0)` | `org/h2/store/LobStorageRemoteInputStream.java:54` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an…` | `org/h2/util/MathUtils.java:36` |
+| 注释 | `Round the value up to the next block size. The block size must be a power of two. As an…` | `org/h2/util/MathUtils.java:50` |
+| 注释 | `this never reduces randomness` | `org/h2/util/MathUtils.java:106` |
+| 注释 | `Returns a driver. The H2 driver does not support any properties. @param properties: must be…` | `org/h2/util/OsgiDataSourceFactory.java:136` |
+| 注释 | `Constants below must be sorted` | `org/h2/util/ParserUtil.java:22` |
+| 注释 | `Constants above must be sorted` | `org/h2/util/ParserUtil.java:469` |
+| 注释 | `The elements from m to n are always kept ascending right to left. This keeps the dip in the…` | `org/h2/util/Permutations.java:53` |
+| 注释 | `a private directory, other users must not be able to replace the source or class file during…` | `org/h2/util/SourceCompiler.java:266` |
+| 注释 | `must have a space at the beginning and at the end, otherwise the data must not contain '-' as…` | `org/h2/util/StringUtils.java:646` |
+| 注释 | `Throw a SQLException saying this command line option is not supported. @param option: the…` | `org/h2/util/Tool.java:48` |
+<!-- /generated -->
+
 ### 10.3.5 死锁解除流程
 **图 10-14: 描绘死锁从被检测到被解除的时序**
 
@@ -1910,6 +2105,17 @@ TransactionMap 根据隔离级别选择不同的迭代器类型。以下决策�
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:deps -->
+
+下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+
+| 包 | 依赖（前 4） |
+| --- | --- |
+| `org.h2.util` | `org.h2`, `org.h2.util.DateTimeTemplate`, `org.h2.store`, `org.h2.mvstore` |
+| `org.h2.store` | `org.h2`, `org.h2.util`, `org.h2.store.fs` |
+<!-- /generated -->
+
 ## 10.5 RootReference CAS 无锁读
 
 **核心文件**: `org/h2/mvstore/RootReference.java`, `mvstore/MVMap.java`。（如图 10-20 所示）
@@ -3353,6 +3559,18 @@ H2 官方文档在《Advanced》一章中专门讨论了 ACID 的支持范围（
 
 > **参考**: H2 官方文档《Advanced》(`h2/src/docsrc/html/advanced.html#acid` 和 `advanced.html#durability_problems`)
 > 完整讨论了 ACID 四个特性的支持情况，以及持久性测试的方法和结果。
+
+<!-- generated:knowledge -->
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `StringUtils` | `org.h2.util` | 1,415 | 55 | A few String-related utility functions. |
+| `DateTimeUtils` | `org.h2.util` | 1,171 | 42 | This utility class contains time conversion functions. |
+| `FileLock` | `org.h2.store` | 514 | 8 | The file lock is used to lock a database so that only one process can write to it. |
+| `FileStore` | `org.h2.store` | 513 | 22 | This class is an abstraction of a random access file. |
+<!-- /generated -->
 
 ## 10.9 本章小结
 

@@ -23,7 +23,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:paths -->
 
-本章主责包中，从公开方法出发能沿本仓代码走通的调用链 243 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+本章主责包中，从公开方法出发能沿本仓代码走通的调用链 244 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
 
 | 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
 | --- | --- | --- | --- |
@@ -55,9 +55,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 <!-- generated:failure -->
 
-`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、
-按包轮流取行（包内按源码顺序）。`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，
-以 `…` 结尾。
+`org.h2.expression.function`、`org.h2.command.ddl`、`org.h2.expression`、`org.h2.command.dml` 4 个包共 403 条失败入口（`throw` 383 条、声明 `throws` 20 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.expression.function`（5 条）、`org.h2.command.ddl`（5 条）、`org.h2.expression`（5 条）、`org.h2.command.dml`（5 条）；其余 383 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
 
 | 类型 | 抛出方式 | 触发点 | 源码坐标 |
 | --- | --- | --- | --- |
@@ -91,7 +89,7 @@ JDBC 层是整条执行链的入口：这一节把入口到存储的每一跳都
 
 | 包 | 文件数 | 行数 | 职责 |
 | --- | --- | --- | --- |
-| `org.h2.expression.function` | 51 | 9,524 | Functions. |
+| `org.h2.expression.function` | 51 | 9,527 | Functions. |
 | `org.h2.command.ddl` | 64 | 7,273 | Contains DDL (data definition language) and related SQL statements. |
 | `org.h2.expression` | 36 | 5,870 | Expressions include mathematical operations, simple values, and others. |
 | `org.h2.command.dml` | 25 | 5,760 | Contains DML (data manipulation language) and related SQL statements. |

@@ -20,6 +20,13 @@ H2 Database 从 1.4.x 版本开始实验性支持 MVStore。在 v2.0 中取代 P
 后台写入线程与紧缩预算；9.6 逐层给出二进制文件格式（file header、chunk、page）；9.7 走一遍崩溃恢复，从两份 store header 到事务恢复的判据；9.8 收在压缩与加密两条可选链路；9.9–9.12 依次是本章小结、常见误区、延伸思考与延展阅读。锁与并发控制另成一章，
 详见第10章《锁实现与并发控制》；从 ACID 视角对事务保证的总结在第10.8节。
 
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2.store.fs` | 8 | 1,345 | A file system abstraction. |
+<!-- /generated -->
+
 ## 9.1 MVStore 总体架构
 
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#overview`)
@@ -328,6 +335,16 @@ MVStore 的 B-Tree 实现由 `Page<K,V>` 抽象类定义。它包含两种具体
 **核心文件**: `org/h2/mvstore/Page.java`
 
 Page 是 B-Tree 的基本构建块。每个 Page 属于一个特定的 MVMap，包含一个键数组和值数组（叶子节点）或子节点引用数组（内部节点）。
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `FileUtils` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | 353 | 28 | A path to a file. |
+| `FilePathWrapper` | 171 | 22 | The base class for wrapping / delegating file systems such as the split file system. |
+| `FakeFileChannel` | 112 | 16 | Fake file channel to use by in-memory and ZIP file systems. |
+<!-- /generated -->
 
 ### 9.2.1 Page 字段设计
 
@@ -855,11 +872,38 @@ MVStore 的内存管理比较复杂。原因是页面既在内存中存在（用
 
 MVStore 没有传统数据库中的 Buffer Pool 页面置换机制（如 LRU）。相反，它依赖于 Java GC 和不可变对象的特性。当一个页面的更新版本替代旧版本后，旧版本如果没有被任何事务的快照引用，GC 会自动回收。这种设计简化了代码，但依赖于 JVM 的内存管理和 GC 性能。（如图 9-14 所示）
 
+<!-- generated:api -->
+
+把 1 个包的关键入口与源码位置对应起来，共 3 条坐标，行号由脚本核验。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
+| `FilePath.canWrite()` | `org/h2/store/fs/FilePath.java:201` |
+| `FilePath.createDirectory()` | `org/h2/store/fs/FilePath.java:206` |
+| `FilePathWrapper.canWrite()` | `org/h2/store/fs/FilePathWrapper.java:72` |
+| `FilePathWrapper.createDirectory()` | `org/h2/store/fs/FilePathWrapper.java:77` |
+<!-- /generated -->
+
 ## 9.3 Chunk 文件布局
 
 Chunk 是 MVStore 中一次性持久化写入的数据单元。每次 `store()` 调用会产生一个新的 Chunk，其中包含所有脏页面的序列化数据。
 
 **核心文件**: `org/h2/mvstore/Chunk.java`, `mvstore/SFChunk.java`, `mvstore/FileStore.java`
+
+<!-- generated:type-list -->
+
+本章抽样类型按包分组，共 5 行；规模与公开方法数是阅读优先级的第一信号。
+
+| 类型 | 包 | 行数 | 公开方法 |
+| --- | --- | --- | --- |
+| `FileUtils` | `org.h2.store.fs` | 477 | 29 |
+| `FilePath` | `org.h2.store.fs` | 353 | 28 |
+| `FilePathWrapper` | `org.h2.store.fs` | 171 | 22 |
+| `FakeFileChannel` | `org.h2.store.fs` | 112 | 16 |
+| `FileBase` | `org.h2.store.fs` | 92 | 10 |
+<!-- /generated -->
 
 ### 9.3.1 Chunk 字段
 
@@ -933,6 +977,35 @@ int collectPriority;           // 垃圾回收优先级 (0=需要回收, 值越�
 │                                                                         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
+
+<!-- generated:paths -->
+
+本章主责包中，从公开方法出发能沿本仓代码走通的调用链 41 条（按跳数降序，下表取 20 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
+| --- | --- | --- | --- |
+| `canWrite` · `org/h2/store/fs/FileUtils.java:308` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `createDirectory` · `org/h2/store/fs/FileUtils.java:76` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `createFile` · `org/h2/store/fs/FileUtils.java:87` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `createTempFile` · `org/h2/store/fs/FileUtils.java:401` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `delete` · `org/h2/store/fs/FileUtils.java:99` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `exists` · `org/h2/store/fs/FileUtils.java:65` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `getName` · `org/h2/store/fs/FileUtils.java:174` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `getParent` · `org/h2/store/fs/FileUtils.java:122` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `isAbsolute` · `org/h2/store/fs/FileUtils.java:135` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `isDirectory` · `org/h2/store/fs/FileUtils.java:229` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `isRegularFile` · `org/h2/store/fs/FileUtils.java:241` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `lastModified` · `org/h2/store/fs/FileUtils.java:203` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `move` · `org/h2/store/fs/FileUtils.java:151` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `moveAtomicReplace` · `org/h2/store/fs/FileUtils.java:162` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `newDirectoryStream` · `org/h2/store/fs/FileUtils.java:185` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `newInputStream` · `org/h2/store/fs/FileUtils.java:266` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `newOutputStream` · `org/h2/store/fs/FileUtils.java:293` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `open` · `org/h2/store/fs/FileUtils.java:251` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `setReadOnly` · `org/h2/store/fs/FileUtils.java:320` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+| `size` · `org/h2/store/fs/FileUtils.java:216` | `FilePath.get` · `org/h2/store/fs/FilePath.java:76` | 1 | `org/h2/store/fs/FilePath.java:76` |
+<!-- /generated -->
+
 ### 9.3.2 文件布局
 **图 9-15: 标注数据文件里 block 与 Chunk 的排布**
 
@@ -998,6 +1071,34 @@ Footer 中的 Fletcher32 校验和用于检测 chunk 是否完整写入。在 `S
 > **参考**: H2 官方文档《MVStore》(`h2/src/docsrc/html/mvstore.html#fileFormat`)
 > 详细说明了 page 的二进制格式：length、checksum、mapId、keys/values 数组以及 64-bit page pointer 编码。
 
+<!-- generated:coords -->
+
+本章主责包中 34 个公开入口的坐标，按类聚簇；下表按 20 行封顶，只列出 `org.h2.store.fs`（20 条）。其余 14 条（`org.h2.store.fs`（14 条））不在表内。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `FileUtils.canWrite()` | `org/h2/store/fs/FileUtils.java:317` |
+| `FileUtils.createDirectories()` | `org/h2/store/fs/FileUtils.java:372` |
+| `FileUtils.createDirectory()` | `org/h2/store/fs/FileUtils.java:84` |
+| `FileUtils.createFile()` | `org/h2/store/fs/FileUtils.java:96` |
+| `FileUtils.createTempFile()` | `org/h2/store/fs/FileUtils.java:412` |
+| `FileUtils.delete()` | `org/h2/store/fs/FileUtils.java:108` |
+| `FilePath.canWrite()` | `org/h2/store/fs/FilePath.java:201` |
+| `FilePath.createDirectory()` | `org/h2/store/fs/FilePath.java:206` |
+| `FilePath.createFile()` | `org/h2/store/fs/FilePath.java:132` |
+| `FilePath.createTempFile()` | `org/h2/store/fs/FilePath.java:284` |
+| `FilePath.delete()` | `org/h2/store/fs/FilePath.java:145` |
+| `FilePath.exists()` | `org/h2/store/fs/FilePath.java:139` |
+| `FilePathWrapper.canWrite()` | `org/h2/store/fs/FilePathWrapper.java:72` |
+| `FilePathWrapper.createDirectory()` | `org/h2/store/fs/FilePathWrapper.java:77` |
+| `FilePathWrapper.createFile()` | `org/h2/store/fs/FilePathWrapper.java:82` |
+| `FilePathWrapper.createTempFile()` | `org/h2/store/fs/FilePathWrapper.java:166` |
+| `FilePathWrapper.delete()` | `org/h2/store/fs/FilePathWrapper.java:87` |
+| `FilePathWrapper.exists()` | `org/h2/store/fs/FilePathWrapper.java:92` |
+| `FakeFileChannel.force()` | `org/h2/store/fs/FakeFileChannel.java:109` |
+| `FakeFileChannel.lock()` | `org/h2/store/fs/FakeFileChannel.java:34` |
+<!-- /generated -->
+
 ### 9.3.3 Store Header 详细格式
 
 Store header 是 MVStore 文件的"超级块"。它位于文件最开头的两个 block 中。
@@ -1059,6 +1160,34 @@ Store header 是 MVStore 文件的"超级块"。它位于文件最开头的两�
 `clean` 字段是一个重要的恢复提示。当 MVStore 正常关闭时（`close()` 成功完成），`clean` 被设置为 1。如果进程崩溃，`clean` 保持为 0，表示恢复时需要额外的校验步骤。但即使 `clean == 1`，
 MVStore 仍然会执行完整的校验流程。`clean` 字段只是一个提示，不是可靠性的唯一保证。
 
+<!-- generated:failure -->
+
+`org.h2.store.fs` 1 个包共 76 条失败入口（`throw` 28 条、声明 `throws` 48 条）。下表按 20 行封顶、按包轮流取行（包内按源码顺序），`org.h2.store.fs`（20 条）；其余 56 条不在表内。触发点一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:29` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:30` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:34` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:35` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:39` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:40` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:44` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:45` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:49` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:50` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:54` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:55` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:59` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:60` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:64` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:65` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:69` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:70` |
+| `IOException` | 声明 `throws` | — | `org/h2/store/fs/FakeFileChannel.java:74` |
+| `IOException` | `throw` | — | `org/h2/store/fs/FakeFileChannel.java:75` |
+<!-- /generated -->
+
 ### 9.3.4 Chunk 生命周期
 
 **图 9-17: 追踪 Chunk 从写出到空间可复用**
@@ -1087,6 +1216,15 @@ Chunk 从写出来到空间被复用
 ```
 
 Chunk 从创建到回收经历多个阶段，如图 9-17 所示。每个 Chunk 的 `collectPriority` 和 `pageCountLive` 字段共同决定其当前所处的生命周期阶段。
+
+<!-- generated:invariants -->
+
+`org.h2.store.fs` 1 个包共 1 条不变量（注释 1 条）。注释一项由 never / always / must / 必须 / 绝不 / 只会 这组词匹配而来（`org/h2/store/fs/FileUtils.java:77` 是命中的一例）：表里是扫描命中的行，不是源码里全部的不变量。下表全部列出。内容一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 内容 | 源码坐标 |
+| --- | --- | --- |
+| 注释 | `Create a directory (all required parent directories must already exist). This method is…` | `org/h2/store/fs/FileUtils.java:77` |
+<!-- /generated -->
 
 ### 9.3.5 Chunk 分配策略
 **图 9-18: 拆解空间从哪来：追加与复用废弃 Chunk**
@@ -1431,6 +1569,15 @@ MVStore 的原子提交依赖于精心设计的写入顺序和校验机制。其
 提交的痕迹写在最后一条记录上。`markUndoLogAsCommitted(` 追加一条记录（`TransactionStore.java:302`）。它的键取满 `LOG_ID_MASK`，`mapId` 位置放负数。负多少就是提交顺序。
 恢复时 `init(` 先看名字里的状态位（`TransactionStore.java:221`）。名字里没有标记时，`logId` 超过 `LOG_ID_MASK` 也算已提交（`TransactionStore.java:249`）。
 提交顺序再从最后一条记录的 `mapId` 取负数（`TransactionStore.java:255`）。两条都认是有原因的。旧版本用名字记提交状态，新版本改用记录。
+
+<!-- generated:deps -->
+
+下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+
+| 包 | 依赖（前 4） |
+| --- | --- |
+| `org.h2.store.fs` | `org.h2` |
+<!-- /generated -->
 
 ## 9.5 检查点 (Checkpoint)
 
@@ -2549,6 +2696,15 @@ MVStore 的恢复过程在 `MVStore.java` 的构造方法和 `SingleFileStore.st
 
 MVStore 支持可选的页面级压缩和文件级加密。（如图 9-37 所示）
 
+<!-- generated:dep-detail -->
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.store.fs` | `org.h2` | 2 |
+<!-- /generated -->
+
 ### 9.8.1 压缩
 
 **图 9-37: 拆解写页时的压缩器选择与 expLen 门槛**
@@ -2825,6 +2981,16 @@ MVStore 的文件加密使用 XTS-AES 模式，这是一种专为存储加密设
 ```
 
 如图 9-39 所示，压缩与加密的性能代价：两者都吃 CPU，压缩还额外带来 I/O 收益。
+
+<!-- generated:knowledge -->
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `FileUtils` | `org.h2.store.fs` | 477 | 29 | This utility class contains utility functions that use the file system abstraction. |
+| `FilePath` | `org.h2.store.fs` | 353 | 28 | A path to a file. |
+<!-- /generated -->
 
 ## 9.9 本章小结
 

@@ -524,6 +524,15 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 - **核心设计哲学**：围绕"小而全""零管理""多模式运行""兼容模式""纯 Java 可嵌入"五大理念展开。其中"小而全"通过手写 Parser（9300 行）、自定义序列化、自实现网络栈等零依赖策略实现；"零管理"通过自动创建、自动恢复、自动调优的设计达成。
 - **设计决策关联网络**：纯 Java 零依赖是最根本的顶层决策。它驱动了手写 Parser、自定义序列化、自实现网络栈等一系列技术选择。分层接口隔离使 MVCC 存储引擎替换成为可能。而 MVCC 的无锁读取 + CAS（Compare-And-Swap，比较并交换原子操作）根引用设计是 OLTP 高并发性能的基础。
 
+<!-- generated:deps -->
+
+下表按源码中的 `import` 统计给出包间依赖，规模即耦合强度；重构时优先看右侧出现频次最高的包。
+
+| 包 | 依赖（前 4） |
+| --- | --- |
+| `org.h2.engine` | `org.h2`, `org.h2.command`, `org.h2.mvstore`, `org.h2.jdbc` |
+<!-- /generated -->
+
 ## 1.5 常见误区
 
 - **误区**：嵌入式模式与服务器模式跑的是两套引擎。并发与性能的差别来自内核实现不同。
@@ -581,6 +590,13 @@ H2 在极小的体积内提供了完整的关系数据库能力：全面 SQL 支
 > - 熟悉 H2 中主要设计模式的实际应用
 > - 了解层间依赖约束的保障机制
 {{glossary_ref_chapter}}
+
+<!-- generated:packages -->
+
+| 包 | 文件数 | 行数 | 职责 |
+| --- | --- | --- | --- |
+| `org.h2` | 2 | 216 | Implementation of the JDBC driver. |
+<!-- /generated -->
 
 ## 2.1 八层架构详解
 
@@ -2086,6 +2102,16 @@ JDBC  ──→ Engine ──→ Command ──→ Expression
 
 ---
 
+<!-- generated:api -->
+
+把 1 个包的关键入口与源码位置对应起来，共 3 条坐标，行号由脚本核验。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
+| `Driver.connect()` | `org/h2/Driver.java:55` |
+<!-- /generated -->
+
 ## 2.3 各层关键接口
 
 以下表格汇总了各层中最重要的接口、抽象类和关键类：
@@ -2544,3 +2570,93 @@ MVStore 的引入不仅仅是性能的提升。更重要的是，
 - 本书第3章《核心包结构详解》 — 各层对应包的详细类分析
 - 本书第4-5章《核心模块与流程》 — Command/Expression/Table-Index 层的流程详解
 - 本书第6章《H2 数据库核心算法分析》 — B-Tree、MVCC 等底层算法基础
+
+<!-- generated:types-1 -->
+
+| 类型 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- |
+| `Driver` | 205 | 11 | The database driver. |
+<!-- /generated -->
+
+<!-- generated:type-list -->
+
+本章抽样类型按包分组，共 1 行；规模与公开方法数是阅读优先级的第一信号。
+
+| 类型 | 包 | 行数 | 公开方法 |
+| --- | --- | --- | --- |
+| `Driver` | `org.h2` | 205 | 11 |
+<!-- /generated -->
+
+<!-- generated:coords -->
+
+本章主责包中 6 个公开入口的坐标全部列出，按类聚簇，可直接跳转阅读。
+
+| 入口 | 源码坐标 |
+| --- | --- |
+| `Driver.acceptsURL()` | `org/h2/Driver.java:76` |
+| `Driver.connect()` | `org/h2/Driver.java:55` |
+| `Driver.getMajorVersion()` | `org/h2/Driver.java:95` |
+| `Driver.getMinorVersion()` | `org/h2/Driver.java:106` |
+| `Driver.getParentLogger()` | `org/h2/Driver.java:138` |
+| `Driver.getPropertyInfo()` | `org/h2/Driver.java:119` |
+<!-- /generated -->
+
+<!-- generated:failure -->
+
+`org.h2` 1 个包共 4 条失败入口（`throw` 2 条、声明 `throws` 2 条）。下表全部列出。触发点一列过长时按词截断，以 `…` 结尾。
+
+| 类型 | 抛出方式 | 触发点 | 源码坐标 |
+| --- | --- | --- | --- |
+| `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:55` |
+| `DbException` | `throw` | URL_FORMAT_ERROR_2 | `org/h2/Driver.java:57` |
+| `SQLException` | 声明 `throws` | — | `org/h2/Driver.java:76` |
+| `DbException` | `throw` | URL_FORMAT_ERROR_2 | `org/h2/Driver.java:78` |
+<!-- /generated -->
+
+<!-- generated:paths -->
+
+本章主责包中，从公开方法出发能沿本仓代码走通的调用链 6 条（按跳数降序，下表取 6 条）。只列以业务流程为终点的链：以异常工厂或纯工具类收尾的、以及同一入口重复抵达同一终点的，都不进表。每一跳都在源码里，断链处标为静态解析中断，不猜目标。
+
+| 入口 | 关键一跳/终点 | 跳数 | 终点坐标 |
+| --- | --- | --- | --- |
+| `acceptsURL` · `org/h2/Driver.java:76` | 静态解析中断于 `DEFAULT_CONNECTION.get` | 0 | — |
+| `connect` · `org/h2/Driver.java:55` | 静态解析中断于 `DEFAULT_CONNECTION.get` | 0 | — |
+| `load` · `org/h2/Driver.java:141` | 静态解析中断于 `DriverManager.registerDriver` | 0 | — |
+| `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.remove` | 0 | — |
+| `setDefaultConnection` · `org/h2/Driver.java:171` | 静态解析中断于 `DEFAULT_CONNECTION.set` | 0 | — |
+| `unload` · `org/h2/Driver.java:157` | 静态解析中断于 `DriverManager.deregisterDriver` | 0 | — |
+<!-- /generated -->
+
+<!-- generated:invariants -->
+
+本章主责包没有记录不变量：适配器未抽取该语言的断言与注释，或源码里没有。
+<!-- /generated -->
+
+<!-- generated:knowledge -->
+
+下表汇总本章必须记住的类型，按包分组；规模与公开方法数用于排阅读顺序。
+
+| 类型 | 包 | 行数 | 公开方法 | 职责 |
+| --- | --- | --- | --- | --- |
+| `Driver` | `org.h2` | 205 | 11 | The database driver. |
+<!-- /generated -->
+
+<!-- generated:dep-detail -->
+
+按 `import` 出现次数排序，数值越大耦合越深，重构窗口越窄。
+
+| 来源包 | 目标包 | 次数 |
+| --- | --- | --- |
+| `org.h2.engine` | `org.h2` | 213 |
+| `org.h2.engine` | `org.h2.command` | 7 |
+| `org.h2.engine` | `org.h2.mvstore` | 7 |
+<!-- /generated -->
+
+<!-- generated:cross-index -->
+
+本章引用但不展开的包，按下面这张表跳到主责章节阅读。
+
+| 包 | 主责章节 |
+| --- | --- |
+| `org.h2` | 第1章《H2 总体架构》 |
+<!-- /generated -->

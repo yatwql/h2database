@@ -4,7 +4,7 @@
   "source_totals": {
     "packages": 58,
     "files": 843,
-    "lines": 232613
+    "lines": 232626
   },
   "chapters": [
     {
@@ -15147,7 +15147,7 @@
       "file": "ch6-2-storage-algorithms.md",
       "packages": {
         "org.h2.mvstore": {
-          "lines": 14516,
+          "lines": 14526,
           "files": 21,
           "summary": "A persistent storage for tree maps.",
           "depends_on": {
@@ -15449,35 +15449,35 @@
               "mode": "throw",
               "reason": "fileName && fileStore",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 272
+              "line": 277
             },
             {
               "type": "DataUtils",
               "mode": "throw",
               "reason": "newMVStoreException",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 945
+              "line": 953
             },
             {
               "type": "InterruptedException",
               "mode": "throws",
               "reason": "",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1070
+              "line": 1078
             },
             {
               "type": "DataUtils",
               "mode": "throw",
               "reason": "newMVStoreException",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1554
+              "line": 1562
             },
             {
               "type": "DataUtils",
               "mode": "throw",
               "reason": "newMVStoreException",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1561
+              "line": 1569
             },
             {
               "type": "DataUtils",
@@ -16389,139 +16389,139 @@
               "kind": "comment",
               "text": "Compact database file by copying only live pages. @param fileName: to compact @param compress…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 329
+              "line": 337
             },
             {
               "kind": "comment",
               "text": "Copy all live pages from the source store to the target store. @param sourceFileName: the name…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 345
+              "line": 353
             },
             {
               "kind": "comment",
               "text": "Open a store in exclusive mode. For a file-based store, the parent directory must already…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 534
+              "line": 542
             },
             {
               "kind": "assert",
               "text": "builder.getKeyType() == null ||…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 581
+              "line": 589
             },
             {
               "kind": "assert",
               "text": "builder.getValueType() == null",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 582
+              "line": 590
             },
             {
               "kind": "assert",
               "text": "getMap(id) == null",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 588
+              "line": 596
             },
             {
               "kind": "assert",
               "text": "state == STATE_OPEN",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 807
+              "line": 815
             },
             {
               "kind": "assert",
               "text": "isLockedByCurrentThread()",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 936
+              "line": 944
             },
             {
               "kind": "assert",
               "text": "isRegularMap(map)",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 962
+              "line": 970
             },
             {
               "kind": "assert",
               "text": "isLockedByCurrentThread()",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 981
+              "line": 989
             },
             {
               "kind": "assert",
               "text": "rootReference.version <= version",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1006
+              "line": 1014
             },
             {
               "kind": "assert",
               "text": "rootReference != null && rootReference.version <= version",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1016
+              "line": 1024
             },
             {
               "kind": "comment",
               "text": "How long to retain old, persisted chunks, in milliseconds. A chunk that contains no live data…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1255
+              "line": 1263
             },
             {
               "kind": "comment",
               "text": "Get the oldest version to retain. We keep at least number of previous versions specified by…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1310
+              "line": 1318
             },
             {
               "kind": "comment",
               "text": "Oldest version may only advance, never goes back",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1330
+              "line": 1338
             },
             {
               "kind": "assert",
               "text": "version <= currentVersion",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1334
+              "line": 1342
             },
             {
               "kind": "assert",
               "text": "fileStore != null",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1373
+              "line": 1381
             },
             {
               "kind": "comment",
               "text": "condition below is to prevent potential deadlock, because we should never seek storeLock while…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1398
+              "line": 1406
             },
             {
               "kind": "assert",
               "text": "!hasUnsavedChanges()",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1508
+              "line": 1516
             },
             {
               "kind": "assert",
               "text": "txCounter != currentTxCounter",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1828
+              "line": 1836
             },
             {
               "kind": "assert",
               "text": "isLockedByCurrentThread()",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1871
+              "line": 1879
             },
             {
               "kind": "assert",
               "text": "txCounter.get() >= 0",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 1874
+              "line": 1882
             },
             {
               "kind": "comment",
               "text": "Use the following file name. If the file does not exist, it is automatically created. The…",
               "rel": "org/h2/mvstore/MVStore.java",
-              "line": 2025
+              "line": 2035
             },
             {
               "kind": "comment",
@@ -16840,7 +16840,7 @@
             {
               "entry": "compact",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 328,
+              "entry_line": 336,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -16860,7 +16860,7 @@
             {
               "entry": "compact",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 344,
+              "entry_line": 352,
               "sink": "FilePath.get",
               "sink_rel": "org/h2/store/fs/FilePath.java",
               "sink_line": 76,
@@ -17310,7 +17310,7 @@
             {
               "entry": "fromString",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 2209,
+              "entry_line": 2219,
               "sink": "DataUtils.parseMap",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 803,
@@ -17320,7 +17320,7 @@
             {
               "entry": "getMapName",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1657,
+              "entry_line": 1665,
               "sink": "DataUtils.getMapName",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 870,
@@ -17460,7 +17460,7 @@
             {
               "entry": "getStoreVersion",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1426,
+              "entry_line": 1434,
               "sink": "DataUtils.parseHexInt",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 1094,
@@ -17640,7 +17640,7 @@
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 623,
+              "entry_line": 631,
               "sink": "DataUtils.checkArgument",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 955,
@@ -17650,7 +17650,7 @@
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 623,
+              "entry_line": 631,
               "sink": "DataUtils.parseMap",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 803,
@@ -17680,7 +17680,7 @@
             {
               "entry": "panic",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 513,
+              "entry_line": 521,
               "sink": "DataUtils.newMVStoreException",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 995,
@@ -17690,7 +17690,7 @@
             {
               "entry": "panic",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 517,
+              "entry_line": 525,
               "sink": "Utils.isBackgroundThread",
               "sink_rel": "org/h2/util/Utils.java",
               "sink_line": 800,
@@ -17880,7 +17880,7 @@
             {
               "entry": "removeMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1592,
+              "entry_line": 1600,
               "sink": "DataUtils.checkArgument",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 955,
@@ -17890,7 +17890,7 @@
             {
               "entry": "renameMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1565,
+              "entry_line": 1573,
               "sink": "DataUtils.checkArgument",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 955,
@@ -17900,7 +17900,7 @@
             {
               "entry": "renameMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1565,
+              "entry_line": 1573,
               "sink": "DataUtils.checkArgument",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 955,
@@ -18020,7 +18020,7 @@
             {
               "entry": "rollbackTo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1463,
+              "entry_line": 1471,
               "sink": "DataUtils.checkArgument",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 955,
@@ -18190,7 +18190,7 @@
             {
               "entry": "toString",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 2198,
+              "entry_line": 2208,
               "sink": "DataUtils.appendMap",
               "sink_rel": "org/h2/mvstore/DataUtils.java",
               "sink_line": 690,
@@ -18570,20 +18570,20 @@
             {
               "entry": "getMapName",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1657,
+              "entry_line": 1665,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1665,
+              "sink_line": 1673,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
             {
               "entry": "getMapNames",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 655,
+              "entry_line": 663,
               "sink": "META_NAME.length",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 669,
+              "sink_line": 677,
               "hops": 0,
               "broken_at": "META_NAME.length"
             },
@@ -18670,10 +18670,10 @@
             {
               "entry": "getTimeAbsolute",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1022,
+              "entry_line": 1030,
               "sink": "System.currentTimeMillis",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1024,
+              "sink_line": 1032,
               "hops": 0,
               "broken_at": "System.currentTimeMillis"
             },
@@ -18700,30 +18700,30 @@
             {
               "entry": "isClosed",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1705,
+              "entry_line": 1713,
               "sink": "Thread.currentThread",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1714,
+              "sink_line": 1722,
               "hops": 0,
               "broken_at": "Thread.currentThread"
             },
             {
               "entry": "isClosed",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1705,
+              "entry_line": 1713,
               "sink": "Thread.sleep",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1718,
+              "sink_line": 1726,
               "hops": 0,
               "broken_at": "Thread.sleep"
             },
             {
               "entry": "isClosed",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1705,
+              "entry_line": 1713,
               "sink": "Thread.currentThread",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1720,
+              "sink_line": 1728,
               "hops": 0,
               "broken_at": "Thread.currentThread"
             },
@@ -18820,40 +18820,40 @@
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 560,
+              "entry_line": 568,
               "sink": "Integer.toHexString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 593,
+              "sink_line": 601,
               "hops": 0,
               "broken_at": "Integer.toHexString"
             },
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 560,
+              "entry_line": 568,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 594,
+              "sink_line": 602,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 560,
+              "entry_line": 568,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 598,
+              "sink_line": 606,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
             {
               "entry": "openMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 623,
+              "entry_line": 631,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 626,
+              "sink_line": 634,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
@@ -18930,50 +18930,50 @@
             {
               "entry": "populateInfo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1673,
+              "entry_line": 1681,
               "sink": "String.format",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1676,
+              "sink_line": 1684,
               "hops": 0,
               "broken_at": "String.format"
             },
             {
               "entry": "populateInfo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1673,
+              "entry_line": 1681,
               "sink": "Integer.toString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1677,
+              "sink_line": 1685,
               "hops": 0,
               "broken_at": "Integer.toString"
             },
             {
               "entry": "populateInfo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1673,
+              "entry_line": 1681,
               "sink": "Integer.toString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1680,
+              "sink_line": 1688,
               "hops": 0,
               "broken_at": "Integer.toString"
             },
             {
               "entry": "populateInfo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1673,
+              "entry_line": 1681,
               "sink": "Long.toString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1681,
+              "sink_line": 1689,
               "hops": 0,
               "broken_at": "Long.toString"
             },
             {
               "entry": "populateInfo",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1673,
+              "entry_line": 1681,
               "sink": "Long.toString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1682,
+              "sink_line": 1690,
               "hops": 0,
               "broken_at": "Long.toString"
             },
@@ -19220,30 +19220,30 @@
             {
               "entry": "removeMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1592,
+              "entry_line": 1600,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1614,
+              "sink_line": 1622,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
             {
               "entry": "renameMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1565,
+              "entry_line": 1573,
               "sink": "Integer.toHexString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1578,
+              "sink_line": 1586,
               "hops": 0,
               "broken_at": "Integer.toHexString"
             },
             {
               "entry": "renameMap",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1565,
+              "entry_line": 1573,
               "sink": "MVMap.getMapKey",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1586,
+              "sink_line": 1594,
               "hops": 0,
               "broken_at": "MVMap.getMapKey"
             },
@@ -19310,20 +19310,20 @@
             {
               "entry": "setCacheSize",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1218,
+              "entry_line": 1226,
               "sink": "Math.max",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1226,
+              "sink_line": 1234,
               "hops": 0,
               "broken_at": "Math.max"
             },
             {
               "entry": "setStoreVersion",
               "entry_rel": "org/h2/mvstore/MVStore.java",
-              "entry_line": 1439,
+              "entry_line": 1447,
               "sink": "Integer.toHexString",
               "sink_rel": "org/h2/mvstore/MVStore.java",
-              "sink_line": 1450,
+              "sink_line": 1458,
               "hops": 0,
               "broken_at": "Integer.toHexString"
             },
@@ -19540,7 +19540,7 @@
             },
             {
               "name": "MVStore",
-              "lines": 2215,
+              "lines": 2225,
               "summary": "A persistent storage for maps.",
               "public_methods": 85,
               "rel": "org/h2/mvstore/MVStore.java",
@@ -19571,30 +19571,30 @@
                 "getAutoCommitMemory"
               ],
               "api_lines": {
-                "adoptFileStore": 2183,
-                "autoCommitBufferSize": 2003,
-                "autoCommitDisabled": 1981,
-                "autoCompactFillRate": 2021,
-                "backgroundExceptionHandler": 2161,
-                "cacheConcurrency": 2105,
-                "cacheSize": 2094,
-                "close": 766,
-                "closeImmediately": 794,
-                "commit": 909,
-                "compact": 339,
-                "compactFile": 1106,
-                "compress": 2120,
-                "compressHigh": 2135,
-                "countNewPage": 1891,
-                "decrementVersionUsageCounter": 1862,
-                "deregisterVersionUsage": 1841,
-                "encryptionKey": 2047,
-                "executeFilestoreOperation": 1056,
-                "fileName": 2032,
-                "fileStore": 2179,
-                "fromString": 2209,
-                "getAutoCommitDelay": 1754,
-                "getAutoCommitMemory": 1764
+                "adoptFileStore": 2193,
+                "autoCommitBufferSize": 2013,
+                "autoCommitDisabled": 1989,
+                "autoCompactFillRate": 2031,
+                "backgroundExceptionHandler": 2171,
+                "cacheConcurrency": 2115,
+                "cacheSize": 2104,
+                "close": 774,
+                "closeImmediately": 802,
+                "commit": 917,
+                "compact": 347,
+                "compactFile": 1114,
+                "compress": 2130,
+                "compressHigh": 2145,
+                "countNewPage": 1899,
+                "decrementVersionUsageCounter": 1870,
+                "deregisterVersionUsage": 1849,
+                "encryptionKey": 2057,
+                "executeFilestoreOperation": 1064,
+                "fileName": 2042,
+                "fileStore": 2189,
+                "fromString": 2219,
+                "getAutoCommitDelay": 1762,
+                "getAutoCommitMemory": 1772
               }
             },
             {
@@ -19871,7 +19871,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 14516,
+      "source_lines": 14526,
       "invariant_words": [
         "never",
         "always",
@@ -23515,7 +23515,7 @@
           ]
         },
         "org.h2.expression.function": {
-          "lines": 9524,
+          "lines": 9527,
           "files": 51,
           "summary": "Functions.",
           "depends_on": {
@@ -24366,14 +24366,14 @@
               "mode": "throw",
               "reason": "INVALID_TO_CHAR_FORMAT",
               "rel": "org/h2/expression/function/ToCharFunction.java",
-              "line": 992
+              "line": 995
             },
             {
               "type": "IllegalArgumentException",
               "mode": "throw",
               "reason": "Unknown capitalization strategy:",
               "rel": "org/h2/expression/function/ToCharFunction.java",
-              "line": 1101
+              "line": 1104
             },
             {
               "type": "DbException",
@@ -25089,7 +25089,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1113,
+              "entry_line": 1116,
               "sink": "StringUtils.cache",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1066,
@@ -25099,7 +25099,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1113,
+              "entry_line": 1116,
               "sink": "StringUtils.cache",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1066,
@@ -25109,7 +25109,7 @@
             {
               "entry": "getValue",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1113,
+              "entry_line": 1116,
               "sink": "StringUtils.cache",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1066,
@@ -25599,7 +25599,7 @@
             {
               "entry": "apply",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1081,
+              "entry_line": 1084,
               "sink": "StringUtils.toUpperEnglish",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 86,
@@ -25609,7 +25609,7 @@
             {
               "entry": "apply",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1081,
+              "entry_line": 1084,
               "sink": "StringUtils.toLowerEnglish",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 108,
@@ -25619,7 +25619,7 @@
             {
               "entry": "apply",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1081,
+              "entry_line": 1084,
               "sink": "StringUtils.toLowerEnglish",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 108,
@@ -27079,7 +27079,7 @@
             {
               "entry": "optimize",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1141,
+              "entry_line": 1144,
               "sink": "TypedValueExpression.getTypedIfNull",
               "sink_rel": "org/h2/expression/TypedValueExpression.java",
               "sink_line": 49,
@@ -27159,7 +27159,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.dateAndTimeFromValue",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 479,
@@ -27169,7 +27169,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.yearFromDateValue",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 739,
@@ -27179,7 +27179,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.monthFromDateValue",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 749,
@@ -27189,7 +27189,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.dayFromDateValue",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 759,
@@ -27199,7 +27199,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getSundayDayOfWeek",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 626,
@@ -27209,7 +27209,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27219,7 +27219,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27229,7 +27229,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27239,7 +27239,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27249,7 +27249,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27259,7 +27259,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27269,7 +27269,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getDayOfYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 567,
@@ -27279,7 +27279,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27289,7 +27289,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getSundayDayOfWeek",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 626,
@@ -27299,7 +27299,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getSundayDayOfWeek",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 626,
@@ -27309,7 +27309,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.pad",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 853,
@@ -27319,7 +27319,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getSundayDayOfWeek",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 626,
@@ -27329,7 +27329,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.absoluteDayFromDateValue",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 873,
@@ -27339,7 +27339,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27349,7 +27349,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27359,7 +27359,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27369,7 +27369,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27379,7 +27379,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27389,7 +27389,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27399,7 +27399,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27409,7 +27409,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27419,7 +27419,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27429,7 +27429,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27439,7 +27439,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getDayOfYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 567,
@@ -27449,7 +27449,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27459,7 +27459,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getIsoWeekOfYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 601,
@@ -27469,7 +27469,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27479,7 +27479,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27489,7 +27489,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27499,7 +27499,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getIsoWeekYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 614,
@@ -27509,7 +27509,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27519,7 +27519,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendZeroPadded",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1342,
@@ -27529,7 +27529,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getIsoWeekYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 614,
@@ -27539,7 +27539,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27549,7 +27549,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27559,7 +27559,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getIsoWeekYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 614,
@@ -27569,7 +27569,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeUtils.getIsoWeekYear",
               "sink_rel": "org/h2/util/DateTimeUtils.java",
               "sink_line": 614,
@@ -27579,7 +27579,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.pad",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 853,
@@ -27589,7 +27589,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "StringUtils.appendTwoDigits",
               "sink_rel": "org/h2/util/StringUtils.java",
               "sink_line": 1327,
@@ -27599,7 +27599,7 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DbException.get",
               "sink_rel": "org/h2/message/DbException.java",
               "sink_line": 187,
@@ -27609,10 +27609,10 @@
             {
               "entry": "apply",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 1081,
+              "entry_line": 1084,
               "sink": "Character.toUpperCase",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 1098,
+              "sink_line": 1101,
               "hops": 0,
               "broken_at": "Character.toUpperCase"
             },
@@ -27660,9 +27660,29 @@
               "entry": "getDateNames",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
               "entry_line": 520,
-              "sink": "DateFormatSymbols.getInstance",
+              "sink": "Locale.getDefault",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
               "sink_line": 531,
+              "hops": 0,
+              "broken_at": "Locale.getDefault"
+            },
+            {
+              "entry": "getDateNames",
+              "entry_rel": "org/h2/expression/function/ToCharFunction.java",
+              "entry_line": 520,
+              "sink": "DateFormatSymbols.getInstance",
+              "sink_rel": "org/h2/expression/function/ToCharFunction.java",
+              "sink_line": 532,
+              "hops": 0,
+              "broken_at": "DateFormatSymbols.getInstance"
+            },
+            {
+              "entry": "getDateNames",
+              "entry_rel": "org/h2/expression/function/ToCharFunction.java",
+              "entry_line": 520,
+              "sink": "DateFormatSymbols.getInstance",
+              "sink_rel": "org/h2/expression/function/ToCharFunction.java",
+              "sink_line": 535,
               "hops": 0,
               "broken_at": "DateFormatSymbols.getInstance"
             },
@@ -28289,110 +28309,110 @@
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 734,
+              "sink_line": 737,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.pow",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 854,
+              "sink_line": 857,
               "hops": 0,
               "broken_at": "Math.pow"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeFunction.extractDateTime",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 870,
+              "sink_line": 873,
               "hops": 0,
               "broken_at": "DateTimeFunction.extractDateTime"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 872,
+              "sink_line": 875,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 877,
+              "sink_line": 880,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DateTimeFunction.extractDateTime",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 877,
+              "sink_line": 880,
               "hops": 0,
               "broken_at": "DateTimeFunction.extractDateTime"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 907,
+              "sink_line": 910,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 913,
+              "sink_line": 916,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 919,
+              "sink_line": 922,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "Math.abs",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 925,
+              "sink_line": 928,
               "hops": 0,
               "broken_at": "Math.abs"
             },
             {
               "entry": "toCharDateTime",
               "entry_rel": "org/h2/expression/function/ToCharFunction.java",
-              "entry_line": 585,
+              "entry_line": 588,
               "sink": "DecimalFormatSymbols.getInstance",
               "sink_rel": "org/h2/expression/function/ToCharFunction.java",
-              "sink_line": 955,
+              "sink_line": 958,
               "hops": 0,
               "broken_at": "DecimalFormatSymbols.getInstance"
             }
@@ -28400,7 +28420,7 @@
           "key_classes": [
             {
               "name": "ToCharFunction",
-              "lines": 1156,
+              "lines": 1159,
               "summary": "Emulates Oracle's TO_CHAR function.",
               "public_methods": 8,
               "rel": "org/h2/expression/function/ToCharFunction.java",
@@ -28415,14 +28435,14 @@
                 "toCharDateTime"
               ],
               "api_lines": {
-                "apply": 1088,
-                "clearNames": 552,
+                "apply": 1091,
+                "clearNames": 555,
                 "getDateNames": 527,
-                "getName": 1151,
-                "getValue": 1113,
-                "optimize": 1141,
+                "getName": 1154,
+                "getValue": 1116,
+                "optimize": 1144,
                 "toChar": 156,
-                "toCharDateTime": 726
+                "toCharDateTime": 729
               }
             },
             {
@@ -32522,7 +32542,7 @@
         }
       },
       "missing_packages": [],
-      "source_lines": 28427,
+      "source_lines": 28430,
       "invariant_words": [
         "never",
         "always",
