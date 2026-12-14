@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 382`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-381，
+> **编号源**：`rf-next = 385`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-384，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -65,6 +65,10 @@
 
 | `rf-380` | `folder.md` 自己声明的用例总数无人核对：写「共 244 个测试模块、9 个夹具/工具模块」，实测 294 与 8。`doc_drift` 比的是目录里的**文件集合**，不是那句把它们加总的句子，于是每加一个门禁/用例文件，这个数就 silently 落后一格（这次落后 50）。 | 新增 `audit/doc_registry.py` 的 `check_suite_counts()`（`TOTAL`，由 `doc_drift` 调用）：把 `folder.md` 的「共 N 个测试模块、M 个夹具/工具模块」与 `src/test/` 的实测数逐项比，不符即判红并同时点名两侧；没有这句总数时不算缺口。 | 已修复：`test_audit_doc_drift.py` 三条用例（相符即过、陈旧时两侧都点名、没有总数不判）；`folder.md` 已改为 294／8，`doc_drift.py` 退出 0 |
 | `rf-381` | 文件夹地图只被比「管理文档」与「测试套件」，`src/python/` 的模块没人比：17 个模块（`audit/placeholders.py`、`lib/_mdfigures.py`、`manuscript/rewrite.py` 等）在 `folder.md` 里没有行，地图读起来却像全的——新模块落地时只补了自己的用例行，自己的行漏了也没人发现。 | 新增 `audit/doc_registry.py` 的 `check_module_map()`（`MODULE`，由 `doc_drift` 调用）：`src/python/` 下每个模块（`__init__.py` 除外）必须在 `folder.md` 里被点名，裸名（`` `wrap_lines.py` ``）与带目录（`` `manuscript/wrap_lines.py` ``）都算登记；未登记即判红并点名路径。 | 已修复：`test_audit_doc_drift.py` 两条用例（未登记即报、带目录前缀算登记）；17 行已补进 `folder.md` 各自的分节表，`doc_drift.py` 退出 0 |
+
+| `rf-382` | 同一道读数两个数、松的那个说了算：`style.json` 的 `prose.chapter_long_ratio_max` 是 64%，而同一份读数在 `long_ratio_bad` 里把 31% 叫「坏」，实测最差章 23.2%——上限要涨到实测的 2.8 倍才响，等于没有。更要紧的是这个上限与逐章记录值（`baselines/prose_chapters.json`）判同一件事，而两个执行点都不在 `make.py` 的步骤表里：`prose_quality.py` 被归为「记分板消费的读数」，记分板只看 `composite` 不看退出码，于是 ch3 的长句比早就从记录 14.7% 漂到 14.9%（模块自身退出 1），`make.py check --category content` 27 步仍然全绿。 | 删掉全局上限：逐章记录值就是判据（`--ratchet`），并在 `make.py` 的 verify 组加一步 `prose_ratchet`，让「一章变难读」变成会红的东西；综合分仍归记分板，不进门禁。ch3 的一处长句按 `manuscript/split_long.py` 切开，比值回到 14.6%（≤ 记录 14.7%），不动记录值。 | 已修复：`prose_quality.py` 的 `--ratchet` 只判棘轮并打印「记录只许降」的处置；`make.py` 新增 `prose_ratchet` 步（`gate_trace` 认它，testplan 已登记）；`style.json`、`lib/_defaults/style.json`、`config-schema.json` 三处去掉 `chapter_long_ratio_max`；门禁步现在退出 0，删键前以 ch3 14.9% 复现过退出 1 |
+| `rf-383` | 内容体积的下限有两个来源：门禁 `content_volume.py` 用 `base.json [toolchain] content_floor_ratio`（0.95），而界面读数 `lib/_volume.headroom()` 读的是基线文件里记下的那份快照——TUI/Web 会说「再少 N 行即判内容变薄」，那个 N 用的是别的数。同名的 `page_ratio`/`size_ratio` 更是记了从没人读回。 | 下限是策略、不是历史事实：`_volume.py` 与 `content_volume.compare()` 都改读 `_config.THRESHOLDS`；两条写基线的路径（`--update-baseline` 与 `--from-snapshot`）不再落 `thresholds` 块，旧文件里的这个块按遗留忽略。 | 已修复：`content_volume.py` 退出 0，`baselines.py --measure` 的篇幅读数与门禁同源；旧基线仍可读（缺 `thresholds` 时不再回退到那份快照） |
+| `rf-384` | `book.toml` 两处注释与事实相反：`[chapters.packages]` 写「每个源包恰好由一章描述」，实测 58 个包里 20 个有主、38 个没列入（`org.h2.expression.aggregate`、`org.h2.fulltext` 等）；`[quality] chapter_lines` 写「实测 2,153–4,464 非空行」，实测已是 2,262–4,487。前者让读者以为归属表是全的，后者把一份会变的读数钉死在注释里。 | 注释改成实际规则：只描述被分析的包、匹配是精确包名不向前缀继承（父子包分属不同章因此不冲突）；章长注释不再写死读数，指到 `book_quality` 每次运行的打印。 | 已修复：`book.toml` 两段注释改写；`node_modules`… 无（不动判据，只改说法） |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

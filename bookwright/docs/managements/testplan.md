@@ -287,6 +287,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `diagrams.py` | ASCII 图宽度与边框闭合 | 只管 ```text 图块 |
 | `smart.py` | 图表覆盖密度（每章是否有足够图示） | 只出覆盖率，不评判单图 |
 | `exercises.py` | 延伸思考的数量/难度/提示/锚点 | 只管练习段 |
+| `prose_quality.py` | 逐章长句比对着 `books/<书标识>/baselines/prose_chapters.json` 的记录值只许降（`--ratchet`，门禁只跑这一半）；综合分归 `make.py report` 的记分板 | 不判综合分，不设第二个全局上限 |
 | `style.py` | 写作硬规则（重复句、超长段、表格规模） | 只管结构化的文字规则 |
 | `style_rules.py` | `style.json [style_rules]` 的词表与排版规则 | 配置驱动，改词表不动代码 |
 | `style_schema.py` | `style.json` 结构是否合法、文档/配置是否混放、读方的兜底值是否等于打包默认 | 只验配置形状 |
