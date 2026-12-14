@@ -822,6 +822,26 @@ class ArchiveActionsTest(unittest.TestCase):
             self.actions.archives, "empty_trash", side_effect=self.actions.archives.ArchiveError("越界")
         ):
             self.assertEqual(self.actions.archive_empty_trash()[0], 2)
+class AnalyzeMarkersTest(unittest.TestCase):
+    """The preview action: `chapters.py --insert-markers`, never `--apply`."""
+
+    def setUp(self):
+        self.actions = _fixture.load_module(BOOK_ROOT, "actions")
+
+    def test_it_offers_the_marker_preview_and_writes_nothing(self):
+        seen: list[list[str]] = []
+
+        def fake_run(script, *args):
+            seen.append([script, *args])
+            return 0, "预览"
+
+        with mock.patch.object(self.actions, "_run", side_effect=fake_run):
+            code, text = self.actions.run("analyze-markers")
+        self.assertEqual(code, 0, text)
+        chapters = [argv for argv in seen if argv[0].endswith("chapters.py")]
+        self.assertEqual(len(chapters), 1)
+        self.assertIn("--insert-markers", chapters[0])
+        self.assertNotIn("--apply", chapters[0])
 
 
 if __name__ == "__main__":
