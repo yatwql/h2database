@@ -100,6 +100,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
   plan.md                    # 计划项清单（plan-N，按 P1–P4 分档，每项现状/动作/验收/事实位）
   review-findings.md         # 问题记录（rf-N，待处理 / 已修摘要 / 文件膨胀登记）
   testplan.md                # 质量门禁与验证命令（验证的唯一权威；门禁级别只在 §2.1/§2.2 声明）
+  test-coverage.md           # 测试覆盖率的读数与分解（由 `make.py cover` 生成；发布档必跑）
   content-quality-policy.md  # 内容质量方针（判定分工、三种起点、基线生命周期、成本）
   changelog.md               # 版本历史
   configuration.md           # 配置键登记表与三条判据（哪个键属于哪个文件、谁读它）
@@ -158,6 +159,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `doc_registry.py` | 文件夹地图与源码树对账：`src/python/` 的每个模块都在地图里被点名（`MODULE`），地图自己写的用例总数等于 `src/test/` 的实测数（`TOTAL`）。 |
 | `doc_drift.py` | Detect drift between documentation, configuration and the repository. |
 | `web_routes.py` | `DESIGN-WEB.md` 的路由表与 `app/web.py` 的路由集合逐条比对：契约写了没实现、实现了没写都判红 |
+| `coverage_report.py` | 把 `coverage run` 留下的数据渲染成 `docs/managements/test-coverage.md`：总览、按层、逐文件（未满 100%，最差在前）、与逐文件下限的差、套件按层/档的分布；不重跑用例 |
 | `editorial.py` | Editorial profile audit: does the manuscript actually carry the agreed elements? |
 | `epub_diff.py` | Compare two EPUB builds, or check one build on its own. |
 | `evidence.py` | Evidence density: how much of a chapter a reader can check against the source. |
@@ -400,7 +402,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 299 个测试模块、8 个夹具/工具模块。
+共 300 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -742,6 +744,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `review-findings.md` | 发现了什么、怎么修、修到哪；不记设计决策（看 |
 | `technical.md` | 分层、依赖矩阵、配置合并、关键决策、扩展点； |
 | `testplan.md` | 每道门禁判什么、到什么级别、怎么跑； |
+| `test-coverage.md` | 覆盖率的读数与分解（由 `make.py cover` 生成，发布时必跑）：总览、按层、逐文件、与记录值的差、套件分布 |
 
 ### `docs/manuals/`
 

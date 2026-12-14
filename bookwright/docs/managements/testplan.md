@@ -53,7 +53,7 @@ CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门
 | --- | --- | --- |
 | `p0` | 提交工具链代码（`pre-commit` 按 `--mode auto --staged` 选到它） | `scripts/check-fast.sh` |
 | `p1` | 合入 master / 发布前 | `scripts/check-full.sh` |
-| `p2` | 打版本标签 | `scripts/check-release.sh` |
+| `p2` | 打版本标签 | `scripts/check-release.sh`（含 `cover` 一步：量一次覆盖率并渲染 `test-coverage.md`） |
 
 各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
 
