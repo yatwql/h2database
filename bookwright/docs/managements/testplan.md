@@ -7,6 +7,8 @@
 
 ## 1. 权威验证流程
 
+### 1.1 入口与命令
+
 日常只用一个入口，不靠手工按顺序调用脚本：
 
 ```bash
@@ -33,12 +35,14 @@ PDF 生成较慢；日常编辑只要求 `make.py check` + `make.py build` 通�
 python bookwright/src/python/test_report.py run     # 跑快档并写 bookwright/test-reports/<时间戳>/
 python bookwright/src/python/test_report.py last    # 解出最新报告的失败用例 + 只重跑这些模块的命令
 python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与回退提示
-```CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
+```
+
+CI（`.github/workflows/bookwright.yml`）自动执行 lint + 单元测试 + 门禁 + 构建 + 幂等性校验；
 `dev` 推送也触发 lint／fast／windows 三个 job（重活仍在 master 与标签上）；
 另有一个 `windows-latest` job 实跑 `scripts/bookctl.ps1` 与 `scripts/check.ps1 p0`——`.ps1`
 包装器不执行就没有证据，它与 `.sh` 的等价性只能靠这一步验。
 
-## 1.2 交付分档
+### 1.2 交付分档
 
 同一套门禁按"什么时候跑"分档，本地脚本与 CI 一致（`.github/workflows/bookwright.yml`）。
 **每档跑哪些步骤只写在 src/python/check_runner.py 的 `MODES` 表里**，`ALIASES` 表只给它起别名
@@ -53,7 +57,7 @@ python bookwright/src/python/test_report.py perf    # 各步骤近期耗时与�
 
 各档实测秒数用 `--estimate` 取（src/python/check_runner.py）：它读耗时历史里每一档最近一次的实际耗时（该档从头跑到尾的秒数），不是各步耗时之和。`quick` 另有单步上限 300 秒：比它慢的一步在 `quick` 下会超时而失败、在 `p1` 下能过——那是等待上限，不是判据放宽。
 
-**五个域各有一档，提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么；**量级不写在这里**，各档实测秒数唯一来源是 `--estimate`（它读每一档最近一次从头跑到尾的秒数，不是各步之和）：
+**五个域各有专属档，第六个域（基础设施）退回 `p1`；提交与推送同一套判断**：`pre-commit` 与 `pre-push` 都调 `--mode auto`，提交时只看**暂存区**（`--staged`）。域到模式的对应只在 check_runner.py 的 `auto_mode()` 里，下表写的是这张映射读出来是什么；**量级不写在这里**，各档实测秒数唯一来源是 `--estimate`（它读每一档最近一次从头跑到尾的秒数，不是各步之和）：
 
 | 域 | 路径 | 档位（`--mode` 的取值） |
 | --- | --- | --- |
@@ -268,7 +272,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 
 `structure.py` 默认（`--gate-level p2`）必须达到全部检查通过。
 
-## 2.3 一道门禁一个目的
+### 2.3 一道门禁一个目的
 
 每道门禁只回答一个问题；出现第二个问题时拆新门禁，不叠加。`gate_trace.py`
 校验"`make.py` 的判定步骤（`verify` 组）↔ 本节"一致，并要求本节点名过的脚本
