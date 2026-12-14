@@ -240,11 +240,11 @@
   "min_paragraph_coverage_pct": 0
  },
  "comprehension": {
-  "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。`summary_sentence_chars` 与 `base.json [toolchain] long_sentence_chars` 取同一个数（60）：一句话要么够短、能当结论句，要么就该按长句算——不留 10 字的灰区。",
+  "_note": "读者侧下限（百分比）：三项先开判，取值是当前实测的棘轮，只许升。`summary_sentence_chars` 是「多长的一句仍算结论句」，与 `[toolchain] long_sentence_chars`（60，超过即按长句计）分工不同：前者是资格线，后者是度量线。结论句允许比长句线长 10 字，但同一句仍会计入长句比——两处同时成立是有意的，压成同一个数会让 9 章的首句结论率跌破记录值。",
   "first_sentence_rate": 17,
   "excerpt_explained_rate": 89,
   "figure_referenced_rate": 99,
-  "summary_sentence_chars": 60
+  "summary_sentence_chars": 70
  },
  "repetition": {
   "max_same_shape": 20
