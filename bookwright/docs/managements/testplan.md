@@ -243,7 +243,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | 依据密度 | 按章算坐标/千字符、符号/千字符、段落依据率；阈值取自 `style.json [evidence]`，0 表示只报数，正数表示低于即失败 | `audit/evidence.py` | P2 |
 | 代码密度 | 每章的符号/千字符与坐标/千字符不得低于 `baselines/code-density.json` 的记录值（只许升），代码块占比不得高于 `[toolchain] code_share_max_pct`；两条读数与占比逐章打印 | `audit/code_density.py` | P2 |
 | 章长 | 正文每个文件的**非空行数**落在书声明的区间内（`book.toml [quality] chapter_lines`；书未声明时退回 `style.json [quality] min/max_chapter_lines`，报文写明「默认值：书未声明」）；并相对 `baselines/chapter-lines.json` 的记录值只许长 `style.json [quality] max_chapter_growth_pct`（默认 10），基线里没有的文件按 0 判。**量的是文件的非空行数，不是章数**——一个文件常装两章，按章数写的界没人能核；也不判「这一章写得够不够」，那是内容评审判的。区间是**正常范围而非最优范围**，只把腰斩与暴涨挡在外面；定宽区间看不见的「还在界内但一夜翻倍」由棘轮判，两者缺一不可。附录不在两条判据内：附录是查表，多十行是编辑不是章跑长了 | `audit/book_quality.py`、`bookwright/books/<书标识>/baselines/chapter-lines.json` | 报告类（不计级别） |
-| 合并稿重复句 | 合并稿（构建写出的那一份 `.md`）里的重复句比：同一去重键、同一上限（`style.json [prose] dup_bad`）——重复句数 / 去重后句数。这一面单独判，因为手稿侧的读数只见单个文件内部：「为每张图重写一次的表头与说明句」在单文件里数不到，而读者拿到的 PDF 里每一句都在。超限即判红，报文点名合并稿文件名、句数与比值；合并稿尚未构建时只报「缺读数」并跳过，不当成干净的 0 | `audit/book_quality.py`（`merged_duplicates()`、`merged_duplicate_ratio`） | 报告类（不计级别；`book_quality.py` 自身退 1，读数由 `make.py report` 的 `scorecard` 步经 `--json` 读取） |
+| 合并稿重复句 | 合并稿（构建写出的那一份 `.md`）里的重复句比：同一去重键、同一上限（`style.json [prose] dup_bad`）——重复句数 / 去重后句数。这一面单独判，因为手稿侧的读数只见单个文件内部：「为每张图重写一次的表头与说明句」在单文件里数不到，而读者拿到的 PDF 里每一句都在。超限即判红，报文点名合并稿文件名、句数与比值；合并稿尚未构建时只报「缺读数」并跳过，不当成干净的 0 | `audit/book_quality.py`（`merged_duplicates()`、`merged_duplicate_ratio`） | 报告类（不计级别；报告类记分板（人工复核） 自身退 1，读数由 `make.py report` 的 `scorecard` 步经 `--json` 读取） |
 | 图片资产 | 每个图片资产的墨色亮度 ≤0.55、线宽 ≥1.2px、字号 ≥11pt；`ascii` 形态不留下配了围栏的图片、`image` 形态不丢一张图片；`meta/figure-manifest.json` 上一次记录的形态必须是 `book.toml` 的形态（清单由本步重写，换过形态后第一次判红） | `manuscript/diagram_assets.py`（`--gate`） | P2 |
 | 读者侧 | 三项代理指标不低于 `style.json [comprehension]` 的下限，且任一章不低于记录值：首句结论率、摘录解释率、图示引用率；其余三项只报数 | `comprehension.py` | P2 |
 | 编辑要素 | 学习目标、要点回顾、常见误区、代码清单、术语中英对照、提示类区块、表格密度按风格档判定：必选元素低于下限、或必选元素的计数低于记录基线、或记录基线是在另一档下量的（先 `--update-baseline` 重记）即失败；未启用的元素只报告；另有**同形句**判定——把号码、标识符、代码片段与数字遮掉之后，独句段落的形状在全书出现超过配置阈值即失败（模板句的痕迹） | `audit/editorial.py` | P2 |
@@ -351,12 +351,12 @@ compare`（两个状态的手稿与产物全维度比对，报告写到 `[report
 | FR-17 | 术语与排版统一，无新增违规 | `style_rules.py` |
 | FR-18 | 代码摘录与源码当前版本一致 | `content_depth.py`、`source_refs.py` |
 | FR-19 | 换书、换系统、换字体只改配置：字号与行距由栏宽与每行字数推导；纸面字体须存在且可嵌入、屏幕字体只声明不嵌入；判据取 `DENSITY` 与 `CHAPTERS` | `verify_pdf.py`、`verify_epub.py` |
-| FR-20 | 历史状态可冻结可回收：列／建（手稿／产物／成对）／删（进回收站、可恢复、可清空）／比对（只比它承载的一侧），三处入口一致 | `snapshots.py`、`snapshot_compare.py`、`test_core_snapshots.py` |
-| FR-21 | 构建副本可管理：按日期列出（日期、内容、文件数、占用、保留天数）、删除进回收站、按原日期恢复（占用即拒绝）、清空 | `archives.py`、`_archive.py`、`test_core_archives.py` |
+| FR-20 | 历史状态可冻结可回收：列／建（手稿／产物／成对）／删（进回收站、可恢复、可清空）／比对（只比它承载的一侧），三处入口一致 | 人工复核（快照三入口各一遍：命令行、交互界面、网页） |
+| FR-21 | 构建副本可管理：按日期列出（日期、内容、文件数、占用、保留天数）、删除进回收站、按原日期恢复（占用即拒绝）、清空 | 人工复核（归档三入口各一遍：命令行、交互界面、网页） |
 | FR-22 | 产物与正文同版：交付记录写下正文摘要与产物尺寸，检查判 `dist/` 是否由当前正文生成，不同版即报「重新交付」 | `artifact_manifest.py`（步骤 `artifact_freshness`） |
-| FR-23 | 改动集合的覆盖率受约束：逐文件覆盖率不低于该书记录基线；量测用同一条快档套件 | `check_runner.py`（`cover-changed`）、`_coverage.py` |
-| FR-24 | 文风读数按章棘轮收敛：逐章长句比只许降（允许在约定容差内抖动）；合并稿重复句比受同一上限约束 | `prose_quality.py`（步骤 `prose_ratchet`）、`book_quality.py` |
-| FR-25 | 生成块按章可配置：声明白名单即只插其中的块，空列表＝不插，未声明＝全量，写错块名即退 2 | `factblocks.py`（`scope_plan`）、`_config.py` |
+| FR-23 | 改动集合的覆盖率受约束：逐文件覆盖率不低于该书记录基线；量测用同一条快档套件 | CI 编排（推送侧 `cover-changed` 步骤；逐文件基线记在书的基线文件里） |
+| FR-24 | 文风读数按章棘轮收敛：逐章长句比只许降（允许在约定容差内抖动）；合并稿重复句比受同一上限约束 | `prose_quality.py`（步骤 `prose_ratchet`）；合并稿读数在报告类记分板上，人工复核 |
+| FR-25 | 生成块按章可配置：声明白名单即只插其中的块，空列表＝不插，未声明＝全量，写错块名即退 2 | 人工复核（改书的白名单后跑标记预览，逐章对块数） |
 | IR-01 | 单一入口跑完一次完整检查 | `make.py` |
 | IR-02 | 按改动域分档，编辑期单次检查 ≤ 5 秒 | `src/python/check_runner.py`、`perf_baseline.py` |
 | IR-10 | 换一本书只换书根：路径、派生状态、基线、产物随之改变，互不覆盖 | `src/test/test_lib_config_books.py` |
