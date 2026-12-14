@@ -492,9 +492,11 @@ def _topic_items(docs: str, topics: list[str]) -> set[str]:
     items: set[str] = set()
     for topic in topics:
         folder = os.path.join(docs, "plan", topic)
-        if not os.path.isdir(folder):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:  # a directory that vanished mid-run has no ids to collect
             continue
-        items |= collect_items([os.path.join(folder, name) for name in sorted(os.listdir(folder))])
+        items |= collect_items([os.path.join(folder, name) for name in names])
     return items
 
 
