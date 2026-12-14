@@ -23,6 +23,7 @@ import os
 import re
 import sys
 from collections import Counter
+from collections.abc import Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -267,6 +268,64 @@ def measure() -> dict:
     }
 
 
+def _body_problems(
+    body: dict, per_file: dict, ladder: Sequence[str], q: dict, check
+) -> None:
+    """The per-chapter floors: coordinates, ladder, length, growth, tables, refs, terms."""
+    check(
+        "chapter_coords",
+        min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
+        f"min {min(v['coords'] for v in body.values())}",
+    )
+    if ladder:
+        check(
+            "chapter_ladder",
+            all(v["ladder"] == len(ladder) for v in body.values()),
+            f"a body chapter misses a ladder layer (of {len(ladder)})",
+        )
+    lines_min, lines_max, _declared = chapter_lines_band()
+    check(
+        "chapter_length",
+        all(lines_min <= v["lines"] <= lines_max for v in body.values()),
+        f"outside {lines_min}-{lines_max} 非空行: "
+        f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
+    )
+    recorded = _baseline.load_counts(BASELINE_NAME)
+    if recorded is not None:
+        limit = growth_limit_pct()
+        # a file the ledger never recorded has a recorded count of zero, so a new one
+        # is growth: a chapter cannot pass by being absent from the baseline
+        grown = [
+            f"{n}: {v['lines']} 非空行 > 记录值 {recorded.get(n, 0)} 的 +{limit:g}%"
+            for n, v in sorted(body.items())
+            if v["lines"] > recorded.get(n, 0) * (1 + limit / 100)
+        ]
+        check("chapter_growth", not grown, "; ".join(grown))
+    check(
+        "table_rows",
+        max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
+        f"max {max(v['max_table_rows'] for v in per_file.values())}",
+    )
+    check(
+        "cross_refs",
+        all(v["cross_refs"] >= 1 for v in per_file.values()),
+        "a file has no cross reference",
+    )
+    check(
+        "terms",
+        min(v["terms"] for v in per_file.values()) >= q.get("min_terms_per_chapter", 5),
+        f"min {min(v['terms'] for v in per_file.values())}",
+    )
+    # the floor lives in `[thresholds]` and `exercises.py` judges the same number;
+    # a second copy under [quality] let a chapter pass one gate and fail the other
+    floor = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
+    check(
+        "exercises",
+        min(v["exercises"] for v in per_file.values()) >= floor,
+        f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
+    )
+
+
 def failures(report: dict) -> list[str]:
     """Threshold checks from config.json -> [quality]."""
     q = _config.POLICY.get("quality", {})
@@ -303,58 +362,7 @@ def failures(report: dict) -> list[str]:
         f"{totals['long_lines']} > {q.get('max_long_lines', 40)}",
     )
     if body:
-        check(
-            "chapter_coords",
-            min(v["coords"] for v in body.values()) >= q.get("min_coords_per_chapter", 15),
-            f"min {min(v['coords'] for v in body.values())}",
-        )
-        if ladder:
-            check(
-                "chapter_ladder",
-                all(v["ladder"] == len(ladder) for v in body.values()),
-                f"a body chapter misses a ladder layer (of {len(ladder)})",
-            )
-        lines_min, lines_max, _declared = chapter_lines_band()
-        check(
-            "chapter_length",
-            all(lines_min <= v["lines"] <= lines_max for v in body.values()),
-            f"outside {lines_min}-{lines_max} 非空行: "
-            f"{[n for n, v in body.items() if not lines_min <= v['lines'] <= lines_max]}",
-        )
-        recorded = _baseline.load_counts(BASELINE_NAME)
-        if recorded is not None:
-            limit = growth_limit_pct()
-            # a file the ledger never recorded has a recorded count of zero, so a new one
-            # is growth: a chapter cannot pass by being absent from the baseline
-            grown = [
-                f"{n}: {v['lines']} 非空行 > 记录值 {recorded.get(n, 0)} 的 +{limit:g}%"
-                for n, v in sorted(body.items())
-                if v["lines"] > recorded.get(n, 0) * (1 + limit / 100)
-            ]
-            check("chapter_growth", not grown, "; ".join(grown))
-        check(
-            "table_rows",
-            max(v["max_table_rows"] for v in per_file.values()) <= write_checks.table_row_budget(),
-            f"max {max(v['max_table_rows'] for v in per_file.values())}",
-        )
-        check(
-            "cross_refs",
-            all(v["cross_refs"] >= 1 for v in per_file.values()),
-            "a file has no cross reference",
-        )
-        check(
-            "terms",
-            min(v["terms"] for v in per_file.values()) >= q.get("min_terms_per_chapter", 5),
-            f"min {min(v['terms'] for v in per_file.values())}",
-        )
-        # the floor lives in `[thresholds]` and `exercises.py` judges the same number;
-        # a second copy under [quality] let a chapter pass one gate and fail the other
-        floor = int(_config.THRESHOLDS.get("exercises_min_per_chapter", 3))
-        check(
-            "exercises",
-            min(v["exercises"] for v in per_file.values()) >= floor,
-            f"min {min(v['exercises'] for v in per_file.values())} < {floor}",
-        )
+        _body_problems(body, per_file, ladder, q, check)
     return problems
 
 

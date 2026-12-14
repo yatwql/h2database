@@ -429,6 +429,44 @@ def report_plan(
         print(f"  + {item['name']} → 第 {item['line'] or '末尾'} 行（{item['anchor']}）")
 
 
+def _insert_one(
+    chapter: dict, args, *, spec, skeleton_for, path_of, declared_blocks, stamp: str
+) -> int:
+    """Plan and (with `--apply`) write one chapter's missing markers; 1 when written."""
+    name = chapter["file"]
+    if (args.only and name != args.only) or name not in spec:
+        return 0
+    skeleton = skeleton_for(chapter)
+    blocks = blocks_from_skeleton(skeleton)
+    headings = block_headings(skeleton)
+    path = path_of(name)
+    text = _fsutil.read_text(path) if os.path.isfile(path) else ""
+    asked = getattr(args, "at", None)
+    head = None
+    if asked:
+        head = section_head(text.splitlines(), asked)
+        if head is None:
+            raise _errors.ToolError(
+                f"{name}: --at 找不到标题「{asked}」；先用 --check-markers 看规划", 2
+            )
+    plan = plan_insertions(text, blocks, headings, head)
+    declared = declared_blocks.get(name)
+    unknown = restrict_plan(plan, blocks, selected_names(getattr(args, "block", None)))
+    unoffered = scope_plan(plan, blocks, declared)
+    if unoffered:
+        raise _errors.ToolError(
+            f"{name}: [chapters.generated_blocks] 声明了骨架没有的块：{', '.join(unoffered)}", 2
+        )
+    report_plan(name, plan, blocks, unknown, declared)
+    if not args.insert_markers or not plan["plan"] or not args.apply:
+        return 0
+    # the preview promises a backup, and a chapter is the reader's text: copy it aside
+    backup_existing(path, stamp)
+    _fsutil.ensure_dir(os.path.dirname(path))
+    _fsutil.write_text(path, insert_planned(text, plan, blocks))
+    return 1
+
+
 def marker_mode(
     chapters: list[dict],
     args,
@@ -452,39 +490,10 @@ def marker_mode(
     written = 0
     stamp = _time.strftime("%Y%m%d-%H%M%S")
     for chapter in chapters:
-        name = chapter["file"]
-        if (args.only and name != args.only) or name not in spec:
-            continue
-        skeleton = skeleton_for(chapter)
-        blocks = blocks_from_skeleton(skeleton)
-        headings = block_headings(skeleton)
-        path = path_of(name)
-        text = _fsutil.read_text(path) if os.path.isfile(path) else ""
-        asked = getattr(args, "at", None)
-        head = None
-        if asked:
-            head = section_head(text.splitlines(), asked)
-            if head is None:
-                raise _errors.ToolError(
-                    f"{name}: --at 找不到标题「{asked}」；先用 --check-markers 看规划", 2
-                )
-        plan = plan_insertions(text, blocks, headings, head)
-        declared = declared_blocks.get(name)
-        unknown = restrict_plan(plan, blocks, selected_names(getattr(args, "block", None)))
-        unoffered = scope_plan(plan, blocks, declared)
-        if unoffered:
-            raise _errors.ToolError(
-                f"{name}: [chapters.generated_blocks] 声明了骨架没有的块：{', '.join(unoffered)}",
-                2,
-            )
-        report_plan(name, plan, blocks, unknown, declared)
-        if not args.insert_markers or not plan["plan"] or not args.apply:
-            continue
-        # the preview promises a backup, and a chapter is the reader's text: copy it aside
-        backup_existing(path, stamp)
-        _fsutil.ensure_dir(os.path.dirname(path))
-        _fsutil.write_text(path, insert_planned(text, plan, blocks))
-        written += 1
+        written += _insert_one(
+            chapter, args, spec=spec, skeleton_for=skeleton_for, path_of=path_of,
+            declared_blocks=declared_blocks, stamp=stamp,
+        )
     if args.insert_markers and not args.apply:
         print("（只读预览；加 --apply 写入，写入前先备份）")
     if written:
