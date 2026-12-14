@@ -76,7 +76,7 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "t": "7",
         "q": "0",
     },
-    SOURCE_SCREEN: {"g": "1", "r": "2", "l": "3"},
+    SOURCE_SCREEN: {"r": "1", "g": "2", "l": "3"},
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
@@ -122,8 +122,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     # is what they may overwrite. Grouping them here keeps the everyday action one key
     # away instead of three, and keeps the main screen inside the digits 1–9.
     SOURCE_SCREEN: [
-        ("1", "analyze", "生成骨架（不动已有正文）"),
-        ("2", "analyze-refresh", "重算表格与坐标（正文不动）"),
+        # 缺省落在「重算表格与坐标」：源码更新后要做的是这一行，它不会凭空写出一章。
+        ("1", "analyze-refresh", "重算表格与坐标（正文不动）"),
+        ("2", "analyze", "补齐缺失章节（已有正文不动）"),
         ("3", "analyze-llm", "用 LLM 润色导读与小结（会重写已有正文）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],

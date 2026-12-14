@@ -50,7 +50,7 @@ LOG = _log.get_logger("app")
 
 ACTIONS = {
     "status": "显示书籍、配置与 LLM 状态",
-    "analyze": "源码 → 手稿（digest → outline → chapters）",
+    "analyze": "源码 → 手稿：缺文件的章写整章骨架，已有文件只重算标记块",
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
     "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
     "build": "手稿 → 合并 Markdown + HTML",

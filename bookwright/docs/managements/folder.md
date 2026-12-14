@@ -399,7 +399,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 295 个测试模块、8 个夹具/工具模块。
+共 296 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -439,6 +439,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_app_tui_reporting.py` | Progress and timing: the stage lines a run streams, and the wait the menu promises. |
 | `test_app_tui_settings.py` | The settings prompt: values and provider order change, or are refused without raising. |
 | `test_app_tui_snapshots.py` | The snapshot screens: the listing, the three creations, delete under the cursor, the report viewer and the trash. |
+| `test_app_tui_archives.py` | 归档屏的行与三个键：一份日期一行、回收站行给出份数、读不出时不崩、不是归档副本的行拒绝删除／恢复，删除与清空都先问一次。 |
 | `test_app_web.py` | The Web console: the page, the JSON API and the bind/shutdown path. |
 | `test_audit_balance.py` | Unit tests for the helper functions behind the audits. |
 | `test_audit_book_quality.py` | Book quality gate: the manuscript metrics and the thresholds they feed. |

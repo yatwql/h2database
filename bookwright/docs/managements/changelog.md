@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **源码屏换成「以重算为缺省」**：`1 重算表格与坐标（正文不动）`（`r`，回车即执行）、`2 补齐缺失章节（已有正文不动）`（`g`）、`3 用 LLM 润色导读与小结`（`l`）。源码仓库更新时要做的是第一行——它只换 `<!-- generated:* -->` 块、不会凭空写出一章；`2` 独有的是「章节文件缺失时生成骨架」，只在书稿结构变了（`book.toml [chapters].files` 新增/拆分章）才用得上。
+
 - **文档跟上一轮的菜单与归档改动**（`plan-73` 结项）：`DESIGN-TUI.md` 的菜单树按现状重写（主菜单 7 行、字母键 A/M/E/F/B/C/T、源码屏 G/R/L、质量屏四行、书籍管理多出归档一行），`how-to-use-tui.md` 补归档两屏的按键，`how-to-use-cli.md` 补五个 `archive-*` 动作，并把 `analyze` 的说明改准：默认是「缺文件的章写骨架、已有文件的标记块就地重算」，`--refresh-facts` 才是「只重算、缺文件跳过」。
 
 - **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`），删掉的副本等在 `<archive>/.trash/` 里，另一个 `.trash` 与快照的回收站**不是同一处**（一个在 `data/archive`、一个在 `data/snapshots`）。归档回收站也自己管：`archive-trash-list` 列出目录名与原日期、`archive-restore --archive-date <目录名>` 按原日期放回（日期已被占用就拒绝）、`archive-empty-trash` 彻底删除；TUI 的归档屏多一行「回收站：恢复 / 清空」，进去 Enter 恢复、`x` 清空；Web 三个接口同形。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
