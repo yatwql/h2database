@@ -742,13 +742,26 @@ def compare_snapshot(label: str) -> str:
     """
     if not label:
         return _c("这一行不是快照：先把光标移到要比对的那一份", PALETTE["warn"])
+    # The measurement takes seconds and prints nothing until it is done: say what is
+    # being measured, so the keypress has an answer even before the report exists.
+    sys.stdout.write(
+        _c(
+            f"⠿ 正在比对 {label}…（只比它承载的那一侧；手稿与产物都要量一遍，通常十几秒）",
+            PALETTE["hint"],
+        )
+        + "\n"
+    )
+    sys.stdout.flush()
+    started = time.perf_counter()
     detail = actions.snapshot_compare_detail(label)
+    elapsed = time.perf_counter() - started
     text = str(detail.get("text") or "").strip()
     if not detail.get("report"):
         return _c(text or "比对没有产生报告", PALETTE["warn"])
     sides = "+".join(detail.get("sides") or ()) or "两侧"
+    # the viewer opens only now: a half-measured report is worse than a wait
     viewer(text, f"比对 {detail.get('label') or label}（{sides}）")
-    return _c(f"报告已保存：{detail['report']}", PALETTE["value_ok"])
+    return _c(f"报告已保存：{detail['report']}（用时 {_duration(elapsed)}）", PALETTE["value_ok"])
 
 
 def handle(action: str, label: str, screen: str) -> tuple[bool, str, str]:

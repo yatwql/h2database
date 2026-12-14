@@ -291,6 +291,9 @@ class SnapshotScreenTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("报告正文", opened[0])
         self.assertIn("/reports/compare-june.md", out)
+        # 按下去就有答复：进度行先出，报告出来之后才开查看器
+        self.assertIn("正在比对", out)
+        self.assertIn("用时", out)
 
     def test_a_refused_comparison_shows_the_refusal_and_no_viewer(self):
         detail = {"label": "x", "sides": (), "code": 2, "text": "error: 没有可比的读数\n", "report": ""}
