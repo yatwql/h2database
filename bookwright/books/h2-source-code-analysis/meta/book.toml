@@ -68,9 +68,10 @@ per_chapter = ["guide", "summary", "pitfalls", "exercises", "further"]
 
 
 [chapters.packages]
-# Single-owner mapping: every source package is described by exactly one chapter.
-# Non-owner chapters reference the owner instead of re-describing it (see
-# bookwright/docs/managements/technical.md).
+# 归属表：被本书分析的每个源包各有唯一一个描述它的章；没列在这里的包不分析，也不
+# 假装有主。匹配是**精确包名**，不向前缀继承——所以 `org.h2` 归第 1-2 章，而它下面的
+# `org.h2.store`（第 10 章）与 `org.h2.store.fs`（第 9 章）各归各的，互不牵连。
+# 非 owner 章节引用 owner，不重述（见 bookwright/docs/managements/technical.md）。
 "ch1-2-architecture.md" = ["org.h2", "org.h2.engine"]
 "ch3-packages.md" = ["org.h2.api", "org.h2.schema"]
 "ch4-5-modules-processes.md" = ["org.h2.command"]
@@ -187,9 +188,9 @@ template_phrases = ["本节速览"]
 # 章长区间（非空行）：`book_quality` 的 `chapter_length` 判的就是这个数。区间量的是文件，
 # 不是章数——本书一个文件常装两章，所以界要按文件给。写成书声明而不是放宽工具链阈值：
 # 150–450 行是短书的正常长度，拿来判这本书等于永远红、零信息量；而把全局阈值放大到这
-# 本书的尺度，下一本小书就会被同一条判据放过。实测十一个正文文件 2,153–4,464 非空行，
-# 取 1,500–5,000 作正常范围（不是最优范围）：留四成上下的余量，同时把腰斩到 1,500 以下、
-# 暴涨到 5,000 以上判红。
+# 本书的尺度，下一本小书就会被同一条判据放过。区间取 1,500–5,000 作正常范围（不是最优
+# 范围），把腰斩到 1,500 以下、暴涨到 5,000 以上判红；每个正文文件当下的非空行数由
+# `book_quality` 每次运行时打印，不在这里另写一份读数。
 chapter_lines = [1500, 5000]
 
 [toolchain]

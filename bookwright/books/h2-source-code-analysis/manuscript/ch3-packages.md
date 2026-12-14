@@ -838,7 +838,7 @@ Step 7: 返回 LocalResult → JdbcResultSet
 
 如图 3-16 所示，TableFilter 是连接执行的核心引擎。Optimizer 通过 `PlanItem.cost` 估算每个 TableFilter 的扫描代价。它据此决定表的连接顺序——小表驱动大表，
 利用索引减少内层表的扫描行数。`IndexCondition` 描述了 WHERE 条件中可以被索引加速的谓词。TableFilter 将这些条件传递给 `Index.find()` 方法以缩小扫描范围。
-Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句，`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
+Optimizer 即优化器，负责在候选计划里挑出代价最低的一个；`PlanItem` 即计划树上的一个节点，`WHERE` 即 SQL 里筛选行的条件子句。`IndexCondition` 即其中能走索引的谓词（详见第 8 章）。
 
 **图 3-17: H2 支持的连接策略对比**
 
