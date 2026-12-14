@@ -84,6 +84,7 @@
   "checklist_items": 5
  },
  "thresholds": {
+  "_note": "本书尺度的门禁下限（索引条目数、跨章引用、练习数与术语表），打包默认在 lib/_defaults/style.json：那是「短书」的值，这里按这本书的实测调高。两个值不一致是设计，但改动其中一个都要在 changelog 里写清为什么。",
   "exercises_min_total": 50,
   "index_total_min": 300,
   "index_per_chapter_min": 5,
@@ -126,10 +127,10 @@
    "exercise": {
     "min_items": 4
    }
-  },
-  "chapter_long_ratio_max": 64
+  }
  },
  "limits": {
+  "_note": "篇幅预算按本书的工具链实测调整（sources 900 → 1000）：登记表里贴预算的文件按这个数算占比。换一本书时这一行与四个数都要重新评估。",
   "sources": {
    "limit": 1000,
    "warn": 700

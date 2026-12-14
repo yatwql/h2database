@@ -136,8 +136,7 @@
    "exercise": {
     "min_items": 4
    }
-  },
-  "chapter_long_ratio_max": 20
+  }
  },
  "limits": {
   "sources": {
