@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core import menu, snapshots
+from lib import _fsutil
 
 
 def snapshot_label(record: dict) -> str:
@@ -106,3 +108,35 @@ def delete(rows: list, cursor: int, confirm, paint, run) -> str:
         return paint(0, f"已取消，{label} 未移动")
     code, text = run("snapshot-delete", label=label)
     return _finish(code, text, paint)
+
+def report_text(path: str) -> str:
+    """The saved report as text, or "" when it cannot be read."""
+    if not path or not os.path.isfile(path):
+        return ""
+    try:
+        return _fsutil.read_text_raw(path).strip()
+    except OSError:
+        return ""
+
+
+def compare(label: str, detail_of, paint, view, say) -> str:
+    """Measure one snapshot, then show the saved report.
+
+    The measurement prints nothing while it runs, so `say` gets a line first: a keypress
+    that answers only after ten seconds reads as a keypress that did not land. The viewer
+    opens on the report file, not on the console summary — the report is what carries the
+    sections a reader compares (页数、密度、字体、版式结构).
+    """
+    if not label:
+        return paint(2, "这一行不是快照：先把光标移到要比对的那一份")
+    say(f"⠿ 正在比对 {label}…（只比它承载的那一侧；手稿与产物都要量一遍，通常十几秒）")
+    started = time.perf_counter()
+    detail = detail_of(label)
+    elapsed = time.perf_counter() - started
+    text = str(detail.get("text") or "").strip()
+    if not detail.get("report"):
+        return paint(2, text or "比对没有产生报告")
+    sides = "+".join(detail.get("sides") or ()) or "两侧"
+    body = report_text(str(detail["report"])) or text
+    view(body, f"比对 {detail.get('label') or label}（{sides}）")
+    return paint(0, f"报告已保存：{detail['report']}（用时 {elapsed:.0f} 秒）")
