@@ -133,7 +133,9 @@ python bookwright/src/python/manuscript/snapshot.py link accepted manuscript
 标签用 `--snapshot-label`）、TUI 的「书籍管理 › 快照」屏、Web 页面的「快照」区。TUI 那一屏里，三种建法除 1/2/3
 也吃 `M`（只冻结手稿）／`D`（只冻结产物）／`B`（成对）：快照列表会随建随删重新编号，字母不会；
 `x` 把光标那一行移进回收站。删除只把目录移进快照根下的回收站（删除时才建），
-可恢复或彻底清空；比对会按快照自己承载的那一侧量（手稿快照只比手稿、产物快照
+可恢复或彻底清空；构建留下的**归档副本**（`data/archive/<书>/<日期>/`，每天一份）同样三处入口都能列与删：
+`bookctl archive-list` / `archive-delete --archive-date` / `archive-trash-list` / `archive-restore` / `archive-empty-trash`，
+TUI 在「书籍管理 › 书籍归档文件管理」，Web 页有同名的两张表；比对会按快照自己承载的那一侧量（手稿快照只比手稿、产物快照
 只比产物、成对的两侧都比），报告写进 `[reports].dir` 的 `compare-<标签>.md`，重跑覆盖同一份。
 
 ## 5. 提交之前

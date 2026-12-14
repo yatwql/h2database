@@ -284,6 +284,7 @@ python bookwright/src/python/audit/structure.py --gate-level p0  # 仅 p0
 | `links.py` | 链接与锚点能否解析 | 只验可达性，不验内容 |
 | `crossrefs.py` | `详见第X章《…》` 是否指向真实章节 | 只验跨章引用，不验链接语法 |
 | `doc_drift.py` | 文档与配置的引用对象存在；同一事实只声明一次；每个模块都在文件夹地图里；用例总数等于实测；手册写出的阈值等于配置的值 | 只验"引用成立、声明唯一、数值相符"，不验可达性；手册里的数值只与 `docs/manuals/` 比，判据表里点名的键留给 `check_threshold_keys` |
+| `web_routes.py` | `DESIGN-WEB.md` 的路由表与 `app/web.py` 的路由集合同名同数 | 只管「表与实现一致」，不判响应体形状（那由 web 的用例逐条断言） |
 | `index_xrefs.py` | 索引条目/see-also 是否指回真实位置 | 只针对索引文件 |
 | `captions.py` | 图注句式（动词开头、长度、含糊后缀）与图注/图体/所在小节标题是否同指一张图 | 图注文字与围栏图体、`###` 小节标题的对应关系 |
 | `placeholders.py` | 围着图体的框里有没有这张图自己的内容（空壳模板） | 只看图体有没有内容；内容对不对、成员在不在归 `figure_facts` / `figure_members` |

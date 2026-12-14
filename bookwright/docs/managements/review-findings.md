@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 388`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-384，
+> **编号源**：`rf-next = 389`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-384，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -58,6 +58,7 @@
 
 ## 已修复
 
+| `rf-388` | Web 路由表没有任何判据：`DESIGN-WEB.md` 只列 `/`、`/api/status`、`/api/run`，而 `app/web.py` 实际有 14 条（books、快照六条、归档五条）——12 条漏登，靠人工比对才发现。`gate_trace` 管的是 `make.py` 步骤表与 testplan，网页契约不在它的范围里。| 新增 `audit/web_routes.py`（`web_routes` 步）：从 `app/web.py` 抽路由字面量、从契约的路由表抽路径，两边逐条比，缺一侧即判红；`/` 与 `/index.html` 算一条路由。同时把契约的路由表补全。| 已修复：`test_audit_web_routes.py` 四条（两边一致即绿、只有实现即点名、只有表项即点名、两个索引路径算一条）；`web_routes.py` 退出 0；`gate_trace` 54 步、`check_architecture` 与 `doc_drift` 均 0 |
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 
 ## 归档
