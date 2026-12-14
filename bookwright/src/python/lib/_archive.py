@@ -115,9 +115,14 @@ def entry(day: datetime.date, path: str) -> dict:
 
 
 def entries(book_dir: str | None = None) -> list[dict]:
-    """Every dated directory of this book, newest first — the order a reader wants."""
+    """Every dated directory of this book, oldest first — the snapshot list's order.
+
+    One ordering for both lists: a snapshot screen and an archive screen sit side by side
+    under 书籍管理, and reading one bottom-up after the other is a rule nobody should
+    have to remember. The trash stays newest first, as the snapshot trash does.
+    """
     found = [entry(day, path) for day, path in date_dirs(root(book_dir))]
-    return sorted(found, key=lambda item: item["date"], reverse=True)
+    return sorted(found, key=lambda item: item["date"])
 
 
 def find(date: str, book_dir: str | None = None) -> dict | None:
