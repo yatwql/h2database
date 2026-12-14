@@ -53,6 +53,7 @@ ACTIONS = {
     "analyze": "源码 → 手稿：缺文件的章写整章骨架，已有文件只重算标记块",
     "analyze-llm": "源码 → 手稿（导读/小结用 LLM 润色，事实仍确定性）",
     "analyze-refresh": "重算手稿里的表格与坐标：只改已标记的事实块，正文不动",
+    "analyze-markers": "预览事实块标记的插入位置（不写入）；按提示用 --block/--at 逐章应用",
     "build": "手稿 → 合并 Markdown + HTML",
     "check": "运行全部质量门禁",
     "test": "运行测试套件",
@@ -333,7 +334,9 @@ def _llm_lines(before: dict | None = None) -> str:
         return f"LLM：用量记账不可用（{exc}）"
 
 
-def analyze(use_llm: bool = False, force: bool = False, refresh: bool = False) -> tuple[int, str]:
+def analyze(
+    use_llm: bool = False, force: bool = False, refresh: bool = False, markers: bool = False
+) -> tuple[int, str]:
     """Run stage 1: digest the source tree, plan the outline, render chapters.
 
     With ``use_llm`` the chapter lead-in and summary paragraphs may be drafted by
@@ -351,6 +354,12 @@ def analyze(use_llm: bool = False, force: bool = False, refresh: bool = False) -
         extra = []
         if script.endswith("chapters.py"):
             extra = ["--llm"] if use_llm else []
+            # Markers are inserted first and only added: the blocks a hand-written
+            # chapter never carried become refreshable from then on.
+            # Preview only: the plan names the line and the heading each block would
+            # land on, and a block that does not belong in that chapter (an appendix
+            # does not carry a package table) must not be written on a single keypress.
+            extra += ["--insert-markers"] if markers else []
             extra += ["--refresh-facts"] if refresh else (["--force"] if force else [])
         code, text = _run(script, *extra)
         out.append(text)
@@ -719,6 +728,7 @@ DISPATCH = {
     "analyze": analyze,
     "analyze-llm": lambda: analyze(use_llm=True),
     "analyze-refresh": lambda: analyze(refresh=True),
+    "analyze-markers": lambda: analyze(markers=True),
     "build": build,
     "check": check,
     "content-audit": content_audit,
@@ -740,7 +750,7 @@ DISPATCH = {
 }
 
 # Actions whose renderer step takes switches; forwarded to `analyze` as-is.
-ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh"})
+ANALYZE_ACTIONS = frozenset({"analyze", "analyze-llm", "analyze-refresh", "analyze-markers"})
 
 
 def run(action: str, **kwargs) -> tuple[int, str]:
@@ -837,6 +847,7 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
         code, text = analyze(
             use_llm=action == "analyze-llm" or bool(kwargs.get("use_llm")),
             refresh=action == "analyze-refresh" or bool(kwargs.get("refresh")),
+            markers=action == "analyze-markers" or bool(kwargs.get("markers")),
             force=bool(kwargs.get("force")),
         )
         LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
