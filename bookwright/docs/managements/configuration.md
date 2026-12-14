@@ -33,9 +33,9 @@
 
 登记表里 `open_tables` 声明这些前缀下的键不做逐键登记，因为键名是书自己的数据：
 
-```
+```text
 book.toml            chapters.packages / chapters.titles / chapters.numbering /
-                     chapters.coverage / chapters.blurbs / llm.prompts /
+                     chapters.coverage / chapters.blurbs / chapters.generated_blocks / llm.prompts /
                      llm_tasks.default / llm_tasks.tasks
 base.json            baselines / reports / sources.suffixes
 style.json           captions.presets / style_rules / claims.markers /

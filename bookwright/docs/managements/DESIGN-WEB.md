@@ -27,9 +27,22 @@
 | --- | --- | --- | --- |
 | GET | `/`、`/index.html` | 单页控制台 | `text/html`，动作表内联进页面 |
 | GET | `/api/status` | 书籍 + 配置 + LLM 状态 | `{"code": 0, "output": "<文本>"}` |
+| GET | `/api/books` | 可切换的书 | `{"books": [...]}` |
 | POST | `/api/run` | 执行一个动作 | `{"code": N, "output": "<文本>"}` |
+| GET | `/api/snapshots` | 当前书的快照清单 | `{"snapshots": [...]}` |
+| POST | `/api/snapshots` | 建一份快照（体：`kind`/`label`/`force`/`suffix`） | `{"code", "output"}`；同名 409 |
+| POST | `/api/snapshots/delete` | 移进快照回收站 | `{"code", "output"}` |
+| GET | `/api/snapshots/trash` | 快照回收站 | `{"trash": [...]}` |
+| POST | `/api/snapshots/restore` | 从回收站恢复（体：`label`/`force`） | `{"code", "output"}` |
+| POST | `/api/snapshots/empty-trash` | 清空快照回收站 | `{"code", "output"}` |
+| POST | `/api/snapshots/compare` | 与一份快照比对（体：`label`） | `{"code", "output", "report"}` |
+| GET | `/api/archives` | 当前书的归档副本（日期／内容／文件数／占用／保留天数） | `{"archives": [...]}` |
+| GET | `/api/archives/trash` | 归档回收站 | `{"trash": [...]}` |
+| POST | `/api/archives/delete` | 把一份日期归档移进回收站（体：`date`） | `{"code", "output"}` |
+| POST | `/api/archives/restore` | 按原日期放回（体：`date`，日期被占用即拒） | `{"code", "output"}` |
+| POST | `/api/archives/empty-trash` | 清空归档回收站 | `{"code", "output"}` |
 | 其他 | 任意 | 未定义 | 404 `not found` |
-| POST | `/api/run` 体非 JSON | 用法错误 | 400 `{"code": 2, "output": "invalid JSON"}` |
+| POST | 体非 JSON（任何 JSON 接口） | 用法错误 | 400 `{"code": 2, "output": "invalid JSON"}` |
 
 响应契约的三条硬规则：
 
@@ -71,7 +84,7 @@
 | 判据 | 由谁守 |
 | --- | --- |
 | `/` 返回 200 且含软件名与全部动作按钮 | `src/test/test_app_web.py` |
-| `/api/status` 与 `/api/run` 的 JSON 形状与 `code` 语义 | 同上 |
+| 表中每个 JSON 接口的路径、方法与响应形状 | `src/test/test_app_web.py`（逐条断言）与 `src/test/test_core_actions_dispatch.py`（动作接线） |
 | 非 JSON 请求体返回 400 且 `code: 2` | 同上 |
 | 未知路径 404 | 同上 |
 | 页面不含业务逻辑、无子进程与写文件 | `audit/check_architecture.py`（渠道纯净） |
