@@ -328,6 +328,40 @@ class SnapshotRoutesTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(run.call_args.args[0], action)
 
+    def test_the_archive_listing_and_its_trash_are_what_the_service_says(self):
+        one = {"date": "2026-12-01", "kinds": ["dist"], "files": 2, "bytes": 20, "retention_days": 45}
+        gone = {"entry": "2026-12-01-20261202-101010", "date": "2026-12-01", "files": 2, "bytes": 20}
+        with mock.patch.object(self.web.archives, "list_archives", return_value=[one]):
+            status, raw = self.request("GET", "/api/archives")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["archives"], [one])
+        with mock.patch.object(self.web.archives, "trash", return_value=[gone]):
+            status, raw = self.request("GET", "/api/archives/trash")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["trash"], [gone])
+
+    def test_a_payload_that_does_not_parse_runs_no_archive_verb(self):
+        with mock.patch.object(self.web.actions, "run") as run:
+            status, _raw = self.request("POST", "/api/archives/restore", b"{not json")
+        self.assertEqual(status, 400)
+        run.assert_not_called()
+
+    def test_the_three_archive_verbs_reach_their_actions(self):
+        for path, payload, action, key in (
+            ("/api/archives/delete", {"date": "2026-12-01"}, "archive-delete", "date"),
+            ("/api/archives/restore", {"date": "2026-12-01-20261202-101010"}, "archive-restore", "date"),
+            ("/api/archives/empty-trash", {}, "archive-empty-trash", None),
+        ):
+            with mock.patch.object(self.web.actions, "run", return_value=(0, "好")) as run:
+                status, raw = self.post(path, payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)["output"], "好")
+            self.assertEqual(run.call_args.args[0], action)
+            if key:
+                self.assertEqual(run.call_args.kwargs[key], payload[key])
+            else:
+                self.assertEqual(run.call_args.kwargs, {})
+
     def test_a_comparison_answers_with_the_report_and_the_file_it_landed_in(self):
         detail = {
             "label": "june",

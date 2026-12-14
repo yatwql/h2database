@@ -726,6 +726,103 @@ class SnapshotActionBridgeTest(unittest.TestCase):
         self.assertEqual(detail["report"], "")
         self.assertEqual(detail["sides"], ())
 
+class ArchiveActionsTest(unittest.TestCase):
+    """The five archive verbs: what each one prints, and what it passes on."""
+
+    def setUp(self):
+        self.actions = _fixture.load_module(BOOK_ROOT, "actions")
+
+    def test_the_listing_prints_a_row_per_copy_and_names_the_trash(self):
+        one = {"date": "2026-12-01", "kinds": ["dist", "manuscript"], "files": 2,
+               "bytes": 2 * 1048576, "retention_days": 45}
+        with mock.patch.object(self.actions.archives, "list_archives", return_value=[one]), \
+                mock.patch.object(self.actions.archives, "trash", return_value=[{"path": "/a/.trash/x"}]):
+            code, text = self.actions.archive_list()
+        self.assertEqual(code, 0)
+        self.assertIn("2026-12-01", text)
+        self.assertIn("产物 + 手稿", text)
+        self.assertIn("2.0 MB", text)
+        self.assertIn("回收站里还有 1 份", text)
+
+    def test_an_empty_archive_says_so_and_does_not_fail(self):
+        with mock.patch.object(self.actions.archives, "list_archives", return_value=[]):
+            code, text = self.actions.archive_list()
+        self.assertEqual(code, 0)
+        self.assertIn("还没有归档副本", text)
+
+    def test_an_unreadable_archive_tree_is_code_two(self):
+        with mock.patch.object(self.actions.archives, "list_archives", side_effect=OSError("权限不足")):
+            code, text = self.actions.archive_list()
+        self.assertEqual(code, 2)
+        self.assertIn("权限不足", text)
+
+    def test_delete_names_where_the_copy_went(self):
+        with mock.patch.object(
+            self.actions.archives,
+            "delete",
+            return_value={"date": "2026-12-01", "moved_to": "/a/.trash/d", "trash": "a/.trash", "remaining": 3},
+        ):
+            code, text = self.actions.archive_delete("2026-12-01")
+        self.assertEqual(code, 0)
+        self.assertIn("已移进归档回收站", text)
+        self.assertIn("还剩下 3 份", text)
+
+    def test_delete_refuses_a_date_that_is_not_there(self):
+        with mock.patch.object(
+            self.actions.archives, "delete", side_effect=self.actions.archives.ArchiveError("没有这一份")
+        ):
+            code, text = self.actions.archive_delete("2020-01-01")
+        self.assertEqual(code, 2)
+        self.assertIn("没有这一份", text)
+
+    def test_the_trash_listing_prints_rows_and_the_two_commands(self):
+        gone = {"entry": "2026-12-01-20261202-101010", "date": "2026-12-01", "files": 1, "bytes": 1048576}
+        with mock.patch.object(self.actions.archives, "trash", return_value=[gone]):
+            code, text = self.actions.archive_trash_list()
+        self.assertEqual(code, 0)
+        self.assertIn("2026-12-01-20261202-101010", text)
+        self.assertIn("archive-restore", text)
+        with mock.patch.object(self.actions.archives, "trash", return_value=[]):
+            code, text = self.actions.archive_trash_list()
+        self.assertIn("是空的", text)
+        with mock.patch.object(self.actions.archives, "trash", side_effect=OSError("坏")):
+            code, text = self.actions.archive_trash_list()
+        self.assertEqual(code, 2)
+
+    def test_each_archive_verb_is_reachable_through_run(self):
+        cases = {
+            "archive-list": ("list_archives", []),
+            "archive-delete": ("delete", {"date": "d", "moved_to": "m", "trash": "t", "remaining": 0}),
+            "archive-trash-list": ("trash", []),
+            "archive-restore": ("restore", {"entry": "e", "date": "2026-12-01"}),
+            "archive-empty-trash": ("empty_trash", []),
+        }
+        for action, (service, value) in cases.items():
+            with self.subTest(action=action), mock.patch.object(
+                self.actions.archives, service, return_value=value
+            ):
+                code, text = self.actions.run(action, date="2026-12-01")
+            self.assertEqual(code, 0, text)
+
+    def test_restore_and_empty_run_their_verbs(self):
+        with mock.patch.object(
+            self.actions.archives, "restore", return_value={"entry": "e", "date": "2026-12-01"}
+        ):
+            code, text = self.actions.archive_restore("e")
+        self.assertEqual((code, "已恢复" in text), (0, True))
+        with mock.patch.object(
+            self.actions.archives, "restore", side_effect=self.actions.archives.ArchiveError("没有 e")
+        ):
+            self.assertEqual(self.actions.archive_restore("e")[0], 2)
+        with mock.patch.object(self.actions.archives, "empty_trash", return_value=["a", "b"]):
+            code, text = self.actions.archive_empty_trash()
+        self.assertEqual(code, 0)
+        self.assertIn("2 份", text)
+        with mock.patch.object(
+            self.actions.archives, "empty_trash", side_effect=self.actions.archives.ArchiveError("越界")
+        ):
+            self.assertEqual(self.actions.archive_empty_trash()[0], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
