@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import actions, menu, settings
 from lib import _config, _errors, _fsutil, _source_state, status
 
-from app import keys, tui_snapshots
+from app import keys, tui_archives, tui_snapshots
 
 _fsutil.pin_stdout_utf8()
 
@@ -169,6 +169,8 @@ def screen_rows(screen: str) -> list[tuple[str, str, str]]:
         return tui_snapshots.snapshot_rows()
     if screen == menu.SNAPSHOT_TRASH_SCREEN:
         return tui_snapshots.trash_rows()
+    if screen == menu.ARCHIVES_SCREEN:
+        return tui_archives.archive_rows()
     if screen == menu.SETTINGS_SCREEN:
         rows = [
             (str(index), "@set:" + row["key"], f"{row['key']} = {row['value']}")
@@ -232,6 +234,7 @@ SNAPSHOT_HINTS = {
     menu.SNAPSHOT_TRASH_SCREEN: (
         f"{_key('Enter')} 恢复选中的快照 · {_key('x')} 清空回收站（不可撤销）"
     ),
+    menu.ARCHIVES_SCREEN: f"{_key('x')} 把光标那一份归档移进回收站（可手动移回）",
 }
 
 
@@ -911,6 +914,25 @@ def _delete_under_cursor(rows: list, cursor: int) -> str:
     return delete_snapshot(chosen[len(prefix) :] if chosen.startswith(prefix) else "")
 
 
+def _delete_archive(rows: list, cursor: int) -> str:
+    """Move the archive under the cursor into the trash, after the one question."""
+    date = tui_archives.delete_row(rows, cursor)
+    if not date:
+        return _c("这一行不是归档副本：先把光标移到要删的那一份", PALETTE["warn"])
+    if not confirm(f"把 {date} 这一份归档移进回收站？（可以手动 mv 回来，不是删除）"):
+        return _c(f"已取消，{date} 未移动", PALETTE["hint"])
+    code, text = actions.run("archive-delete", date=date)
+    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+
+
+# The one extra key each screen adds beyond digits and Enter: `x` acts on the row under
+# the cursor, and what "delete" means is the screen's business (a snapshot label, a date).
+DELETE_KEYS = {
+    menu.SNAPSHOTS_SCREEN: _delete_under_cursor,
+    menu.ARCHIVES_SCREEN: _delete_archive,
+}
+
+
 def _menu(args) -> int:
     screen = "main"
     cursors = {name: menu.default_cursor(name) for name in menu.TITLES}
@@ -944,8 +966,9 @@ def _menu(args) -> int:
             step = -1 if pressed == keys.KEY_UP else 1
             cursors[screen] = (cursor + step) % len(rows)
             continue
-        if screen == menu.SNAPSHOTS_SCREEN and pressed == menu.SNAPSHOT_DELETE_KEY:
-            status = _delete_under_cursor(rows, cursor)
+        delete = DELETE_KEYS.get(screen)
+        if delete and pressed == menu.SNAPSHOT_DELETE_KEY:
+            status = delete(rows, cursor)
             continue
         if pressed in ("?", "h"):
             print(help_text())

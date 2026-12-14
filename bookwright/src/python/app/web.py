@@ -13,6 +13,8 @@ Routes:
   GET  /api/snapshots/trash     JSON: what the trash holds -> {"trash": [...]}
   POST /api/snapshots/restore        JSON {"label", "force"} -> {"code", "output"}
   POST /api/snapshots/empty-trash    JSON {} -> {"code", "output"} (removes it for good)
+  GET  /api/archives        JSON: the book's dated archive copies -> {"archives": [...]}
+  POST /api/archives/delete     JSON {"date"} -> {"code", "output"} (names the trash path)
   POST /api/snapshots/compare        JSON {"label"} -> {"code", "output", "report"} (the whole
                                      report plus the file it was saved to)
 
@@ -36,7 +38,7 @@ from http import server
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from core import actions, menu, snapshots
+from core import actions, archives, menu, snapshots
 from lib import _config, _errors, _fsutil, status
 
 _fsutil.pin_stdout_utf8()
@@ -63,6 +65,12 @@ border-bottom:1px solid #eee}</style></head>
 <table><thead><tr><th>标签</th><th>内容</th><th>成对</th><th>同批</th><th>文件</th><th>字节</th><th></th></tr></thead>
 <tbody id="snap-rows"></tbody></table>
 <pre id="snap-out">快照：就绪</pre>
+<h2>归档副本</h2>
+<p>每天构建留下的一份手稿／产物副本（gitignored，按保留天数自动清理）。点「移进回收站」只搬进同级的
+<code>.trash/</code>，手动 mv 回来即可恢复。</p>
+<table><thead><tr><th>日期</th><th>内容</th><th>文件</th><th>占用</th><th>保留</th><th></th></tr></thead>
+<tbody id="archive-rows"></tbody></table>
+<pre id="archive-out">归档副本：就绪</pre>
 <h2>与快照比对</h2>
 <p>点某一份快照的「比对」：手稿快照只比手稿，产物快照只比产物，成对的两侧都比。</p>
 <pre id="compare-out">比对：就绪</pre>
@@ -100,6 +108,23 @@ async function run(action) {
 }
 const KIND_TEXT = {manuscript: '手稿', artifacts: '产物', pair: '成对'};
 const BATCH_TEXT = {true: '同批', false: '不同批'};
+const HOLD_TEXT = {manuscript: '手稿', dist: '产物'};
+async function loadArchives() {
+  const data = await (await fetch('/api/archives')).json();
+  document.getElementById('archive-rows').innerHTML = data.archives.map(one =>
+    `<tr><td>${one.date}</td>` +
+    `<td>${(one.kinds || []).map(k => HOLD_TEXT[k] || k).join(' + ') || '（空）'}</td>` +
+    `<td>${one.files}</td><td>${(one.bytes / 1048576).toFixed(1)} MB</td>` +
+    `<td>${one.retention_days} 天</td>` +
+    `<td><button onclick="deleteArchive('${one.date}')">移进回收站</button></td></tr>`
+  ).join('') || '<tr><td colspan="6">还没有归档副本</td></tr>';
+}
+async function deleteArchive(date) {
+  if (!confirm(`把 ${date} 这一份归档移进回收站？（可以手动 mv 回来）`)) return;
+  const data = await snapshotPost('/api/archives/delete', {date});
+  document.getElementById('archive-out').textContent = data.output;
+  loadArchives();
+}
 async function loadSnapshots() {
   const data = await (await fetch('/api/snapshots')).json();
   document.getElementById('snap-rows').innerHTML = data.snapshots.map(one =>
@@ -137,6 +162,7 @@ async function createSnapshot(kind) {
   }
   out.textContent = data.output;
   loadSnapshots();
+loadArchives();
 }
 async function deleteSnapshot(label) {
   const out = document.getElementById('snap-out');
@@ -272,6 +298,8 @@ class Handler(server.BaseHTTPRequestHandler):
             self._json(200, {"snapshots": snapshots.list_snapshots()})
         elif self.path == "/api/snapshots/trash":
             self._json(200, {"trash": snapshots.list_trash()})
+        elif self.path == "/api/archives":
+            self._json(200, {"archives": archives.list_archives()})
         elif self.path == "/api/status":
             code, text = actions.run("status")
             self._json(200, {"code": code, "output": text})
@@ -291,8 +319,19 @@ class Handler(server.BaseHTTPRequestHandler):
             self._run_snapshot("snapshot-empty-trash")
         elif self.path == "/api/snapshots/compare":
             self._post_snapshot_compare()
+        elif self.path == "/api/archives/delete":
+            self._post_archive_delete()
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
+
+    def _post_archive_delete(self) -> None:
+        """Move one dated archive into the trash; the answer names where it went."""
+        payload = self._body()
+        if payload is None:
+            return
+        date = str(payload.get("date", "") or "")
+        code, text = actions.run("archive-delete", date=date)
+        self._json(200, {"code": code, "output": text})
 
     def _post_snapshot(self) -> None:
         """Create one snapshot of the kind asked for, passing the two switches on."""

@@ -9,6 +9,8 @@
 
 ## [0.9-dev]
 
+- **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`）。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
+
 - **主菜单去掉「手稿 → 印刷版 PDF」一行**：`4 一次出全部` 本来就包含印刷版，单列一行只是让同一次运行出现两个入口；单独重建印刷版仍走 `bookctl print`（交付流程里 `deliver`／`print` 两个动作不变）。主菜单因此是 7 行：源码成书 1–4、书籍管理 5、配置与管理 6–7，字母键 A/M/E/F/B/C/T。
 
 - **主菜单重排：「源码 → 手稿」收成一屏**：`analyze`／`analyze-llm`／`analyze-refresh` 三条跑的是同一条流水线（digest → outline → chapters），差别只在能覆盖什么，所以合成主菜单 `1 源码 → 手稿`，进去再选「生成骨架（不动已有正文）／重算表格与坐标（正文不动）／用 LLM 润色（会重写已有正文）」。原先挂在配置屏的 `analyze-refresh` 归位——它写手稿，不是配置动作。主菜单因此回到 8 行：源码成书 1–5、书籍管理 6、配置与管理 7–8；字母键随之改为 A/M/E/P/F/B/C/T，源码屏是 G/R/L。

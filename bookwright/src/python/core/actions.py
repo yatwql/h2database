@@ -26,8 +26,8 @@ import time
 
 from lib import _config, _llm, _log
 
+from core import archives, snapshots
 from core import snapshot_compare as compare_service
-from core import snapshots
 
 PY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -74,6 +74,8 @@ ACTIONS = {
     "snapshot-restore": "把回收站里的某一份恢复回书里（同名在用时 --force 先移走现在那份）",
     "snapshot-empty-trash": "清空回收站：彻底删除里面所有快照",
     "compare-snapshot": "与一份快照比对：只比它承载的那一侧（手稿／产物／两侧）",
+    "archive-list": "列出这本书的归档副本：日期、含手稿还是产物、文件数与占用",
+    "archive-delete": "把一份归档副本移进归档目录下的 .trash（可手动移回，不删除）",
 }
 
 # Snapshot actions, split by whether they write: only a creation takes a label plus the
@@ -84,6 +86,9 @@ SNAPSHOT_TRASH_ACTIONS = frozenset(
 )
 # Only these take `force`: creating over a label, and restoring over a live snapshot.
 SNAPSHOT_FORCE_ACTIONS = frozenset({*SNAPSHOT_CREATE_ACTIONS, "snapshot-restore"})
+# The archive manager: one listing, one deletion by date. No `force` and no suffix —
+# a date happens once, so there is nothing to overwrite.
+ARCHIVE_ACTIONS = frozenset({"archive-list", "archive-delete"})
 SNAPSHOT_ACTIONS = frozenset(
     {
         "snapshot-list",
@@ -531,6 +536,50 @@ def snapshot_create(
     return 0, "\n".join(lines) + "\n"
 
 
+def archive_list() -> tuple[int, str]:
+    """Every dated archive of this book, newest first, with what each one holds."""
+    try:
+        records = archives.list_archives()
+    except OSError as exc:
+        return 2, f"error: 读不出归档目录：{exc}\n"
+    if not records:
+        return 0, "这本书还没有归档副本（`make.py build` 每次会留一份）\n"
+    rows = [("日期", "内容", "文件", "占用", "保留")]
+    for record in records:
+        rows.append(
+            (
+                record["date"],
+                archives.holds_text(record["kinds"]),
+                str(record["files"]),
+                _megabytes(record["bytes"]),
+                f"{record['retention_days']} 天",
+            )
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    gone = archives.trash()
+    if gone:
+        lines.append(f"\n回收站里还有 {len(gone)} 份（{archives._shown(os.path.dirname(gone[0]['path']))}）")
+    return 0, "\n".join(lines) + "\n"
+
+
+def archive_delete(date: str = "") -> tuple[int, str]:
+    """Move one dated archive into the trash and say where it went."""
+    try:
+        record = archives.delete(date)
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, (
+        f"已移进归档回收站：{record['date']} → {record['moved_to']}\n"
+        f"回收站：{record['trash']}（手动 mv 回去即可恢复）；还剩下 {record['remaining']} 份归档\n"
+    )
+
+
+def _megabytes(count: int) -> str:
+    """Bytes as MB with one decimal: the unit an archive size is read in."""
+    return f"{count / (1024 * 1024):.1f} MB"
+
+
 def snapshot_trash_list() -> tuple[int, str]:
     """Every trashed snapshot of this book, newest first, and where each one sits."""
     records = snapshots.list_trash()
@@ -720,6 +769,10 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
         code, text = _dispatch_snapshot(action, kwargs)
         LOG.info("action %s done rc=%s (%d chars, pid=%d)", action, code, len(text), os.getpid())
         return code, text
+    if action in ARCHIVE_ACTIONS:
+        if action == "archive-delete":
+            return archive_delete(kwargs.get("date", ""))
+        return archive_list()
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))
     if action in ("build", "check", "test", "deliver", "print"):

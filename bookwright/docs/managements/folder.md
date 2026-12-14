@@ -130,6 +130,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `keys.py` | Single-key terminal input for the interactive menu. |
 | `tui.py` | Terminal UI: two menu levels, live configuration and a compact dashboard. |
 | `tui_snapshots.py` | 快照屏的三块：三种建法各一行、当前书的快照列表、以及回收站里的恢复／清空；动作与路径判定都在 `core/snapshots.py`，这里只排字。 |
+| `tui_archives.py` | 归档屏的行：一份日期目录一行，`x` 作用于光标那一行的日期；删除时不再自己判断，交给 `core/archives.py`。 |
 | `web.py` | Web entry point: a single page plus a JSON API over the shared actions. |
 
 ### `src/python/audit` 
@@ -265,6 +266,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `_changes.py` | 一次改动碰了哪些路径：索引（`staged_files`）、工作区（`changed_files`）、推送范围（`pushed_files`），以及工具链的 `repo_root()`；提交钩子只看索引，所以未暂存的改动不会把这一条提交拖进更宽的档。 |
 | `_churn.py` | 格式 churn：整个 diff 只是格式化器的产物——空白差异（`git diff -w`）之外，`.py` 再问一句两版语法树是否逐字相等（`ast.dump`），于是引号归化也算 churn；手改、换导入、改数字都会破相等。`check_runner --churn` 与 `scripts/check-churn.sh` 只用它。 |
 | `_archive.py` | 一本书的归档副本在哪、一份里有什么：`data/archive/<书>/<日期>/{manuscript,dist}` 的策略与目录走读；写方 `manuscript/archive.py` 与管理方 `core/archives.py` 分属两层、互不导入，所以共用这一份。删除只把日期目录移进同级的 `.trash/<日期>-<时间>/`。 |
+| `core/archives.py` | 归档副本的两个动词：`list_archives()`（日期、含手稿还是产物、文件、字节、保留天数）与 `delete(date)`（移进 `.trash`，日期不存在就报错）。三个入口都调它，谁都不自己拼路径。 |
 | `_baseline.py` | Reviewed acceptances for a gate's known findings. |
 | `_bookdecl.py` | 一本书声明的三样东西（章节名、模板句、图号）及各自的配置读法；架构门禁与改写工具经它判，不各写一份。 |
 | `_book_versions.py` | The book's versions and the dates its parts last changed. |
@@ -397,7 +399,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 294 个测试模块、8 个夹具/工具模块。
+共 295 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -534,6 +536,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_config.py` | Tests for the book's single source of truth (bookwright/book.toml + _config). |
 | `test_content_depth.py` | Tests for the content-depth checks (prereq / glossary / excerpt / exercise). |
 | `test_core_actions_dispatch.py` | Core actions: dispatch, unknown actions, settings and the LLM bridge. |
+| `test_core_archives.py` | 归档副本：清单的内容与大小、`.trash` 不算日期目录、删除移而不删、日期不存在报错而不是静默。 |
 | `test_core_apply_proposal.py` | The proposal valve: contract, fact anchor and re-measurement decide what gets written. |
 | `test_core_docs_archive.py` | Docs archive: mechanical moves into docs/archive. |
 | `test_core_draft_paragraph.py` | Drafting a paragraph: facts go in, a proposal comes out, nothing touches the manuscript. |

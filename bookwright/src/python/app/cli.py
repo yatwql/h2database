@@ -56,6 +56,11 @@ def _parser() -> argparse.ArgumentParser:
         help="snapshot-*: a label already in use is not replaced; take <label>-2 instead",
     )
     parser.add_argument(
+        "--archive-date",
+        default="",
+        help="archive-delete: which dated archive to move into the trash (YYYY-MM-DD)",
+    )
+    parser.add_argument(
         "--book",
         default="",
         help="book root to work on (default: BOOK_ROOT, then the "
@@ -82,6 +87,8 @@ def _flag_errors(args) -> str:
         return "error: --suffix 只能用于建快照的动作"
     if args.snapshot_label and args.action not in actions.SNAPSHOT_ACTIONS:
         return "error: --snapshot-label 只能用于快照动作"
+    if args.archive_date and args.action not in actions.ARCHIVE_ACTIONS:
+        return "error: --archive-date 只能用于归档动作"
     return ""
 
 
@@ -151,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         kwargs = {"prompt": " ".join(args.prompt), "scenario": args.scenario}
     elif args.action in actions.ANALYZE_ACTIONS:
         kwargs = {"force": args.force, "refresh": args.refresh_facts}
+    elif args.action in actions.ARCHIVE_ACTIONS:
+        kwargs = {"date": args.archive_date}
     elif args.action in actions.SNAPSHOT_ACTIONS:
         kwargs = {"label": args.snapshot_label, "force": args.force, "suffix": args.suffix}
     code, text = actions.run(args.action, **kwargs, **selection)
