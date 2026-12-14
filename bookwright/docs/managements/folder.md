@@ -540,6 +540,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_core_archives.py` | 归档副本：清单的内容与大小、`.trash` 不算日期目录、删除移而不删、日期不存在报错而不是静默。 |
 | `test_core_apply_proposal.py` | The proposal valve: contract, fact anchor and re-measurement decide what gets written. |
 | `test_core_docs_archive.py` | Docs archive: mechanical moves into docs/archive. |
+| `test_core_docs_archive_items.py` | 归档口径：`plan-N` 的已完成行、`rf-N` 的已修复行与点名叫它们的变更条目随迭代目录一起迁；点名的条目留在当前段；重复执行不变。 |
 | `test_core_draft_paragraph.py` | Drafting a paragraph: facts go in, a proposal comes out, nothing touches the manuscript. |
 | `test_core_fetch_source.py` | Cloning the configured source repository: commands, targets, refusal to overwrite. |
 | `test_core_fetch_source_branches.py` | fetch_source: command shapes, the dry run, git failures and the refusals. |
