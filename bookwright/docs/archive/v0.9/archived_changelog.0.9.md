@@ -125,3 +125,7 @@
 - **覆盖率欠账结项**：`plan-64` 列的 18 个低于门槛的文件全部到线，`make.py cover` 的逐文件下限转 PASS。四个只有 CLI 的工具把判定逻辑提成纯函数、`main()` 只留参数与打印，`figure_provenance` 由 80% 到 100%（五条 action 出口、台账形状的拒绝、源码树索引与候选判定的边界分支各有用例）；计划外的 8 个文件同法补齐。`fence_ids` 89.9%、`pdf_part_scale` 86.7% 记进基线，按各自的数棘轮。默认 `make.py cover` 的棘轮仍报 10 条 `< baseline`——基线是 `--full` 记的，默认只跑快档（`rf-364`，另案）。
 
 - **`TJ` 数组里的页眉标记从未被剥离**：判据先是 `not hasattr(item, "get_object")`（对每个操作数都为真），后是按类型认却漏了 pikepdf 解 PDF real 得到的 `Decimal`（`bytes(Decimal("-0.5"))` 抛 `TypeError`，`to_pdf` 的调用点无守卫，带小数的 `TJ` 调整会让整次交付崩掉）。改成把 pikepdf 能给出的标量全列上，`TJ` 数组的逐项改写由此真正生效（`rf-365`）。
+
+## [0.9-dev]（已归档：rf-388）
+
+- **网页契约有了对账门禁**（`rf-388`）：`DESIGN-WEB.md` 的路由表只列三条，而 `app/web.py` 已服务十四条（books、快照六条、归档五条）——漏登 12 条没人发现。新增 `audit/web_routes.py`（`web_routes` 步）从实现抽路由、从契约抽表项逐条比，缺一侧即红；路由表补成完整 16 行，`/` 与 `/index.html` 算一条。
