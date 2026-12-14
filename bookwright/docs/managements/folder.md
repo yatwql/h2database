@@ -496,7 +496,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_audit_style_detectors.py` | The style detectors, one row per rule: a line that must trip it, a line that must not. |
 | `test_audit_style_monotony.py` | Style gate: monotonous sentence openings are reported per paragraph. |
 | `test_audit_style_rules_units.py` | Style rules gate: terminology, spacing, headings, list punctuation. |
-| `test_audit_style_schema.py` | style.json schema: every rejection rule is proven by one mutation. |
+| `test_audit_style_schema.py` | style.json schema: every rejection rule is proven by one mutation; threshold fallbacks are compared against the packaged defaults. |
 | `test_audit_health.py` | The health view reads the same numbers the gates read, and nothing else. |
 | `test_audit_test_redundancy.py` | Test-hygiene gate: duplicate bodies, missing assertions, dead cases. |
 | `test_audit_traces_units.py` | Traces gate: both scopes, pattern classes, exemptions and CLI. |
@@ -575,6 +575,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_manuscript_compare_prose.py` | 改写前后的比对：拆句不掉标识符、丢对冲词与限定词算损失、段落少句算损失、代码围栏不参与比对、读数与门禁同口径，以及比对跑不起来时不报通过（版本不存在、根目录不是书、书不在仓库里）。 |
 | `test_manuscript_wrap_lines.py` | 折行工具的四个不变量：去掉换行后与原文逐字相同、每片不超宽、续行顶格、断点只落在「，」「、」之后且不在行内代码／粗体／链接里；句号不作断点，列表项与表格／围栏／图注交给写作者。 |
 | `test_lib_changes.py` | 改动分类的三份输入：索引、工作区（含未跟踪）、推送范围；git 失败或缺 git 时返回空，不把「读不到」当成「没有改动」。 |
+| `test_lib_churn.py` | 格式 churn 的两道判据：空白差异，与 Python 语法树逐字相等（引号归一化算 churn、真实改动不算、新文件不算、非 Python 仍走空白判据）。 |
 | `test_core_commit_domain.py` | 提交域：代码／测试／配置／文档四个域各归各位、`_defaults` 算配置、书自成一域、未知路径点名为「其他」、两个域被拒且点名文件、变更日志与文件夹地图可随行。 |
 | `test_audit_judgement_map.py` | 判据读物表：每个判正文的门禁都声明了 `READS`、表里能查到 gate 与单位、文档里的表与模块一致、没有声明的模块读作缺口、声明在不导入模块的情况下读得出。 |
 | `test_manuscript_split_long.py` | 拆句工具：只改一个分句标点、冒号不作切点、术语不被切开、无可切标点时不动、围栏与表格零改动、列表项不参与。 |

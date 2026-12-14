@@ -9,6 +9,10 @@
 
 ## [0.9-dev]
 
+- **格式 churn 的判据改成按语法判**（`rf-378`）：`scripts/check-churn.sh` 原来只认 `git diff -w` 前后同一路径——一次格式化同时会把单引号改成双引号、把实参拆行，`-w` 仍报这处差异，于是这类 churn 一个都点不出来。新增 `lib/_churn.py`：`.py` 在空白判据之外再问一句「两版语法树是否逐字相等」（`ast.dump`），相等就是格式化、没有人做过决定；Markdown 仍走空白判据。判据从 `check_runner.py` 抽出（该文件由 1000 行、正好等于 `style.json [limits] sources` 上限回到 979 行）。抽出后当场在工作区点名了 8 个 AST 等价文件，已按 `git checkout --` 复原。
+
+- **兜底阈值不得与打包默认值分歧**（`rf-379`）：`_config.THRESHOLDS.get(key, n)` 的第二个参数是同一事实的第二份声明，而「一本书什么都不声明时得到什么」只在 `lib/_defaults/` 一处。`chapters_min_cross_refs` 已分歧（默认 2、兜底 1）：声明键缺失时门禁会静默按更松的数判。兜底值已对齐（今日判定零变化），`style_schema.py` 新增 `COPIES` 判据：源码里的 `THRESHOLDS.get(键, 数字)` 必须等于打包默认值，分歧即判红并点名两侧；打包默认里没有的键是代码自己的量纲默认值，不在判据范围。比对基准是 `lib/_defaults/` 而不是检出自己的 `data/config/style.json`——后者是这本书的覆盖，拿它当基准会把这本书的尺度焐进通用工具链。
+
 - **与快照比对：选哪一份就比它承载的那一侧**（`plan-72`）：`core/snapshot_compare.py` 从快照自己的形态定侧——手稿快照只比手稿、产物快照只比产物、成对的两侧都比——量测仍是 `audit/compare.py` 的，落盘仍是 `make.py compare` 的，没有第二份读数。`make.py compare` 增 `--side`（只量一侧，两侧都没读数时以 2 拒绝并点名哪一侧）与 `--report`（默认 `compare-<标签>.md`，重跑覆盖同一份，不再按分钟散落多份）。动作表加 `compare-snapshot`（`--snapshot-label`）；TUI 快照屏每行 Enter 即比对，整份报告进上下滚动的查看器并回报保存路径；Web `POST /api/snapshots/compare` 同页返回报告正文与 `report` 路径（拒绝答 409）。
 
 - **快照在三个入口都能列、建、删了**（`plan-71` 第二片，收口）：TUI 新增「快照」屏——列当前书的快照并标「手稿／产物」「成对／单边」「同批／不同批」与文件字节，三种建法各一行（同名被拒时问要不要覆盖），`d` 把光标那一份移进回收站，`t` 进「快照回收站」屏（恢复 / 清空，清空问一次）。`core/snapshots.py` 新增 `find()`，标签→快照的匹配（完整标签优先、`june` 认 `2026-12-15-june`、多义即拒绝）从此只有一处，删除也走它；「成对／单边」「同批」用词的唯一定义也在这一层，动作表与 TUI 都从这里取。`app/web.py` 的快照类型表改读 `core/menu.SNAPSHOT_KINDS`，页面上的 kind 与 CLI 动作不再各写一份。

@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_lanes as _lanes
 import check_record as _record
-from lib import _config, _errors, _fsutil, _log, _parallel, status
+from lib import _churn, _config, _errors, _fsutil, _log, _parallel, status
 from lib._changes import changed_files, pushed_files, repo_root, staged_files
 
 PY = sys.executable
@@ -687,29 +687,8 @@ def run_step(
 
 
 def churn_files() -> list[str]:
-    """Files whose whole diff is whitespace: a formatter ran, nobody decided it.
-
-    A formatter rewrites quotes and line breaks and pushes a file over its size budget;
-    reverting that by eye is the sort of job a script should do. `git diff -w` is the
-    definition: a path that disappears from the whitespace-blind diff had nothing else
-    to say.
-    """
-
-    def names(*extra: str) -> set[str]:
-        try:
-            proc = subprocess.run(
-                ["git", "diff", "--name-only", *extra],
-                cwd=repo_root(),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=False,
-            )
-        except OSError:  # pragma: no cover - no git binary
-            return set()
-        return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
-
-    return sorted(names() - names("-w"))
+    """Files whose whole diff is a formatter's: whitespace, or Python syntax unchanged."""
+    return _churn.churn_files(repo_root())
 
 
 def _append_log(path: str, text: str) -> None:

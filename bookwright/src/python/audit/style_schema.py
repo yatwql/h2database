@@ -5,6 +5,7 @@ Checks
   KEYS      only known top-level sections (a typo would otherwise be ignored)
   SHAPE     required keys present with the right types
   RANGE     thresholds are sane (min < max, ratios 0-100, positive budgets)
+  COPIES    a reader's fallback number equals the number the configuration declares
 
 Exit 1 on any finding.
 
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -99,6 +101,7 @@ def validate(style: dict) -> list[str]:
     problems += _check_rules_and_depth(style)
     problems += _check_templates(style)
     problems += _check_limits(style)
+    problems += _check_threshold_fallbacks(style)
     return problems
 
 
@@ -253,6 +256,58 @@ def _check_limits(style: dict) -> list[str]:
     for kind, values in (style.get("limits") or {}).items():
         if not isinstance(values, dict) or "limit" not in values:
             problems.append(f"[limits].{kind} needs limit/warn")
+    return problems
+
+
+def _number(value: object) -> float | None:
+    """A configured number, or None when the value is not one (reported elsewhere)."""
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _packaged_thresholds() -> dict:
+    """The defaults a book that declares nothing gets: `lib/_defaults/` alone."""
+    payload: dict = {}
+    for parts in (( "base.json",), ("style.json",)):
+        path = _config.default_path(*parts)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                payload.update(json.load(fh))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {**(payload.get("toolchain") or {}), **(payload.get("thresholds") or {})}
+
+
+def _check_threshold_fallbacks(style: dict) -> list[str]:
+    """A reader's fallback number must be the number a book that declares none gets.
+
+    `_config.THRESHOLDS.get(key, n)` carries a second copy of a threshold: the one used
+    when neither the checkout nor the book declares the key. The packaged default in
+    `lib/_defaults/` is that value's only home, so a fallback that disagrees is a quieter
+    gate waiting to switch on — the run says nothing, and the verdict moves to a number
+    nobody declared. Keys the packaged defaults do not carry are the code's own scale
+    (a measurement, not a policy) and are left alone; `lib/_config.py` is where the table
+    is merged and never reads one.
+    """
+    problems: list[str] = []
+    declared = _packaged_thresholds()
+    pattern = re.compile(r"THRESHOLDS\.get\(\s*[\"']([a-z_0-9]+)[\"']\s*,\s*([0-9.]+)\s*\)")
+    src_root = os.path.join(_config.TOOLCHAIN_ROOT, "src", "python")
+    for path in _fsutil.python_files(src_root):
+        name = os.path.relpath(path, _config.TOOLCHAIN_ROOT).replace(os.sep, "/")
+        if name == "src/python/lib/_config.py":
+            continue
+        for lineno, line in enumerate(_fsutil.read_lines(path), start=1):
+            for key, fallback in pattern.findall(line):
+                if key not in declared or isinstance(declared[key], dict):
+                    continue
+                if _number(fallback) != _number(declared[key]):
+                    problems.append(
+                        f"{name}:{lineno}: THRESHOLDS.get('{key}', {fallback}) "
+                        f"disagrees with the packaged default ({declared[key]})"
+                    )
     return problems
 
 
