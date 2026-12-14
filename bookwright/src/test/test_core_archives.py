@@ -61,7 +61,9 @@ class ListTest(unittest.TestCase):
 
     def test_the_trash_is_not_a_dated_copy(self):
         os.makedirs(os.path.join(self.slug, ".trash", "2026-11-01-120000"), exist_ok=True)
-        self.assertEqual([record["date"] for record in self.archives.list_archives()], ["2026-12-01"])
+        self.assertEqual(
+            [record["date"] for record in self.archives.list_archives()], ["2026-12-01"]
+        )
 
 
 class DeleteTest(unittest.TestCase):
@@ -134,6 +136,144 @@ class TrashTest(unittest.TestCase):
 
 def _import():
     return __import__("core.archives", fromlist=["x"])
+
+
+
+class PathsAndPolicyTest(unittest.TestCase):
+    """The pieces `core/archives.py` stands on: policy, slug, the directory walk."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = __import__("lib._archive", fromlist=["x"])
+
+    def test_policy_falls_back_when_the_value_is_not_a_number(self):
+        config = mock.Mock(POLICY={"archive": {"retention_days": "many", "dir": ""}})
+        with mock.patch.object(self.mod, "_config", config):
+            policy = self.mod.settings()
+        self.assertEqual(policy["retention_days"], 45)
+        self.assertEqual(policy["dir"], "data/archive")
+
+    def test_policy_cannot_ask_for_zero_days(self):
+        config = mock.Mock(POLICY={"archive": {"retention_days": 0}})
+        with mock.patch.object(self.mod, "_config", config):
+            self.assertEqual(self.mod.settings()["retention_days"], 1)
+
+    def test_the_slug_carries_the_edition_only_when_one_is_selected(self):
+        config = mock.Mock(MERGED_NAME="a-book", TITLE="A", current=mock.Mock(return_value=mock.Mock(edition="")))
+        with mock.patch.object(self.mod, "_config", config):
+            self.assertEqual(self.mod.book_slug(), "a-book")
+        config.current = mock.Mock(return_value=mock.Mock(edition="v2"))
+        with mock.patch.object(self.mod, "_config", config):
+            self.assertEqual(self.mod.book_slug(), "a-book-v2")
+
+    def test_the_slug_falls_back_to_the_title_then_to_a_name(self):
+        for merged, title, expected in (("", "A Book", "A-Book"), ("", "", "book")):
+            config = mock.Mock(MERGED_NAME=merged, TITLE=title, current=mock.Mock(return_value=mock.Mock(edition="")))
+            with mock.patch.object(self.mod, "_config", config):
+                self.assertEqual(self.mod.book_slug(), expected)
+
+    def test_root_and_trash_root_sit_beside_each_other(self):
+        config = mock.Mock(archive_dir=lambda: "/a")
+        with mock.patch.object(self.mod, "_config", config), mock.patch.object(
+            self.mod, "book_slug", return_value="b"
+        ):
+            self.assertEqual(self.mod.root(), os.path.join("/a", "b"))
+            self.assertEqual(self.mod.trash_root(), os.path.join("/a", "b", ".trash"))
+        self.assertEqual(self.mod.root("/x"), "/x")
+
+    def test_the_walk_skips_the_trash_and_names_that_are_not_dates(self):
+        book = os.path.join(self.tmp.name, "b")
+        for name in ("2026-12-01", ".trash", "notes", "2026-12-02"):
+            os.makedirs(os.path.join(book, name))
+        self.assertEqual([day.strftime("%Y-%m-%d") for day, _p in self.mod.date_dirs(book)], ["2026-12-01", "2026-12-02"])
+        self.assertEqual(self.mod.date_dirs(os.path.join(self.tmp.name, "gone")), [])
+
+    def test_an_unreadable_directory_has_no_entries(self):
+        with mock.patch("os.listdir", side_effect=OSError("nope")):
+            self.assertEqual(self.mod.entries("/nowhere"), [])
+            self.assertEqual(self.mod.trash_entries("/nowhere"), [])
+
+    def test_find_is_exact_and_never_guesses(self):
+        book = os.path.join(self.tmp.name, "b")
+        os.makedirs(os.path.join(book, "2026-12-01", "manuscript"))
+        with mock.patch.object(self.mod, "root", return_value=book):
+            self.assertIsNotNone(self.mod.find("2026-12-01"))
+            self.assertIsNone(self.mod.find("2026-12"))
+
+    def test_a_file_that_vanishes_mid_walk_does_not_break_the_listing(self):
+        book = os.path.join(self.tmp.name, "b")
+        os.makedirs(os.path.join(book, "2026-12-01", "dist"))
+        open(os.path.join(book, "2026-12-01", "dist", "a.md"), "w").close()
+        with mock.patch("os.path.getsize", side_effect=OSError("gone")):
+            files, size = self.mod._size(os.path.join(book, "2026-12-01"))
+        self.assertEqual((files, size), (0, 0))
+
+
+class RefusalTest(unittest.TestCase):
+    """A delete or restore that would touch something else is refused, not guessed."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.mod = __import__("lib._archive", fromlist=["x"])
+        self.book = os.path.join(self.tmp.name, "b")
+        os.makedirs(os.path.join(self.book, "2026-12-01", "dist"))
+        for name, value in (("root", self.book), ("trash_root", os.path.join(self.book, ".trash"))):
+            patcher = mock.patch.object(self.mod, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_an_unknown_date_is_refused(self):
+        with self.assertRaises(FileNotFoundError):
+            self.mod.to_trash("2020-01-01")
+
+    def test_restoring_an_entry_that_is_not_there_is_refused(self):
+        with self.assertRaises(FileNotFoundError):
+            self.mod.restore("2026-12-01-20260101-000000")
+
+    def test_emptying_refuses_a_path_outside_the_trash(self):
+        stray = self.mod.trash_entries()
+        self.assertEqual(stray, [])
+        with mock.patch.object(
+            self.mod, "trash_entries", return_value=[{"entry": "x", "path": os.path.join(self.tmp.name, "elsewhere")}]
+        ):
+            with self.assertRaises(ValueError):
+                self.mod.empty_trash()
+
+class ServiceErrorsTest(unittest.TestCase):
+    """The service turns the filesystem's refusals into sentences an operator can act on."""
+
+    def setUp(self):
+        self.archives = _import()
+
+    def test_a_move_that_fails_is_reported_not_swallowed(self):
+        with mock.patch.object(self.archives._archive, "to_trash", side_effect=OSError("只读文件系统")):
+            with self.assertRaises(self.archives.ArchiveError) as caught:
+                self.archives.delete("2026-12-01")
+        self.assertIn("只读", str(caught.exception))
+
+    def test_restoring_without_a_name_says_what_to_pass(self):
+        with self.assertRaises(self.archives.ArchiveError) as caught:
+            self.archives.restore("")
+        self.assertIn("目录名", str(caught.exception))
+
+    def test_restoring_something_that_is_not_in_the_trash_is_reported(self):
+        with mock.patch.object(self.archives._archive, "restore", side_effect=FileNotFoundError("x")):
+            with self.assertRaises(self.archives.ArchiveError) as caught:
+                self.archives.restore("2026-12-01-20260101-000000")
+        self.assertIn("没有", str(caught.exception))
+
+    def test_a_restore_that_cannot_move_is_reported(self):
+        with mock.patch.object(self.archives._archive, "restore", side_effect=OSError("权限不足")):
+            with self.assertRaises(self.archives.ArchiveError):
+                self.archives.restore("2026-12-01-20260101-000000")
+
+    def test_emptying_turns_a_refusal_into_an_error(self):
+        with mock.patch.object(self.archives._archive, "empty_trash", side_effect=ValueError("越界")):
+            with self.assertRaises(self.archives.ArchiveError) as caught:
+                self.archives.empty_trash()
+        self.assertIn("越界", str(caught.exception))
 
 
 if __name__ == "__main__":

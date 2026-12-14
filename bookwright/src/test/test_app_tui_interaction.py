@@ -176,10 +176,10 @@ class TuiInteractionTest(unittest.TestCase):
         self.press("7", "1")
         self.assertEqual(self.calls, ["content-audit"])
 
-    def test_the_config_screen_offers_the_fact_refresh(self):
+    def test_the_source_screen_default_row_is_the_fact_refresh(self):
         keys = [row[0] for row in self.tui.screen_rows("config")]
         self.assertEqual(keys, ["1", "2", "3", "4", "5", "0"])
-        self.press("1", "2")
+        self.press("1", "1")
         self.assertEqual(self.calls, ["analyze-refresh"])
 
     def test_the_llm_ingest_asks_before_overwriting_written_prose(self):
@@ -389,7 +389,7 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.display_key("main", "5"), "5/B")
         self.assertEqual(self.tui.menu.display_key("main", "6"), "6/C")
         self.assertEqual(self.tui.menu.display_key("main", "7"), "7/T")
-        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "2"), "2/R")
+        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "1"), "1/R")
         self.assertEqual(self.tui.menu.display_key("library", "1"), "1/S")
         self.assertEqual(self.tui.menu.display_key("library", "2"), "2/N")
         self.assertEqual(self.tui.menu.display_key("main", "0"), "0/Q")
@@ -409,7 +409,7 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.display_key("quality", "1"), "1")
 
     def test_pressing_a_letter_runs_the_same_action_as_its_digit(self):
-        # `a` opens the source screen (源码 → 手稿), where `g` is 生成骨架
+        # `a` opens the source screen (源码 → 手稿), where `g` is 补齐缺失章节
         self.press("a", "g")
         self.assertEqual(self.calls, ["analyze"])
         self.calls.clear()
@@ -718,6 +718,24 @@ class BookScreenRowTest(unittest.TestCase):
         ):
             rows = tui.screen_rows(tui.menu.BOOKS_SCREEN)
         self.assertTrue(any("配置读不出" in label for _key, _action, label in rows), rows)
+
+
+
+
+class SourceScreenDefaultTest(unittest.TestCase):
+    """源码变更走的那一行是缺省项：`1` 进来源屏，回车即「重算表格与坐标」。"""
+
+    def test_the_source_screen_defaults_to_the_refresh_row(self):
+        import os
+        import sys
+
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import _fixture
+
+        root = _fixture.build_book("/tmp/source-default-probe")
+        menu = _fixture.load_module(root, "menu")
+        self.assertEqual(menu.default_cursor(menu.SOURCE_SCREEN), menu.index_of(menu.SOURCE_SCREEN, "1"))
+        self.assertEqual(menu.entries(menu.SOURCE_SCREEN)[0][1], "analyze-refresh")
 
 
 if __name__ == "__main__":
