@@ -122,7 +122,7 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "quality": [
         ("1", "content-audit", "内容自查（图号顺序 / 图注与图源 / 未被引用）"),
         ("2", "content-check", "内容门禁（本书 content 类全量，用当前合并稿）"),
-        ("3", "artifact-check", "核对现成产物：PDF/EPUB 还对得上当前正文吗（不重建）"),
+        ("3", "artifact-check", "核对产物是否过期（不重建）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [

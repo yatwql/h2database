@@ -64,10 +64,7 @@ ACTIONS = {
     "settings": "查看可修改的配置项",
     "content-audit": "内容自查：图号顺序、图注与图源、未被引用的图",
     "content-check": "内容门禁：本书 content 类全量（用当前合并稿）",
-    "artifact-check": (
-        "核对现成产物（不重建）：已生成的 PDF / EPUB / 印刷版还对得上当前正文吗、"
-        "是不是这一版正文生成的"
-    ),
+    "artifact-check": "核对产物是否过期（不重建）：已生成的 PDF / EPUB / 印刷版与当前正文对不上就点名",
     "snapshot-list": "列出当前书的快照：单边／成对、是否同批、文件与字节",
     "snapshot-manuscript": "冻结当前手稿为一个快照（<标签>-manuscript）",
     "snapshot-artifacts": "冻结当前产物（dist）为一个快照（<标签>）",
