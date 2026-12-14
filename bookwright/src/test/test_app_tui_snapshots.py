@@ -175,7 +175,32 @@ class SnapshotScreenTest(unittest.TestCase):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             text = self.tui.menu_text(self.menu.SNAPSHOTS_SCREEN)
         self.assertIn("比对", text)
-        self.assertIn("[d]", text)
+        self.assertIn("[x]", text)
+
+    def test_the_three_creation_rows_carry_their_letter(self):
+        """1/2/3 answer to M/D/B, and the row shows it: the list renumbers, the letters do not."""
+        with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
+            text = self.tui.menu_text(self.menu.SNAPSHOTS_SCREEN)
+        for shown in ("1/M", "2/D", "3/B"):
+            self.assertIn(shown, text)
+
+    def test_each_letter_freezes_the_kind_it_stands_for(self):
+        for letter, action in (
+            ("m", "snapshot-manuscript"),
+            ("d", "snapshot-artifacts"),
+            ("b", "snapshot-pair"),
+        ):
+            self.calls.clear()
+            with mock.patch.object(
+                self.rows_module.snapshots, "list_snapshots", return_value=RECORDS
+            ):
+                code, _out = self.press("7", "3", letter, "\x00", "0", "0", "q", typed=["june"])
+            self.assertEqual(code, 0, letter)
+            self.assertEqual(self.calls, [action], letter)
+
+    def test_the_delete_key_is_not_one_of_the_letters(self):
+        self.assertEqual(self.menu.SNAPSHOT_DELETE_KEY, "x")
+        self.assertNotIn(self.menu.SNAPSHOT_DELETE_KEY, self.menu.aliases(self.menu.SNAPSHOTS_SCREEN))
 
     # -- freezing one -----------------------------------------------------
     def test_a_creation_row_runs_the_kind_it_names_with_the_label_that_was_typed(self):
@@ -219,7 +244,7 @@ class SnapshotScreenTest(unittest.TestCase):
     def test_delete_acts_on_the_row_under_the_cursor_and_asks_first(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             code, out = self.press(
-                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "d",
+                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
                 "\x00", "0", "0", "q", answers=["y"],
             )
         self.assertEqual(code, 0)
@@ -230,7 +255,7 @@ class SnapshotScreenTest(unittest.TestCase):
     def test_declining_the_delete_moves_nothing(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             code, out = self.press(
-                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "d",
+                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
                 "\x00", "0", "0", "q", answers=["n"],
             )
         self.assertEqual(code, 0)
@@ -239,7 +264,7 @@ class SnapshotScreenTest(unittest.TestCase):
 
     def test_delete_on_a_creation_row_says_what_to_do_instead_of_running(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
-            code, out = self.press("7", "3", "d", "\x00", "0", "0", "q")
+            code, out = self.press("7", "3", "x", "\x00", "0", "0", "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, [])
         self.assertIn("这一行不是快照", out)

@@ -91,16 +91,19 @@ class ThresholdBoundaryTest(unittest.TestCase):
 
     # -- content volume --------------------------------------------------
     def test_the_floor_ratio_decides_how_much_shrinkage_is_a_problem(self):
+        """The configured ratio, not one recorded beside the counts: a floor is policy."""
         module = _fixture.load_module(self.root, 'content_volume')
         baseline = {'manuscript': {'files': {'ch1-test.md': {'bytes': 1000, 'lines': 100}},
                                    'total': {'bytes': 1000, 'lines': 100}},
+                    # a snapshot of the ratio in the baseline is history, and ignored
                     'thresholds': {'floor_ratio': 0.5}}
         current = {'manuscript': {'files': {'ch1-test.md': {'bytes': 600, 'lines': 60}},
                                   'total': {'bytes': 600, 'lines': 60}},
                    'delivered': {}}
-        self.assertEqual(module.compare(baseline, current), [])
-        baseline['thresholds']['floor_ratio'] = 0.9
-        self.assertTrue(module.compare(baseline, current))
+        with mock.patch.object(module, 'FLOOR_RATIO', 0.5):
+            self.assertEqual(module.compare(baseline, current), [])
+        with mock.patch.object(module, 'FLOOR_RATIO', 0.9):
+            self.assertTrue(module.compare(baseline, current))
 
     # -- every key is read somewhere -------------------------------------
     def test_no_config_key_is_orphaned(self):
