@@ -76,7 +76,7 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "t": "7",
         "q": "0",
     },
-    SOURCE_SCREEN: {"r": "1", "g": "2", "l": "3", "k": "4"},
+    SOURCE_SCREEN: {"r": "1", "g": "2", "l": "3"},
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
@@ -126,7 +126,6 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("1", "analyze-refresh", "重算表格与坐标（正文不动）"),
         ("2", "analyze", "补齐缺失章节（已有正文不动）"),
         ("3", "analyze-llm", "用 LLM 润色导读与小结（会重写已有正文）"),
-        ("4", "analyze-markers", "预览事实块标记怎么补（不写入）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
