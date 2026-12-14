@@ -66,11 +66,10 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
         "a": "1",
         "m": "2",
         "e": "3",
-        "p": "4",
-        "f": "5",
-        "b": "6",
-        "c": "7",
-        "t": "8",
+        "f": "4",
+        "b": "5",
+        "c": "6",
+        "t": "7",
         "q": "0",
     },
     SOURCE_SCREEN: {"g": "1", "r": "2", "l": "3"},
@@ -104,11 +103,14 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("1", OPEN_PREFIX + SOURCE_SCREEN, "源码 → 手稿"),
         ("2", "build", "手稿 → Markdown + HTML"),
         ("3", "deliver", "手稿 → EPUB + PDF"),
-        ("4", "print", "手稿 → 印刷版PDF"),
-        ("5", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
-        ("6", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
-        ("7", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
-        ("8", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
+        # The print edition has no row of its own: `5` renders every artifact, the print
+        # PDF included, and `bookctl print` still builds it alone for the CLI. A second
+        # row for one of the five artifacts only asked the operator to choose between
+        # two runs that produce the same file.
+        ("4", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
+        ("5", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
+        ("6", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
+        ("7", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
         (BACK_KEY, QUIT_ACTION, "退出"),
     ],
     # The three ways to turn a source tree into a manuscript are one row on the main
@@ -153,9 +155,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
 # order; rows keep the order they have in SCREENS. Rows not named here (退出)
 # render after the last group, so the exit key never sits inside a group.
 MENU_GROUPS: list[tuple[str, tuple[str, ...]]] = [
-    ("源码成书", ("1", "2", "3", "4", "5")),
-    ("书籍管理", ("6",)),
-    ("配置与管理", ("7", "8")),
+    ("源码成书", ("1", "2", "3", "4")),
+    ("书籍管理", ("5",)),
+    ("配置与管理", ("6", "7")),
 ]
 
 
@@ -344,7 +346,7 @@ def estimate(action: str) -> tuple[int, int] | None:
 
 
 # Where the cursor starts on each screen: the everyday next step, not ingest.
-DEFAULT_ENTRY_KEY = {"main": "5", SOURCE_SCREEN: "1", "quality": "1", "config": "1"}
+DEFAULT_ENTRY_KEY = {"main": "4", SOURCE_SCREEN: "1", "quality": "1", "config": "1"}
 
 TAIL_LINES = 15
 
