@@ -80,7 +80,8 @@ LETTER_ALIASES: dict[str, dict[str, str]] = {
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
-    SNAPSHOTS_SCREEN: {"m": "1", "d": "2", "b": "3"},
+    # 字母跟着「冻结什么」走，不跟位置走：成对＝B 是第 1 行，只手稿＝M 是第 3 行。
+    SNAPSHOTS_SCREEN: {"b": "1", "d": "2", "m": "3"},
 }
 
 

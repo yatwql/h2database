@@ -36,10 +36,11 @@ def snapshot_rows() -> list[tuple[str, str, str]]:
     also answer to M / D / B (`menu.LETTER_ALIASES`): the list renumbers itself as
     snapshots come and go, the kind of snapshot wanted does not.
     """
+    # 成对排第一：它是最常用的那一种（手稿与产物互相记关联、共享同批），只手稿排第三。
     rows = [
-        ("1", menu.SNAPSHOT_CREATE_PREFIX + "manuscript", "建立快照：只冻结手稿"),
+        ("1", menu.SNAPSHOT_CREATE_PREFIX + "pair", "建立快照：手稿 + 产物成对（同批）"),
         ("2", menu.SNAPSHOT_CREATE_PREFIX + "artifacts", "建立快照：只冻结产物（dist）"),
-        ("3", menu.SNAPSHOT_CREATE_PREFIX + "pair", "建立快照：手稿 + 产物成对（同批）"),
+        ("3", menu.SNAPSHOT_CREATE_PREFIX + "manuscript", "建立快照：只冻结手稿"),
     ]
     try:
         records = snapshots.list_snapshots()
