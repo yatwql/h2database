@@ -31,6 +31,7 @@ PROVIDERS_SCREEN = "providers"
 BOOKS_SCREEN = "books"
 BOOK_ACTION_PREFIX = "@book:"
 NEW_BOOK_ACTION = "@new-book"
+SOURCE_SCREEN = "source"
 SNAPSHOTS_SCREEN = "snapshots"
 SNAPSHOT_TRASH_SCREEN = "snapshots-trash"
 
@@ -63,16 +64,16 @@ SNAPSHOT_KINDS: dict[str, str] = {
 LETTER_ALIASES: dict[str, dict[str, str]] = {
     "main": {
         "a": "1",
-        "l": "2",
-        "m": "3",
-        "e": "4",
-        "p": "5",
-        "f": "6",
-        "b": "7",
-        "c": "8",
-        "t": "9",
+        "m": "2",
+        "e": "3",
+        "p": "4",
+        "f": "5",
+        "b": "6",
+        "c": "7",
+        "t": "8",
         "q": "0",
     },
+    SOURCE_SCREEN: {"g": "1", "r": "2", "l": "3"},
     "library": {"s": "1", "n": "2"},
     # The three ways to freeze one, by the letter of what they freeze: the rows are
     # numbered by position as the list grows, so the letters are what stays addressable.
@@ -100,16 +101,25 @@ def display_key(screen: str, key: str) -> str:
 # screen -> [(key, action, label)]; `@open:<screen>` and `@back` are navigation
 SCREENS: dict[str, list[tuple[str, str, str]]] = {
     "main": [
-        ("1", "analyze", "源码 → 手稿"),
-        ("2", "analyze-llm", "源码 → 手稿（LLM 润色）"),
-        ("3", "build", "手稿 → Markdown + HTML"),
-        ("4", "deliver", "手稿 → EPUB + PDF"),
-        ("5", "print", "手稿 → 印刷版PDF"),
-        ("6", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
-        ("7", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
-        ("8", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
-        ("9", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
+        ("1", OPEN_PREFIX + SOURCE_SCREEN, "源码 → 手稿"),
+        ("2", "build", "手稿 → Markdown + HTML"),
+        ("3", "deliver", "手稿 → EPUB + PDF"),
+        ("4", "print", "手稿 → 印刷版PDF"),
+        ("5", "deliver-all", "手稿 → Markdown + HTML + EPUB + 全版PDF"),
+        ("6", OPEN_PREFIX + "library", "书籍管理：切换 / 新增 / 快照"),
+        ("7", OPEN_PREFIX + "config", "配置：状态、配置项与 LLM"),
+        ("8", OPEN_PREFIX + "quality", "质量：本书内容与产物"),
         (BACK_KEY, QUIT_ACTION, "退出"),
+    ],
+    # The three ways to turn a source tree into a manuscript are one row on the main
+    # screen: all three run digest → outline → chapters, and the difference between them
+    # is what they may overwrite. Grouping them here keeps the everyday action one key
+    # away instead of three, and keeps the main screen inside the digits 1–9.
+    SOURCE_SCREEN: [
+        ("1", "analyze", "生成骨架（不动已有正文）"),
+        ("2", "analyze-refresh", "重算表格与坐标（正文不动）"),
+        ("3", "analyze-llm", "用 LLM 润色导读与小结（会重写已有正文）"),
+        (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "library": [
         ("1", OPEN_PREFIX + BOOKS_SCREEN, "切换书籍"),
@@ -123,6 +133,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("1", "content-audit", "检查手稿中图的编号与引用"),
         ("2", "content-check", "检查手稿中全文内容"),
         ("3", "artifact-check", "核对产物是否过期（不重建）"),
+        # 比对是这一屏唯一借自快照的动作：它出的是读数，不是新副本。选哪一份仍由
+        # 快照屏那几行决定，所以这里只把人送过去，不复制那一层的标签规则。
+        ("4", OPEN_PREFIX + SNAPSHOTS_SCREEN, "与快照比对（在快照屏选一份）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
     "config": [
@@ -131,7 +144,6 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
         ("3", OPEN_PREFIX + SETTINGS_SCREEN, "修改配置项（书名、目录、日志级别）"),
         ("4", OPEN_PREFIX + PROVIDERS_SCREEN, "LLM provider：先用哪一家"),
         ("5", "doctor", "检查依赖与环境"),
-        ("6", "analyze-refresh", "重算手稿里的表格与坐标（正文不动）"),
         (BACK_KEY, BACK_ACTION, "返回主菜单"),
     ],
 }
@@ -141,9 +153,9 @@ SCREENS: dict[str, list[tuple[str, str, str]]] = {
 # order; rows keep the order they have in SCREENS. Rows not named here (退出)
 # render after the last group, so the exit key never sits inside a group.
 MENU_GROUPS: list[tuple[str, tuple[str, ...]]] = [
-    ("源码成书", ("1", "2", "3", "4", "5", "6")),
-    ("书籍管理", ("7",)),
-    ("配置与管理", ("8", "9")),
+    ("源码成书", ("1", "2", "3", "4", "5")),
+    ("书籍管理", ("6",)),
+    ("配置与管理", ("7", "8")),
 ]
 
 
@@ -154,7 +166,7 @@ def groups_for(screen: str) -> list[tuple[str, tuple[str, ...]]]:
 
 # screens whose rows come from live data instead of SCREENS
 
-PARENT: dict[str, str] = dict.fromkeys(("quality", "config"), "main")
+PARENT: dict[str, str] = dict.fromkeys((SOURCE_SCREEN, "quality", "config"), "main")
 PARENT.update(
     {
         "library": "main",
@@ -168,6 +180,7 @@ PARENT.update(
 
 TITLES: dict[str, str] = {
     "main": "主菜单",
+    SOURCE_SCREEN: "源码 → 手稿",
     "quality": "质量",
     "config": "配置与状态",
     "library": "书籍管理",
@@ -331,7 +344,7 @@ def estimate(action: str) -> tuple[int, int] | None:
 
 
 # Where the cursor starts on each screen: the everyday next step, not ingest.
-DEFAULT_ENTRY_KEY = {"main": "6", "quality": "1", "config": "1"}
+DEFAULT_ENTRY_KEY = {"main": "5", SOURCE_SCREEN: "1", "quality": "1", "config": "1"}
 
 TAIL_LINES = 15
 
