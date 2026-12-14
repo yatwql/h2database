@@ -169,7 +169,7 @@ class TuiInteractionTest(unittest.TestCase):
         code, out = self.press("9", self.keys.KEY_ENTER, "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["content-audit"])
-        self.assertIn("内容自查", out)
+        self.assertIn("检查图的编号与引用", out)
 
     def test_digit_key_runs_immediately_without_enter(self):
         self.press("9", "1")
