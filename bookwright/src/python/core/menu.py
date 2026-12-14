@@ -34,6 +34,7 @@ NEW_BOOK_ACTION = "@new-book"
 SOURCE_SCREEN = "source"
 SNAPSHOTS_SCREEN = "snapshots"
 ARCHIVES_SCREEN = "archives"
+ARCHIVE_TRASH_SCREEN = "archives-trash"
 SNAPSHOT_TRASH_SCREEN = "snapshots-trash"
 
 # The snapshot screens emit these; the TUI renders their rows and `core/snapshots.py`
@@ -42,6 +43,7 @@ SNAPSHOT_TRASH_SCREEN = "snapshots-trash"
 SNAPSHOT_CREATE_PREFIX = "@snapshot-create:"
 SNAPSHOT_DELETE_PREFIX = "@snapshot-delete:"
 ARCHIVE_DELETE_PREFIX = "@archive-delete:"
+ARCHIVE_RESTORE_PREFIX = "@archive-restore:"
 SNAPSHOT_COMPARE_PREFIX = "@snapshot-compare:"
 SNAPSHOT_RESTORE_PREFIX = "@snapshot-restore:"
 SNAPSHOT_EMPTY_TRASH_ACTION = "@snapshot-empty-trash"
@@ -181,6 +183,7 @@ PARENT.update(
         PROVIDERS_SCREEN: "config",
         BOOKS_SCREEN: "library",
         ARCHIVES_SCREEN: "library",
+        ARCHIVE_TRASH_SCREEN: ARCHIVES_SCREEN,
     }
 )
 
@@ -193,6 +196,7 @@ TITLES: dict[str, str] = {
     "books": "书籍",
     SNAPSHOTS_SCREEN: "快照",
     ARCHIVES_SCREEN: "归档副本",
+    ARCHIVE_TRASH_SCREEN: "归档回收站",
     SNAPSHOT_TRASH_SCREEN: "快照回收站",
     SETTINGS_SCREEN: "配置项",
     PROVIDERS_SCREEN: "LLM provider 优先级",

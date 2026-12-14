@@ -75,7 +75,10 @@ ACTIONS = {
     "snapshot-empty-trash": "清空回收站：彻底删除里面所有快照",
     "compare-snapshot": "与一份快照比对：只比它承载的那一侧（手稿／产物／两侧）",
     "archive-list": "列出这本书的归档副本：日期、含手稿还是产物、文件数与占用",
-    "archive-delete": "把一份归档副本移进归档目录下的 .trash（可手动移回，不删除）",
+    "archive-delete": "把一份归档副本移进归档目录下的 .trash（可恢复，不删除）",
+    "archive-trash-list": "列出归档回收站：目录名、原日期、删除时间、文件与占用",
+    "archive-restore": "把回收站里的一份归档按原日期放回去（日期已被占用就拒绝）",
+    "archive-empty-trash": "清空归档回收站：彻底删除里面所有副本",
 }
 
 # Snapshot actions, split by whether they write: only a creation takes a label plus the
@@ -88,7 +91,15 @@ SNAPSHOT_TRASH_ACTIONS = frozenset(
 SNAPSHOT_FORCE_ACTIONS = frozenset({*SNAPSHOT_CREATE_ACTIONS, "snapshot-restore"})
 # The archive manager: one listing, one deletion by date. No `force` and no suffix —
 # a date happens once, so there is nothing to overwrite.
-ARCHIVE_ACTIONS = frozenset({"archive-list", "archive-delete"})
+ARCHIVE_ACTIONS = frozenset(
+    {
+        "archive-list",
+        "archive-delete",
+        "archive-trash-list",
+        "archive-restore",
+        "archive-empty-trash",
+    }
+)
 SNAPSHOT_ACTIONS = frozenset(
     {
         "snapshot-list",
@@ -575,6 +586,41 @@ def archive_delete(date: str = "") -> tuple[int, str]:
     )
 
 
+def archive_trash_list() -> tuple[int, str]:
+    """Every trashed archive of this book, newest first, and where each one sits."""
+    try:
+        records = archives.trash()
+    except OSError as exc:
+        return 2, f"error: 读不出归档回收站：{exc}\n"
+    if not records:
+        return 0, "归档回收站是空的\n"
+    rows = [("目录", "原日期", "文件", "占用")]
+    for record in records:
+        rows.append((record["entry"], record["date"], str(record["files"]), _megabytes(record["bytes"])))
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    lines = ["  " + "  ".join(text.ljust(widths[i]) for i, text in enumerate(row)) for row in rows]
+    lines.append("\n恢复：archive-restore --archive-date <目录名>；彻底删掉：archive-empty-trash")
+    return 0, "\n".join(lines) + "\n"
+
+
+def archive_restore(entry: str = "") -> tuple[int, str]:
+    """Put one trashed archive back under its own date."""
+    try:
+        record = archives.restore(entry)
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"已恢复：{record['entry']} → {record['date']}\n"
+
+
+def archive_empty_trash() -> tuple[int, str]:
+    """Remove every trashed archive for good."""
+    try:
+        gone = archives.empty_trash()
+    except archives.ArchiveError as exc:
+        return 2, f"error: {exc}\n"
+    return 0, f"归档回收站已清空：{len(gone)} 份（{', '.join(gone) or '—'}）\n"
+
+
 def _megabytes(count: int) -> str:
     """Bytes as MB with one decimal: the unit an archive size is read in."""
     return f"{count / (1024 * 1024):.1f} MB"
@@ -772,6 +818,12 @@ def _dispatch(action: str, **kwargs) -> tuple[int, str]:
     if action in ARCHIVE_ACTIONS:
         if action == "archive-delete":
             return archive_delete(kwargs.get("date", ""))
+        if action == "archive-trash-list":
+            return archive_trash_list()
+        if action == "archive-restore":
+            return archive_restore(kwargs.get("date", ""))
+        if action == "archive-empty-trash":
+            return archive_empty_trash()
         return archive_list()
     if action == "llm-ask":
         return llm_ask(kwargs.get("prompt", ""), kwargs.get("scenario", "summary"))

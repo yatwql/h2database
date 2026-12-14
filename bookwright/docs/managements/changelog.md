@@ -9,7 +9,7 @@
 
 ## [0.9-dev]
 
-- **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`）。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
+- **归档副本可列可删了，三个入口都有**（`plan-73`）：`data/archive/<书>/<日期>/` 是每天构建留下的一份手稿与产物副本（gitignored、45 天自动清理），此前只能去文件管理器里数。现在：`bookctl archive-list` 列出日期、含手稿还是产物、文件数、占用与保留天数，`archive-delete --archive-date 2026-12-07` 把一份移进`<archive>/.trash/<日期>-<时间>/`（移而不是删，手动 mv 即可恢复）；TUI 在「书籍管理 › 归档副本」（`5 › 4`）一屏一行、`x` 删除并先问一次；Web 页新增「归档副本」表与同一个删除按钮（`GET /api/archives`、`POST /api/archives/delete`），删掉的副本等在 `<archive>/.trash/` 里，另一个 `.trash` 与快照的回收站**不是同一处**（一个在 `data/archive`、一个在 `data/snapshots`）。归档回收站也自己管：`archive-trash-list` 列出目录名与原日期、`archive-restore --archive-date <目录名>` 按原日期放回（日期已被占用就拒绝）、`archive-empty-trash` 彻底删除；TUI 的归档屏多一行「回收站：恢复 / 清空」，进去 Enter 恢复、`x` 清空；Web 三个接口同形。目录与策略的走读在新模块 `lib/_archive.py`，写方 `manuscript/archive.py`与管理方 `core/archives.py` 分属两层、共用这一份。
 
 - **主菜单去掉「手稿 → 印刷版 PDF」一行**：`4 一次出全部` 本来就包含印刷版，单列一行只是让同一次运行出现两个入口；单独重建印刷版仍走 `bookctl print`（交付流程里 `deliver`／`print` 两个动作不变）。主菜单因此是 7 行：源码成书 1–4、书籍管理 5、配置与管理 6–7，字母键 A/M/E/F/B/C/T。
 

@@ -79,6 +79,28 @@ def delete(date: str = "") -> dict:
     }
 
 
+def restore(entry: str = "") -> dict:
+    """Put one trashed archive back; the date it carried is the name it returns to."""
+    entry = (entry or "").strip()
+    if not entry:
+        raise ArchiveError("没有指明要恢复哪一份（用回收站里的目录名）")
+    try:
+        path = _archive.restore(entry)
+    except FileNotFoundError as exc:
+        raise ArchiveError(f"回收站里没有 {entry}") from exc
+    except (OSError, ValueError) as exc:
+        raise ArchiveError(str(exc)) from exc
+    return {"entry": entry, "restored_to": path, "date": os.path.basename(path)}
+
+
+def empty_trash() -> list[str]:
+    """Remove every trashed archive for good — the one step that cannot be undone."""
+    try:
+        return _archive.empty_trash()
+    except (OSError, ValueError) as exc:
+        raise ArchiveError(str(exc)) from exc
+
+
 def _shown(path: str) -> str:
     """A path the way the rest of the tool prints them: relative to the tree."""
     return os.path.relpath(path, _config.TOOLCHAIN_ROOT)

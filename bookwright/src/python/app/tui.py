@@ -171,6 +171,8 @@ def screen_rows(screen: str) -> list[tuple[str, str, str]]:
         return tui_snapshots.trash_rows()
     if screen == menu.ARCHIVES_SCREEN:
         return tui_archives.archive_rows()
+    if screen == menu.ARCHIVE_TRASH_SCREEN:
+        return tui_archives.trash_rows()
     if screen == menu.SETTINGS_SCREEN:
         rows = [
             (str(index), "@set:" + row["key"], f"{row['key']} = {row['value']}")
@@ -234,7 +236,10 @@ SNAPSHOT_HINTS = {
     menu.SNAPSHOT_TRASH_SCREEN: (
         f"{_key('Enter')} 恢复选中的快照 · {_key('x')} 清空回收站（不可撤销）"
     ),
-    menu.ARCHIVES_SCREEN: f"{_key('x')} 把光标那一份归档移进回收站（可手动移回）",
+    menu.ARCHIVES_SCREEN: f"{_key('x')} 把光标那一份归档移进回收站（可恢复）",
+    menu.ARCHIVE_TRASH_SCREEN: (
+        f"{_key('Enter')} 恢复光标那一份（按原日期放回）· {_key('x')} 清空回收站（不可撤销）"
+    ),
 }
 
 
@@ -903,34 +908,38 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
 
-def _delete_under_cursor(rows: list, cursor: int) -> str:
-    """Delete the snapshot of the row under the cursor; a creation row has none.
-
-    Delete is the second thing a snapshot row can do, so it reads the cursor instead of
-    doubling every snapshot into a row of its own.
-    """
-    chosen = rows[cursor][1] if rows else ""
-    prefix = menu.SNAPSHOT_COMPARE_PREFIX
-    return delete_snapshot(chosen[len(prefix) :] if chosen.startswith(prefix) else "")
-
-
-def _delete_archive(rows: list, cursor: int) -> str:
-    """Move the archive under the cursor into the trash, after the one question."""
-    date = tui_archives.delete_row(rows, cursor)
-    if not date:
-        return _c("这一行不是归档副本：先把光标移到要删的那一份", PALETTE["warn"])
-    if not confirm(f"把 {date} 这一份归档移进回收站？（可以手动 mv 回来，不是删除）"):
-        return _c(f"已取消，{date} 未移动", PALETTE["hint"])
-    code, text = actions.run("archive-delete", date=date)
-    return _c(text.strip(), PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
+def _paint(code: int, text: str) -> str:
+    """The channel's colours for one archive outcome: green when it went, amber otherwise."""
+    return _c(text, PALETTE["value_ok"] if code == 0 else PALETTE["warn"])
 
 
 # The one extra key each screen adds beyond digits and Enter: `x` acts on the row under
 # the cursor, and what "delete" means is the screen's business (a snapshot label, a date).
 DELETE_KEYS = {
-    menu.SNAPSHOTS_SCREEN: _delete_under_cursor,
-    menu.ARCHIVES_SCREEN: _delete_archive,
+    menu.SNAPSHOTS_SCREEN: lambda r, c: tui_snapshots.delete(r, c, confirm, _paint, actions.run),
+    menu.ARCHIVES_SCREEN: lambda r, c: tui_archives.delete(r, c, confirm, _paint, actions.run),
+    menu.ARCHIVE_TRASH_SCREEN: lambda r, c: tui_archives.empty_trash(confirm, _paint, actions.run),
 }
+
+
+def _screen_key(screen: str, rows: list, cursor: int, pressed: str) -> str | None:
+    """Keys a screen adds beyond digits and Enter; None when this one is not ours.
+
+    `x` acts on the row under the cursor (what "delete" means is the screen's business),
+    Enter restores a trashed archive, and `?`/`r` mean the same everywhere.
+    """
+    if screen == menu.ARCHIVE_TRASH_SCREEN and pressed == keys.KEY_ENTER:
+        return tui_archives.restore(rows, cursor, _paint, actions.run)
+    delete = DELETE_KEYS.get(screen)
+    if delete and pressed == menu.SNAPSHOT_DELETE_KEY:
+        return delete(rows, cursor)
+    if pressed in ("?", "h"):
+        print(help_text())
+        return ""
+    if pressed == "r":
+        settings._reload()
+        return _c("配置已重新读取", PALETTE["value_ok"])
+    return None
 
 
 def _menu(args) -> int:
@@ -966,16 +975,8 @@ def _menu(args) -> int:
             step = -1 if pressed == keys.KEY_UP else 1
             cursors[screen] = (cursor + step) % len(rows)
             continue
-        delete = DELETE_KEYS.get(screen)
-        if delete and pressed == menu.SNAPSHOT_DELETE_KEY:
-            status = delete(rows, cursor)
-            continue
-        if pressed in ("?", "h"):
-            print(help_text())
-            continue
-        if pressed == "r":
-            settings._reload()
-            status = _c("配置已重新读取", PALETTE["value_ok"])
+        status = _screen_key(screen, rows, cursor, pressed)
+        if status is not None:
             continue
 
         chosen = _row_for(screen, pressed, rows, cursor)

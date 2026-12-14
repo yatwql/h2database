@@ -88,3 +88,20 @@ def trash_rows() -> list[tuple[str, str, str]]:
         rows.append(("1", menu.SNAPSHOT_RESTORE_PREFIX, "（回收站是空的）"))
     rows.append(("x", menu.SNAPSHOT_EMPTY_TRASH_ACTION, "清空回收站（彻底删除，不可撤销）"))
     return rows + [(menu.BACK_KEY, menu.BACK_ACTION, "返回上一级")]
+
+def _finish(code: int, text: str, paint) -> str:
+    """One line, coloured by the channel: the rows module never picks a colour itself."""
+    return paint(code, text.strip())
+
+
+def delete(rows: list, cursor: int, confirm, paint, run) -> str:
+    """Move the snapshot under the cursor into the trash, after the one question."""
+    chosen = rows[cursor][1] if rows else ""
+    prefix = menu.SNAPSHOT_COMPARE_PREFIX
+    label = chosen[len(prefix) :] if chosen.startswith(prefix) else ""
+    if not label:
+        return paint(2, "这一行不是快照：先把光标移到要删的那一份")
+    if not confirm(f"把快照 {label} 移进回收站？（不删除，可以恢复）"):
+        return paint(0, f"已取消，{label} 未移动")
+    code, text = run("snapshot-delete", label=label)
+    return _finish(code, text, paint)

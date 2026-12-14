@@ -15,6 +15,9 @@ Routes:
   POST /api/snapshots/empty-trash    JSON {} -> {"code", "output"} (removes it for good)
   GET  /api/archives        JSON: the book's dated archive copies -> {"archives": [...]}
   POST /api/archives/delete     JSON {"date"} -> {"code", "output"} (names the trash path)
+  GET  /api/archives/trash      JSON: what the archive trash holds -> {"trash": [...]}
+  POST /api/archives/restore    JSON {"date"} -> {"code", "output"} (back on its own date)
+  POST /api/archives/empty-trash     JSON {} -> {"code", "output"} (removes them for good)
   POST /api/snapshots/compare        JSON {"label"} -> {"code", "output", "report"} (the whole
                                      report plus the file it was saved to)
 
@@ -300,6 +303,8 @@ class Handler(server.BaseHTTPRequestHandler):
             self._json(200, {"trash": snapshots.list_trash()})
         elif self.path == "/api/archives":
             self._json(200, {"archives": archives.list_archives()})
+        elif self.path == "/api/archives/trash":
+            self._json(200, {"trash": archives.trash()})
         elif self.path == "/api/status":
             code, text = actions.run("status")
             self._json(200, {"code": code, "output": text})
@@ -321,8 +326,21 @@ class Handler(server.BaseHTTPRequestHandler):
             self._post_snapshot_compare()
         elif self.path == "/api/archives/delete":
             self._post_archive_delete()
+        elif self.path == "/api/archives/restore":
+            self._run_archive("archive-restore", "date")
+        elif self.path == "/api/archives/empty-trash":
+            self._run_archive("archive-empty-trash")
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")
+
+    def _run_archive(self, action: str, field: str = "") -> None:
+        """Run one archive verb; `field` names the payload key it takes, if any."""
+        payload = self._body() if field else {}
+        if payload is None:
+            return
+        kwargs = {field: str(payload.get(field, "") or "")} if field else {}
+        code, text = actions.run(action, **kwargs)
+        self._json(200, {"code": code, "output": text})
 
     def _post_archive_delete(self) -> None:
         """Move one dated archive into the trash; the answer names where it went."""

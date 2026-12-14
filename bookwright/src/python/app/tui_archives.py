@@ -43,15 +43,41 @@ def archive_rows() -> list[tuple[str, str, str]]:
     if not records:
         rows.append(("1", menu.BACK_ACTION, "（这本书还没有归档副本）"))
     gone = archives.trash()
-    if gone:
-        rows.append(
-            (
-                "t",
-                menu.BACK_ACTION,
-                f"回收站里有 {len(gone)} 份（{archives._shown(os.path.dirname(gone[0]['path']))}）：手动 mv 回去即可恢复",
-            )
+    rows.append(
+        (
+            "t",
+            menu.OPEN_PREFIX + menu.ARCHIVE_TRASH_SCREEN,
+            f"回收站：恢复 / 清空（现在 {len(gone)} 份）",
         )
+    )
     return rows + [(menu.BACK_KEY, menu.BACK_ACTION, "返回上一级")]
+
+
+def trash_rows() -> list[tuple[str, str, str]]:
+    """The archive trash: what can be put back, and the one way to lose it for good."""
+    try:
+        records = archives.trash()
+    except OSError as exc:  # an unreadable trash is a row, not a crash
+        return [(menu.BACK_KEY, menu.BACK_ACTION, f"（读不出回收站：{exc}）")]
+    rows = [
+        (
+            str(index),
+            menu.ARCHIVE_RESTORE_PREFIX + record["entry"],
+            f"恢复 {record['date']}（目录 {record['entry']}，{record['files']} 个文件 · "
+            f"{_megabytes(record['bytes'])}）",
+        )
+        for index, record in enumerate(records, start=1)
+    ]
+    if not records:
+        rows.append(("1", menu.BACK_ACTION, "（归档回收站是空的）"))
+    return rows + [(menu.BACK_KEY, menu.BACK_ACTION, "返回上一级")]
+
+
+def restore_row(rows: list, cursor: int) -> str:
+    """The trash entry under the cursor, or "" when the row is not one."""
+    chosen = rows[cursor][1] if rows else ""
+    prefix = menu.ARCHIVE_RESTORE_PREFIX
+    return chosen[len(prefix) :] if chosen.startswith(prefix) else ""
 
 
 def delete_row(rows: list, cursor: int) -> str:
@@ -59,3 +85,36 @@ def delete_row(rows: list, cursor: int) -> str:
     chosen = rows[cursor][1] if rows else ""
     prefix = menu.ARCHIVE_DELETE_PREFIX
     return chosen[len(prefix) :] if chosen.startswith(prefix) else ""
+
+
+def _finish(code: int, text: str, paint) -> str:
+    """One line, coloured by the channel: the rows module never picks a colour itself."""
+    return paint(code, text.strip())
+
+
+def delete(rows: list, cursor: int, confirm, paint, run) -> str:
+    """Move the archive under the cursor into the trash, after the one question."""
+    date = delete_row(rows, cursor)
+    if not date:
+        return paint(2, "这一行不是归档副本：先把光标移到要删的那一份")
+    if not confirm(f"把 {date} 这一份归档移进回收站？（可以移回，不是删除）"):
+        return paint(0, f"已取消，{date} 未改动")
+    code, text = run("archive-delete", date=date)
+    return _finish(code, text, paint)
+
+
+def restore(rows: list, cursor: int, paint, run) -> str:
+    """Put the trashed archive under the cursor back on its date."""
+    entry = restore_row(rows, cursor)
+    if not entry:
+        return paint(2, "这一行不是回收站里的副本")
+    code, text = run("archive-restore", date=entry)
+    return _finish(code, text, paint)
+
+
+def empty_trash(confirm, paint, run) -> str:
+    """Empty the archive trash — the one step that cannot be undone."""
+    if not confirm("彻底删除归档回收站里的所有副本？这一步不能撤销。"):
+        return paint(0, "已取消，回收站未改动")
+    code, text = run("archive-empty-trash")
+    return _finish(code, text, paint)

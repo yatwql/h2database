@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import shutil
 
 from lib._lazy import config as _config
 
@@ -148,6 +149,43 @@ def trash_entries(book_dir: str | None = None) -> list[dict]:
         files, size = _size(path)
         out.append({"entry": name, "path": path, "date": name[:10], "files": files, "bytes": size})
     return out
+
+
+def restore(entry: str, book_dir: str | None = None) -> str:
+    """Put a trashed archive back under its own date; refuses a date already taken."""
+    base = trash_root(book_dir)
+    path = os.path.join(base, entry)
+    if not os.path.isdir(path):
+        raise FileNotFoundError(f"回收站里没有 {entry}")
+    date = entry[:10]
+    target = os.path.join(root(book_dir), date)
+    if os.path.exists(target):
+        raise ValueError(f"{date} 这一份已经在了；要留旧的，先把现有的移走")
+    try:
+        os.rename(path, target)
+    except OSError as exc:
+        raise OSError(f"无法恢复 {entry}：{exc}") from exc
+    return target
+
+
+def empty_trash(book_dir: str | None = None) -> list[str]:
+    """Remove every trashed archive for good and return the entries that went.
+
+    This is the only place this module deletes anything: the trash is where an archive
+    waits after a delete, and emptying it is the operator saying the copy is not needed.
+    """
+    base = trash_root(book_dir)
+    gone: list[str] = []
+    for record in trash_entries(book_dir):
+        path = record["path"]
+        if os.path.dirname(os.path.abspath(path)) != os.path.abspath(base):
+            raise ValueError(f"拒绝删除回收站之外的路径：{path}")
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:
+            raise OSError(f"无法删除 {path}：{exc}") from exc
+        gone.append(record["entry"])
+    return gone
 
 
 def to_trash(date: str, book_dir: str | None = None) -> str:
