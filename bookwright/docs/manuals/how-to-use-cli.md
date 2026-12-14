@@ -9,11 +9,16 @@
 
 ```bash
 bookwright/scripts/bookctl status              # 书籍 + 配置 + LLM 状态
-bookwright/scripts/bookctl analyze             # 源码 → 手稿：默认只刷新事实块，正文不动
+bookwright/scripts/bookctl analyze             # 源码 → 手稿：缺文件的章写整章骨架，已有文件的标记块就地重算，正文不动
 bookwright/scripts/bookctl analyze-llm         # 同上，并给新写/重写的章节用 LLM 起草导读/小结
-bookwright/scripts/bookctl analyze --refresh-facts   # 显式声明“只刷事实块”（与默认同义，脚本直调时用）
+bookwright/scripts/bookctl analyze --refresh-facts   # 只重算标记块：缺文件的章跳过并报告（不写新骨架）
 bookwright/scripts/bookctl analyze --force     # 整篇重写（旧正文会先备份，见《怎么用》§2）
 bookwright/scripts/bookctl build               # 手稿 → 合并 Markdown + HTML
+bookwright/scripts/bookctl archive-list      # 归档副本：日期、含手稿还是产物、文件数、占用、保留天数
+bookwright/scripts/bookctl archive-delete --archive-date 2026-12-07   # 移进 <archive>/.trash/（可恢复）
+bookwright/scripts/bookctl archive-trash-list # 归档回收站：目录名、原日期、删除时间
+bookwright/scripts/bookctl archive-restore --archive-date <目录名>    # 按原日期放回（日期被占用就拒绝）
+bookwright/scripts/bookctl archive-empty-trash                        # 彻底删除回收站里的副本
 bookwright/scripts/bookctl check               # 全部质量门禁
 bookwright/scripts/bookctl test --full         # 含 chromium/pandoc 的完整测试
 bookwright/scripts/bookctl deliver             # PDF + EPUB

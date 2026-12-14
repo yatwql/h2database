@@ -1,6 +1,6 @@
 # 归档副本 · 计划
 
-> 状态：进行中（`docs/managements/plan.md` 的 plan-73）。
+> 状态：已完成（`docs/managements/plan.md` 的 plan-73，已进「已完成」表）。
 
 1. `lib/_archive.py`：策略（目录、保留天数）、日期目录走读、清单记录、移进 `.trash`。写方
    `manuscript/archive.py` 与它共用同一份策略与走读，不各写一遍。
