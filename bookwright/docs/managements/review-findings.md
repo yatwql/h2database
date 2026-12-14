@@ -4,7 +4,7 @@
 > 版本：v0.9-dev
 > 定位：**问题台账**——发现了什么、怎么修、修到哪；不记设计决策（看
 > `technical.md`），不复述变更清单（看 `changelog.md`）。
-> **编号源**：`rf-next = 380`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-379，
+> **编号源**：`rf-next = 382`（新增问题提出后取此编号，写入后更新为 +1；已用最大 rf-381，
 > 递增保证唯一，归档不回收。编号与 `plan.md` 的 `plan-N` 是两套，互不占用）
 
 **状态词只有四个**：`待处理`（未开工；含 H1/H2/H3 分档与文件膨胀登记）、`进行中`（已有
@@ -62,6 +62,9 @@
 | --- | --- | --- | --- |
 | `rf-378` | 格式 churn 的判据只认空白差异（`git diff -w` 前后同一路径即算），而一次格式化同时会把单引号改成双引号、把实参拆行——`-w` 仍报这处差异，于是这类 churn 既不被点名，也就照样带进了提交。工作区当时正躺着这样一批：8 个文件（2 个源文件 + 6 个用例）全部是 AST 等价的改写，`scripts/check-churn.sh` 一个都没报 | 判据改成按 AST 相等判（`lib/_churn.py` 的 `same_syntax()`，`ast.dump` 逐字比较），`.py` 在空白判据之外再问一句「两版是不是同一段代码」；判据从 `check_runner.py` 抽出成独立模块，该文件由 1000 行（正好等于 `style.json [limits] sources` 上限、再写一行就红）回到 979 行 | 已修复：`test_lib_churn.py` 钉住「引号归一化算 churn」「真实改动不算」「新文件不算」「Markdown 仍走空白判据」；抽出后立刻在工作区当场点名了那 8 个文件，按 `git checkout --` 复原，工作区回干净，`scripts/check-churn.sh` 退出 0 |
 | `rf-379` | 同一道阈值的兜底值与其默认值分歧：`_config.THRESHOLDS.get(key, n)` 的第二个参数是同一事实的第二份声明，而「一本书什么都不声明时得到什么」只在 `lib/_defaults/` 一处。`chapters_min_cross_refs` 已分歧（默认 2、兜底 1）：声明键缺失时门禁会静默按更松的数判，报文里看不出用了哪个数；其余八处兜底（`index_*` 四项）与打包默认一致，但没有任何判据拦住它们下次不同步 | 兜底值与打包默认对齐（今日判定零变化），并在 `style_schema.py` 新增 `COPIES` 判据：源码里出现的 `THRESHOLDS.get("键", 数字)` 必须与 `lib/_defaults/` 的默认值一致，否则判红并同时点名两侧；打包默认没有的键是代码自己的量纲默认值，不在判据范围 | 已修复：`test_audit_style_schema.py` 三条用例（一致即过、分歧点名两侧、未声明键放过）；对齐前判据命中 `crossrefs.py`，对齐后 `style_schema.py` 退出 0 |
+
+| `rf-380` | `folder.md` 自己声明的用例总数无人核对：写「共 244 个测试模块、9 个夹具/工具模块」，实测 294 与 8。`doc_drift` 比的是目录里的**文件集合**，不是那句把它们加总的句子，于是每加一个门禁/用例文件，这个数就 silently 落后一格（这次落后 50）。 | 新增 `audit/doc_registry.py` 的 `check_suite_counts()`（`TOTAL`，由 `doc_drift` 调用）：把 `folder.md` 的「共 N 个测试模块、M 个夹具/工具模块」与 `src/test/` 的实测数逐项比，不符即判红并同时点名两侧；没有这句总数时不算缺口。 | 已修复：`test_audit_doc_drift.py` 三条用例（相符即过、陈旧时两侧都点名、没有总数不判）；`folder.md` 已改为 294／8，`doc_drift.py` 退出 0 |
+| `rf-381` | 文件夹地图只被比「管理文档」与「测试套件」，`src/python/` 的模块没人比：17 个模块（`audit/placeholders.py`、`lib/_mdfigures.py`、`manuscript/rewrite.py` 等）在 `folder.md` 里没有行，地图读起来却像全的——新模块落地时只补了自己的用例行，自己的行漏了也没人发现。 | 新增 `audit/doc_registry.py` 的 `check_module_map()`（`MODULE`，由 `doc_drift` 调用）：`src/python/` 下每个模块（`__init__.py` 除外）必须在 `folder.md` 里被点名，裸名（`` `wrap_lines.py` ``）与带目录（`` `manuscript/wrap_lines.py` ``）都算登记；未登记即判红并点名路径。 | 已修复：`test_audit_doc_drift.py` 两条用例（未登记即报、带目录前缀算登记）；17 行已补进 `folder.md` 各自的分节表，`doc_drift.py` 退出 0 |
 
 本版本的已修复条目已归档：见 [`archived_review-findings.0.9.md`](../archive/v0.9/archived_review-findings.0.9.md)。
 

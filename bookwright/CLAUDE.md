@@ -83,8 +83,8 @@
   不给命令套 `timeout=`。这条由 `check_architecture` 的 `WAIT` 判据兜住：`subprocess` 的 `timeout=`
   必须是命名常量或配置，`time.sleep` 只允许限速那一处。
 - **失败只重跑那一条**：`test_report.py last` 给出只含失败模块的 rerun 命令；整套重跑不给新信息。
-- **格式 churn 先清再动手**：`scripts/check-churn.sh` 列出（`git diff -w` 后差异消失）的文件逐个
-  `git checkout --` 复原，不带进提交，也不为它重跑验证。
+- **格式 churn 先清再动手**：`scripts/check-churn.sh` 列出的文件（空白差异，以及 `.py` 语法树逐字相等——
+  引号归一化也算）逐个 `git checkout --` 复原，不带进提交，也不为它重跑验证。
 
 ## 发现问题就立项
 

@@ -649,7 +649,7 @@ python bookwright/src/python/make.py check    # 配置一致性、门禁全量
 python bookwright/src/python/make.py doctor   # 依赖与环境
 ```
 
-配置类门禁各自的判法：`config_schema.py`（键的登记与读者）、`style_schema.py`（结构、区间）、
+配置类门禁各自的判法：`config_schema.py`（键的登记与读者）、`style_schema.py`（结构、区间、读方兜底值是否等于打包默认）、
 `version_consistency.py`（版本与令牌）、`editorial.py`（编辑要素）。
 
 ## 7. 三个版本

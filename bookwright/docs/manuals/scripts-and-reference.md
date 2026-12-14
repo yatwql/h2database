@@ -43,7 +43,7 @@
 | `scripts/check-code.sh` | 封装 | 只跑工具链源码该跑的门禁 |
 | `scripts/check-docs.sh` | 封装 | 只跑文档与手稿该跑的门禁 |
 | `scripts/check-tests.sh` | 封装 | 只跑测试源码该跑的门禁 |
-| `scripts/check-churn.sh` | 封装 | 列出格式 churn（`git diff -w` 后消失）的文件，提交前复原 |
+| `scripts/check-churn.sh` | 封装 | 列出格式 churn（空白差异，或 `.py` 语法树相等）的文件，提交前复原 |
 | `scripts/run-long.sh` | 封装 | 长命令后台化：`start` / `status` / `stop` |
 | `scripts/check.sh` | 封装 | 档位入口 `p0\|p1\|p2`，其余参数透传 |
 | `scripts/release.sh` | 封装 | 发布：`status` / `gate` / `publish` / `manifest` |
@@ -119,7 +119,7 @@
 | `check-code.sh` / `.ps1` | 只跑了工具链源码该跑的门禁（2.5–13 秒），不碰手稿 |
 | `check-docs.sh` / `.ps1` | 只跑了文档/手稿该跑的门禁（<1 秒） |
 | `check-tests.sh` / `.ps1` | 只跑了测试源码该跑的门禁（<1 秒） |
-| `check-churn.sh` / `.ps1` | 列出被格式化器改过、`git diff -w` 后差异消失的文件，用于提交前复原 |
+| `check-churn.sh` / `.ps1` | 列出被格式化器改过、没有人做过决定的文件，用于提交前复原：空白差异，以及 `.py` 两版语法树逐字相等（引号归一化也算） |
 | `check-content-edit.sh` / `.ps1` | 改手稿后提交前的四问：事实没丢、术语定义没被拆走、图与引用一致、没有新增无据断言 |
 | `src/python/manuscript/wrap_lines.py` | 正文长行折行：只在「，」「、」之后断，避开行内代码／粗体／链接／列表项／图注，写完逐字复核；`--write` 落盘 |
 | `src/python/manuscript/split_long.py` | 拆长句：按段落合并后在子句边界把「，」「、」「；」改成句号，冒号不切，每条只改一个字 |
