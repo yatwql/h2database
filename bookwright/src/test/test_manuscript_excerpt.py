@@ -285,6 +285,34 @@ class RepairRetargetTest(FixtureCase):
         with open(path, encoding="utf-8") as fh:
             return fh.read()
 
+    def test_a_shown_line_that_is_nowhere_in_the_source_is_refused(self):
+        """首行在源里有、后一行没有：整段不算命中，文件不动。"""
+        self.source("class Store {\n    void gone() {\n    }\n")
+        path = self.manuscript(
+            "// Store.java:1-2", ["void gone() {", "throw new IllegalStateException();"]
+        )
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tool.repair(path), (0, 1))
+        self.assertIn("void gone()", self.read(path))
+
+    def test_the_retarget_refuses_an_empty_body_and_a_missing_anchor(self):
+        """两条防御分支：没有展示行、或首行在源里根本找不到。"""
+        self.assertEqual(
+            self.tool._retarget([], ["a"], 1, 1), ([], "shown lines are not in the file")
+        )
+        self.assertEqual(
+            self.tool._retarget(["void gone() {"], ["a", "b"], 1, 1),
+            ([], "shown lines are not in the file"),
+        )
+
+    def test_a_copy_at_the_wrong_length_everywhere_is_refused(self):
+        """每处副本都比声明的跨度长，宁可不改，也不改成一个对不上的引用。"""
+        self.source(store_source((4, 44), 60))
+        path = self.manuscript("// Store.java:40-40", OPEN_METHOD)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tool.repair(path), (0, 1))
+        self.assertIn("Store.java:40-40", self.read(path))
+
     def test_a_line_shown_twice_is_retargeted_to_the_copy_near_the_span(self):
         self.source(store_source((4, 44), 60))
         path = self.manuscript("// Store.java:40-42", OPEN_METHOD)
