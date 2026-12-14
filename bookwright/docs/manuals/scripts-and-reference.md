@@ -74,6 +74,9 @@
 | `src/python/manuscript/index.py` | 手稿 | 索引生成与层级检查 |
 | `src/python/manuscript/snapshot.py` | 手稿 | 历史稿/产物冻结为只读快照，`verify`／`link`／`diff` |
 | `src/python/manuscript/excerpt.py` | 手稿 | 源码摘录工具：粘贴块、核对、按源码重定位 |
+| `src/python/lib/_archive.py` | 库 | 归档副本的目录与策略走读（写方 `manuscript/archive.py` 与管理方 `core/archives.py` 共用） |
+| `src/python/core/archives.py` | 领域 | 归档副本：列、移进 `.trash`、回收站列表／按原日期恢复／清空 |
+| `src/python/app/tui_archives.py` | 入口 | 归档屏与归档回收站屏的行（一日期一行，`x` 删、`Enter` 恢复） |
 | `src/python/manuscript/baselines.py` | 手稿 | 基线账本：列出形态与归属门禁 |
 | `src/python/audit/*.py` | 门禁 | 四十个门禁与报告脚本，逐条见 §8 |
 | `src/python/render/merge.py` | 交付 | 章节 → 合并 Markdown |
@@ -144,7 +147,10 @@
 | `src/python/test_report.py collect` | 只收集不执行：按模块的 `TAGS` 统计 fast/slow/未分层用例数，写一份快照 |
 | `src/python/test_report.py perf` | 最近一次运行的各步骤耗时 vs 前几次中位数，标出回退（判定仍由 `audit/perf_baseline.py` 做） |
 | `src/python/test_report.py list` / `prune` | 列出报告目录 / 按窗口清理（`--dry-run` 只报告） |
-| `src/python/manuscript/archive.py` | 把手稿与 `dist/` 产物按日期归档到 `data/archive/<书>/<日期>/`，并按 `base.json [archive] retention_days` 清理过期归档 |
+| `src/python/manuscript/archive.py` | 把手稿与 `dist/` 产物按日期归档到 `data/archive/<书>/<日期>/`，并按 `base.json [archive]` 的 `retention_days` 清理过期副本 |
+| `bookctl archive-list` / `archive-delete --archive-date` | 列出归档副本（日期、含手稿还是产物、文件数、占用、保留天数）／把一份移进 `<archive>/.trash/`（可恢复） |
+| `bookctl archive-trash-list` / `archive-restore --archive-date` / `archive-empty-trash` | 归档回收站：列出、按原日期放回（日期被占用即拒绝）、彻底删除 |
+| TUI「书籍管理 › 书籍归档文件管理」（`5 › 4`）／Web「归档副本」表 | 同一批动作的三个入口；`x` 移进回收站，`t` 进回收站屏 | retention_days` 清理过期归档 |
 
 ### 档位编排器 `src/python/check_runner.py`
 
@@ -264,7 +270,7 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `index.py` | 索引：生成与层级检查 |
 | `terms.py` | 给每章导读块补术语表引用；`--check` 只报告 |
 | `case_studies.py` | 案例研究章节大纲 |
-| `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码）。校验规则与 `audit/content_depth.py` 一致 |
+| `excerpt.py` | 源码摘录工具：`--file <路径> --lines <起>-<止>` 从源码打印可直接粘贴的摘录块（含出处头与围栏）；`--check <手稿>` 报告与出处不符的摘录；`--repair <手稿>` 按源码重定位出处并补 `// ...`（不改代码），修不动的摘录不改并以 1 退出。校验规则与 `audit/content_depth.py` 一致 |
 | `baselines.py` | 基线账本：列出现有基线、形态与归属门禁（`--check` 报空账本/读不出/无门禁认领，`--json`） |
 | `renumber_figures.py [--write]` | 图号按阅读顺序重排：默认只报会改多少（图号/引用/围栏引子/资产名），`--write` 先自校验（1…N、引用可解析）再写。 |
 | `diagram_assets.py --chapter <文件> --figure "图 N-M"` 配 `--svg` 或 `--apply`（两者互斥），或单用 `--check` | 图片型图源：从图注下的 ASCII 围栏生成 SVG 资产；在该图注下插入图片行与 `<!-- ascii-fallback -->` 标记（alt 走同一个清洗函数，见 `alt_text()`）；或逐个核对资产是否仍等于它那张围栏（`--check --json`） |
@@ -301,7 +307,10 @@ bookwright/scripts/install-hooks.sh     # core.hooksPath=.githooks
 | `figure_facts.py` | 图的内容保真：声明的成员在图内或 `省略：` 行、区间与图相关（`--require-provenance`、`--update-baseline`） | ● |
 | `figure_members.py` | 图里点名的标识符在源码树里存在吗：窄判据默认只报；`--wide --gate` 是宽判据棘轮（`--update-baseline`） | ● |
 | `comprehension.py` | 读者侧代理指标与棘轮（`--check`、`--update-baseline`） | ● |
-| `stability.py` | 产物形状（页数/字节/字数/汉字数）与上次接受的构建比对（`--update-baseline`） | ● |
+| `stability.py` | 产物形状（页数/字节/字数/汉字数）与上次接受的构建比对（重记基线须带 `--reason`，理由写进基线） | ● |
+| `prose_quality.py --ratchet` | 逐章长句比对着 `baselines/prose_chapters.json` 只许降（容差 0.5 个百分点，`prose_ratio_tolerance`）；综合分仍归记分板 | ● |
+| `artifact_manifest.py --check` | 产物是不是这一版正文生成的（正文摘要与交付记录比对） | ● |
+| `doc_registry.py` | 每个 `src/python/` 模块都在文件夹地图里被点名；地图写的用例总数等于实测 | ● |
 | `plan_coverage.py` | 计划项齐备、编号唯一、「在办」数字与实际一致、台账状态不矛盾 | ● |
 | `doc_archive.py` | 已发布版本的归档布局与索引 | ● |
 | `source_refs.py` | 源码坐标与符号是否仍然有效（`--suggest`、`--update-baseline`、`--baseline`） | ● |

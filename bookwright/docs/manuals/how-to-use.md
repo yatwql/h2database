@@ -105,7 +105,7 @@ python bookwright/src/python/render/pdf_metrics.py --write-back layout_spacing_s
 
 图、表、正文成批改动之后，产物侧的读数会跟着动（`CJK_SPACING`、`stability` 的页数/字节/字符、分片缩放）。
 这些读数只有**构建之后**才更新，`check` 判的是上一次构建的产物——所以交付前先 `bookctl build`（或 `make.py deliver`）一次，
-再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline`。重记是一次评审动作，理由写进 changelog。
+再按失败行给出的命令重记：`verify_pdf --record-cjk`、`stability --update-baseline --reason "<这次形变来自哪次内容决定>"`。重记是一次评审动作，理由写进基线的 `reviewed` 块（也写进 changelog）。
 
 ## 4.1 保留并对比一份历史稿
 

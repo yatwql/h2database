@@ -11,7 +11,7 @@
 
 ## 概述
 
-在办 6 项：P1 空、P2 1 项（**plan-75** 生成块按章白名单）、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
+在办 5 项：P1 空、P2 空、P3 空、P4 5 项（**plan-4**、**plan-6**、**plan-12** 先决门槛不在本仓；**plan-43**、**plan-50** 先决门槛是「`diagram_form` 是否切 `image`」的决定，暂缓）
 单项的范围、验收与事实位只在本文维护；系统怎么搭见 `technical.md`，怎么验证见
 `testplan.md`。
 
@@ -32,19 +32,6 @@
 ### P2 — 下一阶段就绪（条件满足即开工）
 
 入选标准：价值明确、成本可控，前置条件可判定。
-
-#### `plan-75` 生成块按章可配置（白名单与落点）
-**状态**：待办。
-
-**现状**：`chapters.py --insert-markers` 是「骨架给什么就插什么」——本次给 4 个章各插 11–12 块，直接带来 +46 张表、+407 处源码坐标、+954 处行内代码，而正文只涨 2.0%；`ch11` 的坐标密度因此到 102.56/千行（全书 25.88）。附录 A/B 也会被建议插 `packages`/`api`，说明「插哪些块」需要按章声明，而不是按骨架全量。
-
-**动作**：在 `book.toml` 加一张按章的生成块白名单（键沿用 `[chapters]`），`marker_mode` 只插白名单内的块；未声明的章沿用现行「全量插入」以保持兼容，并在报文里说明用的是默认。
-
-**验收**：`--check-markers` 对附录不再建议 `packages`/`api`；白名单声明后逐章插入的块数可从配置复算；1-1 的刷新覆盖率不因此下降。
-
-**前置**：无（本次插入的块已落地，可先按章评审后回收不需要的）。
-
-**事实位**：`docs/plan/fact-marker-whitelist/`、`ingest/factblocks.py`（`marker_mode`、`plan_insertions`）。
 
 ### P3 — 预期实施，有空时安排
 
@@ -123,6 +110,7 @@
 
 | # | 项 | 验收 |
 | --- | --- | --- |
+| plan-75 | 生成块按章可配置（白名单与落点） | 已完成 · `book.toml [chapters.generated_blocks]` 按章声明可插的生成块（附录 A/B 声明空列表，不插包表与入口表），`_config.chapter_generated_blocks()` 是这张表的唯一读入口，`ingest/factblocks.py` 的 `scope_plan()` 只放行章声明的块、`--block` 只能收窄、声明了骨架没有的块以 2 拒绝；未列出的章沿用骨架全量并在报文里说明用的是默认；`--check-markers` 对附录不再建议 `packages`/`api`；用例 `test_ingest_factblocks_whitelist.py` 覆盖白名单生效、未声明回退、附录不插、未知块名拒绝；事实位 `docs/plan/fact-marker-whitelist/` |
 | plan-74 | 补齐事实块标记：把 `--insert-markers` 摆到入口上 | 已完成 · `actions.analyze(markers=True)` 跑 `chapters.py --insert-markers`（预览，不带 `--apply`）；动作 `analyze-markers` 进 `ANALYZE_ACTIONS`；源码屏第 4 行「预览事实块标记怎么补」（`k`）→ **最终撤掉该行**：标记已一次补齐，`1-1` 的报文会点名缺标记的章，低频动作留在 CLI；手册与 `DESIGN-TUI.md` 补该行与 CLI 的 `--insert-markers --apply --block/--at`；用例覆盖动作接线与菜单行；事实位 `docs/plan/fact-markers/` |
 | plan-73 | 归档副本：列与删（CLI／TUI／Web） | 已完成 · `lib/_archive.py`（策略与走读，写方 `manuscript/archive.py` 共用）、`core/archives.py`（列／删／回收站恢复／清空）、`archive-*` 五个动作与 `--archive-date`、TUI「书籍管理 › 书籍归档文件管理」（`x` 删除、`t` 回收站、Enter 恢复）、`GET/POST /api/archives*`；用例 `test_core_archives.py` 覆盖清单、`.trash` 不算日期目录、移而不删、恢复冲突、清空；事实位 `docs/plan/archive-manager/` |
 | plan-72 | 与快照比对：选哪一份就比它承载的那一侧 | 已完成 · `core/snapshot_compare.py` 按快照的 `kind`／`holds` 选侧（手稿／产物／成对两侧），`make.py compare` 的 `--side` 只量那一侧、`--report` 定下文件（默认 `compare-<标签>.md`，重跑覆盖同一份），无一侧可比时以 2 拒绝并说明；动作表 `compare-snapshot` 带 `--snapshot-label`；TUI 快照屏每行 Enter 比对、报告进上下滚动的查看器并回报文件路径；Web `POST /api/snapshots/compare` 同页回整份报告与 `report` 路径（拒绝为 409）。用例 `test_core_snapshot_compare.py` 12 条、`test_make_commands.py` 的 compare 组 4 条、`test_app_web.py` 2 条、`test_app_tui_snapshots.py` 比对与查看器各若干。主题文档：`docs/plan/snapshot-compare/` |

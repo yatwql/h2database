@@ -399,7 +399,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 
 夹具与工具以 `_` 开头，其余是测试模块；目的取模块 docstring 首行。
 
-共 296 个测试模块、8 个夹具/工具模块。
+共 297 个测试模块、8 个夹具/工具模块。
 
 ### 夹具与工具
 
@@ -567,6 +567,7 @@ bookwright/docs/managements/        # 管理文档；总索引在 bookwright/REA
 | `test_ingest_chapters_sections.py` | Section rendering above the single-package case: truncated maps, empty type |
 | `test_ingest_digest_and_archive_cli.py` | The inventory merge and the docs-archive CLI: the two paths nothing drove. |
 | `test_ingest_factblocks_markers.py` | Marker planning: put generated blocks into a chapter that was written first. |
+| `test_ingest_factblocks_whitelist.py` | Per-chapter whitelist of generated blocks: only the blocks a chapter declares reach it. |
 | `test_ingest_figureblocks.py` | Placing a generated diagram: one block, refreshed in place, nothing else touched. |
 | `test_ingest_language_python.py` | Python analyzer: modules from directories, units from the AST. |
 | `test_ingest_outline.py` | Outline: inventory -> chapter plan, conflicts, missing packages and CLI. |

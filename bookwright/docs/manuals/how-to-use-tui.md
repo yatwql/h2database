@@ -44,15 +44,16 @@ python bookwright/src/python/app/tui.py
 └──────────────────────────────────────────────────────────────┘
  主菜单
 
+   源码成书
    [1/A]  源码 → 手稿
-   [2/L]  源码 → 手稿（LLM 润色导读/小结）  LLM
- ❯ [3/M]  手稿 → Markdown + HTML
-   [4/E]  EPUB + PDF（按需）
-   [5/P]  印刷版 PDF（按需）
-   [6/F]  手稿 → Markdown + HTML + EPUB + 全版 PDF
-   [7/B]  书籍管理：切换 / 新增
-   [8/C]  配置：状态、配置项与 LLM
-   [9/T]  质量：门禁与测试
+   [2/M]  手稿 → Markdown + HTML
+   [3/E]  手稿 → EPUB + PDF
+ ❯ [4/F]  手稿 → Markdown + HTML + EPUB + 全版PDF
+   书籍管理
+   [5/B]  书籍管理：切换 / 新增 / 快照
+   配置与管理
+   [6/C]  配置：状态、配置项与 LLM
+   [7/T]  质量：本书内容与产物
    [0/Q]  退出
 
    [0] 返回上一级  [q] / [Ctrl+C] 退出

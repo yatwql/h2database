@@ -141,6 +141,7 @@ ref = "main"                                # 可选：分支/标签/提交
 | `coverage` | 该文件覆盖书中的哪些章（**允许重复**） | 用于篇幅均衡度量（`audit/balance.py`） |
 | `packages` | 单主责：每个源码包只归一章 | **必须唯一**；否则 `gate_trace`、`check_architecture` 报「包归属冲突」 |
 | `blurbs` | 前言「内容概要」表的一行一章：键是章号 `"1"` 或附录字母 `"A"` | 表在 `<!-- generated:contents -->` 之间，由 `cover_stats` 写、`version_consistency` 判 |
+| `generated_blocks` | 按章声明要插入哪些生成块：一张「章文件 → 块名列表」的表（块名为骨架给的名字，如 `packages`、`api`）。空列表＝该章不插任何生成块；未声明的章沿用骨架全量（与现行行为一致） | `ingest/factblocks.py`：列出的章只插点名的块（`--block` 只能收窄、不能放宽），声明了骨架没有的块即以 2 拒绝 |
 
 ```toml
 [chapters]
@@ -163,6 +164,10 @@ back_glob = "back/*.md"
 [chapters.blurbs]
 "1" = "发展历史、核心特性、与其他嵌入式数据库的对比"
 "A" = "一条 SELECT 全链路、一次事务 COMMIT、一次崩溃恢复"
+
+[chapters.generated_blocks]
+"ch1-<主题>.md" = ["packages", "api"]
+"appendix-a-<主题>.md" = []
 ```
 
 ### 1.6 `[sections]` 必备小节

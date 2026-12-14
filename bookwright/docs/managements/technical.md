@@ -200,22 +200,9 @@
 退出即还原，异常也不漏。同一进程要读多本书时用 `Config(root)` 或 `for_root(root)`，
 不要改环境变量再重导入。
 
-### 3.1 修一次，进工具：缺陷的处理方式
+### 3.2 阈值归属
 
-一个缺陷修完之后，要问一句「这条判断是谁做的」。如果它来自对文本、产物或配置的**可测量性质**，那它就是工具的能力，不是当次操作的技巧——把判据、阈值与动作一起放进工具链，让下一次由工具自动判定：
-
-| 当次做法 | 应收敛成 |
-| --- | --- |
-| 人工扫 PDF 找出缺字形的字符 | `verify_pdf` 的 `FONTS` 判据点名码位 |
-| 手工统计「还剩多少张图没配图」 | `diagram_assets.py --gaps/--decide/--audit` + `figure-manifest.json` |
-| 逐张判断哪张图值得重画 | `--plan` 的 `B = V − (K + k·E)` 与本书 p95 阈值 |
-| 手工改 ⑪…⑳ 让焊接不再放弃 | 缺字形即判红，并把码位写进报告 |
-
-阈值一律取自配置或本书自身分布（`base.json`／`style.json`／`baselines/`），不写死在脚本里；判据只读文本、产物与配置，不出现书名、章节名或包前缀——这样换一本书、换一棵源码树，能力仍在。
-
-## 3.2 阈值归属
-
-阈值只允许出现在配置里，代码里不得内联。已知归属：
+阈值的**唯一事实源是配置**：代码里读它一律经 `_config.THRESHOLDS` / `STYLE_POLICY`，不带自有数值。读方可以带一个兜底值，但兜底必须等于 `lib/_defaults/` 里声明的那个数——`style_schema` 的 `COPIES` 判据逐处比对，分歧即判红；打包默认里没有的键属于代码自己的量纲，不在该判据内。已知归属：
 
 - 内容体量与交付下限：`base.json [toolchain]` 的 `content_floor_ratio`、`pdf_page_ratio`、`epub_size_ratio`、`pdf_max_mb`、`epub_max_mb`、`ascii_max_cols`。
 - 质量下限：`style.json [thresholds]`（练习题量、索引总数与每章条数、索引主/子/see-also 条数、术语条数、每章跨章引用数）；`base.json [toolchain]` 与其同名键合并后作为 `THRESHOLDS`，逐键由 style 覆盖。练习题量只有一个键，判据（`exercises.py`、`book_quality.py`）都读它，生成器的值不得低于它。
@@ -224,6 +211,8 @@
 - 图表与图簇：`style.json [quality]` 的 `min_figures_per_section`、`min_figure_coverage_pct`，`[clusters]` 的 `min_figures`、`window_lines`——`smart.py`、`figure_clusters.py`、`structure.py` 共用这一处，不再各自内联。
 - 页面几何：`base.json [toolchain]` 的 `pdf_page_width`、`pdf_page_height`、`pdf_page_tolerance`（`verify_pdf.py` 按此判定 A4）。
 - PDF 判据的四个读数：`base.json [toolchain]` 的 `pdf_leading_ratio_min`／`pdf_leading_ratio_max`（正文行距 ÷ 字号的区间，`DENSITY` 用）、`pdf_type3_max`（`FONTS` 的 Type3 上限）、`pdf_shrink`（结构压缩开关）。四个键原先只在代码里有回退值：配置里无值，`config_schema` 因此看不见它们；现在书里写明值、登记表有行，值也在打包默认（`lib/_defaults/base.json`）里各有一份，代码里则只留一处回退，给没写这四个键的书用。
+- 生成块白名单：`book.toml [chapters].generated_blocks`（章文件 → 块名列表）。空列表＝该章不插任何生成块，未声明＝按骨架全量插入；声明了骨架没有的块名即退出 2。读者是 `Config.chapter_generated_blocks()`，消费点只有 `ingest/chapters.py` → `factblocks.marker_mode(declared_blocks=…)`。
+- 文风棘轮容差：`base.json [toolchain] prose_ratio_tolerance`（默认 0.5 个百分点）。逐章长句比只许降，但允许在容差带内抖动——0.1 个百分点的句子级变化不该拦提交；超带才判红，报文里写明容差。
 - 章节骨架与必备段落：只在 `book.toml [sections]`（`style.json` 不再接受 `sections`，重复声明会被 `style_schema` 判为未知键）。`per_chapter` 写语言包 `sections` 的**键**，显示名由语言包给（`_config.required_sections()` 解析；键未知即配置错误）。
 - 书目目录：`--books-dir`／`BOOKS_DIR` > `book.toml [paths] library` > 书的父目录；
   `books_in()` 列出该目录下的书，`candidate_books()` 在其下找
@@ -246,6 +235,7 @@
   两者都是“只进不出”的证据目录，已 gitignore。
 - 文本层：`base.json [toolchain]` 的 `pdf_text_layer_min_hits`（可读出的最少命中）与 `pdf_cjk_spacing_max`（相邻汉字读出空格的占比上限）；
   两者分工：`pdf_cjk_spacing_max` 是**读者底线**（一个绝对数，刻意高于每一版的当前读数），`baselines/cjk-spacing.json` 按版记「已接受值」是**日常判据**（只许降），判定取两者中更紧的一条；两者相等时棘轮在该版上失效、余量只剩噪声带，也会让合法抬高无处可记——所以上限不得取成当前读物。`--record-cjk` 重记，记录值高于配置上限时拒绝写入（上限是「不许被记录批准」的那条线）；记录值之上还留一条噪声带 `pdf_cjk_spacing_tolerance`（绝对份额），因为该比值是对整份文件的读数，分页重排本身就会挪动它，带内只标注「噪聲帶內」不判红。
+- 产物形变的重记：`stability.py --update-baseline` 必须带 `--reason "…"`，理由与 `by`/`at`/`commit` 一起写进基线的 `reviewed` 块——一次批量内容变更（例如插入生成块）让页数与字符一起跳时，重记是评审动作，不是调容差；首次自动记录（还没有基线时）不需要理由。
 - 基线评审：每条基线记录 `reviewed.by`（承接责任的人）与可选的 `generated_by`（`worker`／`ci` 等自动化）。判据在 `lib/_baseline.reviewer_problem()` 一处：空值、机器名与 `*[bot]` 一律拒绝——机器照常跑、照常写数，但「接受这个数」必须落到一个人。
 - 覆盖率红线：`base.json [toolchain] coverage_fail_under`（**分支覆盖**口径：`coverage run --branch` 的总百分比）与 `coverage_min_per_file`（**未登记**文件的逐文件下限：登记在 `baselines.coverage` 里的文件改按自己的数字棘轮，不再套固定下限——剩下的行只有真浏览器或真 PDF 走得到，硬要就是写不出单测也走不过的门禁）。
 - 步骤超时：`base.json [toolchain]` 的 `step_timeout_s`（普通步骤）与 `test_timeout_s`（测试与覆盖率步骤）；`make.py` 按步骤名取值。覆盖率门禁自己不带上限，上限由 `make.py cover` 交过去，两半各一个：**快档**就是 `test_timeout_s`（实测约 98 秒）；**满档**（`--full` 或 `BOOK_SLOW=1`）连慢档一起量（实测快档约 98 秒 + 慢档约 137 秒），那个键盖不住它，因此取校验运行器的每步上限 `check_runner.DEFAULT_STEP_TIMEOUT_S`（1800 秒）——`cover --full` 本来就是运行器里的一个步骤，取那一层的数，不为它另立一个数。超时按 124 记为步骤失败（覆盖率门禁自报超时则退 2）；跑套件的子进程由 `lib/_proc.run_in_own_group` 自建 session，超时按进程组 SIGKILL，xdist worker 与 chromium 不会留在机器上。取值是“谨注定能跑完”的上限而非预算。校验运行器（`check_runner.py`）另有自己的每步上限（`--timeout`，默认 1800 秒）：那是步骤之外的一层，只有满档覆盖率与它同值，因为那是同一件事。
@@ -287,6 +277,19 @@
 | `BOOK_TEST_GUARD` | 测试 | 隔离守卫：指向书根时，测试不得写该目录（写一次判红） |
 | `BOOK_TEST_MODE` | 测试 | 让日志走会话目录，不碰真实 `logs/` |
 
+### 3.5 修一次，进工具：缺陷的处理方式
+
+一个缺陷修完之后，要问一句「这条判断是谁做的」。如果它来自对文本、产物或配置的**可测量性质**，那它就是工具的能力，不是当次操作的技巧——把判据、阈值与动作一起放进工具链，让下一次由工具自动判定：
+
+| 当次做法 | 应收敛成 |
+| --- | --- |
+| 人工扫 PDF 找出缺字形的字符 | `verify_pdf` 的 `FONTS` 判据点名码位 |
+| 手工统计「还剩多少张图没配图」 | `diagram_assets.py --gaps/--decide/--audit` + `figure-manifest.json` |
+| 逐张判断哪张图值得重画 | `--plan` 的 `B = V − (K + k·E)` 与本书 p95 阈值 |
+| 手工改 ⑪…⑳ 让焊接不再放弃 | 缺字形即判红，并把码位写进报告 |
+
+阈值一律取自配置或本书自身分布（`base.json`／`style.json`／`baselines/`），不写死在脚本里；判据只读文本、产物与配置，不出现书名、章节名或包前缀——这样换一本书、换一棵源码树，能力仍在。
+
 ## 4. 分项设计
 
 ### 4.1 `lib/` 基础层
@@ -316,7 +319,7 @@
 | `_snapshot` | 快照目录、manifest 与体积累计的唯一读取方 | 平铺旧目录与按书分层两种布局都认 |
 | `_source_state` | 被分析树的两次清单比对：新增/移除的包、包/文件/行增减、上次分析日期 | 路径由调用方传入，模块自己不绑定配置（否则换书后读到上一本的状态） |
 | `reader` | 读者侧度量：首句结论率、摘录解释率、图示引用率等六项，按章返回读数 | 度量归这里、判定归 `audit/comprehension.py`；提案阀门接受改写前用同一套函数复测 |
-| `_excerpt` | 源码摘录块的唯一构造：定位文件、按行取出内容、生成 `// 文件:起-止` 头行与围栏 | 围栏语言取自 `[sources].suffixes`，内置表只作回退；`manuscript/excerpt.py` 与 `ingest/lead_sections.py` 共用 |
+| `_excerpt` | 源码摘录块的唯一构造：定位文件、按行取出内容、生成 `// 文件:起-止` 头行与围栏；重定位（`excerpt.py --repair`）先在原跨度 ±40 行内找、找不到才全文件搜，且**新跨度行数必须等于旧跨度行数**，不满足就报「无法在不改变跨度的前提下重定位」并返回 1（文件不动） | 围栏语言取自 `[sources].suffixes`，内置表只作回退；`manuscript/excerpt.py` 与 `ingest/lead_sections.py` 共用 |
 | `_glossary` | `glossary.toml [aliases]` 的唯一读法：中文 → 英文原名 | 起草侧写 `中文（English）` 与 `audit/editorial.py` 数这对括号，读的是同一张表 |
 | `_browser` | 渲染用的无头浏览器启动点 | core 上限归零、`TMPDIR` 指到书内临时目录；Playwright 不接受 `cwd`/`preexec_fn`，只能用这两条 |
 

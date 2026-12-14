@@ -1,6 +1,6 @@
 # 生成块按章白名单 · 计划
 
-> 状态：待办（`docs/managements/plan.md` 的 plan-75）。
+> 状态：已完成（`docs/managements/plan.md` 的 plan-75）。
 
 1. `book.toml [chapters]` 加按章的生成块白名单。
 2. `ingest/factblocks.marker_mode` 只插白名单内的块；未声明时沿用全量并说明。
