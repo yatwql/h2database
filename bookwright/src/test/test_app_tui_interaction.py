@@ -67,14 +67,15 @@ class TuiInteractionTest(unittest.TestCase):
     # -- two-level structure ---------------------------------------------
     def test_the_main_screen_carries_the_frequent_actions(self):
         keys = [row[0] for row in self.tui.screen_rows("main")]
-        self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"])
+        self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "7", "0"])
         actions = [row[1] for row in self.tui.screen_rows("main")]
         self.assertIn("deliver-all", actions)
         self.assertIn("@open:library", actions)
 
     def test_the_books_screen_is_reached_through_its_category(self):
         rows = self.tui.screen_rows("library")
-        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "0"])
+        self.assertEqual([row[0] for row in rows], ["1", "2", "3", "4", "0"])
+        self.assertIn("@open:archives", [row[1] for row in rows])
         self.assertIn("@open:books", [row[1] for row in rows])
         self.assertIn("@open:snapshots", [row[1] for row in rows])
         self.assertEqual(self.tui.menu.parent_of("books"), "library")
@@ -110,21 +111,21 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_any_key_collapses_a_finished_result_instead_of_quitting(self):
-        code, out = self.press("3", "0", "3", "q")
+        code, out = self.press("2", "0", "2", "q")
         self.assertEqual(code, 0)
         # the action ran twice: the first key returned to the menu, it did not exit
         self.assertEqual(self.calls, ["build", "build"])
         self.assertIn("按任意键回到菜单", out)
 
     def test_a_digit_under_a_finished_result_only_returns_to_the_menu(self):
-        code, out = self.press("3", "3", "q")
+        code, out = self.press("2", "2", "q")
         self.assertEqual(code, 0)
         # `3` dismissed the result instead of starting a second build under it
         self.assertEqual(self.calls, ["build"])
         self.assertIn("按任意键回到菜单", out)
 
     def test_escape_under_a_finished_result_does_not_leave_the_screen(self):
-        code, out = self.press("9", "2", self.keys.KEY_ESC, "0", "q")
+        code, out = self.press("7", "2", self.keys.KEY_ESC, "0", "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["content-check"])  # the second `0` left the category
         self.assertIn("质量", out)
@@ -134,8 +135,8 @@ class TuiInteractionTest(unittest.TestCase):
         order = [name for name in ("源码成书", "书籍管理", "配置与管理") if name in text]
         self.assertEqual(order, ["源码成书", "书籍管理", "配置与管理"], text)
         self.assertLess(text.index("源码成书"), text.index("1/A"))
-        self.assertLess(text.index("书籍管理"), text.index("7/B"))
-        self.assertLess(text.index("配置与管理"), text.index("8/C"))
+        self.assertLess(text.index("书籍管理"), text.index("5/B"))
+        self.assertLess(text.index("配置与管理"), text.index("6/C"))
 
     def test_every_main_row_sits_inside_a_group_except_exit(self):
         groups = self.tui.menu.groups_for("main")
@@ -163,46 +164,47 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_the_cursor_starts_on_the_everyday_action(self):
-        self.assertEqual(self.menu.default_cursor("main"), self.menu.index_of("main", "6"))
+        self.assertEqual(self.menu.default_cursor("main"), self.menu.index_of("main", "4"))
 
     def test_enter_inside_a_category_runs_its_default_entry(self):
-        code, out = self.press("9", self.keys.KEY_ENTER, "q")
+        code, out = self.press("7", self.keys.KEY_ENTER, "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["content-audit"])
-        self.assertIn("检查图的编号与引用", out)
+        self.assertIn("检查手稿中图的编号与引用", out)
 
     def test_digit_key_runs_immediately_without_enter(self):
-        self.press("9", "1")
+        self.press("7", "1")
         self.assertEqual(self.calls, ["content-audit"])
 
     def test_the_config_screen_offers_the_fact_refresh(self):
         keys = [row[0] for row in self.tui.screen_rows("config")]
-        self.assertEqual(keys, ["1", "2", "3", "4", "5", "6", "0"])
-        self.press("8", "6")
+        self.assertEqual(keys, ["1", "2", "3", "4", "5", "0"])
+        self.press("1", "2")
         self.assertEqual(self.calls, ["analyze-refresh"])
 
     def test_the_llm_ingest_asks_before_overwriting_written_prose(self):
-        self.press("l", answers=["n"])
+        self.press("1", "l", answers=["n"])
         self.assertEqual(self.calls, ["analyze-llm"])
         self.assertFalse(self.kwargs[0].get("force"))
 
     def test_confirming_the_rewrite_passes_force(self):
-        _code, out = self.press("l", answers=["y"])
+        _code, out = self.press("1", "l", answers=["y"])
         self.assertEqual(self.calls, ["analyze-llm"])
         self.assertTrue(self.kwargs[0].get("force"))
         self.assertIn("--force", out)
 
     def test_l_shortcut_runs_the_llm_ingest(self):
+        """`l` lives on the source screen now: the main screen only opens that screen."""
         for pressed in ("l", "L"):
             with self.subTest(key=pressed):
                 self.calls.clear()
-                self.press(pressed)
+                self.press("1", pressed, answers=["n"])
                 self.assertEqual(self.calls, ["analyze-llm"])
 
     def test_arrows_move_within_a_screen_and_wrap(self):
-        # the cursor starts on the full delivery (item 6); up lands on the print edition
+        # the cursor starts on the full delivery (item 4); up lands on EPUB + PDF
         self.press(self.keys.KEY_UP, self.keys.KEY_ENTER, answers=["y"])
-        self.assertEqual(self.calls, ["print"])
+        self.assertEqual(self.calls, ["deliver"])
 
     # -- settings and provider priority -----------------------------------
     def settings_rows(self):
@@ -250,7 +252,7 @@ class TuiInteractionTest(unittest.TestCase):
 
     # -- reporting --------------------------------------------------------
     def test_each_run_reports_timing_exit_code_and_output_tail(self):
-        _code, out = self.press("9", "2")
+        _code, out = self.press("7", "2")
         self.assertIn("输出-content-check-第二行", out)
         self.assertIn("退出码 0", out)
         self.assertIn("用时", out)
@@ -278,7 +280,7 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertIn("已取消", out)
 
     def test_deliver_runs_when_confirmed(self):
-        self.press("4", answers=["y"])
+        self.press("3", answers=["y"])
         self.assertEqual(self.calls, ["deliver"])
 
     def test_the_books_screen_lists_candidates_and_marks_the_active_one(self):
@@ -366,12 +368,13 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_letter_shortcuts_alias_the_digits(self):
         self.assertEqual(self.tui.menu.resolve("main", "A"), "1")
-        self.assertEqual(self.tui.menu.resolve("main", "l"), "2")
-        self.assertEqual(self.tui.menu.resolve("main", "m"), "3")
-        self.assertEqual(self.tui.menu.resolve("main", "F"), "6")
-        self.assertEqual(self.tui.menu.resolve("main", "B"), "7")
-        self.assertEqual(self.tui.menu.resolve("main", "c"), "8")
-        self.assertEqual(self.tui.menu.resolve("main", "t"), "9")
+        self.assertEqual(self.tui.menu.resolve("main", "m"), "2")
+        self.assertEqual(self.tui.menu.resolve("main", "e"), "3")
+        self.assertEqual(self.tui.menu.resolve("main", "F"), "4")
+        self.assertEqual(self.tui.menu.resolve("main", "B"), "5")
+        self.assertEqual(self.tui.menu.resolve("main", "c"), "6")
+        self.assertEqual(self.tui.menu.resolve("main", "t"), "7")
+        self.assertEqual(self.tui.menu.resolve(self.tui.menu.SOURCE_SCREEN, "l"), "3")
         self.assertEqual(self.tui.menu.resolve("library", "s"), "1")
         self.assertEqual(self.tui.menu.resolve("library", "N"), "2")
         self.assertEqual(
@@ -380,22 +383,21 @@ class TuiInteractionTest(unittest.TestCase):
 
     def test_a_row_shows_its_letter_beside_the_digit(self):
         self.assertEqual(self.tui.menu.display_key("main", "1"), "1/A")
-        self.assertEqual(self.tui.menu.display_key("main", "2"), "2/L")
-        self.assertEqual(self.tui.menu.display_key("main", "3"), "3/M")
-        self.assertEqual(self.tui.menu.display_key("main", "6"), "6/F")
-        self.assertEqual(self.tui.menu.display_key("main", "7"), "7/B")
-        self.assertEqual(self.tui.menu.display_key("main", "4"), "4/E")
-        self.assertEqual(self.tui.menu.display_key("main", "5"), "5/P")
-        self.assertEqual(self.tui.menu.display_key("main", "8"), "8/C")
-        self.assertEqual(self.tui.menu.display_key("main", "9"), "9/T")
+        self.assertEqual(self.tui.menu.display_key("main", "2"), "2/M")
+        self.assertEqual(self.tui.menu.display_key("main", "3"), "3/E")
+        self.assertEqual(self.tui.menu.display_key("main", "4"), "4/F")
+        self.assertEqual(self.tui.menu.display_key("main", "5"), "5/B")
+        self.assertEqual(self.tui.menu.display_key("main", "6"), "6/C")
+        self.assertEqual(self.tui.menu.display_key("main", "7"), "7/T")
+        self.assertEqual(self.tui.menu.display_key(self.tui.menu.SOURCE_SCREEN, "2"), "2/R")
         self.assertEqual(self.tui.menu.display_key("library", "1"), "1/S")
         self.assertEqual(self.tui.menu.display_key("library", "2"), "2/N")
         self.assertEqual(self.tui.menu.display_key("main", "0"), "0/Q")
         self.assertIn(
-            "2/L",
+            "2/M",
             [
                 self.tui.menu.display_key("main", key)
-                for key in ("1", "2", "3", "4", "5", "6", "7", "8", "9")
+                for key in ("1", "2", "3", "4", "5", "6", "7", "8")
             ],
         )
 
@@ -407,8 +409,12 @@ class TuiInteractionTest(unittest.TestCase):
         self.assertEqual(self.tui.menu.display_key("quality", "1"), "1")
 
     def test_pressing_a_letter_runs_the_same_action_as_its_digit(self):
-        self.press("a")
+        # `a` opens the source screen (源码 → 手稿), where `g` is 生成骨架
+        self.press("a", "g")
         self.assertEqual(self.calls, ["analyze"])
+        self.calls.clear()
+        self.press("m")
+        self.assertEqual(self.calls, ["build"])
 
     def test_a_step_line_names_the_artifact_not_the_script(self):
         cases = {

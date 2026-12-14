@@ -194,7 +194,7 @@ class SnapshotScreenTest(unittest.TestCase):
             with mock.patch.object(
                 self.rows_module.snapshots, "list_snapshots", return_value=RECORDS
             ):
-                code, _out = self.press("7", "3", letter, "\x00", "0", "0", "q", typed=["june"])
+                code, _out = self.press("5", "3", letter, "\x00", "0", "0", "q", typed=["june"])
             self.assertEqual(code, 0, letter)
             self.assertEqual(self.calls, [action], letter)
 
@@ -205,7 +205,7 @@ class SnapshotScreenTest(unittest.TestCase):
     # -- freezing one -----------------------------------------------------
     def test_a_creation_row_runs_the_kind_it_names_with_the_label_that_was_typed(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
-            code, _out = self.press("7", "3", "3", "\x00", "0", "0", "q", typed=["june"])
+            code, _out = self.press("5", "3", "3", "\x00", "0", "0", "q", typed=["june"])
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["snapshot-pair"])
         self.assertEqual(self.kwargs[0]["label"], "june")
@@ -213,7 +213,7 @@ class SnapshotScreenTest(unittest.TestCase):
     def test_a_taken_label_asks_before_the_old_snapshot_is_replaced(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             code, out = self.press(
-                "7",
+                "5",
                 "3",
                 "1",
                 "\x00",
@@ -244,7 +244,7 @@ class SnapshotScreenTest(unittest.TestCase):
     def test_delete_acts_on_the_row_under_the_cursor_and_asks_first(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             code, out = self.press(
-                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
+                "5", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
                 "\x00", "0", "0", "q", answers=["y"],
             )
         self.assertEqual(code, 0)
@@ -255,7 +255,7 @@ class SnapshotScreenTest(unittest.TestCase):
     def test_declining_the_delete_moves_nothing(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
             code, out = self.press(
-                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
+                "5", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN, "x",
                 "\x00", "0", "0", "q", answers=["n"],
             )
         self.assertEqual(code, 0)
@@ -264,7 +264,7 @@ class SnapshotScreenTest(unittest.TestCase):
 
     def test_delete_on_a_creation_row_says_what_to_do_instead_of_running(self):
         with mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS):
-            code, out = self.press("7", "3", "x", "\x00", "0", "0", "q")
+            code, out = self.press("5", "3", "x", "\x00", "0", "0", "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, [])
         self.assertIn("这一行不是快照", out)
@@ -285,7 +285,7 @@ class SnapshotScreenTest(unittest.TestCase):
             mock.patch.object(self.tui, "viewer", side_effect=lambda text, title="": opened.append(text)),
         ):
             code, out = self.press(
-                "7", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN,
+                "5", "3", self.keys.KEY_DOWN, self.keys.KEY_DOWN, self.keys.KEY_DOWN,
                 self.keys.KEY_ENTER, "\x00", "0", "0", "q",
             )
         self.assertEqual(code, 0)
@@ -388,7 +388,7 @@ class SnapshotScreenTest(unittest.TestCase):
 
     def test_restoring_a_trashed_snapshot_passes_its_entry(self):
         with mock.patch.object(self.rows_module.snapshots, "list_trash", return_value=TRASH):
-            code, _out = self.press("7", "3", "t", "1", "\x00", "0", "0", "0", "q")
+            code, _out = self.press("5", "3", "t", "1", "\x00", "0", "0", "0", "q")
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["snapshot-restore"])
         self.assertEqual(self.kwargs[0]["label"], TRASH[0]["entry"])
@@ -398,14 +398,14 @@ class SnapshotScreenTest(unittest.TestCase):
             mock.patch.object(self.rows_module.snapshots, "list_trash", return_value=TRASH),
             mock.patch.object(self.rows_module.snapshots, "list_snapshots", return_value=RECORDS),
         ):
-            code, out = self.press("7", "3", "t", "x", "\x00", "0", "0", "0", "q", answers=["y"])
+            code, out = self.press("5", "3", "t", "x", "\x00", "0", "0", "0", "q", answers=["y"])
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, ["snapshot-empty-trash"])
         self.assertIn("不可撤销", out)
 
     def test_declining_to_empty_leaves_the_trash_as_it_was(self):
         with mock.patch.object(self.rows_module.snapshots, "list_trash", return_value=TRASH):
-            code, out = self.press("7", "3", "t", "x", "\x00", "0", "0", "0", "q", answers=["n"])
+            code, out = self.press("5", "3", "t", "x", "\x00", "0", "0", "0", "q", answers=["n"])
         self.assertEqual(code, 0)
         self.assertEqual(self.calls, [])
         self.assertIn("已取消", out)

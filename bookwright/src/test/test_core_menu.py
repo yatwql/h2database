@@ -66,7 +66,8 @@ class EstimateTest(unittest.TestCase):
 class AliasesTest(unittest.TestCase):
     def test_letters_resolve_case_insensitively(self):
         self.assertEqual(menu.resolve("main", "A"), "1")
-        self.assertEqual(menu.resolve("main", "b"), "7")
+        self.assertEqual(menu.resolve("main", "b"), "5")
+        self.assertEqual(menu.resolve(menu.SOURCE_SCREEN, "r"), "2")
 
     def test_a_screen_without_letters_passes_the_key_through(self):
         self.assertEqual(menu.resolve("config", "s"), "s")

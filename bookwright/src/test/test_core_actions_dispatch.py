@@ -28,8 +28,9 @@ class ActionDispatchTest(unittest.TestCase):
         self.actions = _fixture.load_module(BOOK_ROOT, "actions")
 
     def test_every_advertised_action_has_a_handler(self):
-        handlers = set(self.actions.DISPATCH)
-        handlers.add("llm-ask")
+        # `llm-ask` and the archive verbs are branched before the table: they take
+        # arguments a bare handler cannot, so the table is not where they live.
+        handlers = set(self.actions.DISPATCH) | {"llm-ask"} | set(self.actions.ARCHIVE_ACTIONS)
         self.assertEqual(handlers, set(self.actions.ACTIONS))
 
     def test_unknown_action_returns_two_with_the_known_list(self):
